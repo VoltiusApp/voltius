@@ -59,7 +59,7 @@ async function group(api, appId, name, attributes) {
   })).data;
 }
 
-/** Apple answers 409 when the step is already done (build submitted, link enabled before approval...). */
+/** Apple answers 409 when it refuses a public link before a build has passed Beta App Review. */
 async function tolerating409(step, log, what) {
   try {
     return await step();
@@ -88,9 +88,14 @@ export async function testflight(api, { appId, version, build, changelog = "", p
       { locale: LOCALE, whatsNew: storeNotes(section, WHAT_TO_TEST_LIMIT) }, { build: { data: { type: "builds", id: b.id } } });
   }
 
-  await tolerating409(() => api.asc("POST", "/v1/betaAppReviewSubmissions", {
-    data: { type: "betaAppReviewSubmissions", relationships: { build: { data: { type: "builds", id: b.id } } } },
-  }), log, "Beta App Review");
+  const review = (await api.get(`/v1/builds/${b.id}/buildBetaDetail`)).data.attributes.externalBuildState;
+  if (review === "READY_FOR_BETA_SUBMISSION") {
+    await api.asc("POST", "/v1/betaAppReviewSubmissions", {
+      data: { type: "betaAppReviewSubmissions", relationships: { build: { data: { type: "builds", id: b.id } } } },
+    });
+  } else {
+    log(`Beta App Review: build is ${review}`);
+  }
 
   if (!pub.attributes.publicLinkEnabled) {
     const enabled = await tolerating409(() => api.asc("PATCH", `/v1/betaGroups/${pub.id}`, {

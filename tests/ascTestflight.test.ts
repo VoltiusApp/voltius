@@ -14,7 +14,7 @@ const CONTACT = { contactFirstName: "A", contactLastName: "B", contactPhone: "+3
 function fakeAsc({
   group = null as null | { id: string; attributes: { publicLinkEnabled: boolean; publicLink: string | null } },
   betaContact = {} as Record<string, string>,
-  submitted = false,
+  submitted = false as boolean,
   linkRefused = false,
 } = {}) {
   const writes: Array<{ method: string; path: string; body: any }> = [];
@@ -29,6 +29,7 @@ function fakeAsc({
         if (path.includes(`filter[name]=${encodeURIComponent(INTERNAL_GROUP)}`)) return { data: group ? [{ id: "g-team" }] : [] };
         return { data: group ? [group] : [] };
       }
+      if (path.endsWith("/buildBetaDetail")) return { data: { attributes: { externalBuildState: submitted ? "WAITING_FOR_BETA_REVIEW" : "READY_FOR_BETA_SUBMISSION" } } };
       if (path.endsWith("/betaBuildLocalizations")) return { data: [{ id: "bl", attributes: { locale: "en-US" } }] };
       throw new Error(`unexpected GET ${path}`);
     },
@@ -38,7 +39,6 @@ function fakeAsc({
         const internal = body.data.attributes.isInternalGroup;
         return { data: { id: internal ? "g-team" : "g-new", attributes: { publicLinkEnabled: false, publicLink: null } } };
       }
-      if (path === "/v1/betaAppReviewSubmissions" && submitted) throw Object.assign(new Error("already submitted"), { status: 409 });
       if (path === "/v1/betaGroups/g-new" && method === "PATCH") {
         if (linkRefused) throw Object.assign(new Error("no approved build"), { status: 409 });
         return { data: { id: "g-new", attributes: { publicLinkEnabled: true, publicLink: "https://testflight.apple.com/join/abc" } } };
@@ -75,7 +75,7 @@ describe("testflight", () => {
     expect(writes[5].body.data.attributes).toEqual({ whatsNew: "• LXC tabs survive closing the PVE tab" });
   });
 
-  it("keeps an existing group and contact, and tolerates a build already submitted", async () => {
+  it("keeps existing groups and contact, and leaves a build already in review alone", async () => {
     const group = { id: "g1", attributes: { publicLinkEnabled: true, publicLink: "https://testflight.apple.com/join/xyz" } };
     const { api, writes } = fakeAsc({ group, betaContact: CONTACT, submitted: true });
     expect(await run(api)).toBe("https://testflight.apple.com/join/xyz");
@@ -83,7 +83,6 @@ describe("testflight", () => {
       "POST /v1/betaAppLocalizations",
       "POST /v1/betaGroups/g1/relationships/builds",
       "PATCH /v1/betaBuildLocalizations/bl",
-      "POST /v1/betaAppReviewSubmissions",
     ]);
   });
 
