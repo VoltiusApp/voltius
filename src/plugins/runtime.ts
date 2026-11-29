@@ -57,7 +57,7 @@ import { storePluginSecret, getPluginSecret, deletePluginSecret, storeSecret, de
 import { reportUploadFailure } from "@/services/secretRouting";
 import { appFetch } from "@/services/http";
 import { sseFetch } from "@/services/sseFetch";
-import { dockerExecLabel } from "@/services/execSession";
+import { dockerExecLabel } from "@/services/containerExec";
 import { PLUGIN_AUDIT_ACTIONS } from "@/services/auditContext";
 import { auditContextForVaultId } from "@/services/auditContextResolver";
 import { reportPluginAuditEvent } from "@/services/auditReporter";

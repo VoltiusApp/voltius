@@ -1,6 +1,7 @@
 import { invoke } from "@/lib/invoke";
 import type { DockerAPI, DockerTarget, StreamsAPI } from "../api";
-import { dockerExecLabel, openDockerExec } from "@/services/execSession";
+import { dockerExecLabel } from "@/services/containerExec";
+import { openDockerExec } from "@/services/execSession";
 
 const t = (target: DockerTarget) => ({ ...target });
 

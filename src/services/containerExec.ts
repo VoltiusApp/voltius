@@ -30,3 +30,7 @@ export function carriersOf(session: TerminalSession, sessions: TerminalSession[]
     .sort((a, b) => rank(b) - rank(a))
     .map((s) => s.id);
 }
+
+export function dockerExecLabel(containerId: string, containerName?: string): string {
+  return `exec: ${containerName || containerId.slice(0, 12)}`;
+}

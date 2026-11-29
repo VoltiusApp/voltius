@@ -3,10 +3,7 @@ import { describe, test, expect, vi, beforeEach } from "vitest";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: unknown[]) => invoke(...a) }));
 const openDockerExec = vi.fn();
-vi.mock("@/services/execSession", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/services/execSession")>()),
-  openDockerExec: (...a: unknown[]) => openDockerExec(...a),
-}));
+vi.mock("@/services/execSession", () => ({ openDockerExec: (...a: unknown[]) => openDockerExec(...a) }));
 
 import { createDockerAPI } from "./docker";
 

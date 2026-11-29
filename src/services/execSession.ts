@@ -46,7 +46,3 @@ export function openDockerExec(viaSessionId: string, containerId: string, label:
   const via = useSessionStore.getState().sessions.find((s) => s.id === viaSessionId);
   return openContainerExec(viaSessionId, dockerTargetFrom(via, containerId), label);
 }
-
-export function dockerExecLabel(containerId: string, containerName?: string): string {
-  return `exec: ${containerName || containerId.slice(0, 12)}`;
-}
