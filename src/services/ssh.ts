@@ -1,4 +1,4 @@
-import type { NetbirdChallenge, NetbirdSettings, TailscaleAuth } from "@/types";
+import type { ContainerTarget, NetbirdChallenge, NetbirdSettings, TailscaleAuth } from "@/types";
 import { Channel, invoke } from "@/lib/invoke";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import type { ProxySpec } from "@/services/proxy";
@@ -49,6 +49,8 @@ export async function sshConnect(params: {
   onVerification?: (state?: TailscaleAuth) => void;
   netbird?: NetbirdSettings;
   onNetbirdChallenge?: (challenge?: NetbirdChallenge) => void;
+  /** Open this container's shell instead of the login shell. */
+  container?: ContainerTarget;
 }): Promise<void> {
   const { onVerification, netbird, onNetbirdChallenge } = params;
   const channel = onVerification ? new Channel<TailscaleAuth | { state: "idle" }>((msg) => onVerification(msg.state === "idle" ? undefined : msg)) : null;
@@ -86,6 +88,7 @@ export async function sshConnect(params: {
     proxy: params.proxy ?? null,
     knock: params.knock ?? null,
     terminalColors: currentTerminalColors(),
+    container: params.container ?? null,
   }).finally(() => {
     for (const c of [channel, challenges]) if (c) c.onmessage = () => {};
     onVerification?.();

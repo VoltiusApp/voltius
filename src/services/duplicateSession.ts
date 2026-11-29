@@ -8,7 +8,7 @@ import { refuseWhilePreviewing } from "@/services/previewGuard";
 
 export type DuplicateTarget = "tab" | SplitPosition;
 
-/** A serial port takes one session, multiplayer is joined not owned, and a container exec has no connection of its own. */
+/** A serial port takes one session, multiplayer is joined not owned, and a container exec is not a host shell. */
 export function canDuplicateSession(session: TerminalSession | undefined): boolean {
   if (!session || session.containerExec) return false;
   return session.type === "ssh" || session.type === "local";

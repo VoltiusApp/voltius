@@ -13,9 +13,7 @@ use crate::{
         },
     },
     sftp::SftpManager,
-    shell_integration::container_shell,
     ssh::{
-        channel_io::open_exec_session,
         exec::{docker_exec, shell_quote},
         session::SessionManager,
     },
@@ -163,20 +161,6 @@ host_command!(
     remote::prune_networks,
     local::prune_networks
 );
-
-#[tauri::command]
-pub async fn docker_open_exec_session(
-    app: AppHandle,
-    session_manager: State<'_, SessionManager>,
-    source_session_id: String,
-    container_id: String,
-) -> Result<String, String> {
-    let host = session_manager.get_machine(&source_session_id).await?;
-    // Launch the container shell with OSC 7 cwd reporting injected, so the
-    // SFTP panel's "follow cwd" works inside the container too.
-    let cmd = host.run_in(&container_shell(&format!("docker exec -it {container_id}")));
-    open_exec_session(app, &session_manager, host, &cmd).await
-}
 
 host_command!(
     docker_system_prune,

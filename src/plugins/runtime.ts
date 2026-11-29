@@ -57,7 +57,7 @@ import { storePluginSecret, getPluginSecret, deletePluginSecret, storeSecret, de
 import { reportUploadFailure } from "@/services/secretRouting";
 import { appFetch } from "@/services/http";
 import { sseFetch } from "@/services/sseFetch";
-import { registerExecSession } from "@/services/execSession";
+import { dockerExecLabel } from "@/services/execSession";
 import { PLUGIN_AUDIT_ACTIONS } from "@/services/auditContext";
 import { auditContextForVaultId } from "@/services/auditContextResolver";
 import { reportPluginAuditEvent } from "@/services/auditReporter";
@@ -1991,18 +1991,9 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
           requireGated("proxmox:manage");
           return proxmoxApi.lxc.action(sessionId, vmid, action);
         },
-        // Beyond the invoke, this registers the new exec session in the session
-        // store and marks it connected — the same bookkeeping useSessionStore.connect
-        // does for a normal SSH connect. A plugin has no store access of its own
-        // (sessions:write only covers connecting *saved connections*), so this lives
-        // here rather than in the pure domains/proxmox.ts invoke wrapper. The mobile
-        // Proxmox screen calls this same api.proxmox.lxc.openShell — see
-        // @/services/execSession.ts's registerExecSession for the shared bookkeeping.
         openShell: async (sessionId, vmid, vmName) => {
           requireGated("proxmox:manage");
-          const execSessionId = await proxmoxApi.lxc.openShell(sessionId, vmid);
-          await registerExecSession(execSessionId, `pct: ${vmName ?? vmid}`, { kind: "lxc", vmid, parentSessionId: sessionId });
-          return execSessionId;
+          return proxmoxApi.lxc.openShell(sessionId, vmid, vmName);
         },
         snapshots: {
           list: (sessionId, vmid) => {
@@ -2089,22 +2080,12 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       system: {
         prune: (target) => { requireGated("docker:manage"); return dockerApi.system.prune(target); },
       },
-      // Beyond the invoke (remote) / local PTY spawn (local), this registers the
-      // new exec session in the session store — the same bookkeeping
-      // useSessionStore.connect does for a normal connect. A plugin has no store
-      // access of its own, so this lives here rather than in the pure
-      // domains/docker.ts wrapper. Mirrors proxmox's openShell wiring above; like
-      // openShell, nav-switching is the caller's job, not this primitive's.
+      // Nav-switching is the caller's job, not this primitive's.
       exec: {
         open: async (target, containerId, containerName) => {
           requireGated("docker:manage");
-          const label = containerName ? `exec: ${containerName}` : `exec: ${containerId.slice(0, 12)}`;
-
-          if (target.isRemote) {
-            const execSessionId = await dockerApi.exec.open(target, containerId);
-            await registerExecSession(execSessionId, label, { kind: "docker", containerId, parentSessionId: target.sessionId });
-            return execSessionId;
-          }
+          if (target.isRemote) return dockerApi.exec.open(target, containerId, containerName);
+          const label = dockerExecLabel(containerId, containerName);
 
           const newSessionId = crypto.randomUUID();
           addSession(useSessionStore.setState, localSessionDraft(newSessionId, target.localShell ?? undefined, label));

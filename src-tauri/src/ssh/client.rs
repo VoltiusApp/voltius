@@ -266,14 +266,11 @@ pub struct ConnectedSession {
     pub handle: std::sync::Arc<client::Handle<SshClient>>,
     pub input_tx: tokio::sync::mpsc::Sender<SessionInput>,
     pub shutdown_tx: tokio::sync::mpsc::Sender<()>,
-    /// If true, closing this session only stops the channel I/O loop;
-    /// it does NOT disconnect the parent SSH handle (used for multiplexed exec sessions).
-    pub channel_only: bool,
     /// True when the remote shell was wrapped in a persistent multiplexer
     /// (tmux/screen). A user-initiated disconnect kills that session.
     pub persist: bool,
     /// Keeps intermediate jump-host SSH handles alive for the lifetime of this session.
-    pub _jump_handles: Vec<Arc<client::Handle<SshClient>>>,
+    pub jump_handles: Vec<Arc<client::Handle<SshClient>>>,
     /// Shared remote-forward route table for this session.
     pub remote_routes: RemoteRouteMap,
     /// Prefix putting a command on the machine this shell is on (`pct exec <vmid> --` in an LXC tab).
@@ -1067,6 +1064,7 @@ pub async fn connect(
     detached_ttl_secs: Option<u64>,
     on_verification: Option<tauri::ipc::Channel<TailscaleAuth>>,
     netbird: Option<super::netbird::Login>,
+    container: Option<super::channel_io::ContainerTarget>,
 ) -> Result<ConnectedSession, AppError> {
     let terminal_colors =
         terminal_colors.filter(crate::ssh::control_mode::TerminalColors::is_valid);
@@ -1220,6 +1218,26 @@ pub async fn connect(
 
     // The bootstraps and env injection below are POSIX shell; without one they leave a blank terminal.
     let platform = platform_of(&final_sshid).await;
+    if let Some(target) = container {
+        let (machine, command) = target.shell();
+        emit_step(&app, &session_id, SshStep::OpeningShell, "Requesting PTY");
+        let io = crate::ssh::channel_io::open_pty_exec(
+            &app,
+            &session_id,
+            &final_handle,
+            &command,
+            pty_cols,
+            pty_rows,
+        )
+        .await?;
+        let link = super::session::Link {
+            handle: Arc::new(final_handle),
+            jump_handles,
+            remote_routes: final_routes,
+            platform,
+        };
+        return Ok(link.session(io, machine));
+    }
     let posix_shell = platform.is_none();
     let shell_integration = shell_integration && posix_shell;
     let persist = persist && posix_shell;
@@ -1479,9 +1497,8 @@ pub async fn connect(
         handle,
         input_tx: io.input_tx,
         shutdown_tx: io.shutdown_tx,
-        channel_only: false,
         persist,
-        _jump_handles: jump_handles,
+        jump_handles,
         remote_routes: final_routes,
         machine: None,
         platform,
