@@ -150,7 +150,7 @@ jobs:
           xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER" --output-format normal
           rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_$APPLE_API_KEY.p8"
 
-      - name: Submit for App Store review
+      - name: Submit for App Store review and the public TestFlight beta
         if: inputs.tag
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
@@ -159,7 +159,10 @@ jobs:
           TAG: ${{ inputs.tag }}
           BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
         run: |
-          node scripts/asc/release.mjs --version "${TAG#v}" --build "$BUILD"
+          status=0
+          node scripts/asc/release.mjs --version "${TAG#v}" --build "$BUILD" || status=1
+          node scripts/asc/testflight.mjs --version "${TAG#v}" --build "$BUILD" || status=1
+          exit $status
 
       - name: Upload the package
         uses: actions/upload-artifact@v7

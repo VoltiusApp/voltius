@@ -22,6 +22,23 @@ export async function latestBuild(api, appId) {
   return { version: pre.attributes.version, build: r.data[0].attributes.version };
 }
 
+/** Waits for Apple to finish processing the build and returns it. */
+export async function validBuild(api, { appId, version, build, pollMs, timeoutMs, wait, log }) {
+  for (const started = Date.now(); ; await wait(pollMs)) {
+    const b = (await api.get(`/v1/builds?filter[app]=${appId}&filter[version]=${build}&filter[preReleaseVersion.version]=${version}&limit=1`)).data[0];
+    const s = b?.attributes.processingState;
+    if (s === "VALID") {
+      if (b.attributes.usesNonExemptEncryption == null) {
+        throw new Error(`build ${version} (${build}) has no export compliance answer; add ITSAppUsesNonExemptEncryption to src-tauri/Info.ios.plist`);
+      }
+      return b;
+    }
+    if (s === "FAILED" || s === "INVALID") throw new Error(`build ${version} (${build}) is ${s}`);
+    if (Date.now() - started > timeoutMs) throw new Error(`build ${version} (${build}) still ${s ?? "missing"} after ${timeoutMs / 60_000} min`);
+    log(`waiting for build ${version} (${build}): ${s ?? "not uploaded yet"}`);
+  }
+}
+
 /**
  * `api` is { asc(method, path, body), get(path) } from client.mjs; `sleep` is injectable for tests.
  * Returns "submitted", "deferred" (Apple allows one version in review at a time) or "done".
@@ -47,18 +64,7 @@ export async function release(api, { appId, version, build, changelog = "", poll
   const section = live ? changelogSince(changelog, version, live) : "";
   if (section == null) throw new Error(`no CHANGELOG.md section for ${version}`);
 
-  let b;
-  for (const started = Date.now(); ; await wait(pollMs)) {
-    b = (await api.get(`/v1/builds?filter[app]=${appId}&filter[version]=${build}&filter[preReleaseVersion.version]=${version}&limit=1`)).data[0];
-    const s = b?.attributes.processingState;
-    if (s === "VALID") break;
-    if (s === "FAILED" || s === "INVALID") throw new Error(`build ${version} (${build}) is ${s}`);
-    if (Date.now() - started > timeoutMs) throw new Error(`build ${version} (${build}) still ${s ?? "missing"} after ${timeoutMs / 60_000} min`);
-    log(`waiting for build ${version} (${build}): ${s ?? "not uploaded yet"}`);
-  }
-  if (b.attributes.usesNonExemptEncryption == null) {
-    throw new Error(`build ${version} (${build}) has no export compliance answer; add ITSAppUsesNonExemptEncryption to src-tauri/Info.ios.plist`);
-  }
+  const b = await validBuild(api, { appId, version, build, pollMs, timeoutMs, wait, log });
 
   let v = versions.find((x) => EDITABLE.includes(state(x)));
   if (v) {
