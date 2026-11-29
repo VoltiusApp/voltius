@@ -51,21 +51,12 @@ export const usePanelSftpStore = create<PanelSftpStore>((set, get) => ({
         return;
       }
 
-      // Container exec sessions (docker exec / pct enter): run sftp-server inside the container.
-      if (session.containerExec) {
-        const { kind, parentSessionId } = session.containerExec;
-        let sftpId: string;
-        if (kind === "docker") {
-          sftpId = await invoke<string>("docker_sftp_open", {
-            sessionId: parentSessionId,
-            containerId: session.containerExec.containerId,
-          });
-        } else {
-          sftpId = await invoke<string>("proxmox_lxc_sftp_open", {
-            sessionId: parentSessionId,
-            vmid: session.containerExec.vmid,
-          });
-        }
+      // Container exec sessions run sftp-server inside the container, on the tab's own connection.
+      const exec = session.containerExec;
+      if (exec) {
+        const sftpId = exec.kind === "docker"
+          ? await invoke<string>("docker_sftp_open", { sessionId: session.id, containerId: exec.containerId })
+          : await invoke<string>("proxmox_lxc_sftp_open", { sessionId: session.id, vmid: exec.vmid });
         markConnected(sftpId, await sftpCanonicalize(sftpId, "."));
         return;
       }

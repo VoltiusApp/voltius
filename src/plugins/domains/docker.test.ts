@@ -2,6 +2,8 @@ import { describe, test, expect, vi, beforeEach } from "vitest";
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: unknown[]) => invoke(...a) }));
+const openDockerExec = vi.fn();
+vi.mock("@/services/execSession", () => ({ openDockerExec: (...a: unknown[]) => openDockerExec(...a) }));
 
 import { createDockerAPI } from "./docker";
 
@@ -119,12 +121,11 @@ describe("createDockerAPI", () => {
     expect(fakeStreams.on).toHaveBeenCalledWith("log-1", cb);
   });
 
-  test("exec.open invokes the remote exec-session command", async () => {
-    invoke.mockResolvedValue("exec-1");
-    await expect(createDockerAPI(fakeStreams).exec.open(T, "c1")).resolves.toBe("exec-1");
-    expect(invoke).toHaveBeenCalledWith("docker_open_exec_session", {
-      sourceSessionId: "s1",
-      containerId: "c1",
-    });
+  test("exec.open opens the container's shell on the session's connection", async () => {
+    openDockerExec.mockResolvedValue("exec-1");
+    await expect(createDockerAPI(fakeStreams).exec.open(T, "0123456789abcdef")).resolves.toBe("exec-1");
+    expect(openDockerExec).toHaveBeenCalledWith("s1", "0123456789abcdef", "exec: 0123456789ab");
+    await createDockerAPI(fakeStreams).exec.open(T, "c1", "web");
+    expect(openDockerExec).toHaveBeenLastCalledWith("s1", "c1", "exec: web");
   });
 });

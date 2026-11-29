@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import i18n from "@/i18n";
-import type { Connection, ConnectionFormData, NetbirdChallenge, NetbirdSettings, TailscaleAuth, ConnectRetryOverride, IdentitySaveAs, TerminalSession, SerialConnectParams, SerialLine } from "@/types";
+import type { Connection, ConnectionFormData, ContainerTarget, NetbirdChallenge, NetbirdSettings, TailscaleAuth, ConnectRetryOverride, IdentitySaveAs, TerminalSession, SerialConnectParams, SerialLine } from "@/types";
 import { sshConnect, sshDisconnect, sshDisconnectForReconnect, sshDetectDistro, sshSendInput } from "@/services/ssh";
+import { carriersOf, containerExecOpen, containerTargetOf } from "@/services/containerExec";
 import { resolveKeepalive } from "@/utils/keepalive";
 import { normalizeTabTitle } from "@/utils/sessionLabel";
 import { resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
@@ -302,6 +303,59 @@ function sshConnectOpen(params: Parameters<typeof sshConnect>[0]): Promise<void>
     return Promise.reject(new Error("Connection cancelled."));
   }
   return sshConnect(params);
+}
+
+/** Connects `session` again under its id; a container tab first tries a connection its host's other
+ *  tabs still hold. Resolves to undefined when nothing was dialed. */
+async function redialSsh(
+  session: TerminalSession,
+  connection: Connection,
+  credentialsFor: () => Promise<ResolvedCredentials>,
+  restore: boolean,
+): Promise<ResolvedCredentials | undefined> {
+  const sessionId = session.id;
+  const dial = async (container?: ContainerTarget) => {
+    const credentials = await credentialsFor();
+    const opts = await buildSshConnectOptions(connection, sessionId);
+    await sshConnectOpen({
+      sessionId,
+      host: connection.host,
+      port: connection.port,
+      username: credentials.username,
+      password: credentials.password,
+      privateKey: credentials.privateKey,
+      passphrase: credentials.passphrase,
+      connectionId: connection.id,
+      restore,
+      attachOnly: !!(session.persist && session.everConnected),
+      ...opts,
+      ...(container && { container, persist: false, restore: false, attachOnly: false }),
+    });
+    return credentials;
+  };
+  const exec = session.containerExec;
+  if (!exec) {
+    return withSessionConnectLock(sessionId, async () => {
+      await sshDisconnectForReconnect(sessionId);
+      return dial();
+    });
+  }
+  const target = containerTargetOf(exec);
+  // Container tabs dropped together queue per host, so the first one's dial carries the rest.
+  return withSessionConnectLock(`container-exec:${connection.id}`, () =>
+    withSessionConnectLock(sessionId, async () => {
+      await sshDisconnectForReconnect(sessionId);
+      for (const via of carriersOf(session, useSessionStore.getState().sessions)) {
+        try {
+          await containerExecOpen(sessionId, via, target);
+          return undefined;
+        } catch {
+          // That tab's connection is gone too.
+        }
+      }
+      return dial(target);
+    }),
+  );
 }
 
 // A username is enough to try SSH's none method. The server decides whether it needs credentials.
@@ -997,30 +1051,17 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     markSessionConnecting(set, sessionId);
     setSkipPick(set, sessionId, !!options?.skipIdentityPick);
 
-    let credentials: ResolvedCredentials | undefined;
     try {
-      await withSessionConnectLock(sessionId, async () => {
-        await sshDisconnectForReconnect(sessionId);
-        credentials = await resolveSessionCredentials(connection, sessionId);
-        const opts = await buildSshConnectOptions(connection, sessionId);
-        await sshConnectOpen({
-          sessionId,
-          host: connection.host,
-          port: connection.port,
-          username: credentials.username,
-          password: credentials.password,
-          privateKey: credentials.privateKey,
-          passphrase: credentials.passphrase,
-          connectionId: connection.id,
-          restore: options?.restore ?? false,
-          attachOnly: !!(session.persist && session.everConnected),
-          ...opts,
-        });
-      });
+      const credentials = await redialSsh(
+        session,
+        connection,
+        () => resolveSessionCredentials(connection, sessionId),
+        options?.restore ?? false,
+      );
       setSkipPick(set, sessionId, false);
-      markSshConnected(set, sessionId, credentials?.username);
-      reportConnectionAudit(connection, "connection.started", credentials);
-      void runHostCommand(connection, "pre", sessionId, "ssh");
+      markSshConnected(set, sessionId, credentials?.username ?? session.connectedUsername);
+      if (credentials) reportConnectionAudit(connection, "connection.started", credentials);
+      if (!session.containerExec) void runHostCommand(connection, "pre", sessionId, "ssh");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (isSessionEnded(msg)) {
@@ -1047,28 +1088,15 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       const connection = findConnection(session.connectionId);
       if (!connection) return { ok: false, errorMessage: i18n.t("common.error.connectionConfigNotFound") };
       // A dropped tab's xterm buffer still holds its output: replaying history would duplicate it.
-      let credentials: ResolvedCredentials | undefined;
-      await withSessionConnectLock(sessionId, async () => {
-        await sshDisconnectForReconnect(sessionId);
-        credentials = await resolveConnectionCredentials(connection);
-        const opts = await buildSshConnectOptions(connection, sessionId);
-        await sshConnectOpen({
-          sessionId,
-          host: connection.host,
-          port: connection.port,
-          username: credentials.username,
-          password: credentials.password,
-          privateKey: credentials.privateKey,
-          passphrase: credentials.passphrase,
-          connectionId: connection.id,
-          restore: options?.restore ?? false,
-          attachOnly: !!(session.persist && session.everConnected),
-          ...opts,
-        });
-      });
+      const credentials = await redialSsh(
+        session,
+        connection,
+        () => resolveConnectionCredentials(connection),
+        options?.restore ?? false,
+      );
       setSkipPick(set, sessionId, false);
-      patchSession(set, sessionId, { connectedUsername: credentials?.username });
-      void runHostCommand(connection, "pre", sessionId, "ssh");
+      patchSession(set, sessionId, { connectedUsername: credentials?.username ?? session.connectedUsername });
+      if (!session.containerExec) void runHostCommand(connection, "pre", sessionId, "ssh");
       return { ok: true };
     } catch (err) {
       return {

@@ -321,9 +321,12 @@ export interface TerminalSession {
   locked?: boolean;
 }
 
-export type ContainerExec =
-  | { kind: "docker"; containerId: string; parentSessionId: string }
-  | { kind: "lxc"; vmid: number; parentSessionId: string };
+/** `lxcVmid`: the docker daemon runs inside that LXC. */
+export type ContainerTarget =
+  | { kind: "docker"; containerId: string; lxcVmid?: number }
+  | { kind: "lxc"; vmid: number };
+
+export type ContainerExec = ContainerTarget & { parentSessionId: string };
 
 /** A vault option for context menu move/copy actions. id is the stored team ID or "personal". */
 export interface VaultOption {

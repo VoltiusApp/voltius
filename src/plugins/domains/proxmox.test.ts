@@ -2,6 +2,8 @@ import { describe, test, expect, vi, beforeEach } from "vitest";
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: unknown[]) => invoke(...a) }));
+const openContainerExec = vi.fn();
+vi.mock("@/services/execSession", () => ({ openContainerExec: (...a: unknown[]) => openContainerExec(...a) }));
 
 import { createProxmoxAPI } from "./proxmox";
 
@@ -35,10 +37,12 @@ describe("createProxmoxAPI", () => {
     });
   });
 
-  test("lxc.openShell calls the backing command with no isRemote/localShell", async () => {
-    invoke.mockResolvedValue("exec-1");
-    await expect(createProxmoxAPI().lxc.openShell("s1", 100)).resolves.toBe("exec-1");
-    expect(invoke).toHaveBeenCalledWith("proxmox_lxc_open_shell", { sessionId: "s1", vmid: 100 });
+  test("lxc.openShell opens a pct shell on the session's connection, labelled with the CT", async () => {
+    openContainerExec.mockResolvedValue("exec-1");
+    await expect(createProxmoxAPI().lxc.openShell("s1", 100, "web")).resolves.toBe("exec-1");
+    expect(openContainerExec).toHaveBeenCalledWith("s1", { kind: "lxc", vmid: 100 }, "pct: web");
+    await createProxmoxAPI().lxc.openShell("s1", 101);
+    expect(openContainerExec).toHaveBeenLastCalledWith("s1", { kind: "lxc", vmid: 101 }, "pct: 101");
   });
 
   test("snapshots.create maps the optional description through", async () => {

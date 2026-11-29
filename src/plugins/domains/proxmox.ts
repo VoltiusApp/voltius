@@ -1,5 +1,6 @@
 import { invoke } from "@/lib/invoke";
 import type { ProxmoxAPI } from "../api";
+import { openContainerExec } from "@/services/execSession";
 
 // LXC management only ever functions over an SSH session — the backend always
 // errors "requires an SSH session to a Proxmox VE host" when isRemote is false,
@@ -12,7 +13,7 @@ export function createProxmoxAPI(): ProxmoxAPI {
         invoke("proxmox_lxc_list", { sessionId, isRemote: true, localShell: null }),
       action: (sessionId, vmid, action) =>
         invoke("proxmox_lxc_action", { sessionId, isRemote: true, localShell: null, vmid, action }),
-      openShell: (sessionId, vmid) => invoke("proxmox_lxc_open_shell", { sessionId, vmid }),
+      openShell: (sessionId, vmid, vmName) => openContainerExec(sessionId, { kind: "lxc", vmid }, `pct: ${vmName ?? vmid}`),
       snapshots: {
         list: (sessionId, vmid) =>
           invoke("proxmox_lxc_list_snapshots", { sessionId, isRemote: true, localShell: null, vmid }),

@@ -1,5 +1,6 @@
+use crate::ssh::channel_io::ChannelIo;
 use crate::ssh::client::{ConnectedSession, SessionInput, SshClient};
-use crate::ssh::exec::{nest, run_in, stdout_within, wrap};
+use crate::ssh::exec::{nest, stdout_within, wrap};
 use crate::ssh::live_cells::{Cell, LiveCells};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -30,16 +31,35 @@ impl Machine {
         wrap(self.inside.as_deref(), cmd)
     }
 
-    pub fn run_in(&self, argv: &str) -> String {
-        run_in(self.inside.as_deref(), argv)
-    }
-
     pub fn nest(&self, prefix: String) -> String {
         nest(self.inside.as_deref(), prefix)
     }
 
     pub async fn stdout(&self, cmd: &str, limit: Duration) -> Result<String, String> {
         stdout_within(&self.handle, &self.wrap(cmd), limit).await
+    }
+}
+
+/// What every session on one SSH connection shares.
+pub struct Link {
+    pub handle: Arc<russh::client::Handle<SshClient>>,
+    pub jump_handles: Vec<Arc<russh::client::Handle<SshClient>>>,
+    pub remote_routes: crate::port_forward::RemoteRouteMap,
+    pub platform: Option<&'static str>,
+}
+
+impl Link {
+    pub fn session(self, io: ChannelIo, machine: Option<String>) -> ConnectedSession {
+        ConnectedSession {
+            handle: self.handle,
+            input_tx: io.input_tx,
+            shutdown_tx: io.shutdown_tx,
+            persist: false,
+            jump_handles: self.jump_handles,
+            remote_routes: self.remote_routes,
+            machine,
+            platform: self.platform,
+        }
     }
 }
 
@@ -199,6 +219,16 @@ impl SessionManager {
         self.with_session(id, |s| Arc::clone(&s.handle)).await
     }
 
+    pub async fn link(&self, id: &str) -> Result<Link, String> {
+        self.with_session(id, |s| Link {
+            handle: Arc::clone(&s.handle),
+            jump_handles: s.jump_handles.clone(),
+            remote_routes: Arc::clone(&s.remote_routes),
+            platform: s.platform,
+        })
+        .await
+    }
+
     pub async fn get_machine(&self, id: &str) -> Result<Machine, String> {
         self.with_session(id, |s| Machine {
             handle: Arc::clone(&s.handle),
@@ -226,11 +256,14 @@ impl SessionManager {
         kill_persistent: bool,
         attached: bool,
     ) -> Result<bool, String> {
-        let session = {
+        let (session, last_on_link) = {
             let mut sessions = self.sessions.lock().await;
             let removed = sessions.remove(id);
             crate::port_forward::keepalive::sync_ssh_sessions(sessions.len());
-            removed
+            let last = removed
+                .as_ref()
+                .is_some_and(|r| !sessions.values().any(|s| Arc::ptr_eq(&s.handle, &r.handle)));
+            (removed, last)
         };
         let mut killed = false;
         if let Some(session) = session {
@@ -246,36 +279,28 @@ impl SessionManager {
                 killed = timeout(cap, stdout_within(&session.handle, &kill, cap))
                     .await
                     .is_ok_and(|out| out.is_ok_and(|o| o.contains("VOLTIUS_KILLED")));
-                tokio::spawn(async move {
-                    if let Some(cmd) = post_command {
-                        let data = format!("{}\n", cmd).into_bytes();
-                        let _ = session.input_tx.send(SessionInput::Data(data)).await;
-                        tokio::time::sleep(Duration::from_millis(200)).await;
-                    }
-                    let _ = session.shutdown_tx.send(()).await;
-                    if !session.channel_only {
-                        let _ = session
-                            .handle
-                            .disconnect(russh::Disconnect::ByApplication, "User disconnected", "en")
-                            .await;
-                    }
-                });
+                tokio::spawn(teardown(session, post_command, last_on_link));
             } else {
-                if let Some(cmd) = post_command {
-                    let data = format!("{}\n", cmd).into_bytes();
-                    let _ = session.input_tx.send(SessionInput::Data(data)).await;
-                    tokio::time::sleep(Duration::from_millis(200)).await;
-                }
-                let _ = session.shutdown_tx.send(()).await;
-                if !session.channel_only {
-                    let _ = session
-                        .handle
-                        .disconnect(russh::Disconnect::ByApplication, "User disconnected", "en")
-                        .await;
-                }
+                teardown(session, post_command, last_on_link).await;
             }
         }
         Ok(killed)
+    }
+}
+
+/// Stops the session's channel, and drops the SSH connection once no other session runs on it.
+async fn teardown(session: ConnectedSession, post_command: Option<String>, last_on_link: bool) {
+    if let Some(cmd) = post_command {
+        let data = format!("{}\n", cmd).into_bytes();
+        let _ = session.input_tx.send(SessionInput::Data(data)).await;
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    let _ = session.shutdown_tx.send(()).await;
+    if last_on_link {
+        let _ = session
+            .handle
+            .disconnect(russh::Disconnect::ByApplication, "User disconnected", "en")
+            .await;
     }
 }
 
@@ -341,7 +366,12 @@ fn normalize_distro(id: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_distro, SessionManager};
+    use super::{parse_distro, ChannelIo, Link, SessionManager};
+    use crate::known_hosts::KnownHostsStore;
+    use crate::ssh::client::SshClient;
+    use crate::ssh::exec::pct_exec;
+    use std::sync::Arc;
+    use tokio::time::{timeout, Duration};
 
     #[test]
     fn parse_distro_reads_os_release_and_proxmox_markers() {
@@ -356,5 +386,56 @@ mod tests {
     async fn ping_unknown_session_returns_none() {
         let mgr = SessionManager::new();
         assert_eq!(mgr.ping("no-such-session").await, None);
+    }
+
+    fn idle_io() -> ChannelIo {
+        ChannelIo {
+            input_tx: tokio::sync::mpsc::channel(1).0,
+            shutdown_tx: tokio::sync::mpsc::channel(1).0,
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_connection_lives_until_its_last_session_closes() {
+        use crate::port_forward::test_ssh::host_key;
+        use crate::ssh::test_proc_server::{proc_server_as, ProcOptions};
+        use russh::keys::ssh_key::HashAlg;
+        let fp = host_key()
+            .public_key()
+            .fingerprint(HashAlg::Sha256)
+            .to_string();
+        let (handle, _) = proc_server_as(ProcOptions::default(), |port| {
+            let known = KnownHostsStore::pinned(&[("127.0.0.1", port, fp.as_str())]);
+            SshClient::new("127.0.0.1".into(), port, Arc::new(known))
+        })
+        .await;
+        let mgr = SessionManager::new();
+        let dialed = Link {
+            handle: Arc::clone(&handle),
+            jump_handles: vec![],
+            remote_routes: Arc::default(),
+            platform: None,
+        };
+        mgr.add("pve".into(), dialed.session(idle_io(), None)).await;
+        let beside = mgr.link("pve").await.unwrap();
+        mgr.add("lxc".into(), beside.session(idle_io(), Some(pct_exec(101))))
+            .await;
+
+        mgr.disconnect("pve", None, false, false).await.unwrap();
+        assert!(handle.channel_open_session().await.is_ok());
+        assert_eq!(
+            mgr.get_machine("lxc").await.unwrap().inside.as_deref(),
+            Some("pct exec 101 --")
+        );
+
+        mgr.disconnect("lxc", None, false, false).await.unwrap();
+        timeout(Duration::from_secs(5), async {
+            while !handle.is_closed() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the last session closes the connection");
     }
 }

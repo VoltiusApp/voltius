@@ -1,5 +1,7 @@
 import { invoke } from "@/lib/invoke";
 import type { DockerAPI, DockerTarget, StreamsAPI } from "../api";
+import { dockerExecLabel } from "@/services/containerExec";
+import { openDockerExec } from "@/services/execSession";
 
 const t = (target: DockerTarget) => ({ ...target });
 
@@ -58,12 +60,9 @@ export function createDockerAPI(streams: StreamsAPI): DockerAPI {
       prune: (target) => invoke("docker_system_prune", t(target)),
     },
     exec: {
-      // Remote-only leaf: opens a docker-exec PTY channel on the existing SSH
-      // connection. The local-shell branch has no equivalent backend command (it
-      // spawns a client-side local PTY) and the session-store bookkeeping both
-      // branches need lives in runtime.ts, mirroring proxmox's openShell wiring.
-      open: (target, containerId) =>
-        invoke("docker_open_exec_session", { sourceSessionId: target.sessionId, containerId }),
+      // Remote-only: the local-shell branch spawns a client-side PTY in runtime.ts.
+      open: (target, containerId, containerName) =>
+        openDockerExec(target.sessionId, containerId, dockerExecLabel(containerId, containerName)),
     },
   };
 }

@@ -5,6 +5,7 @@ use crate::known_hosts::{KnownHostsStore, PendingConflicts};
 use crate::port_forward::PortForwardManager;
 use crate::proxy::ProxySpec;
 use crate::ssh::{
+    channel_io::{open_exec_session, ContainerTarget},
     client::{self, HopRoute, JumpHostConnect},
     netbird::Login,
     session::SessionManager,
@@ -51,6 +52,7 @@ pub async fn ssh_connect(
     on_verification: Option<tauri::ipc::JavaScriptChannelId>,
     netbird: Option<crate::storage::config::NetbirdSsh>,
     on_netbird_challenge: Option<tauri::ipc::JavaScriptChannelId>,
+    container: Option<ContainerTarget>,
 ) -> Result<(), AppError> {
     let attempt = cancels.begin(&session_id);
     let netbird = netbird
@@ -90,6 +92,7 @@ pub async fn ssh_connect(
             detached_ttl_secs,
             on_verification.map(|id| id.channel_on(webview)),
             netbird,
+            container,
         ))
         .await?;
 
@@ -120,6 +123,22 @@ pub async fn ssh_connect(
         let _ = pf.set_auto_detect(&session_id, auto_forward, handle).await;
     }
 
+    Ok(())
+}
+
+/// Registered as a terminal of the host, so the host's forwards survive its other tabs closing.
+#[tauri::command]
+pub async fn container_exec_open(
+    app: AppHandle,
+    state: tauri::State<'_, SessionManager>,
+    pf: tauri::State<'_, PortForwardManager>,
+    session_id: String,
+    via_session_id: String,
+    target: ContainerTarget,
+) -> Result<(), String> {
+    open_exec_session(&app, &state, session_id.clone(), &via_session_id, &target).await?;
+    let key = pf.key_of(&via_session_id).await;
+    pf.register_session(&session_id, &key).await;
     Ok(())
 }
 

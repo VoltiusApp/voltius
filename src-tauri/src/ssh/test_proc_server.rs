@@ -266,6 +266,21 @@ pub async fn proc_server(
     Arc<russh::client::Handle<TestClient>>,
     Arc<std::sync::Mutex<ProcLog>>,
 ) {
+    proc_server_as(opts, |_| TestClient).await
+}
+
+/// `proc_server`, connected with the client handler `client` builds for the port it dials.
+pub async fn proc_server_as<H>(
+    opts: ProcOptions,
+    client: impl FnOnce(u16) -> H,
+) -> (
+    Arc<russh::client::Handle<H>>,
+    Arc<std::sync::Mutex<ProcLog>>,
+)
+where
+    H: russh::client::Handler + Send + 'static,
+    H::Error: std::fmt::Debug,
+{
     let log = Arc::new(std::sync::Mutex::new(ProcLog::default()));
     let server = ProcServer {
         opts,
@@ -283,7 +298,7 @@ pub async fn proc_server(
     } else if let Some(limit) = opts.blackhole_after_bytes {
         port = cutting_relay(port, limit, true).await;
     }
-    let mut handle = russh::client::connect(Default::default(), ("127.0.0.1", port), TestClient)
+    let mut handle = russh::client::connect(Default::default(), ("127.0.0.1", port), client(port))
         .await
         .unwrap();
     assert!(handle.authenticate_none("test").await.unwrap().success());

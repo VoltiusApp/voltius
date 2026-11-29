@@ -2,11 +2,12 @@ use russh::ChannelMsg;
 use tauri::{AppHandle, Emitter};
 use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
-use uuid::Uuid;
 
-use crate::ssh::client::{persistent_session_state, ConnectedSession, SessionInput, SshClient};
+use crate::shell_integration::container_shell;
+use crate::ssh::client::{persistent_session_state, SessionInput, SshClient};
 use crate::ssh::control_mode::{Action, ControlSession};
-use crate::ssh::session::{Machine, SessionManager};
+use crate::ssh::exec::{pct_exec, run_in, shell_quote};
+use crate::ssh::session::SessionManager;
 use crate::terminal_output::{emit_closed, emit_output};
 
 /// Channels the frontend drives a session's channel with.
@@ -57,6 +58,7 @@ pub fn spawn_channel_io(
 enum Write {
     Data(Vec<u8>),
     Resize(u32, u32),
+    Close,
 }
 
 /// `spawn_channel_io` for callers that already split the channel. A clean exit of the
@@ -90,6 +92,10 @@ pub fn spawn_channel_io_split(
                 Write::Resize(cols, rows) => {
                     let _ = write_half.window_change(cols, rows, 0, 0).await;
                 }
+                Write::Close => {
+                    let _ = write_half.close().await;
+                    break;
+                }
             }
         }
     });
@@ -99,7 +105,11 @@ pub fn spawn_channel_io_split(
         let mut paused = false;
         loop {
             tokio::select! {
-                _ = shutdown_rx.recv() => break,
+                // Dropping a split channel leaves it open, and the connection may outlive this tab.
+                _ = shutdown_rx.recv() => {
+                    let _ = writes_tx.send(Write::Close);
+                    break;
+                }
                 input = input_rx.recv() => {
                     let actions = match input {
                         None => break,
@@ -197,55 +207,89 @@ fn apply(
     }
 }
 
-/// Open a PTY channel on `machine`'s SSH handle, run `command` in it, and
-/// register the result as a channel-only session (docker exec, `pct exec`)
-/// whose tool commands run on `machine`. Returns the new session id.
-pub async fn open_exec_session(
-    app: AppHandle,
-    session_manager: &SessionManager,
-    machine: Machine,
-    command: &str,
-) -> Result<String, String> {
-    let new_session_id = Uuid::new_v4().to_string();
-    let Machine { handle, inside } = machine;
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ContainerTarget {
+    Lxc {
+        vmid: u32,
+    },
+    /// `lxc_vmid`: the docker daemon runs inside that LXC rather than on the host.
+    Docker {
+        container_id: String,
+        lxc_vmid: Option<u32>,
+    },
+}
 
+impl ContainerTarget {
+    /// Where the tab's tool commands run, and the command that opens its shell.
+    pub fn shell(&self) -> (Option<String>, String) {
+        match self {
+            Self::Lxc { vmid } => {
+                let inside = pct_exec(*vmid);
+                let cmd = container_shell(&inside);
+                (Some(inside), cmd)
+            }
+            Self::Docker {
+                container_id,
+                lxc_vmid,
+            } => {
+                let host = lxc_vmid.map(pct_exec);
+                let exec = format!("docker exec -it {}", shell_quote(container_id));
+                let cmd = run_in(host.as_deref(), &container_shell(&exec));
+                (host, cmd)
+            }
+        }
+    }
+}
+
+pub async fn open_pty_exec(
+    app: &AppHandle,
+    session_id: &str,
+    handle: &russh::client::Handle<SshClient>,
+    command: &str,
+    cols: u32,
+    rows: u32,
+) -> Result<ChannelIo, String> {
     let channel = handle
         .channel_open_session()
         .await
         .map_err(|e| format!("channel error: {e}"))?;
-
     channel
-        .request_pty(false, "xterm-256color", 80, 24, 0, 0, &[])
+        .request_pty(false, "xterm-256color", cols, rows, 0, 0, &[])
         .await
         .map_err(|e| format!("PTY error: {e}"))?;
-
     channel
         .exec(false, command)
         .await
         .map_err(|e| format!("exec error: {e}"))?;
+    Ok(spawn_channel_io(app.clone(), session_id, channel))
+}
 
-    let io = spawn_channel_io(app, &new_session_id, channel);
-
+/// Open `target`'s shell as `session_id`, on the SSH connection `via_session_id` runs on.
+/// The new session holds that connection itself, so it outlives `via_session_id`.
+pub async fn open_exec_session(
+    app: &AppHandle,
+    session_manager: &SessionManager,
+    session_id: String,
+    via_session_id: &str,
+    target: &ContainerTarget,
+) -> Result<(), String> {
+    let link = session_manager.link(via_session_id).await?;
+    let (machine, command) = target.shell();
+    let io = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        open_pty_exec(app, &session_id, &link.handle, &command, 80, 24),
+    )
+    .await
+    .map_err(|_| "Timed out opening the container shell".to_string())??;
     session_manager
-        .add(
-            new_session_id.clone(),
-            ConnectedSession {
-                handle,
-                input_tx: io.input_tx,
-                shutdown_tx: io.shutdown_tx,
-                channel_only: true,
-                persist: false,
-                _jump_handles: vec![],
-                remote_routes: std::sync::Arc::new(tokio::sync::Mutex::new(
-                    std::collections::HashMap::new(),
-                )),
-                machine: inside,
-                platform: None,
-            },
-        )
+        .add(session_id, link.session(io, machine))
         .await;
-
-    Ok(new_session_id)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -298,5 +342,30 @@ mod tests {
             [None, None, Some(false)]
         );
         assert_eq!(feed(&[Some(ChannelMsg::Close)]), [Some(false)]);
+    }
+
+    fn target(json: &str) -> ContainerTarget {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn an_lxc_shell_runs_and_keeps_its_tools_in_the_container() {
+        let lxc = target(r#"{"kind":"lxc","vmid":101}"#);
+        assert_eq!(lxc, ContainerTarget::Lxc { vmid: 101 });
+        let (machine, cmd) = lxc.shell();
+        assert_eq!(machine.as_deref(), Some("pct exec 101 --"));
+        assert!(cmd.starts_with("pct exec 101 -- sh -c '"));
+    }
+
+    #[test]
+    fn a_docker_shell_runs_on_the_daemon_it_was_opened_on() {
+        let (machine, cmd) = target(r#"{"kind":"docker","containerId":"web"}"#).shell();
+        assert_eq!(machine, None);
+        assert!(cmd.starts_with("docker exec -it 'web' sh -c '"));
+
+        let (machine, cmd) =
+            target(r#"{"kind":"docker","containerId":"web","lxcVmid":101}"#).shell();
+        assert_eq!(machine.as_deref(), Some("pct exec 101 --"));
+        assert!(cmd.starts_with("pct exec 101 -- docker exec -it 'web' sh -c '"));
     }
 }
