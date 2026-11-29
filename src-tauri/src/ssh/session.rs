@@ -1,6 +1,6 @@
 use crate::ssh::channel_io::ChannelIo;
 use crate::ssh::client::{ConnectedSession, SessionInput, SshClient};
-use crate::ssh::exec::{nest, run_in, stdout_within, wrap};
+use crate::ssh::exec::{nest, stdout_within, wrap};
 use crate::ssh::live_cells::{Cell, LiveCells};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -29,10 +29,6 @@ pub struct Machine {
 impl Machine {
     pub fn wrap(&self, cmd: &str) -> String {
         wrap(self.inside.as_deref(), cmd)
-    }
-
-    pub fn run_in(&self, argv: &str) -> String {
-        run_in(self.inside.as_deref(), argv)
     }
 
     pub fn nest(&self, prefix: String) -> String {
