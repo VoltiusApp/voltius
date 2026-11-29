@@ -9,6 +9,7 @@ import { changelogSection, storeNotes } from "../store/release-notes.mjs";
 import { latestBuild, validBuild } from "./release.mjs";
 
 export const GROUP = "Public beta";
+export const INTERNAL_GROUP = "Team";
 const LOCALE = "en-US";
 const WHAT_TO_TEST_LIMIT = 4000;
 const listing = JSON.parse(readFileSync(new URL("./listing.json", import.meta.url), "utf8"));
@@ -46,13 +47,13 @@ async function setUpTestInformation(api, appId) {
   });
 }
 
-async function publicGroup(api, appId) {
-  const found = (await api.get(`/v1/betaGroups?filter[app]=${appId}&filter[name]=${encodeURIComponent(GROUP)}`)).data[0];
+async function group(api, appId, name, attributes) {
+  const found = (await api.get(`/v1/betaGroups?filter[app]=${appId}&filter[name]=${encodeURIComponent(name)}`)).data[0];
   if (found) return found;
   return (await api.asc("POST", "/v1/betaGroups", {
     data: {
       type: "betaGroups",
-      attributes: { name: GROUP, feedbackEnabled: true },
+      attributes: { name, feedbackEnabled: true, ...attributes },
       relationships: { app: { data: { type: "apps", id: appId } } },
     },
   })).data;
@@ -75,8 +76,10 @@ export async function testflight(api, { appId, version, build, changelog = "", p
   const b = await validBuild(api, { appId, version, build, pollMs, timeoutMs, wait, log });
 
   await setUpTestInformation(api, appId);
-  let group = await publicGroup(api, appId);
-  await api.asc("POST", `/v1/betaGroups/${group.id}/relationships/builds`, { data: [{ type: "builds", id: b.id }] });
+  // Team members added to the internal group get every build at once, without Beta App Review.
+  await group(api, appId, INTERNAL_GROUP, { isInternalGroup: true, hasAccessToAllBuilds: true });
+  let pub = await group(api, appId, GROUP);
+  await api.asc("POST", `/v1/betaGroups/${pub.id}/relationships/builds`, { data: [{ type: "builds", id: b.id }] });
 
   const section = changelogSection(changelog, version);
   if (section) {
@@ -89,13 +92,13 @@ export async function testflight(api, { appId, version, build, changelog = "", p
     data: { type: "betaAppReviewSubmissions", relationships: { build: { data: { type: "builds", id: b.id } } } },
   }), log, "Beta App Review");
 
-  if (!group.attributes.publicLinkEnabled) {
-    const enabled = await tolerating409(() => api.asc("PATCH", `/v1/betaGroups/${group.id}`, {
-      data: { type: "betaGroups", id: group.id, attributes: { publicLinkEnabled: true, publicLinkLimitEnabled: false } },
+  if (!pub.attributes.publicLinkEnabled) {
+    const enabled = await tolerating409(() => api.asc("PATCH", `/v1/betaGroups/${pub.id}`, {
+      data: { type: "betaGroups", id: pub.id, attributes: { publicLinkEnabled: true, publicLinkLimitEnabled: false } },
     }), log, "public link");
-    if (enabled) group = enabled.data;
+    if (enabled) pub = enabled.data;
   }
-  const link = group.attributes.publicLinkEnabled ? group.attributes.publicLink : null;
+  const link = pub.attributes.publicLinkEnabled ? pub.attributes.publicLink : null;
   log(`${version} (${build}) is in "${GROUP}"; public link: ${link ?? "not yet, Apple enables it once a build passes Beta App Review"}`);
   return link;
 }

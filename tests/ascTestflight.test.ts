@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs script without type declarations
-import { GROUP, testflight } from "../scripts/asc/testflight.mjs";
+import { GROUP, INTERNAL_GROUP, testflight } from "../scripts/asc/testflight.mjs";
 
 const CHANGELOG = `## [0.88.2] - 2026-11-29
 
@@ -25,13 +25,19 @@ function fakeAsc({
       if (path.endsWith("/betaAppReviewDetail")) return { data: { id: "brd", attributes: betaContact } };
       if (path.includes("/appStoreVersions?")) return { data: [{ id: "v1" }] };
       if (path.endsWith("/appStoreReviewDetail")) return { data: { attributes: { ...CONTACT, notes: "notes" } } };
-      if (path.startsWith("/v1/betaGroups?")) return { data: group ? [group] : [] };
+      if (path.startsWith("/v1/betaGroups?")) {
+        if (path.includes(`filter[name]=${encodeURIComponent(INTERNAL_GROUP)}`)) return { data: group ? [{ id: "g-team" }] : [] };
+        return { data: group ? [group] : [] };
+      }
       if (path.endsWith("/betaBuildLocalizations")) return { data: [{ id: "bl", attributes: { locale: "en-US" } }] };
       throw new Error(`unexpected GET ${path}`);
     },
     async asc(method: string, path: string, body: any) {
       writes.push({ method, path, body });
-      if (path === "/v1/betaGroups") return { data: { id: "g-new", attributes: { publicLinkEnabled: false, publicLink: null } } };
+      if (path === "/v1/betaGroups") {
+        const internal = body.data.attributes.isInternalGroup;
+        return { data: { id: internal ? "g-team" : "g-new", attributes: { publicLinkEnabled: false, publicLink: null } } };
+      }
       if (path === "/v1/betaAppReviewSubmissions" && submitted) throw Object.assign(new Error("already submitted"), { status: 409 });
       if (path === "/v1/betaGroups/g-new" && method === "PATCH") {
         if (linkRefused) throw Object.assign(new Error("no approved build"), { status: 409 });
@@ -55,6 +61,7 @@ describe("testflight", () => {
       "POST /v1/betaAppLocalizations",
       "PATCH /v1/betaAppReviewDetails/brd",
       "POST /v1/betaGroups",
+      "POST /v1/betaGroups",
       "POST /v1/betaGroups/g-new/relationships/builds",
       "PATCH /v1/betaBuildLocalizations/bl",
       "POST /v1/betaAppReviewSubmissions",
@@ -62,9 +69,10 @@ describe("testflight", () => {
     ]);
     expect(writes[0].body.data.attributes).toMatchObject({ locale: "en-US", feedbackEmail: "contact@voltius.app", privacyPolicyUrl: "https://voltius.app/privacy" });
     expect(writes[1].body.data.attributes).toEqual({ ...CONTACT, notes: "notes", demoAccountRequired: false });
-    expect(writes[2].body.data.attributes.name).toBe(GROUP);
-    expect(writes[3].body).toEqual({ data: [{ type: "builds", id: "b1" }] });
-    expect(writes[4].body.data.attributes).toEqual({ whatsNew: "• LXC tabs survive closing the PVE tab" });
+    expect(writes[2].body.data.attributes).toEqual({ name: INTERNAL_GROUP, feedbackEnabled: true, isInternalGroup: true, hasAccessToAllBuilds: true });
+    expect(writes[3].body.data.attributes.name).toBe(GROUP);
+    expect(writes[4].body).toEqual({ data: [{ type: "builds", id: "b1" }] });
+    expect(writes[5].body.data.attributes).toEqual({ whatsNew: "• LXC tabs survive closing the PVE tab" });
   });
 
   it("keeps an existing group and contact, and tolerates a build already submitted", async () => {
