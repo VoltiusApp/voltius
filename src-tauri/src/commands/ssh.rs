@@ -61,8 +61,9 @@ pub async fn ssh_connect(
             settings,
             progress: id.channel_on(webview.clone()),
         });
+    // Boxed: Android builds this command's future on the WebView's ~1 MB JavaBridge stack.
     let connected = attempt
-        .run(client::connect(
+        .run(Box::pin(client::connect(
             app,
             session_id.clone(),
             &host,
@@ -93,7 +94,7 @@ pub async fn ssh_connect(
             on_verification.map(|id| id.channel_on(webview)),
             netbird,
             container,
-        ))
+        )))
         .await?;
 
     state.add(session_id.clone(), connected).await;
@@ -270,7 +271,7 @@ impl OneShotTarget {
         self,
         known_hosts: &Arc<KnownHostsStore>,
     ) -> Result<client::Authenticated, String> {
-        client::connect_authenticated(
+        Box::pin(client::connect_authenticated(
             Arc::clone(known_hosts),
             &self.host,
             self.port,
@@ -283,7 +284,7 @@ impl OneShotTarget {
                 proxy: self.proxy,
                 knock: self.knock,
             },
-        )
+        ))
         .await
     }
 }
