@@ -1514,6 +1514,8 @@ async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onD
     // Catches any events missed while offline
     (_loginSyncOwed ? syncOnLogin() : syncInBackground()).catch(logFailure("syncNow on realtime connect"));
     void useEnrollmentStore.getState().loadMyRequests();
+    // A session_shared push sent while this device was away is never replayed.
+    refetchActiveSessions().catch(logFailure("refetchActiveSessions on realtime connect"));
 
     // Seed connection-presence snapshot so we render correct state even before any
     // SSE event arrives this session.
