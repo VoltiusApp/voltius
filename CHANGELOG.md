@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.88.3] - 2026-11-29
+
+### Fixed
+
+- The Android app no longer crashes as soon as you open a host (#973)
+- Someone invited to a shared terminal while their app was closed now sees the invite when they open it, even if they are in no team
+
 ## [0.88.2] - 2026-11-29
 
 ### Fixed
