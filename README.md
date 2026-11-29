@@ -130,6 +130,8 @@ winget install --id Voltius.Voltius -e
 Windows SmartScreen may warn that the publisher is unverified (the app is not yet
 code-signed) — choose **More info → Run anyway**.
 
+Double-click an empty area of the title bar to maximize the window or restore its previous size.
+
 ### <img src=".github/media/icons/android.svg" alt="" height="22" align="center" /> Android — Obtainium
 
 [Obtainium](https://github.com/ImranR98/Obtainium) is the recommended way: it watches this

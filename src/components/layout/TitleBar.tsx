@@ -207,16 +207,6 @@ export default function TitleBar() {
     closeUnifiedTab(tabId);
   };
 
-  const handleDragRegionMouseDown = (e: React.MouseEvent) => {
-    // Left button only — other buttons handed the gesture to the window manager,
-    // which swallowed the release.
-    if (e.button !== 0) return;
-    const target = e.target as HTMLElement;
-    if (!target.closest('button, a, input, [role="button"]')) {
-      appWindow.startDragging();
-    }
-  };
-
   const updateTitlebarDropTarget = (e: React.MouseEvent<HTMLDivElement>) => {
     const drag = useDragStore.getState();
     if (drag.dragType !== "pane" && drag.dragType !== "tab") return;
@@ -265,7 +255,7 @@ export default function TitleBar() {
 
   return (
     <div
-      onMouseDown={handleDragRegionMouseDown}
+      data-tauri-drag-region="deep"
       className="flex items-center h-[4.133rem] shrink-0 select-none bg-transparent"
     >
       {/* Tabs row */}
@@ -597,7 +587,7 @@ export default function TitleBar() {
       )}
 
       {titleBarItems.map(({ key, node }) => (
-        <span key={key} className="flex items-center shrink-0">{node}</span>
+        <span key={key} data-tauri-drag-region="false" className="flex items-center shrink-0">{node}</span>
       ))}
 
       <NotificationBell />

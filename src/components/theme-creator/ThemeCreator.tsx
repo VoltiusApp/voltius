@@ -682,8 +682,7 @@ export default function ThemeCreator() {
       setHoverRect((e.target as Element).getBoundingClientRect());
     };
 
-    // Intercept mousedown to prevent appWindow.startDragging() on the titlebar,
-    // which would consume the click event before our listener sees it.
+    // Let the picker receive clicks on the titlebar before native window dragging starts.
     const onMouseDown = (e: MouseEvent) => {
       e.stopPropagation();
     };
