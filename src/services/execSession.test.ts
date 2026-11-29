@@ -47,7 +47,7 @@ test("an LXC shell opens on the parent's connection under the id its tab gets", 
 test("a docker exec opened from an LXC tab targets the daemon inside that LXC", async () => {
   const lxc = await openContainerExec("p1", { kind: "lxc", vmid: 101 }, "pct: web");
   const id = await openDockerExec(lxc, "abc", "exec: abc");
-  expect(execCalls().at(-1)).toEqual({
+  expect(execCalls().pop()).toEqual({
     sessionId: id,
     viaSessionId: lxc,
     target: { kind: "docker", containerId: "abc", lxcVmid: 101 },

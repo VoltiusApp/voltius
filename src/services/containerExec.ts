@@ -12,7 +12,10 @@ export function containerTargetOf(exec: ContainerExec): ContainerTarget {
 }
 
 /** A docker exec opened from a container tab reaches the daemon that tab's LXC runs. */
-export function dockerTargetFrom(via: TerminalSession | undefined, containerId: string): ContainerTarget {
+export function dockerTargetFrom(
+  via: TerminalSession | undefined,
+  containerId: string,
+): Extract<ContainerTarget, { kind: "docker" }> {
   const exec = via?.containerExec;
   return { kind: "docker", containerId, lxcVmid: exec?.kind === "lxc" ? exec.vmid : exec?.lxcVmid };
 }
