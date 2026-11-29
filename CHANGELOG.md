@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.88.2] - 2026-11-29
+
+### Fixed
+
+- Closing a Proxmox host tab no longer breaks the LXC (`pct exec`) and docker exec tabs opened from it, which used to reconnect to a shell on the host. A container tab that drops reconnects into its container, on a connection another tab of the host still holds when there is one, so it needs no new login. Tabs dropped together share one reconnection, a container that is gone shows its error instead of retrying, and the container's SFTP panel keeps working after the host tab closes (#970)
+
 ## [0.88.1] - 2026-11-28
 
 ### Changed
