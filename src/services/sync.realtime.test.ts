@@ -266,6 +266,23 @@ test("every stream that opens reloads my join requests, Pro or not", async () =>
   expect(requestFetches()).toBe(2);
 });
 
+test("every stream that opens lists the shared sessions, Pro or not", async () => {
+  const sessionLists = () => h.appFetch.mock.calls.filter(([url]) => String(url).endsWith("/v1/terminal-sessions")).length;
+  useSubscriptionStore.setState({ isPro: false });
+  h.connect = opensThenDrops;
+  serverAnswers();
+
+  startRealtimeSync();
+  await vi.advanceTimersByTimeAsync(0);
+  await vi.dynamicImportSettled();
+  expect(sessionLists()).toBe(1);
+
+  await vi.advanceTimersByTimeAsync(6_000);
+  await vi.dynamicImportSettled();
+  expect(h.connects).toHaveLength(2);
+  expect(sessionLists()).toBe(2);
+});
+
 test("a paused device opens no stream", async () => {
   setSyncPaused(true);
 
