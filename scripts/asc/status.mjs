@@ -8,7 +8,8 @@ const builds = await get(`/v1/builds?filter[app]=${a.id}&sort=-uploadedDate&limi
 console.log(`\nbuilds (${builds.data.length}):`);
 for (const b of builds.data) {
   const at = b.attributes;
-  console.log(`  ${b.id} v${at.version} uploaded=${at.uploadedDate} state=${at.processingState} expired=${at.expired} encryption=${at.usesNonExemptEncryption}`);
+  const beta = builds.included?.find((i) => i.type === "buildBetaDetails" && i.id === b.relationships?.buildBetaDetail?.data?.id);
+  console.log(`  ${b.id} v${at.version} uploaded=${at.uploadedDate} state=${at.processingState} expired=${at.expired} encryption=${at.usesNonExemptEncryption} testflight=${beta?.attributes.externalBuildState ?? "-"}`);
 }
 
 const versions = await get(`/v1/apps/${a.id}/appStoreVersions?limit=5`);
@@ -34,4 +35,4 @@ for (const d of decls.data) {
 }
 
 const groups = await get(`/v1/apps/${a.id}/betaGroups`);
-console.log(`\nbeta groups: ${groups.data.map((g) => `${g.attributes.name}(internal=${g.attributes.isInternalGroup})`).join(", ") || "none"}`);
+console.log(`\nbeta groups: ${groups.data.map((g) => `${g.attributes.name}(internal=${g.attributes.isInternalGroup} link=${g.attributes.publicLinkEnabled ? g.attributes.publicLink : "off"})`).join(", ") || "none"}`);

@@ -1,7 +1,8 @@
 # Reads or updates the App Store Connect record of the iOS app (Voltius SSH,
 # bundle id app.voltius) through the App Store Connect API. The release task
-# submits an uploaded build for review, as ios.yml does on each tag; the
-# schedule submits the newest build when a tag found another version in review.
+# submits an uploaded build for review and the testflight task offers it to the
+# public TestFlight beta, as ios.yml does on each tag; the schedule submits the
+# newest build when a tag found another version in review.
 name: asc
 
 on:
@@ -18,13 +19,13 @@ on:
         required: true
         default: status
         type: choice
-        options: [status, listing, release]
+        options: [status, listing, release, testflight]
       version:
-        description: "release only: version to submit (e.g. 0.66.0); empty for the newest build"
+        description: "release/testflight: version to submit (e.g. 0.66.0); empty for the newest build"
         required: false
         type: string
       build:
-        description: "release only: build number of that version (e.g. 159.1)"
+        description: "release/testflight: build number of that version (e.g. 159.1)"
         required: false
         type: string
 
@@ -53,8 +54,8 @@ jobs:
           VERSION: ${{ inputs.version }}
           BUILD: ${{ inputs.build }}
         run: |
-          if [ "$TASK" = release ] && [ -n "$VERSION" ]; then
-            node scripts/asc/release.mjs --version "$VERSION" --build "$BUILD"
+          if [ -n "$VERSION" ] && { [ "$TASK" = release ] || [ "$TASK" = testflight ]; }; then
+            node "scripts/asc/$TASK.mjs" --version "$VERSION" --build "$BUILD"
           else
             node "scripts/asc/$TASK.mjs"
           fi
