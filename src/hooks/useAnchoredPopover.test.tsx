@@ -34,6 +34,19 @@ test("a press outside or Escape closes it", () => {
   expect(onClose).toHaveBeenCalledTimes(2);
 });
 
+test("a press on the title bar closes it although Tauri's drag script stops it at document", () => {
+  const dragScript = (e: Event) => e.stopImmediatePropagation();
+  document.addEventListener("mousedown", dragScript);
+  try {
+    const onClose = vi.fn();
+    const { getByText } = render(<Harness open onClose={onClose} />);
+    fireEvent.mouseDown(getByText("outside"));
+    expect(onClose).toHaveBeenCalledOnce();
+  } finally {
+    document.removeEventListener("mousedown", dragScript);
+  }
+});
+
 test("does nothing while closed", () => {
   const onClose = vi.fn();
   const { getByText } = render(<Harness open={false} onClose={onClose} />);

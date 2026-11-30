@@ -7,6 +7,7 @@ import { MenuItemList, isInMenuPortal, type ContextMenuItem } from "@/components
 import { chevronRotateStyle } from "@/utils/icons";
 import { searchMatcher } from "@/utils/search";
 import { usePopoverFade } from "@/hooks/useDelayedUnmount";
+import { onDocumentMouseDown } from "@/lib/documentPress";
 
 export interface DropdownOption<T extends string> {
   value: T;
@@ -80,8 +81,7 @@ export function ToolbarDropdown<T extends string>({
     const handler = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node) && !isInMenuPortal(e.target)) setOpen(false);
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    return onDocumentMouseDown(handler);
   }, [open]);
 
   const menuItems = items ?? [];

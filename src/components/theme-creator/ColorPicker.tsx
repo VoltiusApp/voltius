@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useMountFade } from "@/hooks/useDelayedUnmount";
+import { onDocumentMouseDown } from "@/lib/documentPress";
 
 const CHECKERBOARD = `url('data:image/svg+xml;charset=utf-8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="8" height="8" fill="%23e6e6e6"/><rect x="8" width="8" height="8" fill="%23ffffff"/><rect y="8" width="8" height="8" fill="%23ffffff"/><rect x="8" y="8" width="8" height="8" fill="%23e6e6e6"/></svg>')`;
 
@@ -204,8 +205,7 @@ function Popover({
     const onDown = (e: MouseEvent) => {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) onClose();
     };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
+    return onDocumentMouseDown(onDown);
   }, [onClose]);
 
   const currentHex = hsvaToHex(h, s, v, a);

@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useAuditStore } from "@/stores/auditStore";
 import type { AuditContext } from "@/services/auditContext";
 import { usePopoverFade } from "@/hooks/useDelayedUnmount";
+import { onDocumentMouseDown } from "@/lib/documentPress";
 
 interface Props {
   context: AuditContext;
@@ -23,8 +24,7 @@ export function AuditExportButton({ context }: Props) {
     const handler = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    return onDocumentMouseDown(handler);
   }, [open]);
 
   async function doExport(format: "csv" | "json") {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { searchUsers, type UserSearchResult } from "@/services/teamService";
+import { onDocumentMouseDown } from "@/lib/documentPress";
 
 export type { UserSearchResult };
 
@@ -46,8 +47,7 @@ export function useUserSearch(excludeIds?: Set<string>) {
       if (!inputRef.current?.contains(e.target as Node) && !dropdownRef.current?.contains(e.target as Node))
         setOpen(false);
     };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
+    return onDocumentMouseDown(h);
   }, [open]);
 
   const reset = () => { setQuery(""); setResults([]); setOpen(false); };
