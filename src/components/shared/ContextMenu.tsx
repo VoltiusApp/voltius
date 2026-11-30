@@ -210,9 +210,11 @@ interface ContextMenuProps {
   pos: { x: number; y: number };
   onClose: () => void;
   direction?: "up" | "down";
+  /** Names what the menu acts on when the trigger alone doesn't, e.g. a small avatar. */
+  header?: { title: string; subtitle?: string };
 }
 
-export function ContextMenu({ items, pos, onClose, direction = "down" }: ContextMenuProps) {
+export function ContextMenu({ items, pos, onClose, direction = "down", header }: ContextMenuProps) {
   const uiScale = useUIStore((s) => s.uiScale);
   const menuRef = useRef<HTMLDivElement>(null);
   const left = useFittedStart(menuRef, pos.x, "width", [uiScale, items]);
@@ -252,6 +254,12 @@ export function ContextMenu({ items, pos, onClose, direction = "down" }: Context
         transformOrigin: "top left",
       }}
     >
+      {header && (
+        <div data-menu-header="" className="flex flex-col min-w-0 px-3 pt-2 pb-2 mb-1 border-b border-(--t-border)">
+          <span className="text-sm font-semibold truncate text-(--t-text-primary)">{header.title}</span>
+          {header.subtitle && <span className="text-xs truncate text-(--t-text-dim)">{header.subtitle}</span>}
+        </div>
+      )}
       <MenuItemList items={items} onClose={onClose} />
     </div>,
     document.body,

@@ -40,6 +40,7 @@ import { attachGuestOutput, useTeamSessionStore } from "./teamSessionStore.ts";
 
 const connStub = () => ({
   close: vi.fn(), requestControl: vi.fn(), grantControl: vi.fn(), revokeControl: vi.fn(),
+  releaseControl: vi.fn(), removeParticipant: vi.fn(),
 });
 const get = () => useTeamSessionStore.getState();
 
@@ -68,15 +69,19 @@ beforeEach(() => {
   useTeamSessionStore.setState({ activeSessions: [], connections: {} });
 });
 
-test("requestControl/grantControl/revokeControl delegate to the connection", () => {
+test("every control and removal action delegates to the connection", () => {
   const c = connStub();
   useTeamSessionStore.setState({ connections: { L1: { multiplayerSessionId: "m1", role: "host", myUserId: "u1", participants: [], controlHolder: "", controlRequester: null, connection: c as never } } });
   get().requestControl("L1");
   get().grantControl("L1", "u2");
   get().revokeControl("L1");
+  get().releaseControl("L1");
+  get().removeParticipant("L1", "u3");
   expect(c.requestControl).toHaveBeenCalledOnce();
   expect(c.grantControl).toHaveBeenCalledWith("u2");
   expect(c.revokeControl).toHaveBeenCalledOnce();
+  expect(c.releaseControl).toHaveBeenCalledOnce();
+  expect(c.removeParticipant).toHaveBeenCalledWith("u3");
 });
 
 test("leaveSession closes the connection and removes it from state", () => {
@@ -115,7 +120,20 @@ test("joinSession wires callbacks that drive the participant/control state machi
   expect(get().connections[localId]).toMatchObject({ controlHolder: "u2", controlRequester: "u3" });
 
   cb.onSessionEnded(); // guest → marked ended, not removed
-  expect(get().connections[localId].ended).toBe(true);
+  expect(get().connections[localId]).toMatchObject({ ended: true, removedByHost: false });
+});
+
+test("a guest the host removed is told so, not just that the session ended", async () => {
+  let cb: any;
+  mp.openWebSocket.mockImplementation((...args: any[]) => {
+    cb = args.find((a) => a && typeof a === "object" && "onParticipantList" in a);
+    return connStub();
+  });
+  const localId = await get().joinSession("m1", () => {});
+
+  cb.onSessionEnded("removed");
+
+  expect(get().connections[localId]).toMatchObject({ ended: true, removedByHost: true });
 });
 
 async function shareAsHost(localId: string): Promise<any> {

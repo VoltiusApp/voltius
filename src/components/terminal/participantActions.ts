@@ -1,51 +1,82 @@
 import { useTranslation } from "react-i18next";
-import { useTeamSessionStore, type MultiplayerSessionState } from "@/stores/teamSessionStore";
+import { useTeamSessionStore, type MultiplayerSessionState, type Participant } from "@/stores/teamSessionStore";
+import { writeClipboard } from "@/utils/clipboard";
+import { appToast } from "@/services/appToast";
 
-export interface ControlAction {
-  slug: "give-control" | "take-back-control";
+export type ParticipantActionSlug = "give-control" | "take-back-control" | "hand-back-control" | "copy-handle" | "remove";
+
+export interface ParticipantAction {
+  slug: ParticipantActionSlug;
   icon: string;
   label: string;
+  danger?: boolean;
   disabledReason?: string;
   run: () => void;
 }
 
-interface ControlOps {
+interface ParticipantOps {
   grant: (userId: string) => void;
   revoke: () => void;
+  release: () => void;
+  remove: (userId: string) => void;
+  copyHandle: (handle: string) => void;
 }
 
-type ControlState = Pick<MultiplayerSessionState, "role" | "myUserId" | "controlHolder" | "ended">;
+type ParticipantState = Pick<MultiplayerSessionState, "role" | "myUserId" | "controlHolder" | "ended">;
 
-/** What a click on `userId`'s avatar offers; asking for control and revoking it stay on the bar's own buttons. */
-export function controlActionFor(
-  mp: ControlState,
-  userId: string,
-  ops: ControlOps,
+export const isControlAction = (a: ParticipantAction): boolean => a.slug !== "copy-handle" && a.slug !== "remove";
+
+/** What `person`'s avatar offers; asking for control and revoking it also stay on the bar's own buttons. */
+export function participantActions(
+  mp: ParticipantState,
+  person: Participant,
+  ops: ParticipantOps,
   t: (key: string) => string,
-): ControlAction | null {
-  if (mp.ended) return null;
+): ParticipantAction[] {
   const label = (key: string) => t(`terminal.multiplayerBar.${key}`);
+  const userId = person.user_id;
+  const copy: ParticipantAction[] = person.handle
+    ? [{ slug: "copy-handle", icon: "lucide:at-sign", label: label("copyHandle"), run: () => ops.copyHandle(person.handle) }]
+    : [];
+  if (mp.ended) return copy;
+
   const isHost = mp.role === "host";
   const holds = userId === mp.controlHolder;
-  const takeBack: ControlAction = {
-    slug: "take-back-control", icon: "lucide:pencil-off", label: label("takeBackControl"), run: ops.revoke,
+  if (userId === mp.myUserId) {
+    const handBack: ParticipantAction = {
+      slug: "hand-back-control", icon: "lucide:pencil-off", label: label("handBackControl"), run: ops.release,
+    };
+    return [...(!isHost && holds ? [handBack] : []), ...copy];
+  }
+
+  const hostOnly = isHost ? {} : { disabledReason: label("hostOnly"), run: () => {} };
+  const control: ParticipantAction[] = holds
+    ? isHost ? [{ slug: "take-back-control", icon: "lucide:pencil-off", label: label("takeBackControl"), run: ops.revoke }] : []
+    : [{ slug: "give-control", icon: "lucide:pencil", label: label("giveControl"), run: () => ops.grant(userId), ...hostOnly }];
+  const remove: ParticipantAction = {
+    slug: "remove", icon: "lucide:user-x", label: label("removeFromSession"), danger: true,
+    run: () => ops.remove(userId), ...hostOnly,
   };
-  const give: ControlAction = {
-    slug: "give-control", icon: "lucide:pencil", label: label("giveControl"), run: () => ops.grant(userId),
-  };
-  if (userId === mp.myUserId) return null;
-  if (holds) return isHost ? takeBack : null;
-  return isHost ? give : { ...give, disabledReason: label("hostOnly"), run: () => {} };
+  return [...control, ...copy, remove];
 }
 
-export function useControlActions(localSessionId: string): (userId: string) => ControlAction | null {
+export function useParticipantActions(localSessionId: string): (person: Participant) => ParticipantAction[] {
   const { t } = useTranslation();
   const mp = useTeamSessionStore((s) => s.connections[localSessionId]);
   const grantControl = useTeamSessionStore((s) => s.grantControl);
   const revokeControl = useTeamSessionStore((s) => s.revokeControl);
-  const ops: ControlOps = {
+  const releaseControl = useTeamSessionStore((s) => s.releaseControl);
+  const removeParticipant = useTeamSessionStore((s) => s.removeParticipant);
+  const ops: ParticipantOps = {
     grant: (userId) => grantControl(localSessionId, userId),
     revoke: () => revokeControl(localSessionId),
+    release: () => releaseControl(localSessionId),
+    remove: (userId) => removeParticipant(localSessionId, userId),
+    copyHandle: (handle) => {
+      writeClipboard(`@${handle}`)
+        .then(() => appToast("success", t("terminal.multiplayerBar.handleCopied", { handle: `@${handle}` })))
+        .catch(() => {});
+    },
   };
-  return (userId) => (mp ? controlActionFor(mp, userId, ops, t) : null);
+  return (person) => (mp ? participantActions(mp, person, ops, t) : []);
 }

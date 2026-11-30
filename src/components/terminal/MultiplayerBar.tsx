@@ -84,7 +84,13 @@ export function MultiplayerBar({ localSessionId, touch }: MultiplayerBarProps) {
           <>
             <StatusDot tone="error" />
             <span className="text-xs font-semibold" style={{ color: "var(--t-status-error)" }}>
-              {mpState.keyWait === "failed" ? t("terminal.multiplayerBar.keyFailed") : t("terminal.multiplayerBar.ended")}
+              {t(
+                mpState.keyWait === "failed"
+                  ? "terminal.multiplayerBar.keyFailed"
+                  : mpState.removedByHost
+                    ? "terminal.multiplayerBar.removed"
+                    : "terminal.multiplayerBar.ended",
+              )}
             </span>
           </>
         ) : (
@@ -119,8 +125,7 @@ export function MultiplayerBar({ localSessionId, touch }: MultiplayerBarProps) {
             <ParticipantMenu
               key={p.user_id}
               localSessionId={localSessionId}
-              userId={p.user_id}
-              label={peer(p.user_id, { fallbackHandle: p.handle }).primary}
+              person={p}
               direction="up"
               className="rounded-full"
             >

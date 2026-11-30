@@ -70,6 +70,8 @@ test("sent frames never carry an identity string", async () => {
   conn.requestControl();
   conn.grantControl("u9");
   conn.revokeControl();
+  conn.releaseControl();
+  conn.removeParticipant("u9");
 
   expect(MockWS.last.sent.length).toBeGreaterThan(0);
   for (const frame of MockWS.last.sent) {
@@ -94,6 +96,19 @@ test("a participant is named by the handle the server resolved", async () => {
   expect(cb.onParticipantLeft).toHaveBeenCalledWith("u3");
   expect(cb.onParticipantList).toHaveBeenCalledWith([{ user_id: "u1", handle: "A" }]);
   expect(cb.onSessionEnded).toHaveBeenCalledTimes(1);
+
+  fire({ type: "session_ended", reason: "removed" });
+  expect(cb.onSessionEnded).toHaveBeenLastCalledWith("removed");
+});
+
+test("removal and release frames carry only the type and a user id", async () => {
+  const conn = openWebSocket("https://s", "sid", "jwt", await key(), noopCallbacks());
+  conn.removeParticipant("u9");
+  conn.releaseControl();
+  expect(MockWS.last.sent.slice(-2).map((f) => JSON.parse(f))).toEqual([
+    { type: "remove_participant", target_user_id: "u9" },
+    { type: "release_control" },
+  ]);
 });
 
 test("output messages are decrypted before reaching onOutput", async () => {
