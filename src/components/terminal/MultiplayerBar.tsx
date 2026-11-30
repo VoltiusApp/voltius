@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
@@ -9,6 +10,8 @@ import { avatarLabel, usePeerResolver } from "@/services/peerName";
 import { closeSessionTabs } from "@/services/closeSession";
 import { useDismissBlockedReason } from "@/hooks/useSessionLocked";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
+import ParticipantsSheet from "@/components/mobile/sheets/ParticipantsSheet";
+import { OverflowParticipantMenu, ParticipantMenu } from "./ParticipantMenu";
 
 const SIZES = {
   pointer: { avatars: 5, avatar: 24, people: "gap-1.5", button: "px-2 py-1 rounded-md text-xs", leave: "px-2 py-1 rounded-md text-xs", icon: 12 },
@@ -32,6 +35,7 @@ export function MultiplayerBar({ localSessionId, touch }: MultiplayerBarProps) {
   const revokeControl = useTeamSessionStore((s) => s.revokeControl);
   const stopSharing = useTeamSessionStore((s) => s.stopSharing);
   const leaveBlockedReason = useDismissBlockedReason(localSessionId);
+  const [peopleOpen, setPeopleOpen] = useState(false);
 
   if (!mpState) return null;
 
@@ -41,6 +45,20 @@ export function MultiplayerBar({ localSessionId, touch }: MultiplayerBarProps) {
   const myUserId = mpState.myUserId;
   const iControlHolder = holdsControl(mpState);
   const hasPendingRequest = mpState.controlRequester !== null && mpState.controlRequester !== myUserId;
+
+  const shown = mpState.participants.slice(0, size.avatars);
+  const hidden = mpState.participants.slice(size.avatars);
+  const avatar = (p: { user_id: string; handle: string }) => (
+    <PresenceAvatar
+      key={p.user_id}
+      handle={avatarLabel(peer(p.user_id, { fallbackHandle: p.handle }))}
+      size={size.avatar}
+      hasControl={p.user_id === mpState.controlHolder}
+    />
+  );
+  const overflow = (
+    <AvatarOverflow count={hidden.length} size={size.avatar} ringColor="var(--t-bg-terminal)" overlap={false} />
+  );
 
   const handleStopOrLeave = async () => {
     if (isHost) {
@@ -85,26 +103,44 @@ export function MultiplayerBar({ localSessionId, touch }: MultiplayerBarProps) {
         )}
       </div>
 
-      {/* Participants */}
-      <div className={`flex items-center flex-1 ${size.people}`}>
-        {mpState.participants.slice(0, size.avatars).map((p) => {
-          const who = peer(p.user_id, { fallbackHandle: p.handle });
-          return (
-            <PresenceAvatar
+      {touch ? (
+        <button
+          data-multiplayer-people
+          className={`flex items-center flex-1 min-w-0 self-stretch ${size.people}`}
+          aria-label={t("terminal.multiplayerBar.people")}
+          onClick={() => setPeopleOpen(true)}
+        >
+          {shown.map(avatar)}
+          {overflow}
+        </button>
+      ) : (
+        <div className={`flex items-center flex-1 ${size.people}`}>
+          {shown.map((p) => (
+            <ParticipantMenu
               key={p.user_id}
-              handle={avatarLabel(who)}
-              size={size.avatar}
-              hasControl={p.user_id === mpState.controlHolder}
-            />
-          );
-        })}
-        <AvatarOverflow
-          count={mpState.participants.length - size.avatars}
-          size={size.avatar}
-          ringColor="var(--t-bg-terminal)"
-          overlap={false}
-        />
-      </div>
+              localSessionId={localSessionId}
+              userId={p.user_id}
+              label={peer(p.user_id, { fallbackHandle: p.handle }).primary}
+              direction="up"
+              className="rounded-full"
+            >
+              {avatar(p)}
+            </ParticipantMenu>
+          ))}
+          {hidden.length > 0 && (
+            <OverflowParticipantMenu
+              localSessionId={localSessionId}
+              participants={hidden}
+              label={t("terminal.multiplayerBar.people")}
+              direction="up"
+              className="rounded-full"
+            >
+              {overflow}
+            </OverflowParticipantMenu>
+          )}
+        </div>
+      )}
+      {peopleOpen && <ParticipantsSheet localSessionId={localSessionId} onClose={() => setPeopleOpen(false)} />}
 
       {/* Control actions — hidden when session has ended */}
       {!mpState.ended && !isHost && !iControlHolder && mpState.controlRequester !== myUserId && (

@@ -248,3 +248,32 @@ test("control holder's avatar tooltip carries the member name and the has-contro
   const tip = container.querySelector('[title*="Jan Novák"]')?.getAttribute("title");
   expect(tip).toBe("Jan Novák · shared.presence.hasControl");
 });
+
+const twoPeople = [{ user_id: "me", handle: "host-handle" }, { user_id: "g1", handle: "guest-handle" }];
+
+test("the host clicks a participant's avatar and hands them control without a request", () => {
+  state.connections[LOCAL_ID] = mk({ role: "host", myUserId: "me", controlHolder: "me", participants: twoPeople });
+  render(<MultiplayerBar localSessionId={LOCAL_ID} />);
+  expect(screen.queryAllByRole("button", { name: "@host-handle" })).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "@guest-handle" }));
+  fireEvent.click(screen.getByText("terminal.multiplayerBar.giveControl"));
+  expect(h.grant).toHaveBeenCalledWith(LOCAL_ID, "g1");
+});
+
+test("right-clicking the holder's avatar takes control back", () => {
+  state.connections[LOCAL_ID] = mk({ role: "host", myUserId: "me", controlHolder: "g1", participants: twoPeople });
+  render(<MultiplayerBar localSessionId={LOCAL_ID} />);
+  fireEvent.contextMenu(screen.getByRole("button", { name: "@guest-handle" }));
+  fireEvent.click(screen.getByText("terminal.multiplayerBar.takeBackControl"));
+  expect(h.revoke).toHaveBeenCalledWith(LOCAL_ID);
+});
+
+test("on touch the avatar row opens the people sheet, where the host hands over control", () => {
+  state.connections[LOCAL_ID] = mk({ role: "host", myUserId: "me", controlHolder: "me", participants: twoPeople });
+  const { container } = render(<MultiplayerBar localSessionId={LOCAL_ID} touch />);
+  fireEvent.click(container.querySelector("[data-multiplayer-people]")!);
+  const give = document.querySelector<HTMLButtonElement>('[data-participant-row="g1"] [data-participant-action="give-control"]')!;
+  fireEvent.click(give);
+  expect(h.grant).toHaveBeenCalledWith(LOCAL_ID, "g1");
+  expect(document.querySelector('[data-participant-row="me"] [data-participant-action]')).toBeNull();
+});
