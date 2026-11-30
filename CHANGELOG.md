@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.88.5] - 2026-11-30
+
+### Fixed
+
+- Clicking an empty part of the title bar closes an open menu or popover again, such as New session, notifications or share (#977)
+
 ## [0.88.4] - 2026-11-30
 
 ### Added
