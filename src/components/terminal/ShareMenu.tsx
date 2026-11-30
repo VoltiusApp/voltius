@@ -479,7 +479,7 @@ function ActiveSharingView({
               <ParticipantMenu
                 key={p.user_id}
                 localSessionId={localSessionId}
-                userId={p.user_id}
+                person={p}
                 label={who.primary}
                 direction="down"
                 className="rounded-full"

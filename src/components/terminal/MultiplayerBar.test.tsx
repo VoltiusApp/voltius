@@ -5,6 +5,8 @@ const h = vi.hoisted(() => ({
   request: vi.fn(),
   grant: vi.fn(),
   revoke: vi.fn(),
+  release: vi.fn(),
+  remove: vi.fn(),
   stop: vi.fn(),
   leave: vi.fn(),
   closeTabs: vi.fn(),
@@ -27,6 +29,8 @@ vi.mock("@/stores/teamSessionStore", () => ({
       requestControl: typeof h.request;
       grantControl: typeof h.grant;
       revokeControl: typeof h.revoke;
+      releaseControl: typeof h.release;
+      removeParticipant: typeof h.remove;
       stopSharing: typeof h.stop;
       leaveSession: typeof h.leave;
     }) => unknown,
@@ -36,6 +40,8 @@ vi.mock("@/stores/teamSessionStore", () => ({
       requestControl: h.request,
       grantControl: h.grant,
       revokeControl: h.revoke,
+      releaseControl: h.release,
+      removeParticipant: h.remove,
       stopSharing: h.stop,
       leaveSession: h.leave,
     }),
@@ -74,6 +80,8 @@ beforeEach(() => {
   h.request.mockReset();
   h.grant.mockReset();
   h.revoke.mockReset();
+  h.release.mockReset();
+  h.remove.mockReset();
   h.stop.mockReset().mockResolvedValue(undefined);
   h.leave.mockReset();
   h.closeTabs.mockReset();
@@ -254,26 +262,52 @@ const twoPeople = [{ user_id: "me", handle: "host-handle" }, { user_id: "g1", ha
 test("the host clicks a participant's avatar and hands them control without a request", () => {
   state.connections[LOCAL_ID] = mk({ role: "host", myUserId: "me", controlHolder: "me", participants: twoPeople });
   render(<MultiplayerBar localSessionId={LOCAL_ID} />);
-  expect(screen.queryAllByRole("button", { name: "@host-handle" })).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "@guest-handle" }));
   fireEvent.click(screen.getByText("terminal.multiplayerBar.giveControl"));
   expect(h.grant).toHaveBeenCalledWith(LOCAL_ID, "g1");
 });
 
-test("right-clicking the holder's avatar takes control back", () => {
+test("right-clicking the holder's avatar takes control back; the same menu removes them", () => {
   state.connections[LOCAL_ID] = mk({ role: "host", myUserId: "me", controlHolder: "g1", participants: twoPeople });
   render(<MultiplayerBar localSessionId={LOCAL_ID} />);
   fireEvent.contextMenu(screen.getByRole("button", { name: "@guest-handle" }));
   fireEvent.click(screen.getByText("terminal.multiplayerBar.takeBackControl"));
   expect(h.revoke).toHaveBeenCalledWith(LOCAL_ID);
+  fireEvent.contextMenu(screen.getByRole("button", { name: "@guest-handle" }));
+  fireEvent.click(screen.getByText("terminal.multiplayerBar.removeFromSession"));
+  expect(h.remove).toHaveBeenCalledWith(LOCAL_ID, "g1");
 });
 
-test("on touch the avatar row opens the people sheet, where the host hands over control", () => {
+test("a guest holding control hands it back from their own avatar", () => {
+  state.connections[LOCAL_ID] = mk({ role: "guest", myUserId: "g1", controlHolder: "g1", participants: twoPeople });
+  render(<MultiplayerBar localSessionId={LOCAL_ID} />);
+  fireEvent.click(screen.getByRole("button", { name: "@guest-handle" }));
+  fireEvent.click(screen.getByText("terminal.multiplayerBar.handBackControl"));
+  expect(h.release).toHaveBeenCalledWith(LOCAL_ID);
+});
+
+test("a removed guest is told the host removed them", () => {
+  state.connections[LOCAL_ID] = { ...mk({ role: "guest", ended: true }), removedByHost: true };
+  render(<MultiplayerBar localSessionId={LOCAL_ID} />);
+  expect(screen.getByText("terminal.multiplayerBar.removed")).toBeTruthy();
+});
+
+test("on touch the avatar row opens the people sheet, where the host hands over control in one tap", () => {
   state.connections[LOCAL_ID] = mk({ role: "host", myUserId: "me", controlHolder: "me", participants: twoPeople });
   const { container } = render(<MultiplayerBar localSessionId={LOCAL_ID} touch />);
   fireEvent.click(container.querySelector("[data-multiplayer-people]")!);
-  const give = document.querySelector<HTMLButtonElement>('[data-participant-row="g1"] [data-participant-action="give-control"]')!;
-  fireEvent.click(give);
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-participant-row="g1"] [data-participant-quick="give-control"]')!);
   expect(h.grant).toHaveBeenCalledWith(LOCAL_ID, "g1");
-  expect(document.querySelector('[data-participant-row="me"] [data-participant-action]')).toBeNull();
+  expect(document.querySelector('[data-participant-row="me"] [data-participant-quick]')).toBeNull();
+});
+
+test("on touch removing someone goes through a confirmation", () => {
+  state.connections[LOCAL_ID] = mk({ role: "host", myUserId: "me", controlHolder: "me", participants: twoPeople });
+  const { container } = render(<MultiplayerBar localSessionId={LOCAL_ID} touch />);
+  fireEvent.click(container.querySelector("[data-multiplayer-people]")!);
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-participant-row="g1"] button')!);
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-participant-action="remove"]')!);
+  expect(h.remove).not.toHaveBeenCalled();
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-participant-action="remove-confirm"]')!);
+  expect(h.remove).toHaveBeenCalledWith(LOCAL_ID, "g1");
 });

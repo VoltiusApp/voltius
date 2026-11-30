@@ -65,6 +65,10 @@ interface TeamSessionStore {
   requestControl: (localSessionId: string) => void;
   grantControl: (localSessionId: string, targetUserId: string) => void;
   revokeControl: (localSessionId: string) => void;
+  /** Guest holding control: hands it back to the host. */
+  releaseControl: (localSessionId: string) => void;
+  /** Host: disconnects `targetUserId` and keeps them out of this session until invited again. */
+  removeParticipant: (localSessionId: string, targetUserId: string) => void;
 
   getState: (localSessionId: string) => MultiplayerSessionState | undefined;
 }
@@ -78,6 +82,8 @@ export interface MultiplayerSessionState {
   controlRequester: string | null;
   connection: MultiplayerConnection;
   ended?: boolean;
+  /** Guest only: the host removed me rather than ending the session. */
+  removedByHost?: boolean;
   vaultOwnerTier?: string;
   /** Guest only: set while the host has not wrapped the key for me, or after that wait failed. */
   keyWait?: "waiting" | "failed";
@@ -147,7 +153,7 @@ function makeCallbacks(localSessionId: string, set: any, get: any) {
     onKeyRequest: (userId: string) => {
       wrapKeyForUser(get, localSessionId, userId).catch(console.error);
     },
-    onSessionEnded: () => {
+    onSessionEnded: (reason?: string) => {
       set((s: TeamSessionStore) => {
         const existing = s.connections[localSessionId];
         if (!existing || existing.role === "host") {
@@ -155,7 +161,7 @@ function makeCallbacks(localSessionId: string, set: any, get: any) {
           delete next[localSessionId];
           return { connections: next };
         }
-        return { connections: { ...s.connections, [localSessionId]: { ...existing, ended: true } } };
+        return { connections: { ...s.connections, [localSessionId]: { ...existing, ended: true, removedByHost: reason === "removed" } } };
       });
     },
   };
@@ -350,6 +356,14 @@ export const useTeamSessionStore = create<TeamSessionStore>((set, get) => ({
 
   revokeControl: (localSessionId) => {
     get().connections[localSessionId]?.connection.revokeControl();
+  },
+
+  releaseControl: (localSessionId) => {
+    get().connections[localSessionId]?.connection.releaseControl();
+  },
+
+  removeParticipant: (localSessionId, targetUserId) => {
+    get().connections[localSessionId]?.connection.removeParticipant(targetUserId);
   },
 
   getState: (localSessionId) => get().connections[localSessionId],

@@ -3,13 +3,14 @@ import { useTranslation } from "react-i18next";
 import { ContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import { usePeerResolver } from "@/services/peerName";
 import { useTeamSessionStore, type Participant } from "@/stores/teamSessionStore";
-import { useControlActions, type ControlAction } from "./participantActions";
+import { useParticipantActions, type ParticipantAction } from "./participantActions";
 
 const ANCHOR_GAP = 4;
 
-const menuItem = (a: ControlAction): ContextMenuItem => ({
-  label: a.label, icon: a.icon, onClick: a.run, disabledReason: a.disabledReason,
-});
+const menuItems = (actions: ParticipantAction[]): ContextMenuItem[] =>
+  actions.map((a) => ({
+    label: a.label, icon: a.icon, onClick: a.run, danger: a.danger, divider: a.danger, disabledReason: a.disabledReason,
+  }));
 
 /** Opens `items` under or over the trigger on click, at the pointer on right-click. */
 function MenuTrigger({ items, direction, label, className = "", children }: {
@@ -52,9 +53,9 @@ interface ParticipantMenuProps {
   children: ReactNode;
 }
 
-export function ParticipantMenu({ userId, label, ...rest }: ParticipantMenuProps & { userId: string; label: string }) {
-  const action = useControlActions(rest.localSessionId)(userId);
-  return <MenuTrigger items={action ? [menuItem(action)] : []} label={label} {...rest} />;
+export function ParticipantMenu({ person, label, ...rest }: ParticipantMenuProps & { person: Participant; label: string }) {
+  const actions = useParticipantActions(rest.localSessionId)(person);
+  return <MenuTrigger items={menuItems(actions)} label={label} {...rest} />;
 }
 
 /** The people an avatar row had no room for, each with their own submenu. */
@@ -64,14 +65,14 @@ export function OverflowParticipantMenu({ participants, label, ...rest }: Partic
 }) {
   const { t } = useTranslation();
   const peer = usePeerResolver();
-  const controlFor = useControlActions(rest.localSessionId);
+  const actionsFor = useParticipantActions(rest.localSessionId);
   const holder = useTeamSessionStore((s) => s.connections[rest.localSessionId]?.controlHolder);
   const items = participants.map((p): ContextMenuItem => {
-    const action = controlFor(p.user_id);
+    const actions = actionsFor(p);
     return {
       label: peer(p.user_id, { fallbackHandle: p.handle }).primary,
       hint: p.user_id === holder ? t("shared.presence.hasControl") : undefined,
-      children: action ? [menuItem(action)] : undefined,
+      children: actions.length ? menuItems(actions) : undefined,
     };
   });
   return <MenuTrigger items={items} label={label} {...rest} />;

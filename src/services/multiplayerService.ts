@@ -45,7 +45,7 @@ export interface SessionCallbacks {
   onParticipantJoined: (participant: Participant) => void;
   onParticipantLeft: (userId: string) => void;
   onParticipantList: (participants: Participant[]) => void;
-  onSessionEnded: () => void;
+  onSessionEnded: (reason?: string) => void;
   /** Host: the server admitted `userId` through the link and wants the key wrapped for them. */
   onKeyRequest?: (userId: string) => void;
   /** Guest: the host has wrapped the key for me; `my-key` now returns it. */
@@ -472,6 +472,8 @@ export interface MultiplayerConnection {
   requestControl: () => void;
   grantControl: (targetUserId: string) => void;
   revokeControl: () => void;
+  releaseControl: () => void;
+  removeParticipant: (targetUserId: string) => void;
   close: () => void;
 }
 
@@ -534,7 +536,7 @@ export function openWebSocket(
           callbacks.onParticipantList(msg.participants as Participant[]);
           break;
         case "session_ended":
-          callbacks.onSessionEnded();
+          callbacks.onSessionEnded(msg.reason as string | undefined);
           break;
         case "key_request":
           callbacks.onKeyRequest?.(msg.user_id as string);
@@ -566,6 +568,8 @@ export function openWebSocket(
     requestControl: () => send({ type: "request_control" }),
     grantControl: (targetUserId) => send({ type: "grant_control", target_user_id: targetUserId }),
     revokeControl: () => send({ type: "revoke_control" }),
+    releaseControl: () => send({ type: "release_control" }),
+    removeParticipant: (targetUserId) => send({ type: "remove_participant", target_user_id: targetUserId }),
     close: () => ws.close(),
   };
 }
