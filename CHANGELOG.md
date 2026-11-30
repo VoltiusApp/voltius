@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.88.4] - 2026-11-30
+
+### Added
+
+- A public TestFlight beta for iPhone gets each version as soon as it is released, before App Store review: https://testflight.apple.com/join/fmM14xtc (#972)
+
+### Fixed
+
+- Double-clicking an empty part of the title bar on Windows maximizes the window again, and double-clicking it again restores its previous size (#976)
+
 ## [0.88.3] - 2026-11-29
 
 ### Fixed
