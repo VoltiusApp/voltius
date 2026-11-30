@@ -17,6 +17,7 @@ import { CheckboxBox } from "@/components/shared/Checkbox";
 import { SpokenCodeRow } from "./SpokenCodeRow";
 import { roleLabel } from "@/components/members/roleChips";
 import { PeopleTab } from "./PeopleTab";
+import { ParticipantMenu } from "./ParticipantMenu";
 import { ParticipantsRatioNotice } from "./ParticipantsRatioNotice";
 import { avatarLabel, usePeerResolver } from "@/services/peerName";
 import { choiceHover } from "@/components/shared/selectableChip";
@@ -307,6 +308,7 @@ export function ShareMenu({ anchorRef, open, onClose, activeSessionId, connectio
       ) : isSharing ? (
         /* ── Active sharing view ── */
         <ActiveSharingView
+          localSessionId={activeSessionId}
           activeMp={activeMp}
           connectionName={connectionName}
           loading={loading}
@@ -411,6 +413,7 @@ export function ShareMenu({ anchorRef, open, onClose, activeSessionId, connectio
 // ─── Active sharing view ──────────────────────────────────────────────────────
 
 function ActiveSharingView({
+  localSessionId,
   activeMp,
   connectionName,
   loading,
@@ -425,6 +428,7 @@ function ActiveSharingView({
   onStop,
   onUpgrade,
 }: {
+  localSessionId: string;
   activeMp: NonNullable<ReturnType<typeof useTeamSessionStore.getState>["connections"][string]>;
   connectionName: string;
   loading: boolean;
@@ -472,20 +476,28 @@ function ActiveSharingView({
           {activeMp.participants.map((p) => {
             const who = peer(p.user_id, { fallbackHandle: p.handle });
             return (
-              <div
+              <ParticipantMenu
                 key={p.user_id}
-                className="flex items-center gap-1.5 pl-0.5 pr-2 py-0.5 rounded-full text-[10px]"
-                style={{
-                  background: p.user_id === activeMp.controlHolder
-                    ? "color-mix(in srgb, var(--t-accent) 15%, transparent)"
-                    : "var(--t-bg-elevated)",
-                  color: p.user_id === activeMp.controlHolder ? "var(--t-accent)" : "var(--t-text-secondary)",
-                  border: "1px solid var(--t-border)",
-                }}
+                localSessionId={localSessionId}
+                userId={p.user_id}
+                label={who.primary}
+                direction="down"
+                className="rounded-full"
               >
-                <PresenceAvatar handle={avatarLabel(who)} size={20} hasControl={p.user_id === activeMp.controlHolder} />
-                {who.primary}
-              </div>
+                <div
+                  className="flex items-center gap-1.5 pl-0.5 pr-2 py-0.5 rounded-full text-[10px]"
+                  style={{
+                    background: p.user_id === activeMp.controlHolder
+                      ? "color-mix(in srgb, var(--t-accent) 15%, transparent)"
+                      : "var(--t-bg-elevated)",
+                    color: p.user_id === activeMp.controlHolder ? "var(--t-accent)" : "var(--t-text-secondary)",
+                    border: "1px solid var(--t-border)",
+                  }}
+                >
+                  <PresenceAvatar handle={avatarLabel(who)} size={20} hasControl={p.user_id === activeMp.controlHolder} />
+                  {who.primary}
+                </div>
+              </ParticipantMenu>
             );
           })}
         </div>

@@ -1,5 +1,5 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, act } from "@testing-library/react";
+import { render, screen, cleanup, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 
@@ -156,7 +156,11 @@ test("a participant already in the session still renders Has access", async () =
   });
   render(shareMenuElement());
 
-  const row = await screen.findByRole("button", { name: /merry/i });
+  const row = await waitFor(() => {
+    const found = screen.getAllByRole("button", { name: /merry/i }).find((b) => !b.hasAttribute("data-participant-menu"));
+    expect(found).toBeTruthy();
+    return found!;
+  });
   expect(row.textContent).toContain("terminal.share.inviteHasAccess");
 });
 
