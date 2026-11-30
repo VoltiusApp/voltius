@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.89.0] - 2026-11-30
+
+### Added
+
+- In a shared terminal, the host can hand control to anyone by clicking or right-clicking their avatar, without waiting for them to ask, and take it back the same way. The participant chips in the Share menu open the same menu. On mobile, tapping the avatars opens a People sheet (#978)
+- The host can remove someone from a shared session. They are disconnected, see "Removed by the host", and can't rejoin that session (#979)
+- A guest who has control can hand it back to the host from their own avatar, and anyone can copy a participant's @handle from the same menu (#979)
+
 ## [0.88.5] - 2026-11-30
 
 ### Fixed
