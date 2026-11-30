@@ -156,7 +156,8 @@ test("a participant already in the session still renders Has access", async () =
   });
   render(shareMenuElement());
 
-  const row = await screen.findByRole("button", { name: /merry/i });
+  const buttons = await screen.findAllByRole("button", { name: /merry/i });
+  const row = buttons.find((b) => !b.hasAttribute("data-participant-menu"))!;
   expect(row.textContent).toContain("terminal.share.inviteHasAccess");
 });
 
