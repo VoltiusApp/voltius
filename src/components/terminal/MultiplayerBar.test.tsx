@@ -311,3 +311,16 @@ test("on touch removing someone goes through a confirmation", () => {
   fireEvent.click(document.querySelector<HTMLButtonElement>('[data-participant-action="remove-confirm"]')!);
   expect(h.remove).toHaveBeenCalledWith(LOCAL_ID, "g1");
 });
+
+test("the open menu names who it acts on and the clicked avatar stays marked", () => {
+  useTeamStore.setState({ membersByTeam: { t1: [{ user_id: "g1", member_name: "Rey", handle: "guest-handle" }] as never } });
+  state.connections[LOCAL_ID] = mk({ role: "host", myUserId: "me", controlHolder: "me", participants: twoPeople });
+  render(<MultiplayerBar localSessionId={LOCAL_ID} />);
+  const avatar = screen.getByRole("button", { name: "Rey" });
+  expect(avatar.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(avatar);
+  expect(avatar.getAttribute("aria-expanded")).toBe("true");
+  const header = document.querySelector("[data-menu-header]")!;
+  expect(header.textContent).toContain("Rey");
+  expect(header.textContent).toContain("@guest-handle");
+});

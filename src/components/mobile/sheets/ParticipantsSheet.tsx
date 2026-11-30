@@ -6,6 +6,7 @@ import { SheetActionRow, type SheetAction } from "./SheetActionRow";
 import { PresenceAvatar } from "@/components/shared/PresenceAvatar";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { isControlAction, useParticipantActions, type ParticipantAction } from "@/components/terminal/participantActions";
+import { participantHeader } from "@/components/terminal/ParticipantMenu";
 import { avatarLabel, usePeerResolver } from "@/services/peerName";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 
@@ -29,7 +30,7 @@ export default function ParticipantsSheet({ localSessionId, onClose }: { localSe
   const selected = view && mp.participants.find((p) => p.user_id === view.userId);
 
   if (view && selected) {
-    const name = peer(selected.user_id, { fallbackHandle: selected.handle }).primary;
+    const { title: name, subtitle: handle } = participantHeader(peer(selected.user_id, { fallbackHandle: selected.handle }));
     const actions = actionsFor(selected);
     const remove = actions.find((a) => a.slug === "remove");
     if (view.confirmRemove && remove) {
@@ -45,6 +46,7 @@ export default function ParticipantsSheet({ localSessionId, onClose }: { localSe
     }
     return (
       <BottomSheet title={name} onClose={onClose}>
+        {handle && <div className="-mt-1 pb-1 text-center text-xs text-(--t-text-dim)">{handle}</div>}
         {actions.map((a) => (
           <Row
             key={a.slug}

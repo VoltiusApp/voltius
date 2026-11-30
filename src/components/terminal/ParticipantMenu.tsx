@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
-import { usePeerResolver } from "@/services/peerName";
+import { usePeerResolver, type PeerName } from "@/services/peerName";
 import { useTeamSessionStore, type Participant } from "@/stores/teamSessionStore";
 import { useParticipantActions, type ParticipantAction } from "./participantActions";
 
@@ -13,10 +13,11 @@ const menuItems = (actions: ParticipantAction[]): ContextMenuItem[] =>
   }));
 
 /** Opens `items` under or over the trigger on click, at the pointer on right-click. */
-function MenuTrigger({ items, direction, label, className = "", children }: {
+function MenuTrigger({ items, direction, label, header, className = "", children }: {
   items: ContextMenuItem[];
   direction: "up" | "down";
   label: string;
+  header?: { title: string; subtitle?: string };
   className?: string;
   children: ReactNode;
 }) {
@@ -27,9 +28,10 @@ function MenuTrigger({ items, direction, label, className = "", children }: {
       <button
         type="button"
         aria-haspopup="menu"
+        aria-expanded={pos !== null}
         aria-label={label}
         data-participant-menu=""
-        className={`cursor-pointer focus-visible:outline-1 focus-visible:outline-(--t-accent) ${className}`}
+        className={`cursor-pointer focus-visible:outline-1 focus-visible:outline-(--t-accent) aria-expanded:outline-2 aria-expanded:outline-offset-2 aria-expanded:outline-(--t-text-primary) ${className}`}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           setPos({ x: r.left, y: direction === "up" ? r.top - ANCHOR_GAP : r.bottom + ANCHOR_GAP });
@@ -41,7 +43,7 @@ function MenuTrigger({ items, direction, label, className = "", children }: {
       >
         {children}
       </button>
-      {pos && <ContextMenu items={items} pos={pos} onClose={() => setPos(null)} direction={direction} />}
+      {pos && <ContextMenu items={items} pos={pos} onClose={() => setPos(null)} direction={direction} header={header} />}
     </>
   );
 }
@@ -53,9 +55,15 @@ interface ParticipantMenuProps {
   children: ReactNode;
 }
 
-export function ParticipantMenu({ person, label, ...rest }: ParticipantMenuProps & { person: Participant; label: string }) {
+export function participantHeader(who: PeerName): { title: string; subtitle?: string } {
+  return { title: who.primary, subtitle: who.name && who.handle ? `@${who.handle}` : undefined };
+}
+
+export function ParticipantMenu({ person, ...rest }: ParticipantMenuProps & { person: Participant }) {
+  const peer = usePeerResolver();
   const actions = useParticipantActions(rest.localSessionId)(person);
-  return <MenuTrigger items={menuItems(actions)} label={label} {...rest} />;
+  const header = participantHeader(peer(person.user_id, { fallbackHandle: person.handle }));
+  return <MenuTrigger items={menuItems(actions)} label={header.title} header={header} {...rest} />;
 }
 
 /** The people an avatar row had no room for, each with their own submenu. */

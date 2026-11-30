@@ -126,7 +126,6 @@ export function MultiplayerBar({ localSessionId, touch }: MultiplayerBarProps) {
               key={p.user_id}
               localSessionId={localSessionId}
               person={p}
-              label={peer(p.user_id, { fallbackHandle: p.handle }).primary}
               direction="up"
               className="rounded-full"
             >

@@ -480,7 +480,6 @@ function ActiveSharingView({
                 key={p.user_id}
                 localSessionId={localSessionId}
                 person={p}
-                label={who.primary}
                 direction="down"
                 className="rounded-full"
               >
