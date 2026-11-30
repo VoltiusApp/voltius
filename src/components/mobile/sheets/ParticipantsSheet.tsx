@@ -28,6 +28,7 @@ export default function ParticipantsSheet({ localSessionId, onClose }: { localSe
     onClose();
   };
   const selected = view && mp.participants.find((p) => p.user_id === view.userId);
+  if (view && !selected) setView(null);
 
   if (view && selected) {
     const { title: name, subtitle: handle } = participantHeader(peer(selected.user_id, { fallbackHandle: selected.handle }));
