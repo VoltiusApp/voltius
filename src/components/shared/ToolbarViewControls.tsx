@@ -9,6 +9,7 @@ import { getTagColorStyle } from "@/utils/tagColors";
 import { chevronRotateStyle } from "@/utils/icons";
 import { searchMatcher } from "@/utils/search";
 import { usePopoverFade } from "@/hooks/useDelayedUnmount";
+import { onDocumentMouseDown } from "@/lib/documentPress";
 
 /** Focus a search/filter input when the user presses the `filter` shortcut (Ctrl+F). */
 export function useFilterShortcut(ref: RefObject<HTMLInputElement | null>) {
@@ -197,8 +198,7 @@ function TagFilterButton({
         setTagSearch("");
       }
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    return onDocumentMouseDown(handler);
   }, [open]);
 
   useEffect(() => {

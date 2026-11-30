@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { usePopoverFade } from "./useDelayedUnmount";
 import { isInMenuPortal } from "@/components/shared/ContextMenu";
+import { onDocumentMouseDown } from "@/lib/documentPress";
 
 type AnchorRef = { readonly current: HTMLElement | null };
 
@@ -37,10 +38,10 @@ export function useAnchoredPopover(
       e.stopPropagation();
       onCloseRef.current();
     };
-    document.addEventListener("mousedown", onMouseDown);
+    const offMouseDown = onDocumentMouseDown(onMouseDown);
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
-      document.removeEventListener("mousedown", onMouseDown);
+      offMouseDown();
       window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open, anchorRef]);
