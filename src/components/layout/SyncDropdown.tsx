@@ -146,6 +146,7 @@ export function SyncDropdown({ anchorRef, open, onClose, providers, installer }:
   return (
     <div
       ref={fade.panelRef}
+      data-tauri-drag-region="false"
       className={`surface-float fixed z-50 w-76 overflow-hidden ${fade.className}`}
       style={{ top, right, ...fade.style }}
     >
