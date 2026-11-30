@@ -10,7 +10,8 @@ const guest = { ...host, role: "guest" as const, myUserId: "g" };
 test("the host hands control to anyone who doesn't hold it, without a request", () => {
   const o = ops();
   const a = controlActionFor(host, "g", o, t)!;
-  expect(a).toMatchObject({ slug: "give-control", disabledReason: undefined });
+  expect(a.slug).toBe("give-control");
+  expect(a.disabledReason).toBeUndefined();
   a.run();
   expect(o.grant).toHaveBeenCalledWith("g");
 });
