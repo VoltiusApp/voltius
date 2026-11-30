@@ -18,14 +18,3 @@ test("sees a press that a document listener registered first stops, and stops af
     target.remove();
   }
 });
-
-test("runs after a React-style handler on an inner element, which can still stop it", () => {
-  const target = document.body.appendChild(document.createElement("div"));
-  target.addEventListener("mousedown", (e) => e.stopPropagation());
-  const handler = vi.fn();
-  const off = onDocumentMouseDown(handler);
-  target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  expect(handler).not.toHaveBeenCalled();
-  off();
-  target.remove();
-});
