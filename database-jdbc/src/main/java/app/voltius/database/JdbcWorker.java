@@ -29,20 +29,22 @@ public final class JdbcWorker {
     String engine = field(request, "engine"), host = field(request, "host");
     int port = request.get("port").getAsInt();
     boolean tunnel = request.has("tunnel") && request.get("tunnel").getAsBoolean();
+    // A missing value (legacy profile) or a string is never a TLS opt-out.
+    boolean verifyTls = !new JsonPrimitive(true).equals(request.get("disableTls"));
     if (port < 1 || port > 65535)
       throw new ProfileError(tunnel ? "The SSH tunnel returned an invalid local port."
           : "Enter a database port between 1 and 65535.");
     if (!validHost(host))
       throw new ProfileError("Enter a server name or IP address and specify the port separately.");
     String certifiedName = field(request, "tlsServerName");
-    String peer = tunnel && !certifiedName.isBlank() ? certifiedName : host;
+    String peer = verifyTls && tunnel && !certifiedName.isBlank() ? certifiedName : host;
     if (!validHost(peer))
       throw new ProfileError("Enter a valid server name from the database TLS certificate.");
     boolean numeric = peer.contains(":") || peer.matches("[0-9.]+");
-    if (tunnel && numeric && !peer.equals("127.0.0.1") && !engine.equals("sqlserver"))
+    if (verifyTls && tunnel && numeric && !peer.equals("127.0.0.1") && !engine.equals("sqlserver"))
       throw new ProfileError("For this SSH target, enter the database certificate's DNS name under TLS server name.");
     // The local TCP endpoint and the verified TLS identity can differ on an SSH route.
-    String jdbcHost = tunnel && engine.equals("sqlserver") ? "127.0.0.1" : peer;
+    String jdbcHost = tunnel && (!verifyTls || engine.equals("sqlserver")) ? "127.0.0.1" : peer;
     String database = field(request, "database");
     if (database.isBlank() || database.indexOf(0) >= 0)
       throw new ProfileError("Enter a database name.");
@@ -53,15 +55,15 @@ public final class JdbcWorker {
     switch (engine) {
       case "postgresql" -> {
         url = networkUrl("postgresql", jdbcHost, port, database);
-        props.setProperty("sslmode", "verify-full");
-        props.setProperty("sslfactory", "org.postgresql.ssl.DefaultJavaSSLFactory");
+        props.setProperty("sslmode", verifyTls ? "verify-full" : "disable");
+        if (verifyTls) props.setProperty("sslfactory", "org.postgresql.ssl.DefaultJavaSSLFactory");
         props.setProperty("stringtype", "unspecified");
         props.setProperty("maxResultBuffer", "32M");
         props.setProperty("connectTimeout", "10");
       }
       case "mysql", "mariadb" -> {
         url = networkUrl("mariadb", jdbcHost, port, database);
-        props.setProperty("sslMode", "verify-full");
+        props.setProperty("sslMode", verifyTls ? "verify-full" : "disable");
         props.setProperty("deferCertificateValidation", "false");
         props.setProperty("fallbackToSystemTrustStore", "true");
         props.setProperty("allowLocalInfile", "false");
@@ -72,9 +74,9 @@ public final class JdbcWorker {
         props.setProperty("serverName", jdbcHost);
         props.setProperty("portNumber", Integer.toString(port));
         props.setProperty("databaseName", database);
-        props.setProperty("encrypt", "true");
+        props.setProperty("encrypt", Boolean.toString(verifyTls));
         props.setProperty("trustServerCertificate", "false");
-        props.setProperty("hostNameInCertificate", peer);
+        if (verifyTls) props.setProperty("hostNameInCertificate", peer);
         props.setProperty("loginTimeout", "10");
       }
       default -> throw new ProfileError("Unsupported database system.");
@@ -83,7 +85,7 @@ public final class JdbcWorker {
     Path hosts = null, trust = null;
     try {
       String pem = field(request, "caPem");
-      if (!pem.isBlank()) {
+      if (verifyTls && !pem.isBlank()) {
         if (pem.length() > 131072 || pem.contains("PRIVATE KEY"))
           throw new ProfileError("Select a public PEM certificate file.");
         var certs = CertificateFactory.getInstance("X.509").generateCertificates(
@@ -102,7 +104,7 @@ public final class JdbcWorker {
         System.setProperty("javax.net.ssl.trustStorePassword", "changeit");
         System.setProperty("javax.net.ssl.trustStoreType", "PKCS12");
       }
-      if (tunnel && !numeric && !engine.equals("sqlserver")) {
+      if (verifyTls && tunnel && !numeric && !engine.equals("sqlserver")) {
         hosts = Files.createTempFile("voltius-db-", ".hosts");
         Files.writeString(hosts, "127.0.0.1 " + peer + "\n");
         // Only this JVM resolves the certified database name to the forwarded port.

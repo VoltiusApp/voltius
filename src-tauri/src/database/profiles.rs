@@ -18,6 +18,8 @@ pub struct Address {
     ca_pem: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tls_server_name: Option<String>,
+    #[serde(default)]
+    disable_tls: bool,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -147,6 +149,7 @@ fn connect_target(
         || server.user != expected.user
         || server.ca_pem != expected.ca_pem
         || server.tls_server_name != expected.tls_server_name
+        || server.disable_tls != expected.disable_tls
         || details.ssh_host != route
         || server.tunnel == route.is_empty()
         || (!server.tunnel && server.port != expected.port)
@@ -361,6 +364,7 @@ mod tests {
             tunnel: false,
             ca_pem: None,
             tls_server_name: None,
+            disable_tls: false,
         };
         let (name, Target::Server(connected)) =
             connect_target(entry(), Some(profile()), "").unwrap()
@@ -372,6 +376,19 @@ mod tests {
         let mut other = profile();
         other.host = "other.example.test".into();
         assert!(connect_target(entry(), Some(other), "").is_err());
+        let mut downgraded = profile();
+        downgraded.disable_tls = true;
+        assert!(connect_target(entry(), Some(downgraded), "").is_err());
+        let mut changed = entry().details;
+        changed.profile.disable_tls = true;
+        assert!(update(Some(&raw), changed.clone(), PasswordChange::Keep, None).is_err());
+        let (updated, _) = update(Some(&raw), changed, PasswordChange::Forget, None).unwrap();
+        assert!(
+            entries(Some(&updated)).unwrap()[0]
+                .details
+                .profile
+                .disable_tls
+        );
         assert!(connect_target(entry(), Some(profile()), "another-ssh-host").is_err());
     }
 

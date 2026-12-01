@@ -5,6 +5,7 @@ engine=${1:?expected a database engine}
 work=$(mktemp -d "$HOME/voltius-test.XXXXXXXX")
 container="voltius-db-test-$(basename "$work" | tr '[:upper:]' '[:lower:]')"
 cleanup() {
+  if [[ -n ${plain_container:-} ]]; then docker rm -f "$plain_container" >/dev/null 2>&1 || true; fi
   if [[ -f "$work/sshd.pid" ]]; then sudo kill "$(cat "$work/sshd.pid")" 2>/dev/null || true; fi
   if [[ -n ${ssh_client_pid:-} ]]; then kill "$ssh_client_pid" 2>/dev/null || true; fi
   docker rm -f "$container" >/dev/null 2>&1 || true
@@ -31,10 +32,10 @@ case "$engine" in
     if [[ $engine == mariadb ]]; then image=mariadb:11.4; else image=mysql:8.4; fi
     owner=$(docker run --rm "$image" id -u mysql)
     args=(-e "MYSQL_ROOT_PASSWORD=$DB_PASSWORD" -e "MYSQL_USER=$DB_USER" -e "MYSQL_PASSWORD=$DB_PASSWORD" -e "MYSQL_DATABASE=$DB_NAME")
-    start=(--ssl-ca=/tls/ca.crt --ssl-cert=/tls/server.crt --ssl-key=/tls/server.key --require_secure_transport=ON);;
+    start=(--ssl-ca=/tls/ca.crt --ssl-cert=/tls/server.crt --ssl-key=/tls/server.key --require_secure_transport=OFF);;
   sqlserver)
     export DB_USER=sa DB_NAME=master; port=1433; image=mcr.microsoft.com/mssql/server:2022-latest; owner=10001
-    printf '[network]\ntlscert=/tls/server.crt\ntlskey=/tls/server.key\nforceencryption=1\n' > "$work/mssql.conf"
+    printf '[network]\ntlscert=/tls/server.crt\ntlskey=/tls/server.key\nforceencryption=0\n' > "$work/mssql.conf"
     args=(-e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e "MSSQL_SA_PASSWORD=$DB_PASSWORD" -v "$work/mssql.conf:/var/opt/mssql/mssql.conf:ro"); start=();;
   *) exit 2;;
 esac
@@ -90,3 +91,18 @@ DB_PORT=$forward_port "${java_test[@]}" "$engine" ok db.voltius.test
 DB_PORT=$forward_port "${java_test[@]}" "$engine" reject wrong.voltius.test
 DB_PORT=$forward_port "${java_test[@]}" "$engine" ok 127.0.0.1 db.voltius.test
 DB_PORT=$forward_port "${java_test[@]}" "$engine" reject 127.0.0.1 wrong.voltius.test
+# Check the driver's explicit plaintext mode on both routes, including the actual
+# encryption status reported for the session by the database server.
+java -cp "$classpath" "$class" "$engine" plain
+DB_PORT=$forward_port java -cp "$classpath" "$class" "$engine" plain 127.0.0.1
+if [[ $engine == postgresql ]]; then
+  plain_container="${container}-plain"
+  docker run -d --name "$plain_container" -p "127.0.0.1::5432" "${args[@]}" "$image" -c ssl=off >/dev/null
+  DB_PORT=$(docker port "$plain_container" 5432/tcp | awk -F: 'NR==1 {print $NF}')
+  for attempt in $(seq 1 36); do
+    if java -cp "$classpath" "$class" "$engine" plain >"$work/plain.log" 2>&1; then break; fi
+    if [[ $attempt == 36 ]]; then cat "$work/plain.log"; exit 1; fi
+    sleep 2
+  done
+  "${java_test[@]}" "$engine" reject
+fi

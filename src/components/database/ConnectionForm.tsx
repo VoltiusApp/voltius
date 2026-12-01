@@ -82,6 +82,10 @@ export function ConnectionForm({ vault, busy, onOpen, onError }: Props) {
   );
   const identities = useDatabaseIdentities(scope, onError);
   const sqlite = profile.engine === "sqlite";
+  const tlsPasswordRequired =
+    !!editing?.hasPassword &&
+    remember &&
+    !!profile.disableTls !== !!editing.profile.disableTls;
   const routeUnavailable =
     !!route && !sessions.some((s) => s.connectionId === route);
   const disabled = busy || working;
@@ -407,7 +411,7 @@ export function ConnectionForm({ vault, busy, onOpen, onError }: Props) {
                                 });
                             }}
                           >
-                            <option value="">Direct · verified TLS</option>
+                            <option value="">Direct</option>
                             {routeUnavailable && (
                               <option value={route}>
                                 Saved SSH host is disconnected
@@ -528,6 +532,7 @@ export function ConnectionForm({ vault, busy, onOpen, onError }: Props) {
                               Password
                               <input
                                 type="password"
+                                required={tlsPasswordRequired}
                                 autoComplete="new-password"
                                 ref={passwordField}
                                 value={password}
@@ -551,61 +556,99 @@ export function ConnectionForm({ vault, busy, onOpen, onError }: Props) {
                         )}
                       </FormSection>
                       <FormSection label="Transport">
-                        {route && (
-                          <label>
-                            TLS server name (optional)
-                            <input
-                              value={profile.tlsServerName ?? ""}
-                              maxLength={253}
-                              placeholder="DNS name on the database certificate"
-                              onChange={(e) =>
-                                setProfile({
-                                  ...profile,
-                                  tlsServerName: e.target.value || undefined,
-                                })
-                              }
-                            />
-                          </label>
-                        )}
                         <label>
-                          Trusted CA or server certificate (optional PEM)
-                          <input
-                            type="file"
-                            accept=".pem,.crt,.cer"
-                            onChange={async (e) => {
-                              const f = e.target.files?.[0];
-                              if (!f) return;
-                              try {
-                                if (f.size > 128 * 1024)
-                                  throw Error(
-                                    "Certificate file exceeds 128 KiB",
-                                  );
-                                const pem = await f.text();
-                                if (
-                                  !pem.includes(
-                                    "-----BEGIN CERTIFICATE-----",
-                                  ) ||
-                                  pem.includes("PRIVATE KEY")
-                                )
-                                  throw Error(
-                                    "Choose a public PEM certificate",
-                                  );
-                                setProfile((p) => ({ ...p, caPem: pem }));
-                              } catch (err) {
-                                onError(String(err));
-                              }
-                            }}
-                          />
-                        </label>
-                        {profile.caPem && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setProfile({ ...profile, caPem: undefined })
+                          TLS mode
+                          <select
+                            value={
+                              profile.disableTls ? "disable" : "verify-full"
+                            }
+                            onChange={(e) =>
+                              setProfile({
+                                ...profile,
+                                disableTls: e.target.value === "disable",
+                              })
                             }
                           >
-                            Remove custom trust certificate
-                          </button>
+                            <option value="verify-full">
+                              Verify certificate and host
+                            </option>
+                            <option value="disable">No TLS</option>
+                          </select>
+                        </label>
+                        {tlsPasswordRequired && !password && (
+                          <p className="text-xs text-(--t-text-secondary)">
+                            Re-enter the saved database password in Credentials
+                            to change this profile’s TLS mode.
+                          </p>
+                        )}
+                        {profile.disableTls ? (
+                          <p className="text-xs text-(--t-text-secondary)">
+                            {route
+                              ? "SSH encrypts traffic up to the SSH host. The database connection from there may be unencrypted."
+                              : "Database traffic may travel unencrypted over this connection."}
+                            {profile.engine === "sqlserver" &&
+                              " SQL Server can require encryption."}
+                          </p>
+                        ) : (
+                          <>
+                            {route && (
+                              <label>
+                                TLS server name (optional)
+                                <input
+                                  value={profile.tlsServerName ?? ""}
+                                  maxLength={253}
+                                  placeholder="DNS name on the database certificate"
+                                  onChange={(e) =>
+                                    setProfile({
+                                      ...profile,
+                                      tlsServerName:
+                                        e.target.value || undefined,
+                                    })
+                                  }
+                                />
+                              </label>
+                            )}
+                            <label>
+                              Trusted CA or server certificate (optional PEM)
+                              <input
+                                type="file"
+                                accept=".pem,.crt,.cer"
+                                onChange={async (e) => {
+                                  const f = e.target.files?.[0];
+                                  if (!f) return;
+                                  try {
+                                    if (f.size > 128 * 1024)
+                                      throw Error(
+                                        "Certificate file exceeds 128 KiB",
+                                      );
+                                    const pem = await f.text();
+                                    if (
+                                      !pem.includes(
+                                        "-----BEGIN CERTIFICATE-----",
+                                      ) ||
+                                      pem.includes("PRIVATE KEY")
+                                    )
+                                      throw Error(
+                                        "Choose a public PEM certificate",
+                                      );
+                                    setProfile((p) => ({ ...p, caPem: pem }));
+                                  } catch (err) {
+                                    onError(String(err));
+                                  }
+                                }}
+                              />
+                            </label>
+                            {profile.caPem && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setProfile({ ...profile, caPem: undefined })
+                                }
+                              >
+                                Remove custom trust certificate
+                              </button>
+                            )}
+                          </>
                         )}
                       </FormSection>
                     </>

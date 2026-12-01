@@ -23,6 +23,7 @@ public final class DriverCheck {
 
   public static void main(String[] args) throws Exception {
     boolean local = args[0].equals("sqlite");
+    boolean noTls = args.length > 1 && args[1].equals("plain");
     JsonObject p = new JsonObject();
     p.addProperty("engine", args[0]);
     p.addProperty("host", args.length > 2 ? args[2] : "localhost");
@@ -31,10 +32,11 @@ public final class DriverCheck {
     p.addProperty("user", System.getenv("DB_USER"));
     p.addProperty("password", Objects.toString(System.getenv("DB_PASSWORD"), ""));
     p.addProperty("tunnel", args.length > 2);
+    if (noTls) p.addProperty("disableTls", true);
     if (args.length > 3) p.addProperty("tlsServerName", args[3]);
     if (args.length > 1 && args[1].equals("reject")) {
       try (Connection db = JdbcWorker.connect(p)) {
-        throw new AssertionError("Invalid server certificate was accepted");
+        throw new AssertionError("Verified connection unexpectedly succeeded");
       } catch (SQLException expected) {
         String message = JdbcWorker.connectionError(expected, args.length > 2);
         check(!message.contains(System.getenv("DB_PASSWORD")), "Credential in connection error");
@@ -45,6 +47,22 @@ public final class DriverCheck {
     }
     try (Connection db =
              local ? DriverManager.getConnection("jdbc:sqlite::memory:") : JdbcWorker.connect(p)) {
+      if (!local) {
+        String checkTls = switch (args[0]) {
+          case "postgresql" -> "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()";
+          case "sqlserver" -> "SELECT encrypt_option FROM sys.dm_exec_connections WHERE session_id = @@SPID";
+          default -> "SHOW SESSION STATUS LIKE 'Ssl_cipher'";
+        };
+        try (Statement statement = db.createStatement(); ResultSet result = statement.executeQuery(checkTls)) {
+          check(result.next(), "Missing database session encryption status");
+          boolean encrypted = switch (args[0]) {
+            case "postgresql" -> result.getBoolean(1);
+            case "sqlserver" -> "TRUE".equalsIgnoreCase(result.getString(1));
+            default -> !Objects.toString(result.getString(2), "").isEmpty();
+          };
+          check(encrypted == !noTls, "Database reported unexpected session encryption");
+        }
+      }
       query(db, "CREATE TABLE voltius_driver_check (id BIGINT PRIMARY KEY, label VARCHAR(100))");
       try {
         db.setAutoCommit(false);

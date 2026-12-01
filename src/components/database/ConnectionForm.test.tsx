@@ -265,3 +265,32 @@ test("closing the new database panel discards the draft and returns focus", asyn
   );
   expect(h.save).not.toHaveBeenCalled();
 });
+
+test("old profiles verify TLS by default and an explicit opt-out survives saving and reopening", async () => {
+  h.list.mockResolvedValue([row]);
+  draw();
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Sales" }));
+  expect((screen.getByLabelText("TLS mode") as HTMLSelectElement).value).toBe(
+    "verify-full",
+  );
+  change("TLS mode", "disable");
+  expect(screen.queryByLabelText(/Trusted CA/)).toBeNull();
+  click("Save connection");
+  await screen.findByText("Connection saved.");
+  expect(h.save.mock.calls[0][1].profile.disableTls).toBe(true);
+  click("Open Sales");
+  expect((screen.getByLabelText("TLS mode") as HTMLSelectElement).value).toBe(
+    "disable",
+  );
+  change("Password", "session-only");
+  click("Connect");
+  await waitFor(() =>
+    expect(h.open).toHaveBeenCalledWith(
+      { ...address, disableTls: true },
+      "session-only",
+      "",
+      false,
+      expect.objectContaining({ id: "uuid" }),
+    ),
+  );
+});

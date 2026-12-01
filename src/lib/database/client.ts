@@ -32,6 +32,7 @@ export interface Profile {
   user: string;
   caPem?: string;
   tlsServerName?: string;
+  disableTls?: boolean;
 }
 export interface DatabaseSession {
   id: string;

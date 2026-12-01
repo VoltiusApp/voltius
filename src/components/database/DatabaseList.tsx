@@ -200,6 +200,9 @@ export function DatabaseList({
                       </p>
                       <span className="text-xs text-(--t-text-dim)">
                         {engine}
+                        {row.profile.engine !== "sqlite" &&
+                          row.profile.disableTls &&
+                          " · No TLS"}
                       </span>
                     </div>
                     <div className="db-card-target min-w-0">

@@ -89,6 +89,8 @@ pub struct ServerProfile {
     ca_pem: Option<String>,
     #[serde(default)]
     tls_server_name: Option<String>,
+    #[serde(default)]
+    disable_tls: bool,
 }
 
 #[derive(Serialize)]
