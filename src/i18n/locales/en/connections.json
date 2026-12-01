@@ -63,6 +63,8 @@
       "legacyAlgorithms": "Legacy Algorithms",
       "legacyAlgorithmsTooltip": "Allow weak legacy algorithms (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) for old devices such as legacy Cisco IOS. Strong algorithms are still preferred. Only enable for hosts that require it.",
       "agentForwarding": "Agent Forwarding",
+      "shareConnection": "Shared Connection",
+      "shareConnectionTooltip": "New tabs to this host open on a connection another tab already holds, like OpenSSH's ControlMaster: no second sign-in, no second 2FA prompt. Closing the last tab closes the connection; if it drops, every tab on it reconnects.",
       "serialAutoReconnect": "Auto-reconnect",
       "serialAutoReconnectTooltip": "Reopen the port automatically after a drop. Turn this off for boards you reflash: the retry loop would otherwise take the port back while the flashing tool needs it.",
       "shellIntegration": "Shell Integration",

@@ -152,6 +152,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [agentForwarding, setAgentForwarding] = useState(initial?.agent_forwarding ?? false);
   const [legacyAlgorithms, setLegacyAlgorithms] = useState(initial?.legacy_algorithms ?? false);
   const [pingDisabled, setPingDisabled] = useState(initial?.ping_disabled ?? false);
+  const [shareConnection, setShareConnection] = useState(initial?.share_connection ?? false);
   const [shellIntegration, setShellIntegration] = useState<"" | "on" | "off">(
     initial?.shell_integration === undefined ? "" : initial.shell_integration ? "on" : "off",
   );
@@ -177,7 +178,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [detectingDistro, setDetectingDistro] = useState(false);
   const [distroError, setDistroError] = useState("");
   const [distroRefusedCommand, setDistroRefusedCommand] = useState<string>();
-  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
+  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
   const [showAdvanced, setShowAdvanced] = useState(hasAdvanced);
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
@@ -321,6 +322,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         distro: distro || undefined,
         icon,
         ping_disabled: pingDisabled || undefined,
+        share_connection: shareConnection || undefined,
         shell_integration: shellIntegration === "" ? undefined : shellIntegration === "on",
         keepalive_preset: keepalivePreset || undefined,
         persist_session: persistSession === "" ? undefined : persistSession === "on",
@@ -354,7 +356,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -666,7 +668,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             <AdvancedDisclosure
               open={showAdvanced}
               onToggle={() => setShowAdvanced((v) => !v)}
-              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shellIntegration || keepalivePreset || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
+              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
             >
                 <DrillInRow
                   icon="lucide:waypoints"
@@ -688,6 +690,13 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 <HostCommandFields connectionId={initial?.id} fields={hostCommands} markDirty={markDirty} />
                 <SettingRow icon="lucide:key-round" label={t("connections.form.agentForwarding")}>
                   <Toggle checked={agentForwarding} onChange={(v) => { markDirty(); setAgentForwarding(v); }} />
+                </SettingRow>
+                <SettingRow
+                  icon="lucide:cable"
+                  label={t("connections.form.shareConnection")}
+                  title={t("connections.form.shareConnectionTooltip")}
+                >
+                  <Toggle checked={shareConnection} onChange={(v) => { markDirty(); setShareConnection(v); }} />
                 </SettingRow>
                 <SettingRow
                   icon="lucide:shield-alert"

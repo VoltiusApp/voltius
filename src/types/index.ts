@@ -180,6 +180,8 @@ export interface Connection {
   terminal_encoding?: string;
   pinned?: boolean;
   ping_disabled?: boolean;
+  /** New tabs reuse a connection another tab of this host holds (ControlMaster). */
+  share_connection?: boolean;
   shell_integration?: boolean;
   keepalive_preset?: KeepalivePreset;
   persist_session?: boolean;
@@ -229,6 +231,8 @@ export interface ConnectionFormData {
   icon?: string;
   pinned?: boolean;
   ping_disabled?: boolean;
+  /** New tabs reuse a connection another tab of this host holds (ControlMaster). */
+  share_connection?: boolean;
   shell_integration?: boolean;
   keepalive_preset?: KeepalivePreset;
   persist_session?: boolean;

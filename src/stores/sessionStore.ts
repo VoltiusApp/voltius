@@ -164,6 +164,7 @@ async function buildSshConnectOptions(
   keepaliveMax: number;
   persist: boolean;
   detachedTtlSecs: number | null;
+  shareConnection: boolean;
   proxy: HopRoute["proxy"];
   knock: HopRoute["knock"];
   cols?: number;
@@ -199,6 +200,7 @@ async function buildSshConnectOptions(
     keepaliveMax: max,
     persist: resolvePersistSession(connection.persist_session),
     detachedTtlSecs: resolveDetachedTtlSecs(),
+    shareConnection: connection.share_connection ?? false,
     ...route,
     ...dims,
   };

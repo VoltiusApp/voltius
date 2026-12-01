@@ -67,6 +67,7 @@ impl Link {
             remote_routes: self.remote_routes,
             machine,
             platform: self.platform,
+            share_key: None,
         }
     }
 }
@@ -235,6 +236,20 @@ impl SessionManager {
             platform: s.platform,
         })
         .await
+    }
+
+    /// A live connection a new tab with `key` may open its shell on.
+    pub async fn shared_link(&self, key: &str) -> Option<Link> {
+        let sessions = self.sessions.lock().await;
+        sessions
+            .values()
+            .find(|s| s.share_key.as_deref() == Some(key) && !s.handle.is_closed())
+            .map(|s| Link {
+                handle: Arc::clone(&s.handle),
+                jump_handles: s.jump_handles.clone(),
+                remote_routes: Arc::clone(&s.remote_routes),
+                platform: s.platform,
+            })
     }
 
     pub async fn get_machine(&self, id: &str) -> Result<Machine, String> {

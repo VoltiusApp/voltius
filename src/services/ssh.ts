@@ -51,6 +51,8 @@ export async function sshConnect(params: {
   onNetbirdChallenge?: (challenge?: NetbirdChallenge) => void;
   /** Open this container's shell instead of the login shell. */
   container?: ContainerTarget;
+  /** Open the shell on a connection another tab of this host already holds, when there is one. */
+  shareConnection?: boolean;
 }): Promise<void> {
   const { onVerification, netbird, onNetbirdChallenge } = params;
   const channel = onVerification ? new Channel<TailscaleAuth | { state: "idle" }>((msg) => onVerification(msg.state === "idle" ? undefined : msg)) : null;
@@ -89,6 +91,7 @@ export async function sshConnect(params: {
     knock: params.knock ?? null,
     terminalColors: currentTerminalColors(),
     container: params.container ?? null,
+    shareConnection: params.shareConnection ?? false,
   }).finally(() => {
     for (const c of [channel, challenges]) if (c) c.onmessage = () => {};
     onVerification?.();

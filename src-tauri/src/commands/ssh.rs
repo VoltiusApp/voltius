@@ -53,8 +53,46 @@ pub async fn ssh_connect(
     netbird: Option<crate::storage::config::NetbirdSsh>,
     on_netbird_challenge: Option<tauri::ipc::JavaScriptChannelId>,
     container: Option<ContainerTarget>,
+    share_connection: Option<bool>,
 ) -> Result<(), AppError> {
     let attempt = cancels.begin(&session_id);
+    let jump_hosts = jump_hosts.unwrap_or_default();
+    let legacy_algorithms = legacy_algorithms.unwrap_or(false);
+    let route = HopRoute { proxy, knock };
+    // A container tab opens the container's shell, not the host's: it never shares.
+    let share_key = (share_connection == Some(true) && container.is_none()).then(|| {
+        client::share_key(&client::ShareTarget {
+            connection_id: connection_id.as_deref().unwrap_or(""),
+            host: &host,
+            port,
+            username: &username,
+            password: password.as_deref(),
+            private_key: private_key.as_deref(),
+            passphrase: passphrase.as_deref(),
+            jump_hosts: &jump_hosts,
+            route: &route,
+            legacy_algorithms,
+            agent_forwarding,
+        })
+    });
+    let shared = match &share_key {
+        Some(key) => state.shared_link(key).await,
+        None => None,
+    };
+    let terminal = client::TerminalOptions {
+        env_vars: env_vars.unwrap_or_default(),
+        agent_forwarding,
+        pre_command,
+        shell_integration: shell_integration.unwrap_or(true),
+        persist: persist.unwrap_or(true),
+        restore: restore.unwrap_or(false),
+        attach_only: attach_only.unwrap_or(false),
+        pty_cols: cols.filter(|c| *c > 0).unwrap_or(80),
+        pty_rows: rows.filter(|r| *r > 0).unwrap_or(24),
+        initial_cwd,
+        terminal_colors,
+        detached_ttl_secs,
+    };
     let netbird = netbird
         .zip(on_netbird_challenge)
         .map(|(settings, id)| Login {
@@ -62,40 +100,45 @@ pub async fn ssh_connect(
             progress: id.channel_on(webview.clone()),
         });
     // Boxed: Android builds this command's future on the WebView's ~1 MB JavaBridge stack.
-    let connected = attempt
-        .run(Box::pin(client::connect(
-            app,
-            session_id.clone(),
-            &host,
-            port,
-            &username,
-            password.as_deref(),
-            private_key.as_deref(),
-            passphrase.as_deref(),
-            jump_hosts.unwrap_or_default(),
-            env_vars.unwrap_or_default(),
-            agent_forwarding,
-            pre_command,
-            shell_integration.unwrap_or(true),
-            Arc::clone(&*known_hosts),
-            Arc::clone(&*pending_conflicts),
-            keepalive_interval_secs.unwrap_or(3),
-            keepalive_max.unwrap_or(3),
-            persist.unwrap_or(true),
-            restore.unwrap_or(false),
-            attach_only.unwrap_or(false),
-            cols.filter(|c| *c > 0).unwrap_or(80),
-            rows.filter(|r| *r > 0).unwrap_or(24),
-            legacy_algorithms.unwrap_or(false),
-            initial_cwd,
-            HopRoute { proxy, knock },
-            terminal_colors,
-            detached_ttl_secs,
-            on_verification.map(|id| id.channel_on(webview)),
-            netbird,
-            container,
-        )))
-        .await?;
+    let mut connected = match shared {
+        Some(link) => {
+            client::emit_shared_step(&app, &session_id, &host, port);
+            attempt
+                .run(Box::pin(client::open_terminal(
+                    app,
+                    session_id.clone(),
+                    link,
+                    terminal,
+                )))
+                .await?
+        }
+        None => {
+            attempt
+                .run(Box::pin(client::connect(
+                    app,
+                    session_id.clone(),
+                    &host,
+                    port,
+                    &username,
+                    password.as_deref(),
+                    private_key.as_deref(),
+                    passphrase.as_deref(),
+                    jump_hosts,
+                    Arc::clone(&*known_hosts),
+                    Arc::clone(&*pending_conflicts),
+                    keepalive_interval_secs.unwrap_or(3),
+                    keepalive_max.unwrap_or(3),
+                    legacy_algorithms,
+                    route,
+                    on_verification.map(|id| id.channel_on(webview)),
+                    netbird,
+                    container,
+                    terminal,
+                )))
+                .await?
+        }
+    };
+    connected.share_key = share_key;
 
     state.add(session_id.clone(), connected).await;
     if let Some(cancelled) = attempt.cancelled() {

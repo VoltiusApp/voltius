@@ -350,6 +350,9 @@ pub struct ConnectedSession {
     /// Prefix putting a command on the machine this shell is on (`pct exec <vmid> --` in an LXC tab).
     pub machine: Option<String>,
     pub platform: Option<&'static str>,
+    /// Set when the host shares one connection between its tabs: what a new tab
+    /// must match (target, user, credentials, route) to open its shell on this one.
+    pub share_key: Option<String>,
 }
 
 pub(crate) fn spawn_exec(
@@ -1328,6 +1331,93 @@ async fn authenticate_terminal(
     }
 }
 
+/// Everything a tab's connection depends on. Two tabs of a host that shares its
+/// connection only share it when all of this is the same, so a "connect as"
+/// with other credentials or a changed route dials its own.
+pub struct ShareTarget<'a> {
+    pub connection_id: &'a str,
+    pub host: &'a str,
+    pub port: u16,
+    pub username: &'a str,
+    pub password: Option<&'a str>,
+    pub private_key: Option<&'a str>,
+    pub passphrase: Option<&'a str>,
+    pub jump_hosts: &'a [JumpHostConnect],
+    pub route: &'a HopRoute,
+    pub legacy_algorithms: bool,
+    pub agent_forwarding: bool,
+}
+
+/// A digest of [`ShareTarget`]: secrets only ever enter it hashed, and it stays in memory.
+pub fn share_key(target: &ShareTarget<'_>) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    let hops: Vec<_> = target
+        .jump_hosts
+        .iter()
+        .map(|j| {
+            (
+                &j.host,
+                j.port,
+                &j.username,
+                &j.password,
+                &j.private_key,
+                &j.passphrase,
+            )
+        })
+        .collect();
+    hasher.update(
+        format!(
+            "{:?}",
+            (
+                target.connection_id,
+                target.host,
+                target.port,
+                target.username,
+                target.password,
+                target.private_key,
+                target.passphrase,
+                hops,
+                &target.route.proxy,
+                target.legacy_algorithms,
+                target.agent_forwarding,
+            )
+        )
+        .as_bytes(),
+    );
+    hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// The steps a tab on a shared connection shows: no dial and no sign-in of its own.
+pub fn emit_shared_step(app: &AppHandle, session_id: &str, host: &str, port: u16) {
+    emit_step(
+        app,
+        session_id,
+        SshStep::TcpConnected,
+        format!("{host}:{port} (shared connection)"),
+    );
+}
+
+/// How the terminal on a signed-in connection starts.
+pub struct TerminalOptions {
+    pub env_vars: Vec<(String, String)>,
+    pub agent_forwarding: bool,
+    pub pre_command: Option<String>,
+    pub shell_integration: bool,
+    pub persist: bool,
+    pub restore: bool,
+    pub attach_only: bool,
+    pub pty_cols: u32,
+    pub pty_rows: u32,
+    pub initial_cwd: Option<String>,
+    pub terminal_colors: Option<crate::ssh::control_mode::TerminalColors>,
+    pub detached_ttl_secs: Option<u64>,
+}
+
 pub async fn connect(
     app: AppHandle,
     session_id: String,
@@ -1338,30 +1428,18 @@ pub async fn connect(
     private_key: Option<&str>,
     passphrase: Option<&str>,
     jump_hosts: Vec<JumpHostConnect>,
-    env_vars: Vec<(String, String)>,
-    agent_forwarding: bool,
-    pre_command: Option<String>,
-    shell_integration: bool,
     known_hosts: Arc<KnownHostsStore>,
     pending_conflicts: Arc<PendingConflicts>,
     keepalive_interval_secs: u64,
     keepalive_max: usize,
-    persist: bool,
-    restore: bool,
-    attach_only: bool,
-    pty_cols: u32,
-    pty_rows: u32,
     legacy_algorithms: bool,
-    initial_cwd: Option<String>,
     route: HopRoute,
-    terminal_colors: Option<crate::ssh::control_mode::TerminalColors>,
-    detached_ttl_secs: Option<u64>,
     on_verification: Option<tauri::ipc::Channel<TailscaleAuth>>,
     netbird: Option<super::netbird::Login>,
     container: Option<super::channel_io::ContainerTarget>,
+    terminal: TerminalOptions,
 ) -> Result<ConnectedSession, AppError> {
-    let terminal_colors =
-        terminal_colors.filter(crate::ssh::control_mode::TerminalColors::is_valid);
+    let agent_forwarding = terminal.agent_forwarding;
     let config = Arc::new(client_config(
         keepalive_interval_secs,
         keepalive_max,
@@ -1514,28 +1592,69 @@ pub async fn connect(
         break (final_handle, final_routes, final_sshid, final_news);
     };
 
-    // The bootstraps and env injection below are POSIX shell; without one they leave a blank terminal.
     let platform = platform_of(&final_sshid).await;
+    let link = super::session::Link {
+        handle: Arc::new(final_handle),
+        jump_handles,
+        remote_routes: final_routes,
+        platform,
+    };
     if let Some(target) = container {
         let (machine, command) = target.shell(platform);
         emit_step(&app, &session_id, SshStep::OpeningShell, "Requesting PTY");
         let io = crate::ssh::channel_io::open_pty_exec(
             &app,
             &session_id,
-            &final_handle,
+            &link.handle,
             &command,
-            pty_cols,
-            pty_rows,
+            terminal.pty_cols,
+            terminal.pty_rows,
         )
         .await?;
-        let link = super::session::Link {
-            handle: Arc::new(final_handle),
-            jump_handles,
-            remote_routes: final_routes,
-            platform,
-        };
         return Ok(link.session(io, machine));
     }
+    tokio::spawn(update_host_keys(
+        Arc::clone(&link.handle),
+        final_news,
+        Arc::clone(&known_hosts),
+        host.to_owned(),
+        port,
+    ));
+    open_terminal(app, session_id, link, terminal).await
+}
+
+/// Opens the login shell of a new terminal on an SSH connection that is already
+/// signed in: a fresh one from [`connect`], or one another tab of the host shares.
+pub async fn open_terminal(
+    app: AppHandle,
+    session_id: String,
+    link: super::session::Link,
+    terminal: TerminalOptions,
+) -> Result<ConnectedSession, AppError> {
+    let TerminalOptions {
+        env_vars,
+        agent_forwarding,
+        pre_command,
+        shell_integration,
+        persist,
+        restore,
+        attach_only,
+        pty_cols,
+        pty_rows,
+        initial_cwd,
+        terminal_colors,
+        detached_ttl_secs,
+    } = terminal;
+    let terminal_colors =
+        terminal_colors.filter(crate::ssh::control_mode::TerminalColors::is_valid);
+    let super::session::Link {
+        handle,
+        jump_handles,
+        remote_routes: final_routes,
+        platform,
+    } = link;
+    let final_handle = &*handle;
+    // The bootstraps and env injection below are POSIX shell; without one they leave a blank terminal.
     let posix_shell = platform.is_none();
     let shell_integration = shell_integration && posix_shell;
     let persist = persist && posix_shell;
@@ -1549,7 +1668,7 @@ pub async fn connect(
     let mut attach_only = attach_only;
     if persist && attach_only {
         let key = crate::shell_integration::tmux_session_key(&session_id);
-        match persistent_session_state(&final_handle, &key).await {
+        match persistent_session_state(final_handle, &key).await {
             Some(PersistentSession::Gone) => return Err("SESSION_ENDED".into()),
             // A host without tmux/screen never had anything to attach to: reconnect
             // with a fresh shell, as a non-persistent session does.
@@ -1688,7 +1807,7 @@ pub async fn connect(
 
     let mut startup = String::new();
     if posix_shell {
-        startup.push_str(&crate::ssh::env_handoff::startup_input(&final_handle, &env_vars).await);
+        startup.push_str(&crate::ssh::env_handoff::startup_input(final_handle, &env_vars).await);
         // Before pre_command: a host command that changes directory itself must win.
         if cd_over_stdin {
             startup.push_str(&format!("{}\n", cd_prefix.trim_end()));
@@ -1697,15 +1816,6 @@ pub async fn connect(
     if let Some(cmd) = pre_command {
         startup.push_str(&format!("{}\n", cmd));
     }
-
-    let handle = Arc::new(final_handle);
-    tokio::spawn(update_host_keys(
-        Arc::clone(&handle),
-        final_news,
-        Arc::clone(&known_hosts),
-        host.to_owned(),
-        port,
-    ));
 
     let control = if wrapped {
         crate::ssh::control_mode::ControlSession::new(
@@ -1807,6 +1917,7 @@ pub async fn connect(
         remote_routes: final_routes,
         machine: None,
         platform,
+        share_key: None,
     })
 }
 
@@ -2395,6 +2506,59 @@ mod tests {
         )
         .unwrap();
         assert!(!super::verifiable_key_type(&dsa.algorithm()));
+    }
+
+    fn share_target<'a>(route: &'a HopRoute) -> super::ShareTarget<'a> {
+        super::ShareTarget {
+            connection_id: "c1",
+            host: "db.internal",
+            port: 22,
+            username: "deploy",
+            password: None,
+            private_key: Some("KEY-A"),
+            passphrase: None,
+            jump_hosts: &[],
+            route,
+            legacy_algorithms: false,
+            agent_forwarding: false,
+        }
+    }
+
+    #[test]
+    fn tabs_share_a_connection_only_when_everything_it_depends_on_matches() {
+        use super::share_key;
+        let route = HopRoute::default();
+        let base = share_key(&share_target(&route));
+        assert_eq!(base, share_key(&share_target(&route)));
+        let differs = |change: fn(&mut super::ShareTarget<'_>)| {
+            let mut target = share_target(&route);
+            change(&mut target);
+            share_key(&target) != base
+        };
+        // Another user or credential ("connect as") must sign in on its own.
+        assert!(differs(|t| t.username = "root"));
+        assert!(differs(|t| t.private_key = Some("KEY-B")));
+        assert!(differs(|t| t.password = Some("pw")));
+        assert!(differs(|t| t.agent_forwarding = true));
+        assert!(differs(|t| t.connection_id = "c2"));
+        assert!(differs(|t| t.port = 2222));
+        let proxied = HopRoute {
+            proxy: Some(crate::proxy::ProxySpec::System),
+            knock: None,
+        };
+        let mut target = share_target(&route);
+        target.route = &proxied;
+        assert_ne!(share_key(&target), base);
+    }
+
+    #[test]
+    fn a_share_key_never_holds_a_secret_in_the_clear() {
+        let route = HopRoute::default();
+        let mut target = share_target(&route);
+        target.password = Some("hunter2");
+        let key = super::share_key(&target);
+        assert!(!key.contains("hunter2") && !key.contains("KEY-A"));
+        assert_eq!(key.len(), 64);
     }
 
     #[test]
