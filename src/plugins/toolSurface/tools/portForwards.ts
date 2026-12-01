@@ -13,7 +13,8 @@ const port = z.number().int().min(1).max(65535);
 const RULE_INPUT = {
   name: z.string(),
   local_port: port,
-  remote_port: port,
+  /** 0 for a local rule whose remote_host is a Unix socket path on the server. */
+  remote_port: z.number().int().min(0).max(65535),
   remote_host: z.string(),
   tunnel_type: z.enum(["local", "remote", "dynamic"]),
   bind_host: z.string().optional(),
@@ -45,7 +46,9 @@ export function buildPortForwardTools(ports: ToolSurfacePorts): Tool[] {
         + "a remote address), \"remote\" (the reverse) or \"dynamic\" (a SOCKS proxy). `bind_host` is "
         + "the address the listener binds, 127.0.0.1 by default: on the SSH server for \"remote\", on "
         + "this machine otherwise. Any other address lets other devices on that network use the "
-        + "tunnel. Saving does not open anything — use port_forward_start. Returns the new rule.",
+        + "tunnel. For \"local\", `remote_host` may be an absolute Unix socket path on the server "
+        + "(like ssh -L 2375:/var/run/docker.sock); `remote_port` is then 0. "
+        + "Saving does not open anything — use port_forward_start. Returns the new rule.",
       risk: "prompt",
       schema: z.object(RULE_INPUT),
       execute: async (raw) =>

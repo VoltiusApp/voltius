@@ -29,7 +29,7 @@ No account required. Everything below is free, forever.
 - **SSH, your way** — Jump hosts, agent forwarding, SOCKS/HTTP proxies, port knocking, keyword highlighting.
 - **Persistent sessions** — tmux/screen on the host; tabs, splits and scrollback survive app restarts. [More →](https://voltius.app/blog/cross-device-session-pickup)
 - **Split panes, snippets & command palette** — Broadcast input to every pane; reusable commands with variables and sequences.
-- **Port forwarding** — Local, remote and dynamic (SOCKS).
+- **Port forwarding** — Local, remote and dynamic (SOCKS), to a TCP port or a Unix socket.
 - **Local terminal & serial console** — Bash, Zsh, Fish, PowerShell, WSL and more, plus serial ports on desktop. Press **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) to open your preferred local shell in a new tab.
 - **Containers & monitoring** — Docker and Podman containers, Proxmox LXC, live CPU/memory/disk stats, a process manager.
 

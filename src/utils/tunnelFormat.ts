@@ -23,6 +23,19 @@ export function formatActiveTunnelLabel(tunnel: ActiveTunnel): string {
 const LOOPBACK_HOSTS = new Set(["", "127.0.0.1", "localhost", "::1"]);
 const WILDCARD_HOSTS = new Set(["0.0.0.0", "::"]);
 
+export const isUnixSocketPath = (host: string): boolean => host.startsWith("/");
+
+/** A local tunnel to an absolute path targets a Unix socket on the server, which has no port. */
+export const isSocketTarget = (tunnelType: TunnelType | undefined, host: string): boolean =>
+  tunnelType === "local" && isUnixSocketPath(host.trim());
+
+/** Mirrors the backend check: within sockaddr_un's 107 bytes, no control characters. */
+export function unixSocketPathProblem(path: string): "length" | "control" | null {
+  if (new TextEncoder().encode(path).length > 107) return "length";
+  // eslint-disable-next-line no-control-regex
+  return /[\x00-\x1f\x7f-\x9f]/.test(path) ? "control" : null;
+}
+
 export function bareHost(host: string | undefined): string {
   return (host ?? "").trim().replace(/^\[|\]$/g, "");
 }
@@ -49,7 +62,7 @@ function formatTunnelLabel(
     case "dynamic":
       return isLoopbackHost(opts.bindHost) ? `:${opts.localPort} (SOCKS5)` : `${opts.bindHost}:${opts.localPort} (SOCKS5)`;
     default:
-      return `${listenerLabel(opts.bindHost, opts.localPort)} → ${opts.remoteHost}:${opts.remotePort}`;
+      return `${listenerLabel(opts.bindHost, opts.localPort)} → ${isUnixSocketPath(opts.remoteHost) ? opts.remoteHost : `${opts.remoteHost}:${opts.remotePort}`}`;
   }
 }
 

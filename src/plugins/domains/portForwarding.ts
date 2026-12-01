@@ -1,4 +1,5 @@
 import type { ActiveTunnel, PortForwardingRule, PortForwardingRuleFormData } from "@/types";
+import { isSocketTarget, unixSocketPathProblem } from "@/utils/tunnelFormat";
 import type { PluginActiveTunnel, PluginPortForward, PluginPortForwardInput } from "../api";
 import { vaultOf } from "./vaultOf";
 
@@ -78,6 +79,8 @@ const formFrom = (
   vault_id: input.vault_id ?? (base ? vaultOf(base) : undefined),
 });
 
+const isPort = (value: number) => Number.isInteger(value) && value >= 1 && value <= 65535;
+
 export function createPortForwardsAPI(ports: PortForwardPorts) {
   const find = async (id: string): Promise<PortForwardingRule> => {
     await ports.hydrate();
@@ -92,17 +95,21 @@ export function createPortForwardsAPI(ports: PortForwardPorts) {
     }
   };
 
-  const checkInput = (input: Partial<PluginPortForwardInput>): void => {
+  // Checked on the merged form: a patch moving a socket rule to a host must bring a port.
+  const checkInput = (input: Partial<PluginPortForwardInput>, form: PortForwardingRuleFormData): void => {
     if (input.name !== undefined && !input.name.trim()) {
       throw new Error("A rule name cannot be empty");
     }
-    for (const [field, value] of [["local_port", input.local_port], ["remote_port", input.remote_port]] as const) {
-      // A port outside 1-65535 cannot bind; refused here so the failure names
-      // the field rather than surfacing as a bind error from the tunnel later.
-      if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > 65535)) {
+    const socket = isSocketTarget(form.tunnel_type, form.remote_host);
+    const remotePort = socket || form.tunnel_type === "dynamic" ? input.remote_port || undefined : form.remote_port;
+    for (const [field, value] of [["local_port", input.local_port], ["remote_port", remotePort]] as const) {
+      if (value !== undefined && !isPort(value)) {
         throw new Error(`${field} must be a port between 1 and 65535`);
       }
     }
+    const problem = socket ? unixSocketPathProblem(form.remote_host.trim()) : null;
+    if (problem === "length") throw new Error("remote_host is longer than the 107 bytes a Unix socket path allows");
+    if (problem === "control") throw new Error("remote_host cannot contain line breaks or control characters");
     if (input.vault_id && ports.isTeamVault(input.vault_id)) {
       throw new Error(`Vault "${input.vault_id}" is a team vault and cannot be written from here`);
     }
@@ -122,15 +129,17 @@ export function createPortForwardsAPI(ports: PortForwardPorts) {
 
     create: async (input: PluginPortForwardInput): Promise<PluginPortForward> => {
       if (!input.name?.trim()) throw new Error("A rule name cannot be empty");
-      checkInput(input);
-      return project(await ports.create(formFrom(null, input)));
+      const form = formFrom(null, input);
+      checkInput(input, form);
+      return project(await ports.create(form));
     },
 
     update: async (id: string, patch: Partial<PluginPortForwardInput>): Promise<void> => {
       const current = await find(id);
       refuseTeam(current, "changed");
-      checkInput(patch);
-      await ports.update(id, formFrom(current, patch));
+      const form = formFrom(current, patch);
+      checkInput(patch, form);
+      await ports.update(id, form);
     },
 
     delete: async (id: string): Promise<void> => {
