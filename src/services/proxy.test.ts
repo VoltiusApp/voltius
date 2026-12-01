@@ -208,6 +208,16 @@ describe("proxy commands", () => {
       .toEqual({ kind: "command", command: "ssh -W %h:%p bastion" });
   });
 
+  it("passes the host's user for %r", async () => {
+    expect(await resolveProxy({ id: "c", username: "deploy", proxy: { mode: "direct", command: "tsh proxy ssh %r@%h:%p" } }))
+      .toEqual({ kind: "command", command: "tsh proxy ssh %r@%h:%p", user: "deploy" });
+  });
+
+  it("a host that is not SSH never runs a command and falls back to its mode", async () => {
+    expect(await resolveProxy({ id: "c", connection_type: "webdav", proxy: { mode: "direct", command: "nc %h %p" } }))
+      .toEqual({ kind: "direct" });
+  });
+
   it("refuses a blank command instead of connecting directly", async () => {
     await expect(resolveProxy({ id: "c", proxy: { mode: "direct", command: " " } })).rejects.toThrow();
   });

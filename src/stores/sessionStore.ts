@@ -17,7 +17,7 @@ import { resolveFirstHop, type HopRoute } from "@/services/proxy";
 import { setEphemeralCredentials, clearEphemeralCredentials } from "@/services/ephemeralCredentials";
 import { storeSecret, getSecret } from "@/services/vault";
 import { identityPickIssueOf, type IdentityPickIssue } from "@/services/credentialPlan";
-import { backendErrorCode, describeError, type BackendErrorCode } from "@/services/backendErrors";
+import { backendErrorCode, describeError, type BackendErrorCode, backendErrorParams } from "@/services/backendErrors";
 import { reportUploadFailure } from "@/services/secretRouting";
 import { useIdentityPickStore } from "@/stores/identityPickStore";
 import { findLoadedIdentity, isOwnLoadedIdentity } from "@/services/loadedIdentities";
@@ -89,7 +89,7 @@ interface SessionStore {
   reconnectWithHostPatch: (sessionId: string, patch: Partial<ConnectionFormData>) => Promise<void>;
   restoreSessions: (sessions: TerminalSession[], activeSessionId: string | null) => void;
   markConnected: (sessionId: string) => void;
-  markError: (sessionId: string, message: string, code?: BackendErrorCode, identityPick?: IdentityPickIssue) => void;
+  markError: (sessionId: string, message: string, code?: BackendErrorCode, identityPick?: IdentityPickIssue, params?: Record<string, string>) => void;
   /** Name a tab. A blank name clears it, so the tab falls back to the connection. */
   renameSession: (sessionId: string, title: string | null) => void;
   setWebIcon: (sessionId: string, icon: string) => void;
@@ -472,15 +472,16 @@ function markSessionError(
   set: SessionSetter,
   sessionId: string,
   err: unknown,
-  { onlyIfConnecting = false, code, identityPick }: { onlyIfConnecting?: boolean; code?: BackendErrorCode; identityPick?: IdentityPickIssue } = {},
+  { onlyIfConnecting = false, code, identityPick, params }: { onlyIfConnecting?: boolean; code?: BackendErrorCode; identityPick?: IdentityPickIssue; params?: Record<string, string> } = {},
 ) {
   const msg = describeError(err, i18n.t);
   const errorCode = code ?? backendErrorCode(err) ?? undefined;
+  const errorParams = params ?? backendErrorParams(err);
   const pick = identityPick ?? identityPickIssueOf(err);
   patchSession(
     set,
     sessionId,
-    { status: "error", errorMessage: msg, errorCode, identityPick: pick },
+    { status: "error", errorMessage: msg, errorCode, errorParams, identityPick: pick },
     (sess) => !onlyIfConnecting || sess.status === "connecting",
   );
 }
@@ -508,6 +509,7 @@ function markSessionConnecting(set: SessionSetter, sessionId: string) {
     status: "connecting",
     errorMessage: undefined,
     errorCode: undefined,
+    errorParams: undefined,
     identityPick: undefined,
     reconnectWait: undefined,
   });
@@ -1023,11 +1025,12 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       status: "connected",
       errorMessage: undefined,
       errorCode: undefined,
+      errorParams: undefined,
       reconnectWait: undefined,
       everConnected: true,
     }),
 
-  markError: (sessionId, message, code, identityPick) => markSessionError(set, sessionId, message, { code, identityPick }),
+  markError: (sessionId, message, code, identityPick, params) => markSessionError(set, sessionId, message, { code, identityPick, params }),
 
   reconnect: async (sessionId, options) => {
     const session = get().sessions.find((s) => s.id === sessionId);
@@ -1108,6 +1111,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         ok: false,
         errorMessage: describeError(err, i18n.t),
         errorCode: backendErrorCode(err) ?? undefined,
+        errorParams: backendErrorParams(err),
         identityPick: identityPickIssueOf(err),
       };
     }

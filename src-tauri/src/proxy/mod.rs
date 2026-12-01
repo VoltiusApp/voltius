@@ -28,10 +28,21 @@ pub enum ProxySpec {
     Socks5(ProxyEndpoint),
     Http(ProxyEndpoint),
     Https(ProxyEndpoint),
-    /// OpenSSH's `ProxyCommand`: a local program carries the stream.
+    /// OpenSSH's `ProxyCommand`: a local program carries the stream. `user`
+    /// fills `%r`.
     Command {
         command: String,
+        #[serde(default)]
+        user: Option<String>,
     },
+}
+
+impl ProxySpec {
+    /// Dialing through this spec starts a local program. Probes and knocks
+    /// must not, so every site that sorts specs asks this rather than matching.
+    pub fn runs_command(spec: Option<&ProxySpec>) -> bool {
+        matches!(spec, Some(ProxySpec::Command { .. }))
+    }
 }
 
 pub enum ProxiedStream {
@@ -109,8 +120,13 @@ pub(crate) async fn dial_with_timeout(
                 ProxiedStream::Https(Box::new(stream)),
             ))
         }
-        Some(ProxySpec::Command { command }) => Ok(Dialed {
-            stream: ProxiedStream::Command(Box::new(command::spawn(command, host, port)?)),
+        Some(ProxySpec::Command { command, user }) => Ok(Dialed {
+            stream: ProxiedStream::Command(Box::new(command::spawn(
+                command,
+                host,
+                port,
+                user.as_deref(),
+            )?)),
             via: Some("proxy command".into()),
         }),
     }

@@ -1571,7 +1571,7 @@
             "match": "Nesynchronizuje se · blok Match",
             "include": "Nesynchronizuje se · Include se nepodařilo načíst",
             "includeOutside": "Nesynchronizuje se · Include mimo ~/.ssh",
-            "proxyCommand": "Nesynchronizuje se · ProxyCommand není podporován",
+            "proxyCommand": "Nesynchronizuje se · hostitele s ProxyCommand přidáte přes Import",
             "key": "Klíč nelze přečíst · host vytvořen bez klíče",
             "keyNotCopied": "Klíč nezkopírován · host vytvořen bez klíče",
             "pending": "Čeká se · host ještě nedorazil z vašeho jiného zařízení"

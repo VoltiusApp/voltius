@@ -137,8 +137,12 @@ export function parseSshConfig(text: string, include?: IncludeResolver): ParsedS
     const identityFile = rawIdentity ? normalizeIdentityPath(rawIdentity) : null;
     if (rawIdentity && identityFile === null && rawIdentity.toLowerCase() !== "none") skip({ kind: "key", text: rawIdentity });
     const user = opts.get("user");
-    const jump = opts.get("proxyjump");
-    const command = opts.get("proxycommand");
+    // As in OpenSSH, whichever of ProxyJump and ProxyCommand comes first wins.
+    const firstAt = (key: Key) => directives.findIndex((d) => d.key === key && blockApplies(d.block, alias));
+    const routes = [opts.get("proxyjump"), opts.get("proxycommand")];
+    const [jump, command] = isSet(routes[0]) && isSet(routes[1])
+      ? firstAt("proxyjump") < firstAt("proxycommand") ? [routes[0], undefined] : [undefined, routes[1]]
+      : routes;
     return {
       alias,
       ...(otherAliases.length > 0 && { otherAliases }),

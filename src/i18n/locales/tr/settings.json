@@ -1174,7 +1174,7 @@
             "match": "Senkronize edilmez · Match bloğu",
             "include": "Senkronize edilmez · Include okunamadı",
             "includeOutside": "Senkronize edilmez · ~/.ssh dışındaki Include",
-            "proxyCommand": "Senkronize edilmez · ProxyCommand desteklenmiyor",
+            "proxyCommand": "Senkronize edilmez · ProxyCommand içeren sunucular İçe aktar ile eklenir",
             "key": "Anahtar okunamadı · ana makine anahtarsız oluşturuldu",
             "keyNotCopied": "Anahtar kopyalanmadı · ana makine anahtarsız oluşturuldu",
             "pending": "Bekleniyor · ana makine diğer cihazınızdan henüz gelmedi"

@@ -112,6 +112,7 @@ error_codes! {
     VaultPermissionsCorrupted,
     // Port knocking.
     KnockUdpViaProxy,
+    KnockViaProxyCommand,
     // Proxy commands. Params: `command` for ProxyCommandNotTrusted.
     ProxyCommandNotTrusted,
     // My devices file access.
@@ -173,6 +174,7 @@ impl Classify for crate::knock::KnockError {
     fn error_code(&self) -> Option<ErrorCode> {
         match self {
             crate::knock::KnockError::UdpViaProxy => Some(ErrorCode::KnockUdpViaProxy),
+            crate::knock::KnockError::ViaProxyCommand => Some(ErrorCode::KnockViaProxyCommand),
             crate::knock::KnockError::Io(e) => e.error_code(),
         }
     }

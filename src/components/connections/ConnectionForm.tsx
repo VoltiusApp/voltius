@@ -52,6 +52,7 @@ import { usePolicyLock } from "@/stores/policyStore";
 import { HOST_PROXY_MODES, useGlobalKeepalivePreset, useGlobalProxy } from "@/stores/connectivitySettingsStore";
 import { knockSequenceKey, proxyPasswordKey } from "@/services/teamVaultSecretKeys";
 import ProxyFields from "./ProxyFields";
+import { useIsMobile } from "@/utils/platform";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, normalizeDistro } from "@/utils/icons";
 import { DistroIconPicker } from "./DistroIconPicker";
@@ -160,6 +161,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const shellLock = usePolicyLock(toggleKey("shell-integration"));
   const persistLock = usePolicyLock(toggleKey("persistent-sessions"));
   const [globalProxy] = useGlobalProxy();
+  const isMobile = useIsMobile();
   const [proxyOverride, setProxyOverride] = useState<ProxyOverride | null>(initial?.proxy ?? null);
   const [proxyPassword, setProxyPassword] = useState("");
   const [proxyPasswordSaved, setProxyPasswordSaved] = useState(false);
@@ -416,11 +418,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const proxyModes = useMemo(() => [
     { value: "", label: t("connections.form.proxy.inherit", { label: t(`settings.hosts.proxy.modes.${globalProxy.mode}`) }) },
     ...HOST_PROXY_MODES.map((m) => ({ value: m, label: t(`connections.form.proxy.modes.${m}`) })),
-    // Only SSH dials its first hop through a program's stdin and stdout.
-    ...(protocol === "ssh" || proxyOverride?.command !== undefined
+    // Only SSH on a desktop dials its first hop through a program's stdin and stdout.
+    ...((protocol === "ssh" && !isMobile) || proxyOverride?.command !== undefined
       ? [{ value: PROXY_COMMAND_MODE, label: t(`connections.form.proxy.modes.${PROXY_COMMAND_MODE}`) }]
       : []),
-  ], [globalProxy.mode, protocol, proxyOverride?.command, t]);
+  ], [globalProxy.mode, isMobile, protocol, proxyOverride?.command, t]);
 
   const applyIcon = useCallback((nextIcon: string) => {
     setIcon(iconIsOverride({ icon: nextIcon, distro }) ? nextIcon : "");

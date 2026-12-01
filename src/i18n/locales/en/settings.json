@@ -1323,7 +1323,7 @@
             "match": "Not synced · Match block",
             "include": "Not synced · Include could not be read",
             "includeOutside": "Not synced · Include outside ~/.ssh",
-            "proxyCommand": "Not synced · ProxyCommand not supported",
+            "proxyCommand": "Not synced · hosts with a ProxyCommand come in through Import",
             "key": "Key unreadable · host created without a key",
             "keyNotCopied": "Key not copied · host created without a key",
             "pending": "Waiting · the host has not arrived from your other device yet"

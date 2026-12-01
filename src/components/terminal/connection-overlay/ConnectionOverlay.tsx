@@ -46,7 +46,7 @@ export default function ConnectionOverlay({
   identityPick,
   onUseHostCredential,
   onEnableLegacyAlgorithms,
-  onTrustProxyCommand,
+  proxyCommandPrompt,
   variant,
 }: ConnectionOverlayProps) {
   const dismissBlocked = useDismissBlockedReason(sessionId);
@@ -79,8 +79,8 @@ export default function ConnectionOverlay({
   const fix = !isError ? undefined
     : errorCode === "ssh-legacy-algorithms-required" && onEnableLegacyAlgorithms
       ? { label: t("terminal.overlay.connectionError.enableLegacyAndRetry"), run: onEnableLegacyAlgorithms }
-      : errorCode === "proxy-command-not-trusted" && onTrustProxyCommand
-        ? { label: t("terminal.overlay.connectionError.allowProxyCommandAndRetry"), run: onTrustProxyCommand }
+      : errorCode === "proxy-command-not-trusted" && proxyCommandPrompt
+        ? { label: t("terminal.overlay.connectionError.allowProxyCommandAndRetry"), run: proxyCommandPrompt.allow }
         : undefined;
   const checking = isConnecting && (netbirdChallenge || tailscaleAuth);
   const verify = tailscaleAuth?.state === "verify" ? tailscaleAuth : undefined;
@@ -180,6 +180,11 @@ export default function ConnectionOverlay({
               {isError && (
                 <ConnectionErrorPanel
                   errorMessage={errorMessage}
+                  detail={fix?.run === proxyCommandPrompt?.allow && proxyCommandPrompt && (
+                    <code data-testid="refused-proxy-command" className="block mt-2 px-2 py-1.5 rounded text-left text-xs font-mono break-all whitespace-pre-wrap text-(--t-text-primary) bg-(--t-bg-card)">
+                      {proxyCommandPrompt.command}
+                    </code>
+                  )}
                   retryLabel={fix?.label}
                   onRetry={fix?.run ?? onRetry}
                   onDismiss={onDismiss}

@@ -1353,7 +1353,7 @@
             "match": "未同步 · Match 块",
             "include": "未同步 · 无法读取 Include",
             "includeOutside": "未同步 · ~/.ssh 之外的 Include",
-            "proxyCommand": "未同步 · 不支持 ProxyCommand",
+            "proxyCommand": "未同步 · 带 ProxyCommand 的主机请通过导入添加",
             "key": "密钥无法读取 · 主机将不带密钥创建",
             "keyNotCopied": "密钥未复制 · 主机将不带密钥创建",
             "pending": "等待中 · 主机尚未从您的其他设备同步过来"

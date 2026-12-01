@@ -65,6 +65,7 @@ export const BACKEND_ERROR_CODES = [
   "vault-permissions-unavailable",
   "vault-permissions-corrupted",
   "knock-udp-via-proxy",
+  "knock-via-proxy-command",
   "proxy-command-not-trusted",
   "device-file-access-off",
   "device-access-denied",
@@ -125,6 +126,11 @@ function isWireError(raw: unknown): raw is WireError {
  */
 export function fromInvokeRejection(raw: unknown): unknown {
   return isWireError(raw) ? new BackendError(raw.code, raw.message, raw.params) : raw;
+}
+
+/** The values a coded error carries (`{ command }`, `{ port }`…), if any. */
+export function backendErrorParams(e: unknown): ErrorParams | undefined {
+  return e instanceof BackendError && Object.keys(e.params).length > 0 ? e.params : undefined;
 }
 
 /** The code behind an error, or null for an uncoded one. */

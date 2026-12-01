@@ -10,7 +10,7 @@ import { GLOBAL_PROXY_PASSWORD_KEY, proxyPasswordKey } from "@/services/teamVaul
 export type ProxySpec =
   | { kind: "direct" }
   | { kind: "system" }
-  | { kind: "command"; command: string }
+  | { kind: "command"; command: string; user?: string }
   | { kind: CustomProxyMode; host: string; port: number; username?: string; password?: string };
 
 /** The proxy select's value for a host that runs a `ProxyCommand`. */
@@ -39,16 +39,6 @@ export function proxyOverrideOf(value: ProxyFormValue): ProxyOverride | null {
   return { mode: mode as ProxyMode, ...(host !== undefined && { host }), ...(port !== undefined && { port }), ...(username !== undefined && { username }) };
 }
 
-/**
- * Allows the proxy command `conn` dials its first hop with on this device, then
- * retries. Only the connection overlay's button calls this, after the user read
- * the command in the refusal.
- */
-export async function trustProxyCommandAndRetry(conn: Connection, retry: () => unknown): Promise<void> {
-  const proxy = await firstHopProxy(conn);
-  if (proxy?.kind === "command") await invoke<void>("proxy_command_trust", { command: proxy.command });
-  await retry();
-}
 
 export const DEFAULT_PROXY_PORT: Record<CustomProxyMode, number> = { socks5: 1080, http: 8080, https: 443 };
 
@@ -56,7 +46,7 @@ export const isCustomProxyMode = (mode: string | undefined): mode is CustomProxy
   mode !== undefined && Object.prototype.hasOwnProperty.call(DEFAULT_PROXY_PORT, mode);
 
 export async function resolveProxy(
-  conn: Pick<Connection, "id" | "proxy">,
+  conn: Pick<Connection, "id" | "proxy"> & Partial<Pick<Connection, "connection_type" | "username">>,
   overrides?: { proxy?: ProxyOverride | null; password?: string },
 ): Promise<ProxySpec | null> {
   const requested = overrides?.proxy !== undefined ? overrides.proxy : conn.proxy;
@@ -64,10 +54,11 @@ export async function resolveProxy(
   const perHost = locked ? undefined : requested;
   const source = perHost ?? getGlobalProxy();
   const secretKey = perHost ? proxyPasswordKey(conn.id) : GLOBAL_PROXY_PASSWORD_KEY;
-  if (perHost?.command !== undefined) {
+  // Only SSH dials its first hop through a program; any other host falls back to `mode`.
+  if (perHost?.command !== undefined && (conn.connection_type ?? "ssh") === "ssh") {
     const command = perHost.command.trim();
     if (!command) throw new Error(i18n.t("connections.form.proxy.commandMissing"));
-    return { kind: "command", command };
+    return { kind: "command", command, ...(conn.username ? { user: conn.username } : {}) };
   }
   switch (source.mode) {
     case "none":

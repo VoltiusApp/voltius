@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { SLOW_RETRY_MS, type ReconnectWait } from "@/stores/reconnectBackoffCore";
@@ -63,11 +64,14 @@ export function ReconnectWaitPanel({
 
 export function ConnectionErrorPanel({
   errorMessage,
+  detail,
   retryLabel,
   onRetry,
   onDismiss,
 }: {
   errorMessage?: string;
+  /** Shown below the message as is, e.g. the exact command a fix would allow. */
+  detail?: ReactNode;
   retryLabel?: string;
   onRetry?: () => void;
   onDismiss?: () => void;
@@ -79,6 +83,7 @@ export function ConnectionErrorPanel({
       {errorMessage && (
         <p className="text-status-error/80 text-xs mt-1 wrap-break-word">{errorMessage}</p>
       )}
+      {detail}
       <PanelActions
         retryLabel={retryLabel ?? t("terminal.overlay.connectionError.retry")}
         onRetry={onRetry}

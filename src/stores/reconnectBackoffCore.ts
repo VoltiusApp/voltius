@@ -37,6 +37,8 @@ const FINAL_CODES: ReadonlySet<BackendErrorCode> = new Set<BackendErrorCode>([
   "device-approval-timed-out",
   "device-access-expired",
   "device-forgotten",
+  "proxy-command-not-trusted",
+  "knock-via-proxy-command",
 ]);
 
 /**
@@ -119,6 +121,7 @@ export interface ReconnectAttemptResult {
   ok: boolean;
   errorMessage?: string;
   errorCode?: BackendErrorCode;
+  errorParams?: Record<string, string>;
   identityPick?: IdentityPickIssue;
 }
 
@@ -129,7 +132,7 @@ export interface BackoffStore {
    * so the overlay shows the normal connection steps (TCP step spinning). */
   markReconnecting(sessionId: string): void;
   markConnected(sessionId: string): void;
-  markError(sessionId: string, message: string, code?: BackendErrorCode, identityPick?: IdentityPickIssue): void;
+  markError(sessionId: string, message: string, code?: BackendErrorCode, identityPick?: IdentityPickIssue, params?: Record<string, string>): void;
   setWait(sessionId: string, wait: ReconnectWait | undefined): void;
   online(sessionId: string): boolean;
   /** Silent connect attempt: mutates no visible status, returns the outcome. */
@@ -191,7 +194,7 @@ export async function runBackoff(
       continue;
     }
 
-    const { ok, errorMessage, errorCode, identityPick } = await store.attempt(sessionId);
+    const { ok, errorMessage, errorCode, errorParams, identityPick } = await store.attempt(sessionId);
     if (superseded()) return false;
     if (!store.exists(sessionId)) return false;
     if (ok) {
@@ -206,13 +209,13 @@ export async function runBackoff(
     // Nothing a retry can fix. The code must travel with the message, or the overlay
     // falls back to the generic panel.
     if (identityPick || stopsRetrying(errorMessage, errorCode)) {
-      store.markError(sessionId, errorMessage ?? "Authentication required", errorCode, identityPick);
+      store.markError(sessionId, errorMessage ?? "Authentication required", errorCode, identityPick, errorParams);
       return false;
     }
     // Transient failure (host unreachable, refused): stay reconnecting, retry.
     step++;
     if (catchUp && step >= catchUp.length) {
-      store.markError(sessionId, errorMessage ?? "", errorCode);
+      store.markError(sessionId, errorMessage ?? "", errorCode, undefined, errorParams);
       return false;
     }
     store.setWait(sessionId, !catchUp && retryDelay(step) === SLOW_RETRY_MS ? "slow" : undefined);

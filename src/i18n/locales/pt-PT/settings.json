@@ -1558,7 +1558,7 @@
             "match": "Não sincronizado · bloco Match",
             "include": "Não sincronizado · não foi possível ler o Include",
             "includeOutside": "Não sincronizado · Include fora de ~/.ssh",
-            "proxyCommand": "Não sincronizado · ProxyCommand não suportado",
+            "proxyCommand": "Não sincronizado · hosts com ProxyCommand entram por Importar",
             "key": "Chave ilegível · host criado sem chave",
             "keyNotCopied": "Chave não copiada · host criado sem chave",
             "pending": "A aguardar · o host ainda não chegou do seu outro dispositivo"

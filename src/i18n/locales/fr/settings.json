@@ -1336,7 +1336,7 @@
             "match": "Non synchronisé · bloc Match",
             "include": "Non synchronisé · Include illisible",
             "includeOutside": "Non synchronisé · Include hors de ~/.ssh",
-            "proxyCommand": "Non synchronisé · ProxyCommand non pris en charge",
+            "proxyCommand": "Non synchronisé · les hôtes avec ProxyCommand s'ajoutent via Importer",
             "key": "Clé illisible · hôte créé sans clé",
             "keyNotCopied": "Clé non copiée · hôte créé sans clé",
             "pending": "En attente · l’hôte n’est pas encore arrivé depuis votre autre appareil"

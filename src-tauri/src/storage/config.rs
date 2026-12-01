@@ -706,19 +706,6 @@ pub struct KnownHost {
     pub clocks: HashMap<String, String>,
 }
 
-/// SHA-256 digests of the proxy commands allowed on this device. Never synced.
-fn proxy_command_trust_file() -> PathBuf {
-    config_dir().join("proxy_command_trust.json")
-}
-
-pub fn load_proxy_command_trust() -> Result<Vec<String>, String> {
-    load_json(proxy_command_trust_file())
-}
-
-pub fn save_proxy_command_trust(digests: &[String]) -> Result<(), String> {
-    save_json(proxy_command_trust_file(), digests)
-}
-
 pub fn load_known_hosts() -> Result<Vec<KnownHost>, String> {
     load_json(known_hosts_file())
 }

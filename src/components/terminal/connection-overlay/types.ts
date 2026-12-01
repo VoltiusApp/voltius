@@ -71,8 +71,8 @@ export interface ConnectionOverlayProps {
   onUseHostCredential?: () => void;
   /** Offered in place of Retry when only legacy algorithms would negotiate. */
   onEnableLegacyAlgorithms?: () => void;
-  /** Allows the host's proxy command on this device, then retries. */
-  onTrustProxyCommand?: () => void;
+  /** The proxy command this device refused, and allowing exactly it, then retrying. */
+  proxyCommandPrompt?: { command: string; allow: () => void };
 }
 
 export interface DecisionPanelAction {
