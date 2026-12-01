@@ -295,7 +295,10 @@ mod tests {
 
     #[test]
     fn every_call_refuses_to_prompt() {
-        assert_eq!(call_args(&["list", "items"]), vec!["list", "items", NO_PROMPT]);
+        assert_eq!(
+            call_args(&["list", "items"]),
+            vec!["list", "items", NO_PROMPT]
+        );
     }
 
     #[test]

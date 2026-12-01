@@ -193,7 +193,10 @@ mod tests {
             out(Some(1), "warning\n  Vault is locked.  \n").into_result("x"),
             Err("Vault is locked.".into())
         );
-        assert_eq!(out(None, "").into_result("bw failed"), Err("bw failed".into()));
+        assert_eq!(
+            out(None, "").into_result("bw failed"),
+            Err("bw failed".into())
+        );
     }
 
     #[test]
