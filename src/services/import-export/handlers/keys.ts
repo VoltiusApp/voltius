@@ -22,6 +22,7 @@ export const keysHandler: DataTypeHandler = {
       _eid: ctx.keyEidMap.get(k.id),
       name: k.name,
       key_type: k.key_type,
+      ...(k.certificate ? { certificate: k.certificate } : {}),
       tags: k.tags,
       ...(await fetchKeySecrets(k.id, ctx.readSecret(k))),
       _folder_eid: k.folder_id ? ctx.folderEidMap.get(k.folder_id) : undefined,
@@ -42,6 +43,7 @@ export const keysHandler: DataTypeHandler = {
       try {
         const saved = await ctx.stores.saveKey({
           name: key.name, key_type: key.key_type,
+          ...(key.certificate ? { certificate: key.certificate } : {}),
           tags: ctx.tag ? [...(key.tags ?? []), ctx.tag] : key.tags ?? [],
           folder_id: key._folder_eid ? ctx.folderEidMap.get(key._folder_eid) : undefined,
           vault_id: ctx.vault_id,

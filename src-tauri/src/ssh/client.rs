@@ -535,10 +535,65 @@ pub(crate) fn split_certificate(material: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// The certificate when it certifies this very key; a stale or foreign one is skipped.
+/// The certificate when it certifies this very key and is still valid; a stale,
+/// expired or foreign one is skipped (and logged), so no auth attempt is spent on it.
 fn certificate_for(text: &str, key: &russh::keys::PrivateKey) -> Option<russh::keys::Certificate> {
-    let cert = russh::keys::Certificate::from_openssh(text).ok()?;
-    (cert.public_key() == key.public_key().key_data()).then_some(cert)
+    let Ok(cert) = russh::keys::Certificate::from_openssh(text) else {
+        log::warn!("the key's certificate can't be read; signing in with the key alone");
+        return None;
+    };
+    if cert.public_key() != key.public_key().key_data() {
+        log::warn!("the key's certificate belongs to another key; signing in with the key alone");
+        return None;
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    if now >= cert.valid_before() {
+        log::warn!("the key's certificate has expired; signing in with the key alone");
+        return None;
+    }
+    Some(cert)
+}
+
+/// Signs a certificate auth request with the local key, honouring the hash the
+/// server asked for, so RSA certificates go out as rsa-sha2-256/512-cert-v01
+/// (OpenSSH 8.8+ no longer accepts ssh-rsa-cert-v01).
+struct LocalSigner(Arc<russh::keys::PrivateKey>);
+
+#[derive(Debug)]
+struct SignError;
+
+impl From<russh::SendError> for SignError {
+    fn from(_: russh::SendError) -> Self {
+        SignError
+    }
+}
+
+impl russh::Signer for LocalSigner {
+    type Error = SignError;
+
+    async fn auth_sign(
+        &mut self,
+        _key: &russh::keys::agent::AgentIdentity,
+        hash_alg: Option<HashAlg>,
+        mut to_sign: Vec<u8>,
+    ) -> Result<Vec<u8>, Self::Error> {
+        use russh::keys::signature::Signer as _;
+        use russh::keys::ssh_encoding::Encode as _;
+        use russh::keys::ssh_key::private::KeypairData;
+        let signature: russh::keys::ssh_key::Signature = match self.0.key_data() {
+            KeypairData::Rsa(rsa) => (rsa, hash_alg).try_sign(&to_sign),
+            _ => self.0.try_sign(&to_sign),
+        }
+        .map_err(|_| SignError)?;
+        // The signature blob, length-prefixed after the signed data, as russh's own
+        // publickey path writes it.
+        let mut blob = Vec::new();
+        signature.encode(&mut blob).map_err(|_| SignError)?;
+        blob.encode(&mut to_sign).map_err(|_| SignError)?;
+        Ok(to_sign)
+    }
 }
 
 async fn authenticate_key<H: client::Handler>(
@@ -554,16 +609,28 @@ async fn authenticate_key<H: client::Handler>(
     );
     // A server that trusts the CA takes the certificate; one that only knows the
     // key in authorized_keys still takes the key on its own below.
+    let is_rsa = matches!(key_pair.algorithm(), russh::keys::Algorithm::Rsa { .. });
     if let Some(cert) = certificate.and_then(|text| certificate_for(text, &key_pair)) {
-        let res = handle
-            .authenticate_openssh_cert(username, Arc::clone(&key_pair), cert)
+        let hash = if is_rsa {
+            choose_rsa_hash(handle.best_supported_rsa_hash().await.ok().flatten())
+        } else {
+            None
+        };
+        // A rejected certificate costs one publickey attempt before the bare key.
+        if let Ok(res) = handle
+            .authenticate_certificate_with(
+                username,
+                cert,
+                hash,
+                &mut LocalSigner(Arc::clone(&key_pair)),
+            )
             .await
-            .map_err(auth_err)?;
-        if res.success() {
-            return Ok(res);
+        {
+            if res.success() {
+                return Ok(res);
+            }
         }
     }
-    let is_rsa = matches!(key_pair.algorithm(), russh::keys::Algorithm::Rsa { .. });
 
     // Only RSA has a choice of signature hash. Ask the server which it accepts
     // (`server-sig-algs`, RFC 8308) instead of assuming: dropbear before
@@ -1718,6 +1785,75 @@ mod tests {
         let other = ed25519(2);
         assert!(super::certificate_for(&certificate(&other, &ca), &key).is_none());
         assert!(super::certificate_for("not a certificate", &key).is_none());
+    }
+
+    /// A server that only takes certificates signed by `ca`, and checks each request's signature.
+    struct CertOnly(russh::keys::PublicKey);
+
+    impl russh::server::Handler for CertOnly {
+        type Error = russh::Error;
+
+        async fn auth_openssh_certificate(
+            &mut self,
+            user: &str,
+            certificate: &russh::keys::Certificate,
+        ) -> Result<russh::server::Auth, Self::Error> {
+            let by_ca = certificate.signature_key() == self.0.key_data();
+            Ok(if by_ca && user == "deploy" {
+                russh::server::Auth::Accept
+            } else {
+                russh::server::Auth::reject()
+            })
+        }
+    }
+
+    async fn signs_in_with_its_certificate(key_pem: &str) {
+        use crate::port_forward::test_ssh::{serve_one, TestClient};
+        let key = russh::keys::decode_secret_key(key_pem, None).unwrap();
+        let ca = ed25519(9);
+        let port = serve_one(Default::default(), CertOnly(ca.public_key().clone())).await;
+        let mut handle = russh::client::connect(
+            Arc::new(Default::default()),
+            ("127.0.0.1", port),
+            TestClient,
+        )
+        .await
+        .unwrap();
+        let material = format!(
+            "{}
+{}
+",
+            key_pem.trim_end(),
+            certificate(&key, &ca)
+        );
+        let res = super::authenticate_key(&mut handle, "deploy", &material, None)
+            .await
+            .unwrap();
+        assert!(res.success(), "{:?}", key.algorithm());
+    }
+
+    #[tokio::test]
+    async fn an_ed25519_certificate_signs_in_where_only_certificates_are_taken() {
+        let pem = ed25519(1)
+            .to_openssh(russh::keys::ssh_key::LineEnding::LF)
+            .unwrap()
+            .to_string();
+        signs_in_with_its_certificate(&pem).await;
+    }
+
+    #[tokio::test]
+    async fn an_rsa_certificate_signs_in_with_rsa_sha2() {
+        let pair = crate::commands::keygen::generate_ssh_keypair(
+            "rsa".into(),
+            None,
+            Some(2048),
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        signs_in_with_its_certificate(&pair.private_key).await;
     }
 
     #[test]

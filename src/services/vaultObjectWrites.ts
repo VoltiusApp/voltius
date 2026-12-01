@@ -1,3 +1,4 @@
+import { keyToFormData } from "@/services/keyFormData";
 import type {
   Connection,
   ConnectionFormData,
@@ -126,7 +127,7 @@ function formOf(kind: VaultClipboardKind, o: VaultObject, at: Placement, name?: 
     }
     case "key": {
       const k = o as SshKey;
-      return { name: name ?? k.name, key_type: k.key_type, tags: k.tags, ...placed };
+      return { ...keyToFormData(k), ...placed, name: name ?? k.name };
     }
     case "identity": {
       const i = o as Identity;

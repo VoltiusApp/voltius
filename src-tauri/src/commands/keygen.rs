@@ -17,6 +17,8 @@ pub const ERR_ENCRYPTED: &str = "ENCRYPTED";
 pub const ERR_INVALID: &str = "INVALID";
 
 fn derive_public_key(private_key: &str, passphrase: Option<&str>) -> Result<String, String> {
+    // Key material for a connect may carry the key's certificate after it.
+    let (private_key, _) = crate::ssh::client::split_certificate(private_key);
     let private_key = private_key.trim();
     let passphrase = passphrase.filter(|p| !p.is_empty());
     if private_key.starts_with("PuTTY-User-Key-File-") {
@@ -185,6 +187,18 @@ mod tests {
     fn derives_the_public_half_of_a_plaintext_key() {
         let (pem, public) = ed25519_pem(None);
         assert_eq!(derive_public_key(&pem, None).unwrap(), public);
+    }
+
+    #[test]
+    fn derives_the_public_half_with_the_keys_certificate_after_it() {
+        let (pem, public) = ed25519_pem(None);
+        let material = format!(
+            "{}
+ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQ ca
+",
+            pem.trim_end()
+        );
+        assert_eq!(derive_public_key(&material, None).unwrap(), public);
     }
 
     #[test]

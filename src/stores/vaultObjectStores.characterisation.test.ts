@@ -151,7 +151,7 @@ const adapters: Adapter[] = [
     store: useKeyStore as unknown as Store,
     localKey: "keys", teamKey: "teamKeys",
     persistKind: "key", auditKind: "key", pinField: "pinned",
-    pinPayloadKeys: ["name", "key_type", "tags", "folder_id", "vault_id", "pinned"],
+    pinPayloadKeys: ["name", "key_type", "certificate", "tags", "folder_id", "vault_id", "pinned"],
     api: h.keys,
     seed: (o) => ({ id: "x1", name: "Deploy", key_type: "ed25519", tags: [], vault_id: "personal", ...stamps, ...o }),
     form: (o) => ({ name: "Deploy", key_type: "ed25519", tags: [], vault_id: "personal", ...o }),

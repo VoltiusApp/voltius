@@ -13,7 +13,7 @@ export interface OpensshFiles {
   config: string | null;
   configError: string | null;
   includes: Record<string, IncludedFile[]>;
-  keys: Record<string, { privateKey: string | null; publicKey: string | null; privateReadable: boolean }>;
+  keys: Record<string, { privateKey: string | null; publicKey: string | null; privateReadable: boolean; certificate?: string | null }>;
 }
 
 // "probe" derives the public half and reports whether the private key is readable, without sending it.
