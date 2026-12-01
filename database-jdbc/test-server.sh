@@ -50,6 +50,8 @@ for attempt in $(seq 1 36); do
   sleep 3
 done
 cat "$work/check.log"
+java -cp "$classpath" "$class" "$engine" reject
+DB_TEST_CA="$work/ca.crt" node database-jdbc/check-workbench.mjs "$engine"
 # Exercise the forwarded route through a per-job SSH daemon with a pinned host key.
 if [[ ! -x /usr/sbin/sshd ]]; then sudo apt-get -qq update && sudo apt-get -qq install openssh-server; fi
 free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()'; }
@@ -66,12 +68,13 @@ AllowUsers $(id -un)
 PermitRootLogin no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
+UsePAM yes
 AllowTcpForwarding local
 PermitOpen 127.0.0.1:$DB_PORT
 PermitTTY no
 EOF
 sudo install -d -m 755 /run/sshd
-sudo /usr/sbin/sshd -f "$work/sshd.conf"
+sudo /usr/sbin/sshd -E "$work/sshd.log" -f "$work/sshd.conf"
 forward_port=$(free_port)
 printf '[127.0.0.1]:%s %s\n' "$ssh_port" "$(cat "$work/host_key.pub")" > "$work/known_hosts"
 ssh -F /dev/null -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o IdentitiesOnly=yes \
@@ -79,11 +82,9 @@ ssh -F /dev/null -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o IdentitiesOn
   -p "$ssh_port" -L "127.0.0.1:$forward_port:127.0.0.1:$DB_PORT" 127.0.0.1 &
 ssh_client_pid=$!
 for _ in $(seq 1 50); do
-  kill -0 "$ssh_client_pid"
+  if ! kill -0 "$ssh_client_pid" 2>/dev/null; then sudo cat "$work/sshd.log"; exit 1; fi
   if (echo >/dev/tcp/127.0.0.1/"$forward_port") 2>/dev/null; then break; fi
   sleep .1
 done
 DB_PORT=$forward_port "${java_test[@]}" "$engine" ok db.voltius.test
 DB_PORT=$forward_port "${java_test[@]}" "$engine" reject wrong.voltius.test
-java -cp "$classpath" "$class" "$engine" reject
-DB_TEST_CA="$work/ca.crt" node database-jdbc/check-workbench.mjs "$engine"
