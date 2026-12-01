@@ -404,6 +404,10 @@ Server connections verify the certificate chain and hostname. You can select a P
 
 Select a table or view to browse, sort or filter rows. Keyed tables support updates and deletes with conflict detection. The editor runs selected SQL and supports explicit transactions. The grid exports displayed results to CSV or typed JSON, imports CSV in a transaction, and can generate SQL INSERT statements. The server account determines permissions.
 
+Use **Run entire script** for SQLite statements, PostgreSQL dollar-quoted bodies, T-SQL `GO` batches and MySQL/MariaDB `DELIMITER` scripts. Execution stops at the first failure. Use explicit transactions where the engine supports them. **Database tools** shows indexes, foreign keys, views and triggers, plus server-specific routine, session and permission catalogs. The structure editor previews SQL for creating tables, indexes and views, adding columns and dropping tables or views.
+
+**Export whole table** streams all rows of the selected object to CSV or newline-delimited typed JSON. Exports read from one cursor. The new file replaces the destination after the export finishes. The first JSON line contains column labels, followed by one typed row per line. CSV prefixes formula-like text with an apostrophe for spreadsheet use. SQL INSERT exports omit generated columns, so identity values can change when reimporting.
+
 For the full desktop build, install Maven and JDK 21 alongside the usual Voltius build prerequisites, set `JAVA_HOME`, and run `pnpm database:dev` or `pnpm database:build` on the target OS and architecture. The build packages the JDBC drivers and a private Java runtime. End users do not need to install Java. The standard build includes the SQLite backend.
 
 ### Cross-compiling in Docker

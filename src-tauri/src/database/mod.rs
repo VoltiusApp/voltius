@@ -1,3 +1,4 @@
+mod export;
 mod jdbc;
 mod sqlite;
 
@@ -243,6 +244,66 @@ pub async fn database_request(
     .map_err(|_| "Database query task failed")??;
     access(&app, &webview)?;
     Ok(result)
+}
+
+#[tauri::command]
+pub async fn database_export_table(
+    app: AppHandle,
+    webview: Webview,
+    id: String,
+    path: std::path::PathBuf,
+    schema: String,
+    table: String,
+    format: String,
+) -> Result<u64, String> {
+    access(&app, &webview)?;
+    if !matches!(format.as_str(), "csv" | "ndjson")
+        || !path.is_absolute()
+        || !path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(&format))
+        || [&schema, &table]
+            .iter()
+            .any(|name| name.is_empty() || name.len() > 1024 || name.contains('\0'))
+    {
+        return Err(
+            "Choose a database table and an export file with the matching extension".into(),
+        );
+    }
+    let session = app
+        .state::<Sessions>()
+        .sessions
+        .lock()
+        .map_err(|_| "Database service unavailable")?
+        .get(&id)
+        .cloned()
+        .ok_or("Connection closed")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut driver=session.driver.try_lock().map_err(|_|"Connection busy")?;
+        if session.closed.load(Ordering::Acquire) {return Err("Connection closed".into());}
+        let parent=path.parent().ok_or("Export directory required")?;
+        let mut temp=tempfile::NamedTempFile::new_in(parent).map_err(|e|e.to_string())?;
+        let count=match &mut *driver {
+            Driver::Sqlite(db)=>{
+                if let (Ok(dest),Some(database))=(path.canonicalize(),db.path()) {
+                    if std::path::Path::new(database).canonicalize().ok().as_ref()==Some(&dest) {return Err("Choose a different file from the open database".into());}
+                }
+                let active=Arc::downgrade(&session);
+                db.progress_handler(2000,Some(move ||active.upgrade().is_none_or(|s|s.closed.load(Ordering::Acquire)))).map_err(|e|e.to_string())?;
+                let mut out=std::io::BufWriter::new(temp.as_file_mut());
+                let n=export::sqlite(db,&mut out,&schema,&table,&format)?;
+                std::io::Write::flush(&mut out).map_err(|e|e.to_string())?;
+                n
+            }
+            Driver::Jdbc(worker)=>worker.request(&json!({"op":"export","path":temp.path(),"schema":schema,"table":table,"format":format}))?.as_u64().ok_or("Invalid export result")?,
+        };
+        access(&app,&webview)?;
+        if session.closed.load(Ordering::Acquire) { return Err("Export cancelled".into()); }
+        temp.as_file().sync_all().map_err(|e|e.to_string())?;
+        temp.persist(path).map_err(|e|e.error.to_string())?;
+        Ok(count)
+    }).await.map_err(|_|"Database export task failed")?
 }
 
 #[tauri::command]

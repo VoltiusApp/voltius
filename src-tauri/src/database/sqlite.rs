@@ -34,7 +34,7 @@ impl Cell {
         })
     }
 
-    fn read(value: ValueRef<'_>, budget: &mut usize) -> Result<Self, String> {
+    pub(super) fn read(value: ValueRef<'_>, budget: &mut usize) -> Result<Self, String> {
         let size = match value {
             ValueRef::Blob(bytes) => bytes.len().div_ceil(3) * 4,
             ValueRef::Text(bytes) => bytes.len(),

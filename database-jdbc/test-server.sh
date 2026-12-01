@@ -2,9 +2,11 @@
 # Each invocation owns one throwaway container. The only published port is loopback.
 set -euo pipefail
 engine=${1:?expected a database engine}
-work=$(mktemp -d)
+work=$(mktemp -d "$HOME/voltius-test.XXXXXXXX")
 container="voltius-db-test-$(basename "$work" | tr '[:upper:]' '[:lower:]')"
 cleanup() {
+  if [[ -f "$work/sshd.pid" ]]; then sudo kill "$(cat "$work/sshd.pid")" 2>/dev/null || true; fi
+  if [[ -n ${ssh_client_pid:-} ]]; then kill "$ssh_client_pid" 2>/dev/null || true; fi
   docker rm -f "$container" >/dev/null 2>&1 || true
   # This is the private directory allocated by mktemp above.
   rm -rf -- "$work"
@@ -48,8 +50,40 @@ for attempt in $(seq 1 36); do
   sleep 3
 done
 cat "$work/check.log"
-# Validate both the forwarded DNS name and rejection of the wrong certificate name.
-"${java_test[@]}" "$engine" ok db.voltius.test
-"${java_test[@]}" "$engine" reject wrong.voltius.test
+# Exercise the forwarded route through a per-job SSH daemon with a pinned host key.
+if [[ ! -x /usr/sbin/sshd ]]; then sudo apt-get -qq update && sudo apt-get -qq install openssh-server; fi
+free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()'; }
+ssh_port=$(free_port)
+ssh-keygen -q -t ed25519 -N '' -f "$work/host_key"
+ssh-keygen -q -t ed25519 -N '' -f "$work/client_key"
+cat > "$work/sshd.conf" <<EOF
+ListenAddress 127.0.0.1
+Port $ssh_port
+HostKey $work/host_key
+PidFile $work/sshd.pid
+AuthorizedKeysFile $work/client_key.pub
+AllowUsers $(id -un)
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AllowTcpForwarding local
+PermitOpen 127.0.0.1:$DB_PORT
+PermitTTY no
+EOF
+sudo install -d -m 755 /run/sshd
+sudo /usr/sbin/sshd -f "$work/sshd.conf"
+forward_port=$(free_port)
+printf '[127.0.0.1]:%s %s\n' "$ssh_port" "$(cat "$work/host_key.pub")" > "$work/known_hosts"
+ssh -F /dev/null -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o IdentitiesOnly=yes \
+  -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" -i "$work/client_key" \
+  -p "$ssh_port" -L "127.0.0.1:$forward_port:127.0.0.1:$DB_PORT" 127.0.0.1 &
+ssh_client_pid=$!
+for _ in $(seq 1 50); do
+  kill -0 "$ssh_client_pid"
+  if (echo >/dev/tcp/127.0.0.1/"$forward_port") 2>/dev/null; then break; fi
+  sleep .1
+done
+DB_PORT=$forward_port "${java_test[@]}" "$engine" ok db.voltius.test
+DB_PORT=$forward_port "${java_test[@]}" "$engine" reject wrong.voltius.test
 java -cp "$classpath" "$class" "$engine" reject
 DB_TEST_CA="$work/ca.crt" node database-jdbc/check-workbench.mjs "$engine"

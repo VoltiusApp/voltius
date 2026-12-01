@@ -73,6 +73,7 @@ hostname = "0.4"
 crypto_secretbox = "0.1"
 rusty-leveldb = "4"
 rusqlite = { version = "0.40", features = ["bundled", "hooks", "limits"] }
+tempfile = "3"
 ruzstd = "0.9"
 tar = "0.4"
 flate2 = "1"
@@ -173,7 +174,6 @@ webpki-roots = "1"
 [dev-dependencies]
 # Issues throwaway certificates for the TLS proxy tests, so no private key is committed.
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring"] }
-tempfile = "3"
 proptest = "1"
 # Paused clock, so stall-watchdog tests skip the real 15 s wait.
 tokio = { version = "1", features = ["test-util"] }

@@ -12,6 +12,10 @@ concurrency:
 jobs:
   desktop:
     runs-on: windows-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -20,6 +24,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: node --test tests/database/*.test.mjs
+      - run: pnpm exec vitest run src/components/database
       - uses: actions/setup-java@v5
         with: {distribution: temurin, java-version: '21', cache: maven}
       - run: pnpm database:drivers

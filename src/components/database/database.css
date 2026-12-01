@@ -1,17 +1,140 @@
-.db-page {display:flex;flex-direction:column;height:100%;min-height:0;gap:.65rem;padding:1rem;background:var(--t-bg-base);color:var(--t-text-primary);font-size:.875rem}
-.db-page [hidden]{display:none}
-.db-page button,.db-page select,.db-page input:not([type=checkbox]){background:var(--t-bg-card);color:inherit;border:1px solid var(--t-border);border-radius:.35rem;padding:.38rem .6rem;min-width:0}
-.db-page button{cursor:pointer}.db-page button:disabled{opacity:.5;cursor:default}
-.db-page button[aria-pressed=true],.db-page .db-primary{border-color:var(--t-accent)}
-.db-bar,.db-pair,.db-inline{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
-.db-page header{border-bottom:1px solid var(--t-border);padding-bottom:.65rem}.db-last{margin-left:auto}
-.db-connect,.db-row-editor{display:grid;align-content:start;gap:.6rem;overflow:auto;padding:.45rem;max-width:36rem}
-.db-connect label,.db-row-editor label{display:grid;gap:.2rem}.db-connect .db-inline{display:flex}.db-pair label:first-child{flex:1}
-.db-session,.db-worksheet,.db-main{min-height:0;min-width:0;flex:1}.db-session{display:flex}
-.db-worksheet{display:grid;grid-template-columns:minmax(11rem,23%) minmax(0,1fr);gap:1rem}
-.db-worksheet aside,.db-main,.db-result,.db-objects{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:.5rem}
-.db-objects button{text-align:left;overflow-wrap:anywhere}.db-grid{max-height:30rem;overflow:auto;flex-shrink:0}
-.db-grid table{border-collapse:separate;border-spacing:0;font:inherit;width:max-content;min-width:100%}
-.db-grid td,.db-grid th{border-right:1px solid var(--t-border);border-bottom:1px solid var(--t-border);padding:.25rem .55rem;white-space:pre-wrap;max-width:32rem;overflow-wrap:anywhere;text-align:left}
-.db-grid th{position:sticky;top:0;background:var(--t-bg-card)}.db-null,.db-page small{color:var(--t-text-dim)}
-.db-result{flex-shrink:0;overflow:visible}.db-page p[role=alert]{color:var(--t-text-primary);border-left:3px solid #d65b54;padding:.4rem .65rem;overflow-wrap:anywhere}
+.db-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 0.65rem;
+  padding: 1rem;
+  background: var(--t-bg-base);
+  color: var(--t-text-primary);
+  font-size: 0.875rem;
+}
+.db-page [hidden] {
+  display: none;
+}
+.db-page button,
+.db-page select,
+.db-page input:not([type="checkbox"]) {
+  background: var(--t-bg-card);
+  color: inherit;
+  border: 1px solid var(--t-border);
+  border-radius: 0.35rem;
+  padding: 0.38rem 0.6rem;
+  min-width: 0;
+}
+.db-page button {
+  cursor: pointer;
+}
+.db-page button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.db-page button[aria-pressed="true"],
+.db-page .db-primary {
+  border-color: var(--t-accent);
+}
+.db-bar,
+.db-pair,
+.db-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.db-page header {
+  border-bottom: 1px solid var(--t-border);
+  padding-bottom: 0.65rem;
+}
+.db-last {
+  margin-left: auto;
+}
+.db-connect,
+.db-row-editor {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  overflow: auto;
+  padding: 0.45rem;
+  max-width: 36rem;
+}
+.db-connect label,
+.db-row-editor label {
+  display: grid;
+  gap: 0.2rem;
+}
+.db-connect .db-inline {
+  display: flex;
+}
+.db-pair label:first-child {
+  flex: 1;
+}
+.db-session,
+.db-worksheet,
+.db-main {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+}
+.db-session {
+  display: flex;
+}
+.db-worksheet {
+  display: grid;
+  grid-template-columns: minmax(11rem, 23%) minmax(0, 1fr);
+  gap: 1rem;
+}
+.db-worksheet aside,
+.db-main,
+.db-result,
+.db-objects {
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.db-objects button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.db-grid {
+  max-height: 30rem;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.db-grid table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font: inherit;
+  width: max-content;
+  min-width: 100%;
+}
+.db-grid td,
+.db-grid th {
+  border-right: 1px solid var(--t-border);
+  border-bottom: 1px solid var(--t-border);
+  padding: 0.25rem 0.55rem;
+  white-space: pre-wrap;
+  max-width: 32rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.db-grid th {
+  position: sticky;
+  top: 0;
+  background: var(--t-bg-card);
+}
+.db-null,
+.db-page small {
+  color: var(--t-text-dim);
+}
+.db-result {
+  flex-shrink: 0;
+  overflow: visible;
+}
+.db-page p[role="alert"] {
+  color: var(--t-text-primary);
+  border-left: 3px solid #d65b54;
+  padding: 0.4rem 0.65rem;
+  overflow-wrap: anywhere;
+}

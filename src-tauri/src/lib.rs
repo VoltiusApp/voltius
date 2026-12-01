@@ -7,7 +7,6 @@
 #[cfg(target_os = "android")]
 mod android_ctx;
 mod app_lock;
-mod database;
 pub mod auth;
 pub mod cli;
 pub mod cli_state;
@@ -15,6 +14,7 @@ mod clock;
 mod commands;
 mod connect_cancel;
 mod crypto;
+mod database;
 mod device_files;
 mod docker;
 mod error;
@@ -350,6 +350,7 @@ pub fn run() {
             commands::greet,
             database::database_open,
             database::database_request,
+            database::database_export_table,
             database::database_close,
             commands::get_platform,
             app_lock::app_lock_get,
