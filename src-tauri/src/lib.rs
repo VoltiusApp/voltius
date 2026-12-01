@@ -313,6 +313,7 @@ pub fn run() {
             app.manage(std::sync::Arc::new(
                 crate::ssh::auth_prompt::PendingPrompts::new(),
             ));
+            app.manage(crate::password_managers::bitwarden::BwSession::default());
             app.manage(app_lock::AppLock::load());
             app.manage(app_lock::LastActive::load());
             app.manage(passkey_loopback::PasskeyLoopback::default());
@@ -528,6 +529,12 @@ pub fn run() {
             commands::known_hosts::host_authority_delete,
             commands::known_hosts::host_authority_import_openssh,
             commands::known_hosts::host_authority_import_text,
+            commands::password_managers::pm_status,
+            commands::password_managers::pm_unlock,
+            commands::password_managers::pm_list,
+            commands::password_managers::pm_read,
+            commands::password_managers::pm_links_load,
+            commands::password_managers::pm_links_save,
             commands::local::local_list_shells,
             commands::local::local_connect,
             commands::local::local_ready,

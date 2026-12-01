@@ -110,7 +110,7 @@ pub fn parse_list(json: &str) -> Result<Vec<PmItem>, String> {
         .collect())
 }
 
-fn field<'a>(item: &'a Item, pred: impl Fn(&Field) -> bool) -> Option<&'a Field> {
+fn field(item: &Item, pred: impl Fn(&Field) -> bool) -> Option<&Field> {
     item.fields
         .iter()
         .find(|f| pred(f) && f.value.as_deref().is_some_and(|v| !v.is_empty()))

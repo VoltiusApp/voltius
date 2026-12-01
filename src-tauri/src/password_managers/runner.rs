@@ -48,7 +48,7 @@ pub fn resolve_in(name: &str, path: &OsStr, pathext: Option<&OsStr>) -> Option<P
 }
 
 fn resolve(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH").unwrap_or_else(OsString::new);
+    let path = std::env::var_os("PATH").unwrap_or_default();
     let pathext = if cfg!(windows) {
         Some(std::env::var_os("PATHEXT").unwrap_or_else(|| OsString::from(".COM;.EXE;.BAT;.CMD")))
     } else {
