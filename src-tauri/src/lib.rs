@@ -38,6 +38,7 @@ pub mod mcp;
 mod metrics;
 mod network_watch;
 mod passkey_loopback;
+mod password_managers;
 pub mod policy;
 mod port_forward;
 mod processes;
