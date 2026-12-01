@@ -288,6 +288,15 @@ impl KnownHostsStore {
         entry
     }
 
+    /// Whether a live entry trusts `fingerprint` for host:port.
+    pub async fn is_known(&self, host: &str, port: u16, fingerprint: &str) -> bool {
+        self.entries
+            .lock()
+            .await
+            .iter()
+            .any(|e| live_for(e, host, port) && e.fingerprint == fingerprint)
+    }
+
     /// Adds `fingerprint` for host:port unless a live entry already holds it.
     pub async fn add_once(&self, host: &str, port: u16, fingerprint: &str) {
         let mut entries = self.entries.lock().await;
