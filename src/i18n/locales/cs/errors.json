@@ -60,7 +60,7 @@
     "vault-permissions-corrupted": "Data oprávnění trezoru jsou poškozená. Přihlaste se znovu a obnovte přístup.",
     "knock-udp-via-proxy": "Klepnutí přes UDP nelze odeslat přes proxy. Pro tento host použijte kroky TCP nebo přímé připojení.",
     "knock-via-proxy-command": "Klepání na porty nelze posílat přes příkaz proxy. Pro tento host vypněte klepání na porty nebo příkaz proxy.",
-    "proxy-command-not-trusted": "Tento hostitel se připojuje přes příkaz na tomto zařízení, který zde zatím nebyl povolen:",
+    "proxy-command-not-trusted": "Tento hostitel se připojuje přes příkaz na tomto zařízení, který zde zatím nebyl povolen: {{command}}",
     "device-file-access-off": "Přístup k souborům je na tomto zařízení vypnutý. Zapněte ho na zařízení v Nastavení › Zařízení.",
     "device-access-denied": "Zařízení odmítlo otevřít své soubory.",
     "device-approval-timed-out": "Na žádost na zařízení nikdo včas neodpověděl.",

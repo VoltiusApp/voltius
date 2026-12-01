@@ -82,6 +82,7 @@ export default function ConnectionOverlay({
       : errorCode === "proxy-command-not-trusted" && proxyCommandPrompt
         ? { label: t("terminal.overlay.connectionError.allowProxyCommandAndRetry"), run: proxyCommandPrompt.allow }
         : undefined;
+  const proxyCommandShown = !!proxyCommandPrompt && fix?.run === proxyCommandPrompt.allow;
   const checking = isConnecting && (netbirdChallenge || tailscaleAuth);
   const verify = tailscaleAuth?.state === "verify" ? tailscaleAuth : undefined;
   const checkUrl = netbirdChallenge?.verificationUri ?? verify?.url;
@@ -179,10 +180,11 @@ export default function ConnectionOverlay({
 
               {isError && (
                 <ConnectionErrorPanel
-                  errorMessage={errorMessage}
-                  detail={fix?.run === proxyCommandPrompt?.allow && proxyCommandPrompt && (
+                  // The refused command gets its own block below, not a place in the sentence.
+                  errorMessage={proxyCommandShown ? t("errors.proxy-command-not-trusted", { command: "" }).trim() : errorMessage}
+                  detail={proxyCommandShown && (
                     <code data-testid="refused-proxy-command" className="block mt-2 px-2 py-1.5 rounded text-left text-xs font-mono break-all whitespace-pre-wrap text-(--t-text-primary) bg-(--t-bg-card)">
-                      {proxyCommandPrompt.command}
+                      {proxyCommandPrompt?.command}
                     </code>
                   )}
                   retryLabel={fix?.label}

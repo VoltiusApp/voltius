@@ -60,7 +60,7 @@
     "vault-permissions-corrupted": "Kasa izin verileri bozuk. Erişimi yenilemek için tekrar oturum açın.",
     "knock-udp-via-proxy": "UDP vuruşları bir proxy üzerinden gönderilemez. Bu sunucu için TCP adımları veya doğrudan bağlantı kullanın.",
     "knock-via-proxy-command": "Port vuruşları bir proxy komutu üzerinden gönderilemez. Bu sunucu için port vuruşunu veya proxy komutunu kapatın.",
-    "proxy-command-not-trusted": "Bu sunucu, bu cihazda henüz izin verilmemiş bir komut üzerinden bağlanıyor:",
+    "proxy-command-not-trusted": "Bu sunucu, bu cihazda henüz izin verilmemiş bir komut üzerinden bağlanıyor: {{command}}",
     "device-file-access-off": "Bu cihazda dosya erişimi kapalı. Cihazda Ayarlar › Cihazlar bölümünden açın.",
     "device-access-denied": "Cihaz, dosyalarını açma isteğini reddetti.",
     "device-approval-timed-out": "Cihazdaki isteğe zamanında yanıt verilmedi.",

@@ -60,7 +60,7 @@
     "vault-permissions-corrupted": "保险库权限数据已损坏。请重新登录以刷新访问权限。",
     "knock-udp-via-proxy": "UDP 敲门包无法通过代理发送。请为此主机使用 TCP 步骤或直接连接。",
     "knock-via-proxy-command": "敲门包无法通过代理命令发送。请为此主机关闭端口敲门或代理命令。",
-    "proxy-command-not-trusted": "此主机通过本设备上的一条命令连接，该命令尚未在此设备上获得允许：",
+    "proxy-command-not-trusted": "此主机通过本设备上的一条命令连接，该命令尚未在此设备上获得允许： {{command}}",
     "device-file-access-off": "该设备的文件访问已关闭。请在该设备的 设置 › 设备 中开启。",
     "device-access-denied": "该设备拒绝了打开其文件的请求。",
     "device-approval-timed-out": "设备上无人及时响应请求。",

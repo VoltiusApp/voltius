@@ -39,7 +39,6 @@ export function proxyOverrideOf(value: ProxyFormValue): ProxyOverride | null {
   return { mode: mode as ProxyMode, ...(host !== undefined && { host }), ...(port !== undefined && { port }), ...(username !== undefined && { username }) };
 }
 
-
 export const DEFAULT_PROXY_PORT: Record<CustomProxyMode, number> = { socks5: 1080, http: 8080, https: 443 };
 
 export const isCustomProxyMode = (mode: string | undefined): mode is CustomProxyMode =>

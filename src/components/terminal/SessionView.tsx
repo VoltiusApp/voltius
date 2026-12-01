@@ -16,8 +16,7 @@ import { getConnectionIcon } from "@/utils/icons";
 import type { ConnectRetryOverride, TerminalSession } from "@/types";
 import { EphemeralSerialConfigOverlay } from "@/components/connections/EphemeralSerialConfigOverlay";
 import { knocksOnConnect } from "@/services/portKnock";
-import { proxyCommandPromptOf } from "./sessionOverlay";
-import { needsConnectionOverlay, sshOverlaySubtitle } from "./sessionOverlay";
+import { needsConnectionOverlay, proxyCommandPromptOf, sshOverlaySubtitle } from "./sessionOverlay";
 import { closeSessionTabs } from "@/services/closeSession";
 
 export function HostAwareTerminalView({

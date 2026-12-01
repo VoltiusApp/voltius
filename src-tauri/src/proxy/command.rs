@@ -21,8 +21,11 @@ use tokio::process::{Child, ChildStdin, ChildStdout};
 
 /// The program's last stderr lines, shown when it quits before the server answered.
 const STDERR_TAIL_LINES: usize = 5;
+/// How long a program that quit early gets to finish writing why.
+const STDERR_GRACE: std::time::Duration = std::time::Duration::from_millis(200);
 
 type StderrTail = Arc<Mutex<VecDeque<String>>>;
+type Drain = Pin<Box<dyn std::future::Future<Output = ()> + Send + Sync>>;
 
 /// The program's pipes; the program is killed when the stream is dropped.
 pub struct CommandStream {
@@ -30,6 +33,10 @@ pub struct CommandStream {
     stdin: ChildStdin,
     stdout: ChildStdout,
     stderr: StderrTail,
+    /// Fires once the program's stderr is closed and read to the end.
+    stderr_done: Option<tokio::sync::oneshot::Receiver<()>>,
+    /// Waiting for that after an early end, before reporting it.
+    drain: Option<Drain>,
     answered: bool,
 }
 
@@ -40,15 +47,32 @@ impl AsyncRead for CommandStream {
         buf: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
         let this = self.get_mut();
+        if let Some(drain) = this.drain.as_mut() {
+            std::task::ready!(drain.as_mut().poll(cx));
+            this.drain = None;
+            return Poll::Ready(Err(quit_early(&this.stderr)));
+        }
         let before = buf.filled().len();
+        let room = buf.remaining() > 0;
         let polled = Pin::new(&mut this.stdout).poll_read(cx, buf);
         if let Poll::Ready(Ok(())) = polled {
             if buf.filled().len() > before {
                 this.answered = true;
-            } else if !this.answered {
+            } else if room && !this.answered {
                 // The program quit before a single byte of the server came through
                 // (a typo, an unknown host, a bastion refusing). Say why, and as a
                 // non-transient error, so the connect isn't retried into the same wall.
+                // Its stderr may still be on the way, so give it a moment first.
+                let done = this.stderr_done.take();
+                let mut drain: Drain = Box::pin(async move {
+                    if let Some(done) = done {
+                        let _ = tokio::time::timeout(STDERR_GRACE, done).await;
+                    }
+                });
+                if drain.as_mut().poll(cx).is_pending() {
+                    this.drain = Some(drain);
+                    return Poll::Pending;
+                }
                 return Poll::Ready(Err(quit_early(&this.stderr)));
             }
         }
@@ -94,8 +118,10 @@ fn is_deceptive(c: char) -> bool {
             | '\u{180E}'
             | '\u{200B}'..='\u{200F}'
             | '\u{202A}'..='\u{202E}'
-            | '\u{2060}'..='\u{2069}'
+            | '\u{2060}'..='\u{206F}'
             | '\u{FEFF}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{E0000}'..='\u{E007F}'
     )
 }
 
@@ -104,7 +130,11 @@ fn check_command(command: &str) -> Result<(), ProxyError> {
     if command.trim().is_empty() {
         return Err(command_error("the proxy command is empty".into()));
     }
-    if command.chars().any(|c| c.is_control() || is_deceptive(c)) {
+    // A tab is harmless to both shells and common in imported configs.
+    if command
+        .chars()
+        .any(|c| (c.is_control() && c != '\t') || is_deceptive(c))
+    {
         return Err(command_error(
             "the proxy command contains control or invisible characters".into(),
         ));
@@ -192,6 +222,16 @@ pub(crate) fn spawn(
     port: u16,
     user: Option<&str>,
 ) -> Result<CommandStream, ProxyError> {
+    spawn_trusted_by(&mut Trust::device(), template, host, port, user)
+}
+
+fn spawn_trusted_by(
+    trust: &mut Trust,
+    template: &str,
+    host: &str,
+    port: u16,
+    user: Option<&str>,
+) -> Result<CommandStream, ProxyError> {
     // Before the approval check: an "Allow" button that can't help is no use.
     if !SUPPORTED {
         return Err(command_error(
@@ -199,7 +239,7 @@ pub(crate) fn spawn(
         ));
     }
     check_command(template)?;
-    if !Trust::device().contains(template) {
+    if !trust.contains(template) {
         return Err(ProxyError::CommandNotTrusted {
             command: template.to_string(),
         });
@@ -226,6 +266,7 @@ fn start(
         return Err(command_error("the proxy command has no pipes".into()));
     };
     let tail: StderrTail = Arc::default();
+    let (done_tx, done_rx) = tokio::sync::oneshot::channel();
     if let Some(stderr) = child.stderr.take() {
         let tail = Arc::clone(&tail);
         tokio::spawn(async move {
@@ -239,6 +280,7 @@ fn start(
                     t.push_back(line);
                 }
             }
+            let _ = done_tx.send(());
         });
     }
     Ok(CommandStream {
@@ -246,6 +288,8 @@ fn start(
         stdin,
         stdout,
         stderr: tail,
+        stderr_done: Some(done_rx),
+        drain: None,
         answered: false,
     })
 }
@@ -444,6 +488,7 @@ mod tests {
         for command in [
             "nc %h %p\nrm -rf ~",
             "nc %h %p\r",
+            "nc %h %p \u{E0041}",
             "nc\0 %h",
             "nc %h %p \u{202E}txt.exe",
             "nc\u{200B} %h %p",
@@ -463,9 +508,9 @@ mod tests {
     #[test]
     fn an_unapproved_command_never_starts() {
         let marker = format!("echo voltius-{}", uuid::Uuid::new_v4());
-        assert!(!Trust::at(scratch().join("t.json")).contains(&marker));
+        let mut trust = Trust::at(scratch().join("t.json"));
         assert!(matches!(
-            spawn(&marker, "h", 22, None),
+            spawn_trusted_by(&mut trust, &marker, "h", 22, None),
             Err(ProxyError::CommandNotTrusted { command }) if command == marker
         ));
     }
@@ -519,13 +564,7 @@ mod tests {
     #[tokio::test]
     async fn a_command_that_quits_early_says_why_and_is_not_retried() {
         use tokio::io::AsyncReadExt;
-        let mut stream = start(
-            "sh -c 'echo no route to bastion >&2; sleep 0.2'",
-            "h",
-            22,
-            None,
-        )
-        .unwrap();
+        let mut stream = start("sh -c 'echo no route to bastion >&2'", "h", 22, None).unwrap();
         let mut buf = [0u8; 8];
         let err = stream.read(&mut buf).await.unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::Other);
