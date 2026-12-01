@@ -1184,6 +1184,11 @@
       }
     },
     "hosts": {
+      "sshLinks": {
+        "title": "ssh:// links",
+        "toggle": "Open ssh:// links with Voltius",
+        "desc": "Links like ssh://user@host:22 open the quick-connect prompt, filled in; you still press Connect. Turning it off removes Voltius as the handler for your user account."
+      },
       "connectivityTitle": "Connectivity",
       "reachability": {
         "title": "Reachability check",

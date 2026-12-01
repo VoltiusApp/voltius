@@ -14,6 +14,12 @@
       "newFolder": "Nouveau dossier",
       "systemShell": "Shell par défaut du système"
     },
+    "shortcut": {
+      "create": "Créer un raccourci sur le bureau",
+      "created": "Raccourci créé : {{path}}",
+      "failed": "Impossible de créer le raccourci : {{error}}",
+      "missing": "L'hôte de ce raccourci n'est pas sur cet appareil."
+    },
     "card": {
       "pin": "Épingler",
       "unpin": "Détacher",

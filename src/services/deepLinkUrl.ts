@@ -106,8 +106,8 @@ const TRUST = {
   // Hosts: the link names a host id and carries no credential, so a forged one can only
   // connect the user to their own server with their own settings. Android also refuses
   // it from anywhere but the app's own launcher shortcuts (MainActivity drops any other
-  // voltius://connect), it is scheme-only (SCHEME_ONLY), and only the mobile shell acts
-  // on it (deepLinkHandlers).
+  // voltius://connect), it is scheme-only (SCHEME_ONLY), and on desktop it comes from a
+  // shortcut file the user made (hostLinks); a web page would need the host's random id.
   connect: "attenuated",
   // The link names its own server; the enrol form looks the token up there but signs in only after the user goes ahead.
   enroll: "confirm",

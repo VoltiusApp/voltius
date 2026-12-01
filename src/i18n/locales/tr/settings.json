@@ -1035,6 +1035,11 @@
       }
     },
     "hosts": {
+      "sshLinks": {
+        "title": "ssh:// bağlantıları",
+        "toggle": "ssh:// bağlantılarını Voltius ile aç",
+        "desc": "ssh://user@host:22 gibi bağlantılar hızlı bağlanmayı doldurulmuş olarak açar; Bağlan'a yine siz basarsınız. Kapatmak, Voltius'u kullanıcı hesabınız için işleyici olmaktan çıkarır."
+      },
       "connectivityTitle": "Bağlantı",
       "reachability": {
         "title": "Erişilebilirlik denetimi",

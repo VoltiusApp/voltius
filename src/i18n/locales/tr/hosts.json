@@ -14,6 +14,12 @@
       "newFolder": "Yeni klasör",
       "systemShell": "Sistem varsayılanı"
     },
+    "shortcut": {
+      "create": "Masaüstü kısayolu oluştur",
+      "created": "Kısayol oluşturuldu: {{path}}",
+      "failed": "Kısayol oluşturulamadı: {{error}}",
+      "missing": "Bu kısayolun sunucusu bu cihazda yok."
+    },
     "card": {
       "pin": "Sabitle",
       "unpin": "Sabitlemeyi kaldır",

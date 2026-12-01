@@ -1,4 +1,6 @@
 import { forwardRef, type RefAttributes, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { createHostShortcut } from "@/services/hostLinks";
+import { isMobileShell } from "@/utils/platform";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, ConnectionType, PortKnockSettings, NetbirdSettings } from "@/types";
@@ -500,6 +502,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     onConnect: canConnect ? () => onConnect?.() : undefined,
     connectAs,
     onDuplicate: () => onDuplicate?.(),
+    onCreateShortcut: canConnect && !isMobileShell() ? () => void createHostShortcut(initial) : undefined,
     onMoveToVault,
     onCopyToVault,
     onToggleSync: () => toggleExcluded(initial.id),

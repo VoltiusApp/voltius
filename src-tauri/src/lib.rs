@@ -18,6 +18,7 @@ mod device_files;
 mod docker;
 mod error;
 mod ftp;
+mod host_links;
 mod ios_native;
 #[cfg(target_os = "android")]
 mod keychain_android;
@@ -188,6 +189,7 @@ pub fn run() {
             // Windows and Linux deliver a warm deep link as an argument to the
             // second process, which single-instance kills — without this the
             // URL dies with it.
+            crate::host_links::forward_second_instance(app, &argv);
             use tauri_plugin_deep_link::DeepLinkExt;
             app.deep_link().handle_cli_arguments(argv.into_iter());
         }));
@@ -269,6 +271,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            host_links::capture_launch_args();
             use tauri::Manager;
 
             // Verbose logging auto-reverts on every launch: always start at Info.
@@ -705,6 +708,10 @@ pub fn run() {
             commands::mcp::mcp_status,
             commands::mcp::mcp_notify_tools_changed,
             proxy::proxy_detect_system,
+            host_links::ssh_link_take,
+            host_links::ssh_link_handler_get,
+            host_links::ssh_link_handler_set,
+            host_links::host_shortcut_create,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

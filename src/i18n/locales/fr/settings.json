@@ -1193,6 +1193,11 @@
       }
     },
     "hosts": {
+      "sshLinks": {
+        "title": "Liens ssh://",
+        "toggle": "Ouvrir les liens ssh:// avec Voltius",
+        "desc": "Les liens comme ssh://user@host:22 ouvrent la connexion rapide préremplie ; vous appuyez toujours sur Connecter. Désactiver retire Voltius comme gestionnaire pour votre compte utilisateur."
+      },
       "connectivityTitle": "Connectivité",
       "reachability": {
         "title": "Vérification de l'accessibilité",

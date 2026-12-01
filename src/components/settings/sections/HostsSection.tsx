@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setSshHandler, sshHandlerRegistered, sshHandlerSwitchable } from "@/services/hostLinks";
+import { usePlatform } from "@/utils/platform";
+import { Toggle } from "@/components/shared/Toggle";
 import { useTranslation } from "react-i18next";
 import { MIN_ACTIVE_POLL_INTERVAL_MS, MIN_POLL_INTERVAL_MS, useHostPingStore } from "@/stores/hostPingStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
@@ -20,6 +23,35 @@ import { Setting } from "@/components/settings/Setting";
 import { useSettingState } from "@/components/settings/registry/useSettingState";
 import { SettingRow, SettingsGroup } from "./shared";
 import { VoltiusTmuxGroup } from "./VoltiusTmuxGroup";
+
+/** Windows and Linux: make Voltius the ssh:// handler for this user, never by default. */
+function SshLinkHandlerRow() {
+  const { t } = useTranslation();
+  const platform = usePlatform();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (sshHandlerSwitchable(platform)) sshHandlerRegistered().then(setOn).catch(() => setOn(false));
+  }, [platform]);
+  if (!sshHandlerSwitchable(platform) || on === null) return null;
+  const change = (next: boolean) => {
+    setError(null);
+    setSshHandler(next)
+      .then(() => setOn(next))
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  };
+  return (
+    <SettingsGroup title={t("settings.hosts.sshLinks.title")}>
+      <SettingRow
+        title={t("settings.hosts.sshLinks.toggle")}
+        desc={t("settings.hosts.sshLinks.desc")}
+        note={error ? <span className="text-xs text-(--t-status-error)">{error}</span> : undefined}
+      >
+        <Toggle checked={on} onChange={change} />
+      </SettingRow>
+    </SettingsGroup>
+  );
+}
 
 export default function HostsSection() {
   const { t } = useTranslation();
@@ -193,6 +225,8 @@ export default function HostsSection() {
         <Setting id="toggles.detached-session-ttl" />
         {detachedTtlOn && <Setting id="connectivity.detachedTtlHours" />}
       </SettingsGroup>
+
+      <SshLinkHandlerRow />
 
       <VoltiusTmuxGroup />
 

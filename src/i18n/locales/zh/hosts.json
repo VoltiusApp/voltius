@@ -14,6 +14,12 @@
       "newFolder": "新建文件夹",
       "systemShell": "系统默认"
     },
+    "shortcut": {
+      "create": "创建桌面快捷方式",
+      "created": "已创建快捷方式：{{path}}",
+      "failed": "无法创建快捷方式：{{error}}",
+      "missing": "此快捷方式对应的主机不在此设备上。"
+    },
     "card": {
       "pin": "置顶",
       "unpin": "取消置顶",

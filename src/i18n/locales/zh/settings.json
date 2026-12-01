@@ -1228,6 +1228,11 @@
       }
     },
     "hosts": {
+      "sshLinks": {
+        "title": "ssh:// 链接",
+        "toggle": "使用 Voltius 打开 ssh:// 链接",
+        "desc": "类似 ssh://user@host:22 的链接会打开已填好的快速连接，仍需你点击连接。关闭后会取消 Voltius 作为你用户账户的处理程序。"
+      },
       "connectivityTitle": "连接性",
       "reachability": {
         "title": "可达性检查",
