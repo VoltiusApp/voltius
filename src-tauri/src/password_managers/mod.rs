@@ -5,6 +5,7 @@
 pub mod bitwarden;
 pub mod links;
 pub mod onepassword;
+pub mod protonpass;
 pub mod runner;
 
 use serde::Serialize;

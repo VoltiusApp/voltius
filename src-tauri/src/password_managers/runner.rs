@@ -15,11 +15,11 @@ pub struct CliOutput {
 }
 
 impl CliOutput {
-    /// The last line of stderr, or `fallback` when there is none.
+    /// The last non-empty line of stderr, or `fallback` when there is none.
     pub fn error(&self, fallback: &str) -> String {
         self.stderr
             .lines()
-            .last()
+            .rfind(|l| !l.trim().is_empty())
             .unwrap_or(fallback)
             .trim()
             .to_string()
@@ -196,6 +196,10 @@ mod tests {
         assert_eq!(
             out(None, "").into_result("bw failed"),
             Err("bw failed".into())
+        );
+        assert_eq!(
+            out(Some(1), "Not logged in\n\n   \n").into_result("x"),
+            Err("Not logged in".into())
         );
     }
 

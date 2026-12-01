@@ -700,14 +700,16 @@
       },
       "passwordManagers": {
         "title": "Gestores de palavras-passe",
-        "hint": "As entradas importadas são comparadas com o 1Password e o Bitwarden ao iniciar e depois a cada seis horas, só enquanto a CLI estiver desbloqueada. Nada é aplicado sem a sua escolha.",
+        "hint": "As entradas importadas são comparadas com os seus gestores de palavras-passe no arranque e a cada seis horas, apenas enquanto o CLI estiver desbloqueado. Nada é aplicado sem a sua escolha.",
         "linked": "Ligadas: {{count}}",
+        "noLinks": "Nenhuma entrada ligada",
         "lastChecked": "Verificado {{when}}",
         "never": "Ainda não verificado",
         "checkNow": "Verificar agora",
         "unlink": "Desligar",
+        "unlinkConfirm": "Esquecer as {{count}} ligações ao {{manager}}? Os objetos importados mantêm-se, mas as respetivas alterações deixam de ser assinaladas.",
         "noChanges": "Nenhuma alteração no {{manager}}.",
-        "desktopOnly": "Só no computador: as verificações de alterações executam a CLI do gestor de palavras-passe (op ou bw), que os telemóveis não têm.",
+        "desktopOnly": "Só no computador: as verificações de alterações executam a CLI do gestor de palavras-passe (op, bw ou pass-cli), que os telemóveis não têm.",
         "state": {
           "unlocked": "Desbloqueado",
           "locked": "Bloqueado",

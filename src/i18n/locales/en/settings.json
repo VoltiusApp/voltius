@@ -694,14 +694,16 @@
       },
       "passwordManagers": {
         "title": "Password managers",
-        "hint": "Imported entries are compared with 1Password and Bitwarden at start and every six hours, only while the CLI is unlocked. Nothing is taken over without your choice.",
+        "hint": "Imported entries are compared with your password managers at start and every six hours, only while the CLI is unlocked. Nothing is taken over without your choice.",
         "linked": "Linked: {{count}}",
+        "noLinks": "No linked entries",
         "lastChecked": "Checked {{when}}",
         "never": "Not checked yet",
         "checkNow": "Check now",
         "unlink": "Unlink",
+        "unlinkConfirm": "Forget the {{count}} links to {{manager}}? The imported objects stay, but their changes are no longer reported.",
         "noChanges": "No changes in {{manager}}.",
-        "desktopOnly": "Desktop only: the change checks run the password manager's CLI (op or bw), which phones don't have.",
+        "desktopOnly": "Desktop only: the change checks run the password manager's CLI (op, bw or pass-cli), which phones don't have.",
         "state": {
           "unlocked": "Unlocked",
           "locked": "Locked",

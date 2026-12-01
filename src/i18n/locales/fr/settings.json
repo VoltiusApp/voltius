@@ -700,14 +700,16 @@
       },
       "passwordManagers": {
         "title": "Gestionnaires de mots de passe",
-        "hint": "Les entrées importées sont comparées à 1Password et Bitwarden au démarrage puis toutes les six heures, uniquement quand la CLI est déverrouillée. Rien n'est repris sans votre accord.",
+        "hint": "Les entrées importées sont comparées à vos gestionnaires de mots de passe au démarrage puis toutes les six heures, uniquement lorsque le CLI est déverrouillé. Rien n'est repris sans votre choix.",
         "linked": "Liées : {{count}}",
+        "noLinks": "Aucune entrée liée",
         "lastChecked": "Vérifié {{when}}",
         "never": "Pas encore vérifié",
         "checkNow": "Vérifier maintenant",
         "unlink": "Délier",
+        "unlinkConfirm": "Oublier les {{count}} liens vers {{manager}} ? Les objets importés restent, mais leurs modifications ne sont plus signalées.",
         "noChanges": "Aucune modification dans {{manager}}.",
-        "desktopOnly": "Bureau uniquement : la vérification des modifications lance la CLI du gestionnaire (op ou bw), absente des téléphones.",
+        "desktopOnly": "Bureau uniquement : la vérification des modifications lance la CLI du gestionnaire (op, bw ou pass-cli), absente des téléphones.",
         "state": {
           "unlocked": "Déverrouillé",
           "locked": "Verrouillé",

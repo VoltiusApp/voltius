@@ -237,7 +237,8 @@
       "imported": "{{count}} objetos importados. O Voltius avisará sobre mudanças posteriores no {{manager}}.",
       "pickManager": "Escolha um gerenciador de senhas para ler as entradas.",
       "totpSkipped": "Segredos TOTP deixados de fora: {{count}}. O Voltius só aceita um segredo Base32 ou um link otpauth://totp.",
-      "desktopOnly": "Importar de um gerenciador de senhas exige o app para desktop: ele lê as entradas pela CLI do gerenciador (op ou bw), que celulares não têm."
+      "desktopOnly": "Importar de um gerenciador de senhas exige o app para desktop: ele lê as entradas pela CLI do gerenciador (op, bw ou pass-cli), que celulares não têm.",
+      "lockedPass": "O Proton Pass está bloqueado ou inacessível. Execute pass-cli session unlock (ou pass-cli info) em um terminal e tente novamente."
     }
   }
 }

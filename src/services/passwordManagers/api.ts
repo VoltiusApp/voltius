@@ -3,8 +3,9 @@
 
 import { invoke } from "@/lib/invoke";
 
-export type PmManager = "onepassword" | "bitwarden";
-export const PM_MANAGERS: readonly PmManager[] = ["onepassword", "bitwarden"];
+import type { PmManager, PmPasswordManager } from "./managers";
+
+export { PM_MANAGERS, PM_NAMES, unlocksHere, type PmManager, type PmPasswordManager } from "./managers";
 
 export type PmState = "unlocked" | "locked" | "signedOut" | "missing";
 export type PmKind = "sshKey" | "login" | "server";
@@ -36,7 +37,7 @@ export const pmStatus = (manager: PmManager, quiet: boolean): Promise<{ state: P
   invoke("pm_status", { managerId: manager, quiet });
 
 /** Bitwarden only, with the master password the user just typed. */
-export const pmUnlock = (manager: PmManager, password: string): Promise<PmState> =>
+export const pmUnlock = (manager: PmPasswordManager, password: string): Promise<PmState> =>
   invoke("pm_unlock", { managerId: manager, password });
 
 export const pmList = (manager: PmManager, quiet: boolean): Promise<PmItem[]> =>

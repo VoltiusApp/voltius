@@ -920,14 +920,16 @@
       },
       "passwordManagers": {
         "title": "Parola yöneticileri",
-        "hint": "İçe aktarılan girdiler başlangıçta ve sonra her altı saatte bir 1Password ve Bitwarden ile karşılaştırılır, yalnızca CLI kilidi açıkken. Seçiminiz olmadan hiçbir şey alınmaz.",
+        "hint": "İçe aktarılan girdiler başlangıçta ve sonra her altı saatte bir, yalnızca CLI kilidi açıkken parola yöneticilerinizle karşılaştırılır. Seçiminiz olmadan hiçbir şey devralınmaz.",
         "linked": "Bağlı: {{count}}",
+        "noLinks": "Bağlı kayıt yok",
         "lastChecked": "Denetlendi: {{when}}",
         "never": "Henüz denetlenmedi",
         "checkNow": "Şimdi denetle",
         "unlink": "Bağlantıyı kaldır",
+        "unlinkConfirm": "{{manager}} ile {{count}} bağlantı unutulsun mu? İçe aktarılan nesneler kalır, ancak değişiklikleri artık bildirilmez.",
         "noChanges": "{{manager}} içinde değişiklik yok.",
-        "desktopOnly": "Yalnızca masaüstü: değişiklik denetimleri parola yöneticisinin CLI aracını (op veya bw) çalıştırır ve telefonlarda bu araç yoktur.",
+        "desktopOnly": "Yalnızca masaüstü: değişiklik denetimleri parola yöneticisinin CLI aracını (op, bw veya pass-cli) çalıştırır ve telefonlarda bu araç yoktur.",
         "state": {
           "unlocked": "Kilidi açık",
           "locked": "Kilitli",

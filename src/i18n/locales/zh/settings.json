@@ -561,14 +561,16 @@
       },
       "passwordManagers": {
         "title": "密码管理器",
-        "hint": "已导入的条目会在启动时及之后每六小时与 1Password 和 Bitwarden 比对，且仅在 CLI 已解锁时进行。未经你选择不会接受任何更改。",
+        "hint": "已导入的条目会在启动时及之后每六小时与你的密码管理器比对，仅在 CLI 已解锁时进行。未经你选择，不会采用任何更改。",
         "linked": "已关联：{{count}}",
+        "noLinks": "没有已关联的条目",
         "lastChecked": "检查于 {{when}}",
         "never": "尚未检查",
         "checkNow": "立即检查",
         "unlink": "取消关联",
+        "unlinkConfirm": "要解除与 {{manager}} 的 {{count}} 个关联吗？已导入的对象会保留，但不再提示它们的更改。",
         "noChanges": "{{manager}} 中没有更改。",
-        "desktopOnly": "仅限桌面：更改检查需要运行密码管理器的命令行工具（op 或 bw），手机上没有这些工具。",
+        "desktopOnly": "仅限桌面：更改检查需要运行密码管理器的命令行工具（op、bw 或 pass-cli），手机上没有这些工具。",
         "state": {
           "unlocked": "已解锁",
           "locked": "已锁定",

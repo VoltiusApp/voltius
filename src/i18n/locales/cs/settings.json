@@ -706,14 +706,16 @@
       },
       "passwordManagers": {
         "title": "Správci hesel",
-        "hint": "Importované záznamy se porovnávají s 1Password a Bitwarden při spuštění a pak každých šest hodin, jen když je CLI odemčené. Bez vaší volby se nic nepřevezme.",
+        "hint": "Importované záznamy se porovnávají s vašimi správci hesel při spuštění a pak každých šest hodin, jen když je CLI odemčené. Bez vaší volby se nic nepřevezme.",
         "linked": "Propojeno: {{count}}",
+        "noLinks": "Žádné propojené položky",
         "lastChecked": "Zkontrolováno {{when}}",
         "never": "Zatím nezkontrolováno",
         "checkNow": "Zkontrolovat teď",
         "unlink": "Zrušit propojení",
+        "unlinkConfirm": "Zapomenout propojení se správcem {{manager}} ({{count}})? Importované objekty zůstanou, jejich změny se ale už nebudou hlásit.",
         "noChanges": "V {{manager}} nejsou žádné změny.",
-        "desktopOnly": "Jen na počítači: kontroly změn spouštějí rozhraní příkazového řádku správce hesel (op nebo bw), které telefony nemají.",
+        "desktopOnly": "Jen na počítači: kontroly změn spouštějí rozhraní příkazového řádku správce hesel (op, bw nebo pass-cli), které telefony nemají.",
         "state": {
           "unlocked": "Odemčeno",
           "locked": "Zamčeno",
