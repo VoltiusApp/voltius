@@ -103,7 +103,8 @@
           "system": "Système",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "Commande (ProxyCommand)"
         },
         "host": "Hôte du proxy",
         "port": "Port du proxy",
@@ -111,7 +112,10 @@
         "portInvalid": "Le port doit être compris entre 1 et 65535",
         "username": "Utilisateur du proxy",
         "password": "Mot de passe du proxy",
-        "passwordSaved": "••• enregistré"
+        "passwordSaved": "••• enregistré",
+        "command": "Commande de proxy",
+        "commandHint": "S'exécute sur cet appareil et transporte la connexion SSH par son entrée et sa sortie, comme le ProxyCommand d'OpenSSH. %h est l'hôte, %p le port. Chaque appareil demande une fois avant de l'exécuter.",
+        "commandMissing": "Saisissez la commande de connexion"
       },
       "connectAsHost": "Identifiant de l'hôte",
       "sharedWithTeam": "partagée avec l'équipe",

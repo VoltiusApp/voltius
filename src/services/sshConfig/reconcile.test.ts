@@ -86,7 +86,7 @@ describe("reconcile", () => {
 
   it("detaches a managed host whose stanza gained a ProxyCommand", () => {
     const state = { managed: { c1: live("web", { d1: { present: true, hash: fingerprint(h("web")), at: 1 } }) } };
-    const r = run({ hosts: [], all: [{ ...h("web"), proxyCommand: true as const }], connections: [conn("c1")], state });
+    const r = run({ hosts: [], all: [{ ...h("web"), proxyCommand: "nc %h %p" }], connections: [conn("c1")], state });
     expect(r.detachedProxied).toEqual(["c1"]);
     expect(r.updates).toEqual([]);
     expect(r.deletes).toEqual([]);

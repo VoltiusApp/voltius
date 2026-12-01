@@ -324,6 +324,7 @@
         "title": "Připojení se nezdařilo",
         "retry": "Zkusit znovu",
         "enableLegacyAndRetry": "Zapnout zastaralé algoritmy a zkusit znovu",
+        "allowProxyCommandAndRetry": "Povolit tento příkaz na tomto zařízení a připojit",
         "dismiss": "Zavřít"
       },
       "hostKeyConflict": {

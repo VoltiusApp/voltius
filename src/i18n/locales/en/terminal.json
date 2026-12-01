@@ -306,6 +306,7 @@
         "title": "Connection failed",
         "retry": "Retry",
         "enableLegacyAndRetry": "Turn on Legacy Algorithms and retry",
+        "allowProxyCommandAndRetry": "Allow this command on this device and connect",
         "dismiss": "Dismiss"
       },
       "hostKeyConflict": {

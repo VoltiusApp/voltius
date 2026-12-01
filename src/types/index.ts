@@ -142,6 +142,12 @@ export interface ProxyOverride {
   host?: string;
   port?: number;
   username?: string;
+  /**
+   * OpenSSH's `ProxyCommand`, run on this device to reach the host. Takes
+   * precedence over `mode`, which stays `direct` so versions without proxy
+   * commands connect directly instead of failing to read the host.
+   */
+  command?: string;
 }
 
 export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web";

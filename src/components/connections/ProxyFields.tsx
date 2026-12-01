@@ -2,17 +2,12 @@ import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { SecretInput } from "@/components/shared/vaultObjectForm";
-import { DEFAULT_PROXY_PORT, isCustomProxyMode } from "@/services/proxy";
+import { DEFAULT_PROXY_PORT, PROXY_COMMAND_MODE, isCustomProxyMode, type ProxyFormValue } from "@/services/proxy";
 import { formIdentifierProps, formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "@/components/shared/Panel";
 import { ManagedWhen } from "@/components/shared/ManagedNote";
 import { usePolicyLock } from "@/stores/policyStore";
 
-export interface ProxyFieldsValue {
-  mode: string;
-  host?: string;
-  port?: number;
-  username?: string;
-}
+export type ProxyFieldsValue = ProxyFormValue;
 
 interface ProxyFieldsProps {
   modes: { value: string; label: string }[];
@@ -105,6 +100,25 @@ export default function ProxyFields({
   return (
     <>
       {renderRow(select, !!lock)}
+      {value.mode === PROXY_COMMAND_MODE && (
+        <div className={`flex flex-col gap-1.5 ${className}`}>
+          {label("command")}
+          {lockable("command",
+          <input
+            id={`${id}-command`}
+            className={`${formInputClass} font-mono`}
+            style={formInputStyle}
+            value={value.command ?? ""}
+            placeholder="ssh -W %h:%p bastion"
+            disabled={disabled}
+            onChange={(e) => patch({ command: e.target.value })}
+            onBlur={onTextBlur}
+            {...formIdentifierProps}
+          />)}
+          <p className="text-xs text-(--t-text-secondary)">{t("connections.form.proxy.commandHint")}</p>
+          {!value.command?.trim() && <FieldError>{t("connections.form.proxy.commandMissing")}</FieldError>}
+        </div>
+      )}
       {custom && (
         <div className={`flex flex-col gap-2.5 ${className}`}>
           <div className="flex gap-2.5">

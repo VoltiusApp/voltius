@@ -1,5 +1,5 @@
 import { invoke } from "@/lib/invoke";
-import type { Connection, CustomProxyMode, ProxyOverride } from "@/types";
+import type { Connection, CustomProxyMode, ProxyMode, ProxyOverride } from "@/types";
 import i18n from "@/i18n";
 import { getSecret } from "@/services/vault";
 import { firstHopConnection, resolveKnock, type KnockOverride, type KnockSpec } from "@/services/portKnock";
@@ -10,7 +10,45 @@ import { GLOBAL_PROXY_PASSWORD_KEY, proxyPasswordKey } from "@/services/teamVaul
 export type ProxySpec =
   | { kind: "direct" }
   | { kind: "system" }
+  | { kind: "command"; command: string }
   | { kind: CustomProxyMode; host: string; port: number; username?: string; password?: string };
+
+/** The proxy select's value for a host that runs a `ProxyCommand`. */
+export const PROXY_COMMAND_MODE = "command";
+
+export interface ProxyFormValue {
+  mode: string;
+  host?: string;
+  port?: number;
+  username?: string;
+  command?: string;
+}
+
+/** A host's stored proxy as the form shows it: a command is its own mode there. */
+export function proxyFormValue(proxy: ProxyOverride | null | undefined): ProxyFormValue {
+  if (!proxy) return { mode: "" };
+  if (proxy.command !== undefined) return { mode: PROXY_COMMAND_MODE, command: proxy.command };
+  return proxy;
+}
+
+/** The form's value as stored; `""` (inherit) clears the host's own proxy. */
+export function proxyOverrideOf(value: ProxyFormValue): ProxyOverride | null {
+  if (!value.mode) return null;
+  if (value.mode === PROXY_COMMAND_MODE) return { mode: "direct", command: value.command ?? "" };
+  const { mode, host, port, username } = value;
+  return { mode: mode as ProxyMode, ...(host !== undefined && { host }), ...(port !== undefined && { port }), ...(username !== undefined && { username }) };
+}
+
+/**
+ * Allows the proxy command `conn` dials its first hop with on this device, then
+ * retries. Only the connection overlay's button calls this, after the user read
+ * the command in the refusal.
+ */
+export async function trustProxyCommandAndRetry(conn: Connection, retry: () => unknown): Promise<void> {
+  const proxy = await firstHopProxy(conn);
+  if (proxy?.kind === "command") await invoke<void>("proxy_command_trust", { command: proxy.command });
+  await retry();
+}
 
 export const DEFAULT_PROXY_PORT: Record<CustomProxyMode, number> = { socks5: 1080, http: 8080, https: 443 };
 
@@ -26,6 +64,11 @@ export async function resolveProxy(
   const perHost = locked ? undefined : requested;
   const source = perHost ?? getGlobalProxy();
   const secretKey = perHost ? proxyPasswordKey(conn.id) : GLOBAL_PROXY_PASSWORD_KEY;
+  if (perHost?.command !== undefined) {
+    const command = perHost.command.trim();
+    if (!command) throw new Error(i18n.t("connections.form.proxy.commandMissing"));
+    return { kind: "command", command };
+  }
   switch (source.mode) {
     case "none":
       return null;

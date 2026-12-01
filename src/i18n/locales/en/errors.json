@@ -59,6 +59,7 @@
     "vault-permissions-unavailable": "Unable to verify vault permissions because the keychain is unavailable. Try again.",
     "vault-permissions-corrupted": "Vault permission data is corrupted. Sign in again to refresh access.",
     "knock-udp-via-proxy": "UDP knocks can't go through a proxy. Use TCP steps or a direct connection for this host.",
+    "proxy-command-not-trusted": "This host connects through a command on this device that hasn't been allowed here yet: {{command}}",
     "device-file-access-off": "File access is off on that device. Turn it on in Settings › Devices on the device.",
     "device-access-denied": "The device declined the request to open its files.",
     "device-approval-timed-out": "Nobody answered the request on the device in time.",

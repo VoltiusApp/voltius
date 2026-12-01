@@ -21,7 +21,7 @@ import { SlideOver } from "@/components/shared/slideOver";
 import { useUIStore } from "@/stores/uiStore";
 import { getSecret } from "@/services/vault";
 import { sshDetectDistroDirect } from "@/services/ssh";
-import { isCustomProxyMode, resolveDirectHop } from "@/services/proxy";
+import { PROXY_COMMAND_MODE, isCustomProxyMode, proxyFormValue, proxyOverrideOf, resolveDirectHop } from "@/services/proxy";
 import { useStoredSecrets } from "@/hooks/useStoredSecrets";
 import { useServerLacksSecretType } from "@/services/serverCapabilities";
 import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";
@@ -416,7 +416,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const proxyModes = useMemo(() => [
     { value: "", label: t("connections.form.proxy.inherit", { label: t(`settings.hosts.proxy.modes.${globalProxy.mode}`) }) },
     ...HOST_PROXY_MODES.map((m) => ({ value: m, label: t(`connections.form.proxy.modes.${m}`) })),
-  ], [globalProxy.mode, t]);
+    // Only SSH dials its first hop through a program's stdin and stdout.
+    ...(protocol === "ssh" || proxyOverride?.command !== undefined
+      ? [{ value: PROXY_COMMAND_MODE, label: t(`connections.form.proxy.modes.${PROXY_COMMAND_MODE}`) }]
+      : []),
+  ], [globalProxy.mode, protocol, proxyOverride?.command, t]);
 
   const applyIcon = useCallback((nextIcon: string) => {
     setIcon(iconIsOverride({ icon: nextIcon, distro }) ? nextIcon : "");
@@ -511,8 +515,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const proxyFields = (
   <ProxyFields
     modes={proxyModes}
-    value={proxyOverride ?? { mode: "" }}
-    onChange={(p) => { markDirty(); setProxyOverride(p.mode ? (p as ProxyOverride) : null); }}
+    value={proxyFormValue(proxyOverride)}
+    onChange={(p) => { markDirty(); setProxyOverride(proxyOverrideOf(p)); }}
     password={proxyPassword}
     passwordSaved={proxyPasswordSaved}
     onPasswordChange={(pw) => { markDirty(); proxyPasswordDirty.current = true; setProxyPassword(pw); }}

@@ -46,12 +46,12 @@ describe("parseSshConfig", () => {
 
   it("marks hosts that go through ProxyCommand", () => {
     const [a, b] = hostsOf("Host a\n  ProxyCommand coder ssh --stdio a\nHost b\n  ProxyCommand none\n");
-    expect(a).toMatchObject({ alias: "a", proxyCommand: true });
+    expect(a).toMatchObject({ alias: "a", proxyCommand: "coder ssh --stdio a" });
     expect(b.proxyCommand).toBeUndefined();
   });
 
   it("takes ProxyCommand from a matching Host * block", () => {
-    expect(hostsOf("Host *\n  ProxyCommand tsh proxy ssh %r@%h:%p\nHost web\n")[0].proxyCommand).toBe(true);
+    expect(hostsOf("Host *\n  ProxyCommand tsh proxy ssh %r@%h:%p\nHost web\n")[0].proxyCommand).toBe("tsh proxy ssh %r@%h:%p");
   });
 
   it("accepts Key=Value, quotes, any case, CRLF and a BOM", () => {

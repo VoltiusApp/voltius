@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const secrets: Record<string, string> = {};
 vi.mock("@/services/vault", () => ({ getSecret: async (k: string) => secrets[k] ?? null }));
 
-import { DEFAULT_PROXY_PORT, firstHopProxy, resolveDirectHop, resolveFirstHop, resolveProxy } from "./proxy";
+import { DEFAULT_PROXY_PORT, firstHopProxy, proxyFormValue, proxyOverrideOf, resolveDirectHop, resolveFirstHop, resolveProxy } from "./proxy";
 import { useConnectivitySettingsStore } from "@/stores/connectivitySettingsStore";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { usePolicyStore } from "@/stores/policyStore";
@@ -188,9 +188,36 @@ describe("resolveProxy under a proxy lock", () => {
     });
   });
 
+  it("a host's proxy command cannot bypass a locked proxy", async () => {
+    lockProxy({ mode: "http", host: "p", port: 3128 });
+    expect(await resolveProxy({ id: "c", proxy: { mode: "direct", command: "nc %h %p" } })).toEqual({ kind: "http", host: "p", port: 3128 });
+  });
+
   it("a typed per-host password is not sent to the locked proxy", async () => {
     lockProxy({ mode: "http", host: "p", port: 3128 });
     secrets["proxy_password:__global__"] = "gp";
     expect(await resolveProxy({ id: "c" }, { password: "x" })).toEqual({ kind: "http", host: "p", port: 3128, password: "gp" });
+  });
+});
+
+describe("proxy commands", () => {
+  beforeEach(() => setGlobal({ mode: "socks5", host: "g", port: 1080 }));
+
+  it("a host's command wins over the global proxy and its own mode", async () => {
+    expect(await resolveProxy({ id: "c", proxy: { mode: "direct", command: "  ssh -W %h:%p bastion " } }))
+      .toEqual({ kind: "command", command: "ssh -W %h:%p bastion" });
+  });
+
+  it("refuses a blank command instead of connecting directly", async () => {
+    await expect(resolveProxy({ id: "c", proxy: { mode: "direct", command: " " } })).rejects.toThrow();
+  });
+
+  it("the form shows a command as its own mode and stores it beside a direct fallback", () => {
+    const stored = { mode: "direct" as const, command: "nc %h %p" };
+    expect(proxyFormValue(stored)).toEqual({ mode: "command", command: "nc %h %p" });
+    expect(proxyOverrideOf(proxyFormValue(stored))).toEqual(stored);
+    expect(proxyOverrideOf({ mode: "socks5", host: "p", command: "nc %h %p" })).toEqual({ mode: "socks5", host: "p" });
+    expect(proxyOverrideOf({ mode: "" })).toBeNull();
+    expect(proxyFormValue(null)).toEqual({ mode: "" });
   });
 });

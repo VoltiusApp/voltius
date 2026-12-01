@@ -26,7 +26,7 @@
 No account required. Everything below is free, forever.
 
 **Terminal**
-- **SSH, your way** — Jump hosts, agent forwarding, SOCKS/HTTP proxies, port knocking, keyword highlighting.
+- **SSH, your way** — Jump hosts, agent forwarding, SOCKS/HTTP proxies, ProxyCommand, port knocking, keyword highlighting.
 - **Persistent sessions** — tmux/screen on the host; tabs, splits and scrollback survive app restarts. [More →](https://voltius.app/blog/cross-device-session-pickup)
 - **Split panes, snippets & command palette** — Broadcast input to every pane; reusable commands with variables and sequences.
 - **Port forwarding** — Local, remote and dynamic (SOCKS), to a TCP port or a Unix socket.

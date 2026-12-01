@@ -715,6 +715,7 @@ pub fn run() {
             commands::mcp::mcp_notify_tools_changed,
             proxy::proxy_detect_system,
             wake::wake_on_lan,
+            proxy::command::proxy_command_trust,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

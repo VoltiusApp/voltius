@@ -59,6 +59,7 @@
     "vault-permissions-unavailable": "Não foi possível verificar permissões do cofre porque o keychain está indisponível. Tente novamente.",
     "vault-permissions-corrupted": "Os dados de permissão do cofre estão corrompidos. Entre novamente para atualizar o acesso.",
     "knock-udp-via-proxy": "Batidas UDP não podem passar por um proxy. Use etapas TCP ou uma conexão direta para este host.",
+    "proxy-command-not-trusted": "Este host liga-se através de um comando neste dispositivo que ainda não foi permitido aqui: {{command}}",
     "device-file-access-off": "O acesso a ficheiros está desativado nesse dispositivo. Ative-o em Definições › Dispositivos no dispositivo.",
     "device-access-denied": "O dispositivo recusou o pedido para abrir os seus ficheiros.",
     "device-approval-timed-out": "Ninguém respondeu ao pedido no dispositivo a tempo.",

@@ -65,6 +65,10 @@ pub struct ProxyOverride {
     pub port: Option<u16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
+    /// OpenSSH's `ProxyCommand`. Takes precedence over `mode`, which versions
+    /// without proxy commands fall back to (always `direct` beside a command).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
 }
 
 /// Wake-on-LAN for a host that sleeps: the magic packet goes out from the
@@ -700,6 +704,19 @@ pub struct KnownHost {
     pub learned: bool,
     #[serde(default)]
     pub clocks: HashMap<String, String>,
+}
+
+/// SHA-256 digests of the proxy commands allowed on this device. Never synced.
+fn proxy_command_trust_file() -> PathBuf {
+    config_dir().join("proxy_command_trust.json")
+}
+
+pub fn load_proxy_command_trust() -> Result<Vec<String>, String> {
+    load_json(proxy_command_trust_file())
+}
+
+pub fn save_proxy_command_trust(digests: &[String]) -> Result<(), String> {
+    save_json(proxy_command_trust_file(), digests)
 }
 
 pub fn load_known_hosts() -> Result<Vec<KnownHost>, String> {

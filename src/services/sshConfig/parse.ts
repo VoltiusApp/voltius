@@ -8,7 +8,7 @@ export interface SshConfigHost {
   user?: string;
   identityFile?: string;
   proxyJump?: string;
-  proxyCommand?: true;
+  proxyCommand?: string;
 }
 
 export interface IncludedFile {
@@ -147,7 +147,7 @@ export function parseSshConfig(text: string, include?: IncludeResolver): ParsedS
       ...(user && { user }),
       ...(identityFile && { identityFile }),
       ...(isSet(jump) && { proxyJump: jump }),
-      ...(isSet(command) && { proxyCommand: true as const }),
+      ...(isSet(command) && { proxyCommand: command }),
     };
   });
   return { hosts, skipped };

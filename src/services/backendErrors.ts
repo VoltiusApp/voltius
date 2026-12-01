@@ -65,6 +65,7 @@ export const BACKEND_ERROR_CODES = [
   "vault-permissions-unavailable",
   "vault-permissions-corrupted",
   "knock-udp-via-proxy",
+  "proxy-command-not-trusted",
   "device-file-access-off",
   "device-access-denied",
   "device-approval-timed-out",

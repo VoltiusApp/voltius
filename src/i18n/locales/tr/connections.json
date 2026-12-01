@@ -103,7 +103,8 @@
           "system": "Sistem",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "Komut (ProxyCommand)"
         },
         "host": "Proxy sunucusu",
         "port": "Proxy portu",
@@ -111,7 +112,10 @@
         "portInvalid": "Port 1 ile 65535 arasında olmalıdır",
         "username": "Proxy kullanıcı adı",
         "password": "Proxy parolası",
-        "passwordSaved": "••• kayıtlı"
+        "passwordSaved": "••• kayıtlı",
+        "command": "Proxy komutu",
+        "commandHint": "Bu cihazda çalışır ve SSH bağlantısını kendi girdisi ve çıktısı üzerinden taşır, OpenSSH'teki ProxyCommand gibi. %h sunucu, %p bağlantı noktasıdır. Her cihaz çalıştırmadan önce bir kez sorar.",
+        "commandMissing": "Bağlanmak için komutu girin"
       },
       "connectAsHost": "Sunucu kimlik bilgisi",
       "sharedWithTeam": "ekiple paylaşılan",

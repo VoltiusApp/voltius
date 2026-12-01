@@ -112,6 +112,8 @@ error_codes! {
     VaultPermissionsCorrupted,
     // Port knocking.
     KnockUdpViaProxy,
+    // Proxy commands. Params: `command` for ProxyCommandNotTrusted.
+    ProxyCommandNotTrusted,
     // My devices file access.
     DeviceFileAccessOff,
     DeviceAccessDenied,
@@ -237,7 +239,8 @@ impl Classify for crate::proxy::ProxyError {
         match self {
             P::Direct(e) | P::Unreachable { source: e, .. } => e.error_code(),
             P::Timeout { .. } => Some(ErrorCode::TimedOut),
-            P::Rejected { .. } | P::Socks { .. } | P::Protocol { .. } => None,
+            P::CommandNotTrusted { .. } => Some(ErrorCode::ProxyCommandNotTrusted),
+            P::Rejected { .. } | P::Socks { .. } | P::Protocol { .. } | P::Command { .. } => None,
         }
     }
 
@@ -245,6 +248,7 @@ impl Classify for crate::proxy::ProxyError {
         use crate::proxy::ProxyError as P;
         match self {
             P::Unreachable { proxy, .. } | P::Timeout { proxy } => vec![("proxy", proxy.clone())],
+            P::CommandNotTrusted { command } => vec![("command", command.clone())],
             _ => Vec::new(),
         }
     }

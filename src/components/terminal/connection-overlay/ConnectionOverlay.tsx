@@ -46,6 +46,7 @@ export default function ConnectionOverlay({
   identityPick,
   onUseHostCredential,
   onEnableLegacyAlgorithms,
+  onTrustProxyCommand,
   variant,
 }: ConnectionOverlayProps) {
   const dismissBlocked = useDismissBlockedReason(sessionId);
@@ -74,7 +75,13 @@ export default function ConnectionOverlay({
   const showPassphrasePrompt = prompting && isPassphraseError(errorMessage) && !!onRetryWithPassphrase;
   const showUsernamePrompt = prompting && isMissingUsernameError(errorMessage) && !!onRetryWithAuth;
   const showAuthPrompt = prompting && isNoAuthError(errorMessage) && !!onRetryWithAuth;
-  const legacyFix = isError && errorCode === "ssh-legacy-algorithms-required" ? onEnableLegacyAlgorithms : undefined;
+  // An error the user can fix in one click: the retry button does that first.
+  const fix = !isError ? undefined
+    : errorCode === "ssh-legacy-algorithms-required" && onEnableLegacyAlgorithms
+      ? { label: t("terminal.overlay.connectionError.enableLegacyAndRetry"), run: onEnableLegacyAlgorithms }
+      : errorCode === "proxy-command-not-trusted" && onTrustProxyCommand
+        ? { label: t("terminal.overlay.connectionError.allowProxyCommandAndRetry"), run: onTrustProxyCommand }
+        : undefined;
   const checking = isConnecting && (netbirdChallenge || tailscaleAuth);
   const verify = tailscaleAuth?.state === "verify" ? tailscaleAuth : undefined;
   const checkUrl = netbirdChallenge?.verificationUri ?? verify?.url;
@@ -173,8 +180,8 @@ export default function ConnectionOverlay({
               {isError && (
                 <ConnectionErrorPanel
                   errorMessage={errorMessage}
-                  retryLabel={legacyFix && t("terminal.overlay.connectionError.enableLegacyAndRetry")}
-                  onRetry={legacyFix ?? onRetry}
+                  retryLabel={fix?.label}
+                  onRetry={fix?.run ?? onRetry}
                   onDismiss={onDismiss}
                 />
               )}

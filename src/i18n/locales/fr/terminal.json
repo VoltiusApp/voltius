@@ -315,6 +315,7 @@
         "title": "Échec de la connexion",
         "retry": "Réessayer",
         "enableLegacyAndRetry": "Activer les algorithmes hérités et réessayer",
+        "allowProxyCommandAndRetry": "Autoriser cette commande sur cet appareil et se connecter",
         "dismiss": "Ignorer"
       },
       "hostKeyConflict": {

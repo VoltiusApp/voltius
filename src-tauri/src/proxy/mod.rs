@@ -1,3 +1,4 @@
+pub mod command;
 mod http;
 mod https;
 mod socks;
@@ -27,6 +28,10 @@ pub enum ProxySpec {
     Socks5(ProxyEndpoint),
     Http(ProxyEndpoint),
     Https(ProxyEndpoint),
+    /// OpenSSH's `ProxyCommand`: a local program carries the stream.
+    Command {
+        command: String,
+    },
 }
 
 pub enum ProxiedStream {
@@ -34,6 +39,7 @@ pub enum ProxiedStream {
     Socks(Socks5Stream<TcpStream>),
     Http(PrefixedStream<TcpStream>),
     Https(Box<PrefixedStream<TlsStream<TcpStream>>>),
+    Command(Box<command::CommandStream>),
 }
 
 pub struct Dialed {
@@ -103,6 +109,10 @@ pub(crate) async fn dial_with_timeout(
                 ProxiedStream::Https(Box::new(stream)),
             ))
         }
+        Some(ProxySpec::Command { command }) => Ok(Dialed {
+            stream: ProxiedStream::Command(Box::new(command::spawn(command, host, port)?)),
+            via: Some("proxy command".into()),
+        }),
     }
 }
 
@@ -141,6 +151,7 @@ macro_rules! each_stream {
             ProxiedStream::Socks($s) => $e,
             ProxiedStream::Http($s) => $e,
             ProxiedStream::Https($s) => $e,
+            ProxiedStream::Command($s) => $e,
         }
     };
 }
@@ -214,11 +225,32 @@ pub(crate) fn authority(host: &str, port: u16) -> String {
 #[derive(Debug)]
 pub enum ProxyError {
     Direct(io::Error),
-    Unreachable { proxy: String, source: io::Error },
-    Rejected { target: String, status: String },
-    Socks { detail: String },
-    Protocol { proxy: String, detail: String },
-    Timeout { proxy: String },
+    Unreachable {
+        proxy: String,
+        source: io::Error,
+    },
+    Rejected {
+        target: String,
+        status: String,
+    },
+    Socks {
+        detail: String,
+    },
+    Protocol {
+        proxy: String,
+        detail: String,
+    },
+    Timeout {
+        proxy: String,
+    },
+    /// The proxy command could not be prepared or started.
+    Command {
+        detail: String,
+    },
+    /// The host's proxy command was not allowed on this device yet.
+    CommandNotTrusted {
+        command: String,
+    },
 }
 
 impl fmt::Display for ProxyError {
@@ -232,6 +264,10 @@ impl fmt::Display for ProxyError {
             Self::Socks { detail } => write!(f, "SOCKS5 proxy refused: {detail}"),
             Self::Protocol { proxy, detail } => write!(f, "Proxy {proxy}: {detail}"),
             Self::Timeout { proxy } => write!(f, "Proxy {proxy} did not answer in time"),
+            Self::Command { detail } => write!(f, "Proxy command: {detail}"),
+            Self::CommandNotTrusted { command } => {
+                write!(f, "This host connects through a local command that is not allowed on this device yet: {command}")
+            }
         }
     }
 }
@@ -277,7 +313,7 @@ pub async fn proxy_detect_system() -> Option<DetectedProxy> {
         ProxySpec::Socks5(ep) => ("socks5", ep),
         ProxySpec::Http(ep) => ("http", ep),
         ProxySpec::Https(ep) => ("https", ep),
-        ProxySpec::Direct | ProxySpec::System => return None,
+        ProxySpec::Direct | ProxySpec::System | ProxySpec::Command { .. } => return None,
     };
     Some(DetectedProxy {
         kind,

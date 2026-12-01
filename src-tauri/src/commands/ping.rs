@@ -33,7 +33,15 @@ pub async fn ping_host(
     PingOutcome::from_latency(probe(&host, port, proxy.as_ref()).await)
 }
 
+/// A reachability dot must never start a host's proxy command in the background.
+fn starts_command(proxy: Option<&ProxySpec>) -> bool {
+    matches!(proxy, Some(ProxySpec::Command { .. }))
+}
+
 async fn probe(host: &str, port: u16, proxy: Option<&ProxySpec>) -> Option<u32> {
+    if starts_command(proxy) {
+        return None;
+    }
     let limit = if matches!(proxy, None | Some(&ProxySpec::Direct)) {
         1500
     } else {
@@ -85,6 +93,9 @@ async fn ping_via_chain(
     known_hosts: Arc<KnownHostsStore>,
     proxy: Option<ProxySpec>,
 ) -> bool {
+    if starts_command(proxy.as_ref()) {
+        return false;
+    }
     let config = Arc::new(client::Config::default());
 
     // No jumps — plain TCP (or proxied)

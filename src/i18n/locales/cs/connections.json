@@ -103,7 +103,8 @@
           "system": "Systémová",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "Příkaz (ProxyCommand)"
         },
         "host": "Host proxy",
         "port": "Port proxy",
@@ -111,7 +112,10 @@
         "portInvalid": "Port musí být v rozsahu 1 až 65535",
         "username": "Uživatelské jméno proxy",
         "password": "Heslo proxy",
-        "passwordSaved": "••• uloženo"
+        "passwordSaved": "••• uloženo",
+        "command": "Příkaz proxy",
+        "commandHint": "Spouští se na tomto zařízení a přenáší spojení SSH přes svůj vstup a výstup, jako ProxyCommand v OpenSSH. %h je hostitel, %p port. Každé zařízení se před prvním spuštěním jednou zeptá.",
+        "commandMissing": "Zadejte příkaz pro připojení"
       },
       "connectAsHost": "Přihlašovací údaje hostu",
       "sharedWithTeam": "sdíleno s týmem",

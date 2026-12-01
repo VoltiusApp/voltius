@@ -103,7 +103,8 @@
           "system": "系统",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "命令 (ProxyCommand)"
         },
         "host": "代理主机",
         "port": "代理端口",
@@ -111,7 +112,10 @@
         "portInvalid": "端口必须介于 1 到 65535 之间",
         "username": "代理用户名",
         "password": "代理密码",
-        "passwordSaved": "••• 已保存"
+        "passwordSaved": "••• 已保存",
+        "command": "代理命令",
+        "commandHint": "在此设备上运行，并通过其输入和输出传输 SSH 连接，与 OpenSSH 的 ProxyCommand 相同。%h 为主机，%p 为端口。每台设备在首次运行前都会询问一次。",
+        "commandMissing": "请输入用于连接的命令"
       },
       "connectAsHost": "主机凭据",
       "sharedWithTeam": "与团队共享",
