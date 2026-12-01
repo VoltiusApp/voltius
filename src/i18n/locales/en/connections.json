@@ -275,7 +275,10 @@
       "wait": "Wait after waking",
       "waitNote": "Seconds, up to {{max}}",
       "sendNow": "Send now",
-      "sent": "Packet sent"
+      "sent": "Packet sent",
+      "broadcastInvalid": "Enter an IPv4 address like 192.168.1.255",
+      "jumpHostsNote": "Not through jump hosts: the packet only reaches this device's network.",
+      "iosNote": "iOS doesn't let apps send Wake-on-LAN packets. Your other devices still use these settings."
     },
     "netbird": {
       "title": "NetBird SSH",

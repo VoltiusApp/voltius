@@ -33,21 +33,25 @@ export function netbirdComplete(settings: NetbirdSettings): boolean {
   return issuerRe.test(settings.issuer) && !!settings.client_id && fingerprintRe.test(settings.fingerprint);
 }
 
+export function completeNetbird(settings: NetbirdSettings): NetbirdSettings | undefined {
+  const normalized = normalizeNetbird(settings);
+  return netbirdComplete(normalized) ? normalized : undefined;
+}
+
 const LEGACY_PREFIX = "netbird-ssh:";
 
 function readLegacy(key: string): NetbirdSettings | null {
   const saved = JSON.parse(localStorage.getItem(key) ?? "null");
   if (!saved || typeof saved !== "object") return null;
   const text = (v: unknown) => (typeof v === "string" ? v : "");
-  const settings = normalizeNetbird({
+  return completeNetbird({
     issuer: text(saved.issuer),
     client_id: text(saved.clientId),
     scope: text(saved.scope),
     audience: text(saved.audience),
     token_type: saved.tokenType === "id_token" ? "id_token" : "access_token",
     fingerprint: text(saved.fingerprint),
-  });
-  return netbirdComplete(settings) ? settings : null;
+  }) ?? null;
 }
 
 /** Moves settings an earlier build kept in this browser onto their host, then forgets them. */

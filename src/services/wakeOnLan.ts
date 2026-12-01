@@ -1,6 +1,6 @@
 import { invoke } from "@/lib/invoke";
 import { probeTarget } from "@/services/ping/probe";
-import { getPlatformSync } from "@/utils/platform";
+import { getPlatform } from "@/utils/platform";
 import type { Connection, WakeOnLanSettings } from "@/types";
 
 /** The longest a connect waits for a host it just woke. */
@@ -8,21 +8,23 @@ export const MAX_WAKE_WAIT_SECS = 120;
 export const DEFAULT_WAKE_PORT = 9;
 /** How often a waking host is asked whether its SSH port answers yet. */
 export const WAKE_POLL_MS = 2_000;
-export const WAKE_POLL_JUMP_MS = 10_000;
 
 /** Twelve hex digits, separated by `:`, `-` or `.` anywhere or not at all: what the backend reads. */
 export const isMacAddress = (text: string): boolean => /^[0-9a-f]{12}$/i.test(text.trim().replace(/[:.-]/g, ""));
 
-/**
- * iOS sends to broadcast addresses only with an entitlement Apple grants on
- * request, which Voltius doesn't have: there the feature is hidden and skipped.
- */
-export const wakeSupported = (): boolean => getPlatformSync() !== "ios";
+const IPV4 = /^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
 
-/** What the form saves: a complete setting, or nothing while the MAC is unfinished. */
+/** The backend sends to an IPv4 address only, never to a name. */
+export const isIpv4 = (text: string): boolean => IPV4.test(text.trim());
+
+/** iOS sends broadcasts only with an entitlement Apple grants on request, which Voltius doesn't have. */
+export const wakeBlockedOn = (os: string | null): boolean => os === "ios";
+
+/** What the form saves: a complete setting, or nothing while the MAC or broadcast address is unfinished. */
 export function normalizeWakeOnLan(s: WakeOnLanSettings): WakeOnLanSettings | undefined {
   if (!isMacAddress(s.mac)) return undefined;
   const broadcast = s.broadcast?.trim();
+  if (broadcast && !isIpv4(broadcast)) return undefined;
   const wait = s.wait_secs && Math.min(Math.max(Math.round(s.wait_secs), 0), MAX_WAKE_WAIT_SECS);
   return {
     mac: s.mac.trim(),
@@ -31,18 +33,6 @@ export function normalizeWakeOnLan(s: WakeOnLanSettings): WakeOnLanSettings | un
     ...(s.on_connect ? { on_connect: true } : {}),
     ...(wait ? { wait_secs: wait } : {}),
   };
-}
-
-/**
- * The host's setting as the form submits it: the edited one once its MAC is
- * complete, the saved one while it is still being typed, nothing once turned off.
- */
-export function submittedWakeOnLan(
-  edited: WakeOnLanSettings | undefined,
-  saved: WakeOnLanSettings | undefined,
-): WakeOnLanSettings | undefined {
-  if (!edited) return undefined;
-  return normalizeWakeOnLan(edited) ?? saved;
 }
 
 export function sendWakePacket(s: WakeOnLanSettings): Promise<void> {
@@ -67,24 +57,15 @@ export interface WakeDeps {
   now?: () => number;
 }
 
-/**
- * Wakes a host set to be woken on connect.
- * - Its SSH port answers: no packet, no wait.
- * - It doesn't: the packet goes out, and the connect waits until the port
- *   answers, at most `wait_secs` by the clock.
- * - The probe can't tell (a port-knock host, a timeout): the packet goes out
- *   without a wait, since nothing would tell when the host is up.
- * - Reachability checks are off for the host: it isn't probed, and gets the
- *   packet and the whole wait.
- * A packet that can't leave this device boots nothing, so the connect goes
- * ahead at once.
- */
+/** Only a host whose SSH port doesn't answer gets the packet; the connect then waits until it does, at most `wait_secs`.
+ *  A probe that can't tell sends without waiting; a host with reachability checks off gets the whole wait. */
 export async function wakeBeforeConnect(
   conn: Connection,
   { answers: probe = answers, sleep = pause, now = Date.now }: WakeDeps = {},
 ): Promise<void> {
-  const wol = conn.wake_on_lan;
-  if (!wol?.on_connect || !isMacAddress(wol.mac) || !wakeSupported()) return;
+  const wol = conn.wake_on_lan && normalizeWakeOnLan(conn.wake_on_lan);
+  if (!wol?.on_connect || conn.jump_hosts?.length) return;
+  if (wakeBlockedOn(await getPlatform())) return;
   const first = conn.ping_disabled ? "unprobed" : await probe(conn);
   if (first === "up") return;
   try {
@@ -92,17 +73,15 @@ export async function wakeBeforeConnect(
   } catch {
     return;
   }
-  const budget = Math.min(Math.max(wol.wait_secs ?? 0, 0), MAX_WAKE_WAIT_SECS) * 1000;
+  const budget = (wol.wait_secs ?? 0) * 1000;
   if (first === "unprobed") {
     if (budget > 0) await sleep(budget);
     return;
   }
   if (first === "unknown") return;
-  // Through jump hosts every probe signs in to the first one, so ask less often.
-  const every = conn.jump_hosts?.length ? WAKE_POLL_JUMP_MS : WAKE_POLL_MS;
   const deadline = now() + budget;
   while (now() < deadline) {
-    await sleep(Math.min(every, deadline - now()));
+    await sleep(Math.min(WAKE_POLL_MS, deadline - now()));
     if (now() >= deadline || (await probe(conn)) === "up") return;
   }
 }

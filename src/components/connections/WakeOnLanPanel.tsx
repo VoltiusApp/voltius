@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WakeOnLanSettings } from "@/types";
-import { DEFAULT_WAKE_PORT, MAX_WAKE_WAIT_SECS, isMacAddress, normalizeWakeOnLan, sendWakePacket } from "@/services/wakeOnLan";
+import { DEFAULT_WAKE_PORT, MAX_WAKE_WAIT_SECS, isIpv4, isMacAddress, normalizeWakeOnLan, sendWakePacket, wakeBlockedOn } from "@/services/wakeOnLan";
+import { usePlatform } from "@/utils/platform";
 import { SlideOverHeader } from "@/components/shared/slideOver";
 import { Toggle } from "@/components/shared/Toggle";
 import { formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "@/components/shared/Panel";
@@ -9,8 +10,9 @@ import { FormHint, SettingRow } from "./formShared";
 
 const digits = (raw: string) => raw.replace(/\D/g, "");
 
-export default function WakeOnLanPanel({ settings, onChange, onBack }: {
+export default function WakeOnLanPanel({ settings, viaJumpHosts, onChange, onBack }: {
   settings: WakeOnLanSettings | undefined;
+  viaJumpHosts: boolean;
   onChange: (next: WakeOnLanSettings | undefined) => void;
   onBack: () => void;
 }) {
@@ -23,7 +25,12 @@ export default function WakeOnLanPanel({ settings, onChange, onBack }: {
     setSent(null);
     onChange({ mac: "", ...settings, ...fields });
   };
-  const macInvalid = !!settings && settings.mac.trim() !== "" && !isMacAddress(settings.mac);
+  const blocked = wakeBlockedOn(usePlatform());
+  const onConnectBlocked = blocked || viaJumpHosts;
+  const invalid = {
+    mac: !!settings && settings.mac.trim() !== "" && !isMacAddress(settings.mac),
+    broadcast: !!settings?.broadcast?.trim() && !isIpv4(settings.broadcast),
+  };
   const ready = settings ? normalizeWakeOnLan(settings) : undefined;
 
   const send = async () => {
@@ -46,12 +53,13 @@ export default function WakeOnLanPanel({ settings, onChange, onBack }: {
         style={formInputStyle}
         value={settings?.[key] ?? ""}
         placeholder={placeholder}
-        aria-invalid={key === "mac" && macInvalid}
+        aria-invalid={invalid[key]}
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
         onChange={(e) => patch({ [key]: e.target.value })}
       />
+      {invalid[key] && <p role="alert" className="mt-1 text-xs text-(--t-status-error)">{t(`connections.wakeOnLan.${key}Invalid`)}</p>}
     </div>
   );
 
@@ -63,10 +71,10 @@ export default function WakeOnLanPanel({ settings, onChange, onBack }: {
           <Toggle checked={!!settings} onChange={(on) => { setSent(null); onChange(on ? lastOn.current : undefined); }} />
         </SettingRow>
         <FormHint>{t("connections.wakeOnLan.hint")}</FormHint>
+        {blocked && <FormHint>{t("connections.wakeOnLan.iosNote")}</FormHint>}
         {settings && (
           <div className="flex flex-col gap-2.5 pt-1">
             {field("mac", "00:1a:2b:3c:4d:5e")}
-            {macInvalid && <p role="alert" className="text-xs text-(--t-status-error)">{t("connections.wakeOnLan.macInvalid")}</p>}
             <div className="flex gap-2.5">
               <div className="flex-1 min-w-0">{field("broadcast", "255.255.255.255")}</div>
               <div className="w-20 shrink-0">
@@ -86,8 +94,12 @@ export default function WakeOnLanPanel({ settings, onChange, onBack }: {
                 />
               </div>
             </div>
-            <SettingRow icon="lucide:plug-zap" label={t("connections.wakeOnLan.onConnect")}>
-              <Toggle checked={!!settings.on_connect} onChange={(on) => patch({ on_connect: on })} />
+            <SettingRow
+              icon="lucide:plug-zap"
+              label={t("connections.wakeOnLan.onConnect")}
+              note={viaJumpHosts && !blocked ? t("connections.wakeOnLan.jumpHostsNote") : undefined}
+            >
+              <Toggle checked={!!settings.on_connect} disabled={onConnectBlocked} onChange={(on) => patch({ on_connect: on })} />
             </SettingRow>
             {settings.on_connect && (
               <SettingRow icon="lucide:hourglass" label={t("connections.wakeOnLan.wait")} note={t("connections.wakeOnLan.waitNote", { max: MAX_WAKE_WAIT_SECS })}>
@@ -99,6 +111,7 @@ export default function WakeOnLanPanel({ settings, onChange, onBack }: {
                   style={formInputStyle}
                   value={settings.wait_secs ? String(settings.wait_secs) : ""}
                   placeholder="0"
+                  disabled={onConnectBlocked}
                   onChange={(e) => patch({ wait_secs: Math.min(Number(digits(e.target.value)) || 0, MAX_WAKE_WAIT_SECS) || undefined })}
                 />
               </SettingRow>
@@ -106,7 +119,7 @@ export default function WakeOnLanPanel({ settings, onChange, onBack }: {
             <div className="flex items-center gap-3 pt-1">
               <button
                 type="button"
-                disabled={!ready || sent === "sending"}
+                disabled={!ready || sent === "sending" || blocked}
                 onClick={() => void send()}
                 className="px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-40"
                 style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}

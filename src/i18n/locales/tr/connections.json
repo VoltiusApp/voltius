@@ -275,7 +275,10 @@
       "wait": "Uyandırdıktan sonra bekle",
       "waitNote": "Saniye, en fazla {{max}}",
       "sendNow": "Şimdi gönder",
-      "sent": "Paket gönderildi"
+      "sent": "Paket gönderildi",
+      "broadcastInvalid": "192.168.1.255 gibi bir IPv4 adresi girin",
+      "jumpHostsNote": "Atlama sunucularıyla kullanılamaz: paket yalnızca bu cihazın ağına ulaşır.",
+      "iosNote": "iOS, uygulamaların Wake-on-LAN paketi göndermesine izin vermez. Diğer cihazlarınız bu ayarları kullanmaya devam eder."
     },
     "netbird": {
       "title": "NetBird SSH",

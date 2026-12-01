@@ -8,6 +8,9 @@ use tokio::net::UdpSocket;
 /// The port most network cards listen on; 7 is the other common one.
 pub const DEFAULT_PORT: u16 = 9;
 
+/// UDP drops datagrams silently, so the packet goes out more than once.
+const SENDS: usize = 3;
+
 /// Reads a MAC address written `aa:bb:cc:dd:ee:ff`, `aa-bb-cc-dd-ee-ff`,
 /// `aabb.ccdd.eeff` or `aabbccddeeff`, in either case.
 pub fn parse_mac(text: &str) -> Result<[u8; 6], String> {
@@ -64,10 +67,12 @@ pub async fn wake(mac: &str, broadcast: Option<&str>, port: Option<u16>) -> Resu
     socket
         .set_broadcast(true)
         .map_err(|e| format!("Wake-on-LAN: {e}"))?;
-    socket
-        .send_to(&packet, to)
-        .await
-        .map_err(|e| format!("Wake-on-LAN packet to {to} failed: {e}"))?;
+    for _ in 0..SENDS {
+        socket
+            .send_to(&packet, to)
+            .await
+            .map_err(|e| format!("Wake-on-LAN packet to {to} failed: {e}"))?;
+    }
     Ok(())
 }
 
@@ -141,10 +146,13 @@ mod tests {
             .await
             .unwrap();
         let mut buf = [0u8; 200];
-        let n = tokio::time::timeout(std::time::Duration::from_secs(2), listener.recv(&mut buf))
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(&buf[..n], &magic_packet(MAC)[..]);
+        for _ in 0..SENDS {
+            let n =
+                tokio::time::timeout(std::time::Duration::from_secs(2), listener.recv(&mut buf))
+                    .await
+                    .unwrap()
+                    .unwrap();
+            assert_eq!(&buf[..n], &magic_packet(MAC)[..]);
+        }
     }
 }

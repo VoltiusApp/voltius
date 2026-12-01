@@ -275,7 +275,10 @@
       "wait": "Esperar após acordar",
       "waitNote": "Segundos, até {{max}}",
       "sendNow": "Enviar agora",
-      "sent": "Pacote enviado"
+      "sent": "Pacote enviado",
+      "broadcastInvalid": "Informe um endereço IPv4 como 192.168.1.255",
+      "jumpHostsNote": "Indisponível com hosts de salto: o pacote só chega à rede deste dispositivo.",
+      "iosNote": "O iOS não permite que apps enviem pacotes Wake-on-LAN. Seus outros dispositivos continuam usando estas configurações."
     },
     "netbird": {
       "title": "NetBird SSH",

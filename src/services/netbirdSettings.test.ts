@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Connection } from "@/types";
-import { migrateLegacyNetbird, netbirdComplete, normalizeFingerprint, normalizeNetbird, NETBIRD_DEFAULTS } from "./netbirdSettings";
+import { completeNetbird, migrateLegacyNetbird, netbirdComplete, normalizeFingerprint, normalizeNetbird, NETBIRD_DEFAULTS } from "./netbirdSettings";
 
 const body = "A".repeat(43);
 const conn = (id: string, over: Partial<Connection> = {}) => ({ id, ...over }) as Connection;
@@ -24,6 +24,12 @@ describe("NetBird settings", () => {
     }
     expect(netbirdComplete({ ...ok, client_id: "" })).toBe(false);
     expect(netbirdComplete({ ...ok, fingerprint: "SHA256:short" })).toBe(false);
+  });
+
+  test("completeNetbird returns the normalized settings only when they are usable", () => {
+    const raw = { ...NETBIRD_DEFAULTS, issuer: " https://id.example ", client_id: " c ", fingerprint: body };
+    expect(completeNetbird(raw)).toEqual(normalizeNetbird(raw));
+    expect(completeNetbird({ ...raw, client_id: "" })).toBeUndefined();
   });
 
   test("settings an earlier build kept in this browser move onto their host once", async () => {

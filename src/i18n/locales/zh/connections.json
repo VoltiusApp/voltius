@@ -275,7 +275,10 @@
       "wait": "唤醒后等待",
       "waitNote": "秒，最多 {{max}}",
       "sendNow": "立即发送",
-      "sent": "数据包已发送"
+      "sent": "数据包已发送",
+      "broadcastInvalid": "请输入 IPv4 地址，例如 192.168.1.255",
+      "jumpHostsNote": "经跳板机连接时不可用：数据包只能到达本设备所在的网络。",
+      "iosNote": "iOS 不允许应用发送网络唤醒数据包。你的其他设备仍会使用这些设置。"
     },
     "netbird": {
       "title": "NetBird SSH",

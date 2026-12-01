@@ -5,9 +5,9 @@ const { invoke } = vi.hoisted(() => ({ invoke: vi.fn(async (..._args: unknown[])
 vi.mock("@/lib/invoke", () => ({ invoke }));
 vi.mock("@/services/ping/probe", () => ({ probeTarget: vi.fn() }));
 const platform = vi.hoisted(() => ({ os: null as string | null }));
-vi.mock("@/utils/platform", () => ({ getPlatformSync: () => platform.os }));
+vi.mock("@/utils/platform", () => ({ getPlatform: async () => platform.os ?? "linux" }));
 
-import { MAX_WAKE_WAIT_SECS, WAKE_POLL_JUMP_MS, WAKE_POLL_MS, isMacAddress, normalizeWakeOnLan, submittedWakeOnLan, wakeBeforeConnect, type Answer } from "./wakeOnLan";
+import { MAX_WAKE_WAIT_SECS, WAKE_POLL_MS, isIpv4, isMacAddress, normalizeWakeOnLan, wakeBeforeConnect, type Answer } from "./wakeOnLan";
 
 const MAC = "00:1a:2b:3c:4d:5e";
 
@@ -29,25 +29,24 @@ describe("isMacAddress", () => {
   });
 });
 
+describe("isIpv4", () => {
+  it.each(["192.168.1.255", " 10.0.0.255 ", "255.255.255.255", "0.0.0.0"])("reads %s", (ip) => {
+    expect(isIpv4(ip)).toBe(true);
+  });
+  it.each(["", "nas.local", "256.1.1.1", "192.168.1", "ff02::1", "1.2.3.4.5", "01.2.3.4"])("refuses %j", (ip) => {
+    expect(isIpv4(ip)).toBe(false);
+  });
+});
+
 describe("normalizeWakeOnLan", () => {
+  it("is unfinished while the broadcast address isn't an IPv4 address", () => {
+    expect(normalizeWakeOnLan({ mac: MAC, broadcast: "nas.local" })).toBeUndefined();
+  });
+
   it("keeps only what differs from the defaults and caps the wait", () => {
     expect(normalizeWakeOnLan({ mac: ` ${MAC} `, broadcast: " ", port: 9, on_connect: false, wait_secs: 0 })).toEqual({ mac: MAC });
     expect(normalizeWakeOnLan({ mac: "001a2b3c4d5e", broadcast: "192.168.1.255", port: 7, on_connect: true, wait_secs: 999 }))
       .toEqual({ mac: "001a2b3c4d5e", broadcast: "192.168.1.255", port: 7, on_connect: true, wait_secs: MAX_WAKE_WAIT_SECS });
-  });
-});
-
-describe("submittedWakeOnLan", () => {
-  const saved = { mac: MAC, on_connect: true };
-  it("saves a complete edit", () => {
-    expect(submittedWakeOnLan({ mac: "001a2b3c4d5f", on_connect: true }, saved)).toEqual({ mac: "001a2b3c4d5f", on_connect: true });
-  });
-  it("keeps the saved setting while the MAC is still being typed", () => {
-    expect(submittedWakeOnLan({ mac: "00:1a" }, saved)).toBe(saved);
-    expect(submittedWakeOnLan({ mac: "00:1a" }, undefined)).toBeUndefined();
-  });
-  it("clears it once turned off", () => {
-    expect(submittedWakeOnLan(undefined, saved)).toBeUndefined();
   });
 });
 
@@ -84,10 +83,18 @@ describe("wakeBeforeConnect", () => {
     expect(c.sleep.mock.calls.every(([ms]) => ms <= WAKE_POLL_MS)).toBe(true);
   });
 
-  it("asks less often through jump hosts", async () => {
-    const c = clock(0, ["down", "up"]);
+  it("leaves a host behind jump hosts alone: the packet can't reach its network", async () => {
+    const c = clock(0, ["down"]);
     await wakeBeforeConnect(host(wol, { jump_hosts: [{ id: "j", host: "b", port: 22, username: "u", connection_id: "c2" } as never] }), c);
-    expect(c.sleep).toHaveBeenCalledWith(WAKE_POLL_JUMP_MS);
+    expect(c.answers).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("skips a host whose broadcast address isn't IPv4", async () => {
+    const c = clock(0, ["down"]);
+    await wakeBeforeConnect(host({ ...wol, broadcast: "nas.local" }), c);
+    expect(c.answers).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it("a host the probe can't read (port knocking, a timeout) gets the packet without a wait", async () => {

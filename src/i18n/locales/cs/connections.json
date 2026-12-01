@@ -275,7 +275,10 @@
       "wait": "Čekat po probuzení",
       "waitNote": "Sekundy, nejvýše {{max}}",
       "sendNow": "Odeslat nyní",
-      "sent": "Paket odeslán"
+      "sent": "Paket odeslán",
+      "broadcastInvalid": "Zadejte adresu IPv4, například 192.168.1.255",
+      "jumpHostsNote": "Přes jump hosty nelze: paket dorazí jen do sítě tohoto zařízení.",
+      "iosNote": "iOS aplikacím nedovoluje odesílat pakety Wake-on-LAN. Vaše ostatní zařízení tato nastavení dál používají."
     },
     "netbird": {
       "title": "NetBird SSH",
