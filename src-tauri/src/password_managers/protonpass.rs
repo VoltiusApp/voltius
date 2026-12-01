@@ -404,7 +404,9 @@ mod tests {
 
     #[test]
     fn only_a_refused_show_secrets_falls_back() {
-        assert!(secrets_refused("--show-secrets is not allowed for agent sessions"));
+        assert!(secrets_refused(
+            "--show-secrets is not allowed for agent sessions"
+        ));
         assert!(!secrets_refused("pass-cli did not answer within 60 s"));
         assert!(!secrets_refused("Session locked"));
     }
