@@ -4,15 +4,16 @@ import { useTranslation } from "react-i18next";
 import { inPolicyRange, usePolicyLock, usePolicyRange, usePolicyRefresh, type PolicyRange } from "@/stores/policyStore";
 import { installLocked } from "@/stores/pluginRegistryStore";
 
-export function ManagedNote({ className = "", teams, icon = "lucide:building-2", children }: {
+export function ManagedNote({ className = "", tone = "text-(--t-text-dim)", teams, icon = "lucide:building-2", children }: {
   className?: string;
+  tone?: string;
   teams?: string[];
   icon?: string;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
-    <span className={`inline-flex items-center gap-1 text-xs text-(--t-text-dim) ${className}`}>
+    <span className={`inline-flex items-center gap-1 text-xs ${tone} ${className}`}>
       <Icon icon={icon} width={12} height={12} className="shrink-0" />
       {children ?? (teams?.length ? t("common.policy.managedByTeam", { team: teams[0] }) : t("common.policy.managed"))}
     </span>

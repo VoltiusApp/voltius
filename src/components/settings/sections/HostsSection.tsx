@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setSshHandler, sshHandlerState, type SshHandlerState } from "@/services/hostLinks";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { Toggle } from "@/components/shared/Toggle";
+import { ManagedNote } from "@/components/shared/ManagedNote";
 import { useTranslation } from "react-i18next";
 import { MIN_ACTIVE_POLL_INTERVAL_MS, MIN_POLL_INTERVAL_MS, useHostPingStore } from "@/stores/hostPingStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
@@ -28,7 +29,7 @@ function SshLinkHandlerRow() {
   const { t } = useTranslation();
   const platform = usePlatform();
   const desktop = platform !== null && !isMobilePlatform(platform);
-  const [state, setState] = useState<SshHandlerState | null>(null);
+  const [state, setState] = useState<SshHandlerState | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const refresh = useCallback(() => {
     sshHandlerState().then((s) => setState(s ?? null)).catch(() => setState({ registered: false, overridden: false, unsupported: null }));
@@ -44,18 +45,20 @@ function SshLinkHandlerRow() {
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   };
   const note = error
-    ? <span className="text-xs text-(--t-status-error)">{error}</span>
-    : state.unsupported ? <span className="text-xs text-(--t-text-muted)">{t(`settings.hosts.sshLinks.unsupported.${state.unsupported}`)}</span>
-    : state.overridden ? <span className="text-xs text-amber-400">{t("settings.hosts.sshLinks.overridden")}</span> : undefined;
+    ? <ManagedNote icon="lucide:circle-alert" tone="text-(--t-status-error)">{error}</ManagedNote>
+    : state?.unsupported ? <ManagedNote icon="lucide:info">{t(`settings.hosts.sshLinks.unsupported.${state.unsupported}`)}</ManagedNote>
+    : state?.overridden ? <ManagedNote icon="lucide:triangle-alert" tone="text-(--t-status-warning)">{t("settings.hosts.sshLinks.overridden")}</ManagedNote>
+    : undefined;
+  const toggle = <Toggle checked={!!state?.registered} onChange={change} disabled={!state || !!state.unsupported} aria-label={t("settings.hosts.sshLinks.toggle")} />;
   return (
     <SettingsGroup title={t("settings.hosts.sshLinks.title")}>
       <SettingRow
         title={t("settings.hosts.sshLinks.toggle")}
         desc={t("settings.hosts.sshLinks.desc")}
         note={note}
-        dimmed={!!state.unsupported}
+        dimmed={!!state?.unsupported}
       >
-        <Toggle checked={state.registered} onChange={change} disabled={!!state.unsupported} />
+        {state ? toggle : <span className="invisible">{toggle}</span>}
       </SettingRow>
     </SettingsGroup>
   );

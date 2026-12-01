@@ -111,6 +111,7 @@ export function SettingRow({ title, desc, dirty, onReset, dimmed, truncateDesc, 
             {desc}
           </div>
         )}
+        {note && <div className="mt-1">{note}</div>}
       </div>
       <div className="flex flex-col items-end gap-1.5 shrink-0">
         <div className="flex items-center gap-2">
@@ -119,7 +120,6 @@ export function SettingRow({ title, desc, dirty, onReset, dimmed, truncateDesc, 
           {dirty && !managed.locked && <DirtyDot />}
           <RowControl managed={managed}>{children}</RowControl>
         </div>
-        {note}
       </div>
     </div>
   );
