@@ -12,7 +12,14 @@ use chrono::Utc;
 impl_vault_object!(SshKey, "Key");
 
 /// The fields whose edits are stamped and synced.
-const CLOCK_FIELDS: &[&str] = &["name", "key_type", "tags", "folder_id", "vault_id"];
+const CLOCK_FIELDS: &[&str] = &[
+    "name",
+    "key_type",
+    "certificate",
+    "tags",
+    "folder_id",
+    "vault_id",
+];
 
 vault_object_commands!(
     SshKey,
@@ -33,6 +40,7 @@ fn build_key(id: String, data: SshKeyFormData, now: &str, created_at: Option<Str
         id,
         name: data.name,
         key_type: data.key_type,
+        certificate: data.certificate,
         tags: data.tags,
         created_at: created_at.unwrap_or_else(|| now.to_string()),
         folder_id: data.folder_id,
@@ -52,7 +60,16 @@ pub fn key_update(id: String, data: SshKeyFormData) -> Result<SshKey, AppError> 
     let effective = retarget_vault(key, &data.vault_id, &now);
     check_vault_write(std::slice::from_ref(&effective))?;
 
-    merge_fields!(key, data, &now, name, key_type, tags, folder_id);
+    merge_fields!(
+        key,
+        data,
+        &now,
+        name,
+        key_type,
+        certificate,
+        tags,
+        folder_id
+    );
     key.vault_id = effective;
     key.pinned = data.pinned;
     finish_update(key, &now);
@@ -69,6 +86,7 @@ mod tests {
         SshKeyFormData {
             name: Some("deploy".into()),
             key_type: Some("ed25519".into()),
+            certificate: Some("ssh-ed25519-cert-v01@openssh.com AAAA ca".into()),
             tags: vec!["a".into()],
             folder_id: Some("folder-1".into()),
             vault_id: None,
@@ -80,7 +98,14 @@ mod tests {
         build_key,
         form,
         "k-1",
-        ["folder_id", "key_type", "name", "tags", "vault_id"],
+        [
+            "certificate",
+            "folder_id",
+            "key_type",
+            "name",
+            "tags",
+            "vault_id"
+        ],
         extra = |built| {
             assert!(built.pinned);
         },

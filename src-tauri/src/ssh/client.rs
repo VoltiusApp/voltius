@@ -519,16 +519,50 @@ fn answer_prompts(
         .collect()
 }
 
+/// Splits key material into the private key and the OpenSSH certificate the
+/// keychain appends after it (`ssh-ed25519-cert-v01@openssh.com AAAA…`), if any.
+pub(crate) fn split_certificate(material: &str) -> (&str, Option<&str>) {
+    let found = material.match_indices('\n').find_map(|(at, _)| {
+        let line = material[at + 1..].trim_start();
+        line.split_whitespace()
+            .next()
+            .is_some_and(|algo| algo.ends_with("-cert-v01@openssh.com"))
+            .then_some(at)
+    });
+    match found {
+        Some(at) => (&material[..at], Some(material[at + 1..].trim())),
+        None => (material, None),
+    }
+}
+
+/// The certificate when it certifies this very key; a stale or foreign one is skipped.
+fn certificate_for(text: &str, key: &russh::keys::PrivateKey) -> Option<russh::keys::Certificate> {
+    let cert = russh::keys::Certificate::from_openssh(text).ok()?;
+    (cert.public_key() == key.public_key().key_data()).then_some(cert)
+}
+
 async fn authenticate_key<H: client::Handler>(
     handle: &mut client::Handle<H>,
     username: &str,
     key_str: &str,
     passphrase: Option<&str>,
 ) -> Result<AuthResult, AppError> {
+    let (key_str, certificate) = split_certificate(key_str);
     let key_pair = Arc::new(
         russh::keys::decode_secret_key(key_str, passphrase)
             .map_err(|e| format!("Invalid private key: {}", e))?,
     );
+    // A server that trusts the CA takes the certificate; one that only knows the
+    // key in authorized_keys still takes the key on its own below.
+    if let Some(cert) = certificate.and_then(|text| certificate_for(text, &key_pair)) {
+        let res = handle
+            .authenticate_openssh_cert(username, Arc::clone(&key_pair), cert)
+            .await
+            .map_err(auth_err)?;
+        if res.success() {
+            return Ok(res);
+        }
+    }
     let is_rsa = matches!(key_pair.algorithm(), russh::keys::Algorithm::Rsa { .. });
 
     // Only RSA has a choice of signature hash. Ask the server which it accepts
@@ -1639,6 +1673,52 @@ mod tests {
         platform_from_sshid, Arc, HopError, HopRoute, PersistentSession, SshClient, AUTH_TIMEOUT,
         KBD_INT_REJECTED, KEY_REJECTED, PASSWORD_EXPIRED, PASSWORD_REJECTED,
     };
+
+    fn ed25519(seed: u8) -> russh::keys::PrivateKey {
+        russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into()
+    }
+
+    /// An OpenSSH user certificate for `key`, signed by `ca`.
+    fn certificate(key: &russh::keys::PrivateKey, ca: &russh::keys::PrivateKey) -> String {
+        use russh::keys::ssh_key::certificate::{Builder, CertType};
+        let mut builder =
+            Builder::new([0u8; 16], key.public_key().key_data().clone(), 0, u64::MAX).unwrap();
+        builder.cert_type(CertType::User).unwrap();
+        builder.key_id("test").unwrap();
+        builder.valid_principal("deploy").unwrap();
+        builder.sign(ca).unwrap().to_openssh().unwrap()
+    }
+
+    #[test]
+    fn a_certificate_after_its_key_is_split_off() {
+        let key = ed25519(1);
+        let pem = key
+            .to_openssh(russh::keys::ssh_key::LineEnding::LF)
+            .unwrap()
+            .to_string();
+        let cert = certificate(&key, &ed25519(9));
+        let material = format!(
+            "{}
+{cert}
+",
+            pem.trim_end()
+        );
+        let (private, found) = super::split_certificate(&material);
+        assert_eq!(private, pem.trim_end());
+        assert_eq!(found, Some(cert.as_str()));
+        assert_eq!(super::split_certificate(&pem), (pem.as_str(), None));
+        assert!(russh::keys::decode_secret_key(private, None).is_ok());
+    }
+
+    #[test]
+    fn only_a_certificate_for_this_very_key_is_used() {
+        let key = ed25519(1);
+        let ca = ed25519(9);
+        assert!(super::certificate_for(&certificate(&key, &ca), &key).is_some());
+        let other = ed25519(2);
+        assert!(super::certificate_for(&certificate(&other, &ca), &key).is_none());
+        assert!(super::certificate_for("not a certificate", &key).is_none());
+    }
 
     #[test]
     fn a_host_without_a_multiplexer_is_not_a_gone_session() {

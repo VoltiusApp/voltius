@@ -98,6 +98,9 @@
       "invalidKey": "Clé invalide",
       "invalidPublicKey": "Ce n'est pas une clé publique SSH — format attendu : « ssh-ed25519 AAAA… commentaire » sur une seule ligne. Elle ne sera pas enregistrée et ne peut pas être ajoutée à un hôte.",
       "keyPassphrasePlaceholder": "Phrase secrète de la clé",
+      "certificate": "Certificat",
+      "certificateHint": "Le fichier -cert.pub de la clé fourni par votre CA. Les serveurs qui font confiance à la CA l'acceptent ; les autres acceptent toujours la clé seule.",
+      "certificateInvalid": "Ce n'est pas un certificat OpenSSH (il commence par exemple par ssh-ed25519-cert-v01@openssh.com).",
       "incompleteKey": "Clé incomplète",
       "unrecognizedKey": "Format de clé non reconnu"
     },

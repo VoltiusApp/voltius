@@ -98,6 +98,9 @@
       "invalidKey": "Chave inválida",
       "invalidPublicKey": "Não é uma chave pública SSH — esperado \"ssh-ed25519 AAAA… comentário\" em uma linha. Não será salva e não pode ser adicionada a um host.",
       "keyPassphrasePlaceholder": "Frase de acesso da chave",
+      "certificate": "Certificado",
+      "certificateHint": "O -cert.pub da chave emitido pela sua CA. Servidores que confiam na CA o aceitam; os outros continuam aceitando a própria chave.",
+      "certificateInvalid": "Isto não é um certificado OpenSSH (ele começa com algo como ssh-ed25519-cert-v01@openssh.com).",
       "incompleteKey": "Chave incompleta",
       "unrecognizedKey": "Formato de chave não reconhecido"
     },

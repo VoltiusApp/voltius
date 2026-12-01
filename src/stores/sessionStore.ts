@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { keyCertificate } from "@/services/keyCertificate";
 import i18n from "@/i18n";
 import type { Connection, ConnectionFormData, ContainerTarget, NetbirdChallenge, NetbirdSettings, TailscaleAuth, ConnectRetryOverride, IdentitySaveAs, TerminalSession, SerialConnectParams, SerialLine } from "@/types";
 import { sshConnect, sshDisconnect, sshDisconnectForReconnect, sshDetectDistro, sshSendInput } from "@/services/ssh";
@@ -9,7 +10,7 @@ import { resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } f
 import { localConnect, localDisconnect, policyShell } from "@/services/local";
 import { serialConnect, serialDisconnect, serialSetLine } from "@/services/serial";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
-import { identityCredentials, type ResolvedCredentials } from "@/services/credentialLogic";
+import { identityCredentials, type ResolvedCredentials, keyMaterial } from "@/services/credentialLogic";
 import { connectionAuditMetadata } from "@/services/connectionAuditMetadata";
 import { resolveFirstHop, type HopRoute } from "@/services/proxy";
 import { setEphemeralCredentials, clearEphemeralCredentials } from "@/services/ephemeralCredentials";
@@ -547,11 +548,11 @@ async function resolveOverrideAuth(connection: Connection, override: ConnectRetr
 
   if (override.identityId) {
     const identity = findLoadedIdentity(override.identityId);
-    if (identity) return identityCredentials(identity, tolerant);
+    if (identity) return identityCredentials(identity, tolerant, keyCertificate);
   } else if (override.keyId) {
     return {
       username,
-      privateKey: (await tolerant(`key:${override.keyId}:private`)) ?? undefined,
+      privateKey: await keyMaterial(override.keyId, tolerant, keyCertificate),
       passphrase: (await tolerant(`key:${override.keyId}:passphrase`)) ?? undefined,
       keyId: override.keyId,
     };

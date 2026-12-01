@@ -90,6 +90,9 @@
       "invalidKey": "Invalid key",
       "invalidPublicKey": "Not an SSH public key — expected \"ssh-ed25519 AAAA… comment\" on one line. It will not save, and cannot be added to a host.",
       "keyPassphrasePlaceholder": "Key passphrase",
+      "certificate": "Certificate",
+      "certificateHint": "The key's -cert.pub from your CA. Servers that trust the CA accept it; others still take the key itself.",
+      "certificateInvalid": "This isn't an OpenSSH certificate (it starts with something like ssh-ed25519-cert-v01@openssh.com).",
       "incompleteKey": "Incomplete key",
       "unrecognizedKey": "Unrecognized key format"
     },

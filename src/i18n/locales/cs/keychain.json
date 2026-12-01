@@ -106,6 +106,9 @@
       "invalidKey": "Neplatný klíč",
       "invalidPublicKey": "Nejde o veřejný SSH klíč — očekává se „ssh-ed25519 AAAA… komentář“ na jednom řádku. Nepůjde uložit ani přidat k hostu.",
       "keyPassphrasePlaceholder": "Heslo ke klíči",
+      "certificate": "Certifikát",
+      "certificateHint": "Soubor -cert.pub klíče od vaší CA. Servery, které CA důvěřují, ho přijmou; ostatní dál přijímají samotný klíč.",
+      "certificateInvalid": "Toto není certifikát OpenSSH (začíná například ssh-ed25519-cert-v01@openssh.com).",
       "incompleteKey": "Neúplný klíč",
       "unrecognizedKey": "Nerozpoznaný formát klíče"
     },
