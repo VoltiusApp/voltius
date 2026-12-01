@@ -132,9 +132,13 @@ fn new_entry(host: &str, port: u16, fingerprint: String, vault_id: &str) -> Know
         created_at: now.clone(),
         updated_at: now,
         deleted_at: None,
+        retired: false,
         clocks: HashMap::new(),
     }
 }
+
+/// The most keys UpdateHostKeys lets one host:port hold.
+pub const MAX_LIVE_HOST_KEYS: usize = 16;
 
 fn live_for(e: &KnownHost, host: &str, port: u16) -> bool {
     e.deleted_at.is_none() && e.host == host && e.port == port
@@ -144,6 +148,22 @@ fn holds(entries: &[KnownHost], host: &str, port: u16, fingerprint: &str) -> boo
     entries
         .iter()
         .any(|e| live_for(e, host, port) && e.fingerprint == fingerprint)
+}
+
+/// Trusted for host:port, or deleted there by the user: UpdateHostKeys never adds it.
+fn settled(entries: &[KnownHost], host: &str, port: u16, fingerprint: &str) -> bool {
+    entries.iter().any(|e| {
+        e.host == host
+            && e.port == port
+            && e.fingerprint == fingerprint
+            && (e.deleted_at.is_none() || !e.retired)
+    })
+}
+
+fn soft_delete(e: &mut KnownHost, now: &str, retired: bool) {
+    e.deleted_at = Some(now.to_string());
+    e.updated_at = now.to_string();
+    e.retired = retired;
 }
 
 pub struct KnownHostsStore {
@@ -237,18 +257,19 @@ impl KnownHostsStore {
     }
 
     /// Ok when `fingerprint` is trusted for host:port; a first sight is pinned silently.
+    /// `Ok(true)` only when it was already trusted before this call.
     pub async fn verify_or_prompt(
         &self,
         host: &str,
         port: u16,
         fingerprint: String,
         prompt: Option<&ConflictPrompt>,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         match self.check(host, port, &fingerprint).await {
-            HostKeyStatus::Known => Ok(()),
+            HostKeyStatus::Known => Ok(true),
             HostKeyStatus::Unknown => {
                 self.add_new(host, port, fingerprint, "personal").await;
-                Ok(())
+                Ok(false)
             }
             HostKeyStatus::Changed { stored } => {
                 let Some(prompt) = prompt else {
@@ -267,11 +288,11 @@ impl KnownHostsStore {
                 match rx.await {
                     Ok(ConflictAction::AddNew) => {
                         self.add_new(host, port, fingerprint, "personal").await;
-                        Ok(())
+                        Ok(false)
                     }
                     Ok(ConflictAction::Replace) => {
                         self.replace_all(host, port, fingerprint, "personal").await;
-                        Ok(())
+                        Ok(false)
                     }
                     _ => Err(ABORTED_BY_USER.into()),
                 }
@@ -300,63 +321,70 @@ impl KnownHostsStore {
         holds(&self.entries.lock().await, host, port, fingerprint)
     }
 
-    /// Of `fingerprints`, the ones neither trusted for host:port nor deleted there
-    /// by the user: UpdateHostKeys never brings back a key that was removed.
+    /// Of `fingerprints`, the ones UpdateHostKeys may still learn for host:port.
     pub async fn unlearned(&self, host: &str, port: u16, fingerprints: &[String]) -> Vec<String> {
         let entries = self.entries.lock().await;
         fingerprints
             .iter()
-            .filter(|fp| {
-                !entries
-                    .iter()
-                    .any(|e| e.host == host && e.port == port && &e.fingerprint == *fp)
-            })
+            .filter(|fp| !settled(&entries, host, port, fp))
             .cloned()
             .collect()
     }
 
-    /// Adds proven `fingerprints` for host:port in one write, only while the
-    /// session's key is still trusted there (another tab may have replaced it
-    /// meanwhile), skipping known and deleted ones. Returns how many were added.
-    pub async fn add_proven(
+    /// OpenSSH's UpdateHostKeys for host:port, in one write: retires the live keys the
+    /// server no longer `announced` and adds the `proven` ones. Returns (added, retired).
+    pub async fn update_host_keys(
         &self,
         host: &str,
         port: u16,
         session_fingerprint: &str,
-        fingerprints: &[String],
-    ) -> usize {
+        announced: &[String],
+        proven: &[String],
+    ) -> (usize, usize) {
         let mut entries = self.entries.lock().await;
-        if !holds(&entries, host, port, session_fingerprint) {
-            return 0;
-        }
-        let vault_id = entries
+        // Another tab may have replaced the session's key meanwhile.
+        let Some(vault_id) = entries
             .iter()
             .find(|e| live_for(e, host, port) && e.fingerprint == session_fingerprint)
             .map(|e| e.vault_id.clone())
-            .unwrap_or_else(|| "personal".into());
+        else {
+            return (0, 0);
+        };
+        if !announced.iter().any(|fp| fp == session_fingerprint) {
+            return (0, 0);
+        }
+        let now = Utc::now().to_rfc3339();
+        let mut retired = 0;
+        // TLS pins share this store; only SSH key fingerprints are the server's to retire.
+        for e in entries.iter_mut().filter(|e| {
+            live_for(e, host, port)
+                && e.fingerprint.starts_with("SHA256:")
+                && !announced.contains(&e.fingerprint)
+        }) {
+            soft_delete(e, &now, true);
+            retired += 1;
+        }
         let mut added = 0;
-        for fp in fingerprints {
-            let seen = entries
-                .iter()
-                .any(|e| e.host == host && e.port == port && &e.fingerprint == fp);
-            if !seen {
+        for fp in proven {
+            let live = entries.iter().filter(|e| live_for(e, host, port)).count();
+            if live >= MAX_LIVE_HOST_KEYS {
+                break;
+            }
+            if !settled(&entries, host, port, fp) {
                 entries.push(new_entry(host, port, fp.clone(), &vault_id));
                 added += 1;
             }
         }
-        if added > 0 {
+        if added + retired > 0 {
             save_known_hosts(&entries).ok();
         }
-        added
+        (added, retired)
     }
 
     /// Adds `fingerprint` for host:port unless a live entry already holds it.
     pub async fn add_once(&self, host: &str, port: u16, fingerprint: &str) {
         let mut entries = self.entries.lock().await;
-        if entries
-            .iter()
-            .any(|e| live_for(e, host, port) && e.fingerprint == fingerprint)
-        {
+        if holds(&entries, host, port, fingerprint) {
             return;
         }
         entries.push(new_entry(host, port, fingerprint.to_string(), "personal"));
@@ -374,11 +402,8 @@ impl KnownHostsStore {
         let now = Utc::now().to_rfc3339();
         {
             let mut entries = self.entries.lock().await;
-            for e in entries.iter_mut() {
-                if live_for(e, host, port) {
-                    e.deleted_at = Some(now.clone());
-                    e.updated_at = now.clone();
-                }
+            for e in entries.iter_mut().filter(|e| live_for(e, host, port)) {
+                soft_delete(e, &now, true);
             }
             save_known_hosts(&entries).ok();
         }
@@ -425,8 +450,7 @@ impl KnownHostsStore {
         let now = Utc::now().to_rfc3339();
         let mut entries = self.entries.lock().await;
         if let Some(e) = entries.iter_mut().find(|e| e.id == id) {
-            e.deleted_at = Some(now.clone());
-            e.updated_at = now;
+            soft_delete(e, &now, false);
         }
         save_known_hosts(&entries).ok();
     }
@@ -485,6 +509,7 @@ impl KnownHostsStore {
             created_at: now.clone(),
             updated_at: now,
             deleted_at: None,
+            retired: false,
             clocks: HashMap::new(),
             ..source
         };
@@ -516,23 +541,112 @@ mod trust_tests {
             "SHA256:session".to_string(),
         ];
 
-        // The user's deletion stands; only the never-seen key is a candidate.
         assert_eq!(store.unlearned("h", 22, &want).await, ["SHA256:new"]);
-        assert_eq!(store.add_proven("h", 22, "SHA256:session", &want).await, 1);
+        assert_eq!(
+            store
+                .update_host_keys("h", 22, "SHA256:session", &want, &want)
+                .await,
+            (1, 0)
+        );
         assert!(store.is_known("h", 22, "SHA256:new").await);
         assert!(!store.is_known("h", 22, "SHA256:old").await);
 
-        // Once the session's key is gone (replaced in another tab), nothing is learned.
         store
             .replace_all("h", 22, "SHA256:other".into(), "personal")
             .await;
+        let late = ["SHA256:session".to_string(), "SHA256:late".to_string()];
         assert_eq!(
             store
-                .add_proven("h", 22, "SHA256:session", &["SHA256:late".into()])
+                .update_host_keys("h", 22, "SHA256:session", &late, &late)
                 .await,
-            0
+            (0, 0)
         );
         assert!(!store.is_known("h", 22, "SHA256:late").await);
+    }
+
+    #[tokio::test]
+    async fn keys_the_server_stops_announcing_are_retired_and_may_be_learned_again() {
+        let store = KnownHostsStore::pinned(&[
+            ("h", 22, "SHA256:session"),
+            ("h", 22, "SHA256:retired"),
+            ("h", 22, "tls-sha256:pin"),
+            ("h", 2222, "SHA256:other-port"),
+        ]);
+        let announced = ["SHA256:session".to_string(), "SHA256:new".to_string()];
+        assert_eq!(
+            store
+                .update_host_keys("h", 22, "SHA256:session", &announced, &announced[1..])
+                .await,
+            (1, 1)
+        );
+        assert_eq!(
+            store.fingerprints_for("h", 22).await,
+            ["SHA256:session", "tls-sha256:pin", "SHA256:new"]
+        );
+        assert!(store.is_known("h", 2222, "SHA256:other-port").await);
+
+        let back = [
+            "SHA256:session".to_string(),
+            "SHA256:new".to_string(),
+            "SHA256:retired".to_string(),
+        ];
+        assert_eq!(store.unlearned("h", 22, &back).await, ["SHA256:retired"]);
+        assert_eq!(
+            store
+                .update_host_keys("h", 22, "SHA256:session", &back, &back[2..])
+                .await,
+            (1, 0)
+        );
+        assert!(store.is_known("h", 22, "SHA256:retired").await);
+    }
+
+    #[tokio::test]
+    async fn an_announcement_without_the_session_key_changes_nothing() {
+        let store =
+            KnownHostsStore::pinned(&[("h", 22, "SHA256:session"), ("h", 22, "SHA256:old")]);
+        let announced = ["SHA256:new".to_string()];
+        assert_eq!(
+            store
+                .update_host_keys("h", 22, "SHA256:session", &announced, &announced)
+                .await,
+            (0, 0)
+        );
+        assert_eq!(
+            store.fingerprints_for("h", 22).await,
+            ["SHA256:session", "SHA256:old"]
+        );
+    }
+
+    #[tokio::test]
+    async fn keys_replaced_in_a_conflict_may_be_learned_again() {
+        let store = KnownHostsStore::pinned(&[("h", 22, "SHA256:prior")]);
+        store
+            .replace_all("h", 22, "SHA256:session".into(), "personal")
+            .await;
+        let back = ["SHA256:session".to_string(), "SHA256:prior".to_string()];
+        assert_eq!(store.unlearned("h", 22, &back).await, ["SHA256:prior"]);
+    }
+
+    #[tokio::test]
+    async fn learning_stops_at_the_cap_of_live_keys_per_host() {
+        let pinned: Vec<String> = (0..MAX_LIVE_HOST_KEYS)
+            .map(|i| format!("SHA256:k{i}"))
+            .collect();
+        let keys: Vec<(&str, u16, &str)> = pinned
+            .iter()
+            .map(|fp| ("h", 22, fp.as_str()))
+            .collect();
+        let store = KnownHostsStore::pinned(&keys);
+        let mut announced = pinned.clone();
+        announced.push("SHA256:extra".into());
+        let extra = &announced[MAX_LIVE_HOST_KEYS..];
+        assert_eq!(
+            store
+                .update_host_keys("h", 22, "SHA256:k0", &announced, extra)
+                .await,
+            (0, 0)
+        );
+        assert!(!store.is_known("h", 22, "SHA256:extra").await);
     }
 
     #[tokio::test]
@@ -649,10 +763,11 @@ mod verify_tests {
     #[tokio::test]
     async fn an_unknown_fingerprint_is_pinned_without_asking() {
         let store = KnownHostsStore::new();
-        store
+        let known_before = store
             .verify_or_prompt("h", 443, "tls-sha256:aa".into(), None)
             .await
             .unwrap();
+        assert!(!known_before);
         let pinned = store.entries_for("h", 443).await;
         assert_eq!(pinned.len(), 1);
         assert_eq!(pinned[0].fingerprint, "tls-sha256:aa");
@@ -661,10 +776,10 @@ mod verify_tests {
     #[tokio::test]
     async fn a_known_fingerprint_passes() {
         let store = KnownHostsStore::pinned(&[("h", 443, "tls-sha256:aa")]);
-        store
+        assert!(store
             .verify_or_prompt("h", 443, "tls-sha256:aa".into(), None)
             .await
-            .unwrap();
+            .unwrap());
     }
 
     #[tokio::test]
@@ -683,10 +798,11 @@ mod verify_tests {
         let store = KnownHostsStore::pinned(&[("h", 443, "tls-sha256:aa")]);
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let prompt = answering(|| ConflictAction::Replace, Arc::clone(&seen));
-        store
+        let known_before = store
             .verify_or_prompt("h", 443, "tls-sha256:bb".into(), Some(&prompt))
             .await
             .unwrap();
+        assert!(!known_before);
         assert_eq!(store.fingerprints_for("h", 443).await, ["tls-sha256:bb"]);
         assert_eq!(seen.lock().unwrap()[0].new_fingerprint, "tls-sha256:bb");
     }

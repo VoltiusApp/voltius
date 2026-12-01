@@ -665,6 +665,9 @@ pub struct KnownHost {
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
+    /// Deleted by a key replacement rather than by the user, so UpdateHostKeys may learn it again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retired: bool,
     #[serde(default)]
     pub clocks: HashMap<String, String>,
 }
