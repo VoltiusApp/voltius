@@ -54,6 +54,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "Certificate",
+        "expired": "Certificate expired",
+        "notYetValid": "Certificate not yet valid",
+        "unusable": "Certificate unusable"
+      },
       "addedOn": "added {{date}}",
       "passwordBadge": "Password",
       "sshKeysLabel": "SSH Keys",
@@ -90,6 +96,19 @@
       "invalidKey": "Invalid key",
       "invalidPublicKey": "Not an SSH public key — expected \"ssh-ed25519 AAAA… comment\" on one line. It will not save, and cannot be added to a host.",
       "keyPassphrasePlaceholder": "Key passphrase",
+      "certificate": "Certificate",
+      "certificateHint": "The key's -cert.pub from your CA. Servers that trust the CA accept it; others still take the key itself.",
+      "certificateInvalid": "This isn't an OpenSSH certificate (it starts with something like ssh-ed25519-cert-v01@openssh.com).",
+      "certificateStatus": {
+        "otherKey": "This certificate is for a different key, so it won't be used.",
+        "unreadable": "This certificate can't be read.",
+        "expired": "Expired {{date}} — servers will refuse it, so only the key itself is tried",
+        "notYetValid": "Not valid before {{date}}",
+        "validUntil": "Valid until {{date}}",
+        "validForever": "Never expires",
+        "principals": "Principals: {{principals}}",
+        "anyPrincipal": "Any user"
+      },
       "incompleteKey": "Incomplete key",
       "unrecognizedKey": "Unrecognized key format"
     },

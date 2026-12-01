@@ -89,7 +89,10 @@ function keyEntryOf(path: string, files: OpensshFiles | undefined, eid: string, 
   const publicKey = [found?.publicKey, text].map((v) => v?.trim()).find((v) => v && isValidSshPublicKey(v));
   // A probe withholds the text, so a preview of the copy only knows that the key is readable.
   const copyable = text ? looksLikePrivateKey(text) : !!found?.privateReadable;
-  if (copyKeys && copyable) return { path, key: { _eid: eid, name: baseName(path), tags: [], private_key: text ?? "", ...(publicKey && { public_key: publicKey }) } };
+  const certificate = found?.certificate?.trim();
+  if (copyKeys && copyable) {
+    return { path, key: { _eid: eid, name: baseName(path), tags: [], private_key: text ?? "", ...(publicKey && { public_key: publicKey }), ...(certificate && { certificate }) } };
+  }
   // A key file present here with an unknown public half may not be the vault key sharing its name.
   const guessable = !(found?.privateReadable && !publicKey);
   return { path, ref: { _eid: eid, ...(guessable && { name: baseName(path) }), public_key: publicKey ?? "" } };

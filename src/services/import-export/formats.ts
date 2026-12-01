@@ -28,6 +28,8 @@ export interface KeyExport {
   _eid?: string;
   name?: string;
   key_type?: string;
+  /** The key's OpenSSH certificate; public, like key_type. */
+  certificate?: string;
   tags?: string[];
   private_key?: string;
   public_key?: string;

@@ -70,6 +70,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "Сертификат",
+        "expired": "Сертификат истёк",
+        "notYetValid": "Сертификат ещё не действует",
+        "unusable": "Сертификат непригоден"
+      },
       "addedOn": "добавлено {{date}}",
       "passwordBadge": "Пароль",
       "sshKeysLabel": "SSH-ключи",
@@ -106,6 +112,19 @@
       "invalidKey": "Недействительный ключ",
       "invalidPublicKey": "Это не открытый ключ SSH — ожидается «ssh-ed25519 AAAA… комментарий» в одну строку. Он не будет сохранён и не может быть добавлен на хост.",
       "keyPassphrasePlaceholder": "Кодовая фраза ключа",
+      "certificate": "Сертификат",
+      "certificateHint": "Файл -cert.pub ключа от вашего центра сертификации. Серверы, доверяющие этому ЦС, его принимают; остальные по-прежнему принимают сам ключ.",
+      "certificateInvalid": "Это не сертификат OpenSSH (он начинается, например, с ssh-ed25519-cert-v01@openssh.com).",
+      "certificateStatus": {
+        "otherKey": "Этот сертификат выдан для другого ключа, поэтому он не будет использоваться.",
+        "unreadable": "Не удаётся прочитать этот сертификат.",
+        "expired": "Истёк {{date}} — серверы его отклонят, поэтому будет использован только сам ключ",
+        "notYetValid": "Действителен только с {{date}}",
+        "validUntil": "Действителен до {{date}}",
+        "validForever": "Бессрочный",
+        "principals": "Principals: {{principals}}",
+        "anyPrincipal": "Любой пользователь"
+      },
       "incompleteKey": "Неполный ключ",
       "unrecognizedKey": "Нераспознанный формат ключа"
     },

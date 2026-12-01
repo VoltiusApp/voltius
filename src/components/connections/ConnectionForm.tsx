@@ -1,4 +1,6 @@
 import { forwardRef, type RefAttributes, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { keyCertificate } from "@/services/keyCertificate";
+import { keyMaterial } from "@/services/credentialLogic";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, ConnectionType, PortKnockSettings, NetbirdSettings } from "@/types";
@@ -448,11 +450,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         detectUsername = selectedIdentity.username;
         detectPassword = (await getSecret(`identity:${identityId}:password`).catch(() => null)) ?? undefined;
         detectPrivateKey = selectedIdentity.key_id
-          ? (await getSecret(`key:${selectedIdentity.key_id}:private`).catch(() => null)) ?? undefined
+          ? await keyMaterial(selectedIdentity.key_id, (k) => getSecret(k).catch(() => null), keyCertificate)
           : undefined;
         detectPassphrase = undefined;
       } else if (keyId) {
-        detectPrivateKey = (await getSecret(`key:${keyId}:private`).catch(() => null)) ?? undefined;
+        detectPrivateKey = await keyMaterial(keyId, (k) => getSecret(k).catch(() => null), keyCertificate);
         detectPassphrase = undefined;
         if (initial) {
           detectPassword = passwordDirty.current ? (password || undefined) : ((await getSecret(`password:${initial.id}`).catch(() => null)) ?? undefined);

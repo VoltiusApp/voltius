@@ -22,7 +22,8 @@ import { usePermissions } from "@/hooks/usePermission";
 import { vaultMenuItems } from "@/utils/vaultMenuItems";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import { clipboardMenuItems } from "@/utils/clipboardMenuItems";
-import { useKeyStore, keyToFormData } from "@/stores/keyStore";
+import { useKeyStore } from "@/stores/keyStore";
+import { keyToFormData } from "@/services/keyFormData";
 import { useIdentityStore, identityToFormData } from "@/stores/identityStore";
 import { useInlineRename } from "@/hooks/useInlineRename";
 import { useTeamStore } from "@/stores/teamStore";
@@ -32,6 +33,7 @@ import {
   nextPersonalPinValue,
 } from "@/hooks/useEffectivePinned";
 import { formatDate, SHORT_DATE } from "@/utils/localeFormat";
+import { CertificateBadge } from "./CertificateBadge";
 
 // ─────────────────────────────────────────────────────────────────
 // Small shared display components
@@ -70,6 +72,7 @@ export function KeyCardContent({ sshKey, avatarSize, iconSize, isList, name = ss
         </p>
         <div className="flex items-center gap-2 flex-1 min-w-0">
           {keyType}
+          <CertificateBadge certificate={sshKey.certificate} />
           <span className="text-xs text-(--t-text-secondary) shrink-0">{formattedDate}</span>
         </div>
         {sshKey.tags.length > 0 && (
@@ -90,6 +93,7 @@ export function KeyCardContent({ sshKey, avatarSize, iconSize, isList, name = ss
         </p>
         <div className="flex items-center gap-2 mt-0.5">
           {keyType}
+          <CertificateBadge certificate={sshKey.certificate} />
           <span className="text-xs text-(--t-text-secondary)">{formattedDate}</span>
         </div>
         {sshKey.tags.length > 0 && (
@@ -244,6 +248,7 @@ function KeyCardBody({
 
           <div className="flex items-center justify-between gap-2 -mt-0.5">
             <div className="flex items-center gap-1 min-w-0 overflow-hidden">
+              <CertificateBadge certificate={sshKey.certificate} />
               {sshKey.tags.slice(0, 3).map((tag) => (
                 <TagBadge key={tag} tag={tag} className="rounded-md shrink-0 py-0 text-[10px]" />
               ))}

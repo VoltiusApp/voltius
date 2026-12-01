@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isCertificateText } from "@/services/credentialLogic";
+import { CertificateField, isCertificateInvalid } from "./CertificateField";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useAutosave } from "@/hooks/useAutosave";
@@ -100,6 +102,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
   const [privateKey, setPrivateKey] = useState("");
   const [publicKey, setPublicKey] = useState("");
   const [passphrase, setPassphrase] = useState("");
+  const [certificate, setCertificate] = useState(initial?.certificate ?? "");
   const [showPassphrase, setShowPassphrase] = useState(false);
   const isNew = !initial;
   const [mode, setMode] = useState<KeyFormMode>(initial ? "import" : (initialMode ?? "import"));
@@ -135,14 +138,14 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => keepSavedOnCancel(onSubmit(
-      { name: name.trim() || defaultName, key_type: keyInfo.type ?? undefined, tags, folder_id: folderId ?? undefined, vault_id: resolveVaultIdForSave(vaultId) },
+      { name: name.trim() || defaultName, key_type: keyInfo.type ?? undefined, certificate: certificate.trim() || undefined, tags, folder_id: folderId ?? undefined, vault_id: resolveVaultIdForSave(vaultId) },
       privateKeyDirty.current ? privateKey : null,
       publicKeyDirty.current ? publicKey : null,
       passphraseDirty.current ? passphrase : null,
     )),
     // A public half that is not a key is never persisted: autosave holds until
     // the field is emptied or corrected, and the inline error says why.
-    canSave: () => (!!privateKey.trim() || (!isNew && !privateKeyDirty.current)) && !isPublicKeyInvalid(publicKey),
+    canSave: () => (!!privateKey.trim() || (!isNew && !privateKeyDirty.current)) && !isPublicKeyInvalid(publicKey) && !isCertificateInvalid(certificate),
     readOnly,
     flushOnUnmount: hideChrome,
   });
@@ -156,7 +159,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
   const privateKeyField = useRequiredField(privateKey, { enabled: !!hideChrome && (isNew || privateKeyDirty.current), reveal: revealErrors });
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, tags, privateKey, publicKey, passphrase, folderId, vaultId]);
+  useEffect(() => schedule(), [name, tags, privateKey, publicKey, passphrase, certificate, folderId, vaultId]);
 
   useDerivedPublicKey({
     privateKey,
@@ -309,12 +312,25 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
               onChange={(v) => { markDirty(); publicKeyDirty.current = true; setPublicKey(v); }}
               heightClass="h-20"
             />
+            <CertificateField
+              value={certificate}
+              onChange={(v) => { markDirty(); setCertificate(v); }}
+              publicKey={publicKey}
+            />
           </FormSection>
 
           <FormSection label={t("keychain.keyForm.sectionImportFromFile")}>
             <KeyFileDropZone
               onPrivateKey={(v) => { markDirty(); privateKeyDirty.current = true; setPrivateKey(v); }}
-              onPublicKey={(v) => { markDirty(); publicKeyDirty.current = true; setPublicKey(v); }}
+              onPublicKey={(v) => {
+                markDirty();
+                if (isCertificateText(v)) {
+                  setCertificate(v.trim());
+                  return;
+                }
+                publicKeyDirty.current = true;
+                setPublicKey(v);
+              }}
             />
           </FormSection>
         </>)}

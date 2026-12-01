@@ -39,6 +39,8 @@ export interface SshKey {
   id: string;
   name?: string;
   key_type?: string;
+  /** OpenSSH certificate (`*-cert.pub`) for this key, signed by a CA the servers trust. */
+  certificate?: string;
   tags: string[];
   created_at: string;
   folder_id?: string;
@@ -52,6 +54,7 @@ export interface SshKey {
 export interface SshKeyFormData {
   name?: string;
   key_type?: string;
+  certificate?: string;
   tags: string[];
   folder_id?: string;
   vault_id?: string;
