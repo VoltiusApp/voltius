@@ -58,8 +58,8 @@ pub async fn pm_unlock(
 
 /// Drops the Bitwarden session: the app locked, signed out or switched account.
 #[tauri::command]
-pub fn pm_forget(session: State<'_, BwSession>) {
-    session.forget();
+pub fn pm_forget(bw: State<'_, BwSession>) {
+    bw.forget();
 }
 
 #[tauri::command]
@@ -71,7 +71,7 @@ pub async fn pm_list(
     match manager(&manager_id)? {
         Manager::OnePassword => onepassword::list(quiet).await,
         Manager::Bitwarden => bitwarden::list(&bw).await,
-        Manager::ProtonPass => protonpass::list().await,
+        Manager::ProtonPass => protonpass::list(quiet).await,
     }
 }
 

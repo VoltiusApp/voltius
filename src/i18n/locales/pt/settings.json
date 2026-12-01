@@ -706,8 +706,9 @@
         "never": "Ainda não verificado",
         "checkNow": "Verificar agora",
         "unlink": "Desvincular",
+        "unlinkConfirm": "Esquecer os {{count}} vínculos com o {{manager}}? Os objetos importados continuam, mas as mudanças deles não serão mais avisadas.",
         "noChanges": "Nenhuma mudança no {{manager}}.",
-        "desktopOnly": "Só no desktop: as verificações de mudanças executam a CLI do gerenciador de senhas (op ou bw), que celulares não têm.",
+        "desktopOnly": "Só no desktop: as verificações de mudanças executam a CLI do gerenciador de senhas (op, bw ou pass-cli), que celulares não têm.",
         "state": {
           "unlocked": "Desbloqueado",
           "locked": "Bloqueado",

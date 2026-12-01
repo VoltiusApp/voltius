@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
+  unlinkManager: vi.fn(),
   pmStatus: vi.fn(),
   pmList: vi.fn(),
   loadLinkDoc: vi.fn(),
@@ -24,7 +25,7 @@ vi.mock("@/services/passwordManagers/check", () => ({
   checkManager: h.checkManager,
   applyDecision: h.applyDecision,
   addLinks: vi.fn(),
-  unlinkManager: vi.fn(),
+  unlinkManager: h.unlinkManager,
 }));
 vi.mock("@/services/import-export/storeAccess", () => ({ importIntoVault: vi.fn() }));
 vi.mock("@/services/secretRouting", () => ({ teamIdOfVault: () => null }));
@@ -130,5 +131,22 @@ describe("PasswordManagerSettings", () => {
     expect(container.querySelector('[data-pm-row="onepassword"] [data-pm-open]')).toBeNull();
     fireEvent.click(row.querySelector("[data-pm-open]") as HTMLElement);
     expect(container.querySelector('[data-pm-unlock="bitwarden"]')).toBeTruthy();
+  });
+
+  it("greys out Unlink without links and asks before unlinking", async () => {
+    h.pmStatus.mockResolvedValue({ state: "unlocked" });
+    h.unlinkManager.mockResolvedValue(undefined);
+    h.loadLinkDoc.mockResolvedValue({ version: 1, links: [{ manager: "bitwarden", itemId: "l1", objects: [], fields: {}, here: {}, declined: {} }] });
+    const { container } = render(<PasswordManagerSettings />);
+    const unlinkIn = (m: string) =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>(`[data-pm-row="${m}"] button`)).find(
+        (b) => b.textContent === "settings.integrations.passwordManagers.unlink",
+      ) as HTMLButtonElement;
+    await waitFor(() => expect(unlinkIn("bitwarden").disabled).toBe(false));
+    expect(unlinkIn("onepassword").disabled).toBe(true);
+    fireEvent.click(unlinkIn("bitwarden"));
+    expect(h.unlinkManager).not.toHaveBeenCalled();
+    fireEvent.click(container.querySelector("[data-pm-unlink-confirm]") as HTMLElement);
+    await waitFor(() => expect(h.unlinkManager).toHaveBeenCalledWith("bitwarden"));
   });
 });

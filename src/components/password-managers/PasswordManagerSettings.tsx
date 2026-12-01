@@ -22,13 +22,14 @@ export function PasswordManagerSettings() {
   const { t } = useTranslation();
   const [notify, setNotify] = useToggle("password-manager-changes");
   const managed = useRowManaged("appSettings.toggles.password-manager-changes");
-  // Phones have no op or bw: the section shows, greyed out, with the reason.
+  // Phones have none of these CLIs: the section shows, greyed out, with the reason.
   const desktop = !isMobileShell();
   const [rows, setRows] = useState<Record<PmManager, Row>>(() =>
     Object.fromEntries(PM_MANAGERS.map((m) => [m, { state: null, linked: 0, lastChecked: null }])) as Record<PmManager, Row>,
   );
   const [busy, setBusy] = useState<PmManager | null>(null);
   const [opening, setOpening] = useState<PmManager | null>(null);
+  const [unlinking, setUnlinking] = useState<PmManager | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -113,16 +114,31 @@ export function PasswordManagerSettings() {
                 >
                   {t(k("checkNow"))}
                 </button>
-                {row.linked > 0 && (
+                <button
+                  type="button"
+                  disabled={!desktop || row.linked === 0 || unlinking === m}
+                  onClick={() => setUnlinking(m)}
+                  className="px-2.5 py-1.5 text-xs rounded-lg text-(--t-text-dim) enabled:hover:text-(--t-status-error) disabled:opacity-50"
+                >
+                  {t(k("unlink"))}
+                </button>
+              </div>
+              {unlinking === m && (
+                <div className="mt-3 flex items-center gap-2" role="alertdialog" aria-label={t(k("unlink"))}>
+                  <p className="flex-1 text-xs text-(--t-text-secondary)">{t(k("unlinkConfirm"), { count: row.linked, manager: NAMES[m] })}</p>
                   <button
                     type="button"
-                    onClick={() => void unlinkManager(m).then(refresh)}
-                    className="px-2.5 py-1.5 text-xs rounded-lg text-(--t-text-dim) hover:text-(--t-status-error)"
+                    data-pm-unlink-confirm
+                    onClick={() => void unlinkManager(m).then(refresh).finally(() => setUnlinking(null))}
+                    className="px-2.5 py-1.5 text-xs rounded-lg bg-(--t-status-error) text-white"
                   >
                     {t(k("unlink"))}
                   </button>
-                )}
-              </div>
+                  <button type="button" onClick={() => setUnlinking(null)} className="px-2.5 py-1.5 text-xs rounded-lg text-(--t-text-dim)">
+                    {t("common.action.cancel")}
+                  </button>
+                </div>
+              )}
               {opening === m && unlocksHere(m) && (
                 <div className="mt-3">
                   <PasswordManagerUnlock manager={m} onUnlocked={() => { setOpening(null); void refresh(); }} />

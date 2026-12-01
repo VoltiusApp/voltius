@@ -706,8 +706,9 @@
         "never": "Ainda não verificado",
         "checkNow": "Verificar agora",
         "unlink": "Desligar",
+        "unlinkConfirm": "Esquecer as {{count}} ligações ao {{manager}}? Os objetos importados mantêm-se, mas as respetivas alterações deixam de ser assinaladas.",
         "noChanges": "Nenhuma alteração no {{manager}}.",
-        "desktopOnly": "Só no computador: as verificações de alterações executam a CLI do gestor de palavras-passe (op ou bw), que os telemóveis não têm.",
+        "desktopOnly": "Só no computador: as verificações de alterações executam a CLI do gestor de palavras-passe (op, bw ou pass-cli), que os telemóveis não têm.",
         "state": {
           "unlocked": "Desbloqueado",
           "locked": "Bloqueado",

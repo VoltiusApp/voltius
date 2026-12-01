@@ -175,18 +175,14 @@ pub fn parse_view(json: &str) -> Result<PmSecret, String> {
 }
 
 async fn pass(args: &[&str]) -> Result<String, String> {
-    let out = run("pass-cli", args, &[], TIMEOUT).await?;
-    if out.code == Some(0) {
-        Ok(out.stdout)
-    } else {
-        Err(out
-            .stderr
-            .lines()
-            .rfind(|l| !l.trim().is_empty())
-            .unwrap_or("pass-cli failed")
-            .trim()
-            .to_string())
-    }
+    run("pass-cli", args, &[], TIMEOUT)
+        .await?
+        .into_result("pass-cli failed")
+}
+
+/// Sessions that may not show secrets (agent sessions) refuse `--show-secrets` with this.
+pub fn secrets_refused(err: &str) -> bool {
+    err.to_ascii_lowercase().contains("not allowed")
 }
 
 /// A failed `pass-cli info`: a session lock (`pass-cli session unlock`) or no login.
@@ -234,7 +230,7 @@ pub async fn status() -> PmState {
     }
 }
 
-async fn list_vault(share: &str, name: &str) -> Result<Vec<PmItem>, String> {
+async fn list_vault(share: &str, name: &str, with_content: bool) -> Result<Vec<PmItem>, String> {
     let base = [
         "item",
         "list",
@@ -245,11 +241,14 @@ async fn list_vault(share: &str, name: &str) -> Result<Vec<PmItem>, String> {
         "--output",
         "json",
     ];
-    // With content, so logins can be told apart by their ssh:// address; secrets stay here.
-    // Sessions that may not show secrets (agent sessions) get titles and types only.
-    let json = match pass(&[&base[..], &["--show-secrets"]].concat()).await {
-        Ok(json) => json,
-        Err(_) => pass(&base).await?,
+    // Content tells logins apart by their ssh:// address; a refusing session lists titles only.
+    let json = if with_content {
+        match pass(&[&base[..], &["--show-secrets"]].concat()).await {
+            Err(e) if secrets_refused(&e) => pass(&base).await?,
+            other => other?,
+        }
+    } else {
+        pass(&base).await?
     };
     Ok(parse_items(&json, name)?
         .into_iter()
@@ -257,10 +256,11 @@ async fn list_vault(share: &str, name: &str) -> Result<Vec<PmItem>, String> {
         .collect())
 }
 
-pub async fn list() -> Result<Vec<PmItem>, String> {
+/// `quiet`: a background check needs the ids only, so nothing is decrypted.
+pub async fn list(quiet: bool) -> Result<Vec<PmItem>, String> {
     let mut results = Vec::new();
     for (share, name) in parse_vaults(&pass(&["vault", "list", "--output", "json"]).await?)? {
-        results.push(list_vault(&share, &name).await);
+        results.push(list_vault(&share, &name, !quiet).await);
     }
     merge_vaults(results)
 }
@@ -400,6 +400,13 @@ mod tests {
                 ("s1::l1", "db01", PmKind::Login)
             ]
         );
+    }
+
+    #[test]
+    fn only_a_refused_show_secrets_falls_back() {
+        assert!(secrets_refused("--show-secrets is not allowed for agent sessions"));
+        assert!(!secrets_refused("pass-cli did not answer within 60 s"));
+        assert!(!secrets_refused("Session locked"));
     }
 
     #[test]
