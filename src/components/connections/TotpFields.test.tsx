@@ -12,12 +12,23 @@ describe("TotpFields", () => {
   it("is greyed out in a team vault and says why", () => {
     render(<TotpFields secret="" autofill={false} teamVault onSecret={() => {}} onAutofill={() => {}} />);
     expect((screen.getByLabelText("connections.totp.secret") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("connections.totp.teamDisabled")).toBeTruthy();
   });
 
-  it("flags a secret it can't use", () => {
-    render(<TotpFields secret="1!" autofill={false} teamVault={false} onSecret={() => {}} onAutofill={() => {}} />);
+  it("flags a secret it can't use and keeps autofill off until it is valid", () => {
+    render(<TotpFields secret="1!" autofill teamVault={false} onSecret={() => {}} onAutofill={() => {}} />);
     expect(screen.getByText("connections.totp.invalid")).toBeTruthy();
+    const toggle = screen.getByRole("switch") as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("connections.totp.autofillNeedsSecret")).toBeTruthy();
+  });
+
+  it("keeps autofill off without a secret", () => {
+    render(<TotpFields secret="" autofill={false} teamVault={false} onSecret={() => {}} onAutofill={() => {}} />);
+    expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("connections.totp.autofillNeedsSecret")).toBeTruthy();
   });
 
   it("shows the current code for a usable secret", async () => {

@@ -312,6 +312,7 @@
       "currentCode": "Geçerli kod:",
       "autofill": "Kodları otomatik doldur",
       "autofillHint": "Voltius sunucunun doğrulama kodu sorusunu kendisi yanıtlar. Kasanız o zaman iki faktörü de tutar.",
+      "autofillNeedsSecret": "Açmak için yukarıya geçerli bir TOTP gizli anahtarı girin.",
       "teamDisabled": "TOTP gizli anahtarları kişisel kasalarda kalır. Sunucu sorduğunda Voltius kodu size sorar."
     }
   }

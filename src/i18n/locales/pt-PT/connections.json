@@ -312,6 +312,7 @@
       "currentCode": "Código atual:",
       "autofill": "Preencher códigos automaticamente",
       "autofillHint": "O Voltius responde sozinho ao código de verificação do servidor. O seu cofre passa a guardar os dois fatores.",
+      "autofillNeedsSecret": "Introduza um segredo TOTP válido acima para ativar.",
       "teamDisabled": "Os segredos TOTP ficam em cofres pessoais. Quando o servidor pedir, o Voltius pede-lhe o código."
     }
   }

@@ -312,6 +312,7 @@
       "currentCode": "当前验证码：",
       "autofill": "自动填写验证码",
       "autofillHint": "Voltius 会自动回答服务器的验证码请求。此时保险库同时保存两个因素。",
+      "autofillNeedsSecret": "请先在上方输入有效的 TOTP 密钥。",
       "teamDisabled": "TOTP 密钥只保存在个人保险库中。服务器询问时，Voltius 会向你询问验证码。"
     }
   }

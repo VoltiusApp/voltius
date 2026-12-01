@@ -312,6 +312,7 @@
       "currentCode": "Code actuel :",
       "autofill": "Remplir les codes automatiquement",
       "autofillHint": "Voltius répond lui-même au code de vérification du serveur. Votre coffre contient alors les deux facteurs.",
+      "autofillNeedsSecret": "Saisissez un secret TOTP valide ci-dessus pour l'activer.",
       "teamDisabled": "Les secrets TOTP restent dans les coffres personnels. Quand le serveur le demande, Voltius vous demande le code."
     }
   }

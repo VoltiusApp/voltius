@@ -312,6 +312,7 @@
       "currentCode": "Aktuální kód:",
       "autofill": "Vyplňovat kódy automaticky",
       "autofillHint": "Voltius odpoví na dotaz serveru na ověřovací kód sám. Váš trezor pak obsahuje oba faktory.",
+      "autofillNeedsSecret": "Pro zapnutí zadejte výše platný tajný klíč TOTP.",
       "teamDisabled": "Tajné klíče TOTP zůstávají v osobních trezorech. Když se server zeptá, Voltius se zeptá vás."
     }
   }

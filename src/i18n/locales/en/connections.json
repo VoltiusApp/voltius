@@ -312,6 +312,7 @@
       "currentCode": "Current code:",
       "autofill": "Fill codes automatically",
       "autofillHint": "Voltius answers the server's verification code itself. Your vault then holds both factors.",
+      "autofillNeedsSecret": "Enter a valid TOTP secret above to turn this on.",
       "teamDisabled": "TOTP secrets stay in personal vaults. When the server asks, Voltius asks you for the code."
     }
   }

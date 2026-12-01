@@ -46,7 +46,9 @@ export function TotpFields({
 }) {
   const { t } = useTranslation();
   const code = useCurrentCode(teamVault ? "" : secret);
-  const invalid = !teamVault && secret.trim() !== "" && !parseTotpSecret(secret);
+  const usable = !teamVault && parseTotpSecret(secret) !== null;
+  const invalid = !teamVault && secret.trim() !== "" && !usable;
+  const autofillBlocked = teamVault ? t("connections.totp.teamDisabled") : usable ? null : t("connections.totp.autofillNeedsSecret");
 
   return (
     <div className="flex flex-col gap-2">
@@ -66,7 +68,6 @@ export function TotpFields({
           autoComplete="off"
         />
       </label>
-      {teamVault && <p className="text-xs text-(--t-text-dim)">{t("connections.totp.teamDisabled")}</p>}
       {invalid && <p className="text-xs text-(--t-status-error)">{t("connections.totp.invalid")}</p>}
       {code && (
         <p className="text-xs text-(--t-text-dim)">
@@ -74,15 +75,18 @@ export function TotpFields({
           <span data-testid="totp-code" className="font-mono text-(--t-text-primary)">{grouped(code)}</span>
         </p>
       )}
-      {!teamVault && (
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm text-(--t-text-primary)">{t("connections.totp.autofill")}</p>
-            <p className="text-xs text-(--t-text-dim)">{t("connections.totp.autofillHint")}</p>
-          </div>
-          <Toggle checked={autofill} onChange={onAutofill} aria-label={t("connections.totp.autofill")} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className={`text-sm text-(--t-text-primary)${autofillBlocked ? " opacity-45" : ""}`}>{t("connections.totp.autofill")}</p>
+          <p className="text-xs text-(--t-text-dim)">{autofillBlocked ?? t("connections.totp.autofillHint")}</p>
         </div>
-      )}
+        <Toggle
+          checked={autofill && !autofillBlocked}
+          onChange={onAutofill}
+          disabled={!!autofillBlocked}
+          aria-label={t("connections.totp.autofill")}
+        />
+      </div>
     </div>
   );
 }
