@@ -1314,7 +1314,7 @@
           "desc": "Sunucular görünümüne git"
         },
         "openLocalTerminal": {
-          "label": "Yerel terminal aç",
+          "label": "Yerel Terminal Aç",
           "desc": "Tercih edilen kabuğu yeni bir sekmede açar"
         },
         "duplicateSession": {

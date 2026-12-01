@@ -1463,7 +1463,7 @@
           "desc": "Go to hosts view"
         },
         "openLocalTerminal": {
-          "label": "Open local terminal",
+          "label": "Open Local Terminal",
           "desc": "Open your preferred shell in a new tab"
         },
         "duplicateSession": {
