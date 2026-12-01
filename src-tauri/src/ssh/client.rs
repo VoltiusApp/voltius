@@ -58,8 +58,18 @@ pub struct SshClient {
     /// Whether this connection requested agent forwarding; gates the server's
     /// agent channels (see `open_agent_channel`).
     agent_forwarding: bool,
-    /// The host keys the server announced after sign-in (`hostkeys-00@openssh.com`).
-    host_keys: Arc<watch::Sender<Option<Vec<russh::keys::PublicKey>>>>,
+    /// What UpdateHostKeys learns from: the server's announcement and whether the
+    /// session's own key was already trusted (see [`HostKeyNews`]).
+    host_keys: watch::Sender<Option<Vec<russh::keys::PublicKey>>>,
+    known_session: Arc<std::sync::OnceLock<String>>,
+}
+
+/// The host keys a server announced after sign-in (`hostkeys-00@openssh.com`), and
+/// the session's key fingerprint when known hosts already trusted it before this
+/// connect (not a first sight, not a "changed key" the user just accepted).
+pub struct HostKeyNews {
+    announced: watch::Receiver<Option<Vec<russh::keys::PublicKey>>>,
+    known_session: Arc<std::sync::OnceLock<String>>,
 }
 
 impl SshClient {
@@ -75,13 +85,17 @@ impl SshClient {
             remote_routes: Arc::new(Mutex::new(HashMap::new())),
             remote_sshid: Arc::new(Mutex::new(None)),
             agent_forwarding: false,
-            host_keys: Arc::new(watch::channel(None).0),
+            host_keys: watch::channel(None).0,
+            known_session: Arc::default(),
         }
     }
 
     /// Take before the handshake consumes the handler, like `check_link`.
-    pub fn announced_host_keys(&self) -> watch::Receiver<Option<Vec<russh::keys::PublicKey>>> {
-        self.host_keys.subscribe()
+    pub fn host_key_news(&self) -> HostKeyNews {
+        HostKeyNews {
+            announced: self.host_keys.subscribe(),
+            known_session: Arc::clone(&self.known_session),
+        }
     }
 
     /// Take before the handshake consumes the handler.
@@ -191,6 +205,15 @@ impl client::Handler for SshClient {
         let fp = server_public_key.fingerprint(HashAlg::Sha256);
         if self.netbird_pin.is_some_and(|pin| pin != fp) {
             return Err(HopError::Coded(super::netbird::pin_mismatch(&fp)));
+        }
+        // UpdateHostKeys learns only through a key trusted before this connect.
+        if matches!(
+            self.known_hosts
+                .check(&self.host, self.port, &fp.to_string())
+                .await,
+            crate::known_hosts::HostKeyStatus::Known
+        ) {
+            let _ = self.known_session.set(fp.to_string());
         }
 
         self.known_hosts
@@ -1251,8 +1274,8 @@ pub async fn connect(
         let routes = Arc::clone(&client.remote_routes);
         let sshid = Arc::clone(&client.remote_sshid);
         let link = client.check_link();
-        let announced = client.announced_host_keys();
-        (client, (routes, sshid, link, announced))
+        let news = client.host_key_news();
+        (client, (routes, sshid, link, news))
     };
 
     if let Some(spec) = &route.knock {
@@ -1267,9 +1290,9 @@ pub async fn connect(
     // A NetBird peer drops unauthenticated connections after a minute, so a device flow
     // that outlasts it dials again with the token.
     let mut netbird_token: Option<zeroize::Zeroizing<String>> = None;
-    let (final_handle, final_routes, final_sshid, final_announced) = loop {
+    let (final_handle, final_routes, final_sshid, final_news) = loop {
         jump_handles.clear();
-        let (mut final_handle, (final_routes, final_sshid, final_link, final_announced)) =
+        let (mut final_handle, (final_routes, final_sshid, final_link, final_news)) =
             if jump_hosts.is_empty() {
                 let (h, via, slots) = connect_first_hop_retrying(
                     &config,
@@ -1368,7 +1391,7 @@ pub async fn connect(
             }
         }
         auth?;
-        break (final_handle, final_routes, final_sshid, final_announced);
+        break (final_handle, final_routes, final_sshid, final_news);
     };
 
     // The bootstraps and env injection below are POSIX shell; without one they leave a blank terminal.
@@ -1558,7 +1581,7 @@ pub async fn connect(
     let handle = Arc::new(final_handle);
     tokio::spawn(update_host_keys(
         Arc::clone(&handle),
-        final_announced,
+        final_news,
         Arc::clone(&known_hosts),
         host.to_owned(),
         port,
@@ -1667,57 +1690,75 @@ pub async fn connect(
     })
 }
 
-#[cfg(test)]
-fn ed25519_public(seed: u8) -> russh::keys::PublicKey {
-    let key: russh::keys::PrivateKey =
-        russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into();
-    key.public_key().clone()
-}
-
 /// How long a signed-in connection waits for the server's host-key announcement.
 const HOST_KEYS_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+/// The most keys one announcement may add: a trusted but compromised server could
+/// otherwise grow known hosts on every connect.
+const MAX_LEARNED_KEYS: usize = 16;
+
+/// Key types this client can verify a proof for and would negotiate; DSA, sk-*
+/// and unknown types would fail the all-or-nothing proof for the rest.
+fn provable(key: &russh::keys::PublicKey) -> bool {
+    matches!(
+        key.algorithm(),
+        russh::keys::Algorithm::Ed25519
+            | russh::keys::Algorithm::Ecdsa { .. }
+            | russh::keys::Algorithm::Rsa { .. }
+    )
+}
 
 /// OpenSSH's UpdateHostKeys, add-only. The server announces all its host keys
-/// after sign-in; the ones this device doesn't know yet for host:port are
-/// trusted once the server proves it holds them (`hostkeys-prove-00`), so a key
-/// it adds later (a new type, a rotation) is already known on the next connect
-/// instead of raising a "host key changed" prompt. Nothing is ever removed, and a
-/// server that announces nothing or fails the proof changes nothing.
+/// after sign-in; when the session's own key was already trusted, the keys this
+/// device doesn't know for host:port (and never deleted there) are trusted once
+/// the server proves it holds them (`hostkeys-prove-00`). A key the server adds
+/// later (a new type, a planned rotation) is then known on the next connect
+/// instead of raising "host key changed". Nothing is ever removed; a first
+/// sight, an accepted key change, no announcement or a failed proof add nothing.
 async fn update_host_keys<H: client::Handler>(
     handle: Arc<client::Handle<H>>,
-    mut announced: watch::Receiver<Option<Vec<russh::keys::PublicKey>>>,
+    mut news: HostKeyNews,
     known_hosts: Arc<KnownHostsStore>,
     host: String,
     port: u16,
 ) {
-    let Ok(Ok(keys)) = tokio::time::timeout(HOST_KEYS_WAIT, announced.wait_for(Option::is_some))
-        .await
-        .map(|r| r.map(|k| k.clone().unwrap_or_default()))
+    let Ok(Ok(keys)) =
+        tokio::time::timeout(HOST_KEYS_WAIT, news.announced.wait_for(Option::is_some))
+            .await
+            .map(|r| r.map(|k| k.clone().unwrap_or_default()))
     else {
         return;
     };
-    let mut new_keys = Vec::new();
-    for key in keys {
-        let fp = key.fingerprint(HashAlg::Sha256).to_string();
-        if !known_hosts.is_known(&host, port, &fp).await {
-            new_keys.push((key, fp));
-        }
-    }
+    let Some(session_fp) = news.known_session.get().cloned() else {
+        return;
+    };
+    let candidates: Vec<(russh::keys::PublicKey, String)> = keys
+        .into_iter()
+        .filter(provable)
+        .map(|k| {
+            let fp = k.fingerprint(HashAlg::Sha256).to_string();
+            (k, fp)
+        })
+        .collect();
+    let fps: Vec<String> = candidates.iter().map(|(_, fp)| fp.clone()).collect();
+    let new_fps = known_hosts.unlearned(&host, port, &fps).await;
+    let new_keys: Vec<_> = candidates
+        .into_iter()
+        .filter(|(_, fp)| new_fps.contains(fp))
+        .take(MAX_LEARNED_KEYS)
+        .collect();
     if new_keys.is_empty() {
         return;
     }
-    let proof = handle
+    match handle
         .hostkeys_prove(new_keys.iter().map(|(k, _)| k.clone()).collect())
-        .await;
-    match proof {
+        .await
+    {
         Ok(()) => {
-            for (_, fp) in &new_keys {
-                known_hosts.add_once(&host, port, fp).await;
-            }
-            log::info!(
-                "{host}:{port}: learned {} more host key(s) the server proved",
-                new_keys.len()
-            );
+            let proven: Vec<String> = new_keys.into_iter().map(|(_, fp)| fp).collect();
+            let added = known_hosts
+                .add_proven(&host, port, &session_fp, &proven)
+                .await;
+            log::info!("{host}:{port}: learned {added} more host key(s) the server proved");
         }
         Err(e) => log::warn!("{host}:{port}: announced host keys not proven, none added: {e}"),
     }
@@ -2057,49 +2098,79 @@ mod tests {
         signs_in_with_its_certificate(&pair.private_key).await;
     }
 
-    async fn connected() -> (
-        Arc<client::Handle<crate::port_forward::test_ssh::TestClient>>,
-        u16,
-    ) {
-        use crate::port_forward::test_ssh::{spawn_server, Behavior, TestClient};
-        let port = spawn_server(Default::default(), Behavior::GreetThenClose).await;
-        let mut handle = client::connect(
-            Arc::new(Default::default()),
-            ("127.0.0.1", port),
-            TestClient,
+    fn ed25519_public(seed: u8) -> russh::keys::PublicKey {
+        let key: russh::keys::PrivateKey =
+            russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into();
+        key.public_key().clone()
+    }
+
+    async fn connected() -> Arc<client::Handle<crate::port_forward::test_ssh::TestClient>> {
+        use crate::port_forward::test_ssh::{connect_to_server, Behavior};
+        let mut handle = connect_to_server(
+            Default::default(),
+            Default::default(),
+            Behavior::GreetThenClose,
         )
         .await
         .unwrap();
         assert!(handle.authenticate_none("t").await.unwrap().success());
-        (Arc::new(handle), port)
+        Arc::new(handle)
+    }
+
+    fn news(
+        keys: Option<Vec<russh::keys::PublicKey>>,
+        known_session: Option<&str>,
+    ) -> (
+        tokio::sync::watch::Sender<Option<Vec<russh::keys::PublicKey>>>,
+        super::HostKeyNews,
+    ) {
+        let (tx, rx) = tokio::sync::watch::channel(keys);
+        let known = Arc::new(std::sync::OnceLock::new());
+        if let Some(fp) = known_session {
+            known.set(fp.to_string()).unwrap();
+        }
+        (
+            tx,
+            super::HostKeyNews {
+                announced: rx,
+                known_session: known,
+            },
+        )
     }
 
     #[tokio::test]
-    async fn host_keys_are_learned_only_when_the_server_proves_them() {
+    async fn host_keys_are_learned_only_when_proven_over_a_key_trusted_before() {
         use crate::known_hosts::KnownHostsStore;
-        let (handle, port) = connected().await;
-        let store = Arc::new(KnownHostsStore::pinned(&[]));
-        let announced = super::ed25519_public(3);
-        let fp = announced.fingerprint(HashAlg::Sha256).to_string();
+        const HOST: &str = "127.0.0.1";
+        let session = "SHA256:session";
+        let store = Arc::new(KnownHostsStore::pinned(&[(HOST, 22, session)]));
+        let fp = ed25519_public(3).fingerprint(HashAlg::Sha256).to_string();
 
-        // Announced, but this server can't prove it: nothing is trusted.
-        let (tx, rx) = tokio::sync::watch::channel(Some(vec![announced.clone()]));
-        super::update_host_keys(
-            Arc::clone(&handle),
-            rx,
-            Arc::clone(&store),
-            "127.0.0.1".into(),
-            port,
-        )
-        .await;
-        assert!(!store.is_known("127.0.0.1", port, &fp).await);
-        drop(tx);
+        // Trusted session, but this server can't prove the announced key: nothing added.
+        let (_tx, n) = news(Some(vec![ed25519_public(3)]), Some(session));
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(!store.is_known(HOST, 22, &fp).await);
+
+        // A first sight (or an accepted key change) never learns, proof or not.
+        let (_tx, n) = news(Some(vec![ed25519_public(3)]), None);
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(!store.is_known(HOST, 22, &fp).await);
 
         // Nothing announced (the sender is gone): returns at once, adds nothing.
-        let (tx, rx) = tokio::sync::watch::channel(None);
+        let (tx, n) = news(None, Some(session));
         drop(tx);
-        super::update_host_keys(handle, rx, Arc::clone(&store), "127.0.0.1".into(), port).await;
-        assert!(!store.is_known("127.0.0.1", port, &fp).await);
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(!store.is_known(HOST, 22, &fp).await);
+    }
+
+    #[test]
+    fn only_key_types_this_client_can_verify_are_asked_for() {
+        assert!(super::provable(&ed25519_public(1)));
+        let dsa = russh::keys::PublicKey::from_openssh(
+            "ssh-dss AAAAB3NzaC1kc3MAAACBAP1/U4EddRIpUt9KnC7s5Of2EbdSPO9EAMMeP4C2USZpRV1AIlH7WT2NWPq/xfW6MPbLm1Vs14E7gB00b/JmYLdrmVClpJ+f6AR7ECLCT7up1/63xhv4O1fnxqimFQ8E+4P208UewwI1VBNaFpEy9nXzrith1yrv8iIDGZ3RSAHHAAAAFQCXYFCPFSMLzLKSuYKi64QL8Fgc9QAAAIEA9+GghdabPd7LvKtcNrhXuXmUr7v6OuqC+VdMCz0HgmdRWVeOutRZT+ZxBxCBgLRJFnEj6EwoFhO3zwkyjMim4TwWeotUfI0o4KOuHiuzpnWRbqN/C/ohNWLx+2J6ASQ7zKTxvqhRkImog9/hWuWfBpKLZl6Ae1UlZAFMO/7PSSoAAACAU7dvW9Q1rf2T3h3gOeJXVJ1+i3nVF2B9wFMfV33PPRo+29wN4D6TXNCqq19xGXJQxuMdYJ2Qkqvoi9qN5tg/1o+Zk8lzZT9sp+tJSiaRPtjZnmDoM6VZsiSI82s+v6/2C2jKrK2TEEhZsVFzrmnqjtg8CxJOg7qbWr/8f0qMOJ8= t",
+        )
+        .unwrap();
+        assert!(!super::provable(&dsa));
     }
 
     #[test]

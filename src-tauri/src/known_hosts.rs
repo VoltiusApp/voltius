@@ -140,6 +140,12 @@ fn live_for(e: &KnownHost, host: &str, port: u16) -> bool {
     e.deleted_at.is_none() && e.host == host && e.port == port
 }
 
+fn holds(entries: &[KnownHost], host: &str, port: u16, fingerprint: &str) -> bool {
+    entries
+        .iter()
+        .any(|e| live_for(e, host, port) && e.fingerprint == fingerprint)
+}
+
 pub struct KnownHostsStore {
     entries: Mutex<Vec<KnownHost>>,
 }
@@ -289,12 +295,59 @@ impl KnownHostsStore {
     }
 
     /// Whether a live entry trusts `fingerprint` for host:port.
+    #[cfg(test)]
     pub async fn is_known(&self, host: &str, port: u16, fingerprint: &str) -> bool {
-        self.entries
-            .lock()
-            .await
+        holds(&self.entries.lock().await, host, port, fingerprint)
+    }
+
+    /// Of `fingerprints`, the ones neither trusted for host:port nor deleted there
+    /// by the user: UpdateHostKeys never brings back a key that was removed.
+    pub async fn unlearned(&self, host: &str, port: u16, fingerprints: &[String]) -> Vec<String> {
+        let entries = self.entries.lock().await;
+        fingerprints
             .iter()
-            .any(|e| live_for(e, host, port) && e.fingerprint == fingerprint)
+            .filter(|fp| {
+                !entries
+                    .iter()
+                    .any(|e| e.host == host && e.port == port && &e.fingerprint == *fp)
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// Adds proven `fingerprints` for host:port in one write, only while the
+    /// session's key is still trusted there (another tab may have replaced it
+    /// meanwhile), skipping known and deleted ones. Returns how many were added.
+    pub async fn add_proven(
+        &self,
+        host: &str,
+        port: u16,
+        session_fingerprint: &str,
+        fingerprints: &[String],
+    ) -> usize {
+        let mut entries = self.entries.lock().await;
+        if !holds(&entries, host, port, session_fingerprint) {
+            return 0;
+        }
+        let vault_id = entries
+            .iter()
+            .find(|e| live_for(e, host, port) && e.fingerprint == session_fingerprint)
+            .map(|e| e.vault_id.clone())
+            .unwrap_or_else(|| "personal".into());
+        let mut added = 0;
+        for fp in fingerprints {
+            let seen = entries
+                .iter()
+                .any(|e| e.host == host && e.port == port && &e.fingerprint == fp);
+            if !seen {
+                entries.push(new_entry(host, port, fp.clone(), &vault_id));
+                added += 1;
+            }
+        }
+        if added > 0 {
+            save_known_hosts(&entries).ok();
+        }
+        added
     }
 
     /// Adds `fingerprint` for host:port unless a live entry already holds it.
@@ -445,6 +498,42 @@ impl KnownHostsStore {
 #[cfg(test)]
 mod trust_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn learned_keys_need_a_live_session_key_and_never_return_once_deleted() {
+        let store =
+            KnownHostsStore::pinned(&[("h", 22, "SHA256:session"), ("h", 22, "SHA256:old")]);
+        let old = store
+            .entries_for("h", 22)
+            .await
+            .into_iter()
+            .find(|e| e.fingerprint == "SHA256:old")
+            .unwrap();
+        store.delete(&old.id).await;
+        let want = [
+            "SHA256:old".to_string(),
+            "SHA256:new".to_string(),
+            "SHA256:session".to_string(),
+        ];
+
+        // The user's deletion stands; only the never-seen key is a candidate.
+        assert_eq!(store.unlearned("h", 22, &want).await, ["SHA256:new"]);
+        assert_eq!(store.add_proven("h", 22, "SHA256:session", &want).await, 1);
+        assert!(store.is_known("h", 22, "SHA256:new").await);
+        assert!(!store.is_known("h", 22, "SHA256:old").await);
+
+        // Once the session's key is gone (replaced in another tab), nothing is learned.
+        store
+            .replace_all("h", 22, "SHA256:other".into(), "personal")
+            .await;
+        assert_eq!(
+            store
+                .add_proven("h", 22, "SHA256:session", &["SHA256:late".into()])
+                .await,
+            0
+        );
+        assert!(!store.is_known("h", 22, "SHA256:late").await);
+    }
 
     #[tokio::test]
     async fn replace_supersedes_the_previous_entry_for_the_same_host_port() {
