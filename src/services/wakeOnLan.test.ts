@@ -7,7 +7,7 @@ vi.mock("@/services/ping/probe", () => ({ probeTarget: vi.fn() }));
 const platform = vi.hoisted(() => ({ os: null as string | null }));
 vi.mock("@/utils/platform", () => ({ getPlatformSync: () => platform.os }));
 
-import { MAX_WAKE_WAIT_SECS, WAKE_POLL_MS, isMacAddress, normalizeWakeOnLan, submittedWakeOnLan, wakeBeforeConnect } from "./wakeOnLan";
+import { MAX_WAKE_WAIT_SECS, WAKE_POLL_JUMP_MS, WAKE_POLL_MS, isMacAddress, normalizeWakeOnLan, submittedWakeOnLan, wakeBeforeConnect, type Answer } from "./wakeOnLan";
 
 const MAC = "00:1a:2b:3c:4d:5e";
 
@@ -53,57 +53,73 @@ describe("submittedWakeOnLan", () => {
 
 describe("wakeBeforeConnect", () => {
   const wol = { mac: MAC, broadcast: "10.0.0.255", port: 7, on_connect: true, wait_secs: 30 };
+  /** A clock that only moves when the code sleeps or a probe takes its time. */
+  const clock = (probeMs = 0, results: Answer[] = []) => {
+    let t = 0;
+    const sleep = vi.fn(async (ms: number) => { t += ms; });
+    const answers = vi.fn(async (): Promise<Answer> => { t += probeMs; return results.shift() ?? "down"; });
+    return { sleep, answers, now: () => t, elapsed: () => t };
+  };
 
   it("leaves a host whose SSH port answers alone: no packet, no wait", async () => {
-    const sleep = vi.fn(async () => {});
-    await wakeBeforeConnect(host(wol), { answers: async () => true, sleep });
+    const c = clock(0, ["up"]);
+    await wakeBeforeConnect(host(wol), c);
     expect(invoke).not.toHaveBeenCalled();
-    expect(sleep).not.toHaveBeenCalled();
+    expect(c.sleep).not.toHaveBeenCalled();
   });
 
   it("wakes a sleeping host and waits only until its port answers", async () => {
-    const answers = vi.fn<(c: Connection) => Promise<boolean>>()
-      .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(true);
-    const sleep = vi.fn(async () => {});
-    await wakeBeforeConnect(host(wol), { answers, sleep });
+    const c = clock(0, ["down", "down", "up"]);
+    await wakeBeforeConnect(host(wol), c);
     expect(invoke).toHaveBeenCalledWith("wake_on_lan", { mac: MAC, broadcast: "10.0.0.255", port: 7 });
-    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(c.sleep).toHaveBeenCalledTimes(2);
+    expect(c.elapsed()).toBe(2 * WAKE_POLL_MS);
   });
 
-  it("gives up after wait_secs, then connects anyway", async () => {
-    const sleep = vi.fn(async (_ms: number) => {});
-    await wakeBeforeConnect(host({ ...wol, wait_secs: 5 }), { answers: async () => false, sleep });
-    const waited = sleep.mock.calls.reduce((sum, [ms]) => sum + ms, 0);
-    expect(waited).toBe(5_000);
-    expect(sleep.mock.calls.every(([ms]) => ms <= WAKE_POLL_MS)).toBe(true);
+  it("gives up after wait_secs by the clock, even when probes are slow", async () => {
+    const c = clock(1_500);
+    await wakeBeforeConnect(host({ ...wol, wait_secs: 10 }), c);
+    // The first probe (1.5 s) runs before the packet; then at most the budget.
+    expect(c.elapsed()).toBeLessThanOrEqual(1_500 + 10_000 + 1_500);
+    expect(c.sleep.mock.calls.every(([ms]) => ms <= WAKE_POLL_MS)).toBe(true);
+  });
+
+  it("asks less often through jump hosts", async () => {
+    const c = clock(0, ["down", "up"]);
+    await wakeBeforeConnect(host(wol, { jump_hosts: [{ id: "j", host: "b", port: 22, username: "u", connection_id: "c2" } as never] }), c);
+    expect(c.sleep).toHaveBeenCalledWith(WAKE_POLL_JUMP_MS);
+  });
+
+  it("a host the probe can't read (port knocking, a timeout) gets the packet without a wait", async () => {
+    const c = clock(0, ["unknown"]);
+    await wakeBeforeConnect(host(wol), c);
+    expect(invoke).toHaveBeenCalledOnce();
+    expect(c.sleep).not.toHaveBeenCalled();
   });
 
   it("doesn't wait when the packet can't leave this device", async () => {
     invoke.mockRejectedValueOnce(new Error("network unreachable"));
-    const sleep = vi.fn(async () => {});
-    await expect(wakeBeforeConnect(host(wol), { answers: async () => false, sleep })).resolves.toBeUndefined();
-    expect(sleep).not.toHaveBeenCalled();
+    const c = clock();
+    await expect(wakeBeforeConnect(host(wol), c)).resolves.toBeUndefined();
+    expect(c.sleep).not.toHaveBeenCalled();
   });
 
   it("a host without reachability checks gets the packet and the whole wait, unprobed", async () => {
-    const answers = vi.fn(async () => true);
-    const sleep = vi.fn(async () => {});
-    await wakeBeforeConnect(host(wol, { ping_disabled: true }), { answers, sleep });
-    expect(answers).not.toHaveBeenCalled();
+    const c = clock();
+    await wakeBeforeConnect(host(wol, { ping_disabled: true }), c);
+    expect(c.answers).not.toHaveBeenCalled();
     expect(invoke).toHaveBeenCalledOnce();
-    expect(sleep).toHaveBeenCalledWith(30_000);
+    expect(c.sleep).toHaveBeenCalledWith(30_000);
   });
 
   it("does nothing for a host that only wakes by hand, has no valid MAC, or on iOS", async () => {
-    const answers = vi.fn(async () => false);
-    await wakeBeforeConnect(host({ mac: MAC, wait_secs: 15 }), { answers });
-    await wakeBeforeConnect(host({ mac: "nope", on_connect: true }), { answers });
-    await wakeBeforeConnect(host(), { answers });
+    const c = clock();
+    await wakeBeforeConnect(host({ mac: MAC, wait_secs: 15 }), c);
+    await wakeBeforeConnect(host({ mac: "nope", on_connect: true }), c);
+    await wakeBeforeConnect(host(), c);
     platform.os = "ios";
-    await wakeBeforeConnect(host(wol), { answers });
+    await wakeBeforeConnect(host(wol), c);
     expect(invoke).not.toHaveBeenCalled();
-    expect(answers).not.toHaveBeenCalled();
+    expect(c.answers).not.toHaveBeenCalled();
   });
 });

@@ -8,6 +8,7 @@ export const MAX_WAKE_WAIT_SECS = 120;
 export const DEFAULT_WAKE_PORT = 9;
 /** How often a waking host is asked whether its SSH port answers yet. */
 export const WAKE_POLL_MS = 2_000;
+export const WAKE_POLL_JUMP_MS = 10_000;
 
 /** Twelve hex digits, separated by `:`, `-` or `.` anywhere or not at all: what the backend reads. */
 export const isMacAddress = (text: string): boolean => /^[0-9a-f]{12}$/i.test(text.trim().replace(/[:.-]/g, ""));
@@ -50,42 +51,58 @@ export function sendWakePacket(s: WakeOnLanSettings): Promise<void> {
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** What a probe could tell: the port answers, it doesn't, or it can't tell (port knocking, a timeout). */
+export type Answer = "up" | "down" | "unknown";
+
 /** Whether the host's SSH port answers, the same probe as the reachability dot. */
-async function answers(conn: Connection): Promise<boolean> {
+async function answers(conn: Connection): Promise<Answer> {
   const target = { key: `wake:${conn.id}`, host: conn.host, port: conn.port, connectionIds: [conn.id], sessionId: null, connection: conn };
-  return (await probeTarget(target)).status === "up";
+  const { status } = await probeTarget(target);
+  return status === "up" ? "up" : status === "down" ? "down" : "unknown";
 }
 
 export interface WakeDeps {
-  answers?: (conn: Connection) => Promise<boolean>;
+  answers?: (conn: Connection) => Promise<Answer>;
   sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
 }
 
 /**
- * Wakes a host set to be woken on connect. A host whose SSH port already
- * answers gets no packet and no wait; otherwise the packet goes out and the
- * connect waits until the port answers, at most `wait_secs`. A packet that
- * can't leave this device boots nothing, so the connect goes ahead at once.
- * A host with reachability checks turned off isn't probed: it gets the
- * packet and the whole wait.
+ * Wakes a host set to be woken on connect.
+ * - Its SSH port answers: no packet, no wait.
+ * - It doesn't: the packet goes out, and the connect waits until the port
+ *   answers, at most `wait_secs` by the clock.
+ * - The probe can't tell (a port-knock host, a timeout): the packet goes out
+ *   without a wait, since nothing would tell when the host is up.
+ * - Reachability checks are off for the host: it isn't probed, and gets the
+ *   packet and the whole wait.
+ * A packet that can't leave this device boots nothing, so the connect goes
+ * ahead at once.
  */
-export async function wakeBeforeConnect(conn: Connection, { answers: isUp = answers, sleep = pause }: WakeDeps = {}): Promise<void> {
+export async function wakeBeforeConnect(
+  conn: Connection,
+  { answers: probe = answers, sleep = pause, now = Date.now }: WakeDeps = {},
+): Promise<void> {
   const wol = conn.wake_on_lan;
   if (!wol?.on_connect || !isMacAddress(wol.mac) || !wakeSupported()) return;
-  const probe = !conn.ping_disabled;
-  if (probe && (await isUp(conn))) return;
+  const first = conn.ping_disabled ? "unprobed" : await probe(conn);
+  if (first === "up") return;
   try {
     await sendWakePacket(wol);
   } catch {
     return;
   }
   const budget = Math.min(Math.max(wol.wait_secs ?? 0, 0), MAX_WAKE_WAIT_SECS) * 1000;
-  if (!probe) {
+  if (first === "unprobed") {
     if (budget > 0) await sleep(budget);
     return;
   }
-  for (let waited = 0; waited < budget; waited += WAKE_POLL_MS) {
-    await sleep(Math.min(WAKE_POLL_MS, budget - waited));
-    if (await isUp(conn)) return;
+  if (first === "unknown") return;
+  // Through jump hosts every probe signs in to the first one, so ask less often.
+  const every = conn.jump_hosts?.length ? WAKE_POLL_JUMP_MS : WAKE_POLL_MS;
+  const deadline = now() + budget;
+  while (now() < deadline) {
+    await sleep(Math.min(every, deadline - now()));
+    if (now() >= deadline || (await probe(conn)) === "up") return;
   }
 }
