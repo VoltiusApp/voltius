@@ -48,6 +48,8 @@ public final class JdbcWorker {
             case "mysql", "mariadb" -> {
                 url = networkUrl("mariadb", host, port, database);
                 props.setProperty("sslMode", "verify-full");
+                props.setProperty("deferCertificateValidation", "false");
+                props.setProperty("fallbackToSystemTrustStore", "true");
                 props.setProperty("allowLocalInfile", "false");
                 props.setProperty("connectTimeout", "10000");
             }
