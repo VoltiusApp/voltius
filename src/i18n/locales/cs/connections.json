@@ -64,7 +64,7 @@
       "legacyAlgorithmsTooltip": "Povolí slabé zastaralé algoritmy (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) pro stará zařízení, například starší Cisco IOS. Silné algoritmy mají stále přednost. Zapínejte jen u hostů, které to vyžadují.",
       "agentForwarding": "Přeposílání agenta",
       "shareConnection": "Sdílené připojení",
-      "shareConnectionTooltip": "Nové karty tohoto hostitele se otevírají na připojení, které už drží jiná karta, jako ControlMaster v OpenSSH: žádné další přihlášení ani další výzva 2FA. Zavřením poslední karty se připojení ukončí; pokud spadne, znovu se připojí všechny karty na něm.",
+      "shareConnectionHint": "Nové karty tohoto hostitele se otevírají na připojení, které už drží jiná karta, jako ControlMaster v OpenSSH: žádné další přihlášení ani další výzva 2FA. Zavřením poslední karty se připojení ukončí; pokud spadne, znovu se připojí všechny karty na něm.",
       "serialAutoReconnect": "Automatické opětovné připojení",
       "serialAutoReconnectTooltip": "Po výpadku automaticky znovu otevře port. Při nahrávání firmwaru do desky tuto volbu vypněte: opakované pokusy o připojení by jinak port zablokovaly nástroji pro nahrávání firmwaru.",
       "shellIntegration": "Integrace shellu",

@@ -694,7 +694,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 <SettingRow
                   icon="lucide:cable"
                   label={t("connections.form.shareConnection")}
-                  title={t("connections.form.shareConnectionTooltip")}
+                  hint={t("connections.form.shareConnectionHint")}
                 >
                   <Toggle checked={shareConnection} onChange={(v) => { markDirty(); setShareConnection(v); }} />
                 </SettingRow>

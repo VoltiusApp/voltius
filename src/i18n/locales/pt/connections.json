@@ -64,7 +64,7 @@
       "legacyAlgorithmsTooltip": "Permitir algoritmos legados fracos (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) para dispositivos antigos, como Cisco IOS legado. Algoritmos fortes ainda são preferidos. Habilite apenas para hosts que exigirem.",
       "agentForwarding": "Encaminhamento de Agente",
       "shareConnection": "Conexão compartilhada",
-      "shareConnectionTooltip": "Novas abas deste host abrem numa conexão que outra aba já mantém, como o ControlMaster do OpenSSH: sem novo login nem nova solicitação de 2FA. Fechar a última aba encerra a conexão; se ela cair, todas as abas nela se reconectam.",
+      "shareConnectionHint": "Novas abas deste host abrem numa conexão que outra aba já mantém, como o ControlMaster do OpenSSH: sem novo login nem nova solicitação de 2FA. Fechar a última aba encerra a conexão; se ela cair, todas as abas nela se reconectam.",
       "serialAutoReconnect": "Reconectar automaticamente",
       "serialAutoReconnectTooltip": "Reabrir a porta automaticamente após uma queda. Desligue isso para placas que você reflasha: o loop de tentativas pegaria a porta de volta enquanto a ferramenta de gravação precisa dela.",
       "shellIntegration": "Integração de Shell",

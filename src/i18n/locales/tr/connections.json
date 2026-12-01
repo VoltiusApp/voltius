@@ -64,7 +64,7 @@
       "legacyAlgorithmsTooltip": "Eski Cisco IOS gibi eski cihazlar için zayıf, eski algoritmalara (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) izin verir. Güçlü algoritmalar yine de önceliklidir. Yalnızca bunu gerektiren sunucularda etkinleştirin.",
       "agentForwarding": "Ajan yönlendirme",
       "shareConnection": "Paylaşılan bağlantı",
-      "shareConnectionTooltip": "Bu sunucunun yeni sekmeleri, başka bir sekmenin zaten tuttuğu bağlantı üzerinde açılır, OpenSSH'teki ControlMaster gibi: ikinci oturum açma ve ikinci 2FA istemi yok. Son sekmeyi kapatmak bağlantıyı kapatır; bağlantı koparsa üzerindeki tüm sekmeler yeniden bağlanır.",
+      "shareConnectionHint": "Bu sunucunun yeni sekmeleri, başka bir sekmenin zaten tuttuğu bağlantı üzerinde açılır, OpenSSH'teki ControlMaster gibi: ikinci oturum açma ve ikinci 2FA istemi yok. Son sekmeyi kapatmak bağlantıyı kapatır; bağlantı koparsa üzerindeki tüm sekmeler yeniden bağlanır.",
       "serialAutoReconnect": "Otomatik yeniden bağlan",
       "serialAutoReconnectTooltip": "Bağlantı koptuğunda portu otomatik olarak yeniden açar. Yazılımını yeniden yüklediğiniz kartlarda bunu kapatın; aksi hâlde yeniden deneme döngüsü, yükleme aracının ihtiyaç duyduğu portu geri alır.",
       "shellIntegration": "Kabuk entegrasyonu",
