@@ -190,7 +190,7 @@
         ]
       },
       "integrations": {
-        "mobileSub": "MCP-Server für KI-Agenten",
+        "mobileSub": "Passwortmanager, MCP-Server",
         "label": "Integrationen",
         "keywords": [
           "mcp",
@@ -654,6 +654,7 @@
     "integrations": {
       "mcp": {
         "title": "MCP",
+        "desktopOnly": "Nur auf dem Desktop: MCP-Clients erreichen Voltius über einen lokalen Socket auf deinem Computer.",
         "sub": "Erlaubt lokalen MCP-Clients (wie Claude Code), über einen privaten Socket auf jedem Host in deinem Tresor und auf diesem Computer Befehle auszuführen sowie Dateien zu lesen, zu schreiben und zu löschen, gespeicherte Verbindungen, Schlüssel und Identitäten anzulegen, zu ändern oder zu löschen, deine gespeicherten Snippets auf diesen Hosts auszuführen, SSH-Host-Schlüssel zu autorisieren, die von dir eingegebenen Befehle zu lesen, deine Dateiübertragungen einzusehen, abzubrechen oder zu wiederholen, zu sehen, welche deiner gespeicherten Hosts erreichbar sind, deine Terminal-Tabs und geteilten Bereiche neu anzuordnen, die Mitglieder und Einladungen deines Teams zu verwalten, deine Terminalsitzungen mit deinem Team zu teilen oder die Steuerung abzugeben, jede Einstellung dieser App zu lesen und zu ändern und dein Abo einzusehen. Die Freigabe erfolgt in diesem Client, nicht in Voltius. Standardmäßig aus. Außerdem kann er Plugins installieren, aktualisieren und entfernen sowie deine gespeicherten Objekte exportieren oder importieren.",
         "running": "Läuft",
         "quickSetup": {
@@ -689,6 +690,42 @@
           "empty": "Kein installiertes Plugin stellt Tools bereit.",
           "count_one": "{{count}} Tool",
           "count_other": "{{count}} Tools"
+        }
+      },
+      "passwordManagers": {
+        "title": "Passwortmanager",
+        "hint": "Importierte Einträge werden beim Start und alle sechs Stunden mit 1Password und Bitwarden abgeglichen, nur solange die CLI entsperrt ist. Übernommen wird nichts ohne deine Wahl.",
+        "linked": "Verknüpft: {{count}}",
+        "lastChecked": "Geprüft {{when}}",
+        "never": "Noch nicht geprüft",
+        "checkNow": "Jetzt prüfen",
+        "unlink": "Verknüpfung lösen",
+        "noChanges": "Keine Änderungen in {{manager}}.",
+        "desktopOnly": "Nur auf dem Desktop: Der Abgleich nutzt die CLI des Passwortmanagers (op oder bw), und die gibt es auf Smartphones nicht.",
+        "state": {
+          "unlocked": "Entsperrt",
+          "locked": "Gesperrt",
+          "signedOut": "Nicht angemeldet",
+          "missing": "CLI nicht gefunden"
+        },
+        "changes": {
+          "title": "Änderungen in deinem Passwortmanager",
+          "toast": "Importierte Einträge in deinem Passwortmanager geändert: {{count}}",
+          "review": "Ansehen",
+          "apply": "Übernehmen",
+          "later": "Später",
+          "applyFailed": "{{count}} Einträge konnten nicht übernommen werden. Sie bleiben in der Liste.",
+          "removed": "Aus {{manager}} entfernt. Verknüpfung lösen? Die Kopie in Voltius bleibt.",
+          "conflict": "Auch in Voltius geändert",
+          "fields": {
+            "username": "Benutzername",
+            "password": "Passwort",
+            "totp": "TOTP-Geheimnis",
+            "privateKey": "Privater Schlüssel",
+            "publicKey": "Öffentlicher Schlüssel",
+            "host": "Host",
+            "port": "Port"
+          }
         }
       }
     },
@@ -1234,6 +1271,15 @@
         "detectedNone": "Erkannt: keiner (direkte Verbindung)",
         "passwordSaveFailed": "Das Proxy-Passwort konnte nicht gespeichert werden: {{error}}"
       },
+      "proxyCommands": {
+        "title": "Erlaubte Proxy-Befehle",
+        "empty": "Auf diesem Gerät wurde noch kein Proxy-Befehl erlaubt.",
+        "desc": "Läuft auf diesem Gerät, wenn ein Host verbindet, der ihn nutzt. Widerrufe ihn, damit wieder gefragt wird.",
+        "revoke": "Widerrufen",
+        "revokeOne": "Einen Befehl widerrufen",
+        "revokeFailed": "Widerrufen fehlgeschlagen: {{error}}",
+        "desktopOnly": "Proxy-Befehle laufen nur in der Desktop-App."
+      },
       "persistentSessions": {
         "title": "Dauerhafte Sitzungen",
         "desc": "Hält deine Shell und laufende Prozesse über Verbindungsabbrüche hinweg am Leben, indem die entfernte Shell in tmux läuft (ersatzweise screen). Erfordert tmux oder screen auf dem Host. Lässt sich pro Host unter „Erweitert“ in den Einstellungen der Verbindung überschreiben. Hat der Host kein tmux, kann Voltius in den Einstellungen des Hosts ein eigenes installieren (ohne Root-Rechte)."
@@ -1323,7 +1369,7 @@
             "match": "Nicht synchronisiert · Match-Block",
             "include": "Nicht synchronisiert · Include konnte nicht gelesen werden",
             "includeOutside": "Nicht synchronisiert · Include außerhalb von ~/.ssh",
-            "proxyCommand": "Nicht synchronisiert · ProxyCommand wird nicht unterstützt",
+            "proxyCommand": "Nicht synchronisiert · Hosts mit ProxyCommand kommen über den Import",
             "key": "Schlüssel nicht lesbar · Host ohne Schlüssel angelegt",
             "keyNotCopied": "Schlüssel nicht kopiert · Host ohne Schlüssel angelegt",
             "pending": "Wartet · der Host ist von deinem anderen Gerät noch nicht angekommen"
@@ -1421,6 +1467,9 @@
       },
       "mcpServer": {
         "label": "MCP-Server"
+      },
+      "passwordManagerChanges": {
+        "label": "Änderungen aus Passwortmanagern melden"
       }
     },
     "shortcuts": {
@@ -1461,6 +1510,10 @@
         "newTab": {
           "label": "Neuer Tab",
           "desc": "Zur Host-Ansicht wechseln"
+        },
+        "openLocalTerminal": {
+          "label": "Lokales Terminal öffnen",
+          "desc": "Öffnet deine bevorzugte Shell in einem neuen Tab"
         },
         "duplicateSession": {
           "label": "Sitzung duplizieren",

@@ -276,6 +276,8 @@
       "connectAndSave": "Verbinden & speichern",
       "continueAndSave": "Weiter & speichern",
       "steps": {
+        "waking": "Host wird aufgeweckt (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · {{waited}} s von {{max}} s",
         "tcpConnection": "TCP-Verbindung",
         "sshHandshake": "SSH-Handshake",
         "authenticating": "Authentifizierung",
@@ -304,6 +306,9 @@
         "title": "Verbindung fehlgeschlagen",
         "retry": "Erneut versuchen",
         "enableLegacyAndRetry": "Legacy-Algorithmen aktivieren und erneut versuchen",
+        "allowProxyCommandAndRetry": "Diesen Befehl auf diesem Gerät erlauben und verbinden",
+        "proxyCommandNotAllowed": "Dieser Host verbindet über einen Befehl auf diesem Gerät, der hier noch nicht erlaubt wurde:",
+        "allowProxyCommandFailed": "Die Erlaubnis konnte nicht gespeichert werden: {{error}}",
         "dismiss": "Schließen"
       },
       "hostKeyConflict": {
@@ -313,7 +318,11 @@
         "abort": "Abbrechen",
         "stored": "Gespeichert",
         "received": "Empfangen",
-        "description": "Der Fingerabdruck für <host>{{address}}</host> hat sich geändert."
+        "description": "Der Fingerabdruck für <host>{{address}}</host> hat sich geändert.",
+        "unknownTitle": "UNGEPRÜFTER HOST-SCHLÜSSEL",
+        "unknownDescription": "<host>{{address}}</host> hat einen Schlüssel gezeigt, den dieses Gerät noch nicht kennt.",
+        "certificateExpected": "Eine vertrauenswürdige Zertifizierungsstelle deckt diesen Host ab, aber er hat kein gültiges Zertifikat von ihr gezeigt. Vertraue diesem Schlüssel nur, wenn du seinen Fingerabdruck auf anderem Weg geprüft hast.",
+        "trust": "Diesem Schlüssel vertrauen"
       },
       "passphrasePrompt": {
         "title": "SCHLÜSSEL-PASSPHRASE ERFORDERLICH",
@@ -360,6 +369,13 @@
         "onlyMe": "Nur mich",
         "ownNote": "Nur für dich. Teammitglieder behalten die Einstellungen des Hosts.",
         "teamNote": "„Alle“ ändert {{host}} für das ganze Team. „Nur mich“ lässt den Host, wie er ist."
+      },
+      "authQuestion": {
+        "title": "Der Server fragt",
+        "host": "Anmeldung bei {{host}}",
+        "jumpHost": "Anmeldung beim Jump-Host {{host}}",
+        "submit": "Anmelden",
+        "insertCode": "Code aus dem gespeicherten Geheimnis einfügen"
       }
     },
     "statusBar": {

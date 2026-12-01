@@ -1,6 +1,8 @@
 {
   "knownHosts": {
     "tlsBadge": "TLS",
+    "learnedBadge": "Gelernt",
+    "learnedHint": "Automatisch hinzugefügt: Der Server hat diesen Schlüssel angekündigt und bewiesen, dass er ihn besitzt",
     "caVerified": "Zertifizierungsstelle",
     "toolbar": {
       "deleteSelected": "Auswahl löschen",
@@ -14,6 +16,31 @@
         "title_other": "{{count}} bekannte Hosts löschen?",
         "message_one": "Damit wird der vertrauenswürdige Fingerabdruck entfernt. Die nächste Verbindung zu diesem Host wird als neu behandelt.",
         "message_other": "Damit werden die vertrauenswürdigen Fingerabdrücke entfernt. Die nächste Verbindung zu diesen Hosts wird als neu behandelt."
+      }
+    },
+    "authorities": {
+      "title": "Zertifizierungsstellen",
+      "hint": "Einem Server, dessen Host-Zertifikat eine dieser Stellen signiert hat, wird ohne Nachfrage vertraut, wie bei @cert-authority in der known_hosts von OpenSSH. Einem Host, den sie abdecken, der kein solches Zertifikat zeigt und keinen gespeicherten Schlüssel hat, wird nie ohne Nachfrage vertraut.",
+      "add": "Hinzufügen",
+      "import": "Aus ~/.ssh/known_hosts importieren",
+      "importFile": "Aus Datei importieren",
+      "importDesktopOnly": "Nur auf dem Desktop. Nutze hier „Aus Datei importieren“.",
+      "empty": "Keiner Zertifizierungsstelle wird vertraut.",
+      "everyPort": "jeder Port",
+      "onPort": "Port {{port}}",
+      "alreadyTrusted": "Dieser Zertifizierungsstelle wird für diese Hosts schon vertraut.",
+      "imported": "Importiert: {{added}} hinzugefügt, {{existing}} schon vertraut, {{skipped}} übersprungen.",
+      "form": {
+        "patterns": "Hosts",
+        "port": "Port",
+        "anyPort": "Jeder Port",
+        "publicKey": "Öffentlicher Schlüssel der Zertifizierungsstelle",
+        "trust": "Vertrauen",
+        "invalidPort": "Gib einen Port von 1 bis 65535 ein. Leer bedeutet 22."
+      },
+      "confirmDelete": {
+        "title": "Dieser Zertifizierungsstelle nicht mehr vertrauen?",
+        "message": "Hosts, die auf {{patterns}} passen, werden wieder über den Fingerabdruck ihres Schlüssels geprüft."
       }
     }
   }

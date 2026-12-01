@@ -63,6 +63,8 @@
       "legacyAlgorithms": "Legacy-Algorithmen",
       "legacyAlgorithmsTooltip": "Erlaubt schwache, veraltete Algorithmen (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) für alte Geräte wie ältere Cisco-IOS-Versionen. Starke Algorithmen werden weiterhin bevorzugt. Nur für Hosts aktivieren, die es benötigen.",
       "agentForwarding": "Agent-Weiterleitung",
+      "shareConnection": "Geteilte Verbindung",
+      "shareConnectionHint": "Neue Tabs zu diesem Host nutzen eine Verbindung, die ein anderer Tab schon hält, wie ControlMaster in OpenSSH: keine zweite Anmeldung, keine zweite 2FA-Abfrage. Schließt du den letzten Tab, endet die Verbindung. Bricht sie ab, verbindet sich jeder Tab darauf neu.",
       "serialAutoReconnect": "Automatisch neu verbinden",
       "serialAutoReconnectTooltip": "Öffnet den Port nach einem Abbruch automatisch wieder. Schalte das bei Boards aus, die du neu flashst: Sonst holt sich die Wiederholungsschleife den Port zurück, während das Flash-Tool ihn braucht.",
       "shellIntegration": "Shell-Integration",
@@ -103,7 +105,8 @@
           "system": "System",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "Befehl"
         },
         "host": "Proxy-Host",
         "port": "Proxy-Port",
@@ -111,7 +114,14 @@
         "portInvalid": "Der Port muss zwischen 1 und 65535 liegen",
         "username": "Proxy-Benutzername",
         "password": "Proxy-Passwort",
-        "passwordSaved": "••• gespeichert"
+        "passwordSaved": "••• gespeichert",
+        "command": "Proxy-Befehl",
+        "commandHint": "Läuft auf diesem Gerät und führt die SSH-Verbindung über seine Ein- und Ausgabe, wie ProxyCommand in OpenSSH. %h und %n stehen für den Host, %p für den Port, %r für den Benutzer, %% für ein Prozentzeichen. Jedes Gerät fragt einmal, bevor es ihn ausführt.",
+        "commandMissing": "Gib den Befehl ein, über den verbunden wird",
+        "commandDesktopOnly": "Nur in der Desktop-App",
+        "commandNotWithJumpHosts": "Nicht mit Jump-Hosts: am ersten Jump-Host einstellen",
+        "commandWithJumpHosts": "Dieser Host hat auch Jump-Hosts. Entferne sie oder stelle den Befehl stattdessen am ersten Jump-Host ein.",
+        "jumpHostsNotWithCommand": "Nicht mit einem Proxy-Befehl"
       },
       "connectAsHost": "Host-Zugangsdaten",
       "sharedWithTeam": "mit dem Team geteilt",
@@ -241,6 +251,7 @@
       "title": "Port-Knocking",
       "enable": "Vor dem Verbinden anklopfen",
       "hint": "Wird von diesem Gerät über den Proxy dieses Hosts vor jeder SSH-, SFTP- und Portweiterleitungsverbindung gesendet.",
+      "unavailableViaCommand": "Nicht verfügbar, solange dieser Host über einen Proxy-Befehl verbindet.",
       "viaBastion": "Dieser Host verbindet sich über {{name}}, daher klopft Voltius bei {{name}} mit dessen eigenen Knock-Einstellungen an.",
       "sequence": "Sequenz",
       "reorderHint": "Halten und ziehen zum Umsortieren · Wird in dieser Reihenfolge gesendet",
@@ -257,11 +268,29 @@
         "empty": "Füge mindestens einen Port hinzu.",
         "port": "Ports müssen zwischen 1 und 65535 liegen.",
         "udp-proxy": "UDP-Knocks können nicht über den Proxy dieses Hosts laufen. Verwende TCP-Schritte oder eine direkte Verbindung.",
-        "udp-system": "UDP-Knocks schlagen fehl, wenn der System-Proxy verwendet wird."
+        "udp-system": "UDP-Knocks schlagen fehl, wenn der System-Proxy verwendet wird.",
+        "proxy-command": "Port-Knocking geht nicht über einen Proxy-Befehl. Schalte Port-Knocking aus oder wähle für diesen Host einen anderen Proxy."
       },
       "serverTooOld": "Dieser Voltius-Server ist zu alt, um Knock-Sequenzen für Hosts in Team-Tresoren zu speichern. Bitte den Administrator, den Server zu aktualisieren, um hier Port-Knocking zu nutzen.",
       "sequenceUnavailable": "Die Knock-Sequenz für diesen Host ist auf diesem Gerät nicht verfügbar.",
       "sequenceInvalid": "Die Knock-Sequenz dieses Hosts ist ungültig. Korrigiere sie in den Port-Knocking-Einstellungen des Hosts."
+    },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Diesen Host aufwecken",
+      "hint": "Sendet ein Magic Packet, das den Host einschaltet. Es geht an die Broadcast-Adresse des lokalen Netzes, wenn du keine angibst, und kommt nur über einen Router, der es weiterleitet.",
+      "mac": "MAC-Adresse",
+      "macInvalid": "Gib eine MAC-Adresse wie 00:1a:2b:3c:4d:5e ein",
+      "broadcast": "Broadcast-Adresse",
+      "port": "Port",
+      "onConnect": "Vor dem Verbinden aufwecken",
+      "wait": "Nach dem Aufwecken warten",
+      "waitNote": "Sekunden, höchstens {{max}}",
+      "sendNow": "Jetzt senden",
+      "sent": "Paket gesendet",
+      "broadcastInvalid": "Gib eine IPv4-Adresse wie 192.168.1.255 ein",
+      "jumpHostsNote": "Nicht über Jump-Hosts: Das Paket erreicht nur das Netz dieses Geräts.",
+      "iosNote": "iOS lässt Apps keine Wake-on-LAN-Pakete senden. Deine anderen Geräte nutzen diese Einstellungen trotzdem."
     },
     "netbird": {
       "title": "NetBird SSH",
@@ -275,6 +304,16 @@
       "tokenType": "Von NetBird akzeptiertes Token",
       "incomplete": "Gib einen HTTPS-Aussteller, eine Client-ID und den SHA256-Fingerabdruck des Host-Schlüssels des Peers ein.",
       "unsupported": "Google kann nicht verwendet werden: Seine Geräte- und Token-Endpunkte liegen auf einem anderen Ursprung als sein Aussteller."
+    },
+    "totp": {
+      "secret": "TOTP-Geheimnis (Zwei-Faktor)",
+      "placeholder": "Base32-Geheimnis oder otpauth://-Link",
+      "invalid": "Das ist kein TOTP-Geheimnis: Nimm den Base32-Schlüssel oder den otpauth://-Link.",
+      "currentCode": "Aktueller Code:",
+      "autofill": "Codes automatisch eintragen",
+      "autofillHint": "Voltius beantwortet die Code-Abfrage des Servers selbst. Dein Tresor hält dann beide Faktoren.",
+      "autofillNeedsSecret": "Gib oben ein gültiges TOTP-Geheimnis ein, um das einzuschalten.",
+      "teamDisabled": "TOTP-Geheimnisse bleiben in persönlichen Tresoren. Fragt der Server nach dem Code, fragt Voltius dich."
     }
   }
 }

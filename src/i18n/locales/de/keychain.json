@@ -54,6 +54,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "Zertifikat",
+        "expired": "Zertifikat abgelaufen",
+        "notYetValid": "Zertifikat noch nicht gültig",
+        "unusable": "Zertifikat unbrauchbar"
+      },
       "addedOn": "hinzugefügt am {{date}}",
       "passwordBadge": "Passwort",
       "sshKeysLabel": "SSH-Schlüssel",
@@ -90,6 +96,19 @@
       "invalidKey": "Ungültiger Schlüssel",
       "invalidPublicKey": "Kein öffentlicher SSH-Schlüssel. Erwartet wird „ssh-ed25519 AAAA… comment“ in einer Zeile. Er wird nicht gespeichert und kann keinem Host hinzugefügt werden.",
       "keyPassphrasePlaceholder": "Passphrase des Schlüssels",
+      "certificate": "Zertifikat",
+      "certificateHint": "Die -cert.pub des Schlüssels von deiner CA. Server, die der CA vertrauen, nehmen es an; andere nehmen weiterhin den Schlüssel selbst.",
+      "certificateInvalid": "Das ist kein OpenSSH-Zertifikat (es beginnt mit etwas wie ssh-ed25519-cert-v01@openssh.com).",
+      "certificateStatus": {
+        "otherKey": "Dieses Zertifikat gehört zu einem anderen Schlüssel und wird deshalb nicht verwendet.",
+        "unreadable": "Dieses Zertifikat ist nicht lesbar.",
+        "expired": "Abgelaufen am {{date}}. Server lehnen es ab, deshalb wird nur der Schlüssel selbst versucht",
+        "notYetValid": "Nicht gültig vor {{date}}",
+        "validUntil": "Gültig bis {{date}}",
+        "validForever": "Läuft nie ab",
+        "principals": "Principals: {{principals}}",
+        "anyPrincipal": "Jeder Benutzer"
+      },
       "incompleteKey": "Unvollständiger Schlüssel",
       "unrecognizedKey": "Unbekanntes Schlüsselformat"
     },

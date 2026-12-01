@@ -194,6 +194,7 @@
       "secretsUploadPending": "Verschoben, aber die Zugangsdaten konnten noch nicht hochgeladen werden. Sie bleiben auf diesem Gerät, und beim nächsten Laden des Tresors wird es erneut versucht: {{error}}",
       "failedToSaveTeamSecret": "Team-Geheimnis konnte nicht gespeichert werden: {{status}}",
       "serverLacksTeamSecretType": "Dieser Voltius-Server ist zu alt, um das in einem Team-Tresor zu speichern. Bitte den Administrator, den Server zu aktualisieren, und speichere dann erneut.",
+      "personalOnlyTeamSecret": "TOTP-Geheimnisse bleiben in persönlichen Tresoren und werden nicht mit einem Team geteilt.",
       "teamSecretRefused": "Der Team-Tresor hat das nicht angenommen, deshalb wurde es nicht gespeichert: {{error}}",
       "teamSecretUploadPending": "Noch nicht in den Team-Tresor hochgeladen. Es bleibt erhalten, bis Voltius geschlossen wird, und beim nächsten Laden des Tresors wird es erneut versucht: {{error}}",
       "failedToLoadServerCapabilities": "Es konnte nicht geprüft werden, was der Server unterstützt ({{status}})",
