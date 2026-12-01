@@ -14,6 +14,13 @@
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-dependency-plugin</artifactId><version>3.8.1</version>
       <executions><execution><id>drivers</id><phase>package</phase><goals><goal>copy-dependencies</goal></goals>
         <configuration><includeScope>runtime</includeScope><outputDirectory>${project.build.directory}/drivers</outputDirectory></configuration>
+      </execution>
+      <execution><id>driver-sources</id><phase>package</phase><goals><goal>copy-dependencies</goal></goals>
+        <configuration>
+          <includeArtifactIds>mariadb-java-client</includeArtifactIds><classifier>sources</classifier>
+          <failOnMissingClassifierArtifact>true</failOnMissingClassifierArtifact>
+          <outputDirectory>${project.build.directory}/sources</outputDirectory>
+        </configuration>
       </execution></executions>
     </plugin>
   </plugins></build>

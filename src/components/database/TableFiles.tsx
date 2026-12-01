@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { invoke } from "@/lib/invoke";
 import { saveSystemDialog } from "@/services/systemDialog";
 import { importCsv } from "@/lib/database/csv";
+import { importTypedRows } from "@/lib/database/typedImport";
 import { insertScript } from "@/lib/database/sqlExport";
 import type { DatabaseEngine, GridEdit } from "@/lib/database/gridEdits";
 import type { ResultSet } from "@/lib/database/client";
@@ -26,13 +27,19 @@ export function TableFiles({
     [pending, setPending] = useState<GridEdit[]>([]),
     [name, setName] = useState(""),
     [nulls, setNulls] = useState(false),
+    [skipGenerated, setSkipGenerated] = useState(false),
     [error, setError] = useState("");
   async function read(f: File) {
     try {
       setError("");
       setPending([]);
-      if (f.size > 8 * 1024 * 1024) throw Error("CSV file exceeds 8 MiB");
-      setPending(importCsv(await f.text(), table, nulls));
+      if (f.size > 8 * 1024 * 1024) throw Error("Import file exceeds 8 MiB");
+      const content = await f.text();
+      setPending(
+        f.name.toLowerCase().endsWith(".ndjson")
+          ? importTypedRows(content, table, skipGenerated)
+          : importCsv(content, table, nulls),
+      );
       setName(f.name);
     } catch (e) {
       setError(String(e));
@@ -65,7 +72,7 @@ export function TableFiles({
         {writable && (
           <>
             <button disabled={busy} onClick={() => file.current?.click()}>
-              Import CSV…
+              Import CSV or typed JSON
             </button>
             <label>
               <input
@@ -76,11 +83,22 @@ export function TableFiles({
               />{" "}
               Unquoted \N means NULL
             </label>
+            {table.columns.some((c) => !c.writable) && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={skipGenerated}
+                  disabled={busy || pending.length > 0}
+                  onChange={(e) => setSkipGenerated(e.target.checked)}
+                />
+                Omit generated columns on JSON import
+              </label>
+            )}
             <input
               hidden
               ref={file}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.ndjson,text/csv,application/x-ndjson"
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 e.target.value = "";

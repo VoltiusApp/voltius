@@ -4,10 +4,21 @@ import type { ResultSet } from "@/lib/database/client";
 import { displayCell } from "@/lib/database/files";
 import type { TableInfo } from "@/lib/database/catalog";
 
+function gridValue(value: Cell) {
+  if (value instanceof Uint8Array)
+    return (
+      value.byteLength +
+      " bytes · " +
+      displayCell(value.subarray(0, 32)) +
+      (value.byteLength > 32 ? "…" : "")
+    );
+  return displayCell(value);
+}
+
 export function DataGrid({
   result,
   table,
-  disabled,
+  disabled: busy,
   save,
 }: {
   result: ResultSet;
@@ -17,6 +28,8 @@ export function DataGrid({
 }) {
   const [edit, setEdit] = useState<number | "insert" | null>(null);
   const [changes, setChanges] = useState<Map<number, Cell>>(new Map());
+  const [reading, setReading] = useState(false);
+  const disabled = busy || reading;
   const [confirmDelete, setConfirmDelete] = useState(false),
     [error, setError] = useState("");
   function start(index: number | "insert") {
@@ -61,7 +74,11 @@ export function DataGrid({
             const original =
               edit === "insert" ? undefined : result.rows[edit][i];
             const current = changes.has(i) ? changes.get(i) : original;
-            const binary = current instanceof Uint8Array;
+            const binary =
+              current instanceof Uint8Array ||
+              /^(?:(?:tiny|medium|long)?blob|(?:var)?binary|bytea|image)(?:\b|\()/i.test(
+                col.type,
+              );
             const change = (value: Cell) =>
               setChanges((old) => new Map(old).set(i, value));
             return (
@@ -70,10 +87,35 @@ export function DataGrid({
                 <div className="db-bar">
                   <input
                     disabled={disabled || !col.writable || binary}
-                    value={current == null ? "" : displayCell(current)}
+                    value={current == null ? "" : gridValue(current)}
                     placeholder={current === null ? "NULL" : "Database default"}
                     onChange={(e) => change(e.target.value)}
                   />
+                  {binary && col.writable && (
+                    <input
+                      aria-label={"Choose binary file for " + col.name}
+                      type="file"
+                      disabled={disabled}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!f) return;
+                        setReading(true);
+                        setError("");
+                        try {
+                          if (f.size > 2 * 1024 * 1024)
+                            throw Error(
+                              "Choose a binary file of at most 2 MiB",
+                            );
+                          change(new Uint8Array(await f.arrayBuffer()));
+                        } catch (err) {
+                          setError(String(err));
+                        } finally {
+                          setReading(false);
+                        }
+                      }}
+                    />
+                  )}
                   {col.writable && (
                     <button disabled={disabled} onClick={() => change(null)}>
                       NULL
@@ -133,7 +175,7 @@ export function DataGrid({
                 )}
                 {row.map((v, i) => (
                   <td key={i} className={v === null ? "db-null" : undefined}>
-                    {displayCell(v)}
+                    {gridValue(v)}
                   </td>
                 ))}
               </tr>

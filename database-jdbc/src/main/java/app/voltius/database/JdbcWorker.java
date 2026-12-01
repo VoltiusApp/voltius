@@ -38,6 +38,7 @@ public final class JdbcWorker {
         props.setProperty("sslmode", "verify-full");
         props.setProperty("sslfactory", "org.postgresql.ssl.DefaultJavaSSLFactory");
         props.setProperty("stringtype", "unspecified");
+        props.setProperty("maxResultBuffer", "32M");
         props.setProperty("connectTimeout", "10");
       }
       case "mysql", "mariadb" -> {
@@ -205,7 +206,8 @@ public final class JdbcWorker {
     JsonArray parameters = request.getAsJsonArray("parameters");
     try (Statement stmt = parameters.isEmpty() ? db.createStatement() : db.prepareStatement(sql)) {
       stmt.setQueryTimeout(60);
-      stmt.setMaxRows(MAX_ROWS + 1);
+      // Some drivers implement setMaxRows with SET ROWCOUNT, which also truncates writes.
+      // Limit preview rows in result() while leaving SQL execution semantics intact.
       stmt.setFetchSize(100);
       int i = 0;
       for (JsonElement arg : parameters) {

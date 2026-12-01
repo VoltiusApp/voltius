@@ -15,6 +15,7 @@ import {
 import { saveGridEdits } from "../src/lib/database/gridEdits.ts";
 import { importCsv } from "../src/lib/database/csv.ts";
 import { insertScript } from "../src/lib/database/sqlExport.ts";
+import { importTypedRows } from "../src/lib/database/typedImport.ts";
 import {
   catalogReport,
   catalogSections,
@@ -176,9 +177,10 @@ try {
       { length: 600 },
       (_, i) => "(" + String(i + 1000) + ",'=A1')",
     ).join(",");
-    await query({
+    const [bulk] = await query({
       sql: "INSERT INTO " + name + " (id,label) VALUES " + values,
     });
+    assert.equal(bulk.affected, 600);
     const dir = await mkdtemp(join(tmpdir(), "voltius-export-"));
     try {
       for (const format of ["csv", "ndjson"]) {
@@ -197,6 +199,25 @@ try {
         const content = await readFile(path, "utf8");
         assert.equal(content.trimEnd().split("\n").length, 602);
         if (format === "csv") assert.ok(content.includes('"\'=A1"'));
+        else {
+          const edits = importTypedRows(content, info, false);
+          assert.equal(edits.length, 601);
+          const keep = edits.find((e) => e.values.get(0) === 123n);
+          assert.ok(keep);
+          await query({ sql: "DELETE FROM " + name + " WHERE id=123" });
+          await saveGridEdits(connection, info, [keep]);
+          assert.deepEqual(
+            (
+              await query(
+                pageQuery(engine, info, 0, {
+                  filterColumn: 1,
+                  contains: "Ada",
+                }),
+              )
+            )[0].rows,
+            [original],
+          );
+        }
       }
     } finally {
       await rm(dir, { recursive: true, force: true });

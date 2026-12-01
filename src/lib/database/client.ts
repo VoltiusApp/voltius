@@ -96,9 +96,12 @@ export async function connect(
           : { ...profile, password, port, tunnel: !!tunnel },
       writable,
     };
-    const result = await withLeaveLockSuppressed(() =>
-      invoke<{ id: string; name: string } | null>("database_open", args),
-    );
+    const open = () =>
+      invoke<{ id: string; name: string } | null>("database_open", args);
+    const result =
+      profile.engine === "sqlite"
+        ? await withLeaveLockSuppressed(open)
+        : await open();
     return result
       ? {
           ...result,

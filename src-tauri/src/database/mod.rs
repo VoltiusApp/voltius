@@ -6,7 +6,7 @@ use rusqlite::{Connection, InterruptHandle};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State, Webview};
@@ -41,6 +41,14 @@ impl Session {
 pub struct Sessions {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     generation: AtomicU64,
+    opening: AtomicUsize,
+}
+
+struct Opening<'a>(&'a AtomicUsize);
+impl Drop for Opening<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl Sessions {
@@ -94,7 +102,19 @@ pub async fn database_open(
     writable: bool,
 ) -> Result<Option<Opened>, String> {
     access(&app, &webview)?;
-    let generation = app.state::<Sessions>().generation.load(Ordering::SeqCst);
+    let state = app.state::<Sessions>();
+    let generation = state.generation.load(Ordering::SeqCst);
+    let _opening = {
+        let active = state
+            .sessions
+            .lock()
+            .map_err(|_| "Database service unavailable")?;
+        if active.len() + state.opening.load(Ordering::SeqCst) >= 8 {
+            return Err("Close a connection before opening another".into());
+        }
+        state.opening.fetch_add(1, Ordering::SeqCst);
+        Opening(&state.opening)
+    };
     let owner = app.clone();
     let opened = tauri::async_runtime::spawn_blocking(move || -> Result<_, String> {
         if let Some(profile) = profile {

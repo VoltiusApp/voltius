@@ -410,6 +410,8 @@ Use **Run entire script** for SQLite statements, PostgreSQL dollar-quoted bodies
 
 For the full desktop build, install Maven and JDK 21 alongside the usual Voltius build prerequisites, set `JAVA_HOME`, and run `pnpm database:dev` or `pnpm database:build` on the target OS and architecture. The build packages the JDBC drivers and a private Java runtime. End users do not need to install Java. The standard build includes the SQLite backend.
 
+The grid also imports typed JSON exports (`.ndjson`) in a transaction, up to 10,000 rows and 8 MiB per file. Binary values, SQL NULL and 64-bit integers retain their types. Imports with generated columns require explicit confirmation to omit those columns. To change a binary cell, choose its replacement file in the row editor.
+
 ### Cross-compiling in Docker
 
 `Dockerfile.cross-compile` builds Windows (x64/ARM64) and Linux (x64/ARM64) binaries without setting up a toolchain on your machine. Tauri requires `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_KEY_PASSWORD` to be set even without code signing; any non-empty value works.
