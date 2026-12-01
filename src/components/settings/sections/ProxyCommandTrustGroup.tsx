@@ -35,22 +35,24 @@ export function ProxyCommandTrustGroup() {
     }
   };
 
-  if (!isMobile && commands.length === 0) return null;
-
   return (
     <SettingsGroup title={t("settings.hosts.proxyCommands.title")} divided>
       {isMobile ? (
-        <SettingRow title={t("settings.hosts.proxyCommands.title")} desc={t("settings.hosts.proxyCommands.desktopOnly")}>
+        <SettingRow title={t("settings.hosts.proxyCommands.revokeOne")} desc={t("settings.hosts.proxyCommands.desktopOnly")}>
           <button type="button" className={SETTINGS_ROW_BUTTON} disabled title={t("settings.hosts.proxyCommands.desktopOnly")}>
             {t("settings.hosts.proxyCommands.revoke")}
           </button>
         </SettingRow>
+      ) : commands.length === 0 ? (
+        <p className="px-4 py-3 text-xs text-(--t-text-dim)">{t("settings.hosts.proxyCommands.empty")}</p>
       ) : (
         commands.map((command) => (
           <SettingRow
             key={command}
             title={<code className="font-mono text-xs break-all">{command}</code>}
-            desc={failed?.command === command ? failed.message : t("settings.hosts.proxyCommands.desc")}
+            desc={failed?.command === command
+              ? <span role="alert" className="text-(--t-status-error)">{failed.message}</span>
+              : t("settings.hosts.proxyCommands.desc")}
           >
             <button
               type="button"

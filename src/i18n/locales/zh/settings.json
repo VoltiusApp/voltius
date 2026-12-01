@@ -1268,8 +1268,10 @@
       },
       "proxyCommands": {
         "title": "已允许的代理命令",
+        "empty": "此设备上尚未允许任何代理命令。",
         "desc": "使用它的主机连接时会在此设备上运行。撤销后会再次询问。",
         "revoke": "撤销",
+        "revokeOne": "撤销命令",
         "revokeFailed": "无法撤销：{{error}}",
         "desktopOnly": "代理命令只能在桌面应用中运行。"
       },

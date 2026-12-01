@@ -49,7 +49,16 @@ test("a failed revoke keeps the command and says so on its row", async () => {
   await act(async () => {});
   await act(async () => { fireEvent.click(screen.getByText("settings.hosts.proxyCommands.revoke")); });
   expect(screen.getByText("nc %h %p")).toBeTruthy();
-  expect(screen.getByText("settings.hosts.proxyCommands.revokeFailed")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toBe("settings.hosts.proxyCommands.revokeFailed");
+});
+
+test("with nothing allowed the group stays, saying so", async () => {
+  h.invoke.mockImplementation(async () => []);
+  render(<ProxyCommandTrustGroup />);
+  await act(async () => {});
+  expect(screen.getByText("settings.hosts.proxyCommands.title")).toBeTruthy();
+  expect(screen.getByText("settings.hosts.proxyCommands.empty")).toBeTruthy();
+  expect(screen.queryByText("settings.hosts.proxyCommands.revoke")).toBeNull();
 });
 
 test("on a phone the list is greyed out with the reason", async () => {

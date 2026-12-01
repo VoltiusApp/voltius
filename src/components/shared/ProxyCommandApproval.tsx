@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { describeError } from "@/services/backendErrors";
 import { trustProxyCommand, type ProxyCommandPrompt } from "@/services/proxyCommandTrust";
@@ -52,8 +52,10 @@ export function RefusedProxyCommand({ command, error }: { command: string; error
 export function ProxyCommandApproval({ prompt }: { prompt: ProxyCommandPrompt }) {
   const { t } = useTranslation();
   const { allow, saving, error } = useProxyCommandApproval(prompt);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.scrollIntoView?.({ block: "nearest" }), [prompt.command, error]);
   return (
-    <div className="flex flex-col gap-1 text-left">
+    <div ref={ref} className="flex flex-col gap-1 text-left">
       <p className="text-xs text-(--t-status-error)">{t("terminal.overlay.connectionError.proxyCommandNotAllowed")}</p>
       <RefusedProxyCommand command={prompt.command} error={error} />
       <button

@@ -104,7 +104,7 @@
           "socks5": "SOCKS5",
           "http": "HTTP",
           "https": "HTTPS",
-          "command": "Komut (ProxyCommand)"
+          "command": "Komut"
         },
         "host": "Proxy sunucusu",
         "port": "Proxy portu",

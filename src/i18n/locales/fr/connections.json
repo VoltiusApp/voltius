@@ -104,7 +104,7 @@
           "socks5": "SOCKS5",
           "http": "HTTP",
           "https": "HTTPS",
-          "command": "Commande (ProxyCommand)"
+          "command": "Commande"
         },
         "host": "Hôte du proxy",
         "port": "Port du proxy",

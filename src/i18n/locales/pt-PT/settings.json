@@ -1467,8 +1467,10 @@
       },
       "proxyCommands": {
         "title": "Comandos de proxy permitidos",
+        "empty": "Ainda não foi permitido nenhum comando de proxy neste dispositivo.",
         "desc": "É executado neste dispositivo quando um host que o usa se liga. Revogue para voltar a ser perguntado.",
         "revoke": "Revogar",
+        "revokeOne": "Revogar um comando",
         "revokeFailed": "Não foi possível revogar: {{error}}",
         "desktopOnly": "Os comandos de proxy só são executados na aplicação de computador."
       },

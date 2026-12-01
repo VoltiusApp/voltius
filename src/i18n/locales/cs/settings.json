@@ -1476,8 +1476,10 @@
       },
       "proxyCommands": {
         "title": "Povolené příkazy proxy",
+        "empty": "Na tomto zařízení zatím není povolen žádný příkaz proxy.",
         "desc": "Spustí se na tomto zařízení, když se připojí hostitel, který ho používá. Po odvolání se zařízení zeptá znovu.",
         "revoke": "Odvolat",
+        "revokeOne": "Odvolat příkaz",
         "revokeFailed": "Nelze odvolat: {{error}}",
         "desktopOnly": "Příkazy proxy běží jen v desktopové aplikaci."
       },

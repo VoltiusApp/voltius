@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { DropdownMenuItem } from "./DropdownMenuItem";
@@ -30,7 +30,14 @@ interface Props {
 export function FormSelect({ value, options, onChange, className = "", ariaLabel, disabled, title }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState<{ minWidth: number; align: "left" | "right" }>({ minWidth: 0, align: "left" });
   const triggerRef = useRef<HTMLButtonElement>(null);
+  // The menu is at least as wide as the trigger and grows toward the window's roomier side.
+  const toggle = (e: MouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setMenu({ minWidth: r.width, align: r.left + r.width / 2 > window.innerWidth / 2 ? "right" : "left" });
+    setOpen((o) => !o);
+  };
 
   const selectedLabel = options.find((o) => o.value === value)?.label ?? value;
   // Android settings row: the value is trailing text (M3), the row tap opens the sheet.
@@ -48,7 +55,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
           aria-expanded={open}
           disabled={disabled}
           data-row-control
-          onClick={() => setOpen((o) => !o)}
+          onClick={toggle}
           className="flex items-center gap-1 min-h-10 pl-3 pr-2 -mr-2 rounded-full text-sm text-right text-(--t-accent) disabled:opacity-50"
         >
           <span className="line-clamp-2 wrap-break-word">{selectedLabel}</span>
@@ -62,7 +69,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
         aria-haspopup="listbox"
         aria-expanded={open}
         disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         data-form-select
         className="form-input w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm disabled:opacity-50"
         style={formInputStyle}
@@ -77,7 +84,16 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
       </button>
       )}
 
-      <PickerSurface open={open} onClose={() => setOpen(false)} anchorRef={triggerRef} title={title ?? ariaLabel ?? rowLabel ?? t("shared.formSelect.title")}>
+      <PickerSurface
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={triggerRef}
+        title={title ?? ariaLabel ?? rowLabel ?? t("shared.formSelect.title")}
+        width="content"
+        minWidth={menu.minWidth}
+        align={menu.align}
+        maxHeight={400}
+      >
         {options.map((opt) => (
           <DropdownMenuItem
             key={opt.value}

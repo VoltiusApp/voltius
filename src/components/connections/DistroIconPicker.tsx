@@ -40,7 +40,7 @@ export function DistroIconPicker({
   const results = filterIconOptions(search);
 
   return (
-    <PickerSurface open={open} onClose={onClose} anchorRef={anchorRef} title={t("connections.distroIconPicker.title")}>
+    <PickerSurface open={open} onClose={onClose} anchorRef={anchorRef} title={t("connections.distroIconPicker.title")} maxHeight={480}>
       <div className="p-1.5 space-y-3">
         <PickerSearch
           value={search}

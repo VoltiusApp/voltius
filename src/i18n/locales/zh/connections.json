@@ -104,7 +104,7 @@
           "socks5": "SOCKS5",
           "http": "HTTP",
           "https": "HTTPS",
-          "command": "命令 (ProxyCommand)"
+          "command": "命令"
         },
         "host": "代理主机",
         "port": "代理端口",

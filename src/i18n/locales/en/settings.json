@@ -1236,8 +1236,10 @@
       },
       "proxyCommands": {
         "title": "Allowed proxy commands",
+        "empty": "No proxy command has been allowed on this device yet.",
         "desc": "Runs on this device when a host that uses it connects. Revoke it to be asked again.",
         "revoke": "Revoke",
+        "revokeOne": "Revoke a command",
         "revokeFailed": "Couldn't revoke: {{error}}",
         "desktopOnly": "Proxy commands run only in the desktop app."
       },

@@ -1245,8 +1245,10 @@
       },
       "proxyCommands": {
         "title": "Commandes de proxy autorisées",
+        "empty": "Aucune commande de proxy n'a encore été autorisée sur cet appareil.",
         "desc": "S'exécute sur cet appareil quand un hôte qui l'utilise se connecte. Révoquez-la pour qu'on vous redemande.",
         "revoke": "Révoquer",
+        "revokeOne": "Révoquer une commande",
         "revokeFailed": "Impossible de révoquer : {{error}}",
         "desktopOnly": "Les commandes de proxy ne s'exécutent que dans l'application de bureau."
       },

@@ -1087,8 +1087,10 @@
       },
       "proxyCommands": {
         "title": "İzin verilen proxy komutları",
+        "empty": "Bu cihazda henüz hiçbir proxy komutuna izin verilmedi.",
         "desc": "Onu kullanan bir sunucu bağlandığında bu cihazda çalışır. Yeniden sorulması için iptal edin.",
         "revoke": "İptal et",
+        "revokeOne": "Bir komutu iptal et",
         "revokeFailed": "İptal edilemedi: {{error}}",
         "desktopOnly": "Proxy komutları yalnızca masaüstü uygulamasında çalışır."
       },
