@@ -2,20 +2,17 @@ import { invoke } from "@/lib/invoke";
 import { listen } from "@tauri-apps/api/event";
 import i18n from "@/i18n";
 import { useUIStore } from "@/stores/uiStore";
+import { useAppLockStore } from "@/stores/appLockStore";
 import { appToast } from "@/services/appToast";
 import { requestHostConnect } from "@/services/launcherShortcuts";
+import { launchHost } from "@/services/launch";
 import { usePendingHostOpen } from "@/hooks/usePendingHostOpen";
-import { useSessionStore } from "@/stores/sessionStore";
 import type { Connection } from "@/types";
 
-const USER_RE = /^[A-Za-z0-9._-]{1,64}$/;
-const HOST_RE = /^(?:\[[0-9a-f:.]+\]|[A-Za-z0-9.-]{1,253})$/i;
+const USER_RE = /^(?!-)[A-Za-z0-9._-]{1,64}$/;
+const HOST_RE = /^(?:\[[0-9a-f:.]+\]|(?!-)[A-Za-z0-9.-]{1,253})$/i;
 
-/**
- * `ssh://[user@]host[:port]` as the quick-connect text `user@host:port`, or null.
- * A password in the link is dropped (a link is never where a password comes from),
- * and so are the `;fingerprint=…` parameters of the URI draft.
- */
+/** `ssh://[user@]host[:port]` as quick-connect text, or null; a password in the link is dropped. */
 export function sshUrlToQuickConnect(url: string): string | null {
   let parsed: URL;
   try {
@@ -32,19 +29,29 @@ export function sshUrlToQuickConnect(url: string): string | null {
   } catch {
     return null;
   }
-  if (user && (!USER_RE.test(user) || user.startsWith("-"))) return null;
-  return `${user ? `${user}@` : ""}${host}${parsed.port ? `:${parsed.port}` : ""}`;
+  if (user && !USER_RE.test(user)) return null;
+  // The `ssh ` prefix keeps a bare host from reading as a search, a serial port or a local shell.
+  return `ssh ${user ? `${user}@` : ""}${host}${parsed.port ? `:${parsed.port}` : ""}`;
 }
 
-/**
- * Opens `ssh://` links the OS hands to the app (at launch, or to the running app)
- * in the quick-connect prompt, filled in. The user still presses Connect: a link
- * from a web page never connects by itself.
- */
+/** Fills the quick-connect prompt from an `ssh://` link, once the app is unlocked; never connects. */
 export function startSshLinks(): () => void {
+  let pending: string | null = null;
+  let unsubscribeLock: (() => void) | null = null;
+  const flush = () => {
+    if (pending === null || useAppLockStore.getState().kind !== null) return;
+    const text = pending;
+    pending = null;
+    unsubscribeLock?.();
+    unsubscribeLock = null;
+    useUIStore.getState().openOmniWith(text);
+  };
   const open = (url: string | null | undefined) => {
     const text = url ? sshUrlToQuickConnect(url) : null;
-    if (text) useUIStore.getState().openOmniWith(text);
+    if (!text) return;
+    pending = text;
+    unsubscribeLock ??= useAppLockStore.subscribe(flush);
+    flush();
   };
   let unlisten: (() => void) | null = null;
   let stopped = false;
@@ -58,19 +65,16 @@ export function startSshLinks(): () => void {
   return () => {
     stopped = true;
     unlisten?.();
+    unsubscribeLock?.();
   };
 }
 
-/** Whether this desktop can make Voltius its `ssh://` handler from the app (Windows, Linux). */
-export const sshHandlerSwitchable = (platform: string | null): boolean => platform === "windows" || platform === "linux";
-
-/** `overridden`: a default app chosen in Windows Settings gets the links anyway. */
-export interface SshHandlerState { registered: boolean; overridden: boolean }
+/** `unsupported`: why this install can't take the links ("store" for MSIX, "platform" for macOS). */
+export interface SshHandlerState { registered: boolean; overridden: boolean; unsupported: "store" | "platform" | null }
 
 export const sshHandlerState = (): Promise<SshHandlerState> => invoke<SshHandlerState>("ssh_link_handler_get");
 export const setSshHandler = (on: boolean): Promise<void> => invoke<void>("ssh_link_handler_set", { on });
 
-/** Puts a shortcut on the desktop that opens `conn`; only its id and name go into it. */
 export async function createHostShortcut(conn: Pick<Connection, "id" | "name" | "host">): Promise<void> {
   const name = conn.name?.trim() || conn.host;
   try {
@@ -81,15 +85,10 @@ export async function createHostShortcut(conn: Pick<Connection, "id" | "name" | 
   }
 }
 
-/**
- * A desktop shortcut's `voltius://connect` link. It opens its host only with the
- * proof a shortcut made on this device carries (an HMAC under a key that never
- * leaves the device), so a link a web page or another app builds opens nothing,
- * even with a host id it learned. The host then opens once the app is unlocked
- * and its vault loaded, as a launcher shortcut's does on Android.
- */
+/** A link without a proof stays silent, as desktop always ignored `voltius://connect`. */
 export async function openHostFromLink(hostId: string, proof: string | undefined): Promise<void> {
-  const genuine = !!proof && (await invoke<boolean>("host_link_verify", { hostId, proof }).catch(() => false));
+  if (!proof) return;
+  const genuine = await invoke<boolean>("host_link_verify", { hostId, proof }).catch(() => false);
   if (!genuine) {
     appToast("error", i18n.t("hosts.shortcut.refused"));
     return;
@@ -97,13 +96,6 @@ export async function openHostFromLink(hostId: string, proof: string | undefined
   requestHostConnect(hostId);
 }
 
-/** Desktop shell: opens the host a verified shortcut asked for. */
 export function useDesktopHostLinks(): void {
-  usePendingHostOpen(
-    (id) => {
-      useUIStore.getState().setActiveNav("terminal");
-      void useSessionStore.getState().connect(id).catch((e) => appToast("error", e instanceof Error ? e.message : String(e)));
-    },
-    () => appToast("error", i18n.t("hosts.shortcut.missing")),
-  );
+  usePendingHostOpen(launchHost, () => appToast("error", i18n.t("hosts.shortcut.missing")));
 }

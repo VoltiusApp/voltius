@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { setSshHandler, sshHandlerState, sshHandlerSwitchable, type SshHandlerState } from "@/services/hostLinks";
-import { usePlatform } from "@/utils/platform";
+import { setSshHandler, sshHandlerState, type SshHandlerState } from "@/services/hostLinks";
+import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { Toggle } from "@/components/shared/Toggle";
 import { useTranslation } from "react-i18next";
 import { MIN_ACTIVE_POLL_INTERVAL_MS, MIN_POLL_INTERVAL_MS, useHostPingStore } from "@/stores/hostPingStore";
@@ -24,19 +24,19 @@ import { useSettingState } from "@/components/settings/registry/useSettingState"
 import { SettingRow, SettingsGroup } from "./shared";
 import { VoltiusTmuxGroup } from "./VoltiusTmuxGroup";
 
-/** Windows and Linux: make Voltius the ssh:// handler for this user, never by default. */
 function SshLinkHandlerRow() {
   const { t } = useTranslation();
   const platform = usePlatform();
+  const desktop = platform !== null && !isMobilePlatform(platform);
   const [state, setState] = useState<SshHandlerState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const refresh = useCallback(() => {
-    sshHandlerState().then(setState).catch(() => setState({ registered: false, overridden: false }));
+    sshHandlerState().then(setState).catch(() => setState({ registered: false, overridden: false, unsupported: null }));
   }, []);
   useEffect(() => {
-    if (sshHandlerSwitchable(platform)) refresh();
-  }, [platform, refresh]);
-  if (!sshHandlerSwitchable(platform) || state === null) return null;
+    if (desktop) refresh();
+  }, [desktop, refresh]);
+  if (!desktop || state === null) return null;
   const change = (next: boolean) => {
     setError(null);
     setSshHandler(next)
@@ -45,6 +45,7 @@ function SshLinkHandlerRow() {
   };
   const note = error
     ? <span className="text-xs text-(--t-status-error)">{error}</span>
+    : state.unsupported ? <span className="text-xs text-(--t-text-muted)">{t(`settings.hosts.sshLinks.unsupported.${state.unsupported}`)}</span>
     : state.overridden ? <span className="text-xs text-amber-400">{t("settings.hosts.sshLinks.overridden")}</span> : undefined;
   return (
     <SettingsGroup title={t("settings.hosts.sshLinks.title")}>
@@ -52,8 +53,9 @@ function SshLinkHandlerRow() {
         title={t("settings.hosts.sshLinks.toggle")}
         desc={t("settings.hosts.sshLinks.desc")}
         note={note}
+        dimmed={!!state.unsupported}
       >
-        <Toggle checked={state.registered} onChange={change} />
+        <Toggle checked={state.registered} onChange={change} disabled={!!state.unsupported} />
       </SettingRow>
     </SettingsGroup>
   );

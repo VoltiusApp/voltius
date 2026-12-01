@@ -1,29 +1,15 @@
-//! Links into the app from outside it.
-//!
-//! - `ssh://user@host:port`: Voltius only becomes the handler when the user turns
-//!   it on (Settings › Hosts, Windows and Linux), never at install, and turning it
-//!   off puts back the handler it replaced. The deep-link plugin passes on only the
-//!   schemes in tauri.conf, so these arrive here, and only ever fill the quick
-//!   connect prompt: a link never connects by itself. macOS isn't supported: the
-//!   app doesn't declare the scheme there.
-//! - Desktop shortcuts: a file on the desktop that opens
-//!   `voltius://connect?host=<id>&k=<proof>`. The proof is an HMAC of the host id
-//!   under a key that never leaves this device, so a link anyone else builds,
-//!   knowing the id or not, opens nothing.
-
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-/// The event a warm `ssh://` link reaches the frontend with.
 #[cfg(desktop)]
 pub const SSH_LINK_EVENT: &str = "ssh-link";
 const MAX_LINK_LEN: usize = 1024;
 
-/// An `ssh://` URL given as the only argument, as the OS launches a handler,
-/// without any `user:password@` password: a link is never where one comes from.
+/// The deep-link plugin only forwards tauri.conf schemes, so `ssh://` is read from argv here.
+/// Any password in the link is dropped before anything else sees it.
 pub fn ssh_url_arg<S: AsRef<str>>(args: &[S]) -> Option<String> {
     let [_, url] = args else { return None };
     let url = url.as_ref().trim();
@@ -46,7 +32,6 @@ pub fn ssh_url_arg<S: AsRef<str>>(args: &[S]) -> Option<String> {
     Some(format!("ssh://{authority}{tail}"))
 }
 
-/// A link the app was started with, kept until the frontend is ready for it.
 static LAUNCH_LINK: Mutex<Option<String>> = Mutex::new(None);
 
 pub fn capture_launch_args() {
@@ -56,7 +41,6 @@ pub fn capture_launch_args() {
     }
 }
 
-/// A second launch (the OS opening a link while the app runs) hands its link over.
 #[cfg(desktop)]
 pub fn forward_second_instance(app: &tauri::AppHandle, argv: &[String]) {
     use tauri::Emitter;
@@ -70,14 +54,20 @@ pub fn ssh_link_take() -> Option<String> {
     LAUNCH_LINK.lock().unwrap_or_else(|e| e.into_inner()).take()
 }
 
-// ─── ssh:// handler, opt-in ──────────────────────────────────────────────────
-
-/// Whether Voltius opens ssh:// links, and whether a choice the user made in the
-/// OS (Windows' default apps) sends them elsewhere anyway.
 #[derive(serde::Serialize, Debug, PartialEq)]
 pub struct SshHandlerState {
     pub registered: bool,
     pub overridden: bool,
+    pub unsupported: Option<&'static str>,
+}
+
+#[cfg(not(target_os = "linux"))]
+fn unsupported(reason: &'static str) -> SshHandlerState {
+    SshHandlerState {
+        registered: false,
+        overridden: false,
+        unsupported: Some(reason),
+    }
 }
 
 fn exe() -> Result<PathBuf, String> {
@@ -86,9 +76,7 @@ fn exe() -> Result<PathBuf, String> {
 
 #[cfg(windows)]
 mod handler {
-    //! Only `HKCU\Software\Classes\ssh`, never the machine-wide entry another
-    //! program may own. The command it replaced is kept beside ours, so turning it
-    //! off (or the uninstaller, hooks.nsh) puts it back.
+    // Only HKCU, never another program's machine-wide entry; hooks.nsh mirrors `set(false)`.
     use super::SshHandlerState;
     use windows_registry::CURRENT_USER;
 
@@ -106,7 +94,15 @@ mod handler {
         CURRENT_USER.open(COMMAND).ok()?.get_string("").ok()
     }
 
+    // MSIX redirects HKCU writes into a private per-package hive no browser reads.
+    fn store_install() -> Result<bool, String> {
+        Ok(crate::updater::is_windows_store_path(&super::exe()?))
+    }
+
     pub fn state() -> Result<SshHandlerState, String> {
+        if store_install()? {
+            return Ok(super::unsupported("store"));
+        }
         let registered = current().as_deref() == Some(ours()?.as_str());
         // A default the user picked in Windows Settings wins over Classes.
         let overridden = registered
@@ -117,6 +113,7 @@ mod handler {
         Ok(SshHandlerState {
             registered,
             overridden,
+            unsupported: None,
         })
     }
 
@@ -128,10 +125,13 @@ mod handler {
         let ours = ours()?;
         let previous = current();
         if on {
+            if store_install()? {
+                return Err("not available in the Microsoft Store version".into());
+            }
             if previous.as_deref() == Some(ours.as_str()) {
                 return Ok(());
             }
-            // An older Voltius (another folder, a portable copy) is nothing to give back to.
+            // Another Voltius copy's command is nothing to give back to.
             let previous = previous.filter(|p| !p.to_ascii_lowercase().contains("voltius"));
             let key = CURRENT_USER.create(KEY).map_err(err)?;
             key.set_string("", "URL:SSH Protocol").map_err(err)?;
@@ -144,7 +144,7 @@ mod handler {
             return Ok(());
         }
         if previous.as_deref() != Some(ours.as_str()) {
-            return Ok(()); // Not ours: leave it alone.
+            return Ok(());
         }
         let command = CURRENT_USER.create(COMMAND).map_err(err)?;
         match command.get_string(PREVIOUS) {
@@ -160,9 +160,6 @@ mod handler {
 
 #[cfg(target_os = "linux")]
 mod handler {
-    //! The deep-link plugin writes `voltius-handler.desktop` and makes it the
-    //! default for `x-scheme-handler/ssh`; the default it replaced is kept in this
-    //! device's config dir and restored when turned off.
     use super::SshHandlerState;
     use std::process::Command;
 
@@ -192,6 +189,7 @@ mod handler {
         Ok(SshHandlerState {
             registered,
             overridden: false,
+            unsupported: None,
         })
     }
 
@@ -256,7 +254,7 @@ pub async fn ssh_link_handler_set(app: tauri::AppHandle, on: bool) -> Result<(),
 #[cfg(not(any(windows, target_os = "linux")))]
 #[tauri::command]
 pub async fn ssh_link_handler_get() -> Result<SshHandlerState, String> {
-    Err("not available on this platform".into())
+    Ok(unsupported("platform"))
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
@@ -265,9 +263,6 @@ pub async fn ssh_link_handler_set(_on: bool) -> Result<(), String> {
     Err("not available on this platform".into())
 }
 
-// ─── Desktop shortcuts ───────────────────────────────────────────────────────
-
-/// A saved host id: an opaque lookup key, as the deep-link parser accepts it.
 fn valid_host_id(id: &str) -> bool {
     (1..=64).contains(&id.len())
         && id
@@ -275,14 +270,24 @@ fn valid_host_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// The key shortcut links are signed with: random, made once, never synced.
-fn link_key(path: &Path) -> Result<Vec<u8>, String> {
-    if let Ok(text) = std::fs::read_to_string(path) {
-        if let Ok(key) = hex_decode(text.trim()) {
-            if key.len() == 32 {
+fn parse_key(text: &str) -> Option<Vec<u8>> {
+    hex_decode(text.trim()).ok().filter(|key| key.len() == 32)
+}
+
+fn read_link_key(path: &Path) -> Option<Vec<u8>> {
+    parse_key(&std::fs::read_to_string(path).ok()?)
+}
+
+/// Replaces only a missing or damaged key: an unreadable one would orphan every shortcut.
+fn link_key_or_create(path: &Path) -> Result<Vec<u8>, String> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => {
+            if let Some(key) = parse_key(&text) {
                 return Ok(key);
             }
         }
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+        Err(_) => {}
     }
     let key: [u8; 32] = rand::random();
     if let Some(dir) = path.parent() {
@@ -313,37 +318,32 @@ fn hex_decode(text: &str) -> Result<Vec<u8>, ()> {
         .collect()
 }
 
-fn proof(key: &[u8], host_id: &str) -> String {
+fn host_mac(key: &[u8], host_id: &str) -> Hmac<Sha256> {
     let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC takes any key length");
     mac.update(b"voltius-host-link\0");
     mac.update(host_id.as_bytes());
-    hex_encode(&mac.finalize().into_bytes())
+    mac
+}
+
+fn proof(key: &[u8], host_id: &str) -> String {
+    hex_encode(&host_mac(key, host_id).finalize().into_bytes())
 }
 
 fn proof_matches(key: &[u8], host_id: &str, given: &str) -> bool {
-    let Ok(given) = hex_decode(given) else {
-        return false;
-    };
-    let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC takes any key length");
-    mac.update(b"voltius-host-link\0");
-    mac.update(host_id.as_bytes());
-    mac.verify_slice(&given).is_ok()
+    hex_decode(given).is_ok_and(|given| host_mac(key, host_id).verify_slice(&given).is_ok())
 }
 
-/// Whether a `voltius://connect` link came from a shortcut made on this device.
 #[tauri::command]
 pub async fn host_link_verify(host_id: String, proof: String) -> bool {
     valid_host_id(&host_id)
-        && link_key(&key_file()).is_ok_and(|key| proof_matches(&key, &host_id, &proof))
+        && read_link_key(&key_file()).is_some_and(|key| proof_matches(&key, &host_id, &proof))
 }
 
-/// Names Windows keeps for devices, which a file can't be called with any extension.
 const WINDOWS_DEVICES: &[&str] = &[
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
     "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
-/// The host's name as a file name every desktop accepts.
 fn file_stem(name: &str) -> String {
     let cleaned: String = name
         .chars()
@@ -372,7 +372,6 @@ fn file_stem(name: &str) -> String {
     stem
 }
 
-/// What the shortcut file holds on this desktop.
 fn shortcut_file(stem: &str, link: &str, exe: &Path) -> (String, String) {
     if cfg!(windows) {
         // .url files are read as ANSI INI: an icon path outside ASCII would be mangled.
@@ -387,7 +386,6 @@ fn shortcut_file(stem: &str, link: &str, exe: &Path) -> (String, String) {
             format!("[InternetShortcut]\r\nURL={link}\r\n{icon}"),
         )
     } else if cfg!(target_os = "macos") {
-        // The link's only XML-special character is the `&` between its parameters.
         let link = link.replace('&', "&amp;");
         (
             format!("{stem}.webloc"),
@@ -406,8 +404,7 @@ fn shortcut_file(stem: &str, link: &str, exe: &Path) -> (String, String) {
     }
 }
 
-/// Creates `<stem>.<ext>`, `<stem> (2).<ext>`, … in `dir`, never touching a file
-/// (or a link) that is already there.
+/// `create_new` never follows or replaces an existing file or symlink.
 fn create_new(dir: &Path, file: &str, body: &str) -> Result<PathBuf, String> {
     let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));
     for n in 1..1000 {
@@ -448,8 +445,7 @@ fn write_shortcut(
     let path = create_new(dir, &file, &body)?;
     #[cfg(target_os = "linux")]
     {
-        // GNOME and KDE only launch a desktop entry marked executable; GNOME's
-        // desktop also wants it trusted.
+        // GNOME and KDE launch only an executable entry; GNOME also wants it trusted.
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755));
         let _ = std::process::Command::new("gio")
@@ -461,14 +457,13 @@ fn write_shortcut(
     Ok(path)
 }
 
-/// Puts a shortcut that opens the host on the user's desktop; returns its path.
 #[tauri::command]
 pub async fn host_shortcut_create(host_id: String, name: String) -> Result<String, String> {
     if cfg!(any(target_os = "android", target_os = "ios")) {
         return Err("not available on this platform".into());
     }
     let dir = dirs::desktop_dir().ok_or("no desktop folder")?;
-    let key = link_key(&key_file())?;
+    let key = link_key_or_create(&key_file())?;
     write_shortcut(&dir, &host_id, &name, &exe()?, &key).map(|p| p.display().to_string())
 }
 
@@ -506,10 +501,10 @@ mod tests {
     #[test]
     fn a_shortcut_link_opens_only_with_this_devices_proof() {
         let dir = scratch();
-        let key = link_key(&dir.join("local").join("k")).unwrap();
+        let key = link_key_or_create(&dir.join("local").join("k")).unwrap();
         assert_eq!(
             key,
-            link_key(&dir.join("local").join("k")).unwrap(),
+            link_key_or_create(&dir.join("local").join("k")).unwrap(),
             "the key is kept"
         );
         let good = proof(&key, "host-1");
@@ -523,6 +518,27 @@ mod tests {
         );
         let other_device: [u8; 32] = rand::random();
         assert!(!proof_matches(&other_device, "host-1", &good));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn checking_a_link_never_makes_or_replaces_the_key() {
+        let dir = scratch();
+        let path = dir.join("local").join("k");
+        assert!(read_link_key(&path).is_none());
+        assert!(!path.exists(), "a check alone creates no key");
+
+        std::fs::create_dir_all(&path).unwrap();
+        assert!(
+            link_key_or_create(&path).is_err(),
+            "an unreadable key is never overwritten"
+        );
+        std::fs::remove_dir_all(&path).unwrap();
+
+        std::fs::write(&path, "damaged").unwrap();
+        assert!(read_link_key(&path).is_none());
+        let fresh = link_key_or_create(&path).unwrap();
+        assert_eq!(read_link_key(&path), Some(fresh));
         let _ = std::fs::remove_dir_all(dir);
     }
 

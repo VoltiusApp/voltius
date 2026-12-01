@@ -5,6 +5,7 @@ import { vaultMenuItems } from "@/utils/vaultMenuItems";
 import { clipboardMenuItems } from "@/utils/clipboardMenuItems";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import { objectSyncItem } from "@/utils/objectSyncItem";
+import { isMobileShell } from "@/utils/platform";
 
 export interface ConnectionMenuOptions {
   canEdit?: boolean;
@@ -18,7 +19,7 @@ export interface ConnectionMenuOptions {
   /** Inserted right after Connect */
   connectAs?: ContextMenuItem;
   onDuplicate?: () => void;
-  /** Desktop only: a shortcut file on the desktop that opens this host. */
+  /** Shown with Connect, desktop shell only. */
   onCreateShortcut?: () => void;
   onMoveToVault?: (vaultId: string) => void;
   onCopyToVault?: (vaultId: string) => void;
@@ -55,7 +56,7 @@ export function buildConnectionMenuItems({
     ...(onConnect ? [{ label: t("common.action.connect"), icon: "lucide:terminal", onClick: onConnect, shortcut: connectShortcut }] : []),
     ...(onConnect && connectAs ? [connectAs] : []),
     ...(canEdit && onDuplicate ? [{ label: t("common.action.duplicate"), icon: "lucide:copy", onClick: onDuplicate, shortcut: duplicateShortcut }] : []),
-    ...(onCreateShortcut ? [{ label: t("hosts.shortcut.create"), icon: "lucide:monitor-down", onClick: onCreateShortcut }] : []),
+    ...(onConnect && onCreateShortcut && !isMobileShell() ? [{ label: t("hosts.shortcut.create"), icon: "lucide:monitor-down", onClick: onCreateShortcut }] : []),
     ...extras,
     ...contributions.map((a, i) => ({ ...a, divider: i === 0 })),
     ...vaultMenuItems(vaults, canEdit, onMoveToVault, onCopyToVault, t),

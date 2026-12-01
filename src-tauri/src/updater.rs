@@ -126,19 +126,22 @@ fn classify_install(
         // lands under C:\Program Files\WindowsApps. That tree is locked down
         // even for administrators, so the download would always fail at the
         // install step; the Store owns updates for that install anyway.
-        //
-        // Matched on the raw string rather than on Path components: this
-        // function is unit-tested for every platform from one host, and a
-        // Linux Path does not split a Windows path on its backslashes.
         Os::Windows => {
-            let p = exe_path.to_string_lossy().to_ascii_lowercase();
-            if p.contains("\\windowsapps\\") || p.contains("/windowsapps/") {
+            if is_windows_store_path(exe_path) {
                 InstallKind::External
             } else {
                 InstallKind::SelfUpdate
             }
         }
     }
+}
+
+/// An MSIX (Microsoft Store) install, which runs from under `WindowsApps`.
+/// Matched on the raw string: tests run on every host, and a Linux Path doesn't split on `\`.
+#[cfg(desktop)]
+pub(crate) fn is_windows_store_path(exe_path: &Path) -> bool {
+    let p = exe_path.to_string_lossy().to_ascii_lowercase();
+    p.contains("\\windowsapps\\") || p.contains("/windowsapps/")
 }
 
 /// Probe whether the directory containing the `.app` bundle is writable —

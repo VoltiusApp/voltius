@@ -1197,7 +1197,11 @@
         "title": "Liens ssh://",
         "toggle": "Ouvrir les liens ssh:// avec Voltius",
         "desc": "Les liens comme ssh://user@host:22 ouvrent la connexion rapide préremplie ; vous appuyez toujours sur Connecter. Désactiver retire Voltius comme gestionnaire pour votre compte utilisateur.",
-        "overridden": "Windows envoie les liens ssh:// à une autre application choisie dans Paramètres › Applications › Applications par défaut. Réinitialisez ce choix pour que Voltius les ouvre."
+        "overridden": "Windows envoie les liens ssh:// à une autre application choisie dans Paramètres › Applications › Applications par défaut. Réinitialisez ce choix pour que Voltius les ouvre.",
+        "unsupported": {
+          "store": "La version Microsoft Store ne peut pas prendre les liens ssh:// : Windows tient les applications du Store à l'écart de ce réglage. L'installateur de voltius.app le peut.",
+          "platform": "Non disponible sur macOS."
+        }
       },
       "connectivityTitle": "Connectivité",
       "reachability": {

@@ -19,7 +19,6 @@ import { usePreviewStore } from "@/stores/previewStore";
 export default function DesktopShell() {
   const previewing = usePreviewStore((s) => s.session !== null);
   const omniOpen = useUIStore((s) => s.omniOpen);
-  // A new seed (a second ssh:// link) starts the prompt over with it.
   const omniSeed = useUIStore((s) => s.omniSeed);
   useDesktopHostLinks();
   const setOmniOpen = useUIStore((s) => s.setOmniOpen);
