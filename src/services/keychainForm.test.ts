@@ -59,7 +59,7 @@ describe("editing hands the edited fields to the move", () => {
     const identity = { id: "i1", vault_id: "v-other" } as Identity;
     await saveIdentityFromForm(identity, { vault_id: "personal" } as never, "pw", undefined, { current: null }, "personal", () => {});
     expect(h.moveWithSecrets).toHaveBeenCalledWith("identity", identity, "personal", expect.any(Function), [
-      ["identity:i1:password", "pw"],
+      ["identity:i1:password", "pw"], ["identity:i1:totp", null],
     ]);
     expect(h.updateIdentity).toHaveBeenCalledWith("i1", { vault_id: "personal" });
     expect(h.calls).toEqual(["move", "update", "store identity:i1:password"]);

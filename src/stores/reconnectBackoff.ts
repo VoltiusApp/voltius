@@ -1,6 +1,7 @@
 import { onForeground, onNetworkBack } from "@/lib/networkSignals";
 import { connectionForSession, useSessionStore } from "./sessionStore";
 import { serialAutoReconnectEnabled } from "./serialAutoReconnect";
+import { inBackground } from "@/services/authPrompt";
 import {
   CATCH_UP_DELAYS_MS,
   type BackoffStore,
@@ -20,7 +21,8 @@ const liveStore = (restore: boolean): BackoffStore => ({
   setWait: (id, wait) => useSessionStore.getState().setReconnectWait(id, wait),
   online: (id) =>
     navigator.onLine !== false || useSessionStore.getState().sessions.find((s) => s.id === id)?.type !== "ssh",
-  attempt: (id) => useSessionStore.getState().reconnectAttempt(id, { restore }),
+  // Nobody is at the tab: a server's question is filled from a stored TOTP secret or refused, never asked.
+  attempt: (id) => inBackground(id, () => useSessionStore.getState().reconnectAttempt(id, { restore })),
   sessionEnded: (id) => {
     void import("@/services/crossDeviceSessions").then(({ sessionEnded }) => sessionEnded(id));
   },

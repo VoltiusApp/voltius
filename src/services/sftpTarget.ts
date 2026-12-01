@@ -1,5 +1,6 @@
 import { sftpOpen, sftpConnect, ftpConnect, webdavConnect } from "@/services/sftp";
 import { reportWakeStep, wakeBeforeConnect } from "@/services/wakeOnLan";
+import { withAuthPrompts } from "@/services/authPrompt";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy, resolveFirstHop } from "@/services/proxy";
 import { resolveKeepalive } from "@/utils/keepalive";
@@ -39,10 +40,16 @@ export async function connectFileBackend(conn: Connection, connectId: string, in
     const [creds, proxy] = await Promise.all([resolveConnectionCredentials(conn), firstHopProxy(conn)]);
     return webdavConnect({ connectId, url: conn.webdav_url ?? "", username: creds.username, password: creds.password, proxy, interactive });
   }
-  return sftpConnectToConnection(conn, connectId, relink);
+  return sftpConnectToConnection(conn, connectId, relink, interactive);
 }
 
-export async function sftpConnectToConnection(conn: Connection, connectId: string, relink?: string): Promise<string> {
+/** `interactive`: the caller shows the server's sign-in questions for `connectId` (see ConnectionOverlay). */
+export async function sftpConnectToConnection(
+  conn: Connection,
+  connectId: string,
+  relink?: string,
+  interactive = false,
+): Promise<string> {
   await wakeBeforeConnect(conn, { onWaiting: reportWakeStep(`sftp-step-${connectId}`, conn.host) });
   const [creds, jumpHosts, route] = await Promise.all([
     resolveConnectionCredentials(conn),
@@ -50,7 +57,7 @@ export async function sftpConnectToConnection(conn: Connection, connectId: strin
     resolveFirstHop(conn),
   ]);
   const ka = resolveKeepalive(resolveHostKeepalive(conn.keepalive_preset));
-  return sftpConnect({
+  const connect = () => sftpConnect({
     connectId,
     host: conn.host,
     port: conn.port,
@@ -63,6 +70,8 @@ export async function sftpConnectToConnection(conn: Connection, connectId: strin
     keepaliveMax: ka.max,
     relink,
     legacyAlgorithms: conn.legacy_algorithms,
+    interactive,
     ...route,
   });
+  return interactive ? withAuthPrompts("sftp-auth-prompt", connectId, () => conn, connect) : connect();
 }

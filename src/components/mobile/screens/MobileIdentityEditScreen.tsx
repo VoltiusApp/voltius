@@ -35,9 +35,9 @@ export default function MobileIdentityEditScreen({ identityId }: { identityId?: 
         {...exit.formProps}
         initial={editing ?? undefined}
         flushRef={flushRef}
-        onSubmit={(data, password, inlineKeyMaterial) => (gone
+        onSubmit={(data, password, inlineKeyMaterial, totp) => (gone
           ? undefined
-          : saveIdentityFromForm(editing, data, password, inlineKeyMaterial, inlineKeyIdRef, createVaultId, onCreated))}
+          : saveIdentityFromForm(editing, data, password, inlineKeyMaterial, inlineKeyIdRef, createVaultId, onCreated, totp ?? null))}
         onClose={pop}
       />
     </MobileEditScreen>

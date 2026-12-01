@@ -304,6 +304,15 @@
       "tokenType": "Token accepted by NetBird",
       "incomplete": "Enter an HTTPS issuer, a client ID and the peer's SHA256 host key fingerprint.",
       "unsupported": "Google can't be used: its device and token endpoints are on another origin than its issuer."
+    },
+    "totp": {
+      "secret": "TOTP secret (two-factor)",
+      "placeholder": "Base32 secret or otpauth:// link",
+      "invalid": "This is not a TOTP secret: use the Base32 key or the otpauth:// link.",
+      "currentCode": "Current code:",
+      "autofill": "Fill codes automatically",
+      "autofillHint": "Voltius answers the server's verification code itself. Your vault then holds both factors.",
+      "teamDisabled": "TOTP secrets stay in personal vaults. When the server asks, Voltius asks you for the code."
     }
   }
 }

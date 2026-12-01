@@ -1,5 +1,6 @@
 import { useKeyStore } from "@/stores/keyStore";
 import { useIdentityStore } from "@/stores/identityStore";
+import { identityTotpKey } from "@/services/teamVaultSecretKeys";
 import { connectionToFormData } from "@/stores/connectionStore";
 import { storeSecret, getSecret } from "@/services/vault";
 import { reportUploadFailure } from "@/services/secretRouting";
@@ -37,6 +38,7 @@ export async function saveIdentityFromForm(
   inlineKeyId: { current: string | null },
   fallbackVaultId: string,
   onCreated: (created: Identity) => void,
+  totp: string | null = null,
 ): Promise<void> {
   const { saveIdentity, updateIdentity } = useIdentityStore.getState();
   let resolvedData = data;
@@ -52,7 +54,7 @@ export async function saveIdentityFromForm(
     resolvedData = { ...data, key_id: inlineKeyId.current };
   }
 
-  const edits = (id: string): SecretEdit[] => [[`identity:${id}:password`, password]];
+  const edits = (id: string): SecretEdit[] => [[`identity:${id}:password`, password], [identityTotpKey(id), totp]];
   if (editing) {
     return moveWithSecrets("identity", editing, resolvedData.vault_id, () => updateIdentity(editing.id, resolvedData), edits(editing.id));
   }

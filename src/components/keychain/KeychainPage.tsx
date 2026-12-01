@@ -421,11 +421,13 @@ export default function KeychainPage() {
     data: IdentityFormData,
     password: string | null,
     inlineKeyMaterial?: { label?: string; privateKey: string; publicKey: string },
+    totp?: string | null,
   ) => {
     try {
       await saveIdentityFromForm(
         editingIdentity, data, password, inlineKeyMaterial, inlineKeyIdRef, selectedVaultIds[0] ?? "personal",
         (created) => setEditingIdentityId(created.id),
+        totp ?? null,
       );
     } catch (err) {
       reportSaveError(err);

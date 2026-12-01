@@ -378,6 +378,13 @@
         "onlyMe": "Moi seulement",
         "ownNote": "Vous seul. Vos coéquipiers gardent les réglages de l'hôte.",
         "teamNote": "« Tout le monde » modifie {{host}} pour toute l'équipe. « Moi seulement » laisse l'hôte tel quel."
+      },
+      "authQuestion": {
+        "title": "Le serveur demande",
+        "host": "Connexion à {{host}}",
+        "jumpHost": "Connexion à l'hôte de rebond {{host}}",
+        "submit": "Se connecter",
+        "insertCode": "Insérer le code du secret enregistré"
       }
     },
     "statusBar": {

@@ -304,6 +304,15 @@
       "tokenType": "Token aceite pelo NetBird",
       "incomplete": "Introduza um emissor HTTPS, um ID de cliente e a impressão digital SHA256 da chave de anfitrião do par.",
       "unsupported": "Não é possível utilizar o Google: os endpoints de dispositivo e de token estão numa origem diferente da do emissor."
+    },
+    "totp": {
+      "secret": "Segredo TOTP (segundo fator)",
+      "placeholder": "Segredo Base32 ou ligação otpauth://",
+      "invalid": "Isto não é um segredo TOTP: utilize a chave Base32 ou a ligação otpauth://.",
+      "currentCode": "Código atual:",
+      "autofill": "Preencher códigos automaticamente",
+      "autofillHint": "O Voltius responde sozinho ao código de verificação do servidor. O seu cofre passa a guardar os dois fatores.",
+      "teamDisabled": "Os segredos TOTP ficam em cofres pessoais. Quando o servidor pedir, o Voltius pede-lhe o código."
     }
   }
 }

@@ -387,6 +387,13 @@
         "onlyMe": "Jen mě",
         "ownNote": "Jen pro vás. Pro kolegy zůstane v platnosti nastavení uložené u hostu.",
         "teamNote": "Volba „Všechny“ změní host „{{host}}“ pro celý tým. Volba „Jen mě“ ponechá nastavení hostu beze změny."
+      },
+      "authQuestion": {
+        "title": "Server se ptá",
+        "host": "Přihlášení k {{host}}",
+        "jumpHost": "Přihlášení k přeskokovému hostiteli {{host}}",
+        "submit": "Přihlásit se",
+        "insertCode": "Vložit kód z uloženého tajného klíče"
       }
     },
     "statusBar": {

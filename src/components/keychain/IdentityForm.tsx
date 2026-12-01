@@ -41,6 +41,10 @@ import { buildKeychainMenuItems } from "@/utils/keychainMenuItems";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
 import { LinkedToSection } from "./LinkedToSection";
+import { TotpFields } from "@/components/connections/TotpFields";
+import { identityTotpKey } from "@/services/teamVaultSecretKeys";
+import { decodeStoredTotp, editedTotp } from "@/services/totpSecret";
+import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";
 
 // ─────────────────────────────────────────────────────────────────
 
@@ -119,6 +123,8 @@ export interface IdentityFormProps extends MobileEditFormProps {
     data: IdentityFormData,
     password: string | null,
     inlineKeyMaterial?: { label?: string; privateKey: string; publicKey: string },
+    /** The stored TOTP value to save (see totpSecret.ts): null leaves it, "" removes it. */
+    totp?: string | null,
   ) => void | Promise<void>;
   onClose: () => void;
   onDelete?: (id: string) => void;
@@ -152,6 +158,9 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   const [inlinePrivKey, setInlinePrivKey] = useState("");
   const [inlinePublicKey, setInlinePublicKey] = useState("");
   const passwordDirty = useRef(false);
+  const [totpSecret, setTotpSecret] = useState("");
+  const [totpAutofill, setTotpAutofill] = useState(false);
+  const totpDirty = useRef(false);
 
   const allConnections = useAllConnections();
   const linkedHosts = useMemo(
@@ -187,9 +196,14 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   const storedSecrets = useStoredSecrets(
     initial?.id,
     vaultId,
-    { password: initial ? `identity:${initial.id}:password` : null },
+    { password: initial ? `identity:${initial.id}:password` : null, totp: initial ? identityTotpKey(initial.id) : null },
     (v) => {
       if (v.password && !passwordDirty.current) setPassword(v.password);
+      const storedTotp = decodeStoredTotp(v.totp);
+      if (storedTotp && !totpDirty.current) {
+        setTotpSecret(storedTotp.secret);
+        setTotpAutofill(storedTotp.autofill);
+      }
     },
   );
 
@@ -202,6 +216,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
         { name: name.trim() || undefined, username, key_id: isInline ? undefined : (keyId ?? undefined), tags, folder_id: folderId ?? undefined, vault_id: resolveVaultIdForSave(vaultId) },
         passwordDirty.current ? password : null,
         keyMaterial,
+        editedTotp(totpDirty.current, resolveTeamIdForVaultId(vaultId) !== null, totpSecret, totpAutofill),
       ));
     },
     // Same rule as KeyForm: an inline public half that is not a key is never
@@ -223,7 +238,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   const inlineKeyField = useRequiredField(inlinePrivKey, { enabled: !!hideChrome && isInline, reveal: revealErrors });
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, tags, username, password, keyId, folderId, vaultId, inlineKeyLabel, inlinePrivKey, inlinePublicKey]);
+  useEffect(() => schedule(), [name, tags, username, password, keyId, folderId, vaultId, inlineKeyLabel, inlinePrivKey, inlinePublicKey, totpSecret, totpAutofill]);
 
   useDerivedPublicKey({
     privateKey: inlinePrivKey,
@@ -327,6 +342,16 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
               onToggleShow={handleTogglePassword}
             />
           </div>
+          )}
+
+          {storedSecrets !== "forbidden" && (
+            <TotpFields
+              secret={totpSecret}
+              autofill={totpAutofill}
+              teamVault={resolveTeamIdForVaultId(vaultId) !== null}
+              onSecret={(v) => { markDirty(); totpDirty.current = true; setTotpSecret(v); }}
+              onAutofill={(v) => { markDirty(); totpDirty.current = true; setTotpAutofill(v); }}
+            />
           )}
 
           <div>

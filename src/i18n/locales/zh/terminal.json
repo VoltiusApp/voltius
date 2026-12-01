@@ -367,6 +367,13 @@
         "onlyMe": "仅我自己",
         "ownNote": "仅限你自己。队友仍使用主机自身的设置。",
         "teamNote": "“所有人”会为整个团队更新 {{host}}。“仅我自己”不改动主机。"
+      },
+      "authQuestion": {
+        "title": "服务器询问",
+        "host": "登录 {{host}}",
+        "jumpHost": "登录跳板机 {{host}}",
+        "submit": "登录",
+        "insertCode": "插入已保存密钥生成的验证码"
       }
     },
     "statusBar": {

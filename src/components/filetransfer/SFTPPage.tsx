@@ -27,6 +27,7 @@ import type { BackendErrorCode } from "@/services/backendErrors";
 import { hostPresentation } from "./hostPresentation";
 import { idToRelease, relinkOf } from "./sideRelink";
 import { cancelKnownHostPrompt } from "@/services/knownHosts";
+import { cancelAuthPrompt } from "@/services/authPrompt";
 import { closedPhase, connectErrorPhase, useConnectRetry } from "@/hooks/useConnectRetry";
 import { revokedPhase, useConnectionRevoked } from "@/hooks/useConnectionRevoked";
 import {
@@ -114,7 +115,10 @@ export default function SFTPPage() {
       sftpClose(sftpId).catch(() => {});
     }
     // A certificate prompt nobody can answer any more would hold the connect forever.
-    if (openingId) cancelKnownHostPrompt(openingId).catch(() => {});
+    if (openingId) {
+      cancelKnownHostPrompt(openingId).catch(() => {});
+      cancelAuthPrompt(openingId).catch(() => {});
+    }
   }, []);
 
   useEffect(() => () => { releaseSide("left"); releaseSide("right"); }, [releaseSide]);

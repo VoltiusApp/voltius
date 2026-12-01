@@ -2,6 +2,10 @@
 // the user entered it (Base32 or an otpauth link) and whether Voltius may fill
 // codes from it. Kept together so the choice travels with the secret.
 
+import { parseTotpSecret } from "./totp";
+
+const isUsableTotpSecret = (secret: string): boolean => parseTotpSecret(secret) !== null;
+
 export interface StoredTotp {
   secret: string;
   autofill: boolean;
@@ -9,6 +13,14 @@ export interface StoredTotp {
 
 export function encodeStoredTotp(t: StoredTotp): string {
   return JSON.stringify({ v: 1, secret: t.secret, autofill: t.autofill });
+}
+
+/** What a form's TOTP field saves: null leaves the stored value alone, "" removes it. */
+export function editedTotp(dirty: boolean, teamVault: boolean, secret: string, autofill: boolean): string | null {
+  if (!dirty || teamVault) return null;
+  const trimmed = secret.trim();
+  if (!trimmed) return "";
+  return isUsableTotpSecret(trimmed) ? encodeStoredTotp({ secret: trimmed, autofill }) : null;
 }
 
 export function decodeStoredTotp(value: string | null | undefined): StoredTotp | null {

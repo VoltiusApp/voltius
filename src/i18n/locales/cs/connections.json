@@ -304,6 +304,15 @@
       "tokenType": "Token přijímaný službou NetBird",
       "incomplete": "Zadejte vydavatele HTTPS, ID klienta a otisk SHA256 klíče hostitele protějšku.",
       "unsupported": "Google použít nelze: jeho koncové body pro zařízení a tokeny jsou na jiném původu než vydavatel."
+    },
+    "totp": {
+      "secret": "Tajný klíč TOTP (dvoufázové ověření)",
+      "placeholder": "Tajný klíč Base32 nebo odkaz otpauth://",
+      "invalid": "Toto není tajný klíč TOTP: použijte klíč Base32 nebo odkaz otpauth://.",
+      "currentCode": "Aktuální kód:",
+      "autofill": "Vyplňovat kódy automaticky",
+      "autofillHint": "Voltius odpoví na dotaz serveru na ověřovací kód sám. Váš trezor pak obsahuje oba faktory.",
+      "teamDisabled": "Tajné klíče TOTP zůstávají v osobních trezorech. Když se server zeptá, Voltius se zeptá vás."
     }
   }
 }
