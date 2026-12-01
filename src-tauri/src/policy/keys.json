@@ -380,6 +380,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.toggles.password-manager-changes",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "appSettings.terminal.preferredShell",
     "type": "string",
     "domain": {
@@ -707,6 +713,12 @@
   },
   {
     "id": "appSettings.toggles.mcp-server",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.toggles.password-manager-changes",
     "type": "bool",
     "enforced": true,
     "defaultApplied": true
