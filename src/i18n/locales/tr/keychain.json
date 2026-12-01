@@ -93,6 +93,16 @@
       "certificate": "Sertifika",
       "certificateHint": "Anahtarın CA'nızdan gelen -cert.pub dosyası. CA'ya güvenen sunucular bunu kabul eder; diğerleri anahtarın kendisini kabul etmeye devam eder.",
       "certificateInvalid": "Bu bir OpenSSH sertifikası değil (ssh-ed25519-cert-v01@openssh.com gibi bir şeyle başlar).",
+      "certificateStatus": {
+        "otherKey": "Bu sertifika başka bir anahtara ait, bu yüzden kullanılmayacak.",
+        "unreadable": "Bu sertifika okunamıyor.",
+        "expired": "{{date}} tarihinde süresi doldu — sunucular reddedecek, bu yüzden yalnızca anahtarın kendisi denenecek",
+        "notYetValid": "{{date}} tarihinden önce geçerli değil",
+        "validUntil": "{{date}} tarihine kadar geçerli",
+        "validForever": "Süresi hiç dolmaz",
+        "principals": "Principal'lar: {{principals}}",
+        "anyPrincipal": "Herhangi bir kullanıcı"
+      },
       "incompleteKey": "Eksik anahtar",
       "unrecognizedKey": "Tanınmayan anahtar biçimi"
     },

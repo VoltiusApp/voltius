@@ -1,6 +1,7 @@
 import { pluginStorageClear, pluginStorageGetStrict } from "@/plugins/runtime";
 import { useConnectionStore, connectionToFormData } from "@/stores/connectionStore";
-import { useKeyStore, keyToFormData } from "@/stores/keyStore";
+import { useKeyStore } from "@/stores/keyStore";
+import { keyToFormData } from "@/services/keyFormData";
 import { useIdentityStore, identityToFormData } from "@/stores/identityStore";
 import { useMarketplaceStore } from "@/stores/marketplaceStore";
 import { usePluginRegistryStore } from "@/stores/pluginRegistryStore";

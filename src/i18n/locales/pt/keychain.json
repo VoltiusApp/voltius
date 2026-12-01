@@ -101,6 +101,16 @@
       "certificate": "Certificado",
       "certificateHint": "O -cert.pub da chave emitido pela sua CA. Servidores que confiam na CA o aceitam; os outros continuam aceitando a própria chave.",
       "certificateInvalid": "Isto não é um certificado OpenSSH (ele começa com algo como ssh-ed25519-cert-v01@openssh.com).",
+      "certificateStatus": {
+        "otherKey": "Este certificado é de outra chave, então não será usado.",
+        "unreadable": "Não é possível ler este certificado.",
+        "expired": "Expirou em {{date}} — os servidores vão recusá-lo, então só a própria chave será tentada",
+        "notYetValid": "Válido somente a partir de {{date}}",
+        "validUntil": "Válido até {{date}}",
+        "validForever": "Nunca expira",
+        "principals": "Principais: {{principals}}",
+        "anyPrincipal": "Qualquer usuário"
+      },
       "incompleteKey": "Chave incompleta",
       "unrecognizedKey": "Formato de chave não reconhecido"
     },

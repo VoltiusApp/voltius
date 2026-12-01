@@ -12,7 +12,6 @@ import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
 import { classifyVaultTransition, migrateVaultObject } from "@/services/teamVaultMigration";
 import { withPin } from "@/stores/withPin";
 
-export { keyToFormData } from "@/services/keyFormData";
 import { keyToFormData } from "@/services/keyFormData";
 
 interface KeyStore {
@@ -226,6 +225,15 @@ export const useKeyStore = create<KeyStore>((set, get) => ({
     }
   },
 }));
+
+export function allKeys(): SshKey[] {
+  const { keys, teamKeys } = useKeyStore.getState();
+  return [...keys, ...Object.values(teamKeys).flat()];
+}
+
+export function findAnyKey(id: string): SshKey | undefined {
+  return allKeys().find((k) => k.id === id);
+}
 
 function recordKeyUpdate(prev: SshKey, data: SshKeyFormData): void {
   pushUpdateHistory({

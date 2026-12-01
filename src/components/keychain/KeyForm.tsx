@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isCertificateText } from "@/services/credentialLogic";
+import { CertificateField, isCertificateInvalid } from "./CertificateField";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useAutosave } from "@/hooks/useAutosave";
@@ -144,7 +145,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
     )),
     // A public half that is not a key is never persisted: autosave holds until
     // the field is emptied or corrected, and the inline error says why.
-    canSave: () => (!!privateKey.trim() || (!isNew && !privateKeyDirty.current)) && !isPublicKeyInvalid(publicKey) && (!certificate.trim() || isCertificateText(certificate)),
+    canSave: () => (!!privateKey.trim() || (!isNew && !privateKeyDirty.current)) && !isPublicKeyInvalid(publicKey) && !isCertificateInvalid(certificate),
     readOnly,
     flushOnUnmount: hideChrome,
   });
@@ -311,23 +312,11 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
               onChange={(v) => { markDirty(); publicKeyDirty.current = true; setPublicKey(v); }}
               heightClass="h-20"
             />
-            <div>
-              <label className="block text-xs font-medium mb-1.5 text-(--t-text-secondary)">
-                {t("keychain.keyForm.certificate")} <span className="text-(--t-text-dim) font-normal">{t("keychain.common.optional")}</span>
-              </label>
-              <textarea
-                className={`${formInputClass} h-20 font-mono text-[11px] resize-none`}
-                style={formInputStyle}
-                value={certificate}
-                placeholder="ssh-ed25519-cert-v01@openssh.com AAAA…"
-                spellCheck={false}
-                aria-invalid={!!certificate.trim() && !isCertificateText(certificate)}
-                onChange={(e) => { markDirty(); setCertificate(e.target.value); }}
-              />
-              <p className={`mt-1 text-[10px] leading-relaxed ${certificate.trim() && !isCertificateText(certificate) ? "text-(--t-status-error)" : "text-(--t-text-dim)"}`}>
-                {t(certificate.trim() && !isCertificateText(certificate) ? "keychain.keyForm.certificateInvalid" : "keychain.keyForm.certificateHint")}
-              </p>
-            </div>
+            <CertificateField
+              value={certificate}
+              onChange={(v) => { markDirty(); setCertificate(v); }}
+              publicKey={publicKey}
+            />
           </FormSection>
 
           <FormSection label={t("keychain.keyForm.sectionImportFromFile")}>

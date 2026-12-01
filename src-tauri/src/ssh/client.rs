@@ -535,30 +535,67 @@ pub(crate) fn split_certificate(material: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// The certificate when it certifies this very key and is still valid; a stale,
-/// expired or foreign one is skipped (and logged), so no auth attempt is spent on it.
-fn certificate_for(text: &str, key: &russh::keys::PrivateKey) -> Option<russh::keys::Certificate> {
-    let Ok(cert) = russh::keys::Certificate::from_openssh(text) else {
-        log::warn!("the key's certificate can't be read; signing in with the key alone");
-        return None;
-    };
+/// Why a key's certificate did not sign in; reported only if the bare key fails too.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum CertificateIssue {
+    Foreign,
+    Expired(u64),
+    Rejected,
+}
+
+/// A certificate that does not certify this very key, or has expired, costs no auth attempt.
+fn certificate_for(
+    text: &str,
+    key: &russh::keys::PrivateKey,
+) -> Result<russh::keys::Certificate, CertificateIssue> {
+    let cert =
+        russh::keys::Certificate::from_openssh(text).map_err(|_| CertificateIssue::Foreign)?;
     if cert.public_key() != key.public_key().key_data() {
-        log::warn!("the key's certificate belongs to another key; signing in with the key alone");
-        return None;
+        return Err(CertificateIssue::Foreign);
     }
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     if now >= cert.valid_before() {
-        log::warn!("the key's certificate has expired; signing in with the key alone");
-        return None;
+        return Err(CertificateIssue::Expired(cert.valid_before()));
     }
-    Some(cert)
+    Ok(cert)
 }
 
-/// Signs a certificate auth request with the local key, honouring the hash the
-/// server asked for, so RSA certificates go out as rsa-sha2-256/512-cert-v01
-/// (OpenSSH 8.8+ no longer accepts ssh-rsa-cert-v01).
+const CERT_FOREIGN: &str =
+    "Public key authentication rejected — the key's certificate is for another key or can't be read.";
+const CERT_EXPIRED: &str = "Public key authentication rejected — the key's certificate expired on";
+const CERT_REJECTED: &str =
+    "Public key authentication rejected — the server refused the key's certificate.";
+
+fn key_rejected(issue: Option<CertificateIssue>) -> AppError {
+    match issue {
+        None => AppError::coded(ErrorCode::SshKeyRejected, KEY_REJECTED),
+        Some(CertificateIssue::Foreign) => {
+            AppError::coded(ErrorCode::SshKeyCertificateMismatch, CERT_FOREIGN)
+        }
+        Some(CertificateIssue::Rejected) => {
+            AppError::coded(ErrorCode::SshKeyCertificateRejected, CERT_REJECTED)
+        }
+        Some(CertificateIssue::Expired(at)) => {
+            let at = i64::try_from(at)
+                .ok()
+                .and_then(|secs| chrono::DateTime::from_timestamp(secs, 0))
+                .map_or_else(
+                    || at.to_string(),
+                    |d| d.format("%Y-%m-%d %H:%M UTC").to_string(),
+                );
+            AppError::coded(
+                ErrorCode::SshKeyCertificateExpired,
+                format!("{CERT_EXPIRED} {at}."),
+            )
+            .with_param("expired", at)
+        }
+    }
+}
+
+/// Signs with the hash the server asked for, so RSA certificates go out as
+/// rsa-sha2-*-cert-v01 (OpenSSH 8.8+ refuses ssh-rsa-cert-v01).
 struct LocalSigner(Arc<russh::keys::PrivateKey>);
 
 #[derive(Debug)]
@@ -601,46 +638,41 @@ async fn authenticate_key<H: client::Handler>(
     username: &str,
     key_str: &str,
     passphrase: Option<&str>,
-) -> Result<AuthResult, AppError> {
+) -> Result<(AuthResult, Option<CertificateIssue>), AppError> {
     let (key_str, certificate) = split_certificate(key_str);
     let key_pair = Arc::new(
         russh::keys::decode_secret_key(key_str, passphrase)
             .map_err(|e| format!("Invalid private key: {}", e))?,
     );
-    // A server that trusts the CA takes the certificate; one that only knows the
-    // key in authorized_keys still takes the key on its own below.
-    let is_rsa = matches!(key_pair.algorithm(), russh::keys::Algorithm::Rsa { .. });
-    if let Some(cert) = certificate.and_then(|text| certificate_for(text, &key_pair)) {
-        let hash = if is_rsa {
-            choose_rsa_hash(handle.best_supported_rsa_hash().await.ok().flatten())
-        } else {
-            None
-        };
-        // A rejected certificate costs one publickey attempt before the bare key.
-        if let Ok(res) = handle
-            .authenticate_certificate_with(
-                username,
-                cert,
-                hash,
-                &mut LocalSigner(Arc::clone(&key_pair)),
-            )
-            .await
-        {
-            if res.success() {
-                return Ok(res);
-            }
-        }
-    }
-
     // Only RSA has a choice of signature hash. Ask the server which it accepts
-    // (`server-sig-algs`, RFC 8308) instead of assuming: dropbear before
-    // 2020.79 — still shipping on plenty of OpenWrt routers — only supports
-    // ssh-rsa, and rejects the rsa-sha2-256 we used to send unconditionally.
+    // (`server-sig-algs`, RFC 8308): dropbear before 2020.79 only supports ssh-rsa.
+    let is_rsa = matches!(key_pair.algorithm(), russh::keys::Algorithm::Rsa { .. });
     let hash = if is_rsa {
         choose_rsa_hash(handle.best_supported_rsa_hash().await.ok().flatten())
     } else {
         None
     };
+
+    let mut issue = None;
+    if let Some(text) = certificate {
+        match certificate_for(text, &key_pair) {
+            Ok(cert) => {
+                let signed = handle
+                    .authenticate_certificate_with(
+                        username,
+                        cert,
+                        hash,
+                        &mut LocalSigner(Arc::clone(&key_pair)),
+                    )
+                    .await;
+                match signed {
+                    Ok(res) if res.success() => return Ok((res, None)),
+                    _ => issue = Some(CertificateIssue::Rejected),
+                }
+            }
+            Err(skipped) => issue = Some(skipped),
+        }
+    }
 
     let mut res = handle
         .authenticate_publickey(username, PrivateKeyWithHashAlg::new(key_pair.clone(), hash))
@@ -655,7 +687,7 @@ async fn authenticate_key<H: client::Handler>(
             .await
             .map_err(auth_err)?;
     }
-    Ok(res)
+    Ok((res, issue))
 }
 
 // What `ssh` falls back to on `PasswordAuthentication no` + `UsePAM yes` (FreeBSD's default).
@@ -707,13 +739,14 @@ async fn authenticate_handle_inner<H: client::Handler>(
     if password.is_none() && private_key.is_none() {
         return Err("No authentication method provided".into());
     }
-    let mut key_rejected = false;
+    let mut key_failure = None;
 
     if let Some(key) = private_key.filter(|_| remaining.contains(&MethodKind::PublicKey)) {
-        let Some(m) = rejected(authenticate_key(handle, username, key, passphrase).await?) else {
+        let (res, issue) = authenticate_key(handle, username, key, passphrase).await?;
+        let Some(m) = rejected(res) else {
             return Ok(());
         };
-        (remaining, key_rejected) = (m, true);
+        (remaining, key_failure) = (m, Some(issue));
     }
     if let Some(pwd) = password {
         // A password rejected here would fail keyboard-interactive too; trying both
@@ -737,8 +770,8 @@ async fn authenticate_handle_inner<H: client::Handler>(
         }
     }
 
-    if key_rejected {
-        return Err(AppError::coded(ErrorCode::SshKeyRejected, KEY_REJECTED));
+    if let Some(issue) = key_failure {
+        return Err(key_rejected(issue));
     }
     let accepted = remaining
         .iter()
@@ -1745,31 +1778,41 @@ mod tests {
         russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into()
     }
 
-    /// An OpenSSH user certificate for `key`, signed by `ca`.
     fn certificate(key: &russh::keys::PrivateKey, ca: &russh::keys::PrivateKey) -> String {
+        certificate_until(key, ca, u64::MAX)
+    }
+
+    fn certificate_until(
+        key: &russh::keys::PrivateKey,
+        ca: &russh::keys::PrivateKey,
+        valid_before: u64,
+    ) -> String {
         use russh::keys::ssh_key::certificate::{Builder, CertType};
-        let mut builder =
-            Builder::new([0u8; 16], key.public_key().key_data().clone(), 0, u64::MAX).unwrap();
+        let mut builder = Builder::new(
+            [0u8; 16],
+            key.public_key().key_data().clone(),
+            0,
+            valid_before,
+        )
+        .unwrap();
         builder.cert_type(CertType::User).unwrap();
         builder.key_id("test").unwrap();
         builder.valid_principal("deploy").unwrap();
         builder.sign(ca).unwrap().to_openssh().unwrap()
     }
 
+    fn ed25519_pem(key: &russh::keys::PrivateKey) -> String {
+        key.to_openssh(russh::keys::ssh_key::LineEnding::LF)
+            .unwrap()
+            .to_string()
+    }
+
     #[test]
     fn a_certificate_after_its_key_is_split_off() {
         let key = ed25519(1);
-        let pem = key
-            .to_openssh(russh::keys::ssh_key::LineEnding::LF)
-            .unwrap()
-            .to_string();
+        let pem = ed25519_pem(&key);
         let cert = certificate(&key, &ed25519(9));
-        let material = format!(
-            "{}
-{cert}
-",
-            pem.trim_end()
-        );
+        let material = format!("{}\n{cert}\n", pem.trim_end());
         let (private, found) = super::split_certificate(&material);
         assert_eq!(private, pem.trim_end());
         assert_eq!(found, Some(cert.as_str()));
@@ -1778,16 +1821,42 @@ mod tests {
     }
 
     #[test]
-    fn only_a_certificate_for_this_very_key_is_used() {
+    fn only_a_valid_certificate_for_this_very_key_is_used() {
+        use super::CertificateIssue::{Expired, Foreign};
         let key = ed25519(1);
         let ca = ed25519(9);
-        assert!(super::certificate_for(&certificate(&key, &ca), &key).is_some());
+        assert!(super::certificate_for(&certificate(&key, &ca), &key).is_ok());
         let other = ed25519(2);
-        assert!(super::certificate_for(&certificate(&other, &ca), &key).is_none());
-        assert!(super::certificate_for("not a certificate", &key).is_none());
+        assert_eq!(
+            super::certificate_for(&certificate(&other, &ca), &key).err(),
+            Some(Foreign)
+        );
+        assert_eq!(
+            super::certificate_for("not a certificate", &key).err(),
+            Some(Foreign)
+        );
+        assert_eq!(
+            super::certificate_for(&certificate_until(&key, &ca, 1), &key).err(),
+            Some(Expired(1))
+        );
     }
 
-    /// A server that only takes certificates signed by `ca`, and checks each request's signature.
+    #[test]
+    fn a_failed_certificate_names_why_in_the_key_rejected_error() {
+        use super::CertificateIssue::{Expired, Foreign, Rejected};
+        use crate::error::ErrorCode::{
+            SshKeyCertificateMismatch, SshKeyCertificateRejected, SshKeyRejected,
+        };
+        let code = |issue| super::key_rejected(issue).code();
+        assert_eq!(code(None), Some(SshKeyRejected));
+        assert_eq!(code(Some(Foreign)), Some(SshKeyCertificateMismatch));
+        assert_eq!(code(Some(Rejected)), Some(SshKeyCertificateRejected));
+        let expired = serde_json::to_value(super::key_rejected(Some(Expired(1)))).unwrap();
+        assert_eq!(expired["code"], "ssh-key-certificate-expired");
+        assert_eq!(expired["params"]["expired"], "1970-01-01 00:00 UTC");
+    }
+
+    /// Takes only certificates signed by `ca` for user "deploy".
     struct CertOnly(russh::keys::PublicKey);
 
     impl russh::server::Handler for CertOnly {
@@ -1807,11 +1876,32 @@ mod tests {
         }
     }
 
-    async fn signs_in_with_its_certificate(key_pem: &str) {
+    /// Refuses every certificate; takes the bare key it knows.
+    struct KeyOnly(russh::keys::PublicKey);
+
+    impl russh::server::Handler for KeyOnly {
+        type Error = russh::Error;
+
+        async fn auth_publickey(
+            &mut self,
+            _: &str,
+            key: russh::server::VerifiedPublicKey<'_>,
+        ) -> Result<russh::server::Auth, Self::Error> {
+            Ok(if key.public_key.key_data() == self.0.key_data() {
+                russh::server::Auth::Accept
+            } else {
+                russh::server::Auth::reject()
+            })
+        }
+    }
+
+    async fn sign_in<S: russh::server::Handler + Send + 'static>(
+        server: S,
+        key_pem: &str,
+        certificate: &str,
+    ) -> (russh::client::AuthResult, Option<super::CertificateIssue>) {
         use crate::port_forward::test_ssh::{serve_one, TestClient};
-        let key = russh::keys::decode_secret_key(key_pem, None).unwrap();
-        let ca = ed25519(9);
-        let port = serve_one(Default::default(), CertOnly(ca.public_key().clone())).await;
+        let port = serve_one(Default::default(), server).await;
         let mut handle = russh::client::connect(
             Arc::new(Default::default()),
             ("127.0.0.1", port),
@@ -1819,26 +1909,53 @@ mod tests {
         )
         .await
         .unwrap();
-        let material = format!(
-            "{}
-{}
-",
-            key_pem.trim_end(),
-            certificate(&key, &ca)
-        );
-        let res = super::authenticate_key(&mut handle, "deploy", &material, None)
+        let material = format!("{}\n{certificate}\n", key_pem.trim_end());
+        super::authenticate_key(&mut handle, "deploy", &material, None)
             .await
-            .unwrap();
+            .unwrap()
+    }
+
+    async fn signs_in_with_its_certificate(key_pem: &str) {
+        let key = russh::keys::decode_secret_key(key_pem, None).unwrap();
+        let ca = ed25519(9);
+        let server = CertOnly(ca.public_key().clone());
+        let (res, issue) = sign_in(server, key_pem, &certificate(&key, &ca)).await;
         assert!(res.success(), "{:?}", key.algorithm());
+        assert_eq!(issue, None);
+    }
+
+    #[tokio::test]
+    async fn a_refused_certificate_falls_back_to_the_bare_key() {
+        let key = ed25519(1);
+        let server = KeyOnly(key.public_key().clone());
+        let (res, _) = sign_in(server, &ed25519_pem(&key), &certificate(&key, &ed25519(9))).await;
+        assert!(res.success());
+    }
+
+    #[tokio::test]
+    async fn a_refused_certificate_is_named_when_the_key_fails_too() {
+        let key = ed25519(1);
+        let server = KeyOnly(ed25519(3).public_key().clone());
+        let (res, issue) =
+            sign_in(server, &ed25519_pem(&key), &certificate(&key, &ed25519(9))).await;
+        assert!(!res.success());
+        assert_eq!(issue, Some(super::CertificateIssue::Rejected));
+    }
+
+    #[tokio::test]
+    async fn an_expired_certificate_is_skipped_and_named() {
+        let key = ed25519(1);
+        let ca = ed25519(9);
+        let server = CertOnly(ca.public_key().clone());
+        let (res, issue) =
+            sign_in(server, &ed25519_pem(&key), &certificate_until(&key, &ca, 1)).await;
+        assert!(!res.success());
+        assert_eq!(issue, Some(super::CertificateIssue::Expired(1)));
     }
 
     #[tokio::test]
     async fn an_ed25519_certificate_signs_in_where_only_certificates_are_taken() {
-        let pem = ed25519(1)
-            .to_openssh(russh::keys::ssh_key::LineEnding::LF)
-            .unwrap()
-            .to_string();
-        signs_in_with_its_certificate(&pem).await;
+        signs_in_with_its_certificate(&ed25519_pem(&ed25519(1))).await;
     }
 
     #[tokio::test]

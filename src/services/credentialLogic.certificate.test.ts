@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { identityCredentials, isCertificateText, keyMaterial, resolveCredentials } from "./credentialLogic";
+import { certificateStatus, identityCredentials, isCertificateText, keyMaterial, resolveCredentials, type CertificateInfo } from "./credentialLogic";
 
 const PEM = "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----\n";
 const CERT = "ssh-ed25519-cert-v01@openssh.com AAAAC3 deploy@ca";
@@ -27,5 +27,23 @@ describe("key material with a certificate", () => {
   it("recognises certificate text", () => {
     expect(isCertificateText(CERT)).toBe(true);
     expect(isCertificateText("ssh-ed25519 AAAAC3 me@host")).toBe(false);
+  });
+});
+
+describe("certificateStatus", () => {
+  const info = (over: Partial<CertificateInfo> = {}): CertificateInfo => ({
+    key_id: "deploy@ca", principals: ["deploy"], valid_after: null, valid_before: 2_000, matches_key: true, ...over,
+  });
+
+  it("reads unreadable and foreign certificates as errors first", () => {
+    expect(certificateStatus(null, 0)).toEqual({ tone: "error", key: "unreadable" });
+    expect(certificateStatus(info({ matches_key: false, valid_before: 1 }), 5)).toEqual({ tone: "error", key: "otherKey" });
+  });
+
+  it("names the validity window against now", () => {
+    expect(certificateStatus(info(), 2_000)).toMatchObject({ tone: "error", key: "expired", at: 2_000 });
+    expect(certificateStatus(info({ valid_after: 1_500 }), 1_000)).toMatchObject({ tone: "dim", key: "notYetValid", at: 1_500 });
+    expect(certificateStatus(info(), 1_000)).toMatchObject({ tone: "dim", key: "validUntil", at: 2_000, principals: ["deploy"] });
+    expect(certificateStatus(info({ valid_before: null, matches_key: null }), 1_000)).toEqual({ tone: "dim", key: "validForever", principals: ["deploy"] });
   });
 });

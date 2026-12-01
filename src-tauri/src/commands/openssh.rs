@@ -113,7 +113,7 @@ fn read_key(full: &Path, mode: PrivateKeys) -> KeyFiles {
         .filter(|t| ssh_key::PublicKey::from_openssh(t.trim()).is_ok());
     let certificate = read_small(&PathBuf::from(format!("{}-cert.pub", full.display())))
         .map(|t| t.trim().to_string())
-        .filter(|t| ssh_key::Certificate::from_openssh(t).is_ok());
+        .filter(|t| russh::keys::Certificate::from_openssh(t).is_ok());
     let is_pub = full.extension().is_some_and(|e| e == "pub");
     let text = read_small(full);
     let derived = text.as_deref().and_then(public_half);

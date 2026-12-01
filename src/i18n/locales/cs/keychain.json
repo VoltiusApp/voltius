@@ -109,6 +109,16 @@
       "certificate": "Certifikát",
       "certificateHint": "Soubor -cert.pub klíče od vaší CA. Servery, které CA důvěřují, ho přijmou; ostatní dál přijímají samotný klíč.",
       "certificateInvalid": "Toto není certifikát OpenSSH (začíná například ssh-ed25519-cert-v01@openssh.com).",
+      "certificateStatus": {
+        "otherKey": "Tento certifikát patří jinému klíči, proto se nepoužije.",
+        "unreadable": "Tento certifikát nelze přečíst.",
+        "expired": "Platnost vypršela {{date}} — servery ho odmítnou, zkusí se jen samotný klíč",
+        "notYetValid": "Platný až od {{date}}",
+        "validUntil": "Platný do {{date}}",
+        "validForever": "Nikdy nevyprší",
+        "principals": "Principály: {{principals}}",
+        "anyPrincipal": "Libovolný uživatel"
+      },
       "incompleteKey": "Neúplný klíč",
       "unrecognizedKey": "Nerozpoznaný formát klíče"
     },

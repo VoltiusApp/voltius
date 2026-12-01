@@ -68,6 +68,44 @@ pub async fn ssh_public_key_from_private(
         .map_err(|e| e.to_string())?
 }
 
+#[derive(Serialize, Debug, PartialEq)]
+pub struct CertificateInfo {
+    pub key_id: String,
+    pub principals: Vec<String>,
+    /// Unix seconds; `None` for no bound.
+    pub valid_after: Option<u64>,
+    pub valid_before: Option<u64>,
+    /// Whether it certifies the given public key; `None` without one.
+    pub matches_key: Option<bool>,
+}
+
+// russh's ssh-key, not 0.6: 0.6 refuses valid_before = u64::MAX, OpenSSH's "forever".
+fn certificate_info(
+    certificate: &str,
+    public_key: Option<&str>,
+) -> Result<CertificateInfo, String> {
+    let cert = russh::keys::Certificate::from_openssh(certificate.trim())
+        .map_err(|_| ERR_INVALID.to_string())?;
+    let matches_key = public_key
+        .and_then(|k| russh::keys::PublicKey::from_openssh(k.trim()).ok())
+        .map(|k| k.key_data() == cert.public_key());
+    Ok(CertificateInfo {
+        key_id: cert.key_id().to_string(),
+        principals: cert.valid_principals().to_vec(),
+        valid_after: Some(cert.valid_after()).filter(|&t| t != 0),
+        valid_before: Some(cert.valid_before()).filter(|&t| t != u64::MAX),
+        matches_key,
+    })
+}
+
+#[tauri::command]
+pub fn ssh_certificate_info(
+    certificate: String,
+    public_key: Option<String>,
+) -> Result<CertificateInfo, String> {
+    certificate_info(&certificate, public_key.as_deref())
+}
+
 /// key_type:   "ed25519" | "ecdsa" | "rsa"
 /// curve:      "256" | "384" | "521"     (ecdsa only)
 /// bits:       2048 | 4096               (rsa only)
@@ -182,6 +220,47 @@ pub(crate) fn ed25519_pem(passphrase: Option<&str>) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn signed_certificate(key: &russh::keys::PrivateKey, valid_before: u64) -> String {
+        use russh::keys::ssh_key::certificate::{Builder, CertType};
+        let ca: russh::keys::PrivateKey =
+            russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[9; 32]).into();
+        let mut builder = Builder::new(
+            [0u8; 16],
+            key.public_key().key_data().clone(),
+            0,
+            valid_before,
+        )
+        .unwrap();
+        builder.cert_type(CertType::User).unwrap();
+        builder.key_id("deploy@ca").unwrap();
+        builder.valid_principal("deploy").unwrap();
+        builder.sign(&ca).unwrap().to_openssh().unwrap()
+    }
+
+    #[test]
+    fn reads_a_certificates_validity_and_whether_it_fits_the_key() {
+        let key: russh::keys::PrivateKey =
+            russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[1; 32]).into();
+        let public = key.public_key().to_openssh().unwrap();
+        let info =
+            certificate_info(&signed_certificate(&key, 1_900_000_000), Some(&public)).unwrap();
+        assert_eq!(
+            info,
+            CertificateInfo {
+                key_id: "deploy@ca".into(),
+                principals: vec!["deploy".into()],
+                valid_after: None,
+                valid_before: Some(1_900_000_000),
+                matches_key: Some(true),
+            }
+        );
+        let (_, other) = ed25519_pem(None);
+        let forever = certificate_info(&signed_certificate(&key, u64::MAX), Some(&other)).unwrap();
+        assert_eq!(forever.valid_before, None);
+        assert_eq!(forever.matches_key, Some(false));
+        assert!(certificate_info("ssh-ed25519 AAAA", None).is_err());
+    }
 
     #[test]
     fn derives_the_public_half_of_a_plaintext_key() {

@@ -14,13 +14,34 @@ type FetchSecret = (key: string) => Promise<string | null>;
 /** Whether a pasted or dropped public-key text is an OpenSSH certificate. */
 export const isCertificateText = (text: string): boolean => /^\S+-cert-v01@openssh\.com\s+\S+/.test(text.trim());
 
+/** Unix seconds; null bounds are open. `matches_key` is null without a public key to compare. */
+export interface CertificateInfo {
+  key_id: string;
+  principals: string[];
+  valid_after: number | null;
+  valid_before: number | null;
+  matches_key: boolean | null;
+}
+
+export type CertificateStatus =
+  | { tone: "error"; key: "otherKey" | "unreadable" }
+  | { tone: "error" | "dim"; key: "expired" | "notYetValid" | "validUntil"; at: number; principals: string[] }
+  | { tone: "dim"; key: "validForever"; principals: string[] };
+
+export function certificateStatus(info: CertificateInfo | null, nowSecs: number): CertificateStatus {
+  if (!info) return { tone: "error", key: "unreadable" };
+  if (info.matches_key === false) return { tone: "error", key: "otherKey" };
+  const { principals } = info;
+  if (info.valid_before !== null && nowSecs >= info.valid_before) return { tone: "error", key: "expired", at: info.valid_before, principals };
+  if (info.valid_after !== null && nowSecs < info.valid_after) return { tone: "dim", key: "notYetValid", at: info.valid_after, principals };
+  if (info.valid_before !== null) return { tone: "dim", key: "validUntil", at: info.valid_before, principals };
+  return { tone: "dim", key: "validForever", principals };
+}
+
 /** A keychain key's OpenSSH certificate, if it has one. */
 export type CertificateOf = (keyId: string) => string | undefined;
 
-/**
- * A keychain key's private key, its certificate after it when it has one: the
- * backend signs in with the certificate first and falls back to the bare key.
- */
+/** The key's private key, with its certificate appended; the backend tries the certificate first. */
 export async function keyMaterial(keyId: string, fetchSecret: FetchSecret, certificateOf?: CertificateOf): Promise<string | undefined> {
   const privateKey = (await fetchSecret(`key:${keyId}:private`)) ?? undefined;
   const certificate = privateKey ? certificateOf?.(keyId)?.trim() : undefined;

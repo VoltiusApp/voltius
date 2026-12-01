@@ -1,7 +1,10 @@
-import { useKeyStore } from "@/stores/keyStore";
+import { invoke } from "@/lib/invoke";
+import { findAnyKey } from "@/stores/keyStore";
+import type { CertificateInfo } from "@/services/credentialLogic";
 
-/** A keychain key's OpenSSH certificate, personal or team. */
-export function keyCertificate(keyId: string): string | undefined {
-  const { keys, teamKeys } = useKeyStore.getState();
-  return [...keys, ...Object.values(teamKeys).flat()].find((k) => k.id === keyId)?.certificate;
+export const keyCertificate = (keyId: string): string | undefined => findAnyKey(keyId)?.certificate;
+
+/** Null when the backend cannot read the certificate. */
+export async function certificateInfo(certificate: string, publicKey?: string): Promise<CertificateInfo | null> {
+  return invoke<CertificateInfo>("ssh_certificate_info", { certificate, publicKey: publicKey || null }).catch(() => null);
 }

@@ -399,7 +399,7 @@ pub struct SshKey {
     pub name: Option<String>,
     #[serde(default)]
     pub key_type: Option<String>,
-    /// The key's OpenSSH certificate (`*-cert.pub`): signs in with the key, signed by a CA.
+    /// The key's OpenSSH certificate (`*-cert.pub`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub certificate: Option<String>,
     #[serde(default)]
@@ -422,8 +422,7 @@ pub struct SshKeyFormData {
     pub name: Option<String>,
     #[serde(default)]
     pub key_type: Option<String>,
-    /// The key's OpenSSH certificate (`*-cert.pub`): signs in with the key, signed by a CA.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub certificate: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,

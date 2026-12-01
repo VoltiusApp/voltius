@@ -61,8 +61,12 @@ error_codes! {
     // SSH key exchange. Params: `offered`, the server's list for the failed kind.
     SshLegacyAlgorithmsRequired,
     SshNoCommonAlgorithm,
-    // SSH authentication. Params: `prompt` / `methods` / `seconds` / `minutes`.
+    // SSH authentication. Params: `prompt` / `methods` / `seconds` / `minutes`,
+    // `expired` for SshKeyCertificateExpired.
     SshKeyRejected,
+    SshKeyCertificateMismatch,
+    SshKeyCertificateExpired,
+    SshKeyCertificateRejected,
     SshPasswordRejected,
     SshPasswordExpired,
     SshPromptUnanswerable,
