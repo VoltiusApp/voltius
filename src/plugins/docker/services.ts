@@ -1,4 +1,4 @@
-import type { DockerTarget } from "@/plugins/api";
+import type { ContainerEngine, DockerEngineState, DockerTarget } from "@/plugins/api";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { getDockerApi } from "./runtime";
 import type { DockerListService } from "./useDockerList";
@@ -120,6 +120,30 @@ export function dockerPruneNetworks(target: DockerTarget): Promise<string> {
 
 export function dockerSystemPrune(target: DockerTarget): Promise<string> {
   return docker().system.prune(target);
+}
+
+const engines = new Map<string, Promise<DockerEngineState>>();
+const engineKey = (target: DockerTarget) => `${target.isRemote ? "ssh" : "local"}:${target.sessionId}`;
+
+/** Asked once per session: the installed engines don't change under a live connection. */
+export function dockerEngine(target: DockerTarget): Promise<DockerEngineState> {
+  const key = engineKey(target);
+  let state = engines.get(key);
+  if (!state) {
+    state = docker().system.engine(target).catch((): DockerEngineState => {
+      engines.delete(key);
+      return { available: [], selected: null };
+    });
+    engines.set(key, state);
+  }
+  return state;
+}
+
+export function dockerSelectEngine(target: DockerTarget, engine: ContainerEngine): void {
+  docker().system.selectEngine(target, engine);
+  const key = engineKey(target);
+  const state = engines.get(key);
+  if (state) engines.set(key, state.then((s) => ({ ...s, selected: engine })));
 }
 
 export function onDockerLog(streamId: string, cb: (line: DockerLogLine) => void): Promise<UnlistenFn> {

@@ -28,9 +28,9 @@ pub fn sh_c(script: &str, args: &[&str]) -> String {
     cmd
 }
 
-/// The prefix that runs a host command line inside `container`, stdin attached.
-pub fn docker_exec(container: &str) -> String {
-    format!("docker exec -i {}", shell_quote(container))
+/// The prefix that runs a host command line inside `container` on `engine`, stdin attached.
+pub fn docker_exec(engine: Option<crate::docker::engine::Engine>, container: &str) -> String {
+    crate::docker::engine::engine_prefix(engine, &format!("exec -i {}", shell_quote(container)))
 }
 
 /// The prefix that runs a Proxmox host command line inside LXC `vmid`.
@@ -358,9 +358,11 @@ mod tests {
     #[test]
     fn container_commands_run_inside_sh() {
         assert_eq!(wrap(None, "tar -xzf - -O"), "tar -xzf - -O");
-        assert_eq!(
-            wrap(Some(&docker_exec("ab c")), "tar -xzf - -O"),
-            "docker exec -i 'ab c' sh -c 'tar -xzf - -O'"
+        // The container prefix carries the docker/podman shim (docker::engine).
+        let inside = wrap(Some(&docker_exec(None, "ab c")), "tar -xzf - -O");
+        assert!(
+            inside.ends_with(r#"docker "$@"' sh exec -i 'ab c' sh -c 'tar -xzf - -O'"#),
+            "{inside}"
         );
         assert_eq!(
             wrap(Some("pct exec 7 --"), "tar -xzf - -O"),
@@ -370,7 +372,7 @@ mod tests {
 
     #[test]
     fn a_nested_prefix_expands_inside_the_outer_one() {
-        assert_eq!(nest(None, docker_exec("c")), "docker exec -i 'c'");
+        assert_eq!(nest(None, docker_exec(None, "c")), docker_exec(None, "c"));
         let nested = nest(Some("pct exec 7 --"), "x \"$(id -u)\"".into());
         assert_eq!(nested, r#"pct exec 7 -- sh -c 'x "$(id -u)" "$@"' x"#);
         assert_eq!(

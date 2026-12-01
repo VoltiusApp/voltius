@@ -1,3 +1,4 @@
+use super::cli::null_as_default;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -228,43 +229,47 @@ pub enum StackAction {
 
 #[derive(Debug, Deserialize)]
 struct RawComposeStack {
-    #[serde(rename = "Name", default)]
+    #[serde(rename = "Name", default, deserialize_with = "null_as_default")]
     name: String,
-    #[serde(rename = "Status", default)]
+    #[serde(rename = "Status", default, deserialize_with = "null_as_default")]
     status: String,
-    #[serde(rename = "ConfigFiles", default)]
+    #[serde(rename = "ConfigFiles", default, deserialize_with = "null_as_default")]
     config_files: String,
 }
 
 #[derive(Debug, Deserialize)]
 struct RawComposeService {
-    #[serde(rename = "ID", default)]
+    #[serde(rename = "ID", default, deserialize_with = "null_as_default")]
     id: String,
-    #[serde(rename = "Name", default)]
+    #[serde(rename = "Name", default, deserialize_with = "null_as_default")]
     name: String,
-    #[serde(rename = "Project", default)]
+    #[serde(rename = "Project", default, deserialize_with = "null_as_default")]
     project: String,
-    #[serde(rename = "Service", default)]
+    #[serde(rename = "Service", default, deserialize_with = "null_as_default")]
     service: String,
-    #[serde(rename = "Image", default)]
+    #[serde(rename = "Image", default, deserialize_with = "null_as_default")]
     image: String,
-    #[serde(rename = "State", default)]
+    #[serde(rename = "State", default, deserialize_with = "null_as_default")]
     state: String,
-    #[serde(rename = "Status", default)]
+    #[serde(rename = "Status", default, deserialize_with = "null_as_default")]
     status: String,
-    #[serde(rename = "Publishers", default)]
+    #[serde(rename = "Publishers", default, deserialize_with = "null_as_default")]
     publishers: Vec<RawComposePort>,
 }
 
 #[derive(Debug, Deserialize)]
 struct RawComposePort {
-    #[serde(rename = "URL", default)]
+    #[serde(rename = "URL", default, deserialize_with = "null_as_default")]
     url: Option<String>,
-    #[serde(rename = "TargetPort", default)]
+    #[serde(rename = "TargetPort", default, deserialize_with = "null_as_default")]
     target_port: Option<u16>,
-    #[serde(rename = "PublishedPort", default)]
+    #[serde(
+        rename = "PublishedPort",
+        default,
+        deserialize_with = "null_as_default"
+    )]
     published_port: Option<u16>,
-    #[serde(rename = "Protocol", default)]
+    #[serde(rename = "Protocol", default, deserialize_with = "null_as_default")]
     protocol: Option<String>,
 }
 

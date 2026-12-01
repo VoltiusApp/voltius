@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ConnectionType, SerialConnectParams } from "@/types";
+import type { ConnectionType, ContainerEngine, SerialConnectParams } from "@/types";
 import type { AppTheme } from "@/themes/types";
 import type { Locale } from "@/stores/localeStore";
 import type { PluginAuditAction } from "@/services/auditContext";
@@ -18,6 +18,7 @@ import type { SyncSummary } from "@/services/sshConfig/sync";
 export type { ExportResult, ExportType, ImportResult } from "./domains/importexport";
 
 export type { PluginAuditAction } from "@/services/auditContext";
+export type { ContainerEngine } from "@/types";
 export type { DomainResult } from "./domains/result";
 export type {
   PluginTeam, PluginTeamMember, PluginTeamKeyStatus, PluginMemberKeyState,
@@ -731,9 +732,15 @@ export interface DockerTarget {
   localShell: string | null;
 }
 
+/** The engines installed on a host, Docker first, and the one its docker commands run on. */
+export interface DockerEngineState {
+  available: ContainerEngine[];
+  selected: ContainerEngine | null;
+}
+
 /**
  * Docker container/image/volume/network/stack management. GATED, split two ways
- * (kipavy ruling): docker:read covers every list/services/checkUpdate verb and all
+ * (kipavy ruling): docker:read covers every list/services/checkUpdate/engine verb and all
  * of logs.*; docker:manage covers everything that mutates or destroys, including
  * exec.open (an interactive shell inside a container is full control, not a read).
  */
@@ -778,7 +785,12 @@ export interface DockerAPI {
     /** Payload is a DockerLogLine ({ line, stream }), not a bare string — kept generic like StreamsAPI.on. */
     on<T>(streamId: string, cb: (payload: T) => void): Promise<() => void>;
   };
-  system: { prune(t: DockerTarget): Promise<string> };
+  system: {
+    prune(t: DockerTarget): Promise<string>;
+    engine(t: DockerTarget): Promise<DockerEngineState>;
+    /** Remembered per host on this device; every docker command, tab and file browser on it follows. */
+    selectEngine(t: DockerTarget, engine: ContainerEngine): void;
+  };
   exec: {
     /** Opens an interactive shell into the container and returns the new session's id.
      *  containerName is display-only — used for the resulting terminal tab's label. */
@@ -1456,7 +1468,7 @@ export interface PluginManifest {
    *  at build time when the manifest omits it. */
   minAppVersion?: string;
   description?: string;
-  /** Iconify id (e.g. "lucide:cpu", "custom:docker") shown in the plugin list. Restricted to
+  /** Iconify id (e.g. "lucide:cpu", "custom:github") shown in the plugin list. Restricted to
    *  host-bundled prefixes at render time (see `catalogIcon`); falls back to a puzzle icon. */
   icon?: string;
   permissions: string[];

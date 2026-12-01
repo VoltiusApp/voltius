@@ -1,10 +1,10 @@
 {
   "id": "plugin-docker",
-  "name": "Docker",
-  "version": "1.5.5",
-  "minAppVersion": "0.43.1",
-  "description": "Manage Docker containers, images, volumes, and networks for local and SSH sessions.",
-  "icon": "custom:docker",
+  "name": "Containers",
+  "version": "1.6.0",
+  "minAppVersion": "0.90.0",
+  "description": "Manage Docker or Podman containers, images, volumes, and networks for local and SSH sessions.",
+  "icon": "lucide:container",
   "permissions": ["sessions:read", "right-panel", "storage", "notifications", "docker:read", "docker:manage", "ui", "mcp:contribute", "ports:forward"],
   "defaultEnabled": true,
   "contributes": {

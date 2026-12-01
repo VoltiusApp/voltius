@@ -1353,7 +1353,7 @@ pub async fn connect(
     // The bootstraps and env injection below are POSIX shell; without one they leave a blank terminal.
     let platform = platform_of(&final_sshid).await;
     if let Some(target) = container {
-        let (machine, command) = target.shell();
+        let (machine, command) = target.shell(platform);
         emit_step(&app, &session_id, SshStep::OpeningShell, "Requesting PTY");
         let io = crate::ssh::channel_io::open_pty_exec(
             &app,

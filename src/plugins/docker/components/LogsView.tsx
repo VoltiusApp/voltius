@@ -21,11 +21,11 @@ export function LogsView({ streamKey, displayName, startStream, onBack }: Props)
       <div className="flex items-center gap-2 px-2 py-1.5 border-b border-(--t-border) shrink-0">
         <button
           onClick={onBack}
-          className="p-1 rounded-sm hover:bg-(--t-bg-hover) text-(--t-text-muted)"
+          className="p-1 rounded-sm hover:bg-(--t-bg-card-hover) text-(--t-text-muted)"
         >
           <Icon icon="lucide:arrow-left" width={14} />
         </button>
-        <span className="text-[11px] font-mono text-(--t-text) truncate flex-1">
+        <span className="text-[11px] font-mono text-(--t-text-primary) truncate flex-1">
           {displayName}
         </span>
         <button
@@ -34,7 +34,7 @@ export function LogsView({ streamKey, displayName, startStream, onBack }: Props)
           className={`p-1 rounded text-[11px] ${
             autoScroll
               ? "text-(--t-status-connected)"
-              : "text-(--t-text-muted) hover:bg-(--t-bg-hover)"
+              : "text-(--t-text-muted) hover:bg-(--t-bg-card-hover)"
           }`}
         >
           <Icon icon="lucide:chevrons-down" width={13} />
@@ -49,7 +49,7 @@ export function LogsView({ streamKey, displayName, startStream, onBack }: Props)
         {lines.map((l, i) => (
           <div
             key={i}
-            className={l.stream === "stderr" ? "text-(--t-status-error)" : "text-(--t-text)"}
+            className={l.stream === "stderr" ? "text-(--t-status-error)" : "text-(--t-text-primary)"}
           >
             {stripAnsi(l.line)}
           </div>

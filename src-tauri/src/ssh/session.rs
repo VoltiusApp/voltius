@@ -1,3 +1,4 @@
+use crate::docker::engine::Engine;
 use crate::ssh::channel_io::ChannelIo;
 use crate::ssh::client::{ConnectedSession, SessionInput, SshClient};
 use crate::ssh::exec::{nest, stdout_within, wrap};
@@ -24,9 +25,16 @@ pub type SessionHandle = Cell<Arc<russh::client::Handle<SshClient>>>;
 pub struct Machine {
     pub handle: Arc<russh::client::Handle<SshClient>>,
     pub inside: Option<String>,
+    pub platform: Option<&'static str>,
+    /// The container engine docker command lines run on; `None` prefers Docker, then Podman.
+    pub engine: Option<Engine>,
 }
 
 impl Machine {
+    pub fn using(self, engine: Option<Engine>) -> Self {
+        Self { engine, ..self }
+    }
+
     pub fn wrap(&self, cmd: &str) -> String {
         wrap(self.inside.as_deref(), cmd)
     }
@@ -161,8 +169,8 @@ impl SessionManager {
     }
 
     pub async fn detect_distro(&self, id: &str) -> Result<String, String> {
-        let platform = self.with_session(id, |s| s.platform).await?;
-        detect_distro(&self.get_machine(id).await?, platform).await
+        let machine = self.get_machine(id).await?;
+        detect_distro(&machine, machine.platform).await
     }
 
     pub async fn get_system_info(&self, id: &str) -> Result<SystemInfo, String> {
@@ -233,6 +241,8 @@ impl SessionManager {
         self.with_session(id, |s| Machine {
             handle: Arc::clone(&s.handle),
             inside: s.machine.clone(),
+            platform: s.platform,
+            engine: None,
         })
         .await
     }

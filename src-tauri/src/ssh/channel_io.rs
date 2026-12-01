@@ -221,12 +221,14 @@ pub enum ContainerTarget {
     Docker {
         container_id: String,
         lxc_vmid: Option<u32>,
+        #[serde(default)]
+        engine: Option<crate::docker::engine::Engine>,
     },
 }
 
 impl ContainerTarget {
     /// Where the tab's tool commands run, and the command that opens its shell.
-    pub fn shell(&self) -> (Option<String>, String) {
+    pub fn shell(&self, platform: Option<&str>) -> (Option<String>, String) {
         match self {
             Self::Lxc { vmid } => {
                 let inside = pct_exec(*vmid);
@@ -236,10 +238,18 @@ impl ContainerTarget {
             Self::Docker {
                 container_id,
                 lxc_vmid,
+                engine,
             } => {
                 let host = lxc_vmid.map(pct_exec);
                 let exec = format!("docker exec -it {}", shell_quote(container_id));
-                let cmd = run_in(host.as_deref(), &container_shell(&exec));
+                let cmd = run_in(
+                    host.as_deref(),
+                    &crate::docker::engine::with_engine_on(
+                        platform,
+                        *engine,
+                        &container_shell(&exec),
+                    ),
+                );
                 (host, cmd)
             }
         }
@@ -279,7 +289,7 @@ pub async fn open_exec_session(
     target: &ContainerTarget,
 ) -> Result<(), String> {
     let link = session_manager.link(via_session_id).await?;
-    let (machine, command) = target.shell();
+    let (machine, command) = target.shell(link.platform);
     let io = tokio::time::timeout(
         std::time::Duration::from_secs(10),
         open_pty_exec(app, &session_id, &link.handle, &command, 80, 24),
@@ -352,20 +362,35 @@ mod tests {
     fn an_lxc_shell_runs_and_keeps_its_tools_in_the_container() {
         let lxc = target(r#"{"kind":"lxc","vmid":101}"#);
         assert_eq!(lxc, ContainerTarget::Lxc { vmid: 101 });
-        let (machine, cmd) = lxc.shell();
+        let (machine, cmd) = lxc.shell(None);
         assert_eq!(machine.as_deref(), Some("pct exec 101 --"));
         assert!(cmd.starts_with("pct exec 101 -- sh -c '"));
     }
 
     #[test]
     fn a_docker_shell_runs_on_the_daemon_it_was_opened_on() {
-        let (machine, cmd) = target(r#"{"kind":"docker","containerId":"web"}"#).shell();
+        let (machine, cmd) = target(r#"{"kind":"docker","containerId":"web"}"#).shell(None);
         assert_eq!(machine, None);
-        assert!(cmd.starts_with("docker exec -it 'web' sh -c '"));
+        assert!(cmd.starts_with("sh -c '"), "{cmd}");
+        assert!(cmd.contains(r"docker exec -it '\''web'\'' sh -c "), "{cmd}");
 
         let (machine, cmd) =
-            target(r#"{"kind":"docker","containerId":"web","lxcVmid":101}"#).shell();
+            target(r#"{"kind":"docker","containerId":"web","lxcVmid":101}"#).shell(None);
         assert_eq!(machine.as_deref(), Some("pct exec 101 --"));
-        assert!(cmd.starts_with("pct exec 101 -- docker exec -it 'web' sh -c '"));
+        assert!(cmd.starts_with("pct exec 101 -- sh -c '"), "{cmd}");
+        assert!(cmd.contains(r"docker exec -it '\''web'\''"), "{cmd}");
+    }
+
+    #[test]
+    fn a_docker_shell_runs_on_the_chosen_engine() {
+        let (_, cmd) =
+            target(r#"{"kind":"docker","containerId":"web","engine":"podman"}"#).shell(None);
+        assert!(cmd.starts_with("sh -c 'docker() { podman"), "{cmd}");
+    }
+
+    #[test]
+    fn a_docker_shell_on_windows_skips_the_sh_shim() {
+        let (_, cmd) = target(r#"{"kind":"docker","containerId":"web"}"#).shell(Some("windows"));
+        assert!(cmd.starts_with("docker exec -it 'web' sh -c '"), "{cmd}");
     }
 }

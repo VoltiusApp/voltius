@@ -86,7 +86,7 @@
         "pausedVaults": "Cofres além do primeiro",
         "pausedTeam": "Cofres de equipe e sessões de equipe ao vivo",
         "free": "Ainda grátis, para sempre",
-        "freeCore": "SSH, SFTP, Docker, plugins",
+        "freeCore": "SSH, SFTP, contêineres, plugins",
         "freeSync": "Sincronização pelo seu próprio Gist/S3",
         "freeExport": "Importação e exportação, sem aprisionamento",
         "cta": "Manter o {{plan}} · US${{annual}}/mês, cobrado anualmente",

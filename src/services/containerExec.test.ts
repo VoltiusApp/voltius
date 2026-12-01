@@ -1,6 +1,10 @@
-import { test, expect } from "vitest";
+import { test, expect, vi } from "vitest";
 import type { TerminalSession } from "@/types";
 import { carriersOf, containerTargetOf, dockerTargetFrom } from "./containerExec";
+
+vi.mock("@/services/dockerEngine", () => ({
+  dockerEngineFor: (host?: string) => (host === "podman-host" ? "podman" : undefined),
+}));
 
 const tab = (id: string, extra: Partial<TerminalSession> = {}) =>
   ({ id, connectionId: "pve", connectionName: id, status: "connected", type: "ssh", ...extra }) as TerminalSession;
@@ -39,4 +43,14 @@ test("docker runs inside the LXC of the tab it is opened from", () => {
   expect(dockerTargetFrom(lxc, "c").lxcVmid).toBe(101);
   const nested = tab("d", { containerExec: { kind: "docker", containerId: "x", lxcVmid: 101, parentSessionId: "lxc" } });
   expect(dockerTargetFrom(nested, "c").lxcVmid).toBe(101);
+});
+
+test("a docker tab opens and redials on the engine picked for its host", () => {
+  expect(dockerTargetFrom(tab("host", { connectionId: "podman-host" }), "c").engine).toBe("podman");
+  expect(containerTargetOf({ kind: "docker", containerId: "c", parentSessionId: "p" }, "podman-host")).toEqual({
+    kind: "docker",
+    containerId: "c",
+    lxcVmid: undefined,
+    engine: "podman",
+  });
 });

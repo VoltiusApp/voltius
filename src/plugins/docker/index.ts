@@ -15,7 +15,7 @@ export const register: PluginRegisterFn = (api: PluginAPI) => {
   const offPanel = api.ui.registerRightPanelSection({
     id: "docker",
     label: () => api.i18n.t("title"),
-    icon: "custom:docker",
+    icon: "lucide:container",
     component: DockerPanel,
     providesPanelSearch: true,
     order: 20,

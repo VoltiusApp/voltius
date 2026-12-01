@@ -32,6 +32,7 @@ macro_rules! host_command {
             }
         }
     };
+    // Docker, local or over SSH: the remote half runs on the `engine` the caller picked.
     ($name:ident, $ret:ty, $remote:path, $local:path $(, $arg:ident : $ty:ty => $pass:expr)* $(,)?) => {
         #[tauri::command]
         pub async fn $name(
@@ -39,10 +40,11 @@ macro_rules! host_command {
             session_id: String,
             is_remote: bool,
             local_shell: Option<String>,
+            engine: Option<$crate::docker::engine::Engine>,
             $($arg: $ty,)*
         ) -> Result<$ret, String> {
             if is_remote {
-                let target = $crate::commands::host_command::resolve(&session_manager, &session_id).await?;
+                let target = session_manager.get_machine(&session_id).await?.using(engine);
                 $remote(&target $(, $pass)*).await
             } else {
                 $local(local_shell.as_deref() $(, $pass)*).await

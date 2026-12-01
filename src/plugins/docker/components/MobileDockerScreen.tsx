@@ -4,6 +4,8 @@ import type { FC } from "react";
 import type { PluginAPI, MobileScreenProps } from "@/plugins/api";
 import { createMobileDockerListService } from "../services";
 import { useDockerList } from "../useDockerList";
+import { ENGINE_NAMES, useContainerEngine } from "../useContainerEngine";
+import { EngineSwitch } from "./EngineSwitch";
 import type { ContainerAction, DockerContainer } from "../types";
 import { containerStateTone } from "../containerStateTone";
 import { PortChips } from "./PortChips";
@@ -53,6 +55,7 @@ export function createMobileDockerScreen(api: PluginAPI): FC<MobileScreenProps> 
     const [confirmRemove, setConfirmRemove] = useState<DockerContainer | null>(null);
 
     const ready = session?.type === "ssh" && session.status === "connected";
+    const engine = useContainerEngine(ready ? { sessionId, isRemote: true, localShell: null } : null);
 
     const visible = useMemo(
       () => (showAll ? containers : containers.filter((c) => c.state === "running" || c.state === "paused")),
@@ -70,13 +73,13 @@ export function createMobileDockerScreen(api: PluginAPI): FC<MobileScreenProps> 
 
     let body: React.ReactNode;
     if (!session || session.type !== "ssh") {
-      body = <Empty icon="custom:docker" title={t("needsSshTitle")} sub={t("needsSshSub")} />;
+      body = <Empty icon="lucide:container" title={t("needsSshTitle")} sub={t("needsSshSub")} />;
     } else if (session.status !== "connected") {
-      body = <Empty icon="custom:docker" title={t("sessionNotConnected")} sub={t("sessionNotConnectedSub")} />;
+      body = <Empty icon="lucide:container" title={t("sessionNotConnected")} sub={t("sessionNotConnectedSub")} />;
     } else if (dockerUnreachable) {
       body = (
         <Empty
-          icon="custom:docker"
+          icon="lucide:container"
           title={t("unreachableTitle")}
           sub={t("unreachableSub")}
           action={{ label: t("refresh"), onClick: () => void refresh() }}
@@ -132,8 +135,15 @@ export function createMobileDockerScreen(api: PluginAPI): FC<MobileScreenProps> 
 
     return (
       <div className="absolute inset-0 z-30 flex flex-col bg-(--t-bg-base)">
-        <MobileScreenHeader title={t("title")} subtitle={session?.connectionName} onBack={onBack}>
+        <MobileScreenHeader
+          title={t("title")}
+          subtitle={[session?.connectionName, engine.selected && ENGINE_NAMES[engine.selected]].filter(Boolean).join(" · ") || undefined}
+          onBack={onBack}
+        >
           <div className="flex items-center gap-1">
+            {engine.available.length > 1 && (
+              <EngineSwitch available={engine.available} selected={engine.selected} onSelect={(picked) => { engine.select(picked); void refresh(); }} />
+            )}
             <button
               onClick={() => setShowAll((v) => !v)}
               className="text-xs px-2 py-1 rounded-lg"

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Icon } from "@iconify/react";
 import { useDockerT } from "../runtime";
 import { ContainerRow } from "./ContainerRow";
+import { SELECTED_TONE } from "./EngineSwitch";
 import type { DockerContainer } from "../types";
 import { checkableImage, useImageUpdates } from "../useImageUpdates";
 
@@ -54,7 +55,7 @@ export function ContainerList({
             onClick={checkAll}
             disabled={isChecking}
             title={t("checkContainerUpdates")}
-            className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm text-(--t-text-muted) hover:bg-(--t-bg-hover) hover:text-(--t-text) disabled:opacity-40"
+            className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             <Icon icon="lucide:circle-arrow-up" width={10} className={isChecking ? "animate-pulse" : ""} />
             {isChecking ? t("checking") : t("updates")}
@@ -63,8 +64,8 @@ export function ContainerList({
             onClick={onToggleStopped}
             className={`text-[10px] px-1.5 py-0.5 rounded ${
               showStopped
-                ? "bg-(--t-bg-hover) text-(--t-text)"
-                : "text-(--t-text-muted) hover:bg-(--t-bg-hover)"
+                ? SELECTED_TONE
+                : "text-(--t-text-muted) hover:bg-(--t-bg-card-hover)"
             }`}
           >
             {t("showStopped")}

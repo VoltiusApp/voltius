@@ -42,6 +42,10 @@ export async function openContainerExec(viaSessionId: string, target: ContainerT
   return id;
 }
 
+export function connectionIdOf(sessionId: string): string | undefined {
+  return useSessionStore.getState().sessions.find((s) => s.id === sessionId)?.connectionId || undefined;
+}
+
 export function openDockerExec(viaSessionId: string, containerId: string, label: string): Promise<string> {
   const via = useSessionStore.getState().sessions.find((s) => s.id === viaSessionId);
   return openContainerExec(viaSessionId, dockerTargetFrom(via, containerId), label);
