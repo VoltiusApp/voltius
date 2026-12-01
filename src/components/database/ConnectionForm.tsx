@@ -55,6 +55,13 @@ export function ConnectionForm({ vault, busy, onOpen, onError }: {
       <label>Database<input required value={profile.database} onChange={e=>setProfile({...profile,database:e.target.value})}/></label>
       <label>User<input required value={profile.user} autoComplete="off" onChange={e=>setProfile({...profile,user:e.target.value})}/></label>
       <label>Password<input type="password" autoComplete="off" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+      <label>Trusted CA or server certificate (optional PEM)<input type="file" accept=".pem,.crt,.cer" onChange={async e=>{
+        const f=e.target.files?.[0];if(!f)return;
+        try { if(f.size>128*1024)throw Error("Certificate file exceeds 128 KiB"); const pem=await f.text();
+          if(!pem.includes("-----BEGIN CERTIFICATE-----") || pem.includes("PRIVATE KEY"))throw Error("Choose a public PEM certificate");
+          setProfile(p=>({...p,caPem:pem}));}catch(err){onError(String(err));}
+      }}/></label>
+      {profile.caPem && <button type="button" onClick={()=>setProfile({...profile,caPem:undefined})}>Remove custom trust certificate</button>}
       <label>Connection route<select value={ssh} onChange={e=>setSsh(e.target.value)}>
         <option value="">Direct · verified TLS</option>{ssh === "missing" && <option value="missing">Saved SSH host is disconnected</option>}
         {sessions.map(s=><option key={s.id} value={s.id}>SSH · {s.connectionName}</option>)}</select></label>

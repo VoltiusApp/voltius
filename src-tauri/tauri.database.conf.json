@@ -1,8 +1,10 @@
 {
   "bundle": {
+    "createUpdaterArtifacts": false,
     "resources": {
       "../database-jdbc/target/database-jdbc-1.0.jar": "database/database-jdbc-1.0.jar",
-      "../database-jdbc/target/drivers/": "database/drivers/"
+      "../database-jdbc/target/drivers/": "database/drivers/",
+      "../database-jdbc/target/runtime/": "database/runtime/"
     }
   }
 }

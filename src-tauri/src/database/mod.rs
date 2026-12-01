@@ -75,6 +75,8 @@ pub struct ServerProfile {
     user: String,
     password: String,
     tunnel: bool,
+    #[serde(default)]
+    ca_pem: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -100,6 +102,10 @@ pub async fn database_open(
                 || profile.password.len() > 16_384
                 || profile.database.len() > 512
                 || profile.user.len() > 512
+                || profile
+                    .ca_pem
+                    .as_ref()
+                    .is_some_and(|cert| cert.len() > 128 * 1024)
             {
                 return Err("Invalid server profile".into());
             }

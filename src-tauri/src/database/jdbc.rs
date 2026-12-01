@@ -36,16 +36,10 @@ impl Worker {
         let classpath = std::env::join_paths([jar, resources.join("drivers").join("*")])
             .map_err(|_| "Invalid application resource path")?;
         let exe = if cfg!(windows) { "java.exe" } else { "java" };
-        let java = std::env::var_os("JAVA_HOME")
-            .map(std::path::PathBuf::from)
-            .map(|dir| dir.join("bin").join(exe))
-            .into_iter()
-            .chain(
-                std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-                    .map(|dir| dir.join(exe)),
-            )
-            .find(|file| file.is_absolute() && file.is_file())
-            .ok_or("Java 17 or newer is required for server connections")?;
+        let java = resources.join("runtime").join("bin").join(exe);
+        if !java.is_file() {
+            return Err("The database runtime is missing from this build".into());
+        }
         let mut command = Command::new(java);
         command
             .args(["-Xmx192m", "-XX:+ExitOnOutOfMemoryError", "-cp"])

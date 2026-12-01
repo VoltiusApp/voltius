@@ -396,6 +396,16 @@ sudo apt install -y build-essential libssl-dev pkg-config libgtk-3-dev libwebkit
 LIBGL_ALWAYS_SOFTWARE=1 pnpm tauri dev
 ```
 
+### Desktop database workbench
+
+Open **Databases** in a vault and select SQL Server (SQL login), PostgreSQL, MySQL, MariaDB or SQLite. For server databases enter a host, port, database name and user. Profiles are stored per vault on this device. Enter the password when connecting. SQLite opens an existing file read-only by default.
+
+Server connections verify the certificate chain and hostname. You can select a PEM file containing a public CA certificate for a private server. To use SSH, open the SSH host in a Voltius terminal and select it under **Connection route**. Enter the database DNS name from its certificate and the port as seen by the SSH host. Locking Voltius closes database sessions.
+
+Select a table or view to browse, sort or filter rows. Keyed tables support updates and deletes with conflict detection. The editor runs selected SQL and supports explicit transactions. The grid exports displayed results to CSV or typed JSON, imports CSV in a transaction, and can generate SQL INSERT statements. The server account determines permissions.
+
+For the full desktop build, install Maven and JDK 21 alongside the usual Voltius build prerequisites, set `JAVA_HOME`, and run `pnpm database:dev` or `pnpm database:build` on the target OS and architecture. The build packages the JDBC drivers and a private Java runtime. End users do not need to install Java. The standard build includes the SQLite backend.
+
 ### Cross-compiling in Docker
 
 `Dockerfile.cross-compile` builds Windows (x64/ARM64) and Linux (x64/ARM64) binaries without setting up a toolchain on your machine. Tauri requires `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_KEY_PASSWORD` to be set even without code signing; any non-empty value works.

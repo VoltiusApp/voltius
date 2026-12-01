@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { delimiter } from "node:path";
 import { describeTable, listObjects, pageQuery, tableInfo } from "../src/lib/database/catalog.ts";
@@ -10,8 +11,7 @@ import { insertScript } from "../src/lib/database/sqlExport.ts";
 
 const engine = process.argv[2];
 const classpath = ["database-jdbc/target/classes", "database-jdbc/target/drivers/*"].join(delimiter);
-const child = spawn("java", ["-Djavax.net.ssl.trustStore="+process.env.DB_TEST_TRUST,
-  "-Djavax.net.ssl.trustStorePassword=changeit", "-cp", classpath, "app.voltius.database.JdbcWorker"],
+const child = spawn("database-jdbc/target/runtime/bin/java", ["-cp", classpath, "app.voltius.database.JdbcWorker"],
   {stdio:["pipe","pipe","inherit"]});
 const exited=once(child,"exit"), lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
 async function request(data) {
@@ -35,7 +35,7 @@ const connection={engine,positionalParameters:true,async writeTransaction(run){
 }};
 const timeout=setTimeout(()=>child.kill(),60_000);
 try {
-  await request({engine,host:"localhost",port:Number(process.env.DB_PORT),database:process.env.DB_NAME,user:process.env.DB_USER,password:process.env.DB_PASSWORD});
+  await request({engine,host:"localhost",port:Number(process.env.DB_PORT),database:process.env.DB_NAME,user:process.env.DB_USER,password:process.env.DB_PASSWORD,caPem:await readFile(process.env.DB_TEST_CA,"utf8")});
   const name="voltius_workbench_check";
   await query({sql:"CREATE TABLE "+name+" (id BIGINT PRIMARY KEY, label VARCHAR(100))"});
   try {
@@ -47,6 +47,11 @@ try {
     const [cols]=await query(describeTable(engine,object));
     const info=tableInfo(object,cols.rows);
     assert.deepEqual(info.primaryKey,[0]);
+    await query({sql:engine==="sqlserver"?"BEGIN TRANSACTION":engine==="postgresql"?"BEGIN":"START TRANSACTION"});
+    await query({sql:"INSERT INTO "+name+" (id,label) VALUES (9,'manual')"});
+    await assert.rejects(request({op:"begin"}),/Transaction already open/);
+    await query({sql:"ROLLBACK"});
+    assert.deepEqual((await query(pageQuery(engine,info,0)))[0].rows,[]);
     await saveGridEdits(connection,info,importCsv('id,label\r\n123,"Ada, Jr."\r\n',info,false));
     const [page]=await query(pageQuery(engine,info,0,{filterColumn:1,contains:"Ada",sort:1,descending:true}));
     assert.deepEqual(page.rows,[[123n,"Ada, Jr."]]);

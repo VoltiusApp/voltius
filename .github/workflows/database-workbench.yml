@@ -6,6 +6,9 @@ on:
     paths: ['database-jdbc/**', 'src-tauri/src/database/**', 'src/components/database/**', 'src/lib/database/**', 'tests/database/**', '.github/workflows/database-workbench.yml']
 permissions:
   contents: read
+concurrency:
+  group: database-workbench-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   desktop:
     runs-on: windows-latest
@@ -17,8 +20,20 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: node --test tests/database/*.test.mjs
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '21', cache: maven}
+      - run: pnpm database:drivers
       - uses: swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
       - run: 'cargo test --locked -p voltius --lib database::'
+      - run: cargo clippy --locked -p voltius --lib
+      - name: Build Windows installer
+        run: pnpm tauri build --debug --bundles nsis --config src-tauri/tauri.database.conf.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voltius-database-windows-x64
+          path: target/debug/bundle/nsis/*.exe
+          if-no-files-found: error
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -32,4 +47,5 @@ jobs:
       - uses: actions/setup-node@v7
         with: {node-version: '24'}
       - run: mvn -B -f database-jdbc/pom.xml package
+      - run: node scripts/build-database-runtime.mjs
       - run: bash database-jdbc/test-server.sh "${{ matrix.engine }}"

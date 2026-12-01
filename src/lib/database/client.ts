@@ -6,7 +6,7 @@ import { saveGridEdits, type Cell, type DatabaseEngine, type GridEdit, type Grid
 type WireCell = { type: "null" } | { type: "integer" | "real" | "text" | "blob"; value: string };
 export interface ResultSet { columns: string[]; rows: Cell[][]; affected: number | null; truncated: boolean }
 interface WireResult extends Omit<ResultSet, "rows"> { rows: WireCell[][] }
-export interface Profile { engine: DatabaseEngine; host: string; port: number; database: string; user: string }
+export interface Profile { engine: DatabaseEngine; host: string; port: number; database: string; user: string; caPem?:string }
 export interface DatabaseSession { id: string; name: string; engine: DatabaseEngine; writable: boolean; tunnel?: { session: string; id: string } }
 
 export function decode(cell: WireCell): Cell {

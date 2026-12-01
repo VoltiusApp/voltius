@@ -6,6 +6,8 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.sql.*;
+import java.security.KeyStore;
+import java.security.cert.CertificateFactory;
 import java.util.*;
 
 /** One local process and one JDBC connection per Voltius tab. No listening socket. */
@@ -58,8 +60,21 @@ public final class JdbcWorker {
             default -> throw new IllegalArgumentException("Unsupported engine");
         }
         DriverManager.setLoginTimeout(12);
-        Path hosts = null;
+        Path hosts = null, trust = null;
         try {
+            String pem=field(request,"caPem");
+            if (!pem.isBlank()) {
+                if (pem.length()>131072 || pem.contains("PRIVATE KEY")) throw new IllegalArgumentException("Expected public certificates");
+                var certs=CertificateFactory.getInstance("X.509").generateCertificates(new ByteArrayInputStream(pem.getBytes(StandardCharsets.US_ASCII)));
+                if (certs.isEmpty()) throw new IllegalArgumentException("No certificates");
+                KeyStore store=KeyStore.getInstance("PKCS12"); store.load(null,null);
+                int i=0; for (var cert:certs) store.setCertificateEntry("anchor-"+(++i),cert);
+                trust=Files.createTempFile("voltius-ca-", ".p12");
+                try(var out=Files.newOutputStream(trust)){store.store(out,"changeit".toCharArray());}
+                System.setProperty("javax.net.ssl.trustStore",trust.toString());
+                System.setProperty("javax.net.ssl.trustStorePassword","changeit");
+                System.setProperty("javax.net.ssl.trustStoreType","PKCS12");
+            }
             if (request.has("tunnel") && request.get("tunnel").getAsBoolean()) {
                 if (host.matches("[0-9.]+") || host.contains(":")) throw new IllegalArgumentException("Use the database DNS name through SSH");
                 hosts = Files.createTempFile("voltius-db-", ".hosts");
@@ -71,6 +86,7 @@ public final class JdbcWorker {
         } finally {
             props.clear();
             if (hosts != null) Files.deleteIfExists(hosts);
+            if (trust != null) Files.deleteIfExists(trust);
         }
     }
 
@@ -185,10 +201,22 @@ public final class JdbcWorker {
         return sets;
     }
 
+    // SQL typed in the editor can open a transaction independently of JDBC's auto-commit flag.
+    static boolean transactionActive(Connection db) throws SQLException {
+        if (!db.getAutoCommit()) return true;
+        if (db instanceof org.postgresql.core.BaseConnection pg)
+            return pg.getTransactionState() != org.postgresql.core.TransactionState.IDLE;
+        if (db instanceof org.mariadb.jdbc.Connection maria)
+            return (maria.getContext().getServerStatus() & org.mariadb.jdbc.util.constants.ServerStatus.IN_TRANSACTION) != 0;
+        try (Statement probe = db.createStatement(); ResultSet result = probe.executeQuery("SELECT @@TRANCOUNT")) {
+            return !result.next() || result.getInt(1) != 0;
+        }
+    }
+
     static JsonElement perform(Connection db, JsonObject request) throws Exception {
         switch (field(request, "op")) {
             case "query": return query(db, request);
-            case "begin": if (!db.getAutoCommit()) throw new SQLException("Transaction already open"); db.setAutoCommit(false); break;
+            case "begin": if (transactionActive(db)) throw new SQLException("Transaction already open"); db.setAutoCommit(false); break;
             case "commit": db.commit(); db.setAutoCommit(true); break;
             case "rollback": db.rollback(); db.setAutoCommit(true); break;
             default: throw new SQLException("Unknown operation");

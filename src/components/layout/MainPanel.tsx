@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useState } from "react";
 import { useAppLockStore } from "@/stores/appLockStore";
 import { usePreviewActive } from "@/hooks/previewScope";
 import { useTranslation } from "react-i18next";
@@ -116,8 +116,9 @@ export default function MainPanel() {
   const locked = useAppLockStore(s => s.kind !== null);
   const previewing = usePreviewActive() !== null;
   const [visitedDatabase, setVisitedDatabase] = useState(false);
-  if (activeNav === "databases" && !visitedDatabase) setVisitedDatabase(true);
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
+  const databaseVisible = activeNav === "databases" && !homeView && !sftpPanelOpen;
+  useEffect(() => { if (databaseVisible) setVisitedDatabase(true); }, [databaseVisible]);
   const selectedVaultIds = useVaultStore((s) => s.selectedVaultIds);
   const splitRoot = useLayoutStore((s) => s.root);
   const splitTabs = useLayoutStore((s) => s.splitTabs);
@@ -195,7 +196,7 @@ export default function MainPanel() {
                     session={session}
                     selected={session.id === activeSessionId}
                     showSplitWorkspace={showSplitWorkspace}
-                    covered={!!overlayContent}
+                    covered={!!overlayContent || databaseVisible}
                     sftpPanelOpen={sftpPanelOpen}
                   />
                 ))}
@@ -215,8 +216,8 @@ export default function MainPanel() {
         <SFTPPage />
       </div>
       <DragGhost />
-      {visitedDatabase && !locked && !previewing && !noVaultSelected && !blockedTeamVault && <div
-        className="absolute inset-0 z-20" style={{display: activeNav === "databases" && !homeView && !sftpPanelOpen ? "block" : "none"}}>
+      {(visitedDatabase || databaseVisible) && !locked && !previewing && !noVaultSelected && !blockedTeamVault && <div
+        className="absolute inset-0 z-20" style={{display: databaseVisible ? "block" : "none"}}>
         <Suspense fallback={null}><DatabasePage key={JSON.stringify(selectedVaultIds)} vault={JSON.stringify(selectedVaultIds)} /></Suspense>
       </div>}
     </main>
