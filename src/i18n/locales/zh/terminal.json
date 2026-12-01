@@ -274,6 +274,8 @@
       "connectAndSave": "连接并保存",
       "continueAndSave": "继续并保存",
       "steps": {
+        "waking": "正在唤醒主机 (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · 已等待 {{waited}} 秒，最多 {{max}} 秒",
         "tcpConnection": "TCP 连接",
         "sshHandshake": "SSH 握手",
         "authenticating": "正在认证",

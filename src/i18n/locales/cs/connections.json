@@ -263,6 +263,23 @@
       "sequenceUnavailable": "Sekvence klepání pro tento host není na tomto zařízení k dispozici.",
       "sequenceInvalid": "Sekvence klepání pro tento host je neplatná. Opravte ji v nastavení tohoto hostu v části Klepání na porty."
     },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Probudit tento hostitel",
+      "hint": "Odešle magický paket, který hostitele zapne. Jde na adresu všesměrového vysílání místní sítě, pokud nenastavíte jinou, a přes router projde jen tehdy, když ho router přeposílá.",
+      "mac": "Adresa MAC",
+      "macInvalid": "Zadejte adresu MAC, například 00:1a:2b:3c:4d:5e",
+      "broadcast": "Adresa všesměrového vysílání",
+      "port": "Port",
+      "onConnect": "Probudit před připojením",
+      "wait": "Čekat po probuzení",
+      "waitNote": "Sekundy, nejvýše {{max}}",
+      "sendNow": "Odeslat nyní",
+      "sent": "Paket odeslán",
+      "broadcastInvalid": "Zadejte adresu IPv4, například 192.168.1.255",
+      "jumpHostsNote": "Přes jump hosty nelze: paket dorazí jen do sítě tohoto zařízení.",
+      "iosNote": "iOS aplikacím nedovoluje odesílat pakety Wake-on-LAN. Vaše ostatní zařízení tato nastavení dál používají."
+    },
     "netbird": {
       "title": "NetBird SSH",
       "enable": "Přihlašovat se přes NetBird",

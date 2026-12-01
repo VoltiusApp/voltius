@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { keyCertificate } from "@/services/keyCertificate";
+import { reportWakeStep, wakeBeforeConnect } from "@/services/wakeOnLan";
 import i18n from "@/i18n";
 import type { Connection, ConnectionFormData, ContainerTarget, NetbirdChallenge, NetbirdSettings, TailscaleAuth, ConnectRetryOverride, IdentitySaveAs, TerminalSession, SerialConnectParams, SerialLine } from "@/types";
 import { sshConnect, sshDisconnect, sshDisconnectForReconnect, sshDetectDistro, sshSendInput } from "@/services/ssh";
@@ -168,6 +169,9 @@ async function buildSshConnectOptions(
   cols?: number;
   rows?: number;
 }> {
+  // Every terminal dial builds its options here (SFTP wakes in sftpTarget), so a
+  // sleeping host is woken before each one; an awake host costs one probe.
+  await wakeBeforeConnect(connection, { onWaiting: reportWakeStep(`ssh-step-${sessionId}`, connection.host) });
   const [jumpHosts, route] = await Promise.all([resolveJumpHosts(connection), resolveFirstHop(connection)]);
   const envVars = connection.env_vars?.map((e): [string, string] => [e.key, e.value]) ?? [];
   const { intervalSecs, max } = resolveKeepalive(resolveHostKeepalive(connection.keepalive_preset));

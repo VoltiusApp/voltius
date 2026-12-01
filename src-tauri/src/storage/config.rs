@@ -67,6 +67,23 @@ pub struct ProxyOverride {
     pub username: Option<String>,
 }
 
+/// Wake-on-LAN for a host that sleeps: the magic packet goes out from the
+/// host's form, and before every connect when `on_connect` is set.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WakeOnLan {
+    pub mac: String,
+    /// Broadcast IP address; the local network's (255.255.255.255) when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broadcast: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<u16>,
+    #[serde(default)]
+    pub on_connect: bool,
+    /// Seconds to give the host after the packet before dialing it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_secs: Option<u64>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PortKnock {
     pub enabled: bool,
@@ -234,6 +251,8 @@ pub struct Connection {
     pub port_knock: Option<PortKnock>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub netbird: Option<NetbirdSsh>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wake_on_lan: Option<WakeOnLan>,
     #[serde(default)]
     pub connection_type: ConnectionType,
     #[serde(default)]
@@ -328,6 +347,8 @@ pub struct ConnectionFormData {
     pub port_knock: Option<PortKnock>,
     #[serde(default)]
     pub netbird: Option<NetbirdSsh>,
+    #[serde(default)]
+    pub wake_on_lan: Option<WakeOnLan>,
     #[serde(default)]
     pub connection_type: ConnectionType,
     #[serde(default)]
@@ -1228,6 +1249,7 @@ mod tests {
             proxy: None,
             port_knock: None,
             netbird: None,
+            wake_on_lan: None,
             connection_type: ConnectionType::Ssh,
             serial_port: Some("/dev/ttyU0".into()),
             serial_baud: Some(9600),

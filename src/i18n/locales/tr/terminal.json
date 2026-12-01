@@ -276,6 +276,8 @@
       "connectAndSave": "Bağlan ve kaydet",
       "continueAndSave": "Devam et ve kaydet",
       "steps": {
+        "waking": "Sunucu uyandırılıyor (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · {{waited}} / {{max}} sn",
         "tcpConnection": "TCP bağlantısı",
         "sshHandshake": "SSH el sıkışması",
         "authenticating": "Kimlik doğrulanıyor",

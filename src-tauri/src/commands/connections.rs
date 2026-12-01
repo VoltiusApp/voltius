@@ -60,6 +60,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         proxy: data.proxy,
         port_knock: data.port_knock,
         netbird: data.netbird,
+        wake_on_lan: data.wake_on_lan,
         connection_type: data.connection_type,
         serial_port: data.serial_port,
         serial_baud: data.serial_baud,
@@ -129,7 +130,7 @@ connection_clocks! {
         folder_id, vault_id, agent_forwarding, legacy_algorithms, pre_command, post_command,
         pre_snippet_id, post_snippet_id, ask_vars_each_time,
         terminal_encoding, distro, icon, ping_disabled,
-        shell_integration, keepalive_preset, persist_session, proxy, port_knock, netbird, connection_type, serial_port, serial_baud,
+        shell_integration, keepalive_preset, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
         serial_auto_reconnect, ftp_secure, webdav_url, web_secure,
         notes,
@@ -201,6 +202,7 @@ fn build_connection(
         proxy: data.proxy,
         port_knock: data.port_knock,
         netbird: data.netbird,
+        wake_on_lan: data.wake_on_lan,
         connection_type: data.connection_type,
         serial_port: data.serial_port,
         serial_baud: data.serial_baud,
@@ -314,7 +316,7 @@ mod tests {
     use super::*;
     use crate::storage::config::{
         AuthType, Connection, ConnectionFormData, ConnectionType, EnvVar, JumpHost, NetbirdSsh,
-        NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride,
+        NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride, WakeOnLan,
     };
     use std::collections::HashMap;
 
@@ -366,6 +368,7 @@ mod tests {
             proxy: None,
             port_knock: None,
             netbird: None,
+            wake_on_lan: None,
             connection_type: ConnectionType::Ssh,
             serial_port: Some("/dev/ttyU0".into()),
             serial_baud: Some(9600),
@@ -444,6 +447,13 @@ mod tests {
                 audience: String::new(),
                 token_type: NetbirdTokenType::IdToken,
                 fingerprint: format!("SHA256:{}", "A".repeat(43)),
+            }),
+            wake_on_lan: Some(WakeOnLan {
+                mac: "00:1a:2b:3c:4d:5e".into(),
+                broadcast: Some("192.168.1.255".into()),
+                port: Some(7),
+                on_connect: true,
+                wait_secs: Some(20),
             }),
             connection_type: ConnectionType::Serial,
             serial_port: Some("/dev/ttyU1".into()),
@@ -662,7 +672,7 @@ mod tests {
     }
 
     /// Pins the exact set of fields `bump_changed_clocks` tracks when everything
-    /// changes (41 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
+    /// changes (42 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
     /// `shell_integration`, `keepalive_preset`, `persist_session`, `proxy`, `port_knock`;
     /// `pinned` is excluded as device-local).
     /// Since Phase 1, create-time init and update-time bump both derive from the
@@ -717,12 +727,13 @@ mod tests {
             "terminal_encoding",
             "username",
             "vault_id",
+            "wake_on_lan",
             "web_secure",
             "webdav_url",
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 41);
+        assert_eq!(keys.len(), 42);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -742,6 +753,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 41);
+        assert_eq!(seeded.len(), 42);
     }
 }

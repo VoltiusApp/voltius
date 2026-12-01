@@ -263,6 +263,23 @@
       "sequenceUnavailable": "The knock sequence for this host isn't available on this device.",
       "sequenceInvalid": "This host's knock sequence is invalid. Fix it in the host's Port Knocking settings."
     },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Wake this host",
+      "hint": "Sends a magic packet that powers the host on. It goes to the local network's broadcast address unless you set one, and only crosses a router that forwards it.",
+      "mac": "MAC address",
+      "macInvalid": "Enter a MAC address like 00:1a:2b:3c:4d:5e",
+      "broadcast": "Broadcast address",
+      "port": "Port",
+      "onConnect": "Wake before connecting",
+      "wait": "Wait after waking",
+      "waitNote": "Seconds, up to {{max}}",
+      "sendNow": "Send now",
+      "sent": "Packet sent",
+      "broadcastInvalid": "Enter an IPv4 address like 192.168.1.255",
+      "jumpHostsNote": "Not through jump hosts: the packet only reaches this device's network.",
+      "iosNote": "iOS doesn't let apps send Wake-on-LAN packets. Your other devices still use these settings."
+    },
     "netbird": {
       "title": "NetBird SSH",
       "enable": "Sign in with NetBird",

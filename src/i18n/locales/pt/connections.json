@@ -263,6 +263,23 @@
       "sequenceUnavailable": "A sequência de batida para este host não está disponível neste dispositivo.",
       "sequenceInvalid": "A sequência de batida deste host é inválida. Corrija-a nas configurações de Port Knocking do host."
     },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Acordar este host",
+      "hint": "Envia um pacote mágico que liga o host. Ele vai para o endereço de broadcast da rede local, a menos que você defina outro, e só passa por um roteador que o encaminhe.",
+      "mac": "Endereço MAC",
+      "macInvalid": "Informe um endereço MAC como 00:1a:2b:3c:4d:5e",
+      "broadcast": "Endereço de broadcast",
+      "port": "Porta",
+      "onConnect": "Acordar antes de conectar",
+      "wait": "Esperar após acordar",
+      "waitNote": "Segundos, até {{max}}",
+      "sendNow": "Enviar agora",
+      "sent": "Pacote enviado",
+      "broadcastInvalid": "Informe um endereço IPv4 como 192.168.1.255",
+      "jumpHostsNote": "Indisponível com hosts de salto: o pacote só chega à rede deste dispositivo.",
+      "iosNote": "O iOS não permite que apps enviem pacotes Wake-on-LAN. Seus outros dispositivos continuam usando estas configurações."
+    },
     "netbird": {
       "title": "NetBird SSH",
       "enable": "Entrar com NetBird",

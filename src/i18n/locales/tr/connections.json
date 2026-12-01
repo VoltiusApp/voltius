@@ -263,6 +263,23 @@
       "sequenceUnavailable": "Bu sunucunun vuruş dizisi bu cihazda kullanılamıyor.",
       "sequenceInvalid": "Bu sunucunun vuruş dizisi geçersiz. Sunucunun Port vuruşu ayarlarından düzeltin."
     },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Bu sunucuyu uyandır",
+      "hint": "Sunucuyu açan bir sihirli paket gönderir. Siz başka bir adres belirlemezseniz yerel ağın yayın adresine gider ve yalnızca onu ileten bir yönlendiriciden geçer.",
+      "mac": "MAC adresi",
+      "macInvalid": "00:1a:2b:3c:4d:5e gibi bir MAC adresi girin",
+      "broadcast": "Yayın adresi",
+      "port": "Port",
+      "onConnect": "Bağlanmadan önce uyandır",
+      "wait": "Uyandırdıktan sonra bekle",
+      "waitNote": "Saniye, en fazla {{max}}",
+      "sendNow": "Şimdi gönder",
+      "sent": "Paket gönderildi",
+      "broadcastInvalid": "192.168.1.255 gibi bir IPv4 adresi girin",
+      "jumpHostsNote": "Atlama sunucularıyla kullanılamaz: paket yalnızca bu cihazın ağına ulaşır.",
+      "iosNote": "iOS, uygulamaların Wake-on-LAN paketi göndermesine izin vermez. Diğer cihazlarınız bu ayarları kullanmaya devam eder."
+    },
     "netbird": {
       "title": "NetBird SSH",
       "enable": "NetBird ile oturum aç",

@@ -1,4 +1,5 @@
 import { sftpOpen, sftpConnect, ftpConnect, webdavConnect } from "@/services/sftp";
+import { reportWakeStep, wakeBeforeConnect } from "@/services/wakeOnLan";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy, resolveFirstHop } from "@/services/proxy";
 import { resolveKeepalive } from "@/utils/keepalive";
@@ -42,6 +43,7 @@ export async function connectFileBackend(conn: Connection, connectId: string, in
 }
 
 export async function sftpConnectToConnection(conn: Connection, connectId: string, relink?: string): Promise<string> {
+  await wakeBeforeConnect(conn, { onWaiting: reportWakeStep(`sftp-step-${connectId}`, conn.host) });
   const [creds, jumpHosts, route] = await Promise.all([
     resolveConnectionCredentials(conn),
     resolveJumpHosts(conn),

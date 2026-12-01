@@ -263,6 +263,23 @@
       "sequenceUnavailable": "La séquence de knock de cet hôte n'est pas disponible sur cet appareil.",
       "sequenceInvalid": "La séquence de knock de cet hôte n'est pas valide. Corrigez-la dans les réglages Port knocking de l'hôte."
     },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Réveiller cet hôte",
+      "hint": "Envoie un paquet magique qui allume l'hôte. Il part vers l'adresse de diffusion du réseau local, sauf si vous en indiquez une, et ne traverse un routeur que si celui-ci le relaie.",
+      "mac": "Adresse MAC",
+      "macInvalid": "Saisissez une adresse MAC comme 00:1a:2b:3c:4d:5e",
+      "broadcast": "Adresse de diffusion",
+      "port": "Port",
+      "onConnect": "Réveiller avant la connexion",
+      "wait": "Attendre après le réveil",
+      "waitNote": "Secondes, jusqu'à {{max}}",
+      "sendNow": "Envoyer maintenant",
+      "sent": "Paquet envoyé",
+      "broadcastInvalid": "Saisissez une adresse IPv4 comme 192.168.1.255",
+      "jumpHostsNote": "Indisponible via des hôtes relais : le paquet n'atteint que le réseau de cet appareil.",
+      "iosNote": "iOS ne permet pas aux apps d'envoyer des paquets Wake-on-LAN. Vos autres appareils utilisent quand même ces réglages."
+    },
     "netbird": {
       "title": "NetBird SSH",
       "enable": "Se connecter avec NetBird",

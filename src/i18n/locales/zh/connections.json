@@ -263,6 +263,23 @@
       "sequenceUnavailable": "此设备上没有该主机的敲门序列。",
       "sequenceInvalid": "此主机的敲门序列无效。请在该主机的“端口敲门”设置中修正。"
     },
+    "wakeOnLan": {
+      "title": "网络唤醒 (Wake-on-LAN)",
+      "enable": "唤醒此主机",
+      "hint": "发送一个魔术包来开启主机。除非你另行设置，它会发往本地网络的广播地址，并且只有在路由器转发时才能跨越路由器。",
+      "mac": "MAC 地址",
+      "macInvalid": "请输入 MAC 地址，例如 00:1a:2b:3c:4d:5e",
+      "broadcast": "广播地址",
+      "port": "端口",
+      "onConnect": "连接前唤醒",
+      "wait": "唤醒后等待",
+      "waitNote": "秒，最多 {{max}}",
+      "sendNow": "立即发送",
+      "sent": "数据包已发送",
+      "broadcastInvalid": "请输入 IPv4 地址，例如 192.168.1.255",
+      "jumpHostsNote": "经跳板机连接时不可用：数据包只能到达本设备所在的网络。",
+      "iosNote": "iOS 不允许应用发送网络唤醒数据包。你的其他设备仍会使用这些设置。"
+    },
     "netbird": {
       "title": "NetBird SSH",
       "enable": "使用 NetBird 登录",

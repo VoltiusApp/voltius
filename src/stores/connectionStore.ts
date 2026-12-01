@@ -53,6 +53,7 @@ export function connectionToFormData(c: Connection): ConnectionFormData {
     notes: c.notes,
     port_knock: c.port_knock,
     netbird: c.netbird,
+    wake_on_lan: c.wake_on_lan,
   };
 }
 

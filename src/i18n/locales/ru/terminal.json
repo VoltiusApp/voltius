@@ -294,6 +294,8 @@
       "connectAndSave": "Подключиться и сохранить",
       "continueAndSave": "Продолжить и сохранить",
       "steps": {
+        "waking": "Пробуждение хоста (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · {{waited}} с из {{max}} с",
         "tcpConnection": "TCP-подключение",
         "sshHandshake": "SSH-рукопожатие",
         "authenticating": "Аутентификация",
