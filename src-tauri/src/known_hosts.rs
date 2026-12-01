@@ -632,10 +632,7 @@ mod trust_tests {
         let pinned: Vec<String> = (0..MAX_LIVE_HOST_KEYS)
             .map(|i| format!("SHA256:k{i}"))
             .collect();
-        let keys: Vec<(&str, u16, &str)> = pinned
-            .iter()
-            .map(|fp| ("h", 22, fp.as_str()))
-            .collect();
+        let keys: Vec<(&str, u16, &str)> = pinned.iter().map(|fp| ("h", 22, fp.as_str())).collect();
         let store = KnownHostsStore::pinned(&keys);
         let mut announced = pinned.clone();
         announced.push("SHA256:extra".into());
