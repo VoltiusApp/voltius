@@ -325,6 +325,8 @@
         "retry": "Zkusit znovu",
         "enableLegacyAndRetry": "Zapnout zastaralé algoritmy a zkusit znovu",
         "allowProxyCommandAndRetry": "Povolit tento příkaz na tomto zařízení a připojit",
+        "proxyCommandNotAllowed": "Tento hostitel se připojuje přes příkaz na tomto zařízení, který zde zatím nebyl povolen:",
+        "allowProxyCommandFailed": "Povolení nelze uložit: {{error}}",
         "dismiss": "Zavřít"
       },
       "hostKeyConflict": {

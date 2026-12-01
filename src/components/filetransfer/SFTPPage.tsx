@@ -488,6 +488,7 @@ export default function SFTPPage() {
             onSelect={(files) => setLeftPhase((prev) => prev.tag === "connected" ? { ...prev, selected: files } : prev)}
             onRefresh={() => setLeftRefresh((n) => n + 1)}
             onChangeHost={() => { disconnectSide("left"); setLeftHost(null); }}
+            onReconnect={reconnectSide("left", leftPhase)}
             side="left"
             onDropFiles={(files, fromSide, targetFolder) => { if (fromSide !== "panel") void triggerTransfer(files, fromSide, targetFolder); }}
             onTransferToTarget={(files) => void triggerTransfer(files, "left")}
@@ -517,6 +518,7 @@ export default function SFTPPage() {
             onSelect={(files) => setRightPhase((prev) => prev.tag === "connected" ? { ...prev, selected: files } : prev)}
             onRefresh={() => setRightRefresh((n) => n + 1)}
             onChangeHost={() => { disconnectSide("right"); setRightHost(null); }}
+            onReconnect={reconnectSide("right", rightPhase)}
             side="right"
             onDropFiles={(files, fromSide, targetFolder) => { if (fromSide !== "panel") void triggerTransfer(files, fromSide, targetFolder); }}
             onTransferToTarget={(files) => void triggerTransfer(files, "right")}

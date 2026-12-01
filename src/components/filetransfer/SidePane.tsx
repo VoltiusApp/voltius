@@ -13,6 +13,7 @@ import { useHostPingStore } from "@/stores/hostPingStore";
 import { latencyColor, latencyTone } from "@/utils/statusTone";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { isVaultErrorCode } from "@/services/vaultErrors";
+import { proxyCommandPromptOf } from "@/services/proxyCommandTrust";
 import { routeLabel } from "@/services/myDevices";
 import { hostPresentation } from "./hostPresentation";
 import { hostDirTarget, sftpDirKey } from "@/services/sftpLastDir";
@@ -35,7 +36,7 @@ function sparklinePoints(values: number[], width: number, height: number): strin
 
 export function SidePane({
   host, phase, refreshTick,
-  onPick, onNavigate, onSelect, onRefresh, onChangeHost, side, onDropFiles,
+  onPick, onNavigate, onSelect, onRefresh, onChangeHost, onReconnect, side, onDropFiles,
   onTransferToTarget, canTransferToTarget, onOpenInTerminal,
   selected = [], onUpload, onDownloadFiles, onMoveWithin, onPaste,
 }: {
@@ -47,6 +48,7 @@ export function SidePane({
   onSelect: (files: FileEntry[]) => void;
   onRefresh: () => void;
   onChangeHost: () => void;
+  onReconnect?: () => void;
   side: "left" | "right";
   onDropFiles: (files: FileEntry[], fromSide: "left" | "right" | "panel", targetFolder?: string) => void;
   onTransferToTarget?: (files: FileEntry[]) => void;
@@ -66,6 +68,7 @@ export function SidePane({
   const hostLabel = shown?.name ?? null;
   const readOnlyTip = useReadOnlyTip(phase.tag === "connected" && phase.readOnly, hostLabel);
   const connectingHost = phase.tag === "connecting" ? phase.host : null;
+  const proxyPrompt = phase.tag === "error" && onReconnect ? proxyCommandPromptOf(phase, onReconnect) : undefined;
   const connectSteps = useMemo(() => (connectingHost?.kind === "device" ? getDeviceSteps(connectingHost.device.name) : getSftpSteps()), [connectingHost]);
   const overlayHost = (h: HostChoice | null | undefined) => {
     const p = h ? hostPresentation(h, t) : null;
@@ -264,9 +267,9 @@ export function SidePane({
           />
         )}
 
-        {/* The vault holds the credentials, so the panel's unlock action is the
-            way out; the message alone leaves nothing to act on. */}
-        {phase.tag === "error" && isVaultErrorCode(phase.errorCode) && (
+        {/* The vault holds the credentials and the device holds the approval, so the
+            overlay's action is the way out; the message alone leaves nothing to act on. */}
+        {phase.tag === "error" && (isVaultErrorCode(phase.errorCode) || proxyPrompt) && (
           <ConnectionOverlay
             sessionId={`sftp-error-${side}`}
             status="error"
@@ -276,11 +279,12 @@ export function SidePane({
             steps={getSftpSteps()}
             stepEventName={`sftp-step-error-${side}`}
             onRetry={onChangeHost}
+            proxyCommandPrompt={proxyPrompt}
             className="flex items-center justify-center h-full bg-(--t-bg-base)"
           />
         )}
 
-        {phase.tag === "error" && !isVaultErrorCode(phase.errorCode) && (
+        {phase.tag === "error" && !isVaultErrorCode(phase.errorCode) && !proxyPrompt && (
           <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
             <Icon icon="lucide:wifi-off" width={24} className="text-(--t-status-error)" />
             <p className="text-sm text-(--t-status-error)">{phase.message}</p>

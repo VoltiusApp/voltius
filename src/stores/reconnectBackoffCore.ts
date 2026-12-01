@@ -37,8 +37,17 @@ const FINAL_CODES: ReadonlySet<BackendErrorCode> = new Set<BackendErrorCode>([
   "device-approval-timed-out",
   "device-access-expired",
   "device-forgotten",
-  "proxy-command-not-trusted",
   "knock-via-proxy-command",
+  "proxy-command-not-trusted",
+  "proxy-command-unsupported",
+  "proxy-command-empty",
+  "proxy-command-hidden-characters",
+  "proxy-command-token",
+  "proxy-command-no-user",
+  "proxy-command-name",
+  "proxy-command-start-failed",
+  "proxy-command-quit-early",
+  "proxy-command-with-jump-hosts",
 ]);
 
 /**

@@ -316,6 +316,8 @@
         "retry": "Réessayer",
         "enableLegacyAndRetry": "Activer les algorithmes hérités et réessayer",
         "allowProxyCommandAndRetry": "Autoriser cette commande sur cet appareil et se connecter",
+        "proxyCommandNotAllowed": "Cet hôte se connecte via une commande sur cet appareil qui n'y a pas encore été autorisée :",
+        "allowProxyCommandFailed": "Impossible d'enregistrer l'autorisation : {{error}}",
         "dismiss": "Ignorer"
       },
       "hostKeyConflict": {

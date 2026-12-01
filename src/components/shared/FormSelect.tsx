@@ -12,6 +12,7 @@ export interface FormSelectOption {
   label: string;
   disabled?: boolean;
   disabledTitle?: string;
+  sublabel?: string;
 }
 
 interface Props {
@@ -81,6 +82,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
           <DropdownMenuItem
             key={opt.value}
             label={opt.label}
+            sublabel={opt.sublabel}
             iconSize={15}
             checked={value === opt.value}
             disabled={opt.disabled}

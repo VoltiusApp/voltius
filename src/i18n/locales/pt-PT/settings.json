@@ -1465,6 +1465,13 @@
         "detectedNone": "Detectado: nenhum (a ligar diretamente)",
         "passwordSaveFailed": "Não foi possível guardar a palavra-passe do proxy: {{error}}"
       },
+      "proxyCommands": {
+        "title": "Comandos de proxy permitidos",
+        "desc": "É executado neste dispositivo quando um host que o usa se liga. Revogue para voltar a ser perguntado.",
+        "revoke": "Revogar",
+        "revokeFailed": "Não foi possível revogar: {{error}}",
+        "desktopOnly": "Os comandos de proxy só são executados na aplicação de computador."
+      },
       "persistentSessions": {
         "title": "Sessões persistentes",
         "desc": "Mantenha seu shell e os processos em execução vivos entre desconexões envolvendo o shell remoto no tmux (recorre ao screen). Requer tmux ou screen no host. Pode ser substituído por host, em Avançado nas configurações da conexão. Se o host não tiver tmux, o Voltius pode instalar o seu próprio (sem root) a partir das definições do host."

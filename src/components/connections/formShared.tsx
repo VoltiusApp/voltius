@@ -168,17 +168,19 @@ export function OverrideRow({ icon, label, locked, note, value, options, onChang
   );
 }
 
-export function DrillInRow({ icon, label, count, onClick, locked }: { icon: string; label: string; count: number; onClick: () => void; locked?: boolean }) {
+export function DrillInRow({ icon, label, count, onClick, locked, disabledReason }: { icon: string; label: string; count: number; onClick: () => void; locked?: boolean; disabledReason?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={locked}
+      disabled={locked || !!disabledReason}
+      title={disabledReason}
       data-form-drill-row
-      className="flex items-center gap-1.5 text-xs text-(--t-text-dim) hover:text-(--t-text-primary) transition-colors w-full py-1 disabled:cursor-not-allowed"
+      className={`flex items-center gap-1.5 text-xs text-(--t-text-dim) hover:text-(--t-text-primary) transition-colors w-full py-1 disabled:cursor-not-allowed${disabledReason ? " disabled:opacity-50" : ""}`}
     >
       <Icon icon={icon} width={13} />
       <span>{label}{locked && <LockMark />}</span>
+      {disabledReason && <span className="truncate">· {disabledReason}</span>}
       {count > 0 && (
         <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-(--t-accent) text-(--t-bg-card) text-[10px] font-bold leading-none">
           {count}

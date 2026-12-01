@@ -16,7 +16,8 @@ import { getConnectionIcon } from "@/utils/icons";
 import type { ConnectRetryOverride, TerminalSession } from "@/types";
 import { EphemeralSerialConfigOverlay } from "@/components/connections/EphemeralSerialConfigOverlay";
 import { knocksOnConnect } from "@/services/portKnock";
-import { needsConnectionOverlay, proxyCommandPromptOf, sshOverlaySubtitle } from "./sessionOverlay";
+import { needsConnectionOverlay, sshOverlaySubtitle } from "./sessionOverlay";
+import { proxyCommandPromptOf } from "@/services/proxyCommandTrust";
 import { closeSessionTabs } from "@/services/closeSession";
 
 export function HostAwareTerminalView({
@@ -189,7 +190,7 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
         session.type === "ssh" ? (override: ConnectRetryOverride, save) => void retryConnect(session.id, override, save) : undefined
       }
       onEnableLegacyAlgorithms={session.type === "ssh" ? () => void reconnectWithHostPatch(session.id, { legacy_algorithms: true }) : undefined}
-      proxyCommandPrompt={proxyCommandPromptOf(session, () => reconnect(session.id))}
+      proxyCommandPrompt={session.type === "ssh" ? proxyCommandPromptOf(session, () => reconnect(session.id)) : undefined}
     />
   );
 }

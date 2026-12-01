@@ -1019,12 +1019,14 @@ impl HopError {
     }
 }
 
-/// The returned `Option<String>` is the proxy's `via` label.
+/// `user` is who the hop signs in as, for a proxy command's `%r`. The returned
+/// `Option<String>` is the proxy's `via` label.
 pub(crate) async fn connect_first_hop<H>(
     config: Arc<client::Config>,
     route: &HopRoute,
     host: &str,
     port: u16,
+    user: &str,
     handler: H,
 ) -> Result<(client::Handle<H>, Option<String>), HopError>
 where
@@ -1043,7 +1045,8 @@ where
             e
         }
     };
-    let dialed = proxy::dial(route.proxy.as_ref(), host, port)
+    let proxy = route.proxy.as_ref().map(|p| p.signing_in_as(user));
+    let dialed = proxy::dial(proxy.as_ref(), host, port)
         .await
         .map_err(|e| after(HopError::Proxy(e)))?;
     let handle = client::connect_stream(config, dialed.stream, handler)
@@ -1065,6 +1068,7 @@ pub(crate) async fn connect_first_hop_retrying<H, T>(
     route: &HopRoute,
     host: &str,
     port: u16,
+    user: &str,
     max_attempts: u32,
     mut make: impl FnMut() -> (H, T),
 ) -> Result<(client::Handle<H>, Option<String>, T), HopError>
@@ -1075,7 +1079,7 @@ where
     let mut attempt = 1;
     loop {
         let (handler, extra) = make();
-        match connect_first_hop(Arc::clone(config), route, host, port, handler).await {
+        match connect_first_hop(Arc::clone(config), route, host, port, user, handler).await {
             Ok((h, via)) => return Ok((h, via, extra)),
             Err(e) if attempt < max_attempts && e.is_transient() => {
                 tokio::time::sleep(std::time::Duration::from_millis(
@@ -1095,11 +1099,19 @@ pub(crate) async fn connect_first_hop_plain(
     known_hosts: &Arc<KnownHostsStore>,
     host: &str,
     port: u16,
+    user: &str,
     max_attempts: u32,
 ) -> Result<(client::Handle<SshClient>, Option<String>, CheckLink), HopError> {
-    connect_first_hop_certified(config, route, known_hosts, host, port, max_attempts, || {
-        SshClient::linked(host.into(), port, Arc::clone(known_hosts))
-    })
+    connect_first_hop_certified(
+        config,
+        route,
+        known_hosts,
+        host,
+        port,
+        user,
+        max_attempts,
+        || SshClient::linked(host.into(), port, Arc::clone(known_hosts)),
+    )
     .await
 }
 
@@ -1110,11 +1122,12 @@ pub(crate) async fn connect_first_hop_certified<T>(
     known_hosts: &Arc<KnownHostsStore>,
     host: &str,
     port: u16,
+    user: &str,
     max_attempts: u32,
     make: impl FnMut() -> (SshClient, T),
 ) -> Result<(client::Handle<SshClient>, Option<String>, T), HopError> {
     let config = hop_config(config, known_hosts, host, port).await;
-    connect_first_hop_retrying(&config, route, host, port, max_attempts, make).await
+    connect_first_hop_retrying(&config, route, host, port, user, max_attempts, make).await
 }
 
 /// The handshake config for one hop: it asks for a host certificate when an
@@ -1233,6 +1246,7 @@ impl JumpHostConnect {
             known_hosts,
             &self.host,
             self.port,
+            &self.username,
             max_attempts,
         )
         .await
@@ -1404,6 +1418,7 @@ pub async fn connect(
                     &known_hosts,
                     host,
                     port,
+                    username,
                     CONNECT_MAX_ATTEMPTS,
                     &make_final_client,
                 )
@@ -1888,14 +1903,22 @@ pub async fn connect_authenticated(
         client::Config::default().keepalive_max,
         legacy_algorithms,
     ));
-    let (mut handle, _via, (sshid, link)) =
-        connect_first_hop_certified(&config, route, &known_hosts, host, port, 1, || {
+    let (mut handle, _via, (sshid, link)) = connect_first_hop_certified(
+        &config,
+        route,
+        &known_hosts,
+        host,
+        port,
+        username,
+        1,
+        || {
             let c = SshClient::new(host.into(), port, Arc::clone(&known_hosts));
             let slots = (Arc::clone(&c.remote_sshid), c.check_link());
             (c, slots)
-        })
-        .await
-        .map_err(|e| e.describe("Connection failed"))?;
+        },
+    )
+    .await
+    .map_err(|e| e.describe("Connection failed"))?;
     authenticate_handle(
         &mut handle,
         username,
@@ -2285,10 +2308,18 @@ mod tests {
         };
         let config = Arc::new(client_config(0, 3, false));
         let route = HopRoute::default();
-        let result =
-            super::connect_first_hop_certified(&config, &route, store, "127.0.0.1", port, 1, make)
-                .await
-                .map(|(_, _, news)| news.known_session.get().is_some());
+        let result = super::connect_first_hop_certified(
+            &config,
+            &route,
+            store,
+            "127.0.0.1",
+            port,
+            "u",
+            1,
+            make,
+        )
+        .await
+        .map(|(_, _, news)| news.known_session.get().is_some());
         let seen = std::mem::take(&mut *seen.lock().unwrap());
         (result, seen)
     }
@@ -3206,6 +3237,7 @@ mod tests {
             &HopRoute::default(),
             "127.0.0.1",
             port,
+            "u",
             max_attempts,
             move || {
                 calls2.fetch_add(1, Ordering::SeqCst);

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use super::secrets::SECRETS_FILE;
 
 /// Config-dir entries that describe the machine: a switch neither moves nor deletes them.
-const DEVICE_ENTRIES: &[&str] = &["mcp", "app-lock", "last-active", "updater.json"];
+const DEVICE_ENTRIES: &[&str] = &["mcp", "app-lock", "last-active", "updater.json", "local"];
 const CONFIG_SUBDIR: &str = "config";
 const DISCARD_DIR: &str = ".discard";
 
@@ -223,6 +223,7 @@ mod tests {
             fs::create_dir_all(self.config.join("plugin-data")).unwrap();
             fs::write(self.config.join("plugin-data").join("docker.json"), tag).unwrap();
             fs::create_dir_all(self.config.join("mcp")).unwrap();
+            fs::create_dir_all(self.config.join("local")).unwrap();
             fs::write(self.config.join("app-lock"), "screen").unwrap();
             fs::write(self.config.join("last-active"), "1").unwrap();
             fs::write(self.config.join("updater.json"), "{}").unwrap();

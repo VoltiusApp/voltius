@@ -114,8 +114,12 @@
         "password": "代理密码",
         "passwordSaved": "••• 已保存",
         "command": "代理命令",
-        "commandHint": "在此设备上运行，并通过其输入和输出传输 SSH 连接，与 OpenSSH 的 ProxyCommand 相同。%h 为主机，%p 为端口。每台设备在首次运行前都会询问一次。",
-        "commandMissing": "请输入用于连接的命令"
+        "commandHint": "在此设备上运行，并通过其输入和输出传输 SSH 连接，与 OpenSSH 的 ProxyCommand 相同。%h 和 %n 为主机，%p 为端口，%r 为用户，%% 为百分号。每台设备在首次运行前都会询问一次。",
+        "commandMissing": "请输入用于连接的命令",
+        "commandDesktopOnly": "仅限桌面应用",
+        "commandNotWithJumpHosts": "不能与跳板主机同时使用：请在第一个跳板主机上设置",
+        "commandWithJumpHosts": "此主机还设置了跳板主机。请移除它们，或改为在第一个跳板主机上设置该命令。",
+        "jumpHostsNotWithCommand": "不能与代理命令同时使用"
       },
       "connectAsHost": "主机凭据",
       "sharedWithTeam": "与团队共享",
@@ -245,6 +249,7 @@
       "title": "端口敲门",
       "enable": "连接前先敲门",
       "hint": "在每次 SSH、SFTP 和端口转发连接之前，从本设备经由此主机的代理发送。",
+      "unavailableViaCommand": "此主机通过代理命令连接时不可用。",
       "viaBastion": "此主机通过 {{name}} 连接，因此 Voltius 会按 {{name}} 自己的敲门设置对其敲门。",
       "sequence": "序列",
       "reorderHint": "按住并拖动以重新排序 · 按此顺序发送",
@@ -261,7 +266,8 @@
         "empty": "请至少添加一个端口。",
         "port": "端口必须介于 1 到 65535 之间。",
         "udp-proxy": "UDP 敲门无法通过此主机的代理。请使用 TCP 步骤或直接连接。",
-        "udp-system": "如果使用系统代理，UDP 敲门会失败。"
+        "udp-system": "如果使用系统代理，UDP 敲门会失败。",
+        "proxy-command": "敲门包无法通过代理命令发送。请关闭端口敲门，或为此主机选择其他代理。"
       },
       "serverTooOld": "此 Voltius 服务器版本过旧，无法为团队保险库中的主机存储端口敲门序列。请让管理员更新服务器后再在此使用端口敲门。",
       "sequenceUnavailable": "此设备上没有该主机的敲门序列。",

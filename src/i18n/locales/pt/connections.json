@@ -114,8 +114,12 @@
         "password": "Proxy password",
         "passwordSaved": "••• salvo",
         "command": "Comando de proxy",
-        "commandHint": "É executado neste dispositivo e transporta a conexão SSH pela sua entrada e saída, como o ProxyCommand do OpenSSH. %h é o host, %p a porta. Cada dispositivo pergunta uma vez antes de executá-lo.",
-        "commandMissing": "Informe o comando para conectar"
+        "commandHint": "É executado neste dispositivo e transporta a conexão SSH pela sua entrada e saída, como o ProxyCommand do OpenSSH. %h e %n são o host, %p a porta, %r o usuário, %% um sinal de porcentagem. Cada dispositivo pergunta uma vez antes de executá-lo.",
+        "commandMissing": "Informe o comando para conectar",
+        "commandDesktopOnly": "Somente no app para desktop",
+        "commandNotWithJumpHosts": "Não com hosts de salto: defina no primeiro host de salto",
+        "commandWithJumpHosts": "Este host também tem hosts de salto. Remova-os ou defina o comando no primeiro host de salto.",
+        "jumpHostsNotWithCommand": "Não com um comando de proxy"
       },
       "connectAsHost": "Credencial do host",
       "sharedWithTeam": "compartilhado com a equipe",
@@ -245,6 +249,7 @@
       "title": "Port Knocking",
       "enable": "Bater antes de conectar",
       "hint": "Enviado deste dispositivo, através do proxy deste host, antes de toda conexão SSH, SFTP e de encaminhamento de porta.",
+      "unavailableViaCommand": "Indisponível enquanto este host se conecta por um comando de proxy.",
       "viaBastion": "Este host se conecta através de {{name}}, então o Voltius bate em {{name} usando as configurações de batida daquele host.",
       "sequence": "Sequência",
       "reorderHint": "Segure e arraste para reordenar · Enviado nesta ordem",
@@ -261,7 +266,8 @@
         "empty": "Adicione pelo menos uma porta.",
         "port": "Portas devem estar entre 1 e 65535.",
         "udp-proxy": "Batidas UDP não podem passar pelo proxy deste host. Use etapas TCP ou uma conexão direta.",
-        "udp-system": "Falha nas batidas UDP se o proxy do sistema estiver em uso."
+        "udp-system": "Falha nas batidas UDP se o proxy do sistema estiver em uso.",
+        "proxy-command": "Batidas em portas não podem passar por um comando de proxy. Desative o port knocking ou escolha outro proxy para este host."
       },
       "serverTooOld": "Este servidor Voltius é muito antigo para armazenar sequências de batida para hosts do cofre da equipe. Peça ao seu administrador para atualizar o servidor para usar port knocking aqui.",
       "sequenceUnavailable": "A sequência de batida para este host não está disponível neste dispositivo.",

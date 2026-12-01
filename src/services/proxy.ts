@@ -6,11 +6,12 @@ import { firstHopConnection, resolveKnock, type KnockOverride, type KnockSpec } 
 import { getGlobalProxy } from "@/stores/connectivitySettingsStore";
 import { isEnforcedLock } from "@/stores/policyStore";
 import { GLOBAL_PROXY_PASSWORD_KEY, proxyPasswordKey } from "@/services/teamVaultSecretKeys";
+import { BackendError } from "@/services/backendErrors";
 
 export type ProxySpec =
   | { kind: "direct" }
   | { kind: "system" }
-  | { kind: "command"; command: string; user?: string }
+  | { kind: "command"; command: string }
   | { kind: CustomProxyMode; host: string; port: number; username?: string; password?: string };
 
 /** The proxy select's value for a host that runs a `ProxyCommand`. */
@@ -44,8 +45,13 @@ export const DEFAULT_PROXY_PORT: Record<CustomProxyMode, number> = { socks5: 108
 export const isCustomProxyMode = (mode: string | undefined): mode is CustomProxyMode =>
   mode !== undefined && Object.prototype.hasOwnProperty.call(DEFAULT_PROXY_PORT, mode);
 
+/** A host's own command with jump hosts would dial the first jump: refused, as an import never makes one. */
+export function proxyCommandWithJumpHosts(proxy: ProxyOverride | null | undefined, jumpHostCount: number): boolean {
+  return proxy?.command !== undefined && jumpHostCount > 0;
+}
+
 export async function resolveProxy(
-  conn: Pick<Connection, "id" | "proxy"> & Partial<Pick<Connection, "connection_type" | "username">>,
+  conn: Pick<Connection, "id" | "proxy"> & Partial<Pick<Connection, "connection_type" | "jump_hosts">>,
   overrides?: { proxy?: ProxyOverride | null; password?: string },
 ): Promise<ProxySpec | null> {
   const requested = overrides?.proxy !== undefined ? overrides.proxy : conn.proxy;
@@ -55,9 +61,10 @@ export async function resolveProxy(
   const secretKey = perHost ? proxyPasswordKey(conn.id) : GLOBAL_PROXY_PASSWORD_KEY;
   // Only SSH dials its first hop through a program; any other host falls back to `mode`.
   if (perHost?.command !== undefined && (conn.connection_type ?? "ssh") === "ssh") {
-    const command = perHost.command.trim();
-    if (!command) throw new Error(i18n.t("connections.form.proxy.commandMissing"));
-    return { kind: "command", command, ...(conn.username ? { user: conn.username } : {}) };
+    if (proxyCommandWithJumpHosts(perHost, conn.jump_hosts?.length ?? 0)) {
+      throw new BackendError("proxy-command-with-jump-hosts", "A host with jump hosts can't also run a proxy command");
+    }
+    return { kind: "command", command: perHost.command.trim() };
   }
   switch (source.mode) {
     case "none":
@@ -97,7 +104,8 @@ export async function resolveDirectHop(
 
 export function firstHopProxy(conn: Connection): Promise<ProxySpec | null> {
   const dialed = firstHopConnection(conn);
-  return resolveProxy(dialed?.proxy ? dialed : conn);
+  const ownCommand = conn.proxy?.command !== undefined;
+  return resolveProxy(dialed?.proxy && !ownCommand ? dialed : conn);
 }
 
 export async function resolveFirstHop(conn: Connection): Promise<HopRoute> {

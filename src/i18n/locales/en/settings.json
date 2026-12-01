@@ -1234,6 +1234,13 @@
         "detectedNone": "Detected: none (connecting directly)",
         "passwordSaveFailed": "Couldn't save the proxy password: {{error}}"
       },
+      "proxyCommands": {
+        "title": "Allowed proxy commands",
+        "desc": "Runs on this device when a host that uses it connects. Revoke it to be asked again.",
+        "revoke": "Revoke",
+        "revokeFailed": "Couldn't revoke: {{error}}",
+        "desktopOnly": "Proxy commands run only in the desktop app."
+      },
       "persistentSessions": {
         "title": "Persistent sessions",
         "desc": "Keep your shell and running processes alive across disconnects by wrapping the remote shell in tmux (falls back to screen). Requires tmux or screen on the host. Can be overridden per host, under Advanced in the connection's settings. If the host has no tmux, Voltius can install its own (no root needed) from the host's settings."

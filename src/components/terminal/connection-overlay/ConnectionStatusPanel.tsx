@@ -6,10 +6,12 @@ import { useDismissBlocked } from "./dismissBlocked";
 
 function PanelActions({
   retryLabel,
+  retryDisabled,
   onRetry,
   onDismiss,
 }: {
   retryLabel: string;
+  retryDisabled?: boolean;
   onRetry?: () => void;
   onDismiss?: () => void;
 }) {
@@ -20,7 +22,8 @@ function PanelActions({
       {onRetry && (
         <button
           onClick={onRetry}
-          className="text-xs text-accent hover:text-accent/80 transition-colors underline"
+          disabled={retryDisabled}
+          className="text-xs text-accent hover:text-accent/80 transition-colors underline disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {retryLabel}
         </button>
@@ -66,13 +69,14 @@ export function ConnectionErrorPanel({
   errorMessage,
   detail,
   retryLabel,
+  retryDisabled,
   onRetry,
   onDismiss,
 }: {
   errorMessage?: string;
-  /** Shown below the message as is, e.g. the exact command a fix would allow. */
   detail?: ReactNode;
   retryLabel?: string;
+  retryDisabled?: boolean;
   onRetry?: () => void;
   onDismiss?: () => void;
 }) {
@@ -86,6 +90,7 @@ export function ConnectionErrorPanel({
       {detail}
       <PanelActions
         retryLabel={retryLabel ?? t("terminal.overlay.connectionError.retry")}
+        retryDisabled={retryDisabled}
         onRetry={onRetry}
         onDismiss={onDismiss}
       />

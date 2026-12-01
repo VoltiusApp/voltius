@@ -28,20 +28,30 @@ pub enum ProxySpec {
     Socks5(ProxyEndpoint),
     Http(ProxyEndpoint),
     Https(ProxyEndpoint),
-    /// OpenSSH's `ProxyCommand`: a local program carries the stream. `user`
-    /// fills `%r`.
+    /// OpenSSH's `ProxyCommand`. `user` fills `%r` and is always the user the
+    /// dialed hop signs in as, never one the frontend sent.
     Command {
         command: String,
-        #[serde(default)]
+        #[serde(skip)]
         user: Option<String>,
     },
 }
 
 impl ProxySpec {
-    /// Dialing through this spec starts a local program. Probes and knocks
-    /// must not, so every site that sorts specs asks this rather than matching.
+    /// Probes and knocks must never start a local program.
     pub fn runs_command(spec: Option<&ProxySpec>) -> bool {
         matches!(spec, Some(ProxySpec::Command { .. }))
+    }
+
+    /// The spec for a hop that signs in as `user`.
+    pub(crate) fn signing_in_as(&self, user: &str) -> ProxySpec {
+        match self {
+            ProxySpec::Command { command, .. } => ProxySpec::Command {
+                command: command.clone(),
+                user: Some(user.to_string()),
+            },
+            other => other.clone(),
+        }
     }
 }
 
@@ -259,10 +269,7 @@ pub enum ProxyError {
     Timeout {
         proxy: String,
     },
-    /// The proxy command could not be prepared or started.
-    Command {
-        detail: String,
-    },
+    Command(command::CommandFailure),
     /// The host's proxy command was not allowed on this device yet.
     CommandNotTrusted {
         command: String,
@@ -280,7 +287,7 @@ impl fmt::Display for ProxyError {
             Self::Socks { detail } => write!(f, "SOCKS5 proxy refused: {detail}"),
             Self::Protocol { proxy, detail } => write!(f, "Proxy {proxy}: {detail}"),
             Self::Timeout { proxy } => write!(f, "Proxy {proxy} did not answer in time"),
-            Self::Command { detail } => write!(f, "Proxy command: {detail}"),
+            Self::Command(e) => write!(f, "Proxy command: {e}"),
             Self::CommandNotTrusted { command } => {
                 write!(f, "This host connects through a local command that is not allowed on this device yet: {command}")
             }

@@ -114,8 +114,12 @@
         "password": "Proxy password",
         "passwordSaved": "••• saved",
         "command": "Proxy command",
-        "commandHint": "Runs on this device and carries the SSH connection over its input and output, like OpenSSH's ProxyCommand. %h is the host, %p the port. Each device asks once before running it.",
-        "commandMissing": "Enter the command to connect through"
+        "commandHint": "Runs on this device and carries the SSH connection over its input and output, like OpenSSH's ProxyCommand. %h and %n are the host, %p the port, %r the user, %% a percent sign. Each device asks once before running it.",
+        "commandMissing": "Enter the command to connect through",
+        "commandDesktopOnly": "Desktop app only",
+        "commandNotWithJumpHosts": "Not with jump hosts: set it on the first jump host",
+        "commandWithJumpHosts": "This host also has jump hosts. Remove them, or set the command on the first jump host instead.",
+        "jumpHostsNotWithCommand": "Not with a proxy command"
       },
       "connectAsHost": "Host credential",
       "sharedWithTeam": "shared with the team",
@@ -245,6 +249,7 @@
       "title": "Port Knocking",
       "enable": "Knock before connecting",
       "hint": "Sent from this device, through this host's proxy, before every SSH, SFTP and port-forward connection.",
+      "unavailableViaCommand": "Not available while this host connects through a proxy command.",
       "viaBastion": "This host connects through {{name}}, so Voltius knocks {{name}} using that host's own knock settings.",
       "sequence": "Sequence",
       "reorderHint": "Hold and drag to reorder · Sent in this order",
@@ -261,7 +266,8 @@
         "empty": "Add at least one port.",
         "port": "Ports must be between 1 and 65535.",
         "udp-proxy": "UDP knocks can't go through this host's proxy. Use TCP steps or a direct connection.",
-        "udp-system": "UDP knocks fail if the system proxy is in use."
+        "udp-system": "UDP knocks fail if the system proxy is in use.",
+        "proxy-command": "Port knocks can't go through a proxy command. Turn knocking off or choose another proxy for this host."
       },
       "serverTooOld": "This Voltius server is too old to store knock sequences for team vault hosts. Ask its administrator to update the server to use port knocking here.",
       "sequenceUnavailable": "The knock sequence for this host isn't available on this device.",

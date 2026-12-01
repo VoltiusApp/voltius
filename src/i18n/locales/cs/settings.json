@@ -1474,6 +1474,13 @@
         "detectedNone": "Zjištěno: žádná (přímé připojení)",
         "passwordSaveFailed": "Heslo proxy se nepodařilo uložit: {{error}}"
       },
+      "proxyCommands": {
+        "title": "Povolené příkazy proxy",
+        "desc": "Spustí se na tomto zařízení, když se připojí hostitel, který ho používá. Po odvolání se zařízení zeptá znovu.",
+        "revoke": "Odvolat",
+        "revokeFailed": "Nelze odvolat: {{error}}",
+        "desktopOnly": "Příkazy proxy běží jen v desktopové aplikaci."
+      },
       "persistentSessions": {
         "title": "Trvalé relace",
         "desc": "Zachovat shell a běžící procesy i při odpojení spuštěním vzdáleného shellu v tmux (případně ve screen). Vyžaduje tmux nebo screen na hostu. Pro jednotlivé hosty lze nastavit jinou volbu v sekci Pokročilé v nastavení připojení. Pokud host tmux nemá, Voltius může nainstalovat vlastní (bez oprávnění root) z nastavení hostu."

@@ -1,6 +1,6 @@
 import type { HostChoice } from "@/components/shared/HostPickerPanel";
 import type { McpOwner } from "@/stores/mcpOwnershipStore";
-import type { BackendErrorCode } from "@/services/backendErrors";
+import type { BackendErrorCode, ErrorParams } from "@/services/backendErrors";
 import { formatDate, formatDateTime, formatTime, HOUR_MINUTE, MONTH_DAY, SHORT_DATE } from "@/utils/localeFormat";
 import type { LanRoute } from "@/services/lanSyncDevices";
 import type { Accel } from "./tarSupport";
@@ -49,7 +49,7 @@ export type SidePhase =
   | { tag: "picking" }
   | { tag: "connecting"; connectId: string; host: HostChoice }
   | { tag: "connected"; sftpId: string | null; cwd: string; home?: string; selected: FileEntry[]; route?: LanRoute; rttMs?: number; readOnly?: boolean }
-  | { tag: "error"; message: string; errorCode?: BackendErrorCode; final?: boolean; host?: HostChoice; lostSftpId?: string };
+  | { tag: "error"; message: string; errorCode?: BackendErrorCode; errorParams?: ErrorParams; final?: boolean; host?: HostChoice; lostSftpId?: string };
 
 export type Transfer = {
   id: string; label: string; direction: "→" | "←";

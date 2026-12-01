@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { PortKnockSettings, ProxyMode } from "@/types";
 import { KNOCK_DEFAULTS, MAX_KNOCK_STEPS, type KnockProtocol, type KnockStep } from "@/services/portKnock";
-import { isCustomProxyMode } from "@/services/proxy";
+import { PROXY_COMMAND_MODE, isCustomProxyMode } from "@/services/proxy";
 import type { StoredSecretsState } from "@/hooks/useStoredSecrets";
 import { useListReorder } from "@/hooks/useListReorder";
 import { ReorderableRow } from "@/components/shared/reorder";
@@ -12,12 +12,13 @@ import { FormSelect } from "@/components/shared/FormSelect";
 import { formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { SettingRow, SectionLabel, FormHint } from "./formShared";
 
-export type KnockPanelIssue = "empty" | "port" | "udp-proxy" | "udp-system";
+export type KnockPanelIssue = "empty" | "port" | "udp-proxy" | "udp-system" | "proxy-command";
 export type KnockStepRow = KnockStep & { id: string };
-type KnockProxyMode = ProxyMode | "none";
+type KnockProxyMode = ProxyMode | "none" | typeof PROXY_COMMAND_MODE;
 
 export function knockPanelIssues(settings: PortKnockSettings, steps: KnockStep[], mode: KnockProxyMode): KnockPanelIssue[] {
   if (!settings.enabled) return [];
+  if (mode === PROXY_COMMAND_MODE) return ["proxy-command"];
   if (steps.length === 0) return ["empty"];
   const issues: KnockPanelIssue[] = [];
   if (steps.some((s) => !Number.isInteger(s.port) || s.port < 1 || s.port > 65535)) issues.push("port");
@@ -57,6 +58,7 @@ export default function PortKnockPanel({ settings, steps, sequenceState, serverT
   const { t } = useTranslation();
   const dnd = useListReorder(steps, onStepsChange);
   const sequenceShown = sequenceState === "ok" && !serverTooOld;
+  const viaCommand = effectiveProxyMode === PROXY_COMMAND_MODE;
   const issues = sequenceShown ? knockPanelIssues(settings, steps, effectiveProxyMode) : [];
   const updateStep = (id: string, patch: Partial<KnockStep>) =>
     onStepsChange(steps.map((s) => (s.id === id ? { ...s, ...patch } : s)));
@@ -69,11 +71,12 @@ export default function PortKnockPanel({ settings, steps, sequenceState, serverT
         <SettingRow icon="lucide:power" label={t("connections.knock.enable")}>
           <Toggle
             checked={settings.enabled}
-            disabled={serverTooOld && !settings.enabled}
+            disabled={(serverTooOld || viaCommand) && !settings.enabled}
             onChange={(enabled) => onSettingsChange({ ...settings, enabled })}
           />
         </SettingRow>
         <FormHint>{t("connections.knock.hint")}</FormHint>
+        {viaCommand && !settings.enabled && <FormHint>{t("connections.knock.unavailableViaCommand")}</FormHint>}
         {bastionName && <FormHint>{t("connections.knock.viaBastion", { name: bastionName })}</FormHint>}
 
         {sequenceShown ? (

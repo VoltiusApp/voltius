@@ -716,6 +716,8 @@ pub fn run() {
             proxy::proxy_detect_system,
             wake::wake_on_lan,
             proxy::command::proxy_command_trust,
+            proxy::command::proxy_command_trusted,
+            proxy::command::proxy_command_revoke,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
@@ -723,6 +725,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<SerialSessionManager>().release_all();
+                proxy::command::kill_all();
                 #[cfg(desktop)]
                 updater::install_pending_on_exit(app);
             }

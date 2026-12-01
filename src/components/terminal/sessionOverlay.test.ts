@@ -1,9 +1,6 @@
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect } from "vitest";
 import type { TerminalSession } from "@/types";
-const { invoke } = vi.hoisted(() => ({ invoke: vi.fn(async (..._args: unknown[]) => undefined) }));
-vi.mock("@/lib/invoke", () => ({ invoke }));
-
-import { needsConnectionOverlay, proxyCommandPromptOf, sessionUserAtHost, sshOverlaySubtitle } from "./sessionOverlay";
+import { needsConnectionOverlay, sessionUserAtHost, sshOverlaySubtitle } from "./sessionOverlay";
 
 const session = (type: TerminalSession["type"], status: TerminalSession["status"]) =>
   ({ id: "s1", connectionId: "c1", connectionName: "x", type, status }) as TerminalSession;
@@ -50,24 +47,5 @@ describe("the username shown for an SSH session", () => {
     expect(sessionUserAtHost({ connectedUsername: "alice" }, host)).toBe("alice@web-01");
     expect(sessionUserAtHost({}, host)).toBe("root@web-01");
     expect(sessionUserAtHost(undefined, host)).toBe("root@web-01");
-  });
-});
-
-describe("proxyCommandPromptOf", () => {
-  const refused = { type: "ssh", errorCode: "proxy-command-not-trusted", errorParams: { command: "nc %h %p" } } as const;
-
-  test("allows the command the refusal named, then retries", async () => {
-    const retry = vi.fn();
-    const prompt = proxyCommandPromptOf(refused, retry)!;
-    expect(prompt.command).toBe("nc %h %p");
-    prompt.allow();
-    await vi.waitFor(() => expect(retry).toHaveBeenCalledOnce());
-    expect(invoke).toHaveBeenCalledWith("proxy_command_trust", { command: "nc %h %p" });
-  });
-
-  test("offers nothing for another failure, a refusal without its command, or a non-SSH tab", () => {
-    expect(proxyCommandPromptOf({ ...refused, errorCode: "connection-refused" }, vi.fn())).toBeUndefined();
-    expect(proxyCommandPromptOf({ ...refused, errorParams: undefined }, vi.fn())).toBeUndefined();
-    expect(proxyCommandPromptOf({ ...refused, type: "serial" }, vi.fn())).toBeUndefined();
   });
 });

@@ -114,8 +114,12 @@
         "password": "Heslo proxy",
         "passwordSaved": "••• uloženo",
         "command": "Příkaz proxy",
-        "commandHint": "Spouští se na tomto zařízení a přenáší spojení SSH přes svůj vstup a výstup, jako ProxyCommand v OpenSSH. %h je hostitel, %p port. Každé zařízení se před prvním spuštěním jednou zeptá.",
-        "commandMissing": "Zadejte příkaz pro připojení"
+        "commandHint": "Spouští se na tomto zařízení a přenáší spojení SSH přes svůj vstup a výstup, jako ProxyCommand v OpenSSH. %h a %n jsou hostitel, %p port, %r uživatel, %% znak procenta. Každé zařízení se před prvním spuštěním jednou zeptá.",
+        "commandMissing": "Zadejte příkaz pro připojení",
+        "commandDesktopOnly": "Jen v desktopové aplikaci",
+        "commandNotWithJumpHosts": "Nelze se skokovými hostiteli: nastavte ho u prvního skokového hostitele",
+        "commandWithJumpHosts": "Tento hostitel má také skokové hostitele. Odeberte je, nebo místo toho nastavte příkaz u prvního skokového hostitele.",
+        "jumpHostsNotWithCommand": "Nelze s příkazem proxy"
       },
       "connectAsHost": "Přihlašovací údaje hostu",
       "sharedWithTeam": "sdíleno s týmem",
@@ -245,6 +249,7 @@
       "title": "Klepání na porty",
       "enable": "Před připojením zaklepat",
       "hint": "Sekvence se odesílá z tohoto zařízení přes proxy nastavenou pro tento host před každým připojením SSH, SFTP nebo připojením pro přesměrování portů.",
+      "unavailableViaCommand": "Není k dispozici, dokud se tento hostitel připojuje přes příkaz proxy.",
       "viaBastion": "Připojení k tomuto hostu vede přes {{name}}. Voltius proto klepe na porty hostu {{name}} podle jeho vlastního nastavení.",
       "sequence": "Sekvence",
       "reorderHint": "Podržením a přetažením změníte pořadí. Klepnutí se odesílají v uvedeném pořadí.",
@@ -261,7 +266,8 @@
         "empty": "Přidejte alespoň jeden port.",
         "port": "Porty musí být v rozsahu 1 až 65535.",
         "udp-proxy": "Klepnutí přes UDP nelze odeslat přes proxy nastavenou pro tento host. Použijte kroky TCP nebo přímé připojení.",
-        "udp-system": "Při použití systémové proxy klepnutí přes UDP selžou."
+        "udp-system": "Při použití systémové proxy klepnutí přes UDP selžou.",
+        "proxy-command": "Klepání na porty nelze posílat přes příkaz proxy. Vypněte klepání nebo pro tento host zvolte jinou proxy."
       },
       "serverTooOld": "Tento server Voltius je příliš starý na to, aby ukládal sekvence klepání pro hosty v týmovém trezoru. Požádejte jeho správce o aktualizaci serveru, abyste zde mohli klepání na porty používat.",
       "sequenceUnavailable": "Sekvence klepání pro tento host není na tomto zařízení k dispozici.",

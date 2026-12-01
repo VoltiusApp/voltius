@@ -114,8 +114,12 @@
         "password": "Proxy parolası",
         "passwordSaved": "••• kayıtlı",
         "command": "Proxy komutu",
-        "commandHint": "Bu cihazda çalışır ve SSH bağlantısını kendi girdisi ve çıktısı üzerinden taşır, OpenSSH'teki ProxyCommand gibi. %h sunucu, %p bağlantı noktasıdır. Her cihaz çalıştırmadan önce bir kez sorar.",
-        "commandMissing": "Bağlanmak için komutu girin"
+        "commandHint": "Bu cihazda çalışır ve SSH bağlantısını kendi girdisi ve çıktısı üzerinden taşır, OpenSSH'teki ProxyCommand gibi. %h ve %n sunucu, %p bağlantı noktası, %r kullanıcı, %% yüzde işaretidir. Her cihaz çalıştırmadan önce bir kez sorar.",
+        "commandMissing": "Bağlanmak için komutu girin",
+        "commandDesktopOnly": "Yalnızca masaüstü uygulamasında",
+        "commandNotWithJumpHosts": "Atlama sunucularıyla birlikte olmaz: ilk atlama sunucusunda ayarlayın",
+        "commandWithJumpHosts": "Bu sunucunun atlama sunucuları da var. Onları kaldırın veya komutu bunun yerine ilk atlama sunucusunda ayarlayın.",
+        "jumpHostsNotWithCommand": "Proxy komutuyla birlikte olmaz"
       },
       "connectAsHost": "Sunucu kimlik bilgisi",
       "sharedWithTeam": "ekiple paylaşılan",
@@ -245,6 +249,7 @@
       "title": "Port vuruşu",
       "enable": "Bağlanmadan önce vuruş yap",
       "hint": "Her SSH, SFTP ve port yönlendirme bağlantısından önce bu cihazdan, bu sunucunun proxy'si üzerinden gönderilir.",
+      "unavailableViaCommand": "Bu sunucu bir proxy komutu üzerinden bağlanırken kullanılamaz.",
       "viaBastion": "Bu sunucu {{name}} üzerinden bağlanır, bu yüzden Voltius {{name}} sunucusuna onun kendi vuruş ayarlarıyla vuruş yapar.",
       "sequence": "Dizi",
       "reorderHint": "Sıralamak için basılı tutup sürükleyin · Bu sırayla gönderilir",
@@ -261,7 +266,8 @@
         "empty": "En az bir port ekleyin.",
         "port": "Portlar 1 ile 65535 arasında olmalıdır.",
         "udp-proxy": "UDP vuruşları bu sunucunun proxy'sinden geçemez. TCP adımları ya da doğrudan bağlantı kullanın.",
-        "udp-system": "Sistem proxy'si kullanılıyorsa UDP vuruşları başarısız olur."
+        "udp-system": "Sistem proxy'si kullanılıyorsa UDP vuruşları başarısız olur.",
+        "proxy-command": "Port vuruşları bir proxy komutu üzerinden gönderilemez. Port vuruşunu kapatın veya bu sunucu için başka bir proxy seçin."
       },
       "serverTooOld": "Bu Voltius sunucusu, ekip kasasındaki sunucuların port vuruşu dizilerini saklamak için çok eski. Burada port vuruşunu kullanmak için yöneticisinden Voltius sunucusunu güncellemesini isteyin.",
       "sequenceUnavailable": "Bu sunucunun vuruş dizisi bu cihazda kullanılamıyor.",

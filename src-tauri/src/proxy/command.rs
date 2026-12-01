@@ -3,39 +3,129 @@
 //! `cloudflared access ssh --hostname %h`, …).
 //!
 //! A host's command reaches this device through sync, a team vault, an import or
-//! the MCP server, so it only runs once the user allowed that exact command here
-//! ([`proxy_command_trust`]). The allow list lives in this device's config dir,
-//! below `local/`, which neither sync nor the backup blob collects.
+//! the MCP server, so it only runs once the user allowed that exact command here.
+//! The allow list lives in this device's config dir, below `local/`, which
+//! neither sync, the backup blob nor an account switch touches.
 
 use super::ProxyError;
-use sha2::{Digest, Sha256};
-use std::collections::VecDeque;
+use crate::error::{AppError, ErrorCode};
+use std::collections::{HashMap, VecDeque};
+use std::fmt;
 use std::io;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::task::{Context, Poll};
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, BufReader, ReadBuf};
-use tokio::process::{Child, ChildStdin, ChildStdout};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadBuf};
+use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout};
 
-/// The program's last stderr lines, shown when it quits before the server answered.
 const STDERR_TAIL_LINES: usize = 5;
-/// How long a program that quit early gets to finish writing why.
+const STDERR_LINE_MAX: usize = 512;
 const STDERR_GRACE: std::time::Duration = std::time::Duration::from_millis(200);
 
 type StderrTail = Arc<Mutex<VecDeque<String>>>;
 type Drain = Pin<Box<dyn std::future::Future<Output = ()> + Send + Sync>>;
 
+/// Why a proxy command could not be prepared or started.
+#[derive(Debug)]
+pub enum CommandFailure {
+    Unsupported,
+    Empty,
+    Hidden,
+    Token(String),
+    NoUser,
+    Name(String),
+    Start(String),
+}
+
+impl fmt::Display for CommandFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unsupported => f.write_str("proxy commands are not available on this device"),
+            Self::Empty => f.write_str("the proxy command is empty"),
+            Self::Hidden => {
+                f.write_str("the proxy command contains control or invisible characters")
+            }
+            Self::Token(t) => write!(f, "the token %{t} is not supported in a proxy command"),
+            Self::NoUser => f.write_str("the proxy command uses %r but the host has no user"),
+            Self::Name(n) => write!(f, "the name {n:?} can't be passed to a proxy command"),
+            Self::Start(e) => write!(f, "could not start the proxy command: {e}"),
+        }
+    }
+}
+
+impl CommandFailure {
+    pub(crate) fn code(&self) -> ErrorCode {
+        match self {
+            Self::Unsupported => ErrorCode::ProxyCommandUnsupported,
+            Self::Empty => ErrorCode::ProxyCommandEmpty,
+            Self::Hidden => ErrorCode::ProxyCommandHiddenCharacters,
+            Self::Token(_) => ErrorCode::ProxyCommandToken,
+            Self::NoUser => ErrorCode::ProxyCommandNoUser,
+            Self::Name(_) => ErrorCode::ProxyCommandName,
+            Self::Start(_) => ErrorCode::ProxyCommandStartFailed,
+        }
+    }
+
+    pub(crate) fn params(&self) -> Vec<(&'static str, String)> {
+        match self {
+            Self::Token(t) => vec![("token", t.clone())],
+            Self::Name(n) => vec![("name", n.clone())],
+            Self::Start(e) => vec![("error", e.clone())],
+            _ => Vec::new(),
+        }
+    }
+}
+
+impl From<CommandFailure> for ProxyError {
+    fn from(e: CommandFailure) -> Self {
+        ProxyError::Command(e)
+    }
+}
+
+// ─── Running programs ────────────────────────────────────────────────────────
+
+/// Every program a live stream runs, so the app can end them all when it quits.
+static RUNNING: LazyLock<Mutex<HashMap<u64, Child>>> = LazyLock::new(Default::default);
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+
+fn running() -> std::sync::MutexGuard<'static, HashMap<u64, Child>> {
+    RUNNING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Removes the program from [`RUNNING`] when its stream goes; `kill_on_drop` ends it.
+struct Running(u64);
+
+impl Running {
+    fn register(child: Child) -> Self {
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        running().insert(id, child);
+        Self(id)
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let child = running().remove(&self.0);
+        drop(child);
+    }
+}
+
+/// Ends every proxy command still running. Called once the app is exiting.
+pub fn kill_all() {
+    let children: Vec<Child> = running().drain().map(|(_, c)| c).collect();
+    drop(children);
+}
+
 /// The program's pipes; the program is killed when the stream is dropped.
 pub struct CommandStream {
-    _child: Child,
+    _running: Running,
     stdin: ChildStdin,
     stdout: ChildStdout,
     stderr: StderrTail,
-    /// Fires once the program's stderr is closed and read to the end.
     stderr_done: Option<tokio::sync::oneshot::Receiver<()>>,
-    /// Waiting for that after an early end, before reporting it.
     drain: Option<Drain>,
     answered: bool,
 }
@@ -59,10 +149,7 @@ impl AsyncRead for CommandStream {
             if buf.filled().len() > before {
                 this.answered = true;
             } else if room && !this.answered {
-                // The program quit before a single byte of the server came through
-                // (a typo, an unknown host, a bastion refusing). Say why, and as a
-                // non-transient error, so the connect isn't retried into the same wall.
-                // Its stderr may still be on the way, so give it a moment first.
+                // Its stderr may still be on the way when the program quits.
                 let done = this.stderr_done.take();
                 let mut drain: Drain = Box::pin(async move {
                     if let Some(done) = done {
@@ -96,16 +183,49 @@ impl AsyncWrite for CommandStream {
     }
 }
 
+/// Coded so neither the connect nor the reconnect loop starts the program again.
 fn quit_early(stderr: &StderrTail) -> io::Error {
     let tail = stderr
         .lock()
         .map(|t| t.iter().cloned().collect::<Vec<_>>().join(" / "))
         .unwrap_or_default();
-    io::Error::other(if tail.is_empty() {
+    let message = if tail.is_empty() {
         "the proxy command ended before the server answered".to_string()
     } else {
         format!("the proxy command ended before the server answered: {tail}")
-    })
+    };
+    let err = AppError::coded(ErrorCode::ProxyCommandQuitEarly, message);
+    io::Error::other(err.with_param("output", tail))
+}
+
+fn keep_line(tail: &StderrTail, line: &mut Vec<u8>) {
+    let text = String::from_utf8_lossy(line).trim_end().to_string();
+    line.clear();
+    if text.is_empty() {
+        return;
+    }
+    log::debug!("proxy command: {text}");
+    if let Ok(mut t) = tail.lock() {
+        if t.len() == STDERR_TAIL_LINES {
+            t.pop_front();
+        }
+        t.push_back(text);
+    }
+}
+
+async fn read_stderr(mut stderr: ChildStderr, tail: StderrTail) {
+    let mut buf = [0u8; 1024];
+    let mut line = Vec::new();
+    while let Ok(n @ 1..) = stderr.read(&mut buf).await {
+        for &b in &buf[..n] {
+            if b == b'\n' {
+                keep_line(&tail, &mut line);
+            } else if line.len() < STDERR_LINE_MAX {
+                line.push(b);
+            }
+        }
+    }
+    keep_line(&tail, &mut line);
 }
 
 /// Unicode format characters that make a command read differently from how it
@@ -126,25 +246,23 @@ fn is_deceptive(c: char) -> bool {
 }
 
 /// What every command must be before it is approved or run: one visible line.
-fn check_command(command: &str) -> Result<(), ProxyError> {
+fn check_command(command: &str) -> Result<(), CommandFailure> {
     if command.trim().is_empty() {
-        return Err(command_error("the proxy command is empty".into()));
+        return Err(CommandFailure::Empty);
     }
     // A tab is harmless to both shells and common in imported configs.
     if command
         .chars()
         .any(|c| (c.is_control() && c != '\t') || is_deceptive(c))
     {
-        return Err(command_error(
-            "the proxy command contains control or invisible characters".into(),
-        ));
+        return Err(CommandFailure::Hidden);
     }
     Ok(())
 }
 
-/// A host or user name that goes into a command line the user approved without
-/// seeing it: no shell syntax, no option (`-oProxyCommand=…`), no glob.
-fn check_name(kind: &str, value: &str) -> Result<(), ProxyError> {
+/// A host or user name lands in a command line the user approved without seeing
+/// it: no shell syntax, no option (`-oProxyCommand=…`), no glob.
+fn check_name(value: &str) -> Result<(), CommandFailure> {
     let plain = |s: &str| {
         !s.is_empty()
             && s.chars()
@@ -152,7 +270,6 @@ fn check_name(kind: &str, value: &str) -> Result<(), ProxyError> {
     };
     let ok = !value.starts_with('-')
         && match value.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
-            // A bracketed IPv6 literal, as OpenSSH writes it.
             Some(inner) => {
                 !inner.is_empty()
                     && inner
@@ -164,23 +281,20 @@ fn check_name(kind: &str, value: &str) -> Result<(), ProxyError> {
     if ok {
         Ok(())
     } else {
-        Err(command_error(format!(
-            "the {kind} {value:?} can't be passed to a proxy command"
-        )))
+        Err(CommandFailure::Name(value.to_string()))
     }
 }
 
 /// Fills in OpenSSH's tokens: `%h` and `%n` (the host), `%p` (the port), `%r`
-/// (the user), `%%`. The values are checked first, since they land in a shell
-/// command line and, unlike the command, were never shown to the user.
+/// (the user the hop signs in as), `%%`.
 pub(crate) fn expand(
     template: &str,
     host: &str,
     port: u16,
     user: Option<&str>,
-) -> Result<String, ProxyError> {
+) -> Result<String, CommandFailure> {
     check_command(template)?;
-    check_name("host name", host)?;
+    check_name(host)?;
     let mut out = String::with_capacity(template.len() + host.len());
     let mut chars = template.chars();
     while let Some(c) = chars.next() {
@@ -192,26 +306,19 @@ pub(crate) fn expand(
             Some('h' | 'n') => out.push_str(host),
             Some('p') => out.push_str(&port.to_string()),
             Some('r') => {
-                let user = user.filter(|u| !u.is_empty()).ok_or_else(|| {
-                    command_error("the proxy command uses %r but the host has no user".into())
-                })?;
-                check_name("user name", user)?;
+                let user = user.unwrap_or_default();
+                if user.is_empty() {
+                    return Err(CommandFailure::NoUser);
+                }
+                check_name(user)?;
                 out.push_str(user);
             }
             Some('%') => out.push('%'),
-            Some(other) => {
-                return Err(command_error(format!(
-                    "the token %{other} is not supported in a proxy command"
-                )))
-            }
-            None => return Err(command_error("a proxy command can't end with %".into())),
+            Some(other) => return Err(CommandFailure::Token(other.to_string())),
+            None => return Err(CommandFailure::Token(String::new())),
         }
     }
     Ok(out)
-}
-
-fn command_error(detail: String) -> ProxyError {
-    ProxyError::Command { detail }
 }
 
 /// Starts the host's command through the system shell, like OpenSSH does, once
@@ -222,11 +329,11 @@ pub(crate) fn spawn(
     port: u16,
     user: Option<&str>,
 ) -> Result<CommandStream, ProxyError> {
-    spawn_trusted_by(&mut Trust::device(), template, host, port, user)
+    spawn_trusted_by(&device_trust(), template, host, port, user)
 }
 
 fn spawn_trusted_by(
-    trust: &mut Trust,
+    trust: &Trust,
     template: &str,
     host: &str,
     port: u16,
@@ -234,9 +341,7 @@ fn spawn_trusted_by(
 ) -> Result<CommandStream, ProxyError> {
     // Before the approval check: an "Allow" button that can't help is no use.
     if !SUPPORTED {
-        return Err(command_error(
-            "proxy commands are not available on this device".into(),
-        ));
+        return Err(CommandFailure::Unsupported.into());
     }
     check_command(template)?;
     if !trust.contains(template) {
@@ -244,7 +349,7 @@ fn spawn_trusted_by(
             command: template.to_string(),
         });
     }
-    start(template, host, port, user)
+    Ok(start(template, host, port, user)?)
 }
 
 fn start(
@@ -252,39 +357,31 @@ fn start(
     host: &str,
     port: u16,
     user: Option<&str>,
-) -> Result<CommandStream, ProxyError> {
+) -> Result<CommandStream, CommandFailure> {
     let line = expand(template, host, port, user)?;
     let mut cmd = shell(&line);
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| command_error(format!("could not start the proxy command: {e}")))?;
+    let mut child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(e) => return Err(CommandFailure::Start(e.to_string())),
+    };
     let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
-        return Err(command_error("the proxy command has no pipes".into()));
+        return Err(CommandFailure::Start("no pipes".into()));
     };
     let tail: StderrTail = Arc::default();
     let (done_tx, done_rx) = tokio::sync::oneshot::channel();
     if let Some(stderr) = child.stderr.take() {
         let tail = Arc::clone(&tail);
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                log::warn!("proxy command: {line}");
-                if let Ok(mut t) = tail.lock() {
-                    if t.len() == STDERR_TAIL_LINES {
-                        t.pop_front();
-                    }
-                    t.push_back(line);
-                }
-            }
+            read_stderr(stderr, tail).await;
             let _ = done_tx.send(());
         });
     }
     Ok(CommandStream {
-        _child: child,
+        _running: Running::register(child),
         stdin,
         stdout,
         stderr: tail,
@@ -314,14 +411,13 @@ fn shell(line: &str) -> tokio::process::Command {
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
     let mut cmd = std::process::Command::new(PathBuf::from(root).join(r"System32\cmd.exe"));
-    // `raw_arg`: cmd.exe parses its own command line, so the line goes in unquoted.
+    // cmd.exe parses its own command line, so the line goes in unquoted.
     cmd.args(["/d", "/s", "/c"])
         .raw_arg(format!("\"{line}\""))
         .creation_flags(CREATE_NO_WINDOW);
     cmd.into()
 }
 
-/// Never reached: [`spawn`] refuses first on these platforms.
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn shell(line: &str) -> tokio::process::Command {
     tokio::process::Command::new(line)
@@ -329,86 +425,101 @@ fn shell(line: &str) -> tokio::process::Command {
 
 // ─── Approval on this device ─────────────────────────────────────────────────
 
-/// SHA-256 digests of the commands this device allowed, kept in one file.
+/// The commands this device allowed, read from disk on every use so a revoke or
+/// a deleted file takes effect at once.
 struct Trust {
     path: PathBuf,
-    digests: Option<Vec<String>>,
 }
 
 static DEVICE_TRUST: LazyLock<Mutex<Trust>> = LazyLock::new(|| {
-    Mutex::new(Trust::at(
-        crate::storage::config::config_dir_peek()
+    Mutex::new(Trust {
+        path: crate::storage::config::config_dir_peek()
             .join("local")
             .join("proxy_command_trust.json"),
-    ))
+    })
 });
 
-fn digest(command: &str) -> String {
-    let hash = Sha256::digest(command.as_bytes());
-    hash.iter().map(|b| format!("{b:02x}")).collect()
+fn device_trust() -> std::sync::MutexGuard<'static, Trust> {
+    DEVICE_TRUST.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 impl Trust {
-    fn at(path: PathBuf) -> Self {
-        Self {
-            path,
-            digests: None,
-        }
+    fn list(&self) -> Vec<String> {
+        std::fs::read_to_string(&self.path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
     }
 
-    fn device() -> std::sync::MutexGuard<'static, Trust> {
-        DEVICE_TRUST.lock().unwrap_or_else(|e| e.into_inner())
+    fn contains(&self, command: &str) -> bool {
+        self.list().iter().any(|c| c == command)
     }
 
-    fn digests(&mut self) -> &mut Vec<String> {
-        let path = &self.path;
-        self.digests.get_or_insert_with(|| {
-            std::fs::read_to_string(path)
-                .ok()
-                .and_then(|text| serde_json::from_str(&text).ok())
-                .unwrap_or_default()
-        })
-    }
-
-    fn contains(&mut self, command: &str) -> bool {
-        let d = digest(command);
-        self.digests().contains(&d)
-    }
-
-    /// Writes the file first; the command counts as allowed only once it is saved.
-    fn allow(&mut self, command: &str) -> Result<(), String> {
-        check_command(command).map_err(|e| e.to_string())?;
-        let d = digest(command);
-        if self.digests().contains(&d) {
-            return Ok(());
-        }
-        let mut next = self.digests().clone();
-        next.push(d);
+    fn save(&self, commands: &[String]) -> Result<(), String> {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        let text = serde_json::to_string_pretty(&next).map_err(|e| e.to_string())?;
-        crate::storage::secrets::write_atomic(&self.path, text.as_bytes()).map_err(String::from)?;
-        self.digests = Some(next);
-        Ok(())
+        let text = serde_json::to_string_pretty(commands).map_err(|e| e.to_string())?;
+        crate::storage::secrets::write_atomic(&self.path, text.as_bytes()).map_err(String::from)
+    }
+
+    fn allow(&self, command: &str) -> Result<(), String> {
+        check_command(command).map_err(|e| e.to_string())?;
+        let mut commands = self.list();
+        if commands.iter().any(|c| c == command) {
+            return Ok(());
+        }
+        commands.push(command.to_string());
+        self.save(&commands)
+    }
+
+    fn revoke(&self, command: &str) -> Result<(), String> {
+        let mut commands = self.list();
+        let before = commands.len();
+        commands.retain(|c| c != command);
+        if commands.len() == before {
+            return Ok(());
+        }
+        self.save(&commands)
     }
 }
 
-/// Allows `command` on this device. Only the connection overlay's button calls
-/// this, with the command the refusal named; no MCP tool or synced setting reaches it.
+/// Allows `command` on this device. Only an "Allow" button calls this, with the
+/// command the refusal named; no MCP tool or synced setting reaches it.
 #[tauri::command]
 pub fn proxy_command_trust(command: String) -> Result<(), String> {
-    Trust::device().allow(&command)
+    device_trust().allow(&command)
+}
+
+#[tauri::command]
+pub fn proxy_command_trusted() -> Vec<String> {
+    device_trust().list()
+}
+
+#[tauri::command]
+pub fn proxy_command_revoke(command: String) -> Result<(), String> {
+    device_trust().revoke(&command)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::Classify;
 
-    // Tests run on desktop, where the temp dir is writable.
     #[allow(clippy::disallowed_methods)]
     fn scratch() -> PathBuf {
         std::env::temp_dir().join(format!("voltius-trust-{}", uuid::Uuid::new_v4()))
+    }
+
+    fn trust_at(path: PathBuf) -> Trust {
+        Trust { path }
+    }
+
+    #[cfg(unix)]
+    fn output_of(err: &io::Error) -> String {
+        let params = err.error_params();
+        let found = params.into_iter().find(|(k, _)| *k == "output");
+        found.map(|(_, v)| v).unwrap_or_default()
     }
 
     #[test]
@@ -433,19 +544,18 @@ mod tests {
 
     #[test]
     fn rejects_unknown_tokens_and_a_missing_user() {
-        for (template, user) in [
-            ("ssh -l %u %h", Some("u")),
-            ("nc %h 22 %", None),
-            ("ssh %r@%h", None),
-        ] {
-            assert!(
-                matches!(
-                    expand(template, "h", 22, user),
-                    Err(ProxyError::Command { .. })
-                ),
-                "{template:?} was accepted"
-            );
-        }
+        assert!(matches!(
+            expand("ssh -l %u %h", "h", 22, Some("u")),
+            Err(CommandFailure::Token(t)) if t == "u"
+        ));
+        assert!(matches!(
+            expand("nc %h 22 %", "h", 22, None),
+            Err(CommandFailure::Token(t)) if t.is_empty()
+        ));
+        assert!(matches!(
+            expand("ssh %r@%h", "h", 22, None),
+            Err(CommandFailure::NoUser)
+        ));
     }
 
     #[test]
@@ -467,7 +577,7 @@ mod tests {
             assert!(
                 matches!(
                     expand("nc %h %p", host, 22, None),
-                    Err(ProxyError::Command { .. })
+                    Err(CommandFailure::Name(_))
                 ),
                 "host {host:?} was accepted"
             );
@@ -476,7 +586,7 @@ mod tests {
             assert!(
                 matches!(
                     expand("ssh %r@%h", "h", 22, Some(user)),
-                    Err(ProxyError::Command { .. })
+                    Err(CommandFailure::Name(_))
                 ),
                 "user {user:?} was accepted"
             );
@@ -494,23 +604,37 @@ mod tests {
             "nc\u{200B} %h %p",
             "   ",
         ] {
+            assert!(check_command(command).is_err(), "{command:?}");
             assert!(
-                matches!(check_command(command), Err(ProxyError::Command { .. })),
-                "{command:?}"
-            );
-            assert!(
-                Trust::at(scratch().join("t.json")).allow(command).is_err(),
+                trust_at(scratch().join("t.json")).allow(command).is_err(),
                 "{command:?}"
             );
         }
     }
 
     #[test]
+    fn every_failure_is_coded() {
+        let failures = [
+            CommandFailure::Unsupported,
+            CommandFailure::Empty,
+            CommandFailure::Hidden,
+            CommandFailure::Token("u".into()),
+            CommandFailure::NoUser,
+            CommandFailure::Name("-x".into()),
+            CommandFailure::Start("denied".into()),
+        ];
+        for failure in failures {
+            let err = ProxyError::from(failure);
+            assert!(err.error_code().is_some(), "{err}");
+        }
+    }
+
+    #[test]
     fn an_unapproved_command_never_starts() {
         let marker = format!("echo voltius-{}", uuid::Uuid::new_v4());
-        let mut trust = Trust::at(scratch().join("t.json"));
+        let trust = trust_at(scratch().join("t.json"));
         assert!(matches!(
-            spawn_trusted_by(&mut trust, &marker, "h", 22, None),
+            spawn_trusted_by(&trust, &marker, "h", 22, None),
             Err(ProxyError::CommandNotTrusted { command }) if command == marker
         ));
     }
@@ -519,8 +643,8 @@ mod tests {
     fn approval_is_saved_and_per_exact_command() {
         let dir = scratch();
         let path = dir.join("local").join("t.json");
-        Trust::at(path.clone()).allow("nc %h %p").unwrap();
-        let mut reloaded = Trust::at(path);
+        trust_at(path.clone()).allow("nc %h %p").unwrap();
+        let reloaded = trust_at(path);
         assert!(reloaded.contains("nc %h %p"));
         assert!(!reloaded.contains("nc %h %p "));
         assert!(!reloaded.contains("nc %h  %p"));
@@ -528,12 +652,29 @@ mod tests {
     }
 
     #[test]
+    fn a_revoked_or_deleted_approval_stops_at_once_and_stays_gone() {
+        let dir = scratch();
+        let path = dir.join("t.json");
+        let trust = trust_at(path.clone());
+        trust.allow("nc %h %p").unwrap();
+        trust.allow("ssh -W %h:%p b").unwrap();
+        trust.revoke("nc %h %p").unwrap();
+        assert!(!trust.contains("nc %h %p"));
+        assert_eq!(trust.list(), vec!["ssh -W %h:%p b".to_string()]);
+
+        std::fs::remove_file(&path).unwrap();
+        assert!(!trust.contains("ssh -W %h:%p b"));
+        trust.allow("cat").unwrap();
+        assert_eq!(trust.list(), vec!["cat".to_string()]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn a_failed_save_allows_nothing() {
         let dir = scratch();
-        // A directory where the file should be: the folder exists, the write fails.
         let path = dir.join("t.json");
         std::fs::create_dir_all(&path).unwrap();
-        let mut trust = Trust::at(path);
+        let trust = trust_at(path);
         assert!(trust.allow("nc %h %p").is_err());
         assert!(!trust.contains("nc %h %p"));
         let _ = std::fs::remove_dir_all(dir);
@@ -541,8 +682,7 @@ mod tests {
 
     #[test]
     fn the_device_list_stays_out_of_sync_and_backups() {
-        // Sync and the backup blob collect the config dir's top-level *.json and plugin-data/.
-        let path = Trust::device().path.clone();
+        let path = device_trust().path.clone();
         let parent = path.parent().unwrap();
         assert_ne!(parent, crate::storage::config::config_dir_peek());
         assert_eq!(parent.file_name().unwrap(), "local");
@@ -551,7 +691,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn the_stream_is_the_programs_stdin_and_stdout() {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::io::AsyncWriteExt;
         let banner: &[u8] = b"SSH-2.0-test\r\n";
         let mut stream = start("cat", "h", 22, None).unwrap();
         stream.write_all(banner).await.unwrap();
@@ -563,12 +703,39 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn a_command_that_quits_early_says_why_and_is_not_retried() {
-        use tokio::io::AsyncReadExt;
         let mut stream = start("sh -c 'echo no route to bastion >&2'", "h", 22, None).unwrap();
         let mut buf = [0u8; 8];
         let err = stream.read(&mut buf).await.unwrap_err();
-        assert_eq!(err.kind(), io::ErrorKind::Other);
         assert!(!crate::proxy::is_transient_io_kind(err.kind()));
         assert!(err.to_string().contains("no route to bastion"), "{err}");
+        assert_eq!(err.error_code(), Some(ErrorCode::ProxyCommandQuitEarly));
+        assert!(output_of(&err).contains("no route to bastion"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_long_stderr_line_is_cut() {
+        let mut stream = start(
+            "sh -c 'head -c 100000 /dev/zero | tr \"\\0\" x >&2'",
+            "h",
+            22,
+            None,
+        )
+        .unwrap();
+        let mut buf = [0u8; 8];
+        let err = stream.read(&mut buf).await.unwrap_err();
+        let output = output_of(&err);
+        assert!(output.starts_with("xxx"), "{output}");
+        assert!(output.len() <= STDERR_LINE_MAX, "{}", output.len());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_running_program_is_tracked_until_its_stream_goes() {
+        let stream = start("cat", "h", 22, None).unwrap();
+        let id = stream._running.0;
+        assert!(running().contains_key(&id));
+        drop(stream);
+        assert!(!running().contains_key(&id));
     }
 }

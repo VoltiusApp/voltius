@@ -4,6 +4,8 @@ import { Icon } from "@iconify/react";
 import { HostPickerPanel, type HostChoice } from "@/components/shared/HostPickerPanel";
 import { useSftpDir, breadcrumbs } from "@/services/useSftpDir";
 import type { Connection } from "@/types";
+import { proxyCommandPromptOf } from "@/services/proxyCommandTrust";
+import { ProxyCommandApproval } from "@/components/shared/ProxyCommandApproval";
 
 interface Props {
   isDir: boolean;
@@ -32,7 +34,8 @@ function RemoteTree({
   connection, isDir, onBack, onPick,
 }: { connection: Connection; isDir: boolean; onBack: () => void; onPick: (p: string) => void }) {
   const { t } = useTranslation();
-  const { phase, cwd, entries, listing, navigate } = useSftpDir(connection);
+  const { phase, cwd, entries, listing, navigate, reconnect } = useSftpDir(connection);
+  const proxyPrompt = phase.tag === "error" ? proxyCommandPromptOf(phase, reconnect) : undefined;
 
   return (
     <div className="flex flex-col h-full bg-(--t-bg-base)">
@@ -53,8 +56,9 @@ function RemoteTree({
         {phase.tag === "connecting" && (
           <div className="text-xs" style={{ color: "var(--t-text-dim)" }}>{t("snippets.step.remotePicker.connecting")}</div>
         )}
-        {phase.tag === "error" && (
-          <div className="text-xs" style={{ color: "var(--t-danger)" }}>{phase.message}</div>
+        {phase.tag === "error" && (proxyPrompt
+          ? <ProxyCommandApproval prompt={proxyPrompt} />
+          : <div className="text-xs" style={{ color: "var(--t-danger)" }}>{phase.message}</div>
         )}
         {phase.tag !== "connecting" && phase.tag !== "error" && (
           <>

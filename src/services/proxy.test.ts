@@ -208,9 +208,9 @@ describe("proxy commands", () => {
       .toEqual({ kind: "command", command: "ssh -W %h:%p bastion" });
   });
 
-  it("passes the host's user for %r", async () => {
-    expect(await resolveProxy({ id: "c", username: "deploy", proxy: { mode: "direct", command: "tsh proxy ssh %r@%h:%p" } }))
-      .toEqual({ kind: "command", command: "tsh proxy ssh %r@%h:%p", user: "deploy" });
+  it("never sends a user for %r: the backend fills in the one the hop signs in as", async () => {
+    expect(await resolveProxy({ id: "c", proxy: { mode: "direct", command: "tsh proxy ssh %r@%h:%p" } }))
+      .toEqual({ kind: "command", command: "tsh proxy ssh %r@%h:%p" });
   });
 
   it("a host that is not SSH never runs a command and falls back to its mode", async () => {
@@ -218,8 +218,20 @@ describe("proxy commands", () => {
       .toEqual({ kind: "direct" });
   });
 
-  it("refuses a blank command instead of connecting directly", async () => {
-    await expect(resolveProxy({ id: "c", proxy: { mode: "direct", command: " " } })).rejects.toThrow();
+  it("hands a blank command to the backend to refuse instead of connecting directly", async () => {
+    expect(await resolveProxy({ id: "c", proxy: { mode: "direct", command: " " } })).toEqual({ kind: "command", command: "" });
+  });
+
+  it("refuses a host with both its own command and jump hosts, even when the first jump has a proxy", async () => {
+    useConnectionStore.setState({ connections: [conn("bastion", { proxy: { mode: "http", host: "p", port: 3128 } })], teamConnections: {} });
+    const target = conn("target", { proxy: { mode: "direct", command: "nc %h %p" }, jump_hosts: [via("bastion")] });
+    await expect(firstHopProxy(target)).rejects.toMatchObject({ code: "proxy-command-with-jump-hosts" });
+  });
+
+  it("a first jump host's own command dials that jump host", async () => {
+    useConnectionStore.setState({ connections: [conn("bastion", { proxy: { mode: "direct", command: "cloudflared access ssh --hostname %h" } })], teamConnections: {} });
+    const target = conn("target", { jump_hosts: [via("bastion")] });
+    expect(await firstHopProxy(target)).toEqual({ kind: "command", command: "cloudflared access ssh --hostname %h" });
   });
 
   it("the form shows a command as its own mode and stores it beside a direct fallback", () => {

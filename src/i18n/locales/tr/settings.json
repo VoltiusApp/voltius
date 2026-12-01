@@ -1085,6 +1085,13 @@
         "detectedNone": "Algılanan: yok (doğrudan bağlanılıyor)",
         "passwordSaveFailed": "Proxy parolası kaydedilemedi: {{error}}"
       },
+      "proxyCommands": {
+        "title": "İzin verilen proxy komutları",
+        "desc": "Onu kullanan bir sunucu bağlandığında bu cihazda çalışır. Yeniden sorulması için iptal edin.",
+        "revoke": "İptal et",
+        "revokeFailed": "İptal edilemedi: {{error}}",
+        "desktopOnly": "Proxy komutları yalnızca masaüstü uygulamasında çalışır."
+      },
       "persistentSessions": {
         "title": "Kalıcı oturumlar",
         "desc": "Uzak kabuğu tmux içinde çalıştırarak (tmux yoksa screen kullanılır) kabuğunuzu ve çalışan işlemlerinizi bağlantı kesintilerinde canlı tutar. Sunucuda tmux veya screen gerekir. Bağlantı ayarlarındaki Gelişmiş bölümünden her sunucu için ayrı ayarlanabilir. Sunucuda tmux yoksa Voltius, sunucu ayarlarından kendi tmux'unu (root gerekmeden) kurabilir."
