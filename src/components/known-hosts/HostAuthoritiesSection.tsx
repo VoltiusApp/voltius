@@ -7,6 +7,7 @@ import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { Checkbox } from "@/components/shared/Checkbox";
 import { formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "@/components/shared/Panel";
 import { GREYED_CLASS } from "@/components/shared/greyed";
+import { ManagedNote } from "@/components/shared/ManagedNote";
 import { describeError } from "@/services/backendErrors";
 import { whenWritable } from "@/services/previewGuard";
 import { pickWithFileInput } from "@/services/systemDialog";
@@ -14,6 +15,7 @@ import {
   addHostAuthority,
   DEFAULT_AUTHORITY_PORT,
   deleteHostAuthority,
+  displayPatterns,
   importHostAuthorities,
   importHostAuthoritiesText,
   listHostAuthorities,
@@ -118,43 +120,44 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
     setConfirmDelete(null);
   };
 
+  const actions = canEdit && !adding && (
+    <span className={`flex items-center gap-2 ${mobile ? "flex-wrap mb-2" : ""}`}>
+      <ToolbarButton
+        icon="lucide:file-down"
+        iconSize={14}
+        label={t("knownHosts.authorities.import")}
+        disabled={busy || mobile}
+        onClick={whenWritable(() => void runImport(importHostAuthorities))}
+      />
+      <ToolbarButton
+        icon="lucide:file-up"
+        iconSize={14}
+        label={t("knownHosts.authorities.importFile")}
+        disabled={busy}
+        onClick={whenWritable(() => { if (fileRef.current) pickWithFileInput(fileRef.current); })}
+      />
+      <input
+        ref={fileRef}
+        type="file"
+        className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ""; }}
+      />
+      <ToolbarButton
+        icon="lucide:plus"
+        iconSize={14}
+        label={t("knownHosts.authorities.add")}
+        onClick={whenWritable(() => { setNotice(null); setAdding(true); })}
+      />
+    </span>
+  );
+
   return (
     <section className={className} data-host-authorities>
-      <SectionHeader
-        label={t("knownHosts.authorities.title")}
-        count={visible.length}
-        aside={canEdit && !adding && (
-          <span className="flex items-center gap-2">
-            <ToolbarButton
-              icon="lucide:file-down"
-              iconSize={14}
-              label={t("knownHosts.authorities.import")}
-              title={mobile ? t("knownHosts.authorities.importDesktopOnly") : undefined}
-              disabled={busy || mobile}
-              onClick={whenWritable(() => void runImport(importHostAuthorities))}
-            />
-            <ToolbarButton
-              icon="lucide:file-up"
-              iconSize={14}
-              label={t("knownHosts.authorities.importFile")}
-              disabled={busy}
-              onClick={whenWritable(() => { if (fileRef.current) pickWithFileInput(fileRef.current); })}
-            />
-            <input
-              ref={fileRef}
-              type="file"
-              className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ""; }}
-            />
-            <ToolbarButton
-              icon="lucide:plus"
-              iconSize={14}
-              label={t("knownHosts.authorities.add")}
-              onClick={whenWritable(() => { setNotice(null); setAdding(true); })}
-            />
-          </span>
-        )}
-      />
+      <SectionHeader label={t("knownHosts.authorities.title")} count={visible.length} aside={!mobile && actions} />
+      {mobile && actions}
+      {mobile && actions && (
+        <p className="mb-3"><ManagedNote icon="lucide:monitor">{t("knownHosts.authorities.importDesktopOnly")}</ManagedNote></p>
+      )}
       <p className="text-xs text-(--t-text-dim) mb-3">{t("knownHosts.authorities.hint")}</p>
       {notice && <p className="text-xs text-(--t-text-dim) mb-3" role="status">{notice}</p>}
 
@@ -228,7 +231,7 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
               <Icon icon="lucide:shield-check" width={16} className="text-(--t-text-dim) shrink-0" />
               <span className="flex flex-col min-w-0 flex-1">
                 <span className="text-sm font-medium text-(--t-text-primary) truncate font-mono">
-                  {a.patterns}
+                  {displayPatterns(a.patterns)}
                   <span className="text-(--t-text-dim) font-sans font-normal">
                     {" · "}
                     {a.port === 0 ? t("knownHosts.authorities.everyPort") : t("knownHosts.authorities.onPort", { port: a.port })}
@@ -258,7 +261,7 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
       {confirmDelete && (
         <ConfirmModal
           title={t("knownHosts.authorities.confirmDelete.title")}
-          message={t("knownHosts.authorities.confirmDelete.message", { patterns: confirmDelete.patterns })}
+          message={t("knownHosts.authorities.confirmDelete.message", { patterns: displayPatterns(confirmDelete.patterns) })}
           confirmLabel={t("common.action.delete")}
           onConfirm={() => void remove()}
           onCancel={() => setConfirmDelete(null)}

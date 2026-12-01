@@ -65,3 +65,7 @@ export function parseAuthorityPort(text: string): number | null {
   const port = Number(trimmed);
   return port >= 1 && port <= 65535 ? port : null;
 }
+
+export function displayPatterns(patterns: string): string {
+  return patterns.split(",").map((p) => p.trim()).join(", ");
+}
