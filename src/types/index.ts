@@ -109,6 +109,16 @@ export interface EnvVar {
 export type CustomProxyMode = "socks5" | "http" | "https";
 export type ProxyMode = "direct" | "system" | CustomProxyMode;
 
+/** Wake-on-LAN for a host that sleeps. `broadcast` is an IP address (the local network's when unset). */
+export interface WakeOnLanSettings {
+  mac: string;
+  broadcast?: string;
+  port?: number;
+  /** Send the packet before every connect, then wait `wait_secs`. */
+  on_connect?: boolean;
+  wait_secs?: number;
+}
+
 export interface PortKnockSettings {
   enabled: boolean;
   delay_ms?: number;
@@ -174,6 +184,7 @@ export interface Connection {
   web_secure?: boolean;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
+  wake_on_lan?: WakeOnLanSettings;
   notes?: string;
   serial_port?: string;
   serial_baud?: number;
@@ -222,6 +233,7 @@ export interface ConnectionFormData {
   web_secure?: boolean;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
+  wake_on_lan?: WakeOnLanSettings;
   notes?: string;
   serial_port?: string;
   serial_baud?: number;
