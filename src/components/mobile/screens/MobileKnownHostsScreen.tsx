@@ -5,6 +5,7 @@ import MobileFilterBar from "../MobileFilterBar";
 import KnownHostActionsSheet from "../sheets/KnownHostActionsSheet";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { KnownHostBadges } from "@/components/known-hosts/KnownHostBadges";
+import { HostAuthoritiesSection } from "@/components/known-hosts/HostAuthoritiesSection";
 import { useKnownHostStore } from "@/stores/knownHostStore";
 import { fingerprintLabel, truncateFingerprint } from "@/services/knownHosts";
 import type { KnownHost } from "@/types";
@@ -47,6 +48,7 @@ export default function MobileKnownHostsScreen() {
             </span>
           </button>
         ))}
+        <HostAuthoritiesSection className="px-4 pt-6" canEdit filter={(a) => match(a.patterns, a.comment)} />
       </div>
       {sheetHost && <KnownHostActionsSheet host={sheetHost} onClose={() => setSheetHost(null)} />}
     </div>

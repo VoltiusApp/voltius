@@ -1,5 +1,9 @@
+use crate::host_authorities::{self, HostAuthority};
 use crate::recent_ids::RecentIds;
-use crate::storage::config::{config_dir, load_known_hosts, save_known_hosts, KnownHost};
+use crate::storage::config::{
+    config_dir, load_host_authorities, load_known_hosts, save_host_authorities, save_known_hosts,
+    KnownHost,
+};
 use chrono::Utc;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -170,6 +174,8 @@ fn soft_delete(e: &mut KnownHost, now: &str, retired: bool) {
 
 pub struct KnownHostsStore {
     entries: Mutex<Vec<KnownHost>>,
+    /// Certificate authorities trusted to vouch for host keys (`@cert-authority`).
+    authorities: Mutex<Vec<HostAuthority>>,
 }
 
 impl KnownHostsStore {
@@ -178,6 +184,7 @@ impl KnownHostsStore {
     pub fn new() -> Self {
         Self {
             entries: Mutex::new(Vec::new()),
+            authorities: Mutex::new(Vec::new()),
         }
     }
 
@@ -192,6 +199,16 @@ impl KnownHostsStore {
             .collect();
         Self {
             entries: Mutex::new(entries),
+            authorities: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// An in-memory store trusting `authorities`. For tests.
+    #[cfg(test)]
+    pub fn with_authorities(authorities: Vec<HostAuthority>) -> Self {
+        Self {
+            entries: Mutex::new(Vec::new()),
+            authorities: Mutex::new(authorities),
         }
     }
 
@@ -236,9 +253,58 @@ impl KnownHostsStore {
             }
         }
 
+        let authorities = load_host_authorities().unwrap_or_else(|e| {
+            eprintln!("host_authorities: {e}");
+            Vec::new()
+        });
         Arc::new(Self {
             entries: Mutex::new(entries),
+            authorities: Mutex::new(authorities),
         })
+    }
+
+    /// Fingerprints of the authorities trusted to vouch for host:port.
+    pub async fn authorities_for(&self, host: &str, port: u16) -> Vec<String> {
+        self.authorities
+            .lock()
+            .await
+            .iter()
+            .filter(|a| host_authorities::applies_to(a, host, port))
+            .map(|a| a.fingerprint.clone())
+            .collect()
+    }
+
+    pub async fn list_authorities(&self) -> Vec<HostAuthority> {
+        self.authorities.lock().await.clone()
+    }
+
+    /// Adds `authority` unless one with the same key, patterns and port is already trusted.
+    pub async fn add_authority(
+        &self,
+        authority: HostAuthority,
+    ) -> Result<Option<HostAuthority>, String> {
+        let mut all = self.authorities.lock().await;
+        if all.iter().any(|a| {
+            a.fingerprint == authority.fingerprint
+                && a.patterns == authority.patterns
+                && a.port == authority.port
+        }) {
+            return Ok(None);
+        }
+        let mut next = all.clone();
+        next.push(authority.clone());
+        // Written before memory, so a failed save never leaves an authority trusted only until restart.
+        save_host_authorities(&next)?;
+        *all = next;
+        Ok(Some(authority))
+    }
+
+    pub async fn delete_authority(&self, id: &str) -> Result<(), String> {
+        let mut all = self.authorities.lock().await;
+        let next: Vec<HostAuthority> = all.iter().filter(|a| a.id != id).cloned().collect();
+        save_host_authorities(&next)?;
+        *all = next;
+        Ok(())
     }
 
     /// Check whether `fingerprint` matches any stored entry for `host:port`.

@@ -1,4 +1,5 @@
 use crate::error::{AppError, ErrorCode};
+use crate::host_authorities;
 use crate::knock::{self, KnockError, KnockSpec};
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
 use crate::port_forward::{RemoteRoute, RemoteRouteMap};
@@ -189,18 +190,53 @@ impl client::Handler for SshClient {
         &mut self,
         server_key: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
-        // Host certificates are never advertised, so one arriving is unexpected: fail closed.
-        let PublicKeyOrCertificate::PublicKey {
-            key: server_public_key,
-            ..
-        } = server_key
-        else {
-            return Ok(false);
+        // A certificate is only asked for when an authority is trusted for this host (`hop_config`).
+        let (fp, certificate) = match server_key {
+            PublicKeyOrCertificate::PublicKey { key, .. } => {
+                (key.fingerprint(HashAlg::Sha256), None)
+            }
+            PublicKeyOrCertificate::Certificate(cert) => {
+                (cert.public_key().fingerprint(HashAlg::Sha256), Some(cert))
+            }
         };
-        let fp = server_public_key.fingerprint(HashAlg::Sha256);
         if self.netbird_pin.is_some_and(|pin| pin != fp) {
             return Err(HopError::Coded(super::netbird::pin_mismatch(&fp)));
         }
+
+        if let Some(cert) = certificate {
+            let signer = host_authorities::signer_of(cert);
+            if self
+                .known_hosts
+                .authorities_for(&self.host, self.port)
+                .await
+                .contains(&signer)
+            {
+                let authority: Fingerprint = signer
+                    .parse()
+                    .map_err(|_| HopError::HostKey("Invalid authority fingerprint.".into()))?;
+                return host_authorities::verify_host_certificate(
+                    cert,
+                    &self.host,
+                    host_authorities::now_unix(),
+                    &authority,
+                )
+                .map(|()| true)
+                .map_err(|reason| {
+                    HopError::HostKey(format!(
+                        "The host certificate of {}:{} {reason}. It was signed by the trusted \
+                         authority {signer}, so the connection was refused.",
+                        self.host, self.port
+                    ))
+                });
+            }
+            // Signed by an authority not trusted here: judge the key inside it, as OpenSSH does.
+            log::info!(
+                "host certificate for {}:{} signed by untrusted {signer}; checking its key",
+                self.host,
+                self.port
+            );
+        }
+
         let known_before = self
             .known_hosts
             .verify_or_prompt(
@@ -1058,10 +1094,64 @@ pub(crate) async fn connect_first_hop_plain(
     port: u16,
     max_attempts: u32,
 ) -> Result<(client::Handle<SshClient>, Option<String>, CheckLink), HopError> {
-    connect_first_hop_retrying(config, route, host, port, max_attempts, || {
+    let config = hop_config(config, known_hosts, host, port).await;
+    connect_first_hop_retrying(&config, route, host, port, max_attempts, || {
         SshClient::linked(host.into(), port, Arc::clone(known_hosts))
     })
     .await
+}
+
+/// The handshake config for one hop: it asks for a host certificate when an
+/// authority is trusted for host:port, and is `config` itself otherwise.
+pub(crate) async fn hop_config(
+    config: &Arc<client::Config>,
+    known_hosts: &KnownHostsStore,
+    host: &str,
+    port: u16,
+) -> Arc<client::Config> {
+    if known_hosts.authorities_for(host, port).await.is_empty() {
+        return Arc::clone(config);
+    }
+    Arc::new(with_host_certificates(config))
+}
+
+/// Host-key algorithms whose certificate variant this client verifies.
+fn certifiable(algorithm: &russh::keys::ssh_key::Algorithm) -> bool {
+    use russh::keys::ssh_key::Algorithm;
+    matches!(
+        algorithm,
+        Algorithm::Ed25519 | Algorithm::Ecdsa { .. } | Algorithm::Rsa { hash: Some(_) }
+    )
+}
+
+/// `config` asking for host certificates ahead of plain keys.
+fn with_host_certificates(config: &client::Config) -> client::Config {
+    let mut preferred = config.preferred.clone();
+    preferred.host_key_certificates = preferred
+        .key
+        .iter()
+        .filter(|a| certifiable(a))
+        .cloned()
+        .collect::<Vec<_>>()
+        .into();
+    // Every field spelled out, so a field russh adds later is a compile error here, not a silent default.
+    client::Config {
+        client_id: match &config.client_id {
+            russh::SshId::Standard(id) => russh::SshId::Standard(id.clone()),
+            russh::SshId::Raw(id) => russh::SshId::Raw(id.clone()),
+        },
+        limits: config.limits.clone(),
+        window_size: config.window_size,
+        maximum_packet_size: config.maximum_packet_size,
+        channel_buffer_size: config.channel_buffer_size,
+        preferred,
+        inactivity_timeout: config.inactivity_timeout,
+        keepalive_interval: config.keepalive_interval,
+        keepalive_max: config.keepalive_max,
+        anonymous: config.anonymous,
+        gex: config.gex.clone(),
+        nodelay: config.nodelay,
+    }
 }
 
 /// Opens a direct-tcpip channel through `via` and runs `handler`'s handshake over it.
@@ -1072,11 +1162,12 @@ pub(crate) async fn tunnel_hop(
     handler: SshClient,
 ) -> Result<client::Handle<SshClient>, AppError> {
     let (host, port) = (handler.host.clone(), handler.port);
+    let config = hop_config(config, &handler.known_hosts, &host, port).await;
     let channel = via
         .channel_open_direct_tcpip(host.as_str(), port as u32, "127.0.0.1", 0)
         .await
         .map_err(|e| AppError::caused(format!("Failed to open tunnel to {role} {host}"), &e))?;
-    client::connect_stream(Arc::clone(config), channel.into_stream(), handler)
+    client::connect_stream(config, channel.into_stream(), handler)
         .await
         .map_err(|e| e.describe(&format!("SSH handshake with {role} {host} failed")))
 }
@@ -1287,8 +1378,9 @@ pub async fn connect(
         jump_handles.clear();
         let (mut final_handle, (final_routes, final_sshid, final_link, final_news)) =
             if jump_hosts.is_empty() {
+                let hop = hop_config(&config, &known_hosts, host, port).await;
                 let (h, via, slots) = connect_first_hop_retrying(
-                    &config,
+                    &hop,
                     &route,
                     host,
                     port,
@@ -1786,6 +1878,7 @@ pub async fn connect_authenticated(
         client::Config::default().keepalive_max,
         legacy_algorithms,
     ));
+    let config = hop_config(&config, &known_hosts, host, port).await;
     let (mut handle, _via, (sshid, link)) =
         connect_first_hop_retrying(&config, route, host, port, 1, || {
             let c = SshClient::new(host.into(), port, Arc::clone(&known_hosts));

@@ -18,6 +18,7 @@ mod device_files;
 mod docker;
 mod error;
 mod ftp;
+mod host_authorities;
 mod ios_native;
 #[cfg(target_os = "android")]
 mod keychain_android;
@@ -515,6 +516,10 @@ pub fn run() {
             commands::known_hosts::known_host_resolve,
             commands::known_hosts::known_host_cancel,
             commands::known_hosts::known_host_trust,
+            commands::known_hosts::host_authority_list,
+            commands::known_hosts::host_authority_add,
+            commands::known_hosts::host_authority_delete,
+            commands::known_hosts::host_authority_import_openssh,
             commands::local::local_list_shells,
             commands::local::local_connect,
             commands::local::local_ready,

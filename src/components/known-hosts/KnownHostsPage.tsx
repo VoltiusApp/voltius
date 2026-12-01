@@ -17,6 +17,7 @@ import { SectionHeader } from "@/components/shared/SectionHeader";
 import { cardGridProps } from "@/components/shared/cardGrid";
 import { KnownHostCard } from "./KnownHostCard";
 import { KnownHostsToolbar } from "./KnownHostsToolbar";
+import { HostAuthoritiesSection } from "./HostAuthoritiesSection";
 import type { KnownHost, VaultOption } from "@/types";
 import type { SortMode } from "@/components/shared/ToolbarViewControls";
 import { compareStrings } from "@/utils/localeFormat";
@@ -163,6 +164,11 @@ export default function KnownHostsPage() {
               </div>
             </>
           )}
+          <HostAuthoritiesSection
+            className="mt-8"
+            canEdit={canEdit}
+            filter={(a) => match(a.patterns, a.comment)}
+          />
         </div>
       </DragSelectSurface>
 

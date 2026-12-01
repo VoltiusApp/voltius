@@ -571,6 +571,9 @@ fn folders_file() -> PathBuf {
 pub fn known_hosts_file() -> PathBuf {
     config_dir().join("known_hosts.json")
 }
+fn host_authorities_file() -> PathBuf {
+    config_dir().join("host_authorities.json")
+}
 
 // ─── Generic JSON load/save ──────────────────────────────────────────────────
 
@@ -684,6 +687,16 @@ pub fn load_known_hosts() -> Result<Vec<KnownHost>, String> {
 
 pub fn save_known_hosts(entries: &[KnownHost]) -> Result<(), String> {
     save_json(known_hosts_file(), entries)
+}
+
+pub fn load_host_authorities() -> Result<Vec<crate::host_authorities::HostAuthority>, String> {
+    load_json(host_authorities_file())
+}
+
+pub fn save_host_authorities(
+    entries: &[crate::host_authorities::HostAuthority],
+) -> Result<(), String> {
+    save_json(host_authorities_file(), entries)
 }
 
 // ─── Snippets ────────────────────────────────────────────────────────────────

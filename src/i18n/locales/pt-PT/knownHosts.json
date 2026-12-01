@@ -19,6 +19,29 @@
         "message_other": "Isto removerá as impressões digitais confiáveis. A próxima conexão com estes hosts será tratada como nova.",
         "message_many": "Isto removerá as impressões digitais confiáveis. A próxima conexão com estes hosts será tratada como nova."
       }
+    },
+    "authorities": {
+      "title": "Autoridades de certificação",
+      "hint": "Um servidor cujo certificado de anfitrião foi assinado por uma destas autoridades é considerado fidedigno sem perguntar, como @cert-authority no known_hosts do OpenSSH.",
+      "add": "Adicionar",
+      "import": "Importar de ~/.ssh/known_hosts",
+      "empty": "Nenhuma autoridade de certificação fidedigna.",
+      "everyPort": "todas as portas",
+      "onPort": "porta {{port}}",
+      "alreadyTrusted": "Esta autoridade já é fidedigna para estes anfitriões.",
+      "imported": "Importação: {{added}} adicionada(s), {{existing}} já fidedigna(s), {{skipped}} ignorada(s).",
+      "form": {
+        "patterns": "Anfitriões",
+        "port": "Porta",
+        "anyPort": "qualquer",
+        "publicKey": "Chave pública da autoridade",
+        "trust": "Confiar",
+        "invalidPort": "Introduza uma porta de 1 a 65535 ou deixe em branco para todas as portas."
+      },
+      "confirmDelete": {
+        "title": "Deixar de confiar nesta autoridade?",
+        "message": "Os anfitriões que correspondem a {{patterns}} voltam a ser verificados pela impressão digital da chave."
+      }
     }
   }
 }

@@ -21,6 +21,29 @@
         "message_many": "Tím odeberete uložené důvěryhodné otisky. Při dalším připojení budou tyto hosty považovány za nové.",
         "message_other": "Tím odeberete uložené důvěryhodné otisky. Při dalším připojení budou tyto hosty považovány za nové."
       }
+    },
+    "authorities": {
+      "title": "Certifikační autority",
+      "hint": "Serveru, jehož certifikát hostitele podepsala jedna z těchto autorit, se důvěřuje bez dotazu, jako u @cert-authority v known_hosts OpenSSH.",
+      "add": "Přidat",
+      "import": "Importovat z ~/.ssh/known_hosts",
+      "empty": "Žádné důvěryhodné certifikační autority.",
+      "everyPort": "všechny porty",
+      "onPort": "port {{port}}",
+      "alreadyTrusted": "Této autoritě už pro tyto hostitele důvěřujete.",
+      "imported": "Import: přidáno {{added}}, již důvěryhodné {{existing}}, přeskočeno {{skipped}}.",
+      "form": {
+        "patterns": "Hostitelé",
+        "port": "Port",
+        "anyPort": "libovolný",
+        "publicKey": "Veřejný klíč autority",
+        "trust": "Důvěřovat",
+        "invalidPort": "Zadejte port od 1 do 65535, nebo pole nechte prázdné pro všechny porty."
+      },
+      "confirmDelete": {
+        "title": "Přestat důvěřovat této autoritě?",
+        "message": "Hostitelé odpovídající {{patterns}} se znovu ověří podle otisku klíče."
+      }
     }
   }
 }

@@ -1,3 +1,4 @@
+use crate::host_authorities::{self, HostAuthority};
 use crate::known_hosts::{ConflictAction, KnownHostsStore, PendingConflicts};
 use crate::storage::config::KnownHost;
 use serde::Serialize;
@@ -88,4 +89,69 @@ pub async fn known_host_cancel(
 ) -> Result<(), String> {
     pending.cancel(&session_id).await;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn host_authority_list(
+    known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
+) -> Result<Vec<HostAuthority>, String> {
+    Ok(known_hosts.list_authorities().await)
+}
+
+/// Trusts a certificate authority for the hosts `patterns` match. `None` when it was already trusted.
+#[tauri::command]
+pub async fn host_authority_add(
+    known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
+    patterns: String,
+    port: Option<u16>,
+    public_key: String,
+) -> Result<Option<HostAuthority>, String> {
+    let authority = host_authorities::new_authority(&patterns, port.unwrap_or(0), &public_key)?;
+    known_hosts.add_authority(authority).await
+}
+
+#[tauri::command]
+pub async fn host_authority_delete(
+    known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
+    id: String,
+) -> Result<(), String> {
+    known_hosts.delete_authority(&id).await
+}
+
+#[derive(Serialize)]
+pub struct AuthorityImport {
+    pub added: Vec<HostAuthority>,
+    /// Lines already trusted.
+    pub existing: usize,
+    /// Lines that can't be used here (hashed host names, malformed keys).
+    pub skipped: usize,
+}
+
+/// Adds the `@cert-authority` lines of ~/.ssh/known_hosts.
+#[tauri::command]
+pub async fn host_authority_import_openssh(
+    known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
+) -> Result<AuthorityImport, String> {
+    let path = dirs::home_dir()
+        .ok_or("Could not find your home folder.")?
+        .join(".ssh")
+        .join("known_hosts");
+    let text = match tokio::fs::read_to_string(&path).await {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(format!("Could not read {}: {e}", path.display())),
+    };
+    let (found, skipped) = host_authorities::from_known_hosts(&text);
+    let mut outcome = AuthorityImport {
+        added: Vec::new(),
+        existing: 0,
+        skipped,
+    };
+    for authority in found {
+        match known_hosts.add_authority(authority).await? {
+            Some(a) => outcome.added.push(a),
+            None => outcome.existing += 1,
+        }
+    }
+    Ok(outcome)
 }
