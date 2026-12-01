@@ -446,6 +446,10 @@ const storeWrites: [string, () => unknown][] = [
   ["knownHost.removeKnownHost", () => useKnownHostStore.getState().removeKnownHost("kh1")],
   ["knownHost.moveKnownHostVault", () => useKnownHostStore.getState().moveKnownHostVault("kh1", "v2")],
   ["knownHost.copyKnownHostVault", () => useKnownHostStore.getState().copyKnownHostVault("kh1", "v2")],
+  ["hostAuthorities.addHostAuthority", () => addHostAuthority({ patterns: "*.example.com", port: 22, publicKey: "k" })],
+  ["hostAuthorities.deleteHostAuthority", () => deleteHostAuthority("a1")],
+  ["hostAuthorities.importHostAuthorities", () => importHostAuthorities()],
+  ["hostAuthorities.importHostAuthoritiesText", () => importHostAuthoritiesText("@cert-authority * k")],
 ];
 
 const syncApply: [string, () => unknown][] = [
@@ -464,10 +468,6 @@ const syncApply: [string, () => unknown][] = [
   ["vault.applySyncedVaults", () => useVaultStore.getState().applySyncedVaults({ vaults: [] } as never)],
   ["sessionStore.reconnect", () => useSessionStore.getState().reconnect("gone")],
   ["portForwardingTunnels.closePfTunnel", () => closePfTunnel("s1", "tun1")],
-  ["hostAuthorities.addHostAuthority", () => addHostAuthority({ patterns: "*.example.com", port: 22, publicKey: "k" })],
-  ["hostAuthorities.deleteHostAuthority", () => deleteHostAuthority("a1")],
-  ["hostAuthorities.importHostAuthorities", () => importHostAuthorities()],
-  ["hostAuthorities.importHostAuthoritiesText", () => importHostAuthoritiesText("@cert-authority * k")],
 ];
 
 test("store_backstop_throws_on_writes_but_not_on_sync_apply", async () => {
