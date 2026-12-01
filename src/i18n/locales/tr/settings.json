@@ -194,7 +194,7 @@
         ]
       },
       "integrations": {
-        "mobileSub": "Yapay zekâ ajanları için MCP sunucusu",
+        "mobileSub": "Parola yöneticileri, MCP sunucusu",
         "label": "Entegrasyonlar",
         "keywords": [
           "mcp",
@@ -880,6 +880,7 @@
     "integrations": {
       "mcp": {
         "title": "MCP",
+        "desktopOnly": "Yalnızca masaüstü: MCP istemcileri Voltius'a bilgisayarınızdaki yerel bir soket üzerinden bağlanır.",
         "sub": "Yerel MCP istemcilerinin (Claude Code gibi) özel bir soket üzerinden kasanızdaki tüm sunucularda ve bu bilgisayarda komut çalıştırmasına; dosya okumasına, yazmasına ve silmesine; kayıtlı bağlantıları, anahtarları ve kimlikleri oluşturmasına, değiştirmesine veya silmesine; kayıtlı kod parçacıklarınızı bu sunucularda çalıştırmasına; SSH sunucu anahtarlarını yetkilendirmesine; yazdığınız komutları okumasına; dosya aktarımlarınızı görmesine, iptal etmesine veya yeniden denemesine; kayıtlı sunucularınızdan hangilerine erişilebildiğini görmesine; terminal sekmelerinizi ve bölmelerinizi yeniden düzenlemesine; ekibinizin üyeliklerini ve davetlerini yönetmesine; terminal oturumlarınızı ekibinizle paylaşmasına veya kontrollerini devretmesine; bu uygulamadaki tüm ayarları okuyup değiştirmesine ve aboneliğinizi okumasına izin verir. Onay Voltius'ta değil, ilgili istemcide verilir. Varsayılan olarak kapalıdır. Ayrıca eklenti kurabilir, güncelleyebilir ve kaldırabilir; kayıtlı nesnelerinizi dışa veya içe aktarabilir.",
         "running": "Çalışıyor",
         "quickSetup": {
@@ -915,6 +916,42 @@
           "empty": "Kurulu eklentilerin hiçbiri araç sunmuyor.",
           "count_one": "{{count}} araç",
           "count_other": "{{count}} araç"
+        }
+      },
+      "passwordManagers": {
+        "title": "Parola yöneticileri",
+        "hint": "İçe aktarılan girdiler başlangıçta ve sonra her altı saatte bir 1Password ve Bitwarden ile karşılaştırılır, yalnızca CLI kilidi açıkken. Seçiminiz olmadan hiçbir şey alınmaz.",
+        "linked": "Bağlı: {{count}}",
+        "lastChecked": "Denetlendi: {{when}}",
+        "never": "Henüz denetlenmedi",
+        "checkNow": "Şimdi denetle",
+        "unlink": "Bağlantıyı kaldır",
+        "noChanges": "{{manager}} içinde değişiklik yok.",
+        "desktopOnly": "Yalnızca masaüstü: değişiklik denetimleri parola yöneticisinin CLI aracını (op veya bw) çalıştırır ve telefonlarda bu araç yoktur.",
+        "state": {
+          "unlocked": "Kilidi açık",
+          "locked": "Kilitli",
+          "signedOut": "Oturum açılmadı",
+          "missing": "CLI bulunamadı"
+        },
+        "changes": {
+          "title": "Parola yöneticinizdeki değişiklikler",
+          "toast": "Parola yöneticinizde değişen içe aktarılmış girdiler: {{count}}",
+          "review": "İncele",
+          "apply": "Uygula",
+          "later": "Sonra",
+          "applyFailed": "{{count}} girdi uygulanamadı. Listede kalıyorlar.",
+          "removed": "{{manager}} içinden kaldırıldı. Bağlantı kaldırılsın mı? Voltius'taki kopya kalır.",
+          "conflict": "Voltius'ta da değişti",
+          "fields": {
+            "username": "Kullanıcı adı",
+            "password": "Parola",
+            "totp": "TOTP gizli anahtarı",
+            "privateKey": "Özel anahtar",
+            "publicKey": "Ortak anahtar",
+            "host": "Ana bilgisayar",
+            "port": "Bağlantı noktası"
+          }
         }
       }
     },
@@ -1281,6 +1318,9 @@
       },
       "mcpServer": {
         "label": "MCP Sunucusu"
+      },
+      "passwordManagerChanges": {
+        "label": "Parola yöneticilerindeki değişiklikleri bildir"
       }
     },
     "shortcuts": {

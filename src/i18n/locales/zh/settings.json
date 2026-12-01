@@ -142,7 +142,7 @@
       "account":        { "mobileSub": "账户模式、应用锁", "label": "账户",         "keywords": ["个人资料", "登录", "认证"] },
       "sync":           { "mobileSub": "云、本地网络及同步内容", "label": "同步",            "keywords": ["备份", "云", "gist", "同步", "pro", "本地", "网络", "附近", "wifi", "局域网", "配对", "设备", "tailscale", "vpn"] },
       "plugins":        { "mobileSub": "已安装插件和插件目录", "label": "插件",         "keywords": ["扩展", "附加组件", "市场"] },
-      "integrations":   { "mobileSub": "供 AI 代理使用的 MCP 服务器", "label": "集成",         "keywords": ["mcp", "claude", "claude code", "服务器", "socket", "代理"] },
+      "integrations":   { "mobileSub": "密码管理器、MCP 服务器", "label": "集成",         "keywords": ["mcp", "claude", "claude code", "服务器", "socket", "代理"] },
       "terminal":       { "mobileSub": "光标、回滚、粘贴", "label": "终端",        "keywords": ["光标", "回滚", "粘贴", "括号", "复制", "小地图", "缓冲区"] },
       "devices": { "mobileSub": "允许你的设备在此打开文件", "label": "文件共享", "keywords": ["设备", "文件", "sftp", "共享", "文件夹", "访问"] },
       "sftp":           { "mobileSub": "下载、传输、编辑器", "label": "SFTP",            "keywords": ["文件", "传输", "ftp", "文件"] },
@@ -521,6 +521,7 @@
     "integrations": {
       "mcp": {
         "title": "MCP",
+        "desktopOnly": "仅限桌面：MCP 客户端通过你电脑上的本地套接字连接 Voltius。",
         "sub": "允许本地 MCP 客户端（如 Claude Code）在您保险库中的所有主机以及本机上执行命令，读取、写入和删除文件，创建、修改或删除已保存的连接、密钥和身份，在这些主机上运行您保存的代码片段，信任 SSH 主机密钥，读取您输入过的命令，查看、取消或重试您的文件传输，查看已保存主机的可达状态，重新排列您的终端标签页和分屏面板，管理您团队的成员和邀请，与团队共享终端会话或移交其控制权，读取和修改应用的所有设置，以及读取您的订阅信息，以上操作均通过私有 socket 进行。审批在该客户端中进行，而不是在 Voltius 中。默认关闭。它还可以安装、更新和移除插件，并导出或导入你保存的对象。",
         "running": "运行中",
         "quickSetup": {
@@ -556,6 +557,42 @@
           "empty": "没有已安装的插件提供工具。",
           "count_one": "{{count}} 个工具",
           "count_other": "{{count}} 个工具"
+        }
+      },
+      "passwordManagers": {
+        "title": "密码管理器",
+        "hint": "已导入的条目会在启动时及之后每六小时与 1Password 和 Bitwarden 比对，且仅在 CLI 已解锁时进行。未经你选择不会接受任何更改。",
+        "linked": "已关联：{{count}}",
+        "lastChecked": "检查于 {{when}}",
+        "never": "尚未检查",
+        "checkNow": "立即检查",
+        "unlink": "取消关联",
+        "noChanges": "{{manager}} 中没有更改。",
+        "desktopOnly": "仅限桌面：更改检查需要运行密码管理器的命令行工具（op 或 bw），手机上没有这些工具。",
+        "state": {
+          "unlocked": "已解锁",
+          "locked": "已锁定",
+          "signedOut": "未登录",
+          "missing": "未找到 CLI"
+        },
+        "changes": {
+          "title": "密码管理器中的更改",
+          "toast": "密码管理器中有已导入条目发生更改：{{count}}",
+          "review": "查看",
+          "apply": "应用",
+          "later": "稍后",
+          "applyFailed": "有 {{count}} 个条目未能应用，它们仍留在列表中。",
+          "removed": "已从 {{manager}} 中删除。要取消关联吗？Voltius 中的副本会保留。",
+          "conflict": "在 Voltius 中也已更改",
+          "fields": {
+            "username": "用户名",
+            "password": "密码",
+            "totp": "TOTP 密钥",
+            "privateKey": "私钥",
+            "publicKey": "公钥",
+            "host": "主机",
+            "port": "端口"
+          }
         }
       }
     },
@@ -1412,7 +1449,10 @@
       "crossDeviceSessions": { "label": "跨设备会话" },
       "changelogPopup": { "label": "更新后显示新内容" },
       "pluginInstallReview": { "label": "安装插件前先审查权限" },
-      "mcpServer": { "label": "MCP 服务器" }
+      "mcpServer": { "label": "MCP 服务器" },
+      "passwordManagerChanges": {
+        "label": "提示密码管理器中的更改"
+      }
     },
     "shortcuts": {
       "searchPlaceholder": "搜索快捷键…",

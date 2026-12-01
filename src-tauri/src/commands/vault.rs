@@ -174,6 +174,7 @@ pub fn account_profile_swap(
     let parked = data_dir.join(PARKED_DIR);
     // Locked first: a later save would recreate secrets.enc under the outgoing key.
     state.lock();
+    crate::password_managers::bitwarden::forget_session(&app);
     if let Some(lock) = app.try_state::<AppLock>() {
         let _ = lock.set(None);
     }

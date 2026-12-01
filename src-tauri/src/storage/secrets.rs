@@ -361,8 +361,9 @@ pub fn secrets_exists(app: AppHandle) -> bool {
 }
 
 #[tauri::command]
-pub fn secrets_lock(state: tauri::State<SecretsStore>) {
+pub fn secrets_lock(app: AppHandle, state: tauri::State<SecretsStore>) {
     state.lock();
+    crate::password_managers::bitwarden::forget_session(&app);
 }
 
 /// Re-encrypt the secrets store with a new key (used for account migration).

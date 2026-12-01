@@ -13,7 +13,9 @@ import { contributionsByPlugin, onContributionsChanged } from "@/mcp/contributio
 import { useMcpContributionStore, setPluginExposed } from "@/stores/mcpContributionStore";
 import { getLoadedPlugins } from "@/plugins/runtime";
 import { useCopyText } from "@/hooks/useCopyText";
+import { PasswordManagerSettings } from "@/components/password-managers/PasswordManagerSettings";
 import { useSettingState } from "@/components/settings/registry/useSettingState";
+import { isMobileShell } from "@/utils/platform";
 
 /** The installed plugin's manifest name, falling back to its id: a contribution
  *  can outlive the plugin's load, and only the id is always available. */
@@ -96,12 +98,14 @@ export default function IntegrationsSection() {
   const [manualOpen, setManualOpen] = useState(false);
   const [contributions, setContributions] = useState(() => [...contributionsByPlugin().entries()]);
   const exposed = useMcpContributionStore((s) => s.exposed);
+  const desktop = !isMobileShell();
 
   useEffect(() => onContributionsChanged(() => setContributions([...contributionsByPlugin().entries()])), []);
 
   const clientOptions = MCP_CLIENT_IDS.map((id) => ({ value: id, label: t(CLIENT_LABEL_KEYS[id]) }));
 
   useEffect(() => {
+    if (!desktop) return;
     let cancelled = false;
     const read = () => {
       getMcpStatus()
@@ -118,14 +122,18 @@ export default function IntegrationsSection() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [mcpServer]);
+  }, [mcpServer, desktop]);
+
+  const desktopOnlyNote = !desktop && <p className="mb-2 text-xs text-(--t-text-dim)">{t("settings.integrations.mcp.desktopOnly")}</p>;
 
   return (
     <div className="p-6 space-y-6">
+      <PasswordManagerSettings />
       <div>
         <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
           {t("settings.integrations.mcp.title")}
         </h3>
+        {desktopOnlyNote}
         <div className={SETTINGS_SURFACE}>
           <div className="group flex items-start justify-between px-4 py-3 gap-4">
             <div className="min-w-0">
@@ -147,7 +155,7 @@ export default function IntegrationsSection() {
                   <DirtyDot />
                 </>
               )}
-              <RowControl managed={mcpManaged}><Toggle checked={mcpServer} onChange={setMcpServer} /></RowControl>
+              <RowControl managed={mcpManaged}><Toggle checked={mcpServer} onChange={setMcpServer} disabled={!desktop} /></RowControl>
             </div>
           </div>
           {status && (
@@ -228,6 +236,7 @@ export default function IntegrationsSection() {
           {t("settings.integrations.mcp.plugins.title")}
         </h3>
         <p className="text-xs mb-3 text-(--t-text-dim)">{t("settings.integrations.mcp.plugins.sub")}</p>
+        {desktopOnlyNote}
         <div className={SETTINGS_SURFACE}>
           {contributions.length === 0 ? (
             <p className="px-4 py-3 text-xs text-(--t-text-dim)">
@@ -254,6 +263,7 @@ export default function IntegrationsSection() {
                   <Toggle
                     checked={exposed[pluginId] ?? true}
                     onChange={(v) => setPluginExposed(pluginId, v)}
+                    disabled={!desktop}
                   />
                 </label>
               </div>

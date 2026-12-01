@@ -192,7 +192,7 @@
         ]
       },
       "integrations": {
-        "mobileSub": "MCP server pro AI agenty",
+        "mobileSub": "Správci hesel, MCP server",
         "label": "Integrace",
         "keywords": [
           "mcp",
@@ -664,6 +664,7 @@
     "integrations": {
       "mcp": {
         "title": "MCP",
+        "desktopOnly": "Jen na počítači: klienti MCP se k Voltiusu připojují přes místní soket na vašem počítači.",
         "sub": "Umožní lokálním MCP klientům (například Claude Code) přes soukromý socket spouštět příkazy, číst, zapisovat a mazat soubory na všech hostech ve vašem trezoru i na tomto počítači, vytvářet, měnit nebo mazat uložená připojení, klíče a identity, spouštět vaše uložené úryvky na těchto hostech, schvalovat klíče SSH hostů, číst příkazy, které jste napsali, zobrazovat, rušit nebo opakovat vaše přenosy souborů, zjišťovat, které z uložených hostů jsou dostupné, přeskupovat karty terminálu a rozdělené panely, spravovat členství a pozvánky vašeho týmu, sdílet terminálové relace s týmem nebo předávat jejich ovládání, číst a měnit všechna nastavení této aplikace a číst vaše předplatné. Schválení probíhá v daném klientovi, ne ve Voltius. Ve výchozím stavu vypnuto. Může také instalovat, aktualizovat a odebírat pluginy a exportovat či importovat vaše uložené objekty.",
         "running": "Běží",
         "quickSetup": {
@@ -701,6 +702,42 @@
           "count_few": "{{count}} nástroje",
           "count_many": "{{count}} nástroje",
           "count_other": "{{count}} nástrojů"
+        }
+      },
+      "passwordManagers": {
+        "title": "Správci hesel",
+        "hint": "Importované záznamy se porovnávají s 1Password a Bitwarden při spuštění a pak každých šest hodin, jen když je CLI odemčené. Bez vaší volby se nic nepřevezme.",
+        "linked": "Propojeno: {{count}}",
+        "lastChecked": "Zkontrolováno {{when}}",
+        "never": "Zatím nezkontrolováno",
+        "checkNow": "Zkontrolovat teď",
+        "unlink": "Zrušit propojení",
+        "noChanges": "V {{manager}} nejsou žádné změny.",
+        "desktopOnly": "Jen na počítači: kontroly změn spouštějí rozhraní příkazového řádku správce hesel (op nebo bw), které telefony nemají.",
+        "state": {
+          "unlocked": "Odemčeno",
+          "locked": "Zamčeno",
+          "signedOut": "Nepřihlášeno",
+          "missing": "CLI nenalezeno"
+        },
+        "changes": {
+          "title": "Změny ve vašem správci hesel",
+          "toast": "Změněné importované záznamy ve správci hesel: {{count}}",
+          "review": "Zobrazit",
+          "apply": "Použít",
+          "later": "Později",
+          "applyFailed": "Nepodařilo se převzít položky: {{count}}. Zůstávají v seznamu.",
+          "removed": "Odstraněno z {{manager}}. Zrušit propojení? Kopie ve Voltiusu zůstane.",
+          "conflict": "Změněno i ve Voltiusu",
+          "fields": {
+            "username": "Uživatelské jméno",
+            "password": "Heslo",
+            "totp": "Tajný klíč TOTP",
+            "privateKey": "Soukromý klíč",
+            "publicKey": "Veřejný klíč",
+            "host": "Hostitel",
+            "port": "Port"
+          }
         }
       }
     },
@@ -1678,6 +1715,9 @@
       },
       "mcpServer": {
         "label": "MCP server"
+      },
+      "passwordManagerChanges": {
+        "label": "Hlásit změny ve správcích hesel"
       }
     },
     "shortcuts": {
