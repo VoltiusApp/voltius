@@ -263,6 +263,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn closing_cancels_an_open_prompt() {
+        let pending = Arc::new(PendingPrompts::new());
+        let (ask, _) = ask(&pending);
+        let close = {
+            let pending = Arc::clone(&pending);
+            async move {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                pending.cancel("s1").await;
+            }
+        };
+        let started = std::time::Instant::now();
+        let (got, ()) = tokio::join!(ask.ask("", "", vec![item("Code:")]), close);
+        assert_eq!(got.unwrap_err().code(), Some(ErrorCode::SshPromptCancelled));
+        assert!(started.elapsed() < Duration::from_secs(1));
+    }
+
+    #[tokio::test]
     async fn open_is_true_only_while_waiting() {
         let pending = Arc::new(PendingPrompts::new());
         let (ask, _) = ask(&pending);

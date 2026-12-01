@@ -4,7 +4,7 @@ use crate::knock::{self, KnockError, KnockSpec};
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
 use crate::port_forward::{RemoteRoute, RemoteRouteMap};
 use crate::proxy::{self, ProxyError, ProxySpec};
-use crate::ssh::auth_prompt::{AuthAsk, PromptItem, PromptKindTag};
+use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
 use russh::client::{self, AuthResult, KeyboardInteractiveAuthResponse, Prompt};
 use russh::keys::ssh_key::{Fingerprint, HashAlg};
 use russh::keys::{PrivateKeyWithHashAlg, PublicKeyOrCertificate};
@@ -1322,6 +1322,7 @@ pub(crate) async fn chain_jumps(
     config: &Arc<client::Config>,
     known_hosts: &Arc<KnownHostsStore>,
     sink: CheckSink<'_>,
+    ask: Option<&AuthAsk>,
     mut reached: impl FnMut(String),
 ) -> Result<
     (
@@ -1333,8 +1334,10 @@ pub(crate) async fn chain_jumps(
     let mut current = first;
     let mut passed = Vec::new();
     for (i, jump) in jumps.iter().enumerate() {
+        // `jumps` starts at the second jump host: the first one is index 0.
+        let hop_ask = ask.map(|a| a.for_hop(jump.hop(i + 1)));
         let next = jump
-            .reach_through(&current, config, known_hosts, sink)
+            .reach_through(&current, config, known_hosts, sink, hop_ask.as_ref())
             .await?;
         passed.push(Arc::new(std::mem::replace(&mut current, next)));
         reached(format!("{}:{} (jump {})", jump.host, jump.port, i + 2));
@@ -1343,6 +1346,15 @@ pub(crate) async fn chain_jumps(
 }
 
 impl JumpHostConnect {
+    /// This jump host as the machine asking, `index` counted from the first jump host.
+    pub(crate) fn hop(&self, index: usize) -> Hop {
+        Hop {
+            host: self.host.clone(),
+            port: self.port,
+            jump_index: Some(index),
+        }
+    }
+
     pub(crate) async fn connect_first(
         &self,
         config: &Arc<client::Config>,
@@ -1373,6 +1385,7 @@ impl JumpHostConnect {
         handle: &mut client::Handle<SshClient>,
         link: CheckLink,
         sink: CheckSink<'_>,
+        ask: Option<&AuthAsk>,
     ) -> Result<(), String> {
         authenticate_handle(
             handle,
@@ -1382,7 +1395,7 @@ impl JumpHostConnect {
             self.passphrase.as_deref(),
             link,
             sink,
-            None,
+            ask,
         )
         .await
         .map_err(|e| format!("Jump host {} auth failed: {e}", self.host))
@@ -1394,13 +1407,14 @@ impl JumpHostConnect {
         config: &Arc<client::Config>,
         known_hosts: &Arc<KnownHostsStore>,
         sink: CheckSink<'_>,
+        ask: Option<&AuthAsk>,
     ) -> Result<client::Handle<SshClient>, AppError> {
         let (handler, link) =
             SshClient::linked(self.host.clone(), self.port, Arc::clone(known_hosts));
         let mut handle = tunnel_hop(via, config, "jump host", handler)
             .await
             .map_err(|e| self.failed(e))?;
-        self.authenticate(&mut handle, link, sink).await?;
+        self.authenticate(&mut handle, link, sink, ask).await?;
         Ok(handle)
     }
 }
@@ -1415,6 +1429,7 @@ async fn authenticate_terminal(
     netbird_token: Option<&str>,
     link: CheckLink,
     sink: CheckSink<'_>,
+    ask: Option<&AuthAsk>,
 ) -> Result<(), AppError> {
     let jwt = sshid
         .lock()
@@ -1433,7 +1448,7 @@ async fn authenticate_terminal(
                 passphrase,
                 link,
                 sink,
-                None,
+                ask,
             )
             .await
         }
@@ -1573,6 +1588,7 @@ pub async fn connect(
     target: &DialTarget,
     known_hosts: Arc<KnownHostsStore>,
     pending_conflicts: Arc<PendingConflicts>,
+    pending_prompts: Arc<PendingPrompts>,
     keepalive_interval_secs: u64,
     keepalive_max: usize,
     on_verification: Option<tauri::ipc::Channel<TailscaleAuth>>,
@@ -1610,6 +1626,17 @@ pub async fn connect(
     let mut jump_handles: Vec<Arc<client::Handle<SshClient>>> = Vec::new();
 
     let sink = on_verification.as_ref();
+    let asker = AuthAsk::via_app(
+        app.clone(),
+        "ssh-auth-prompt",
+        session_id.clone(),
+        Hop {
+            host: host.to_owned(),
+            port,
+            jump_index: None,
+        },
+        pending_prompts,
+    );
     let netbird_pin = netbird
         .as_ref()
         .map(|login| super::netbird::pin(&login.settings))
@@ -1679,13 +1706,17 @@ pub async fn connect(
                     SshStep::TcpConnected,
                     hop_detail(&first.host, first.port, " (jump 1)", via.as_deref()),
                 );
-                first.authenticate(&mut current_handle, link, sink).await?;
+                let first_ask = asker.for_hop(first.hop(0));
+                first
+                    .authenticate(&mut current_handle, link, sink, Some(&first_ask))
+                    .await?;
                 let (current_handle, passed) = chain_jumps(
                     current_handle,
                     &jump_hosts[1..],
                     &config,
                     &known_hosts,
                     sink,
+                    Some(&asker),
                     |detail| emit_step(&app, &session_id, SshStep::TcpConnected, detail),
                 )
                 .await?;
@@ -1726,6 +1757,7 @@ pub async fn connect(
             netbird_token.as_deref().map(String::as_str),
             final_link,
             sink,
+            Some(&asker),
         )
         .await;
         let sign_in = match (&auth, &netbird) {
@@ -3201,6 +3233,7 @@ mod tests {
                         token,
                         link,
                         None,
+                        None,
                     )
                     .await
                 }
@@ -3238,6 +3271,7 @@ mod tests {
             None,
             None,
             link,
+            None,
             None,
         )
         .await
@@ -3635,7 +3669,7 @@ mod tests {
             .connect_first(&config, &HopRoute::default(), &known_hosts, 1)
             .await
             .unwrap();
-        jump.authenticate(&mut via, link, None).await.unwrap();
+        jump.authenticate(&mut via, link, None, None).await.unwrap();
 
         let target = SshClient::new("127.0.0.1".into(), target_port, Arc::clone(&known_hosts));
         let err = super::tunnel_hop(&via, &config, "final host", target)

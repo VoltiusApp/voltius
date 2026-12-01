@@ -1,3 +1,4 @@
+pub mod auth_prompt;
 pub mod cli_state;
 pub mod clipboard;
 pub mod connections;

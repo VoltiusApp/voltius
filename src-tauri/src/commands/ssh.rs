@@ -4,6 +4,7 @@ use crate::knock::KnockSpec;
 use crate::known_hosts::{KnownHostsStore, PendingConflicts};
 use crate::port_forward::PortForwardManager;
 use crate::proxy::ProxySpec;
+use crate::ssh::auth_prompt::PendingPrompts;
 use crate::ssh::{
     channel_io::{open_exec_session, ContainerTarget},
     client::{self, HopRoute, JumpHostConnect},
@@ -22,6 +23,7 @@ pub async fn ssh_connect(
     pf: tauri::State<'_, PortForwardManager>,
     known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
     pending_conflicts: tauri::State<'_, Arc<PendingConflicts>>,
+    pending_prompts: tauri::State<'_, Arc<PendingPrompts>>,
     session_id: String,
     host: String,
     port: u16,
@@ -132,6 +134,7 @@ pub async fn ssh_connect(
                     &target,
                     Arc::clone(&*known_hosts),
                     Arc::clone(&*pending_conflicts),
+                    Arc::clone(&*pending_prompts),
                     keepalive_interval_secs.unwrap_or(3),
                     keepalive_max.unwrap_or(3),
                     on_verification.map(|id| id.channel_on(webview)),
