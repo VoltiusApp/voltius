@@ -1419,7 +1419,7 @@
         "title": "Ligações ssh://",
         "toggle": "Abrir ligações ssh:// com o Voltius",
         "desc": "Ligações como ssh://user@host:22 abrem a ligação rápida já preenchida; continua a ser você a carregar em Ligar. Desativar remove o Voltius como aplicação para a sua conta de utilizador.",
-        "overridden": "O Windows envia ligações ssh:// para outra aplicação escolhida em Definições › Aplicações › Aplicações predefinidas. Escolha lá o Voltius para o usar."
+        "overridden": "O Windows envia ligações ssh:// para outra aplicação que escolheu em Definições › Aplicações › Aplicações predefinidas. Reponha essa escolha para que o Voltius as abra."
       },
       "connectivityTitle": "Conectividade",
       "reachability": {

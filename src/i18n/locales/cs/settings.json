@@ -1428,7 +1428,7 @@
         "title": "Odkazy ssh://",
         "toggle": "Otevírat odkazy ssh:// ve Voltiu",
         "desc": "Odkazy jako ssh://user@host:22 otevřou vyplněné rychlé připojení; připojení stále potvrzujete sami. Vypnutím přestane být Voltius obslužnou aplikací pro váš uživatelský účet.",
-        "overridden": "Windows posílá odkazy ssh:// jiné aplikaci zvolené v Nastavení › Aplikace › Výchozí aplikace. Chcete-li Voltius, vyberte ho tam."
+        "overridden": "Windows posílá odkazy ssh:// jiné aplikaci, kterou jste vybrali v Nastavení › Aplikace › Výchozí aplikace. Aby je otevíral Voltius, tuto volbu tam zrušte."
       },
       "connectivityTitle": "Konektivita",
       "reachability": {

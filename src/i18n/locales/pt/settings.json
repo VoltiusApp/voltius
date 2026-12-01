@@ -1197,7 +1197,7 @@
         "title": "Links ssh://",
         "toggle": "Abrir links ssh:// com o Voltius",
         "desc": "Links como ssh://user@host:22 abrem a conexão rápida já preenchida; você ainda clica em Conectar. Desativar remove o Voltius como manipulador da sua conta de usuário.",
-        "overridden": "O Windows envia links ssh:// para outro app escolhido em Configurações › Aplicativos › Aplicativos padrão. Escolha o Voltius lá para usá-lo."
+        "overridden": "O Windows envia links ssh:// para outro app que você escolheu em Configurações › Aplicativos › Aplicativos padrão. Redefina essa escolha lá para que o Voltius os abra."
       },
       "connectivityTitle": "Conectividade",
       "reachability": {

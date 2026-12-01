@@ -22,8 +22,7 @@ export function useLauncherShortcuts(): void {
   const connections = useAllConnections();
   const loading = useConnectionStore((s) => s.loading);
   const openHost = useOpenHost();
-  // Fresh closures every render; read through refs so the pending effect (and its grace
-  // timer) only re-runs when the request, the lock or the hosts change.
+  // Fresh closures every render, read through refs by the shortcut-tap callbacks below.
   const openRef = useRef(openHost);
   openRef.current = openHost;
   const tRef = useRef(t);

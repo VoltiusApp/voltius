@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 /// The event a warm `ssh://` link reaches the frontend with.
+#[cfg(desktop)]
 pub const SSH_LINK_EVENT: &str = "ssh-link";
 const MAX_LINK_LEN: usize = 1024;
 
@@ -130,6 +131,8 @@ mod handler {
             if previous.as_deref() == Some(ours.as_str()) {
                 return Ok(());
             }
+            // An older Voltius (another folder, a portable copy) is nothing to give back to.
+            let previous = previous.filter(|p| !p.to_ascii_lowercase().contains("voltius"));
             let key = CURRENT_USER.create(KEY).map_err(err)?;
             key.set_string("", "URL:SSH Protocol").map_err(err)?;
             key.set_string("URL Protocol", "").map_err(err)?;
@@ -301,7 +304,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 }
 
 fn hex_decode(text: &str) -> Result<Vec<u8>, ()> {
-    if !text.len().is_multiple_of(2) {
+    if !text.is_ascii() || !text.len().is_multiple_of(2) {
         return Err(());
     }
     (0..text.len())
@@ -358,9 +361,13 @@ fn file_stem(name: &str) -> String {
     if stem.is_empty() {
         return "Voltius host".into();
     }
-    let base = stem.split('.').next().unwrap_or_default();
-    if WINDOWS_DEVICES.iter().any(|d| d.eq_ignore_ascii_case(base)) {
-        stem.push('_');
+    // Windows reads the device name from the part before the first dot.
+    let base_len = stem.find('.').unwrap_or(stem.len());
+    if WINDOWS_DEVICES
+        .iter()
+        .any(|d| d.eq_ignore_ascii_case(&stem[..base_len]))
+    {
+        stem.insert(base_len, '_');
     }
     stem
 }
@@ -380,7 +387,8 @@ fn shortcut_file(stem: &str, link: &str, exe: &Path) -> (String, String) {
             format!("[InternetShortcut]\r\nURL={link}\r\n{icon}"),
         )
     } else if cfg!(target_os = "macos") {
-        // The link is ASCII from a fixed alphabet: nothing in it needs XML escaping.
+        // The link's only XML-special character is the `&` between its parameters.
+        let link = link.replace('&', "&amp;");
         (
             format!("{stem}.webloc"),
             format!(
@@ -509,6 +517,10 @@ mod tests {
         assert!(!proof_matches(&key, "host-2", &good), "bound to its host");
         assert!(!proof_matches(&key, "host-1", ""));
         assert!(!proof_matches(&key, "host-1", "zz"));
+        assert!(
+            !proof_matches(&key, "host-1", "ää"),
+            "non-ASCII never panics"
+        );
         let other_device: [u8; 32] = rand::random();
         assert!(!proof_matches(&other_device, "host-1", &good));
         let _ = std::fs::remove_dir_all(dir);
@@ -529,8 +541,18 @@ mod tests {
         assert_eq!(file_stem("a\nb"), "a b");
         assert_eq!(file_stem(&"x".repeat(80)).len(), 60);
         assert_eq!(file_stem("con"), "con_");
-        assert_eq!(file_stem("NUL.local"), "NUL.local_");
+        assert_eq!(file_stem("NUL.local"), "NUL_.local");
         assert_eq!(file_stem("console"), "console");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_webloc_is_valid_xml() {
+        let (_, body) = shortcut_file("NAS", "voltius://connect?host=a&k=b", Path::new("/x"));
+        assert!(
+            body.contains("<string>voltius://connect?host=a&amp;k=b</string>"),
+            "{body}"
+        );
     }
 
     #[test]
