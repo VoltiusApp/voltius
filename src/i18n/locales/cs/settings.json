@@ -1712,6 +1712,10 @@
           "label": "Nová karta",
           "desc": "Přejít na zobrazení hostů"
         },
+        "openLocalTerminal": {
+          "label": "Otevřít místní terminál",
+          "desc": "Otevře preferovaný shell na nové kartě"
+        },
         "duplicateSession": {
           "label": "Duplikovat relaci",
           "desc": "Otevřít druhý terminál na stejném hostu"

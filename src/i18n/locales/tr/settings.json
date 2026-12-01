@@ -1313,6 +1313,10 @@
           "label": "Yeni Sekme",
           "desc": "Sunucular görünümüne git"
         },
+        "openLocalTerminal": {
+          "label": "Yerel terminal aç",
+          "desc": "Tercih edilen kabuğu yeni bir sekmede açar"
+        },
         "duplicateSession": {
           "label": "Oturumu Çoğalt",
           "desc": "Aynı sunucuda ikinci bir terminal aç"

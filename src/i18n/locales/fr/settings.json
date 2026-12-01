@@ -1476,6 +1476,10 @@
           "label": "Nouvel onglet",
           "desc": "Aller à la vue des hôtes"
         },
+        "openLocalTerminal": {
+          "label": "Ouvrir un terminal local",
+          "desc": "Ouvre le shell préféré dans un nouvel onglet"
+        },
         "duplicateSession": {
           "label": "Dupliquer la session",
           "desc": "Ouvrir un second terminal sur le même hôte"
