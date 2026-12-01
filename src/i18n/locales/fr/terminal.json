@@ -322,7 +322,11 @@
         "abort": "Abandonner",
         "stored": "Enregistrée",
         "received": "Reçue",
-        "description": "L'empreinte de <host>{{address}}</host> a changé."
+        "description": "L'empreinte de <host>{{address}}</host> a changé.",
+        "unknownTitle": "CLÉ D'HÔTE NON VÉRIFIÉE",
+        "unknownDescription": "<host>{{address}}</host> a présenté une clé que cet appareil ne connaît pas.",
+        "certificateExpected": "Une autorité de certification approuvée couvre cet hôte, mais il n'a présenté aucun certificat valide de cette autorité. N'approuvez cette clé que si vous avez vérifié son empreinte par un autre moyen.",
+        "trust": "Approuver cette clé"
       },
       "passphrasePrompt": {
         "title": "PHRASE DE PASSE DE CLÉ REQUISE",

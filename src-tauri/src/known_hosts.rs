@@ -1,6 +1,11 @@
+use crate::host_authorities::{self, HostAuthority};
 use crate::recent_ids::RecentIds;
-use crate::storage::config::{config_dir, load_known_hosts, save_known_hosts, KnownHost};
+use crate::storage::config::{
+    config_dir, load_host_authorities, load_known_hosts, save_host_authorities, save_known_hosts,
+    KnownHost,
+};
 use chrono::Utc;
+use russh::keys::ssh_key::Fingerprint;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -80,6 +85,8 @@ pub struct HostKeyConflictEvent {
     pub port: u16,
     pub stored_entries: Vec<KnownHost>,
     pub new_fingerprint: String,
+    /// A certificate authority covers this host, but it showed no valid certificate from it.
+    pub certificate_expected: bool,
 }
 
 pub struct ConflictPrompt {
@@ -170,6 +177,8 @@ fn soft_delete(e: &mut KnownHost, now: &str, retired: bool) {
 
 pub struct KnownHostsStore {
     entries: Mutex<Vec<KnownHost>>,
+    /// Certificate authorities trusted to vouch for host keys (`@cert-authority`).
+    authorities: Mutex<Vec<HostAuthority>>,
 }
 
 impl KnownHostsStore {
@@ -178,6 +187,7 @@ impl KnownHostsStore {
     pub fn new() -> Self {
         Self {
             entries: Mutex::new(Vec::new()),
+            authorities: Mutex::new(Vec::new()),
         }
     }
 
@@ -192,6 +202,16 @@ impl KnownHostsStore {
             .collect();
         Self {
             entries: Mutex::new(entries),
+            authorities: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// An in-memory store trusting `authorities`. For tests.
+    #[cfg(test)]
+    pub fn with_authorities(authorities: Vec<HostAuthority>) -> Self {
+        Self {
+            entries: Mutex::new(Vec::new()),
+            authorities: Mutex::new(authorities),
         }
     }
 
@@ -236,9 +256,58 @@ impl KnownHostsStore {
             }
         }
 
+        let authorities = load_host_authorities().unwrap_or_else(|e| {
+            eprintln!("host_authorities: {e}");
+            Vec::new()
+        });
         Arc::new(Self {
             entries: Mutex::new(entries),
+            authorities: Mutex::new(authorities),
         })
+    }
+
+    /// Fingerprints of the authorities trusted to vouch for host:port.
+    pub async fn authorities_for(&self, host: &str, port: u16) -> Vec<Fingerprint> {
+        self.authorities
+            .lock()
+            .await
+            .iter()
+            .filter(|a| host_authorities::applies_to(a, host, port))
+            .filter_map(|a| a.fingerprint.parse().ok())
+            .collect()
+    }
+
+    pub async fn list_authorities(&self) -> Vec<HostAuthority> {
+        self.authorities.lock().await.clone()
+    }
+
+    /// Adds `authority` unless one with the same key, patterns and port is already trusted.
+    pub async fn add_authority(
+        &self,
+        authority: HostAuthority,
+    ) -> Result<Option<HostAuthority>, String> {
+        let mut all = self.authorities.lock().await;
+        if all.iter().any(|a| {
+            a.fingerprint == authority.fingerprint
+                && a.patterns == authority.patterns
+                && a.port == authority.port
+        }) {
+            return Ok(None);
+        }
+        let mut next = all.clone();
+        next.push(authority.clone());
+        // Written before memory, so a failed save never leaves an authority trusted only until restart.
+        save_host_authorities(&next)?;
+        *all = next;
+        Ok(Some(authority))
+    }
+
+    pub async fn delete_authority(&self, id: &str) -> Result<(), String> {
+        let mut all = self.authorities.lock().await;
+        let next: Vec<HostAuthority> = all.iter().filter(|a| a.id != id).cloned().collect();
+        save_host_authorities(&next)?;
+        *all = next;
+        Ok(())
     }
 
     /// Check whether `fingerprint` matches any stored entry for `host:port`.
@@ -258,47 +327,55 @@ impl KnownHostsStore {
         }
     }
 
-    /// Ok when `fingerprint` is trusted for host:port; a first sight is pinned silently.
-    /// `Ok(true)` only when it was already trusted before this call.
+    /// Ok when `fingerprint` is trusted for host:port; a first sight is pinned silently unless
+    /// `certificate_expected`, when the user is asked. `Ok(true)` only when it was trusted before.
     pub async fn verify_or_prompt(
         &self,
         host: &str,
         port: u16,
         fingerprint: String,
         prompt: Option<&ConflictPrompt>,
+        certificate_expected: bool,
     ) -> Result<bool, String> {
-        match self.check(host, port, &fingerprint).await {
-            HostKeyStatus::Known => Ok(true),
-            HostKeyStatus::Unknown => {
+        let stored = match self.check(host, port, &fingerprint).await {
+            HostKeyStatus::Known => return Ok(true),
+            HostKeyStatus::Unknown if !certificate_expected => {
+                self.add_new(host, port, fingerprint, "personal").await;
+                return Ok(false);
+            }
+            HostKeyStatus::Unknown => Vec::new(),
+            HostKeyStatus::Changed { stored } => stored,
+        };
+        let Some(prompt) = prompt else {
+            if stored.is_empty() {
+                return Err(format!(
+                    "{host}:{port} is covered by a certificate authority but presented no valid \
+                     certificate from it."
+                ));
+            }
+            return Err(changed_warning(host, port, &stored, &fingerprint));
+        };
+        let Some(rx) = prompt.pending.wait(&prompt.session_id).await else {
+            return Err(ABORTED_BY_USER.into());
+        };
+        (prompt.emit)(HostKeyConflictEvent {
+            session_id: prompt.session_id.clone(),
+            host: host.to_string(),
+            port,
+            stored_entries: stored,
+            new_fingerprint: fingerprint.clone(),
+            certificate_expected,
+        });
+        match rx.await {
+            Ok(ConflictAction::AddNew) => {
                 self.add_new(host, port, fingerprint, "personal").await;
                 Ok(false)
             }
-            HostKeyStatus::Changed { stored } => {
-                let Some(prompt) = prompt else {
-                    return Err(changed_warning(host, port, &stored, &fingerprint));
-                };
-                let Some(rx) = prompt.pending.wait(&prompt.session_id).await else {
-                    return Err(ABORTED_BY_USER.into());
-                };
-                (prompt.emit)(HostKeyConflictEvent {
-                    session_id: prompt.session_id.clone(),
-                    host: host.to_string(),
-                    port,
-                    stored_entries: stored,
-                    new_fingerprint: fingerprint.clone(),
-                });
-                match rx.await {
-                    Ok(ConflictAction::AddNew) => {
-                        self.add_new(host, port, fingerprint, "personal").await;
-                        Ok(false)
-                    }
-                    Ok(ConflictAction::Replace) => {
-                        self.replace_all(host, port, fingerprint, "personal").await;
-                        Ok(false)
-                    }
-                    _ => Err(ABORTED_BY_USER.into()),
-                }
+            Ok(ConflictAction::Replace) => {
+                self.replace_all(host, port, fingerprint, "personal").await;
+                Ok(false)
             }
+            _ => Err(ABORTED_BY_USER.into()),
         }
     }
 
@@ -817,7 +894,7 @@ mod verify_tests {
     async fn an_unknown_fingerprint_is_pinned_without_asking() {
         let store = KnownHostsStore::new();
         let known_before = store
-            .verify_or_prompt("h", 443, "tls-sha256:aa".into(), None)
+            .verify_or_prompt("h", 443, "tls-sha256:aa".into(), None, false)
             .await
             .unwrap();
         assert!(!known_before);
@@ -830,7 +907,7 @@ mod verify_tests {
     async fn a_known_fingerprint_passes() {
         let store = KnownHostsStore::pinned(&[("h", 443, "tls-sha256:aa")]);
         assert!(store
-            .verify_or_prompt("h", 443, "tls-sha256:aa".into(), None)
+            .verify_or_prompt("h", 443, "tls-sha256:aa".into(), None, false)
             .await
             .unwrap());
     }
@@ -839,7 +916,7 @@ mod verify_tests {
     async fn a_changed_fingerprint_without_a_prompt_is_refused() {
         let store = KnownHostsStore::pinned(&[("h", 443, "tls-sha256:aa")]);
         let err = store
-            .verify_or_prompt("h", 443, "tls-sha256:bb".into(), None)
+            .verify_or_prompt("h", 443, "tls-sha256:bb".into(), None, false)
             .await
             .unwrap_err();
         assert!(err.contains("changed"), "{err}");
@@ -852,7 +929,7 @@ mod verify_tests {
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let prompt = answering(|| ConflictAction::Replace, Arc::clone(&seen));
         let known_before = store
-            .verify_or_prompt("h", 443, "tls-sha256:bb".into(), Some(&prompt))
+            .verify_or_prompt("h", 443, "tls-sha256:bb".into(), Some(&prompt), false)
             .await
             .unwrap();
         assert!(!known_before);
@@ -865,7 +942,7 @@ mod verify_tests {
         let store = KnownHostsStore::pinned(&[("h", 443, "tls-sha256:aa")]);
         let prompt = answering(|| ConflictAction::Abort, Arc::default());
         let err = store
-            .verify_or_prompt("h", 443, "tls-sha256:bb".into(), Some(&prompt))
+            .verify_or_prompt("h", 443, "tls-sha256:bb".into(), Some(&prompt), false)
             .await
             .unwrap_err();
         assert!(err.contains("aborted"), "{err}");
@@ -879,16 +956,48 @@ mod verify_tests {
         let prompt = answering(|| ConflictAction::Replace, Arc::clone(&seen));
         prompt.pending.cancel("s1").await;
         let err = store
-            .verify_or_prompt("h", 443, "tls-sha256:bb".into(), Some(&prompt))
+            .verify_or_prompt("h", 443, "tls-sha256:bb".into(), Some(&prompt), false)
             .await
             .unwrap_err();
         assert!(err.contains("aborted"), "{err}");
         assert!(seen.lock().unwrap().is_empty());
 
         store
-            .verify_or_prompt("h", 443, "tls-sha256:bb".into(), Some(&prompt))
+            .verify_or_prompt("h", 443, "tls-sha256:bb".into(), Some(&prompt), false)
             .await
             .expect("the early cancel is used up by the first prompt");
+    }
+
+    #[tokio::test]
+    async fn a_first_sight_where_a_certificate_was_expected_is_asked_not_pinned() {
+        let store = KnownHostsStore::new();
+        let err = store
+            .verify_or_prompt("h", 22, "SHA256:aa".into(), None, true)
+            .await
+            .unwrap_err();
+        assert!(err.contains("certificate authority"), "{err}");
+        assert!(store.entries_for("h", 22).await.is_empty());
+
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let abort = answering(|| ConflictAction::Abort, Arc::clone(&seen));
+        store
+            .verify_or_prompt("h", 22, "SHA256:aa".into(), Some(&abort), true)
+            .await
+            .unwrap_err();
+        assert!(store.entries_for("h", 22).await.is_empty());
+
+        let trust = answering(|| ConflictAction::AddNew, Arc::clone(&seen));
+        let known_before = store
+            .verify_or_prompt("h", 22, "SHA256:aa".into(), Some(&trust), true)
+            .await
+            .unwrap();
+        assert!(!known_before);
+        assert_eq!(store.fingerprints_for("h", 22).await, ["SHA256:aa"]);
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 2);
+        assert!(seen
+            .iter()
+            .all(|e| e.certificate_expected && e.stored_entries.is_empty()));
     }
 
     #[tokio::test]

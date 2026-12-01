@@ -87,6 +87,17 @@ error_codes! {
     SshNetbirdRejected,
     SshNetbirdAuthFailed,
     SshNetbirdPinMismatch,
+    // SSH host certificates. Params: `host`, `port`, and `authority` where one signed it.
+    SshHostCertificateRequired,
+    SshHostCertificateExpired,
+    SshHostCertificateWrongHost,
+    SshHostCertificateInvalid,
+    // Certificate authority form. Params: `pattern` / `algorithm`.
+    HostPatternsMissing,
+    HostPatternInvalid,
+    HostPatternsTooLong,
+    AuthorityKeyInvalid,
+    AuthorityKeyUnsupported,
     // HTTP file servers (WebDAV).
     LoginRejected,
     ResourceLocked,

@@ -313,7 +313,11 @@
         "abort": "Abort",
         "stored": "Stored",
         "received": "Received",
-        "description": "The fingerprint for <host>{{address}}</host> has changed."
+        "description": "The fingerprint for <host>{{address}}</host> has changed.",
+        "unknownTitle": "UNVERIFIED HOST KEY",
+        "unknownDescription": "<host>{{address}}</host> presented a key this device hasn't seen.",
+        "certificateExpected": "A trusted certificate authority covers this host, but it presented no valid certificate from that authority. Trust this key only if you checked its fingerprint another way.",
+        "trust": "Trust this key"
       },
       "passphrasePrompt": {
         "title": "KEY PASSPHRASE REQUIRED",

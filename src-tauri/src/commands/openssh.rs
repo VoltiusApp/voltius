@@ -336,7 +336,7 @@ fn behind_dangling_link(path: &Path) -> bool {
         .is_some_and(|(a, m)| m.file_type().is_symlink() && std::fs::metadata(a).is_err())
 }
 
-fn wildcard(pattern: &str, name: &str) -> bool {
+pub(crate) fn wildcard(pattern: &str, name: &str) -> bool {
     let (p, n): (Vec<char>, Vec<char>) = (pattern.chars().collect(), name.chars().collect());
     let (mut pi, mut ni, mut star, mut mark) = (0, 0, None, 0);
     while ni < n.len() {

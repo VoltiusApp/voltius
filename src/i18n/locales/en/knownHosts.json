@@ -17,6 +17,31 @@
         "message_one": "This will remove the trusted fingerprint. The next connection to this host will be treated as new.",
         "message_other": "This will remove the trusted fingerprints. The next connection to these hosts will be treated as new."
       }
+    },
+    "authorities": {
+      "title": "Certificate authorities",
+      "hint": "A server whose host certificate one of these authorities signed is trusted without asking, like @cert-authority in OpenSSH's known_hosts. A host they cover that shows no such certificate and has no saved key is never trusted without asking you.",
+      "add": "Add",
+      "import": "Import from ~/.ssh/known_hosts",
+      "importFile": "Import from file",
+      "importDesktopOnly": "Only on desktop. Use Import from file here.",
+      "empty": "No certificate authorities trusted.",
+      "everyPort": "every port",
+      "onPort": "port {{port}}",
+      "alreadyTrusted": "This authority is already trusted for these hosts.",
+      "imported": "Imported: {{added}} added, {{existing}} already trusted, {{skipped}} skipped.",
+      "form": {
+        "patterns": "Hosts",
+        "port": "Port",
+        "anyPort": "Every port",
+        "publicKey": "Authority public key",
+        "trust": "Trust",
+        "invalidPort": "Enter a port from 1 to 65535. Leave it blank for 22."
+      },
+      "confirmDelete": {
+        "title": "Stop trusting this authority?",
+        "message": "Hosts matching {{patterns}} are checked by their key fingerprint again."
+      }
     }
   }
 }

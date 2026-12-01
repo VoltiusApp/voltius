@@ -16,6 +16,31 @@
         "title_other": "删除 {{count}} 个已知主机？",
         "message_other": "这将移除受信任的指纹。下次连接这些主机时将被视为新主机。"
       }
+    },
+    "authorities": {
+      "title": "证书颁发机构",
+      "hint": "由这些机构签发主机证书的服务器将被直接信任，无需确认，等同于 OpenSSH known_hosts 中的 @cert-authority。它们覆盖的主机如果未出示此类证书且没有已保存的密钥，绝不会在未询问你的情况下被信任。",
+      "add": "添加",
+      "import": "从 ~/.ssh/known_hosts 导入",
+      "importFile": "从文件导入",
+      "importDesktopOnly": "仅限桌面版。此处请使用“从文件导入”。",
+      "empty": "尚未信任任何证书颁发机构。",
+      "everyPort": "所有端口",
+      "onPort": "端口 {{port}}",
+      "alreadyTrusted": "该机构已对这些主机受信任。",
+      "imported": "导入完成：新增 {{added}} 个，已信任 {{existing}} 个，跳过 {{skipped}} 个。",
+      "form": {
+        "patterns": "主机",
+        "port": "端口",
+        "anyPort": "所有端口",
+        "publicKey": "机构公钥",
+        "trust": "信任",
+        "invalidPort": "请输入 1 到 65535 之间的端口。留空表示 22。"
+      },
+      "confirmDelete": {
+        "title": "不再信任该机构？",
+        "message": "匹配 {{patterns}} 的主机将重新按密钥指纹校验。"
+      }
     }
   }
 }

@@ -313,7 +313,11 @@
         "abort": "İptal et",
         "stored": "Kayıtlı",
         "received": "Alınan",
-        "description": "<host>{{address}}</host> sunucusunun parmak izi değişti."
+        "description": "<host>{{address}}</host> sunucusunun parmak izi değişti.",
+        "unknownTitle": "DOĞRULANMAMIŞ SUNUCU ANAHTARI",
+        "unknownDescription": "<host>{{address}}</host> bu cihazın tanımadığı bir anahtar sundu.",
+        "certificateExpected": "Güvenilen bir sertifika yetkilisi bu sunucuyu kapsıyor, ancak sunucu o yetkiliden geçerli bir sertifika sunmadı. Bu anahtara yalnızca parmak izini başka bir yoldan doğruladıysanız güvenin.",
+        "trust": "Bu anahtara güven"
       },
       "passphrasePrompt": {
         "title": "ANAHTAR PAROLA İFADESİ GEREKLİ",

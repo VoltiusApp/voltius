@@ -17,6 +17,31 @@
         "message_one": "Güvenilen parmak izi kaldırılacak. Bu sunucuya yapılacak bir sonraki bağlantı yeni bağlantı olarak değerlendirilecek.",
         "message_other": "Güvenilen parmak izleri kaldırılacak. Bu sunuculara yapılacak bir sonraki bağlantı yeni bağlantı olarak değerlendirilecek."
       }
+    },
+    "authorities": {
+      "title": "Sertifika yetkilileri",
+      "hint": "Ana bilgisayar sertifikası bu yetkililerden biri tarafından imzalanan bir sunucuya sormadan güvenilir; OpenSSH known_hosts içindeki @cert-authority gibi. Kapsadıkları bir ana bilgisayar böyle bir sertifika sunmaz ve kayıtlı anahtarı yoksa size sorulmadan asla güvenilmez.",
+      "add": "Ekle",
+      "import": "~/.ssh/known_hosts dosyasından içe aktar",
+      "importFile": "Dosyadan içe aktar",
+      "importDesktopOnly": "Yalnızca masaüstünde. Burada Dosyadan içe aktar'ı kullanın.",
+      "empty": "Güvenilen sertifika yetkilisi yok.",
+      "everyPort": "tüm bağlantı noktaları",
+      "onPort": "bağlantı noktası {{port}}",
+      "alreadyTrusted": "Bu yetkili bu ana bilgisayarlar için zaten güvenilir.",
+      "imported": "İçe aktarma: {{added}} eklendi, {{existing}} zaten güvenilir, {{skipped}} atlandı.",
+      "form": {
+        "patterns": "Ana bilgisayarlar",
+        "port": "Bağlantı noktası",
+        "anyPort": "Tüm bağlantı noktaları",
+        "publicKey": "Yetkilinin ortak anahtarı",
+        "trust": "Güven",
+        "invalidPort": "1 ile 65535 arasında bir bağlantı noktası girin. Boş bırakırsanız 22 kullanılır."
+      },
+      "confirmDelete": {
+        "title": "Bu yetkiliye güvenmeyi bırak?",
+        "message": "{{patterns}} ile eşleşen ana bilgisayarlar yeniden anahtar parmak iziyle denetlenir."
+      }
     }
   }
 }

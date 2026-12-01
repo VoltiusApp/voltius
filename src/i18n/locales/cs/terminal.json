@@ -331,7 +331,11 @@
         "abort": "Přerušit",
         "stored": "Uložený",
         "received": "Přijatý",
-        "description": "Otisk pro <host>{{address}}</host> se změnil."
+        "description": "Otisk pro <host>{{address}}</host> se změnil.",
+        "unknownTitle": "NEOVĚŘENÝ KLÍČ HOSTU",
+        "unknownDescription": "<host>{{address}}</host> předložil klíč, který toto zařízení nezná.",
+        "certificateExpected": "Tohoto hostitele pokrývá důvěryhodná certifikační autorita, ale nepředložil od ní žádný platný certifikát. Klíči důvěřujte, jen pokud jste jeho otisk ověřili jinou cestou.",
+        "trust": "Důvěřovat tomuto klíči"
       },
       "passphrasePrompt": {
         "title": "VYŽADOVÁNO HESLO KE KLÍČI",

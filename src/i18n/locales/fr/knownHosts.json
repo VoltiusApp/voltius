@@ -19,6 +19,31 @@
         "message_many": "Cela supprimera les empreintes de confiance. La prochaine connexion à ces hôtes sera traitée comme nouvelle.",
         "message_other": "Cela supprimera les empreintes de confiance. La prochaine connexion à ces hôtes sera traitée comme nouvelle."
       }
+    },
+    "authorities": {
+      "title": "Autorités de certification",
+      "hint": "Un serveur dont le certificat d'hôte est signé par l'une de ces autorités est approuvé sans confirmation, comme @cert-authority dans le known_hosts d'OpenSSH. Un hôte qu'elles couvrent sans présenter un tel certificat ni avoir de clé enregistrée n'est jamais approuvé sans vous le demander.",
+      "add": "Ajouter",
+      "import": "Importer depuis ~/.ssh/known_hosts",
+      "importFile": "Importer depuis un fichier",
+      "importDesktopOnly": "Uniquement sur ordinateur. Utilisez ici Importer depuis un fichier.",
+      "empty": "Aucune autorité de certification approuvée.",
+      "everyPort": "tous les ports",
+      "onPort": "port {{port}}",
+      "alreadyTrusted": "Cette autorité est déjà approuvée pour ces hôtes.",
+      "imported": "Import : {{added}} ajoutée(s), {{existing}} déjà approuvée(s), {{skipped}} ignorée(s).",
+      "form": {
+        "patterns": "Hôtes",
+        "port": "Port",
+        "anyPort": "Tous les ports",
+        "publicKey": "Clé publique de l'autorité",
+        "trust": "Approuver",
+        "invalidPort": "Saisissez un port entre 1 et 65535. Laissez vide pour 22."
+      },
+      "confirmDelete": {
+        "title": "Ne plus approuver cette autorité ?",
+        "message": "Les hôtes correspondant à {{patterns}} seront de nouveau vérifiés par l'empreinte de leur clé."
+      }
     }
   }
 }
