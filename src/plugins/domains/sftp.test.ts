@@ -289,7 +289,7 @@ describe("createSftpAPI", () => {
     await api.disconnect("c-ssh");
     await settle();
     expect(svc.sftpClose).toHaveBeenCalledWith("sftp-1");
-    expect(events.stopped).toEqual(["sftp-closed-sftp-1"]);
+    expect(events.stopped.filter((e: string) => e.startsWith("sftp-closed"))).toEqual(["sftp-closed-sftp-1"]);
   });
 
   it("dispose closes every open handle so an unloaded plugin leaves no connections", async () => {

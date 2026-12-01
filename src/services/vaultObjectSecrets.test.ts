@@ -42,15 +42,15 @@ test("personal to team uploads each present secret, then deletes the local copy"
   await transferSecrets("connection", "c1", "personal", "team1");
   expect(h.read.mock.calls.map((c) => c[1])).toEqual(["password:c1", "key:c1", "passphrase:c1", "proxy_password:c1", "knock_sequence:c1"]);
   expect(h.write.mock.calls).toEqual([["team1", "password:c1", "pw"]]);
-  expect(h.remove.mock.calls).toEqual([[null, "totp:c1"], [null, "password:c1"]]);
+  expect(h.remove.mock.calls).toEqual([[null, "password:c1"]]);
 });
 
-test("moving to a team drops the TOTP secret instead of uploading it", async () => {
+test("moving to a team neither uploads nor deletes the personal TOTP secret", async () => {
   h.read.mockResolvedValue("value");
   await transferSecrets("identity", "i1", "personal", "team1");
   expect(h.read.mock.calls.map((c) => c[1])).toEqual(["identity:i1:password"]);
   expect(h.write.mock.calls.map((c) => c[1])).toEqual(["identity:i1:password"]);
-  expect(h.remove.mock.calls).toContainEqual([null, "identity:i1:totp"]);
+  expect(h.remove.mock.calls).toEqual([[null, "identity:i1:password"]]);
 });
 
 test("team to personal writes the local store and withdraws the team row", async () => {
@@ -69,7 +69,7 @@ test("a failed write from a personal source queues a retry and warns, without th
   h.read.mockResolvedValue("pw");
   h.write.mockRejectedValue(new Error("403"));
   await expect(transferSecrets("identity", "i1", "personal", "team1")).resolves.toBeUndefined();
-  expect(h.remove.mock.calls).toEqual([[null, "identity:i1:totp"]]);
+  expect(h.remove).not.toHaveBeenCalled();
   expect(h.logged).toHaveBeenCalled();
   expect(h.enqueue).toHaveBeenCalledWith("team1", ["identity:i1:password"]);
   expect(h.addToast).toHaveBeenCalledWith(expect.objectContaining({
@@ -98,7 +98,7 @@ test("a partial failure removes only the keys that were written, and queues the 
     if (k === "key:c1") throw new Error("403");
   });
   await transferSecrets("connection", "c1", "personal", "team1");
-  expect(h.remove.mock.calls).toEqual([[null, "totp:c1"], [null, "password:c1"]]);
+  expect(h.remove.mock.calls).toEqual([[null, "password:c1"]]);
   expect(h.enqueue).toHaveBeenCalledWith("team1", ["key:c1"]);
 });
 

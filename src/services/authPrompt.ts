@@ -49,14 +49,14 @@ export interface DecideContext {
 
 export type Decision = { kind: "answer"; answers: string[] } | { kind: "dialog" } | { kind: "refuse" };
 
-/** A code from `totp` for `key`, never one already sent: a used window waits for the next. */
+/** A code from `totp` for `key`, never one already sent. The window is claimed before
+ *  waiting, so sign-ins running at once each take their own (one after another). */
 async function freshCode(totp: TotpParams, key: string, ctx: DecideContext): Promise<string> {
-  let window = totpWindow(totp, ctx.now());
-  if (ctx.lastWindow(key) === window) {
-    await ctx.sleep((window + 1) * totp.period * 1000 - ctx.now());
-    window = totpWindow(totp, ctx.now());
-  }
+  const current = totpWindow(totp, ctx.now());
+  const last = ctx.lastWindow(key);
+  const window = last === undefined ? current : Math.max(current, last + 1);
   ctx.markWindow(key, window);
+  if (window > current) await ctx.sleep(window * totp.period * 1000 - ctx.now());
   return totpCode(totp, window);
 }
 
@@ -75,6 +75,9 @@ export const answerAuthPrompt = (id: string, answers: string[] | null): Promise<
 export const cancelAuthPrompt = (id: string): Promise<void> => invoke("auth_prompt_cancel", { sessionId: id });
 
 const backgroundIds = new Set<string>();
+
+/** Whether a connect for `id` runs in the background right now. */
+export const isInBackground = (id: string): boolean => backgroundIds.has(id);
 
 /** Runs a connect nobody asked for right now (auto-reconnect, restore at launch): it never opens a dialog. */
 export async function inBackground<T>(id: string, run: () => Promise<T>): Promise<T> {

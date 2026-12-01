@@ -39,13 +39,8 @@ async function transfer(keys: string[], fromVaultId: string, toVaultId: string):
   const from = teamIdOfVault(fromVaultId);
   const to = teamIdOfVault(toVaultId);
   if (from === to) return;
-  // A second factor never goes to a team: moving there drops the personal copy.
+  // A second factor never goes to a team; its personal copy stays where it is.
   const localKeys = keys.filter(teamBound);
-  if (to !== null && from === null) {
-    await withdrawOrWarn(
-      Promise.all(keys.filter((k) => !teamBound(k)).map((k) => removeSecretAt(null, k))).then(() => undefined),
-    );
-  }
   if (!transferCanRead(from)) {
     toastSecretError("common.error.secretsLeftInSourceVault", new Error(`${from}: credentials unavailable`));
     return;

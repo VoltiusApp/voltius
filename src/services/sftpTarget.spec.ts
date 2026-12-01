@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { isInBackground } from "@/services/authPrompt";
 
 const sftpOpen = vi.fn();
 const sftpConnect = vi.fn();
@@ -66,6 +67,19 @@ describe("resolveSftpIdForTarget", () => {
     const conn = { id: "c1", host: "h", port: 22, username: "u", legacy_algorithms: true } as Connection;
     await resolveSftpIdForTarget({ kind: "connection", connection: conn });
     expect(sftpConnect).toHaveBeenCalledWith(expect.objectContaining({ legacyAlgorithms: true }));
+  });
+
+  it("lets the backend pass a server's questions on every SFTP connect, but only a user's connect may ask", async () => {
+    const seen: boolean[] = [];
+    sftpConnect.mockImplementation(async () => {
+      seen.push(isInBackground("cid"));
+      return "sftp-5";
+    });
+    const conn = { id: "c1", host: "h", port: 22, username: "u", legacy_algorithms: false } as Connection;
+    await sftpConnectToConnection(conn, "cid");
+    await sftpConnectToConnection(conn, "cid", undefined, true);
+    expect(sftpConnect.mock.calls.map((c) => (c[0] as { interactive?: boolean }).interactive)).toEqual([true, true]);
+    expect(seen).toEqual([true, false]);
   });
 
   it("passes the resolved proxy", async () => {

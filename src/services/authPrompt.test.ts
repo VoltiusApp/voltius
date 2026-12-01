@@ -51,6 +51,22 @@ describe("decideAnswers", () => {
     expect(await decideAnswers(event("code", "other"), ctx())).toEqual({ kind: "dialog" });
   });
 
+  it("three sign-ins at once each get their own window", async () => {
+    const shared = ctx();
+    let clock = 59_000;
+    const c = {
+      ...shared,
+      now: () => clock,
+      sleep: async (ms: number) => {
+        await Promise.resolve();
+        clock = Math.max(clock, clock + ms);
+      },
+    };
+    const answers = await Promise.all([decideAnswers(event("code"), c), decideAnswers(event("code"), c), decideAnswers(event("code"), c)]);
+    const codes = answers.map((a) => (a.kind === "answer" ? a.answers[0] : a.kind));
+    expect(new Set(codes).size).toBe(3);
+  });
+
   it("never sends the same code twice: the second sign-in waits for the next window", async () => {
     const shared = ctx();
     let clock = 59_000;
