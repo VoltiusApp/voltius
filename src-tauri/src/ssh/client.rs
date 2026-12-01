@@ -191,13 +191,15 @@ impl client::Handler for SshClient {
         server_key: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
         // A certificate is only asked for when an authority is trusted for this host (`hop_config`).
-        let (fp, certificate) = match server_key {
+        let (fp, key_type, certificate) = match server_key {
             PublicKeyOrCertificate::PublicKey { key, .. } => {
-                (key.fingerprint(HashAlg::Sha256), None)
+                (key.fingerprint(HashAlg::Sha256), key.algorithm(), None)
             }
-            PublicKeyOrCertificate::Certificate(cert) => {
-                (cert.public_key().fingerprint(HashAlg::Sha256), Some(cert))
-            }
+            PublicKeyOrCertificate::Certificate(cert) => (
+                cert.public_key().fingerprint(HashAlg::Sha256),
+                cert.public_key().algorithm(),
+                Some(cert),
+            ),
         };
         if self.netbird_pin.is_some_and(|pin| pin != fp) {
             return Err(HopError::Coded(super::netbird::pin_mismatch(&fp)));
@@ -248,7 +250,7 @@ impl client::Handler for SshClient {
             )
             .await
             .map_err(HopError::HostKey)?;
-        let key_type = server_public_key.algorithm().as_str().to_string();
+        let key_type = key_type.as_str().to_string();
         self.known_hosts
             .note_key_types(&self.host, self.port, &[(fp.to_string(), key_type)])
             .await;
