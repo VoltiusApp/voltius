@@ -1,4 +1,5 @@
 pub mod channel_io;
+pub mod auth_prompt;
 pub mod client;
 pub mod control_mode;
 #[cfg(test)]

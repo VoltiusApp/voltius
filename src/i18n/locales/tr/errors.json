@@ -24,6 +24,7 @@
     "ssh-password-rejected": "Parola kimlik doğrulaması reddedildi — kullanıcı adını ve parolayı kontrol edin",
     "ssh-password-expired": "Sunucu yeni bir parola istiyor — bir kez terminalden giriş yapıp parolayı orada değiştirin",
     "ssh-prompt-unanswerable": "Sunucu \"{{prompt}}\" diye sordu; bu soru otomatik olarak yanıtlanamaz",
+    "ssh-prompt-cancelled": "Oturum açma iptal edildi: sunucunun sorusu yanıtlanmadı",
     "ssh-no-usable-auth-method": "Kullanılabilir kimlik doğrulama yöntemi yok — sunucu yalnızca şunları kabul ediyor: {{methods}}",
     "ssh-netbird-sso-required": "Bu eş NetBird SSH ile oturum açmanızı gerektiriyor.",
     "ssh-netbird-settings-invalid": "Bu ana bilgisayarın NetBird ayarları eksik. NetBird SSH ayarlarına bir HTTPS sağlayıcısı, genel istemci kimliği ve SHA256 ana bilgisayar anahtarı parmak izi girin.",

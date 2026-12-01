@@ -24,6 +24,7 @@
     "ssh-password-rejected": "Password authentication rejected — check the username and password",
     "ssh-password-expired": "The server requires a new password — sign in once from a terminal and change it there",
     "ssh-prompt-unanswerable": "The server asked \"{{prompt}}\", which can't be answered automatically",
+    "ssh-prompt-cancelled": "Sign-in cancelled: the server's question was not answered",
     "ssh-no-usable-auth-method": "No usable authentication method — the server only accepts: {{methods}}",
     "ssh-netbird-sso-required": "This peer requires NetBird SSH sign-in.",
     "ssh-netbird-settings-invalid": "This host's NetBird settings are incomplete. Enter an HTTPS issuer, a public client ID and a SHA256 host key fingerprint in its NetBird SSH settings.",

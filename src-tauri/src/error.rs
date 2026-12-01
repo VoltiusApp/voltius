@@ -70,6 +70,7 @@ error_codes! {
     SshPasswordRejected,
     SshPasswordExpired,
     SshPromptUnanswerable,
+    SshPromptCancelled,
     SshNoUsableAuthMethod,
     SshAuthTimeout,
     SshTailscaleCheckDenied,
