@@ -101,7 +101,7 @@ export function ContainerRow({
       >
         <StatusDot tone={containerStateTone(container.state)} size="sm" />
         <div className="flex-1 min-w-0">
-          <p className="text-[11px] text-(--t-text) truncate font-medium">{name}</p>
+          <p className="text-[11px] text-(--t-text-primary) truncate font-medium">{name}</p>
           <div className="flex items-center gap-1.5 min-w-0">
             <p className="text-[10px] text-(--t-text-muted) truncate">{container.image}</p>
             <UpdateBadge status={status} checking={checking} />
@@ -206,7 +206,7 @@ function Btn({
   title,
   disabled,
   onClick,
-  color = "text-(--t-text-muted) hover:text-(--t-text)",
+  color = "text-(--t-text-muted) hover:text-(--t-text-primary)",
 }: {
   icon: string;
   title: string;

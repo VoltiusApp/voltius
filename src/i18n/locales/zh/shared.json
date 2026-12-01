@@ -102,7 +102,7 @@
         "pausedVaults": "第一个之外的保险库",
         "pausedTeam": "团队保险库和团队实时会话",
         "free": "永久免费",
-        "freeCore": "SSH、SFTP、Docker、插件",
+        "freeCore": "SSH、SFTP、容器、插件",
         "freeSync": "通过你自己的 Gist/S3 同步",
         "freeExport": "导入和导出，无锁定",
         "cta": "保留 {{plan}} · ${{annual}}/月，按年计费",

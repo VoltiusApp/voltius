@@ -54,6 +54,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "Sertifika",
+        "expired": "Sertifikanın süresi doldu",
+        "notYetValid": "Sertifika henüz geçerli değil",
+        "unusable": "Sertifika kullanılamaz"
+      },
       "addedOn": "{{date}} tarihinde eklendi",
       "passwordBadge": "Parola",
       "sshKeysLabel": "SSH anahtarları",
@@ -90,6 +96,19 @@
       "invalidKey": "Geçersiz anahtar",
       "invalidPublicKey": "SSH açık anahtarı değil — tek satırda \"ssh-ed25519 AAAA… açıklama\" biçimi bekleniyor. Kaydedilemez ve bir sunucuya eklenemez.",
       "keyPassphrasePlaceholder": "Anahtar parola ifadesi",
+      "certificate": "Sertifika",
+      "certificateHint": "Anahtarın CA'nızdan gelen -cert.pub dosyası. CA'ya güvenen sunucular bunu kabul eder; diğerleri anahtarın kendisini kabul etmeye devam eder.",
+      "certificateInvalid": "Bu bir OpenSSH sertifikası değil (ssh-ed25519-cert-v01@openssh.com gibi bir şeyle başlar).",
+      "certificateStatus": {
+        "otherKey": "Bu sertifika başka bir anahtara ait, bu yüzden kullanılmayacak.",
+        "unreadable": "Bu sertifika okunamıyor.",
+        "expired": "{{date}} tarihinde süresi doldu — sunucular reddedecek, bu yüzden yalnızca anahtarın kendisi denenecek",
+        "notYetValid": "{{date}} tarihinden önce geçerli değil",
+        "validUntil": "{{date}} tarihine kadar geçerli",
+        "validForever": "Süresi hiç dolmaz",
+        "principals": "Principal'lar: {{principals}}",
+        "anyPrincipal": "Herhangi bir kullanıcı"
+      },
       "incompleteKey": "Eksik anahtar",
       "unrecognizedKey": "Tanınmayan anahtar biçimi"
     },

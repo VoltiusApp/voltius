@@ -18,6 +18,7 @@ mod device_files;
 mod docker;
 mod error;
 mod ftp;
+mod host_authorities;
 mod host_links;
 mod ios_native;
 #[cfg(target_os = "android")]
@@ -38,6 +39,7 @@ pub mod mcp;
 mod metrics;
 mod network_watch;
 mod passkey_loopback;
+mod password_managers;
 pub mod policy;
 mod port_forward;
 mod processes;
@@ -58,6 +60,7 @@ mod tls;
 mod tmux_pin;
 mod updater;
 mod vault_auth;
+mod wake;
 mod web_proxy;
 mod webdav;
 #[cfg(windows)]
@@ -310,6 +313,10 @@ pub fn run() {
             android_ctx::set_app(app.handle());
             commands::uploads::sweep_stale_copies(app.handle());
             app.manage(KnownHostsStore::load());
+            app.manage(std::sync::Arc::new(
+                crate::ssh::auth_prompt::PendingPrompts::new(),
+            ));
+            app.manage(crate::password_managers::bitwarden::BwSession::default());
             app.manage(app_lock::AppLock::load());
             app.manage(app_lock::LastActive::load());
             app.manage(passkey_loopback::PasskeyLoopback::default());
@@ -399,6 +406,7 @@ pub fn run() {
             commands::keys::key_delete,
             commands::keygen::generate_ssh_keypair,
             commands::keygen::ssh_public_key_from_private,
+            commands::keygen::ssh_certificate_info,
             commands::vault::vault_status,
             commands::vault::vault_reset,
             commands::vault::config_wipe,
@@ -516,7 +524,21 @@ pub fn run() {
             commands::known_hosts::known_host_copy_vault,
             commands::known_hosts::known_host_resolve,
             commands::known_hosts::known_host_cancel,
+            commands::auth_prompt::auth_prompt_answer,
+            commands::auth_prompt::auth_prompt_cancel,
             commands::known_hosts::known_host_trust,
+            commands::known_hosts::host_authority_list,
+            commands::known_hosts::host_authority_add,
+            commands::known_hosts::host_authority_delete,
+            commands::known_hosts::host_authority_import_openssh,
+            commands::known_hosts::host_authority_import_text,
+            commands::password_managers::pm_status,
+            commands::password_managers::pm_unlock,
+            commands::password_managers::pm_forget,
+            commands::password_managers::pm_list,
+            commands::password_managers::pm_read,
+            commands::password_managers::pm_links_load,
+            commands::password_managers::pm_links_save,
             commands::local::local_list_shells,
             commands::local::local_connect,
             commands::local::local_ready,
@@ -668,6 +690,7 @@ pub fn run() {
             commands::docker::docker_list_images,
             commands::docker::docker_list_volumes,
             commands::docker::docker_list_networks,
+            commands::docker::docker_engines,
             commands::docker::docker_container_action,
             commands::docker::docker_start_log_stream,
             commands::docker::docker_start_stack_log_stream,
@@ -713,6 +736,10 @@ pub fn run() {
             host_links::ssh_link_handler_set,
             host_links::host_shortcut_create,
             host_links::host_link_verify,
+            wake::wake_on_lan,
+            proxy::command::proxy_command_trust,
+            proxy::command::proxy_command_trusted,
+            proxy::command::proxy_command_revoke,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
@@ -720,6 +747,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<SerialSessionManager>().release_all();
+                proxy::command::kill_all();
                 #[cfg(desktop)]
                 updater::install_pending_on_exit(app);
             }

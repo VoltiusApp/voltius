@@ -31,6 +31,8 @@ describe("docker:read / docker:manage split", () => {
     await expect(captured.docker.stacks.list(T)).resolves.toEqual([]);
     await expect(captured.docker.stacks.services(T, "web")).resolves.toEqual([]);
     await expect(captured.docker.images.checkUpdate(T, "img1")).resolves.toEqual([]);
+    await expect(captured.docker.system.engine(T)).resolves.toEqual({ available: [], selected: null });
+    expect(() => captured.docker.system.selectEngine(T, "podman")).not.toThrow();
   });
 
   test("a plugin holding only docker:read can start and tail a log stream", async () => {
@@ -76,6 +78,8 @@ describe("docker:read / docker:manage split", () => {
 
     expect(() => captured.docker.containers.list(T)).toThrow(denied);
     expect(() => captured.docker.images.checkUpdate(T, "img1")).toThrow(denied);
+    expect(() => captured.docker.system.engine(T)).toThrow(denied);
+    expect(() => captured.docker.system.selectEngine(T, "podman")).toThrow(denied);
     expect(() => captured.docker.logs.start(T, "c1", 100)).toThrow(denied);
     expect(() => captured.docker.logs.on("log-1", () => {})).toThrow(denied);
   });

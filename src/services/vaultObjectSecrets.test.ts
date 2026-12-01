@@ -45,6 +45,14 @@ test("personal to team uploads each present secret, then deletes the local copy"
   expect(h.remove.mock.calls).toEqual([[null, "password:c1"]]);
 });
 
+test("moving to a team neither uploads nor deletes the personal TOTP secret", async () => {
+  h.read.mockResolvedValue("value");
+  await transferSecrets("identity", "i1", "personal", "team1");
+  expect(h.read.mock.calls.map((c) => c[1])).toEqual(["identity:i1:password"]);
+  expect(h.write.mock.calls.map((c) => c[1])).toEqual(["identity:i1:password"]);
+  expect(h.remove.mock.calls).toEqual([[null, "identity:i1:password"]]);
+});
+
 test("team to personal writes the local store and withdraws the team row", async () => {
   h.read.mockImplementation(async (_t: string | null, k: string) => (k === "key:k1:private" ? "pem" : null));
   await transferSecrets("key", "k1", "team1", "personal");

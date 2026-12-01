@@ -1,3 +1,4 @@
+pub mod auth_prompt;
 pub mod cli_state;
 pub mod clipboard;
 pub mod connections;
@@ -24,6 +25,7 @@ pub mod mcp;
 pub mod metrics;
 pub mod mobaxterm;
 pub mod openssh;
+pub mod password_managers;
 pub mod ping;
 pub mod plugin_registry;
 pub mod plugin_storage;

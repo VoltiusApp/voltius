@@ -15,9 +15,12 @@ import { ViewAsSidePanel } from "@/components/preview/ViewAsSidePanel";
 import { useUIStore } from "@/stores/uiStore";
 import { useDesktopHostLinks } from "@/services/hostLinks";
 import { usePreviewStore } from "@/stores/previewStore";
+import { PasswordManagerChangesHost } from "@/components/password-managers/PasswordManagerChanges";
+import { usePasswordManagerChecks } from "@/components/password-managers/usePasswordManagerChecks";
 
 export default function DesktopShell() {
   const previewing = usePreviewStore((s) => s.session !== null);
+  usePasswordManagerChecks();
   const omniOpen = useUIStore((s) => s.omniOpen);
   const omniSeed = useUIStore((s) => s.omniSeed);
   useDesktopHostLinks();
@@ -62,6 +65,7 @@ export default function DesktopShell() {
       </div>
       {previewing && <ViewAsPill />}
       {omniOpen && <OmniSearch key={omniSeed} onClose={() => setOmniOpen(false)} />}
+      <PasswordManagerChangesHost />
       <GlobalPanelHost />
     </>
   );

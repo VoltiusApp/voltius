@@ -1,6 +1,8 @@
 {
   "knownHosts": {
     "tlsBadge": "TLS",
+    "learnedBadge": "Aprendida",
+    "learnedHint": "Adicionada automaticamente: o servidor anunciou esta chave e provou que a possui",
     "caVerified": "Autoridade certificadora",
     "toolbar": {
       "deleteSelected": "Excluir selecionados",
@@ -16,6 +18,31 @@
         "message_one": "Isto removerá a impressão digital confiável. A próxima conexão com este host será tratada como nova.",
         "message_other": "Isto removerá as impressões digitais confiáveis. A próxima conexão com estes hosts será tratada como nova.",
         "message_many": "Isto removerá as impressões digitais confiáveis. A próxima conexão com estes hosts será tratada como nova."
+      }
+    },
+    "authorities": {
+      "title": "Autoridades certificadoras",
+      "hint": "Um servidor cujo certificado de host foi assinado por uma dessas autoridades é confiável sem perguntar, como @cert-authority no known_hosts do OpenSSH. Um host coberto por elas que não apresente esse certificado e não tenha chave salva nunca é confiável sem perguntar a você.",
+      "add": "Adicionar",
+      "import": "Importar de ~/.ssh/known_hosts",
+      "importFile": "Importar de arquivo",
+      "importDesktopOnly": "Somente no computador. Aqui, use Importar de arquivo.",
+      "empty": "Nenhuma autoridade certificadora confiável.",
+      "everyPort": "todas as portas",
+      "onPort": "porta {{port}}",
+      "alreadyTrusted": "Essa autoridade já é confiável para esses hosts.",
+      "imported": "Importação: {{added}} adicionada(s), {{existing}} já confiável(is), {{skipped}} ignorada(s).",
+      "form": {
+        "patterns": "Hosts",
+        "port": "Porta",
+        "anyPort": "Todas as portas",
+        "publicKey": "Chave pública da autoridade",
+        "trust": "Confiar",
+        "invalidPort": "Informe uma porta de 1 a 65535. Deixe em branco para 22."
+      },
+      "confirmDelete": {
+        "title": "Deixar de confiar nesta autoridade?",
+        "message": "Os hosts que correspondem a {{patterns}} voltam a ser verificados pela impressão digital da chave."
       }
     }
   }

@@ -294,6 +294,8 @@
       "connectAndSave": "Připojit a uložit",
       "continueAndSave": "Pokračovat a uložit",
       "steps": {
+        "waking": "Probouzení hostitele (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · {{waited}} s z {{max}} s",
         "tcpConnection": "TCP spojení",
         "sshHandshake": "SSH handshake",
         "authenticating": "Ověřování",
@@ -322,6 +324,9 @@
         "title": "Připojení se nezdařilo",
         "retry": "Zkusit znovu",
         "enableLegacyAndRetry": "Zapnout zastaralé algoritmy a zkusit znovu",
+        "allowProxyCommandAndRetry": "Povolit tento příkaz na tomto zařízení a připojit",
+        "proxyCommandNotAllowed": "Tento hostitel se připojuje přes příkaz na tomto zařízení, který zde zatím nebyl povolen:",
+        "allowProxyCommandFailed": "Povolení nelze uložit: {{error}}",
         "dismiss": "Zavřít"
       },
       "hostKeyConflict": {
@@ -331,7 +336,11 @@
         "abort": "Přerušit",
         "stored": "Uložený",
         "received": "Přijatý",
-        "description": "Otisk pro <host>{{address}}</host> se změnil."
+        "description": "Otisk pro <host>{{address}}</host> se změnil.",
+        "unknownTitle": "NEOVĚŘENÝ KLÍČ HOSTU",
+        "unknownDescription": "<host>{{address}}</host> předložil klíč, který toto zařízení nezná.",
+        "certificateExpected": "Tohoto hostitele pokrývá důvěryhodná certifikační autorita, ale nepředložil od ní žádný platný certifikát. Klíči důvěřujte, jen pokud jste jeho otisk ověřili jinou cestou.",
+        "trust": "Důvěřovat tomuto klíči"
       },
       "passphrasePrompt": {
         "title": "VYŽADOVÁNO HESLO KE KLÍČI",
@@ -378,6 +387,13 @@
         "onlyMe": "Jen mě",
         "ownNote": "Jen pro vás. Pro kolegy zůstane v platnosti nastavení uložené u hostu.",
         "teamNote": "Volba „Všechny“ změní host „{{host}}“ pro celý tým. Volba „Jen mě“ ponechá nastavení hostu beze změny."
+      },
+      "authQuestion": {
+        "title": "Server se ptá",
+        "host": "Přihlášení k {{host}}",
+        "jumpHost": "Přihlášení k přeskokovému hostiteli {{host}}",
+        "submit": "Přihlásit se",
+        "insertCode": "Vložit kód z uloženého tajného klíče"
       }
     },
     "statusBar": {

@@ -47,7 +47,8 @@ pub async fn pf_tunnel_open(
     match tunnel_type.unwrap_or(TunnelType::Local) {
         TunnelType::Local => {
             let host = remote_host.unwrap_or_else(|| "127.0.0.1".to_string());
-            let rport = remote_port.unwrap_or(local_port);
+            let rport =
+                crate::port_forward::tunnel::target_port(&host, remote_port.unwrap_or(local_port));
             pf.open_local_tunnel(&session_id, handle, bh, local_port, rport, host, origin)
                 .await
                 .map_err(AppError::from)

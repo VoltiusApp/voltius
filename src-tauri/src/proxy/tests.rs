@@ -401,6 +401,7 @@ async fn first_hop_knocks_before_dialing_ssh() {
         &route,
         "127.0.0.1",
         ssh,
+        "u",
         TestClient,
     )
     .await
@@ -480,6 +481,7 @@ async fn a_failed_dial_after_a_knock_says_so() {
         &route,
         "127.0.0.1",
         closed_port,
+        "u",
         TestClient,
     )
     .await
@@ -501,6 +503,7 @@ async fn first_hop_helper_goes_through_proxy_and_reports_via() {
         },
         "ssh.test.invalid",
         22,
+        "u",
         TestClient,
     )
     .await
@@ -510,4 +513,21 @@ async fn first_hop_helper_goes_through_proxy_and_reports_via() {
         crate::ssh::client::hop_detail("ssh.test.invalid", 22, " (jump 1)", via.as_deref()),
         format!("ssh.test.invalid:22 (jump 1) via socks5 127.0.0.1:{proxy}")
     );
+}
+
+#[test]
+fn a_proxy_command_fills_r_with_the_dialed_hops_user_never_the_frontends() {
+    let json = r#"{"kind":"command","command":"nc %h %p","user":"-oX"}"#;
+    let sent: ProxySpec = serde_json::from_str(json).unwrap();
+    let unsigned = ProxySpec::Command {
+        command: "nc %h %p".into(),
+        user: None,
+    };
+    assert_eq!(sent, unsigned);
+    let signed = ProxySpec::Command {
+        command: "nc %h %p".into(),
+        user: Some("deploy".into()),
+    };
+    assert_eq!(sent.signing_in_as("deploy"), signed);
+    assert_eq!(ProxySpec::Direct.signing_in_as("deploy"), ProxySpec::Direct);
 }

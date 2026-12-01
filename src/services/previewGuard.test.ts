@@ -125,6 +125,7 @@ import { duplicateInPlace } from "@/services/vaultObjectWrites";
 import { storeObjectPorts } from "@/services/vaultObjectStores";
 import { runSnippetIntoActiveSession, runSnippetIntoSessions } from "@/services/snippetRun";
 import { openPfTunnel, openRuleTunnel, resumeAutoPort, closePfTunnel } from "@/services/portForwardingTunnels";
+import { addHostAuthority, deleteHostAuthority, importHostAuthorities, importHostAuthoritiesText } from "@/services/hostAuthorities";
 import { joinSessionByCode } from "@/services/teamSessionJoin";
 import { saveObjectRules, syncWithFolder } from "@/services/ruleSetEditing";
 import { useSnippetTargetPicker } from "@/hooks/useSnippetTargetPicker";
@@ -445,6 +446,10 @@ const storeWrites: [string, () => unknown][] = [
   ["knownHost.removeKnownHost", () => useKnownHostStore.getState().removeKnownHost("kh1")],
   ["knownHost.moveKnownHostVault", () => useKnownHostStore.getState().moveKnownHostVault("kh1", "v2")],
   ["knownHost.copyKnownHostVault", () => useKnownHostStore.getState().copyKnownHostVault("kh1", "v2")],
+  ["hostAuthorities.addHostAuthority", () => addHostAuthority({ patterns: "*.example.com", port: 22, publicKey: "k" })],
+  ["hostAuthorities.deleteHostAuthority", () => deleteHostAuthority("a1")],
+  ["hostAuthorities.importHostAuthorities", () => importHostAuthorities()],
+  ["hostAuthorities.importHostAuthoritiesText", () => importHostAuthoritiesText("@cert-authority * k")],
 ];
 
 const syncApply: [string, () => unknown][] = [

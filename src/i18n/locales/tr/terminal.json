@@ -276,6 +276,8 @@
       "connectAndSave": "Bağlan ve kaydet",
       "continueAndSave": "Devam et ve kaydet",
       "steps": {
+        "waking": "Sunucu uyandırılıyor (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · {{waited}} / {{max}} sn",
         "tcpConnection": "TCP bağlantısı",
         "sshHandshake": "SSH el sıkışması",
         "authenticating": "Kimlik doğrulanıyor",
@@ -304,6 +306,9 @@
         "title": "Bağlantı başarısız",
         "retry": "Tekrar dene",
         "enableLegacyAndRetry": "Eski algoritmaları aç ve tekrar dene",
+        "allowProxyCommandAndRetry": "Bu komuta bu cihazda izin ver ve bağlan",
+        "proxyCommandNotAllowed": "Bu sunucu, bu cihazda henüz izin verilmemiş bir komut üzerinden bağlanıyor:",
+        "allowProxyCommandFailed": "İzin kaydedilemedi: {{error}}",
         "dismiss": "Kapat"
       },
       "hostKeyConflict": {
@@ -313,7 +318,11 @@
         "abort": "İptal et",
         "stored": "Kayıtlı",
         "received": "Alınan",
-        "description": "<host>{{address}}</host> sunucusunun parmak izi değişti."
+        "description": "<host>{{address}}</host> sunucusunun parmak izi değişti.",
+        "unknownTitle": "DOĞRULANMAMIŞ SUNUCU ANAHTARI",
+        "unknownDescription": "<host>{{address}}</host> bu cihazın tanımadığı bir anahtar sundu.",
+        "certificateExpected": "Güvenilen bir sertifika yetkilisi bu sunucuyu kapsıyor, ancak sunucu o yetkiliden geçerli bir sertifika sunmadı. Bu anahtara yalnızca parmak izini başka bir yoldan doğruladıysanız güvenin.",
+        "trust": "Bu anahtara güven"
       },
       "passphrasePrompt": {
         "title": "ANAHTAR PAROLA İFADESİ GEREKLİ",
@@ -360,6 +369,13 @@
         "onlyMe": "Yalnızca ben",
         "ownNote": "Yalnızca siz. Ekip arkadaşlarınız sunucunun kendi ayarlarını kullanmaya devam eder.",
         "teamNote": "Herkes, {{host}} sunucusunu tüm ekip için günceller. Yalnızca ben, sunucuyu olduğu gibi bırakır."
+      },
+      "authQuestion": {
+        "title": "Sunucu soruyor",
+        "host": "{{host}} oturumu",
+        "jumpHost": "Atlama sunucusu {{host}} oturumu",
+        "submit": "Oturum aç",
+        "insertCode": "Kayıtlı gizli anahtardan kodu ekle"
       }
     },
     "statusBar": {

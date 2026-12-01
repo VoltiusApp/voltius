@@ -28,6 +28,8 @@ pub struct KeyFiles {
     pub private_key: Option<String>,
     pub public_key: Option<String>,
     pub private_readable: bool,
+    /// `<key>-cert.pub`, which OpenSSH loads next to an IdentityFile.
+    pub certificate: Option<String>,
 }
 
 #[derive(Deserialize, Debug, Default, Clone, Copy, PartialEq)]
@@ -109,6 +111,9 @@ pub fn read_openssh(
 fn read_key(full: &Path, mode: PrivateKeys) -> KeyFiles {
     let pub_file = read_small(&PathBuf::from(format!("{}.pub", full.display())))
         .filter(|t| ssh_key::PublicKey::from_openssh(t.trim()).is_ok());
+    let certificate = read_small(&PathBuf::from(format!("{}-cert.pub", full.display())))
+        .map(|t| t.trim().to_string())
+        .filter(|t| russh::keys::Certificate::from_openssh(t).is_ok());
     let is_pub = full.extension().is_some_and(|e| e == "pub");
     let text = read_small(full);
     let derived = text.as_deref().and_then(public_half);
@@ -117,6 +122,7 @@ fn read_key(full: &Path, mode: PrivateKeys) -> KeyFiles {
         public_key: pub_file.or(derived),
         private_readable: private.is_some(),
         private_key: private.filter(|_| mode == PrivateKeys::Read),
+        certificate,
     }
 }
 
@@ -330,7 +336,7 @@ fn behind_dangling_link(path: &Path) -> bool {
         .is_some_and(|(a, m)| m.file_type().is_symlink() && std::fs::metadata(a).is_err())
 }
 
-fn wildcard(pattern: &str, name: &str) -> bool {
+pub(crate) fn wildcard(pattern: &str, name: &str) -> bool {
     let (p, n): (Vec<char>, Vec<char>) = (pattern.chars().collect(), name.chars().collect());
     let (mut pi, mut ni, mut star, mut mark) = (0, 0, None, 0);
     while ni < n.len() {
@@ -447,6 +453,7 @@ mod tests {
                 private_key: Some(pem),
                 public_key: Some(public),
                 private_readable: true,
+                certificate: None,
             }
         );
         assert_eq!(files.keys["~/.ssh/id_b"], KeyFiles::default());

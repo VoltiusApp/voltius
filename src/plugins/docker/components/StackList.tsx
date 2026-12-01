@@ -101,7 +101,7 @@ export function StackList({
           onClick={checkAll}
           disabled={isChecking || services.length === 0}
           title={t("checkStackUpdates")}
-          className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm text-(--t-text-muted) hover:bg-(--t-bg-hover) hover:text-(--t-text) disabled:opacity-40"
+          className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) disabled:opacity-40"
         >
           <Icon icon="lucide:circle-arrow-up" width={10} className={isChecking ? "animate-pulse" : ""} />
           {isChecking ? t("checking") : t("updates")}
@@ -129,7 +129,7 @@ export function StackList({
                     size="sm"
                   />
                   <div className="flex-1 min-w-0">
-                    <p className="text-[11px] text-(--t-text) truncate font-medium">{stack.name}</p>
+                    <p className="text-[11px] text-(--t-text-primary) truncate font-medium">{stack.name}</p>
                     <p className="text-[10px] text-(--t-text-muted) truncate">
                       {stack.status || t("stackRunning", { running: stack.running, total: stack.total })}
                     </p>
@@ -281,7 +281,7 @@ function ServiceRow({
     <div className="flex items-center gap-2 px-2 py-1.5 border-b border-(--t-border) last:border-0 hover:bg-(--t-bg-card-hover) group">
       <StatusDot tone={containerStateTone(state)} size="sm" />
       <div className="flex-1 min-w-0">
-        <p className="text-[11px] text-(--t-text) truncate">{service.service || service.name}</p>
+        <p className="text-[11px] text-(--t-text-primary) truncate">{service.service || service.name}</p>
         <p className="text-[10px] text-(--t-text-muted) truncate">{service.status || state}</p>
         <div className="flex items-center gap-1.5 min-w-0">
           <p className="text-[10px] text-(--t-text-muted) truncate font-mono">{service.image}</p>
@@ -307,7 +307,7 @@ function ServiceRow({
           disabled={!service.id}
           onClick={() => onLogs(service.id, service.name || service.service)}
           title={t("logs")}
-          className="p-1 rounded-sm text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text) disabled:opacity-30"
+          className="p-1 rounded-sm text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) disabled:opacity-30"
         >
           <Icon icon="lucide:scroll-text" width={12} />
         </button>
@@ -340,7 +340,7 @@ function Btn({
   disabled,
   busy,
   onClick,
-  color = "text-(--t-text-muted) hover:text-(--t-text)",
+  color = "text-(--t-text-muted) hover:text-(--t-text-primary)",
 }: {
   icon: string;
   title: string;

@@ -190,7 +190,7 @@
         ]
       },
       "integrations": {
-        "mobileSub": "MCP server for AI agents",
+        "mobileSub": "Password managers, MCP server",
         "label": "Integrations",
         "keywords": [
           "mcp",
@@ -654,6 +654,7 @@
     "integrations": {
       "mcp": {
         "title": "MCP",
+        "desktopOnly": "Desktop only: MCP clients reach Voltius through a local socket on your computer.",
         "sub": "Lets local MCP clients (like Claude Code) run commands, read, write and delete files on every host in your vault and on this computer, create, change or delete saved connections, keys and identities, run your saved snippets on those hosts, authorise SSH host keys, read the commands you have typed, see, cancel or retry your file transfers, see which of your saved hosts are reachable, rearrange your terminal tabs and split panes, manage your team's membership and invitations, share your terminal sessions with your team or hand off control of them, read and change every setting in this app, and read your subscription, over a private socket. Approval happens in that client, not in Voltius. Off by default. It can also install, update and remove plugins, and export or import your saved objects.",
         "running": "Running",
         "quickSetup": {
@@ -689,6 +690,42 @@
           "empty": "No installed plugin exposes tools.",
           "count_one": "{{count}} tool",
           "count_other": "{{count}} tools"
+        }
+      },
+      "passwordManagers": {
+        "title": "Password managers",
+        "hint": "Imported entries are compared with 1Password and Bitwarden at start and every six hours, only while the CLI is unlocked. Nothing is taken over without your choice.",
+        "linked": "Linked: {{count}}",
+        "lastChecked": "Checked {{when}}",
+        "never": "Not checked yet",
+        "checkNow": "Check now",
+        "unlink": "Unlink",
+        "noChanges": "No changes in {{manager}}.",
+        "desktopOnly": "Desktop only: the change checks run the password manager's CLI (op or bw), which phones don't have.",
+        "state": {
+          "unlocked": "Unlocked",
+          "locked": "Locked",
+          "signedOut": "Not signed in",
+          "missing": "CLI not found"
+        },
+        "changes": {
+          "title": "Changes in your password manager",
+          "toast": "Imported entries changed in your password manager: {{count}}",
+          "review": "Review",
+          "apply": "Apply",
+          "later": "Later",
+          "applyFailed": "Could not take over {{count}} entries. They stay in the list.",
+          "removed": "Removed from {{manager}}. Unlink it? The Voltius copy stays.",
+          "conflict": "Changed in Voltius too",
+          "fields": {
+            "username": "Username",
+            "password": "Password",
+            "totp": "TOTP secret",
+            "privateKey": "Private key",
+            "publicKey": "Public key",
+            "host": "Host",
+            "port": "Port"
+          }
         }
       }
     },
@@ -1244,6 +1281,15 @@
         "detectedNone": "Detected: none (connecting directly)",
         "passwordSaveFailed": "Couldn't save the proxy password: {{error}}"
       },
+      "proxyCommands": {
+        "title": "Allowed proxy commands",
+        "empty": "No proxy command has been allowed on this device yet.",
+        "desc": "Runs on this device when a host that uses it connects. Revoke it to be asked again.",
+        "revoke": "Revoke",
+        "revokeOne": "Revoke a command",
+        "revokeFailed": "Couldn't revoke: {{error}}",
+        "desktopOnly": "Proxy commands run only in the desktop app."
+      },
       "persistentSessions": {
         "title": "Persistent sessions",
         "desc": "Keep your shell and running processes alive across disconnects by wrapping the remote shell in tmux (falls back to screen). Requires tmux or screen on the host. Can be overridden per host, under Advanced in the connection's settings. If the host has no tmux, Voltius can install its own (no root needed) from the host's settings."
@@ -1333,7 +1379,7 @@
             "match": "Not synced · Match block",
             "include": "Not synced · Include could not be read",
             "includeOutside": "Not synced · Include outside ~/.ssh",
-            "proxyCommand": "Not synced · ProxyCommand not supported",
+            "proxyCommand": "Not synced · hosts with a ProxyCommand come in through Import",
             "key": "Key unreadable · host created without a key",
             "keyNotCopied": "Key not copied · host created without a key",
             "pending": "Waiting · the host has not arrived from your other device yet"
@@ -1431,6 +1477,9 @@
       },
       "mcpServer": {
         "label": "MCP server"
+      },
+      "passwordManagerChanges": {
+        "label": "Report changes from password managers"
       }
     },
     "shortcuts": {
@@ -1471,6 +1520,10 @@
         "newTab": {
           "label": "New Tab",
           "desc": "Go to hosts view"
+        },
+        "openLocalTerminal": {
+          "label": "Open Local Terminal",
+          "desc": "Open your preferred shell in a new tab"
         },
         "duplicateSession": {
           "label": "Duplicate Session",

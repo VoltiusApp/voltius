@@ -5,6 +5,7 @@ use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
 use crate::proxy::ProxySpec;
 use crate::sftp::attrs::{owners, AttrChange, OwnerInfo};
 use crate::sftp::SftpManager;
+use crate::ssh::auth_prompt::PendingPrompts;
 use crate::ssh::client::{HopRoute, JumpHostConnect};
 use crate::ssh::session::SessionManager;
 use std::sync::Arc;
@@ -49,6 +50,8 @@ pub async fn sftp_connect(
     proxy: Option<ProxySpec>,
     relink: Option<String>,
     knock: Option<KnockSpec>,
+    pending_prompts: State<'_, Arc<PendingPrompts>>,
+    interactive: Option<bool>,
 ) -> Result<String, AppError> {
     sftp_state
         .connect(
@@ -67,6 +70,9 @@ pub async fn sftp_connect(
             legacy_algorithms.unwrap_or(false),
             HopRoute { proxy, knock },
             relink.as_deref(),
+            interactive
+                .unwrap_or(false)
+                .then(|| Arc::clone(&*pending_prompts)),
         )
         .await
 }

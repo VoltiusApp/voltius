@@ -42,6 +42,9 @@ fn active_tunnel_lines(sessions: &HashMap<String, SessionPfState>) -> Vec<String
 /// One notification line, the way `ssh -L/-R/-D` reads: `L 8080 → db:5432`.
 fn tunnel_line(t: &ActiveTunnel) -> String {
     match t.tunnel_type {
+        TunnelType::Local if super::tunnel::is_unix_socket(&t.remote_host) => {
+            format!("L {} → {}", t.local_port, t.remote_host)
+        }
         TunnelType::Local => format!("L {} → {}:{}", t.local_port, t.remote_host, t.remote_port),
         TunnelType::Remote => {
             let target = t.target_host.as_deref().unwrap_or(&t.remote_host);

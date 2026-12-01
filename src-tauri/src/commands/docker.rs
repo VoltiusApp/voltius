@@ -5,6 +5,7 @@ use uuid::Uuid;
 use crate::{
     commands::host_command::host_command,
     docker::{
+        engine::Engine,
         local, remote,
         stream::DockerLogStreamManager,
         types::{
@@ -19,6 +20,12 @@ use crate::{
     },
 };
 
+host_command!(
+    docker_engines,
+    Vec<Engine>,
+    crate::docker::engine::detect,
+    local::engine
+);
 host_command!(docker_list_containers, Vec<DockerContainer>, remote::list_containers, local::list_containers, all: bool => all);
 host_command!(
     docker_list_images,
@@ -53,6 +60,7 @@ macro_rules! log_stream_command {
             session_id: String,
             is_remote: bool,
             local_shell: Option<String>,
+            engine: Option<Engine>,
             $subject: String,
             tail: u32,
         ) -> Result<String, String> {
@@ -60,7 +68,10 @@ macro_rules! log_stream_command {
             let sid = stream_id.clone();
 
             let join_handle = if is_remote {
-                let host = session_manager.get_machine(&session_id).await?;
+                let host = session_manager
+                    .get_machine(&session_id)
+                    .await?
+                    .using(engine);
                 tokio::spawn(async move {
                     $remote(app, sid, $subject, tail, host).await;
                 })
@@ -111,11 +122,15 @@ pub async fn docker_check_image_update(
     session_id: String,
     is_remote: bool,
     local_shell: Option<String>,
+    engine: Option<Engine>,
     image: String,
 ) -> Result<ImageUpdateStatus, String> {
     // Local "current" digest comes from the host the image lives on.
     let local_digest = if is_remote {
-        let host = session_manager.get_machine(&session_id).await?;
+        let host = session_manager
+            .get_machine(&session_id)
+            .await?
+            .using(engine);
         remote::local_image_digest(&host, &image).await
     } else {
         local::local_image_digest(local_shell.as_deref(), &image).await
@@ -188,8 +203,12 @@ pub async fn docker_sftp_open(
     sftp_state: State<'_, SftpManager>,
     session_id: String,
     container_id: String,
+    engine: Option<Engine>,
 ) -> Result<String, String> {
-    let host = session_manager.get_machine(&session_id).await?;
+    let host = session_manager
+        .get_machine(&session_id)
+        .await?
+        .using(engine);
     let live_handle = session_manager.get_session_handle(&session_id).await?;
 
     // A "Timeout" from SftpSession::new means the command we exec'd never spoke the SFTP
@@ -212,10 +231,11 @@ pub async fn docker_sftp_open(
            docker exec -i {cid} sh -c '{find_sftp}' 2>&1; \
          fi; \
          echo PROBE_DONE",
-        cid = container_id,
+        cid = shell_quote(&container_id),
     );
 
-    let report = host.stdout(&probe, Duration::from_secs(15)).await?;
+    let report =
+        crate::docker::engine::engine_stdout(&host, &probe, Duration::from_secs(15)).await?;
     let nsenter_ok = report.lines().any(|l| l.trim() == "NSENTER=ok");
     let sftp_path = report
         .lines()
@@ -228,7 +248,7 @@ pub async fn docker_sftp_open(
             // images). Fall back to the `docker exec` filesystem shim, which needs
             // only docker access — no binary, no nsenter, no root.
             return sftp_state
-                .open_docker(live_handle, host.nest(docker_exec(&container_id)))
+                .open_docker(live_handle, host.nest(docker_exec(engine, &container_id)))
                 .await;
         }
     };
@@ -237,11 +257,17 @@ pub async fn docker_sftp_open(
     // Shell commands (tar, hashes, chmod) enter the container the same way.
     let inside = if nsenter_ok {
         format!(
-            "nsenter --target \"$(docker inspect --format '{{{{.State.Pid}}}}' {cid} 2>/dev/null)\" --mount --",
-            cid = shell_quote(&container_id),
+            "nsenter --target \"$({inspect} 2>/dev/null)\" --mount --",
+            inspect = crate::docker::engine::engine_prefix(
+                engine,
+                &format!(
+                    "inspect --format '{{{{.State.Pid}}}}' {}",
+                    shell_quote(&container_id)
+                )
+            ),
         )
     } else {
-        docker_exec(&container_id)
+        docker_exec(engine, &container_id)
     };
     sftp_state
         .open_exec(live_handle, host.nest(inside), sftp_path)

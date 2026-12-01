@@ -194,6 +194,7 @@
       "secretsUploadPending": "Taşındı, ancak kimlik bilgileri henüz yüklenemedi. Bu cihazda kalıyor ve kasa bir sonraki yüklendiğinde yeniden denenecek: {{error}}",
       "failedToSaveTeamSecret": "Ekibin gizli bilgisi kaydedilemedi: {{status}}",
       "serverLacksTeamSecretType": "Bu Voltius sunucusu, bunu bir ekip kasasında saklamak için çok eski. Yöneticisinden sunucuyu güncellemesini isteyin, ardından yeniden kaydedin.",
+      "personalOnlyTeamSecret": "TOTP gizli anahtarları kişisel kasalarda kalır ve bir ekiple paylaşılmaz.",
       "teamSecretRefused": "Ekip kasası bunu kabul etmedi, bu yüzden kaydedilmedi: {{error}}",
       "teamSecretUploadPending": "Henüz ekip kasasına yüklenmedi. Voltius kapanana kadar saklanıyor ve kasa bir sonraki yüklendiğinde yeniden denenecek: {{error}}",
       "failedToLoadServerCapabilities": "Sunucunun neleri desteklediği denetlenemedi ({{status}})",

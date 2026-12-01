@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { keyCertificate } from "@/services/keyCertificate";
+import { reportWakeStep, wakeBeforeConnect } from "@/services/wakeOnLan";
 import i18n from "@/i18n";
 import type { Connection, ConnectionFormData, ContainerTarget, NetbirdChallenge, NetbirdSettings, TailscaleAuth, ConnectRetryOverride, IdentitySaveAs, TerminalSession, SerialConnectParams, SerialLine } from "@/types";
 import { sshConnect, sshDisconnect, sshDisconnectForReconnect, sshDetectDistro, sshSendInput } from "@/services/ssh";
@@ -9,13 +11,13 @@ import { resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } f
 import { localConnect, localDisconnect, policyShell } from "@/services/local";
 import { serialConnect, serialDisconnect, serialSetLine } from "@/services/serial";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
-import { identityCredentials, type ResolvedCredentials } from "@/services/credentialLogic";
+import { identityCredentials, type ResolvedCredentials, keyMaterial } from "@/services/credentialLogic";
 import { connectionAuditMetadata } from "@/services/connectionAuditMetadata";
 import { resolveFirstHop, type HopRoute } from "@/services/proxy";
 import { setEphemeralCredentials, clearEphemeralCredentials } from "@/services/ephemeralCredentials";
 import { storeSecret, getSecret } from "@/services/vault";
 import { identityPickIssueOf, type IdentityPickIssue } from "@/services/credentialPlan";
-import { backendErrorCode, describeError, type BackendErrorCode } from "@/services/backendErrors";
+import { backendErrorCode, describeError, type BackendErrorCode, backendErrorParams } from "@/services/backendErrors";
 import { reportUploadFailure } from "@/services/secretRouting";
 import { useIdentityPickStore } from "@/stores/identityPickStore";
 import { findLoadedIdentity, isOwnLoadedIdentity } from "@/services/loadedIdentities";
@@ -76,7 +78,9 @@ interface SessionStore {
   markConnecting: (sessionId: string) => void;
   setReconnectWait: (sessionId: string, wait: ReconnectWait | undefined) => void;
   removeSession: (sessionId: string) => void;
-  reconnect: (sessionId: string, options?: { restore?: boolean; skipIdentityPick?: boolean }) => Promise<void>;
+  /** `joinShared`: may open on a connection another tab of the host shares. Off for a reconnect the
+   * user asked for, which must dial afresh. */
+  reconnect: (sessionId: string, options?: { restore?: boolean; skipIdentityPick?: boolean; joinShared?: boolean }) => Promise<void>;
   /** Silent reconnect for the auto-backoff loop: performs the same connect as
    * reconnect() but mutates no visible status, returning the outcome so the loop
    * can hold a single steady "reconnecting" state and decide what to surface. */
@@ -87,7 +91,7 @@ interface SessionStore {
   reconnectWithHostPatch: (sessionId: string, patch: Partial<ConnectionFormData>) => Promise<void>;
   restoreSessions: (sessions: TerminalSession[], activeSessionId: string | null) => void;
   markConnected: (sessionId: string) => void;
-  markError: (sessionId: string, message: string, code?: BackendErrorCode, identityPick?: IdentityPickIssue) => void;
+  markError: (sessionId: string, message: string, code?: BackendErrorCode, identityPick?: IdentityPickIssue, params?: Record<string, string>) => void;
   /** Name a tab. A blank name clears it, so the tab falls back to the connection. */
   renameSession: (sessionId: string, title: string | null) => void;
   setWebIcon: (sessionId: string, icon: string) => void;
@@ -162,11 +166,15 @@ async function buildSshConnectOptions(
   keepaliveMax: number;
   persist: boolean;
   detachedTtlSecs: number | null;
+  shareConnection: boolean;
   proxy: HopRoute["proxy"];
   knock: HopRoute["knock"];
   cols?: number;
   rows?: number;
 }> {
+  // Every terminal dial builds its options here (SFTP wakes in sftpTarget), so a
+  // sleeping host is woken before each one; an awake host costs one probe.
+  await wakeBeforeConnect(connection, { onWaiting: reportWakeStep(`ssh-step-${sessionId}`, connection.host) });
   const [jumpHosts, route] = await Promise.all([resolveJumpHosts(connection), resolveFirstHop(connection)]);
   const envVars = connection.env_vars?.map((e): [string, string] => [e.key, e.value]) ?? [];
   const { intervalSecs, max } = resolveKeepalive(resolveHostKeepalive(connection.keepalive_preset));
@@ -194,6 +202,7 @@ async function buildSshConnectOptions(
     keepaliveMax: max,
     persist: resolvePersistSession(connection.persist_session),
     detachedTtlSecs: resolveDetachedTtlSecs(),
+    shareConnection: connection.share_connection ?? false,
     ...route,
     ...dims,
   };
@@ -299,10 +308,16 @@ function withSessionConnectLock<T>(sessionId: string, fn: () => Promise<T>): Pro
 
 // Credentials can resolve after the tab closed, too late for the backend's early-close window.
 function sshConnectOpen(params: Parameters<typeof sshConnect>[0]): Promise<void> {
-  if (!useSessionStore.getState().sessions.some((s) => s.id === params.sessionId)) {
-    return Promise.reject(new Error("Connection cancelled."));
-  }
-  return sshConnect(params);
+  const open = () => {
+    if (!useSessionStore.getState().sessions.some((s) => s.id === params.sessionId)) {
+      return Promise.reject(new Error("Connection cancelled."));
+    }
+    return sshConnect(params);
+  };
+  // Tabs that could share one connection dial one at a time, so the first one's dial carries the rest.
+  return params.shareConnection && params.connectionId
+    ? withSessionConnectLock(`shared-connection:${params.connectionId}:${params.username}`, open)
+    : open();
 }
 
 /** Connects `session` again under its id; a container tab first tries a connection its host's other
@@ -312,6 +327,7 @@ async function redialSsh(
   connection: Connection,
   credentialsFor: () => Promise<ResolvedCredentials>,
   restore: boolean,
+  joinShared: boolean,
 ): Promise<ResolvedCredentials | undefined> {
   const sessionId = session.id;
   const dial = async (container?: ContainerTarget) => {
@@ -327,9 +343,11 @@ async function redialSsh(
       passphrase: credentials.passphrase,
       connectionId: connection.id,
       restore,
+      joinShared,
       attachOnly: !!(session.persist && session.everConnected),
       ...opts,
-      ...(container && { container, persist: false, restore: false, attachOnly: false }),
+      // A container tab never shares, so it doesn't queue behind the host's other dials.
+      ...(container && { container, persist: false, restore: false, attachOnly: false, shareConnection: false }),
     });
     return credentials;
   };
@@ -340,7 +358,7 @@ async function redialSsh(
       return dial();
     });
   }
-  const target = containerTargetOf(exec);
+  const target = containerTargetOf(exec, connection.id);
   // Container tabs dropped together queue per host, so the first one's dial carries the rest.
   return withSessionConnectLock(`container-exec:${connection.id}`, () =>
     withSessionConnectLock(sessionId, async () => {
@@ -467,15 +485,16 @@ function markSessionError(
   set: SessionSetter,
   sessionId: string,
   err: unknown,
-  { onlyIfConnecting = false, code, identityPick }: { onlyIfConnecting?: boolean; code?: BackendErrorCode; identityPick?: IdentityPickIssue } = {},
+  { onlyIfConnecting = false, code, identityPick, params }: { onlyIfConnecting?: boolean; code?: BackendErrorCode; identityPick?: IdentityPickIssue; params?: Record<string, string> } = {},
 ) {
   const msg = describeError(err, i18n.t);
   const errorCode = code ?? backendErrorCode(err) ?? undefined;
+  const errorParams = params ?? backendErrorParams(err);
   const pick = identityPick ?? identityPickIssueOf(err);
   patchSession(
     set,
     sessionId,
-    { status: "error", errorMessage: msg, errorCode, identityPick: pick },
+    { status: "error", errorMessage: msg, errorCode, errorParams, identityPick: pick },
     (sess) => !onlyIfConnecting || sess.status === "connecting",
   );
 }
@@ -503,6 +522,7 @@ function markSessionConnecting(set: SessionSetter, sessionId: string) {
     status: "connecting",
     errorMessage: undefined,
     errorCode: undefined,
+    errorParams: undefined,
     identityPick: undefined,
     reconnectWait: undefined,
   });
@@ -547,11 +567,11 @@ async function resolveOverrideAuth(connection: Connection, override: ConnectRetr
 
   if (override.identityId) {
     const identity = findLoadedIdentity(override.identityId);
-    if (identity) return identityCredentials(identity, tolerant);
+    if (identity) return identityCredentials(identity, tolerant, keyCertificate);
   } else if (override.keyId) {
     return {
       username,
-      privateKey: (await tolerant(`key:${override.keyId}:private`)) ?? undefined,
+      privateKey: await keyMaterial(override.keyId, tolerant, keyCertificate),
       passphrase: (await tolerant(`key:${override.keyId}:passphrase`)) ?? undefined,
       keyId: override.keyId,
     };
@@ -1018,11 +1038,12 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       status: "connected",
       errorMessage: undefined,
       errorCode: undefined,
+      errorParams: undefined,
       reconnectWait: undefined,
       everConnected: true,
     }),
 
-  markError: (sessionId, message, code, identityPick) => markSessionError(set, sessionId, message, { code, identityPick }),
+  markError: (sessionId, message, code, identityPick, params) => markSessionError(set, sessionId, message, { code, identityPick, params }),
 
   reconnect: async (sessionId, options) => {
     const session = get().sessions.find((s) => s.id === sessionId);
@@ -1057,6 +1078,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         connection,
         () => resolveSessionCredentials(connection, sessionId),
         options?.restore ?? false,
+        options?.joinShared ?? false,
       );
       setSkipPick(set, sessionId, false);
       markSshConnected(set, sessionId, credentials?.username ?? session.connectedUsername);
@@ -1093,6 +1115,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         connection,
         () => resolveConnectionCredentials(connection),
         options?.restore ?? false,
+        true,
       );
       setSkipPick(set, sessionId, false);
       patchSession(set, sessionId, { connectedUsername: credentials?.username ?? session.connectedUsername });
@@ -1103,6 +1126,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         ok: false,
         errorMessage: describeError(err, i18n.t),
         errorCode: backendErrorCode(err) ?? undefined,
+        errorParams: backendErrorParams(err),
         identityPick: identityPickIssueOf(err),
       };
     }
@@ -1136,6 +1160,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
           passphrase,
           connectionId: connection.id,
           attachOnly: !!(session.persist && session.everConnected),
+          joinShared: false,
           ...opts,
         });
       });
@@ -1207,6 +1232,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
           passphrase,
           connectionId: connection.id,
           attachOnly: !!(session.persist && session.everConnected),
+          joinShared: false,
           ...opts,
         }),
       );

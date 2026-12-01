@@ -285,6 +285,8 @@
       "connectAndSave": "Connecter et enregistrer",
       "continueAndSave": "Continuer et enregistrer",
       "steps": {
+        "waking": "Réveil de l'hôte (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · {{waited}} s sur {{max}} s",
         "tcpConnection": "Connexion TCP",
         "sshHandshake": "Négociation SSH",
         "authenticating": "Authentification",
@@ -313,6 +315,9 @@
         "title": "Échec de la connexion",
         "retry": "Réessayer",
         "enableLegacyAndRetry": "Activer les algorithmes hérités et réessayer",
+        "allowProxyCommandAndRetry": "Autoriser cette commande sur cet appareil et se connecter",
+        "proxyCommandNotAllowed": "Cet hôte se connecte via une commande sur cet appareil qui n'y a pas encore été autorisée :",
+        "allowProxyCommandFailed": "Impossible d'enregistrer l'autorisation : {{error}}",
         "dismiss": "Ignorer"
       },
       "hostKeyConflict": {
@@ -322,7 +327,11 @@
         "abort": "Abandonner",
         "stored": "Enregistrée",
         "received": "Reçue",
-        "description": "L'empreinte de <host>{{address}}</host> a changé."
+        "description": "L'empreinte de <host>{{address}}</host> a changé.",
+        "unknownTitle": "CLÉ D'HÔTE NON VÉRIFIÉE",
+        "unknownDescription": "<host>{{address}}</host> a présenté une clé que cet appareil ne connaît pas.",
+        "certificateExpected": "Une autorité de certification approuvée couvre cet hôte, mais il n'a présenté aucun certificat valide de cette autorité. N'approuvez cette clé que si vous avez vérifié son empreinte par un autre moyen.",
+        "trust": "Approuver cette clé"
       },
       "passphrasePrompt": {
         "title": "PHRASE DE PASSE DE CLÉ REQUISE",
@@ -369,6 +378,13 @@
         "onlyMe": "Moi seulement",
         "ownNote": "Vous seul. Vos coéquipiers gardent les réglages de l'hôte.",
         "teamNote": "« Tout le monde » modifie {{host}} pour toute l'équipe. « Moi seulement » laisse l'hôte tel quel."
+      },
+      "authQuestion": {
+        "title": "Le serveur demande",
+        "host": "Connexion à {{host}}",
+        "jumpHost": "Connexion à l'hôte de rebond {{host}}",
+        "submit": "Se connecter",
+        "insertCode": "Insérer le code du secret enregistré"
       }
     },
     "statusBar": {

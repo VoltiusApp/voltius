@@ -63,6 +63,8 @@
       "legacyAlgorithms": "Eski algoritmalar",
       "legacyAlgorithmsTooltip": "Eski Cisco IOS gibi eski cihazlar için zayıf, eski algoritmalara (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) izin verir. Güçlü algoritmalar yine de önceliklidir. Yalnızca bunu gerektiren sunucularda etkinleştirin.",
       "agentForwarding": "Ajan yönlendirme",
+      "shareConnection": "Paylaşılan bağlantı",
+      "shareConnectionHint": "Bu sunucunun yeni sekmeleri, başka bir sekmenin zaten tuttuğu bağlantı üzerinde açılır, OpenSSH'teki ControlMaster gibi: ikinci oturum açma ve ikinci 2FA istemi yok. Son sekmeyi kapatmak bağlantıyı kapatır; bağlantı koparsa üzerindeki tüm sekmeler yeniden bağlanır.",
       "serialAutoReconnect": "Otomatik yeniden bağlan",
       "serialAutoReconnectTooltip": "Bağlantı koptuğunda portu otomatik olarak yeniden açar. Yazılımını yeniden yüklediğiniz kartlarda bunu kapatın; aksi hâlde yeniden deneme döngüsü, yükleme aracının ihtiyaç duyduğu portu geri alır.",
       "shellIntegration": "Kabuk entegrasyonu",
@@ -103,7 +105,8 @@
           "system": "Sistem",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "Komut"
         },
         "host": "Proxy sunucusu",
         "port": "Proxy portu",
@@ -111,7 +114,14 @@
         "portInvalid": "Port 1 ile 65535 arasında olmalıdır",
         "username": "Proxy kullanıcı adı",
         "password": "Proxy parolası",
-        "passwordSaved": "••• kayıtlı"
+        "passwordSaved": "••• kayıtlı",
+        "command": "Proxy komutu",
+        "commandHint": "Bu cihazda çalışır ve SSH bağlantısını kendi girdisi ve çıktısı üzerinden taşır, OpenSSH'teki ProxyCommand gibi. %h ve %n sunucu, %p bağlantı noktası, %r kullanıcı, %% yüzde işaretidir. Her cihaz çalıştırmadan önce bir kez sorar.",
+        "commandMissing": "Bağlanmak için komutu girin",
+        "commandDesktopOnly": "Yalnızca masaüstü uygulamasında",
+        "commandNotWithJumpHosts": "Atlama sunucularıyla birlikte olmaz: ilk atlama sunucusunda ayarlayın",
+        "commandWithJumpHosts": "Bu sunucunun atlama sunucuları da var. Onları kaldırın veya komutu bunun yerine ilk atlama sunucusunda ayarlayın.",
+        "jumpHostsNotWithCommand": "Proxy komutuyla birlikte olmaz"
       },
       "connectAsHost": "Sunucu kimlik bilgisi",
       "sharedWithTeam": "ekiple paylaşılan",
@@ -241,6 +251,7 @@
       "title": "Port vuruşu",
       "enable": "Bağlanmadan önce vuruş yap",
       "hint": "Her SSH, SFTP ve port yönlendirme bağlantısından önce bu cihazdan, bu sunucunun proxy'si üzerinden gönderilir.",
+      "unavailableViaCommand": "Bu sunucu bir proxy komutu üzerinden bağlanırken kullanılamaz.",
       "viaBastion": "Bu sunucu {{name}} üzerinden bağlanır, bu yüzden Voltius {{name}} sunucusuna onun kendi vuruş ayarlarıyla vuruş yapar.",
       "sequence": "Dizi",
       "reorderHint": "Sıralamak için basılı tutup sürükleyin · Bu sırayla gönderilir",
@@ -257,11 +268,29 @@
         "empty": "En az bir port ekleyin.",
         "port": "Portlar 1 ile 65535 arasında olmalıdır.",
         "udp-proxy": "UDP vuruşları bu sunucunun proxy'sinden geçemez. TCP adımları ya da doğrudan bağlantı kullanın.",
-        "udp-system": "Sistem proxy'si kullanılıyorsa UDP vuruşları başarısız olur."
+        "udp-system": "Sistem proxy'si kullanılıyorsa UDP vuruşları başarısız olur.",
+        "proxy-command": "Port vuruşları bir proxy komutu üzerinden gönderilemez. Port vuruşunu kapatın veya bu sunucu için başka bir proxy seçin."
       },
       "serverTooOld": "Bu Voltius sunucusu, ekip kasasındaki sunucuların port vuruşu dizilerini saklamak için çok eski. Burada port vuruşunu kullanmak için yöneticisinden Voltius sunucusunu güncellemesini isteyin.",
       "sequenceUnavailable": "Bu sunucunun vuruş dizisi bu cihazda kullanılamıyor.",
       "sequenceInvalid": "Bu sunucunun vuruş dizisi geçersiz. Sunucunun Port vuruşu ayarlarından düzeltin."
+    },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Bu sunucuyu uyandır",
+      "hint": "Sunucuyu açan bir sihirli paket gönderir. Siz başka bir adres belirlemezseniz yerel ağın yayın adresine gider ve yalnızca onu ileten bir yönlendiriciden geçer.",
+      "mac": "MAC adresi",
+      "macInvalid": "00:1a:2b:3c:4d:5e gibi bir MAC adresi girin",
+      "broadcast": "Yayın adresi",
+      "port": "Port",
+      "onConnect": "Bağlanmadan önce uyandır",
+      "wait": "Uyandırdıktan sonra bekle",
+      "waitNote": "Saniye, en fazla {{max}}",
+      "sendNow": "Şimdi gönder",
+      "sent": "Paket gönderildi",
+      "broadcastInvalid": "192.168.1.255 gibi bir IPv4 adresi girin",
+      "jumpHostsNote": "Atlama sunucularıyla kullanılamaz: paket yalnızca bu cihazın ağına ulaşır.",
+      "iosNote": "iOS, uygulamaların Wake-on-LAN paketi göndermesine izin vermez. Diğer cihazlarınız bu ayarları kullanmaya devam eder."
     },
     "netbird": {
       "title": "NetBird SSH",
@@ -275,6 +304,16 @@
       "tokenType": "NetBird tarafından kabul edilen belirteç",
       "incomplete": "Bir HTTPS sağlayıcısı, istemci kimliği ve eşin SHA256 ana bilgisayar anahtarı parmak izini girin.",
       "unsupported": "Google kullanılamaz: cihaz ve belirteç uç noktaları, sağlayıcıdan farklı bir kaynakta bulunur."
+    },
+    "totp": {
+      "secret": "TOTP gizli anahtarı (iki faktör)",
+      "placeholder": "Base32 anahtar veya otpauth:// bağlantısı",
+      "invalid": "Bu bir TOTP gizli anahtarı değil: Base32 anahtarı veya otpauth:// bağlantısını kullanın.",
+      "currentCode": "Geçerli kod:",
+      "autofill": "Kodları otomatik doldur",
+      "autofillHint": "Voltius sunucunun doğrulama kodu sorusunu kendisi yanıtlar. Kasanız o zaman iki faktörü de tutar.",
+      "autofillNeedsSecret": "Açmak için yukarıya geçerli bir TOTP gizli anahtarı girin.",
+      "teamDisabled": "TOTP gizli anahtarları kişisel kasalarda kalır. Sunucu sorduğunda Voltius kodu size sorar."
     }
   }
 }

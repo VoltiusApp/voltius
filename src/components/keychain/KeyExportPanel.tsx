@@ -22,6 +22,8 @@ import type { SortMode } from "@/components/shared/ToolbarViewControls";
 import type { SshKey } from "@/types";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { compareStrings } from "@/utils/localeFormat";
+import { proxyCommandPromptOfError, type ProxyCommandPrompt } from "@/services/proxyCommandTrust";
+import { ProxyCommandApproval } from "@/components/shared/ProxyCommandApproval";
 
 // ─────────────────────────────────────────────────────────────────
 // sortByMode helper (used by KeychainPage for keys/identities)
@@ -54,6 +56,7 @@ export function KeyExportPanel({ sshKey, onClose }: { sshKey: SshKey; onClose: (
   const [showHostSelect, setShowHostSelect] = useState(false);
   const [exportStatus, setExportStatus] = useState<"idle" | "loading" | "error">("idle");
   const [exportError, setExportError] = useState("");
+  const [proxyPrompt, setProxyPrompt] = useState<ProxyCommandPrompt>();
   const [publicHalf, setPublicHalf] = useState<"checking" | "ready" | "missing">("checking");
   const { createRipple: rippleExport, rippleEls: ripplesExport } = useRipple();
 
@@ -78,6 +81,7 @@ export function KeyExportPanel({ sshKey, onClose }: { sshKey: SshKey; onClose: (
     if (!selectedHost) return;
     setExportStatus("loading");
     setExportError("");
+    setProxyPrompt(undefined);
     try {
       await addKeyToHost({ sshKey, connection: selectedHost, location, filename, script });
       // Said where the eye already is rather than in a panel that is closing.
@@ -92,6 +96,7 @@ export function KeyExportPanel({ sshKey, onClose }: { sshKey: SshKey; onClose: (
       onClose();
     } catch (e) {
       setExportError(String(e));
+      setProxyPrompt(proxyCommandPromptOfError(e, handleExport));
       setExportStatus("error");
     }
   };
@@ -180,7 +185,8 @@ export function KeyExportPanel({ sshKey, onClose }: { sshKey: SshKey; onClose: (
         {/* The outcome belongs against the button that caused it: in the scroll
             area it landed below the fold, so a click looked like it did nothing. */}
         <div className="px-4 py-3 border-t border-t-(--t-border) space-y-2" data-export-footer>
-          {exportStatus === "error" && (
+          {exportStatus === "error" && proxyPrompt && <ProxyCommandApproval prompt={proxyPrompt} />}
+          {exportStatus === "error" && !proxyPrompt && (
             <div className="flex items-start gap-2 px-3 py-2.5 rounded-lg max-h-20 overflow-y-auto" style={statusSurface("error")}>
               <Icon icon="lucide:circle-x" width={14} className="shrink-0" style={{ marginTop: 1 }} />
               <span className="text-xs break-all">{exportError}</span>

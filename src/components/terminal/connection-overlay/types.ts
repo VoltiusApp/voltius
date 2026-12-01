@@ -2,6 +2,7 @@ import type { IdentityPickIssue } from "@/services/credentialPlan";
 import type { ReactNode } from "react";
 import type { ConnectRetryOverride, KnownHost, NetbirdChallenge, NetbirdSettings, TerminalSession } from "@/types";
 import type { BackendErrorCode } from "@/services/backendErrors";
+import type { ProxyCommandPrompt } from "@/services/proxyCommandTrust";
 
 export type StepStatus = "pending" | "active" | "done" | "error";
 
@@ -28,6 +29,8 @@ export interface HostKeyConflictEvent {
   port: number;
   stored_entries: KnownHost[];
   new_fingerprint: string;
+  /** A certificate authority covers this host, but it showed no valid certificate from it. */
+  certificate_expected?: boolean;
 }
 
 export type HostKeyConflictAction = "add_new" | "replace" | "abort";
@@ -69,11 +72,13 @@ export interface ConnectionOverlayProps {
   onUseHostCredential?: () => void;
   /** Offered in place of Retry when only legacy algorithms would negotiate. */
   onEnableLegacyAlgorithms?: () => void;
+  /** The proxy command this device refused, offered for approval and a retry. */
+  proxyCommandPrompt?: ProxyCommandPrompt;
 }
 
 export interface DecisionPanelAction {
   label: string;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   disabled?: boolean;
   /** Closes the tab, so a locked tab greys it out. */
   dismisses?: boolean;

@@ -29,7 +29,11 @@ async function lockKind(): Promise<LockKind | null> {
 }
 
 async function engage(kind: LockKind): Promise<void> {
-  if (kind === "screen") return useAppLockStore.getState().lockScreen();
+  // The vault lock drops the Bitwarden session in the backend; the screen lock keeps the vault open.
+  if (kind === "screen") {
+    void invoke("pm_forget").catch(() => {});
+    return useAppLockStore.getState().lockScreen();
+  }
   await lockVaultSession({ keepKeychainEntry: useSecurityStore.getState().systemAuthUnlock });
 }
 

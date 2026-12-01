@@ -54,6 +54,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "证书",
+        "expired": "证书已过期",
+        "notYetValid": "证书尚未生效",
+        "unusable": "证书不可用"
+      },
       "addedOn": "添加于 {{date}}",
       "passwordBadge": "密码",
       "sshKeysLabel": "SSH 密钥",
@@ -90,6 +96,19 @@
       "invalidKey": "无效密钥",
       "invalidPublicKey": "这不是 SSH 公钥 —— 应为单行的「ssh-ed25519 AAAA… 注释」格式。它不会被保存，也无法添加到主机。",
       "keyPassphrasePlaceholder": "密钥口令",
+      "certificate": "证书",
+      "certificateHint": "由你的 CA 签发的密钥 -cert.pub 文件。信任该 CA 的服务器会接受它；其他服务器仍接受密钥本身。",
+      "certificateInvalid": "这不是 OpenSSH 证书（证书以类似 ssh-ed25519-cert-v01@openssh.com 的内容开头）。",
+      "certificateStatus": {
+        "otherKey": "此证书属于另一个密钥，因此不会被使用。",
+        "unreadable": "无法读取此证书。",
+        "expired": "已于 {{date}} 过期——服务器会拒绝它，因此只会尝试密钥本身",
+        "notYetValid": "{{date}} 之前无效",
+        "validUntil": "有效期至 {{date}}",
+        "validForever": "永不过期",
+        "principals": "Principals：{{principals}}",
+        "anyPrincipal": "任意用户"
+      },
       "incompleteKey": "密钥不完整",
       "unrecognizedKey": "无法识别的密钥格式"
     },

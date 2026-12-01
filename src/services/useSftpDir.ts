@@ -18,12 +18,12 @@ import { joinPath } from "@/components/filetransfer/moveTargetCore";
 import { closedPhase, connectErrorPhase, useConnectRetry } from "@/hooks/useConnectRetry";
 import { revokedPhase, useConnectionRevoked } from "@/hooks/useConnectionRevoked";
 import type { Connection } from "@/types";
-import type { BackendErrorCode } from "@/services/backendErrors";
+import type { BackendErrorCode, ErrorParams } from "@/services/backendErrors";
 
 export type SftpPhase =
   | { tag: "connecting" }
   | { tag: "connected"; sftpId: string; readOnly?: boolean }
-  | { tag: "error"; message: string; errorCode?: BackendErrorCode; final?: boolean };
+  | { tag: "error"; message: string; errorCode?: BackendErrorCode; errorParams?: ErrorParams; final?: boolean };
 
 /** Parent of a POSIX path; "/" stays "/". */
 export function parentDir(path: string): string {
@@ -46,14 +46,14 @@ export type SftpDirTarget = Connection | { device: MyDevice };
 const targetKey = (t: SftpDirTarget | undefined) => (t ? sftpDirKey(t) : undefined);
 
 export async function connectTarget(
-  target: SftpDirTarget, connectId: string, opts: { interactive?: boolean; relink?: string } = {},
+  target: SftpDirTarget, connectId: string, opts: { interactive?: boolean; background?: boolean; relink?: string } = {},
 ): Promise<{ sftpId: string; readOnly?: boolean; rttMs?: number }> {
   if ("device" in target) {
     const opened = await connectDevice(target.device.deviceId, connectId, opts.relink);
     useEditorStore.getState().setSftpReadOnly(opened.sftpId, !!opened.readOnly);
     return opened;
   }
-  const sftpId = await connectFileBackend(target, connectId, opts.interactive, opts.relink);
+  const sftpId = await connectFileBackend(target, connectId, opts.interactive, opts.relink, opts.background);
   useConnectionStore.getState().setLastUsed(target.id).catch(() => {});
   return { sftpId };
 }

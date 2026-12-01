@@ -1,7 +1,7 @@
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useFolderStore } from "@/stores/folderStore";
 import { useIdentityStore } from "@/stores/identityStore";
-import { useKeyStore } from "@/stores/keyStore";
+import { allKeys, useKeyStore } from "@/stores/keyStore";
 import { usePortForwardingStore } from "@/stores/portForwardingStore";
 import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useSnippetStore } from "@/stores/snippetStore";
@@ -96,7 +96,7 @@ const teamItems = <T>(byTeam: Record<string, T[]>): T[] =>
 /** Every vault-object store, personal and team records alike, behind one interface. */
 export const storeObjectPorts: VaultObjectPorts = {
   connections: () => [...useConnectionStore.getState().connections, ...teamItems(useConnectionStore.getState().teamConnections)],
-  keys: () => [...useKeyStore.getState().keys, ...Object.values(useKeyStore.getState().teamKeys).flat()],
+  keys: () => allKeys(),
   identities: () => [...useIdentityStore.getState().identities, ...Object.values(useIdentityStore.getState().teamIdentities).flat()],
   snippets: () => [...useSnippetStore.getState().snippets, ...Object.values(useSnippetStore.getState().teamSnippets).flat()],
   rules: () => [...usePortForwardingStore.getState().rules, ...Object.values(usePortForwardingStore.getState().teamRules).flat()],

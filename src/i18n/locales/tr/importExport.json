@@ -212,6 +212,26 @@
       "export": "Dışa aktar",
       "importEllipsis": "İçe aktar…",
       "exportEllipsis": "Dışa aktar…"
+    },
+    "passwordManagers": {
+      "chip": "Parola yöneticisi",
+      "hint": "Voltius girdileri yöneticinin kendi CLI aracıyla bir kez okur ve kasanızda bir kopyasını tutar. Bağlı kalmaz.",
+      "loading": "Girdiler okunuyor…",
+      "missing": "{{cli}} yüklü değil veya PATH içinde değil.",
+      "signedOut": "Bir kez terminalde oturum açın, sonra yeniden deneyin:",
+      "lockedOp": "1Password kilitli. 1Password uygulamasının kilidini açın (veya op signin çalıştırın), sonra yeniden deneyin.",
+      "masterPassword": "Bitwarden ana parolası",
+      "unlock": "Kilidi aç",
+      "retry": "Yeniden dene",
+      "search": "Girdilerde ara",
+      "all": "Tüm girdiler",
+      "noEntries": "Eşleşen girdi yok.",
+      "alreadyImported": "zaten içe aktarıldı",
+      "importSelected": "Seçilenleri içe aktar ({{count}})",
+      "imported": "{{count}} nesne içe aktarıldı. Voltius, {{manager}} içindeki sonraki değişiklikleri bildirir.",
+      "pickManager": "Girdilerini okumak için bir parola yöneticisi seçin.",
+      "totpSkipped": "Dışarıda bırakılan TOTP gizli anahtarları: {{count}}. Voltius yalnızca Base32 gizli anahtarı veya otpauth://totp bağlantısı kullanabilir.",
+      "desktopOnly": "Parola yöneticisinden içe aktarma masaüstü uygulamasını gerektirir: girdiler yöneticinin CLI aracıyla (op veya bw) okunur ve telefonlarda bu araç yoktur."
     }
   }
 }

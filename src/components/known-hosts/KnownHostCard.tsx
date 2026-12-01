@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { BaseCard } from "@/components/shared/BaseCard";
-import { fingerprintLabel, isTlsPin } from "@/services/knownHosts";
+import { fingerprintLabel, truncateFingerprint } from "@/services/knownHosts";
+import { KnownHostBadges } from "./KnownHostBadges";
 import { vaultMenuItems } from "@/utils/vaultMenuItems";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import type { KnownHost, VaultOption } from "@/types";
@@ -20,17 +21,6 @@ interface KnownHostCardProps {
   onCopyVault?: (vaultId: string) => void;
 }
 
-function truncateFingerprint(fp: string): string {
-  // SHA256:xxxx... → keep prefix + first 16 chars of hash
-  const colonIdx = fp.indexOf(":");
-  if (colonIdx !== -1) {
-    const algo = fp.slice(0, colonIdx + 1);
-    const hash = fp.slice(colonIdx + 1);
-    return algo + (hash.length > 16 ? hash.slice(0, 16) + "…" : hash);
-  }
-  return fp.length > 22 ? fp.slice(0, 22) + "…" : fp;
-}
-
 export function KnownHostCard({
   host,
   isSelected,
@@ -44,11 +34,6 @@ export function KnownHostCard({
   onCopyVault,
 }: KnownHostCardProps) {
   const { t } = useTranslation();
-  const tlsBadge = isTlsPin(host.fingerprint) && (
-    <span className="ml-1.5 px-1 py-px rounded text-[10px] font-semibold bg-(--t-bg-elevated) text-(--t-text-dim)" data-tls-badge>
-      {t("knownHosts.tlsBadge")}
-    </span>
-  );
   const fingerprint = fingerprintLabel(host.fingerprint, t, truncateFingerprint);
   const address = `${host.host}:${host.port}`;
   const title = host.name ?? address;
@@ -81,19 +66,19 @@ export function KnownHostCard({
       <div className="min-w-0 flex-1">
         {isList ? (
           <div className="flex items-center gap-4">
-            <p className="text-sm font-medium text-(--t-text-primary) truncate w-52 shrink-0">
-              {title}
-              {tlsBadge}
-            </p>
+            <div className="flex items-center gap-1 w-52 shrink-0 min-w-0">
+              <p className="text-sm font-medium text-(--t-text-primary) truncate">{title}</p>
+              <KnownHostBadges host={host} />
+            </div>
             <p className="text-xs text-(--t-text-dim) truncate flex-1 min-w-0">{host.name && address}</p>
             <p className="text-xs text-(--t-text-dim) font-mono shrink-0 hidden md:block">{fingerprint}</p>
           </div>
         ) : (
           <>
-            <p className="text-sm font-medium text-(--t-text-primary) truncate">
-              {title}
-              {tlsBadge}
-            </p>
+            <div className="flex items-center gap-1 min-w-0">
+              <p className="text-sm font-medium text-(--t-text-primary) truncate">{title}</p>
+              <KnownHostBadges host={host} />
+            </div>
             {host.name && <p className="text-xs text-(--t-text-dim) truncate mt-0.5">{address}</p>}
             <p className="text-xs text-(--t-text-dim) font-mono truncate mt-1">
               {fingerprint}

@@ -39,6 +39,8 @@ export interface SshKey {
   id: string;
   name?: string;
   key_type?: string;
+  /** OpenSSH certificate (`*-cert.pub`) for this key, signed by a CA the servers trust. */
+  certificate?: string;
   tags: string[];
   created_at: string;
   folder_id?: string;
@@ -52,6 +54,7 @@ export interface SshKey {
 export interface SshKeyFormData {
   name?: string;
   key_type?: string;
+  certificate?: string;
   tags: string[];
   folder_id?: string;
   vault_id?: string;
@@ -106,6 +109,16 @@ export interface EnvVar {
 export type CustomProxyMode = "socks5" | "http" | "https";
 export type ProxyMode = "direct" | "system" | CustomProxyMode;
 
+/** Wake-on-LAN for a host that sleeps. `broadcast` is an IP address (the local network's when unset). */
+export interface WakeOnLanSettings {
+  mac: string;
+  broadcast?: string;
+  port?: number;
+  /** Send the packet before every connect, then wait `wait_secs`. */
+  on_connect?: boolean;
+  wait_secs?: number;
+}
+
 export interface PortKnockSettings {
   enabled: boolean;
   delay_ms?: number;
@@ -129,6 +142,12 @@ export interface ProxyOverride {
   host?: string;
   port?: number;
   username?: string;
+  /**
+   * OpenSSH's `ProxyCommand`, run on this device to reach the host. Takes
+   * precedence over `mode`, which stays `direct` so versions without proxy
+   * commands connect directly instead of failing to read the host.
+   */
+  command?: string;
 }
 
 export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web";
@@ -161,6 +180,8 @@ export interface Connection {
   terminal_encoding?: string;
   pinned?: boolean;
   ping_disabled?: boolean;
+  /** New tabs reuse a connection another tab of this host holds (ControlMaster). */
+  share_connection?: boolean;
   shell_integration?: boolean;
   keepalive_preset?: KeepalivePreset;
   persist_session?: boolean;
@@ -171,6 +192,7 @@ export interface Connection {
   web_secure?: boolean;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
+  wake_on_lan?: WakeOnLanSettings;
   notes?: string;
   serial_port?: string;
   serial_baud?: number;
@@ -209,6 +231,8 @@ export interface ConnectionFormData {
   icon?: string;
   pinned?: boolean;
   ping_disabled?: boolean;
+  /** New tabs reuse a connection another tab of this host holds (ControlMaster). */
+  share_connection?: boolean;
   shell_integration?: boolean;
   keepalive_preset?: KeepalivePreset;
   persist_session?: boolean;
@@ -219,6 +243,7 @@ export interface ConnectionFormData {
   web_secure?: boolean;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
+  wake_on_lan?: WakeOnLanSettings;
   notes?: string;
   serial_port?: string;
   serial_baud?: number;
@@ -239,6 +264,8 @@ export interface KnownHost {
   created_at: string;
   updated_at: string;
   deleted_at?: string;
+  key_type?: string;
+  learned?: boolean;
   clocks: Record<string, string>;
 }
 
@@ -296,6 +323,8 @@ export interface TerminalSession {
   /** Set when the failure was the vault itself, so the overlay can offer to unlock
    * rather than ask for credentials. The message is translated and cannot be matched. */
   errorCode?: BackendErrorCode;
+  /** The values that came with `errorCode`, e.g. the exact proxy command a device refused. */
+  errorParams?: Record<string, string>;
   /** NetBird device code for the current SSH attempt. Never persisted. */
   netbirdChallenge?: NetbirdChallenge;
   identityPick?: IdentityPickIssue;
@@ -322,8 +351,10 @@ export interface TerminalSession {
 }
 
 /** `lxcVmid`: the docker daemon runs inside that LXC. */
+export type ContainerEngine = "docker" | "podman";
+
 export type ContainerTarget =
-  | { kind: "docker"; containerId: string; lxcVmid?: number }
+  | { kind: "docker"; containerId: string; lxcVmid?: number; engine?: ContainerEngine }
   | { kind: "lxc"; vmid: number };
 
 export type ContainerExec = ContainerTarget & { parentSessionId: string };

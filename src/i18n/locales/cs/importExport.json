@@ -248,6 +248,26 @@
       "export": "Exportovat",
       "importEllipsis": "Importovat…",
       "exportEllipsis": "Exportovat…"
+    },
+    "passwordManagers": {
+      "chip": "Správce hesel",
+      "hint": "Voltius jednou přečte záznamy přes CLI správce a uloží si kopii do vašeho trezoru. Nezůstává připojený.",
+      "loading": "Načítání záznamů…",
+      "missing": "{{cli}} není nainstalováno nebo není v PATH.",
+      "signedOut": "Jednou se přihlaste v terminálu a zkuste to znovu:",
+      "lockedOp": "1Password je zamčený. Odemkněte aplikaci 1Password (nebo spusťte op signin) a zkuste to znovu.",
+      "masterPassword": "Hlavní heslo Bitwarden",
+      "unlock": "Odemknout",
+      "retry": "Zkusit znovu",
+      "search": "Hledat záznamy",
+      "all": "Všechny záznamy",
+      "noEntries": "Žádné odpovídající záznamy.",
+      "alreadyImported": "už importováno",
+      "importSelected": "Importovat vybrané ({{count}})",
+      "imported": "Importováno objektů: {{count}}. Voltius ohlásí pozdější změny v {{manager}}.",
+      "pickManager": "Vyberte správce hesel, jehož položky se mají načíst.",
+      "totpSkipped": "Vynechané TOTP klíče: {{count}}. Voltius umí použít jen klíč v Base32 nebo odkaz otpauth://totp.",
+      "desktopOnly": "Import ze správce hesel vyžaduje desktopovou aplikaci: položky čte přes rozhraní příkazového řádku správce (op nebo bw), které telefony nemají."
     }
   }
 }

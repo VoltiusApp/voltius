@@ -4,6 +4,7 @@ use crate::knock::KnockSpec;
 use crate::known_hosts::{KnownHostsStore, PendingConflicts};
 use crate::port_forward::PortForwardManager;
 use crate::proxy::ProxySpec;
+use crate::ssh::auth_prompt::PendingPrompts;
 use crate::ssh::{
     channel_io::{open_exec_session, ContainerTarget},
     client::{self, HopRoute, JumpHostConnect},
@@ -22,6 +23,7 @@ pub async fn ssh_connect(
     pf: tauri::State<'_, PortForwardManager>,
     known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
     pending_conflicts: tauri::State<'_, Arc<PendingConflicts>>,
+    pending_prompts: tauri::State<'_, Arc<PendingPrompts>>,
     session_id: String,
     host: String,
     port: u16,
@@ -53,8 +55,47 @@ pub async fn ssh_connect(
     netbird: Option<crate::storage::config::NetbirdSsh>,
     on_netbird_challenge: Option<tauri::ipc::JavaScriptChannelId>,
     container: Option<ContainerTarget>,
+    share_connection: Option<bool>,
+    join_shared: Option<bool>,
 ) -> Result<(), AppError> {
     let attempt = cancels.begin(&session_id);
+    let target = client::DialTarget {
+        host,
+        port,
+        username,
+        password,
+        private_key,
+        passphrase,
+        jump_hosts: jump_hosts.unwrap_or_default(),
+        route: HopRoute { proxy, knock },
+        legacy_algorithms: legacy_algorithms.unwrap_or(false),
+    };
+    let cid = connection_id.as_deref().unwrap_or("");
+    // A container tab opens the container's shell, not the host's: it never shares.
+    let shares = share_connection == Some(true) && container.is_none();
+    let share_key = shares.then(|| client::share_key(cid, &target, agent_forwarding));
+    let shared = match &share_key {
+        Some(key) if join_shared != Some(false) => {
+            attempt
+                .run(async { Ok::<_, AppError>(state.shared_link(key).await) })
+                .await?
+        }
+        _ => None,
+    };
+    let terminal = client::TerminalOptions {
+        env_vars: env_vars.unwrap_or_default(),
+        agent_forwarding,
+        pre_command,
+        shell_integration: shell_integration.unwrap_or(true),
+        persist: persist.unwrap_or(true),
+        restore: restore.unwrap_or(false),
+        attach_only: attach_only.unwrap_or(false),
+        pty_cols: cols.filter(|c| *c > 0).unwrap_or(80),
+        pty_rows: rows.filter(|r| *r > 0).unwrap_or(24),
+        initial_cwd,
+        terminal_colors,
+        detached_ttl_secs,
+    };
     let netbird = netbird
         .zip(on_netbird_challenge)
         .map(|(settings, id)| Login {
@@ -62,40 +103,49 @@ pub async fn ssh_connect(
             progress: id.channel_on(webview.clone()),
         });
     // Boxed: Android builds this command's future on the WebView's ~1 MB JavaBridge stack.
-    let connected = attempt
-        .run(Box::pin(client::connect(
-            app,
-            session_id.clone(),
-            &host,
-            port,
-            &username,
-            password.as_deref(),
-            private_key.as_deref(),
-            passphrase.as_deref(),
-            jump_hosts.unwrap_or_default(),
-            env_vars.unwrap_or_default(),
-            agent_forwarding,
-            pre_command,
-            shell_integration.unwrap_or(true),
-            Arc::clone(&*known_hosts),
-            Arc::clone(&*pending_conflicts),
-            keepalive_interval_secs.unwrap_or(3),
-            keepalive_max.unwrap_or(3),
-            persist.unwrap_or(true),
-            restore.unwrap_or(false),
-            attach_only.unwrap_or(false),
-            cols.filter(|c| *c > 0).unwrap_or(80),
-            rows.filter(|r| *r > 0).unwrap_or(24),
-            legacy_algorithms.unwrap_or(false),
-            initial_cwd,
-            HopRoute { proxy, knock },
-            terminal_colors,
-            detached_ttl_secs,
-            on_verification.map(|id| id.channel_on(webview)),
-            netbird,
-            container,
-        )))
-        .await?;
+    let mut joined = None;
+    if let Some(link) = shared {
+        client::emit_shared_step(&app, &session_id, &target.host, target.port);
+        match attempt
+            .run(Box::pin(client::open_terminal(
+                app.clone(),
+                session_id.clone(),
+                link,
+                terminal.clone(),
+                Some(client::JOIN_OPEN_WITHIN),
+            )))
+            .await
+        {
+            Ok(session) => joined = Some(session),
+            Err(e) if attempt.cancelled().is_some() || e.to_string() == client::SESSION_ENDED => {
+                return Err(e)
+            }
+            // Refused (sshd MaxSessions), timed out or closing: this tab dials its own.
+            Err(e) => log::warn!("shared connection refused a new tab, dialing: {e}"),
+        }
+    }
+    let mut connected = match joined {
+        Some(session) => session,
+        None => {
+            attempt
+                .run(Box::pin(client::connect(
+                    app,
+                    session_id.clone(),
+                    &target,
+                    Arc::clone(&*known_hosts),
+                    Arc::clone(&*pending_conflicts),
+                    Arc::clone(&*pending_prompts),
+                    keepalive_interval_secs.unwrap_or(3),
+                    keepalive_max.unwrap_or(3),
+                    on_verification.map(|id| id.channel_on(webview)),
+                    netbird,
+                    container,
+                    terminal,
+                )))
+                .await?
+        }
+    };
+    connected.share_key = share_key;
 
     state.add(session_id.clone(), connected).await;
     if let Some(cancelled) = attempt.cancelled() {
@@ -105,7 +155,6 @@ pub async fn ssh_connect(
 
     // Register this terminal under its host key so port forwarding is shared
     // across all terminals of the same connection (not duplicated per terminal).
-    let cid = connection_id.as_deref().unwrap_or("");
     pf.register_session(&session_id, cid).await;
 
     if let Ok(handle) = state.get_session_handle(&session_id).await {
@@ -304,6 +353,8 @@ pub async fn ssh_detect_distro_direct(
     let machine = crate::ssh::session::Machine {
         handle: Arc::new(handle),
         inside: None,
+        platform,
+        engine: None,
     };
     let distro = crate::ssh::session::detect_distro(&machine, platform).await;
     hang_up(&machine.handle).await;

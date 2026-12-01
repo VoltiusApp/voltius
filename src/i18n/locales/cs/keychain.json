@@ -70,6 +70,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "Certifikát",
+        "expired": "Certifikát vypršel",
+        "notYetValid": "Certifikát ještě neplatí",
+        "unusable": "Certifikát nelze použít"
+      },
       "addedOn": "přidáno {{date}}",
       "passwordBadge": "Heslo",
       "sshKeysLabel": "SSH klíče",
@@ -106,6 +112,19 @@
       "invalidKey": "Neplatný klíč",
       "invalidPublicKey": "Nejde o veřejný SSH klíč — očekává se „ssh-ed25519 AAAA… komentář“ na jednom řádku. Nepůjde uložit ani přidat k hostu.",
       "keyPassphrasePlaceholder": "Heslo ke klíči",
+      "certificate": "Certifikát",
+      "certificateHint": "Soubor -cert.pub klíče od vaší CA. Servery, které CA důvěřují, ho přijmou; ostatní dál přijímají samotný klíč.",
+      "certificateInvalid": "Toto není certifikát OpenSSH (začíná například ssh-ed25519-cert-v01@openssh.com).",
+      "certificateStatus": {
+        "otherKey": "Tento certifikát patří jinému klíči, proto se nepoužije.",
+        "unreadable": "Tento certifikát nelze přečíst.",
+        "expired": "Platnost vypršela {{date}} — servery ho odmítnou, zkusí se jen samotný klíč",
+        "notYetValid": "Platný až od {{date}}",
+        "validUntil": "Platný do {{date}}",
+        "validForever": "Nikdy nevyprší",
+        "principals": "Principály: {{principals}}",
+        "anyPrincipal": "Libovolný uživatel"
+      },
       "incompleteKey": "Neúplný klíč",
       "unrecognizedKey": "Nerozpoznaný formát klíče"
     },

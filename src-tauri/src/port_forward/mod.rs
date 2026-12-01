@@ -440,7 +440,7 @@ impl PortForwardManager {
             id: uuid::Uuid::new_v4().to_string(),
             tunnel_type: TunnelType::Local,
             local_port: bound_port,
-            remote_port,
+            remote_port: tunnel::target_port(&remote_host, remote_port),
             remote_host,
             bind_host: Some(bind_host),
             target_host: None,
@@ -776,6 +776,7 @@ impl PortForwardManager {
 
         // Stop the dead bridges and drop their stale remote-forward routes so
         // local ports free up before we re-bind.
+        let mut gives_back = Vec::new();
         for e in &old_tunnels {
             e._cancel.cancel();
             if let Some(rc) = &e.remote_cleanup {
@@ -783,8 +784,23 @@ impl PortForwardManager {
                     .lock()
                     .await
                     .remove(&(rc.bind_host.clone(), rc.remote_port));
+                // On the survivor's own connection the listener must be given back first,
+                // or asking for the same remote port again is refused.
+                let old = read_cell(&rc.handle);
+                if listens_on(e, &routes) && !old.is_closed() {
+                    let (bind_host, port) = (rc.bind_host.clone(), rc.remote_port as u32);
+                    gives_back.push(async move {
+                        let _ = tokio::time::timeout(
+                            std::time::Duration::from_secs(3),
+                            old.cancel_tcpip_forward(&bind_host, port),
+                        )
+                        .await;
+                    });
+                }
             }
         }
+        // All at once: a half-dead connection costs one timeout, not one per forward.
+        futures_util::future::join_all(gives_back).await;
         for e in &old_tunnels {
             if matches!(
                 e.tunnel.tunnel_type,
@@ -888,7 +904,7 @@ impl PortForwardManager {
         let specs = {
             let sessions = self.sessions.lock().await;
             match sessions.get(&key) {
-                Some(state) => remote_forward_specs(&state.tunnels),
+                Some(state) => remote_forward_specs(&state.tunnels, &routes),
                 None => return,
             }
         };
@@ -1142,11 +1158,13 @@ pub(crate) struct RemoteForwardSpec {
 /// Local and dynamic tunnels need nothing: they open a channel per accepted
 /// connection and read the session's handle cell each time, so they follow the
 /// new connection on their own. A remote forward lives in the *server's* state,
-/// which the old connection took with it, so it has to be requested again.
-fn remote_forward_specs(tunnels: &[TunnelEntry]) -> Vec<RemoteForwardSpec> {
+/// which the old connection took with it, so it has to be requested again, unless
+/// the connection `on` routes for already listens for it (a tab that joined it).
+fn remote_forward_specs(tunnels: &[TunnelEntry], on: &RemoteRouteMap) -> Vec<RemoteForwardSpec> {
     tunnels
         .iter()
         .filter(|e| matches!(e.tunnel.tunnel_type, TunnelType::Remote))
+        .filter(|e| !listens_on(e, on))
         .map(|e| RemoteForwardSpec {
             tunnel_id: e.tunnel.id.clone(),
             bind_host: e
@@ -1164,6 +1182,11 @@ fn remote_forward_specs(tunnels: &[TunnelEntry]) -> Vec<RemoteForwardSpec> {
             bytes: Arc::clone(&e.bytes),
         })
         .collect()
+}
+
+/// Whether the connection `on` routes for already listens for this remote forward.
+fn listens_on(entry: &TunnelEntry, on: &RemoteRouteMap) -> bool {
+    matches!(&entry.remote_cleanup, Some(rc) if Arc::ptr_eq(&rc.routes, on))
 }
 
 #[cfg(test)]
@@ -1258,7 +1281,7 @@ mod tests {
             entry_of(TunnelType::Dynamic, None, None),
             entry_of(TunnelType::Remote, Some("0.0.0.0"), Some("10.0.0.5")),
         ];
-        let specs = remote_forward_specs(&tunnels);
+        let specs = remote_forward_specs(&tunnels, &Arc::default());
         assert_eq!(specs.len(), 1);
         assert_eq!(specs[0].bind_host, "0.0.0.0");
         assert_eq!(specs[0].remote_port, 9090);
@@ -1268,7 +1291,8 @@ mod tests {
 
     #[test]
     fn a_remote_forward_with_no_recorded_hosts_falls_back_to_loopback() {
-        let specs = remote_forward_specs(&[entry_of(TunnelType::Remote, None, None)]);
+        let specs =
+            remote_forward_specs(&[entry_of(TunnelType::Remote, None, None)], &Arc::default());
         assert_eq!(specs[0].bind_host, "127.0.0.1");
         assert_eq!(specs[0].target_host, "127.0.0.1");
     }
@@ -1279,9 +1303,33 @@ mod tests {
     fn re_establishing_keeps_the_tunnels_byte_counter() {
         let entry = entry_of(TunnelType::Remote, None, None);
         entry.bytes.store(4096, Ordering::Relaxed);
-        let specs = remote_forward_specs(std::slice::from_ref(&entry));
+        let specs = remote_forward_specs(std::slice::from_ref(&entry), &Arc::default());
         assert!(Arc::ptr_eq(&specs[0].bytes, &entry.bytes));
         assert_eq!(specs[0].bytes.load(Ordering::Relaxed), 4096);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn only_a_forward_on_another_connection_is_requested_again_or_given_back() {
+        let handle = crate::ssh::test_proc_server::proc_server_pinned(Default::default()).await;
+        let joined: RemoteRouteMap = Arc::default();
+        let mut entry = entry_of(TunnelType::Remote, None, None);
+        entry.remote_cleanup = Some(RemoteCleanup {
+            bind_host: "127.0.0.1".into(),
+            remote_port: 9090,
+            handle: Arc::new(std::sync::RwLock::new(handle)),
+            routes: Arc::clone(&joined),
+        });
+        let tunnels = [entry];
+
+        assert!(listens_on(&tunnels[0], &joined));
+        assert!(
+            remote_forward_specs(&tunnels, &joined).is_empty(),
+            "a tab that joined the forward's connection finds it already listening"
+        );
+        let dialed: RemoteRouteMap = Arc::default();
+        assert!(!listens_on(&tunnels[0], &dialed));
+        assert_eq!(remote_forward_specs(&tunnels, &dialed).len(), 1);
     }
 
     async fn port_is_free(port: u16) -> bool {

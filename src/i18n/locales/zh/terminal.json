@@ -274,6 +274,8 @@
       "connectAndSave": "连接并保存",
       "continueAndSave": "继续并保存",
       "steps": {
+        "waking": "正在唤醒主机 (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · 已等待 {{waited}} 秒，最多 {{max}} 秒",
         "tcpConnection": "TCP 连接",
         "sshHandshake": "SSH 握手",
         "authenticating": "正在认证",
@@ -302,6 +304,9 @@
         "title": "连接失败",
         "retry": "重试",
         "enableLegacyAndRetry": "开启传统算法并重试",
+        "allowProxyCommandAndRetry": "在此设备上允许此命令并连接",
+        "proxyCommandNotAllowed": "此主机通过本设备上的一条命令连接，该命令尚未在此设备上获得允许：",
+        "allowProxyCommandFailed": "无法保存允许：{{error}}",
         "dismiss": "忽略"
       },
       "hostKeyConflict": {
@@ -311,7 +316,11 @@
         "abort": "中止",
         "stored": "已存储",
         "received": "已收到",
-        "description": "<host>{{address}}</host> 的指纹已更改。"
+        "description": "<host>{{address}}</host> 的指纹已更改。",
+        "unknownTitle": "未验证的主机密钥",
+        "unknownDescription": "<host>{{address}}</host> 出示了此设备未见过的密钥。",
+        "certificateExpected": "受信任的证书颁发机构覆盖此主机，但它未出示该机构签发的有效证书。只有在通过其他途径核对过指纹后，才应信任此密钥。",
+        "trust": "信任此密钥"
       },
       "passphrasePrompt": {
         "title": "需要密钥口令",
@@ -358,6 +367,13 @@
         "onlyMe": "仅我自己",
         "ownNote": "仅限你自己。队友仍使用主机自身的设置。",
         "teamNote": "“所有人”会为整个团队更新 {{host}}。“仅我自己”不改动主机。"
+      },
+      "authQuestion": {
+        "title": "服务器询问",
+        "host": "登录 {{host}}",
+        "jumpHost": "登录跳板机 {{host}}",
+        "submit": "登录",
+        "insertCode": "插入已保存密钥生成的验证码"
       }
     },
     "statusBar": {

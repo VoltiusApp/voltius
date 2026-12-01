@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { keyToFormData } from "@/services/keyFormData";
 import { useTranslation } from "react-i18next";
 import { useVaultStore } from "@/stores/vaultStore";
 import { useTeamStore } from "@/stores/teamStore";
@@ -136,7 +137,7 @@ export function useVaultAdminActions(target: VaultAdminTarget, cb?: VaultAdminCa
         const { clearTeamKeyCache } = await import("@/services/teamVaultSync");
         const { useTeamVaultStateStore } = await import("@/stores/teamVaultStateStore");
         const { readSecretAt, writeSecretAt } = await import("@/services/secretRouting");
-        const { secretKeysOfObjects } = await import("@/services/teamVaultSecretKeys");
+        const { teamSecretKeysOfObjects } = await import("@/services/teamVaultSecretKeys");
         const { teamSecretCache } = await import("@/services/teamSecretCache");
         const { listTeamObjects } = await import("@/services/teamObjects");
 
@@ -178,7 +179,7 @@ export function useVaultAdminActions(target: VaultAdminTarget, cb?: VaultAdminCa
         const writes = await Promise.allSettled([
           ...conns.map((c) => connApi.adoptConnection(c.id, { ...connectionToFormData(c), vault_id: vaultId })),
           ...identities.map((i) => identApi.adoptIdentity(i.id, { name: i.name, username: i.username, key_id: i.key_id, tags: i.tags, folder_id: i.folder_id, pinned: i.pinned, vault_id: vaultId })),
-          ...keys.map((k) => keyApi.adoptKey(k.id, { name: k.name, key_type: k.key_type, tags: k.tags, folder_id: k.folder_id, pinned: k.pinned, vault_id: vaultId })),
+          ...keys.map((k) => keyApi.adoptKey(k.id, { ...keyToFormData(k), vault_id: vaultId })),
           ...folders.map((f) => folderApi.adoptFolder(f.id, { name: f.name, object_type: f.object_type, parent_folder_id: f.parent_folder_id, color: f.color, icon: f.icon, pinned: f.pinned, vault_id: vaultId })),
           ...snippets.map((s) => snippetApi.adoptSnippet(s.id, { name: s.name, steps: s.steps, description: s.description, tags: s.tags, folder_id: s.folder_id, favorite: s.favorite, only_for_connection_tags: s.only_for_connection_tags, only_for_distros: s.only_for_distros, vault_id: vaultId })),
           ...snippetFolders.map((f) => snippetApi.adoptSnippetFolder(f.id, { name: f.name, object_type: f.object_type, parent_folder_id: f.parent_folder_id, color: f.color, icon: f.icon, pinned: f.pinned, vault_id: vaultId })),
@@ -196,7 +197,7 @@ export function useVaultAdminActions(target: VaultAdminTarget, cb?: VaultAdminCa
 
         // Team secrets live only in memory and on the server, and the server copy goes with the team.
         const withSecrets = { connection: conns, key: keys, identity: identities };
-        const secretKeys = secretKeysOfObjects((kind) => withSecrets[kind].map((o) => o.id));
+        const secretKeys = teamSecretKeysOfObjects((kind) => withSecrets[kind].map((o) => o.id));
         const copies = await Promise.allSettled(secretKeys.map(async (k) => {
           const value = await readSecretAt(teamId, k);
           if (value) await writeSecretAt(null, k, value);

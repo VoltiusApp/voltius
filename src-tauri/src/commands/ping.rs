@@ -34,6 +34,10 @@ pub async fn ping_host(
 }
 
 async fn probe(host: &str, port: u16, proxy: Option<&ProxySpec>) -> Option<u32> {
+    // A reachability dot must never start a host's proxy command in the background.
+    if ProxySpec::runs_command(proxy) {
+        return None;
+    }
     let limit = if matches!(proxy, None | Some(&ProxySpec::Direct)) {
         1500
     } else {
@@ -85,6 +89,9 @@ async fn ping_via_chain(
     known_hosts: Arc<KnownHostsStore>,
     proxy: Option<ProxySpec>,
 ) -> bool {
+    if ProxySpec::runs_command(proxy.as_ref()) {
+        return false;
+    }
     let config = Arc::new(client::Config::default());
 
     // No jumps — plain TCP (or proxied)
@@ -101,7 +108,11 @@ async fn ping_via_chain(
     else {
         return false;
     };
-    if first.authenticate(&mut current, link, None).await.is_err() {
+    if first
+        .authenticate(&mut current, link, None, None)
+        .await
+        .is_err()
+    {
         return false;
     }
     let Ok((current, _passed)) = chain_jumps(
@@ -109,6 +120,7 @@ async fn ping_via_chain(
         &jump_hosts[1..],
         &config,
         &known_hosts,
+        None,
         None,
         |_| {},
     )

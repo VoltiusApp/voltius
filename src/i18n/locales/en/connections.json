@@ -63,6 +63,8 @@
       "legacyAlgorithms": "Legacy Algorithms",
       "legacyAlgorithmsTooltip": "Allow weak legacy algorithms (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) for old devices such as legacy Cisco IOS. Strong algorithms are still preferred. Only enable for hosts that require it.",
       "agentForwarding": "Agent Forwarding",
+      "shareConnection": "Shared Connection",
+      "shareConnectionHint": "New tabs to this host open on a connection another tab already holds, like OpenSSH's ControlMaster: no second sign-in, no second 2FA prompt. Closing the last tab closes the connection; if it drops, every tab on it reconnects.",
       "serialAutoReconnect": "Auto-reconnect",
       "serialAutoReconnectTooltip": "Reopen the port automatically after a drop. Turn this off for boards you reflash: the retry loop would otherwise take the port back while the flashing tool needs it.",
       "shellIntegration": "Shell Integration",
@@ -103,7 +105,8 @@
           "system": "System",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "Command"
         },
         "host": "Proxy host",
         "port": "Proxy port",
@@ -111,7 +114,14 @@
         "portInvalid": "Port must be between 1 and 65535",
         "username": "Proxy username",
         "password": "Proxy password",
-        "passwordSaved": "••• saved"
+        "passwordSaved": "••• saved",
+        "command": "Proxy command",
+        "commandHint": "Runs on this device and carries the SSH connection over its input and output, like OpenSSH's ProxyCommand. %h and %n are the host, %p the port, %r the user, %% a percent sign. Each device asks once before running it.",
+        "commandMissing": "Enter the command to connect through",
+        "commandDesktopOnly": "Desktop app only",
+        "commandNotWithJumpHosts": "Not with jump hosts: set it on the first jump host",
+        "commandWithJumpHosts": "This host also has jump hosts. Remove them, or set the command on the first jump host instead.",
+        "jumpHostsNotWithCommand": "Not with a proxy command"
       },
       "connectAsHost": "Host credential",
       "sharedWithTeam": "shared with the team",
@@ -241,6 +251,7 @@
       "title": "Port Knocking",
       "enable": "Knock before connecting",
       "hint": "Sent from this device, through this host's proxy, before every SSH, SFTP and port-forward connection.",
+      "unavailableViaCommand": "Not available while this host connects through a proxy command.",
       "viaBastion": "This host connects through {{name}}, so Voltius knocks {{name}} using that host's own knock settings.",
       "sequence": "Sequence",
       "reorderHint": "Hold and drag to reorder · Sent in this order",
@@ -257,11 +268,29 @@
         "empty": "Add at least one port.",
         "port": "Ports must be between 1 and 65535.",
         "udp-proxy": "UDP knocks can't go through this host's proxy. Use TCP steps or a direct connection.",
-        "udp-system": "UDP knocks fail if the system proxy is in use."
+        "udp-system": "UDP knocks fail if the system proxy is in use.",
+        "proxy-command": "Port knocks can't go through a proxy command. Turn knocking off or choose another proxy for this host."
       },
       "serverTooOld": "This Voltius server is too old to store knock sequences for team vault hosts. Ask its administrator to update the server to use port knocking here.",
       "sequenceUnavailable": "The knock sequence for this host isn't available on this device.",
       "sequenceInvalid": "This host's knock sequence is invalid. Fix it in the host's Port Knocking settings."
+    },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Wake this host",
+      "hint": "Sends a magic packet that powers the host on. It goes to the local network's broadcast address unless you set one, and only crosses a router that forwards it.",
+      "mac": "MAC address",
+      "macInvalid": "Enter a MAC address like 00:1a:2b:3c:4d:5e",
+      "broadcast": "Broadcast address",
+      "port": "Port",
+      "onConnect": "Wake before connecting",
+      "wait": "Wait after waking",
+      "waitNote": "Seconds, up to {{max}}",
+      "sendNow": "Send now",
+      "sent": "Packet sent",
+      "broadcastInvalid": "Enter an IPv4 address like 192.168.1.255",
+      "jumpHostsNote": "Not through jump hosts: the packet only reaches this device's network.",
+      "iosNote": "iOS doesn't let apps send Wake-on-LAN packets. Your other devices still use these settings."
     },
     "netbird": {
       "title": "NetBird SSH",
@@ -275,6 +304,16 @@
       "tokenType": "Token accepted by NetBird",
       "incomplete": "Enter an HTTPS issuer, a client ID and the peer's SHA256 host key fingerprint.",
       "unsupported": "Google can't be used: its device and token endpoints are on another origin than its issuer."
+    },
+    "totp": {
+      "secret": "TOTP secret (two-factor)",
+      "placeholder": "Base32 secret or otpauth:// link",
+      "invalid": "This is not a TOTP secret: use the Base32 key or the otpauth:// link.",
+      "currentCode": "Current code:",
+      "autofill": "Fill codes automatically",
+      "autofillHint": "Voltius answers the server's verification code itself. Your vault then holds both factors.",
+      "autofillNeedsSecret": "Enter a valid TOTP secret above to turn this on.",
+      "teamDisabled": "TOTP secrets stay in personal vaults. When the server asks, Voltius asks you for the code."
     }
   }
 }

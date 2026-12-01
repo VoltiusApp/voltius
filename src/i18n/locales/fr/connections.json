@@ -63,6 +63,8 @@
       "legacyAlgorithms": "Algorithmes hérités",
       "legacyAlgorithmsTooltip": "Autoriser les algorithmes hérités faibles (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) pour les anciens appareils tels que les Cisco IOS obsolètes. Les algorithmes robustes restent privilégiés. N'activez cette option que pour les hôtes qui l'exigent.",
       "agentForwarding": "Redirection de l'agent",
+      "shareConnection": "Connexion partagée",
+      "shareConnectionHint": "Les nouveaux onglets de cet hôte s'ouvrent sur une connexion qu'un autre onglet détient déjà, comme le ControlMaster d'OpenSSH : pas de seconde authentification ni de seconde demande 2FA. Fermer le dernier onglet ferme la connexion ; si elle tombe, tous ses onglets se reconnectent.",
       "serialAutoReconnect": "Reconnexion automatique",
       "serialAutoReconnectTooltip": "Rouvrir le port automatiquement après une coupure. À désactiver pour les cartes que vous reflashez : sinon la boucle de reconnexion reprend le port pendant que l'outil de flash en a besoin.",
       "shellIntegration": "Intégration au shell",
@@ -103,7 +105,8 @@
           "system": "Système",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "Commande"
         },
         "host": "Hôte du proxy",
         "port": "Port du proxy",
@@ -111,7 +114,14 @@
         "portInvalid": "Le port doit être compris entre 1 et 65535",
         "username": "Utilisateur du proxy",
         "password": "Mot de passe du proxy",
-        "passwordSaved": "••• enregistré"
+        "passwordSaved": "••• enregistré",
+        "command": "Commande de proxy",
+        "commandHint": "S'exécute sur cet appareil et transporte la connexion SSH par son entrée et sa sortie, comme le ProxyCommand d'OpenSSH. %h et %n sont l'hôte, %p le port, %r l'utilisateur, %% un signe pourcentage. Chaque appareil demande une fois avant de l'exécuter.",
+        "commandMissing": "Saisissez la commande de connexion",
+        "commandDesktopOnly": "Application de bureau uniquement",
+        "commandNotWithJumpHosts": "Pas avec des hôtes de rebond : définissez-la sur le premier hôte de rebond",
+        "commandWithJumpHosts": "Cet hôte a aussi des hôtes de rebond. Retirez-les, ou définissez plutôt la commande sur le premier hôte de rebond.",
+        "jumpHostsNotWithCommand": "Pas avec une commande de proxy"
       },
       "connectAsHost": "Identifiant de l'hôte",
       "sharedWithTeam": "partagée avec l'équipe",
@@ -241,6 +251,7 @@
       "title": "Port knocking",
       "enable": "Envoyer un knock avant la connexion",
       "hint": "Envoyé depuis cet appareil, via le proxy de cet hôte, avant chaque connexion SSH, SFTP et redirection de port.",
+      "unavailableViaCommand": "Indisponible tant que cet hôte se connecte via une commande de proxy.",
       "viaBastion": "Cet hôte se connecte via {{name}} : Voltius envoie donc le knock à {{name}} avec les réglages de knock de cet hôte-là.",
       "sequence": "Séquence",
       "reorderHint": "Maintenez et glissez pour réordonner · Envoyés dans cet ordre",
@@ -257,11 +268,29 @@
         "empty": "Ajoutez au moins un port.",
         "port": "Les ports doivent être compris entre 1 et 65535.",
         "udp-proxy": "Les knocks UDP ne passent pas par le proxy de cet hôte. Utilisez des étapes TCP ou une connexion directe.",
-        "udp-system": "Les knocks UDP échouent si le proxy système est utilisé."
+        "udp-system": "Les knocks UDP échouent si le proxy système est utilisé.",
+        "proxy-command": "Les knocks ne passent pas par une commande de proxy. Désactivez le port knocking ou choisissez un autre proxy pour cet hôte."
       },
       "serverTooOld": "Ce serveur Voltius est trop ancien pour stocker les séquences de port knocking des hôtes d'un coffre d'équipe. Demandez à son administrateur de mettre le serveur à jour pour utiliser le port knocking ici.",
       "sequenceUnavailable": "La séquence de knock de cet hôte n'est pas disponible sur cet appareil.",
       "sequenceInvalid": "La séquence de knock de cet hôte n'est pas valide. Corrigez-la dans les réglages Port knocking de l'hôte."
+    },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Réveiller cet hôte",
+      "hint": "Envoie un paquet magique qui allume l'hôte. Il part vers l'adresse de diffusion du réseau local, sauf si vous en indiquez une, et ne traverse un routeur que si celui-ci le relaie.",
+      "mac": "Adresse MAC",
+      "macInvalid": "Saisissez une adresse MAC comme 00:1a:2b:3c:4d:5e",
+      "broadcast": "Adresse de diffusion",
+      "port": "Port",
+      "onConnect": "Réveiller avant la connexion",
+      "wait": "Attendre après le réveil",
+      "waitNote": "Secondes, jusqu'à {{max}}",
+      "sendNow": "Envoyer maintenant",
+      "sent": "Paquet envoyé",
+      "broadcastInvalid": "Saisissez une adresse IPv4 comme 192.168.1.255",
+      "jumpHostsNote": "Indisponible via des hôtes relais : le paquet n'atteint que le réseau de cet appareil.",
+      "iosNote": "iOS ne permet pas aux apps d'envoyer des paquets Wake-on-LAN. Vos autres appareils utilisent quand même ces réglages."
     },
     "netbird": {
       "title": "NetBird SSH",
@@ -275,6 +304,16 @@
       "tokenType": "Jeton accepté par NetBird",
       "incomplete": "Saisissez un émetteur HTTPS, un identifiant client et l’empreinte SHA256 de la clé d’hôte du pair.",
       "unsupported": "Google n’est pas pris en charge : ses points de terminaison d’appareil et de jeton sont sur une autre origine que son émetteur."
+    },
+    "totp": {
+      "secret": "Secret TOTP (deuxième facteur)",
+      "placeholder": "Secret Base32 ou lien otpauth://",
+      "invalid": "Ce n'est pas un secret TOTP : utilisez la clé Base32 ou le lien otpauth://.",
+      "currentCode": "Code actuel :",
+      "autofill": "Remplir les codes automatiquement",
+      "autofillHint": "Voltius répond lui-même au code de vérification du serveur. Votre coffre contient alors les deux facteurs.",
+      "autofillNeedsSecret": "Saisissez un secret TOTP valide ci-dessus pour l'activer.",
+      "teamDisabled": "Les secrets TOTP restent dans les coffres personnels. Quand le serveur le demande, Voltius vous demande le code."
     }
   }
 }

@@ -1,3 +1,4 @@
+pub mod auth_prompt;
 pub mod channel_io;
 pub mod client;
 pub mod control_mode;

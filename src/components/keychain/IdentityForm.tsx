@@ -41,6 +41,9 @@ import { buildKeychainMenuItems } from "@/utils/keychainMenuItems";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
 import { LinkedToSection } from "./LinkedToSection";
+import { TotpFields } from "@/components/connections/TotpFields";
+import { identityTotpKey } from "@/services/teamVaultSecretKeys";
+import { useTotpField } from "@/hooks/useTotpField";
 
 // ─────────────────────────────────────────────────────────────────
 
@@ -119,6 +122,8 @@ export interface IdentityFormProps extends MobileEditFormProps {
     data: IdentityFormData,
     password: string | null,
     inlineKeyMaterial?: { label?: string; privateKey: string; publicKey: string },
+    /** The stored TOTP value to save (see totpSecret.ts): null leaves it, "" removes it. */
+    totp?: string | null,
   ) => void | Promise<void>;
   onClose: () => void;
   onDelete?: (id: string) => void;
@@ -152,6 +157,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   const [inlinePrivKey, setInlinePrivKey] = useState("");
   const [inlinePublicKey, setInlinePublicKey] = useState("");
   const passwordDirty = useRef(false);
+  const totp = useTotpField(vaultId);
 
   const allConnections = useAllConnections();
   const linkedHosts = useMemo(
@@ -187,9 +193,10 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   const storedSecrets = useStoredSecrets(
     initial?.id,
     vaultId,
-    { password: initial ? `identity:${initial.id}:password` : null },
+    { password: initial ? `identity:${initial.id}:password` : null, totp: initial ? identityTotpKey(initial.id) : null },
     (v) => {
       if (v.password && !passwordDirty.current) setPassword(v.password);
+      totp.load(v.totp);
     },
   );
 
@@ -202,6 +209,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
         { name: name.trim() || undefined, username, key_id: isInline ? undefined : (keyId ?? undefined), tags, folder_id: folderId ?? undefined, vault_id: resolveVaultIdForSave(vaultId) },
         passwordDirty.current ? password : null,
         keyMaterial,
+        totp.edited(),
       ));
     },
     // Same rule as KeyForm: an inline public half that is not a key is never
@@ -223,7 +231,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   const inlineKeyField = useRequiredField(inlinePrivKey, { enabled: !!hideChrome && isInline, reveal: revealErrors });
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, tags, username, password, keyId, folderId, vaultId, inlineKeyLabel, inlinePrivKey, inlinePublicKey]);
+  useEffect(() => schedule(), [name, tags, username, password, keyId, folderId, vaultId, inlineKeyLabel, inlinePrivKey, inlinePublicKey, totp.secret, totp.autofill]);
 
   useDerivedPublicKey({
     privateKey: inlinePrivKey,
@@ -327,6 +335,10 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
               onToggleShow={handleTogglePassword}
             />
           </div>
+          )}
+
+          {storedSecrets !== "forbidden" && (
+            <TotpFields {...totp.fieldProps(markDirty)} />
           )}
 
           <div>

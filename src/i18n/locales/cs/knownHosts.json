@@ -1,6 +1,8 @@
 {
   "knownHosts": {
     "tlsBadge": "TLS",
+    "learnedBadge": "Naučeno",
+    "learnedHint": "Přidáno automaticky: server tento klíč oznámil a prokázal, že jej vlastní",
     "caVerified": "Certifikační autorita",
     "toolbar": {
       "deleteSelected": "Smazat vybrané",
@@ -18,6 +20,31 @@
         "message_few": "Tím odeberete uložené důvěryhodné otisky. Při dalším připojení budou tyto hosty považovány za nové.",
         "message_many": "Tím odeberete uložené důvěryhodné otisky. Při dalším připojení budou tyto hosty považovány za nové.",
         "message_other": "Tím odeberete uložené důvěryhodné otisky. Při dalším připojení budou tyto hosty považovány za nové."
+      }
+    },
+    "authorities": {
+      "title": "Certifikační autority",
+      "hint": "Serveru, jehož certifikát hostitele podepsala jedna z těchto autorit, se důvěřuje bez dotazu, jako u @cert-authority v known_hosts OpenSSH. Hostiteli, kterého pokrývají, ale takový certifikát nepředloží a nemá uložený klíč, se nikdy nedůvěřuje bez vašeho souhlasu.",
+      "add": "Přidat",
+      "import": "Importovat z ~/.ssh/known_hosts",
+      "importFile": "Importovat ze souboru",
+      "importDesktopOnly": "Jen na počítači. Zde použijte Importovat ze souboru.",
+      "empty": "Žádné důvěryhodné certifikační autority.",
+      "everyPort": "všechny porty",
+      "onPort": "port {{port}}",
+      "alreadyTrusted": "Této autoritě už pro tyto hostitele důvěřujete.",
+      "imported": "Import: přidáno {{added}}, již důvěryhodné {{existing}}, přeskočeno {{skipped}}.",
+      "form": {
+        "patterns": "Hostitelé",
+        "port": "Port",
+        "anyPort": "Všechny porty",
+        "publicKey": "Veřejný klíč autority",
+        "trust": "Důvěřovat",
+        "invalidPort": "Zadejte port od 1 do 65535. Prázdné pole znamená 22."
+      },
+      "confirmDelete": {
+        "title": "Přestat důvěřovat této autoritě?",
+        "message": "Hostitelé odpovídající {{patterns}} se znovu ověří podle otisku klíče."
       }
     }
   }

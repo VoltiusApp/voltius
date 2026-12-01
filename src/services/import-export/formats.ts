@@ -28,6 +28,8 @@ export interface KeyExport {
   _eid?: string;
   name?: string;
   key_type?: string;
+  /** The key's OpenSSH certificate; public, like key_type. */
+  certificate?: string;
   tags?: string[];
   private_key?: string;
   public_key?: string;
@@ -53,6 +55,7 @@ export interface IdentityExport {
   name?: string;
   username: string;
   password?: string;
+  totp?: string;
   tags?: string[];
   _key_eid?: string;    // → KeyExport._eid in the same bundle
   _folder_eid?: string;
@@ -85,7 +88,7 @@ export interface ConnectionExport extends ConnectionPassthrough, ConnectionSecre
 export function secretBearingTypes(bundle: ExportBundle): string[] {
   const out: string[] = [];
   if (bundle.connections.some((c) => CONNECTION_SECRET_FIELDS.some((f) => c[f]) || c.notes)) out.push("connections");
-  if (bundle.identities.some((i) => i.password)) out.push("identities");
+  if (bundle.identities.some((i) => i.password || i.totp)) out.push("identities");
   if (bundle.keys.some((k) => k.private_key || k.passphrase)) out.push("keys");
   return out;
 }

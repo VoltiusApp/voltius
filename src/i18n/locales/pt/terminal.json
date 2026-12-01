@@ -285,6 +285,8 @@
       "connectAndSave": "Conectar e salvar",
       "continueAndSave": "Continuar e salvar",
       "steps": {
+        "waking": "Acordando o host (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · {{waited}} s de {{max}} s",
         "tcpConnection": "Conexão TCP",
         "sshHandshake": "Handshake SSH",
         "authenticating": "Autenticando",
@@ -313,6 +315,9 @@
         "title": "Falha na conexão",
         "retry": "Tentar novamente",
         "enableLegacyAndRetry": "Ativar Algoritmos Legados e tentar novamente",
+        "allowProxyCommandAndRetry": "Permitir este comando neste dispositivo e conectar",
+        "proxyCommandNotAllowed": "Este host se conecta por meio de um comando neste dispositivo que ainda não foi permitido aqui:",
+        "allowProxyCommandFailed": "Não foi possível salvar a permissão: {{error}}",
         "dismiss": "Dispensar"
       },
       "hostKeyConflict": {
@@ -322,7 +327,11 @@
         "abort": "Abortar",
         "stored": "Armazenada",
         "received": "Recebida",
-        "description": "A impressão digital de <host>{{address}}</host> mudou."
+        "description": "A impressão digital de <host>{{address}}</host> mudou.",
+        "unknownTitle": "CHAVE DO HOST NÃO VERIFICADA",
+        "unknownDescription": "<host>{{address}}</host> apresentou uma chave que este dispositivo não conhece.",
+        "certificateExpected": "Uma autoridade certificadora confiável cobre este host, mas ele não apresentou nenhum certificado válido dela. Confie nesta chave somente se você verificou a impressão digital por outro meio.",
+        "trust": "Confiar nesta chave"
       },
       "passphrasePrompt": {
         "title": "FRASE SECRETA DA CHAVE OBRIGATÓRIA",
@@ -369,6 +378,13 @@
         "onlyMe": "Apenas eu",
         "ownNote": "Apenas você. Os colegas de equipe mantêm as configurações do próprio host.",
         "teamNote": "Todos atualizam {{host}} para toda a equipe. \"Apenas eu\" deixa o host como está."
+      },
+      "authQuestion": {
+        "title": "O servidor pergunta",
+        "host": "Login em {{host}}",
+        "jumpHost": "Login no host de salto {{host}}",
+        "submit": "Entrar",
+        "insertCode": "Inserir código do segredo salvo"
       }
     },
     "statusBar": {

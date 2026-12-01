@@ -27,6 +27,7 @@ import type { BackendErrorCode } from "@/services/backendErrors";
 import { hostPresentation } from "./hostPresentation";
 import { idToRelease, relinkOf } from "./sideRelink";
 import { cancelKnownHostPrompt } from "@/services/knownHosts";
+import { cancelAuthPrompt } from "@/services/authPrompt";
 import { closedPhase, connectErrorPhase, useConnectRetry } from "@/hooks/useConnectRetry";
 import { revokedPhase, useConnectionRevoked } from "@/hooks/useConnectionRevoked";
 import {
@@ -114,7 +115,10 @@ export default function SFTPPage() {
       sftpClose(sftpId).catch(() => {});
     }
     // A certificate prompt nobody can answer any more would hold the connect forever.
-    if (openingId) cancelKnownHostPrompt(openingId).catch(() => {});
+    if (openingId) {
+      cancelKnownHostPrompt(openingId).catch(() => {});
+      cancelAuthPrompt(openingId).catch(() => {});
+    }
   }, []);
 
   useEffect(() => () => { releaseSide("left"); releaseSide("right"); }, [releaseSide]);
@@ -123,7 +127,7 @@ export default function SFTPPage() {
 
   const setPhaseOf = useCallback((side: Side) => (side === "left" ? setLeftPhase : setRightPhase), []);
 
-  const connectSide = useCallback(async (host: HostChoice, side: Side, relink?: string) => {
+  const connectSide = useCallback(async (host: HostChoice, side: Side, relink?: string, background = false) => {
     releaseSide(side, relink);
     const setPhase = setPhaseOf(side);
     const connectId = genId();
@@ -141,7 +145,7 @@ export default function SFTPPage() {
         opening.current[side] = connectId;
         const target = hostDirTarget(host);
         try {
-          const opened = await connectTarget(target, connectId, { interactive: true, relink });
+          const opened = await connectTarget(target, connectId, { interactive: true, background, relink });
           sftpId = opened.sftpId;
           if (host.kind === "device") link = { route: host.device.route ?? undefined, rttMs: opened.rttMs, readOnly: opened.readOnly };
         } finally {
@@ -180,7 +184,8 @@ export default function SFTPPage() {
   // ── Auto-reconnect on error ────────────────────────────────────────────────
 
   const reconnectSide = (side: Side, phase: SidePhase) => () => {
-    if (phase.tag === "error" && phase.host) void connectSide(phase.host, side, relinkOf(phase));
+    // Nobody asked for a retry: it may fill a code but never asks a sign-in question.
+    if (phase.tag === "error" && phase.host) void connectSide(phase.host, side, relinkOf(phase), true);
   };
   useConnectRetry(leftPhase, reconnectSide("left", leftPhase), leftHost);
   useConnectRetry(rightPhase, reconnectSide("right", rightPhase), rightHost);
@@ -488,6 +493,7 @@ export default function SFTPPage() {
             onSelect={(files) => setLeftPhase((prev) => prev.tag === "connected" ? { ...prev, selected: files } : prev)}
             onRefresh={() => setLeftRefresh((n) => n + 1)}
             onChangeHost={() => { disconnectSide("left"); setLeftHost(null); }}
+            onReconnect={reconnectSide("left", leftPhase)}
             side="left"
             onDropFiles={(files, fromSide, targetFolder) => { if (fromSide !== "panel") void triggerTransfer(files, fromSide, targetFolder); }}
             onTransferToTarget={(files) => void triggerTransfer(files, "left")}
@@ -517,6 +523,7 @@ export default function SFTPPage() {
             onSelect={(files) => setRightPhase((prev) => prev.tag === "connected" ? { ...prev, selected: files } : prev)}
             onRefresh={() => setRightRefresh((n) => n + 1)}
             onChangeHost={() => { disconnectSide("right"); setRightHost(null); }}
+            onReconnect={reconnectSide("right", rightPhase)}
             side="right"
             onDropFiles={(files, fromSide, targetFolder) => { if (fromSide !== "panel") void triggerTransfer(files, fromSide, targetFolder); }}
             onTransferToTarget={(files) => void triggerTransfer(files, "right")}

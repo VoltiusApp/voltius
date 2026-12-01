@@ -33,6 +33,7 @@ import { sampleLineDensities, scrollDeltaForRatio, type TerminalMinimapCell, typ
 import { wheelToRows } from "@/components/terminal/terminalWheelCore";
 import { keyToBytes } from "@/services/terminalKeyCore";
 import { handleDuplicateShortcut } from "@/services/duplicateSession";
+import { handleLocalTerminalShortcut } from "@/services/launch";
 import type { TerminalTheme } from "@/themes/types";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { terminalFontStack } from "@/utils/fontStack";
@@ -988,7 +989,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
           if (e.type === "keydown") useUIStore.getState().toggleRightPanel(panelSection);
           return false;
         }
-        if (handleDuplicateShortcut(e, sessionId) || handleTerminalActionShortcut(e, sessionId)) return false;
+        if (handleLocalTerminalShortcut(e) || handleDuplicateShortcut(e, sessionId) || handleTerminalActionShortcut(e, sessionId)) return false;
         return true;
       });
 

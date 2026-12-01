@@ -6,6 +6,7 @@ use super::cli::{self, CliContainer, CliImage, CliNetwork, CliVolume};
 use super::log_stream::{emit_error, emit_line, log_event};
 use super::recreate::{build_network_connects, build_run_args, build_run_command, parse_inspect};
 use super::types::*;
+use crate::docker::engine::{engine_line, engine_stdout};
 use crate::ssh::exec::{open_exec, shell_quote};
 use crate::ssh::session::Machine;
 
@@ -15,7 +16,7 @@ const DEFAULT_EXEC_TIMEOUT: Duration = Duration::from_secs(10);
 const LONG_EXEC_TIMEOUT: Duration = Duration::from_secs(600);
 
 async fn exec_command(host: &Machine, cmd: &str) -> Result<String, String> {
-    host.stdout(cmd, DEFAULT_EXEC_TIMEOUT).await
+    engine_stdout(host, cmd, DEFAULT_EXEC_TIMEOUT).await
 }
 
 fn build_stack_logs_cmd(stack_name: &str, tail: u32) -> String {
@@ -133,7 +134,7 @@ pub async fn container_action(
         ContainerAction::Unpause => format!("docker unpause {id_q}"),
     };
     // stop/restart honor docker's ~10s graceful-shutdown window, so don't cap at 10s.
-    host.stdout(&cmd, LONG_EXEC_TIMEOUT).await?;
+    engine_stdout(host, &cmd, LONG_EXEC_TIMEOUT).await?;
     Ok(())
 }
 
@@ -161,7 +162,7 @@ pub async fn stack_action(
         StackAction::Down => "down",
     };
     let cmd = format!("docker compose{file_args} -p {project} {action_cmd}");
-    host.stdout(&cmd, LONG_EXEC_TIMEOUT).await?;
+    engine_stdout(host, &cmd, LONG_EXEC_TIMEOUT).await?;
     Ok(())
 }
 
@@ -182,7 +183,7 @@ pub async fn stack_update(host: &Machine, stack_name: &str) -> Result<(), String
     let cmd = format!(
         "docker compose{file_args} -p {project} pull && docker compose{file_args} -p {project} up -d"
     );
-    host.stdout(&cmd, LONG_EXEC_TIMEOUT).await?;
+    engine_stdout(host, &cmd, LONG_EXEC_TIMEOUT).await?;
     Ok(())
 }
 
@@ -206,7 +207,8 @@ pub async fn local_image_digest(host: &Machine, image: &str) -> Option<String> {
 
 /// Pull the latest image for a tag on the remote host. Returns the CLI output.
 pub async fn pull_image(host: &Machine, image: &str) -> Result<String, String> {
-    host.stdout(
+    engine_stdout(
+        host,
         &format!("docker pull {}", shell_quote(image)),
         LONG_EXEC_TIMEOUT,
     )
@@ -290,7 +292,7 @@ async fn recreate_standalone(
         connects = connect_cmds,
     );
 
-    let out = host.stdout(&script, LONG_EXEC_TIMEOUT).await?;
+    let out = engine_stdout(host, &script, LONG_EXEC_TIMEOUT).await?;
     if out.contains("__RC_OK__") {
         Ok(())
     } else {
@@ -356,7 +358,7 @@ async fn recreate_refs(
             shell_quote(&ctr.service)
         ));
 
-        match host.stdout(&cmd, LONG_EXEC_TIMEOUT).await {
+        match engine_stdout(host, &cmd, LONG_EXEC_TIMEOUT).await {
             Ok(_) => result.recreated.push(key),
             Err(e) => result.errors.push(format!("{key}: {e}")),
         }
@@ -386,7 +388,11 @@ async fn image_id(host: &Machine, image: &str) -> Option<String> {
     .await
     .ok()
     .map(|s| s.trim().to_string())
-    .filter(|s| !s.is_empty() && s.starts_with("sha256:"))
+    // Docker writes `sha256:<hex>`, Podman the bare hex.
+    .filter(|s| {
+        let hex = s.strip_prefix("sha256:").unwrap_or(s);
+        hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit())
+    })
 }
 
 /// Pull `image` and, when `recreate` is set and the pull fetched a new image,
@@ -434,9 +440,7 @@ pub async fn remove_network(host: &Machine, id: &str) -> Result<(), String> {
 }
 
 pub async fn prune_images(host: &Machine) -> Result<String, String> {
-    let out = host
-        .stdout("docker image prune -f", LONG_EXEC_TIMEOUT)
-        .await?;
+    let out = engine_stdout(host, "docker image prune -f", LONG_EXEC_TIMEOUT).await?;
     Ok(parse_prune_output(&out))
 }
 
@@ -451,9 +455,7 @@ pub async fn prune_networks(host: &Machine) -> Result<String, String> {
 }
 
 pub async fn system_prune(host: &Machine) -> Result<String, String> {
-    let out = host
-        .stdout("docker system prune -af", LONG_EXEC_TIMEOUT)
-        .await?;
+    let out = engine_stdout(host, "docker system prune -af", LONG_EXEC_TIMEOUT).await?;
     Ok(parse_prune_output(&out))
 }
 
@@ -472,7 +474,7 @@ fn parse_prune_output(out: &str) -> String {
 async fn stream_ssh_logs(app: AppHandle, stream_id: String, host: Machine, cmd: String) {
     let event = log_event(&stream_id);
 
-    let mut stream = match open_exec(&host.handle, &host.wrap(&cmd)).await {
+    let mut stream = match open_exec(&host.handle, &engine_line(&host, &cmd)).await {
         Ok(c) => c.into_stream(),
         Err(e) => return emit_error(&app, &event, e),
     };

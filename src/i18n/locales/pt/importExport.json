@@ -218,6 +218,26 @@
       "export": "Exportar",
       "importEllipsis": "Importar…",
       "exportEllipsis": "Exportar…"
+    },
+    "passwordManagers": {
+      "chip": "Gerenciador de senhas",
+      "hint": "O Voltius lê as entradas uma vez pela CLI do gerenciador e guarda uma cópia no seu cofre. Nunca fica conectado.",
+      "loading": "Lendo entradas…",
+      "missing": "{{cli}} não está instalado ou não está no PATH.",
+      "signedOut": "Entre uma vez em um terminal e tente de novo:",
+      "lockedOp": "O 1Password está bloqueado. Desbloqueie o app 1Password (ou rode op signin) e tente de novo.",
+      "masterPassword": "Senha mestra do Bitwarden",
+      "unlock": "Desbloquear",
+      "retry": "Tentar de novo",
+      "search": "Buscar entradas",
+      "all": "Todas as entradas",
+      "noEntries": "Nenhuma entrada correspondente.",
+      "alreadyImported": "já importado",
+      "importSelected": "Importar selecionados ({{count}})",
+      "imported": "{{count}} objetos importados. O Voltius avisará sobre mudanças posteriores no {{manager}}.",
+      "pickManager": "Escolha um gerenciador de senhas para ler as entradas.",
+      "totpSkipped": "Segredos TOTP deixados de fora: {{count}}. O Voltius só aceita um segredo Base32 ou um link otpauth://totp.",
+      "desktopOnly": "Importar de um gerenciador de senhas exige o app para desktop: ele lê as entradas pela CLI do gerenciador (op ou bw), que celulares não têm."
     }
   }
 }

@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   invoke: vi.fn(async () => {}),
   toggle: false,
   setToggle: vi.fn(),
+  mobile: false,
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -20,6 +21,7 @@ vi.mock("@/services/saveFile", () => ({ notify: vi.fn() }));
 vi.mock("@/mcp/status", () => ({ getMcpStatus: h.getMcpStatus }));
 vi.mock("@/utils/clipboard", () => ({ writeClipboard: h.writeClipboard }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
+vi.mock("@/utils/platform", async (orig) => ({ ...(await orig<typeof import("@/utils/platform")>()), isMobileShell: () => h.mobile }));
 vi.mock("@/plugins/runtime", () => ({ getLoadedPlugins: () => [{ id: "plugin-docker", name: "Docker" }] }));
 vi.mock("@/stores/toggleSettingsStore", () => ({
   useToggle: () => [h.toggle, h.setToggle],
@@ -39,6 +41,7 @@ beforeEach(() => {
   h.writeClipboard.mockClear();
   h.invoke.mockClear();
   h.toggle = false;
+  h.mobile = false;
   useMcpContributionStore.setState({ exposed: {} });
 });
 afterEach(() => {
@@ -118,4 +121,18 @@ test("a policy-locked mcp-server toggle is disabled, noted as managed, and has n
   expect(screen.queryByLabelText("settings.shared.resetToDefault")).toBeNull();
   expect(view.container.querySelector('[title="settings.shared.modifiedFromDefault"]')).toBeNull();
   usePolicyStore.setState({ machine: { policy: {}, defaults: {} } });
+});
+
+test("on a phone the section shows greyed out with the reason and never asks for the server status", async () => {
+  h.mobile = true;
+  registerContributions("plugin-docker", [
+    { name: "container_list", description: "List containers.", inputSchema: { type: "object" }, execute: async () => [] },
+  ]);
+  await act(async () => {
+    renderSection();
+  });
+  expect(h.getMcpStatus).not.toHaveBeenCalled();
+  expect(screen.getAllByText("settings.integrations.mcp.desktopOnly").length).toBeGreaterThan(0);
+  screen.getByText("settings.integrations.passwordManagers.desktopOnly");
+  for (const toggle of screen.getAllByRole("switch")) expect((toggle as HTMLButtonElement).disabled).toBe(true);
 });

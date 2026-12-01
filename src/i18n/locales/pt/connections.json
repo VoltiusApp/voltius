@@ -63,6 +63,8 @@
       "legacyAlgorithms": "Algoritmos Legados",
       "legacyAlgorithmsTooltip": "Permitir algoritmos legados fracos (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) para dispositivos antigos, como Cisco IOS legado. Algoritmos fortes ainda são preferidos. Habilite apenas para hosts que exigirem.",
       "agentForwarding": "Encaminhamento de Agente",
+      "shareConnection": "Conexão compartilhada",
+      "shareConnectionHint": "Novas abas deste host abrem numa conexão que outra aba já mantém, como o ControlMaster do OpenSSH: sem novo login nem nova solicitação de 2FA. Fechar a última aba encerra a conexão; se ela cair, todas as abas nela se reconectam.",
       "serialAutoReconnect": "Reconectar automaticamente",
       "serialAutoReconnectTooltip": "Reabrir a porta automaticamente após uma queda. Desligue isso para placas que você reflasha: o loop de tentativas pegaria a porta de volta enquanto a ferramenta de gravação precisa dela.",
       "shellIntegration": "Integração de Shell",
@@ -103,7 +105,8 @@
           "system": "Sistema",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "Comando"
         },
         "host": "Host do proxy",
         "port": "Porta do proxy",
@@ -111,7 +114,14 @@
         "portInvalid": "A porta deve estar entre 1 e 65535",
         "username": "Usuário do proxy",
         "password": "Proxy password",
-        "passwordSaved": "••• salvo"
+        "passwordSaved": "••• salvo",
+        "command": "Comando de proxy",
+        "commandHint": "É executado neste dispositivo e transporta a conexão SSH pela sua entrada e saída, como o ProxyCommand do OpenSSH. %h e %n são o host, %p a porta, %r o usuário, %% um sinal de porcentagem. Cada dispositivo pergunta uma vez antes de executá-lo.",
+        "commandMissing": "Informe o comando para conectar",
+        "commandDesktopOnly": "Somente no app para desktop",
+        "commandNotWithJumpHosts": "Não com hosts de salto: defina no primeiro host de salto",
+        "commandWithJumpHosts": "Este host também tem hosts de salto. Remova-os ou defina o comando no primeiro host de salto.",
+        "jumpHostsNotWithCommand": "Não com um comando de proxy"
       },
       "connectAsHost": "Credencial do host",
       "sharedWithTeam": "compartilhado com a equipe",
@@ -241,6 +251,7 @@
       "title": "Port Knocking",
       "enable": "Bater antes de conectar",
       "hint": "Enviado deste dispositivo, através do proxy deste host, antes de toda conexão SSH, SFTP e de encaminhamento de porta.",
+      "unavailableViaCommand": "Indisponível enquanto este host se conecta por um comando de proxy.",
       "viaBastion": "Este host se conecta através de {{name}}, então o Voltius bate em {{name} usando as configurações de batida daquele host.",
       "sequence": "Sequência",
       "reorderHint": "Segure e arraste para reordenar · Enviado nesta ordem",
@@ -257,11 +268,29 @@
         "empty": "Adicione pelo menos uma porta.",
         "port": "Portas devem estar entre 1 e 65535.",
         "udp-proxy": "Batidas UDP não podem passar pelo proxy deste host. Use etapas TCP ou uma conexão direta.",
-        "udp-system": "Falha nas batidas UDP se o proxy do sistema estiver em uso."
+        "udp-system": "Falha nas batidas UDP se o proxy do sistema estiver em uso.",
+        "proxy-command": "Batidas em portas não podem passar por um comando de proxy. Desative o port knocking ou escolha outro proxy para este host."
       },
       "serverTooOld": "Este servidor Voltius é muito antigo para armazenar sequências de batida para hosts do cofre da equipe. Peça ao seu administrador para atualizar o servidor para usar port knocking aqui.",
       "sequenceUnavailable": "A sequência de batida para este host não está disponível neste dispositivo.",
       "sequenceInvalid": "A sequência de batida deste host é inválida. Corrija-a nas configurações de Port Knocking do host."
+    },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Acordar este host",
+      "hint": "Envia um pacote mágico que liga o host. Ele vai para o endereço de broadcast da rede local, a menos que você defina outro, e só passa por um roteador que o encaminhe.",
+      "mac": "Endereço MAC",
+      "macInvalid": "Informe um endereço MAC como 00:1a:2b:3c:4d:5e",
+      "broadcast": "Endereço de broadcast",
+      "port": "Porta",
+      "onConnect": "Acordar antes de conectar",
+      "wait": "Esperar após acordar",
+      "waitNote": "Segundos, até {{max}}",
+      "sendNow": "Enviar agora",
+      "sent": "Pacote enviado",
+      "broadcastInvalid": "Informe um endereço IPv4 como 192.168.1.255",
+      "jumpHostsNote": "Indisponível com hosts de salto: o pacote só chega à rede deste dispositivo.",
+      "iosNote": "O iOS não permite que apps enviem pacotes Wake-on-LAN. Seus outros dispositivos continuam usando estas configurações."
     },
     "netbird": {
       "title": "NetBird SSH",
@@ -275,6 +304,16 @@
       "tokenType": "Token aceito pelo NetBird",
       "incomplete": "Informe um emissor HTTPS, um ID de cliente e a impressão digital SHA256 da chave de host do par.",
       "unsupported": "O Google não pode ser usado: os endpoints de dispositivo e de token ficam em outra origem que não a do emissor."
+    },
+    "totp": {
+      "secret": "Segredo TOTP (segundo fator)",
+      "placeholder": "Segredo Base32 ou link otpauth://",
+      "invalid": "Isto não é um segredo TOTP: use a chave Base32 ou o link otpauth://.",
+      "currentCode": "Código atual:",
+      "autofill": "Preencher códigos automaticamente",
+      "autofillHint": "O Voltius responde sozinho ao código de verificação do servidor. Seu cofre passa a guardar os dois fatores.",
+      "autofillNeedsSecret": "Insira um segredo TOTP válido acima para ativar.",
+      "teamDisabled": "Os segredos TOTP ficam em cofres pessoais. Quando o servidor pedir, o Voltius pede o código a você."
     }
   }
 }

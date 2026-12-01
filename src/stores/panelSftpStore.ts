@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
+import { dockerEngineFor } from "@/services/dockerEngine";
 import { sftpClose, sftpCanonicalize, sftpOpen, fsHomeDir } from "@/services/sftp";
 import type { TerminalSession } from "@/types";
 import { describeError } from "@/services/backendErrors";
@@ -55,7 +56,7 @@ export const usePanelSftpStore = create<PanelSftpStore>((set, get) => ({
       const exec = session.containerExec;
       if (exec) {
         const sftpId = exec.kind === "docker"
-          ? await invoke<string>("docker_sftp_open", { sessionId: session.id, containerId: exec.containerId })
+          ? await invoke<string>("docker_sftp_open", { sessionId: session.id, containerId: exec.containerId, engine: dockerEngineFor(session.connectionId) ?? null })
           : await invoke<string>("proxmox_lxc_sftp_open", { sessionId: session.id, vmid: exec.vmid });
         markConnected(sftpId, await sftpCanonicalize(sftpId, "."));
         return;

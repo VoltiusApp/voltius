@@ -20,6 +20,9 @@ function actionClassName(action: DecisionPanelAction): string {
   if (action.variant === "secondary") {
     return `${base} btn-secondary font-medium`;
   }
+  if (action.variant === "danger") {
+    return `${base} btn-danger font-medium`;
+  }
   return `${base} btn-primary font-medium`;
 }
 

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef } from "react";
 import i18n from "@/i18n";
 import { connectRetryDelay, STABLE_CONNECTION_MS, stopsRetrying } from "@/stores/reconnectBackoffCore";
-import { BackendError, backendErrorCode, describeError, type BackendErrorCode } from "@/services/backendErrors";
+import { BackendError, backendErrorCode, backendErrorParams, describeError, type BackendErrorCode } from "@/services/backendErrors";
 import { identityPickIssueOf } from "@/services/credentialPlan";
 
 type RetryPhase = { tag: string; message?: string; errorCode?: BackendErrorCode; final?: boolean };
 
 export function connectErrorPhase(e: unknown) {
   const errorCode = backendErrorCode(e) ?? undefined;
-  return { tag: "error" as const, message: describeError(e, i18n.t), errorCode, final: !!identityPickIssueOf(e) || stopsRetrying(undefined, errorCode) };
+  return { tag: "error" as const, message: describeError(e, i18n.t), errorCode, errorParams: backendErrorParams(e), final: !!identityPickIssueOf(e) || stopsRetrying(undefined, errorCode) };
 }
 
 export function closedPhase(payload: { code?: BackendErrorCode } | null | undefined, lostMessage: string) {

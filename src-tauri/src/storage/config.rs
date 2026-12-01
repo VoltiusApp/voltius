@@ -65,6 +65,27 @@ pub struct ProxyOverride {
     pub port: Option<u16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
+    /// OpenSSH's `ProxyCommand`. Takes precedence over `mode`, which versions
+    /// without proxy commands fall back to (always `direct` beside a command).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+}
+
+/// Wake-on-LAN for a host that sleeps: the magic packet goes out from the
+/// host's form, and before every connect when `on_connect` is set.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WakeOnLan {
+    pub mac: String,
+    /// Broadcast IP address; the local network's (255.255.255.255) when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broadcast: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<u16>,
+    #[serde(default)]
+    pub on_connect: bool,
+    /// Seconds to give the host after the packet before dialing it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_secs: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -217,6 +238,10 @@ pub struct Connection {
     pub pinned: bool,
     #[serde(default)]
     pub ping_disabled: bool,
+    /// New tabs of this host open their shell on a connection another tab already
+    /// holds (OpenSSH's ControlMaster), instead of dialing and signing in again.
+    #[serde(default)]
+    pub share_connection: bool,
     /// Per-host shell-integration override. None inherits the global toggle;
     /// Some(true) forces it on, Some(false) off. Mirrors `persist_session`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -234,6 +259,8 @@ pub struct Connection {
     pub port_knock: Option<PortKnock>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub netbird: Option<NetbirdSsh>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wake_on_lan: Option<WakeOnLan>,
     #[serde(default)]
     pub connection_type: ConnectionType,
     #[serde(default)]
@@ -316,6 +343,10 @@ pub struct ConnectionFormData {
     pub pinned: bool,
     #[serde(default)]
     pub ping_disabled: bool,
+    /// New tabs of this host open their shell on a connection another tab already
+    /// holds (OpenSSH's ControlMaster), instead of dialing and signing in again.
+    #[serde(default)]
+    pub share_connection: bool,
     #[serde(default)]
     pub shell_integration: Option<bool>,
     #[serde(default)]
@@ -328,6 +359,8 @@ pub struct ConnectionFormData {
     pub port_knock: Option<PortKnock>,
     #[serde(default)]
     pub netbird: Option<NetbirdSsh>,
+    #[serde(default)]
+    pub wake_on_lan: Option<WakeOnLan>,
     #[serde(default)]
     pub connection_type: ConnectionType,
     #[serde(default)]
@@ -399,6 +432,9 @@ pub struct SshKey {
     pub name: Option<String>,
     #[serde(default)]
     pub key_type: Option<String>,
+    /// The key's OpenSSH certificate (`*-cert.pub`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     pub created_at: String,
@@ -419,6 +455,8 @@ pub struct SshKeyFormData {
     pub name: Option<String>,
     #[serde(default)]
     pub key_type: Option<String>,
+    #[serde(default)]
+    pub certificate: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -566,6 +604,9 @@ fn folders_file() -> PathBuf {
 pub fn known_hosts_file() -> PathBuf {
     config_dir().join("known_hosts.json")
 }
+fn host_authorities_file() -> PathBuf {
+    config_dir().join("host_authorities.json")
+}
 
 // ─── Generic JSON load/save ──────────────────────────────────────────────────
 
@@ -660,6 +701,15 @@ pub struct KnownHost {
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
+    /// Deleted by a key replacement rather than by the user, so UpdateHostKeys may learn it again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retired: bool,
+    /// SSH key algorithm, e.g. `ssh-ed25519`; unknown for TLS pins and entries not seen since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_type: Option<String>,
+    /// Added by UpdateHostKeys rather than accepted by the user.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub learned: bool,
     #[serde(default)]
     pub clocks: HashMap<String, String>,
 }
@@ -670,6 +720,16 @@ pub fn load_known_hosts() -> Result<Vec<KnownHost>, String> {
 
 pub fn save_known_hosts(entries: &[KnownHost]) -> Result<(), String> {
     save_json(known_hosts_file(), entries)
+}
+
+pub fn load_host_authorities() -> Result<Vec<crate::host_authorities::HostAuthority>, String> {
+    load_json(host_authorities_file())
+}
+
+pub fn save_host_authorities(
+    entries: &[crate::host_authorities::HostAuthority],
+) -> Result<(), String> {
+    save_json(host_authorities_file(), entries)
 }
 
 // ─── Snippets ────────────────────────────────────────────────────────────────
@@ -1195,12 +1255,14 @@ mod tests {
             terminal_encoding: Some("utf-8".into()),
             pinned: true,
             ping_disabled: false,
+            share_connection: false,
             shell_integration: None,
             keepalive_preset: None,
             persist_session: None,
             proxy: None,
             port_knock: None,
             netbird: None,
+            wake_on_lan: None,
             connection_type: ConnectionType::Ssh,
             serial_port: Some("/dev/ttyU0".into()),
             serial_baud: Some(9600),

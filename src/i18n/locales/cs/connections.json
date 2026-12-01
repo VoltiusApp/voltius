@@ -63,6 +63,8 @@
       "legacyAlgorithms": "Zastaralé algoritmy",
       "legacyAlgorithmsTooltip": "Povolí slabé zastaralé algoritmy (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) pro stará zařízení, například starší Cisco IOS. Silné algoritmy mají stále přednost. Zapínejte jen u hostů, které to vyžadují.",
       "agentForwarding": "Přeposílání agenta",
+      "shareConnection": "Sdílené připojení",
+      "shareConnectionHint": "Nové karty tohoto hostitele se otevírají na připojení, které už drží jiná karta, jako ControlMaster v OpenSSH: žádné další přihlášení ani další výzva 2FA. Zavřením poslední karty se připojení ukončí; pokud spadne, znovu se připojí všechny karty na něm.",
       "serialAutoReconnect": "Automatické opětovné připojení",
       "serialAutoReconnectTooltip": "Po výpadku automaticky znovu otevře port. Při nahrávání firmwaru do desky tuto volbu vypněte: opakované pokusy o připojení by jinak port zablokovaly nástroji pro nahrávání firmwaru.",
       "shellIntegration": "Integrace shellu",
@@ -103,7 +105,8 @@
           "system": "Systémová",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "Příkaz"
         },
         "host": "Host proxy",
         "port": "Port proxy",
@@ -111,7 +114,14 @@
         "portInvalid": "Port musí být v rozsahu 1 až 65535",
         "username": "Uživatelské jméno proxy",
         "password": "Heslo proxy",
-        "passwordSaved": "••• uloženo"
+        "passwordSaved": "••• uloženo",
+        "command": "Příkaz proxy",
+        "commandHint": "Spouští se na tomto zařízení a přenáší spojení SSH přes svůj vstup a výstup, jako ProxyCommand v OpenSSH. %h a %n jsou hostitel, %p port, %r uživatel, %% znak procenta. Každé zařízení se před prvním spuštěním jednou zeptá.",
+        "commandMissing": "Zadejte příkaz pro připojení",
+        "commandDesktopOnly": "Jen v desktopové aplikaci",
+        "commandNotWithJumpHosts": "Nelze se skokovými hostiteli: nastavte ho u prvního skokového hostitele",
+        "commandWithJumpHosts": "Tento hostitel má také skokové hostitele. Odeberte je, nebo místo toho nastavte příkaz u prvního skokového hostitele.",
+        "jumpHostsNotWithCommand": "Nelze s příkazem proxy"
       },
       "connectAsHost": "Přihlašovací údaje hostu",
       "sharedWithTeam": "sdíleno s týmem",
@@ -241,6 +251,7 @@
       "title": "Klepání na porty",
       "enable": "Před připojením zaklepat",
       "hint": "Sekvence se odesílá z tohoto zařízení přes proxy nastavenou pro tento host před každým připojením SSH, SFTP nebo připojením pro přesměrování portů.",
+      "unavailableViaCommand": "Není k dispozici, dokud se tento hostitel připojuje přes příkaz proxy.",
       "viaBastion": "Připojení k tomuto hostu vede přes {{name}}. Voltius proto klepe na porty hostu {{name}} podle jeho vlastního nastavení.",
       "sequence": "Sekvence",
       "reorderHint": "Podržením a přetažením změníte pořadí. Klepnutí se odesílají v uvedeném pořadí.",
@@ -257,11 +268,29 @@
         "empty": "Přidejte alespoň jeden port.",
         "port": "Porty musí být v rozsahu 1 až 65535.",
         "udp-proxy": "Klepnutí přes UDP nelze odeslat přes proxy nastavenou pro tento host. Použijte kroky TCP nebo přímé připojení.",
-        "udp-system": "Při použití systémové proxy klepnutí přes UDP selžou."
+        "udp-system": "Při použití systémové proxy klepnutí přes UDP selžou.",
+        "proxy-command": "Klepání na porty nelze posílat přes příkaz proxy. Vypněte klepání nebo pro tento host zvolte jinou proxy."
       },
       "serverTooOld": "Tento server Voltius je příliš starý na to, aby ukládal sekvence klepání pro hosty v týmovém trezoru. Požádejte jeho správce o aktualizaci serveru, abyste zde mohli klepání na porty používat.",
       "sequenceUnavailable": "Sekvence klepání pro tento host není na tomto zařízení k dispozici.",
       "sequenceInvalid": "Sekvence klepání pro tento host je neplatná. Opravte ji v nastavení tohoto hostu v části Klepání na porty."
+    },
+    "wakeOnLan": {
+      "title": "Wake-on-LAN",
+      "enable": "Probudit tento hostitel",
+      "hint": "Odešle magický paket, který hostitele zapne. Jde na adresu všesměrového vysílání místní sítě, pokud nenastavíte jinou, a přes router projde jen tehdy, když ho router přeposílá.",
+      "mac": "Adresa MAC",
+      "macInvalid": "Zadejte adresu MAC, například 00:1a:2b:3c:4d:5e",
+      "broadcast": "Adresa všesměrového vysílání",
+      "port": "Port",
+      "onConnect": "Probudit před připojením",
+      "wait": "Čekat po probuzení",
+      "waitNote": "Sekundy, nejvýše {{max}}",
+      "sendNow": "Odeslat nyní",
+      "sent": "Paket odeslán",
+      "broadcastInvalid": "Zadejte adresu IPv4, například 192.168.1.255",
+      "jumpHostsNote": "Přes jump hosty nelze: paket dorazí jen do sítě tohoto zařízení.",
+      "iosNote": "iOS aplikacím nedovoluje odesílat pakety Wake-on-LAN. Vaše ostatní zařízení tato nastavení dál používají."
     },
     "netbird": {
       "title": "NetBird SSH",
@@ -275,6 +304,16 @@
       "tokenType": "Token přijímaný službou NetBird",
       "incomplete": "Zadejte vydavatele HTTPS, ID klienta a otisk SHA256 klíče hostitele protějšku.",
       "unsupported": "Google použít nelze: jeho koncové body pro zařízení a tokeny jsou na jiném původu než vydavatel."
+    },
+    "totp": {
+      "secret": "Tajný klíč TOTP (dvoufázové ověření)",
+      "placeholder": "Tajný klíč Base32 nebo odkaz otpauth://",
+      "invalid": "Toto není tajný klíč TOTP: použijte klíč Base32 nebo odkaz otpauth://.",
+      "currentCode": "Aktuální kód:",
+      "autofill": "Vyplňovat kódy automaticky",
+      "autofillHint": "Voltius odpoví na dotaz serveru na ověřovací kód sám. Váš trezor pak obsahuje oba faktory.",
+      "autofillNeedsSecret": "Pro zapnutí zadejte výše platný tajný klíč TOTP.",
+      "teamDisabled": "Tajné klíče TOTP zůstávají v osobních trezorech. Když se server zeptá, Voltius se zeptá vás."
     }
   }
 }

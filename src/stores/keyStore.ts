@@ -12,15 +12,7 @@ import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
 import { classifyVaultTransition, migrateVaultObject } from "@/services/teamVaultMigration";
 import { withPin } from "@/stores/withPin";
 
-/** Rebuilds a full SshKeyFormData from a stored key: `key_update` replaces
- *  rather than merges, so a partial payload must spread this. */
-export function keyToFormData(k: SshKey): SshKeyFormData {
-  return {
-    name: k.name, key_type: k.key_type,
-    tags: k.tags,
-    folder_id: k.folder_id, vault_id: k.vault_id, pinned: k.pinned,
-  };
-}
+import { keyToFormData } from "@/services/keyFormData";
 
 interface KeyStore {
   keys: SshKey[];
@@ -58,6 +50,7 @@ export const useKeyStore = create<KeyStore>((set, get) => ({
         id: crypto.randomUUID(),
         name: data.name,
         key_type: data.key_type,
+        certificate: data.certificate,
         tags: data.tags,
         folder_id: data.folder_id,
         vault_id: data.vault_id,
@@ -106,6 +99,7 @@ export const useKeyStore = create<KeyStore>((set, get) => ({
         ...prev,
         name: data.name,
         key_type: data.key_type,
+        certificate: data.certificate,
         tags: data.tags,
         folder_id: data.folder_id,
         vault_id: data.vault_id ?? prev.vault_id,
@@ -231,6 +225,15 @@ export const useKeyStore = create<KeyStore>((set, get) => ({
     }
   },
 }));
+
+export function allKeys(): SshKey[] {
+  const { keys, teamKeys } = useKeyStore.getState();
+  return [...keys, ...Object.values(teamKeys).flat()];
+}
+
+export function findAnyKey(id: string): SshKey | undefined {
+  return allKeys().find((k) => k.id === id);
+}
 
 function recordKeyUpdate(prev: SshKey, data: SshKeyFormData): void {
   pushUpdateHistory({

@@ -46,7 +46,7 @@ describe("hostFields", () => {
   });
 
   it("lists each IdentityFile once and splits unsupported hosts from the rest", () => {
-    const coder = { alias: "coder", hostname: "coder", port: 22, proxyCommand: true as const };
+    const coder = { alias: "coder", hostname: "coder", port: 22, proxyCommand: "coder ssh --stdio coder" };
     expect(identityPaths([web, { ...web, alias: "w2" }, coder])).toEqual(["~/.ssh/id_web"]);
     expect(splitSupported({ hosts: [web, coder], skipped: [{ kind: "match", text: "Match all" }] })).toEqual({
       hosts: [web],

@@ -3,6 +3,8 @@ import { Icon } from "@iconify/react";
 import { useActiveSession } from "@voltius/ui";
 import { getDockerApi, useDockerT } from "../runtime";
 import { useDockerList } from "../useDockerList";
+import { useContainerEngine } from "../useContainerEngine";
+import { EngineSwitch } from "./EngineSwitch";
 import {
   createDockerListService,
   dockerListContainers,
@@ -165,6 +167,7 @@ export function DockerPanel() {
   const target: DockerTarget = { sessionId, isRemote, localShell };
   // Android can't exec a local docker CLI — only remote (SSH) docker is supported.
   const isAndroid = isAndroidPlatform();
+  const engine = useContainerEngine(activeSession?.status === "connected" && !(isAndroid && !isRemote) ? target : null);
 
   // The exec-into-terminal flow lives in the shared hook; the list polling stays
   // reducer-driven here (enabled: false) so desktop behavior is byte-identical.
@@ -262,10 +265,10 @@ export function DockerPanel() {
       <div className="flex h-full items-center justify-center px-6 text-center">
         <div className="max-w-[260px] space-y-2">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-2xl bg-(--t-bg-card) text-(--t-text-muted) border border-(--t-border)">
-            <Icon icon="custom:docker" width={22} />
+            <Icon icon="lucide:container" width={22} />
           </div>
           <div>
-            <h3 className="text-sm font-medium text-(--t-text)">{t("androidLocalTitle")}</h3>
+            <h3 className="text-sm font-medium text-(--t-text-primary)">{t("androidLocalTitle")}</h3>
             <p className="mt-1 text-[11px] leading-4 text-(--t-text-muted)">
               {t("androidLocalSub")}
             </p>
@@ -304,18 +307,18 @@ export function DockerPanel() {
       <div className="flex h-full items-center justify-center px-6 text-center">
         <div className="max-w-[260px] space-y-2">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-2xl bg-(--t-bg-card) text-(--t-text-muted) border border-(--t-border)">
-            <Icon icon="custom:docker" width={22} />
+            <Icon icon="lucide:container" width={22} />
           </div>
           <div>
-            <h3 className="text-sm font-medium text-(--t-text)">{t("unreachableTitle")}</h3>
+            <h3 className="text-sm font-medium text-(--t-text-primary)">{t("unreachableTitle")}</h3>
             <p className="mt-1 text-[11px] leading-4 text-(--t-text-muted)">
-              {t("unreachableLocalSub")}
+              {t(isRemote ? "unreachableSub" : "unreachableLocalSub")}
             </p>
           </div>
           <button
             onClick={() => fetchForView(state.view)}
             disabled={state.loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-(--t-border) px-2.5 py-1 text-[11px] text-(--t-text-muted) hover:bg-(--t-bg-hover) hover:text-(--t-text) disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-md border border-(--t-border) px-2.5 py-1 text-[11px] text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             <Icon icon="lucide:refresh-cw" width={12} className={state.loading ? "animate-spin" : ""} />
             {t("refresh")}
@@ -362,18 +365,24 @@ export function DockerPanel() {
             title={t(tab.labelKey)}
             className={`flex-1 flex items-center justify-center py-1.5 text-[10px] gap-1 border-b-2 transition-colors ${
               state.view === tab.id
-                ? "border-(--t-accent) text-(--t-text)"
-                : "border-transparent text-(--t-text-muted) hover:text-(--t-text)"
+                ? "border-(--t-accent) text-(--t-text-primary)"
+                : "border-transparent text-(--t-text-muted) hover:text-(--t-text-primary)"
             }`}
           >
             <Icon icon={tab.icon} width={12} />
           </button>
         ))}
         <div className="flex items-center gap-0.5 px-1.5 border-l border-(--t-border)">
+          <EngineSwitch
+            available={engine.available}
+            selected={engine.selected}
+            onSelect={(picked) => { engine.select(picked); void fetchForView(state.view); }}
+            className="mr-0.5"
+          />
           <button
             onClick={() => dispatch({ type: state.searchOpen ? "CLOSE_SEARCH" : "OPEN_SEARCH" })}
             title={t("search")}
-            className="relative p-1 text-(--t-text-muted) hover:text-(--t-text)"
+            className="relative p-1 text-(--t-text-muted) hover:text-(--t-text-primary)"
             style={{ color: state.searchOpen ? "var(--t-accent)" : undefined }}
           >
             <Icon icon="lucide:search" width={11} />
@@ -385,7 +394,7 @@ export function DockerPanel() {
             onClick={() => fetchForView(state.view)}
             disabled={state.loading}
             title={t("refresh")}
-            className="p-1 text-(--t-text-muted) hover:text-(--t-text) disabled:opacity-40"
+            className="p-1 text-(--t-text-muted) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             <Icon icon="lucide:refresh-cw" width={11} className={state.loading ? "animate-spin" : ""} />
           </button>
@@ -429,7 +438,7 @@ export function DockerPanel() {
           <button
             onClick={() => dispatch({ type: "CLOSE_SEARCH" })}
             title={t("closeSearch")}
-            className="p-0.5 text-(--t-text-muted) hover:text-(--t-text)"
+            className="p-0.5 text-(--t-text-muted) hover:text-(--t-text-primary)"
           >
             <Icon icon="lucide:x" width={11} />
           </button>

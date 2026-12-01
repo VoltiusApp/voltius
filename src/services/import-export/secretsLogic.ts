@@ -1,7 +1,7 @@
 // Pure vault key mapping for export/import credential round-trips.
 // No Tauri dependencies — accepts fetchSecret / storeSecret as parameters.
 
-import { CONNECTION_SECRET_FIELDS, CONNECTION_SECRET_KEYS, type ConnectionSecretField } from "@/services/teamVaultSecretKeys";
+import { CONNECTION_SECRET_FIELDS, CONNECTION_SECRET_KEYS, identityTotpKey, type ConnectionSecretField } from "@/services/teamVaultSecretKeys";
 
 type FetchSecret = (key: string) => Promise<string | null>;
 type StoreSecret = (key: string, value: string) => Promise<void>;
@@ -41,6 +41,8 @@ export function omitSecrets<T extends object>(record: T): Omit<T, ConnectionSecr
 
 export interface IdentitySecrets {
   password?: string;
+  /** The stored TOTP secret (see totpSecret.ts). */
+  totp?: string;
 }
 
 export async function fetchIdentitySecrets(
@@ -49,6 +51,7 @@ export async function fetchIdentitySecrets(
 ): Promise<IdentitySecrets> {
   return {
     password: (await fetchSecret(`identity:${identityId}:password`)) ?? undefined,
+    totp: (await fetchSecret(identityTotpKey(identityId))) ?? undefined,
   };
 }
 
@@ -58,6 +61,7 @@ export async function storeIdentitySecrets(
   storeSecret: StoreSecret,
 ): Promise<void> {
   if (record.password) await storeSecret(`identity:${newId}:password`, record.password);
+  if (record.totp) await storeSecret(identityTotpKey(newId), record.totp);
 }
 
 // ─── Connection key_id ↔ _key_eid mapping ────────────────────────────────────

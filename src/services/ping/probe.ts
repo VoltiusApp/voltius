@@ -22,6 +22,8 @@ async function runProbe(target: PingTarget): Promise<{ status: PingStatus; laten
   }
 
   const proxy = await firstHopProxy(target.connection);
+  // A reachability dot never starts a host's proxy command.
+  if (proxy?.kind === "command") return { status: "unknown" };
   const knockWindowSecs = pingKnockWindow(target.connection);
 
   if (target.connection.jump_hosts?.length) {

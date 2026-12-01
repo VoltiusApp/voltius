@@ -1,3 +1,4 @@
+pub mod command;
 mod http;
 mod https;
 mod socks;
@@ -27,6 +28,31 @@ pub enum ProxySpec {
     Socks5(ProxyEndpoint),
     Http(ProxyEndpoint),
     Https(ProxyEndpoint),
+    /// OpenSSH's `ProxyCommand`. `user` fills `%r` and is always the user the
+    /// dialed hop signs in as, never one the frontend sent.
+    Command {
+        command: String,
+        #[serde(skip)]
+        user: Option<String>,
+    },
+}
+
+impl ProxySpec {
+    /// Probes and knocks must never start a local program.
+    pub fn runs_command(spec: Option<&ProxySpec>) -> bool {
+        matches!(spec, Some(ProxySpec::Command { .. }))
+    }
+
+    /// The spec for a hop that signs in as `user`.
+    pub(crate) fn signing_in_as(&self, user: &str) -> ProxySpec {
+        match self {
+            ProxySpec::Command { command, .. } => ProxySpec::Command {
+                command: command.clone(),
+                user: Some(user.to_string()),
+            },
+            other => other.clone(),
+        }
+    }
 }
 
 pub enum ProxiedStream {
@@ -34,6 +60,7 @@ pub enum ProxiedStream {
     Socks(Socks5Stream<TcpStream>),
     Http(PrefixedStream<TcpStream>),
     Https(Box<PrefixedStream<TlsStream<TcpStream>>>),
+    Command(Box<command::CommandStream>),
 }
 
 pub struct Dialed {
@@ -103,6 +130,15 @@ pub(crate) async fn dial_with_timeout(
                 ProxiedStream::Https(Box::new(stream)),
             ))
         }
+        Some(ProxySpec::Command { command, user }) => Ok(Dialed {
+            stream: ProxiedStream::Command(Box::new(command::spawn(
+                command,
+                host,
+                port,
+                user.as_deref(),
+            )?)),
+            via: Some("proxy command".into()),
+        }),
     }
 }
 
@@ -141,6 +177,7 @@ macro_rules! each_stream {
             ProxiedStream::Socks($s) => $e,
             ProxiedStream::Http($s) => $e,
             ProxiedStream::Https($s) => $e,
+            ProxiedStream::Command($s) => $e,
         }
     };
 }
@@ -214,11 +251,29 @@ pub(crate) fn authority(host: &str, port: u16) -> String {
 #[derive(Debug)]
 pub enum ProxyError {
     Direct(io::Error),
-    Unreachable { proxy: String, source: io::Error },
-    Rejected { target: String, status: String },
-    Socks { detail: String },
-    Protocol { proxy: String, detail: String },
-    Timeout { proxy: String },
+    Unreachable {
+        proxy: String,
+        source: io::Error,
+    },
+    Rejected {
+        target: String,
+        status: String,
+    },
+    Socks {
+        detail: String,
+    },
+    Protocol {
+        proxy: String,
+        detail: String,
+    },
+    Timeout {
+        proxy: String,
+    },
+    Command(command::CommandFailure),
+    /// The host's proxy command was not allowed on this device yet.
+    CommandNotTrusted {
+        command: String,
+    },
 }
 
 impl fmt::Display for ProxyError {
@@ -232,6 +287,10 @@ impl fmt::Display for ProxyError {
             Self::Socks { detail } => write!(f, "SOCKS5 proxy refused: {detail}"),
             Self::Protocol { proxy, detail } => write!(f, "Proxy {proxy}: {detail}"),
             Self::Timeout { proxy } => write!(f, "Proxy {proxy} did not answer in time"),
+            Self::Command(e) => write!(f, "Proxy command: {e}"),
+            Self::CommandNotTrusted { command } => {
+                write!(f, "This host connects through a local command that is not allowed on this device yet: {command}")
+            }
         }
     }
 }
@@ -277,7 +336,7 @@ pub async fn proxy_detect_system() -> Option<DetectedProxy> {
         ProxySpec::Socks5(ep) => ("socks5", ep),
         ProxySpec::Http(ep) => ("http", ep),
         ProxySpec::Https(ep) => ("https", ep),
-        ProxySpec::Direct | ProxySpec::System => return None,
+        ProxySpec::Direct | ProxySpec::System | ProxySpec::Command { .. } => return None,
     };
     Some(DetectedProxy {
         kind,

@@ -1,6 +1,7 @@
 import type { ContainerTarget, NetbirdChallenge, NetbirdSettings, TailscaleAuth } from "@/types";
 import { Channel, invoke } from "@/lib/invoke";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
+import { withAuthPrompts } from "@/services/authPrompt";
 import type { ProxySpec } from "@/services/proxy";
 import { onTerminalClosed, onTerminalOutput } from "@/services/terminalOutput";
 import type { KnockSpec } from "@/services/portKnock";
@@ -51,13 +52,22 @@ export async function sshConnect(params: {
   onNetbirdChallenge?: (challenge?: NetbirdChallenge) => void;
   /** Open this container's shell instead of the login shell. */
   container?: ContainerTarget;
+  /** Open the shell on a connection another tab of this host already holds, when there is one. */
+  shareConnection?: boolean;
+  /** False dials a new connection even when another tab's connection could be shared. */
+  joinShared?: boolean;
 }): Promise<void> {
   const { onVerification, netbird, onNetbirdChallenge } = params;
   const channel = onVerification ? new Channel<TailscaleAuth | { state: "idle" }>((msg) => onVerification(msg.state === "idle" ? undefined : msg)) : null;
   const challenges = netbird && onNetbirdChallenge
     ? new Channel<NetbirdChallenge | null>((challenge) => onNetbirdChallenge(challenge ?? undefined))
     : null;
-  return invoke<void>("ssh_connect", {
+  const connection = async () => {
+    if (!params.connectionId) return undefined;
+    const { useConnectionStore } = await import("@/stores/connectionStore");
+    return useConnectionStore.getState().connections.find((c) => c.id === params.connectionId);
+  };
+  return withAuthPrompts("ssh-auth-prompt", params.sessionId, connection, () => invoke<void>("ssh_connect", {
     onVerification: channel,
     netbird: challenges ? netbird : null,
     onNetbirdChallenge: challenges,
@@ -89,7 +99,9 @@ export async function sshConnect(params: {
     knock: params.knock ?? null,
     terminalColors: currentTerminalColors(),
     container: params.container ?? null,
-  }).finally(() => {
+    shareConnection: params.shareConnection ?? false,
+    joinShared: params.joinShared ?? true,
+  })).finally(() => {
     for (const c of [channel, challenges]) if (c) c.onmessage = () => {};
     onVerification?.();
     onNetbirdChallenge?.();

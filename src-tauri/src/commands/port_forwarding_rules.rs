@@ -43,17 +43,26 @@ vault_object_commands!(
     delete = pf_rule_delete,
 );
 
+fn socket_port(data: &PortForwardingRuleFormData) -> u16 {
+    if matches!(data.tunnel_type, crate::storage::config::TunnelType::Local) {
+        crate::port_forward::tunnel::target_port(&data.remote_host, data.remote_port)
+    } else {
+        data.remote_port
+    }
+}
+
 fn build_pf_rule(
     id: String,
     data: PortForwardingRuleFormData,
     now: &str,
     created_at: Option<String>,
 ) -> PortForwardingRule {
+    let remote_port = socket_port(&data);
     PortForwardingRule {
         id,
         name: data.name,
         local_port: data.local_port,
-        remote_port: data.remote_port,
+        remote_port,
         remote_host: data.remote_host,
         tunnel_type: data.tunnel_type,
         bind_host: data.bind_host,
@@ -79,6 +88,10 @@ pub fn pf_rule_update(
     let now = Utc::now().to_rfc3339();
     let effective = retarget_vault(rule, &data.vault_id, &now);
     check_vault_write(std::slice::from_ref(&effective))?;
+    let data = PortForwardingRuleFormData {
+        remote_port: socket_port(&data),
+        ..data
+    };
 
     merge_fields!(
         rule,
@@ -176,4 +189,21 @@ mod tests {
             "vault_id",
         ],
     );
+
+    #[test]
+    fn a_local_rule_to_a_socket_path_keeps_no_port() {
+        let socket = PortForwardingRuleFormData {
+            remote_host: "/var/run/docker.sock".into(),
+            ..form()
+        };
+        assert_eq!(socket_port(&socket), 0);
+        assert_eq!(build_pf_rule("r".into(), socket, "t", None).remote_port, 0);
+        assert_eq!(build_pf_rule("r".into(), form(), "t", None).remote_port, 80);
+        let remote = PortForwardingRuleFormData {
+            tunnel_type: TunnelType::Remote,
+            remote_host: "/var/run/docker.sock".into(),
+            ..form()
+        };
+        assert_eq!(socket_port(&remote), 80);
+    }
 }

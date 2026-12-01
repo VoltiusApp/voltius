@@ -276,6 +276,8 @@
       "connectAndSave": "Connect & Save",
       "continueAndSave": "Continue & Save",
       "steps": {
+        "waking": "Waking the host (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · {{waited}} s of {{max}} s",
         "tcpConnection": "TCP connection",
         "sshHandshake": "SSH handshake",
         "authenticating": "Authenticating",
@@ -304,6 +306,9 @@
         "title": "Connection failed",
         "retry": "Retry",
         "enableLegacyAndRetry": "Turn on Legacy Algorithms and retry",
+        "allowProxyCommandAndRetry": "Allow this command on this device and connect",
+        "proxyCommandNotAllowed": "This host connects through a command on this device that hasn't been allowed here yet:",
+        "allowProxyCommandFailed": "Couldn't save the approval: {{error}}",
         "dismiss": "Dismiss"
       },
       "hostKeyConflict": {
@@ -313,7 +318,11 @@
         "abort": "Abort",
         "stored": "Stored",
         "received": "Received",
-        "description": "The fingerprint for <host>{{address}}</host> has changed."
+        "description": "The fingerprint for <host>{{address}}</host> has changed.",
+        "unknownTitle": "UNVERIFIED HOST KEY",
+        "unknownDescription": "<host>{{address}}</host> presented a key this device hasn't seen.",
+        "certificateExpected": "A trusted certificate authority covers this host, but it presented no valid certificate from that authority. Trust this key only if you checked its fingerprint another way.",
+        "trust": "Trust this key"
       },
       "passphrasePrompt": {
         "title": "KEY PASSPHRASE REQUIRED",
@@ -360,6 +369,13 @@
         "onlyMe": "Only me",
         "ownNote": "Only you. Teammates keep the host's own settings.",
         "teamNote": "Everyone updates {{host}} for the whole team. Only me leaves the host as it is."
+      },
+      "authQuestion": {
+        "title": "The server asks",
+        "host": "Sign-in to {{host}}",
+        "jumpHost": "Sign-in to jump host {{host}}",
+        "submit": "Sign in",
+        "insertCode": "Insert code from the stored secret"
       }
     },
     "statusBar": {

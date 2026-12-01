@@ -3,6 +3,8 @@ import {
   teamSecretFromLocalKey,
   localSecretKeyFromTeamSecret,
   secretKeysFor,
+  teamSecretKeysFor,
+  teamSecretKeysOfObjects,
   secretObjectKindOf,
   GLOBAL_PROXY_PASSWORD_KEY,
   type TeamSecretType,
@@ -60,7 +62,7 @@ it("never maps a team-written __global__ object id back onto this device's globa
 
 test("every kind's secret keys parse back to that kind and object", () => {
   expect(secretKeysFor("key", "k1")).toEqual(["key:k1:private", "key:k1:public", "key:k1:passphrase"]);
-  expect(secretKeysFor("identity", "i1")).toEqual(["identity:i1:password"]);
+  expect(secretKeysFor("identity", "i1")).toEqual(["identity:i1:password", "identity:i1:totp"]);
   for (const kind of ["connection", "key", "identity"] as const) {
     for (const k of secretKeysFor(kind, "o1")) {
       const parts = teamSecretFromLocalKey(k);
@@ -71,5 +73,13 @@ test("every kind's secret keys parse back to that kind and object", () => {
 });
 
 test("every connection secret key cascades with the connection", () => {
-  expect(secretKeysFor("connection", "c")).toEqual(["password:c", "key:c", "passphrase:c", "proxy_password:c", "knock_sequence:c"]);
+  expect(secretKeysFor("connection", "c")).toEqual(["password:c", "key:c", "passphrase:c", "proxy_password:c", "knock_sequence:c", "totp:c"]);
+});
+
+test("a team's key lists leave out the personal-only TOTP secrets", () => {
+  expect(teamSecretKeysFor("connection", "c")).not.toContain("totp:c");
+  expect(teamSecretKeysFor("identity", "i")).toEqual(["identity:i:password"]);
+  expect(teamSecretKeysOfObjects((kind) => (kind === "connection" ? ["c"] : []))).toEqual(
+    ["password:c", "key:c", "passphrase:c", "proxy_password:c", "knock_sequence:c"],
+  );
 });

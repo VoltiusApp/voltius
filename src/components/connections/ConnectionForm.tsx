@@ -1,8 +1,12 @@
 import { forwardRef, type RefAttributes, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { createHostShortcut } from "@/services/hostLinks";
+import { keyCertificate } from "@/services/keyCertificate";
+import { keyMaterial } from "@/services/credentialLogic";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, ConnectionType, PortKnockSettings, NetbirdSettings } from "@/types";
+import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, ConnectionType, PortKnockSettings, NetbirdSettings, WakeOnLanSettings } from "@/types";
+import { normalizeWakeOnLan } from "@/services/wakeOnLan";
+import WakeOnLanPanel from "./WakeOnLanPanel";
 import { parseWebdavUrl, webDefaultPort } from "@/utils/connectionType";
 import type { KeepalivePreset } from "@/utils/keepalive";
 import { useKeepaliveSelect } from "@/hooks/useKeepaliveSelect";
@@ -12,12 +16,14 @@ import JumpHostsPanel from "./JumpHostsPanel";
 import EnvVarsPanel from "./EnvVarsPanel";
 import PortKnockPanel, { knockPanelIssues, type KnockStepRow } from "./PortKnockPanel";
 import NetbirdPanel from "./NetbirdPanel";
-import { netbirdComplete, normalizeNetbird } from "@/services/netbirdSettings";
+import { completeNetbird } from "@/services/netbirdSettings";
+import { submittedSetting } from "./submittedSetting";
 import { SlideOver } from "@/components/shared/slideOver";
 import { useUIStore } from "@/stores/uiStore";
 import { getSecret } from "@/services/vault";
 import { sshDetectDistroDirect } from "@/services/ssh";
-import { isCustomProxyMode, resolveDirectHop } from "@/services/proxy";
+import { PROXY_COMMAND_MODE, isCustomProxyMode, proxyCommandWithJumpHosts, proxyFormValue, proxyOverrideOf, resolveDirectHop } from "@/services/proxy";
+import { refusedProxyCommandOf } from "@/services/proxyCommandTrust";
 import { useStoredSecrets } from "@/hooks/useStoredSecrets";
 import { useServerLacksSecretType } from "@/services/serverCapabilities";
 import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";
@@ -46,8 +52,11 @@ import { FormSelect } from "@/components/shared/FormSelect";
 import { toggleKey, useToggle } from "@/stores/toggleSettingsStore";
 import { usePolicyLock } from "@/stores/policyStore";
 import { HOST_PROXY_MODES, useGlobalKeepalivePreset, useGlobalProxy } from "@/stores/connectivitySettingsStore";
-import { knockSequenceKey, proxyPasswordKey } from "@/services/teamVaultSecretKeys";
+import { knockSequenceKey, proxyPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
+import { useTotpField } from "@/hooks/useTotpField";
+import { TotpFields } from "./TotpFields";
 import ProxyFields from "./ProxyFields";
+import { useIsMobile } from "@/utils/platform";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, normalizeDistro } from "@/utils/icons";
 import { DistroIconPicker } from "./DistroIconPicker";
@@ -141,9 +150,12 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [showKnock, setShowKnock] = useState(false);
   const [netbird, setNetbird] = useState<NetbirdSettings | undefined>(initial?.netbird);
   const [showNetbird, setShowNetbird] = useState(false);
+  const [wakeOnLan, setWakeOnLan] = useState<WakeOnLanSettings | undefined>(initial?.wake_on_lan);
+  const [showWakeOnLan, setShowWakeOnLan] = useState(false);
   const [agentForwarding, setAgentForwarding] = useState(initial?.agent_forwarding ?? false);
   const [legacyAlgorithms, setLegacyAlgorithms] = useState(initial?.legacy_algorithms ?? false);
   const [pingDisabled, setPingDisabled] = useState(initial?.ping_disabled ?? false);
+  const [shareConnection, setShareConnection] = useState(initial?.share_connection ?? false);
   const [shellIntegration, setShellIntegration] = useState<"" | "on" | "off">(
     initial?.shell_integration === undefined ? "" : initial.shell_integration ? "on" : "off",
   );
@@ -154,6 +166,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const shellLock = usePolicyLock(toggleKey("shell-integration"));
   const persistLock = usePolicyLock(toggleKey("persistent-sessions"));
   const [globalProxy] = useGlobalProxy();
+  const isMobile = useIsMobile();
   const [proxyOverride, setProxyOverride] = useState<ProxyOverride | null>(initial?.proxy ?? null);
   const [proxyPassword, setProxyPassword] = useState("");
   const [proxyPasswordSaved, setProxyPasswordSaved] = useState(false);
@@ -167,7 +180,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [showDistroPicker, setShowDistroPicker] = useState(false);
   const [detectingDistro, setDetectingDistro] = useState(false);
   const [distroError, setDistroError] = useState("");
-  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird);
+  const [distroRefusedCommand, setDistroRefusedCommand] = useState<string>();
+  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
   const [showAdvanced, setShowAdvanced] = useState(hasAdvanced);
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
@@ -175,6 +189,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const userEditedRef = useRef(false);
   const prevVaultIdRef = useRef(vaultId);
   const passwordDirty = useRef(false);
+  const totp = useTotpField(vaultId);
   const privateKeyDirty = useRef(false);
   const passphraseDirty = useRef(false);
   const proxyPasswordDirty = useRef(false);
@@ -219,11 +234,13 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       privateKey: initial && !initial.key_id ? `key:${initial.id}` : null,
       passphrase: initial && !initial.key_id ? `passphrase:${initial.id}` : null,
       knockSequence: initial && !fileOnly ? knockSequenceKey(initial.id) : null,
+      totp: initial && !fileOnly ? totpKey(initial.id) : null,
     },
     (v) => {
       if (v.password && !passwordDirty.current) setPassword(v.password);
       if (v.privateKey && !privateKeyDirty.current) setPrivateKey(v.privateKey);
       if (v.passphrase && !passphraseDirty.current) setPassphrase(v.passphrase);
+      totp.load(v.totp);
       if (v.knockSequence && !knockDirty.current) {
         try {
           setKnockSteps(parseKnockSequence(v.knockSequence).map((step) => ({ ...step, id: crypto.randomUUID() })));
@@ -250,13 +267,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     const issues = knockPanelIssues({ enabled: true }, knockSteps, "direct");
     if (issues.includes("port") || (portKnock.enabled && issues.includes("empty"))) return null;
     return formatKnockSequence(knockSteps);
-  };
-
-  // Half-typed settings keep the saved ones: an invalid pin would stop every connect to this host.
-  const submittedNetbird = () => {
-    if (!netbird) return undefined;
-    const normalized = normalizeNetbird(netbird);
-    return netbirdComplete(normalized) ? normalized : initial?.netbird;
   };
 
   const buildSubmit = () => {
@@ -318,12 +328,14 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         distro: distro || undefined,
         icon,
         ping_disabled: pingDisabled || undefined,
+        share_connection: shareConnection || undefined,
         shell_integration: shellIntegration === "" ? undefined : shellIntegration === "on",
         keepalive_preset: keepalivePreset || undefined,
         persist_session: persistSession === "" ? undefined : persistSession === "on",
         proxy: proxyOverride ?? undefined,
         port_knock: initial?.port_knock || portKnock.enabled || knockSteps.length ? portKnock : undefined,
-        netbird: submittedNetbird(),
+        netbird: submittedSetting(netbird, initial?.netbird, completeNetbird),
+        wake_on_lan: submittedSetting(wakeOnLan, initial?.wake_on_lan, normalizeWakeOnLan),
         notes: normalizeNotes(notes),
       } as ConnectionFormData,
       secrets: {
@@ -333,6 +345,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         passphrase: (!identityId && !keyId && passphraseDirty.current) ? passphrase : null,
         proxy_password: proxyPasswordDirty.current ? proxyPassword : null,
         knock_sequence: editedKnockSequence(),
+        totp: totp.edited(),
       },
     };
   };
@@ -350,7 +363,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, notes]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -413,10 +426,25 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     { value: "off", label: t("connections.common.off") },
   ], [globalPersist, t]);
 
+  const hasProxyCommand = proxyOverride?.command !== undefined;
+  const commandUnavailable = hasProxyCommand ? undefined
+    : isMobile ? t("connections.form.proxy.commandDesktopOnly")
+    : jumpHosts.length > 0 ? t("connections.form.proxy.commandNotWithJumpHosts")
+    : undefined;
   const proxyModes = useMemo(() => [
     { value: "", label: t("connections.form.proxy.inherit", { label: t(`settings.hosts.proxy.modes.${globalProxy.mode}`) }) },
     ...HOST_PROXY_MODES.map((m) => ({ value: m, label: t(`connections.form.proxy.modes.${m}`) })),
-  ], [globalProxy.mode, t]);
+    // Only SSH dials its first hop through a program's stdin and stdout.
+    ...(protocol === "ssh" || hasProxyCommand
+      ? [{
+        value: PROXY_COMMAND_MODE,
+        label: t(`connections.form.proxy.modes.${PROXY_COMMAND_MODE}`),
+        disabled: !!commandUnavailable,
+        disabledTitle: commandUnavailable,
+        sublabel: commandUnavailable,
+      }]
+      : []),
+  ], [globalProxy.mode, protocol, hasProxyCommand, commandUnavailable, t]);
 
   const applyIcon = useCallback((nextIcon: string) => {
     setIcon(iconIsOverride({ icon: nextIcon, distro }) ? nextIcon : "");
@@ -439,6 +467,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     if (!host.trim()) return;
     setDetectingDistro(true);
     setDistroError("");
+    setDistroRefusedCommand(undefined);
     try {
       let detectUsername = username;
       let detectPassword = password || undefined;
@@ -449,11 +478,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         detectUsername = selectedIdentity.username;
         detectPassword = (await getSecret(`identity:${identityId}:password`).catch(() => null)) ?? undefined;
         detectPrivateKey = selectedIdentity.key_id
-          ? (await getSecret(`key:${selectedIdentity.key_id}:private`).catch(() => null)) ?? undefined
+          ? await keyMaterial(selectedIdentity.key_id, (k) => getSecret(k).catch(() => null), keyCertificate)
           : undefined;
         detectPassphrase = undefined;
       } else if (keyId) {
-        detectPrivateKey = (await getSecret(`key:${keyId}:private`).catch(() => null)) ?? undefined;
+        detectPrivateKey = await keyMaterial(keyId, (k) => getSecret(k).catch(() => null), keyCertificate);
         detectPassphrase = undefined;
         if (initial) {
           detectPassword = passwordDirty.current ? (password || undefined) : ((await getSecret(`password:${initial.id}`).catch(() => null)) ?? undefined);
@@ -482,6 +511,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       applyDetectedDistro(detected);
     } catch (err) {
       setDistroError(String(err));
+      setDistroRefusedCommand(refusedProxyCommandOf(err));
     } finally {
       setDetectingDistro(false);
     }
@@ -512,8 +542,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const proxyFields = (
   <ProxyFields
     modes={proxyModes}
-    value={proxyOverride ?? { mode: "" }}
-    onChange={(p) => { markDirty(); setProxyOverride(p.mode ? (p as ProxyOverride) : null); }}
+    value={proxyFormValue(proxyOverride)}
+    onChange={(p) => { markDirty(); setProxyOverride(proxyOverrideOf(p)); }}
+    commandError={proxyCommandWithJumpHosts(proxyOverride, jumpHosts.length) ? t("connections.form.proxy.commandWithJumpHosts") : undefined}
     password={proxyPassword}
     passwordSaved={proxyPasswordSaved}
     onPasswordChange={(pw) => { markDirty(); proxyPasswordDirty.current = true; setProxyPassword(pw); }}
@@ -645,9 +676,16 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             <AdvancedDisclosure
               open={showAdvanced}
               onToggle={() => setShowAdvanced((v) => !v)}
-              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shellIntegration || keepalivePreset || persistSession || proxyOverride || portKnock.enabled || netbird)}
+              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
             >
-                <DrillInRow icon="lucide:waypoints" label={t("connections.common.hostsChaining")} count={jumpHosts.length} onClick={() => setShowChaining(true)} locked={locks("jump_hosts")} />
+                <DrillInRow
+                  icon="lucide:waypoints"
+                  label={t("connections.common.hostsChaining")}
+                  count={jumpHosts.length}
+                  onClick={() => setShowChaining(true)}
+                  locked={locks("jump_hosts")}
+                  disabledReason={hasProxyCommand && jumpHosts.length === 0 ? t("connections.form.proxy.jumpHostsNotWithCommand") : undefined}
+                />
                 <DrillInRow
                   icon="lucide:door-closed-locked"
                   label={t("connections.knock.title")}
@@ -655,10 +693,18 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   onClick={() => setShowKnock(true)}
                 />
                 <DrillInRow icon="lucide:bird" label={t("connections.netbird.title")} count={netbird ? 1 : 0} onClick={() => setShowNetbird(true)} />
+                <DrillInRow icon="lucide:sunrise" label={t("connections.wakeOnLan.title")} count={wakeOnLan && normalizeWakeOnLan(wakeOnLan) ? 1 : 0} onClick={() => setShowWakeOnLan(true)} />
                 <DrillInRow icon="lucide:file-terminal" label={t("connections.common.environmentVariables")} count={envVars.length} onClick={() => setShowEnvVars(true)} />
                 <HostCommandFields connectionId={initial?.id} fields={hostCommands} markDirty={markDirty} />
                 <SettingRow icon="lucide:key-round" label={t("connections.form.agentForwarding")}>
                   <Toggle checked={agentForwarding} onChange={(v) => { markDirty(); setAgentForwarding(v); }} />
+                </SettingRow>
+                <SettingRow
+                  icon="lucide:cable"
+                  label={t("connections.form.shareConnection")}
+                  hint={t("connections.form.shareConnectionHint")}
+                >
+                  <Toggle checked={shareConnection} onChange={(v) => { markDirty(); setShareConnection(v); }} />
                 </SettingRow>
                 <SettingRow
                   icon="lucide:shield-alert"
@@ -741,6 +787,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     onToggleShow={handleTogglePassword}
                   />
                 </div>
+                )}
+
+                {!secretsHidden && !fileOnly && (
+                  <TotpFields {...totp.fieldProps(markDirty)} />
                 )}
 
                 {isFtp && (
@@ -840,6 +890,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   onPick={(id) => { applyIcon(id); }}
                   detectingDistro={detectingDistro}
                   distroError={distroError}
+                  distroRefusedCommand={distroRefusedCommand}
                   onDetectDistro={() => void detectDistroFromForm()}
                   canDetect={!!(host.trim() && username.trim())}
                 />
@@ -894,9 +945,18 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           serverTooOld={knockServerTooOld}
           onSettingsChange={(next) => { markDirty(); setPortKnock(next); }}
           onStepsChange={(next) => { markDirty(); knockDirty.current = true; setKnockSteps(next); }}
-          effectiveProxyMode={proxyOverride?.mode ?? globalProxy.mode}
+          effectiveProxyMode={hasProxyCommand ? PROXY_COMMAND_MODE : proxyOverride?.mode ?? globalProxy.mode}
           bastionName={bastionName}
           onBack={() => setShowKnock(false)}
+        />
+      </SlideOver>
+
+      <SlideOver open={showWakeOnLan}>
+        <WakeOnLanPanel
+          settings={wakeOnLan}
+          viaJumpHosts={jumpHosts.length > 0}
+          onChange={(next) => { markDirty(); setWakeOnLan(next); }}
+          onBack={() => setShowWakeOnLan(false)}
         />
       </SlideOver>
 

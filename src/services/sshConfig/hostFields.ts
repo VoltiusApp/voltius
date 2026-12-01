@@ -10,7 +10,8 @@ export type OwnedField = (typeof OWNED_FIELDS)[number];
 
 export interface JumpHop { host: string; port: number; username: string; ref?: SshConfigHost }
 
-export function jumpHops(value: string, hosts: SshConfigHost[]): JumpHop[] {
+/** `linkProxied`: a hop may name a host with a ProxyCommand (an import keeps those, the live sync doesn't). */
+export function jumpHops(value: string, hosts: SshConfigHost[], linkProxied = false): JumpHop[] {
   return value.split(",").map((s) => s.trim().replace(/^ssh:\/\//, "")).filter(Boolean).map((hop) => {
     const m = hop.match(/^(?:([^@]+)@)?(\[[^\]]+\]|[^:]+)(?::(\d+))?$/);
     const target = (m?.[2] ?? hop).replace(/^\[|\]$/g, "");
@@ -19,13 +20,13 @@ export function jumpHops(value: string, hosts: SshConfigHost[]): JumpHop[] {
       host: ref?.hostname ?? target,
       port: m?.[3] ? Number(m[3]) : ref?.port ?? 22,
       username: m?.[1] ?? ref?.user ?? "",
-      ...(ref && !ref.proxyCommand && { ref }),
+      ...(ref && (linkProxied || !ref.proxyCommand) && { ref }),
     };
   });
 }
 
-export function jumpHostsOf<L extends object>(value: string, hosts: SshConfigHost[], link: (ref: SshConfigHost | undefined) => L) {
-  return jumpHops(value, hosts).map(({ ref, ...hop }) => ({ id: crypto.randomUUID(), ...hop, ...link(ref) }));
+export function jumpHostsOf<L extends object>(value: string, hosts: SshConfigHost[], link: (ref: SshConfigHost | undefined) => L, linkProxied = false) {
+  return jumpHops(value, hosts, linkProxied).map(({ ref, ...hop }) => ({ id: crypto.randomUUID(), ...hop, ...link(ref) }));
 }
 
 export function connectionFieldsOf(host: SshConfigHost) {
@@ -89,7 +90,10 @@ function keyEntryOf(path: string, files: OpensshFiles | undefined, eid: string, 
   const publicKey = [found?.publicKey, text].map((v) => v?.trim()).find((v) => v && isValidSshPublicKey(v));
   // A probe withholds the text, so a preview of the copy only knows that the key is readable.
   const copyable = text ? looksLikePrivateKey(text) : !!found?.privateReadable;
-  if (copyKeys && copyable) return { path, key: { _eid: eid, name: baseName(path), tags: [], private_key: text ?? "", ...(publicKey && { public_key: publicKey }) } };
+  const certificate = found?.certificate?.trim();
+  if (copyKeys && copyable) {
+    return { path, key: { _eid: eid, name: baseName(path), tags: [], private_key: text ?? "", ...(publicKey && { public_key: publicKey }), ...(certificate && { certificate }) } };
+  }
   // A key file present here with an unknown public half may not be the vault key sharing its name.
   const guessable = !(found?.privateReadable && !publicKey);
   return { path, ref: { _eid: eid, ...(guessable && { name: baseName(path) }), public_key: publicKey ?? "" } };

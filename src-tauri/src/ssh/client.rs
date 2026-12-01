@@ -1,8 +1,10 @@
 use crate::error::{AppError, ErrorCode};
+use crate::host_authorities::{self, verify_host_certificate};
 use crate::knock::{self, KnockError, KnockSpec};
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
 use crate::port_forward::{RemoteRoute, RemoteRouteMap};
 use crate::proxy::{self, ProxyError, ProxySpec};
+use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
 use russh::client::{self, AuthResult, KeyboardInteractiveAuthResponse, Prompt};
 use russh::keys::ssh_key::{Fingerprint, HashAlg};
 use russh::keys::{PrivateKeyWithHashAlg, PublicKeyOrCertificate};
@@ -58,6 +60,15 @@ pub struct SshClient {
     /// Whether this connection requested agent forwarding; gates the server's
     /// agent channels (see `open_agent_channel`).
     agent_forwarding: bool,
+    host_keys: watch::Sender<Option<Vec<russh::keys::PublicKey>>>,
+    known_session: Arc<std::sync::OnceLock<String>>,
+}
+
+/// The host keys announced after sign-in, and the session key's fingerprint when it was
+/// trusted before this connect (not a first sight, not a key change just accepted).
+pub struct HostKeyNews {
+    announced: watch::Receiver<Option<Vec<russh::keys::PublicKey>>>,
+    known_session: Arc<std::sync::OnceLock<String>>,
 }
 
 impl SshClient {
@@ -73,6 +84,16 @@ impl SshClient {
             remote_routes: Arc::new(Mutex::new(HashMap::new())),
             remote_sshid: Arc::new(Mutex::new(None)),
             agent_forwarding: false,
+            host_keys: watch::channel(None).0,
+            known_session: Arc::default(),
+        }
+    }
+
+    /// Take before the handshake consumes the handler, like `check_link`.
+    pub fn host_key_news(&self) -> HostKeyNews {
+        HostKeyNews {
+            announced: self.host_keys.subscribe(),
+            known_session: Arc::clone(&self.known_session),
         }
     }
 
@@ -115,6 +136,15 @@ impl CheckLink {
 pub type CheckSink<'a> = Option<&'a tauri::ipc::Channel<TailscaleAuth>>;
 
 impl client::Handler for SshClient {
+    async fn openssh_ext_host_keys_announced(
+        &mut self,
+        keys: Vec<russh::keys::PublicKey>,
+        _session: &mut client::Session,
+    ) -> Result<(), Self::Error> {
+        self.host_keys.send_replace(Some(keys));
+        Ok(())
+    }
+
     type Error = HopError;
 
     async fn auth_banner(
@@ -161,29 +191,74 @@ impl client::Handler for SshClient {
         &mut self,
         server_key: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
-        // Host certificates are never advertised, so one arriving is unexpected: fail closed.
-        let PublicKeyOrCertificate::PublicKey {
-            key: server_public_key,
-            ..
-        } = server_key
-        else {
-            return Ok(false);
+        // A certificate is only asked for when an authority is trusted for this host (`hop_config`).
+        let (fp, key_type, certificate) = match server_key {
+            PublicKeyOrCertificate::PublicKey { key, .. } => {
+                (key.fingerprint(HashAlg::Sha256), key.algorithm(), None)
+            }
+            PublicKeyOrCertificate::Certificate(cert) => (
+                cert.public_key().fingerprint(HashAlg::Sha256),
+                cert.public_key().algorithm(),
+                Some(cert),
+            ),
         };
-        let fp = server_public_key.fingerprint(HashAlg::Sha256);
         if self.netbird_pin.is_some_and(|pin| pin != fp) {
             return Err(HopError::Coded(super::netbird::pin_mismatch(&fp)));
         }
 
-        self.known_hosts
+        let authorities = self
+            .known_hosts
+            .authorities_for(&self.host, self.port)
+            .await;
+        if let Some(cert) = certificate {
+            let signer = host_authorities::signer_of(cert);
+            if authorities.contains(&signer) {
+                let now = host_authorities::now_unix();
+                return match verify_host_certificate(cert, &self.host, now, &signer) {
+                    Ok(()) => Ok(true),
+                    Err(problem) => {
+                        let refusal = problem.refusal(&self.host, self.port, &signer);
+                        Err(HopError::Coded(refusal))
+                    }
+                };
+            }
+            log::info!(
+                "host certificate for {}:{} signed by untrusted {signer}; checking its key",
+                self.host,
+                self.port
+            );
+        }
+        let certificate_expected = !authorities.is_empty();
+        if certificate_expected && self.conflict_prompt.is_none() {
+            let status = self
+                .known_hosts
+                .check(&self.host, self.port, &fp.to_string())
+                .await;
+            if matches!(status, crate::known_hosts::HostKeyStatus::Unknown) {
+                let required = host_authorities::certificate_required(&self.host, self.port);
+                return Err(HopError::Coded(required));
+            }
+        }
+
+        let known_before = self
+            .known_hosts
             .verify_or_prompt(
                 &self.host,
                 self.port,
                 fp.to_string(),
                 self.conflict_prompt.as_ref(),
+                certificate_expected,
             )
             .await
-            .map(|()| true)
-            .map_err(HopError::HostKey)
+            .map_err(HopError::HostKey)?;
+        let key_type = key_type.as_str().to_string();
+        self.known_hosts
+            .note_key_types(&self.host, self.port, &[(fp.to_string(), key_type)])
+            .await;
+        if known_before {
+            let _ = self.known_session.set(fp.to_string());
+        }
+        Ok(true)
     }
 
     async fn server_channel_open_forwarded_tcpip(
@@ -276,6 +351,9 @@ pub struct ConnectedSession {
     /// Prefix putting a command on the machine this shell is on (`pct exec <vmid> --` in an LXC tab).
     pub machine: Option<String>,
     pub platform: Option<&'static str>,
+    /// Set when the host shares one connection between its tabs: what a new tab
+    /// must match (target, user, credentials, route) to open its shell on this one.
+    pub share_key: Option<String>,
 }
 
 pub(crate) fn spawn_exec(
@@ -429,13 +507,15 @@ fn kbd_int_rejected() -> AppError {
     AppError::coded(ErrorCode::SshPasswordRejected, KBD_INT_REJECTED)
 }
 
-/// `None` on success, otherwise the methods the server still accepts.
-fn rejected(res: AuthResult) -> Option<MethodSet> {
+/// None on success; otherwise the methods left and whether this one was accepted
+/// as a first factor (`partial_success`: the server wants another one).
+fn rejected(res: AuthResult) -> Option<(MethodSet, bool)> {
     match res {
         AuthResult::Success => None,
         AuthResult::Failure {
-            remaining_methods, ..
-        } => Some(remaining_methods),
+            remaining_methods,
+            partial_success,
+        } => Some((remaining_methods, partial_success)),
     }
 }
 
@@ -475,48 +555,238 @@ const PASSWORD_CHANGE_WORDS: &[&str] = &[
     "současné",
 ];
 
+// "One-time password" is a code; any other password prompt outranks the code words.
+const ONE_TIME_WORDS: &[&str] = &["one-time", "one time", "otp"];
+const CODE_WORDS: &[&str] = &[
+    "code",
+    "passcode",
+    "token",
+    "authenticator",
+    "2fa",
+    "two-factor",
+    "two factor",
+];
+
 enum PromptKind {
     Password,
     PasswordChange,
+    Code,
     Other,
 }
 
+// `user@host` parts are names, never keywords: "Password for root@otp-relay:".
+fn prompt_text(p: &Prompt) -> String {
+    p.prompt
+        .to_lowercase()
+        .split_whitespace()
+        .filter(|w| !w.contains('@'))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn has_word(text: &str, word: &str) -> bool {
+    text.match_indices(word).any(|(i, _)| {
+        let before = text[..i].chars().next_back();
+        let after = text[i + word.len()..].chars().next();
+        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+    })
+}
+
 fn classify_prompt(p: &Prompt) -> PromptKind {
-    let text = p.prompt.to_lowercase();
-    if p.echo || !PASSWORD_WORDS.iter().any(|w| text.contains(w)) {
-        PromptKind::Other
-    } else if PASSWORD_CHANGE_WORDS.iter().any(|w| text.contains(w)) {
-        PromptKind::PasswordChange
+    let text = prompt_text(p);
+    let any_word = |words: &[&str]| words.iter().any(|w| has_word(&text, w));
+    let one_time = any_word(ONE_TIME_WORDS);
+    if !p.echo && !one_time && PASSWORD_WORDS.iter().any(|w| text.contains(w)) {
+        return if PASSWORD_CHANGE_WORDS.iter().any(|w| text.contains(w)) {
+            PromptKind::PasswordChange
+        } else {
+            PromptKind::Password
+        };
+    }
+    if one_time || any_word(CODE_WORDS) {
+        PromptKind::Code
     } else {
-        PromptKind::Password
+        PromptKind::Other
     }
 }
 
-// Only password prompts get an answer, and only once: being asked again means it was wrong.
-fn answer_prompts(
+fn unanswerable(p: &Prompt) -> AppError {
+    let asked = p.prompt.trim();
+    AppError::coded(
+        ErrorCode::SshPromptUnanswerable,
+        format!("The server asked \"{asked}\", which can't be answered automatically."),
+    )
+    .with_param("prompt", asked)
+}
+
+/// A stored password answers the first password prompt; a second one means it was
+/// wrong. Everything else goes to `ask` (the UI), one round at a time, without the
+/// answers already filled: those never leave this process.
+async fn answer_prompts(
     prompts: &[Prompt],
-    password: &str,
+    name: &str,
+    instruction: &str,
+    password: Option<&str>,
     sent: &mut bool,
+    ask: Option<&AuthAsk>,
 ) -> Result<Vec<String>, AppError> {
-    prompts
-        .iter()
-        .map(|p| match classify_prompt(p) {
-            PromptKind::Other => {
-                let asked = p.prompt.trim();
-                Err(AppError::coded(
-                    ErrorCode::SshPromptUnanswerable,
-                    format!("The server asked \"{asked}\", which can't be answered automatically."),
-                )
-                .with_param("prompt", asked))
+    let mut answers: Vec<Option<String>> = Vec::with_capacity(prompts.len());
+    let mut open: Vec<(usize, PromptItem)> = Vec::new();
+    for (i, p) in prompts.iter().enumerate() {
+        let kind = classify_prompt(p);
+        let tag = match kind {
+            PromptKind::PasswordChange => {
+                return Err(AppError::coded(
+                    ErrorCode::SshPasswordExpired,
+                    PASSWORD_EXPIRED,
+                ))
             }
-            PromptKind::PasswordChange => Err(AppError::coded(
-                ErrorCode::SshPasswordExpired,
-                PASSWORD_EXPIRED,
-            )),
-            PromptKind::Password if std::mem::replace(sent, true) => Err(kbd_int_rejected()),
-            PromptKind::Password => Ok(password.to_owned()),
-        })
-        .collect()
+            PromptKind::Password if std::mem::replace(sent, true) => return Err(kbd_int_rejected()),
+            PromptKind::Password => match password {
+                Some(pw) => {
+                    answers.push(Some(pw.to_owned()));
+                    continue;
+                }
+                None => PromptKindTag::Password,
+            },
+            PromptKind::Code => PromptKindTag::Code,
+            PromptKind::Other => PromptKindTag::Other,
+        };
+        if ask.is_none() {
+            return Err(unanswerable(p));
+        }
+        answers.push(None);
+        open.push((
+            i,
+            PromptItem {
+                text: p.prompt.trim().to_string(),
+                echo: p.echo,
+                kind: tag,
+            },
+        ));
+    }
+    if let (Some(ask), false) = (ask, open.is_empty()) {
+        let (slots, items): (Vec<usize>, Vec<PromptItem>) = open.into_iter().unzip();
+        let given = ask.ask(name, instruction, items).await?;
+        for (slot, answer) in slots.into_iter().zip(given) {
+            answers[slot] = Some(answer);
+        }
+    }
+    Ok(answers.into_iter().map(Option::unwrap_or_default).collect())
+}
+
+/// Splits key material into the private key and the OpenSSH certificate the
+/// keychain appends after it (`ssh-ed25519-cert-v01@openssh.com AAAA…`), if any.
+pub(crate) fn split_certificate(material: &str) -> (&str, Option<&str>) {
+    let found = material.match_indices('\n').find_map(|(at, _)| {
+        let line = material[at + 1..].trim_start();
+        line.split_whitespace()
+            .next()
+            .is_some_and(|algo| algo.ends_with("-cert-v01@openssh.com"))
+            .then_some(at)
+    });
+    match found {
+        Some(at) => (&material[..at], Some(material[at + 1..].trim())),
+        None => (material, None),
+    }
+}
+
+/// Why a key's certificate did not sign in; reported only if the bare key fails too.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum CertificateIssue {
+    Foreign,
+    Expired(u64),
+    Rejected,
+}
+
+/// A certificate that does not certify this very key, or has expired, costs no auth attempt.
+fn certificate_for(
+    text: &str,
+    key: &russh::keys::PrivateKey,
+) -> Result<russh::keys::Certificate, CertificateIssue> {
+    let cert =
+        russh::keys::Certificate::from_openssh(text).map_err(|_| CertificateIssue::Foreign)?;
+    if cert.public_key() != key.public_key().key_data() {
+        return Err(CertificateIssue::Foreign);
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    if now >= cert.valid_before() {
+        return Err(CertificateIssue::Expired(cert.valid_before()));
+    }
+    Ok(cert)
+}
+
+const CERT_FOREIGN: &str =
+    "Public key authentication rejected — the key's certificate is for another key or can't be read.";
+const CERT_EXPIRED: &str = "Public key authentication rejected — the key's certificate expired on";
+const CERT_REJECTED: &str =
+    "Public key authentication rejected — the server refused the key's certificate.";
+
+fn key_rejected(issue: Option<CertificateIssue>) -> AppError {
+    match issue {
+        None => AppError::coded(ErrorCode::SshKeyRejected, KEY_REJECTED),
+        Some(CertificateIssue::Foreign) => {
+            AppError::coded(ErrorCode::SshKeyCertificateMismatch, CERT_FOREIGN)
+        }
+        Some(CertificateIssue::Rejected) => {
+            AppError::coded(ErrorCode::SshKeyCertificateRejected, CERT_REJECTED)
+        }
+        Some(CertificateIssue::Expired(at)) => {
+            let at = i64::try_from(at)
+                .ok()
+                .and_then(|secs| chrono::DateTime::from_timestamp(secs, 0))
+                .map_or_else(
+                    || at.to_string(),
+                    |d| d.format("%Y-%m-%d %H:%M UTC").to_string(),
+                );
+            AppError::coded(
+                ErrorCode::SshKeyCertificateExpired,
+                format!("{CERT_EXPIRED} {at}."),
+            )
+            .with_param("expired", at)
+        }
+    }
+}
+
+/// Signs with the hash the server asked for, so RSA certificates go out as
+/// rsa-sha2-*-cert-v01 (OpenSSH 8.8+ refuses ssh-rsa-cert-v01).
+struct LocalSigner(Arc<russh::keys::PrivateKey>);
+
+#[derive(Debug)]
+struct SignError;
+
+impl From<russh::SendError> for SignError {
+    fn from(_: russh::SendError) -> Self {
+        SignError
+    }
+}
+
+impl russh::Signer for LocalSigner {
+    type Error = SignError;
+
+    async fn auth_sign(
+        &mut self,
+        _key: &russh::keys::agent::AgentIdentity,
+        hash_alg: Option<HashAlg>,
+        mut to_sign: Vec<u8>,
+    ) -> Result<Vec<u8>, Self::Error> {
+        use russh::keys::signature::Signer as _;
+        use russh::keys::ssh_encoding::Encode as _;
+        use russh::keys::ssh_key::private::KeypairData;
+        let signature: russh::keys::ssh_key::Signature = match self.0.key_data() {
+            KeypairData::Rsa(rsa) => (rsa, hash_alg).try_sign(&to_sign),
+            _ => self.0.try_sign(&to_sign),
+        }
+        .map_err(|_| SignError)?;
+        // The signature blob, length-prefixed after the signed data, as russh's own
+        // publickey path writes it.
+        let mut blob = Vec::new();
+        signature.encode(&mut blob).map_err(|_| SignError)?;
+        blob.encode(&mut to_sign).map_err(|_| SignError)?;
+        Ok(to_sign)
+    }
 }
 
 async fn authenticate_key<H: client::Handler>(
@@ -524,22 +794,41 @@ async fn authenticate_key<H: client::Handler>(
     username: &str,
     key_str: &str,
     passphrase: Option<&str>,
-) -> Result<AuthResult, AppError> {
+) -> Result<(AuthResult, Option<CertificateIssue>), AppError> {
+    let (key_str, certificate) = split_certificate(key_str);
     let key_pair = Arc::new(
         russh::keys::decode_secret_key(key_str, passphrase)
             .map_err(|e| format!("Invalid private key: {}", e))?,
     );
-    let is_rsa = matches!(key_pair.algorithm(), russh::keys::Algorithm::Rsa { .. });
-
     // Only RSA has a choice of signature hash. Ask the server which it accepts
-    // (`server-sig-algs`, RFC 8308) instead of assuming: dropbear before
-    // 2020.79 — still shipping on plenty of OpenWrt routers — only supports
-    // ssh-rsa, and rejects the rsa-sha2-256 we used to send unconditionally.
+    // (`server-sig-algs`, RFC 8308): dropbear before 2020.79 only supports ssh-rsa.
+    let is_rsa = matches!(key_pair.algorithm(), russh::keys::Algorithm::Rsa { .. });
     let hash = if is_rsa {
         choose_rsa_hash(handle.best_supported_rsa_hash().await.ok().flatten())
     } else {
         None
     };
+
+    let mut issue = None;
+    if let Some(text) = certificate {
+        match certificate_for(text, &key_pair) {
+            Ok(cert) => {
+                let signed = handle
+                    .authenticate_certificate_with(
+                        username,
+                        cert,
+                        hash,
+                        &mut LocalSigner(Arc::clone(&key_pair)),
+                    )
+                    .await;
+                match signed {
+                    Ok(res) if res.success() => return Ok((res, None)),
+                    _ => issue = Some(CertificateIssue::Rejected),
+                }
+            }
+            Err(skipped) => issue = Some(skipped),
+        }
+    }
 
     let mut res = handle
         .authenticate_publickey(username, PrivateKeyWithHashAlg::new(key_pair.clone(), hash))
@@ -554,14 +843,15 @@ async fn authenticate_key<H: client::Handler>(
             .await
             .map_err(auth_err)?;
     }
-    Ok(res)
+    Ok((res, issue))
 }
 
 // What `ssh` falls back to on `PasswordAuthentication no` + `UsePAM yes` (FreeBSD's default).
 async fn authenticate_keyboard_interactive<H: client::Handler>(
     handle: &mut client::Handle<H>,
     username: &str,
-    password: &str,
+    password: Option<&str>,
+    ask: Option<&AuthAsk>,
 ) -> Result<(), AppError> {
     let mut reply = handle
         .authenticate_keyboard_interactive_start(username, None::<String>)
@@ -569,12 +859,17 @@ async fn authenticate_keyboard_interactive<H: client::Handler>(
         .map_err(auth_err)?;
     let mut sent = false;
     for _ in 0..KBD_INT_MAX_ROUNDS {
-        let prompts = match reply {
+        let (name, instructions, prompts) = match reply {
             KeyboardInteractiveAuthResponse::Success => return Ok(()),
             KeyboardInteractiveAuthResponse::Failure { .. } => return Err(kbd_int_rejected()),
-            KeyboardInteractiveAuthResponse::InfoRequest { prompts, .. } => prompts,
+            KeyboardInteractiveAuthResponse::InfoRequest {
+                name,
+                instructions,
+                prompts,
+            } => (name, instructions, prompts),
         };
-        let answers = answer_prompts(&prompts, password, &mut sent)?;
+        let answers =
+            answer_prompts(&prompts, &name, &instructions, password, &mut sent, ask).await?;
         reply = handle
             .authenticate_keyboard_interactive_respond(answers)
             .await
@@ -592,8 +887,10 @@ async fn authenticate_handle_inner<H: client::Handler>(
     private_key: Option<&str>,
     passphrase: Option<&str>,
     link: &CheckLink,
+    ask: Option<&AuthAsk>,
 ) -> Result<(), AppError> {
-    let Some(mut remaining) = rejected(handle.authenticate_none(username).await.map_err(auth_err)?)
+    let Some((mut remaining, _)) =
+        rejected(handle.authenticate_none(username).await.map_err(auth_err)?)
     else {
         return Ok(());
     };
@@ -606,38 +903,43 @@ async fn authenticate_handle_inner<H: client::Handler>(
     if password.is_none() && private_key.is_none() {
         return Err("No authentication method provided".into());
     }
-    let mut key_rejected = false;
+    let mut key_failure = None;
+    let mut first_factor = false;
 
     if let Some(key) = private_key.filter(|_| remaining.contains(&MethodKind::PublicKey)) {
-        let Some(m) = rejected(authenticate_key(handle, username, key, passphrase).await?) else {
+        let (res, issue) = authenticate_key(handle, username, key, passphrase).await?;
+        let Some((m, partial)) = rejected(res) else {
             return Ok(());
         };
-        (remaining, key_rejected) = (m, true);
+        (remaining, key_failure, first_factor) = (m, (!partial).then_some(issue), partial);
     }
-    if let Some(pwd) = password {
+    if let Some(pwd) = password.filter(|_| remaining.contains(&MethodKind::Password)) {
         // A password rejected here would fail keyboard-interactive too; trying both
         // doubles the failures fail2ban/sshguard count against the host.
-        if remaining.contains(&MethodKind::Password) {
-            let res = handle
+        match rejected(
+            handle
                 .authenticate_password(username, pwd)
                 .await
-                .map_err(auth_err)?;
-            return if res.success() {
-                Ok(())
-            } else {
-                Err(AppError::coded(
+                .map_err(auth_err)?,
+        ) {
+            None => return Ok(()),
+            Some((m, true)) => (remaining, first_factor) = (m, true),
+            Some((_, false)) => {
+                return Err(AppError::coded(
                     ErrorCode::SshPasswordRejected,
                     PASSWORD_REJECTED,
                 ))
-            };
-        }
-        if remaining.contains(&MethodKind::KeyboardInteractive) {
-            return authenticate_keyboard_interactive(handle, username, pwd).await;
+            }
         }
     }
+    // Without a password, only a second factor is asked: a lone key rejection stays a rejection.
+    if remaining.contains(&MethodKind::KeyboardInteractive) && (password.is_some() || first_factor)
+    {
+        return authenticate_keyboard_interactive(handle, username, password, ask).await;
+    }
 
-    if key_rejected {
-        return Err(AppError::coded(ErrorCode::SshKeyRejected, KEY_REJECTED));
+    if let Some(issue) = key_failure {
+        return Err(key_rejected(issue));
     }
     let accepted = remaining
         .iter()
@@ -659,21 +961,49 @@ pub async fn authenticate_handle<H: client::Handler>(
     passphrase: Option<&str>,
     link: CheckLink,
     sink: CheckSink<'_>,
+    ask: Option<&AuthAsk>,
 ) -> Result<(), AppError> {
-    let auth =
-        authenticate_handle_inner(handle, username, password, private_key, passphrase, &link);
-    wait_for_auth(auth, link.clone(), sink).await
+    let open = ask.map(AuthAsk::watch_open);
+    let auth = authenticate_handle_inner(
+        handle,
+        username,
+        password,
+        private_key,
+        passphrase,
+        &link,
+        ask,
+    );
+    wait_for_auth(auth, link.clone(), sink, open).await
+}
+
+/// Resolves when `open` changes; never when there is nothing to watch.
+async fn prompt_toggled(open: &mut Option<watch::Receiver<bool>>) -> bool {
+    match open {
+        Some(rx) => match rx.changed().await {
+            Ok(()) => *rx.borrow_and_update(),
+            Err(_) => std::future::pending().await,
+        },
+        None => std::future::pending().await,
+    }
 }
 
 async fn wait_for_auth(
     auth: impl std::future::Future<Output = Result<(), AppError>>,
     link: CheckLink,
     sink: CheckSink<'_>,
+    mut open: Option<watch::Receiver<bool>>,
 ) -> Result<(), AppError> {
     let mut updates = link.0;
     let deadline = tokio::time::sleep(AUTH_TIMEOUT);
     tokio::pin!(auth, deadline);
     let mut notified = false;
+    // A question open for the user gets the same patience as a Tailscale check.
+    let mut asking = open.as_mut().is_some_and(|rx| *rx.borrow_and_update());
+    if asking {
+        deadline
+            .as_mut()
+            .reset(tokio::time::Instant::now() + CHECK_TIMEOUT);
+    }
     let result = loop {
         let state = updates.borrow_and_update().clone();
         if !matches!(state, TailscaleAuth::Idle) {
@@ -698,6 +1028,12 @@ async fn wait_for_auth(
             biased;
             result = &mut auth => break result,
             Ok(()) = updates.changed() => continue,
+            now_open = prompt_toggled(&mut open) => {
+                asking = now_open;
+                let wait = if asking || notified { CHECK_TIMEOUT } else { AUTH_TIMEOUT };
+                deadline.as_mut().reset(tokio::time::Instant::now() + wait);
+                continue;
+            }
             () = &mut deadline => {
                 if notified {
                     let minutes = CHECK_TIMEOUT.as_secs() / 60;
@@ -811,12 +1147,14 @@ impl HopError {
     }
 }
 
-/// The returned `Option<String>` is the proxy's `via` label.
+/// `user` is who the hop signs in as, for a proxy command's `%r`. The returned
+/// `Option<String>` is the proxy's `via` label.
 pub(crate) async fn connect_first_hop<H>(
     config: Arc<client::Config>,
     route: &HopRoute,
     host: &str,
     port: u16,
+    user: &str,
     handler: H,
 ) -> Result<(client::Handle<H>, Option<String>), HopError>
 where
@@ -835,7 +1173,8 @@ where
             e
         }
     };
-    let dialed = proxy::dial(route.proxy.as_ref(), host, port)
+    let proxy = route.proxy.as_ref().map(|p| p.signing_in_as(user));
+    let dialed = proxy::dial(proxy.as_ref(), host, port)
         .await
         .map_err(|e| after(HopError::Proxy(e)))?;
     let handle = client::connect_stream(config, dialed.stream, handler)
@@ -857,6 +1196,7 @@ pub(crate) async fn connect_first_hop_retrying<H, T>(
     route: &HopRoute,
     host: &str,
     port: u16,
+    user: &str,
     max_attempts: u32,
     mut make: impl FnMut() -> (H, T),
 ) -> Result<(client::Handle<H>, Option<String>, T), HopError>
@@ -867,7 +1207,7 @@ where
     let mut attempt = 1;
     loop {
         let (handler, extra) = make();
-        match connect_first_hop(Arc::clone(config), route, host, port, handler).await {
+        match connect_first_hop(Arc::clone(config), route, host, port, user, handler).await {
             Ok((h, via)) => return Ok((h, via, extra)),
             Err(e) if attempt < max_attempts && e.is_transient() => {
                 tokio::time::sleep(std::time::Duration::from_millis(
@@ -887,12 +1227,92 @@ pub(crate) async fn connect_first_hop_plain(
     known_hosts: &Arc<KnownHostsStore>,
     host: &str,
     port: u16,
+    user: &str,
     max_attempts: u32,
 ) -> Result<(client::Handle<SshClient>, Option<String>, CheckLink), HopError> {
-    connect_first_hop_retrying(config, route, host, port, max_attempts, || {
-        SshClient::linked(host.into(), port, Arc::clone(known_hosts))
-    })
+    connect_first_hop_certified(
+        config,
+        route,
+        known_hosts,
+        host,
+        port,
+        user,
+        max_attempts,
+        || SshClient::linked(host.into(), port, Arc::clone(known_hosts)),
+    )
     .await
+}
+
+/// Every first hop dials through here, so none skips the certificates an authority asks for.
+pub(crate) async fn connect_first_hop_certified<T>(
+    config: &Arc<client::Config>,
+    route: &HopRoute,
+    known_hosts: &Arc<KnownHostsStore>,
+    host: &str,
+    port: u16,
+    user: &str,
+    max_attempts: u32,
+    make: impl FnMut() -> (SshClient, T),
+) -> Result<(client::Handle<SshClient>, Option<String>, T), HopError> {
+    let config = hop_config(config, known_hosts, host, port).await;
+    connect_first_hop_retrying(&config, route, host, port, user, max_attempts, make).await
+}
+
+/// The handshake config for one hop: it asks for a host certificate when an
+/// authority is trusted for host:port, and is `config` itself otherwise.
+pub(crate) async fn hop_config(
+    config: &Arc<client::Config>,
+    known_hosts: &KnownHostsStore,
+    host: &str,
+    port: u16,
+) -> Arc<client::Config> {
+    if known_hosts.authorities_for(host, port).await.is_empty() {
+        return Arc::clone(config);
+    }
+    Arc::new(with_host_certificates(config))
+}
+
+/// Key types whose signatures this client verifies.
+pub(crate) fn verifiable_key_type(algorithm: &russh::keys::Algorithm) -> bool {
+    use russh::keys::Algorithm;
+    matches!(
+        algorithm,
+        Algorithm::Ed25519 | Algorithm::Ecdsa { .. } | Algorithm::Rsa { .. }
+    )
+}
+
+fn certifiable(algorithm: &russh::keys::Algorithm) -> bool {
+    verifiable_key_type(algorithm) && host_authorities::signature_accepted(algorithm)
+}
+
+/// `config` asking for host certificates ahead of plain keys.
+fn with_host_certificates(config: &client::Config) -> client::Config {
+    let mut preferred = config.preferred.clone();
+    preferred.host_key_certificates = preferred
+        .key
+        .iter()
+        .filter(|a| certifiable(a))
+        .cloned()
+        .collect::<Vec<_>>()
+        .into();
+    // Every field spelled out, so a field russh adds later is a compile error here, not a silent default.
+    client::Config {
+        client_id: match &config.client_id {
+            russh::SshId::Standard(id) => russh::SshId::Standard(id.clone()),
+            russh::SshId::Raw(id) => russh::SshId::Raw(id.clone()),
+        },
+        limits: config.limits.clone(),
+        window_size: config.window_size,
+        maximum_packet_size: config.maximum_packet_size,
+        channel_buffer_size: config.channel_buffer_size,
+        preferred,
+        inactivity_timeout: config.inactivity_timeout,
+        keepalive_interval: config.keepalive_interval,
+        keepalive_max: config.keepalive_max,
+        anonymous: config.anonymous,
+        gex: config.gex.clone(),
+        nodelay: config.nodelay,
+    }
 }
 
 /// Opens a direct-tcpip channel through `via` and runs `handler`'s handshake over it.
@@ -903,11 +1323,12 @@ pub(crate) async fn tunnel_hop(
     handler: SshClient,
 ) -> Result<client::Handle<SshClient>, AppError> {
     let (host, port) = (handler.host.clone(), handler.port);
+    let config = hop_config(config, &handler.known_hosts, &host, port).await;
     let channel = via
         .channel_open_direct_tcpip(host.as_str(), port as u32, "127.0.0.1", 0)
         .await
         .map_err(|e| AppError::caused(format!("Failed to open tunnel to {role} {host}"), &e))?;
-    client::connect_stream(Arc::clone(config), channel.into_stream(), handler)
+    client::connect_stream(config, channel.into_stream(), handler)
         .await
         .map_err(|e| e.describe(&format!("SSH handshake with {role} {host} failed")))
 }
@@ -919,6 +1340,7 @@ pub(crate) async fn chain_jumps(
     config: &Arc<client::Config>,
     known_hosts: &Arc<KnownHostsStore>,
     sink: CheckSink<'_>,
+    ask: Option<&AuthAsk>,
     mut reached: impl FnMut(String),
 ) -> Result<
     (
@@ -930,8 +1352,10 @@ pub(crate) async fn chain_jumps(
     let mut current = first;
     let mut passed = Vec::new();
     for (i, jump) in jumps.iter().enumerate() {
+        // `jumps` starts at the second jump host: the first one is index 0.
+        let hop_ask = ask.map(|a| a.for_hop(jump.hop(i + 1)));
         let next = jump
-            .reach_through(&current, config, known_hosts, sink)
+            .reach_through(&current, config, known_hosts, sink, hop_ask.as_ref())
             .await?;
         passed.push(Arc::new(std::mem::replace(&mut current, next)));
         reached(format!("{}:{} (jump {})", jump.host, jump.port, i + 2));
@@ -940,6 +1364,15 @@ pub(crate) async fn chain_jumps(
 }
 
 impl JumpHostConnect {
+    /// This jump host as the machine asking, `index` counted from the first jump host.
+    pub(crate) fn hop(&self, index: usize) -> Hop {
+        Hop {
+            host: self.host.clone(),
+            port: self.port,
+            jump_index: Some(index),
+        }
+    }
+
     pub(crate) async fn connect_first(
         &self,
         config: &Arc<client::Config>,
@@ -953,6 +1386,7 @@ impl JumpHostConnect {
             known_hosts,
             &self.host,
             self.port,
+            &self.username,
             max_attempts,
         )
         .await
@@ -969,6 +1403,7 @@ impl JumpHostConnect {
         handle: &mut client::Handle<SshClient>,
         link: CheckLink,
         sink: CheckSink<'_>,
+        ask: Option<&AuthAsk>,
     ) -> Result<(), String> {
         authenticate_handle(
             handle,
@@ -978,6 +1413,7 @@ impl JumpHostConnect {
             self.passphrase.as_deref(),
             link,
             sink,
+            ask,
         )
         .await
         .map_err(|e| format!("Jump host {} auth failed: {e}", self.host))
@@ -989,13 +1425,14 @@ impl JumpHostConnect {
         config: &Arc<client::Config>,
         known_hosts: &Arc<KnownHostsStore>,
         sink: CheckSink<'_>,
+        ask: Option<&AuthAsk>,
     ) -> Result<client::Handle<SshClient>, AppError> {
         let (handler, link) =
             SshClient::linked(self.host.clone(), self.port, Arc::clone(known_hosts));
         let mut handle = tunnel_hop(via, config, "jump host", handler)
             .await
             .map_err(|e| self.failed(e))?;
-        self.authenticate(&mut handle, link, sink).await?;
+        self.authenticate(&mut handle, link, sink, ask).await?;
         Ok(handle)
     }
 }
@@ -1010,6 +1447,7 @@ async fn authenticate_terminal(
     netbird_token: Option<&str>,
     link: CheckLink,
     sink: CheckSink<'_>,
+    ask: Option<&AuthAsk>,
 ) -> Result<(), AppError> {
     let jwt = sshid
         .lock()
@@ -1028,46 +1466,173 @@ async fn authenticate_terminal(
                 passphrase,
                 link,
                 sink,
+                ask,
             )
             .await
         }
     }
 }
 
+/// Where a terminal dials and how it signs in.
+pub struct DialTarget {
+    pub host: String,
+    pub port: u16,
+    pub username: String,
+    pub password: Option<String>,
+    pub private_key: Option<String>,
+    pub passphrase: Option<String>,
+    pub jump_hosts: Vec<JumpHostConnect>,
+    pub route: HopRoute,
+    pub legacy_algorithms: bool,
+}
+
+/// Tabs share a connection only when this digest matches: same host entry, target, credentials,
+/// route and agent forwarding. Secrets only ever enter it hashed, and it stays in memory.
+pub fn share_key(connection_id: &str, target: &DialTarget, agent_forwarding: bool) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    // Every field length-prefixed, so no two different targets can run together.
+    let mut field = |value: Option<&str>| match value {
+        None => hasher.update([0u8]),
+        Some(v) => {
+            hasher.update([1u8]);
+            hasher.update((v.len() as u64).to_le_bytes());
+            hasher.update(v.as_bytes());
+        }
+    };
+    let port = target.port.to_string();
+    for value in [
+        Some(connection_id),
+        Some(target.host.as_str()),
+        Some(port.as_str()),
+        Some(target.username.as_str()),
+        target.password.as_deref(),
+        target.private_key.as_deref(),
+        target.passphrase.as_deref(),
+    ] {
+        field(value);
+    }
+    let hops = target.jump_hosts.len().to_string();
+    field(Some(hops.as_str()));
+    for hop in &target.jump_hosts {
+        let hop_port = hop.port.to_string();
+        for value in [
+            Some(hop.host.as_str()),
+            Some(hop_port.as_str()),
+            Some(hop.username.as_str()),
+            hop.password.as_deref(),
+            hop.private_key.as_deref(),
+            hop.passphrase.as_deref(),
+        ] {
+            field(value);
+        }
+    }
+    let proxy = proxy_identity(target.route.proxy.as_ref());
+    for value in &proxy {
+        field(value.as_deref());
+    }
+    field(Some(if target.legacy_algorithms {
+        "legacy"
+    } else {
+        ""
+    }));
+    field(Some(if agent_forwarding { "agent" } else { "" }));
+    hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// The proxy fields a shared connection depends on, password included.
+fn proxy_identity(spec: Option<&crate::proxy::ProxySpec>) -> Vec<Option<String>> {
+    use crate::proxy::ProxySpec as P;
+    let endpoint = |kind: &str, ep: &crate::proxy::ProxyEndpoint| {
+        vec![
+            Some(kind.to_string()),
+            Some(ep.host.clone()),
+            Some(ep.port.to_string()),
+            ep.username.clone(),
+            ep.password.clone(),
+        ]
+    };
+    match spec {
+        None => vec![None],
+        Some(P::Direct) => vec![Some("direct".into())],
+        Some(P::System) => vec![Some("system".into())],
+        Some(P::Socks5(ep)) => endpoint("socks5", ep),
+        Some(P::Http(ep)) => endpoint("http", ep),
+        Some(P::Https(ep)) => endpoint("https", ep),
+        Some(P::Command { command, .. }) => vec![Some("command".into()), Some(command.clone())],
+    }
+}
+
+/// The error a reattach gets when its multiplexer session is gone from the host.
+pub const SESSION_ENDED: &str = "SESSION_ENDED";
+
+/// How long a joining tab waits for a shell channel before dialing its own connection.
+pub const JOIN_OPEN_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The steps a tab on a shared connection shows: no dial and no sign-in of its own.
+pub fn emit_shared_step(app: &AppHandle, session_id: &str, host: &str, port: u16) {
+    emit_step(
+        app,
+        session_id,
+        SshStep::TcpConnected,
+        format!("{host}:{port} (shared connection)"),
+    );
+}
+
+/// How the terminal on a signed-in connection starts.
+#[derive(Clone)]
+pub struct TerminalOptions {
+    pub env_vars: Vec<(String, String)>,
+    pub agent_forwarding: bool,
+    pub pre_command: Option<String>,
+    pub shell_integration: bool,
+    pub persist: bool,
+    pub restore: bool,
+    pub attach_only: bool,
+    pub pty_cols: u32,
+    pub pty_rows: u32,
+    pub initial_cwd: Option<String>,
+    pub terminal_colors: Option<crate::ssh::control_mode::TerminalColors>,
+    pub detached_ttl_secs: Option<u64>,
+}
+
 pub async fn connect(
     app: AppHandle,
     session_id: String,
-    host: &str,
-    port: u16,
-    username: &str,
-    password: Option<&str>,
-    private_key: Option<&str>,
-    passphrase: Option<&str>,
-    jump_hosts: Vec<JumpHostConnect>,
-    env_vars: Vec<(String, String)>,
-    agent_forwarding: bool,
-    pre_command: Option<String>,
-    shell_integration: bool,
+    target: &DialTarget,
     known_hosts: Arc<KnownHostsStore>,
     pending_conflicts: Arc<PendingConflicts>,
+    pending_prompts: Arc<PendingPrompts>,
     keepalive_interval_secs: u64,
     keepalive_max: usize,
-    persist: bool,
-    restore: bool,
-    attach_only: bool,
-    pty_cols: u32,
-    pty_rows: u32,
-    legacy_algorithms: bool,
-    initial_cwd: Option<String>,
-    route: HopRoute,
-    terminal_colors: Option<crate::ssh::control_mode::TerminalColors>,
-    detached_ttl_secs: Option<u64>,
     on_verification: Option<tauri::ipc::Channel<TailscaleAuth>>,
     netbird: Option<super::netbird::Login>,
     container: Option<super::channel_io::ContainerTarget>,
+    terminal: TerminalOptions,
 ) -> Result<ConnectedSession, AppError> {
-    let terminal_colors =
-        terminal_colors.filter(crate::ssh::control_mode::TerminalColors::is_valid);
+    let DialTarget {
+        host,
+        port,
+        username,
+        password,
+        private_key,
+        passphrase,
+        jump_hosts,
+        route,
+        legacy_algorithms,
+    } = target;
+    let (host, port, username, legacy_algorithms) =
+        (host.as_str(), *port, username.as_str(), *legacy_algorithms);
+    let (password, private_key, passphrase) = (
+        password.as_deref(),
+        private_key.as_deref(),
+        passphrase.as_deref(),
+    );
+    let agent_forwarding = terminal.agent_forwarding;
     let config = Arc::new(client_config(
         keepalive_interval_secs,
         keepalive_max,
@@ -1079,6 +1644,17 @@ pub async fn connect(
     let mut jump_handles: Vec<Arc<client::Handle<SshClient>>> = Vec::new();
 
     let sink = on_verification.as_ref();
+    let asker = AuthAsk::via_app(
+        app.clone(),
+        "ssh-auth-prompt",
+        session_id.clone(),
+        Hop {
+            host: host.to_owned(),
+            port,
+            jump_index: None,
+        },
+        pending_prompts,
+    );
     let netbird_pin = netbird
         .as_ref()
         .map(|login| super::netbird::pin(&login.settings))
@@ -1098,7 +1674,8 @@ pub async fn connect(
         let routes = Arc::clone(&client.remote_routes);
         let sshid = Arc::clone(&client.remote_sshid);
         let link = client.check_link();
-        (client, (routes, sshid, link))
+        let news = client.host_key_news();
+        (client, (routes, sshid, link, news))
     };
 
     if let Some(spec) = &route.knock {
@@ -1113,61 +1690,68 @@ pub async fn connect(
     // A NetBird peer drops unauthenticated connections after a minute, so a device flow
     // that outlasts it dials again with the token.
     let mut netbird_token: Option<zeroize::Zeroizing<String>> = None;
-    let (final_handle, final_routes, final_sshid) = loop {
+    let (final_handle, final_routes, final_sshid, final_news) = loop {
         jump_handles.clear();
-        let (mut final_handle, (final_routes, final_sshid, final_link)) = if jump_hosts.is_empty() {
-            let (h, via, slots) = connect_first_hop_retrying(
-                &config,
-                &route,
-                host,
-                port,
-                CONNECT_MAX_ATTEMPTS,
-                &make_final_client,
-            )
-            .await
-            .map_err(|e| e.describe("Connection failed"))?;
-            emit_step(
-                &app,
-                &session_id,
-                SshStep::TcpConnected,
-                hop_detail(host, port, "", via.as_deref()),
-            );
-            (h, slots)
-        } else {
-            let first = &jump_hosts[0];
-            let (mut current_handle, via, link) = first
-                .connect_first(&config, &route, &known_hosts, CONNECT_MAX_ATTEMPTS)
+        let (mut final_handle, (final_routes, final_sshid, final_link, final_news)) =
+            if jump_hosts.is_empty() {
+                let (h, via, slots) = connect_first_hop_certified(
+                    &config,
+                    route,
+                    &known_hosts,
+                    host,
+                    port,
+                    username,
+                    CONNECT_MAX_ATTEMPTS,
+                    &make_final_client,
+                )
+                .await
+                .map_err(|e| e.describe("Connection failed"))?;
+                emit_step(
+                    &app,
+                    &session_id,
+                    SshStep::TcpConnected,
+                    hop_detail(host, port, "", via.as_deref()),
+                );
+                (h, slots)
+            } else {
+                let first = &jump_hosts[0];
+                let (mut current_handle, via, link) = first
+                    .connect_first(&config, route, &known_hosts, CONNECT_MAX_ATTEMPTS)
+                    .await?;
+                emit_step(
+                    &app,
+                    &session_id,
+                    SshStep::TcpConnected,
+                    hop_detail(&first.host, first.port, " (jump 1)", via.as_deref()),
+                );
+                let first_ask = asker.for_hop(first.hop(0));
+                first
+                    .authenticate(&mut current_handle, link, sink, Some(&first_ask))
+                    .await?;
+                let (current_handle, passed) = chain_jumps(
+                    current_handle,
+                    &jump_hosts[1..],
+                    &config,
+                    &known_hosts,
+                    sink,
+                    Some(&asker),
+                    |detail| emit_step(&app, &session_id, SshStep::TcpConnected, detail),
+                )
                 .await?;
-            emit_step(
-                &app,
-                &session_id,
-                SshStep::TcpConnected,
-                hop_detail(&first.host, first.port, " (jump 1)", via.as_deref()),
-            );
-            first.authenticate(&mut current_handle, link, sink).await?;
-            let (current_handle, passed) = chain_jumps(
-                current_handle,
-                &jump_hosts[1..],
-                &config,
-                &known_hosts,
-                sink,
-                |detail| emit_step(&app, &session_id, SshStep::TcpConnected, detail),
-            )
-            .await?;
-            jump_handles.extend(passed);
+                jump_handles.extend(passed);
 
-            let (final_client, slots) = make_final_client();
-            let h = tunnel_hop(&current_handle, &config, "final host", final_client).await?;
+                let (final_client, slots) = make_final_client();
+                let h = tunnel_hop(&current_handle, &config, "final host", final_client).await?;
 
-            jump_handles.push(Arc::new(current_handle));
-            emit_step(
-                &app,
-                &session_id,
-                SshStep::TcpConnected,
-                format!("{}:{}", host, port),
-            );
-            (h, slots)
-        };
+                jump_handles.push(Arc::new(current_handle));
+                emit_step(
+                    &app,
+                    &session_id,
+                    SshStep::TcpConnected,
+                    format!("{}:{}", host, port),
+                );
+                (h, slots)
+            };
 
         emit_step(
             &app,
@@ -1191,6 +1775,7 @@ pub async fn connect(
             netbird_token.as_deref().map(String::as_str),
             final_link,
             sink,
+            Some(&asker),
         )
         .await;
         let sign_in = match (&auth, &netbird) {
@@ -1213,31 +1798,73 @@ pub async fn connect(
             }
         }
         auth?;
-        break (final_handle, final_routes, final_sshid);
+        break (final_handle, final_routes, final_sshid, final_news);
     };
 
-    // The bootstraps and env injection below are POSIX shell; without one they leave a blank terminal.
     let platform = platform_of(&final_sshid).await;
+    let link = super::session::Link {
+        handle: Arc::new(final_handle),
+        jump_handles,
+        remote_routes: final_routes,
+        platform,
+    };
     if let Some(target) = container {
-        let (machine, command) = target.shell();
+        let (machine, command) = target.shell(platform);
         emit_step(&app, &session_id, SshStep::OpeningShell, "Requesting PTY");
         let io = crate::ssh::channel_io::open_pty_exec(
             &app,
             &session_id,
-            &final_handle,
+            &link.handle,
             &command,
-            pty_cols,
-            pty_rows,
+            terminal.pty_cols,
+            terminal.pty_rows,
         )
         .await?;
-        let link = super::session::Link {
-            handle: Arc::new(final_handle),
-            jump_handles,
-            remote_routes: final_routes,
-            platform,
-        };
         return Ok(link.session(io, machine));
     }
+    tokio::spawn(update_host_keys(
+        Arc::clone(&link.handle),
+        final_news,
+        Arc::clone(&known_hosts),
+        host.to_owned(),
+        port,
+    ));
+    open_terminal(app, session_id, link, terminal, None).await
+}
+
+/// Opens the login shell of a new terminal on an SSH connection that is already
+/// signed in: a fresh one from [`connect`], or one another tab of the host shares.
+pub async fn open_terminal(
+    app: AppHandle,
+    session_id: String,
+    link: super::session::Link,
+    terminal: TerminalOptions,
+    open_within: Option<std::time::Duration>,
+) -> Result<ConnectedSession, AppError> {
+    let TerminalOptions {
+        env_vars,
+        agent_forwarding,
+        pre_command,
+        shell_integration,
+        persist,
+        restore,
+        attach_only,
+        pty_cols,
+        pty_rows,
+        initial_cwd,
+        terminal_colors,
+        detached_ttl_secs,
+    } = terminal;
+    let terminal_colors =
+        terminal_colors.filter(crate::ssh::control_mode::TerminalColors::is_valid);
+    let super::session::Link {
+        handle,
+        jump_handles,
+        remote_routes: final_routes,
+        platform,
+    } = link;
+    let final_handle = &*handle;
+    // The bootstraps and env injection below are POSIX shell; without one they leave a blank terminal.
     let posix_shell = platform.is_none();
     let shell_integration = shell_integration && posix_shell;
     let persist = persist && posix_shell;
@@ -1251,8 +1878,8 @@ pub async fn connect(
     let mut attach_only = attach_only;
     if persist && attach_only {
         let key = crate::shell_integration::tmux_session_key(&session_id);
-        match persistent_session_state(&final_handle, &key).await {
-            Some(PersistentSession::Gone) => return Err("SESSION_ENDED".into()),
+        match persistent_session_state(final_handle, &key).await {
+            Some(PersistentSession::Gone) => return Err(SESSION_ENDED.into()),
             // A host without tmux/screen never had anything to attach to: reconnect
             // with a fresh shell, as a non-persistent session does.
             Some(PersistentSession::NoMultiplexer) => attach_only = false,
@@ -1263,10 +1890,14 @@ pub async fn connect(
     // Open channel + shell
     emit_step(&app, &session_id, SshStep::OpeningShell, "Requesting PTY");
 
-    let channel = final_handle
-        .channel_open_session()
-        .await
-        .map_err(|e| format!("Failed to open channel: {}", e))?;
+    let open = final_handle.channel_open_session();
+    let channel = match open_within {
+        Some(limit) => tokio::time::timeout(limit, open)
+            .await
+            .map_err(|_| "Timed out opening a channel".to_string())?,
+        None => open.await,
+    }
+    .map_err(|e| format!("Failed to open channel: {}", e))?;
 
     channel
         .request_pty(false, "xterm-256color", pty_cols, pty_rows, 0, 0, &[])
@@ -1390,7 +2021,7 @@ pub async fn connect(
 
     let mut startup = String::new();
     if posix_shell {
-        startup.push_str(&crate::ssh::env_handoff::startup_input(&final_handle, &env_vars).await);
+        startup.push_str(&crate::ssh::env_handoff::startup_input(final_handle, &env_vars).await);
         // Before pre_command: a host command that changes directory itself must win.
         if cd_over_stdin {
             startup.push_str(&format!("{}\n", cd_prefix.trim_end()));
@@ -1399,8 +2030,6 @@ pub async fn connect(
     if let Some(cmd) = pre_command {
         startup.push_str(&format!("{}\n", cmd));
     }
-
-    let handle = Arc::new(final_handle);
 
     let control = if wrapped {
         crate::ssh::control_mode::ControlSession::new(
@@ -1416,9 +2045,11 @@ pub async fn connect(
 
     // Multiplexers keep the shell's OSC 7 for themselves (control mode passes it
     // through once the shell emits one), so poll the pane's cwd until then.
+    let tab_closed = tokio_util::sync::CancellationToken::new();
     if persist {
         let poll_handle = Arc::clone(&handle);
         let poll_app = app.clone();
+        let poll_stop = tab_closed.clone();
         let key = crate::shell_integration::tmux_session_key(&session_id);
         spawn_exec(
             Arc::clone(&handle),
@@ -1438,25 +2069,27 @@ pub async fn connect(
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(std::time::Duration::from_secs(2));
             let mut last: Option<String> = None;
-            let mut failures = 0u32;
+            let mut backoff = crate::ssh::exec::OpenBackoff::default();
             loop {
                 interval.tick().await;
-                if osc7_seen.load(std::sync::atomic::Ordering::Relaxed) {
+                // Stops with this tab, not with the connection, which other tabs may share.
+                if poll_stop.is_cancelled()
+                    || poll_handle.is_closed()
+                    || osc7_seen.load(std::sync::atomic::Ordering::Relaxed)
+                {
                     break;
                 }
-                // The session handle is explicitly disconnected on teardown, so
-                // a run of failed channel opens means it's gone — stop polling.
+                if !backoff.ready() {
+                    continue;
+                }
                 let channel = match poll_handle.channel_open_session().await {
                     Ok(c) => c,
-                    Err(_) => {
-                        failures += 1;
-                        if failures >= 3 {
-                            break;
-                        }
+                    Err(e) => {
+                        backoff.missed("cwd probe", &e);
                         continue;
                     }
                 };
-                failures = 0;
+                backoff.opened();
                 let Some((out, _)) =
                     exec_collect(channel, &cwd_cmd, std::time::Duration::from_secs(3)).await
                 else {
@@ -1492,6 +2125,14 @@ pub async fn connect(
             .send(SessionInput::Data(startup.into_bytes()))
             .await;
     }
+    if persist {
+        // The tab's I/O task drops its input when the tab shuts down.
+        let input = io.input_tx.clone();
+        tokio::spawn(async move {
+            input.closed().await;
+            tab_closed.cancel();
+        });
+    }
 
     Ok(ConnectedSession {
         handle,
@@ -1502,7 +2143,62 @@ pub async fn connect(
         remote_routes: final_routes,
         machine: None,
         platform,
+        share_key: None,
     })
+}
+
+const HOST_KEYS_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// OpenSSH's UpdateHostKeys, only over a session whose key was trusted before this connect.
+async fn update_host_keys<H: client::Handler>(
+    handle: Arc<client::Handle<H>>,
+    mut news: HostKeyNews,
+    known_hosts: Arc<KnownHostsStore>,
+    host: String,
+    port: u16,
+) {
+    let Ok(Ok(keys)) =
+        tokio::time::timeout(HOST_KEYS_WAIT, news.announced.wait_for(Option::is_some))
+            .await
+            .map(|r| r.map(|k| k.clone().unwrap_or_default()))
+    else {
+        return;
+    };
+    let Some(session_fp) = news.known_session.get().cloned() else {
+        return;
+    };
+    let typed: Vec<(String, String)> = keys
+        .iter()
+        .map(|k| {
+            let fp = k.fingerprint(HashAlg::Sha256).to_string();
+            (fp, k.algorithm().as_str().to_string())
+        })
+        .collect();
+    let announced: Vec<String> = typed.iter().map(|(fp, _)| fp.clone()).collect();
+    let unknown = known_hosts.unlearned(&host, port, &announced).await;
+    let new_keys: Vec<(russh::keys::PublicKey, String)> = keys
+        .into_iter()
+        .zip(announced.iter().cloned())
+        .filter(|(k, fp)| verifiable_key_type(&k.algorithm()) && unknown.contains(fp))
+        .take(crate::known_hosts::MAX_LIVE_HOST_KEYS)
+        .collect();
+    if !new_keys.is_empty() {
+        let proof = handle
+            .hostkeys_prove(new_keys.iter().map(|(k, _)| k.clone()).collect())
+            .await;
+        if let Err(e) = proof {
+            log::warn!("{host}:{port}: announced host keys not proven, nothing changed: {e}");
+            return;
+        }
+    }
+    let proven: Vec<String> = new_keys.into_iter().map(|(_, fp)| fp).collect();
+    let (added, retired) = known_hosts
+        .update_host_keys(&host, port, &session_fp, &announced, &proven)
+        .await;
+    known_hosts.note_key_types(&host, port, &typed).await;
+    if added + retired > 0 {
+        log::info!("{host}:{port}: host keys updated, {added} learned, {retired} retired");
+    }
 }
 
 /// `keepalive_interval_secs == 0` disables keepalive.
@@ -1544,14 +2240,22 @@ pub async fn connect_authenticated(
         client::Config::default().keepalive_max,
         legacy_algorithms,
     ));
-    let (mut handle, _via, (sshid, link)) =
-        connect_first_hop_retrying(&config, route, host, port, 1, || {
+    let (mut handle, _via, (sshid, link)) = connect_first_hop_certified(
+        &config,
+        route,
+        &known_hosts,
+        host,
+        port,
+        username,
+        1,
+        || {
             let c = SshClient::new(host.into(), port, Arc::clone(&known_hosts));
             let slots = (Arc::clone(&c.remote_sshid), c.check_link());
             (c, slots)
-        })
-        .await
-        .map_err(|e| e.describe("Connection failed"))?;
+        },
+    )
+    .await
+    .map_err(|e| e.describe("Connection failed"))?;
     authenticate_handle(
         &mut handle,
         username,
@@ -1559,6 +2263,7 @@ pub async fn connect_authenticated(
         private_key,
         passphrase,
         link,
+        None,
         None,
     )
     .await?;
@@ -1640,6 +2345,485 @@ mod tests {
         KBD_INT_REJECTED, KEY_REJECTED, PASSWORD_EXPIRED, PASSWORD_REJECTED,
     };
 
+    fn ed25519(seed: u8) -> russh::keys::PrivateKey {
+        russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into()
+    }
+
+    fn certificate(key: &russh::keys::PrivateKey, ca: &russh::keys::PrivateKey) -> String {
+        certificate_until(key, ca, u64::MAX)
+    }
+
+    fn certificate_until(
+        key: &russh::keys::PrivateKey,
+        ca: &russh::keys::PrivateKey,
+        valid_before: u64,
+    ) -> String {
+        use russh::keys::ssh_key::certificate::{Builder, CertType};
+        let mut builder = Builder::new(
+            [0u8; 16],
+            key.public_key().key_data().clone(),
+            0,
+            valid_before,
+        )
+        .unwrap();
+        builder.cert_type(CertType::User).unwrap();
+        builder.key_id("test").unwrap();
+        builder.valid_principal("deploy").unwrap();
+        builder.sign(ca).unwrap().to_openssh().unwrap()
+    }
+
+    fn ed25519_pem(key: &russh::keys::PrivateKey) -> String {
+        key.to_openssh(russh::keys::ssh_key::LineEnding::LF)
+            .unwrap()
+            .to_string()
+    }
+
+    #[test]
+    fn a_certificate_after_its_key_is_split_off() {
+        let key = ed25519(1);
+        let pem = ed25519_pem(&key);
+        let cert = certificate(&key, &ed25519(9));
+        let material = format!("{}\n{cert}\n", pem.trim_end());
+        let (private, found) = super::split_certificate(&material);
+        assert_eq!(private, pem.trim_end());
+        assert_eq!(found, Some(cert.as_str()));
+        assert_eq!(super::split_certificate(&pem), (pem.as_str(), None));
+        assert!(russh::keys::decode_secret_key(private, None).is_ok());
+    }
+
+    #[test]
+    fn only_a_valid_certificate_for_this_very_key_is_used() {
+        use super::CertificateIssue::{Expired, Foreign};
+        let key = ed25519(1);
+        let ca = ed25519(9);
+        assert!(super::certificate_for(&certificate(&key, &ca), &key).is_ok());
+        let other = ed25519(2);
+        assert_eq!(
+            super::certificate_for(&certificate(&other, &ca), &key).err(),
+            Some(Foreign)
+        );
+        assert_eq!(
+            super::certificate_for("not a certificate", &key).err(),
+            Some(Foreign)
+        );
+        assert_eq!(
+            super::certificate_for(&certificate_until(&key, &ca, 1), &key).err(),
+            Some(Expired(1))
+        );
+    }
+
+    #[test]
+    fn a_failed_certificate_names_why_in_the_key_rejected_error() {
+        use super::CertificateIssue::{Expired, Foreign, Rejected};
+        use crate::error::ErrorCode::{
+            SshKeyCertificateMismatch, SshKeyCertificateRejected, SshKeyRejected,
+        };
+        let code = |issue| super::key_rejected(issue).code();
+        assert_eq!(code(None), Some(SshKeyRejected));
+        assert_eq!(code(Some(Foreign)), Some(SshKeyCertificateMismatch));
+        assert_eq!(code(Some(Rejected)), Some(SshKeyCertificateRejected));
+        let expired = serde_json::to_value(super::key_rejected(Some(Expired(1)))).unwrap();
+        assert_eq!(expired["code"], "ssh-key-certificate-expired");
+        assert_eq!(expired["params"]["expired"], "1970-01-01 00:00 UTC");
+    }
+
+    /// Takes only certificates signed by `ca` for user "deploy".
+    struct CertOnly(russh::keys::PublicKey);
+
+    impl russh::server::Handler for CertOnly {
+        type Error = russh::Error;
+
+        async fn auth_openssh_certificate(
+            &mut self,
+            user: &str,
+            certificate: &russh::keys::Certificate,
+        ) -> Result<russh::server::Auth, Self::Error> {
+            let by_ca = certificate.signature_key() == self.0.key_data();
+            Ok(if by_ca && user == "deploy" {
+                russh::server::Auth::Accept
+            } else {
+                russh::server::Auth::reject()
+            })
+        }
+    }
+
+    /// Refuses every certificate; takes the bare key it knows.
+    struct KeyOnly(russh::keys::PublicKey);
+
+    impl russh::server::Handler for KeyOnly {
+        type Error = russh::Error;
+
+        async fn auth_publickey(
+            &mut self,
+            _: &str,
+            key: russh::server::VerifiedPublicKey<'_>,
+        ) -> Result<russh::server::Auth, Self::Error> {
+            Ok(if key.public_key.key_data() == self.0.key_data() {
+                russh::server::Auth::Accept
+            } else {
+                russh::server::Auth::reject()
+            })
+        }
+    }
+
+    async fn sign_in<S: russh::server::Handler + Send + 'static>(
+        server: S,
+        key_pem: &str,
+        certificate: &str,
+    ) -> (russh::client::AuthResult, Option<super::CertificateIssue>) {
+        use crate::port_forward::test_ssh::{serve_one, TestClient};
+        let port = serve_one(Default::default(), server).await;
+        let mut handle = russh::client::connect(
+            Arc::new(Default::default()),
+            ("127.0.0.1", port),
+            TestClient,
+        )
+        .await
+        .unwrap();
+        let material = format!("{}\n{certificate}\n", key_pem.trim_end());
+        super::authenticate_key(&mut handle, "deploy", &material, None)
+            .await
+            .unwrap()
+    }
+
+    async fn signs_in_with_its_certificate(key_pem: &str) {
+        let key = russh::keys::decode_secret_key(key_pem, None).unwrap();
+        let ca = ed25519(9);
+        let server = CertOnly(ca.public_key().clone());
+        let (res, issue) = sign_in(server, key_pem, &certificate(&key, &ca)).await;
+        assert!(res.success(), "{:?}", key.algorithm());
+        assert_eq!(issue, None);
+    }
+
+    #[tokio::test]
+    async fn a_refused_certificate_falls_back_to_the_bare_key() {
+        let key = ed25519(1);
+        let server = KeyOnly(key.public_key().clone());
+        let (res, _) = sign_in(server, &ed25519_pem(&key), &certificate(&key, &ed25519(9))).await;
+        assert!(res.success());
+    }
+
+    #[tokio::test]
+    async fn a_refused_certificate_is_named_when_the_key_fails_too() {
+        let key = ed25519(1);
+        let server = KeyOnly(ed25519(3).public_key().clone());
+        let (res, issue) =
+            sign_in(server, &ed25519_pem(&key), &certificate(&key, &ed25519(9))).await;
+        assert!(!res.success());
+        assert_eq!(issue, Some(super::CertificateIssue::Rejected));
+    }
+
+    #[tokio::test]
+    async fn an_expired_certificate_is_skipped_and_named() {
+        let key = ed25519(1);
+        let ca = ed25519(9);
+        let server = CertOnly(ca.public_key().clone());
+        let (res, issue) =
+            sign_in(server, &ed25519_pem(&key), &certificate_until(&key, &ca, 1)).await;
+        assert!(!res.success());
+        assert_eq!(issue, Some(super::CertificateIssue::Expired(1)));
+    }
+
+    #[tokio::test]
+    async fn an_ed25519_certificate_signs_in_where_only_certificates_are_taken() {
+        signs_in_with_its_certificate(&ed25519_pem(&ed25519(1))).await;
+    }
+
+    #[tokio::test]
+    async fn an_rsa_certificate_signs_in_with_rsa_sha2() {
+        let pair = crate::commands::keygen::generate_ssh_keypair(
+            "rsa".into(),
+            None,
+            Some(2048),
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        signs_in_with_its_certificate(&pair.private_key).await;
+    }
+
+    fn ed25519_public(seed: u8) -> russh::keys::PublicKey {
+        let key: russh::keys::PrivateKey =
+            russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into();
+        key.public_key().clone()
+    }
+
+    async fn connected() -> Arc<client::Handle<crate::port_forward::test_ssh::TestClient>> {
+        use crate::port_forward::test_ssh::{connect_to_server, Behavior};
+        let mut handle = connect_to_server(
+            Default::default(),
+            Default::default(),
+            Behavior::GreetThenClose,
+        )
+        .await
+        .unwrap();
+        assert!(handle.authenticate_none("t").await.unwrap().success());
+        Arc::new(handle)
+    }
+
+    fn news(
+        keys: Option<Vec<russh::keys::PublicKey>>,
+        known_session: Option<&str>,
+    ) -> (
+        tokio::sync::watch::Sender<Option<Vec<russh::keys::PublicKey>>>,
+        super::HostKeyNews,
+    ) {
+        let (tx, rx) = tokio::sync::watch::channel(keys);
+        let known = Arc::new(std::sync::OnceLock::new());
+        if let Some(fp) = known_session {
+            known.set(fp.to_string()).unwrap();
+        }
+        (
+            tx,
+            super::HostKeyNews {
+                announced: rx,
+                known_session: known,
+            },
+        )
+    }
+
+    #[tokio::test]
+    async fn host_keys_are_learned_only_when_proven_over_a_key_trusted_before() {
+        use crate::known_hosts::KnownHostsStore;
+        const HOST: &str = "127.0.0.1";
+        let session = "SHA256:session";
+        let store = Arc::new(KnownHostsStore::pinned(&[(HOST, 22, session)]));
+        let fp = ed25519_public(3).fingerprint(HashAlg::Sha256).to_string();
+
+        // This server can't answer hostkeys-prove.
+        let (_tx, n) = news(Some(vec![ed25519_public(3)]), Some(session));
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(!store.is_known(HOST, 22, &fp).await);
+        assert!(store.is_known(HOST, 22, session).await);
+
+        let (tx, n) = news(None, Some(session));
+        drop(tx);
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(!store.is_known(HOST, 22, &fp).await);
+        assert!(store.is_known(HOST, 22, session).await);
+    }
+
+    #[tokio::test]
+    async fn keys_are_retired_only_over_a_key_trusted_before() {
+        const HOST: &str = "127.0.0.1";
+        let session = ed25519_public(4);
+        let session_fp = session.fingerprint(HashAlg::Sha256).to_string();
+        let store = Arc::new(KnownHostsStore::pinned(&[
+            (HOST, 22, session_fp.as_str()),
+            (HOST, 22, "SHA256:old"),
+        ]));
+
+        let (_tx, n) = news(Some(vec![session.clone()]), None);
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(store.is_known(HOST, 22, "SHA256:old").await);
+
+        let (_tx, n) = news(Some(vec![session]), Some(&session_fp));
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(!store.is_known(HOST, 22, "SHA256:old").await);
+        assert!(store.is_known(HOST, 22, &session_fp).await);
+    }
+
+    /// A first hop dialled as `connect()` dials it, the user answering any host-key prompt with
+    /// `action`: whether the session counts as known before, and the prompts shown.
+    async fn first_hop_answering(
+        store: &Arc<KnownHostsStore>,
+        port: u16,
+        action: fn() -> crate::known_hosts::ConflictAction,
+    ) -> (
+        Result<bool, HopError>,
+        Vec<crate::known_hosts::HostKeyConflictEvent>,
+    ) {
+        let seen: Arc<std::sync::Mutex<Vec<_>>> = Arc::default();
+        let make = || {
+            let client = SshClient {
+                conflict_prompt: Some(crate::known_hosts::answering(action, Arc::clone(&seen))),
+                ..SshClient::new("127.0.0.1".into(), port, Arc::clone(store))
+            };
+            let news = client.host_key_news();
+            (client, news)
+        };
+        let config = Arc::new(client_config(0, 3, false));
+        let route = HopRoute::default();
+        let result = super::connect_first_hop_certified(
+            &config,
+            &route,
+            store,
+            "127.0.0.1",
+            port,
+            "u",
+            1,
+            make,
+        )
+        .await
+        .map(|(_, _, news)| news.known_session.get().is_some());
+        let seen = std::mem::take(&mut *seen.lock().unwrap());
+        (result, seen)
+    }
+
+    #[tokio::test]
+    async fn a_terminal_first_hop_accepts_a_trusted_host_certificate_without_learning() {
+        use crate::host_authorities::handshake_tests::{ca, certified_server, host_cert, trusting};
+        use crate::known_hosts::ConflictAction;
+        let ca = ca(9);
+        let store = trusting(&ca);
+        let port = certified_server(vec![host_cert(&ca, "127.0.0.1")]).await;
+        let (known, seen) = first_hop_answering(&store, port, || ConflictAction::Abort).await;
+        assert!(!known.unwrap());
+        assert!(store.list().await.is_empty());
+        assert!(seen.is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_uncertified_key_on_a_covered_host_is_asked_about_never_pinned_silently() {
+        use crate::host_authorities::handshake_tests::{
+            ca, certified_server, served_key, trusting,
+        };
+        use crate::known_hosts::ConflictAction;
+        let store = trusting(&ca(9));
+
+        let port = certified_server(Vec::new()).await;
+        let (refused, seen) = first_hop_answering(&store, port, || ConflictAction::Abort).await;
+        assert!(refused.is_err());
+        assert!(store.list().await.is_empty());
+        assert_eq!(seen.len(), 1);
+        assert!(seen[0].certificate_expected);
+        assert!(seen[0].stored_entries.is_empty());
+
+        let port = certified_server(Vec::new()).await;
+        let (known, seen) = first_hop_answering(&store, port, || ConflictAction::AddNew).await;
+        assert!(!known.unwrap());
+        assert_eq!(
+            store.fingerprints_for("127.0.0.1", port).await,
+            [served_key()]
+        );
+        assert!(seen[0].certificate_expected);
+    }
+
+    #[tokio::test]
+    async fn only_a_key_trusted_before_this_connect_marks_a_known_session() {
+        use crate::port_forward::test_ssh::{host_key, spawn_server, Behavior};
+        let fp = host_key()
+            .public_key()
+            .fingerprint(HashAlg::Sha256)
+            .to_string();
+        for (pinned, known) in [
+            (None, false),
+            (Some("SHA256:other"), false),
+            (Some(fp.as_str()), true),
+        ] {
+            let port = spawn_server(Default::default(), Behavior::GreetThenClose).await;
+            let store = match pinned {
+                Some(p) => KnownHostsStore::pinned(&[("127.0.0.1", port, p)]),
+                None => KnownHostsStore::new(),
+            };
+            let handler = SshClient::new("127.0.0.1".into(), port, Arc::new(store));
+            let news = handler.host_key_news();
+            let _ = client::connect(Default::default(), ("127.0.0.1", port), handler).await;
+            assert_eq!(news.known_session.get().is_some(), known, "{pinned:?}");
+        }
+    }
+
+    #[test]
+    fn only_key_types_this_client_can_verify_are_asked_for() {
+        assert!(super::verifiable_key_type(&ed25519_public(1).algorithm()));
+        let dsa = russh::keys::PublicKey::from_openssh(
+            "ssh-dss AAAAB3NzaC1kc3MAAACBAP1/U4EddRIpUt9KnC7s5Of2EbdSPO9EAMMeP4C2USZpRV1AIlH7WT2NWPq/xfW6MPbLm1Vs14E7gB00b/JmYLdrmVClpJ+f6AR7ECLCT7up1/63xhv4O1fnxqimFQ8E+4P208UewwI1VBNaFpEy9nXzrith1yrv8iIDGZ3RSAHHAAAAFQCXYFCPFSMLzLKSuYKi64QL8Fgc9QAAAIEA9+GghdabPd7LvKtcNrhXuXmUr7v6OuqC+VdMCz0HgmdRWVeOutRZT+ZxBxCBgLRJFnEj6EwoFhO3zwkyjMim4TwWeotUfI0o4KOuHiuzpnWRbqN/C/ohNWLx+2J6ASQ7zKTxvqhRkImog9/hWuWfBpKLZl6Ae1UlZAFMO/7PSSoAAACAU7dvW9Q1rf2T3h3gOeJXVJ1+i3nVF2B9wFMfV33PPRo+29wN4D6TXNCqq19xGXJQxuMdYJ2Qkqvoi9qN5tg/1o+Zk8lzZT9sp+tJSiaRPtjZnmDoM6VZsiSI82s+v6/2C2jKrK2TEEhZsVFzrmnqjtg8CxJOg7qbWr/8f0qMOJ8= t",
+        )
+        .unwrap();
+        assert!(!super::verifiable_key_type(&dsa.algorithm()));
+    }
+
+    fn dial_target() -> super::DialTarget {
+        super::DialTarget {
+            host: "db.internal".into(),
+            port: 22,
+            username: "deploy".into(),
+            password: None,
+            private_key: Some("KEY-A".into()),
+            passphrase: None,
+            jump_hosts: vec![],
+            route: HopRoute::default(),
+            legacy_algorithms: false,
+        }
+    }
+
+    fn key_of(target: &super::DialTarget) -> String {
+        super::share_key("c1", target, false)
+    }
+
+    #[test]
+    fn tabs_share_a_connection_only_when_everything_it_depends_on_matches() {
+        let base = key_of(&dial_target());
+        assert_eq!(base, key_of(&dial_target()));
+        let differs = |change: fn(&mut super::DialTarget)| {
+            let mut target = dial_target();
+            change(&mut target);
+            key_of(&target) != base
+        };
+        // Another user or credential ("connect as") must sign in on its own.
+        assert!(differs(|t| t.username = "root".into()));
+        assert!(differs(|t| t.private_key = Some("KEY-B".into())));
+        assert!(differs(|t| t.password = Some("pw".into())));
+        assert!(differs(|t| t.port = 2222));
+        assert!(differs(|t| t.host = "db2.internal".into()));
+        assert!(differs(|t| t.passphrase = Some("pp".into())));
+        assert!(differs(|t| t.legacy_algorithms = true));
+        assert!(differs(
+            |t| t.route.proxy = Some(crate::proxy::ProxySpec::System)
+        ));
+        assert_ne!(super::share_key("c2", &dial_target(), false), base);
+        assert_ne!(super::share_key("c1", &dial_target(), true), base);
+
+        // A jump host's credentials and a proxy's password count too.
+        let via = |password: &str| {
+            let mut target = dial_target();
+            target.jump_hosts = vec![super::JumpHostConnect {
+                host: "bastion".into(),
+                port: 22,
+                username: "jump".into(),
+                password: Some(password.into()),
+                private_key: None,
+                passphrase: None,
+            }];
+            key_of(&target)
+        };
+        assert_ne!(via("a"), via("b"));
+        assert_ne!(via("a"), base);
+        let socks = |password: &str| {
+            let mut target = dial_target();
+            target.route.proxy = Some(crate::proxy::ProxySpec::Socks5(
+                crate::proxy::ProxyEndpoint {
+                    host: "p".into(),
+                    port: 1080,
+                    username: Some("u".into()),
+                    password: Some(password.into()),
+                },
+            ));
+            key_of(&target)
+        };
+        assert_ne!(socks("a"), socks("b"));
+        let command = |command: &str| {
+            let mut target = dial_target();
+            target.route.proxy = Some(crate::proxy::ProxySpec::Command {
+                command: command.into(),
+                user: None,
+            });
+            key_of(&target)
+        };
+        assert_ne!(command("nc %h %p"), command("ssh -W %h:%p bastion"));
+    }
+
+    #[test]
+    fn a_share_key_never_holds_a_secret_in_the_clear() {
+        let mut target = dial_target();
+        target.password = Some("hunter2".into());
+        let key = key_of(&target);
+        assert!(!key.contains("hunter2") && !key.contains("KEY-A"));
+        assert_eq!(key.len(), 64);
+    }
+
     #[test]
     fn a_host_without_a_multiplexer_is_not_a_gone_session() {
         assert_eq!(
@@ -1678,8 +2862,8 @@ mod tests {
         r.map_err(|e| (e.code(), e.to_string()))
     }
 
-    #[test]
-    fn only_password_prompts_are_answered_once() {
+    #[tokio::test]
+    async fn only_password_prompts_are_answered_once() {
         for text in [
             "Password:",
             "Password for root@fbsd:",
@@ -1689,7 +2873,15 @@ mod tests {
             "密码：",
             "Heslo:",
         ] {
-            let got = answer_prompts(&[prompt(text, false)], SECRET, &mut false);
+            let got = answer_prompts(
+                &[prompt(text, false)],
+                "",
+                "",
+                Some(SECRET),
+                &mut false,
+                None,
+            )
+            .await;
             assert_eq!(wire(got), Ok(vec![SECRET.to_string()]), "{text}");
         }
         for text in [
@@ -1703,7 +2895,15 @@ mod tests {
             "Yeni parola:",
             "Nové heslo:",
         ] {
-            let got = answer_prompts(&[prompt(text, false)], SECRET, &mut false);
+            let got = answer_prompts(
+                &[prompt(text, false)],
+                "",
+                "",
+                Some(SECRET),
+                &mut false,
+                None,
+            )
+            .await;
             let expired = (Some(ErrorCode::SshPasswordExpired), PASSWORD_EXPIRED.into());
             assert_eq!(wire(got), Err(expired), "{text}");
         }
@@ -1712,19 +2912,32 @@ mod tests {
             prompt("Password:", true),
         ] {
             let asked = p.prompt.to_string();
-            let err = answer_prompts(&[p], SECRET, &mut false).unwrap_err();
+            let err = answer_prompts(&[p], "", "", Some(SECRET), &mut false, None)
+                .await
+                .unwrap_err();
             assert!(err.to_string().contains("can't be answered"), "{err}");
             let json = serde_json::to_value(&err).unwrap();
             assert_eq!(json["code"], "ssh-prompt-unanswerable");
             assert_eq!(json["params"]["prompt"], asked.trim());
         }
-        let again = answer_prompts(&[prompt("Password:", false)], SECRET, &mut true);
+        let again = answer_prompts(
+            &[prompt("Password:", false)],
+            "",
+            "",
+            Some(SECRET),
+            &mut true,
+            None,
+        )
+        .await;
         let rejected = (
             Some(ErrorCode::SshPasswordRejected),
             KBD_INT_REJECTED.into(),
         );
         assert_eq!(wire(again), Err(rejected));
-        assert_eq!(wire(answer_prompts(&[], SECRET, &mut false)), Ok(vec![]));
+        assert_eq!(
+            wire(answer_prompts(&[], "", "", Some(SECRET), &mut false, None).await),
+            Ok(vec![])
+        );
     }
 
     /// Like sshd: a disabled method always fails, and every rejection relists the enabled ones.
@@ -1799,7 +3012,17 @@ mod tests {
         let mut handle = russh::client::connect(Default::default(), addr, TestClient)
             .await
             .unwrap();
-        authenticate_handle(&mut handle, "root", password, key, None, no_link(), None).await
+        authenticate_handle(
+            &mut handle,
+            "root",
+            password,
+            key,
+            None,
+            no_link(),
+            None,
+            None,
+        )
+        .await
     }
 
     fn no_link() -> super::CheckLink {
@@ -2028,6 +3251,7 @@ mod tests {
                         token,
                         link,
                         None,
+                        None,
                     )
                     .await
                 }
@@ -2065,6 +3289,7 @@ mod tests {
             None,
             None,
             link,
+            None,
             None,
         )
         .await
@@ -2119,7 +3344,7 @@ mod tests {
                 });
             }
             let start = Instant::now();
-            let err = super::wait_for_auth(pending(), super::CheckLink(rx), sink)
+            let err = super::wait_for_auth(pending(), super::CheckLink(rx), sink, None)
                 .await
                 .unwrap_err();
             let (code, elapsed) = match (shown, sink) {
@@ -2151,6 +3376,7 @@ mod tests {
                 async { gate.await.unwrap() },
                 super::CheckLink(rx),
                 Some(&sink),
+                None,
             )
             .await
         });
@@ -2223,8 +3449,16 @@ mod tests {
                 .await
                 .unwrap();
             let (sink, mut sent) = recording_sink();
-            let auth =
-                authenticate_handle(&mut handle, "root", None, None, None, link, Some(&sink));
+            let auth = authenticate_handle(
+                &mut handle,
+                "root",
+                None,
+                None,
+                None,
+                link,
+                Some(&sink),
+                None,
+            );
             tokio::pin!(auth);
             tokio::select! {
                 result = &mut auth => panic!("authentication finished before verification: {result:?}"),
@@ -2453,7 +3687,7 @@ mod tests {
             .connect_first(&config, &HopRoute::default(), &known_hosts, 1)
             .await
             .unwrap();
-        jump.authenticate(&mut via, link, None).await.unwrap();
+        jump.authenticate(&mut via, link, None, None).await.unwrap();
 
         let target = SshClient::new("127.0.0.1".into(), target_port, Arc::clone(&known_hosts));
         let err = super::tunnel_hop(&via, &config, "final host", target)
@@ -2480,6 +3714,7 @@ mod tests {
             &HopRoute::default(),
             "127.0.0.1",
             port,
+            "u",
             max_attempts,
             move || {
                 calls2.fetch_add(1, Ordering::SeqCst);
@@ -2598,5 +3833,369 @@ mod tests {
             .expect("server never heard back")
             .unwrap();
         assert!(!opened, "the local agent was handed to the server");
+    }
+}
+
+/// Servers that ask more than a password: a verification code, a second factor after a key.
+#[cfg(test)]
+mod two_factor_tests {
+    use super::{authenticate_handle, classify_prompt, wait_for_auth, PromptKind, AUTH_TIMEOUT};
+    use crate::error::{AppError, ErrorCode};
+    use crate::ssh::auth_prompt::{AuthAsk, AuthPromptEvent, Hop, PendingPrompts, PromptKindTag};
+    use russh::client::Prompt;
+    use russh::server::{Auth, Response};
+    use russh::MethodKind::{self, KeyboardInteractive, Password, PublicKey};
+    use std::borrow::Cow;
+    use std::sync::{Arc, Mutex as StdMutex};
+
+    const SECRET: &str = "s3cret";
+    const CODE: &str = "123456";
+
+    /// PAM with a second factor: an optional first method accepted with partial
+    /// success, then keyboard-interactive rounds, each expecting its answer.
+    struct TwoFactorServer {
+        first: Option<MethodKind>,
+        rounds: Vec<(&'static str, &'static str)>,
+        step: usize,
+        first_done: bool,
+        refuse_first: bool,
+    }
+
+    impl TwoFactorServer {
+        fn new(first: Option<MethodKind>, rounds: &[(&'static str, &'static str)]) -> Self {
+            Self {
+                first,
+                rounds: rounds.to_vec(),
+                step: 0,
+                first_done: false,
+                refuse_first: false,
+            }
+        }
+        fn methods(&self) -> Vec<MethodKind> {
+            self.first
+                .into_iter()
+                .chain([KeyboardInteractive])
+                .collect()
+        }
+        fn partial(&mut self) -> Auth {
+            self.first_done = true;
+            Auth::Reject {
+                proceed_with_methods: Some((&[KeyboardInteractive][..]).into()),
+                partial_success: true,
+            }
+        }
+        fn reject(&self) -> Auth {
+            Auth::Reject {
+                proceed_with_methods: Some(self.methods().as_slice().into()),
+                partial_success: false,
+            }
+        }
+        fn round(&self) -> Auth {
+            Auth::Partial {
+                name: Cow::Borrowed(""),
+                instructions: Cow::Borrowed(""),
+                prompts: Cow::Owned(vec![(Cow::Borrowed(self.rounds[self.step].0), false)]),
+            }
+        }
+    }
+
+    impl russh::server::Handler for TwoFactorServer {
+        type Error = russh::Error;
+
+        async fn auth_password(&mut self, _: &str, password: &str) -> Result<Auth, Self::Error> {
+            Ok(
+                if self.first == Some(Password) && password == SECRET && !self.refuse_first {
+                    self.partial()
+                } else {
+                    self.reject()
+                },
+            )
+        }
+
+        async fn auth_publickey(
+            &mut self,
+            _: &str,
+            _: russh::server::VerifiedPublicKey<'_>,
+        ) -> Result<Auth, Self::Error> {
+            Ok(if self.first == Some(PublicKey) && !self.refuse_first {
+                self.partial()
+            } else {
+                self.reject()
+            })
+        }
+
+        async fn auth_keyboard_interactive<'a>(
+            &'a mut self,
+            _: &str,
+            _: &str,
+            response: Option<Response<'a>>,
+        ) -> Result<Auth, Self::Error> {
+            if self.first.is_some() && !self.first_done {
+                return Ok(self.reject());
+            }
+            let Some(mut r) = response else {
+                return Ok(self.round());
+            };
+            if r.next().as_deref() != Some(self.rounds[self.step].1.as_bytes()) {
+                return Ok(self.reject());
+            }
+            self.step += 1;
+            Ok(if self.step == self.rounds.len() {
+                Auth::Accept
+            } else {
+                self.round()
+            })
+        }
+    }
+
+    /// An ask that answers every question with `reply(event)` and records the events.
+    fn answering(
+        reply: fn(&AuthPromptEvent) -> Option<Vec<String>>,
+    ) -> (AuthAsk, Arc<StdMutex<Vec<AuthPromptEvent>>>) {
+        let pending = Arc::new(PendingPrompts::new());
+        let seen = Arc::new(StdMutex::new(Vec::new()));
+        let (log, answerer) = (Arc::clone(&seen), Arc::clone(&pending));
+        let hop = Hop {
+            host: "127.0.0.1".into(),
+            port: 22,
+            jump_index: None,
+        };
+        let ask = AuthAsk::new(
+            "s".into(),
+            hop,
+            pending,
+            Box::new(move |ev: AuthPromptEvent| {
+                let answers = reply(&ev);
+                log.lock().unwrap().push(ev);
+                let answerer = Arc::clone(&answerer);
+                tokio::spawn(async move { answerer.answer("s", answers).await });
+            }),
+        );
+        (ask, seen)
+    }
+
+    fn code(_: &AuthPromptEvent) -> Option<Vec<String>> {
+        Some(vec![CODE.into()])
+    }
+
+    fn password(_: &AuthPromptEvent) -> Option<Vec<String>> {
+        Some(vec![SECRET.into()])
+    }
+
+    fn refuse(_: &AuthPromptEvent) -> Option<Vec<String>> {
+        None
+    }
+
+    fn key() -> String {
+        let key: russh::keys::PrivateKey =
+            russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[9; 32]).into();
+        key.to_openssh(russh::keys::ssh_key::LineEnding::LF)
+            .unwrap()
+            .to_string()
+    }
+
+    async fn sign_in(
+        server: TwoFactorServer,
+        password: Option<&str>,
+        key: Option<&str>,
+        ask: Option<&AuthAsk>,
+    ) -> Result<(), AppError> {
+        use crate::port_forward::test_ssh::{serve_one, TestClient};
+        let config = russh::server::Config {
+            methods: server.methods().as_slice().into(),
+            auth_rejection_time: std::time::Duration::ZERO,
+            auth_rejection_time_initial: Some(std::time::Duration::ZERO),
+            ..Default::default()
+        };
+        let port = serve_one(config, server).await;
+        let mut handle =
+            russh::client::connect(Default::default(), ("127.0.0.1", port), TestClient)
+                .await
+                .unwrap();
+        let link = super::CheckLink(tokio::sync::watch::channel(super::TailscaleAuth::Idle).1);
+        authenticate_handle(&mut handle, "root", password, key, None, link, None, ask).await
+    }
+
+    #[tokio::test]
+    async fn code_prompt_is_asked_and_answered() {
+        let (ask, seen) = answering(code);
+        let server = TwoFactorServer::new(None, &[("Verification code:", CODE)]);
+        sign_in(server, Some(SECRET), None, Some(&ask))
+            .await
+            .unwrap();
+        let events = seen.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].prompts[0].kind, PromptKindTag::Code);
+    }
+
+    #[tokio::test]
+    async fn password_then_code_in_two_rounds() {
+        let (ask, seen) = answering(code);
+        let server =
+            TwoFactorServer::new(None, &[("Password:", SECRET), ("Verification code:", CODE)]);
+        sign_in(server, Some(SECRET), None, Some(&ask))
+            .await
+            .unwrap();
+        let events = seen.lock().unwrap();
+        assert_eq!(
+            events.len(),
+            1,
+            "the stored password is sent without asking"
+        );
+        assert_eq!(events[0].prompts[0].text, "Verification code:");
+    }
+
+    #[tokio::test]
+    async fn publickey_partial_success_continues_to_keyboard_interactive() {
+        let (ask, _) = answering(code);
+        let server = TwoFactorServer::new(Some(PublicKey), &[("Verification code:", CODE)]);
+        let key = key();
+        sign_in(server, None, Some(&key), Some(&ask)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn password_partial_success_continues_to_keyboard_interactive() {
+        let (ask, _) = answering(code);
+        let server = TwoFactorServer::new(Some(Password), &[("Verification code:", CODE)]);
+        sign_in(server, Some(SECRET), None, Some(&ask))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn no_credentials_keep_the_no_auth_error_even_with_ask() {
+        let (ask, seen) = answering(password);
+        let server = TwoFactorServer::new(None, &[("Password:", SECRET)]);
+        let err = sign_in(server, None, None, Some(&ask)).await.unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("No authentication method provided"),
+            "{err}"
+        );
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_rejected_key_without_password_is_not_turned_into_a_question() {
+        let (ask, seen) = answering(password);
+        let mut server = TwoFactorServer::new(Some(PublicKey), &[("Password:", SECRET)]);
+        server.refuse_first = true;
+        let key = key();
+        let err = sign_in(server, None, Some(&key), Some(&ask))
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), Some(ErrorCode::SshKeyRejected));
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_partial_key_without_password_asks_for_the_password() {
+        let (ask, seen) = answering(password);
+        let server = TwoFactorServer::new(Some(PublicKey), &[("Password:", SECRET)]);
+        let key = key();
+        sign_in(server, None, Some(&key), Some(&ask)).await.unwrap();
+        assert_eq!(
+            seen.lock().unwrap()[0].prompts[0].kind,
+            PromptKindTag::Password
+        );
+    }
+
+    #[tokio::test]
+    async fn without_ask_a_code_prompt_is_unanswerable() {
+        let server = TwoFactorServer::new(None, &[("Verification code:", CODE)]);
+        let err = sign_in(server, Some(SECRET), None, None).await.unwrap_err();
+        assert_eq!(err.code(), Some(ErrorCode::SshPromptUnanswerable));
+    }
+
+    #[tokio::test]
+    async fn a_refused_question_cancels_the_sign_in() {
+        let (ask, _) = answering(refuse);
+        let server = TwoFactorServer::new(None, &[("Verification code:", CODE)]);
+        let err = sign_in(server, Some(SECRET), None, Some(&ask))
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), Some(ErrorCode::SshPromptCancelled));
+    }
+
+    #[tokio::test]
+    async fn second_password_prompt_is_still_rejected() {
+        let (ask, seen) = answering(password);
+        let prompt = Prompt {
+            prompt: "Password:".into(),
+            echo: false,
+        };
+        let mut sent = true;
+        let err = super::answer_prompts(&[prompt], "", "", Some(SECRET), &mut sent, Some(&ask))
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), Some(ErrorCode::SshPasswordRejected));
+        assert!(
+            seen.lock().unwrap().is_empty(),
+            "a second password prompt is not asked"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn open_prompt_outlasts_auth_timeout() {
+        let (tx, rx) = tokio::sync::watch::channel(true);
+        let link = super::CheckLink(tokio::sync::watch::channel(super::TailscaleAuth::Idle).1);
+        let slow = async {
+            tokio::time::sleep(AUTH_TIMEOUT + std::time::Duration::from_secs(5)).await;
+            Ok(())
+        };
+        wait_for_auth(slow, link.clone(), None, Some(rx))
+            .await
+            .unwrap();
+        drop(tx);
+        let slow = async {
+            tokio::time::sleep(AUTH_TIMEOUT + std::time::Duration::from_secs(5)).await;
+            Ok(())
+        };
+        let err = wait_for_auth(slow, link, None, None).await.unwrap_err();
+        assert_eq!(err.code(), Some(ErrorCode::SshAuthTimeout));
+    }
+
+    #[test]
+    fn classify_prompt_tells_code_from_password() {
+        let p = |text: &str| Prompt {
+            prompt: text.into(),
+            echo: false,
+        };
+        assert!(matches!(
+            classify_prompt(&p("Verification code:")),
+            PromptKind::Code
+        ));
+        assert!(matches!(
+            classify_prompt(&p("One-time password (OATH) for root:")),
+            PromptKind::Code
+        ));
+        assert!(matches!(
+            classify_prompt(&p("Enter your 2FA token:")),
+            PromptKind::Code
+        ));
+        assert!(matches!(
+            classify_prompt(&p("Password:")),
+            PromptKind::Password
+        ));
+        assert!(matches!(
+            classify_prompt(&p("Favourite colour?")),
+            PromptKind::Other
+        ));
+        assert!(matches!(
+            classify_prompt(&p("Passcode or option (1-3):")),
+            PromptKind::Code
+        ));
+        for text in [
+            "Password for root@otp-relay:",
+            "Password for tokenadmin:",
+            "Password for token:",
+            "(admin@2fa-gw) Password:",
+            "Password for root@current-db:",
+        ] {
+            assert!(
+                matches!(classify_prompt(&p(text)), PromptKind::Password),
+                "{text}"
+            );
+        }
     }
 }

@@ -1,5 +1,5 @@
 import type { TunnelType } from "@/types";
-import { bareHost, isLoopbackHost, isWildcardHost } from "@/utils/tunnelFormat";
+import { bareHost, isSocketTarget, isUnixSocketPath, isLoopbackHost, isWildcardHost, unixSocketPathProblem } from "@/utils/tunnelFormat";
 
 export type Audience = "private" | "network" | "custom";
 
@@ -34,6 +34,11 @@ export interface RouteSummary {
   command: string;
 }
 
+/** `host:port`, or the socket path alone. */
+export function tunnelTarget(host: string, port: string | number): string {
+  return isUnixSocketPath(host) ? host.trim() : endpoint(host, String(port));
+}
+
 function endpoint(host: string, port: string): string {
   const bare = bareHost(host) || LOOPBACK;
   return `${bare.includes(":") ? `[${bare}]` : bare}:${port}`;
@@ -45,7 +50,9 @@ export function describeRoute(input: RouteInput, placeholders: RoutePlaceholders
   const { tunnelType, bindHost } = input;
   const localPort = input.localPort.trim();
   const remotePort = input.remotePort.trim();
-  if (!isPort(localPort) || (tunnelType !== "dynamic" && !isPort(remotePort))) return null;
+  const socket = isSocketTarget(tunnelType, input.remoteHost);
+  if (!isPort(localPort) || (tunnelType !== "dynamic" && !socket && !isPort(remotePort))) return null;
+  if (socket && unixSocketPathProblem(input.remoteHost.trim())) return null;
 
   const audience = audienceOf(bindHost);
   const bindArg = audience === "private" ? "" : endpoint(bindHost, "");
@@ -73,7 +80,7 @@ export function describeRoute(input: RouteInput, placeholders: RoutePlaceholders
       command: `ssh -D ${bindArg}${localPort} ${sshTarget}`,
     };
   }
-  const target = endpoint(input.remoteHost, remotePort);
+  const target = tunnelTarget(input.remoteHost, remotePort);
   return {
     variant: shared ? "localShared" : "local",
     listener,

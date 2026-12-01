@@ -38,6 +38,8 @@ export async function sftpConnect(params: {
   knock?: KnockSpec | null;
   /** A lost session's id to reconnect into, so its transfers resume. */
   relink?: string;
+  /** The server's sign-in questions go to the UI (see services/authPrompt.ts). */
+  interactive?: boolean;
 }): Promise<string> {
   return invoke("sftp_connect", {
     connectId: params.connectId,
@@ -54,6 +56,7 @@ export async function sftpConnect(params: {
     proxy: params.proxy ?? null,
     knock: params.knock ?? null,
     relink: params.relink ?? null,
+    interactive: params.interactive ?? false,
   });
 }
 

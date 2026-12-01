@@ -1,4 +1,5 @@
 import type { Connection } from "@/types";
+import { keyCertificate } from "@/services/keyCertificate";
 import { useIdentityStore } from "@/stores/identityStore";
 import { findAnyConnection } from "@/stores/connectionStore";
 import { getSecret } from "@/services/vault";
@@ -63,7 +64,7 @@ export async function resolveJumpHosts(conn: Connection): Promise<ResolvedJumpHo
       }
       if (jh.identity_id) {
         const identity = await findIdentity(jh.identity_id);
-        if (identity) return toJumpHost(jh.host, jh.port, await identityCredentials({ ...identity, id: jh.identity_id }, getSecret));
+        if (identity) return toJumpHost(jh.host, jh.port, await identityCredentials({ ...identity, id: jh.identity_id }, getSecret, keyCertificate));
       }
       const pwd = (await getSecret(`password:${jh.connection_id}`)) ?? undefined;
       const pk = (await getSecret(`key:${jh.connection_id}`)) ?? undefined;
@@ -91,7 +92,7 @@ export async function resolveConnectionCredentials(
     );
   }
   const resolved = plan.kind === "host"
-    ? await resolveCredentials(conn, findIdentity, getSecret)
-    : await identityCredentials(plan.identity, getSecret);
+    ? await resolveCredentials(conn, findIdentity, getSecret, keyCertificate)
+    : await identityCredentials(plan.identity, getSecret, keyCertificate);
   return withEphemeralCredentials(conn.id, resolved);
 }

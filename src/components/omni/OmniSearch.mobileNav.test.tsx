@@ -23,18 +23,18 @@ import OmniSearch from "./OmniSearch";
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
-  useUIStore.setState({ settingsOpen: false, settingsQuery: "", omniSeed: "Integrations" });
+  useUIStore.setState({ settingsOpen: false, settingsQuery: "", omniSeed: "File sharing" });
 });
 afterEach(cleanup);
 
 test.each(["ios", "android"])("on %s the palette leaves out settings pages the phone hides", (platform) => {
   os.value = platform;
   render(<OmniSearch onClose={() => {}} />);
-  expect(screen.queryByText("Integrations")).toBeNull();
+  expect(screen.queryByText("File sharing")).toBeNull();
 });
 
 test("on desktop the palette offers them", () => {
   os.value = "linux";
   render(<OmniSearch onClose={() => {}} />);
-  expect(screen.getByText("Integrations")).toBeTruthy();
+  expect(screen.getByText("File sharing")).toBeTruthy();
 });
