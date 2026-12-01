@@ -229,13 +229,7 @@ impl SessionManager {
     }
 
     pub async fn link(&self, id: &str) -> Result<Link, String> {
-        self.with_session(id, |s| Link {
-            handle: Arc::clone(&s.handle),
-            jump_handles: s.jump_handles.clone(),
-            remote_routes: Arc::clone(&s.remote_routes),
-            platform: s.platform,
-        })
-        .await
+        self.with_session(id, link_of).await
     }
 
     /// A live connection a new tab with `key` may open its shell on.
@@ -244,12 +238,7 @@ impl SessionManager {
         sessions
             .values()
             .find(|s| s.share_key.as_deref() == Some(key) && !s.handle.is_closed())
-            .map(|s| Link {
-                handle: Arc::clone(&s.handle),
-                jump_handles: s.jump_handles.clone(),
-                remote_routes: Arc::clone(&s.remote_routes),
-                platform: s.platform,
-            })
+            .map(link_of)
     }
 
     pub async fn get_machine(&self, id: &str) -> Result<Machine, String> {
@@ -310,6 +299,16 @@ impl SessionManager {
             }
         }
         Ok(killed)
+    }
+}
+
+/// The connection a session runs on, for another session to open a channel on.
+fn link_of(s: &ConnectedSession) -> Link {
+    Link {
+        handle: Arc::clone(&s.handle),
+        jump_handles: s.jump_handles.clone(),
+        remote_routes: Arc::clone(&s.remote_routes),
+        platform: s.platform,
     }
 }
 
@@ -418,6 +417,58 @@ mod tests {
             input_tx: tokio::sync::mpsc::channel(1).0,
             shutdown_tx: tokio::sync::mpsc::channel(1).0,
         }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_new_tab_finds_only_a_live_connection_with_its_key() {
+        use crate::port_forward::test_ssh::host_key;
+        use crate::ssh::test_proc_server::{proc_server_as, ProcOptions};
+        use russh::keys::ssh_key::HashAlg;
+        let fp = host_key()
+            .public_key()
+            .fingerprint(HashAlg::Sha256)
+            .to_string();
+        let (handle, _) = proc_server_as(ProcOptions::default(), |port| {
+            let known = KnownHostsStore::pinned(&[("127.0.0.1", port, fp.as_str())]);
+            SshClient::new("127.0.0.1".into(), port, Arc::new(known))
+        })
+        .await;
+        let mgr = SessionManager::new();
+        let link = || Link {
+            handle: Arc::clone(&handle),
+            jump_handles: vec![],
+            remote_routes: Arc::default(),
+            platform: None,
+        };
+        mgr.add("unshared".into(), link().session(idle_io(), None))
+            .await;
+        let mut shared = link().session(idle_io(), None);
+        shared.share_key = Some("k1".into());
+        mgr.add("shared".into(), shared).await;
+
+        assert!(mgr.shared_link("k2").await.is_none());
+        let found = mgr
+            .shared_link("k1")
+            .await
+            .expect("the tab with k1 is live");
+        assert!(Arc::ptr_eq(&found.handle, &handle));
+
+        handle
+            .disconnect(russh::Disconnect::ByApplication, "", "en")
+            .await
+            .unwrap();
+        timeout(Duration::from_secs(5), async {
+            while !handle.is_closed() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(
+            mgr.shared_link("k1").await.is_none(),
+            "a closed connection is never shared"
+        );
     }
 
     #[cfg(unix)]

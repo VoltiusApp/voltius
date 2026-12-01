@@ -100,18 +100,31 @@ pub async fn ssh_connect(
             progress: id.channel_on(webview.clone()),
         });
     // Boxed: Android builds this command's future on the WebView's ~1 MB JavaBridge stack.
-    let mut connected = match shared {
-        Some(link) => {
-            client::emit_shared_step(&app, &session_id, &host, port);
-            attempt
-                .run(Box::pin(client::open_terminal(
-                    app,
-                    session_id.clone(),
-                    link,
-                    terminal,
-                )))
-                .await?
+    let mut joined = None;
+    if let Some(link) = shared {
+        client::emit_shared_step(&app, &session_id, &host, port);
+        match attempt
+            .run(Box::pin(client::open_terminal(
+                app.clone(),
+                session_id.clone(),
+                link,
+                terminal.clone(),
+            )))
+            .await
+        {
+            Ok(session) => joined = Some(session),
+            // A cancel, or a persistent session gone from the host, is the answer.
+            Err(e) if attempt.cancelled().is_some() || e.to_string() == "SESSION_ENDED" => {
+                return Err(e)
+            }
+            // The shared connection is full (sshd MaxSessions), closing or half dead:
+            // this tab dials its own instead.
+            Err(e) => log::warn!("shared connection refused a new tab, dialing: {e}"),
         }
+    }
+    let joined_link = joined.is_some();
+    let mut connected = match joined {
+        Some(session) => session,
         None => {
             attempt
                 .run(Box::pin(client::connect(
@@ -160,8 +173,12 @@ pub async fn ssh_connect(
             });
         // No-op for a first connect (nothing to re-arm) and for a reconnect with
         // only local/dynamic tunnels, which follow the new handle by themselves.
-        pf.rearm_after_reconnect(&session_id, Arc::clone(&handle), Arc::clone(&routes))
-            .await;
+        // A tab that joined a shared connection finds its host's remote forwards
+        // already listening there: asking again would fail and drop their routes.
+        if !joined_link {
+            pf.rearm_after_reconnect(&session_id, Arc::clone(&handle), Arc::clone(&routes))
+                .await;
+        }
         pf.auto_activate_rules(&session_id, cid, Arc::clone(&handle), routes)
             .await;
         let _ = pf.set_auto_detect(&session_id, auto_forward, handle).await;

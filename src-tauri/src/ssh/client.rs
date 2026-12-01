@@ -1352,44 +1352,77 @@ pub struct ShareTarget<'a> {
 pub fn share_key(target: &ShareTarget<'_>) -> String {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
-    let hops: Vec<_> = target
-        .jump_hosts
-        .iter()
-        .map(|j| {
-            (
-                &j.host,
-                j.port,
-                &j.username,
-                &j.password,
-                &j.private_key,
-                &j.passphrase,
-            )
-        })
-        .collect();
-    hasher.update(
-        format!(
-            "{:?}",
-            (
-                target.connection_id,
-                target.host,
-                target.port,
-                target.username,
-                target.password,
-                target.private_key,
-                target.passphrase,
-                hops,
-                &target.route.proxy,
-                target.legacy_algorithms,
-                target.agent_forwarding,
-            )
-        )
-        .as_bytes(),
-    );
+    // Every field length-prefixed, so no two different targets can run together.
+    let mut field = |value: Option<&str>| match value {
+        None => hasher.update([0u8]),
+        Some(v) => {
+            hasher.update([1u8]);
+            hasher.update((v.len() as u64).to_le_bytes());
+            hasher.update(v.as_bytes());
+        }
+    };
+    let port = target.port.to_string();
+    for value in [
+        Some(target.connection_id),
+        Some(target.host),
+        Some(port.as_str()),
+        Some(target.username),
+        target.password,
+        target.private_key,
+        target.passphrase,
+    ] {
+        field(value);
+    }
+    for hop in target.jump_hosts {
+        let hop_port = hop.port.to_string();
+        for value in [
+            Some(hop.host.as_str()),
+            Some(hop_port.as_str()),
+            Some(hop.username.as_str()),
+            hop.password.as_deref(),
+            hop.private_key.as_deref(),
+            hop.passphrase.as_deref(),
+        ] {
+            field(value);
+        }
+    }
+    let proxy = proxy_identity(target.route.proxy.as_ref());
+    for value in &proxy {
+        field(value.as_deref());
+    }
+    field(Some(if target.legacy_algorithms {
+        "legacy"
+    } else {
+        ""
+    }));
+    field(Some(if target.agent_forwarding { "agent" } else { "" }));
     hasher
         .finalize()
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect()
+}
+
+/// The proxy fields a shared connection depends on, password included.
+fn proxy_identity(spec: Option<&crate::proxy::ProxySpec>) -> Vec<Option<String>> {
+    use crate::proxy::ProxySpec as P;
+    let endpoint = |kind: &str, ep: &crate::proxy::ProxyEndpoint| {
+        vec![
+            Some(kind.to_string()),
+            Some(ep.host.clone()),
+            Some(ep.port.to_string()),
+            ep.username.clone(),
+            ep.password.clone(),
+        ]
+    };
+    match spec {
+        None => vec![None],
+        Some(P::Direct) => vec![Some("direct".into())],
+        Some(P::System) => vec![Some("system".into())],
+        Some(P::Socks5(ep)) => endpoint("socks5", ep),
+        Some(P::Http(ep)) => endpoint("http", ep),
+        Some(P::Https(ep)) => endpoint("https", ep),
+    }
 }
 
 /// The steps a tab on a shared connection shows: no dial and no sign-in of its own.
@@ -1403,6 +1436,7 @@ pub fn emit_shared_step(app: &AppHandle, session_id: &str, host: &str, port: u16
 }
 
 /// How the terminal on a signed-in connection starts.
+#[derive(Clone)]
 pub struct TerminalOptions {
     pub env_vars: Vec<(String, String)>,
     pub agent_forwarding: bool,
@@ -1831,9 +1865,13 @@ pub async fn open_terminal(
 
     // Multiplexers keep the shell's OSC 7 for themselves (control mode passes it
     // through once the shell emits one), so poll the pane's cwd until then.
+    // Ends the cwd poller with this tab, not with the connection, which other
+    // tabs may share long after this one closed.
+    let tab_closed = tokio_util::sync::CancellationToken::new();
     if persist {
         let poll_handle = Arc::clone(&handle);
         let poll_app = app.clone();
+        let poll_stop = tab_closed.clone();
         let key = crate::shell_integration::tmux_session_key(&session_id);
         spawn_exec(
             Arc::clone(&handle),
@@ -1856,11 +1894,11 @@ pub async fn open_terminal(
             let mut failures = 0u32;
             loop {
                 interval.tick().await;
-                if osc7_seen.load(std::sync::atomic::Ordering::Relaxed) {
+                if poll_stop.is_cancelled() || osc7_seen.load(std::sync::atomic::Ordering::Relaxed)
+                {
                     break;
                 }
-                // The session handle is explicitly disconnected on teardown, so
-                // a run of failed channel opens means it's gone — stop polling.
+                // A run of failed channel opens means the connection is gone too.
                 let channel = match poll_handle.channel_open_session().await {
                     Ok(c) => c,
                     Err(_) => {
@@ -1906,6 +1944,14 @@ pub async fn open_terminal(
             .input_tx
             .send(SessionInput::Data(startup.into_bytes()))
             .await;
+    }
+    if persist {
+        // The tab's I/O task drops its input when the tab shuts down.
+        let input = io.input_tx.clone();
+        tokio::spawn(async move {
+            input.closed().await;
+            tab_closed.cancel();
+        });
     }
 
     Ok(ConnectedSession {
@@ -2542,6 +2588,9 @@ mod tests {
         assert!(differs(|t| t.agent_forwarding = true));
         assert!(differs(|t| t.connection_id = "c2"));
         assert!(differs(|t| t.port = 2222));
+        assert!(differs(|t| t.host = "db2.internal"));
+        assert!(differs(|t| t.passphrase = Some("pp")));
+        assert!(differs(|t| t.legacy_algorithms = true));
         let proxied = HopRoute {
             proxy: Some(crate::proxy::ProxySpec::System),
             knock: None,
@@ -2549,6 +2598,39 @@ mod tests {
         let mut target = share_target(&route);
         target.route = &proxied;
         assert_ne!(share_key(&target), base);
+
+        // A jump host's credentials and a proxy's password count too.
+        let hop = |password: &str| super::JumpHostConnect {
+            host: "bastion".into(),
+            port: 22,
+            username: "jump".into(),
+            password: Some(password.into()),
+            private_key: None,
+            passphrase: None,
+        };
+        let (one, other) = ([hop("a")], [hop("b")]);
+        let mut via_one = share_target(&route);
+        via_one.jump_hosts = &one;
+        let mut via_other = share_target(&route);
+        via_other.jump_hosts = &other;
+        assert_ne!(share_key(&via_one), share_key(&via_other));
+        assert_ne!(share_key(&via_one), base);
+        let socks = |password: &str| HopRoute {
+            proxy: Some(crate::proxy::ProxySpec::Socks5(
+                crate::proxy::ProxyEndpoint {
+                    host: "p".into(),
+                    port: 1080,
+                    username: Some("u".into()),
+                    password: Some(password.into()),
+                },
+            )),
+            knock: None,
+        };
+        let (route_a, route_b) = (socks("a"), socks("b"));
+        assert_ne!(
+            share_key(&share_target(&route_a)),
+            share_key(&share_target(&route_b))
+        );
     }
 
     #[test]

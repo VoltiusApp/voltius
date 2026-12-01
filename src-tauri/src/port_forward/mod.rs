@@ -775,7 +775,9 @@ impl PortForwardManager {
         };
 
         // Stop the dead bridges and drop their stale remote-forward routes so
-        // local ports free up before we re-bind.
+        // local ports free up before we re-bind. A connection still up (the
+        // survivor may share it) also gives its listener back, or asking for
+        // the same remote port again would be refused.
         for e in &old_tunnels {
             e._cancel.cancel();
             if let Some(rc) = &e.remote_cleanup {
@@ -783,6 +785,14 @@ impl PortForwardManager {
                     .lock()
                     .await
                     .remove(&(rc.bind_host.clone(), rc.remote_port));
+                let old = read_cell(&rc.handle);
+                if !old.is_closed() {
+                    let _ = tokio::time::timeout(
+                        std::time::Duration::from_secs(3),
+                        old.cancel_tcpip_forward(&rc.bind_host, rc.remote_port as u32),
+                    )
+                    .await;
+                }
             }
         }
         for e in &old_tunnels {

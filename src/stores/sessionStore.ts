@@ -306,10 +306,17 @@ function withSessionConnectLock<T>(sessionId: string, fn: () => Promise<T>): Pro
 
 // Credentials can resolve after the tab closed, too late for the backend's early-close window.
 function sshConnectOpen(params: Parameters<typeof sshConnect>[0]): Promise<void> {
-  if (!useSessionStore.getState().sessions.some((s) => s.id === params.sessionId)) {
-    return Promise.reject(new Error("Connection cancelled."));
-  }
-  return sshConnect(params);
+  const open = () => {
+    if (!useSessionStore.getState().sessions.some((s) => s.id === params.sessionId)) {
+      return Promise.reject(new Error("Connection cancelled."));
+    }
+    return sshConnect(params);
+  };
+  // Tabs of a host that shares its connection dial one at a time (restore, a dropped
+  // link's reconnects, quick opens), so the first one's dial carries the rest.
+  return params.shareConnection && params.connectionId
+    ? withSessionConnectLock(`shared-connection:${params.connectionId}`, open)
+    : open();
 }
 
 /** Connects `session` again under its id; a container tab first tries a connection its host's other
