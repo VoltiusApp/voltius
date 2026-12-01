@@ -43,6 +43,7 @@ describe("saveHostFromForm", () => {
 
     expect(moveWithSecrets).toHaveBeenCalledWith("connection", personal, "v-other", expect.any(Function), [
       ["password:c1", "new"], ["key:c1", null], ["passphrase:c1", null], ["proxy_password:c1", null], ["knock_sequence:c1", null],
+      ["totp:c1", null],
     ]);
     expect(updateConnection).toHaveBeenCalledWith("c1", { tags: [], vault_id: "v-other" });
     expect(calls).toEqual(["move", "update", "store password:c1"]);

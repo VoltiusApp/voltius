@@ -64,7 +64,7 @@ export function totpWindow(p: TotpParams, nowMs: number): number {
 export async function totpCode(p: TotpParams, window: number): Promise<string> {
   const counter = new Uint8Array(8);
   new DataView(counter.buffer).setBigUint64(0, BigInt(window));
-  const key = await crypto.subtle.importKey("raw", p.secret, { name: "HMAC", hash: p.algorithm }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", new Uint8Array(p.secret), { name: "HMAC", hash: p.algorithm }, false, ["sign"]);
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, counter));
   // Dynamic truncation, RFC 4226 section 5.3.
   const offset = mac[mac.length - 1] & 0x0f;

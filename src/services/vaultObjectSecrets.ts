@@ -5,7 +5,7 @@ import { usePendingTeamSecretUploadStore } from "@/stores/pendingTeamSecretUploa
 import { storeSecret, deleteSecret } from "@/services/vault";
 import { readSecretAt, writeSecretAt, removeSecretAt, teamIdOfVault, reportUploadFailure } from "@/services/secretRouting";
 import { toastSecretFailure } from "@/services/secretFailureToast";
-import { secretKeysFor, type SecretObjectKind } from "@/services/teamVaultSecretKeys";
+import { secretKeysFor, teamBound, teamSecretKeysFor, type SecretObjectKind } from "@/services/teamVaultSecretKeys";
 import { logFailure } from "@/lib/logger";
 
 const toastSecretError = (messageKey: string, error: unknown): void =>
@@ -35,10 +35,17 @@ async function keptLocally(from: string | null, localKey: string, value: string)
 const transferCanRead = (fromTeamId: string | null): boolean =>
   fromTeamId === null || !useTeamVaultStateStore.getState().credentialsUnavailableByTeamId[fromTeamId];
 
-async function transfer(localKeys: string[], fromVaultId: string, toVaultId: string): Promise<void> {
+async function transfer(keys: string[], fromVaultId: string, toVaultId: string): Promise<void> {
   const from = teamIdOfVault(fromVaultId);
   const to = teamIdOfVault(toVaultId);
   if (from === to) return;
+  // A second factor never goes to a team: moving there drops the personal copy.
+  const localKeys = keys.filter(teamBound);
+  if (to !== null && from === null) {
+    await withdrawOrWarn(
+      Promise.all(keys.filter((k) => !teamBound(k)).map((k) => removeSecretAt(null, k))).then(() => undefined),
+    );
+  }
   if (!transferCanRead(from)) {
     toastSecretError("common.error.secretsLeftInSourceVault", new Error(`${from}: credentials unavailable`));
     return;
@@ -129,7 +136,7 @@ export async function moveWithSecrets(
     );
   }
   // Queued before the update so a concurrent sweep of `to` never purges a copy not yet uploaded.
-  const reserved = from === null && to !== null ? secretKeysFor(kind, current.id) : [];
+  const reserved = from === null && to !== null ? teamSecretKeysFor(kind, current.id) : [];
   const uploads = usePendingTeamSecretUploadStore.getState();
   if (to !== null) uploads.enqueue(to, reserved);
   try {

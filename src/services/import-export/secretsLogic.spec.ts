@@ -9,7 +9,7 @@ vi.mock("@/services/vault", () => ({
   getSecret: async () => null,
   storeSecret: async (k: string, v: string) => { h.stored.set(k, v); },
 }));
-import { fetchConnectionSecrets, storeConnectionSecrets } from "./secretsLogic";
+import { fetchConnectionSecrets, fetchIdentitySecrets, storeConnectionSecrets, storeIdentitySecrets } from "./secretsLogic";
 import { secretBearingTypes } from "./formats";
 import { newImportCtx } from "./context";
 import { runImport } from "./registry";
@@ -39,6 +39,24 @@ describe("connection secrets round-trip", () => {
     const out: Record<string, string> = {};
     await storeConnectionSecrets({ knock_sequence: "666/tcp" }, "c2", async (k, v) => { out[k] = v; });
     expect(out).toEqual({ "knock_sequence:c2": "666/tcp" });
+  });
+
+  it("carries a host's TOTP secret through export and import", async () => {
+    const stored = '{"v":1,"secret":"JBSWY3DPEHPK3PXP","autofill":false}';
+    const out: Record<string, string> = {};
+    const exported = await fetchConnectionSecrets("c1", async (k) => (k === "totp:c1" ? stored : null));
+    expect(exported.totp).toBe(stored);
+    await storeConnectionSecrets(exported, "c2", async (k, v) => { out[k] = v; });
+    expect(out).toEqual({ "totp:c2": stored });
+  });
+
+  it("carries an identity's TOTP secret through export and import", async () => {
+    const stored = '{"v":1,"secret":"JBSWY3DPEHPK3PXP","autofill":true}';
+    const out: Record<string, string> = {};
+    const exported = await fetchIdentitySecrets("i1", async (k) => (k === "identity:i1:totp" ? stored : null));
+    expect(exported.totp).toBe(stored);
+    await storeIdentitySecrets(exported, "i2", async (k, v) => { out[k] = v; });
+    expect(out).toEqual({ "identity:i2:totp": stored });
   });
 
   it("stores the proxy password under the new connection id", async () => {
