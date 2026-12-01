@@ -276,6 +276,8 @@
       "connectAndSave": "Connect & Save",
       "continueAndSave": "Continue & Save",
       "steps": {
+        "waking": "Waking the host (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · {{waited}} s of {{max}} s",
         "tcpConnection": "TCP connection",
         "sshHandshake": "SSH handshake",
         "authenticating": "Authenticating",

@@ -294,6 +294,8 @@
       "connectAndSave": "Připojit a uložit",
       "continueAndSave": "Pokračovat a uložit",
       "steps": {
+        "waking": "Probouzení hostitele (Wake-on-LAN)",
+        "wakingDetail": "{{host}} · {{waited}} s z {{max}} s",
         "tcpConnection": "TCP spojení",
         "sshHandshake": "SSH handshake",
         "authenticating": "Ověřování",

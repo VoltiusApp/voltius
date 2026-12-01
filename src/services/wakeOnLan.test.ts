@@ -6,8 +6,11 @@ vi.mock("@/lib/invoke", () => ({ invoke }));
 vi.mock("@/services/ping/probe", () => ({ probeTarget: vi.fn() }));
 const platform = vi.hoisted(() => ({ os: null as string | null }));
 vi.mock("@/utils/platform", () => ({ getPlatform: async () => platform.os ?? "linux" }));
+const { emit } = vi.hoisted(() => ({ emit: vi.fn(async () => {}) }));
+vi.mock("@tauri-apps/api/event", () => ({ emit }));
+vi.mock("@/i18n", () => ({ default: { t: (k: string, o: Record<string, unknown>) => `${k} ${JSON.stringify(o)}` } }));
 
-import { MAX_WAKE_WAIT_SECS, WAKE_POLL_MS, isIpv4, isMacAddress, normalizeWakeOnLan, wakeBeforeConnect, type Answer } from "./wakeOnLan";
+import { MAX_WAKE_WAIT_SECS, WAKE_POLL_MS, isIpv4, isMacAddress, normalizeWakeOnLan, reportWakeStep, wakeBeforeConnect, type Answer } from "./wakeOnLan";
 
 const MAC = "00:1a:2b:3c:4d:5e";
 
@@ -116,7 +119,20 @@ describe("wakeBeforeConnect", () => {
     await wakeBeforeConnect(host(wol, { ping_disabled: true }), c);
     expect(c.answers).not.toHaveBeenCalled();
     expect(invoke).toHaveBeenCalledOnce();
-    expect(c.sleep).toHaveBeenCalledWith(30_000);
+    expect(c.elapsed()).toBe(30_000);
+    expect(c.sleep.mock.calls.every(([ms]) => ms <= WAKE_POLL_MS)).toBe(true);
+  });
+
+  it("reports the seconds waited so far while the host boots, and nothing when there is no wait", async () => {
+    const c = clock(0, ["down", "down", "up"]);
+    const onWaiting = vi.fn();
+    await wakeBeforeConnect(host(wol), { ...c, onWaiting });
+    expect(onWaiting.mock.calls).toEqual([[0, 30], [2, 30], [4, 30]]);
+
+    const quiet = vi.fn();
+    await wakeBeforeConnect(host({ ...wol, wait_secs: 0 }), { ...clock(0, ["down"]), onWaiting: quiet });
+    await wakeBeforeConnect(host(wol), { ...clock(0, ["unknown"]), onWaiting: quiet });
+    expect(quiet).not.toHaveBeenCalled();
   });
 
   it("does nothing for a host that only wakes by hand, has no valid MAC, or on iOS", async () => {
@@ -128,5 +144,15 @@ describe("wakeBeforeConnect", () => {
     await wakeBeforeConnect(host(wol), c);
     expect(invoke).not.toHaveBeenCalled();
     expect(c.answers).not.toHaveBeenCalled();
+  });
+});
+
+describe("reportWakeStep", () => {
+  it("shows the wait as the waking step of the overlay listening on the event", () => {
+    reportWakeStep("ssh-step-s1", "nas")(4, 30);
+    expect(emit).toHaveBeenCalledWith("ssh-step-s1", {
+      step: "waking",
+      detail: 'terminal.overlay.steps.wakingDetail {"host":"nas","waited":4,"max":30}',
+    });
   });
 });

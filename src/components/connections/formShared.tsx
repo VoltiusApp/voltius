@@ -113,6 +113,7 @@ export function SettingRow({
   label,
   title,
   note,
+  hint,
   locked = false,
   children,
 }: {
@@ -120,6 +121,7 @@ export function SettingRow({
   label: string;
   title?: string;
   note?: ReactNode;
+  hint?: ReactNode;
   /** An admin lock: the control is disabled and the managed note replaces `note`. */
   locked?: boolean;
   children: ReactNode;
@@ -140,11 +142,12 @@ export function SettingRow({
       </ListRowContext.Provider>
     </div>
   );
-  if (!shownNote) return row;
+  if (!shownNote && !hint) return row;
   return (
     <div>
       {row}
-      <div className="flex justify-end text-right pb-1">{shownNote}</div>
+      {shownNote && <div className="flex justify-end text-right pb-1">{shownNote}</div>}
+      {hint && <FormHint className="pb-1">{hint}</FormHint>}
     </div>
   );
 }

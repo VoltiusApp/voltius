@@ -1,4 +1,7 @@
+import { emit } from "@tauri-apps/api/event";
+import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
+import { WAKE_STEP } from "@/components/terminal/connection-overlay/constants";
 import { probeTarget } from "@/services/ping/probe";
 import { getPlatform } from "@/utils/platform";
 import type { Connection, WakeOnLanSettings } from "@/types";
@@ -55,13 +58,20 @@ export interface WakeDeps {
   answers?: (conn: Connection) => Promise<Answer>;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+  onWaiting?: (waitedSecs: number, maxSecs: number) => void;
+}
+
+export function reportWakeStep(stepEvent: string, host: string): NonNullable<WakeDeps["onWaiting"]> {
+  return (waited, max) => {
+    void emit(stepEvent, { step: WAKE_STEP, detail: i18n.t("terminal.overlay.steps.wakingDetail", { host, waited, max }) });
+  };
 }
 
 /** Only a host whose SSH port doesn't answer gets the packet; the connect then waits until it does, at most `wait_secs`.
  *  A probe that can't tell sends without waiting; a host with reachability checks off gets the whole wait. */
 export async function wakeBeforeConnect(
   conn: Connection,
-  { answers: probe = answers, sleep = pause, now = Date.now }: WakeDeps = {},
+  { answers: probe = answers, sleep = pause, now = Date.now, onWaiting }: WakeDeps = {},
 ): Promise<void> {
   const wol = conn.wake_on_lan && normalizeWakeOnLan(conn.wake_on_lan);
   if (!wol?.on_connect || conn.jump_hosts?.length) return;
@@ -73,15 +83,16 @@ export async function wakeBeforeConnect(
   } catch {
     return;
   }
-  const budget = (wol.wait_secs ?? 0) * 1000;
-  if (first === "unprobed") {
-    if (budget > 0) await sleep(budget);
-    return;
-  }
   if (first === "unknown") return;
-  const deadline = now() + budget;
+  const maxSecs = wol.wait_secs ?? 0;
+  const start = now();
+  const deadline = start + maxSecs * 1000;
+  const report = () => onWaiting?.(Math.min(Math.round((now() - start) / 1000), maxSecs), maxSecs);
+  if (maxSecs > 0) report();
   while (now() < deadline) {
     await sleep(Math.min(WAKE_POLL_MS, deadline - now()));
-    if (now() >= deadline || (await probe(conn)) === "up") return;
+    report();
+    if (now() >= deadline) return;
+    if (first === "down" && (await probe(conn)) === "up") return;
   }
 }

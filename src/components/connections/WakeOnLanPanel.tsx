@@ -97,18 +97,18 @@ export default function WakeOnLanPanel({ settings, viaJumpHosts, onChange, onBac
             <SettingRow
               icon="lucide:plug-zap"
               label={t("connections.wakeOnLan.onConnect")}
-              note={viaJumpHosts && !blocked ? t("connections.wakeOnLan.jumpHostsNote") : undefined}
+              hint={viaJumpHosts && !blocked ? t("connections.wakeOnLan.jumpHostsNote") : undefined}
             >
               <Toggle checked={!!settings.on_connect} disabled={onConnectBlocked} onChange={(on) => patch({ on_connect: on })} />
             </SettingRow>
             {settings.on_connect && (
-              <SettingRow icon="lucide:hourglass" label={t("connections.wakeOnLan.wait")} note={t("connections.wakeOnLan.waitNote", { max: MAX_WAKE_WAIT_SECS })}>
+              <SettingRow icon="lucide:hourglass" label={t("connections.wakeOnLan.wait")} hint={t("connections.wakeOnLan.waitNote", { max: MAX_WAKE_WAIT_SECS })}>
                 <input
                   aria-label={t("connections.wakeOnLan.wait")}
                   inputMode="numeric"
                   maxLength={3}
-                  className={`${formInputClass} w-16 text-right`}
-                  style={formInputStyle}
+                  className={`${formInputClass} text-right`}
+                  style={{ ...formInputStyle, width: "4.5rem" }}
                   value={settings.wait_secs ? String(settings.wait_secs) : ""}
                   placeholder="0"
                   disabled={onConnectBlocked}
@@ -121,14 +121,14 @@ export default function WakeOnLanPanel({ settings, viaJumpHosts, onChange, onBac
                 type="button"
                 disabled={!ready || sent === "sending" || blocked}
                 onClick={() => void send()}
-                className="px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-40"
+                className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-40"
                 style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}
               >
                 {t("connections.wakeOnLan.sendNow")}
               </button>
               {sent === "sent" && <span role="status" className="text-xs text-(--t-text-secondary)">{t("connections.wakeOnLan.sent")}</span>}
-              {sent && typeof sent === "object" && <span role="alert" className="text-xs text-(--t-status-error) wrap-break-word">{sent.error}</span>}
             </div>
+            {sent && typeof sent === "object" && <p role="alert" className="text-xs text-(--t-status-error) wrap-break-word">{sent.error}</p>}
           </div>
         )}
       </div>
