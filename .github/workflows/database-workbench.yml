@@ -17,7 +17,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: node --test tests/database/gridEdits.test.mjs
-      - run: cargo test --locked -p voltius --lib database::
+      - run: 'cargo test --locked -p voltius --lib database::'
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 18

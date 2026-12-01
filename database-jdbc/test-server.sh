@@ -4,7 +4,11 @@ set -euo pipefail
 engine=${1:?expected a database engine}
 work=$(mktemp -d)
 container="voltius-db-test-$(basename "$work" | tr '[:upper:]' '[:lower:]')"
-cleanup() { docker rm -f "$container" >/dev/null 2>&1 || true; }
+cleanup() {
+  docker rm -f "$container" >/dev/null 2>&1 || true
+  # This is the private directory allocated by mktemp above.
+  rm -rf -- "$work"
+}
 trap cleanup EXIT
 export DB_PASSWORD="T3st_$(openssl rand -hex 16)"
 openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj '/CN=Voltius test CA' -keyout "$work/ca.key" -out "$work/ca.crt" >/dev/null 2>&1
