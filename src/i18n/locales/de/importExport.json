@@ -219,7 +219,8 @@
       "imported": "{{count}} Objekte importiert. Spätere Änderungen in {{manager}} meldet Voltius.",
       "pickManager": "Wähle einen Passwortmanager, um seine Einträge zu lesen.",
       "totpSkipped": "Ausgelassene TOTP-Geheimnisse: {{count}}. Voltius kann nur ein Base32-Geheimnis oder einen otpauth://totp-Link nutzen.",
-      "desktopOnly": "Der Import aus einem Passwortmanager braucht die Desktop-App: Sie liest die Einträge über die CLI des Managers (op oder bw), und die gibt es auf Smartphones nicht."
+      "desktopOnly": "Der Import aus einem Passwortmanager braucht die Desktop-App: Sie liest die Einträge über die CLI des Managers (op, bw oder pass-cli), und die gibt es auf Smartphones nicht.",
+      "lockedPass": "Proton Pass ist gesperrt oder nicht erreichbar. Führe in einem Terminal pass-cli session unlock (oder pass-cli info) aus und versuche es dann erneut."
     }
   }
 }

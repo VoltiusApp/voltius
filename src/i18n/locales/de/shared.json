@@ -280,7 +280,7 @@
       "confirmClear": "Zum Entfernen erneut klicken",
       "rolesBody": "Eigene Rollen erfordern den Business-Tarif des Teams.",
       "memberLapsed": "Business-Tarif abgelaufen: Berechtigungen für {{name}} sind aus, Einschränkungen gelten weiterhin.",
-      "objectLapsed": "Business-Tarif abgelaufen: Erlauben-Regeln sind aus, Verbieten-Regeln gelten weiterhin.",
+      "objectLapsed": "Business-Tarif abgelaufen: Erlauben-Regeln sind aus, Verweigern-Regeln gelten weiterhin.",
       "memberLine": "Berechtigungen pro Mitglied erfordern Business.",
       "objectLine": "Berechtigungen pro Objekt erfordern Business.",
       "removeOverrides": "Überschreibungen entfernen"

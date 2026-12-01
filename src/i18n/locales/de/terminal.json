@@ -165,7 +165,7 @@
       "generateInviteLink": "Einladungslink erstellen",
       "upToParticipants_one": "Bis zu {{count}} Teilnehmer",
       "upToParticipants_other": "Bis zu {{count}} Teilnehmer",
-      "upgradeToTeamsForParticipants": "Upgrade auf Teams für 10 Teilnehmer + geteilte Tresore",
+      "upgradeToTeamsForParticipants": "Wechsle zu Teams für 10 Teilnehmer + geteilte Tresore",
       "live": "Live",
       "waitingForGuests": "Warte, bis jemand beitritt…",
       "participantsRatio_one": "{{participantCount}} / {{guestCap}} Teilnehmer",

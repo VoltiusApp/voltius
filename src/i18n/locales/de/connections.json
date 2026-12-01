@@ -69,7 +69,7 @@
       "serialAutoReconnectTooltip": "Öffnet den Port nach einem Abbruch automatisch wieder. Schalte das bei Boards aus, die du neu flashst: Sonst holt sich die Wiederholungsschleife den Port zurück, während das Flash-Tool ihn braucht.",
       "shellIntegration": "Shell-Integration",
       "keepalive": "Keepalive",
-      "inheritKeepalive": "Übernehmen ({{label}})",
+      "inheritKeepalive": "Geerbt ({{label}})",
       "persistentSession": "Dauerhafte Sitzung",
       "mux": {
         "unknown": "Noch nicht geprüft. Verbinde dich zuerst mit diesem Host, um zu sehen, was er hat.",
@@ -88,8 +88,8 @@
         "removeTitle": "tmux entfernen?",
         "removeMessage": "Das tmux von Voltius von diesem Host entfernen? Alle, die sich mit diesem Konto anmelden, verlieren es für neue Sitzungen. Laufende Sitzungen laufen weiter."
       },
-      "inheritPersist": "Übernehmen ({{state}})",
-      "inheritShellIntegration": "Übernehmen ({{state}})",
+      "inheritPersist": "Geerbt ({{state}})",
+      "inheritShellIntegration": "Geerbt ({{state}})",
       "ftpsToggle": "Explizites FTPS (AUTH TLS)",
       "httpsToggle": "HTTPS verwenden",
       "anonymousLogin": "Anonyme Anmeldung",
@@ -99,7 +99,7 @@
       "keyPassphrasePlaceholder": "Passphrase des Schlüssels",
       "proxy": {
         "label": "Proxy",
-        "inherit": "Übernehmen ({{label}})",
+        "inherit": "Geerbt ({{label}})",
         "modes": {
           "direct": "Direkt",
           "system": "System",

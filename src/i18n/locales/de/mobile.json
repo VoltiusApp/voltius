@@ -41,10 +41,10 @@
         "wordRight": "Wort →",
         "search": "Suche",
         "clear": "leeren",
-        "deleteWordLeft": "Wort ← lösch.",
-        "deleteWordRight": "Wort → lösch.",
-        "deleteToStart": "bis Anfang lösch.",
-        "deleteToEnd": "bis Ende lösch.",
+        "deleteWordLeft": "⌫ Wort ←",
+        "deleteWordRight": "⌫ Wort →",
+        "deleteToStart": "⌫ bis Anfang",
+        "deleteToEnd": "⌫ bis Ende",
         "interrupt": "abbrechen",
         "endInput": "Eingabe-Ende"
       }
