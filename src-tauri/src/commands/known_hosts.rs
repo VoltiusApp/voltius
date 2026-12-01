@@ -141,7 +141,12 @@ pub async fn host_authority_import_openssh(
     let text = match tokio::fs::read_to_string(&path).await {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(AppError::caused(format!("Could not read {}", path.display()), &e)),
+        Err(e) => {
+            return Err(AppError::caused(
+                format!("Could not read {}", path.display()),
+                &e,
+            ))
+        }
     };
     import_known_hosts(&known_hosts, &text).await
 }

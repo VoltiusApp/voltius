@@ -108,15 +108,13 @@ pub fn parse_authority_key(text: &str) -> Result<(String, String, String), AppEr
     let comment = key.comment().to_string();
     let fingerprint = key.fingerprint(HashAlg::Sha256).to_string();
     let bare = PublicKey::new(key.key_data().clone(), "");
-    let openssh = bare.to_openssh().map_err(|e| AppError::Msg(e.to_string()))?;
+    let openssh = bare
+        .to_openssh()
+        .map_err(|e| AppError::Msg(e.to_string()))?;
     Ok((openssh, fingerprint, comment))
 }
 
-pub fn new_authority(
-    patterns: &str,
-    port: u16,
-    key_text: &str,
-) -> Result<HostAuthority, AppError> {
+pub fn new_authority(patterns: &str, port: u16, key_text: &str) -> Result<HostAuthority, AppError> {
     let patterns = check_patterns(patterns)?;
     let (public_key, fingerprint, comment) = parse_authority_key(key_text)?;
     Ok(HostAuthority {
@@ -472,7 +470,10 @@ mod tests {
         assert_eq!(code(" , "), Some(ErrorCode::HostPatternsMissing));
         assert_eq!(code("a b"), Some(ErrorCode::HostPatternInvalid));
         assert_eq!(code("a,!"), Some(ErrorCode::HostPatternInvalid));
-        assert_eq!(code(&"a".repeat(2000)), Some(ErrorCode::HostPatternsTooLong));
+        assert_eq!(
+            code(&"a".repeat(2000)),
+            Some(ErrorCode::HostPatternsTooLong)
+        );
     }
 
     #[test]
@@ -611,16 +612,9 @@ pub(crate) mod handshake_tests {
                 .await;
         }
         let config = Arc::new(client_config(0, 3, false));
-        connect_first_hop_plain(
-            &config,
-            &Default::default(),
-            store,
-            "127.0.0.1",
-            port,
-            1,
-        )
-        .await
-        .map(|_| ())
+        connect_first_hop_plain(&config, &Default::default(), store, "127.0.0.1", port, 1)
+            .await
+            .map(|_| ())
     }
 
     async fn pinned_keys(store: &KnownHostsStore) -> Vec<String> {

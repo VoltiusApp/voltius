@@ -2268,7 +2268,10 @@ mod tests {
         store: &Arc<KnownHostsStore>,
         port: u16,
         action: fn() -> crate::known_hosts::ConflictAction,
-    ) -> (Result<bool, HopError>, Vec<crate::known_hosts::HostKeyConflictEvent>) {
+    ) -> (
+        Result<bool, HopError>,
+        Vec<crate::known_hosts::HostKeyConflictEvent>,
+    ) {
         let seen: Arc<std::sync::Mutex<Vec<_>>> = Arc::default();
         let make = || {
             let client = SshClient {
@@ -2303,7 +2306,9 @@ mod tests {
 
     #[tokio::test]
     async fn an_uncertified_key_on_a_covered_host_is_asked_about_never_pinned_silently() {
-        use crate::host_authorities::handshake_tests::{ca, certified_server, served_key, trusting};
+        use crate::host_authorities::handshake_tests::{
+            ca, certified_server, served_key, trusting,
+        };
         use crate::known_hosts::ConflictAction;
         let store = trusting(&ca(9));
 
