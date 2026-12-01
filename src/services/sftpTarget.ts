@@ -29,9 +29,16 @@ export async function resolveSftpIdForTarget(target: RunTarget): Promise<string>
   return connectFileBackend(target.connection, genId());
 }
 
-/** `interactive`: only a caller that renders the host-key conflict overlay for `connectId`.
- *  `relink`: a lost SFTP session to reconnect into (SFTP only). */
-export async function connectFileBackend(conn: Connection, connectId: string, interactive = false, relink?: string): Promise<string> {
+/** `interactive`: only a caller that renders the connection overlay for `connectId`.
+ *  `relink`: a lost SFTP session to reconnect into (SFTP only).
+ *  `background`: a retry nobody started; the overlay still shows host-key conflicts, never sign-in questions. */
+export async function connectFileBackend(
+  conn: Connection,
+  connectId: string,
+  interactive = false,
+  relink?: string,
+  background = false,
+): Promise<string> {
   if (conn.connection_type === "ftp") {
     const creds = await resolveConnectionCredentials(conn);
     return ftpConnect({ host: conn.host, port: conn.port, username: creds.username, password: creds.password, secure: !!conn.ftp_secure });
@@ -40,7 +47,7 @@ export async function connectFileBackend(conn: Connection, connectId: string, in
     const [creds, proxy] = await Promise.all([resolveConnectionCredentials(conn), firstHopProxy(conn)]);
     return webdavConnect({ connectId, url: conn.webdav_url ?? "", username: creds.username, password: creds.password, proxy, interactive });
   }
-  return sftpConnectToConnection(conn, connectId, relink, interactive);
+  return sftpConnectToConnection(conn, connectId, relink, interactive && !background);
 }
 
 /** `interactive`: the caller shows the server's sign-in questions for `connectId` (see ConnectionOverlay). */

@@ -127,7 +127,7 @@ export default function SFTPPage() {
 
   const setPhaseOf = useCallback((side: Side) => (side === "left" ? setLeftPhase : setRightPhase), []);
 
-  const connectSide = useCallback(async (host: HostChoice, side: Side, relink?: string, interactive = true) => {
+  const connectSide = useCallback(async (host: HostChoice, side: Side, relink?: string, background = false) => {
     releaseSide(side, relink);
     const setPhase = setPhaseOf(side);
     const connectId = genId();
@@ -145,7 +145,7 @@ export default function SFTPPage() {
         opening.current[side] = connectId;
         const target = hostDirTarget(host);
         try {
-          const opened = await connectTarget(target, connectId, { interactive, relink });
+          const opened = await connectTarget(target, connectId, { interactive: true, background, relink });
           sftpId = opened.sftpId;
           if (host.kind === "device") link = { route: host.device.route ?? undefined, rttMs: opened.rttMs, readOnly: opened.readOnly };
         } finally {
@@ -184,8 +184,8 @@ export default function SFTPPage() {
   // ── Auto-reconnect on error ────────────────────────────────────────────────
 
   const reconnectSide = (side: Side, phase: SidePhase) => () => {
-    // An automatic retry: nobody asked for it, so it may fill a code but never asks.
-    if (phase.tag === "error" && phase.host) void connectSide(phase.host, side, relinkOf(phase), false);
+    // Nobody asked for a retry: it may fill a code but never asks a sign-in question.
+    if (phase.tag === "error" && phase.host) void connectSide(phase.host, side, relinkOf(phase), true);
   };
   useConnectRetry(leftPhase, reconnectSide("left", leftPhase), leftHost);
   useConnectRetry(rightPhase, reconnectSide("right", rightPhase), rightHost);

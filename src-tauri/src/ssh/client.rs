@@ -507,7 +507,6 @@ fn kbd_int_rejected() -> AppError {
     AppError::coded(ErrorCode::SshPasswordRejected, KBD_INT_REJECTED)
 }
 
-/// `None` on success, otherwise the methods the server still accepts.
 /// None on success; otherwise the methods left and whether this one was accepted
 /// as a first factor (`partial_success`: the server wants another one).
 fn rejected(res: AuthResult) -> Option<(MethodSet, bool)> {
@@ -556,12 +555,11 @@ const PASSWORD_CHANGE_WORDS: &[&str] = &[
     "současné",
 ];
 
-// A one-time code, even where the prompt says "one-time password".
+// "One-time password" is a code; any other password prompt outranks the code words.
+const ONE_TIME_WORDS: &[&str] = &["one-time", "one time", "otp"];
 const CODE_WORDS: &[&str] = &[
-    "verification code",
-    "one-time",
-    "one time",
-    "otp",
+    "code",
+    "passcode",
     "token",
     "authenticator",
     "2fa",
@@ -576,20 +574,39 @@ enum PromptKind {
     Other,
 }
 
+// `user@host` parts are names, never keywords: "Password for root@otp-relay:".
+fn prompt_text(p: &Prompt) -> String {
+    p.prompt
+        .to_lowercase()
+        .split_whitespace()
+        .filter(|w| !w.contains('@'))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn has_word(text: &str, word: &str) -> bool {
+    text.match_indices(word).any(|(i, _)| {
+        let before = text[..i].chars().next_back();
+        let after = text[i + word.len()..].chars().next();
+        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+    })
+}
+
 fn classify_prompt(p: &Prompt) -> PromptKind {
-    let text = p.prompt.to_lowercase();
-    if CODE_WORDS.iter().any(|w| text.contains(w)) {
-        PromptKind::Code
-    } else if p.echo || !PASSWORD_WORDS.iter().any(|w| text.contains(w)) {
-        if text.contains("code") {
-            PromptKind::Code
+    let text = prompt_text(p);
+    let any_word = |words: &[&str]| words.iter().any(|w| has_word(&text, w));
+    let one_time = any_word(ONE_TIME_WORDS);
+    if !p.echo && !one_time && PASSWORD_WORDS.iter().any(|w| text.contains(w)) {
+        return if PASSWORD_CHANGE_WORDS.iter().any(|w| text.contains(w)) {
+            PromptKind::PasswordChange
         } else {
-            PromptKind::Other
-        }
-    } else if PASSWORD_CHANGE_WORDS.iter().any(|w| text.contains(w)) {
-        PromptKind::PasswordChange
+            PromptKind::Password
+        };
+    }
+    if one_time || any_word(CODE_WORDS) {
+        PromptKind::Code
     } else {
-        PromptKind::Password
+        PromptKind::Other
     }
 }
 
@@ -883,18 +900,18 @@ async fn authenticate_handle_inner<H: client::Handler>(
             "Tailscale did not approve this SSH session.",
         ));
     }
-    if password.is_none() && private_key.is_none() && ask.is_none() {
+    if password.is_none() && private_key.is_none() {
         return Err("No authentication method provided".into());
     }
     let mut key_failure = None;
+    let mut first_factor = false;
 
     if let Some(key) = private_key.filter(|_| remaining.contains(&MethodKind::PublicKey)) {
         let (res, issue) = authenticate_key(handle, username, key, passphrase).await?;
         let Some((m, partial)) = rejected(res) else {
             return Ok(());
         };
-        // Partial success: the key counted, the server wants a second factor.
-        (remaining, key_failure) = (m, (!partial).then_some(issue));
+        (remaining, key_failure, first_factor) = (m, (!partial).then_some(issue), partial);
     }
     if let Some(pwd) = password.filter(|_| remaining.contains(&MethodKind::Password)) {
         // A password rejected here would fail keyboard-interactive too; trying both
@@ -906,7 +923,7 @@ async fn authenticate_handle_inner<H: client::Handler>(
                 .map_err(auth_err)?,
         ) {
             None => return Ok(()),
-            Some((m, true)) => remaining = m,
+            Some((m, true)) => (remaining, first_factor) = (m, true),
             Some((_, false)) => {
                 return Err(AppError::coded(
                     ErrorCode::SshPasswordRejected,
@@ -915,8 +932,8 @@ async fn authenticate_handle_inner<H: client::Handler>(
             }
         }
     }
-    if remaining.contains(&MethodKind::KeyboardInteractive) && (password.is_some() || ask.is_some())
-    {
+    // Without a password, only a second factor is asked: a lone key rejection stays a rejection.
+    if remaining.contains(&MethodKind::KeyboardInteractive) && (password.is_some() || first_factor) {
         return authenticate_keyboard_interactive(handle, username, password, ask).await;
     }
 
@@ -3840,6 +3857,7 @@ mod two_factor_tests {
         rounds: Vec<(&'static str, &'static str)>,
         step: usize,
         first_done: bool,
+        refuse_first: bool,
     }
 
     impl TwoFactorServer {
@@ -3849,6 +3867,7 @@ mod two_factor_tests {
                 rounds: rounds.to_vec(),
                 step: 0,
                 first_done: false,
+                refuse_first: false,
             }
         }
         fn methods(&self) -> Vec<MethodKind> {
@@ -3883,7 +3902,7 @@ mod two_factor_tests {
         type Error = russh::Error;
 
         async fn auth_password(&mut self, _: &str, password: &str) -> Result<Auth, Self::Error> {
-            Ok(if self.first == Some(Password) && password == SECRET {
+            Ok(if self.first == Some(Password) && password == SECRET && !self.refuse_first {
                 self.partial()
             } else {
                 self.reject()
@@ -3895,7 +3914,7 @@ mod two_factor_tests {
             _: &str,
             _: russh::server::VerifiedPublicKey<'_>,
         ) -> Result<Auth, Self::Error> {
-            Ok(if self.first == Some(PublicKey) {
+            Ok(if self.first == Some(PublicKey) && !self.refuse_first {
                 self.partial()
             } else {
                 self.reject()
@@ -4041,10 +4060,36 @@ mod two_factor_tests {
     }
 
     #[tokio::test]
-    async fn no_password_but_ask_uses_keyboard_interactive() {
+    async fn no_credentials_keep_the_no_auth_error_even_with_ask() {
         let (ask, seen) = answering(password);
         let server = TwoFactorServer::new(None, &[("Password:", SECRET)]);
-        sign_in(server, None, None, Some(&ask)).await.unwrap();
+        let err = sign_in(server, None, None, Some(&ask)).await.unwrap_err();
+        assert!(
+            err.to_string().contains("No authentication method provided"),
+            "{err}"
+        );
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_rejected_key_without_password_is_not_turned_into_a_question() {
+        let (ask, seen) = answering(password);
+        let mut server = TwoFactorServer::new(Some(PublicKey), &[("Password:", SECRET)]);
+        server.refuse_first = true;
+        let key = key();
+        let err = sign_in(server, None, Some(&key), Some(&ask))
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), Some(ErrorCode::SshKeyRejected));
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_partial_key_without_password_asks_for_the_password() {
+        let (ask, seen) = answering(password);
+        let server = TwoFactorServer::new(Some(PublicKey), &[("Password:", SECRET)]);
+        let key = key();
+        sign_in(server, None, Some(&key), Some(&ask)).await.unwrap();
         assert_eq!(
             seen.lock().unwrap()[0].prompts[0].kind,
             PromptKindTag::Password
@@ -4132,5 +4177,18 @@ mod two_factor_tests {
             classify_prompt(&p("Favourite colour?")),
             PromptKind::Other
         ));
+        assert!(matches!(
+            classify_prompt(&p("Passcode or option (1-3):")),
+            PromptKind::Code
+        ));
+        for text in [
+            "Password for root@otp-relay:",
+            "Password for tokenadmin:",
+            "Password for token:",
+            "(admin@2fa-gw) Password:",
+            "Password for root@current-db:",
+        ] {
+            assert!(matches!(classify_prompt(&p(text)), PromptKind::Password), "{text}");
+        }
     }
 }

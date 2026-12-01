@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/invoke", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
-import { decideAnswers, type AuthPromptEvent, type DecideContext } from "./authPrompt";
+import { decideAnswers, inBackground, isInBackground, type AuthPromptEvent, type DecideContext } from "./authPrompt";
 import { totpCode, type TotpParams } from "./totp";
 
 const totp: TotpParams = { secret: new TextEncoder().encode("12345678901234567890"), algorithm: "SHA-1", digits: 6, period: 30 };
@@ -77,5 +77,20 @@ describe("decideAnswers", () => {
     expect(first).toEqual({ kind: "answer", answers: [await totpCode(totp, 1)] });
     expect(second).toEqual({ kind: "answer", answers: [await totpCode(totp, 2)] });
     expect(slept).toEqual([1_000]);
+  });
+});
+
+describe("inBackground", () => {
+  it("stays in the background until every overlapping run for the id is done", async () => {
+    let finishFirst!: () => void;
+    const first = inBackground("s1", () => new Promise<void>((r) => { finishFirst = r; }));
+    let finishSecond!: () => void;
+    const second = inBackground("s1", () => new Promise<void>((r) => { finishSecond = r; }));
+    finishFirst();
+    await first;
+    expect(isInBackground("s1")).toBe(true);
+    finishSecond();
+    await second;
+    expect(isInBackground("s1")).toBe(false);
   });
 });

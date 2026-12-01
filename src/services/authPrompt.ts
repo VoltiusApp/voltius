@@ -74,18 +74,21 @@ export const answerAuthPrompt = (id: string, answers: string[] | null): Promise<
 /** Refuses the open question of `id`, or the next one it would ask. */
 export const cancelAuthPrompt = (id: string): Promise<void> => invoke("auth_prompt_cancel", { sessionId: id });
 
-const backgroundIds = new Set<string>();
+// Counted: a restore and a retry of one session can overlap.
+const backgroundIds = new Map<string, number>();
 
 /** Whether a connect for `id` runs in the background right now. */
 export const isInBackground = (id: string): boolean => backgroundIds.has(id);
 
 /** Runs a connect nobody asked for right now (auto-reconnect, restore at launch): it never opens a dialog. */
 export async function inBackground<T>(id: string, run: () => Promise<T>): Promise<T> {
-  backgroundIds.add(id);
+  backgroundIds.set(id, (backgroundIds.get(id) ?? 0) + 1);
   try {
     return await run();
   } finally {
-    backgroundIds.delete(id);
+    const left = (backgroundIds.get(id) ?? 1) - 1;
+    if (left > 0) backgroundIds.set(id, left);
+    else backgroundIds.delete(id);
   }
 }
 
@@ -155,7 +158,7 @@ export async function withAuthPrompts<T>(
   const handle = async (ev: AuthPromptEvent) => {
     try {
       const source = await totpSourceFor(await connection(), ev.hop);
-      const mode: PromptMode = backgroundIds.has(id) ? "background" : "interactive";
+      const mode: PromptMode = isInBackground(id) ? "background" : "interactive";
       const decision = await decideAnswers(ev, contextFor(source, mode));
       if (decision.kind === "dialog") {
         useAuthPromptStore.getState().open(id, { event: ev, fillCode: source ? codeFiller(source) : null });

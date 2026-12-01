@@ -32,6 +32,6 @@ test("a dropped connection reconnects into the same session id, so open editors 
   act(() => result.current.reconnect());
 
   await waitFor(() => expect(result.current.phase).toMatchObject({ tag: "connected", sftpId: "sftp-1" }));
-  expect(vi.mocked(connectFileBackend)).toHaveBeenLastCalledWith(conn, expect.any(String), undefined, "sftp-1");
+  expect(vi.mocked(connectFileBackend)).toHaveBeenLastCalledWith(conn, expect.any(String), undefined, "sftp-1", undefined);
   expect(vi.mocked(sftpClose)).not.toHaveBeenCalledWith("sftp-1");
 });

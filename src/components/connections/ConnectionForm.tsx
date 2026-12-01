@@ -52,7 +52,7 @@ import { toggleKey, useToggle } from "@/stores/toggleSettingsStore";
 import { usePolicyLock } from "@/stores/policyStore";
 import { HOST_PROXY_MODES, useGlobalKeepalivePreset, useGlobalProxy } from "@/stores/connectivitySettingsStore";
 import { knockSequenceKey, proxyPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
-import { decodeStoredTotp, editedTotp } from "@/services/totpSecret";
+import { useTotpField } from "@/hooks/useTotpField";
 import { TotpFields } from "./TotpFields";
 import ProxyFields from "./ProxyFields";
 import { useIsMobile } from "@/utils/platform";
@@ -188,9 +188,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const userEditedRef = useRef(false);
   const prevVaultIdRef = useRef(vaultId);
   const passwordDirty = useRef(false);
-  const [totpSecret, setTotpSecret] = useState("");
-  const [totpAutofill, setTotpAutofill] = useState(false);
-  const totpDirty = useRef(false);
+  const totp = useTotpField(vaultId);
   const privateKeyDirty = useRef(false);
   const passphraseDirty = useRef(false);
   const proxyPasswordDirty = useRef(false);
@@ -241,11 +239,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       if (v.password && !passwordDirty.current) setPassword(v.password);
       if (v.privateKey && !privateKeyDirty.current) setPrivateKey(v.privateKey);
       if (v.passphrase && !passphraseDirty.current) setPassphrase(v.passphrase);
-      const storedTotp = decodeStoredTotp(v.totp);
-      if (storedTotp && !totpDirty.current) {
-        setTotpSecret(storedTotp.secret);
-        setTotpAutofill(storedTotp.autofill);
-      }
+      totp.load(v.totp);
       if (v.knockSequence && !knockDirty.current) {
         try {
           setKnockSteps(parseKnockSequence(v.knockSequence).map((step) => ({ ...step, id: crypto.randomUUID() })));
@@ -350,7 +344,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         passphrase: (!identityId && !keyId && passphraseDirty.current) ? passphrase : null,
         proxy_password: proxyPasswordDirty.current ? proxyPassword : null,
         knock_sequence: editedKnockSequence(),
-        totp: editedTotp(totpDirty.current, resolveTeamIdForVaultId(vaultId) !== null, totpSecret, totpAutofill),
+        totp: totp.edited(),
       },
     };
   };
@@ -368,7 +362,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totpSecret, totpAutofill]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -794,13 +788,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 )}
 
                 {!secretsHidden && !fileOnly && (
-                  <TotpFields
-                    secret={totpSecret}
-                    autofill={totpAutofill}
-                    teamVault={resolveTeamIdForVaultId(vaultId) !== null}
-                    onSecret={(v) => { markDirty(); totpDirty.current = true; setTotpSecret(v); }}
-                    onAutofill={(v) => { markDirty(); totpDirty.current = true; setTotpAutofill(v); }}
-                  />
+                  <TotpFields {...totp.fieldProps(markDirty)} />
                 )}
 
                 {isFtp && (

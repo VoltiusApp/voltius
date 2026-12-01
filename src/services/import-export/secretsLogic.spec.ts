@@ -93,4 +93,9 @@ describe("connection secrets round-trip", () => {
     const bundle = { connections: [{ proxy_password: "p" }], identities: [], keys: [] } as unknown as ExportBundle;
     expect(secretBearingTypes(bundle)).toEqual(["connections"]);
   });
+
+  it("a TOTP secret alone marks hosts and identities as secret-bearing", () => {
+    const bundle = { connections: [{ totp: "t" }], identities: [{ totp: "t" }], keys: [] } as unknown as ExportBundle;
+    expect(secretBearingTypes(bundle)).toEqual(["connections", "identities"]);
+  });
 });

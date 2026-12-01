@@ -132,7 +132,7 @@ export default function ConnectionOverlay({
             <HostKeyConflictPanel conflict={conflict} resolving={resolving} onResolve={(action) => void resolveConflict(action)} />
           ) : question && !isError ? (
             <AuthQuestionPanel
-              key={JSON.stringify(question.event.prompts)}
+              key={question.seq}
               event={question.event}
               fillCode={question.fillCode}
               onSubmit={(answers) => answerQuestion(answers)}
