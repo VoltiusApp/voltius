@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { detectFormat } from "../formats";
 import { invoke } from "@/lib/invoke";
-import { bundleFromOpenssh, extractOpensshBundle, type OpensshFiles } from "./openssh";
+import { bundleFromOpenssh, extractOpensshBundle, isOpensshConfig, type OpensshFiles } from "./openssh";
 import { parseImport } from "../importers";
 
 vi.mock("@/lib/invoke", () => ({ invoke: vi.fn() }));
@@ -88,17 +88,23 @@ describe("bundleFromOpenssh", () => {
     ]);
   });
 
-  it("takes a ProxyCommand hop's address from its stanza without linking it", () => {
+  it("links a hop to a ProxyCommand host, which the import keeps", () => {
     const b = bundleFromOpenssh("Host web\n  HostName 10.0.0.1\n  ProxyJump bastion\nHost bastion\n  HostName 10.1.1.1\n  Port 2222\n  ProxyCommand nc %h %p\n");
+    const bastion = b.connections.find((c) => c.name === "bastion")!;
     const [hop] = b.connections[0].jump_hosts!;
-    expect(hop).toMatchObject({ host: "10.1.1.1", port: 2222 });
-    expect(hop).not.toHaveProperty("_connection_eid");
+    expect(hop).toMatchObject({ host: "10.1.1.1", port: 2222, _connection_eid: bastion._eid });
   });
 
-  it("skips ProxyCommand hosts with a notice", () => {
+  it("imports ProxyCommand hosts with their command and no notice", () => {
     const bundle = bundleFromOpenssh("Host coder-ws\n  ProxyCommand coder ssh --stdio coder-ws\nHost web\n  HostName 10.0.0.1\n");
-    expect(bundle.connections.map((c) => c.name)).toEqual(["web"]);
-    expect(bundle.notices).toContainEqual({ kind: "proxyCommand", text: "Host coder-ws" });
+    expect(bundle.connections.map((c) => c.name)).toEqual(["coder-ws", "web"]);
+    expect(bundle.connections[0].proxy).toEqual({ mode: "direct", command: "coder ssh --stdio coder-ws" });
+    expect(bundle.connections[1].proxy).toBeUndefined();
+    expect(bundle.notices).not.toContainEqual(expect.objectContaining({ kind: "proxyCommand" }));
+  });
+
+  it("recognises a config whose hosts only set a ProxyCommand", () => {
+    expect(isOpensshConfig("Host coder-ws\n  ProxyCommand coder ssh --stdio coder-ws\n")).toBe(true);
   });
 
   it("only imports private keys and links public-only files by their blob", () => {

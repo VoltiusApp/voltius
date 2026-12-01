@@ -23,7 +23,7 @@ test("an unavailable identity pick stops the loop after one attempt and keeps th
 
   expect(await done).toBe(false);
   expect(store.attempt).toHaveBeenCalledTimes(1);
-  expect(store.markError).toHaveBeenCalledWith("s-pick", "Your identity for db-01 isn't available", undefined, issue);
+  expect(store.markError).toHaveBeenCalledWith("s-pick", "Your identity for db-01 isn't available", undefined, issue, undefined);
 });
 
 test("the network coming back leaves a tab waiting on an identity choice alone", () => {

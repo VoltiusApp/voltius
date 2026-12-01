@@ -315,6 +315,9 @@
         "title": "Falha na conexão",
         "retry": "Tentar novamente",
         "enableLegacyAndRetry": "Ativar Algoritmos Legados e tentar novamente",
+        "allowProxyCommandAndRetry": "Permitir este comando neste dispositivo e ligar",
+        "proxyCommandNotAllowed": "Este host liga-se através de um comando neste dispositivo que ainda não foi permitido aqui:",
+        "allowProxyCommandFailed": "Não foi possível guardar a permissão: {{error}}",
         "dismiss": "Dispensar"
       },
       "hostKeyConflict": {

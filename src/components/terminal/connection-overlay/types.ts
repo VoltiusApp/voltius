@@ -2,6 +2,7 @@ import type { IdentityPickIssue } from "@/services/credentialPlan";
 import type { ReactNode } from "react";
 import type { ConnectRetryOverride, KnownHost, NetbirdChallenge, NetbirdSettings, TerminalSession } from "@/types";
 import type { BackendErrorCode } from "@/services/backendErrors";
+import type { ProxyCommandPrompt } from "@/services/proxyCommandTrust";
 
 export type StepStatus = "pending" | "active" | "done" | "error";
 
@@ -71,6 +72,8 @@ export interface ConnectionOverlayProps {
   onUseHostCredential?: () => void;
   /** Offered in place of Retry when only legacy algorithms would negotiate. */
   onEnableLegacyAlgorithms?: () => void;
+  /** The proxy command this device refused, offered for approval and a retry. */
+  proxyCommandPrompt?: ProxyCommandPrompt;
 }
 
 export interface DecisionPanelAction {

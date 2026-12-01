@@ -33,6 +33,9 @@ pub struct KnockSpec {
 #[derive(Debug)]
 pub enum KnockError {
     UdpViaProxy,
+    /// Knocks would start the host's proxy command once per step, or leave the
+    /// bastion to go straight to the target: refused instead.
+    ViaProxyCommand,
     Io(std::io::Error),
 }
 
@@ -40,6 +43,7 @@ impl std::fmt::Display for KnockError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UdpViaProxy => f.write_str("UDP knocks can't go through a proxy"),
+            Self::ViaProxyCommand => f.write_str("Port knocks can't go through a proxy command"),
             Self::Io(e) => write!(f, "port knock failed: {e}"),
         }
     }
@@ -95,6 +99,9 @@ pub async fn knock(
 ) -> Result<(), KnockError> {
     let turn = host_turn(host, ssh_port);
     let _turn = turn.lock().await;
+    if ProxySpec::runs_command(proxy) {
+        return Err(KnockError::ViaProxyCommand);
+    }
     let effective = proxy::resolve_spec(proxy, host, ssh_port).await;
     let proxied = matches!(
         effective,
@@ -250,6 +257,28 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(n, 1);
+    }
+
+    #[tokio::test]
+    async fn a_proxy_command_host_refuses_every_knock_before_sending() {
+        let sock = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let port = sock.local_addr().unwrap().port();
+        let proxy = ProxySpec::Command {
+            command: "nc %h %p".into(),
+            user: None,
+        };
+        for steps in [vec![tcp(port)], vec![udp(port)]] {
+            let err = knock(&spec(steps), Some(&proxy), "127.0.0.1", 22)
+                .await
+                .unwrap_err();
+            assert!(matches!(err, KnockError::ViaProxyCommand));
+        }
+        let mut buf = [0u8; 8];
+        assert!(
+            tokio::time::timeout(Duration::from_millis(200), sock.recv(&mut buf))
+                .await
+                .is_err()
+        );
     }
 
     #[tokio::test]

@@ -112,6 +112,18 @@ error_codes! {
     VaultPermissionsCorrupted,
     // Port knocking.
     KnockUdpViaProxy,
+    KnockViaProxyCommand,
+    // Proxy commands. Params: `command` for ProxyCommandNotTrusted, `token`,
+    // `name`, `error` and `output` for the ones named after them.
+    ProxyCommandNotTrusted,
+    ProxyCommandUnsupported,
+    ProxyCommandEmpty,
+    ProxyCommandHiddenCharacters,
+    ProxyCommandToken,
+    ProxyCommandNoUser,
+    ProxyCommandName,
+    ProxyCommandStartFailed,
+    ProxyCommandQuitEarly,
     // My devices file access.
     DeviceFileAccessOff,
     DeviceAccessDenied,
@@ -165,12 +177,22 @@ impl Classify for std::io::Error {
             None => self.kind().error_code(),
         }
     }
+
+    fn error_params(&self) -> Vec<(&'static str, String)> {
+        match self.get_ref().and_then(|e| e.downcast_ref::<AppError>()) {
+            Some(AppError::Coded { params, .. }) => {
+                params.iter().map(|(k, v)| (*k, v.clone())).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
 }
 
 impl Classify for crate::knock::KnockError {
     fn error_code(&self) -> Option<ErrorCode> {
         match self {
             crate::knock::KnockError::UdpViaProxy => Some(ErrorCode::KnockUdpViaProxy),
+            crate::knock::KnockError::ViaProxyCommand => Some(ErrorCode::KnockViaProxyCommand),
             crate::knock::KnockError::Io(e) => e.error_code(),
         }
     }
@@ -200,6 +222,7 @@ impl Classify for russh::Error {
             russh::Error::NoCommonAlgo { theirs, .. } => {
                 vec![("offered", crate::ssh::client::offered_algorithms(theirs))]
             }
+            russh::Error::IO(io) => io.error_params(),
             _ => Vec::new(),
         }
     }
@@ -237,6 +260,8 @@ impl Classify for crate::proxy::ProxyError {
         match self {
             P::Direct(e) | P::Unreachable { source: e, .. } => e.error_code(),
             P::Timeout { .. } => Some(ErrorCode::TimedOut),
+            P::CommandNotTrusted { .. } => Some(ErrorCode::ProxyCommandNotTrusted),
+            P::Command(e) => Some(e.code()),
             P::Rejected { .. } | P::Socks { .. } | P::Protocol { .. } => None,
         }
     }
@@ -245,6 +270,8 @@ impl Classify for crate::proxy::ProxyError {
         use crate::proxy::ProxyError as P;
         match self {
             P::Unreachable { proxy, .. } | P::Timeout { proxy } => vec![("proxy", proxy.clone())],
+            P::CommandNotTrusted { command } => vec![("command", command.clone())],
+            P::Command(e) => e.params(),
             _ => Vec::new(),
         }
     }

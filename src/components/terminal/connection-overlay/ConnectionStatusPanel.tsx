@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { SLOW_RETRY_MS, type ReconnectWait } from "@/stores/reconnectBackoffCore";
@@ -5,10 +6,12 @@ import { useDismissBlocked } from "./dismissBlocked";
 
 function PanelActions({
   retryLabel,
+  retryDisabled,
   onRetry,
   onDismiss,
 }: {
   retryLabel: string;
+  retryDisabled?: boolean;
   onRetry?: () => void;
   onDismiss?: () => void;
 }) {
@@ -19,7 +22,8 @@ function PanelActions({
       {onRetry && (
         <button
           onClick={onRetry}
-          className="text-xs text-accent hover:text-accent/80 transition-colors underline"
+          disabled={retryDisabled}
+          className="text-xs text-accent hover:text-accent/80 transition-colors underline disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {retryLabel}
         </button>
@@ -63,12 +67,16 @@ export function ReconnectWaitPanel({
 
 export function ConnectionErrorPanel({
   errorMessage,
+  detail,
   retryLabel,
+  retryDisabled,
   onRetry,
   onDismiss,
 }: {
   errorMessage?: string;
+  detail?: ReactNode;
   retryLabel?: string;
+  retryDisabled?: boolean;
   onRetry?: () => void;
   onDismiss?: () => void;
 }) {
@@ -79,8 +87,10 @@ export function ConnectionErrorPanel({
       {errorMessage && (
         <p className="text-status-error/80 text-xs mt-1 wrap-break-word">{errorMessage}</p>
       )}
+      {detail}
       <PanelActions
         retryLabel={retryLabel ?? t("terminal.overlay.connectionError.retry")}
+        retryDisabled={retryDisabled}
         onRetry={onRetry}
         onDismiss={onDismiss}
       />

@@ -5,6 +5,7 @@ import { PickerSurface } from "@/components/shared/PickerSurface";
 import { filterIconOptions, getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, glossyTileStyle } from "@/utils/icons";
 import { choiceHover } from "@/components/shared/selectableChip";
 import { PickerSearch } from "@/components/shared/pickerParts";
+import { ProxyCommandApproval } from "@/components/shared/ProxyCommandApproval";
 
 /** Distro/icon chooser body: search + grid of CONNECTION_ICON_OPTIONS, hosted in a
  *  PickerSurface (anchored float on desktop, bottom sheet on mobile). Caller owns the
@@ -17,6 +18,7 @@ export function DistroIconPicker({
   onPick,
   detectingDistro,
   distroError,
+  distroRefusedCommand,
   onDetectDistro,
   canDetect,
 }: {
@@ -28,6 +30,7 @@ export function DistroIconPicker({
   onPick: (id: string) => void;
   detectingDistro: boolean;
   distroError: string;
+  distroRefusedCommand?: string;
   onDetectDistro: () => void;
   /** Whether the detect button should be enabled (host + username filled). */
   canDetect: boolean;
@@ -37,7 +40,7 @@ export function DistroIconPicker({
   const results = filterIconOptions(search);
 
   return (
-    <PickerSurface open={open} onClose={onClose} anchorRef={anchorRef} title={t("connections.distroIconPicker.title")}>
+    <PickerSurface open={open} onClose={onClose} anchorRef={anchorRef} title={t("connections.distroIconPicker.title")} maxHeight={480}>
       <div className="p-1.5 space-y-3">
         <PickerSearch
           value={search}
@@ -97,7 +100,9 @@ export function DistroIconPicker({
           />
           {t("connections.distroIconPicker.autoDetectOs")}
         </button>
-        {distroError && (
+        {distroRefusedCommand ? (
+          <ProxyCommandApproval prompt={{ command: distroRefusedCommand, retry: onDetectDistro }} />
+        ) : distroError && (
           <p className="text-[11px] text-red-400 leading-snug">{distroError}</p>
         )}
       </div>

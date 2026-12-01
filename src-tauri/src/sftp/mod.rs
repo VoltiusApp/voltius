@@ -336,7 +336,7 @@ impl SftpManager {
 
         let (mut final_handle, final_link) = if jump_hosts.is_empty() {
             let (h, via, link) =
-                connect_first_hop_plain(&config, &route, &known_hosts, host, port, 1)
+                connect_first_hop_plain(&config, &route, &known_hosts, host, port, username, 1)
                     .await
                     .map_err(|e| e.describe("SSH connection failed"))?;
             emit_step(

@@ -18,12 +18,12 @@ import { joinPath } from "@/components/filetransfer/moveTargetCore";
 import { closedPhase, connectErrorPhase, useConnectRetry } from "@/hooks/useConnectRetry";
 import { revokedPhase, useConnectionRevoked } from "@/hooks/useConnectionRevoked";
 import type { Connection } from "@/types";
-import type { BackendErrorCode } from "@/services/backendErrors";
+import type { BackendErrorCode, ErrorParams } from "@/services/backendErrors";
 
 export type SftpPhase =
   | { tag: "connecting" }
   | { tag: "connected"; sftpId: string; readOnly?: boolean }
-  | { tag: "error"; message: string; errorCode?: BackendErrorCode; final?: boolean };
+  | { tag: "error"; message: string; errorCode?: BackendErrorCode; errorParams?: ErrorParams; final?: boolean };
 
 /** Parent of a POSIX path; "/" stays "/". */
 export function parentDir(path: string): string {

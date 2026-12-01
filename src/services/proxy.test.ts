@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const secrets: Record<string, string> = {};
 vi.mock("@/services/vault", () => ({ getSecret: async (k: string) => secrets[k] ?? null }));
 
-import { DEFAULT_PROXY_PORT, firstHopProxy, resolveDirectHop, resolveFirstHop, resolveProxy } from "./proxy";
+import { DEFAULT_PROXY_PORT, firstHopProxy, proxyFormValue, proxyOverrideOf, resolveDirectHop, resolveFirstHop, resolveProxy } from "./proxy";
 import { useConnectivitySettingsStore } from "@/stores/connectivitySettingsStore";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { usePolicyStore } from "@/stores/policyStore";
@@ -188,9 +188,58 @@ describe("resolveProxy under a proxy lock", () => {
     });
   });
 
+  it("a host's proxy command cannot bypass a locked proxy", async () => {
+    lockProxy({ mode: "http", host: "p", port: 3128 });
+    expect(await resolveProxy({ id: "c", proxy: { mode: "direct", command: "nc %h %p" } })).toEqual({ kind: "http", host: "p", port: 3128 });
+  });
+
   it("a typed per-host password is not sent to the locked proxy", async () => {
     lockProxy({ mode: "http", host: "p", port: 3128 });
     secrets["proxy_password:__global__"] = "gp";
     expect(await resolveProxy({ id: "c" }, { password: "x" })).toEqual({ kind: "http", host: "p", port: 3128, password: "gp" });
+  });
+});
+
+describe("proxy commands", () => {
+  beforeEach(() => setGlobal({ mode: "socks5", host: "g", port: 1080 }));
+
+  it("a host's command wins over the global proxy and its own mode", async () => {
+    expect(await resolveProxy({ id: "c", proxy: { mode: "direct", command: "  ssh -W %h:%p bastion " } }))
+      .toEqual({ kind: "command", command: "ssh -W %h:%p bastion" });
+  });
+
+  it("never sends a user for %r: the backend fills in the one the hop signs in as", async () => {
+    expect(await resolveProxy({ id: "c", proxy: { mode: "direct", command: "tsh proxy ssh %r@%h:%p" } }))
+      .toEqual({ kind: "command", command: "tsh proxy ssh %r@%h:%p" });
+  });
+
+  it("a host that is not SSH never runs a command and falls back to its mode", async () => {
+    expect(await resolveProxy({ id: "c", connection_type: "webdav", proxy: { mode: "direct", command: "nc %h %p" } }))
+      .toEqual({ kind: "direct" });
+  });
+
+  it("hands a blank command to the backend to refuse instead of connecting directly", async () => {
+    expect(await resolveProxy({ id: "c", proxy: { mode: "direct", command: " " } })).toEqual({ kind: "command", command: "" });
+  });
+
+  it("refuses a host with both its own command and jump hosts, even when the first jump has a proxy", async () => {
+    useConnectionStore.setState({ connections: [conn("bastion", { proxy: { mode: "http", host: "p", port: 3128 } })], teamConnections: {} });
+    const target = conn("target", { proxy: { mode: "direct", command: "nc %h %p" }, jump_hosts: [via("bastion")] });
+    await expect(firstHopProxy(target)).rejects.toMatchObject({ code: "proxy-command-with-jump-hosts" });
+  });
+
+  it("a first jump host's own command dials that jump host", async () => {
+    useConnectionStore.setState({ connections: [conn("bastion", { proxy: { mode: "direct", command: "cloudflared access ssh --hostname %h" } })], teamConnections: {} });
+    const target = conn("target", { jump_hosts: [via("bastion")] });
+    expect(await firstHopProxy(target)).toEqual({ kind: "command", command: "cloudflared access ssh --hostname %h" });
+  });
+
+  it("the form shows a command as its own mode and stores it beside a direct fallback", () => {
+    const stored = { mode: "direct" as const, command: "nc %h %p" };
+    expect(proxyFormValue(stored)).toEqual({ mode: "command", command: "nc %h %p" });
+    expect(proxyOverrideOf(proxyFormValue(stored))).toEqual(stored);
+    expect(proxyOverrideOf({ mode: "socks5", host: "p", command: "nc %h %p" })).toEqual({ mode: "socks5", host: "p" });
+    expect(proxyOverrideOf({ mode: "" })).toBeNull();
+    expect(proxyFormValue(null)).toEqual({ mode: "" });
   });
 });

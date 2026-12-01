@@ -1243,6 +1243,15 @@
         "detectedNone": "Détecté : aucun (connexion directe)",
         "passwordSaveFailed": "Impossible d'enregistrer le mot de passe du proxy : {{error}}"
       },
+      "proxyCommands": {
+        "title": "Commandes de proxy autorisées",
+        "empty": "Aucune commande de proxy n'a encore été autorisée sur cet appareil.",
+        "desc": "S'exécute sur cet appareil quand un hôte qui l'utilise se connecte. Révoquez-la pour qu'on vous redemande.",
+        "revoke": "Révoquer",
+        "revokeOne": "Révoquer une commande",
+        "revokeFailed": "Impossible de révoquer : {{error}}",
+        "desktopOnly": "Les commandes de proxy ne s'exécutent que dans l'application de bureau."
+      },
       "persistentSessions": {
         "title": "Sessions persistantes",
         "desc": "Maintient votre shell et vos processus actifs lors des déconnexions en enveloppant le shell distant dans tmux (repli sur screen). Nécessite tmux ou screen sur l'hôte. Peut être remplacé par hôte, sous Avancé dans les paramètres de la connexion. Si l'hôte n'a pas tmux, Voltius peut installer le sien (sans root) depuis les paramètres de l'hôte."
@@ -1336,7 +1345,7 @@
             "match": "Non synchronisé · bloc Match",
             "include": "Non synchronisé · Include illisible",
             "includeOutside": "Non synchronisé · Include hors de ~/.ssh",
-            "proxyCommand": "Non synchronisé · ProxyCommand non pris en charge",
+            "proxyCommand": "Non synchronisé · les hôtes avec ProxyCommand s'ajoutent via Importer",
             "key": "Clé illisible · hôte créé sans clé",
             "keyNotCopied": "Clé non copiée · hôte créé sans clé",
             "pending": "En attente · l’hôte n’est pas encore arrivé depuis votre autre appareil"

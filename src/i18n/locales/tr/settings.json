@@ -1085,6 +1085,15 @@
         "detectedNone": "Algılanan: yok (doğrudan bağlanılıyor)",
         "passwordSaveFailed": "Proxy parolası kaydedilemedi: {{error}}"
       },
+      "proxyCommands": {
+        "title": "İzin verilen proxy komutları",
+        "empty": "Bu cihazda henüz hiçbir proxy komutuna izin verilmedi.",
+        "desc": "Onu kullanan bir sunucu bağlandığında bu cihazda çalışır. Yeniden sorulması için iptal edin.",
+        "revoke": "İptal et",
+        "revokeOne": "Bir komutu iptal et",
+        "revokeFailed": "İptal edilemedi: {{error}}",
+        "desktopOnly": "Proxy komutları yalnızca masaüstü uygulamasında çalışır."
+      },
       "persistentSessions": {
         "title": "Kalıcı oturumlar",
         "desc": "Uzak kabuğu tmux içinde çalıştırarak (tmux yoksa screen kullanılır) kabuğunuzu ve çalışan işlemlerinizi bağlantı kesintilerinde canlı tutar. Sunucuda tmux veya screen gerekir. Bağlantı ayarlarındaki Gelişmiş bölümünden her sunucu için ayrı ayarlanabilir. Sunucuda tmux yoksa Voltius, sunucu ayarlarından kendi tmux'unu (root gerekmeden) kurabilir."
@@ -1174,7 +1183,7 @@
             "match": "Senkronize edilmez · Match bloğu",
             "include": "Senkronize edilmez · Include okunamadı",
             "includeOutside": "Senkronize edilmez · ~/.ssh dışındaki Include",
-            "proxyCommand": "Senkronize edilmez · ProxyCommand desteklenmiyor",
+            "proxyCommand": "Senkronize edilmez · ProxyCommand içeren sunucular İçe aktar ile eklenir",
             "key": "Anahtar okunamadı · ana makine anahtarsız oluşturuldu",
             "keyNotCopied": "Anahtar kopyalanmadı · ana makine anahtarsız oluşturuldu",
             "pending": "Bekleniyor · ana makine diğer cihazınızdan henüz gelmedi"

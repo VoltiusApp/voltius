@@ -1234,6 +1234,15 @@
         "detectedNone": "Detected: none (connecting directly)",
         "passwordSaveFailed": "Couldn't save the proxy password: {{error}}"
       },
+      "proxyCommands": {
+        "title": "Allowed proxy commands",
+        "empty": "No proxy command has been allowed on this device yet.",
+        "desc": "Runs on this device when a host that uses it connects. Revoke it to be asked again.",
+        "revoke": "Revoke",
+        "revokeOne": "Revoke a command",
+        "revokeFailed": "Couldn't revoke: {{error}}",
+        "desktopOnly": "Proxy commands run only in the desktop app."
+      },
       "persistentSessions": {
         "title": "Persistent sessions",
         "desc": "Keep your shell and running processes alive across disconnects by wrapping the remote shell in tmux (falls back to screen). Requires tmux or screen on the host. Can be overridden per host, under Advanced in the connection's settings. If the host has no tmux, Voltius can install its own (no root needed) from the host's settings."
@@ -1323,7 +1332,7 @@
             "match": "Not synced · Match block",
             "include": "Not synced · Include could not be read",
             "includeOutside": "Not synced · Include outside ~/.ssh",
-            "proxyCommand": "Not synced · ProxyCommand not supported",
+            "proxyCommand": "Not synced · hosts with a ProxyCommand come in through Import",
             "key": "Key unreadable · host created without a key",
             "keyNotCopied": "Key not copied · host created without a key",
             "pending": "Waiting · the host has not arrived from your other device yet"

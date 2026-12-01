@@ -41,6 +41,8 @@ test.each([
   [{ enabled: true }, [s(1, "udp")], "system", ["udp-system"]],
   [{ enabled: true }, [s(1, "udp")], "direct", []],
   [{ enabled: false }, [], "socks5", []],
+  [{ enabled: true }, [s(1)], "command", ["proxy-command"]],
+  [{ enabled: false }, [s(1)], "command", []],
 ] as const)("issues for %j %j via %s", (settings, steps, mode, want) => {
   expect(knockPanelIssues(settings, [...steps], mode)).toEqual(want);
 });
@@ -115,4 +117,16 @@ test("a switch left on against a server too old for knock sequences can still be
   const { onSettingsChange } = renderPanel({ settings: { enabled: true }, serverTooOld: true });
   fireEvent.click(screen.getByRole("switch"));
   expect(onSettingsChange).toHaveBeenCalledWith({ enabled: false });
+});
+
+test("through a proxy command, knocking can be turned off but not on, and says why", () => {
+  const { onSettingsChange } = renderPanel({ steps: [s(1)], effectiveProxyMode: "command" });
+  expect(screen.getByText("connections.knock.issue.proxy-command")).toBeTruthy();
+  fireEvent.click(screen.getByRole("switch"));
+  expect(onSettingsChange).toHaveBeenCalledWith({ enabled: false });
+  cleanup();
+
+  renderPanel({ settings: { enabled: false }, effectiveProxyMode: "command" });
+  expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText("connections.knock.unavailableViaCommand")).toBeTruthy();
 });

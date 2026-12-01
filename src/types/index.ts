@@ -142,6 +142,12 @@ export interface ProxyOverride {
   host?: string;
   port?: number;
   username?: string;
+  /**
+   * OpenSSH's `ProxyCommand`, run on this device to reach the host. Takes
+   * precedence over `mode`, which stays `direct` so versions without proxy
+   * commands connect directly instead of failing to read the host.
+   */
+  command?: string;
 }
 
 export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web";
@@ -313,6 +319,8 @@ export interface TerminalSession {
   /** Set when the failure was the vault itself, so the overlay can offer to unlock
    * rather than ask for credentials. The message is translated and cannot be matched. */
   errorCode?: BackendErrorCode;
+  /** The values that came with `errorCode`, e.g. the exact proxy command a device refused. */
+  errorParams?: Record<string, string>;
   /** NetBird device code for the current SSH attempt. Never persisted. */
   netbirdChallenge?: NetbirdChallenge;
   identityPick?: IdentityPickIssue;

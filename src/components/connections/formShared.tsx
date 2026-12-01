@@ -168,14 +168,14 @@ export function OverrideRow({ icon, label, locked, note, value, options, onChang
   );
 }
 
-export function DrillInRow({ icon, label, count, onClick, locked }: { icon: string; label: string; count: number; onClick: () => void; locked?: boolean }) {
-  return (
+export function DrillInRow({ icon, label, count, onClick, locked, disabledReason }: { icon: string; label: string; count: number; onClick: () => void; locked?: boolean; disabledReason?: string }) {
+  const row = (
     <button
       type="button"
       onClick={onClick}
-      disabled={locked}
+      disabled={locked || !!disabledReason}
       data-form-drill-row
-      className="flex items-center gap-1.5 text-xs text-(--t-text-dim) hover:text-(--t-text-primary) transition-colors w-full py-1 disabled:cursor-not-allowed"
+      className={`flex items-center gap-1.5 text-xs text-(--t-text-dim) hover:text-(--t-text-primary) transition-colors w-full py-1 disabled:cursor-not-allowed${disabledReason ? " disabled:opacity-50" : ""}`}
     >
       <Icon icon={icon} width={13} />
       <span>{label}{locked && <LockMark />}</span>
@@ -186,6 +186,13 @@ export function DrillInRow({ icon, label, count, onClick, locked }: { icon: stri
       )}
       <Icon icon="lucide:chevron-right" width={12} className="ml-auto" />
     </button>
+  );
+  if (!disabledReason) return row;
+  return (
+    <div>
+      {row}
+      <FormHint>{disabledReason}</FormHint>
+    </div>
   );
 }
 

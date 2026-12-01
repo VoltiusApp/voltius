@@ -433,6 +433,7 @@ mod tests {
                 host: Some("p".into()),
                 port: Some(1080),
                 username: None,
+                command: None,
             }),
             port_knock: Some(PortKnock {
                 enabled: true,

@@ -103,7 +103,8 @@
           "system": "Système",
           "socks5": "SOCKS5",
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "command": "Commande"
         },
         "host": "Hôte du proxy",
         "port": "Port du proxy",
@@ -111,7 +112,14 @@
         "portInvalid": "Le port doit être compris entre 1 et 65535",
         "username": "Utilisateur du proxy",
         "password": "Mot de passe du proxy",
-        "passwordSaved": "••• enregistré"
+        "passwordSaved": "••• enregistré",
+        "command": "Commande de proxy",
+        "commandHint": "S'exécute sur cet appareil et transporte la connexion SSH par son entrée et sa sortie, comme le ProxyCommand d'OpenSSH. %h et %n sont l'hôte, %p le port, %r l'utilisateur, %% un signe pourcentage. Chaque appareil demande une fois avant de l'exécuter.",
+        "commandMissing": "Saisissez la commande de connexion",
+        "commandDesktopOnly": "Application de bureau uniquement",
+        "commandNotWithJumpHosts": "Pas avec des hôtes de rebond : définissez-la sur le premier hôte de rebond",
+        "commandWithJumpHosts": "Cet hôte a aussi des hôtes de rebond. Retirez-les, ou définissez plutôt la commande sur le premier hôte de rebond.",
+        "jumpHostsNotWithCommand": "Pas avec une commande de proxy"
       },
       "connectAsHost": "Identifiant de l'hôte",
       "sharedWithTeam": "partagée avec l'équipe",
@@ -241,6 +249,7 @@
       "title": "Port knocking",
       "enable": "Envoyer un knock avant la connexion",
       "hint": "Envoyé depuis cet appareil, via le proxy de cet hôte, avant chaque connexion SSH, SFTP et redirection de port.",
+      "unavailableViaCommand": "Indisponible tant que cet hôte se connecte via une commande de proxy.",
       "viaBastion": "Cet hôte se connecte via {{name}} : Voltius envoie donc le knock à {{name}} avec les réglages de knock de cet hôte-là.",
       "sequence": "Séquence",
       "reorderHint": "Maintenez et glissez pour réordonner · Envoyés dans cet ordre",
@@ -257,7 +266,8 @@
         "empty": "Ajoutez au moins un port.",
         "port": "Les ports doivent être compris entre 1 et 65535.",
         "udp-proxy": "Les knocks UDP ne passent pas par le proxy de cet hôte. Utilisez des étapes TCP ou une connexion directe.",
-        "udp-system": "Les knocks UDP échouent si le proxy système est utilisé."
+        "udp-system": "Les knocks UDP échouent si le proxy système est utilisé.",
+        "proxy-command": "Les knocks ne passent pas par une commande de proxy. Désactivez le port knocking ou choisissez un autre proxy pour cet hôte."
       },
       "serverTooOld": "Ce serveur Voltius est trop ancien pour stocker les séquences de port knocking des hôtes d'un coffre d'équipe. Demandez à son administrateur de mettre le serveur à jour pour utiliser le port knocking ici.",
       "sequenceUnavailable": "La séquence de knock de cet hôte n'est pas disponible sur cet appareil.",

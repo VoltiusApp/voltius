@@ -46,12 +46,20 @@ describe("parseSshConfig", () => {
 
   it("marks hosts that go through ProxyCommand", () => {
     const [a, b] = hostsOf("Host a\n  ProxyCommand coder ssh --stdio a\nHost b\n  ProxyCommand none\n");
-    expect(a).toMatchObject({ alias: "a", proxyCommand: true });
+    expect(a).toMatchObject({ alias: "a", proxyCommand: "coder ssh --stdio a" });
     expect(b.proxyCommand).toBeUndefined();
   });
 
+  it("keeps whichever of ProxyJump and ProxyCommand comes first, as OpenSSH does", () => {
+    const [a, b] = hostsOf("Host a\n  ProxyJump bastion\n  ProxyCommand nc %h %p\nHost b\n  ProxyCommand nc %h %p\n  ProxyJump bastion\n");
+    expect(a).toMatchObject({ proxyJump: "bastion" });
+    expect(a.proxyCommand).toBeUndefined();
+    expect(b).toMatchObject({ proxyCommand: "nc %h %p" });
+    expect(b.proxyJump).toBeUndefined();
+  });
+
   it("takes ProxyCommand from a matching Host * block", () => {
-    expect(hostsOf("Host *\n  ProxyCommand tsh proxy ssh %r@%h:%p\nHost web\n")[0].proxyCommand).toBe(true);
+    expect(hostsOf("Host *\n  ProxyCommand tsh proxy ssh %r@%h:%p\nHost web\n")[0].proxyCommand).toBe("tsh proxy ssh %r@%h:%p");
   });
 
   it("accepts Key=Value, quotes, any case, CRLF and a BOM", () => {

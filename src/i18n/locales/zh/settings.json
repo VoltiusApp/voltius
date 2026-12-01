@@ -1266,6 +1266,15 @@
         "detectedNone": "已检测到：无（直接连接）",
         "passwordSaveFailed": "无法保存代理密码：{{error}}"
       },
+      "proxyCommands": {
+        "title": "已允许的代理命令",
+        "empty": "此设备上尚未允许任何代理命令。",
+        "desc": "使用它的主机连接时会在此设备上运行。撤销后会再次询问。",
+        "revoke": "撤销",
+        "revokeOne": "撤销命令",
+        "revokeFailed": "无法撤销：{{error}}",
+        "desktopOnly": "代理命令只能在桌面应用中运行。"
+      },
       "persistentSessions": {
         "title": "持久会话",
         "desc": "通过在远程 shell 中包裹 tmux 来保持您的 shell 和运行中的进程在断线后存活（回退到 screen）。需要在主机上安装 tmux 或 screen。可以在连接设置的“高级”中按主机覆盖。如果主机没有 tmux，Voltius 可以在主机设置中安装自己的 tmux（无需 root）。"
@@ -1353,7 +1362,7 @@
             "match": "未同步 · Match 块",
             "include": "未同步 · 无法读取 Include",
             "includeOutside": "未同步 · ~/.ssh 之外的 Include",
-            "proxyCommand": "未同步 · 不支持 ProxyCommand",
+            "proxyCommand": "未同步 · 带 ProxyCommand 的主机请通过导入添加",
             "key": "密钥无法读取 · 主机将不带密钥创建",
             "keyNotCopied": "密钥未复制 · 主机将不带密钥创建",
             "pending": "等待中 · 主机尚未从您的其他设备同步过来"

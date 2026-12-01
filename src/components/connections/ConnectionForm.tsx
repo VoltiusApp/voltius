@@ -21,7 +21,8 @@ import { SlideOver } from "@/components/shared/slideOver";
 import { useUIStore } from "@/stores/uiStore";
 import { getSecret } from "@/services/vault";
 import { sshDetectDistroDirect } from "@/services/ssh";
-import { isCustomProxyMode, resolveDirectHop } from "@/services/proxy";
+import { PROXY_COMMAND_MODE, isCustomProxyMode, proxyCommandWithJumpHosts, proxyFormValue, proxyOverrideOf, resolveDirectHop } from "@/services/proxy";
+import { refusedProxyCommandOf } from "@/services/proxyCommandTrust";
 import { useStoredSecrets } from "@/hooks/useStoredSecrets";
 import { useServerLacksSecretType } from "@/services/serverCapabilities";
 import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";
@@ -52,6 +53,7 @@ import { usePolicyLock } from "@/stores/policyStore";
 import { HOST_PROXY_MODES, useGlobalKeepalivePreset, useGlobalProxy } from "@/stores/connectivitySettingsStore";
 import { knockSequenceKey, proxyPasswordKey } from "@/services/teamVaultSecretKeys";
 import ProxyFields from "./ProxyFields";
+import { useIsMobile } from "@/utils/platform";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, normalizeDistro } from "@/utils/icons";
 import { DistroIconPicker } from "./DistroIconPicker";
@@ -160,6 +162,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const shellLock = usePolicyLock(toggleKey("shell-integration"));
   const persistLock = usePolicyLock(toggleKey("persistent-sessions"));
   const [globalProxy] = useGlobalProxy();
+  const isMobile = useIsMobile();
   const [proxyOverride, setProxyOverride] = useState<ProxyOverride | null>(initial?.proxy ?? null);
   const [proxyPassword, setProxyPassword] = useState("");
   const [proxyPasswordSaved, setProxyPasswordSaved] = useState(false);
@@ -173,6 +176,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [showDistroPicker, setShowDistroPicker] = useState(false);
   const [detectingDistro, setDetectingDistro] = useState(false);
   const [distroError, setDistroError] = useState("");
+  const [distroRefusedCommand, setDistroRefusedCommand] = useState<string>();
   const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
   const [showAdvanced, setShowAdvanced] = useState(hasAdvanced);
   const shell = useConnectionFormShell(initial, placement);
@@ -413,10 +417,25 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     { value: "off", label: t("connections.common.off") },
   ], [globalPersist, t]);
 
+  const hasProxyCommand = proxyOverride?.command !== undefined;
+  const commandUnavailable = hasProxyCommand ? undefined
+    : isMobile ? t("connections.form.proxy.commandDesktopOnly")
+    : jumpHosts.length > 0 ? t("connections.form.proxy.commandNotWithJumpHosts")
+    : undefined;
   const proxyModes = useMemo(() => [
     { value: "", label: t("connections.form.proxy.inherit", { label: t(`settings.hosts.proxy.modes.${globalProxy.mode}`) }) },
     ...HOST_PROXY_MODES.map((m) => ({ value: m, label: t(`connections.form.proxy.modes.${m}`) })),
-  ], [globalProxy.mode, t]);
+    // Only SSH dials its first hop through a program's stdin and stdout.
+    ...(protocol === "ssh" || hasProxyCommand
+      ? [{
+        value: PROXY_COMMAND_MODE,
+        label: t(`connections.form.proxy.modes.${PROXY_COMMAND_MODE}`),
+        disabled: !!commandUnavailable,
+        disabledTitle: commandUnavailable,
+        sublabel: commandUnavailable,
+      }]
+      : []),
+  ], [globalProxy.mode, protocol, hasProxyCommand, commandUnavailable, t]);
 
   const applyIcon = useCallback((nextIcon: string) => {
     setIcon(iconIsOverride({ icon: nextIcon, distro }) ? nextIcon : "");
@@ -439,6 +458,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     if (!host.trim()) return;
     setDetectingDistro(true);
     setDistroError("");
+    setDistroRefusedCommand(undefined);
     try {
       let detectUsername = username;
       let detectPassword = password || undefined;
@@ -482,6 +502,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       applyDetectedDistro(detected);
     } catch (err) {
       setDistroError(String(err));
+      setDistroRefusedCommand(refusedProxyCommandOf(err));
     } finally {
       setDetectingDistro(false);
     }
@@ -511,8 +532,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const proxyFields = (
   <ProxyFields
     modes={proxyModes}
-    value={proxyOverride ?? { mode: "" }}
-    onChange={(p) => { markDirty(); setProxyOverride(p.mode ? (p as ProxyOverride) : null); }}
+    value={proxyFormValue(proxyOverride)}
+    onChange={(p) => { markDirty(); setProxyOverride(proxyOverrideOf(p)); }}
+    commandError={proxyCommandWithJumpHosts(proxyOverride, jumpHosts.length) ? t("connections.form.proxy.commandWithJumpHosts") : undefined}
     password={proxyPassword}
     passwordSaved={proxyPasswordSaved}
     onPasswordChange={(pw) => { markDirty(); proxyPasswordDirty.current = true; setProxyPassword(pw); }}
@@ -646,7 +668,14 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               onToggle={() => setShowAdvanced((v) => !v)}
               hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shellIntegration || keepalivePreset || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
             >
-                <DrillInRow icon="lucide:waypoints" label={t("connections.common.hostsChaining")} count={jumpHosts.length} onClick={() => setShowChaining(true)} locked={locks("jump_hosts")} />
+                <DrillInRow
+                  icon="lucide:waypoints"
+                  label={t("connections.common.hostsChaining")}
+                  count={jumpHosts.length}
+                  onClick={() => setShowChaining(true)}
+                  locked={locks("jump_hosts")}
+                  disabledReason={hasProxyCommand && jumpHosts.length === 0 ? t("connections.form.proxy.jumpHostsNotWithCommand") : undefined}
+                />
                 <DrillInRow
                   icon="lucide:door-closed-locked"
                   label={t("connections.knock.title")}
@@ -840,6 +869,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   onPick={(id) => { applyIcon(id); }}
                   detectingDistro={detectingDistro}
                   distroError={distroError}
+                  distroRefusedCommand={distroRefusedCommand}
                   onDetectDistro={() => void detectDistroFromForm()}
                   canDetect={!!(host.trim() && username.trim())}
                 />
@@ -894,7 +924,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           serverTooOld={knockServerTooOld}
           onSettingsChange={(next) => { markDirty(); setPortKnock(next); }}
           onStepsChange={(next) => { markDirty(); knockDirty.current = true; setKnockSteps(next); }}
-          effectiveProxyMode={proxyOverride?.mode ?? globalProxy.mode}
+          effectiveProxyMode={hasProxyCommand ? PROXY_COMMAND_MODE : proxyOverride?.mode ?? globalProxy.mode}
           bastionName={bastionName}
           onBack={() => setShowKnock(false)}
         />

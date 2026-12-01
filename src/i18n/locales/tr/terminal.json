@@ -306,6 +306,9 @@
         "title": "Bağlantı başarısız",
         "retry": "Tekrar dene",
         "enableLegacyAndRetry": "Eski algoritmaları aç ve tekrar dene",
+        "allowProxyCommandAndRetry": "Bu komuta bu cihazda izin ver ve bağlan",
+        "proxyCommandNotAllowed": "Bu sunucu, bu cihazda henüz izin verilmemiş bir komut üzerinden bağlanıyor:",
+        "allowProxyCommandFailed": "İzin kaydedilemedi: {{error}}",
         "dismiss": "Kapat"
       },
       "hostKeyConflict": {

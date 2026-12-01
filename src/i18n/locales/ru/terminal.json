@@ -324,6 +324,9 @@
         "title": "Ошибка подключения",
         "retry": "Повторить",
         "enableLegacyAndRetry": "Включить устаревшие алгоритмы и повторить",
+        "allowProxyCommandAndRetry": "Разрешить эту команду на этом устройстве и подключиться",
+        "proxyCommandNotAllowed": "Этот хост подключается через команду на этом устройстве, которая здесь ещё не разрешена:",
+        "allowProxyCommandFailed": "Не удалось сохранить разрешение: {{error}}",
         "dismiss": "Закрыть"
       },
       "hostKeyConflict": {

@@ -612,9 +612,17 @@ pub(crate) mod handshake_tests {
                 .await;
         }
         let config = Arc::new(client_config(0, 3, false));
-        connect_first_hop_plain(&config, &Default::default(), store, "127.0.0.1", port, 1)
-            .await
-            .map(|_| ())
+        connect_first_hop_plain(
+            &config,
+            &Default::default(),
+            store,
+            "127.0.0.1",
+            port,
+            "u",
+            1,
+        )
+        .await
+        .map(|_| ())
     }
 
     async fn pinned_keys(store: &KnownHostsStore) -> Vec<String> {

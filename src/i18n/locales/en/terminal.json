@@ -306,6 +306,9 @@
         "title": "Connection failed",
         "retry": "Retry",
         "enableLegacyAndRetry": "Turn on Legacy Algorithms and retry",
+        "allowProxyCommandAndRetry": "Allow this command on this device and connect",
+        "proxyCommandNotAllowed": "This host connects through a command on this device that hasn't been allowed here yet:",
+        "allowProxyCommandFailed": "Couldn't save the approval: {{error}}",
         "dismiss": "Dismiss"
       },
       "hostKeyConflict": {

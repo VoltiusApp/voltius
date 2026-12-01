@@ -65,6 +65,10 @@ pub struct ProxyOverride {
     pub port: Option<u16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
+    /// OpenSSH's `ProxyCommand`. Takes precedence over `mode`, which versions
+    /// without proxy commands fall back to (always `direct` beside a command).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
 }
 
 /// Wake-on-LAN for a host that sleeps: the magic packet goes out from the

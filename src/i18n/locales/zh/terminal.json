@@ -304,6 +304,9 @@
         "title": "连接失败",
         "retry": "重试",
         "enableLegacyAndRetry": "开启传统算法并重试",
+        "allowProxyCommandAndRetry": "在此设备上允许此命令并连接",
+        "proxyCommandNotAllowed": "此主机通过本设备上的一条命令连接，该命令尚未在此设备上获得允许：",
+        "allowProxyCommandFailed": "无法保存允许：{{error}}",
         "dismiss": "忽略"
       },
       "hostKeyConflict": {
