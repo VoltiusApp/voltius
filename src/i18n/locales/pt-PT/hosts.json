@@ -18,7 +18,8 @@
       "create": "Criar atalho no ambiente de trabalho",
       "created": "Atalho criado: {{path}}",
       "failed": "Não foi possível criar o atalho: {{error}}",
-      "missing": "O host desse atalho não está neste dispositivo."
+      "missing": "O host desse atalho não está neste dispositivo.",
+      "refused": "Esta ligação não veio de um atalho criado neste dispositivo, por isso não abre nada."
     },
     "card": {
       "pin": "Fixar",

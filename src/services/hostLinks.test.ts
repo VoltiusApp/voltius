@@ -12,12 +12,13 @@ vi.mock("@tauri-apps/api/event", () => ({
 const openOmniWith = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/uiStore", () => ({ useUIStore: { getState: () => ({ openOmniWith, setActiveNav: vi.fn() }) } }));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
-vi.mock("@/stores/notificationStore", () => ({ APP_SOURCE: "app", useNotificationStore: { getState: () => ({ addToast: vi.fn() }) } }));
+const appToast = vi.hoisted(() => vi.fn());
+vi.mock("@/services/appToast", () => ({ appToast }));
 const connect = vi.hoisted(() => vi.fn(async () => "s1"));
 vi.mock("@/stores/sessionStore", () => ({ useSessionStore: { getState: () => ({ connect }) } }));
-vi.mock("@/stores/connectionStore", () => ({
-  useConnectionStore: { getState: () => ({ connections: [{ id: "known" }], teamConnections: { t1: [{ id: "team-host" }] } }) },
-}));
+const requestHostConnect = vi.hoisted(() => vi.fn());
+vi.mock("@/services/launcherShortcuts", () => ({ requestHostConnect }));
+vi.mock("@/hooks/usePendingHostOpen", () => ({ usePendingHostOpen: vi.fn() }));
 
 import { openHostFromLink, sshUrlToQuickConnect, startSshLinks } from "./hostLinks";
 
@@ -62,14 +63,26 @@ describe("startSshLinks", () => {
 });
 
 describe("openHostFromLink", () => {
-  it("opens a host saved on this device, personal or team", async () => {
-    await openHostFromLink("known");
-    await openHostFromLink("team-host");
-    expect(connect.mock.calls).toEqual([["known"], ["team-host"]]);
+  beforeEach(() => {
+    requestHostConnect.mockClear();
+    appToast.mockClear();
   });
 
-  it("opens nothing for an id this device doesn't have", async () => {
-    await openHostFromLink("forged");
+  it("queues a host whose link carries this device's proof", async () => {
+    invoke.mockResolvedValueOnce(true);
+    await openHostFromLink("known", "a".repeat(64));
+    expect(invoke).toHaveBeenCalledWith("host_link_verify", { hostId: "known", proof: "a".repeat(64) });
+    expect(requestHostConnect).toHaveBeenCalledWith("known");
+  });
+
+  it("opens nothing for a link without a valid proof, whatever host it names", async () => {
+    invoke.mockResolvedValueOnce(false);
+    await openHostFromLink("known", "b".repeat(64));
+    await openHostFromLink("known", undefined);
+    invoke.mockRejectedValueOnce(new Error("backend down"));
+    await openHostFromLink("known", "c".repeat(64));
+    expect(requestHostConnect).not.toHaveBeenCalled();
     expect(connect).not.toHaveBeenCalled();
+    expect(appToast).toHaveBeenCalledTimes(3);
   });
 });

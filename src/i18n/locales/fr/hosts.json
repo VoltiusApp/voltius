@@ -18,7 +18,8 @@
       "create": "Créer un raccourci sur le bureau",
       "created": "Raccourci créé : {{path}}",
       "failed": "Impossible de créer le raccourci : {{error}}",
-      "missing": "L'hôte de ce raccourci n'est pas sur cet appareil."
+      "missing": "L'hôte de ce raccourci n'est pas sur cet appareil.",
+      "refused": "Ce lien ne vient pas d'un raccourci créé sur cet appareil : il n'ouvre rien."
     },
     "card": {
       "pin": "Épingler",

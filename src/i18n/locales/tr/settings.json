@@ -1038,7 +1038,8 @@
       "sshLinks": {
         "title": "ssh:// bağlantıları",
         "toggle": "ssh:// bağlantılarını Voltius ile aç",
-        "desc": "ssh://user@host:22 gibi bağlantılar hızlı bağlanmayı doldurulmuş olarak açar; Bağlan'a yine siz basarsınız. Kapatmak, Voltius'u kullanıcı hesabınız için işleyici olmaktan çıkarır."
+        "desc": "ssh://user@host:22 gibi bağlantılar hızlı bağlanmayı doldurulmuş olarak açar; Bağlan'a yine siz basarsınız. Kapatmak, Voltius'u kullanıcı hesabınız için işleyici olmaktan çıkarır.",
+        "overridden": "Windows, ssh:// bağlantılarını Ayarlar › Uygulamalar › Varsayılan uygulamalar altında seçilen başka bir uygulamaya gönderir. Voltius'u kullanmak için orada seçin."
       },
       "connectivityTitle": "Bağlantı",
       "reachability": {

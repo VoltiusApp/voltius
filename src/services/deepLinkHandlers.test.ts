@@ -170,12 +170,16 @@ vi.mock("@/services/launcherShortcuts", () => ({
 let mobileShell = false;
 vi.mock("@/utils/platform", () => ({ isMobilePlatform: (p: string | null) => p === "android" || p === "ios", isMobileShell: () => mobileShell }));
 
-test("connect opens the host on the mobile shell only", async () => {
+const openHostFromLink = vi.fn();
+vi.mock("@/services/hostLinks", () => ({ openHostFromLink: (...a: unknown[]) => openHostFromLink(...a) }));
+
+test("connect queues the host on the mobile shell, and checks a desktop link's proof first", async () => {
   const { handleUnpromptedIntent } = await import("./deepLinkHandlers");
   requestHostConnect.mockClear();
   mobileShell = false;
-  handleUnpromptedIntent({ route: "connect", hostId: "h1" });
+  handleUnpromptedIntent({ route: "connect", hostId: "h1", proof: "p" });
   expect(requestHostConnect).not.toHaveBeenCalled();
+  expect(openHostFromLink).toHaveBeenCalledWith("h1", "p");
   mobileShell = true;
   handleUnpromptedIntent({ route: "connect", hostId: "h1" });
   expect(requestHostConnect).toHaveBeenCalledWith("h1");

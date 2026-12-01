@@ -18,7 +18,8 @@
       "create": "Vytvořit zástupce na ploše",
       "created": "Zástupce vytvořen: {{path}}",
       "failed": "Zástupce se nepodařilo vytvořit: {{error}}",
-      "missing": "Hostitel tohoto zástupce na tomto zařízení není."
+      "missing": "Hostitel tohoto zástupce na tomto zařízení není.",
+      "refused": "Tento odkaz nepochází ze zástupce vytvořeného na tomto zařízení, proto nic neotevře."
     },
     "card": {
       "pin": "Připnout",

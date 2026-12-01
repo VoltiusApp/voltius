@@ -13,11 +13,15 @@ import { ViewAsBanner } from "@/components/preview/ViewAsBanner";
 import { ViewAsPill } from "@/components/preview/ViewAsPill";
 import { ViewAsSidePanel } from "@/components/preview/ViewAsSidePanel";
 import { useUIStore } from "@/stores/uiStore";
+import { useDesktopHostLinks } from "@/services/hostLinks";
 import { usePreviewStore } from "@/stores/previewStore";
 
 export default function DesktopShell() {
   const previewing = usePreviewStore((s) => s.session !== null);
   const omniOpen = useUIStore((s) => s.omniOpen);
+  // A new seed (a second ssh:// link) starts the prompt over with it.
+  const omniSeed = useUIStore((s) => s.omniSeed);
+  useDesktopHostLinks();
   const setOmniOpen = useUIStore((s) => s.setOmniOpen);
   const homeView = useUIStore((s) => s.homeView);
   const activeNav = useUIStore((s) => s.activeNav);
@@ -58,7 +62,7 @@ export default function DesktopShell() {
         </div>
       </div>
       {previewing && <ViewAsPill />}
-      {omniOpen && <OmniSearch onClose={() => setOmniOpen(false)} />}
+      {omniOpen && <OmniSearch key={omniSeed} onClose={() => setOmniOpen(false)} />}
       <GlobalPanelHost />
     </>
   );

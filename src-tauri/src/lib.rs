@@ -712,6 +712,7 @@ pub fn run() {
             host_links::ssh_link_handler_get,
             host_links::ssh_link_handler_set,
             host_links::host_shortcut_create,
+            host_links::host_link_verify,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

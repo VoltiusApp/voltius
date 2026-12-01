@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { setSshHandler, sshHandlerRegistered, sshHandlerSwitchable } from "@/services/hostLinks";
+import { setSshHandler, sshHandlerState, sshHandlerSwitchable, type SshHandlerState } from "@/services/hostLinks";
 import { usePlatform } from "@/utils/platform";
 import { Toggle } from "@/components/shared/Toggle";
 import { useTranslation } from "react-i18next";
@@ -28,26 +28,32 @@ import { VoltiusTmuxGroup } from "./VoltiusTmuxGroup";
 function SshLinkHandlerRow() {
   const { t } = useTranslation();
   const platform = usePlatform();
-  const [on, setOn] = useState<boolean | null>(null);
+  const [state, setState] = useState<SshHandlerState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(() => {
+    sshHandlerState().then(setState).catch(() => setState({ registered: false, overridden: false }));
+  }, []);
   useEffect(() => {
-    if (sshHandlerSwitchable(platform)) sshHandlerRegistered().then(setOn).catch(() => setOn(false));
-  }, [platform]);
-  if (!sshHandlerSwitchable(platform) || on === null) return null;
+    if (sshHandlerSwitchable(platform)) refresh();
+  }, [platform, refresh]);
+  if (!sshHandlerSwitchable(platform) || state === null) return null;
   const change = (next: boolean) => {
     setError(null);
     setSshHandler(next)
-      .then(() => setOn(next))
+      .then(refresh)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   };
+  const note = error
+    ? <span className="text-xs text-(--t-status-error)">{error}</span>
+    : state.overridden ? <span className="text-xs text-amber-400">{t("settings.hosts.sshLinks.overridden")}</span> : undefined;
   return (
     <SettingsGroup title={t("settings.hosts.sshLinks.title")}>
       <SettingRow
         title={t("settings.hosts.sshLinks.toggle")}
         desc={t("settings.hosts.sshLinks.desc")}
-        note={error ? <span className="text-xs text-(--t-status-error)">{error}</span> : undefined}
+        note={note}
       >
-        <Toggle checked={on} onChange={change} />
+        <Toggle checked={state.registered} onChange={change} />
       </SettingRow>
     </SettingsGroup>
   );

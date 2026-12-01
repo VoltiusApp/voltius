@@ -1231,7 +1231,8 @@
       "sshLinks": {
         "title": "ssh:// 链接",
         "toggle": "使用 Voltius 打开 ssh:// 链接",
-        "desc": "类似 ssh://user@host:22 的链接会打开已填好的快速连接，仍需你点击连接。关闭后会取消 Voltius 作为你用户账户的处理程序。"
+        "desc": "类似 ssh://user@host:22 的链接会打开已填好的快速连接，仍需你点击连接。关闭后会取消 Voltius 作为你用户账户的处理程序。",
+        "overridden": "Windows 会将 ssh:// 链接发送给在 设置 › 应用 › 默认应用 中选择的其他应用。如需使用 Voltius，请在那里选择它。"
       },
       "connectivityTitle": "连接性",
       "reachability": {

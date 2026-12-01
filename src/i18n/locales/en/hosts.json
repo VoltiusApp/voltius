@@ -18,7 +18,8 @@
       "create": "Create desktop shortcut",
       "created": "Shortcut created: {{path}}",
       "failed": "Could not create the shortcut: {{error}}",
-      "missing": "That shortcut's host is not on this device."
+      "missing": "That shortcut's host is not on this device.",
+      "refused": "That link didn't come from a shortcut made on this device, so it opens nothing."
     },
     "card": {
       "pin": "Pin",

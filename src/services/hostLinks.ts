@@ -2,7 +2,10 @@ import { invoke } from "@/lib/invoke";
 import { listen } from "@tauri-apps/api/event";
 import i18n from "@/i18n";
 import { useUIStore } from "@/stores/uiStore";
-import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
+import { appToast } from "@/services/appToast";
+import { requestHostConnect } from "@/services/launcherShortcuts";
+import { usePendingHostOpen } from "@/hooks/usePendingHostOpen";
+import { useSessionStore } from "@/stores/sessionStore";
 import type { Connection } from "@/types";
 
 const USER_RE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -61,42 +64,46 @@ export function startSshLinks(): () => void {
 /** Whether this desktop can make Voltius its `ssh://` handler from the app (Windows, Linux). */
 export const sshHandlerSwitchable = (platform: string | null): boolean => platform === "windows" || platform === "linux";
 
-export const sshHandlerRegistered = (): Promise<boolean> => invoke<boolean>("ssh_link_handler_get");
-export const setSshHandler = (on: boolean): Promise<void> => invoke<void>("ssh_link_handler_set", { on });
+/** `overridden`: a default app chosen in Windows Settings gets the links anyway. */
+export interface SshHandlerState { registered: boolean; overridden: boolean }
 
-function toast(message: string, severity: "success" | "error") {
-  useNotificationStore.getState().addToast({ source: APP_SOURCE, type: "toast", message, severity, duration: severity === "error" ? 5000 : 3500 });
-}
+export const sshHandlerState = (): Promise<SshHandlerState> => invoke<SshHandlerState>("ssh_link_handler_get");
+export const setSshHandler = (on: boolean): Promise<void> => invoke<void>("ssh_link_handler_set", { on });
 
 /** Puts a shortcut on the desktop that opens `conn`; only its id and name go into it. */
 export async function createHostShortcut(conn: Pick<Connection, "id" | "name" | "host">): Promise<void> {
   const name = conn.name?.trim() || conn.host;
   try {
     const path = await invoke<string>("host_shortcut_create", { hostId: conn.id, name });
-    toast(i18n.t("hosts.shortcut.created", { path }), "success");
+    appToast("success", i18n.t("hosts.shortcut.created", { path }));
   } catch (e) {
-    toast(i18n.t("hosts.shortcut.failed", { error: e instanceof Error ? e.message : String(e) }), "error");
+    appToast("error", i18n.t("hosts.shortcut.failed", { error: e instanceof Error ? e.message : String(e) }));
   }
 }
 
 /**
- * A desktop shortcut's `voltius://connect` link: opens a session to that host,
- * as clicking it in Hosts does. The link names an id this device already has and
- * carries no credential, so a forged one can only open the user's own host.
+ * A desktop shortcut's `voltius://connect` link. It opens its host only with the
+ * proof a shortcut made on this device carries (an HMAC under a key that never
+ * leaves the device), so a link a web page or another app builds opens nothing,
+ * even with a host id it learned. The host then opens once the app is unlocked
+ * and its vault loaded, as a launcher shortcut's does on Android.
  */
-export async function openHostFromLink(hostId: string): Promise<void> {
-  const [{ useConnectionStore }, { useSessionStore }] = await Promise.all([
-    import("@/stores/connectionStore"),
-    import("@/stores/sessionStore"),
-  ]);
-  const { connections, teamConnections } = useConnectionStore.getState();
-  const known = [...connections, ...Object.values(teamConnections ?? {}).flat()].some((c) => c.id === hostId);
-  if (!known) {
-    toast(i18n.t("hosts.shortcut.missing"), "error");
+export async function openHostFromLink(hostId: string, proof: string | undefined): Promise<void> {
+  const genuine = !!proof && (await invoke<boolean>("host_link_verify", { hostId, proof }).catch(() => false));
+  if (!genuine) {
+    appToast("error", i18n.t("hosts.shortcut.refused"));
     return;
   }
-  useUIStore.getState().setActiveNav("terminal");
-  await useSessionStore.getState().connect(hostId).catch((e) =>
-    toast(e instanceof Error ? e.message : String(e), "error"),
+  requestHostConnect(hostId);
+}
+
+/** Desktop shell: opens the host a verified shortcut asked for. */
+export function useDesktopHostLinks(): void {
+  usePendingHostOpen(
+    (id) => {
+      useUIStore.getState().setActiveNav("terminal");
+      void useSessionStore.getState().connect(id).catch((e) => appToast("error", e instanceof Error ? e.message : String(e)));
+    },
+    () => appToast("error", i18n.t("hosts.shortcut.missing")),
   );
 }

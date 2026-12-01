@@ -123,7 +123,7 @@ export function handleUnpromptedIntent(intent: UnpromptedIntent): void {
     case "connect":
       // Android's launcher shortcuts, or a desktop shortcut file (hostLinks).
       if (isMobileShell()) requestHostConnect(intent.hostId);
-      else void openHostFromLink(intent.hostId);
+      else void openHostFromLink(intent.hostId, intent.proof);
       return;
     default: {
       const _exhaustive: never = intent;

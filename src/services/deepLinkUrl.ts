@@ -16,8 +16,9 @@ export type PluginInstallIntent = { route: "plugin-install"; pluginId: string; s
 /** Carries a grant id and its secret only — never key material, never
  *  `account_id`, which is the KDF salt for the user's password. */
 export type VaultJoinIntent = { route: "vault-join"; grantId: string; secret: string };
-/** Android launcher shortcut (LauncherShortcuts.kt): the id of a saved host, nothing else. */
-export type ConnectIntent = { route: "connect"; hostId: string };
+/** Android launcher shortcut (LauncherShortcuts.kt) or desktop shortcut file: the id of a
+ *  saved host and, from desktop shortcuts, the device's proof that it made the link. */
+export type ConnectIntent = { route: "connect"; hostId: string; proof?: string };
 /** The token is a bearer capability for joining a server: handled in memory only, never logged. */
 export type EnrollIntent = { route: "enroll"; token: string };
 export type DeepLinkIntent =
@@ -164,6 +165,9 @@ const HANDLE_RE = /^[a-z0-9][a-z0-9_-]{1,28}[a-z0-9]$/;
 /** A saved host id: an opaque lookup key (UUIDs today), never a path or a URL. */
 const HOST_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** A desktop shortcut's HMAC-SHA256 proof, hex. */
+const PROOF_RE = /^[0-9a-f]{64}$/;
+
 /** Routes only the custom scheme may carry: the https App Link form reaches the app from
  *  any web page, while Android lets only the launcher shortcuts deliver these. */
 const SCHEME_ONLY: ReadonlySet<Route> = new Set(["connect"]);
@@ -264,9 +268,10 @@ const ROUTES: { [K in Route]: RouteCodec<K> } = {
     parse: (params) => {
       const hostId = params.get("host") ?? "";
       if (!HOST_ID_RE.test(hostId)) return null;
-      return { route: "connect", hostId };
+      const proof = params.get("k") ?? "";
+      return { route: "connect", hostId, ...(PROOF_RE.test(proof) ? { proof } : {}) };
     },
-    params: ({ hostId }) => ({ host: hostId }),
+    params: ({ hostId, proof }) => ({ host: hostId, ...(proof ? { k: proof } : {}) }),
   },
   enroll: {
     parse: (params) => {
