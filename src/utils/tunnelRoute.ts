@@ -1,7 +1,5 @@
 import type { TunnelType } from "@/types";
-import { bareHost, isUnixSocketPath, isLoopbackHost, isWildcardHost } from "@/utils/tunnelFormat";
-
-export { isUnixSocketPath };
+import { bareHost, isSocketTarget, isUnixSocketPath, isLoopbackHost, isWildcardHost } from "@/utils/tunnelFormat";
 
 export type Audience = "private" | "network" | "custom";
 
@@ -52,7 +50,7 @@ export function describeRoute(input: RouteInput, placeholders: RoutePlaceholders
   const { tunnelType, bindHost } = input;
   const localPort = input.localPort.trim();
   const remotePort = input.remotePort.trim();
-  const socket = tunnelType === "local" && isUnixSocketPath(input.remoteHost.trim());
+  const socket = isSocketTarget(tunnelType, input.remoteHost);
   if (!isPort(localPort) || (tunnelType !== "dynamic" && !socket && !isPort(remotePort))) return null;
 
   const audience = audienceOf(bindHost);

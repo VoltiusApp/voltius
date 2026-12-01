@@ -43,7 +43,6 @@ vault_object_commands!(
     delete = pf_rule_delete,
 );
 
-/// A local rule to a Unix socket on the server keeps no port.
 fn socket_port(data: &PortForwardingRuleFormData) -> u16 {
     if matches!(data.tunnel_type, crate::storage::config::TunnelType::Local) {
         crate::port_forward::tunnel::target_port(&data.remote_host, data.remote_port)
@@ -190,4 +189,21 @@ mod tests {
             "vault_id",
         ],
     );
+
+    #[test]
+    fn a_local_rule_to_a_socket_path_keeps_no_port() {
+        let socket = PortForwardingRuleFormData {
+            remote_host: "/var/run/docker.sock".into(),
+            ..form()
+        };
+        assert_eq!(socket_port(&socket), 0);
+        assert_eq!(build_pf_rule("r".into(), socket, "t", None).remote_port, 0);
+        assert_eq!(build_pf_rule("r".into(), form(), "t", None).remote_port, 80);
+        let remote = PortForwardingRuleFormData {
+            tunnel_type: TunnelType::Remote,
+            remote_host: "/var/run/docker.sock".into(),
+            ..form()
+        };
+        assert_eq!(socket_port(&remote), 80);
+    }
 }

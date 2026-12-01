@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeRoute, tunnelTarget } from "./tunnelRoute";
-import { formatRuleLabel } from "./tunnelFormat";
+import { formatRuleLabel, isSocketTarget, unixSocketPathProblem } from "./tunnelFormat";
 import type { PortForwardingRule } from "@/types";
 
 const input = { tunnelType: "local" as const, localPort: "2375", remotePort: "", bindHost: "127.0.0.1", remoteHost: "/var/run/docker.sock", targetHost: "" };
@@ -30,10 +30,20 @@ describe("Unix socket targets", () => {
 });
 
 describe("unixSocketPathProblem", () => {
-  it("names what the backend would refuse", async () => {
-    const { unixSocketPathProblem } = await import("./tunnelFormat");
+  it("names what the backend would refuse", () => {
     expect(unixSocketPathProblem("/var/run/docker.sock")).toBeNull();
     expect(unixSocketPathProblem(`/${"a".repeat(107)}`)).toBe("length");
     expect(unixSocketPathProblem("/tmp/a\nb")).toBe("control");
+    expect(unixSocketPathProblem("/tmp/a\u0085b")).toBe("control");
+    expect(unixSocketPathProblem("/tmp/a\u007fb")).toBe("control");
+  });
+});
+
+describe("isSocketTarget", () => {
+  it("is a local tunnel to an absolute path only", () => {
+    expect(isSocketTarget("local", " /var/run/docker.sock")).toBe(true);
+    expect(isSocketTarget("local", "db")).toBe(false);
+    expect(isSocketTarget("remote", "/var/run/docker.sock")).toBe(false);
+    expect(isSocketTarget("dynamic", "/var/run/docker.sock")).toBe(false);
   });
 });

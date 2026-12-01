@@ -60,6 +60,30 @@ describe("port forwarding domain", () => {
       .rejects.toThrow(/local_port must be a port between 1 and 65535/);
   });
 
+  it("takes port 0 for a local rule to a Unix socket path", async () => {
+    const create = vi.fn(async () => rule({ id: "r2" }));
+    const { api } = makePorts({ create });
+    await api.create({ name: "docker", local_port: 2375, remote_port: 0, remote_host: "/var/run/docker.sock", tunnel_type: "local" });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ remote_host: "/var/run/docker.sock", remote_port: 0 }));
+  });
+
+  it("still refuses port 0 for a host, and an over-long socket path", async () => {
+    const { api } = makePorts();
+    await expect(api.create({ name: "db", local_port: 5432, remote_port: 0, remote_host: "db", tunnel_type: "local" }))
+      .rejects.toThrow(/remote_port must be a port/);
+    await expect(api.create({ name: "s", local_port: 2375, remote_port: 0, remote_host: `/${"a".repeat(107)}`, tunnel_type: "local" }))
+      .rejects.toThrow(/107 bytes/);
+  });
+
+  it("refuses moving a socket rule to a host without a port", async () => {
+    const socketRule = rule({ remote_host: "/var/run/docker.sock", remote_port: 0 });
+    const { api, ports } = makePorts({}, [socketRule]);
+    await expect(api.update("r1", { remote_host: "db.internal" })).rejects.toThrow(/remote_port must be a port/);
+    expect(ports.update).not.toHaveBeenCalled();
+    await api.update("r1", { remote_host: "db.internal", remote_port: 5432 });
+    expect(ports.update).toHaveBeenCalledWith("r1", expect.objectContaining({ remote_host: "db.internal", remote_port: 5432 }));
+  });
+
   it("refuses to change or delete a rule in a team vault", async () => {
     const { api, ports } = makePorts({}, [rule({ vault_id: "team-1" })]);
     await expect(api.update("r1", { name: "x" })).rejects.toThrow(/team vault/);

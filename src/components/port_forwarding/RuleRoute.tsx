@@ -5,8 +5,8 @@ import { formIdentifierProps, formInputClass, formInputStyle, formLabelClass, fo
 import { Pills } from "@/components/shared/Pills";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { writeClipboard } from "@/utils/clipboard";
-import { AUDIENCE_HOST, audienceOf, type Audience, type RouteSummary as Summary, isUnixSocketPath } from "@/utils/tunnelRoute";
-import { unixSocketPathProblem } from "@/utils/tunnelFormat";
+import { AUDIENCE_HOST, audienceOf, type Audience, type RouteSummary as Summary } from "@/utils/tunnelRoute";
+import { isSocketTarget, unixSocketPathProblem } from "@/utils/tunnelFormat";
 
 export function HopCard({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
   return (
@@ -98,7 +98,7 @@ export function EndpointFields({ host, onHost, port, onPort, allowSocket = false
   allowSocket?: boolean;
 }) {
   const { t } = useTranslation();
-  const socket = allowSocket && isUnixSocketPath(host.trim());
+  const socket = allowSocket && isSocketTarget("local", host);
   const problem = socket ? unixSocketPathProblem(host.trim()) : null;
   return (
     <div className={socket ? "space-y-1.5" : "grid grid-cols-[1fr_5.5rem] gap-2"}>

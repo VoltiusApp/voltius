@@ -6,16 +6,12 @@ use std::sync::Arc;
 use tokio::net::TcpStream;
 use tokio_util::sync::CancellationToken;
 
-/// A local tunnel whose target is a Unix socket on the server (`/var/run/docker.sock`)
-/// names its absolute path as the remote host; the remote port is unused. Older
-/// versions dial `path:0` over TCP for such a rule and fail without harm.
+/// A local tunnel to an absolute path targets a Unix socket on the server.
 pub fn is_unix_socket(remote_host: &str) -> bool {
     remote_host.starts_with('/')
 }
 
-/// A socket target has no port: every place that stores or shows one keeps 0,
-/// so a port given anyway (an agent, an import) never reads as a TCP target
-/// (auto-detect, "open in browser").
+/// A socket target keeps port 0, so a stray port never reads as a TCP target.
 pub fn target_port(remote_host: &str, remote_port: u16) -> u16 {
     if is_unix_socket(remote_host) {
         0
@@ -24,10 +20,9 @@ pub fn target_port(remote_host: &str, remote_port: u16) -> u16 {
     }
 }
 
-/// What a Unix socket path must be: absolute, one visible line, within the
-/// 108-byte `sun_path` of `sockaddr_un` (107 plus the NUL).
+/// A socket target must fit `sockaddr_un`'s 108-byte `sun_path` (107 plus the NUL); a host passes.
 pub fn check_unix_socket(path: &str) -> Result<(), ForwardError> {
-    if is_unix_socket(path) && path.len() <= 107 && !path.chars().any(char::is_control) {
+    if !is_unix_socket(path) || (path.len() <= 107 && !path.chars().any(char::is_control)) {
         Ok(())
     } else {
         Err(ForwardError::Io(std::io::Error::new(
@@ -48,9 +43,7 @@ pub async fn create_tunnel(
     remote_host: &str,
     cancel: CancellationToken,
 ) -> Result<(u16, Arc<AtomicU64>), ForwardError> {
-    if is_unix_socket(remote_host) {
-        check_unix_socket(remote_host)?;
-    }
+    check_unix_socket(remote_host)?;
     let (listener, bound_port) = super::pipe::bind_with_fallback(bind_host, local_port).await?;
     let remote_host = remote_host.to_string();
     let cancel2 = cancel.clone();
@@ -136,7 +129,8 @@ mod tests {
 b"
         )
         .is_err());
-        assert!(check_unix_socket("relative.sock").is_err());
+        assert!(check_unix_socket("db.internal").is_ok());
+        assert!(check_unix_socket("/tmp/a\u{85}b").is_err());
         assert_eq!(target_port("/var/run/docker.sock", 8080), 0);
         assert_eq!(target_port("db", 5432), 5432);
     }

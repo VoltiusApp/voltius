@@ -14,8 +14,8 @@ import { useConnectionStore } from "@/stores/connectionStore";
 import type { PortForwardingRule, PortForwardingRuleFormData, TunnelType } from "@/types";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
 import { ReadOnlyFields, withEditAccess, type EditAccessProps } from "@/components/shared/editAccess";
-import { describeRoute, isUnixSocketPath } from "@/utils/tunnelRoute";
-import { unixSocketPathProblem } from "@/utils/tunnelFormat";
+import { describeRoute } from "@/utils/tunnelRoute";
+import { isSocketTarget, unixSocketPathProblem } from "@/utils/tunnelFormat";
 import { EndpointFields, HopArrow, HopCard, ListenerFields, RouteSummary } from "./RuleRoute";
 import { RuleHosts } from "./RuleHosts";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
@@ -94,10 +94,11 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
     }
   }, [rule?.id]);
 
+  const socket = isSocketTarget(tunnelType, remoteHost);
+
   const buildSaveData = useCallback((): PortForwardingRuleFormData => {
     const lp = parseInt(localPort, 10);
     const rp = parseInt(remotePort, 10);
-    const socket = tunnelType === "local" && isUnixSocketPath(remoteHost.trim());
 
     return {
       name: name.trim(),
@@ -112,15 +113,14 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
       folder_id: rule?.folder_id,
       vault_id: saveVaultId,
     };
-  }, [bindHost, connectionIds, description, isGlobal, localPort, name, remoteHost, remotePort, rule?.folder_id, saveVaultId, targetHost, tunnelType]);
+  }, [bindHost, connectionIds, description, isGlobal, localPort, name, remoteHost, remotePort, rule?.folder_id, saveVaultId, socket, targetHost, tunnelType]);
 
   const canSave = useCallback(() => {
     const lp = parseInt(localPort, 10);
     const rp = parseInt(remotePort, 10);
-    const socket = tunnelType === "local" && isUnixSocketPath(remoteHost.trim());
     if (socket && unixSocketPathProblem(remoteHost.trim())) return false;
     return !!name.trim() && !isNaN(lp) && rp !== 0 && (tunnelType === "dynamic" || socket || !isNaN(rp));
-  }, [localPort, name, remoteHost, remotePort, tunnelType]);
+  }, [localPort, name, remoteHost, remotePort, socket, tunnelType]);
 
   const { schedule, markDirty: markAutosaveDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => onSave(buildSaveData()) ?? undefined,
