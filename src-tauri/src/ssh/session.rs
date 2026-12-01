@@ -67,9 +67,17 @@ impl Link {
             remote_routes: self.remote_routes,
             machine,
             platform: self.platform,
+            share_key: None,
         }
     }
 }
+
+/// Tabs one shared connection carries before the next dials its own, leaving sshd's default
+/// `MaxSessions` (10) room for the SFTP and probe channels those tabs open.
+pub const SHARED_TABS_MAX: usize = 6;
+
+/// A shared connection that doesn't answer this fast is half dead: the tab dials its own.
+pub const JOIN_PROBE: Duration = Duration::from_secs(3);
 
 pub struct SessionManager {
     sessions: Arc<Mutex<HashMap<String, ConnectedSession>>>,
@@ -228,13 +236,41 @@ impl SessionManager {
     }
 
     pub async fn link(&self, id: &str) -> Result<Link, String> {
-        self.with_session(id, |s| Link {
-            handle: Arc::clone(&s.handle),
-            jump_handles: s.jump_handles.clone(),
-            remote_routes: Arc::clone(&s.remote_routes),
-            platform: s.platform,
-        })
-        .await
+        self.with_session(id, link_of).await
+    }
+
+    /// A connection a new tab with `key` may open its shell on: open, under
+    /// [`SHARED_TABS_MAX`] tabs, and answering a ping within [`JOIN_PROBE`].
+    pub async fn shared_link(&self, key: &str) -> Option<Link> {
+        let candidates: Vec<Link> = {
+            let sessions = self.sessions.lock().await;
+            let tabs_on = |s: &ConnectedSession| {
+                sessions
+                    .values()
+                    .filter(|o| Arc::ptr_eq(&o.handle, &s.handle))
+                    .count()
+            };
+            let mut links: Vec<Link> = Vec::new();
+            for s in sessions.values() {
+                if s.share_key.as_deref() == Some(key)
+                    && !s.handle.is_closed()
+                    && tabs_on(s) < SHARED_TABS_MAX
+                    && !links.iter().any(|l| Arc::ptr_eq(&l.handle, &s.handle))
+                {
+                    links.push(link_of(s));
+                }
+            }
+            links
+        };
+        for link in candidates {
+            if timeout(JOIN_PROBE, link.handle.send_ping())
+                .await
+                .is_ok_and(|sent| sent.is_ok())
+            {
+                return Some(link);
+            }
+        }
+        None
     }
 
     pub async fn get_machine(&self, id: &str) -> Result<Machine, String> {
@@ -295,6 +331,16 @@ impl SessionManager {
             }
         }
         Ok(killed)
+    }
+}
+
+/// The connection a session runs on, for another session to open a channel on.
+fn link_of(s: &ConnectedSession) -> Link {
+    Link {
+        handle: Arc::clone(&s.handle),
+        jump_handles: s.jump_handles.clone(),
+        remote_routes: Arc::clone(&s.remote_routes),
+        platform: s.platform,
     }
 }
 
@@ -377,9 +423,10 @@ fn normalize_distro(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{parse_distro, ChannelIo, Link, SessionManager};
-    use crate::known_hosts::KnownHostsStore;
     use crate::ssh::client::SshClient;
     use crate::ssh::exec::pct_exec;
+    #[cfg(unix)]
+    use crate::ssh::test_proc_server::{proc_server_pinned, ProcOptions};
     use std::sync::Arc;
     use tokio::time::{timeout, Duration};
 
@@ -406,28 +453,115 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
-    async fn the_connection_lives_until_its_last_session_closes() {
-        use crate::port_forward::test_ssh::host_key;
-        use crate::ssh::test_proc_server::{proc_server_as, ProcOptions};
-        use russh::keys::ssh_key::HashAlg;
-        let fp = host_key()
-            .public_key()
-            .fingerprint(HashAlg::Sha256)
-            .to_string();
-        let (handle, _) = proc_server_as(ProcOptions::default(), |port| {
-            let known = KnownHostsStore::pinned(&[("127.0.0.1", port, fp.as_str())]);
-            SshClient::new("127.0.0.1".into(), port, Arc::new(known))
-        })
-        .await;
-        let mgr = SessionManager::new();
-        let dialed = Link {
-            handle: Arc::clone(&handle),
+    fn link_to(handle: &Arc<russh::client::Handle<SshClient>>) -> Link {
+        Link {
+            handle: Arc::clone(handle),
             jump_handles: vec![],
             remote_routes: Arc::default(),
             platform: None,
-        };
-        mgr.add("pve".into(), dialed.session(idle_io(), None)).await;
+        }
+    }
+
+    #[cfg(unix)]
+    fn tab_on(
+        handle: &Arc<russh::client::Handle<SshClient>>,
+        key: Option<&str>,
+    ) -> super::ConnectedSession {
+        let mut tab = link_to(handle).session(idle_io(), None);
+        tab.share_key = key.map(Into::into);
+        tab
+    }
+
+    #[cfg(unix)]
+    async fn wait_closed(handle: &russh::client::Handle<SshClient>) {
+        timeout(Duration::from_secs(5), async {
+            while !handle.is_closed() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the connection closes");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_new_tab_finds_only_a_live_connection_with_its_key() {
+        let handle = proc_server_pinned(Default::default()).await;
+        let mgr = SessionManager::new();
+        mgr.add("unshared".into(), tab_on(&handle, None)).await;
+        mgr.add("shared".into(), tab_on(&handle, Some("k1"))).await;
+
+        assert!(mgr.shared_link("k2").await.is_none());
+        let found = mgr
+            .shared_link("k1")
+            .await
+            .expect("the tab with k1 is live");
+        assert!(Arc::ptr_eq(&found.handle, &handle));
+
+        handle
+            .disconnect(russh::Disconnect::ByApplication, "", "en")
+            .await
+            .unwrap();
+        wait_closed(&handle).await;
+        assert!(
+            mgr.shared_link("k1").await.is_none(),
+            "a closed connection is never shared"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_full_shared_connection_makes_the_next_tab_dial() {
+        let handle = proc_server_pinned(Default::default()).await;
+        let mgr = SessionManager::new();
+        for i in 0..super::SHARED_TABS_MAX {
+            mgr.add(format!("t{i}"), tab_on(&handle, Some("k"))).await;
+        }
+        assert!(
+            mgr.shared_link("k").await.is_none(),
+            "the connection is full"
+        );
+
+        mgr.disconnect("t0", None, false, false).await.unwrap();
+        assert!(
+            mgr.shared_link("k").await.is_some(),
+            "a tab closed, so there is room again"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_shared_connection_that_stopped_answering_is_not_joined() {
+        let handle = proc_server_pinned(ProcOptions {
+            blackhole_after_bytes: Some(200_000),
+            ..Default::default()
+        })
+        .await;
+        let mgr = SessionManager::new();
+        mgr.add("first".into(), tab_on(&handle, Some("k"))).await;
+        let flood = handle.channel_open_session().await.unwrap();
+        flood.exec(false, "head -c 400000 /dev/zero").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+
+        let started = std::time::Instant::now();
+        assert!(
+            mgr.shared_link("k").await.is_none(),
+            "a half-open connection is never joined: the tab dials its own"
+        );
+        assert!(started.elapsed() < super::JOIN_PROBE + Duration::from_secs(2));
+        assert!(
+            !handle.is_closed(),
+            "only the probe can tell this link is dead"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_connection_lives_until_its_last_session_closes() {
+        let handle = proc_server_pinned(Default::default()).await;
+        let mgr = SessionManager::new();
+        mgr.add("pve".into(), link_to(&handle).session(idle_io(), None))
+            .await;
         let beside = mgr.link("pve").await.unwrap();
         mgr.add("lxc".into(), beside.session(idle_io(), Some(pct_exec(101))))
             .await;
@@ -440,12 +574,6 @@ mod tests {
         );
 
         mgr.disconnect("lxc", None, false, false).await.unwrap();
-        timeout(Duration::from_secs(5), async {
-            while !handle.is_closed() {
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-        })
-        .await
-        .expect("the last session closes the connection");
+        wait_closed(&handle).await;
     }
 }

@@ -78,7 +78,9 @@ interface SessionStore {
   markConnecting: (sessionId: string) => void;
   setReconnectWait: (sessionId: string, wait: ReconnectWait | undefined) => void;
   removeSession: (sessionId: string) => void;
-  reconnect: (sessionId: string, options?: { restore?: boolean; skipIdentityPick?: boolean }) => Promise<void>;
+  /** `joinShared`: may open on a connection another tab of the host shares. Off for a reconnect the
+   * user asked for, which must dial afresh. */
+  reconnect: (sessionId: string, options?: { restore?: boolean; skipIdentityPick?: boolean; joinShared?: boolean }) => Promise<void>;
   /** Silent reconnect for the auto-backoff loop: performs the same connect as
    * reconnect() but mutates no visible status, returning the outcome so the loop
    * can hold a single steady "reconnecting" state and decide what to surface. */
@@ -164,6 +166,7 @@ async function buildSshConnectOptions(
   keepaliveMax: number;
   persist: boolean;
   detachedTtlSecs: number | null;
+  shareConnection: boolean;
   proxy: HopRoute["proxy"];
   knock: HopRoute["knock"];
   cols?: number;
@@ -199,6 +202,7 @@ async function buildSshConnectOptions(
     keepaliveMax: max,
     persist: resolvePersistSession(connection.persist_session),
     detachedTtlSecs: resolveDetachedTtlSecs(),
+    shareConnection: connection.share_connection ?? false,
     ...route,
     ...dims,
   };
@@ -304,10 +308,16 @@ function withSessionConnectLock<T>(sessionId: string, fn: () => Promise<T>): Pro
 
 // Credentials can resolve after the tab closed, too late for the backend's early-close window.
 function sshConnectOpen(params: Parameters<typeof sshConnect>[0]): Promise<void> {
-  if (!useSessionStore.getState().sessions.some((s) => s.id === params.sessionId)) {
-    return Promise.reject(new Error("Connection cancelled."));
-  }
-  return sshConnect(params);
+  const open = () => {
+    if (!useSessionStore.getState().sessions.some((s) => s.id === params.sessionId)) {
+      return Promise.reject(new Error("Connection cancelled."));
+    }
+    return sshConnect(params);
+  };
+  // Tabs that could share one connection dial one at a time, so the first one's dial carries the rest.
+  return params.shareConnection && params.connectionId
+    ? withSessionConnectLock(`shared-connection:${params.connectionId}:${params.username}`, open)
+    : open();
 }
 
 /** Connects `session` again under its id; a container tab first tries a connection its host's other
@@ -317,6 +327,7 @@ async function redialSsh(
   connection: Connection,
   credentialsFor: () => Promise<ResolvedCredentials>,
   restore: boolean,
+  joinShared: boolean,
 ): Promise<ResolvedCredentials | undefined> {
   const sessionId = session.id;
   const dial = async (container?: ContainerTarget) => {
@@ -332,9 +343,11 @@ async function redialSsh(
       passphrase: credentials.passphrase,
       connectionId: connection.id,
       restore,
+      joinShared,
       attachOnly: !!(session.persist && session.everConnected),
       ...opts,
-      ...(container && { container, persist: false, restore: false, attachOnly: false }),
+      // A container tab never shares, so it doesn't queue behind the host's other dials.
+      ...(container && { container, persist: false, restore: false, attachOnly: false, shareConnection: false }),
     });
     return credentials;
   };
@@ -1065,6 +1078,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         connection,
         () => resolveSessionCredentials(connection, sessionId),
         options?.restore ?? false,
+        options?.joinShared ?? false,
       );
       setSkipPick(set, sessionId, false);
       markSshConnected(set, sessionId, credentials?.username ?? session.connectedUsername);
@@ -1101,6 +1115,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         connection,
         () => resolveConnectionCredentials(connection),
         options?.restore ?? false,
+        true,
       );
       setSkipPick(set, sessionId, false);
       patchSession(set, sessionId, { connectedUsername: credentials?.username ?? session.connectedUsername });
@@ -1145,6 +1160,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
           passphrase,
           connectionId: connection.id,
           attachOnly: !!(session.persist && session.everConnected),
+          joinShared: false,
           ...opts,
         });
       });
@@ -1216,6 +1232,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
           passphrase,
           connectionId: connection.id,
           attachOnly: !!(session.persist && session.everConnected),
+          joinShared: false,
           ...opts,
         }),
       );

@@ -238,6 +238,10 @@ pub struct Connection {
     pub pinned: bool,
     #[serde(default)]
     pub ping_disabled: bool,
+    /// New tabs of this host open their shell on a connection another tab already
+    /// holds (OpenSSH's ControlMaster), instead of dialing and signing in again.
+    #[serde(default)]
+    pub share_connection: bool,
     /// Per-host shell-integration override. None inherits the global toggle;
     /// Some(true) forces it on, Some(false) off. Mirrors `persist_session`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -339,6 +343,10 @@ pub struct ConnectionFormData {
     pub pinned: bool,
     #[serde(default)]
     pub ping_disabled: bool,
+    /// New tabs of this host open their shell on a connection another tab already
+    /// holds (OpenSSH's ControlMaster), instead of dialing and signing in again.
+    #[serde(default)]
+    pub share_connection: bool,
     #[serde(default)]
     pub shell_integration: Option<bool>,
     #[serde(default)]
@@ -1247,6 +1255,7 @@ mod tests {
             terminal_encoding: Some("utf-8".into()),
             pinned: true,
             ping_disabled: false,
+            share_connection: false,
             shell_integration: None,
             keepalive_preset: None,
             persist_session: None,

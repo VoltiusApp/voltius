@@ -130,7 +130,7 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
       if (closed.has(s.id)) return; // killed on another device
       if (s.type === "web") return;
       if (s.type === "ssh" || s.type === "serial") {
-        await reconnect(s.id, { restore: s.persist });
+        await reconnect(s.id, { restore: s.persist, joinShared: true });
         // Launched offline, the `online` event may never come: the loop must own the retry.
         resumeIfStranded(s.id, { restore: s.persist });
       } else {

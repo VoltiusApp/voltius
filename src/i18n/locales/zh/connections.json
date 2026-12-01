@@ -63,6 +63,8 @@
       "legacyAlgorithms": "传统算法",
       "legacyAlgorithmsTooltip": "允许使用弱传统算法（diffie-hellman-group1-sha1、3des-cbc、hmac-sha1 等）以兼容旧设备（如旧版 Cisco IOS）。仍然优先使用强算法。仅对需要的主机启用。",
       "agentForwarding": "代理转发",
+      "shareConnection": "共享连接",
+      "shareConnectionHint": "此主机的新标签页会在另一个标签页已持有的连接上打开，类似 OpenSSH 的 ControlMaster：无需再次登录，也不会再次弹出 2FA 提示。关闭最后一个标签页即关闭连接；连接断开时，其上的所有标签页都会重新连接。",
       "serialAutoReconnect": "自动重连",
       "serialAutoReconnectTooltip": "断开后自动重新打开串口。为需要重新烧录的开发板关闭此项：否则重连循环会在烧录工具占用串口时把它抢回来。",
       "shellIntegration": "Shell 集成",

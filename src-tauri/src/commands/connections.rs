@@ -54,6 +54,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         icon: data.icon.map_or_else(|| existing.icon.clone(), non_empty),
         pinned: data.pinned,
         ping_disabled: data.ping_disabled,
+        share_connection: data.share_connection,
         shell_integration: data.shell_integration,
         keepalive_preset: data.keepalive_preset,
         persist_session: data.persist_session,
@@ -129,7 +130,7 @@ connection_clocks! {
         name, host, port, username, auth_type, tags, identity_id, key_id,
         folder_id, vault_id, agent_forwarding, legacy_algorithms, pre_command, post_command,
         pre_snippet_id, post_snippet_id, ask_vars_each_time,
-        terminal_encoding, distro, icon, ping_disabled,
+        terminal_encoding, distro, icon, ping_disabled, share_connection,
         shell_integration, keepalive_preset, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
         serial_auto_reconnect, ftp_secure, webdav_url, web_secure,
@@ -196,6 +197,7 @@ fn build_connection(
         deleted_at: None,
         pinned: data.pinned,
         ping_disabled: data.ping_disabled,
+        share_connection: data.share_connection,
         shell_integration: data.shell_integration,
         keepalive_preset: data.keepalive_preset,
         persist_session: data.persist_session,
@@ -362,6 +364,7 @@ mod tests {
             terminal_encoding: Some("utf-8".into()),
             pinned: false,
             ping_disabled: false,
+            share_connection: false,
             shell_integration: None,
             keepalive_preset: None,
             persist_session: None,
@@ -425,6 +428,7 @@ mod tests {
             icon: Some("laptop".into()),
             pinned: true,
             ping_disabled: true,
+            share_connection: true,
             shell_integration: Some(false),
             keepalive_preset: Some("balanced".into()),
             persist_session: Some(true),
@@ -673,7 +677,7 @@ mod tests {
     }
 
     /// Pins the exact set of fields `bump_changed_clocks` tracks when everything
-    /// changes (42 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
+    /// changes (43 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
     /// `shell_integration`, `keepalive_preset`, `persist_session`, `proxy`, `port_knock`;
     /// `pinned` is excluded as device-local).
     /// Since Phase 1, create-time init and update-time bump both derive from the
@@ -723,6 +727,7 @@ mod tests {
             "serial_parity",
             "serial_port",
             "serial_stop_bits",
+            "share_connection",
             "shell_integration",
             "tags",
             "terminal_encoding",
@@ -734,7 +739,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 42);
+        assert_eq!(keys.len(), 43);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -754,6 +759,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 42);
+        assert_eq!(seeded.len(), 43);
     }
 }

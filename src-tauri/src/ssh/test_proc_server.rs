@@ -1,6 +1,8 @@
 #![cfg(unix)]
 
-use crate::port_forward::test_ssh::{serve_one, TestClient};
+use crate::known_hosts::KnownHostsStore;
+use crate::port_forward::test_ssh::{host_key, serve_one, TestClient};
+use crate::ssh::client::SshClient;
 use bytes::Bytes;
 use russh::server::{Auth, ChannelOpenHandle, Msg as ServerMsg, Session};
 use russh::{Channel, ChannelId};
@@ -303,6 +305,21 @@ where
         .unwrap();
     assert!(handle.authenticate_none("test").await.unwrap().success());
     (Arc::new(handle), log)
+}
+
+/// `proc_server`, dialed by the app's own SSH client with the test host key pinned.
+pub async fn proc_server_pinned(opts: ProcOptions) -> Arc<russh::client::Handle<SshClient>> {
+    use russh::keys::ssh_key::HashAlg;
+    let fp = host_key()
+        .public_key()
+        .fingerprint(HashAlg::Sha256)
+        .to_string();
+    proc_server_as(opts, |port| {
+        let known = KnownHostsStore::pinned(&[("127.0.0.1", port, fp.as_str())]);
+        SshClient::new("127.0.0.1".into(), port, Arc::new(known))
+    })
+    .await
+    .0
 }
 
 #[cfg(all(test, unix))]

@@ -52,7 +52,7 @@ export async function joinRemoteSession(j: RemoteSession): Promise<void> {
   useUIStore.getState().setActiveNav("terminal");
   useUIStore.getState().setSidebarOpen(false);
 
-  await useSessionStore.getState().reconnect(j.sessionId, { restore: true });
+  await useSessionStore.getState().reconnect(j.sessionId, { restore: true, joinShared: true });
 }
 
 /** The host says this session no longer exists (attach probe failed): drop the

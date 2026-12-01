@@ -77,6 +77,36 @@ pub(crate) fn channel_error(e: russh::Error) -> String {
     }
 }
 
+/// Paces a poller whose channel opens fail: after each miss it skips twice as many ticks (up to
+/// 15), and it logs once per run of misses rather than every tick.
+#[derive(Default)]
+pub struct OpenBackoff {
+    misses: u32,
+    skip: u32,
+}
+
+impl OpenBackoff {
+    pub fn ready(&mut self) -> bool {
+        if self.skip == 0 {
+            return true;
+        }
+        self.skip -= 1;
+        false
+    }
+
+    pub fn opened(&mut self) {
+        self.misses = 0;
+    }
+
+    pub fn missed(&mut self, what: &str, error: &dyn std::fmt::Display) {
+        if self.misses == 0 {
+            log::warn!("{what}: no channel ({error}), backing off");
+        }
+        self.misses += 1;
+        self.skip = (1 << self.misses.min(4)) - 1;
+    }
+}
+
 /// Open a session channel on `handle` and start `cmd` on it.
 pub async fn open_exec<H: russh::client::Handler>(
     handle: &Handle<H>,
@@ -325,6 +355,32 @@ fn exit_detail(code: Option<i32>, stderr: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failing_poller_backs_off_doubling_and_resumes_on_success() {
+        let mut backoff = OpenBackoff::default();
+        let mut run = |misses: usize| {
+            let mut skipped = Vec::new();
+            for _ in 0..misses {
+                assert!(backoff.ready());
+                backoff.missed("probe", &"refused");
+                let mut n = 0;
+                while !backoff.ready() {
+                    n += 1;
+                }
+                skipped.push(n);
+            }
+            skipped
+        };
+        assert_eq!(run(6), vec![1, 3, 7, 15, 15, 15]);
+        backoff.opened();
+        backoff.missed("probe", &"refused");
+        assert!(
+            !backoff.ready(),
+            "a new run starts over at one skipped tick"
+        );
+        assert!(backoff.ready());
+    }
 
     #[test]
     fn only_exit_zero_is_a_success() {
