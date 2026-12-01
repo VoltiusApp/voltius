@@ -31,7 +31,7 @@ function SshLinkHandlerRow() {
   const [state, setState] = useState<SshHandlerState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const refresh = useCallback(() => {
-    sshHandlerState().then(setState).catch(() => setState({ registered: false, overridden: false, unsupported: null }));
+    sshHandlerState().then((s) => setState(s ?? null)).catch(() => setState({ registered: false, overridden: false, unsupported: null }));
   }, []);
   useEffect(() => {
     if (desktop) refresh();
