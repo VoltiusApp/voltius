@@ -677,7 +677,7 @@ mod tests {
     }
 
     /// Pins the exact set of fields `bump_changed_clocks` tracks when everything
-    /// changes (42 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
+    /// changes (43 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
     /// `shell_integration`, `keepalive_preset`, `persist_session`, `proxy`, `port_knock`;
     /// `pinned` is excluded as device-local).
     /// Since Phase 1, create-time init and update-time bump both derive from the
@@ -739,7 +739,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 42);
+        assert_eq!(keys.len(), 43);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -759,6 +759,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 42);
+        assert_eq!(seeded.len(), 43);
     }
 }
