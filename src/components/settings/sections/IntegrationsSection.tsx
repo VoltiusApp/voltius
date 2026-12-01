@@ -13,6 +13,8 @@ import { contributionsByPlugin, onContributionsChanged } from "@/mcp/contributio
 import { useMcpContributionStore, setPluginExposed } from "@/stores/mcpContributionStore";
 import { getLoadedPlugins } from "@/plugins/runtime";
 import { useCopyText } from "@/hooks/useCopyText";
+import { PasswordManagerSettings } from "@/components/password-managers/PasswordManagerSettings";
+import { isMobileShell } from "@/utils/platform";
 import { useSettingState } from "@/components/settings/registry/useSettingState";
 
 /** The installed plugin's manifest name, falling back to its id: a contribution
@@ -122,6 +124,7 @@ export default function IntegrationsSection() {
 
   return (
     <div className="p-6 space-y-6">
+      {!isMobileShell() && <PasswordManagerSettings />}
       <div>
         <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
           {t("settings.integrations.mcp.title")}

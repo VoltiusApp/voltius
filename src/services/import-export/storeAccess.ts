@@ -134,5 +134,5 @@ export async function importCtxOf(vaultId: string, reload: Reload = reloadAll): 
 export async function importIntoVault(bundle: ExportBundle, vaultId: string, reload?: Reload) {
   const ctx = await importCtxOf(vaultId, reload);
   const { imported, errors } = await runImport(bundle, ctx);
-  return { imported, errors, keyIds: ctx.keyEidMap, connectionIds: ctx.connectionEidMap };
+  return { imported, errors, keyIds: ctx.keyEidMap, connectionIds: ctx.connectionEidMap, identityIds: ctx.identityEidMap };
 }

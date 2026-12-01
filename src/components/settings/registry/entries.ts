@@ -131,6 +131,7 @@ const TOGGLE_ROWS: Record<ToggleId, ToggleRow> = {
   "changelog-popup": { titleKey: "settings.about.whatsNew.title", descKey: "settings.about.whatsNew.desc", platform: "desktop" },
   "plugin-install-review": {},
   "mcp-server": { descKey: "settings.integrations.mcp.sub", platform: "desktop" },
+  "password-manager-changes": { descKey: "settings.integrations.passwordManagers.hint", platform: "desktop" },
 };
 
 function toggleDefs(): SettingDef[] {

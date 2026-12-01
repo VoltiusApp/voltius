@@ -702,6 +702,40 @@
           "count_many": "{{count}} nástroje",
           "count_other": "{{count}} nástrojů"
         }
+      },
+      "passwordManagers": {
+        "title": "Správci hesel",
+        "hint": "Importované záznamy se porovnávají s 1Password a Bitwarden při spuštění a pak každých šest hodin, jen když je CLI odemčené. Bez vaší volby se nic nepřevezme.",
+        "linked": "Propojeno: {{count}}",
+        "lastChecked": "Zkontrolováno {{when}}",
+        "never": "Zatím nezkontrolováno",
+        "checkNow": "Zkontrolovat teď",
+        "unlink": "Zrušit propojení",
+        "noChanges": "V {{manager}} nejsou žádné změny.",
+        "state": {
+          "unlocked": "Odemčeno",
+          "locked": "Zamčeno",
+          "signedOut": "Nepřihlášeno",
+          "missing": "CLI nenalezeno"
+        },
+        "changes": {
+          "title": "Změny ve vašem správci hesel",
+          "toast": "Změněné importované záznamy ve správci hesel: {{count}}",
+          "review": "Zobrazit",
+          "apply": "Použít",
+          "later": "Později",
+          "removed": "Odstraněno z {{manager}}. Zrušit propojení? Kopie ve Voltiusu zůstane.",
+          "conflict": "Změněno i ve Voltiusu",
+          "fields": {
+            "username": "Uživatelské jméno",
+            "password": "Heslo",
+            "totp": "Tajný klíč TOTP",
+            "privateKey": "Soukromý klíč",
+            "publicKey": "Veřejný klíč",
+            "host": "Hostitel",
+            "port": "Port"
+          }
+        }
       }
     },
     "mcp": {
@@ -1678,6 +1712,9 @@
       },
       "mcpServer": {
         "label": "MCP server"
+      },
+      "passwordManagerChanges": {
+        "label": "Hlásit změny ve správcích hesel"
       }
     },
     "shortcuts": {

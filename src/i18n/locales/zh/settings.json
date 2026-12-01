@@ -557,6 +557,40 @@
           "count_one": "{{count}} 个工具",
           "count_other": "{{count}} 个工具"
         }
+      },
+      "passwordManagers": {
+        "title": "密码管理器",
+        "hint": "已导入的条目会在启动时及之后每六小时与 1Password 和 Bitwarden 比对，且仅在 CLI 已解锁时进行。未经你选择不会接受任何更改。",
+        "linked": "已关联：{{count}}",
+        "lastChecked": "检查于 {{when}}",
+        "never": "尚未检查",
+        "checkNow": "立即检查",
+        "unlink": "取消关联",
+        "noChanges": "{{manager}} 中没有更改。",
+        "state": {
+          "unlocked": "已解锁",
+          "locked": "已锁定",
+          "signedOut": "未登录",
+          "missing": "未找到 CLI"
+        },
+        "changes": {
+          "title": "密码管理器中的更改",
+          "toast": "密码管理器中有已导入条目发生更改：{{count}}",
+          "review": "查看",
+          "apply": "应用",
+          "later": "稍后",
+          "removed": "已从 {{manager}} 中删除。要取消关联吗？Voltius 中的副本会保留。",
+          "conflict": "在 Voltius 中也已更改",
+          "fields": {
+            "username": "用户名",
+            "password": "密码",
+            "totp": "TOTP 密钥",
+            "privateKey": "私钥",
+            "publicKey": "公钥",
+            "host": "主机",
+            "port": "端口"
+          }
+        }
       }
     },
     "mcp": {
@@ -1412,7 +1446,10 @@
       "crossDeviceSessions": { "label": "跨设备会话" },
       "changelogPopup": { "label": "更新后显示新内容" },
       "pluginInstallReview": { "label": "安装插件前先审查权限" },
-      "mcpServer": { "label": "MCP 服务器" }
+      "mcpServer": { "label": "MCP 服务器" },
+      "passwordManagerChanges": {
+        "label": "提示密码管理器中的更改"
+      }
     },
     "shortcuts": {
       "searchPlaceholder": "搜索快捷键…",

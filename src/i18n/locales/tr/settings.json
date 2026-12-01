@@ -916,6 +916,40 @@
           "count_one": "{{count}} araç",
           "count_other": "{{count}} araç"
         }
+      },
+      "passwordManagers": {
+        "title": "Parola yöneticileri",
+        "hint": "İçe aktarılan girdiler başlangıçta ve sonra her altı saatte bir 1Password ve Bitwarden ile karşılaştırılır, yalnızca CLI kilidi açıkken. Seçiminiz olmadan hiçbir şey alınmaz.",
+        "linked": "Bağlı: {{count}}",
+        "lastChecked": "Denetlendi: {{when}}",
+        "never": "Henüz denetlenmedi",
+        "checkNow": "Şimdi denetle",
+        "unlink": "Bağlantıyı kaldır",
+        "noChanges": "{{manager}} içinde değişiklik yok.",
+        "state": {
+          "unlocked": "Kilidi açık",
+          "locked": "Kilitli",
+          "signedOut": "Oturum açılmadı",
+          "missing": "CLI bulunamadı"
+        },
+        "changes": {
+          "title": "Parola yöneticinizdeki değişiklikler",
+          "toast": "Parola yöneticinizde değişen içe aktarılmış girdiler: {{count}}",
+          "review": "İncele",
+          "apply": "Uygula",
+          "later": "Sonra",
+          "removed": "{{manager}} içinden kaldırıldı. Bağlantı kaldırılsın mı? Voltius'taki kopya kalır.",
+          "conflict": "Voltius'ta da değişti",
+          "fields": {
+            "username": "Kullanıcı adı",
+            "password": "Parola",
+            "totp": "TOTP gizli anahtarı",
+            "privateKey": "Özel anahtar",
+            "publicKey": "Ortak anahtar",
+            "host": "Ana bilgisayar",
+            "port": "Bağlantı noktası"
+          }
+        }
       }
     },
     "mcp": {
@@ -1281,6 +1315,9 @@
       },
       "mcpServer": {
         "label": "MCP Sunucusu"
+      },
+      "passwordManagerChanges": {
+        "label": "Parola yöneticilerindeki değişiklikleri bildir"
       }
     },
     "shortcuts": {

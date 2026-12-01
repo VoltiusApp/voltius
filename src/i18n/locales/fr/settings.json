@@ -696,6 +696,40 @@
           "count_many": "{{count}} outils",
           "count_other": "{{count}} outils"
         }
+      },
+      "passwordManagers": {
+        "title": "Gestionnaires de mots de passe",
+        "hint": "Les entrées importées sont comparées à 1Password et Bitwarden au démarrage puis toutes les six heures, uniquement quand la CLI est déverrouillée. Rien n'est repris sans votre accord.",
+        "linked": "Liées : {{count}}",
+        "lastChecked": "Vérifié {{when}}",
+        "never": "Pas encore vérifié",
+        "checkNow": "Vérifier maintenant",
+        "unlink": "Délier",
+        "noChanges": "Aucune modification dans {{manager}}.",
+        "state": {
+          "unlocked": "Déverrouillé",
+          "locked": "Verrouillé",
+          "signedOut": "Non connecté",
+          "missing": "CLI introuvable"
+        },
+        "changes": {
+          "title": "Modifications dans votre gestionnaire de mots de passe",
+          "toast": "Entrées importées modifiées dans votre gestionnaire de mots de passe : {{count}}",
+          "review": "Examiner",
+          "apply": "Appliquer",
+          "later": "Plus tard",
+          "removed": "Supprimée de {{manager}}. La délier ? La copie dans Voltius reste.",
+          "conflict": "Modifié aussi dans Voltius",
+          "fields": {
+            "username": "Nom d'utilisateur",
+            "password": "Mot de passe",
+            "totp": "Secret TOTP",
+            "privateKey": "Clé privée",
+            "publicKey": "Clé publique",
+            "host": "Hôte",
+            "port": "Port"
+          }
+        }
       }
     },
     "mcp": {
@@ -1443,6 +1477,9 @@
       },
       "mcpServer": {
         "label": "Serveur MCP"
+      },
+      "passwordManagerChanges": {
+        "label": "Signaler les modifications des gestionnaires de mots de passe"
       }
     },
     "shortcuts": {

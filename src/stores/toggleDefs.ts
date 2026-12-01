@@ -206,6 +206,13 @@ export const TOGGLE_DEFS = {
     keywords: ["mcp", "claude", "agent", "server", "socket", "integration"],
     default: false,
   },
+  "password-manager-changes": {
+    labelKey: "settings.toggleDefs.passwordManagerChanges.label",
+    icon: "lucide:key-square",
+    section: "integrations",
+    keywords: ["password manager", "1password", "bitwarden", "import", "changes", "sync"],
+    default: true,
+  },
 } as const satisfies Record<string, ToggleDef>;
 
 export type ToggleId = keyof typeof TOGGLE_DEFS;

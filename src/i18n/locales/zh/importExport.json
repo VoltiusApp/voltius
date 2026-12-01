@@ -197,6 +197,23 @@
       "export": "导出",
       "importEllipsis": "导入…",
       "exportEllipsis": "导出…"
+    },
+    "passwordManagers": {
+      "chip": "密码管理器",
+      "hint": "Voltius 通过密码管理器自带的 CLI 读取一次条目，并在你的保险库中保存副本，不会保持连接。",
+      "loading": "正在读取条目…",
+      "missing": "未安装 {{cli}}，或它不在 PATH 中。",
+      "signedOut": "请先在终端中登录一次，然后重试：",
+      "lockedOp": "1Password 已锁定。请解锁 1Password 应用（或运行 op signin）后重试。",
+      "masterPassword": "Bitwarden 主密码",
+      "unlock": "解锁",
+      "retry": "重试",
+      "search": "搜索条目",
+      "all": "全部条目",
+      "noEntries": "没有匹配的条目。",
+      "alreadyImported": "已导入",
+      "importSelected": "导入所选（{{count}}）",
+      "imported": "已导入 {{count}} 个对象。{{manager}} 中之后的更改会由 Voltius 提示。"
     }
   }
 }

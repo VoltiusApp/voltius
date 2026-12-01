@@ -230,6 +230,23 @@
       "export": "Exportar",
       "importEllipsis": "Importar…",
       "exportEllipsis": "Exportar…"
+    },
+    "passwordManagers": {
+      "chip": "Gestor de palavras-passe",
+      "hint": "O Voltius lê as entradas uma vez através da CLI do gestor e guarda uma cópia no seu cofre. Nunca fica ligado.",
+      "loading": "A ler entradas…",
+      "missing": "{{cli}} não está instalado ou não está no PATH.",
+      "signedOut": "Inicie sessão uma vez num terminal e tente novamente:",
+      "lockedOp": "O 1Password está bloqueado. Desbloqueie a aplicação 1Password (ou execute op signin) e tente novamente.",
+      "masterPassword": "Palavra-passe mestra do Bitwarden",
+      "unlock": "Desbloquear",
+      "retry": "Tentar novamente",
+      "search": "Procurar entradas",
+      "all": "Todas as entradas",
+      "noEntries": "Nenhuma entrada correspondente.",
+      "alreadyImported": "já importado",
+      "importSelected": "Importar selecionados ({{count}})",
+      "imported": "{{count}} objetos importados. O Voltius avisará sobre alterações posteriores no {{manager}}."
     }
   }
 }

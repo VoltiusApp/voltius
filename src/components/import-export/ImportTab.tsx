@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tunnelTarget } from "@/utils/tunnelRoute";
+import { PasswordManagerImport } from "@/components/password-managers/PasswordManagerImport";
 import { openSystemDialog as openDialog } from "@/services/systemDialog";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -229,6 +230,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
   const writableVaults = useVaultList(true);
   const teams = useTeamStore((s) => s.teams);
   const isMobile = useIsMobile();
+  const [pmMode, setPmMode] = useState(false);
   const touched = useRef(new Set<string>());
   const teamTargets = useMemo(
     () => targetVaultIds.map(resolveVaultIdForSave).filter(isTeamVaultId).map((id) => teams.find((t) => t.id === id)?.name ?? id),
@@ -733,12 +735,12 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("importExport.import.importFrom")}</p>
         <div data-chip-group className="flex flex-wrap gap-1.5">
           {IMPORTERS.map(importer => {
-            const active = selectedSource === importer.key;
+            const active = !pmMode && selectedSource === importer.key;
             return (
               <button
                 key={importer.key}
                 type="button"
-                onClick={() => setSelectedSource(importer.key)}
+                onClick={() => { setPmMode(false); setSelectedSource(importer.key); }}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors${choiceHover(active)}`}
                 style={{
                   background: active ? "color-mix(in srgb, var(--t-accent) 12%, transparent)" : "var(--t-bg-elevated)",
@@ -753,8 +755,23 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
               </button>
             );
           })}
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={() => setPmMode(true)}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors${choiceHover(pmMode)}`}
+              style={{
+                background: pmMode ? "color-mix(in srgb, var(--t-accent) 12%, transparent)" : "var(--t-bg-elevated)",
+                border: `1px solid ${pmMode ? "var(--t-accent)" : "var(--t-border-hover)"}`,
+                color: pmMode ? "var(--t-accent)" : "var(--t-text-primary)",
+              }}
+            >
+              <Icon icon="lucide:key-square" width={14} />
+              {t("importExport.passwordManagers.chip")}
+            </button>
+          )}
         </div>
-        {hintKey && (
+        {hintKey && !pmMode && (
           <p className="text-xs text-(--t-text-dim) flex items-center gap-1.5 mt-0.5">
             <Icon icon="lucide:info" width={11} />
             {t(hintKey)}
@@ -769,6 +786,9 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         </div>
       )}
 
+      {pmMode && <PasswordManagerImport vaultId={resolveVaultIdForSave(targetVaultIds[0])} />}
+
+      {!pmMode && (<>
       {source.autoExtract && !isMobile && !text.trim() && status.type !== "ready" && (
         <div
           className="flex flex-col gap-3 p-4 rounded-xl"
@@ -893,6 +913,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
           />
         </div>
       )}
+      </>)}
     </div>
   );
 }
