@@ -922,6 +922,7 @@
         "title": "Parola yöneticileri",
         "hint": "İçe aktarılan girdiler başlangıçta ve sonra her altı saatte bir, yalnızca CLI kilidi açıkken parola yöneticilerinizle karşılaştırılır. Seçiminiz olmadan hiçbir şey devralınmaz.",
         "linked": "Bağlı: {{count}}",
+        "noLinks": "Bağlı kayıt yok",
         "lastChecked": "Denetlendi: {{when}}",
         "never": "Henüz denetlenmedi",
         "checkNow": "Şimdi denetle",

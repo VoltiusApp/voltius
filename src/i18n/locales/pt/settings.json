@@ -702,6 +702,7 @@
         "title": "Gerenciadores de senhas",
         "hint": "As entradas importadas são comparadas com seus gerenciadores de senhas na inicialização e a cada seis horas, apenas enquanto o CLI estiver desbloqueado. Nada é aplicado sem a sua escolha.",
         "linked": "Vinculadas: {{count}}",
+        "noLinks": "Nenhuma entrada vinculada",
         "lastChecked": "Verificado {{when}}",
         "never": "Ainda não verificado",
         "checkNow": "Verificar agora",

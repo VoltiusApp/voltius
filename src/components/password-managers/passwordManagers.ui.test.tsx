@@ -144,6 +144,7 @@ describe("PasswordManagerSettings", () => {
       ) as HTMLButtonElement;
     await waitFor(() => expect(unlinkIn("bitwarden").disabled).toBe(false));
     expect(unlinkIn("onepassword").disabled).toBe(true);
+    expect(container.querySelector('[data-pm-row="onepassword"]')?.textContent).toContain("settings.integrations.passwordManagers.noLinks");
     fireEvent.click(unlinkIn("bitwarden"));
     expect(h.unlinkManager).not.toHaveBeenCalled();
     fireEvent.click(container.querySelector("[data-pm-unlink-confirm]") as HTMLElement);

@@ -702,6 +702,7 @@
         "title": "Gestionnaires de mots de passe",
         "hint": "Les entrées importées sont comparées à vos gestionnaires de mots de passe au démarrage puis toutes les six heures, uniquement lorsque le CLI est déverrouillé. Rien n'est repris sans votre choix.",
         "linked": "Liées : {{count}}",
+        "noLinks": "Aucune entrée liée",
         "lastChecked": "Vérifié {{when}}",
         "never": "Pas encore vérifié",
         "checkNow": "Vérifier maintenant",

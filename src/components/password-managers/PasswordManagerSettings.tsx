@@ -91,7 +91,7 @@ export function PasswordManagerSettings() {
                   <p className="text-xs text-(--t-text-dim)">
                     {[
                       row.state ? t(k(`state.${row.state}`)) : null,
-                      t(k("linked"), { count: row.linked }),
+                      row.linked === 0 ? t(k("noLinks")) : t(k("linked"), { count: row.linked }),
                       row.lastChecked ? t(k("lastChecked"), { when: new Date(row.lastChecked).toLocaleString() }) : t(k("never")),
                     ].filter(Boolean).join(" · ")}
                   </p>

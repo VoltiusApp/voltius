@@ -702,6 +702,7 @@
         "title": "Gestores de palavras-passe",
         "hint": "As entradas importadas são comparadas com os seus gestores de palavras-passe no arranque e a cada seis horas, apenas enquanto o CLI estiver desbloqueado. Nada é aplicado sem a sua escolha.",
         "linked": "Ligadas: {{count}}",
+        "noLinks": "Nenhuma entrada ligada",
         "lastChecked": "Verificado {{when}}",
         "never": "Ainda não verificado",
         "checkNow": "Verificar agora",
