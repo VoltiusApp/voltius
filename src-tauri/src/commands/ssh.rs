@@ -74,7 +74,9 @@ pub async fn ssh_connect(
     let share_key = shares.then(|| client::share_key(cid, &target, agent_forwarding));
     let shared = match &share_key {
         Some(key) if join_shared != Some(false) => {
-            attempt.run(async { Ok::<_, AppError>(state.shared_link(key).await) }).await?
+            attempt
+                .run(async { Ok::<_, AppError>(state.shared_link(key).await) })
+                .await?
         }
         _ => None,
     };

@@ -517,7 +517,10 @@ mod tests {
         for i in 0..super::SHARED_TABS_MAX {
             mgr.add(format!("t{i}"), tab_on(&handle, Some("k"))).await;
         }
-        assert!(mgr.shared_link("k").await.is_none(), "the connection is full");
+        assert!(
+            mgr.shared_link("k").await.is_none(),
+            "the connection is full"
+        );
 
         mgr.disconnect("t0", None, false, false).await.unwrap();
         assert!(

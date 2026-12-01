@@ -1483,8 +1483,11 @@ pub async fn connect(
     } = target;
     let (host, port, username, legacy_algorithms) =
         (host.as_str(), *port, username.as_str(), *legacy_algorithms);
-    let (password, private_key, passphrase) =
-        (password.as_deref(), private_key.as_deref(), passphrase.as_deref());
+    let (password, private_key, passphrase) = (
+        password.as_deref(),
+        private_key.as_deref(),
+        passphrase.as_deref(),
+    );
     let agent_forwarding = terminal.agent_forwarding;
     let config = Arc::new(client_config(
         keepalive_interval_secs,
@@ -2606,7 +2609,9 @@ mod tests {
         assert!(differs(|t| t.host = "db2.internal".into()));
         assert!(differs(|t| t.passphrase = Some("pp".into())));
         assert!(differs(|t| t.legacy_algorithms = true));
-        assert!(differs(|t| t.route.proxy = Some(crate::proxy::ProxySpec::System)));
+        assert!(differs(
+            |t| t.route.proxy = Some(crate::proxy::ProxySpec::System)
+        ));
         assert_ne!(super::share_key("c2", &dial_target(), false), base);
         assert_ne!(super::share_key("c1", &dial_target(), true), base);
 

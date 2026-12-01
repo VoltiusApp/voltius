@@ -1291,10 +1291,8 @@ mod tests {
 
     #[test]
     fn a_remote_forward_with_no_recorded_hosts_falls_back_to_loopback() {
-        let specs = remote_forward_specs(
-            &[entry_of(TunnelType::Remote, None, None)],
-            &Arc::default(),
-        );
+        let specs =
+            remote_forward_specs(&[entry_of(TunnelType::Remote, None, None)], &Arc::default());
         assert_eq!(specs[0].bind_host, "127.0.0.1");
         assert_eq!(specs[0].target_host, "127.0.0.1");
     }

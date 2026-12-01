@@ -375,7 +375,10 @@ mod tests {
         assert_eq!(run(6), vec![1, 3, 7, 15, 15, 15]);
         backoff.opened();
         backoff.missed("probe", &"refused");
-        assert!(!backoff.ready(), "a new run starts over at one skipped tick");
+        assert!(
+            !backoff.ready(),
+            "a new run starts over at one skipped tick"
+        );
         assert!(backoff.ready());
     }
 
