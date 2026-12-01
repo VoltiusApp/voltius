@@ -7,9 +7,8 @@ import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
 import { applyDecision, type PendingChange } from "@/services/passwordManagers/check";
 import type { PmLink } from "@/services/passwordManagers/links";
+import { PM_NAMES as MANAGER_NAMES } from "@/services/passwordManagers/managers";
 import { usePmChangesStore } from "./usePasswordManagerChecks";
-
-const MANAGER_NAMES = { onepassword: "1Password", bitwarden: "Bitwarden" } as const;
 
 function useObjectName(): (link: PmLink) => string {
   const connections = useConnectionStore((s) => s.connections);

@@ -700,7 +700,7 @@
       },
       "passwordManagers": {
         "title": "Gestionnaires de mots de passe",
-        "hint": "Les entrées importées sont comparées à 1Password et Bitwarden au démarrage puis toutes les six heures, uniquement quand la CLI est déverrouillée. Rien n'est repris sans votre accord.",
+        "hint": "Les entrées importées sont comparées à vos gestionnaires de mots de passe au démarrage puis toutes les six heures, uniquement lorsque le CLI est déverrouillé. Rien n'est repris sans votre choix.",
         "linked": "Liées : {{count}}",
         "lastChecked": "Vérifié {{when}}",
         "never": "Pas encore vérifié",

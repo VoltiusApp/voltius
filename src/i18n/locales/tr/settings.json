@@ -920,7 +920,7 @@
       },
       "passwordManagers": {
         "title": "Parola yöneticileri",
-        "hint": "İçe aktarılan girdiler başlangıçta ve sonra her altı saatte bir 1Password ve Bitwarden ile karşılaştırılır, yalnızca CLI kilidi açıkken. Seçiminiz olmadan hiçbir şey alınmaz.",
+        "hint": "İçe aktarılan girdiler başlangıçta ve sonra her altı saatte bir, yalnızca CLI kilidi açıkken parola yöneticilerinizle karşılaştırılır. Seçiminiz olmadan hiçbir şey devralınmaz.",
         "linked": "Bağlı: {{count}}",
         "lastChecked": "Denetlendi: {{when}}",
         "never": "Henüz denetlenmedi",

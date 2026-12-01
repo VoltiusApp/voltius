@@ -561,7 +561,7 @@
       },
       "passwordManagers": {
         "title": "密码管理器",
-        "hint": "已导入的条目会在启动时及之后每六小时与 1Password 和 Bitwarden 比对，且仅在 CLI 已解锁时进行。未经你选择不会接受任何更改。",
+        "hint": "已导入的条目会在启动时及之后每六小时与你的密码管理器比对，仅在 CLI 已解锁时进行。未经你选择，不会采用任何更改。",
         "linked": "已关联：{{count}}",
         "lastChecked": "检查于 {{when}}",
         "never": "尚未检查",

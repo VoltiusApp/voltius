@@ -267,7 +267,8 @@
       "imported": "Importováno objektů: {{count}}. Voltius ohlásí pozdější změny v {{manager}}.",
       "pickManager": "Vyberte správce hesel, jehož položky se mají načíst.",
       "totpSkipped": "Vynechané TOTP klíče: {{count}}. Voltius umí použít jen klíč v Base32 nebo odkaz otpauth://totp.",
-      "desktopOnly": "Import ze správce hesel vyžaduje desktopovou aplikaci: položky čte přes rozhraní příkazového řádku správce (op nebo bw), které telefony nemají."
+      "desktopOnly": "Import ze správce hesel vyžaduje desktopovou aplikaci: položky čte přes rozhraní příkazového řádku správce (op nebo bw), které telefony nemají.",
+      "lockedPass": "Proton Pass je zamčený nebo nedostupný. Spusťte v terminálu pass-cli session unlock (nebo pass-cli info) a zkuste to znovu."
     }
   }
 }

@@ -216,7 +216,8 @@
       "imported": "已导入 {{count}} 个对象。{{manager}} 中之后的更改会由 Voltius 提示。",
       "pickManager": "选择一个密码管理器以读取其条目。",
       "totpSkipped": "已跳过 {{count}} 个 TOTP 密钥：Voltius 仅支持 Base32 密钥或 otpauth://totp 链接。",
-      "desktopOnly": "从密码管理器导入需要桌面应用：它通过管理器的命令行工具（op 或 bw）读取条目，而手机上没有这些工具。"
+      "desktopOnly": "从密码管理器导入需要桌面应用：它通过管理器的命令行工具（op 或 bw）读取条目，而手机上没有这些工具。",
+      "lockedPass": "Proton Pass 已锁定或无法访问。请在终端中运行 pass-cli session unlock（或 pass-cli info），然后重试。"
     }
   }
 }

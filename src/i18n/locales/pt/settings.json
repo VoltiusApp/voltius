@@ -700,7 +700,7 @@
       },
       "passwordManagers": {
         "title": "Gerenciadores de senhas",
-        "hint": "As entradas importadas são comparadas com o 1Password e o Bitwarden ao iniciar e depois a cada seis horas, só enquanto a CLI estiver desbloqueada. Nada é aplicado sem sua escolha.",
+        "hint": "As entradas importadas são comparadas com seus gerenciadores de senhas na inicialização e a cada seis horas, apenas enquanto o CLI estiver desbloqueado. Nada é aplicado sem a sua escolha.",
         "linked": "Vinculadas: {{count}}",
         "lastChecked": "Verificado {{when}}",
         "never": "Ainda não verificado",

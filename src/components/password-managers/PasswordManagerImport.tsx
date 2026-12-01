@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { formInputClass, formInputStyle } from "@/components/shared/Panel";
-import { pmList, pmRead, pmStatus, pmUnlock, PM_MANAGERS, type PmItem, type PmManager, type PmState } from "@/services/passwordManagers/api";
+import { pmList, pmRead, pmStatus, type PmItem, type PmState } from "@/services/passwordManagers/api";
+import { PM_MANAGERS, PM_NAMES as NAMES, unlocksHere, type PmManager } from "@/services/passwordManagers/managers";
 import { eidOf, isSshCandidate, toBundle, type LinkedKind, type PickedEntry } from "@/services/passwordManagers/mapping";
 import { usableTotp } from "@/services/totpSecret";
 import type { PmLink } from "@/services/passwordManagers/links";
@@ -10,10 +11,10 @@ import { addLinks, loadLinkDoc, newLink } from "@/services/passwordManagers/chec
 import { importIntoVault } from "@/services/import-export/storeAccess";
 import { teamIdOfVault } from "@/services/secretRouting";
 import { SourceChip } from "@/components/import-export/SourceChip";
+import { PasswordManagerUnlock } from "./PasswordManagerUnlock";
 
-const NAMES: Record<PmManager, string> = { onepassword: "1Password", bitwarden: "Bitwarden" };
-const CLI: Record<PmManager, string> = { onepassword: "op", bitwarden: "bw" };
-const SIGN_IN: Record<PmManager, string> = { onepassword: "op signin", bitwarden: "bw login" };
+const CLI: Record<PmManager, string> = { onepassword: "op", bitwarden: "bw", protonpass: "pass-cli" };
+const SIGN_IN: Record<PmManager, string> = { onepassword: "op signin", bitwarden: "bw login", protonpass: "pass-cli login" };
 
 type Phase = { kind: "idle" } | { kind: "loading" } | { kind: "state"; state: PmState } | { kind: "ready" } | { kind: "error"; message: string };
 
@@ -32,7 +33,6 @@ export function PasswordManagerImport({ vaultIds, onImported }: { vaultIds: stri
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
@@ -65,20 +65,6 @@ export function PasswordManagerImport({ vaultIds, onImported }: { vaultIds: stri
       .filter((i) => showAll || isSshCandidate(i))
       .filter((i) => !q || [i.title, i.host, i.username, i.vault].some((v) => v?.toLowerCase().includes(q)));
   }, [items, showAll, query]);
-
-  const unlock = async () => {
-    if (!manager) return;
-    setBusy(true);
-    try {
-      await pmUnlock(manager, password);
-      setPassword("");
-      await load(manager);
-    } catch (e) {
-      setPhase({ kind: "error", message: String(e) });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const importSelected = async () => {
     if (!manager) return;
@@ -158,22 +144,11 @@ export function PasswordManagerImport({ vaultIds, onImported }: { vaultIds: stri
       {phase.kind === "state" && phase.state === "locked" && manager === "onepassword" && (
         <p className="text-sm text-(--t-text-dim)">{t(k("lockedOp"))}</p>
       )}
-      {phase.kind === "state" && phase.state === "locked" && manager === "bitwarden" && (
-        <form className="flex gap-2 items-center" onSubmit={(e) => { e.preventDefault(); void unlock(); }}>
-          <input
-            type="password"
-            aria-label={t(k("masterPassword"))}
-            placeholder={t(k("masterPassword"))}
-            className={formInputClass}
-            style={formInputStyle}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoFocus
-          />
-          <button type="submit" disabled={busy || !password} className="px-3 py-2 text-sm rounded-lg bg-(--t-accent) text-(--t-on-accent) disabled:opacity-50">
-            {t(k("unlock"))}
-          </button>
-        </form>
+      {phase.kind === "state" && phase.state === "locked" && manager === "protonpass" && (
+        <p className="text-sm text-(--t-text-dim)">{t(k("lockedPass"))}</p>
+      )}
+      {phase.kind === "state" && phase.state === "locked" && manager && unlocksHere(manager) && (
+        <PasswordManagerUnlock key={manager} manager={manager} onUnlocked={() => void load(manager)} />
       )}
       {phase.kind === "state" && (
         <button type="button" onClick={() => { if (manager) void load(manager); }} className="self-start text-xs text-(--t-accent) hover:underline">

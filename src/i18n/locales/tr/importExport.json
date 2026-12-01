@@ -231,7 +231,8 @@
       "imported": "{{count}} nesne içe aktarıldı. Voltius, {{manager}} içindeki sonraki değişiklikleri bildirir.",
       "pickManager": "Girdilerini okumak için bir parola yöneticisi seçin.",
       "totpSkipped": "Dışarıda bırakılan TOTP gizli anahtarları: {{count}}. Voltius yalnızca Base32 gizli anahtarı veya otpauth://totp bağlantısı kullanabilir.",
-      "desktopOnly": "Parola yöneticisinden içe aktarma masaüstü uygulamasını gerektirir: girdiler yöneticinin CLI aracıyla (op veya bw) okunur ve telefonlarda bu araç yoktur."
+      "desktopOnly": "Parola yöneticisinden içe aktarma masaüstü uygulamasını gerektirir: girdiler yöneticinin CLI aracıyla (op veya bw) okunur ve telefonlarda bu araç yoktur.",
+      "lockedPass": "Proton Pass kilitli veya erişilemiyor. Bir terminalde pass-cli session unlock (veya pass-cli info) komutunu çalıştırın, sonra tekrar deneyin."
     }
   }
 }

@@ -117,4 +117,18 @@ describe("PasswordManagerSettings", () => {
     fireEvent.click(buttons[1]);
     await waitFor(() => expect(h.checkManager).toHaveBeenCalledWith("bitwarden", false));
   });
+
+  it("unlocks a locked Bitwarden right in its row", async () => {
+    h.loadLinkDoc.mockResolvedValue({ version: 1, links: [] });
+    h.pmStatus.mockImplementation(async (m: string) => ({ state: m === "bitwarden" ? "locked" : "unlocked" }));
+    const { container } = render(<PasswordManagerSettings />);
+    const row = await waitFor(() => {
+      const r = container.querySelector('[data-pm-row="bitwarden"]');
+      expect(r?.textContent).toContain("settings.integrations.passwordManagers.state.locked");
+      return r as HTMLElement;
+    });
+    expect(container.querySelector('[data-pm-row="onepassword"] [data-pm-open]')).toBeNull();
+    fireEvent.click(row.querySelector("[data-pm-open]") as HTMLElement);
+    expect(container.querySelector('[data-pm-unlock="bitwarden"]')).toBeTruthy();
+  });
 });

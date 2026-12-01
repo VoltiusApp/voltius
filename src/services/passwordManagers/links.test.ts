@@ -60,6 +60,12 @@ describe("readLinkDoc", () => {
     expect(doc.links).toHaveLength(1);
     expect(readLinkDoc("garbage")).toEqual({ version: 1, links: [] });
   });
+
+  it("keeps links of every supported manager", () => {
+    const managers = ["onepassword", "bitwarden", "protonpass"] as const;
+    const doc = readLinkDoc({ version: 1, links: managers.map((manager) => ({ ...link(), manager })) });
+    expect(doc.links.map((l) => l.manager)).toEqual([...managers]);
+  });
 });
 
 describe("keyed checksums", () => {

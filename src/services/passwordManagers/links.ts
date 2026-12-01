@@ -3,7 +3,8 @@
 // entry as the manager had it, and the objects as Voltius held them, at the last import
 // or decision. Stored on this device only (pm_links_*), never synced, never a secret.
 
-import type { PmManager, PmSecret } from "./api";
+import type { PmSecret } from "./api";
+import { PM_MANAGERS, type PmManager } from "./managers";
 import type { LinkedKind } from "./mapping";
 
 export interface PmLink {
@@ -32,7 +33,7 @@ export interface FieldChange {
   hereChanged: boolean;
 }
 
-const MANAGERS = new Set(["onepassword", "bitwarden"]);
+const MANAGERS = new Set<string>(PM_MANAGERS);
 const KINDS = new Set(["key", "identity", "connection"]);
 const isRecord = (v: unknown): v is Record<string, string> => !!v && typeof v === "object" && !Array.isArray(v);
 

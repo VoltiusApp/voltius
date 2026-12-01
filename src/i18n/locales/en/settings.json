@@ -694,7 +694,7 @@
       },
       "passwordManagers": {
         "title": "Password managers",
-        "hint": "Imported entries are compared with 1Password and Bitwarden at start and every six hours, only while the CLI is unlocked. Nothing is taken over without your choice.",
+        "hint": "Imported entries are compared with your password managers at start and every six hours, only while the CLI is unlocked. Nothing is taken over without your choice.",
         "linked": "Linked: {{count}}",
         "lastChecked": "Checked {{when}}",
         "never": "Not checked yet",

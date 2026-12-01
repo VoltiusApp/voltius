@@ -706,7 +706,7 @@
       },
       "passwordManagers": {
         "title": "Správci hesel",
-        "hint": "Importované záznamy se porovnávají s 1Password a Bitwarden při spuštění a pak každých šest hodin, jen když je CLI odemčené. Bez vaší volby se nic nepřevezme.",
+        "hint": "Importované záznamy se porovnávají s vašimi správci hesel při spuštění a pak každých šest hodin, jen když je CLI odemčené. Bez vaší volby se nic nepřevezme.",
         "linked": "Propojeno: {{count}}",
         "lastChecked": "Zkontrolováno {{when}}",
         "never": "Zatím nezkontrolováno",
