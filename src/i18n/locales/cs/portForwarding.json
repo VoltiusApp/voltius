@@ -151,6 +151,7 @@
       "backThroughTunnel": "zpět tunelem",
       "summary": {
         "incomplete": "Vyplňte porty a uvidíte, kam provoz povede.",
+        "invalidSocket": "Opravte cestu k socketu a uvidíte, kam provoz povede.",
         "local": "Otevřete <b>{{listener}}</b> na tomto počítači a dostanete se na <b>{{target}}</b> z pohledu SSH serveru.",
         "localShared": "Zařízení v síti otevřou <b>{{listener}}</b> a dostanou se na <b>{{target}}</b> z pohledu SSH serveru.",
         "remote": "SSH server naslouchá na <b>{{listener}}</b> a každé připojení posílá na <b>{{target}}</b> na tomto počítači.",

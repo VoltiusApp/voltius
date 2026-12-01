@@ -142,6 +142,7 @@
       "backThroughTunnel": "de volta através do túnel",
       "summary": {
         "incomplete": "Preencha as portas para ver para onde o tráfego vai.",
+        "invalidSocket": "Corrija o caminho do socket para ver para onde o tráfego vai.",
         "local": "Abra <b>{{listener}}</b> neste computador para alcançar <b>{{target}}</b> como o servidor SSH vê.",
         "localShared": "Dispositivos na rede abrem <b>{{listener}}</b> para alcançar <b>{{target}}</b> como o servidor SSH vê.",
         "remote": "O servidor SSH ouve em <b>{{listener}}</b> e envia cada conexão para <b>{{target}}</b> neste computador.",

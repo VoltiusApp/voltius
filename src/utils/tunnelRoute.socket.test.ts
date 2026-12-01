@@ -15,6 +15,11 @@ describe("Unix socket targets", () => {
     });
   });
 
+  it("an invalid socket path gives no route or command", () => {
+    expect(describeRoute({ ...input, remoteHost: `/${"a".repeat(107)}` }, where)).toBeNull();
+    expect(describeRoute({ ...input, remoteHost: "/tmp/a\tb" }, where)).toBeNull();
+  });
+
   it("a host still needs its port", () => {
     expect(describeRoute({ ...input, remoteHost: "db" }, where)).toBeNull();
     expect(describeRoute({ ...input, remoteHost: "db", remotePort: "5432" }, where)?.target).toBe("db:5432");

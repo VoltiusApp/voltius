@@ -116,7 +116,7 @@ export function EndpointFields({ host, onHost, port, onPort, allowSocket = false
   );
 }
 
-export function RouteSummary({ summary }: { summary: Summary | null }) {
+export function RouteSummary({ summary, fallback }: { summary: Summary | null; fallback?: string }) {
   const { t } = useTranslation();
   const { copied, flash } = useCopiedFlash(1200);
   const strong = <span className="font-mono text-(--t-text-primary)" />;
@@ -131,7 +131,7 @@ export function RouteSummary({ summary }: { summary: Summary | null }) {
             components={{ b: strong }}
             shouldUnescape
           />
-        ) : t("portForwarding.ruleForm.summary.incomplete")}
+        ) : fallback ?? t("portForwarding.ruleForm.summary.incomplete")}
       </p>
       {summary && (
         <div className="mt-2 flex items-start gap-2 rounded-md bg-(--t-bg-base) px-2 py-1.5">

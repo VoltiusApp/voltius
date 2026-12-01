@@ -95,6 +95,7 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
   }, [rule?.id]);
 
   const socket = isSocketTarget(tunnelType, remoteHost);
+  const socketProblem = socket ? unixSocketPathProblem(remoteHost.trim()) : null;
 
   const buildSaveData = useCallback((): PortForwardingRuleFormData => {
     const lp = parseInt(localPort, 10);
@@ -118,9 +119,9 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
   const canSave = useCallback(() => {
     const lp = parseInt(localPort, 10);
     const rp = parseInt(remotePort, 10);
-    if (socket && unixSocketPathProblem(remoteHost.trim())) return false;
+    if (socketProblem) return false;
     return !!name.trim() && !isNaN(lp) && rp !== 0 && (tunnelType === "dynamic" || socket || !isNaN(rp));
-  }, [localPort, name, remoteHost, remotePort, socket, tunnelType]);
+  }, [localPort, name, remotePort, socket, socketProblem, tunnelType]);
 
   const { schedule, markDirty: markAutosaveDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => onSave(buildSaveData()) ?? undefined,
@@ -292,7 +293,7 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
             </>
           )}
 
-          <RouteSummary summary={routeSummary} />
+          <RouteSummary summary={routeSummary} fallback={socketProblem ? t("portForwarding.ruleForm.summary.invalidSocket") : undefined} />
         </FormSection>
         </ReadOnlyFields>
         {rule && <PermissionsSection objectId={rule.id} vaultId={rule.vault_id} type="port_forwarding_rule" />}

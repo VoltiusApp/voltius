@@ -135,6 +135,7 @@
       "backThroughTunnel": "经隧道返回",
       "summary": {
         "incomplete": "填写端口后即可查看流量去向。",
+        "invalidSocket": "修正套接字路径后即可查看流量去向。",
         "local": "在本机打开 <b>{{listener}}</b>，即可访问 SSH 服务器所见的 <b>{{target}}</b>。",
         "localShared": "网络中的设备打开 <b>{{listener}}</b>，即可访问 SSH 服务器所见的 <b>{{target}}</b>。",
         "remote": "SSH 服务器监听 <b>{{listener}}</b>，并将每个连接转发到本机的 <b>{{target}}</b>。",
