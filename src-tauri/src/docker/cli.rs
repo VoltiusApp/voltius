@@ -4,6 +4,11 @@
 //! `docker ps/images/volume ls/network ls` commands and get back the same JSON
 //! row shapes. Only the *transport* differs; the parsing lives here once so the
 //! two backends can't drift.
+//!
+//! Podman takes the same commands but renders `{{json .}}` from its own structs:
+//! `Id` instead of `ID`, `Names` and `Ports` as arrays, image `Size` as a number,
+//! lowercase `repository`/`tag` and network `id`/`name`/`driver`. The row types
+//! read both shapes.
 
 use super::types::{DockerContainer, DockerImage, DockerNetwork, DockerVolume, PortMapping};
 use serde::Deserialize;
@@ -11,12 +16,89 @@ use serde::Deserialize;
 /// The `--format` template that yields one JSON object per row.
 pub const JSON_LINE_FORMAT: &str = "{{json .}}";
 
+/// Docker writes a comma-separated string, Podman a list.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum TextOrList {
+    Text(String),
+    List(Vec<String>),
+}
+
+impl Default for TextOrList {
+    fn default() -> Self {
+        Self::Text(String::new())
+    }
+}
+
+impl TextOrList {
+    fn items(self) -> Vec<String> {
+        match self {
+            Self::Text(text) => text
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect(),
+            Self::List(list) => list,
+        }
+    }
+}
+
+/// One of Podman's port bindings in `ps --format json`.
+#[derive(Deserialize)]
+struct PodmanPort {
+    #[serde(default)]
+    host_port: Option<u16>,
+    container_port: u16,
+    #[serde(default)]
+    range: Option<u16>,
+    #[serde(default)]
+    protocol: String,
+}
+
+/// Docker's `0.0.0.0:8080->80/tcp, …` text, or Podman's binding objects.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CliPorts {
+    Text(String),
+    Podman(Vec<PodmanPort>),
+}
+
+impl Default for CliPorts {
+    fn default() -> Self {
+        Self::Text(String::new())
+    }
+}
+
+impl CliPorts {
+    fn mappings(self) -> Vec<PortMapping> {
+        match self {
+            Self::Text(text) => parse_ports(&text),
+            Self::Podman(ports) => ports
+                .into_iter()
+                .flat_map(|p| {
+                    let protocol = if p.protocol.is_empty() {
+                        "tcp".to_string()
+                    } else {
+                        p.protocol
+                    };
+                    (0..p.range.unwrap_or(1).max(1)).map(move |i| PortMapping {
+                        host_ip: None,
+                        host_port: p.host_port.filter(|&h| h != 0).map(|h| h.saturating_add(i)),
+                        container_port: p.container_port.saturating_add(i),
+                        protocol: protocol.clone(),
+                    })
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 pub struct CliContainer {
-    #[serde(rename = "ID", default)]
+    #[serde(rename = "ID", alias = "Id", default)]
     id: String,
     #[serde(rename = "Names", default)]
-    names: String,
+    names: TextOrList,
     #[serde(rename = "Image", default)]
     image: String,
     #[serde(rename = "Status", default)]
@@ -24,37 +106,53 @@ pub struct CliContainer {
     #[serde(rename = "State", default)]
     state: String,
     #[serde(rename = "Ports", default)]
-    ports: String,
+    ports: CliPorts,
 }
 
 impl CliContainer {
     pub fn into_domain(self) -> DockerContainer {
+        // Podman may leave Status empty where Docker writes "Up 2 minutes".
+        let status = if self.status.is_empty() {
+            self.state.clone()
+        } else {
+            self.status
+        };
         DockerContainer {
             id: self.id,
-            names: self
-                .names
-                .split(',')
-                .map(|s| s.trim().to_string())
-                .collect(),
+            names: self.names.items(),
             image: self.image,
-            status: self.status,
+            status,
             state: self.state,
-            ports: parse_ports(&self.ports),
+            ports: self.ports.mappings(),
             created: 0,
         }
     }
 }
 
+/// Docker writes `142MB`, Podman a byte count.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CliSize {
+    Text(String),
+    Bytes(i64),
+}
+
+impl Default for CliSize {
+    fn default() -> Self {
+        Self::Bytes(0)
+    }
+}
+
 #[derive(Deserialize)]
 pub struct CliImage {
-    #[serde(rename = "ID", default)]
+    #[serde(rename = "ID", alias = "Id", default)]
     id: String,
-    #[serde(rename = "Repository", default)]
+    #[serde(rename = "Repository", alias = "repository", default)]
     repository: String,
-    #[serde(rename = "Tag", default)]
+    #[serde(rename = "Tag", alias = "tag", default)]
     tag: String,
     #[serde(rename = "Size", default)]
-    size: String,
+    size: CliSize,
 }
 
 impl CliImage {
@@ -67,7 +165,10 @@ impl CliImage {
         DockerImage {
             id: self.id,
             repo_tags: vec![repo_tag],
-            size: parse_size(&self.size),
+            size: match self.size {
+                CliSize::Text(text) => parse_size(&text),
+                CliSize::Bytes(bytes) => bytes,
+            },
             created: 0,
         }
     }
@@ -92,11 +193,11 @@ impl CliVolume {
 
 #[derive(Deserialize)]
 pub struct CliNetwork {
-    #[serde(rename = "ID", default)]
+    #[serde(rename = "ID", alias = "id", default)]
     id: String,
-    #[serde(rename = "Name", default)]
+    #[serde(rename = "Name", alias = "name", default)]
     name: String,
-    #[serde(rename = "Driver", default)]
+    #[serde(rename = "Driver", alias = "driver", default)]
     driver: String,
 }
 
@@ -169,6 +270,59 @@ pub fn parse_size(s: &str) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Shapes from Podman's own types: ListContainer (pkg/domain/entities/types),
+    // imageReporter/ImageSummary (cmd/podman/images), libnetwork Network.
+    #[test]
+    fn podman_rows_read_like_docker_rows() {
+        let c: CliContainer = serde_json::from_str(
+            r#"{"Id":"0123abc","Names":["web"],"Image":"docker.io/library/nginx:latest","State":"running","Status":"Up 2 minutes","Ports":[{"host_ip":"","container_port":80,"host_port":8080,"range":2,"protocol":"tcp"},{"container_port":53,"protocol":"udp"}]}"#,
+        )
+        .unwrap();
+        let c = c.into_domain();
+        assert_eq!(c.id, "0123abc");
+        assert_eq!(c.names, ["web"]);
+        assert_eq!(c.status, "Up 2 minutes");
+        let ports: Vec<_> = c
+            .ports
+            .iter()
+            .map(|p| (p.host_port, p.container_port, p.protocol.as_str()))
+            .collect();
+        assert_eq!(
+            ports,
+            [
+                (Some(8080), 80, "tcp"),
+                (Some(8081), 81, "tcp"),
+                (None, 53, "udp")
+            ]
+        );
+
+        let i: CliImage = serde_json::from_str(
+            r#"{"Id":"f9c14fe76d50","RepoTags":["docker.io/library/nginx:latest"],"Size":191000000,"repository":"docker.io/library/nginx","tag":"latest"}"#,
+        )
+        .unwrap();
+        let i = i.into_domain();
+        assert_eq!(i.id, "f9c14fe76d50");
+        assert_eq!(i.repo_tags, ["docker.io/library/nginx:latest"]);
+        assert_eq!(i.size, 191_000_000);
+
+        let n: CliNetwork =
+            serde_json::from_str(r#"{"name":"podman","id":"2f259bab93aa","driver":"bridge"}"#)
+                .unwrap();
+        let n = n.into_domain();
+        assert_eq!(
+            (n.id.as_str(), n.name.as_str(), n.driver.as_str()),
+            ("2f259bab93aa", "podman", "bridge")
+        );
+    }
+
+    #[test]
+    fn a_podman_container_without_status_shows_its_state() {
+        let c: CliContainer =
+            serde_json::from_str(r#"{"Id":"a","Names":["x"],"State":"exited","Status":""}"#)
+                .unwrap();
+        assert_eq!(c.into_domain().status, "exited");
+    }
 
     // `host_ip` is always `None` — the local backend's long-standing behavior,
     // which the remote backend now adopts too.

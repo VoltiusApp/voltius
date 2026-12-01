@@ -2,10 +2,12 @@
 //! (`ps --format`, `exec -it`, `logs --follow`, `compose`), so on a host without
 //! `docker` but with `podman`, every docker command line runs under a small
 //! POSIX `sh` shim that makes `docker` call `podman`. A host with Docker runs as
-//! before, and a host with neither still reports "docker: command not found",
-//! which the Docker panel recognises.
+//! before; on a host with neither, the command exits 127 with "docker: command not
+//! found" on stderr, as it did before the shim.
 
-use crate::ssh::exec::shell_quote;
+use crate::ssh::exec::{run_in, shell_quote, stdout_within};
+use crate::ssh::session::Machine;
+use std::time::Duration;
 
 const SHIM: &str = "if ! command -v docker >/dev/null 2>&1; then \
     if command -v podman >/dev/null 2>&1; then docker() { podman \"$@\"; }; \
@@ -17,9 +19,53 @@ pub fn with_engine(cmd: &str) -> String {
     format!("sh -c {}", shell_quote(&format!("{SHIM}{cmd}")))
 }
 
+/// A prefix that runs `docker <args> <whatever follows>` with the engine shim:
+/// the words appended after it reach docker as its further arguments.
+pub fn engine_prefix(args: &str) -> String {
+    format!(
+        "sh -c {} sh {args}",
+        shell_quote(&format!("{SHIM}docker \"$@\""))
+    )
+}
+
+/// Runs `cmd` on `host` with the engine shim. It is already an `sh -c` line, so it
+/// goes behind the host's prefix (an LXC's `pct exec`) as is, quoted only once,
+/// which login shells such as fish read the same as sh.
+pub async fn engine_stdout(host: &Machine, cmd: &str, limit: Duration) -> Result<String, String> {
+    stdout_within(
+        &host.handle,
+        &run_in(host.inside.as_deref(), &with_engine(cmd)),
+        limit,
+    )
+    .await
+}
+
+/// The same line `engine_stdout` runs, for a channel the caller opens itself.
+pub fn engine_line(host: &Machine, cmd: &str) -> String {
+    run_in(host.inside.as_deref(), &with_engine(cmd))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn behind_an_lxc_prefix_the_line_is_quoted_once() {
+        let line = run_in(
+            Some("pct exec 101 --"),
+            &with_engine("docker ps --format '{{json .}}'"),
+        );
+        assert!(line.starts_with("pct exec 101 -- sh -c '"), "{line}");
+        // One level of quoting: no backslash ever sits inside a quoted span.
+        assert!(!line.contains("\\'\\'"), "{line}");
+    }
+
+    #[test]
+    fn the_prefix_passes_the_words_after_it_to_docker() {
+        let prefix = engine_prefix("exec -i 'web'");
+        assert!(prefix.starts_with("sh -c '"), "{prefix}");
+        assert!(prefix.ends_with(" sh exec -i 'web'"), "{prefix}");
+    }
 
     #[test]
     fn wraps_the_command_in_one_sh_argument() {
@@ -60,6 +106,20 @@ mod tests {
             String::from_utf8_lossy(&out.stdout).trim().to_string(),
             String::from_utf8_lossy(&out.stderr).trim().to_string(),
         )
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_exec_prefix_reaches_the_engine_with_the_command_after_it() {
+        let line = format!("{} cat /etc/hostname", engine_prefix("exec -i 'web'"));
+        assert_eq!(
+            run_with(&["podman"], &line).1,
+            "podman exec -i web cat /etc/hostname"
+        );
+        assert_eq!(
+            run_with(&["docker"], &line).1,
+            "docker exec -i web cat /etc/hostname"
+        );
     }
 
     #[cfg(unix)]

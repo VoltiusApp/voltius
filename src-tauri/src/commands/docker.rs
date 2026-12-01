@@ -215,7 +215,8 @@ pub async fn docker_sftp_open(
         cid = container_id,
     );
 
-    let report = host.stdout(&probe, Duration::from_secs(15)).await?;
+    let report =
+        crate::docker::engine::engine_stdout(&host, &probe, Duration::from_secs(15)).await?;
     let nsenter_ok = report.lines().any(|l| l.trim() == "NSENTER=ok");
     let sftp_path = report
         .lines()
@@ -237,8 +238,11 @@ pub async fn docker_sftp_open(
     // Shell commands (tar, hashes, chmod) enter the container the same way.
     let inside = if nsenter_ok {
         format!(
-            "nsenter --target \"$(docker inspect --format '{{{{.State.Pid}}}}' {cid} 2>/dev/null)\" --mount --",
-            cid = shell_quote(&container_id),
+            "nsenter --target \"$({inspect} 2>/dev/null)\" --mount --",
+            inspect = crate::docker::engine::engine_prefix(&format!(
+                "inspect --format '{{{{.State.Pid}}}}' {}",
+                shell_quote(&container_id)
+            )),
         )
     } else {
         docker_exec(&container_id)

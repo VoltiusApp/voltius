@@ -6,7 +6,7 @@ use super::cli::{self, CliContainer, CliImage, CliNetwork, CliVolume};
 use super::log_stream::{emit_error, emit_line, log_event};
 use super::recreate::{build_network_connects, build_run_args, build_run_command, parse_inspect};
 use super::types::*;
-use crate::docker::engine::with_engine;
+use crate::docker::engine::{engine_line, engine_stdout};
 use crate::ssh::exec::{open_exec, shell_quote};
 use crate::ssh::session::Machine;
 
@@ -22,7 +22,7 @@ async fn exec_command(host: &Machine, cmd: &str) -> Result<String, String> {
 /// Every docker command line goes through here (and `stream_ssh_logs`), so Podman
 /// can stand in for a missing Docker.
 async fn run(host: &Machine, cmd: &str, limit: Duration) -> Result<String, String> {
-    host.stdout(&with_engine(cmd), limit).await
+    engine_stdout(host, cmd, limit).await
 }
 
 fn build_stack_logs_cmd(stack_name: &str, tail: u32) -> String {
@@ -394,7 +394,11 @@ async fn image_id(host: &Machine, image: &str) -> Option<String> {
     .await
     .ok()
     .map(|s| s.trim().to_string())
-    .filter(|s| !s.is_empty() && s.starts_with("sha256:"))
+    // Docker writes `sha256:<hex>`, Podman the bare hex.
+    .filter(|s| {
+        let hex = s.strip_prefix("sha256:").unwrap_or(s);
+        hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit())
+    })
 }
 
 /// Pull `image` and, when `recreate` is set and the pull fetched a new image,
@@ -476,7 +480,7 @@ fn parse_prune_output(out: &str) -> String {
 async fn stream_ssh_logs(app: AppHandle, stream_id: String, host: Machine, cmd: String) {
     let event = log_event(&stream_id);
 
-    let mut stream = match open_exec(&host.handle, &host.wrap(&with_engine(&cmd))).await {
+    let mut stream = match open_exec(&host.handle, &engine_line(&host, &cmd)).await {
         Ok(c) => c.into_stream(),
         Err(e) => return emit_error(&app, &event, e),
     };
