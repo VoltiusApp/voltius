@@ -1,5 +1,5 @@
 use crate::error::{AppError, ErrorCode};
-use crate::host_authorities;
+use crate::host_authorities::{self, verify_host_certificate};
 use crate::knock::{self, KnockError, KnockSpec};
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
 use crate::port_forward::{RemoteRoute, RemoteRouteMap};
@@ -203,38 +203,37 @@ impl client::Handler for SshClient {
             return Err(HopError::Coded(super::netbird::pin_mismatch(&fp)));
         }
 
+        let authorities = self
+            .known_hosts
+            .authorities_for(&self.host, self.port)
+            .await;
         if let Some(cert) = certificate {
             let signer = host_authorities::signer_of(cert);
-            if self
-                .known_hosts
-                .authorities_for(&self.host, self.port)
-                .await
-                .contains(&signer)
-            {
-                let authority: Fingerprint = signer
-                    .parse()
-                    .map_err(|_| HopError::HostKey("Invalid authority fingerprint.".into()))?;
-                return host_authorities::verify_host_certificate(
-                    cert,
-                    &self.host,
-                    host_authorities::now_unix(),
-                    &authority,
-                )
-                .map(|()| true)
-                .map_err(|reason| {
-                    HopError::HostKey(format!(
-                        "The host certificate of {}:{} {reason}. It was signed by the trusted \
-                         authority {signer}, so the connection was refused.",
-                        self.host, self.port
-                    ))
-                });
+            if authorities.contains(&signer) {
+                let now = host_authorities::now_unix();
+                return match verify_host_certificate(cert, &self.host, now, &signer) {
+                    Ok(()) => Ok(true),
+                    Err(problem) => {
+                        let refusal = problem.refusal(&self.host, self.port, &signer);
+                        Err(HopError::Coded(refusal))
+                    }
+                };
             }
-            // Signed by an authority not trusted here: judge the key inside it, as OpenSSH does.
             log::info!(
                 "host certificate for {}:{} signed by untrusted {signer}; checking its key",
                 self.host,
                 self.port
             );
+        }
+        if !authorities.is_empty() {
+            let status = self
+                .known_hosts
+                .check(&self.host, self.port, &fp.to_string())
+                .await;
+            if matches!(status, crate::known_hosts::HostKeyStatus::Unknown) {
+                let required = host_authorities::certificate_required(&self.host, self.port);
+                return Err(HopError::Coded(required));
+            }
         }
 
         let known_before = self
@@ -1094,11 +1093,24 @@ pub(crate) async fn connect_first_hop_plain(
     port: u16,
     max_attempts: u32,
 ) -> Result<(client::Handle<SshClient>, Option<String>, CheckLink), HopError> {
-    let config = hop_config(config, known_hosts, host, port).await;
-    connect_first_hop_retrying(&config, route, host, port, max_attempts, || {
+    connect_first_hop_certified(config, route, known_hosts, host, port, max_attempts, || {
         SshClient::linked(host.into(), port, Arc::clone(known_hosts))
     })
     .await
+}
+
+/// Every first hop dials through here, so none skips the certificates an authority asks for.
+pub(crate) async fn connect_first_hop_certified<T>(
+    config: &Arc<client::Config>,
+    route: &HopRoute,
+    known_hosts: &Arc<KnownHostsStore>,
+    host: &str,
+    port: u16,
+    max_attempts: u32,
+    make: impl FnMut() -> (SshClient, T),
+) -> Result<(client::Handle<SshClient>, Option<String>, T), HopError> {
+    let config = hop_config(config, known_hosts, host, port).await;
+    connect_first_hop_retrying(&config, route, host, port, max_attempts, make).await
 }
 
 /// The handshake config for one hop: it asks for a host certificate when an
@@ -1115,13 +1127,17 @@ pub(crate) async fn hop_config(
     Arc::new(with_host_certificates(config))
 }
 
-/// Host-key algorithms whose certificate variant this client verifies.
-fn certifiable(algorithm: &russh::keys::ssh_key::Algorithm) -> bool {
-    use russh::keys::ssh_key::Algorithm;
+/// Key types whose signatures this client verifies.
+pub(crate) fn verifiable_key_type(algorithm: &russh::keys::Algorithm) -> bool {
+    use russh::keys::Algorithm;
     matches!(
         algorithm,
-        Algorithm::Ed25519 | Algorithm::Ecdsa { .. } | Algorithm::Rsa { hash: Some(_) }
+        Algorithm::Ed25519 | Algorithm::Ecdsa { .. } | Algorithm::Rsa { .. }
     )
+}
+
+fn certifiable(algorithm: &russh::keys::Algorithm) -> bool {
+    verifiable_key_type(algorithm) && host_authorities::signature_accepted(algorithm)
 }
 
 /// `config` asking for host certificates ahead of plain keys.
@@ -1378,10 +1394,10 @@ pub async fn connect(
         jump_handles.clear();
         let (mut final_handle, (final_routes, final_sshid, final_link, final_news)) =
             if jump_hosts.is_empty() {
-                let hop = hop_config(&config, &known_hosts, host, port).await;
-                let (h, via, slots) = connect_first_hop_retrying(
-                    &hop,
+                let (h, via, slots) = connect_first_hop_certified(
+                    &config,
                     &route,
+                    &known_hosts,
                     host,
                     port,
                     CONNECT_MAX_ATTEMPTS,
@@ -1777,16 +1793,6 @@ pub async fn connect(
 
 const HOST_KEYS_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// Key types this client verifies a proof for; one DSA or sk-* key would fail the whole proof.
-fn provable(key: &russh::keys::PublicKey) -> bool {
-    matches!(
-        key.algorithm(),
-        russh::keys::Algorithm::Ed25519
-            | russh::keys::Algorithm::Ecdsa { .. }
-            | russh::keys::Algorithm::Rsa { .. }
-    )
-}
-
 /// OpenSSH's UpdateHostKeys, only over a session whose key was trusted before this connect.
 async fn update_host_keys<H: client::Handler>(
     handle: Arc<client::Handle<H>>,
@@ -1817,7 +1823,7 @@ async fn update_host_keys<H: client::Handler>(
     let new_keys: Vec<(russh::keys::PublicKey, String)> = keys
         .into_iter()
         .zip(announced.iter().cloned())
-        .filter(|(k, fp)| provable(k) && unknown.contains(fp))
+        .filter(|(k, fp)| verifiable_key_type(&k.algorithm()) && unknown.contains(fp))
         .take(crate::known_hosts::MAX_LIVE_HOST_KEYS)
         .collect();
     if !new_keys.is_empty() {
@@ -1878,9 +1884,8 @@ pub async fn connect_authenticated(
         client::Config::default().keepalive_max,
         legacy_algorithms,
     ));
-    let config = hop_config(&config, &known_hosts, host, port).await;
     let (mut handle, _via, (sshid, link)) =
-        connect_first_hop_retrying(&config, route, host, port, 1, || {
+        connect_first_hop_certified(&config, route, &known_hosts, host, port, 1, || {
             let c = SshClient::new(host.into(), port, Arc::clone(&known_hosts));
             let slots = (Arc::clone(&c.remote_sshid), c.check_link());
             (c, slots)
@@ -2256,6 +2261,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_terminal_first_hop_accepts_a_trusted_host_certificate_without_learning() {
+        use crate::host_authorities::handshake_tests::{ca, certified_server, host_cert, trusting};
+        use crate::known_hosts::{answering, ConflictAction};
+        let ca = ca(9);
+        let store = trusting(&ca);
+        let port = certified_server(vec![host_cert(&ca, "127.0.0.1")]).await;
+        let seen: Arc<std::sync::Mutex<Vec<_>>> = Arc::default();
+        let make = || {
+            let client = SshClient {
+                conflict_prompt: Some(answering(|| ConflictAction::Abort, Arc::clone(&seen))),
+                ..SshClient::new("127.0.0.1".into(), port, Arc::clone(&store))
+            };
+            let news = client.host_key_news();
+            (client, news)
+        };
+        let config = Arc::new(client_config(0, 3, false));
+        let route = HopRoute::default();
+        let (_handle, _, news) =
+            super::connect_first_hop_certified(&config, &route, &store, "127.0.0.1", port, 1, make)
+                .await
+                .unwrap();
+        assert!(store.list().await.is_empty());
+        assert!(news.known_session.get().is_none());
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
     async fn only_a_key_trusted_before_this_connect_marks_a_known_session() {
         use crate::port_forward::test_ssh::{host_key, spawn_server, Behavior};
         let fp = host_key()
@@ -2281,12 +2313,12 @@ mod tests {
 
     #[test]
     fn only_key_types_this_client_can_verify_are_asked_for() {
-        assert!(super::provable(&ed25519_public(1)));
+        assert!(super::verifiable_key_type(&ed25519_public(1).algorithm()));
         let dsa = russh::keys::PublicKey::from_openssh(
             "ssh-dss AAAAB3NzaC1kc3MAAACBAP1/U4EddRIpUt9KnC7s5Of2EbdSPO9EAMMeP4C2USZpRV1AIlH7WT2NWPq/xfW6MPbLm1Vs14E7gB00b/JmYLdrmVClpJ+f6AR7ECLCT7up1/63xhv4O1fnxqimFQ8E+4P208UewwI1VBNaFpEy9nXzrith1yrv8iIDGZ3RSAHHAAAAFQCXYFCPFSMLzLKSuYKi64QL8Fgc9QAAAIEA9+GghdabPd7LvKtcNrhXuXmUr7v6OuqC+VdMCz0HgmdRWVeOutRZT+ZxBxCBgLRJFnEj6EwoFhO3zwkyjMim4TwWeotUfI0o4KOuHiuzpnWRbqN/C/ohNWLx+2J6ASQ7zKTxvqhRkImog9/hWuWfBpKLZl6Ae1UlZAFMO/7PSSoAAACAU7dvW9Q1rf2T3h3gOeJXVJ1+i3nVF2B9wFMfV33PPRo+29wN4D6TXNCqq19xGXJQxuMdYJ2Qkqvoi9qN5tg/1o+Zk8lzZT9sp+tJSiaRPtjZnmDoM6VZsiSI82s+v6/2C2jKrK2TEEhZsVFzrmnqjtg8CxJOg7qbWr/8f0qMOJ8= t",
         )
         .unwrap();
-        assert!(!super::provable(&dsa));
+        assert!(!super::verifiable_key_type(&dsa.algorithm()));
     }
 
     #[test]

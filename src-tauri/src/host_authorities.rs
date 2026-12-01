@@ -3,6 +3,8 @@
 //! hosts are.
 
 use crate::commands::openssh::wildcard;
+use crate::error::{AppError, ErrorCode};
+use crate::ssh::client::verifiable_key_type;
 use chrono::Utc;
 use russh::keys::ssh_key::certificate::CertType;
 use russh::keys::ssh_key::{Algorithm, Certificate, Fingerprint, HashAlg, PublicKey};
@@ -29,33 +31,39 @@ pub struct HostAuthority {
 
 const MAX_PATTERNS_LEN: usize = 1024;
 
+fn pattern_invalid(pattern: &str) -> AppError {
+    AppError::coded(
+        ErrorCode::HostPatternInvalid,
+        format!("Host pattern \"{pattern}\" can't be used: it is empty or contains a space."),
+    )
+    .with_param("pattern", pattern)
+}
+
 /// The patterns normalized (trimmed, lowercased, empty items dropped), or why they can't be used.
-pub fn check_patterns(patterns: &str) -> Result<String, String> {
+pub fn check_patterns(patterns: &str) -> Result<String, AppError> {
     let items: Vec<String> = patterns
         .split(',')
         .map(|p| p.trim().to_ascii_lowercase())
         .filter(|p| !p.is_empty())
         .collect();
-    if items.is_empty() {
-        return Err("Enter at least one host pattern.".into());
-    }
-    if let Some(bad) = items
-        .iter()
-        .find(|p| p.chars().any(|c| c.is_whitespace() || c.is_control()))
-    {
-        return Err(format!(
-            "Host pattern \"{bad}\" contains a space or control character."
+    if items.iter().all(|p| p.starts_with('!')) {
+        return Err(AppError::coded(
+            ErrorCode::HostPatternsMissing,
+            "Enter at least one host pattern the authority vouches for, not only exclusions.",
         ));
     }
-    if items.iter().all(|p| p.starts_with('!')) {
-        return Err("Add a pattern the authority vouches for, not only exclusions.".into());
-    }
-    if let Some(bad) = items.iter().find(|p| p.trim_start_matches('!').is_empty()) {
-        return Err(format!("Host pattern \"{bad}\" is empty."));
+    if let Some(bad) = items.iter().find(|p| {
+        p.trim_start_matches('!').is_empty()
+            || p.chars().any(|c| c.is_whitespace() || c.is_control())
+    }) {
+        return Err(pattern_invalid(bad));
     }
     let joined = items.join(",");
     if joined.len() > MAX_PATTERNS_LEN {
-        return Err("The host patterns are too long.".into());
+        return Err(AppError::coded(
+            ErrorCode::HostPatternsTooLong,
+            "The host patterns are too long.",
+        ));
     }
     Ok(joined)
 }
@@ -81,26 +89,34 @@ pub fn applies_to(authority: &HostAuthority, host: &str, port: u16) -> bool {
 }
 
 /// A CA key from OpenSSH text: (key without comment, SHA-256 fingerprint, comment).
-pub fn parse_authority_key(text: &str) -> Result<(String, String, String), String> {
-    let key = PublicKey::from_openssh(text.trim())
-        .map_err(|_| "This is not an SSH public key in OpenSSH format.".to_string())?;
-    match key.algorithm() {
-        Algorithm::Ed25519 | Algorithm::Ecdsa { .. } | Algorithm::Rsa { .. } => {}
-        other => {
-            return Err(format!(
-                "{} keys can't be used as a host certificate authority.",
-                other.as_str()
-            ))
-        }
+pub fn parse_authority_key(text: &str) -> Result<(String, String, String), AppError> {
+    let key = PublicKey::from_openssh(text.trim()).map_err(|_| {
+        AppError::coded(
+            ErrorCode::AuthorityKeyInvalid,
+            "This is not an SSH public key in OpenSSH format.",
+        )
+    })?;
+    let algorithm = key.algorithm();
+    if !verifiable_key_type(&algorithm) {
+        let name = algorithm.as_str();
+        return Err(AppError::coded(
+            ErrorCode::AuthorityKeyUnsupported,
+            format!("{name} keys can't be used as a host certificate authority."),
+        )
+        .with_param("algorithm", name));
     }
     let comment = key.comment().to_string();
     let fingerprint = key.fingerprint(HashAlg::Sha256).to_string();
     let bare = PublicKey::new(key.key_data().clone(), "");
-    let openssh = bare.to_openssh().map_err(|e| e.to_string())?;
+    let openssh = bare.to_openssh().map_err(|e| AppError::Msg(e.to_string()))?;
     Ok((openssh, fingerprint, comment))
 }
 
-pub fn new_authority(patterns: &str, port: u16, key_text: &str) -> Result<HostAuthority, String> {
+pub fn new_authority(
+    patterns: &str,
+    port: u16,
+    key_text: &str,
+) -> Result<HostAuthority, AppError> {
     let patterns = check_patterns(patterns)?;
     let (public_key, fingerprint, comment) = parse_authority_key(key_text)?;
     Ok(HostAuthority {
@@ -114,54 +130,112 @@ pub fn new_authority(patterns: &str, port: u16, key_text: &str) -> Result<HostAu
     })
 }
 
-/// SHA-256 fingerprint of the key that signed `cert`.
-pub fn signer_of(cert: &Certificate) -> String {
-    cert.signature_key()
-        .fingerprint(HashAlg::Sha256)
-        .to_string()
+pub fn signer_of(cert: &Certificate) -> Fingerprint {
+    cert.signature_key().fingerprint(HashAlg::Sha256)
 }
 
-/// Ok when `cert` is a host certificate for `host`, valid at `now`, signed by `authority`.
-///
-/// The caller has already found `authority` trusted for this host; this checks
-/// everything the certificate itself claims, as OpenSSH's `check_host_cert` does.
+/// Why a certificate from a trusted authority was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CertProblem {
+    UserCertificate,
+    Sha1Signature,
+    NotYetValid,
+    Expired,
+    BadSignature,
+    CriticalOptions,
+    NoPrincipals,
+    WrongHost,
+}
+
+impl CertProblem {
+    fn reason(self, host: &str) -> String {
+        match self {
+            Self::UserCertificate => "is a user certificate, not a host certificate".into(),
+            Self::Sha1Signature => {
+                "is signed with ssh-rsa (SHA-1), which is no longer accepted".into()
+            }
+            Self::NotYetValid => "is not valid yet".into(),
+            Self::Expired => "has expired".into(),
+            Self::BadSignature => "has an invalid signature".into(),
+            Self::CriticalOptions => {
+                "carries critical options this client does not understand".into()
+            }
+            Self::NoPrincipals => "names no host".into(),
+            Self::WrongHost => format!("is not valid for {host}"),
+        }
+    }
+
+    pub fn refusal(self, host: &str, port: u16, authority: &Fingerprint) -> AppError {
+        let code = match self {
+            Self::NotYetValid | Self::Expired => ErrorCode::SshHostCertificateExpired,
+            Self::NoPrincipals | Self::WrongHost => ErrorCode::SshHostCertificateWrongHost,
+            _ => ErrorCode::SshHostCertificateInvalid,
+        };
+        AppError::coded(
+            code,
+            format!(
+                "The host certificate of {host}:{port} {}. It was signed by the trusted \
+                 authority {authority}, so the connection was refused.",
+                self.reason(host)
+            ),
+        )
+        .with_param("host", host)
+        .with_param("port", port)
+        .with_param("authority", authority)
+    }
+}
+
+/// An authority vouches for host:port, but the server showed no certificate from it and its
+/// key isn't pinned: trusting it on first use would let anyone in the path take its place.
+pub fn certificate_required(host: &str, port: u16) -> AppError {
+    AppError::coded(
+        ErrorCode::SshHostCertificateRequired,
+        format!(
+            "A trusted certificate authority vouches for {host}:{port}, but the server did not \
+             present a host certificate it signed, so the connection was refused."
+        ),
+    )
+    .with_param("host", host)
+    .with_param("port", port)
+}
+
+/// Ok when `cert` is a host certificate for `host`, valid at `now`, signed by `authority`,
+/// as OpenSSH's `check_host_cert` requires.
 pub fn verify_host_certificate(
     cert: &Certificate,
     host: &str,
     now: u64,
     authority: &Fingerprint,
-) -> Result<(), String> {
+) -> Result<(), CertProblem> {
     if cert.cert_type() != CertType::Host {
-        return Err("is a user certificate, not a host certificate".into());
+        return Err(CertProblem::UserCertificate);
     }
     if !signature_accepted(&cert.signature().algorithm()) {
-        return Err("is signed with ssh-rsa (SHA-1), which is no longer accepted".into());
+        return Err(CertProblem::Sha1Signature);
     }
     if now < cert.valid_after() {
-        return Err("is not valid yet".into());
+        return Err(CertProblem::NotYetValid);
     }
     if now >= cert.valid_before() {
-        return Err("has expired".into());
+        return Err(CertProblem::Expired);
     }
     cert.validate_at(now, [authority])
-        .map_err(|_| "has an invalid signature".to_string())?;
-    // No critical option is defined for host certificates; OpenSSH refuses any.
+        .map_err(|_| CertProblem::BadSignature)?;
     if !cert.critical_options().is_empty() {
-        return Err("carries critical options this client does not understand".into());
+        return Err(CertProblem::CriticalOptions);
     }
     let principals = cert.valid_principals();
-    // Stricter than some OpenSSH versions, which let an empty list stand for every host.
     if principals.is_empty() {
-        return Err("names no host".into());
+        return Err(CertProblem::NoPrincipals);
     }
     if !principals.iter().any(|p| p.eq_ignore_ascii_case(host)) {
-        return Err(format!("is not valid for {host}"));
+        return Err(CertProblem::WrongHost);
     }
     Ok(())
 }
 
 /// CA signatures this client accepts: everything but ssh-rsa, whose hash is SHA-1.
-fn signature_accepted(algorithm: &Algorithm) -> bool {
+pub(crate) fn signature_accepted(algorithm: &Algorithm) -> bool {
     !matches!(algorithm, Algorithm::Rsa { hash: None })
 }
 
@@ -304,8 +378,10 @@ mod tests {
     fn a_certificate_for_another_host_is_refused() {
         let (host, ca) = (key(), key());
         let c = cert(&host, &ca, CertType::Host, &["db.example.com"], VALID);
-        let e = verify_host_certificate(&c, "web.example.com", NOW, &fp(&ca)).unwrap_err();
-        assert!(e.contains("not valid for"), "{e}");
+        assert_eq!(
+            verify_host_certificate(&c, "web.example.com", NOW, &fp(&ca)),
+            Err(CertProblem::WrongHost)
+        );
     }
 
     #[test]
@@ -314,7 +390,7 @@ mod tests {
         let c = cert(&host, &ca, CertType::Host, &[], VALID);
         assert_eq!(
             verify_host_certificate(&c, "db.example.com", NOW, &fp(&ca)),
-            Err("names no host".into())
+            Err(CertProblem::NoPrincipals)
         );
     }
 
@@ -322,7 +398,10 @@ mod tests {
     fn a_user_certificate_is_refused() {
         let (host, ca) = (key(), key());
         let c = cert(&host, &ca, CertType::User, &["db.example.com"], VALID);
-        assert!(verify_host_certificate(&c, "db.example.com", NOW, &fp(&ca)).is_err());
+        assert_eq!(
+            verify_host_certificate(&c, "db.example.com", NOW, &fp(&ca)),
+            Err(CertProblem::UserCertificate)
+        );
     }
 
     #[test]
@@ -331,12 +410,12 @@ mod tests {
         let c = cert(&host, &ca, CertType::Host, &["db"], (NOW - 100, NOW - 10));
         assert_eq!(
             verify_host_certificate(&c, "db", NOW, &fp(&ca)),
-            Err("has expired".into())
+            Err(CertProblem::Expired)
         );
         let c = cert(&host, &ca, CertType::Host, &["db"], (NOW + 10, NOW + 100));
         assert_eq!(
             verify_host_certificate(&c, "db", NOW, &fp(&ca)),
-            Err("is not valid yet".into())
+            Err(CertProblem::NotYetValid)
         );
     }
 
@@ -344,7 +423,10 @@ mod tests {
     fn a_certificate_signed_by_another_authority_is_refused() {
         let (host, ca, other) = (key(), key(), key());
         let c = cert(&host, &other, CertType::Host, &["db"], VALID);
-        assert!(verify_host_certificate(&c, "db", NOW, &fp(&ca)).is_err());
+        assert_eq!(
+            verify_host_certificate(&c, "db", NOW, &fp(&ca)),
+            Err(CertProblem::BadSignature)
+        );
     }
 
     #[test]
@@ -362,8 +444,10 @@ mod tests {
         b.valid_principal("db").unwrap();
         b.critical_option("force-command", "true").unwrap();
         let c = b.sign(&ca).unwrap();
-        let e = verify_host_certificate(&c, "db", NOW, &fp(&ca)).unwrap_err();
-        assert!(e.contains("critical options"), "{e}");
+        assert_eq!(
+            verify_host_certificate(&c, "db", NOW, &fp(&ca)),
+            Err(CertProblem::CriticalOptions)
+        );
     }
 
     #[test]
@@ -383,9 +467,12 @@ mod tests {
         assert!(!host_matches(&p, "bastion.example.com"));
         assert!(!host_matches(&p, "example.org"));
         assert!(host_matches("db?.lan", "db1.lan"));
-        assert!(check_patterns("!a.example.com").is_err());
-        assert!(check_patterns("a b").is_err());
-        assert!(check_patterns(" , ").is_err());
+        let code = |p: &str| check_patterns(p).unwrap_err().code();
+        assert_eq!(code("!a.example.com"), Some(ErrorCode::HostPatternsMissing));
+        assert_eq!(code(" , "), Some(ErrorCode::HostPatternsMissing));
+        assert_eq!(code("a b"), Some(ErrorCode::HostPatternInvalid));
+        assert_eq!(code("a,!"), Some(ErrorCode::HostPatternInvalid));
+        assert_eq!(code(&"a".repeat(2000)), Some(ErrorCode::HostPatternsTooLong));
     }
 
     #[test]
@@ -409,7 +496,10 @@ mod tests {
         assert_eq!(comment, "ops-ca");
         assert_eq!(fingerprint, fp(&ca).to_string());
         assert!(!openssh.contains("ops-ca"));
-        assert!(parse_authority_key("not a key").is_err());
+        assert_eq!(
+            parse_authority_key("not a key").unwrap_err().code(),
+            Some(ErrorCode::AuthorityKeyInvalid)
+        );
     }
 
     #[test]
@@ -449,26 +539,27 @@ mod tests {
 }
 
 #[cfg(test)]
-mod handshake_tests {
+pub(crate) mod handshake_tests {
     use super::*;
+    use crate::error::Classify;
     use crate::known_hosts::KnownHostsStore;
     use crate::port_forward::test_ssh::{host_key, serve_one};
-    use crate::ssh::client::{client_config, connect_first_hop_plain, hop_config, HopRoute};
+    use crate::ssh::client::{client_config, connect_first_hop_plain, hop_config, HopError};
     use russh::keys::ssh_key::certificate::Builder;
     use russh::keys::ssh_key::private::Ed25519Keypair;
     use russh::keys::ssh_key::PrivateKey;
     use std::sync::Arc;
 
-    struct NoAuth;
+    pub(crate) struct NoAuth;
     impl russh::server::Handler for NoAuth {
         type Error = russh::Error;
     }
 
-    fn ca(seed: u8) -> PrivateKey {
+    pub(crate) fn ca(seed: u8) -> PrivateKey {
         Ed25519Keypair::from_seed(&[seed; 32]).into()
     }
 
-    fn host_cert(ca: &PrivateKey, principal: &str) -> Certificate {
+    pub(crate) fn host_cert(ca: &PrivateKey, principal: &str) -> Certificate {
         let mut b = Builder::new(
             [0u8; 16],
             host_key().public_key().key_data().clone(),
@@ -482,7 +573,7 @@ mod handshake_tests {
         b.sign(ca).unwrap()
     }
 
-    fn trusting(ca: &PrivateKey) -> Arc<KnownHostsStore> {
+    pub(crate) fn trusting(ca: &PrivateKey) -> Arc<KnownHostsStore> {
         let key = ca.public_key().to_openssh().unwrap();
         Arc::new(KnownHostsStore::with_authorities(vec![new_authority(
             "127.0.0.1",
@@ -492,66 +583,119 @@ mod handshake_tests {
         .unwrap()]))
     }
 
-    async fn handshake(
-        certs: Vec<Certificate>,
-        store: &Arc<KnownHostsStore>,
-    ) -> Result<(), String> {
+    pub(crate) fn served_key() -> String {
+        host_key()
+            .public_key()
+            .fingerprint(HashAlg::Sha256)
+            .to_string()
+    }
+
+    /// Serves one connection presenting `certs` (none: only the plain key), and returns its port.
+    pub(crate) async fn certified_server(certs: Vec<Certificate>) -> u16 {
         let server = russh::server::Config {
             certificates: certs,
             ..Default::default()
         };
-        let port = serve_one(server, NoAuth).await;
+        serve_one(server, NoAuth).await
+    }
+
+    async fn handshake(
+        certs: Vec<Certificate>,
+        store: &Arc<KnownHostsStore>,
+        pinned: bool,
+    ) -> Result<(), HopError> {
+        let port = certified_server(certs).await;
+        if pinned {
+            store
+                .add_new("127.0.0.1", port, served_key(), "personal")
+                .await;
+        }
         let config = Arc::new(client_config(0, 3, false));
-        let route = HopRoute {
-            proxy: None,
-            knock: None,
-        };
-        connect_first_hop_plain(&config, &route, store, "127.0.0.1", port, 1)
+        connect_first_hop_plain(
+            &config,
+            &Default::default(),
+            store,
+            "127.0.0.1",
+            port,
+            1,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    async fn pinned_keys(store: &KnownHostsStore) -> Vec<String> {
+        store
+            .list()
             .await
-            .map(|_| ())
-            .map_err(|e| format!("{e:?}"))
+            .into_iter()
+            .map(|e| e.fingerprint)
+            .collect()
     }
 
     #[tokio::test]
     async fn a_certificate_from_a_trusted_authority_is_accepted_without_pinning() {
         let ca = ca(7);
         let store = trusting(&ca);
-        handshake(vec![host_cert(&ca, "127.0.0.1")], &store)
+        handshake(vec![host_cert(&ca, "127.0.0.1")], &store, false)
             .await
             .unwrap();
-        assert!(store.list().await.is_empty(), "nothing is learned by TOFU");
+        assert!(
+            pinned_keys(&store).await.is_empty(),
+            "nothing is learned by TOFU"
+        );
     }
 
     #[tokio::test]
     async fn a_certificate_for_another_host_is_refused() {
         let ca = ca(7);
         let store = trusting(&ca);
-        let err = handshake(vec![host_cert(&ca, "db.example.com")], &store)
+        let err = handshake(vec![host_cert(&ca, "db.example.com")], &store, false)
             .await
             .unwrap_err();
-        assert!(err.contains("is not valid for 127.0.0.1"), "{err}");
-        assert!(store.list().await.is_empty());
+        assert_eq!(
+            err.error_code(),
+            Some(ErrorCode::SshHostCertificateWrongHost)
+        );
+        assert!(
+            format!("{err:?}").contains("is not valid for 127.0.0.1"),
+            "{err:?}"
+        );
+        assert!(pinned_keys(&store).await.is_empty());
     }
 
     #[tokio::test]
-    async fn a_certificate_from_an_untrusted_authority_falls_back_to_its_key() {
+    async fn an_unknown_key_behind_an_untrusted_authority_is_refused_not_pinned() {
         let store = trusting(&ca(7));
-        handshake(vec![host_cert(&ca(8), "127.0.0.1")], &store)
+        let err = handshake(vec![host_cert(&ca(8), "127.0.0.1")], &store, false)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            err.error_code(),
+            Some(ErrorCode::SshHostCertificateRequired)
+        );
+        assert!(pinned_keys(&store).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_pinned_key_behind_an_untrusted_authority_is_still_accepted() {
+        let store = trusting(&ca(7));
+        handshake(vec![host_cert(&ca(8), "127.0.0.1")], &store, true)
             .await
             .unwrap();
-        let pinned: Vec<String> = store
-            .list()
-            .await
-            .into_iter()
-            .map(|e| e.fingerprint)
-            .collect();
+        assert_eq!(pinned_keys(&store).await, [served_key()]);
+    }
+
+    #[tokio::test]
+    async fn a_plain_key_on_a_host_an_authority_covers_is_refused_unless_pinned() {
+        let store = trusting(&ca(7));
+        let err = handshake(Vec::new(), &store, false).await.unwrap_err();
         assert_eq!(
-            pinned,
-            vec![host_key()
-                .public_key()
-                .fingerprint(HashAlg::Sha256)
-                .to_string()]
+            err.error_code(),
+            Some(ErrorCode::SshHostCertificateRequired)
         );
+        assert!(pinned_keys(&store).await.is_empty());
+
+        handshake(Vec::new(), &store, true).await.unwrap();
     }
 
     #[tokio::test]

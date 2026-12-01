@@ -125,6 +125,7 @@ import { duplicateInPlace } from "@/services/vaultObjectWrites";
 import { storeObjectPorts } from "@/services/vaultObjectStores";
 import { runSnippetIntoActiveSession, runSnippetIntoSessions } from "@/services/snippetRun";
 import { openPfTunnel, openRuleTunnel, resumeAutoPort, closePfTunnel } from "@/services/portForwardingTunnels";
+import { addHostAuthority, deleteHostAuthority, importHostAuthorities, importHostAuthoritiesText } from "@/services/hostAuthorities";
 import { joinSessionByCode } from "@/services/teamSessionJoin";
 import { saveObjectRules, syncWithFolder } from "@/services/ruleSetEditing";
 import { useSnippetTargetPicker } from "@/hooks/useSnippetTargetPicker";
@@ -463,6 +464,10 @@ const syncApply: [string, () => unknown][] = [
   ["vault.applySyncedVaults", () => useVaultStore.getState().applySyncedVaults({ vaults: [] } as never)],
   ["sessionStore.reconnect", () => useSessionStore.getState().reconnect("gone")],
   ["portForwardingTunnels.closePfTunnel", () => closePfTunnel("s1", "tun1")],
+  ["hostAuthorities.addHostAuthority", () => addHostAuthority({ patterns: "*.example.com", port: 22, publicKey: "k" })],
+  ["hostAuthorities.deleteHostAuthority", () => deleteHostAuthority("a1")],
+  ["hostAuthorities.importHostAuthorities", () => importHostAuthorities()],
+  ["hostAuthorities.importHostAuthoritiesText", () => importHostAuthoritiesText("@cert-authority * k")],
 ];
 
 test("store_backstop_throws_on_writes_but_not_on_sync_apply", async () => {

@@ -24,9 +24,11 @@
     },
     "authorities": {
       "title": "Certifikační autority",
-      "hint": "Serveru, jehož certifikát hostitele podepsala jedna z těchto autorit, se důvěřuje bez dotazu, jako u @cert-authority v known_hosts OpenSSH.",
+      "hint": "Serveru, jehož certifikát hostitele podepsala jedna z těchto autorit, se důvěřuje bez dotazu, jako u @cert-authority v known_hosts OpenSSH. Hostitel, kterého pokrývají, ale takový certifikát nepředloží a nemá uložený klíč, je odmítnut.",
       "add": "Přidat",
       "import": "Importovat z ~/.ssh/known_hosts",
+      "importFile": "Importovat ze souboru",
+      "importDesktopOnly": "Jen na počítači. Zde použijte Importovat ze souboru.",
       "empty": "Žádné důvěryhodné certifikační autority.",
       "everyPort": "všechny porty",
       "onPort": "port {{port}}",
@@ -35,10 +37,10 @@
       "form": {
         "patterns": "Hostitelé",
         "port": "Port",
-        "anyPort": "libovolný",
+        "anyPort": "Všechny porty",
         "publicKey": "Veřejný klíč autority",
         "trust": "Důvěřovat",
-        "invalidPort": "Zadejte port od 1 do 65535, nebo pole nechte prázdné pro všechny porty."
+        "invalidPort": "Zadejte port od 1 do 65535. Prázdné pole znamená 22."
       },
       "confirmDelete": {
         "title": "Přestat důvěřovat této autoritě?",

@@ -5,6 +5,7 @@ use crate::storage::config::{
     KnownHost,
 };
 use chrono::Utc;
+use russh::keys::ssh_key::Fingerprint;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -264,13 +265,13 @@ impl KnownHostsStore {
     }
 
     /// Fingerprints of the authorities trusted to vouch for host:port.
-    pub async fn authorities_for(&self, host: &str, port: u16) -> Vec<String> {
+    pub async fn authorities_for(&self, host: &str, port: u16) -> Vec<Fingerprint> {
         self.authorities
             .lock()
             .await
             .iter()
             .filter(|a| host_authorities::applies_to(a, host, port))
-            .map(|a| a.fingerprint.clone())
+            .filter_map(|a| a.fingerprint.parse().ok())
             .collect()
     }
 

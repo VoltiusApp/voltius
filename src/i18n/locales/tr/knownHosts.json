@@ -20,9 +20,11 @@
     },
     "authorities": {
       "title": "Sertifika yetkilileri",
-      "hint": "Ana bilgisayar sertifikası bu yetkililerden biri tarafından imzalanan bir sunucuya sormadan güvenilir; OpenSSH known_hosts içindeki @cert-authority gibi.",
+      "hint": "Ana bilgisayar sertifikası bu yetkililerden biri tarafından imzalanan bir sunucuya sormadan güvenilir; OpenSSH known_hosts içindeki @cert-authority gibi. Kapsadıkları bir ana bilgisayar böyle bir sertifika sunmaz ve kayıtlı anahtarı yoksa reddedilir.",
       "add": "Ekle",
       "import": "~/.ssh/known_hosts dosyasından içe aktar",
+      "importFile": "Dosyadan içe aktar",
+      "importDesktopOnly": "Yalnızca masaüstünde. Burada Dosyadan içe aktar'ı kullanın.",
       "empty": "Güvenilen sertifika yetkilisi yok.",
       "everyPort": "tüm bağlantı noktaları",
       "onPort": "bağlantı noktası {{port}}",
@@ -31,10 +33,10 @@
       "form": {
         "patterns": "Ana bilgisayarlar",
         "port": "Bağlantı noktası",
-        "anyPort": "tümü",
+        "anyPort": "Tüm bağlantı noktaları",
         "publicKey": "Yetkilinin ortak anahtarı",
         "trust": "Güven",
-        "invalidPort": "1 ile 65535 arasında bir bağlantı noktası girin veya tümü için boş bırakın."
+        "invalidPort": "1 ile 65535 arasında bir bağlantı noktası girin. Boş bırakırsanız 22 kullanılır."
       },
       "confirmDelete": {
         "title": "Bu yetkiliye güvenmeyi bırak?",

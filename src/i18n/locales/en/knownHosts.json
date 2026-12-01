@@ -20,9 +20,11 @@
     },
     "authorities": {
       "title": "Certificate authorities",
-      "hint": "A server whose host certificate one of these authorities signed is trusted without asking, like @cert-authority in OpenSSH's known_hosts.",
+      "hint": "A server whose host certificate one of these authorities signed is trusted without asking, like @cert-authority in OpenSSH's known_hosts. A host they cover that shows no such certificate and has no saved key is refused.",
       "add": "Add",
       "import": "Import from ~/.ssh/known_hosts",
+      "importFile": "Import from file",
+      "importDesktopOnly": "Only on desktop. Use Import from file here.",
       "empty": "No certificate authorities trusted.",
       "everyPort": "every port",
       "onPort": "port {{port}}",
@@ -31,10 +33,10 @@
       "form": {
         "patterns": "Hosts",
         "port": "Port",
-        "anyPort": "any",
+        "anyPort": "Every port",
         "publicKey": "Authority public key",
         "trust": "Trust",
-        "invalidPort": "Enter a port from 1 to 65535, or leave it blank for every port."
+        "invalidPort": "Enter a port from 1 to 65535. Leave it blank for 22."
       },
       "confirmDelete": {
         "title": "Stop trusting this authority?",

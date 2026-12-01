@@ -520,6 +520,7 @@ pub fn run() {
             commands::known_hosts::host_authority_add,
             commands::known_hosts::host_authority_delete,
             commands::known_hosts::host_authority_import_openssh,
+            commands::known_hosts::host_authority_import_text,
             commands::local::local_list_shells,
             commands::local::local_connect,
             commands::local::local_ready,

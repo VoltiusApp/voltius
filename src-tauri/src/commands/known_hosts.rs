@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use crate::host_authorities::{self, HostAuthority};
 use crate::known_hosts::{ConflictAction, KnownHostsStore, PendingConflicts};
 use crate::storage::config::KnownHost;
@@ -98,24 +99,25 @@ pub async fn host_authority_list(
     Ok(known_hosts.list_authorities().await)
 }
 
-/// Trusts a certificate authority for the hosts `patterns` match. `None` when it was already trusted.
+/// Trusts a certificate authority for the hosts `patterns` match on `port` (22 when absent,
+/// as in OpenSSH; 0 for every port). `None` when it was already trusted.
 #[tauri::command]
 pub async fn host_authority_add(
     known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
     patterns: String,
     port: Option<u16>,
     public_key: String,
-) -> Result<Option<HostAuthority>, String> {
-    let authority = host_authorities::new_authority(&patterns, port.unwrap_or(0), &public_key)?;
-    known_hosts.add_authority(authority).await
+) -> Result<Option<HostAuthority>, AppError> {
+    let authority = host_authorities::new_authority(&patterns, port.unwrap_or(22), &public_key)?;
+    Ok(known_hosts.add_authority(authority).await?)
 }
 
 #[tauri::command]
 pub async fn host_authority_delete(
     known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
     id: String,
-) -> Result<(), String> {
-    known_hosts.delete_authority(&id).await
+) -> Result<(), AppError> {
+    Ok(known_hosts.delete_authority(&id).await?)
 }
 
 #[derive(Serialize)]
@@ -131,17 +133,33 @@ pub struct AuthorityImport {
 #[tauri::command]
 pub async fn host_authority_import_openssh(
     known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
-) -> Result<AuthorityImport, String> {
+) -> Result<AuthorityImport, AppError> {
     let path = dirs::home_dir()
-        .ok_or("Could not find your home folder.")?
+        .ok_or_else(|| AppError::Msg("Could not find your home folder.".into()))?
         .join(".ssh")
         .join("known_hosts");
     let text = match tokio::fs::read_to_string(&path).await {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(format!("Could not read {}: {e}", path.display())),
+        Err(e) => return Err(AppError::caused(format!("Could not read {}", path.display()), &e)),
     };
-    let (found, skipped) = host_authorities::from_known_hosts(&text);
+    import_known_hosts(&known_hosts, &text).await
+}
+
+/// Adds the `@cert-authority` lines of a known_hosts file the user picked.
+#[tauri::command]
+pub async fn host_authority_import_text(
+    known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
+    text: String,
+) -> Result<AuthorityImport, AppError> {
+    import_known_hosts(&known_hosts, &text).await
+}
+
+async fn import_known_hosts(
+    known_hosts: &KnownHostsStore,
+    text: &str,
+) -> Result<AuthorityImport, AppError> {
+    let (found, skipped) = host_authorities::from_known_hosts(text);
     let mut outcome = AuthorityImport {
         added: Vec::new(),
         existing: 0,

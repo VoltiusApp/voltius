@@ -19,9 +19,11 @@
     },
     "authorities": {
       "title": "证书颁发机构",
-      "hint": "由这些机构签发主机证书的服务器将被直接信任，无需确认，等同于 OpenSSH known_hosts 中的 @cert-authority。",
+      "hint": "由这些机构签发主机证书的服务器将被直接信任，无需确认，等同于 OpenSSH known_hosts 中的 @cert-authority。它们覆盖的主机如果未出示此类证书且没有已保存的密钥，将被拒绝。",
       "add": "添加",
       "import": "从 ~/.ssh/known_hosts 导入",
+      "importFile": "从文件导入",
+      "importDesktopOnly": "仅限桌面版。此处请使用“从文件导入”。",
       "empty": "尚未信任任何证书颁发机构。",
       "everyPort": "所有端口",
       "onPort": "端口 {{port}}",
@@ -30,10 +32,10 @@
       "form": {
         "patterns": "主机",
         "port": "端口",
-        "anyPort": "任意",
+        "anyPort": "所有端口",
         "publicKey": "机构公钥",
         "trust": "信任",
-        "invalidPort": "请输入 1 到 65535 之间的端口，留空表示所有端口。"
+        "invalidPort": "请输入 1 到 65535 之间的端口。留空表示 22。"
       },
       "confirmDelete": {
         "title": "不再信任该机构？",

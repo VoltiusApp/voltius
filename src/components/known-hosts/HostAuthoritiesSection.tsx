@@ -1,17 +1,24 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
+import { Checkbox } from "@/components/shared/Checkbox";
 import { formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "@/components/shared/Panel";
+import { GREYED_CLASS } from "@/components/shared/greyed";
 import { describeError } from "@/services/backendErrors";
+import { whenWritable } from "@/services/previewGuard";
+import { pickWithFileInput } from "@/services/systemDialog";
 import {
   addHostAuthority,
+  DEFAULT_AUTHORITY_PORT,
   deleteHostAuthority,
   importHostAuthorities,
+  importHostAuthoritiesText,
   listHostAuthorities,
   parseAuthorityPort,
+  type AuthorityImport,
   type HostAuthority,
 } from "@/services/hostAuthorities";
 import { isMobileShell } from "@/utils/platform";
@@ -31,13 +38,16 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
   const [adding, setAdding] = useState(false);
   const [patterns, setPatterns] = useState("");
   const [port, setPort] = useState("");
+  const [anyPort, setAnyPort] = useState(false);
   const [publicKey, setPublicKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<HostAuthority | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const visible = filter ? authorities.filter(filter) : authorities;
+  const mobile = isMobileShell();
 
   const reload = useCallback(async () => {
     try {
@@ -52,12 +62,13 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
     setAdding(false);
     setPatterns("");
     setPort("");
+    setAnyPort(false);
     setPublicKey("");
     setError(null);
   };
 
   const submit = async () => {
-    const parsedPort = parseAuthorityPort(port);
+    const parsedPort = anyPort ? 0 : parseAuthorityPort(port);
     if (parsedPort === null) {
       setError(t("knownHosts.authorities.form.invalidPort"));
       return;
@@ -76,11 +87,11 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
     }
   };
 
-  const runImport = async () => {
+  const runImport = async (load: () => Promise<AuthorityImport>) => {
     setBusy(true);
     setNotice(null);
     try {
-      const outcome = await importHostAuthorities();
+      const outcome = await load();
       setNotice(t("knownHosts.authorities.imported", {
         added: outcome.added.length,
         existing: outcome.existing,
@@ -93,6 +104,8 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
       setBusy(false);
     }
   };
+
+  const importFile = async (file: File) => runImport(async () => importHostAuthoritiesText(await file.text()));
 
   const remove = async () => {
     if (!confirmDelete) return;
@@ -112,20 +125,32 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
         count={visible.length}
         aside={canEdit && !adding && (
           <span className="flex items-center gap-2">
-            {!isMobileShell() && (
-              <ToolbarButton
-                icon="lucide:file-down"
-                iconSize={14}
-                label={t("knownHosts.authorities.import")}
-                disabled={busy}
-                onClick={() => void runImport()}
-              />
-            )}
+            <ToolbarButton
+              icon="lucide:file-down"
+              iconSize={14}
+              label={t("knownHosts.authorities.import")}
+              title={mobile ? t("knownHosts.authorities.importDesktopOnly") : undefined}
+              disabled={busy || mobile}
+              onClick={whenWritable(() => void runImport(importHostAuthorities))}
+            />
+            <ToolbarButton
+              icon="lucide:file-up"
+              iconSize={14}
+              label={t("knownHosts.authorities.importFile")}
+              disabled={busy}
+              onClick={whenWritable(() => { if (fileRef.current) pickWithFileInput(fileRef.current); })}
+            />
+            <input
+              ref={fileRef}
+              type="file"
+              className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ""; }}
+            />
             <ToolbarButton
               icon="lucide:plus"
               iconSize={14}
               label={t("knownHosts.authorities.add")}
-              onClick={() => { setNotice(null); setAdding(true); }}
+              onClick={whenWritable(() => { setNotice(null); setAdding(true); })}
             />
           </span>
         )}
@@ -156,15 +181,17 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
             <label className="w-28 shrink-0">
               <span className={formLabelClass} style={formLabelStyle}>{t("knownHosts.authorities.form.port")}</span>
               <input
-                className={formInputClass}
+                className={`${formInputClass} ${GREYED_CLASS}`}
                 style={formInputStyle}
-                value={port}
+                value={anyPort ? "" : port}
                 onChange={(e) => setPort(e.target.value)}
-                placeholder={t("knownHosts.authorities.form.anyPort")}
+                placeholder={anyPort ? t("knownHosts.authorities.everyPort") : String(DEFAULT_AUTHORITY_PORT)}
+                disabled={anyPort}
                 inputMode="numeric"
               />
             </label>
           </div>
+          <Checkbox checked={anyPort} onChange={setAnyPort} label={t("knownHosts.authorities.form.anyPort")} />
           <label>
             <span className={formLabelClass} style={formLabelStyle}>{t("knownHosts.authorities.form.publicKey")}</span>
             <textarea
@@ -218,7 +245,7 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
                   className="p-1.5 rounded-md text-(--t-text-dim) hover:text-(--t-status-error) hover:bg-(--t-bg-elevated)"
                   title={t("common.action.delete")}
                   aria-label={t("common.action.delete")}
-                  onClick={() => setConfirmDelete(a)}
+                  onClick={whenWritable(() => setConfirmDelete(a))}
                 >
                   <Icon icon="lucide:trash-2" width={14} />
                 </button>

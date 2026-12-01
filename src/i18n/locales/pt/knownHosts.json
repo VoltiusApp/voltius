@@ -22,9 +22,11 @@
     },
     "authorities": {
       "title": "Autoridades certificadoras",
-      "hint": "Um servidor cujo certificado de host foi assinado por uma dessas autoridades é confiável sem perguntar, como @cert-authority no known_hosts do OpenSSH.",
+      "hint": "Um servidor cujo certificado de host foi assinado por uma dessas autoridades é confiável sem perguntar, como @cert-authority no known_hosts do OpenSSH. Um host coberto por elas que não apresente esse certificado e não tenha chave salva é recusado.",
       "add": "Adicionar",
       "import": "Importar de ~/.ssh/known_hosts",
+      "importFile": "Importar de arquivo",
+      "importDesktopOnly": "Somente no computador. Aqui, use Importar de arquivo.",
       "empty": "Nenhuma autoridade certificadora confiável.",
       "everyPort": "todas as portas",
       "onPort": "porta {{port}}",
@@ -33,10 +35,10 @@
       "form": {
         "patterns": "Hosts",
         "port": "Porta",
-        "anyPort": "qualquer",
+        "anyPort": "Todas as portas",
         "publicKey": "Chave pública da autoridade",
         "trust": "Confiar",
-        "invalidPort": "Informe uma porta de 1 a 65535 ou deixe em branco para todas as portas."
+        "invalidPort": "Informe uma porta de 1 a 65535. Deixe em branco para 22."
       },
       "confirmDelete": {
         "title": "Deixar de confiar nesta autoridade?",
