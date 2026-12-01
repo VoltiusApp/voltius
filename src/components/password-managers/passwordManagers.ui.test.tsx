@@ -64,7 +64,7 @@ describe("PasswordManagerImport", () => {
 });
 
 describe("PasswordManagerChanges", () => {
-  const link = { manager: "bitwarden" as const, itemId: "l1", objects: [{ kind: "connection" as const, id: "c1" }], fields: {}, declined: {} };
+  const link = { manager: "bitwarden" as const, itemId: "l1", objects: [{ kind: "connection" as const, id: "c1" }], fields: {}, here: {}, declined: {} };
   const pending: PendingChange[] = [
     {
       link,

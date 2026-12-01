@@ -2,7 +2,7 @@
 //! master password the user types in a dialog and keeps the session in memory.
 
 use super::runner::{run, MISSING};
-use super::{ssh_address, PmItem, PmKind, PmSecret, PmState};
+use super::{ssh_address_of, PmItem, PmKind, PmSecret, PmState};
 use serde::Deserialize;
 use std::time::Duration;
 use tokio::sync::Mutex;
@@ -31,7 +31,7 @@ struct Login {
     password: Option<String>,
     totp: Option<String>,
     #[serde(default)]
-    uris: Vec<Uri>,
+    uris: Option<Vec<Uri>>,
 }
 
 #[derive(Deserialize)]
@@ -71,11 +71,13 @@ fn kind_of(item: &Item) -> Option<PmKind> {
 }
 
 fn address(login: Option<&Login>) -> Option<(String, Option<u16>, Option<String>)> {
+    // Bitwarden has no server type: a login is a host only through an ssh:// address.
     login?
         .uris
         .iter()
+        .flatten()
         .filter_map(|u| u.uri.as_deref())
-        .find_map(ssh_address)
+        .find_map(|u| ssh_address_of(u, false))
 }
 
 pub fn parse_list(json: &str) -> Result<Vec<PmItem>, String> {
@@ -208,6 +210,17 @@ mod tests {
       {"object":"item","id":"l2","type":1,"name":"Shop","login":{"username":"me","password":"pw","uris":[{"uri":"https://shop.example.com"}]}},
       {"object":"item","id":"n1","type":2,"name":"Note"}
     ]"#;
+
+    #[test]
+    fn a_login_with_null_uris_or_a_bare_web_address_is_no_host() {
+        let json = r#"[
+          {"id":"a","type":1,"name":"A","login":{"username":"u","uris":null}},
+          {"id":"b","type":1,"name":"B","login":{"username":"u","uris":[{"uri":"github.com"}]}}
+        ]"#;
+        let items = parse_list(json).unwrap();
+        assert_eq!(items.len(), 2);
+        assert!(items.iter().all(|i| i.host.is_none()));
+    }
 
     #[test]
     fn status_maps_the_three_states() {

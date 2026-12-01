@@ -55,13 +55,18 @@ pub struct PmSecret {
 }
 
 /// Host, port and user of an address a manager stores for a server: `ssh://user@host:port`,
-/// `host:port` or a bare host. Web addresses (any other scheme) are not hosts.
-pub fn ssh_address(raw: &str) -> Option<(String, Option<u16>, Option<String>)> {
+/// or (only with `allow_bare`, for entries that are servers) `host:port` or a bare host.
+/// Web addresses are not hosts, with or without a scheme.
+pub fn ssh_address_of(
+    raw: &str,
+    allow_bare: bool,
+) -> Option<(String, Option<u16>, Option<String>)> {
     let raw = raw.trim();
     let rest = match raw.split_once("://") {
         Some((scheme, rest)) if scheme.eq_ignore_ascii_case("ssh") => rest,
         Some(_) => return None,
-        None => raw,
+        None if allow_bare => raw,
+        None => return None,
     };
     let rest = rest.split(['/', '?', '#']).next().unwrap_or_default();
     let (user, hostport) = match rest.rsplit_once('@') {
@@ -81,7 +86,25 @@ pub fn ssh_address(raw: &str) -> Option<(String, Option<u16>, Option<String>)> {
 
 #[cfg(test)]
 mod tests {
-    use super::ssh_address;
+    use super::ssh_address_of;
+
+    fn ssh_address(raw: &str) -> Option<(String, Option<u16>, Option<String>)> {
+        ssh_address_of(raw, true)
+    }
+
+    #[test]
+    fn a_bare_address_is_a_host_only_where_allowed() {
+        assert_eq!(ssh_address_of("github.com", false), None);
+        assert_eq!(ssh_address_of("localhost:3000", false), None);
+        assert_eq!(
+            ssh_address_of("ssh://git@github.com", false),
+            Some(("github.com".into(), None, Some("git".into())))
+        );
+        assert_eq!(
+            ssh_address_of("nas.local", true),
+            Some(("nas.local".into(), None, None))
+        );
+    }
 
     #[test]
     fn ssh_addresses_and_bare_hosts_are_hosts_web_addresses_are_not() {

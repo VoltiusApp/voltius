@@ -47,8 +47,38 @@ pub fn resolve_in(name: &str, path: &OsStr, pathext: Option<&OsStr>) -> Option<P
     None
 }
 
+/// `path` plus where CLIs usually live on macOS and Linux: an app started from the
+/// Finder, the Dock or a desktop launcher gets a PATH without them.
+pub fn search_path(path: OsString, home: Option<PathBuf>, windows: bool) -> OsString {
+    if windows {
+        return path;
+    }
+    let mut dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+    let mut extra = vec![
+        PathBuf::from("/opt/homebrew/bin"),
+        PathBuf::from("/usr/local/bin"),
+    ];
+    if let Some(home) = home {
+        extra.extend([
+            home.join(".local/bin"),
+            home.join(".npm-global/bin"),
+            home.join("bin"),
+        ]);
+    }
+    for dir in extra {
+        if !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    std::env::join_paths(dirs).unwrap_or(path)
+}
+
 fn resolve(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path = search_path(
+        std::env::var_os("PATH").unwrap_or_default(),
+        dirs::home_dir(),
+        cfg!(windows),
+    );
     let pathext = if cfg!(windows) {
         Some(std::env::var_os("PATHEXT").unwrap_or_else(|| OsString::from(".COM;.EXE;.BAT;.CMD")))
     } else {
@@ -104,6 +134,30 @@ mod tests {
         std::fs::write(dir.path().join("op"), "").unwrap();
         let path = OsString::from(dir.path());
         assert_eq!(resolve_in("op", &path, None), Some(dir.path().join("op")));
+    }
+
+    #[test]
+    fn unix_search_adds_the_usual_install_dirs() {
+        let path = search_path(
+            std::ffi::OsString::from("/usr/bin"),
+            Some(PathBuf::from("/home/me")),
+            false,
+        );
+        let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+        assert_eq!(dirs[0], PathBuf::from("/usr/bin"));
+        for extra in [
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            "/home/me/.local/bin",
+            "/home/me/.npm-global/bin",
+        ] {
+            assert!(
+                dirs.contains(&PathBuf::from(extra)),
+                "{extra} missing from {dirs:?}"
+            );
+        }
+        let windows = search_path(std::ffi::OsString::from("C:/bin"), None, true);
+        assert_eq!(windows, std::ffi::OsString::from("C:/bin"));
     }
 
     #[test]

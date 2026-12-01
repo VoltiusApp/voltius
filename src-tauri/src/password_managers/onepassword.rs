@@ -2,7 +2,7 @@
 //! whether it is signed in, lists items and reads the one being imported.
 
 use super::runner::{run, MISSING};
-use super::{ssh_address, PmItem, PmKind, PmSecret, PmState};
+use super::{ssh_address_of, PmItem, PmKind, PmSecret, PmState};
 use serde::Deserialize;
 use std::time::Duration;
 
@@ -82,7 +82,8 @@ fn address(item: &Item) -> Option<(String, Option<u16>, Option<String>)> {
                 .filter(|f| f.id == "url" || f.label.eq_ignore_ascii_case("url"))
                 .filter_map(|f| f.value.as_deref()),
         )
-        .find_map(ssh_address)
+        // A login's address is a host only as ssh://; a server entry's bare host counts.
+        .find_map(|a| ssh_address_of(a, item.category == "SERVER"))
 }
 
 pub fn parse_list(json: &str) -> Result<Vec<PmItem>, String> {
@@ -153,25 +154,36 @@ pub fn env_for(quiet: bool) -> Vec<(&'static str, &'static str)> {
     }
 }
 
+/// A command that may unlock: with the 1Password app integration, `op whoami` alone
+/// never asks, so a status the user asked for (import, Check now) tries this next.
+pub fn unlock_probe(quiet: bool) -> Option<&'static [&'static str]> {
+    (!quiet).then_some(&["vault", "list", "--format", "json"][..])
+}
+
+pub fn state_from_stderr(stderr: &str) -> PmState {
+    let text = stderr.to_ascii_lowercase();
+    if text.contains("not currently signed in") || text.contains("no account") {
+        PmState::SignedOut
+    } else {
+        PmState::Locked
+    }
+}
+
 pub async fn status(quiet: bool) -> PmState {
-    match run(
-        "op",
-        &["whoami", "--format", "json"],
-        &env_for(quiet),
-        TIMEOUT,
-    )
-    .await
-    {
+    let env = env_for(quiet);
+    let whoami = match run("op", &["whoami", "--format", "json"], &env, TIMEOUT).await {
+        Ok(out) if out.code == Some(0) => return PmState::Unlocked,
+        Ok(out) => out.stderr,
+        Err(e) if e == MISSING => return PmState::Missing,
+        Err(_) => return PmState::Locked,
+    };
+    let Some(probe) = unlock_probe(quiet) else {
+        return state_from_stderr(&whoami);
+    };
+    match run("op", probe, &env, TIMEOUT).await {
         Ok(out) if out.code == Some(0) => PmState::Unlocked,
-        Ok(out)
-            if out.stderr.contains("not currently signed in")
-                || out.stderr.contains("no account") =>
-        {
-            PmState::SignedOut
-        }
-        Ok(_) => PmState::Locked,
-        Err(e) if e == MISSING => PmState::Missing,
-        Err(_) => PmState::Locked,
+        Ok(out) => state_from_stderr(&out.stderr),
+        Err(_) => state_from_stderr(&whoami),
     }
 }
 
@@ -288,6 +300,31 @@ mod tests {
         let s = parse_item(SERVER).unwrap();
         assert_eq!((s.host.as_deref(), s.port), (Some("nas.local"), None));
         assert_eq!(s.username.as_deref(), Some("root"));
+    }
+
+    #[test]
+    fn a_foreground_status_probes_with_a_command_that_may_unlock() {
+        assert_eq!(
+            unlock_probe(false),
+            Some(&["vault", "list", "--format", "json"][..])
+        );
+        assert_eq!(
+            unlock_probe(true),
+            None,
+            "a quiet check never tries to unlock"
+        );
+        assert_eq!(
+            state_from_stderr("[ERROR] No accounts configured for use with 1Password CLI."),
+            PmState::SignedOut
+        );
+        assert_eq!(
+            state_from_stderr("You are not currently signed in."),
+            PmState::SignedOut
+        );
+        assert_eq!(
+            state_from_stderr("authorization prompt dismissed"),
+            PmState::Locked
+        );
     }
 
     #[test]

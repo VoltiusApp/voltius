@@ -4,8 +4,8 @@ import { Icon } from "@iconify/react";
 import { formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { pmList, pmRead, pmStatus, pmUnlock, PM_MANAGERS, type PmItem, type PmManager, type PmState } from "@/services/passwordManagers/api";
 import { eidOf, isSshCandidate, toBundle, type LinkedKind, type PickedEntry } from "@/services/passwordManagers/mapping";
-import { hashFields, type PmLink } from "@/services/passwordManagers/links";
-import { addLinks, loadLinkDoc } from "@/services/passwordManagers/check";
+import type { PmLink } from "@/services/passwordManagers/links";
+import { addLinks, loadLinkDoc, newLink } from "@/services/passwordManagers/check";
 import { importIntoVault } from "@/services/import-export/storeAccess";
 import { teamIdOfVault } from "@/services/secretRouting";
 
@@ -87,7 +87,7 @@ export function PasswordManagerImport({ vaultId, onImported }: { vaultId: string
         const objects = (Object.keys(maps) as LinkedKind[])
           .map((kind) => ({ kind, id: maps[kind].get(eidOf(manager, item.id, kind)) }))
           .filter((o): o is { kind: LinkedKind; id: string } => !!o.id);
-        if (objects.length > 0) links.push({ manager, itemId: item.id, objects, fields: await hashFields(secret), declined: {} });
+        if (objects.length > 0) links.push(await newLink(manager, item.id, objects, secret));
       }
       await addLinks(links);
       setLinked((prev) => new Set([...prev, ...links.map((l) => l.itemId)]));

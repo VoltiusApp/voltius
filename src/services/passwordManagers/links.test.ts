@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { changesOf, hashFields, readLinkDoc, type PmLink } from "./links";
+import { changesOf, hashFields, hashValues, importLinkKey, readLinkDoc, type PmLink } from "./links";
 
 const link = (over: Partial<PmLink> = {}): PmLink => ({
   manager: "bitwarden",
   itemId: "l1",
   objects: [{ kind: "connection", id: "c1" }],
   fields: { password: "h-old", username: "h-user" },
+  here: { password: "h-old", username: "h-user" },
   declined: {},
   ...over,
 });
@@ -46,7 +47,7 @@ describe("changesOf", () => {
 
 describe("hashFields", () => {
   it("hashes each present field and never keeps the value", async () => {
-    const h = await hashFields({ username: "root", password: "pw", privateKey: null, publicKey: null, totp: null, host: null, port: null });
+    const h = await hashFields({ username: "root", password: "pw", privateKey: null, publicKey: null, totp: null, host: null, port: null }, await importLinkKey(new Uint8Array(32)));
     expect(Object.keys(h).sort()).toEqual(["password", "username"]);
     expect(h.password).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(h)).not.toContain("pw\"");
@@ -58,5 +59,15 @@ describe("readLinkDoc", () => {
     const doc = readLinkDoc({ version: 1, links: [link(), { manager: "evil" }, null] });
     expect(doc.links).toHaveLength(1);
     expect(readLinkDoc("garbage")).toEqual({ version: 1, links: [] });
+  });
+});
+
+describe("keyed checksums", () => {
+  it("are not the plain SHA-256 of a value, and depend on the device key", async () => {
+    const a = await hashValues({ password: "hunter2" }, await importLinkKey(new Uint8Array(32).fill(1)));
+    const b = await hashValues({ password: "hunter2" }, await importLinkKey(new Uint8Array(32).fill(2)));
+    const plain = "f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7";
+    expect(a.password).not.toBe(plain);
+    expect(a.password).not.toBe(b.password);
   });
 });
