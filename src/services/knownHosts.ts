@@ -1,6 +1,7 @@
 import { invoke } from "@/lib/invoke";
 import type { TFunction } from "i18next";
 import type { KnownHost } from "@/types";
+import { PUB_TYPE_MAP } from "@/components/keychain/keyDetection";
 
 /** Mirror `TLS_PIN_PREFIX` and `TLS_WEBPKI_MARKER` in src-tauri/src/tls.rs. */
 export const TLS_PIN_PREFIX = "tls-sha256:";
@@ -10,9 +11,22 @@ export function isTlsPin(fingerprint: string): boolean {
   return fingerprint.startsWith(TLS_PIN_PREFIX) || fingerprint === TLS_WEBPKI_MARKER;
 }
 
+export function truncateFingerprint(fp: string): string {
+  const colonIdx = fp.indexOf(":");
+  if (colonIdx !== -1) {
+    const hash = fp.slice(colonIdx + 1);
+    return fp.slice(0, colonIdx + 1) + (hash.length > 16 ? hash.slice(0, 16) + "…" : hash);
+  }
+  return fp.length > 22 ? fp.slice(0, 22) + "…" : fp;
+}
+
 /** The CA marker holds no digest, so it is shown by name. */
 export function fingerprintLabel(fingerprint: string, t: TFunction, truncate: (fp: string) => string): string {
   return fingerprint === TLS_WEBPKI_MARKER ? t("knownHosts.caVerified") : truncate(fingerprint);
+}
+
+export function hostKeyTypeLabel(keyType: string | undefined): string | null {
+  return keyType ? (PUB_TYPE_MAP[keyType] ?? keyType) : null;
 }
 
 export async function listKnownHosts(): Promise<KnownHost[]> {

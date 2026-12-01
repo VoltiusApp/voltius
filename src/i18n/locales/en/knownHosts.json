@@ -1,6 +1,8 @@
 {
   "knownHosts": {
     "tlsBadge": "TLS",
+    "learnedBadge": "Learned",
+    "learnedHint": "Added automatically: the server announced this key and proved it holds it",
     "caVerified": "Certificate authority",
     "toolbar": {
       "deleteSelected": "Delete selected",

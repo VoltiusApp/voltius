@@ -1,6 +1,8 @@
 {
   "knownHosts": {
     "tlsBadge": "TLS",
+    "learnedBadge": "Naučeno",
+    "learnedHint": "Přidáno automaticky: server tento klíč oznámil a prokázal, že jej vlastní",
     "caVerified": "Certifikační autorita",
     "toolbar": {
       "deleteSelected": "Smazat vybrané",

@@ -207,7 +207,7 @@ impl DavConnector {
                     .known_hosts
                     .verify_or_prompt(&host, port, fp.clone(), prompt.as_ref())
                     .await
-                    .map_err(io::Error::other)?
+                    .map_err(io::Error::other)?;
             }
         }
         let stream = dial(inner, &host, port).await?;

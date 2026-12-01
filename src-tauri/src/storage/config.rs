@@ -665,6 +665,15 @@ pub struct KnownHost {
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
+    /// Deleted by a key replacement rather than by the user, so UpdateHostKeys may learn it again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retired: bool,
+    /// SSH key algorithm, e.g. `ssh-ed25519`; unknown for TLS pins and entries not seen since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_type: Option<String>,
+    /// Added by UpdateHostKeys rather than accepted by the user.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub learned: bool,
     #[serde(default)]
     pub clocks: HashMap<String, String>,
 }

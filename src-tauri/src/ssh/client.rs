@@ -58,6 +58,15 @@ pub struct SshClient {
     /// Whether this connection requested agent forwarding; gates the server's
     /// agent channels (see `open_agent_channel`).
     agent_forwarding: bool,
+    host_keys: watch::Sender<Option<Vec<russh::keys::PublicKey>>>,
+    known_session: Arc<std::sync::OnceLock<String>>,
+}
+
+/// The host keys announced after sign-in, and the session key's fingerprint when it was
+/// trusted before this connect (not a first sight, not a key change just accepted).
+pub struct HostKeyNews {
+    announced: watch::Receiver<Option<Vec<russh::keys::PublicKey>>>,
+    known_session: Arc<std::sync::OnceLock<String>>,
 }
 
 impl SshClient {
@@ -73,6 +82,16 @@ impl SshClient {
             remote_routes: Arc::new(Mutex::new(HashMap::new())),
             remote_sshid: Arc::new(Mutex::new(None)),
             agent_forwarding: false,
+            host_keys: watch::channel(None).0,
+            known_session: Arc::default(),
+        }
+    }
+
+    /// Take before the handshake consumes the handler, like `check_link`.
+    pub fn host_key_news(&self) -> HostKeyNews {
+        HostKeyNews {
+            announced: self.host_keys.subscribe(),
+            known_session: Arc::clone(&self.known_session),
         }
     }
 
@@ -115,6 +134,15 @@ impl CheckLink {
 pub type CheckSink<'a> = Option<&'a tauri::ipc::Channel<TailscaleAuth>>;
 
 impl client::Handler for SshClient {
+    async fn openssh_ext_host_keys_announced(
+        &mut self,
+        keys: Vec<russh::keys::PublicKey>,
+        _session: &mut client::Session,
+    ) -> Result<(), Self::Error> {
+        self.host_keys.send_replace(Some(keys));
+        Ok(())
+    }
+
     type Error = HopError;
 
     async fn auth_banner(
@@ -173,8 +201,8 @@ impl client::Handler for SshClient {
         if self.netbird_pin.is_some_and(|pin| pin != fp) {
             return Err(HopError::Coded(super::netbird::pin_mismatch(&fp)));
         }
-
-        self.known_hosts
+        let known_before = self
+            .known_hosts
             .verify_or_prompt(
                 &self.host,
                 self.port,
@@ -182,8 +210,15 @@ impl client::Handler for SshClient {
                 self.conflict_prompt.as_ref(),
             )
             .await
-            .map(|()| true)
-            .map_err(HopError::HostKey)
+            .map_err(HopError::HostKey)?;
+        let key_type = server_public_key.algorithm().as_str().to_string();
+        self.known_hosts
+            .note_key_types(&self.host, self.port, &[(fp.to_string(), key_type)])
+            .await;
+        if known_before {
+            let _ = self.known_session.set(fp.to_string());
+        }
+        Ok(true)
     }
 
     async fn server_channel_open_forwarded_tcpip(
@@ -1232,7 +1267,8 @@ pub async fn connect(
         let routes = Arc::clone(&client.remote_routes);
         let sshid = Arc::clone(&client.remote_sshid);
         let link = client.check_link();
-        (client, (routes, sshid, link))
+        let news = client.host_key_news();
+        (client, (routes, sshid, link, news))
     };
 
     if let Some(spec) = &route.knock {
@@ -1247,61 +1283,62 @@ pub async fn connect(
     // A NetBird peer drops unauthenticated connections after a minute, so a device flow
     // that outlasts it dials again with the token.
     let mut netbird_token: Option<zeroize::Zeroizing<String>> = None;
-    let (final_handle, final_routes, final_sshid) = loop {
+    let (final_handle, final_routes, final_sshid, final_news) = loop {
         jump_handles.clear();
-        let (mut final_handle, (final_routes, final_sshid, final_link)) = if jump_hosts.is_empty() {
-            let (h, via, slots) = connect_first_hop_retrying(
-                &config,
-                &route,
-                host,
-                port,
-                CONNECT_MAX_ATTEMPTS,
-                &make_final_client,
-            )
-            .await
-            .map_err(|e| e.describe("Connection failed"))?;
-            emit_step(
-                &app,
-                &session_id,
-                SshStep::TcpConnected,
-                hop_detail(host, port, "", via.as_deref()),
-            );
-            (h, slots)
-        } else {
-            let first = &jump_hosts[0];
-            let (mut current_handle, via, link) = first
-                .connect_first(&config, &route, &known_hosts, CONNECT_MAX_ATTEMPTS)
+        let (mut final_handle, (final_routes, final_sshid, final_link, final_news)) =
+            if jump_hosts.is_empty() {
+                let (h, via, slots) = connect_first_hop_retrying(
+                    &config,
+                    &route,
+                    host,
+                    port,
+                    CONNECT_MAX_ATTEMPTS,
+                    &make_final_client,
+                )
+                .await
+                .map_err(|e| e.describe("Connection failed"))?;
+                emit_step(
+                    &app,
+                    &session_id,
+                    SshStep::TcpConnected,
+                    hop_detail(host, port, "", via.as_deref()),
+                );
+                (h, slots)
+            } else {
+                let first = &jump_hosts[0];
+                let (mut current_handle, via, link) = first
+                    .connect_first(&config, &route, &known_hosts, CONNECT_MAX_ATTEMPTS)
+                    .await?;
+                emit_step(
+                    &app,
+                    &session_id,
+                    SshStep::TcpConnected,
+                    hop_detail(&first.host, first.port, " (jump 1)", via.as_deref()),
+                );
+                first.authenticate(&mut current_handle, link, sink).await?;
+                let (current_handle, passed) = chain_jumps(
+                    current_handle,
+                    &jump_hosts[1..],
+                    &config,
+                    &known_hosts,
+                    sink,
+                    |detail| emit_step(&app, &session_id, SshStep::TcpConnected, detail),
+                )
                 .await?;
-            emit_step(
-                &app,
-                &session_id,
-                SshStep::TcpConnected,
-                hop_detail(&first.host, first.port, " (jump 1)", via.as_deref()),
-            );
-            first.authenticate(&mut current_handle, link, sink).await?;
-            let (current_handle, passed) = chain_jumps(
-                current_handle,
-                &jump_hosts[1..],
-                &config,
-                &known_hosts,
-                sink,
-                |detail| emit_step(&app, &session_id, SshStep::TcpConnected, detail),
-            )
-            .await?;
-            jump_handles.extend(passed);
+                jump_handles.extend(passed);
 
-            let (final_client, slots) = make_final_client();
-            let h = tunnel_hop(&current_handle, &config, "final host", final_client).await?;
+                let (final_client, slots) = make_final_client();
+                let h = tunnel_hop(&current_handle, &config, "final host", final_client).await?;
 
-            jump_handles.push(Arc::new(current_handle));
-            emit_step(
-                &app,
-                &session_id,
-                SshStep::TcpConnected,
-                format!("{}:{}", host, port),
-            );
-            (h, slots)
-        };
+                jump_handles.push(Arc::new(current_handle));
+                emit_step(
+                    &app,
+                    &session_id,
+                    SshStep::TcpConnected,
+                    format!("{}:{}", host, port),
+                );
+                (h, slots)
+            };
 
         emit_step(
             &app,
@@ -1347,7 +1384,7 @@ pub async fn connect(
             }
         }
         auth?;
-        break (final_handle, final_routes, final_sshid);
+        break (final_handle, final_routes, final_sshid, final_news);
     };
 
     // The bootstraps and env injection below are POSIX shell; without one they leave a blank terminal.
@@ -1535,6 +1572,13 @@ pub async fn connect(
     }
 
     let handle = Arc::new(final_handle);
+    tokio::spawn(update_host_keys(
+        Arc::clone(&handle),
+        final_news,
+        Arc::clone(&known_hosts),
+        host.to_owned(),
+        port,
+    ));
 
     let control = if wrapped {
         crate::ssh::control_mode::ControlSession::new(
@@ -1637,6 +1681,70 @@ pub async fn connect(
         machine: None,
         platform,
     })
+}
+
+const HOST_KEYS_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Key types this client verifies a proof for; one DSA or sk-* key would fail the whole proof.
+fn provable(key: &russh::keys::PublicKey) -> bool {
+    matches!(
+        key.algorithm(),
+        russh::keys::Algorithm::Ed25519
+            | russh::keys::Algorithm::Ecdsa { .. }
+            | russh::keys::Algorithm::Rsa { .. }
+    )
+}
+
+/// OpenSSH's UpdateHostKeys, only over a session whose key was trusted before this connect.
+async fn update_host_keys<H: client::Handler>(
+    handle: Arc<client::Handle<H>>,
+    mut news: HostKeyNews,
+    known_hosts: Arc<KnownHostsStore>,
+    host: String,
+    port: u16,
+) {
+    let Ok(Ok(keys)) =
+        tokio::time::timeout(HOST_KEYS_WAIT, news.announced.wait_for(Option::is_some))
+            .await
+            .map(|r| r.map(|k| k.clone().unwrap_or_default()))
+    else {
+        return;
+    };
+    let Some(session_fp) = news.known_session.get().cloned() else {
+        return;
+    };
+    let typed: Vec<(String, String)> = keys
+        .iter()
+        .map(|k| {
+            let fp = k.fingerprint(HashAlg::Sha256).to_string();
+            (fp, k.algorithm().as_str().to_string())
+        })
+        .collect();
+    let announced: Vec<String> = typed.iter().map(|(fp, _)| fp.clone()).collect();
+    let unknown = known_hosts.unlearned(&host, port, &announced).await;
+    let new_keys: Vec<(russh::keys::PublicKey, String)> = keys
+        .into_iter()
+        .zip(announced.iter().cloned())
+        .filter(|(k, fp)| provable(k) && unknown.contains(fp))
+        .take(crate::known_hosts::MAX_LIVE_HOST_KEYS)
+        .collect();
+    if !new_keys.is_empty() {
+        let proof = handle
+            .hostkeys_prove(new_keys.iter().map(|(k, _)| k.clone()).collect())
+            .await;
+        if let Err(e) = proof {
+            log::warn!("{host}:{port}: announced host keys not proven, nothing changed: {e}");
+            return;
+        }
+    }
+    let proven: Vec<String> = new_keys.into_iter().map(|(_, fp)| fp).collect();
+    let (added, retired) = known_hosts
+        .update_host_keys(&host, port, &session_fp, &announced, &proven)
+        .await;
+    known_hosts.note_key_types(&host, port, &typed).await;
+    if added + retired > 0 {
+        log::info!("{host}:{port}: host keys updated, {added} learned, {retired} retired");
+    }
 }
 
 /// `keepalive_interval_secs == 0` disables keepalive.
@@ -1971,6 +2079,121 @@ mod tests {
         .await
         .unwrap();
         signs_in_with_its_certificate(&pair.private_key).await;
+    }
+
+    fn ed25519_public(seed: u8) -> russh::keys::PublicKey {
+        let key: russh::keys::PrivateKey =
+            russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into();
+        key.public_key().clone()
+    }
+
+    async fn connected() -> Arc<client::Handle<crate::port_forward::test_ssh::TestClient>> {
+        use crate::port_forward::test_ssh::{connect_to_server, Behavior};
+        let mut handle = connect_to_server(
+            Default::default(),
+            Default::default(),
+            Behavior::GreetThenClose,
+        )
+        .await
+        .unwrap();
+        assert!(handle.authenticate_none("t").await.unwrap().success());
+        Arc::new(handle)
+    }
+
+    fn news(
+        keys: Option<Vec<russh::keys::PublicKey>>,
+        known_session: Option<&str>,
+    ) -> (
+        tokio::sync::watch::Sender<Option<Vec<russh::keys::PublicKey>>>,
+        super::HostKeyNews,
+    ) {
+        let (tx, rx) = tokio::sync::watch::channel(keys);
+        let known = Arc::new(std::sync::OnceLock::new());
+        if let Some(fp) = known_session {
+            known.set(fp.to_string()).unwrap();
+        }
+        (
+            tx,
+            super::HostKeyNews {
+                announced: rx,
+                known_session: known,
+            },
+        )
+    }
+
+    #[tokio::test]
+    async fn host_keys_are_learned_only_when_proven_over_a_key_trusted_before() {
+        use crate::known_hosts::KnownHostsStore;
+        const HOST: &str = "127.0.0.1";
+        let session = "SHA256:session";
+        let store = Arc::new(KnownHostsStore::pinned(&[(HOST, 22, session)]));
+        let fp = ed25519_public(3).fingerprint(HashAlg::Sha256).to_string();
+
+        // This server can't answer hostkeys-prove.
+        let (_tx, n) = news(Some(vec![ed25519_public(3)]), Some(session));
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(!store.is_known(HOST, 22, &fp).await);
+        assert!(store.is_known(HOST, 22, session).await);
+
+        let (tx, n) = news(None, Some(session));
+        drop(tx);
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(!store.is_known(HOST, 22, &fp).await);
+        assert!(store.is_known(HOST, 22, session).await);
+    }
+
+    #[tokio::test]
+    async fn keys_are_retired_only_over_a_key_trusted_before() {
+        const HOST: &str = "127.0.0.1";
+        let session = ed25519_public(4);
+        let session_fp = session.fingerprint(HashAlg::Sha256).to_string();
+        let store = Arc::new(KnownHostsStore::pinned(&[
+            (HOST, 22, session_fp.as_str()),
+            (HOST, 22, "SHA256:old"),
+        ]));
+
+        let (_tx, n) = news(Some(vec![session.clone()]), None);
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(store.is_known(HOST, 22, "SHA256:old").await);
+
+        let (_tx, n) = news(Some(vec![session]), Some(&session_fp));
+        super::update_host_keys(connected().await, n, Arc::clone(&store), HOST.into(), 22).await;
+        assert!(!store.is_known(HOST, 22, "SHA256:old").await);
+        assert!(store.is_known(HOST, 22, &session_fp).await);
+    }
+
+    #[tokio::test]
+    async fn only_a_key_trusted_before_this_connect_marks_a_known_session() {
+        use crate::port_forward::test_ssh::{host_key, spawn_server, Behavior};
+        let fp = host_key()
+            .public_key()
+            .fingerprint(HashAlg::Sha256)
+            .to_string();
+        for (pinned, known) in [
+            (None, false),
+            (Some("SHA256:other"), false),
+            (Some(fp.as_str()), true),
+        ] {
+            let port = spawn_server(Default::default(), Behavior::GreetThenClose).await;
+            let store = match pinned {
+                Some(p) => KnownHostsStore::pinned(&[("127.0.0.1", port, p)]),
+                None => KnownHostsStore::new(),
+            };
+            let handler = SshClient::new("127.0.0.1".into(), port, Arc::new(store));
+            let news = handler.host_key_news();
+            let _ = client::connect(Default::default(), ("127.0.0.1", port), handler).await;
+            assert_eq!(news.known_session.get().is_some(), known, "{pinned:?}");
+        }
+    }
+
+    #[test]
+    fn only_key_types_this_client_can_verify_are_asked_for() {
+        assert!(super::provable(&ed25519_public(1)));
+        let dsa = russh::keys::PublicKey::from_openssh(
+            "ssh-dss AAAAB3NzaC1kc3MAAACBAP1/U4EddRIpUt9KnC7s5Of2EbdSPO9EAMMeP4C2USZpRV1AIlH7WT2NWPq/xfW6MPbLm1Vs14E7gB00b/JmYLdrmVClpJ+f6AR7ECLCT7up1/63xhv4O1fnxqimFQ8E+4P208UewwI1VBNaFpEy9nXzrith1yrv8iIDGZ3RSAHHAAAAFQCXYFCPFSMLzLKSuYKi64QL8Fgc9QAAAIEA9+GghdabPd7LvKtcNrhXuXmUr7v6OuqC+VdMCz0HgmdRWVeOutRZT+ZxBxCBgLRJFnEj6EwoFhO3zwkyjMim4TwWeotUfI0o4KOuHiuzpnWRbqN/C/ohNWLx+2J6ASQ7zKTxvqhRkImog9/hWuWfBpKLZl6Ae1UlZAFMO/7PSSoAAACAU7dvW9Q1rf2T3h3gOeJXVJ1+i3nVF2B9wFMfV33PPRo+29wN4D6TXNCqq19xGXJQxuMdYJ2Qkqvoi9qN5tg/1o+Zk8lzZT9sp+tJSiaRPtjZnmDoM6VZsiSI82s+v6/2C2jKrK2TEEhZsVFzrmnqjtg8CxJOg7qbWr/8f0qMOJ8= t",
+        )
+        .unwrap();
+        assert!(!super::provable(&dsa));
     }
 
     #[test]

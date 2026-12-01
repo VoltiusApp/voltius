@@ -1,6 +1,8 @@
 {
   "knownHosts": {
     "tlsBadge": "TLS",
+    "learnedBadge": "Öğrenildi",
+    "learnedHint": "Otomatik eklendi: sunucu bu anahtarı duyurdu ve kendisinde olduğunu kanıtladı",
     "caVerified": "Sertifika yetkilisi",
     "toolbar": {
       "deleteSelected": "Seçilenleri sil",

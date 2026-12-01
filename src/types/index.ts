@@ -242,6 +242,8 @@ export interface KnownHost {
   created_at: string;
   updated_at: string;
   deleted_at?: string;
+  key_type?: string;
+  learned?: boolean;
   clocks: Record<string, string>;
 }
 
