@@ -1,4 +1,5 @@
 import type { ActiveTunnel, PortForwardingRule, PortForwardingRuleFormData } from "@/types";
+import { isUnixSocketPath } from "@/utils/tunnelFormat";
 import type { PluginActiveTunnel, PluginPortForward, PluginPortForwardInput } from "../api";
 import { vaultOf } from "./vaultOf";
 
@@ -96,9 +97,12 @@ export function createPortForwardsAPI(ports: PortForwardPorts) {
     if (input.name !== undefined && !input.name.trim()) {
       throw new Error("A rule name cannot be empty");
     }
+    // A local rule to a Unix socket on the server (an absolute path) has no remote port.
+    const socket = input.tunnel_type !== "remote" && input.tunnel_type !== "dynamic" && !!input.remote_host && isUnixSocketPath(input.remote_host);
     for (const [field, value] of [["local_port", input.local_port], ["remote_port", input.remote_port]] as const) {
       // A port outside 1-65535 cannot bind; refused here so the failure names
       // the field rather than surfacing as a bind error from the tunnel later.
+      if (field === "remote_port" && socket && value === 0) continue;
       if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > 65535)) {
         throw new Error(`${field} must be a port between 1 and 65535`);
       }

@@ -136,6 +136,7 @@
       "port": "Porta",
       "hostOrSocket": "Host ou socket Unix",
       "socketHint": "Um caminho indica um socket Unix no servidor, como ssh -L porta:/caminho. O servidor precisa permitir isso (AllowStreamLocalForwarding).",
+      "socketProblem": {"length": "O caminho do socket passa dos 107 bytes que um socket Unix permite.", "control": "O caminho do socket não pode conter quebras de linha nem caracteres de controle."},
       "throughTunnel": "através do túnel",
       "reaches": "alcança",
       "backThroughTunnel": "de volta através do túnel",

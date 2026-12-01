@@ -131,6 +131,7 @@
       "port": "Port",
       "hostOrSocket": "Sunucu veya Unix soketi",
       "socketHint": "Bir yol, sunucudaki bir Unix soketini belirtir, ssh -L port:/yol gibi. Sunucunun buna izin vermesi gerekir (AllowStreamLocalForwarding).",
+      "socketProblem": {"length": "Soket yolu, bir Unix soketinin izin verdiği 107 bayttan uzun.", "control": "Soket yolu satır sonu veya kontrol karakteri içeremez."},
       "throughTunnel": "tünel üzerinden",
       "reaches": "şuraya ulaşır",
       "backThroughTunnel": "tünelden geri",

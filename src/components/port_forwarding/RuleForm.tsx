@@ -15,6 +15,7 @@ import type { PortForwardingRule, PortForwardingRuleFormData, TunnelType } from 
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
 import { ReadOnlyFields, withEditAccess, type EditAccessProps } from "@/components/shared/editAccess";
 import { describeRoute, isUnixSocketPath } from "@/utils/tunnelRoute";
+import { unixSocketPathProblem } from "@/utils/tunnelFormat";
 import { EndpointFields, HopArrow, HopCard, ListenerFields, RouteSummary } from "./RuleRoute";
 import { RuleHosts } from "./RuleHosts";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
@@ -51,7 +52,8 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
   const [name, setName] = useState(rule?.name ?? "");
   const [tunnelType, setTunnelType] = useState<TunnelType>(rule?.tunnel_type ?? initialTunnelType ?? "local");
   const [localPort, setLocalPort] = useState(String(rule?.local_port ?? ""));
-  const [remotePort, setRemotePort] = useState(String(rule?.remote_port ?? ""));
+  // A socket rule stores port 0; switching it back to a host starts with an empty port.
+  const [remotePort, setRemotePort] = useState(rule?.remote_port ? String(rule.remote_port) : "");
   const [remoteHost, setRemoteHost] = useState(rule?.remote_host ?? "127.0.0.1");
   const [bindHost, setBindHost] = useState(rule?.bind_host ?? "127.0.0.1");
   const [targetHost, setTargetHost] = useState(rule?.target_host ?? "127.0.0.1");
@@ -80,7 +82,7 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
       setName(rule.name);
       setTunnelType(rule.tunnel_type ?? "local");
       setLocalPort(String(rule.local_port));
-      setRemotePort(String(rule.remote_port));
+      setRemotePort(rule.remote_port ? String(rule.remote_port) : "");
       setRemoteHost(rule.remote_host);
       setBindHost(rule.bind_host ?? "127.0.0.1");
       setTargetHost(rule.target_host ?? "127.0.0.1");
@@ -95,7 +97,7 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
   const buildSaveData = useCallback((): PortForwardingRuleFormData => {
     const lp = parseInt(localPort, 10);
     const rp = parseInt(remotePort, 10);
-    const socket = tunnelType === "local" && isUnixSocketPath(remoteHost);
+    const socket = tunnelType === "local" && isUnixSocketPath(remoteHost.trim());
 
     return {
       name: name.trim(),
@@ -115,8 +117,9 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
   const canSave = useCallback(() => {
     const lp = parseInt(localPort, 10);
     const rp = parseInt(remotePort, 10);
-    const socket = tunnelType === "local" && isUnixSocketPath(remoteHost);
-    return !!name.trim() && !isNaN(lp) && (tunnelType === "dynamic" || socket || !isNaN(rp));
+    const socket = tunnelType === "local" && isUnixSocketPath(remoteHost.trim());
+    if (socket && unixSocketPathProblem(remoteHost.trim())) return false;
+    return !!name.trim() && !isNaN(lp) && rp !== 0 && (tunnelType === "dynamic" || socket || !isNaN(rp));
   }, [localPort, name, remoteHost, remotePort, tunnelType]);
 
   const { schedule, markDirty: markAutosaveDirty, flushAndClose, flush, saveState, blocked } = useAutosave({

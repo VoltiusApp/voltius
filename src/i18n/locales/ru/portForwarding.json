@@ -152,6 +152,7 @@
       "port": "Порт",
       "hostOrSocket": "Хост или Unix-сокет",
       "socketHint": "Путь означает Unix-сокет на сервере, как ssh -L порт:/путь. Сервер должен это разрешать (AllowStreamLocalForwarding).",
+      "socketProblem": {"length": "Путь к сокету длиннее 107 байт, допустимых для Unix-сокета.", "control": "Путь к сокету не может содержать переводы строк и управляющие символы."},
       "throughTunnel": "через туннель",
       "reaches": "ведёт к",
       "backThroughTunnel": "обратно через туннель",

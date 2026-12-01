@@ -52,7 +52,7 @@ export function describeRoute(input: RouteInput, placeholders: RoutePlaceholders
   const { tunnelType, bindHost } = input;
   const localPort = input.localPort.trim();
   const remotePort = input.remotePort.trim();
-  const socket = tunnelType === "local" && isUnixSocketPath(input.remoteHost);
+  const socket = tunnelType === "local" && isUnixSocketPath(input.remoteHost.trim());
   if (!isPort(localPort) || (tunnelType !== "dynamic" && !socket && !isPort(remotePort))) return null;
 
   const audience = audienceOf(bindHost);

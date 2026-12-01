@@ -129,6 +129,7 @@
       "port": "Port",
       "hostOrSocket": "Host or Unix socket",
       "socketHint": "A path names a Unix socket on the server, like ssh -L port:/path. The server must allow it (AllowStreamLocalForwarding).",
+      "socketProblem": {"length": "The socket path is longer than the 107 bytes a Unix socket allows.", "control": "The socket path can't contain line breaks or control characters."},
       "throughTunnel": "through the tunnel",
       "reaches": "reaches",
       "backThroughTunnel": "back through the tunnel",

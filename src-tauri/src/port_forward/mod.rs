@@ -440,7 +440,7 @@ impl PortForwardManager {
             id: uuid::Uuid::new_v4().to_string(),
             tunnel_type: TunnelType::Local,
             local_port: bound_port,
-            remote_port,
+            remote_port: tunnel::target_port(&remote_host, remote_port),
             remote_host,
             bind_host: Some(bind_host),
             target_host: None,

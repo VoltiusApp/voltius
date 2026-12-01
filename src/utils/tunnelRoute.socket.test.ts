@@ -28,3 +28,12 @@ describe("Unix socket targets", () => {
     expect(formatRuleLabel(rule)).not.toContain(":0");
   });
 });
+
+describe("unixSocketPathProblem", () => {
+  it("names what the backend would refuse", async () => {
+    const { unixSocketPathProblem } = await import("./tunnelFormat");
+    expect(unixSocketPathProblem("/var/run/docker.sock")).toBeNull();
+    expect(unixSocketPathProblem(`/${"a".repeat(107)}`)).toBe("length");
+    expect(unixSocketPathProblem("/tmp/a\nb")).toBe("control");
+  });
+});

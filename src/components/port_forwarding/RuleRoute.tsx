@@ -6,6 +6,7 @@ import { Pills } from "@/components/shared/Pills";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { writeClipboard } from "@/utils/clipboard";
 import { AUDIENCE_HOST, audienceOf, type Audience, type RouteSummary as Summary, isUnixSocketPath } from "@/utils/tunnelRoute";
+import { unixSocketPathProblem } from "@/utils/tunnelFormat";
 
 export function HopCard({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
   return (
@@ -97,7 +98,8 @@ export function EndpointFields({ host, onHost, port, onPort, allowSocket = false
   allowSocket?: boolean;
 }) {
   const { t } = useTranslation();
-  const socket = allowSocket && isUnixSocketPath(host);
+  const socket = allowSocket && isUnixSocketPath(host.trim());
+  const problem = socket ? unixSocketPathProblem(host.trim()) : null;
   return (
     <div className={socket ? "space-y-1.5" : "grid grid-cols-[1fr_5.5rem] gap-2"}>
       <div>
@@ -106,7 +108,9 @@ export function EndpointFields({ host, onHost, port, onPort, allowSocket = false
           value={host} onChange={(e) => onHost(e.target.value)} inputMode="url" {...formIdentifierProps} />
       </div>
       {socket
-        ? <p className="text-[10px] leading-relaxed text-(--t-text-dim)">{t("portForwarding.ruleForm.socketHint")}</p>
+        ? problem
+          ? <p role="alert" className="text-[10px] leading-relaxed text-(--t-status-error)">{t(`portForwarding.ruleForm.socketProblem.${problem}`)}</p>
+          : <p className="text-[10px] leading-relaxed text-(--t-text-dim)">{t("portForwarding.ruleForm.socketHint")}</p>
         : <PortInput label={t("portForwarding.ruleForm.port")} placeholder="3000" value={port} onChange={onPort} />}
     </div>
   );

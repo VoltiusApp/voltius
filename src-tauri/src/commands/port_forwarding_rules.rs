@@ -43,17 +43,27 @@ vault_object_commands!(
     delete = pf_rule_delete,
 );
 
+/// A local rule to a Unix socket on the server keeps no port.
+fn socket_port(data: &PortForwardingRuleFormData) -> u16 {
+    if matches!(data.tunnel_type, crate::storage::config::TunnelType::Local) {
+        crate::port_forward::tunnel::target_port(&data.remote_host, data.remote_port)
+    } else {
+        data.remote_port
+    }
+}
+
 fn build_pf_rule(
     id: String,
     data: PortForwardingRuleFormData,
     now: &str,
     created_at: Option<String>,
 ) -> PortForwardingRule {
+    let remote_port = socket_port(&data);
     PortForwardingRule {
         id,
         name: data.name,
         local_port: data.local_port,
-        remote_port: data.remote_port,
+        remote_port,
         remote_host: data.remote_host,
         tunnel_type: data.tunnel_type,
         bind_host: data.bind_host,
@@ -79,6 +89,10 @@ pub fn pf_rule_update(
     let now = Utc::now().to_rfc3339();
     let effective = retarget_vault(rule, &data.vault_id, &now);
     check_vault_write(std::slice::from_ref(&effective))?;
+    let data = PortForwardingRuleFormData {
+        remote_port: socket_port(&data),
+        ..data
+    };
 
     merge_fields!(
         rule,
