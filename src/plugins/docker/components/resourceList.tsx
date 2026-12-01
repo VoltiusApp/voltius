@@ -84,7 +84,7 @@ export function ResourceList({
           <button
             onClick={prune.prune}
             disabled={prune.pruning}
-            className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm text-(--t-status-warning) hover:bg-(--t-bg-hover) disabled:opacity-40"
+            className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm text-(--t-status-warning) hover:bg-(--t-bg-card-hover) disabled:opacity-40"
           >
             <Icon icon="lucide:trash" width={10} />
             {prune.pruning ? t("pruning") : t("prune")}
@@ -131,7 +131,7 @@ export function ResourceRow({
   const { busy, act } = useRowAction(onRemove, onRefresh, removeTitle.toLowerCase());
 
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 border-b border-(--t-border) last:border-0 hover:bg-(--t-bg-hover) group">
+    <div className="flex items-center gap-2 px-3 py-1.5 border-b border-(--t-border) last:border-0 hover:bg-(--t-bg-card-hover) group">
       <div className="flex-1 min-w-0">
         {title}
         {subtitle}

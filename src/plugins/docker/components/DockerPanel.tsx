@@ -268,7 +268,7 @@ export function DockerPanel() {
             <Icon icon="lucide:container" width={22} />
           </div>
           <div>
-            <h3 className="text-sm font-medium text-(--t-text)">{t("androidLocalTitle")}</h3>
+            <h3 className="text-sm font-medium text-(--t-text-primary)">{t("androidLocalTitle")}</h3>
             <p className="mt-1 text-[11px] leading-4 text-(--t-text-muted)">
               {t("androidLocalSub")}
             </p>
@@ -310,15 +310,15 @@ export function DockerPanel() {
             <Icon icon="lucide:container" width={22} />
           </div>
           <div>
-            <h3 className="text-sm font-medium text-(--t-text)">{t("unreachableTitle")}</h3>
+            <h3 className="text-sm font-medium text-(--t-text-primary)">{t("unreachableTitle")}</h3>
             <p className="mt-1 text-[11px] leading-4 text-(--t-text-muted)">
-              {t("unreachableLocalSub")}
+              {t(isRemote ? "unreachableSub" : "unreachableLocalSub")}
             </p>
           </div>
           <button
             onClick={() => fetchForView(state.view)}
             disabled={state.loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-(--t-border) px-2.5 py-1 text-[11px] text-(--t-text-muted) hover:bg-(--t-bg-hover) hover:text-(--t-text) disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-md border border-(--t-border) px-2.5 py-1 text-[11px] text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             <Icon icon="lucide:refresh-cw" width={12} className={state.loading ? "animate-spin" : ""} />
             {t("refresh")}
@@ -365,8 +365,8 @@ export function DockerPanel() {
             title={t(tab.labelKey)}
             className={`flex-1 flex items-center justify-center py-1.5 text-[10px] gap-1 border-b-2 transition-colors ${
               state.view === tab.id
-                ? "border-(--t-accent) text-(--t-text)"
-                : "border-transparent text-(--t-text-muted) hover:text-(--t-text)"
+                ? "border-(--t-accent) text-(--t-text-primary)"
+                : "border-transparent text-(--t-text-muted) hover:text-(--t-text-primary)"
             }`}
           >
             <Icon icon={tab.icon} width={12} />
@@ -382,7 +382,7 @@ export function DockerPanel() {
           <button
             onClick={() => dispatch({ type: state.searchOpen ? "CLOSE_SEARCH" : "OPEN_SEARCH" })}
             title={t("search")}
-            className="relative p-1 text-(--t-text-muted) hover:text-(--t-text)"
+            className="relative p-1 text-(--t-text-muted) hover:text-(--t-text-primary)"
             style={{ color: state.searchOpen ? "var(--t-accent)" : undefined }}
           >
             <Icon icon="lucide:search" width={11} />
@@ -394,7 +394,7 @@ export function DockerPanel() {
             onClick={() => fetchForView(state.view)}
             disabled={state.loading}
             title={t("refresh")}
-            className="p-1 text-(--t-text-muted) hover:text-(--t-text) disabled:opacity-40"
+            className="p-1 text-(--t-text-muted) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             <Icon icon="lucide:refresh-cw" width={11} className={state.loading ? "animate-spin" : ""} />
           </button>
@@ -438,7 +438,7 @@ export function DockerPanel() {
           <button
             onClick={() => dispatch({ type: "CLOSE_SEARCH" })}
             title={t("closeSearch")}
-            className="p-0.5 text-(--t-text-muted) hover:text-(--t-text)"
+            className="p-0.5 text-(--t-text-muted) hover:text-(--t-text-primary)"
           >
             <Icon icon="lucide:x" width={11} />
           </button>

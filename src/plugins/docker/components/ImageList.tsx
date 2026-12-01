@@ -62,7 +62,7 @@ export function ImageList({ images, sessionId, isRemote, localShell, onRefresh }
           onClick={checkAll}
           disabled={isChecking}
           title={t("checkImageUpdates")}
-          className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm text-(--t-text-muted) hover:bg-(--t-bg-hover) hover:text-(--t-text) disabled:opacity-40"
+          className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) disabled:opacity-40"
         >
           <Icon icon="lucide:circle-arrow-up" width={10} className={isChecking ? "animate-pulse" : ""} />
           {isChecking ? t("checking") : t("checkUpdates")}
@@ -135,10 +135,10 @@ function ImageRow({
   const outdated = status?.status === "outdated";
 
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 border-b border-(--t-border) last:border-0 hover:bg-(--t-bg-hover) group">
+    <div className="flex items-center gap-2 px-3 py-1.5 border-b border-(--t-border) last:border-0 hover:bg-(--t-bg-card-hover) group">
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <p className="text-[11px] text-(--t-text) truncate">{repo}</p>
+          <p className="text-[11px] text-(--t-text-primary) truncate">{repo}</p>
           <UpdateBadge status={status} checking={checking} />
         </div>
         <p className="text-[10px] text-(--t-text-muted) font-mono">{ver || "latest"}</p>
