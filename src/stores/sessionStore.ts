@@ -169,7 +169,8 @@ async function buildSshConnectOptions(
   cols?: number;
   rows?: number;
 }> {
-  // Every SSH dial builds its options here, so a sleeping host is woken before each one.
+  // Every terminal dial builds its options here (SFTP wakes in sftpTarget), so a
+  // sleeping host is woken before each one; an awake host costs one probe.
   await wakeBeforeConnect(connection);
   const [jumpHosts, route] = await Promise.all([resolveJumpHosts(connection), resolveFirstHop(connection)]);
   const envVars = connection.env_vars?.map((e): [string, string] => [e.key, e.value]) ?? [];

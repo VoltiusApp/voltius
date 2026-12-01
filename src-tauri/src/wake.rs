@@ -2,7 +2,7 @@
 //! dialed. Six 0xFF bytes and the host's MAC address sixteen times, sent as one
 //! UDP datagram to a broadcast address (the local network's by default).
 
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use tokio::net::UdpSocket;
 
 /// The port most network cards listen on; 7 is the other common one.
@@ -35,23 +35,22 @@ pub fn magic_packet(mac: [u8; 6]) -> [u8; 102] {
     packet
 }
 
-/// Where the packet goes: an IP address, never a name to look up, since the
-/// sleeping host can't answer for itself and a name is usually its own.
+/// Where the packet goes: an IPv4 address, never a name to look up, since the
+/// sleeping host can't answer for itself and a name is usually its own. Wake-on-LAN
+/// is an IPv4 broadcast; IPv6 has no broadcast to send it to.
 fn target(broadcast: Option<&str>, port: Option<u16>) -> Result<SocketAddr, String> {
     let ip = match broadcast.map(str::trim).filter(|b| !b.is_empty()) {
         Some(text) => text
-            .trim_start_matches('[')
-            .trim_end_matches(']')
-            .parse::<IpAddr>()
-            .map_err(|_| format!("{text:?} is not an IP address"))?,
-        None => IpAddr::V4(Ipv4Addr::BROADCAST),
+            .parse::<Ipv4Addr>()
+            .map_err(|_| format!("{text:?} is not an IPv4 address"))?,
+        None => Ipv4Addr::BROADCAST,
     };
     let port = match port {
         Some(0) => return Err("the Wake-on-LAN port must be between 1 and 65535".into()),
         Some(p) => p,
         None => DEFAULT_PORT,
     };
-    Ok(SocketAddr::new(ip, port))
+    Ok(SocketAddr::V4(SocketAddrV4::new(ip, port)))
 }
 
 /// Sends the magic packet for `mac`. A packet a sleeping host never receives
@@ -59,8 +58,7 @@ fn target(broadcast: Option<&str>, port: Option<u16>) -> Result<SocketAddr, Stri
 pub async fn wake(mac: &str, broadcast: Option<&str>, port: Option<u16>) -> Result<(), String> {
     let packet = magic_packet(parse_mac(mac)?);
     let to = target(broadcast, port)?;
-    let bind = if to.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
-    let socket = UdpSocket::bind(bind)
+    let socket = UdpSocket::bind("0.0.0.0:0")
         .await
         .map_err(|e| format!("Wake-on-LAN: {e}"))?;
     socket
@@ -129,11 +127,9 @@ mod tests {
             target(Some("192.168.1.255"), Some(7)).unwrap(),
             "192.168.1.255:7".parse().unwrap()
         );
-        assert_eq!(
-            target(Some("[ff02::1]"), None).unwrap(),
-            "[ff02::1]:9".parse().unwrap()
-        );
         assert!(target(Some("nas.local"), None).is_err());
+        assert!(target(Some("ff02::1"), None).is_err());
+        assert!(target(Some("[ff02::1]"), None).is_err());
         assert!(target(Some("192.168.1.255"), Some(0)).is_err());
     }
 

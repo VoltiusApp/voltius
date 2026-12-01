@@ -4,7 +4,7 @@ import { keyMaterial } from "@/services/credentialLogic";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, ConnectionType, PortKnockSettings, NetbirdSettings, WakeOnLanSettings } from "@/types";
-import { normalizeWakeOnLan } from "@/services/wakeOnLan";
+import { normalizeWakeOnLan, submittedWakeOnLan, wakeSupported } from "@/services/wakeOnLan";
 import WakeOnLanPanel from "./WakeOnLanPanel";
 import { parseWebdavUrl, webDefaultPort } from "@/utils/connectionType";
 import type { KeepalivePreset } from "@/utils/keepalive";
@@ -330,7 +330,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         port_knock: initial?.port_knock || portKnock.enabled || knockSteps.length ? portKnock : undefined,
         netbird: submittedNetbird(),
         // An unfinished MAC keeps what was saved, as an unfinished NetBird setting does.
-        wake_on_lan: wakeOnLan ? normalizeWakeOnLan(wakeOnLan) ?? initial?.wake_on_lan : undefined,
+        wake_on_lan: submittedWakeOnLan(wakeOnLan, initial?.wake_on_lan),
         notes: normalizeNotes(notes),
       } as ConnectionFormData,
       secrets: {
@@ -661,7 +661,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   onClick={() => setShowKnock(true)}
                 />
                 <DrillInRow icon="lucide:bird" label={t("connections.netbird.title")} count={netbird ? 1 : 0} onClick={() => setShowNetbird(true)} />
-                <DrillInRow icon="lucide:sunrise" label={t("connections.wakeOnLan.title")} count={wakeOnLan ? 1 : 0} onClick={() => setShowWakeOnLan(true)} />
+                {(wakeSupported() || !!wakeOnLan) && (
+                  <DrillInRow icon="lucide:sunrise" label={t("connections.wakeOnLan.title")} count={wakeOnLan && normalizeWakeOnLan(wakeOnLan) ? 1 : 0} onClick={() => setShowWakeOnLan(true)} />
+                )}
                 <DrillInRow icon="lucide:file-terminal" label={t("connections.common.environmentVariables")} count={envVars.length} onClick={() => setShowEnvVars(true)} />
                 <HostCommandFields connectionId={initial?.id} fields={hostCommands} markDirty={markDirty} />
                 <SettingRow icon="lucide:key-round" label={t("connections.form.agentForwarding")}>

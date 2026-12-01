@@ -1,14 +1,22 @@
 import { invoke } from "@/lib/invoke";
+import { probeTarget } from "@/services/ping/probe";
+import { getPlatformSync } from "@/utils/platform";
 import type { Connection, WakeOnLanSettings } from "@/types";
 
 /** The longest a connect waits for a host it just woke. */
 export const MAX_WAKE_WAIT_SECS = 120;
 export const DEFAULT_WAKE_PORT = 9;
+/** How often a waking host is asked whether its SSH port answers yet. */
+export const WAKE_POLL_MS = 2_000;
 
-const MAC = /^(?:[0-9a-f]{2}([:-]?)(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}|[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})$/i;
+/** Twelve hex digits, separated by `:`, `-` or `.` anywhere or not at all: what the backend reads. */
+export const isMacAddress = (text: string): boolean => /^[0-9a-f]{12}$/i.test(text.trim().replace(/[:.-]/g, ""));
 
-/** `aa:bb:cc:dd:ee:ff`, `aa-bb-…`, `aabb.ccdd.eeff` or `aabbccddeeff`, as the backend reads them. */
-export const isMacAddress = (text: string): boolean => MAC.test(text.trim());
+/**
+ * iOS sends to broadcast addresses only with an entitlement Apple grants on
+ * request, which Voltius doesn't have: there the feature is hidden and skipped.
+ */
+export const wakeSupported = (): boolean => getPlatformSync() !== "ios";
 
 /** What the form saves: a complete setting, or nothing while the MAC is unfinished. */
 export function normalizeWakeOnLan(s: WakeOnLanSettings): WakeOnLanSettings | undefined {
@@ -24,21 +32,60 @@ export function normalizeWakeOnLan(s: WakeOnLanSettings): WakeOnLanSettings | un
   };
 }
 
+/**
+ * The host's setting as the form submits it: the edited one once its MAC is
+ * complete, the saved one while it is still being typed, nothing once turned off.
+ */
+export function submittedWakeOnLan(
+  edited: WakeOnLanSettings | undefined,
+  saved: WakeOnLanSettings | undefined,
+): WakeOnLanSettings | undefined {
+  if (!edited) return undefined;
+  return normalizeWakeOnLan(edited) ?? saved;
+}
+
 export function sendWakePacket(s: WakeOnLanSettings): Promise<void> {
   return invoke<void>("wake_on_lan", { mac: s.mac.trim(), broadcast: s.broadcast?.trim() || null, port: s.port ?? null });
 }
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Whether the host's SSH port answers, the same probe as the reachability dot. */
+async function answers(conn: Connection): Promise<boolean> {
+  const target = { key: `wake:${conn.id}`, host: conn.host, port: conn.port, connectionIds: [conn.id], sessionId: null, connection: conn };
+  return (await probeTarget(target)).status === "up";
+}
+
+export interface WakeDeps {
+  answers?: (conn: Connection) => Promise<boolean>;
+  sleep?: (ms: number) => Promise<void>;
+}
+
 /**
- * Wakes a host set to be woken on connect, then gives it its time to boot. A
- * packet that can't leave this device doesn't stop the connect: the host may be
- * awake already.
+ * Wakes a host set to be woken on connect. A host whose SSH port already
+ * answers gets no packet and no wait; otherwise the packet goes out and the
+ * connect waits until the port answers, at most `wait_secs`. A packet that
+ * can't leave this device boots nothing, so the connect goes ahead at once.
+ * A host with reachability checks turned off isn't probed: it gets the
+ * packet and the whole wait.
  */
-export async function wakeBeforeConnect(conn: Pick<Connection, "wake_on_lan">, sleep = pause): Promise<void> {
+export async function wakeBeforeConnect(conn: Connection, { answers: isUp = answers, sleep = pause }: WakeDeps = {}): Promise<void> {
   const wol = conn.wake_on_lan;
-  if (!wol?.on_connect || !isMacAddress(wol.mac)) return;
-  await sendWakePacket(wol).catch(() => {});
-  const secs = Math.min(Math.max(wol.wait_secs ?? 0, 0), MAX_WAKE_WAIT_SECS);
-  if (secs > 0) await sleep(secs * 1000);
+  if (!wol?.on_connect || !isMacAddress(wol.mac) || !wakeSupported()) return;
+  const probe = !conn.ping_disabled;
+  if (probe && (await isUp(conn))) return;
+  try {
+    await sendWakePacket(wol);
+  } catch {
+    return;
+  }
+  const budget = Math.min(Math.max(wol.wait_secs ?? 0, 0), MAX_WAKE_WAIT_SECS) * 1000;
+  if (!probe) {
+    if (budget > 0) await sleep(budget);
+    return;
+  }
+  for (let waited = 0; waited < budget; waited += WAKE_POLL_MS) {
+    await sleep(Math.min(WAKE_POLL_MS, budget - waited));
+    if (await isUp(conn)) return;
+  }
 }

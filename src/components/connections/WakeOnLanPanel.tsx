@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WakeOnLanSettings } from "@/types";
 import { DEFAULT_WAKE_PORT, MAX_WAKE_WAIT_SECS, isMacAddress, normalizeWakeOnLan, sendWakePacket } from "@/services/wakeOnLan";
@@ -16,6 +16,9 @@ export default function WakeOnLanPanel({ settings, onChange, onBack }: {
 }) {
   const { t } = useTranslation();
   const [sent, setSent] = useState<"sending" | "sent" | { error: string } | null>(null);
+  // Turning it off and on again in one edit brings back what was typed.
+  const lastOn = useRef<WakeOnLanSettings>(settings ?? { mac: "" });
+  if (settings) lastOn.current = settings;
   const patch = (fields: Partial<WakeOnLanSettings>) => {
     setSent(null);
     onChange({ mac: "", ...settings, ...fields });
@@ -57,7 +60,7 @@ export default function WakeOnLanPanel({ settings, onChange, onBack }: {
       <SlideOverHeader icon="lucide:sunrise" title={t("connections.wakeOnLan.title")} onBack={onBack} />
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2">
         <SettingRow icon="lucide:power" label={t("connections.wakeOnLan.enable")}>
-          <Toggle checked={!!settings} onChange={(on) => { setSent(null); onChange(on ? { mac: "" } : undefined); }} />
+          <Toggle checked={!!settings} onChange={(on) => { setSent(null); onChange(on ? lastOn.current : undefined); }} />
         </SettingRow>
         <FormHint>{t("connections.wakeOnLan.hint")}</FormHint>
         {settings && (
