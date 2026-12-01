@@ -1,4 +1,4 @@
-import { identifier, type Cell, type DatabaseEngine, type GridTable, type Statement } from "./gridEdits";
+import { identifier, type Cell, type DatabaseEngine, type GridTable, type Statement } from "./gridEdits.ts";
 
 export interface DatabaseObject { schema: string; name: string; kind: string; editable: boolean }
 export interface TableInfo extends GridTable { columns: { name: string; type: string; writable: boolean }[] }
@@ -49,14 +49,29 @@ export function tableInfo(table: DatabaseObject, rows: Cell[][]): TableInfo {
     .sort((a,b) => a.ordinal - b.ordinal).map(k => k.index) };
 }
 
-export function pageQuery(engine: DatabaseEngine, table: TableInfo, page: number): Statement {
+export interface BrowseOptions { sort?: number; descending?: boolean; filterColumn?: number; contains?: string }
+export function pageQuery(engine: DatabaseEngine, table: TableInfo, page: number, options: BrowseOptions = {}): Statement {
   if (!Number.isSafeInteger(page) || page < 0 || page > 1_000_000) throw Error("Invalid page");
   const q = (s: string) => identifier(engine, s);
   const columns = table.columns.map(c => q(c.name));
-  const keys = table.primaryKey.map(i => columns[i]);
+  const keys = table.primaryKey.filter(i=>i!==options.sort).map(i => columns[i]);
+  if (options.sort !== undefined) {
+    if (!columns[options.sort]) throw Error("Unknown sort column");
+    keys.unshift(columns[options.sort] + (options.descending ? " DESC" : " ASC"));
+  }
   // Rows without a key are browsable. The database supplies their ordering.
   const order = keys.length ? " ORDER BY " + keys.join(",") : engine === "sqlserver" ? " ORDER BY (SELECT NULL)" : "";
   const limit = engine === "sqlserver" ? " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" : " LIMIT ? OFFSET ?";
-  return { sql: "SELECT " + columns.join(",") + " FROM " + q(table.schema) + "." + q(table.name) + order + limit,
-    parameters: engine === "sqlserver" ? [page * pageSize, pageSize] : [pageSize, page * pageSize] };
+  let where="";
+  const parameters: Cell[]=[];
+  if (options.contains && options.filterColumn !== undefined) {
+    const column=columns[options.filterColumn];
+    if(!column) throw Error("Unknown filter column");
+    const type=engine==="sqlserver"?"nvarchar(max)":engine==="mysql"||engine==="mariadb"?"CHAR":"TEXT";
+    where=" WHERE CAST("+column+" AS "+type+") LIKE ? ESCAPE '!'";
+    parameters.push("%"+options.contains.replaceAll("!","!!").replaceAll("%","!%").replaceAll("_","!_")+"%");
+  }
+  const offset=BigInt(page*pageSize), size=BigInt(pageSize);
+  parameters.push(...(engine==="sqlserver"?[offset,size]:[size,offset]));
+  return {sql:"SELECT "+columns.join(",")+" FROM "+q(table.schema)+"."+q(table.name)+where+order+limit,parameters};
 }

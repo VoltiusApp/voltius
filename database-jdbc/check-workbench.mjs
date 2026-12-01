@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { delimiter } from "node:path";
+import { describeTable, listObjects, pageQuery, tableInfo } from "../src/lib/database/catalog.ts";
+import { saveGridEdits } from "../src/lib/database/gridEdits.ts";
+import { importCsv } from "../src/lib/database/csv.ts";
+import { insertScript } from "../src/lib/database/sqlExport.ts";
+
+const engine = process.argv[2];
+const classpath = ["database-jdbc/target/classes", "database-jdbc/target/drivers/*"].join(delimiter);
+const child = spawn("java", ["-Djavax.net.ssl.trustStore="+process.env.DB_TEST_TRUST,
+  "-Djavax.net.ssl.trustStorePassword=changeit", "-cp", classpath, "app.voltius.database.JdbcWorker"],
+  {stdio:["pipe","pipe","inherit"]});
+const exited=once(child,"exit"), lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
+async function request(data) {
+  child.stdin.write(JSON.stringify(data)+"\n");
+  const {done,value}=await lines.next();
+  if(done) throw Error("Worker closed its pipe");
+  const reply=JSON.parse(value);
+  if(reply.error) throw Error(reply.error);
+  return reply.ok;
+}
+const encode=v=>v===null?{type:"null"}:{type:typeof v==="bigint"?"integer":"text",value:String(v)};
+const decode=c=>c.type==="null"?null:c.type==="integer"?BigInt(c.value):c.value;
+async function query({sql,parameters=[]}) {
+  const sets=await request({op:"query",sql,parameters:parameters.map(encode)});
+  return sets.map(s=>({...s,rows:s.rows.map(row=>row.map(decode))}));
+}
+const connection={engine,positionalParameters:true,async writeTransaction(run){
+  await request({op:"begin"});
+  try {const value=await run({rows:async q=>(await query(q))[0].rows,execute:async q=>(await query(q))[0].affected});await request({op:"commit"});return value;}
+  catch(e){await request({op:"rollback"});throw e;}
+}};
+const timeout=setTimeout(()=>child.kill(),60_000);
+try {
+  await request({engine,host:"localhost",port:Number(process.env.DB_PORT),database:process.env.DB_NAME,user:process.env.DB_USER,password:process.env.DB_PASSWORD});
+  const name="voltius_workbench_check";
+  await query({sql:"CREATE TABLE "+name+" (id BIGINT PRIMARY KEY, label VARCHAR(100))"});
+  try {
+    const [set]=await query(listObjects(engine,name));
+    const row=set.rows.find(r=>r[1]===name);
+    assert.ok(row,"Table missing from the catalog");
+    const object={schema:String(row[0]),name,kind:String(row[2]),editable:Number(row[3])===1};
+    assert.equal(object.editable,true);
+    const [cols]=await query(describeTable(engine,object));
+    const info=tableInfo(object,cols.rows);
+    assert.deepEqual(info.primaryKey,[0]);
+    await saveGridEdits(connection,info,importCsv('id,label\r\n123,"Ada, Jr."\r\n',info,false));
+    const [page]=await query(pageQuery(engine,info,0,{filterColumn:1,contains:"Ada",sort:1,descending:true}));
+    assert.deepEqual(page.rows,[[123n,"Ada, Jr."]]);
+    const original=page.rows[0];
+    await saveGridEdits(connection,info,[{kind:"update",original,values:new Map([[1,"Changed"]])}]);
+    await assert.rejects(saveGridEdits(connection,info,[{kind:"delete",original}]),/Row changed/);
+    await saveGridEdits(connection,info,[{kind:"delete",original:[123n,"Changed"]}]);
+    await query({sql:insertScript(engine,info,[original])});
+    assert.deepEqual((await query(pageQuery(engine,info,0)))[0].rows,[original]);
+  } finally {await query({sql:"DROP TABLE "+name});}
+  console.log("Workbench catalog, paging, filter, CSV, grid conflict and SQL export round trip passed for "+engine);
+} finally { child.stdin.end(); await exited; clearTimeout(timeout); }

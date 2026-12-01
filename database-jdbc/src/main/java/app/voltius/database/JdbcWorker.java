@@ -25,14 +25,6 @@ public final class JdbcWorker {
             throw new IllegalArgumentException("Invalid address");
         String database = field(request, "database");
         if (database.isBlank() || database.indexOf(0) >= 0) throw new IllegalArgumentException("Database required");
-        if (request.has("tunnel") && request.get("tunnel").getAsBoolean()) {
-            if (host.matches("[0-9.]+") || host.contains(":")) throw new IllegalArgumentException("A DNS name is required for tunnel certificate validation");
-            Path hosts = Files.createTempFile("voltius-db-", ".hosts");
-            hosts.toFile().deleteOnExit();
-            Files.writeString(hosts, "127.0.0.1 localhost " + host + "\n");
-            // Only this JVM resolves the certified database name to the forwarded port.
-            System.setProperty("jdk.net.hosts.file", hosts.toString());
-        }
         Properties props = new Properties();
         props.setProperty("user", field(request, "user"));
         props.setProperty("password", field(request, "password"));
@@ -66,7 +58,20 @@ public final class JdbcWorker {
             default -> throw new IllegalArgumentException("Unsupported engine");
         }
         DriverManager.setLoginTimeout(12);
-        return DriverManager.getConnection(url, props);
+        Path hosts = null;
+        try {
+            if (request.has("tunnel") && request.get("tunnel").getAsBoolean()) {
+                if (host.matches("[0-9.]+") || host.contains(":")) throw new IllegalArgumentException("Use the database DNS name through SSH");
+                hosts = Files.createTempFile("voltius-db-", ".hosts");
+                Files.writeString(hosts, "127.0.0.1 localhost " + host + "\n");
+                // Only this JVM resolves the certified database name to the forwarded port.
+                System.setProperty("jdk.net.hosts.file", hosts.toString());
+            }
+            return DriverManager.getConnection(url, props);
+        } finally {
+            props.clear();
+            if (hosts != null) Files.deleteIfExists(hosts);
+        }
     }
 
     private static String networkUrl(String protocol, String host, int port, String database) throws Exception {
@@ -152,7 +157,11 @@ public final class JdbcWorker {
                 JsonObject cell = arg.getAsJsonObject(); String s = field(cell, "value");
                 switch (field(cell, "type")) {
                     case "null" -> stmt.setObject(++i, null);
-                    case "integer" -> stmt.setBigDecimal(++i, new java.math.BigDecimal(s));
+                    case "integer" -> {
+                        java.math.BigInteger n = new java.math.BigInteger(s);
+                        if (n.bitLength() <= 63) stmt.setLong(++i, n.longValueExact());
+                        else stmt.setBigDecimal(++i, new java.math.BigDecimal(n));
+                    }
                     case "real" -> stmt.setDouble(++i, Double.parseDouble(s));
                     case "text" -> stmt.setString(++i, s);
                     case "blob" -> stmt.setBytes(++i, Base64.getDecoder().decode(s));

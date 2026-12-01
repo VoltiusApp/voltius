@@ -3,16 +3,18 @@ import CodeMirror from "@uiw/react-codemirror";
 import { sql, MSSQL, MySQL, PostgreSQL, SQLite } from "@codemirror/lang-sql";
 import type { EditorView } from "@codemirror/view";
 import { applyEdits, query, transaction, type DatabaseSession, type ResultSet } from "@/lib/database/client";
-import { describeTable, listObjects, pageQuery, pageSize, tableInfo, type DatabaseObject, type TableInfo } from "@/lib/database/catalog";
+import { describeTable, listObjects, pageQuery, pageSize, tableInfo, type BrowseOptions, type DatabaseObject, type TableInfo } from "@/lib/database/catalog";
 import { type GridEdit } from "@/lib/database/gridEdits";
 import { exportResult } from "@/lib/database/files";
 import { DataGrid } from "./DataGrid";
+import { TableFiles } from "./TableFiles";
 
 export function Worksheet({ session, close }: { session: DatabaseSession; close: ()=>void }) {
   const [objects,setObjects] = useState<DatabaseObject[]>([]), [filter,setFilter] = useState("");
   const [catalogLimited,setCatalogLimited] = useState(false), [error,setError] = useState("");
   const [table,setTable] = useState<TableInfo>(), [editable,setEditable] = useState(false);
   const [page,setPage] = useState(0), [results,setResults] = useState<ResultSet[]>([]);
+  const [browse,setBrowse]=useState<BrowseOptions>({}), [draft,setDraft]=useState<BrowseOptions>({});
   const [mode,setMode] = useState<"query"|"data"|"structure">("query"), [text,setText] = useState("");
   const [busy,setBusy] = useState(false), [inTransaction,setInTransaction] = useState(false);
   const running=useRef(false), editor=useRef<EditorView | null>(null);
@@ -33,8 +35,8 @@ export function Worksheet({ session, close }: { session: DatabaseSession; close:
   useEffect(()=>{ void run(()=>refresh("")); },[run,refresh]);
   const extensions=useMemo(()=>[sql({dialect: {sqlite:SQLite,postgresql:PostgreSQL,mysql:MySQL,mariadb:MySQL,sqlserver:MSSQL}[session.engine],
     schema:Object.fromEntries(objects.map(o=>[o.name, o.name===table?.name ? table.columns.map(c=>c.name) : []]))})],[session.engine,objects,table]);
-  async function loadPage(info: TableInfo, at: number) {
-    const sets = await query(session.id,pageQuery(session.engine,info,at));
+  async function loadPage(info: TableInfo, at: number, opts=browse) {
+    const sets = await query(session.id,pageQuery(session.engine,info,at,opts));
     show(sets); setPage(at);
   }
   function openTable(item: DatabaseObject) {
@@ -42,7 +44,7 @@ export function Worksheet({ session, close }: { session: DatabaseSession; close:
       const [cols]=await query(session.id,describeTable(session.engine,item));
       if (cols.truncated || !cols.rows.length) throw Error("The full column list could not be loaded.");
       const info=tableInfo(item,cols.rows);
-      await loadPage(info,0); setTable(info); setEditable(item.editable); setMode("data");
+      await loadPage(info,0,{}); setBrowse({});setDraft({});setTable(info); setEditable(item.editable); setMode("data");
     });
   }
   function execute() {
@@ -89,11 +91,18 @@ export function Worksheet({ session, close }: { session: DatabaseSession; close:
       {mode==="structure" && table ? <div className="db-grid"><table><thead><tr><th>Column</th><th>Type</th><th>Primary key</th></tr></thead>
         <tbody>{table.columns.map((c,i)=><tr key={c.name}><td>{c.name}</td><td>{c.type}</td><td>{table.primaryKey.includes(i) ? table.primaryKey.indexOf(i)+1 : ""}</td></tr>)}</tbody></table></div> : <>
         {mode==="data" && table && <div className="db-bar">
+          <label>Filter <select value={draft.filterColumn??0} onChange={e=>setDraft({...draft,filterColumn:Number(e.target.value)})}>{table.columns.map((c,i)=><option key={i} value={i}>{c.name}</option>)}</select></label>
+          <input aria-label="Contains" value={draft.contains??""} onChange={e=>setDraft({...draft,contains:e.target.value})} placeholder="Contains…"/>
+          <label>Sort <select value={draft.sort??""} onChange={e=>setDraft({...draft,sort:e.target.value===""?undefined:Number(e.target.value)})}><option value="">Primary key</option>{table.columns.map((c,i)=><option key={i} value={i}>{c.name}</option>)}</select></label>
+          <label><input type="checkbox" checked={!!draft.descending} onChange={e=>setDraft({...draft,descending:e.target.checked})}/> Descending</label>
+          <button disabled={busy} onClick={()=>void run(async()=>{const opts={...draft,filterColumn:draft.filterColumn??0};await loadPage(table,0,opts);setBrowse(opts);})}>Apply</button>
           <button disabled={busy||page===0} onClick={()=>void run(()=>loadPage(table,page-1))}>Previous</button><span>Page {page+1}</span>
           <button disabled={busy||results[0]?.rows.length!==pageSize} onClick={()=>void run(()=>loadPage(table,page+1))}>Next</button>
           <button disabled={busy} onClick={()=>void run(()=>loadPage(table,page))}>Refresh</button></div>}
         {results.map((r,i)=><section className="db-result" key={resultVersion+"-"+i}>
           <DataGrid result={r} table={mode==="data" && editable && session.writable && !inTransaction ? table : undefined} disabled={busy} save={save}/>
+          {mode==="data" && table && <TableFiles table={table} result={r} engine={session.engine} busy={busy}
+            writable={editable && session.writable && !inTransaction} save={save}/>}
           {r.columns.length>0 && <div className="db-bar"><button onClick={()=>void run(()=>exportResult(r,"csv"))}>Export shown rows as CSV</button>
             <button onClick={()=>void run(()=>exportResult(r,"json"))}>Export JSON</button></div>}
         </section>)}</>}

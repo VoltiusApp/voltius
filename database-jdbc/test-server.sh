@@ -52,3 +52,4 @@ cat "$work/check.log"
 "${java_test[@]}" "$engine" ok db.voltius.test
 "${java_test[@]}" "$engine" reject wrong.voltius.test
 java -cp "$classpath" "$class" "$engine" reject
+DB_TEST_TRUST="$work/trust.p12" node database-jdbc/check-workbench.mjs "$engine"

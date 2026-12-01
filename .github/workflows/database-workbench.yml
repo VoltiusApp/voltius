@@ -16,7 +16,8 @@ jobs:
         with: {node-version: '24'}
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: node --test tests/database/gridEdits.test.mjs
+      - run: node --test tests/database/*.test.mjs
+      - uses: swatinem/rust-cache@v2
       - run: 'cargo test --locked -p voltius --lib database::'
   server:
     runs-on: ubuntu-latest
@@ -28,5 +29,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v5
         with: {distribution: temurin, java-version: '21', cache: maven}
+      - uses: actions/setup-node@v7
+        with: {node-version: '24'}
       - run: mvn -B -f database-jdbc/pom.xml package
       - run: bash database-jdbc/test-server.sh "${{ matrix.engine }}"
