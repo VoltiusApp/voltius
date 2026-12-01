@@ -192,7 +192,7 @@
         ]
       },
       "integrations": {
-        "mobileSub": "MCP server pro AI agenty",
+        "mobileSub": "Správci hesel, MCP server",
         "label": "Integrace",
         "keywords": [
           "mcp",
@@ -664,6 +664,7 @@
     "integrations": {
       "mcp": {
         "title": "MCP",
+        "desktopOnly": "Jen na počítači: klienti MCP se k Voltiusu připojují přes místní soket na vašem počítači.",
         "sub": "Umožní lokálním MCP klientům (například Claude Code) přes soukromý socket spouštět příkazy, číst, zapisovat a mazat soubory na všech hostech ve vašem trezoru i na tomto počítači, vytvářet, měnit nebo mazat uložená připojení, klíče a identity, spouštět vaše uložené úryvky na těchto hostech, schvalovat klíče SSH hostů, číst příkazy, které jste napsali, zobrazovat, rušit nebo opakovat vaše přenosy souborů, zjišťovat, které z uložených hostů jsou dostupné, přeskupovat karty terminálu a rozdělené panely, spravovat členství a pozvánky vašeho týmu, sdílet terminálové relace s týmem nebo předávat jejich ovládání, číst a měnit všechna nastavení této aplikace a číst vaše předplatné. Schválení probíhá v daném klientovi, ne ve Voltius. Ve výchozím stavu vypnuto. Může také instalovat, aktualizovat a odebírat pluginy a exportovat či importovat vaše uložené objekty.",
         "running": "Běží",
         "quickSetup": {

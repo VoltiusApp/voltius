@@ -15,6 +15,7 @@ import { loadPublicKeys } from "@/services/publicKeyStore";
 import { IMPORTERS, parseImport } from "@/services/import-export/importers";
 import { useImportStores, useReloadFns, useStoreSlices, useDeleteStores } from "./useStores";
 import { ActionBtn, VaultChipSelect, useVaultList } from "./shared";
+import { SourceChip } from "./SourceChip";
 import { CheckboxBox } from "@/components/shared/Checkbox";
 import { FileInputArea } from "./FileInputArea";
 import { searchMatcher } from "@/utils/search";
@@ -22,7 +23,6 @@ import { defaultActions, setActions, type ItemAction } from "./importActions";
 import { useTeamStore } from "@/stores/teamStore";
 import { isTeamVaultId } from "@/stores/teamVaultMap";
 import { isMobileShell, useIsMobile } from "@/utils/platform";
-import { choiceHover } from "@/components/shared/selectableChip";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
 
 type ItemMeta = { isDupe: boolean };
@@ -174,24 +174,6 @@ function GroupHeader({ label, icon, included, total, allSkipped, collapsed, onTo
 }
 
 // StrictMode re-runs mount effects; a reset there would drop an auto-extract already in flight.
-function SourceChip({ active, dimmed = false, onClick, children }: { active: boolean; dimmed?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors${choiceHover(active)}${dimmed ? " opacity-50" : ""}`}
-      style={{
-        background: active ? "color-mix(in srgb, var(--t-accent) 12%, transparent)" : "var(--t-bg-elevated)",
-        border: `1px solid ${active ? "var(--t-accent)" : "var(--t-border-hover)"}`,
-        color: active ? "var(--t-accent)" : "var(--t-text-primary)",
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
 function useOnChange<T>(value: T, onChange: () => void) {
   const prev = useRef(value);
   useEffect(() => {

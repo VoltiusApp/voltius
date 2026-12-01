@@ -142,7 +142,7 @@
       "account":        { "mobileSub": "账户模式、应用锁", "label": "账户",         "keywords": ["个人资料", "登录", "认证"] },
       "sync":           { "mobileSub": "云、本地网络及同步内容", "label": "同步",            "keywords": ["备份", "云", "gist", "同步", "pro", "本地", "网络", "附近", "wifi", "局域网", "配对", "设备", "tailscale", "vpn"] },
       "plugins":        { "mobileSub": "已安装插件和插件目录", "label": "插件",         "keywords": ["扩展", "附加组件", "市场"] },
-      "integrations":   { "mobileSub": "供 AI 代理使用的 MCP 服务器", "label": "集成",         "keywords": ["mcp", "claude", "claude code", "服务器", "socket", "代理"] },
+      "integrations":   { "mobileSub": "密码管理器、MCP 服务器", "label": "集成",         "keywords": ["mcp", "claude", "claude code", "服务器", "socket", "代理"] },
       "terminal":       { "mobileSub": "光标、回滚、粘贴", "label": "终端",        "keywords": ["光标", "回滚", "粘贴", "括号", "复制", "小地图", "缓冲区"] },
       "devices": { "mobileSub": "允许你的设备在此打开文件", "label": "文件共享", "keywords": ["设备", "文件", "sftp", "共享", "文件夹", "访问"] },
       "sftp":           { "mobileSub": "下载、传输、编辑器", "label": "SFTP",            "keywords": ["文件", "传输", "ftp", "文件"] },
@@ -521,6 +521,7 @@
     "integrations": {
       "mcp": {
         "title": "MCP",
+        "desktopOnly": "仅限桌面：MCP 客户端通过你电脑上的本地套接字连接 Voltius。",
         "sub": "允许本地 MCP 客户端（如 Claude Code）在您保险库中的所有主机以及本机上执行命令，读取、写入和删除文件，创建、修改或删除已保存的连接、密钥和身份，在这些主机上运行您保存的代码片段，信任 SSH 主机密钥，读取您输入过的命令，查看、取消或重试您的文件传输，查看已保存主机的可达状态，重新排列您的终端标签页和分屏面板，管理您团队的成员和邀请，与团队共享终端会话或移交其控制权，读取和修改应用的所有设置，以及读取您的订阅信息，以上操作均通过私有 socket 进行。审批在该客户端中进行，而不是在 Voltius 中。默认关闭。它还可以安装、更新和移除插件，并导出或导入你保存的对象。",
         "running": "运行中",
         "quickSetup": {

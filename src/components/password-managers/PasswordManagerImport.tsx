@@ -9,6 +9,7 @@ import type { PmLink } from "@/services/passwordManagers/links";
 import { addLinks, loadLinkDoc, newLink } from "@/services/passwordManagers/check";
 import { importIntoVault } from "@/services/import-export/storeAccess";
 import { teamIdOfVault } from "@/services/secretRouting";
+import { SourceChip } from "@/components/import-export/SourceChip";
 
 const NAMES: Record<PmManager, string> = { onepassword: "1Password", bitwarden: "Bitwarden" };
 const CLI: Record<PmManager, string> = { onepassword: "op", bitwarden: "bw" };
@@ -133,17 +134,11 @@ export function PasswordManagerImport({ vaultIds, onImported }: { vaultIds: stri
 
   return (
     <div className="flex flex-col gap-3" data-pm-import>
-      <div className="flex gap-1.5">
+      <div data-chip-group className="flex flex-wrap gap-1.5">
         {PM_MANAGERS.map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setManager(m)}
-            aria-pressed={manager === m}
-            className={`px-2.5 py-1.5 rounded-lg text-sm border ${manager === m ? "border-(--t-accent) text-(--t-accent)" : "border-(--t-border-hover) text-(--t-text-primary)"}`}
-          >
+          <SourceChip key={m} active={manager === m} onClick={() => setManager(m)}>
             {NAMES[m]}
-          </button>
+          </SourceChip>
         ))}
       </div>
       <p className="text-xs text-(--t-text-dim) flex items-center gap-1.5">
@@ -223,13 +218,13 @@ export function PasswordManagerImport({ vaultIds, onImported }: { vaultIds: stri
               })}
             </ul>
           )}
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-(--t-text-dim)" role="status">{result}</span>
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex-1 min-w-0 text-xs text-(--t-text-dim)" role="status">{result}</span>
             <button
               type="button"
               disabled={busy || selected.size === 0}
               onClick={() => void importSelected()}
-              className="px-3 py-2 text-sm rounded-lg bg-(--t-accent) text-(--t-on-accent) disabled:opacity-50"
+              className="shrink-0 whitespace-nowrap px-3 py-2 text-sm rounded-lg bg-(--t-accent) text-(--t-on-accent) disabled:opacity-50"
             >
               {t(k("importSelected"), { count: selected.size })}
             </button>

@@ -191,7 +191,7 @@
         ]
       },
       "integrations": {
-        "mobileSub": "Servidor MCP para agentes de IA",
+        "mobileSub": "Gestores de palavras-passe, servidor MCP",
         "label": "Integrações",
         "keywords": [
           "mcp",
@@ -659,6 +659,7 @@
     "integrations": {
       "mcp": {
         "title": "MCP",
+        "desktopOnly": "Só no computador: os clientes MCP acedem ao Voltius por um socket local no seu computador.",
         "sub": "Permite que clientes MCP locais (como o Claude Code) executem comandos, leiam, gravem e excluam ficheiros em todos os hosts do seu cofre e neste computador, criem, alterem ou excluam conexões, chaves e identidades guardadas, executem seus snippets guardados nesses hosts, autorizem chaves de host SSH, leiam os comandos que você digitou, vejam, cancelem ou repitam suas transferências de ficheiros, vejam quais dos seus hosts guardados estão acessíveis, reorganizem suas abas de terminal e painéis divididos, gerenciem a associação e os convites da sua equipe, compartilhem suas sessões de terminal com sua equipe ou transfiram o controle delas, leiam e alterem todas as configurações deste aplicativo e leiam sua assinatura, por meio de um socket privado. A aprovação acontece nesse cliente, não no Voltius. Desativado por padrão. Também pode instalar, atualizar e remover plugins, e exportar ou importar seus objetos guardados.",
         "running": "Em execução",
         "quickSetup": {

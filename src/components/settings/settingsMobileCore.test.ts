@@ -12,7 +12,7 @@ function assertEqual<T>(actual: T, expected: T, msg: string): void {
 // shortcuts is hidden on mobile
 {
   assertEqual(MOBILE_HIDDEN_SECTIONS.has("shortcuts"), true, "shortcuts hidden");
-  assertEqual(MOBILE_HIDDEN_SECTIONS.has("integrations"), true, "integrations (MCP) hidden");
+  assertEqual(MOBILE_HIDDEN_SECTIONS.has("integrations"), false, "integrations shown greyed (password managers, MCP)");
   assertEqual(MOBILE_HIDDEN_SECTIONS.has("appearance"), false, "appearance not hidden");
 }
 
@@ -25,7 +25,7 @@ function assertEqual<T>(actual: T, expected: T, msg: string): void {
     { id: "about" as const, label: "About", icon: "z" },
   ];
   const out = mobileSettingsNav(nav);
-  assertEqual(out.map((n) => n.id), ["appearance", "about"], "nav drops shortcuts + integrations");
+  assertEqual(out.map((n) => n.id), ["appearance", "integrations", "about"], "nav drops shortcuts");
 }
 
 // visiblePlugins: on desktop keep everything (incl. desktopOnly)
