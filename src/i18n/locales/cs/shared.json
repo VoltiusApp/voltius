@@ -102,7 +102,7 @@
         "pausedVaults": "Trezory nad rámec prvního",
         "pausedTeam": "Týmové trezory a živé týmové relace",
         "free": "Stále zdarma, navždy",
-        "freeCore": "SSH, SFTP, Docker, pluginy",
+        "freeCore": "SSH, SFTP, kontejnery, pluginy",
         "freeSync": "Synchronizace přes vlastní Gist/S3",
         "freeExport": "Import a export, žádné uzamčení",
         "cta": "Ponechat {{plan}} · ${{annual}}/měsíc při ročním placení",

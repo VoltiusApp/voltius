@@ -102,7 +102,7 @@
         "pausedVaults": "Coffres au-delà du premier",
         "pausedTeam": "Coffres d'équipe et sessions d'équipe en direct",
         "free": "Toujours gratuit, pour toujours",
-        "freeCore": "SSH, SFTP, Docker, plugins",
+        "freeCore": "SSH, SFTP, conteneurs, plugins",
         "freeSync": "Synchronisation via votre propre Gist/S3",
         "freeExport": "Import et export, sans enfermement",
         "cta": "Garder {{plan}} · {{annual}} $/mois, facturé annuellement",

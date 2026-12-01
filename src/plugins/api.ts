@@ -731,9 +731,11 @@ export interface DockerTarget {
   localShell: string | null;
 }
 
+export type ContainerEngine = "docker" | "podman";
+
 /**
  * Docker container/image/volume/network/stack management. GATED, split two ways
- * (kipavy ruling): docker:read covers every list/services/checkUpdate verb and all
+ * (kipavy ruling): docker:read covers every list/services/checkUpdate/engine verb and all
  * of logs.*; docker:manage covers everything that mutates or destroys, including
  * exec.open (an interactive shell inside a container is full control, not a read).
  */
@@ -778,7 +780,11 @@ export interface DockerAPI {
     /** Payload is a DockerLogLine ({ line, stream }), not a bare string — kept generic like StreamsAPI.on. */
     on<T>(streamId: string, cb: (payload: T) => void): Promise<() => void>;
   };
-  system: { prune(t: DockerTarget): Promise<string> };
+  system: {
+    prune(t: DockerTarget): Promise<string>;
+    /** The CLI that answers as `docker` on the host: Podman stands in where Docker is missing. */
+    engine(t: DockerTarget): Promise<ContainerEngine | null>;
+  };
   exec: {
     /** Opens an interactive shell into the container and returns the new session's id.
      *  containerName is display-only — used for the resulting terminal tab's label. */
@@ -1456,7 +1462,7 @@ export interface PluginManifest {
    *  at build time when the manifest omits it. */
   minAppVersion?: string;
   description?: string;
-  /** Iconify id (e.g. "lucide:cpu", "custom:docker") shown in the plugin list. Restricted to
+  /** Iconify id (e.g. "lucide:cpu", "custom:github") shown in the plugin list. Restricted to
    *  host-bundled prefixes at render time (see `catalogIcon`); falls back to a puzzle icon. */
   icon?: string;
   permissions: string[];

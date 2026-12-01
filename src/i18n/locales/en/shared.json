@@ -102,7 +102,7 @@
         "pausedVaults": "Vaults beyond the first one",
         "pausedTeam": "Team vaults and live team sessions",
         "free": "Still free, forever",
-        "freeCore": "SSH, SFTP, Docker, plugins",
+        "freeCore": "SSH, SFTP, containers, plugins",
         "freeSync": "Sync through your own Gist/S3",
         "freeExport": "Import and export, no lock-in",
         "cta": "Keep {{plan}} · ${{annual}}/month, billed yearly",

@@ -88,6 +88,12 @@ describe("createDockerAPI", () => {
     ]);
   });
 
+  test("system.engine asks the docker_engine command", async () => {
+    invoke.mockResolvedValue("podman");
+    await expect(createDockerAPI(fakeStreams).system.engine(T)).resolves.toBe("podman");
+    expect(invoke).toHaveBeenCalledWith("docker_engine", { sessionId: "s1", isRemote: true, localShell: null });
+  });
+
   test("logs.start uses the docker-logs stream kind", async () => {
     await createDockerAPI(fakeStreams).logs.start(T, "c1", 100);
     expect(fakeStreams.start).toHaveBeenCalledWith("docker-logs", {

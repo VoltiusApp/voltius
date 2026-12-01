@@ -58,6 +58,7 @@ export function createDockerAPI(streams: StreamsAPI): DockerAPI {
     },
     system: {
       prune: (target) => invoke("docker_system_prune", t(target)),
+      engine: (target) => invoke("docker_engine", t(target)),
     },
     exec: {
       // Remote-only: the local-shell branch spawns a client-side PTY in runtime.ts.

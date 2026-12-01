@@ -24,6 +24,7 @@ pub type SessionHandle = Cell<Arc<russh::client::Handle<SshClient>>>;
 pub struct Machine {
     pub handle: Arc<russh::client::Handle<SshClient>>,
     pub inside: Option<String>,
+    pub platform: Option<&'static str>,
 }
 
 impl Machine {
@@ -161,8 +162,8 @@ impl SessionManager {
     }
 
     pub async fn detect_distro(&self, id: &str) -> Result<String, String> {
-        let platform = self.with_session(id, |s| s.platform).await?;
-        detect_distro(&self.get_machine(id).await?, platform).await
+        let machine = self.get_machine(id).await?;
+        detect_distro(&machine, machine.platform).await
     }
 
     pub async fn get_system_info(&self, id: &str) -> Result<SystemInfo, String> {
@@ -233,6 +234,7 @@ impl SessionManager {
         self.with_session(id, |s| Machine {
             handle: Arc::clone(&s.handle),
             inside: s.machine.clone(),
+            platform: s.platform,
         })
         .await
     }

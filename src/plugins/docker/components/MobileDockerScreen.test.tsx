@@ -21,6 +21,7 @@ vi.mock("../services", () => ({
     action: vi.fn(async () => {}),
     openExecTerminal: vi.fn(async () => {}),
   }),
+  dockerEngine: vi.fn(async () => "podman"),
 }));
 
 import { createMobileDockerScreen } from "./MobileDockerScreen";
@@ -69,6 +70,15 @@ function container(): DockerContainer {
 const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
 afterEach(cleanup);
+
+describe("MobileDockerScreen header", () => {
+  test("names the host's container engine next to the host", async () => {
+    h.containers = [];
+    const Screen = createMobileDockerScreen(makeApi());
+    render(<Screen sessionId="s1" onBack={vi.fn()} />);
+    expect(await screen.findByText("prod-box · Podman")).toBeTruthy();
+  });
+});
 
 describe("MobileDockerScreen row", () => {
   test("carries data-mobile-docker-container and renders its port chips inside it (no nested-button violation)", async () => {

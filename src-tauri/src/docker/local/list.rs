@@ -1,5 +1,6 @@
 use super::exec::{connect, run_compose, run_wsl_docker, should_use_wsl_cli};
 use crate::docker::cli::{self, CliContainer, CliImage, CliNetwork, CliVolume};
+use crate::docker::engine::Engine;
 use crate::docker::types::*;
 use bollard::models::PortSummaryTypeEnum;
 use bollard::query_parameters::{
@@ -195,6 +196,11 @@ pub async fn list_stack_services(
     parse_compose_services(&output)
 }
 
+/// The local backend only speaks the Docker API.
+pub async fn engine(_local_shell: Option<&str>) -> Result<Option<Engine>, String> {
+    Ok(Some(Engine::Docker))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,5 +241,13 @@ mod tests {
         assert_eq!(services[0].ports[0].host_port, Some(8080));
         assert_eq!(services[0].ports[0].container_port, 80);
         assert_eq!(services[1].state, "exited");
+    }
+
+    #[test]
+    fn a_compose_service_without_publishers_is_kept() {
+        let output = r#"{"ID":"a","Name":"demo-db-1","Service":"db","Publishers":null}"#;
+        let services = parse_compose_services(output).expect("services parse");
+        assert_eq!(services.len(), 1);
+        assert!(services[0].ports.is_empty());
     }
 }

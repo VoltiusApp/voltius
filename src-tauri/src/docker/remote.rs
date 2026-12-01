@@ -16,13 +16,7 @@ const DEFAULT_EXEC_TIMEOUT: Duration = Duration::from_secs(10);
 const LONG_EXEC_TIMEOUT: Duration = Duration::from_secs(600);
 
 async fn exec_command(host: &Machine, cmd: &str) -> Result<String, String> {
-    run(host, cmd, DEFAULT_EXEC_TIMEOUT).await
-}
-
-/// Every docker command line goes through here (and `stream_ssh_logs`), so Podman
-/// can stand in for a missing Docker.
-async fn run(host: &Machine, cmd: &str, limit: Duration) -> Result<String, String> {
-    engine_stdout(host, cmd, limit).await
+    engine_stdout(host, cmd, DEFAULT_EXEC_TIMEOUT).await
 }
 
 fn build_stack_logs_cmd(stack_name: &str, tail: u32) -> String {
@@ -140,7 +134,7 @@ pub async fn container_action(
         ContainerAction::Unpause => format!("docker unpause {id_q}"),
     };
     // stop/restart honor docker's ~10s graceful-shutdown window, so don't cap at 10s.
-    run(host, &cmd, LONG_EXEC_TIMEOUT).await?;
+    engine_stdout(host, &cmd, LONG_EXEC_TIMEOUT).await?;
     Ok(())
 }
 
@@ -168,7 +162,7 @@ pub async fn stack_action(
         StackAction::Down => "down",
     };
     let cmd = format!("docker compose{file_args} -p {project} {action_cmd}");
-    run(host, &cmd, LONG_EXEC_TIMEOUT).await?;
+    engine_stdout(host, &cmd, LONG_EXEC_TIMEOUT).await?;
     Ok(())
 }
 
@@ -189,7 +183,7 @@ pub async fn stack_update(host: &Machine, stack_name: &str) -> Result<(), String
     let cmd = format!(
         "docker compose{file_args} -p {project} pull && docker compose{file_args} -p {project} up -d"
     );
-    run(host, &cmd, LONG_EXEC_TIMEOUT).await?;
+    engine_stdout(host, &cmd, LONG_EXEC_TIMEOUT).await?;
     Ok(())
 }
 
@@ -213,7 +207,7 @@ pub async fn local_image_digest(host: &Machine, image: &str) -> Option<String> {
 
 /// Pull the latest image for a tag on the remote host. Returns the CLI output.
 pub async fn pull_image(host: &Machine, image: &str) -> Result<String, String> {
-    run(
+    engine_stdout(
         host,
         &format!("docker pull {}", shell_quote(image)),
         LONG_EXEC_TIMEOUT,
@@ -298,7 +292,7 @@ async fn recreate_standalone(
         connects = connect_cmds,
     );
 
-    let out = run(host, &script, LONG_EXEC_TIMEOUT).await?;
+    let out = engine_stdout(host, &script, LONG_EXEC_TIMEOUT).await?;
     if out.contains("__RC_OK__") {
         Ok(())
     } else {
@@ -364,7 +358,7 @@ async fn recreate_refs(
             shell_quote(&ctr.service)
         ));
 
-        match run(host, &cmd, LONG_EXEC_TIMEOUT).await {
+        match engine_stdout(host, &cmd, LONG_EXEC_TIMEOUT).await {
             Ok(_) => result.recreated.push(key),
             Err(e) => result.errors.push(format!("{key}: {e}")),
         }
@@ -446,7 +440,7 @@ pub async fn remove_network(host: &Machine, id: &str) -> Result<(), String> {
 }
 
 pub async fn prune_images(host: &Machine) -> Result<String, String> {
-    let out = run(host, "docker image prune -f", LONG_EXEC_TIMEOUT).await?;
+    let out = engine_stdout(host, "docker image prune -f", LONG_EXEC_TIMEOUT).await?;
     Ok(parse_prune_output(&out))
 }
 
@@ -461,7 +455,7 @@ pub async fn prune_networks(host: &Machine) -> Result<String, String> {
 }
 
 pub async fn system_prune(host: &Machine) -> Result<String, String> {
-    let out = run(host, "docker system prune -af", LONG_EXEC_TIMEOUT).await?;
+    let out = engine_stdout(host, "docker system prune -af", LONG_EXEC_TIMEOUT).await?;
     Ok(parse_prune_output(&out))
 }
 

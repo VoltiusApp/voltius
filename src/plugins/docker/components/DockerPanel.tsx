@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import { useActiveSession } from "@voltius/ui";
 import { getDockerApi, useDockerT } from "../runtime";
 import { useDockerList } from "../useDockerList";
+import { ENGINE_NAMES, useContainerEngine } from "../useContainerEngine";
 import {
   createDockerListService,
   dockerListContainers,
@@ -165,6 +166,7 @@ export function DockerPanel() {
   const target: DockerTarget = { sessionId, isRemote, localShell };
   // Android can't exec a local docker CLI — only remote (SSH) docker is supported.
   const isAndroid = isAndroidPlatform();
+  const engine = useContainerEngine(activeSession?.status === "connected" && !(isAndroid && !isRemote) ? target : null);
 
   // The exec-into-terminal flow lives in the shared hook; the list polling stays
   // reducer-driven here (enabled: false) so desktop behavior is byte-identical.
@@ -262,7 +264,7 @@ export function DockerPanel() {
       <div className="flex h-full items-center justify-center px-6 text-center">
         <div className="max-w-[260px] space-y-2">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-2xl bg-(--t-bg-card) text-(--t-text-muted) border border-(--t-border)">
-            <Icon icon="custom:docker" width={22} />
+            <Icon icon="lucide:container" width={22} />
           </div>
           <div>
             <h3 className="text-sm font-medium text-(--t-text)">{t("androidLocalTitle")}</h3>
@@ -304,7 +306,7 @@ export function DockerPanel() {
       <div className="flex h-full items-center justify-center px-6 text-center">
         <div className="max-w-[260px] space-y-2">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-2xl bg-(--t-bg-card) text-(--t-text-muted) border border-(--t-border)">
-            <Icon icon="custom:docker" width={22} />
+            <Icon icon="lucide:container" width={22} />
           </div>
           <div>
             <h3 className="text-sm font-medium text-(--t-text)">{t("unreachableTitle")}</h3>
@@ -370,6 +372,11 @@ export function DockerPanel() {
           </button>
         ))}
         <div className="flex items-center gap-0.5 px-1.5 border-l border-(--t-border)">
+          {engine && (
+            <span data-docker-engine={engine} title={t("engine")} className="px-1 text-[10px] text-(--t-text-muted)">
+              {ENGINE_NAMES[engine]}
+            </span>
+          )}
           <button
             onClick={() => dispatch({ type: state.searchOpen ? "CLOSE_SEARCH" : "OPEN_SEARCH" })}
             title={t("search")}

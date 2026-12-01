@@ -2079,6 +2079,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       system: {
         prune: (target) => { requireGated("docker:manage"); return dockerApi.system.prune(target); },
+        engine: (target) => { requireGated("docker:read"); return dockerApi.system.engine(target); },
       },
       // Nav-switching is the caller's job, not this primitive's.
       exec: {

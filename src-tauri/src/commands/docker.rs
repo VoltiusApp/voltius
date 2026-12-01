@@ -5,6 +5,7 @@ use uuid::Uuid;
 use crate::{
     commands::host_command::host_command,
     docker::{
+        engine::Engine,
         local, remote,
         stream::DockerLogStreamManager,
         types::{
@@ -19,6 +20,12 @@ use crate::{
     },
 };
 
+host_command!(
+    docker_engine,
+    Option<Engine>,
+    crate::docker::engine::detect,
+    local::engine
+);
 host_command!(docker_list_containers, Vec<DockerContainer>, remote::list_containers, local::list_containers, all: bool => all);
 host_command!(
     docker_list_images,
@@ -212,7 +219,7 @@ pub async fn docker_sftp_open(
            docker exec -i {cid} sh -c '{find_sftp}' 2>&1; \
          fi; \
          echo PROBE_DONE",
-        cid = container_id,
+        cid = shell_quote(&container_id),
     );
 
     let report =

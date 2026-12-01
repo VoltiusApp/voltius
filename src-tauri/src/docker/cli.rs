@@ -3,18 +3,23 @@
 //! Both the local (WSL/CLI exec) and remote (SSH exec) backends run the same
 //! `docker ps/images/volume ls/network ls` commands and get back the same JSON
 //! row shapes. Only the *transport* differs; the parsing lives here once so the
-//! two backends can't drift.
-//!
-//! Podman takes the same commands but renders `{{json .}}` from its own structs:
-//! `Id` instead of `ID`, `Names` and `Ports` as arrays, image `Size` as a number,
-//! lowercase `repository`/`tag` and network `id`/`name`/`driver`. The row types
-//! read both shapes.
+//! two backends can't drift. Podman's rows (`Id`, list `Names`/`Ports`, numeric
+//! `Size`, lowercase network keys) read into the same types.
 
 use super::types::{DockerContainer, DockerImage, DockerNetwork, DockerVolume, PortMapping};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 /// The `--format` template that yields one JSON object per row.
 pub const JSON_LINE_FORMAT: &str = "{{json .}}";
+
+/// Go writes an empty slice as `null`; `#[serde(default)]` only covers a missing key.
+pub(crate) fn null_as_default<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de> + Default,
+{
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
 
 /// Docker writes a comma-separated string, Podman a list.
 #[derive(Deserialize)]
@@ -51,7 +56,7 @@ struct PodmanPort {
     container_port: u16,
     #[serde(default)]
     range: Option<u16>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     protocol: String,
 }
 
@@ -95,23 +100,27 @@ impl CliPorts {
 
 #[derive(Deserialize)]
 pub struct CliContainer {
-    #[serde(rename = "ID", alias = "Id", default)]
+    #[serde(
+        rename = "ID",
+        alias = "Id",
+        default,
+        deserialize_with = "null_as_default"
+    )]
     id: String,
-    #[serde(rename = "Names", default)]
+    #[serde(rename = "Names", default, deserialize_with = "null_as_default")]
     names: TextOrList,
-    #[serde(rename = "Image", default)]
+    #[serde(rename = "Image", default, deserialize_with = "null_as_default")]
     image: String,
-    #[serde(rename = "Status", default)]
+    #[serde(rename = "Status", default, deserialize_with = "null_as_default")]
     status: String,
-    #[serde(rename = "State", default)]
+    #[serde(rename = "State", default, deserialize_with = "null_as_default")]
     state: String,
-    #[serde(rename = "Ports", default)]
+    #[serde(rename = "Ports", default, deserialize_with = "null_as_default")]
     ports: CliPorts,
 }
 
 impl CliContainer {
     pub fn into_domain(self) -> DockerContainer {
-        // Podman may leave Status empty where Docker writes "Up 2 minutes".
         let status = if self.status.is_empty() {
             self.state.clone()
         } else {
@@ -145,13 +154,28 @@ impl Default for CliSize {
 
 #[derive(Deserialize)]
 pub struct CliImage {
-    #[serde(rename = "ID", alias = "Id", default)]
+    #[serde(
+        rename = "ID",
+        alias = "Id",
+        default,
+        deserialize_with = "null_as_default"
+    )]
     id: String,
-    #[serde(rename = "Repository", alias = "repository", default)]
+    #[serde(
+        rename = "Repository",
+        alias = "repository",
+        default,
+        deserialize_with = "null_as_default"
+    )]
     repository: String,
-    #[serde(rename = "Tag", alias = "tag", default)]
+    #[serde(
+        rename = "Tag",
+        alias = "tag",
+        default,
+        deserialize_with = "null_as_default"
+    )]
     tag: String,
-    #[serde(rename = "Size", default)]
+    #[serde(rename = "Size", default, deserialize_with = "null_as_default")]
     size: CliSize,
 }
 
@@ -176,9 +200,9 @@ impl CliImage {
 
 #[derive(Deserialize)]
 pub struct CliVolume {
-    #[serde(rename = "Name", default)]
+    #[serde(rename = "Name", default, deserialize_with = "null_as_default")]
     name: String,
-    #[serde(rename = "Driver", default)]
+    #[serde(rename = "Driver", default, deserialize_with = "null_as_default")]
     driver: String,
 }
 
@@ -193,11 +217,26 @@ impl CliVolume {
 
 #[derive(Deserialize)]
 pub struct CliNetwork {
-    #[serde(rename = "ID", alias = "id", default)]
+    #[serde(
+        rename = "ID",
+        alias = "id",
+        default,
+        deserialize_with = "null_as_default"
+    )]
     id: String,
-    #[serde(rename = "Name", alias = "name", default)]
+    #[serde(
+        rename = "Name",
+        alias = "name",
+        default,
+        deserialize_with = "null_as_default"
+    )]
     name: String,
-    #[serde(rename = "Driver", alias = "driver", default)]
+    #[serde(
+        rename = "Driver",
+        alias = "driver",
+        default,
+        deserialize_with = "null_as_default"
+    )]
     driver: String,
 }
 
@@ -271,8 +310,6 @@ pub fn parse_size(s: &str) -> i64 {
 mod tests {
     use super::*;
 
-    // Shapes from Podman's own types: ListContainer (pkg/domain/entities/types),
-    // imageReporter/ImageSummary (cmd/podman/images), libnetwork Network.
     #[test]
     fn podman_rows_read_like_docker_rows() {
         let c: CliContainer = serde_json::from_str(
@@ -314,6 +351,21 @@ mod tests {
             (n.id.as_str(), n.name.as_str(), n.driver.as_str()),
             ("2f259bab93aa", "podman", "bridge")
         );
+    }
+
+    #[test]
+    fn a_podman_container_without_published_ports_is_kept() {
+        let c: CliContainer = serde_json::from_str(
+            r#"{"Id":"a","Names":["web"],"State":"running","Status":"Up","Ports":null}"#,
+        )
+        .unwrap();
+        let c = c.into_domain();
+        assert_eq!(c.names, ["web"]);
+        assert!(c.ports.is_empty());
+
+        let c: CliContainer =
+            serde_json::from_str(r#"{"Id":"b","Names":null,"Ports":null}"#).unwrap();
+        assert!(c.into_domain().names.is_empty());
     }
 
     #[test]

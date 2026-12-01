@@ -102,7 +102,7 @@
         "pausedVaults": "İlkinden sonraki kasalar",
         "pausedTeam": "Ekip kasaları ve canlı ekip oturumları",
         "free": "Her zaman ücretsiz",
-        "freeCore": "SSH, SFTP, Docker, eklentiler",
+        "freeCore": "SSH, SFTP, konteynerler, eklentiler",
         "freeSync": "Kendi Gist/S3'ünüz üzerinden senkronizasyon",
         "freeExport": "İçe ve dışa aktarma, bağımlılık yok",
         "cta": "{{plan}} ile devam et · aylık ${{annual}}, yıllık faturalandırılır",

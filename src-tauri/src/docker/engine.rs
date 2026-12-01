@@ -1,26 +1,37 @@
-//! Podman in place of Docker. Podman's CLI takes Docker's commands and flags
-//! (`ps --format`, `exec -it`, `logs --follow`, `compose`), so on a host without
-//! `docker` but with `podman`, every docker command line runs under a small
-//! POSIX `sh` shim that makes `docker` call `podman`. A host with Docker runs as
-//! before; on a host with neither, the command exits 127 with "docker: command not
-//! found" on stderr, as it did before the shim.
+//! Podman in place of Docker: on a POSIX host without `docker`, docker command lines
+//! run under an `sh` shim that makes `docker` call `podman`.
 
 use crate::ssh::exec::{run_in, shell_quote, stdout_within};
 use crate::ssh::session::Machine;
+use serde::Serialize;
 use std::time::Duration;
 
 const SHIM: &str = "if ! command -v docker >/dev/null 2>&1; then \
     if command -v podman >/dev/null 2>&1; then docker() { podman \"$@\"; }; \
     else echo 'docker: command not found' >&2; exit 127; fi; fi; ";
 
-/// `cmd` (docker command lines, in sh syntax) run by `sh`, with Podman standing in
-/// for a missing Docker. `sh` also keeps the shim independent of the login shell.
+const VERSION_TIMEOUT: Duration = Duration::from_secs(10);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Engine {
+    Docker,
+    Podman,
+}
+
 pub fn with_engine(cmd: &str) -> String {
     format!("sh -c {}", shell_quote(&format!("{SHIM}{cmd}")))
 }
 
-/// A prefix that runs `docker <args> <whatever follows>` with the engine shim:
-/// the words appended after it reach docker as its further arguments.
+/// A host with no POSIX shell (Windows, RouterOS) gets `cmd` as is.
+pub fn with_engine_on(platform: Option<&str>, cmd: &str) -> String {
+    match platform {
+        None => with_engine(cmd),
+        Some(_) => cmd.to_string(),
+    }
+}
+
+/// A prefix that runs `docker <args> <whatever follows>` with the engine shim.
 pub fn engine_prefix(args: &str) -> String {
     format!(
         "sh -c {} sh {args}",
@@ -28,21 +39,31 @@ pub fn engine_prefix(args: &str) -> String {
     )
 }
 
-/// Runs `cmd` on `host` with the engine shim. It is already an `sh -c` line, so it
-/// goes behind the host's prefix (an LXC's `pct exec`) as is, quoted only once,
-/// which login shells such as fish read the same as sh.
-pub async fn engine_stdout(host: &Machine, cmd: &str, limit: Duration) -> Result<String, String> {
-    stdout_within(
-        &host.handle,
-        &run_in(host.inside.as_deref(), &with_engine(cmd)),
-        limit,
-    )
-    .await
+pub fn engine_line(host: &Machine, cmd: &str) -> String {
+    run_in(host.inside.as_deref(), &with_engine_on(host.platform, cmd))
 }
 
-/// The same line `engine_stdout` runs, for a channel the caller opens itself.
-pub fn engine_line(host: &Machine, cmd: &str) -> String {
-    run_in(host.inside.as_deref(), &with_engine(cmd))
+pub async fn engine_stdout(host: &Machine, cmd: &str, limit: Duration) -> Result<String, String> {
+    stdout_within(&host.handle, &engine_line(host, cmd), limit).await
+}
+
+/// Podman names itself in `--version`, also behind a `podman-docker` alias.
+pub fn parse_engine(version: &str) -> Option<Engine> {
+    version.lines().find_map(|line| {
+        let line = line.trim_start().to_ascii_lowercase();
+        if line.starts_with("podman version") {
+            Some(Engine::Podman)
+        } else if line.starts_with("docker version") {
+            Some(Engine::Docker)
+        } else {
+            None
+        }
+    })
+}
+
+pub async fn detect(host: &Machine) -> Result<Option<Engine>, String> {
+    let out = engine_stdout(host, "docker --version", VERSION_TIMEOUT).await?;
+    Ok(parse_engine(&out))
 }
 
 #[cfg(test)]
@@ -56,7 +77,6 @@ mod tests {
             &with_engine("docker ps --format '{{json .}}'"),
         );
         assert!(line.starts_with("pct exec 101 -- sh -c '"), "{line}");
-        // One level of quoting: no backslash ever sits inside a quoted span.
         assert!(!line.contains("\\'\\'"), "{line}");
     }
 
@@ -65,6 +85,28 @@ mod tests {
         let prefix = engine_prefix("exec -i 'web'");
         assert!(prefix.starts_with("sh -c '"), "{prefix}");
         assert!(prefix.ends_with(" sh exec -i 'web'"), "{prefix}");
+    }
+
+    #[test]
+    fn a_host_without_a_posix_shell_runs_the_line_as_is() {
+        let cmd = "docker ps --format '{{json .}}'";
+        assert_eq!(with_engine_on(Some("windows"), cmd), cmd);
+        assert_eq!(with_engine_on(None, cmd), with_engine(cmd));
+    }
+
+    #[test]
+    fn the_version_line_names_the_engine() {
+        assert_eq!(
+            parse_engine("Docker version 27.3.1, build ce12230\n"),
+            Some(Engine::Docker)
+        );
+        assert_eq!(parse_engine("podman version 5.2.2\n"), Some(Engine::Podman));
+        assert_eq!(
+            parse_engine("Welcome to the box\npodman version 4.9.4\n"),
+            Some(Engine::Podman)
+        );
+        assert_eq!(parse_engine(""), None);
+        assert_eq!(parse_engine("sh: docker: not found"), None);
     }
 
     #[test]
@@ -78,7 +120,6 @@ mod tests {
         );
     }
 
-    /// Runs the wrapped line in a real `sh` with a PATH holding only fakes.
     #[cfg(unix)]
     fn run_with(tools: &[&str], cmd: &str) -> (i32, String, String) {
         use std::os::unix::fs::PermissionsExt;

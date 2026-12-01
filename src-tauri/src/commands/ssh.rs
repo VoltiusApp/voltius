@@ -304,6 +304,7 @@ pub async fn ssh_detect_distro_direct(
     let machine = crate::ssh::session::Machine {
         handle: Arc::new(handle),
         inside: None,
+        platform,
     };
     let distro = crate::ssh::session::detect_distro(&machine, platform).await;
     hang_up(&machine.handle).await;
