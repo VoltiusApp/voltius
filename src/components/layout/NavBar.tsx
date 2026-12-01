@@ -19,6 +19,7 @@ const NAV_ITEM_DEFS: { id: NavItem; icon: string }[] = [
   { id: "hosts",           icon: "lucide:server" },
   { id: "keychain",        icon: "lucide:key-round" },
   { id: "port-forwarding", icon: PORT_FORWARDING_ICON },
+  { id: "databases",       icon: "lucide:database" },
   { id: "snippets",        icon: "lucide:braces" },
   { id: "known-hosts",     icon: "lucide:fingerprint-pattern" },
   { id: "members",         icon: "lucide:users-round" },
@@ -36,9 +37,9 @@ export default function NavBar() {
   const auditContext = useSelectedAuditContext();
   const logsLock = previewAreaLock({ area: "logs", previewing, can, auditContext });
 
-  const NAV_ITEMS: NavEntry[] = NAV_ITEM_DEFS.map((d) => ({
+  const NAV_ITEMS: NavEntry[] = NAV_ITEM_DEFS.filter(d => d.id !== "databases" || !previewing).map((d) => ({
     ...d,
-    label: t(`layout.nav.${d.id}`),
+    label: t(`layout.nav.${d.id}`, { defaultValue: d.id === "databases" ? "Databases" : d.id }),
     lockedReason: d.id === "logs" && logsLock ? t(logsLock) : undefined,
   }));
 

@@ -1,0 +1,288 @@
+use base64::{engine::general_purpose::STANDARD, Engine};
+use rusqlite::config::DbConfig;
+use rusqlite::fallible_iterator::FallibleIterator;
+use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+use rusqlite::limits::Limit;
+use rusqlite::types::{Value, ValueRef};
+use rusqlite::{params_from_iter, Batch, Connection, OpenFlags};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+use std::time::Duration;
+
+const MAX_ROWS: usize = 500;
+const MAX_BYTES: usize = 4 * 1024 * 1024;
+const MAX_SQL: usize = 1024 * 1024;
+
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+#[serde(tag = "type", content = "value", rename_all = "lowercase")]
+pub enum Cell {
+    Null,
+    Integer(String),
+    Real(String),
+    Text(String),
+    Blob(String),
+}
+
+impl Cell {
+    fn parameter(&self) -> Result<Value, String> {
+        Ok(match self {
+            Self::Null => Value::Null,
+            Self::Integer(s) => Value::Integer(s.parse().map_err(|_| "Invalid integer")?),
+            Self::Real(s) => Value::Real(s.parse().map_err(|_| "Invalid real number")?),
+            Self::Text(s) => Value::Text(s.clone()),
+            Self::Blob(s) => Value::Blob(STANDARD.decode(s).map_err(|_| "Invalid binary value")?),
+        })
+    }
+
+    fn read(value: ValueRef<'_>, budget: &mut usize) -> Result<Self, String> {
+        let size = match value {
+            ValueRef::Blob(bytes) => bytes.len().div_ceil(3) * 4,
+            ValueRef::Text(bytes) => bytes.len(),
+            _ => 32,
+        };
+        *budget = budget
+            .checked_sub(size + 32)
+            .ok_or("Result exceeds 4 MiB. Select fewer or smaller columns.")?;
+        Ok(match value {
+            ValueRef::Null => Self::Null,
+            ValueRef::Integer(n) => Self::Integer(n.to_string()),
+            ValueRef::Real(n) => Self::Real(n.to_string()),
+            ValueRef::Text(bytes) => Self::Text(
+                std::str::from_utf8(bytes)
+                    .map_err(|_| "Invalid UTF-8 in text column. Select it as a BLOB.")?
+                    .to_owned(),
+            ),
+            ValueRef::Blob(bytes) => Self::Blob(STANDARD.encode(bytes)),
+        })
+    }
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ResultSet {
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<Cell>>,
+    pub affected: Option<u64>,
+    pub truncated: bool,
+}
+
+fn db_error(e: rusqlite::Error) -> String {
+    e.to_string()
+}
+
+pub fn open(path: &Path, writable: bool) -> Result<Connection, String> {
+    let mode = if writable {
+        OpenFlags::SQLITE_OPEN_READ_WRITE
+    } else {
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+    };
+    // Omit URI, CREATE and shared-cache flags. Only the file picked by the user is opened.
+    let mut db = Connection::open_with_flags(path, mode | OpenFlags::SQLITE_OPEN_NO_MUTEX)
+        .map_err(db_error)?;
+    configure(&mut db)?;
+    Ok(db)
+}
+
+fn configure(db: &mut Connection) -> Result<(), String> {
+    db.busy_timeout(Duration::from_secs(3)).map_err(db_error)?;
+    db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+        .map_err(db_error)?;
+    db.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)
+        .map_err(db_error)?;
+    db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY")
+        .map_err(db_error)?;
+    db.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0)
+        .map_err(db_error)?;
+    db.set_limit(Limit::SQLITE_LIMIT_LENGTH, MAX_BYTES as i32)
+        .map_err(db_error)?;
+    db.set_limit(Limit::SQLITE_LIMIT_SQL_LENGTH, MAX_SQL as i32)
+        .map_err(db_error)?;
+    db.authorizer(Some(|ctx: AuthContext<'_>| match ctx.action {
+        AuthAction::Attach { .. } | AuthAction::Detach { .. } => Authorization::Deny,
+        AuthAction::Pragma { pragma_name, .. }
+            if [
+                "trusted_schema",
+                "writable_schema",
+                "temp_store_directory",
+                "data_store_directory",
+                "journal_mode",
+                "locking_mode",
+                "temp_store",
+                "hard_heap_limit",
+                "soft_heap_limit",
+            ]
+            .iter()
+            .any(|name| pragma_name.eq_ignore_ascii_case(name)) =>
+        {
+            Authorization::Deny
+        }
+        AuthAction::Function { function_name }
+            if function_name.eq_ignore_ascii_case("load_extension") =>
+        {
+            Authorization::Deny
+        }
+        _ => Authorization::Allow,
+    }))
+    .map_err(db_error)?;
+    db.query_row("SELECT count(*) FROM main.sqlite_schema", [], |_| Ok(()))
+        .map_err(db_error)?;
+    Ok(())
+}
+
+pub fn run(db: &Connection, sql: &str, params: &[Cell]) -> Result<ResultSet, String> {
+    if sql.len() > MAX_SQL || sql.contains('\0') {
+        return Err("Invalid or oversized SQL".into());
+    }
+    let mut batch = Batch::new(db, sql);
+    let mut stmt = batch
+        .next()
+        .map_err(db_error)?
+        .ok_or("Enter a SQL statement")?;
+    if batch.next().map_err(db_error)?.is_some() {
+        return Err("Select one SQL statement to run".into());
+    }
+    let values = params
+        .iter()
+        .map(Cell::parameter)
+        .collect::<Result<Vec<_>, _>>()?;
+    let columns: Vec<String> = stmt.column_names().into_iter().map(str::to_owned).collect();
+    let readonly = stmt.readonly();
+    let before = db.total_changes();
+    let mut rows = Vec::new();
+    let mut budget = MAX_BYTES;
+    let mut truncated = false;
+    let returning = !readonly && !columns.is_empty();
+    if returning {
+        db.execute_batch("SAVEPOINT voltius_returning")
+            .map_err(db_error)?;
+    }
+    let read = (|| -> Result<(), String> {
+        let mut cursor = stmt.query(params_from_iter(values)).map_err(db_error)?;
+        while let Some(row) = cursor.next().map_err(db_error)? {
+            if rows.len() == MAX_ROWS {
+                truncated = true;
+                break;
+            }
+            let cells = (0..columns.len())
+                .map(|i| Cell::read(row.get_ref(i).map_err(db_error)?, &mut budget))
+                .collect::<Result<Vec<_>, _>>()?;
+            rows.push(cells);
+        }
+        Ok(())
+    })();
+    if returning {
+        if read.is_err() {
+            db.execute_batch("ROLLBACK TO voltius_returning")
+                .map_err(db_error)?;
+        }
+        db.execute_batch("RELEASE voltius_returning")
+            .map_err(db_error)?;
+    }
+    read?;
+    let affected = (!readonly).then(|| {
+        if db.total_changes() == before {
+            0
+        } else {
+            db.changes()
+        }
+    });
+    Ok(ResultSet {
+        columns,
+        rows,
+        affected,
+        truncated,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn memory() -> Connection {
+        let mut conn = Connection::open_in_memory().unwrap();
+        configure(&mut conn).unwrap();
+        conn
+    }
+    #[test]
+    fn preserves_64_bit_integers_null_text_and_binary() {
+        let db = memory();
+        let out = run(
+            &db,
+            "SELECT 9223372036854775807, NULL, ?, x'00FF'",
+            &[Cell::Text("x'y".into())],
+        )
+        .unwrap();
+        assert_eq!(
+            out.rows[0],
+            vec![
+                Cell::Integer(i64::MAX.to_string()),
+                Cell::Null,
+                Cell::Text("x'y".into()),
+                Cell::Blob("AP8=".into())
+            ]
+        );
+    }
+    #[test]
+    fn blocks_other_files_and_schema_trust_overrides() {
+        let db = memory();
+        for sql in [
+            "ATTACH ':memory:' AS other",
+            "PRAGMA trusted_schema=ON",
+            "PRAGMA writable_schema=ON",
+        ] {
+            assert!(run(&db, sql, &[]).is_err());
+        }
+    }
+    #[test]
+    fn rejects_a_script_before_its_first_write() {
+        let db = memory();
+        db.execute_batch("CREATE TABLE t(v)").unwrap();
+        assert!(run(&db, "INSERT INTO t VALUES(1); SELECT 2", &[]).is_err());
+        assert_eq!(
+            run(&db, "SELECT count(*) FROM t", &[]).unwrap().rows[0][0],
+            Cell::Integer("0".into())
+        );
+    }
+    #[test]
+    fn returning_errors_roll_back_inside_an_outer_transaction() {
+        let db = memory();
+        db.execute_batch("CREATE TABLE t(v); BEGIN; INSERT INTO t VALUES('keep')")
+            .unwrap();
+        assert!(run(
+            &db,
+            "INSERT INTO t VALUES('undo') RETURNING CAST(x'ff' AS TEXT)",
+            &[]
+        )
+        .is_err());
+        db.execute_batch("COMMIT").unwrap();
+        assert_eq!(
+            run(&db, "SELECT v FROM t", &[]).unwrap().rows,
+            vec![vec![Cell::Text("keep".into())]]
+        );
+    }
+    #[test]
+    fn count_excludes_effects_of_triggers_and_limit_is_explicit() {
+        let db = memory();
+        db.execute_batch("CREATE TABLE t(v); CREATE TABLE audit(v); CREATE TRIGGER tr AFTER INSERT ON t BEGIN INSERT INTO audit VALUES(NEW.v); END").unwrap();
+        assert_eq!(
+            run(&db, "INSERT INTO t VALUES(1)", &[]).unwrap().affected,
+            Some(1)
+        );
+        let out=run(&db,"WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<600) SELECT i FROM n",&[]).unwrap();
+        assert!(out.truncated);
+        assert_eq!(out.rows.len(), 500);
+    }
+    #[test]
+    fn read_only_flag_prevents_writes_at_the_driver() {
+        let path =
+            std::env::temp_dir().join(format!("voltius-db-test-{}.sqlite", uuid::Uuid::new_v4()));
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch("CREATE TABLE t(v)")
+            .unwrap();
+        {
+            let db = open(&path, false).unwrap();
+            assert!(run(&db, "INSERT INTO t VALUES(1)", &[]).is_err());
+        }
+        std::fs::remove_file(path).unwrap();
+    }
+}

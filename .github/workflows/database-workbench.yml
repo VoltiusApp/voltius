@@ -1,0 +1,32 @@
+name: Database workbench
+on:
+  push:
+    branches: [feature/database-workbench]
+  pull_request:
+    paths: ['database-jdbc/**', 'src-tauri/src/database/**', 'src/components/database/**', 'src/lib/database/**', 'tests/database/**', '.github/workflows/database-workbench.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: {node-version: '24'}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: node --test tests/database/gridEdits.test.mjs
+      - run: cargo test --locked -p voltius --lib database::
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix: {engine: [postgresql, sqlserver, mysql, mariadb]}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '21', cache: maven}
+      - run: mvn -B -f database-jdbc/pom.xml package
+      - run: bash database-jdbc/test-server.sh "${{ matrix.engine }}"

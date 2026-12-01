@@ -1,4 +1,6 @@
-import { memo, useCallback } from "react";
+import { lazy, memo, Suspense, useCallback, useState } from "react";
+import { useAppLockStore } from "@/stores/appLockStore";
+import { usePreviewActive } from "@/hooks/previewScope";
 import { useTranslation } from "react-i18next";
 import { useSessionStore } from "@/stores/sessionStore";
 import { sessionClosed } from "@/stores/reconnectBackoff";
@@ -29,6 +31,8 @@ import { DragGhost } from "@/components/panes/DragGhost";
 import { getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
 import { isStatusBarVisible } from "@/utils/sessionVisibility";
 import type { TerminalSession } from "@/types";
+
+const DatabasePage = lazy(() => import("@/components/database/DatabasePage"));
 
 function NoVaultSelected() {
   const { t } = useTranslation();
@@ -109,6 +113,10 @@ export default function MainPanel() {
   const activeSessionId = useSessionStore((s) => s.activeSessionId);
   const homeView = useUIStore((s) => s.homeView);
   const activeNav = useUIStore((s) => s.activeNav);
+  const locked = useAppLockStore(s => s.kind !== null);
+  const previewing = usePreviewActive() !== null;
+  const [visitedDatabase, setVisitedDatabase] = useState(false);
+  if (activeNav === "databases" && !visitedDatabase) setVisitedDatabase(true);
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
   const selectedVaultIds = useVaultStore((s) => s.selectedVaultIds);
   const splitRoot = useLayoutStore((s) => s.root);
@@ -207,6 +215,10 @@ export default function MainPanel() {
         <SFTPPage />
       </div>
       <DragGhost />
+      {visitedDatabase && !locked && !previewing && !noVaultSelected && !blockedTeamVault && <div
+        className="absolute inset-0 z-20" style={{display: activeNav === "databases" && !homeView && !sftpPanelOpen ? "block" : "none"}}>
+        <Suspense fallback={null}><DatabasePage key={JSON.stringify(selectedVaultIds)} vault={JSON.stringify(selectedVaultIds)} /></Suspense>
+      </div>}
     </main>
   );
 }

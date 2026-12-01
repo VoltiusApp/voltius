@@ -5,7 +5,7 @@ import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
 import { connectionTarget, refuseWhilePreviewing, targetOf } from "@/services/previewGuard";
 import type { TeamObjectType } from "@/services/teamObjects";
 
-export type NavItem = "hosts" | "keychain" | "port-forwarding" | "snippets" | "known-hosts" | "members" | "logs" | "terminal";
+export type NavItem = "hosts" | "keychain" | "port-forwarding" | "databases" | "snippets" | "known-hosts" | "members" | "logs" | "terminal";
 export type PageNavItem = Exclude<NavItem, "terminal">;
 
 const navTo = (nav: NavItem) => (nav === "terminal" ? { activeNav: nav } : { activeNav: nav, lastPageNav: nav });

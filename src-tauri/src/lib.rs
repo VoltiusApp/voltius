@@ -7,6 +7,7 @@
 #[cfg(target_os = "android")]
 mod android_ctx;
 mod app_lock;
+mod database;
 pub mod auth;
 pub mod cli;
 pub mod cli_state;
@@ -331,6 +332,7 @@ pub fn run() {
         .manage(LocalSessionManager::new())
         .manage(terminal_output::TerminalOutputs::default())
         .manage(SecretsStore::new())
+        .manage(database::Sessions::default())
         .manage(SftpManager::new())
         .manage(SerialSessionManager::new())
         .manage(commands::lan_sync::LanSyncState::default())
@@ -346,6 +348,9 @@ pub fn run() {
             updater::updater_check,
             updater::updater_get_state,
             commands::greet,
+            database::database_open,
+            database::database_request,
+            database::database_close,
             commands::get_platform,
             app_lock::app_lock_get,
             app_lock::app_lock_set,

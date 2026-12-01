@@ -42,3 +42,4 @@ package-lock.json
 packaging/flatpak/build-dir/
 packaging/flatpak/.flatpak-builder/
 src-tauri/binaries/
+/database-jdbc/target/

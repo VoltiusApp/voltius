@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "resources": {
+      "../database-jdbc/target/database-jdbc-1.0.jar": "database/database-jdbc-1.0.jar",
+      "../database-jdbc/target/drivers/": "database/drivers/"
+    }
+  }
+}

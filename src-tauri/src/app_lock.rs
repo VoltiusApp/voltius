@@ -111,12 +111,15 @@ pub fn app_lock_get(lock: tauri::State<'_, AppLock>) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn app_lock_set(lock: tauri::State<'_, AppLock>, kind: Option<String>) -> Result<(), String> {
+pub fn app_lock_set(app: tauri::AppHandle, lock: tauri::State<'_, AppLock>, kind: Option<String>) -> Result<(), String> {
     let kind = match kind.as_deref() {
         None => None,
         Some(s) => Some(LockKind::parse(s).ok_or_else(|| format!("unknown lock kind: {s}"))?),
     };
     let persisted = lock.set(kind);
+    if kind.is_some() {
+        app.state::<crate::database::Sessions>().close_all();
+    }
     sync_secure_flag(kind);
     persisted.map_err(|e| format!("could not persist the app lock: {e}"))
 }

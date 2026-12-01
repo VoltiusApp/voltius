@@ -30,12 +30,13 @@ export interface GridTransaction {
 
 export interface GridConnection {
   engine: DatabaseEngine;
+  positionalParameters?: boolean;
   // Commit on success and roll back on every error. SQLite must start with
   // BEGIN IMMEDIATE. Server adapters must use transactional tables.
   writeTransaction<T>(work: (tx: GridTransaction) => Promise<T>): Promise<T>;
 }
 
-function identifier(engine: DatabaseEngine, name: string): string {
+export function identifier(engine: DatabaseEngine, name: string): string {
   if (!name || name.includes("\0")) throw new Error("Invalid database identifier");
   if (engine === "sqlserver") return "[" + name.replaceAll("]", "]]") + "]";
   const quote = engine === "mysql" || engine === "mariadb" ? "`" : '"';
@@ -67,6 +68,7 @@ function columnAt(table: GridTable, index: number) {
 export async function saveGridEdits(connection: GridConnection, table: GridTable, edits: readonly GridEdit[]) {
   if (!edits.length) return;
   const engine = connection.engine;
+  const mark = (position: number) => connection.positionalParameters ? "?" : placeholder(engine, position);
   const quote = (name: string) => identifier(engine, name);
   const target = [table.schema, table.name].map(quote).join(".");
   const projection = table.columns.map((column) => quote(column.name)).join(", ");
@@ -83,7 +85,7 @@ export async function saveGridEdits(connection: GridConnection, table: GridTable
         return quote(column.name);
       });
       const values = entries.map((entry) => entry[1]);
-      const marks = values.map((_, i) => placeholder(engine, i + 1));
+      const marks = values.map((_, i) => mark(i + 1));
       let statement: Statement;
       if (edit.kind === "insert") {
         const defaults = engine === "mysql" || engine === "mariadb" ? "() VALUES ()" : "DEFAULT VALUES";
@@ -95,7 +97,7 @@ export async function saveGridEdits(connection: GridConnection, table: GridTable
         if (edit.kind === "update" && !names.length) continue;
         const identity = table.primaryKey.map((index) => edit.original[index]);
         if (identity.some((value) => value === null)) throw new Error("The row has a nullable identity");
-        const predicate = (offset: number) => keys.map((key, i) => key + " = " + placeholder(engine, offset + i + 1)).join(" AND ");
+        const predicate = (offset: number) => keys.map((key, i) => key + " = " + mark(offset + i + 1)).join(" AND ");
         const hint = engine === "sqlserver" ? " WITH (UPDLOCK, HOLDLOCK)" : "";
         const suffix = ["mysql", "mariadb", "postgresql"].includes(engine) ? " FOR UPDATE" : "";
         const rows = await tx.rows({
