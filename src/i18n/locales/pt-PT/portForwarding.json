@@ -136,6 +136,8 @@
       },
       "host": "Host",
       "port": "Porta",
+      "hostOrSocket": "Host ou socket Unix",
+      "socketHint": "Um caminho indica um socket Unix no servidor, como ssh -L porta:/caminho. O servidor tem de o permitir (AllowStreamLocalForwarding).",
       "throughTunnel": "através do túnel",
       "reaches": "alcança",
       "backThroughTunnel": "de volta através do túnel",

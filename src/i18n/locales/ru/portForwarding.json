@@ -150,6 +150,8 @@
       },
       "host": "Хост",
       "port": "Порт",
+      "hostOrSocket": "Хост или Unix-сокет",
+      "socketHint": "Путь означает Unix-сокет на сервере, как ssh -L порт:/путь. Сервер должен это разрешать (AllowStreamLocalForwarding).",
       "throughTunnel": "через туннель",
       "reaches": "ведёт к",
       "backThroughTunnel": "обратно через туннель",

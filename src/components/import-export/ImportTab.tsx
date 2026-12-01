@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { tunnelTarget } from "@/utils/tunnelRoute";
 import { openSystemDialog as openDialog } from "@/services/systemDialog";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -575,7 +576,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
               title={r.name}
               sub={r.tunnel_type === "dynamic"
                 ? t("portForwarding.activeTunnels.socksPortLabel", { port: r.local_port })
-                : `${r.local_port} → ${r.remote_host}:${r.remote_port}`}
+                : `${r.local_port} → ${tunnelTarget(r.remote_host, r.remote_port)}`}
               isDupe={pfRuleMeta[i].isDupe}
               action={getAction(`pfRules:${i}`)}
               onToggle={() => toggleItem(`pfRules:${i}`)}

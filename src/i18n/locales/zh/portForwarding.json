@@ -127,6 +127,8 @@
       },
       "host": "主机",
       "port": "端口",
+      "hostOrSocket": "主机或 Unix 套接字",
+      "socketHint": "路径表示服务器上的 Unix 套接字，类似 ssh -L 端口:/路径。服务器需允许此操作（AllowStreamLocalForwarding）。",
       "throughTunnel": "通过隧道",
       "reaches": "到达",
       "backThroughTunnel": "经隧道返回",

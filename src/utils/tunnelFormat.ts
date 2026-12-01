@@ -23,6 +23,9 @@ export function formatActiveTunnelLabel(tunnel: ActiveTunnel): string {
 const LOOPBACK_HOSTS = new Set(["", "127.0.0.1", "localhost", "::1"]);
 const WILDCARD_HOSTS = new Set(["0.0.0.0", "::"]);
 
+/** A local tunnel's target given as an absolute path is a Unix socket on the server; its port is unused. */
+export const isUnixSocketPath = (host: string): boolean => host.trim().startsWith("/");
+
 export function bareHost(host: string | undefined): string {
   return (host ?? "").trim().replace(/^\[|\]$/g, "");
 }
@@ -49,7 +52,7 @@ function formatTunnelLabel(
     case "dynamic":
       return isLoopbackHost(opts.bindHost) ? `:${opts.localPort} (SOCKS5)` : `${opts.bindHost}:${opts.localPort} (SOCKS5)`;
     default:
-      return `${listenerLabel(opts.bindHost, opts.localPort)} → ${opts.remoteHost}:${opts.remotePort}`;
+      return `${listenerLabel(opts.bindHost, opts.localPort)} → ${isUnixSocketPath(opts.remoteHost) ? opts.remoteHost : `${opts.remoteHost}:${opts.remotePort}`}`;
   }
 }
 

@@ -143,6 +143,8 @@
       },
       "host": "Host",
       "port": "Port",
+      "hostOrSocket": "Hostitel nebo unixový socket",
+      "socketHint": "Cesta označuje unixový socket na serveru, jako ssh -L port:/cesta. Server to musí povolit (AllowStreamLocalForwarding).",
       "throughTunnel": "tunelem",
       "reaches": "vede na",
       "backThroughTunnel": "zpět tunelem",

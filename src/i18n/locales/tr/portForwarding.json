@@ -129,6 +129,8 @@
       },
       "host": "Ana bilgisayar",
       "port": "Port",
+      "hostOrSocket": "Sunucu veya Unix soketi",
+      "socketHint": "Bir yol, sunucudaki bir Unix soketini belirtir, ssh -L port:/yol gibi. Sunucunun buna izin vermesi gerekir (AllowStreamLocalForwarding).",
       "throughTunnel": "tünel üzerinden",
       "reaches": "şuraya ulaşır",
       "backThroughTunnel": "tünelden geri",

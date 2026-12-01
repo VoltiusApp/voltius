@@ -134,6 +134,8 @@
       },
       "host": "Hôte",
       "port": "Port",
+      "hostOrSocket": "Hôte ou socket Unix",
+      "socketHint": "Un chemin désigne un socket Unix sur le serveur, comme ssh -L port:/chemin. Le serveur doit l'autoriser (AllowStreamLocalForwarding).",
       "throughTunnel": "à travers le tunnel",
       "reaches": "atteint",
       "backThroughTunnel": "retour par le tunnel",

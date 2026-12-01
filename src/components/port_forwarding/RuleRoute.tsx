@@ -5,7 +5,7 @@ import { formIdentifierProps, formInputClass, formInputStyle, formLabelClass, fo
 import { Pills } from "@/components/shared/Pills";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { writeClipboard } from "@/utils/clipboard";
-import { AUDIENCE_HOST, audienceOf, type Audience, type RouteSummary as Summary } from "@/utils/tunnelRoute";
+import { AUDIENCE_HOST, audienceOf, type Audience, type RouteSummary as Summary, isUnixSocketPath } from "@/utils/tunnelRoute";
 
 export function HopCard({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
   return (
@@ -88,21 +88,26 @@ export function ListenerFields({ side, portLabel, portPlaceholder, port, onPort,
   );
 }
 
-export function EndpointFields({ host, onHost, port, onPort }: {
+/** `allowSocket`: the host may be a Unix socket path on the server, which has no port. */
+export function EndpointFields({ host, onHost, port, onPort, allowSocket = false }: {
   host: string;
   onHost: (value: string) => void;
   port: string;
   onPort: (value: string) => void;
+  allowSocket?: boolean;
 }) {
   const { t } = useTranslation();
+  const socket = allowSocket && isUnixSocketPath(host);
   return (
-    <div className="grid grid-cols-[1fr_5.5rem] gap-2">
+    <div className={socket ? "space-y-1.5" : "grid grid-cols-[1fr_5.5rem] gap-2"}>
       <div>
-        <label className={formLabelClass} style={formLabelStyle}>{t("portForwarding.ruleForm.host")}</label>
-        <input className={formInputClass} style={formInputStyle} placeholder="127.0.0.1"
+        <label className={formLabelClass} style={formLabelStyle}>{t(allowSocket ? "portForwarding.ruleForm.hostOrSocket" : "portForwarding.ruleForm.host")}</label>
+        <input className={formInputClass} style={formInputStyle} placeholder={allowSocket ? "127.0.0.1 · /var/run/docker.sock" : "127.0.0.1"}
           value={host} onChange={(e) => onHost(e.target.value)} inputMode="url" {...formIdentifierProps} />
       </div>
-      <PortInput label={t("portForwarding.ruleForm.port")} placeholder="3000" value={port} onChange={onPort} />
+      {socket
+        ? <p className="text-[10px] leading-relaxed text-(--t-text-dim)">{t("portForwarding.ruleForm.socketHint")}</p>
+        : <PortInput label={t("portForwarding.ruleForm.port")} placeholder="3000" value={port} onChange={onPort} />}
     </div>
   );
 }

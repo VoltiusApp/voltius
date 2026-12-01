@@ -127,6 +127,8 @@
       },
       "host": "Host",
       "port": "Port",
+      "hostOrSocket": "Host or Unix socket",
+      "socketHint": "A path names a Unix socket on the server, like ssh -L port:/path. The server must allow it (AllowStreamLocalForwarding).",
       "throughTunnel": "through the tunnel",
       "reaches": "reaches",
       "backThroughTunnel": "back through the tunnel",

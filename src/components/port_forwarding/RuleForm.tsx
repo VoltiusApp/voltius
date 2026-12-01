@@ -14,7 +14,7 @@ import { useConnectionStore } from "@/stores/connectionStore";
 import type { PortForwardingRule, PortForwardingRuleFormData, TunnelType } from "@/types";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
 import { ReadOnlyFields, withEditAccess, type EditAccessProps } from "@/components/shared/editAccess";
-import { describeRoute } from "@/utils/tunnelRoute";
+import { describeRoute, isUnixSocketPath } from "@/utils/tunnelRoute";
 import { EndpointFields, HopArrow, HopCard, ListenerFields, RouteSummary } from "./RuleRoute";
 import { RuleHosts } from "./RuleHosts";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
@@ -95,11 +95,12 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
   const buildSaveData = useCallback((): PortForwardingRuleFormData => {
     const lp = parseInt(localPort, 10);
     const rp = parseInt(remotePort, 10);
+    const socket = tunnelType === "local" && isUnixSocketPath(remoteHost);
 
     return {
       name: name.trim(),
       local_port: lp,
-      remote_port: tunnelType === "dynamic" ? 0 : rp,
+      remote_port: tunnelType === "dynamic" || socket ? 0 : rp,
       remote_host: tunnelType === "local" ? (remoteHost.trim() || "127.0.0.1") : "127.0.0.1",
       tunnel_type: tunnelType,
       bind_host: bindHost.trim() || "127.0.0.1",
@@ -114,8 +115,9 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
   const canSave = useCallback(() => {
     const lp = parseInt(localPort, 10);
     const rp = parseInt(remotePort, 10);
-    return !!name.trim() && !isNaN(lp) && (tunnelType === "dynamic" || !isNaN(rp));
-  }, [localPort, name, remotePort, tunnelType]);
+    const socket = tunnelType === "local" && isUnixSocketPath(remoteHost);
+    return !!name.trim() && !isNaN(lp) && (tunnelType === "dynamic" || socket || !isNaN(rp));
+  }, [localPort, name, remoteHost, remotePort, tunnelType]);
 
   const { schedule, markDirty: markAutosaveDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => onSave(buildSaveData()) ?? undefined,
@@ -266,7 +268,7 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
             <>
               <HopArrow label={t("portForwarding.ruleForm.reaches")} />
               <HopCard icon="lucide:box" title={t("portForwarding.ruleForm.service")}>
-                <EndpointFields host={remoteHost} onHost={edit(setRemoteHost)} port={remotePort} onPort={edit(setRemotePort)} />
+                <EndpointFields host={remoteHost} onHost={edit(setRemoteHost)} port={remotePort} onPort={edit(setRemotePort)} allowSocket />
               </HopCard>
             </>
           )}
