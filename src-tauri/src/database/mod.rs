@@ -1,5 +1,6 @@
 mod export;
 mod jdbc;
+pub(crate) mod profiles;
 mod sqlite;
 
 use rusqlite::{Connection, InterruptHandle};
@@ -100,6 +101,8 @@ pub async fn database_open(
     webview: Webview,
     profile: Option<ServerProfile>,
     writable: bool,
+    saved: Option<profiles::Reference>,
+    ssh_host: Option<String>,
 ) -> Result<Option<Opened>, String> {
     access(&app, &webview)?;
     let state = app.state::<Sessions>();
@@ -117,6 +120,16 @@ pub async fn database_open(
     };
     let owner = app.clone();
     let opened = tauri::async_runtime::spawn_blocking(move || -> Result<_, String> {
+        let (name, profile, file) = if let Some(saved) = saved {
+            let (name, target) =
+                profiles::resolve(&owner, &saved, profile, ssh_host.as_deref().unwrap_or(""))?;
+            match target {
+                profiles::Target::Server(p) => (Some(name), Some(*p), None),
+                profiles::Target::File(path) => (Some(name), None, Some(path)),
+            }
+        } else {
+            (None, profile, None)
+        };
         if let Some(profile) = profile {
             if !["postgresql", "sqlserver", "mysql", "mariadb"].contains(&profile.engine.as_str())
                 || profile.host.len() > 253
@@ -130,7 +143,7 @@ pub async fn database_open(
             {
                 return Err("Invalid server profile".into());
             }
-            let name = format!("{} · {}", profile.database, profile.host);
+            let name = name.unwrap_or_else(|| format!("{} · {}", profile.database, profile.host));
             let resources = owner
                 .path()
                 .resource_dir()
@@ -139,28 +152,33 @@ pub async fn database_open(
             let (worker, stop) = jdbc::Worker::connect(&resources, json!(profile))?;
             Ok(Some((name, Driver::Jdbc(worker), Stop::Jdbc(stop))))
         } else {
-            let Some(file) = owner
-                .dialog()
-                .file()
-                .set_title(if writable {
-                    "Open SQLite database for editing"
-                } else {
-                    "Open read-only SQLite database"
-                })
-                .blocking_pick_file()
-            else {
-                return Ok(None);
+            let path = if let Some(path) = file {
+                path
+            } else {
+                let Some(file) = owner
+                    .dialog()
+                    .file()
+                    .set_title(if writable {
+                        "Open SQLite database for editing"
+                    } else {
+                        "Open read-only SQLite database"
+                    })
+                    .blocking_pick_file()
+                else {
+                    return Ok(None);
+                };
+                file.into_path()
+                    .map_err(|_| "Choose a local database file")?
             };
-            let path = file
-                .into_path()
-                .map_err(|_| "Choose a local database file")?;
             let db = sqlite::open(&path, writable)?;
             let stop = Stop::Sqlite(db.get_interrupt_handle());
             Ok(Some((
-                path.file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned(),
+                name.unwrap_or_else(|| {
+                    path.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned()
+                }),
                 Driver::Sqlite(db),
                 stop,
             )))

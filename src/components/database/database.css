@@ -12,6 +12,37 @@
 .db-page [hidden] {
   display: none;
 }
+.db-connections {
+  display: grid;
+  grid-template-columns: minmax(12rem, 27%) minmax(0, 1fr);
+  gap: 1.25rem;
+  min-height: 0;
+  flex: 1;
+}
+.db-library {
+  overflow: auto;
+}
+.db-library article {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--t-border);
+  overflow-wrap: anywhere;
+}
+.db-connect fieldset {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+@media (max-width: 760px) {
+  .db-connections {
+    grid-template-columns: 1fr;
+    overflow: auto;
+    display: block;
+  }
+}
 .db-page button,
 .db-page select,
 .db-page input:not([type="checkbox"]) {

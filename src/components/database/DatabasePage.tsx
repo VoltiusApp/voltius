@@ -6,6 +6,7 @@ import {
   type Profile,
 } from "@/lib/database/client";
 import { ConnectionForm } from "./ConnectionForm";
+import type { SavedConnection } from "@/lib/database/profiles";
 import { Worksheet } from "./Worksheet";
 import "./database.css";
 
@@ -30,6 +31,7 @@ export default function DatabasePage({ vault }: { vault: string }) {
     password: string,
     ssh: string,
     writable: boolean,
+    saved?: SavedConnection,
   ) {
     if (connecting.current) return;
     const start = generation.current;
@@ -37,7 +39,7 @@ export default function DatabasePage({ vault }: { vault: string }) {
     setBusy(true);
     setError("");
     try {
-      const s = await connect(p, password, ssh, writable);
+      const s = await connect(p, password, ssh, writable, saved);
       if (!s) return;
       if (start !== generation.current) {
         await disconnect(s);

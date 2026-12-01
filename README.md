@@ -398,7 +398,9 @@ LIBGL_ALWAYS_SOFTWARE=1 pnpm tauri dev
 
 ### Desktop database workbench
 
-Open **Databases** in a vault and select SQL Server (SQL login), PostgreSQL, MySQL, MariaDB or SQLite. For server databases enter a host, port, database name and user. Profiles are stored per vault on this device. Enter the password when connecting. SQLite opens an existing file read-only by default.
+Open **Databases** in a vault and select SQL Server (SQL login), PostgreSQL, MySQL, MariaDB or SQLite. For server databases enter a host, port, database name and user. Give the connection a name and choose **Save connection**. Under **Saved connections**, **Open** starts a session and **Edit** changes the profile. When several vaults are selected, choose which vault owns the profile.
+
+Enter the database password when connecting, select **Save password in vault** to remember it in the encrypted vault, or choose an existing keychain identity under **Password source**. Linked identities supply their current password on each connection. To replace a saved password, edit the connection and type its replacement. To forget it, clear the checkbox and save. Removing the profile also removes its saved password. SQLite profiles remember the file chosen in the native dialog and reopen read-only by default.
 
 Server connections verify the certificate chain and hostname. You can select a PEM file containing a public CA certificate for a private server. To use SSH, open the SSH host in a Voltius terminal and select it under **Connection route**. Enter the database DNS name from its certificate and the port as seen by the SSH host. Locking Voltius closes database sessions.
 

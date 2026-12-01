@@ -33,8 +33,13 @@ impl Worker {
         if !jar.is_file() {
             return Err("The JDBC driver pack is missing from this build".into());
         }
-        let classpath = std::env::join_paths([jar, resources.join("drivers").join("*")])
-            .map_err(|_| "Invalid application resource path")?;
+        // The JVM resolves these against the explicit resource working directory. Its
+        // class loader cannot open JARs through Windows verbatim paths from Tauri.
+        let classpath = if cfg!(windows) {
+            "database-jdbc-1.0.jar;drivers/*"
+        } else {
+            "database-jdbc-1.0.jar:drivers/*"
+        };
         let exe = if cfg!(windows) { "java.exe" } else { "java" };
         let java = resources.join("runtime").join("bin").join(exe);
         if !java.is_file() {
@@ -68,14 +73,22 @@ impl Worker {
             input,
             output,
         };
-        worker.request(&profile)?;
+        worker.exchange(
+            &profile,
+            "The database driver stopped before confirming the connection. No SQL was submitted.",
+        )?;
         Ok((worker, process))
     }
 
     pub fn request(&mut self, data: &Value) -> Result<Value, String> {
-        let failed = || {
-            "Database driver disconnected. Reconnect before retrying; check the transaction outcome.".to_string()
-        };
+        self.exchange(
+            data,
+            "Database driver disconnected. Reconnect and verify any pending writes before retrying.",
+        )
+    }
+
+    fn exchange(&mut self, data: &Value, disconnect_message: &str) -> Result<Value, String> {
+        let failed = || disconnect_message.to_owned();
         serde_json::to_writer(&mut self.input, data).map_err(|_| failed())?;
         self.input
             .write_all(b"\n")
@@ -100,4 +113,23 @@ impl Worker {
 
 pub fn transaction(worker: &mut Worker, op: &str) -> Result<(), String> {
     worker.request(&json!({"op": op})).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "requires a packaged JDBC runtime"]
+    fn packaged_worker_answers_handshake_from_canonical_resource_directory() {
+        let directory = std::env::var_os("VOLTIUS_TEST_DATABASE_RESOURCES")
+            .expect("Set VOLTIUS_TEST_DATABASE_RESOURCES to the extracted database directory");
+        let resources = Path::new(&directory).canonicalize().unwrap();
+        // An unknown engine gets an application-level reply without contacting a server.
+        let profile = json!({"engine":"probe","host":"localhost","port":1,"database":"test"});
+        let Err(message) = Worker::connect(&resources, profile) else {
+            panic!("The diagnostic profile unexpectedly connected");
+        };
+        assert!(message.starts_with("Connection failed."), "{message}");
+    }
 }

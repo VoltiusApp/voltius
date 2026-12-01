@@ -8,108 +8,200 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { ConnectionForm } from "./ConnectionForm";
-
+import type { SavedConnection } from "@/lib/database/profiles";
 const h = vi.hoisted(() => ({
-  get: vi.fn(),
+  list: vi.fn(),
   save: vi.fn(),
+  remove: vi.fn(),
   open: vi.fn(),
   error: vi.fn(),
+  identity: vi.fn(),
 }));
-vi.mock("@/services/vault", () => ({
-  getLocalSecret: h.get,
-  storeLocalSecret: h.save,
+vi.mock("@/lib/database/profiles", () => ({
+  listConnections: h.list,
+  saveConnection: h.save,
+  removeConnection: h.remove,
+}));
+vi.mock("@/lib/database/identities", () => ({
+  useDatabaseIdentities: () => [
+    { id: "id1", name: "Reporting", username: "service" },
+  ],
+  identityPassword: h.identity,
+}));
+vi.mock("@/stores/vaultStore", () => ({
+  useVaultStore: (select: (s: unknown) => unknown) =>
+    select({ vaults: [{ id: "personal", name: "Personal" }] }),
 }));
 vi.mock("@/stores/sessionStore", () => ({
-  useSessionStore: (sel: (s: { sessions: unknown[] }) => unknown) =>
-    sel({ sessions: [] }),
+  useSessionStore: (select: (s: unknown) => unknown) =>
+    select({ sessions: [] }),
 }));
-const draw = () =>
-  render(
+const scope = '["personal"]';
+const address = {
+  engine: "sqlserver",
+  host: "db.example.test",
+  port: 1433,
+  database: "sales",
+  user: "reader",
+} as const;
+const row: SavedConnection = {
+  scope,
+  id: "uuid",
+  revision: 1,
+  name: "Sales",
+  profile: address,
+  sshHost: "",
+  identityId: null,
+  sqliteFile: null,
+  hasPassword: false,
+};
+const change = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (s: string) =>
+  fireEvent.click(screen.getByRole("button", { name: s }));
+function draw() {
+  return render(
     <ConnectionForm
-      vault="personal"
+      vault={scope}
       busy={false}
       onOpen={h.open}
       onError={h.error}
     />,
   );
-const change = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
 beforeEach(() => {
-  vi.clearAllMocks();
-  h.get.mockResolvedValue(null);
-  h.save.mockResolvedValue(undefined);
+  vi.resetAllMocks();
+  h.list.mockResolvedValue([]);
+  h.identity.mockResolvedValue("rotated");
   h.open.mockResolvedValue(undefined);
+  h.save.mockImplementation(async (scope, d, c) => ({
+    ...d,
+    scope,
+    id: "uuid",
+    revision: 1,
+    hasPassword: c.mode !== "forget",
+  }));
 });
 afterEach(cleanup);
-
-test("SQLite requires explicitly enabling file changes", async () => {
+test("SQLite prompts for a file and starts read-only", async () => {
   draw();
   change("Database system", "sqlite");
-  const picker = screen.getByRole("button", { name: /Choose SQLite file/ });
-  fireEvent.click(picker);
-  expect(h.open).toHaveBeenLastCalledWith(
-    expect.objectContaining({ engine: "sqlite" }),
-    "",
-    "",
-    false,
-  );
-  fireEvent.click(screen.getByLabelText("Allow changes to the selected file"));
-  fireEvent.click(picker);
-  expect(h.open).toHaveBeenLastCalledWith(
-    expect.objectContaining({ engine: "sqlite" }),
-    "",
-    "",
-    true,
+  fireEvent.click(screen.getByRole("button", { name: /Choose SQLite file/ }));
+  await waitFor(() =>
+    expect(h.open).toHaveBeenCalledWith(
+      expect.objectContaining({ engine: "sqlite" }),
+      "",
+      "",
+      false,
+    ),
   );
 });
-test("profile persistence excludes passwords and connect clears the password field", async () => {
+test("save and connect persists an opted-in password separately from form metadata", async () => {
   draw();
-  change("Server", "db.example.test");
-  change("Database", "orders");
+  change("Server", address.host);
+  change("Database", "sales");
   change("User", "reader");
-  change("Password", "test-secret");
-  change("Profile name", "reporting");
-  fireEvent.click(
-    screen.getByRole("button", { name: "Save profile without password" }),
-  );
-  await waitFor(() => expect(h.save).toHaveBeenCalledOnce());
-  const [key, payload] = h.save.mock.calls[0];
-  expect(key).toBe("database-profiles:personal");
-  expect(payload).not.toContain("test-secret");
-  expect(JSON.parse(payload)[0].profile).not.toHaveProperty("password");
-  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+  change("Password", "fixture-password");
+  change("Profile name", "Sales");
+  fireEvent.click(screen.getByLabelText("Save password in vault"));
+  click("Save and connect");
+  await waitFor(() => expect(h.open).toHaveBeenCalledOnce());
+  const [savedScope, details, secret] = h.save.mock.calls[0];
+  expect(savedScope).toBe(scope);
+  expect(JSON.stringify(details)).not.toContain("fixture-password");
+  expect(secret).toEqual({ mode: "set", value: "fixture-password" });
   expect(h.open).toHaveBeenCalledWith(
-    expect.objectContaining({ engine: "sqlserver", port: 1433 }),
-    "test-secret",
+    address,
+    "",
     "",
     false,
+    expect.objectContaining({ hasPassword: true, id: "uuid" }),
   );
   expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe(
     "",
   );
 });
-test("restoring a disconnected SSH profile prevents a direct connection", async () => {
-  h.get.mockResolvedValue(
-    JSON.stringify([
-      {
-        name: "private",
-        sshHost: "bastion",
-        profile: {
-          engine: "postgresql",
-          host: "db",
-          port: 5432,
-          database: "orders",
-          user: "reader",
-        },
-      },
-    ]),
-  );
+test("saving without opting in keeps a typed password out of persistent storage", async () => {
   draw();
-  await screen.findByText("private");
-  change("Saved connection", "private");
-  expect(
-    (screen.getByRole("button", { name: "Connect" }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
+  change("Server", address.host);
+  change("Database", "sales");
+  change("User", "reader");
+  change("Password", "temporary-password");
+  change("Profile name", "Sales");
+  click("Save connection");
+  await screen.findByText("Connection saved.");
+  expect(JSON.stringify(h.save.mock.calls)).not.toContain("temporary-password");
+  expect(h.save.mock.calls[0][2]).toEqual({ mode: "forget" });
+});
+test("open a saved connection without fetching its stored password into the form", async () => {
+  h.list.mockResolvedValue([{ ...row, hasPassword: true }]);
+  draw();
+  fireEvent.click(await screen.findByRole("button", { name: "Open Sales" }));
+  await waitFor(() =>
+    expect(h.open).toHaveBeenCalledWith(
+      address,
+      "",
+      "",
+      false,
+      expect.objectContaining({ id: "uuid", hasPassword: true }),
+    ),
+  );
+  expect(h.identity).not.toHaveBeenCalled();
+  expect(h.save).not.toHaveBeenCalled();
+});
+test("opening a passwordless saved profile prompts and retains its saved target", async () => {
+  h.list.mockResolvedValue([row]);
+  draw();
+  fireEvent.click(await screen.findByRole("button", { name: "Open Sales" }));
+  await screen.findByText("Enter the database password to connect.");
   expect(h.open).not.toHaveBeenCalled();
+  change("Password", "session-only");
+  click("Connect");
+  await waitFor(() =>
+    expect(h.open).toHaveBeenCalledWith(
+      address,
+      "session-only",
+      "",
+      false,
+      row,
+    ),
+  );
+  expect(h.save).not.toHaveBeenCalled();
+});
+test("a keychain identity is resolved on open and only its reference is stored", async () => {
+  h.list.mockResolvedValue([{ ...row, identityId: "id1" }]);
+  draw();
+  fireEvent.click(await screen.findByRole("button", { name: "Open Sales" }));
+  await waitFor(() => expect(h.identity).toHaveBeenCalledWith(scope, "id1"));
+  expect(h.open).toHaveBeenCalledWith(
+    address,
+    "rotated",
+    "",
+    false,
+    expect.objectContaining({ identityId: "id1" }),
+  );
+  expect(h.save).not.toHaveBeenCalled();
+});
+test("a disconnected saved SSH route cannot fall back to a direct connection", async () => {
+  h.list.mockResolvedValue([{ ...row, sshHost: "bastion", hasPassword: true }]);
+  draw();
+  fireEvent.click(await screen.findByRole("button", { name: "Open Sales" }));
+  await waitFor(() =>
+    expect(h.error).toHaveBeenCalledWith(expect.stringContaining("SSH host")),
+  );
+  expect(h.open).not.toHaveBeenCalled();
+});
+test("forgetting a saved password or deleting the profile is explicit", async () => {
+  h.list.mockResolvedValue([{ ...row, hasPassword: true }]);
+  draw();
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Sales" }));
+  fireEvent.click(screen.getByLabelText("Save password in vault"));
+  click("Save connection");
+  await screen.findByText("Connection saved.");
+  expect(h.save.mock.calls[0][2]).toEqual({ mode: "forget" });
+  click("Remove connection");
+  expect(h.remove).not.toHaveBeenCalled();
+  click("Confirm removal");
+  await waitFor(() => expect(h.remove).toHaveBeenCalledOnce());
+  expect(screen.queryByRole("button", { name: "Open Sales" })).toBeNull();
 });

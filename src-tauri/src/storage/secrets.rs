@@ -103,6 +103,32 @@ impl SecretsStore {
         save(inner)
     }
 
+    /// Edit one encrypted record while holding the store lock. Concurrent editors see
+    /// the latest value and a failed disk write cannot leave a new credential in memory.
+    pub(crate) fn update_value<T>(
+        &self,
+        key: &str,
+        edit: impl FnOnce(Option<&str>) -> Result<(String, T), String>,
+    ) -> Result<T, String> {
+        let mut guard = self.inner.lock().map_err(|_| "Secrets store unavailable")?;
+        let inner = guard.as_mut().ok_or_else(|| locked().to_string())?;
+        let (next, result) = edit(inner.secrets.get(key).map(String::as_str))?;
+        let old = inner.secrets.insert(key.into(), next);
+        let clock = inner.clocks.insert(key.into(), now_ts());
+        if let Err(error) = save(inner) {
+            inner.secrets.remove(key);
+            inner.clocks.remove(key);
+            if let Some(value) = old {
+                inner.secrets.insert(key.into(), value);
+            }
+            if let Some(value) = clock {
+                inner.clocks.insert(key.into(), value);
+            }
+            return Err(error.to_string());
+        }
+        Ok(result)
+    }
+
     pub fn delete(&self, key: &str) -> Result<(), AppError> {
         let mut guard = self.inner.lock().unwrap();
         let inner = guard.as_mut().ok_or_else(locked)?;

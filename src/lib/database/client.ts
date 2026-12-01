@@ -1,5 +1,6 @@
 import { invoke } from "@/lib/invoke";
 import { scriptBatches } from "./script";
+import type { SavedConnection } from "./profiles";
 import { closePfTunnel, openPfTunnel } from "@/services/portForwardingTunnels";
 import { withLeaveLockSuppressed } from "@/services/leaveLockSuppression";
 import {
@@ -73,6 +74,7 @@ export async function connect(
   password: string,
   sshSession: string,
   writable: boolean,
+  saved?: SavedConnection,
 ) {
   let tunnel: DatabaseSession["tunnel"];
   try {
@@ -95,11 +97,21 @@ export async function connect(
           ? null
           : { ...profile, password, port, tunnel: !!tunnel },
       writable,
+      ...(saved
+        ? {
+            saved: {
+              scope: saved.scope,
+              id: saved.id,
+              revision: saved.revision,
+            },
+            sshHost: saved.sshHost,
+          }
+        : {}),
     };
     const open = () =>
       invoke<{ id: string; name: string } | null>("database_open", args);
     const result =
-      profile.engine === "sqlite"
+      profile.engine === "sqlite" && !saved
         ? await withLeaveLockSuppressed(open)
         : await open();
     return result

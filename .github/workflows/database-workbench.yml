@@ -24,7 +24,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: node --test tests/database/*.test.mjs
-      - run: pnpm exec vitest run src/components/database
+      - run: pnpm exec vitest run src/components/database src/lib/database
       - uses: actions/setup-java@v5
         with: {distribution: temurin, java-version: '21', cache: maven}
       - run: pnpm database:drivers
@@ -41,20 +41,20 @@ jobs:
         shell: pwsh
         run: |
           $installer = Get-Item target/release/bundle/nsis/*.exe
-          $extracted = Join-Path $env:RUNNER_TEMP 'voltius-package-check'
+          $extracted = Join-Path $env:RUNNER_TEMP 'Voltius package check'
           7z x "-o$extracted" $installer.FullName | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'Could not extract installer' }
           $bridge = Get-ChildItem -LiteralPath $extracted -Recurse -Filter database-jdbc-1.0.jar | Select-Object -First 1
           if (!$bridge) { throw 'Driver bridge missing' }
           $application = Get-ChildItem -LiteralPath $extracted -Recurse -Filter voltius.exe | Select-Object -First 1
           if (!$application) { throw 'Desktop executable missing' }
-          $runtime = Join-Path $bridge.DirectoryName 'runtime/bin/java.exe'
           $drivers = Join-Path $bridge.DirectoryName 'drivers'
           foreach ($pattern in 'mssql-jdbc-*.jar','postgresql-*.jar','mariadb-java-client-*.jar','gson-*.jar') {
             if (!(Get-ChildItem -LiteralPath $drivers -Filter $pattern)) { throw "Missing $pattern" }
           }
-          $answer = '{"engine":"unknown","host":"localhost","port":1,"database":"check"}' | & $runtime -cp "$($bridge.FullName);$drivers/*" app.voltius.database.JdbcWorker
-          if ($LASTEXITCODE -ne 0 -or !($answer | ConvertFrom-Json).error) { throw 'Bundled runtime did not start the JDBC bridge' }
+          $env:VOLTIUS_TEST_DATABASE_RESOURCES = $bridge.DirectoryName
+          cargo test --locked -p voltius --lib database::jdbc::tests::packaged_worker_answers_handshake_from_canonical_resource_directory -- --ignored --exact
+          if ($LASTEXITCODE -ne 0) { throw 'The packaged worker could not answer the native launcher' }
       - uses: actions/upload-artifact@v4
         with:
           name: voltius-database-windows-x64
