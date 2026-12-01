@@ -45,7 +45,7 @@ export function CertificateField({
     message = t("keychain.keyForm.certificateInvalid");
   } else if (value.trim() && status) {
     tone = status.tone;
-    if (status.key === "otherKey" || status.key === "unreadable") {
+    if (!("principals" in status)) {
       message = t(`keychain.keyForm.certificateStatus.${status.key}`);
     } else {
       const validity = status.key === "validForever"
