@@ -7,7 +7,11 @@ import { isDefaultServer } from "@/utils/serverInstance";
 import type { TeamSecretType } from "@/services/teamVaultSecretKeys";
 
 // Shipped before servers advertised `team_secret_types`: only a refused upload reveals a server too old for one.
-const UNADVERTISED_SECRET_TYPES: ReadonlySet<TeamSecretType> = new Set(["connection_knock_sequence"]);
+const UNADVERTISED_SECRET_TYPES: ReadonlySet<TeamSecretType> = new Set([
+  "connection_knock_sequence",
+  "connection_totp",
+  "identity_totp",
+]);
 const REFRESH_INTERVAL_MS = 5 * 60_000;
 
 interface ServerCapabilities {

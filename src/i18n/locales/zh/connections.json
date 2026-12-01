@@ -304,6 +304,16 @@
       "tokenType": "NetBird 接受的令牌类型",
       "incomplete": "请输入 HTTPS 签发机构、客户端 ID 以及节点主机密钥的 SHA256 指纹。",
       "unsupported": "无法使用 Google：其设备端点和令牌端点与签发机构不在同一来源。"
+    },
+    "totp": {
+      "secret": "TOTP 密钥（双因素）",
+      "placeholder": "Base32 密钥或 otpauth:// 链接",
+      "invalid": "这不是 TOTP 密钥：请使用 Base32 密钥或 otpauth:// 链接。",
+      "currentCode": "当前验证码：",
+      "autofill": "自动填写验证码",
+      "autofillHint": "Voltius 会自动回答服务器的验证码请求。此时保险库同时保存两个因素。",
+      "autofillNeedsSecret": "请先在上方输入有效的 TOTP 密钥。",
+      "teamDisabled": "TOTP 密钥只保存在个人保险库中。服务器询问时，Voltius 会向你询问验证码。"
     }
   }
 }

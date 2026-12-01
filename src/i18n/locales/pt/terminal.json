@@ -378,6 +378,13 @@
         "onlyMe": "Apenas eu",
         "ownNote": "Apenas você. Os colegas de equipe mantêm as configurações do próprio host.",
         "teamNote": "Todos atualizam {{host}} para toda a equipe. \"Apenas eu\" deixa o host como está."
+      },
+      "authQuestion": {
+        "title": "O servidor pergunta",
+        "host": "Login em {{host}}",
+        "jumpHost": "Login no host de salto {{host}}",
+        "submit": "Entrar",
+        "insertCode": "Inserir código do segredo salvo"
       }
     },
     "statusBar": {

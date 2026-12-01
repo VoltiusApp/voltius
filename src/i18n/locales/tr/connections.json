@@ -304,6 +304,16 @@
       "tokenType": "NetBird tarafından kabul edilen belirteç",
       "incomplete": "Bir HTTPS sağlayıcısı, istemci kimliği ve eşin SHA256 ana bilgisayar anahtarı parmak izini girin.",
       "unsupported": "Google kullanılamaz: cihaz ve belirteç uç noktaları, sağlayıcıdan farklı bir kaynakta bulunur."
+    },
+    "totp": {
+      "secret": "TOTP gizli anahtarı (iki faktör)",
+      "placeholder": "Base32 anahtar veya otpauth:// bağlantısı",
+      "invalid": "Bu bir TOTP gizli anahtarı değil: Base32 anahtarı veya otpauth:// bağlantısını kullanın.",
+      "currentCode": "Geçerli kod:",
+      "autofill": "Kodları otomatik doldur",
+      "autofillHint": "Voltius sunucunun doğrulama kodu sorusunu kendisi yanıtlar. Kasanız o zaman iki faktörü de tutar.",
+      "autofillNeedsSecret": "Açmak için yukarıya geçerli bir TOTP gizli anahtarı girin.",
+      "teamDisabled": "TOTP gizli anahtarları kişisel kasalarda kalır. Sunucu sorduğunda Voltius kodu size sorar."
     }
   }
 }

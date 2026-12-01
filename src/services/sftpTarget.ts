@@ -1,5 +1,6 @@
 import { sftpOpen, sftpConnect, ftpConnect, webdavConnect } from "@/services/sftp";
 import { reportWakeStep, wakeBeforeConnect } from "@/services/wakeOnLan";
+import { inBackground, withAuthPrompts } from "@/services/authPrompt";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy, resolveFirstHop } from "@/services/proxy";
 import { resolveKeepalive } from "@/utils/keepalive";
@@ -28,9 +29,16 @@ export async function resolveSftpIdForTarget(target: RunTarget): Promise<string>
   return connectFileBackend(target.connection, genId());
 }
 
-/** `interactive`: only a caller that renders the host-key conflict overlay for `connectId`.
- *  `relink`: a lost SFTP session to reconnect into (SFTP only). */
-export async function connectFileBackend(conn: Connection, connectId: string, interactive = false, relink?: string): Promise<string> {
+/** `interactive`: only a caller that renders the connection overlay for `connectId`.
+ *  `relink`: a lost SFTP session to reconnect into (SFTP only).
+ *  `background`: a retry nobody started; the overlay still shows host-key conflicts, never sign-in questions. */
+export async function connectFileBackend(
+  conn: Connection,
+  connectId: string,
+  interactive = false,
+  relink?: string,
+  background = false,
+): Promise<string> {
   if (conn.connection_type === "ftp") {
     const creds = await resolveConnectionCredentials(conn);
     return ftpConnect({ host: conn.host, port: conn.port, username: creds.username, password: creds.password, secure: !!conn.ftp_secure });
@@ -39,10 +47,16 @@ export async function connectFileBackend(conn: Connection, connectId: string, in
     const [creds, proxy] = await Promise.all([resolveConnectionCredentials(conn), firstHopProxy(conn)]);
     return webdavConnect({ connectId, url: conn.webdav_url ?? "", username: creds.username, password: creds.password, proxy, interactive });
   }
-  return sftpConnectToConnection(conn, connectId, relink);
+  return sftpConnectToConnection(conn, connectId, relink, interactive && !background);
 }
 
-export async function sftpConnectToConnection(conn: Connection, connectId: string, relink?: string): Promise<string> {
+/** `interactive`: the caller shows the server's sign-in questions for `connectId` (see ConnectionOverlay). */
+export async function sftpConnectToConnection(
+  conn: Connection,
+  connectId: string,
+  relink?: string,
+  interactive = false,
+): Promise<string> {
   await wakeBeforeConnect(conn, { onWaiting: reportWakeStep(`sftp-step-${connectId}`, conn.host) });
   const [creds, jumpHosts, route] = await Promise.all([
     resolveConnectionCredentials(conn),
@@ -50,7 +64,7 @@ export async function sftpConnectToConnection(conn: Connection, connectId: strin
     resolveFirstHop(conn),
   ]);
   const ka = resolveKeepalive(resolveHostKeepalive(conn.keepalive_preset));
-  return sftpConnect({
+  const connect = () => sftpConnect({
     connectId,
     host: conn.host,
     port: conn.port,
@@ -63,6 +77,10 @@ export async function sftpConnectToConnection(conn: Connection, connectId: strin
     keepaliveMax: ka.max,
     relink,
     legacyAlgorithms: conn.legacy_algorithms,
+    // The backend always passes questions on; only a connect the user started may show them.
+    interactive: true,
     ...route,
   });
+  const answered = () => withAuthPrompts("sftp-auth-prompt", connectId, () => conn, connect);
+  return interactive ? answered() : inBackground(connectId, answered);
 }

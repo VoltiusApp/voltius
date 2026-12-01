@@ -194,6 +194,7 @@
       "secretsUploadPending": "Movido, mas suas credenciais não puderam ser enviadas ainda. Elas permanecem neste dispositivo e são tentadas na próxima vez que o cofre carregar: {{error}}",
       "failedToSaveTeamSecret": "Falha ao salvar segredo da equipe: {{status}}",
       "serverLacksTeamSecretType": "Este servidor Voltius é muito antigo para armazenar isto em um cofre da equipe. Peça ao seu administrador para atualizar o servidor, então salve novamente.",
+      "personalOnlyTeamSecret": "Os segredos TOTP ficam em cofres pessoais e não são compartilhados com uma equipe.",
       "teamSecretRefused": "O cofre da equipe não aceitou isto, portanto não foi salvo: {{error}}",
       "teamSecretUploadPending": "Não enviado ao cofre da equipe ainda. Ele é mantido até o Voltius ser fechado e tentado na próxima vez que o cofre carregar: {{error}}",
       "failedToLoadServerCapabilities": "Não foi possível verificar o que o servidor suporta ({{status}})",

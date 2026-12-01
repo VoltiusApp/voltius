@@ -7,7 +7,7 @@ import { resolveTeamIdFromCollections } from "@/services/resolveTeamId";
 import { findTeamEntry, type TeamMap } from "@/stores/teamVaultMap";
 import {
   teamSecretFromLocalKey,
-  secretKeysOfObjects,
+  teamSecretKeysOfObjects,
   secretObjectKindOf,
   SECRET_OBJECT_KINDS,
   type SecretObjectKind,
@@ -57,5 +57,5 @@ export function hasLocalOwner(localKey: string): boolean {
 export function teamObjectSecretKeys(teamId: string): string[] {
   const s = storeSlices();
   const localIds = localOwnerIds(s);
-  return secretKeysOfObjects((kind) => (s[kind].team?.[teamId] ?? []).map((o) => o.id).filter((id) => !localIds.has(id)));
+  return teamSecretKeysOfObjects((kind) => (s[kind].team?.[teamId] ?? []).map((o) => o.id).filter((id) => !localIds.has(id)));
 }

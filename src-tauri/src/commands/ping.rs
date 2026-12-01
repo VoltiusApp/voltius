@@ -108,7 +108,11 @@ async fn ping_via_chain(
     else {
         return false;
     };
-    if first.authenticate(&mut current, link, None).await.is_err() {
+    if first
+        .authenticate(&mut current, link, None, None)
+        .await
+        .is_err()
+    {
         return false;
     }
     let Ok((current, _passed)) = chain_jumps(
@@ -116,6 +120,7 @@ async fn ping_via_chain(
         &jump_hosts[1..],
         &config,
         &known_hosts,
+        None,
         None,
         |_| {},
     )

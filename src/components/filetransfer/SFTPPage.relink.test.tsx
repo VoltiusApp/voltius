@@ -97,7 +97,7 @@ test("a lost session is relinked by the reconnect and never closed", async () =>
   h.connectFileBackend.mockResolvedValueOnce("s1");
   await runRetry();
 
-  expect(h.connectFileBackend).toHaveBeenLastCalledWith(expect.objectContaining({ id: "c1" }), expect.any(String), true, "s1");
+  expect(h.connectFileBackend).toHaveBeenLastCalledWith(expect.objectContaining({ id: "c1" }), expect.any(String), true, "s1", true);
   expect(left().phase).toMatchObject({ tag: "connected", sftpId: "s1" });
   expect(closedIds()).not.toContain("s1");
 });
@@ -107,7 +107,7 @@ test("a reconnect that lands on a fresh session closes the lost one", async () =
   h.connectFileBackend.mockResolvedValueOnce("s2");
   await runRetry();
 
-  expect(h.connectFileBackend).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), true, "s1");
+  expect(h.connectFileBackend).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), true, "s1", true);
   expect(left().phase).toMatchObject({ tag: "connected", sftpId: "s2" });
   expect(closedIds()).toEqual(["s1"]);
 });
@@ -126,7 +126,7 @@ test("picking another host closes the lost session", async () => {
   h.connectFileBackend.mockResolvedValueOnce("s3");
   await act(async () => { left().onPick(remote("c2")); });
 
-  expect(h.connectFileBackend).toHaveBeenLastCalledWith(expect.objectContaining({ id: "c2" }), expect.any(String), true, undefined);
+  expect(h.connectFileBackend).toHaveBeenLastCalledWith(expect.objectContaining({ id: "c2" }), expect.any(String), true, undefined, false);
   expect(closedIds()).toEqual(["s1"]);
 });
 

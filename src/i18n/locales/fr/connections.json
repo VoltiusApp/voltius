@@ -304,6 +304,16 @@
       "tokenType": "Jeton accepté par NetBird",
       "incomplete": "Saisissez un émetteur HTTPS, un identifiant client et l’empreinte SHA256 de la clé d’hôte du pair.",
       "unsupported": "Google n’est pas pris en charge : ses points de terminaison d’appareil et de jeton sont sur une autre origine que son émetteur."
+    },
+    "totp": {
+      "secret": "Secret TOTP (deuxième facteur)",
+      "placeholder": "Secret Base32 ou lien otpauth://",
+      "invalid": "Ce n'est pas un secret TOTP : utilisez la clé Base32 ou le lien otpauth://.",
+      "currentCode": "Code actuel :",
+      "autofill": "Remplir les codes automatiquement",
+      "autofillHint": "Voltius répond lui-même au code de vérification du serveur. Votre coffre contient alors les deux facteurs.",
+      "autofillNeedsSecret": "Saisissez un secret TOTP valide ci-dessus pour l'activer.",
+      "teamDisabled": "Les secrets TOTP restent dans les coffres personnels. Quand le serveur le demande, Voltius vous demande le code."
     }
   }
 }

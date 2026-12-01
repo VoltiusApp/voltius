@@ -24,6 +24,7 @@
     "ssh-password-rejected": "Autenticação por palavra-passe rejeitada — verifique o utilizador e a palavra-passe",
     "ssh-password-expired": "O servidor exige uma nova palavra-passe — faça login uma vez a partir de um terminal e altere-a lá",
     "ssh-prompt-unanswerable": "O servidor perguntou \"{{prompt}}\", que não pode ser respondido automaticamente",
+    "ssh-prompt-cancelled": "Início de sessão cancelado: a pergunta do servidor não foi respondida",
     "ssh-no-usable-auth-method": "Nenhum método de autenticação utilizável — o servidor aceita apenas: {{methods}}",
     "ssh-netbird-sso-required": "Este par requer autenticação NetBird SSH.",
     "ssh-netbird-settings-invalid": "As definições NetBird deste anfitrião estão incompletas. Introduza um emissor HTTPS, um ID de cliente público e uma impressão digital SHA256 da chave de anfitrião nas definições NetBird SSH.",

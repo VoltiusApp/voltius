@@ -24,6 +24,7 @@
     "ssh-password-rejected": "Authentification par mot de passe refusée — vérifiez le nom d'utilisateur et le mot de passe",
     "ssh-password-expired": "Le serveur exige un nouveau mot de passe — connectez-vous une fois depuis un terminal pour le changer",
     "ssh-prompt-unanswerable": "Le serveur a demandé « {{prompt}} », une question à laquelle il est impossible de répondre automatiquement",
+    "ssh-prompt-cancelled": "Connexion annulée : la question du serveur est restée sans réponse",
     "ssh-no-usable-auth-method": "Aucune méthode d'authentification utilisable — le serveur n'accepte que : {{methods}}",
     "ssh-netbird-sso-required": "Ce pair exige une connexion NetBird SSH.",
     "ssh-netbird-settings-invalid": "Les paramètres NetBird de cet hôte sont incomplets. Saisissez un émetteur HTTPS, un identifiant de client public et une empreinte SHA256 de clé d’hôte dans ses paramètres NetBird SSH.",

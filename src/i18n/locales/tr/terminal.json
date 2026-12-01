@@ -369,6 +369,13 @@
         "onlyMe": "Yalnızca ben",
         "ownNote": "Yalnızca siz. Ekip arkadaşlarınız sunucunun kendi ayarlarını kullanmaya devam eder.",
         "teamNote": "Herkes, {{host}} sunucusunu tüm ekip için günceller. Yalnızca ben, sunucuyu olduğu gibi bırakır."
+      },
+      "authQuestion": {
+        "title": "Sunucu soruyor",
+        "host": "{{host}} oturumu",
+        "jumpHost": "Atlama sunucusu {{host}} oturumu",
+        "submit": "Oturum aç",
+        "insertCode": "Kayıtlı gizli anahtardan kodu ekle"
       }
     },
     "statusBar": {

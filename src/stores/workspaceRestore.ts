@@ -10,6 +10,7 @@ import { useSessionStore, settleLocalSpawn, spawnLocalSession } from "./sessionS
 import { resumeIfStranded } from "./reconnectBackoff";
 import { useLayoutStore, getPaneSessionIds, type SplitTab } from "./layoutStore";
 import { useUIStore } from "./uiStore";
+import { inBackground } from "@/services/authPrompt";
 import { isReplaceSyncPending, whenLoginSyncSettled } from "@/services/loginSyncGate";
 import { setRestoreScrollOffset } from "@/hooks/useTerminal";
 import type { SerialConnectParams, TerminalSession } from "@/types";
@@ -130,7 +131,7 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
       if (closed.has(s.id)) return; // killed on another device
       if (s.type === "web") return;
       if (s.type === "ssh" || s.type === "serial") {
-        await reconnect(s.id, { restore: s.persist, joinShared: true });
+        await inBackground(s.id, () => reconnect(s.id, { restore: s.persist, joinShared: true }));
         // Launched offline, the `online` event may never come: the loop must own the retry.
         resumeIfStranded(s.id, { restore: s.persist });
       } else {

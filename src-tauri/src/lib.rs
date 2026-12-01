@@ -309,6 +309,9 @@ pub fn run() {
             android_ctx::set_app(app.handle());
             commands::uploads::sweep_stale_copies(app.handle());
             app.manage(KnownHostsStore::load());
+            app.manage(std::sync::Arc::new(
+                crate::ssh::auth_prompt::PendingPrompts::new(),
+            ));
             app.manage(app_lock::AppLock::load());
             app.manage(app_lock::LastActive::load());
             app.manage(passkey_loopback::PasskeyLoopback::default());
@@ -516,6 +519,8 @@ pub fn run() {
             commands::known_hosts::known_host_copy_vault,
             commands::known_hosts::known_host_resolve,
             commands::known_hosts::known_host_cancel,
+            commands::auth_prompt::auth_prompt_answer,
+            commands::auth_prompt::auth_prompt_cancel,
             commands::known_hosts::known_host_trust,
             commands::known_hosts::host_authority_list,
             commands::known_hosts::host_authority_add,

@@ -16,6 +16,7 @@ const FINAL_CODES: ReadonlySet<BackendErrorCode> = new Set<BackendErrorCode>([
   "ssh-password-rejected",
   "ssh-password-expired",
   "ssh-prompt-unanswerable",
+  "ssh-prompt-cancelled",
   "ssh-no-usable-auth-method",
   "ssh-tailscale-check-denied",
   "ssh-tailscale-check-timeout",

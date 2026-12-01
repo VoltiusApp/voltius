@@ -24,6 +24,7 @@
     "ssh-password-rejected": "Ověření heslem bylo odmítnuto — zkontrolujte uživatelské jméno a heslo",
     "ssh-password-expired": "Server vyžaduje nové heslo — přihlaste se jednou z terminálu a změňte ho tam",
     "ssh-prompt-unanswerable": "Server se zeptal „{{prompt}}“, na což nelze odpovědět automaticky",
+    "ssh-prompt-cancelled": "Přihlášení zrušeno: na otázku serveru nikdo neodpověděl",
     "ssh-no-usable-auth-method": "Žádná použitelná metoda ověření — server přijímá jen: {{methods}}",
     "ssh-netbird-sso-required": "Tento protějšek vyžaduje přihlášení přes NetBird SSH.",
     "ssh-netbird-settings-invalid": "Nastavení NetBird tohoto hostitele není úplné. V nastavení NetBird SSH zadejte vydavatele HTTPS, ID veřejného klienta a otisk SHA256 klíče hostitele.",

@@ -1,7 +1,7 @@
 import i18n from "@/i18n";
 import { getLocalSecret, storeLocalSecret, deleteLocalSecret } from "@/services/vault";
 import { teamSecretCache } from "@/services/teamSecretCache";
-import { teamSecretFromLocalKey, type TeamSecretType } from "@/services/teamVaultSecretKeys";
+import { PERSONAL_ONLY_SECRET_TYPES, teamSecretFromLocalKey, type TeamSecretType } from "@/services/teamVaultSecretKeys";
 import { resolveTeamIdForVaultId, saveTeamVaultSecret } from "@/services/teamVaultSecrets";
 import { deleteTeamSecret } from "@/services/teamObjects";
 import { refreshServerCapabilities, serverLacksSecretType, noteRefusedSecretType } from "@/services/serverCapabilities";
@@ -28,8 +28,13 @@ export class TeamSecretUploadError extends Error {
 }
 
 export class TeamSecretUnsupportedError extends TeamSecretUploadError {
-  constructor(localKey: string, readonly secretType: TeamSecretType, reason: unknown = null) {
-    super(localKey, reason, i18n.t("common.error.serverLacksTeamSecretType"));
+  constructor(
+    localKey: string,
+    readonly secretType: TeamSecretType,
+    reason: unknown = null,
+    message = i18n.t("common.error.serverLacksTeamSecretType"),
+  ) {
+    super(localKey, reason, message);
     this.name = "TeamSecretUnsupportedError";
   }
 }
@@ -43,6 +48,9 @@ export async function readSecretAt(teamId: string | null, localKey: string): Pro
 async function uploadSupported(teamId: string, localKey: string, value: string): Promise<void> {
   const secretType = teamSecretFromLocalKey(localKey)?.secretType;
   if (!secretType) return saveTeamVaultSecret(teamId, localKey, value);
+  if (PERSONAL_ONLY_SECRET_TYPES.has(secretType)) {
+    throw new TeamSecretUnsupportedError(localKey, secretType, null, i18n.t("common.error.personalOnlyTeamSecret"));
+  }
   await refreshServerCapabilities();
   let refusal: unknown = null;
   if (!serverLacksSecretType(secretType)) {

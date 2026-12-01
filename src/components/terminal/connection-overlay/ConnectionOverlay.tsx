@@ -5,6 +5,9 @@ import { ConnectionErrorPanel, ReconnectBanner, ReconnectWaitPanel } from "./Con
 import { ConnectionSteps } from "./ConnectionSteps";
 import { NetbirdSetupPanel } from "./NetbirdSetupPanel";
 import { HostKeyConflictPanel } from "./HostKeyConflictPanel";
+import { AuthQuestionPanel } from "./AuthQuestionPanel";
+import { useAuthPromptStore } from "@/stores/authPromptStore";
+import { answerAuthPrompt } from "@/services/authPrompt";
 import { IdentityUnavailablePanel } from "./IdentityUnavailablePanel";
 import { PassphrasePromptPanel } from "./PassphrasePromptPanel";
 import { BrowserCheckPanel } from "./BrowserCheckPanel";
@@ -59,6 +62,13 @@ export default function ConnectionOverlay({
     conflictEventName,
   });
 
+  const question = useAuthPromptStore((s) => s.prompts[sessionId]);
+  const closeQuestion = useAuthPromptStore((s) => s.close);
+  const answerQuestion = (answers: string[] | null) => {
+    closeQuestion(sessionId);
+    void answerAuthPrompt(sessionId, answers).catch(() => {});
+  };
+
   const [choosing, setChoosing] = useState(false);
   useEffect(() => setChoosing(false), [identityPick]);
   const approval = useProxyCommandApproval(proxyCommandPrompt);
@@ -96,7 +106,7 @@ export default function ConnectionOverlay({
     : steps;
   const setupNetbird = isError && errorCode === "ssh-netbird-sso-required" && onNetbirdLogin;
   const showSpecialPanel =
-    setupNetbird || checking || (conflict && !isError) || showIdentityPick || showChooser || showVaultError || showPassphrasePrompt || showUsernamePrompt || showAuthPrompt;
+    setupNetbird || checking || (conflict && !isError) || (question && !isError) || showIdentityPick || showChooser || showVaultError || showPassphrasePrompt || showUsernamePrompt || showAuthPrompt;
 
   if (variant === "banner" && isConnecting && !showSpecialPanel) {
     return (
@@ -120,6 +130,14 @@ export default function ConnectionOverlay({
 
           {conflict && !isError ? (
             <HostKeyConflictPanel conflict={conflict} resolving={resolving} onResolve={(action) => void resolveConflict(action)} />
+          ) : question && !isError ? (
+            <AuthQuestionPanel
+              key={question.seq}
+              event={question.event}
+              fillCode={question.fillCode}
+              onSubmit={(answers) => answerQuestion(answers)}
+              onCancel={() => answerQuestion(null)}
+            />
           ) : setupNetbird ? (
             <NetbirdSetupPanel key={connectionId ?? sessionId} initial={netbird} onSubmit={setupNetbird} onCancel={onDismiss} />
           ) : showIdentityPick ? (

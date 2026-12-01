@@ -24,6 +24,7 @@
     "ssh-password-rejected": "密码认证被拒绝——请检查用户名和密码",
     "ssh-password-expired": "服务器要求设置新密码——请先从终端登录一次并在那里修改密码",
     "ssh-prompt-unanswerable": "服务器询问“{{prompt}}”，无法自动回答",
+    "ssh-prompt-cancelled": "登录已取消：未回答服务器的问题",
     "ssh-no-usable-auth-method": "没有可用的认证方式——服务器仅接受：{{methods}}",
     "ssh-netbird-sso-required": "此节点要求通过 NetBird SSH 登录。",
     "ssh-netbird-settings-invalid": "此主机的 NetBird 设置不完整。请在其 NetBird SSH 设置中填写 HTTPS 签发机构、公共客户端 ID 和 SHA256 主机密钥指纹。",

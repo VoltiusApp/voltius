@@ -369,6 +369,13 @@
         "onlyMe": "Only me",
         "ownNote": "Only you. Teammates keep the host's own settings.",
         "teamNote": "Everyone updates {{host}} for the whole team. Only me leaves the host as it is."
+      },
+      "authQuestion": {
+        "title": "The server asks",
+        "host": "Sign-in to {{host}}",
+        "jumpHost": "Sign-in to jump host {{host}}",
+        "submit": "Sign in",
+        "insertCode": "Insert code from the stored secret"
       }
     },
     "statusBar": {
