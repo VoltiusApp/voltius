@@ -31,6 +31,7 @@ jobs:
       - uses: swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: 'cargo test --locked -p voltius --lib database::'
+      - run: 'cargo test --locked -p voltius --lib port_forward::pipe::tests::ephemeral_forward_reports_the_reachable_listener -- --exact'
       - run: cargo clippy --locked -p voltius --lib
       - name: Build Windows installer
         env:

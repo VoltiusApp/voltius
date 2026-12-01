@@ -19,6 +19,11 @@ pub async fn bind_with_fallback(
     let mut addr = super::bind::resolve(bind_host, local_port)
         .await
         .map_err(|_| unavailable())?;
+    if local_port == 0 {
+        let listener = TcpListener::bind(addr).await?;
+        let assigned = listener.local_addr()?.port();
+        return Ok((listener, assigned));
+    }
     for offset in 0..PORT_ATTEMPTS {
         let try_port = local_port.saturating_add(offset);
         addr.set_port(try_port);
@@ -179,6 +184,18 @@ mod tests {
     async fn hold(port: u16) {
         let l = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
         tokio::spawn(async move { while l.accept().await.is_ok() {} });
+    }
+
+    #[tokio::test]
+    async fn ephemeral_forward_reports_the_reachable_listener() {
+        let (listener, port) = bind_with_fallback(LOOPBACK, 0).await.unwrap();
+        assert_ne!(port, 0);
+        assert_eq!(port, listener.local_addr().unwrap().port());
+        let (client, accepted) = tokio::join!(
+            tokio::net::TcpStream::connect((LOOPBACK, port)),
+            listener.accept()
+        );
+        assert!(client.is_ok() && accepted.is_ok());
     }
 
     #[tokio::test]

@@ -31,10 +31,14 @@ public final class DriverCheck {
     p.addProperty("user", System.getenv("DB_USER"));
     p.addProperty("password", Objects.toString(System.getenv("DB_PASSWORD"), ""));
     p.addProperty("tunnel", args.length > 2);
+    if (args.length > 3) p.addProperty("tlsServerName", args[3]);
     if (args.length > 1 && args[1].equals("reject")) {
       try (Connection db = JdbcWorker.connect(p)) {
         throw new AssertionError("Invalid server certificate was accepted");
       } catch (SQLException expected) {
+        String message = JdbcWorker.connectionError(expected, args.length > 2);
+        check(!message.contains(System.getenv("DB_PASSWORD")), "Credential in connection error");
+        check(!message.endsWith("SQL state "), "Empty diagnostic code");
         System.out.println("Connection rejected");
       }
       return;

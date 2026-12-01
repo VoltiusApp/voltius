@@ -68,18 +68,30 @@ export default function DatabasePage({ vault }: { vault: string }) {
   }
   return (
     <div className="db-page">
-      <header className="db-bar">
-        <button onClick={() => setSelected("")}>New connection</button>
-        {sessions.map((s) => (
+      {sessions.length > 0 && (
+        <nav
+          aria-label="Database sessions"
+          className="db-bar db-tabs chrome-toolbar"
+        >
           <button
-            aria-pressed={s.id === selected}
-            key={s.id}
-            onClick={() => setSelected(s.id)}
+            disabled={busy}
+            aria-pressed={!selected}
+            onClick={() => setSelected("")}
           >
-            {s.name}
+            Databases
           </button>
-        ))}
-      </header>
+          {sessions.map((s) => (
+            <button
+              aria-pressed={s.id === selected}
+              disabled={busy}
+              key={s.id}
+              onClick={() => setSelected(s.id)}
+            >
+              {s.name}
+            </button>
+          ))}
+        </nav>
+      )}
       {error && <p role="alert">{error}</p>}
       {!selected && (
         <ConnectionForm

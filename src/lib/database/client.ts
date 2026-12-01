@@ -31,6 +31,7 @@ export interface Profile {
   database: string;
   user: string;
   caPem?: string;
+  tlsServerName?: string;
 }
 export interface DatabaseSession {
   id: string;
@@ -90,6 +91,10 @@ export async function connect(
       });
       tunnel = { session: sshSession, id: opened.id };
       port = opened.local_port;
+      if (!Number.isInteger(port) || port < 1 || port > 65535)
+        throw Error(
+          "The SSH tunnel did not return a usable local port. Reopen the SSH session and try again.",
+        );
     }
     const args = {
       profile:

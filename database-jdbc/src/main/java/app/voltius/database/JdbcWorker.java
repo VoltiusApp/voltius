@@ -20,21 +20,39 @@ public final class JdbcWorker {
     return object.has(key) && !object.get(key).isJsonNull() ? object.get(key).getAsString() : "";
   }
 
+  // Only messages constructed here may be included verbatim in a login error.
+  static final class ProfileError extends Exception {
+    ProfileError(String message) { super(message); }
+  }
+
   static Connection connect(JsonObject request) throws Exception {
     String engine = field(request, "engine"), host = field(request, "host");
     int port = request.get("port").getAsInt();
-    if (!host.matches("[A-Za-z0-9][A-Za-z0-9.:-]{0,252}") || port < 1 || port > 65535)
-      throw new IllegalArgumentException("Invalid address");
+    boolean tunnel = request.has("tunnel") && request.get("tunnel").getAsBoolean();
+    if (port < 1 || port > 65535)
+      throw new ProfileError(tunnel ? "The SSH tunnel returned an invalid local port."
+          : "Enter a database port between 1 and 65535.");
+    if (!validHost(host))
+      throw new ProfileError("Enter a server name or IP address and specify the port separately.");
+    String certifiedName = field(request, "tlsServerName");
+    String peer = tunnel && !certifiedName.isBlank() ? certifiedName : host;
+    if (!validHost(peer))
+      throw new ProfileError("Enter a valid server name from the database TLS certificate.");
+    boolean numeric = peer.contains(":") || peer.matches("[0-9.]+");
+    if (tunnel && numeric && !peer.equals("127.0.0.1") && !engine.equals("sqlserver"))
+      throw new ProfileError("For this SSH target, enter the database certificate's DNS name under TLS server name.");
+    // The local TCP endpoint and the verified TLS identity can differ on an SSH route.
+    String jdbcHost = tunnel && engine.equals("sqlserver") ? "127.0.0.1" : peer;
     String database = field(request, "database");
     if (database.isBlank() || database.indexOf(0) >= 0)
-      throw new IllegalArgumentException("Database required");
+      throw new ProfileError("Enter a database name.");
     Properties props = new Properties();
     props.setProperty("user", field(request, "user"));
     props.setProperty("password", field(request, "password"));
     String url;
     switch (engine) {
       case "postgresql" -> {
-        url = networkUrl("postgresql", host, port, database);
+        url = networkUrl("postgresql", jdbcHost, port, database);
         props.setProperty("sslmode", "verify-full");
         props.setProperty("sslfactory", "org.postgresql.ssl.DefaultJavaSSLFactory");
         props.setProperty("stringtype", "unspecified");
@@ -42,7 +60,7 @@ public final class JdbcWorker {
         props.setProperty("connectTimeout", "10");
       }
       case "mysql", "mariadb" -> {
-        url = networkUrl("mariadb", host, port, database);
+        url = networkUrl("mariadb", jdbcHost, port, database);
         props.setProperty("sslMode", "verify-full");
         props.setProperty("deferCertificateValidation", "false");
         props.setProperty("fallbackToSystemTrustStore", "true");
@@ -51,15 +69,15 @@ public final class JdbcWorker {
       }
       case "sqlserver" -> {
         url = "jdbc:sqlserver://";
-        props.setProperty("serverName", host);
+        props.setProperty("serverName", jdbcHost);
         props.setProperty("portNumber", Integer.toString(port));
         props.setProperty("databaseName", database);
         props.setProperty("encrypt", "true");
         props.setProperty("trustServerCertificate", "false");
-        props.setProperty("hostNameInCertificate", host);
+        props.setProperty("hostNameInCertificate", peer);
         props.setProperty("loginTimeout", "10");
       }
-      default -> throw new IllegalArgumentException("Unsupported engine");
+      default -> throw new ProfileError("Unsupported database system.");
     }
     DriverManager.setLoginTimeout(12);
     Path hosts = null, trust = null;
@@ -67,11 +85,11 @@ public final class JdbcWorker {
       String pem = field(request, "caPem");
       if (!pem.isBlank()) {
         if (pem.length() > 131072 || pem.contains("PRIVATE KEY"))
-          throw new IllegalArgumentException("Expected public certificates");
+          throw new ProfileError("Select a public PEM certificate file.");
         var certs = CertificateFactory.getInstance("X.509").generateCertificates(
             new ByteArrayInputStream(pem.getBytes(StandardCharsets.US_ASCII)));
         if (certs.isEmpty())
-          throw new IllegalArgumentException("No certificates");
+          throw new ProfileError("No public certificate was found in the PEM file.");
         KeyStore store = KeyStore.getInstance("PKCS12");
         store.load(null, null);
         int i = 0;
@@ -84,11 +102,9 @@ public final class JdbcWorker {
         System.setProperty("javax.net.ssl.trustStorePassword", "changeit");
         System.setProperty("javax.net.ssl.trustStoreType", "PKCS12");
       }
-      if (request.has("tunnel") && request.get("tunnel").getAsBoolean()) {
-        if (host.matches("[0-9.]+") || host.contains(":"))
-          throw new IllegalArgumentException("Use the database DNS name through SSH");
+      if (tunnel && !numeric && !engine.equals("sqlserver")) {
         hosts = Files.createTempFile("voltius-db-", ".hosts");
-        Files.writeString(hosts, "127.0.0.1 localhost " + host + "\n");
+        Files.writeString(hosts, "127.0.0.1 " + peer + "\n");
         // Only this JVM resolves the certified database name to the forwarded port.
         System.setProperty("jdk.net.hosts.file", hosts.toString());
       }
@@ -102,10 +118,15 @@ public final class JdbcWorker {
     }
   }
 
+  private static boolean validHost(String name) {
+    return name.matches("[A-Za-z0-9][A-Za-z0-9.-]{0,252}")
+        || (name.contains(":") && name.matches("[A-Fa-f0-9:]{2,45}"));
+  }
+
   private static String networkUrl(String protocol, String host, int port, String database)
       throws Exception {
     if (database.contains("/") || database.contains(";") || database.contains("\\"))
-      throw new IllegalArgumentException("Unsupported database name");
+      throw new ProfileError("The database name contains an unsupported character.");
     // Encode path input independently of JDBC attributes. Credentials travel only as properties.
     return "jdbc:"
         + new URI(protocol, null, host, port, "/" + database, null, null).toASCIIString();
@@ -376,6 +397,60 @@ public final class JdbcWorker {
     out.flush();
   }
 
+  static String connectionError(Exception failure, boolean tunnel) {
+    String state = "";
+    int code = 0;
+    boolean auth = false, missingDb = false, invalidCert = false, wrongName = false,
+        trust = false, tls = false, dns = false, timeout = false, refused = false, interrupted = false;
+    Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (Throwable cause = failure; cause != null && seen.add(cause); cause = cause.getCause()) {
+      if (cause instanceof ProfileError) return "Connection failed. " + cause.getMessage();
+      String msg = Objects.toString(cause.getMessage(), "").toLowerCase(Locale.ROOT);
+      if (cause instanceof SQLException sql) {
+        String sqlState = sql.getSQLState();
+        if (state.isEmpty() && sqlState != null && sqlState.matches("[A-Z0-9]{5}"))
+          state = sqlState;
+        if (code == 0) code = sql.getErrorCode();
+        auth |= (sqlState != null && sqlState.startsWith("28"))
+            || sql.getErrorCode() == 18456 || sql.getErrorCode() == 1045;
+        missingDb |= "3D000".equals(sqlState) || sql.getErrorCode() == 1049 || sql.getErrorCode() == 4060;
+      }
+      wrongName |= msg.contains("hostname") && (msg.contains("verif") || msg.contains("match"))
+          || msg.contains("no subject alternative") || msg.contains("no name matching")
+          || msg.contains("failed to validate the server name") || msg.contains("doesn't correspond");
+      invalidCert |= cause instanceof java.security.cert.CertificateExpiredException
+          || cause instanceof java.security.cert.CertificateNotYetValidException;
+      trust |= cause instanceof java.security.cert.CertPathValidatorException
+          || cause instanceof java.security.cert.CertPathBuilderException
+          || msg.contains("pkix path") || msg.contains("unable to find valid certification path");
+      tls |= cause instanceof javax.net.ssl.SSLException || msg.contains("does not support ssl")
+          || msg.contains("ssl is required") || msg.contains("tls handshake");
+      dns |= cause instanceof java.net.UnknownHostException;
+      timeout |= cause instanceof java.net.SocketTimeoutException || cause instanceof SQLTimeoutException
+          || msg.contains("timed out");
+      refused |= cause instanceof java.net.ConnectException || msg.contains("connection refused");
+      interrupted |= cause instanceof EOFException || cause instanceof java.net.SocketException;
+    }
+    String reason;
+    if (wrongName) reason = tunnel ? "The database certificate does not match the TLS server name. Enter the certified name for this SSH route."
+        : "The certificate does not match the database server name.";
+    else if (invalidCert) reason = "The database certificate has expired or is not yet valid.";
+    else if (trust) reason = "The database certificate is not trusted. Select its public CA certificate in Transport.";
+    else if (tls) reason = "The verified TLS handshake failed. Check TLS support and the database certificate.";
+    else if (failure instanceof java.security.cert.CertificateException) reason = "The selected PEM file does not contain a readable certificate.";
+    else if (missingDb) reason = "The requested database does not exist or this login cannot open it.";
+    else if (auth) reason = "The database server rejected the database login. Check its user, password and authentication method.";
+    else if (dns) reason = "The database host name could not be resolved.";
+    else if (tunnel && (timeout || refused || interrupted || state.startsWith("08")))
+      reason = "The database did not complete the connection through SSH. Check forwarding and the database address and port as seen by the SSH host.";
+    else if (refused) reason = "The database host refused the TCP connection. Check the listening address and port.";
+    else if (timeout) reason = "The connection timed out. Check the database address, port and network access.";
+    else if (interrupted) reason = "The database connection closed during login.";
+    else reason = "The database driver could not complete the connection.";
+    return "Connection failed. " + reason + (state.isEmpty() ? "" : " SQL state " + state + ".")
+        + (code == 0 ? "" : " Driver code " + code + ".");
+  }
+
   public static void main(String[] args) throws Exception {
     BufferedReader in =
         new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
@@ -384,15 +459,13 @@ public final class JdbcWorker {
     if (first == null)
       return;
     Connection db;
+    boolean tunnel = false;
     try {
-      db = connect(JsonParser.parseString(first).getAsJsonObject());
+      JsonObject profile = JsonParser.parseString(first).getAsJsonObject();
+      tunnel = profile.has("tunnel") && profile.get("tunnel").getAsBoolean();
+      db = connect(profile);
     } catch (Exception e) {
-      // Driver login diagnostics can include connection strings. Only expose SQL state.
-      String state = e instanceof SQLException ex ? ex.getSQLState() : "";
-      send(out, "error",
-          new JsonPrimitive(
-              "Connection failed. Check host, credentials, driver and TLS trust. SQL state "
-              + Objects.toString(state, "")));
+      send(out, "error", new JsonPrimitive(connectionError(e, tunnel)));
       return;
     }
     try (db) {

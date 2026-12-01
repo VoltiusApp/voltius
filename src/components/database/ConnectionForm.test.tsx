@@ -17,6 +17,9 @@ const h = vi.hoisted(() => ({
   error: vi.fn(),
   identity: vi.fn(),
 }));
+vi.mock("@/stores/uiStore", () => ({
+  useUIStore: (select: (s: unknown) => unknown) => select({ uiScale: 1 }),
+}));
 vi.mock("@/lib/database/profiles", () => ({
   listConnections: h.list,
   saveConnection: h.save,
@@ -69,6 +72,10 @@ function draw() {
     />,
   );
 }
+async function newDatabase() {
+  await screen.findByText("No saved databases");
+  click("New Database");
+}
 beforeEach(() => {
   vi.resetAllMocks();
   h.list.mockResolvedValue([]);
@@ -85,6 +92,7 @@ beforeEach(() => {
 afterEach(cleanup);
 test("SQLite prompts for a file and starts read-only", async () => {
   draw();
+  await newDatabase();
   change("Database system", "sqlite");
   fireEvent.click(screen.getByRole("button", { name: /Choose SQLite file/ }));
   await waitFor(() =>
@@ -98,6 +106,7 @@ test("SQLite prompts for a file and starts read-only", async () => {
 });
 test("save and connect persists an opted-in password separately from form metadata", async () => {
   draw();
+  await newDatabase();
   change("Server", address.host);
   change("Database", "sales");
   change("User", "reader");
@@ -123,6 +132,7 @@ test("save and connect persists an opted-in password separately from form metada
 });
 test("saving without opting in keeps a typed password out of persistent storage", async () => {
   draw();
+  await newDatabase();
   change("Server", address.host);
   change("Database", "sales");
   change("User", "reader");
@@ -130,6 +140,10 @@ test("saving without opting in keeps a typed password out of persistent storage"
   change("Profile name", "Sales");
   click("Save connection");
   await screen.findByText("Connection saved.");
+  expect(
+    screen.queryByRole("form", { name: "Database connection" }),
+  ).toBeNull();
+  expect(screen.getByRole("button", { name: "Open Sales" })).toBeDefined();
   expect(JSON.stringify(h.save.mock.calls)).not.toContain("temporary-password");
   expect(h.save.mock.calls[0][2]).toEqual({ mode: "forget" });
 });
@@ -199,9 +213,55 @@ test("forgetting a saved password or deleting the profile is explicit", async ()
   click("Save connection");
   await screen.findByText("Connection saved.");
   expect(h.save.mock.calls[0][2]).toEqual({ mode: "forget" });
+  click("Edit Sales");
   click("Remove connection");
   expect(h.remove).not.toHaveBeenCalled();
   click("Confirm removal");
   await waitFor(() => expect(h.remove).toHaveBeenCalledOnce());
   expect(screen.queryByRole("button", { name: "Open Sales" })).toBeNull();
+});
+
+test("Databases opens on the complete list, filters either layout and opens a row by double-click", async () => {
+  h.list.mockResolvedValue([
+    { ...row, hasPassword: true },
+    {
+      ...row,
+      id: "db2",
+      name: "Archive",
+      profile: { ...address, engine: "postgresql" },
+    },
+  ]);
+  draw();
+  await screen.findByRole("button", { name: "Open Sales" });
+  expect(screen.getByRole("button", { name: "Open Archive" })).toBeDefined();
+  expect(screen.queryByRole("form")).toBeNull();
+  expect(
+    screen
+      .getByRole("button", { name: "List view" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  click("Grid view");
+  change("Filter databases", "postgres");
+  expect(screen.queryByRole("button", { name: "Open Sales" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Open Archive" })).toBeDefined();
+  change("Filter databases", "");
+  fireEvent.doubleClick(screen.getByText("Sales"));
+  await waitFor(() => expect(h.open).toHaveBeenCalledOnce());
+});
+test("closing the new database panel discards the draft and returns focus", async () => {
+  draw();
+  await newDatabase();
+  change("Password", "draft");
+  fireEvent.keyDown(screen.getByLabelText("Password"), { key: "Escape" });
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "New Database" }),
+    ),
+  );
+  expect(screen.queryByLabelText("Password")).toBeNull();
+  click("New Database");
+  expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe(
+    "",
+  );
+  expect(h.save).not.toHaveBeenCalled();
 });

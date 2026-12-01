@@ -16,6 +16,8 @@ pub struct Address {
     user: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ca_pem: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tls_server_name: Option<String>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -144,6 +146,7 @@ fn connect_target(
         || server.database != expected.database
         || server.user != expected.user
         || server.ca_pem != expected.ca_pem
+        || server.tls_server_name != expected.tls_server_name
         || details.ssh_host != route
         || server.tunnel == route.is_empty()
         || (!server.tunnel && server.port != expected.port)
@@ -202,6 +205,11 @@ fn update(
             .contains(&details.profile.engine.as_str())
             || details.profile.host.trim().is_empty()
             || details.profile.host.len() > 253
+            || details
+                .profile
+                .tls_server_name
+                .as_ref()
+                .is_some_and(|s| s.len() > 253)
             || details.profile.database.trim().is_empty()
             || details.profile.database.len() > 512
             || details.profile.user.trim().is_empty()
@@ -352,6 +360,7 @@ mod tests {
             password: String::new(),
             tunnel: false,
             ca_pem: None,
+            tls_server_name: None,
         };
         let (name, Target::Server(connected)) =
             connect_target(entry(), Some(profile()), "").unwrap()

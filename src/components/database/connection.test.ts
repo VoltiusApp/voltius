@@ -49,3 +49,11 @@ test("a failed server login releases its SSH forward", async () => {
   );
   expect(h.close).toHaveBeenCalledWith("ssh-session", "forward");
 });
+test("an unassigned tunnel port is closed before the driver receives credentials", async () => {
+  h.open.mockResolvedValue({ id: "forward", local_port: 0 });
+  await expect(connect(p, "secret", "ssh-session", false)).rejects.toThrow(
+    "local port",
+  );
+  expect(h.invoke).not.toHaveBeenCalled();
+  expect(h.close).toHaveBeenCalledWith("ssh-session", "forward");
+});

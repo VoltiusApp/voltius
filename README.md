@@ -398,11 +398,11 @@ LIBGL_ALWAYS_SOFTWARE=1 pnpm tauri dev
 
 ### Desktop database workbench
 
-Open **Databases** in a vault and select SQL Server (SQL login), PostgreSQL, MySQL, MariaDB or SQLite. For server databases enter a host, port, database name and user. Give the connection a name and choose **Save connection**. Under **Saved connections**, **Open** starts a session and **Edit** changes the profile. When several vaults are selected, choose which vault owns the profile.
+Open **Databases** in a vault. Choose **+ New Database** in the upper right and select SQL Server (SQL login), PostgreSQL, MySQL, MariaDB or SQLite. For server databases enter a host, port, database name and user. Give the connection a name and choose **Save connection**. The overview lists saved profiles. Choose **Open** or double-click a profile to start a session. The pencil opens its settings. When several vaults are selected, choose which vault owns the profile.
 
 Enter the database password when connecting, select **Save password in vault** to remember it in the encrypted vault, or choose an existing keychain identity under **Password source**. Linked identities supply their current password on each connection. To replace a saved password, edit the connection and type its replacement. To forget it, clear the checkbox and save. Removing the profile also removes its saved password. SQLite profiles remember the file chosen in the native dialog and reopen read-only by default.
 
-Server connections verify the certificate chain and hostname. You can select a PEM file containing a public CA certificate for a private server. To use SSH, open the SSH host in a Voltius terminal and select it under **Connection route**. Enter the database DNS name from its certificate and the port as seen by the SSH host. Locking Voltius closes database sessions.
+Server connections verify the certificate chain and hostname. You can select a PEM file containing a public CA certificate for a private server. To use SSH, open the SSH host in a Voltius terminal and select it under **Connection route**. Enter the database address and port as seen by the SSH host. For a database bound to the SSH host’s loopback interface, use **127.0.0.1**. If the certificate identifies the server by a different DNS name, enter that name under **TLS server name**. Locking Voltius closes database sessions.
 
 Select a table or view to browse, sort or filter rows. Keyed tables support updates and deletes with conflict detection. The editor runs selected SQL and supports explicit transactions. The grid exports displayed results to CSV or typed JSON, imports CSV in a transaction, and can generate SQL INSERT statements. The server account determines permissions.
 

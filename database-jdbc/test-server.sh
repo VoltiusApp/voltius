@@ -88,3 +88,5 @@ for _ in $(seq 1 50); do
 done
 DB_PORT=$forward_port "${java_test[@]}" "$engine" ok db.voltius.test
 DB_PORT=$forward_port "${java_test[@]}" "$engine" reject wrong.voltius.test
+DB_PORT=$forward_port "${java_test[@]}" "$engine" ok 127.0.0.1 db.voltius.test
+DB_PORT=$forward_port "${java_test[@]}" "$engine" reject 127.0.0.1 wrong.voltius.test

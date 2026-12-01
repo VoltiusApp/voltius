@@ -87,6 +87,8 @@ pub struct ServerProfile {
     tunnel: bool,
     #[serde(default)]
     ca_pem: Option<String>,
+    #[serde(default)]
+    tls_server_name: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -133,6 +135,10 @@ pub async fn database_open(
         if let Some(profile) = profile {
             if !["postgresql", "sqlserver", "mysql", "mariadb"].contains(&profile.engine.as_str())
                 || profile.host.len() > 253
+                || profile
+                    .tls_server_name
+                    .as_ref()
+                    .is_some_and(|s| s.len() > 253)
                 || profile.password.len() > 16_384
                 || profile.database.len() > 512
                 || profile.user.len() > 512
