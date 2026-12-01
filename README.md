@@ -31,7 +31,7 @@ No account required. Everything below is free, forever.
 - **Split panes, snippets & command palette** — Broadcast input to every pane; reusable commands with variables and sequences.
 - **Port forwarding** — Local, remote and dynamic (SOCKS).
 - **Local terminal & serial console** — Bash, Zsh, Fish, PowerShell, WSL and more, plus serial ports on desktop. Press **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) to open your preferred local shell in a new tab.
-- **Containers & monitoring** — Docker and Proxmox LXC, live CPU/memory/disk stats, a process manager.
+- **Containers & monitoring** — Docker (or Podman) and Proxmox LXC, live CPU/memory/disk stats, a process manager.
 
 **Files**
 - **SFTP, FTP & WebDAV** — Dual-pane, Host↔Host and Host↔Local, drag & drop, resumable transfers. [More →](https://voltius.app/blog/sftp-tar-acceleration)

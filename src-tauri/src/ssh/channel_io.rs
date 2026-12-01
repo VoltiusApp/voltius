@@ -239,7 +239,11 @@ impl ContainerTarget {
             } => {
                 let host = lxc_vmid.map(pct_exec);
                 let exec = format!("docker exec -it {}", shell_quote(container_id));
-                let cmd = run_in(host.as_deref(), &container_shell(&exec));
+                // Podman stands in where the host has no docker (docker::engine).
+                let cmd = run_in(
+                    host.as_deref(),
+                    &crate::docker::engine::with_engine(&container_shell(&exec)),
+                );
                 (host, cmd)
             }
         }
@@ -361,11 +365,14 @@ mod tests {
     fn a_docker_shell_runs_on_the_daemon_it_was_opened_on() {
         let (machine, cmd) = target(r#"{"kind":"docker","containerId":"web"}"#).shell();
         assert_eq!(machine, None);
-        assert!(cmd.starts_with("docker exec -it 'web' sh -c '"));
+        // Wrapped so Podman can stand in for a missing Docker (docker::engine).
+        assert!(cmd.starts_with("sh -c '"), "{cmd}");
+        assert!(cmd.contains(r"docker exec -it '\''web'\'' sh -c "), "{cmd}");
 
         let (machine, cmd) =
             target(r#"{"kind":"docker","containerId":"web","lxcVmid":101}"#).shell();
         assert_eq!(machine.as_deref(), Some("pct exec 101 --"));
-        assert!(cmd.starts_with("pct exec 101 -- docker exec -it 'web' sh -c '"));
+        assert!(cmd.starts_with("pct exec 101 -- sh -c '"), "{cmd}");
+        assert!(cmd.contains(r"docker exec -it '\''web'\''"), "{cmd}");
     }
 }
