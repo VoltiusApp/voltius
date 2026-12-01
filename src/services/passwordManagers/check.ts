@@ -3,7 +3,8 @@
 
 import { connectionToFormData, useConnectionStore } from "@/stores/connectionStore";
 import { identityToFormData, useIdentityStore } from "@/stores/identityStore";
-import { keyToFormData, useKeyStore } from "@/stores/keyStore";
+import { keyToFormData } from "@/services/keyFormData";
+import { useKeyStore } from "@/stores/keyStore";
 import { getLocalSecret, storeLocalSecret } from "@/services/vault";
 import { readSecretAt, removeSecretAt, teamIdOfVault, writeSecretAt } from "@/services/secretRouting";
 import { identityTotpKey, totpKey } from "@/services/teamVaultSecretKeys";

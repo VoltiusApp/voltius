@@ -56,8 +56,8 @@ vi.mock("@/stores/identityStore", () => ({
   identityToFormData: (i: Record<string, unknown>) => ({ ...i }),
   useIdentityStore: { getState: () => ({ identities: h.state.identities, teamIdentities: {}, updateIdentity: async () => {} }) },
 }));
+vi.mock("@/services/keyFormData", () => ({ keyToFormData: (k: Record<string, unknown>) => ({ ...k }) }));
 vi.mock("@/stores/keyStore", () => ({
-  keyToFormData: (k: Record<string, unknown>) => ({ ...k }),
   useKeyStore: {
     getState: () => ({
       keys: h.state.keys,
