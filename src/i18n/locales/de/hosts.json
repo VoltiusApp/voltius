@@ -1,0 +1,161 @@
+{
+  "hosts": {
+    "toolbar": {
+      "filterPlaceholder": "Hosts filtern...",
+      "openSerialConsole": "Serielle Konsole öffnen",
+      "serial": "Seriell",
+      "terminal": "Terminal",
+      "importExport": "Import/Export",
+      "import": "Importieren…",
+      "export": "Exportieren…",
+      "importFrom": "Importieren aus",
+      "newHost": "Neuer Host",
+      "newSerialHost": "Neuer serieller Host",
+      "newFolder": "Neuer Ordner",
+      "systemShell": "Systemstandard"
+    },
+    "card": {
+      "pin": "Anheften",
+      "unpin": "Lösen",
+      "pinned": "Angeheftet",
+      "pinnedByTeam": "Von {{name}} für das Team angeheftet",
+      "pinnedByTeamAndPersonal": "Von {{name}} für das Team angeheftet · du hast ihn auch angeheftet",
+      "hiddenPinnedByTeam": "In deiner Ansicht ausgeblendet · von {{name}} für das Team angeheftet",
+      "teamMemberFallback": "einem Teammitglied",
+      "unpinForMe": "Für mich lösen",
+      "showInMyView": "In meiner Ansicht zeigen",
+      "hideForMe": "Für mich ausblenden",
+      "pinForMe": "Für mich anheften",
+      "unpinForTeam": "Für Team lösen",
+      "pinForTeam": "Für Team anheften",
+      "openInSftp": "In SFTP öffnen",
+      "copyHostnameIp": "Hostname/IP kopieren",
+      "copiedHost": "{{host}} kopiert",
+      "executeSnippet": "Snippet ausführen",
+      "enableReachability": "Erreichbarkeitsprüfung aktivieren",
+      "disableReachability": "Erreichbarkeitsprüfung deaktivieren",
+      "connectTitle": "Verbinden (oder Doppelklick)",
+      "openFilesTitle": "Dateien öffnen (oder Doppelklick)",
+      "openWebTitle": "In einer Webansicht öffnen (oder Doppelklick)",
+      "openWebWindow": "In einem eigenen Fenster öffnen",
+      "inUseBy": "Verwendet von {{name}}",
+      "inUseByOverflow_one": "Verwendet von {{name}} + {{count}} weiterer Person",
+      "inUseByOverflow_other": "Verwendet von {{name}} + {{count}} weiteren Personen",
+      "filesSuffix": "Dateien",
+      "knockProtected": "Durch Port-Knocking geschützt. Wird erst geprüft, nachdem Voltius angeklopft hat.",
+      "knockWindowOpen": "Knock-Fenster offen",
+      "knockProtectedShort": "Knock-geschützt"
+    },
+    "page": {
+      "all": "Alle",
+      "folders": "Ordner",
+      "new": "Neu",
+      "pinned": "Angeheftet",
+      "noSearchResults": "Keine Hosts passen zu „{{search}}“",
+      "ejectMoveTo": "Nach {{name}} verschieben",
+      "ejectRemoveFromFolder": "Aus Ordner entfernen",
+      "emptyState": {
+        "title": "Noch keine Hosts",
+        "subtitle": "Füge einen Server hinzu, um dich mit einem Klick zu verbinden.",
+        "import": "Hosts importieren",
+        "quickConnect": "Ohne Speichern verbinden"
+      },
+      "draft": {
+        "unsaved": "Nicht gespeichert"
+      },
+      "bulk": {
+        "executeSnippetOn_one": "Snippet auf {{count}} Host ausführen",
+        "executeSnippetOn_other": "Snippet auf {{count}} Hosts ausführen",
+        "connectHosts": "{{count}} Hosts verbinden",
+        "duplicateHosts": "{{count}} Hosts duplizieren",
+        "moveItemsTo_one": "{{count}} Element verschieben nach",
+        "moveItemsTo_other": "{{count}} Elemente verschieben nach",
+        "copyItemsTo_one": "{{count}} Element kopieren nach",
+        "copyItemsTo_other": "{{count}} Elemente kopieren nach",
+        "enableReachability": "Erreichbarkeitsprüfung aktivieren ({{count}})",
+        "disableReachability": "Erreichbarkeitsprüfung deaktivieren ({{count}})",
+        "exportHosts": "{{count}} Hosts exportieren",
+        "deleteItems_one": "{{count}} Element löschen",
+        "deleteItems_other": "{{count}} Elemente löschen"
+      },
+      "confirmDelete": {
+        "title_one": "{{count}} Element löschen",
+        "title_other": "{{count}} Elemente löschen",
+        "message_one": "Möchtest du {{count}} Element wirklich löschen? Das lässt sich nicht rückgängig machen.",
+        "message_other": "Möchtest du {{count}} Elemente wirklich löschen? Das lässt sich nicht rückgängig machen.",
+        "folderCascade_one": "{{count}} Host in den ausgewählten Ordnern wird ebenfalls gelöscht.",
+        "folderCascade_other": "{{count}} Hosts in den ausgewählten Ordnern werden ebenfalls gelöscht."
+      },
+      "confirmDeleteFolder": {
+        "title": "Ordner löschen",
+        "message_one": "Damit werden der Ordner, seine Unterordner und der {{count}} Host darin gelöscht. Das lässt sich nicht rückgängig machen.",
+        "message_other": "Damit werden der Ordner, seine Unterordner und die {{count}} Hosts darin gelöscht. Das lässt sich nicht rückgängig machen.",
+        "messageEmpty": "Damit werden der Ordner und sein gesamter Inhalt gelöscht. Das lässt sich nicht rückgängig machen."
+      }
+    },
+    "remoteSessions": {
+      "title": "Live auf anderen Geräten",
+      "kill": "Sitzung beenden",
+      "join": "Sitzung beitreten",
+      "killing": "Sitzung wird beendet…",
+      "undo": "Rückgängig",
+      "killFailed": "Beenden aus der Ferne fehlgeschlagen. Öffne die Sitzung, um sie zu beenden",
+      "dismiss": "Schließen",
+      "deviceActive": "{{device}} · aktiv {{age}}",
+      "unknownDevice": "Unbekanntes Gerät"
+    },
+    "teamSessions": {
+      "title": "Geteilte Sitzungen",
+      "joinByCode": "Mit Code beitreten",
+      "emptyHint": "Hier erscheinen Terminals, die mit dir geteilt wurden. Du hast einen Einladungslink oder Code? Nutze „Mit Code beitreten“.",
+      "live": "LIVE",
+      "sharedBy": "Geteilt von {{name}}",
+      "pasteInviteCode": "Füge einen Einladungslink oder Code ein, um einer privaten Sitzung beizutreten:",
+      "inviteCodePlaceholder": "voltius://join?… oder sessionId:token",
+      "join": "Beitreten",
+      "resume": "Fortsetzen",
+      "invalidCodeFormat": "Ungültige Einladung. Füge den Link oder Code ein, den der Host mit dir geteilt hat",
+      "failedToJoinSession": "Beitritt zur Sitzung fehlgeschlagen",
+      "sharedTerminalFallback": "Geteiltes Terminal"
+    },
+    "snippetPicker": {
+      "title": "Snippet ausführen",
+      "goToSnippets": "Zu den Snippets",
+      "filterPlaceholder": "Snippets filtern...",
+      "newSnippetTitle": "Neues Snippet",
+      "new": "Neu",
+      "noSnippetsYet": "Noch keine Snippets",
+      "createSnippet": "Snippet erstellen",
+      "noSnippetsMatch": "Keine passenden Snippets",
+      "recent": "Zuletzt verwendet",
+      "allSnippets": "Alle Snippets",
+      "hostsSelected_one": "{{count}} Host ausgewählt",
+      "hostsSelected_other": "{{count}} Hosts ausgewählt",
+      "insert": "Einfügen",
+      "execute": "Ausführen"
+    },
+    "hostCommand": {
+      "labelPre": "{{host}}: Vorab-Befehl",
+      "labelPost": "{{host}}: Abschluss-Befehl",
+      "failed": "Host-Befehl für {{host}} fehlgeschlagen: {{error}}",
+      "missingSnippet": "Das Snippet für den Host-Befehl von {{host}} fehlt",
+      "postPromptTimedOut": "Abschluss-Befehl für {{host}} übersprungen: keine Antwort innerhalb von 60 s"
+    },
+    "connectAs": {
+      "title": "Verbinden als",
+      "yours": "deine",
+      "hostDefault": "Host-Standard",
+      "vaultDefault": "Meine Identität für {{vault}}…",
+      "clearPick": "Meine Auswahl zurücksetzen"
+    },
+    "managed": {
+      "badge": "ssh config",
+      "tooltip": "Verwaltet über ~/.ssh/config · Alias {{alias}}",
+      "bannerTitle": "Verwaltet über ~/.ssh/config",
+      "bannerBodyBefore": "Alias ",
+      "bannerBodyAfter": ". Gesperrte Felder folgen der Datei.",
+      "detach": "Lösen",
+      "detachMenu": "Von ~/.ssh/config lösen"
+    }
+  }
+}

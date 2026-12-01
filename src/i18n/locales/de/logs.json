@@ -1,0 +1,165 @@
+{
+  "logs": {
+    "gate": {
+      "noVaultSelected": {
+        "title": "Kein Tresor ausgewählt",
+        "description": "Wähle einen einzelnen Tresor aus, um Audit-Protokolle anzuzeigen."
+      },
+      "restricted": {
+        "title": "Zugriff eingeschränkt",
+        "description": "Für diese Seite brauchst du die Berechtigung „Audit-Protokoll anzeigen“."
+      }
+    },
+    "filters": {
+      "searchPlaceholder": "Protokolle filtern...",
+      "allActors": "Alle Akteure",
+      "fromDate": "Von Datum",
+      "toDate": "Bis Datum",
+      "dateRangeSeparator": "bis",
+      "reset": "Zurücksetzen",
+      "actionOptions": {
+        "all": "Alle Aktionen",
+        "memberInvited": "Mitglied eingeladen",
+        "memberJoined": "Mitglied beigetreten",
+        "memberRemoved": "Mitglied entfernt",
+        "memberRoleChanged": "Rolle geändert",
+        "memberPermissionsChanged": "Berechtigungen geändert",
+        "connectionCreated": "Host erstellt",
+        "connectionUpdated": "Host aktualisiert",
+        "connectionDeleted": "Host gelöscht",
+        "identityCreated": "Identität erstellt",
+        "identityUpdated": "Identität aktualisiert",
+        "identityDeleted": "Identität gelöscht",
+        "keyCreated": "Schlüssel erstellt",
+        "keyUpdated": "Schlüssel aktualisiert",
+        "keyDeleted": "Schlüssel gelöscht",
+        "snippetCreated": "Snippet erstellt",
+        "snippetUpdated": "Snippet aktualisiert",
+        "snippetDeleted": "Snippet gelöscht",
+        "folderCreated": "Ordner erstellt",
+        "folderUpdated": "Ordner aktualisiert",
+        "folderDeleted": "Ordner gelöscht",
+        "portForwardCreated": "Portweiterleitung erstellt",
+        "portForwardUpdated": "Portweiterleitung aktualisiert",
+        "portForwardDeleted": "Portweiterleitung gelöscht",
+        "vaultRenamed": "Tresor umbenannt",
+        "vaultKeyRotated": "Schlüssel rotiert",
+        "teamLockPolicySet": "Sperrrichtlinie festgelegt",
+        "teamLockPolicyRemoved": "Sperrrichtlinie entfernt",
+        "roleCreated": "Rolle erstellt",
+        "roleUpdated": "Rolle aktualisiert",
+        "roleDeleted": "Rolle gelöscht",
+        "connectionStarted": "Verbindung gestartet",
+        "connectionEnded": "Verbindung beendet",
+        "secretViewed": "Geheimnis angezeigt",
+        "sessionStarted": "Sitzung gestartet",
+        "sessionEnded": "Sitzung beendet",
+        "sessionJoined": "Sitzung beigetreten",
+        "memberRenamed": "Mitglied umbenannt",
+        "permissionGranted": "Berechtigung erteilt",
+        "permissionRevoked": "Berechtigung entzogen",
+        "sessionLeft": "Sitzung verlassen",
+        "vaultCreated": "Tresor erstellt",
+        "vaultDeleted": "Tresor gelöscht"
+      }
+    },
+    "timeRange": {
+      "lastDay": "Letzte 24 Stunden",
+      "lastWeek": "Letzte Woche",
+      "lastMonth": "Letzte 30 Tage",
+      "all": "Gesamter Zeitraum",
+      "custom": "Eigener Zeitraum"
+    },
+    "layout": {
+      "timeline": "Zeitleiste",
+      "horizontal": "Visuell",
+      "list": "Liste"
+    },
+    "export": {
+      "button": "Exportieren",
+      "failed": "Export fehlgeschlagen"
+    },
+    "badges": {
+      "client": "Client",
+      "clientTooltip": "Von der Client-App gemeldet, nicht verbindlich",
+      "ownKey": "eigener Schlüssel",
+      "ownKeyTooltip": "Mit der eigenen Identität des Mitglieds verbunden; sie verlässt nie dessen Gerät",
+      "shared": "geteilt · {{name}}",
+      "sharedUnknown": "geteilt"
+    },
+    "eventLabels": {
+      "memberInvited": "{{name}} eingeladen",
+      "memberJoined": "dem Team als {{role}} beigetreten",
+      "memberRemoved": "{{name}} entfernt",
+      "memberRenamed": "{{name}} in „{{to}}“ umbenannt",
+      "memberNameRemoved": "Namen von {{name}} entfernt",
+      "memberRoleChanged": "Rolle von {{name}} geändert",
+      "memberPermissionsChanged": "Berechtigungen von {{name}} geändert",
+      "vaultCreated": "Tresor „{{name}}“ erstellt",
+      "vaultDeleted": "Tresor „{{name}}“ gelöscht",
+      "vaultRenamed": "Tresor in „{{name}}“ umbenannt",
+      "vaultKeyRotated": "Schlüssel für Tresor „{{name}}“ rotiert",
+      "lockPolicySet": "Sperrrichtlinie festgelegt (automatische Sperre: {{timeout}})",
+      "lockPolicySetVault": "Sperrrichtlinie festgelegt (automatische Sperre: {{timeout}}, Tresorsperre erforderlich)",
+      "lockPolicyRemoved": "Sperrrichtlinie entfernt",
+      "roleCreated": "Rolle „{{name}}“ erstellt",
+      "roleUpdated": "Rolle „{{name}}“ aktualisiert",
+      "roleDeleted": "Rolle „{{name}}“ gelöscht",
+      "permissionGranted": "Berechtigung für {{name}} erteilt",
+      "permissionRevoked": "Berechtigung für {{name}} entzogen",
+      "connectionCreated": "Host „{{name}}“ erstellt",
+      "connectionUpdated": "Host „{{name}}“ aktualisiert",
+      "connectionDeleted": "Host „{{name}}“ gelöscht",
+      "connectionStarted": "mit {{name}} verbunden",
+      "connectionEnded": "Verbindung zu {{name}} getrennt",
+      "identityCreated": "Identität „{{name}}“ erstellt",
+      "identityUpdated": "Identität „{{name}}“ aktualisiert",
+      "identityDeleted": "Identität „{{name}}“ gelöscht",
+      "keyCreated": "Schlüssel „{{name}}“ erstellt",
+      "keyUpdated": "Schlüssel „{{name}}“ aktualisiert",
+      "keyDeleted": "Schlüssel „{{name}}“ gelöscht",
+      "snippetCreated": "Snippet „{{name}}“ erstellt",
+      "snippetUpdated": "Snippet „{{name}}“ aktualisiert",
+      "snippetDeleted": "Snippet „{{name}}“ gelöscht",
+      "folderCreated": "Ordner „{{name}}“ erstellt",
+      "folderUpdated": "Ordner „{{name}}“ aktualisiert",
+      "folderDeleted": "Ordner „{{name}}“ gelöscht",
+      "portForwardCreated": "Portweiterleitung „{{name}}“ erstellt",
+      "portForwardUpdated": "Portweiterleitung „{{name}}“ aktualisiert",
+      "portForwardDeleted": "Portweiterleitung „{{name}}“ gelöscht",
+      "secretViewed": "Geheimnis „{{name}}“ angezeigt",
+      "sessionStarted": "Terminal-Sitzung gestartet",
+      "sessionEnded": "Terminal-Sitzung beendet",
+      "sessionJoined": "Terminal-Sitzung beigetreten",
+      "sessionLeft": "Terminal-Sitzung verlassen",
+      "fallbackUser": "ein Benutzer",
+      "fallbackMember": "ein Mitglied",
+      "fallbackRole": "Mitglied",
+      "fallbackResource": "eine Ressource",
+      "fallbackHost": "einem Host",
+      "you": "Du"
+    },
+    "timeline": {
+      "today": "Heute",
+      "yesterday": "Gestern",
+      "weekOf": "Woche {{date}}"
+    },
+    "list": {
+      "columns": {
+        "actor": "Akteur",
+        "action": "Aktion",
+        "target": "Ziel",
+        "time": "Zeit"
+      }
+    },
+    "pagination": {
+      "prev": "Zurück",
+      "next": "Weiter",
+      "pageOf": "Seite {{page}} / {{totalPages}}"
+    },
+    "emptyState": "Keine Ereignisse passen zu deinen Filtern.",
+    "error": {
+      "retry": "Erneut versuchen"
+    }
+  }
+}

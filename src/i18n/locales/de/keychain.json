@@ -1,0 +1,153 @@
+{
+  "keychain": {
+    "common": {
+      "general": "Allgemein",
+      "label": "Bezeichnung",
+      "tags": "Tags",
+      "folder": "Ordner",
+      "optional": "(optional)",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "privateKey": "Privater Schlüssel",
+      "publicKey": "Öffentlicher Schlüssel",
+      "passphrase": "Passphrase",
+      "addToHost": "Zum Host hinzufügen"
+    },
+    "toolbar": {
+      "filterPlaceholder": "Filtern...",
+      "newKey": "Neuer Schlüssel",
+      "newKeyOptionsAriaLabel": "Optionen für neuen Schlüssel",
+      "generateKeyPair": "Schlüsselpaar erzeugen",
+      "newIdentity": "Neue Identität",
+      "newFolder": "Neuer Ordner"
+    },
+    "page": {
+      "all": "Alle",
+      "folders": "Ordner",
+      "new": "Neu",
+      "pinned": "Angeheftet",
+      "ejectMoveTo": "Nach {{name}} verschieben",
+      "ejectRemoveFromFolder": "Aus Ordner entfernen",
+      "bulk": {
+        "moveItemsTo_one": "{{count}} Element verschieben nach",
+        "moveItemsTo_other": "{{count}} Elemente verschieben nach",
+        "copyItemsTo_one": "{{count}} Element kopieren nach",
+        "copyItemsTo_other": "{{count}} Elemente kopieren nach",
+        "exportPublicKeys_one": "{{count}} öffentlichen Schlüssel exportieren",
+        "exportPublicKeys_other": "{{count}} öffentliche Schlüssel exportieren",
+        "deleteItems_one": "{{count}} Element löschen",
+        "deleteItems_other": "{{count}} Elemente löschen"
+      },
+      "confirmDeleteFolder": {
+        "title": "Ordner löschen",
+        "message_one": "Damit werden der Ordner, seine Unterordner und das {{count}} Element darin gelöscht. Das lässt sich nicht rückgängig machen.",
+        "message_other": "Damit werden der Ordner, seine Unterordner und die {{count}} Elemente darin gelöscht. Das lässt sich nicht rückgängig machen.",
+        "messageEmpty": "Damit werden der Ordner und sein gesamter Inhalt gelöscht. Das lässt sich nicht rückgängig machen."
+      },
+      "confirmDelete": {
+        "title_one": "{{count}} Element löschen",
+        "title_other": "{{count}} Elemente löschen",
+        "message_one": "Möchtest du {{count}} Element wirklich löschen? Das lässt sich nicht rückgängig machen.",
+        "message_other": "Möchtest du {{count}} Elemente wirklich löschen? Das lässt sich nicht rückgängig machen.",
+        "folderCascade_one": "{{count}} Element in den ausgewählten Ordnern wird ebenfalls gelöscht.",
+        "folderCascade_other": "{{count}} Elemente in den ausgewählten Ordnern werden ebenfalls gelöscht."
+      }
+    },
+    "cards": {
+      "addedOn": "hinzugefügt am {{date}}",
+      "passwordBadge": "Passwort",
+      "sshKeysLabel": "SSH-Schlüssel",
+      "identitiesLabel": "Identitäten",
+      "keySection": {
+        "emptyTitle": "Noch keine SSH-Schlüssel",
+        "emptyDescription": "Speichere wiederverwendbare SSH-Schlüsselpaare",
+        "addButton": "Schlüssel hinzufügen"
+      },
+      "identitySection": {
+        "emptyTitle": "Noch keine Identitäten",
+        "emptyDescription": "Kombiniere einen Benutzernamen mit Zugangsdaten, um sie für mehrere Hosts zu verwenden",
+        "addButton": "Identität hinzufügen"
+      },
+      "pin": {
+        "unpinForMe": "Für mich lösen",
+        "showInMyView": "In meiner Ansicht zeigen",
+        "hideForMe": "Für mich ausblenden",
+        "pinForMe": "Für mich anheften",
+        "unpin": "Lösen",
+        "pin": "Anheften",
+        "unpinForTeam": "Für Team lösen",
+        "pinForTeam": "Für Team anheften"
+      }
+    },
+    "keyForm": {
+      "titleEdit": "Schlüssel bearbeiten",
+      "modeImport": "Importieren",
+      "modeGenerate": "Erzeugen",
+      "sectionKeyMaterial": "Schlüsselmaterial",
+      "sectionImportFromFile": "Aus Datei importieren",
+      "sectionKeyExport": "Schlüssel exportieren",
+      "unknownType": "Unbekannter Typ",
+      "invalidKey": "Ungültiger Schlüssel",
+      "invalidPublicKey": "Kein öffentlicher SSH-Schlüssel. Erwartet wird „ssh-ed25519 AAAA… comment“ in einer Zeile. Er wird nicht gespeichert und kann keinem Host hinzugefügt werden.",
+      "keyPassphrasePlaceholder": "Passphrase des Schlüssels",
+      "incompleteKey": "Unvollständiger Schlüssel",
+      "unrecognizedKey": "Unbekanntes Schlüsselformat"
+    },
+    "identityForm": {
+      "titleEdit": "Identität bearbeiten",
+      "sectionCredentials": "Zugangsdaten",
+      "sectionNewKeyMaterial": "Neues Schlüsselmaterial",
+      "sectionLinkedTo": "Verknüpft mit",
+      "sshKeyLabel": "SSH-Schlüssel",
+      "noKey": "Kein Schlüssel",
+      "newKeyInline": "Neuer Schlüssel (direkt)...",
+      "unnamedKey": "Unbenannter Schlüssel",
+      "namePlaceholder": "Meine Identität (optional)",
+      "keyLabel": "Schlüsselbezeichnung",
+      "keyLabelPlaceholder": "Mein SSH-Schlüssel (optional)",
+      "editHostTitle": "Host bearbeiten",
+      "unlinkTitle": "Verknüpfung lösen: Zugangsdaten direkt in den Host kopieren",
+      "editIdentityTitle": "Identität bearbeiten",
+      "unlinkNoPermission": "Du hast keine Berechtigung, die Verknüpfung dieses Hosts zu lösen",
+      "unlinkFailed": "Verknüpfung von „{{name}}“ konnte nicht gelöst werden: {{error}}"
+    },
+    "exportPanel": {
+      "exportSectionLabel": "Exportieren",
+      "destinationHost": "Ziel-Host",
+      "selectHostPlaceholder": "Host auswählen…",
+      "location": "Speicherort",
+      "filename": "Dateiname",
+      "unixOnlyNotice": "Der Schlüsselexport unterstützt derzeit nur UNIX-Systeme. Im Bereich „Erweitert“ kannst du das Exportskript anpassen.",
+      "missingPublicKeyNotice": "Dieser Schlüssel hat keinen öffentlichen Teil zum Senden. Öffne ihn im Schlüsselbund und füge seine .pub-Zeile ein, oder gib seine Passphrase an, damit der öffentliche Teil aus dem privaten abgeleitet werden kann.",
+      "advanced": "Erweitert",
+      "exportScriptLabel": "Exportskript",
+      "successMessage": "Schlüssel erfolgreich exportiert",
+      "exportingLabel": "Wird exportiert…",
+      "publicKeyNotFoundError": "Öffentlicher Schlüssel nicht gefunden",
+      "multilinePublicKeyError": "Öffentlicher Schlüssel ist ungültig: Er muss in einer einzigen Zeile stehen",
+      "invalidPublicKeyError": "Öffentlicher Schlüssel ist ungültig: Er muss ein öffentlicher SSH-Schlüssel im Format „type base64 [comment]“ sein",
+      "invalidLocationError": "Der Speicherort muss ein Pfad unterhalb des Remote-Home-Verzeichnisses sein, ohne „..“-Segment",
+      "invalidFilenameError": "Der Dateiname darf kein Pfadtrennzeichen enthalten",
+      "remoteCommandFailedError": "Remote-Befehl fehlgeschlagen: {{detail}}",
+      "remoteCommandFailedUnknownError": "Remote-Befehl fehlgeschlagen (Exit-Code {{code}})"
+    },
+    "dropZone": {
+      "loaded": "Schlüsseldatei geladen",
+      "error": "Datei konnte nicht gelesen werden",
+      "dropToLoad": "Ablegen, um die Schlüsseldatei zu laden",
+      "dropHere": "Schlüsseldatei hier ablegen",
+      "hint": ".pem, .key, .pub oder eine beliebige SSH-Schlüsseldatei"
+    },
+    "genFields": {
+      "sectionKeyType": "Schlüsseltyp",
+      "ellipticCurve": "Elliptische Kurve",
+      "keySizeBits": "Schlüssellänge (Bit)",
+      "passphrasePlaceholder": "Optionale Passphrase",
+      "savePassphrase": "Passphrase speichern",
+      "cipher": "Verschlüsselung",
+      "rounds": "Runden",
+      "roundsTooltip": "Anzahl der bcrypt-pbkdf-Iterationen, mit denen der Verschlüsselungsschlüssel aus deiner Passphrase abgeleitet wird. Höhere Werte bremsen Brute-Force-Angriffe, dafür lädt der Schlüssel etwas langsamer. Der OpenSSH-Standard ist 16; 100 ist ein guter Kompromiss.",
+      "generating": "Wird erzeugt…"
+    }
+  }
+}

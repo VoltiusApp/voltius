@@ -228,7 +228,7 @@ on macOS and Windows after installation.
 | **Resumable transfers** | ✅ SFTP, FTP, WebDAV, Docker | ? | ❌ | 🟡 Host↔host only | ❌ |
 | **Serial Console** | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Local-first** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Languages** | 7 | English only | 9 | 42 | 24 |
+| **Languages** | 8 | English only | 9 | 42 | 24 |
 | **OS Detection** | ✅ | ✅ | ✅ | 🟡 Text only, in metrics | ❌ |
 
 </details>

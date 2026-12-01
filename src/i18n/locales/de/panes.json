@@ -1,0 +1,53 @@
+{
+  "panes": {
+    "badge": {
+      "ssh": "SSH",
+      "serial": "SERIELL",
+      "multiplayer": "MPX",
+      "local": "LOKAL",
+      "web": "WEB"
+    },
+    "header": {
+      "copied": "Kopiert!",
+      "loading": "lädt…",
+      "localSystem": "Lokales System",
+      "excludedFromBroadcast": "Vom Broadcast ausgenommen",
+      "mcpBadge": "MCP",
+      "mcpTooltip": "Geöffnet von {{client}}",
+      "mcpTooltipUnknown": "Geöffnet von einem MCP-Client",
+      "mcpTooltipDisconnected": "Geöffnet von {{client}} (getrennt)",
+      "disableBroadcast": "Broadcast ausschalten",
+      "broadcastInput": "Eingabe an alle senden",
+      "detachPane": "Bereich abtrennen",
+      "restorePane": "Bereich wiederherstellen",
+      "maximizePane": "Bereich maximieren",
+      "closePane": "Bereich schließen",
+      "latencyTooltip": "{{ms}} ms, zum Kopieren klicken",
+      "reconnect": "Neu verbinden",
+      "rename": "Umbenennen…",
+      "duplicate": "Duplizieren",
+      "duplicateSplit": "In geteilten Bereich duplizieren",
+      "split": "Teilen",
+      "splitLeft": "Links teilen",
+      "splitRight": "Rechts teilen",
+      "splitTop": "Oben teilen",
+      "splitBottom": "Unten teilen",
+      "noSessionToSplit": "Öffne eine weitere Sitzung oder zieh einen vorhandenen Tab auf einen Bereich, um zu teilen.",
+      "sparkline": {
+        "min": "min {{ms}} ms",
+        "avg": "Ø {{ms}} ms",
+        "max": "max {{ms}} ms"
+      }
+    },
+    "terminal": {
+      "emptyTitle": "Geteilter Arbeitsbereich ist leer",
+      "emptyHint": "Zieh einen Sitzungs-Tab hierher, um Bereiche zu teilen.",
+      "serialSubtitle": "{{port}} · {{baud}} Baud"
+    },
+    "dragToast": {
+      "alreadyVisible": "Diese Sitzung ist im geteilten Arbeitsbereich bereits sichtbar.",
+      "invalidDropTarget": "Leg sie auf dem aktiven Terminal oder einem geteilten Bereich ab, um zu teilen.",
+      "cannotDuplicate": "Diese Sitzung kann nicht dupliziert werden."
+    }
+  }
+}

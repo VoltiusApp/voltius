@@ -1,0 +1,20 @@
+{
+  "knownHosts": {
+    "tlsBadge": "TLS",
+    "caVerified": "Zertifizierungsstelle",
+    "toolbar": {
+      "deleteSelected": "Auswahl löschen",
+      "deleteButton": "LÖSCHEN"
+    },
+    "page": {
+      "noSearchResults": "Keine bekannten Hosts passen zu deiner Suche",
+      "emptyState": "Noch keine bekannten Hosts. Sie erscheinen, sobald du dich mit einem Server verbindest",
+      "confirmDelete": {
+        "title_one": "Bekannten Host löschen?",
+        "title_other": "{{count}} bekannte Hosts löschen?",
+        "message_one": "Damit wird der vertrauenswürdige Fingerabdruck entfernt. Die nächste Verbindung zu diesem Host wird als neu behandelt.",
+        "message_other": "Damit werden die vertrauenswürdigen Fingerabdrücke entfernt. Die nächste Verbindung zu diesen Hosts wird als neu behandelt."
+      }
+    }
+  }
+}

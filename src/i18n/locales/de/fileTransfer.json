@@ -1,0 +1,225 @@
+{
+  "fileTransfer": {
+    "common": {
+      "localMachine": "Lokaler Rechner",
+      "remoteFallback": "remote",
+      "itemsCount_one": "{{count}} Element",
+      "itemsCount_other": "{{count}} Elemente"
+    },
+    "acceleratedBadge": {
+      "title": "Tar-Beschleunigung",
+      "description": "In ein Archiv gepackt und auf der anderen Seite entpackt: viel weniger Roundtrips als Datei für Datei.",
+      "howItWorks": "So funktioniert es"
+    },
+    "perFileBadge": { "reason": "Datei für Datei: Dieser Host kann tar nicht streamen" },
+    "conflict": {
+      "title": "Datei existiert bereits",
+      "conflictOf": "Konflikt {{number}} von {{total}}",
+      "description": "Am Ziel gibt es bereits ein Element mit diesem Namen. Was möchtest du tun?",
+      "skip": "Überspringen",
+      "skipAll": "Alle überspringen",
+      "overwrite": "Überschreiben",
+      "overwriteAll": "Alle überschreiben"
+    },
+    "pane": {
+      "toolbar": {
+        "parentDirectory": "Übergeordnetes Verzeichnis",
+        "homeDirectory": "Home-Verzeichnis",
+        "browse": "Durchsuchen…",
+        "selectFolder": "Ordner auswählen",
+        "newFolder": "Neuer Ordner",
+        "newFile": "Neue Datei",
+        "refresh": "Aktualisieren"
+      },
+      "dropToTransfer": "Zum Übertragen ablegen",
+      "placeholder": {
+        "folderName": "Ordnername",
+        "fileName": "Dateiname"
+      },
+      "emptyDirectory": "Leeres Verzeichnis",
+      "refreshFailed": "Aktualisieren fehlgeschlagen: {{reason}}",
+      "selection": {
+        "selected": "{{count}} ausgewählt",
+        "clear": "Aufheben"
+      },
+      "confirmDelete": {
+        "title": "Löschen bestätigen",
+        "messageSingle": "„{{name}}“ löschen?",
+        "messageMulti": "{{count}} Elemente löschen?"
+      },
+      "menu": {
+        "download_one": "Herunterladen",
+        "download_other": "{{count}} Elemente herunterladen",
+        "copyToTarget_one": "Zum Ziel kopieren",
+        "copyToTarget_other": "{{count}} Elemente zum Ziel kopieren",
+        "moveToTarget_one": "Zum Ziel verschieben",
+        "moveToTarget_other": "{{count}} Elemente zum Ziel verschieben",
+        "delete_one": "Löschen",
+        "delete_other": "{{count}} Elemente löschen",
+        "copyPath_one": "Pfad kopieren",
+        "copyPath_other": "{{count}} Pfade kopieren",
+        "permissions": "Berechtigungen…",
+        "compress": "Als .tar.gz komprimieren",
+        "extractHere": "Hier entpacken",
+        "openInTerminal": "Im Terminal öffnen",
+        "uploadFiles": "Dateien hochladen",
+        "selectAll": "Alle auswählen",
+        "deselect": "Auswahl aufheben",
+        "disconnect": "Trennen",
+        "hideHiddenFiles": "Versteckte Dateien ausblenden",
+        "showHiddenFiles": "Versteckte Dateien anzeigen",
+        "sizeColumn": "Spalte Größe",
+        "dateColumn": "Spalte Datum",
+        "permissionsColumn": "Spalte Berechtigungen"
+      },
+      "columns": {
+        "name": "Name",
+        "size": "Größe",
+        "modified": "Geändert",
+        "permissions": "Rechte"
+      }
+    },
+    "permissions": {
+      "items_one": "{{count}} Element",
+      "items_other": "{{count}} Elemente",
+      "bit": "{{who}}: {{what}}",
+      "read": "Lesen",
+      "write": "Schreiben",
+      "execute": "Ausführen",
+      "owner": "Inhaber",
+      "group": "Gruppe",
+      "others": "Andere",
+      "octal": "Oktalmodus",
+      "uid": "uid {{id}}",
+      "gid": "gid {{id}}",
+      "mixed": "gemischt",
+      "noShell": "Um den Inhaber oder den Inhalt eines Ordners zu ändern, braucht der Host eine POSIX-Shell.",
+      "recurse": "Rekursiv",
+      "scopeAll": "Alle",
+      "scopeFiles": "Dateien",
+      "scopeDirs": "Ordner",
+      "apply": "Anwenden",
+      "applyItems_one": "Auf {{count}} anwenden",
+      "applyItems_other": "Auf {{count}} anwenden"
+    },
+    "side": {
+      "chooseHost": "Host wählen…",
+      "back": "Zurück",
+      "forward": "Vorwärts",
+      "filterPlaceholder": "Filtern…",
+      "uploadHere": "Dateien hierher hochladen",
+      "selectFilesToDownload": "Dateien zum Herunterladen auswählen",
+      "download_one": "„{{name}}“ herunterladen",
+      "download_other": "{{count}} Elemente herunterladen",
+      "viewOptions": "Ansichtsoptionen",
+      "moreOptions": "Weitere Optionen",
+      "tryAgain": "Erneut versuchen",
+      "sparkline": {
+        "min": "min. {{value}}ms",
+        "avg": "Ø {{value}}ms",
+        "max": "max. {{value}}ms"
+      }
+    },
+    "page": {
+      "transferLeftToRight_one": "„{{name}}“ übertragen →",
+      "transferLeftToRight_other": "{{count}} Elemente übertragen →",
+      "transferRightToLeft_one": "„{{name}}“ übertragen ←",
+      "transferRightToLeft_other": "{{count}} Elemente übertragen ←",
+      "selectFileLeft": "Wähle links eine Datei aus",
+      "selectFileRight": "Wähle rechts eine Datei aus",
+      "compareTitle": "„{{leftName}}“ ↔ „{{rightName}}“ vergleichen",
+      "compareHint": "Wähle auf jeder Seite eine Datei zum Vergleichen aus",
+      "selectFilesToUpload": "Dateien zum Hochladen auswählen",
+      "downloadToFolder": "In Ordner herunterladen",
+      "connectionLost": "Verbindung verloren",
+      "moveSourceNotDeleted": "Kopiert, aber das Original von {{names}} konnte nicht entfernt werden: {{error}}"
+    },
+    "queue": {
+      "queued": "In Warteschlange",
+      "title": "Übertragungen",
+      "transferCount_one": "{{count}} Übertragung",
+      "transferCount_other": "{{count}} Übertragungen",
+      "combinedThroughput": "Gesamtdurchsatz",
+      "cancelAll": "Alle Übertragungen abbrechen",
+      "clearFinished": "Abgeschlossene Übertragungen entfernen",
+      "cancelTransfer": "Übertragung abbrechen",
+      "retryTransfer": "Übertragung wiederholen",
+      "waiting": "Warte auf Verbindung…",
+      "resumedAt": "Fortgesetzt bei {{size}}",
+      "resumedTooltip": "Dort fortgesetzt, wo die unterbrochene Übertragung aufgehört hat",
+      "skipped_one": "{{count}} Name übersprungen, den dieses System nicht speichern kann:",
+      "skipped_other": "{{count}} Namen übersprungen, die dieses System nicht speichern kann:",
+      "mcpTooltip": "Gestartet von {{client}}",
+      "mcpTooltipUnknown": "Von einem MCP-Client gestartet",
+      "status": {
+        "done": "Fertig",
+        "error": "Fehler",
+        "cancelled": "Abgebrochen"
+      },
+      "transferCountActive_one": "{{transfers}} · {{count}} aktiv",
+      "transferCountActive_other": "{{transfers}} · {{count}} aktiv"
+    },
+    "editor": {
+      "common": {
+        "saveCtrlS": "Speichern (Ctrl+S)",
+        "saveFailed": "Speichern fehlgeschlagen",
+        "retrySave": "Erneut speichern",
+        "retry": "Erneut versuchen",
+        "dismiss": "Schließen"
+      },
+      "diff": {
+        "loadError": "Eine oder beide Dateien für den Vergleich konnten nicht geladen werden.",
+        "loading": "Vergleich wird geladen…",
+        "previousChange": "Vorherige Änderung",
+        "nextChange": "Nächste Änderung",
+        "saveErrorLine": "{{label}}: {{msg}}",
+        "applyToRight": "Nach rechts übernehmen (→)",
+        "applyToLeft": "Nach links übernehmen (←)"
+      },
+      "tab": {
+        "autoSave": "Automatisch speichern",
+        "saveFailedReason": "Speichern fehlgeschlagen: {{error}}",
+        "error": {
+          "default": "Datei konnte nicht geöffnet werden.",
+          "tooLarge": "Datei zu groß ({{size}} Bytes, Grenze {{limit}}). Lade sie stattdessen herunter.",
+          "binary": "Binärdatei, kann nicht bearbeitet werden. Lade sie stattdessen herunter."
+        }
+      },
+      "image": {
+        "fit": "Einpassen",
+        "toggleFit": "An Tab anpassen oder Originalgröße zeigen (0 / 1)",
+        "zoomIn": "Vergrößern (+)",
+        "zoomOut": "Verkleinern (−)",
+        "copy": "Bild kopieren",
+        "copied": "Bild in die Zwischenablage kopiert",
+        "copyFailed": "Bild konnte nicht kopiert werden: {{error}}",
+        "download": "Herunterladen",
+        "tooLarge": "Dieses Bild ist {{size}} groß und liegt über der Vorschaugrenze von {{limit}}.",
+        "previewAnyway": "Trotzdem anzeigen"
+      },
+      "tabStrip": {
+        "filesTab": "Dateien",
+        "pendingNameFallback": "diese Datei",
+        "pendingNameDiffFallback": "dieser Vergleich",
+        "discardTitle": "Ungespeicherte Änderungen verwerfen?",
+        "discardMessage": "„{{name}}“ hat ungespeicherte Änderungen. Wenn du diesen Tab schließt, gehen sie verloren.",
+        "discard": "Verwerfen",
+        "diffTitle": "Vergleich: {{name}}"
+      }
+    },
+    "myDevices": {
+      "title": "Meine Geräte",
+      "fileAccessOff": "Dateizugriff ist auf diesem Gerät ausgeschaltet",
+      "needsAccount": "Für den Dateizugriff zwischen deinen Geräten brauchst du ein Voltius-Konto.",
+      "offlineSeen": "Offline · gesehen {{ago}}",
+      "offline": "Offline",
+      "routeChip": "{{route}} · {{ms}} ms",
+      "readOnlyBadge": "Schreibgeschützt",
+      "readOnlyShare": "{{name}} teilt diese Ordner schreibgeschützt."
+    },
+    "connect": {
+      "deviceDialing": "Verbinde…",
+      "deviceApproval": "Warte auf Freigabe auf {{name}}…"
+    }
+  }
+}

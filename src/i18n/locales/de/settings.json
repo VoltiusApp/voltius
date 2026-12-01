@@ -1,0 +1,1564 @@
+{
+  "settings": {
+    "terminal": {
+      "commandHistory": {
+        "title": "Befehlsverlauf",
+        "desc": "Merkt sich die Befehle, die du in Terminals ausführst. Eine Zeile wird nur gespeichert, wenn das Terminal sie wieder anzeigt, daher werden Passwörter an verdeckten Eingabeaufforderungen nie gespeichert. Zeilen, die mit einem Leerzeichen beginnen, werden nie gespeichert. Ausschalten beendet die Aufzeichnung; Gespeichertes bleibt, bis du es im Verlaufsbereich löschst."
+      },
+      "heading": "Terminalverhalten",
+      "preferredShell": {
+        "title": "Bevorzugte Shell"
+      },
+      "scrollback": {
+        "title": "Terminal-Scrollback",
+        "desc": "Gespeicherte Zeilen pro Terminalsitzung. Gilt für neue Terminals.",
+        "option": "{{count}} Zeilen"
+      },
+      "cursorStyle": {
+        "title": "Cursorform",
+        "desc": "Form des Terminal-Cursors.",
+        "bar": "Balken",
+        "block": "Block",
+        "underline": "Unterstrich"
+      },
+      "cursorBlink": {
+        "title": "Blinkender Cursor",
+        "desc": "Den Terminal-Cursor blinken lassen."
+      },
+      "minimap": {
+        "title": "Scroll-Minimap",
+        "desc": "Eine verkleinerte Scrollback-Übersicht neben Terminals anzeigen."
+      },
+      "selectToCopy": {
+        "title": "Auswählen zum Kopieren",
+        "desc": "Text in die Zwischenablage kopieren, sobald du ihn in einem Terminal auswählst."
+      },
+      "dragSelectsText": {
+        "title": "Ziehen wählt Text aus",
+        "desc": "Text durch einfaches Ziehen auswählen, auch wenn ein Programm (tmux, vim, htop) die Maus belegt. Ein Klick erreicht weiterhin das Programm; halte beim Ziehen Strg gedrückt, um das Ziehen stattdessen an das Programm zu senden."
+      },
+      "ignoreBracketedPaste": {
+        "title": "Einfaches Einfügen (ohne Bracketed Paste)",
+        "desc": "Als reinen Text ohne die Markierungen \\x1b[200~ / \\x1b[201~ einfügen. Behebt verstümmelte Eingaben (z. B. „200~“) beim Einfügen in sudo-Abfragen oder CLI-Programme, die Bracketed Paste nicht unterstützen."
+      },
+      "pasteImageAsPath": {
+        "title": "Bilder als Dateipfad einfügen",
+        "desc": "Liegt ein Bild in der Zwischenablage, wird es auf den SSH-Host hochgeladen (~/.cache/voltius/pastes, nur für den Eigentümer lesbar, nach 7 Tagen gelöscht) und sein Pfad eingefügt. So können Tools auf dem Host wie Claude Code einen Screenshot anhängen. Verbindest du dich von dort per SSH weiter, zeigt der Pfad auf diesen ersten Host."
+      },
+      "volumeDownCtrl": {
+        "title": "Leiser-Taste als Strg verwenden",
+        "desc": "Halte beim Tippen in einem Terminal die Leiser-Taste gedrückt, um den gedrückten Tasten Strg hinzuzufügen: Leiser + C sendet Strg+C. Außerhalb eines Terminals ändert die Taste wie gewohnt die Lautstärke."
+      },
+      "keywordHighlight": {
+        "title": "Stichwort-Hervorhebung",
+        "desc": "Wörter wie „error“ oder „warning“ in der Befehlsausgabe einfärben. Funktioniert in Sitzungen mit Shell-Integration.",
+        "addRule": "Regel hinzufügen",
+        "deleteRule": "Regel löschen",
+        "ruleEnabled": "Regel aktivieren",
+        "color": "Farbe",
+        "wordsPlaceholder": "Wort hinzufügen…",
+        "removeWord": "{{word}} entfernen"
+      }
+    },
+    "appearance": {
+      "marketplace": {
+        "installedLabel": "Marktplatz",
+        "available": "Aus dem Marktplatz",
+        "get": "Holen",
+        "remove": "Entfernen",
+        "fromSource": "von {{source}}",
+        "desktopOnly": "Nur Desktop",
+        "partOfPlugin": "Teil von {{plugin}}. Verwalte es unter Plugins.",
+        "browseAll": "Alle im Marktplatz ansehen",
+        "loading": "Designs werden geladen…",
+        "unreachable_one": "{{count}} Marktplatz nicht erreichbar",
+        "unreachable_other": "{{count}} Marktplätze nicht erreichbar"
+      },
+      "themeActions": "Design-Aktionen",
+      "interface": "Oberfläche",
+      "language": {
+        "title": "Sprache"
+      },
+      "timeFormat": {
+        "title": "Zeitformat",
+        "desc": "Wie Uhrzeiten in der App angezeigt werden.",
+        "auto": "Automatisch (Sprache)",
+        "12h": "12 Stunden",
+        "24h": "24 Stunden"
+      },
+      "groupTabsByHost": {
+        "title": "Tabs nach Host gruppieren",
+        "desc": "Sitzungen auf demselben Host teilen sich einen Tab. Fahre mit der Maus darüber, um zwischen ihnen zu wechseln."
+      },
+      "colorTheme": "Farbdesign",
+      "import": "Importieren",
+      "importTitle": "Design(s) importieren",
+      "exportAll": "Alle exportieren",
+      "exportAllTitle": "Alle eigenen Designs exportieren",
+      "exportTheme": "Design exportieren",
+      "editTheme": "Design bearbeiten",
+      "deleteTheme": "Design löschen",
+      "newCustomTheme": "Neues eigenes Design",
+      "dynamicThemeHint": "Aus deinem Hintergrundbild",
+      "uiScale": {
+        "clickHintMobile": "Tippen, um einen Wert einzugeben",
+        "title": "Skalierung der Oberfläche",
+        "desc": "Die gesamte Oberfläche vergrößern oder verkleinern.",
+        "clickHint": "Klicken, um einen Wert einzugeben",
+        "zoomOut": "Verkleinern",
+        "zoomIn": "Vergrößern",
+        "resetTitle": "Skalierung zurücksetzen",
+        "reset": "Zurücksetzen"
+      },
+      "terminalFontSize": {
+        "clickHintMobile": "Tippen, um einen Wert einzugeben",
+        "title": "Terminal-Schriftgröße",
+        "desc": "Die Größe des Terminaltexts separat einstellen, ohne den Rest der Oberfläche zu skalieren.",
+        "clickHint": "Klicken, um einen Wert einzugeben",
+        "zoomOut": "Kleinerer Text",
+        "zoomIn": "Größerer Text",
+        "resetTitle": "Schriftgröße des Designs verwenden",
+        "reset": "Zurücksetzen"
+      },
+      "automation": {
+        "themeMode": "Automatischer Designmodus",
+        "title": "Automatisches Design",
+        "desc": "Automatisch zwischen einem hellen und einem dunklen Design wechseln",
+        "lightTheme": "Helles Design",
+        "darkTheme": "Dunkles Design",
+        "mode": "Modus",
+        "modeManual": "Manuell",
+        "modeSystem": "System folgen",
+        "modeSchedule": "Zeitplan",
+        "modeSunset": "Sonnenaufgang / Sonnenuntergang",
+        "lightStarts": "Hell ab",
+        "darkStarts": "Dunkel ab",
+        "useMyLocation": "Meinen Standort verwenden",
+        "latitude": "Breitengrad",
+        "longitude": "Längengrad",
+        "sunToday": "Heute: Sonnenaufgang {{sunrise}}, Sonnenuntergang {{sunset}}",
+        "locationNeeded": "Lege einen Standort fest, um Sonnenaufgang/Sonnenuntergang zu nutzen"
+      }
+    },
+    "nav": {
+      "appearance": {
+        "mobileSub": "Design, Skalierung, Sprache",
+        "label": "Darstellung",
+        "keywords": [
+          "design",
+          "farbe",
+          "schrift",
+          "oberfläche"
+        ]
+      },
+      "account": {
+        "mobileSub": "Kontomodus, App-Sperre",
+        "label": "Konto",
+        "keywords": [
+          "profil",
+          "anmeldung",
+          "authentifizierung"
+        ]
+      },
+      "sync": {
+        "mobileSub": "Cloud, lokales Netzwerk und was synchronisiert wird",
+        "label": "Synchronisierung",
+        "keywords": [
+          "sicherung",
+          "cloud",
+          "gist",
+          "synchronisieren",
+          "pro",
+          "lokal",
+          "netzwerk",
+          "in der nähe",
+          "wlan",
+          "lan",
+          "koppeln",
+          "geräte",
+          "tailscale",
+          "vpn"
+        ]
+      },
+      "plugins": {
+        "mobileSub": "Installierte Plugins und der Katalog",
+        "label": "Plugins",
+        "keywords": [
+          "erweiterungen",
+          "add-ons",
+          "marktplatz"
+        ]
+      },
+      "integrations": {
+        "mobileSub": "MCP-Server für KI-Agenten",
+        "label": "Integrationen",
+        "keywords": [
+          "mcp",
+          "claude",
+          "claude code",
+          "server",
+          "socket",
+          "agent"
+        ]
+      },
+      "terminal": {
+        "mobileSub": "Cursor, Scrollback, Einfügen",
+        "label": "Terminal",
+        "keywords": [
+          "scrollback",
+          "cursor",
+          "einfügen",
+          "bracketed",
+          "kopieren",
+          "minimap",
+          "puffer"
+        ]
+      },
+      "devices": {
+        "mobileSub": "Lass deine Geräte hier Dateien öffnen",
+        "label": "Dateifreigabe",
+        "keywords": ["geräte", "dateien", "sftp", "freigeben", "ordner", "zugriff"]
+      },
+      "sftp": {
+        "mobileSub": "Downloads, Übertragungen, Editor",
+        "label": "SFTP",
+        "keywords": [
+          "datei",
+          "übertragung",
+          "ftp",
+          "dateien"
+        ]
+      },
+      "portForwarding": {
+        "mobileSub": "Automatische Weiterleitung",
+        "label": "Portweiterleitung",
+        "keywords": [
+          "tunnel",
+          "weiterleiten",
+          "ports",
+          "ssh",
+          "automatisch"
+        ]
+      },
+      "hosts": {
+        "mobileSub": "Erreichbarkeit, Keepalive, Proxy",
+        "label": "Hosts",
+        "keywords": [
+          "ping",
+          "erreichbarkeit",
+          "konnektivität",
+          "status"
+        ]
+      },
+      "shortcuts": {
+        "label": "Tastenkürzel",
+        "keywords": [
+          "tastenbelegung",
+          "hotkey",
+          "tastenkürzel",
+          "neu belegen",
+          "tastatur"
+        ]
+      },
+      "diagnostics": {
+        "mobileSub": "Protokolle und Fehlerberichte",
+        "label": "Diagnose",
+        "keywords": [
+          "diagnose",
+          "fehler",
+          "bericht",
+          "protokoll",
+          "debug",
+          "problem"
+        ]
+      },
+      "about": {
+        "mobileSub": "Version und Links",
+        "label": "Über",
+        "keywords": [
+          "version",
+          "update",
+          "release",
+          "änderungsprotokoll"
+        ]
+      }
+    },
+    "chrome": {
+      "title": "Einstellungen",
+      "close": "Einstellungen schließen",
+      "back": "Zurück",
+      "openHint": "{{shortcut}} zum Öffnen",
+      "expandPluginGroup": "Plugin-Einstellungen aufklappen",
+      "collapsePluginGroup": "Plugin-Einstellungen zuklappen"
+    },
+    "shared": {
+      "reset": "Zurücksetzen",
+      "rowActions": "Aktionen für die Einstellung",
+      "sync": {
+        "label": "Diese Einstellung synchronisieren",
+        "on": "Auf deinen Geräten synchronisiert",
+        "off": "Nur auf diesem Gerät",
+        "deviceDefault": "Standardmäßig nur auf diesem Gerät"
+      },
+      "cancel": "Abbrechen",
+      "resetToDefault": "Auf Standard zurücksetzen",
+      "modifiedFromDefault": "Vom Standard abweichend"
+    },
+    "account": {
+      "modeTitle": "Kontomodus",
+      "currentMode": "Aktueller Modus",
+      "mode": {
+        "localNoPassword": "Lokal (Schlüsselbund des Systems)",
+        "local": "Lokal (Masterpasswort)",
+        "server": "Cloud-Konto",
+        "unknown": "Unbekannt"
+      },
+      "sessionSecurity": {
+        "rememberPassword": {
+          "toggle": "Masterpasswort merken",
+          "desc": "Öffnet deinen Tresor beim Start, ohne danach zu fragen. Solange das aktiv ist, wird das Passwort im Schlüsselbund dieses Geräts gespeichert, wo es unter Linux und Windows andere Programme lesen können, die unter deinem Benutzer laufen. Schalte es aus, um es bei jedem Start einzugeben.",
+          "enableTitle": "Masterpasswort merken",
+          "enableBody": "Gib dein Masterpasswort ein, um es im Schlüsselbund dieses Geräts zu speichern.",
+          "systemAuthNeedsIt": "Benötigt „Masterpasswort merken“ auf diesem Gerät. Ohne das fragt Voltius beim Start und nach dem Sperren des Tresors nach deinem Masterpasswort; nur der Sperrbildschirm lässt sich per Systemauthentifizierung öffnen.",
+          "removeFailed": "Das gespeicherte Masterpasswort konnte nicht aus dem Schlüsselbund des Systems entfernt werden.",
+          "storeFailed": "Das Masterpasswort konnte nicht im Schlüsselbund des Systems gespeichert werden."
+        },
+        "title": "Sitzungssicherheit",
+        "autoLockLabel": "Automatisch sperren bei Inaktivität",
+        "autoLockDesc": "Sperrt Voltius nach dieser Zeit ohne Aktivität oder sobald du die App verlässt.",
+        "timeout": {
+          "never": "Nie",
+          "5min": "5 Minuten",
+          "15min": "15 Minuten",
+          "30min": "30 Minuten",
+          "1h": "1 Stunde",
+          "4h": "4 Stunden",
+          "minutes_one": "{{count}} Minute",
+          "minutes_other": "{{count}} Minuten",
+          "immediately": "Sofort"
+        },
+        "lockAction": {
+          "label": "Beim Sperren",
+          "vault": "Tresor sperren (Sitzungen schließen)",
+          "screen": "Bildschirm sperren (Sitzungen laufen weiter)",
+          "vaultDesc": "Entfernt deinen Tresorschlüssel aus dem Speicher. Offene Sitzungen werden geschlossen und Voltius lädt neu.",
+          "screenDesc": "Verdeckt Voltius, während Sitzungen, Portweiterleitungen und Übertragungen weiterlaufen."
+        },
+        "systemAuth": {
+          "toggle": "Mit Systemauthentifizierung entsperren",
+          "desc": "{{method}} verwenden, statt dein Masterpasswort einzugeben.",
+          "unavailable": "Auf diesem Gerät nicht verfügbar.",
+          "status": {
+            "bound": "An die Hardware dieses Geräts gebunden.",
+            "unbound": "Noch nicht an die Hardware dieses Geräts gebunden.",
+            "os-login": "Durch deine Geräteanmeldung geschützt.",
+            "no-password": "Durch deine Geräteanmeldung geschützt. Lege ein Masterpasswort fest, um den Schlüssel an die Hardware dieses Geräts zu binden."
+          },
+          "bindNow": "Jetzt binden",
+          "confirm": "Bestätigen",
+          "enableTitle": "Tresorschlüssel an dieses Gerät binden",
+          "enableBody": "Gib dein Masterpasswort ein. Du brauchst es, falls sich die Anmeldung an diesem Gerät ändert.",
+          "disableTitle": "Systemauthentifizierung ausschalten",
+          "disableBody": "Gib dein Masterpasswort ein, damit der Tresor beim Start weiterhin ohne Abfrage entsperrt wird.",
+          "method": {
+            "windows": "Windows Hello",
+            "macos": "Touch ID oder dein Mac-Passwort",
+            "linux": "dein Systempasswort",
+            "android": "deinen Fingerabdruck oder die Displaysperre",
+            "ios": "Face ID, Touch ID oder deinen Code"
+          }
+        },
+        "needsSystemAuth": "Schalte die Systemauthentifizierung ein, um ein Konto ohne Masterpasswort zu sperren.",
+        "immediateVaultWarning": "Mit „Tresor sperren“ schließt schon ein kurzes Verlassen von Voltius deine offenen Sitzungen. „Bildschirm sperren“ lässt sie weiterlaufen.",
+        "policy": {
+          "timeout": "Festgelegt von {{teams}}: höchstens {{duration}}.",
+          "timeoutImmediately": "Festgelegt von {{teams}}: sperren, sobald du Voltius verlässt.",
+          "vault": "Festgelegt von {{teams}}: „Tresor sperren“ ist vorgeschrieben."
+        }
+      },
+      "email": "E-Mail",
+      "editEmail": {
+        "title": "E-Mail ändern",
+        "currentLabel": "Aktuell:",
+        "newPlaceholder": "Neue E-Mail-Adresse",
+        "passwordPlaceholder": "Aktuelles Masterpasswort",
+        "errorInvalidEmail": "Ungültige E-Mail-Adresse",
+        "errorSameEmail": "Die neue E-Mail muss sich von der aktuellen unterscheiden",
+        "errorPasswordRequired": "Zum Bestätigen der Änderung ist das Passwort erforderlich",
+        "pausedNote": "Bis zur Bestätigung werden kostenpflichtige Funktionen pausiert.",
+        "done": "Fertig",
+        "saving": "Wird gespeichert…",
+        "save": "Speichern",
+        "toastVerification": "Bestätigungs-E-Mail an {{email}} gesendet.",
+        "updated": "E-Mail auf <email>{{email}}</email> geändert. Sieh in deinem Posteingang nach dem Bestätigungslink."
+      },
+      "handle": {
+        "title": "Handle",
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "choose": "Handle wählen",
+        "change": "Handle ändern",
+        "chooseSub": "Mit einem eigenen Handle können dich auch Personen außerhalb deiner Teams finden.",
+        "generatedNote": "Dein aktuelles Handle funktioniert bereits für alle, denen du es gibst.",
+        "unverified": "Bestätige deine E-Mail, um ein eigenes Handle zu wählen.",
+        "managed": "Von deiner Organisation verwaltet. Bitte deinen Administrator, es zu ändern.",
+        "placeholder": "dein-handle",
+        "inputLabel": "Handle",
+        "save": "Speichern",
+        "errorInvalid": "Handles dürfen nur Buchstaben, Ziffern und Bindestriche enthalten.",
+        "errorTaken": "Dieses Handle ist bereits vergeben.",
+        "errorEmailNotVerified": "Bestätige zuerst deine E-Mail und wähle dann dein Handle.",
+        "errorCooldown": "Du kannst dein Handle bald wieder ändern.",
+        "errorGeneric": "Dein Handle konnte nicht geändert werden."
+      },
+      "strangerInvites": {
+        "label": "Einladungen von allen erlauben",
+        "desc": "Personen außerhalb deiner Teams dürfen dich per @Handle oder E-Mail zu einem geteilten Terminal einladen."
+      },
+      "changeMasterPassword": {
+        "label": "Masterpasswort ändern",
+        "sub": "Passwort ändern, ohne den Tresor neu zu verschlüsseln",
+        "title": "Masterpasswort ändern",
+        "currentPlaceholder": "Aktuelles Passwort",
+        "verifyWithDevice": "Vergessen? Stattdessen bestätigen mit: {{method}}",
+        "verifiedWithDevice": "Auf diesem Gerät bestätigt",
+        "deviceReason": "Bestätigen, um dein Masterpasswort zu ändern",
+        "deviceFailed": "Dieses Gerät konnte nicht bestätigen, dass du es bist. Gib stattdessen dein aktuelles Passwort ein.",
+        "deviceSignedOut": "Dieses Gerät wurde abgemeldet, vermutlich nach einer Passwortänderung auf einem anderen Gerät. Melde dich mit dem neuen Passwort erneut an.",
+        "newPlaceholder": "Neues Passwort (mind. 8 Zeichen)",
+        "confirmPlaceholder": "Neues Passwort bestätigen",
+        "errorCurrentRequired": "Das aktuelle Passwort ist erforderlich",
+        "errorMinLength": "Das neue Passwort muss mindestens 8 Zeichen lang sein",
+        "errorSamePassword": "Das neue Passwort muss sich vom aktuellen unterscheiden",
+        "successMsg": "Passwort erfolgreich geändert.",
+        "successNote": "Du bist weiterhin angemeldet. Deine Tresoreinträge sind unverändert.",
+        "done": "Fertig",
+        "changing": "Wird geändert…",
+        "changeBtn": "Passwort ändern"
+      },
+      "sessions": {
+        "title": "Angemeldete Geräte",
+        "loading": "Geräte werden geladen…",
+        "empty": "Noch keine Geräte vorhanden.",
+        "unknownDevice": "Unbekanntes Gerät",
+        "thisDevice": "Dieses Gerät",
+        "cli": "CLI",
+        "signedIn": "Angemeldet {{date}}",
+        "lastActive": "Aktiv {{ago}}",
+        "signOut": "Abmelden",
+        "signOutNamed": "{{name}} abmelden",
+        "signOutOthers": "Andere Geräte abmelden",
+        "signOutEverywhere": "Überall abmelden",
+        "working": "Wird abgemeldet…",
+        "retry": "Erneut versuchen",
+        "note": "Das Abmelden eines Geräts beendet seinen Zugriff auf dein Konto; Daten, die bereits darauf liegen, werden nicht gelöscht. Geräte, die vor diesem Update angemeldet wurden, erscheinen hier, sobald sie ihre Anmeldung das nächste Mal erneuern.",
+        "offline": "Du bist offline.",
+        "unsupported": "Dein Server unterstützt das noch nicht.",
+        "unavailable": "Die Geräteliste wurde nicht geladen.",
+        "ended": "Dieses Gerät ist abgemeldet. Melde dich erneut an, um deine Geräte zu verwalten.",
+        "confirm": {
+          "one": {
+            "title": "{{name}} abmelden?",
+            "message": "{{name}} verliert den Zugriff auf dein Konto und muss sich erneut anmelden. Daten, die bereits darauf liegen, werden nicht gelöscht."
+          },
+          "this": {
+            "title": "Dieses Gerät abmelden?",
+            "message": "Dieses Gerät synchronisiert nicht mehr, bis du dich erneut anmeldest. Seine Daten bleiben hier."
+          },
+          "others": {
+            "title": "Andere Geräte abmelden?",
+            "message": "Alle anderen Geräte müssen sich erneut anmelden, auch solche, die hier noch nicht aufgeführt sind. Dieses Gerät bleibt angemeldet. Daten, die bereits darauf liegen, werden nicht gelöscht."
+          },
+          "all": {
+            "title": "Überall abmelden?",
+            "message": "Alle Geräte, auch dieses, müssen sich erneut anmelden. Daten, die bereits darauf liegen, werden nicht gelöscht."
+          }
+        }
+      },
+      "twoFactor": {
+        "label": "Zwei-Faktor-Authentifizierung",
+        "subOff": "Bei der Anmeldung auf einem neuen Gerät nach einem Code oder Passkey fragen",
+        "subOn": "An. Die Anmeldung auf einem neuen Gerät verlangt einen zweiten Schritt",
+        "intro": "Nach deinem Masterpasswort verlangt die Anmeldung auf einem neuen Gerät einen zweiten Schritt. Wähle eine Methode; die andere kannst du später hinzufügen.",
+        "introDevices": "Das Einschalten meldet deine anderen Geräte ab. Sie brauchen eine aktuelle Version von Voltius, um sich wieder anzumelden.",
+        "continue": "Weiter",
+        "scan": "Scanne das mit deiner Authenticator-App oder gib den Schlüssel unten dort ein.",
+        "qrLabel": "QR-Code für deine Authenticator-App",
+        "copyKey": "Schlüssel kopieren",
+        "confirmPrompt": "Gib dann den 6-stelligen Code ein, den sie anzeigt.",
+        "turnOn": "Einschalten",
+        "codesTitle": "Wiederherstellungscodes speichern",
+        "codesBody": "Jeder Code meldet dich einmal an, falls du deinen Authenticator oder Passkey verlierst. Sie werden nicht noch einmal angezeigt.",
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "save": "In Datei speichern",
+        "saved": "Ich habe sie gespeichert",
+        "manageBody": "Die Anmeldung auf einem neuen Gerät verlangt nach deinem Masterpasswort eine dieser Methoden.",
+        "newCodes": "Neue Wiederherstellungscodes",
+        "newCodesSub": "Die aktuellen funktionieren dann nicht mehr",
+        "turnOff": "Ausschalten",
+        "turnOffSub": "Nur mit dem Masterpasswort anmelden",
+        "generate": "Erzeugen",
+        "regeneratePrompt": "Bestätige mit einem zweiten Faktor, um deine Wiederherstellungscodes zu ersetzen.",
+        "disablePrompt": "Gib dein Masterpasswort ein und bestätige mit einem zweiten Faktor, um die Zwei-Faktor-Authentifizierung auszuschalten.",
+        "authenticator": "Authenticator-App",
+        "authenticatorSub": "6-stellige Codes aus einer App auf deinem Handy",
+        "authenticatorOn": "An",
+        "authenticatorIntro": "Die Anmeldung auf einem neuen Gerät verlangt einen 6-stelligen Code aus einer Authenticator-App.",
+        "passkey": "Passkey",
+        "passkeys": "Passkeys",
+        "passkeySub": "Fingerabdruck, Gesicht oder Sicherheitsschlüssel, über deinen Browser",
+        "passkeyIntro": "Voltius öffnet deinen Browser, um den Passkey zu erstellen, und bringt dich dann hierher zurück.",
+        "passkeyName": "Name, zum Beispiel Laptop",
+        "passkeyCreate": "Im Browser fortfahren",
+        "passkeyAdd": "Passkey hinzufügen",
+        "passkeyAdded": "Hinzugefügt {{date}}",
+        "passkeyUsed": "zuletzt verwendet {{date}}",
+        "passkeyRemove": "{{name}} entfernen",
+        "remove": "Entfernen",
+        "removeAuthenticatorPrompt": "Gib dein Masterpasswort ein und bestätige mit einem zweiten Faktor, um die Authenticator-App zu entfernen.",
+        "removePasskeyPrompt": "Gib dein Masterpasswort ein und bestätige mit einem zweiten Faktor, um den Passkey „{{name}}“ zu entfernen.",
+        "lastFactor": "Das ist dein einziger zweiter Faktor. Wenn du ihn entfernst, wird die Zwei-Faktor-Authentifizierung ausgeschaltet und deine anderen Geräte werden abgemeldet.",
+        "codesLeft": "Unbenutzte Codes: {{count}}",
+        "back": "Zurück"
+      },
+      "setMasterPassword": {
+        "label": "Masterpasswort festlegen",
+        "sub": "Tresor lokal schützen, ohne Cloud-Synchronisierung"
+      },
+      "lockVault": {
+        "label": "Jetzt sperren",
+        "sub": "Sperrt Voltius mit der oben gewählten Aktion"
+      },
+      "signOut": {
+        "label": "Vom Cloud-Konto abmelden",
+        "sub": "Löscht zwischengespeichertes Passwort und Synchronisierungstokens"
+      },
+      "wipeData": {
+        "label": "Alle lokalen Daten löschen",
+        "sub": "Löscht dauerhaft alle Verbindungen, Schlüssel, den Tresor und Schlüsselbundeinträge"
+      },
+      "confirmWipe": {
+        "confirm": "Alles löschen",
+        "desc": "Damit werden <strong>alle lokalen Daten</strong> dauerhaft gelöscht: Verbindungen, SSH-Schlüssel, Identitäten, Tresorgeheimnisse und Einträge im Schlüsselbund des Systems. Das lässt sich nicht rückgängig machen."
+      },
+      "setPassword": {
+        "desc": "Wähle ein Masterpasswort. Deine vorhandenen Daten werden neu verschlüsselt.",
+        "newPlaceholder": "Neues Masterpasswort",
+        "confirmPlaceholder": "Passwort bestätigen",
+        "submit": "Passwort festlegen"
+      },
+      "error": {
+        "minLength": "Mindestens 4 Zeichen",
+        "mismatch": "Die Passwörter stimmen nicht überein",
+        "updateFailed": "Aktualisierung fehlgeschlagen"
+      },
+      "success": {
+        "passwordSet": "Masterpasswort festgelegt. Dein Tresor ist jetzt passwortgeschützt."
+      },
+      "loading": "Wird bearbeitet...",
+      "plan": {
+        "name": {
+          "free": "Free",
+          "pro": "Pro",
+          "teams": "Teams",
+          "business": "Business"
+        },
+        "trialName": "{{plan}}-Testphase",
+        "trialLeft": "{{plan}}: noch {{daysLeft}} T.",
+        "viaSeat": "{{plan}} · über deinen Platz in {{team}}",
+        "viaTooltip": "Über {{team}}",
+        "throughSeat": "Über deinen Platz in {{team}}",
+        "ownLine": "Dein {{plan}}-Abo",
+        "title": "Tarif",
+        "manageBilling": "Abrechnung verwalten →",
+        "subscription": {
+          "cancelled": "Endet am {{date}}. Bis dahin behältst du den Zugriff.",
+          "cancelledNoPeriod": "Endet zum Ende des Zeitraums. Bis dahin behältst du den Zugriff.",
+          "renews": "Verlängert sich am {{date}}.",
+          "active": "Dein Abo ist aktiv."
+        },
+        "seats": "Plätze",
+        "seatsUsed": "{{used}} / {{total}} belegt",
+        "upgradeToPro": "Upgraden für Cloud-Synchronisierung und mehr",
+        "upgrade": "Upgraden",
+        "upgradeToTeams": "Teams {{days}} Tage kostenlos testen, ohne Kreditkarte",
+        "teamsButton": "Testphase starten",
+        "activateTrial": "14 Tage Pro aktivieren",
+        "activate": "Aktivieren",
+        "upgradeToTeamsPlain": "Upgrade auf Teams: geteilte Tresore und Rollen für dein Team.",
+        "viewAllPlans": "Alle Tarife ansehen →",
+        "everythingIn": "Alles aus {{plan}}, dazu:",
+        "nextAdds": "{{plan}} bietet zusätzlich:",
+        "freeForEveryone": "Kostenlos für alle:",
+        "feature": {
+          "privateVault": "1 privater Tresor",
+          "localSync": "Synchronisierung im lokalen Netzwerk",
+          "deviceFiles": "Dateiübertragung zwischen deinen Geräten",
+          "syncPlugins": "Synchronisierungs-Plugins für Gist, Cloudflare und S3",
+          "cli": "Kommandozeile (voltius-cli)",
+          "machinePolicy": "Geräterichtlinie für Flottenausrollungen",
+          "mdm": "Verwaltete Konfiguration (MDM)",
+          "auditLogs": "Lokale Audit-Protokolle",
+          "cloudSync": "Cloud-Synchronisierung, auch wenn deine Geräte nie gleichzeitig online sind",
+          "cloudBackup": "Verschlüsselte Sicherung in der Voltius Cloud",
+          "crossDeviceSessions": "Geräteübergreifende Sitzungen",
+          "unlimitedVaults": "Unbegrenzt viele private Tresore",
+          "terminalSharing_one": "Terminalfreigabe: 1 Sitzung, 1 Gast",
+          "terminalSharing_other": "Terminalfreigabe: {{count}} Sitzungen, je {{guests}} Gäste",
+          "teamVaults": "Geteilte Team-Tresore und Einladungen",
+          "builtInRoles": "Integrierte Rollen",
+          "teamAuditLogs": "Team-Audit-Protokolle",
+          "granularPermissions": "Eigene Rollen, Berechtigungen pro Mitglied und pro Objekt, mit „Ansehen als“-Vorschau",
+          "teamPolicy": "Team-Richtlinie: jede Einstellung für alle Mitglieder festlegen",
+          "enrolment": "Registrierungstokens für Geräte bei Flottenausrollungen",
+          "commercialLicense": "Kommerzielle Lizenz für Self-Hosting",
+          "prioritySupport": "Bevorzugter Support"
+        }
+      },
+      "buySeats": {
+        "title": "Keine Plätze verfügbar",
+        "seatsUsed": "{{used}} / {{total}} Plätze belegt",
+        "inviting": "Einladung",
+        "additionalSeats": "Zusätzliche Plätze",
+        "seatsTotal": "{{from}} → {{to}} insgesamt",
+        "priceRow_one": "{{count}} Platz × ${{price}}/Monat",
+        "priceRow_other": "{{count}} Plätze × ${{price}}/Monat",
+        "totalPerMonth": "${{amount}}/Monat",
+        "proratedNote": "Die anteilige Gebühr für den laufenden Abrechnungszeitraum wird sofort berechnet.",
+        "processing": "Wird verarbeitet…",
+        "buyAndInvite_one": "{{count}} Platz kaufen und einladen",
+        "buyAndInvite_other": "{{count}} Plätze kaufen und einladen",
+        "errorNotConnected": "Nicht mit dem Server verbunden",
+        "errorNoSubscription": "Kein aktives Abo gefunden",
+        "errorUpdateSeats": "Plätze konnten nicht aktualisiert werden: {{status}}"
+      }
+    },
+    "diagnostics": {
+      "intro": "Probleme mit Voltius? Erstelle einen Bericht und schick ihn an den Entwickler. Das hilft, Fehler zu finden, die schwer nachzustellen sind.",
+      "troubleshootingTitle": "Fehlerbehebung",
+      "verboseLabel": "Ausführliche Protokollierung (diese Sitzung)",
+      "verboseSub": "Zeichnet zusätzliche Details auf, um Probleme zu analysieren. Wird beim Neustart von Voltius auf normal zurückgesetzt.",
+      "verboseHint": "Die ausführliche Protokollierung ist an. So erfasst du das Problem:\n1. Stelle das Problem jetzt nach\n2. Komm zurück und erstelle einen Fehlerbericht",
+      "reportTitle": "Fehlerbericht",
+      "createButton": "Fehlerbericht erstellen",
+      "creatingButton": "Protokolle werden gesammelt…",
+      "createdButton": "Bericht gespeichert",
+      "reportSub": "Enthält App-Protokolle und Systeminformationen. Enthält nie deine Passwörter, Schlüssel oder Terminalinhalte.",
+      "whatsIncluded": "Was ist enthalten?",
+      "includedBody": "Enthalten:\n• App-Protokolle (was Voltius getan hat, ohne sensible Werte)\n• App-Version, Betriebssystem und aktive Plugins\nNICHT enthalten:\n• Passwörter, Tresorinhalte oder private Schlüssel\n• Terminalausgabe oder alles, was du eingegeben hast\nDer Bericht wird auf deinem Computer gespeichert. Nichts wird automatisch gesendet; du entscheidest, wo du ihn teilst.",
+      "toastSaved": "Bericht gespeichert: {{name}}",
+      "toastError": "Bericht konnte nicht erstellt werden: {{reason}}",
+      "toastGenericError": "Etwas ist schiefgelaufen."
+    },
+    "integrations": {
+      "mcp": {
+        "title": "MCP",
+        "sub": "Erlaubt lokalen MCP-Clients (wie Claude Code), über einen privaten Socket auf jedem Host in deinem Tresor und auf diesem Computer Befehle auszuführen sowie Dateien zu lesen, zu schreiben und zu löschen, gespeicherte Verbindungen, Schlüssel und Identitäten anzulegen, zu ändern oder zu löschen, deine gespeicherten Snippets auf diesen Hosts auszuführen, SSH-Host-Schlüssel zu autorisieren, die von dir eingegebenen Befehle zu lesen, deine Dateiübertragungen einzusehen, abzubrechen oder zu wiederholen, zu sehen, welche deiner gespeicherten Hosts erreichbar sind, deine Terminal-Tabs und geteilten Bereiche neu anzuordnen, die Mitglieder und Einladungen deines Teams zu verwalten, deine Terminalsitzungen mit deinem Team zu teilen oder die Steuerung abzugeben, jede Einstellung dieser App zu lesen und zu ändern und dein Abo einzusehen. Die Freigabe erfolgt in diesem Client, nicht in Voltius. Standardmäßig aus. Außerdem kann er Plugins installieren, aktualisieren und entfernen sowie deine gespeicherten Objekte exportieren oder importieren.",
+        "running": "Läuft",
+        "quickSetup": {
+          "title": "Schnelleinrichtung",
+          "help": "Richtet jeden KI-Agenten ein, der auf diesem Computer erkannt wird, ohne deine anderen Einstellungen anzufassen. Erfordert Node.js."
+        },
+        "manualSetup": {
+          "toggleLabel": "Manuelle Einrichtung",
+          "toggleSub": "Kein Node.js installiert oder dein Client wird vom Befehl oben nicht unterstützt? Richte ihn unten von Hand ein."
+        },
+        "setup": {
+          "title": "Client-Einrichtung",
+          "clientLabel": "MCP-Client",
+          "clients": {
+            "claudeCode": "Claude Code",
+            "mcpServers": "Claude Desktop / Cursor / Cline / Windsurf",
+            "vscode": "VS Code / GitHub Copilot",
+            "opencode": "OpenCode"
+          },
+          "help": {
+            "claudeCode": "Führe das einmal aus, um Voltius bei Claude Code zu registrieren. Der Server muss oben aktiviert sein, damit sich ein Client verbinden kann.",
+            "mcpServers": "Füge diesen Block in claude_desktop_config.json (Claude Desktop) oder .cursor/mcp.json (Cursor, Cline, Windsurf) ein. Der Server muss oben aktiviert sein, damit sich ein Client verbinden kann.",
+            "vscode": "Füge diesen Block in .vscode/mcp.json ein. VS Code verwendet \"servers\", nicht \"mcpServers\": Ein Block im Cursor-Format lädt hier stillschweigend nichts.",
+            "opencode": "Füge diesen Block in opencode.json (Projekt) oder ~/.config/opencode/opencode.json (global) ein."
+          },
+          "exePathLabel": "Pfad zur ausführbaren Datei",
+          "socketLabel": "Socket-Pfad",
+          "copied": "Kopiert"
+        },
+        "plugins": {
+          "title": "Plugin-Tools für Clients",
+          "sub": "Installierte Plugins können dem MCP-Server eigene Befehle hinzufügen. Schalte eines aus, um es aus der Tool-Liste herauszuhalten, ohne es zu deinstallieren.",
+          "empty": "Kein installiertes Plugin stellt Tools bereit.",
+          "count_one": "{{count}} Tool",
+          "count_other": "{{count}} Tools"
+        }
+      }
+    },
+    "mcp": {
+      "consequence": {
+        "autoUpdate": "Schaltet das automatische Herunterladen von Updates aus, sodass Sicherheitskorrekturen nicht mehr von selbst ankommen.",
+        "pluginInstallReview": "Schaltet den Zustimmungsbildschirm vor der Installation eines Plugins aus. Ein Plugin, das eine sensible Berechtigung anfordert, zeigt ihn trotzdem an.",
+        "sessionTimeout": "Schaltet die automatische Sperre aus oder verlängert sie.",
+        "lockAction": "Stellt das Sperren auf eine Bildschirmsperre um, die deinen Tresorschlüssel im Speicher behält.",
+        "systemAuthUnlock": "Lässt die Geräteanmeldung Voltius entsperren; dein Tresorschlüssel bleibt dabei im gesperrten Zustand im Schlüsselbund des Systems."
+      }
+    },
+    "about": {
+      "versionTitle": "Version",
+      "loading": "Wird geladen…",
+      "updatesTitle": "Updates",
+      "checkForUpdate": "Nach Updates suchen",
+      "restartToUpdate": "Neu starten zum Aktualisieren · v{{version}}",
+      "downloadUpdate": "Update herunterladen · v{{version}}",
+      "status": {
+        "idle": "Noch nicht geprüft",
+        "checking": "Suche nach Updates…",
+        "upToDate": "Du bist auf dem neuesten Stand",
+        "downloading": "v{{version}} wird heruntergeladen: {{progress}} %",
+        "ready": "v{{version}} bereit zur Installation",
+        "available": "v{{version}} verfügbar"
+      },
+      "autoDownload": {
+        "title": "Updates automatisch herunterladen",
+        "desc": "Neue Versionen im Hintergrund herunterladen. Voltius sucht in jedem Fall danach."
+      },
+      "whatsNew": {
+        "title": "Neuigkeiten nach Updates anzeigen",
+        "desc": "Das Änderungsprotokoll bei einer neuen Version automatisch öffnen"
+      },
+      "linksTitle": "Links",
+      "links": {
+        "github": "GitHub",
+        "documentation": "Dokumentation",
+        "x": "X",
+        "kofi": "Ko-Fi",
+        "contact": "Kontakt"
+      },
+      "reportBug": "Fehler melden"
+    },
+    "sync": {
+      "voltiusCloud": "Voltius Cloud",
+      "local": {
+        "pairSub": "Ohne Konto mit einem anderen Gerät in deinem Netzwerk synchronisieren.",
+        "title": "Lokale Synchronisierung",
+        "pauseSub": "Beendet die Synchronisierung mit deinen anderen Geräten in der Nähe, bis du sie fortsetzt.",
+        "footer": "Dein persönlicher Tresor wird direkt zwischen deinen Geräten im selben Netzwerk oder über ein VPN wie Tailscale synchronisiert, solange beide online sind. Kostenlos und ohne Server dazwischen. Team-Tresore sind nicht enthalten."
+      },
+      "active": {
+        "title": "Cloud-Synchronisierung aktiv",
+        "syncing": "Wird synchronisiert…",
+        "error": "Fehler: {{error}}",
+        "lastSync": "Letzte Synchronisierung: {{time}}",
+        "offline": "Server nicht erreichbar",
+        "offlineDetail": "Server nicht erreichbar: {{error}}",
+        "idle": "Noch nicht synchronisiert",
+        "paused": "Auf diesem Gerät pausiert",
+        "syncNow": "Jetzt synchronisieren"
+      },
+      "pause": {
+        "label": "Cloud-Synchronisierung auf diesem Gerät pausieren",
+        "sub": "Beendet die Synchronisierung mit dem Server im Hintergrund. Team-Tresore werden nicht mehr aktualisiert und beim Start nicht geladen, bis du sie fortsetzt. „Jetzt synchronisieren“ synchronisiert nur deine eigenen Daten."
+      },
+      "requiresPro": {
+        "title": "Cloud-Synchronisierung",
+        "sub": "Erfordert ein Pro-Abo",
+        "upgrade": "Upgraden"
+      },
+      "notConnected": {
+        "title": "Nicht angemeldet",
+        "sub": "Voltius Cloud hält deine Geräte synchron, auch wenn sie nicht gleichzeitig online sind, mit einer verschlüsselten Sicherung. Mit einem kostenlosen Konto werden deine Geräte automatisch gekoppelt.",
+        "signIn": "Anmelden"
+      },
+      "providersTitle": "Synchronisierungs-Plugins",
+      "prefsTitle": "Synchronisierungseinstellungen",
+      "prefsFooter": "Deaktivierte Typen verlassen dieses Gerät nie. Einzelne Objekte lassen sich auch in ihrem Bearbeitungsbereich ausschließen.",
+      "quickToggleLabel": "{{label}} synchronisieren",
+      "objectType": {
+        "connection": {
+          "label": "Hosts",
+          "sub": "SSH-Verbindungen"
+        },
+        "identity": {
+          "label": "Identitäten",
+          "sub": "Benutzernamen und Zugangsdaten"
+        },
+        "key": {
+          "label": "SSH-Schlüssel",
+          "sub": "Im Schlüsselbund gespeicherte Schlüsselpaare"
+        },
+        "folder": {
+          "label": "Ordner",
+          "sub": "Ordnerstruktur zum Organisieren von Objekten"
+        },
+        "snippet": {
+          "label": "Snippets",
+          "sub": "Gespeicherte Befehle und Skripte"
+        },
+        "port-forwarding-rule": {
+          "label": "Portweiterleitung",
+          "sub": "Gespeicherte Tunnelregeln"
+        },
+        "plugin": {
+          "label": "Plugins",
+          "sub": "Installierte Plugins"
+        }
+      },
+      "settingsTitle": "Einstellungen",
+      "settingsFooter": "Alles, was ausgeschaltet ist, bleibt auf diesem Gerät und wird nirgendwohin gesendet, auch nicht verschlüsselt. Wenn du die Synchronisierung wieder einschaltest, werden die Werte dieses Geräts veröffentlicht.",
+      "settingDomain": {
+        "themes": { "label": "Designs", "sub": "Aktives Design und eigene Designs" },
+        "uiPreferences": { "label": "Oberfläche", "sub": "Skalierung, Layouts und Sortierung" },
+        "shortcuts": { "label": "Tastenkürzel", "sub": "Angepasste Tastenbelegungen" },
+        "appSettings": { "label": "App-Einstellungen", "sub": "Terminal, SFTP, Plugins, Sprache" },
+        "recentPeople": { "label": "Letzte Personen", "sub": "Wen du zuletzt eingeladen hast" }
+      },
+      "settingKey": {
+        "preferredShell": "Standard-Shell",
+        "pluginOverrides": "Aktivierte Plugins",
+        "themeLocation": "Standort für Sonnenaufgang/Sonnenuntergang"
+      },
+      "keyButton": {
+        "hold": "Diese Einstellung nur auf diesem Gerät behalten",
+        "resume": "Nicht synchronisiert: klicken, um diese Einstellung wieder zu synchronisieren",
+        "deviceDefault": "Nicht synchronisiert: gerätespezifisch. Klicken, um sie trotzdem zu synchronisieren.",
+        "domainOff": "Die Synchronisierung ist für diese ganze Gruppe aus"
+      },
+      "heldBack": {
+        "summary": "Nur auf diesem Gerät: {{count}}",
+        "deviceDefault": "Gerätestandard",
+        "yourChoice": "deine Wahl",
+        "resume": "Synchronisierung fortsetzen"
+      },
+      "devices": {
+        "title": "Cloud-Kopien",
+        "footer": "Jedes Gerät lädt seine eigene verschlüsselte Kopie hoch. Diese Liste zeigt, ob dieses Gerät die neueste Kopie jedes anderen lesen konnte.",
+        "empty": "Noch hat kein anderes Gerät synchronisiert.",
+        "unnamed": "Gerät {{id}}",
+        "state": {
+          "synced": "Synchronisiert",
+          "pending": "Wartet auf die nächste Synchronisierung",
+          "unavailable": "Herunterladen fehlgeschlagen",
+          "unavailableStatus": "Herunterladen fehlgeschlagen (HTTP {{status}})",
+          "undecryptable": "Entschlüsseln nicht möglich: mit einem Schlüssel verschlüsselt, den dieses Gerät nicht hat",
+          "unreadable": "Die Kopie ist beschädigt und kann nicht gelesen werden"
+        },
+        "hint": {
+          "unavailable": "Meist nur vorübergehend. Voltius versucht es bei der nächsten Synchronisierung erneut.",
+          "undecryptable": "Das Gerät verwendet möglicherweise noch einen älteren Tresorschlüssel. Öffne Voltius dort, damit es eine neue Kopie hochlädt, oder entferne es hier, wenn du es nicht mehr nutzt.",
+          "unreadable": "Öffne Voltius auf diesem Gerät, damit es eine neue Kopie hochlädt, oder entferne es hier, wenn du es nicht mehr nutzt."
+        },
+        "changed": "Geändert {{time}}",
+        "lastSynced": "Zuletzt gelesen {{time}}",
+        "neverSynced": "Nie gelesen",
+        "retry": "Erneut versuchen",
+        "retryNone": "Nichts zu wiederholen",
+        "remove": "Entfernen",
+        "removeTitle": "{{name}} aus der Cloud-Synchronisierung entfernen?",
+        "removeBody": "Seine verschlüsselte Kopie wird vom Server gelöscht. Was dieses Gerät bereits davon synchronisiert hat, bleibt erhalten. Nutzt du das Gerät noch, lädt es bei der nächsten Synchronisierung eine neue Kopie hoch.",
+        "removeFailed": "Das Gerät konnte nicht entfernt werden: {{error}}"
+      }
+    },
+    "vaults": {
+      "general": {
+        "renameFailedToast": "Dieser Tresor konnte nicht umbenannt werden. {{reason}}",
+        "vaultNameLabel": "Name des Tresors",
+        "save": "Speichern",
+        "makePrivate": {
+          "title": "Privat machen",
+          "confirmAll": "Alle Mitglieder entfernen und privat machen?",
+          "confirm_one": "{{count}} Mitglied entfernen und privat machen?",
+          "confirm_other": "{{count}} Mitglieder entfernen und privat machen?",
+          "converting": "Wird umgewandelt…",
+          "confirmBtn": "Bestätigen",
+          "copyFailedToast": "Nicht alles konnte aus dem Team kopiert werden. Es wurde nichts gelöscht, und dies ist weiterhin ein Team-Tresor.",
+          "removeMembersFailedToast": "Die Mitglieder konnten nicht entfernt werden. Dies ist weiterhin ein Team-Tresor. {{reason}}",
+          "failedToast": "Dieser Tresor konnte nicht privat gemacht werden: {{reason}}"
+        },
+        "deleteVault": {
+          "title": "Tresor löschen",
+          "confirmDesc": "Löscht diesen Tresor und seine {{count}} Einträge dauerhaft. Das lässt sich nicht rückgängig machen.",
+          "confirmDescTeam": "Löscht diesen Tresor und seine {{count}} Einträge für alle Mitglieder dauerhaft. Das lässt sich nicht rückgängig machen.",
+          "confirmBtn": "Löschen bestätigen",
+          "deleting": "Wird gelöscht…",
+          "failedToast": "Der Tresor konnte nicht vollständig gelöscht werden. Er ist noch da, aber einige seiner Einträge sind möglicherweise schon weg. {{reason}}",
+          "teamFailedToast": "Dieser Tresor konnte nicht gelöscht werden. Es wurde nichts gelöscht. {{reason}}"
+        },
+        "madePrivateToast_one": "Der Tresor ist jetzt privat. {{count}} Mitglied hat den Zugriff verloren.",
+        "madePrivateToast_other": "Der Tresor ist jetzt privat. {{count}} Mitglieder haben den Zugriff verloren.",
+        "madePrivateToastEmpty": "Der Tresor ist jetzt privat."
+      },
+      "rolesPanel": {
+        "permGroup": {
+          "administration": "Verwaltung",
+          "dataAccess": "Datenzugriff",
+          "connectionManagement": "Verbindungsverwaltung",
+          "teamAdministration": "Teamverwaltung",
+          "terminalSessions": "Terminalsitzungen"
+        },
+        "perm": {
+          "VIEW": "Ein Objekt überhaupt sehen",
+          "ADMINISTRATOR": "Jede Berechtigung für jedes Objekt, unabhängig von dessen Regeln",
+          "VIEW_SECRETS": "Passwörter und private Schlüssel im Klartext sehen",
+          "COPY_SECRETS": "Passwörter und Schlüssel in die Zwischenablage kopieren",
+          "CONNECT": "SSH-Verbindungen starten",
+          "EDIT_CONNECTIONS": "Verbindungen anlegen, ändern und löschen",
+          "EDIT_IDENTITIES": "SSH-Identitäten anlegen, ändern und löschen",
+          "EDIT_KEYS": "SSH-Schlüssel anlegen, ändern und löschen",
+          "EDIT_SNIPPETS": "Befehls-Snippets anlegen, ändern und löschen",
+          "EDIT_FOLDERS": "Ordnerstruktur verwalten",
+          "VIEW_AUDIT_LOG": "Das Audit-Protokoll der Aktivitäten lesen",
+          "INVITE_MEMBERS": "Neue Mitglieder in den Tresor einladen",
+          "MANAGE_MEMBERS": "Rollen zuweisen und Mitglieder entfernen",
+          "CREATE_CUSTOM_ROLES": "Eingestellte Berechtigung, aus Kompatibilitätsgründen beibehalten",
+          "MANAGE_ROLES": "Rollen anlegen, bearbeiten und löschen",
+          "MANAGE_VAULT": "Tresor umbenennen und Tresoreinstellungen verwalten",
+          "START_TERMINAL_SESSION": "Gemeinsame Terminalsitzungen starten",
+          "JOIN_TERMINAL_SESSION": "Bestehenden Terminalsitzungen beitreten",
+          "VIEW_TERMINAL_SESSIONS": "Aktive Terminalsitzungen sehen"
+        },
+        "builtinBadge": "Integriert",
+        "dragToReorder": "Zum Umsortieren ziehen",
+        "deleteRoleTitle": "Rolle löschen",
+        "clickToConfirm": "Zum Bestätigen erneut klicken",
+        "failedToDelete": "Löschen fehlgeschlagen",
+        "editRole": "Rolle bearbeiten",
+        "newRole": "Neue eigene Rolle",
+        "roleName": "Rollenname",
+        "roleNamePlaceholder": "z. B. Nur lesen, Deployment, DevOps…",
+        "colorLabel": "Farbe",
+        "clearColor": "Entfernen",
+        "preview": "Vorschau",
+        "permissionsLabel": "Berechtigungen",
+        "objectOverrideNote": "Jeder Host, Schlüssel, jede Identität, jedes Snippet und jeder Ordner kann diese überschreiben.",
+        "saveChanges": "Änderungen speichern",
+        "createRole": "Rolle anlegen",
+        "errorNameRequired": "Name ist erforderlich",
+        "errorFailedToSave": "Rolle konnte nicht gespeichert werden",
+        "builtinRoles": "Integrierte Rollen",
+        "customRoles": "Eigene Rollen",
+        "newRoleBtn": "Neue Rolle",
+        "noCustomRolesCanEdit": "Noch keine eigenen Rollen. Lege eine an, um gezielt Berechtigungen zu vergeben.",
+        "noCustomRoles": "Für dieses Team sind keine eigenen Rollen definiert."
+      }
+    },
+    "plugins": {
+      "categoryLabel": "Plugin",
+      "sync": {
+        "installedOne": "{{plugin}} von {{device}} installiert",
+        "installedOneUnknown": "{{plugin}} von einem anderen Gerät installiert",
+        "installedMany": "{{count}} Plugins von deinen anderen Geräten installiert",
+        "removedOne": "{{plugin}} entfernt (auf {{device}} entfernt)",
+        "removedOneUnknown": "{{plugin}} entfernt (auf einem anderen Gerät entfernt)",
+        "removedMany": "{{count}} Plugins entfernt (auf deinen anderen Geräten entfernt)",
+        "notHere": "Nicht auf diesem Gerät",
+        "keepHere": "Auf diesem Gerät behalten",
+        "blocked": {
+          "localSource": "Aus einer Datei oder URL installiert, daher können andere Geräte es nicht abrufen",
+          "managed": "Von deiner Organisation verwaltet",
+          "typeOff": "Die Plugin-Synchronisierung ist in den Synchronisierungseinstellungen aus",
+          "noChannel": "Schalte die Synchronisierung ein oder tritt einer lokalen Synchronisierungsgruppe bei, um Plugins zu synchronisieren"
+        }
+      },
+      "tabs": {
+        "installed": "Installiert ({{count}})",
+        "browse": "Durchsuchen",
+        "updateCount_one": "• {{count}} Update",
+        "updateCount_other": "• {{count}} Updates"
+      },
+      "installed": {
+        "filterPlaceholder": "Plugins filtern…",
+        "scanTitle": "Nach lokalen Plugins suchen",
+        "pluginSettingsTitle": "Einstellungen für {{name}}",
+        "noConfig": "Keine konfigurierbaren Einstellungen.",
+        "bundledBadge": "Mitgeliefert",
+        "settingsTitle": "Plugin-Einstellungen",
+        "reloadTitle": "Plugin neu laden",
+        "uninstallTitle": "Plugin deinstallieren",
+        "noMatch": "Keine Plugins entsprechen deiner Suche.",
+        "noneInstalled": "Keine Plugins installiert.",
+        "sourceLocal": "Lokal",
+        "sourceUrl": "URL",
+        "sourceInstalled": "Installiert",
+        "sourceOrganization": "Organisation",
+        "unverified": "Nicht verifiziert",
+        "update": "Aktualisieren",
+        "updating": "Wird aktualisiert…",
+        "updateTitle": "Auf v{{version}} aktualisieren",
+        "confirmUninstallSeeded": {
+          "title": "{{name}} deinstallieren?",
+          "message": "{{name}} ist ein integriertes Plugin. Beim Deinstallieren verschwindet es aus deiner Liste; du kannst es jederzeit über den Tab „Durchsuchen“ neu installieren.",
+          "confirm": "Deinstallieren"
+        }
+      },
+      "browse": {
+        "searchPlaceholder": "Plugins suchen…",
+        "refreshTitle": "Katalog aktualisieren",
+        "manageSourcesTitle": "Quellen verwalten",
+        "sourcesHeader": "Plugin-Quellen",
+        "addSource": "Quelle hinzufügen",
+        "addSourcePlaceholder": "https://example.com/plugins.json",
+        "add": "Hinzufügen",
+        "installedBadge": "Installiert",
+        "installsOff": "Deine Organisation hat das Installieren von Plugins ausgeschaltet.",
+        "byAuthor": "von {{author}} · v{{version}}",
+        "noCatalog": "Keine Plugins im Katalog.",
+        "noResults": "Keine Ergebnisse.",
+        "removing": "Wird entfernt…",
+        "uninstall": "Deinstallieren",
+        "installing": "Wird installiert…",
+        "install": "Installieren",
+        "updateBadge": "Update verfügbar",
+        "requiresVersion": "Erfordert v{{version}} oder neuer"
+      },
+      "install": {
+        "integrityFailed": "Das Plugin-Paket hat die Integritätsprüfung nicht bestanden. Installation blockiert.",
+        "alreadyInstalling": "Dieses Plugin wird bereits installiert. Sieh unter Einstellungen › Plugins nach.",
+        "failed": "Plugin konnte nicht installiert werden.",
+        "versionUnsupported": "Dieses Plugin erfordert App-Version {{version}} oder neuer."
+      },
+      "deepLinkInstall": {
+        "title": "Dieses Plugin installieren?",
+        "body": "Dieser Link installiert ein Plugin. Ein Plugin führt Code in Voltius mit den unten aufgeführten Berechtigungen aus.",
+        "summary": "{{name}} {{version}} von {{author}}",
+        "source": "Aus dem Katalog {{source}}.",
+        "action": "Installieren",
+        "failed": "Dieser Link nennt kein Plugin, das Voltius installieren kann"
+      },
+      "permissionModal": {
+        "installTitle": "{{name}} installieren?",
+        "installBody": "Dieses Plugin läuft mit den vollen Rechten der App. Es fordert diese Berechtigungen an:",
+        "updateTitle": "{{name}} aktualisieren?",
+        "updateBody": "Dieses Update fordert neue Berechtigungen an. Prüfe sie, bevor du fortfährst:",
+        "newPermissions": "Neue Berechtigungen",
+        "noPermissions": "Dieses Plugin fordert keine besonderen Berechtigungen an.",
+        "installConfirm": "Installieren",
+        "updateConfirm": "Aktualisieren",
+        "permissions": {
+          "readOnlyHeading": "Nur-Lese-Zugriff",
+          "readOnlyWarning": "Das Plugin kann das sehen, aber damit nichts ändern oder löschen.",
+          "dangerHeading": "Weitreichende Berechtigungen",
+          "dangerWarning": "Diese geben dem Plugin weitreichenden Zugriff. Erteile sie nur einem Plugin, dem du vertraust.",
+          "terminalRead": { "label": "Terminalausgabe lesen", "description": "Die sichtbare Ausgabe und den Scrollback deiner Terminalsitzungen lesen." },
+          "terminalStream": { "label": "Terminalausgabe live verfolgen", "description": "Laufend alles mitverfolgen, was in deinen Terminalsitzungen ausgegeben wird, sobald es passiert." },
+          "terminalWrite": { "label": "In deine Terminals tippen", "description": "Eingaben senden und Befehle in deinen Terminalsitzungen ausführen, als würdest du sie selbst tippen." },
+          "keychainRead": { "label": "Eigene gespeicherte Geheimnisse lesen", "description": "Geheimnisse lesen, die dieses Plugin zuvor im Schlüsselbund deines Geräts gespeichert hat." },
+          "keychainWrite": { "label": "Geheimnisse auf deinem Gerät speichern", "description": "Geheimnisse im Schlüsselbund des Betriebssystems deines Geräts speichern." },
+          "metricsRead": { "label": "Systemmetriken lesen", "description": "CPU-, Arbeitsspeicher-, Festplatten- und Netzwerkstatistiken deiner verbundenen Hosts lesen." },
+          "dockerRead": { "label": "Docker-Informationen lesen", "description": "Container, Images, Volumes, Netzwerke und Stacks auflisten und Container-Protokolle lesen. Protokolle können Passwörter oder Tokens enthalten." },
+          "processesRead": { "label": "Prozessinformationen lesen", "description": "Laufende Prozesse auf deinen verbundenen Hosts auflisten." },
+          "processesManage": { "label": "Prozesse verwalten", "description": "Laufende Prozesse auf deinen verbundenen Hosts auflisten und beenden." },
+          "dockerManage": { "label": "Docker verwalten", "description": "Container, Images, Volumes, Netzwerke und Stacks auflisten, starten, stoppen und löschen. Dabei können Daten dauerhaft zerstört werden." },
+          "portsForward": { "label": "Ports an diesen Computer weiterleiten", "description": "SSH-Tunnel von deinen verbundenen Hosts zu lokalen Ports auf diesem Computer öffnen und die resultierende Adresse im Browser oder in der Zwischenablage öffnen." },
+          "proxmoxRead": { "label": "Proxmox-Informationen lesen", "description": "LXC-Container und ihre Snapshots auflisten." },
+          "proxmoxManage": { "label": "Proxmox verwalten", "description": "LXC-Container auflisten und steuern, einschließlich Erstellen, Löschen und Zurücksetzen von Snapshots. Dabei können Daten dauerhaft zerstört werden." },
+          "sftpRead": { "label": "Dateien lesen", "description": "Dateien auf deinen gespeicherten SSH/FTP-Hosts und auf diesem Computer durchsuchen und lesen." },
+          "sftpWrite": { "label": "Dateien schreiben und verschieben", "description": "Dateien auf deinen gespeicherten SSH/FTP-Hosts und auf diesem Computer anlegen, umbenennen, überschreiben und löschen sowie Dateien zwischen ihnen kopieren. Dabei können Daten dauerhaft zerstört werden." },
+          "hostExec": { "label": "Beliebige Befehle auf deinen Hosts ausführen", "description": "Beliebige Befehle als du auf jedem geöffneten Host und auf diesem Computer ausführen und ihre Ausgabe lesen. Das ist voller Shell-Zugriff: Es kann Geheimnisse lesen, die Konfiguration ändern und Daten dauerhaft zerstören." },
+          "audit": { "label": "Audit-Ereignisse aufzeichnen", "description": "Einträge in dein Audit-Protokoll schreiben, die beschreiben, was es getan hat. Bei einem Host in einem Team-Tresor werden diese Einträge auch an den Server dieses Teams gesendet." },
+          "auditRead": { "label": "Das Aktivitätsprotokoll lesen", "description": "Das Aktivitätsprotokoll dieses Geräts lesen, einschließlich der erreichten Hosts, der berührten Dateien und dessen, was andere Plugins getan haben. Wird ein Team angegeben, liest es auch das serverseitige Protokoll dieses Teams, also die Aktivität aller Mitglieder." },
+          "mcpContribute": { "label": "Tools für externe KI-Agenten bereitstellen", "description": "Lässt dieses Plugin eigene Befehle zum Voltius-MCP-Server hinzufügen, sodass jeder verbundene externe KI-Agent sie ausführen kann, mit den Berechtigungen dieses Plugins." },
+          "vaultsRead": { "label": "Deine Tresore sehen", "description": "Die Namen deiner Tresore, einschließlich Team-Tresoren, und ihre Organisation sehen." },
+          "vaultsWrite": { "label": "Tresore anlegen und löschen", "description": "Deine Tresore anlegen, umbenennen und löschen. Das Löschen eines Tresors kann alles darin Abgelegte löschen." },
+          "foldersRead": { "label": "Deine Ordner sehen", "description": "Die Ordner sehen, in denen du Hosts, Schlüssel, Portweiterleitungen und Snippets organisierst." },
+          "foldersWrite": { "label": "Ordner anlegen und löschen", "description": "Ordner anlegen, umbenennen und löschen. Das Löschen eines Ordners kann alles darin Abgelegte löschen." },
+          "sessionsRead": { "label": "Deine Sitzungen sehen", "description": "Sehen, welche Terminalsitzungen offen sind und wann sie sich ändern." },
+          "sessionsWrite": { "label": "Sitzungen öffnen und schließen", "description": "Neue Terminalsitzungen öffnen und bestehende schließen." },
+          "connectionsRead": { "label": "Deine Verbindungen lesen", "description": "Deine gespeicherten Verbindungen und ihre Details lesen." },
+          "connectionsWrite": { "label": "Deine Verbindungen verwalten", "description": "Deine gespeicherten Verbindungen anlegen, bearbeiten und löschen." },
+          "keysRead": { "label": "Deine SSH-Schlüssel lesen", "description": "Deine gespeicherten SSH-Schlüssel auflisten und einen davon per SSH an die authorized_keys eines gespeicherten Hosts anhängen." },
+          "keysWrite": { "label": "Deine SSH-Schlüssel verwalten", "description": "SSH-Schlüssel in deinem Namen anlegen und löschen." },
+          "identitiesRead": { "label": "Deine Identitäten lesen", "description": "Deine gespeicherten Identitäten auflisten." },
+          "identitiesWrite": { "label": "Deine Identitäten verwalten", "description": "Identitäten in deinem Namen anlegen und löschen." },
+          "snippetsRead": { "label": "Deine Snippets lesen", "description": "Deine gespeicherten Snippets und die Befehle, die sie ausführen, auflisten." },
+          "snippetsWrite": { "label": "Deine Snippets verwalten", "description": "Deine gespeicherten Snippets anlegen, bearbeiten, verschieben und löschen." },
+          "snippetsRun": { "label": "Deine Snippets auf deinen Hosts ausführen", "description": "Ein gespeichertes Snippet auf einem Host ausführen und sich bei Bedarf mit ihm verbinden. Seine Befehle laufen mit deinem eigenen Zugriff, genau als hättest du sie selbst ausgeführt." },
+          "portForwardingRead": { "label": "Deine Portweiterleitungen lesen", "description": "Deine gespeicherten Portweiterleitungsregeln und die gerade offenen Tunnel auflisten." },
+          "portForwardingWrite": { "label": "Deine Portweiterleitungen verwalten", "description": "Deine gespeicherten Portweiterleitungsregeln anlegen, bearbeiten, verschieben und löschen." },
+          "knownHostsRead": { "label": "Deine bekannten Hosts lesen", "description": "Die SSH-Host-Schlüssel, denen du vertraust, mit ihren Fingerabdrücken auflisten." },
+          "knownHostsWrite": { "label": "Host-Schlüssel vertrauen und entfernen", "description": "Einen SSH-Host-Schlüssel autorisieren oder einen vertrauten löschen. Ein vertrauter Schlüssel bedeutet, dass Verbindungen zu diesem Host ohne Rückfrage akzeptiert werden." },
+          "historyRead": { "label": "Deinen Befehlsverlauf lesen", "description": "Die Befehle durchsuchen, die du in Terminals eingegeben hast. Sie können Passwörter oder Tokens enthalten, die du im Klartext eingegeben hast." },
+          "transfersRead": { "label": "Dateiübertragungen sehen", "description": "Die gerade laufenden Dateiübertragungen sehen, einschließlich Dateinamen, Fortschritt und Fehlern." },
+          "transfersWrite": { "label": "Übertragungen abbrechen und wiederholen", "description": "Eine laufende Dateiübertragung abbrechen oder eine fehlgeschlagene neu starten, auch Übertragungen, die du selbst gestartet hast." },
+          "healthRead": { "label": "Erreichbarkeit von Hosts sehen", "description": "Sehen, welche deiner gespeicherten Hosts zuletzt auf eine Erreichbarkeitsprüfung geantwortet haben und wie schnell." },
+          "vaultRead": { "label": "Deinen Tresor lesen", "description": "In deinem Tresor gespeicherte Daten lesen." },
+          "vaultWrite": { "label": "In deinen Tresor schreiben", "description": "Daten in deinem Tresor speichern und ändern." },
+          "syncRead": { "label": "Synchronisierte Daten lesen", "description": "Die eigenen, auf deinen Geräten synchronisierten Daten dieses Plugins lesen und den Status deiner eigenen Konfigurationssynchronisierung sehen." },
+          "syncWrite": { "label": "Synchronisierte Daten schreiben", "description": "Auf deinen Geräten synchronisierte Daten speichern und ändern." },
+          "panesRead": { "label": "Das Terminal-Layout lesen", "description": "Deine offenen Tabs und geteilten Bereiche sehen und welche Sitzung sich jeweils darin befindet." },
+          "panesWrite": { "label": "Terminalbereiche anordnen", "description": "Terminalbereiche teilen, verschieben, lösen und fokussieren. Sitzungen bleiben offen; nichts wird geschlossen." },
+          "teamRead": { "label": "Deine Teams lesen", "description": "Deine Teams sehen, wer zu ihnen gehört, ihre Rollen und welche Mitglieder den Team-Tresorschlüssel besitzen." },
+          "teamWrite": { "label": "Teammitglieder verwalten", "description": "Personen in deine Teams einladen, Mitglieder entfernen und ihre Rolle ändern." },
+          "sharingRead": { "label": "Geteilte Terminals lesen", "description": "Sehen, welche deiner Terminalsitzungen geteilt sind, wer zuschaut und wer die Steuerung hat." },
+          "sharingWrite": { "label": "Live-Terminals teilen", "description": "Eine Terminalsitzung live an Mitglieder deiner Teams übertragen, das Teilen beenden und die Steuerung an einen Teilnehmer abgeben, der darum gebeten hat." },
+          "settingsRead": { "label": "App-Einstellungen lesen", "description": "Jede Einstellung dieser App und ihren aktuellen Wert sehen." },
+          "settingsWrite": { "label": "App-Einstellungen ändern", "description": "Jede Einstellung dieser App ändern, auch solche, die eine Schutzfunktion ausschalten." },
+          "accountRead": { "label": "Dein Abo lesen", "description": "Deinen Tarif, den Status der Testphase, Plätze und den Abrechnungsstatus sehen." },
+          "pluginsManage": { "label": "Plugins verwalten", "description": "Plugins installieren, aktualisieren, entfernen, aktivieren und deaktivieren sowie Marktplatz-Quellen hinzufügen. Ein installiertes Plugin führt Code in Voltius mit den Berechtigungen aus, die es angibt." },
+          "importExportRead": { "label": "Deine Daten exportieren", "description": "Verbindungen, Identitäten, SSH-Schlüssel, Snippets und Portweiterleitungsregeln exportieren. Pakete mit Passwörtern oder privaten Schlüsseln lassen sich nur verschlüsselt exportieren." },
+          "importExportWrite": { "label": "Daten importieren", "description": "Verbindungen, Identitäten, SSH-Schlüssel, Snippets und Portweiterleitungsregeln in einen Tresor importieren. Vorhandene Einträge werden nie überschrieben." },
+          "storage": { "label": "Plugin-Daten speichern", "description": "Eigene Einstellungen und Daten dieses Plugins auf deinem Gerät speichern." },
+          "http": { "label": "Auf das Netzwerk zugreifen", "description": "Netzwerkanfragen an externe Dienste senden." },
+          "cryptoDerive": { "label": "Verschlüsselungsschlüssel ableiten", "description": "Einen Verschlüsselungsschlüssel aus einer von dir angegebenen Passphrase ableiten. Gewährt keinen Zugriff auf deine gespeicherten Geheimnisse." },
+          "fs": { "label": "Auf Dateien zugreifen", "description": "Dateien auf deinem Gerät lesen und schreiben." },
+          "ui": { "label": "Oberflächenelemente anzeigen", "description": "Eigene Bereiche und Bedienelemente zur App hinzufügen." },
+          "notifications": { "label": "Benachrichtigungen anzeigen", "description": "Dir Benachrichtigungen und Hinweise anzeigen." },
+          "settingsPage": { "label": "Eine Einstellungsseite hinzufügen", "description": "Eine eigene Seite zu den Einstellungen hinzufügen." },
+          "rightPanel": { "label": "Eine Seitenleiste hinzufügen", "description": "Eine Leiste im seitlichen Sitzungsbereich hinzufügen." },
+          "globalPanel": { "label": "Eine app-weite Leiste hinzufügen", "description": "Eine Leiste hinzufügen, die in der gesamten App verfügbar ist." },
+          "themes": { "label": "Farbdesigns hinzufügen", "description": "Eigene Farbdesigns hinzufügen, die du in der App auswählen kannst." },
+          "omniCommands": { "label": "Aktionen zur Befehlspalette hinzufügen", "description": "Eigene Aktionen zur Befehlspalette hinzufügen." },
+          "uiContributions": { "label": "Oberflächenelemente hinzufügen", "description": "Eigene Elemente zur Oberfläche der App hinzufügen." }
+        }
+      }
+    },
+    "devices": {
+      "fileAccess": {
+        "title": "Dateizugriff",
+        "enable": { "title": "Meinen Geräten erlauben, Dateien auf diesem Computer zu öffnen", "desc": "Deine anderen Voltius-Geräte können die Ordner unten per SFTP durchsuchen. Standardmäßig aus." },
+        "folders": "Freigegebene Ordner",
+        "addFolder": "Ordner hinzufügen",
+        "noFolders": "Füge einen Ordner hinzu, um ihn für deine Geräte freizugeben.",
+        "removeFolder": "Freigabe von {{folder}} beenden",
+        "readOnly": { "title": "Nur lesen", "desc": "Geräte können Dateien von hier kopieren, aber nicht ändern oder löschen." }
+      },
+      "allowed": {
+        "title": "Erlaubte Geräte",
+        "asksEachTime": "Fragt jedes Mal",
+        "alwaysAllowed": "Immer erlaubt",
+        "connectedNow": "jetzt verbunden",
+        "disconnect": "Trennen",
+        "revoke": "Widerrufen",
+        "needsKey": "Einmal verbinden, um zu erlauben",
+        "alwaysLabel": "{{name}} immer erlauben",
+        "empty": "Noch keine anderen Geräte."
+      }
+    },
+    "sftp": {
+      "downloads": {
+        "title": "Downloads",
+        "folderLabel": "Download-Ordner",
+        "notSet": "Nicht festgelegt, wird beim ersten Download gewählt",
+        "changeFolder": "Ordner ändern"
+      },
+      "transfers": {
+        "title": "Übertragungen",
+        "parallel": "Gleichzeitige Übertragungen",
+        "tarAcceleration": {
+          "title": "Tar-Beschleunigung",
+          "desc": "Verzeichnisse vor der Übertragung in ein einzelnes tar.gz packen, deutlich schneller bei vielen kleinen Dateien. Erfordert <code>tar</code> auf beiden Seiten."
+        }
+      },
+      "filePanel": {
+        "showHidden": {
+          "title": "Versteckte Dateien anzeigen"
+        },
+        "title": "Dateibereich",
+        "autoRefresh": {
+          "title": "Automatisch aktualisieren",
+          "desc": "Lädt Verzeichnisinhalte unauffällig im Hintergrund neu"
+        },
+        "refreshInterval": {
+          "title": "Aktualisierungsintervall",
+          "desc": "Mindestens 0,5 s",
+          "unit": "s"
+        }
+      },
+      "editor": {
+        "maxBytes": {
+          "title": "Maximale Größe bearbeitbarer Dateien"
+        },
+        "title": "Editor",
+        "autoSave": {
+          "title": "Automatisch speichern",
+          "desc": "Dateiänderungen beim Tippen automatisch speichern"
+        }
+      }
+    },
+    "portForwarding": {
+      "automationTitle": "Automatisierung",
+      "autoForward": {
+        "title": "Automatische Portweiterleitung",
+        "desc": "Erkannte lauschende Ports werden während SSH-Sitzungen automatisch weitergeleitet"
+      },
+      "notifications": {
+        "title": "Benachrichtigungen zur Weiterleitung",
+        "desc": "Bei jeder automatischen Portweiterleitung eine Benachrichtigung anzeigen"
+      }
+    },
+    "hosts": {
+      "connectivityTitle": "Konnektivität",
+      "reachability": {
+        "title": "Erreichbarkeitsprüfung",
+        "desc": "Prüft den SSH-Port und zeigt auf jeder Host-Karte einen Statuspunkt und die Latenz. Lässt sich pro Host in dessen Einstellungen deaktivieren."
+      },
+      "pollInterval": {
+        "title": "Abfrageintervall",
+        "desc": "Takt der Hintergrundprüfung auf der Host-Seite."
+      },
+      "ms": "ms",
+      "activeInterval": {
+        "title": "Intervall bei aktiver Sitzung",
+        "desc": "Schnellerer Takt für die Latenzanzeige in der Statusleiste des Terminals."
+      },
+      "keepalive": {
+        "title": "Keepalive",
+        "desc": "Wie schnell eine Sitzung als verloren gilt, wenn der Server nicht mehr antwortet. {{detail}}. Lässt sich pro Host überschreiben."
+      },
+      "keepalivePresets": {
+        "fast": {
+          "label": "Schnell",
+          "detail": "Erkennt eine abgebrochene Verbindung in ca. 4 s"
+        },
+        "balanced": {
+          "label": "Ausgewogen",
+          "detail": "ca. 9 s; übersteht kurze Netzwerkaussetzer"
+        },
+        "tolerant": {
+          "label": "Tolerant",
+          "detail": "ca. 20 s; für instabile Netzwerke"
+        },
+        "off": {
+          "label": "Aus",
+          "detail": "Keine Keepalive-Abfragen"
+        }
+      },
+      "proxy": {
+        "title": "Proxy",
+        "desc": "SSH, SFTP und Erreichbarkeitsprüfungen über einen Proxy leiten. Hosts können das überschreiben.",
+        "modes": {
+          "none": "Kein Proxy",
+          "system": "System",
+          "socks5": "SOCKS5",
+          "http": "HTTP",
+          "https": "HTTPS"
+        },
+        "detected": "Erkannt: {{kind}} {{host}}:{{port}}",
+        "detectedNone": "Erkannt: keiner (direkte Verbindung)",
+        "passwordSaveFailed": "Das Proxy-Passwort konnte nicht gespeichert werden: {{error}}"
+      },
+      "persistentSessions": {
+        "title": "Dauerhafte Sitzungen",
+        "desc": "Hält deine Shell und laufende Prozesse über Verbindungsabbrüche hinweg am Leben, indem die entfernte Shell in tmux läuft (ersatzweise screen). Erfordert tmux oder screen auf dem Host. Lässt sich pro Host unter „Erweitert“ in den Einstellungen der Verbindung überschreiben. Hat der Host kein tmux, kann Voltius in den Einstellungen des Hosts ein eigenes installieren (ohne Root-Rechte)."
+      },
+      "tmuxAutoUpdate": {
+        "title": "tmux von Voltius automatisch aktualisieren",
+        "desc": "Auf Hosts, auf denen Voltius tmux installiert hat, beim Verbinden neue Versionen installieren. Laufende Sitzungen behalten ihre Version, bis sie enden. Jeder Download wird mit der Prüfsumme abgeglichen, die mit dieser Voltius-Version ausgeliefert wird. Ausschalten, um nur über die Einstellungen des Hosts zu aktualisieren."
+      },
+      "voltiusTmux": {
+        "title": "Von Voltius installiertes tmux",
+        "desc": "tmux {{active}} · ~/.voltius/bin",
+        "available": "{{pin}} verfügbar",
+        "stillUsed_one": "{{old}} wird noch von {{count}} Sitzung verwendet und entfernt, sobald sie endet",
+        "stillUsed_other": "{{old}} wird noch von {{count}} Sitzungen verwendet und entfernt, sobald sie enden",
+        "updateNow": "Jetzt aktualisieren",
+        "installing": "Wird installiert…"
+      },
+      "detachedTtl": {
+        "title": "Inaktive getrennte Sitzungen schließen",
+        "desc": "Eine dauerhafte Sitzung auf dem Host schließen, sobald für die gewählte Zeit kein Gerät mehr mit ihr verbunden war, aber nur, wenn darin nichts läuft. Funktioniert auf Linux-Hosts mit tmux 3.2 oder neuer; screen und ältere tmux-Versionen behalten Sitzungen wie bisher. Eine Änderung gilt für eine Sitzung, sobald sie das nächste Mal verbunden wird.",
+        "durationTitle": "Schließen nach",
+        "hours_one": "{{count}} Stunde",
+        "hours_other": "{{count}} Stunden",
+        "days_one": "{{count}} Tag",
+        "days_other": "{{count}} Tage"
+      },
+      "terminalTitle": "Terminal",
+      "shellIntegration": {
+        "title": "Shell-Integration",
+        "desc": "Klinkt sich in die entfernte oder lokale Shell ein, damit sie ihr Arbeitsverzeichnis meldet (OSC 7), für Dateibereiche, die dem aktuellen Verzeichnis folgen. Sehen Begrüßungsbanner oder Prompt eines Hosts falsch aus, deaktiviere sie dort. Lässt sich pro Host unter „Erweitert“ in den Einstellungen der Verbindung überschreiben."
+      },
+      "teamPresenceTitle": "Team-Präsenz",
+      "teamPresence": {
+        "title": "Teilen, welche Hosts aus Team-Tresoren du nutzt",
+        "desc": "Wenn aktiv, erscheint dein Avatar auf einer Host-Karte, solange du ein Terminal zu diesem Host offen hast. Nur Teammitglieder mit Zugriff auf den Host sehen ihn."
+      },
+      "sshConfig": {
+        "switch": {
+          "title": "Laufend aus ~/.ssh/config synchronisieren",
+          "desc": "Hosts aus deiner Konfiguration werden in Voltius angelegt und auf allen deinen Computern aktuell gehalten. Nützlich, wenn ein Tool die Konfiguration schreibt (gcloud, MDM…)."
+        },
+        "vault": {
+          "title": "Tresor",
+          "desc": "Wo neue verwaltete Hosts angelegt werden. Nur persönliche Tresore.",
+          "personal": "Persönlich"
+        },
+        "status": {
+          "title": "Status",
+          "line": "Zuletzt gelesen {{when}} · {{managed}} verwaltet · {{skipped}} nicht synchronisiert",
+          "never": "Noch nicht gelesen",
+          "view": "Hosts anzeigen…",
+          "syncNow": "Jetzt synchronisieren"
+        },
+        "off": {
+          "title": "Laufende Synchronisierung ausschalten?",
+          "message_one": "Der verwaltete Host bleibt in Voltius und wird zu einem normalen Host: Er folgt ~/.ssh/config auf keinem deiner Computer mehr.",
+          "message_other": "Die {{count}} verwalteten Hosts bleiben in Voltius und werden zu normalen Hosts: Sie folgen ~/.ssh/config auf keinem deiner Computer mehr.",
+          "confirm": "Ausschalten"
+        },
+        "dialog": {
+          "activateTitle": "Laufende Synchronisierung einschalten",
+          "reviewTitle": "Hosts aus ~/.ssh/config",
+          "intro": "Verknüpfte Hosts behalten ihren Namen, Ordner und ihre Einstellungen. Nur was die Datei festlegt (Host, Port und, falls vorhanden, Benutzer, Schlüssel oder Jump-Hosts), folgt ihr, auf allen deinen Computern.",
+          "turnOn": "Einschalten",
+          "cancel": "Abbrechen",
+          "close": "Schließen",
+          "linkAgain": "Erneut verknüpfen",
+          "recreate": "Neu anlegen",
+          "counts": "{{create}} anzulegen · {{link}} zu verknüpfen · {{skipped}} nicht synchronisiert · Tresor {{vault}}"
+        },
+        "row": {
+          "create": "Wird angelegt",
+          "link": {
+            "legacy": "Wird mit „{{name}}“ verknüpft · frühere Synchronisierung",
+            "detached": "Wird mit „{{name}}“ verknüpft · früher gelöst",
+            "name": "Wird mit „{{name}}“ verknüpft · gleicher Name und gleiche Adresse",
+            "address": "Wird mit „{{name}}“ verknüpft · gleiche Adresse"
+          },
+          "ambiguous": "Mehrdeutig ({{names}} passen) · ein neuer Host wird angelegt",
+          "managed": "Verwaltet · „{{name}}“",
+          "detached": "Gelöst · „{{name}}“ folgt der Datei nicht mehr",
+          "deleted": "Gelöscht · wird von der Synchronisierung nicht neu angelegt",
+          "ignored": "Ignoriert · wird nicht synchronisiert",
+          "identityReplaced": "Die Identität „{{name}}“ wird durch den Schlüssel aus der Datei ersetzt",
+          "skipped": {
+            "pattern": "Nicht synchronisiert · Muster, kein Host",
+            "match": "Nicht synchronisiert · Match-Block",
+            "include": "Nicht synchronisiert · Include konnte nicht gelesen werden",
+            "includeOutside": "Nicht synchronisiert · Include außerhalb von ~/.ssh",
+            "proxyCommand": "Nicht synchronisiert · ProxyCommand wird nicht unterstützt",
+            "key": "Schlüssel nicht lesbar · Host ohne Schlüssel angelegt",
+            "keyNotCopied": "Schlüssel nicht kopiert · Host ohne Schlüssel angelegt",
+            "pending": "Wartet · der Host ist von deinem anderen Gerät noch nicht angekommen"
+          }
+        },
+        "keys": {
+          "title": "Schlüssel",
+          "switch": "Private Schlüssel in den Tresor kopieren",
+          "warning": "Kopierte Schlüssel landen in {{vault}} und werden (verschlüsselt) auf alle deine Geräte synchronisiert, auch auf dein Handy.",
+          "settingDesc": "Aus: Hosts verwenden einen Schlüssel, der schon im Tresor liegt (gleicher öffentlicher Schlüssel oder Name), oder keinen. Kopierte Schlüssel werden auf alle deine Geräte synchronisiert.",
+          "copy": "Wird kopiert",
+          "notCopied": "Nicht kopiert",
+          "exists": "Bereits im Tresor",
+          "unreadable": "Nicht lesbar"
+        },
+        "here": {
+          "title": "Dieser Computer",
+          "desc": "Die Synchronisierung ist für dein Konto aktiv, aber die ~/.ssh/config dieses Computers wurde noch nicht geprüft. Hier wird nichts gelesen oder kopiert, bis du sie prüfst.",
+          "action": "Prüfen…"
+        }
+      }
+    },
+    "toggleDefs": {
+      "commandHistory": {
+        "label": "Befehlsverlauf"
+      },
+      "cursorBlink": {
+        "label": "Blinkender Cursor"
+      },
+      "scrollMinimap": {
+        "label": "Scroll-Minimap"
+      },
+      "selectToCopy": {
+        "label": "Auswählen zum Kopieren"
+      },
+      "dragSelectsText": {
+        "label": "Ziehen wählt Text aus"
+      },
+      "groupTabsByHost": {
+        "label": "Tabs nach Host gruppieren"
+      },
+      "ignoreBracketedPaste": {
+        "label": "Einfaches Einfügen (ohne Bracketed Paste)"
+      },
+      "pasteImageAsPath": {
+        "label": "Bilder als Dateipfad einfügen"
+      },
+      "volumeDownCtrl": {
+        "label": "Leiser-Taste als Strg verwenden"
+      },
+      "keywordHighlight": {
+        "label": "Stichwort-Hervorhebung"
+      },
+      "autoForward": {
+        "label": "Automatische Portweiterleitung"
+      },
+      "forwardingNotifications": {
+        "label": "Benachrichtigungen zur Portweiterleitung"
+      },
+      "sftpTar": {
+        "label": "SFTP-Tar-Beschleunigung"
+      },
+      "sftpAutoRefresh": {
+        "label": "SFTP automatisch aktualisieren"
+      },
+      "reachability": {
+        "label": "Erreichbarkeitsprüfung"
+      },
+      "teamPresence": {
+        "label": "Team-Präsenz"
+      },
+      "shellIntegration": {
+        "label": "Shell-Integration"
+      },
+      "persistentSessions": {
+        "label": "Dauerhafte Sitzungen"
+      },
+      "tmuxAutoUpdate": {
+        "label": "tmux von Voltius automatisch aktualisieren"
+      },
+      "detachedSessionTtl": {
+        "label": "Inaktive getrennte Sitzungen schließen"
+      },
+      "restoreWorkspace": {
+        "label": "Arbeitsbereich beim Start wiederherstellen"
+      },
+      "crossDeviceSessions": {
+        "label": "Geräteübergreifende Sitzungen"
+      },
+      "changelogPopup": {
+        "label": "Neuigkeiten nach Updates anzeigen"
+      },
+      "pluginInstallReview": {
+        "label": "Berechtigungen vor der Plugin-Installation prüfen"
+      },
+      "mcpServer": {
+        "label": "MCP-Server"
+      }
+    },
+    "shortcuts": {
+      "searchPlaceholder": "Tastenkürzel suchen…",
+      "clearSearch": "Suche löschen",
+      "resetAll": "Alle zurücksetzen",
+      "resetAllTitle": "Alle Tastenkürzel auf Standard zurücksetzen",
+      "statusRecording": "Drücke eine Tastenkombination… (Esc zum Abbrechen)",
+      "statusIdle": "Klicke auf ein Tastenkürzel, um es neu zu belegen.",
+      "result_one": "{{count}} Ergebnis",
+      "result_other": "{{count}} Ergebnisse",
+      "noMatch": "Keine Tastenkürzel passen zu „{{query}}“",
+      "bindingRecordingTitle": "Drücke eine Tastenkombination oder Esc zum Abbrechen",
+      "bindingIdleTitle": "Klicken zum Neubelegen",
+      "pressKey": "Taste drücken…",
+      "conflict": "Konflikt",
+      "aliasTitle": "Festes Tastenkürzel, immer aktiv",
+      "group": {
+        "global": "Global",
+        "tabs": "Tabs",
+        "navigation": "Navigation",
+        "editing": "Bearbeiten",
+        "other": "Sonstiges"
+      },
+      "items": {
+        "omni": {
+          "label": "Omni-Suche",
+          "desc": "Von einer Stelle aus auf alles zugreifen"
+        },
+        "shortcuts": {
+          "label": "Tastenkürzel",
+          "desc": "Einstellungen für Tastenkürzel öffnen"
+        },
+        "themes": {
+          "label": "Einstellungen",
+          "desc": "Einstellungen öffnen"
+        },
+        "newTab": {
+          "label": "Neuer Tab",
+          "desc": "Zur Host-Ansicht wechseln"
+        },
+        "duplicateSession": {
+          "label": "Sitzung duplizieren",
+          "desc": "Ein zweites Terminal auf demselben Host öffnen"
+        },
+        "duplicateSessionSplit": {
+          "label": "In geteilten Bereich duplizieren",
+          "desc": "Ein zweites Terminal neben dem aktuellen öffnen"
+        },
+        "closeTab": {
+          "label": "Tab schließen",
+          "desc": "Aktive Sitzung schließen"
+        },
+        "nextTab": {
+          "label": "Nächster Tab",
+          "desc": "Zum nächsten Tab wechseln"
+        },
+        "prevTab": {
+          "label": "Vorheriger Tab",
+          "desc": "Zum vorherigen Tab wechseln"
+        },
+        "sidebar": {
+          "label": "Seitenleiste umschalten",
+          "desc": "Seitenleiste ein-/ausblenden"
+        },
+        "delete": {
+          "label": "Auswahl löschen",
+          "desc": "Ausgewählte Elemente löschen"
+        },
+        "rename": {
+          "label": "Auswahl umbenennen",
+          "desc": "Das ausgewählte Element direkt umbenennen"
+        },
+        "copy": { "label": "Kopieren", "desc": "Die ausgewählten Elemente in die Zwischenablage kopieren" },
+        "cut": { "label": "Ausschneiden", "desc": "Die ausgewählten Elemente in die Zwischenablage ausschneiden" },
+        "paste": { "label": "Einfügen", "desc": "Elemente aus der Zwischenablage in den aktuellen Ordner einfügen" },
+        "undo": {
+          "label": "Rückgängig",
+          "desc": "Letzte Aktion rückgängig machen"
+        },
+        "redo": {
+          "label": "Wiederholen",
+          "desc": "Zuletzt rückgängig gemachte Aktion wiederholen"
+        },
+        "filter": {
+          "label": "Filter fokussieren",
+          "desc": "Den Suchfilter fokussieren"
+        },
+        "terminalSearch": {
+          "label": "Im Terminal suchen",
+          "desc": "Den Scrollback des Terminals durchsuchen"
+        },
+        "terminalClear": {
+          "label": "Terminal leeren",
+          "desc": "Ausgabe und Scrollback leeren, ohne das laufende Programm zu beenden"
+        },
+        "terminalSelectAll": {
+          "label": "Alles im Terminal auswählen",
+          "desc": "Die gesamte Terminalausgabe zum Kopieren auswählen"
+        },
+        "history": {
+          "label": "Verlaufsbereich",
+          "desc": "Befehlsverlauf in der rechten Seitenleiste öffnen"
+        },
+        "snippets": {
+          "label": "Snippet-Bereich",
+          "desc": "Snippets in der rechten Seitenleiste öffnen"
+        },
+        "panelThemes": {
+          "label": "Design-Bereich",
+          "desc": "Designs in der rechten Seitenleiste öffnen"
+        },
+        "panelNotes": {
+          "label": "Notizbereich",
+          "desc": "Host-Notizen in der rechten Seitenleiste öffnen"
+        }
+      }
+    },
+    "search": {
+      "placeholder": "Einstellungen durchsuchen",
+      "clear": "Suche löschen",
+      "changed": "Geändert",
+      "changedTitle": "Vom Standard abweichend",
+      "results_one": "{{count}} Ergebnis",
+      "results_other": "{{count}} Ergebnisse",
+      "changedOnly": "Nur geänderte",
+      "open": "Öffnen",
+      "openSection": "{{section}} öffnen",
+      "undo": "Rückgängig",
+      "resetAll": "Alle zurücksetzen",
+      "resetAllConfirm_one": "{{count}} Einstellung zurücksetzen? Vom Team verwaltete, Sicherheits- und Synchronisierungseinstellungen bleiben erhalten.",
+      "resetAllConfirm_other": "{{count}} Einstellungen zurücksetzen? Vom Team verwaltete, Sicherheits- und Synchronisierungseinstellungen bleiben erhalten.",
+      "cancel": "Abbrechen",
+      "emptyChanged": "Alle Einstellungen stehen auf Standard.",
+      "emptyQuery": "Keine Einstellung passt zu „{{query}}“.",
+      "emptyQueryChanged": "Keine geänderte Einstellung passt zu „{{query}}“.",
+      "changedSub_one": "{{count}} Einstellung weicht vom Standard ab",
+      "changedSub_other": "{{count}} Einstellungen weichen vom Standard ab"
+    }
+  }
+}

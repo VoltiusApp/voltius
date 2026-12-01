@@ -1,0 +1,19 @@
+<resources>
+    <string name="tunnel_channel_name">Verbindungen im Hintergrund</string>
+    <string name="tunnel_notification_text">Tippen, um die Portweiterleitungen zu verwalten</string>
+    <plurals name="tunnel_notification_title">
+        <item quantity="one">%d Port weitergeleitet</item>
+        <item quantity="other">%d Ports weitergeleitet</item>
+    </plurals>
+    <string name="session_notification_text">Tippen, um zu Voltius zurückzukehren</string>
+    <plurals name="session_notification_title">
+        <item quantity="one">%d SSH-Sitzung verbunden</item>
+        <item quantity="other">%d SSH-Sitzungen verbunden</item>
+    </plurals>
+    <string name="shortcut_host_removed">Dieser Host wurde gelöscht</string>
+    <string name="tunnel_action_stop">Tunnel beenden</string>
+    <plurals name="tunnel_notification_more">
+        <item quantity="one">+%d weiterer</item>
+        <item quantity="other">+%d weitere</item>
+    </plurals>
+</resources>

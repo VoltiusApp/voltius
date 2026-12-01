@@ -1,7 +1,7 @@
 {
   "id": "plugin-docker",
   "name": "Containers",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "minAppVersion": "0.90.0",
   "description": "Manage Docker or Podman containers, images, volumes, and networks for local and SSH sessions.",
   "icon": "lucide:container",

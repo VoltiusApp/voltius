@@ -1,0 +1,205 @@
+{
+  "importExport": {
+    "modal": {
+      "title": "Import / Export",
+      "sectionUserData": "Benutzerdaten",
+      "tabExport": "Exportieren",
+      "tabImport": "Importieren"
+    },
+    "include": "Einbeziehen",
+    "copied": "Kopiert!",
+    "downloadExt": ".{{ext}} herunterladen",
+    "passwordPlaceholder": "Passwort",
+    "export": {
+      "format": "Format",
+      "formatCsvDescription": "Nur Verbindungen, gut für Tabellenkalkulationen",
+      "formatJsonDescription": "Alle Daten einschließlich Schlüsselinhalt",
+      "encryptBackup": "Backup verschlüsseln",
+      "plaintextSecretsWarning": "Dieser Export enthält Passwörter, Schlüssel oder Host-Notizen im Klartext. Lass die Verschlüsselung an, außer du brauchst bewusst eine unverschlüsselte Datei.",
+      "snippetRefMissing": "„{{name}}“ führt ein anderes Snippet aus ({{target}}), das nicht Teil dieses Exports ist. Nimm es in die Auswahl auf oder entferne diesen Schritt.",
+      "exportFailed": "Export fehlgeschlagen: {{error}}",
+      "confirmPasswordPlaceholder": "Passwort bestätigen",
+      "passwordsDontMatch": "Passwörter stimmen nicht überein",
+      "building": "Wird erstellt…",
+      "nothingToExport": "Nichts zu exportieren",
+      "downloadEncrypted": "Verschlüsselt herunterladen",
+      "hidePreview": "Vorschau ausblenden",
+      "showPreview": "Vorschau anzeigen",
+      "selectedItem_one": "{{count}} ausgewähltes Element",
+      "selectedItem_other": "{{count}} ausgewählte Elemente",
+      "autoInclude": {
+        "connections_one": "{{count}} Verbindung",
+        "connections_other": "{{count}} Verbindungen",
+        "snippets_one": "{{count}} Snippet",
+        "snippets_other": "{{count}} Snippets"
+      },
+      "autoIncludeHint": "Ebenfalls enthalten: werden von den exportierten Elementen verwendet, damit sie nach dem Import weiter funktionieren",
+      "relatedCredentials": "Verknüpfte Zugangsdaten einbeziehen",
+      "relatedCredentialsHint": "Die Identitäten und SSH-Schlüssel, die diese Verbindungen verwenden. Lass es aus, um nur die Verbindungseinstellungen zu exportieren; beim Import werden sie mit einer passenden Identität oder einem passenden Schlüssel im Tresor neu verknüpft.",
+      "checkboxLabel": {
+        "connections_one": "Verbindung ({{count}})",
+        "connections_other": "Verbindungen ({{count}})",
+        "identities_one": "Identität ({{count}})",
+        "identities_other": "Identitäten ({{count}})",
+        "keys_one": "SSH-Schlüssel ({{count}})",
+        "keys_other": "SSH-Schlüssel ({{count}})",
+        "snippets": "Snippets ({{count}})",
+        "portForwarding": "Portweiterleitung ({{count}})"
+      }
+    },
+    "import": {
+      "importFrom": "Importieren aus",
+      "importInto": "Importieren in",
+      "autoExtractTitle": "Automatisch aus {{label}} auslesen",
+      "autoExtractDescription": "Liest deine lokalen {{label}}-Daten, ohne manuellen Export",
+      "extracting": "Wird ausgelesen…",
+      "extractFrom": "Aus {{label}} auslesen",
+      "chooseConfigFolder": "Oder einen {{label}}-Config-Ordner wählen…",
+      "orImportFromFile": "oder aus Datei importieren",
+      "openFileLabel": "{{sub}}-Datei öffnen…",
+      "encryptedBackupTitle": "Verschlüsseltes Backup: Gib dein Passwort zum Entsperren ein",
+      "unlock": "Entsperren",
+      "configPassphraseTitle": "Diese SecureCRT-Konfiguration hat eine Config-Passphrase. Gib sie ein, um gespeicherte Passwörter zu importieren",
+      "skipPasswords": "Ohne gespeicherte Passwörter importieren",
+      "reviewItems_one": "{{count}} Element prüfen",
+      "reviewItems_other": "{{count}} Elemente prüfen",
+      "back": "Zurück",
+      "reviewImportTitle": "Import prüfen",
+      "reIncludeDuplicates": "Duplikate wieder einbeziehen",
+      "skipAllDuplicates": "Alle Duplikate überspringen",
+      "filterItemsPlaceholder": "Elemente filtern…",
+      "groupConnections": "Verbindungen",
+      "groupKeys": "SSH-Schlüssel",
+      "groupIdentities": "Identitäten",
+      "groupLinkedCredentials": "Verknüpfte Zugangsdaten",
+      "linkedTo": "Verknüpft mit „{{name}}“ in diesem Tresor",
+      "linkedNotFound": "Nicht in diesem Tresor, nach dem Import zuweisen",
+      "groupPortForwarding": "Portweiterleitung",
+      "selectAll": "Alle auswählen",
+      "deselectAll": "Alle abwählen",
+      "advanced": "Erweitert",
+      "tagLabel": "Tag:",
+      "tagPlaceholder": "optional",
+      "importing": "Wird importiert…",
+      "importButton_one": "{{count}} Element importieren",
+      "importButton_other": "{{count}} Elemente importieren",
+      "importButtonMultiVault_one": "{{count}} Element × {{vaultCount}} Tresore importieren",
+      "importButtonMultiVault_other": "{{count}} Elemente × {{vaultCount}} Tresore importieren",
+      "nothingSelected": "Nichts ausgewählt",
+      "unnamedKey": "Unbenannter Schlüssel",
+      "sshKeyFallback": "SSH-Schlüssel",
+      "actionSkip": "Überspringen",
+      "actionInclude": "Importieren",
+      "actionOverwrite": "Überschreiben",
+      "resultImportedSuccess_one": "{{count}} Element{{vaultNote}} erfolgreich importiert.",
+      "resultImportedSuccess_other": "{{count}} Elemente{{vaultNote}} erfolgreich importiert.",
+      "resultVaultNote": " in {{count}} Tresoren",
+      "resultError": "Fehler: {{error}}",
+      "resultImportedWithErrors_one": "{{count}} Element{{vaultNote}} importiert, {{errors}} fehlgeschlagen.",
+      "resultImportedWithErrors_other": "{{count}} Elemente{{vaultNote}} importiert, {{errors}} fehlgeschlagen.",
+      "groupNotImported": "Nicht importiert",
+      "viaJump": "über {{hosts}}",
+      "teamKeysWarning": "Diese privaten Schlüssel werden mit allen Mitgliedern von {{team}} geteilt.",
+      "notice": {
+        "pattern": "Muster: wird auf passende Hosts angewendet, nicht einzeln importiert",
+        "match": "Match-Block: nicht unterstützt, ignoriert",
+        "include": "Include konnte nicht gelesen werden",
+        "includeOutside": "Include außerhalb von ~/.ssh: nicht gelesen",
+        "key": "IdentityFile-Pfad enthält Tokens, die nicht aufgelöst werden können",
+        "proxyCommand": "ProxyCommand wird noch nicht unterstützt"
+      }
+    },
+    "fileInput": {
+      "openFileDefault": "Datei öffnen…",
+      "pasteFromClipboard": "Aus Zwischenablage einfügen",
+      "clear": "Leeren",
+      "dropToLoad": "Zum Laden ablegen"
+    },
+    "userData": {
+      "import": {
+        "openFileLabel": "Datei öffnen…",
+        "placeholder": "Füge hier ein Voltius-Einstellungs-JSON ein oder lege eine Datei ab…\n\n{ \"type\": \"voltius-user-data\", \"version\": 2, \"sections\": { ... } }",
+        "foundSections_one": "{{count}} Einstellungsbereich gefunden",
+        "foundSections_other": "{{count}} Einstellungsbereiche gefunden",
+        "applying": "Wird übernommen…",
+        "applyButton_one": "{{count}} Bereich übernehmen",
+        "applyButton_other": "{{count}} Bereiche übernehmen",
+        "applyDefault": "Übernehmen",
+        "resultApplied_one": "{{count}} Einstellung übernommen: {{list}}.",
+        "resultApplied_other": "{{count}} Einstellungen übernommen: {{list}}.",
+        "resultError": "Fehler: {{error}}",
+        "themesReplaceWarning": "Ersetzt die eigenen Designs dieses Geräts."
+      },
+      "handlers": {
+        "themes": { "label": "Designs" },
+        "uiPreferences": { "label": "Oberflächeneinstellungen" },
+        "shortcuts": { "label": "Tastenkürzel" },
+        "appSettings": { "label": "App-Einstellungen" },
+        "recentPeople": { "label": "Letzte Personen" },
+        "vaults": { "label": "Tresore" }
+      },
+      "describe": {
+        "themes_one": "{{count}} eigenes Design",
+        "themes_other": "{{count}} eigene Designs",
+        "uiPreferences": "Skalierung {{scale}}× · Layout {{layout}}",
+        "shortcutsOverrides_one": "{{count}} Anpassung",
+        "shortcutsOverrides_other": "{{count}} Anpassungen",
+        "shortcutsDefaults": "Standardwerte",
+        "appSettingsShell": "Shell: {{shell}}",
+        "appSettingsDefault": "Standardeinstellungen",
+        "recentPeople_one": "{{count}} letzte Person",
+        "recentPeople_other": "{{count}} letzte Personen",
+        "vaults_one": "{{count}} Tresor",
+        "vaults_other": "{{count}} Tresore"
+      }
+    },
+    "importers": {
+      "voltius": {
+        "sub": "JSON",
+        "placeholder": "Füge hier Voltius-JSON ein oder lege eine .json-Datei ab…\n\n{ \"version\": 1, \"connections\": [...] }"
+      },
+      "csv": {
+        "sub": "Tabelle",
+        "placeholder": "Füge hier CSV ein oder lege eine Datei ab…\n\nname,host,port,username,auth_type,tags"
+      },
+      "openssh": {
+        "sub": "~/.ssh/config",
+        "hint": "Liest ~/.ssh/config, die darin per Include eingebundenen Dateien und die per IdentityFile genannten Schlüssel. Du kannst auch eine Config einfügen oder eine Datei öffnen.",
+        "hintMobile": "Füge deine ~/.ssh/config ein oder öffne die Datei. Schlüssel werden über den Dateinamen mit den Schlüsseln abgeglichen, die schon im Tresor liegen.",
+        "placeholder": "Host my-server\n  HostName 10.0.0.5\n  User alex\n  IdentityFile ~/.ssh/id_ed25519",
+        "notFound": "Auf diesem Computer wurde keine ~/.ssh/config gefunden.",
+        "unreadable": "~/.ssh/config konnte nicht gelesen werden ({{reason}})."
+      },
+      "mobaxterm": {
+        "sub": "Lokale Installation · automatisch entschlüsseln",
+        "hint": "MobaXterm muss installiert sein (nur Windows).",
+        "placeholder": "Lege MobaXterm.ini hier ab oder füge ihren Inhalt ein…"
+      },
+      "termius": {
+        "sub": "Lokale Installation · automatisch auslesen",
+        "hint": "Termius muss installiert und angemeldet sein.",
+        "placeholder": "Verwende für Termius das automatische Auslesen. Eingefügte ältere Termius-Dumps werden für einen originalgetreuen Import nicht unterstützt."
+      },
+      "zoc": {
+        "sub": "Host Directory · .zhd",
+        "hint": "Du findest sie unter Documents\\ZOC9 Files\\Options (Windows) oder ~/Library/Application Support/ZOC9 Files/Options (macOS). SSH- und serielle Einträge werden importiert, gespeicherte Passwörter nicht.",
+        "placeholder": "Lege HostDirectory.zhd hier ab oder füge ihren Inhalt ein…"
+      },
+      "putty": {
+        "sub": ".reg oder Sitzung",
+        "hint": "Liest gespeicherte Sitzungen unter Windows aus der Registry, unter Linux und macOS aus ~/.putty/sessions. Du kannst auch einen .reg-Export ablegen oder Sitzungsdateien einfügen. SSH- und serielle Sitzungen, Proxys und Tunnel werden importiert, Schlüsseldateien nicht.",
+        "placeholder": "Lege hier einen PuTTY-.reg-Export ab oder füge Sitzungsdateien ein…"
+      },
+      "securecrt": {
+        "sub": "Sitzungs-.ini · XML-Export",
+        "hint": "Das automatische Auslesen liest die lokale Konfiguration von SecureCRT. Du kannst auch eine Sitzungs-.ini aus Config/Sessions ablegen oder die XML-Datei aus File → Export Settings. SSH- und serielle Sitzungen werden mit ihren gespeicherten Passwörtern importiert; Telnet, RLogin, Raw und andere Protokolle werden übersprungen.",
+        "placeholder": "Lege hier eine SecureCRT-Sitzungs-.ini oder eine Export-Settings-.xml ab oder füge ihren Inhalt ein…"
+      }
+    },
+    "menu": {
+      "export": "Exportieren",
+      "importEllipsis": "Importieren…",
+      "exportEllipsis": "Exportieren…"
+    }
+  }
+}

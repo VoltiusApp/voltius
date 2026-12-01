@@ -1,0 +1,61 @@
+{
+  "home": {
+    "greeting": {
+      "morning": "Guten Morgen",
+      "afternoon": "Guten Tag",
+      "evening": "Guten Abend"
+    },
+    "quickActions": {
+      "export": "Exportieren",
+      "import": "Importieren"
+    },
+    "recentHosts": {
+      "title": "Letzte Hosts",
+      "seeAll": "Alle anzeigen"
+    },
+    "allHosts": {
+      "back": "Zurück",
+      "title": "Alle Hosts",
+      "empty": "Noch keine Hosts."
+    },
+    "hostCard": {
+      "pin": "Anheften",
+      "unpin": "Lösen",
+      "serial": "seriell",
+      "baud": "{{rate}} Baud",
+      "pinHost": "{{name}} anheften",
+      "unpinHost": "{{name}} lösen",
+      "status": {
+        "up": "Erreichbar",
+        "down": "Nicht erreichbar",
+        "unknown": "Status unbekannt",
+        "knock": "Geschlossen bis zum Port-Knocking"
+      }
+    },
+    "serialFallback": "Seriell",
+    "vaultCard": {
+      "hostCount_one": "{{count}} Host",
+      "hostCount_other": "{{count}} Hosts",
+      "empty": "Noch keine Hosts",
+      "more": "+{{count}} weitere"
+    },
+    "firstRun": {
+      "title": "Mit deinem ersten Server verbinden",
+      "body": "Gib eine Adresse ein, um jetzt ein Terminal zu öffnen, oder füge sie als Host hinzu, um sie zu behalten.",
+      "addressPlaceholder": "user@host oder user@host:2222",
+      "addressLabel": "Serveradresse",
+      "addressHint": "Nutze user@host, mit :port, wenn er nicht 22 ist. Einladungscodes für Sitzungen funktionieren hier auch.",
+      "join": "Beitreten",
+      "importOther": "Aus einer anderen App importieren",
+      "localTerminal": "Lokales Terminal öffnen",
+      "importSshConfig_one": "{{count}} Host aus ~/.ssh/config importieren",
+      "importSshConfig_other": "{{count}} Hosts aus ~/.ssh/config importieren"
+    },
+    "connect": {
+      "label": "Mit einem Server verbinden",
+      "placeholder": "user@host, ein Hostname oder ein Einladungscode",
+      "search": "Suchen",
+      "searchEverything": "Alles durchsuchen"
+    }
+  }
+}
