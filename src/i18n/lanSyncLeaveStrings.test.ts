@@ -10,6 +10,7 @@ const at = (bundle: Record<string, unknown>, path: string) =>
 
 const LEAVE_IN_BOTH_GROUPED: Record<string, string> = {
   cs: "opusťte skupinu",
+  de: "Diese Gruppe verlassen",
   en: "Leave the group",
   fr: "Quittez le groupe",
   pt: "Saia do grupo",

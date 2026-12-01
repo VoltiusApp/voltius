@@ -510,6 +510,7 @@
     "domain": {
       "values": [
         "en",
+        "de",
         "fr",
         "ru",
         "zh",

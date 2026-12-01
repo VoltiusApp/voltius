@@ -28,7 +28,7 @@
       "preCommandPlaceholder": "Befehl beim Sitzungsstart",
       "postCommandPlaceholder": "Befehl beim Sitzungsende",
       "sessionCommands": "Sitzungsbefehle",
-      "sessionCommandsHint": "Laufen in der Sitzung, nachdem sie geöffnet wurde, und wenn der Tab geschlossen wird.",
+      "sessionCommandsHint": "Werden in der Sitzung ausgeführt, nachdem sie geöffnet wurde und wenn der Tab geschlossen wird.",
       "hostCommand": {
         "useSnippet": "Snippet verwenden",
         "useInline": "Direkten Befehl verwenden",
@@ -60,7 +60,7 @@
       "webdavPlaintextWarning": "Nicht verschlüsselt: Dein Passwort wird im Klartext gesendet. Verwende https://, wenn der Server es unterstützt.",
       "hostIp": "Host / IP",
       "hostPlaceholder": "192.168.1.1",
-      "legacyAlgorithms": "Veraltete Algorithmen",
+      "legacyAlgorithms": "Legacy-Algorithmen",
       "legacyAlgorithmsTooltip": "Erlaubt schwache, veraltete Algorithmen (diffie-hellman-group1-sha1, 3des-cbc, hmac-sha1, …) für alte Geräte wie ältere Cisco-IOS-Versionen. Starke Algorithmen werden weiterhin bevorzugt. Nur für Hosts aktivieren, die es benötigen.",
       "agentForwarding": "Agent-Weiterleitung",
       "serialAutoReconnect": "Automatisch neu verbinden",

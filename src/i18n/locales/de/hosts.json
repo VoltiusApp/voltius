@@ -26,7 +26,7 @@
       "showInMyView": "In meiner Ansicht zeigen",
       "hideForMe": "Für mich ausblenden",
       "pinForMe": "Für mich anheften",
-      "unpinForTeam": "Für Team lösen",
+      "unpinForTeam": "Für das Team lösen",
       "pinForTeam": "Für Team anheften",
       "openInSftp": "In SFTP öffnen",
       "copyHostnameIp": "Hostname/IP kopieren",
@@ -135,8 +135,8 @@
       "execute": "Ausführen"
     },
     "hostCommand": {
-      "labelPre": "{{host}}: Vorab-Befehl",
-      "labelPost": "{{host}}: Abschluss-Befehl",
+      "labelPre": "{{host}}: Befehl beim Sitzungsstart",
+      "labelPost": "{{host}}: Befehl beim Sitzungsende",
       "failed": "Host-Befehl für {{host}} fehlgeschlagen: {{error}}",
       "missingSnippet": "Das Snippet für den Host-Befehl von {{host}} fehlt",
       "postPromptTimedOut": "Abschluss-Befehl für {{host}} übersprungen: keine Antwort innerhalb von 60 s"
@@ -154,7 +154,7 @@
       "bannerTitle": "Verwaltet über ~/.ssh/config",
       "bannerBodyBefore": "Alias ",
       "bannerBodyAfter": ". Gesperrte Felder folgen der Datei.",
-      "detach": "Lösen",
+      "detach": "Abkoppeln",
       "detachMenu": "Von ~/.ssh/config lösen"
     }
   }

@@ -41,7 +41,7 @@
       "showInMyView": "In meiner Ansicht zeigen",
       "hideForMe": "Für mich ausblenden",
       "pinForMe": "Für mich anheften",
-      "unpinForTeam": "Für Team lösen",
+      "unpinForTeam": "Für das Team lösen",
       "pinForTeam": "Für Team anheften",
       "export": "Exportieren",
       "insert": "Einfügen",
@@ -106,7 +106,7 @@
         "pickHost": "Wähle einen Host zum Durchsuchen",
         "selectHostTitle": "Host auswählen",
         "back": "Zurück",
-        "connecting": "Verbinde…",
+        "connecting": "Wird verbunden…",
         "select": "Auswählen",
         "selectFolder": "Diesen Ordner verwenden"
       },

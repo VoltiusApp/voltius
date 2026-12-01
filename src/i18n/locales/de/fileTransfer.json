@@ -2,7 +2,7 @@
   "fileTransfer": {
     "common": {
       "localMachine": "Lokaler Rechner",
-      "remoteFallback": "remote",
+      "remoteFallback": "entfernt",
       "itemsCount_one": "{{count}} Element",
       "itemsCount_other": "{{count}} Elemente"
     },
@@ -115,9 +115,9 @@
       "moreOptions": "Weitere Optionen",
       "tryAgain": "Erneut versuchen",
       "sparkline": {
-        "min": "min. {{value}}ms",
-        "avg": "Ø {{value}}ms",
-        "max": "max. {{value}}ms"
+        "min": "min. {{value}} ms",
+        "avg": "Ø {{value}} ms",
+        "max": "max. {{value}} ms"
       }
     },
     "page": {
@@ -218,7 +218,7 @@
       "readOnlyShare": "{{name}} teilt diese Ordner schreibgeschützt."
     },
     "connect": {
-      "deviceDialing": "Verbinde…",
+      "deviceDialing": "Wird verbunden…",
       "deviceApproval": "Warte auf Freigabe auf {{name}}…"
     }
   }

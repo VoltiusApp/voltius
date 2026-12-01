@@ -443,7 +443,7 @@
       },
       "version": "Schlüsselversion {{version}} · geändert {{time}}",
       "versionNever": "Schlüsselversion {{version}} · nie geändert",
-      "uncovered_one": "{{count}} Mitglied fehlt der aktuelle Schlüssel.",
+      "uncovered_one": "Bei {{count}} Mitglied fehlt der aktuelle Schlüssel.",
       "uncovered_other": "{{count}} Mitgliedern fehlt der aktuelle Schlüssel.",
       "requested": "Ein Mitglied ist {{time}} ausgetreten, daher ist ein neuer Schlüssel fällig.",
       "remaining_one": "{{count}} Eintrag verwendet noch einen älteren Schlüssel.",

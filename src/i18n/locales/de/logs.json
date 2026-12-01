@@ -7,7 +7,7 @@
       },
       "restricted": {
         "title": "Zugriff eingeschränkt",
-        "description": "Für diese Seite brauchst du die Berechtigung „Audit-Protokoll anzeigen“."
+        "description": "Für diese Seite brauchst du die Berechtigung „Audit-Protokoll ansehen“."
       }
     },
     "filters": {

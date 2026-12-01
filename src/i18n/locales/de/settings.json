@@ -565,7 +565,7 @@
           "business": "Business"
         },
         "trialName": "{{plan}}-Testphase",
-        "trialLeft": "{{plan}}: noch {{daysLeft}} T.",
+        "trialLeft": "{{plan}}: noch {{daysLeft}} Tg.",
         "viaSeat": "{{plan}} · über deinen Platz in {{team}}",
         "viaTooltip": "Über {{team}}",
         "throughSeat": "Über deinen Platz in {{team}}",
@@ -597,7 +597,7 @@
           "deviceFiles": "Dateiübertragung zwischen deinen Geräten",
           "syncPlugins": "Synchronisierungs-Plugins für Gist, Cloudflare und S3",
           "cli": "Kommandozeile (voltius-cli)",
-          "machinePolicy": "Geräterichtlinie für Flottenausrollungen",
+          "machinePolicy": "Rechnerrichtlinie für Rollouts auf vielen Rechnern",
           "mdm": "Verwaltete Konfiguration (MDM)",
           "auditLogs": "Lokale Audit-Protokolle",
           "cloudSync": "Cloud-Synchronisierung, auch wenn deine Geräte nie gleichzeitig online sind",
@@ -611,7 +611,7 @@
           "teamAuditLogs": "Team-Audit-Protokolle",
           "granularPermissions": "Eigene Rollen, Berechtigungen pro Mitglied und pro Objekt, mit „Ansehen als“-Vorschau",
           "teamPolicy": "Team-Richtlinie: jede Einstellung für alle Mitglieder festlegen",
-          "enrolment": "Registrierungstokens für Geräte bei Flottenausrollungen",
+          "enrolment": "Registrierungstokens für Rollouts auf vielen Geräten",
           "commercialLicense": "Kommerzielle Lizenz für Self-Hosting",
           "prioritySupport": "Bevorzugter Support"
         }

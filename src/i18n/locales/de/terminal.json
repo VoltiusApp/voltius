@@ -33,7 +33,7 @@
     "multiplayerBar": {
       "ended": "Beendet",
       "sharing": "Wird geteilt",
-      "watching": "Zuschauen",
+      "watching": "Schaust zu",
       "requestControl": "Steuerung anfordern",
       "requestPending": "Angefordert, warte auf den Host",
       "youHaveControl": "Du hast die Steuerung",
@@ -69,7 +69,7 @@
       "uploadDialogTitle": "Dateien zum Hochladen auswählen",
       "downloadDialogTitle": "In Ordner herunterladen",
       "waitingForSession": "Warte auf Sitzung",
-      "connecting": "Verbinde…",
+      "connecting": "Wird verbunden…",
       "notSupportedForSessionType": "SFTP wird für diesen Sitzungstyp nicht unterstützt",
       "followPinned": "Folgt dem cwd des Terminals · klicken zum Lösen",
       "followWaiting": "Folgt dem cwd des Terminals · warte, bis die Shell das cwd meldet (erfordert Shell-Integration)",
@@ -189,7 +189,7 @@
       "recentLabel": "Zuletzt",
       "recentEmpty": "Personen, die du einlädst, erscheinen hier.",
       "yourTeamsLabel": "Deine Teams",
-      "elsewhereLabel": "Sonst auf Voltius",
+      "elsewhereLabel": "Weitere Personen auf Voltius",
       "notInYourTeams": "Nicht in deinen Teams",
       "presenceOnline": "Online",
       "presenceOffline": "Offline",
@@ -208,7 +208,7 @@
       "getSpokenCode": "Code zum Vorlesen anfordern",
       "codeExpired": "Code abgelaufen, fordere einen neuen an",
       "newCode": "Neuer Code",
-      "readAloudHint": "Sag ihn laut",
+      "readAloudHint": "Lies ihn laut vor",
       "expiresIn": "läuft ab in {{time}}",
       "failedToMintCode": "Code konnte nicht erstellt werden"
     },
@@ -288,7 +288,7 @@
       "reconnectWait": {
         "offline": {
           "title": "Du bist offline",
-          "subtitle": "Neue Verbindung, sobald das Netzwerk wieder da ist"
+          "subtitle": "Verbindet neu, sobald das Netzwerk wieder da ist"
         },
         "slow": {
           "title": "Host weiterhin nicht erreichbar",
@@ -297,7 +297,7 @@
         "retryNow": "Jetzt erneut versuchen"
       },
       "reconnectBanner": {
-        "reconnecting": "Verbinde neu…",
+        "reconnecting": "Wird neu verbunden…",
         "closeTab": "Tab schließen"
       },
       "connectionError": {
@@ -370,7 +370,7 @@
       },
       "localSystemFallback": "Lokales System",
       "serialFallback": "seriell",
-      "pingUp": "Erreichbar · {{ms}}ms",
+      "pingUp": "Erreichbar · {{ms}} ms",
       "pingDown": "Nicht erreichbar",
       "pingUnknown": "Unbekannt",
       "copyLabel": "{{text}} kopieren",
@@ -390,9 +390,9 @@
       "cpu": "CPU {{pct}}%",
       "copiedBang": "Kopiert!",
       "loadingEllipsis": "lädt…",
-      "sparklineMin": "min. {{value}}ms",
-      "sparklineAvg": "Ø {{value}}ms",
-      "sparklineMax": "max. {{value}}ms"
+      "sparklineMin": "min. {{value}} ms",
+      "sparklineAvg": "Ø {{value}} ms",
+      "sparklineMax": "max. {{value}} ms"
     },
     "xterm": {
       "linkTooltip": "Alt+Klick zum Öffnen",
