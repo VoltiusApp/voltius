@@ -1,6 +1,8 @@
 {
   "knownHosts": {
     "tlsBadge": "TLS",
+    "learnedBadge": "已学习",
+    "learnedHint": "自动添加：服务器公布了此密钥并证明其持有该密钥",
     "caVerified": "证书颁发机构",
     "toolbar": {
       "deleteSelected": "删除所选",

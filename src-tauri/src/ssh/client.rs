@@ -211,6 +211,10 @@ impl client::Handler for SshClient {
             )
             .await
             .map_err(HopError::HostKey)?;
+        let key_type = server_public_key.algorithm().as_str().to_string();
+        self.known_hosts
+            .note_key_types(&self.host, self.port, &[(fp.to_string(), key_type)])
+            .await;
         if known_before {
             let _ = self.known_session.set(fp.to_string());
         }
@@ -1709,10 +1713,14 @@ async fn update_host_keys<H: client::Handler>(
     let Some(session_fp) = news.known_session.get().cloned() else {
         return;
     };
-    let announced: Vec<String> = keys
+    let typed: Vec<(String, String)> = keys
         .iter()
-        .map(|k| k.fingerprint(HashAlg::Sha256).to_string())
+        .map(|k| {
+            let fp = k.fingerprint(HashAlg::Sha256).to_string();
+            (fp, k.algorithm().as_str().to_string())
+        })
         .collect();
+    let announced: Vec<String> = typed.iter().map(|(fp, _)| fp.clone()).collect();
     let unknown = known_hosts.unlearned(&host, port, &announced).await;
     let new_keys: Vec<(russh::keys::PublicKey, String)> = keys
         .into_iter()
@@ -1733,6 +1741,7 @@ async fn update_host_keys<H: client::Handler>(
     let (added, retired) = known_hosts
         .update_host_keys(&host, port, &session_fp, &announced, &proven)
         .await;
+    known_hosts.note_key_types(&host, port, &typed).await;
     if added + retired > 0 {
         log::info!("{host}:{port}: host keys updated, {added} learned, {retired} retired");
     }

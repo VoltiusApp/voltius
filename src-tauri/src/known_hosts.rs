@@ -133,6 +133,8 @@ fn new_entry(host: &str, port: u16, fingerprint: String, vault_id: &str) -> Know
         updated_at: now,
         deleted_at: None,
         retired: false,
+        key_type: None,
+        learned: false,
         clocks: HashMap::new(),
     }
 }
@@ -371,7 +373,9 @@ impl KnownHostsStore {
                 break;
             }
             if !settled(&entries, host, port, fp) {
-                entries.push(new_entry(host, port, fp.clone(), &vault_id));
+                let mut entry = new_entry(host, port, fp.clone(), &vault_id);
+                entry.learned = true;
+                entries.push(entry);
                 added += 1;
             }
         }
@@ -379,6 +383,24 @@ impl KnownHostsStore {
             save_known_hosts(&entries).ok();
         }
         (added, retired)
+    }
+
+    /// Fills in the key type of live host:port entries that lack one, from `(fingerprint, type)` pairs.
+    pub async fn note_key_types(&self, host: &str, port: u16, types: &[(String, String)]) {
+        let mut entries = self.entries.lock().await;
+        let mut changed = false;
+        for e in entries
+            .iter_mut()
+            .filter(|e| live_for(e, host, port) && e.key_type.is_none())
+        {
+            if let Some((_, key_type)) = types.iter().find(|(fp, _)| *fp == e.fingerprint) {
+                e.key_type = Some(key_type.clone());
+                changed = true;
+            }
+        }
+        if changed {
+            save_known_hosts(&entries).ok();
+        }
     }
 
     /// Adds `fingerprint` for host:port unless a live entry already holds it.
@@ -562,6 +584,40 @@ mod trust_tests {
             (0, 0)
         );
         assert!(!store.is_known("h", 22, "SHA256:late").await);
+    }
+
+    #[tokio::test]
+    async fn learned_keys_are_marked_and_key_types_fill_in_once() {
+        let store = KnownHostsStore::pinned(&[("h", 22, "SHA256:session")]);
+        let announced = ["SHA256:session".to_string(), "SHA256:new".to_string()];
+        store
+            .update_host_keys("h", 22, "SHA256:session", &announced, &announced[1..])
+            .await;
+        store
+            .note_key_types(
+                "h",
+                22,
+                &[
+                    ("SHA256:session".into(), "ssh-ed25519".into()),
+                    ("SHA256:new".into(), "ecdsa-sha2-nistp256".into()),
+                ],
+            )
+            .await;
+        store
+            .note_key_types("h", 22, &[("SHA256:session".into(), "ssh-rsa".into())])
+            .await;
+        let entries = store.entries_for("h", 22).await;
+        let marks: Vec<(&str, Option<&str>, bool)> = entries
+            .iter()
+            .map(|e| (e.fingerprint.as_str(), e.key_type.as_deref(), e.learned))
+            .collect();
+        assert_eq!(
+            marks,
+            [
+                ("SHA256:session", Some("ssh-ed25519"), false),
+                ("SHA256:new", Some("ecdsa-sha2-nistp256"), true),
+            ]
+        );
     }
 
     #[tokio::test]

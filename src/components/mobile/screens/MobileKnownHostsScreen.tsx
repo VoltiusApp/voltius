@@ -4,16 +4,12 @@ import MobilePanelHeader from "../panels/MobilePanelHeader";
 import MobileFilterBar from "../MobileFilterBar";
 import KnownHostActionsSheet from "../sheets/KnownHostActionsSheet";
 import { AvatarTile } from "@/components/shared/AvatarTile";
+import { KnownHostBadges } from "@/components/known-hosts/KnownHostBadges";
 import { useKnownHostStore } from "@/stores/knownHostStore";
+import { fingerprintLabel, truncateFingerprint } from "@/services/knownHosts";
 import type { KnownHost } from "@/types";
 import { compareStrings } from "@/utils/localeFormat";
 import { useSearchMatcher } from "@/utils/search";
-
-function truncateFp(fp: string): string {
-  const i = fp.indexOf(":");
-  if (i !== -1) { const h = fp.slice(i + 1); return fp.slice(0, i + 1) + (h.length > 16 ? h.slice(0, 16) + "…" : h); }
-  return fp.length > 22 ? fp.slice(0, 22) + "…" : fp;
-}
 
 export default function MobileKnownHostsScreen() {
   const { t } = useTranslation();
@@ -43,8 +39,11 @@ export default function MobileKnownHostsScreen() {
             onClick={() => setSheetHost(h)}>
             <AvatarTile icon="lucide:fingerprint-pattern" iconSize={18} className="w-10 h-10 rounded-xl shrink-0" />
             <span className="flex flex-col min-w-0 flex-1">
-              <span className="text-sm font-medium text-(--t-text-primary) truncate">{h.name ?? `${h.host}:${h.port}`}</span>
-              <span className="text-xs text-(--t-text-dim) font-mono truncate">{truncateFp(h.fingerprint)}</span>
+              <span className="flex items-center gap-1 min-w-0">
+                <span className="text-sm font-medium text-(--t-text-primary) truncate">{h.name ?? `${h.host}:${h.port}`}</span>
+                <KnownHostBadges host={h} />
+              </span>
+              <span className="text-xs text-(--t-text-dim) font-mono truncate">{fingerprintLabel(h.fingerprint, t, truncateFingerprint)}</span>
             </span>
           </button>
         ))}
