@@ -126,6 +126,12 @@
 .db-fields button {
   font-size: 0.8rem;
 }
+.db-form-footer button {
+  min-height: 2rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
 .db-form-footer button[type="button"] {
   color: var(--t-status-error);
 }

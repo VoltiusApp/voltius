@@ -613,15 +613,18 @@ export function ConnectionForm({ vault, busy, onOpen, onError }: Props) {
                               <input
                                 type="file"
                                 accept=".pem,.crt,.cer"
-                                onChange={async (e) => {
-                                  const f = e.target.files?.[0];
+                                onChange={(e) => {
+                                  const input = e.currentTarget;
+                                  const f = input.files?.[0];
                                   if (!f) return;
-                                  try {
+                                  void run(async () => {
                                     if (f.size > 128 * 1024)
                                       throw Error(
                                         "Certificate file exceeds 128 KiB",
                                       );
                                     const pem = await f.text();
+                                    if (!alive.current || !input.isConnected)
+                                      return;
                                     if (
                                       !pem.includes(
                                         "-----BEGIN CERTIFICATE-----",
@@ -632,9 +635,7 @@ export function ConnectionForm({ vault, busy, onOpen, onError }: Props) {
                                         "Choose a public PEM certificate",
                                       );
                                     setProfile((p) => ({ ...p, caPem: pem }));
-                                  } catch (err) {
-                                    onError(String(err));
-                                  }
+                                  });
                                 }}
                               />
                             </label>
@@ -668,7 +669,7 @@ export function ConnectionForm({ vault, busy, onOpen, onError }: Props) {
                       Save connection
                     </button>
                     <button
-                      className="btn"
+                      className="btn btn-secondary"
                       value="open"
                       disabled={!sqlite && routeUnavailable}
                     >
