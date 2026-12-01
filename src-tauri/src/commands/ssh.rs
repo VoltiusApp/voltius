@@ -54,30 +54,29 @@ pub async fn ssh_connect(
     on_netbird_challenge: Option<tauri::ipc::JavaScriptChannelId>,
     container: Option<ContainerTarget>,
     share_connection: Option<bool>,
+    join_shared: Option<bool>,
 ) -> Result<(), AppError> {
     let attempt = cancels.begin(&session_id);
-    let jump_hosts = jump_hosts.unwrap_or_default();
-    let legacy_algorithms = legacy_algorithms.unwrap_or(false);
-    let route = HopRoute { proxy, knock };
+    let target = client::DialTarget {
+        host,
+        port,
+        username,
+        password,
+        private_key,
+        passphrase,
+        jump_hosts: jump_hosts.unwrap_or_default(),
+        route: HopRoute { proxy, knock },
+        legacy_algorithms: legacy_algorithms.unwrap_or(false),
+    };
+    let cid = connection_id.as_deref().unwrap_or("");
     // A container tab opens the container's shell, not the host's: it never shares.
-    let share_key = (share_connection == Some(true) && container.is_none()).then(|| {
-        client::share_key(&client::ShareTarget {
-            connection_id: connection_id.as_deref().unwrap_or(""),
-            host: &host,
-            port,
-            username: &username,
-            password: password.as_deref(),
-            private_key: private_key.as_deref(),
-            passphrase: passphrase.as_deref(),
-            jump_hosts: &jump_hosts,
-            route: &route,
-            legacy_algorithms,
-            agent_forwarding,
-        })
-    });
+    let shares = share_connection == Some(true) && container.is_none();
+    let share_key = shares.then(|| client::share_key(cid, &target, agent_forwarding));
     let shared = match &share_key {
-        Some(key) => state.shared_link(key).await,
-        None => None,
+        Some(key) if join_shared != Some(false) => {
+            attempt.run(async { Ok::<_, AppError>(state.shared_link(key).await) }).await?
+        }
+        _ => None,
     };
     let terminal = client::TerminalOptions {
         env_vars: env_vars.unwrap_or_default(),
@@ -102,27 +101,25 @@ pub async fn ssh_connect(
     // Boxed: Android builds this command's future on the WebView's ~1 MB JavaBridge stack.
     let mut joined = None;
     if let Some(link) = shared {
-        client::emit_shared_step(&app, &session_id, &host, port);
+        client::emit_shared_step(&app, &session_id, &target.host, target.port);
         match attempt
             .run(Box::pin(client::open_terminal(
                 app.clone(),
                 session_id.clone(),
                 link,
                 terminal.clone(),
+                Some(client::JOIN_OPEN_WITHIN),
             )))
             .await
         {
             Ok(session) => joined = Some(session),
-            // A cancel, or a persistent session gone from the host, is the answer.
-            Err(e) if attempt.cancelled().is_some() || e.to_string() == "SESSION_ENDED" => {
+            Err(e) if attempt.cancelled().is_some() || e.to_string() == client::SESSION_ENDED => {
                 return Err(e)
             }
-            // The shared connection is full (sshd MaxSessions), closing or half dead:
-            // this tab dials its own instead.
+            // Refused (sshd MaxSessions), timed out or closing: this tab dials its own.
             Err(e) => log::warn!("shared connection refused a new tab, dialing: {e}"),
         }
     }
-    let joined_link = joined.is_some();
     let mut connected = match joined {
         Some(session) => session,
         None => {
@@ -130,19 +127,11 @@ pub async fn ssh_connect(
                 .run(Box::pin(client::connect(
                     app,
                     session_id.clone(),
-                    &host,
-                    port,
-                    &username,
-                    password.as_deref(),
-                    private_key.as_deref(),
-                    passphrase.as_deref(),
-                    jump_hosts,
+                    &target,
                     Arc::clone(&*known_hosts),
                     Arc::clone(&*pending_conflicts),
                     keepalive_interval_secs.unwrap_or(3),
                     keepalive_max.unwrap_or(3),
-                    legacy_algorithms,
-                    route,
                     on_verification.map(|id| id.channel_on(webview)),
                     netbird,
                     container,
@@ -161,7 +150,6 @@ pub async fn ssh_connect(
 
     // Register this terminal under its host key so port forwarding is shared
     // across all terminals of the same connection (not duplicated per terminal).
-    let cid = connection_id.as_deref().unwrap_or("");
     pf.register_session(&session_id, cid).await;
 
     if let Ok(handle) = state.get_session_handle(&session_id).await {
@@ -173,12 +161,8 @@ pub async fn ssh_connect(
             });
         // No-op for a first connect (nothing to re-arm) and for a reconnect with
         // only local/dynamic tunnels, which follow the new handle by themselves.
-        // A tab that joined a shared connection finds its host's remote forwards
-        // already listening there: asking again would fail and drop their routes.
-        if !joined_link {
-            pf.rearm_after_reconnect(&session_id, Arc::clone(&handle), Arc::clone(&routes))
-                .await;
-        }
+        pf.rearm_after_reconnect(&session_id, Arc::clone(&handle), Arc::clone(&routes))
+            .await;
         pf.auto_activate_rules(&session_id, cid, Arc::clone(&handle), routes)
             .await;
         let _ = pf.set_auto_detect(&session_id, auto_forward, handle).await;

@@ -60,14 +60,28 @@ pub async fn start_poller(
     interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let mut last_ports: HashSet<u16> = HashSet::new();
     let mut capped_notified = false;
+    let mut backoff = crate::ssh::exec::OpenBackoff::default();
 
     loop {
         tokio::select! {
             _ = cancel.cancelled() => break,
             _ = interval.tick() => {
+                if !backoff.ready() {
+                    continue;
+                }
                 let detected = match poll_ports(Arc::clone(&handle)).await {
-                    Ok(ports) => ports,
-                    Err(_) => continue,
+                    Ok(ports) => {
+                        backoff.opened();
+                        ports
+                    }
+                    Err(PollMiss::NoChannel(e)) => {
+                        backoff.missed("port detection", &e);
+                        continue;
+                    }
+                    Err(PollMiss::NoOutput) => {
+                        backoff.opened();
+                        continue;
+                    }
                 };
                 let detected_set: HashSet<u16> = detected.into_iter().collect();
                 let liveness_changed = detected_set != last_ports;
@@ -199,13 +213,22 @@ pub async fn start_poller(
     }
 }
 
-async fn poll_ports(handle: SessionHandle) -> Result<Vec<u16>, String> {
+enum PollMiss {
+    NoChannel(russh::Error),
+    NoOutput,
+}
+
+async fn poll_ports(handle: SessionHandle) -> Result<Vec<u16>, PollMiss> {
     // Re-read each poll so the probe follows the session across a reconnect.
     let handle = read_cell(&handle);
+    let mut refused = None;
     for cmd in DETECTION_COMMANDS {
         let channel = match handle.channel_open_session().await {
             Ok(c) => c,
-            Err(_) => continue,
+            Err(e) => {
+                refused = Some(e);
+                continue;
+            }
         };
         if channel.exec(true, *cmd).await.is_err() {
             continue;
@@ -234,7 +257,7 @@ async fn poll_ports(handle: SessionHandle) -> Result<Vec<u16>, String> {
     }
     // Not "nothing is listening": no probe ran. Reporting an empty set here would
     // reap every auto tunnel on one dropped connection.
-    Err("no detection command produced output".into())
+    Err(refused.map_or(PollMiss::NoOutput, PollMiss::NoChannel))
 }
 
 fn is_forwardable(port: u16) -> bool {
