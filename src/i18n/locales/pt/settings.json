@@ -706,6 +706,7 @@
         "checkNow": "Verificar agora",
         "unlink": "Desvincular",
         "noChanges": "Nenhuma mudança no {{manager}}.",
+        "desktopOnly": "Só no desktop: as verificações de mudanças executam a CLI do gerenciador de senhas (op ou bw), que celulares não têm.",
         "state": {
           "unlocked": "Desbloqueado",
           "locked": "Bloqueado",
@@ -718,6 +719,7 @@
           "review": "Revisar",
           "apply": "Aplicar",
           "later": "Depois",
+          "applyFailed": "Não foi possível aplicar {{count}} entradas. Elas continuam na lista.",
           "removed": "Removida do {{manager}}. Desvincular? A cópia no Voltius continua.",
           "conflict": "Alterado também no Voltius",
           "fields": {

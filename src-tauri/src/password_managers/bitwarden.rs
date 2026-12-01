@@ -4,16 +4,40 @@
 use super::runner::{run, MISSING};
 use super::{ssh_address_of, PmItem, PmKind, PmSecret, PmState};
 use serde::Deserialize;
+use std::sync::Mutex;
 use std::time::Duration;
-use tokio::sync::Mutex;
+use zeroize::{Zeroize, Zeroizing};
 
 const TIMEOUT: Duration = Duration::from_secs(60);
 /// The variable `bw unlock --passwordenv` reads; set only for that child process.
 pub const PASSWORD_ENV: &str = "VOLTIUS_BW_PASSWORD";
+const NO_PROMPT: &str = "--nointeraction";
 
-/// The unlocked session, in memory until the app ends.
+/// The unlocked session, in memory until the app locks, signs out, switches account or ends.
 #[derive(Default)]
-pub struct BwSession(Mutex<Option<String>>);
+pub struct BwSession(Mutex<Option<Zeroizing<String>>>);
+
+impl BwSession {
+    fn get(&self) -> Option<Zeroizing<String>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn set(&self, key: Option<Zeroizing<String>>) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = key;
+    }
+
+    pub fn forget(&self) {
+        self.set(None);
+    }
+}
+
+/// Where the vault locks or the account changes: the session must not outlive it.
+pub fn forget_session(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    if let Some(session) = app.try_state::<BwSession>() {
+        session.forget();
+    }
+}
 
 #[derive(Deserialize)]
 struct Status {
@@ -126,31 +150,27 @@ pub fn parse_item(json: &str) -> Result<PmSecret, String> {
 /// Arguments and environment for `bw unlock`: the password only in the child's environment.
 pub fn unlock_call(password: &str) -> (Vec<&'static str>, Vec<(&'static str, &str)>) {
     (
-        vec!["unlock", "--raw", "--passwordenv", PASSWORD_ENV],
+        vec!["unlock", "--raw", "--passwordenv", PASSWORD_ENV, NO_PROMPT],
         vec![(PASSWORD_ENV, password)],
     )
 }
 
+/// Every call carries `--nointeraction`: `bw` must never wait for input nobody can give.
+fn call_args<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    args.iter().copied().chain([NO_PROMPT]).collect()
+}
+
 async fn bw(args: &[&str], session: Option<&str>) -> Result<String, String> {
     let env: Vec<(&str, &str)> = session.map(|s| vec![("BW_SESSION", s)]).unwrap_or_default();
-    let out = run("bw", args, &env, TIMEOUT).await?;
-    if out.code == Some(0) {
-        Ok(out.stdout)
-    } else {
-        Err(out
-            .stderr
-            .lines()
-            .last()
-            .unwrap_or("bw failed")
-            .trim()
-            .to_string())
-    }
+    run("bw", &call_args(args), &env, TIMEOUT)
+        .await?
+        .into_result("bw failed")
 }
 
 /// Unlocked only with a session this app holds; `bw` itself may report more.
 pub async fn status(session: &BwSession) -> PmState {
-    let held = session.0.lock().await.clone();
-    match bw(&["status"], held.as_deref()).await {
+    let held = session.get();
+    match bw(&["status"], held.as_deref().map(String::as_str)).await {
         Ok(json) => match parse_status(&json) {
             PmState::Unlocked if held.is_none() => PmState::Locked,
             state => state,
@@ -162,40 +182,30 @@ pub async fn status(session: &BwSession) -> PmState {
 
 pub async fn unlock(session: &BwSession, password: &str) -> Result<PmState, String> {
     let (args, env) = unlock_call(password);
-    let out = run("bw", &args, &env, TIMEOUT).await?;
-    let key = out.stdout.trim();
+    let mut out = run("bw", &args, &env, TIMEOUT).await?;
+    let key = Zeroizing::new(out.stdout.trim().to_string());
+    out.stdout.zeroize();
     if out.code != Some(0) || key.is_empty() {
-        return Err(out
-            .stderr
-            .lines()
-            .last()
-            .unwrap_or("bw unlock failed")
-            .trim()
-            .to_string());
+        return Err(out.error("bw unlock failed"));
     }
-    *session.0.lock().await = Some(key.to_string());
+    session.set(Some(key));
     Ok(PmState::Unlocked)
 }
 
-async fn held(session: &BwSession) -> Result<String, String> {
-    session
-        .0
-        .lock()
-        .await
-        .clone()
-        .ok_or_else(|| "locked".to_string())
+fn held(session: &BwSession) -> Result<Zeroizing<String>, String> {
+    session.get().ok_or_else(|| "locked".to_string())
 }
 
 pub async fn list(session: &BwSession) -> Result<Vec<PmItem>, String> {
-    let key = held(session).await?;
+    let key = held(session)?;
     // Pulls the vault's latest state first; listing alone shows bw's local cache.
-    let _ = bw(&["sync"], Some(&key)).await;
-    parse_list(&bw(&["list", "items"], Some(&key)).await?)
+    let _ = bw(&["sync"], Some(key.as_str())).await;
+    parse_list(&bw(&["list", "items"], Some(key.as_str())).await?)
 }
 
 pub async fn read(session: &BwSession, id: &str) -> Result<PmSecret, String> {
-    let key = held(session).await?;
-    parse_item(&bw(&["get", "item", id], Some(&key)).await?)
+    let key = held(session)?;
+    parse_item(&bw(&["get", "item", id], Some(key.as_str())).await?)
 }
 
 #[cfg(test)]
@@ -280,5 +290,20 @@ mod tests {
         assert!(args
             .windows(2)
             .any(|w| w == ["--passwordenv", PASSWORD_ENV]));
+        assert!(args.contains(&NO_PROMPT));
+    }
+
+    #[test]
+    fn every_call_refuses_to_prompt() {
+        assert_eq!(call_args(&["list", "items"]), vec!["list", "items", NO_PROMPT]);
+    }
+
+    #[test]
+    fn forget_drops_the_session() {
+        let session = BwSession::default();
+        session.set(Some(Zeroizing::new("key".into())));
+        assert!(held(&session).is_ok());
+        session.forget();
+        assert_eq!(held(&session).unwrap_err(), "locked");
     }
 }

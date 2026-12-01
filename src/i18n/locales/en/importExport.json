@@ -216,7 +216,10 @@
       "noEntries": "No matching entries.",
       "alreadyImported": "already imported",
       "importSelected": "Import selected ({{count}})",
-      "imported": "Imported {{count}} objects. Voltius reports later changes in {{manager}}."
+      "imported": "Imported {{count}} objects. Voltius reports later changes in {{manager}}.",
+      "pickManager": "Choose a password manager to read its entries.",
+      "totpSkipped": "TOTP secrets left out: {{count}}. Voltius can only use a Base32 secret or an otpauth://totp link.",
+      "desktopOnly": "Importing from a password manager needs the desktop app: it reads entries through the manager's CLI (op or bw), which phones don't have."
     }
   }
 }

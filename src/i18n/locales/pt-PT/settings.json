@@ -706,6 +706,7 @@
         "checkNow": "Verificar agora",
         "unlink": "Desligar",
         "noChanges": "Nenhuma alteração no {{manager}}.",
+        "desktopOnly": "Só no computador: as verificações de alterações executam a CLI do gestor de palavras-passe (op ou bw), que os telemóveis não têm.",
         "state": {
           "unlocked": "Desbloqueado",
           "locked": "Bloqueado",
@@ -718,6 +719,7 @@
           "review": "Rever",
           "apply": "Aplicar",
           "later": "Mais tarde",
+          "applyFailed": "Não foi possível aplicar {{count}} entradas. Continuam na lista.",
           "removed": "Removida do {{manager}}. Desligar? A cópia no Voltius mantém-se.",
           "conflict": "Alterado também no Voltius",
           "fields": {

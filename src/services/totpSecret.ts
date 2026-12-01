@@ -6,6 +6,9 @@ import { parseTotpSecret } from "./totp";
 
 const isUsableTotpSecret = (secret: string): boolean => parseTotpSecret(secret) !== null;
 
+/** `totp` when Voltius can compute codes from it (Base32 or an otpauth://totp link), else null. */
+export const usableTotp = (totp: string | null | undefined): string | null => (totp && isUsableTotpSecret(totp) ? totp : null);
+
 export interface StoredTotp {
   secret: string;
   autofill: boolean;

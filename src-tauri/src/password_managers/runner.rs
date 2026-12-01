@@ -14,6 +14,27 @@ pub struct CliOutput {
     pub stderr: String,
 }
 
+impl CliOutput {
+    /// The last line of stderr, or `fallback` when there is none.
+    pub fn error(&self, fallback: &str) -> String {
+        self.stderr
+            .lines()
+            .last()
+            .unwrap_or(fallback)
+            .trim()
+            .to_string()
+    }
+
+    /// stdout when the program succeeded, otherwise `error(fallback)`.
+    pub fn into_result(self, fallback: &str) -> Result<String, String> {
+        if self.code == Some(0) {
+            Ok(self.stdout)
+        } else {
+            Err(self.error(fallback))
+        }
+    }
+}
+
 /// The error `run` returns when the program is not installed.
 pub const MISSING: &str = "missing";
 
@@ -158,6 +179,21 @@ mod tests {
         }
         let windows = search_path(std::ffi::OsString::from("C:/bin"), None, true);
         assert_eq!(windows, std::ffi::OsString::from("C:/bin"));
+    }
+
+    #[test]
+    fn a_failure_reports_the_last_stderr_line_or_the_fallback() {
+        let out = |code, stderr: &str| CliOutput {
+            code,
+            stdout: "ok".into(),
+            stderr: stderr.into(),
+        };
+        assert_eq!(out(Some(0), "noise").into_result("x"), Ok("ok".into()));
+        assert_eq!(
+            out(Some(1), "warning\n  Vault is locked.  \n").into_result("x"),
+            Err("Vault is locked.".into())
+        );
+        assert_eq!(out(None, "").into_result("bw failed"), Err("bw failed".into()));
     }
 
     #[test]

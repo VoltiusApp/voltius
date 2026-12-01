@@ -56,7 +56,16 @@ vi.mock("@/stores/identityStore", () => ({
   identityToFormData: (i: Record<string, unknown>) => ({ ...i }),
   useIdentityStore: { getState: () => ({ identities: h.state.identities, teamIdentities: {}, updateIdentity: async () => {} }) },
 }));
-vi.mock("@/stores/keyStore", () => ({ useKeyStore: { getState: () => ({ keys: h.state.keys, teamKeys: {} }) } }));
+vi.mock("@/stores/keyStore", () => ({
+  keyToFormData: (k: Record<string, unknown>) => ({ ...k }),
+  useKeyStore: {
+    getState: () => ({
+      keys: h.state.keys,
+      teamKeys: {},
+      updateKey: async (id: string, data: Record<string, unknown>) => void h.updates.push([id, data]),
+    }),
+  },
+}));
 
 import { addLinks, applyDecision, checkManager, newLink } from "./check";
 import type { PmSecret } from "./api";
@@ -80,7 +89,7 @@ beforeEach(() => {
 });
 
 describe("checkManager and applyDecision", () => {
-  it("finds a host in a team vault and writes the taken-over password there, never a TOTP", async () => {
+  it("finds a host in a team vault and writes the taken-over password there, and never reports a TOTP it can't take", async () => {
     h.state.teamConnections = { "team-1": [{ id: "c1", name: "db", host: "db", port: 22, username: "root", vault_id: "team-1" }] };
     h.state.secrets.set("team-1:password:c1", "old");
     const before = secret({ host: "db", username: "root", password: "old" });
@@ -90,11 +99,19 @@ describe("checkManager and applyDecision", () => {
 
     const { pending } = await checkManager("bitwarden", true);
     expect(pending).toHaveLength(1);
-    expect(pending[0].changes.map((c) => [c.field, c.hereChanged])).toEqual([["password", false], ["totp", false]]);
+    expect(pending[0].changes.map((c) => [c.field, c.hereChanged])).toEqual([["password", false]]);
 
-    await applyDecision(pending[0], { password: true, totp: true });
+    await applyDecision(pending[0], { password: true });
     expect(h.writes).toEqual([["team-1", "password:c1", "new"]]);
-    expect((await checkManager("bitwarden", true)).pending.flatMap((p) => p.changes.map((c) => c.field))).toEqual(["totp"]);
+    expect((await checkManager("bitwarden", true)).pending).toEqual([]);
+  });
+
+  it("does not report a TOTP value Voltius can't compute codes from", async () => {
+    h.state.connections = [{ id: "c1", host: "db", port: 22, username: "", vault_id: "personal" }];
+    await addLinks([await newLink("bitwarden", "l1", [{ kind: "connection", id: "c1" }], secret({ host: "db" }))]);
+    h.state.items = [{ id: "l1" }];
+    h.state.read.set("l1", secret({ host: "db", totp: "steam://ABCDEF" }));
+    expect((await checkManager("bitwarden", true)).pending).toEqual([]);
   });
 
   it("does not mistake the Voltius defaults for local edits", async () => {
@@ -152,5 +169,30 @@ describe("checkManager and applyDecision", () => {
     expect(pending[0].changes.map((c) => c.field)).toEqual(["publicKey"]);
     await applyDecision(pending[0], { publicKey: true });
     expect(h.writes).toEqual([[null, "key:k1:private", "PRIV-NEW"], [null, "key:k1:public", "ssh-ed25519 NEW"]]);
+  });
+
+  it("a new public key without its private half is left pending, never wiping the stored key", async () => {
+    h.state.keys = [{ id: "k1", vault_id: "personal" }];
+    h.state.secrets.set("null:key:k1:private", "PRIV-OLD");
+    h.state.secrets.set("null:key:k1:public", "ssh-ed25519 OLD");
+    await addLinks([await newLink("onepassword", "k", [{ kind: "key", id: "k1" }], secret({ privateKey: "PRIV-OLD", publicKey: "ssh-ed25519 OLD" }))]);
+    h.state.items = [{ id: "k" }];
+    h.state.read.set("k", secret({ publicKey: "ssh-ed25519 NEW" }));
+    const { pending } = await checkManager("onepassword", true);
+    await applyDecision(pending[0], { publicKey: true });
+    expect(h.writes).toEqual([]);
+    expect(h.state.secrets.get("null:key:k1:private")).toBe("PRIV-OLD");
+    expect((await checkManager("onepassword", true)).pending[0].changes.map((c) => c.field)).toEqual(["publicKey"]);
+  });
+
+  it("a new key pair updates the key's type", async () => {
+    h.state.keys = [{ id: "k1", vault_id: "personal", key_type: "ED25519" }];
+    await addLinks([await newLink("onepassword", "k", [{ kind: "key", id: "k1" }], secret({ publicKey: "ssh-ed25519 OLD" }))]);
+    h.state.items = [{ id: "k" }];
+    const rsa = "-----BEGIN RSA PRIVATE KEY-----\nX\n-----END RSA PRIVATE KEY-----";
+    h.state.read.set("k", secret({ privateKey: rsa, publicKey: "ssh-rsa NEW" }));
+    const { pending } = await checkManager("onepassword", true);
+    await applyDecision(pending[0], { publicKey: true });
+    expect(h.updates).toEqual([["k1", expect.objectContaining({ key_type: "RSA" })]]);
   });
 });

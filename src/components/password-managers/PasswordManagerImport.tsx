@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { pmList, pmRead, pmStatus, pmUnlock, PM_MANAGERS, type PmItem, type PmManager, type PmState } from "@/services/passwordManagers/api";
 import { eidOf, isSshCandidate, toBundle, type LinkedKind, type PickedEntry } from "@/services/passwordManagers/mapping";
+import { usableTotp } from "@/services/totpSecret";
 import type { PmLink } from "@/services/passwordManagers/links";
 import { addLinks, loadLinkDoc, newLink } from "@/services/passwordManagers/check";
 import { importIntoVault } from "@/services/import-export/storeAccess";
@@ -13,15 +14,18 @@ const NAMES: Record<PmManager, string> = { onepassword: "1Password", bitwarden: 
 const CLI: Record<PmManager, string> = { onepassword: "op", bitwarden: "bw" };
 const SIGN_IN: Record<PmManager, string> = { onepassword: "op signin", bitwarden: "bw login" };
 
-type Phase = { kind: "loading" } | { kind: "state"; state: PmState } | { kind: "ready" } | { kind: "error"; message: string };
+type Phase = { kind: "idle" } | { kind: "loading" } | { kind: "state"; state: PmState } | { kind: "ready" } | { kind: "error"; message: string };
+
+const LINKED_KINDS: readonly LinkedKind[] = ["key", "connection", "identity"];
 
 const k = (key: string) => `importExport.passwordManagers.${key}`;
 
-/** Desktop only: picks entries from a password manager's CLI and imports them once. */
-export function PasswordManagerImport({ vaultId, onImported }: { vaultId: string; onImported?: () => void }) {
+/** Desktop only: picks entries from a password manager's CLI and imports them once into each of `vaultIds`. */
+export function PasswordManagerImport({ vaultIds, onImported }: { vaultIds: string[]; onImported?: () => void }) {
   const { t } = useTranslation();
-  const [manager, setManager] = useState<PmManager>("onepassword");
-  const [phase, setPhase] = useState<Phase>({ kind: "loading" });
+  // Nothing preselected: asking a manager's CLI can raise its unlock prompt.
+  const [manager, setManager] = useState<PmManager | null>(null);
+  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [items, setItems] = useState<PmItem[]>([]);
   const [linked, setLinked] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -50,7 +54,9 @@ export function PasswordManagerImport({ vaultId, onImported }: { vaultId: string
     }
   }, []);
 
-  useEffect(() => void load(manager), [manager, load]);
+  useEffect(() => {
+    if (manager) void load(manager);
+  }, [manager, load]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -60,6 +66,7 @@ export function PasswordManagerImport({ vaultId, onImported }: { vaultId: string
   }, [items, showAll, query]);
 
   const unlock = async () => {
+    if (!manager) return;
     setBusy(true);
     try {
       await pmUnlock(manager, password);
@@ -73,26 +80,41 @@ export function PasswordManagerImport({ vaultId, onImported }: { vaultId: string
   };
 
   const importSelected = async () => {
+    if (!manager) return;
     setBusy(true);
     try {
       const picked: PickedEntry[] = [];
       for (const item of items.filter((i) => selected.has(i.id))) {
         picked.push({ manager, item, secret: await pmRead(manager, item.id, false) });
       }
-      const personal = teamIdOfVault(vaultId) === null;
-      const res = await importIntoVault(toBundle(picked, personal), vaultId);
-      const maps: Record<LinkedKind, Map<string, string>> = { key: res.keyIds, connection: res.connectionIds, identity: res.identityIds };
+      let imported = 0;
+      const objectsOf = new Map<string, PmLink["objects"]>();
+      for (const vaultId of vaultIds) {
+        const res = await importIntoVault(toBundle(picked, teamIdOfVault(vaultId) === null), vaultId);
+        imported += res.imported;
+        // Only objects this import made are linked: a duplicate the vault already had stays the user's own.
+        for (const { item } of picked) {
+          for (const kind of LINKED_KINDS) {
+            const id = res.created[kind].get(eidOf(manager, item.id, kind));
+            if (id) objectsOf.set(item.id, [...(objectsOf.get(item.id) ?? []), { kind, id }]);
+          }
+        }
+      }
       const links: PmLink[] = [];
       for (const { item, secret } of picked) {
-        const objects = (Object.keys(maps) as LinkedKind[])
-          .map((kind) => ({ kind, id: maps[kind].get(eidOf(manager, item.id, kind)) }))
-          .filter((o): o is { kind: LinkedKind; id: string } => !!o.id);
-        if (objects.length > 0) links.push(await newLink(manager, item.id, objects, secret));
+        const objects = objectsOf.get(item.id);
+        if (objects) links.push(await newLink(manager, item.id, objects, secret));
       }
       await addLinks(links);
       setLinked((prev) => new Set([...prev, ...links.map((l) => l.itemId)]));
       setSelected(new Set());
-      setResult(t(k("imported"), { count: res.imported, manager: NAMES[manager] }));
+      const anyPersonal = vaultIds.some((v) => teamIdOfVault(v) === null);
+      const totpSkipped = anyPersonal ? picked.filter((p) => p.secret.totp && !usableTotp(p.secret.totp)).length : 0;
+      setResult(
+        [t(k("imported"), { count: imported, manager: NAMES[manager] }), totpSkipped > 0 ? t(k("totpSkipped"), { count: totpSkipped }) : null]
+          .filter(Boolean)
+          .join(" "),
+      );
       onImported?.();
     } catch (e) {
       setPhase({ kind: "error", message: String(e) });
@@ -129,12 +151,13 @@ export function PasswordManagerImport({ vaultId, onImported }: { vaultId: string
         {t(k("hint"))}
       </p>
 
+      {phase.kind === "idle" && <p className="text-sm text-(--t-text-dim)">{t(k("pickManager"))}</p>}
       {phase.kind === "loading" && <p className="text-sm text-(--t-text-dim)">{t(k("loading"))}</p>}
       {phase.kind === "error" && <p className="text-sm text-(--t-status-error)" role="alert">{phase.message}</p>}
-      {phase.kind === "state" && phase.state === "missing" && <p className="text-sm text-(--t-text-dim)">{t(k("missing"), { cli: CLI[manager] })}</p>}
+      {phase.kind === "state" && phase.state === "missing" && <p className="text-sm text-(--t-text-dim)">{t(k("missing"), { cli: manager ? CLI[manager] : "" })}</p>}
       {phase.kind === "state" && phase.state === "signedOut" && (
         <p className="text-sm text-(--t-text-dim)">
-          {t(k("signedOut"))} <code className="font-mono">{SIGN_IN[manager]}</code>
+          {t(k("signedOut"))} <code className="font-mono">{manager ? SIGN_IN[manager] : ""}</code>
         </p>
       )}
       {phase.kind === "state" && phase.state === "locked" && manager === "onepassword" && (
@@ -158,7 +181,7 @@ export function PasswordManagerImport({ vaultId, onImported }: { vaultId: string
         </form>
       )}
       {phase.kind === "state" && (
-        <button type="button" onClick={() => void load(manager)} className="self-start text-xs text-(--t-accent) hover:underline">
+        <button type="button" onClick={() => { if (manager) void load(manager); }} className="self-start text-xs text-(--t-accent) hover:underline">
           {t(k("retry"))}
         </button>
       )}

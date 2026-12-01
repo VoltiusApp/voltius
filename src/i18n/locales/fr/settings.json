@@ -706,6 +706,7 @@
         "checkNow": "Vérifier maintenant",
         "unlink": "Délier",
         "noChanges": "Aucune modification dans {{manager}}.",
+        "desktopOnly": "Bureau uniquement : la vérification des modifications lance la CLI du gestionnaire (op ou bw), absente des téléphones.",
         "state": {
           "unlocked": "Déverrouillé",
           "locked": "Verrouillé",
@@ -718,6 +719,7 @@
           "review": "Examiner",
           "apply": "Appliquer",
           "later": "Plus tard",
+          "applyFailed": "Impossible de reprendre {{count}} entrées. Elles restent dans la liste.",
           "removed": "Supprimée de {{manager}}. La délier ? La copie dans Voltius reste.",
           "conflict": "Modifié aussi dans Voltius",
           "fields": {

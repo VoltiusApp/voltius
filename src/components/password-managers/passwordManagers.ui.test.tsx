@@ -29,6 +29,10 @@ vi.mock("@/services/passwordManagers/check", () => ({
 vi.mock("@/services/import-export/storeAccess", () => ({ importIntoVault: vi.fn() }));
 vi.mock("@/services/secretRouting", () => ({ teamIdOfVault: () => null }));
 vi.mock("@/stores/toggleSettingsStore", () => ({ useToggle: () => [true, vi.fn()] }));
+vi.mock("@/components/settings/sections/shared", () => ({
+  useRowManaged: () => ({ key: undefined, locked: false, teams: [], resettable: true }),
+  RowControl: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/stores/connectionStore", () => ({ useConnectionStore: (sel: (s: unknown) => unknown) => sel({ connections: [{ id: "c1", name: "db01" }] }) }));
 vi.mock("@/stores/identityStore", () => ({ useIdentityStore: (sel: (s: unknown) => unknown) => sel({ identities: [] }) }));
 vi.mock("@/stores/keyStore", () => ({ useKeyStore: (sel: (s: unknown) => unknown) => sel({ keys: [] }) }));
@@ -54,7 +58,9 @@ describe("PasswordManagerImport", () => {
     h.pmStatus.mockResolvedValue({ state: "unlocked" });
     h.pmList.mockResolvedValue([item("key", "sshKey"), item("db", "login", "db01"), item("shop", "login")]);
     h.loadLinkDoc.mockResolvedValue({ version: 1, links: [{ manager: "onepassword", itemId: "db", objects: [], fields: {}, declined: {} }] });
-    render(<PasswordManagerImport vaultId="personal" />);
+    render(<PasswordManagerImport vaultIds={["personal"]} />);
+    expect(h.pmStatus).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("1Password"));
     await waitFor(() => expect(screen.getByLabelText("key")).toBeTruthy());
     expect(screen.queryByLabelText("shop")).toBeNull();
     expect((screen.getByLabelText("db") as HTMLInputElement).disabled).toBe(true);
@@ -86,6 +92,18 @@ describe("PasswordManagerChanges", () => {
     fireEvent.click(screen.getByText("settings.integrations.passwordManagers.changes.apply"));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(h.applyDecision).toHaveBeenCalledWith(pending[0], { password: true, username: false });
+  });
+
+  it("keeps going after a failed entry and keeps only that one listed", async () => {
+    const other: PendingChange = { ...pending[0], link: { ...link, itemId: "l2", objects: [{ kind: "connection", id: "c2" }] } };
+    h.applyDecision.mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce(undefined);
+    const onDone = vi.fn();
+    render(<PasswordManagerChanges pending={[pending[0], other]} onDone={onDone} onLater={() => {}} />);
+    fireEvent.click(screen.getByText("settings.integrations.passwordManagers.changes.apply"));
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    expect(h.applyDecision).toHaveBeenCalledTimes(2);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.getAllByLabelText("settings.integrations.passwordManagers.changes.fields.password")).toHaveLength(1);
   });
 });
 

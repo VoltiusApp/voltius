@@ -174,6 +174,24 @@ function GroupHeader({ label, icon, included, total, allSkipped, collapsed, onTo
 }
 
 // StrictMode re-runs mount effects; a reset there would drop an auto-extract already in flight.
+function SourceChip({ active, dimmed = false, onClick, children }: { active: boolean; dimmed?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors${choiceHover(active)}${dimmed ? " opacity-50" : ""}`}
+      style={{
+        background: active ? "color-mix(in srgb, var(--t-accent) 12%, transparent)" : "var(--t-bg-elevated)",
+        border: `1px solid ${active ? "var(--t-accent)" : "var(--t-border-hover)"}`,
+        color: active ? "var(--t-accent)" : "var(--t-text-primary)",
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 function useOnChange<T>(value: T, onChange: () => void) {
   const prev = useRef(value);
   useEffect(() => {
@@ -734,42 +752,23 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
       <div className="flex flex-col gap-2">
         <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("importExport.import.importFrom")}</p>
         <div data-chip-group className="flex flex-wrap gap-1.5">
-          {IMPORTERS.map(importer => {
-            const active = !pmMode && selectedSource === importer.key;
-            return (
-              <button
-                key={importer.key}
-                type="button"
-                onClick={() => { setPmMode(false); setSelectedSource(importer.key); }}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors${choiceHover(active)}`}
-                style={{
-                  background: active ? "color-mix(in srgb, var(--t-accent) 12%, transparent)" : "var(--t-bg-elevated)",
-                  border: `1px solid ${active ? "var(--t-accent)" : "var(--t-border-hover)"}`,
-                  color: active ? "var(--t-accent)" : "var(--t-text-primary)",
-                }}
-              >
-                {importer.key === "voltius"
-                  ? <LogoSvg style={{ height: 14, width: "auto" }} />
-                  : <Icon icon={importer.icon} width={14} />}
-                {importer.label}
-              </button>
-            );
-          })}
-          {!isMobile && (
-            <button
-              type="button"
-              onClick={() => setPmMode(true)}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors${choiceHover(pmMode)}`}
-              style={{
-                background: pmMode ? "color-mix(in srgb, var(--t-accent) 12%, transparent)" : "var(--t-bg-elevated)",
-                border: `1px solid ${pmMode ? "var(--t-accent)" : "var(--t-border-hover)"}`,
-                color: pmMode ? "var(--t-accent)" : "var(--t-text-primary)",
-              }}
+          {IMPORTERS.map(importer => (
+            <SourceChip
+              key={importer.key}
+              active={!pmMode && selectedSource === importer.key}
+              onClick={() => { setPmMode(false); setSelectedSource(importer.key); }}
             >
-              <Icon icon="lucide:key-square" width={14} />
-              {t("importExport.passwordManagers.chip")}
-            </button>
-          )}
+              {importer.key === "voltius"
+                ? <LogoSvg style={{ height: 14, width: "auto" }} />
+                : <Icon icon={importer.icon} width={14} />}
+              {importer.label}
+            </SourceChip>
+          ))}
+          {/* Selectable on phones too, so the reason it can't run there is shown. */}
+          <SourceChip active={pmMode} dimmed={isMobile} onClick={() => setPmMode(true)}>
+            <Icon icon="lucide:key-square" width={14} />
+            {t("importExport.passwordManagers.chip")}
+          </SourceChip>
         </div>
         {hintKey && !pmMode && (
           <p className="text-xs text-(--t-text-dim) flex items-center gap-1.5 mt-0.5">
@@ -786,7 +785,9 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         </div>
       )}
 
-      {pmMode && <PasswordManagerImport vaultId={resolveVaultIdForSave(targetVaultIds[0])} />}
+      {pmMode && (isMobile
+        ? <p className="text-sm text-(--t-text-dim)">{t("importExport.passwordManagers.desktopOnly")}</p>
+        : <PasswordManagerImport vaultIds={targetVaultIds.map(resolveVaultIdForSave)} />)}
 
       {!pmMode && (<>
       {source.autoExtract && !isMobile && !text.trim() && status.type !== "ready" && (

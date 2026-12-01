@@ -264,7 +264,10 @@
       "noEntries": "Žádné odpovídající záznamy.",
       "alreadyImported": "už importováno",
       "importSelected": "Importovat vybrané ({{count}})",
-      "imported": "Importováno objektů: {{count}}. Voltius ohlásí pozdější změny v {{manager}}."
+      "imported": "Importováno objektů: {{count}}. Voltius ohlásí pozdější změny v {{manager}}.",
+      "pickManager": "Vyberte správce hesel, jehož položky se mají načíst.",
+      "totpSkipped": "Vynechané TOTP klíče: {{count}}. Voltius umí použít jen klíč v Base32 nebo odkaz otpauth://totp.",
+      "desktopOnly": "Import ze správce hesel vyžaduje desktopovou aplikaci: položky čte přes rozhraní příkazového řádku správce (op nebo bw), které telefony nemají."
     }
   }
 }

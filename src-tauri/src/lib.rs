@@ -531,6 +531,7 @@ pub fn run() {
             commands::known_hosts::host_authority_import_text,
             commands::password_managers::pm_status,
             commands::password_managers::pm_unlock,
+            commands::password_managers::pm_forget,
             commands::password_managers::pm_list,
             commands::password_managers::pm_read,
             commands::password_managers::pm_links_load,

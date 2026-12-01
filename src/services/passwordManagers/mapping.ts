@@ -2,7 +2,8 @@
 // tagged with an export id that says which entry it came from.
 
 import { importedBundle, type ConnectionExport, type ExportBundle, type IdentityExport, type KeyExport } from "@/services/import-export/formats";
-import { encodeStoredTotp } from "@/services/totpSecret";
+import { encodeStoredTotp, usableTotp } from "@/services/totpSecret";
+import { detectKeyInfo } from "@/components/keychain/keyDetection";
 import type { PmItem, PmManager, PmSecret } from "./api";
 
 export type LinkedKind = "key" | "identity" | "connection";
@@ -25,7 +26,10 @@ export function toBundle(entries: PickedEntry[], personal: boolean): ExportBundl
   const keys: KeyExport[] = [];
   const connections: ConnectionExport[] = [];
   const identities: IdentityExport[] = [];
-  const totpOf = (s: PmSecret) => (personal && s.totp ? encodeStoredTotp({ secret: s.totp, autofill: false }) : undefined);
+  const totpOf = (s: PmSecret) => {
+    const totp = personal ? usableTotp(s.totp) : null;
+    return totp ? encodeStoredTotp({ secret: totp, autofill: false }) : undefined;
+  };
 
   for (const { manager, item, secret } of entries) {
     if (item.kind === "sshKey") {
@@ -33,6 +37,7 @@ export function toBundle(entries: PickedEntry[], personal: boolean): ExportBundl
       keys.push({
         _eid: eidOf(manager, item.id, "key"),
         name: item.title,
+        key_type: detectKeyInfo(secret.privateKey, secret.publicKey ?? "").type ?? undefined,
         tags: [],
         private_key: secret.privateKey,
         ...(secret.publicKey && { public_key: secret.publicKey }),

@@ -188,18 +188,9 @@ pub async fn status(quiet: bool) -> PmState {
 }
 
 async fn op_json(args: &[&str], quiet: bool) -> Result<String, String> {
-    let out = run("op", args, &env_for(quiet), TIMEOUT).await?;
-    if out.code == Some(0) {
-        Ok(out.stdout)
-    } else {
-        Err(out
-            .stderr
-            .lines()
-            .last()
-            .unwrap_or("op failed")
-            .trim()
-            .to_string())
-    }
+    run("op", args, &env_for(quiet), TIMEOUT)
+        .await?
+        .into_result("op failed")
 }
 
 pub async fn list(quiet: bool) -> Result<Vec<PmItem>, String> {

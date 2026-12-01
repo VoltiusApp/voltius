@@ -567,6 +567,7 @@
         "checkNow": "立即检查",
         "unlink": "取消关联",
         "noChanges": "{{manager}} 中没有更改。",
+        "desktopOnly": "仅限桌面：更改检查需要运行密码管理器的命令行工具（op 或 bw），手机上没有这些工具。",
         "state": {
           "unlocked": "已解锁",
           "locked": "已锁定",
@@ -579,6 +580,7 @@
           "review": "查看",
           "apply": "应用",
           "later": "稍后",
+          "applyFailed": "有 {{count}} 个条目未能应用，它们仍留在列表中。",
           "removed": "已从 {{manager}} 中删除。要取消关联吗？Voltius 中的副本会保留。",
           "conflict": "在 Voltius 中也已更改",
           "fields": {

@@ -5,7 +5,7 @@ vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 
 import { eidOf, isSshCandidate, toBundle } from "./mapping";
 import type { PmItem, PmSecret } from "./api";
-import { decodeStoredTotp } from "@/services/totpSecret";
+import { decodeStoredTotp, usableTotp } from "@/services/totpSecret";
 
 const item = (over: Partial<PmItem>): PmItem => ({
   id: "x",
@@ -67,5 +67,20 @@ describe("toBundle", () => {
     const entry = { manager: "bitwarden" as const, item: item({ id: "l1" }), secret: secret({ host: "db", username: "u", totp: "JBSWY3DPEHPK3PXP" }) };
     expect(decodeStoredTotp(toBundle([entry], true).connections[0].totp)).toEqual({ secret: "JBSWY3DPEHPK3PXP", autofill: false });
     expect(toBundle([entry], false).connections[0].totp).toBeUndefined();
+  });
+
+  it("a TOTP value Voltius can't compute codes from is left out", () => {
+    for (const totp of ["steam://ABCDEF", "otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP&counter=1", "not base32!"]) {
+      const entry = { manager: "bitwarden" as const, item: item({ id: "l1" }), secret: secret({ host: "db", totp }) };
+      expect(toBundle([entry], true).connections[0].totp).toBeUndefined();
+      expect(usableTotp(totp)).toBeNull();
+    }
+    expect(usableTotp("otpauth://totp/x?secret=JBSWY3DPEHPK3PXP")).not.toBeNull();
+  });
+
+  it("an ssh key carries its type", () => {
+    const pub = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl x";
+    const b = toBundle([{ manager: "bitwarden", item: item({ id: "k1", kind: "sshKey" }), secret: secret({ privateKey: "-----BEGIN RSA PRIVATE KEY-----\nX\n-----END RSA PRIVATE KEY-----", publicKey: pub }) }], true);
+    expect(b.keys[0].key_type).toBe("RSA");
   });
 });

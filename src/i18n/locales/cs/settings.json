@@ -712,6 +712,7 @@
         "checkNow": "Zkontrolovat teď",
         "unlink": "Zrušit propojení",
         "noChanges": "V {{manager}} nejsou žádné změny.",
+        "desktopOnly": "Jen na počítači: kontroly změn spouštějí rozhraní příkazového řádku správce hesel (op nebo bw), které telefony nemají.",
         "state": {
           "unlocked": "Odemčeno",
           "locked": "Zamčeno",
@@ -724,6 +725,7 @@
           "review": "Zobrazit",
           "apply": "Použít",
           "later": "Později",
+          "applyFailed": "Nepodařilo se převzít položky: {{count}}. Zůstávají v seznamu.",
           "removed": "Odstraněno z {{manager}}. Zrušit propojení? Kopie ve Voltiusu zůstane.",
           "conflict": "Změněno i ve Voltiusu",
           "fields": {

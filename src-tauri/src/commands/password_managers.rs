@@ -45,10 +45,17 @@ pub async fn pm_unlock(
     manager_id: String,
     password: String,
 ) -> Result<PmState, String> {
+    let password = zeroize::Zeroizing::new(password);
     match manager(&manager_id)? {
         Manager::Bitwarden => bitwarden::unlock(&session, &password).await,
         Manager::OnePassword => Err("1Password unlocks through op itself.".into()),
     }
+}
+
+/// Drops the Bitwarden session: the app locked, signed out or switched account.
+#[tauri::command]
+pub fn pm_forget(session: State<'_, BwSession>) {
+    session.forget();
 }
 
 #[tauri::command]

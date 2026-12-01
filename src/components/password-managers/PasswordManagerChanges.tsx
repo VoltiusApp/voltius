@@ -40,14 +40,20 @@ export function PasswordManagerChanges({ pending, onDone, onLater }: { pending: 
   }, [pending]);
   const [picks, setPicks] = useState(initial);
   const [busy, setBusy] = useState(false);
+  // Entries whose decision failed stay listed; the others are done.
+  const [left, setLeft] = useState(pending);
+  const [failed, setFailed] = useState(0);
 
   const apply = async () => {
     setBusy(true);
     try {
-      for (const p of pending) {
-        await applyDecision(p, Object.fromEntries(p.changes.map((c) => [c.field, !!picks[keyOf(p, c.field)]])));
+      const failures: PendingChange[] = [];
+      for (const p of left) {
+        await applyDecision(p, Object.fromEntries(p.changes.map((c) => [c.field, !!picks[keyOf(p, c.field)]]))).catch(() => failures.push(p));
       }
-      onDone();
+      if (failures.length === 0) return onDone();
+      setLeft(failures);
+      setFailed(failures.length);
     } finally {
       setBusy(false);
     }
@@ -57,7 +63,7 @@ export function PasswordManagerChanges({ pending, onDone, onLater }: { pending: 
     <div className="flex flex-col gap-4 w-[28rem] max-w-full p-5 rounded-xl bg-(--t-bg-elevated) border border-(--t-border)">
       <h2 className="text-sm font-semibold text-(--t-text-primary)">{t("settings.integrations.passwordManagers.changes.title")}</h2>
       <ul className="flex flex-col gap-3 max-h-[60vh] overflow-y-auto">
-        {pending.map((p) => (
+        {left.map((p) => (
           <li key={`${p.link.manager}:${p.link.itemId}`} className="flex flex-col gap-1.5">
             <p className="text-sm font-medium text-(--t-text-primary)">
               {nameOf(p.link)} <span className="text-xs text-(--t-text-dim)">· {MANAGER_NAMES[p.link.manager]}</span>
@@ -89,6 +95,11 @@ export function PasswordManagerChanges({ pending, onDone, onLater }: { pending: 
           </li>
         ))}
       </ul>
+      {failed > 0 && (
+        <p className="text-xs text-(--t-status-error)" role="alert">
+          {t("settings.integrations.passwordManagers.changes.applyFailed", { count: failed })}
+        </p>
+      )}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onLater} className="px-3 py-1.5 text-sm rounded-lg text-(--t-text-secondary) hover:bg-(--t-bg-input)">
           {t("settings.integrations.passwordManagers.changes.later")}

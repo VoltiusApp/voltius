@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Toggle } from "@/components/shared/Toggle";
 import { useToggle } from "@/stores/toggleSettingsStore";
+import { RowControl, useRowManaged } from "@/components/settings/sections/shared";
+import { isMobileShell } from "@/utils/platform";
 import { pmStatus, PM_MANAGERS, type PmManager, type PmState } from "@/services/passwordManagers/api";
 import { checkManager, loadLinkDoc, unlinkManager } from "@/services/passwordManagers/check";
 import { reportChanges, usePmChangesStore } from "./usePasswordManagerChecks";
@@ -19,6 +21,9 @@ interface Row {
 export function PasswordManagerSettings() {
   const { t } = useTranslation();
   const [notify, setNotify] = useToggle("password-manager-changes");
+  const managed = useRowManaged("appSettings.toggles.password-manager-changes");
+  // Phones have no op or bw: the section shows, greyed out, with the reason.
+  const desktop = !isMobileShell();
   const [rows, setRows] = useState<Record<PmManager, Row>>(() =>
     Object.fromEntries(PM_MANAGERS.map((m) => [m, { state: null, linked: 0, lastChecked: null }])) as Record<PmManager, Row>,
   );
@@ -37,7 +42,9 @@ export function PasswordManagerSettings() {
     setRows(next);
   }, []);
 
-  useEffect(() => void refresh(), [refresh]);
+  useEffect(() => {
+    if (desktop) void refresh();
+  }, [desktop, refresh]);
 
   const checkNow = async (m: PmManager) => {
     setBusy(m);
@@ -61,13 +68,16 @@ export function PasswordManagerSettings() {
   return (
     <div data-pm-settings>
       <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">{t(k("title"))}</h3>
+      {!desktop && <p className="mb-2 text-xs text-(--t-text-dim)">{t(k("desktopOnly"))}</p>}
       <div className="rounded-xl border border-(--t-border) divide-y divide-(--t-border)">
         <div className="flex items-start justify-between gap-4 px-4 py-3">
           <div className="min-w-0">
             <p className="text-sm text-(--t-text-primary)">{t("settings.toggleDefs.passwordManagerChanges.label")}</p>
             <p className="text-xs text-(--t-text-dim)">{t(k("hint"))}</p>
           </div>
-          <Toggle checked={notify} onChange={setNotify} aria-label={t("settings.toggleDefs.passwordManagerChanges.label")} />
+          <RowControl managed={managed}>
+            <Toggle checked={notify} onChange={setNotify} disabled={!desktop} aria-label={t("settings.toggleDefs.passwordManagerChanges.label")} />
+          </RowControl>
         </div>
         {PM_MANAGERS.map((m) => {
           const row = rows[m];
@@ -85,7 +95,7 @@ export function PasswordManagerSettings() {
               </div>
               <button
                 type="button"
-                disabled={busy !== null}
+                disabled={!desktop || busy !== null}
                 onClick={() => void checkNow(m)}
                 className="px-2.5 py-1.5 text-xs rounded-lg bg-(--t-bg-input) text-(--t-text-primary) disabled:opacity-50"
               >

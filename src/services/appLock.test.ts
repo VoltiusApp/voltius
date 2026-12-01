@@ -54,6 +54,12 @@ test("lock screen keeps the vault open and raises the overlay", async () => {
   expect(h.reload).not.toHaveBeenCalled();
 });
 
+test("the screen lock forgets an unlocked Bitwarden session", async () => {
+  useSecurityStore.setState({ lockAction: "screen" });
+  await lockApp();
+  expect(h.invoke).toHaveBeenCalledWith("pm_forget");
+});
+
 test("a no-password account always gets the screen lock, never the vault lock", async () => {
   h.mode = "local-nopassword";
   h.invoke.mockImplementation(async (cmd: unknown) => (cmd === "system_auth_available" ? true : undefined));

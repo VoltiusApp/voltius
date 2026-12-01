@@ -3,11 +3,12 @@
 
 import { connectionToFormData, useConnectionStore } from "@/stores/connectionStore";
 import { identityToFormData, useIdentityStore } from "@/stores/identityStore";
-import { useKeyStore } from "@/stores/keyStore";
+import { keyToFormData, useKeyStore } from "@/stores/keyStore";
 import { getLocalSecret, storeLocalSecret } from "@/services/vault";
 import { readSecretAt, removeSecretAt, teamIdOfVault, writeSecretAt } from "@/services/secretRouting";
 import { identityTotpKey, totpKey } from "@/services/teamVaultSecretKeys";
-import { decodeStoredTotp, encodeStoredTotp } from "@/services/totpSecret";
+import { decodeStoredTotp, encodeStoredTotp, usableTotp } from "@/services/totpSecret";
+import { detectKeyInfo } from "@/components/keychain/keyDetection";
 import { base64ToBytes, bytesToBase64 } from "@/utils/base64";
 import { pmLinksLoad, pmLinksSave, pmList, pmRead, pmStatus, type PmManager, type PmSecret, type PmState } from "./api";
 import { changesOf, hashFields, hashValues, importLinkKey, readLinkDoc, type FieldChange, type LinkField, type PmLink, type PmLinkDoc } from "./links";
@@ -87,6 +88,11 @@ export function findObject(kind: LinkedKind, id: string): Found | null {
   return findIn(s.keys, s.teamKeys, id);
 }
 
+const SECRET_KEYS: Record<Exclude<LinkedKind, "key">, { password: (id: string) => string; totp: (id: string) => string }> = {
+  connection: { password: (id) => `password:${id}`, totp: totpKey },
+  identity: { password: (id) => `identity:${id}:password`, totp: identityTotpKey },
+};
+
 /** What Voltius holds now for the link's objects. */
 async function voltiusValues(link: PmLink): Promise<Partial<Record<LinkField, string | number>>> {
   const values: Partial<Record<LinkField, string | number>> = {};
@@ -95,19 +101,22 @@ async function voltiusValues(link: PmLink): Promise<Partial<Record<LinkField, st
     const found = findObject(kind, id);
     if (!found) continue;
     const { item, team } = found;
-    if (kind === "connection") {
-      Object.assign(values, { username: item.username, host: item.host, port: item.port });
-      values.password = await read(team, `password:${id}`);
-      values.totp = decodeStoredTotp(await readSecretAt(team, totpKey(id)))?.secret;
-    } else if (kind === "identity") {
-      values.username = item.username as string;
-      values.password = await read(team, `identity:${id}:password`);
-      values.totp = decodeStoredTotp(await readSecretAt(team, identityTotpKey(id)))?.secret;
-    } else {
+    if (kind === "key") {
       values.publicKey = await read(team, `key:${id}:public`);
+      continue;
     }
+    if (kind === "connection") Object.assign(values, { username: item.username, host: item.host, port: item.port });
+    else values.username = item.username as string;
+    values.password = await read(team, SECRET_KEYS[kind].password(id));
+    values.totp = decodeStoredTotp(await readSecretAt(team, SECRET_KEYS[kind].totp(id)))?.secret;
   }
   return values;
+}
+
+/** A TOTP change can land only in a personal host or identity, and only as a usable secret. */
+function totpTakeable(link: PmLink, secret: PmSecret | null): boolean {
+  const personal = link.objects.some((o) => o.kind !== "key" && findObject(o.kind, o.id)?.team === null);
+  return personal && (!secret?.totp || usableTotp(secret.totp) !== null);
 }
 
 /** A link for a freshly imported entry: both baselines taken now, so nothing differs yet. */
@@ -150,7 +159,8 @@ export async function checkManager(manager: PmManager, quiet: boolean): Promise<
       kept.push(link);
       const secret = read.get(link.itemId) ?? null;
       const current = secret ? await hashFields(secret, key) : null;
-      const changes = changesOf(link, current, await hashValues(await voltiusValues(link), key));
+      const changes = changesOf(link, current, await hashValues(await voltiusValues(link), key))
+        .filter((c) => c.field !== "totp" || totpTakeable(link, secret));
       if (changes.length > 0) pending.push({ link: structuredClone(link), changes, secret });
       link.lastChecked = now;
     }
@@ -164,6 +174,39 @@ export async function checkManager(manager: PmManager, quiet: boolean): Promise<
 const writeOrRemove = (team: string | null, key: string, text: string) =>
   text ? writeSecretAt(team, key, text) : removeSecretAt(team, key);
 
+/** Writes `field` to one object; false when it can't hold the value. */
+async function writeOne(kind: LinkedKind, id: string, { item, team }: Found, field: LinkField, text: string, secret: PmSecret): Promise<boolean> {
+  if (kind === "key") {
+    // A key pair is taken over whole or not at all.
+    if (field !== "publicKey" || !secret.privateKey) return false;
+    await writeSecretAt(team, `key:${id}:private`, secret.privateKey);
+    await writeOrRemove(team, `key:${id}:public`, text);
+    const keyType = detectKeyInfo(secret.privateKey, text).type;
+    if (keyType) await useKeyStore.getState().updateKey(id, { ...keyToFormData(item as never), key_type: keyType });
+    return true;
+  }
+  const keys = SECRET_KEYS[kind];
+  if (field === "password") {
+    await writeOrRemove(team, keys.password(id), text);
+    return true;
+  }
+  if (field === "totp") {
+    if (team !== null || (text && !usableTotp(text))) return false;
+    const old = decodeStoredTotp(await readSecretAt(null, keys.totp(id)));
+    await writeOrRemove(null, keys.totp(id), text && encodeStoredTotp({ secret: text, autofill: old?.autofill ?? false }));
+    return true;
+  }
+  if (kind === "identity") {
+    if (field !== "username") return false;
+    await useIdentityStore.getState().updateIdentity(id, { ...identityToFormData(item as never), username: text });
+    return true;
+  }
+  if (field !== "username" && field !== "host" && field !== "port") return false;
+  const patch = field === "port" ? { port: Number(text) || 22 } : { [field]: text };
+  await useConnectionStore.getState().updateConnection(id, { ...connectionToFormData(item as never), ...patch });
+  return true;
+}
+
 /** Writes `field` from `secret` to the link's objects; false when nothing could be written. */
 async function writeField(link: PmLink, field: LinkField, secret: PmSecret): Promise<boolean> {
   const value = secret[field];
@@ -171,35 +214,7 @@ async function writeField(link: PmLink, field: LinkField, secret: PmSecret): Pro
   let wrote = false;
   for (const { kind, id } of link.objects) {
     const found = findObject(kind, id);
-    if (!found) continue;
-    const { item, team } = found;
-    if (kind === "connection") {
-      if (field === "username" || field === "host" || field === "port") {
-        const patch = field === "port" ? { port: Number(text) || 22 } : { [field]: text };
-        await useConnectionStore.getState().updateConnection(id, { ...connectionToFormData(item as never), ...patch });
-      } else if (field === "password") {
-        await writeOrRemove(team, `password:${id}`, text);
-      } else if (field === "totp") {
-        if (team !== null) continue; // TOTP stays personal
-        const old = decodeStoredTotp(await readSecretAt(null, totpKey(id)));
-        await writeOrRemove(null, totpKey(id), text && encodeStoredTotp({ secret: text, autofill: old?.autofill ?? false }));
-      } else continue;
-    } else if (kind === "identity") {
-      if (field === "username") {
-        await useIdentityStore.getState().updateIdentity(id, { ...identityToFormData(item as never), username: text });
-      } else if (field === "password") {
-        await writeOrRemove(team, `identity:${id}:password`, text);
-      } else if (field === "totp") {
-        if (team !== null) continue;
-        const old = decodeStoredTotp(await readSecretAt(null, identityTotpKey(id)));
-        await writeOrRemove(null, identityTotpKey(id), text && encodeStoredTotp({ secret: text, autofill: old?.autofill ?? false }));
-      } else continue;
-    } else if (field === "publicKey") {
-      // A new key pair: the private half goes along.
-      await writeOrRemove(team, `key:${id}:private`, secret.privateKey ?? "");
-      await writeOrRemove(team, `key:${id}:public`, text);
-    } else continue;
-    wrote = true;
+    if (found && (await writeOne(kind, id, found, field, text, secret))) wrote = true;
   }
   return wrote;
 }

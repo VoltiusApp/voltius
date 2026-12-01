@@ -926,6 +926,7 @@
         "checkNow": "Şimdi denetle",
         "unlink": "Bağlantıyı kaldır",
         "noChanges": "{{manager}} içinde değişiklik yok.",
+        "desktopOnly": "Yalnızca masaüstü: değişiklik denetimleri parola yöneticisinin CLI aracını (op veya bw) çalıştırır ve telefonlarda bu araç yoktur.",
         "state": {
           "unlocked": "Kilidi açık",
           "locked": "Kilitli",
@@ -938,6 +939,7 @@
           "review": "İncele",
           "apply": "Uygula",
           "later": "Sonra",
+          "applyFailed": "{{count}} girdi uygulanamadı. Listede kalıyorlar.",
           "removed": "{{manager}} içinden kaldırıldı. Bağlantı kaldırılsın mı? Voltius'taki kopya kalır.",
           "conflict": "Voltius'ta da değişti",
           "fields": {

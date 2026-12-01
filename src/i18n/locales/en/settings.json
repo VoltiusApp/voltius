@@ -700,6 +700,7 @@
         "checkNow": "Check now",
         "unlink": "Unlink",
         "noChanges": "No changes in {{manager}}.",
+        "desktopOnly": "Desktop only: the change checks run the password manager's CLI (op or bw), which phones don't have.",
         "state": {
           "unlocked": "Unlocked",
           "locked": "Locked",
@@ -712,6 +713,7 @@
           "review": "Review",
           "apply": "Apply",
           "later": "Later",
+          "applyFailed": "Could not take over {{count}} entries. They stay in the list.",
           "removed": "Removed from {{manager}}. Unlink it? The Voltius copy stays.",
           "conflict": "Changed in Voltius too",
           "fields": {

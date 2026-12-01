@@ -131,8 +131,17 @@ export async function importCtxOf(vaultId: string, reload: Reload = reloadAll): 
   });
 }
 
+/** `keyIds`/`connectionIds` also map skipped duplicates to the copy the vault already had; `created` only what this import made. */
 export async function importIntoVault(bundle: ExportBundle, vaultId: string, reload?: Reload) {
   const ctx = await importCtxOf(vaultId, reload);
+  const existed = new Set([...ctx.existingConnections, ...ctx.existingKeys, ...ctx.existingIdentities].map((o) => o.id));
   const { imported, errors } = await runImport(bundle, ctx);
-  return { imported, errors, keyIds: ctx.keyEidMap, connectionIds: ctx.connectionEidMap, identityIds: ctx.identityEidMap };
+  const made = (eids: Map<string, string>) => new Map([...eids].filter(([, id]) => !existed.has(id)));
+  return {
+    imported,
+    errors,
+    keyIds: ctx.keyEidMap,
+    connectionIds: ctx.connectionEidMap,
+    created: { key: made(ctx.keyEidMap), connection: made(ctx.connectionEidMap), identity: made(ctx.identityEidMap) },
+  };
 }

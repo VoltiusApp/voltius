@@ -234,7 +234,10 @@
       "noEntries": "Aucune entrée correspondante.",
       "alreadyImported": "déjà importé",
       "importSelected": "Importer la sélection ({{count}})",
-      "imported": "{{count}} objets importés. Voltius signalera les modifications ultérieures dans {{manager}}."
+      "imported": "{{count}} objets importés. Voltius signalera les modifications ultérieures dans {{manager}}.",
+      "pickManager": "Choisissez un gestionnaire de mots de passe pour lire ses entrées.",
+      "totpSkipped": "Secrets TOTP laissés de côté : {{count}}. Voltius n'accepte qu'un secret Base32 ou un lien otpauth://totp.",
+      "desktopOnly": "L'import depuis un gestionnaire de mots de passe nécessite l'application de bureau : elle lit les entrées via la CLI du gestionnaire (op ou bw), absente des téléphones."
     }
   }
 }
