@@ -13,6 +13,7 @@ vi.mock("@iconify/react", () => ({
 
 const h = vi.hoisted(() => ({
   containers: [] as DockerContainer[],
+  engines: { available: ["podman"], selected: "podman" } as { available: ("docker" | "podman")[]; selected: "docker" | "podman" | null },
 }));
 
 vi.mock("../services", () => ({
@@ -21,7 +22,8 @@ vi.mock("../services", () => ({
     action: vi.fn(async () => {}),
     openExecTerminal: vi.fn(async () => {}),
   }),
-  dockerEngine: vi.fn(async () => "podman"),
+  dockerEngine: vi.fn(async () => h.engines),
+  dockerSelectEngine: vi.fn(),
 }));
 
 import { createMobileDockerScreen } from "./MobileDockerScreen";
@@ -74,9 +76,22 @@ afterEach(cleanup);
 describe("MobileDockerScreen header", () => {
   test("names the host's container engine next to the host", async () => {
     h.containers = [];
+    h.engines = { available: ["podman"], selected: "podman" };
     const Screen = createMobileDockerScreen(makeApi());
     render(<Screen sessionId="s1" onBack={vi.fn()} />);
     expect(await screen.findByText("prod-box · Podman")).toBeTruthy();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+
+  test("offers a Docker / Podman switch only where both are installed", async () => {
+    h.containers = [];
+    h.engines = { available: ["docker", "podman"], selected: "docker" };
+    const Screen = createMobileDockerScreen(makeApi());
+    render(<Screen sessionId="s1" onBack={vi.fn()} />);
+    expect(await screen.findByRole("radiogroup")).toBeTruthy();
+    await userEvent.click(screen.getByRole("radio", { name: "Podman" }));
+    expect(screen.getByRole("radio", { name: "Podman" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("prod-box · Podman")).toBeTruthy();
   });
 });
 

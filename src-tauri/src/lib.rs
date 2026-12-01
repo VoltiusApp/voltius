@@ -666,7 +666,7 @@ pub fn run() {
             commands::docker::docker_list_images,
             commands::docker::docker_list_volumes,
             commands::docker::docker_list_networks,
-            commands::docker::docker_engine,
+            commands::docker::docker_engines,
             commands::docker::docker_container_action,
             commands::docker::docker_start_log_stream,
             commands::docker::docker_start_stack_log_stream,

@@ -341,7 +341,7 @@ async function redialSsh(
       return dial();
     });
   }
-  const target = containerTargetOf(exec);
+  const target = containerTargetOf(exec, connection.id);
   // Container tabs dropped together queue per host, so the first one's dial carries the rest.
   return withSessionConnectLock(`container-exec:${connection.id}`, () =>
     withSessionConnectLock(sessionId, async () => {

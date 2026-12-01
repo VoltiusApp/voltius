@@ -3,7 +3,8 @@ import { Icon } from "@iconify/react";
 import { useActiveSession } from "@voltius/ui";
 import { getDockerApi, useDockerT } from "../runtime";
 import { useDockerList } from "../useDockerList";
-import { ENGINE_NAMES, useContainerEngine } from "../useContainerEngine";
+import { useContainerEngine } from "../useContainerEngine";
+import { EngineSwitch } from "./EngineSwitch";
 import {
   createDockerListService,
   dockerListContainers,
@@ -372,11 +373,12 @@ export function DockerPanel() {
           </button>
         ))}
         <div className="flex items-center gap-0.5 px-1.5 border-l border-(--t-border)">
-          {engine && (
-            <span data-docker-engine={engine} title={t("engine")} className="px-1 text-[10px] text-(--t-text-muted)">
-              {ENGINE_NAMES[engine]}
-            </span>
-          )}
+          <EngineSwitch
+            available={engine.available}
+            selected={engine.selected}
+            onSelect={(picked) => { engine.select(picked); void fetchForView(state.view); }}
+            className="mr-0.5"
+          />
           <button
             onClick={() => dispatch({ type: state.searchOpen ? "CLOSE_SEARCH" : "OPEN_SEARCH" })}
             title={t("search")}

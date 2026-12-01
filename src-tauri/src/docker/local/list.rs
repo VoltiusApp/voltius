@@ -197,8 +197,8 @@ pub async fn list_stack_services(
 }
 
 /// The local backend only speaks the Docker API.
-pub async fn engine(_local_shell: Option<&str>) -> Result<Option<Engine>, String> {
-    Ok(Some(Engine::Docker))
+pub async fn engine(_local_shell: Option<&str>) -> Result<Vec<Engine>, String> {
+    Ok(vec![Engine::Docker])
 }
 
 #[cfg(test)]

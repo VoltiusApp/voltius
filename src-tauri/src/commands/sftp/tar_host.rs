@@ -190,7 +190,7 @@ mod tests {
     async fn a_host_that_answers_no_is_asked_once() {
         let (probe, log) = probe_of(
             ProcOptions::default(),
-            Some(&docker_exec("voltius-no-such-container")),
+            Some(&docker_exec(None, "voltius-no-such-container")),
         )
         .await;
         assert_eq!(probe.found().await, Ok(None));

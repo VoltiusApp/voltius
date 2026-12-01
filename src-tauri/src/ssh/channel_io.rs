@@ -221,6 +221,8 @@ pub enum ContainerTarget {
     Docker {
         container_id: String,
         lxc_vmid: Option<u32>,
+        #[serde(default)]
+        engine: Option<crate::docker::engine::Engine>,
     },
 }
 
@@ -236,12 +238,17 @@ impl ContainerTarget {
             Self::Docker {
                 container_id,
                 lxc_vmid,
+                engine,
             } => {
                 let host = lxc_vmid.map(pct_exec);
                 let exec = format!("docker exec -it {}", shell_quote(container_id));
                 let cmd = run_in(
                     host.as_deref(),
-                    &crate::docker::engine::with_engine_on(platform, &container_shell(&exec)),
+                    &crate::docker::engine::with_engine_on(
+                        platform,
+                        *engine,
+                        &container_shell(&exec),
+                    ),
                 );
                 (host, cmd)
             }
@@ -372,6 +379,13 @@ mod tests {
         assert_eq!(machine.as_deref(), Some("pct exec 101 --"));
         assert!(cmd.starts_with("pct exec 101 -- sh -c '"), "{cmd}");
         assert!(cmd.contains(r"docker exec -it '\''web'\''"), "{cmd}");
+    }
+
+    #[test]
+    fn a_docker_shell_runs_on_the_chosen_engine() {
+        let (_, cmd) =
+            target(r#"{"kind":"docker","containerId":"web","engine":"podman"}"#).shell(None);
+        assert!(cmd.starts_with("sh -c 'docker() { podman"), "{cmd}");
     }
 
     #[test]

@@ -1,23 +1,31 @@
 import { invoke } from "@/lib/invoke";
+import { dockerEngineFor } from "@/services/dockerEngine";
 import type { ContainerExec, ContainerTarget, TerminalSession } from "@/types";
+
+type DockerContainerTarget = Extract<ContainerTarget, { kind: "docker" }>;
+
+function dockerTarget(containerId: string, lxcVmid: number | undefined, connectionId: string | undefined): DockerContainerTarget {
+  const engine = dockerEngineFor(connectionId);
+  return { kind: "docker", containerId, lxcVmid, ...(engine && { engine }) };
+}
 
 export function containerExecOpen(sessionId: string, viaSessionId: string, target: ContainerTarget): Promise<void> {
   return invoke<void>("container_exec_open", { sessionId, viaSessionId, target });
 }
 
-export function containerTargetOf(exec: ContainerExec): ContainerTarget {
+export function containerTargetOf(exec: ContainerExec, connectionId?: string): ContainerTarget {
   return exec.kind === "lxc"
     ? { kind: "lxc", vmid: exec.vmid }
-    : { kind: "docker", containerId: exec.containerId, lxcVmid: exec.lxcVmid };
+    : dockerTarget(exec.containerId, exec.lxcVmid, connectionId);
 }
 
 /** A docker exec opened from a container tab reaches the daemon that tab's LXC runs. */
 export function dockerTargetFrom(
   via: TerminalSession | undefined,
   containerId: string,
-): Extract<ContainerTarget, { kind: "docker" }> {
+): DockerContainerTarget {
   const exec = via?.containerExec;
-  return { kind: "docker", containerId, lxcVmid: exec?.kind === "lxc" ? exec.vmid : exec?.lxcVmid };
+  return dockerTarget(containerId, exec?.kind === "lxc" ? exec.vmid : exec?.lxcVmid, via?.connectionId);
 }
 
 /** Tabs on `session`'s host whose connection may carry its container shell, parent first. A tab

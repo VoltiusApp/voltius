@@ -1,3 +1,4 @@
+use crate::docker::engine::Engine;
 use crate::ssh::channel_io::ChannelIo;
 use crate::ssh::client::{ConnectedSession, SessionInput, SshClient};
 use crate::ssh::exec::{nest, stdout_within, wrap};
@@ -25,9 +26,15 @@ pub struct Machine {
     pub handle: Arc<russh::client::Handle<SshClient>>,
     pub inside: Option<String>,
     pub platform: Option<&'static str>,
+    /// The container engine docker command lines run on; `None` prefers Docker, then Podman.
+    pub engine: Option<Engine>,
 }
 
 impl Machine {
+    pub fn using(self, engine: Option<Engine>) -> Self {
+        Self { engine, ..self }
+    }
+
     pub fn wrap(&self, cmd: &str) -> String {
         wrap(self.inside.as_deref(), cmd)
     }
@@ -235,6 +242,7 @@ impl SessionManager {
             handle: Arc::clone(&s.handle),
             inside: s.machine.clone(),
             platform: s.platform,
+            engine: None,
         })
         .await
     }

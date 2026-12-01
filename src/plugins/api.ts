@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ConnectionType, SerialConnectParams } from "@/types";
+import type { ConnectionType, ContainerEngine, SerialConnectParams } from "@/types";
 import type { AppTheme } from "@/themes/types";
 import type { Locale } from "@/stores/localeStore";
 import type { PluginAuditAction } from "@/services/auditContext";
@@ -18,6 +18,7 @@ import type { SyncSummary } from "@/services/sshConfig/sync";
 export type { ExportResult, ExportType, ImportResult } from "./domains/importexport";
 
 export type { PluginAuditAction } from "@/services/auditContext";
+export type { ContainerEngine } from "@/types";
 export type { DomainResult } from "./domains/result";
 export type {
   PluginTeam, PluginTeamMember, PluginTeamKeyStatus, PluginMemberKeyState,
@@ -731,7 +732,11 @@ export interface DockerTarget {
   localShell: string | null;
 }
 
-export type ContainerEngine = "docker" | "podman";
+/** The engines installed on a host, Docker first, and the one its docker commands run on. */
+export interface DockerEngineState {
+  available: ContainerEngine[];
+  selected: ContainerEngine | null;
+}
 
 /**
  * Docker container/image/volume/network/stack management. GATED, split two ways
@@ -782,8 +787,9 @@ export interface DockerAPI {
   };
   system: {
     prune(t: DockerTarget): Promise<string>;
-    /** The CLI that answers as `docker` on the host: Podman stands in where Docker is missing. */
-    engine(t: DockerTarget): Promise<ContainerEngine | null>;
+    engine(t: DockerTarget): Promise<DockerEngineState>;
+    /** Remembered per host on this device; every docker command, tab and file browser on it follows. */
+    selectEngine(t: DockerTarget, engine: ContainerEngine): void;
   };
   exec: {
     /** Opens an interactive shell into the container and returns the new session's id.

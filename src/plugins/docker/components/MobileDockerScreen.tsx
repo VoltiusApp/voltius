@@ -5,6 +5,7 @@ import type { PluginAPI, MobileScreenProps } from "@/plugins/api";
 import { createMobileDockerListService } from "../services";
 import { useDockerList } from "../useDockerList";
 import { ENGINE_NAMES, useContainerEngine } from "../useContainerEngine";
+import { EngineSwitch } from "./EngineSwitch";
 import type { ContainerAction, DockerContainer } from "../types";
 import { containerStateTone } from "../containerStateTone";
 import { PortChips } from "./PortChips";
@@ -136,10 +137,13 @@ export function createMobileDockerScreen(api: PluginAPI): FC<MobileScreenProps> 
       <div className="absolute inset-0 z-30 flex flex-col bg-(--t-bg-base)">
         <MobileScreenHeader
           title={t("title")}
-          subtitle={[session?.connectionName, engine && ENGINE_NAMES[engine]].filter(Boolean).join(" · ") || undefined}
+          subtitle={[session?.connectionName, engine.selected && ENGINE_NAMES[engine.selected]].filter(Boolean).join(" · ") || undefined}
           onBack={onBack}
         >
           <div className="flex items-center gap-1">
+            {engine.available.length > 1 && (
+              <EngineSwitch available={engine.available} selected={engine.selected} onSelect={(picked) => { engine.select(picked); void refresh(); }} />
+            )}
             <button
               onClick={() => setShowAll((v) => !v)}
               className="text-xs px-2 py-1 rounded-lg"

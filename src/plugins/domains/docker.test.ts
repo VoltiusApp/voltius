@@ -3,7 +3,19 @@ import { describe, test, expect, vi, beforeEach } from "vitest";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: unknown[]) => invoke(...a) }));
 const openDockerExec = vi.fn();
-vi.mock("@/services/execSession", () => ({ openDockerExec: (...a: unknown[]) => openDockerExec(...a) }));
+vi.mock("@/services/execSession", () => ({
+  openDockerExec: (...a: unknown[]) => openDockerExec(...a),
+  connectionIdOf: (sessionId: string) => (sessionId === "s1" ? "conn1" : undefined),
+}));
+const prefs = vi.hoisted(() => ({ byHost: {} as Record<string, "docker" | "podman"> }));
+vi.mock("@/services/dockerEngine", () => ({
+  dockerEngineFor: (host?: string) => (host ? prefs.byHost[host] : undefined),
+  setDockerEngineFor: (host: string | undefined, engine?: "docker" | "podman") => {
+    if (!host) return;
+    if (engine) prefs.byHost[host] = engine;
+    else delete prefs.byHost[host];
+  },
+}));
 
 import { createDockerAPI } from "./docker";
 
@@ -17,6 +29,7 @@ const T = { sessionId: "s1", isRemote: true, localShell: null };
 
 describe("createDockerAPI", () => {
   beforeEach(() => {
+    prefs.byHost = {};
     invoke.mockReset();
     fakeStreams.start.mockClear();
     fakeStreams.stop.mockClear();
@@ -30,6 +43,7 @@ describe("createDockerAPI", () => {
       sessionId: "s1",
       isRemote: true,
       localShell: null,
+      engine: null,
       all: true,
     });
   });
@@ -41,6 +55,7 @@ describe("createDockerAPI", () => {
       sessionId: "s1",
       isRemote: true,
       localShell: null,
+      engine: null,
       containerId: "c1",
       action: "restart",
     });
@@ -56,6 +71,7 @@ describe("createDockerAPI", () => {
       sessionId: "s1",
       isRemote: true,
       localShell: null,
+      engine: null,
       containerId: "c1",
       image: "nginx:latest",
     });
@@ -68,6 +84,7 @@ describe("createDockerAPI", () => {
       sessionId: "s1",
       isRemote: true,
       localShell: null,
+      engine: null,
       image: "nginx:latest",
       recreate: true,
     });
@@ -88,10 +105,32 @@ describe("createDockerAPI", () => {
     ]);
   });
 
-  test("system.engine asks the docker_engine command", async () => {
-    invoke.mockResolvedValue("podman");
-    await expect(createDockerAPI(fakeStreams).system.engine(T)).resolves.toBe("podman");
-    expect(invoke).toHaveBeenCalledWith("docker_engine", { sessionId: "s1", isRemote: true, localShell: null });
+  test("system.engine lists the host's engines and selects Docker first", async () => {
+    invoke.mockResolvedValue(["docker", "podman"]);
+    await expect(createDockerAPI(fakeStreams).system.engine(T)).resolves.toEqual({ available: ["docker", "podman"], selected: "docker" });
+    expect(invoke).toHaveBeenCalledWith("docker_engines", { ...T, engine: null });
+  });
+
+  test("a host's picked engine rides along on every docker command for that host", async () => {
+    const api = createDockerAPI(fakeStreams);
+    api.system.selectEngine(T, "podman");
+    invoke.mockResolvedValue(["docker", "podman"]);
+    await expect(api.system.engine(T)).resolves.toEqual({ available: ["docker", "podman"], selected: "podman" });
+    invoke.mockResolvedValue([]);
+    await api.containers.list(T);
+    expect(invoke).toHaveBeenLastCalledWith("docker_list_containers", { ...T, engine: "podman", all: true });
+    await api.logs.start(T, "c1", 10);
+    expect(fakeStreams.start).toHaveBeenLastCalledWith("docker-logs", { ...T, engine: "podman", containerId: "c1", tail: 10 });
+    await api.containers.list({ ...T, sessionId: "other-host" });
+    expect(invoke).toHaveBeenLastCalledWith("docker_list_containers", { ...T, sessionId: "other-host", engine: null, all: true });
+  });
+
+  test("a picked engine the host no longer has is forgotten", async () => {
+    const api = createDockerAPI(fakeStreams);
+    api.system.selectEngine(T, "podman");
+    invoke.mockResolvedValue(["docker"]);
+    await expect(api.system.engine(T)).resolves.toEqual({ available: ["docker"], selected: "docker" });
+    expect(prefs.byHost.conn1).toBeUndefined();
   });
 
   test("logs.start uses the docker-logs stream kind", async () => {
@@ -100,6 +139,7 @@ describe("createDockerAPI", () => {
       sessionId: "s1",
       isRemote: true,
       localShell: null,
+      engine: null,
       containerId: "c1",
       tail: 100,
     });
@@ -113,6 +153,7 @@ describe("createDockerAPI", () => {
       sessionId: "s1",
       isRemote: true,
       localShell: null,
+      engine: null,
       stackName: "web",
       tail: 50,
     });

@@ -1,9 +1,24 @@
 import { invoke } from "@/lib/invoke";
+import type { ContainerEngine } from "@/types";
 import type { DockerAPI, DockerTarget, StreamsAPI } from "../api";
 import { dockerExecLabel } from "@/services/containerExec";
-import { openDockerExec } from "@/services/execSession";
+import { dockerEngineFor, setDockerEngineFor } from "@/services/dockerEngine";
+import { connectionIdOf, openDockerExec } from "@/services/execSession";
 
-const t = (target: DockerTarget) => ({ ...target });
+const hostOf = (target: DockerTarget) => (target.isRemote ? connectionIdOf(target.sessionId) : undefined);
+
+const t = (target: DockerTarget) => ({ ...target, engine: dockerEngineFor(hostOf(target)) ?? null });
+
+async function engineState(target: DockerTarget) {
+  const host = hostOf(target);
+  const available = await invoke<ContainerEngine[]>("docker_engines", t(target));
+  let selected = dockerEngineFor(host);
+  if (selected && !available.includes(selected)) {
+    setDockerEngineFor(host, undefined);
+    selected = undefined;
+  }
+  return { available, selected: selected ?? available[0] ?? null };
+}
 
 export function createDockerAPI(streams: StreamsAPI): DockerAPI {
   return {
@@ -58,7 +73,8 @@ export function createDockerAPI(streams: StreamsAPI): DockerAPI {
     },
     system: {
       prune: (target) => invoke("docker_system_prune", t(target)),
-      engine: (target) => invoke("docker_engine", t(target)),
+      engine: engineState,
+      selectEngine: (target, engine) => setDockerEngineFor(hostOf(target), engine),
     },
     exec: {
       // Remote-only: the local-shell branch spawns a client-side PTY in runtime.ts.

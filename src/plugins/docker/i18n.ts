@@ -6,6 +6,7 @@ import type { PluginLocale } from "@/plugins/api";
 const pt: Record<string, string> = {
   "title": "Contêineres",
   "engine": "Mecanismo de contêineres deste host",
+  "engineSwitch": "O Docker e o Podman estão instalados: escolha qual gerenciar neste host",
   "filterAll": "Todos",
   "filterRunning": "Em execução",
   "needsSshTitle": "Os contêineres precisam de uma sessão SSH",
@@ -124,6 +125,7 @@ const pt: Record<string, string> = {
 const ptPt: Record<string, string> = {
   "title": "Contêineres",
   "engine": "Motor de contêineres deste host",
+  "engineSwitch": "O Docker e o Podman estão instalados: escolha qual gerir neste host",
   "filterAll": "Todos",
   "filterRunning": "Em execução",
   "needsSshTitle": "Os contêineres precisam de uma sessão SSH",
@@ -243,6 +245,7 @@ export const messages: Record<PluginLocale, Record<string,string>> = {
   en: {
     "title": "Containers",
     "engine": "Container engine on this host",
+    "engineSwitch": "Docker and Podman are both installed: pick which one to manage on this host",
     "filterAll": "All",
     "filterRunning": "Running",
     "needsSshTitle": "Containers need an SSH session",
@@ -353,6 +356,7 @@ export const messages: Record<PluginLocale, Record<string,string>> = {
   fr: {
     "title": "Conteneurs",
     "engine": "Moteur de conteneurs de cet hôte",
+    "engineSwitch": "Docker et Podman sont installés : choisissez lequel gérer sur cet hôte",
     "filterAll": "Tout",
     "filterRunning": "En cours",
     "needsSshTitle": "Les conteneurs nécessitent une session SSH",
@@ -462,6 +466,7 @@ export const messages: Record<PluginLocale, Record<string,string>> = {
   ru: {
     "title": "Контейнеры",
     "engine": "Движок контейнеров на этом хосте",
+    "engineSwitch": "Установлены и Docker, и Podman: выберите, каким управлять на этом хосте",
     "filterAll": "Все",
     "filterRunning": "Запущенные",
     "needsSshTitle": "Для контейнеров нужна SSH-сессия",
@@ -585,6 +590,7 @@ export const messages: Record<PluginLocale, Record<string,string>> = {
   zh: {
     "title": "容器",
     "engine": "此主机上的容器引擎",
+    "engineSwitch": "此主机同时安装了 Docker 和 Podman：请选择要管理的引擎",
     "filterAll": "全部",
     "filterRunning": "运行中",
     "needsSshTitle": "容器需要 SSH 会话",
@@ -694,6 +700,7 @@ export const messages: Record<PluginLocale, Record<string,string>> = {
   tr: {
     "title": "Konteynerler",
     "engine": "Bu sunucudaki konteyner motoru",
+    "engineSwitch": "Docker ve Podman birlikte kurulu: bu sunucuda hangisini yöneteceğinizi seçin",
     "filterAll": "Tümü",
     "filterRunning": "Çalışanlar",
     "needsSshTitle": "Konteynerler için SSH oturumu gerekir",
@@ -803,6 +810,7 @@ export const messages: Record<PluginLocale, Record<string,string>> = {
   cs: {
     "title": "Kontejnery",
     "engine": "Kontejnerový engine na tomto hostu",
+    "engineSwitch": "Na hostu je Docker i Podman: vyberte, který chcete spravovat",
     "filterAll": "Vše",
     "filterRunning": "Běžící",
     "needsSshTitle": "Kontejnery vyžadují SSH relaci",

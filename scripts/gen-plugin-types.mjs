@@ -38,6 +38,7 @@ const sharing = read("src/plugins/domains/sharing.ts");
 const preamble = [
   extract(types, "SerialConnectParams"),
   extract(types, "JumpHost"),
+  extract(types, "ContainerEngine"),
   extract(themes, "TerminalTheme"),
   extract(themes, "UITheme"),
   extract(themes, "AppTheme"),

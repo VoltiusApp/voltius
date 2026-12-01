@@ -325,8 +325,10 @@ export interface TerminalSession {
 }
 
 /** `lxcVmid`: the docker daemon runs inside that LXC. */
+export type ContainerEngine = "docker" | "podman";
+
 export type ContainerTarget =
-  | { kind: "docker"; containerId: string; lxcVmid?: number }
+  | { kind: "docker"; containerId: string; lxcVmid?: number; engine?: ContainerEngine }
   | { kind: "lxc"; vmid: number };
 
 export type ContainerExec = ContainerTarget & { parentSessionId: string };
