@@ -1698,6 +1698,10 @@
           "label": "Nova aba",
           "desc": "Ir para a visualização de hosts"
         },
+        "openLocalTerminal": {
+          "label": "Abrir terminal local",
+          "desc": "Abre a shell preferida num novo separador"
+        },
         "duplicateSession": {
           "label": "Duplicar sessão",
           "desc": "Abrir um segundo terminal no mesmo host"

@@ -1462,6 +1462,10 @@
           "label": "New Tab",
           "desc": "Go to hosts view"
         },
+        "openLocalTerminal": {
+          "label": "Open Local Terminal",
+          "desc": "Open your preferred shell in a new tab"
+        },
         "duplicateSession": {
           "label": "Duplicate Session",
           "desc": "Open a second terminal on the same host"

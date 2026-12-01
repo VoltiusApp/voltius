@@ -20,7 +20,7 @@ type TranslateFn = (key: string, opts?: Record<string, unknown>) => string;
 
 const GROUPS: Group[] = [
   { id: "global",     ids: ["omni", "shortcuts", "themes"] },
-  { id: "tabs",       ids: ["new-tab", "duplicate-session", "duplicate-session-split", "close-tab", "next-tab", "prev-tab"] },
+  { id: "tabs",       ids: ["new-tab", "open-local-terminal", "duplicate-session", "duplicate-session-split", "close-tab", "next-tab", "prev-tab"] },
   { id: "navigation", ids: ["sidebar", "filter"] },
   { id: "editing",    ids: ["delete", "rename", "undo", "redo"] },
 ];
