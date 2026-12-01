@@ -49,7 +49,11 @@ export function PasswordManagerChanges({ pending, onDone, onLater }: { pending: 
     try {
       const failures: PendingChange[] = [];
       for (const p of left) {
-        await applyDecision(p, Object.fromEntries(p.changes.map((c) => [c.field, !!picks[keyOf(p, c.field)]]))).catch(() => failures.push(p));
+        try {
+          await applyDecision(p, Object.fromEntries(p.changes.map((c) => [c.field, !!picks[keyOf(p, c.field)]])));
+        } catch {
+          failures.push(p);
+        }
       }
       if (failures.length === 0) return onDone();
       setLeft(failures);
