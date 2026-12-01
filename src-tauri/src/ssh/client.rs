@@ -933,7 +933,8 @@ async fn authenticate_handle_inner<H: client::Handler>(
         }
     }
     // Without a password, only a second factor is asked: a lone key rejection stays a rejection.
-    if remaining.contains(&MethodKind::KeyboardInteractive) && (password.is_some() || first_factor) {
+    if remaining.contains(&MethodKind::KeyboardInteractive) && (password.is_some() || first_factor)
+    {
         return authenticate_keyboard_interactive(handle, username, password, ask).await;
     }
 
@@ -3902,11 +3903,13 @@ mod two_factor_tests {
         type Error = russh::Error;
 
         async fn auth_password(&mut self, _: &str, password: &str) -> Result<Auth, Self::Error> {
-            Ok(if self.first == Some(Password) && password == SECRET && !self.refuse_first {
-                self.partial()
-            } else {
-                self.reject()
-            })
+            Ok(
+                if self.first == Some(Password) && password == SECRET && !self.refuse_first {
+                    self.partial()
+                } else {
+                    self.reject()
+                },
+            )
         }
 
         async fn auth_publickey(
@@ -4065,7 +4068,8 @@ mod two_factor_tests {
         let server = TwoFactorServer::new(None, &[("Password:", SECRET)]);
         let err = sign_in(server, None, None, Some(&ask)).await.unwrap_err();
         assert!(
-            err.to_string().contains("No authentication method provided"),
+            err.to_string()
+                .contains("No authentication method provided"),
             "{err}"
         );
         assert!(seen.lock().unwrap().is_empty());
@@ -4188,7 +4192,10 @@ mod two_factor_tests {
             "(admin@2fa-gw) Password:",
             "Password for root@current-db:",
         ] {
-            assert!(matches!(classify_prompt(&p(text)), PromptKind::Password), "{text}");
+            assert!(
+                matches!(classify_prompt(&p(text)), PromptKind::Password),
+                "{text}"
+            );
         }
     }
 }
