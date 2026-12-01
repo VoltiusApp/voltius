@@ -2,6 +2,8 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
 import { buildQuickConnectConnection, buildWebQuickConnectConnection, type QuickConnectTarget } from "@/services/quickConnect";
 import { connectionTarget, refuseWhilePreviewing } from "@/services/previewGuard";
+import { matchShortcut } from "@/stores/shortcutStore";
+import { isMobileShell } from "@/utils/platform";
 
 /** Bring the terminal view forward, closing the panels that would cover it. */
 export function goToTerminal(): void {
@@ -40,6 +42,13 @@ export function launchLocal(): void {
   if (refuseWhilePreviewing()) return;
   useSessionStore.getState().connectLocal().catch(() => {});
   goToTerminal();
+}
+
+/** Shared by the window handler and xterm's key handler. Returns true when the event was the shortcut. */
+export function handleLocalTerminalShortcut(e: KeyboardEvent): boolean {
+  if (isMobileShell() || !matchShortcut("open-local-terminal", e)) return false;
+  if (e.type === "keydown" && !e.repeat) launchLocal();
+  return true;
 }
 
 /**

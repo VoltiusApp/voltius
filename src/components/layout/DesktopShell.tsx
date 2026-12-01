@@ -1,4 +1,3 @@
-import { useLocalTerminalShortcut } from "@/hooks/useLocalTerminalShortcut";
 import TitleBar from "@/components/layout/TitleBar";
 import VaultSidebar from "@/components/layout/VaultSidebar";
 import VaultHeader from "@/components/layout/VaultHeader";
@@ -17,7 +16,6 @@ import { useUIStore } from "@/stores/uiStore";
 import { usePreviewStore } from "@/stores/previewStore";
 
 export default function DesktopShell() {
-  useLocalTerminalShortcut();
   const previewing = usePreviewStore((s) => s.session !== null);
   const omniOpen = useUIStore((s) => s.omniOpen);
   const setOmniOpen = useUIStore((s) => s.setOmniOpen);

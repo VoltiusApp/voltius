@@ -10,6 +10,7 @@ import { matchPanelShortcut } from "@/hooks/panelShortcuts";
 import { useHistoryStore } from "@/stores/historyStore";
 import { openTerminalSearch, isTerminalSearchNavKey, handleTerminalSearchNav, handleTerminalActionShortcut } from "@/hooks/useTerminal";
 import { handleDuplicateShortcut } from "@/services/duplicateSession";
+import { handleLocalTerminalShortcut } from "@/services/launch";
 import { pluginSectionIdOf } from "@/components/terminal/terminalPanels";
 
 const CLIPBOARD_TABS = new Set(["hosts", "keychain", "port-forwarding", "snippets"]);
@@ -88,7 +89,7 @@ export function useKeyboard() {
 
       const activeId = useSessionStore.getState().activeSessionId;
       const terminalId = useUIStore.getState().activeNav === "terminal" ? activeId : null;
-      if (handleDuplicateShortcut(e, activeId) || handleTerminalActionShortcut(e, terminalId)) {
+      if (handleLocalTerminalShortcut(e) || handleDuplicateShortcut(e, activeId) || handleTerminalActionShortcut(e, terminalId)) {
         e.preventDefault();
         return;
       }
