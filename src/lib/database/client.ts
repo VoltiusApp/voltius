@@ -1,4 +1,5 @@
 import { invoke } from "@/lib/invoke";
+import { scriptBatches } from "./script";
 import { closePfTunnel, openPfTunnel } from "@/services/portForwardingTunnels";
 import { withLeaveLockSuppressed } from "@/services/leaveLockSuppression";
 import { saveGridEdits, type Cell, type DatabaseEngine, type GridEdit, type GridTable, type Statement } from "./gridEdits";
@@ -64,6 +65,17 @@ export async function query(id: string, statement: Statement): Promise<ResultSet
 }
 
 export const transaction = (id: string, op: "begin" | "commit" | "rollback") => request<void>(id, op);
+
+export async function runScript(session: DatabaseSession, sql: string): Promise<number> {
+  if (new TextEncoder().encode(sql).length > 1024*1024) throw Error("SQL script exceeds 1 MiB");
+  if (session.engine === "sqlite") return request<number>(session.id, "script", {sql, parameters:[]});
+  const batches = scriptBatches(session.engine, sql);
+  for (const [i, batch] of batches.entries()) {
+    try { await query(session.id, {sql: batch, parameters: []}); }
+    catch (e) { throw Error("Batch "+(i+1)+" failed after "+i+" completed. Earlier changes may be committed. "+String(e)); }
+  }
+  return batches.length;
+}
 
 export async function applyEdits(session: DatabaseSession, table: GridTable, edits: GridEdit[]) {
   await saveGridEdits({

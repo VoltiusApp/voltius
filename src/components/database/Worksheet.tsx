@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { sql, MSSQL, MySQL, PostgreSQL, SQLite } from "@codemirror/lang-sql";
 import type { EditorView } from "@codemirror/view";
-import { applyEdits, query, transaction, type DatabaseSession, type ResultSet } from "@/lib/database/client";
+import { applyEdits, query, runScript, transaction, type DatabaseSession, type ResultSet } from "@/lib/database/client";
 import { describeTable, listObjects, pageQuery, pageSize, tableInfo, type BrowseOptions, type DatabaseObject, type TableInfo } from "@/lib/database/catalog";
 import { type GridEdit } from "@/lib/database/gridEdits";
-import { exportResult } from "@/lib/database/files";
+import { exportResult, saveSqlFile } from "@/lib/database/files";
 import { DataGrid } from "./DataGrid";
 import { TableFiles } from "./TableFiles";
 
@@ -17,11 +17,12 @@ export function Worksheet({ session, close }: { session: DatabaseSession; close:
   const [browse,setBrowse]=useState<BrowseOptions>({}), [draft,setDraft]=useState<BrowseOptions>({});
   const [mode,setMode] = useState<"query"|"data"|"structure">("query"), [text,setText] = useState("");
   const [busy,setBusy] = useState(false), [inTransaction,setInTransaction] = useState(false);
+  const [message,setMessage] = useState("");
   const running=useRef(false), editor=useRef<EditorView | null>(null);
   const file=useRef<HTMLInputElement>(null), [resultVersion,setResultVersion]=useState(0);
   const run = useCallback(async (action: ()=>Promise<void>) => {
     if (running.current) return;
-    running.current = true; setBusy(true); setError("");
+    running.current = true; setBusy(true); setError(""); setMessage("");
     try { await action(); } catch(e) { setError(String(e)); }
     finally { running.current=false; setBusy(false); }
   }, []);
@@ -85,6 +86,8 @@ export function Worksheet({ session, close }: { session: DatabaseSession; close:
           <button disabled={busy} onClick={()=>file.current?.click()}>Open SQL file…</button>
           <input hidden ref={file} type="file" accept=".sql,text/plain" onChange={e=>{ const f=e.target.files?.[0];e.target.value="";
             if(f) void run(async()=>{if(f.size>1024*1024)throw Error("SQL file exceeds 1 MiB");setText(await f.text());}); }}/>
+          <button disabled={busy||!text.trim()} onClick={()=>void run(async()=>{show([]);const count=await runScript(session,text);setMessage(count+" SQL batches completed.");await refresh(filter);})}>Run entire script</button>
+          <button disabled={busy || !text} onClick={()=>void run(()=>saveSqlFile(text))}>Save SQL file</button>
           {!inTransaction ? <button disabled={busy||!session.writable} onClick={()=>changeTransaction("begin")}>Begin transaction</button> :
           <><button disabled={busy} onClick={()=>changeTransaction("commit")}>Commit</button><button disabled={busy} onClick={()=>changeTransaction("rollback")}>Rollback</button></>}
         </div></>}
@@ -107,6 +110,7 @@ export function Worksheet({ session, close }: { session: DatabaseSession; close:
             <button onClick={()=>void run(()=>exportResult(r,"json"))}>Export JSON</button></div>}
         </section>)}</>}
       {busy && <small role="status">Working…</small>}{error && <p role="alert">{error}</p>}
+      {message && <small role="status">{message}</small>}
     </div>
   </section>;
 }

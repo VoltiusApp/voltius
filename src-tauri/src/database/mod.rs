@@ -216,6 +216,7 @@ pub async fn database_request(
                 .map_err(|e| e.to_string())?;
                 match op.as_str() {
                     "query" => sqlite::run(db, &sql, &parameters).map(|set| json!([set])),
+                    "script" => sqlite::script(db, &sql).map(|count| json!(count)),
                     "begin" | "commit" | "rollback" => {
                         let command = match op.as_str() {
                             "begin" => "BEGIN IMMEDIATE",

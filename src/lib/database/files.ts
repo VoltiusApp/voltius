@@ -24,3 +24,8 @@ export async function exportResult(result: ResultSet, format: "csv" | "json") {
       ).join(","))].join("\r\n");
   await invoke("fs_write_file", { path, content });
 }
+
+export async function saveSqlFile(content: string) {
+  const path = await saveSystemDialog({defaultPath:"query.sql",filters:[{name:"SQL",extensions:["sql"]}]});
+  if(path) await invoke("fs_write_file",{path,content});
+}

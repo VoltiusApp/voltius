@@ -134,13 +134,39 @@ pub fn run(db: &Connection, sql: &str, params: &[Cell]) -> Result<ResultSet, Str
         return Err("Invalid or oversized SQL".into());
     }
     let mut batch = Batch::new(db, sql);
-    let mut stmt = batch
+    let stmt = batch
         .next()
         .map_err(db_error)?
         .ok_or("Enter a SQL statement")?;
     if batch.next().map_err(db_error)?.is_some() {
         return Err("Select one SQL statement to run".into());
     }
+    run_prepared(db, stmt, params)
+}
+
+pub fn script(db: &Connection, sql: &str) -> Result<usize, String> {
+    if sql.len() > MAX_SQL || sql.contains('\0') {
+        return Err("Invalid or oversized SQL script".into());
+    }
+    let mut completed = 0;
+    let mut batch = Batch::new(db, sql);
+    let diagnostic =
+        |n: usize, e: String| format!("Statement {} failed after {} completed: {}", n + 1, n, e);
+    while let Some(stmt) = batch
+        .next()
+        .map_err(|e| diagnostic(completed, db_error(e)))?
+    {
+        run_prepared(db, stmt, &[]).map_err(|e| diagnostic(completed, e))?;
+        completed += 1;
+    }
+    Ok(completed)
+}
+
+fn run_prepared(
+    db: &Connection,
+    mut stmt: rusqlite::Statement<'_>,
+    params: &[Cell],
+) -> Result<ResultSet, String> {
     let values = params
         .iter()
         .map(Cell::parameter)
@@ -241,6 +267,21 @@ mod tests {
             run(&db, "SELECT count(*) FROM t", &[]).unwrap().rows[0][0],
             Cell::Integer("0".into())
         );
+    }
+    #[test]
+    fn scripts_allow_dependent_ddl_and_trigger_bodies() {
+        let db = memory();
+        let sql = "CREATE TABLE v(n INTEGER); CREATE TRIGGER adjust AFTER INSERT ON v BEGIN UPDATE v SET n=42; END; INSERT INTO v VALUES(1);";
+        assert_eq!(script(&db, sql).unwrap(), 3);
+        assert_eq!(
+            run(&db, "SELECT n FROM v", &[]).unwrap().rows[0][0],
+            Cell::Integer("42".into())
+        );
+        assert!(script(&db, "BEGIN; SELECT missing FROM v; COMMIT;")
+            .unwrap_err()
+            .contains("after 1 completed"));
+        assert!(!db.is_autocommit());
+        db.execute_batch("ROLLBACK").unwrap();
     }
     #[test]
     fn returning_errors_roll_back_inside_an_outer_transaction() {

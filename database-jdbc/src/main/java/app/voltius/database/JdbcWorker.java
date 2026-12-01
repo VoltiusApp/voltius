@@ -166,25 +166,27 @@ public final class JdbcWorker {
         String sql = field(request, "sql");
         if (sql.isBlank() || sql.length() > 1024 * 1024) throw new SQLException("Invalid SQL length");
         JsonArray sets = new JsonArray();
-        try (PreparedStatement stmt = db.prepareStatement(sql)) {
+        JsonArray parameters = request.getAsJsonArray("parameters");
+        try (Statement stmt = parameters.isEmpty() ? db.createStatement() : db.prepareStatement(sql)) {
             stmt.setQueryTimeout(60); stmt.setMaxRows(MAX_ROWS + 1); stmt.setFetchSize(100);
             int i = 0;
-            for (JsonElement arg : request.getAsJsonArray("parameters")) {
+            for (JsonElement arg : parameters) {
+                PreparedStatement bound = (PreparedStatement) stmt;
                 JsonObject cell = arg.getAsJsonObject(); String s = field(cell, "value");
                 switch (field(cell, "type")) {
-                    case "null" -> stmt.setObject(++i, null);
+                    case "null" -> bound.setObject(++i, null);
                     case "integer" -> {
                         java.math.BigInteger n = new java.math.BigInteger(s);
-                        if (n.bitLength() <= 63) stmt.setLong(++i, n.longValueExact());
-                        else stmt.setBigDecimal(++i, new java.math.BigDecimal(n));
+                        if (n.bitLength() <= 63) bound.setLong(++i, n.longValueExact());
+                        else bound.setBigDecimal(++i, new java.math.BigDecimal(n));
                     }
-                    case "real" -> stmt.setDouble(++i, Double.parseDouble(s));
-                    case "text" -> stmt.setString(++i, s);
-                    case "blob" -> stmt.setBytes(++i, Base64.getDecoder().decode(s));
+                    case "real" -> bound.setDouble(++i, Double.parseDouble(s));
+                    case "text" -> bound.setString(++i, s);
+                    case "blob" -> bound.setBytes(++i, Base64.getDecoder().decode(s));
                     default -> throw new SQLException("Invalid parameter type");
                 }
             }
-            boolean rows = stmt.execute(); int[] budget = {MAX_BYTES};
+            boolean rows = stmt instanceof PreparedStatement bound ? bound.execute() : stmt.execute(sql); int[] budget = {MAX_BYTES};
             while (true) {
                 if (rows) {
                     try (ResultSet rs = stmt.getResultSet()) { sets.add(result(rs, budget)); }
