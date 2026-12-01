@@ -54,6 +54,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "证书",
+        "expired": "证书已过期",
+        "notYetValid": "证书尚未生效",
+        "unusable": "证书不可用"
+      },
       "addedOn": "添加于 {{date}}",
       "passwordBadge": "密码",
       "sshKeysLabel": "SSH 密钥",

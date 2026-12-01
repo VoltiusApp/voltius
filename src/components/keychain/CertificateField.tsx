@@ -9,7 +9,7 @@ export function isCertificateInvalid(value: string): boolean {
   return value.trim() !== "" && !isCertificateText(value);
 }
 
-function useCertificateStatus(certificate: string, publicKey: string): CertificateStatus | null {
+export function useCertificateStatus(certificate: string, publicKey: string): CertificateStatus | null {
   const [result, setResult] = useState<{ input: string; status: CertificateStatus } | null>(null);
   const text = certificate.trim();
   const key = publicKey.trim();

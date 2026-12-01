@@ -62,6 +62,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "Certificat",
+        "expired": "Certificat expiré",
+        "notYetValid": "Certificat pas encore valide",
+        "unusable": "Certificat inutilisable"
+      },
       "addedOn": "ajouté le {{date}}",
       "passwordBadge": "Mot de passe",
       "sshKeysLabel": "Clés SSH",

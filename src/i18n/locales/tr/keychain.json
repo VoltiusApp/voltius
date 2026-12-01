@@ -54,6 +54,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "Sertifika",
+        "expired": "Sertifikanın süresi doldu",
+        "notYetValid": "Sertifika henüz geçerli değil",
+        "unusable": "Sertifika kullanılamaz"
+      },
       "addedOn": "{{date}} tarihinde eklendi",
       "passwordBadge": "Parola",
       "sshKeysLabel": "SSH anahtarları",

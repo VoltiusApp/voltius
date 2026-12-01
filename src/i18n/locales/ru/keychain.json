@@ -70,6 +70,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "Сертификат",
+        "expired": "Сертификат истёк",
+        "notYetValid": "Сертификат ещё не действует",
+        "unusable": "Сертификат непригоден"
+      },
       "addedOn": "добавлено {{date}}",
       "passwordBadge": "Пароль",
       "sshKeysLabel": "SSH-ключи",

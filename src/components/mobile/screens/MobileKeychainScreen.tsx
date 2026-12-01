@@ -27,6 +27,7 @@ import type { SshKey, Identity, Folder } from "@/types";
 import { compareStrings, formatDate } from "@/utils/localeFormat";
 import { useSearchMatcher } from "@/utils/search";
 import { TeamVaultNotes } from "@/components/shared/VaultUnavailableNote";
+import { CertificateBadge } from "@/components/keychain/CertificateBadge";
 
 const KEY_ICON = "lucide:key-round";
 const IDENTITY_ICON = "lucide:user";
@@ -123,7 +124,10 @@ export default function MobileKeychainScreen() {
               <button data-keychain-key className="w-full flex items-center gap-3 px-2 py-3 rounded-xl text-left active:bg-(--t-bg-card)" onClick={() => setSheet({ kind: "key", item: k })}>
                 <AvatarTile icon={KEY_ICON} className="w-9 h-9 rounded-lg" iconSize={18} />
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-                  <span className="text-sm font-medium text-(--t-text-primary) truncate">{name}</span>
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-sm font-medium text-(--t-text-primary) truncate">{name}</span>
+                    <CertificateBadge certificate={k.certificate} />
+                  </span>
                   <PreviewSubtitle type="key" id={k.id}>
                     <span className="text-[11px] text-(--t-text-dim) truncate">{k.key_type ? `${k.key_type} · ` : ""}{t("mobile.keychainScreen.addedOn", { date: formatDate(k.created_at) })}</span>
                   </PreviewSubtitle>

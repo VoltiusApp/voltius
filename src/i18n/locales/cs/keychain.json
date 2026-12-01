@@ -70,6 +70,12 @@
       }
     },
     "cards": {
+      "certificate": {
+        "valid": "Certifikát",
+        "expired": "Certifikát vypršel",
+        "notYetValid": "Certifikát ještě neplatí",
+        "unusable": "Certifikát nelze použít"
+      },
       "addedOn": "přidáno {{date}}",
       "passwordBadge": "Heslo",
       "sshKeysLabel": "SSH klíče",
