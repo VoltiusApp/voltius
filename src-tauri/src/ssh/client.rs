@@ -1373,6 +1373,8 @@ pub fn share_key(target: &ShareTarget<'_>) -> String {
     ] {
         field(value);
     }
+    let hops = target.jump_hosts.len().to_string();
+    field(Some(hops.as_str()));
     for hop in target.jump_hosts {
         let hop_port = hop.port.to_string();
         for value in [

@@ -343,7 +343,8 @@ async function redialSsh(
       restore,
       attachOnly: !!(session.persist && session.everConnected),
       ...opts,
-      ...(container && { container, persist: false, restore: false, attachOnly: false }),
+      // A container tab never shares, so it doesn't queue behind the host's other dials.
+      ...(container && { container, persist: false, restore: false, attachOnly: false, shareConnection: false }),
     });
     return credentials;
   };

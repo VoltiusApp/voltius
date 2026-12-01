@@ -778,6 +778,7 @@ impl PortForwardManager {
         // local ports free up before we re-bind. A connection still up (the
         // survivor may share it) also gives its listener back, or asking for
         // the same remote port again would be refused.
+        let mut gives_back = Vec::new();
         for e in &old_tunnels {
             e._cancel.cancel();
             if let Some(rc) = &e.remote_cleanup {
@@ -787,14 +788,19 @@ impl PortForwardManager {
                     .remove(&(rc.bind_host.clone(), rc.remote_port));
                 let old = read_cell(&rc.handle);
                 if !old.is_closed() {
-                    let _ = tokio::time::timeout(
-                        std::time::Duration::from_secs(3),
-                        old.cancel_tcpip_forward(&rc.bind_host, rc.remote_port as u32),
-                    )
-                    .await;
+                    let (bind_host, port) = (rc.bind_host.clone(), rc.remote_port as u32);
+                    gives_back.push(async move {
+                        let _ = tokio::time::timeout(
+                            std::time::Duration::from_secs(3),
+                            old.cancel_tcpip_forward(&bind_host, port),
+                        )
+                        .await;
+                    });
                 }
             }
         }
+        // All at once: a half-dead connection costs one timeout, not one per forward.
+        futures_util::future::join_all(gives_back).await;
         for e in &old_tunnels {
             if matches!(
                 e.tunnel.tunnel_type,
