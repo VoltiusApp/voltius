@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useThemeStore } from "@/stores/themeStore";
+import { usePluginStore } from "@/stores/pluginStore";
 import { useUIStore } from "@/stores/uiStore";
 import type { AppTheme } from "@/themes/types";
 import { terminalFontStack, withFlagEmojiFallback } from "@/utils/fontStack";
@@ -72,11 +73,11 @@ export function applyThemeToDom(theme: AppTheme) {
 
 export function useApplyTheme() {
   const getActiveTheme = useThemeStore((s) => s.getActiveTheme);
-  const activeThemeId = useThemeStore((s) => s.activeThemeId);
+  const effectiveThemeId = useThemeStore((s) => s.getEffectiveThemeId());
+  // Sync and startup can restore the selection before its plugin registers.
+  const pluginTheme = usePluginStore((s) => s.pluginThemes.get(effectiveThemeId));
   const customThemes = useThemeStore((s) => s.customThemes);
   const mode = useThemeStore((s) => s.mode);
-  const lightThemeId = useThemeStore((s) => s.lightThemeId);
-  const darkThemeId = useThemeStore((s) => s.darkThemeId);
   const resolvedPhase = useThemeStore((s) => s.resolvedPhase);
   // Folded into the active theme by getActiveTheme, so it has to re-run the
   // DOM apply — and with it the theme-preview event live terminals listen on.
@@ -87,5 +88,5 @@ export function useApplyTheme() {
 
   useEffect(() => {
     applyThemeToDom(getActiveTheme());
-  }, [activeThemeId, customThemes, mode, lightThemeId, darkThemeId, resolvedPhase, terminalFontSize, systemPalette, systemDark, getActiveTheme]);
+  }, [effectiveThemeId, pluginTheme, customThemes, mode, resolvedPhase, terminalFontSize, systemPalette, systemDark, getActiveTheme]);
 }
