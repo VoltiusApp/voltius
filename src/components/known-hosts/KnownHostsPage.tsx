@@ -166,7 +166,7 @@ export default function KnownHostsPage() {
           )}
           <HostAuthoritiesSection
             className="mt-8"
-            canEdit={canEdit}
+            canEdit
             filter={(a) => match(a.patterns, a.comment)}
           />
         </div>

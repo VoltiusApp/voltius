@@ -134,7 +134,7 @@ pub fn verify_host_certificate(
     if cert.cert_type() != CertType::Host {
         return Err("is a user certificate, not a host certificate".into());
     }
-    if matches!(cert.signature().algorithm(), Algorithm::Rsa { hash: None }) {
+    if !signature_accepted(&cert.signature().algorithm()) {
         return Err("is signed with ssh-rsa (SHA-1), which is no longer accepted".into());
     }
     if now < cert.valid_after() {
@@ -145,7 +145,12 @@ pub fn verify_host_certificate(
     }
     cert.validate_at(now, [authority])
         .map_err(|_| "has an invalid signature".to_string())?;
+    // No critical option is defined for host certificates; OpenSSH refuses any.
+    if !cert.critical_options().is_empty() {
+        return Err("carries critical options this client does not understand".into());
+    }
     let principals = cert.valid_principals();
+    // Stricter than some OpenSSH versions, which let an empty list stand for every host.
     if principals.is_empty() {
         return Err("names no host".into());
     }
@@ -155,14 +160,29 @@ pub fn verify_host_certificate(
     Ok(())
 }
 
+/// CA signatures this client accepts: everything but ssh-rsa, whose hash is SHA-1.
+fn signature_accepted(algorithm: &Algorithm) -> bool {
+    !matches!(algorithm, Algorithm::Rsa { hash: None })
+}
+
 pub fn now_unix() -> u64 {
     Utc::now().timestamp().max(0) as u64
 }
 
 /// The `@cert-authority` lines of an OpenSSH known_hosts file, one authority per
 /// port they name (`[pattern]:port`; a bare pattern means port 22, as in OpenSSH).
-/// Hashed patterns (`|1|…`) can't be matched against a host name and are skipped.
+/// Hashed patterns (`|1|…`) can't be matched against a host name, and an
+/// authority the same file revokes (`@revoked`) must not be trusted: both are skipped.
 pub fn from_known_hosts(text: &str) -> (Vec<HostAuthority>, usize) {
+    let revoked: Vec<(&str, &str)> = text
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.split_whitespace();
+            (parts.next() == Some("@revoked")).then_some(())?;
+            let _hosts = parts.next()?;
+            Some((parts.next()?, parts.next()?))
+        })
+        .collect();
     let mut found = Vec::new();
     let mut skipped = 0;
     for line in text.lines() {
@@ -175,6 +195,10 @@ pub fn from_known_hosts(text: &str) -> (Vec<HostAuthority>, usize) {
             skipped += 1;
             continue;
         };
+        if revoked.iter().any(|&(_, b)| b == blob) {
+            skipped += 1;
+            continue;
+        }
         let comment = parts.collect::<Vec<_>>().join(" ");
         let key_text = format!("{algo} {blob} {comment}");
         let mut by_port: BTreeMap<u16, Vec<String>> = BTreeMap::new();
@@ -190,9 +214,10 @@ pub fn from_known_hosts(text: &str) -> (Vec<HostAuthority>, usize) {
                 break;
             }
             let (pattern, port) = match item.strip_prefix('[').and_then(|r| r.split_once("]:")) {
+                // Port 0 stores as "every port", but `[h]:0` matches nothing in OpenSSH.
                 Some((p, port)) => match port.parse::<u16>() {
-                    Ok(port) => (p.to_string(), port),
-                    Err(_) => {
+                    Ok(port) if port != 0 => (p.to_string(), port),
+                    _ => {
                         usable = false;
                         break;
                     }
@@ -323,6 +348,34 @@ mod tests {
     }
 
     #[test]
+    fn a_certificate_with_critical_options_is_refused() {
+        let (host, ca) = (key(), key());
+        let mut b = Builder::new(
+            [0u8; 16],
+            host.public_key().key_data().clone(),
+            VALID.0,
+            VALID.1,
+        )
+        .unwrap();
+        b.cert_type(CertType::Host).unwrap();
+        b.key_id("test").unwrap();
+        b.valid_principal("db").unwrap();
+        b.critical_option("force-command", "true").unwrap();
+        let c = b.sign(&ca).unwrap();
+        let e = verify_host_certificate(&c, "db", NOW, &fp(&ca)).unwrap_err();
+        assert!(e.contains("critical options"), "{e}");
+    }
+
+    #[test]
+    fn an_ssh_rsa_sha1_signature_is_not_accepted() {
+        assert!(!signature_accepted(&Algorithm::Rsa { hash: None }));
+        assert!(signature_accepted(&Algorithm::Rsa {
+            hash: Some(HashAlg::Sha512)
+        }));
+        assert!(signature_accepted(&Algorithm::Ed25519));
+    }
+
+    #[test]
     fn patterns_match_like_openssh() {
         let p = check_patterns(" *.Example.com , !bastion.example.com,").unwrap();
         assert_eq!(p, "*.example.com,!bastion.example.com");
@@ -367,10 +420,11 @@ mod tests {
             "db.example.com ssh-ed25519 AAAA\n\
              @cert-authority *.example.com,[*.example.com]:2222,!bastion.example.com {k} ops\n\
              @cert-authority |1|abc=|def= {k}\n\
-             @revoked * {k}\n"
+             @cert-authority [*.lan]:0 {k}\n\
+             @revoked * ssh-ed25519 AAAAunrelated\n"
         );
         let (found, skipped) = from_known_hosts(&text);
-        assert_eq!(skipped, 1);
+        assert_eq!(skipped, 2);
         let got: Vec<(u16, &str)> = found
             .iter()
             .map(|a| (a.port, a.patterns.as_str()))
@@ -383,6 +437,14 @@ mod tests {
             ]
         );
         assert_eq!(found[0].comment, "ops");
+    }
+
+    #[test]
+    fn an_authority_the_file_revokes_is_not_imported() {
+        let ca = key();
+        let k = ca.public_key().to_openssh().unwrap();
+        let text = format!("@cert-authority *.example.com {k}\n@revoked * {k}\n");
+        assert_eq!(from_known_hosts(&text), (Vec::new(), 1));
     }
 }
 
@@ -507,6 +569,12 @@ mod handshake_tests {
             .collect();
         assert!(
             names.contains(&"ssh-ed25519-cert-v01@openssh.com".to_string()),
+            "{names:?}"
+        );
+        assert!(
+            names
+                .iter()
+                .any(|n| n == "rsa-sha2-256-cert-v01@openssh.com"),
             "{names:?}"
         );
         assert!(!names.iter().any(|n| n == "ssh-rsa-cert-v01@openssh.com"));

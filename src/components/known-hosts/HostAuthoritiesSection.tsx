@@ -17,6 +17,7 @@ import {
 import { isMobileShell } from "@/utils/platform";
 
 interface Props {
+  /** Authorities are device-local, so vault permissions don't apply; false only for read-only views. */
   canEdit: boolean;
   /** Narrows the list, e.g. to the page's search. */
   filter?: (authority: HostAuthority) => boolean;
@@ -36,9 +37,15 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<HostAuthority | null>(null);
 
+  const visible = filter ? authorities.filter(filter) : authorities;
+
   const reload = useCallback(async () => {
-    setAuthorities(await listHostAuthorities());
-  }, []);
+    try {
+      setAuthorities(await listHostAuthorities());
+    } catch (e) {
+      setNotice(describeError(e, t));
+    }
+  }, [t]);
   useEffect(() => { void reload(); }, [reload]);
 
   const reset = () => {
@@ -98,13 +105,11 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
     setConfirmDelete(null);
   };
 
-  const visible = filter ? authorities.filter(filter) : authorities;
-
   return (
     <section className={className} data-host-authorities>
       <SectionHeader
         label={t("knownHosts.authorities.title")}
-        count={authorities.length}
+        count={visible.length}
         aside={canEdit && !adding && (
           <span className="flex items-center gap-2">
             {!isMobileShell() && (
@@ -188,7 +193,7 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
       )}
 
       {visible.length === 0 ? (
-        !adding && <p className="text-xs text-(--t-text-dim)">{t("knownHosts.authorities.empty")}</p>
+        !adding && authorities.length === 0 && <p className="text-xs text-(--t-text-dim)">{t("knownHosts.authorities.empty")}</p>
       ) : (
         <ul className="flex flex-col gap-1">
           {visible.map((a) => (
