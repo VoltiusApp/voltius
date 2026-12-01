@@ -22,7 +22,7 @@
     },
     "authorities": {
       "title": "Autoridades de certificação",
-      "hint": "Um servidor cujo certificado de anfitrião foi assinado por uma destas autoridades é considerado fidedigno sem perguntar, como @cert-authority no known_hosts do OpenSSH. Um anfitrião abrangido por elas que não apresente esse certificado e não tenha chave guardada é recusado.",
+      "hint": "Um servidor cujo certificado de anfitrião foi assinado por uma destas autoridades é considerado fidedigno sem perguntar, como @cert-authority no known_hosts do OpenSSH. Um anfitrião abrangido por elas que não apresente esse certificado e não tenha chave guardada nunca é considerado fidedigno sem lhe perguntar.",
       "add": "Adicionar",
       "import": "Importar de ~/.ssh/known_hosts",
       "importFile": "Importar de ficheiro",

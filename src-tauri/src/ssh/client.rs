@@ -225,7 +225,8 @@ impl client::Handler for SshClient {
                 self.port
             );
         }
-        if !authorities.is_empty() {
+        let certificate_expected = !authorities.is_empty();
+        if certificate_expected && self.conflict_prompt.is_none() {
             let status = self
                 .known_hosts
                 .check(&self.host, self.port, &fp.to_string())
@@ -243,6 +244,7 @@ impl client::Handler for SshClient {
                 self.port,
                 fp.to_string(),
                 self.conflict_prompt.as_ref(),
+                certificate_expected,
             )
             .await
             .map_err(HopError::HostKey)?;
@@ -2260,31 +2262,67 @@ mod tests {
         assert!(store.is_known(HOST, 22, &session_fp).await);
     }
 
-    #[tokio::test]
-    async fn a_terminal_first_hop_accepts_a_trusted_host_certificate_without_learning() {
-        use crate::host_authorities::handshake_tests::{ca, certified_server, host_cert, trusting};
-        use crate::known_hosts::{answering, ConflictAction};
-        let ca = ca(9);
-        let store = trusting(&ca);
-        let port = certified_server(vec![host_cert(&ca, "127.0.0.1")]).await;
+    /// A first hop dialled as `connect()` dials it, the user answering any host-key prompt with
+    /// `action`: whether the session counts as known before, and the prompts shown.
+    async fn first_hop_answering(
+        store: &Arc<KnownHostsStore>,
+        port: u16,
+        action: fn() -> crate::known_hosts::ConflictAction,
+    ) -> (Result<bool, HopError>, Vec<crate::known_hosts::HostKeyConflictEvent>) {
         let seen: Arc<std::sync::Mutex<Vec<_>>> = Arc::default();
         let make = || {
             let client = SshClient {
-                conflict_prompt: Some(answering(|| ConflictAction::Abort, Arc::clone(&seen))),
-                ..SshClient::new("127.0.0.1".into(), port, Arc::clone(&store))
+                conflict_prompt: Some(crate::known_hosts::answering(action, Arc::clone(&seen))),
+                ..SshClient::new("127.0.0.1".into(), port, Arc::clone(store))
             };
             let news = client.host_key_news();
             (client, news)
         };
         let config = Arc::new(client_config(0, 3, false));
         let route = HopRoute::default();
-        let (_handle, _, news) =
-            super::connect_first_hop_certified(&config, &route, &store, "127.0.0.1", port, 1, make)
+        let result =
+            super::connect_first_hop_certified(&config, &route, store, "127.0.0.1", port, 1, make)
                 .await
-                .unwrap();
+                .map(|(_, _, news)| news.known_session.get().is_some());
+        let seen = std::mem::take(&mut *seen.lock().unwrap());
+        (result, seen)
+    }
+
+    #[tokio::test]
+    async fn a_terminal_first_hop_accepts_a_trusted_host_certificate_without_learning() {
+        use crate::host_authorities::handshake_tests::{ca, certified_server, host_cert, trusting};
+        use crate::known_hosts::ConflictAction;
+        let ca = ca(9);
+        let store = trusting(&ca);
+        let port = certified_server(vec![host_cert(&ca, "127.0.0.1")]).await;
+        let (known, seen) = first_hop_answering(&store, port, || ConflictAction::Abort).await;
+        assert!(!known.unwrap());
         assert!(store.list().await.is_empty());
-        assert!(news.known_session.get().is_none());
-        assert!(seen.lock().unwrap().is_empty());
+        assert!(seen.is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_uncertified_key_on_a_covered_host_is_asked_about_never_pinned_silently() {
+        use crate::host_authorities::handshake_tests::{ca, certified_server, served_key, trusting};
+        use crate::known_hosts::ConflictAction;
+        let store = trusting(&ca(9));
+
+        let port = certified_server(Vec::new()).await;
+        let (refused, seen) = first_hop_answering(&store, port, || ConflictAction::Abort).await;
+        assert!(refused.is_err());
+        assert!(store.list().await.is_empty());
+        assert_eq!(seen.len(), 1);
+        assert!(seen[0].certificate_expected);
+        assert!(seen[0].stored_entries.is_empty());
+
+        let port = certified_server(Vec::new()).await;
+        let (known, seen) = first_hop_answering(&store, port, || ConflictAction::AddNew).await;
+        assert!(!known.unwrap());
+        assert_eq!(
+            store.fingerprints_for("127.0.0.1", port).await,
+            [served_key()]
+        );
+        assert!(seen[0].certificate_expected);
     }
 
     #[tokio::test]

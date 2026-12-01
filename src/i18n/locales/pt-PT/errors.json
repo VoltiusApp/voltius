@@ -36,7 +36,7 @@
     "ssh-netbird-rejected": "O NetBird rejeitou esta identidade para o utilizador SSH pedido.",
     "ssh-netbird-auth-failed": "A autenticação NetBird SSH falhou ou excedeu o tempo limite. Tente novamente.",
     "ssh-netbird-pin-mismatch": "A chave de anfitrião SSH do par {{fingerprint}} não corresponde à impressão digital NetBird guardada para este anfitrião. Confirme a impressão digital com o administrador.",
-    "ssh-host-certificate-required": "Uma autoridade de certificação fidedigna garante {{host}}:{{port}}, mas o servidor não apresentou um certificado de anfitrião assinado por ela, pelo que a ligação foi recusada. Se este anfitrião não tem certificado, exclua-o dos anfitriões da autoridade em Anfitriões conhecidos.",
+    "ssh-host-certificate-required": "Uma autoridade de certificação fidedigna garante {{host}}:{{port}}, mas o servidor não apresentou um certificado de anfitrião assinado por ela, pelo que a ligação foi recusada. Se este anfitrião não tem certificado, exclua-o dos anfitriões da autoridade em Anfitriões conhecidos. Abra um terminal para ele e reveja a chave.",
     "ssh-host-certificate-expired": "O certificado de anfitrião de {{host}}:{{port}} expirou ou ainda não é válido, pelo que a ligação foi recusada. Peça ao administrador do servidor para o renovar ou verifique o relógio deste dispositivo.",
     "ssh-host-certificate-wrong-host": "O certificado de anfitrião de {{host}}:{{port}} não inclui {{host}}, pelo que a ligação foi recusada. Ligue-se com um nome de anfitrião indicado no certificado.",
     "ssh-host-certificate-invalid": "O certificado de anfitrião de {{host}}:{{port}}, assinado pela autoridade fidedigna {{authority}}, não pode ser aceite, pelo que a ligação foi recusada.",

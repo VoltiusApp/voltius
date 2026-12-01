@@ -19,7 +19,7 @@
     },
     "authorities": {
       "title": "证书颁发机构",
-      "hint": "由这些机构签发主机证书的服务器将被直接信任，无需确认，等同于 OpenSSH known_hosts 中的 @cert-authority。它们覆盖的主机如果未出示此类证书且没有已保存的密钥，将被拒绝。",
+      "hint": "由这些机构签发主机证书的服务器将被直接信任，无需确认，等同于 OpenSSH known_hosts 中的 @cert-authority。它们覆盖的主机如果未出示此类证书且没有已保存的密钥，绝不会在未询问你的情况下被信任。",
       "add": "添加",
       "import": "从 ~/.ssh/known_hosts 导入",
       "importFile": "从文件导入",

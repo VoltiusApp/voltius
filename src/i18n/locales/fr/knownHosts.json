@@ -22,7 +22,7 @@
     },
     "authorities": {
       "title": "Autorités de certification",
-      "hint": "Un serveur dont le certificat d'hôte est signé par l'une de ces autorités est approuvé sans confirmation, comme @cert-authority dans le known_hosts d'OpenSSH. Un hôte qu'elles couvrent sans présenter un tel certificat ni avoir de clé enregistrée est refusé.",
+      "hint": "Un serveur dont le certificat d'hôte est signé par l'une de ces autorités est approuvé sans confirmation, comme @cert-authority dans le known_hosts d'OpenSSH. Un hôte qu'elles couvrent sans présenter un tel certificat ni avoir de clé enregistrée n'est jamais approuvé sans vous le demander.",
       "add": "Ajouter",
       "import": "Importer depuis ~/.ssh/known_hosts",
       "importFile": "Importer depuis un fichier",

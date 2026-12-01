@@ -36,7 +36,7 @@
     "ssh-netbird-rejected": "NetBird tuto identitu pro požadovaného uživatele SSH odmítl.",
     "ssh-netbird-auth-failed": "Ověření NetBird SSH selhalo nebo vypršel časový limit. Zkuste to znovu.",
     "ssh-netbird-pin-mismatch": "Klíč hostitele SSH protějšku {{fingerprint}} neodpovídá otisku NetBird uloženému u tohoto hostitele. Ověřte otisk u správce.",
-    "ssh-host-certificate-required": "Za {{host}}:{{port}} ručí důvěryhodná certifikační autorita, ale server nepředložil certifikát hostitele, který by podepsala, proto bylo připojení odmítnuto. Pokud tento hostitel certifikát nemá, vyřaďte ho z hostitelů autority ve Známých hostitelích.",
+    "ssh-host-certificate-required": "Za {{host}}:{{port}} ručí důvěryhodná certifikační autorita, ale server nepředložil certifikát hostitele, který by podepsala, proto bylo připojení odmítnuto. Pokud tento hostitel certifikát nemá, vyřaďte ho z hostitelů autority ve Známých hostitelích. Otevřete k němu terminál a klíč zkontrolujte.",
     "ssh-host-certificate-expired": "Platnost certifikátu hostitele {{host}}:{{port}} vypršela nebo ještě nezačala, proto bylo připojení odmítnuto. Požádejte správce serveru o obnovení nebo zkontrolujte hodiny tohoto zařízení.",
     "ssh-host-certificate-wrong-host": "Certifikát hostitele {{host}}:{{port}} neuvádí {{host}}, proto bylo připojení odmítnuto. Připojte se pod názvem hostitele, který certifikát uvádí.",
     "ssh-host-certificate-invalid": "Certifikát hostitele {{host}}:{{port}} podepsaný důvěryhodnou autoritou {{authority}} nelze přijmout, proto bylo připojení odmítnuto.",

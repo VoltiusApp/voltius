@@ -36,7 +36,7 @@
     "ssh-netbird-rejected": "NetBird 拒绝此身份以所请求的 SSH 用户登录。",
     "ssh-netbird-auth-failed": "NetBird SSH 身份验证失败或超时。请重试。",
     "ssh-netbird-pin-mismatch": "节点的 SSH 主机密钥 {{fingerprint}} 与此主机保存的 NetBird 指纹不一致。请向管理员核实指纹。",
-    "ssh-host-certificate-required": "受信任的证书颁发机构为 {{host}}:{{port}} 担保，但服务器未出示由其签发的主机证书，因此已拒绝连接。如果此主机没有证书，请在“已知主机”中将其从该机构的主机中排除。",
+    "ssh-host-certificate-required": "受信任的证书颁发机构为 {{host}}:{{port}} 担保，但服务器未出示由其签发的主机证书，因此已拒绝连接。如果此主机没有证书，请在“已知主机”中将其从该机构的主机中排除。请打开到该主机的终端以检查其密钥。",
     "ssh-host-certificate-expired": "{{host}}:{{port}} 的主机证书已过期或尚未生效，因此已拒绝连接。请让服务器管理员续签证书，或检查此设备的时钟。",
     "ssh-host-certificate-wrong-host": "{{host}}:{{port}} 的主机证书未包含 {{host}}，因此已拒绝连接。请使用证书中列出的主机名连接。",
     "ssh-host-certificate-invalid": "{{host}}:{{port}} 的主机证书由受信任的机构 {{authority}} 签发，但无法被接受，因此已拒绝连接。",

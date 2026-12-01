@@ -185,8 +185,8 @@ impl CertProblem {
     }
 }
 
-/// An authority vouches for host:port, but the server showed no certificate from it and its
-/// key isn't pinned: trusting it on first use would let anyone in the path take its place.
+/// An authority vouches for host:port, the server showed no certificate from it, its key isn't
+/// pinned, and nobody can be asked: trusting it on first use would let anyone take its place.
 pub fn certificate_required(host: &str, port: u16) -> AppError {
     AppError::coded(
         ErrorCode::SshHostCertificateRequired,
@@ -664,7 +664,7 @@ pub(crate) mod handshake_tests {
     }
 
     #[tokio::test]
-    async fn an_unknown_key_behind_an_untrusted_authority_is_refused_not_pinned() {
+    async fn without_a_prompt_an_unknown_key_behind_an_untrusted_authority_is_refused() {
         let store = trusting(&ca(7));
         let err = handshake(vec![host_cert(&ca(8), "127.0.0.1")], &store, false)
             .await
@@ -686,7 +686,7 @@ pub(crate) mod handshake_tests {
     }
 
     #[tokio::test]
-    async fn a_plain_key_on_a_host_an_authority_covers_is_refused_unless_pinned() {
+    async fn without_a_prompt_a_plain_key_on_a_covered_host_is_refused_unless_pinned() {
         let store = trusting(&ca(7));
         let err = handshake(Vec::new(), &store, false).await.unwrap_err();
         assert_eq!(

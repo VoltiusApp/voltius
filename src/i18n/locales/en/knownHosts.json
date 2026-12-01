@@ -20,7 +20,7 @@
     },
     "authorities": {
       "title": "Certificate authorities",
-      "hint": "A server whose host certificate one of these authorities signed is trusted without asking, like @cert-authority in OpenSSH's known_hosts. A host they cover that shows no such certificate and has no saved key is refused.",
+      "hint": "A server whose host certificate one of these authorities signed is trusted without asking, like @cert-authority in OpenSSH's known_hosts. A host they cover that shows no such certificate and has no saved key is never trusted without asking you.",
       "add": "Add",
       "import": "Import from ~/.ssh/known_hosts",
       "importFile": "Import from file",

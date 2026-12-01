@@ -24,7 +24,7 @@
     },
     "authorities": {
       "title": "Certifikační autority",
-      "hint": "Serveru, jehož certifikát hostitele podepsala jedna z těchto autorit, se důvěřuje bez dotazu, jako u @cert-authority v known_hosts OpenSSH. Hostitel, kterého pokrývají, ale takový certifikát nepředloží a nemá uložený klíč, je odmítnut.",
+      "hint": "Serveru, jehož certifikát hostitele podepsala jedna z těchto autorit, se důvěřuje bez dotazu, jako u @cert-authority v known_hosts OpenSSH. Hostiteli, kterého pokrývají, ale takový certifikát nepředloží a nemá uložený klíč, se nikdy nedůvěřuje bez vašeho souhlasu.",
       "add": "Přidat",
       "import": "Importovat z ~/.ssh/known_hosts",
       "importFile": "Importovat ze souboru",

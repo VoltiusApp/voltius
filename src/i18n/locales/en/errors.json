@@ -36,7 +36,7 @@
     "ssh-netbird-rejected": "NetBird rejected this identity for the requested SSH user.",
     "ssh-netbird-auth-failed": "NetBird SSH authentication failed or timed out. Try again.",
     "ssh-netbird-pin-mismatch": "The peer's SSH host key {{fingerprint}} doesn't match the NetBird fingerprint saved for this host. Check the fingerprint with your administrator.",
-    "ssh-host-certificate-required": "A trusted certificate authority vouches for {{host}}:{{port}}, but the server didn't present a host certificate it signed, so the connection was refused. If this host has no certificate, exclude it from the authority's hosts in Known Hosts.",
+    "ssh-host-certificate-required": "A trusted certificate authority vouches for {{host}}:{{port}}, but the server didn't present a host certificate it signed, so the connection was refused. If this host has no certificate, exclude it from the authority's hosts in Known Hosts. Open a terminal to it to review its key.",
     "ssh-host-certificate-expired": "The host certificate of {{host}}:{{port}} has expired or isn't valid yet, so the connection was refused. Ask the server's administrator to renew it, or check this device's clock.",
     "ssh-host-certificate-wrong-host": "The host certificate of {{host}}:{{port}} doesn't name {{host}}, so the connection was refused. Connect with a host name the certificate lists.",
     "ssh-host-certificate-invalid": "The host certificate of {{host}}:{{port}}, signed by the trusted authority {{authority}}, can't be accepted, so the connection was refused.",

@@ -36,7 +36,7 @@
     "ssh-netbird-rejected": "NetBird bu kimliği istenen SSH kullanıcısı için reddetti.",
     "ssh-netbird-auth-failed": "NetBird SSH kimlik doğrulaması başarısız oldu veya zaman aşımına uğradı. Tekrar deneyin.",
     "ssh-netbird-pin-mismatch": "Eşin SSH ana bilgisayar anahtarı {{fingerprint}}, bu ana bilgisayar için kayıtlı NetBird parmak iziyle eşleşmiyor. Parmak izini yöneticinizle doğrulayın.",
-    "ssh-host-certificate-required": "Güvenilen bir sertifika yetkilisi {{host}}:{{port}} için kefil oluyor, ancak sunucu onun imzaladığı bir ana bilgisayar sertifikası sunmadı; bu yüzden bağlantı reddedildi. Bu ana bilgisayarın sertifikası yoksa onu Bilinen ana bilgisayarlar içinde yetkilinin ana bilgisayarlarından çıkarın.",
+    "ssh-host-certificate-required": "Güvenilen bir sertifika yetkilisi {{host}}:{{port}} için kefil oluyor, ancak sunucu onun imzaladığı bir ana bilgisayar sertifikası sunmadı; bu yüzden bağlantı reddedildi. Bu ana bilgisayarın sertifikası yoksa onu Bilinen ana bilgisayarlar içinde yetkilinin ana bilgisayarlarından çıkarın. Anahtarını incelemek için ona bir terminal açın.",
     "ssh-host-certificate-expired": "{{host}}:{{port}} ana bilgisayar sertifikasının süresi dolmuş veya henüz geçerli değil; bu yüzden bağlantı reddedildi. Sunucu yöneticisinden yenilemesini isteyin veya bu cihazın saatini kontrol edin.",
     "ssh-host-certificate-wrong-host": "{{host}}:{{port}} ana bilgisayar sertifikası {{host}} adını içermiyor; bu yüzden bağlantı reddedildi. Sertifikada listelenen bir ana bilgisayar adıyla bağlanın.",
     "ssh-host-certificate-invalid": "Güvenilen {{authority}} yetkilisinin imzaladığı {{host}}:{{port}} ana bilgisayar sertifikası kabul edilemiyor; bu yüzden bağlantı reddedildi.",

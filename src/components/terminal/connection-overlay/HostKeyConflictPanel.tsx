@@ -1,6 +1,6 @@
 import { Trans, useTranslation } from "react-i18next";
 import { DecisionPanel } from "./DecisionPanel";
-import type { HostKeyConflictAction, HostKeyConflictEvent } from "./types";
+import type { DecisionPanelAction, HostKeyConflictAction, HostKeyConflictEvent } from "./types";
 import { truncateFp } from "./utils";
 import { fingerprintLabel } from "@/services/knownHosts";
 
@@ -14,30 +14,28 @@ export function HostKeyConflictPanel({
   onResolve: (action: HostKeyConflictAction) => void;
 }) {
   const { t } = useTranslation();
+  const firstSight = conflict.stored_entries.length === 0;
+  const accept = conflict.certificate_expected ? "danger" : undefined;
+  const acceptActions: DecisionPanelAction[] = firstSight
+    ? [{ label: t("terminal.overlay.hostKeyConflict.trust"), variant: accept, disabled: resolving, onClick: () => onResolve("add_new") }]
+    : [
+        { label: t("terminal.overlay.hostKeyConflict.replace"), variant: accept, disabled: resolving, onClick: () => onResolve("replace") },
+        { label: t("terminal.overlay.hostKeyConflict.addAsNew"), variant: accept ?? "secondary", disabled: resolving, onClick: () => onResolve("add_new") },
+      ];
   return (
     <DecisionPanel
       tone="warning"
       icon={<WarningIcon />}
-      title={t("terminal.overlay.hostKeyConflict.title")}
+      title={t(firstSight ? "terminal.overlay.hostKeyConflict.unknownTitle" : "terminal.overlay.hostKeyConflict.title")}
       description={(
         <Trans
-          i18nKey="terminal.overlay.hostKeyConflict.description"
+          i18nKey={firstSight ? "terminal.overlay.hostKeyConflict.unknownDescription" : "terminal.overlay.hostKeyConflict.description"}
           values={{ address: `${conflict.host}:${conflict.port}` }}
           components={{ host: <span className="font-mono text-text-primary" /> }}
         />
       )}
       actions={[
-        {
-          label: t("terminal.overlay.hostKeyConflict.replace"),
-          disabled: resolving,
-          onClick: () => onResolve("replace"),
-        },
-        {
-          label: t("terminal.overlay.hostKeyConflict.addAsNew"),
-          variant: "secondary",
-          disabled: resolving,
-          onClick: () => onResolve("add_new"),
-        },
+        ...acceptActions,
         {
           label: t("terminal.overlay.hostKeyConflict.abort"),
           variant: "ghost",
@@ -47,6 +45,9 @@ export function HostKeyConflictPanel({
       ]}
     >
       <div className="w-full space-y-2 text-left">
+        {conflict.certificate_expected && (
+          <p className="text-xs text-(--t-status-error)" role="alert">{t("terminal.overlay.hostKeyConflict.certificateExpected")}</p>
+        )}
         {conflict.stored_entries.slice(0, 2).map((entry) => (
           <div key={entry.id} className="p-2 rounded-sm bg-(--t-bg-elevated)">
             <p className="text-(--t-text-dim) text-xs mb-0.5">{t("terminal.overlay.hostKeyConflict.stored")}</p>

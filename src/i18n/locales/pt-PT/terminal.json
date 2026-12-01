@@ -322,7 +322,11 @@
         "abort": "Abortar",
         "stored": "Armazenada",
         "received": "Recebida",
-        "description": "A impressão digital de <host>{{address}}</host> mudou."
+        "description": "A impressão digital de <host>{{address}}</host> mudou.",
+        "unknownTitle": "CHAVE DO HOST NÃO VERIFICADA",
+        "unknownDescription": "<host>{{address}}</host> apresentou uma chave que este dispositivo não conhece.",
+        "certificateExpected": "Uma autoridade de certificação fidedigna abrange este anfitrião, mas ele não apresentou nenhum certificado válido dessa autoridade. Confie nesta chave apenas se verificou a impressão digital por outro meio.",
+        "trust": "Confiar nesta chave"
       },
       "passphrasePrompt": {
         "title": "FRASE SECRETA DA CHAVE OBRIGATÓRIA",

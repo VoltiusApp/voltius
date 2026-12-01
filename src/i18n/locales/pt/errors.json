@@ -36,7 +36,7 @@
     "ssh-netbird-rejected": "O NetBird rejeitou esta identidade para o usuário SSH solicitado.",
     "ssh-netbird-auth-failed": "A autenticação NetBird SSH falhou ou expirou. Tente novamente.",
     "ssh-netbird-pin-mismatch": "A chave de host SSH do par {{fingerprint}} não corresponde à impressão digital NetBird salva para este host. Confirme a impressão digital com o administrador.",
-    "ssh-host-certificate-required": "Uma autoridade certificadora confiável garante {{host}}:{{port}}, mas o servidor não apresentou um certificado de host assinado por ela, então a conexão foi recusada. Se este host não tem certificado, exclua-o dos hosts da autoridade em Hosts conhecidos.",
+    "ssh-host-certificate-required": "Uma autoridade certificadora confiável garante {{host}}:{{port}}, mas o servidor não apresentou um certificado de host assinado por ela, então a conexão foi recusada. Se este host não tem certificado, exclua-o dos hosts da autoridade em Hosts conhecidos. Abra um terminal para ele e revise a chave.",
     "ssh-host-certificate-expired": "O certificado de host de {{host}}:{{port}} expirou ou ainda não é válido, então a conexão foi recusada. Peça ao administrador do servidor para renová-lo ou verifique o relógio deste dispositivo.",
     "ssh-host-certificate-wrong-host": "O certificado de host de {{host}}:{{port}} não inclui {{host}}, então a conexão foi recusada. Conecte-se com um nome de host listado no certificado.",
     "ssh-host-certificate-invalid": "O certificado de host de {{host}}:{{port}}, assinado pela autoridade confiável {{authority}}, não pode ser aceito, então a conexão foi recusada.",

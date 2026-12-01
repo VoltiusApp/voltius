@@ -28,6 +28,8 @@ export interface HostKeyConflictEvent {
   port: number;
   stored_entries: KnownHost[];
   new_fingerprint: string;
+  /** A certificate authority covers this host, but it showed no valid certificate from it. */
+  certificate_expected?: boolean;
 }
 
 export type HostKeyConflictAction = "add_new" | "replace" | "abort";
@@ -73,7 +75,7 @@ export interface ConnectionOverlayProps {
 
 export interface DecisionPanelAction {
   label: string;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   disabled?: boolean;
   /** Closes the tab, so a locked tab greys it out. */
   dismisses?: boolean;

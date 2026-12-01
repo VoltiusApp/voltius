@@ -20,7 +20,7 @@
     },
     "authorities": {
       "title": "Sertifika yetkilileri",
-      "hint": "Ana bilgisayar sertifikası bu yetkililerden biri tarafından imzalanan bir sunucuya sormadan güvenilir; OpenSSH known_hosts içindeki @cert-authority gibi. Kapsadıkları bir ana bilgisayar böyle bir sertifika sunmaz ve kayıtlı anahtarı yoksa reddedilir.",
+      "hint": "Ana bilgisayar sertifikası bu yetkililerden biri tarafından imzalanan bir sunucuya sormadan güvenilir; OpenSSH known_hosts içindeki @cert-authority gibi. Kapsadıkları bir ana bilgisayar böyle bir sertifika sunmaz ve kayıtlı anahtarı yoksa size sorulmadan asla güvenilmez.",
       "add": "Ekle",
       "import": "~/.ssh/known_hosts dosyasından içe aktar",
       "importFile": "Dosyadan içe aktar",

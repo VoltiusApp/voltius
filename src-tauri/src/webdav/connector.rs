@@ -205,7 +205,7 @@ impl DavConnector {
                 let _open = PromptOpen::new(&inner.prompt_epoch);
                 inner
                     .known_hosts
-                    .verify_or_prompt(&host, port, fp.clone(), prompt.as_ref())
+                    .verify_or_prompt(&host, port, fp.clone(), prompt.as_ref(), false)
                     .await
                     .map_err(io::Error::other)?;
             }
