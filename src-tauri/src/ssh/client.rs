@@ -1421,6 +1421,7 @@ fn proxy_identity(spec: Option<&crate::proxy::ProxySpec>) -> Vec<Option<String>>
         Some(P::Socks5(ep)) => endpoint("socks5", ep),
         Some(P::Http(ep)) => endpoint("http", ep),
         Some(P::Https(ep)) => endpoint("https", ep),
+        Some(P::Command { command, .. }) => vec![Some("command".into()), Some(command.clone())],
     }
 }
 
@@ -2643,6 +2644,15 @@ mod tests {
             key_of(&target)
         };
         assert_ne!(socks("a"), socks("b"));
+        let command = |command: &str| {
+            let mut target = dial_target();
+            target.route.proxy = Some(crate::proxy::ProxySpec::Command {
+                command: command.into(),
+                user: None,
+            });
+            key_of(&target)
+        };
+        assert_ne!(command("nc %h %p"), command("ssh -W %h:%p bastion"));
     }
 
     #[test]
