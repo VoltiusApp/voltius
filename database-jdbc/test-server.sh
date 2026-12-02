@@ -52,6 +52,7 @@ for attempt in $(seq 1 36); do
 done
 cat "$work/check.log"
 java -cp "$classpath" "$class" "$engine" reject
+java -cp "$classpath" "$class" "$engine" messages
 # TLS mode "require" encrypts without trusting the certificate (no test CA in this JVM).
 java -cp "$classpath" "$class" "$engine" require
 "${java_test[@]}" "$engine" readonly

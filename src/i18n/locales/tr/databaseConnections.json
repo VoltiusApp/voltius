@@ -18,7 +18,7 @@
         "noMatch": "Filtrenizle eşleşen bağlantı yok."
       },
       "toolbar": {
-        "filter": "Ada, sunucuya, klasöre veya etikete göre filtrele",
+        "filter": "Bağlantıları filtrele…",
         "new": "Yeni bağlantı",
         "newBlank": "Yeni bağlantı",
         "fromUrl": "Bağlantı URL'sinden…",

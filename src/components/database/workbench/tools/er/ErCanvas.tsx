@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ErEdge, ErNode } from "@/lib/database/schemaDiff";
+import { ER_COLORS } from "./erColors";
 import {
   centerOn, columnRows, edgePath, fitView, HEADER_H, neighbourhood, panBy, standaloneSvg,
   zoomAt, ZOOM_STEP, type Size, type ViewTransform,
@@ -143,7 +144,7 @@ export const ErCanvas = forwardRef<ErCanvasHandle, {
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`} ref={contentRef}>
           <defs>
             <marker id={ARROW_ID} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" style={{ fill: "var(--t-text-dim)" }} />
+              <path d="M 0 0 L 10 5 L 0 10 z" style={{ fill: ER_COLORS.edge }} />
             </marker>
           </defs>
           {layout.edges.map((edge) => {
@@ -159,7 +160,7 @@ export const ErCanvas = forwardRef<ErCanvasHandle, {
                 fill="none"
                 markerEnd={`url(#${ARROW_ID})`}
                 style={{
-                  stroke: lit ? "var(--t-accent)" : "var(--t-text-dim)",
+                  stroke: lit ? ER_COLORS.lit : ER_COLORS.edge,
                   strokeWidth: lit ? 2 : 1.2,
                   opacity: dim ? 0.15 : 0.8,
                 }}
@@ -222,7 +223,7 @@ function TableNode({
         }
       }}
     >
-      <rect width={node.width} height={node.height} rx={6} style={{ fill: "var(--t-bg-card)", stroke: highlighted ? "var(--t-accent)" : "var(--t-border-hover)", strokeWidth: highlighted ? 2 : 1 }} />
+      <rect width={node.width} height={node.height} rx={6} style={{ fill: ER_COLORS.nodeFill, stroke: highlighted ? ER_COLORS.lit : ER_COLORS.nodeBorder, strokeWidth: highlighted ? 2 : 1 }} />
       <path d={`M 0 6 a 6 6 0 0 1 6 -6 h ${node.width - 12} a 6 6 0 0 1 6 6 v ${HEADER_H - 6} h ${-node.width} z`} style={{ fill: "color-mix(in srgb, var(--t-accent) 16%, var(--t-bg-card))" }} />
       <text x={10} y={HEADER_H / 2} dominantBaseline="central" style={{ fill: "var(--t-text-bright)", fontSize: 12, fontWeight: 600 }}>
         {node.table.ref.name}

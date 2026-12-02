@@ -7,9 +7,12 @@ import { useDatabaseWorkbench } from "@/stores/databaseWorkbenchStore";
 import { SessionHostProvider, type SessionHost } from "../sessionHost";
 import { Explorer } from "./Explorer";
 
+const SINGLE_SCHEMA = [{ name: "public", isDefault: true }];
+
 const h = vi.hoisted(() => ({
   invalidate: vi.fn(),
   query: vi.fn(async () => [{ columns: [], rows: [], affected: 0, truncated: false }]),
+  schemas: [] as { name: string; isDefault: boolean }[],
 }));
 
 vi.mock("@/stores/databaseCatalogStore", () => {
@@ -37,7 +40,7 @@ vi.mock("@/stores/databaseCatalogStore", () => {
       table: (s: string, ref: ObjectRef) => key(s, "table", ref.schema, ref.name, ref.kind),
       columns: (s: string) => key(s, "all-columns"),
     },
-    useSchemas: () => ready([{ name: "public", isDefault: true }, { name: "audit", isDefault: false }]),
+    useSchemas: () => ready(h.schemas),
     useDatabases: () => ready(["shop", "analytics"]),
     useObjects: (_s: unknown, schema: string | null, kind: string) =>
       schema === "public" && kind === "table"
@@ -98,16 +101,26 @@ function setup(environment: "" | "production" = "") {
 const store = () => useDatabaseWorkbench.getState().sessions[0];
 const item = (name: string | RegExp) => screen.getByRole("treeitem", { name });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.schemas = SINGLE_SCHEMA;
+});
 afterEach(cleanup);
 
-test("opens the default schema's tables with row estimates and comments", async () => {
+test("opens a single schema's tables with row estimates and comments", async () => {
   setup();
   expect(await screen.findByRole("treeitem", { name: /orders/ })).toBeTruthy();
   expect(item(/^public/).getAttribute("aria-expanded")).toBe("true");
-  expect(item(/^audit/).getAttribute("aria-expanded")).toBe("false");
   expect(within(item(/orders/)).getByText("12K")).toBeTruthy();
   expect(item(/orders/).getAttribute("title")).toContain("All orders");
+});
+
+test("next to other schemas the default schema opens without its table list", async () => {
+  h.schemas = [{ name: "public", isDefault: true }, { name: "audit", isDefault: false }];
+  setup();
+  await waitFor(() => expect(item(/^public/).getAttribute("aria-expanded")).toBe("true"));
+  expect(item(/^audit/).getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("treeitem", { name: /orders/ })).toBeNull();
 });
 
 test("filter keeps matching objects and highlights the match", async () => {
@@ -116,7 +129,16 @@ test("filter keeps matching objects and highlights the match", async () => {
   fireEvent.change(screen.getByRole("textbox", { name: "Filter" }), { target: { value: "ord" } });
   await waitFor(() => expect(screen.queryByRole("treeitem", { name: /customers/ })).toBeNull());
   expect(item(/orders/).querySelector("mark")?.textContent).toBe("ord");
-  expect(screen.getByText(/already loaded/)).toBeTruthy();
+  // Every schema's lists are searched, so the "only loaded objects" hint stays away.
+  expect(screen.queryByText(/already loaded/)).toBeNull();
+});
+
+test("filter finds objects in a collapsed schema", async () => {
+  h.schemas = [{ name: "audit", isDefault: true }, { name: "public", isDefault: false }];
+  setup();
+  await waitFor(() => expect(item(/^audit/).getAttribute("aria-expanded")).toBe("true"));
+  fireEvent.change(screen.getByRole("textbox", { name: "Filter" }), { target: { value: "ord" } });
+  expect(await screen.findByRole("treeitem", { name: /orders/ })).toBeTruthy();
 });
 
 test("keyboard: arrows select, Right expands columns, Enter opens a table tab", async () => {

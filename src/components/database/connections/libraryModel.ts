@@ -113,6 +113,13 @@ export function groupByFolder(entries: LibraryEntry[]): FolderGroup[] {
     );
 }
 
+/** Below this many connections the whole library is in view, so a recent section would only repeat it. */
+export const RECENT_SECTION_MIN = 8;
+
+export function showsRecentSection(entries: readonly LibraryEntry[], filtered: boolean): boolean {
+  return !filtered && entries.length >= RECENT_SECTION_MIN;
+}
+
 export function recentEntries(entries: LibraryEntry[], limit = 5): LibraryEntry[] {
   return entries
     .filter((e) => e.lastUsed > 0)

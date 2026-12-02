@@ -590,8 +590,8 @@ public final class JdbcWorker {
   static String connectionError(Exception failure, boolean tunnel, boolean clientCertificate) {
     String state = "";
     int code = 0;
-    boolean auth = false, missingDb = false, invalidCert = false, wrongName = false,
-        trust = false, tls = false, dns = false, timeout = false, refused = false, interrupted = false;
+    boolean auth = false, missingDb = false, invalidCert = false, wrongName = false, trust = false,
+        serverWithoutTls = false, tls = false, dns = false, timeout = false, refused = false, interrupted = false;
     Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     for (Throwable cause = failure; cause != null && seen.add(cause); cause = cause.getCause()) {
       if (cause instanceof ProfileError) return "Connection failed. " + cause.getMessage();
@@ -613,6 +613,8 @@ public final class JdbcWorker {
       trust |= cause instanceof java.security.cert.CertPathValidatorException
           || cause instanceof java.security.cert.CertPathBuilderException
           || msg.contains("pkix path") || msg.contains("unable to find valid certification path");
+      // PostgreSQL / MariaDB when the server has no TLS configured at all.
+      serverWithoutTls |= msg.contains("does not support ssl") || msg.contains("ssl not enabled in the server");
       tls |= cause instanceof javax.net.ssl.SSLException || msg.contains("does not support ssl")
           || msg.contains("ssl is required") || msg.contains("tls handshake");
       dns |= cause instanceof java.net.UnknownHostException;
@@ -626,6 +628,7 @@ public final class JdbcWorker {
         : "The certificate does not match the database server name.";
     else if (invalidCert) reason = "The database certificate has expired or is not yet valid.";
     else if (trust) reason = "The database certificate is not trusted. Select its public CA certificate in Transport.";
+    else if (serverWithoutTls) reason = "The database server does not offer TLS. If the connection runs over a trusted network or an SSH route, choose \"No TLS\" in Transport.";
     else if (tls && clientCertificate) reason = "The TLS handshake failed. Check the client certificate and key, TLS support and the database certificate.";
     else if (tls) reason = "The verified TLS handshake failed. Check TLS support and the database certificate.";
     else if (failure instanceof java.security.cert.CertificateException) reason = "The selected PEM file does not contain a readable certificate.";

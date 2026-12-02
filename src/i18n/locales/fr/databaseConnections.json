@@ -18,7 +18,7 @@
         "noMatch": "Aucune connexion ne correspond à votre filtre."
       },
       "toolbar": {
-        "filter": "Filtrer par nom, hôte, dossier ou tag",
+        "filter": "Filtrer les connexions…",
         "new": "Nouvelle connexion",
         "newBlank": "Nouvelle connexion",
         "fromUrl": "Depuis une URL de connexion…",

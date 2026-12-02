@@ -18,7 +18,7 @@
         "noMatch": "No connections match your filter."
       },
       "toolbar": {
-        "filter": "Filter by name, host, folder or tag",
+        "filter": "Filter connections…",
         "new": "New connection",
         "newBlank": "New connection",
         "fromUrl": "From connection URL…",

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import CodeMirror from "@uiw/react-codemirror";
 import { Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
-import { autocompletion, type Completion, type CompletionSource } from "@codemirror/autocomplete";
+import { autocompletion, closeCompletion, type Completion, type CompletionSource } from "@codemirror/autocomplete";
 import {
   keywordCompletionSource,
   MariaSQL,
@@ -27,6 +27,10 @@ import { buildCatalog, completeSql, type Catalog, type CompletionKind } from "./
 import { currentStatementHighlight, sqlErrorMarker } from "./cmSqlExtensions";
 import { sqlFunctions } from "./sqlFunctions";
 import { QUERY_BINDINGS, shortcutLabel, type QueryAction } from "./queryShortcuts";
+import { keywordsAt } from "./keywordCompletion";
+
+/** Text before the cursor that keyword completion looks at. */
+const KEYWORD_LOOKBEHIND = 200;
 
 const DIALECTS: Record<DatabaseEngine, SQLDialect> = {
   postgresql: PostgreSQL,
@@ -86,6 +90,25 @@ function catalogSource(engine: DatabaseEngine, catalog: { current: Catalog }): C
   };
 }
 
+/** The dialect's keywords, narrowed and ranked by keywordsAt. */
+function keywordSource(dialect: SQLDialect): CompletionSource {
+  const base = keywordCompletionSource(dialect, true);
+  return async (context) => {
+    const before = context.state.sliceDoc(Math.max(0, context.pos - KEYWORD_LOOKBEHIND), context.pos);
+    const result = await base(context);
+    if (!result) return null;
+    const picked = keywordsAt(before, result.options.map((o) => o.label), context.explicit);
+    if (!picked?.options.length) return null;
+    // Left to CodeMirror's own matching (no `filter: false`): unfiltered results
+    // would sort above every catalog column, even an exact one.
+    return {
+      from: context.pos - before.length + picked.start,
+      options: picked.options.map((k) => ({ label: k.label, type: "keyword", boost: k.boost })),
+      validFor: /^[\w$]*$/,
+    };
+  };
+}
+
 export interface SqlEditorProps {
   session: WorkbenchSession;
   value: string;
@@ -123,7 +146,9 @@ export function SqlEditor({ session, value, onChange, onAction, isRunning, onVie
     const actionKeys = QUERY_BINDINGS.filter((b) => b.action !== "comment").map((b) => ({
       key: b.cm,
       preventDefault: true,
-      run: () => {
+      run: (view: EditorView) => {
+        // Running from the keyboard keeps the focus here, so the popup would stay open.
+        closeCompletion(view);
         handlers.current.onAction(b.action);
         return true;
       },
@@ -142,7 +167,7 @@ export function SqlEditor({ session, value, onChange, onAction, isRunning, onVie
       CHROME,
       sql({ dialect, upperCaseKeywords: true }),
       autocompletion({
-        override: [keywordCompletionSource(dialect, true), catalogSource(engine, catalog)],
+        override: [keywordSource(dialect), catalogSource(engine, catalog)],
         activateOnTyping: true,
       }),
       currentStatementHighlight(engine),

@@ -69,7 +69,17 @@ export interface TreeModel {
   rows: TreeRow[];
   /** Expanded, visible nodes whose data the Explorer must keep loaded. */
   wanted: { objects: { schema: string; kind: ObjectKind }[]; details: ObjectRef[] };
+  /** The filter searches every schema's object lists, not only the loaded ones. */
+  filterLoadsAll: boolean;
 }
+
+/**
+ * Up to this many folders (schemas × object kinds), filtering loads every
+ * folder's object list so the filter finds objects in collapsed schemas. Beyond
+ * it the lists would hold up the connection's request queue, so only loaded
+ * lists are searched.
+ */
+export const FILTER_FOLDER_LIMIT = 60;
 
 const EXPANDABLE: ReadonlySet<ObjectKind> = new Set(["table", "view", "materialized-view"]);
 
@@ -120,11 +130,17 @@ export function matchRange(label: string, query: string): MatchRange | null | un
   return [at, Math.min(label.length, at + query.length)];
 }
 
-/** Ids expanded on first load: both sections, the default schema and its tables. */
+/**
+ * Ids expanded on first load: both sections and the default schema. Its tables
+ * open too when it is the only schema; next to other schemas a large table list
+ * would push them out of view.
+ */
 export function initialExpansion(schemas: readonly SchemaInfo[]): string[] {
   const ids = [nodeId.section("pinned"), nodeId.section("recent")];
   const target = schemas.find((s) => s.isDefault) ?? (schemas.length === 1 ? schemas[0] : undefined);
-  if (target) ids.push(nodeId.schema(target.name), nodeId.folder(target.name, "table"));
+  if (!target) return ids;
+  ids.push(nodeId.schema(target.name));
+  if (schemas.length === 1) ids.push(nodeId.folder(target.name, "table"));
   return ids;
 }
 
@@ -133,6 +149,10 @@ interface Ctx {
   expanded: ReadonlySet<string>;
   query: string;
   wanted: TreeModel["wanted"];
+  /** Filtering loads every folder's objects (see FILTER_FOLDER_LIMIT). */
+  loadAll: boolean;
+  /** Folders the filter still waits for. */
+  pending: number;
 }
 
 function statusRow(
@@ -246,12 +266,16 @@ function folderRows(ctx: Ctx, schema: string, kind: ObjectKind, filtering: boole
   const id = nodeId.folder(schema, kind);
   const loadable = ctx.source.objects(schema, kind);
   const userExpanded = ctx.expanded.has(id);
-  if (userExpanded) ctx.wanted.objects.push({ schema, kind });
+  const searched = filtering && ctx.loadAll;
+  if (userExpanded || searched) ctx.wanted.objects.push({ schema, kind });
   const row = (expanded: boolean, count?: number): TreeRow => ({
     kind: "folder", schema, objectKind: kind, id, depth: 1, label: kind, count,
     expandable: true, expanded,
   });
   if (filtering) {
+    const retry: RetryTarget = { kind: "objects", schema, objectKind: kind };
+    if (searched && loadable.status === "error") return [row(true), ...statusRow(id, 2, loadable, retry)];
+    if (searched && !loadable.data) ctx.pending += 1;
     const children = (loadable.data ?? []).flatMap((o) => objectRows(ctx, o, true));
     const matched = children.filter((r) => r.kind === "object").length;
     return children.length ? [row(true, matched), ...children] : [];
@@ -286,29 +310,37 @@ function schemaRows(ctx: Ctx, schema: SchemaInfo): TreeRow[] {
   return children.length ? [row(true), ...children] : [];
 }
 
+function topStatus(parent: string, status: "loading" | "empty"): TreeRow {
+  return {
+    kind: "status", status, id: nodeId.status(parent), depth: 0, label: "",
+    expandable: false, expanded: false,
+  };
+}
+
 export function buildTree(source: TreeSource, state: TreeState): TreeModel {
+  const { schemas } = source;
+  const query = normalizeForSearch(state.filter.trim());
   const ctx: Ctx = {
     source,
     expanded: state.expanded,
-    query: normalizeForSearch(state.filter.trim()),
+    query,
     wanted: { objects: [], details: [] },
+    loadAll: !!query && (schemas.data?.length ?? 0) * source.kinds.length <= FILTER_FOLDER_LIMIT,
+    pending: 0,
   };
   const rows = [
     ...sectionRows(ctx, "pinned", source.pinned),
     ...sectionRows(ctx, "recent", source.recent),
   ];
-  const { schemas } = source;
   if (!schemas.data) {
     rows.push(...statusRow("schemas", 0, schemas, { kind: "schemas" }));
-    return { rows, wanted: ctx.wanted };
+    return { rows, wanted: ctx.wanted, filterLoadsAll: ctx.loadAll };
   }
-  if (!schemas.data.length && !ctx.query)
-    rows.push({
-      kind: "status", status: "empty", id: nodeId.status("schemas"), depth: 0, label: "",
-      expandable: false, expanded: false,
-    });
+  if (!schemas.data.length && !query) rows.push(topStatus("schemas", "empty"));
   for (const schema of schemas.data) rows.push(...schemaRows(ctx, schema));
-  return { rows, wanted: ctx.wanted };
+  if (query && ctx.pending) rows.push(topStatus("filter", "loading"));
+  else if (query && !rows.length) rows.push(topStatus("filter", "empty"));
+  return { rows, wanted: ctx.wanted, filterLoadsAll: ctx.loadAll };
 }
 
 /** Index of the row's parent (the closest earlier row with a smaller depth), or -1. */

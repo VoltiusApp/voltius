@@ -5,7 +5,7 @@ import { SectionHeader } from "@/components/shared/SectionHeader";
 import { cardGridProps } from "@/components/shared/cardGrid";
 import type { LayoutMode } from "@/components/shared/ToolbarViewControls";
 import { ConnectionCard, type CardActions } from "./ConnectionCard";
-import { groupByFolder, recentEntries, type LibraryEntry } from "./libraryModel";
+import { groupByFolder, recentEntries, showsRecentSection, type LibraryEntry } from "./libraryModel";
 import { isStringList, usePref } from "./prefs";
 
 interface Props {
@@ -92,7 +92,7 @@ export function LibraryList(props: Props) {
         {t("database.connections.empty.noMatch")}
       </p>
     );
-  const recent = props.filtered ? [] : recentEntries(props.entries);
+  const recent = showsRecentSection(props.entries, props.filtered) ? recentEntries(props.entries) : [];
   const groups = groupByFolder(props.entries);
   const hasFolders = groups.some((g) => g.folder);
   const toggle = (folder: string) =>

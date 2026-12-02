@@ -18,7 +18,7 @@
         "noMatch": "没有符合筛选条件的连接。"
       },
       "toolbar": {
-        "filter": "按名称、主机、文件夹或标签筛选",
+        "filter": "筛选连接…",
         "new": "新建连接",
         "newBlank": "新建连接",
         "fromUrl": "从连接 URL…",

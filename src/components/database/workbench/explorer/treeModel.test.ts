@@ -3,6 +3,7 @@ import type { Loadable } from "@/stores/databaseCatalogStore";
 import type { DbObject, ObjectKind, ObjectRef, TableDetails } from "@/lib/database/types";
 import {
   buildTree,
+  FILTER_FOLDER_LIMIT,
   initialExpansion,
   matchRange,
   nodeId,
@@ -107,8 +108,9 @@ describe("buildTree", () => {
 
   test("filter keeps matching loaded objects with forced-open ancestors and highlights", () => {
     const { rows } = buildTree(source(), { expanded: new Set(), filter: "ORD" });
+    // The audit schema's lists are still loading, so a loading row closes the list.
     expect(labels(rows)).toEqual(["schema:public", "folder:table", "object:orders", "folder:view",
-      "object:order_totals"]);
+      "object:order_totals", "status:"]);
     expect(rows[0].expanded).toBe(true);
     expect(rows[2].match).toEqual([0, 3]);
     expect(rows[1]).toMatchObject({ count: 1 });
@@ -117,8 +119,42 @@ describe("buildTree", () => {
   test("filter finds objects through loaded column names", () => {
     const { rows } = buildTree(source(), { expanded: new Set(), filter: "customer_id" });
     expect(labels(rows)).toEqual(["schema:public", "folder:table", "object:orders",
-      "column:customer_id"]);
+      "column:customer_id", "status:"]);
     expect(rows[3].match).toEqual([0, 11]);
+  });
+
+  test("filter loads the object lists of every schema, so collapsed schemas are searched too", () => {
+    const { wanted, filterLoadsAll } = buildTree(source(), { expanded: new Set(), filter: "ord" });
+    expect(filterLoadsAll).toBe(true);
+    expect(wanted.objects).toEqual([
+      { schema: "public", kind: "table" }, { schema: "public", kind: "view" },
+      { schema: "audit", kind: "table" }, { schema: "audit", kind: "view" },
+    ]);
+  });
+
+  test("filter shows a loading row until every list arrived, then reports no matches", () => {
+    const loading = buildTree(source(), { expanded: new Set(), filter: "zzz" }).rows;
+    expect(loading).toEqual([expect.objectContaining({ kind: "status", status: "loading", depth: 0 })]);
+    const loaded = source({ objects: (schema, kind) => (schema === "public" && kind === "table" ? ready([table("orders")]) : ready([])) });
+    const none = buildTree(loaded, { expanded: new Set(), filter: "zzz" }).rows;
+    expect(none).toEqual([expect.objectContaining({ kind: "status", status: "empty", depth: 0 })]);
+  });
+
+  test("filter shows a list that failed to load with its retry instead of reporting no match", () => {
+    const failing = source({ objects: (schema, kind) => (schema === "audit" && kind === "table" ? { status: "error", error: "denied" } : ready([])) });
+    const { rows } = buildTree(failing, { expanded: new Set(), filter: "zzz" });
+    expect(labels(rows)).toEqual(["schema:audit", "folder:table", "status:"]);
+    expect(rows[2]).toMatchObject({ status: "error", retry: { kind: "objects", schema: "audit", objectKind: "table" } });
+  });
+
+  test("filter over very many folders only searches lists that are already loaded", () => {
+    // The fixture offers two object kinds per schema.
+    const count = Math.floor(FILTER_FOLDER_LIMIT / 2) + 1;
+    const schemas = Array.from({ length: count }, (_, i) => ({ name: "s" + i, isDefault: i === 0 }));
+    const { rows, wanted, filterLoadsAll } = buildTree(source({ schemas: ready(schemas) }), { expanded: new Set(), filter: "ord" });
+    expect(filterLoadsAll).toBe(false);
+    expect(wanted.objects).toEqual([]);
+    expect(rows).toEqual([expect.objectContaining({ kind: "status", status: "empty" })]);
   });
 
   test("a schema whose name matches renders unfiltered", () => {
@@ -162,10 +198,17 @@ describe("helpers", () => {
     expect(refFromKey("[1,2,3]")).toBeNull();
   });
 
-  test("initialExpansion opens the default schema and its tables", () => {
+  test("initialExpansion opens the only schema and its tables", () => {
     expect(initialExpansion([{ name: "dbo", isDefault: true }])).toEqual([
       nodeId.section("pinned"), nodeId.section("recent"), nodeId.schema("dbo"),
       nodeId.folder("dbo", "table"),
+    ]);
+  });
+
+  test("initialExpansion keeps the default schema's tables closed when other schemas exist", () => {
+    // A large public schema would otherwise push every other schema out of view.
+    expect(initialExpansion([{ name: "public", isDefault: true }, { name: "shop", isDefault: false }])).toEqual([
+      nodeId.section("pinned"), nodeId.section("recent"), nodeId.schema("public"),
     ]);
   });
 

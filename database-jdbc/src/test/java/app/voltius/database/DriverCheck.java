@@ -46,9 +46,26 @@ public final class DriverCheck {
     }
   }
 
+  /** Wording of connection failures that need no server: run with mode "messages". */
+  static void messages() {
+    String noTls = JdbcWorker.connectionError(new SQLException("The server does not support SSL.", "08004"), false);
+    check(noTls.contains("does not offer TLS") && noTls.contains("No TLS"), "Missing hint for a server without TLS: " + noTls);
+    String mariaNoTls = JdbcWorker.connectionError(
+        new SQLException("Trying to connect with ssl, but ssl not enabled in the server", "08000"), false);
+    check(mariaNoTls.contains("does not offer TLS"), "Missing hint for MariaDB without TLS: " + mariaNoTls);
+    String handshake = JdbcWorker.connectionError(
+        new SQLException("SSL error", "08006", new javax.net.ssl.SSLHandshakeException("handshake_failure")), false);
+    check(handshake.contains("verified TLS handshake failed"), "Handshake failure lost its own wording: " + handshake);
+    System.out.println("Connection messages ok");
+  }
+
   public static void main(String[] args) throws Exception {
     boolean local = args[0].equals("sqlite");
     String mode = args.length > 1 ? args[1] : "";
+    if (mode.equals("messages")) {
+      messages();
+      return;
+    }
     boolean noTls = mode.equals("plain");
     JsonObject p = new JsonObject();
     p.addProperty("engine", args[0]);

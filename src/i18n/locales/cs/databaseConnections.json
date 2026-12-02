@@ -18,7 +18,7 @@
         "noMatch": "Filtru neodpovídá žádné připojení."
       },
       "toolbar": {
-        "filter": "Filtrovat podle názvu, hostu, složky nebo štítku",
+        "filter": "Filtrovat připojení…",
         "new": "Nové připojení",
         "newBlank": "Nové připojení",
         "fromUrl": "Z URL připojení…",

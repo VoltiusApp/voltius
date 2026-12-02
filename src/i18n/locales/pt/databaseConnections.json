@@ -18,7 +18,7 @@
         "noMatch": "Nenhuma conexão corresponde ao seu filtro."
       },
       "toolbar": {
-        "filter": "Filtrar por nome, host, pasta ou tag",
+        "filter": "Filtrar conexões…",
         "new": "Nova conexão",
         "newBlank": "Nova conexão",
         "fromUrl": "A partir de uma URL de conexão…",

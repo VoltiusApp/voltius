@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { layoutEr, type ErNode } from "@/lib/database/schemaDiff";
 import type { ForeignKeyInfo, ObjectRef, TableDetails } from "@/lib/database/types";
+import { ER_COLORS } from "../tools/er/erColors";
 import { ForeignKeyLink } from "./ForeignKeyLink";
 import { edgePath, neighbourhood } from "./relationsGraph";
 import { Notice, SectionHeader } from "./TableUi";
@@ -90,7 +91,7 @@ function Diagram({ details, onOpenTable }: Props) {
         >
           <defs>
             <marker id="rel-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0,0 L8,4 L0,8 z" fill="var(--t-text-dim)" />
+              <path d="M0,0 L8,4 L0,8 z" fill={ER_COLORS.edge} />
             </marker>
           </defs>
           {layout.edges.map((edge) => {
@@ -103,7 +104,7 @@ function Diagram({ details, onOpenTable }: Props) {
                 key={edge.id}
                 d={edgePath(from, to)}
                 fill="none"
-                stroke={lit ? "var(--t-accent)" : "var(--t-border-hover)"}
+                stroke={lit ? ER_COLORS.lit : ER_COLORS.edge}
                 strokeWidth={lit ? 1.8 : 1.2}
                 markerEnd="url(#rel-arrow)"
               >
@@ -164,8 +165,8 @@ function NodeBox({ node, isCenter, lit, onHover, onOpen }: {
         width={node.width}
         height={node.height}
         rx={6}
-        fill="var(--t-bg-card)"
-        stroke={isCenter || lit ? "var(--t-accent)" : "var(--t-border-hover)"}
+        fill={ER_COLORS.nodeFill}
+        stroke={isCenter || lit ? ER_COLORS.lit : ER_COLORS.nodeBorder}
         strokeWidth={isCenter ? 2 : 1}
       />
       <rect width={node.width} height={HEADER} rx={6} fill={isCenter ? "color-mix(in srgb, var(--t-accent) 18%, var(--t-bg-card))" : "var(--t-bg-elevated)"} />

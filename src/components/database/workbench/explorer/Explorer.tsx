@@ -165,7 +165,7 @@ export function Explorer({ session }: { session: WorkbenchSession }) {
         treeRef={treeRef}
         onFocusChange={setTreeFocused}
       />
-      {tree.filter && (
+      {tree.filter && !tree.model.filterLoadsAll && (
         <p className="flex items-center gap-1.5 px-2.5 py-1.5 shrink-0 border-t border-(--t-border) text-[11px] text-(--t-text-dim)">
           <Icon icon="lucide:info" width={12} className="shrink-0" />
           <span className="flex-1">{t("database.workbench.explorer.filterHint")}</span>

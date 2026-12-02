@@ -122,13 +122,15 @@ describe("connection library", () => {
     await screen.findByRole("button", { name: "Connect to Sales" });
     expect(screen.getByRole("region", { name: "ACME" })).toBeDefined();
     expect(within(screen.getByRole("region", { name: "ACME" })).getByTitle("Production").textContent).toBe("Prod");
-    fireEvent.change(screen.getByPlaceholderText("Filter by name, host, folder or tag"), { target: { value: "eu" } });
+    fireEvent.change(screen.getByPlaceholderText("Filter connections…"), { target: { value: "eu" } });
     expect(screen.queryByRole("button", { name: "Connect to Archive" })).toBeNull();
     click("Connect to Sales");
     await waitFor(() => expect(h.opened).toHaveBeenCalledWith(session, { environment: "production", color: undefined }));
     expect(h.connect).toHaveBeenCalledWith(address, "", "", true, sales, { databaseOverride: undefined });
-    fireEvent.change(screen.getByPlaceholderText("Filter by name, host, folder or tag"), { target: { value: "" } });
-    expect(await screen.findByRole("region", { name: "Recent" })).toBeDefined();
+    fireEvent.change(screen.getByPlaceholderText("Filter connections…"), { target: { value: "" } });
+    // Two connections fit on screen, so no recent section repeats them.
+    await screen.findByRole("button", { name: "Connect to Archive" });
+    expect(screen.queryByRole("region", { name: "Recent" })).toBeNull();
   });
 
   test("a profile without a stored password prompts, and read-only comes from the context menu", async () => {

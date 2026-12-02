@@ -6,7 +6,9 @@ import {
   filterEntries,
   folderNames,
   groupByFolder,
+  RECENT_SECTION_MIN,
   recentEntries,
+  showsRecentSection,
   sortEntries,
   tagSummary,
   type Labels,
@@ -75,6 +77,14 @@ describe("library model", () => {
       ["ACME", ["a", "c"]],
       ["", ["b", "d"]],
     ]);
+  });
+
+  test("the recent section only appears once the library is longer than one screen", () => {
+    // A short library is fully in view; a recent section would only repeat it.
+    expect(showsRecentSection(entries, false)).toBe(false);
+    const long = Array.from({ length: RECENT_SECTION_MIN }, () => entries[0]);
+    expect(showsRecentSection(long, false)).toBe(true);
+    expect(showsRecentSection(long, true)).toBe(false);
   });
 
   test("recent lists the last opened profiles first", () => {
