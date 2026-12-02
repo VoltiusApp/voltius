@@ -4,7 +4,6 @@
       "page": "Workbench de banco de dados",
       "session": {
         "stripLabel": "Sessões de banco de dados",
-        "sessions": "Conexões abertas",
         "library": "Conexões",
         "open": "Abrir outra conexão",
         "close": "Desconectar {{name}}",

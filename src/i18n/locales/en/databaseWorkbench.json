@@ -4,7 +4,6 @@
       "page": "Database workbench",
       "session": {
         "stripLabel": "Database sessions",
-        "sessions": "Open connections",
         "library": "Connections",
         "open": "Open another connection",
         "close": "Disconnect {{name}}",

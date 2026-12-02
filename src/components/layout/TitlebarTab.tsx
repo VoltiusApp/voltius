@@ -11,6 +11,8 @@ import { useDragStore } from "@/stores/dragStore";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { TabCloseControl } from "@/components/shared/TabCloseControl";
 
+const noop = () => {};
+
 export function sessionTabIcon(
   session: TerminalSession,
   connection: Connection | undefined,
@@ -102,11 +104,11 @@ export function TitlebarTab({
   title,
   mcpBar,
   trailing,
-  renaming,
-  renameValue,
-  renameAriaLabel,
-  onRenameCommit,
-  onRenameCancel,
+  renaming = false,
+  renameValue = "",
+  renameAriaLabel = "",
+  onRenameCommit = noop,
+  onRenameCancel = noop,
   onClick,
   onLabelClick,
   onClose,
@@ -127,16 +129,17 @@ export function TitlebarTab({
   title?: string;
   mcpBar?: ReactNode;
   trailing?: ReactNode;
-  renaming: boolean;
-  renameValue: string;
-  renameAriaLabel: string;
-  onRenameCommit: (name: string) => void;
-  onRenameCancel: () => void;
+  /** Tabs that cannot be renamed leave out the rename props. */
+  renaming?: boolean;
+  renameValue?: string;
+  renameAriaLabel?: string;
+  onRenameCommit?: (name: string) => void;
+  onRenameCancel?: () => void;
   onClick: () => void;
-  onLabelClick: (e: React.MouseEvent) => void;
+  onLabelClick?: (e: React.MouseEvent) => void;
   onClose?: (e: React.MouseEvent) => void;
   onContextMenu: (e: React.MouseEvent) => void;
-  onDoubleClick: () => void;
+  onDoubleClick?: () => void;
   onPointerDown: (e: React.PointerEvent) => void;
   onMouseEnter?: (e: React.MouseEvent) => void;
   onMouseLeave?: (e: React.MouseEvent) => void;

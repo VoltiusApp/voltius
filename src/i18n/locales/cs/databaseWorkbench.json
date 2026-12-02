@@ -4,7 +4,6 @@
       "page": "Databázová pracovna",
       "session": {
         "stripLabel": "Databázové relace",
-        "sessions": "Otevřená připojení",
         "library": "Připojení",
         "open": "Otevřít další připojení",
         "close": "Odpojit {{name}}",

@@ -4,20 +4,15 @@
 import i18n, { lazyT } from "@/i18n";
 import type { OmniCommand } from "@/plugins/api";
 import { defineCommand, navCommand } from "@/commands/defineCommand";
-import { useUIStore } from "@/stores/uiStore";
-import { useDatabaseWorkbench } from "@/stores/databaseWorkbenchStore";
+import { selectActiveSessionId, useDatabaseWorkbench } from "@/stores/databaseWorkbenchStore";
+import { showDatabasePage } from "@/services/databaseNav";
 
-function activeSessionId(): string | null {
-  const { sessions, activeSessionId } = useDatabaseWorkbench.getState();
-  return sessions.some((s) => s.id === activeSessionId) ? activeSessionId : null;
-}
+const activeSessionId = () => selectActiveSessionId(useDatabaseWorkbench.getState());
 
 const needsSession = () =>
   activeSessionId()
     ? undefined
     : { message: i18n.t("database.workbench.commands.noSession"), proceed: false };
-
-const showWorkbench = () => useUIStore.getState().setActiveNav("databases");
 
 export const commands: OmniCommand[] = [
   navCommand({
@@ -34,7 +29,7 @@ export const commands: OmniCommand[] = [
     keywords: ["database", "table", "column", "find", "object", "catalog"],
     guard: needsSession,
     execute: () => {
-      showWorkbench();
+      showDatabasePage();
       useDatabaseWorkbench.getState().setPaletteOpen(true);
     },
   }),
@@ -47,7 +42,7 @@ export const commands: OmniCommand[] = [
     execute: async () => {
       const sessionId = activeSessionId();
       if (!sessionId) return;
-      showWorkbench();
+      showDatabasePage();
       const { openQueryTab } = await import("./tabActions");
       openQueryTab(sessionId);
     },

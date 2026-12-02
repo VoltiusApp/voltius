@@ -10,6 +10,9 @@ export type PageNavItem = Exclude<NavItem, "terminal">;
 
 const navTo = (nav: NavItem) => (nav === "terminal" ? { activeNav: nav } : { activeNav: nav, lastPageNav: nav });
 
+/** A page brought to the front from elsewhere: the home view and the SFTP panel would cover it. */
+const pageView = (nav: PageNavItem) => ({ ...navTo(nav), homeView: false, sftpPanelOpen: false });
+
 export interface PluginBrowseRequest { query?: string; tag?: string }
 
 export type BuiltinRightPanelSection = "snippets" | "history" | "notes" | "themes" | "ports" | "sftp";
@@ -228,6 +231,8 @@ interface UIStore {
   openMembersPanel: (panel: MembersPanel) => void;
   clearMembersPanelPending: () => void;
   openMembersNav: () => void;
+  /** Brings a page to the front from elsewhere (closes the home view and the SFTP panel). */
+  showPage: (nav: PageNavItem) => void;
   vaultSharePending: boolean;
   openVaultSharePending: () => void;
   clearVaultSharePending: () => void;
@@ -381,9 +386,10 @@ export const useUIStore = create<UIStore>()(
         setSnippetsLayoutMode: (v) => setPref({ snippetsLayoutMode: v }),
         setKnownHostsLayoutMode: (v) => setPref({ knownHostsLayoutMode: v }),
         setSnippetsPendingAction: (action) => refusePending(action, "snippet") || set({ snippetsPendingAction: action }),
-        openMembersPanel: (panel) => set({ ...navTo("members"), homeView: false, membersPanelPending: panel }),
+        openMembersPanel: (panel) => set({ ...pageView("members"), membersPanelPending: panel }),
         clearMembersPanelPending: () => set({ membersPanelPending: null }),
-        openMembersNav: () => set({ ...navTo("members"), homeView: false }),
+        openMembersNav: () => set(pageView("members")),
+        showPage: (nav) => set(pageView(nav)),
         openVaultSharePending: () => set({ vaultSharePending: true }),
         clearVaultSharePending: () => set({ vaultSharePending: false }),
         openWhatsNew: () => set({ whatsNewOpen: true }),

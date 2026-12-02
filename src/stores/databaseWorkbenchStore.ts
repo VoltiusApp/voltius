@@ -352,6 +352,11 @@ export function nextQueryTitle(session: Pick<WorkbenchSession, "tabs">): string 
   for (let i = 1; ; i += 1) if (!used.has("Query " + i)) return "Query " + i;
 }
 
+/** The selected session's id, or null while the connection library is shown. */
+export function selectActiveSessionId(state: Pick<State, "sessions" | "activeSessionId">): string | null {
+  return state.sessions.some((s) => s.id === state.activeSessionId) ? state.activeSessionId : null;
+}
+
 export function findSession(sessionId: string): WorkbenchSession | undefined {
   return useDatabaseWorkbench.getState().sessions.find((s) => s.id === sessionId);
 }

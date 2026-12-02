@@ -48,12 +48,18 @@ import { buildTitlebarItems, stackGroupKey, titlebarKeyGroupOf, visibleTitlebarK
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useLastActiveByHost, useSessionTabHandlers } from "@/hooks/useTitlebarTabState";
 import { SFTP_TAB_ICON } from "@/lib/conceptIcons";
+import { selectActiveSessionId, useDatabaseWorkbench } from "@/stores/databaseWorkbenchStore";
+import { DatabaseTitlebarTabs, databaseTitlebarKey } from "@/components/layout/DatabaseTitlebarTabs";
 
 const appWindow = getCurrentWindow();
 
 /** A split tab's title, noting how many more sessions it holds. */
 function splitTitle(t: TFunction, label: string, more: number): string {
   return more > 0 ? t("layout.titleBar.splitLabelMore", { label, count: more }) : label;
+}
+
+function TabGroupSeparator() {
+  return <div className="shrink-0 w-px h-[1.667rem] bg-(--t-bg-card-hover)" />;
 }
 
 export default function TitleBar() {
@@ -131,8 +137,14 @@ export default function TitleBar() {
   const syncButtonRef = useRef<HTMLButtonElement>(null);
 
   const showTerminal = activeSessionId !== null && sessions.length > 0 && activeNav === "terminal" && !sftpPanelOpen;
-  const isVaultsActive = !sftpPanelOpen && activeNav !== "terminal";
-  const isVaultCompact = !isVaultsActive && sessions.length > 0;
+  const databaseSessionCount = useDatabaseWorkbench((s) => s.sessions.length);
+  const selectedDatabaseId = useDatabaseWorkbench(selectActiveSessionId);
+  const homeView = useUIStore((s) => s.homeView);
+  // The database page shows a session (not its connection library): that tab is active, not Vaults.
+  const activeDatabaseId = !sftpPanelOpen && !homeView && activeNav === "databases" ? selectedDatabaseId : null;
+  const hasTabs = sessions.length + databaseSessionCount > 0;
+  const isVaultsActive = !sftpPanelOpen && activeNav !== "terminal" && activeDatabaseId === null;
+  const isVaultCompact = !isVaultsActive && hasTabs;
 
   const mpConnections = useTeamSessionStore((s) => s.connections);
   const [shareDropdownOpen, setShareDropdownOpen] = useState(false);
@@ -150,16 +162,18 @@ export default function TitleBar() {
   const lastActiveByHost = useLastActiveByHost(activeSession, sessions);
   const pinnedHost = hostPanelPinned && activeNav === "terminal" && !sftpPanelOpen && activeSession ? stackGroupKey(activeSession) : null;
 
-  const isSftpCompact = !sftpPanelOpen && sessions.length > 0;
+  const isSftpCompact = !sftpPanelOpen && hasTabs;
   const draggedSession = titlebarDropActive ? sessions.find((session) => session.id === draggedSessionId) : null;
   const visibleItemKeys = visibleTitlebarKeys(sessions, splitTabs);
   const orderedItemKeys = orderPinnedFirst(mergeTitlebarItems(titlebarOrder, visibleItemKeys), isPinned);
   const titlebarItems = buildTitlebarItems(orderedItemKeys, sessions, splitTabs, grouped, isPinned);
 
-  const activeItemKey = activeNav !== "terminal" || sftpPanelOpen
-    ? null
-    : splitTabActive ? `split:${activeSplitTabId}` : `session:${activeSessionId}`;
-  const tabStrip = useTabStripScroll(`${activeItemKey}|${visibleItemKeys.length}`);
+  const activeItemKey = activeDatabaseId
+    ? databaseTitlebarKey(activeDatabaseId)
+    : activeNav !== "terminal" || sftpPanelOpen
+      ? null
+      : splitTabActive ? `split:${activeSplitTabId}` : `session:${activeSessionId}`;
+  const tabStrip = useTabStripScroll(`${activeItemKey}|${visibleItemKeys.length}|${databaseSessionCount}`);
   const isDraggingIntoTitlebar = isDraggingTitlebarItem || isDraggingPane;
 
   useEffect(() => {
@@ -268,6 +282,7 @@ export default function TitleBar() {
             setSftpPanelOpen(false);
             setActiveNav("hosts");
           }}
+          aria-label={t("common.entity.vaults")}
           className="flex items-center gap-2.5 h-9 shrink-0 transition-all"
           style={{
             marginLeft: "0.75rem",
@@ -321,10 +336,7 @@ export default function TitleBar() {
           {!isSftpCompact && <span>{t("layout.titleBar.sftp")}</span>}
         </button>
 
-        {/* Separator */}
-        {sessions.length > 0 && (
-          <div className="shrink-0 w-px h-[1.667rem] bg-(--t-bg-card-hover)" />
-        )}
+        {hasTabs && <TabGroupSeparator />}
 
         <div
           className="flex items-center gap-1.5 flex-1 h-full min-w-0 rounded-xl transition-colors"
@@ -433,6 +445,8 @@ export default function TitleBar() {
         })}
 
         {renderTitlebarDropCue(null, "after")}
+        {sessions.length > 0 && databaseSessionCount > 0 && <TabGroupSeparator />}
+        <DatabaseTitlebarTabs activeSessionId={activeDatabaseId} />
         </div>
 
         <NewTabButton />

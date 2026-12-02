@@ -4,7 +4,6 @@
       "page": "Veritabanı çalışma alanı",
       "session": {
         "stripLabel": "Veritabanı oturumları",
-        "sessions": "Açık bağlantılar",
         "library": "Bağlantılar",
         "open": "Başka bir bağlantı aç",
         "close": "{{name}} bağlantısını kes",

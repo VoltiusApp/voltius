@@ -9,7 +9,5 @@ export function openPortForwardingPage(): void {
     if (top?.kind !== "more-page" || top.page !== "port-forwarding") nav.push({ kind: "more-page", page: "port-forwarding" });
     return;
   }
-  const ui = useUIStore.getState();
-  ui.setActiveNav("port-forwarding");
-  ui.setHomeView(false);
+  useUIStore.getState().showPage("port-forwarding");
 }

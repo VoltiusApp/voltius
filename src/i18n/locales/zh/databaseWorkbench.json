@@ -4,7 +4,6 @@
       "page": "数据库工作台",
       "session": {
         "stripLabel": "数据库会话",
-        "sessions": "已打开的连接",
         "library": "连接",
         "open": "打开另一个连接",
         "close": "断开 {{name}}",

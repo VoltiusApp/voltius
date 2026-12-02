@@ -4,7 +4,6 @@
       "page": "Atelier de base de données",
       "session": {
         "stripLabel": "Sessions de base de données",
-        "sessions": "Connexions ouvertes",
         "library": "Connexions",
         "open": "Ouvrir une autre connexion",
         "close": "Déconnecter {{name}}",
