@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent, t
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
-import { ROW_LIMITS, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
+import { ROW_LIMITS, activeTab, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
 import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
@@ -14,6 +14,8 @@ import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { SlideOver, SlideOverHeader } from "@/components/shared/slideOver";
+import { Pills } from "@/components/shared/Pills";
+import { PanelHeaderIconButton } from "@/components/shared/Panel";
 import { toTsv } from "@/lib/database/results";
 import type { RowKey } from "@/lib/database/editing";
 import { writeClipboard } from "@/utils/clipboard";
@@ -27,8 +29,12 @@ import { ResultsSummary } from "./shared/ResultsSummary";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
 import { menuItems, resultsExportHeader, useResultsExportChoices } from "./shared/ExportControls";
+import { QueryHistoryList, SavedQueryList, useSaveQuery, useTabClose } from "./shared/QueryLibrary";
+import { QueryTabStrip } from "./QueryTabStrip";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
+const LIBRARY_WIDTH = 320;
+type Library = "history" | "saved";
 const EDITOR_RATIO = { min: 0.15, max: 0.85, step: 0.05 };
 type Range = { min: number; max: number; step: number };
 const clamp = (v: number, { min, max }: Range) => Math.min(max, Math.max(min, v));
@@ -68,6 +74,9 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
   const setLayout = useUIStore((s) => s.setDatabaseLayout);
   const columnRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const [library, setLibrary] = useState<Library | null>(null);
+  const addTab = useDatabaseStore((s) => s.addTab);
+  const tabClose = useTabClose(sessionId);
   const { t } = useTranslation();
 
   const explorerDrag = usePointerDrag({
@@ -85,8 +94,17 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
 
   if (!session) return null;
 
+  const tabKeys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const add = matchShortcut("new-tab", e.nativeEvent);
+    if (!add && !matchShortcut("close-tab", e.nativeEvent)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (add) addTab(sessionId);
+    else tabClose.request(activeTab(session));
+  };
+
   return (
-    <div className="absolute inset-0 flex flex-col bg-(--t-bg-base)">
+    <div className="absolute inset-0 flex flex-col bg-(--t-bg-base)" onKeyDown={tabKeys}>
       <div className="flex flex-1 min-h-0 gap-3 p-3">
         <SchemaExplorer sessionId={sessionId} connection={connection} connected={connected} style={{ width: layout.explorerWidth }} />
         <GapHandle
@@ -100,7 +118,16 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
         />
         <div ref={columnRef} className="flex flex-col flex-1 min-w-0 gap-3">
           <div className={`relative flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={{ height: `${layout.editorRatio * 100}%` }}>
-            <QueryToolbar sessionId={sessionId} session={session} connected={connected} viewRef={viewRef} />
+            <QueryTabStrip sessionId={sessionId} session={session} onClose={tabClose.request} />
+            <QueryToolbar
+              sessionId={sessionId}
+              session={session}
+              connection={connection}
+              connected={connected}
+              viewRef={viewRef}
+              library={library}
+              onLibrary={setLibrary}
+            />
             <SqlEditor sessionId={sessionId} viewRef={viewRef}>
               <RunHint />
             </SqlEditor>
@@ -116,21 +143,57 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
           />
           <ResultsPane sessionId={sessionId} session={session} connection={connection} />
         </div>
+        {library && <LibraryPanel library={library} onLibrary={setLibrary} sessionId={sessionId} session={session} connection={connection} />}
       </div>
       <DiscardStagedPrompt sessionId={sessionId} session={session} />
-      <DatabaseStatusStrip connection={connection} status={status} running={isRunning(session)} visible={statusBarVisible} />
+      {tabClose.confirm}
+      <DatabaseStatusStrip connection={connection} status={status} running={session.tabs.some(isRunning)} visible={statusBarVisible} />
     </div>
   );
 }
 
-function QueryToolbar({ sessionId, session, connected, viewRef }: {
-  sessionId: string; session: DbSessionState; connected: boolean; viewRef: MutableRefObject<EditorView | null>;
+function LibraryPanel({ library, onLibrary, sessionId, session, connection }: {
+  library: Library; onLibrary: (next: Library | null) => void; sessionId: string; session: DbSessionState; connection: Connection;
+}) {
+  const { t } = useTranslation();
+  const list = { sessionId, session, connection };
+  return (
+    <div data-db-library={library} className={`flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={{ width: LIBRARY_WIDTH }}>
+      <div className="flex items-center gap-2 px-2 py-2 shrink-0 border-b border-b-(--t-border)">
+        <Pills<Library>
+          value={library}
+          onChange={onLibrary}
+          options={[
+            { value: "history", label: t("database.history.title"), icon: "lucide:history" },
+            { value: "saved", label: t("database.saved.title"), icon: "lucide:bookmark" },
+          ]}
+        />
+        <div className="ml-auto">
+          <PanelHeaderIconButton icon="lucide:x" title={t("common.action.close")} onClick={() => onLibrary(null)} />
+        </div>
+      </div>
+      {library === "history" ? <QueryHistoryList {...list} /> : <SavedQueryList {...list} />}
+    </div>
+  );
+}
+
+function QueryToolbar({ sessionId, session, connection, connected, viewRef, library, onLibrary }: {
+  sessionId: string;
+  session: DbSessionState;
+  connection: Connection;
+  connected: boolean;
+  viewRef: MutableRefObject<EditorView | null>;
+  library: Library | null;
+  onLibrary: (next: Library | null) => void;
 }) {
   const { t } = useTranslation();
   const runAll = useDatabaseStore((s) => s.runAll);
   const cancel = useDatabaseStore((s) => s.cancel);
   const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
-  const running = isRunning(session);
+  const { save, linked, empty } = useSaveQuery(sessionId, session, connection);
+  const tab = activeTab(session);
+  const running = isRunning(tab);
+  const toggle = (next: Library) => onLibrary(library === next ? null : next);
   const idle = connected && !isBusy(session);
   const mod = primaryModifierLabel("Enter");
   return (
@@ -158,11 +221,24 @@ function QueryToolbar({ sessionId, session, connected, viewRef }: {
         disabled={!running}
         onClick={() => void cancel(sessionId)}
       />
+      <div className="ml-auto flex items-center gap-2">
+        <ToolbarButton
+          compact
+          icon="lucide:bookmark-plus"
+          iconSize={18}
+          label={t(linked ? "database.saved.update" : "database.saved.save")}
+          title={empty ? t("database.saved.nothingToSave") : undefined}
+          disabled={empty}
+          onClick={() => void save().then(() => onLibrary("saved"))}
+        />
+        <ToolbarButton compact pressed={library === "history"} icon="lucide:history" iconSize={18} label={t("database.history.toggle")} onClick={() => toggle("history")} />
+        <ToolbarButton compact pressed={library === "saved"} icon="lucide:bookmark" iconSize={18} label={t("database.saved.toggle")} onClick={() => toggle("saved")} />
+      </div>
       <FormSelect
-        className="ml-auto shrink-0 w-36"
+        className="shrink-0 w-36"
         ariaLabel={t("database.workspace.toolbar.rowLimit")}
         title={t("database.workspace.toolbar.rowLimit")}
-        value={String(session.rowLimit)}
+        value={String(tab.rowLimit)}
         options={ROW_LIMITS.map((n) => ({ value: String(n), label: rowLimitLabel(t, n) }))}
         onChange={(v) => setRowLimit(sessionId, Number(v))}
       />
@@ -255,7 +331,8 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const { copied, flash } = useCopiedFlash(1500);
   const exportMenu = useContextMenu();
   const exportChoices = useResultsExportChoices(sessionId);
-  const { result, resultsFilter } = session;
+  const tab = activeTab(session);
+  const { result, resultsFilter } = tab;
   const { indices, kinds } = useResultsView(result, resultsFilter);
   const editing = useResultEditing(sessionId, session, connection, indices);
   const [selection, setSelection] = useState<ReadonlySet<RowKey>>(new Set());
@@ -290,7 +367,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
           {result.columns && (
             <>
               <div className="ml-auto">
-                <EditControls editing={editing} selection={selection} applying={session.applying} onReview={() => setReviewing(true)} />
+                <EditControls editing={editing} selection={selection} applying={tab.applying} onReview={() => setReviewing(true)} />
               </div>
               <FilterInput
                 value={resultsFilter}

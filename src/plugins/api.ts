@@ -17,14 +17,16 @@ import type { ExportResult, ExportType, ImportResult } from "./domains/importexp
 import type { SyncSummary } from "@/services/sshConfig/sync";
 export type { ExportResult, ExportType, ImportResult } from "./domains/importexport";
 import type {
-  PluginDatabaseExport, PluginDatabaseExportSource, PluginDatabaseQueryResult, PluginDatabaseSession,
+  PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseExport, PluginDatabaseExportSource, PluginDatabaseQueryResult,
+  PluginDatabaseSession, PluginDatabaseTab,
 } from "./domains/databases";
 import type { DbSchemaTree } from "@/services/database";
 import type { ResultExportFormat } from "@/lib/database/export";
 import type { DraftMode } from "@/lib/database/draft";
 import type { RequestedChange, StagedSummary } from "@/lib/database/editing";
 export type {
-  PluginDatabaseExport, PluginDatabaseExportSource, PluginDatabaseQueryResult, PluginDatabaseSession, PluginDatabaseSummary,
+  PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseExport, PluginDatabaseExportSource, PluginDatabaseQueryResult,
+  PluginDatabaseSession, PluginDatabaseSummary, PluginDatabaseTab,
 } from "./domains/databases";
 
 export type { PluginAuditAction } from "@/services/auditContext";
@@ -1460,7 +1462,8 @@ export interface PluginAPI {
     export(sessionId: string, source: PluginDatabaseExportSource, format: ResultExportFormat): Promise<PluginDatabaseExport>;
     whenConnected(sessionId: string, timeoutMs?: number): Promise<PluginDatabaseSession>;
     cancel(sessionId: string): Promise<boolean>;
-    draft(sessionId: string, sql: string, mode?: DraftMode): Promise<{ placed: boolean }>;
+    draft(sessionId: string, sql: string, mode?: DraftMode, options?: PluginDatabaseDraftOptions): Promise<PluginDatabaseDraft>;
+    tabs(sessionId: string): Promise<PluginDatabaseTab[]>;
     stageChanges(sessionId: string, changes: readonly RequestedChange[]): Promise<StagedSummary>;
   };
 

@@ -197,6 +197,58 @@
       "running_few": "Export {{table}}: {{n}} řádky",
       "running_many": "Export {{table}}: {{n}} řádku",
       "running_other": "Export {{table}}: {{n}} řádků"
+    },
+    "tabs": {
+      "untitled": "Dotaz {{n}}",
+      "label": "Karty dotazů",
+      "new": "Nová karta",
+      "newTip": "Nová karta ({{keys}})",
+      "rename": "Přejmenovat kartu",
+      "closeTab": "Zavřít kartu",
+      "staged": "Připravené změny",
+      "close": {
+        "runningTitle": "Zastavit běžící dotaz?",
+        "runningMessage": "„{{name}}“ stále běží. Zavřením karty se dotaz zruší.",
+        "stagedTitle": "Zahodit připravené změny?",
+        "stagedMessage": "„{{name}}“ obsahuje změny, které nebyly nikdy použity. Zavřením karty se zahodí.",
+        "confirm": "Zavřít kartu"
+      }
+    },
+    "history": {
+      "title": "Historie",
+      "toggle": "Historie dotazů",
+      "search": "Hledat v historii",
+      "off": "Historie dotazů je vypnutá: řídí se nastavením historie příkazů.",
+      "empty": "Na tomto hostiteli zatím neběžel žádný dotaz.",
+      "noMatch": "Žádný dotaz neodpovídá.",
+      "openInTab": "Otevřít v nové kartě",
+      "insert": "Vložit do editoru",
+      "agent": "Agent",
+      "failed": "Selhalo",
+      "duration": "{{n}} ms",
+      "rows_one": "{{n}} řádek",
+      "rows_few": "{{n}} řádky",
+      "rows_many": "{{n}} řádku",
+      "rows_other": "{{n}} řádků",
+      "clear": "Vymazat historii",
+      "clearTitle": "Vymazat historii dotazů tohoto hostitele?",
+      "clearMessage": "Všechny příkazy zaznamenané pro {{name}} budou z tohoto zařízení odstraněny."
+    },
+    "saved": {
+      "title": "Uložené",
+      "toggle": "Uložené dotazy",
+      "save": "Uložit dotaz",
+      "update": "Uložit změny",
+      "search": "Hledat uložené dotazy",
+      "empty": "Zatím žádné uložené dotazy. Uložte dotaz z karty a použijte ho znovu zde i na dalších zařízeních.",
+      "noMatch": "Žádný uložený dotaz neodpovídá.",
+      "open": "Otevřít v kartě",
+      "actions": "Akce dotazu",
+      "makeGlobal": "Nabízet na všech databázových hostitelích",
+      "makeLocal": "Nabízet jen na tomto hostiteli",
+      "nothingToSave": "Nejprve napište dotaz.",
+      "deleteTitle": "Smazat uložený dotaz?",
+      "deleteMessage": "„{{name}}“ bude odstraněn z trezoru na všech synchronizovaných zařízeních."
     }
   }
 }

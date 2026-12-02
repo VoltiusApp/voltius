@@ -4,7 +4,7 @@ import { renderHook } from "@testing-library/react";
 import type { Connection } from "@/types";
 
 vi.mock("@/hooks/useAllSnippets", () => ({
-  useAllSnippets: () => [
+  useRunnableSnippets: () => [
     { id: "personal-snippet", vault_id: "personal" },
     { id: "team-snippet", vault_id: "team-1" },
   ],

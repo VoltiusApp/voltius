@@ -184,6 +184,57 @@
       "running_one": "Exportando {{table}}: {{n}} linha",
       "running_many": "Exportando {{table}}: {{n}} linhas",
       "running_other": "Exportando {{table}}: {{n}} linhas"
+    },
+    "tabs": {
+      "untitled": "Consulta {{n}}",
+      "label": "Abas de consulta",
+      "new": "Nova aba",
+      "newTip": "Nova aba ({{keys}})",
+      "rename": "Renomear aba",
+      "closeTab": "Fechar aba",
+      "staged": "Alterações pendentes",
+      "close": {
+        "runningTitle": "Parar a consulta em execução?",
+        "runningMessage": "\"{{name}}\" ainda está em execução. Fechar a aba cancela a consulta.",
+        "stagedTitle": "Descartar as alterações pendentes?",
+        "stagedMessage": "\"{{name}}\" tem alterações que nunca foram aplicadas. Fechar a aba as descarta.",
+        "confirm": "Fechar aba"
+      }
+    },
+    "history": {
+      "title": "Histórico",
+      "toggle": "Histórico de consultas",
+      "search": "Pesquisar no histórico",
+      "off": "O histórico de consultas está desativado: ele segue a configuração do histórico de comandos.",
+      "empty": "Nenhuma consulta foi executada neste host ainda.",
+      "noMatch": "Nenhuma consulta corresponde.",
+      "openInTab": "Abrir em uma nova aba",
+      "insert": "Inserir no editor",
+      "agent": "Agente",
+      "failed": "Falhou",
+      "duration": "{{n}} ms",
+      "rows_one": "{{n}} linha",
+      "rows_many": "{{n}} linhas",
+      "rows_other": "{{n}} linhas",
+      "clear": "Limpar histórico",
+      "clearTitle": "Limpar o histórico de consultas deste host?",
+      "clearMessage": "Todas as instruções registradas para {{name}} serão removidas deste dispositivo."
+    },
+    "saved": {
+      "title": "Salvas",
+      "toggle": "Consultas salvas",
+      "save": "Salvar consulta",
+      "update": "Salvar alterações",
+      "search": "Pesquisar consultas salvas",
+      "empty": "Ainda não há consultas salvas. Salve a consulta de uma aba para reutilizá-la aqui e nos seus outros dispositivos.",
+      "noMatch": "Nenhuma consulta salva corresponde.",
+      "open": "Abrir em uma aba",
+      "actions": "Ações da consulta",
+      "makeGlobal": "Oferecer em todos os hosts de banco de dados",
+      "makeLocal": "Oferecer só neste host",
+      "nothingToSave": "Escreva uma consulta primeiro.",
+      "deleteTitle": "Excluir a consulta salva?",
+      "deleteMessage": "\"{{name}}\" será removida do cofre, em todos os dispositivos sincronizados."
     }
   }
 }

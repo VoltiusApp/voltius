@@ -17,7 +17,8 @@ import { clipboardMenuItems } from "@/utils/clipboardMenuItems";
 import type { Snippet, Folder, VaultOption } from "@/types";
 import { snippetSearchText } from "@/services/snippetSteps";
 import { SnippetPreview } from "./HighlightedScript";
-import { useSnippetStore, snippetToFormData } from "@/stores/snippetStore";
+import { useSnippetStore } from "@/stores/snippetStore";
+import { snippetToForm } from "@/utils/snippetForm";
 import { useInlineRename } from "@/hooks/useInlineRename";
 import { useTeamStore } from "@/stores/teamStore";
 import { useUIStore } from "@/stores/uiStore";
@@ -87,7 +88,7 @@ function SnippetCardBody({
   const pinSource = useEffectivePinSource(snippet, "snippet");
   const isTeamVault = useTeamStore((s) => s.teams.some((t) => t.id === snippet.vault_id));
   const updateSnippet = useSnippetStore((s) => s.updateSnippet);
-  const rename = useInlineRename(snippet.id, !!canEdit, snippet.name, (name) => { void updateSnippet(snippet.id, { ...snippetToFormData(snippet), name }); });
+  const rename = useInlineRename(snippet.id, !!canEdit, snippet.name, (name) => { void updateSnippet(snippet.id, { ...snippetToForm(snippet), name }); });
   const handlePinClick = whenWritableOn(snippetTarget(snippet.id), () => {
     pinSnippet(snippet.id, isTeamVault ? nextPersonalPinValue(pinSource) : !effPinned).catch(() => {});
   });

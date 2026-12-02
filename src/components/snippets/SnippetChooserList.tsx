@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
-import { useAllSnippets } from "@/hooks/useAllSnippets";
+import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { snippetMatcher } from "@/services/snippetSteps";
 import { SnippetPreview } from "./HighlightedScript";
@@ -21,7 +21,7 @@ export interface SnippetChooserListProps {
 
 export function SnippetChooserList({ search, onPick, renderActions, emptyAction, showRecents = true, vaultId }: SnippetChooserListProps) {
   const { t } = useTranslation();
-  const allSnippets = useAllSnippets();
+  const allSnippets = useRunnableSnippets();
   const snippets = useMemo(
     () => (vaultId ? allSnippets.filter((s) => (s.vault_id ?? "personal") === vaultId) : allSnippets),
     [allSnippets, vaultId],

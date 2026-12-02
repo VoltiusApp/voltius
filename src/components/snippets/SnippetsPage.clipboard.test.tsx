@@ -130,7 +130,7 @@ vi.mock("@/hooks/useAccessibleVaultIds", () => ({
   useScopedVaultId: () => h.scopedVaultId,
 }));
 vi.mock("@/hooks/usePermission", () => ({ usePermissions: () => h.can }));
-vi.mock("@/hooks/useAllSnippets", () => ({ useAllSnippets: () => h.snippets }));
+vi.mock("@/hooks/useAllSnippets", () => ({ useRunnableSnippets: () => h.snippets }));
 vi.mock("@/hooks/useAllConnections", () => ({ useAllConnections: () => [] }));
 
 // ── Stores: the boundary every adapter mutation must cross ──

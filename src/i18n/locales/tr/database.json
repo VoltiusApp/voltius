@@ -171,6 +171,56 @@
       "tableActions": "Tablo işlemleri",
       "running_one": "{{table}} dışa aktarılıyor: {{n}} satır",
       "running_other": "{{table}} dışa aktarılıyor: {{n}} satır"
+    },
+    "tabs": {
+      "untitled": "Sorgu {{n}}",
+      "label": "Sorgu sekmeleri",
+      "new": "Yeni sekme",
+      "newTip": "Yeni sekme ({{keys}})",
+      "rename": "Sekmeyi yeniden adlandır",
+      "closeTab": "Sekmeyi kapat",
+      "staged": "Bekleyen değişiklikler",
+      "close": {
+        "runningTitle": "Çalışan sorgu durdurulsun mu?",
+        "runningMessage": "\"{{name}}\" hâlâ çalışıyor. Sekmeyi kapatmak sorgusunu iptal eder.",
+        "stagedTitle": "Bekleyen değişiklikler atılsın mı?",
+        "stagedMessage": "\"{{name}}\" hiç uygulanmamış değişiklikler içeriyor. Sekmeyi kapatmak bunları atar.",
+        "confirm": "Sekmeyi kapat"
+      }
+    },
+    "history": {
+      "title": "Geçmiş",
+      "toggle": "Sorgu geçmişi",
+      "search": "Geçmişte ara",
+      "off": "Sorgu geçmişi kapalı: komut geçmişi ayarını izler.",
+      "empty": "Bu sunucuda henüz sorgu çalıştırılmadı.",
+      "noMatch": "Eşleşen sorgu yok.",
+      "openInTab": "Yeni sekmede aç",
+      "insert": "Düzenleyiciye ekle",
+      "agent": "Ajan",
+      "failed": "Başarısız",
+      "duration": "{{n}} ms",
+      "rows_one": "{{n}} satır",
+      "rows_other": "{{n}} satır",
+      "clear": "Geçmişi temizle",
+      "clearTitle": "Bu sunucunun sorgu geçmişi temizlensin mi?",
+      "clearMessage": "{{name}} için kaydedilen tüm ifadeler bu cihazdan silinir."
+    },
+    "saved": {
+      "title": "Kayıtlı",
+      "toggle": "Kayıtlı sorgular",
+      "save": "Sorguyu kaydet",
+      "update": "Değişiklikleri kaydet",
+      "search": "Kayıtlı sorgularda ara",
+      "empty": "Henüz kayıtlı sorgu yok. Bir sekmenin sorgusunu kaydedip burada ve diğer cihazlarınızda yeniden kullanın.",
+      "noMatch": "Eşleşen kayıtlı sorgu yok.",
+      "open": "Sekmede aç",
+      "actions": "Sorgu işlemleri",
+      "makeGlobal": "Tüm veritabanı sunucularında sun",
+      "makeLocal": "Yalnızca bu sunucuda sun",
+      "nothingToSave": "Önce bir sorgu yazın.",
+      "deleteTitle": "Kayıtlı sorgu silinsin mi?",
+      "deleteMessage": "\"{{name}}\", eşitlendiği her cihazda kasasından silinir."
     }
   }
 }

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { Connection, NewObjectPlacement } from "@/types";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { clearRememberedVars } from "@/stores/hostCommandVarsStore";
-import { useAllSnippets } from "@/hooks/useAllSnippets";
+import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
 import type { HostFormSecrets } from "@/services/hostForm";
 import {
@@ -201,7 +201,7 @@ export function DrillInRow({ icon, label, count, value, onClick, locked, disable
 /** The pre/post command state both forms keep and submit. A vault change drops snippets left outside it. */
 export function useHostCommandFields(initial: Connection | undefined, formVaultId: string): HostCommandFieldsState {
   const vaultId = resolveVaultIdForSave(formVaultId);
-  const snippets = useAllSnippets();
+  const snippets = useRunnableSnippets();
   const [preCommand, setPreCommand] = useState(initial?.pre_command ?? "");
   const [postCommand, setPostCommand] = useState(initial?.post_command ?? "");
   const [preSnippetId, setPreSnippetId] = useState(initial?.pre_snippet_id);

@@ -166,7 +166,7 @@ const adapters: Adapter[] = [
     store: useSnippetStore as unknown as Store,
     localKey: "snippets", teamKey: "teamSnippets",
     persistKind: "snippet", auditKind: "snippet", pinField: "favorite",
-    pinPayloadKeys: ["name", "steps", "description", "tags", "folder_id", "favorite", "only_for_connection_tags", "only_for_distros", "vault_id"],
+    pinPayloadKeys: ["name", "steps", "description", "database", "tags", "folder_id", "favorite", "only_for_connection_tags", "only_for_distros", "vault_id"],
     api: h.snippets,
     seed: (o) => ({ id: "x1", name: "ls", steps: [], tags: [], vault_id: "personal", ...stamps, ...o }),
     form: (o) => ({ name: "ls", steps: [], tags: [], vault_id: "personal", ...o }),

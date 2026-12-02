@@ -1,7 +1,7 @@
 // Pure types, JSON serialization, encryption, and format detection.
 // Format-specific parsers live in parsers/*.ts — one file per format.
 
-import type { ConnectionFormData } from "@/types";
+import type { ConnectionFormData, SnippetDatabaseScope } from "@/types";
 import type { ConnectionSecrets } from "./secretsLogic";
 import { CONNECTION_SECRET_FIELDS } from "@/services/teamVaultSecretKeys";
 import type { SnippetStepExport } from "./snippetRefs";
@@ -100,6 +100,7 @@ export interface SnippetExport {
   /** @deprecated legacy single-script bundles; normalized to `steps` on import. */
   content?: string;
   description?: string;
+  database?: SnippetDatabaseScope;
   tags: string[];
   favorite: boolean;
   only_for_connection_tags: string[];

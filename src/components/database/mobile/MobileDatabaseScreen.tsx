@@ -5,7 +5,9 @@ import type { EditorView } from "@codemirror/view";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { Connection } from "@/types";
 import type { DbColumn, DbTableNode } from "@/services/database";
-import { ROW_LIMITS, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
+import {
+  ROW_LIMITS, activeTab, hasStagedEdits, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbQueryTab, type DbSessionState,
+} from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useUIStore, type DbResultsLayout } from "@/stores/uiStore";
@@ -40,7 +42,11 @@ import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
 import { SchemaLoadState } from "../shared/SchemaLoadState";
 import { tableGroups, tableIcon } from "../shared/SchemaTreeRow";
 import { useResultsView } from "../shared/useResultsView";
-import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices, type ExportChoice } from "../shared/ExportControls";
+import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices } from "../shared/ExportControls";
+import { ActionSheet } from "./ActionSheet";
+import { QueryHistoryList, SavedQueryList, useTabClose } from "../shared/QueryLibrary";
+import { queryTabIcon } from "../shared/queryTabIcon";
+import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { ChangesPreview, DiscardStagedPrompt, HintPill, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
 
 type View = "tables" | "query" | "results";
@@ -57,7 +63,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   const { keyboardVisible, bottomInset } = useVisualViewport();
   const viewRef = useRef<EditorView | null>(null);
   const [view, setView] = useState<View>("tables");
-  const drafted = session?.pendingDraft != null;
+  const drafted = !!session && activeTab(session).pendingDraft !== null;
   useEffect(() => {
     if (drafted) setView("query");
   }, [drafted]);
@@ -98,7 +104,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
               />
             </div>
             {view === "tables" && <TablesView sessionId={sessionId} session={session} connected={connected} onOpened={() => setView("results")} />}
-            {view === "query" && <QueryView sessionId={sessionId} session={session} viewRef={viewRef} connected={connected} />}
+            {view === "query" && <QueryView sessionId={sessionId} session={session} connection={connection} viewRef={viewRef} connected={connected} />}
             {view === "results" && <ResultsView sessionId={sessionId} session={session} connection={connection} />}
             <DiscardStagedPrompt sessionId={sessionId} session={session} />
           </>
@@ -140,23 +146,6 @@ function ChoiceSheet<T extends string | number>({ title, attr, options, value, o
             slug: String(o.value),
             onTap: () => { onPick(o.value); onClose(); },
           }}
-        />
-      ))}
-    </BottomSheet>
-  );
-}
-
-function ActionSheet({ title, note, attr, choices, onClose }: {
-  title: string; note?: string; attr: string; choices: ExportChoice[]; onClose: () => void;
-}) {
-  return (
-    <BottomSheet title={title} onClose={onClose}>
-      {note && <p className="px-3 pb-2 text-sm text-(--t-text-secondary)">{note}</p>}
-      {choices.map((c) => (
-        <SheetActionRow
-          key={c.key}
-          attr={attr}
-          it={{ icon: c.icon, label: c.label, slug: c.key, disabledReason: c.disabledReason, onTap: () => { c.run(); onClose(); } }}
         />
       ))}
     </BottomSheet>
@@ -260,43 +249,158 @@ function TablesView({ sessionId, session, connected, onOpened }: {
   );
 }
 
-function QueryView({ sessionId, session, viewRef, connected }: {
-  sessionId: string; session: DbSessionState; viewRef: MutableRefObject<EditorView | null>; connected: boolean;
+type QuerySheet = "tabs" | "history" | "saved" | "limit";
+
+function QueryView({ sessionId, session, connection, viewRef, connected }: {
+  sessionId: string; session: DbSessionState; connection: Connection; viewRef: MutableRefObject<EditorView | null>; connected: boolean;
 }) {
   const { t } = useTranslation();
   const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
-  const [picking, setPicking] = useState(false);
+  const addTab = useDatabaseStore((s) => s.addTab);
+  const tabClose = useTabClose(sessionId);
+  const [sheet, setSheet] = useState<QuerySheet | null>(null);
+  const tab = activeTab(session);
+  const close = () => setSheet(null);
+  const list = { sessionId, session, connection, mobile: true, onOpened: close };
 
   return (
     <>
-      <div className={`flex flex-col flex-1 min-h-0 mx-4 mt-1 mb-4 ${CARD_PANE}`}>
+      <div className="shrink-0 flex items-center gap-2 px-4 pb-2">
+        <ChipButton
+          icon={queryTabIcon(tab)}
+          label={tab.name}
+          ariaLabel={t("database.tabs.label")}
+          className="h-10 px-3 rounded-full min-w-0 max-w-[55%]"
+          onClick={() => setSheet("tabs")}
+        />
+        <HeaderIconButton icon="lucide:plus" label={t("database.tabs.new")} attr="new-tab" onClick={() => addTab(sessionId)} />
+        <span className="ml-auto" />
+        <HeaderIconButton icon="lucide:history" label={t("database.history.toggle")} attr="history" onClick={() => setSheet("history")} />
+        <HeaderIconButton icon="lucide:bookmark" label={t("database.saved.toggle")} attr="saved" onClick={() => setSheet("saved")} />
+      </div>
+      <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
         <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />
       </div>
       <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
         <ChipButton
-          label={rowLimitLabel(t, session.rowLimit)}
+          label={rowLimitLabel(t, tab.rowLimit)}
           ariaLabel={t("database.workspace.toolbar.rowLimit")}
           className="h-12 px-4 rounded-full"
-          onClick={() => setPicking(true)}
+          onClick={() => setSheet("limit")}
         />
         <RunButton
           sessionId={sessionId}
           session={session}
-          disabled={!connected || !!session.tableExport}
+          disabled={!connected || isBusy(session)}
           onRun={() => runEditorSelection(sessionId, viewRef.current)}
         />
       </div>
-      {picking && (
+      {sheet === "limit" && (
         <ChoiceSheet
           title={t("database.workspace.toolbar.rowLimit")}
           attr="mobile-db-limit"
           options={ROW_LIMITS.map((n) => ({ value: n as number, label: rowLimitLabel(t, n) }))}
-          value={session.rowLimit}
+          value={tab.rowLimit}
           onPick={(n) => setRowLimit(sessionId, n)}
-          onClose={() => setPicking(false)}
+          onClose={close}
         />
       )}
+      {sheet === "tabs" && <QueryTabsSheet sessionId={sessionId} session={session} onCloseTab={tabClose.request} onClose={close} />}
+      {(sheet === "history" || sheet === "saved") && (
+        <BottomSheet title={t(sheet === "history" ? "database.history.toggle" : "database.saved.toggle")} onClose={close}>
+          <div className="flex flex-col h-[65vh]">
+            {sheet === "history" ? <QueryHistoryList {...list} /> : <SavedQueryList {...list} />}
+          </div>
+        </BottomSheet>
+      )}
+      {tabClose.confirm}
     </>
+  );
+}
+
+function HeaderIconButton({ icon, label, attr, onClick }: { icon: string; label: string; attr: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      {...{ [`data-mobile-db-${attr}`]: "" }}
+      aria-label={label}
+      title={label}
+      className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full text-(--t-text-primary)"
+      style={selectableChipStyle(false)}
+      onClick={onClick}
+    >
+      <Icon icon={icon} width={18} />
+    </button>
+  );
+}
+
+function QueryTabsSheet({ sessionId, session, onCloseTab, onClose }: {
+  sessionId: string; session: DbSessionState; onCloseTab: (tab: DbQueryTab) => void; onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const selectTab = useDatabaseStore((s) => s.selectTab);
+  const addTab = useDatabaseStore((s) => s.addTab);
+  const updateTab = useDatabaseStore((s) => s.updateTab);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  return (
+    <BottomSheet
+      title={t("database.tabs.label")}
+      onClose={onClose}
+      footer={(
+        <div className="px-4 py-3">
+          <button
+            type="button"
+            data-mobile-db-tab-add
+            className="btn btn-primary w-full h-12 rounded-full text-sm font-medium flex items-center justify-center gap-2"
+            onClick={() => { addTab(sessionId); onClose(); }}
+          >
+            <Icon icon="lucide:plus" width={18} />
+            {t("database.tabs.new")}
+          </button>
+        </div>
+      )}
+    >
+      {session.tabs.map((tab) => {
+        const active = tab.id === session.activeTabId;
+        return (
+          <div key={tab.id} data-mobile-db-tab={tab.id} className="flex items-center gap-1 rounded-xl" style={active ? { background: "var(--t-bg-card)" } : undefined}>
+            {renaming === tab.id ? (
+              <div className="flex-1 min-w-0 px-3 py-3.5">
+                <InlineNameEditor
+                  value={tab.name}
+                  ariaLabel={t("database.tabs.rename")}
+                  maxLength={80}
+                  className="w-full bg-transparent outline-hidden text-base"
+                  onCommit={(name) => { updateTab(sessionId, tab.id, { name }); setRenaming(null); }}
+                  onCancel={() => setRenaming(null)}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                aria-current={active || undefined}
+                className="flex-1 min-w-0 flex items-center gap-3 px-3 py-3.5 text-left"
+                onClick={() => { selectTab(sessionId, tab.id); onClose(); }}
+              >
+                <Icon icon={queryTabIcon(tab)} width={18} className={`shrink-0 ${active ? "text-(--t-accent)" : "text-(--t-text-dim)"}`} />
+                <span className="truncate text-sm font-medium text-(--t-text-primary)">{tab.name}</span>
+                {hasStagedEdits(tab) && <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-(--t-status-warning)" aria-label={t("database.tabs.staged")} />}
+              </button>
+            )}
+            <SheetIconButton icon="lucide:pencil" label={t("database.tabs.rename")} onClick={() => setRenaming(tab.id)} />
+            <SheetIconButton icon="lucide:x" label={t("database.tabs.closeTab")} onClick={() => onCloseTab(tab)} />
+          </div>
+        );
+      })}
+    </BottomSheet>
+  );
+}
+
+function SheetIconButton({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} title={label} className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full text-(--t-text-dim)" onClick={onClick}>
+      <Icon icon={icon} width={18} />
+    </button>
   );
 }
 
@@ -305,7 +409,7 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
 }) {
   const { t } = useTranslation();
   const cancel = useDatabaseStore((s) => s.cancel);
-  const running = isRunning(session);
+  const running = isRunning(activeTab(session));
   const action = running
     ? { variant: "btn-warning", icon: "lucide:square", label: t("common.action.cancel"), onClick: () => void cancel(sessionId) }
     : { variant: "btn-primary", icon: "lucide:play", label: t("database.workspace.toolbar.run"), onClick: onRun };
@@ -330,7 +434,8 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
   const setLayout = useUIStore((s) => s.setMobileDbResultsLayout);
   const exportChoices = useResultsExportChoices(sessionId);
   const [exporting, setExporting] = useState(false);
-  const { result, resultsFilter } = session;
+  const tab = activeTab(session);
+  const { result, resultsFilter } = tab;
   const { indices, kinds } = useResultsView(result, resultsFilter);
   const editing = useResultEditing(sessionId, session, connection, indices);
   const [opened, setOpened] = useState<RowKey | null>(null);
@@ -436,6 +541,7 @@ function StagedBar({ sessionId, session, editing }: { sessionId: string; session
   const { t } = useTranslation();
   const [reviewing, setReviewing] = useState(false);
   const { count, canUndo, dispatch, plan } = editing;
+  const { applying } = activeTab(session);
   const idle = count > 0 && !editing.locked;
   return (
     <div data-mobile-db-staged className="shrink-0 flex items-center gap-2 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
@@ -448,7 +554,7 @@ function StagedBar({ sessionId, session, editing }: { sessionId: string; session
         {t("database.workspace.edit.review")}
       </button>
       <button type="button" data-mobile-db-apply disabled={!idle} className="btn btn-primary h-12 px-5 rounded-full text-sm font-medium" onClick={editing.apply}>
-        {t(session.applying ? "database.workspace.edit.applying" : "database.workspace.edit.apply")}
+        {t(applying ? "database.workspace.edit.applying" : "database.workspace.edit.apply")}
       </button>
       {reviewing && plan && count > 0 && (
         <BottomSheet title={editing.reviewTitle} onClose={() => setReviewing(false)}>

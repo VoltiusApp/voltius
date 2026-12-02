@@ -8,10 +8,10 @@ import type { TableRef } from "@/lib/database/sql";
 import { formatNumber } from "@/utils/localeFormat";
 import type { ContextMenuItem } from "@/components/shared/ContextMenu";
 
-export interface ExportChoice { key: string; label: string; icon: string; disabledReason?: string; run: () => void }
+export interface ActionChoice { key: string; label: string; icon: string; disabledReason?: string; danger?: boolean; run: () => void }
 
-export const menuItems = (choices: ExportChoice[]): ContextMenuItem[] =>
-  choices.map((c) => ({ label: c.label, icon: c.icon, disabledReason: c.disabledReason, onClick: c.run }));
+export const menuItems = (choices: ActionChoice[]): ContextMenuItem[] =>
+  choices.map((c) => ({ label: c.label, icon: c.icon, disabledReason: c.disabledReason, danger: c.danger, onClick: c.run }));
 
 export function resultsExportHeader(t: TFunction, result: DbResult) {
   const n = result.rows.length;
@@ -25,7 +25,7 @@ export function resultsExportHeader(t: TFunction, result: DbResult) {
   };
 }
 
-export function useResultsExportChoices(sessionId: string): ExportChoice[] {
+export function useResultsExportChoices(sessionId: string): ActionChoice[] {
   const exportResults = useDatabaseStore((s) => s.exportResults);
   return RESULT_EXPORT_FORMATS.map((format: ResultExportFormat) => ({
     key: format,
@@ -37,7 +37,7 @@ export function useResultsExportChoices(sessionId: string): ExportChoice[] {
 
 export function useTableExportChoices(
   sessionId: string, session: DbSessionState | undefined, connected: boolean,
-): (ref: TableRef) => ExportChoice[] {
+): (ref: TableRef) => ActionChoice[] {
   const { t } = useTranslation();
   const exportTable = useDatabaseStore((s) => s.exportTable);
   const disabledReason = !connected

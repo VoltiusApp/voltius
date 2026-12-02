@@ -38,18 +38,19 @@ export function databaseDescriptions(approval: string) {
       + `\`cancelled: false\` means nothing was running. ${approval}`,
     database_query:
       "Run one SQL statement on an open database tab and return its columns and rows. It runs as "
-      + "the tab's query, so the tab shows it running and the user can cancel it; it is refused "
-      + "while the tab is busy. It always runs read-only, even on a connection that allows writes: "
-      + "statements that would change data and known side-effecting functions are refused, and "
-      + "the statement runs in a transaction that is rolled back. These checks are a safety net; "
-      + "the database account's privileges are the real guarantee. Send a single statement. "
+      + "the active query tab's run, so the tab shows it running and the user can cancel it; it is "
+      + "refused while the connection is busy. It always runs read-only, even on a connection that "
+      + "allows writes: statements that would change data and known side-effecting functions are "
+      + "refused, and the statement runs in a transaction that is rolled back. These checks are a "
+      + "safety net; the database account's privileges are the real guarantee. Send a single statement. "
       + `\`limit\` caps the rows returned (default ${DATABASE_QUERY_DEFAULT_ROWS}, `
-      + `at most ${DATABASE_QUERY_MAX_ROWS}); \`truncated\` says when more rows were left out. ${approval}`,
+      + `at most ${DATABASE_QUERY_MAX_ROWS}); \`truncated\` says when more rows were left out. The `
+      + `statement lands in the host's query history, marked as run by you. ${approval}`,
     database_export:
       "Export rows from an open database tab and return them as text: csv, tsv, json, ndjson, sql "
       + "(INSERT statements) or markdown. Nothing is written to disk. Give either `table` "
       + "({ schema, name, limit }) or `sql` (one statement), never both. It runs like database_query: "
-      + "as the tab's query, read-only, rolled back, with known side-effecting functions refused; the "
+      + "as the active query tab's run, read-only, rolled back, with known side-effecting functions refused; the "
       + "database account's privileges are the real guarantee. "
       + `At most ${DATABASE_EXPORT_MAX_ROWS} rows; \`truncated\` says when more `
       + "were left out, and `binaryPreviews` when binary values were cut to their first bytes. "
@@ -91,12 +92,17 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
       name: "database_list_sessions",
       description:
         "List the database tabs open right now: each tab's `sessionId`, host name, engine, database, "
-        + "environment (development, staging, production) and whether its connection is read-only. "
-        + "Use a `sessionId` with database_schema, database_query, database_export, database_draft_query "
-        + "and database_stage_changes.",
+        + "environment (development, staging, production), whether its connection is read-only, and "
+        + "its query tabs (`tabs`: id, name, whether it is the active one, running, and whether it "
+        + "holds staged edits). Use a `sessionId` with database_schema, database_query, "
+        + "database_export, database_draft_query and database_stage_changes; those act on the "
+        + "active query tab.",
       risk: "auto",
       schema: z.object({}),
-      execute: async () => ports.api.databases.list(),
+      execute: async () => Promise.all(ports.api.databases.list().map(async (d) => ({
+        ...d,
+        tabs: await ports.api.databases.tabs(d.sessionId).catch(() => []),
+      }))),
     },
     {
       name: "database_open",
@@ -137,18 +143,27 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
       description:
         "Put SQL in a database tab's editor without running it, and bring the tab to the front so the "
         + "user can review and run it. `mode` is replace (the default), insert at the cursor, or "
-        + "append. The change is one undo step in the editor. `placed` is \"now\" when the text is in "
-        + "the editor, or \"on_open\" when the tab's editor was not showing: the text goes in when it "
-        + "next opens. Works on read-only and production tabs: nothing reaches the database, and "
-        + "running it stays with the user.",
+        + "append, in the active query tab; `newTab: true` opens a new query tab holding just the SQL "
+        + "instead. `tabName` names the query tab drafted into. The change is one undo step in the "
+        + "editor. Returns the query tab's `tabId` and `tabName`, and `placed`: \"now\" when the text "
+        + "is in the editor, or \"on_open\" when that tab's editor was not showing: the text goes in "
+        + "when it next opens. Works on read-only and production tabs: nothing reaches the database, "
+        + "and running it stays with the user.",
       risk: "auto",
-      schema: z.object({ sessionId: z.string(), sql: z.string().trim().min(1), mode: z.enum(DRAFT_MODES).optional() }),
+      schema: z.object({
+        sessionId: z.string(),
+        sql: z.string().trim().min(1),
+        mode: z.enum(DRAFT_MODES).optional(),
+        newTab: z.boolean().optional(),
+        tabName: z.string().trim().min(1).max(80).optional(),
+      }),
       execute: async (raw) => {
         const sessionId = String(raw.sessionId);
         const mode = (raw.mode as DraftMode | undefined) ?? "replace";
+        const options = { newTab: raw.newTab === true, ...(raw.tabName ? { tabName: String(raw.tabName) } : {}) };
         return onDatabase(sessionId)
-          ?? ports.api.databases.draft(sessionId, String(raw.sql), mode)
-            .then(({ placed }) => ({ drafted: true, mode, placed: placed ? "now" : "on_open" }), failure);
+          ?? ports.api.databases.draft(sessionId, String(raw.sql), mode, options)
+            .then(({ placed, ...tab }) => ({ drafted: true, mode, ...tab, placed: placed ? "now" : "on_open" }), failure);
       },
     },
     {

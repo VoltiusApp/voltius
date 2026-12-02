@@ -5,6 +5,7 @@ import type { ExportBundle, SnippetExport } from "../formats";
 import type { ExportCtx, ImportCtx, ReloadFns } from "../context";
 import { dupesOf, selectionMethods, skipItem } from "../context";
 import { normalizeSnippetSteps } from "@/services/snippetSteps";
+import { portableScope } from "@/lib/database/savedQueries";
 
 export const snippetsHandler: DataTypeHandler = {
   key: "snippets",
@@ -23,6 +24,7 @@ export const snippetsHandler: DataTypeHandler = {
       name: s.name,
       steps: stepsToExport(s.steps, ctx.snippetEidMap, s.name),
       description: s.description,
+      database: portableScope(s),
       tags: [...s.tags],
       favorite: s.favorite,
       only_for_connection_tags: [...s.only_for_connection_tags],
@@ -54,6 +56,7 @@ export const snippetsHandler: DataTypeHandler = {
       name: s.name,
       steps,
       description: s.description,
+      database: s.database,
       tags: ctx.tag ? [...s.tags, ctx.tag] : s.tags,
       favorite: s.favorite,
       only_for_connection_tags: s.only_for_connection_tags,

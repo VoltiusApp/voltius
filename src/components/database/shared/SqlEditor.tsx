@@ -4,7 +4,7 @@ import { Prec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { MariaSQL, MSSQL, MySQL, PostgreSQL, SQLite, sql, type SQLDialect } from "@codemirror/lang-sql";
 import { useCmTheme } from "@/components/filetransfer/editor/useCmTheme";
-import { useDatabaseStore, useDbSession } from "@/stores/databaseStore";
+import { activeTab, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { defaultSchemaOf, sqlNamespace } from "@/lib/database/sql";
 import { registerSqlEditor } from "@/lib/database/sqlEditors";
 import { primaryOnly } from "@/utils/primaryModifier";
@@ -23,7 +23,8 @@ const sizeTheme = (fontSize?: string) => (fontSize ? [EditorView.theme({ "&": { 
 export function runEditorSelection(sessionId: string, view: EditorView | null) {
   const store = useDatabaseStore.getState();
   const range = view?.state.selection.main;
-  const end = store.sessions[sessionId]?.text.length ?? 0;
+  const session = store.sessions[sessionId];
+  const end = session ? activeTab(session).text.length : 0;
   void store.runAtCursor(sessionId, range?.from ?? end, range?.to ?? end);
 }
 
@@ -38,18 +39,20 @@ interface SqlEditorProps {
 
 export function SqlEditor({ sessionId, viewRef, fontSize, wrap = false, className = "relative flex-1 min-h-0", children }: SqlEditorProps) {
   const session = useDbSession(sessionId);
+  const tab = session && activeTab(session);
   const setText = useDatabaseStore((s) => s.setText);
   const placePendingDraft = useDatabaseStore((s) => s.placePendingDraft);
   const themeExt = useCmTheme();
   const engine = session?.engine ?? "postgres";
   const schema = session?.schema ?? null;
-  const [view, setView] = useState<EditorView | null>(null);
+  // The view carries the tab it was made for: on a tab switch the old view outlives one render.
+  const [editor, setEditor] = useState<{ view: EditorView; tabId: string } | null>(null);
   useEffect(() => {
-    if (!view) return undefined;
-    const unregister = registerSqlEditor(sessionId, view);
-    placePendingDraft(sessionId);
+    if (!editor) return undefined;
+    const unregister = registerSqlEditor(editor.tabId, editor.view);
+    placePendingDraft(sessionId, editor.tabId);
     return unregister;
-  }, [sessionId, view, placePendingDraft]);
+  }, [sessionId, editor, placePendingDraft]);
 
   const language = useMemo(
     () => sql({ dialect: DIALECTS[engine], schema: sqlNamespace(schema), defaultSchema: defaultSchemaOf(engine, schema), upperCaseKeywords: true }),
@@ -79,11 +82,15 @@ export function SqlEditor({ sessionId, viewRef, fontSize, wrap = false, classNam
   return (
     <div className={className}>
       <CodeMirror
+        key={tab?.id}
         className="absolute inset-0"
-        value={session?.text ?? ""}
+        value={tab?.text ?? ""}
         extensions={extensions}
-        onChange={(text) => setText(sessionId, text)}
-        onCreateEditor={(created) => { if (viewRef) viewRef.current = created; setView(created); }}
+        onChange={(text) => setText(sessionId, text, tab?.id)}
+        onCreateEditor={(created) => {
+          if (viewRef) viewRef.current = created;
+          if (tab) setEditor({ view: created, tabId: tab.id });
+        }}
         height="100%"
         theme="none"
       />
