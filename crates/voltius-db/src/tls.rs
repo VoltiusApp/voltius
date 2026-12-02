@@ -23,7 +23,7 @@ pub(crate) fn client_config(opts: &TlsOptions) -> Result<ClientConfig, DbError> 
     } else {
         let mut roots = RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        if let Some(ca) = &opts.ca_pem {
+        if let (TlsMode::Verify, Some(ca)) = (opts.mode, &opts.ca_pem) {
             for cert in pem_certs(ca)? {
                 roots.add(cert).map_err(DbError::tls)?;
             }
