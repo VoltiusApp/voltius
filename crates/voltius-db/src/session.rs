@@ -1,5 +1,5 @@
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange};
-use crate::sql::is_read_only_statement;
+use crate::sql::{edit_source, is_read_only_statement, EditSource};
 use crate::{
     Collected, Column, ColumnNode, ConnectOptions, DbError, DbErrorKind, Engine, ExecOptions,
     ExecSummary, ResultSink, SchemaNode, SchemaTree, TableKind, TableNode, Value,
@@ -32,6 +32,8 @@ pub trait Session: Send {
         target: &EditTarget,
         changes: &[RowChange],
     ) -> Result<Vec<String>, DbError>;
+    /// The one table a plain `SELECT` reads; an unqualified name gets the schema it resolves to here.
+    async fn edit_source(&mut self, sql: &str) -> Result<Option<EditSource>, DbError>;
     fn canceller(&self) -> Canceller;
     async fn close(self: Box<Self>);
 }
@@ -256,17 +258,16 @@ async fn bound_rows<D: Driver>(
     let mut out = Out::new(&mut collected, EVERY_ROW);
     driver.bound(sql, params, &mut out).await?;
     let affected = out.finish(Instant::now()).rows_affected;
-    Ok((collected.into_first_rows(), affected))
+    let last = collected.results.pop().map(|(_, rows)| rows);
+    Ok((last.unwrap_or_default(), affected))
 }
 
 async fn column_types<D: Driver>(
     driver: &mut D,
     engine: Engine,
     target: &EditTarget,
-) -> Result<Option<ColumnTypes>, DbError> {
-    let Some(sql) = edit::column_types_sql(engine) else {
-        return Ok(None);
-    };
+) -> Result<ColumnTypes, DbError> {
+    let sql = edit::column_types_sql(engine);
     let params = [Some(target.schema.clone()), Some(target.table.clone())];
     let (rows, _) = bound_rows(driver, sql, &params).await?;
     let types: ColumnTypes = rows
@@ -278,7 +279,7 @@ async fn column_types<D: Driver>(
         let message = format!("Table {}.{} not found", target.schema, target.table);
         return Err(DbError::new(DbErrorKind::Other, message));
     }
-    Ok(Some(types))
+    Ok(types)
 }
 
 async fn apply_each<D: Driver>(
@@ -288,12 +289,31 @@ async fn apply_each<D: Driver>(
     changes: &[RowChange],
 ) -> Result<(), DbError> {
     for (statement, change) in built.iter().zip(changes) {
-        let (_, affected) = bound_rows(driver, &statement.sql, &statement.params).await?;
-        if affected != Some(1) {
+        let (rows, affected) = bound_rows(driver, &statement.sql, &statement.params).await?;
+        let counted = match rows.first().and_then(|row| row.first()) {
+            Some(Value::Int(n)) => u64::try_from(*n).ok(),
+            _ => affected,
+        };
+        if counted != Some(1) {
             return Err(DbError::conflict(edit::row_label(target, change)));
         }
     }
     Ok(())
+}
+
+async fn built_changes<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    target: &EditTarget,
+    changes: &[RowChange],
+    render: Render,
+) -> Result<Vec<String>, DbError> {
+    let types = column_types(driver, engine, target).await?;
+    let built = edit::statements(engine, target, changes, &types, render)?;
+    if render == Render::Bind {
+        apply_each(driver, &built, target, changes).await?;
+    }
+    Ok(built.into_iter().map(|b| b.sql).collect())
 }
 
 async fn edit_changes<D: Driver>(
@@ -303,15 +323,27 @@ async fn edit_changes<D: Driver>(
     changes: &[RowChange],
     render: Render,
 ) -> Result<Vec<String>, DbError> {
-    let types = column_types(driver, engine, target).await?;
-    let built = edit::statements(engine, target, changes, types.as_ref(), render)?;
-    if render == Render::Bind {
-        let tx = Tx::new(engine, false, true);
-        let restore = tx.begin(driver).await?;
-        let result = apply_each(driver, &built, target, changes).await;
-        tx.end(driver, restore, result).await?;
+    if render == Render::Display {
+        return built_changes(driver, engine, target, changes, render).await;
     }
-    Ok(built.into_iter().map(|b| b.sql).collect())
+    let tx = Tx::new(engine, false, true);
+    let restore = tx.begin(driver).await?;
+    let result = built_changes(driver, engine, target, changes, render).await;
+    tx.end(driver, restore, result).await
+}
+
+async fn lookup_schema<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    table: &str,
+) -> Result<Option<String>, DbError> {
+    let (sql, params) = edit::schema_lookup(engine, table);
+    let (rows, _) = bound_rows(driver, sql, &params).await?;
+    let found = rows
+        .into_iter()
+        .next()
+        .and_then(|row| row.into_iter().next());
+    Ok(found.filter(|v| *v != Value::Null).map(|v| v.text()))
 }
 
 pub(crate) struct Out<'a> {
@@ -519,7 +551,7 @@ impl<D: Driver> Session for Conn<D> {
         let mut collected = Collected::default();
         let sql = schema_sql(self.engine);
         self.run(&sql, EVERY_ROW, &mut collected, None).await?;
-        Ok(build_tree(collected))
+        Ok(build_tree(self.engine, collected))
     }
 
     async fn apply_changes(
@@ -539,6 +571,19 @@ impl<D: Driver> Session for Conn<D> {
         self.edit(target, changes, Render::Display).await
     }
 
+    async fn edit_source(&mut self, sql: &str) -> Result<Option<EditSource>, DbError> {
+        let Some(mut source) = edit_source(self.engine, sql) else {
+            return Ok(None);
+        };
+        if source.schema.is_none() {
+            let (engine, gate) = (self.engine, self.gate.clone());
+            let work = lookup_schema(self.driver()?, engine, &source.table);
+            let result = gate.run(work).await;
+            source.schema = self.settle(result)?;
+        }
+        Ok(Some(source))
+    }
+
     fn canceller(&self) -> Canceller {
         self.canceller.clone()
     }
@@ -553,19 +598,28 @@ impl<D: Driver> Session for Conn<D> {
 }
 
 const SQLITE_SCHEMA: &str = "SELECT 'main', m.name, m.type, p.name, p.type, \
-    CASE WHEN p.\"notnull\" = 0 THEN 'YES' ELSE 'NO' END, p.pk > 0 \
-    FROM sqlite_master m JOIN pragma_table_info(m.name) p \
-    WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite_%' \
+    CASE WHEN p.\"notnull\" = 0 THEN 'YES' ELSE 'NO' END, p.pk > 0, p.hidden IN (2, 3) \
+    FROM sqlite_master m JOIN pragma_table_xinfo(m.name) p \
+    WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite_%' AND p.hidden <> 1 \
     ORDER BY m.name, p.cid";
 
 fn schema_sql(engine: Engine) -> String {
-    let hidden = match engine {
+    let (hidden, generated) = match engine {
         Engine::Sqlite => return SQLITE_SCHEMA.to_owned(),
-        Engine::Postgres => "'pg_catalog', 'information_schema'",
-        Engine::Mysql | Engine::Mariadb => {
-            "'mysql', 'information_schema', 'performance_schema', 'sys'"
-        }
-        Engine::Mssql => "'INFORMATION_SCHEMA', 'sys'",
+        Engine::Postgres => (
+            "'pg_catalog', 'information_schema'",
+            "C.IS_GENERATED = 'ALWAYS' OR C.IDENTITY_GENERATION = 'ALWAYS'",
+        ),
+        Engine::Mysql | Engine::Mariadb => (
+            "'mysql', 'information_schema', 'performance_schema', 'sys'",
+            "COALESCE(C.GENERATION_EXPRESSION, '') <> ''",
+        ),
+        Engine::Mssql => (
+            "'INFORMATION_SCHEMA', 'sys'",
+            "C.DATA_TYPE = 'timestamp' OR EXISTS (SELECT 1 FROM sys.columns S \
+             WHERE S.object_id = OBJECT_ID(QUOTENAME(C.TABLE_SCHEMA) + '.' + QUOTENAME(C.TABLE_NAME)) \
+             AND S.name = C.COLUMN_NAME AND (S.is_computed = 1 OR S.is_identity = 1))",
+        ),
     };
     format!(
         "SELECT C.TABLE_SCHEMA, C.TABLE_NAME, T.TABLE_TYPE, C.COLUMN_NAME, C.DATA_TYPE, \
@@ -573,7 +627,8 @@ fn schema_sql(engine: Engine) -> String {
          JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE K ON K.CONSTRAINT_NAME = TC.CONSTRAINT_NAME \
          AND K.TABLE_SCHEMA = TC.TABLE_SCHEMA AND K.TABLE_NAME = TC.TABLE_NAME \
          WHERE TC.CONSTRAINT_TYPE = 'PRIMARY KEY' AND TC.TABLE_SCHEMA = C.TABLE_SCHEMA \
-         AND TC.TABLE_NAME = C.TABLE_NAME AND K.COLUMN_NAME = C.COLUMN_NAME) THEN 1 ELSE 0 END \
+         AND TC.TABLE_NAME = C.TABLE_NAME AND K.COLUMN_NAME = C.COLUMN_NAME) THEN 1 ELSE 0 END, \
+         CASE WHEN {generated} THEN 1 ELSE 0 END \
          FROM INFORMATION_SCHEMA.COLUMNS C JOIN INFORMATION_SCHEMA.TABLES T \
          ON T.TABLE_SCHEMA = C.TABLE_SCHEMA AND T.TABLE_NAME = C.TABLE_NAME \
          WHERE C.TABLE_SCHEMA NOT IN ({hidden}) \
@@ -581,10 +636,11 @@ fn schema_sql(engine: Engine) -> String {
     )
 }
 
-fn build_tree(collected: Collected) -> SchemaTree {
+fn build_tree(engine: Engine, collected: Collected) -> SchemaTree {
     let mut tree = SchemaTree::default();
     for row in collected.into_first_rows() {
-        let Ok([schema, table, kind, col, ty, null, pk]) = <[Value; 7]>::try_from(row) else {
+        let Ok([schema, table, kind, col, ty, null, pk, generated]) = <[Value; 8]>::try_from(row)
+        else {
             continue;
         };
         let (schema, table) = (schema.text(), table.text());
@@ -610,11 +666,14 @@ fn build_tree(collected: Collected) -> SchemaTree {
             });
         }
         if let Some(t) = node.tables.last_mut() {
+            let type_name = ty.text();
             t.columns.push(ColumnNode {
                 name: col.text(),
-                type_name: ty.text(),
+                comparable: edit::comparable(engine, &type_name),
+                type_name,
                 nullable: null.truthy(),
                 primary_key: pk.truthy(),
+                generated: generated.truthy(),
             });
         }
     }
@@ -625,27 +684,30 @@ fn build_tree(collected: Collected) -> SchemaTree {
 mod tests {
     use super::*;
 
-    fn row(cells: [&str; 7]) -> Vec<Value> {
+    fn row(cells: [&str; 8]) -> Vec<Value> {
         cells.iter().map(|c| Value::Text((*c).to_owned())).collect()
     }
 
     #[test]
     fn tree_groups_consecutive_rows() {
         let rows = vec![
-            row(["public", "users", "TABLE", "id", "int4", "NO", "1"]),
-            row(["public", "users", "TABLE", "name", "text", "YES", "0"]),
-            row(["public", "v", "VIEW", "id", "int4", "YES", "0"]),
-            row(["audit", "log", "TABLE", "at", "timestamptz", "NO", "0"]),
+            row(["public", "users", "TABLE", "id", "int4", "NO", "1", "1"]),
+            row(["public", "users", "TABLE", "name", "text", "YES", "0", "0"]),
+            row(["public", "users", "TABLE", "score", "real", "YES", "0", "0"]),
+            row(["public", "v", "VIEW", "id", "int4", "YES", "0", "0"]),
+            row(["audit", "log", "TABLE", "at", "timestamptz", "NO", "0", "0"]),
         ];
         let collected = Collected {
             results: vec![(Vec::new(), rows)],
         };
-        let tree = build_tree(collected);
+        let tree = build_tree(Engine::Postgres, collected);
         assert_eq!(tree.schemas.len(), 2);
         let users = &tree.schemas[0].tables[0];
         assert_eq!(users.kind, TableKind::Table);
         assert!(users.columns[0].primary_key && !users.columns[0].nullable);
         assert!(users.columns[1].nullable && !users.columns[1].primary_key);
+        assert!(users.columns[0].generated && !users.columns[1].generated);
+        assert!(users.columns[1].comparable && !users.columns[2].comparable);
         assert_eq!(tree.schemas[0].tables[1].kind, TableKind::View);
         assert_eq!(tree.schemas[1].tables[0].columns[0].name, "at");
     }
@@ -707,8 +769,17 @@ mod tests {
             _: &[Option<String>],
             out: &mut Out<'_>,
         ) -> Result<(), DbError> {
-            self.log.push(sql.to_owned());
-            out.affected(self.affected);
+            let answer = |cells: &[&str]| cells.iter().map(|c| Value::Text((*c).into())).collect();
+            if sql.contains("pragma_table_xinfo") {
+                out.begin(Vec::new());
+                out.push(|| answer(&["id", "INTEGER"]));
+            } else if sql == "SELECT 'main'" {
+                out.begin(Vec::new());
+                out.push(|| answer(&["main"]));
+            } else {
+                self.log.push(sql.to_owned());
+                out.affected(self.affected);
+            }
             Ok(())
         }
 
@@ -777,6 +848,7 @@ mod tests {
             key: [("id".to_owned(), Some("1".to_owned()))].into(),
             values: Default::default(),
             original: Default::default(),
+            kinds: Default::default(),
         };
         (target, change)
     }
@@ -800,6 +872,38 @@ mod tests {
         let run = edit_changes(&mut driver, Engine::Sqlite, &target, &changes, Render::Bind);
         assert_eq!(run.await.unwrap(), [delete]);
         assert_eq!(driver.log, ["probe", "BEGIN", delete, "COMMIT"]);
+    }
+
+    #[tokio::test]
+    async fn changes_refuse_an_open_user_transaction() {
+        let (target, change) = delete_one();
+        let mut driver = Script {
+            open: true,
+            affected: 1,
+            ..Script::default()
+        };
+        let changes = [change];
+        let run = edit_changes(&mut driver, Engine::Sqlite, &target, &changes, Render::Bind);
+        assert!(run.await.unwrap_err().message.contains("open transaction"));
+        assert_eq!(driver.log, ["probe"]);
+    }
+
+    #[tokio::test]
+    async fn an_unqualified_source_gets_the_schema_the_session_resolves() {
+        let gate = Gate::default();
+        let opts = sqlite_opts(false);
+        let mut conn = Conn::new(
+            &opts,
+            Script::default(),
+            gate.clone(),
+            Canceller::closing(gate),
+        );
+        let source = conn.edit_source("SELECT * FROM t").await.unwrap().unwrap();
+        assert_eq!(
+            (source.schema.as_deref(), source.table.as_str()),
+            (Some("main"), "t")
+        );
+        assert!(conn.edit_source("SELECT 1").await.unwrap().is_none());
     }
 
     #[tokio::test]

@@ -571,7 +571,7 @@ pub fn quote_ident(engine: Engine, name: &str) -> String {
     format!("{open}{doubled}{close}")
 }
 
-pub fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
+pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
     with_statements(
         engine,
         is_mysql(engine),

@@ -400,8 +400,15 @@ pub async fn db_preview_changes(
 }
 
 #[tauri::command]
-pub async fn db_edit_source(engine: Engine, sql: String) -> Option<EditSource> {
-    voltius_db::edit_source(engine, &sql)
+pub async fn db_edit_source(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    sql: String,
+) -> Result<Option<EditSource>, AppError> {
+    let entry = sessions.get(&session_id)?;
+    let mut slot = entry.session.lock().await;
+    let session = live(&mut slot)?;
+    Ok(session.edit_source(&sql).await?)
 }
 
 #[tauri::command]
@@ -597,11 +604,12 @@ mod tests {
         assert_eq!(target.primary_key, ["id"]);
         let change: RowChange = serde_json::from_value(serde_json::json!({
             "kind": "update", "key": { "id": "3" }, "values": { "name": null },
-            "original": { "name": "Ann" },
+            "original": { "name": "Ann" }, "kinds": { "id": "int" },
         }))
         .unwrap();
         assert_eq!(change.values["name"], None);
         assert_eq!(change.original["name"].as_deref(), Some("Ann"));
+        assert_eq!(change.kinds["id"], voltius_db::ValueKind::Int);
     }
 
     #[test]

@@ -3,7 +3,7 @@ use tokio::net::TcpStream;
 use voltius_db::{
     connect, export_table, ChangeKind, Collected, ConnectOptions, DbErrorKind, EditTarget, Engine,
     ExecOptions, ExportFormat, RowChange, RowValues, Session, TableKind, TableRef, TlsMode,
-    TlsOptions, Transport, Value,
+    TlsOptions, Transport, Value, ValueKind,
 };
 
 struct Case {
@@ -18,6 +18,8 @@ struct Case {
     setup: &'static [&'static str],
     lasting: &'static [Lasting],
     teardown: &'static [&'static str],
+    single: &'static str,
+    generated: &'static str,
 }
 
 // A statement whose effect would outlive a rolled-back read-only run, and a read that shows it.
@@ -57,6 +59,8 @@ const POSTGRES: Case = Case {
     ten_rows: TEN_ROWS,
     sleep: "SELECT pg_sleep(60)",
     begin: "BEGIN",
+    single: "REAL",
+    generated: "INT GENERATED ALWAYS AS (id * 2) STORED",
     bypasses: &[
         "SELECT set_config('default_transaction_read_only', 'off', false)",
         "SELECT set_config('standard_conforming_strings', 'off', false)",
@@ -93,6 +97,8 @@ const MYSQL: Case = Case {
     ten_rows: TEN_ROWS,
     sleep: "SELECT SLEEP(60)",
     begin: "START TRANSACTION",
+    single: "FLOAT",
+    generated: "INT AS (id * 2)",
     bypasses: &["SELECT 1 /*! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */"],
     setup: &[],
     lasting: &[],
@@ -123,6 +129,8 @@ const MSSQL: Case = Case {
     ten_rows: "WITH s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 10) SELECT n FROM s",
     sleep: "WAITFOR DELAY '00:01:00'",
     begin: "BEGIN TRANSACTION",
+    single: "REAL",
+    generated: "AS (id * 2)",
     bypasses: &[
         "SELECT 1 DROP TABLE voltius_live_t",
         "SELECT 1 TRUNCATE TABLE voltius_live_t",
@@ -146,6 +154,8 @@ const SQLITE: Case = Case {
     sleep: "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 10000000000) \
         SELECT count(*) FROM c",
     begin: "BEGIN",
+    single: "REAL",
+    generated: "INT GENERATED ALWAYS AS (id * 2)",
     bypasses: &[],
     setup: &[],
     lasting: &[
@@ -243,16 +253,21 @@ async fn check_truncation(case: &Case, session: &mut dyn Session) {
     assert_eq!(sink.results[0].1.len(), 3);
 }
 
-async fn check_schema(session: &mut dyn Session) {
+async fn check_schema(case: &Case, session: &mut dyn Session) {
     collect(session, "DROP TABLE IF EXISTS voltius_live_t", EXEC).await;
-    let create = "CREATE TABLE voltius_live_t (id INT PRIMARY KEY, name VARCHAR(20))";
-    collect(session, create, EXEC).await;
+    let create = format!(
+        "CREATE TABLE voltius_live_t (id INT PRIMARY KEY, name VARCHAR(20), score {}, twice {})",
+        case.single, case.generated
+    );
+    collect(session, &create, EXEC).await;
     let tree = session.schema().await.unwrap();
     let mut tables = tree.schemas.iter().flat_map(|s| &s.tables);
     let table = tables.find(|t| t.name == "voltius_live_t").expect("table");
     assert_eq!(table.kind, TableKind::Table);
-    let id = table.columns.iter().find(|c| c.name == "id").unwrap();
-    assert!(id.primary_key);
+    let column = |name: &str| table.columns.iter().find(|c| c.name == name).unwrap();
+    assert!(column("id").primary_key && !column("id").generated);
+    assert!(column("twice").generated, "{table:?}");
+    assert!(column("id").comparable && !column("score").comparable);
 }
 
 async fn check_cancel(case: &Case, session: &mut dyn Session, stream: bool) {
@@ -390,7 +405,7 @@ fn change(kind: ChangeKind, id: &str, new: Option<&str>, old: Option<&str>) -> R
         ChangeKind::Delete => (
             values(&[("id", Some(id))]),
             RowValues::new(),
-            RowValues::new(),
+            values(&[("id", Some(id)), ("name", old)]),
         ),
     };
     RowChange {
@@ -398,7 +413,30 @@ fn change(kind: ChangeKind, id: &str, new: Option<&str>, old: Option<&str>) -> R
         key,
         values,
         original,
+        kinds: Default::default(),
     }
+}
+
+fn target_in(schema: &str, table: &str, key: &str) -> EditTarget {
+    EditTarget {
+        schema: schema.into(),
+        table: table.into(),
+        primary_key: vec![key.into()],
+    }
+}
+
+async fn first_cell(session: &mut dyn Session, sql: &str) -> Value {
+    rows(session, sql).await.remove(0).remove(0)
+}
+
+async fn edit_target(session: &mut dyn Session) -> EditTarget {
+    let source = session.edit_source("SELECT * FROM voltius_live_t").await;
+    let schema = source
+        .unwrap()
+        .expect("source")
+        .schema
+        .expect("resolved schema");
+    target_in(&schema, "voltius_live_t", "id")
 }
 
 async fn names(session: &mut dyn Session) -> Vec<(Value, Value)> {
@@ -417,18 +455,9 @@ fn named(rows: &[(i64, Option<&str>)]) -> Vec<(Value, Value)> {
         .collect()
 }
 
-async fn check_edits(session: &mut dyn Session, guarded: &mut dyn Session) {
+async fn check_edits(case: &Case, session: &mut dyn Session, guarded: &mut dyn Session) {
     use ChangeKind::*;
-    let tree = session.schema().await.unwrap();
-    let owner = tree
-        .schemas
-        .iter()
-        .find(|s| s.tables.iter().any(|t| t.name == "voltius_live_t"));
-    let target = EditTarget {
-        schema: owner.expect("schema").name.clone(),
-        table: "voltius_live_t".into(),
-        primary_key: vec!["id".into()],
-    };
+    let target = edit_target(session).await;
     let quoted = "O'Brien \"q\" \\";
     let first = [
         change(Insert, "2", Some("it's"), None),
@@ -468,6 +497,33 @@ async fn check_edits(session: &mut dyn Session, guarded: &mut dyn Session) {
     let kept = named(&[(1, None), (2, Some("theirs")), (3, None)]);
     assert_eq!(names(session).await, kept, "a conflict wrote");
 
+    for theirs in ["THEIRS", "theirs "] {
+        let sql = format!("UPDATE voltius_live_t SET name = '{theirs}' WHERE id = 2");
+        collect(session, &sql, EXEC).await;
+        let blind = [change(Update, "2", Some("mine"), Some("theirs"))];
+        let missed = session.apply_changes(&target, &blind).await.unwrap_err();
+        assert_eq!(missed.kind, DbErrorKind::Conflict, "{theirs:?}");
+    }
+    collect(
+        session,
+        "UPDATE voltius_live_t SET name = 'theirs' WHERE id = 2",
+        EXEC,
+    )
+    .await;
+
+    let stale_delete = [change(Delete, "2", None, Some("stale"))];
+    let refused = session.apply_changes(&target, &stale_delete).await;
+    assert_eq!(refused.unwrap_err().kind, DbErrorKind::Conflict);
+    assert_eq!(names(session).await, kept, "a stale delete wrote");
+
+    collect(session, case.begin, EXEC).await;
+    let pending = [change(Update, "1", Some("in"), None)];
+    let inside = session.apply_changes(&target, &pending).await.unwrap_err();
+    assert!(inside.message.contains("open transaction"), "{inside:?}");
+    collect(session, "ROLLBACK", EXEC).await;
+
+    check_single_precision(session, &target).await;
+
     let gone = [change(Delete, "99", None, None)];
     let missing = session.apply_changes(&target, &gone).await.unwrap_err();
     assert_eq!(missing.kind, DbErrorKind::Conflict);
@@ -483,6 +539,176 @@ async fn check_edits(session: &mut dyn Session, guarded: &mut dyn Session) {
     let refused = guarded.apply_changes(&target, &first).await.unwrap_err();
     assert_eq!(refused.kind, DbErrorKind::ReadOnly);
     assert_eq!(names(session).await.len(), 2);
+}
+
+async fn check_single_precision(session: &mut dyn Session, target: &EditTarget) {
+    collect(
+        session,
+        "UPDATE voltius_live_t SET score = 0.1 WHERE id = 1",
+        EXEC,
+    )
+    .await;
+    let shown = first_cell(session, "SELECT score FROM voltius_live_t WHERE id = 1").await;
+    let shown = match shown {
+        Value::Float(f) => f.to_string(),
+        other => panic!("{other:?}"),
+    };
+    let mut edit = change(ChangeKind::Update, "1", None, None);
+    edit.values = values(&[("score", Some("0.25"))]);
+    edit.original = values(&[("score", Some(&shown))]);
+    session.apply_changes(target, &[edit]).await.unwrap();
+    let mut gone = change(ChangeKind::Insert, "7", Some("seven"), None);
+    session
+        .apply_changes(target, &[gone.clone()])
+        .await
+        .unwrap();
+    collect(
+        session,
+        "UPDATE voltius_live_t SET score = 0.3 WHERE id = 7",
+        EXEC,
+    )
+    .await;
+    gone.kind = ChangeKind::Delete;
+    gone.key = values(&[("id", Some("7"))]);
+    gone.original = values(&[
+        ("id", Some("7")),
+        ("name", Some("seven")),
+        ("score", Some("0.3")),
+    ]);
+    gone.values = RowValues::new();
+    session.apply_changes(target, &[gone]).await.unwrap();
+}
+
+async fn check_schemas_resolve(case: &Case, session: &mut dyn Session) {
+    let (default, create_schema, drop_schema) = match case.engine {
+        Engine::Postgres => (
+            "public",
+            "CREATE SCHEMA voltius_other",
+            "DROP SCHEMA IF EXISTS voltius_other CASCADE",
+        ),
+        Engine::Mssql => ("dbo", "CREATE SCHEMA voltius_other", ""),
+        _ => return,
+    };
+    let other = "voltius_other.voltius_live_t";
+    if case.engine == Engine::Mssql {
+        let drop = format!("IF OBJECT_ID('{other}') IS NOT NULL DROP TABLE {other}");
+        collect(session, &drop, EXEC).await;
+        let drop = "IF SCHEMA_ID('voltius_other') IS NOT NULL DROP SCHEMA voltius_other";
+        collect(session, drop, EXEC).await;
+    } else {
+        collect(session, drop_schema, EXEC).await;
+    }
+    collect(session, create_schema, EXEC).await;
+    let create = format!("CREATE TABLE {other} (id INT PRIMARY KEY, name VARCHAR(20))");
+    collect(session, &create, EXEC).await;
+    collect(
+        session,
+        &format!("INSERT INTO {other} (id, name) VALUES (1, 'other')"),
+        EXEC,
+    )
+    .await;
+
+    let target = edit_target(session).await;
+    assert_eq!(target.schema, default);
+    let ours = [change(ChangeKind::Update, "1", Some("ours"), None)];
+    session.apply_changes(&target, &ours).await.unwrap();
+    let untouched = first_cell(session, &format!("SELECT name FROM {other} WHERE id = 1")).await;
+    assert_eq!(untouched, Value::Text("other".into()));
+    let back = [change(ChangeKind::Update, "1", None, Some("ours"))];
+    session.apply_changes(&target, &back).await.unwrap();
+
+    if case.engine == Engine::Postgres {
+        collect(session, "SET search_path TO voltius_other, public", EXEC).await;
+        assert_eq!(edit_target(session).await.schema, "voltius_other");
+        collect(session, "SET search_path TO DEFAULT", EXEC).await;
+    }
+    collect(session, &format!("DROP TABLE {other}"), EXEC).await;
+    collect(session, "DROP SCHEMA voltius_other", EXEC).await;
+}
+
+async fn check_mssql_counts_and_times(session: &mut dyn Session) {
+    collect(session, "DROP TABLE IF EXISTS voltius_live_log", EXEC).await;
+    collect(session, "CREATE TABLE voltius_live_log (n INT)", EXEC).await;
+    let trigger = "CREATE TRIGGER voltius_live_trg ON voltius_live_t AFTER INSERT, UPDATE, DELETE \
+        AS INSERT INTO voltius_live_log (n) SELECT 1 UNION ALL SELECT 2";
+    collect(session, trigger, EXEC).await;
+    let target = edit_target(session).await;
+    let edit = [change(ChangeKind::Update, "1", Some("trig"), None)];
+    session.apply_changes(&target, &edit).await.unwrap();
+    let logged = first_cell(session, "SELECT COUNT(*) FROM voltius_live_log").await;
+    assert_eq!(logged, Value::Int(2));
+    let back = [change(ChangeKind::Update, "1", None, Some("trig"))];
+    session.apply_changes(&target, &back).await.unwrap();
+    collect(session, "DROP TRIGGER voltius_live_trg", EXEC).await;
+    collect(session, "DROP TABLE voltius_live_log", EXEC).await;
+
+    collect(session, "DROP TABLE IF EXISTS voltius_live_dt", EXEC).await;
+    let create = "CREATE TABLE voltius_live_dt (at DATETIME2(7) PRIMARY KEY, legacy DATETIME, \
+        clock TIME(7), zoned DATETIMEOFFSET(7))";
+    collect(session, create, EXEC).await;
+    let insert = "INSERT INTO voltius_live_dt VALUES ('2024-01-02T03:04:05.1234567', \
+        '2024-01-02T03:04:05.007', '03:04:05.1234567', '2024-01-02T03:04:05.1234567+02:00')";
+    collect(session, insert, EXEC).await;
+    let row = rows(
+        session,
+        "SELECT at, legacy, clock, zoned FROM voltius_live_dt",
+    )
+    .await;
+    let text: Vec<String> = row[0]
+        .iter()
+        .map(|v| match v {
+            Value::Text(s) => s.clone(),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        text,
+        [
+            "2024-01-02T03:04:05.1234567",
+            "2024-01-02T03:04:05.007",
+            "03:04:05.1234567",
+            "2024-01-02T03:04:05.1234567+02:00",
+        ]
+    );
+    let original = ["legacy", "clock", "zoned"]
+        .iter()
+        .zip(&text[1..])
+        .map(|(c, v)| ((*c).to_owned(), Some(v.clone())))
+        .collect();
+    let edit = RowChange {
+        kind: ChangeKind::Update,
+        key: values(&[("at", Some(&text[0]))]),
+        values: values(&[("legacy", Some("2025-05-06T07:08:09.003"))]),
+        original,
+        kinds: Default::default(),
+    };
+    let target = target_in("dbo", "voltius_live_dt", "at");
+    session.apply_changes(&target, &[edit]).await.unwrap();
+    collect(session, "DROP TABLE voltius_live_dt", EXEC).await;
+}
+
+async fn check_sqlite_untyped(session: &mut dyn Session) {
+    collect(session, "DROP TABLE IF EXISTS voltius_live_u", EXEC).await;
+    collect(
+        session,
+        "CREATE TABLE voltius_live_u (id PRIMARY KEY, v)",
+        EXEC,
+    )
+    .await;
+    collect(session, "INSERT INTO voltius_live_u VALUES (1, 2)", EXEC).await;
+    let int = |c: &str| (c.to_owned(), ValueKind::Int);
+    let edit = RowChange {
+        kind: ChangeKind::Update,
+        key: values(&[("id", Some("1"))]),
+        values: values(&[("v", Some("3"))]),
+        original: values(&[("v", Some("2"))]),
+        kinds: [int("id"), int("v")].into(),
+    };
+    let target = target_in("main", "voltius_live_u", "id");
+    session.apply_changes(&target, &[edit]).await.unwrap();
+    let stored = first_cell(session, "SELECT typeof(v) || ':' || v FROM voltius_live_u").await;
+    assert_eq!(stored, Value::Text("integer:3".into()));
+    collect(session, "DROP TABLE voltius_live_u", EXEC).await;
 }
 
 async fn suite(case: &Case) {
@@ -509,7 +735,7 @@ async fn suite(case: &Case) {
     }
 
     let mut session = open(&opts, false).await;
-    check_schema(session.as_mut()).await;
+    check_schema(case, session.as_mut()).await;
     let mut read_only = opts.clone();
     read_only.read_only = true;
     let mut guarded = open(&read_only, false).await;
@@ -543,7 +769,13 @@ async fn suite(case: &Case) {
         EXEC,
     )
     .await;
-    check_edits(session.as_mut(), guarded.as_mut()).await;
+    check_edits(case, session.as_mut(), guarded.as_mut()).await;
+    check_schemas_resolve(case, session.as_mut()).await;
+    match case.engine {
+        Engine::Mssql => check_mssql_counts_and_times(session.as_mut()).await,
+        Engine::Sqlite => check_sqlite_untyped(session.as_mut()).await,
+        _ => {}
+    }
     guarded.close().await;
     collect(session.as_mut(), "DROP TABLE voltius_live_t", EXEC).await;
     session.close().await;
