@@ -1,5 +1,6 @@
 import type { Connection } from "@/types";
-import { connectionIconKey, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 
 interface Props {

@@ -2,7 +2,8 @@ import type { CSSProperties } from "react";
 import { Icon } from "@iconify/react";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { useConnectionStore } from "@/stores/connectionStore";
-import { connectionIconKey, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import type { NotificationSource, ToastHost } from "@/stores/notificationStore";
 import { severityTone } from "./severity";
 

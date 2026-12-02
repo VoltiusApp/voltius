@@ -11,7 +11,6 @@ vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/utils/icons", () => ({
   getConnectionIcon: () => "lucide:server",
   getConnectionIconColor: () => "#fff",
-  connectionIconKey: () => undefined,
   deviceIcon: () => "lucide:monitor",
   DEVICE_TILE_BASE: "#000",
 }));

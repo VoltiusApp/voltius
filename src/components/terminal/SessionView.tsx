@@ -12,7 +12,8 @@ import { useMultiplayerHostBroadcast } from "@/hooks/useMultiplayerHostBroadcast
 import ConnectionOverlay, { getSshSteps, getSerialSteps } from "@/components/terminal/connection-overlay";
 import { useConnection } from "@/hooks/useAllConnections";
 import { NO_CONNECTION, useCredentialPlan } from "@/hooks/useCredentialPlan";
-import { connectionIconKey, getConnectionIcon } from "@/utils/icons";
+import { getConnectionIcon } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import type { ConnectRetryOverride, TerminalSession } from "@/types";
 import { EphemeralSerialConfigOverlay } from "@/components/connections/EphemeralSerialConfigOverlay";
 import { knocksOnConnect } from "@/services/portKnock";

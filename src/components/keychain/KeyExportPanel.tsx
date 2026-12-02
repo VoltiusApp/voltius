@@ -8,6 +8,7 @@ import { ensurePublicKey } from "@/services/publicKeyStore";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import { statusSurface } from "@/components/shared/statusSurface";
 import { chevronRotateStyle } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import {
   PanelShell, PanelHeader, FormSection,
   formInputClass, formInputStyle, formLabelClass, formLabelStyle,

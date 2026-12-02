@@ -2,7 +2,8 @@ import { Icon } from "@iconify/react";
 import { useDragStore } from "@/stores/dragStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useSessionStore } from "@/stores/sessionStore";
-import { connectionIconKey, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { SessionTypeBadge } from "@/components/panes/SessionTypeBadge";
 

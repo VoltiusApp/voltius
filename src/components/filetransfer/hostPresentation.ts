@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { routeLabel } from "@/services/myDevices";
-import { DEVICE_TILE_BASE, connectionIconKey, deviceIcon, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { DEVICE_TILE_BASE, deviceIcon, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import type { HostChoice } from "./SFTPTypes";
 
 const AVATAR = "var(--t-bg-card-avatar)";

@@ -7,7 +7,8 @@ import type { MobileScreen } from "@/stores/mobileNavCore";
 import { isMobileShell } from "@/utils/platform";
 import { FormSection } from "@/components/shared/Panel";
 import { AvatarTile } from "@/components/shared/AvatarTile";
-import { connectionIconKey, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import type { Connection, Identity } from "@/types";
 
