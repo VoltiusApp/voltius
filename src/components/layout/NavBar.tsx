@@ -86,7 +86,7 @@ function NavTabButton({
       onClick={onClick}
       title={item.lockedReason}
       onPointerDown={createRipple}
-      className="relative flex items-center gap-2 px-3.5 h-full text-sm font-medium shrink-0 transition-colors overflow-hidden"
+      className="relative flex items-center gap-2 px-3.5 h-full text-xs font-medium shrink-0 transition-colors overflow-hidden"
       style={{
         color: isActive ? "var(--t-text-primary)" : "var(--t-text-dim)",
         background: "transparent",

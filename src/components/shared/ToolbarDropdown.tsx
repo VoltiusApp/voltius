@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
-import { ToolbarButton, toolbarChevronClass } from "@/components/shared/ToolbarButton";
+import { ToolbarButton, ToolbarChevron, toolbarChevronClass } from "@/components/shared/ToolbarButton";
 import { useTranslation } from "react-i18next";
 import { DropdownMenuItem } from "@/components/shared/DropdownMenuItem";
 import { MenuItemList, isInMenuPortal, type ContextMenuItem } from "@/components/shared/ContextMenu";
-import { chevronRotateStyle } from "@/utils/icons";
 import { searchMatcher } from "@/utils/search";
 import { usePopoverFade } from "@/hooks/useDelayedUnmount";
 import { onDocumentMouseDown } from "@/lib/documentPress";
@@ -152,7 +151,6 @@ export function ToolbarDropdown<T extends string>({
                   key={opt.value}
                   icon={opt.icon}
                   label={opt.label}
-                  iconSize={20}
                   checked={isChecked(opt)}
                   onClick={() => handleOptionClick(opt)}
                 />
@@ -189,9 +187,7 @@ export function ToolbarDropdown<T extends string>({
           className={toolbarChevronClass(fill)}
           title={menuLocked ?? t("common.action.moreOptions")}
         >
-          <span className="[&_path]:stroke-3">
-            <Icon icon="lucide:chevron-down" width={20} style={chevronRotateStyle(open)} />
-          </span>
+          <ToolbarChevron open={open} />
         </button>}
         {menuEl}
       </div>
@@ -205,7 +201,7 @@ export function ToolbarDropdown<T extends string>({
         className="flex items-center gap-1 px-2 h-8 rounded-lg transition-colors text-(--t-text-primary) hover:text-(--t-tab-active-text)"
       >
         <div className="relative">
-          <Icon icon={icon} width={24} />
+          <Icon icon={icon} width={16} />
           {selectionCount > 0 && (
             <span
               className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] flex items-center justify-center rounded-full text-[9px] font-bold px-0.5 leading-none"
@@ -215,14 +211,8 @@ export function ToolbarDropdown<T extends string>({
             </span>
           )}
         </div>
-        {label && <span className="text-sm font-bold tracking-wider whitespace-nowrap">{label}</span>}
-        <span className="[&_path]:stroke-3">
-          <Icon
-            icon="lucide:chevron-down"
-            width={20}
-            style={chevronRotateStyle(open)}
-          />
-        </span>
+        {label && <span className="text-xs font-medium whitespace-nowrap">{label}</span>}
+        <ToolbarChevron open={open} />
       </button>
 
       {menuEl}

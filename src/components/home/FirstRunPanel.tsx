@@ -18,7 +18,7 @@ function useSshConfigHostCount(): number {
 
 function ActionButton({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="btn btn-secondary flex items-center gap-2 h-9 px-3.5 rounded-xl text-sm">
+    <button type="button" onClick={onClick} className="btn btn-secondary flex items-center gap-2 h-9 px-3.5 rounded-xl text-xs">
       <Icon icon={icon} width={15} className="text-(--t-text-dim)" />
       {label}
     </button>

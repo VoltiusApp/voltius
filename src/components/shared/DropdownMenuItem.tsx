@@ -2,6 +2,8 @@ import { Icon } from "@iconify/react";
 import type { ReactNode } from "react";
 import { useRipple } from "@/hooks/useRipple";
 
+export const MENU_ROW_CLASS = "w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-normal whitespace-nowrap transition-colors pointer-coarse:p-3 pointer-coarse:text-sm";
+
 interface Props {
   icon?: string;
   label: string;
@@ -25,7 +27,7 @@ interface Props {
   disabled?: boolean;
 }
 
-export function DropdownMenuItem({ icon, label, onClick, checked, iconSize = 20, sublabel, title, trailing, dataAttrs, disabled }: Props) {
+export function DropdownMenuItem({ icon, label, onClick, checked, iconSize = 16, sublabel, title, trailing, dataAttrs, disabled }: Props) {
   const { createRipple, rippleEls } = useRipple();
   const item = (
     <button
@@ -35,7 +37,7 @@ export function DropdownMenuItem({ icon, label, onClick, checked, iconSize = 20,
       onPointerDown={createRipple}
       title={title}
       {...dataAttrs}
-      className="w-full shrink-0 flex items-center gap-2.5 p-3 rounded-lg text-md font-medium-bold transition-colors whitespace-nowrap text-(--t-text-secondary) bg-transparent relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed"
+      className={`${MENU_ROW_CLASS} shrink-0 text-(--t-text-secondary) bg-transparent relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed`}
       onMouseEnter={(e) => {
         if (disabled) return;
         (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-card-hover)";

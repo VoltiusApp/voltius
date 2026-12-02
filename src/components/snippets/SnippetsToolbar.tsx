@@ -92,7 +92,6 @@ export function SnippetsToolbar({
             variant="accent"
             round="left"
             icon="lucide:braces"
-            iconSize={18}
             label={t("snippets.toolbar.newSnippet")}
             compact={compact}
             className="overflow-hidden"

@@ -256,11 +256,11 @@ export default function TitleBar() {
   return (
     <div
       data-tauri-drag-region="deep"
-      className="flex items-center h-[4.133rem] shrink-0 select-none bg-transparent"
+      className="flex items-center h-12 shrink-0 select-none bg-transparent"
     >
       {/* Tabs row */}
       <div
-        className="flex items-center flex-1 h-full gap-1.5 px-1 min-w-0"
+        className="flex items-center flex-1 h-full gap-1.5 px-1 min-w-0 text-xs font-medium"
       >
         {/* Vaults button */}
         <button
@@ -286,7 +286,7 @@ export default function TitleBar() {
             }
           }}
         >
-          <Icon icon="lucide:vault" width={20} />
+          <Icon icon="lucide:vault" width={16} />
           {!isVaultCompact && <span>{t("common.entity.vaults")}</span>}
         </button>
 
@@ -317,7 +317,7 @@ export default function TitleBar() {
             }
           }}
         >
-          <Icon icon={SFTP_TAB_ICON} width={20} />
+          <Icon icon={SFTP_TAB_ICON} width={16} />
           {!isSftpCompact && <span>{t("layout.titleBar.sftp")}</span>}
         </button>
 
@@ -639,7 +639,7 @@ function NewTabButton() {
         title={t("layout.titleBar.newSession")}
       >
         {rippleEls}
-        <Icon icon="lucide:plus" width={22} />
+        <Icon icon="lucide:plus" width={18} />
       </button>
       <NewSessionPopover open={open} anchorRef={buttonRef} onClose={() => setOpen(false)} />
     </>
@@ -651,7 +651,7 @@ function DetachedPanePreview({ session }: { session: ReturnType<typeof useSessio
   const connection = connections.find((c) => c.id === session.connectionId);
   return (
     <div
-      className="pointer-events-none flex items-center gap-2 h-9 px-2 rounded-xl text-base font-medium-bold shrink-0 transition-all"
+      className="pointer-events-none flex items-center gap-2 h-9 px-2 rounded-xl shrink-0 transition-all"
       style={{ ...tabSurfaceStyle(true), boxShadow: "0 0 0 1px color-mix(in srgb, var(--t-accent) 35%, transparent)" }}
     >
       {sessionTabIcon(session, connection, true, sessionStatusTone(session.status))}

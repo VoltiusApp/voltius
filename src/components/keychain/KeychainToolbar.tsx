@@ -68,7 +68,6 @@ export function KeychainToolbar({
             variant="accent"
             round="left"
             icon="lucide:key-round"
-            iconSize={18}
             label={t("keychain.toolbar.newKey")}
             compact={compact}
             className="overflow-hidden"

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { ToolbarViewControls, type LayoutMode, type SortMode } from "@/components/shared/ToolbarViewControls";
 import { ToolbarDropdown } from "@/components/shared/ToolbarDropdown";
+import { toolbarDeleteClass } from "@/components/shared/ToolbarButton";
 import { useToolbarResize } from "@/hooks/useToolbarResize";
 import type { TunnelType } from "@/types";
 import { tunnelTypeChoices } from "./tunnelTypeChoices";
@@ -53,7 +54,7 @@ export function PortForwardingToolbar({
             <button
               onClick={onDeleteSelected}
               title={t("portForwarding.toolbar.deleteSelected")}
-              className="flex items-center gap-2 px-3 h-8 rounded-lg text-sm font-bold tracking-wider transition-colors bg-status-error/10 text-status-error border border-status-error/20 hover:bg-status-error/20"
+              className={toolbarDeleteClass}
               type="button"
             >
               <Icon icon="lucide:trash-2" width={15} />

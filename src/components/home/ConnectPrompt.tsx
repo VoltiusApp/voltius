@@ -96,7 +96,7 @@ export function ConnectPrompt({ placeholder, autoFocus, searchFallback }: Props)
         <button
           type="submit"
           disabled={!intent && !isJoin && !isSearch}
-          className="btn btn-primary flex items-center justify-center gap-2 h-11 min-w-28 px-5 rounded-xl text-sm font-medium"
+          className="btn btn-primary flex items-center justify-center gap-2 h-11 min-w-24 px-4 rounded-xl text-xs font-medium"
         >
           {joining && <Icon icon="lucide:loader-circle" width={14} className="animate-spin" />}
           {label}

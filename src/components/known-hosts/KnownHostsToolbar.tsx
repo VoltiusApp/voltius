@@ -2,6 +2,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { ToolbarViewControls, type LayoutMode, type SortMode } from "@/components/shared/ToolbarViewControls";
 import { useToolbarResize } from "@/hooks/useToolbarResize";
+import { toolbarDeleteClass } from "@/components/shared/ToolbarButton";
 
 interface KnownHostsToolbarProps {
   search: string;
@@ -51,7 +52,7 @@ export function KnownHostsToolbar({
             <button
               onClick={onDeleteSelected}
               title={t("knownHosts.toolbar.deleteSelected")}
-              className="flex items-center gap-2 px-3 h-8 rounded-lg text-sm font-bold tracking-wider transition-colors bg-status-error/10 text-status-error border border-status-error/20 hover:bg-status-error/20"
+              className={toolbarDeleteClass}
               type="button"
             >
               <Icon icon="lucide:trash-2" width={15} />

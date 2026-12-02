@@ -149,7 +149,7 @@ export function TitlebarTab({
     return (
       <div
         data-titlebar-key={itemKey}
-        className="relative flex items-center gap-2 h-9 px-2 rounded-xl text-base font-medium-bold shrink-0 overflow-hidden"
+        className="relative flex items-center gap-2 h-9 px-2 rounded-xl shrink-0 overflow-hidden"
         style={tabSurfaceStyle(active)}
       >
         {icon}
@@ -172,7 +172,7 @@ export function TitlebarTab({
       onContextMenu={onContextMenu}
       onDoubleClick={onDoubleClick}
       onPointerDown={onPointerDown}
-      className={`group relative flex items-center h-9 rounded-xl text-base font-medium-bold shrink-0 transition-all ${compact ? "w-10 justify-center" : "gap-2 px-2 overflow-hidden"}`}
+      className={`group relative flex items-center h-9 rounded-xl shrink-0 transition-all ${compact ? "w-10 justify-center" : "gap-2 px-2 overflow-hidden"}`}
       title={compact ? [renameValue, title].filter(Boolean).join("\n") : title}
       style={tabSurfaceStyle(active)}
       onMouseEnter={(e) => {

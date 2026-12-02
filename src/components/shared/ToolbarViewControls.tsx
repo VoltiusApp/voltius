@@ -6,7 +6,7 @@ import { ToolbarDropdown } from "./ToolbarDropdown";
 import { Pills } from "./Pills";
 import { matchShortcut } from "@/stores/shortcutStore";
 import { getTagColorStyle } from "@/utils/tagColors";
-import { chevronRotateStyle } from "@/utils/icons";
+import { ToolbarChevron } from "./ToolbarButton";
 import { searchMatcher } from "@/utils/search";
 import { usePopoverFade } from "@/hooks/useDelayedUnmount";
 import { onDocumentMouseDown } from "@/lib/documentPress";
@@ -255,7 +255,7 @@ function TagFilterButton({
         onMouseEnter={(e) => (e.currentTarget.style.color = "var(--t-tab-active-text)")}
         onMouseLeave={(e) => (e.currentTarget.style.color = isActive ? "var(--t-accent)" : "var(--t-text-primary)")}
       >
-        <Icon icon="lucide:tag" width={20} />
+        <Icon icon="lucide:tag" width={16} />
         {tagFilter.length > 1 && (
           <span
             className="text-xs font-bold px-1 rounded-sm bg-(--t-accent) text-(--t-bg-terminal)"
@@ -264,13 +264,7 @@ function TagFilterButton({
             {tagFilter.length}
           </span>
         )}
-        <span className="[&_path]:stroke-3">
-          <Icon
-            icon="lucide:chevron-down"
-            width={20}
-            style={chevronRotateStyle(open)}
-          />
-        </span>
+        <ToolbarChevron open={open} />
       </button>
 
       {/* Dropdown */}

@@ -130,26 +130,20 @@ export function PanelHeader({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="px-4 py-3 shrink-0 bg-(--t-bg-card) border-b border-b-(--t-bg-terminal)">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-(--t-bg-elevated) border border-(--t-border-hover)">
-            <Icon icon={icon} width={13} className="text-(--t-accent)" />
-          </div>
-          <h2 className="text-sm font-semibold text-(--t-text-primary)">
-            {title}
-          </h2>
-        </div>
-        <div className="flex items-center gap-2">
-          {saveState && <SaveStateIndicator state={saveState} />}
-          <div className="flex items-center gap-1">
-            {actions}
-            <PanelHeaderIconButton icon="lucide:arrow-right-to-line" title={t("common.action.closePanel")} onClick={onClose} />
-          </div>
+    <div className="mx-4 grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 border-b border-(--t-border) py-3">
+      <Icon icon={icon} width={16} className="text-(--t-accent)" />
+      <h2 className="col-start-2 truncate text-sm font-semibold text-(--t-text-primary)" title={title}>
+        {title}
+      </h2>
+      <div className="flex items-center gap-2">
+        {saveState && <SaveStateIndicator state={saveState} />}
+        <div className="flex items-center gap-1">
+          {actions}
+          <PanelHeaderIconButton icon="lucide:arrow-right-to-line" title={t("common.action.closePanel")} onClick={onClose} />
         </div>
       </div>
       {subtitle && (
-        <div className="mt-1 ml-9">
+        <div className="col-start-2 col-end-4">
           {subtitle}
         </div>
       )}

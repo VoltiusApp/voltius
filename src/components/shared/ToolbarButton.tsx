@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { GREYED_CLASS } from "@/components/shared/greyed";
+import { chevronRotateStyle } from "@/utils/icons";
 
 export type ToolbarVariant = "neutral" | "accent";
 type Round = "all" | "left" | "right";
@@ -22,12 +23,19 @@ const ROUND: Record<Round, string> = {
 };
 
 const DISABLED = `${GREYED_CLASS} aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`;
+const ACTION = "flex items-center gap-1.5 px-3 h-8 text-xs font-medium transition-colors";
+
+export const toolbarDeleteClass = `${ACTION} rounded-lg bg-status-error/10 text-status-error border border-status-error/20 hover:bg-status-error/20`;
 
 export const toolbarButtonClass = (variant: ToolbarVariant = "neutral", pressed = false, round: Round = "all") =>
-  `relative flex items-center gap-2 px-3 h-8 text-sm font-bold tracking-wider transition-colors shrink-0 whitespace-nowrap ${ROUND[round]} ${pressed ? PRESSED[variant] : FILL[variant]} ${DISABLED}`;
+  `relative ${ACTION} shrink-0 whitespace-nowrap ${ROUND[round]} ${pressed ? PRESSED[variant] : FILL[variant]} ${DISABLED}`;
 
 export const toolbarChevronClass = (variant: ToolbarVariant = "neutral") =>
   `relative overflow-hidden flex items-center justify-center w-8 h-8 transition-colors ${ROUND.right} ${FILL[variant]} ${DISABLED}`;
+
+export function ToolbarChevron({ open }: { open: boolean }) {
+  return <Icon icon="lucide:chevron-down" width={14} style={chevronRotateStyle(open)} />;
+}
 
 type ToolbarButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
   variant?: ToolbarVariant;
@@ -41,7 +49,7 @@ type ToolbarButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "childre
 };
 
 export function ToolbarButton({
-  variant = "neutral", pressed, round = "all", icon, iconSize = 20, label, compact = false, className = "", children, title, ...rest
+  variant = "neutral", pressed, round = "all", icon, iconSize = 16, label, compact = false, className = "", children, title, ...rest
 }: ToolbarButtonProps) {
   return (
     <button
