@@ -28,6 +28,13 @@ export function toTsv(columns: readonly DbColumn[], rows: readonly (readonly DbV
 
 export const CARD_TITLE_COLUMNS = 2;
 
-export function cardTitle(row: readonly DbValue[], nullLabel: string): string {
-  return row.slice(0, CARD_TITLE_COLUMNS).map((v) => (v.t === "null" ? nullLabel : cellText(v))).join(" · ");
+export function cardTitle(
+  row: readonly DbValue[],
+  labels: { null: string; default: string },
+  unset: ReadonlySet<number> = new Set(),
+): string {
+  return row
+    .slice(0, CARD_TITLE_COLUMNS)
+    .map((v, i) => (unset.has(i) ? labels.default : v.t === "null" ? labels.null : cellText(v)))
+    .join(" · ");
 }

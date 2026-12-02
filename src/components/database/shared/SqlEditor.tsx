@@ -100,7 +100,7 @@ export function SqlPreview({ engine, text, fontSize }: { engine: DatabaseEngine;
   );
   return (
     <div className="relative flex-1 min-h-0">
-      <CodeMirror className="absolute inset-0" value={text} extensions={extensions} editable={false} readOnly height="100%" theme="none" />
+      <CodeMirror className="absolute inset-0" value={text} extensions={extensions} editable={false} readOnly height="100%" theme="none" basicSetup={{ highlightActiveLine: false, highlightActiveLineGutter: false }} />
     </div>
   );
 }

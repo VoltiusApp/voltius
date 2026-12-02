@@ -586,7 +586,7 @@ function ResultCard({ columns, row, kinds, query, onOpen }: {
       onClick={() => onOpen(row.key)}
     >
       <p className="text-base font-semibold truncate text-(--t-text-bright)">
-        <Highlight text={cardTitle(row.cells, t("database.workspace.results.null"))} query={query} />
+        <Highlight text={cardTitle(row.cells, { null: t("database.workspace.results.null"), default: t("database.workspace.edit.default") }, row.unset)} query={query} />
       </p>
       {columns.length > CARD_TITLE_COLUMNS && (
         <dl className="mt-2 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1">

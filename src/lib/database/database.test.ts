@@ -94,13 +94,15 @@ describe("toTsv", () => {
 });
 
 describe("cardTitle", () => {
+  const LABELS = { null: "NULL", default: "DEFAULT" };
   it("joins the first two cells and labels NULL", () => {
-    expect(cardTitle([int(1042), text("pending"), text("ana@example.com")], "NULL")).toBe("1042 · pending");
-    expect(cardTitle([NULL, text("x")], "NULL")).toBe("NULL · x");
+    expect(cardTitle([int(1042), text("pending"), text("ana@example.com")], LABELS)).toBe("1042 · pending");
+    expect(cardTitle([NULL, text("x")], LABELS)).toBe("NULL · x");
+    expect(cardTitle([NULL, text("x")], LABELS, new Set([0]))).toBe("DEFAULT · x");
   });
 
   it("uses the lone cell of a one-column row", () => {
-    expect(cardTitle([text("only")], "NULL")).toBe("only");
+    expect(cardTitle([text("only")], LABELS)).toBe("only");
   });
 });
 
