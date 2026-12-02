@@ -98,6 +98,13 @@ pub struct Collected {
     pub results: Vec<(Vec<Column>, Vec<Vec<Value>>)>,
 }
 
+impl Collected {
+    pub fn into_first_rows(self) -> Vec<Vec<Value>> {
+        let first = self.results.into_iter().next();
+        first.map(|(_, rows)| rows).unwrap_or_default()
+    }
+}
+
 impl ResultSink for Collected {
     fn begin_result(&mut self, columns: Vec<Column>) {
         self.results.push((columns, Vec::new()));

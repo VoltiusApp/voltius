@@ -6,7 +6,7 @@ use crate::{
     tls, Column, ConnectOptions, DbError, DbErrorKind, Engine, TlsMode, TlsOptions, Transport,
     Value,
 };
-use mysql_async::consts::ColumnType;
+use mysql_async::consts::{ColumnType, StatusFlags};
 use mysql_async::prelude::Queryable;
 use mysql_async::{ClientIdentity, Conn, IoError, Opts, OptsBuilder, Row, SslOpts};
 use std::str::FromStr;
@@ -127,6 +127,12 @@ impl Driver for Mysql {
 
     async fn batch(&mut self, sql: &str) -> Result<(), DbError> {
         Ok(self.conn.query_drop(sql).await?)
+    }
+
+    async fn in_transaction(&mut self) -> Result<bool, DbError> {
+        self.conn.query_drop("DO 0").await?;
+        let status = self.conn.last_ok_packet().map(|ok| ok.status_flags());
+        Ok(status.is_some_and(|s| s.contains(StatusFlags::SERVER_STATUS_IN_TRANS)))
     }
 
     async fn close(self) {

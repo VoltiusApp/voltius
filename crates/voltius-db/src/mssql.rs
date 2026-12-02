@@ -88,6 +88,10 @@ impl Driver for Mssql {
         Ok(())
     }
 
+    async fn in_transaction(&mut self) -> Result<bool, DbError> {
+        Ok(self.scalar("SELECT @@TRANCOUNT").await?.truthy())
+    }
+
     async fn close(self) {
         let _ = self.client.close().await;
     }

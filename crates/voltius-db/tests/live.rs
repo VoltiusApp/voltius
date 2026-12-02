@@ -12,6 +12,7 @@ struct Case {
     kinds: &'static [&'static str],
     ten_rows: &'static str,
     sleep: &'static str,
+    begin: &'static str,
     bypasses: &'static [&'static str],
 }
 
@@ -35,6 +36,7 @@ const POSTGRES: Case = Case {
     ],
     ten_rows: TEN_ROWS,
     sleep: "SELECT pg_sleep(60)",
+    begin: "BEGIN",
     bypasses: &[
         "SELECT set_config('default_transaction_read_only', 'off', false)",
         "SELECT set_config('standard_conforming_strings', 'off', false)",
@@ -50,6 +52,7 @@ const MYSQL: Case = Case {
     kinds: MYSQL_KINDS,
     ten_rows: TEN_ROWS,
     sleep: "SELECT SLEEP(60)",
+    begin: "START TRANSACTION",
     bypasses: &["SELECT 1 /*! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */"],
 };
 
@@ -73,6 +76,7 @@ const MSSQL: Case = Case {
     ],
     ten_rows: "WITH s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 10) SELECT n FROM s",
     sleep: "WAITFOR DELAY '00:01:00'",
+    begin: "BEGIN TRANSACTION",
     bypasses: &[
         "SELECT 1 DROP TABLE voltius_live_t",
         "SELECT 1 TRUNCATE TABLE voltius_live_t",
@@ -88,6 +92,7 @@ const SQLITE: Case = Case {
     ten_rows: TEN_ROWS,
     sleep: "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 10000000000) \
         SELECT count(*) FROM c",
+    begin: "BEGIN",
     bypasses: &[],
 };
 
@@ -216,6 +221,45 @@ async fn check_refusals(case: &Case, target: &mut dyn Session, exec: ExecOptions
     assert_eq!(left.results[0].1.len(), 1, "a bypass changed the table");
 }
 
+async fn rows(session: &mut dyn Session, sql: &str) -> Vec<Vec<Value>> {
+    collect(session, sql, EXEC).await.into_first_rows()
+}
+
+async fn check_open_transaction(case: &Case, session: &mut dyn Session, forced: ExecOptions) {
+    collect(session, case.begin, EXEC).await;
+    let pending = "INSERT INTO voltius_live_t (id, name) VALUES (9, 'open')";
+    collect(session, pending, EXEC).await;
+    let mut sink = Collected::default();
+    let run = session.execute("SELECT id FROM voltius_live_t", &forced, &mut sink);
+    let refused = run.await.unwrap_err();
+    assert!(refused.message.contains("open transaction"), "{refused:?}");
+    let ninth = "SELECT id FROM voltius_live_t WHERE id = 9";
+    assert_eq!(
+        rows(session, ninth).await.len(),
+        1,
+        "the open transaction ended"
+    );
+    collect(session, "ROLLBACK", EXEC).await;
+    assert!(
+        rows(session, ninth).await.is_empty(),
+        "the pending row was committed"
+    );
+}
+
+async fn check_xact_abort_restored(session: &mut dyn Session, forced: ExecOptions) {
+    let xact_abort = "SELECT @@OPTIONS & 16384";
+    for setting in ["ON", "OFF"] {
+        collect(session, &format!("SET XACT_ABORT {setting}"), EXEC).await;
+        let before = rows(session, xact_abort).await;
+        collect(session, "SELECT 1", forced).await;
+        assert_eq!(
+            rows(session, xact_abort).await,
+            before,
+            "XACT_ABORT {setting}"
+        );
+    }
+}
+
 async fn check_export(reader: &mut dyn Session) {
     let table = TableRef {
         schema: String::new(),
@@ -274,6 +318,10 @@ async fn suite(case: &Case) {
         ..EXEC
     };
     check_refusals(case, session.as_mut(), forced).await;
+    check_open_transaction(case, session.as_mut(), forced).await;
+    if case.engine == Engine::Mssql {
+        check_xact_abort_restored(session.as_mut(), forced).await;
+    }
     let more =
         "INSERT INTO voltius_live_t (id, name) VALUES (2, 'b'), (3, 'c'), (4, 'd'), (5, 'e')";
     collect(session.as_mut(), more, EXEC).await;
