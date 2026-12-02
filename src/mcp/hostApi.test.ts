@@ -12,7 +12,7 @@ const isPermissionError = (err: unknown) => err instanceof Error && /requires pe
 describe("MCP host API surface", () => {
   it("builds all 102 MCP tools over the real createHostPluginAPI", () => {
     const api = createHostPluginAPI("__mcp_hostapi_test__", PERMISSIONS);
-    expect(buildMcpTools(api, new Set()).map((t) => t.name).sort()).toHaveLength(102);
+    expect(buildMcpTools(api, new Set()).map((t) => t.name).sort()).toHaveLength(103);
   });
 
   // Each gated PluginAPI call the tools reach into must clear its permission
@@ -61,6 +61,7 @@ describe("MCP host API surface", () => {
       () => api.databases.whenConnected("s1"),
       () => api.databases.cancel("s1"),
       () => api.databases.draft("s1", "SELECT 1"),
+      () => api.databases.stageChanges("s1", [{ kind: "insert" }]),
     ];
 
     for (const call of calls) {

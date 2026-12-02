@@ -5,7 +5,7 @@ import type { Connection } from "@/types";
 import { useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { describeError } from "@/services/backendErrors";
 import {
-  changeCount, editPlan, gridRows, isPlan, lastAddedKey, type CellEdits, type EditAction, type EditPlan, type GridRow, type RowKey,
+  blockedKey, changeCount, editPlan, gridRows, isPlan, lastAddedKey, type CellEdits, type EditAction, type EditPlan, type GridRow, type RowKey,
 } from "@/lib/database/editing";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
@@ -48,9 +48,8 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
     [result?.rows, indices, edits, columns],
   );
   const plan = isPlan(planned) ? planned : null;
-  const blocked = session.applying
-    ? t("database.workspace.edit.applying")
-    : isPlan(planned) ? null : t(`database.workspace.edit.blocked.${planned}`);
+  const reason = blockedKey(session.applying, planned);
+  const blocked = reason && t(reason);
   const cells = useMemo<CellEditing>(() => ({
     columnEditable: plan?.columns.map((c) => c !== null) ?? [],
     nullable: plan?.columns.map((c) => !!c?.nullable) ?? [],

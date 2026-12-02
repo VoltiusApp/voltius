@@ -4,6 +4,7 @@ import type { DbResult } from "@/stores/databaseStore";
 import { formatResults, hasBytePreviews, insertTarget, jsonValue, type ResultExportFormat } from "@/lib/database/export";
 import { tableSelectSql, type TableRef } from "@/lib/database/sql";
 import type { DraftMode } from "@/lib/database/draft";
+import type { RequestedChange, StagedSummary } from "@/lib/database/editing";
 
 export const DATABASE_QUERY_MAX_ROWS = 1000;
 export const DATABASE_QUERY_DEFAULT_ROWS = 100;
@@ -22,6 +23,7 @@ export interface DatabasePorts {
   cancel(sessionId: string): Promise<boolean>;
   /** True when the text went into the open editor, false when it lands once the editor opens. */
   draft(sessionId: string, engine: DatabaseSettings["engine"], sql: string, mode: DraftMode): Promise<boolean>;
+  stage(sessionId: string, changes: readonly RequestedChange[], readOnly: boolean): Promise<StagedSummary>;
   focus(sessionId: string): void;
 }
 
@@ -169,6 +171,14 @@ export function createDatabasesAPI(ports: DatabasePorts) {
       const { engine } = open(sessionId);
       ports.focus(sessionId);
       return { placed: await ports.draft(sessionId, engine, sql, mode) };
+    },
+
+    /** Stages row changes in the tab's grid for the user to review and apply; writes nothing. */
+    async stageChanges(sessionId: string, changes: readonly RequestedChange[]): Promise<StagedSummary> {
+      const { readOnly } = connected(sessionId);
+      const staged = await ports.stage(sessionId, changes, readOnly);
+      ports.focus(sessionId);
+      return staged;
     },
   };
 }

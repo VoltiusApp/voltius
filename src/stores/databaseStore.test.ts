@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbEvent } from "@/services/database";
+import type { DbColumnNode, DbEvent, DbSchemaTree } from "@/services/database";
 import type { TerminalSession } from "@/types";
 
 const db = vi.hoisted(() => ({
@@ -25,7 +25,8 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { history, undo } from "@codemirror/commands";
 import { registerSqlEditor } from "@/lib/database/sqlEditors";
-import { useDatabaseStore } from "./databaseStore";
+import { useDatabaseStore, type DbSessionState } from "./databaseStore";
+import { NO_EDITS } from "@/lib/database/editing";
 import { useSessionStore } from "./sessionStore";
 import { BackendError } from "@/services/backendErrors";
 import i18n from "@/i18n";
@@ -262,6 +263,77 @@ describe("databaseStore", () => {
       expect(state().edits.current.added).toEqual([]);
       expect(state().discardPrompt).toBeNull();
       expect(db.dbExecute).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("agent-staged changes", () => {
+    const node = (name: string, extra: Partial<DbColumnNode> = {}): DbColumnNode =>
+      ({ name, type_name: "text", nullable: true, primary_key: false, generated: false, comparable: true, ...extra });
+    const tableColumns = [node("id", { type_name: "int4", nullable: false, primary_key: true }), node("name"), node("made", { generated: true })];
+    const tree = (columns = tableColumns): DbSchemaTree => ({ schemas: [{ name: "public", tables: [{ name: "t", kind: "table", columns }] }] });
+    const resultColumns = [{ name: "id", type_name: "int4" }, { name: "name", type_name: "text" }, { name: "made", type_name: "text" }];
+    const loaded = (over: Partial<DbSessionState> = {}) => useDatabaseStore.setState((s) => ({
+      sessions: {
+        ...s.sessions,
+        [ID]: {
+          ...s.sessions[ID],
+          schema: tree(),
+          editSource: { schema: "public", table: "t" },
+          result: {
+            columns: resultColumns,
+            rows: [[{ t: "int", v: 1 }, { t: "text", v: "Ann" }, { t: "null" }], [{ t: "int", v: 2 }, { t: "text", v: "Bob" }, { t: "null" }]],
+            summary: null,
+          },
+          ...over,
+        },
+      },
+    }));
+    const blocked = (key: string) => i18n.t(`database.workspace.edit.blocked.${key}`, { lng: "en" });
+
+    it("stages them exactly like grid edits and previews the SQL, without applying", async () => {
+      loaded();
+      db.dbPreviewChanges.mockResolvedValueOnce(["DELETE …", "UPDATE …", "INSERT …"] as never);
+      const summary = await store().stageRequested(ID, [
+        { kind: "insert", values: { id: 3, name: "Cy" } },
+        { kind: "update", key: { id: 2 }, values: { name: null } },
+        { kind: "delete", key: { id: 1 } },
+      ], false);
+      expect(summary).toEqual({
+        table: { schema: "public", name: "t" }, staged: { insert: 1, update: 1, delete: 1 }, pending: 3,
+        statements: ["DELETE …", "UPDATE …", "INSERT …"],
+      });
+      expect(state().edits.current).toEqual({ cells: { 1: { 1: null } }, added: [{ id: 1, values: { 0: "3", 1: "Cy" } }], deleted: [0], nextId: 2 });
+      expect(state().edits.past).toHaveLength(3);
+      const [, target, changes] = db.dbPreviewChanges.mock.calls[0] as unknown as [string, unknown, { kind: string }[]];
+      expect(target).toEqual({ schema: "public", table: "t", primaryKey: ["id"] });
+      expect(changes.map((c) => c.kind)).toEqual(["delete", "update", "insert"]);
+      expect(db.dbApplyChanges).not.toHaveBeenCalled();
+      expect(db.dbExecute).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["readOnly", {}, true],
+      ["noTable", { result: null }, false],
+      ["noTable", { editSource: null }, false],
+      ["noSchema", { editSource: { schema: null, table: "t" } }, false],
+      ["noKey", { schema: tree(tableColumns.map((c) => ({ ...c, primary_key: false }))) }, false],
+      ["keyType", { schema: tree(tableColumns.map((c, i) => (i === 0 ? { ...c, comparable: false } : c))) }, false],
+      ["duplicateColumns", { result: { columns: [...resultColumns, { name: "ID", type_name: "int4" }], rows: [], summary: null } }, false],
+    ] as const)("refuses with the grid's %s reason", async (reason, over, readOnly) => {
+      loaded(over as Partial<DbSessionState>);
+      await expect(store().stageRequested(ID, [{ kind: "insert" }], readOnly)).rejects.toThrow(blocked(reason));
+      expect(state().edits).toBe(NO_EDITS);
+      expect(db.dbPreviewChanges).not.toHaveBeenCalled();
+    });
+
+    it("refuses while changes apply, and a generated column", async () => {
+      loaded({ applying: true });
+      await expect(store().stageRequested(ID, [{ kind: "insert" }], false))
+        .rejects.toThrow(i18n.t("database.workspace.edit.applying", { lng: "en" }));
+      loaded({ applying: false });
+      await expect(store().stageRequested(ID, [{ kind: "update", key: { id: 1 }, values: { made: "x" } }], false))
+        .rejects.toThrow('changes[0]: column "made" can\'t be edited');
+      expect(state().edits).toBe(NO_EDITS);
     });
   });
 

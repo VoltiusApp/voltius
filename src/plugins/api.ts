@@ -22,6 +22,7 @@ import type {
 import type { DbSchemaTree } from "@/services/database";
 import type { ResultExportFormat } from "@/lib/database/export";
 import type { DraftMode } from "@/lib/database/draft";
+import type { RequestedChange, StagedSummary } from "@/lib/database/editing";
 export type {
   PluginDatabaseExport, PluginDatabaseExportSource, PluginDatabaseQueryResult, PluginDatabaseSession, PluginDatabaseSummary,
 } from "./domains/databases";
@@ -1460,6 +1461,7 @@ export interface PluginAPI {
     whenConnected(sessionId: string, timeoutMs?: number): Promise<PluginDatabaseSession>;
     cancel(sessionId: string): Promise<boolean>;
     draft(sessionId: string, sql: string, mode?: DraftMode): Promise<{ placed: boolean }>;
+    stageChanges(sessionId: string, changes: readonly RequestedChange[]): Promise<StagedSummary>;
   };
 
   // MCP tool contributions — GATED (mcp:contribute). Tools run with THIS

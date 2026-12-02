@@ -32,7 +32,7 @@ export const NO_EDITS: StagedEdits = { current: { cells: {}, added: [], deleted:
 
 export type EditAction =
   | { type: "set"; row: RowKey; cells: CellEdits; original?: readonly DbValue[] }
-  | { type: "add" }
+  | { type: "add"; cells?: CellEdits }
   | { type: "toggleDelete"; rows: readonly RowKey[] }
   | { type: "undo" }
   | { type: "discard" };
@@ -83,7 +83,7 @@ export function reduceEdits(state: StagedEdits, action: EditAction): StagedEdits
   }
   const s = state.current;
   const next = action.type === "add"
-    ? { ...s, added: [...s.added, { id: s.nextId, values: {} }], nextId: s.nextId + 1 }
+    ? { ...s, added: [...s.added, { id: s.nextId, values: action.cells ?? {} }], nextId: s.nextId + 1 }
     : action.type === "set" ? setCells(s, action.row, action.cells, action.original) : toggleDelete(s, action.rows);
   return next === s ? state : { current: next, past: [...state.past, s] };
 }
@@ -189,6 +189,94 @@ export function editPlan(
 }
 
 export const isPlan = (p: EditPlan | EditBlock): p is EditPlan => typeof p !== "string";
+
+/** The i18n key of why staging is refused, or null when it is allowed. */
+export const blockedKey = (applying: boolean, planned: EditPlan | EditBlock): string | null =>
+  applying ? "database.workspace.edit.applying" : isPlan(planned) ? null : `database.workspace.edit.blocked.${planned}`;
+
+export type RequestedValue = string | number | boolean | null;
+export type RequestedRow = Readonly<Record<string, RequestedValue>>;
+
+export interface RequestedChange {
+  kind: DbRowChange["kind"];
+  key?: RequestedRow;
+  values?: RequestedRow;
+}
+
+export interface StagedSummary {
+  table: { schema: string; name: string };
+  staged: Record<DbRowChange["kind"], number>;
+  /** Every change staged in the tab, the user's own included. */
+  pending: number;
+  statements: string[];
+}
+
+/** The grid actions that stage `changes` on the loaded result, or what is wrong with them. */
+export function requestedEdits(
+  plan: EditPlan,
+  columns: readonly DbColumn[],
+  rows: readonly DbValue[][],
+  s: StagedSnapshot,
+  changes: readonly RequestedChange[],
+): { actions: EditAction[] } | { errors: string[] } {
+  const errors: string[] = [];
+  const names = columns.map((c) => c.name).join(", ");
+  const column = (at: string, name: string) => {
+    const found = byName(columns, name);
+    if (!found) errors.push(`${at}: unknown column "${name}" (the result has ${names})`);
+    return found ? columns.indexOf(found) : -1;
+  };
+  const text = (v: RequestedValue) => (v === null ? null : String(v));
+
+  const row = (at: string, key: RequestedRow | undefined) => {
+    const entries = Object.entries(key ?? {});
+    if (entries.length === 0) {
+      errors.push(`${at}: needs a \`key\` naming the row`);
+      return -1;
+    }
+    const cols = entries.map(([name, v]) => [column(at, name), text(v)] as const);
+    if (cols.some(([c]) => c < 0)) return -1;
+    const matches = rows.flatMap((r, i) => (cols.every(([c, v]) => valueText(r[c]) === v) ? [i] : []));
+    if (matches.length !== 1) {
+      errors.push(`${at}: key ${JSON.stringify(key)} matches ${matches.length} loaded rows, not one`);
+      return -1;
+    }
+    return matches[0];
+  };
+
+  const cells = (at: string, values: RequestedRow | undefined): CellEdits => {
+    const out: Record<number, string | null> = {};
+    for (const [name, v] of Object.entries(values ?? {})) {
+      const c = column(at, name);
+      const node = c < 0 ? null : plan.columns[c];
+      if (c >= 0 && !node) errors.push(`${at}: column "${name}" can't be edited`);
+      else if (node && v === null && !node.nullable) errors.push(`${at}: column "${name}" doesn't accept NULL`);
+      else if (node) out[c] = text(v);
+    }
+    return out;
+  };
+
+  const actions: EditAction[] = [];
+  const deletes = new Set<number>();
+  changes.forEach((change, i) => {
+    const at = `changes[${i}]`;
+    const hasValues = Object.keys(change.values ?? {}).length > 0;
+    if (change.kind === "insert") {
+      if (change.key) errors.push(`${at}: an insert takes no \`key\``);
+      actions.push({ type: "add", cells: cells(at, change.values) });
+      return;
+    }
+    if (change.kind === "update" && !hasValues) errors.push(`${at}: an update needs \`values\``);
+    if (change.kind === "delete" && change.values) errors.push(`${at}: a delete takes no \`values\``);
+    const index = row(at, change.key);
+    if (index < 0) return;
+    if (change.kind === "delete") deletes.add(index);
+    else actions.push({ type: "set", row: resultRowKey(index), cells: cells(at, change.values), original: rows[index] });
+  });
+  const toDelete = [...deletes].filter((i) => !s.deleted.includes(i)).map(resultRowKey);
+  if (toDelete.length) actions.push({ type: "toggleDelete", rows: toDelete });
+  return errors.length ? { errors } : { actions };
+}
 
 const KINDS: Partial<Record<DbValue["t"], DbValueKind>> = { int: "int", float: "float", text: "text" };
 

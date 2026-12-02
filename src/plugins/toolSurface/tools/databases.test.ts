@@ -9,6 +9,8 @@ const DB = {
 const RESULT = { columns: [{ name: "n", type_name: "int4" }], rows: [[1]], truncated: false, elapsedMs: 2 };
 const EXPORTED = { format: "csv", rows: 1, truncated: false, binaryPreviews: false, content: "n\r\n1\r\n" };
 
+const STAGED = { table: { schema: "public", name: "t" }, staged: { insert: 1, update: 0, delete: 0 }, pending: 1, statements: ["INSERT …"] };
+
 function makePorts(approve = true) {
   const audit = vi.fn();
   const approveFn = vi.fn(async ({ args }: { tool: string; args: Record<string, unknown> }) =>
@@ -32,6 +34,7 @@ function makePorts(approve = true) {
       whenConnected: vi.fn(async () => DB),
       cancel: vi.fn(async () => true),
       draft: vi.fn(async () => ({ placed: true })),
+      stageChanges: vi.fn(async () => STAGED),
     },
   };
   const owned = new Set<string>();
@@ -50,6 +53,7 @@ describe("database verbs", () => {
       ["database_close", "prompt"],
       ["database_schema", "auto"],
       ["database_draft_query", "auto"],
+      ["database_stage_changes", "auto"],
       ["database_query", "prompt"],
       ["database_export", "prompt"],
       ["database_cancel", "prompt"],
@@ -238,5 +242,34 @@ describe("database verbs", () => {
     api.databases.export.mockRejectedValueOnce(new Error("the statement returned no result set to export"));
     expect(await tool(ports, "database_export").execute({ sessionId: "db1", sql: "SET x = 1", format: "csv" }))
       .toEqual({ refused: true, error: "the statement returned no result set to export" });
+  });
+
+  it("validates the staged changes at the schema", () => {
+    const { ports } = makePorts();
+    const schema = tool(ports, "database_stage_changes").schema;
+    const ok = (changes: unknown) => schema.safeParse({ sessionId: "db1", changes }).success;
+    expect(ok([
+      { kind: "insert", values: { id: 1, name: "x", ok: true, note: null } },
+      { kind: "update", key: { id: "2" }, values: { name: null } },
+      { kind: "delete", key: { id: 3 } },
+    ])).toBe(true);
+    expect(ok([])).toBe(false);
+    expect(ok([{ kind: "upsert", key: { id: 1 } }])).toBe(false);
+    expect(ok([{ kind: "update", key: { id: [1] }, values: { name: "x" } }])).toBe(false);
+    expect(ok([{ kind: "insert", values: { blob: { hex: "00" } } }])).toBe(false);
+  });
+
+  it("stages changes without asking or recording, and hands back the grid's refusal", async () => {
+    const { ports, api, approve, audit } = makePorts();
+    const changes = [{ kind: "insert", values: { id: 1 } }];
+    expect(await tool(ports, "database_stage_changes").execute({ sessionId: "db1", changes })).toEqual(STAGED);
+    expect(api.databases.stageChanges).toHaveBeenCalledWith("db1", changes);
+    expect(approve).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+    api.databases.stageChanges.mockRejectedValueOnce(new Error("Editing is off: this connection is read-only"));
+    expect(await tool(ports, "database_stage_changes").execute({ sessionId: "db1", changes }))
+      .toEqual({ refused: true, error: "Editing is off: this connection is read-only" });
+    expect(await tool(ports, "database_stage_changes").execute({ sessionId: "t1", changes })).toMatchObject({ refused: true });
+    expect(api.databases.stageChanges).toHaveBeenCalledTimes(2);
   });
 });

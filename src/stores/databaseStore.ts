@@ -9,7 +9,10 @@ import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type Result
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { editInEditor } from "@/lib/database/sqlEditors";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
-import { NO_EDITS, changeCount, reduceEdits, toChanges, type EditAction, type EditPlan, type StagedEdits } from "@/lib/database/editing";
+import {
+  NO_EDITS, blockedKey, changeCount, editPlan, isPlan, reduceEdits, requestedEdits, toChanges,
+  type EditAction, type EditPlan, type RequestedChange, type StagedEdits, type StagedSummary,
+} from "@/lib/database/editing";
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { useSessionStore } from "@/stores/sessionStore";
 import i18n from "@/i18n";
@@ -82,6 +85,8 @@ interface DatabaseStore {
   exportTable: (sessionId: string, ref: TableRef, format: DbTableExportFormat) => Promise<void>;
   cancelExport: (sessionId: string) => Promise<void>;
   stage: (sessionId: string, action: EditAction) => void;
+  /** Stages an agent's changes through the grid's own actions; throws why they can't be. */
+  stageRequested: (sessionId: string, changes: readonly RequestedChange[], readOnly: boolean) => Promise<StagedSummary>;
   previewChanges: (sessionId: string, plan: EditPlan) => Promise<string[]>;
   /** Resolves true once applied and the result re-run; a failure lands in `runError`, edits kept. */
   applyChanges: (sessionId: string, plan: EditPlan) => Promise<boolean>;
@@ -367,6 +372,27 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     stage: (sessionId, action) => {
       const s = session(sessionId);
       if (s && !s.applying) patch(sessionId, { edits: reduceEdits(s.edits, action) });
+    },
+
+    stageRequested: async (sessionId, changes, readOnly) => {
+      const s = session(sessionId);
+      const columns = s?.result?.columns ?? null;
+      const planned = s ? editPlan(s.engine, s.schema, s.editSource, columns, readOnly) : "noTable";
+      const blocked = blockedKey(!!s?.applying, planned);
+      if (blocked || !s?.result || !columns || !isPlan(planned)) {
+        throw new Error(i18n.t(blocked ?? "database.workspace.edit.blocked.noTable", { lng: "en" }));
+      }
+      const requested = requestedEdits(planned, columns, s.result.rows, s.edits.current, changes);
+      if ("errors" in requested) throw new Error(requested.errors.join("; "));
+      for (const action of requested.actions) get().stage(sessionId, action);
+      const staged = { insert: 0, update: 0, delete: 0 };
+      for (const change of changes) staged[change.kind] += 1;
+      return {
+        table: { schema: planned.target.schema, name: planned.target.table },
+        staged,
+        pending: changeCount(session(sessionId)?.edits.current ?? NO_EDITS.current),
+        statements: await get().previewChanges(sessionId, planned),
+      };
     },
 
     previewChanges: async (sessionId, plan) => {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DbColumn, DbColumnNode, DbSchemaTree, DbValue } from "@/services/database";
 import {
-  NO_EDITS, changeCount, editPlan, gridRows, isPlan, reduceEdits, resultRowKey, toChanges,
-  type EditAction, type EditPlan, type StagedEdits,
+  NO_EDITS, changeCount, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultRowKey, toChanges,
+  type EditAction, type EditPlan, type RequestedChange, type StagedEdits,
 } from "./editing";
 
 const text = (v: string): DbValue => ({ t: "text", v });
@@ -162,5 +162,61 @@ describe("toChanges", () => {
   it("skips the edits of a row staged for deletion", () => {
     const s = run(set(0, 1, "Anna"), { type: "toggleDelete", rows: ["r0"] }).current;
     expect(toChanges(plan, rows, s).map((c) => c.kind)).toEqual(["delete"]);
+  });
+});
+
+describe("requestedEdits", () => {
+  const plan = editPlan("postgres", tree, source("users"), columns, false) as EditPlan;
+  const stage = (changes: RequestedChange[], from = NO_EDITS) => {
+    const out = requestedEdits(plan, columns, rows, from.current, changes);
+    return "actions" in out ? out.actions.reduce(reduceEdits, from) : out.errors;
+  };
+
+  it("stages inserts, updates and deletes through the grid's actions", () => {
+    const staged = stage([
+      { kind: "insert", values: { id: 3, NAME: "Cy" } },
+      { kind: "update", key: { id: 2 }, values: { note: null, name: "Bo" } },
+      { kind: "delete", key: { name: "Ann" } },
+    ]) as StagedEdits;
+    expect(staged.current).toEqual({ cells: { 1: { 1: "Bo", 2: null } }, added: [{ id: 1, values: { 0: "3", 1: "Cy" } }], deleted: [0], nextId: 2 });
+    expect(staged.past).toHaveLength(3);
+    expect(toChanges(plan, rows, staged.current).map((c) => c.kind)).toEqual(["delete", "update", "insert"]);
+  });
+
+  it("keeps a row the user already staged for deletion deleted", () => {
+    const deleted = run({ type: "toggleDelete", rows: ["r0"] });
+    expect(stage([{ kind: "delete", key: { id: "1" } }], deleted)).toBe(deleted);
+  });
+
+  it("lists every problem and stages nothing", () => {
+    expect(stage([
+      { kind: "update", key: { id: 9 }, values: { name: "x" } },
+      { kind: "update", key: { nope: 1 }, values: { name: "x" } },
+      { kind: "update", key: { id: 1 } },
+      { kind: "delete", key: { id: 1 }, values: { name: "x" } },
+      { kind: "delete" },
+      { kind: "insert", key: { id: 1 }, values: { id: null, missing: "y" } },
+    ])).toEqual([
+      'changes[0]: key {"id":9} matches 0 loaded rows, not one',
+      'changes[1]: unknown column "nope" (the result has id, name, note)',
+      "changes[2]: an update needs `values`",
+      "changes[3]: a delete takes no `values`",
+      "changes[4]: needs a `key` naming the row",
+      "changes[5]: an insert takes no `key`",
+      'changes[5]: column "id" doesn\'t accept NULL',
+      'changes[5]: unknown column "missing" (the result has id, name, note)',
+    ]);
+  });
+
+  it("refuses a key that matches several loaded rows, and a column the grid can't write", () => {
+    const counted = editPlan("postgres", tree, source("counters"), [col("id", "int4"), col("total", "int4"), col("label")], false) as EditPlan;
+    const loaded = [[int(1), int(5), text("a")], [int(2), int(5), text("a")]];
+    expect(requestedEdits(counted, [col("id"), col("total"), col("label")], loaded, NO_EDITS.current, [
+      { kind: "update", key: { label: "a" }, values: { label: "b" } },
+      { kind: "update", key: { id: 1 }, values: { total: 6 } },
+    ])).toEqual({ errors: [
+      'changes[0]: key {"label":"a"} matches 2 loaded rows, not one',
+      'changes[1]: column "total" can\'t be edited',
+    ] });
   });
 });

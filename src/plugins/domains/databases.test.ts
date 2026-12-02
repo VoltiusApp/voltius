@@ -18,6 +18,11 @@ const RESULT: DbResult = {
   summary: { rows_affected: null, truncated: true, elapsed_ms: 4 },
 };
 
+const STAGED = {
+  table: { schema: "public", name: "orders" }, staged: { insert: 1, update: 0, delete: 0 }, pending: 1,
+  statements: ['INSERT INTO "public"."orders" ("id") VALUES ($1)'],
+};
+
 function makePorts(over: Partial<DatabasePorts> = {}) {
   const ports: DatabasePorts = {
     sessions: () => [
@@ -32,6 +37,7 @@ function makePorts(over: Partial<DatabasePorts> = {}) {
     subscribe: () => () => {},
     cancel: vi.fn(async () => true),
     draft: vi.fn(async () => true),
+    stage: vi.fn(async () => STAGED),
     focus: vi.fn(),
     ...over,
   };
@@ -148,6 +154,18 @@ describe("databases domain", () => {
     expect(ports.draft).toHaveBeenCalledWith("db2", "sqlite", "SELECT 1", "replace");
     await expect(api.draft("t1", "SELECT 1")).rejects.toThrow(/no open database tab/);
     expect(ports.draft).toHaveBeenCalledTimes(1);
+  });
+
+  it("stages changes with the connection's read-only flag, then brings the tab forward", async () => {
+    const { ports, api } = makePorts();
+    const changes = [{ kind: "insert" as const, values: { id: 1 } }];
+    expect(await api.stageChanges("db1", changes)).toEqual(STAGED);
+    expect(ports.stage).toHaveBeenCalledWith("db1", changes, false);
+    expect(ports.focus).toHaveBeenCalledWith("db1");
+    await expect(api.stageChanges("db2", changes)).rejects.toThrow(/connecting, not connected/);
+    vi.mocked(ports.stage).mockRejectedValueOnce(new Error("Editing is off: this connection is read-only"));
+    await expect(api.stageChanges("db1", changes)).rejects.toThrow(/read-only/);
+    expect(ports.focus).toHaveBeenCalledTimes(1);
   });
 
   it("cancels only on a database tab", async () => {
