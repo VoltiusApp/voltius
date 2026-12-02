@@ -124,6 +124,11 @@
         "undo": "Zpět",
         "undoTip": "Vrátit poslední změnu ({{keys}})",
         "discard": "Zahodit",
+        "discardTitle_one": "Zahodit {{n}} připravenou změnu?",
+        "discardTitle_few": "Zahodit {{n}} připravené změny?",
+        "discardTitle_many": "Zahodit {{n}} připravené změny?",
+        "discardTitle_other": "Zahodit {{n}} připravených změn?",
+        "discardMessage": "Spuštění dotazu nebo otevření tabulky nahradí tyto výsledky a nepoužité změny se ztratí.",
         "review": "Zkontrolovat",
         "reviewTitle_one": "Zkontrolovat {{n}} změnu",
         "reviewTitle_few": "Zkontrolovat {{n}} změny",
@@ -140,7 +145,10 @@
         "blocked": {
           "readOnly": "Úpravy jsou vypnuté: toto připojení je jen pro čtení",
           "noTable": "Úpravy vyžadují výsledek z jediné tabulky, například SELECT … FROM jedna_tabulka",
-          "noKey": "Úpravy vyžadují ve výsledku primární klíč tabulky"
+          "noKey": "Úpravy vyžadují ve výsledku primární klíč tabulky",
+          "noSchema": "Úpravy potřebují znát schéma tabulky: uveďte ho, například schema.tabulka",
+          "keyType": "Úpravy jsou vypnuté: sloupec primárního klíče má typ, který nelze přesně porovnat",
+          "duplicateColumns": "Úpravy jsou vypnuté: výsledek obsahuje některý sloupec tabulky víckrát"
         },
         "deletedRow": "Pro úpravu tento řádek obnovte",
         "readOnlyColumn": "Tento sloupec zde nelze upravit",

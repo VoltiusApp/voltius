@@ -48,7 +48,9 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
     [result?.rows, indices, edits, columns],
   );
   const plan = isPlan(planned) ? planned : null;
-  const blocked = isPlan(planned) ? null : t(`database.workspace.edit.blocked.${planned}`);
+  const blocked = session.applying
+    ? t("database.workspace.edit.applying")
+    : isPlan(planned) ? null : t(`database.workspace.edit.blocked.${planned}`);
   const cells = useMemo<CellEditing>(() => ({
     columnEditable: plan?.columns.map((c) => c !== null) ?? [],
     nullable: plan?.columns.map((c) => !!c?.nullable) ?? [],
@@ -95,6 +97,25 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
       />
     ),
   };
+}
+
+export function DiscardStagedPrompt({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
+  const { t } = useTranslation();
+  const confirmDiscard = useDatabaseStore((s) => s.confirmDiscard);
+  const cancelDiscard = useDatabaseStore((s) => s.cancelDiscard);
+  const count = session.discardPrompt;
+  if (count === null) return null;
+  return (
+    <ConfirmModal
+      tone="warning"
+      icon="lucide:undo-2"
+      title={t("database.workspace.edit.discardTitle", { count, n: formatNumber(count) })}
+      message={t("database.workspace.edit.discardMessage")}
+      confirmLabel={t("database.workspace.edit.discard")}
+      onConfirm={() => void confirmDiscard(sessionId)}
+      onCancel={() => cancelDiscard(sessionId)}
+    />
+  );
 }
 
 /** The statements Apply would run, built by the backend from the staged changes. */

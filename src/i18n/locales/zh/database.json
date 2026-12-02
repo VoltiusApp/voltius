@@ -109,6 +109,8 @@
         "undo": "撤销",
         "undoTip": "撤销上一次更改（{{keys}}）",
         "discard": "放弃",
+        "discardTitle_other": "放弃 {{n}} 项待应用的更改？",
+        "discardMessage": "运行查询或打开表会替换这些结果，未应用的更改将会丢失。",
         "review": "检查",
         "reviewTitle_other": "检查 {{n}} 项更改",
         "reviewLoading": "正在生成 SQL…",
@@ -119,7 +121,10 @@
         "blocked": {
           "readOnly": "无法编辑：此连接为只读",
           "noTable": "编辑需要来自单个表的结果，例如 SELECT … FROM 某个表",
-          "noKey": "编辑需要结果中包含该表的主键"
+          "noKey": "编辑需要结果中包含该表的主键",
+          "noSchema": "编辑需要知道表所在的架构：请写明，例如 架构.表",
+          "keyType": "无法编辑：主键列的类型无法精确比较",
+          "duplicateColumns": "无法编辑：结果中同一个表列出现了多次"
         },
         "deletedRow": "恢复此行后才能编辑",
         "readOnlyColumn": "此列无法在此编辑",

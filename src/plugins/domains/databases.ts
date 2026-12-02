@@ -10,9 +10,6 @@ export const DATABASE_QUERY_DEFAULT_ROWS = 100;
 export const DATABASE_EXPORT_MAX_ROWS = 10_000;
 export const DATABASE_CONNECT_WAIT_MS = 120_000;
 
-/** Qualifies every table outside the engine's default schema, whatever the database holds. */
-const QUALIFY_NON_DEFAULT = Number.POSITIVE_INFINITY;
-
 export interface DatabasePorts {
   sessions(): TerminalSession[];
   subscribe(listener: () => void): () => void;
@@ -128,13 +125,13 @@ export function createDatabasesAPI(ports: DatabasePorts) {
       if ("table" in source) {
         ref = { schema: source.table.schema, table: source.table.name };
         limit = clampRows(source.table.limit ?? limit, DATABASE_EXPORT_MAX_ROWS);
-        sql = tableSelectSql(engine, ref, QUALIFY_NON_DEFAULT, limit + 1);
+        sql = tableSelectSql(engine, ref, limit + 1);
       } else {
         sql = source.sql;
       }
       const { columns, rows, truncated } = await readOnly(sessionId, sql, limit);
       if (columns.length === 0) throw new Error("the statement returned no result set to export");
-      const table = insertTarget(engine, ref, QUALIFY_NON_DEFAULT);
+      const table = insertTarget(engine, ref);
       const content = formatResults(format, { engine, table, columns, rows });
       return { format, rows: rows.length, truncated, binaryPreviews: hasBytePreviews(rows), content };
     },

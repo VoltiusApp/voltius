@@ -119,6 +119,10 @@
         "undo": "Annuler",
         "undoTip": "Annuler la dernière modification ({{keys}})",
         "discard": "Abandonner",
+        "discardTitle_one": "Abandonner {{n}} modification en attente ?",
+        "discardTitle_many": "Abandonner {{n}} modifications en attente ?",
+        "discardTitle_other": "Abandonner {{n}} modifications en attente ?",
+        "discardMessage": "Exécuter une requête ou ouvrir une table remplace ces résultats, et les modifications non appliquées sont perdues.",
         "review": "Vérifier",
         "reviewTitle_one": "Vérifier {{n}} modification",
         "reviewTitle_many": "Vérifier {{n}} modifications",
@@ -133,7 +137,10 @@
         "blocked": {
           "readOnly": "Modification impossible : cette connexion est en lecture seule",
           "noTable": "La modification nécessite un résultat issu d'une seule table, comme SELECT … FROM une_table",
-          "noKey": "La modification nécessite la clé primaire de la table dans le résultat"
+          "noKey": "La modification nécessite la clé primaire de la table dans le résultat",
+          "noSchema": "La modification nécessite de connaître le schéma de la table : précisez-le, comme schema.table",
+          "keyType": "Modification impossible : une colonne de la clé primaire a un type qui ne peut pas être comparé exactement",
+          "duplicateColumns": "Modification impossible : le résultat affiche une colonne de la table plusieurs fois"
         },
         "deletedRow": "Restaurez cette ligne pour la modifier",
         "readOnlyColumn": "Cette colonne ne peut pas être modifiée ici",

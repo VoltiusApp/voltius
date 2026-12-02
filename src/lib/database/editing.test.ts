@@ -14,18 +14,28 @@ const run = (...actions: EditAction[]): StagedEdits => actions.reduce(reduceEdit
 const set = (row: number, col: number, value: string | null): EditAction =>
   ({ type: "set", row: resultRowKey(row), cells: { [col]: value }, original: rows[row] });
 
-const node = (name: string, type_name = "text", primary_key = false): DbColumnNode =>
-  ({ name, type_name, nullable: !primary_key, primary_key });
+const node = (name: string, type_name = "text", primary_key = false, extra: Partial<DbColumnNode> = {}): DbColumnNode =>
+  ({ name, type_name, nullable: !primary_key, primary_key, generated: false, comparable: true, ...extra });
 const col = (name: string, type_name = "text"): DbColumn => ({ name, type_name });
 const users = [node("id", "integer", true), node("name"), node("note"), node("avatar", "bytea")];
+const counters = [node("id", "integer", true, { generated: true }), node("total", "integer", false, { generated: true }), node("label")];
+const floats = [node("x", "double precision", true, { comparable: false }), node("name")];
 const tree: DbSchemaTree = {
   schemas: [
-    { name: "public", tables: [{ name: "users", kind: "table", columns: users }, { name: "v", kind: "view", columns: users }] },
+    {
+      name: "public",
+      tables: [
+        { name: "users", kind: "table", columns: users },
+        { name: "v", kind: "view", columns: users },
+        { name: "counters", kind: "table", columns: counters },
+        { name: "points", kind: "table", columns: floats },
+      ],
+    },
     { name: "audit", tables: [{ name: "users", kind: "table", columns: users }] },
   ],
 };
 const columns = [col("id", "int4"), col("name"), col("note")];
-const source = (table: string, schema: string | null = null) => ({ schema, table });
+const source = (table: string, schema: string | null = "public") => ({ schema, table });
 
 describe("reduceEdits", () => {
   it("stages a cell and drops it again when set back to the loaded value", () => {
@@ -93,12 +103,22 @@ describe("editPlan", () => {
     expect(plan.columns.map((c) => c?.name ?? null)).toEqual(["id", null]);
   });
 
+  it("keeps generated columns read-only, an identity key included", () => {
+    const plan = editPlan("postgres", tree, source("counters"), [col("id", "int4"), col("total", "int4"), col("label")], false);
+    if (!isPlan(plan)) throw new Error(plan);
+    expect(plan.key).toEqual([0]);
+    expect(plan.columns.map((c) => c?.name ?? null)).toEqual([null, null, "label"]);
+  });
+
   it("explains why a result can't be edited", () => {
     expect(editPlan("postgres", tree, source("users"), columns, true)).toBe("readOnly");
     expect(editPlan("postgres", tree, null, columns, false)).toBe("noTable");
     expect(editPlan("postgres", tree, source("v"), columns, false)).toBe("noTable");
-    expect(editPlan("mysql", tree, source("users"), columns, false)).toBe("noTable");
+    expect(editPlan("postgres", tree, source("users", "nowhere"), columns, false)).toBe("noTable");
+    expect(editPlan("postgres", tree, source("users", null), columns, false)).toBe("noSchema");
     expect(editPlan("postgres", tree, source("users"), [col("name")], false)).toBe("noKey");
+    expect(editPlan("postgres", tree, source("users"), [...columns, col("NAME")], false)).toBe("duplicateColumns");
+    expect(editPlan("postgres", tree, source("points"), [col("x", "float8"), col("name")], false)).toBe("keyType");
   });
 });
 
@@ -114,10 +134,29 @@ describe("toChanges", () => {
       { type: "toggleDelete", rows: ["r0"] },
     ).current;
     expect(toChanges(plan, rows, s)).toEqual([
-      { kind: "delete", key: { id: "1" }, values: {}, original: {} },
-      { kind: "update", key: { id: "2" }, values: { name: "Bo", note: null }, original: { name: "Bob", note: "x" } },
+      {
+        kind: "delete",
+        key: { id: "1" },
+        kinds: { id: "int", name: "text" },
+        values: {},
+        original: { id: "1", name: "Ann", note: null },
+      },
+      {
+        kind: "update",
+        key: { id: "2" },
+        kinds: { id: "int", name: "text", note: "text" },
+        values: { name: "Bo", note: null },
+        original: { name: "Bob", note: "x" },
+      },
       { kind: "insert", key: {}, values: { id: "3", note: null }, original: {} },
     ]);
+  });
+
+  it("keys a row by a key column it can't write", () => {
+    const counted = editPlan("postgres", tree, source("counters"), [col("id", "int4"), col("label")], false) as EditPlan;
+    const s = run({ type: "toggleDelete", rows: ["r0"] }).current;
+    const [deleted] = toChanges(counted, [[int(7), text("seven")]], s);
+    expect(deleted).toMatchObject({ key: { id: "7" }, original: { id: "7", label: "seven" } });
   });
 
   it("skips the edits of a row staged for deletion", () => {

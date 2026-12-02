@@ -41,7 +41,7 @@ import { SchemaLoadState } from "../shared/SchemaLoadState";
 import { tableGroups, tableIcon } from "../shared/SchemaTreeRow";
 import { useResultsView } from "../shared/useResultsView";
 import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices, type ExportChoice } from "../shared/ExportControls";
-import { ChangesPreview, HintPill, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
+import { ChangesPreview, DiscardStagedPrompt, HintPill, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
 
 type View = "tables" | "query" | "results";
 
@@ -100,6 +100,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
             {view === "tables" && <TablesView sessionId={sessionId} session={session} connected={connected} onOpened={() => setView("results")} />}
             {view === "query" && <QueryView sessionId={sessionId} session={session} viewRef={viewRef} connected={connected} />}
             {view === "results" && <ResultsView sessionId={sessionId} session={session} connection={connection} />}
+            <DiscardStagedPrompt sessionId={sessionId} session={session} />
           </>
         )}
       </div>
@@ -441,7 +442,7 @@ function StagedBar({ sessionId, session, editing }: { sessionId: string; session
       <span className="mr-auto text-sm font-semibold tabular-nums whitespace-nowrap text-(--t-status-warning)" role="status">
         {editing.countLabel}
       </span>
-      <StagedIconButton icon="lucide:undo-2" label={t("database.workspace.edit.undo")} disabled={!canUndo} onClick={() => dispatch({ type: "undo" })} />
+      <StagedIconButton icon="lucide:undo-2" label={t("database.workspace.edit.undo")} disabled={!canUndo || session.applying} onClick={() => dispatch({ type: "undo" })} />
       <StagedIconButton icon="lucide:x" label={t("database.workspace.edit.discard")} disabled={!idle} onClick={() => dispatch({ type: "discard" })} />
       <button type="button" disabled={!idle} className={STAGED_BUTTON} onClick={() => setReviewing(true)}>
         {t("database.workspace.edit.review")}

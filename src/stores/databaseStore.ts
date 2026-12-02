@@ -9,7 +9,7 @@ import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type Result
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { editInEditor } from "@/lib/database/sqlEditors";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
-import { NO_EDITS, reduceEdits, toChanges, type EditAction, type EditPlan, type StagedEdits } from "@/lib/database/editing";
+import { NO_EDITS, changeCount, reduceEdits, toChanges, type EditAction, type EditPlan, type StagedEdits } from "@/lib/database/editing";
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { useSessionStore } from "@/stores/sessionStore";
 import i18n from "@/i18n";
@@ -49,6 +49,8 @@ export interface DbSessionState {
   editSource: DbEditSource | null;
   edits: StagedEdits;
   applying: boolean;
+  /** Staged changes a run waits to discard, until the user confirms or cancels. */
+  discardPrompt: number | null;
 }
 
 export type RunOwner = "user" | "agent";
@@ -83,6 +85,8 @@ interface DatabaseStore {
   previewChanges: (sessionId: string, plan: EditPlan) => Promise<string[]>;
   /** Resolves true once applied and the result re-run; a failure lands in `runError`, edits kept. */
   applyChanges: (sessionId: string, plan: EditPlan) => Promise<boolean>;
+  confirmDiscard: (sessionId: string) => Promise<void>;
+  cancelDiscard: (sessionId: string) => void;
 }
 
 const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
@@ -97,10 +101,9 @@ const failed = (sessionId: string, e: unknown, cancelled = false): Error => {
 
 export const isRunning = (s: DbSessionState) => s.runStartedAt !== null;
 
-/** A query or a table export holds the connection. */
-export const isBusy = (s: DbSessionState) => isRunning(s) || s.tableExport !== null;
+/** A query, a table export or an apply holds the connection. */
+export const isBusy = (s: DbSessionState) => isRunning(s) || s.tableExport !== null || s.applying;
 
-const schemaCount = (s: DbSessionState) => s.schema?.schemas.length ?? 1;
 
 const connectionStatus = (sessions: TerminalSession[], sessionId: string): DbConnectionStatus =>
   sessions.find((x) => x.id === sessionId)?.status ?? "disconnected";
@@ -126,9 +129,11 @@ const freshSession = (engine: DatabaseEngine): DbSessionState => ({
   editSource: null,
   edits: NO_EDITS,
   applying: false,
+  discardPrompt: null,
 });
 
 const runs = new Map<string, symbol>();
+const awaitingDiscard = new Map<string, () => Promise<void>>();
 const tableExports = new Map<string, symbol>();
 
 const stopping = (tokens: Map<string, symbol>) => async (sessionId: string) => {
@@ -183,9 +188,25 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     }
   };
 
+  /** Holds `retry` behind the discard prompt when changes are staged; true when it did. */
+  const asksFirst = (sessionId: string, retry: () => Promise<void>) => {
+    const count = changeCount(session(sessionId)?.edits.current ?? NO_EDITS.current);
+    if (count === 0) return false;
+    awaitingDiscard.set(sessionId, retry);
+    patch(sessionId, { discardPrompt: count });
+    return true;
+  };
+
+  const settleDiscard = (sessionId: string, change: Partial<DbSessionState>) => {
+    const retry = awaitingDiscard.get(sessionId);
+    awaitingDiscard.delete(sessionId);
+    patch(sessionId, { ...change, discardPrompt: null });
+    return retry;
+  };
+
   const runStatements = async (sessionId: string, statements: string[]) => {
     const start = runnable(sessionId);
-    if (!start || statements.length === 0) return;
+    if (!start || statements.length === 0 || asksFirst(sessionId, () => runStatements(sessionId, statements))) return;
     const fresh = {
       runError: null, result: null, resultsFilter: "", resultTable: null,
       resultSql: null, editSource: null, edits: NO_EDITS,
@@ -197,7 +218,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       }
       const done = session(sessionId);
       if (done?.result?.columns && done.resultSql && live()) {
-        const editSource = await dbEditSource(done.engine, done.resultSql).catch(() => null);
+        const editSource = done.resultTable ?? await dbEditSource(sessionId, done.resultSql).catch(() => null);
         if (live()) patch(sessionId, { editSource });
       }
     }).catch((runError: Error) => patch(sessionId, { runError }));
@@ -223,6 +244,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     close: async (sessionId) => {
       runs.delete(sessionId);
+      awaitingDiscard.delete(sessionId);
       tableExports.delete(sessionId);
       set((s) => {
         const { [sessionId]: _, ...rest } = s.sessions;
@@ -264,8 +286,8 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     openTable: async (sessionId, ref) => {
       const s = runnable(sessionId);
-      if (!s) return;
-      const sql = tableSelectSql(s.engine, ref, schemaCount(s), s.rowLimit);
+      if (!s || asksFirst(sessionId, () => get().openTable(sessionId, ref))) return;
+      const sql = tableSelectSql(s.engine, ref, s.rowLimit);
       patch(sessionId, { text: sql });
       const running = get().run(sessionId, sql);
       patch(sessionId, { resultTable: ref });
@@ -308,7 +330,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const columns = s?.result?.columns;
       if (!s?.result || !columns) return;
       const { engine, resultTable } = s;
-      const table = insertTarget(engine, resultTable, schemaCount(s));
+      const table = insertTarget(engine, resultTable);
       const content = formatResults(format, { engine, table, columns, rows: s.result.rows });
       await exportTextFile(exportFileName(resultTable?.table ?? RESULTS_TABLE, format), content);
     },
@@ -316,7 +338,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     exportTable: async (sessionId, ref, format) => {
       const s = runnable(sessionId);
       if (!s) return;
-      const target = { ...ref, qualify: qualifiesTable(s.engine, ref, schemaCount(s)) };
+      const target = { ...ref, qualify: qualifiesTable(s.engine) };
       await saveFileVia(exportFileName(ref.table, format), async (path) => {
         if (!runnable(sessionId)) return false;
         const token = Symbol(sessionId);
@@ -344,7 +366,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     stage: (sessionId, action) => {
       const s = session(sessionId);
-      if (s) patch(sessionId, { edits: reduceEdits(s.edits, action) });
+      if (s && !s.applying) patch(sessionId, { edits: reduceEdits(s.edits, action) });
     },
 
     previewChanges: async (sessionId, plan) => {
@@ -367,6 +389,14 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       patch(sessionId, { applying: false, edits: NO_EDITS });
       if (s.resultSql) await get().run(sessionId, s.resultSql);
       return true;
+    },
+
+    confirmDiscard: async (sessionId) => {
+      await settleDiscard(sessionId, { edits: NO_EDITS })?.();
+    },
+
+    cancelDiscard: (sessionId) => {
+      settleDiscard(sessionId, {});
     },
   };
 });

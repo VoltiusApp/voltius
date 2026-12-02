@@ -119,6 +119,10 @@
         "undo": "Desfazer",
         "undoTip": "Desfazer a última alteração ({{keys}})",
         "discard": "Descartar",
+        "discardTitle_one": "Descartar {{n}} alteração pendente?",
+        "discardTitle_many": "Descartar {{n}} alterações pendentes?",
+        "discardTitle_other": "Descartar {{n}} alterações pendentes?",
+        "discardMessage": "Executar uma consulta ou abrir uma tabela substitui estes resultados, e as alterações não aplicadas são perdidas.",
         "review": "Revisar",
         "reviewTitle_one": "Revisar {{n}} alteração",
         "reviewTitle_many": "Revisar {{n}} alterações",
@@ -133,7 +137,10 @@
         "blocked": {
           "readOnly": "A edição está desativada: esta conexão é somente leitura",
           "noTable": "A edição requer um resultado de uma única tabela, como SELECT … FROM uma_tabela",
-          "noKey": "A edição requer a chave primária da tabela no resultado"
+          "noKey": "A edição requer a chave primária da tabela no resultado",
+          "noSchema": "A edição precisa saber o esquema da tabela: indique-o, como esquema.tabela",
+          "keyType": "A edição está desativada: uma coluna da chave primária tem um tipo que não pode ser comparado com exatidão",
+          "duplicateColumns": "A edição está desativada: o resultado mostra uma coluna da tabela mais de uma vez"
         },
         "deletedRow": "Restaure esta linha para editá-la",
         "readOnlyColumn": "Esta coluna não pode ser editada aqui",

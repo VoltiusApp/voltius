@@ -114,6 +114,9 @@
         "undo": "Undo",
         "undoTip": "Undo the last change ({{keys}})",
         "discard": "Discard",
+        "discardTitle_one": "Discard {{n}} staged change?",
+        "discardTitle_other": "Discard {{n}} staged changes?",
+        "discardMessage": "Running a query or opening a table replaces these results, and changes you haven't applied are lost.",
         "review": "Review",
         "reviewTitle_one": "Review {{n}} change",
         "reviewTitle_other": "Review {{n}} changes",
@@ -126,7 +129,10 @@
         "blocked": {
           "readOnly": "Editing is off: this connection is read-only",
           "noTable": "Editing needs a result from a single table, like SELECT … FROM one table",
-          "noKey": "Editing needs the table's primary key in the result"
+          "noKey": "Editing needs the table's primary key in the result",
+          "noSchema": "Editing needs to know the table's schema: name it, like schema.table",
+          "keyType": "Editing is off: a primary key column has a type that can't be matched exactly",
+          "duplicateColumns": "Editing is off: the result shows a table column more than once"
         },
         "deletedRow": "Restore this row to edit it",
         "readOnlyColumn": "This column can't be edited here",

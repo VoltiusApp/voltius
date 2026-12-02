@@ -99,8 +99,8 @@ describe("databases domain", () => {
   it("writes the source table into SQL exports and a placeholder for a statement", async () => {
     const { ports, api } = makePorts();
     const table = await api.export("db1", { table: { schema: "public", name: "orders" } }, "sql");
-    expect(table.content).toBe('INSERT INTO "orders" ("id", "raw") VALUES (1, \'\\xbeef\'::bytea);\nINSERT INTO "orders" ("id", "raw") VALUES (NULL, NULL);\n');
-    expect(vi.mocked(ports.run).mock.calls[0].slice(2, 4)).toEqual(['SELECT * FROM "orders" LIMIT 10001;', 10_000]);
+    expect(table.content).toBe('INSERT INTO "public"."orders" ("id", "raw") VALUES (1, \'\\xbeef\'::bytea);\nINSERT INTO "public"."orders" ("id", "raw") VALUES (NULL, NULL);\n');
+    expect(vi.mocked(ports.run).mock.calls[0].slice(2, 4)).toEqual(['SELECT * FROM "public"."orders" LIMIT 10001;', 10_000]);
     const statement = await api.export("db1", { sql: "SELECT id, raw FROM orders" }, "ndjson");
     expect(statement.content).toBe('{"id":1,"raw":"0xbeef"}\n{"id":null,"raw":null}\n');
     expect(vi.mocked(ports.run).mock.calls[1].slice(2, 4)).toEqual(["SELECT id, raw FROM orders", 10_000]);

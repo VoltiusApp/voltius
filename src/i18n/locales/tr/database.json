@@ -114,6 +114,9 @@
         "undo": "Geri al",
         "undoTip": "Son değişikliği geri al ({{keys}})",
         "discard": "Vazgeç",
+        "discardTitle_one": "Bekleyen {{n}} değişiklikten vazgeçilsin mi?",
+        "discardTitle_other": "Bekleyen {{n}} değişiklikten vazgeçilsin mi?",
+        "discardMessage": "Bir sorgu çalıştırmak veya bir tablo açmak bu sonuçların yerini alır ve uygulanmamış değişiklikler kaybolur.",
         "review": "İncele",
         "reviewTitle_one": "{{n}} değişikliği incele",
         "reviewTitle_other": "{{n}} değişikliği incele",
@@ -126,7 +129,10 @@
         "blocked": {
           "readOnly": "Düzenleme kapalı: bu bağlantı salt okunur",
           "noTable": "Düzenleme için tek bir tablodan gelen bir sonuç gerekir, örneğin SELECT … FROM tek_tablo",
-          "noKey": "Düzenleme için tablonun birincil anahtarı sonuçta yer almalıdır"
+          "noKey": "Düzenleme için tablonun birincil anahtarı sonuçta yer almalıdır",
+          "noSchema": "Düzenleme için tablonun şemasının bilinmesi gerekir: şema.tablo gibi belirtin",
+          "keyType": "Düzenleme kapalı: bir birincil anahtar sütununun türü tam olarak karşılaştırılamıyor",
+          "duplicateColumns": "Düzenleme kapalı: sonuç bir tablo sütununu birden fazla kez gösteriyor"
         },
         "deletedRow": "Düzenlemek için bu satırı geri yükleyin",
         "readOnlyColumn": "Bu sütun burada düzenlenemez",

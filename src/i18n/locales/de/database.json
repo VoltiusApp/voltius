@@ -114,6 +114,9 @@
         "undo": "Rückgängig",
         "undoTip": "Letzte Änderung rückgängig machen ({{keys}})",
         "discard": "Verwerfen",
+        "discardTitle_one": "{{n}} vorgemerkte Änderung verwerfen?",
+        "discardTitle_other": "{{n}} vorgemerkte Änderungen verwerfen?",
+        "discardMessage": "Eine Abfrage oder eine geöffnete Tabelle ersetzt diese Ergebnisse, und nicht angewendete Änderungen gehen verloren.",
         "review": "Prüfen",
         "reviewTitle_one": "{{n}} Änderung prüfen",
         "reviewTitle_other": "{{n}} Änderungen prüfen",
@@ -126,7 +129,10 @@
         "blocked": {
           "readOnly": "Bearbeiten ist aus: Diese Verbindung ist schreibgeschützt",
           "noTable": "Zum Bearbeiten braucht es ein Ergebnis aus einer einzigen Tabelle, etwa SELECT … FROM eine_tabelle",
-          "noKey": "Zum Bearbeiten muss der Primärschlüssel der Tabelle im Ergebnis enthalten sein"
+          "noKey": "Zum Bearbeiten muss der Primärschlüssel der Tabelle im Ergebnis enthalten sein",
+          "noSchema": "Zum Bearbeiten muss das Schema der Tabelle bekannt sein: Gib es an, etwa schema.tabelle",
+          "keyType": "Bearbeiten ist aus: Eine Primärschlüsselspalte hat einen Typ, der sich nicht exakt vergleichen lässt",
+          "duplicateColumns": "Bearbeiten ist aus: Das Ergebnis zeigt eine Tabellenspalte mehrmals"
         },
         "deletedRow": "Stelle diese Zeile wieder her, um sie zu bearbeiten",
         "readOnlyColumn": "Diese Spalte kann hier nicht bearbeitet werden",

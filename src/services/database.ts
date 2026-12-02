@@ -23,7 +23,16 @@ export type DbEvent =
   | { kind: "rows"; rows: DbValue[][] }
   | { kind: "done"; summary: DbExecSummary };
 
-export interface DbColumnNode { name: string; type_name: string; nullable: boolean; primary_key: boolean }
+export interface DbColumnNode {
+  name: string;
+  type_name: string;
+  nullable: boolean;
+  primary_key: boolean;
+  /** Computed, identity or row-version: the database writes it. */
+  generated: boolean;
+  /** A conflict check can match its value as text. */
+  comparable: boolean;
+}
 export interface DbTableNode { name: string; kind: "table" | "view"; columns: DbColumnNode[] }
 export interface DbSchemaNode { name: string; tables: DbTableNode[] }
 export interface DbSchemaTree { schemas: DbSchemaNode[] }
@@ -89,6 +98,7 @@ export function dbSplit(engine: DatabaseEngine, sql: string): Promise<[number, n
   return invoke("db_split", { engine, sql });
 }
 
+export type DbValueKind = "int" | "float" | "text";
 export interface DbEditSource { schema: string | null; table: string }
 export interface DbEditTarget { schema: string; table: string; primaryKey: string[] }
 /** Column name to its value as text, `null` for NULL. */
@@ -98,11 +108,13 @@ export interface DbRowChange {
   key: DbRowValues;
   values: DbRowValues;
   original: DbRowValues;
+  /** The loaded values' kinds, kept by an untyped SQLite column. */
+  kinds?: Record<string, DbValueKind>;
 }
 
-/** The single table a plain `SELECT` reads, or null when its rows can't be edited. */
-export function dbEditSource(engine: DatabaseEngine, sql: string): Promise<DbEditSource | null> {
-  return invoke("db_edit_source", { engine, sql });
+/** The single table a plain `SELECT` reads, its schema as the session resolves it (null when it can't), or null. */
+export function dbEditSource(sessionId: string, sql: string): Promise<DbEditSource | null> {
+  return invoke("db_edit_source", { sessionId, sql });
 }
 
 /** Runs every change in one transaction; resolves to the number applied. */

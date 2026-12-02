@@ -115,18 +115,20 @@ describe("databaseStore", () => {
   });
 
   it("writes a table preview into the editor and runs it", async () => {
-    scripted({ 'SELECT * FROM "orders" LIMIT 100;': selectOne(7) });
+    scripted({ 'SELECT * FROM "public"."orders" LIMIT 100;': selectOne(7) });
     store().setRowLimit(ID, 100);
     await store().openTable(ID, { schema: "public", table: "orders" });
-    expect(state().text).toBe('SELECT * FROM "orders" LIMIT 100;');
+    expect(state().text).toBe('SELECT * FROM "public"."orders" LIMIT 100;');
     expect(state().result?.rows).toEqual([[{ t: "int", v: 7 }]]);
+    expect(state().editSource).toEqual({ schema: "public", table: "orders" });
+    expect(db.dbEditSource).not.toHaveBeenCalled();
   });
 
   it("names a result's SQL export after the table it was opened from", async () => {
-    scripted({ 'SELECT * FROM "orders" LIMIT 1000;': selectOne(7), "SELECT 1": selectOne(1) });
+    scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(7), "SELECT 1": selectOne(1) });
     await store().openTable(ID, { schema: "public", table: "orders" });
     await store().exportResults(ID, "sql");
-    expect(files.exportTextFile).toHaveBeenLastCalledWith("orders.sql", 'INSERT INTO "orders" ("n") VALUES (7);\n');
+    expect(files.exportTextFile).toHaveBeenLastCalledWith("orders.sql", 'INSERT INTO "public"."orders" ("n") VALUES (7);\n');
     await store().run(ID, "SELECT 1");
     expect(state().resultTable).toBeNull();
     await store().exportResults(ID, "csv");
@@ -143,7 +145,7 @@ describe("databaseStore", () => {
     });
     const exporting = store().exportTable(ID, { schema: "public", table: "orders" }, "ndjson");
     await vi.waitFor(() => expect(state().tableExport).toEqual({ table: "orders", rows: 500 }));
-    expect(db.dbExportTable).toHaveBeenCalledWith(ID, { schema: "public", table: "orders", qualify: false }, "ndjson", "/tmp/out", expect.any(Function));
+    expect(db.dbExportTable).toHaveBeenCalledWith(ID, { schema: "public", table: "orders", qualify: true }, "ndjson", "/tmp/out", expect.any(Function));
     await store().run(ID, "SELECT 1");
     expect(db.dbExecute).not.toHaveBeenCalled();
     finish();
@@ -193,7 +195,7 @@ describe("databaseStore", () => {
   describe("staged edits", () => {
     const plan = {
       target: { schema: "public", table: "t", primaryKey: ["n"] },
-      columns: [{ name: "n", type_name: "int4", nullable: false, primary_key: true }],
+      columns: [{ name: "n", type_name: "int4", nullable: false, primary_key: true, generated: false, comparable: true }],
       key: [0],
     };
     const stageInsert = () => {
@@ -205,7 +207,7 @@ describe("databaseStore", () => {
     it("applies them, then re-runs the query that produced the result", async () => {
       scripted({ "SELECT n FROM t": selectOne(1) });
       await store().run(ID, "SELECT n FROM t");
-      expect(db.dbEditSource).toHaveBeenCalledWith("postgres", "SELECT n FROM t");
+      expect(db.dbEditSource).toHaveBeenCalledWith(ID, "SELECT n FROM t");
       stageInsert();
       expect(await store().applyChanges(ID, plan)).toBe(true);
       expect(db.dbApplyChanges).toHaveBeenCalledWith(ID, plan.target, [insert]);
@@ -224,12 +226,42 @@ describe("databaseStore", () => {
       expect(db.dbExecute).toHaveBeenCalledTimes(1);
     });
 
-    it("drops them when a new query runs", async () => {
-      scripted({ "SELECT n FROM t": selectOne(1) });
+    it("asks before a run or an opened table drops them", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1), 'SELECT * FROM "public"."t" LIMIT 1000;': selectOne(2) });
       await store().run(ID, "SELECT n FROM t");
       stageInsert();
       await store().run(ID, "SELECT n FROM t");
+      expect(state().discardPrompt).toBe(1);
+      expect(db.dbExecute).toHaveBeenCalledTimes(1);
+      store().cancelDiscard(ID);
+      expect(state().discardPrompt).toBeNull();
+      expect(state().edits.current.added).toHaveLength(1);
+
+      await store().openTable(ID, { schema: "public", table: "t" });
+      expect(state().discardPrompt).toBe(1);
+      await store().confirmDiscard(ID);
       expect(state().edits.current.added).toEqual([]);
+      expect(db.dbExecute.mock.calls.map((c) => c[1])).toEqual(["SELECT n FROM t", 'SELECT * FROM "public"."t" LIMIT 1000;']);
+      expect(state().resultTable).toEqual({ schema: "public", table: "t" });
+    });
+
+    it("locks staging while applying and clears what it applied", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1) });
+      await store().run(ID, "SELECT n FROM t");
+      stageInsert();
+      let finish = () => {};
+      db.dbApplyChanges.mockImplementationOnce(() => new Promise<number>((done) => { finish = () => done(1); }));
+      const applying = store().applyChanges(ID, plan);
+      store().stage(ID, { type: "add" });
+      store().stage(ID, { type: "discard" });
+      await store().run(ID, "SELECT n FROM t");
+      expect(state().edits.current.added).toHaveLength(1);
+      expect(db.dbExecute).toHaveBeenCalledTimes(1);
+      finish();
+      expect(await applying).toBe(true);
+      expect(state().edits.current.added).toEqual([]);
+      expect(state().discardPrompt).toBeNull();
+      expect(db.dbExecute).toHaveBeenCalledTimes(2);
     });
   });
 

@@ -22,7 +22,7 @@ import { SchemaExplorer } from "./SchemaExplorer";
 import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
 import { ResultsGrid, type GridEditor } from "./shared/ResultsGrid";
-import { ChangesPreview, useResultEditing, type ResultEditing } from "./shared/useResultEditing";
+import { ChangesPreview, DiscardStagedPrompt, useResultEditing, type ResultEditing } from "./shared/useResultEditing";
 import { ResultsSummary } from "./shared/ResultsSummary";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
@@ -117,6 +117,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
           <ResultsPane sessionId={sessionId} session={session} connection={connection} />
         </div>
       </div>
+      <DiscardStagedPrompt sessionId={sessionId} session={session} />
       <DatabaseStatusStrip connection={connection} status={status} running={isRunning(session)} visible={statusBarVisible} />
     </div>
   );
@@ -205,7 +206,8 @@ function EditControls({ editing, selection, applying, onReview }: {
   const { blocked, count, canUndo, dispatch, rows } = editing;
   const keys = [...selection];
   const restore = keys.length > 0 && keys.every((k) => rows.find((r) => r.key === k)?.state === "deleted");
-  const nothing = count === 0 ? t("database.workspace.edit.noChanges") : null;
+  const busy = applying ? t("database.workspace.edit.applying") : null;
+  const nothing = busy ?? (count === 0 ? t("database.workspace.edit.noChanges") : null);
   return (
     <div className="flex items-center gap-1.5">
       <EditButton compact icon="lucide:plus" label={t("database.workspace.edit.addRow")} block={blocked} onClick={() => dispatch({ type: "add" })} />
@@ -227,7 +229,7 @@ function EditControls({ editing, selection, applying, onReview }: {
             icon="lucide:undo-2"
             label={t("database.workspace.edit.undo")}
             title={t("database.workspace.edit.undoTip", { keys: `${primaryModifierLabel("z")}+Z` })}
-            block={canUndo ? null : nothing}
+            block={canUndo ? busy : nothing}
             onClick={() => dispatch({ type: "undo" })}
           />
           <EditButton icon="lucide:x" label={t("database.workspace.edit.discard")} block={nothing} onClick={() => dispatch({ type: "discard" })} />
@@ -236,7 +238,7 @@ function EditControls({ editing, selection, applying, onReview }: {
             variant="accent"
             icon="lucide:check"
             label={t(applying ? "database.workspace.edit.applying" : "database.workspace.edit.apply")}
-            block={nothing ?? (applying ? t("database.workspace.edit.applying") : null)}
+            block={nothing}
             onClick={editing.apply}
           />
         </>

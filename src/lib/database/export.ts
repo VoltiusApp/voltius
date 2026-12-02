@@ -25,8 +25,8 @@ export const exportFileName = (base: string, format: ResultExportFormat) => `${b
 export const RESULTS_TABLE = "results";
 
 /** The INSERT target: the source table when there is one, else a placeholder. */
-export const insertTarget = (engine: DatabaseEngine, ref: TableRef | null, schemaCount: number) =>
-  ref ? tableName(engine, ref, schemaCount) : quoteIdent(engine, RESULTS_TABLE);
+export const insertTarget = (engine: DatabaseEngine, ref: TableRef | null) =>
+  ref ? tableName(engine, ref) : quoteIdent(engine, RESULTS_TABLE);
 
 export interface ExportSource {
   engine: DatabaseEngine;
