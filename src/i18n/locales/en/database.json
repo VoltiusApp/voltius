@@ -114,6 +114,20 @@
       "tableCount_other": "{{n}} tables",
       "viewCount_one": "{{n}} view",
       "viewCount_other": "{{n}} views"
+    },
+    "export": {
+      "button": "Export",
+      "resultsTitle_one": "Export {{n}} loaded row",
+      "resultsTitle_other": "Export {{n}} loaded rows",
+      "truncated": "The query stopped at the row limit, so only the loaded rows are exported. Export the whole table to get every row.",
+      "bytePreview": "Binary values longer than 64 bytes are exported as a preview.",
+      "busy": "Wait for the running query or export to finish.",
+      "table": "Export table",
+      "tableAs": "Export as {{format}}",
+      "openTable": "Open table",
+      "tableActions": "Table actions",
+      "running_one": "Exporting {{table}}: {{n}} row",
+      "running_other": "Exporting {{table}}: {{n}} rows"
     }
   }
 }

@@ -1133,6 +1133,8 @@
           "pluginsManage": { "label": "Plugins verwalten", "description": "Plugins installieren, aktualisieren, entfernen, aktivieren und deaktivieren sowie Marktplatz-Quellen hinzufügen. Ein installiertes Plugin führt Code in Voltius mit den Berechtigungen aus, die es angibt." },
           "importExportRead": { "label": "Deine Daten exportieren", "description": "Verbindungen, Identitäten, SSH-Schlüssel, Snippets und Portweiterleitungsregeln exportieren. Pakete mit Passwörtern oder privaten Schlüsseln lassen sich nur verschlüsselt exportieren." },
           "importExportWrite": { "label": "Daten importieren", "description": "Verbindungen, Identitäten, SSH-Schlüssel, Snippets und Portweiterleitungsregeln in einen Tresor importieren. Vorhandene Einträge werden nie überschrieben." },
+          "databaseRead": { "label": "Deine offenen Datenbanken sehen", "description": "Die geöffneten Datenbank-Tabs auflisten und ihre Schemas lesen: Tabellen, Views und Spaltentypen. Liest nie Tabellendaten." },
+          "databaseQuery": { "label": "Deine Datenbanken abfragen", "description": "Schreibgeschütztes SQL auf den geöffneten Datenbank-Tabs ausführen und die zurückgegebenen Zeilen lesen. Anweisungen, die Daten ändern würden, werden abgelehnt." },
           "storage": { "label": "Plugin-Daten speichern", "description": "Eigene Einstellungen und Daten dieses Plugins auf deinem Gerät speichern." },
           "http": { "label": "Auf das Netzwerk zugreifen", "description": "Netzwerkanfragen an externe Dienste senden." },
           "cryptoDerive": { "label": "Verschlüsselungsschlüssel ableiten", "description": "Einen Verschlüsselungsschlüssel aus einer von dir angegebenen Passphrase ableiten. Gewährt keinen Zugriff auf deine gespeicherten Geheimnisse." },

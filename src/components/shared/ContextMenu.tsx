@@ -211,7 +211,7 @@ interface ContextMenuProps {
   onClose: () => void;
   direction?: "up" | "down";
   /** Names what the menu acts on when the trigger alone doesn't, e.g. a small avatar. */
-  header?: { title: string; subtitle?: string };
+  header?: { title: string; subtitle?: string; note?: string };
 }
 
 export function ContextMenu({ items, pos, onClose, direction = "down", header }: ContextMenuProps) {
@@ -258,6 +258,7 @@ export function ContextMenu({ items, pos, onClose, direction = "down", header }:
         <div data-menu-header="" className="flex flex-col min-w-0 px-3 pt-2 pb-2 mb-1 border-b border-(--t-border)">
           <span className="text-sm font-semibold truncate text-(--t-text-primary)">{header.title}</span>
           {header.subtitle && <span className="text-xs truncate text-(--t-text-dim)">{header.subtitle}</span>}
+          {header.note && <span className="mt-1 max-w-64 text-xs text-(--t-text-secondary)">{header.note}</span>}
         </div>
       )}
       <MenuItemList items={items} onClose={onClose} />

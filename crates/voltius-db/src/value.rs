@@ -1,6 +1,6 @@
 use crate::{Column, ResultSink};
 use chrono::NaiveDateTime;
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 use std::fmt::Write;
 
 const PREVIEW_BYTES: usize = 64;
@@ -14,7 +14,24 @@ pub enum Value {
     Int(i64),
     Float(f64),
     Text(String),
-    Bytes { len: usize, hex: String },
+    // A prefix of the value unless the run asked for whole values.
+    Bytes {
+        len: usize,
+        #[serde(rename = "hex", serialize_with = "hex_preview")]
+        data: Vec<u8>,
+    },
+}
+
+pub(crate) fn hex(data: &[u8]) -> String {
+    let mut out = String::with_capacity(data.len() * 2);
+    for b in data {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
+fn hex_preview<S: Serializer>(data: &[u8], s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(&hex(&data[..data.len().min(PREVIEW_BYTES)]))
 }
 
 impl Value {
@@ -27,13 +44,16 @@ impl Value {
     }
 
     pub fn bytes(data: &[u8]) -> Self {
-        let mut hex = String::with_capacity(PREVIEW_BYTES * 2);
-        for b in data.iter().take(PREVIEW_BYTES) {
-            let _ = write!(hex, "{b:02x}");
-        }
         Value::Bytes {
             len: data.len(),
-            hex,
+            data: data.to_vec(),
+        }
+    }
+
+    pub(crate) fn clip(&mut self) {
+        if let Value::Bytes { data, .. } = self {
+            data.truncate(PREVIEW_BYTES);
+            data.shrink_to_fit();
         }
     }
 
@@ -44,7 +64,7 @@ impl Value {
             Value::Int(i) => i.to_string(),
             Value::Float(f) => f.to_string(),
             Value::Text(s) => s.clone(),
-            Value::Bytes { hex, .. } => hex.clone(),
+            Value::Bytes { data, .. } => hex(data),
         }
     }
 
@@ -64,7 +84,7 @@ impl Value {
             Value::Int(i) => i.into(),
             Value::Float(f) => f.into(),
             Value::Text(s) => s.into(),
-            Value::Bytes { hex, .. } => format!("\\x{hex}").into(),
+            Value::Bytes { data, .. } => format!("\\x{}", hex(&data)).into(),
         }
     }
 }
@@ -105,13 +125,16 @@ mod tests {
     }
 
     #[test]
-    fn bytes_keep_length_and_preview_only() {
-        let Value::Bytes { len, hex } = Value::bytes(&[0xab; 100]) else {
+    fn bytes_keep_length_and_serialize_a_preview() {
+        let mut value = Value::bytes(&[0xab; 100]);
+        let json = serde_json::to_value(&value).unwrap();
+        assert_eq!(json["v"]["len"], 100);
+        assert_eq!(json["v"]["hex"].as_str().unwrap().len(), PREVIEW_BYTES * 2);
+        value.clip();
+        let Value::Bytes { len, data } = value else {
             panic!("not bytes");
         };
-        assert_eq!(len, 100);
-        assert_eq!(hex.len(), PREVIEW_BYTES * 2);
-        assert!(hex.starts_with("abab"));
+        assert_eq!((len, data.len()), (100, PREVIEW_BYTES));
     }
 
     #[test]

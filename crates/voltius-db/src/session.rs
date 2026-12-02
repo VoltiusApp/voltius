@@ -132,15 +132,15 @@ fn session_closed() -> DbError {
     DbError::new(DbErrorKind::Closed, "session closed")
 }
 
-fn read_only_transaction(engine: Engine) -> Option<(&'static str, &'static str)> {
+fn read_only_transaction(engine: Engine) -> (&'static str, &'static str) {
     match engine {
-        Engine::Postgres => Some(("BEGIN TRANSACTION READ ONLY", "ROLLBACK")),
-        Engine::Mysql | Engine::Mariadb => Some(("START TRANSACTION READ ONLY", "ROLLBACK")),
-        Engine::Mssql => Some((
+        Engine::Postgres => ("BEGIN TRANSACTION READ ONLY", "ROLLBACK"),
+        Engine::Mysql | Engine::Mariadb => ("START TRANSACTION READ ONLY", "ROLLBACK"),
+        Engine::Mssql => (
             "SET XACT_ABORT ON; BEGIN TRANSACTION",
             "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION",
-        )),
-        Engine::Sqlite => None,
+        ),
+        Engine::Sqlite => ("PRAGMA query_only = ON", "PRAGMA query_only = OFF"),
     }
 }
 
@@ -200,7 +200,11 @@ impl<'a> Out<'a> {
             return false;
         }
         self.count += 1;
-        self.batch.push(row());
+        let mut row = row();
+        if !self.opts.whole_values {
+            row.iter_mut().for_each(Value::clip);
+        }
+        self.batch.push(row);
         if self.batch.len() >= self.opts.batch_rows.max(1) {
             self.flush();
         }
@@ -240,10 +244,7 @@ pub(crate) trait Driver: Send + 'static {
 
     async fn batch(&mut self, sql: &str) -> Result<(), DbError> {
         let mut ignored = Collected::default();
-        let opts = ExecOptions {
-            row_limit: 0,
-            batch_rows: 1,
-        };
+        let opts = ExecOptions::rows(0, 1);
         self.run(sql, &mut Out::new(&mut ignored, opts)).await
     }
 
@@ -311,19 +312,17 @@ impl<D: Driver> Session for Conn<D> {
         opts: &ExecOptions,
         sink: &mut dyn ResultSink,
     ) -> Result<ExecSummary, DbError> {
-        if self.read_only && !is_read_only_statement(self.engine, sql) {
+        let read_only = self.read_only || opts.read_only;
+        if read_only && !is_read_only_statement(self.engine, sql) {
             return Err(DbError::new(DbErrorKind::ReadOnly, "read-only session"));
         }
-        let transaction = read_only_transaction(self.engine).filter(|_| self.read_only);
+        let transaction = read_only.then(|| read_only_transaction(self.engine));
         self.run(sql, *opts, sink, transaction).await
     }
 
     async fn schema(&mut self) -> Result<SchemaTree, DbError> {
         let mut collected = Collected::default();
-        let opts = ExecOptions {
-            row_limit: usize::MAX,
-            batch_rows: 4096,
-        };
+        let opts = ExecOptions::rows(usize::MAX, 4096);
         let sql = schema_sql(self.engine);
         self.run(&sql, opts, &mut collected, None).await?;
         Ok(build_tree(collected))
@@ -444,10 +443,7 @@ mod tests {
     #[test]
     fn out_truncates_and_batches() {
         let mut sink = Collected::default();
-        let opts = ExecOptions {
-            row_limit: 3,
-            batch_rows: 2,
-        };
+        let opts = ExecOptions::rows(3, 2);
         let mut out = Out::new(&mut sink, opts);
         out.begin(Vec::new());
         let accepted = (0..5).filter(|i| out.push(|| vec![Value::Int(*i)])).count();
@@ -490,10 +486,7 @@ mod tests {
         async fn close(self) {}
     }
 
-    const EXEC: ExecOptions = ExecOptions {
-        row_limit: 1,
-        batch_rows: 1,
-    };
+    const EXEC: ExecOptions = ExecOptions::rows(1, 1);
 
     #[tokio::test]
     async fn read_only_runs_roll_back_after_a_failure() {

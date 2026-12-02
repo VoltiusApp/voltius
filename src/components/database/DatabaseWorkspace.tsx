@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
-import { ROW_LIMITS, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
+import { ROW_LIMITS, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
 import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
@@ -10,6 +10,7 @@ import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { DragHandle } from "@/components/shared/DragHandle";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
+import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { toTsv } from "@/lib/database/results";
@@ -22,6 +23,7 @@ import { ResultsGrid } from "./shared/ResultsGrid";
 import { ResultsSummary } from "./shared/ResultsSummary";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
+import { menuItems, resultsExportHeader, useResultsExportChoices } from "./shared/ExportControls";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
 const EDITOR_RATIO = { min: 0.15, max: 0.85, step: 0.05 };
@@ -83,7 +85,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
   return (
     <div className="absolute inset-0 flex flex-col bg-(--t-bg-base)">
       <div className="flex flex-1 min-h-0 gap-3 p-3">
-        <SchemaExplorer sessionId={sessionId} connection={connection} style={{ width: layout.explorerWidth }} />
+        <SchemaExplorer sessionId={sessionId} connection={connection} connected={connected} style={{ width: layout.explorerWidth }} />
         <GapHandle
           axis="x"
           label={t("database.workspace.resizeExplorer")}
@@ -125,7 +127,7 @@ function QueryToolbar({ sessionId, session, connected, viewRef }: {
   const cancel = useDatabaseStore((s) => s.cancel);
   const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
   const running = isRunning(session);
-  const idle = connected && !running;
+  const idle = connected && !isBusy(session);
   const mod = primaryModifierLabel("Enter");
   return (
     <div className="flex items-center gap-2 px-2 py-2 shrink-0 border-b border-b-(--t-border) bg-(--t-bg-card)">
@@ -184,6 +186,8 @@ function ResultsPane({ sessionId, session }: { sessionId: string; session: DbSes
   const searchRef = useRef<HTMLInputElement>(null);
   const filterHint = useShortcutHint("filter");
   const { copied, flash } = useCopiedFlash(1500);
+  const exportMenu = useContextMenu();
+  const exportChoices = useResultsExportChoices(sessionId);
   const { result, resultsFilter } = session;
   const { indices, kinds } = useResultsView(result, resultsFilter);
 
@@ -224,6 +228,22 @@ function ResultsPane({ sessionId, session }: { sessionId: string; session: DbSes
                 disabled={indices.length === 0}
                 onClick={copy}
               />
+              <ToolbarButton
+                icon="lucide:download"
+                iconSize={14}
+                label={t("database.export.button")}
+                aria-haspopup="menu"
+                className="h-7! px-2.5! text-xs!"
+                onClick={(e) => exportMenu.openAt(e.currentTarget.getBoundingClientRect())}
+              />
+              {exportMenu.pos && (
+                <ContextMenu
+                  pos={exportMenu.pos}
+                  onClose={exportMenu.close}
+                  header={resultsExportHeader(t, result)}
+                  items={menuItems(exportChoices)}
+                />
+              )}
             </>
           )}
         </div>

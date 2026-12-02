@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    connect, Collected, ConnectOptions, DbErrorKind, Engine, ExecOptions, Session, TableKind,
-    TlsMode, TlsOptions, Transport, Value,
+    connect, export_table, Collected, ConnectOptions, DbErrorKind, Engine, ExecOptions,
+    ExportFormat, Session, TableKind, TableRef, TlsMode, TlsOptions, Transport, Value,
 };
 
 struct Case {
@@ -91,10 +91,7 @@ const SQLITE: Case = Case {
     bypasses: &[],
 };
 
-const EXEC: ExecOptions = ExecOptions {
-    row_limit: 1000,
-    batch_rows: 100,
-};
+const EXEC: ExecOptions = ExecOptions::rows(1000, 100);
 
 fn base_options(engine: Engine) -> ConnectOptions {
     ConnectOptions {
@@ -160,10 +157,7 @@ async fn check_values(case: &Case, session: &mut dyn Session) {
 }
 
 async fn check_truncation(case: &Case, session: &mut dyn Session) {
-    let exec = ExecOptions {
-        row_limit: 3,
-        batch_rows: 2,
-    };
+    let exec = ExecOptions::rows(3, 2);
     let mut sink = Collected::default();
     let run = session.execute(case.ten_rows, &exec, &mut sink);
     let summary = run.await.unwrap();
@@ -209,20 +203,39 @@ async fn check_cancel(case: &Case, session: &mut dyn Session, stream: bool) {
     assert_eq!(after.is_ok(), !closes);
 }
 
-async fn check_bypasses(case: &Case, writer: &mut dyn Session, guarded: &mut dyn Session) {
-    collect(
-        writer,
-        "INSERT INTO voltius_live_t (id, name) VALUES (1, 'x')",
-        EXEC,
-    )
-    .await;
+async fn check_refusals(case: &Case, target: &mut dyn Session, exec: ExecOptions) {
+    let insert = "INSERT INTO voltius_live_t (id, name) VALUES (2, 'y')";
+    let mut sink = Collected::default();
+    let refused = target.execute(insert, &exec, &mut sink).await.unwrap_err();
+    assert_eq!(refused.kind, DbErrorKind::ReadOnly);
     for sql in case.bypasses {
-        let mut sink = Collected::default();
-        let outcome = guarded.execute(sql, &EXEC, &mut sink).await;
-        assert!(outcome.is_err(), "read-only connection ran {sql}");
+        let outcome = target.execute(sql, &exec, &mut sink).await;
+        assert!(outcome.is_err(), "read-only run went through: {sql}");
     }
-    let left = collect(writer, "SELECT id FROM voltius_live_t", EXEC).await;
+    let left = collect(target, "SELECT id FROM voltius_live_t", exec).await;
     assert_eq!(left.results[0].1.len(), 1, "a bypass changed the table");
+}
+
+async fn check_export(reader: &mut dyn Session) {
+    let table = TableRef {
+        schema: String::new(),
+        table: "voltius_live_t".into(),
+        qualify: false,
+    };
+    for (format, header) in [
+        (ExportFormat::Csv, 1),
+        (ExportFormat::Ndjson, 0),
+        (ExportFormat::Sql, 0),
+    ] {
+        let mut out = Vec::new();
+        let mut reported = 0;
+        let written = export_table(reader, &table, format, &mut out, |n| reported = n)
+            .await
+            .unwrap();
+        assert_eq!((written, reported), (5, 5), "{format:?}");
+        let lines = String::from_utf8(out).unwrap().lines().count();
+        assert_eq!(lines, 5 + header, "{format:?}");
+    }
 }
 
 async fn suite(case: &Case) {
@@ -253,12 +266,18 @@ async fn suite(case: &Case) {
     let mut read_only = opts.clone();
     read_only.read_only = true;
     let mut guarded = open(&read_only, false).await;
-    let insert = "INSERT INTO voltius_live_t (id, name) VALUES (1, 'x')";
-    let mut sink = Collected::default();
-    let refused = guarded.execute(insert, &EXEC, &mut sink).await.unwrap_err();
-    assert_eq!(refused.kind, DbErrorKind::ReadOnly);
-    collect(guarded.as_mut(), "SELECT id FROM voltius_live_t", EXEC).await;
-    check_bypasses(case, session.as_mut(), guarded.as_mut()).await;
+    let first = "INSERT INTO voltius_live_t (id, name) VALUES (1, 'x')";
+    collect(session.as_mut(), first, EXEC).await;
+    check_refusals(case, guarded.as_mut(), EXEC).await;
+    let forced = ExecOptions {
+        read_only: true,
+        ..EXEC
+    };
+    check_refusals(case, session.as_mut(), forced).await;
+    let more =
+        "INSERT INTO voltius_live_t (id, name) VALUES (2, 'b'), (3, 'c'), (4, 'd'), (5, 'e')";
+    collect(session.as_mut(), more, EXEC).await;
+    check_export(guarded.as_mut()).await;
     guarded.close().await;
     collect(session.as_mut(), "DROP TABLE voltius_live_t", EXEC).await;
     session.close().await;

@@ -16,6 +16,9 @@ import type { MarketplacePlugin } from "@/stores/marketplaceStore";
 import type { ExportResult, ExportType, ImportResult } from "./domains/importexport";
 import type { SyncSummary } from "@/services/sshConfig/sync";
 export type { ExportResult, ExportType, ImportResult } from "./domains/importexport";
+import type { PluginDatabaseQueryResult, PluginDatabaseSession } from "./domains/databases";
+import type { DbSchemaTree } from "@/services/database";
+export type { PluginDatabaseQueryResult, PluginDatabaseSession } from "./domains/databases";
 
 export type { PluginAuditAction } from "@/services/auditContext";
 export type { ContainerEngine } from "@/types";
@@ -1437,6 +1440,14 @@ export interface PluginAPI {
       content: string; vaultId: string; passphrase?: string; dryRun: boolean;
     }): Promise<DomainResult<ImportResult>>;
     sshConfigSync(): Promise<DomainResult<SyncSummary>>;
+  };
+
+  // Open database tabs. list/schema require the gated "database:read"; query the gated
+  // "database:query", and always runs read-only, one statement at a time.
+  databases: {
+    list(): PluginDatabaseSession[];
+    schema(sessionId: string): Promise<DbSchemaTree>;
+    query(sessionId: string, sql: string, rowLimit?: number): Promise<PluginDatabaseQueryResult>;
   };
 
   // MCP tool contributions — GATED (mcp:contribute). Tools run with THIS

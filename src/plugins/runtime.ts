@@ -109,6 +109,8 @@ import { createObjectsAPI, type ObjectPorts } from "./domains/objects";
 import { createSnippetsAPI, type SnippetPorts } from "./domains/snippets";
 import { createPortForwardsAPI, type PortForwardPorts } from "./domains/portForwarding";
 import { createKnownHostsAPI, type KnownHostPorts } from "./domains/knownHosts";
+import { createDatabasesAPI, type DatabasePorts } from "./domains/databases";
+import { dbExecute, dbSchema, dbSplit } from "@/services/database";
 import { listKnownHosts, deleteKnownHost, trustKnownHost } from "@/services/knownHosts";
 import { createHistoryAPI, type HistoryPorts } from "./domains/history";
 import { useCommandHistoryStore } from "@/stores/commandHistoryStore";
@@ -616,6 +618,14 @@ const knownHostPorts: KnownHostPorts = {
   isTeamVault: isTeamVaultId,
 };
 
+const databasePorts: DatabasePorts = {
+  sessions: () => useSessionStore.getState().sessions,
+  connection: (id) => findAnyConnection(id),
+  schema: dbSchema,
+  split: dbSplit,
+  execute: dbExecute,
+};
+
 const historyPorts: HistoryPorts = {
   list: () => useCommandHistoryStore.getState().entries,
 };
@@ -963,6 +973,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
   const portForwardsApi = createPortForwardsAPI(portForwardPorts);
   const knownHostsApi = createKnownHostsAPI(knownHostPorts);
   const historyApi = createHistoryAPI(historyPorts);
+  const databasesApi = createDatabasesAPI(databasePorts);
 
   const api: PluginAPI = {
     pluginId: id,
@@ -2323,6 +2334,21 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requireGated("importexport:write");
         if (!whileActive("importExport.sshConfigSync")) return { ok: false, error: inactiveError(id) };
         return sshConfigSyncNow();
+      },
+    },
+
+    databases: {
+      list() {
+        requireGated("database:read");
+        return databasesApi.list();
+      },
+      schema(sessionId) {
+        requireGated("database:read");
+        return databasesApi.schema(sessionId);
+      },
+      query(sessionId, sql, rowLimit) {
+        requireGated("database:query");
+        return databasesApi.query(sessionId, sql, rowLimit);
       },
     },
 

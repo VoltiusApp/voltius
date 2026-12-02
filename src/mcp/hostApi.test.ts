@@ -10,9 +10,9 @@ import { useLayoutStore } from "@/stores/layoutStore";
 const isPermissionError = (err: unknown) => err instanceof Error && /requires permission/.test(err.message);
 
 describe("MCP host API surface", () => {
-  it("builds all 94 MCP tools over the real createHostPluginAPI", () => {
+  it("builds all 97 MCP tools over the real createHostPluginAPI", () => {
     const api = createHostPluginAPI("__mcp_hostapi_test__", PERMISSIONS);
-    expect(buildMcpTools(api, new Set()).map((t) => t.name).sort()).toHaveLength(94);
+    expect(buildMcpTools(api, new Set()).map((t) => t.name).sort()).toHaveLength(97);
   });
 
   // Each gated PluginAPI call the tools reach into must clear its permission
@@ -54,6 +54,9 @@ describe("MCP host API surface", () => {
       () => api.identities.delete("i1"),
       () => api.audit.record("c1", "agent.command_run"),
       () => api.audit.query({}),
+      () => api.databases.list(),
+      () => api.databases.schema("s1"),
+      () => api.databases.query("s1", "SELECT 1"),
     ];
 
     for (const call of calls) {

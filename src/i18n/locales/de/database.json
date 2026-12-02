@@ -114,6 +114,20 @@
       "tableCount_other": "{{n}} Tabellen",
       "viewCount_one": "{{n}} Ansicht",
       "viewCount_other": "{{n}} Ansichten"
+    },
+    "export": {
+      "button": "Exportieren",
+      "resultsTitle_one": "{{n}} geladene Zeile exportieren",
+      "resultsTitle_other": "{{n}} geladene Zeilen exportieren",
+      "truncated": "Die Abfrage hat am Zeilenlimit angehalten, daher werden nur die geladenen Zeilen exportiert. Exportiere die ganze Tabelle, um alle Zeilen zu erhalten.",
+      "bytePreview": "Binärwerte über 64 Bytes werden nur als Vorschau exportiert.",
+      "busy": "Warte, bis die laufende Abfrage oder der Export beendet ist.",
+      "table": "Tabelle exportieren",
+      "tableAs": "Als {{format}} exportieren",
+      "openTable": "Tabelle öffnen",
+      "tableActions": "Tabellenaktionen",
+      "running_one": "{{table}} wird exportiert: {{n}} Zeile",
+      "running_other": "{{table}} wird exportiert: {{n}} Zeilen"
     }
   }
 }

@@ -11,7 +11,9 @@ use crate::ssh::client::{
 use russh::client::Handle;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::fs::File;
 use std::future::Future;
+use std::io::BufWriter;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -21,7 +23,7 @@ use tauri::{AppHandle, State};
 use tokio::sync::Mutex;
 use voltius_db::{
     Canceller, Column, ConnectOptions, DbError, DbErrorKind, Engine, ExecOptions, ExecSummary,
-    ResultSink, SchemaTree, Session, TlsMode, TlsOptions, Transport, Value,
+    ExportFormat, ResultSink, SchemaTree, Session, TableRef, TlsMode, TlsOptions, Transport, Value,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -310,15 +312,17 @@ pub async fn db_execute(
     session_id: String,
     sql: String,
     row_limit: usize,
+    read_only: Option<bool>,
     on_event: Channel<DbEvent>,
 ) -> Result<(), AppError> {
     let entry = sessions.get(&session_id)?;
-    refuse_write(entry.engine, entry.read_only, &sql)?;
+    let read_only = read_only.unwrap_or(false);
+    refuse_write(entry.engine, entry.read_only || read_only, &sql)?;
     let mut slot = entry.session.lock().await;
     let session = live(&mut slot)?;
     let opts = ExecOptions {
-        row_limit,
-        batch_rows: BATCH_ROWS,
+        read_only,
+        ..ExecOptions::rows(row_limit, BATCH_ROWS)
     };
     let mut sink = ChannelSink(on_event.clone());
     let summary = session.execute(&sql, &opts, &mut sink).await?;
@@ -335,6 +339,36 @@ pub async fn db_schema(
     let mut slot = entry.session.lock().await;
     let session = live(&mut slot)?;
     Ok(session.schema().await?)
+}
+
+#[tauri::command]
+pub async fn db_export_table(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    table: TableRef,
+    format: ExportFormat,
+    path: String,
+    on_progress: Channel<u64>,
+) -> Result<u64, AppError> {
+    let entry = sessions.get(&session_id)?;
+    let mut slot = entry.session.lock().await;
+    let session = live(&mut slot)?;
+    let out = BufWriter::new(File::create(&path)?);
+    let progress = move |rows| {
+        let _ = on_progress.send(rows);
+    };
+    let exported = Box::pin(voltius_db::export_table(
+        &mut **session,
+        &table,
+        format,
+        out,
+        progress,
+    ))
+    .await;
+    if exported.is_err() {
+        let _ = std::fs::remove_file(&path);
+    }
+    Ok(exported?)
 }
 
 #[tauri::command]

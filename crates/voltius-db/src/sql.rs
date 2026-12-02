@@ -360,6 +360,16 @@ pub fn split_statements(engine: Engine, sql: &str) -> Vec<Range<usize>> {
     })
 }
 
+pub fn quote_ident(engine: Engine, name: &str) -> String {
+    let (open, close) = match engine {
+        Engine::Postgres | Engine::Sqlite => ('"', '"'),
+        Engine::Mysql | Engine::Mariadb => ('`', '`'),
+        Engine::Mssql => ('[', ']'),
+    };
+    let doubled = name.replace(close, &format!("{close}{close}"));
+    format!("{open}{doubled}{close}")
+}
+
 pub fn is_read_only_statement(engine: Engine, sql: &str) -> bool {
     backslash_modes(engine).iter().all(|&backslash| {
         with_statements(engine, backslash, sql, |statements| {
@@ -411,6 +421,13 @@ mod tests {
     fn sqlite_trigger_body_stays_whole() {
         let sql = "CREATE TRIGGER t AFTER INSERT ON a BEGIN UPDATE b SET n = n + 1; END; SELECT 1";
         assert_eq!(pieces(Sqlite, sql).len(), 2);
+    }
+
+    #[test]
+    fn quote_ident_doubles_the_closing_quote() {
+        assert_eq!(quote_ident(Postgres, "we\"ird"), "\"we\"\"ird\"");
+        assert_eq!(quote_ident(Mariadb, "a`b"), "`a``b`");
+        assert_eq!(quote_ident(Mssql, "a]b"), "[a]]b]");
     }
 
     #[test]

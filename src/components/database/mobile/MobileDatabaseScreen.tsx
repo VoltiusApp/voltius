@@ -37,6 +37,7 @@ import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
 import { SchemaLoadState } from "../shared/SchemaLoadState";
 import { tableGroups, tableIcon } from "../shared/SchemaTreeRow";
 import { useResultsView } from "../shared/useResultsView";
+import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices, type ExportChoice } from "../shared/ExportControls";
 
 type View = "tables" | "query" | "results";
 
@@ -88,7 +89,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
                 ]}
               />
             </div>
-            {view === "tables" && <TablesView sessionId={sessionId} session={session} onOpened={() => setView("results")} />}
+            {view === "tables" && <TablesView sessionId={sessionId} session={session} connected={connected} onOpened={() => setView("results")} />}
             {view === "query" && <QueryView sessionId={sessionId} session={session} viewRef={viewRef} connected={connected} />}
             {view === "results" && <ResultsView sessionId={sessionId} session={session} />}
           </>
@@ -136,19 +137,41 @@ function ChoiceSheet<T extends string | number>({ title, attr, options, value, o
   );
 }
 
-function TablesView({ sessionId, session, onOpened }: { sessionId: string; session: DbSessionState; onOpened: () => void }) {
+function ActionSheet({ title, note, attr, choices, onClose }: {
+  title: string; note?: string; attr: string; choices: ExportChoice[]; onClose: () => void;
+}) {
+  return (
+    <BottomSheet title={title} onClose={onClose}>
+      {note && <p className="px-3 pb-2 text-sm text-(--t-text-secondary)">{note}</p>}
+      {choices.map((c) => (
+        <SheetActionRow
+          key={c.key}
+          attr={attr}
+          it={{ icon: c.icon, label: c.label, slug: c.key, disabledReason: c.disabledReason, onTap: () => { c.run(); onClose(); } }}
+        />
+      ))}
+    </BottomSheet>
+  );
+}
+
+function TablesView({ sessionId, session, connected, onOpened }: {
+  sessionId: string; session: DbSessionState; connected: boolean; onOpened: () => void;
+}) {
   const { t } = useTranslation();
   const openTable = useDatabaseStore((s) => s.openTable);
+  const exportChoices = useTableExportChoices(sessionId, session, connected);
   const [picked, setPicked] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [actionsFor, setActionsFor] = useState<DbTableNode | null>(null);
   const schemas = session.schema?.schemas ?? [];
   const schemaName = picked && schemas.some((s) => s.name === picked) ? picked : defaultSchemaOf(session.engine, session.schema);
   const schema = schemas.find((s) => s.name === schemaName);
   const groups = tableGroups(schema);
   const [tables, views] = groups.map((g) => g.tables.length);
 
+  const refOf = (table: DbTableNode) => ({ schema: schema?.name ?? "", table: table.name });
   const open = (table: DbTableNode) => {
-    void openTable(sessionId, { schema: schema?.name ?? "", table: table.name });
+    void openTable(sessionId, refOf(table));
     onOpened();
   };
 
@@ -192,6 +215,9 @@ function TablesView({ sessionId, session, onOpened }: { sessionId: string; sessi
                     title={tb.name}
                     subtitle={t("database.mobile.columns", { count: tb.columns.length, n: formatNumber(tb.columns.length) })}
                     onTap={() => open(tb)}
+                    onLong={() => setActionsFor(tb)}
+                    actionsLabel={t("database.export.tableActions")}
+                    onActions={() => setActionsFor(tb)}
                   />
                 </Fragment>
               ))}
@@ -199,6 +225,18 @@ function TablesView({ sessionId, session, onOpened }: { sessionId: string; sessi
           </Fragment>
         ))}
       </div>
+      <TableExportStrip sessionId={sessionId} session={session} className="px-4 py-3 border-t border-t-(--t-border) bg-(--t-bg-chrome)" />
+      {actionsFor && (
+        <ActionSheet
+          title={actionsFor.name}
+          attr="mobile-db-table-action"
+          choices={[
+            { key: "open", label: t("database.export.openTable"), icon: "lucide:play", run: () => open(actionsFor) },
+            ...exportChoices(refOf(actionsFor)),
+          ]}
+          onClose={() => setActionsFor(null)}
+        />
+      )}
       {picking && (
         <ChoiceSheet
           title={t("database.workspace.explorer.label")}
@@ -232,7 +270,12 @@ function QueryView({ sessionId, session, viewRef, connected }: {
           className="h-12 px-4 rounded-full"
           onClick={() => setPicking(true)}
         />
-        <RunButton sessionId={sessionId} session={session} disabled={!connected} onRun={() => runEditorSelection(sessionId, viewRef.current)} />
+        <RunButton
+          sessionId={sessionId}
+          session={session}
+          disabled={!connected || !!session.tableExport}
+          onRun={() => runEditorSelection(sessionId, viewRef.current)}
+        />
       </div>
       {picking && (
         <ChoiceSheet
@@ -276,6 +319,8 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
   const layout = useUIStore((s) => s.mobileDbResultsLayout);
   const setLayout = useUIStore((s) => s.setMobileDbResultsLayout);
+  const exportChoices = useResultsExportChoices(sessionId);
+  const [exporting, setExporting] = useState(false);
   const { result, resultsFilter } = session;
   const { indices, kinds } = useResultsView(result, resultsFilter);
   const columns = result?.columns;
@@ -295,7 +340,7 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
         <div className="shrink-0 flex items-center gap-3 px-4 py-2 min-h-12">
           <ResultsSummary result={result} shown={indices.length} className="text-sm text-(--t-text-secondary) tabular-nums" />
           {columns && (
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
               <Pills<DbResultsLayout>
                 value={layout}
                 onChange={setLayout}
@@ -304,6 +349,17 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
                   { value: "table", label: t("database.mobile.table") },
                 ]}
               />
+              <button
+                type="button"
+                data-mobile-db-export
+                aria-haspopup="menu"
+                aria-label={t("database.export.button")}
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full"
+                style={selectableChipStyle(false)}
+                onClick={() => setExporting(true)}
+              >
+                <Icon icon="lucide:download" width={18} />
+              </button>
             </div>
           )}
         </div>
@@ -321,6 +377,14 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
             </div>
           ))}
       />
+      {exporting && result && (
+        <ActionSheet
+          {...resultsExportHeader(t, result)}
+          attr="mobile-db-export"
+          choices={exportChoices}
+          onClose={() => setExporting(false)}
+        />
+      )}
     </>
   );
 }

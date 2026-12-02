@@ -219,6 +219,12 @@ export const MCP_TEXT = {
       + "result is then encrypted with it. With `path`, the bundle is written to that file — which "
       + "must be under the user's home directory — and only the path and per-type counts come back; "
       + "without it, the bundle is returned inline.",
+    database_query:
+      "Run one SQL statement on an open database tab and return its columns and rows. Runs "
+      + "immediately; your own client is responsible for approval. It always runs read-only, even "
+      + "on a connection that allows writes: a statement that would change data is refused, and the "
+      + "statement runs in a transaction that is rolled back. Send a single statement. `limit` caps "
+      + "the rows returned (default 100, at most 1000); `truncated` says when more rows were left out.",
   } as Record<string, string>,
   notOwnedError: "session not opened by this MCP server; call open_session first",
 };

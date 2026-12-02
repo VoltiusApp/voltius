@@ -14,9 +14,16 @@ export interface TableRef {
   table: string;
 }
 
+export const qualifiesTable = (engine: DatabaseEngine, ref: TableRef, schemaCount: number) =>
+  schemaCount > 1 && ref.schema !== DATABASE_ENGINE[engine].defaultSchema;
+
+export function tableName(engine: DatabaseEngine, ref: TableRef, schemaCount: number): string {
+  const schema = qualifiesTable(engine, ref, schemaCount) ? `${quoteIdent(engine, ref.schema)}.` : "";
+  return `${schema}${quoteIdent(engine, ref.table)}`;
+}
+
 export function tableSelectSql(engine: DatabaseEngine, ref: TableRef, schemaCount: number, limit: number): string {
-  const qualify = schemaCount > 1 && ref.schema !== DATABASE_ENGINE[engine].defaultSchema;
-  const name = `${qualify ? `${quoteIdent(engine, ref.schema)}.` : ""}${quoteIdent(engine, ref.table)}`;
+  const name = tableName(engine, ref, schemaCount);
   return engine === "mssql" ? `SELECT TOP ${limit} * FROM ${name};` : `SELECT * FROM ${name} LIMIT ${limit};`;
 }
 

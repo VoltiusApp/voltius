@@ -107,6 +107,18 @@
       "columns_other": "{{n}} 列",
       "tableCount_other": "{{n}} 个表",
       "viewCount_other": "{{n}} 个视图"
+    },
+    "export": {
+      "button": "导出",
+      "resultsTitle_other": "导出已加载的 {{n}} 行",
+      "truncated": "查询在行数上限处停止，因此只导出已加载的行。如需全部行，请导出整张表。",
+      "bytePreview": "超过 64 字节的二进制值仅导出预览。",
+      "busy": "请等待正在运行的查询或导出完成。",
+      "table": "导出表",
+      "tableAs": "导出为 {{format}}",
+      "openTable": "打开表",
+      "tableActions": "表操作",
+      "running_other": "正在导出 {{table}}：{{n}} 行"
     }
   }
 }

@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import {
-  dbCancel, dbClose, dbExecute, dbSchema, dbSplit,
-  type DbColumn, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbValue,
+  dbCancel, dbClose, dbExecute, dbExportTable, dbSchema, dbSplit,
+  type DbColumn, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbTableExportFormat, type DbValue,
 } from "@/services/database";
-import { statementAt, tableSelectSql, type TableRef } from "@/lib/database/sql";
+import { qualifiesTable, quoteIdent, statementAt, tableName, tableSelectSql, type TableRef } from "@/lib/database/sql";
+import { exportFileName, formatResults, type ResultExportFormat } from "@/lib/database/export";
+import { exportTextFile, saveFileVia } from "@/services/saveFile";
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { useSessionStore } from "@/stores/sessionStore";
 import i18n from "@/i18n";
@@ -33,7 +35,12 @@ export interface DbSessionState {
   runStartedAt: number | null;
   rowLimit: number;
   resultsFilter: string;
+  /** The table a result came from, when it was opened from the schema. */
+  resultTable: TableRef | null;
+  tableExport: DbTableExport | null;
 }
+
+export interface DbTableExport { table: string; rows: number }
 
 interface DatabaseStore {
   sessions: Record<string, DbSessionState>;
@@ -49,6 +56,9 @@ interface DatabaseStore {
   runAtCursor: (sessionId: string, from: number, to?: number) => Promise<void>;
   openTable: (sessionId: string, ref: TableRef) => Promise<void>;
   cancel: (sessionId: string) => Promise<void>;
+  exportResults: (sessionId: string, format: ResultExportFormat) => Promise<void>;
+  exportTable: (sessionId: string, ref: TableRef, format: DbTableExportFormat) => Promise<void>;
+  cancelExport: (sessionId: string) => Promise<void>;
 }
 
 const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
@@ -62,6 +72,13 @@ const failed = (sessionId: string, e: unknown, cancelled = false): Error => {
 };
 
 export const isRunning = (s: DbSessionState) => s.runStartedAt !== null;
+
+/** A query or a table export holds the connection. */
+export const isBusy = (s: DbSessionState) => isRunning(s) || s.tableExport !== null;
+
+const RESULTS_TABLE = "results";
+
+const schemaCount = (s: DbSessionState) => s.schema?.schemas.length ?? 1;
 
 const connectionStatus = (sessions: TerminalSession[], sessionId: string): DbConnectionStatus =>
   sessions.find((x) => x.id === sessionId)?.status ?? "disconnected";
@@ -79,9 +96,17 @@ const freshSession = (engine: DatabaseEngine): DbSessionState => ({
   runStartedAt: null,
   rowLimit: DEFAULT_ROW_LIMIT,
   resultsFilter: "",
+  resultTable: null,
+  tableExport: null,
 });
 
 const runs = new Map<string, symbol>();
+const tableExports = new Map<string, symbol>();
+
+const stopping = (tokens: Map<string, symbol>) => async (sessionId: string) => {
+  tokens.delete(sessionId);
+  await dbCancel(sessionId).catch(() => {});
+};
 
 export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
   const patch = (sessionId: string, change: Partial<DbSessionState>) =>
@@ -94,7 +119,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
   const runnable = (sessionId: string) => {
     const s = session(sessionId);
-    return s && !isRunning(s) && isConnected(sessionId) ? s : undefined;
+    return s && !isBusy(s) && isConnected(sessionId) ? s : undefined;
   };
 
   const execute = (sessionId: string, sql: string, rowLimit: number) => {
@@ -115,7 +140,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     if (!start || statements.length === 0) return;
     const token = Symbol(sessionId);
     runs.set(sessionId, token);
-    patch(sessionId, { runError: null, runStartedAt: Date.now(), result: null, resultsFilter: "" });
+    patch(sessionId, { runError: null, runStartedAt: Date.now(), result: null, resultsFilter: "", resultTable: null });
     try {
       for (const sql of statements) {
         if (runs.get(sessionId) !== token) break;
@@ -149,6 +174,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     close: async (sessionId) => {
       runs.delete(sessionId);
+      tableExports.delete(sessionId);
       set((s) => {
         const { [sessionId]: _, ...rest } = s.sessions;
         return { sessions: rest };
@@ -190,15 +216,53 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     openTable: async (sessionId, ref) => {
       const s = runnable(sessionId);
       if (!s) return;
-      const sql = tableSelectSql(s.engine, ref, s.schema?.schemas.length ?? 1, s.rowLimit);
+      const sql = tableSelectSql(s.engine, ref, schemaCount(s), s.rowLimit);
       patch(sessionId, { text: sql });
-      await get().run(sessionId, sql);
+      const running = get().run(sessionId, sql);
+      patch(sessionId, { resultTable: ref });
+      await running;
     },
 
-    cancel: async (sessionId) => {
-      runs.delete(sessionId);
-      await dbCancel(sessionId).catch(() => {});
+    cancel: stopping(runs),
+
+    exportResults: async (sessionId, format) => {
+      const s = session(sessionId);
+      const columns = s?.result?.columns;
+      if (!s?.result || !columns) return;
+      const { engine, resultTable } = s;
+      const table = resultTable ? tableName(engine, resultTable, schemaCount(s)) : quoteIdent(engine, RESULTS_TABLE);
+      const content = formatResults(format, { engine, table, columns, rows: s.result.rows });
+      await exportTextFile(exportFileName(resultTable?.table ?? RESULTS_TABLE, format), content);
     },
+
+    exportTable: async (sessionId, ref, format) => {
+      const s = runnable(sessionId);
+      if (!s) return;
+      const target = { ...ref, qualify: qualifiesTable(s.engine, ref, schemaCount(s)) };
+      await saveFileVia(exportFileName(ref.table, format), async (path) => {
+        if (!runnable(sessionId)) return false;
+        const token = Symbol(sessionId);
+        tableExports.set(sessionId, token);
+        const progress = (rows: number) => {
+          if (tableExports.get(sessionId) === token) patch(sessionId, { tableExport: { table: ref.table, rows } });
+        };
+        progress(0);
+        try {
+          await dbExportTable(sessionId, target, format, path, progress);
+          return true;
+        } catch (e) {
+          const cancelled = tableExports.get(sessionId) !== token;
+          const error = failed(sessionId, e, cancelled);
+          if (cancelled) return false;
+          throw error;
+        } finally {
+          if (tableExports.get(sessionId) === token) tableExports.delete(sessionId);
+          patch(sessionId, { tableExport: null });
+        }
+      });
+    },
+
+    cancelExport: stopping(tableExports),
   };
 });
 

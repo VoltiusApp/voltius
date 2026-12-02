@@ -1142,6 +1142,8 @@
           "pluginsManage": { "label": "Gérer les plugins", "description": "Installer, mettre à jour, supprimer, activer et désactiver des plugins, et ajouter des sources de marketplace. Un plugin installé exécute du code dans Voltius avec les permissions qu'il déclare." },
           "importExportRead": { "label": "Exporter vos données", "description": "Exporter connexions, identités, clés SSH, snippets et règles de redirection de ports. Un export contenant des mots de passe ou des clés privées ne sort que chiffré." },
           "importExportWrite": { "label": "Importer des données", "description": "Importer connexions, identités, clés SSH, snippets et règles de redirection de ports dans un coffre. Rien d'existant n'est écrasé." },
+          "databaseRead": { "label": "Voir vos bases de données ouvertes", "description": "Lister les onglets de base de données ouverts et lire leurs schémas : tables, vues et types de colonnes. Ne lit jamais les données des tables." },
+          "databaseQuery": { "label": "Interroger vos bases de données", "description": "Exécuter du SQL en lecture seule sur les onglets de base de données ouverts et lire les lignes renvoyées. Les instructions qui modifieraient des données sont refusées." },
           "storage": { "label": "Stocker les données du plugin", "description": "Enregistrer les réglages et données propres à ce plugin sur votre appareil." },
           "http": { "label": "Accéder au réseau", "description": "Effectuer des requêtes réseau vers des services externes." },
           "cryptoDerive": { "label": "Dériver des clés de chiffrement", "description": "Dériver une clé de chiffrement à partir d'une phrase secrète que vous fournissez. Ne donne pas accès à vos secrets stockés." },

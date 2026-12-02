@@ -114,6 +114,20 @@
       "tableCount_other": "{{n}} tablo",
       "viewCount_one": "{{n}} görünüm",
       "viewCount_other": "{{n}} görünüm"
+    },
+    "export": {
+      "button": "Dışa aktar",
+      "resultsTitle_one": "Yüklenen {{n}} satırı dışa aktar",
+      "resultsTitle_other": "Yüklenen {{n}} satırı dışa aktar",
+      "truncated": "Sorgu satır sınırında durdu, bu yüzden yalnızca yüklenen satırlar dışa aktarılır. Tüm satırlar için tablonun tamamını dışa aktarın.",
+      "bytePreview": "64 bayttan uzun ikili değerler önizleme olarak dışa aktarılır.",
+      "busy": "Çalışan sorgunun veya dışa aktarmanın bitmesini bekleyin.",
+      "table": "Tabloyu dışa aktar",
+      "tableAs": "{{format}} olarak dışa aktar",
+      "openTable": "Tabloyu aç",
+      "tableActions": "Tablo işlemleri",
+      "running_one": "{{table}} dışa aktarılıyor: {{n}} satır",
+      "running_other": "{{table}} dışa aktarılıyor: {{n}} satır"
     }
   }
 }

@@ -9,8 +9,14 @@ const db = vi.hoisted(() => ({
   dbSchema: vi.fn(),
   dbCancel: vi.fn(async () => {}),
   dbClose: vi.fn(async () => {}),
+  dbExportTable: vi.fn(async (..._args: unknown[]) => 0),
 }));
 vi.mock("@/services/database", () => db);
+const files = vi.hoisted(() => ({
+  exportTextFile: vi.fn(async () => true),
+  saveFileVia: vi.fn(async (_name: string, write: (path: string) => Promise<unknown>) => (await write("/tmp/out")) !== false),
+}));
+vi.mock("@/services/saveFile", () => files);
 
 import { useDatabaseStore } from "./databaseStore";
 import { useSessionStore } from "./sessionStore";
@@ -107,6 +113,35 @@ describe("databaseStore", () => {
     await store().openTable(ID, { schema: "public", table: "orders" });
     expect(state().text).toBe('SELECT * FROM "orders" LIMIT 100;');
     expect(state().result?.rows).toEqual([[{ t: "int", v: 7 }]]);
+  });
+
+  it("names a result's SQL export after the table it was opened from", async () => {
+    scripted({ 'SELECT * FROM "orders" LIMIT 1000;': selectOne(7), "SELECT 1": selectOne(1) });
+    await store().openTable(ID, { schema: "public", table: "orders" });
+    await store().exportResults(ID, "sql");
+    expect(files.exportTextFile).toHaveBeenLastCalledWith("orders.sql", 'INSERT INTO "orders" ("n") VALUES (7);\n');
+    await store().run(ID, "SELECT 1");
+    expect(state().resultTable).toBeNull();
+    await store().exportResults(ID, "csv");
+    expect(files.exportTextFile).toHaveBeenLastCalledWith("results.csv", "n\r\n1\r\n");
+  });
+
+  it("streams a table export with progress and holds back runs until it ends", async () => {
+    let finish = () => {};
+    db.dbExportTable.mockImplementation(async (...args: unknown[]) => {
+      const onProgress = args[4] as (n: number) => void;
+      onProgress(500);
+      await new Promise<void>((done) => { finish = done; });
+      return 500;
+    });
+    const exporting = store().exportTable(ID, { schema: "public", table: "orders" }, "ndjson");
+    await vi.waitFor(() => expect(state().tableExport).toEqual({ table: "orders", rows: 500 }));
+    expect(db.dbExportTable).toHaveBeenCalledWith(ID, { schema: "public", table: "orders", qualify: false }, "ndjson", "/tmp/out", expect.any(Function));
+    await store().run(ID, "SELECT 1");
+    expect(db.dbExecute).not.toHaveBeenCalled();
+    finish();
+    await exporting;
+    expect(state().tableExport).toBeNull();
   });
 
   it("loads the schema once unless forced", async () => {
