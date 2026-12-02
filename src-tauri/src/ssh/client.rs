@@ -440,7 +440,12 @@ pub enum SessionInput {
     PauseOutput(bool),
 }
 
-fn emit_step(app: &AppHandle, session_id: &str, step: SshStep, detail: impl Into<String>) {
+pub(crate) fn emit_step(
+    app: &AppHandle,
+    session_id: &str,
+    step: SshStep,
+    detail: impl Into<String>,
+) {
     let _ = app.emit(
         &format!("ssh-step-{}", session_id),
         SshStepEvent {
@@ -1694,11 +1699,7 @@ pub async fn connect(
         app.clone(),
         "ssh-auth-prompt",
         session_id.clone(),
-        Hop {
-            host: host.to_owned(),
-            port,
-            jump_index: None,
-        },
+        Hop::target(host, port),
         pending_prompts,
     );
     let netbird_pin = netbird
@@ -2874,6 +2875,7 @@ mod tests {
     }
     use crate::error::{AppError, ErrorCode};
     use crate::known_hosts::KnownHostsStore;
+    use crate::port_forward::test_ssh::{served_key, Relay};
     use russh::client::Prompt;
     use russh::keys::ssh_key::HashAlg;
     use russh::server::{Auth, Response};
@@ -3657,42 +3659,6 @@ mod tests {
         );
     }
 
-    /// Accepts anyone and relays each direct-tcpip channel to the TCP address it names.
-    struct Relay;
-
-    impl russh::server::Handler for Relay {
-        type Error = russh::Error;
-
-        async fn auth_none(&mut self, _: &str) -> Result<Auth, Self::Error> {
-            Ok(Auth::Accept)
-        }
-
-        async fn channel_open_direct_tcpip(
-            &mut self,
-            channel: russh::Channel<russh::server::Msg>,
-            host: &str,
-            port: u32,
-            _: &str,
-            _: u32,
-            reply: russh::server::ChannelOpenHandle,
-            _: &mut russh::server::Session,
-        ) -> Result<(), Self::Error> {
-            let mut tcp = tokio::net::TcpStream::connect((host, port as u16)).await?;
-            reply.accept().await;
-            tokio::spawn(async move {
-                let _ = tokio::io::copy_bidirectional(&mut channel.into_stream(), &mut tcp).await;
-            });
-            Ok(())
-        }
-    }
-
-    fn served_key() -> String {
-        crate::port_forward::test_ssh::host_key()
-            .public_key()
-            .fingerprint(HashAlg::Sha256)
-            .to_string()
-    }
-
     const WRONG_KEY: &str = "SHA256:not-the-servers-key";
 
     fn host_key_warning(port: u16) -> String {
@@ -3874,12 +3840,11 @@ mod tests {
 mod two_factor_tests {
     use super::{authenticate_handle, classify_prompt, wait_for_auth, PromptKind, AUTH_TIMEOUT};
     use crate::error::{AppError, ErrorCode};
-    use crate::ssh::auth_prompt::{AuthAsk, AuthPromptEvent, Hop, PendingPrompts, PromptKindTag};
+    use crate::ssh::auth_prompt::{answering, AuthAsk, AuthPromptEvent, PromptKindTag};
     use russh::client::Prompt;
     use russh::server::{Auth, Response};
     use russh::MethodKind::{self, KeyboardInteractive, Password, PublicKey};
     use std::borrow::Cow;
-    use std::sync::{Arc, Mutex as StdMutex};
 
     const SECRET: &str = "s3cret";
     const CODE: &str = "123456";
@@ -3979,32 +3944,6 @@ mod two_factor_tests {
                 self.round()
             })
         }
-    }
-
-    /// An ask that answers every question with `reply(event)` and records the events.
-    fn answering(
-        reply: fn(&AuthPromptEvent) -> Option<Vec<String>>,
-    ) -> (AuthAsk, Arc<StdMutex<Vec<AuthPromptEvent>>>) {
-        let pending = Arc::new(PendingPrompts::new());
-        let seen = Arc::new(StdMutex::new(Vec::new()));
-        let (log, answerer) = (Arc::clone(&seen), Arc::clone(&pending));
-        let hop = Hop {
-            host: "127.0.0.1".into(),
-            port: 22,
-            jump_index: None,
-        };
-        let ask = AuthAsk::new(
-            "s".into(),
-            hop,
-            pending,
-            Box::new(move |ev: AuthPromptEvent| {
-                let answers = reply(&ev);
-                log.lock().unwrap().push(ev);
-                let answerer = Arc::clone(&answerer);
-                tokio::spawn(async move { answerer.answer("s", answers).await });
-            }),
-        );
-        (ask, seen)
     }
 
     fn code(_: &AuthPromptEvent) -> Option<Vec<String>> {

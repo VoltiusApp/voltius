@@ -692,7 +692,7 @@ async function dialDatabase(set: SessionSetter, sessionId: string, connection: C
   markSessionConnecting(set, sessionId);
   try {
     const { openDatabase } = await import("@/services/database");
-    await openDatabase(connection, { sessionId });
+    await openDatabase(connection, { sessionId, interactive: true });
   } catch (err) {
     markSessionError(set, sessionId, err);
     return;

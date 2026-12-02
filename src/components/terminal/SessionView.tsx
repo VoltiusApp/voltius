@@ -9,7 +9,7 @@ import { TerminalSearch } from "@/components/terminal/TerminalSearch";
 import { MultiplayerBar } from "@/components/terminal/MultiplayerBar";
 import { TerminalStatusBar } from "@/components/terminal/TerminalStatusBar";
 import { useMultiplayerHostBroadcast } from "@/hooks/useMultiplayerHostBroadcast";
-import ConnectionOverlay, { getSshSteps, getSerialSteps } from "@/components/terminal/connection-overlay";
+import ConnectionOverlay, { getDatabaseSteps, getSshSteps, getSerialSteps } from "@/components/terminal/connection-overlay";
 import { useConnection } from "@/hooks/useAllConnections";
 import { NO_CONNECTION, useCredentialPlan } from "@/hooks/useCredentialPlan";
 import { getConnectionIcon } from "@/utils/icons";
@@ -104,8 +104,12 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
   const serial = session.type === "serial";
   const database = session.type === "database";
   const knocks = !!connection && knocksOnConnect(connection);
+  const sqlite = connection?.database?.engine === "sqlite";
   // A new array resets the step listener. Rebuild only when its labels or steps change.
-  const steps = useMemo(() => serial ? getSerialSteps() : database ? [] : getSshSteps(knocks), [serial, database, knocks, t]);
+  const steps = useMemo(
+    () => serial ? getSerialSteps() : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks),
+    [serial, database, sqlite, knocks, t],
+  );
   const { plan } = useCredentialPlan(connection ?? NO_CONNECTION);
   const connectSerialEphemeralFinalize = useSessionStore((s) => s.connectSerialEphemeralFinalize);
   const resetSerialEphemeral = useSessionStore((s) => s.resetSerialEphemeral);

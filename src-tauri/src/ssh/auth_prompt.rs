@@ -33,6 +33,16 @@ pub struct Hop {
     pub jump_index: Option<usize>,
 }
 
+impl Hop {
+    pub fn target(host: &str, port: u16) -> Self {
+        Self {
+            host: host.to_string(),
+            port,
+            jump_index: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct AuthPromptEvent {
     pub session_id: String,
@@ -183,6 +193,28 @@ impl AuthAsk {
     }
 }
 
+/// An ask that answers every question with `reply(event)` and records the events.
+#[cfg(test)]
+pub(crate) fn answering(
+    reply: fn(&AuthPromptEvent) -> Option<Vec<String>>,
+) -> (AuthAsk, Arc<std::sync::Mutex<Vec<AuthPromptEvent>>>) {
+    let pending = Arc::new(PendingPrompts::new());
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let (log, answerer) = (Arc::clone(&seen), Arc::clone(&pending));
+    let ask = AuthAsk::new(
+        "s".into(),
+        Hop::target("127.0.0.1", 22),
+        pending,
+        Box::new(move |ev: AuthPromptEvent| {
+            let answers = reply(&ev);
+            log.lock().unwrap().push(ev);
+            let answerer = Arc::clone(&answerer);
+            tokio::spawn(async move { answerer.answer("s", answers).await });
+        }),
+    );
+    (ask, seen)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,11 +230,7 @@ mod tests {
     }
 
     fn hop() -> Hop {
-        Hop {
-            host: "db.example.com".into(),
-            port: 22,
-            jump_index: None,
-        }
+        Hop::target("db.example.com", 22)
     }
 
     /// An ask whose events land in a shared list.

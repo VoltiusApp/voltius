@@ -1,6 +1,6 @@
 import { sftpOpen, sftpConnect, ftpConnect, webdavConnect } from "@/services/sftp";
 import { reportWakeStep, wakeBeforeConnect, type WakeDeps } from "@/services/wakeOnLan";
-import { inBackground, withAuthPrompts } from "@/services/authPrompt";
+import { withConnectPrompts } from "@/services/authPrompt";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy, resolveFirstHop } from "@/services/proxy";
 import { resolveKeepalive } from "@/utils/keepalive";
@@ -81,6 +81,5 @@ export async function sftpConnectToConnection(
     interactive: true,
     ...route,
   });
-  const answered = () => withAuthPrompts("sftp-auth-prompt", connectId, () => conn, connect);
-  return interactive ? answered() : inBackground(connectId, answered);
+  return withConnectPrompts("sftp-auth-prompt", connectId, conn, interactive, connect);
 }

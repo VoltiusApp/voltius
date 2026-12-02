@@ -334,11 +334,7 @@ impl SftpManager {
                 app.clone(),
                 "sftp-auth-prompt",
                 connect_id.to_string(),
-                Hop {
-                    host: host.to_string(),
-                    port,
-                    jump_index: None,
-                },
+                Hop::target(host, port),
                 pending,
             )
         });

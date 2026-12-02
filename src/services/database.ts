@@ -1,5 +1,7 @@
 import { Channel, invoke } from "@/lib/invoke";
 import { prepareSshDial } from "@/services/sftpTarget";
+import { withConnectPrompts } from "@/services/authPrompt";
+import { reportWakeStep } from "@/services/wakeOnLan";
 import type { ResolvedJumpHost } from "@/services/credentials";
 import type { ProxySpec } from "@/services/proxy";
 import type { KnockSpec } from "@/services/portKnock";
@@ -76,21 +78,27 @@ export function dbClose(sessionId: string): Promise<void> {
   return invoke("db_close", { sessionId });
 }
 
-async function dialPlan(conn: Connection, settings: DatabaseSettings, password?: string): Promise<{ username: string; password?: string; route: DbRoute }> {
+async function dialPlan(
+  conn: Connection,
+  settings: DatabaseSettings,
+  sessionId: string,
+  password?: string,
+): Promise<{ username: string; password?: string; route: DbRoute }> {
   if (settings.engine === "sqlite") return { username: "", route: {} };
-  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn);
+  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, reportWakeStep(`ssh-step-${sessionId}`, conn.host));
   return { username: creds.username, password: password ?? creds.password, route: { jumpHosts, proxy, knock } };
 }
 
-/** `password`: one typed but not saved yet, as the host editor's Test sends. */
+/** `password`: one typed but not saved yet, as the host editor's Test sends.
+ *  `interactive`: the caller shows `sessionId`'s connection overlay (steps and jump hosts' questions). */
 export async function openDatabase(
   conn: Connection,
-  { sessionId = crypto.randomUUID(), password }: { sessionId?: string; password?: string } = {},
+  { sessionId = crypto.randomUUID(), password, interactive = false }: { sessionId?: string; password?: string; interactive?: boolean } = {},
 ): Promise<string> {
   const settings = conn.database;
   if (!settings) throw new Error("This host has no database settings");
-  const plan = await dialPlan(conn, settings, password);
-  await dbOpen(sessionId, {
+  const plan = await dialPlan(conn, settings, sessionId, password);
+  await withConnectPrompts("ssh-auth-prompt", sessionId, conn, interactive, () => dbOpen(sessionId, {
     engine: settings.engine,
     host: conn.host,
     port: conn.port,
@@ -101,6 +109,6 @@ export async function openDatabase(
     caPem: settings.ca_pem,
     readOnly: settings.read_only,
     sqlitePath: settings.sqlite_path,
-  }, plan.route);
+  }, plan.route));
   return sessionId;
 }

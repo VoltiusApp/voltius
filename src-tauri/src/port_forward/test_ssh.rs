@@ -19,6 +19,13 @@ pub fn host_key() -> PrivateKey {
     Ed25519Keypair::from_seed(&seed).into()
 }
 
+pub fn served_key() -> String {
+    host_key()
+        .public_key()
+        .fingerprint(russh::keys::ssh_key::HashAlg::Sha256)
+        .to_string()
+}
+
 pub const GREETING: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n";
 pub const SAW_EOF: &[u8] = b"SAW-EOF";
 
@@ -73,6 +80,45 @@ impl russh::server::Handler for TestServer {
             let _ = write_half.close().await;
         });
         Ok(())
+    }
+}
+
+/// Accepts anyone and relays each direct-tcpip channel to the TCP address it names.
+pub struct Relay;
+
+/// Answers a direct-tcpip open by piping the channel to `host:port` over TCP.
+pub async fn relay(
+    channel: Channel<ServerMsg>,
+    host: &str,
+    port: u32,
+    reply: ChannelOpenHandle,
+) -> Result<(), russh::Error> {
+    let mut tcp = tokio::net::TcpStream::connect((host, port as u16)).await?;
+    reply.accept().await;
+    tokio::spawn(async move {
+        let _ = tokio::io::copy_bidirectional(&mut channel.into_stream(), &mut tcp).await;
+    });
+    Ok(())
+}
+
+impl russh::server::Handler for Relay {
+    type Error = russh::Error;
+
+    async fn auth_none(&mut self, _: &str) -> Result<Auth, Self::Error> {
+        Ok(Auth::Accept)
+    }
+
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        channel: Channel<ServerMsg>,
+        host: &str,
+        port: u32,
+        _: &str,
+        _: u32,
+        reply: ChannelOpenHandle,
+        _: &mut Session,
+    ) -> Result<(), Self::Error> {
+        relay(channel, host, port, reply).await
     }
 }
 
