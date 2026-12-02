@@ -503,7 +503,8 @@ mod tests {
 
     #[test]
     fn client_certificates_need_tls_a_supported_engine_and_no_embedded_key() {
-        let cert = Some("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----".to_owned());
+        let pem = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----";
+        let cert = Some(pem.to_owned());
         assert!(Address {
             client_cert_pem: cert.clone(),
             ..server()
@@ -524,7 +525,7 @@ mod tests {
         }
         .validated()
         .is_err());
-        let embedded = Some(format!("{}\n-----BEGIN PRIVATE KEY-----", cert.unwrap()));
+        let embedded = Some(format!("{pem}\n-----BEGIN PRIVATE KEY-----"));
         assert!(Address {
             client_cert_pem: embedded,
             ..server()

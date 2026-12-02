@@ -397,8 +397,8 @@ mod tests {
     }
     #[test]
     fn read_only_flag_prevents_writes_at_the_driver() {
-        let path =
-            std::env::temp_dir().join(format!("voltius-db-test-{}.sqlite", uuid::Uuid::new_v4()));
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.sqlite");
         Connection::open(&path)
             .unwrap()
             .execute_batch("CREATE TABLE t(v)")
@@ -407,6 +407,5 @@ mod tests {
             let db = open(&path, false).unwrap();
             assert!(run(&db, "INSERT INTO t VALUES(1)", &[]).is_err());
         }
-        std::fs::remove_file(path).unwrap();
     }
 }
