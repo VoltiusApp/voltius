@@ -1161,26 +1161,36 @@ where
     H: client::Handler + Send + 'static,
     H::Error: Into<HopError>,
 {
+    let dialed = knock_and_dial(route, host, port, user).await?;
+    let handle = client::connect_stream(config, dialed.stream, handler)
+        .await
+        .map_err(|e| after_knock(route, e.into()))?;
+    Ok((handle, dialed.via))
+}
+
+fn after_knock(route: &HopRoute, e: HopError) -> HopError {
+    if route.knock.is_some() {
+        HopError::AfterKnock(Box::new(e))
+    } else {
+        e
+    }
+}
+
+pub(crate) async fn knock_and_dial(
+    route: &HopRoute,
+    host: &str,
+    port: u16,
+    user: &str,
+) -> Result<proxy::Dialed, HopError> {
     if let Some(spec) = &route.knock {
         knock::knock(spec, route.proxy.as_ref(), host, port)
             .await
             .map_err(HopError::Knock)?;
     }
-    let after = |e: HopError| {
-        if route.knock.is_some() {
-            HopError::AfterKnock(Box::new(e))
-        } else {
-            e
-        }
-    };
     let proxy = route.proxy.as_ref().map(|p| p.signing_in_as(user));
-    let dialed = proxy::dial(proxy.as_ref(), host, port)
+    proxy::dial(proxy.as_ref(), host, port)
         .await
-        .map_err(|e| after(HopError::Proxy(e)))?;
-    let handle = client::connect_stream(config, dialed.stream, handler)
-        .await
-        .map_err(|e| after(e.into()))?;
-    Ok((handle, dialed.via))
+        .map_err(|e| after_knock(route, HopError::Proxy(e)))
 }
 
 pub(crate) fn hop_detail(host: &str, port: u16, suffix: &str, via: Option<&str>) -> String {
@@ -1334,7 +1344,7 @@ pub(crate) async fn tunnel_hop(
 }
 
 /// Hops from `first` through each of `jumps`, returning the last hop and the handles it rides on.
-pub(crate) async fn chain_jumps(
+async fn chain_jumps(
     first: client::Handle<SshClient>,
     jumps: &[JumpHostConnect],
     config: &Arc<client::Config>,
@@ -1361,6 +1371,37 @@ pub(crate) async fn chain_jumps(
         reached(format!("{}:{} (jump {})", jump.host, jump.port, i + 2));
     }
     Ok((current, passed))
+}
+
+/// Dials and signs in to every jump host in turn; `reached` hears each hop.
+pub(crate) async fn connect_jumps(
+    jumps: &[JumpHostConnect],
+    config: &Arc<client::Config>,
+    route: &HopRoute,
+    known_hosts: &Arc<KnownHostsStore>,
+    max_attempts: u32,
+    sink: CheckSink<'_>,
+    ask: Option<&AuthAsk>,
+    mut reached: impl FnMut(String),
+) -> Result<
+    (
+        client::Handle<SshClient>,
+        Vec<Arc<client::Handle<SshClient>>>,
+    ),
+    AppError,
+> {
+    let Some((first, rest)) = jumps.split_first() else {
+        return Err("No jump hosts to connect through".into());
+    };
+    let (mut handle, via, link) = first
+        .connect_first(config, route, known_hosts, max_attempts)
+        .await?;
+    reached(hop_detail(&first.host, first.port, " (jump 1)", via.as_deref()));
+    let first_ask = ask.map(|a| a.for_hop(first.hop(0)));
+    first
+        .authenticate(&mut handle, link, sink, first_ask.as_ref())
+        .await?;
+    chain_jumps(handle, rest, config, known_hosts, sink, ask, reached).await
 }
 
 impl JumpHostConnect {
@@ -1714,25 +1755,12 @@ pub async fn connect(
                 );
                 (h, slots)
             } else {
-                let first = &jump_hosts[0];
-                let (mut current_handle, via, link) = first
-                    .connect_first(&config, route, &known_hosts, CONNECT_MAX_ATTEMPTS)
-                    .await?;
-                emit_step(
-                    &app,
-                    &session_id,
-                    SshStep::TcpConnected,
-                    hop_detail(&first.host, first.port, " (jump 1)", via.as_deref()),
-                );
-                let first_ask = asker.for_hop(first.hop(0));
-                first
-                    .authenticate(&mut current_handle, link, sink, Some(&first_ask))
-                    .await?;
-                let (current_handle, passed) = chain_jumps(
-                    current_handle,
-                    &jump_hosts[1..],
+                let (current_handle, passed) = connect_jumps(
+                    jump_hosts,
                     &config,
+                    route,
                     &known_hosts,
+                    CONNECT_MAX_ATTEMPTS,
                     sink,
                     Some(&asker),
                     |detail| emit_step(&app, &session_id, SshStep::TcpConnected, detail),
