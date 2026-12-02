@@ -1,0 +1,404 @@
+use crate::sql::is_read_only_statement;
+use crate::{
+    Collected, Column, ColumnNode, ConnectOptions, DbError, DbErrorKind, Engine, ExecOptions,
+    ExecSummary, ResultSink, SchemaNode, SchemaTree, TableKind, TableNode, Value,
+};
+use futures_util::future::BoxFuture;
+use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Instant;
+use tokio_util::sync::CancellationToken;
+
+#[async_trait::async_trait]
+pub trait Session: Send {
+    fn engine(&self) -> Engine;
+    async fn execute(
+        &mut self,
+        sql: &str,
+        opts: &ExecOptions,
+        sink: &mut dyn ResultSink,
+    ) -> Result<ExecSummary, DbError>;
+    async fn schema(&mut self) -> Result<SchemaTree, DbError>;
+    fn canceller(&self) -> Canceller;
+    async fn close(self: Box<Self>);
+}
+
+type CancelFn = dyn Fn() -> BoxFuture<'static, ()> + Send + Sync;
+
+#[derive(Clone)]
+pub struct Canceller(Arc<CancelFn>);
+
+impl Canceller {
+    pub async fn cancel(&self) {
+        (self.0)().await
+    }
+
+    fn new<F, Fut>(cancel: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = ()> + Send + 'static,
+    {
+        Self(Arc::new(move || Box::pin(cancel())))
+    }
+
+    pub(crate) fn closing(gate: Gate) -> Self {
+        Self::new(move || {
+            gate.close();
+            std::future::ready(())
+        })
+    }
+
+    pub(crate) fn requesting<F, Fut>(gate: Gate, cancel: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = ()> + Send + 'static,
+    {
+        Self::new(move || {
+            gate.request();
+            cancel()
+        })
+    }
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Gate {
+    requested: Arc<AtomicBool>,
+    closed: CancellationToken,
+}
+
+impl Gate {
+    pub(crate) fn request(&self) {
+        self.requested.store(true, Ordering::SeqCst);
+    }
+
+    pub(crate) fn close(&self) {
+        self.request();
+        self.closed.cancel();
+    }
+
+    pub(crate) fn is_closed(&self) -> bool {
+        self.closed.is_cancelled()
+    }
+
+    pub(crate) fn spawn_until(&self, work: impl Future + Send + 'static) {
+        let closed = self.closed.clone();
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = work => {}
+                () = closed.cancelled() => {}
+            }
+        });
+    }
+
+    async fn run<T>(&self, work: impl Future<Output = Result<T, DbError>>) -> Result<T, DbError> {
+        if self.is_closed() {
+            return Err(session_closed());
+        }
+        self.requested.store(false, Ordering::SeqCst);
+        let result = tokio::select! {
+            result = work => result,
+            () = self.closed.cancelled() => Err(DbError::cancelled()),
+        };
+        // A cancelled MySQL SLEEP() returns normally, so the request decides, not the result.
+        if self.requested.swap(false, Ordering::SeqCst) {
+            return Err(DbError::cancelled());
+        }
+        result
+    }
+}
+
+fn session_closed() -> DbError {
+    DbError::new(DbErrorKind::Cancelled, "session closed")
+}
+
+pub(crate) struct Out<'a> {
+    sink: &'a mut dyn ResultSink,
+    opts: ExecOptions,
+    batch: Vec<Vec<Value>>,
+    count: usize,
+    truncated: bool,
+    affected: Option<u64>,
+}
+
+impl<'a> Out<'a> {
+    pub(crate) fn new(sink: &'a mut dyn ResultSink, opts: ExecOptions) -> Self {
+        Self {
+            sink,
+            opts,
+            batch: Vec::new(),
+            count: 0,
+            truncated: false,
+            affected: None,
+        }
+    }
+
+    pub(crate) fn options(&self) -> ExecOptions {
+        self.opts
+    }
+
+    pub(crate) fn sink(&mut self) -> &mut dyn ResultSink {
+        &mut *self.sink
+    }
+
+    pub(crate) fn begin(&mut self, columns: Vec<Column>) {
+        self.flush();
+        self.count = 0;
+        self.sink.begin_result(columns);
+    }
+
+    pub(crate) fn push(&mut self, row: impl FnOnce() -> Vec<Value>) -> bool {
+        if self.count >= self.opts.row_limit {
+            self.truncated = true;
+            return false;
+        }
+        self.count += 1;
+        self.batch.push(row());
+        if self.batch.len() >= self.opts.batch_rows.max(1) {
+            self.flush();
+        }
+        true
+    }
+
+    pub(crate) fn affected(&mut self, rows: u64) {
+        *self.affected.get_or_insert(0) += rows;
+    }
+
+    pub(crate) fn absorb(&mut self, summary: ExecSummary) {
+        self.truncated |= summary.truncated;
+        if let Some(rows) = summary.rows_affected {
+            self.affected(rows);
+        }
+    }
+
+    pub(crate) fn finish(mut self, started: Instant) -> ExecSummary {
+        self.flush();
+        ExecSummary {
+            rows_affected: self.affected,
+            truncated: self.truncated,
+            elapsed_ms: started.elapsed().as_millis() as u64,
+        }
+    }
+
+    fn flush(&mut self) {
+        if !self.batch.is_empty() {
+            self.sink.rows(std::mem::take(&mut self.batch));
+        }
+    }
+}
+
+#[async_trait::async_trait]
+pub(crate) trait Driver: Send + 'static {
+    async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError>;
+    async fn close(self);
+}
+
+pub(crate) struct Conn<D> {
+    engine: Engine,
+    read_only: bool,
+    driver: Option<D>,
+    gate: Gate,
+    canceller: Canceller,
+}
+
+impl<D: Driver> Conn<D> {
+    pub(crate) fn new(opts: &ConnectOptions, driver: D, gate: Gate, canceller: Canceller) -> Self {
+        Self {
+            engine: opts.engine,
+            read_only: opts.read_only,
+            driver: Some(driver),
+            gate,
+            canceller,
+        }
+    }
+
+    async fn run(
+        &mut self,
+        sql: &str,
+        opts: ExecOptions,
+        sink: &mut dyn ResultSink,
+    ) -> Result<ExecSummary, DbError> {
+        let started = Instant::now();
+        let Some(driver) = self.driver.as_mut() else {
+            return Err(session_closed());
+        };
+        let mut out = Out::new(sink, opts);
+        let result = self.gate.run(driver.run(sql, &mut out)).await;
+        if self.gate.is_closed() {
+            self.driver = None;
+        }
+        result.map(|()| out.finish(started))
+    }
+}
+
+#[async_trait::async_trait]
+impl<D: Driver> Session for Conn<D> {
+    fn engine(&self) -> Engine {
+        self.engine
+    }
+
+    async fn execute(
+        &mut self,
+        sql: &str,
+        opts: &ExecOptions,
+        sink: &mut dyn ResultSink,
+    ) -> Result<ExecSummary, DbError> {
+        if self.read_only && !is_read_only_statement(self.engine, sql) {
+            return Err(DbError::new(DbErrorKind::ReadOnly, "read-only session"));
+        }
+        self.run(sql, *opts, sink).await
+    }
+
+    async fn schema(&mut self) -> Result<SchemaTree, DbError> {
+        let mut collected = Collected::default();
+        let opts = ExecOptions {
+            row_limit: usize::MAX,
+            batch_rows: 4096,
+        };
+        let sql = schema_sql(self.engine);
+        self.run(&sql, opts, &mut collected).await?;
+        Ok(build_tree(collected))
+    }
+
+    fn canceller(&self) -> Canceller {
+        self.canceller.clone()
+    }
+
+    async fn close(self: Box<Self>) {
+        let this = *self;
+        if let Some(driver) = this.driver {
+            driver.close().await;
+        }
+        this.gate.close();
+    }
+}
+
+const SQLITE_SCHEMA: &str = "SELECT 'main', m.name, m.type, p.name, p.type, \
+    CASE WHEN p.\"notnull\" = 0 THEN 'YES' ELSE 'NO' END, p.pk > 0 \
+    FROM sqlite_master m JOIN pragma_table_info(m.name) p \
+    WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite_%' \
+    ORDER BY m.name, p.cid";
+
+fn schema_sql(engine: Engine) -> String {
+    let hidden = match engine {
+        Engine::Sqlite => return SQLITE_SCHEMA.to_owned(),
+        Engine::Postgres => "'pg_catalog', 'information_schema'",
+        Engine::Mysql | Engine::Mariadb => {
+            "'mysql', 'information_schema', 'performance_schema', 'sys'"
+        }
+        Engine::Mssql => "'INFORMATION_SCHEMA', 'sys'",
+    };
+    format!(
+        "SELECT C.TABLE_SCHEMA, C.TABLE_NAME, T.TABLE_TYPE, C.COLUMN_NAME, C.DATA_TYPE, \
+         C.IS_NULLABLE, CASE WHEN EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS TC \
+         JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE K ON K.CONSTRAINT_NAME = TC.CONSTRAINT_NAME \
+         AND K.TABLE_SCHEMA = TC.TABLE_SCHEMA AND K.TABLE_NAME = TC.TABLE_NAME \
+         WHERE TC.CONSTRAINT_TYPE = 'PRIMARY KEY' AND TC.TABLE_SCHEMA = C.TABLE_SCHEMA \
+         AND TC.TABLE_NAME = C.TABLE_NAME AND K.COLUMN_NAME = C.COLUMN_NAME) THEN 1 ELSE 0 END \
+         FROM INFORMATION_SCHEMA.COLUMNS C JOIN INFORMATION_SCHEMA.TABLES T \
+         ON T.TABLE_SCHEMA = C.TABLE_SCHEMA AND T.TABLE_NAME = C.TABLE_NAME \
+         WHERE C.TABLE_SCHEMA NOT IN ({hidden}) \
+         ORDER BY C.TABLE_SCHEMA, C.TABLE_NAME, C.ORDINAL_POSITION"
+    )
+}
+
+fn build_tree(collected: Collected) -> SchemaTree {
+    let mut tree = SchemaTree::default();
+    let rows = collected.results.into_iter().next().map(|(_, rows)| rows);
+    for row in rows.unwrap_or_default() {
+        let Ok([schema, table, kind, col, ty, null, pk]) = <[Value; 7]>::try_from(row) else {
+            continue;
+        };
+        let (schema, table) = (schema.text(), table.text());
+        if tree.schemas.last().is_none_or(|s| s.name != schema) {
+            tree.schemas.push(SchemaNode {
+                name: schema,
+                tables: Vec::new(),
+            });
+        }
+        let Some(node) = tree.schemas.last_mut() else {
+            continue;
+        };
+        if node.tables.last().is_none_or(|t| t.name != table) {
+            let kind = if kind.text().to_ascii_uppercase().contains("VIEW") {
+                TableKind::View
+            } else {
+                TableKind::Table
+            };
+            node.tables.push(TableNode {
+                name: table,
+                kind,
+                columns: Vec::new(),
+            });
+        }
+        if let Some(t) = node.tables.last_mut() {
+            t.columns.push(ColumnNode {
+                name: col.text(),
+                type_name: ty.text(),
+                nullable: null.truthy(),
+                primary_key: pk.truthy(),
+            });
+        }
+    }
+    tree
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(cells: [&str; 7]) -> Vec<Value> {
+        cells.iter().map(|c| Value::Text((*c).to_owned())).collect()
+    }
+
+    #[test]
+    fn tree_groups_consecutive_rows() {
+        let rows = vec![
+            row(["public", "users", "TABLE", "id", "int4", "NO", "1"]),
+            row(["public", "users", "TABLE", "name", "text", "YES", "0"]),
+            row(["public", "v", "VIEW", "id", "int4", "YES", "0"]),
+            row(["audit", "log", "TABLE", "at", "timestamptz", "NO", "0"]),
+        ];
+        let collected = Collected {
+            results: vec![(Vec::new(), rows)],
+        };
+        let tree = build_tree(collected);
+        assert_eq!(tree.schemas.len(), 2);
+        let users = &tree.schemas[0].tables[0];
+        assert_eq!(users.kind, TableKind::Table);
+        assert!(users.columns[0].primary_key && !users.columns[0].nullable);
+        assert!(users.columns[1].nullable && !users.columns[1].primary_key);
+        assert_eq!(tree.schemas[0].tables[1].kind, TableKind::View);
+        assert_eq!(tree.schemas[1].tables[0].columns[0].name, "at");
+    }
+
+    #[test]
+    fn out_truncates_and_batches() {
+        let mut sink = Collected::default();
+        let opts = ExecOptions {
+            row_limit: 3,
+            batch_rows: 2,
+        };
+        let mut out = Out::new(&mut sink, opts);
+        out.begin(Vec::new());
+        let accepted = (0..5).filter(|i| out.push(|| vec![Value::Int(*i)])).count();
+        let summary = out.finish(Instant::now());
+        assert_eq!(accepted, 3);
+        assert!(summary.truncated);
+        assert_eq!(sink.results[0].1.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn gate_reports_requested_cancel_even_on_success() {
+        let gate = Gate::default();
+        let work = async {
+            gate.request();
+            Ok(())
+        };
+        let result = gate.run(work).await;
+        assert_eq!(result.unwrap_err().kind, DbErrorKind::Cancelled);
+        assert!(gate.run(async { Ok(()) }).await.is_ok());
+        gate.close();
+        assert!(gate.run(async { Ok(()) }).await.is_err());
+    }
+}
