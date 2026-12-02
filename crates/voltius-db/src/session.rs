@@ -7,7 +7,7 @@ use futures_util::future::BoxFuture;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
 #[async_trait::async_trait]
@@ -57,6 +57,22 @@ impl Canceller {
         Self::new(move || {
             gate.request();
             cancel()
+        })
+    }
+
+    pub(crate) fn out_of_band<F, Fut>(gate: Gate, direct: bool, wait: Duration, cancel: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future + Send + 'static,
+    {
+        if !direct {
+            return Self::closing(gate);
+        }
+        Self::requesting(gate, move || {
+            let sent = cancel();
+            async move {
+                let _ = tokio::time::timeout(wait, sent).await;
+            }
         })
     }
 }

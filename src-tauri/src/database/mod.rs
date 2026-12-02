@@ -64,8 +64,7 @@ impl DbOpenOptions {
             tls: TlsOptions {
                 mode: self.tls_mode,
                 ca_pem: self.ca_pem,
-                client_cert_pem: None,
-                client_key_pem: None,
+                ..TlsOptions::default()
             },
             read_only: self.read_only,
             sqlite_path: self.sqlite_path.map(PathBuf::from),
@@ -151,6 +150,7 @@ async fn close_entry(entry: Arc<DbEntry>) {
     }
 }
 
+// The session refuses too; this one answers without waiting behind a running query's lock.
 fn refuse_write(engine: Engine, read_only: bool, sql: &str) -> Result<(), AppError> {
     if read_only && !voltius_db::is_read_only_statement(engine, sql) {
         return Err(DbError {

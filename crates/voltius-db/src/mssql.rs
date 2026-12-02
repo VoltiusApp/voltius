@@ -112,14 +112,22 @@ fn text(value: Option<impl ToString>) -> Value {
     value.map_or(Value::Null, |v| Value::Text(v.to_string()))
 }
 
+fn int(value: Option<impl Into<i64>>) -> Value {
+    value.map_or(Value::Null, |v| Value::int(v.into()))
+}
+
+fn float(value: Option<impl Into<f64>>) -> Value {
+    value.map_or(Value::Null, |v| Value::Float(v.into()))
+}
+
 fn decode(data: &ColumnData<'static>) -> Value {
     match data {
-        ColumnData::U8(v) => v.map_or(Value::Null, |v| Value::int(v.into())),
-        ColumnData::I16(v) => v.map_or(Value::Null, |v| Value::int(v.into())),
-        ColumnData::I32(v) => v.map_or(Value::Null, |v| Value::int(v.into())),
-        ColumnData::I64(v) => v.map_or(Value::Null, Value::int),
-        ColumnData::F32(v) => v.map_or(Value::Null, |v| Value::Float(v.into())),
-        ColumnData::F64(v) => v.map_or(Value::Null, Value::Float),
+        ColumnData::U8(v) => int(*v),
+        ColumnData::I16(v) => int(*v),
+        ColumnData::I32(v) => int(*v),
+        ColumnData::I64(v) => int(*v),
+        ColumnData::F32(v) => float(*v),
+        ColumnData::F64(v) => float(*v),
         ColumnData::Bit(v) => v.map_or(Value::Null, Value::Bool),
         ColumnData::String(v) => text(v.as_deref()),
         ColumnData::Guid(v) => text(v.as_ref()),

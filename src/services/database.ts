@@ -76,7 +76,6 @@ async function caPemOf(settings: DatabaseSettings): Promise<string | undefined> 
   return settings.ca_key_id ? (await getSecret(`key:${settings.ca_key_id}:public`)) ?? undefined : undefined;
 }
 
-/** SQLite is a local file: no credentials, no route. */
 async function dialPlan(conn: Connection, settings: DatabaseSettings): Promise<{ username: string; password?: string; route: DbRoute }> {
   if (settings.engine === "sqlite") return { username: "", route: {} };
   const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn);

@@ -50,7 +50,6 @@ export async function connectFileBackend(
   return sftpConnectToConnection(conn, connectId, relink, interactive && !background);
 }
 
-/** Wakes the host, then resolves its credentials, jump hosts and first-hop route. */
 export async function prepareSshDial(conn: Connection, onWaiting?: WakeDeps["onWaiting"]) {
   await wakeBeforeConnect(conn, { onWaiting });
   return Promise.all([resolveConnectionCredentials(conn), resolveJumpHosts(conn), resolveFirstHop(conn)]);

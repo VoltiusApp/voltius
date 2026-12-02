@@ -8,7 +8,6 @@ use mysql_async::consts::ColumnType;
 use mysql_async::prelude::Queryable;
 use mysql_async::{ClientIdentity, Conn, IoError, Opts, OptsBuilder, Row, SslOpts};
 use std::str::FromStr;
-use std::time::Duration;
 
 const BINARY_CHARSET: u16 = 63;
 
@@ -66,23 +65,17 @@ pub(crate) async fn connect(
     if opts.read_only {
         conn.query_drop("SET SESSION TRANSACTION READ ONLY").await?;
     }
-    let canceller = if direct {
-        let id = conn.id();
-        let wait = opts.connect_timeout;
-        Canceller::requesting(gate, move || kill_query(my_opts.clone(), id, wait))
-    } else {
-        Canceller::closing(gate)
-    };
+    let id = conn.id();
+    let canceller = Canceller::out_of_band(gate, direct, opts.connect_timeout, move || {
+        kill_query(my_opts.clone(), id)
+    });
     Ok((Mysql { conn }, canceller))
 }
 
-async fn kill_query(opts: Opts, id: u32, wait: Duration) {
-    let kill = async {
-        let mut conn = Conn::new(opts).await?;
-        conn.query_drop(format!("KILL QUERY {id}")).await?;
-        conn.disconnect().await
-    };
-    let _ = tokio::time::timeout(wait, kill).await;
+async fn kill_query(opts: Opts, id: u32) -> Result<(), mysql_async::Error> {
+    let mut conn = Conn::new(opts).await?;
+    conn.query_drop(format!("KILL QUERY {id}")).await?;
+    conn.disconnect().await
 }
 
 #[async_trait::async_trait]
@@ -157,16 +150,21 @@ fn parsed<T: FromStr>(bytes: &[u8], wrap: impl FnOnce(T) -> Value) -> Value {
 fn decode_text(column: &mysql_async::Column, bytes: Vec<u8>) -> Value {
     use ColumnType::*;
     match column.column_type() {
-        MYSQL_TYPE_TINY | MYSQL_TYPE_SHORT | MYSQL_TYPE_INT24 => parsed(&bytes, Value::int),
-        MYSQL_TYPE_LONG | MYSQL_TYPE_LONGLONG | MYSQL_TYPE_YEAR => parsed(&bytes, Value::int),
+        MYSQL_TYPE_TINY | MYSQL_TYPE_SHORT | MYSQL_TYPE_INT24 | MYSQL_TYPE_LONG
+        | MYSQL_TYPE_LONGLONG | MYSQL_TYPE_YEAR => parsed(&bytes, Value::int),
         MYSQL_TYPE_FLOAT | MYSQL_TYPE_DOUBLE => parsed(&bytes, Value::Float),
-        MYSQL_TYPE_DATETIME | MYSQL_TYPE_DATETIME2 | MYSQL_TYPE_TIMESTAMP => iso(&bytes),
-        MYSQL_TYPE_TIMESTAMP2 => iso(&bytes),
+        MYSQL_TYPE_DATETIME
+        | MYSQL_TYPE_DATETIME2
+        | MYSQL_TYPE_TIMESTAMP
+        | MYSQL_TYPE_TIMESTAMP2 => iso(&bytes),
         MYSQL_TYPE_BIT | MYSQL_TYPE_GEOMETRY => Value::bytes(&bytes),
-        MYSQL_TYPE_JSON | MYSQL_TYPE_DECIMAL | MYSQL_TYPE_NEWDECIMAL => Value::Text(utf8(&bytes)),
-        MYSQL_TYPE_DATE | MYSQL_TYPE_NEWDATE | MYSQL_TYPE_TIME | MYSQL_TYPE_TIME2 => {
-            Value::Text(utf8(&bytes))
-        }
+        MYSQL_TYPE_JSON
+        | MYSQL_TYPE_DECIMAL
+        | MYSQL_TYPE_NEWDECIMAL
+        | MYSQL_TYPE_DATE
+        | MYSQL_TYPE_NEWDATE
+        | MYSQL_TYPE_TIME
+        | MYSQL_TYPE_TIME2 => Value::Text(utf8(&bytes)),
         _ if column.character_set() == BINARY_CHARSET => Value::bytes(&bytes),
         _ => Value::Text(utf8(&bytes)),
     }

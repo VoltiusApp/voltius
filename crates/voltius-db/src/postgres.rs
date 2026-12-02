@@ -56,24 +56,17 @@ pub(crate) async fn connect(
         let read_only = "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY";
         client.batch_execute(read_only).await?;
     }
-    let canceller = if direct {
-        let token = client.cancel_token();
-        let (host, port, wait) = (opts.host.clone(), opts.port, opts.connect_timeout);
-        Canceller::requesting(gate, move || {
-            let (token, mut make, host) = (token.clone(), make.clone(), host.clone());
-            async move {
-                let cancel = async {
-                    let stream = dial(&host, port, Transport::Tcp).await?;
-                    let tls = tls_for(&mut make, &host);
-                    let sent = token.cancel_query_raw(stream, tls).await;
-                    sent.map_err(DbError::from)
-                };
-                let _ = tokio::time::timeout(wait, cancel).await;
-            }
-        })
-    } else {
-        Canceller::closing(gate)
-    };
+    let token = client.cancel_token();
+    let (host, port) = (opts.host.clone(), opts.port);
+    let canceller = Canceller::out_of_band(gate, direct, opts.connect_timeout, move || {
+        let (token, mut make, host) = (token.clone(), make.clone(), host.clone());
+        async move {
+            let stream = dial(&host, port, Transport::Tcp).await?;
+            let tls = tls_for(&mut make, &host);
+            let sent = token.cancel_query_raw(stream, tls).await;
+            sent.map_err(DbError::from)
+        }
+    });
     Ok((Postgres { client }, canceller))
 }
 
