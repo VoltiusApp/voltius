@@ -36,6 +36,7 @@ export interface ExportSource {
   rows: readonly DbValue[][];
 }
 
+// Cells stay exact, formula-looking text included, so exports round-trip into databases.
 const csvField = (s: string) => (s === "" || /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 const csvCell = (v: DbValue) => (v.t === "null" ? "" : csvField(cellText(v)));
 
@@ -59,7 +60,12 @@ export function sqlLiteral(engine: DatabaseEngine, v: DbValue): string {
   }
 }
 
-export const jsonValue = (v: DbValue): unknown => (v.t === "null" ? null : v.t === "bytes" ? cellText(v) : v.v);
+/** NaN and the infinities become their names, as the backend's streamed export writes them. */
+export function jsonValue(v: DbValue): unknown {
+  if (v.t === "null") return null;
+  if (v.t === "bytes" || (v.t === "float" && !Number.isFinite(v.v))) return cellText(v);
+  return v.v;
+}
 
 /** Repeated column names (a join's two `id`s) get a numeric suffix so no value is lost. */
 export function uniqueKeys(columns: readonly DbColumn[]): string[] {

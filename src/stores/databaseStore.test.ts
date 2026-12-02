@@ -68,7 +68,7 @@ describe("databaseStore", () => {
       summary: { rows_affected: null, truncated: false, elapsed_ms: 3 },
     });
     expect(state().runStartedAt).toBeNull();
-    expect(db.dbExecute).toHaveBeenCalledWith(ID, "SELECT 1", 1000, expect.any(Function));
+    expect(db.dbExecute).toHaveBeenCalledWith(ID, "SELECT 1", 1000, expect.any(Function), false);
   });
 
   it("runs every statement in order and keeps the last result set over a later write", async () => {
@@ -226,21 +226,82 @@ describe("databaseStore", () => {
       }
     });
 
-    it("falls back to the stored text when no editor is mounted, creating the tab state", () => {
+    it("holds the draft until the editor mounts, then places it as one undo step", () => {
       useDatabaseStore.setState({ sessions: {} });
-      store().draft(ID, "sqlite", "SELECT 1", "append");
+      expect(store().draft(ID, "sqlite", "SELECT 1", "append")).toBe(false);
+      store().setText(ID, "SELECT 0");
       store().draft(ID, "sqlite", "SELECT 2", "append");
       store().draft(ID, "sqlite", "SELECT 3", "insert");
-      expect(state()).toMatchObject({ engine: "sqlite", text: "SELECT 1\n\nSELECT 2SELECT 3" });
+      expect(state()).toMatchObject({ engine: "sqlite", text: "SELECT 0", pendingDraft: "SELECT 1\n\nSELECT 2SELECT 3" });
+      const { view, release } = mountEditor("SELECT 0", 0);
+      try {
+        store().placePendingDraft(ID);
+        expect(view.state.doc.toString()).toBe("SELECT 1\n\nSELECT 2SELECT 3");
+        expect(state()).toMatchObject({ text: "SELECT 1\n\nSELECT 2SELECT 3", pendingDraft: null });
+        undo(view);
+        expect(view.state.doc.toString()).toBe("SELECT 0");
+        expect(store().draft(ID, "sqlite", "SELECT 4", "replace")).toBe(true);
+        expect(state().pendingDraft).toBeNull();
+      } finally {
+        release();
+      }
     });
   });
 
-  it("cancels whatever holds the connection, and says when nothing did", async () => {
-    expect(await store().cancelRunning(ID)).toBe(false);
-    expect(db.dbCancel).not.toHaveBeenCalled();
-    db.dbExecute.mockImplementation(() => new Promise(() => {}));
-    void store().run(ID, "SELECT 1");
-    expect(await store().cancelRunning(ID)).toBe(true);
-    expect(db.dbCancel).toHaveBeenCalledWith(ID);
+  describe("agent runs", () => {
+    const hold = () => {
+      let release = () => {};
+      db.dbExecute.mockImplementationOnce(async (_id: string, _sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
+        await new Promise<void>((done) => { release = done; });
+        selectOne(5).forEach(onEvent);
+      });
+      return () => release();
+    };
+
+    it("run read-only as the tab's tracked run, keeping the user's result and holding back the user's Run", async () => {
+      scripted({ "SELECT 1": selectOne(1) });
+      await store().run(ID, "SELECT 1");
+      const shown = state().result;
+      const release = hold();
+      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10);
+      expect(state()).toMatchObject({ runOwner: "agent", runStartedAt: expect.any(Number) });
+      await store().run(ID, "SELECT 1");
+      expect(db.dbExecute).toHaveBeenCalledTimes(2);
+      expect(db.dbExecute).toHaveBeenLastCalledWith(ID, "SELECT 5", 10, expect.any(Function), true);
+      release();
+      expect(await agent).toEqual({ columns: [{ name: "n", type_name: "int4" }], rows: [[{ t: "int", v: 5 }]], summary: { rows_affected: null, truncated: false, elapsed_ms: 3 } });
+      expect(state()).toMatchObject({ runOwner: null, runStartedAt: null });
+      expect(state().result).toBe(shown);
+    });
+
+    it("refuse to start while the user's query holds the tab", async () => {
+      const release = hold();
+      const user = store().run(ID, "SELECT 1");
+      expect(state().runOwner).toBe("user");
+      await expect(store().runAgent(ID, "postgres", "SELECT 5", 10)).rejects.toThrow(/busy/);
+      release();
+      await user;
+      expect(db.dbExecute).toHaveBeenCalledTimes(1);
+    });
+
+    it("cancel only the agent's own run, never the user's query or export", async () => {
+      expect(await store().cancelAgentRun(ID)).toBe(false);
+      const release = hold();
+      const user = store().run(ID, "SELECT 1");
+      await expect(store().cancelAgentRun(ID)).rejects.toThrow("That query was started by the user");
+      expect(db.dbCancel).not.toHaveBeenCalled();
+      release();
+      await user;
+      useDatabaseStore.setState((s) => ({ sessions: { [ID]: { ...s.sessions[ID], tableExport: { table: "orders", rows: 3 } } } }));
+      await expect(store().cancelAgentRun(ID)).rejects.toThrow("That query was started by the user");
+      useDatabaseStore.setState((s) => ({ sessions: { [ID]: { ...s.sessions[ID], tableExport: null } } }));
+
+      db.dbExecute.mockImplementationOnce(() => new Promise((_, fail) => { db.dbCancel.mockImplementationOnce(async () => fail(new BackendError("db-cancelled", "query cancelled"))); }));
+      const agent = store().runAgent(ID, "postgres", "SELECT pg_sleep(60)", 10);
+      expect(await store().cancelAgentRun(ID)).toBe(true);
+      expect(db.dbCancel).toHaveBeenCalledWith(ID);
+      await expect(agent).rejects.toThrow("query cancelled");
+      expect(state()).toMatchObject({ runOwner: null, runStartedAt: null });
+    });
   });
 });

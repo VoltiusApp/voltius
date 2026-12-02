@@ -53,6 +53,10 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   const { keyboardVisible, bottomInset } = useVisualViewport();
   const viewRef = useRef<EditorView | null>(null);
   const [view, setView] = useState<View>("tables");
+  const drafted = session?.pendingDraft != null;
+  useEffect(() => {
+    if (drafted) setView("query");
+  }, [drafted]);
 
   useEffect(() => {
     if (tab) return;

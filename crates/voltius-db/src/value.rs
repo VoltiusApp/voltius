@@ -12,6 +12,7 @@ pub enum Value {
     Null,
     Bool(bool),
     Int(i64),
+    #[serde(serialize_with = "float_wire")]
     Float(f64),
     Text(String),
     // A prefix of the value unless the run asked for whole values.
@@ -28,6 +29,24 @@ pub(crate) fn hex(data: &[u8]) -> String {
         let _ = write!(out, "{b:02x}");
     }
     out
+}
+
+// JSON has no NaN or Infinity; null would lose the value.
+fn float_name(f: f64) -> Option<&'static str> {
+    if f.is_nan() {
+        Some("NaN")
+    } else if f.is_infinite() {
+        Some(if f > 0.0 { "Infinity" } else { "-Infinity" })
+    } else {
+        None
+    }
+}
+
+fn float_wire<S: Serializer>(f: &f64, s: S) -> Result<S::Ok, S::Error> {
+    match float_name(*f) {
+        Some(name) => s.serialize_str(name),
+        None => s.serialize_f64(*f),
+    }
 }
 
 fn hex_preview<S: Serializer>(data: &[u8], s: S) -> Result<S::Ok, S::Error> {
@@ -62,7 +81,7 @@ impl Value {
             Value::Null => String::new(),
             Value::Bool(b) => b.to_string(),
             Value::Int(i) => i.to_string(),
-            Value::Float(f) => f.to_string(),
+            Value::Float(f) => float_name(*f).map_or_else(|| f.to_string(), str::to_owned),
             Value::Text(s) => s.clone(),
             Value::Bytes { data, .. } => hex(data),
         }
@@ -82,7 +101,7 @@ impl Value {
             Value::Null => serde_json::Value::Null,
             Value::Bool(b) => b.into(),
             Value::Int(i) => i.into(),
-            Value::Float(f) => f.into(),
+            Value::Float(f) => float_name(f).map_or_else(|| f.into(), Into::into),
             Value::Text(s) => s.into(),
             Value::Bytes { data, .. } => format!("\\x{}", hex(&data)).into(),
         }
@@ -142,6 +161,22 @@ mod tests {
             panic!("not bytes");
         };
         assert_eq!((len, data.len()), (100, PREVIEW_BYTES));
+    }
+
+    #[test]
+    fn non_finite_floats_travel_as_their_names() {
+        for (f, name) in [
+            (f64::NAN, "NaN"),
+            (f64::INFINITY, "Infinity"),
+            (f64::NEG_INFINITY, "-Infinity"),
+        ] {
+            let json = serde_json::to_value(Value::Float(f)).unwrap();
+            assert_eq!(json, serde_json::json!({"t": "float", "v": name}));
+            assert_eq!(Value::Float(f).json(), serde_json::json!(name));
+            assert_eq!(Value::Float(f).text(), name);
+        }
+        let finite = serde_json::to_value(Value::Float(1.5)).unwrap();
+        assert_eq!(finite, serde_json::json!({"t": "float", "v": 1.5}));
     }
 
     #[test]

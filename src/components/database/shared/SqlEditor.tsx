@@ -37,11 +37,17 @@ interface SqlEditorProps {
 export function SqlEditor({ sessionId, viewRef, fontSize, wrap = false, className = "relative flex-1 min-h-0", children }: SqlEditorProps) {
   const session = useDbSession(sessionId);
   const setText = useDatabaseStore((s) => s.setText);
+  const placePendingDraft = useDatabaseStore((s) => s.placePendingDraft);
   const themeExt = useCmTheme();
   const engine = session?.engine ?? "postgres";
   const schema = session?.schema ?? null;
   const [view, setView] = useState<EditorView | null>(null);
-  useEffect(() => (view ? registerSqlEditor(sessionId, view) : undefined), [sessionId, view]);
+  useEffect(() => {
+    if (!view) return undefined;
+    const unregister = registerSqlEditor(sessionId, view);
+    placePendingDraft(sessionId);
+    return unregister;
+  }, [sessionId, view, placePendingDraft]);
 
   const language = useMemo(
     () => sql({ dialect: DIALECTS[engine], schema: sqlNamespace(schema), defaultSchema: defaultSchemaOf(engine, schema), upperCaseKeywords: true }),

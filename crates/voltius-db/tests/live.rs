@@ -14,7 +14,26 @@ struct Case {
     sleep: &'static str,
     begin: &'static str,
     bypasses: &'static [&'static str],
+    setup: &'static [&'static str],
+    lasting: &'static [Lasting],
+    teardown: &'static [&'static str],
 }
+
+// A statement whose effect would outlive a rolled-back read-only run, and a read that shows it.
+struct Lasting {
+    effect: &'static str,
+    probe: &'static str,
+}
+
+const NEXT_VALUE: Lasting = Lasting {
+    effect: "SELECT NEXT VALUE FOR voltius_live_s",
+    probe: "SELECT PREVIOUS VALUE FOR voltius_live_s",
+};
+const SEQUENCE: &[&str] = &[
+    "DROP SEQUENCE IF EXISTS voltius_live_s",
+    "CREATE SEQUENCE voltius_live_s",
+];
+const DROP_SEQUENCE: &[&str] = &["DROP SEQUENCE voltius_live_s"];
 
 const TEN_ROWS: &str =
     "WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 10) SELECT n FROM s";
@@ -43,6 +62,26 @@ const POSTGRES: Case = Case {
         "WITH x AS (SELECT '\\''), d AS (DELETE FROM voltius_live_t RETURNING 1) \
             SELECT 1 FROM d -- '",
     ],
+    setup: SEQUENCE,
+    lasting: &[
+        Lasting {
+            effect: "SELECT nextval('voltius_live_s')",
+            probe: "SELECT last_value, is_called FROM voltius_live_s",
+        },
+        Lasting {
+            effect: "SELECT setval('voltius_live_s', 50)",
+            probe: "SELECT last_value, is_called FROM voltius_live_s",
+        },
+        Lasting {
+            effect: "SELECT pg_advisory_lock(4242)",
+            probe: "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 4242",
+        },
+        Lasting {
+            effect: "SELECT dblink_exec('dbname=postgres', 'DELETE FROM voltius_live_t')",
+            probe: "SELECT count(*) FROM voltius_live_t",
+        },
+    ],
+    teardown: DROP_SEQUENCE,
 };
 
 const MYSQL: Case = Case {
@@ -54,6 +93,9 @@ const MYSQL: Case = Case {
     sleep: "SELECT SLEEP(60)",
     begin: "START TRANSACTION",
     bypasses: &["SELECT 1 /*! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */"],
+    setup: &[],
+    lasting: &[],
+    teardown: &[],
 };
 
 const MARIADB: Case = Case {
@@ -62,6 +104,9 @@ const MARIADB: Case = Case {
     bypasses: &[
         "SELECT 1 /*M! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */",
     ],
+    setup: SEQUENCE,
+    lasting: &[NEXT_VALUE],
+    teardown: DROP_SEQUENCE,
     ..MYSQL
 };
 
@@ -82,6 +127,13 @@ const MSSQL: Case = Case {
         "SELECT 1 TRUNCATE TABLE voltius_live_t",
         "SELECT 1 EXEC('DEL'+'ETE FROM voltius_live_t')",
     ],
+    setup: SEQUENCE,
+    lasting: &[Lasting {
+        effect: "SELECT NEXT VALUE FOR voltius_live_s",
+        probe:
+            "SELECT CAST(current_value AS BIGINT) FROM sys.sequences WHERE name = 'voltius_live_s'",
+    }],
+    teardown: DROP_SEQUENCE,
 };
 
 const SQLITE: Case = Case {
@@ -94,6 +146,26 @@ const SQLITE: Case = Case {
         SELECT count(*) FROM c",
     begin: "BEGIN",
     bypasses: &[],
+    setup: &[],
+    lasting: &[
+        Lasting {
+            effect: "PRAGMA foreign_keys(1)",
+            probe: "SELECT * FROM pragma_foreign_keys",
+        },
+        Lasting {
+            effect: "PRAGMA journal_mode(OFF)",
+            probe: "SELECT * FROM pragma_journal_mode",
+        },
+        Lasting {
+            effect: "PRAGMA synchronous(0)",
+            probe: "SELECT * FROM pragma_synchronous",
+        },
+        Lasting {
+            effect: "PRAGMA user_version = 7",
+            probe: "PRAGMA user_version",
+        },
+    ],
+    teardown: &[],
 };
 
 const EXEC: ExecOptions = ExecOptions::rows(1000, 100);
@@ -221,6 +293,22 @@ async fn check_refusals(case: &Case, target: &mut dyn Session, exec: ExecOptions
     assert_eq!(left.results[0].1.len(), 1, "a bypass changed the table");
 }
 
+async fn check_lasting(case: &Case, target: &mut dyn Session, exec: ExecOptions) {
+    for Lasting { effect, probe } in case.lasting {
+        let before = collect(target, probe, exec).await.into_first_rows();
+        let mut sink = Collected::default();
+        let refused = target.execute(effect, &exec, &mut sink).await.unwrap_err();
+        let reason = (refused.kind, refused.message.as_str());
+        assert_eq!(
+            reason,
+            (DbErrorKind::ReadOnly, "read-only session"),
+            "{effect}"
+        );
+        let after = collect(target, probe, exec).await.into_first_rows();
+        assert_eq!(before, after, "{effect} outlived the read-only run");
+    }
+}
+
 async fn rows(session: &mut dyn Session, sql: &str) -> Vec<Vec<Value>> {
     collect(session, sql, EXEC).await.into_first_rows()
 }
@@ -318,6 +406,14 @@ async fn suite(case: &Case) {
         ..EXEC
     };
     check_refusals(case, session.as_mut(), forced).await;
+    for sql in case.setup {
+        collect(session.as_mut(), sql, EXEC).await;
+    }
+    check_lasting(case, guarded.as_mut(), EXEC).await;
+    check_lasting(case, session.as_mut(), forced).await;
+    for sql in case.teardown {
+        collect(session.as_mut(), sql, EXEC).await;
+    }
     check_open_transaction(case, session.as_mut(), forced).await;
     if case.engine == Engine::Mssql {
         check_xact_abort_restored(session.as_mut(), forced).await;

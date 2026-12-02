@@ -30,19 +30,25 @@ export function databaseDescriptions(approval: string) {
     database_close:
       `Close a database tab you opened with database_open. A tab the user opened is refused. ${approval}`,
     database_cancel:
-      "Cancel the query or table export running in a database tab, whoever started it. "
+      "Cancel a database_query or database_export of yours still running in a database tab. A query "
+      + "or export the user started is refused. "
       + `\`cancelled: false\` means nothing was running. ${approval}`,
     database_query:
-      "Run one SQL statement on an open database tab and return its columns and rows. It always "
-      + "runs read-only, even on a connection that allows writes: a statement that would change "
-      + "data is refused, and the statement runs in a transaction that is rolled back. Send a "
-      + `single statement. \`limit\` caps the rows returned (default ${DATABASE_QUERY_DEFAULT_ROWS}, `
+      "Run one SQL statement on an open database tab and return its columns and rows. It runs as "
+      + "the tab's query, so the tab shows it running and the user can cancel it; it is refused "
+      + "while the tab is busy. It always runs read-only, even on a connection that allows writes: "
+      + "statements that would change data and known side-effecting functions are refused, and "
+      + "the statement runs in a transaction that is rolled back. These checks are a safety net; "
+      + "the database account's privileges are the real guarantee. Send a single statement. "
+      + `\`limit\` caps the rows returned (default ${DATABASE_QUERY_DEFAULT_ROWS}, `
       + `at most ${DATABASE_QUERY_MAX_ROWS}); \`truncated\` says when more rows were left out. ${approval}`,
     database_export:
       "Export rows from an open database tab and return them as text: csv, tsv, json, ndjson, sql "
       + "(INSERT statements) or markdown. Nothing is written to disk. Give either `table` "
-      + "({ schema, name, limit }) or `sql` (one statement), never both; it always runs read-only, "
-      + `like database_query. At most ${DATABASE_EXPORT_MAX_ROWS} rows; \`truncated\` says when more `
+      + "({ schema, name, limit }) or `sql` (one statement), never both. It runs like database_query: "
+      + "as the tab's query, read-only, rolled back, with known side-effecting functions refused; the "
+      + "database account's privileges are the real guarantee. "
+      + `At most ${DATABASE_EXPORT_MAX_ROWS} rows; \`truncated\` says when more `
       + "were left out, and `binaryPreviews` when binary values were cut to their first bytes. "
       + approval,
   };
@@ -117,15 +123,18 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
       description:
         "Put SQL in a database tab's editor without running it, and bring the tab to the front so the "
         + "user can review and run it. `mode` is replace (the default), insert at the cursor, or "
-        + "append. The change is one undo step in the editor. Works on read-only and production tabs: "
-        + "nothing reaches the database, and running it stays with the user.",
+        + "append. The change is one undo step in the editor. `placed` is \"now\" when the text is in "
+        + "the editor, or \"on_open\" when the tab's editor was not showing: the text goes in when it "
+        + "next opens. Works on read-only and production tabs: nothing reaches the database, and "
+        + "running it stays with the user.",
       risk: "auto",
       schema: z.object({ sessionId: z.string(), sql: z.string().trim().min(1), mode: z.enum(DRAFT_MODES).optional() }),
       execute: async (raw) => {
         const sessionId = String(raw.sessionId);
         const mode = (raw.mode as DraftMode | undefined) ?? "replace";
         return onDatabase(sessionId)
-          ?? ports.api.databases.draft(sessionId, String(raw.sql), mode).then(() => ({ drafted: true, mode }), failure);
+          ?? ports.api.databases.draft(sessionId, String(raw.sql), mode)
+            .then(({ placed }) => ({ drafted: true, mode, placed: placed ? "now" : "on_open" }), failure);
       },
     },
     {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DbColumn, DbValue } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
-import { RESULT_EXPORT_FORMATS, exportFileName, formatResults, hasBytePreviews, sqlLiteral, uniqueKeys, type ResultExportFormat } from "./export";
+import { RESULT_EXPORT_FORMATS, exportFileName, formatResults, hasBytePreviews, jsonValue, sqlLiteral, uniqueKeys, type ResultExportFormat } from "./export";
 
 const text = (v: string): DbValue => ({ t: "text", v });
 const NULL: DbValue = { t: "null" };
@@ -99,6 +99,17 @@ describe("sqlLiteral", () => {
 
   it("quotes a non-finite float instead of writing a bare word", () => {
     expect(sqlLiteral("postgres", { t: "float", v: Number.NaN })).toBe("'NaN'");
+  });
+});
+
+describe("non-finite floats", () => {
+  const specials: DbValue[] = [{ t: "float", v: Number.NaN }, { t: "float", v: Infinity }, { t: "float", v: -Infinity }];
+  const source = { engine: "postgres" as const, table: "", columns: [col("a"), col("b"), col("c")], rows: [specials] };
+
+  it("writes NaN and the infinities by name in JSON and NDJSON, as the backend's export does", () => {
+    expect(specials.map(jsonValue)).toEqual(["NaN", "Infinity", "-Infinity"]);
+    expect(formatResults("ndjson", source)).toBe('{"a":"NaN","b":"Infinity","c":"-Infinity"}\n');
+    expect(JSON.parse(formatResults("json", source))).toEqual([{ a: "NaN", b: "Infinity", c: "-Infinity" }]);
   });
 });
 

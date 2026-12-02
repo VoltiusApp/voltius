@@ -31,7 +31,7 @@ function makePorts(approve = true) {
       export: vi.fn(async () => EXPORTED),
       whenConnected: vi.fn(async () => DB),
       cancel: vi.fn(async () => true),
-      draft: vi.fn(async () => {}),
+      draft: vi.fn(async () => ({ placed: true })),
     },
   };
   const owned = new Set<string>();
@@ -156,6 +156,13 @@ describe("database verbs", () => {
     expect(audit).toHaveBeenCalledWith("c1", "agent.session_closed", { tool: "database_close", approval: "granted" });
   });
 
+  it("hands back the refusal to cancel the user's own query", async () => {
+    const { ports, api } = makePorts();
+    api.databases.cancel.mockRejectedValueOnce(new Error("That query was started by the user; only the user can cancel it"));
+    expect(await tool(ports, "database_cancel").execute({ sessionId: "db1" }))
+      .toMatchObject({ refused: true, error: expect.stringContaining("started by the user") });
+  });
+
   it("cancels the running query once approved, and records it", async () => {
     const { ports, api, audit } = makePorts();
     expect(await tool(ports, "database_cancel").execute({ sessionId: "db1" })).toEqual({ cancelled: true });
@@ -177,7 +184,7 @@ describe("database verbs", () => {
 
   it.each(["replace", "insert", "append"] as const)("drafts with mode %s without asking or recording", async (mode) => {
     const { ports, api, approve, audit } = makePorts();
-    expect(await tool(ports, "database_draft_query").execute({ sessionId: "db1", sql: "DELETE FROM t", mode })).toEqual({ drafted: true, mode });
+    expect(await tool(ports, "database_draft_query").execute({ sessionId: "db1", sql: "DELETE FROM t", mode })).toEqual({ drafted: true, mode, placed: "now" });
     expect(api.databases.draft).toHaveBeenCalledWith("db1", "DELETE FROM t", mode);
     expect(approve).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
@@ -185,8 +192,15 @@ describe("database verbs", () => {
 
   it("drafts by replacing the editor's text by default", async () => {
     const { ports, api } = makePorts();
-    expect(await tool(ports, "database_draft_query").execute({ sessionId: "db1", sql: "SELECT 1" })).toEqual({ drafted: true, mode: "replace" });
+    expect(await tool(ports, "database_draft_query").execute({ sessionId: "db1", sql: "SELECT 1" })).toEqual({ drafted: true, mode: "replace", placed: "now" });
     expect(api.databases.draft).toHaveBeenCalledWith("db1", "SELECT 1", "replace");
+  });
+
+  it("says when the draft waits for the tab's editor to open", async () => {
+    const { ports, api } = makePorts();
+    api.databases.draft.mockResolvedValueOnce({ placed: false });
+    expect(await tool(ports, "database_draft_query").execute({ sessionId: "db1", sql: "SELECT 1" }))
+      .toEqual({ drafted: true, mode: "replace", placed: "on_open" });
   });
 
   it("validates the export arguments at the schema", () => {

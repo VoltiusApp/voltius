@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { DbEvent } from "@/services/database";
+import type { DbResult } from "@/stores/databaseStore";
 import type { Connection, TerminalSession } from "@/types";
 import { createDatabasesAPI, type DatabasePorts } from "./databases";
 
@@ -12,12 +12,11 @@ const CONNECTIONS: Record<string, Partial<Connection>> = {
   "c-ssh": { id: "c-ssh" },
 };
 
-const EVENTS: DbEvent[] = [
-  { kind: "begin_result", columns: [{ name: "id", type_name: "int4" }, { name: "raw", type_name: "bytea" }] },
-  { kind: "rows", rows: [[{ t: "int", v: 1 }, { t: "bytes", v: { len: 2, hex: "beef" } }]] },
-  { kind: "rows", rows: [[{ t: "null" }, { t: "null" }]] },
-  { kind: "done", summary: { rows_affected: null, truncated: true, elapsed_ms: 4 } },
-];
+const RESULT: DbResult = {
+  columns: [{ name: "id", type_name: "int4" }, { name: "raw", type_name: "bytea" }],
+  rows: [[{ t: "int", v: 1 }, { t: "bytes", v: { len: 2, hex: "beef" } }], [{ t: "null" }, { t: "null" }]],
+  summary: { rows_affected: null, truncated: true, elapsed_ms: 4 },
+};
 
 function makePorts(over: Partial<DatabasePorts> = {}) {
   const ports: DatabasePorts = {
@@ -29,10 +28,10 @@ function makePorts(over: Partial<DatabasePorts> = {}) {
     connection: (id) => CONNECTIONS[id] as Connection | undefined,
     schema: vi.fn(async () => ({ schemas: [] })),
     split: vi.fn(async (_engine: string, sql: string) => sql.split(";").filter((s) => s.trim()).map((): [number, number] => [0, 1])),
-    execute: vi.fn(async (_id: string, _sql: string, _limit: number, onEvent: (e: DbEvent) => void) => EVENTS.forEach(onEvent)),
+    run: vi.fn(async () => RESULT),
     subscribe: () => () => {},
     cancel: vi.fn(async () => true),
-    draft: vi.fn(async () => {}),
+    draft: vi.fn(async () => true),
     focus: vi.fn(),
     ...over,
   };
@@ -54,10 +53,10 @@ describe("databases domain", () => {
     ]);
   });
 
-  it("always runs a query on the read-only path, whatever the connection allows", async () => {
+  it("runs a query as the tab's agent run, whatever the connection allows", async () => {
     const { ports, api } = makePorts();
     const result = await api.query("db1", "SELECT * FROM orders", 50);
-    expect(ports.execute).toHaveBeenCalledWith("db1", "SELECT * FROM orders", 50, expect.any(Function), true);
+    expect(ports.run).toHaveBeenCalledWith("db1", "postgres", "SELECT * FROM orders", 50);
     expect(result).toEqual({
       columns: [{ name: "id", type_name: "int4" }, { name: "raw", type_name: "bytea" }],
       rows: [[1, "0xbeef"], [null, null]],
@@ -70,7 +69,7 @@ describe("databases domain", () => {
     const { ports, api } = makePorts();
     await expect(api.query("db1", "SELECT 1; DELETE FROM orders")).rejects.toThrow(/one SQL statement/);
     await expect(api.query("db1", " ; ")).rejects.toThrow(/no SQL statement/);
-    expect(ports.execute).not.toHaveBeenCalled();
+    expect(ports.run).not.toHaveBeenCalled();
   });
 
   it("keeps the row limit between 1 and 1000", async () => {
@@ -78,7 +77,7 @@ describe("databases domain", () => {
     await api.query("db1", "SELECT 1", 50_000);
     await api.query("db1", "SELECT 1", 0);
     await api.query("db1", "SELECT 1");
-    expect(vi.mocked(ports.execute).mock.calls.map((c) => c[2])).toEqual([1000, 1, 100]);
+    expect(vi.mocked(ports.run).mock.calls.map((c) => c[3])).toEqual([1000, 1, 100]);
   });
 
   it("refuses a tab that is not a connected database", async () => {
@@ -93,7 +92,7 @@ describe("databases domain", () => {
   it("exports a table through the read-only path, one row past the limit to tell truncation", async () => {
     const { ports, api } = makePorts();
     const result = await api.export("db1", { table: { schema: "sales", name: "orders", limit: 2 } }, "csv");
-    expect(ports.execute).toHaveBeenCalledWith("db1", 'SELECT * FROM "sales"."orders" LIMIT 3;', 2, expect.any(Function), true);
+    expect(ports.run).toHaveBeenCalledWith("db1", "postgres", 'SELECT * FROM "sales"."orders" LIMIT 3;', 2);
     expect(result).toEqual({ format: "csv", rows: 2, truncated: true, binaryPreviews: false, content: "id,raw\r\n1,0xbeef\r\n,\r\n" });
   });
 
@@ -101,14 +100,14 @@ describe("databases domain", () => {
     const { ports, api } = makePorts();
     const table = await api.export("db1", { table: { schema: "public", name: "orders" } }, "sql");
     expect(table.content).toBe('INSERT INTO "orders" ("id", "raw") VALUES (1, \'\\xbeef\'::bytea);\nINSERT INTO "orders" ("id", "raw") VALUES (NULL, NULL);\n');
-    expect(vi.mocked(ports.execute).mock.calls[0].slice(1, 3)).toEqual(['SELECT * FROM "orders" LIMIT 10001;', 10_000]);
+    expect(vi.mocked(ports.run).mock.calls[0].slice(2, 4)).toEqual(['SELECT * FROM "orders" LIMIT 10001;', 10_000]);
     const statement = await api.export("db1", { sql: "SELECT id, raw FROM orders" }, "ndjson");
     expect(statement.content).toBe('{"id":1,"raw":"0xbeef"}\n{"id":null,"raw":null}\n');
-    expect(vi.mocked(ports.execute).mock.calls[1].slice(1, 3)).toEqual(["SELECT id, raw FROM orders", 10_000]);
+    expect(vi.mocked(ports.run).mock.calls[1].slice(2, 4)).toEqual(["SELECT id, raw FROM orders", 10_000]);
   });
 
   it("refuses to export a statement that returns no result set, or more than one statement", async () => {
-    const { api } = makePorts({ execute: vi.fn(async (_i: string, _s: string, _l: number, onEvent: (e: DbEvent) => void) => onEvent(EVENTS[3])) });
+    const { api } = makePorts({ run: vi.fn(async () => ({ columns: null, rows: [], summary: RESULT.summary })) });
     await expect(api.export("db1", { sql: "SET x = 1" }, "json")).rejects.toThrow(/no result set/);
     await expect(api.export("db1", { sql: "SELECT 1; SELECT 2" }, "json")).rejects.toThrow(/one SQL statement/);
   });
@@ -144,7 +143,7 @@ describe("databases domain", () => {
 
   it("drafts into the tab's editor after bringing it forward, replacing by default", async () => {
     const { ports, api } = makePorts();
-    await api.draft("db2", "SELECT 1");
+    expect(await api.draft("db2", "SELECT 1")).toEqual({ placed: true });
     expect(ports.focus).toHaveBeenCalledWith("db2");
     expect(ports.draft).toHaveBeenCalledWith("db2", "sqlite", "SELECT 1", "replace");
     await expect(api.draft("t1", "SELECT 1")).rejects.toThrow(/no open database tab/);

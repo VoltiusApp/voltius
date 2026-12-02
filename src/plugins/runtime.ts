@@ -110,7 +110,7 @@ import { createSnippetsAPI, type SnippetPorts } from "./domains/snippets";
 import { createPortForwardsAPI, type PortForwardPorts } from "./domains/portForwarding";
 import { createKnownHostsAPI, type KnownHostPorts } from "./domains/knownHosts";
 import { createDatabasesAPI, type DatabasePorts } from "./domains/databases";
-import { dbExecute, dbSchema, dbSplit } from "@/services/database";
+import { dbSchema, dbSplit } from "@/services/database";
 import { listKnownHosts, deleteKnownHost, trustKnownHost } from "@/services/knownHosts";
 import { createHistoryAPI, type HistoryPorts } from "./domains/history";
 import { useCommandHistoryStore } from "@/stores/commandHistoryStore";
@@ -626,8 +626,8 @@ const databasePorts: DatabasePorts = {
   connection: (id) => findAnyConnection(id),
   schema: dbSchema,
   split: dbSplit,
-  execute: dbExecute,
-  cancel: async (sessionId) => (await databaseStore()).cancelRunning(sessionId),
+  run: async (sessionId, engine, sql, rowLimit) => (await databaseStore()).runAgent(sessionId, engine, sql, rowLimit),
+  cancel: async (sessionId) => (await databaseStore()).cancelAgentRun(sessionId),
   draft: async (sessionId, engine, sql, mode) => (await databaseStore()).draft(sessionId, engine, sql, mode),
   focus: (sessionId) => {
     if (isMobileShell()) revealMobileDatabase(sessionId);

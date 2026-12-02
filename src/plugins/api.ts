@@ -1450,7 +1450,8 @@ export interface PluginAPI {
   };
 
   // Open database tabs. list/schema/whenConnected require the gated "database:read"; the rest
-  // "database:query". query and export always run read-only, one statement at a time.
+  // "database:query". query and export always run read-only, one statement at a time, as the
+  // tab's run; cancel stops only those, never the user's own query.
   databases: {
     list(): PluginDatabaseSession[];
     schema(sessionId: string): Promise<DbSchemaTree>;
@@ -1458,7 +1459,7 @@ export interface PluginAPI {
     export(sessionId: string, source: PluginDatabaseExportSource, format: ResultExportFormat): Promise<PluginDatabaseExport>;
     whenConnected(sessionId: string, timeoutMs?: number): Promise<PluginDatabaseSession>;
     cancel(sessionId: string): Promise<boolean>;
-    draft(sessionId: string, sql: string, mode?: DraftMode): Promise<void>;
+    draft(sessionId: string, sql: string, mode?: DraftMode): Promise<{ placed: boolean }>;
   };
 
   // MCP tool contributions — GATED (mcp:contribute). Tools run with THIS

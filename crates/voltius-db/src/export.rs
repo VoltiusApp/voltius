@@ -45,7 +45,7 @@ pub fn sql_literal(engine: Engine, value: &Value) -> String {
         },
         Value::Int(i) => i.to_string(),
         Value::Float(f) if f.is_finite() => f.to_string(),
-        Value::Float(f) => string_literal(engine, &f.to_string()),
+        Value::Float(_) => string_literal(engine, &value.text()),
         Value::Text(s) => string_literal(engine, s),
         Value::Bytes { data, .. } => match engine {
             Engine::Postgres => format!("'\\x{}'::bytea", hex(data)),
@@ -71,6 +71,7 @@ fn cell_text(value: &Value) -> String {
     }
 }
 
+// Cells stay exact, formula-looking text included, so exports round-trip into databases.
 fn csv_field(text: &str) -> String {
     if text.is_empty() || text.contains([',', '"', '\r', '\n']) {
         format!("\"{}\"", text.replace('"', "\"\""))
@@ -286,6 +287,18 @@ mod tests {
             lines[2],
             r#"{"id":1.5,"note, \"x\"":"it's é\\","raw":true}"#
         );
+    }
+
+    #[test]
+    fn ndjson_writes_non_finite_floats_as_their_names() {
+        let row = vec![
+            Value::Float(f64::NAN),
+            Value::Float(f64::INFINITY),
+            Value::Float(f64::NEG_INFINITY),
+        ];
+        let (ndjson, _) = export(ExportFormat::Ndjson, Engine::Postgres, vec![row]);
+        let line = r#"{"id":"NaN","note, \"x\"":"Infinity","raw":"-Infinity"}"#;
+        assert_eq!(ndjson, format!("{line}\n"));
     }
 
     #[test]

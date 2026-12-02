@@ -7,7 +7,7 @@ import {
 import { qualifiesTable, statementAt, tableSelectSql, type TableRef } from "@/lib/database/sql";
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
-import { draftInEditor } from "@/lib/database/sqlEditors";
+import { editInEditor } from "@/lib/database/sqlEditors";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -35,12 +35,17 @@ export interface DbSessionState {
   result: DbResult | null;
   runError: Error | null;
   runStartedAt: number | null;
+  runOwner: RunOwner | null;
   rowLimit: number;
   resultsFilter: string;
   /** The table a result came from, when it was opened from the schema. */
   resultTable: TableRef | null;
   tableExport: DbTableExport | null;
+  /** Drafted text waiting for the editor to mount; it lands there as one undo step. */
+  pendingDraft: string | null;
 }
+
+export type RunOwner = "user" | "agent";
 
 export interface DbTableExport { table: string; rows: number }
 
@@ -58,8 +63,13 @@ interface DatabaseStore {
   runAtCursor: (sessionId: string, from: number, to?: number) => Promise<void>;
   openTable: (sessionId: string, ref: TableRef) => Promise<void>;
   cancel: (sessionId: string) => Promise<void>;
-  cancelRunning: (sessionId: string) => Promise<boolean>;
-  draft: (sessionId: string, engine: DatabaseEngine, sql: string, mode: DraftMode) => void;
+  /** One read-only statement for the agent, tracked like a user run; rejects while the tab is busy. */
+  runAgent: (sessionId: string, engine: DatabaseEngine, sql: string, rowLimit: number) => Promise<DbResult>;
+  /** False when nothing runs; rejects when the running work is the user's. */
+  cancelAgentRun: (sessionId: string) => Promise<boolean>;
+  /** True when the text went into a mounted editor, false when it waits for the editor to mount. */
+  draft: (sessionId: string, engine: DatabaseEngine, sql: string, mode: DraftMode) => boolean;
+  placePendingDraft: (sessionId: string) => void;
   exportResults: (sessionId: string, format: ResultExportFormat) => Promise<void>;
   exportTable: (sessionId: string, ref: TableRef, format: DbTableExportFormat) => Promise<void>;
   cancelExport: (sessionId: string) => Promise<void>;
@@ -96,10 +106,12 @@ const freshSession = (engine: DatabaseEngine): DbSessionState => ({
   result: null,
   runError: null,
   runStartedAt: null,
+  runOwner: null,
   rowLimit: DEFAULT_ROW_LIMIT,
   resultsFilter: "",
   resultTable: null,
   tableExport: null,
+  pendingDraft: null,
 });
 
 const runs = new Map<string, symbol>();
@@ -124,36 +136,49 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     return s && !isBusy(s) && isConnected(sessionId) ? s : undefined;
   };
 
-  const execute = (sessionId: string, sql: string, rowLimit: number) => {
+  const execute = async (sessionId: string, sql: string, rowLimit: number, readOnly: boolean, show: (next: DbResult) => void) => {
     let current: DbResult = { columns: null, rows: [], summary: null };
-    const show = (next: DbResult) => {
+    const update = (next: DbResult) => {
       current = next;
-      patch(sessionId, { result: next });
+      show(next);
     };
-    return dbExecute(sessionId, sql, rowLimit, (event: DbEvent) => {
-      if (event.kind === "begin_result") show({ columns: event.columns, rows: [], summary: null });
-      else if (event.kind === "rows") show({ ...current, rows: current.rows.concat(event.rows) });
-      else if (current.columns || !session(sessionId)?.result?.columns) show({ ...current, summary: event.summary });
-    });
+    await dbExecute(sessionId, sql, rowLimit, (event: DbEvent) => {
+      if (event.kind === "begin_result") update({ columns: event.columns, rows: [], summary: null });
+      else if (event.kind === "rows") update({ ...current, rows: current.rows.concat(event.rows) });
+      else update({ ...current, summary: event.summary });
+    }, readOnly);
+    return current;
+  };
+
+  const showResult = (sessionId: string) => (next: DbResult) => {
+    if (next.columns || !session(sessionId)?.result?.columns) patch(sessionId, { result: next });
+  };
+
+  const tracked = async <T>(sessionId: string, owner: RunOwner, change: Partial<DbSessionState>, body: (live: () => boolean) => Promise<T>) => {
+    const token = Symbol(sessionId);
+    const live = () => runs.get(sessionId) === token;
+    runs.set(sessionId, token);
+    patch(sessionId, { ...change, runStartedAt: Date.now(), runOwner: owner });
+    try {
+      return await body(live);
+    } catch (e) {
+      throw failed(sessionId, e, !live());
+    } finally {
+      if (live()) runs.delete(sessionId);
+      patch(sessionId, { runStartedAt: null, runOwner: null });
+    }
   };
 
   const runStatements = async (sessionId: string, statements: string[]) => {
     const start = runnable(sessionId);
     if (!start || statements.length === 0) return;
-    const token = Symbol(sessionId);
-    runs.set(sessionId, token);
-    patch(sessionId, { runError: null, runStartedAt: Date.now(), result: null, resultsFilter: "", resultTable: null });
-    try {
+    const fresh = { runError: null, result: null, resultsFilter: "", resultTable: null };
+    await tracked(sessionId, "user", fresh, async (live) => {
       for (const sql of statements) {
-        if (runs.get(sessionId) !== token) break;
-        await execute(sessionId, sql, start.rowLimit);
+        if (!live()) break;
+        await execute(sessionId, sql, start.rowLimit, false, showResult(sessionId));
       }
-    } catch (e) {
-      patch(sessionId, { runError: failed(sessionId, e, runs.get(sessionId) !== token) });
-    } finally {
-      if (runs.get(sessionId) === token) runs.delete(sessionId);
-      patch(sessionId, { runStartedAt: null });
-    }
+    }).catch((runError: Error) => patch(sessionId, { runError }));
   };
 
   const split = async (sessionId: string, sql: string) => {
@@ -227,18 +252,33 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     cancel: stopping(runs),
 
-    cancelRunning: async (sessionId) => {
+    runAgent: (sessionId, engine, sql, rowLimit) => {
+      get().ensure(sessionId, engine);
+      if (!runnable(sessionId)) return Promise.reject(new Error("the database tab is busy with another query or export; try again once it finishes"));
+      return tracked(sessionId, "agent", {}, () => execute(sessionId, sql, rowLimit, true, () => {}));
+    },
+
+    cancelAgentRun: async (sessionId) => {
       const s = session(sessionId);
       if (!s || !isBusy(s)) return false;
-      await (s.tableExport ? get().cancelExport(sessionId) : get().cancel(sessionId));
+      if (s.runOwner !== "agent") throw new Error("That query was started by the user; only the user can cancel it");
+      await get().cancel(sessionId);
       return true;
     },
 
     draft: (sessionId, engine, sql, mode) => {
       get().ensure(sessionId, engine);
-      if (draftInEditor(sessionId, sql, mode)) return;
-      const text = session(sessionId)?.text ?? "";
-      patch(sessionId, { text: applyDraft(text, draftChange(text, { from: text.length, to: text.length }, sql, mode)) });
+      if (editInEditor(sessionId, (doc, cursor) => draftChange(doc, cursor, sql, mode))) return true;
+      const s = session(sessionId);
+      const base = s?.pendingDraft ?? s?.text ?? "";
+      patch(sessionId, { pendingDraft: applyDraft(base, draftChange(base, { from: base.length, to: base.length }, sql, mode)) });
+      return false;
+    },
+
+    placePendingDraft: (sessionId) => {
+      const pending = session(sessionId)?.pendingDraft;
+      if (pending == null) return;
+      if (editInEditor(sessionId, (doc) => ({ from: 0, to: doc.length, insert: pending }))) patch(sessionId, { pendingDraft: null });
     },
 
     exportResults: async (sessionId, format) => {

@@ -1,5 +1,6 @@
 import type { Connection, DatabaseSettings, TerminalSession } from "@/types";
-import type { DbColumn, DbEvent, DbExecSummary, DbSchemaTree, DbValue, dbExecute, dbSplit } from "@/services/database";
+import type { DbColumn, DbSchemaTree, dbSplit } from "@/services/database";
+import type { DbResult } from "@/stores/databaseStore";
 import { formatResults, hasBytePreviews, insertTarget, jsonValue, type ResultExportFormat } from "@/lib/database/export";
 import { tableSelectSql, type TableRef } from "@/lib/database/sql";
 import type { DraftMode } from "@/lib/database/draft";
@@ -18,9 +19,12 @@ export interface DatabasePorts {
   connection(id: string): Connection | undefined;
   schema(sessionId: string): Promise<DbSchemaTree>;
   split: typeof dbSplit;
-  execute: typeof dbExecute;
+  /** Runs read-only as the agent's run in the tab, so the tab shows it busy and the user can cancel it. */
+  run(sessionId: string, engine: DatabaseSettings["engine"], sql: string, rowLimit: number): Promise<DbResult>;
+  /** Cancels only the agent's own run. */
   cancel(sessionId: string): Promise<boolean>;
-  draft(sessionId: string, engine: DatabaseSettings["engine"], sql: string, mode: DraftMode): Promise<void>;
+  /** True when the text went into the open editor, false when it lands once the editor opens. */
+  draft(sessionId: string, engine: DatabaseSettings["engine"], sql: string, mode: DraftMode): Promise<boolean>;
   focus(sessionId: string): void;
 }
 
@@ -97,17 +101,8 @@ export function createDatabasesAPI(ports: DatabasePorts) {
     if (statements.length !== 1) {
       throw new Error(statements.length ? "send one SQL statement per call" : "no SQL statement given");
     }
-    let columns: DbColumn[] = [];
-    const rows: DbValue[][] = [];
-    let summary: DbExecSummary | null = null;
-    const onEvent = (event: DbEvent) => {
-      if (event.kind === "begin_result") columns = event.columns;
-      else if (event.kind === "rows") rows.push(...event.rows);
-      else summary = event.summary;
-    };
-    await ports.execute(sessionId, sql, limit, onEvent, true);
-    const done = summary as DbExecSummary | null;
-    return { engine, columns, rows, truncated: done?.truncated ?? false, elapsedMs: done?.elapsed_ms ?? null };
+    const { columns, rows, summary } = await ports.run(sessionId, engine, sql, limit);
+    return { engine, columns: columns ?? [], rows, truncated: summary?.truncated ?? false, elapsedMs: summary?.elapsed_ms ?? null };
   };
 
   return {
@@ -173,10 +168,10 @@ export function createDatabasesAPI(ports: DatabasePorts) {
     },
 
     /** Puts SQL in the tab's editor without running it, and brings the tab to the front. */
-    async draft(sessionId: string, sql: string, mode: DraftMode = "replace"): Promise<void> {
+    async draft(sessionId: string, sql: string, mode: DraftMode = "replace"): Promise<{ placed: boolean }> {
       const { engine } = open(sessionId);
       ports.focus(sessionId);
-      await ports.draft(sessionId, engine, sql, mode);
+      return { placed: await ports.draft(sessionId, engine, sql, mode) };
     },
   };
 }
