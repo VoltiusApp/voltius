@@ -44,7 +44,7 @@ No account required. Everything below is free, forever.
 
 **Security & automation**
 - **Encrypted vault, 2FA & app lock** — Authenticator app and passkeys; biometric lock on desktop and Android.
-- **MCP server** — 94 tools for Claude Code, Cursor or VS Code. Off by default, local only. [More →](https://voltius.app/blog/mcp-server)
+- **MCP server** — 97 tools for Claude Code, Cursor or VS Code. Off by default, local only. [More →](https://voltius.app/blog/mcp-server)
 - **Plugins & themes** — [Official registry](https://github.com/VoltiusApp/marketplace) or your own repo; built-in theme editor.
 - **CLI & machine policy** — Script setup with `voltius-cli`, lock settings per machine, push policy via MDM. [Docs →](https://docs.voltius.app/reference/cli/)
 
@@ -190,7 +190,7 @@ on macOS and Windows after installation.
 | **Security** | **End-to-End Encrypted** | Proprietary E2EE | **End-to-End Encrypted** | Encrypted at rest, server holds the key | Local; optional encrypted vault |
 | **Persistent sessions** | ✅ uses tmux/screen, default behavior | 🟡 (via Mosh, must be installed on the host; not built-in) | ❌ | ✅ Kept on the server, optional tmux | 🟡 (community plugin) |
 | **Cross-device live resume** | ✅ Seamless pickup | ❌ | ❌ | ✅ Sessions run on the server | ❌ |
-| **MCP server (AI agents)** | ✅ Built in, 94 tools, off by default | ? | ✅ | ❌ | 🟡 (community plugin) |
+| **MCP server (AI agents)** | ✅ Built in, 97 tools, off by default | ? | ✅ | ❌ | 🟡 (community plugin) |
 | **Team vaults** | ✅ Teams or self-hosted | ✅ Teams plan | ✅ Free, through your own Turso database | ✅ Self-hosted, share with users or roles | ❌ |
 | **Permissions** | ✅ Teams built-in roles / Business custom roles, per-member & per-object | 🟡 Business: can edit / can view per vault | 🟡 Roles not enforced | ✅ Roles, per-host sharing levels | ❌ |
 | **Plugins** | ✅ | ❌ | ✅ | ✅ | ✅ |
@@ -398,21 +398,21 @@ LIBGL_ALWAYS_SOFTWARE=1 pnpm tauri dev
 
 ### Desktop database workbench
 
-Open **Databases** in a vault. Choose **+ New Database** in the upper right and select SQL Server (SQL login), PostgreSQL, MySQL, MariaDB or SQLite. For server databases enter a host, port, database name and user. Give the connection a name and choose **Save connection**. The overview lists saved profiles. Choose **Open** or double-click a profile to start a session. The pencil opens its settings. When several vaults are selected, choose which vault owns the profile.
+Open **Databases** in a vault. **New connection** adds a SQL Server (SQL login), PostgreSQL, MySQL, MariaDB or SQLite connection; its menu also imports a connection URL or a `.pgpass` entry. **Discover** finds the PostgreSQL, MySQL, MariaDB and SQL Server containers running under Docker or Coolify on a saved SSH host and saves the ones you confirm. Connections can carry an environment (production, staging, test, development), a color, a folder and tags. When several vaults are selected, choose which vault owns the connection. **Connect** opens a session; open sessions appear as tabs in the app's title bar next to the terminal tabs.
 
-Enter the database password when connecting, select **Save password in vault** to remember it in the encrypted vault, or choose an existing keychain identity under **Password source**. Linked identities supply their current password on each connection. To replace a saved password, edit the connection and type its replacement. To forget it, clear the checkbox and save. Removing the profile also removes its saved password. SQLite profiles remember the file chosen in the native dialog and reopen read-only by default.
+Enter the database password when connecting, turn on **Save password in vault** to keep it in the encrypted vault, or choose an existing keychain identity under **Password source**. Linked identities supply their current password on each connection. Removing the connection also removes its saved password. SQLite connections remember the file chosen in the native dialog.
 
 Server connections verify the certificate chain and hostname by default. For servers without TLS, select **Transport → TLS mode → No TLS**. Over SSH, the tunnel encrypts traffic up to the SSH host. The remaining hop to the database may be unencrypted. SQL Server can enforce encryption on the server. You can select a PEM file containing a public CA certificate for a private server. To use SSH, open the SSH host in a Voltius terminal and select it under **Connection route**. Enter the database address and port as seen by the SSH host. For a database bound to the SSH host’s loopback interface, use **127.0.0.1**. If the certificate identifies the server by a different DNS name, enter that name under **TLS server name**. Locking Voltius closes database sessions.
 
-Select a table or view to browse, sort or filter rows. Keyed tables support updates and deletes with conflict detection. The editor runs selected SQL and supports explicit transactions. The grid exports displayed results to CSV or typed JSON, imports CSV in a transaction, and can generate SQL INSERT statements. The server account determines permissions.
+A session opens a workbench: an explorer tree (schemas, tables, views, routines, triggers and sequences down to columns, indexes and foreign keys) with a filter and pinned and recent objects, plus tabs for queries, tables and tools. **Ctrl+K** searches every object. Tables open with **Data**, **Structure**, **DDL**, **Relations** and **Design** views. Edit cells in place, paste from a spreadsheet, add or delete rows; changes stay marked until **Apply** writes them, and their SQL can be previewed first. Keyed tables detect conflicting changes. Filters are added per column and combine with a free WHERE clause. The server account determines permissions.
 
-Use **Run entire script** for SQLite statements, PostgreSQL dollar-quoted bodies, T-SQL `GO` batches and MySQL/MariaDB `DELIMITER` scripts. Execution stops at the first failure. Use explicit transactions where the engine supports them. **Database tools** shows indexes, foreign keys, views and triggers, plus server-specific routine, session and permission catalogs. The structure editor previews SQL for creating tables, indexes and views, adding columns and dropping tables or views.
+The SQL editor completes schemas, tables, columns and aliases. It runs the statement at the cursor or, with **Run script**, a whole script including PostgreSQL dollar-quoted bodies, T-SQL `GO` batches and MySQL/MariaDB `DELIMITER` blocks; execution stops at the first failure. A running statement can be cancelled without closing the connection. Queries run in auto-commit or manual transaction mode, and the status bar shows an open transaction. Plans can be explained and SQL formatted. History and saved queries are kept in the encrypted vault.
 
-**Export whole table** streams all rows of the selected object to CSV or newline-delimited typed JSON. Exports read from one cursor. The new file replaces the destination after the export finishes. The first JSON line contains column labels, followed by one typed row per line. CSV prefixes formula-like text with an apostrophe for spreadsheet use. SQL INSERT exports omit generated columns, so identity values can change when reimporting.
+Results export to CSV, TSV, JSON, NDJSON, SQL INSERT, Markdown, HTML or Excel. **Entire table as …** streams all rows of a table from one cursor; the new file replaces the destination after the export finishes. CSV prefixes formula-like text with an apostrophe for spreadsheet use. SQL INSERT exports omit generated columns, so identity values can change when reimporting. The tools add **Server monitor**, **Users & privileges**, **ER diagram**, **Schema diff**, **Data diff**, **Import data**, **SQL dump**, **Restore SQL dump** and **Copy table** between connections. The MCP server's database tools list open sessions, describe their schema and run one statement after approval; they refuse destructive statements and writes on production or read-only connections.
 
 For the full desktop build, install Maven and JDK 21 alongside the usual Voltius build prerequisites, set `JAVA_HOME`, and run `pnpm database:dev` or `pnpm database:build` on the target OS and architecture. The build packages the JDBC drivers and a private Java runtime. End users do not need to install Java. The standard build includes the SQLite backend.
 
-The grid also imports typed JSON exports (`.ndjson`) in a transaction, up to 10,000 rows and 8 MiB per file. Binary values, SQL NULL and 64-bit integers retain their types. Imports with generated columns require explicit confirmation to omit those columns. To change a binary cell, choose its replacement file in the row editor.
+**Import data** loads CSV or typed JSON exports (`.ndjson`) in a transaction. Binary values, SQL NULL and 64-bit integers retain their types. Imports with generated columns require explicit confirmation to omit those columns. To change a binary cell, choose its replacement file in the row editor.
 
 ### Cross-compiling in Docker
 
