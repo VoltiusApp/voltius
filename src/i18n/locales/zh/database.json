@@ -98,6 +98,16 @@
           "disable": "无 TLS"
         }
       }
+    },
+    "mobile": {
+      "viewLabel": "数据库视图",
+      "query": "查询",
+      "cards": "卡片",
+      "table": "表格",
+      "noTables": "此架构中没有表或视图。",
+      "columns_other": "{{n}} 列",
+      "tableCount_other": "{{n}} 个表",
+      "viewCount_other": "{{n}} 个视图"
     }
   }
 }

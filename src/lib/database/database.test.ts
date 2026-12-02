@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DbColumn, DbValue } from "@/services/database";
 import { cellText, columnKind, columnWidths, typeFamily } from "./values";
-import { filterRows, matchRanges, toTsv } from "./results";
+import { cardTitle, filterRows, matchRanges, toTsv } from "./results";
 import { defaultSchemaOf, quoteIdent, sqlNamespace, statementAt, tableSelectSql } from "./sql";
 
 const text = (v: string): DbValue => ({ t: "text", v });
@@ -83,6 +83,17 @@ describe("toTsv", () => {
   it("writes a header and quotes fields holding tabs, newlines or quotes", () => {
     const tsv = toTsv([col("id"), col("note")], [[int(1), text('a\tb')], [NULL, text('say "hi"')]]);
     expect(tsv).toBe('id\tnote\n1\t"a\tb"\n\t"say ""hi"""');
+  });
+});
+
+describe("cardTitle", () => {
+  it("joins the first two cells and labels NULL", () => {
+    expect(cardTitle([int(1042), text("pending"), text("ana@example.com")], "NULL")).toBe("1042 · pending");
+    expect(cardTitle([NULL, text("x")], "NULL")).toBe("NULL · x");
+  });
+
+  it("uses the lone cell of a one-column row", () => {
+    expect(cardTitle([text("only")], "NULL")).toBe("only");
   });
 });
 

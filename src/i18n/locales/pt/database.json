@@ -106,6 +106,22 @@
           "disable": "Sem TLS"
         }
       }
+    },
+    "mobile": {
+      "viewLabel": "Vista da base de dados",
+      "query": "Consulta",
+      "cards": "Cartões",
+      "table": "Tabela",
+      "noTables": "Não há tabelas nem vistas neste esquema.",
+      "columns_one": "{{n}} coluna",
+      "columns_many": "{{n}} colunas",
+      "columns_other": "{{n}} colunas",
+      "tableCount_one": "{{n}} tabela",
+      "tableCount_many": "{{n}} tabelas",
+      "tableCount_other": "{{n}} tabelas",
+      "viewCount_one": "{{n}} vista",
+      "viewCount_many": "{{n}} vistas",
+      "viewCount_other": "{{n}} vistas"
     }
   }
 }

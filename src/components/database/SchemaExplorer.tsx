@@ -1,9 +1,7 @@
 import { useState, type CSSProperties } from "react";
-import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
 import type { DbSchemaNode, DbTableNode } from "@/services/database";
-import { describeError } from "@/services/backendErrors";
 import { useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
@@ -14,12 +12,8 @@ import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { databaseSubtitle } from "@/utils/connectionType";
 import { EnvironmentPill } from "@/components/shared/HostPill";
-import { ColumnTypeTag, CountTag, SchemaTreeRow, columnIcon, tableIcon } from "./shared/SchemaTreeRow";
-
-const FOLDERS = [
-  { kind: "table", labelKey: "database.workspace.explorer.tables" },
-  { kind: "view", labelKey: "database.workspace.explorer.views" },
-] as const;
+import { ColumnTypeTag, CountTag, SchemaTreeRow, TABLE_KINDS, columnIcon, tableIcon } from "./shared/SchemaTreeRow";
+import { SchemaLoadState } from "./shared/SchemaLoadState";
 
 function toggled(set: ReadonlySet<string>, key: string): Set<string> {
   const next = new Set(set);
@@ -72,7 +66,7 @@ export function SchemaExplorer({ sessionId, connection, style }: { sessionId: st
 
   const schemaRows = (schema: DbSchemaNode) => {
     const key = `s:${schema.name}`;
-    const folders = FOLDERS.map((f) => ({ ...f, key: `f:${schema.name}:${f.kind}`, tables: visibleTables(schema, f.kind) }))
+    const folders = TABLE_KINDS.map((f) => ({ ...f, key: `f:${schema.name}:${f.kind}`, tables: visibleTables(schema, f.kind) }))
       .filter((f) => f.tables.length > 0 || (!needle && f.kind === "table"));
     if (needle && folders.length === 0) return [];
     const open = !collapsed.has(key);
@@ -126,17 +120,7 @@ export function SchemaExplorer({ sessionId, connection, style }: { sessionId: st
         <FilterInput full value={filter} onChange={setFilter} placeholder={t("database.workspace.explorer.filter")} />
       </div>
       <div role="tree" aria-label={t("database.workspace.explorer.label")} className="flex-1 overflow-y-auto py-1">
-        {session?.schemaLoading && !session.schema && (
-          <div className="flex items-center justify-center h-16"><Icon icon="lucide:loader-circle" width={16} className="animate-spin text-(--t-text-dim)" /></div>
-        )}
-        {session?.schemaError && (
-          <div className="px-3 py-2 text-xs text-(--t-status-error)">
-            {describeError(session.schemaError, t)}{" "}
-            <button type="button" className="underline opacity-80 hover:opacity-100" onClick={() => void loadSchema(sessionId, true)}>
-              {t("database.workspace.explorer.retry")}
-            </button>
-          </div>
-        )}
+        <SchemaLoadState sessionId={sessionId} session={session} />
         {session?.schema?.schemas.flatMap(schemaRows)}
       </div>
     </div>

@@ -102,6 +102,19 @@
           "disable": "No TLS"
         }
       }
+    },
+    "mobile": {
+      "viewLabel": "Database view",
+      "query": "Query",
+      "cards": "Cards",
+      "table": "Table",
+      "noTables": "No tables or views in this schema.",
+      "columns_one": "{{n}} column",
+      "columns_other": "{{n}} columns",
+      "tableCount_one": "{{n}} table",
+      "tableCount_other": "{{n}} tables",
+      "viewCount_one": "{{n}} view",
+      "viewCount_other": "{{n}} views"
     }
   }
 }

@@ -29,11 +29,12 @@ interface SqlEditorProps {
   sessionId: string;
   viewRef?: MutableRefObject<EditorView | null>;
   fontSize?: string;
+  wrap?: boolean;
   className?: string;
   children?: ReactNode;
 }
 
-export function SqlEditor({ sessionId, viewRef, fontSize, className = "relative flex-1 min-h-0", children }: SqlEditorProps) {
+export function SqlEditor({ sessionId, viewRef, fontSize, wrap = false, className = "relative flex-1 min-h-0", children }: SqlEditorProps) {
   const session = useDbSession(sessionId);
   const setText = useDatabaseStore((s) => s.setText);
   const themeExt = useCmTheme();
@@ -57,8 +58,12 @@ export function SqlEditor({ sessionId, viewRef, fontSize, className = "relative 
     [sessionId],
   );
   const extensions = useMemo(
-    () => [...themeExt, language, runKeys, ...(fontSize ? [EditorView.theme({ "&": { fontSize } })] : [])],
-    [themeExt, language, runKeys, fontSize],
+    () => [
+      ...themeExt, language, runKeys,
+      ...(fontSize ? [EditorView.theme({ "&": { fontSize } })] : []),
+      ...(wrap ? [EditorView.lineWrapping] : []),
+    ],
+    [themeExt, language, runKeys, fontSize, wrap],
   );
 
   return (

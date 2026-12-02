@@ -25,3 +25,9 @@ export function toTsv(columns: readonly DbColumn[], rows: readonly DbValue[][]):
   const lines = [columns.map((c) => tsvField(c.name)), ...rows.map((r) => r.map((v) => tsvField(cellText(v))))];
   return lines.map((cells) => cells.join("\t")).join("\n");
 }
+
+export const CARD_TITLE_COLUMNS = 2;
+
+export function cardTitle(row: readonly DbValue[], nullLabel: string): string {
+  return row.slice(0, CARD_TITLE_COLUMNS).map((v) => (v.t === "null" ? nullLabel : cellText(v))).join(" · ");
+}

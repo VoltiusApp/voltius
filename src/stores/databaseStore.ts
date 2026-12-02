@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { create } from "zustand";
 import {
   dbCancel, dbClose, dbExecute, dbSchema, dbSplit,
@@ -187,4 +188,17 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
 export function useDbSession(sessionId: string): DbSessionState | undefined {
   return useDatabaseStore((s) => s.sessions[sessionId]);
+}
+
+/** The workspace's session state, created on mount; the schema loads once the backend session is open. */
+export function useWorkspaceSession(sessionId: string, engine: DatabaseEngine, connected = true): DbSessionState | undefined {
+  const ensure = useDatabaseStore((s) => s.ensure);
+  const loadSchema = useDatabaseStore((s) => s.loadSchema);
+  const session = useDbSession(sessionId);
+  const status = session?.status;
+  useEffect(() => ensure(sessionId, engine), [ensure, sessionId, engine]);
+  useEffect(() => {
+    if (connected && status === "ready") void loadSchema(sessionId);
+  }, [connected, status, loadSchema, sessionId]);
+  return session;
 }

@@ -16,6 +16,11 @@ const FAMILY_ICON: Record<TypeFamily, string> = {
   text: "lucide:type",
 };
 
+export const TABLE_KINDS = [
+  { kind: "table", labelKey: "database.workspace.explorer.tables" },
+  { kind: "view", labelKey: "database.workspace.explorer.views" },
+] as const;
+
 export const tableIcon = (table: Pick<DbTableNode, "kind">) => (table.kind === "view" ? "lucide:eye" : "lucide:table");
 
 export const columnIcon = (column: DbColumnNode) => (column.primary_key ? "lucide:key-round" : FAMILY_ICON[typeFamily(column.type_name)]);

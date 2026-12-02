@@ -110,6 +110,25 @@
           "disable": "Без TLS"
         }
       }
+    },
+    "mobile": {
+      "viewLabel": "Вид базы данных",
+      "query": "Запрос",
+      "cards": "Карточки",
+      "table": "Таблица",
+      "noTables": "В этой схеме нет таблиц и представлений.",
+      "columns_one": "{{n}} столбец",
+      "columns_few": "{{n}} столбца",
+      "columns_many": "{{n}} столбцов",
+      "columns_other": "{{n}} столбца",
+      "tableCount_one": "{{n}} таблица",
+      "tableCount_few": "{{n}} таблицы",
+      "tableCount_many": "{{n}} таблиц",
+      "tableCount_other": "{{n}} таблицы",
+      "viewCount_one": "{{n}} представление",
+      "viewCount_few": "{{n}} представления",
+      "viewCount_many": "{{n}} представлений",
+      "viewCount_other": "{{n}} представления"
     }
   }
 }

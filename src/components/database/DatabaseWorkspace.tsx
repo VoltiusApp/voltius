@@ -1,9 +1,9 @@
-import { useEffect, useRef, type KeyboardEvent, type MutableRefObject } from "react";
+import { useRef, type KeyboardEvent, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
 import { describeError } from "@/services/backendErrors";
-import { ROW_LIMITS, useDatabaseStore, useDbSession, type DbSessionState } from "@/stores/databaseStore";
+import { ROW_LIMITS, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
 import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
@@ -59,20 +59,12 @@ function GapHandle({ axis, label, drag, value, range, defaultValue, onResize }: 
 
 export function DatabaseWorkspace({ sessionId, connection }: { sessionId: string; connection: Connection }) {
   const engine = connection.database?.engine ?? "postgres";
-  const ensure = useDatabaseStore((s) => s.ensure);
-  const loadSchema = useDatabaseStore((s) => s.loadSchema);
-  const session = useDbSession(sessionId);
-  const status = session?.status;
+  const session = useWorkspaceSession(sessionId, engine);
   const layout = useUIStore((s) => s.databaseLayout);
   const setLayout = useUIStore((s) => s.setDatabaseLayout);
   const columnRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const { t } = useTranslation();
-
-  useEffect(() => ensure(sessionId, engine), [ensure, sessionId, engine]);
-  useEffect(() => {
-    if (status === "ready") void loadSchema(sessionId);
-  }, [status, loadSchema, sessionId]);
 
   const explorerDrag = usePointerDrag({
     cursor: "col-resize",

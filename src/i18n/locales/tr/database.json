@@ -102,6 +102,19 @@
           "disable": "TLS yok"
         }
       }
+    },
+    "mobile": {
+      "viewLabel": "Veritabanı görünümü",
+      "query": "Sorgu",
+      "cards": "Kartlar",
+      "table": "Tablo",
+      "noTables": "Bu şemada tablo veya görünüm yok.",
+      "columns_one": "{{n}} sütun",
+      "columns_other": "{{n}} sütun",
+      "tableCount_one": "{{n}} tablo",
+      "tableCount_other": "{{n}} tablo",
+      "viewCount_one": "{{n}} görünüm",
+      "viewCount_other": "{{n}} görünüm"
     }
   }
 }

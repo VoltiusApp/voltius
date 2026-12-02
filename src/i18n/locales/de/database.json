@@ -102,6 +102,19 @@
           "disable": "Kein TLS"
         }
       }
+    },
+    "mobile": {
+      "viewLabel": "Datenbankansicht",
+      "query": "Abfrage",
+      "cards": "Karten",
+      "table": "Tabelle",
+      "noTables": "Keine Tabellen oder Ansichten in diesem Schema.",
+      "columns_one": "{{n}} Spalte",
+      "columns_other": "{{n}} Spalten",
+      "tableCount_one": "{{n}} Tabelle",
+      "tableCount_other": "{{n}} Tabellen",
+      "viewCount_one": "{{n}} Ansicht",
+      "viewCount_other": "{{n}} Ansichten"
     }
   }
 }

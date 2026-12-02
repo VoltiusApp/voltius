@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "@/utils/localeFormat";
@@ -12,13 +12,14 @@ function useElapsedSeconds(startedAt: number): string {
   return formatNumber(Math.max(0, now - startedAt) / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-export function RunningIndicator({ startedAt }: { startedAt: number }) {
+export function RunningIndicator({ startedAt, children }: { startedAt: number; children?: ReactNode }) {
   const { t } = useTranslation();
   const seconds = useElapsedSeconds(startedAt);
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3" role="status">
       <Icon icon="lucide:loader-circle" width={24} className="animate-spin text-(--t-accent)" />
       <span className="text-sm text-(--t-text-secondary) tabular-nums">{t("database.workspace.results.running", { seconds })}</span>
+      {children}
     </div>
   );
 }

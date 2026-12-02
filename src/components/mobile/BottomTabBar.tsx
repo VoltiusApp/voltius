@@ -20,7 +20,7 @@ function getTabs(t: TFunction): { id: MobileTab; label: string; icon: string }[]
 }
 
 /** M3 active indicator: tinted from the theme accent, grows from the centre. */
-const INDICATOR_BG = "color-mix(in srgb, var(--t-accent) 24%, transparent)";
+export const INDICATOR_BG = "color-mix(in srgb, var(--t-accent) 24%, transparent)";
 const INDICATOR_TRANSITION = [transition("transform", "medium1", "emphasized"), transition("opacity", "short3", "standard")].join(", ");
 
 /**
