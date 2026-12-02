@@ -83,6 +83,7 @@
     "db-tls-failed": "A ligação segura (TLS) à base de dados falhou. Verifique o certificado do servidor ou o modo TLS da ligação.",
     "db-cancelled": "A consulta foi cancelada.",
     "db-closed": "A ligação à base de dados foi fechada. Volte a ligar para continuar.",
+    "db-conflict": "A linha em que {{row}} foi alterada ou eliminada desde que os resultados foram carregados. Nada foi guardado.",
     "pair": {
       "ended": {
         "accountDevice": "O outro dispositivo tem sessão iniciada numa conta Voltius. Inicie sessão aqui com a mesma conta.",

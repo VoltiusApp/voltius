@@ -7,8 +7,10 @@ use crate::{
     Value,
 };
 use mysql_async::consts::{ColumnType, StatusFlags};
-use mysql_async::prelude::Queryable;
-use mysql_async::{ClientIdentity, Conn, IoError, Opts, OptsBuilder, Row, SslOpts};
+use mysql_async::prelude::{Protocol, Queryable};
+use mysql_async::{
+    ClientIdentity, Conn, IoError, Opts, OptsBuilder, Params, QueryResult, Row, SslOpts,
+};
 use std::str::FromStr;
 
 const BINARY_CHARSET: u16 = 63;
@@ -64,6 +66,8 @@ pub(crate) async fn connect(
         .pass(opts.password.clone())
         .db_name(opts.database.clone())
         .prefer_socket(false)
+        // An edit that rewrites a value unchanged still matched its row.
+        .client_found_rows(true)
         .ssl_opts(ssl_opts(&opts.tls, &opts.host)?)
         .into();
     let mut conn = Conn::new(my_opts.clone()).await?;
@@ -95,21 +99,27 @@ impl Mysql {
     }
 
     async fn query(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
-        let mut result = self.conn.query_iter(sql).await?;
-        while let Some(columns) = result.columns() {
-            if columns.is_empty() {
-                out.affected(result.affected_rows());
-            } else {
-                out.begin(columns.iter().map(column).collect());
-            }
-            while let Some(row) = result.next().await? {
-                if !out.push(|| decode_row(row)) {
-                    return result.drop_result().await.map_err(DbError::from);
-                }
+        drain(self.conn.query_iter(sql).await?, out).await
+    }
+}
+
+async fn drain<P: Protocol>(
+    mut result: QueryResult<'_, '_, P>,
+    out: &mut Out<'_>,
+) -> Result<(), DbError> {
+    while let Some(columns) = result.columns() {
+        if columns.is_empty() {
+            out.affected(result.affected_rows());
+        } else {
+            out.begin(columns.iter().map(column).collect());
+        }
+        while let Some(row) = result.next().await? {
+            if !out.push(|| decode_row(row)) {
+                return result.drop_result().await.map_err(DbError::from);
             }
         }
-        Ok(())
     }
+    Ok(())
 }
 
 #[async_trait::async_trait]
@@ -123,6 +133,20 @@ impl Driver for Mysql {
             self.query(&sql[range], out).await?;
         }
         Ok(())
+    }
+
+    async fn bound(
+        &mut self,
+        sql: &str,
+        params: &[Option<String>],
+        out: &mut Out<'_>,
+    ) -> Result<(), DbError> {
+        let values = params.iter().map(|p| match p {
+            Some(text) => mysql_async::Value::Bytes(text.clone().into_bytes()),
+            None => mysql_async::Value::NULL,
+        });
+        let params = Params::Positional(values.collect());
+        drain(self.conn.exec_iter(sql, params).await?, out).await
     }
 
     async fn batch(&mut self, sql: &str) -> Result<(), DbError> {

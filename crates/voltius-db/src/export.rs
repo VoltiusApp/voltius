@@ -55,7 +55,7 @@ pub fn sql_literal(engine: Engine, value: &Value) -> String {
     }
 }
 
-fn string_literal(engine: Engine, s: &str) -> String {
+pub(crate) fn string_literal(engine: Engine, s: &str) -> String {
     let quoted = s.replace('\'', "''");
     match engine {
         Engine::Mysql | Engine::Mariadb => format!("'{}'", quoted.replace('\\', "\\\\")),

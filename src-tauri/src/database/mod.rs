@@ -22,8 +22,9 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tokio::sync::Mutex;
 use voltius_db::{
-    Canceller, Column, ConnectOptions, DbError, DbErrorKind, Engine, ExecOptions, ExecSummary,
-    ExportFormat, ResultSink, SchemaTree, Session, TableRef, TlsMode, TlsOptions, Transport, Value,
+    Canceller, Column, ConnectOptions, DbError, DbErrorKind, EditSource, EditTarget, Engine,
+    ExecOptions, ExecSummary, ExportFormat, ResultSink, RowChange, SchemaTree, Session, TableRef,
+    TlsMode, TlsOptions, Transport, Value,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -161,13 +162,10 @@ async fn close_entry(entry: Arc<DbEntry>) {
 }
 
 // The session refuses too; this one answers without waiting behind a running query's lock.
-fn refuse_write(engine: Engine, read_only: bool, sql: &str) -> Result<(), AppError> {
-    if read_only && !voltius_db::is_read_only_statement(engine, sql) {
-        return Err(DbError {
-            kind: DbErrorKind::ReadOnly,
-            message: "This connection is read-only: the statement would change data".into(),
-        }
-        .into());
+fn refuse_write(read_only: bool, writes: impl FnOnce() -> bool) -> Result<(), AppError> {
+    if read_only && writes() {
+        let message = "This connection is read-only: the change was not sent";
+        return Err(DbError::new(DbErrorKind::ReadOnly, message).into());
     }
     Ok(())
 }
@@ -317,7 +315,9 @@ pub async fn db_execute(
 ) -> Result<(), AppError> {
     let entry = sessions.get(&session_id)?;
     let read_only = read_only.unwrap_or(false);
-    refuse_write(entry.engine, entry.read_only || read_only, &sql)?;
+    refuse_write(entry.read_only || read_only, || {
+        !voltius_db::is_read_only_statement(entry.engine, &sql)
+    })?;
     let mut slot = entry.session.lock().await;
     let session = live(&mut slot)?;
     let opts = ExecOptions {
@@ -369,6 +369,39 @@ pub async fn db_export_table(
         let _ = std::fs::remove_file(&path);
     }
     Ok(exported?)
+}
+
+#[tauri::command]
+pub async fn db_apply_changes(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    target: EditTarget,
+    changes: Vec<RowChange>,
+) -> Result<usize, AppError> {
+    let entry = sessions.get(&session_id)?;
+    refuse_write(entry.read_only, || true)?;
+    let mut slot = entry.session.lock().await;
+    let session = live(&mut slot)?;
+    Ok(session.apply_changes(&target, &changes).await?)
+}
+
+/// The statements `db_apply_changes` would run, values shown as literals.
+#[tauri::command]
+pub async fn db_preview_changes(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    target: EditTarget,
+    changes: Vec<RowChange>,
+) -> Result<Vec<String>, AppError> {
+    let entry = sessions.get(&session_id)?;
+    let mut slot = entry.session.lock().await;
+    let session = live(&mut slot)?;
+    Ok(session.preview_changes(&target, &changes).await?)
+}
+
+#[tauri::command]
+pub async fn db_edit_source(engine: Engine, sql: String) -> Option<EditSource> {
+    voltius_db::edit_source(engine, &sql)
 }
 
 #[tauri::command]
@@ -549,10 +582,37 @@ mod tests {
 
     #[test]
     fn a_read_only_profile_refuses_a_write_before_sending_it() {
-        let err = refuse_write(Engine::Postgres, true, "DELETE FROM users").unwrap_err();
+        let err = refuse_write(true, || true).unwrap_err();
         assert_eq!(err.code(), Some(ErrorCode::DbReadOnly));
-        assert!(refuse_write(Engine::Postgres, true, "SELECT 1").is_ok());
-        assert!(refuse_write(Engine::Postgres, false, "DELETE FROM users").is_ok());
+        assert!(refuse_write(true, || false).is_ok());
+        assert!(refuse_write(false, || true).is_ok());
+    }
+
+    #[test]
+    fn changes_read_the_frontend_shape() {
+        let target: EditTarget = serde_json::from_value(serde_json::json!({
+            "schema": "public", "table": "users", "primaryKey": ["id"],
+        }))
+        .unwrap();
+        assert_eq!(target.primary_key, ["id"]);
+        let change: RowChange = serde_json::from_value(serde_json::json!({
+            "kind": "update", "key": { "id": "3" }, "values": { "name": null },
+            "original": { "name": "Ann" },
+        }))
+        .unwrap();
+        assert_eq!(change.values["name"], None);
+        assert_eq!(change.original["name"].as_deref(), Some("Ann"));
+    }
+
+    #[test]
+    fn a_conflict_names_its_row_for_the_ui() {
+        let err = AppError::from(DbError {
+            row: Some("id = 3".into()),
+            ..DbError::new(DbErrorKind::Conflict, "changed")
+        });
+        let json = serde_json::to_value(&err).unwrap();
+        assert_eq!(json["code"], "db-conflict");
+        assert_eq!(json["params"]["row"], "id = 3");
     }
 
     #[test]

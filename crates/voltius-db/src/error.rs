@@ -14,6 +14,7 @@ pub enum DbErrorKind {
     ReadOnly,
     Cancelled,
     Closed,
+    Conflict,
     Unsupported,
     Other,
 }
@@ -22,6 +23,8 @@ pub enum DbErrorKind {
 pub struct DbError {
     pub kind: DbErrorKind,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row: Option<String>,
 }
 
 impl DbError {
@@ -29,6 +32,15 @@ impl DbError {
         Self {
             kind,
             message: message.into(),
+            row: None,
+        }
+    }
+
+    pub(crate) fn conflict(row: String) -> Self {
+        let message = format!("The row where {row} changed or was deleted since it was loaded");
+        Self {
+            row: Some(row),
+            ..Self::new(DbErrorKind::Conflict, message)
         }
     }
 

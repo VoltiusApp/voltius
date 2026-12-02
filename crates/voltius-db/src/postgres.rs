@@ -15,8 +15,8 @@ use std::fmt::Write;
 use tokio_postgres::config::SslMode;
 use tokio_postgres::error::SqlState;
 use tokio_postgres::tls::MakeTlsConnect;
-use tokio_postgres::types::{FromSql, Kind, ToSql, Type};
-use tokio_postgres::{CancelToken, Client, Row};
+use tokio_postgres::types::{FromSql, Kind, Type};
+use tokio_postgres::{CancelToken, Client, Row, Statement};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
 type BoxError = Box<dyn Error + Sync + Send>;
@@ -84,26 +84,37 @@ fn send_cancel(
     })
 }
 
+impl Postgres {
+    async fn stream(
+        &self,
+        statement: &Statement,
+        params: &[Option<String>],
+        out: &mut Out<'_>,
+    ) -> Result<(), DbError> {
+        let columns = statement.columns();
+        if !columns.is_empty() {
+            out.begin(columns.iter().map(column).collect());
+        }
+        let rows = self.client.query_raw(statement, params).await?;
+        let mut rows = std::pin::pin!(rows);
+        while let Some(row) = rows.try_next().await? {
+            if !out.push(|| decode_row(&row)) {
+                break;
+            }
+        }
+        if let Some(n) = rows.rows_affected().filter(|_| columns.is_empty()) {
+            out.affected(n);
+        }
+        Ok(())
+    }
+}
+
 #[async_trait::async_trait]
 impl Driver for Postgres {
     async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
         for range in split_statements(Engine::Postgres, sql) {
             let statement = self.client.prepare(&sql[range]).await?;
-            let columns = statement.columns();
-            if !columns.is_empty() {
-                out.begin(columns.iter().map(column).collect());
-            }
-            let params = std::iter::empty::<&(dyn ToSql + Sync)>();
-            let rows = self.client.query_raw(&statement, params).await?;
-            let mut rows = std::pin::pin!(rows);
-            while let Some(row) = rows.try_next().await? {
-                if !out.push(|| decode_row(&row)) {
-                    break;
-                }
-            }
-            if let Some(n) = rows.rows_affected().filter(|_| columns.is_empty()) {
-                out.affected(n);
-            }
+            self.stream(&statement, &[], out).await?;
         }
         Ok(())
     }
@@ -119,6 +130,17 @@ impl Driver for Postgres {
         let read = "SELECT current_setting('voltius.in_transaction', true) = 'on'";
         let row = self.client.query_one(read, &[]).await?;
         Ok(row.get::<_, Option<bool>>(0) == Some(true))
+    }
+
+    async fn bound(
+        &mut self,
+        sql: &str,
+        params: &[Option<String>],
+        out: &mut Out<'_>,
+    ) -> Result<(), DbError> {
+        let types = vec![Type::TEXT; params.len()];
+        let statement = self.client.prepare_typed(sql, &types).await?;
+        self.stream(&statement, params, out).await
     }
 
     async fn close(self) {}

@@ -83,6 +83,7 @@
     "db-tls-failed": "Veritabanına güvenli (TLS) bağlantı kurulamadı. Sunucunun sertifikasını veya bağlantının TLS modunu kontrol edin.",
     "db-cancelled": "Sorgu iptal edildi.",
     "db-closed": "Veritabanı bağlantısı kapatıldı. Devam etmek için yeniden bağlanın.",
+    "db-conflict": "{{row}} olan satır, sonuçlar yüklendikten sonra değiştirildi veya silindi. Hiçbir şey kaydedilmedi.",
     "pair": {
       "ended": {
         "accountDevice": "Diğer cihaz bir Voltius hesabına giriş yapmış. Burada aynı hesapla giriş yapın.",

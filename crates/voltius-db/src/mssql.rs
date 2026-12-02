@@ -9,7 +9,9 @@ use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime};
 use futures_util::TryStreamExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use tiberius::{AuthMethod, Client, ColumnData, Config, EncryptionLevel, FromSql, QueryItem};
+use tiberius::{
+    AuthMethod, Client, ColumnData, Config, EncryptionLevel, FromSql, QueryItem, ToSql,
+};
 use tokio_util::compat::{Compat, TokioAsyncWriteCompatExt};
 
 pub(crate) struct Mssql {
@@ -90,6 +92,19 @@ impl Driver for Mssql {
 
     async fn in_transaction(&mut self) -> Result<bool, DbError> {
         Ok(self.scalar("SELECT @@TRANCOUNT").await?.truthy())
+    }
+
+    // Only edits bind values here, and they return no rows.
+    async fn bound(
+        &mut self,
+        sql: &str,
+        params: &[Option<String>],
+        out: &mut Out<'_>,
+    ) -> Result<(), DbError> {
+        let params: Vec<&dyn ToSql> = params.iter().map(|p| p as &dyn ToSql).collect();
+        let result = self.client.execute(sql, &params).await?;
+        out.affected(result.rows_affected().iter().sum());
+        Ok(())
     }
 
     async fn close(self) {

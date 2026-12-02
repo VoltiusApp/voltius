@@ -1,4 +1,5 @@
 use crate::Engine;
+use serde::Serialize;
 use std::ops::Range;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -349,6 +350,153 @@ impl Statement<'_> {
     }
 }
 
+/// The one table a plain `SELECT` reads, so its rows can be edited by primary key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct EditSource {
+    pub schema: Option<String>,
+    pub table: String,
+}
+
+const SOURCE_DENIED: &[&str] = &[
+    "JOIN",
+    "UNION",
+    "INTERSECT",
+    "EXCEPT",
+    "GROUP",
+    "HAVING",
+    "WINDOW",
+    "INTO",
+    "DISTINCT",
+    "PIVOT",
+    "UNPIVOT",
+    "APPLY",
+];
+const SOURCE_CLAUSES: &[&str] = &["WHERE", "ORDER", "LIMIT", "OFFSET", "FETCH"];
+
+struct Cursor<'a> {
+    engine: Engine,
+    sql: &'a str,
+    tokens: &'a [Token],
+}
+
+impl Cursor<'_> {
+    fn text(&self) -> Option<(Kind, &str)> {
+        let t = self.tokens.first()?;
+        Some((t.kind, &self.sql[t.start..t.end]))
+    }
+
+    fn advance(&mut self) {
+        self.tokens = self.tokens.get(1..).unwrap_or_default();
+    }
+
+    fn at_word(&self, keywords: &[&str]) -> bool {
+        matches!(self.text(), Some((Kind::Word, w)) if is_any(w, keywords))
+    }
+
+    fn eat_word(&mut self, keywords: &[&str]) -> bool {
+        let at = self.at_word(keywords);
+        if at {
+            self.advance();
+        }
+        at
+    }
+
+    fn eat_punct(&mut self, punct: u8) -> bool {
+        let at = matches!(self.text(), Some((Kind::Punct(p), _)) if p == punct);
+        if at {
+            self.advance();
+        }
+        at
+    }
+
+    fn name(&mut self) -> Option<String> {
+        let (kind, text) = self.text()?;
+        let first = text.chars().next()?;
+        let name = match kind {
+            Kind::Word if first.is_ascii_digit() || "@$#".contains(first) => return None,
+            Kind::Word if self.engine == Engine::Postgres => text.to_lowercase(),
+            Kind::Word => text.to_owned(),
+            Kind::Quoted => unquote(self.engine, text)?,
+            Kind::Punct(_) => return None,
+        };
+        self.advance();
+        Some(name)
+    }
+
+    fn path(&mut self) -> Option<Vec<String>> {
+        let mut parts = vec![self.name()?];
+        while self.eat_punct(b'.') {
+            parts.push(self.name()?);
+        }
+        Some(parts)
+    }
+}
+
+fn unquote(engine: Engine, text: &str) -> Option<String> {
+    let open = text.chars().next()?;
+    let allowed = match engine {
+        Engine::Postgres => "\"",
+        Engine::Mysql | Engine::Mariadb => "`",
+        Engine::Mssql => "[\"",
+        Engine::Sqlite => "\"`[",
+    };
+    if !allowed.contains(open) {
+        return None;
+    }
+    let close = if open == '[' { ']' } else { open };
+    let inner = text.strip_prefix(open)?.strip_suffix(close)?;
+    Some(inner.replace(&format!("{close}{close}"), &close.to_string()))
+}
+
+impl Statement<'_> {
+    fn edit_source(&self, engine: Engine) -> Option<EditSource> {
+        let selects = self.words().filter(|w| is_any(w, &["SELECT"])).count();
+        if selects != 1 || self.has_word(SOURCE_DENIED) {
+            return None;
+        }
+        let mut at = Cursor {
+            engine,
+            sql: self.sql,
+            tokens: self.tokens,
+        };
+        if !at.eat_word(&["SELECT"]) {
+            return None;
+        }
+        if engine == Engine::Mssql && at.eat_word(&["TOP"]) {
+            let wrapped = at.eat_punct(b'(');
+            at.advance();
+            if wrapped && !at.eat_punct(b')') {
+                return None;
+            }
+        }
+        if !at.eat_punct(b'*') {
+            at.path()?;
+            while at.eat_punct(b',') {
+                at.path()?;
+            }
+        }
+        if !at.eat_word(&["FROM"]) {
+            return None;
+        }
+        let mut table = at.path()?;
+        if table.len() > 2 {
+            return None;
+        }
+        let alias = at.eat_word(&["AS"]) || !(at.tokens.is_empty() || at.at_word(SOURCE_CLAUSES));
+        if alias {
+            at.name()?;
+        }
+        if !(at.tokens.is_empty() || at.at_word(SOURCE_CLAUSES)) {
+            return None;
+        }
+        let name = table.pop()?;
+        Some(EditSource {
+            schema: table.pop(),
+            table: name,
+        })
+    }
+}
+
 // CREATE bodies (procedures, triggers, BEGIN ATOMIC) hold `;`; END IF/LOOP close uncounted opens.
 fn block_step(prev: Option<&str>, word: &str, next: Option<&str>) -> isize {
     let control = ["IF", "LOOP", "WHILE", "REPEAT"];
@@ -423,6 +571,18 @@ pub fn quote_ident(engine: Engine, name: &str) -> String {
     format!("{open}{doubled}{close}")
 }
 
+pub fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
+    with_statements(
+        engine,
+        is_mysql(engine),
+        sql,
+        |statements| match statements[..] {
+            [ref only] => only.edit_source(engine),
+            _ => None,
+        },
+    )
+}
+
 pub fn is_read_only_statement(engine: Engine, sql: &str) -> bool {
     backslash_modes(engine).iter().all(|&backslash| {
         with_statements(engine, backslash, sql, |statements| {
@@ -486,6 +646,51 @@ mod tests {
     #[test]
     fn mssql_brackets() {
         assert_eq!(pieces(Mssql, "SELECT [a;b] FROM #t; SELECT 2").len(), 2);
+    }
+
+    fn source(schema: Option<&str>, table: &str) -> Option<EditSource> {
+        Some(EditSource {
+            schema: schema.map(str::to_owned),
+            table: table.to_owned(),
+        })
+    }
+
+    #[test]
+    fn edit_source_reads_one_plain_table() {
+        let preview = "SELECT * FROM \"public\".\"Users\" LIMIT 1000;";
+        assert_eq!(
+            edit_source(Postgres, preview),
+            source(Some("public"), "Users")
+        );
+        let listed = "-- mine\nSELECT u.id, Name FROM Users u WHERE id > 3 ORDER BY 1";
+        assert_eq!(edit_source(Postgres, listed), source(None, "users"));
+        assert_eq!(edit_source(Mysql, listed), source(None, "Users"));
+        let top = "SELECT TOP (10) [id], [a]]b] FROM [dbo].[t] AS x";
+        assert_eq!(edit_source(Mssql, top), source(Some("dbo"), "t"));
+        let quoted = "SELECT `id` FROM `shop`.`orders` WHERE note = 'JOIN'";
+        assert_eq!(edit_source(Mariadb, quoted), source(Some("shop"), "orders"));
+    }
+
+    #[test]
+    fn edit_source_rejects_anything_but_one_plain_table() {
+        for sql in [
+            "SELECT * FROM a JOIN b ON a.id = b.id",
+            "SELECT * FROM a, b",
+            "SELECT count(*) FROM a",
+            "SELECT id AS x FROM a",
+            "SELECT DISTINCT id FROM a",
+            "SELECT * FROM a WHERE id IN (SELECT id FROM b)",
+            "SELECT * FROM a; SELECT * FROM b",
+            "SELECT id FROM a GROUP BY id",
+            "SELECT 1 FROM a",
+            "SELECT * FROM x.y.z",
+            "UPDATE a SET id = 1",
+            "SELECT * FROM 'a'",
+            "WITH c AS (SELECT 1) SELECT * FROM c",
+        ] {
+            assert_eq!(edit_source(Postgres, sql), None, "{sql}");
+        }
+        assert_eq!(edit_source(Mysql, "SELECT * FROM \"a\""), None);
     }
 
     #[test]

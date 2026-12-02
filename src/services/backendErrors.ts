@@ -89,6 +89,7 @@ export const BACKEND_ERROR_CODES = [
   "db-tls-failed",
   "db-cancelled",
   "db-closed",
+  "db-conflict",
 ] as const;
 
 export type BackendErrorCode = (typeof BACKEND_ERROR_CODES)[number];

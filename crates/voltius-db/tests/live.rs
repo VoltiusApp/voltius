@@ -1,8 +1,9 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    connect, export_table, Collected, ConnectOptions, DbErrorKind, Engine, ExecOptions,
-    ExportFormat, Session, TableKind, TableRef, TlsMode, TlsOptions, Transport, Value,
+    connect, export_table, ChangeKind, Collected, ConnectOptions, DbErrorKind, EditTarget, Engine,
+    ExecOptions, ExportFormat, RowChange, RowValues, Session, TableKind, TableRef, TlsMode,
+    TlsOptions, Transport, Value,
 };
 
 struct Case {
@@ -370,6 +371,120 @@ async fn check_export(reader: &mut dyn Session) {
     }
 }
 
+fn values(pairs: &[(&str, Option<&str>)]) -> RowValues {
+    let owned = pairs
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), v.map(str::to_owned)));
+    owned.collect()
+}
+
+fn change(kind: ChangeKind, id: &str, new: Option<&str>, old: Option<&str>) -> RowChange {
+    let named = |v: Option<&str>| values(&[("name", v)]);
+    let (key, values, original) = match kind {
+        ChangeKind::Insert => (
+            RowValues::new(),
+            values(&[("id", Some(id)), ("name", new)]),
+            RowValues::new(),
+        ),
+        ChangeKind::Update => (values(&[("id", Some(id))]), named(new), named(old)),
+        ChangeKind::Delete => (
+            values(&[("id", Some(id))]),
+            RowValues::new(),
+            RowValues::new(),
+        ),
+    };
+    RowChange {
+        kind,
+        key,
+        values,
+        original,
+    }
+}
+
+async fn names(session: &mut dyn Session) -> Vec<(Value, Value)> {
+    let sql = "SELECT id, name FROM voltius_live_t ORDER BY id";
+    rows(session, sql)
+        .await
+        .into_iter()
+        .map(|r| (r[0].clone(), r[1].clone()))
+        .collect()
+}
+
+fn named(rows: &[(i64, Option<&str>)]) -> Vec<(Value, Value)> {
+    let text = |v: &Option<&str>| v.map_or(Value::Null, |s| Value::Text(s.to_owned()));
+    rows.iter()
+        .map(|(id, v)| (Value::Int(*id), text(v)))
+        .collect()
+}
+
+async fn check_edits(session: &mut dyn Session, guarded: &mut dyn Session) {
+    use ChangeKind::*;
+    let tree = session.schema().await.unwrap();
+    let owner = tree
+        .schemas
+        .iter()
+        .find(|s| s.tables.iter().any(|t| t.name == "voltius_live_t"));
+    let target = EditTarget {
+        schema: owner.expect("schema").name.clone(),
+        table: "voltius_live_t".into(),
+        primary_key: vec!["id".into()],
+    };
+    let quoted = "O'Brien \"q\" \\";
+    let first = [
+        change(Insert, "2", Some("it's"), None),
+        change(Update, "1", None, Some("x")),
+    ];
+    assert_eq!(session.apply_changes(&target, &first).await.unwrap(), 2);
+    assert_eq!(names(session).await, named(&[(1, None), (2, Some("it's"))]));
+
+    let second = [
+        change(Update, "2", Some(quoted), Some("it's")),
+        change(Insert, "3", None, None),
+    ];
+    session.apply_changes(&target, &second).await.unwrap();
+    assert_eq!(
+        names(session).await,
+        named(&[(1, None), (2, Some(quoted)), (3, None)])
+    );
+    let preview = session
+        .preview_changes(&target, &second[..1])
+        .await
+        .unwrap();
+    assert!(preview[0].contains("O''Brien"), "{preview:?}");
+
+    collect(
+        session,
+        "UPDATE voltius_live_t SET name = 'theirs' WHERE id = 2",
+        EXEC,
+    )
+    .await;
+    let stale = [
+        change(Insert, "4", Some("new"), None),
+        change(Update, "2", Some("mine"), Some(quoted)),
+    ];
+    let conflict = session.apply_changes(&target, &stale).await.unwrap_err();
+    assert_eq!(conflict.kind, DbErrorKind::Conflict);
+    assert_eq!(conflict.row.as_deref(), Some("id = 2"));
+    let kept = named(&[(1, None), (2, Some("theirs")), (3, None)]);
+    assert_eq!(names(session).await, kept, "a conflict wrote");
+
+    let gone = [change(Delete, "99", None, None)];
+    let missing = session.apply_changes(&target, &gone).await.unwrap_err();
+    assert_eq!(missing.kind, DbErrorKind::Conflict);
+    session
+        .apply_changes(&target, &[change(Delete, "3", None, None)])
+        .await
+        .unwrap();
+    assert_eq!(
+        names(session).await,
+        named(&[(1, None), (2, Some("theirs"))])
+    );
+
+    let refused = guarded.apply_changes(&target, &first).await.unwrap_err();
+    assert_eq!(refused.kind, DbErrorKind::ReadOnly);
+    assert_eq!(names(session).await.len(), 2);
+}
+
 async fn suite(case: &Case) {
     let dir = tempfile::tempdir().unwrap();
     let network = case.engine != Engine::Sqlite;
@@ -422,6 +537,13 @@ async fn suite(case: &Case) {
         "INSERT INTO voltius_live_t (id, name) VALUES (2, 'b'), (3, 'c'), (4, 'd'), (5, 'e')";
     collect(session.as_mut(), more, EXEC).await;
     check_export(guarded.as_mut()).await;
+    collect(
+        session.as_mut(),
+        "DELETE FROM voltius_live_t WHERE id > 1",
+        EXEC,
+    )
+    .await;
+    check_edits(session.as_mut(), guarded.as_mut()).await;
     guarded.close().await;
     collect(session.as_mut(), "DROP TABLE voltius_live_t", EXEC).await;
     session.close().await;

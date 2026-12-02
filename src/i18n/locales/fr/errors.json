@@ -83,6 +83,7 @@
     "db-tls-failed": "La connexion sécurisée (TLS) à la base de données a échoué. Vérifiez le certificat du serveur ou le mode TLS de la connexion.",
     "db-cancelled": "La requête a été annulée.",
     "db-closed": "La connexion à la base de données a été fermée. Reconnectez-vous pour continuer.",
+    "db-conflict": "La ligne où {{row}} a été modifiée ou supprimée depuis le chargement des résultats. Rien n'a été enregistré.",
     "pair": {
       "ended": {
         "accountDevice": "L'autre appareil est connecté à un compte Voltius. Connectez-vous plutôt ici avec le même compte.",

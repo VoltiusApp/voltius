@@ -1,3 +1,4 @@
+mod edit;
 mod error;
 mod export;
 mod mssql;
@@ -17,10 +18,11 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 
+pub use edit::{ChangeKind, EditTarget, RowChange, RowValues};
 pub use error::{DbError, DbErrorKind};
 pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef};
 pub use session::{Canceller, Session};
-pub use sql::{is_read_only_statement, quote_ident, split_statements};
+pub use sql::{edit_source, is_read_only_statement, quote_ident, split_statements, EditSource};
 pub use value::{Collected, Value};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
