@@ -22,6 +22,7 @@ import { AvatarTile } from "@/components/shared/AvatarTile";
 import { EnvironmentPill } from "@/components/shared/HostPill";
 import { Pills } from "@/components/shared/Pills";
 import { CARD_PANE } from "@/components/shared/paneFrame";
+import { tint as tintOf } from "@/components/shared/ListGrid";
 import { formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
@@ -571,7 +572,7 @@ function ResultCard({ columns, row, kinds, query, onOpen }: {
 }) {
   const { t } = useTranslation();
   const color = stateColor(row.state);
-  const tint = color && `color-mix(in srgb, ${color} 8%, transparent)`;
+  const tint = color && tintOf(8, color);
   return (
     <button
       type="button"

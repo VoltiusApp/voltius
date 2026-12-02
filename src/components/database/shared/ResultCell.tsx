@@ -6,6 +6,7 @@ import { cellText, type ColumnKind } from "@/lib/database/values";
 import { matchRanges } from "@/lib/database/results";
 import { valueText, type GridRow, type RowState } from "@/lib/database/editing";
 import { formIdentifierProps } from "@/components/shared/Panel";
+import { tint } from "@/components/shared/ListGrid";
 
 const MATCH_STYLE = {
   backgroundColor: "color-mix(in srgb, var(--t-terminal-yellow) 20%, transparent)",
@@ -74,9 +75,8 @@ export function cellBlock(editing: CellEditing, row: GridRow, col: number, t: TF
   return null;
 }
 
-const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 const STATE_COLOR: Partial<Record<RowState, string>> = { added: "var(--t-status-connected)", deleted: "var(--t-status-error)" };
-export const EDITED_CELL_STYLE: CSSProperties = { background: tint("var(--t-status-warning)", 16) };
+export const EDITED_CELL_STYLE: CSSProperties = { background: tint(16, "var(--t-status-warning)") };
 
 export const stateColor = (state: RowState): string | undefined => STATE_COLOR[state];
 
@@ -84,7 +84,7 @@ export const stateColor = (state: RowState): string | undefined => STATE_COLOR[s
 export function rowSurface(state: RowState, base: CSSProperties): CSSProperties {
   const color = stateColor(state);
   if (!color) return base;
-  const background = base.background === "transparent" ? tint(color, 8) : base.background;
+  const background = base.background === "transparent" ? tint(8, color) : base.background;
   return { ...base, background, boxShadow: `inset 3px 0 0 ${color}` };
 }
 
@@ -100,7 +100,7 @@ export function NullToggle({ pressed, nullable, onToggle, className }: {
       title={nullable ? t("database.workspace.edit.nullTip") : t("database.workspace.edit.notNullable")}
       className={`shrink-0 rounded font-semibold tracking-wider aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${className}`}
       style={pressed
-        ? { background: tint("var(--t-accent)", 20), color: "var(--t-accent)" }
+        ? { background: tint(20), color: "var(--t-accent)" }
         : { background: "var(--t-bg-input)", color: "var(--t-text-dim)" }}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => nullable && onToggle()}

@@ -20,7 +20,7 @@ export const LIST_ROW_CLASS = "grid items-center gap-2 px-2 py-1.5 my-px mr-1 ml
 
 export const COLUMN_LABEL_STYLE: CSSProperties = { fontSize: "0.6875rem", fontWeight: 600, letterSpacing: "0.055em", textTransform: "uppercase" };
 
-const tint = (pct: number, color = "var(--t-accent)") => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+export const tint = (pct: number, color = "var(--t-accent)") => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
 export function listRowSurface({ selected = false, hovered = false, dropTarget = false }: { selected?: boolean; hovered?: boolean; dropTarget?: boolean }): CSSProperties {
   if (dropTarget) return { background: tint(35), border: `1px solid ${tint(70)}` };
