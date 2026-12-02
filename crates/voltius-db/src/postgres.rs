@@ -7,6 +7,7 @@ use crate::{
     Value,
 };
 use chrono::{FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta};
+use futures_util::future::BoxFuture;
 use futures_util::TryStreamExt;
 use postgres_protocol::types;
 use std::error::Error;
@@ -14,7 +15,7 @@ use std::fmt::Write;
 use tokio_postgres::config::SslMode;
 use tokio_postgres::tls::MakeTlsConnect;
 use tokio_postgres::types::{FromSql, Kind, ToSql, Type};
-use tokio_postgres::{Client, Row};
+use tokio_postgres::{CancelToken, Client, Row};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
 type BoxError = Box<dyn Error + Sync + Send>;
@@ -59,15 +60,24 @@ pub(crate) async fn connect(
     let token = client.cancel_token();
     let (host, port) = (opts.host.clone(), opts.port);
     let canceller = Canceller::out_of_band(gate, direct, opts.connect_timeout, move || {
-        let (token, mut make, host) = (token.clone(), make.clone(), host.clone());
-        async move {
-            let stream = dial(&host, port, Transport::Tcp).await?;
-            let tls = tls_for(&mut make, &host);
-            let sent = token.cancel_query_raw(stream, tls).await;
-            sent.map_err(DbError::from)
-        }
+        send_cancel(token.clone(), make.clone(), host.clone(), port)
     });
     Ok((Postgres { client }, canceller))
+}
+
+// Concrete TcpStream: with BoxedStream rustc cannot prove the cancel_query_raw future is Send.
+fn send_cancel(
+    token: CancelToken,
+    mut make: MakeRustlsConnect,
+    host: String,
+    port: u16,
+) -> BoxFuture<'static, Result<(), DbError>> {
+    Box::pin(async move {
+        let stream = tokio::net::TcpStream::connect((host.as_str(), port)).await?;
+        let Ok(tls) = MakeTlsConnect::<tokio::net::TcpStream>::make_tls_connect(&mut make, &host);
+        let sent = token.cancel_query_raw(stream, tls).await;
+        sent.map_err(DbError::from)
+    })
 }
 
 #[async_trait::async_trait]
@@ -187,7 +197,7 @@ fn uuid_text(raw: &[u8]) -> Result<String, BoxError> {
 }
 
 fn take<'a>(buf: &mut &'a [u8], n: usize) -> Result<&'a [u8], BoxError> {
-    let whole: &'a [u8] = *buf;
+    let whole = std::mem::take(buf);
     let (head, tail) = whole.split_at_checked(n).ok_or("truncated value")?;
     *buf = tail;
     Ok(head)

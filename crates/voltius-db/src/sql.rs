@@ -78,9 +78,7 @@ impl Lexer<'_> {
     fn skip_quoted(&mut self, close: u8, backslash: bool) {
         self.pos += 1;
         while let Some(b) = self.peek(0) {
-            if backslash && b == b'\\' {
-                self.pos += 2;
-            } else if b == close && self.peek(1) == Some(close) {
+            if (backslash && b == b'\\') || (b == close && self.peek(1) == Some(close)) {
                 self.pos += 2;
             } else if b == close {
                 self.pos += 1;
