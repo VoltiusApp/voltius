@@ -8,6 +8,7 @@ import type { DbColumn, DbTableNode, DbValue } from "@/services/database";
 import { ROW_LIMITS, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
+import { useUIStore, type DbResultsLayout } from "@/stores/uiStore";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { defaultSchemaOf } from "@/lib/database/sql";
 import { CARD_TITLE_COLUMNS, cardTitle } from "@/lib/database/results";
@@ -38,7 +39,6 @@ import { tableGroups, tableIcon } from "../shared/SchemaTreeRow";
 import { useResultsView } from "../shared/useResultsView";
 
 type View = "tables" | "query" | "results";
-type ResultsLayout = "cards" | "table";
 
 const CARD_GAP_PX = 12;
 
@@ -274,7 +274,8 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
 function ResultsView({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
-  const [layout, setLayout] = useState<ResultsLayout>("cards");
+  const layout = useUIStore((s) => s.mobileDbResultsLayout);
+  const setLayout = useUIStore((s) => s.setMobileDbResultsLayout);
   const { result, resultsFilter } = session;
   const { indices, kinds } = useResultsView(result, resultsFilter);
   const columns = result?.columns;
@@ -295,7 +296,7 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
           <ResultsSummary result={result} shown={indices.length} className="text-sm text-(--t-text-secondary) tabular-nums" />
           {columns && (
             <div className="ml-auto">
-              <Pills<ResultsLayout>
+              <Pills<DbResultsLayout>
                 value={layout}
                 onChange={setLayout}
                 options={[

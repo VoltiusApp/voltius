@@ -61,6 +61,8 @@ export interface DatabaseLayout {
 
 export const DATABASE_LAYOUT_DEFAULT: DatabaseLayout = { explorerWidth: 300, editorRatio: 0.35 };
 
+export type DbResultsLayout = "cards" | "table";
+
 export type ImportExportSection = "vaults" | "user-data";
 
 /** Monotonic counter for import/export modal opens — drives a fresh remount per invocation. */
@@ -256,6 +258,9 @@ interface UIStore {
   /** Mobile SFTP shows two panes (else one). Device-local, like terminalKeysDrawerOpen. */
   mobileSftpTwoPanes: boolean;
   toggleMobileSftpTwoPanes: () => void;
+  /** Mobile database results as cards or a table, for every session. Device-local. */
+  mobileDbResultsLayout: DbResultsLayout;
+  setMobileDbResultsLayout: (layout: DbResultsLayout) => void;
 }
 
 export const useUIStore = create<UIStore>()(
@@ -320,6 +325,7 @@ export const useUIStore = create<UIStore>()(
         terminalKeysDrawerTab: "nav" as KeysDrawerTab,
         hostPanelPinned: false,
         mobileSftpTwoPanes: false,
+        mobileDbResultsLayout: "cards" as DbResultsLayout,
         prefsUpdatedAt: new Date(0).toISOString(),
         keychainPendingAction: null as KeychainPendingAction,
         importExportModal: { open: false, mode: "export" as const, section: "vaults" as ImportExportSection },
@@ -405,6 +411,7 @@ export const useUIStore = create<UIStore>()(
         setTerminalKeysDrawerTab: (tab) => set({ terminalKeysDrawerTab: tab }),
         setHostPanelPinned: (pinned) => set({ hostPanelPinned: pinned }),
         toggleMobileSftpTwoPanes: () => set((s) => ({ mobileSftpTwoPanes: !s.mobileSftpTwoPanes })),
+        setMobileDbResultsLayout: (layout) => set({ mobileDbResultsLayout: layout }),
       };
     },
     {
@@ -448,6 +455,7 @@ export const useUIStore = create<UIStore>()(
         terminalKeysDrawerTab: state.terminalKeysDrawerTab,
         hostPanelPinned: state.hostPanelPinned,
         mobileSftpTwoPanes: state.mobileSftpTwoPanes,
+        mobileDbResultsLayout: state.mobileDbResultsLayout,
       }),
     },
   ),
