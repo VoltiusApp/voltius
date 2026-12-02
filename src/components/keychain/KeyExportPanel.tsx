@@ -8,7 +8,6 @@ import { ensurePublicKey } from "@/services/publicKeyStore";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import { statusSurface } from "@/components/shared/statusSurface";
 import { chevronRotateStyle } from "@/utils/icons";
-import { connectionIconKey } from "@/utils/iconOptions";
 import {
   PanelShell, PanelHeader, FormSection,
   formInputClass, formInputStyle, formLabelClass, formLabelStyle,
@@ -16,7 +15,8 @@ import {
 import { BaseCard } from "@/components/shared/BaseCard";
 import { HostPickerPanel } from "@/components/shared/HostPickerPanel";
 import { SlideOver } from "@/components/shared/slideOver";
-import { connectionIconKey, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { KeyCardContent } from "./KeyCards";
 import type { SortMode } from "@/components/shared/ToolbarViewControls";
