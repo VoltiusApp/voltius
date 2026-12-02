@@ -1074,6 +1074,16 @@
       }
     },
     "hosts": {
+      "sshLinks": {
+        "title": "ssh:// bağlantıları",
+        "toggle": "ssh:// bağlantılarını Voltius ile aç",
+        "desc": "ssh://user@host:22 gibi bağlantılar hızlı bağlanmayı doldurulmuş olarak açar; Bağlan'a yine siz basarsınız. Kapatmak, Voltius'u kullanıcı hesabınız için işleyici olmaktan çıkarır.",
+        "overridden": "Windows, ssh:// bağlantılarını Ayarlar › Uygulamalar › Varsayılan uygulamalar altında seçtiğiniz başka bir uygulamaya gönderir. Voltius'un açması için bu seçimi orada sıfırlayın.",
+        "unsupported": {
+          "store": "Microsoft Store sürümü ssh:// bağlantılarını üstlenemez: Windows, Store uygulamalarının bu ayarı değiştirmesine izin vermez. voltius.app adresindeki yükleyici bunu yapabilir.",
+          "platform": "macOS'ta kullanılamaz."
+        }
+      },
       "connectivityTitle": "Bağlantı",
       "reachability": {
         "title": "Erişilebilirlik denetimi",

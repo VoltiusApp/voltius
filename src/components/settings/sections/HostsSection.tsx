@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setSshHandler, sshHandlerState, type SshHandlerState } from "@/services/hostLinks";
+import { isMobilePlatform, usePlatform } from "@/utils/platform";
+import { Toggle } from "@/components/shared/Toggle";
+import { ManagedNote } from "@/components/shared/ManagedNote";
 import { useTranslation } from "react-i18next";
 import { MIN_ACTIVE_POLL_INTERVAL_MS, MIN_POLL_INTERVAL_MS, useHostPingStore } from "@/stores/hostPingStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
@@ -21,6 +25,45 @@ import { useSettingState } from "@/components/settings/registry/useSettingState"
 import { SettingRow, SettingsGroup } from "./shared";
 import { VoltiusTmuxGroup } from "./VoltiusTmuxGroup";
 import { ProxyCommandTrustGroup } from "./ProxyCommandTrustGroup";
+
+function SshLinkHandlerRow() {
+  const { t } = useTranslation();
+  const platform = usePlatform();
+  const desktop = platform !== null && !isMobilePlatform(platform);
+  const [state, setState] = useState<SshHandlerState | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(() => {
+    sshHandlerState().then((s) => setState(s ?? null)).catch(() => setState({ registered: false, overridden: false, unsupported: null }));
+  }, []);
+  useEffect(() => {
+    if (desktop) refresh();
+  }, [desktop, refresh]);
+  if (!desktop || state === null) return null;
+  const change = (next: boolean) => {
+    setError(null);
+    setSshHandler(next)
+      .then(refresh)
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  };
+  const note = error
+    ? <ManagedNote icon="lucide:circle-alert" tone="text-(--t-status-error)">{error}</ManagedNote>
+    : state?.unsupported ? <ManagedNote icon="lucide:info">{t(`settings.hosts.sshLinks.unsupported.${state.unsupported}`)}</ManagedNote>
+    : state?.overridden ? <ManagedNote icon="lucide:triangle-alert" tone="text-(--t-status-warning)">{t("settings.hosts.sshLinks.overridden")}</ManagedNote>
+    : undefined;
+  const toggle = <Toggle checked={!!state?.registered} onChange={change} disabled={!state || !!state.unsupported} aria-label={t("settings.hosts.sshLinks.toggle")} />;
+  return (
+    <SettingsGroup title={t("settings.hosts.sshLinks.title")}>
+      <SettingRow
+        title={t("settings.hosts.sshLinks.toggle")}
+        desc={t("settings.hosts.sshLinks.desc")}
+        note={note}
+        dimmed={!!state?.unsupported}
+      >
+        {state ? toggle : <span className="invisible">{toggle}</span>}
+      </SettingRow>
+    </SettingsGroup>
+  );
+}
 
 export default function HostsSection() {
   const { t } = useTranslation();
@@ -195,6 +238,7 @@ export default function HostsSection() {
         {detachedTtlOn && <Setting id="connectivity.detachedTtlHours" />}
       </SettingsGroup>
 
+      <SshLinkHandlerRow />
       <ProxyCommandTrustGroup />
 
       <VoltiusTmuxGroup />

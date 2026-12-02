@@ -11,6 +11,7 @@ import { parseJwtPayload } from "@/utils/jwtPayload";
 import type { ToastSeverity } from "@/plugins/api";
 import { openPortForwardingPage } from "@/services/portForwardingNav";
 import { requestHostConnect } from "@/services/launcherShortcuts";
+import { openHostFromLink } from "@/services/hostLinks";
 import { isMobileShell } from "@/utils/platform";
 
 function toast(
@@ -120,8 +121,8 @@ export function handleUnpromptedIntent(intent: UnpromptedIntent): void {
       void handleVerified(intent);
       return;
     case "connect":
-      // Launcher shortcuts exist on Android only; the desktop shell never acts on one.
       if (isMobileShell()) requestHostConnect(intent.hostId);
+      else void openHostFromLink(intent.hostId, intent.proof);
       return;
     default: {
       const _exhaustive: never = intent;

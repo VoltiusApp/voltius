@@ -14,6 +14,13 @@
       "newFolder": "Nova Pasta",
       "systemShell": "Padrão do sistema"
     },
+    "shortcut": {
+      "create": "Criar atalho na área de trabalho",
+      "created": "Atalho criado: {{path}}",
+      "failed": "Não foi possível criar o atalho: {{error}}",
+      "missing": "O host desse atalho não está neste dispositivo.",
+      "refused": "Este link não veio de um atalho criado neste dispositivo, então não abre nada."
+    },
     "card": {
       "pin": "Fixar",
       "unpin": "Desfixar",

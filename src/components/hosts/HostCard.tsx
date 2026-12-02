@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { createHostShortcut } from "@/services/hostLinks";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import type { Connection, VaultOption } from "@/types";
@@ -213,6 +214,7 @@ function HostCardBody({
       onConnect: canConnect ? () => onConnect(connection) : undefined,
       connectAs,
       onDuplicate: () => onDuplicate(connection),
+      onCreateShortcut: () => void createHostShortcut(connection),
       onMoveToVault: onMoveToVault ? (vId) => onMoveToVault(connection, vId) : undefined,
       onCopyToVault: onCopyToVault ? (vId) => onCopyToVault(connection, vId) : undefined,
       onToggleSync: () => useSyncPrefsStore.getState().toggleExcluded(connection.id),

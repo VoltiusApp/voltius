@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { startSshLinks } from "@/services/hostLinks";
 import DesktopShell from "@/components/layout/DesktopShell";
 import { lazyNamed } from "@/utils/lazyNamed";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
@@ -76,6 +77,7 @@ function App() {
   useEffect(() => startTeamVaultNames(), []);
   useEffect(() => startTeamDataScrub(), []);
   useEffect(() => startDeepLinks(), []);
+  useEffect(() => startSshLinks(), []);
   useEffect(() => startNetworkWatch(), []);
   useEffect(() => startIdentityPickRefresh(), []);
   useEffect(() => {

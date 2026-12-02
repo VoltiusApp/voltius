@@ -1223,6 +1223,16 @@
       }
     },
     "hosts": {
+      "sshLinks": {
+        "title": "ssh:// links",
+        "toggle": "Open ssh:// links with Voltius",
+        "desc": "Links like ssh://user@host:22 open the quick-connect prompt, filled in; you still press Connect. Turning it off removes Voltius as the handler for your user account.",
+        "overridden": "Windows sends ssh:// links to another app you picked in Settings › Apps › Default apps. Reset that choice there to let Voltius open them.",
+        "unsupported": {
+          "store": "The Microsoft Store version can't take ssh:// links: Windows keeps Store apps out of these settings. The installer from voltius.app can.",
+          "platform": "Not available on macOS."
+        }
+      },
       "connectivityTitle": "Connectivity",
       "reachability": {
         "title": "Reachability check",

@@ -1,4 +1,5 @@
 import { forwardRef, type RefAttributes, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { createHostShortcut } from "@/services/hostLinks";
 import { keyCertificate } from "@/services/keyCertificate";
 import { keyMaterial } from "@/services/credentialLogic";
 import { Icon } from "@iconify/react";
@@ -530,6 +531,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     onConnect: canConnect ? () => onConnect?.() : undefined,
     connectAs,
     onDuplicate: () => onDuplicate?.(),
+    onCreateShortcut: () => void createHostShortcut(initial),
     onMoveToVault,
     onCopyToVault,
     onToggleSync: () => toggleExcluded(initial.id),

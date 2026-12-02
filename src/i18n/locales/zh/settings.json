@@ -1267,6 +1267,16 @@
       }
     },
     "hosts": {
+      "sshLinks": {
+        "title": "ssh:// 链接",
+        "toggle": "使用 Voltius 打开 ssh:// 链接",
+        "desc": "类似 ssh://user@host:22 的链接会打开已填好的快速连接，仍需你点击连接。关闭后会取消 Voltius 作为你用户账户的处理程序。",
+        "overridden": "Windows 会将 ssh:// 链接发送给你在 设置 › 应用 › 默认应用 中选择的其他应用。请在那里重置该选择，以便由 Voltius 打开。",
+        "unsupported": {
+          "store": "Microsoft Store 版本无法接管 ssh:// 链接：Windows 不允许 Store 应用更改此设置。voltius.app 提供的安装程序可以。",
+          "platform": "macOS 上不可用。"
+        }
+      },
       "connectivityTitle": "连接性",
       "reachability": {
         "title": "可达性检查",
