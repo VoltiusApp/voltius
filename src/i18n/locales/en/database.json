@@ -40,6 +40,65 @@
     },
     "session": {
       "production": "Production database"
+    },
+    "workspace": {
+      "resizeExplorer": "Resize explorer",
+      "resizeEditor": "Resize editor",
+      "explorer": {
+        "label": "Schema",
+        "filter": "Filter tables…",
+        "tables": "Tables",
+        "views": "Views",
+        "nullable": "null",
+        "retry": "Retry"
+      },
+      "toolbar": {
+        "run": "Run",
+        "runTip": "Run statement at cursor ({{keys}})",
+        "runAll": "Run all",
+        "runAllTip": "Run every statement ({{keys}})",
+        "cancel": "Cancel",
+        "rowLimit": "Row limit",
+        "limit": "Limit {{n}}"
+      },
+      "hint": {
+        "run": "run",
+        "runAll": "run all"
+      },
+      "results": {
+        "label": "Results",
+        "empty": "Run a query to see its results here.",
+        "search": "Search results…",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyTip": "Copy the visible rows as tab-separated text",
+        "null": "NULL",
+        "rows_one": "{{n}} row",
+        "rows_other": "{{n}} rows",
+        "filteredRows_one": "{{shown}} of {{n}} row",
+        "filteredRows_other": "{{shown}} of {{n}} rows",
+        "affected_one": "{{n}} row affected",
+        "affected_other": "{{n}} rows affected",
+        "executed": "Statement executed",
+        "elapsed": "{{ms}} ms",
+        "running": "Running… {{seconds}} s",
+        "truncated": "Showing the first {{n}} rows. Raise the limit to see more.",
+        "bytes_one": "{{count}} byte",
+        "bytes_other": "{{count}} bytes"
+      },
+      "status": {
+        "connecting": "Connecting…",
+        "ready": "Connected",
+        "running": "Running",
+        "error": "Connection error",
+        "closed": "Disconnected",
+        "via": "via {{name}}",
+        "tls": {
+          "verify": "TLS verified",
+          "no_verify": "TLS not verified",
+          "disable": "No TLS"
+        }
+      }
     }
   }
 }

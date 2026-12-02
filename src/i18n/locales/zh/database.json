@@ -40,6 +40,61 @@
     },
     "session": {
       "production": "生产数据库"
+    },
+    "workspace": {
+      "resizeExplorer": "调整资源管理器宽度",
+      "resizeEditor": "调整编辑器高度",
+      "explorer": {
+        "label": "架构",
+        "filter": "筛选表…",
+        "tables": "表",
+        "views": "视图",
+        "nullable": "可空",
+        "retry": "重试"
+      },
+      "toolbar": {
+        "run": "运行",
+        "runTip": "运行光标处的语句（{{keys}}）",
+        "runAll": "全部运行",
+        "runAllTip": "运行所有语句（{{keys}}）",
+        "cancel": "取消",
+        "rowLimit": "行数上限",
+        "limit": "上限 {{n}}"
+      },
+      "hint": {
+        "run": "运行",
+        "runAll": "全部运行"
+      },
+      "results": {
+        "label": "结果",
+        "empty": "运行查询后，结果将显示在这里。",
+        "search": "搜索结果…",
+        "copy": "复制",
+        "copied": "已复制",
+        "copyTip": "将可见行复制为制表符分隔的文本",
+        "null": "NULL",
+        "rows_other": "{{n}} 行",
+        "filteredRows_other": "{{shown}} / {{n}} 行",
+        "affected_other": "影响了 {{n}} 行",
+        "executed": "语句已执行",
+        "elapsed": "{{ms}} ms",
+        "running": "运行中… {{seconds}} 秒",
+        "truncated": "仅显示前 {{n}} 行。提高上限以查看更多。",
+        "bytes_other": "{{count}} 字节"
+      },
+      "status": {
+        "connecting": "正在连接…",
+        "ready": "已连接",
+        "running": "运行中",
+        "error": "连接错误",
+        "closed": "已断开",
+        "via": "经由 {{name}}",
+        "tls": {
+          "verify": "TLS 已验证",
+          "no_verify": "TLS 未验证",
+          "disable": "无 TLS"
+        }
+      }
     }
   }
 }

@@ -40,6 +40,73 @@
     },
     "session": {
       "production": "Рабочая база данных"
+    },
+    "workspace": {
+      "resizeExplorer": "Изменить ширину обозревателя",
+      "resizeEditor": "Изменить высоту редактора",
+      "explorer": {
+        "label": "Схема",
+        "filter": "Фильтр таблиц…",
+        "tables": "Таблицы",
+        "views": "Представления",
+        "nullable": "null",
+        "retry": "Повторить"
+      },
+      "toolbar": {
+        "run": "Выполнить",
+        "runTip": "Выполнить запрос под курсором ({{keys}})",
+        "runAll": "Выполнить всё",
+        "runAllTip": "Выполнить все запросы ({{keys}})",
+        "cancel": "Отмена",
+        "rowLimit": "Лимит строк",
+        "limit": "Лимит {{n}}"
+      },
+      "hint": {
+        "run": "выполнить",
+        "runAll": "выполнить всё"
+      },
+      "results": {
+        "label": "Результаты",
+        "empty": "Выполните запрос, чтобы увидеть здесь результаты.",
+        "search": "Поиск по результатам…",
+        "copy": "Копировать",
+        "copied": "Скопировано",
+        "copyTip": "Скопировать видимые строки как текст с разделителями-табуляциями",
+        "null": "NULL",
+        "rows_one": "{{n}} строка",
+        "rows_few": "{{n}} строки",
+        "rows_many": "{{n}} строк",
+        "rows_other": "{{n}} строки",
+        "filteredRows_one": "{{shown}} из {{n}} строки",
+        "filteredRows_few": "{{shown}} из {{n}} строк",
+        "filteredRows_many": "{{shown}} из {{n}} строк",
+        "filteredRows_other": "{{shown}} из {{n}} строки",
+        "affected_one": "Затронута {{n}} строка",
+        "affected_few": "Затронуто {{n}} строки",
+        "affected_many": "Затронуто {{n}} строк",
+        "affected_other": "Затронуто {{n}} строки",
+        "executed": "Запрос выполнен",
+        "elapsed": "{{ms}} ms",
+        "running": "Выполняется… {{seconds}} с",
+        "truncated": "Показаны первые {{n}} строк. Увеличьте лимит, чтобы увидеть больше.",
+        "bytes_one": "{{count}} байт",
+        "bytes_few": "{{count}} байта",
+        "bytes_many": "{{count}} байт",
+        "bytes_other": "{{count}} байта"
+      },
+      "status": {
+        "connecting": "Подключение…",
+        "ready": "Подключено",
+        "running": "Выполняется",
+        "error": "Ошибка подключения",
+        "closed": "Отключено",
+        "via": "через {{name}}",
+        "tls": {
+          "verify": "TLS проверен",
+          "no_verify": "TLS не проверен",
+          "disable": "Без TLS"
+        }
+      }
     }
   }
 }

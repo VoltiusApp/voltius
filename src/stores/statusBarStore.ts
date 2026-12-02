@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { create } from "zustand";
 
 interface StatusBarState {
@@ -14,4 +15,14 @@ export const useStatusBarStore = create<StatusBarState>((set) => ({
 
 export function useStatusBarMounted(): boolean {
   return useStatusBarStore((s) => s.mountedCount > 0);
+}
+
+/** Counts a mounted status strip, so side panels leave room above it. */
+export function useStatusBarPresence(visible = true) {
+  useEffect(() => {
+    if (!visible) return;
+    const { increment, decrement } = useStatusBarStore.getState();
+    increment();
+    return decrement;
+  }, [visible]);
 }

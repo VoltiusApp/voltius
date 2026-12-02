@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { useMoveDragState, useSemanticDragState } from "./internalDrag";
+import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 
 export function InternalDragGhost() {
   const { t } = useTranslation();
@@ -18,7 +19,7 @@ export function InternalDragGhost() {
   const iconName = single
     ? (single.isDir ? "lucide:folder" : "lucide:file")
     : (hasDir ? "lucide:folder" : "lucide:file");
-  const iconColor = (single?.isDir ?? hasDir) ? "#f0c050" : "var(--t-text-dim)";
+  const iconColor = (single?.isDir ?? hasDir) ? FOLDER_ICON_COLOR : "var(--t-text-dim)";
 
   return createPortal(
     <div

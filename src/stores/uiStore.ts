@@ -54,6 +54,13 @@ export function clampRightPanelWidth(value: number): number {
   return Math.min(RIGHT_PANEL_WIDTH.max, Math.max(RIGHT_PANEL_WIDTH.min, width));
 }
 
+export interface DatabaseLayout {
+  explorerWidth: number;
+  editorRatio: number;
+}
+
+export const DATABASE_LAYOUT_DEFAULT: DatabaseLayout = { explorerWidth: 300, editorRatio: 0.35 };
+
 export type ImportExportSection = "vaults" | "user-data";
 
 /** Monotonic counter for import/export modal opens — drives a fresh remount per invocation. */
@@ -140,6 +147,7 @@ interface UIStore {
   rightPanelOpen: boolean;
   rightPanelSection: RightPanelSection;
   rightPanelWidth: number;
+  databaseLayout: DatabaseLayout;
   sftpPanelOpen: boolean;
   pendingSftpConnectionId: string | null;
   uiScale: number;
@@ -202,6 +210,7 @@ interface UIStore {
   setRightPanelOpen: (open: boolean) => void;
   setRightPanelSection: (section: RightPanelSection) => void;
   setRightPanelWidth: (width: number) => void;
+  setDatabaseLayout: (patch: Partial<DatabaseLayout>) => void;
   toggleRightPanel: (section?: RightPanelSection) => void;
   setSftpPanelOpen: (open: boolean) => void;
   openSftpWith: (connectionId: string) => void;
@@ -283,6 +292,7 @@ export const useUIStore = create<UIStore>()(
         rightPanelOpen: false,
         rightPanelSection: "themes" as RightPanelSection,
         rightPanelWidth: RIGHT_PANEL_WIDTH.default,
+        databaseLayout: DATABASE_LAYOUT_DEFAULT,
         sftpPanelOpen: false,
         pendingSftpConnectionId: null as string | null,
         uiScale: 1,
@@ -355,6 +365,7 @@ export const useUIStore = create<UIStore>()(
         setRightPanelOpen: (open) => set({ rightPanelOpen: open }),
         setRightPanelSection: (section) => set({ rightPanelSection: section }),
         setRightPanelWidth: (width) => set({ rightPanelWidth: clampRightPanelWidth(width) }),
+        setDatabaseLayout: (patch) => set((s) => ({ databaseLayout: { ...s.databaseLayout, ...patch } })),
         toggleRightPanel: (section) =>
           set((s) => ({
             rightPanelOpen: section && section !== s.rightPanelSection ? true : !s.rightPanelOpen,
@@ -429,6 +440,7 @@ export const useUIStore = create<UIStore>()(
         rightPanelOpen: state.rightPanelOpen,
         rightPanelSection: state.rightPanelSection,
         rightPanelWidth: state.rightPanelWidth,
+        databaseLayout: state.databaseLayout,
         prefsUpdatedAt: state.prefsUpdatedAt,
         lastSeenChangelogVersion: state.lastSeenChangelogVersion,
         imagePasteNoticeSeen: state.imagePasteNoticeSeen,

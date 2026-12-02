@@ -7,7 +7,7 @@ import { Icon } from "@iconify/react";
 import { useHostPingStore } from "@/stores/hostPingStore";
 import { usePluginStore, findRightPanelSectionWithFlag } from "@/stores/pluginStore";
 import { useUIStore } from "@/stores/uiStore";
-import { useStatusBarStore } from "@/stores/statusBarStore";
+import { useStatusBarPresence } from "@/stores/statusBarStore";
 import { useDismissBlockedReason } from "@/hooks/useSessionLocked";
 import { closeSessionTabs } from "@/services/closeSession";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -23,6 +23,7 @@ import { metricsStart, metricsStop, onMetricsSnapshot, type MetricsSnapshot } fr
 import { getDistroIcon, getDistroColor, getDistroLabel } from "@/utils/icons";
 import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import { StatusDot } from "@/components/shared/StatusDot";
+import { StatusStrip } from "@/components/shared/StatusStrip";
 import { latencyColor, latencyTone, pingStatusTone } from "@/utils/statusTone";
 import type { SerialConnectParams, SerialLine, SerialLines } from "@/types";
 import { serialSendBreak } from "@/services/serial";
@@ -268,12 +269,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
     }
   }, [sessionId, sessionType, sessionStatus]);
 
-  useEffect(() => {
-    if (!visible) return;
-    const { increment, decrement } = useStatusBarStore.getState();
-    increment();
-    return decrement;
-  }, [visible]);
+  useStatusBarPresence(visible);
 
   useEffect(() => {
     systemInfoFetchedRef.current = false;
@@ -538,16 +534,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
 
   return (
     <>
-      <div
-        className="flex items-center justify-between px-3 shrink-0"
-        style={{
-          height: 24,
-          background: "var(--t-bg-status-bar)",
-          borderTop: `1px solid ${borderTopColor}`,
-          fontSize: 11,
-        }}
-        onContextMenu={ctxItems.length ? openCtx : undefined}
-      >
+      <StatusStrip borderTopColor={borderTopColor} onContextMenu={ctxItems.length ? openCtx : undefined}>
         {/* Left: connection info */}
         <div className={`flex items-center gap-2 h-full${sessionStatus === "connecting" ? " statusbar-connecting-pulse" : ""}`}>
           <span className="px-1.5 text-[10px] font-semibold text-(--t-text-dim)">
@@ -887,7 +874,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
             </button>
           )}
         </div>
-      </div>
+      </StatusStrip>
 
       {ctxPos && <ContextMenu items={ctxItems} pos={ctxPos} onClose={closeCtx} direction="up" />}
     </>

@@ -600,6 +600,7 @@ pub fn run() {
             database::db_schema,
             database::db_cancel,
             database::db_close,
+            database::db_split,
             commands::sftp::ftp_connect,
             commands::sftp::webdav_connect,
             commands::sftp::sftp_open,

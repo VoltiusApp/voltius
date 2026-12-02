@@ -40,6 +40,73 @@
     },
     "session": {
       "production": "Produkční databáze"
+    },
+    "workspace": {
+      "resizeExplorer": "Změnit šířku průzkumníka",
+      "resizeEditor": "Změnit výšku editoru",
+      "explorer": {
+        "label": "Schéma",
+        "filter": "Filtrovat tabulky…",
+        "tables": "Tabulky",
+        "views": "Pohledy",
+        "nullable": "null",
+        "retry": "Zkusit znovu"
+      },
+      "toolbar": {
+        "run": "Spustit",
+        "runTip": "Spustit příkaz pod kurzorem ({{keys}})",
+        "runAll": "Spustit vše",
+        "runAllTip": "Spustit všechny příkazy ({{keys}})",
+        "cancel": "Zrušit",
+        "rowLimit": "Limit řádků",
+        "limit": "Limit {{n}}"
+      },
+      "hint": {
+        "run": "spustit",
+        "runAll": "spustit vše"
+      },
+      "results": {
+        "label": "Výsledky",
+        "empty": "Spusťte dotaz a jeho výsledky se zobrazí zde.",
+        "search": "Hledat ve výsledcích…",
+        "copy": "Kopírovat",
+        "copied": "Zkopírováno",
+        "copyTip": "Zkopírovat viditelné řádky jako text oddělený tabulátory",
+        "null": "NULL",
+        "rows_one": "{{n}} řádek",
+        "rows_few": "{{n}} řádky",
+        "rows_many": "{{n}} řádku",
+        "rows_other": "{{n}} řádků",
+        "filteredRows_one": "{{shown}} z {{n}} řádku",
+        "filteredRows_few": "{{shown}} z {{n}} řádků",
+        "filteredRows_many": "{{shown}} z {{n}} řádku",
+        "filteredRows_other": "{{shown}} z {{n}} řádků",
+        "affected_one": "Ovlivněn {{n}} řádek",
+        "affected_few": "Ovlivněny {{n}} řádky",
+        "affected_many": "Ovlivněno {{n}} řádku",
+        "affected_other": "Ovlivněno {{n}} řádků",
+        "executed": "Příkaz proveden",
+        "elapsed": "{{ms}} ms",
+        "running": "Probíhá… {{seconds}} s",
+        "truncated": "Zobrazuje se prvních {{n}} řádků. Pro zobrazení dalších zvyšte limit.",
+        "bytes_one": "{{count}} bajt",
+        "bytes_few": "{{count}} bajty",
+        "bytes_many": "{{count}} bajtu",
+        "bytes_other": "{{count}} bajtů"
+      },
+      "status": {
+        "connecting": "Připojování…",
+        "ready": "Připojeno",
+        "running": "Probíhá",
+        "error": "Chyba připojení",
+        "closed": "Odpojeno",
+        "via": "přes {{name}}",
+        "tls": {
+          "verify": "TLS ověřeno",
+          "no_verify": "TLS neověřeno",
+          "disable": "Bez TLS"
+        }
+      }
     }
   }
 }

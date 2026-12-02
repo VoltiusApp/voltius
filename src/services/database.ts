@@ -64,6 +64,11 @@ export function dbSchema(sessionId: string): Promise<DbSchemaTree> {
   return invoke("db_schema", { sessionId });
 }
 
+/** Statement ranges as JS string offsets, comments and separators excluded. */
+export function dbSplit(engine: DatabaseEngine, sql: string): Promise<[number, number][]> {
+  return invoke("db_split", { engine, sql });
+}
+
 export function dbCancel(sessionId: string): Promise<void> {
   return invoke("db_cancel", { sessionId });
 }

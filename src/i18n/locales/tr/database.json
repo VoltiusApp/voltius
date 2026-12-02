@@ -40,6 +40,65 @@
     },
     "session": {
       "production": "Üretim veritabanı"
+    },
+    "workspace": {
+      "resizeExplorer": "Gezgini yeniden boyutlandır",
+      "resizeEditor": "Düzenleyiciyi yeniden boyutlandır",
+      "explorer": {
+        "label": "Şema",
+        "filter": "Tabloları filtrele…",
+        "tables": "Tablolar",
+        "views": "Görünümler",
+        "nullable": "null",
+        "retry": "Yeniden dene"
+      },
+      "toolbar": {
+        "run": "Çalıştır",
+        "runTip": "İmleçteki ifadeyi çalıştır ({{keys}})",
+        "runAll": "Tümünü çalıştır",
+        "runAllTip": "Tüm ifadeleri çalıştır ({{keys}})",
+        "cancel": "İptal",
+        "rowLimit": "Satır sınırı",
+        "limit": "Sınır {{n}}"
+      },
+      "hint": {
+        "run": "çalıştır",
+        "runAll": "tümünü çalıştır"
+      },
+      "results": {
+        "label": "Sonuçlar",
+        "empty": "Sonuçlarını burada görmek için bir sorgu çalıştırın.",
+        "search": "Sonuçlarda ara…",
+        "copy": "Kopyala",
+        "copied": "Kopyalandı",
+        "copyTip": "Görünen satırları sekmeyle ayrılmış metin olarak kopyala",
+        "null": "NULL",
+        "rows_one": "{{n}} satır",
+        "rows_other": "{{n}} satır",
+        "filteredRows_one": "{{shown}} / {{n}} satır",
+        "filteredRows_other": "{{shown}} / {{n}} satır",
+        "affected_one": "{{n}} satır etkilendi",
+        "affected_other": "{{n}} satır etkilendi",
+        "executed": "İfade çalıştırıldı",
+        "elapsed": "{{ms}} ms",
+        "running": "Çalışıyor… {{seconds}} sn",
+        "truncated": "İlk {{n}} satır gösteriliyor. Daha fazlası için sınırı artırın.",
+        "bytes_one": "{{count}} bayt",
+        "bytes_other": "{{count}} bayt"
+      },
+      "status": {
+        "connecting": "Bağlanıyor…",
+        "ready": "Bağlandı",
+        "running": "Çalışıyor",
+        "error": "Bağlantı hatası",
+        "closed": "Bağlantı kesildi",
+        "via": "{{name}} üzerinden",
+        "tls": {
+          "verify": "TLS doğrulandı",
+          "no_verify": "TLS doğrulanmadı",
+          "disable": "TLS yok"
+        }
+      }
     }
   }
 }

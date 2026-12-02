@@ -10,6 +10,7 @@ use russh::client::Handle;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::future::Future;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -310,6 +311,22 @@ pub async fn db_close(
     Ok(())
 }
 
+// Ranges ascend, so one walk turns byte offsets into the UTF-16 offsets a JS string uses.
+fn utf16_ranges(sql: &str, ranges: &[Range<usize>]) -> Vec<[usize; 2]> {
+    let (mut byte, mut unit) = (0, 0);
+    let mut at = |target: usize| {
+        unit += sql[byte..target].encode_utf16().count();
+        byte = target;
+        unit
+    };
+    ranges.iter().map(|r| [at(r.start), at(r.end)]).collect()
+}
+
+#[tauri::command]
+pub async fn db_split(engine: Engine, sql: String) -> Vec<[usize; 2]> {
+    utf16_ranges(&sql, &voltius_db::split_statements(engine, &sql))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,6 +338,18 @@ mod tests {
         assert_eq!(err.code(), Some(ErrorCode::DbReadOnly));
         assert!(refuse_write(Engine::Postgres, true, "SELECT 1").is_ok());
         assert!(refuse_write(Engine::Postgres, false, "DELETE FROM users").is_ok());
+    }
+
+    #[test]
+    fn split_ranges_count_utf16_units() {
+        let sql = "SELECT 'é😀'; SELECT 2";
+        let units: Vec<u16> = sql.encode_utf16().collect();
+        let ranges = voltius_db::split_statements(Engine::Postgres, sql);
+        let pieces: Vec<String> = utf16_ranges(sql, &ranges)
+            .into_iter()
+            .map(|[s, e]| String::from_utf16(&units[s..e]).unwrap())
+            .collect();
+        assert_eq!(pieces, ["SELECT 'é😀'", "SELECT 2"]);
     }
 
     #[test]

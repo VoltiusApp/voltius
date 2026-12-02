@@ -40,6 +40,65 @@
     },
     "session": {
       "production": "Produktionsdatenbank"
+    },
+    "workspace": {
+      "resizeExplorer": "Explorer-Breite ändern",
+      "resizeEditor": "Editor-Höhe ändern",
+      "explorer": {
+        "label": "Schema",
+        "filter": "Tabellen filtern…",
+        "tables": "Tabellen",
+        "views": "Ansichten",
+        "nullable": "null",
+        "retry": "Erneut versuchen"
+      },
+      "toolbar": {
+        "run": "Ausführen",
+        "runTip": "Anweisung am Cursor ausführen ({{keys}})",
+        "runAll": "Alle ausführen",
+        "runAllTip": "Alle Anweisungen ausführen ({{keys}})",
+        "cancel": "Abbrechen",
+        "rowLimit": "Zeilenlimit",
+        "limit": "Limit {{n}}"
+      },
+      "hint": {
+        "run": "ausführen",
+        "runAll": "alle ausführen"
+      },
+      "results": {
+        "label": "Ergebnisse",
+        "empty": "Führe eine Abfrage aus, um hier ihre Ergebnisse zu sehen.",
+        "search": "Ergebnisse durchsuchen…",
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "copyTip": "Sichtbare Zeilen als tabulatorgetrennten Text kopieren",
+        "null": "NULL",
+        "rows_one": "{{n}} Zeile",
+        "rows_other": "{{n}} Zeilen",
+        "filteredRows_one": "{{shown}} von {{n}} Zeile",
+        "filteredRows_other": "{{shown}} von {{n}} Zeilen",
+        "affected_one": "{{n}} Zeile betroffen",
+        "affected_other": "{{n}} Zeilen betroffen",
+        "executed": "Anweisung ausgeführt",
+        "elapsed": "{{ms}} ms",
+        "running": "Läuft… {{seconds}} s",
+        "truncated": "Die ersten {{n}} Zeilen werden angezeigt. Erhöhe das Limit, um mehr zu sehen.",
+        "bytes_one": "{{count}} Byte",
+        "bytes_other": "{{count}} Bytes"
+      },
+      "status": {
+        "connecting": "Verbinde…",
+        "ready": "Verbunden",
+        "running": "Läuft",
+        "error": "Verbindungsfehler",
+        "closed": "Getrennt",
+        "via": "über {{name}}",
+        "tls": {
+          "verify": "TLS geprüft",
+          "no_verify": "TLS ungeprüft",
+          "disable": "Kein TLS"
+        }
+      }
     }
   }
 }

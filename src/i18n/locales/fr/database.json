@@ -40,6 +40,69 @@
     },
     "session": {
       "production": "Base de données de production"
+    },
+    "workspace": {
+      "resizeExplorer": "Redimensionner l'explorateur",
+      "resizeEditor": "Redimensionner l'éditeur",
+      "explorer": {
+        "label": "Schéma",
+        "filter": "Filtrer les tables…",
+        "tables": "Tables",
+        "views": "Vues",
+        "nullable": "null",
+        "retry": "Réessayer"
+      },
+      "toolbar": {
+        "run": "Exécuter",
+        "runTip": "Exécuter l'instruction sous le curseur ({{keys}})",
+        "runAll": "Tout exécuter",
+        "runAllTip": "Exécuter toutes les instructions ({{keys}})",
+        "cancel": "Annuler",
+        "rowLimit": "Limite de lignes",
+        "limit": "Limite {{n}}"
+      },
+      "hint": {
+        "run": "exécuter",
+        "runAll": "tout exécuter"
+      },
+      "results": {
+        "label": "Résultats",
+        "empty": "Exécutez une requête pour voir ses résultats ici.",
+        "search": "Rechercher dans les résultats…",
+        "copy": "Copier",
+        "copied": "Copié",
+        "copyTip": "Copier les lignes visibles en texte séparé par des tabulations",
+        "null": "NULL",
+        "rows_one": "{{n}} ligne",
+        "rows_many": "{{n}} lignes",
+        "rows_other": "{{n}} lignes",
+        "filteredRows_one": "{{shown}} sur {{n}} ligne",
+        "filteredRows_many": "{{shown}} sur {{n}} lignes",
+        "filteredRows_other": "{{shown}} sur {{n}} lignes",
+        "affected_one": "{{n}} ligne modifiée",
+        "affected_many": "{{n}} lignes modifiées",
+        "affected_other": "{{n}} lignes modifiées",
+        "executed": "Instruction exécutée",
+        "elapsed": "{{ms}} ms",
+        "running": "Exécution… {{seconds}} s",
+        "truncated": "Affichage des {{n}} premières lignes. Augmentez la limite pour en voir plus.",
+        "bytes_one": "{{count}} octet",
+        "bytes_many": "{{count}} octets",
+        "bytes_other": "{{count}} octets"
+      },
+      "status": {
+        "connecting": "Connexion…",
+        "ready": "Connecté",
+        "running": "Exécution",
+        "error": "Erreur de connexion",
+        "closed": "Déconnecté",
+        "via": "via {{name}}",
+        "tls": {
+          "verify": "TLS vérifié",
+          "no_verify": "TLS non vérifié",
+          "disable": "Sans TLS"
+        }
+      }
     }
   }
 }

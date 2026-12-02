@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { ToolbarDropdown } from "./ToolbarDropdown";
 import { Pills } from "./Pills";
+import { Kbd } from "./Kbd";
 import { matchShortcut } from "@/stores/shortcutStore";
 import { getTagColorStyle } from "@/utils/tagColors";
 import { chevronRotateStyle } from "@/utils/icons";
@@ -67,35 +68,47 @@ export function FilterInput({
   placeholder,
   width = 144,
   shortcutId,
+  full = false,
+  hint,
+  inputRef,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   width?: number;
   shortcutId?: string;
+  full?: boolean;
+  hint?: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   const { t } = useTranslation();
-  const inputRef = useRef<HTMLInputElement>(null);
-  useFilterShortcut(shortcutId ? inputRef : { current: null });
+  const ownRef = useRef<HTMLInputElement>(null);
+  const ref = inputRef ?? ownRef;
+  useFilterShortcut(shortcutId ? ref : { current: null });
 
   return (
-    <div className="relative">
+    <div className={full ? "relative flex-1 min-w-0" : "relative"}>
       <Icon
         icon="lucide:filter"
         width={13}
         className="absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none text-(--t-text-dim)"
       />
       <input
-        ref={inputRef}
+        ref={ref}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder ?? t("common.placeholder.filter")}
-        className="form-input pl-7 pr-3 h-8 rounded-lg text-xs outline-hidden bg-(--t-bg-input) border border-(--t-border-hover) text-(--t-text-primary)"
+        className={`form-input pl-7 ${hint ? "pr-16" : "pr-3"} h-8 rounded-lg text-xs outline-hidden bg-(--t-bg-input) border border-(--t-border-hover) text-(--t-text-primary)`}
         style={{
-          width: `${(width / 15).toFixed(3)}rem`,
+          width: full ? "100%" : `${(width / 15).toFixed(3)}rem`,
           minWidth: "4rem",
         }}
       />
+      {hint && (
+        <span className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none">
+          <Kbd>{hint}</Kbd>
+        </span>
+      )}
     </div>
   );
 }

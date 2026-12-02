@@ -7,6 +7,7 @@ import { useDragSelection } from "@/hooks/useDragSelection";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
 import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { DragSelectSurface } from "@/components/shared/DragSelectSurface";
+import { COLUMN_LABEL_STYLE, ColumnHeaderBar, LIST_ROW_CLASS, listRowSurface, useListViewport, useRowHover, type Viewport } from "@/components/shared/ListGrid";
 import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import {
   sftpMkdir, sftpTouch, sftpRename, sftpDelete,
@@ -39,6 +40,7 @@ import { searchMatcher } from "@/utils/search";
 import { describeError } from "@/services/backendErrors";
 import { refuseReadOnly, useReadOnlyTip } from "@/services/deviceReadOnly";
 import { getShortcutHint, matchShortcut } from "@/stores/shortcutStore";
+import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 
 // ── SelectionActionsCtx ───────────────────────────────────────────────────────
 
@@ -147,7 +149,7 @@ export function FilePane({
   const [localVisibleCols, setLocalVisibleCols] = useState<VisibleCols>(initialVisibleCols ?? DEFAULT_VISIBLE_COLS);
   const visibleCols = initialVisibleCols ? localVisibleCols : storeVisibleCols;
   const setVisibleCols = initialVisibleCols ? setLocalVisibleCols : setStoreVisibleCols;
-  const [viewport, setViewport] = useState<Viewport>({ scrollLeft: 0, gutter: 0 });
+  const [viewport, reportViewport] = useListViewport();
   // Persisted + shared across every pane so enabling it once sticks (matches
   // mainstream SFTP clients). Lives in the store, not local state, so it no
   // longer resets on remount/navigation.
@@ -499,7 +501,7 @@ export function FilePane({
           cutPathSet={cutPathSet}
           side={side} withPermissions={withPermissions} selectedEntries={selectedEntries}
           colWidths={colWidths} visibleCols={visibleCols}
-          onViewport={(v) => setViewport((prev) => prev.scrollLeft === v.scrollLeft && prev.gutter === v.gutter ? prev : v)}
+          onViewport={reportViewport}
           onCommitRename={commitRename} onCancelRename={() => setRenaming(null)}
           onItemSelect={handleItemSelect}
           onNavigate={onNavigate} onSetSelection={setSelection}
@@ -833,11 +835,6 @@ function CrumbSegment({ label, isLast, isDropTarget, dropPath, onClick }: { labe
 
 // ── ColumnHeaders ─────────────────────────────────────────────────────────────
 
-/** What the row viewport currently looks like: how far it is scrolled sideways,
- *  and how much width its vertical scrollbar takes. The header needs both to
- *  stay aligned with the rows. */
-export type Viewport = { scrollLeft: number; gutter: number };
-
 function ResizeHandle({ column, onWidth }: { column: FileColumn; onWidth: (w: number) => void }) {
   const [hovered, setHovered] = useState(false);
   const { dragging, handlers } = usePointerDrag({
@@ -891,7 +888,6 @@ function ColumnHeaders({ sortCol, sortDir, withPermissions, colWidths, visibleCo
 
   const dataColumns = visibleDataColumns(withPermissions, visibleCols);
   const { template, minWidth } = columnGrid(withPermissions, visibleCols, colWidths);
-  const labelStyle: React.CSSProperties = { fontSize: "0.6875rem", fontWeight: 600, letterSpacing: "0.055em", textTransform: "uppercase" };
 
   const headerCell = (col: FileColumn, label: string) => {
     const active = sortCol === (col as SortCol);
@@ -908,7 +904,7 @@ function ColumnHeaders({ sortCol, sortDir, withPermissions, colWidths, visibleCo
         onMouseEnter={(e) => { e.currentTarget.style.color = "var(--t-text-secondary)"; }}
         onMouseLeave={(e) => { e.currentTarget.style.color = color(); }}
       >
-        <span className="truncate" style={labelStyle}>{label}</span>
+        <span className="truncate" style={COLUMN_LABEL_STYLE}>{label}</span>
         {chevron(col as SortCol)}
         {dataColumns.length > 0 && <ResizeHandle column={col} onWidth={(w) => onResize(col, w)} />}
       </button>
@@ -916,18 +912,13 @@ function ColumnHeaders({ sortCol, sortDir, withPermissions, colWidths, visibleCo
   };
 
   return (
-    // The rows scroll horizontally inside their own viewport; the header is a
-    // sibling, so it mirrors that scroll and reserves the scrollbar gutter to
-    // stay glued to the columns underneath it.
-    <div className="h-7 pl-5 shrink-0 overflow-hidden" style={{ borderBottom: "1px solid var(--t-border)", paddingRight: 12 + viewport.gutter }}>
-      <div className="grid items-stretch gap-2 h-full" style={{ gridTemplateColumns: template, minWidth, transform: `translateX(${-viewport.scrollLeft}px)` }}>
-        {headerCell("name", t("fileTransfer.pane.columns.name"))}
-        {dataColumns.map((col) => headerCell(
-          col,
-          col === "size" ? t("fileTransfer.pane.columns.size") : col === "modified" ? t("fileTransfer.pane.columns.modified") : t("fileTransfer.pane.columns.permissions"),
-        ))}
-      </div>
-    </div>
+    <ColumnHeaderBar template={template} minWidth={minWidth} viewport={viewport}>
+      {headerCell("name", t("fileTransfer.pane.columns.name"))}
+      {dataColumns.map((col) => headerCell(
+        col,
+        col === "size" ? t("fileTransfer.pane.columns.size") : col === "modified" ? t("fileTransfer.pane.columns.modified") : t("fileTransfer.pane.columns.permissions"),
+      ))}
+    </ColumnHeaderBar>
   );
 }
 
@@ -936,7 +927,7 @@ function InlineFileNameRow({ isDir, value, placeholder, onCommit, onCancel }: {
 }) {
   return (
     <div className="flex items-center gap-2 ml-3 mr-1 px-2 py-1.5 rounded-sm border border-(--t-accent) text-sm text-(--t-text-primary)">
-      <Icon icon={isDir ? "lucide:folder" : "lucide:file"} width={15} className="shrink-0" style={{ color: isDir ? "#f0c050" : "var(--t-text-dim)" }} />
+      <Icon icon={isDir ? "lucide:folder" : "lucide:file"} width={15} className="shrink-0" style={{ color: isDir ? FOLDER_ICON_COLOR : "var(--t-text-dim)" }} />
       <InlineNameEditor
         value={value}
         placeholder={placeholder}
@@ -972,7 +963,7 @@ function VirtualFileList({
   scrollToIndexRef: React.MutableRefObject<((index: number) => void) | null>;
   cutPathSet: Set<string> | null;
   side: "left" | "right" | "panel"; withPermissions: boolean; selectedEntries: FileEntry[]; colWidths: ColumnWidths; visibleCols: VisibleCols;
-  onViewport: (v: Viewport) => void;
+  onViewport: (el: HTMLElement) => void;
   onCommitRename: (f: FileEntry, name: string) => void; onCancelRename: () => void;
   onItemSelect: (id: string, event: React.MouseEvent<HTMLDivElement>) => void;
   onNavigate: (p: string) => void; onSetSelection: (ids: string[]) => void;
@@ -997,7 +988,7 @@ function VirtualFileList({
 
   const reportViewport = () => {
     const el = itemAreaRef.current;
-    if (el) onViewport({ scrollLeft: el.scrollLeft, gutter: el.offsetWidth - el.clientWidth });
+    if (el) onViewport(el);
   };
   // Runs after every render: a column resize, a directory change or a window
   // resize can all make the scrollbar appear or disappear.
@@ -1113,26 +1104,19 @@ function FileRow({ file, isSelected, isCut, isDragHover, withPermissions, colWid
   onPointerDown?: (e: React.PointerEvent) => void;
 }) {
   const { pos, open, close } = useContextMenu();
-  const [hovered, setHovered] = useState(false);
+  const { hovered, hoverHandlers } = useRowHover();
   const dimColor = isSelected ? "var(--t-text-secondary)" : "var(--t-text-dim)";
   const dataColumns = visibleDataColumns(withPermissions, visibleCols);
   const { template, minWidth } = columnGrid(withPermissions, visibleCols, colWidths);
 
-  let bg = "transparent";
-  let border = "1px solid transparent";
-  if (isDragHover) { bg = "color-mix(in srgb, var(--t-accent) 35%, transparent)"; border = "1px solid color-mix(in srgb, var(--t-accent) 70%, transparent)"; }
-  else if (isSelected) { bg = "color-mix(in srgb, var(--t-accent) 22%, transparent)"; border = "1px solid color-mix(in srgb, var(--t-accent) 45%, transparent)"; }
-  else if (hovered) { bg = "color-mix(in srgb, var(--t-text-primary) 5%, transparent)"; border = "1px solid color-mix(in srgb, var(--t-text-primary) 6%, transparent)"; }
-
   return (
     <div
       data-selectable-id={selectableId}
-      className="grid items-center gap-2 px-2 py-1.5 my-px mr-1 ml-3 rounded-sm transition-colors cursor-default select-none relative"
-      style={{ background: bg, border, opacity: isCut ? 0.5 : undefined, gridTemplateColumns: template, minWidth }}
+      className={LIST_ROW_CLASS}
+      style={{ ...listRowSurface({ selected: isSelected, hovered, dropTarget: isDragHover }), opacity: isCut ? 0.5 : undefined, gridTemplateColumns: template, minWidth }}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      {...hoverHandlers}
       onPointerDown={onPointerDown}
       onContextMenu={(e) => { e.stopPropagation(); if (contextActions?.length) { if (!isSelected) onClick(e); open(e); } else { e.preventDefault(); } }}
     >
@@ -1141,7 +1125,7 @@ function FileRow({ file, isSelected, isCut, isDragHover, withPermissions, colWid
         <Icon
           icon={file.isSymlink ? "lucide:square-arrow-out-up-right" : file.isDir ? "lucide:folder" : looksLikeImage(file.name) ? "lucide:file-image" : "lucide:file"}
           width={15} className="shrink-0"
-          style={{ color: file.isDir ? "#f0c050" : file.isSymlink ? "var(--t-accent)" : "var(--t-text-dim)" }}
+          style={{ color: file.isDir ? FOLDER_ICON_COLOR : file.isSymlink ? "var(--t-accent)" : "var(--t-text-dim)" }}
         />
         <span className="text-sm truncate text-(--t-text-primary) min-w-0">{file.name}</span>
       </span>
