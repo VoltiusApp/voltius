@@ -17,7 +17,6 @@ const DIALECTS: Record<DatabaseEngine, SQLDialect> = {
   sqlite: SQLite,
 };
 
-/** Runs the selection as a script, else the statement under the cursor. */
 export function runEditorSelection(sessionId: string, view: EditorView | null) {
   const store = useDatabaseStore.getState();
   const range = view?.state.selection.main;

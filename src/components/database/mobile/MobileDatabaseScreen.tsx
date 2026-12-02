@@ -1,11 +1,10 @@
-import { Fragment, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { Connection } from "@/types";
 import type { DbColumn, DbTableNode, DbValue } from "@/services/database";
-import { describeError } from "@/services/backendErrors";
 import { ROW_LIMITS, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
@@ -13,15 +12,14 @@ import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { defaultSchemaOf } from "@/lib/database/sql";
 import { CARD_TITLE_COLUMNS, cardTitle } from "@/lib/database/results";
 import type { ColumnKind } from "@/lib/database/values";
-import { DATABASE_ENGINE_LABELS } from "@/utils/connectionType";
+import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber } from "@/utils/localeFormat";
 import { SessionConnectionOverlay } from "@/components/terminal/SessionView";
 import { AvatarTile } from "@/components/shared/AvatarTile";
-import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { EnvironmentPill } from "@/components/shared/HostPill";
 import { Pills } from "@/components/shared/Pills";
-import { PANE_FRAME } from "@/components/shared/paneFrame";
+import { CARD_PANE } from "@/components/shared/paneFrame";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
@@ -34,15 +32,14 @@ import { SqlEditor, runEditorSelection } from "../shared/SqlEditor";
 import { ResultsGrid } from "../shared/ResultsGrid";
 import { Highlight, ResultCell } from "../shared/ResultCell";
 import { ResultsSummary } from "../shared/ResultsSummary";
-import { RunningIndicator, TruncatedNote } from "../shared/ResultStates";
+import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
 import { SchemaLoadState } from "../shared/SchemaLoadState";
-import { TABLE_KINDS, tableIcon } from "../shared/SchemaTreeRow";
+import { tableGroups, tableIcon } from "../shared/SchemaTreeRow";
 import { useResultsView } from "../shared/useResultsView";
 
 type View = "tables" | "query" | "results";
 type ResultsLayout = "cards" | "table";
 
-const MOBILE_PANE = `bg-(--t-bg-card) ${PANE_FRAME}`;
 const CARD_GAP_PX = 12;
 
 export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: string; connection: Connection }) {
@@ -64,7 +61,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
     if (top?.kind === "database" && top.sessionId === sessionId) pop();
   }, [tab, sessionId, pop]);
 
-  const subtitle = [DATABASE_ENGINE_LABELS[engine], settings?.read_only && t("database.form.readOnly")].filter(Boolean).join(" · ");
+  const subtitle = [DATABASE_ENGINE[engine].label, settings?.read_only && t("database.form.readOnly")].filter(Boolean).join(" · ");
 
   return (
     <div
@@ -148,7 +145,7 @@ function TablesView({ sessionId, session, onOpened }: { sessionId: string; sessi
   const schemas = session.schema?.schemas ?? [];
   const schemaName = picked && schemas.some((s) => s.name === picked) ? picked : defaultSchemaOf(session.engine, session.schema);
   const schema = schemas.find((s) => s.name === schemaName);
-  const groups = TABLE_KINDS.map((k) => ({ ...k, tables: schema?.tables.filter((tb) => tb.kind === k.kind) ?? [] }));
+  const groups = tableGroups(schema);
   const [tables, views] = groups.map((g) => g.tables.length);
 
   const open = (table: DbTableNode) => {
@@ -185,7 +182,7 @@ function TablesView({ sessionId, session, onOpened }: { sessionId: string; sessi
         {groups.filter((g) => g.tables.length > 0).map((g) => (
           <Fragment key={g.kind}>
             <MobileSectionHeading label={t(g.labelKey)} />
-            <div className={`mx-4 ${MOBILE_PANE}`}>
+            <div className={`mx-4 ${CARD_PANE}`}>
               {g.tables.map((tb, i) => (
                 <Fragment key={tb.name}>
                   {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}
@@ -223,16 +220,15 @@ function QueryView({ sessionId, session, viewRef, connected }: {
   const { t } = useTranslation();
   const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
   const [picking, setPicking] = useState(false);
-  const limitLabel = (n: number) => t("database.workspace.toolbar.limit", { n: formatNumber(n) });
 
   return (
     <>
-      <div className={`flex flex-col flex-1 min-h-0 mx-4 mt-1 mb-4 ${MOBILE_PANE}`}>
+      <div className={`flex flex-col flex-1 min-h-0 mx-4 mt-1 mb-4 ${CARD_PANE}`}>
         <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />
       </div>
       <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
         <ChipButton
-          label={limitLabel(session.rowLimit)}
+          label={rowLimitLabel(t, session.rowLimit)}
           ariaLabel={t("database.workspace.toolbar.rowLimit")}
           className="h-12 px-4 rounded-full"
           onClick={() => setPicking(true)}
@@ -243,7 +239,7 @@ function QueryView({ sessionId, session, viewRef, connected }: {
         <ChoiceSheet
           title={t("database.workspace.toolbar.rowLimit")}
           attr="mobile-db-limit"
-          options={ROW_LIMITS.map((n) => ({ value: n as number, label: limitLabel(n) }))}
+          options={ROW_LIMITS.map((n) => ({ value: n as number, label: rowLimitLabel(t, n) }))}
           value={session.rowLimit}
           onPick={(n) => setRowLimit(sessionId, n)}
           onClose={() => setPicking(false)}
@@ -260,7 +256,7 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
   const cancel = useDatabaseStore((s) => s.cancel);
   const running = session.status === "running";
   const action = running
-    ? { variant: "btn-warning", icon: "lucide:square", label: t("database.workspace.toolbar.cancel"), onClick: () => void cancel(sessionId) }
+    ? { variant: "btn-warning", icon: "lucide:square", label: t("common.action.cancel"), onClick: () => void cancel(sessionId) }
     : { variant: "btn-primary", icon: "lucide:play", label: t("database.workspace.toolbar.run"), onClick: onRun };
   return (
     <button
@@ -279,30 +275,10 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
 function ResultsView({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
-  const dismissRunError = useDatabaseStore((s) => s.dismissRunError);
   const [layout, setLayout] = useState<ResultsLayout>("cards");
-  const { result, runError, resultsFilter } = session;
+  const { result, resultsFilter } = session;
   const { indices, kinds } = useResultsView(result, resultsFilter);
   const columns = result?.columns;
-
-  let body: ReactNode = null;
-  if (columns && result) {
-    body = layout === "cards"
-      ? <ResultCards columns={columns} rows={result.rows} indices={indices} kinds={kinds} query={resultsFilter} />
-      : (
-        <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${MOBILE_PANE}`}>
-          <ResultsGrid columns={columns} rows={result.rows} indices={indices} kinds={kinds} query={resultsFilter} />
-        </div>
-      );
-  } else if (session.runStartedAt) {
-    body = (
-      <RunningIndicator startedAt={session.runStartedAt}>
-        <RunButton sessionId={sessionId} session={session} className="h-12 px-6 rounded-full text-sm" />
-      </RunningIndicator>
-    );
-  } else if (!result && !runError) {
-    body = <div className="flex flex-1 items-center justify-center px-6 text-sm text-center text-(--t-text-dim)">{t("database.workspace.results.empty")}</div>;
-  }
 
   return (
     <>
@@ -332,9 +308,19 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
           )}
         </div>
       )}
-      {runError && <ErrorBanner className="mx-4 mb-2" error={describeError(runError, t)} onDismiss={() => dismissRunError(sessionId)} />}
-      {body}
-      {result?.summary?.truncated && <TruncatedNote count={result.rows.length} />}
+      <ResultsOutput
+        sessionId={sessionId}
+        session={session}
+        bannerClassName="mx-4 mb-2"
+        runningAction={<RunButton sessionId={sessionId} session={session} className="h-12 px-6 rounded-full text-sm" />}
+        renderRows={(columns, rows) => (layout === "cards"
+          ? <ResultCards columns={columns} rows={rows} indices={indices} kinds={kinds} query={resultsFilter} />
+          : (
+            <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
+              <ResultsGrid columns={columns} rows={rows} indices={indices} kinds={kinds} query={resultsFilter} />
+            </div>
+          ))}
+      />
     </>
   );
 }

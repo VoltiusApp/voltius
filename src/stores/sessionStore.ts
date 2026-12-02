@@ -706,7 +706,6 @@ async function dialDatabase(set: SessionSetter, sessionId: string, connection: C
   useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
 }
 
-/** A database host's workspace: a tab on desktop, a pushed screen on mobile. */
 function openDatabaseSession(set: SessionSetter, connection: Connection): string {
   const id = crypto.randomUUID();
   const mobile = isMobileShell();

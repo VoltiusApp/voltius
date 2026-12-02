@@ -1,20 +1,11 @@
 import type { DbSchemaTree } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
+import { DATABASE_ENGINE } from "./engines";
 
 export type StatementRange = [number, number];
 
-const QUOTES: Record<DatabaseEngine, [string, string]> = {
-  postgres: ['"', '"'],
-  sqlite: ['"', '"'],
-  mysql: ["`", "`"],
-  mariadb: ["`", "`"],
-  mssql: ["[", "]"],
-};
-
-const DEFAULT_SCHEMA: Partial<Record<DatabaseEngine, string>> = { postgres: "public", mssql: "dbo", sqlite: "main" };
-
 export function quoteIdent(engine: DatabaseEngine, name: string): string {
-  const [open, close] = QUOTES[engine];
+  const [open, close] = DATABASE_ENGINE[engine].quotes;
   return `${open}${name.split(close).join(close + close)}${close}`;
 }
 
@@ -24,12 +15,11 @@ export interface TableRef {
 }
 
 export function tableSelectSql(engine: DatabaseEngine, ref: TableRef, schemaCount: number, limit: number): string {
-  const qualify = schemaCount > 1 && ref.schema !== DEFAULT_SCHEMA[engine];
+  const qualify = schemaCount > 1 && ref.schema !== DATABASE_ENGINE[engine].defaultSchema;
   const name = `${qualify ? `${quoteIdent(engine, ref.schema)}.` : ""}${quoteIdent(engine, ref.table)}`;
   return engine === "mssql" ? `SELECT TOP ${limit} * FROM ${name};` : `SELECT * FROM ${name} LIMIT ${limit};`;
 }
 
-/** The statement holding the cursor; between two, the one before it, else the first one after. */
 export function statementAt(ranges: readonly StatementRange[], cursor: number): StatementRange | null {
   let before: StatementRange | null = null;
   for (const r of ranges) {
@@ -50,6 +40,6 @@ export function sqlNamespace(tree: DbSchemaTree | null): SqlNamespace {
 
 export function defaultSchemaOf(engine: DatabaseEngine, tree: DbSchemaTree | null): string | undefined {
   const names = tree?.schemas.map((s) => s.name) ?? [];
-  const preferred = DEFAULT_SCHEMA[engine];
+  const preferred = DATABASE_ENGINE[engine].defaultSchema;
   return preferred && names.includes(preferred) ? preferred : names[0];
 }

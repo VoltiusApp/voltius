@@ -17,7 +17,7 @@ export function SchemaLoadState({ sessionId, session, className = "px-3 py-2 tex
         <div className={`${className} text-(--t-status-error)`}>
           {describeError(session.schemaError, t)}{" "}
           <button type="button" className="underline opacity-80 hover:opacity-100" onClick={() => void loadSchema(sessionId, true)}>
-            {t("database.workspace.explorer.retry")}
+            {t("common.action.retry")}
           </button>
         </div>
       )}

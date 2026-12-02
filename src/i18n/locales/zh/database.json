@@ -52,7 +52,6 @@
         "tables": "表",
         "views": "视图",
         "nullable": "可空",
-        "retry": "重试",
         "refresh": "刷新架构"
       },
       "toolbar": {
@@ -60,7 +59,6 @@
         "runTip": "运行光标处的语句（{{keys}}）",
         "runAll": "全部运行",
         "runAllTip": "运行所有语句（{{keys}}）",
-        "cancel": "取消",
         "rowLimit": "行数上限",
         "limit": "上限 {{n}}"
       },
@@ -72,7 +70,6 @@
         "label": "结果",
         "empty": "运行查询后，结果将显示在这里。",
         "search": "搜索结果…",
-        "copy": "复制",
         "copied": "已复制",
         "copyTip": "将可见行复制为制表符分隔的文本",
         "null": "NULL",

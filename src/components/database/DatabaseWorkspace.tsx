@@ -2,28 +2,25 @@ import { useRef, type KeyboardEvent, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
-import { describeError } from "@/services/backendErrors";
 import { ROW_LIMITS, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
 import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { DragHandle } from "@/components/shared/DragHandle";
-import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
-import { PANE_FRAME } from "@/components/shared/paneFrame";
+import { CARD_PANE } from "@/components/shared/paneFrame";
 import { toTsv } from "@/lib/database/results";
 import { writeClipboard } from "@/utils/clipboard";
-import { formatNumber } from "@/utils/localeFormat";
 import { primaryModifierLabel } from "@/utils/primaryModifier";
 import { SchemaExplorer } from "./SchemaExplorer";
 import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
 import { ResultsGrid } from "./shared/ResultsGrid";
 import { ResultsSummary } from "./shared/ResultsSummary";
-import { RunningIndicator, TruncatedNote } from "./shared/ResultStates";
+import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
@@ -95,7 +92,7 @@ export function DatabaseWorkspace({ sessionId, connection }: { sessionId: string
           onResize={(explorerWidth) => setLayout({ explorerWidth })}
         />
         <div ref={columnRef} className="flex flex-col flex-1 min-w-0 gap-3">
-          <div className={`relative flex flex-col shrink-0 min-h-0 bg-(--t-bg-card) ${PANE_FRAME}`} style={{ height: `${layout.editorRatio * 100}%` }}>
+          <div className={`relative flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={{ height: `${layout.editorRatio * 100}%` }}>
             <QueryToolbar sessionId={sessionId} session={session} viewRef={viewRef} />
             <SqlEditor sessionId={sessionId} viewRef={viewRef}>
               <RunHint />
@@ -149,7 +146,7 @@ function QueryToolbar({ sessionId, session, viewRef }: { sessionId: string; sess
         variant={running ? "warning" : "neutral"}
         icon="lucide:square"
         iconSize={16}
-        label={t("database.workspace.toolbar.cancel")}
+        label={t("common.action.cancel")}
         disabled={!running}
         onClick={() => void cancel(sessionId)}
       />
@@ -158,7 +155,7 @@ function QueryToolbar({ sessionId, session, viewRef }: { sessionId: string; sess
         ariaLabel={t("database.workspace.toolbar.rowLimit")}
         title={t("database.workspace.toolbar.rowLimit")}
         value={String(session.rowLimit)}
-        options={ROW_LIMITS.map((n) => ({ value: String(n), label: t("database.workspace.toolbar.limit", { n: formatNumber(n) }) }))}
+        options={ROW_LIMITS.map((n) => ({ value: String(n), label: rowLimitLabel(t, n) }))}
         onChange={(v) => setRowLimit(sessionId, Number(v))}
       />
     </div>
@@ -182,11 +179,10 @@ function RunHint() {
 function ResultsPane({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
-  const dismissRunError = useDatabaseStore((s) => s.dismissRunError);
   const searchRef = useRef<HTMLInputElement>(null);
   const filterHint = useShortcutHint("filter");
   const { copied, flash } = useCopiedFlash(1500);
-  const { result, runError, resultsFilter } = session;
+  const { result, resultsFilter } = session;
   const { indices, kinds } = useResultsView(result, resultsFilter);
 
   const focusSearch = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -201,7 +197,7 @@ function ResultsPane({ sessionId, session }: { sessionId: string; session: DbSes
   };
 
   return (
-    <div className={`flex flex-col flex-1 min-h-0 bg-(--t-bg-card) ${PANE_FRAME}`} onKeyDown={focusSearch}>
+    <div className={`flex flex-col flex-1 min-h-0 ${CARD_PANE}`} onKeyDown={focusSearch}>
       {result && (
         <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
           <ResultsSummary result={result} shown={indices.length} />
@@ -220,7 +216,7 @@ function ResultsPane({ sessionId, session }: { sessionId: string; session: DbSes
               <ToolbarButton
                 icon={copied ? "lucide:check" : "lucide:copy"}
                 iconSize={14}
-                label={copied ? t("database.workspace.results.copied") : t("database.workspace.results.copy")}
+                label={copied ? t("database.workspace.results.copied") : t("common.action.copy")}
                 title={t("database.workspace.results.copyTip")}
                 className="h-7! px-2.5! text-xs!"
                 disabled={indices.length === 0}
@@ -230,17 +226,12 @@ function ResultsPane({ sessionId, session }: { sessionId: string; session: DbSes
           )}
         </div>
       )}
-      {runError && <ErrorBanner className="mx-3 mt-3" error={describeError(runError, t)} onDismiss={() => dismissRunError(sessionId)} />}
-      {result?.columns ? (
-        <ResultsGrid columns={result.columns} rows={result.rows} indices={indices} kinds={kinds} query={resultsFilter} />
-      ) : session.runStartedAt ? (
-        <RunningIndicator startedAt={session.runStartedAt} />
-      ) : (
-        !result && !runError && (
-          <div className="flex flex-1 items-center justify-center px-6 text-sm text-center text-(--t-text-dim)">{t("database.workspace.results.empty")}</div>
-        )
-      )}
-      {result?.summary?.truncated && <TruncatedNote count={result.rows.length} />}
+      <ResultsOutput
+        sessionId={sessionId}
+        session={session}
+        bannerClassName="mx-3 mt-3"
+        renderRows={(columns, rows) => <ResultsGrid columns={columns} rows={rows} indices={indices} kinds={kinds} query={resultsFilter} />}
+      />
     </div>
   );
 }

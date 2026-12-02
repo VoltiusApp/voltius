@@ -52,7 +52,6 @@
         "tables": "Tables",
         "views": "Views",
         "nullable": "null",
-        "retry": "Retry",
         "refresh": "Refresh schema"
       },
       "toolbar": {
@@ -60,7 +59,6 @@
         "runTip": "Run statement at cursor ({{keys}})",
         "runAll": "Run all",
         "runAllTip": "Run every statement ({{keys}})",
-        "cancel": "Cancel",
         "rowLimit": "Row limit",
         "limit": "Limit {{n}}"
       },
@@ -72,7 +70,6 @@
         "label": "Results",
         "empty": "Run a query to see its results here.",
         "search": "Search results…",
-        "copy": "Copy",
         "copied": "Copied",
         "copyTip": "Copy the visible rows as tab-separated text",
         "null": "NULL",

@@ -52,7 +52,6 @@
         "tables": "Tabellen",
         "views": "Ansichten",
         "nullable": "null",
-        "retry": "Erneut versuchen",
         "refresh": "Schema aktualisieren"
       },
       "toolbar": {
@@ -60,7 +59,6 @@
         "runTip": "Anweisung am Cursor ausführen ({{keys}})",
         "runAll": "Alle ausführen",
         "runAllTip": "Alle Anweisungen ausführen ({{keys}})",
-        "cancel": "Abbrechen",
         "rowLimit": "Zeilenlimit",
         "limit": "Limit {{n}}"
       },
@@ -72,7 +70,6 @@
         "label": "Ergebnisse",
         "empty": "Führe eine Abfrage aus, um hier ihre Ergebnisse zu sehen.",
         "search": "Ergebnisse durchsuchen…",
-        "copy": "Kopieren",
         "copied": "Kopiert",
         "copyTip": "Sichtbare Zeilen als tabulatorgetrennten Text kopieren",
         "null": "NULL",

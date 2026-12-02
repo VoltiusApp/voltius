@@ -23,7 +23,7 @@ import { metricsStart, metricsStop, onMetricsSnapshot, type MetricsSnapshot } fr
 import { getDistroIcon, getDistroColor, getDistroLabel } from "@/utils/icons";
 import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import { StatusDot } from "@/components/shared/StatusDot";
-import { StatusStrip } from "@/components/shared/StatusStrip";
+import { StatusStrip, StatusStripBadge } from "@/components/shared/StatusStrip";
 import { latencyColor, latencyTone, pingStatusTone } from "@/utils/statusTone";
 import type { SerialConnectParams, SerialLine, SerialLines } from "@/types";
 import { serialSendBreak } from "@/services/serial";
@@ -537,9 +537,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
       <StatusStrip borderTopColor={borderTopColor} onContextMenu={ctxItems.length ? openCtx : undefined}>
         {/* Left: connection info */}
         <div className={`flex items-center gap-2 h-full${sessionStatus === "connecting" ? " statusbar-connecting-pulse" : ""}`}>
-          <span className="px-1.5 text-[10px] font-semibold text-(--t-text-dim)">
-            {sessionBadge(sessionType, t)}
-          </span>
+          <StatusStripBadge>{sessionBadge(sessionType, t)}</StatusStripBadge>
           {sessionType === "ssh" && connection && (
             <>
               {/* Dot + latency: hover area for sparkline */}

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import type { DbColumnNode, DbTableNode } from "@/services/database";
+import type { DbColumnNode, DbSchemaNode, DbTableNode } from "@/services/database";
 import { typeFamily, type TypeFamily } from "@/lib/database/values";
 import { listRowSurface, useRowHover } from "@/components/shared/ListGrid";
 
@@ -16,10 +16,15 @@ const FAMILY_ICON: Record<TypeFamily, string> = {
   text: "lucide:type",
 };
 
-export const TABLE_KINDS = [
+const TABLE_KINDS = [
   { kind: "table", labelKey: "database.workspace.explorer.tables" },
   { kind: "view", labelKey: "database.workspace.explorer.views" },
 ] as const;
+
+export const tableGroups = (schema: DbSchemaNode | undefined, needle = "") => TABLE_KINDS.map((k) => ({
+  ...k,
+  tables: schema?.tables.filter((tb) => tb.kind === k.kind && (!needle || tb.name.toLowerCase().includes(needle))) ?? [],
+}));
 
 export const tableIcon = (table: Pick<DbTableNode, "kind">) => (table.kind === "view" ? "lucide:eye" : "lucide:table");
 

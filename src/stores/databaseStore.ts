@@ -190,7 +190,6 @@ export function useDbSession(sessionId: string): DbSessionState | undefined {
   return useDatabaseStore((s) => s.sessions[sessionId]);
 }
 
-/** The workspace's session state, created on mount; the schema loads once the backend session is open. */
 export function useWorkspaceSession(sessionId: string, engine: DatabaseEngine, connected = true): DbSessionState | undefined {
   const ensure = useDatabaseStore((s) => s.ensure);
   const loadSchema = useDatabaseStore((s) => s.loadSchema);

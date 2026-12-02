@@ -7,19 +7,14 @@ import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
 import { ReadOnlyBadge } from "@/components/shared/ReadOnlyBadge";
-import { PANE_FRAME } from "@/components/shared/paneFrame";
+import { CARD_PANE } from "@/components/shared/paneFrame";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { databaseSubtitle } from "@/utils/connectionType";
+import { toggled } from "@/utils/toggled";
 import { EnvironmentPill } from "@/components/shared/HostPill";
-import { ColumnTypeTag, CountTag, SchemaTreeRow, TABLE_KINDS, columnIcon, tableIcon } from "./shared/SchemaTreeRow";
+import { ColumnTypeTag, CountTag, SchemaTreeRow, columnIcon, tableGroups, tableIcon } from "./shared/SchemaTreeRow";
 import { SchemaLoadState } from "./shared/SchemaLoadState";
-
-function toggled(set: ReadonlySet<string>, key: string): Set<string> {
-  const next = new Set(set);
-  if (!next.delete(key)) next.add(key);
-  return next;
-}
 
 export function SchemaExplorer({ sessionId, connection, style }: { sessionId: string; connection: Connection; style?: CSSProperties }) {
   const { t } = useTranslation();
@@ -32,8 +27,6 @@ export function SchemaExplorer({ sessionId, connection, style }: { sessionId: st
   const [selected, setSelected] = useState<string | null>(null);
   const settings = connection.database;
   const needle = filter.trim().toLowerCase();
-  const visibleTables = (schema: DbSchemaNode, kind: DbTableNode["kind"]) =>
-    schema.tables.filter((tb) => tb.kind === kind && (!needle || tb.name.toLowerCase().includes(needle)));
 
   const tableRows = (schema: DbSchemaNode, table: DbTableNode) => {
     const key = `t:${schema.name}.${table.name}`;
@@ -66,7 +59,7 @@ export function SchemaExplorer({ sessionId, connection, style }: { sessionId: st
 
   const schemaRows = (schema: DbSchemaNode) => {
     const key = `s:${schema.name}`;
-    const folders = TABLE_KINDS.map((f) => ({ ...f, key: `f:${schema.name}:${f.kind}`, tables: visibleTables(schema, f.kind) }))
+    const folders = tableGroups(schema, needle).map((f) => ({ ...f, key: `f:${schema.name}:${f.kind}` }))
       .filter((f) => f.tables.length > 0 || (!needle && f.kind === "table"));
     if (needle && folders.length === 0) return [];
     const open = !collapsed.has(key);
@@ -92,7 +85,7 @@ export function SchemaExplorer({ sessionId, connection, style }: { sessionId: st
   };
 
   return (
-    <div className={`flex flex-col shrink-0 min-w-0 bg-(--t-bg-card) ${PANE_FRAME}`} style={style}>
+    <div className={`flex flex-col shrink-0 min-w-0 ${CARD_PANE}`} style={style}>
       <div className="flex flex-col gap-2.5 px-3 py-3 shrink-0 border-b border-b-(--t-border)">
         <div className="flex items-center gap-2.5 min-w-0">
           <ConnectionAvatar connection={connection} size={32} />

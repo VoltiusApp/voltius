@@ -1,6 +1,5 @@
 import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
 
-/** How far the row viewport is scrolled sideways and how wide its vertical scrollbar is. */
 export type Viewport = { scrollLeft: number; gutter: number };
 
 export function useListViewport(): [Viewport, (el: HTMLElement) => void] {

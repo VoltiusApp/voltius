@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
 export function StatusStrip({ borderTopColor = "var(--t-border)", className = "", style, ...rest }: HTMLAttributes<HTMLDivElement> & { borderTopColor?: string }) {
   return (
@@ -8,4 +8,8 @@ export function StatusStrip({ borderTopColor = "var(--t-border)", className = ""
       {...rest}
     />
   );
+}
+
+export function StatusStripBadge({ children }: { children: ReactNode }) {
+  return <span className="px-1.5 text-[10px] font-semibold text-(--t-text-dim)">{children}</span>;
 }

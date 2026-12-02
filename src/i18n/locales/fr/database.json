@@ -52,7 +52,6 @@
         "tables": "Tables",
         "views": "Vues",
         "nullable": "null",
-        "retry": "Réessayer",
         "refresh": "Actualiser le schéma"
       },
       "toolbar": {
@@ -60,7 +59,6 @@
         "runTip": "Exécuter l'instruction sous le curseur ({{keys}})",
         "runAll": "Tout exécuter",
         "runAllTip": "Exécuter toutes les instructions ({{keys}})",
-        "cancel": "Annuler",
         "rowLimit": "Limite de lignes",
         "limit": "Limite {{n}}"
       },
@@ -72,7 +70,6 @@
         "label": "Résultats",
         "empty": "Exécutez une requête pour voir ses résultats ici.",
         "search": "Rechercher dans les résultats…",
-        "copy": "Copier",
         "copied": "Copié",
         "copyTip": "Copier les lignes visibles en texte séparé par des tabulations",
         "null": "NULL",

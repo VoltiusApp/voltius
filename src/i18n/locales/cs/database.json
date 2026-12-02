@@ -52,7 +52,6 @@
         "tables": "Tabulky",
         "views": "Pohledy",
         "nullable": "null",
-        "retry": "Zkusit znovu",
         "refresh": "Obnovit schéma"
       },
       "toolbar": {
@@ -60,7 +59,6 @@
         "runTip": "Spustit příkaz pod kurzorem ({{keys}})",
         "runAll": "Spustit vše",
         "runAllTip": "Spustit všechny příkazy ({{keys}})",
-        "cancel": "Zrušit",
         "rowLimit": "Limit řádků",
         "limit": "Limit {{n}}"
       },
@@ -72,7 +70,6 @@
         "label": "Výsledky",
         "empty": "Spusťte dotaz a jeho výsledky se zobrazí zde.",
         "search": "Hledat ve výsledcích…",
-        "copy": "Kopírovat",
         "copied": "Zkopírováno",
         "copyTip": "Zkopírovat viditelné řádky jako text oddělený tabulátory",
         "null": "NULL",

@@ -28,7 +28,6 @@ function children(der: Uint8Array, parent: Tlv): Tlv[] {
   return out;
 }
 
-/** The first certificate's subject CN, or null when it has none or does not parse. */
 export function certificateCommonName(pem: string): string | null {
   const body = pem.split(PEM_HEADER)[1]?.split("-----END")[0];
   if (!body) return null;

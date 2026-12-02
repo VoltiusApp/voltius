@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import type { DatabaseEngine, DatabaseEnvironment, DatabaseSettings, DatabaseTlsMode } from "@/types";
-import { DATABASE_ENGINES, DATABASE_ENGINE_LABELS } from "@/utils/connectionType";
+import { DATABASE_ENGINE, DATABASE_ENGINES } from "@/lib/database/engines";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { FormSection, formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { Toggle } from "@/components/shared/Toggle";
@@ -28,7 +28,7 @@ export function DatabaseEngineField({ engine, onChange }: { engine: DatabaseEngi
       <FormSelect
         value={engine}
         title={t("database.form.engine")}
-        options={DATABASE_ENGINES.map((e) => ({ value: e, label: DATABASE_ENGINE_LABELS[e] }))}
+        options={DATABASE_ENGINES.map((e) => ({ value: e, label: DATABASE_ENGINE[e].label }))}
         onChange={(v) => onChange(v as DatabaseEngine)}
       />
     </LockedField>

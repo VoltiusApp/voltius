@@ -1,4 +1,5 @@
-import type { Connection, DatabaseEngine, DatabaseSettings } from "@/types";
+import type { Connection, DatabaseSettings } from "@/types";
+import { DATABASE_ENGINE } from "@/lib/database/engines";
 
 export function isFileOnlyProtocol(c: Pick<Connection, "connection_type">): boolean {
   return c.connection_type === "ftp" || c.connection_type === "webdav";
@@ -22,47 +23,17 @@ export function hasFileBrowser(c: Pick<Connection, "connection_type">): boolean 
   return !isWebProtocol(c) && !isDatabaseProtocol(c);
 }
 
-export const DATABASE_ENGINE_LABELS: Record<DatabaseEngine, string> = {
-  postgres: "PostgreSQL",
-  mysql: "MySQL",
-  mariadb: "MariaDB",
-  mssql: "SQL Server",
-  sqlite: "SQLite",
-};
-
-export const DATABASE_ENGINE_SHORT_LABELS: Record<DatabaseEngine, string> = {
-  postgres: "PG",
-  mysql: "MySQL",
-  mariadb: "MariaDB",
-  mssql: "MSSQL",
-  sqlite: "SQLite",
-};
-
-export const DATABASE_ENGINES = Object.keys(DATABASE_ENGINE_LABELS) as DatabaseEngine[];
-
 type DatabaseHost = Pick<Connection, "host"> & { database?: Pick<DatabaseSettings, "engine" | "database" | "sqlite_path"> };
 
-/** What the host card's connect preview names: `database@host`, or a SQLite file's name. */
 export function databasePreview({ host, database }: DatabaseHost): { user: string; target: string } {
   if (database?.engine === "sqlite") return { user: "", target: database.sqlite_path?.split(/[\\/]/).pop() ?? "" };
   return { user: database?.database ?? "", target: host };
 }
 
-/** `Engine · database`, or `SQLite · path`; the host stands in for a missing database name. */
 export function databaseSubtitle({ host, database }: DatabaseHost): string {
   if (!database) return host;
   const target = database.engine === "sqlite" ? database.sqlite_path : database.database || host;
-  return [DATABASE_ENGINE_LABELS[database.engine], target].filter(Boolean).join(" · ");
-}
-
-export function databaseDefaultPort(engine: DatabaseEngine): number | undefined {
-  switch (engine) {
-    case "postgres": return 5432;
-    case "mysql":
-    case "mariadb": return 3306;
-    case "mssql": return 1433;
-    case "sqlite": return undefined;
-  }
+  return [DATABASE_ENGINE[database.engine].label, target].filter(Boolean).join(" · ");
 }
 
 export function webDefaultPort(secure: boolean | undefined): number {
@@ -82,7 +53,7 @@ export function protocolLabel(c: Pick<Connection, "connection_type" | "ftp_secur
     case "ftp": return c.ftp_secure ? "FTPS" : "FTP";
     case "webdav": return "WebDAV";
     case "web": return c.web_secure ? "HTTPS" : "HTTP";
-    case "database": return c.database ? DATABASE_ENGINE_SHORT_LABELS[c.database.engine] : "DB";
+    case "database": return c.database ? DATABASE_ENGINE[c.database.engine].short : "DB";
     default: return "SSH";
   }
 }

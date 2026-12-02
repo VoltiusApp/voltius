@@ -5,10 +5,10 @@ import type { Connection, DatabaseTlsMode } from "@/types";
 import type { DbSessionStatus } from "@/stores/databaseStore";
 import { useConnection } from "@/hooks/useAllConnections";
 import { StatusDot } from "@/components/shared/StatusDot";
-import { StatusStrip } from "@/components/shared/StatusStrip";
+import { StatusStrip, StatusStripBadge } from "@/components/shared/StatusStrip";
 import { STATUS_TONE_COLOR, type StatusTone } from "@/utils/statusTone";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
-import { DATABASE_ENGINE_LABELS, DATABASE_ENGINE_SHORT_LABELS } from "@/utils/connectionType";
+import { DATABASE_ENGINE } from "@/lib/database/engines";
 
 const STATUS_TONE: Record<DbSessionStatus, StatusTone> = {
   connecting: "connecting",
@@ -59,7 +59,7 @@ export function DatabaseStatusStrip({ connection, status }: { connection: Connec
   return (
     <StatusStrip>
       <div className="flex items-center gap-2 h-full min-w-0">
-        {settings && <span className="px-1.5 text-[10px] font-semibold text-(--t-text-dim)">{DATABASE_ENGINE_SHORT_LABELS[settings.engine]}</span>}
+        {settings && <StatusStripBadge>{DATABASE_ENGINE[settings.engine].short}</StatusStripBadge>}
         <span className="flex items-center gap-1">
           <StatusDot tone={tone} size="sm" />
           <span style={{ color: STATUS_TONE_COLOR[tone] }}>{t(`database.workspace.status.${status}`)}</span>
@@ -74,7 +74,7 @@ export function DatabaseStatusStrip({ connection, status }: { connection: Connec
       </div>
       {settings && (
         <div className="flex items-center gap-2 h-full min-w-0 text-(--t-text-dim)">
-          <Dotted items={[DATABASE_ENGINE_LABELS[settings.engine], settings.engine === "sqlite" ? settings.sqlite_path : settings.database]} />
+          <Dotted items={[DATABASE_ENGINE[settings.engine].label, settings.engine === "sqlite" ? settings.sqlite_path : settings.database]} />
         </div>
       )}
     </StatusStrip>

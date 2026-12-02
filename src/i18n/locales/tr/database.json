@@ -52,7 +52,6 @@
         "tables": "Tablolar",
         "views": "Görünümler",
         "nullable": "null",
-        "retry": "Yeniden dene",
         "refresh": "Şemayı yenile"
       },
       "toolbar": {
@@ -60,7 +59,6 @@
         "runTip": "İmleçteki ifadeyi çalıştır ({{keys}})",
         "runAll": "Tümünü çalıştır",
         "runAllTip": "Tüm ifadeleri çalıştır ({{keys}})",
-        "cancel": "İptal",
         "rowLimit": "Satır sınırı",
         "limit": "Sınır {{n}}"
       },
@@ -72,7 +70,6 @@
         "label": "Sonuçlar",
         "empty": "Sonuçlarını burada görmek için bir sorgu çalıştırın.",
         "search": "Sonuçlarda ara…",
-        "copy": "Kopyala",
         "copied": "Kopyalandı",
         "copyTip": "Görünen satırları sekmeyle ayrılmış metin olarak kopyala",
         "null": "NULL",

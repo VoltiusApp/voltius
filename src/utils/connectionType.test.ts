@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  databaseDefaultPort, databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isWebProtocol, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
+  databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isWebProtocol, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
 } from "./connectionType";
 
 describe("isFileOnlyProtocol", () => {
@@ -48,14 +48,6 @@ describe("database hosts", () => {
     expect(opensTerminal({ connection_type: "ftp" })).toBe(false);
     expect(hasFileBrowser({ connection_type: "ftp" })).toBe(true);
     expect(hasFileBrowser({ connection_type: "web" })).toBe(false);
-  });
-
-  it("default to each engine's port, and SQLite to none", () => {
-    expect(databaseDefaultPort("postgres")).toBe(5432);
-    expect(databaseDefaultPort("mysql")).toBe(3306);
-    expect(databaseDefaultPort("mariadb")).toBe(3306);
-    expect(databaseDefaultPort("mssql")).toBe(1433);
-    expect(databaseDefaultPort("sqlite")).toBeUndefined();
   });
 });
 

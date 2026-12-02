@@ -110,6 +110,7 @@ type Props = ConnectionFormProps & MobileEditFormProps & {
 const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "" };
 
 const USER_HOST_RE = /^([^\s@]+)@([^\s@:]+)(?::(\d{1,5}))?$/;
+const FOOTER_BUTTON = "h-9 rounded-lg text-sm font-medium flex items-center justify-center gap-2";
 
 function splitUserHost(value: string): { user: string; host: string; port?: number } | null {
   const m = USER_HOST_RE.exec(value.trim());
@@ -995,7 +996,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               disabled={testing || !readyToSave}
               title={t("database.form.testTitle")}
               onClick={() => void testConnection()}
-              className="btn btn-secondary h-9 px-3 rounded-lg text-sm font-medium flex items-center justify-center gap-2"
+              className={`btn btn-secondary px-3 ${FOOTER_BUTTON}`}
             >
               <Icon icon={testing ? "lucide:loader-circle" : "lucide:plug-zap"} width={14} className={testing ? "animate-spin" : undefined} />
               {t("database.form.test")}
@@ -1006,7 +1007,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             disabled={!initial || !canConnect || !onConnect}
             title={initial ? undefined : t("connections.form.connectNeedsHost")}
             onClick={connectNow}
-            className="btn btn-primary flex-1 h-9 rounded-lg text-sm font-medium flex items-center justify-center gap-2"
+            className={`btn btn-primary flex-1 ${FOOTER_BUTTON}`}
           >
             <Icon icon={isDb ? "lucide:database" : "lucide:terminal"} width={14} />
             {t("common.action.connect")}

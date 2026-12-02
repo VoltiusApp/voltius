@@ -1,5 +1,6 @@
 import { searchMatcher } from "@/utils/search";
 import type { DatabaseEngine } from "@/types";
+import { DATABASE_ENGINE } from "@/lib/database/engines";
 /**
  * Pure data + filtering for the connection icon/distro picker. Kept free of the heavy
  * `virtual:lucide-subset` / iconify imports in `icons.ts` so it can be imported by the
@@ -44,17 +45,8 @@ export const CONNECTION_ICON_OPTIONS = [
 
 export type ConnectionIconId = typeof CONNECTION_ICON_OPTIONS[number]["id"];
 
-const DATABASE_ENGINE_ICON: Record<DatabaseEngine, ConnectionIconId> = {
-  postgres: "postgresql",
-  mysql: "mysql",
-  mariadb: "mariadb",
-  mssql: "mssql",
-  sqlite: "sqlite",
-};
-
-/** The icon a host shows: its own pick, its detected distro, or its database engine. Empty when none. */
 export function connectionIconKey(c: { icon?: string; distro?: string; connection_type?: string; database?: { engine: DatabaseEngine } }): string {
-  return c.icon || c.distro || (c.connection_type === "database" && c.database ? DATABASE_ENGINE_ICON[c.database.engine] : "");
+  return c.icon || c.distro || (c.connection_type === "database" && c.database ? DATABASE_ENGINE[c.database.engine].icon : "");
 }
 
 /** Case-insensitive filter over CONNECTION_ICON_OPTIONS for the distro/icon picker.
