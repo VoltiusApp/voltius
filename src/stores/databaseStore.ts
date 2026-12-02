@@ -391,7 +391,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
         table: { schema: planned.target.schema, name: planned.target.table },
         staged,
         pending: changeCount(session(sessionId)?.edits.current ?? NO_EDITS.current),
-        statements: await get().previewChanges(sessionId, planned),
+        ...(await get().previewChanges(sessionId, planned).then(
+          (statements) => ({ statements }),
+          (e: unknown) => ({ statements: [], previewError: toError(e).message }),
+        )),
       };
     },
 

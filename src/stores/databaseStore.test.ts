@@ -311,6 +311,15 @@ describe("databaseStore", () => {
       expect(db.dbExecute).not.toHaveBeenCalled();
     });
 
+    it("keeps the changes staged and reports a failed preview instead of throwing", async () => {
+      loaded();
+      db.dbPreviewChanges.mockRejectedValueOnce(new Error("preview down") as never);
+      const summary = await store().stageRequested(ID, [{ kind: "delete", key: { id: 1 } }], false);
+      expect(summary.statements).toEqual([]);
+      expect(summary.previewError).toBe("preview down");
+      expect(state().edits.current.deleted).toEqual([0]);
+    });
+
     it.each([
       ["readOnly", {}, true],
       ["noTable", { result: null }, false],

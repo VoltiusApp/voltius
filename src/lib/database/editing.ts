@@ -209,6 +209,8 @@ export interface StagedSummary {
   /** Every change staged in the tab, the user's own included. */
   pending: number;
   statements: string[];
+  /** The changes stay staged when only the preview failed, so a retry must not stage them again. */
+  previewError?: string;
 }
 
 /** The grid actions that stage `changes` on the loaded result, or what is wrong with them. */
