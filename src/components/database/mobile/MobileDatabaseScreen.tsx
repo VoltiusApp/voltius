@@ -316,7 +316,7 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
           ? <ResultCards columns={columns} rows={rows} indices={indices} kinds={kinds} query={resultsFilter} />
           : (
             <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
-              <ResultsGrid columns={columns} rows={rows} indices={indices} kinds={kinds} query={resultsFilter} />
+              <ResultsGrid columns={columns} rows={rows} indices={indices} kinds={kinds} query={resultsFilter} fadeEdges />
             </div>
           ))}
       />

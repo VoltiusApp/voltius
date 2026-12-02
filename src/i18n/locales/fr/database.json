@@ -41,7 +41,8 @@
       "openTitle": "Ouvrir la base de données"
     },
     "session": {
-      "production": "Base de données de production"
+      "production": "Base de données de production",
+      "shareUnavailable": "Le partage ne fonctionne qu'avec les sessions de terminal"
     },
     "workspace": {
       "resizeExplorer": "Redimensionner l'explorateur",

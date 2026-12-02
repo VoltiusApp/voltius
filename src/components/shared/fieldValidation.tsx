@@ -37,7 +37,9 @@ export interface MobileEditFormProps {
   onBlockedChange?: (blocked: boolean) => void;
 }
 
-/** Forward useAutosave's `blocked` to the screen. */
-export function useReportBlocked(blocked: boolean, onBlockedChange?: (blocked: boolean) => void) {
-  useEffect(() => { onBlockedChange?.(blocked); }, [blocked, onBlockedChange]);
+export function useReportValue<T>(value: T, onChange?: (value: T) => void) {
+  useEffect(() => { onChange?.(value); }, [value, onChange]);
 }
+
+/** Forward useAutosave's `blocked` to the screen. */
+export const useReportBlocked: (blocked: boolean, onBlockedChange?: (blocked: boolean) => void) => void = useReportValue;

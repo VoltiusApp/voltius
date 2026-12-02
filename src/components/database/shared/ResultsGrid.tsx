@@ -1,13 +1,44 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { DbColumn, DbValue } from "@/services/database";
-import { columnWidths, type ColumnKind } from "@/lib/database/values";
+import { columnWidths, gridTemplate, type ColumnKind, type MeasureText, type TextFont } from "@/lib/database/values";
 import { COLUMN_LABEL_STYLE, ColumnHeaderBar, LIST_ROW_CLASS, listRowSurface, useListViewport, useRowHover } from "@/components/shared/ListGrid";
-import { ResultCell } from "./ResultCell";
+import { fadeMask } from "@/hooks/useTabStripScroll";
+import { KIND_CLASS, ResultCell } from "./ResultCell";
 
 const GAP_PX = 8;
 const ROW_PX = 34;
+const TYPE_CLASS = "font-mono text-[10px] normal-case";
+
+function probeFont(className: string, style: CSSProperties = {}) {
+  const el = document.createElement("span");
+  el.className = className;
+  Object.assign(el.style, style);
+  document.body.appendChild(el);
+  const cs = getComputedStyle(el);
+  const probe = { font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, tracking: parseFloat(cs.letterSpacing) || 0, upper: cs.textTransform === "uppercase" };
+  el.remove();
+  return probe;
+}
+
+function domTextMeter(): MeasureText {
+  const ctx = document.createElement("canvas").getContext("2d");
+  const probes: Record<TextFont, ReturnType<typeof probeFont>> = {
+    label: probeFont("", COLUMN_LABEL_STYLE),
+    type: probeFont(TYPE_CLASS),
+    number: probeFont(KIND_CLASS.number),
+    mono: probeFont(KIND_CLASS.mono),
+    text: probeFont(KIND_CLASS.text),
+  };
+  return (text, font) => {
+    const { font: css, tracking, upper } = probes[font];
+    if (!ctx) return text.length * 8;
+    ctx.font = css;
+    const shown = upper ? text.toUpperCase() : font === "number" ? text.replace(/\d/g, "0") : text;
+    return ctx.measureText(shown).width + tracking * text.length;
+  };
+}
 
 interface Props {
   columns: DbColumn[];
@@ -15,15 +46,16 @@ interface Props {
   indices: number[];
   kinds: ColumnKind[];
   query: string;
+  fadeEdges?: boolean;
 }
 
-export function ResultsGrid({ columns, rows, indices, kinds, query }: Props) {
+export function ResultsGrid({ columns, rows, indices, kinds, query, fadeEdges = false }: Props) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewport, reportViewport] = useListViewport();
   const [selected, setSelected] = useState<number | null>(null);
-  const widths = useMemo(() => columnWidths(columns, rows), [columns, rows]);
-  const template = widths.map((w, i) => (i === widths.length - 1 ? `minmax(${w}px, 1fr)` : `${w}px`)).join(" ");
+  const widths = useMemo(() => columnWidths(columns, rows, kinds, domTextMeter()), [columns, rows, kinds]);
+  const template = gridTemplate(widths);
   const minWidth = widths.reduce((sum, w) => sum + w, 0) + GAP_PX * (widths.length - 1);
   const virtualizer = useVirtualizer({
     count: indices.length,
@@ -38,7 +70,7 @@ export function ResultsGrid({ columns, rows, indices, kinds, query }: Props) {
   });
 
   return (
-    <>
+    <div className="flex flex-col flex-1 min-h-0" style={fadeEdges ? fadeMask({ start: viewport.scrollLeft > 1, end: viewport.end }) : undefined}>
       <ColumnHeaderBar template={template} minWidth={minWidth} viewport={viewport}>
         {columns.map((c, i) => (
           <span
@@ -46,7 +78,7 @@ export function ResultsGrid({ columns, rows, indices, kinds, query }: Props) {
             className={`relative min-w-0 flex h-full items-center gap-1 ${kinds[i] === "number" ? "justify-end" : "justify-start"} ${i === 0 ? "" : "px-2"} text-(--t-text-dim)`}
           >
             <span className="truncate" style={COLUMN_LABEL_STYLE}>{c.name}</span>
-            <span className="truncate font-mono text-[10px] normal-case text-(--t-text-muted) opacity-75">{c.type_name}</span>
+            <span className={`truncate ${TYPE_CLASS} text-(--t-text-muted) opacity-75`}>{c.type_name}</span>
           </span>
         ))}
       </ColumnHeaderBar>
@@ -78,7 +110,7 @@ export function ResultsGrid({ columns, rows, indices, kinds, query }: Props) {
           })}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

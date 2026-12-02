@@ -51,9 +51,16 @@ describe("columnKind", () => {
 
 describe("columnWidths", () => {
   it("fits the longest sampled value within bounds", () => {
-    const [narrow, wide] = columnWidths([col("a"), col("b")], [[text("x"), text("y".repeat(500))]]);
+    const measure = (s: string) => s.length * 8;
+    const [narrow, wide] = columnWidths([col("a"), col("b")], [[text("x"), text("y".repeat(500))]], ["text", "text"], measure);
     expect(narrow).toBe(64);
     expect(wide).toBe(360);
+  });
+
+  it("fits the header name and type", () => {
+    const measure = (s: string) => s.length * 10;
+    const [, status] = columnWidths([col("id"), col("status_code", "timestamptz")], [[int(1), NULL]], ["number", "mono"], measure);
+    expect(status).toBe(110 + 4 + 110 + 16 + 4);
   });
 });
 

@@ -1,12 +1,12 @@
 import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
 
-export type Viewport = { scrollLeft: number; gutter: number };
+export type Viewport = { scrollLeft: number; gutter: number; end: boolean };
 
 export function useListViewport(): [Viewport, (el: HTMLElement) => void] {
-  const [viewport, setViewport] = useState<Viewport>({ scrollLeft: 0, gutter: 0 });
+  const [viewport, setViewport] = useState<Viewport>({ scrollLeft: 0, gutter: 0, end: false });
   const report = useCallback((el: HTMLElement) => {
-    const next = { scrollLeft: el.scrollLeft, gutter: el.offsetWidth - el.clientWidth };
-    setViewport((prev) => (prev.scrollLeft === next.scrollLeft && prev.gutter === next.gutter ? prev : next));
+    const next = { scrollLeft: el.scrollLeft, gutter: el.offsetWidth - el.clientWidth, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 };
+    setViewport((prev) => (prev.scrollLeft === next.scrollLeft && prev.gutter === next.gutter && prev.end === next.end ? prev : next));
   }, []);
   return [viewport, report];
 }

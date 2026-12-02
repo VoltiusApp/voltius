@@ -41,7 +41,8 @@
       "openTitle": "Open database"
     },
     "session": {
-      "production": "Production database"
+      "production": "Production database",
+      "shareUnavailable": "Sharing works with terminal sessions only"
     },
     "workspace": {
       "resizeExplorer": "Resize explorer",

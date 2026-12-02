@@ -7,7 +7,7 @@ type Round = "all" | "left" | "right";
 
 const FILL: Record<ToolbarVariant, string> = {
   neutral: "bg-(--t-bg-input) enabled:hover:bg-(--t-bg-input-hover) text-(--t-text-primary) border border-transparent",
-  accent: "bg-(--t-accent) enabled:hover:bg-(--t-accent-hover) text-(--t-on-accent) border border-(--t-accent-hover)",
+  accent: "bg-(--t-accent) enabled:hover:bg-(--t-accent-hover) text-(--t-on-accent) border border-(--t-accent-hover) disabled:bg-(--t-bg-input) disabled:text-(--t-text-primary) disabled:border-transparent",
   warning: "btn-warning border border-transparent",
 };
 

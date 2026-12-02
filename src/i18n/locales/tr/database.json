@@ -41,7 +41,8 @@
       "openTitle": "Veritabanını aç"
     },
     "session": {
-      "production": "Üretim veritabanı"
+      "production": "Üretim veritabanı",
+      "shareUnavailable": "Paylaşım yalnızca terminal oturumlarında çalışır"
     },
     "workspace": {
       "resizeExplorer": "Gezgini yeniden boyutlandır",

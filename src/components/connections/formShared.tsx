@@ -39,6 +39,7 @@ export interface ConnectionFormProps {
   vaults?: import("@/types").VaultOption[];
   onMoveToVault?: (vaultId: string) => void;
   onCopyToVault?: (vaultId: string) => void;
+  onIconChange?: (iconKey: string) => void;
 }
 
 export interface ConnectionFormHandle {
@@ -177,14 +178,14 @@ export function DrillInRow({ icon, label, count, value, onClick, locked, disable
       data-form-drill-row
       className={`flex items-center gap-1.5 text-xs text-(--t-text-dim) hover:text-(--t-text-primary) transition-colors w-full py-1 disabled:cursor-not-allowed${disabledReason ? " disabled:opacity-50" : ""}`}
     >
-      <Icon icon={icon} width={13} />
-      <span>{label}{locked && <LockMark />}</span>
+      <Icon icon={icon} width={13} className="shrink-0" />
+      <span className="shrink-0 whitespace-nowrap">{label}{locked && <LockMark />}</span>
       {count > 0 && (
-        <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-(--t-accent) text-(--t-bg-card) text-[10px] font-bold leading-none">
+        <span className="shrink-0 ml-0.5 px-1.5 py-0.5 rounded-full bg-(--t-accent) text-(--t-bg-card) text-[10px] font-bold leading-none">
           {count}
         </span>
       )}
-      {value && <span className="ml-auto truncate max-w-[55%]">{value}</span>}
+      {value && <span className="ml-auto min-w-0 truncate">{value}</span>}
       <Icon icon="lucide:chevron-right" width={12} className={value ? "shrink-0" : "ml-auto"} />
     </button>
   );

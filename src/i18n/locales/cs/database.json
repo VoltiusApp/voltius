@@ -41,7 +41,8 @@
       "openTitle": "Otevřít databázi"
     },
     "session": {
-      "production": "Produkční databáze"
+      "production": "Produkční databáze",
+      "shareUnavailable": "Sdílení funguje pouze s terminálovými relacemi"
     },
     "workspace": {
       "resizeExplorer": "Změnit šířku průzkumníka",

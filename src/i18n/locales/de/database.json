@@ -41,7 +41,8 @@
       "openTitle": "Datenbank öffnen"
     },
     "session": {
-      "production": "Produktionsdatenbank"
+      "production": "Produktionsdatenbank",
+      "shareUnavailable": "Freigabe funktioniert nur mit Terminal-Sitzungen"
     },
     "workspace": {
       "resizeExplorer": "Explorer-Breite ändern",

@@ -32,7 +32,7 @@ export function Highlight({ text, query }: { text: string; query: string }) {
   );
 }
 
-const KIND_CLASS: Record<ColumnKind, string> = {
+export const KIND_CLASS: Record<ColumnKind, string> = {
   number: "text-sm tabular-nums text-(--t-text-primary)",
   mono: "text-xs font-mono text-left",
   text: "text-sm text-(--t-text-primary)",

@@ -38,17 +38,31 @@ export function columnKind(column: DbColumn, rows: readonly DbValue[][], index: 
   return "text";
 }
 
-const CHAR_PX = 7.5;
+export type TextFont = "label" | "type" | ColumnKind;
+export type MeasureText = (text: string, font: TextFont) => number;
+
 const MIN_COLUMN_PX = 64;
 const MAX_COLUMN_PX = 360;
 const SAMPLE_ROWS = 200;
+const MEASURE_CHARS = 80;
+const CELL_PAD_PX = 16;
+const HEADER_GAP_PX = 4;
+const SLACK_PX = 4;
 
-/** Fixed track widths: virtualized rows are separate grids, so `auto` tracks would not line up. */
-export function columnWidths(columns: readonly DbColumn[], rows: readonly DbValue[][]): number[] {
+/** Fixed track minimums: virtualized rows are separate grids, so `auto` tracks would not line up. */
+export function columnWidths(columns: readonly DbColumn[], rows: readonly DbValue[][], kinds: readonly ColumnKind[], measure: MeasureText): number[] {
   const sample = rows.slice(0, SAMPLE_ROWS);
   return columns.map((c, i) => {
-    const header = (c.name.length + c.type_name.length * 0.8) * CHAR_PX + 12;
-    const longest = sample.reduce((max, r) => Math.max(max, r[i] ? cellText(r[i]).length : 0), 0);
-    return Math.round(Math.min(MAX_COLUMN_PX, Math.max(MIN_COLUMN_PX, header, longest * CHAR_PX + 16)));
+    const header = measure(c.name, "label") + HEADER_GAP_PX + measure(c.type_name, "type");
+    const cell = sample.reduce((max, r) => {
+      const v = r[i];
+      return v && v.t !== "null" ? Math.max(max, measure(cellText(v).slice(0, MEASURE_CHARS), kinds[i])) : max;
+    }, 0);
+    const pad = (i === 0 ? 0 : CELL_PAD_PX) + SLACK_PX;
+    return Math.ceil(Math.min(MAX_COLUMN_PX, Math.max(MIN_COLUMN_PX, header + pad, cell + pad)));
   });
+}
+
+export function gridTemplate(widths: readonly number[]): string {
+  return widths.map((w) => `minmax(${w}px, ${w}fr)`).join(" ");
 }

@@ -41,7 +41,8 @@
       "openTitle": "打开数据库"
     },
     "session": {
-      "production": "生产数据库"
+      "production": "生产数据库",
+      "shareUnavailable": "共享仅适用于终端会话"
     },
     "workspace": {
       "resizeExplorer": "调整资源管理器宽度",
