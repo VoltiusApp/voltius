@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::ipc::Channel;
 use tauri::State;
-use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard};
+use tokio::sync::Mutex;
 use voltius_db::{
     Canceller, Column, ConnectOptions, DbError, DbErrorKind, Engine, ExecOptions, ExecSummary,
     ResultSink, SchemaTree, Session, TlsMode, TlsOptions, Transport, Value,
@@ -103,11 +103,10 @@ struct DbEntry {
     _tunnel: Tunnel,
 }
 
-impl DbEntry {
-    async fn session(&self) -> Result<MappedMutexGuard<'_, Box<dyn Session>>, AppError> {
-        MutexGuard::try_map(self.session.lock().await, Option::as_mut)
-            .map_err(|_| "Database session closed".into())
-    }
+// A mapped guard held across an await makes the command futures fail their Send proof.
+fn live(slot: &mut Option<Box<dyn Session>>) -> Result<&mut Box<dyn Session>, AppError> {
+    slot.as_mut()
+        .ok_or_else(|| "Database session closed".into())
 }
 
 #[derive(Default)]
@@ -267,7 +266,8 @@ pub async fn db_execute(
 ) -> Result<(), AppError> {
     let entry = sessions.get(&session_id)?;
     refuse_write(entry.engine, entry.read_only, &sql)?;
-    let mut session = entry.session().await?;
+    let mut slot = entry.session.lock().await;
+    let session = live(&mut slot)?;
     let opts = ExecOptions {
         row_limit,
         batch_rows: BATCH_ROWS,
@@ -284,7 +284,8 @@ pub async fn db_schema(
     session_id: String,
 ) -> Result<SchemaTree, AppError> {
     let entry = sessions.get(&session_id)?;
-    let mut session = entry.session().await?;
+    let mut slot = entry.session.lock().await;
+    let session = live(&mut slot)?;
     Ok(session.schema().await?)
 }
 

@@ -181,3 +181,15 @@ async fn open<D: session::Driver>(
         }
     }
 }
+
+#[cfg(test)]
+mod send_bounds {
+    use super::*;
+
+    fn is_send<T: Send>(_: &T) {}
+
+    #[allow(dead_code)]
+    fn connect_is_send(opts: ConnectOptions, transport: Transport) {
+        is_send(&connect(opts, transport));
+    }
+}

@@ -51,7 +51,10 @@ pub(crate) async fn connect(
     let direct = matches!(transport, Transport::Tcp);
     let stream = dial(&opts.host, opts.port, transport).await?;
     let tls = tls_for(&mut make, &opts.host);
-    let (client, connection) = config.connect_raw(stream, tls).await?;
+    // Boxed as Send: rustc cannot prove connect_raw's future Send through a caller's generator.
+    let connecting: BoxFuture<'_, Result<_, tokio_postgres::Error>> =
+        Box::pin(config.connect_raw(stream, tls));
+    let (client, connection) = connecting.await?;
     gate.spawn_until(connection);
     if opts.read_only {
         let read_only = "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY";
