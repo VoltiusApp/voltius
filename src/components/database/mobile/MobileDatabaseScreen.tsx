@@ -422,6 +422,14 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
 
 const STAGED_BUTTON = "btn btn-secondary h-12 px-4 rounded-full text-sm";
 
+function StagedIconButton({ icon, label, disabled, onClick }: { icon: string; label: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} title={label} disabled={disabled} className="btn btn-secondary w-12 h-12 shrink-0 flex items-center justify-center rounded-full" onClick={onClick}>
+      <Icon icon={icon} width={20} />
+    </button>
+  );
+}
+
 function StagedBar({ sessionId, session, editing }: { sessionId: string; session: DbSessionState; editing: ResultEditing }) {
   const { t } = useTranslation();
   const [reviewing, setReviewing] = useState(false);
@@ -429,21 +437,11 @@ function StagedBar({ sessionId, session, editing }: { sessionId: string; session
   const idle = count > 0 && !session.applying;
   return (
     <div data-mobile-db-staged className="shrink-0 flex items-center gap-2 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
-      <span className="mr-auto text-sm font-semibold tabular-nums text-(--t-status-warning)" role="status">
+      <span className="mr-auto text-sm font-semibold tabular-nums whitespace-nowrap text-(--t-status-warning)" role="status">
         {editing.countLabel}
       </span>
-      <button
-        type="button"
-        aria-label={t("database.workspace.edit.undo")}
-        disabled={!canUndo}
-        className="btn btn-secondary w-12 h-12 flex items-center justify-center rounded-full"
-        onClick={() => dispatch({ type: "undo" })}
-      >
-        <Icon icon="lucide:undo-2" width={20} />
-      </button>
-      <button type="button" disabled={!idle} className={STAGED_BUTTON} onClick={() => dispatch({ type: "discard" })}>
-        {t("database.workspace.edit.discard")}
-      </button>
+      <StagedIconButton icon="lucide:undo-2" label={t("database.workspace.edit.undo")} disabled={!canUndo} onClick={() => dispatch({ type: "undo" })} />
+      <StagedIconButton icon="lucide:x" label={t("database.workspace.edit.discard")} disabled={!idle} onClick={() => dispatch({ type: "discard" })} />
       <button type="button" disabled={!idle} className={STAGED_BUTTON} onClick={() => setReviewing(true)}>
         {t("database.workspace.edit.review")}
       </button>

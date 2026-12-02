@@ -208,8 +208,9 @@ function EditControls({ editing, selection, applying, onReview }: {
   const nothing = count === 0 ? t("database.workspace.edit.noChanges") : null;
   return (
     <div className="flex items-center gap-1.5">
-      <EditButton icon="lucide:plus" label={t("database.workspace.edit.addRow")} block={blocked} onClick={() => dispatch({ type: "add" })} />
+      <EditButton compact icon="lucide:plus" label={t("database.workspace.edit.addRow")} block={blocked} onClick={() => dispatch({ type: "add" })} />
       <EditButton
+        compact
         icon={restore ? "lucide:archive-restore" : "lucide:trash-2"}
         label={t(restore ? "database.workspace.edit.restoreRows" : "database.workspace.edit.deleteRows")}
         block={blocked ?? (keys.length ? null : t("database.workspace.edit.selectRows"))}
@@ -283,7 +284,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`} onKeyDown={focusSearch}>
       {result && (
         <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
-          <ResultsSummary result={result} shown={indices.length} />
+          <ResultsSummary result={result} shown={indices.length} className="shrink-0 whitespace-nowrap text-xs text-(--t-text-secondary) tabular-nums" />
           {result.columns && (
             <>
               <div className="ml-auto">
