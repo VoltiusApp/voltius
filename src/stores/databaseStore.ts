@@ -5,9 +5,10 @@ import {
   type DbColumn, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbValue,
 } from "@/services/database";
 import { statementAt, tableSelectSql, type TableRef } from "@/lib/database/sql";
-import type { DatabaseEngine } from "@/types";
+import { useSessionStore } from "@/stores/sessionStore";
+import type { DatabaseEngine, TerminalSession } from "@/types";
 
-export type DbSessionStatus = "connecting" | "ready" | "running" | "error" | "closed";
+export type DbConnectionStatus = TerminalSession["status"];
 
 export const ROW_LIMITS = [100, 1000, 10000] as const;
 export const DEFAULT_ROW_LIMIT = 1000;
@@ -21,8 +22,6 @@ export interface DbResult {
 
 export interface DbSessionState {
   engine: DatabaseEngine;
-  status: DbSessionStatus;
-  error: Error | null;
   schema: DbSchemaTree | null;
   schemaLoading: boolean;
   schemaError: Error | null;
@@ -37,7 +36,6 @@ export interface DbSessionState {
 interface DatabaseStore {
   sessions: Record<string, DbSessionState>;
   ensure: (sessionId: string, engine: DatabaseEngine) => void;
-  setStatus: (sessionId: string, status: DbSessionStatus, error?: unknown) => void;
   close: (sessionId: string) => Promise<void>;
   setText: (sessionId: string, text: string) => void;
   setRowLimit: (sessionId: string, rowLimit: number) => void;
@@ -53,10 +51,15 @@ interface DatabaseStore {
 
 const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
 
+export const isRunning = (s: DbSessionState) => s.runStartedAt !== null;
+
+const connectionStatus = (sessions: TerminalSession[], sessionId: string): DbConnectionStatus =>
+  sessions.find((x) => x.id === sessionId)?.status ?? "disconnected";
+
+const isConnected = (sessionId: string) => connectionStatus(useSessionStore.getState().sessions, sessionId) === "connected";
+
 const freshSession = (engine: DatabaseEngine): DbSessionState => ({
   engine,
-  status: "ready",
-  error: null,
   schema: null,
   schemaLoading: false,
   schemaError: null,
@@ -79,6 +82,11 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
   const session = (sessionId: string): DbSessionState | undefined => get().sessions[sessionId];
 
+  const runnable = (sessionId: string) => {
+    const s = session(sessionId);
+    return s && !isRunning(s) && isConnected(sessionId) ? s : undefined;
+  };
+
   const execute = (sessionId: string, sql: string, rowLimit: number) => {
     let current: DbResult = { columns: null, rows: [], summary: null };
     const show = (next: DbResult) => {
@@ -93,11 +101,11 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
   };
 
   const runStatements = async (sessionId: string, statements: string[]) => {
-    const start = session(sessionId);
-    if (!start || start.status !== "ready" || statements.length === 0) return;
+    const start = runnable(sessionId);
+    if (!start || statements.length === 0) return;
     const token = Symbol(sessionId);
     runs.set(sessionId, token);
-    patch(sessionId, { status: "running", runError: null, runStartedAt: Date.now(), result: null, resultsFilter: "" });
+    patch(sessionId, { runError: null, runStartedAt: Date.now(), result: null, resultsFilter: "" });
     try {
       for (const sql of statements) {
         if (runs.get(sessionId) !== token) break;
@@ -107,7 +115,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       patch(sessionId, { runError: toError(e) });
     } finally {
       if (runs.get(sessionId) === token) runs.delete(sessionId);
-      if (session(sessionId)?.status === "running") patch(sessionId, { status: "ready", runStartedAt: null });
+      patch(sessionId, { runStartedAt: null });
     }
   };
 
@@ -129,8 +137,6 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (!session(sessionId)) set((s) => ({ sessions: { ...s.sessions, [sessionId]: freshSession(engine) } }));
     },
 
-    setStatus: (sessionId, status, error) => patch(sessionId, { status, error: error == null ? null : toError(error) }),
-
     close: async (sessionId) => {
       runs.delete(sessionId);
       set((s) => {
@@ -147,7 +153,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     loadSchema: async (sessionId, force = false) => {
       const s = session(sessionId);
-      if (!s || s.schemaLoading || (s.schema && !force)) return;
+      if (!s || s.schemaLoading || (s.schema && !force) || !isConnected(sessionId)) return;
       patch(sessionId, { schemaLoading: true, schemaError: null });
       try {
         patch(sessionId, { schema: await dbSchema(sessionId), schemaLoading: false });
@@ -172,8 +178,8 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     },
 
     openTable: async (sessionId, ref) => {
-      const s = session(sessionId);
-      if (!s || s.status !== "ready") return;
+      const s = runnable(sessionId);
+      if (!s) return;
       const sql = tableSelectSql(s.engine, ref, s.schema?.schemas.length ?? 1, s.rowLimit);
       patch(sessionId, { text: sql });
       await get().run(sessionId, sql);
@@ -190,14 +196,16 @@ export function useDbSession(sessionId: string): DbSessionState | undefined {
   return useDatabaseStore((s) => s.sessions[sessionId]);
 }
 
-export function useWorkspaceSession(sessionId: string, engine: DatabaseEngine, connected = true): DbSessionState | undefined {
+export function useWorkspaceSession(sessionId: string, engine: DatabaseEngine) {
   const ensure = useDatabaseStore((s) => s.ensure);
   const loadSchema = useDatabaseStore((s) => s.loadSchema);
   const session = useDbSession(sessionId);
-  const status = session?.status;
+  const status = useSessionStore((s) => connectionStatus(s.sessions, sessionId));
+  const connected = status === "connected";
+  const exists = !!session;
   useEffect(() => ensure(sessionId, engine), [ensure, sessionId, engine]);
   useEffect(() => {
-    if (connected && status === "ready") void loadSchema(sessionId);
-  }, [connected, status, loadSchema, sessionId]);
-  return session;
+    if (connected && exists) void loadSchema(sessionId);
+  }, [connected, exists, loadSchema, sessionId]);
+  return { session, status, connected };
 }

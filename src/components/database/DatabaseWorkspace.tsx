@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
-import { ROW_LIMITS, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
+import { ROW_LIMITS, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
 import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
@@ -54,9 +54,11 @@ function GapHandle({ axis, label, drag, value, range, defaultValue, onResize }: 
   );
 }
 
-export function DatabaseWorkspace({ sessionId, connection }: { sessionId: string; connection: Connection }) {
+export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
+  sessionId: string; connection: Connection; statusBarVisible: boolean;
+}) {
   const engine = connection.database?.engine ?? "postgres";
-  const session = useWorkspaceSession(sessionId, engine);
+  const { session, status, connected } = useWorkspaceSession(sessionId, engine);
   const layout = useUIStore((s) => s.databaseLayout);
   const setLayout = useUIStore((s) => s.setDatabaseLayout);
   const columnRef = useRef<HTMLDivElement>(null);
@@ -93,7 +95,7 @@ export function DatabaseWorkspace({ sessionId, connection }: { sessionId: string
         />
         <div ref={columnRef} className="flex flex-col flex-1 min-w-0 gap-3">
           <div className={`relative flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={{ height: `${layout.editorRatio * 100}%` }}>
-            <QueryToolbar sessionId={sessionId} session={session} viewRef={viewRef} />
+            <QueryToolbar sessionId={sessionId} session={session} connected={connected} viewRef={viewRef} />
             <SqlEditor sessionId={sessionId} viewRef={viewRef}>
               <RunHint />
             </SqlEditor>
@@ -110,18 +112,20 @@ export function DatabaseWorkspace({ sessionId, connection }: { sessionId: string
           <ResultsPane sessionId={sessionId} session={session} />
         </div>
       </div>
-      <DatabaseStatusStrip connection={connection} status={session.status} />
+      <DatabaseStatusStrip connection={connection} status={status} running={isRunning(session)} visible={statusBarVisible} />
     </div>
   );
 }
 
-function QueryToolbar({ sessionId, session, viewRef }: { sessionId: string; session: DbSessionState; viewRef: MutableRefObject<EditorView | null> }) {
+function QueryToolbar({ sessionId, session, connected, viewRef }: {
+  sessionId: string; session: DbSessionState; connected: boolean; viewRef: MutableRefObject<EditorView | null>;
+}) {
   const { t } = useTranslation();
   const runAll = useDatabaseStore((s) => s.runAll);
   const cancel = useDatabaseStore((s) => s.cancel);
   const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
-  const running = session.status === "running";
-  const idle = session.status === "ready";
+  const running = isRunning(session);
+  const idle = connected && !running;
   const mod = primaryModifierLabel("Enter");
   return (
     <div className="flex items-center gap-2 px-2 py-2 shrink-0 border-b border-b-(--t-border) bg-(--t-bg-card)">

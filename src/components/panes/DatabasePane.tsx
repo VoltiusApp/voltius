@@ -10,14 +10,17 @@ const MobileDatabaseScreen = lazy(() =>
 );
 
 /** Desktop waits for the first connect under the connection overlay; the mobile screen shows its own states. */
-export function DatabasePane({ sessionId, connectionId, mobile = false }: { sessionId: string; connectionId: string; mobile?: boolean }) {
+export function DatabasePane({ sessionId, connectionId, mobile = false, statusBarVisible = false }: {
+  sessionId: string; connectionId: string; mobile?: boolean; statusBarVisible?: boolean;
+}) {
   const connection = useConnection(connectionId);
   const ready = useSessionStore((s) => mobile || !!s.sessions.find((x) => x.id === sessionId)?.everConnected);
   if (!connection || !ready) return null;
-  const Workspace = mobile ? MobileDatabaseScreen : DatabaseWorkspace;
   return (
     <Suspense fallback={null}>
-      <Workspace sessionId={sessionId} connection={connection} />
+      {mobile
+        ? <MobileDatabaseScreen sessionId={sessionId} connection={connection} />
+        : <DatabaseWorkspace sessionId={sessionId} connection={connection} statusBarVisible={statusBarVisible} />}
     </Suspense>
   );
 }

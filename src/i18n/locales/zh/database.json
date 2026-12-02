@@ -84,10 +84,10 @@
       },
       "status": {
         "connecting": "正在连接…",
-        "ready": "已连接",
+        "connected": "已连接",
         "running": "运行中",
         "error": "连接错误",
-        "closed": "已断开",
+        "disconnected": "已断开",
         "via": "经由 {{name}}",
         "tls": {
           "verify": "TLS 已验证",

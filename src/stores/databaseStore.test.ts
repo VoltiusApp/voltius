@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DbEvent } from "@/services/database";
+import type { TerminalSession } from "@/types";
 
 const db = vi.hoisted(() => ({
   dbExecute: vi.fn(),
@@ -11,10 +12,13 @@ const db = vi.hoisted(() => ({
 vi.mock("@/services/database", () => db);
 
 import { useDatabaseStore } from "./databaseStore";
+import { useSessionStore } from "./sessionStore";
 
 const ID = "s1";
 const store = () => useDatabaseStore.getState();
 const state = () => store().sessions[ID];
+const tab = (status: TerminalSession["status"]) =>
+  useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "db", status, type: "database" }] });
 
 const selectOne = (value: number): DbEvent[] => [
   { kind: "begin_result", columns: [{ name: "n", type_name: "int4" }] },
@@ -35,6 +39,7 @@ function scripted(outcomes: Record<string, DbEvent[] | Error>) {
 beforeEach(() => {
   vi.clearAllMocks();
   useDatabaseStore.setState({ sessions: {} });
+  tab("connected");
   store().ensure(ID, "postgres");
 });
 
@@ -47,7 +52,7 @@ describe("databaseStore", () => {
       rows: [[{ t: "int", v: 1 }]],
       summary: { rows_affected: null, truncated: false, elapsed_ms: 3 },
     });
-    expect(state().status).toBe("ready");
+    expect(state().runStartedAt).toBeNull();
     expect(db.dbExecute).toHaveBeenCalledWith(ID, "SELECT 1", 1000, expect.any(Function));
   });
 
@@ -73,7 +78,7 @@ describe("databaseStore", () => {
     await store().runAll(ID, sql);
     expect(db.dbExecute).toHaveBeenCalledTimes(2);
     expect(state().runError?.message).toBe("syntax error");
-    expect(state().status).toBe("ready");
+    expect(state().runStartedAt).toBeNull();
   });
 
   it("runs the statement under the cursor, or the selection as a script", async () => {
@@ -108,9 +113,11 @@ describe("databaseStore", () => {
     expect(db.dbSchema).toHaveBeenCalledTimes(2);
   });
 
-  it("ignores a run while not ready", async () => {
-    store().setStatus(ID, "connecting");
+  it("ignores a run and a schema load while the tab is not connected", async () => {
+    tab("connecting");
     await store().run(ID, "SELECT 1");
+    await store().loadSchema(ID);
     expect(db.dbExecute).not.toHaveBeenCalled();
+    expect(db.dbSchema).not.toHaveBeenCalled();
   });
 });

@@ -88,10 +88,10 @@
       },
       "status": {
         "connecting": "Connecting…",
-        "ready": "Connected",
+        "connected": "Connected",
         "running": "Running",
         "error": "Connection error",
-        "closed": "Disconnected",
+        "disconnected": "Disconnected",
         "via": "via {{name}}",
         "tls": {
           "verify": "TLS verified",

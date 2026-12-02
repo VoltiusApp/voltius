@@ -2,21 +2,14 @@ import { Fragment, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection, DatabaseTlsMode } from "@/types";
-import type { DbSessionStatus } from "@/stores/databaseStore";
+import type { DbConnectionStatus } from "@/stores/databaseStore";
+import { useStatusBarPresence } from "@/stores/statusBarStore";
 import { useConnection } from "@/hooks/useAllConnections";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { StatusStrip, StatusStripBadge } from "@/components/shared/StatusStrip";
-import { STATUS_TONE_COLOR, type StatusTone } from "@/utils/statusTone";
+import { STATUS_TONE_COLOR, sessionStatusTone } from "@/utils/statusTone";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
-
-const STATUS_TONE: Record<DbSessionStatus, StatusTone> = {
-  connecting: "connecting",
-  ready: "connected",
-  running: "connected",
-  error: "error",
-  closed: "idle",
-};
 
 const TLS_ICON: Record<DatabaseTlsMode, string> = {
   verify: "lucide:shield-check",
@@ -46,14 +39,18 @@ function Dotted({ items }: { items: ReactNode[] }) {
   );
 }
 
-export function DatabaseStatusStrip({ connection, status }: { connection: Connection; status: DbSessionStatus }) {
+export function DatabaseStatusStrip({ connection, status, running, visible }: {
+  connection: Connection; status: DbConnectionStatus; running: boolean; visible: boolean;
+}) {
   const { t } = useTranslation();
+  useStatusBarPresence(visible);
   const settings = connection.database;
   const hops = connection.jump_hosts ?? [];
   const lastHop = hops.length ? hops[hops.length - 1] : undefined;
   const hopConnection = useConnection(lastHop?.connection_id);
   const via = hopConnection ? connectionDisplayName(hopConnection) : lastHop?.host;
-  const tone = STATUS_TONE[status];
+  const tone = sessionStatusTone(status);
+  const label = running && status === "connected" ? "running" : status;
   const tls = settings && settings.engine !== "sqlite" ? (settings.tls_mode ?? "verify") : null;
 
   return (
@@ -62,7 +59,7 @@ export function DatabaseStatusStrip({ connection, status }: { connection: Connec
         {settings && <StatusStripBadge>{DATABASE_ENGINE[settings.engine].short}</StatusStripBadge>}
         <span className="flex items-center gap-1">
           <StatusDot tone={tone} size="sm" />
-          <span style={{ color: STATUS_TONE_COLOR[tone] }}>{t(`database.workspace.status.${status}`)}</span>
+          <span style={{ color: STATUS_TONE_COLOR[tone] }}>{t(`database.workspace.status.${label}`)}</span>
         </span>
         <Dotted
           items={[

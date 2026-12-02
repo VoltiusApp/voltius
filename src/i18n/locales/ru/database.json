@@ -96,10 +96,10 @@
       },
       "status": {
         "connecting": "Подключение…",
-        "ready": "Подключено",
+        "connected": "Подключено",
         "running": "Выполняется",
         "error": "Ошибка подключения",
-        "closed": "Отключено",
+        "disconnected": "Отключено",
         "via": "через {{name}}",
         "tls": {
           "verify": "TLS проверен",

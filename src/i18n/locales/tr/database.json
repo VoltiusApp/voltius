@@ -88,10 +88,10 @@
       },
       "status": {
         "connecting": "Bağlanıyor…",
-        "ready": "Bağlandı",
+        "connected": "Bağlandı",
         "running": "Çalışıyor",
         "error": "Bağlantı hatası",
-        "closed": "Bağlantı kesildi",
+        "disconnected": "Bağlantı kesildi",
         "via": "{{name}} üzerinden",
         "tls": {
           "verify": "TLS doğrulandı",

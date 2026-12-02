@@ -96,10 +96,10 @@
       },
       "status": {
         "connecting": "Připojování…",
-        "ready": "Připojeno",
+        "connected": "Připojeno",
         "running": "Probíhá",
         "error": "Chyba připojení",
-        "closed": "Odpojeno",
+        "disconnected": "Odpojeno",
         "via": "přes {{name}}",
         "tls": {
           "verify": "TLS ověřeno",

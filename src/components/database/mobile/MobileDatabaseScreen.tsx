@@ -5,7 +5,7 @@ import type { EditorView } from "@codemirror/view";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { Connection } from "@/types";
 import type { DbColumn, DbTableNode, DbValue } from "@/services/database";
-import { ROW_LIMITS, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
+import { ROW_LIMITS, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
@@ -47,8 +47,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   const settings = connection.database;
   const engine = settings?.engine ?? "postgres";
   const tab = useSessionStore((s) => s.sessions.find((x) => x.id === sessionId));
-  const connected = tab?.status === "connected";
-  const session = useWorkspaceSession(sessionId, engine, connected);
+  const { session, connected } = useWorkspaceSession(sessionId, engine);
   const pop = useMobileNavStore((s) => s.pop);
   const { keyboardVisible, bottomInset } = useVisualViewport();
   const viewRef = useRef<EditorView | null>(null);
@@ -254,7 +253,7 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
 }) {
   const { t } = useTranslation();
   const cancel = useDatabaseStore((s) => s.cancel);
-  const running = session.status === "running";
+  const running = isRunning(session);
   const action = running
     ? { variant: "btn-warning", icon: "lucide:square", label: t("common.action.cancel"), onClick: () => void cancel(sessionId) }
     : { variant: "btn-primary", icon: "lucide:play", label: t("database.workspace.toolbar.run"), onClick: onRun };
@@ -262,7 +261,7 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
     <button
       type="button"
       data-mobile-db-run={running ? "cancel" : "run"}
-      disabled={!action.onClick || (!running && (disabled || session.status !== "ready"))}
+      disabled={!action.onClick || (!running && disabled)}
       className={`btn ${action.variant} flex items-center justify-center gap-2 font-medium ${className}`}
       onClick={action.onClick}
     >

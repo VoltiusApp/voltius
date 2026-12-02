@@ -92,10 +92,10 @@
       },
       "status": {
         "connecting": "A ligar…",
-        "ready": "Ligado",
+        "connected": "Ligado",
         "running": "A executar",
         "error": "Erro de ligação",
-        "closed": "Desligado",
+        "disconnected": "Desligado",
         "via": "via {{name}}",
         "tls": {
           "verify": "TLS verificado",
