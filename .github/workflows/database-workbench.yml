@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/database-workbench]
   pull_request:
-    paths: ['database-jdbc/**', 'src-tauri/src/database/**', 'src-tauri/src/lib.rs', 'scripts/build-database-runtime.mjs', 'src/components/database/**', 'src/lib/database/**', 'src/stores/database*', 'src/i18n/locales/en/database*.json', 'src/plugins/toolSurface/tools/database*', 'tests/database/**', '.github/workflows/database-workbench.yml']
+    paths: ['database-jdbc/**', 'src-tauri/src/database/**', 'src-tauri/src/lib.rs', 'scripts/build-database-runtime.mjs', 'scripts/check-database-clippy.mjs', 'src/components/database/**', 'src/lib/database/**', 'src/stores/database*', 'src/i18n/locales/en/database*.json', 'src/plugins/toolSurface/tools/database*', 'tests/database/**', '.github/workflows/database-workbench.yml']
 permissions:
   contents: read
 concurrency:
@@ -32,7 +32,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: 'cargo test --locked -p voltius --lib database::'
       - run: 'cargo test --locked -p voltius --lib port_forward::pipe::tests::ephemeral_forward_reports_the_reachable_listener -- --exact'
-      - run: cargo clippy --locked -p voltius --lib
+      - name: Clippy (database code and its tests, no warnings allowed)
+        shell: bash
+        run: cargo clippy --locked --workspace --all-targets --message-format=json | node scripts/check-database-clippy.mjs
       - name: Build Windows installer
         env:
           CARGO_PROFILE_RELEASE_LTO: thin
