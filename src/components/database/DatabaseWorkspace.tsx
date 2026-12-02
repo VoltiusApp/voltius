@@ -132,7 +132,6 @@ function QueryToolbar({ sessionId, session, connected, viewRef }: {
       <ToolbarButton
         variant="accent"
         icon="lucide:play"
-        iconSize={18}
         label={t("database.workspace.toolbar.run")}
         title={t("database.workspace.toolbar.runTip", { keys: `${mod}+Enter` })}
         disabled={!idle}
@@ -140,7 +139,6 @@ function QueryToolbar({ sessionId, session, connected, viewRef }: {
       />
       <ToolbarButton
         icon="lucide:list-video"
-        iconSize={18}
         label={t("database.workspace.toolbar.runAll")}
         title={t("database.workspace.toolbar.runAllTip", { keys: `${mod}+Shift+Enter` })}
         disabled={!idle}
