@@ -1,0 +1,54 @@
+{
+  "notes": {
+    "toolbar": {
+      "heading": "Überschrift",
+      "h1": "Überschrift 1",
+      "h2": "Überschrift 2",
+      "h3": "Überschrift 3",
+      "bold": "Fett",
+      "italic": "Kursiv",
+      "code": "Inline-Code",
+      "link": "Link",
+      "bullet": "Aufzählung",
+      "ordered": "Nummerierte Liste",
+      "task": "Checkliste",
+      "codeBlock": "Codeblock",
+      "more": "Weitere Formatierung",
+      "preview": "Vorschau",
+      "edit": "Bearbeiten"
+    },
+    "editor": {
+      "placeholder": "Notizen in Markdown schreiben, / für Blöcke tippen"
+    },
+    "slash": {
+      "h1": "Überschrift 1",
+      "h2": "Überschrift 2",
+      "h3": "Überschrift 3",
+      "bullet": "Aufzählung",
+      "numbered": "Nummerierte Liste",
+      "todo": "Checkliste",
+      "code": "Codeblock",
+      "table": "Tabelle",
+      "divider": "Trennlinie",
+      "link": "Link"
+    },
+    "empty": {
+      "title": "Noch keine Notizen",
+      "start": "Losschreiben"
+    },
+    "code": {
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "sendToTerminal": "An Terminal senden"
+    },
+    "panel": {
+      "noHost": "Notizen gehören zu gespeicherten Hosts",
+      "readOnly": "Schreibgeschützt",
+      "conflict": "Notizen wurden anderswo geändert",
+      "reload": "Neu laden",
+      "keepMine": "Meine behalten",
+      "saveFailed": "Notizen konnten nicht gespeichert werden: {{error}}",
+      "retry": "Erneut versuchen"
+    }
+  }
+}

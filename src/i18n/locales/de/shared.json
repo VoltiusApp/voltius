@@ -1,0 +1,290 @@
+{
+  "shared": {
+    "signOutConfirm": {
+      "title": "Abmelden und die Daten dieses Geräts löschen?",
+      "noServerCopy": "Die Hosts, Schlüssel und Snippets dieses Kontos liegen nur auf diesem Gerät. Beim Abmelden werden sie gelöscht und lassen sich nicht wiederherstellen.",
+      "unsynced": "Die Synchronisierung ist pausiert oder hat den Server nicht erreicht, daher sind die letzten Änderungen auf diesem Gerät dort eventuell nicht gespeichert. Beim Abmelden wird die Kopie auf diesem Gerät gelöscht.",
+      "confirm": "Löschen und abmelden"
+    },
+    "deleteAccount": {
+      "action": "Konto löschen",
+      "actionSub": "Dein Voltius-Cloud-Konto und seine Daten endgültig löschen",
+      "title": "Dein Voltius-Konto löschen?",
+      "message": "Damit werden dein Cloud-Konto, dein verschlüsselter Tresor und alle Daten der Cloud-Synchronisierung endgültig vom Voltius-Server gelöscht. Außerdem verlässt du alle Teams, in denen du Mitglied bist. Das lässt sich nicht rückgängig machen.",
+      "deviceNote": "Danach wird dieses Gerät abgemeldet und seine lokale Kopie deiner Hosts, Schlüssel und Snippets gelöscht, wie beim Abmelden. Kopien auf deinen anderen Geräten werden nicht aus der Ferne entfernt.",
+      "subscriptionNote": "Dein Abo wird zusammen mit deinem Konto gekündigt: es verlängert sich nicht, und dir wird nichts mehr berechnet.",
+      "typeToConfirm": "Gib {{target}} zur Bestätigung ein",
+      "confirm": "Konto löschen",
+      "deleting": "Wird gelöscht…",
+      "deletedTitle": "Konto gelöscht",
+      "deleted": "Dein Voltius-Konto wurde gelöscht.",
+      "failed": "Dein Konto konnte nicht gelöscht werden (Fehler {{status}}). Versuche es später erneut oder wende dich an den Support.",
+      "ownsTeamWithMembers": "Du bist der einzige Inhaber eines Teams, das noch andere Mitglieder hat ({{teams}}). Mach ein anderes Mitglied zum Inhaber, entferne die Mitglieder oder lösche das Team und versuche es dann erneut.",
+      "subscriptionCancelFailed": "Dein Abo konnte nicht gekündigt werden, deshalb wurde dein Konto nicht gelöscht. Versuche es in ein paar Minuten erneut oder wende dich an den Support."
+    },
+    "errorBanner": {
+      "dismiss": "schließen"
+    },
+    "promos": {
+      "close": "Schließen",
+      "verifyCta": "Bestätige deine E-Mail-Adresse zum Aktivieren",
+      "activateFailed": "Die Testphase konnte nicht gestartet werden. Bitte versuche es erneut.",
+      "pro": {
+        "title": "14 Tage Pro warten auf dich",
+        "titleVaults": "Unbegrenzte Tresore gehören zu Pro",
+        "titleSync": "Synchronisierung in Echtzeit gehört zu Pro",
+        "body": "Deine Hosts, Schlüssel und Snippets folgen dir sofort auf jedes Gerät. Die 14 Tage beginnen erst, wenn du sie aktivierst.",
+        "benefits": {
+          "sync": "Cloud-Synchronisierung in Echtzeit",
+          "devices": "Eine Sitzung auf all deinen Geräten",
+          "vaults": "Unbegrenzt private Tresore",
+          "share": "Ein Live-Terminal mit 1 Gast teilen"
+        },
+        "cta": "Meine 14 Tage Pro aktivieren",
+        "note": "Keine Kreditkarte · nichts zu kündigen · deine Daten bleiben danach deine",
+        "later": "Für später aufheben",
+        "install": "Auf einem anderen Gerät installieren",
+        "activated": "Pro ist für 14 Tage aktiv",
+        "demo": {
+          "label": "Ein auf dem Laptop hinzugefügter Host erscheint einen Moment später auf dem Telefon",
+          "laptop": "Laptop",
+          "phone": "Telefon",
+          "new": "neu",
+          "encrypted": "verschlüsselt",
+          "caption": "Synchronisierung in Echtzeit über Voltius Cloud · Ende-zu-Ende-verschlüsselt, ohne Einrichtung"
+        }
+      },
+      "teams": {
+        "title": "Hol dein Team zu Voltius",
+        "titleTeam": "Mit Teams teilst du das mit Kollegen",
+        "body": "Teile Hosts, Schlüssel und Live-Terminals mit deinen Kollegen. Ende-zu-Ende-verschlüsselt, in Echtzeit synchronisiert. 14 Tage kostenlos.",
+        "benefits": {
+          "vaults": {
+            "title": "Team-Tresore",
+            "desc": "Ein gemeinsamer Ort für Hosts, Schlüssel und Snippets"
+          },
+          "terminals": {
+            "title": "Geteilte Live-Terminals",
+            "desc": "Prod gemeinsam debuggen, bis zu 10 Personen pro Sitzung"
+          },
+          "roles": {
+            "title": "Rollen & Audit-Protokoll",
+            "desc": "Nur-Verbinden-Zugriff für Juniors, eine Spur, wer was getan hat"
+          }
+        },
+        "cta": "Meine 14-tägige Teams-Testphase starten",
+        "note": "Keine Kreditkarte · bis zu 10 Teammitglieder · danach automatisch zurück zu Free",
+        "later": "Vielleicht später",
+        "activated": "Teams ist für 14 Tage aktiv",
+        "demo": {
+          "label": "Demo in Schleife: du und ein Teammitglied tippt von zwei Rechnern aus im selben Live-Terminal",
+          "you": "Du · Laptop",
+          "shared": "geteilt",
+          "teammate": "Maxime · zu Hause",
+          "joined": "beigetreten",
+          "fixed": "Gemeinsam in 40 Sekunden behoben",
+          "vault": "Team-Tresor „Plattform“",
+          "editor": "Bearbeiter",
+          "connectOnly": "Nur verbinden"
+        }
+      },
+      "ended": {
+        "titleProTrial": "Deine Pro-Testphase ist beendet",
+        "titleTeamsTrial": "Deine Teams-Testphase ist beendet",
+        "titleSubscription": "Dein Abo ist beendet",
+        "titleMember": "Die Teams-Testphase von {{team}} ist beendet",
+        "bodyMember": "Geteilte Funktionen sind für dieses Team pausiert. Bitte den Inhaber des Teams, Teams zu behalten.",
+        "body": "Deine Daten sind in jedem Fall sicher: es wird nichts gelöscht.",
+        "recapHosts": "Hosts synchron gehalten",
+        "paused": "Ab heute pausiert",
+        "pausedSync": "Synchronisierung zwischen Geräten in Echtzeit",
+        "pausedSessions": "Geräteübergreifende Live-Sitzungen",
+        "pausedVaults": "Tresore über den ersten hinaus",
+        "pausedTeam": "Team-Tresore und Live-Team-Sitzungen",
+        "free": "Weiterhin kostenlos, für immer",
+        "freeCore": "SSH, SFTP, Container, Plugins",
+        "freeSync": "Synchronisierung über deinen eigenen Gist/S3",
+        "freeExport": "Importieren und exportieren, kein Lock-in",
+        "cta": "{{plan}} behalten · ${{annual}}/Monat, jährliche Abrechnung",
+        "ctaNote": "oder ${{monthly}} bei monatlicher Abrechnung · jederzeit kündbar",
+        "ctaTeams": "Teams behalten · ${{annual}}/Benutzer/Monat, jährliche Abrechnung",
+        "ctaNoteTeams": "oder ${{monthly}}/Benutzer bei monatlicher Abrechnung · mindestens 3 Plätze",
+        "continueFree": "Mit Free weitermachen",
+        "tryTeams": "Arbeitest du mit anderen? Teste Teams kostenlos",
+        "gotIt": "Verstanden",
+        "payment": {
+          "title": "Wir konnten dein Abo nicht verlängern",
+          "body": "Deine Zahlung ist nicht durchgegangen. Aktualisiere deine Zahlungsmethode, um {{plan}} zu behalten. Bis dahin ändert sich nichts.",
+          "cta": "Zahlungsmethode aktualisieren",
+          "later": "Später"
+        }
+      }
+    },
+    "createVaultModal": {
+      "title": "Neuer Tresor",
+      "subtitle": "Tresore halten deine Zugangsdaten geordnet",
+      "nameLabel": "Name des Tresors",
+      "namePlaceholder": "z. B. Arbeit, Privat, Staging…",
+      "createButton": "Tresor erstellen"
+    },
+    "vaultCascadeModal": {
+      "headingMove": "Verknüpfte Elemente verschieben nach",
+      "headingCopy": "Verknüpfte Elemente kopieren nach",
+      "fallbackDescriptionMoved": "Die folgenden verknüpften Elemente liegen in einem anderen Tresor und werden ebenfalls verschoben:",
+      "fallbackDescriptionCopied": "Die folgenden verknüpften Elemente liegen in einem anderen Tresor und werden ebenfalls kopiert:",
+      "confirmMove": "Alle verschieben",
+      "confirmCopy": "Alle kopieren",
+      "typeLabel": {
+        "identity": "Identität",
+        "key": "SSH-Schlüssel"
+      }
+    },
+    "formSelect": {
+      "title": "Auswählen"
+    },
+    "folderSelector": {
+      "noFolder": "Kein Ordner",
+      "namePlaceholder": "Ordnername",
+      "newFolder": "Neuer Ordner"
+    },
+    "tagSelector": {
+      "placeholder": "Tags hinzufügen…",
+      "removeTag": "Tag {{tag}} entfernen"
+    },
+    "portInput": {
+      "placeholder": "/dev/ttyUSB0 oder COM3"
+    },
+    "avatarStack": {
+      "participantCount_one": "{{count}} Teilnehmer",
+      "participantCount_other": "{{count}} Teilnehmer"
+    },
+    "presence": {
+      "hasControl": "Hat die Steuerung"
+    },
+    "panel": {
+      "saveState": {
+        "dirty": "Wird bearbeitet...",
+        "saving": "Speichert...",
+        "saved": "Gespeichert"
+      }
+    },
+    "vaultPicker": {
+      "memberBadge": "Mitglied"
+    },
+    "pickers": {
+      "thisComputer": "Dieser Computer",
+      "recent": "Zuletzt"
+    },
+    "sessionPicker": {
+      "insertTitle": "Einfügen in...",
+      "executeTitle": "Ausführen in...",
+      "insertConfirm_one": "In {{count}} Ziel einfügen",
+      "insertConfirm_other": "In {{count}} Ziele einfügen",
+      "executeConfirm_one": "In {{count}} Ziel ausführen",
+      "executeConfirm_other": "In {{count}} Zielen ausführen",
+      "noActiveSessions": "Keine aktiven Sitzungen",
+      "activeSessionsHeader": "Aktive Sitzungen",
+      "openNewConnectionHeader": "Neue Verbindung öffnen",
+      "localShellFallbackName": "Lokale Shell",
+      "sshSessionSub": "SSH-Sitzung",
+      "noRemoteHostsFound": "Keine entfernten Hosts gefunden",
+      "noHostsFound": "Keine Hosts gefunden"
+    },
+    "hostPicker": {
+      "selectHostTitle": "Host auswählen",
+      "filterPlaceholder": "Hosts filtern...",
+      "localMachineName": "Lokaler Rechner",
+      "wslSub": "WSL",
+      "noHostsConfigured": "Keine Hosts eingerichtet",
+      "noHostsMatch": "Keine passenden Hosts",
+      "allVaults": "Alle Tresore"
+    },
+    "sort": {
+      "nameAsc": "A → Z",
+      "nameDesc": "Z → A",
+      "newest": "Neueste zuerst",
+      "oldest": "Älteste zuerst"
+    },
+    "tagFilter": {
+      "filterByTag": "Nach Tag filtern",
+      "emptyTitle": "Tags hinzufügen",
+      "emptyDescription": "Mit Tags kannst du deine Hosts filtern. Einen Tag fügst du beim Bearbeiten eines Hosts hinzu.",
+      "searchPlaceholder": "Tags filtern...",
+      "clearSelection": "Auswahl aufheben ({{count}})",
+      "noTagsMatch": "Keine Tags passen zu „{{search}}“",
+      "deleteTagTitle": "Tag „{{tag}}“ löschen?",
+      "deleteTagBody_one": "Damit wird der Tag von {{count}} Host entfernt. Die Hosts selbst werden nicht gelöscht.",
+      "deleteTagBody_other": "Damit wird der Tag von {{count}} Hosts entfernt. Die Hosts selbst werden nicht gelöscht.",
+      "renameTagTitle": "Tag umbenennen",
+      "deleteTagButtonTitle": "Tag löschen"
+    },
+    "vaultUnavailable": {
+      "note": "Der Tresor konnte nicht gelesen werden, daher werden gespeicherte Geheimnisse hier nicht angezeigt. Lass ein Feld leer, um den gespeicherten Wert zu behalten. Ein neu eingegebener Wert ersetzt ihn."
+    },
+    "teamVaultUndecryptable_one": "{{count}} Element in diesem Team-Tresor konnte nicht entschlüsselt werden und ist ausgeblendet. Der Team-Schlüssel auf diesem Gerät ist möglicherweise nicht verfügbar oder nicht synchron.",
+    "teamVaultUndecryptable_other": "{{count}} Elemente in diesem Team-Tresor konnten nicht entschlüsselt werden und sind ausgeblendet. Der Team-Schlüssel auf diesem Gerät ist möglicherweise nicht verfügbar oder nicht synchron.",
+    "teamCredentials": {
+      "unavailable": "Die gespeicherten Zugangsdaten für diesen Team-Tresor konnten nicht geladen werden. Hosts, die ein gespeichertes Passwort, einen Schlüssel oder eine Passphrase brauchen, können sich daher nicht verbinden. Bitte einen Administrator des Tresors, deiner Rolle Zugriff auf die Geheimnisse des Tresors zu geben."
+    },
+    "vaultBackups": {
+      "title": "Tresor-Sicherungen",
+      "description": "Tresordateien, die beiseitegelegt wurden, weil sie sich nicht öffnen ließen. Beim Wiederherstellen wird eine davon wieder zu deinem Tresor, und der aktuelle bleibt als neue Sicherung erhalten. Es wird nichts gelöscht.",
+      "empty": "Keine Tresor-Sicherungen auf diesem Gerät.",
+      "restore": "Wiederherstellen",
+      "confirm": "Diese Sicherung wiederherstellen",
+      "cancel": "Abbrechen",
+      "warn": "Diese Sicherung wird zu deinem Tresor. Sie öffnet sich mit dem Masterpasswort, das beim Erstellen galt. Du wirst also abgemeldet und zum Entsperren aufgefordert.",
+      "warnReadable": "Dein aktueller Tresor ist lesbar. Beim Wiederherstellen wird er ersetzt und als neue Sicherung aufbewahrt. Du wirst abgemeldet und musst mit dem Passwort entsperren, mit dem die wiederhergestellte Datei erstellt wurde.",
+      "restoredToast": "Sicherung wiederhergestellt. Dein bisheriger Tresor wurde als {{file}} aufbewahrt.",
+      "restoredToastNoPrevious": "Sicherung wiederhergestellt."
+    },
+    "tunnelStatus": {
+      "noRemoteListener": "Auf dem entfernten Port lauscht nichts"
+    },
+    "permissions": {
+      "everyone": "@everyone",
+      "moveWarning": {
+        "title": "Berechtigungen ändern sich",
+        "body": "Beim Verschieben hierher gelten die Berechtigungen dieses Ordners:",
+        "bodyUnknown": "Beim Verschieben hierher gelten die Berechtigungen dieses Ordners.",
+        "line": "{{subject}} · {{permission}}: {{before}} → {{after}}",
+        "confirm": "Verschieben",
+        "cancelled": "Verschieben abgebrochen"
+      },
+      "section": {
+        "title": "Berechtigungen",
+        "titleKey": "Wer diesen Schlüssel verwenden darf",
+        "titleIdentity": "Wer diese Identität verwenden darf",
+        "adminNote": "Inhaber und Admins dürfen immer jeden Schlüssel verwenden.",
+        "syncedWith": "Synchron mit {{folder}}",
+        "syncedTeam": "Verwendet die Berechtigungen des Teams",
+        "notSynced": "Nicht synchron",
+        "syncNow": "Jetzt synchronisieren",
+        "ownPermissions": "Eigene Berechtigungen",
+        "useTeams": "Die des Teams verwenden",
+        "addSubject": "Rolle oder Mitglied hinzufügen",
+        "searchSubjects": "Rollen und Mitglieder suchen…",
+        "noSubjectsLeft": "Alle Rollen und Mitglieder sind bereits aufgeführt",
+        "use": "Verwenden",
+        "requiresConnect": "Erfordert {{connect}}",
+        "roleCount_one": "{{count}} Rolle",
+        "roleCount_other": "{{count}} Rollen",
+        "loadFailed": "Berechtigungen konnten nicht geladen werden"
+      }
+    },
+    "businessLock": {
+      "title": "Funktion des Business-Tarifs",
+      "upgrade": "Auf Business upgraden",
+      "ownerOnly": "Nur der Inhaber des Teams kann upgraden.",
+      "removeRules": "Regeln entfernen",
+      "confirmClear": "Zum Entfernen erneut klicken",
+      "rolesBody": "Eigene Rollen erfordern den Business-Tarif des Teams.",
+      "memberLapsed": "Business-Tarif abgelaufen: Berechtigungen für {{name}} sind aus, Einschränkungen gelten weiterhin.",
+      "objectLapsed": "Business-Tarif abgelaufen: Erlauben-Regeln sind aus, Verweigern-Regeln gelten weiterhin.",
+      "memberLine": "Berechtigungen pro Mitglied erfordern Business.",
+      "objectLine": "Berechtigungen pro Objekt erfordern Business.",
+      "removeOverrides": "Überschreibungen entfernen"
+    },
+    "availableWith": "Verfügbar mit {{plan}}"
+  }
+}

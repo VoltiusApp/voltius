@@ -50,6 +50,7 @@ test("plan rows reuse each locale's enrolment-token and machine-policy terms", (
   const terms: Record<string, [string, string]> = {
     en: ["token", "machine policy"],
     cs: ["token", "zásady počítače"],
+    de: ["token", "rechnerrichtlinie"],
     fr: ["jeton", "règle machine"],
     pt: ["token", "política da máquina"],
     "pt-PT": ["token", "política da máquina"],

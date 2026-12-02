@@ -1,0 +1,34 @@
+{
+  "folders": {
+    "card": {
+      "pin": "Anheften",
+      "unpin": "Lösen",
+      "openFolder": "Ordner öffnen",
+      "unpinForMe": "Für mich lösen",
+      "showInMyView": "In meiner Ansicht zeigen",
+      "hideForMe": "Für mich ausblenden",
+      "pinForMe": "Für mich anheften",
+      "unpinForTeam": "Für das Team lösen",
+      "pinForTeam": "Für das Team anheften",
+      "exportFolder": "Ordner exportieren",
+      "deleteFolder": "Ordner löschen",
+      "itemCount_one": "{{count}} Eintrag",
+      "itemCount_other": "{{count}} Einträge"
+    },
+    "editPanel": {
+      "title": "Ordner bearbeiten",
+      "general": "Allgemein",
+      "nameLabel": "Name",
+      "parentLabel": "Übergeordneter Ordner"
+    },
+    "appearance": {
+      "title": "Ordner-Aussehen",
+      "change": "Symbol und Farbe ändern",
+      "color": "Farbe",
+      "icon": "Symbol",
+      "clear": "Zurücksetzen"
+    },
+    "noPermissionCreate": "Du hast keine Berechtigung, hier Ordner zu erstellen",
+    "empty": "Dieser Ordner ist leer"
+  }
+}

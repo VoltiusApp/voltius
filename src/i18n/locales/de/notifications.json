@@ -1,0 +1,152 @@
+{
+  "notifications": {
+    "bell": {
+      "title": "Benachrichtigungen",
+      "clearHistory": "Verlauf löschen",
+      "noNotifications": "Keine Benachrichtigungen",
+      "emptyHint": "Du bist auf dem neuesten Stand",
+      "newSection": "Neu",
+      "earlierSection": "Früher"
+    },
+    "emailVerification": {
+      "banner": {
+        "message": "Bestätige deine E-Mail-Adresse, um die Cloud-Funktionen freizuschalten. Wir haben einen Link an {{email}} gesendet.",
+        "yourEmail": "deine E-Mail-Adresse",
+        "resend": "E-Mail erneut senden",
+        "resending": "Wird gesendet...",
+        "verified": "Ich habe bestätigt",
+        "checking": "Wird geprüft...",
+        "dismissAriaLabel": "Hinweis zur E-Mail-Bestätigung schließen",
+        "undeliverable": "Wir konnten keine E-Mail an {{email}} zustellen. Prüfe die Adresse und ändere sie, falls sie falsch ist.",
+        "changeEmail": "E-Mail-Adresse ändern"
+      },
+      "modal": {
+        "title": "Bestätige zuerst deine E-Mail-Adresse",
+        "body": "Für Cloud-Upgrades brauchst du eine bestätigte E-Mail-Adresse. Sieh in deinem Posteingang nach dem Bestätigungslink oder lass dir einen neuen senden.",
+        "resend": "E-Mail erneut senden",
+        "resending": "Wird gesendet..."
+      },
+      "toast": {
+        "sent": "Bestätigungs-E-Mail gesendet.",
+        "sendFailed": "Bestätigungs-E-Mail konnte nicht erneut gesendet werden.",
+        "refreshFailed": "Sitzung konnte nicht aktualisiert werden.",
+        "verified": "E-Mail-Adresse bestätigt.",
+        "verifiedPending": "Noch nicht bestätigt. Öffne den Link in deiner E-Mail und versuche es dann erneut.",
+        "verifiedOther": "E-Mail-Adresse {{email}} bestätigt.",
+        "verifiedSwitch": "Wechseln",
+        "verifiedUnknown": "E-Mail-Adresse bestätigt. Melde dich an, um fortzufahren.",
+        "undeliverable": "E-Mails an diese Adresse kommen zurück, deshalb können wir den Link nicht senden. Ändere deine E-Mail-Adresse unter Einstellungen → Konto."
+      }
+    },
+    "progressToast": {
+      "timedOut": "Zeitüberschreitung bei der Aktion"
+    },
+    "seededPluginsFailed": {
+      "message": "Die integrierten Plugins konnten nicht geladen werden, deshalb läuft die App ohne sie. Das ist ein Fehler, bitte melde ihn.",
+      "action": "Diagnose"
+    },
+    "inbox": {
+      "someone": "Jemand",
+      "invite": {
+        "message": "{{inviter}} hat dich zu {{team}} eingeladen",
+        "accept": "Annehmen",
+        "decline": "Ablehnen"
+      },
+      "session": {
+        "message": "Ein Teammitglied hat {{name}} geteilt",
+        "join": "Beitreten",
+        "joined": "Beigetreten"
+      },
+      "sessionInvite": {
+        "message": "{{inviter}} hat dich zu {{name}} eingeladen"
+      },
+      "sessionKnock": {
+        "message": "{{inviter}} möchte ein Terminal teilen",
+        "join": "Beitreten",
+        "decline": "Ablehnen",
+        "blockPermanently": "Dauerhaft blockieren"
+      },
+      "control": {
+        "request": "{{requester}} bittet um die Steuerung",
+        "grant": "Erlauben",
+        "deny": "Ablehnen",
+        "granted": "Du hast die Steuerung"
+      },
+      "awaitingKey": {
+        "message": "Warte darauf, dass ein Inhaber von {{team}} den Tresorzugriff freigibt"
+      },
+      "membershipEnded": {
+        "message": "Du wurdest aus {{team}} entfernt. Die Hosts, Schlüssel und Snippets des Teams sind von diesem Gerät entfernt, und Zugangsdaten, die du dort verwendet hast, solltest du austauschen.",
+        "review": "Zugangsdaten prüfen"
+      },
+      "secretsNotWiped": {
+        "message": "Einige Zugangsdaten von {{team}} konnten nicht von diesem Gerät entfernt werden. Sie bleiben hier lesbar, bis das Löschen gelingt.",
+        "retry": "Jetzt entfernen"
+      },
+      "sshConfigMigrated": {
+        "message": "Deine Hosts aus ~/.ssh/config werden nicht mehr automatisch synchronisiert. Sie gehören jetzt dir: Deine Änderungen bleiben erhalten.",
+        "turnOnSync": "Laufende Synchronisierung einschalten",
+        "dismiss": "OK"
+      },
+      "enroll": {
+        "invite": "Deine Organisation nutzt {{team}} auf Voltius",
+        "signIn": "Anmelden",
+        "pending": {
+          "approval": "Warte darauf, dass ein Admin von {{team}} deine Anfrage freigibt",
+          "email_unverified": "Bestätige deine E-Mail-Adresse, um {{team}} beizutreten",
+          "seat_limit": "{{team}} hat keinen freien Platz. Ein Admin wurde benachrichtigt."
+        },
+        "declined": "{{team}} hat deine Anfrage abgelehnt",
+        "askAgain": "Erneut anfragen",
+        "joined": "Du bist {{team}} beigetreten"
+      }
+    },
+    "sshConfigOffer": {
+      "message_one": "{{count}} Host in ~/.ssh/config gefunden. In Voltius importieren? Danach kannst du ihn frei bearbeiten.",
+      "message_other": "{{count}} Hosts in ~/.ssh/config gefunden. In Voltius importieren? Danach kannst du sie frei bearbeiten.",
+      "import": "Importieren…",
+      "skip": "Nicht importieren"
+    },
+    "sshConfigSync": {
+      "unreadable": "~/.ssh/config konnte nicht gelesen werden. Verwaltete Hosts bleiben unverändert.",
+      "failed": "Synchronisierung von ~/.ssh/config fehlgeschlagen. Sieh in den Protokollen nach.",
+      "vaultGone": "Der für Hosts aus ~/.ssh/config gewählte Tresor existiert nicht mehr. Wähle unter Einstellungen › Hosts einen anderen.",
+      "detachedToTeam_one": "Ein Host, der in einen Team-Tresor verschoben wurde, folgt nicht mehr ~/.ssh/config.",
+      "detachedToTeam_other": "{{count}} Hosts, die in einen Team-Tresor verschoben wurden, folgen nicht mehr ~/.ssh/config.",
+      "reviewHere": "Die Synchronisierung von ~/.ssh/config ist für dein Konto eingeschaltet. Prüfe die Hosts und Schlüssel dieses Computers, bevor hier synchronisiert wird.",
+      "review": "Prüfen…",
+      "detachedUnsynced_one": "Ein von der Synchronisierung ausgenommener Host folgt nicht mehr ~/.ssh/config, damit deine anderen Computer nicht mehr auf ihn warten.",
+      "detachedUnsynced_other": "{{count}} von der Synchronisierung ausgenommene Hosts folgen nicht mehr ~/.ssh/config, damit deine anderen Computer nicht mehr auf sie warten.",
+      "detachedProxied_one": "Ein Host, dessen Eintrag in ~/.ssh/config jetzt ProxyCommand verwendet, folgt der Datei nicht mehr.",
+      "detachedProxied_other": "{{count}} Hosts, deren Einträge in ~/.ssh/config jetzt ProxyCommand verwenden, folgen der Datei nicht mehr."
+    },
+    "tmux": {
+      "screen": "{{host}} verwendet GNU screen: Vollbild-Apps und Maus sind eingeschränkt",
+      "old": "{{host}} hat tmux {{version}}, zu alt für volle Unterstützung",
+      "none": "{{host}} hat kein tmux: Diese Sitzung endet, wenn du die Verbindung trennst",
+      "install": "tmux installieren",
+      "connectFirst": "Verbinde dich zuerst mit diesem Host",
+      "installing": "tmux {{version}} wird installiert… {{step}}",
+      "step": {
+        "download": "wird heruntergeladen",
+        "upload": "wird hochgeladen",
+        "verify": "wird geprüft",
+        "link": "wird abgeschlossen",
+        "done": "fertig"
+      },
+      "installed": "tmux {{version}} installiert. Neue Sitzungen werden voll unterstützt.",
+      "updated": "tmux auf {{host}} auf {{version}} aktualisiert",
+      "openNewTab": "Neuen Tab öffnen",
+      "failed": {
+        "download": "tmux für {{host}} konnte nicht heruntergeladen werden",
+        "checksum": "Der tmux-Download für {{host}} passte nicht zu seiner Prüfsumme und wurde gelöscht",
+        "noSha256": "Dieser Host hat weder sha256sum noch shasum, daher kann Voltius den Download nicht prüfen.",
+        "version": "tmux konnte auf diesem Host nicht aus ~/.voltius/bin gestartet werden (ist der Home-Ordner mit noexec eingehängt?)",
+        "unsupported": "{{host}} wird nicht unterstützt: Voltius installiert tmux nur unter Linux x86_64 und arm64",
+        "inside": "Installiere tmux aus einer Sitzung direkt auf {{host}}, nicht in einem Container",
+        "newer": "{{host}} hat bereits ein neueres tmux von Voltius",
+        "other": "tmux konnte auf {{host}} nicht installiert werden"
+      }
+    }
+  }
+}

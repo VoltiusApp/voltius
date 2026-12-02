@@ -3,10 +3,11 @@ import { persist } from "zustand/middleware";
 import { writeAndTouchUnlessLocked } from "./appSettingsTimestampStore";
 import { storeSetting } from "@/services/policy/effectiveCore";
 
-export type Locale = "en" | "fr" | "ru" | "zh" | "tr" | "cs" | "pt" | "pt-BR" | "pt-PT";
+export type Locale = "en" | "de" | "fr" | "ru" | "zh" | "tr" | "cs" | "pt" | "pt-BR" | "pt-PT";
 
 export const SUPPORTED_LOCALES: { value: Locale; label: string }[] = [
   { value: "en", label: "English" },
+  { value: "de", label: "Deutsch" },
   { value: "fr", label: "Français" },
   { value: "ru", label: "Русский" },
   { value: "zh", label: "简体中文" },

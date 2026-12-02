@@ -1,0 +1,155 @@
+{
+  "portForwarding": {
+    "toolbar": {
+      "filterPlaceholder": "Regeln filtern…",
+      "deleteSelected": "Auswahl löschen",
+      "deleteButton": "LÖSCHEN",
+      "newRule": "Neue Regel",
+      "newFolder": "Neuer Ordner"
+    },
+    "reach": { "copied": "{{address}} in die Zwischenablage kopiert" },
+    "page": {
+      "all": "Alle",
+      "folders": "Ordner",
+      "new": "Neu",
+      "noRulesMatchSearch": "Keine Regeln passen zu deiner Suche.",
+      "noRulesYet": "Noch keine Regeln. Erstelle eine, um loszulegen.",
+      "addRule": "Regel hinzufügen",
+      "ejectMoveTo": "Nach {{name}} verschieben",
+      "ejectRemoveFromFolder": "Aus Ordner entfernen",
+      "activeCount": "{{count}} aktiv",
+      "errorCount": "{{count}} Fehler",
+      "confirmDelete": {
+        "title": "Regel löschen",
+        "message": "Diese Regel wird endgültig gelöscht."
+      },
+      "confirmDeleteBulk": {
+        "title_one": "{{count}} Regel löschen",
+        "title_other": "{{count}} Regeln löschen",
+        "message_one": "Möchtest du {{count}} Regel wirklich löschen? Das lässt sich nicht rückgängig machen.",
+        "message_other": "Möchtest du {{count}} Regeln wirklich löschen? Das lässt sich nicht rückgängig machen."
+      },
+      "confirmDeleteFolder": {
+        "title": "Ordner löschen",
+        "message_one": "Damit werden der Ordner, seine Unterordner und die {{count}} Regel darin gelöscht. Das lässt sich nicht rückgängig machen.",
+        "message_other": "Damit werden der Ordner, seine Unterordner und die {{count}} Regeln darin gelöscht. Das lässt sich nicht rückgängig machen.",
+        "messageEmpty": "Damit werden der Ordner und sein gesamter Inhalt gelöscht. Das lässt sich nicht rückgängig machen."
+      },
+      "bulk": {
+        "duplicateRules": "{{count}} Regeln duplizieren",
+        "exportRules": "{{count}} Regeln exportieren",
+        "deleteRules": "{{count}} Regeln löschen"
+      }
+    },
+    "ruleCard": {
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "openWebLink": "Weblink öffnen",
+      "activateInSession": "In Sitzung aktivieren",
+      "duplicate": "Duplizieren",
+      "pauseForwarding": "Weiterleitung pausieren",
+      "resumeForwarding": "Weiterleitung fortsetzen",
+      "active": "Aktiv",
+      "error": "Fehler",
+      "stopped": "Gestoppt",
+      "noSshSession": "Keine SSH-Sitzung",
+      "openUrl": "{{url}} öffnen",
+      "scopedToConnections_one": "Beschränkt auf {{count}} Verbindung",
+      "scopedToConnections_other": "Beschränkt auf {{count}} Verbindungen",
+      "connectionsCount_one": "{{count}} Verbindung",
+      "connectionsCount_other": "{{count}} Verbindungen"
+    },
+    "activeTunnels": {
+      "sectionTitle": "Aktive Weiterleitungen der Sitzung",
+      "tunnelCount_one": "{{count}} Tunnel",
+      "tunnelCount_other": "{{count}} Tunnel",
+      "forwardCount_one": "{{count}} Weiterleitung",
+      "forwardCount_other": "{{count}} Weiterleitungen",
+      "errorCount": "{{count}} Fehler",
+      "activeCountLabel": "{{count}} aktiv",
+      "connected": "Verbunden",
+      "local": "Lokal",
+      "remote": "Remote",
+      "socks5": "SOCKS5",
+      "auto": "Auto",
+      "adHoc": "Ad hoc",
+      "portLabel": "Port {{port}}",
+      "socksPortLabel": "SOCKS5 :{{port}}",
+      "pauseForwarding": "Weiterleitung pausieren",
+      "resumeForwarding": "Weiterleitung fortsetzen",
+      "openUrl": "{{url}} öffnen"
+    },
+    "ruleForm": {
+      "editRule": "Regel bearbeiten",
+      "newRule": "Neue Regel",
+      "general": "Allgemein",
+      "name": "Name",
+      "namePlaceholder": "Mein Tunnel",
+      "description": "Beschreibung",
+      "descriptionPlaceholder": "Dev-Server, Datenbank-Proxy…",
+      "type": "Typ",
+      "tunnelTypes": {
+        "local": {
+          "label": "Lokal",
+          "title": "Lokaler Tunnel",
+          "summary": "Etwas vom SSH-Server auf deinem eigenen Rechner öffnen."
+        },
+        "remote": {
+          "label": "Remote",
+          "title": "Remote-Tunnel",
+          "summary": "Etwas von deinem Rechner auf dem SSH-Server bereitstellen."
+        },
+        "dynamic": {
+          "label": "Dynamisch",
+          "title": "Dynamischer SOCKS-Proxy",
+          "summary": "Einen lokalen SOCKS5-Proxy erstellen, der den Datenverkehr von Apps über den SSH-Server leitet."
+        }
+      },
+      "route": "Route",
+      "yourComputer": "Dein Computer",
+      "sshServer": "SSH-Server",
+      "service": "Dienst",
+      "anyDestination": "Beliebiges Ziel",
+      "anyDestinationHelp": "Jede App wählt ihr Ziel selbst. Der Datenverkehr geht vom SSH-Server aus.",
+      "listenPort": "Auf Port lauschen",
+      "socksPort": "Port des SOCKS-Proxys",
+      "whoCanConnect": "Wer sich verbinden kann",
+      "audience": {
+        "thisComputer": "Dieser Computer",
+        "serverOnly": "Nur Server",
+        "network": "Netzwerk",
+        "custom": "Benutzerdefiniert",
+        "customAddress": "Adresse zum Lauschen"
+      },
+      "sharedWarning": {
+        "computer": "Andere Geräte, die diese Adresse erreichen, können den Tunnel nutzen.",
+        "server": "Alle, die diese Adresse auf dem Server erreichen, können den Tunnel nutzen."
+      },
+      "host": "Host",
+      "port": "Port",
+      "hostOrSocket": "Host oder Unix-Socket",
+      "socketHint": "Ein Pfad bezeichnet einen Unix-Socket auf dem Server, wie bei ssh -L port:/pfad. Der Server muss das erlauben (AllowStreamLocalForwarding).",
+      "socketProblem": { "length": "Der Socket-Pfad ist länger als die 107 Bytes, die ein Unix-Socket erlaubt.", "control": "Der Socket-Pfad darf keine Zeilenumbrüche oder Steuerzeichen enthalten." },
+      "throughTunnel": "durch den Tunnel",
+      "reaches": "erreicht",
+      "backThroughTunnel": "zurück durch den Tunnel",
+      "summary": {
+        "incomplete": "Gib die Ports ein, um zu sehen, wohin der Datenverkehr geht.",
+        "invalidSocket": "Korrigiere den Socket-Pfad, um zu sehen, wohin der Verkehr geht.",
+        "local": "Öffne <b>{{listener}}</b> auf diesem Computer, um <b>{{target}}</b> so zu erreichen, wie der SSH-Server es sieht.",
+        "localShared": "Geräte im Netzwerk öffnen <b>{{listener}}</b>, um <b>{{target}}</b> so zu erreichen, wie der SSH-Server es sieht.",
+        "remote": "Der SSH-Server lauscht auf <b>{{listener}}</b> und leitet jede Verbindung an <b>{{target}}</b> auf diesem Computer weiter.",
+        "dynamic": "Apps, die <b>{{listener}}</b> als SOCKS5-Proxy verwenden, surfen über den SSH-Server.",
+        "dynamicShared": "Geräte, die <b>{{listener}}</b> als SOCKS5-Proxy verwenden, surfen über den SSH-Server.",
+        "anyAddress": "<deine-ip>",
+        "anyHost": "<host>",
+        "copyCommand": "Befehl kopieren"
+      },
+      "applyTo": "Anwenden auf",
+      "allConnections": "Alle Verbindungen",
+      "specificConnections": "Bestimmte",
+      "noSavedConnections": "Keine gespeicherten Verbindungen.",
+      "removeHost": "{{name}} entfernen"
+    }
+  }
+}

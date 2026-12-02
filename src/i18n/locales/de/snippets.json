@@ -1,0 +1,242 @@
+{
+  "snippets": {
+    "sequence": {
+      "summary": {
+        "partial": "{{count}} ok ({{details}})",
+        "failed": "fehlgeschlagen",
+        "success_one": "Snippet auf {{count}} Ziel ausgeführt",
+        "success_other": "Snippet auf {{count}} Zielen ausgeführt"
+      },
+      "connectFailed": "Terminal-Sitzung konnte nicht geöffnet werden",
+      "flatten": {
+        "tooDeep": "Snippets bei „{{name}}“ zu tief verschachtelt",
+        "tooManySteps": "Snippet wurde in zu viele Schritte aufgelöst",
+        "cycle": "Snippet-Zyklus in „{{name}}“ erkannt",
+        "missingRef": "Schritt verweist auf ein fehlendes Snippet ({{id}})"
+      },
+      "error": {
+        "needsTerminal": "Der Skriptschritt braucht für dieses Ziel eine offene Terminal-Sitzung",
+        "noSftp": "Keine SFTP-Verbindung für den Übertragungsschritt",
+        "destExists": "Ziel existiert bereits: {{path}}"
+      },
+      "resumeFailed": "Snippet fehlgeschlagen: {{error}}"
+    },
+    "toolbar": {
+      "filterPlaceholder": "Snippets filtern...",
+      "gridLabel": "Raster",
+      "listLabel": "Liste",
+      "sortNameAsc": "A → Z",
+      "sortNameDesc": "Z → A",
+      "sortNewest": "Neueste zuerst",
+      "sortOldest": "Älteste zuerst",
+      "newSnippet": "Neues Snippet",
+      "newSnippetOptions": "Optionen für neues Snippet",
+      "newFolder": "Neuer Ordner"
+    },
+    "card": {
+      "duplicate": "Duplizieren",
+      "unpin": "Lösen",
+      "pin": "Anheften",
+      "unpinForMe": "Für mich lösen",
+      "showInMyView": "In meiner Ansicht zeigen",
+      "hideForMe": "Für mich ausblenden",
+      "pinForMe": "Für mich anheften",
+      "unpinForTeam": "Für das Team lösen",
+      "pinForTeam": "Für Team anheften",
+      "export": "Exportieren",
+      "insert": "Einfügen",
+      "execute": "Ausführen",
+      "noContent": "Kein Inhalt"
+    },
+    "form": {
+      "nameLabel": "Name",
+      "namePlaceholder": "Mein Snippet",
+      "contentLabel": "Inhalt",
+      "variablesLabel": "Variablen:",
+      "autoBadge": "auto",
+      "descriptionLabel": "Beschreibung (optional)",
+      "descriptionPlaceholder": "Was macht dieses Snippet?",
+      "tagsLabel": "Tags",
+      "folderLabel": "Ordner",
+      "starred": "Angeheftet",
+      "starThisSnippet": "Dieses Snippet anheften",
+      "generalSection": "Allgemein",
+      "contextualFiltersSection": "Kontextfilter",
+      "contextualFiltersHint": "Leer lassen, um es für alle Verbindungen anzuzeigen. Nicht passende Snippets werden ausgegraut, nicht ausgeblendet.",
+      "onlyForConnectionTags": "Nur für Verbindungs-Tags",
+      "connectionTagsPlaceholder": "z. B. production",
+      "onlyForDistros": "Nur für Distributionen",
+      "distrosPlaceholder": "z. B. ubuntu, debian",
+      "removeTagAriaLabel": "Tag {{tag}} entfernen",
+      "dynamicVars": {
+        "connectionHost": "Hostname / IP der aktiven SSH-Verbindung",
+        "connectionUsername": "Benutzername der aktiven SSH-Verbindung",
+        "connectionName": "Name der aktiven Verbindung",
+        "date": "Heute (YYYY-MM-DD)",
+        "datetime": "Datum + Uhrzeit (YYYY-MM-DD HH:MM:SS)",
+        "timestamp": "Unix-Zeitstempel",
+        "clipboard": "Aktueller Inhalt der Zwischenablage"
+      },
+      "syntaxHint": "Tippe <code>{{open}}</code> für die Autovervollständigung. Eigene Abfragen: <code>{{prompt}}</code> (text · number · password · boolean · <code>{{choice}}</code>)"
+    },
+    "step": {
+      "kind": {
+        "script": "Skript",
+        "transfer": "Übertragung",
+        "snippet": "Snippet aufrufen"
+      },
+      "endpoint": {
+        "local": "Lokal",
+        "remote": "Remote"
+      },
+      "from": "Von",
+      "to": "Nach",
+      "mode": {
+        "copy": "Kopieren",
+        "move": "Verschieben"
+      },
+      "conflict": {
+        "label": "Falls vorhanden",
+        "overwrite": "Überschreiben",
+        "skip": "Überspringen",
+        "fail": "Abbrechen"
+      },
+      "remotePicker": {
+        "title": "Remote-Pfad durchsuchen",
+        "pickHost": "Wähle einen Host zum Durchsuchen",
+        "selectHostTitle": "Host auswählen",
+        "back": "Zurück",
+        "connecting": "Wird verbunden…",
+        "select": "Auswählen",
+        "selectFolder": "Diesen Ordner verwenden"
+      },
+      "file": "Datei",
+      "folder": "Ordner",
+      "localPath": "Lokaler Pfad",
+      "remotePath": "Remote-Pfad",
+      "browse": "Durchsuchen",
+      "dragToReorder": "Zum Umsortieren ziehen",
+      "selectSnippet": "Snippet auswählen...",
+      "addScript": "+ Skript",
+      "addTransfer": "+ Übertragung",
+      "addSnippet": "+ Snippet aufrufen",
+      "addStep": "Schritt hinzufügen",
+      "moveUp": "Schritt nach oben",
+      "moveDown": "Schritt nach unten",
+      "remove": "Schritt entfernen"
+    },
+    "page": {
+      "emptyState": {
+        "title": "Noch keine Snippets",
+        "subtitle": "Speichere wiederverwendbare Terminal-Befehle mit dynamischen Variablen.",
+        "cta": "Erstes Snippet erstellen"
+      },
+      "pinned": "Angeheftet",
+      "folders": "Ordner",
+      "snippetsSection": "Snippets",
+      "other": "Sonstige",
+      "allSnippets": "Alle Snippets",
+      "addSnippet": "Snippet hinzufügen",
+      "noSearchResults": "Keine Snippets passen zu „{{search}}“",
+      "clearSearch": "Suche löschen",
+      "ejectMoveTo": "Nach {{name}} verschieben",
+      "ejectRemoveFromFolder": "Aus Ordner entfernen",
+      "recent": {
+        "title": "Zuletzt verwendet",
+        "clear": "Leeren",
+        "showLess": "Weniger anzeigen",
+        "showMore": "{{count}} weitere anzeigen",
+        "deletedSnippet": "Gelöschtes Snippet",
+        "unknownTarget": "Unbekannt",
+        "targetMore": "{{name}} +{{count}} weitere",
+        "modeRun": "ausgeführt",
+        "modeInsert": "eingefügt",
+        "replay": "Wiederholen"
+      },
+      "bulk": {
+        "duplicateSnippets": "{{count}} Snippets duplizieren",
+        "moveItemsTo_one": "{{count}} Element verschieben nach",
+        "moveItemsTo_other": "{{count}} Elemente verschieben nach",
+        "copyItemsTo_one": "{{count}} Element kopieren nach",
+        "copyItemsTo_other": "{{count}} Elemente kopieren nach",
+        "exportSnippets_one": "{{count}} Snippet exportieren",
+        "exportSnippets_other": "{{count}} Snippets exportieren",
+        "deleteSnippets": "{{count}} Snippets löschen"
+      },
+      "confirmDelete": {
+        "title_one": "{{count}} Element löschen",
+        "title_other": "{{count}} Elemente löschen",
+        "message_one": "Möchtest du {{count}} Element wirklich löschen? Das lässt sich nicht rückgängig machen.",
+        "message_other": "Möchtest du {{count}} Elemente wirklich löschen? Das lässt sich nicht rückgängig machen.",
+        "folderCascade_one": "{{count}} Snippet in den ausgewählten Ordnern wird ebenfalls gelöscht.",
+        "folderCascade_other": "{{count}} Snippets in den ausgewählten Ordnern werden ebenfalls gelöscht."
+      },
+      "confirmDeleteFolder": {
+        "title": "„{{name}}“ löschen?",
+        "message_one": "Damit werden der Ordner, seine Unterordner und das {{count}} Snippet darin gelöscht. Das lässt sich nicht rückgängig machen.",
+        "message_other": "Damit werden der Ordner, seine Unterordner und die {{count}} Snippets darin gelöscht. Das lässt sich nicht rückgängig machen.",
+        "messageEmpty": "Damit werden der Ordner und sein gesamter Inhalt gelöscht. Das lässt sich nicht rückgängig machen.",
+        "confirmLabel": "Ordner löschen"
+      }
+    },
+    "community": {
+      "shareTitle": "Mit der Community teilen",
+      "shareIntro": "So würde die Einreichung aussehen. Hochgeladen wird nichts: Du öffnest einen Pull Request, und jemand aus dem Maintainer-Team prüft ihn.",
+      "shareCopy": "JSON kopieren",
+      "shareCopied": "Kopiert",
+      "shareOpenGithub": "GitHub öffnen",
+      "shareGuidelines": "Beitragsrichtlinien lesen",
+      "shareAuthor": "Dein Name oder Handle",
+      "shareDescription": "Kurzbeschreibung",
+      "secretsTitle": "Vor dem Teilen prüfen",
+      "secretsIntro": "Diese Angaben sehen so aus, als gehörten sie dir und nicht allen:",
+      "secretKind_privateKey": "Privater Schlüssel",
+      "secretKind_credential": "Passwort oder Schlüssel",
+      "secretKind_token": "Token",
+      "secretKind_host": "Host oder Adresse",
+      "secretsNone": "Nichts, das nach einem Geheimnis aussieht.",
+      "shareFailed": "Teilen nicht möglich: {{error}}",
+      "tabMine": "Meine Snippets",
+      "tabCommunity": "Community",
+      "packs": "Pakete",
+      "snippets": "Snippets",
+      "searchPlaceholder": "Community durchsuchen",
+      "snippetCount_one": "{{count}} Snippet",
+      "snippetCount_other": "{{count}} Snippets",
+      "by": "von {{author}}",
+      "updated": "Aktualisiert am {{date}}",
+      "back": "Community",
+      "loading": "Katalog wird geladen…",
+      "offline": "Offline: zuletzt gespeicherte Kopie wird angezeigt",
+      "empty": "Noch keine Community-Snippets.",
+      "noResults": "Nichts passt zu „{{search}}“.",
+      "retry": "Erneut versuchen",
+      "loadFailed": "Der Community-Katalog konnte nicht geladen werden.",
+      "install_one": "{{count}} Snippet in {{vault}} installieren",
+      "install_other": "{{count}} Snippets in {{vault}} installieren",
+      "installing": "Wird installiert…",
+      "installed_one": "{{count}} Snippet installiert",
+      "installed_other": "{{count}} Snippets installiert",
+      "installFailed": "Installation fehlgeschlagen: {{error}}",
+      "autoIncluded": "Enthalten, weil „{{name}}“ es aufruft",
+      "steps": "Schritte",
+      "stepScript": "Skript",
+      "stepTransfer": "Übertragung",
+      "stepSnippet": "Führt Snippet aus",
+      "selectAll": "Alle auswählen",
+      "selectNone": "Auswahl aufheben",
+      "error": {
+        "unsupportedCatalog": "Dieser Snippet-Katalog hat ein Format, das diese Version von Voltius nicht versteht. Aktualisiere die App."
+      }
+    },
+    "deepLinkInstall": {
+      "title": "Diese Snippets installieren?",
+      "body": "Dieser Link installiert Snippets aus dem Community-Katalog von Voltius. Snippets sind Shell-Befehle, die auf deinen Hosts laufen, wenn du sie verwendest.",
+      "summary": "{{name}} von {{author}} ({{count}} Snippets)",
+      "unknownAuthor": "einem unbenannten Autor",
+      "destination": "Sie werden dem Tresor {{vault}} hinzugefügt.",
+      "action": "Installieren",
+      "failed": "Diese Snippets konnten nicht installiert werden"
+    }
+  }
+}

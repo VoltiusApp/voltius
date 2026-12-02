@@ -1,0 +1,346 @@
+{
+  "mobile": {
+    "tabBar": {
+      "terminal": "Terminal",
+      "sftp": "SFTP",
+      "more": "Mehr"
+    },
+    "filterBar": {
+      "placeholder": "Filtern…"
+    },
+    "snippets": {
+      "searchPlaceholder": "Snippets durchsuchen",
+      "noMatches": "Keine Treffer",
+      "empty": "Noch keine Snippets",
+      "insertAriaLabel": "Einfügen",
+      "executeAriaLabel": "Ausführen",
+      "moreAriaLabel": "Mehr",
+      "newFolderTitle": "Neuer Ordner"
+    },
+    "terminalGestures": {
+      "paste": "Einfügen",
+      "jumpToBottom": "Nach unten springen"
+    },
+    "terminalTopBar": {
+      "exitAriaLabel": "Terminal verlassen",
+      "newSessionAriaLabel": "Neue Sitzung",
+      "panelsAriaLabel": "Panels"
+    },
+    "keysDrawer": {
+      "toggleAriaLabel": "Weitere Tasten",
+      "tabs": {
+        "nav": "Nav",
+        "edit": "Bearb.",
+        "fn": "Fn",
+        "panels": "Panels"
+      },
+      "captions": {
+        "lineStart": "Zeilenanfang",
+        "lineEnd": "Zeilenende",
+        "wordLeft": "Wort ←",
+        "wordRight": "Wort →",
+        "search": "Suche",
+        "clear": "leeren",
+        "deleteWordLeft": "⌫ Wort ←",
+        "deleteWordRight": "⌫ Wort →",
+        "deleteToStart": "⌫ bis Anfang",
+        "deleteToEnd": "⌫ bis Ende",
+        "interrupt": "abbrechen",
+        "endInput": "Eingabe-Ende"
+      }
+    },
+    "panelItems": {
+      "sftp": "SFTP"
+    },
+    "morePages": {
+      "keychain": "Schlüsselbund",
+      "portForwarding": "Portweiterleitung",
+      "knownHosts": "Bekannte Hosts",
+      "members": "Mitglieder",
+      "logs": "Protokolle"
+    },
+    "account": {
+      "title": "Konto",
+      "email": "E-Mail",
+      "notSignedIn": "Nicht angemeldet",
+      "plan": "Tarif",
+      "off": "Aus",
+      "cancelsOn": "Endet am {{date}}. Bis dahin behältst du den Zugriff.",
+      "periodEnd": "dem Ende des Abrechnungszeitraums",
+      "renewsOn": "Verlängert sich am {{date}}.",
+      "subscriptionActive": "Dein Abo ist aktiv.",
+      "seats": "Plätze",
+      "seatsUsed": "{{used}} / {{total}} belegt",
+      "upgradeToPro": "Auf Pro upgraden",
+      "upgradeToTeams": "Teams {{days}} Tage kostenlos testen",
+      "teamsTrialNote": "Keine Kreditkarte · bis zu 10 Teammitglieder",
+      "activateProTrial": "14 Tage Pro aktivieren",
+      "upgradeTeamsPlain": "Auf Teams upgraden",
+      "manageBilling": "Abrechnung verwalten",
+      "viewAllPlans": "Alle Tarife ansehen",
+      "signInToSync": "Bei Voltius anmelden",
+      "signOutConfirm": "Abmelden? Dein verschlüsselter Tresor wird von diesem Gerät entfernt und wieder synchronisiert, wenn du dich erneut anmeldest.",
+      "signOut": "Abmelden"
+    },
+    "more": {
+      "settings": "Einstellungen"
+    },
+    "host": {
+      "newTitle": "Neuer Host",
+      "editTitle": "Host bearbeiten"
+    },
+    "hostsScreen": {
+      "searchPlaceholder": "Hosts durchsuchen",
+      "clearSearchAriaLabel": "Suche leeren",
+      "emptyNoHosts": "Noch keine Hosts. Tippe auf +, um einen hinzuzufügen."
+    },
+    "keychainScreen": {
+      "filterPlaceholder": "Schlüsselbund filtern…",
+      "sshKeysHeader": "SSH-SCHLÜSSEL",
+      "identitiesHeader": "IDENTITÄTEN",
+      "addedOn": "hinzugefügt am {{date}}",
+      "noSearchMatches": "Nichts passt zu deiner Suche",
+      "empty": "Der Schlüsselbund ist leer",
+      "generateKey": "SSH-Schlüssel erzeugen",
+      "importKey": "SSH-Schlüssel importieren",
+      "newIdentity": "Neue Identität"
+    },
+    "knownHostsScreen": {
+      "filterPlaceholder": "Hosts filtern…",
+      "noSearchMatches": "Keine bekannten Hosts passen zu deiner Suche",
+      "empty": "Noch keine bekannten Hosts. Sie erscheinen, wenn du dich mit einem Server verbindest."
+    },
+    "logsScreen": {
+      "filterPlaceholder": "Protokolle filtern…",
+      "retry": "Erneut versuchen",
+      "prev": "Zurück",
+      "next": "Weiter",
+      "pageIndicator": "Seite {{page}} / {{total}}"
+    },
+    "portForwardingScreen": {
+      "filterPlaceholder": "Regeln filtern…",
+      "summary": "{{total}} gesamt · {{active}} aktiv",
+      "noSearchMatches": "Keine Regeln passen zu deiner Suche",
+      "empty": "Noch keine Portweiterleitungsregeln"
+    },
+    "snippetEdit": {
+      "editTitle": "Snippet bearbeiten",
+      "newTitle": "Neues Snippet",
+      "namePlaceholder": "Snippet-Name",
+      "contentPlaceholder": "echo hello",
+      "delete": "Snippet löschen",
+      "nameLabel": "Name",
+      "contentLabel": "Skript"
+    },
+    "editForm": {
+      "required": "Erforderlich",
+      "incompleteTitle": "Ohne Speichern verlassen?",
+      "incompleteBody": "Ein Pflichtfeld ist leer, deshalb können deine letzten Änderungen noch nicht gespeichert werden.",
+      "unsavedTitle": "Änderungen verwerfen?",
+      "unsavedBody": "Deine Änderungen an diesem Snippet wurden nicht gespeichert.",
+      "keepEditing": "Weiter bearbeiten",
+      "discard": "Verwerfen"
+    },
+    "snippetsScreen": {
+      "newSnippetLabel": "Neues Snippet"
+    },
+    "terminalScreen": {
+      "noActiveSessions": "Keine aktiven Sitzungen",
+      "pickHost": "Host auswählen"
+    },
+    "sftp": {
+      "transferFailed": "Übertragung fehlgeschlagen",
+      "chooseHost": "Host auswählen",
+      "hidden": "Ausgeblendet",
+      "visible": "Sichtbar",
+      "connecting": "Wird verbunden…",
+      "reconnecting": "Wird neu verbunden…",
+      "reconnectNow": "Jetzt neu verbinden",
+      "permissionDenied": "Zugriff verweigert",
+      "goUp": "Nach oben",
+      "emptyFolder": "Leerer Ordner",
+      "downloadSelectedAriaLabel": "Auswahl herunterladen",
+      "deleteSelectedAriaLabel": "Auswahl löschen",
+      "copyToOtherPane": "In den anderen Bereich kopieren",
+      "download": "Herunterladen",
+      "details": "Details",
+      "copyPath": "Pfad kopieren",
+      "renameTitle": "{{name}} umbenennen",
+      "deleteConfirmTitle": "{{name}} löschen?",
+      "detail": {
+        "path": "Pfad",
+        "type": "Typ",
+        "size": "Größe",
+        "permissions": "Berechtigungen",
+        "modified": "Geändert"
+      },
+      "typeSymlink": "Symlink",
+      "typeFile": "Datei",
+      "batchDeleteTitle_one": "{{count}} Element löschen?",
+      "batchDeleteTitle_other": "{{count}} Elemente löschen?",
+      "newFileOption": "Neue Datei",
+      "folderNamePlaceholder": "Ordnername",
+      "fileNamePlaceholder": "Dateiname",
+      "onePane": "Ein Bereich",
+      "twoPanes": "Zwei Bereiche",
+      "itemActions": "Aktionen für {{name}}"
+    },
+    "folders": {
+      "home": "Start"
+    },
+    "sheets": {
+      "newSession": {
+        "noHosts": "Keine Hosts"
+      },
+      "shared": {
+        "moveToVault": "In Tresor verschieben",
+        "copyToVault": "In Tresor kopieren",
+        "moveToFolder": "In Ordner verschieben",
+        "back": "Zurück",
+        "duplicate": "Duplizieren",
+        "pin": "Anheften",
+        "unpin": "Lösen",
+        "confirmDeleteBody": "{{name}} endgültig löschen? Das lässt sich nicht rückgängig machen."
+      },
+      "folderActions": {
+        "deleteTitle": "Ordner löschen?",
+        "deleteBody": "{{name}} und alles darin löschen? Das lässt sich nicht rückgängig machen."
+      },
+      "hostActions": {
+        "deleteTitle": "Host löschen?",
+        "openFiles": "Dateien öffnen",
+        "copyAddress": "Adresse kopieren",
+        "copiedAddress": "{{host}} kopiert",
+        "enableReachabilityCheck": "Erreichbarkeitsprüfung aktivieren",
+        "disableReachabilityCheck": "Erreichbarkeitsprüfung deaktivieren"
+      },
+      "keychainActions": {
+        "unnamedKey": "Unbenannter Schlüssel",
+        "deleteKeyTitle": "Schlüssel löschen?",
+        "deleteIdentityTitle": "Identität löschen?",
+        "copyPublicKey": "Öffentlichen Schlüssel kopieren",
+        "copiedPublicKey": "Öffentlicher Schlüssel kopiert",
+        "noPublicKeyStored": "Kein öffentlicher Schlüssel gespeichert",
+        "copyUsername": "Benutzernamen kopieren",
+        "copiedUsername": "Benutzername kopiert"
+      },
+      "knownHostActions": {
+        "deleteTitle": "Bekannten Host löschen?",
+        "deleteBody": "Damit wird der vertrauenswürdige Fingerabdruck entfernt. Die nächste Verbindung zu diesem Host gilt als neu.",
+        "copyFingerprint": "Fingerabdruck kopieren",
+        "copiedFingerprint": "Fingerabdruck kopiert"
+      },
+      "logsExport": {
+        "title": "Protokolle exportieren",
+        "exportCsv": "Als CSV exportieren",
+        "exportJson": "Als JSON exportieren"
+      },
+      "snippetActions": {
+        "deleteTitle": "Snippet löschen?"
+      },
+      "snippetTarget": {
+        "executeTitle": "„{{name}}“ ausführen",
+        "insertTitle": "„{{name}}“ einfügen",
+        "confirmExecute_one": "In {{count}} Ziel ausführen",
+        "confirmExecute_other": "In {{count}} Zielen ausführen",
+        "confirmInsert_one": "In {{count}} Ziel einfügen",
+        "confirmInsert_other": "In {{count}} Ziele einfügen",
+        "activeSessions": "Aktive Sitzungen",
+        "openNewConnection": "Neue Verbindung öffnen",
+        "noHosts": "Keine Hosts"
+      },
+      "ruleActions": {
+        "deleteTitle": "Regel löschen?"
+      },
+      "sftpHostPicker": {
+        "noSshHosts": "Keine SSH-Hosts"
+      },
+      "vaultSwitcher": {
+        "newVault": "Neuer Tresor",
+        "namePlaceholder": "Name des Tresors"
+      }
+    },
+    "shortcuts": {
+      "hostGone": "Dieser Host existiert nicht mehr. Seine Verknüpfung wurde entfernt."
+    },
+    "share": {
+      "action": "Teilen",
+      "publicKey": "Öffentlichen Schlüssel teilen",
+      "failed": "Das Teilen-Menü konnte nicht geöffnet werden",
+      "downloadFailed": "Die Datei zum Teilen konnte nicht heruntergeladen werden",
+      "largeTitle": "{{size}} teilen?",
+      "largeBody": "Die Dateien werden zuerst auf dieses Telefon heruntergeladen und dann an die App übergeben, die du auswählst.",
+      "tooLong": "Zu lang, um es als Text zu teilen"
+    },
+    "vaultSettings": {
+      "title": "Tresor-Einstellungen",
+      "gone": "Dieser Tresor existiert auf diesem Gerät nicht mehr.",
+      "openFor": "Einstellungen für {{name}}",
+      "nameRequired": "Ein Tresor braucht einen Namen.",
+      "nameReadOnly": "Nur die Manager des Tresors können ihn umbenennen.",
+      "kindTeam": "Team-Tresor",
+      "kindPrivate": "Privater Tresor",
+      "sections": {
+        "general": "Allgemein",
+        "people": "Personen",
+        "danger": "Gefahrenbereich"
+      },
+      "rows": {
+        "name": "Name",
+        "share": "Teilen & einladen",
+        "members": "Mitglieder",
+        "roles": "Rollen",
+        "security": "Sicherheitsrichtlinie",
+        "makePrivate": "Privat machen",
+        "delete": "Tresor löschen",
+        "leave": "Tresor verlassen"
+      },
+      "summaries": {
+        "share": "Personen einladen und Beitrittslinks verwalten",
+        "members_one": "{{count}} Mitglied",
+        "members_other": "{{count}} Mitglieder",
+        "roles": "Was jede Rolle darf",
+        "security": "Sperr- und Sitzungsregeln für Mitglieder",
+        "makePrivate": "Alle anderen entfernen und eine private Kopie behalten",
+        "delete": "Löscht den Tresor und alles darin",
+        "deleteTeam": "Löscht ihn für alle Mitglieder",
+        "leave": "Deinen Zugriff auf diesen Tresor entfernen"
+      }
+    },
+    "viewAs": {
+      "editAccess": "Zugriff bearbeiten",
+      "accessSubtitle": "Änderungen werden hinter diesem Fenster als Vorschau angezeigt. Noch ist nichts gespeichert.",
+      "areas": {
+        "hosts": "Hosts",
+        "keychain": "Schlüsselbund",
+        "snippets": "Snippets",
+        "portForwarding": "Portweiterleitung",
+        "sessions": "Sitzungen",
+        "members": "Mitglieder",
+        "logs": "Audit-Protokoll"
+      }
+    },
+    "selection": {
+      "selectedCount": "{{count}} ausgewählt",
+      "clearSelectionAriaLabel": "Auswahl aufheben",
+      "selectAll": "Alle auswählen",
+      "moreActions": "Weitere Aktionen"
+    },
+    "members": {
+      "selectSelf": "Du kannst dich nicht selbst auswählen",
+      "selectOwner": "Du kannst die Rollen eines Inhabers nicht ändern und ihn nicht entfernen",
+      "assignRole": "Rolle zuweisen",
+      "removeRole": "Rolle entfernen",
+      "pickRole": "Rolle auswählen",
+      "keyHeld": "Hat den Tresorschlüssel",
+      "keyAwaiting": "Wartet auf den Tresorschlüssel",
+      "alreadyAssigned": "Bereits zugewiesen",
+      "notAssigned": "Nicht zugewiesen",
+      "keyNoAccess": "Kein Zugriff auf den Tresorschlüssel: keine Berechtigung „Verbinden“",
+      "invite": {
+        "resend": "Einladung erneut senden",
+        "revoke": "Einladung widerrufen"
+      }
+    }
+  }
+}

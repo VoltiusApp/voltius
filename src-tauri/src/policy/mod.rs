@@ -1670,7 +1670,7 @@ mod tests {
         let dup = json!([rule("a", "red"), rule("a", "blue")]).to_string();
         let pink = json!([rule("a", "pink")]).to_string();
         let rows: Vec<(&str, String, String, &str)> = vec![
-            ("policy", "appSettings.locale".into(), r#""xx""#.into(), "must be one of: en, fr"),
+            ("policy", "appSettings.locale".into(), r#""xx""#.into(), "must be one of: en, de, fr"),
             ("policy", "appSettings.detachedTtlHours".into(), "5".into(), "must be one of: 1, 6, 12"),
             ("policy", "appSettings.sftp.autoRefreshIntervalMs".into(), "100".into(), "must be at least 500"),
             ("policy", "appSettings.sftp.autoRefreshIntervalMs".into(), r#"{"$range":{"min":100}}"#.into(), "must be at least 500"),
