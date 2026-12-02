@@ -60,9 +60,7 @@ import { useIsMobile } from "@/utils/platform";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, normalizeDistro } from "@/utils/icons";
 import { connectionIconKey } from "@/utils/iconOptions";
-import { dbClose, openDatabase } from "@/services/database";
-import { appToast } from "@/services/appToast";
-import { describeError } from "@/services/backendErrors";
+import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { type Protocol, DEFAULT_PORT, NEW_DATABASE, databaseSettingsForSave, defaultPortOf, followDefaultPort, initialProtocol } from "./hostFormDefaults";
 import { DatabaseCaPanel, DatabaseEngineField, DatabaseNameField, DatabaseSafetySection, DatabaseTlsSection, SqlitePathField } from "./DatabaseFields";
 import { DistroIconPicker } from "./DistroIconPicker";
@@ -134,7 +132,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [webSecure, setWebSecure] = useState(initial?.web_secure ?? true);
   const [db, setDb] = useState<DatabaseSettings>(initial?.database ?? NEW_DATABASE);
   const [showCa, setShowCa] = useState(false);
-  const [testing, setTesting] = useState(false);
   const isFtp = protocol === "ftp";
   const isWebdav = protocol === "webdav";
   const isWeb = protocol === "web";
@@ -413,19 +410,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     setPort((p) => followDefaultPort(p, defaultPortOf("database", engine)));
   };
 
-  const testConnection = async () => {
-    setTesting(true);
+  const { testing, test } = useDatabaseTest();
+  const testConnection = () => {
     const { data, secrets } = buildSubmit();
     const conn = connectionFromForm(data, { id: initial?.id ?? crypto.randomUUID(), now: new Date().toISOString(), prev: initial });
-    try {
-      const sessionId = await openDatabase(conn, { password: identityId ? undefined : (secrets.password ?? undefined) });
-      await dbClose(sessionId).catch(() => {});
-      appToast("success", t("database.form.testSucceeded", { name: connectionDisplayName(conn) }));
-    } catch (err) {
-      appToast("error", t("database.form.testFailed", { error: describeError(err, t) }));
-    } finally {
-      setTesting(false);
-    }
+    void test(conn, identityId ? undefined : (secrets.password ?? undefined));
   };
 
   const applyHostInput = (value: string) => {
@@ -997,7 +986,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               type="button"
               disabled={testing || !readyToSave}
               title={t("database.form.testTitle")}
-              onClick={() => void testConnection()}
+              onClick={testConnection}
               className={`btn btn-secondary px-3 ${FOOTER_BUTTON}`}
             >
               <Icon icon={testing ? "lucide:loader-circle" : "lucide:plug-zap"} width={14} className={testing ? "animate-spin" : undefined} />
