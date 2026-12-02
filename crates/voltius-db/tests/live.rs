@@ -183,7 +183,7 @@ async fn check_schema(session: &mut dyn Session) {
     assert!(id.primary_key);
 }
 
-async fn check_cancel(case: &Case, session: &mut dyn Session) {
+async fn check_cancel(case: &Case, session: &mut dyn Session, stream: bool) {
     let canceller = session.canceller();
     let started = Instant::now();
     let mut sink = Collected::default();
@@ -195,8 +195,18 @@ async fn check_cancel(case: &Case, session: &mut dyn Session) {
     let guarded = tokio::time::timeout(Duration::from_secs(30), query);
     let (result, ()) = tokio::join!(guarded, cancel_soon);
     let result = result.expect("cancel did not stop the query");
-    assert_eq!(result.unwrap_err().kind, DbErrorKind::Cancelled);
+    let closes = stream || case.engine == Engine::Mssql;
+    let expected = if closes {
+        DbErrorKind::Closed
+    } else {
+        DbErrorKind::Cancelled
+    };
+    assert_eq!(result.unwrap_err().kind, expected);
     assert!(started.elapsed() < Duration::from_secs(20));
+    let after = session
+        .execute("SELECT 1", &EXEC, &mut Collected::default())
+        .await;
+    assert_eq!(after.is_ok(), !closes);
 }
 
 async fn check_bypasses(case: &Case, writer: &mut dyn Session, guarded: &mut dyn Session) {
@@ -234,7 +244,7 @@ async fn suite(case: &Case) {
         assert_eq!(session.engine(), case.engine);
         check_values(case, session.as_mut()).await;
         check_truncation(case, session.as_mut()).await;
-        check_cancel(case, session.as_mut()).await;
+        check_cancel(case, session.as_mut(), stream).await;
         session.close().await;
     }
 
