@@ -47,6 +47,15 @@ const tabState = () => useSessionStore.getState().sessions[0];
 const updated = { rows_affected: 2, truncated: false, elapsed_ms: 1 };
 const update: DbEvent[] = [{ kind: "done", summary: updated }];
 
+const hold = () => {
+  let release = () => {};
+  db.dbExecute.mockImplementationOnce(async (_id: string, _sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
+    await new Promise<void>((done) => { release = done; });
+    selectOne(5).forEach(onEvent);
+  });
+  return () => release();
+};
+
 function scripted(outcomes: Record<string, DbEvent[] | Error>) {
   db.dbExecute.mockImplementation(async (_id: string, sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
     const outcome = outcomes[sql];
@@ -264,6 +273,27 @@ describe("databaseStore", () => {
       expect(state().discardPrompt).toBeNull();
       expect(db.dbExecute).toHaveBeenCalledTimes(2);
     });
+
+    it("survive an agent run, which locks staging, applying and discarding until it ends", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1) });
+      await store().run(ID, "SELECT n FROM t");
+      stageInsert();
+      await store().run(ID, "SELECT n FROM t");
+      expect(state().discardPrompt).toBe(1);
+      const { result, edits } = state();
+      const release = hold();
+      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10);
+      store().stage(ID, { type: "discard" });
+      await store().confirmDiscard(ID);
+      expect(await store().applyChanges(ID, plan)).toBe(false);
+      expect(state().discardPrompt).toBe(1);
+      release();
+      await agent;
+      expect(state().result).toBe(result);
+      expect(state().edits).toBe(edits);
+      expect(db.dbApplyChanges).not.toHaveBeenCalled();
+      store().cancelDiscard(ID);
+    });
   });
 
   describe("agent-staged changes", () => {
@@ -408,15 +438,6 @@ describe("databaseStore", () => {
   });
 
   describe("agent runs", () => {
-    const hold = () => {
-      let release = () => {};
-      db.dbExecute.mockImplementationOnce(async (_id: string, _sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
-        await new Promise<void>((done) => { release = done; });
-        selectOne(5).forEach(onEvent);
-      });
-      return () => release();
-    };
-
     it("run read-only as the tab's tracked run, keeping the user's result and holding back the user's Run", async () => {
       scripted({ "SELECT 1": selectOne(1) });
       await store().run(ID, "SELECT 1");

@@ -436,13 +436,13 @@ function StagedBar({ sessionId, session, editing }: { sessionId: string; session
   const { t } = useTranslation();
   const [reviewing, setReviewing] = useState(false);
   const { count, canUndo, dispatch, plan } = editing;
-  const idle = count > 0 && !session.applying;
+  const idle = count > 0 && !editing.locked;
   return (
     <div data-mobile-db-staged className="shrink-0 flex items-center gap-2 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
       <span className="mr-auto text-sm font-semibold tabular-nums whitespace-nowrap text-(--t-status-warning)" role="status">
         {editing.countLabel}
       </span>
-      <StagedIconButton icon="lucide:undo-2" label={t("database.workspace.edit.undo")} disabled={!canUndo || session.applying} onClick={() => dispatch({ type: "undo" })} />
+      <StagedIconButton icon="lucide:undo-2" label={t("database.workspace.edit.undo")} disabled={!canUndo || !!editing.locked} onClick={() => dispatch({ type: "undo" })} />
       <StagedIconButton icon="lucide:x" label={t("database.workspace.edit.discard")} disabled={!idle} onClick={() => dispatch({ type: "discard" })} />
       <button type="button" disabled={!idle} className={STAGED_BUTTON} onClick={() => setReviewing(true)}>
         {t("database.workspace.edit.review")}

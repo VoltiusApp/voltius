@@ -109,6 +109,10 @@ export const isRunning = (s: DbSessionState) => s.runStartedAt !== null;
 /** A query, a table export or an apply holds the connection. */
 export const isBusy = (s: DbSessionState) => isRunning(s) || s.tableExport !== null || s.applying;
 
+/** The i18n key of why staged edits can't change now: an apply or a run, the agent's included, holds the result. */
+export const editLock = (s: DbSessionState): string | null =>
+  s.applying ? "database.workspace.edit.applying" : isRunning(s) ? "database.export.busy" : null;
+
 
 const connectionStatus = (sessions: TerminalSession[], sessionId: string): DbConnectionStatus =>
   sessions.find((x) => x.id === sessionId)?.status ?? "disconnected";
@@ -371,14 +375,14 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     stage: (sessionId, action) => {
       const s = session(sessionId);
-      if (s && !s.applying) patch(sessionId, { edits: reduceEdits(s.edits, action) });
+      if (s && !editLock(s)) patch(sessionId, { edits: reduceEdits(s.edits, action) });
     },
 
     stageRequested: async (sessionId, changes, readOnly) => {
       const s = session(sessionId);
       const columns = s?.result?.columns ?? null;
       const planned = s ? editPlan(s.engine, s.schema, s.editSource, columns, readOnly) : "noTable";
-      const blocked = blockedKey(!!s?.applying, planned);
+      const blocked = blockedKey(s ? editLock(s) : null, planned);
       if (blocked || !s?.result || !columns || !isPlan(planned)) {
         throw new Error(i18n.t(blocked ?? "database.workspace.edit.blocked.noTable", { lng: "en" }));
       }
@@ -421,6 +425,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     },
 
     confirmDiscard: async (sessionId) => {
+      if (!runnable(sessionId)) return;
       await settleDiscard(sessionId, { edits: NO_EDITS })?.();
     },
 

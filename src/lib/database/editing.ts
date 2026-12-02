@@ -191,8 +191,8 @@ export function editPlan(
 export const isPlan = (p: EditPlan | EditBlock): p is EditPlan => typeof p !== "string";
 
 /** The i18n key of why staging is refused, or null when it is allowed. */
-export const blockedKey = (applying: boolean, planned: EditPlan | EditBlock): string | null =>
-  applying ? "database.workspace.edit.applying" : isPlan(planned) ? null : `database.workspace.edit.blocked.${planned}`;
+export const blockedKey = (lock: string | null, planned: EditPlan | EditBlock): string | null =>
+  lock ?? (isPlan(planned) ? null : `database.workspace.edit.blocked.${planned}`);
 
 export type RequestedValue = string | number | boolean | null;
 export type RequestedRow = Readonly<Record<string, RequestedValue>>;

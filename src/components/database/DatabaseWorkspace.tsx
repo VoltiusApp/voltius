@@ -206,7 +206,7 @@ function EditControls({ editing, selection, applying, onReview }: {
   const { blocked, count, canUndo, dispatch, rows } = editing;
   const keys = [...selection];
   const restore = keys.length > 0 && keys.every((k) => rows.find((r) => r.key === k)?.state === "deleted");
-  const busy = applying ? t("database.workspace.edit.applying") : null;
+  const busy = editing.locked;
   const nothing = busy ?? (count === 0 ? t("database.workspace.edit.noChanges") : null);
   return (
     <div className="flex items-center gap-1.5">
@@ -351,7 +351,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
                   iconSize={14}
                   className="h-7! px-2.5! text-xs!"
                   label={t("database.workspace.edit.apply")}
-                  disabled={session.applying}
+                  disabled={!!editing.locked}
                   onClick={() => { setReviewing(false); editing.apply(); }}
                 />
               )}
