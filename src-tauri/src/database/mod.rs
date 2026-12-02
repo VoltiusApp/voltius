@@ -196,7 +196,10 @@ async fn dial(
         .channel_open_direct_tcpip(options.host.as_str(), options.port as u32, "127.0.0.1", 0)
         .await
         .map_err(|e| {
-            AppError::caused(format!("Failed to open tunnel to database {}", options.host), &e)
+            AppError::caused(
+                format!("Failed to open tunnel to database {}", options.host),
+                &e,
+            )
         })?;
     tunnel.push(Arc::new(last));
     Ok((Transport::Stream(Box::new(channel.into_stream())), tunnel))
@@ -285,7 +288,10 @@ pub async fn db_schema(
 }
 
 #[tauri::command]
-pub async fn db_cancel(sessions: State<'_, DbSessions>, session_id: String) -> Result<(), AppError> {
+pub async fn db_cancel(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+) -> Result<(), AppError> {
     sessions.get(&session_id)?.canceller.cancel().await;
     Ok(())
 }

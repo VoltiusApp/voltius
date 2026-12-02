@@ -298,6 +298,9 @@ pub fn run() {
             if let Ok(dir) = app.path().app_data_dir() {
                 crate::storage::config::set_config_dir(dir.join("voltius"));
             }
+            if let Ok(dir) = crate::scratch::app_scratch_dir(app.handle()) {
+                voltius_db::set_scratch_dir(dir);
+            }
 
             // Dev builds never ran an installer, so the OS has no scheme
             // registration; release registration is the installer's job.

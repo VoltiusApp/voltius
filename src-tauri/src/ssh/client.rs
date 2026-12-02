@@ -1396,7 +1396,12 @@ pub(crate) async fn connect_jumps(
     let (mut handle, via, link) = first
         .connect_first(config, route, known_hosts, max_attempts)
         .await?;
-    reached(hop_detail(&first.host, first.port, " (jump 1)", via.as_deref()));
+    reached(hop_detail(
+        &first.host,
+        first.port,
+        " (jump 1)",
+        via.as_deref(),
+    ));
     let first_ask = ask.map(|a| a.for_hop(first.hop(0)));
     first
         .authenticate(&mut handle, link, sink, first_ask.as_ref())

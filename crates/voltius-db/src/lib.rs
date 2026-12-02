@@ -54,7 +54,10 @@ impl TlsOptions {
         match (&self.client_cert_pem, &self.client_key_pem) {
             (Some(cert), Some(key)) => Ok(Some((cert, key))),
             (None, None) => Ok(None),
-            _ => Err(DbError::new(DbErrorKind::Tls, "client cert and key must both be set")),
+            _ => Err(DbError::new(
+                DbErrorKind::Tls,
+                "client cert and key must both be set",
+            )),
         }
     }
 }

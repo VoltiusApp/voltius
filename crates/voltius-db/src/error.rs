@@ -83,7 +83,10 @@ pub(crate) fn transport_kind(err: &(dyn Error + 'static)) -> DbErrorKind {
             return DbErrorKind::Tls;
         }
         if let Some(io) = e.downcast_ref::<io::Error>() {
-            if io.get_ref().is_some_and(|inner| inner.is::<rustls::Error>()) {
+            if io
+                .get_ref()
+                .is_some_and(|inner| inner.is::<rustls::Error>())
+            {
                 return DbErrorKind::Tls;
             }
             if io.kind() == io::ErrorKind::TimedOut {
