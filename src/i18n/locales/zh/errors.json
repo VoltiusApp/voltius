@@ -79,6 +79,9 @@
     "device-access-expired": "对此设备的访问已结束。请重新打开以请求权限。",
     "device-read-only": "该设备以只读方式共享这些文件夹。",
     "device-forgotten": "您已忘记此设备，因此它的文件已关闭。",
+    "db-read-only": "此连接为只读，因此未发送该语句：它会更改数据。",
+    "db-tls-failed": "与数据库的安全 (TLS) 连接失败。请检查服务器的证书或连接的 TLS 模式。",
+    "db-cancelled": "查询已取消。",
     "pair": {
       "ended": {
         "accountDevice": "另一台设备已登录 Voltius 账号。请改在这里用同一账号登录。",

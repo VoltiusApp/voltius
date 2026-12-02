@@ -14,6 +14,7 @@ mod clock;
 mod commands;
 mod connect_cancel;
 mod crypto;
+mod database;
 mod device_files;
 mod docker;
 mod error;
@@ -256,6 +257,7 @@ pub fn run() {
                 let devices = app.clone();
                 // Drain before returning: a connect from the new page must see the new reload count.
                 let drained = app.state::<device_files::link::DeviceLinks>().drain();
+                tauri::async_runtime::spawn(app.state::<database::DbSessions>().close_all());
                 tauri::async_runtime::spawn(async move {
                     commands::device_files::close_sessions(
                         &devices.state::<SftpManager>(),
@@ -345,6 +347,7 @@ pub fn run() {
         .manage(SerialSessionManager::new())
         .manage(commands::lan_sync::LanSyncState::default())
         .manage(device_files::link::DeviceLinks::default())
+        .manage(database::DbSessions::default())
         .invoke_handler(tauri::generate_handler![
             auth::auth_challenge,
             auth::auth_device,
@@ -589,6 +592,11 @@ pub fn run() {
             commands::sftp::sftp_mark_resume,
             commands::sftp::sftp_stat,
             commands::sftp::sftp_connect,
+            database::db_open,
+            database::db_execute,
+            database::db_schema,
+            database::db_cancel,
+            database::db_close,
             commands::sftp::ftp_connect,
             commands::sftp::webdav_connect,
             commands::sftp::sftp_open,

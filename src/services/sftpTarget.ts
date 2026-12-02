@@ -1,5 +1,5 @@
 import { sftpOpen, sftpConnect, ftpConnect, webdavConnect } from "@/services/sftp";
-import { reportWakeStep, wakeBeforeConnect } from "@/services/wakeOnLan";
+import { reportWakeStep, wakeBeforeConnect, type WakeDeps } from "@/services/wakeOnLan";
 import { inBackground, withAuthPrompts } from "@/services/authPrompt";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy, resolveFirstHop } from "@/services/proxy";
@@ -50,6 +50,12 @@ export async function connectFileBackend(
   return sftpConnectToConnection(conn, connectId, relink, interactive && !background);
 }
 
+/** Wakes the host, then resolves its credentials, jump hosts and first-hop route. */
+export async function prepareSshDial(conn: Connection, onWaiting?: WakeDeps["onWaiting"]) {
+  await wakeBeforeConnect(conn, { onWaiting });
+  return Promise.all([resolveConnectionCredentials(conn), resolveJumpHosts(conn), resolveFirstHop(conn)]);
+}
+
 /** `interactive`: the caller shows the server's sign-in questions for `connectId` (see ConnectionOverlay). */
 export async function sftpConnectToConnection(
   conn: Connection,
@@ -57,12 +63,7 @@ export async function sftpConnectToConnection(
   relink?: string,
   interactive = false,
 ): Promise<string> {
-  await wakeBeforeConnect(conn, { onWaiting: reportWakeStep(`sftp-step-${connectId}`, conn.host) });
-  const [creds, jumpHosts, route] = await Promise.all([
-    resolveConnectionCredentials(conn),
-    resolveJumpHosts(conn),
-    resolveFirstHop(conn),
-  ]);
+  const [creds, jumpHosts, route] = await prepareSshDial(conn, reportWakeStep(`sftp-step-${connectId}`, conn.host));
   const ka = resolveKeepalive(resolveHostKeepalive(conn.keepalive_preset));
   const connect = () => sftpConnect({
     connectId,

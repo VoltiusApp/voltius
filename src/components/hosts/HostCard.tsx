@@ -33,7 +33,7 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { writeClipboard } from "@/utils/clipboard";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import type { TeamMember } from "@/stores/teamStore";
-import { isFileOnlyProtocol, isWebProtocol, protocolLabel } from "@/utils/connectionType";
+import { hasFileBrowser, isFileOnlyProtocol, isWebProtocol, opensTerminal, protocolLabel } from "@/utils/connectionType";
 import { openWebHost } from "@/services/webHost";
 import { notifyError } from "@/utils/notifyError";
 import { ManagedBadge } from "@/components/sshConfig/ManagedHost";
@@ -86,7 +86,7 @@ function HostCardBody({
   const isSerial = connection.connection_type === "serial";
   const fileOnly = isFileOnlyProtocol(connection);
   const isWeb = isWebProtocol(connection);
-  const hasShell = !isSerial && !fileOnly && !isWeb;
+  const hasShell = !isSerial && opensTerminal(connection);
   const protocol = protocolLabel(connection);
   const contributions = useUIContributions("connection.contextMenu", connection);
   const canConnect = useCanConnect(connection);
@@ -185,7 +185,7 @@ function HostCardBody({
     ...(canEdit ? [{ label: t("common.action.edit"), icon: "lucide:pencil", onClick: () => onEdit(connection), shortcut: "E" }] : []),
     ...rename.menuItems,
     ...(isWeb ? [{ label: t("hosts.card.openWebWindow"), icon: "lucide:app-window", onClick: () => void openWebHost(connection).catch(notifyError) }] : []),
-    ...(!isSerial && !isWeb ? [{ label: t("hosts.card.openInSftp"), icon: SFTP_ICON, onClick: () => useUIStore.getState().openSftpWith(connection.id) }] : []),
+    ...(!isSerial && hasFileBrowser(connection) ? [{ label: t("hosts.card.openInSftp"), icon: SFTP_ICON, onClick: () => useUIStore.getState().openSftpWith(connection.id) }] : []),
     ...(connection.host ? [{
       label: t("hosts.card.copyHostnameIp"),
       icon: "lucide:clipboard-copy",

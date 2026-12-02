@@ -1,4 +1,4 @@
-import type { Connection } from "@/types";
+import type { Connection, DatabaseEngine } from "@/types";
 
 export function isFileOnlyProtocol(c: Pick<Connection, "connection_type">): boolean {
   return c.connection_type === "ftp" || c.connection_type === "webdav";
@@ -7,6 +7,37 @@ export function isFileOnlyProtocol(c: Pick<Connection, "connection_type">): bool
 /** Web hosts (HTTP/HTTPS) open a web UI in a webview: no terminal and no file browser. */
 export function isWebProtocol(c: Pick<Connection, "connection_type">): boolean {
   return c.connection_type === "web";
+}
+
+export function isDatabaseProtocol(c: Pick<Connection, "connection_type">): boolean {
+  return c.connection_type === "database";
+}
+
+export function opensTerminal(c: Pick<Connection, "connection_type">): boolean {
+  return !isFileOnlyProtocol(c) && !isWebProtocol(c) && !isDatabaseProtocol(c);
+}
+
+/** Serial hosts are ruled out by each caller, which tells them apart differently. */
+export function hasFileBrowser(c: Pick<Connection, "connection_type">): boolean {
+  return !isWebProtocol(c) && !isDatabaseProtocol(c);
+}
+
+export const DATABASE_ENGINE_LABELS: Record<DatabaseEngine, string> = {
+  postgres: "PostgreSQL",
+  mysql: "MySQL",
+  mariadb: "MariaDB",
+  mssql: "SQL Server",
+  sqlite: "SQLite",
+};
+
+export function databaseDefaultPort(engine: DatabaseEngine): number | undefined {
+  switch (engine) {
+    case "postgres": return 5432;
+    case "mysql":
+    case "mariadb": return 3306;
+    case "mssql": return 1433;
+    case "sqlite": return undefined;
+  }
 }
 
 export function webDefaultPort(secure: boolean | undefined): number {
@@ -20,12 +51,13 @@ export function webUrl(c: Pick<Connection, "host" | "port" | "web_secure">): str
   return `${c.web_secure ? "https" : "http"}://${host}${port}/`;
 }
 
-export function protocolLabel(c: Pick<Connection, "connection_type" | "ftp_secure" | "web_secure">): string {
+export function protocolLabel(c: Pick<Connection, "connection_type" | "ftp_secure" | "web_secure" | "database">): string {
   switch (c.connection_type) {
     case "serial": return "SERIAL";
     case "ftp": return c.ftp_secure ? "FTPS" : "FTP";
     case "webdav": return "WebDAV";
     case "web": return c.web_secure ? "HTTPS" : "HTTP";
+    case "database": return c.database ? DATABASE_ENGINE_LABELS[c.database.engine] : "DB";
     default: return "SSH";
   }
 }

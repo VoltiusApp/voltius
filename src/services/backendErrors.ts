@@ -85,6 +85,9 @@ export const BACKEND_ERROR_CODES = [
   "device-access-expired",
   "device-read-only",
   "device-forgotten",
+  "db-read-only",
+  "db-tls-failed",
+  "db-cancelled",
 ] as const;
 
 export type BackendErrorCode = (typeof BACKEND_ERROR_CODES)[number];

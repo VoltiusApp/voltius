@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { isFileOnlyProtocol, isWebProtocol, parseWebdavUrl, protocolLabel, webUrl } from "./connectionType";
+import {
+  databaseDefaultPort, hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isWebProtocol, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
+} from "./connectionType";
 
 describe("isFileOnlyProtocol", () => {
   it("is true for FTP and WebDAV only", () => {
@@ -20,6 +22,40 @@ describe("protocolLabel", () => {
     expect(protocolLabel({ connection_type: "web", web_secure: true })).toBe("HTTPS");
     expect(protocolLabel({ connection_type: "web" })).toBe("HTTP");
     expect(protocolLabel({})).toBe("SSH");
+  });
+
+  it("names a database host by its engine", () => {
+    expect(protocolLabel({ connection_type: "database", database: { engine: "postgres" } })).toBe("PostgreSQL");
+    expect(protocolLabel({ connection_type: "database", database: { engine: "mariadb" } })).toBe("MariaDB");
+    expect(protocolLabel({ connection_type: "database", database: { engine: "mssql" } })).toBe("SQL Server");
+    expect(protocolLabel({ connection_type: "database" })).toBe("DB");
+  });
+});
+
+describe("database hosts", () => {
+  it("are recognised by their type only", () => {
+    expect(isDatabaseProtocol({ connection_type: "database" })).toBe(true);
+    expect(isDatabaseProtocol({ connection_type: "ssh" })).toBe(false);
+    expect(isDatabaseProtocol({})).toBe(false);
+  });
+
+  it("open no terminal and no file browser", () => {
+    expect(opensTerminal({ connection_type: "database" })).toBe(false);
+    expect(hasFileBrowser({ connection_type: "database" })).toBe(false);
+    expect(opensTerminal({ connection_type: "ssh" })).toBe(true);
+    expect(opensTerminal({})).toBe(true);
+    expect(opensTerminal({ connection_type: "web" })).toBe(false);
+    expect(opensTerminal({ connection_type: "ftp" })).toBe(false);
+    expect(hasFileBrowser({ connection_type: "ftp" })).toBe(true);
+    expect(hasFileBrowser({ connection_type: "web" })).toBe(false);
+  });
+
+  it("default to each engine's port, and SQLite to none", () => {
+    expect(databaseDefaultPort("postgres")).toBe(5432);
+    expect(databaseDefaultPort("mysql")).toBe(3306);
+    expect(databaseDefaultPort("mariadb")).toBe(3306);
+    expect(databaseDefaultPort("mssql")).toBe(1433);
+    expect(databaseDefaultPort("sqlite")).toBeUndefined();
   });
 });
 

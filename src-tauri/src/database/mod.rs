@@ -1,0 +1,366 @@
+use crate::connect_cancel::ConnectCancels;
+use crate::error::AppError;
+use crate::knock::KnockSpec;
+use crate::known_hosts::KnownHostsStore;
+use crate::proxy::{self, ProxySpec};
+use crate::ssh::client::{
+    client_config, connect_jumps, knock_and_dial, HopRoute, JumpHostConnect, SshClient,
+};
+use russh::client::Handle;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::future::Future;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+use tauri::ipc::Channel;
+use tauri::State;
+use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard};
+use voltius_db::{
+    Canceller, Column, ConnectOptions, DbError, DbErrorKind, Engine, ExecOptions, ExecSummary,
+    ResultSink, SchemaTree, Session, TlsMode, TlsOptions, Transport, Value,
+};
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const BATCH_ROWS: usize = 500;
+const TUNNEL_KEEPALIVE_SECS: u64 = 15;
+const TUNNEL_KEEPALIVE_MAX: usize = 3;
+
+type Tunnel = Vec<Arc<Handle<SshClient>>>;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DbOpenOptions {
+    pub engine: Engine,
+    #[serde(default)]
+    pub host: String,
+    #[serde(default)]
+    pub port: u16,
+    #[serde(default)]
+    pub database: Option<String>,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub password: Option<String>,
+    #[serde(default)]
+    pub tls_mode: TlsMode,
+    #[serde(default)]
+    pub ca_pem: Option<String>,
+    #[serde(default)]
+    pub read_only: bool,
+    #[serde(default)]
+    pub sqlite_path: Option<String>,
+}
+
+impl DbOpenOptions {
+    fn into_connect(self) -> ConnectOptions {
+        ConnectOptions {
+            engine: self.engine,
+            host: self.host,
+            port: self.port,
+            database: self.database,
+            username: self.username,
+            password: self.password,
+            tls: TlsOptions {
+                mode: self.tls_mode,
+                ca_pem: self.ca_pem,
+                client_cert_pem: None,
+                client_key_pem: None,
+            },
+            read_only: self.read_only,
+            sqlite_path: self.sqlite_path.map(PathBuf::from),
+            connect_timeout: CONNECT_TIMEOUT,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DbEvent {
+    BeginResult { columns: Vec<Column> },
+    Rows { rows: Vec<Vec<Value>> },
+    Done { summary: ExecSummary },
+}
+
+struct ChannelSink(Channel<DbEvent>);
+
+impl ResultSink for ChannelSink {
+    fn begin_result(&mut self, columns: Vec<Column>) {
+        let _ = self.0.send(DbEvent::BeginResult { columns });
+    }
+
+    fn rows(&mut self, rows: Vec<Vec<Value>>) {
+        let _ = self.0.send(DbEvent::Rows { rows });
+    }
+}
+
+struct DbEntry {
+    engine: Engine,
+    read_only: bool,
+    session: Mutex<Option<Box<dyn Session>>>,
+    canceller: Canceller,
+    // The direct-tcpip channel lives only as long as the SSH connections under it.
+    _tunnel: Tunnel,
+}
+
+impl DbEntry {
+    async fn session(&self) -> Result<MappedMutexGuard<'_, Box<dyn Session>>, AppError> {
+        MutexGuard::try_map(self.session.lock().await, Option::as_mut)
+            .map_err(|_| "Database session closed".into())
+    }
+}
+
+#[derive(Default)]
+pub struct DbSessions {
+    entries: std::sync::Mutex<HashMap<String, Arc<DbEntry>>>,
+}
+
+impl DbSessions {
+    fn entries(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<DbEntry>>> {
+        self.entries.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn get(&self, id: &str) -> Result<Arc<DbEntry>, AppError> {
+        self.entries()
+            .get(id)
+            .cloned()
+            .ok_or_else(|| AppError::from("Database session not found"))
+    }
+
+    /// Drains now, closes when awaited, so a session opened after a reload is never caught.
+    pub fn close_all(&self) -> impl Future<Output = ()> + Send + 'static {
+        let drained: Vec<_> = self.entries().drain().map(|(_, e)| e).collect();
+        async move {
+            for entry in drained {
+                close_entry(entry).await;
+            }
+        }
+    }
+}
+
+async fn close_entry(entry: Arc<DbEntry>) {
+    let session = match entry.session.try_lock() {
+        Ok(mut idle) => idle.take(),
+        Err(_) => {
+            entry.canceller.cancel().await;
+            entry.session.lock().await.take()
+        }
+    };
+    if let Some(session) = session {
+        session.close().await;
+    }
+}
+
+fn refuse_write(engine: Engine, read_only: bool, sql: &str) -> Result<(), AppError> {
+    if read_only && !voltius_db::is_read_only_statement(engine, sql) {
+        return Err(DbError {
+            kind: DbErrorKind::ReadOnly,
+            message: "This connection is read-only: the statement would change data".into(),
+        }
+        .into());
+    }
+    Ok(())
+}
+
+async fn dial(
+    options: &DbOpenOptions,
+    jumps: &[JumpHostConnect],
+    route: HopRoute,
+    known_hosts: &Arc<KnownHostsStore>,
+) -> Result<(Transport, Tunnel), AppError> {
+    if matches!(options.engine, Engine::Sqlite) {
+        return Ok((Transport::Tcp, Vec::new()));
+    }
+    if jumps.is_empty() {
+        let route = HopRoute {
+            proxy: proxy::resolve_spec(route.proxy.as_ref(), &options.host, options.port).await,
+            ..route
+        };
+        // The engines cancel a query over a second socket only on a plain TCP transport.
+        if route.knock.is_none() && matches!(route.proxy, None | Some(ProxySpec::Direct)) {
+            return Ok((Transport::Tcp, Vec::new()));
+        }
+        let dialed = knock_and_dial(&route, &options.host, options.port, &options.username)
+            .await
+            .map_err(|e| e.describe("Database connection failed"))?;
+        return Ok((Transport::Stream(Box::new(dialed.stream)), Vec::new()));
+    }
+    let config = Arc::new(client_config(
+        TUNNEL_KEEPALIVE_SECS,
+        TUNNEL_KEEPALIVE_MAX,
+        false,
+    ));
+    let (last, mut tunnel) =
+        connect_jumps(jumps, &config, &route, known_hosts, 1, None, None, |_| {}).await?;
+    let channel = last
+        .channel_open_direct_tcpip(options.host.as_str(), options.port as u32, "127.0.0.1", 0)
+        .await
+        .map_err(|e| {
+            AppError::caused(format!("Failed to open tunnel to database {}", options.host), &e)
+        })?;
+    tunnel.push(Arc::new(last));
+    Ok((Transport::Stream(Box::new(channel.into_stream())), tunnel))
+}
+
+async fn connect(
+    options: DbOpenOptions,
+    jumps: Vec<JumpHostConnect>,
+    route: HopRoute,
+    known_hosts: Arc<KnownHostsStore>,
+) -> Result<(Box<dyn Session>, Tunnel), AppError> {
+    let (transport, tunnel) = dial(&options, &jumps, route, &known_hosts).await?;
+    let session = voltius_db::connect(options.into_connect(), transport).await?;
+    Ok((session, tunnel))
+}
+
+#[tauri::command]
+pub async fn db_open(
+    sessions: State<'_, DbSessions>,
+    cancels: State<'_, ConnectCancels>,
+    known_hosts: State<'_, Arc<KnownHostsStore>>,
+    session_id: String,
+    options: DbOpenOptions,
+    jump_hosts: Option<Vec<JumpHostConnect>>,
+    proxy: Option<ProxySpec>,
+    knock: Option<KnockSpec>,
+) -> Result<(), AppError> {
+    let attempt = cancels.begin(&session_id);
+    let read_only = options.read_only;
+    // Boxed: Android builds this command's future on the WebView's ~1 MB JavaBridge stack.
+    let (session, tunnel) = attempt
+        .run(Box::pin(connect(
+            options,
+            jump_hosts.unwrap_or_default(),
+            HopRoute { proxy, knock },
+            Arc::clone(&*known_hosts),
+        )))
+        .await?;
+    let entry = Arc::new(DbEntry {
+        engine: session.engine(),
+        read_only,
+        canceller: session.canceller(),
+        session: Mutex::new(Some(session)),
+        _tunnel: tunnel,
+    });
+    if let Some(cancelled) = attempt.cancelled() {
+        close_entry(entry).await;
+        return Err(cancelled);
+    }
+    let replaced = sessions.entries().insert(session_id, entry);
+    if let Some(old) = replaced {
+        close_entry(old).await;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn db_execute(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    sql: String,
+    row_limit: usize,
+    on_event: Channel<DbEvent>,
+) -> Result<(), AppError> {
+    let entry = sessions.get(&session_id)?;
+    refuse_write(entry.engine, entry.read_only, &sql)?;
+    let mut session = entry.session().await?;
+    let opts = ExecOptions {
+        row_limit,
+        batch_rows: BATCH_ROWS,
+    };
+    let mut sink = ChannelSink(on_event.clone());
+    let summary = session.execute(&sql, &opts, &mut sink).await?;
+    let _ = on_event.send(DbEvent::Done { summary });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn db_schema(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+) -> Result<SchemaTree, AppError> {
+    let entry = sessions.get(&session_id)?;
+    let mut session = entry.session().await?;
+    Ok(session.schema().await?)
+}
+
+#[tauri::command]
+pub async fn db_cancel(sessions: State<'_, DbSessions>, session_id: String) -> Result<(), AppError> {
+    sessions.get(&session_id)?.canceller.cancel().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn db_close(
+    sessions: State<'_, DbSessions>,
+    cancels: State<'_, ConnectCancels>,
+    session_id: String,
+) -> Result<(), AppError> {
+    cancels.cancel(&session_id);
+    let removed = sessions.entries().remove(&session_id);
+    if let Some(entry) = removed {
+        close_entry(entry).await;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::ErrorCode;
+
+    #[test]
+    fn a_read_only_profile_refuses_a_write_before_sending_it() {
+        let err = refuse_write(Engine::Postgres, true, "DELETE FROM users").unwrap_err();
+        assert_eq!(err.code(), Some(ErrorCode::DbReadOnly));
+        assert!(refuse_write(Engine::Postgres, true, "SELECT 1").is_ok());
+        assert!(refuse_write(Engine::Postgres, false, "DELETE FROM users").is_ok());
+    }
+
+    #[test]
+    fn events_keep_the_shape_the_ui_reads() {
+        let rows = DbEvent::Rows {
+            rows: vec![vec![Value::Null, Value::Int(7), Value::Text("a".into())]],
+        };
+        assert_eq!(
+            serde_json::to_value(rows).unwrap(),
+            serde_json::json!({
+                "kind": "rows",
+                "rows": [[{ "t": "null" }, { "t": "int", "v": 7 }, { "t": "text", "v": "a" }]],
+            })
+        );
+        let done = DbEvent::Done {
+            summary: ExecSummary {
+                rows_affected: Some(2),
+                truncated: false,
+                elapsed_ms: 5,
+            },
+        };
+        assert_eq!(
+            serde_json::to_value(done).unwrap(),
+            serde_json::json!({
+                "kind": "done",
+                "summary": { "rows_affected": 2, "truncated": false, "elapsed_ms": 5 },
+            })
+        );
+    }
+
+    #[test]
+    fn open_options_read_the_frontend_shape() {
+        let options: DbOpenOptions = serde_json::from_value(serde_json::json!({
+            "engine": "postgres",
+            "host": "db.internal",
+            "port": 5432,
+            "username": "app",
+            "tlsMode": "no_verify",
+            "readOnly": true,
+        }))
+        .unwrap();
+        assert!(matches!(options.engine, Engine::Postgres));
+        assert!(matches!(options.tls_mode, TlsMode::NoVerify));
+        assert!(options.read_only);
+        let connect = options.into_connect();
+        assert_eq!(connect.port, 5432);
+        assert_eq!(connect.connect_timeout, CONNECT_TIMEOUT);
+    }
+}

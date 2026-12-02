@@ -38,7 +38,7 @@ import { cancelBackoff, isSessionEnded, type ReconnectAttemptResult, type Reconn
 import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostCommand";
 import { runHostCommand } from "@/services/hostCommandRun";
 import { notifyError } from "@/utils/notifyError";
-import { isFileOnlyProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
+import { isDatabaseProtocol, isFileOnlyProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { onConnectionsRevoked } from "@/services/connectionRevocations";
 import { appToast } from "@/services/appToast";
@@ -683,13 +683,14 @@ function openWebSession(set: SessionSetter, connection: Connection): string | nu
   return id;
 }
 
-/** FTP/WebDAV hosts open the file browser, web hosts a page tab. Null when the host has a terminal. */
+/** FTP/WebDAV hosts open the file browser, web hosts a page tab, database hosts no tab. Null when the host has a terminal. */
 function openWithoutTerminal(set: SessionSetter, connection: Connection, sessionId: string): string | null {
   if (isFileOnlyProtocol(connection)) {
     useUIStore.getState().openSftpWith(connection.id);
     return sessionId;
   }
   if (isWebProtocol(connection)) return openWebSession(set, connection) ?? sessionId;
+  if (isDatabaseProtocol(connection)) return sessionId;
   return null;
 }
 
@@ -817,6 +818,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       openWebSession(set as SessionSetter, connection);
       return;
     }
+    if (isDatabaseProtocol(connection)) return;
     await startSession(set as SessionSetter, connection, sessionId);
   },
 

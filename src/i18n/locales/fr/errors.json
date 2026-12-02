@@ -79,6 +79,9 @@
     "device-access-expired": "L'accès à cet appareil a pris fin. Ouvrez-le à nouveau pour demander l'autorisation.",
     "device-read-only": "Cet appareil partage ces dossiers en lecture seule.",
     "device-forgotten": "Vous avez oublié cet appareil, ses fichiers ont donc été fermés.",
+    "db-read-only": "Cette connexion est en lecture seule : l'instruction n'a pas été envoyée car elle modifierait des données.",
+    "db-tls-failed": "La connexion sécurisée (TLS) à la base de données a échoué. Vérifiez le certificat du serveur ou le mode TLS de la connexion.",
+    "db-cancelled": "La requête a été annulée.",
     "pair": {
       "ended": {
         "accountDevice": "L'autre appareil est connecté à un compte Voltius. Connectez-vous plutôt ici avec le même compte.",
