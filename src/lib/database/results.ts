@@ -21,7 +21,7 @@ export function matchRanges(text: string, query: string): [number, number][] {
 
 const tsvField = (s: string) => (/[\t\n\r"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
-export function toTsv(columns: readonly DbColumn[], rows: readonly DbValue[][]): string {
+export function toTsv(columns: readonly DbColumn[], rows: readonly (readonly DbValue[])[]): string {
   const lines = [columns.map((c) => tsvField(c.name)), ...rows.map((r) => r.map((v) => tsvField(cellText(v))))];
   return lines.map((cells) => cells.join("\t")).join("\n");
 }

@@ -100,6 +100,43 @@
           "no_verify": "TLS ungeprüft",
           "disable": "Kein TLS"
         }
+      },
+      "edit": {
+        "addRow": "Zeile hinzufügen",
+        "deleteRows": "Zeilen löschen",
+        "restoreRows": "Zeilen wiederherstellen",
+        "deleteRow": "Zeile löschen",
+        "restoreRow": "Zeile wiederherstellen",
+        "selectRows": "Wähle zuerst die zu löschenden Zeilen aus",
+        "changes_one": "{{n}} Änderung",
+        "changes_other": "{{n}} Änderungen",
+        "noChanges": "Keine Änderungen vorgemerkt",
+        "undo": "Rückgängig",
+        "undoTip": "Letzte Änderung rückgängig machen ({{keys}})",
+        "discard": "Verwerfen",
+        "review": "Prüfen",
+        "reviewTitle_one": "{{n}} Änderung prüfen",
+        "reviewTitle_other": "{{n}} Änderungen prüfen",
+        "reviewLoading": "SQL wird erstellt…",
+        "apply": "Anwenden",
+        "applying": "Wird angewendet…",
+        "productionTitle": "Änderungen in Produktion anwenden?",
+        "productionMessage_one": "{{n}} Änderung wird in {{name}} ({{environment}}) geschrieben.",
+        "productionMessage_other": "{{n}} Änderungen werden in {{name}} ({{environment}}) geschrieben.",
+        "blocked": {
+          "readOnly": "Bearbeiten ist aus: Diese Verbindung ist schreibgeschützt",
+          "noTable": "Zum Bearbeiten braucht es ein Ergebnis aus einer einzigen Tabelle, etwa SELECT … FROM eine_tabelle",
+          "noKey": "Zum Bearbeiten muss der Primärschlüssel der Tabelle im Ergebnis enthalten sein"
+        },
+        "deletedRow": "Stelle diese Zeile wieder her, um sie zu bearbeiten",
+        "readOnlyColumn": "Diese Spalte kann hier nicht bearbeitet werden",
+        "nullTip": "Auf NULL setzen",
+        "notNullable": "Diese Spalte akzeptiert kein NULL",
+        "default": "DEFAULT",
+        "cellLabel": "Zellenwert",
+        "row": "Zeile",
+        "newRow": "Neue Zeile",
+        "done": "Fertig"
       }
     },
     "mobile": {

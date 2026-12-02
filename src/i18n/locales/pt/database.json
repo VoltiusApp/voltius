@@ -104,6 +104,46 @@
           "no_verify": "TLS não verificado",
           "disable": "Sem TLS"
         }
+      },
+      "edit": {
+        "addRow": "Adicionar linha",
+        "deleteRows": "Excluir linhas",
+        "restoreRows": "Restaurar linhas",
+        "deleteRow": "Excluir linha",
+        "restoreRow": "Restaurar linha",
+        "selectRows": "Selecione primeiro as linhas a excluir",
+        "changes_one": "{{n}} alteração",
+        "changes_many": "{{n}} alterações",
+        "changes_other": "{{n}} alterações",
+        "noChanges": "Nenhuma alteração pendente",
+        "undo": "Desfazer",
+        "undoTip": "Desfazer a última alteração ({{keys}})",
+        "discard": "Descartar",
+        "review": "Revisar",
+        "reviewTitle_one": "Revisar {{n}} alteração",
+        "reviewTitle_many": "Revisar {{n}} alterações",
+        "reviewTitle_other": "Revisar {{n}} alterações",
+        "reviewLoading": "Gerando o SQL…",
+        "apply": "Aplicar",
+        "applying": "Aplicando…",
+        "productionTitle": "Aplicar as alterações em produção?",
+        "productionMessage_one": "{{n}} alteração será gravada em {{name}} ({{environment}}).",
+        "productionMessage_many": "{{n}} alterações serão gravadas em {{name}} ({{environment}}).",
+        "productionMessage_other": "{{n}} alterações serão gravadas em {{name}} ({{environment}}).",
+        "blocked": {
+          "readOnly": "A edição está desativada: esta conexão é somente leitura",
+          "noTable": "A edição requer um resultado de uma única tabela, como SELECT … FROM uma_tabela",
+          "noKey": "A edição requer a chave primária da tabela no resultado"
+        },
+        "deletedRow": "Restaure esta linha para editá-la",
+        "readOnlyColumn": "Esta coluna não pode ser editada aqui",
+        "nullTip": "Definir como NULL",
+        "notNullable": "Esta coluna não aceita NULL",
+        "default": "DEFAULT",
+        "cellLabel": "Valor da célula",
+        "row": "Linha",
+        "newRow": "Nova linha",
+        "done": "Concluído"
       }
     },
     "mobile": {

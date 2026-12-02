@@ -100,6 +100,43 @@
           "no_verify": "TLS doğrulanmadı",
           "disable": "TLS yok"
         }
+      },
+      "edit": {
+        "addRow": "Satır ekle",
+        "deleteRows": "Satırları sil",
+        "restoreRows": "Satırları geri yükle",
+        "deleteRow": "Satırı sil",
+        "restoreRow": "Satırı geri yükle",
+        "selectRows": "Önce silinecek satırları seçin",
+        "changes_one": "{{n}} değişiklik",
+        "changes_other": "{{n}} değişiklik",
+        "noChanges": "Hazırlanmış değişiklik yok",
+        "undo": "Geri al",
+        "undoTip": "Son değişikliği geri al ({{keys}})",
+        "discard": "Vazgeç",
+        "review": "İncele",
+        "reviewTitle_one": "{{n}} değişikliği incele",
+        "reviewTitle_other": "{{n}} değişikliği incele",
+        "reviewLoading": "SQL oluşturuluyor…",
+        "apply": "Uygula",
+        "applying": "Uygulanıyor…",
+        "productionTitle": "Değişiklikler üretime uygulansın mı?",
+        "productionMessage_one": "{{n}} değişiklik {{name}} ({{environment}}) veritabanına yazılacak.",
+        "productionMessage_other": "{{n}} değişiklik {{name}} ({{environment}}) veritabanına yazılacak.",
+        "blocked": {
+          "readOnly": "Düzenleme kapalı: bu bağlantı salt okunur",
+          "noTable": "Düzenleme için tek bir tablodan gelen bir sonuç gerekir, örneğin SELECT … FROM tek_tablo",
+          "noKey": "Düzenleme için tablonun birincil anahtarı sonuçta yer almalıdır"
+        },
+        "deletedRow": "Düzenlemek için bu satırı geri yükleyin",
+        "readOnlyColumn": "Bu sütun burada düzenlenemez",
+        "nullTip": "NULL olarak ayarla",
+        "notNullable": "Bu sütun NULL kabul etmez",
+        "default": "DEFAULT",
+        "cellLabel": "Hücre değeri",
+        "row": "Satır",
+        "newRow": "Yeni satır",
+        "done": "Bitti"
       }
     },
     "mobile": {

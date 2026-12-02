@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
@@ -13,13 +13,16 @@ import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { CARD_PANE } from "@/components/shared/paneFrame";
+import { SlideOver, SlideOverHeader } from "@/components/shared/slideOver";
 import { toTsv } from "@/lib/database/results";
+import type { RowKey } from "@/lib/database/editing";
 import { writeClipboard } from "@/utils/clipboard";
 import { primaryModifierLabel } from "@/utils/primaryModifier";
 import { SchemaExplorer } from "./SchemaExplorer";
 import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
-import { ResultsGrid } from "./shared/ResultsGrid";
+import { ResultsGrid, type GridEditor } from "./shared/ResultsGrid";
+import { ChangesPreview, useResultEditing, type ResultEditing } from "./shared/useResultEditing";
 import { ResultsSummary } from "./shared/ResultsSummary";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
@@ -111,7 +114,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
             defaultValue={DATABASE_LAYOUT_DEFAULT.editorRatio}
             onResize={(editorRatio) => setLayout({ editorRatio })}
           />
-          <ResultsPane sessionId={sessionId} session={session} />
+          <ResultsPane sessionId={sessionId} session={session} connection={connection} />
         </div>
       </div>
       <DatabaseStatusStrip connection={connection} status={status} running={isRunning(session)} visible={statusBarVisible} />
@@ -180,7 +183,68 @@ function RunHint() {
   );
 }
 
-function ResultsPane({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
+type EditButtonProps = Omit<ComponentProps<typeof ToolbarButton>, "onClick"> & { block: string | null; onClick: () => void };
+
+function EditButton({ block, onClick, title, ...rest }: EditButtonProps) {
+  return (
+    <ToolbarButton
+      iconSize={14}
+      className="h-7! px-2.5! text-xs!"
+      aria-disabled={!!block || undefined}
+      title={block ?? title}
+      onClick={() => { if (!block) onClick(); }}
+      {...rest}
+    />
+  );
+}
+
+function EditControls({ editing, selection, applying, onReview }: {
+  editing: ResultEditing; selection: ReadonlySet<RowKey>; applying: boolean; onReview: () => void;
+}) {
+  const { t } = useTranslation();
+  const { blocked, count, canUndo, dispatch, rows } = editing;
+  const keys = [...selection];
+  const restore = keys.length > 0 && keys.every((k) => rows.find((r) => r.key === k)?.state === "deleted");
+  const nothing = count === 0 ? t("database.workspace.edit.noChanges") : null;
+  return (
+    <div className="flex items-center gap-1.5">
+      <EditButton icon="lucide:plus" label={t("database.workspace.edit.addRow")} block={blocked} onClick={() => dispatch({ type: "add" })} />
+      <EditButton
+        icon={restore ? "lucide:archive-restore" : "lucide:trash-2"}
+        label={t(restore ? "database.workspace.edit.restoreRows" : "database.workspace.edit.deleteRows")}
+        block={blocked ?? (keys.length ? null : t("database.workspace.edit.selectRows"))}
+        onClick={() => dispatch({ type: "toggleDelete", rows: keys })}
+      />
+      {(count > 0 || canUndo) && (
+        <>
+          <span className="w-px h-4 mx-1 bg-(--t-border)" aria-hidden />
+          <span className="text-xs font-semibold tabular-nums whitespace-nowrap text-(--t-status-warning)" role="status">
+            {editing.countLabel}
+          </span>
+          <EditButton
+            compact
+            icon="lucide:undo-2"
+            label={t("database.workspace.edit.undo")}
+            title={t("database.workspace.edit.undoTip", { keys: `${primaryModifierLabel("z")}+Z` })}
+            block={canUndo ? null : nothing}
+            onClick={() => dispatch({ type: "undo" })}
+          />
+          <EditButton icon="lucide:x" label={t("database.workspace.edit.discard")} block={nothing} onClick={() => dispatch({ type: "discard" })} />
+          <EditButton icon="lucide:file-code" label={t("database.workspace.edit.review")} block={nothing} onClick={onReview} />
+          <EditButton
+            variant="accent"
+            icon="lucide:check"
+            label={t(applying ? "database.workspace.edit.applying" : "database.workspace.edit.apply")}
+            block={nothing ?? (applying ? t("database.workspace.edit.applying") : null)}
+            onClick={editing.apply}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function ResultsPane({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -190,6 +254,11 @@ function ResultsPane({ sessionId, session }: { sessionId: string; session: DbSes
   const exportChoices = useResultsExportChoices(sessionId);
   const { result, resultsFilter } = session;
   const { indices, kinds } = useResultsView(result, resultsFilter);
+  const editing = useResultEditing(sessionId, session, connection, indices);
+  const [selection, setSelection] = useState<ReadonlySet<RowKey>>(new Set());
+  const [reviewing, setReviewing] = useState(false);
+  const columns = result?.columns;
+  useEffect(() => setSelection(new Set()), [columns]);
 
   const focusSearch = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!matchShortcut("filter", e.nativeEvent)) return;
@@ -199,26 +268,35 @@ function ResultsPane({ sessionId, session }: { sessionId: string; session: DbSes
   };
   const copy = () => {
     if (!result?.columns) return;
-    void writeClipboard(toTsv(result.columns, indices.map((i) => result.rows[i]))).then(() => flash());
+    void writeClipboard(toTsv(result.columns, editing.rows.map((r) => r.cells))).then(() => flash());
   };
+  const editor: GridEditor = {
+    ...editing.cells,
+    selected: selection,
+    onSelect: setSelection,
+    onSet: (row, col, value) => editing.setCells(row, { [col]: value }),
+    onUndo: () => editing.dispatch({ type: "undo" }),
+  };
+  const review = reviewing && editing.count > 0 && editing.plan;
 
   return (
-    <div className={`flex flex-col flex-1 min-h-0 ${CARD_PANE}`} onKeyDown={focusSearch}>
+    <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`} onKeyDown={focusSearch}>
       {result && (
         <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
           <ResultsSummary result={result} shown={indices.length} />
           {result.columns && (
             <>
               <div className="ml-auto">
-                <FilterInput
-                  value={resultsFilter}
-                  onChange={(v) => setResultsFilter(sessionId, v)}
-                  placeholder={t("database.workspace.results.search")}
-                  width={240}
-                  hint={filterHint}
-                  inputRef={searchRef}
-                />
+                <EditControls editing={editing} selection={selection} applying={session.applying} onReview={() => setReviewing(true)} />
               </div>
+              <FilterInput
+                value={resultsFilter}
+                onChange={(v) => setResultsFilter(sessionId, v)}
+                placeholder={t("database.workspace.results.search")}
+                width={200}
+                hint={filterHint}
+                inputRef={searchRef}
+              />
               <ToolbarButton
                 icon={copied ? "lucide:check" : "lucide:copy"}
                 iconSize={14}
@@ -252,8 +330,34 @@ function ResultsPane({ sessionId, session }: { sessionId: string; session: DbSes
         sessionId={sessionId}
         session={session}
         bannerClassName="mx-3 mt-3"
-        renderRows={(columns, rows) => <ResultsGrid columns={columns} rows={rows} indices={indices} kinds={kinds} query={resultsFilter} />}
+        renderRows={(columns, rows) => (
+          <ResultsGrid columns={columns} measured={rows} rows={editing.rows} kinds={kinds} query={resultsFilter} editor={editor} />
+        )}
       />
+      <SlideOver open={!!review} className="z-20 flex flex-col bg-(--t-bg-card)">
+        {review && (
+          <>
+            <SlideOverHeader
+              icon="lucide:file-code"
+              title={editing.reviewTitle}
+              onBack={() => setReviewing(false)}
+              actions={(
+                <ToolbarButton
+                  variant="accent"
+                  icon="lucide:check"
+                  iconSize={14}
+                  className="h-7! px-2.5! text-xs!"
+                  label={t("database.workspace.edit.apply")}
+                  disabled={session.applying}
+                  onClick={() => { setReviewing(false); editing.apply(); }}
+                />
+              )}
+            />
+            <ChangesPreview sessionId={sessionId} session={session} plan={review} bannerClassName="mx-3 mt-3" />
+          </>
+        )}
+      </SlideOver>
+      {editing.confirm}
     </div>
   );
 }

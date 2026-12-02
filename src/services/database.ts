@@ -89,6 +89,31 @@ export function dbSplit(engine: DatabaseEngine, sql: string): Promise<[number, n
   return invoke("db_split", { engine, sql });
 }
 
+export interface DbEditSource { schema: string | null; table: string }
+export interface DbEditTarget { schema: string; table: string; primaryKey: string[] }
+/** Column name to its value as text, `null` for NULL. */
+export type DbRowValues = Record<string, string | null>;
+export interface DbRowChange {
+  kind: "insert" | "update" | "delete";
+  key: DbRowValues;
+  values: DbRowValues;
+  original: DbRowValues;
+}
+
+/** The single table a plain `SELECT` reads, or null when its rows can't be edited. */
+export function dbEditSource(engine: DatabaseEngine, sql: string): Promise<DbEditSource | null> {
+  return invoke("db_edit_source", { engine, sql });
+}
+
+/** Runs every change in one transaction; resolves to the number applied. */
+export function dbApplyChanges(sessionId: string, target: DbEditTarget, changes: DbRowChange[]): Promise<number> {
+  return invoke("db_apply_changes", { sessionId, target, changes });
+}
+
+export function dbPreviewChanges(sessionId: string, target: DbEditTarget, changes: DbRowChange[]): Promise<string[]> {
+  return invoke("db_preview_changes", { sessionId, target, changes });
+}
+
 export function dbCancel(sessionId: string): Promise<void> {
   return invoke("db_cancel", { sessionId });
 }

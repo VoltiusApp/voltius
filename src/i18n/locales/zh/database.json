@@ -96,6 +96,40 @@
           "no_verify": "TLS 未验证",
           "disable": "无 TLS"
         }
+      },
+      "edit": {
+        "addRow": "添加行",
+        "deleteRows": "删除行",
+        "restoreRows": "恢复行",
+        "deleteRow": "删除行",
+        "restoreRow": "恢复行",
+        "selectRows": "请先选择要删除的行",
+        "changes_other": "{{n}} 项更改",
+        "noChanges": "没有待应用的更改",
+        "undo": "撤销",
+        "undoTip": "撤销上一次更改（{{keys}}）",
+        "discard": "放弃",
+        "review": "检查",
+        "reviewTitle_other": "检查 {{n}} 项更改",
+        "reviewLoading": "正在生成 SQL…",
+        "apply": "应用",
+        "applying": "正在应用…",
+        "productionTitle": "要将更改应用到生产环境吗？",
+        "productionMessage_other": "{{n}} 项更改将写入 {{name}}（{{environment}}）。",
+        "blocked": {
+          "readOnly": "无法编辑：此连接为只读",
+          "noTable": "编辑需要来自单个表的结果，例如 SELECT … FROM 某个表",
+          "noKey": "编辑需要结果中包含该表的主键"
+        },
+        "deletedRow": "恢复此行后才能编辑",
+        "readOnlyColumn": "此列无法在此编辑",
+        "nullTip": "设为 NULL",
+        "notNullable": "此列不接受 NULL",
+        "default": "DEFAULT",
+        "cellLabel": "单元格值",
+        "row": "行",
+        "newRow": "新行",
+        "done": "完成"
       }
     },
     "mobile": {

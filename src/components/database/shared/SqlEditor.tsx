@@ -18,6 +18,8 @@ const DIALECTS: Record<DatabaseEngine, SQLDialect> = {
   sqlite: SQLite,
 };
 
+const sizeTheme = (fontSize?: string) => (fontSize ? [EditorView.theme({ "&": { fontSize } })] : []);
+
 export function runEditorSelection(sessionId: string, view: EditorView | null) {
   const store = useDatabaseStore.getState();
   const range = view?.state.selection.main;
@@ -68,7 +70,7 @@ export function SqlEditor({ sessionId, viewRef, fontSize, wrap = false, classNam
   const extensions = useMemo(
     () => [
       ...themeExt, language, runKeys,
-      ...(fontSize ? [EditorView.theme({ "&": { fontSize } })] : []),
+      ...sizeTheme(fontSize),
       ...(wrap ? [EditorView.lineWrapping] : []),
     ],
     [themeExt, language, runKeys, fontSize, wrap],
@@ -86,6 +88,19 @@ export function SqlEditor({ sessionId, viewRef, fontSize, wrap = false, classNam
         theme="none"
       />
       {children}
+    </div>
+  );
+}
+
+export function SqlPreview({ engine, text, fontSize }: { engine: DatabaseEngine; text: string; fontSize?: string }) {
+  const themeExt = useCmTheme();
+  const extensions = useMemo(
+    () => [...themeExt, sql({ dialect: DIALECTS[engine], upperCaseKeywords: true }), EditorView.lineWrapping, ...sizeTheme(fontSize)],
+    [themeExt, engine, fontSize],
+  );
+  return (
+    <div className="relative flex-1 min-h-0">
+      <CodeMirror className="absolute inset-0" value={text} extensions={extensions} editable={false} readOnly height="100%" theme="none" />
     </div>
   );
 }

@@ -100,6 +100,43 @@
           "no_verify": "TLS not verified",
           "disable": "No TLS"
         }
+      },
+      "edit": {
+        "addRow": "Add row",
+        "deleteRows": "Delete rows",
+        "restoreRows": "Restore rows",
+        "deleteRow": "Delete row",
+        "restoreRow": "Restore row",
+        "selectRows": "Select the rows to delete first",
+        "changes_one": "{{n}} change",
+        "changes_other": "{{n}} changes",
+        "noChanges": "No changes staged",
+        "undo": "Undo",
+        "undoTip": "Undo the last change ({{keys}})",
+        "discard": "Discard",
+        "review": "Review",
+        "reviewTitle_one": "Review {{n}} change",
+        "reviewTitle_other": "Review {{n}} changes",
+        "reviewLoading": "Building the SQL…",
+        "apply": "Apply",
+        "applying": "Applying…",
+        "productionTitle": "Apply changes to production?",
+        "productionMessage_one": "{{n}} change will be written to {{name}} ({{environment}}).",
+        "productionMessage_other": "{{n}} changes will be written to {{name}} ({{environment}}).",
+        "blocked": {
+          "readOnly": "Editing is off: this connection is read-only",
+          "noTable": "Editing needs a result from a single table, like SELECT … FROM one table",
+          "noKey": "Editing needs the table's primary key in the result"
+        },
+        "deletedRow": "Restore this row to edit it",
+        "readOnlyColumn": "This column can't be edited here",
+        "nullTip": "Set to NULL",
+        "notNullable": "This column doesn't accept NULL",
+        "default": "DEFAULT",
+        "cellLabel": "Cell value",
+        "row": "Row",
+        "newRow": "New row",
+        "done": "Done"
       }
     },
     "mobile": {

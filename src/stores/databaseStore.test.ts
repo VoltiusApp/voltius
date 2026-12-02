@@ -10,6 +10,9 @@ const db = vi.hoisted(() => ({
   dbCancel: vi.fn(async () => {}),
   dbClose: vi.fn(async () => {}),
   dbExportTable: vi.fn(async (..._args: unknown[]) => 0),
+  dbEditSource: vi.fn(async () => null),
+  dbApplyChanges: vi.fn(async () => 0),
+  dbPreviewChanges: vi.fn(async () => []),
 }));
 vi.mock("@/services/database", () => db);
 const files = vi.hoisted(() => ({
@@ -185,6 +188,49 @@ describe("databaseStore", () => {
     const message = i18n.t("database.workspace.cancelledClosed");
     expect(state().runError?.message).toBe(message);
     expect(tabState()).toMatchObject({ status: "error", errorMessage: message });
+  });
+
+  describe("staged edits", () => {
+    const plan = {
+      target: { schema: "public", table: "t", primaryKey: ["n"] },
+      columns: [{ name: "n", type_name: "int4", nullable: false, primary_key: true }],
+      key: [0],
+    };
+    const stageInsert = () => {
+      store().stage(ID, { type: "add" });
+      store().stage(ID, { type: "set", row: "n1", cells: { 0: "5" } });
+    };
+    const insert = { kind: "insert", key: {}, values: { n: "5" }, original: {} };
+
+    it("applies them, then re-runs the query that produced the result", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1) });
+      await store().run(ID, "SELECT n FROM t");
+      expect(db.dbEditSource).toHaveBeenCalledWith("postgres", "SELECT n FROM t");
+      stageInsert();
+      expect(await store().applyChanges(ID, plan)).toBe(true);
+      expect(db.dbApplyChanges).toHaveBeenCalledWith(ID, plan.target, [insert]);
+      expect(db.dbExecute).toHaveBeenCalledTimes(2);
+      expect(state().edits.current.added).toEqual([]);
+    });
+
+    it("keeps them and shows the conflict when applying fails", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1) });
+      await store().run(ID, "SELECT n FROM t");
+      stageInsert();
+      db.dbApplyChanges.mockRejectedValueOnce(new BackendError("db-conflict", "changed", { row: "n = 1" }));
+      expect(await store().applyChanges(ID, plan)).toBe(false);
+      expect(state().runError).toBeInstanceOf(BackendError);
+      expect(state().edits.current.added).toHaveLength(1);
+      expect(db.dbExecute).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops them when a new query runs", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1) });
+      await store().run(ID, "SELECT n FROM t");
+      stageInsert();
+      await store().run(ID, "SELECT n FROM t");
+      expect(state().edits.current.added).toEqual([]);
+    });
   });
 
   it("keeps the tab connected after a plain query error", async () => {

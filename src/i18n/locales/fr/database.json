@@ -104,6 +104,46 @@
           "no_verify": "TLS non vérifié",
           "disable": "Sans TLS"
         }
+      },
+      "edit": {
+        "addRow": "Ajouter une ligne",
+        "deleteRows": "Supprimer les lignes",
+        "restoreRows": "Restaurer les lignes",
+        "deleteRow": "Supprimer la ligne",
+        "restoreRow": "Restaurer la ligne",
+        "selectRows": "Sélectionnez d'abord les lignes à supprimer",
+        "changes_one": "{{n}} modification",
+        "changes_many": "{{n}} modifications",
+        "changes_other": "{{n}} modifications",
+        "noChanges": "Aucune modification en attente",
+        "undo": "Annuler",
+        "undoTip": "Annuler la dernière modification ({{keys}})",
+        "discard": "Abandonner",
+        "review": "Vérifier",
+        "reviewTitle_one": "Vérifier {{n}} modification",
+        "reviewTitle_many": "Vérifier {{n}} modifications",
+        "reviewTitle_other": "Vérifier {{n}} modifications",
+        "reviewLoading": "Génération du SQL…",
+        "apply": "Appliquer",
+        "applying": "Application…",
+        "productionTitle": "Appliquer les modifications en production ?",
+        "productionMessage_one": "{{n}} modification sera écrite dans {{name}} ({{environment}}).",
+        "productionMessage_many": "{{n}} modifications seront écrites dans {{name}} ({{environment}}).",
+        "productionMessage_other": "{{n}} modifications seront écrites dans {{name}} ({{environment}}).",
+        "blocked": {
+          "readOnly": "Modification impossible : cette connexion est en lecture seule",
+          "noTable": "La modification nécessite un résultat issu d'une seule table, comme SELECT … FROM une_table",
+          "noKey": "La modification nécessite la clé primaire de la table dans le résultat"
+        },
+        "deletedRow": "Restaurez cette ligne pour la modifier",
+        "readOnlyColumn": "Cette colonne ne peut pas être modifiée ici",
+        "nullTip": "Mettre à NULL",
+        "notNullable": "Cette colonne n'accepte pas NULL",
+        "default": "DEFAULT",
+        "cellLabel": "Valeur de la cellule",
+        "row": "Ligne",
+        "newRow": "Nouvelle ligne",
+        "done": "Terminé"
       }
     },
     "mobile": {

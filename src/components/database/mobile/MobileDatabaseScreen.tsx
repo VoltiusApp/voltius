@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { Connection } from "@/types";
-import type { DbColumn, DbTableNode, DbValue } from "@/services/database";
+import type { DbColumn, DbTableNode } from "@/services/database";
 import { ROW_LIMITS, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
@@ -13,6 +13,7 @@ import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { defaultSchemaOf } from "@/lib/database/sql";
 import { CARD_TITLE_COLUMNS, cardTitle } from "@/lib/database/results";
 import type { ColumnKind } from "@/lib/database/values";
+import { valueText, type GridRow, type RowKey } from "@/lib/database/editing";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber } from "@/utils/localeFormat";
@@ -21,6 +22,7 @@ import { AvatarTile } from "@/components/shared/AvatarTile";
 import { EnvironmentPill } from "@/components/shared/HostPill";
 import { Pills } from "@/components/shared/Pills";
 import { CARD_PANE } from "@/components/shared/paneFrame";
+import { formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
@@ -31,13 +33,14 @@ import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
 import { SqlEditor, runEditorSelection } from "../shared/SqlEditor";
 import { ResultsGrid } from "../shared/ResultsGrid";
-import { Highlight, ResultCell } from "../shared/ResultCell";
+import { EDITED_CELL_STYLE, Highlight, NullToggle, StagedCell, cellBlock, stateColor } from "../shared/ResultCell";
 import { ResultsSummary } from "../shared/ResultsSummary";
 import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
 import { SchemaLoadState } from "../shared/SchemaLoadState";
 import { tableGroups, tableIcon } from "../shared/SchemaTreeRow";
 import { useResultsView } from "../shared/useResultsView";
 import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices, type ExportChoice } from "../shared/ExportControls";
+import { ChangesPreview, HintPill, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
 
 type View = "tables" | "query" | "results";
 
@@ -95,7 +98,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
             </div>
             {view === "tables" && <TablesView sessionId={sessionId} session={session} connected={connected} onOpened={() => setView("results")} />}
             {view === "query" && <QueryView sessionId={sessionId} session={session} viewRef={viewRef} connected={connected} />}
-            {view === "results" && <ResultsView sessionId={sessionId} session={session} />}
+            {view === "results" && <ResultsView sessionId={sessionId} session={session} connection={connection} />}
           </>
         )}
       </div>
@@ -318,7 +321,7 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
   );
 }
 
-function ResultsView({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
+function ResultsView({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
   const layout = useUIStore((s) => s.mobileDbResultsLayout);
@@ -327,10 +330,18 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
   const [exporting, setExporting] = useState(false);
   const { result, resultsFilter } = session;
   const { indices, kinds } = useResultsView(result, resultsFilter);
+  const editing = useResultEditing(sessionId, session, connection, indices);
+  const [opened, setOpened] = useState<RowKey | null>(null);
+  const [hint, showHint] = useTransientHint();
   const columns = result?.columns;
+  const openRow = editing.rows.find((r) => r.key === opened);
+  const addRow = () => {
+    if (editing.blocked) showHint(editing.blocked);
+    else setOpened(editing.addRow());
+  };
 
   return (
-    <>
+    <div className="relative flex flex-col flex-1 min-h-0">
       {columns && (
         <MobileFilterBar
           attr="mobile-db-results-search"
@@ -345,6 +356,16 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
           <ResultsSummary result={result} shown={indices.length} className="text-sm text-(--t-text-secondary) tabular-nums" />
           {columns && (
             <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                data-mobile-db-add-row
+                aria-label={t("database.workspace.edit.addRow")}
+                aria-disabled={!!editing.blocked || undefined}
+                className="w-12 h-12 -my-2 flex items-center justify-center rounded-full text-(--t-text-primary) aria-disabled:opacity-50"
+                onClick={addRow}
+              >
+                <Icon icon="lucide:plus" width={22} />
+              </button>
               <Pills<DbResultsLayout>
                 value={layout}
                 onChange={setLayout}
@@ -374,10 +395,10 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
         bannerClassName="mx-4 mb-2"
         runningAction={<RunButton sessionId={sessionId} session={session} className="h-12 px-6 rounded-full text-sm" />}
         renderRows={(columns, rows) => (layout === "cards"
-          ? <ResultCards columns={columns} rows={rows} indices={indices} kinds={kinds} query={resultsFilter} />
+          ? <ResultCards columns={columns} rows={editing.rows} kinds={kinds} query={resultsFilter} onOpen={setOpened} />
           : (
             <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
-              <ResultsGrid columns={columns} rows={rows} indices={indices} kinds={kinds} query={resultsFilter} fadeEdges />
+              <ResultsGrid columns={columns} measured={rows} rows={editing.rows} kinds={kinds} query={resultsFilter} fadeEdges />
             </div>
           ))}
       />
@@ -389,17 +410,140 @@ function ResultsView({ sessionId, session }: { sessionId: string; session: DbSes
           onClose={() => setExporting(false)}
         />
       )}
-    </>
+      {(editing.count > 0 || editing.canUndo) && <StagedBar sessionId={sessionId} session={session} editing={editing} />}
+      <HintPill hint={hint} className="top-16" />
+      {openRow && columns && (
+        <RowSheet key={openRow.key} row={openRow} columns={columns} editing={editing} onClose={() => setOpened(null)} />
+      )}
+      {editing.confirm}
+    </div>
   );
 }
 
-function ResultCards({ columns, rows, indices, kinds, query }: {
-  columns: DbColumn[]; rows: DbValue[][]; indices: number[]; kinds: ColumnKind[]; query: string;
+const STAGED_BUTTON = "btn btn-secondary h-12 px-4 rounded-full text-sm";
+
+function StagedBar({ sessionId, session, editing }: { sessionId: string; session: DbSessionState; editing: ResultEditing }) {
+  const { t } = useTranslation();
+  const [reviewing, setReviewing] = useState(false);
+  const { count, canUndo, dispatch, plan } = editing;
+  const idle = count > 0 && !session.applying;
+  return (
+    <div data-mobile-db-staged className="shrink-0 flex items-center gap-2 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
+      <span className="mr-auto text-sm font-semibold tabular-nums text-(--t-status-warning)" role="status">
+        {editing.countLabel}
+      </span>
+      <button
+        type="button"
+        aria-label={t("database.workspace.edit.undo")}
+        disabled={!canUndo}
+        className="btn btn-secondary w-12 h-12 flex items-center justify-center rounded-full"
+        onClick={() => dispatch({ type: "undo" })}
+      >
+        <Icon icon="lucide:undo-2" width={20} />
+      </button>
+      <button type="button" disabled={!idle} className={STAGED_BUTTON} onClick={() => dispatch({ type: "discard" })}>
+        {t("database.workspace.edit.discard")}
+      </button>
+      <button type="button" disabled={!idle} className={STAGED_BUTTON} onClick={() => setReviewing(true)}>
+        {t("database.workspace.edit.review")}
+      </button>
+      <button type="button" data-mobile-db-apply disabled={!idle} className="btn btn-primary h-12 px-5 rounded-full text-sm font-medium" onClick={editing.apply}>
+        {t(session.applying ? "database.workspace.edit.applying" : "database.workspace.edit.apply")}
+      </button>
+      {reviewing && plan && count > 0 && (
+        <BottomSheet title={editing.reviewTitle} onClose={() => setReviewing(false)}>
+          <div className="flex flex-col h-[60vh]">
+            <ChangesPreview sessionId={sessionId} session={session} plan={plan} fontSize="16px" bannerClassName="mx-2 my-2" />
+          </div>
+        </BottomSheet>
+      )}
+    </div>
+  );
+}
+
+function RowSheet({ row, columns, editing, onClose }: { row: GridRow; columns: DbColumn[]; editing: ResultEditing; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<Record<number, string | null>>({});
+  const { blocked, cells } = editing;
+  const deleted = row.state === "deleted";
+  const shown = (i: number): string | null | undefined => (i in draft ? draft[i] : row.unset.has(i) ? undefined : valueText(row.cells[i]));
+  const done = () => {
+    if (Object.keys(draft).length) editing.setCells(row, draft);
+    onClose();
+  };
+  const toggleDelete = () => {
+    editing.dispatch({ type: "toggleDelete", rows: [row.key] });
+    onClose();
+  };
+
+  return (
+    <BottomSheet
+      title={t(row.state === "added" ? "database.workspace.edit.newRow" : "database.workspace.edit.row")}
+      onClose={done}
+      footer={(
+        <div className="flex gap-3 px-4 py-3">
+          <button
+            type="button"
+            data-mobile-db-delete-row
+            aria-disabled={!!blocked || undefined}
+            className={`btn ${deleted ? "btn-secondary" : "btn-danger"} flex-1 h-12 rounded-full text-sm font-medium flex items-center justify-center gap-2 aria-disabled:opacity-50`}
+            onClick={() => (blocked ? undefined : toggleDelete())}
+          >
+            <Icon icon={deleted ? "lucide:archive-restore" : "lucide:trash-2"} width={18} />
+            {t(deleted ? "database.workspace.edit.restoreRow" : "database.workspace.edit.deleteRow")}
+          </button>
+          <button type="button" className="btn btn-primary flex-1 h-12 rounded-full text-sm font-medium" onClick={done}>
+            {t("database.workspace.edit.done")}
+          </button>
+        </div>
+      )}
+    >
+      {blocked && <p className="px-2 pt-1 pb-2 text-sm text-(--t-text-dim)">{blocked}</p>}
+      <div className="flex flex-col gap-4 px-2 py-2">
+        {columns.map((c, i) => {
+          const reason = cellBlock(cells, row, i, t);
+          const value = shown(i);
+          const edited = i in draft ? draft[i] !== valueText(row.cells[i]) : row.state !== "added" && row.edited.has(i);
+          return (
+            <div key={i} className="flex flex-col gap-1.5">
+              <label htmlFor={`db-field-${i}`} className="flex items-baseline gap-2 min-w-0 text-sm text-(--t-text-dim)">
+                <span className="truncate">{c.name}</span>
+                <span className="font-mono text-xs opacity-75 truncate">{c.type_name}</span>
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id={`db-field-${i}`}
+                  className={`${formInputClass} h-12 disabled:opacity-60`}
+                  style={{ ...formInputStyle, fontSize: 16, ...(edited ? EDITED_CELL_STYLE : {}) }}
+                  value={value ?? ""}
+                  placeholder={value === null ? t("database.workspace.results.null") : value === undefined ? t("database.workspace.edit.default") : undefined}
+                  disabled={!!reason}
+                  onChange={(e) => setDraft({ ...draft, [i]: e.target.value })}
+                  {...formIdentifierProps}
+                />
+                <NullToggle
+                  pressed={value === null}
+                  nullable={!reason && cells.nullable[i]}
+                  onToggle={() => setDraft({ ...draft, [i]: value === null ? "" : null })}
+                  className="h-12 px-3 text-xs"
+                />
+              </div>
+              {reason && !blocked && <p className="text-xs text-(--t-text-dim)">{reason}</p>}
+            </div>
+          );
+        })}
+      </div>
+    </BottomSheet>
+  );
+}
+
+function ResultCards({ columns, rows, kinds, query, onOpen }: {
+  columns: DbColumn[]; rows: GridRow[]; kinds: ColumnKind[]; query: string; onOpen: (key: RowKey) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyLines = Math.max(0, columns.length - CARD_TITLE_COLUMNS);
   const virtualizer = useVirtualizer({
-    count: indices.length,
+    count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 64 + bodyLines * 28 + CARD_GAP_PX,
     overscan: 4,
@@ -416,7 +560,7 @@ function ResultCards({ columns, rows, indices, kinds, query }: {
             className="absolute left-0 w-full"
             style={{ top: 0, transform: `translateY(${item.start}px)`, paddingBottom: CARD_GAP_PX }}
           >
-            <ResultCard columns={columns} row={rows[indices[item.index]]} kinds={kinds} query={query} />
+            <ResultCard columns={columns} row={rows[item.index]} kinds={kinds} query={query} onOpen={onOpen} />
           </div>
         ))}
       </div>
@@ -424,12 +568,25 @@ function ResultCards({ columns, rows, indices, kinds, query }: {
   );
 }
 
-function ResultCard({ columns, row, kinds, query }: { columns: DbColumn[]; row: DbValue[]; kinds: ColumnKind[]; query: string }) {
+function ResultCard({ columns, row, kinds, query, onOpen }: {
+  columns: DbColumn[]; row: GridRow; kinds: ColumnKind[]; query: string; onOpen: (key: RowKey) => void;
+}) {
   const { t } = useTranslation();
+  const color = stateColor(row.state);
+  const tint = color && `color-mix(in srgb, ${color} 8%, transparent)`;
   return (
-    <div className="p-4 rounded-[var(--r-md)] bg-(--t-bg-card)" style={{ boxShadow: "var(--t-ring)" }}>
+    <button
+      type="button"
+      data-mobile-db-card={row.state}
+      className={`w-full text-left p-4 rounded-[var(--r-md)] ${row.state === "deleted" ? "line-through" : ""}`}
+      style={{
+        background: tint ? `linear-gradient(${tint}, ${tint}), var(--t-bg-card)` : "var(--t-bg-card)",
+        boxShadow: color ? `var(--t-ring), inset 3px 0 0 ${color}` : "var(--t-ring)",
+      }}
+      onClick={() => onOpen(row.key)}
+    >
       <p className="text-base font-semibold truncate text-(--t-text-bright)">
-        <Highlight text={cardTitle(row, t("database.workspace.results.null"))} query={query} />
+        <Highlight text={cardTitle(row.cells, t("database.workspace.results.null"))} query={query} />
       </p>
       {columns.length > CARD_TITLE_COLUMNS && (
         <dl className="mt-2 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1">
@@ -438,12 +595,14 @@ function ResultCard({ columns, row, kinds, query }: { columns: DbColumn[]; row: 
             return (
               <Fragment key={i}>
                 <dt className="text-sm truncate max-w-[40vw] text-(--t-text-dim)">{c.name}</dt>
-                <dd className="min-w-0 flex"><ResultCell value={row[i]} kind={kinds[i]} query={query} alignNumbers={false} /></dd>
+                <dd className="min-w-0 flex">
+                  <StagedCell row={row} col={i} value={row.cells[i]} kind={kinds[i]} query={query} selected={false} alignNumbers={false} className="flex-1" />
+                </dd>
               </Fragment>
             );
           })}
         </dl>
       )}
-    </div>
+    </button>
   );
 }

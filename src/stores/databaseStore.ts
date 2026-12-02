@@ -1,14 +1,15 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import {
-  dbCancel, dbClose, dbExecute, dbExportTable, dbSchema, dbSplit,
-  type DbColumn, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbTableExportFormat, type DbValue,
+  dbApplyChanges, dbCancel, dbClose, dbEditSource, dbExecute, dbExportTable, dbPreviewChanges, dbSchema, dbSplit,
+  type DbColumn, type DbEditSource, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbTableExportFormat, type DbValue,
 } from "@/services/database";
 import { qualifiesTable, statementAt, tableSelectSql, type TableRef } from "@/lib/database/sql";
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { editInEditor } from "@/lib/database/sqlEditors";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
+import { NO_EDITS, reduceEdits, toChanges, type EditAction, type EditPlan, type StagedEdits } from "@/lib/database/editing";
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { useSessionStore } from "@/stores/sessionStore";
 import i18n from "@/i18n";
@@ -43,6 +44,11 @@ export interface DbSessionState {
   tableExport: DbTableExport | null;
   /** Drafted text waiting for the editor to mount; it lands there as one undo step. */
   pendingDraft: string | null;
+  /** The statement that produced `result`, re-run after its edits are applied. */
+  resultSql: string | null;
+  editSource: DbEditSource | null;
+  edits: StagedEdits;
+  applying: boolean;
 }
 
 export type RunOwner = "user" | "agent";
@@ -73,6 +79,10 @@ interface DatabaseStore {
   exportResults: (sessionId: string, format: ResultExportFormat) => Promise<void>;
   exportTable: (sessionId: string, ref: TableRef, format: DbTableExportFormat) => Promise<void>;
   cancelExport: (sessionId: string) => Promise<void>;
+  stage: (sessionId: string, action: EditAction) => void;
+  previewChanges: (sessionId: string, plan: EditPlan) => Promise<string[]>;
+  /** Resolves true once applied and the result re-run; a failure lands in `runError`, edits kept. */
+  applyChanges: (sessionId: string, plan: EditPlan) => Promise<boolean>;
 }
 
 const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
@@ -112,6 +122,10 @@ const freshSession = (engine: DatabaseEngine): DbSessionState => ({
   resultTable: null,
   tableExport: null,
   pendingDraft: null,
+  resultSql: null,
+  editSource: null,
+  edits: NO_EDITS,
+  applying: false,
 });
 
 const runs = new Map<string, symbol>();
@@ -150,8 +164,8 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     return current;
   };
 
-  const showResult = (sessionId: string) => (next: DbResult) => {
-    if (next.columns || !session(sessionId)?.result?.columns) patch(sessionId, { result: next });
+  const showResult = (sessionId: string, sql: string) => (next: DbResult) => {
+    if (next.columns || !session(sessionId)?.result?.columns) patch(sessionId, { result: next, resultSql: next.columns ? sql : null });
   };
 
   const tracked = async <T>(sessionId: string, owner: RunOwner, change: Partial<DbSessionState>, body: (live: () => boolean) => Promise<T>) => {
@@ -172,11 +186,19 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
   const runStatements = async (sessionId: string, statements: string[]) => {
     const start = runnable(sessionId);
     if (!start || statements.length === 0) return;
-    const fresh = { runError: null, result: null, resultsFilter: "", resultTable: null };
+    const fresh = {
+      runError: null, result: null, resultsFilter: "", resultTable: null,
+      resultSql: null, editSource: null, edits: NO_EDITS,
+    };
     await tracked(sessionId, "user", fresh, async (live) => {
       for (const sql of statements) {
         if (!live()) break;
-        await execute(sessionId, sql, start.rowLimit, false, showResult(sessionId));
+        await execute(sessionId, sql, start.rowLimit, false, showResult(sessionId, sql));
+      }
+      const done = session(sessionId);
+      if (done?.result?.columns && done.resultSql && live()) {
+        const editSource = await dbEditSource(done.engine, done.resultSql).catch(() => null);
+        if (live()) patch(sessionId, { editSource });
       }
     }).catch((runError: Error) => patch(sessionId, { runError }));
   };
@@ -319,6 +341,33 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     },
 
     cancelExport: stopping(tableExports),
+
+    stage: (sessionId, action) => {
+      const s = session(sessionId);
+      if (s) patch(sessionId, { edits: reduceEdits(s.edits, action) });
+    },
+
+    previewChanges: async (sessionId, plan) => {
+      const s = session(sessionId);
+      if (!s?.result) return [];
+      return dbPreviewChanges(sessionId, plan.target, toChanges(plan, s.result.rows, s.edits.current));
+    },
+
+    applyChanges: async (sessionId, plan) => {
+      const s = runnable(sessionId);
+      const changes = s?.result ? toChanges(plan, s.result.rows, s.edits.current) : [];
+      if (!s || s.applying || changes.length === 0) return false;
+      patch(sessionId, { applying: true, runError: null });
+      try {
+        await dbApplyChanges(sessionId, plan.target, changes);
+      } catch (e) {
+        patch(sessionId, { applying: false, runError: failed(sessionId, e) });
+        return false;
+      }
+      patch(sessionId, { applying: false, edits: NO_EDITS });
+      if (s.resultSql) await get().run(sessionId, s.resultSql);
+      return true;
+    },
   };
 });
 
