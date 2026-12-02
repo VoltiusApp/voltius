@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { routeLabel } from "@/services/myDevices";
-import { DEVICE_TILE_BASE, deviceIcon, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { DEVICE_TILE_BASE, connectionIconKey, deviceIcon, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import type { HostChoice } from "./SFTPTypes";
 
 const AVATAR = "var(--t-bg-card-avatar)";
@@ -19,7 +19,7 @@ export function hostPresentation(h: HostChoice, t: TFunction): { icon: string; n
     return { icon: deviceIcon(d.platform), name: d.name, subtitle: d.route ? routeLabel(t, d.route) : undefined, base: DEVICE_TILE_BASE };
   }
   const c = h.connection;
-  const brand = c.icon || c.distro;
+  const brand = connectionIconKey(c);
   return {
     icon: (brand ? getConnectionIcon(brand) : null) ?? "lucide:server",
     name: c.name?.trim() || `${c.username}@${c.host}`,

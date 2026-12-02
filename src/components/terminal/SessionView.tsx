@@ -12,10 +12,11 @@ import { useMultiplayerHostBroadcast } from "@/hooks/useMultiplayerHostBroadcast
 import ConnectionOverlay, { getSshSteps, getSerialSteps } from "@/components/terminal/connection-overlay";
 import { useConnection } from "@/hooks/useAllConnections";
 import { NO_CONNECTION, useCredentialPlan } from "@/hooks/useCredentialPlan";
-import { getConnectionIcon } from "@/utils/icons";
+import { connectionIconKey, getConnectionIcon } from "@/utils/icons";
 import type { ConnectRetryOverride, TerminalSession } from "@/types";
 import { EphemeralSerialConfigOverlay } from "@/components/connections/EphemeralSerialConfigOverlay";
 import { knocksOnConnect } from "@/services/portKnock";
+import { databaseSubtitle } from "@/utils/connectionType";
 import { needsConnectionOverlay, sshOverlaySubtitle } from "./sessionOverlay";
 import { proxyCommandPromptOf } from "@/services/proxyCommandTrust";
 import { closeSessionTabs } from "@/services/closeSession";
@@ -100,9 +101,10 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
   const { t } = useTranslation();
   const connection = useConnection(session.connectionId);
   const serial = session.type === "serial";
+  const database = session.type === "database";
   const knocks = !!connection && knocksOnConnect(connection);
   // A new array resets the step listener. Rebuild only when its labels or steps change.
-  const steps = useMemo(() => serial ? getSerialSteps() : getSshSteps(knocks), [serial, knocks, t]);
+  const steps = useMemo(() => serial ? getSerialSteps() : database ? [] : getSshSteps(knocks), [serial, database, knocks, t]);
   const { plan } = useCredentialPlan(connection ?? NO_CONNECTION);
   const connectSerialEphemeralFinalize = useSessionStore((s) => s.connectSerialEphemeralFinalize);
   const resetSerialEphemeral = useSessionStore((s) => s.resetSerialEphemeral);
@@ -156,9 +158,9 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
     );
   }
 
-  const displayIcon = connection ? (connection.icon || connection.distro) : null;
+  const displayIcon = connection ? connectionIconKey(connection) : null;
   const icon = displayIcon ? (getConnectionIcon(displayIcon) ?? "lucide:monitor") : "lucide:monitor";
-  const subtitle = connection ? sshOverlaySubtitle(connection, plan, session.skipIdentityPick) : undefined;
+  const subtitle = !connection ? undefined : database ? databaseSubtitle(connection) : sshOverlaySubtitle(connection, plan, session.skipIdentityPick);
   return (
     <ConnectionOverlay
       sessionId={session.id}
@@ -179,7 +181,7 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
       onNetbirdLogin={session.type === "ssh" ? (netbird) => void reconnectWithHostPatch(session.id, { netbird }) : undefined}
       conflictEventName={`ssh-host-key-conflict-${session.id}`}
       onDismiss={onDismiss}
-      onRetry={session.type === "ssh" ? onRetry : undefined}
+      onRetry={session.type === "ssh" || database ? onRetry : undefined}
       {...reconnectProps}
       onRetryWithPassphrase={
         session.type === "ssh" ? (passphrase, save) => void reconnectWithPassphrase(session.id, passphrase, save) : undefined

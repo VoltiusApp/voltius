@@ -425,6 +425,7 @@ export default function TitleBar() {
                 title={mcpTooltip([session.id])}
                 mcpBar={renderMcpBar(session.id, [session.id])}
                 compact={isPinned(item.key)}
+                trailing={connection?.database?.environment === "production" ? <StatusDot tone="error" size="sm" label={t("database.session.production")} /> : undefined}
                 {...sessionTabHandlers(session, item.key, isActive, [pinListExtra(t, panelShowsThisSession, () => (panelShowsThisSession ? setHostPanelPinned(false) : pinHostList(session.id)))])}
               />
               {renderTitlebarDropCue(item.key, "after")}

@@ -168,7 +168,7 @@ export function OverrideRow({ icon, label, locked, note, value, options, onChang
   );
 }
 
-export function DrillInRow({ icon, label, count, onClick, locked, disabledReason }: { icon: string; label: string; count: number; onClick: () => void; locked?: boolean; disabledReason?: string }) {
+export function DrillInRow({ icon, label, count, value, onClick, locked, disabledReason }: { icon: string; label: string; count: number; value?: string; onClick: () => void; locked?: boolean; disabledReason?: string }) {
   const row = (
     <button
       type="button"
@@ -184,7 +184,8 @@ export function DrillInRow({ icon, label, count, onClick, locked, disabledReason
           {count}
         </span>
       )}
-      <Icon icon="lucide:chevron-right" width={12} className="ml-auto" />
+      {value && <span className="ml-auto truncate max-w-[55%]">{value}</span>}
+      <Icon icon="lucide:chevron-right" width={12} className={value ? "shrink-0" : "ml-auto"} />
     </button>
   );
   if (!disabledReason) return row;

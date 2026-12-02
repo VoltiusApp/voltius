@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { Icon } from "@iconify/react";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { useConnectionStore } from "@/stores/connectionStore";
-import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import type { NotificationSource, ToastHost } from "@/stores/notificationStore";
 import { severityTone } from "./severity";
 
@@ -17,7 +17,7 @@ const NEUTRAL = { background: "var(--t-bg-elevated)", color: "var(--t-text-secon
 function useTile({ source, host }: Origin): { icon: string; style: CSSProperties } | null {
   const connection = useConnectionStore((s) => (host ? s.connections.find((c) => c.id === host.connectionId) : undefined));
   if (host) {
-    const key = connection?.icon || connection?.distro;
+    const key = connection && connectionIconKey(connection);
     return key
       ? { icon: getConnectionIcon(key), style: { background: getConnectionIconColor(key), color: "#fff" } }
       : { icon: "lucide:server", style: NEUTRAL };

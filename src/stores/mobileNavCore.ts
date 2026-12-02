@@ -20,6 +20,7 @@ export type MobileScreen =
   | { kind: "vault-settings"; vaultId: string; page?: VaultSettingsPage }
   | { kind: "member"; teamId: string; userId: string }
   | { kind: "panel-sftp"; connectionId: string }
+  | { kind: "database"; sessionId: string; connectionId: string }
   /** A terminal side panel (`useTerminalPanels` id), for the session it was opened from. */
   | { kind: "panel"; section: string; sessionId: string }
   | { kind: "panel-docker-logs"; sessionId: string; containerId: string; containerName: string };

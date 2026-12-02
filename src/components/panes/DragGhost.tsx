@@ -2,7 +2,7 @@ import { Icon } from "@iconify/react";
 import { useDragStore } from "@/stores/dragStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useSessionStore } from "@/stores/sessionStore";
-import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { SessionTypeBadge } from "@/components/panes/SessionTypeBadge";
 
@@ -19,7 +19,7 @@ export function DragGhost() {
   if (!isDragging || !session) return null;
   if (dropTarget?.type === "titlebar") return null;
 
-  const connectionIcon = session.type === "ssh" && connection ? (connection.icon || connection.distro) : null;
+  const connectionIcon = session.type === "ssh" && connection ? connectionIconKey(connection) : null;
   const distroIcon = connectionIcon ? getConnectionIcon(connectionIcon) : null;
   const icon = distroIcon ?? (session.type === "local" ? "lucide:terminal" : session.type === "serial" ? "lucide:ethernet-port" : "lucide:radio-tower");
   const iconBg = connectionIcon ? getConnectionIconColor(connectionIcon) : undefined;

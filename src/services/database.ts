@@ -76,17 +76,20 @@ async function caPemOf(settings: DatabaseSettings): Promise<string | undefined> 
   return settings.ca_key_id ? (await getSecret(`key:${settings.ca_key_id}:public`)) ?? undefined : undefined;
 }
 
-async function dialPlan(conn: Connection, settings: DatabaseSettings): Promise<{ username: string; password?: string; route: DbRoute }> {
+async function dialPlan(conn: Connection, settings: DatabaseSettings, password?: string): Promise<{ username: string; password?: string; route: DbRoute }> {
   if (settings.engine === "sqlite") return { username: "", route: {} };
   const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn);
-  return { username: creds.username, password: creds.password, route: { jumpHosts, proxy, knock } };
+  return { username: creds.username, password: password ?? creds.password, route: { jumpHosts, proxy, knock } };
 }
 
-export async function openDatabase(conn: Connection): Promise<string> {
+/** `password`: one typed but not saved yet, as the host editor's Test sends. */
+export async function openDatabase(
+  conn: Connection,
+  { sessionId = crypto.randomUUID(), password }: { sessionId?: string; password?: string } = {},
+): Promise<string> {
   const settings = conn.database;
   if (!settings) throw new Error("This host has no database settings");
-  const [plan, caPem] = await Promise.all([dialPlan(conn, settings), caPemOf(settings)]);
-  const sessionId = crypto.randomUUID();
+  const [plan, caPem] = await Promise.all([dialPlan(conn, settings, password), caPemOf(settings)]);
   await dbOpen(sessionId, {
     engine: settings.engine,
     host: conn.host,

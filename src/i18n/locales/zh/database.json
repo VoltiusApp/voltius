@@ -1,0 +1,45 @@
+{
+  "database": {
+    "form": {
+      "protocol": "数据库",
+      "engine": "引擎",
+      "sqlitePath": "数据库文件",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "浏览…",
+      "databaseName": "数据库",
+      "databaseNamePlaceholder": "服务器默认",
+      "sectionTls": "TLS",
+      "tlsMode": "证书检查",
+      "tls": {
+        "verify": "验证证书",
+        "no_verify": "加密但不验证",
+        "disable": "关闭"
+      },
+      "caCertificate": "CA 证书",
+      "caFromKeychain": "从钥匙串选择…",
+      "caSystemTrust": "系统信任库",
+      "caHint": "选择公钥部分包含服务器 CA 证书（PEM）的钥匙串密钥。未选择时使用系统信任库。",
+      "caNeedsVerify": "仅在验证证书时使用。",
+      "sectionSafety": "安全",
+      "environmentLabel": "环境",
+      "environment": {
+        "none": "无",
+        "development": "开发",
+        "staging": "预发布",
+        "production": "生产"
+      },
+      "readOnly": "只读",
+      "readOnlyHint": "拒绝修改数据的语句",
+      "test": "测试",
+      "testTitle": "使用这些设置打开连接，然后关闭",
+      "testSucceeded": "已连接到 {{name}}。",
+      "testFailed": "连接失败：{{error}}"
+    },
+    "card": {
+      "openTitle": "打开数据库"
+    },
+    "session": {
+      "production": "生产数据库"
+    }
+  }
+}

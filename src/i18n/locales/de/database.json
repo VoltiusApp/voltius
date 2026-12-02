@@ -1,0 +1,45 @@
+{
+  "database": {
+    "form": {
+      "protocol": "Datenbank",
+      "engine": "Engine",
+      "sqlitePath": "Datenbankdatei",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Durchsuchen…",
+      "databaseName": "Datenbank",
+      "databaseNamePlaceholder": "Server-Standard",
+      "sectionTls": "TLS",
+      "tlsMode": "Zertifikatsprüfung",
+      "tls": {
+        "verify": "Zertifikat prüfen",
+        "no_verify": "Verschlüsseln, nicht prüfen",
+        "disable": "Aus"
+      },
+      "caCertificate": "CA-Zertifikat",
+      "caFromKeychain": "Aus dem Schlüsselbund…",
+      "caSystemTrust": "System-Zertifikatsspeicher",
+      "caHint": "Wähle den Schlüsselbund-Schlüssel, dessen öffentlicher Teil das CA-Zertifikat des Servers (PEM) enthält. Ohne Auswahl gilt der System-Zertifikatsspeicher.",
+      "caNeedsVerify": "Wird nur verwendet, wenn das Zertifikat geprüft wird.",
+      "sectionSafety": "Sicherheit",
+      "environmentLabel": "Umgebung",
+      "environment": {
+        "none": "Keine",
+        "development": "Entwicklung",
+        "staging": "Staging",
+        "production": "Produktion"
+      },
+      "readOnly": "Schreibgeschützt",
+      "readOnlyHint": "Anweisungen ablehnen, die Daten ändern",
+      "test": "Testen",
+      "testTitle": "Mit diesen Einstellungen verbinden und die Verbindung wieder schließen",
+      "testSucceeded": "Mit {{name}} verbunden.",
+      "testFailed": "Verbindung fehlgeschlagen: {{error}}"
+    },
+    "card": {
+      "openTitle": "Datenbank öffnen"
+    },
+    "session": {
+      "production": "Produktionsdatenbank"
+    }
+  }
+}

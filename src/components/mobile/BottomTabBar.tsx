@@ -2,7 +2,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
-import { useSessionStore } from "@/stores/sessionStore";
+import { useMobileSessionCount } from "./useMobileSessions";
 import type { MobileTab } from "@/stores/mobileNavCore";
 import { useSlideAway } from "@/hooks/pageTransition";
 import { transition } from "@/lib/motion";
@@ -33,7 +33,7 @@ export default function BottomTabBar({ visible = true }: { visible?: boolean }) 
   const TABS = getTabs(t);
   const tab = useMobileNavStore((s) => s.tab);
   const setTab = useMobileNavStore((s) => s.setTab);
-  const sessionCount = useSessionStore((s) => s.sessions.length);
+  const sessionCount = useMobileSessionCount();
   const { phase, ref } = useSlideAway<HTMLElement>(visible);
   if (phase === "hidden") return null;
   // While it slides it floats over the shell's bottom edge (above pushed pages, under

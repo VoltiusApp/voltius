@@ -1,0 +1,45 @@
+{
+  "database": {
+    "form": {
+      "protocol": "Database",
+      "engine": "Engine",
+      "sqlitePath": "Database file",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Browse…",
+      "databaseName": "Database",
+      "databaseNamePlaceholder": "Server default",
+      "sectionTls": "TLS",
+      "tlsMode": "Certificate check",
+      "tls": {
+        "verify": "Verify certificate",
+        "no_verify": "Encrypt, don't verify",
+        "disable": "Off"
+      },
+      "caCertificate": "CA certificate",
+      "caFromKeychain": "From keychain…",
+      "caSystemTrust": "System trust store",
+      "caHint": "Pick the Keychain key whose public part holds the server's CA certificate (PEM). Without one, the system trust store is used.",
+      "caNeedsVerify": "Only used when the certificate is verified.",
+      "sectionSafety": "Safety",
+      "environmentLabel": "Environment",
+      "environment": {
+        "none": "None",
+        "development": "Development",
+        "staging": "Staging",
+        "production": "Production"
+      },
+      "readOnly": "Read-only",
+      "readOnlyHint": "Refuse statements that change data",
+      "test": "Test",
+      "testTitle": "Open a connection with these settings, then close it",
+      "testSucceeded": "Connected to {{name}}.",
+      "testFailed": "Connection failed: {{error}}"
+    },
+    "card": {
+      "openTitle": "Open database"
+    },
+    "session": {
+      "production": "Production database"
+    }
+  }
+}

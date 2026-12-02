@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { MultiplayerSessionView } from "@/components/terminal/MultiplayerSessionView";
 import { HostAwareTerminalView, SessionConnectionOverlay } from "@/components/terminal/SessionView";
 import { WebPane } from "@/components/panes/WebPane";
+import { DatabasePane } from "@/components/panes/DatabasePane";
 import { sessionClosed } from "@/stores/reconnectBackoff";
 import type { TerminalSession } from "@/types";
 
@@ -16,13 +17,15 @@ export function PaneTerminal({ session, active, visible }: { session: TerminalSe
   return (
     <div className="absolute inset-0 flex flex-col">
       <SessionConnectionOverlay session={session} />
-      <HostAwareTerminalView
-        session={session}
-        active={active && session.status === "connected"}
-        visible={visible}
-        statusBar={false}
-        onClosed={(remoteExit) => sessionClosed(session.type, session.id, remoteExit)}
-      />
+      {session.type === "database" ? <DatabasePane sessionId={session.id} connectionId={session.connectionId} /> : (
+        <HostAwareTerminalView
+          session={session}
+          active={active && session.status === "connected"}
+          visible={visible}
+          statusBar={false}
+          onClosed={(remoteExit) => sessionClosed(session.type, session.id, remoteExit)}
+        />
+      )}
     </div>
   );
 }

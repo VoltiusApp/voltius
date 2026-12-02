@@ -1,0 +1,45 @@
+{
+  "database": {
+    "form": {
+      "protocol": "Databáze",
+      "engine": "Engine",
+      "sqlitePath": "Soubor databáze",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Procházet…",
+      "databaseName": "Databáze",
+      "databaseNamePlaceholder": "Výchozí na serveru",
+      "sectionTls": "TLS",
+      "tlsMode": "Kontrola certifikátu",
+      "tls": {
+        "verify": "Ověřit certifikát",
+        "no_verify": "Šifrovat bez ověření",
+        "disable": "Vypnuto"
+      },
+      "caCertificate": "Certifikát CA",
+      "caFromKeychain": "Z klíčenky…",
+      "caSystemTrust": "Systémové úložiště důvěry",
+      "caHint": "Vyberte klíč z klíčenky, jehož veřejná část obsahuje certifikát CA serveru (PEM). Bez něj se použije systémové úložiště důvěry.",
+      "caNeedsVerify": "Použije se jen při ověřování certifikátu.",
+      "sectionSafety": "Bezpečnost",
+      "environmentLabel": "Prostředí",
+      "environment": {
+        "none": "Žádné",
+        "development": "Vývoj",
+        "staging": "Staging",
+        "production": "Produkce"
+      },
+      "readOnly": "Jen pro čtení",
+      "readOnlyHint": "Odmítat příkazy, které mění data",
+      "test": "Otestovat",
+      "testTitle": "Otevřít spojení s tímto nastavením a pak ho zavřít",
+      "testSucceeded": "Připojeno k {{name}}.",
+      "testFailed": "Připojení selhalo: {{error}}"
+    },
+    "card": {
+      "openTitle": "Otevřít databázi"
+    },
+    "session": {
+      "production": "Produkční databáze"
+    }
+  }
+}

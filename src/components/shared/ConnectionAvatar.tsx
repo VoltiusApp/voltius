@@ -1,15 +1,15 @@
 import type { Connection } from "@/types";
-import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 
 interface Props {
-  connection: Pick<Connection, "connection_type" | "serial_port" | "icon" | "distro">;
+  connection: Pick<Connection, "connection_type" | "serial_port" | "icon" | "distro" | "database">;
   size: number;
 }
 
 export function ConnectionAvatar({ connection, size }: Props) {
   const isSerial = connection.connection_type === "serial" || !!connection.serial_port;
-  const displayIcon = !isSerial ? (connection.icon || connection.distro) : null;
+  const displayIcon = !isSerial ? connectionIconKey(connection) : null;
   const iconName = displayIcon ? getConnectionIcon(displayIcon) : null;
   const iconBg = displayIcon ? getConnectionIconColor(displayIcon) : null;
 

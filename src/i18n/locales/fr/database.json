@@ -1,0 +1,45 @@
+{
+  "database": {
+    "form": {
+      "protocol": "Base de données",
+      "engine": "Moteur",
+      "sqlitePath": "Fichier de base de données",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Parcourir…",
+      "databaseName": "Base de données",
+      "databaseNamePlaceholder": "Par défaut du serveur",
+      "sectionTls": "TLS",
+      "tlsMode": "Vérification du certificat",
+      "tls": {
+        "verify": "Vérifier le certificat",
+        "no_verify": "Chiffrer sans vérifier",
+        "disable": "Désactivé"
+      },
+      "caCertificate": "Certificat CA",
+      "caFromKeychain": "Depuis le trousseau…",
+      "caSystemTrust": "Magasin de confiance du système",
+      "caHint": "Choisissez la clé du trousseau dont la partie publique contient le certificat CA du serveur (PEM). Sans clé, le magasin de confiance du système est utilisé.",
+      "caNeedsVerify": "Utilisé uniquement quand le certificat est vérifié.",
+      "sectionSafety": "Sécurité",
+      "environmentLabel": "Environnement",
+      "environment": {
+        "none": "Aucun",
+        "development": "Développement",
+        "staging": "Préproduction",
+        "production": "Production"
+      },
+      "readOnly": "Lecture seule",
+      "readOnlyHint": "Refuser les instructions qui modifient les données",
+      "test": "Tester",
+      "testTitle": "Ouvrir une connexion avec ces réglages, puis la fermer",
+      "testSucceeded": "Connecté à {{name}}.",
+      "testFailed": "Échec de la connexion : {{error}}"
+    },
+    "card": {
+      "openTitle": "Ouvrir la base de données"
+    },
+    "session": {
+      "production": "Base de données de production"
+    }
+  }
+}

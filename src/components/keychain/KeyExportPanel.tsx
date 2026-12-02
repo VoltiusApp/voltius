@@ -15,7 +15,7 @@ import {
 import { BaseCard } from "@/components/shared/BaseCard";
 import { HostPickerPanel } from "@/components/shared/HostPickerPanel";
 import { SlideOver } from "@/components/shared/slideOver";
-import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { KeyCardContent } from "./KeyCards";
 import type { SortMode } from "@/components/shared/ToolbarViewControls";
@@ -129,7 +129,7 @@ export function KeyExportPanel({ sshKey, onClose }: { sshKey: SshKey; onClose: (
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {selectedHost && (() => {
-                      const displayIcon = selectedHost.icon || selectedHost.distro;
+                      const displayIcon = connectionIconKey(selectedHost);
                       return (
                       <AvatarTile
                         base={displayIcon ? getConnectionIconColor(displayIcon) : "var(--t-bg-card-avatar)"}

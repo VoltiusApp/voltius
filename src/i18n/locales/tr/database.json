@@ -1,0 +1,45 @@
+{
+  "database": {
+    "form": {
+      "protocol": "Veritabanı",
+      "engine": "Motor",
+      "sqlitePath": "Veritabanı dosyası",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Gözat…",
+      "databaseName": "Veritabanı",
+      "databaseNamePlaceholder": "Sunucu varsayılanı",
+      "sectionTls": "TLS",
+      "tlsMode": "Sertifika denetimi",
+      "tls": {
+        "verify": "Sertifikayı doğrula",
+        "no_verify": "Şifrele, doğrulama",
+        "disable": "Kapalı"
+      },
+      "caCertificate": "CA sertifikası",
+      "caFromKeychain": "Anahtarlıktan…",
+      "caSystemTrust": "Sistem güven deposu",
+      "caHint": "Genel kısmı sunucunun CA sertifikasını (PEM) içeren anahtarlık anahtarını seçin. Seçilmezse sistem güven deposu kullanılır.",
+      "caNeedsVerify": "Yalnızca sertifika doğrulanırken kullanılır.",
+      "sectionSafety": "Güvenlik",
+      "environmentLabel": "Ortam",
+      "environment": {
+        "none": "Yok",
+        "development": "Geliştirme",
+        "staging": "Hazırlık",
+        "production": "Üretim"
+      },
+      "readOnly": "Salt okunur",
+      "readOnlyHint": "Veriyi değiştiren ifadeleri reddet",
+      "test": "Test et",
+      "testTitle": "Bu ayarlarla bir bağlantı aç, sonra kapat",
+      "testSucceeded": "{{name}} ile bağlantı kuruldu.",
+      "testFailed": "Bağlantı başarısız: {{error}}"
+    },
+    "card": {
+      "openTitle": "Veritabanını aç"
+    },
+    "session": {
+      "production": "Üretim veritabanı"
+    }
+  }
+}

@@ -46,6 +46,8 @@ import { useTranslation } from "react-i18next";
 import { useVaultStore } from "@/stores/vaultStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { useMobileSessionCount } from "./useMobileSessions";
+import { DatabasePane } from "@/components/panes/DatabasePane";
 import { useUIStore } from "@/stores/uiStore";
 import { usePreviewStore } from "@/stores/previewStore";
 import { usePluginStore } from "@/stores/pluginStore";
@@ -94,7 +96,7 @@ export default function MobileShell() {
   // that also clears a pushed page (setTab from a page) swaps at once under the page's pop.
   const tab = useFadeThrough(navTab, stack.length === 0 && !transition,
     () => document.querySelector<HTMLElement>("[data-mobile-tab-content]"));
-  const hasSessions = useSessionStore((s) => s.sessions.length > 0);
+  const hasSessions = useMobileSessionCount() > 0;
   const activeSessionId = useSessionStore((s) => s.activeSessionId);
   const keysDrawerOpen = useUIStore((s) => s.terminalKeysDrawerOpen);
   const hwKeyboard = useHardwareKeyboard();
@@ -167,6 +169,7 @@ export default function MobileShell() {
         {screen.kind === "member" && <MobileMemberScreen teamId={screen.teamId} userId={screen.userId} />}
         {panel && renderMobileScreen(panel.screenKind, panel.props)}
         {screen.kind === "panel-sftp" && <MobileSftpScreen presetConnectionId={screen.connectionId} />}
+        {screen.kind === "database" && <DatabasePane mobile sessionId={screen.sessionId} connectionId={screen.connectionId} />}
         {screen.kind === "panel" && <MobileTerminalPanelScreen section={screen.section} sessionId={screen.sessionId} />}
         {screen.kind === "account" && <MobileAccountPage />}
         {screen.kind === "vault-settings" && <MobileVaultSettingsScreen vaultId={screen.vaultId} page={screen.page} />}

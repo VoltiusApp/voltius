@@ -1,0 +1,45 @@
+{
+  "database": {
+    "form": {
+      "protocol": "База данных",
+      "engine": "СУБД",
+      "sqlitePath": "Файл базы данных",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Обзор…",
+      "databaseName": "База данных",
+      "databaseNamePlaceholder": "По умолчанию на сервере",
+      "sectionTls": "TLS",
+      "tlsMode": "Проверка сертификата",
+      "tls": {
+        "verify": "Проверять сертификат",
+        "no_verify": "Шифровать без проверки",
+        "disable": "Выключено"
+      },
+      "caCertificate": "Сертификат CA",
+      "caFromKeychain": "Из связки ключей…",
+      "caSystemTrust": "Системное хранилище сертификатов",
+      "caHint": "Выберите ключ из связки, публичная часть которого содержит сертификат CA сервера (PEM). Без него используется системное хранилище сертификатов.",
+      "caNeedsVerify": "Используется только при проверке сертификата.",
+      "sectionSafety": "Безопасность",
+      "environmentLabel": "Окружение",
+      "environment": {
+        "none": "Нет",
+        "development": "Разработка",
+        "staging": "Тестовое",
+        "production": "Продакшн"
+      },
+      "readOnly": "Только чтение",
+      "readOnlyHint": "Отклонять запросы, изменяющие данные",
+      "test": "Проверить",
+      "testTitle": "Подключиться с этими настройками и закрыть соединение",
+      "testSucceeded": "Подключено к {{name}}.",
+      "testFailed": "Не удалось подключиться: {{error}}"
+    },
+    "card": {
+      "openTitle": "Открыть базу данных"
+    },
+    "session": {
+      "production": "Рабочая база данных"
+    }
+  }
+}

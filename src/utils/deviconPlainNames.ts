@@ -3,5 +3,5 @@ export const DEVICON_PLAIN_NAMES = [
   "opensuse", "linux", "linuxmint", "nixos", "gentoo",
   "raspberrypi", "docker", "postgresql", "mysql", "redis",
   "nodejs", "python", "git", "kubernetes", "mongodb", "apache",
-  "grafana",
+  "grafana", "microsoftsqlserver", "sqlite",
 ];

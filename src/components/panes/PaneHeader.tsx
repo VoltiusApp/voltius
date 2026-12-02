@@ -16,7 +16,7 @@ import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { useConnection } from "@/hooks/useAllConnections";
-import { getConnectionIcon, getConnectionIconColor, getDistroColor, getDistroIcon, getDistroLabel } from "@/utils/icons";
+import { connectionIconKey, getConnectionIcon, getConnectionIconColor, getDistroColor, getDistroIcon, getDistroLabel } from "@/utils/icons";
 import { sshGetSystemInfo, type SystemInfo } from "@/services/ssh";
 import { closeSessionTabs } from "@/services/closeSession";
 import { TabCloseControl } from "@/components/shared/TabCloseControl";
@@ -129,7 +129,7 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
 
   const isMaximized = maximizedPaneId === paneId;
   const excludedFromBroadcast = broadcastActive && (!acceptsTerminalInput(session) || (!!mpState && mpState.controlHolder !== "" && mpState.controlHolder !== mpState.myUserId));
-  const connectionIcon = session.type === "ssh" && connection ? (connection.icon || connection.distro) : null;
+  const connectionIcon = session.type === "ssh" && connection ? connectionIconKey(connection) : null;
   const displayConnectionIcon = connectionIcon ? getConnectionIcon(connectionIcon) : null;
   const localOsName = localSystemInfo?.os_name ?? "linux";
   const showDistroPopover = !!connection?.distro || session.type === "local";
