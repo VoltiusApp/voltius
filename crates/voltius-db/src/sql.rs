@@ -21,6 +21,7 @@ struct Lexer<'a> {
     bytes: &'a [u8],
     pos: usize,
     exec_comments: usize,
+    backslash: bool,
 }
 
 fn is_mysql(engine: Engine) -> bool {
@@ -37,6 +38,23 @@ fn blank(b: u8) -> bool {
 
 fn is_any(word: &str, keywords: &[&str]) -> bool {
     keywords.iter().any(|k| word.eq_ignore_ascii_case(k))
+}
+
+// T-SQL needs no separator, so any of these anywhere starts a statement of its own.
+#[rustfmt::skip]
+const MSSQL_DENIED: &[&str] = &[
+    "DROP", "TRUNCATE", "ALTER", "CREATE", "INSERT", "UPDATE", "DELETE", "MERGE", "EXEC",
+    "EXECUTE", "GRANT", "REVOKE", "DENY", "COMMIT", "ROLLBACK", "SAVE", "BEGIN", "BACKUP",
+    "RESTORE", "DBCC", "KILL", "SHUTDOWN", "BULK", "OPENROWSET", "OPENQUERY", "OPENDATASOURCE",
+    "RECONFIGURE", "USE", "SET", "INTO", "CHECKPOINT", "WRITETEXT", "UPDATETEXT", "SETUSER",
+];
+
+// Server settings can flip string escaping, so a read-only check must hold under each.
+fn backslash_modes(engine: Engine) -> &'static [bool] {
+    match engine {
+        Engine::Postgres | Engine::Mysql | Engine::Mariadb => &[false, true],
+        Engine::Mssql | Engine::Sqlite => &[false],
+    }
 }
 
 fn row_lock(pair: &[&str]) -> bool {
@@ -126,8 +144,13 @@ impl Lexer<'_> {
                     continue;
                 }
                 b'/' if self.peek(1) == Some(b'*') => {
-                    if mysql && self.peek(2) == Some(b'!') {
-                        self.pos += 3;
+                    let marker = match (self.peek(2), self.peek(3)) {
+                        (Some(b'!'), _) => 3,
+                        (Some(b'M'), Some(b'!')) => 4,
+                        _ => 0,
+                    };
+                    if mysql && marker > 0 {
+                        self.pos += marker;
                         self.exec_comments += 1;
                         while self.peek(0).is_some_and(|b| b.is_ascii_digit()) {
                             self.pos += 1;
@@ -143,11 +166,11 @@ impl Lexer<'_> {
                     continue;
                 }
                 b'\'' => {
-                    self.skip_quoted(b'\'', mysql);
+                    self.skip_quoted(b'\'', self.backslash);
                     Kind::Quoted
                 }
                 b'"' => {
-                    self.skip_quoted(b'"', mysql);
+                    self.skip_quoted(b'"', mysql && self.backslash);
                     Kind::Quoted
                 }
                 b'`' if mysql || self.engine == Engine::Sqlite => {
@@ -222,6 +245,19 @@ impl Statement<'_> {
         self.words().any(|w| is_any(w, keywords))
     }
 
+    fn calls(&self, function: &str) -> bool {
+        self.tokens.iter().any(|t| {
+            let text = &self.sql[t.start..t.end];
+            let quoted = text.strip_prefix('"').and_then(|q| q.strip_suffix('"'));
+            let name = if t.kind == Kind::Word {
+                Some(text)
+            } else {
+                quoted
+            };
+            name.is_some_and(|n| n.eq_ignore_ascii_case(function))
+        })
+    }
+
     fn has_punct(&self, punct: u8) -> bool {
         self.tokens.iter().any(|t| t.kind == Kind::Punct(punct))
     }
@@ -239,11 +275,21 @@ impl Statement<'_> {
         let Some(first) = self.words().next() else {
             return true;
         };
+        let denied = match engine {
+            Engine::Mssql => self.has_word(MSSQL_DENIED),
+            Engine::Postgres => self.calls("set_config"),
+            _ => false,
+        };
+        if denied {
+            return false;
+        }
         match first.to_ascii_uppercase().as_str() {
             "SELECT" | "WITH" | "VALUES" => !self.writes(),
             "TABLE" => engine == Engine::Postgres,
-            "SHOW" | "DESCRIBE" | "DESC" => true,
-            "EXPLAIN" => !(self.has_word(&["ANALYZE", "ANALYSE"]) && self.writes()),
+            "SHOW" => true,
+            "EXPLAIN" | "DESCRIBE" | "DESC" => {
+                !(self.has_word(&["ANALYZE", "ANALYSE"]) && self.writes())
+            }
             "PRAGMA" => engine == Engine::Sqlite && !self.has_punct(b'='),
             _ => false,
         }
@@ -262,13 +308,19 @@ fn block_step(prev: Option<&str>, word: &str, next: Option<&str>) -> isize {
     }
 }
 
-fn with_statements<T>(engine: Engine, sql: &str, f: impl FnOnce(Vec<Statement<'_>>) -> T) -> T {
+fn with_statements<T>(
+    engine: Engine,
+    backslash: bool,
+    sql: &str,
+    f: impl FnOnce(Vec<Statement<'_>>) -> T,
+) -> T {
     let mut lexer = Lexer {
         engine,
         sql,
         bytes: sql.as_bytes(),
         pos: 0,
         exec_comments: 0,
+        backslash,
     };
     let tokens: Vec<Token> = std::iter::from_fn(|| lexer.next_token()).collect();
     let word = |i: usize| {
@@ -303,14 +355,16 @@ fn with_statements<T>(engine: Engine, sql: &str, f: impl FnOnce(Vec<Statement<'_
 }
 
 pub fn split_statements(engine: Engine, sql: &str) -> Vec<Range<usize>> {
-    with_statements(engine, sql, |statements| {
+    with_statements(engine, is_mysql(engine), sql, |statements| {
         statements.iter().map(Statement::range).collect()
     })
 }
 
 pub fn is_read_only_statement(engine: Engine, sql: &str) -> bool {
-    with_statements(engine, sql, |statements| {
-        statements.iter().all(|s| s.read_only(engine))
+    backslash_modes(engine).iter().all(|&backslash| {
+        with_statements(engine, backslash, sql, |statements| {
+            statements.iter().all(|s| s.read_only(engine))
+        })
     })
 }
 
@@ -404,5 +458,64 @@ mod tests {
         assert!(!is_read_only_statement(Sqlite, "PRAGMA journal_mode = WAL"));
         let hidden = "SELECT 1 /*!50000 ; DELETE FROM t */";
         assert!(!is_read_only_statement(Mysql, hidden));
+    }
+
+    fn writes(engine: Engine, sql: &str) {
+        assert!(!is_read_only_statement(engine, sql), "{engine:?}: {sql}");
+    }
+
+    #[test]
+    fn read_only_rejects_mssql_statements_without_separators() {
+        for sql in [
+            "SELECT 1 DROP TABLE t",
+            "SELECT 1 TRUNCATE TABLE t",
+            "SELECT 1 EXEC('DEL'+'ETE FROM t')",
+            "SELECT 1 EXECUTE sp_rename 't', 'u'",
+            "SELECT 1 COMMIT",
+            "SELECT * FROM OPENROWSET('SQLNCLI', 'x', 'SELECT 1')",
+            "WITH c AS (SELECT 1 AS n) SELECT n FROM c BEGIN TRAN",
+        ] {
+            writes(Mssql, sql);
+        }
+        let reads = "SELECT [drop], 'exec' FROM t";
+        assert!(is_read_only_statement(Mssql, reads));
+    }
+
+    #[test]
+    fn read_only_rejects_postgres_session_escapes() {
+        for sql in [
+            "SELECT set_config('default_transaction_read_only', 'off', false)",
+            "SELECT pg_catalog.SET_CONFIG('standard_conforming_strings', 'off', false)",
+            "SELECT \"set_config\"('transaction_read_only', 'off', false)",
+            "WITH x AS (SELECT '\\''), d AS (DELETE FROM t RETURNING 1) SELECT 1 FROM d -- '",
+            "SELECT E'\\'', 1; DELETE FROM t; -- '",
+        ] {
+            writes(Postgres, sql);
+        }
+        assert!(is_read_only_statement(Postgres, "SELECT 'set_config'"));
+    }
+
+    #[test]
+    fn read_only_rejects_mysql_hidden_statements() {
+        let mariadb = "SELECT 1 /*M! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM t */";
+        for engine in [Mysql, Mariadb] {
+            writes(engine, mariadb);
+            writes(engine, "SELECT 1 /*M!100100 ; DELETE FROM t */");
+            writes(engine, "SELECT 'a\\'; DELETE FROM t; -- '");
+            writes(engine, "DESCRIBE ANALYZE DELETE FROM t");
+        }
+        assert!(is_read_only_statement(Mariadb, "DESCRIBE t"));
+    }
+
+    #[test]
+    fn read_only_rejects_transaction_and_session_control() {
+        let control = "BEGIN|START TRANSACTION|COMMIT|END|ROLLBACK|ABORT|SAVEPOINT a|RELEASE a|\
+            SET x = 1|RESET ALL|DO $$ BEGIN END $$|CALL p()|LOCK TABLE t|COPY t TO STDOUT|VACUUM|\
+            ANALYZE t|LISTEN c|NOTIFY c";
+        for sql in control.split('|') {
+            for engine in [Postgres, Mysql, Mariadb, Mssql, Sqlite] {
+                writes(engine, sql);
+            }
+        }
     }
 }

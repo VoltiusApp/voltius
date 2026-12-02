@@ -31,7 +31,7 @@
         "production": "Üretim"
       },
       "readOnly": "Salt okunur",
-      "readOnlyHint": "Veriyi değiştiren ifadeleri reddet",
+      "readOnlyHint": "Voltius'tan yapılan değişiklikleri engeller. Bunu yalnızca salt okunur bir veritabanı hesabı garanti eder.",
       "test": "Test et",
       "testTitle": "Bu ayarlarla bir bağlantı aç, sonra kapat",
       "testSucceeded": "{{name}} ile bağlantı kuruldu.",
@@ -47,6 +47,7 @@
     "workspace": {
       "resizeExplorer": "Gezgini yeniden boyutlandır",
       "resizeEditor": "Düzenleyiciyi yeniden boyutlandır",
+      "cancelledClosed": "İptal edildi. Bağlantı kapatıldı; devam etmek için yeniden bağlanın.",
       "explorer": {
         "label": "Şema",
         "filter": "Tabloları filtrele…",

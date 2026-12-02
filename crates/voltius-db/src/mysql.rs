@@ -1,8 +1,10 @@
 use crate::error::transport_kind;
 use crate::net::loopback_bridge;
 use crate::session::{Canceller, Driver, Gate, Out};
+use crate::sql::split_statements;
 use crate::{
-    tls, Column, ConnectOptions, DbError, DbErrorKind, TlsMode, TlsOptions, Transport, Value,
+    tls, Column, ConnectOptions, DbError, DbErrorKind, Engine, TlsMode, TlsOptions, Transport,
+    Value,
 };
 use mysql_async::consts::ColumnType;
 use mysql_async::prelude::Queryable;
@@ -10,9 +12,12 @@ use mysql_async::{ClientIdentity, Conn, IoError, Opts, OptsBuilder, Row, SslOpts
 use std::str::FromStr;
 
 const BINARY_CHARSET: u16 = 63;
+const ER_UNSUPPORTED_PS: u16 = 1295;
 
 pub(crate) struct Mysql {
     conn: Conn,
+    // Read-only runs one server-verified statement per round trip.
+    single: Option<Engine>,
 }
 
 fn identity_from((cert, key): (&str, &str)) -> ClientIdentity {
@@ -69,7 +74,8 @@ pub(crate) async fn connect(
     let canceller = Canceller::out_of_band(gate, direct, opts.connect_timeout, move || {
         kill_query(my_opts.clone(), id)
     });
-    Ok((Mysql { conn }, canceller))
+    let single = opts.read_only.then_some(opts.engine);
+    Ok((Mysql { conn, single }, canceller))
 }
 
 async fn kill_query(opts: Opts, id: u32) -> Result<(), mysql_async::Error> {
@@ -78,9 +84,17 @@ async fn kill_query(opts: Opts, id: u32) -> Result<(), mysql_async::Error> {
     conn.disconnect().await
 }
 
-#[async_trait::async_trait]
-impl Driver for Mysql {
-    async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
+impl Mysql {
+    // The server parses a prepare as exactly one statement, executable comments included.
+    async fn prove_single(&mut self, sql: &str) -> Result<(), DbError> {
+        match self.conn.prep(sql).await {
+            Ok(statement) => Ok(self.conn.close(statement).await?),
+            Err(mysql_async::Error::Server(e)) if e.code == ER_UNSUPPORTED_PS => Ok(()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    async fn query(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
         let mut result = self.conn.query_iter(sql).await?;
         while let Some(columns) = result.columns() {
             if columns.is_empty() {
@@ -95,6 +109,24 @@ impl Driver for Mysql {
             }
         }
         Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl Driver for Mysql {
+    async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
+        let Some(engine) = self.single else {
+            return self.query(sql, out).await;
+        };
+        for range in split_statements(engine, sql) {
+            self.prove_single(&sql[range.clone()]).await?;
+            self.query(&sql[range], out).await?;
+        }
+        Ok(())
+    }
+
+    async fn batch(&mut self, sql: &str) -> Result<(), DbError> {
+        Ok(self.conn.query_drop(sql).await?)
     }
 
     async fn close(self) {

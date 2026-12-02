@@ -88,6 +88,7 @@ export const BACKEND_ERROR_CODES = [
   "db-read-only",
   "db-tls-failed",
   "db-cancelled",
+  "db-closed",
 ] as const;
 
 export type BackendErrorCode = (typeof BACKEND_ERROR_CODES)[number];

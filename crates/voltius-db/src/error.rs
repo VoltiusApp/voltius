@@ -13,6 +13,7 @@ pub enum DbErrorKind {
     Syntax,
     ReadOnly,
     Cancelled,
+    Closed,
     Unsupported,
     Other,
 }

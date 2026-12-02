@@ -31,7 +31,7 @@
         "production": "Produção"
       },
       "readOnly": "Só de leitura",
-      "readOnlyHint": "Recusar instruções que alteram dados",
+      "readOnlyHint": "Bloqueia alterações feitas pelo Voltius. Só uma conta de banco de dados somente leitura garante isso.",
       "test": "Testar",
       "testTitle": "Abrir uma ligação com estas definições e depois fechá-la",
       "testSucceeded": "Ligado a {{name}}.",
@@ -47,6 +47,7 @@
     "workspace": {
       "resizeExplorer": "Redimensionar o explorador",
       "resizeEditor": "Redimensionar o editor",
+      "cancelledClosed": "Cancelada. A conexão foi encerrada; reconecte para continuar.",
       "explorer": {
         "label": "Esquema",
         "filter": "Filtrar tabelas…",

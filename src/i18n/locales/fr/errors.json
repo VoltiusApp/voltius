@@ -82,6 +82,7 @@
     "db-read-only": "Cette connexion est en lecture seule : l'instruction n'a pas été envoyée car elle modifierait des données.",
     "db-tls-failed": "La connexion sécurisée (TLS) à la base de données a échoué. Vérifiez le certificat du serveur ou le mode TLS de la connexion.",
     "db-cancelled": "La requête a été annulée.",
+    "db-closed": "La connexion à la base de données a été fermée. Reconnectez-vous pour continuer.",
     "pair": {
       "ended": {
         "accountDevice": "L'autre appareil est connecté à un compte Voltius. Connectez-vous plutôt ici avec le même compte.",

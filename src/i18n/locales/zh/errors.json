@@ -82,6 +82,7 @@
     "db-read-only": "此连接为只读，因此未发送该语句：它会更改数据。",
     "db-tls-failed": "与数据库的安全 (TLS) 连接失败。请检查服务器的证书或连接的 TLS 模式。",
     "db-cancelled": "查询已取消。",
+    "db-closed": "与数据库的连接已关闭。请重新连接以继续。",
     "pair": {
       "ended": {
         "accountDevice": "另一台设备已登录 Voltius 账号。请改在这里用同一账号登录。",

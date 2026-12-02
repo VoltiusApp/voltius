@@ -82,6 +82,7 @@
     "db-read-only": "This connection is read-only, so the statement was not sent: it would change data.",
     "db-tls-failed": "The secure (TLS) connection to the database failed. Check the server's certificate, or the connection's TLS mode.",
     "db-cancelled": "The query was cancelled.",
+    "db-closed": "The connection to the database was closed. Reconnect to continue.",
     "pair": {
       "ended": {
         "accountDevice": "The other device is signed in to a Voltius account. Sign in here with the same account instead.",

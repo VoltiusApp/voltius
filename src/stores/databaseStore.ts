@@ -5,7 +5,9 @@ import {
   type DbColumn, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbValue,
 } from "@/services/database";
 import { statementAt, tableSelectSql, type TableRef } from "@/lib/database/sql";
+import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { useSessionStore } from "@/stores/sessionStore";
+import i18n from "@/i18n";
 import type { DatabaseEngine, TerminalSession } from "@/types";
 
 export type DbConnectionStatus = TerminalSession["status"];
@@ -50,6 +52,14 @@ interface DatabaseStore {
 }
 
 const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
+
+/** A closed backend session moves the tab to its reconnect overlay; the workspace state stays. */
+const failed = (sessionId: string, e: unknown, cancelled = false): Error => {
+  if (backendErrorCode(e) !== "db-closed") return toError(e);
+  const error = cancelled ? new Error(i18n.t("database.workspace.cancelledClosed")) : toError(e);
+  useSessionStore.getState().markError(sessionId, describeError(error, i18n.t), "db-closed");
+  return error;
+};
 
 export const isRunning = (s: DbSessionState) => s.runStartedAt !== null;
 
@@ -112,7 +122,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
         await execute(sessionId, sql, start.rowLimit);
       }
     } catch (e) {
-      patch(sessionId, { runError: toError(e) });
+      patch(sessionId, { runError: failed(sessionId, e, runs.get(sessionId) !== token) });
     } finally {
       if (runs.get(sessionId) === token) runs.delete(sessionId);
       patch(sessionId, { runStartedAt: null });
@@ -158,7 +168,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       try {
         patch(sessionId, { schema: await dbSchema(sessionId), schemaLoading: false });
       } catch (e) {
-        patch(sessionId, { schemaError: toError(e), schemaLoading: false });
+        patch(sessionId, { schemaError: failed(sessionId, e), schemaLoading: false });
       }
     },
 

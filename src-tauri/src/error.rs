@@ -138,6 +138,7 @@ error_codes! {
     DbReadOnly,
     DbTlsFailed,
     DbCancelled,
+    DbClosed,
 }
 
 /// A lower-level failure whose cause may have an [`ErrorCode`]. The one place
@@ -316,6 +317,7 @@ impl Classify for voltius_db::DbError {
             K::Tls => Some(ErrorCode::DbTlsFailed),
             K::ReadOnly => Some(ErrorCode::DbReadOnly),
             K::Cancelled => Some(ErrorCode::DbCancelled),
+            K::Closed => Some(ErrorCode::DbClosed),
             K::Network | K::Syntax | K::Unsupported | K::Other => None,
         }
     }

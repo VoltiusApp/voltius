@@ -31,7 +31,7 @@
         "production": "Production"
       },
       "readOnly": "Lecture seule",
-      "readOnlyHint": "Refuser les instructions qui modifient les données",
+      "readOnlyHint": "Bloque les modifications faites depuis Voltius. Seul un compte de base de données en lecture seule le garantit.",
       "test": "Tester",
       "testTitle": "Ouvrir une connexion avec ces réglages, puis la fermer",
       "testSucceeded": "Connecté à {{name}}.",
@@ -47,6 +47,7 @@
     "workspace": {
       "resizeExplorer": "Redimensionner l'explorateur",
       "resizeEditor": "Redimensionner l'éditeur",
+      "cancelledClosed": "Annulée. La connexion a été fermée ; reconnectez-vous pour continuer.",
       "explorer": {
         "label": "Schéma",
         "filter": "Filtrer les tables…",

@@ -82,6 +82,7 @@
     "db-read-only": "Bu bağlantı salt okunur, bu yüzden ifade gönderilmedi: verileri değiştirirdi.",
     "db-tls-failed": "Veritabanına güvenli (TLS) bağlantı kurulamadı. Sunucunun sertifikasını veya bağlantının TLS modunu kontrol edin.",
     "db-cancelled": "Sorgu iptal edildi.",
+    "db-closed": "Veritabanı bağlantısı kapatıldı. Devam etmek için yeniden bağlanın.",
     "pair": {
       "ended": {
         "accountDevice": "Diğer cihaz bir Voltius hesabına giriş yapmış. Burada aynı hesapla giriş yapın.",

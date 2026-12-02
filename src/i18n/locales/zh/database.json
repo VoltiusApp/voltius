@@ -31,7 +31,7 @@
         "production": "生产"
       },
       "readOnly": "只读",
-      "readOnlyHint": "拒绝修改数据的语句",
+      "readOnlyHint": "阻止从 Voltius 发出的更改。只有只读数据库账户才能真正保证这一点。",
       "test": "测试",
       "testTitle": "使用这些设置打开连接，然后关闭",
       "testSucceeded": "已连接到 {{name}}。",
@@ -47,6 +47,7 @@
     "workspace": {
       "resizeExplorer": "调整资源管理器宽度",
       "resizeEditor": "调整编辑器高度",
+      "cancelledClosed": "已取消。连接已关闭；请重新连接以继续。",
       "explorer": {
         "label": "架构",
         "filter": "筛选表…",

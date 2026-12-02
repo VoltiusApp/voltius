@@ -82,6 +82,7 @@
     "db-read-only": "Toto připojení je jen pro čtení, příkaz proto nebyl odeslán: změnil by data.",
     "db-tls-failed": "Zabezpečené (TLS) připojení k databázi selhalo. Zkontrolujte certifikát serveru nebo režim TLS připojení.",
     "db-cancelled": "Dotaz byl zrušen.",
+    "db-closed": "Připojení k databázi bylo ukončeno. Pro pokračování se znovu připojte.",
     "pair": {
       "ended": {
         "accountDevice": "Druhé zařízení je přihlášené k účtu Voltius. Přihlaste se tady raději stejným účtem.",

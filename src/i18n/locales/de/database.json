@@ -31,7 +31,7 @@
         "production": "Produktion"
       },
       "readOnly": "Schreibgeschützt",
-      "readOnlyHint": "Anweisungen ablehnen, die Daten ändern",
+      "readOnlyHint": "Blockiert Änderungen aus Voltius. Nur ein schreibgeschütztes Datenbankkonto garantiert das.",
       "test": "Testen",
       "testTitle": "Mit diesen Einstellungen verbinden und die Verbindung wieder schließen",
       "testSucceeded": "Mit {{name}} verbunden.",
@@ -47,6 +47,7 @@
     "workspace": {
       "resizeExplorer": "Explorer-Breite ändern",
       "resizeEditor": "Editor-Höhe ändern",
+      "cancelledClosed": "Abgebrochen. Die Verbindung wurde geschlossen; verbinde dich neu, um fortzufahren.",
       "explorer": {
         "label": "Schema",
         "filter": "Tabellen filtern…",

@@ -31,7 +31,7 @@
         "production": "Production"
       },
       "readOnly": "Read-only",
-      "readOnlyHint": "Refuse statements that change data",
+      "readOnlyHint": "Blocks changes made from Voltius. Only a read-only database account guarantees it.",
       "test": "Test",
       "testTitle": "Open a connection with these settings, then close it",
       "testSucceeded": "Connected to {{name}}.",
@@ -47,6 +47,7 @@
     "workspace": {
       "resizeExplorer": "Resize explorer",
       "resizeEditor": "Resize editor",
+      "cancelledClosed": "Cancelled. The connection was closed; reconnect to continue.",
       "explorer": {
         "label": "Schema",
         "filter": "Filter tables…",

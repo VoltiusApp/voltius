@@ -14,6 +14,8 @@ vi.mock("@/services/database", () => db);
 
 import { useDatabaseStore } from "./databaseStore";
 import { useSessionStore } from "./sessionStore";
+import { BackendError } from "@/services/backendErrors";
+import i18n from "@/i18n";
 
 const ID = "s1";
 const store = () => useDatabaseStore.getState();
@@ -26,6 +28,8 @@ const selectOne = (value: number): DbEvent[] => [
   { kind: "rows", rows: [[{ t: "int", v: value }]] },
   { kind: "done", summary: { rows_affected: null, truncated: false, elapsed_ms: 3 } },
 ];
+const closed = () => new BackendError("db-closed", "session closed");
+const tabState = () => useSessionStore.getState().sessions[0];
 const updated = { rows_affected: 2, truncated: false, elapsed_ms: 1 };
 const update: DbEvent[] = [{ kind: "done", summary: updated }];
 
@@ -120,5 +124,33 @@ describe("databaseStore", () => {
     await store().loadSchema(ID);
     expect(db.dbExecute).not.toHaveBeenCalled();
     expect(db.dbSchema).not.toHaveBeenCalled();
+  });
+
+  it("moves the tab to its reconnect overlay when the backend session closed, keeping the editor", async () => {
+    store().setText(ID, "SELECT 1");
+    scripted({ "SELECT 1": closed() });
+    await store().run(ID, "SELECT 1");
+    expect(tabState()).toMatchObject({ status: "error", errorCode: "db-closed" });
+    expect(state().text).toBe("SELECT 1");
+    await store().run(ID, "SELECT 1");
+    expect(db.dbExecute).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when a cancel closed the connection", async () => {
+    let reject: (e: unknown) => void = () => {};
+    db.dbExecute.mockImplementation(() => new Promise((_, fail) => { reject = fail; }));
+    const running = store().run(ID, "SELECT 1");
+    await store().cancel(ID);
+    reject(closed());
+    await running;
+    const message = i18n.t("database.workspace.cancelledClosed");
+    expect(state().runError?.message).toBe(message);
+    expect(tabState()).toMatchObject({ status: "error", errorMessage: message });
+  });
+
+  it("keeps the tab connected after a plain query error", async () => {
+    scripted({ BAD: new BackendError("db-cancelled", "query cancelled") });
+    await store().run(ID, "BAD");
+    expect(tabState().status).toBe("connected");
   });
 });

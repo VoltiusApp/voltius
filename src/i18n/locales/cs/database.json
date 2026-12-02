@@ -31,7 +31,7 @@
         "production": "Produkce"
       },
       "readOnly": "Jen pro čtení",
-      "readOnlyHint": "Odmítat příkazy, které mění data",
+      "readOnlyHint": "Blokuje změny provedené z Voltius. Zaručí to jen databázový účet jen pro čtení.",
       "test": "Otestovat",
       "testTitle": "Otevřít spojení s tímto nastavením a pak ho zavřít",
       "testSucceeded": "Připojeno k {{name}}.",
@@ -47,6 +47,7 @@
     "workspace": {
       "resizeExplorer": "Změnit šířku průzkumníka",
       "resizeEditor": "Změnit výšku editoru",
+      "cancelledClosed": "Zrušeno. Připojení bylo ukončeno; pro pokračování se znovu připojte.",
       "explorer": {
         "label": "Schéma",
         "filter": "Filtrovat tabulky…",

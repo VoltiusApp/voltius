@@ -12,6 +12,7 @@ struct Case {
     kinds: &'static [&'static str],
     ten_rows: &'static str,
     sleep: &'static str,
+    bypasses: &'static [&'static str],
 }
 
 const TEN_ROWS: &str =
@@ -34,6 +35,12 @@ const POSTGRES: Case = Case {
     ],
     ten_rows: TEN_ROWS,
     sleep: "SELECT pg_sleep(60)",
+    bypasses: &[
+        "SELECT set_config('default_transaction_read_only', 'off', false)",
+        "SELECT set_config('standard_conforming_strings', 'off', false)",
+        "WITH x AS (SELECT '\\''), d AS (DELETE FROM voltius_live_t RETURNING 1) \
+            SELECT 1 FROM d -- '",
+    ],
 };
 
 const MYSQL: Case = Case {
@@ -43,11 +50,15 @@ const MYSQL: Case = Case {
     kinds: MYSQL_KINDS,
     ten_rows: TEN_ROWS,
     sleep: "SELECT SLEEP(60)",
+    bypasses: &["SELECT 1 /*! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */"],
 };
 
 const MARIADB: Case = Case {
     engine: Engine::Mariadb,
     env: "VOLTIUS_DB_TEST_MARIADB",
+    bypasses: &[
+        "SELECT 1 /*M! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */",
+    ],
     ..MYSQL
 };
 
@@ -62,6 +73,11 @@ const MSSQL: Case = Case {
     ],
     ten_rows: "WITH s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 10) SELECT n FROM s",
     sleep: "WAITFOR DELAY '00:01:00'",
+    bypasses: &[
+        "SELECT 1 DROP TABLE voltius_live_t",
+        "SELECT 1 TRUNCATE TABLE voltius_live_t",
+        "SELECT 1 EXEC('DEL'+'ETE FROM voltius_live_t')",
+    ],
 };
 
 const SQLITE: Case = Case {
@@ -72,6 +88,7 @@ const SQLITE: Case = Case {
     ten_rows: TEN_ROWS,
     sleep: "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 10000000000) \
         SELECT count(*) FROM c",
+    bypasses: &[],
 };
 
 const EXEC: ExecOptions = ExecOptions {
@@ -182,6 +199,22 @@ async fn check_cancel(case: &Case, session: &mut dyn Session) {
     assert!(started.elapsed() < Duration::from_secs(20));
 }
 
+async fn check_bypasses(case: &Case, writer: &mut dyn Session, guarded: &mut dyn Session) {
+    collect(
+        writer,
+        "INSERT INTO voltius_live_t (id, name) VALUES (1, 'x')",
+        EXEC,
+    )
+    .await;
+    for sql in case.bypasses {
+        let mut sink = Collected::default();
+        let outcome = guarded.execute(sql, &EXEC, &mut sink).await;
+        assert!(outcome.is_err(), "read-only connection ran {sql}");
+    }
+    let left = collect(writer, "SELECT id FROM voltius_live_t", EXEC).await;
+    assert_eq!(left.results[0].1.len(), 1, "a bypass changed the table");
+}
+
 async fn suite(case: &Case) {
     let dir = tempfile::tempdir().unwrap();
     let network = case.engine != Engine::Sqlite;
@@ -215,6 +248,7 @@ async fn suite(case: &Case) {
     let refused = guarded.execute(insert, &EXEC, &mut sink).await.unwrap_err();
     assert_eq!(refused.kind, DbErrorKind::ReadOnly);
     collect(guarded.as_mut(), "SELECT id FROM voltius_live_t", EXEC).await;
+    check_bypasses(case, session.as_mut(), guarded.as_mut()).await;
     guarded.close().await;
     collect(session.as_mut(), "DROP TABLE voltius_live_t", EXEC).await;
     session.close().await;
