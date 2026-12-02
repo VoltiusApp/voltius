@@ -14,6 +14,13 @@
       "newFolder": "Neuer Ordner",
       "systemShell": "Systemstandard"
     },
+    "shortcut": {
+      "create": "Desktop-Verknüpfung erstellen",
+      "created": "Verknüpfung erstellt: {{path}}",
+      "failed": "Die Verknüpfung konnte nicht erstellt werden: {{error}}",
+      "missing": "Der Host dieser Verknüpfung ist auf diesem Gerät nicht vorhanden.",
+      "refused": "Dieser Link stammt nicht von einer auf diesem Gerät erstellten Verknüpfung und öffnet daher nichts."
+    },
     "card": {
       "pin": "Anheften",
       "unpin": "Lösen",
