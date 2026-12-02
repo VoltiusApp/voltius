@@ -1,0 +1,134 @@
+{
+  "database": {
+    "grid": {
+      "label": "数据网格",
+      "empty": "无行",
+      "loadingMore": "正在加载更多行…",
+      "loading": "加载中…",
+      "null": "NULL",
+      "default": "DEFAULT",
+      "newRow": "新建",
+      "rowStatus": {
+        "inserted": "新行",
+        "deleted": "已标记删除",
+        "updated": "已更改"
+      },
+      "header": {
+        "sortHint": "点击排序 · Shift+点击添加到排序",
+        "sortAsc": "升序排序",
+        "sortDesc": "降序排序",
+        "clearSort": "清除排序",
+        "primaryKey": "主键（位置 {{position}}）",
+        "foreignKey": "引用 {{target}}",
+        "menu": "列选项",
+        "columns": "显示或隐藏列",
+        "hide": "隐藏列",
+        "show": "显示列",
+        "showAll": "显示所有列",
+        "pin": "固定列",
+        "unpin": "取消固定列",
+        "autoFit": "按内容调整宽度",
+        "selectColumn": "选择列",
+        "copyName": "复制列名",
+        "resize": "拖动调整大小 · 双击自适应",
+        "selectAll": "全选"
+      },
+      "menu": {
+        "edit": "编辑",
+        "editInEditor": "在编辑器中编辑…",
+        "setNull": "设为 NULL",
+        "setDefault": "设为 DEFAULT",
+        "revert": "还原更改",
+        "copy": "复制",
+        "copyAs": "复制为",
+        "paste": "粘贴",
+        "formats": {
+          "tsv": "TSV",
+          "csv": "CSV",
+          "json": "JSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown"
+        },
+        "filter": "按此值筛选",
+        "filterOps": {
+          "eq": "等于 {{value}}",
+          "ne": "不等于 {{value}}",
+          "gt": "大于 {{value}}",
+          "lt": "小于 {{value}}",
+          "isNull": "IS NULL",
+          "isNotNull": "IS NOT NULL"
+        },
+        "navigateForeignKey": "转到引用的行",
+        "insertRow": "插入行",
+        "duplicateRow": "复制行",
+        "deleteRow": "删除行",
+        "restoreRow": "恢复行",
+        "openDetail": "行详情",
+        "undo": "撤销",
+        "redo": "重做"
+      },
+      "disabled": {
+        "readOnly": "此处无法编辑",
+        "readOnlyColumn": "此列为只读",
+        "deletedRow": "该行已标记删除",
+        "sqliteDefault": "SQLite 无法将现有值重置为默认值",
+        "notNullable": "此列不接受 NULL",
+        "noTable": "仅适用于表数据",
+        "binaryFilter": "二进制值不能用作筛选条件"
+      },
+      "editor": {
+        "apply": "应用",
+        "cancel": "取消",
+        "hint": "Enter 应用 · Esc 取消",
+        "multilineHint": "Ctrl+Enter 应用 · Esc 取消",
+        "pickDate": "选择日期",
+        "format": "格式化",
+        "valid": "有效的 JSON",
+        "true": "true",
+        "false": "false",
+        "choose": "选择一个值",
+        "invalid": {
+          "integer": "请输入整数",
+          "number": "请输入数字",
+          "boolean": "请输入 true 或 false",
+          "json": "无效的 JSON",
+          "uuid": "请输入 UUID",
+          "hex": "请输入十六进制字节",
+          "required": "此列不接受 NULL"
+        },
+        "binary": {
+          "size_one": "{{count}} 字节",
+          "size_other": "{{count}} 字节",
+          "preview": "显示前 {{count}} 字节",
+          "empty": "无数据",
+          "load": "加载文件…",
+          "save": "保存到文件…",
+          "tooLarge": "请选择不超过 2 MiB 的文件",
+          "readFailed": "无法读取文件：{{message}}",
+          "saveFailed": "无法保存文件：{{message}}"
+        }
+      },
+      "detail": {
+        "title": "行详情",
+        "row": "第 {{number}} 行",
+        "newRow": "新行 {{number}}",
+        "previous": "上一行",
+        "next": "下一行",
+        "close": "关闭行详情",
+        "empty": "选择一行以查看其值"
+      },
+      "toast": {
+        "copied_one": "已复制 {{count}} 个单元格",
+        "copied_other": "已复制 {{count}} 个单元格",
+        "copyFailed": "无法复制：{{message}}",
+        "pasteFailed": "无法粘贴：{{message}}",
+        "pasteSkipped_one": "{{count}} 个单元格未粘贴（只读、已删除或位于网格之外）",
+        "pasteSkipped_other": "{{count}} 个单元格未粘贴（只读、已删除或位于网格之外）",
+        "pasteInvalid_one": "{{count}} 个值与其列类型不匹配，已跳过",
+        "pasteInvalid_other": "{{count}} 个值与其列类型不匹配，已跳过",
+        "invalidDiscarded": "该值与列类型不匹配，已丢弃",
+        "editFailed": "无法更改该值：{{message}}"
+      }
+    }
+  }
+}

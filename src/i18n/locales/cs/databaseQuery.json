@@ -1,0 +1,201 @@
+{
+  "database": {
+    "query": {
+      "label": {
+        "run": "Dotaz",
+        "script_one": "Skript ({{count}} příkaz)",
+        "script_few": "Skript ({{count}} příkazy)",
+        "script_many": "Skript ({{count}} příkazu)",
+        "script_other": "Skript ({{count}} příkazů)",
+        "explain": "Explain"
+      },
+      "notice": {
+        "noStatement": "Umístěte kurzor do příkazu nebo vyberte SQL ke spuštění.",
+        "cancelFailed": "Běžící příkaz se nepodařilo zrušit: {{error}}",
+        "cancelledQueued": "Zrušeno dříve, než se příkaz spustil."
+      },
+      "editor": {
+        "label": "Editor SQL",
+        "placeholder": "Napište SQL… {{shortcut}} spustí příkaz pod kurzorem"
+      },
+      "toolbar": {
+        "label": "Panel dotazů",
+        "run": "Spustit příkaz pod kurzorem nebo výběr",
+        "runShort": "Spustit",
+        "runScript": "Spustit skript",
+        "scriptOptions": "Možnosti skriptu",
+        "continueOnError": "Pokračovat při chybě",
+        "cancel": "Zrušit běžící příkaz",
+        "explain": "Plán provedení",
+        "explainAnalyze": "Explain analyze (příkaz se provede)",
+        "format": "Formátovat SQL",
+        "comment": "Přepnout komentář",
+        "open": "Otevřít soubor SQL",
+        "save": "Uložit",
+        "saveQuery": "Uložit jako uložený dotaz",
+        "history": "Historie dotazů",
+        "saved": "Uložené dotazy",
+        "maxRows": "Limit řádků na výsledek",
+        "rows_one": "{{formatted}} řádek",
+        "rows_few": "{{formatted}} řádky",
+        "rows_many": "{{formatted}} řádku",
+        "rows_other": "{{formatted}} řádků",
+        "autoCommit": "Automatické potvrzení",
+        "autoCommitHint": "Vypnuto: první zapisující příkaz otevře transakci, kterou potvrdíte nebo vrátíte zpět.",
+        "transactionOpen_one": "Transakce · {{count}} příkaz",
+        "transactionOpen_few": "Transakce · {{count}} příkazy",
+        "transactionOpen_many": "Transakce · {{count}} příkazu",
+        "transactionOpen_other": "Transakce · {{count}} příkazů"
+      },
+      "params": {
+        "title": "Parametry dotazu",
+        "subtitle": "Hodnoty pro pojmenované :parametry v SQL.",
+        "placeholder": "Hodnota",
+        "run": "Spustit",
+        "typeOf": "Typ parametru {{name}}",
+        "types": {
+          "auto": "Automaticky",
+          "text": "Text",
+          "number": "Číslo",
+          "null": "NULL"
+        }
+      },
+      "danger": {
+        "title": "Spustit rizikové příkazy?",
+        "message": "Tyto příkazy mohou změnit nebo odstranit velké množství dat:",
+        "productionMessage": "Tyto příkazy mění data v produkční databázi.",
+        "production": "Produkční připojení",
+        "confirm": "Přesto spustit",
+        "analyzeTitle": "Spustit EXPLAIN ANALYZE?",
+        "analyzeMessage": "EXPLAIN ANALYZE příkaz provede. Jeho změny se projeví, pokud je nevrátíte zpět.",
+        "analyzeConfirm": "Provést a vysvětlit",
+        "reasons": {
+          "update-without-where": "UPDATE bez WHERE změní každý řádek",
+          "delete-without-where": "DELETE bez WHERE odstraní každý řádek",
+          "drop": "DROP odstraní objekty i jejich data",
+          "truncate": "TRUNCATE odstraní všechny řádky",
+          "alter": "ALTER mění strukturu"
+        }
+      },
+      "saveQuery": {
+        "title": "Uložit dotaz",
+        "name": "Název",
+        "folder": "Složka (volitelné)",
+        "thisConnection": "Zobrazit jen pro toto připojení",
+        "memoryOnly": "Toto připojení není uloženo v trezoru, proto se dotaz uchová jen do zavření Voltius.",
+        "saved": "Uloženo „{{name}}“"
+      },
+      "saved": {
+        "title": "Uložené dotazy",
+        "search": "Filtrovat uložené dotazy",
+        "thisConnection": "Toto připojení",
+        "all": "Vše",
+        "empty": "Zatím žádné uložené dotazy.",
+        "loadFailed": "Uložené dotazy se nepodařilo načíst: {{error}}",
+        "saveFailed": "Uložené dotazy se nepodařilo uložit: {{error}}",
+        "rename": "Přejmenovat",
+        "deleteTitle": "Smazat uložený dotaz?",
+        "deleteMessage": "„{{name}}“ bude odstraněn z tohoto trezoru."
+      },
+      "history": {
+        "title": "Historie",
+        "search": "Hledat v historii",
+        "empty": "Zatím žádné příkazy.",
+        "memoryOnly": "Neuložené připojení: historie se uchovává jen v paměti.",
+        "clear": "Vymazat historii",
+        "clearTitle": "Vymazat historii dotazů?",
+        "clearMessage": "Všechny příkazy uložené pro tento trezor budou odstraněny.",
+        "failed": "Selhalo",
+        "loadFailed": "Historii se nepodařilo načíst: {{error}}",
+        "saveFailed": "Historii se nepodařilo uložit: {{error}}"
+      },
+      "file": {
+        "tooLarge": "Soubory SQL jsou omezeny na 1 MiB.",
+        "saved": "Uloženo: {{name}}"
+      },
+      "split": {
+        "resize": "Změnit velikost editoru a výsledků"
+      }
+    },
+    "results": {
+      "empty": "Spusťte příkaz, abyste viděli výsledky.",
+      "emptyHint": "{{shortcut}} spustí příkaz pod kurzorem.",
+      "running": "Probíhá… {{seconds}} s",
+      "tabs": {
+        "label": "Výsledky",
+        "result": "Výsledek {{index}} · {{rows}}",
+        "messages": "Zprávy"
+      },
+      "grid": {
+        "rows_one": "{{count}} řádek",
+        "rows_few": "{{count}} řádky",
+        "rows_many": "{{count}} řádku",
+        "rows_other": "{{count}} řádků",
+        "truncated": "Omezeno na prvních {{count}}",
+        "loadAll": "Načíst vše (až {{max}})",
+        "elapsed": "{{ms}} ms",
+        "editable": "Lze upravovat: změny se zapisují do {{table}}",
+        "readOnly": {
+          "statement": "Jen pro čtení: upravovat lze pouze jednoduché SELECT nad jednou tabulkou",
+          "noPrimaryKey": "Jen pro čtení: {{table}} nemá primární klíč",
+          "keyMissing": "Jen pro čtení: výsledek neobsahuje úplný primární klíč tabulky {{table}}",
+          "columns": "Jen pro čtení: sloupce výsledku neodpovídají sloupcům tabulky {{table}}",
+          "session": "Připojení jen pro čtení",
+          "metadata": "Jen pro čtení: strukturu tabulky {{table}} se nepodařilo načíst"
+        },
+        "apply": "Použít ({{count}})",
+        "applying": "Používání…",
+        "discard": "Zahodit",
+        "discardOnRun": "Výsledky obsahují neuložené úpravy řádků. Opětovné spuštění dotazu je zahodí.",
+        "discardAndRun": "Zahodit a spustit",
+        "applied_one": "Uložena {{count}} změna do {{table}}",
+        "applied_few": "Uloženy {{count}} změny do {{table}}",
+        "applied_many": "Uložena {{count}} změny do {{table}}",
+        "applied_other": "Uloženo {{count}} změn do {{table}}",
+        "applyFailed": "Změny se nepodařilo uložit: {{error}}",
+        "applyLabel": "Úprava {{table}}",
+        "noRows": "Žádné řádky"
+      },
+      "messages": {
+        "ok": "OK",
+        "returned_one": "Vrácen {{count}} řádek",
+        "returned_few": "Vráceny {{count}} řádky",
+        "returned_many": "Vrácen {{count}} řádku",
+        "returned_other": "Vráceno {{count}} řádků",
+        "affected_one": "Ovlivněn {{count}} řádek",
+        "affected_few": "Ovlivněny {{count}} řádky",
+        "affected_many": "Ovlivněn {{count}} řádku",
+        "affected_other": "Ovlivněno {{count}} řádků",
+        "empty": "Zatím žádné zprávy.",
+        "jump": "Zobrazit v editoru"
+      },
+      "export": {
+        "button": "Exportovat nebo kopírovat řádky",
+        "short": "Export",
+        "formats": {
+          "csv": "CSV",
+          "tsv": "TSV",
+          "json": "JSON",
+          "ndjson": "NDJSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown",
+          "html": "HTML",
+          "xlsx": "Excel (XLSX)"
+        },
+        "toFile": "Uložit jako {{format}}…",
+        "copyAs": "Kopírovat jako {{format}}",
+        "wholeTable": "Celá tabulka jako {{format}}…",
+        "saved_one": "Exportován {{count}} řádek jako {{format}}",
+        "saved_few": "Exportovány {{count}} řádky jako {{format}}",
+        "saved_many": "Exportován {{count}} řádku jako {{format}}",
+        "saved_other": "Exportováno {{count}} řádků jako {{format}}",
+        "copied_one": "Zkopírován {{count}} řádek jako {{format}}",
+        "copied_few": "Zkopírovány {{count}} řádky jako {{format}}",
+        "copied_many": "Zkopírován {{count}} řádku jako {{format}}",
+        "copied_other": "Zkopírováno {{count}} řádků jako {{format}}",
+        "failed": "Export se nezdařil: {{error}}",
+        "tableLabel": "Export {{table}}"
+      }
+    }
+  }
+}

@@ -438,11 +438,23 @@ pub fn secrets_rekey(
     save(inner)
 }
 
+/// The generic commands never expose keys another module owns with its own
+/// access checks (database credentials: see `database::is_reserved_secret_key`).
+fn ensure_generic_key(key: &str) -> Result<(), AppError> {
+    if crate::database::is_reserved_secret_key(key) {
+        return Err(AppError::Msg(
+            "This vault entry is managed by the database workbench".into(),
+        ));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn secrets_get(
     state: tauri::State<SecretsStore>,
     key: String,
 ) -> Result<Option<String>, AppError> {
+    ensure_generic_key(&key)?;
     state.get(&key)
 }
 
@@ -452,11 +464,13 @@ pub fn secrets_set(
     key: String,
     value: String,
 ) -> Result<(), AppError> {
+    ensure_generic_key(&key)?;
     state.set(key, value)
 }
 
 #[tauri::command]
 pub fn secrets_delete(state: tauri::State<SecretsStore>, key: String) -> Result<(), AppError> {
+    ensure_generic_key(&key)?;
     state.delete(&key)
 }
 
@@ -465,6 +479,9 @@ pub fn secrets_purge(
     state: tauri::State<SecretsStore>,
     keys: Vec<String>,
 ) -> Result<Vec<String>, AppError> {
+    for key in &keys {
+        ensure_generic_key(key)?;
+    }
     state.purge(&keys)
 }
 

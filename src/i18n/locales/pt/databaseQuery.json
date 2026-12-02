@@ -1,0 +1,192 @@
+{
+  "database": {
+    "query": {
+      "label": {
+        "run": "Consulta",
+        "script_one": "Script ({{count}} instrução)",
+        "script_many": "Script ({{count}} instruções)",
+        "script_other": "Script ({{count}} instruções)",
+        "explain": "Explain"
+      },
+      "notice": {
+        "noStatement": "Coloque o cursor em uma instrução ou selecione o SQL a executar.",
+        "cancelFailed": "Não foi possível cancelar a instrução em execução: {{error}}",
+        "cancelledQueued": "Cancelado antes de a instrução começar."
+      },
+      "editor": {
+        "label": "Editor SQL",
+        "placeholder": "Escreva SQL… {{shortcut}} executa a instrução sob o cursor"
+      },
+      "toolbar": {
+        "label": "Barra de ferramentas de consulta",
+        "run": "Executar instrução sob o cursor ou seleção",
+        "runShort": "Executar",
+        "runScript": "Executar script",
+        "scriptOptions": "Opções do script",
+        "continueOnError": "Continuar em caso de erro",
+        "cancel": "Cancelar instrução em execução",
+        "explain": "Plano de execução",
+        "explainAnalyze": "Explain analyze (executa a instrução)",
+        "format": "Formatar SQL",
+        "comment": "Alternar comentário",
+        "open": "Abrir arquivo SQL",
+        "save": "Salvar",
+        "saveQuery": "Salvar como consulta salva",
+        "history": "Histórico de consultas",
+        "saved": "Consultas salvas",
+        "maxRows": "Limite de linhas por resultado",
+        "rows_one": "{{formatted}} linha",
+        "rows_many": "{{formatted}} linhas",
+        "rows_other": "{{formatted}} linhas",
+        "autoCommit": "Confirmação automática",
+        "autoCommitHint": "Desativada: a primeira instrução de escrita abre uma transação que você confirma ou reverte.",
+        "transactionOpen_one": "Transação · {{count}} instrução",
+        "transactionOpen_many": "Transação · {{count}} instruções",
+        "transactionOpen_other": "Transação · {{count}} instruções"
+      },
+      "params": {
+        "title": "Parâmetros da consulta",
+        "subtitle": "Valores dos :parâmetros nomeados no SQL.",
+        "placeholder": "Valor",
+        "run": "Executar",
+        "typeOf": "Tipo de {{name}}",
+        "types": {
+          "auto": "Auto",
+          "text": "Texto",
+          "number": "Número",
+          "null": "NULL"
+        }
+      },
+      "danger": {
+        "title": "Executar instruções arriscadas?",
+        "message": "Estas instruções podem alterar ou remover muitos dados:",
+        "productionMessage": "Estas instruções alteram dados em um banco de dados de produção.",
+        "production": "Conexão de produção",
+        "confirm": "Executar mesmo assim",
+        "analyzeTitle": "Executar EXPLAIN ANALYZE?",
+        "analyzeMessage": "EXPLAIN ANALYZE executa a instrução. Suas alterações entram em vigor, a menos que você as reverta.",
+        "analyzeConfirm": "Executar e explicar",
+        "reasons": {
+          "update-without-where": "UPDATE sem WHERE altera todas as linhas",
+          "delete-without-where": "DELETE sem WHERE remove todas as linhas",
+          "drop": "DROP remove objetos e seus dados",
+          "truncate": "TRUNCATE remove todas as linhas",
+          "alter": "ALTER altera a estrutura"
+        }
+      },
+      "saveQuery": {
+        "title": "Salvar consulta",
+        "name": "Nome",
+        "folder": "Pasta (opcional)",
+        "thisConnection": "Mostrar apenas para esta conexão",
+        "memoryOnly": "Esta conexão não está salva em um cofre, então a consulta é mantida apenas até o Voltius ser fechado.",
+        "saved": "\"{{name}}\" salva"
+      },
+      "saved": {
+        "title": "Consultas salvas",
+        "search": "Filtrar consultas salvas",
+        "thisConnection": "Esta conexão",
+        "all": "Todas",
+        "empty": "Nenhuma consulta salva ainda.",
+        "loadFailed": "Não foi possível carregar as consultas salvas: {{error}}",
+        "saveFailed": "Não foi possível armazenar as consultas salvas: {{error}}",
+        "rename": "Renomear",
+        "deleteTitle": "Excluir consulta salva?",
+        "deleteMessage": "\"{{name}}\" será removida deste cofre."
+      },
+      "history": {
+        "title": "Histórico",
+        "search": "Pesquisar no histórico",
+        "empty": "Nenhuma instrução ainda.",
+        "memoryOnly": "Conexão não salva: o histórico é mantido apenas na memória.",
+        "clear": "Limpar histórico",
+        "clearTitle": "Limpar o histórico de consultas?",
+        "clearMessage": "Todas as instruções armazenadas para este cofre serão removidas.",
+        "failed": "Falhou",
+        "loadFailed": "Não foi possível carregar o histórico: {{error}}",
+        "saveFailed": "Não foi possível armazenar o histórico: {{error}}"
+      },
+      "file": {
+        "tooLarge": "Arquivos SQL são limitados a 1 MiB.",
+        "saved": "{{name}} salvo"
+      },
+      "split": {
+        "resize": "Redimensionar editor e resultados"
+      }
+    },
+    "results": {
+      "empty": "Execute uma instrução para ver os resultados.",
+      "emptyHint": "{{shortcut}} executa a instrução sob o cursor.",
+      "running": "Executando… {{seconds}} s",
+      "tabs": {
+        "label": "Resultados",
+        "result": "Resultado {{index}} · {{rows}}",
+        "messages": "Mensagens"
+      },
+      "grid": {
+        "rows_one": "{{count}} linha",
+        "rows_many": "{{count}} linhas",
+        "rows_other": "{{count}} linhas",
+        "truncated": "Limitado às primeiras {{count}}",
+        "loadAll": "Carregar tudo (até {{max}})",
+        "elapsed": "{{ms}} ms",
+        "editable": "Editável: as alterações são gravadas em {{table}}",
+        "readOnly": {
+          "statement": "Somente leitura: apenas SELECTs simples de uma única tabela podem ser editados",
+          "noPrimaryKey": "Somente leitura: {{table}} não tem chave primária",
+          "keyMissing": "Somente leitura: o resultado não inclui a chave primária completa de {{table}}",
+          "columns": "Somente leitura: as colunas do resultado não correspondem às colunas de {{table}}",
+          "session": "Conexão somente leitura",
+          "metadata": "Somente leitura: não foi possível ler a estrutura de {{table}}"
+        },
+        "apply": "Aplicar ({{count}})",
+        "applying": "Aplicando…",
+        "discard": "Descartar",
+        "discardOnRun": "Os resultados têm edições de linha não salvas. Executar a consulta novamente as descarta.",
+        "discardAndRun": "Descartar e executar",
+        "applied_one": "{{count}} alteração salva em {{table}}",
+        "applied_many": "{{count}} alterações salvas em {{table}}",
+        "applied_other": "{{count}} alterações salvas em {{table}}",
+        "applyFailed": "Não foi possível salvar as alterações: {{error}}",
+        "applyLabel": "Editar {{table}}",
+        "noRows": "Nenhuma linha"
+      },
+      "messages": {
+        "ok": "OK",
+        "returned_one": "{{count}} linha retornada",
+        "returned_many": "{{count}} linhas retornadas",
+        "returned_other": "{{count}} linhas retornadas",
+        "affected_one": "{{count}} linha afetada",
+        "affected_many": "{{count}} linhas afetadas",
+        "affected_other": "{{count}} linhas afetadas",
+        "empty": "Nenhuma mensagem ainda.",
+        "jump": "Mostrar no editor"
+      },
+      "export": {
+        "button": "Exportar ou copiar linhas",
+        "short": "Exportar",
+        "formats": {
+          "csv": "CSV",
+          "tsv": "TSV",
+          "json": "JSON",
+          "ndjson": "NDJSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown",
+          "html": "HTML",
+          "xlsx": "Excel (XLSX)"
+        },
+        "toFile": "Salvar como {{format}}…",
+        "copyAs": "Copiar como {{format}}",
+        "wholeTable": "Tabela inteira como {{format}}…",
+        "saved_one": "{{count}} linha exportada como {{format}}",
+        "saved_many": "{{count}} linhas exportadas como {{format}}",
+        "saved_other": "{{count}} linhas exportadas como {{format}}",
+        "copied_one": "{{count}} linha copiada como {{format}}",
+        "copied_many": "{{count}} linhas copiadas como {{format}}",
+        "copied_other": "{{count}} linhas copiadas como {{format}}",
+        "failed": "Falha na exportação: {{error}}",
+        "tableLabel": "Exportar {{table}}"
+      }
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "database": {
+    "shared": {
+      "readOnlyBlocked": "此连接为只读，只能执行读取语句。",
+      "sessionClosed": "数据库连接已关闭。",
+      "finishTransactionFirst": "切换到自动提交前，请先提交或回滚当前事务。",
+      "ddlFailed": "第 {{index}} 条语句（共 {{total}} 条）执行失败（之前的语句已执行）：{{error}}",
+      "ddlFailedRolledBack": "第 {{index}} 条语句（共 {{total}} 条）执行失败。未做任何更改：{{error}}",
+      "transactionOutcomeUnknown": "更改失败，且回滚未完成。重试前请重新连接并检查该表。{{error}}",
+      "commit": "提交",
+      "rollback": "回滚",
+      "begin": "开始事务",
+      "cancel": "取消",
+      "close": "关闭",
+      "apply": "应用",
+      "refresh": "刷新",
+      "copy": "复制",
+      "copied": "已复制",
+      "save": "保存",
+      "delete": "删除",
+      "loading": "加载中…",
+      "retry": "重试",
+      "engines": {
+        "postgresql": "PostgreSQL",
+        "sqlserver": "SQL Server",
+        "mysql": "MySQL",
+        "mariadb": "MariaDB",
+        "sqlite": "SQLite"
+      },
+      "environments": {
+        "none": "无环境",
+        "production": "生产",
+        "staging": "预发布",
+        "development": "开发",
+        "test": "测试"
+      },
+      "objectKinds": {
+        "table": "表",
+        "view": "视图",
+        "materialized-view": "物化视图",
+        "function": "函数",
+        "procedure": "存储过程",
+        "trigger": "触发器",
+        "sequence": "序列"
+      },
+      "objectKind": {
+        "table": "表",
+        "view": "视图",
+        "materialized-view": "物化视图",
+        "function": "函数",
+        "procedure": "存储过程",
+        "trigger": "触发器",
+        "sequence": "序列"
+      }
+    }
+  }
+}

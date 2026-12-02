@@ -5,6 +5,7 @@ import {
   type GridTable,
   type Statement,
 } from "./gridEdits.ts";
+import type { TableDetails } from "./types.ts";
 
 export interface DatabaseObject {
   schema: string;
@@ -93,6 +94,31 @@ export function tableInfo(table: DatabaseObject, rows: Cell[][]): TableInfo {
       .filter((k) => k.ordinal > 0)
       .sort((a, b) => a.ordinal - b.ordinal)
       .map((k) => k.index),
+  };
+}
+
+/**
+ * Grid metadata from describeTable output. Columns stay writable only when
+ * the table is `editable`; a primary key with a column missing from the
+ * projection yields no key, so rows cannot be addressed by a partial key.
+ */
+export function tableInfoFromDetails(
+  details: TableDetails,
+  editable: boolean,
+): TableInfo {
+  const columns = details.columns.map((column) => ({
+    name: column.name,
+    type: column.type,
+    writable: editable && column.writable,
+  }));
+  const key = details.primaryKey.map((name) =>
+    columns.findIndex((column) => column.name === name),
+  );
+  return {
+    schema: details.ref.schema,
+    name: details.ref.name,
+    columns,
+    primaryKey: key.some((index) => index < 0) ? [] : key,
   };
 }
 

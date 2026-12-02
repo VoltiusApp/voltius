@@ -40,6 +40,23 @@ function literal(engine: DatabaseEngine, value: Cell): string {
   return "'" + escaped + "'";
 }
 
+/**
+ * SQL literal for exports and dumps: the same values as `insertScript`, but
+ * plain quoted text whenever that means the same on every server setting
+ * (no backslashes or NUL; MySQL additionally only printable ASCII, because
+ * its client character set may differ). Non-finite numbers become quoted
+ * text ('NaN', 'Infinity') instead of failing the whole export.
+ */
+export function sqlLiteral(engine: DatabaseEngine, value: Cell): string {
+  if (typeof value === "number" && !Number.isFinite(value)) return "'" + String(value) + "'";
+  if (typeof value === "string" && engine !== "sqlserver") {
+    const mysql = engine === "mysql" || engine === "mariadb";
+    const plain = mysql ? /^[\x20-\x5b\x5d-\x7e\t\n\r]*$/ : /^[^\\\0]*$/;
+    if (plain.test(value)) return "'" + value.replaceAll("'", "''") + "'";
+  }
+  return literal(engine, value);
+}
+
 export function insertScript(
   engine: DatabaseEngine,
   table: GridTable,

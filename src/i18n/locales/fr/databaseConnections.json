@@ -1,0 +1,309 @@
+{
+  "database": {
+    "connections": {
+      "copyName": "{{name}} (copie)",
+      "library": {
+        "label": "Connexions de base de données enregistrées",
+        "loading": "Chargement des connexions…",
+        "loadFailed": "Impossible de charger les connexions de base de données"
+      },
+      "sections": {
+        "recent": "Récentes",
+        "noFolder": "Sans dossier",
+        "all": "Connexions"
+      },
+      "empty": {
+        "title": "Aucune connexion enregistrée",
+        "body": "Ajoutez une connexion manuellement, collez une URL de connexion ou détectez les bases de données exécutées dans Docker ou Coolify sur l'un de vos hôtes SSH.",
+        "noMatch": "Aucune connexion ne correspond à votre filtre."
+      },
+      "toolbar": {
+        "filter": "Filtrer par nom, hôte, dossier ou tag",
+        "new": "Nouvelle connexion",
+        "newBlank": "Nouvelle connexion",
+        "fromUrl": "Depuis une URL de connexion…",
+        "fromPgpass": "Importer depuis .pgpass…",
+        "discover": "Détecter",
+        "discoverTitle": "Rechercher les conteneurs PostgreSQL, MySQL, MariaDB et SQL Server sur un hôte SSH enregistré"
+      },
+      "card": {
+        "connect": "Se connecter",
+        "connectTo": "Se connecter à {{name}}",
+        "edit": "Modifier {{name}}",
+        "connected": "Connecté",
+        "readOnly": "Connexion en lecture seule",
+        "busy": "Une autre connexion est en cours d'ouverture"
+      },
+      "menu": {
+        "connect": "Se connecter",
+        "connectReadOnly": "Se connecter en lecture seule",
+        "edit": "Modifier",
+        "duplicate": "Dupliquer",
+        "copyUrl": "Copier l'URL de connexion",
+        "copyPath": "Copier le chemin du fichier",
+        "delete": "Supprimer"
+      },
+      "environmentShort": {
+        "production": "Prod",
+        "staging": "Préprod",
+        "development": "Dév",
+        "test": "Test"
+      },
+      "progress": {
+        "ssh": "Connexion de la route SSH via {{host}}…",
+        "database": "Connexion à la base de données…",
+        "opening": "Ouverture de {{name}}…"
+      },
+      "errors": {
+        "passwordRequired": "Saisissez le mot de passe de la base de données pour vous connecter.",
+        "notOpened": "La connexion n'a pas été ouverte.",
+        "openFailed": "Impossible d'ouvrir {{name}} : {{detail}}",
+        "deleteFailed": "Impossible de supprimer {{name}} : {{detail}}"
+      },
+      "route": {
+        "label": "Route de connexion",
+        "direct": "Directe",
+        "unknown": "Hôte SSH inconnu",
+        "unknownHint": "L'hôte SSH enregistré n'existe plus ou n'est pas partagé avec vous. Choisissez une autre route.",
+        "connectNow": "Se connecter maintenant",
+        "addressHint": "Saisissez l'adresse et le port de la base de données tels qu'ils sont vus depuis cet hôte SSH.",
+        "state": {
+          "connected": "Session SSH ouverte",
+          "connecting": "Connexion de la session SSH…",
+          "error": "La dernière tentative SSH a échoué. Elle sera relancée lors de la connexion.",
+          "idle": "Se connecte en arrière-plan à l'ouverture de cette base de données"
+        },
+        "missing": "L'hôte SSH de cette connexion n'existe plus. Modifiez la connexion et choisissez une autre route.",
+        "timeout": "La route SSH via {{host}} ne s'est pas connectée en {{seconds}} s. Ouvrez l'onglet de terminal de l'hôte pour répondre à toute invite (clé d'hôte, mot de passe, 2FA), puis réessayez.",
+        "closed": "La session SSH vers {{host}} a été fermée pendant la connexion.",
+        "failed": "La route SSH via {{host}} a échoué : {{detail}}"
+      },
+      "form": {
+        "label": "Connexion de base de données",
+        "newTitle": "Nouvelle connexion",
+        "editTitle": "Modifier la connexion",
+        "sections": {
+          "connection": "Connexion",
+          "server": "Serveur",
+          "credentials": "Identifiants",
+          "transport": "Transport",
+          "advanced": "Avancé",
+          "organization": "Organisation",
+          "file": "Fichier de base de données"
+        },
+        "name": "Nom",
+        "namePlaceholder": "p. ex. Boutique production",
+        "vault": "Coffre",
+        "engine": "Système de base de données",
+        "host": "Hôte",
+        "port": "Port",
+        "database": "Base de données",
+        "user": "Utilisateur",
+        "test": "Tester",
+        "testTitle": "Se connecter en lecture seule, exécuter le SQL d'initialisation puis se déconnecter pour vérifier les paramètres",
+        "save": "Enregistrer",
+        "saveTitle": "Enregistrer la connexion (Ctrl+S)",
+        "connect": "Se connecter",
+        "connectTitle": "Se connecter (Ctrl+Enter)",
+        "saveAndConnect": "Enregistrer et se connecter",
+        "chooseFile": "Choisir un fichier SQLite…",
+        "delete": "Supprimer la connexion"
+      },
+      "test": {
+        "ok": "Connecté · {{version}} · {{ms}} ms"
+      },
+      "import": {
+        "title": "Importer",
+        "url": "URL de connexion",
+        "urlPlaceholder": "Collez l'URL de connexion, p. ex. postgres://user@host:5432/db",
+        "apply": "Appliquer",
+        "urlInvalid": "Cette URL de connexion n'est pas prise en charge : {{detail}}",
+        "pgpass": "Depuis .pgpass…",
+        "pgpassTitle": "Lire l'hôte, le port, la base, l'utilisateur et le mot de passe depuis un fichier .pgpass PostgreSQL",
+        "pgpassFile": "Fichier .pgpass",
+        "pgpassTooLarge": "Le fichier dépasse 64 Kio.",
+        "pgpassEmpty": "Le fichier ne contient aucune entrée utilisable.",
+        "pgpassFailed": "Impossible d'importer le fichier .pgpass : {{detail}}",
+        "pgpassChoose": "Choisissez une entrée .pgpass",
+        "pgpassCount_one": "{{count}} entrée trouvée",
+        "pgpassCount_many": "{{count}} entrées trouvées",
+        "pgpassCount_other": "{{count}} entrées trouvées",
+        "pgpassUse": "Utiliser l'entrée"
+      },
+      "credentials": {
+        "source": "Source du mot de passe",
+        "databasePassword": "Mot de passe de la base de données",
+        "unavailableIdentity": "Identité indisponible",
+        "identityHint": "Le mot de passe est lu depuis l'identité du trousseau à chaque connexion.",
+        "password": "Mot de passe",
+        "savedPlaceholder": "Mot de passe enregistré · saisissez pour le remplacer",
+        "remember": "Enregistrer le mot de passe dans le coffre",
+        "rememberHint": "Chiffré dans le coffre, jamais affiché de nouveau.",
+        "retype": "Les paramètres du serveur ont changé. Saisissez à nouveau le mot de passe pour le conserver."
+      },
+      "tls": {
+        "mode": "Mode TLS",
+        "modes": {
+          "verify-full": "Vérifier le certificat et le nom d'hôte",
+          "require": "Chiffrer sans vérification",
+          "disable": "Sans TLS"
+        },
+        "requireWarning": "Le trafic est chiffré, mais l'identité du serveur n'est pas vérifiée. Toute personne pouvant intercepter la connexion peut se faire passer pour le serveur et lire vos identifiants.",
+        "disabledWarning": "Le trafic de la base de données, mot de passe compris, peut circuler sans chiffrement.",
+        "disabledViaSsh": "SSH chiffre le trafic jusqu'à l'hôte SSH. À partir de là, la connexion à la base de données n'est pas chiffrée.",
+        "sqlServerNote": "SQL Server peut tout de même exiger le chiffrement.",
+        "serverName": "Nom de serveur TLS (facultatif)",
+        "serverNamePlaceholder": "Nom DNS figurant sur le certificat de la base de données",
+        "ca": "Autorité de certification ou certificat de serveur approuvé",
+        "caIgnored": "Non vérifié dans ce mode.",
+        "systemTrust": "Les certificats sont vérifiés auprès des autorités approuvées du système d'exploitation."
+      },
+      "pem": {
+        "none": "Aucun fichier choisi",
+        "loaded": "Chargé, enregistré avec la connexion",
+        "saved": "Enregistré dans le coffre",
+        "choose": "Choisir…",
+        "replace": "Remplacer…",
+        "remove": "Retirer"
+      },
+      "advanced": {
+        "timeout": "Délai d'expiration (s)",
+        "applicationName": "Nom de l'application",
+        "defaultSchema": "Schéma par défaut",
+        "initSql": "Exécuter après la connexion",
+        "initSqlHint": "Instructions exécutées une fois à chaque nouvelle connexion, p. ex. des instructions SET.",
+        "clientCert": "Certificat client",
+        "clientCertSqlServer": "SQL Server ne prend pas en charge les certificats client.",
+        "clientKey": "Clé client (PKCS#8)",
+        "clientKeyHint": "La clé est un secret : elle est stockée chiffrée dans le coffre et jamais affichée de nouveau.",
+        "clientCertHint": "Convertissez les autres formats de clé avec : openssl pkcs8 -topk8 -nocrypt -in key.pem -out key.pk8.pem",
+        "summaryTimeout": "Expiration {{seconds}} s",
+        "summaryInit": "SQL d'initialisation",
+        "summaryCert": "certificat client"
+      },
+      "organization": {
+        "environment": "Environnement",
+        "color": "Couleur",
+        "colorHint": "Remplace la couleur de l'environnement dans les onglets et la barre d'état.",
+        "clearColor": "Effacer",
+        "readOnly": "Lecture seule",
+        "readOnlyFile": "Lecture seule (ne pas modifier le fichier)",
+        "readOnlyHint": "Les sessions de cette connexion n'exécutent que des instructions de lecture. Si l'option est désactivée, vous pouvez toujours choisir « Se connecter en lecture seule » pour chaque session.",
+        "folder": "Dossier",
+        "folderPlaceholder": "p. ex. Clients/ACME",
+        "tags": "Tags",
+        "tagsPlaceholder": "Ajouter un tag…",
+        "removeTag": "Retirer le tag {{tag}}",
+        "tagSuggestions": "Tags existants"
+      },
+      "sqlite": {
+        "chooseAnother": "Choisir un autre fichier à l'enregistrement",
+        "pickOnSave": "Vous choisissez le fichier de base de données lors de l'enregistrement ou de la connexion."
+      },
+      "validation": {
+        "host": "Saisissez l'hôte du serveur.",
+        "port": "Saisissez un port compris entre 1 et 65535.",
+        "database": "Saisissez le nom de la base de données.",
+        "user": "Saisissez le nom d'utilisateur.",
+        "hostAndUser": "Saisissez au moins l'hôte et l'utilisateur pour tester la connexion.",
+        "timeout": "Le délai d'expiration doit être compris entre 1 et 120 secondes.",
+        "initSql": "Le SQL d'initialisation ne doit pas dépasser 16 Kio.",
+        "clientKey": "Choisissez la clé client correspondant au certificat client.",
+        "clientKeyAgain": "Les paramètres du serveur ont changé. Choisissez à nouveau le fichier de clé client.",
+        "passwordToSave": "Saisissez le mot de passe pour l'enregistrer, ou désactivez « Enregistrer le mot de passe dans le coffre ».",
+        "passwordAgain": "Les paramètres du serveur ont changé. Saisissez à nouveau le mot de passe enregistré.",
+        "color": "Choisissez une couleur dans la palette.",
+        "tags": "Une connexion peut avoir au maximum 32 tags.",
+        "pemTooLarge": "Le fichier dépasse 128 Kio.",
+        "pemCertificate": "Choisissez un certificat PEM public (BEGIN CERTIFICATE) sans clé privée.",
+        "pemPkcs8": "Choisissez une clé PKCS#8 non chiffrée (BEGIN PRIVATE KEY).",
+        "pemEncrypted": "Les clés chiffrées ne sont pas prises en charge. Déchiffrez-la avec : openssl pkcs8 -topk8 -nocrypt"
+      },
+      "passwordPrompt": {
+        "title": "Se connecter à {{name}}",
+        "hint": "Le mot de passe n'est utilisé que pour cette session.",
+        "readOnly": "S'ouvre en lecture seule.",
+        "edit": "Modifier la connexion"
+      },
+      "delete": {
+        "title": "Supprimer la connexion ?",
+        "message": "« {{name}} » et son mot de passe enregistré sont retirés du coffre. Les sessions ouvertes restent connectées.",
+        "confirm": "Supprimer"
+      },
+      "toast": {
+        "saved": "{{name}} enregistrée",
+        "deleted": "{{name}} supprimée",
+        "urlCopied": "URL de connexion de {{name}} copiée (sans mot de passe)",
+        "copyFailed": "Impossible de copier : {{detail}}"
+      },
+      "discover": {
+        "title": "Détecter des bases de données",
+        "subtitle": "Recherchez des conteneurs de bases de données (Docker, Coolify) sur un hôte SSH enregistré et ajoutez-les comme connexions.",
+        "noHosts": "Enregistrez d'abord un hôte SSH. La détection exécute docker sur cet hôte via SSH.",
+        "host": "Hôte SSH",
+        "scan": "Analyser",
+        "rescan": "Analyser à nouveau",
+        "steps": {
+          "ssh": "Connexion à {{host}} en arrière-plan…",
+          "docker": "Lecture des conteneurs sur {{host}}…"
+        },
+        "none": "Aucun conteneur de base de données en cours d'exécution n'a été trouvé.",
+        "failures": {
+          "missing": "Docker n'est pas installé sur {{host}}, ou n'est pas dans le PATH de l'utilisateur SSH.",
+          "permission": "L'utilisateur SSH n'a peut-être pas accès au socket Docker sur {{host}}. Ajoutez-le au groupe docker (sudo usermod -aG docker {{user}}), puis reconnectez la session SSH.",
+          "daemon": "Le démon Docker sur {{host}} n'est pas en cours d'exécution.",
+          "other": "Docker a signalé une erreur sur {{host}}.",
+          "timeout": "Docker sur {{host}} n'a pas répondu en 30 secondes.",
+          "tooLarge": "Docker sur {{host}} a renvoyé plus de données qu'il n'est possible d'en lire à la fois."
+        },
+        "columns": {
+          "name": "Nom",
+          "address": "Adresse sur l'hôte",
+          "login": "Utilisateur / base",
+          "password": "Mot de passe",
+          "environment": "Environnement",
+          "folder": "Dossier"
+        },
+        "selectAll": "Tout sélectionner",
+        "select": "Sélectionner {{name}}",
+        "nameOf": "Nom de {{name}}",
+        "environmentOf": "Environnement de {{name}}",
+        "folderOf": "Dossier de {{name}}",
+        "duplicate": "Déjà enregistrée",
+        "unsupported": "{{kind}} n'est pas encore pris en charge",
+        "noAddress": "Aucune adresse",
+        "via": {
+          "published": "port publié",
+          "network": "réseau {{network}}",
+          "none": "inaccessible depuis l'hôte"
+        },
+        "passwordFound": "Trouvé",
+        "passwordMissing": "Manquant",
+        "passwordMissingHint": "Aucun mot de passe dans l'environnement du conteneur. Il vous sera demandé lors de la connexion.",
+        "passwordFile": "Fichier secret",
+        "passwordFileHint": "Le mot de passe est conservé dans un fichier secret à l'intérieur du conteneur. Il vous sera demandé lors de la connexion.",
+        "tlsNote": "Les connexions sont enregistrées avec cet hôte SSH comme route. TLS est désactivé lorsque le conteneur n'est joignable que sur l'hôte lui-même (port publié ou réseau bridge), car le tunnel SSH chiffre déjà le trafic ; sinon TLS est obligatoire.",
+        "storePasswords": "Enregistrer les mots de passe trouvés dans le coffre",
+        "save_one": "Enregistrer {{count}} connexion",
+        "save_many": "Enregistrer {{count}} connexions",
+        "save_other": "Enregistrer {{count}} connexions",
+        "confirmTitle_one": "Enregistrer {{count}} connexion ?",
+        "confirmTitle_many": "Enregistrer {{count}} connexions ?",
+        "confirmTitle_other": "Enregistrer {{count}} connexions ?",
+        "confirmWithPasswords_one": "{{count}} mot de passe lu dans l'environnement du conteneur sera stocké chiffré dans le coffre « {{vault}} ».",
+        "confirmWithPasswords_many": "{{count}} mots de passe lus dans l'environnement du conteneur seront stockés chiffrés dans le coffre « {{vault}} ».",
+        "confirmWithPasswords_other": "{{count}} mots de passe lus dans l'environnement du conteneur seront stockés chiffrés dans le coffre « {{vault}} ».",
+        "confirmWithoutPasswords": "Aucun mot de passe ne sera stocké. Ils vous seront demandés lors de la connexion.",
+        "confirm": "Enregistrer",
+        "saveFailed_one": "{{count}} connexion n'a pas pu être enregistrée.",
+        "saveFailed_many": "{{count}} connexions n'ont pas pu être enregistrées.",
+        "saveFailed_other": "{{count}} connexions n'ont pas pu être enregistrées.",
+        "savedToast_one": "{{count}} connexion ajoutée",
+        "savedToast_many": "{{count}} connexions ajoutées",
+        "savedToast_other": "{{count}} connexions ajoutées",
+        "tlsRequired": "TLS actif",
+        "tlsRequiredHint": "Ce réseau peut quitter l'hôte (overlay ou macvlan) : la connexion est enregistrée avec TLS obligatoire. Désactivez-le dans le formulaire de connexion si la base de données n'a pas de certificat."
+      }
+    }
+  }
+}

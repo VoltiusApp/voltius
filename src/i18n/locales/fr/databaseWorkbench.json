@@ -1,0 +1,263 @@
+{
+  "database": {
+    "workbench": {
+      "page": "Atelier de base de données",
+      "session": {
+        "stripLabel": "Sessions de base de données",
+        "sessions": "Connexions ouvertes",
+        "library": "Connexions",
+        "open": "Ouvrir une autre connexion",
+        "close": "Déconnecter {{name}}",
+        "disconnect": "Déconnecter",
+        "closeOthers": "Déconnecter les autres",
+        "noOtherSessions": "Aucune autre connexion ouverte",
+        "disconnectFailed": "Impossible de fermer proprement la connexion : {{error}}",
+        "transactionBadge": "TX",
+        "status": {
+          "connected": "Connecté",
+          "busy": "Exécution…",
+          "error": "Erreur de connexion"
+        }
+      },
+      "close": {
+        "tabsTitle_one": "Abandonner les modifications non enregistrées ?",
+        "tabsTitle_many": "Abandonner les modifications non enregistrées dans {{count}} onglets ?",
+        "tabsTitle_other": "Abandonner les modifications non enregistrées dans {{count}} onglets ?",
+        "tabsMessage_one": "« {{names}} » contient des modifications non enregistrées ou non appliquées.",
+        "tabsMessage_many": "Ces onglets contiennent des modifications non enregistrées ou non appliquées : {{names}}.",
+        "tabsMessage_other": "Ces onglets contiennent des modifications non enregistrées ou non appliquées : {{names}}.",
+        "discard": "Fermer sans enregistrer",
+        "sessionTitle": "Déconnecter {{name}} ?",
+        "transaction_one": "Une transaction de {{count}} instruction est toujours ouverte. La déconnexion l'annule.",
+        "transaction_many": "Une transaction de {{count}} instructions est toujours ouverte. La déconnexion l'annule.",
+        "transaction_other": "Une transaction de {{count}} instructions est toujours ouverte. La déconnexion l'annule.",
+        "unsavedTabs_one": "{{count}} onglet contient des modifications non enregistrées.",
+        "unsavedTabs_many": "{{count}} onglets contiennent des modifications non enregistrées.",
+        "unsavedTabs_other": "{{count}} onglets contiennent des modifications non enregistrées.",
+        "disconnect": "Déconnecter"
+      },
+      "tabs": {
+        "label": "Onglets ouverts",
+        "newQuery": "Nouvelle requête",
+        "newTable": "Nouvelle table",
+        "close": "Fermer l'onglet",
+        "closeOthers": "Fermer les autres onglets",
+        "closeRight": "Fermer les onglets à droite",
+        "noOtherTabs": "Aucun autre onglet",
+        "noTabsRight": "Aucun onglet à droite",
+        "duplicate": "Dupliquer la requête",
+        "unsaved": "Modifications non enregistrées",
+        "crashed": "Cet onglet a rencontré une erreur.",
+        "reload": "Recharger l'onglet"
+      },
+      "tools": {
+        "server-monitor": "Moniteur de serveur",
+        "users": "Utilisateurs et privilèges",
+        "er-diagram": "Diagramme ER",
+        "schema-diff": "Comparaison de schémas",
+        "data-diff": "Comparaison de données",
+        "import": "Importer des données",
+        "dump": "Dump SQL",
+        "restore": "Restaurer un dump SQL",
+        "copy-table": "Copier la table",
+        "titleWith": "{{tool}} · {{detail}}"
+      },
+      "production": {
+        "title": "Base de données de production",
+        "writable": "Les modifications affectent les données réelles.",
+        "readOnly": "Ouverte en lecture seule."
+      },
+      "status": {
+        "label": "État de la connexion",
+        "location": "Base de données / schéma sélectionné",
+        "autoCommit": "Validation automatique",
+        "autoCommitOn": "Chaque instruction est validée individuellement. Cliquez pour passer aux transactions manuelles.",
+        "autoCommitOff": "Validation manuelle : la première modification ouvre une transaction. Cliquez pour revenir à la validation automatique.",
+        "begin": "Démarrer",
+        "transactionOpen_one": "Transaction · {{count}} instruction",
+        "transactionOpen_many": "Transaction · {{count}} instructions",
+        "transactionOpen_other": "Transaction · {{count}} instructions",
+        "rows_one": "{{formatted}} ligne",
+        "rows_many": "{{formatted}} lignes",
+        "rows_other": "{{formatted}} lignes",
+        "readOnly": "Lecture seule"
+      },
+      "confirmSql": {
+        "preview_one": "SQL à exécuter ({{count}} instruction)",
+        "preview_many": "SQL à exécuter ({{count}} instructions)",
+        "preview_other": "SQL à exécuter ({{count}} instructions)",
+        "previewLabel": "Aperçu du SQL",
+        "empty": "Rien à exécuter.",
+        "typeToConfirm": "Il s'agit d'une base de données de production. Saisissez son nom pour confirmer :",
+        "running": "Exécution…"
+      },
+      "explorer": {
+        "label": "Explorateur de base de données",
+        "treeLabel": "Objets dans {{name}}",
+        "show": "Afficher l'explorateur",
+        "hide": "Masquer l'explorateur",
+        "resize": "Redimensionner l'explorateur",
+        "resizeHint": "Faites glisser pour redimensionner, double-clic pour réinitialiser",
+        "refreshAll": "Tout actualiser",
+        "collapseAll": "Tout réduire",
+        "sessionMenu": "Actions de la connexion",
+        "filter": "Filtrer",
+        "clearFilter": "Effacer le filtre",
+        "filterHint": "Le filtre recherche parmi les objets déjà chargés.",
+        "searchAll": "Tout rechercher ({{shortcut}})",
+        "pinned": "Épinglés",
+        "recent": "Récents",
+        "empty": "Rien ici",
+        "loadFailed": "Chargement impossible",
+        "readOnly": "Cette connexion est en lecture seule",
+        "rowEstimate": "≈ {{rows}} lignes",
+        "groups": {
+          "indexes": "Index",
+          "foreign-keys": "Clés étrangères"
+        },
+        "views": {
+          "data": "Ouvrir les données",
+          "structure": "Structure",
+          "design": "Conception",
+          "ddl": "DDL"
+        },
+        "copyName": "Copier le nom qualifié",
+        "copyDdl": "Copier le DDL",
+        "copyNamed": "Copier « {{name}} »",
+        "newQuery": "Nouvelle requête",
+        "newTable": "Nouvelle table",
+        "openReferenced": "Ouvrir {{name}}",
+        "templates": {
+          "select": "SELECT",
+          "insert": "INSERT",
+          "update": "UPDATE",
+          "delete": "DELETE",
+          "count": "COUNT(*)"
+        },
+        "tools": {
+          "import": "Importer des données…",
+          "dump": "Exporter en SQL…",
+          "copy-table": "Copier vers une autre connexion…",
+          "er-diagram": "Diagramme ER",
+          "schema-diff": "Comparer le schéma…"
+        },
+        "actions": {
+          "rename": "Renommer…",
+          "duplicate": "Dupliquer…",
+          "truncate": "Vider",
+          "drop": "Supprimer"
+        },
+        "pin": "Épingler",
+        "unpin": "Détacher",
+        "dialog": {
+          "newName": "Nouveau nom",
+          "preview": "Aperçu du SQL",
+          "sameName": "Choisissez un nom différent.",
+          "withData": "Copier aussi les lignes",
+          "renameTitle": "Renommer {{kind}} {{name}}",
+          "renameMessage": "Renomme {{name}} en {{to}}. Les requêtes et vues qui utilisent l'ancien nom cesseront de fonctionner.",
+          "renameDone": "{{name}} renommé en {{to}}.",
+          "duplicateTitle": "Dupliquer {{kind}} {{name}}",
+          "duplicateMessage": "Crée {{to}} comme copie de {{name}}.",
+          "duplicateDone": "{{to}} créé.",
+          "truncateTitle": "Vider {{name}} ?",
+          "truncateMessage": "Supprime toutes les lignes de {{name}}. Impossible à annuler en dehors d'une transaction.",
+          "truncateDone": "{{name}} vidé.",
+          "dropTitle": "Supprimer {{kind}} {{name}} ?",
+          "dropMessage": "Supprime {{name}} et tout ce qu'il contient.",
+          "dropDone": "{{name}} supprimé."
+        },
+        "switcher": {
+          "title": "Changer de base de données",
+          "header": "Ouvrir la base de données",
+          "current": "actuelle",
+          "profileMissing": "La connexion enregistrée pour cette session n'existe plus.",
+          "passwordTitle": "Mot de passe pour {{database}}",
+          "passwordMessage": "{{name}} n'a pas de mot de passe enregistré.",
+          "password": "Mot de passe",
+          "connect": "Se connecter"
+        }
+      },
+      "palette": {
+        "title": "Rechercher dans l'atelier",
+        "open": "Rechercher des tables, colonnes, onglets et actions",
+        "placeholder": "Rechercher dans {{name}} : tables, colonnes, requêtes enregistrées, actions…",
+        "searching": "Recherche…",
+        "noResults": "Aucun résultat",
+        "searchFailed": "Échec de la recherche dans le catalogue : {{error}}",
+        "hintMove": "naviguer",
+        "hintRun": "ouvrir",
+        "hintClose": "fermer",
+        "hintSearch": "Saisissez deux lettres pour rechercher dans la base de données",
+        "groups": {
+          "tabs": "Onglets ouverts",
+          "recent": "Objets récents",
+          "objects": "Objets de la base de données",
+          "saved": "Requêtes enregistrées",
+          "actions": "Actions"
+        },
+        "actions": {
+          "newQuery": "Nouvelle requête",
+          "closeTab": "Fermer l'onglet",
+          "toggleExplorer": "Afficher ou masquer l'explorateur",
+          "shortcuts": "Raccourcis clavier",
+          "refresh": "Actualiser le catalogue",
+          "server-monitor": "Moniteur de serveur",
+          "users": "Utilisateurs et privilèges",
+          "erDiagram": "Diagramme ER du schéma sélectionné",
+          "schema-diff": "Comparaison de schémas",
+          "data-diff": "Comparaison de données",
+          "restore": "Restaurer un dump SQL",
+          "commit": "Valider la transaction",
+          "rollback": "Annuler la transaction",
+          "library": "Bibliothèque de connexions",
+          "disconnect": "Déconnecter"
+        }
+      },
+      "shortcuts": {
+        "title": "Raccourcis clavier",
+        "groups": {
+          "workbench": "Atelier",
+          "explorer": "Explorateur",
+          "editor": "Éditeur de requêtes",
+          "grid": "Grille de données"
+        },
+        "items": {
+          "palette": "Tout rechercher",
+          "new-query": "Nouvel onglet de requête",
+          "close-tab": "Fermer l'onglet",
+          "next-tab": "Onglet suivant",
+          "prev-tab": "Onglet précédent",
+          "toggle-explorer": "Afficher ou masquer l'explorateur",
+          "shortcuts": "Cet aperçu",
+          "filter": "Filtrer l'arborescence",
+          "navigate": "Déplacer, développer, réduire",
+          "open": "Ouvrir l'objet",
+          "toggle": "Développer ou réduire",
+          "menu": "Menu contextuel",
+          "run": "Exécuter l'instruction",
+          "runScript": "Exécuter le script",
+          "cancel": "Annuler la requête en cours",
+          "explain": "Explain",
+          "format": "Formater le SQL",
+          "comment": "Commenter/décommenter",
+          "save": "Enregistrer",
+          "history": "Historique des requêtes",
+          "refresh": "Actualiser les données",
+          "apply": "Appliquer les modifications",
+          "addRow": "Ajouter une ligne",
+          "duplicateRow": "Dupliquer la ligne",
+          "deleteRow": "Supprimer la ligne",
+          "edit": "Modifier la cellule",
+          "rowDetail": "Détail de la ligne"
+        }
+      },
+      "commands": {
+        "open": "Atelier de base de données",
+        "search": "Base de données : rechercher des tables et colonnes",
+        "newQuery": "Base de données : nouvelle requête",
+        "noSession": "Aucune connexion de base de données n'est ouverte"
+      }
+    }
+  }
+}

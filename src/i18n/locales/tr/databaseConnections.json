@@ -1,0 +1,303 @@
+{
+  "database": {
+    "connections": {
+      "copyName": "{{name}} (kopya)",
+      "library": {
+        "label": "Kayıtlı veritabanı bağlantıları",
+        "loading": "Bağlantılar yükleniyor…",
+        "loadFailed": "Veritabanı bağlantıları yüklenemedi"
+      },
+      "sections": {
+        "recent": "Son kullanılanlar",
+        "noFolder": "Klasörsüz",
+        "all": "Bağlantılar"
+      },
+      "empty": {
+        "title": "Kayıtlı bağlantı yok",
+        "body": "Elle bir bağlantı ekleyin, bir bağlantı URL'si yapıştırın veya SSH sunucularınızdan birinde çalışan Docker ya da Coolify veritabanlarını keşfedin.",
+        "noMatch": "Filtrenizle eşleşen bağlantı yok."
+      },
+      "toolbar": {
+        "filter": "Ada, sunucuya, klasöre veya etikete göre filtrele",
+        "new": "Yeni bağlantı",
+        "newBlank": "Yeni bağlantı",
+        "fromUrl": "Bağlantı URL'sinden…",
+        "fromPgpass": ".pgpass'ten içe aktar…",
+        "discover": "Keşfet",
+        "discoverTitle": "Kayıtlı bir SSH sunucusunda PostgreSQL, MySQL, MariaDB ve SQL Server kapsayıcılarını bul"
+      },
+      "card": {
+        "connect": "Bağlan",
+        "connectTo": "{{name}} bağlantısına bağlan",
+        "edit": "{{name}} düzenle",
+        "connected": "Bağlı",
+        "readOnly": "Salt okunur bağlantı",
+        "busy": "Başka bir bağlantı açılıyor"
+      },
+      "menu": {
+        "connect": "Bağlan",
+        "connectReadOnly": "Salt okunur bağlan",
+        "edit": "Düzenle",
+        "duplicate": "Çoğalt",
+        "copyUrl": "Bağlantı URL'sini kopyala",
+        "copyPath": "Dosya yolunu kopyala",
+        "delete": "Sil"
+      },
+      "environmentShort": {
+        "production": "Üretim",
+        "staging": "Hazırlık",
+        "development": "Geliş.",
+        "test": "Test"
+      },
+      "progress": {
+        "ssh": "{{host}} üzerinden SSH rotası bağlanıyor…",
+        "database": "Veritabanına bağlanılıyor…",
+        "opening": "{{name}} açılıyor…"
+      },
+      "errors": {
+        "passwordRequired": "Bağlanmak için veritabanı parolasını girin.",
+        "notOpened": "Bağlantı açılmadı.",
+        "openFailed": "{{name}} açılamadı: {{detail}}",
+        "deleteFailed": "{{name}} silinemedi: {{detail}}"
+      },
+      "route": {
+        "label": "Bağlantı rotası",
+        "direct": "Doğrudan",
+        "unknown": "Bilinmeyen SSH sunucusu",
+        "unknownHint": "Kayıtlı SSH sunucusu artık yok veya sizinle paylaşılmıyor. Başka bir rota seçin.",
+        "connectNow": "Şimdi bağlan",
+        "addressHint": "Veritabanı adresini ve bağlantı noktasını bu SSH sunucusundan göründüğü şekilde girin.",
+        "state": {
+          "connected": "SSH oturumu açık",
+          "connecting": "SSH oturumu bağlanıyor…",
+          "error": "Son SSH denemesi başarısız oldu. Bağlandığınızda yeniden denenir.",
+          "idle": "Bu veritabanını açtığınızda arka planda bağlanır"
+        },
+        "missing": "Bu bağlantının SSH sunucusu artık yok. Bağlantıyı düzenleyin ve başka bir rota seçin.",
+        "timeout": "{{host}} üzerinden SSH rotası {{seconds}} sn içinde bağlanamadı. Sunucunun terminal sekmesini açıp istemleri (sunucu anahtarı, parola, 2FA) yanıtlayın, ardından yeniden deneyin.",
+        "closed": "{{host}} sunucusuna SSH oturumu bağlanırken kapandı.",
+        "failed": "{{host}} üzerinden SSH rotası başarısız oldu: {{detail}}"
+      },
+      "form": {
+        "label": "Veritabanı bağlantısı",
+        "newTitle": "Yeni bağlantı",
+        "editTitle": "Bağlantıyı düzenle",
+        "sections": {
+          "connection": "Bağlantı",
+          "server": "Sunucu",
+          "credentials": "Kimlik bilgileri",
+          "transport": "Aktarım",
+          "advanced": "Gelişmiş",
+          "organization": "Düzen",
+          "file": "Veritabanı dosyası"
+        },
+        "name": "Ad",
+        "namePlaceholder": "örn. Mağaza üretim",
+        "vault": "Kasa",
+        "engine": "Veritabanı sistemi",
+        "host": "Sunucu",
+        "port": "Bağlantı noktası",
+        "database": "Veritabanı",
+        "user": "Kullanıcı",
+        "test": "Test et",
+        "testTitle": "Ayarları denetlemek için salt okunur oturum aç, başlangıç SQL'ini çalıştır ve oturumu kapat",
+        "save": "Kaydet",
+        "saveTitle": "Bağlantıyı kaydet (Ctrl+S)",
+        "connect": "Bağlan",
+        "connectTitle": "Bağlan (Ctrl+Enter)",
+        "saveAndConnect": "Kaydet ve bağlan",
+        "chooseFile": "SQLite dosyası seç…",
+        "delete": "Bağlantıyı sil"
+      },
+      "test": {
+        "ok": "Bağlandı · {{version}} · {{ms}} ms"
+      },
+      "import": {
+        "title": "İçe aktar",
+        "url": "Bağlantı URL'si",
+        "urlPlaceholder": "Bağlantı URL'sini yapıştırın, örn. postgres://user@host:5432/db",
+        "apply": "Uygula",
+        "urlInvalid": "Bu, desteklenen bir bağlantı URL'si değil: {{detail}}",
+        "pgpass": ".pgpass'ten…",
+        "pgpassTitle": "Bir PostgreSQL .pgpass dosyasından sunucu, bağlantı noktası, veritabanı, kullanıcı ve parolayı oku",
+        "pgpassFile": ".pgpass dosyası",
+        "pgpassTooLarge": "Dosya 64 KiB'den büyük.",
+        "pgpassEmpty": "Dosyada kullanılabilir kayıt yok.",
+        "pgpassFailed": ".pgpass dosyası içe aktarılamadı: {{detail}}",
+        "pgpassChoose": "Bir .pgpass kaydı seçin",
+        "pgpassCount_one": "{{count}} kayıt bulundu",
+        "pgpassCount_other": "{{count}} kayıt bulundu",
+        "pgpassUse": "Kaydı kullan"
+      },
+      "credentials": {
+        "source": "Parola kaynağı",
+        "databasePassword": "Veritabanı parolası",
+        "unavailableIdentity": "Kullanılamayan kimlik",
+        "identityHint": "Parola, her bağlandığınızda anahtar zinciri kimliğinden okunur.",
+        "password": "Parola",
+        "savedPlaceholder": "Kayıtlı parola · değiştirmek için yazın",
+        "remember": "Parolayı kasaya kaydet",
+        "rememberHint": "Kasada şifrelenir, bir daha gösterilmez.",
+        "retype": "Sunucu ayarları değişti. Kayıtlı kalması için parolayı yeniden girin."
+      },
+      "tls": {
+        "mode": "TLS modu",
+        "modes": {
+          "verify-full": "Sertifikayı ve sunucu adını doğrula",
+          "require": "Doğrulamadan şifrele",
+          "disable": "TLS yok"
+        },
+        "requireWarning": "Trafik şifrelenir ancak sunucunun kimliği denetlenmez. Bağlantıyı yakalayabilen herkes sunucuyu taklit edip kimlik bilgilerinizi okuyabilir.",
+        "disabledWarning": "Parola dahil veritabanı trafiği şifrelenmeden iletilebilir.",
+        "disabledViaSsh": "SSH, trafiği SSH sunucusuna kadar şifreler. Oradan veritabanına bağlantı şifrelenmez.",
+        "sqlServerNote": "SQL Server yine de şifreleme isteyebilir.",
+        "serverName": "TLS sunucu adı (isteğe bağlı)",
+        "serverNamePlaceholder": "Veritabanı sertifikasındaki DNS adı",
+        "ca": "Güvenilen CA veya sunucu sertifikası",
+        "caIgnored": "Bu modda denetlenmez.",
+        "systemTrust": "Sertifikalar işletim sisteminin güvenilen yetkililerine göre denetlenir."
+      },
+      "pem": {
+        "none": "Dosya seçilmedi",
+        "loaded": "Yüklendi, bağlantıyla birlikte kaydedilir",
+        "saved": "Kasada kayıtlı",
+        "choose": "Seç…",
+        "replace": "Değiştir…",
+        "remove": "Kaldır"
+      },
+      "advanced": {
+        "timeout": "Zaman aşımı (sn)",
+        "applicationName": "Uygulama adı",
+        "defaultSchema": "Varsayılan şema",
+        "initSql": "Oturum açtıktan sonra çalıştır",
+        "initSqlHint": "Her yeni bağlantıda bir kez çalışan ifadeler, örn. SET ifadeleri.",
+        "clientCert": "İstemci sertifikası",
+        "clientCertSqlServer": "SQL Server istemci sertifikalarını desteklemez.",
+        "clientKey": "İstemci anahtarı (PKCS#8)",
+        "clientKeyHint": "Anahtar gizlidir: kasada şifrelenmiş olarak saklanır ve bir daha gösterilmez.",
+        "clientCertHint": "Diğer anahtar biçimlerini şununla dönüştürün: openssl pkcs8 -topk8 -nocrypt -in key.pem -out key.pk8.pem",
+        "summaryTimeout": "{{seconds}} sn zaman aşımı",
+        "summaryInit": "başlangıç SQL'i",
+        "summaryCert": "istemci sertifikası"
+      },
+      "organization": {
+        "environment": "Ortam",
+        "color": "Renk",
+        "colorHint": "Sekmelerdeki ve durum çubuğundaki ortam rengini geçersiz kılar.",
+        "clearColor": "Temizle",
+        "readOnly": "Salt okunur",
+        "readOnlyFile": "Salt okunur (dosyayı değiştirme)",
+        "readOnlyHint": "Bu bağlantının oturumları yalnızca okuma ifadeleri çalıştırır. Kapalıyken oturum başına yine \"Salt okunur bağlan\" seçebilirsiniz.",
+        "folder": "Klasör",
+        "folderPlaceholder": "örn. Müşteriler/ACME",
+        "tags": "Etiketler",
+        "tagsPlaceholder": "Etiket ekle…",
+        "removeTag": "{{tag}} etiketini kaldır",
+        "tagSuggestions": "Mevcut etiketler"
+      },
+      "sqlite": {
+        "chooseAnother": "Kaydederken başka bir dosya seç",
+        "pickOnSave": "Veritabanı dosyasını kaydederken veya bağlanırken seçersiniz."
+      },
+      "validation": {
+        "host": "Sunucu adresini girin.",
+        "port": "1 ile 65535 arasında bir bağlantı noktası girin.",
+        "database": "Veritabanı adını girin.",
+        "user": "Kullanıcı adını girin.",
+        "hostAndUser": "Bağlantıyı test etmek için en az sunucuyu ve kullanıcıyı girin.",
+        "timeout": "Zaman aşımı 1 ile 120 saniye arasında olmalıdır.",
+        "initSql": "Başlangıç SQL'i en fazla 16 KiB olabilir.",
+        "clientKey": "İstemci sertifikasına ait istemci anahtarını seçin.",
+        "clientKeyAgain": "Sunucu ayarları değişti. İstemci anahtarı dosyasını yeniden seçin.",
+        "passwordToSave": "Kaydetmek için parolayı girin veya \"Parolayı kasaya kaydet\" seçeneğini kapatın.",
+        "passwordAgain": "Sunucu ayarları değişti. Kayıtlı parolayı yeniden girin.",
+        "color": "Paletten bir renk seçin.",
+        "tags": "Bir bağlantının en fazla 32 etiketi olabilir.",
+        "pemTooLarge": "Dosya 128 KiB'den büyük.",
+        "pemCertificate": "Özel anahtar içermeyen genel bir PEM sertifikası (BEGIN CERTIFICATE) seçin.",
+        "pemPkcs8": "Şifrelenmemiş bir PKCS#8 anahtarı (BEGIN PRIVATE KEY) seçin.",
+        "pemEncrypted": "Şifreli anahtarlar desteklenmez. Şununla şifresini çözün: openssl pkcs8 -topk8 -nocrypt"
+      },
+      "passwordPrompt": {
+        "title": "{{name}} bağlantısına bağlan",
+        "hint": "Parola yalnızca bu oturum için kullanılır.",
+        "readOnly": "Salt okunur açılır.",
+        "edit": "Bağlantıyı düzenle"
+      },
+      "delete": {
+        "title": "Bağlantı silinsin mi?",
+        "message": "\"{{name}}\" ve kayıtlı parolası kasadan kaldırılır. Açık oturumlar bağlı kalır.",
+        "confirm": "Sil"
+      },
+      "toast": {
+        "saved": "{{name}} kaydedildi",
+        "deleted": "{{name}} silindi",
+        "urlCopied": "{{name}} bağlantı URL'si kopyalandı (parolasız)",
+        "copyFailed": "Kopyalanamadı: {{detail}}"
+      },
+      "discover": {
+        "title": "Veritabanlarını keşfet",
+        "subtitle": "Kayıtlı bir SSH sunucusunda veritabanı kapsayıcılarını (Docker, Coolify) bulun ve bağlantı olarak ekleyin.",
+        "noHosts": "Önce bir SSH sunucusu kaydedin. Keşif, o sunucuda SSH üzerinden docker çalıştırır.",
+        "host": "SSH sunucusu",
+        "scan": "Tara",
+        "rescan": "Yeniden tara",
+        "steps": {
+          "ssh": "{{host}} sunucusuna arka planda bağlanılıyor…",
+          "docker": "{{host}} üzerindeki kapsayıcılar okunuyor…"
+        },
+        "none": "Çalışan veritabanı kapsayıcısı bulunamadı.",
+        "failures": {
+          "missing": "Docker, {{host}} üzerinde yüklü değil veya SSH kullanıcısının PATH'inde yok.",
+          "permission": "SSH kullanıcısı {{host}} üzerindeki Docker soketine erişemiyor olabilir. Kullanıcıyı docker grubuna ekleyin (sudo usermod -aG docker {{user}}), ardından SSH oturumunu yeniden bağlayın.",
+          "daemon": "{{host}} üzerindeki Docker arka plan programı çalışmıyor.",
+          "other": "Docker, {{host}} üzerinde bir hata bildirdi.",
+          "timeout": "{{host}} üzerindeki Docker 30 saniye içinde yanıt vermedi.",
+          "tooLarge": "{{host}} üzerindeki Docker, bir seferde okunabilecekten fazla veri döndürdü."
+        },
+        "columns": {
+          "name": "Ad",
+          "address": "Sunucudaki adres",
+          "login": "Kullanıcı / veritabanı",
+          "password": "Parola",
+          "environment": "Ortam",
+          "folder": "Klasör"
+        },
+        "selectAll": "Tümünü seç",
+        "select": "{{name}} seç",
+        "nameOf": "{{name}} için ad",
+        "environmentOf": "{{name}} için ortam",
+        "folderOf": "{{name}} için klasör",
+        "duplicate": "Zaten kayıtlı",
+        "unsupported": "{{kind}} henüz desteklenmiyor",
+        "noAddress": "Adres yok",
+        "via": {
+          "published": "yayınlanmış bağlantı noktası",
+          "network": "{{network}} ağı",
+          "none": "sunucudan erişilemiyor"
+        },
+        "passwordFound": "Bulundu",
+        "passwordMissing": "Eksik",
+        "passwordMissingHint": "Kapsayıcı ortamında parola yok. Bağlanırken sorulur.",
+        "passwordFile": "Gizli dosya",
+        "passwordFileHint": "Parola, kapsayıcı içindeki bir gizli dosyada tutuluyor. Bağlanırken sorulur.",
+        "tlsNote": "Bağlantılar bu SSH sunucusu rota olarak kullanılarak kaydedilir. Kapsayıcıya yalnızca sunucunun kendisinden erişilebiliyorsa (yayımlanmış port veya bridge ağı) TLS kapalıdır, çünkü SSH tüneli trafiği zaten şifreler; aksi halde TLS zorunludur.",
+        "storePasswords": "Bulunan parolaları kasaya kaydet",
+        "save_one": "{{count}} bağlantıyı kaydet",
+        "save_other": "{{count}} bağlantıyı kaydet",
+        "confirmTitle_one": "{{count}} bağlantı kaydedilsin mi?",
+        "confirmTitle_other": "{{count}} bağlantı kaydedilsin mi?",
+        "confirmWithPasswords_one": "Kapsayıcı ortamından okunan {{count}} parola, \"{{vault}}\" kasasında şifrelenmiş olarak saklanacak.",
+        "confirmWithPasswords_other": "Kapsayıcı ortamından okunan {{count}} parola, \"{{vault}}\" kasasında şifrelenmiş olarak saklanacak.",
+        "confirmWithoutPasswords": "Hiçbir parola saklanmayacak. Bağlanırken sorulur.",
+        "confirm": "Kaydet",
+        "saveFailed_one": "{{count}} bağlantı kaydedilemedi.",
+        "saveFailed_other": "{{count}} bağlantı kaydedilemedi.",
+        "savedToast_one": "{{count}} bağlantı eklendi",
+        "savedToast_other": "{{count}} bağlantı eklendi",
+        "tlsRequired": "TLS açık",
+        "tlsRequiredHint": "Bu ağ sunucunun dışına çıkabilir (overlay veya macvlan), bu yüzden bağlantı zorunlu TLS ile kaydedilir. Veritabanının sertifikası yoksa bağlantı formunda kapatın."
+      }
+    }
+  }
+}

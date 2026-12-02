@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/database-workbench]
   pull_request:
-    paths: ['database-jdbc/**', 'src-tauri/src/database/**', 'src/components/database/**', 'src/lib/database/**', 'tests/database/**', '.github/workflows/database-workbench.yml']
+    paths: ['database-jdbc/**', 'src-tauri/src/database/**', 'src-tauri/src/lib.rs', 'scripts/build-database-runtime.mjs', 'src/components/database/**', 'src/lib/database/**', 'src/stores/database*', 'src/i18n/locales/en/database*.json', 'src/plugins/toolSurface/tools/database*', 'tests/database/**', '.github/workflows/database-workbench.yml']
 permissions:
   contents: read
 concurrency:
@@ -24,7 +24,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: node --test tests/database/*.test.mjs
-      - run: pnpm exec vitest run src/components/database src/lib/database
+      - run: pnpm exec vitest run src/components/database src/lib/database src/stores/database src/plugins/toolSurface/tools/database
       - uses: actions/setup-java@v5
         with: {distribution: temurin, java-version: '21', cache: maven}
       - run: pnpm database:drivers

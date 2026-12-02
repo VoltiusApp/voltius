@@ -21,9 +21,35 @@ public final class DriverCheck {
       throw new AssertionError(message);
   }
 
+  /** A read-only session must refuse writes on engines that enforce it at the server. */
+  static void readOnly(JsonObject profile, String engine) throws Exception {
+    JsonObject writable = profile.deepCopy();
+    writable.remove("readOnly");
+    try (Connection owner = JdbcWorker.connect(writable);
+        Connection db = JdbcWorker.connect(profile)) {
+      check(!JdbcWorker.serverInfo(db).get("version").getAsString().isBlank(), "Missing server version");
+      // The SQL Server driver ignores setReadOnly; Voltius reports such sessions read-only.
+      if (engine.equals("sqlserver")) {
+        System.out.println("SQL Server read-only is enforced by Voltius, not the driver");
+        return;
+      }
+      check(db.isReadOnly(), "Session not marked read-only");
+      query(owner, "CREATE TABLE voltius_read_only_check (id INT)");
+      try {
+        query(db, "INSERT INTO voltius_read_only_check (id) VALUES (1)");
+        throw new AssertionError("Read-only session accepted a write");
+      } catch (SQLException expected) {
+        System.out.println("Read-only session refused writes");
+      } finally {
+        query(owner, "DROP TABLE voltius_read_only_check");
+      }
+    }
+  }
+
   public static void main(String[] args) throws Exception {
     boolean local = args[0].equals("sqlite");
-    boolean noTls = args.length > 1 && args[1].equals("plain");
+    String mode = args.length > 1 ? args[1] : "";
+    boolean noTls = mode.equals("plain");
     JsonObject p = new JsonObject();
     p.addProperty("engine", args[0]);
     p.addProperty("host", args.length > 2 ? args[2] : "localhost");
@@ -33,8 +59,15 @@ public final class DriverCheck {
     p.addProperty("password", Objects.toString(System.getenv("DB_PASSWORD"), ""));
     p.addProperty("tunnel", args.length > 2);
     if (noTls) p.addProperty("disableTls", true);
+    // "require" encrypts without trusting the certificate: the JVM trust store lacks the test CA.
+    if (mode.equals("require")) p.addProperty("tlsMode", "require");
+    if (mode.equals("readonly")) p.addProperty("readOnly", true);
     if (args.length > 3) p.addProperty("tlsServerName", args[3]);
-    if (args.length > 1 && args[1].equals("reject")) {
+    if (mode.equals("readonly")) {
+      readOnly(p, args[0]);
+      return;
+    }
+    if (mode.equals("reject")) {
       try (Connection db = JdbcWorker.connect(p)) {
         throw new AssertionError("Verified connection unexpectedly succeeded");
       } catch (SQLException expected) {

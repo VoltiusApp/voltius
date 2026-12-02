@@ -576,6 +576,73 @@ pub async fn fs_write_file(path: String, content: String) -> Result<(), String> 
         .map_err(|e| e.to_string())?
 }
 
+/// Largest single binary or appended chunk accepted from the UI (exports, dumps).
+const MAX_WRITE_CHUNK: usize = 64 * 1024 * 1024;
+
+/// Export writes come only from the unlocked main window and only to absolute
+/// paths (the save dialog returns those).
+fn export_target(app: &AppHandle, caller: &tauri::Webview, path: &str) -> Result<(), String> {
+    if caller.label() != "main" || crate::app_lock::is_locked(app) {
+        return Err("Unlock the main Voltius window to save files".into());
+    }
+    if !Path::new(path).is_absolute() {
+        return Err("Choose where to save the file".into());
+    }
+    Ok(())
+}
+
+/// Writes binary content (base64 encoded by the caller), e.g. an XLSX export.
+#[tauri::command]
+pub async fn fs_write_bytes(
+    app: AppHandle,
+    webview: tauri::Webview,
+    path: String,
+    base64: String,
+) -> Result<(), String> {
+    use base64::Engine as _;
+    export_target(&app, &webview, &path)?;
+    if base64.len() > MAX_WRITE_CHUNK / 3 * 4 + 4 {
+        return Err("File content is too large".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(base64.as_bytes())
+        .map_err(|_| "Invalid binary content".to_string())?;
+    tokio::task::spawn_blocking(move || std::fs::write(&path, bytes).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Appends text to a file so large exports (SQL dumps) can be written in chunks.
+/// `truncate` starts a fresh file for the first chunk.
+#[tauri::command]
+pub async fn fs_append_file(
+    app: AppHandle,
+    webview: tauri::Webview,
+    path: String,
+    content: String,
+    truncate: bool,
+) -> Result<(), String> {
+    export_target(&app, &webview, &path)?;
+    if content.len() > MAX_WRITE_CHUNK {
+        return Err("File chunk is too large".into());
+    }
+    tokio::task::spawn_blocking(move || append_chunk(Path::new(&path), &content, truncate))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn append_chunk(path: &Path, content: &str, truncate: bool) -> Result<(), String> {
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(!truncate)
+        .truncate(truncate)
+        .open(path)
+        .map_err(|e| e.to_string())?;
+    file.write_all(content.as_bytes())
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn fs_exists_home(path: String) -> Result<bool, String> {
     let home = dirs::home_dir().ok_or("Cannot determine home directory")?;
@@ -587,6 +654,24 @@ pub fn fs_exists_home(path: String) -> Result<bool, String> {
         home.join(&path)
     };
     Ok(resolved.exists())
+}
+
+#[cfg(test)]
+mod chunk_tests {
+    use super::append_chunk;
+
+    #[test]
+    fn append_chunk_truncates_first_and_appends_later_chunks() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("dump.sql");
+        std::fs::write(&path, "stale content").unwrap();
+        append_chunk(&path, "CREATE TABLE a;\n", true).unwrap();
+        append_chunk(&path, "INSERT INTO a VALUES (1);\n", false).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "CREATE TABLE a;\nINSERT INTO a VALUES (1);\n"
+        );
+    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,270 @@
+{
+  "database": {
+    "workbench": {
+      "page": "Databázová pracovna",
+      "session": {
+        "stripLabel": "Databázové relace",
+        "sessions": "Otevřená připojení",
+        "library": "Připojení",
+        "open": "Otevřít další připojení",
+        "close": "Odpojit {{name}}",
+        "disconnect": "Odpojit",
+        "closeOthers": "Odpojit ostatní",
+        "noOtherSessions": "Žádná další otevřená připojení",
+        "disconnectFailed": "Připojení se nepodařilo řádně zavřít: {{error}}",
+        "transactionBadge": "TX",
+        "status": {
+          "connected": "Připojeno",
+          "busy": "Probíhá…",
+          "error": "Chyba připojení"
+        }
+      },
+      "close": {
+        "tabsTitle_one": "Zahodit neuložené změny?",
+        "tabsTitle_few": "Zahodit neuložené změny ve {{count}} záložkách?",
+        "tabsTitle_many": "Zahodit neuložené změny ve {{count}} záložky?",
+        "tabsTitle_other": "Zahodit neuložené změny v {{count}} záložkách?",
+        "tabsMessage_one": "„{{names}}“ obsahuje změny, které ještě nebyly uloženy ani použity.",
+        "tabsMessage_few": "Tyto záložky obsahují změny, které ještě nebyly uloženy ani použity: {{names}}.",
+        "tabsMessage_many": "Tyto záložky obsahují změny, které ještě nebyly uloženy ani použity: {{names}}.",
+        "tabsMessage_other": "Tyto záložky obsahují změny, které ještě nebyly uloženy ani použity: {{names}}.",
+        "discard": "Zavřít bez uložení",
+        "sessionTitle": "Odpojit {{name}}?",
+        "transaction_one": "Stále je otevřená transakce s {{count}} příkazem. Odpojením se vrátí zpět.",
+        "transaction_few": "Stále je otevřená transakce s {{count}} příkazy. Odpojením se vrátí zpět.",
+        "transaction_many": "Stále je otevřená transakce s {{count}} příkazu. Odpojením se vrátí zpět.",
+        "transaction_other": "Stále je otevřená transakce s {{count}} příkazy. Odpojením se vrátí zpět.",
+        "unsavedTabs_one": "{{count}} záložka má neuložené změny.",
+        "unsavedTabs_few": "{{count}} záložky mají neuložené změny.",
+        "unsavedTabs_many": "{{count}} záložky má neuložené změny.",
+        "unsavedTabs_other": "{{count}} záložek má neuložené změny.",
+        "disconnect": "Odpojit"
+      },
+      "tabs": {
+        "label": "Otevřené záložky",
+        "newQuery": "Nový dotaz",
+        "newTable": "Nová tabulka",
+        "close": "Zavřít záložku",
+        "closeOthers": "Zavřít ostatní záložky",
+        "closeRight": "Zavřít záložky vpravo",
+        "noOtherTabs": "Žádné další záložky",
+        "noTabsRight": "Vpravo nejsou žádné záložky",
+        "duplicate": "Duplikovat dotaz",
+        "unsaved": "Neuložené změny",
+        "crashed": "V této záložce došlo k chybě.",
+        "reload": "Znovu načíst záložku"
+      },
+      "tools": {
+        "server-monitor": "Monitor serveru",
+        "users": "Uživatelé a oprávnění",
+        "er-diagram": "ER diagram",
+        "schema-diff": "Porovnání schémat",
+        "data-diff": "Porovnání dat",
+        "import": "Import dat",
+        "dump": "Výpis SQL",
+        "restore": "Obnovení z výpisu SQL",
+        "copy-table": "Kopírování tabulky",
+        "titleWith": "{{tool}} · {{detail}}"
+      },
+      "production": {
+        "title": "Produkční databáze",
+        "writable": "Změny ovlivní ostrá data.",
+        "readOnly": "Otevřeno jen pro čtení."
+      },
+      "status": {
+        "label": "Stav připojení",
+        "location": "Databáze / vybrané schéma",
+        "autoCommit": "Automatické potvrzení",
+        "autoCommitOn": "Každý příkaz se potvrdí sám. Kliknutím přepnete na ruční transakce.",
+        "autoCommitOff": "Ruční potvrzení: první změna otevře transakci. Kliknutím se vrátíte k automatickému potvrzení.",
+        "begin": "Zahájit",
+        "transactionOpen_one": "Transakce · {{count}} příkaz",
+        "transactionOpen_few": "Transakce · {{count}} příkazy",
+        "transactionOpen_many": "Transakce · {{count}} příkazu",
+        "transactionOpen_other": "Transakce · {{count}} příkazů",
+        "rows_one": "{{formatted}} řádek",
+        "rows_few": "{{formatted}} řádky",
+        "rows_many": "{{formatted}} řádku",
+        "rows_other": "{{formatted}} řádků",
+        "readOnly": "Jen pro čtení"
+      },
+      "confirmSql": {
+        "preview_one": "SQL ke spuštění ({{count}} příkaz)",
+        "preview_few": "SQL ke spuštění ({{count}} příkazy)",
+        "preview_many": "SQL ke spuštění ({{count}} příkazu)",
+        "preview_other": "SQL ke spuštění ({{count}} příkazů)",
+        "previewLabel": "Náhled SQL",
+        "empty": "Není co spustit.",
+        "typeToConfirm": "Toto je produkční databáze. Pro potvrzení napište její název:",
+        "running": "Probíhá…"
+      },
+      "explorer": {
+        "label": "Průzkumník databáze",
+        "treeLabel": "Objekty v {{name}}",
+        "show": "Zobrazit průzkumník",
+        "hide": "Skrýt průzkumník",
+        "resize": "Změnit velikost průzkumníka",
+        "resizeHint": "Tažením změníte velikost, dvojklik obnoví výchozí",
+        "refreshAll": "Obnovit vše",
+        "collapseAll": "Sbalit vše",
+        "sessionMenu": "Akce připojení",
+        "filter": "Filtr",
+        "clearFilter": "Zrušit filtr",
+        "filterHint": "Filtr prohledává již načtené objekty.",
+        "searchAll": "Hledat všude ({{shortcut}})",
+        "pinned": "Připnuté",
+        "recent": "Nedávné",
+        "empty": "Nic tu není",
+        "loadFailed": "Nepodařilo se načíst",
+        "readOnly": "Toto připojení je jen pro čtení",
+        "rowEstimate": "≈ {{rows}} řádků",
+        "groups": {
+          "indexes": "Indexy",
+          "foreign-keys": "Cizí klíče"
+        },
+        "views": {
+          "data": "Otevřít data",
+          "structure": "Struktura",
+          "design": "Návrh",
+          "ddl": "DDL"
+        },
+        "copyName": "Kopírovat kvalifikovaný název",
+        "copyDdl": "Kopírovat DDL",
+        "copyNamed": "Kopírovat „{{name}}“",
+        "newQuery": "Nový dotaz",
+        "newTable": "Nová tabulka",
+        "openReferenced": "Otevřít {{name}}",
+        "templates": {
+          "select": "SELECT",
+          "insert": "INSERT",
+          "update": "UPDATE",
+          "delete": "DELETE",
+          "count": "COUNT(*)"
+        },
+        "tools": {
+          "import": "Importovat data…",
+          "dump": "Exportovat do SQL…",
+          "copy-table": "Kopírovat do jiného připojení…",
+          "er-diagram": "ER diagram",
+          "schema-diff": "Porovnat schéma…"
+        },
+        "actions": {
+          "rename": "Přejmenovat…",
+          "duplicate": "Duplikovat…",
+          "truncate": "Vyprázdnit",
+          "drop": "Odstranit"
+        },
+        "pin": "Připnout",
+        "unpin": "Odepnout",
+        "dialog": {
+          "newName": "Nový název",
+          "preview": "Náhled SQL",
+          "sameName": "Zvolte jiný název.",
+          "withData": "Zkopírovat i řádky",
+          "renameTitle": "Přejmenovat {{kind}} {{name}}",
+          "renameMessage": "Přejmenuje {{name}} na {{to}}. Dotazy a pohledy používající starý název přestanou fungovat.",
+          "renameDone": "{{name}} přejmenováno na {{to}}.",
+          "duplicateTitle": "Duplikovat {{kind}} {{name}}",
+          "duplicateMessage": "Vytvoří {{to}} jako kopii {{name}}.",
+          "duplicateDone": "Vytvořeno {{to}}.",
+          "truncateTitle": "Vyprázdnit {{name}}?",
+          "truncateMessage": "Smaže každý řádek v {{name}}. Mimo transakci to nelze vrátit zpět.",
+          "truncateDone": "{{name}} vyprázdněno.",
+          "dropTitle": "Odstranit {{kind}} {{name}}?",
+          "dropMessage": "Odstraní {{name}} a vše, co je v něm uloženo.",
+          "dropDone": "{{name}} odstraněno."
+        },
+        "switcher": {
+          "title": "Přepnout databázi",
+          "header": "Otevřít databázi",
+          "current": "aktuální",
+          "profileMissing": "Uložené připojení pro tuto relaci už neexistuje.",
+          "passwordTitle": "Heslo pro {{database}}",
+          "passwordMessage": "{{name}} nemá uložené heslo.",
+          "password": "Heslo",
+          "connect": "Připojit"
+        }
+      },
+      "palette": {
+        "title": "Hledat v pracovně",
+        "open": "Hledat tabulky, sloupce, záložky a akce",
+        "placeholder": "Hledat v {{name}}: tabulky, sloupce, uložené dotazy, akce…",
+        "searching": "Hledání…",
+        "noResults": "Žádné shody",
+        "searchFailed": "Hledání v katalogu selhalo: {{error}}",
+        "hintMove": "pohyb",
+        "hintRun": "otevřít",
+        "hintClose": "zavřít",
+        "hintSearch": "Pro hledání v databázi zadejte dvě písmena",
+        "groups": {
+          "tabs": "Otevřené záložky",
+          "recent": "Nedávné objekty",
+          "objects": "Databázové objekty",
+          "saved": "Uložené dotazy",
+          "actions": "Akce"
+        },
+        "actions": {
+          "newQuery": "Nový dotaz",
+          "closeTab": "Zavřít záložku",
+          "toggleExplorer": "Zobrazit nebo skrýt průzkumník",
+          "shortcuts": "Klávesové zkratky",
+          "refresh": "Obnovit katalog",
+          "server-monitor": "Monitor serveru",
+          "users": "Uživatelé a oprávnění",
+          "erDiagram": "ER diagram vybraného schématu",
+          "schema-diff": "Porovnání schémat",
+          "data-diff": "Porovnání dat",
+          "restore": "Obnovení z výpisu SQL",
+          "commit": "Potvrdit transakci",
+          "rollback": "Vrátit transakci zpět",
+          "library": "Knihovna připojení",
+          "disconnect": "Odpojit"
+        }
+      },
+      "shortcuts": {
+        "title": "Klávesové zkratky",
+        "groups": {
+          "workbench": "Pracovna",
+          "explorer": "Průzkumník",
+          "editor": "Editor dotazů",
+          "grid": "Datová mřížka"
+        },
+        "items": {
+          "palette": "Hledat všude",
+          "new-query": "Nová záložka dotazu",
+          "close-tab": "Zavřít záložku",
+          "next-tab": "Další záložka",
+          "prev-tab": "Předchozí záložka",
+          "toggle-explorer": "Zobrazit nebo skrýt průzkumník",
+          "shortcuts": "Tento přehled",
+          "filter": "Filtrovat strom",
+          "navigate": "Pohyb, rozbalení, sbalení",
+          "open": "Otevřít objekt",
+          "toggle": "Rozbalit nebo sbalit",
+          "menu": "Kontextová nabídka",
+          "run": "Spustit příkaz",
+          "runScript": "Spustit skript",
+          "cancel": "Zrušit běžící dotaz",
+          "explain": "Explain",
+          "format": "Formátovat SQL",
+          "comment": "Přepnout komentář",
+          "save": "Uložit",
+          "history": "Historie dotazů",
+          "refresh": "Obnovit data",
+          "apply": "Použít změny",
+          "addRow": "Přidat řádek",
+          "duplicateRow": "Duplikovat řádek",
+          "deleteRow": "Smazat řádek",
+          "edit": "Upravit buňku",
+          "rowDetail": "Podrobnosti řádku"
+        }
+      },
+      "commands": {
+        "open": "Databázová pracovna",
+        "search": "Databáze: hledat tabulky a sloupce",
+        "newQuery": "Databáze: nový dotaz",
+        "noSession": "Není otevřeno žádné databázové připojení"
+      }
+    }
+  }
+}

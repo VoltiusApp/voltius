@@ -9,9 +9,42 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::Duration;
 
-const MAX_ROWS: usize = 500;
-const MAX_BYTES: usize = 4 * 1024 * 1024;
+/// Largest single value SQLite may produce, and the per-row export budget.
+pub(super) const MAX_VALUE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_SQL: usize = 1024 * 1024;
+
+/// Rows and serialized bytes one request may return to the UI.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limits {
+    pub rows: usize,
+    pub bytes: usize,
+}
+
+impl Limits {
+    const DEFAULT_ROWS: u32 = 500;
+    const MAX_ROWS: u32 = 10_000;
+    /// Replies stay well below the 16 MiB line the JDBC reader accepts.
+    const MAX_BYTES: usize = 12 * 1024 * 1024;
+
+    /// `max_rows` defaults to 500 and is clamped to 1..=10,000. The byte budget grows
+    /// with the row limit from 4 MiB (500 rows) up to 12 MiB.
+    pub fn new(max_rows: Option<u32>) -> Self {
+        let rows = max_rows
+            .unwrap_or(Self::DEFAULT_ROWS)
+            .clamp(1, Self::MAX_ROWS) as usize;
+        let scaled = MAX_VALUE_BYTES * rows / Self::DEFAULT_ROWS as usize;
+        Self {
+            rows,
+            bytes: scaled.clamp(MAX_VALUE_BYTES, Self::MAX_BYTES),
+        }
+    }
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self::new(None)
+    }
+}
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(tag = "type", content = "value", rename_all = "lowercase")]
@@ -42,7 +75,7 @@ impl Cell {
         };
         *budget = budget
             .checked_sub(size + 32)
-            .ok_or("Result exceeds 4 MiB. Select fewer or smaller columns.")?;
+            .ok_or("Result exceeds the size limit. Select fewer rows or smaller columns.")?;
         Ok(match value {
             ValueRef::Null => Self::Null,
             ValueRef::Integer(n) => Self::Integer(n.to_string()),
@@ -93,7 +126,7 @@ fn configure(db: &mut Connection) -> Result<(), String> {
         .map_err(db_error)?;
     db.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0)
         .map_err(db_error)?;
-    db.set_limit(Limit::SQLITE_LIMIT_LENGTH, MAX_BYTES as i32)
+    db.set_limit(Limit::SQLITE_LIMIT_LENGTH, MAX_VALUE_BYTES as i32)
         .map_err(db_error)?;
     db.set_limit(Limit::SQLITE_LIMIT_SQL_LENGTH, MAX_SQL as i32)
         .map_err(db_error)?;
@@ -129,7 +162,26 @@ fn configure(db: &mut Connection) -> Result<(), String> {
     Ok(())
 }
 
-pub fn run(db: &Connection, sql: &str, params: &[Cell]) -> Result<ResultSet, String> {
+/// SQLite library version as shown in the status bar.
+pub fn version(db: &Connection) -> Result<String, String> {
+    db.query_row("SELECT sqlite_version()", [], |row| row.get::<_, String>(0))
+        .map(|v| format!("SQLite {v}"))
+        .map_err(db_error)
+}
+
+#[cfg(test)]
+pub(super) fn open_memory() -> Connection {
+    let mut db = Connection::open_in_memory().unwrap();
+    configure(&mut db).unwrap();
+    db
+}
+
+pub fn run(
+    db: &Connection,
+    sql: &str,
+    params: &[Cell],
+    limits: Limits,
+) -> Result<ResultSet, String> {
     if sql.len() > MAX_SQL || sql.contains('\0') {
         return Err("Invalid or oversized SQL".into());
     }
@@ -141,7 +193,7 @@ pub fn run(db: &Connection, sql: &str, params: &[Cell]) -> Result<ResultSet, Str
     if batch.next().map_err(db_error)?.is_some() {
         return Err("Select one SQL statement to run".into());
     }
-    run_prepared(db, stmt, params)
+    run_prepared(db, stmt, params, limits)
 }
 
 pub fn script(db: &Connection, sql: &str) -> Result<usize, String> {
@@ -156,7 +208,7 @@ pub fn script(db: &Connection, sql: &str) -> Result<usize, String> {
         .next()
         .map_err(|e| diagnostic(completed, db_error(e)))?
     {
-        run_prepared(db, stmt, &[]).map_err(|e| diagnostic(completed, e))?;
+        run_prepared(db, stmt, &[], Limits::default()).map_err(|e| diagnostic(completed, e))?;
         completed += 1;
     }
     Ok(completed)
@@ -166,6 +218,7 @@ fn run_prepared(
     db: &Connection,
     mut stmt: rusqlite::Statement<'_>,
     params: &[Cell],
+    limits: Limits,
 ) -> Result<ResultSet, String> {
     let values = params
         .iter()
@@ -175,7 +228,7 @@ fn run_prepared(
     let readonly = stmt.readonly();
     let before = db.total_changes();
     let mut rows = Vec::new();
-    let mut budget = MAX_BYTES;
+    let mut budget = limits.bytes;
     let mut truncated = false;
     let returning = !readonly && !columns.is_empty();
     if returning {
@@ -185,7 +238,7 @@ fn run_prepared(
     let read = (|| -> Result<(), String> {
         let mut cursor = stmt.query(params_from_iter(values)).map_err(db_error)?;
         while let Some(row) = cursor.next().map_err(db_error)? {
-            if rows.len() == MAX_ROWS {
+            if rows.len() == limits.rows {
                 truncated = true;
                 break;
             }
@@ -224,9 +277,10 @@ fn run_prepared(
 mod tests {
     use super::*;
     fn memory() -> Connection {
-        let mut conn = Connection::open_in_memory().unwrap();
-        configure(&mut conn).unwrap();
-        conn
+        open_memory()
+    }
+    fn run(db: &Connection, sql: &str, params: &[Cell]) -> Result<ResultSet, String> {
+        super::run(db, sql, params, Limits::default())
     }
     #[test]
     fn preserves_64_bit_integers_null_text_and_binary() {
@@ -311,6 +365,35 @@ mod tests {
         let out=run(&db,"WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<600) SELECT i FROM n",&[]).unwrap();
         assert!(out.truncated);
         assert_eq!(out.rows.len(), 500);
+    }
+    #[test]
+    fn row_limit_is_per_request_and_scales_the_byte_budget() {
+        let db = memory();
+        let sql = "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<600) SELECT i FROM n";
+        let all = super::run(&db, sql, &[], Limits::new(Some(1000))).unwrap();
+        assert_eq!((all.rows.len(), all.truncated), (600, false));
+        let few = super::run(&db, sql, &[], Limits::new(Some(10))).unwrap();
+        assert_eq!((few.rows.len(), few.truncated), (10, true));
+        assert_eq!(Limits::new(Some(0)).rows, 1);
+        assert_eq!(Limits::new(Some(50_000)).rows, 10_000);
+        assert_eq!(
+            Limits::default(),
+            Limits {
+                rows: 500,
+                bytes: 4 << 20
+            }
+        );
+        assert_eq!(Limits::new(Some(1000)).bytes, 8 << 20);
+        assert_eq!(Limits::new(Some(10_000)).bytes, 12 << 20);
+        let wide = "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<5) SELECT zeroblob(1000000) FROM n";
+        assert!(super::run(&db, wide, &[], Limits::new(Some(1))).is_ok());
+        assert!(super::run(&db, wide, &[], Limits::default())
+            .unwrap_err()
+            .contains("size limit"));
+    }
+    #[test]
+    fn reports_the_library_version() {
+        assert!(version(&memory()).unwrap().starts_with("SQLite 3."));
     }
     #[test]
     fn read_only_flag_prevents_writes_at_the_driver() {

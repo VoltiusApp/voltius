@@ -1,4 +1,4 @@
-use super::sqlite::Cell;
+use super::sqlite::{Cell, MAX_VALUE_BYTES};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use rusqlite::Connection;
 use std::io::Write;
@@ -43,7 +43,7 @@ pub fn sqlite(
     let mut rows = stmt.query([]).map_err(|e| e.to_string())?;
     let mut count = 0;
     while let Some(row) = rows.next().map_err(|e| e.to_string())? {
-        let mut budget = 4 * 1024 * 1024;
+        let mut budget = MAX_VALUE_BYTES;
         let cells = (0..columns.len())
             .map(|i| Cell::read(row.get_ref(i).map_err(|e| e.to_string())?, &mut budget))
             .collect::<Result<Vec<_>, String>>()?;

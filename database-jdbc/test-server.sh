@@ -52,6 +52,9 @@ for attempt in $(seq 1 36); do
 done
 cat "$work/check.log"
 java -cp "$classpath" "$class" "$engine" reject
+# TLS mode "require" encrypts without trusting the certificate (no test CA in this JVM).
+java -cp "$classpath" "$class" "$engine" require
+"${java_test[@]}" "$engine" readonly
 DB_TEST_CA="$work/ca.crt" node database-jdbc/check-workbench.mjs "$engine"
 # Exercise the forwarded route through a per-job SSH daemon with a pinned host key.
 if [[ ! -x /usr/sbin/sshd ]]; then sudo apt-get -qq update && sudo apt-get -qq install openssh-server; fi

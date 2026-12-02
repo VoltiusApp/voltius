@@ -1,0 +1,134 @@
+{
+  "database": {
+    "grid": {
+      "label": "Data grid",
+      "empty": "No rows",
+      "loadingMore": "Loading more rows…",
+      "loading": "Loading…",
+      "null": "NULL",
+      "default": "DEFAULT",
+      "newRow": "New",
+      "rowStatus": {
+        "inserted": "New row",
+        "deleted": "Marked for deletion",
+        "updated": "Changed"
+      },
+      "header": {
+        "sortHint": "Click to sort · Shift+click to add to the sort",
+        "sortAsc": "Sort ascending",
+        "sortDesc": "Sort descending",
+        "clearSort": "Clear sort",
+        "primaryKey": "Primary key (position {{position}})",
+        "foreignKey": "References {{target}}",
+        "menu": "Column options",
+        "columns": "Show or hide columns",
+        "hide": "Hide column",
+        "show": "Show column",
+        "showAll": "Show all columns",
+        "pin": "Pin column",
+        "unpin": "Unpin column",
+        "autoFit": "Fit width to content",
+        "selectColumn": "Select column",
+        "copyName": "Copy column name",
+        "resize": "Drag to resize · double-click to fit",
+        "selectAll": "Select all"
+      },
+      "menu": {
+        "edit": "Edit",
+        "editInEditor": "Edit in editor…",
+        "setNull": "Set NULL",
+        "setDefault": "Set DEFAULT",
+        "revert": "Revert changes",
+        "copy": "Copy",
+        "copyAs": "Copy as",
+        "paste": "Paste",
+        "formats": {
+          "tsv": "TSV",
+          "csv": "CSV",
+          "json": "JSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown"
+        },
+        "filter": "Filter by this value",
+        "filterOps": {
+          "eq": "Equals {{value}}",
+          "ne": "Not equal to {{value}}",
+          "gt": "Greater than {{value}}",
+          "lt": "Less than {{value}}",
+          "isNull": "IS NULL",
+          "isNotNull": "IS NOT NULL"
+        },
+        "navigateForeignKey": "Go to referenced row",
+        "insertRow": "Insert row",
+        "duplicateRow": "Duplicate row",
+        "deleteRow": "Delete row",
+        "restoreRow": "Restore row",
+        "openDetail": "Row details",
+        "undo": "Undo",
+        "redo": "Redo"
+      },
+      "disabled": {
+        "readOnly": "Editing is not available here",
+        "readOnlyColumn": "This column is read-only",
+        "deletedRow": "The row is marked for deletion",
+        "sqliteDefault": "SQLite cannot reset an existing value to its default",
+        "notNullable": "This column does not accept NULL",
+        "noTable": "Only available for table data",
+        "binaryFilter": "Binary values cannot be used as a filter"
+      },
+      "editor": {
+        "apply": "Apply",
+        "cancel": "Cancel",
+        "hint": "Enter applies · Esc cancels",
+        "multilineHint": "Ctrl+Enter applies · Esc cancels",
+        "pickDate": "Pick a date",
+        "format": "Format",
+        "valid": "Valid JSON",
+        "true": "true",
+        "false": "false",
+        "choose": "Choose a value",
+        "invalid": {
+          "integer": "Enter a whole number",
+          "number": "Enter a number",
+          "boolean": "Enter true or false",
+          "json": "Invalid JSON",
+          "uuid": "Enter a UUID",
+          "hex": "Enter hexadecimal bytes",
+          "required": "This column does not accept NULL"
+        },
+        "binary": {
+          "size_one": "{{count}} byte",
+          "size_other": "{{count}} bytes",
+          "preview": "Showing the first {{count}} bytes",
+          "empty": "No data",
+          "load": "Load file…",
+          "save": "Save to file…",
+          "tooLarge": "Choose a file of at most 2 MiB",
+          "readFailed": "Could not read the file: {{message}}",
+          "saveFailed": "Could not save the file: {{message}}"
+        }
+      },
+      "detail": {
+        "title": "Row details",
+        "row": "Row {{number}}",
+        "newRow": "New row {{number}}",
+        "previous": "Previous row",
+        "next": "Next row",
+        "close": "Close row details",
+        "empty": "Select a row to see its values"
+      },
+      "toast": {
+        "copied_one": "Copied {{count}} cell",
+        "copied_other": "Copied {{count}} cells",
+        "copyFailed": "Could not copy: {{message}}",
+        "pasteFailed": "Could not paste: {{message}}",
+        "pasteSkipped_one": "{{count}} cell was not pasted (read-only, deleted or outside the grid)",
+        "pasteSkipped_other": "{{count}} cells were not pasted (read-only, deleted or outside the grid)",
+        "pasteInvalid_one": "{{count}} value does not match its column type and was skipped",
+        "pasteInvalid_other": "{{count}} values do not match their column types and were skipped",
+        "invalidDiscarded": "The value does not match the column type and was discarded",
+        "editFailed": "Could not change the value: {{message}}"
+      }
+    }
+  }
+}

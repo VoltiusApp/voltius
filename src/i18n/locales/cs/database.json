@@ -1,0 +1,57 @@
+{
+  "database": {
+    "shared": {
+      "readOnlyBlocked": "Toto připojení je jen pro čtení. Lze spouštět pouze příkazy pro čtení.",
+      "sessionClosed": "Připojení k databázi je zavřeno.",
+      "finishTransactionFirst": "Před přepnutím na automatické potvrzování potvrďte nebo vraťte otevřenou transakci.",
+      "ddlFailed": "Příkaz {{index}} z {{total}} selhal (předchozí příkazy již proběhly): {{error}}",
+      "ddlFailedRolledBack": "Příkaz {{index}} z {{total}} selhal. Nic nebylo změněno: {{error}}",
+      "transactionOutcomeUnknown": "Změna selhala a vrácení nebylo dokončeno. Před dalším pokusem se znovu připojte a zkontrolujte tabulku. {{error}}",
+      "commit": "Potvrdit",
+      "rollback": "Vrátit zpět",
+      "begin": "Zahájit transakci",
+      "cancel": "Zrušit",
+      "close": "Zavřít",
+      "apply": "Použít",
+      "refresh": "Obnovit",
+      "copy": "Kopírovat",
+      "copied": "Zkopírováno",
+      "save": "Uložit",
+      "delete": "Smazat",
+      "loading": "Načítání…",
+      "retry": "Zkusit znovu",
+      "engines": {
+        "postgresql": "PostgreSQL",
+        "sqlserver": "SQL Server",
+        "mysql": "MySQL",
+        "mariadb": "MariaDB",
+        "sqlite": "SQLite"
+      },
+      "environments": {
+        "none": "Bez prostředí",
+        "production": "Produkce",
+        "staging": "Staging",
+        "development": "Vývoj",
+        "test": "Test"
+      },
+      "objectKinds": {
+        "table": "Tabulky",
+        "view": "Pohledy",
+        "materialized-view": "Materializované pohledy",
+        "function": "Funkce",
+        "procedure": "Procedury",
+        "trigger": "Triggery",
+        "sequence": "Sekvence"
+      },
+      "objectKind": {
+        "table": "Tabulka",
+        "view": "Pohled",
+        "materialized-view": "Materializovaný pohled",
+        "function": "Funkce",
+        "procedure": "Procedura",
+        "trigger": "Trigger",
+        "sequence": "Sekvence"
+      }
+    }
+  }
+}

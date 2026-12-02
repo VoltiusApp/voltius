@@ -1,0 +1,256 @@
+{
+  "database": {
+    "workbench": {
+      "page": "Veritabanı çalışma alanı",
+      "session": {
+        "stripLabel": "Veritabanı oturumları",
+        "sessions": "Açık bağlantılar",
+        "library": "Bağlantılar",
+        "open": "Başka bir bağlantı aç",
+        "close": "{{name}} bağlantısını kes",
+        "disconnect": "Bağlantıyı kes",
+        "closeOthers": "Diğerlerinin bağlantısını kes",
+        "noOtherSessions": "Başka açık bağlantı yok",
+        "disconnectFailed": "Bağlantı düzgün kapatılamadı: {{error}}",
+        "transactionBadge": "TX",
+        "status": {
+          "connected": "Bağlı",
+          "busy": "Çalışıyor…",
+          "error": "Bağlantı hatası"
+        }
+      },
+      "close": {
+        "tabsTitle_one": "Kaydedilmemiş değişiklikler atılsın mı?",
+        "tabsTitle_other": "{{count}} sekmedeki kaydedilmemiş değişiklikler atılsın mı?",
+        "tabsMessage_one": "\"{{names}}\" sekmesinde henüz kaydedilmemiş veya uygulanmamış değişiklikler var.",
+        "tabsMessage_other": "Bu sekmelerde henüz kaydedilmemiş veya uygulanmamış değişiklikler var: {{names}}.",
+        "discard": "Kaydetmeden kapat",
+        "sessionTitle": "{{name}} bağlantısı kesilsin mi?",
+        "transaction_one": "{{count}} ifadeli bir işlem hâlâ açık. Bağlantıyı kesmek onu geri alır.",
+        "transaction_other": "{{count}} ifadeli bir işlem hâlâ açık. Bağlantıyı kesmek onu geri alır.",
+        "unsavedTabs_one": "{{count}} sekmede kaydedilmemiş değişiklikler var.",
+        "unsavedTabs_other": "{{count}} sekmede kaydedilmemiş değişiklikler var.",
+        "disconnect": "Bağlantıyı kes"
+      },
+      "tabs": {
+        "label": "Açık sekmeler",
+        "newQuery": "Yeni sorgu",
+        "newTable": "Yeni tablo",
+        "close": "Sekmeyi kapat",
+        "closeOthers": "Diğer sekmeleri kapat",
+        "closeRight": "Sağdaki sekmeleri kapat",
+        "noOtherTabs": "Başka sekme yok",
+        "noTabsRight": "Sağda sekme yok",
+        "duplicate": "Sorguyu çoğalt",
+        "unsaved": "Kaydedilmemiş değişiklikler",
+        "crashed": "Bu sekmede bir hata oluştu.",
+        "reload": "Sekmeyi yeniden yükle"
+      },
+      "tools": {
+        "server-monitor": "Sunucu izleyici",
+        "users": "Kullanıcılar ve ayrıcalıklar",
+        "er-diagram": "ER diyagramı",
+        "schema-diff": "Şema farkı",
+        "data-diff": "Veri farkı",
+        "import": "Verileri içe aktar",
+        "dump": "SQL dökümü",
+        "restore": "SQL dökümünü geri yükle",
+        "copy-table": "Tabloyu kopyala",
+        "titleWith": "{{tool}} · {{detail}}"
+      },
+      "production": {
+        "title": "Üretim veritabanı",
+        "writable": "Değişiklikler canlı verileri etkiler.",
+        "readOnly": "Salt okunur açıldı."
+      },
+      "status": {
+        "label": "Bağlantı durumu",
+        "location": "Veritabanı / seçili şema",
+        "autoCommit": "Otomatik onay",
+        "autoCommitOn": "Her ifade kendi başına onaylanır. Elle işleme geçmek için tıklayın.",
+        "autoCommitOff": "Elle onay: ilk değişiklik bir işlem başlatır. Otomatik onaya dönmek için tıklayın.",
+        "begin": "Başlat",
+        "transactionOpen_one": "İşlem · {{count}} ifade",
+        "transactionOpen_other": "İşlem · {{count}} ifade",
+        "rows_one": "{{formatted}} satır",
+        "rows_other": "{{formatted}} satır",
+        "readOnly": "Salt okunur"
+      },
+      "confirmSql": {
+        "preview_one": "Çalıştırılacak SQL ({{count}} ifade)",
+        "preview_other": "Çalıştırılacak SQL ({{count}} ifade)",
+        "previewLabel": "SQL önizlemesi",
+        "empty": "Çalıştırılacak bir şey yok.",
+        "typeToConfirm": "Bu bir üretim veritabanı. Onaylamak için adını yazın:",
+        "running": "Çalışıyor…"
+      },
+      "explorer": {
+        "label": "Veritabanı gezgini",
+        "treeLabel": "{{name}} içindeki nesneler",
+        "show": "Gezgini göster",
+        "hide": "Gezgini gizle",
+        "resize": "Gezgini yeniden boyutlandır",
+        "resizeHint": "Boyutlandırmak için sürükleyin, sıfırlamak için çift tıklayın",
+        "refreshAll": "Hepsini yenile",
+        "collapseAll": "Tümünü daralt",
+        "sessionMenu": "Bağlantı eylemleri",
+        "filter": "Filtre",
+        "clearFilter": "Filtreyi temizle",
+        "filterHint": "Filtre yalnızca zaten yüklenmiş nesneleri arar.",
+        "searchAll": "Her yerde ara ({{shortcut}})",
+        "pinned": "Sabitlenenler",
+        "recent": "Son kullanılanlar",
+        "empty": "Burada bir şey yok",
+        "loadFailed": "Yüklenemedi",
+        "readOnly": "Bu bağlantı salt okunur",
+        "rowEstimate": "≈ {{rows}} satır",
+        "groups": {
+          "indexes": "Dizinler",
+          "foreign-keys": "Yabancı anahtarlar"
+        },
+        "views": {
+          "data": "Verileri aç",
+          "structure": "Yapı",
+          "design": "Tasarım",
+          "ddl": "DDL"
+        },
+        "copyName": "Nitelikli adı kopyala",
+        "copyDdl": "DDL'yi kopyala",
+        "copyNamed": "\"{{name}}\" kopyala",
+        "newQuery": "Yeni sorgu",
+        "newTable": "Yeni tablo",
+        "openReferenced": "{{name}} aç",
+        "templates": {
+          "select": "SELECT",
+          "insert": "INSERT",
+          "update": "UPDATE",
+          "delete": "DELETE",
+          "count": "COUNT(*)"
+        },
+        "tools": {
+          "import": "Verileri içe aktar…",
+          "dump": "SQL'e döküm al…",
+          "copy-table": "Başka bağlantıya kopyala…",
+          "er-diagram": "ER diyagramı",
+          "schema-diff": "Şemayı karşılaştır…"
+        },
+        "actions": {
+          "rename": "Yeniden adlandır…",
+          "duplicate": "Çoğalt…",
+          "truncate": "Boşalt",
+          "drop": "Kaldır"
+        },
+        "pin": "Sabitle",
+        "unpin": "Sabitlemeyi kaldır",
+        "dialog": {
+          "newName": "Yeni ad",
+          "preview": "SQL önizlemesi",
+          "sameName": "Farklı bir ad seçin.",
+          "withData": "Satırları da kopyala",
+          "renameTitle": "{{kind}} {{name}} yeniden adlandırılsın",
+          "renameMessage": "{{name}} adını {{to}} olarak değiştirir. Eski adı kullanan sorgular ve görünümler çalışmaz.",
+          "renameDone": "{{name}} adı {{to}} olarak değiştirildi.",
+          "duplicateTitle": "{{kind}} {{name}} çoğaltılsın",
+          "duplicateMessage": "{{name}} öğesinin kopyası olarak {{to}} oluşturur.",
+          "duplicateDone": "{{to}} oluşturuldu.",
+          "truncateTitle": "{{name}} boşaltılsın mı?",
+          "truncateMessage": "{{name}} içindeki tüm satırları siler. Bir işlemin dışında geri alınamaz.",
+          "truncateDone": "{{name}} boşaltıldı.",
+          "dropTitle": "{{kind}} {{name}} kaldırılsın mı?",
+          "dropMessage": "{{name}} öğesini ve içinde saklanan her şeyi kaldırır.",
+          "dropDone": "{{name}} kaldırıldı."
+        },
+        "switcher": {
+          "title": "Veritabanı değiştir",
+          "header": "Veritabanı aç",
+          "current": "geçerli",
+          "profileMissing": "Bu oturumun kayıtlı bağlantısı artık yok.",
+          "passwordTitle": "{{database}} parolası",
+          "passwordMessage": "{{name}} için kayıtlı parola yok.",
+          "password": "Parola",
+          "connect": "Bağlan"
+        }
+      },
+      "palette": {
+        "title": "Çalışma alanında ara",
+        "open": "Tablolarda, sütunlarda, sekmelerde ve eylemlerde ara",
+        "placeholder": "{{name}} içinde ara: tablolar, sütunlar, kayıtlı sorgular, eylemler…",
+        "searching": "Aranıyor…",
+        "noResults": "Eşleşme yok",
+        "searchFailed": "Katalog araması başarısız: {{error}}",
+        "hintMove": "gezin",
+        "hintRun": "aç",
+        "hintClose": "kapat",
+        "hintSearch": "Veritabanında aramak için iki harf yazın",
+        "groups": {
+          "tabs": "Açık sekmeler",
+          "recent": "Son nesneler",
+          "objects": "Veritabanı nesneleri",
+          "saved": "Kayıtlı sorgular",
+          "actions": "Eylemler"
+        },
+        "actions": {
+          "newQuery": "Yeni sorgu",
+          "closeTab": "Sekmeyi kapat",
+          "toggleExplorer": "Gezgini göster veya gizle",
+          "shortcuts": "Klavye kısayolları",
+          "refresh": "Kataloğu yenile",
+          "server-monitor": "Sunucu izleyici",
+          "users": "Kullanıcılar ve ayrıcalıklar",
+          "erDiagram": "Seçili şemanın ER diyagramı",
+          "schema-diff": "Şema farkı",
+          "data-diff": "Veri farkı",
+          "restore": "SQL dökümünü geri yükle",
+          "commit": "İşlemi onayla",
+          "rollback": "İşlemi geri al",
+          "library": "Bağlantı kitaplığı",
+          "disconnect": "Bağlantıyı kes"
+        }
+      },
+      "shortcuts": {
+        "title": "Klavye kısayolları",
+        "groups": {
+          "workbench": "Çalışma alanı",
+          "explorer": "Gezgin",
+          "editor": "Sorgu düzenleyici",
+          "grid": "Veri tablosu"
+        },
+        "items": {
+          "palette": "Her yerde ara",
+          "new-query": "Yeni sorgu sekmesi",
+          "close-tab": "Sekmeyi kapat",
+          "next-tab": "Sonraki sekme",
+          "prev-tab": "Önceki sekme",
+          "toggle-explorer": "Gezgini göster veya gizle",
+          "shortcuts": "Bu özet",
+          "filter": "Ağacı filtrele",
+          "navigate": "Gezin, genişlet, daralt",
+          "open": "Nesneyi aç",
+          "toggle": "Genişlet veya daralt",
+          "menu": "Bağlam menüsü",
+          "run": "İfadeyi çalıştır",
+          "runScript": "Betiği çalıştır",
+          "cancel": "Çalışan sorguyu iptal et",
+          "explain": "Explain",
+          "format": "SQL'i biçimlendir",
+          "comment": "Yorumu aç/kapat",
+          "save": "Kaydet",
+          "history": "Sorgu geçmişi",
+          "refresh": "Verileri yenile",
+          "apply": "Değişiklikleri uygula",
+          "addRow": "Satır ekle",
+          "duplicateRow": "Satırı çoğalt",
+          "deleteRow": "Satırı sil",
+          "edit": "Hücreyi düzenle",
+          "rowDetail": "Satır ayrıntısı"
+        }
+      },
+      "commands": {
+        "open": "Veritabanı çalışma alanı",
+        "search": "Veritabanı: Tablolarda ve sütunlarda ara",
+        "newQuery": "Veritabanı: Yeni sorgu",
+        "noSession": "Açık veritabanı bağlantısı yok"
+      }
+    }
+  }
+}

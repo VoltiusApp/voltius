@@ -1,0 +1,309 @@
+{
+  "database": {
+    "connections": {
+      "copyName": "{{name}} (cópia)",
+      "library": {
+        "label": "Conexões de banco de dados salvas",
+        "loading": "Carregando conexões…",
+        "loadFailed": "Não foi possível carregar as conexões de banco de dados"
+      },
+      "sections": {
+        "recent": "Recentes",
+        "noFolder": "Sem pasta",
+        "all": "Conexões"
+      },
+      "empty": {
+        "title": "Nenhuma conexão salva",
+        "body": "Adicione uma conexão manualmente, cole uma URL de conexão ou descubra os bancos de dados em execução no Docker ou no Coolify em um dos seus hosts SSH.",
+        "noMatch": "Nenhuma conexão corresponde ao seu filtro."
+      },
+      "toolbar": {
+        "filter": "Filtrar por nome, host, pasta ou tag",
+        "new": "Nova conexão",
+        "newBlank": "Nova conexão",
+        "fromUrl": "A partir de uma URL de conexão…",
+        "fromPgpass": "Importar de .pgpass…",
+        "discover": "Descobrir",
+        "discoverTitle": "Encontrar contêineres PostgreSQL, MySQL, MariaDB e SQL Server em um host SSH salvo"
+      },
+      "card": {
+        "connect": "Conectar",
+        "connectTo": "Conectar a {{name}}",
+        "edit": "Editar {{name}}",
+        "connected": "Conectado",
+        "readOnly": "Conexão somente leitura",
+        "busy": "Outra conexão está sendo aberta"
+      },
+      "menu": {
+        "connect": "Conectar",
+        "connectReadOnly": "Conectar somente leitura",
+        "edit": "Editar",
+        "duplicate": "Duplicar",
+        "copyUrl": "Copiar URL de conexão",
+        "copyPath": "Copiar caminho do arquivo",
+        "delete": "Excluir"
+      },
+      "environmentShort": {
+        "production": "Prod",
+        "staging": "Homol",
+        "development": "Dev",
+        "test": "Teste"
+      },
+      "progress": {
+        "ssh": "Conectando a rota SSH via {{host}}…",
+        "database": "Conectando ao banco de dados…",
+        "opening": "Abrindo {{name}}…"
+      },
+      "errors": {
+        "passwordRequired": "Digite a senha do banco de dados para conectar.",
+        "notOpened": "A conexão não foi aberta.",
+        "openFailed": "Não foi possível abrir {{name}}: {{detail}}",
+        "deleteFailed": "Não foi possível excluir {{name}}: {{detail}}"
+      },
+      "route": {
+        "label": "Rota de conexão",
+        "direct": "Direta",
+        "unknown": "Host SSH desconhecido",
+        "unknownHint": "O host SSH salvo não existe mais ou não está compartilhado com você. Escolha outra rota.",
+        "connectNow": "Conectar agora",
+        "addressHint": "Digite o endereço e a porta do banco de dados como vistos a partir deste host SSH.",
+        "state": {
+          "connected": "Sessão SSH aberta",
+          "connecting": "Conectando a sessão SSH…",
+          "error": "A última tentativa de SSH falhou. Ela será repetida quando você conectar.",
+          "idle": "Conecta em segundo plano quando você abre este banco de dados"
+        },
+        "missing": "O host SSH desta conexão não existe mais. Edite a conexão e escolha outra rota.",
+        "timeout": "A rota SSH via {{host}} não conectou em {{seconds}} s. Abra a aba de terminal do host para responder a qualquer solicitação (chave do host, senha, 2FA) e tente novamente.",
+        "closed": "A sessão SSH com {{host}} foi fechada durante a conexão.",
+        "failed": "A rota SSH via {{host}} falhou: {{detail}}"
+      },
+      "form": {
+        "label": "Conexão de banco de dados",
+        "newTitle": "Nova conexão",
+        "editTitle": "Editar conexão",
+        "sections": {
+          "connection": "Conexão",
+          "server": "Servidor",
+          "credentials": "Credenciais",
+          "transport": "Transporte",
+          "advanced": "Avançado",
+          "organization": "Organização",
+          "file": "Arquivo de banco de dados"
+        },
+        "name": "Nome",
+        "namePlaceholder": "ex.: Loja produção",
+        "vault": "Cofre",
+        "engine": "Sistema de banco de dados",
+        "host": "Host",
+        "port": "Porta",
+        "database": "Banco de dados",
+        "user": "Usuário",
+        "test": "Testar",
+        "testTitle": "Entrar somente leitura, executar o SQL de inicialização e sair novamente para verificar as configurações",
+        "save": "Salvar",
+        "saveTitle": "Salvar conexão (Ctrl+S)",
+        "connect": "Conectar",
+        "connectTitle": "Conectar (Ctrl+Enter)",
+        "saveAndConnect": "Salvar e conectar",
+        "chooseFile": "Escolher arquivo SQLite…",
+        "delete": "Excluir conexão"
+      },
+      "test": {
+        "ok": "Conectado · {{version}} · {{ms}} ms"
+      },
+      "import": {
+        "title": "Importar",
+        "url": "URL de conexão",
+        "urlPlaceholder": "Cole a URL de conexão, ex.: postgres://user@host:5432/db",
+        "apply": "Aplicar",
+        "urlInvalid": "Esta URL de conexão não é compatível: {{detail}}",
+        "pgpass": "De .pgpass…",
+        "pgpassTitle": "Ler host, porta, banco de dados, usuário e senha de um arquivo .pgpass do PostgreSQL",
+        "pgpassFile": "Arquivo .pgpass",
+        "pgpassTooLarge": "O arquivo é maior que 64 KiB.",
+        "pgpassEmpty": "O arquivo não contém entradas utilizáveis.",
+        "pgpassFailed": "Não foi possível importar o arquivo .pgpass: {{detail}}",
+        "pgpassChoose": "Escolha uma entrada do .pgpass",
+        "pgpassCount_one": "{{count}} entrada encontrada",
+        "pgpassCount_many": "{{count}} entradas encontradas",
+        "pgpassCount_other": "{{count}} entradas encontradas",
+        "pgpassUse": "Usar entrada"
+      },
+      "credentials": {
+        "source": "Origem da senha",
+        "databasePassword": "Senha do banco de dados",
+        "unavailableIdentity": "Identidade indisponível",
+        "identityHint": "A senha é lida da identidade do chaveiro a cada conexão.",
+        "password": "Senha",
+        "savedPlaceholder": "Senha salva · digite para substituir",
+        "remember": "Salvar senha no cofre",
+        "rememberHint": "Criptografada no cofre, nunca exibida novamente.",
+        "retype": "As configurações do servidor mudaram. Digite a senha novamente para mantê-la salva."
+      },
+      "tls": {
+        "mode": "Modo TLS",
+        "modes": {
+          "verify-full": "Verificar certificado e nome do host",
+          "require": "Criptografar sem verificação",
+          "disable": "Sem TLS"
+        },
+        "requireWarning": "O tráfego é criptografado, mas a identidade do servidor não é verificada. Qualquer pessoa que consiga interceptar a conexão pode se passar pelo servidor e ler suas credenciais.",
+        "disabledWarning": "O tráfego do banco de dados, incluindo a senha, pode trafegar sem criptografia.",
+        "disabledViaSsh": "O SSH criptografa o tráfego até o host SSH. A partir daí, a conexão com o banco de dados não é criptografada.",
+        "sqlServerNote": "O SQL Server ainda pode exigir criptografia.",
+        "serverName": "Nome do servidor TLS (opcional)",
+        "serverNamePlaceholder": "Nome DNS no certificado do banco de dados",
+        "ca": "CA confiável ou certificado do servidor",
+        "caIgnored": "Não verificado neste modo.",
+        "systemTrust": "Os certificados são verificados com as autoridades confiáveis do sistema operacional."
+      },
+      "pem": {
+        "none": "Nenhum arquivo escolhido",
+        "loaded": "Carregado, salvo com a conexão",
+        "saved": "Salvo no cofre",
+        "choose": "Escolher…",
+        "replace": "Substituir…",
+        "remove": "Remover"
+      },
+      "advanced": {
+        "timeout": "Tempo limite (s)",
+        "applicationName": "Nome do aplicativo",
+        "defaultSchema": "Schema padrão",
+        "initSql": "Executar após o login",
+        "initSqlHint": "Instruções executadas uma vez a cada nova conexão, ex.: instruções SET.",
+        "clientCert": "Certificado do cliente",
+        "clientCertSqlServer": "O SQL Server não oferece suporte a certificados de cliente.",
+        "clientKey": "Chave do cliente (PKCS#8)",
+        "clientKeyHint": "A chave é um segredo: ela é armazenada criptografada no cofre e nunca exibida novamente.",
+        "clientCertHint": "Converta outros formatos de chave com: openssl pkcs8 -topk8 -nocrypt -in key.pem -out key.pk8.pem",
+        "summaryTimeout": "Tempo limite de {{seconds}} s",
+        "summaryInit": "SQL de inicialização",
+        "summaryCert": "certificado do cliente"
+      },
+      "organization": {
+        "environment": "Ambiente",
+        "color": "Cor",
+        "colorHint": "Substitui a cor do ambiente nas abas e na barra de status.",
+        "clearColor": "Limpar",
+        "readOnly": "Somente leitura",
+        "readOnlyFile": "Somente leitura (não alterar o arquivo)",
+        "readOnlyHint": "As sessões desta conexão executam apenas instruções de leitura. Quando desativado, você ainda pode escolher \"Conectar somente leitura\" em cada sessão.",
+        "folder": "Pasta",
+        "folderPlaceholder": "ex.: Clientes/ACME",
+        "tags": "Tags",
+        "tagsPlaceholder": "Adicionar tag…",
+        "removeTag": "Remover tag {{tag}}",
+        "tagSuggestions": "Tags existentes"
+      },
+      "sqlite": {
+        "chooseAnother": "Escolher outro arquivo ao salvar",
+        "pickOnSave": "Você escolhe o arquivo de banco de dados ao salvar ou conectar."
+      },
+      "validation": {
+        "host": "Digite o host do servidor.",
+        "port": "Digite uma porta entre 1 e 65535.",
+        "database": "Digite o nome do banco de dados.",
+        "user": "Digite o nome de usuário.",
+        "hostAndUser": "Digite pelo menos o host e o usuário para testar a conexão.",
+        "timeout": "O tempo limite deve estar entre 1 e 120 segundos.",
+        "initSql": "O SQL de inicialização deve ter no máximo 16 KiB.",
+        "clientKey": "Escolha a chave do cliente que pertence ao certificado do cliente.",
+        "clientKeyAgain": "As configurações do servidor mudaram. Escolha o arquivo da chave do cliente novamente.",
+        "passwordToSave": "Digite a senha para salvá-la ou desative \"Salvar senha no cofre\".",
+        "passwordAgain": "As configurações do servidor mudaram. Digite a senha salva novamente.",
+        "color": "Escolha uma cor da paleta.",
+        "tags": "Uma conexão pode ter no máximo 32 tags.",
+        "pemTooLarge": "O arquivo é maior que 128 KiB.",
+        "pemCertificate": "Escolha um certificado PEM público (BEGIN CERTIFICATE) sem chave privada.",
+        "pemPkcs8": "Escolha uma chave PKCS#8 não criptografada (BEGIN PRIVATE KEY).",
+        "pemEncrypted": "Chaves criptografadas não são compatíveis. Descriptografe-a com: openssl pkcs8 -topk8 -nocrypt"
+      },
+      "passwordPrompt": {
+        "title": "Conectar a {{name}}",
+        "hint": "A senha é usada somente nesta sessão.",
+        "readOnly": "Abre somente leitura.",
+        "edit": "Editar conexão"
+      },
+      "delete": {
+        "title": "Excluir conexão?",
+        "message": "\"{{name}}\" e sua senha salva serão removidas do cofre. As sessões abertas permanecem conectadas.",
+        "confirm": "Excluir"
+      },
+      "toast": {
+        "saved": "{{name}} salva",
+        "deleted": "{{name}} excluída",
+        "urlCopied": "URL de conexão de {{name}} copiada (sem senha)",
+        "copyFailed": "Não foi possível copiar: {{detail}}"
+      },
+      "discover": {
+        "title": "Descobrir bancos de dados",
+        "subtitle": "Encontre contêineres de bancos de dados (Docker, Coolify) em um host SSH salvo e adicione-os como conexões.",
+        "noHosts": "Salve um host SSH primeiro. A descoberta executa o docker nesse host via SSH.",
+        "host": "Host SSH",
+        "scan": "Verificar",
+        "rescan": "Verificar novamente",
+        "steps": {
+          "ssh": "Conectando a {{host}} em segundo plano…",
+          "docker": "Lendo contêineres em {{host}}…"
+        },
+        "none": "Nenhum contêiner de banco de dados em execução foi encontrado.",
+        "failures": {
+          "missing": "O Docker não está instalado em {{host}} ou não está no PATH do usuário SSH.",
+          "permission": "O usuário SSH pode não ter acesso ao socket do Docker em {{host}}. Adicione-o ao grupo docker (sudo usermod -aG docker {{user}}) e reconecte a sessão SSH.",
+          "daemon": "O daemon do Docker em {{host}} não está em execução.",
+          "other": "O Docker relatou um erro em {{host}}.",
+          "timeout": "O Docker em {{host}} não respondeu em 30 segundos.",
+          "tooLarge": "O Docker em {{host}} retornou mais dados do que podem ser lidos de uma vez."
+        },
+        "columns": {
+          "name": "Nome",
+          "address": "Endereço no host",
+          "login": "Usuário / banco de dados",
+          "password": "Senha",
+          "environment": "Ambiente",
+          "folder": "Pasta"
+        },
+        "selectAll": "Selecionar tudo",
+        "select": "Selecionar {{name}}",
+        "nameOf": "Nome de {{name}}",
+        "environmentOf": "Ambiente de {{name}}",
+        "folderOf": "Pasta de {{name}}",
+        "duplicate": "Já salva",
+        "unsupported": "{{kind}} ainda não é compatível",
+        "noAddress": "Sem endereço",
+        "via": {
+          "published": "porta publicada",
+          "network": "rede {{network}}",
+          "none": "inacessível a partir do host"
+        },
+        "passwordFound": "Encontrada",
+        "passwordMissing": "Ausente",
+        "passwordMissingHint": "Nenhuma senha no ambiente do contêiner. Ela será solicitada ao conectar.",
+        "passwordFile": "Arquivo secreto",
+        "passwordFileHint": "A senha é mantida em um arquivo secreto dentro do contêiner. Ela será solicitada ao conectar.",
+        "tlsNote": "As conexões são salvas com este host SSH como rota. O TLS fica desativado quando o contêiner só é acessível no próprio host (porta publicada ou rede bridge), pois o túnel SSH já criptografa o tráfego; caso contrário, o TLS é obrigatório.",
+        "storePasswords": "Salvar as senhas encontradas no cofre",
+        "save_one": "Salvar {{count}} conexão",
+        "save_many": "Salvar {{count}} conexões",
+        "save_other": "Salvar {{count}} conexões",
+        "confirmTitle_one": "Salvar {{count}} conexão?",
+        "confirmTitle_many": "Salvar {{count}} conexões?",
+        "confirmTitle_other": "Salvar {{count}} conexões?",
+        "confirmWithPasswords_one": "{{count}} senha lida do ambiente do contêiner será armazenada criptografada no cofre \"{{vault}}\".",
+        "confirmWithPasswords_many": "{{count}} senhas lidas do ambiente do contêiner serão armazenadas criptografadas no cofre \"{{vault}}\".",
+        "confirmWithPasswords_other": "{{count}} senhas lidas do ambiente do contêiner serão armazenadas criptografadas no cofre \"{{vault}}\".",
+        "confirmWithoutPasswords": "Nenhuma senha será armazenada. Elas serão solicitadas ao conectar.",
+        "confirm": "Salvar",
+        "saveFailed_one": "{{count}} conexão não pôde ser salva.",
+        "saveFailed_many": "{{count}} conexões não puderam ser salvas.",
+        "saveFailed_other": "{{count}} conexões não puderam ser salvas.",
+        "savedToast_one": "{{count}} conexão adicionada",
+        "savedToast_many": "{{count}} conexões adicionadas",
+        "savedToast_other": "{{count}} conexões adicionadas",
+        "tlsRequired": "TLS ativo",
+        "tlsRequiredHint": "Esta rede pode sair do host (overlay ou macvlan), por isso a conexão é salva com TLS obrigatório. Desative-o no formulário de conexão se o banco de dados não tiver certificado."
+      }
+    }
+  }
+}

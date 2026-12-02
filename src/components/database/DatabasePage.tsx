@@ -1,111 +1,66 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  connect,
-  disconnect,
-  type DatabaseSession,
-  type Profile,
-} from "@/lib/database/client";
-import { ConnectionForm } from "./ConnectionForm";
-import type { SavedConnection } from "@/lib/database/profiles";
-import { Worksheet } from "./Worksheet";
-import "./database.css";
+// Database page: session strip on top, then either the connection library or
+// the workbench of the selected session. Every session's workbench stays
+// mounted (hidden) so switching sessions keeps editors and results.
+import { useTranslation } from "react-i18next";
+import { useShallow } from "zustand/react/shallow";
+import { useUIStore } from "@/stores/uiStore";
+import { useDatabaseWorkbench } from "@/stores/databaseWorkbenchStore";
+import { ConnectionLibrary } from "./connections/ConnectionLibrary";
+import { SessionStrip } from "./workbench/SessionStrip";
+import { Workbench } from "./workbench/Workbench";
+import { SessionHostProvider, useSessionLifecycle } from "./workbench/sessionHost";
+import { CloseConfirmHost, requestCloseSession } from "./workbench/closeGuard";
 
 export default function DatabasePage({ vault }: { vault: string }) {
-  const [sessions, setSessions] = useState<DatabaseSession[]>([]),
-    [selected, setSelected] = useState("");
-  const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const live = useRef(new Set<DatabaseSession>()),
-    generation = useRef(0),
-    connecting = useRef(false);
-  useEffect(
-    () => () => {
-      generation.current++;
-      for (const s of live.current) void disconnect(s).catch(() => undefined);
-      live.current.clear();
-    },
-    [],
+  const { t } = useTranslation();
+  const host = useSessionLifecycle();
+  const sessions = useDatabaseWorkbench((s) => s.sessions);
+  const activeId = useDatabaseWorkbench((s) => s.activeSessionId);
+  const setActive = useDatabaseWorkbench((s) => s.setActiveSession);
+  const openProfileIds = useDatabaseWorkbench(
+    useShallow((s) => s.sessions.flatMap((session) => (session.saved ? [session.saved.id] : []))),
   );
-  async function open(
-    p: Profile,
-    password: string,
-    ssh: string,
-    writable: boolean,
-    saved?: SavedConnection,
-  ) {
-    if (connecting.current) return;
-    const start = generation.current;
-    connecting.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const s = await connect(p, password, ssh, writable, saved);
-      if (!s) return;
-      if (start !== generation.current) {
-        await disconnect(s);
-        return;
-      }
-      live.current.add(s);
-      setSessions((list) => [...list, s]);
-      setSelected(s.id);
-    } catch (e) {
-      if (start === generation.current) setError(String(e));
-    } finally {
-      connecting.current = false;
-      if (start === generation.current) setBusy(false);
-    }
-  }
-  async function close(s: DatabaseSession) {
-    try {
-      await disconnect(s);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      live.current.delete(s);
-      setSessions((list) => list.filter((x) => x.id !== s.id));
-      setSelected((current) => (current === s.id ? "" : current));
-    }
-  }
+  const pageVisible = useUIStore(
+    (s) => s.activeNav === "databases" && !s.homeView && !s.sftpPanelOpen,
+  );
+  const selected = sessions.some((s) => s.id === activeId) ? activeId : "";
+
   return (
-    <div className="db-page">
-      {sessions.length > 0 && (
-        <nav
-          aria-label="Database sessions"
-          className="db-bar db-tabs chrome-toolbar"
-        >
-          <button
-            disabled={busy}
-            aria-pressed={!selected}
-            onClick={() => setSelected("")}
-          >
-            Databases
-          </button>
-          {sessions.map((s) => (
-            <button
-              aria-pressed={s.id === selected}
-              disabled={busy}
-              key={s.id}
-              onClick={() => setSelected(s.id)}
+    <SessionHostProvider value={host}>
+      <section
+        aria-label={t("database.workbench.page")}
+        className="flex flex-col h-full min-h-0 bg-(--t-bg-base) text-(--t-text-primary)"
+      >
+        {sessions.length > 0 && (
+          <SessionStrip
+            sessions={sessions}
+            activeId={selected}
+            onSelect={setActive}
+            onClose={(sessionId) => requestCloseSession(sessionId, host)}
+          />
+        )}
+        <div className="relative flex-1 min-h-0">
+          {!selected && (
+            <div className="absolute inset-0 flex flex-col min-h-0 overflow-auto">
+              <ConnectionLibrary
+                vault={vault}
+                onOpened={host.attach}
+                openProfileIds={openProfileIds}
+              />
+            </div>
+          )}
+          {sessions.map((session) => (
+            <div
+              key={session.id}
+              hidden={session.id !== selected}
+              className="absolute inset-0 flex flex-col min-h-0"
             >
-              {s.name}
-            </button>
+              <Workbench session={session} active={pageVisible && session.id === selected} />
+            </div>
           ))}
-        </nav>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {!selected && (
-        <ConnectionForm
-          vault={vault}
-          busy={busy}
-          onError={setError}
-          onOpen={open}
-        />
-      )}
-      {sessions.map((s) => (
-        <div key={s.id} className="db-session" hidden={s.id !== selected}>
-          <Worksheet session={s} close={() => void close(s)} />
         </div>
-      ))}
-    </div>
+      </section>
+      <CloseConfirmHost />
+    </SessionHostProvider>
   );
 }

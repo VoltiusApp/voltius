@@ -1,0 +1,57 @@
+{
+  "database": {
+    "shared": {
+      "readOnlyBlocked": "Esta conexão é somente leitura. Apenas instruções de leitura podem ser executadas.",
+      "sessionClosed": "A conexão com o banco de dados está fechada.",
+      "finishTransactionFirst": "Confirme ou reverta a transação aberta antes de mudar para confirmação automática.",
+      "ddlFailed": "A instrução {{index}} de {{total}} falhou (as instruções anteriores já foram executadas): {{error}}",
+      "ddlFailedRolledBack": "A instrução {{index}} de {{total}} falhou. Nada foi alterado: {{error}}",
+      "transactionOutcomeUnknown": "A alteração falhou e a reversão não foi concluída. Reconecte e verifique a tabela antes de tentar novamente. {{error}}",
+      "commit": "Confirmar",
+      "rollback": "Reverter",
+      "begin": "Iniciar transação",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "apply": "Aplicar",
+      "refresh": "Atualizar",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "save": "Salvar",
+      "delete": "Excluir",
+      "loading": "Carregando…",
+      "retry": "Tentar novamente",
+      "engines": {
+        "postgresql": "PostgreSQL",
+        "sqlserver": "SQL Server",
+        "mysql": "MySQL",
+        "mariadb": "MariaDB",
+        "sqlite": "SQLite"
+      },
+      "environments": {
+        "none": "Sem ambiente",
+        "production": "Produção",
+        "staging": "Homologação",
+        "development": "Desenvolvimento",
+        "test": "Teste"
+      },
+      "objectKinds": {
+        "table": "Tabelas",
+        "view": "Views",
+        "materialized-view": "Views materializadas",
+        "function": "Funções",
+        "procedure": "Procedures",
+        "trigger": "Triggers",
+        "sequence": "Sequences"
+      },
+      "objectKind": {
+        "table": "Tabela",
+        "view": "View",
+        "materialized-view": "View materializada",
+        "function": "Função",
+        "procedure": "Procedure",
+        "trigger": "Trigger",
+        "sequence": "Sequence"
+      }
+    }
+  }
+}

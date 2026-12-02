@@ -1,0 +1,134 @@
+{
+  "database": {
+    "grid": {
+      "label": "Veri tablosu",
+      "empty": "Satır yok",
+      "loadingMore": "Daha fazla satır yükleniyor…",
+      "loading": "Yükleniyor…",
+      "null": "NULL",
+      "default": "DEFAULT",
+      "newRow": "Yeni",
+      "rowStatus": {
+        "inserted": "Yeni satır",
+        "deleted": "Silinmek üzere işaretlendi",
+        "updated": "Değiştirildi"
+      },
+      "header": {
+        "sortHint": "Sıralamak için tıklayın · Sıralamaya eklemek için Shift+tıklayın",
+        "sortAsc": "Artan sırala",
+        "sortDesc": "Azalan sırala",
+        "clearSort": "Sıralamayı temizle",
+        "primaryKey": "Birincil anahtar (konum {{position}})",
+        "foreignKey": "{{target}} hedefine başvurur",
+        "menu": "Sütun seçenekleri",
+        "columns": "Sütunları göster veya gizle",
+        "hide": "Sütunu gizle",
+        "show": "Sütunu göster",
+        "showAll": "Tüm sütunları göster",
+        "pin": "Sütunu sabitle",
+        "unpin": "Sütunun sabitlemesini kaldır",
+        "autoFit": "Genişliği içeriğe uydur",
+        "selectColumn": "Sütunu seç",
+        "copyName": "Sütun adını kopyala",
+        "resize": "Yeniden boyutlandırmak için sürükleyin · uydurmak için çift tıklayın",
+        "selectAll": "Tümünü seç"
+      },
+      "menu": {
+        "edit": "Düzenle",
+        "editInEditor": "Düzenleyicide düzenle…",
+        "setNull": "NULL yap",
+        "setDefault": "DEFAULT yap",
+        "revert": "Değişiklikleri geri al",
+        "copy": "Kopyala",
+        "copyAs": "Şu olarak kopyala",
+        "paste": "Yapıştır",
+        "formats": {
+          "tsv": "TSV",
+          "csv": "CSV",
+          "json": "JSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown"
+        },
+        "filter": "Bu değere göre filtrele",
+        "filterOps": {
+          "eq": "{{value}} değerine eşit",
+          "ne": "{{value}} değerine eşit değil",
+          "gt": "{{value}} değerinden büyük",
+          "lt": "{{value}} değerinden küçük",
+          "isNull": "IS NULL",
+          "isNotNull": "IS NOT NULL"
+        },
+        "navigateForeignKey": "Başvurulan satıra git",
+        "insertRow": "Satır ekle",
+        "duplicateRow": "Satırı çoğalt",
+        "deleteRow": "Satırı sil",
+        "restoreRow": "Satırı geri yükle",
+        "openDetail": "Satır ayrıntıları",
+        "undo": "Geri al",
+        "redo": "Yinele"
+      },
+      "disabled": {
+        "readOnly": "Burada düzenleme yapılamaz",
+        "readOnlyColumn": "Bu sütun salt okunur",
+        "deletedRow": "Satır silinmek üzere işaretli",
+        "sqliteDefault": "SQLite mevcut bir değeri varsayılana sıfırlayamaz",
+        "notNullable": "Bu sütun NULL kabul etmez",
+        "noTable": "Yalnızca tablo verileri için kullanılabilir",
+        "binaryFilter": "İkili değerler filtre olarak kullanılamaz"
+      },
+      "editor": {
+        "apply": "Uygula",
+        "cancel": "İptal",
+        "hint": "Enter uygular · Esc iptal eder",
+        "multilineHint": "Ctrl+Enter uygular · Esc iptal eder",
+        "pickDate": "Tarih seç",
+        "format": "Biçimlendir",
+        "valid": "Geçerli JSON",
+        "true": "true",
+        "false": "false",
+        "choose": "Bir değer seçin",
+        "invalid": {
+          "integer": "Bir tam sayı girin",
+          "number": "Bir sayı girin",
+          "boolean": "true veya false girin",
+          "json": "Geçersiz JSON",
+          "uuid": "Bir UUID girin",
+          "hex": "Onaltılık baytlar girin",
+          "required": "Bu sütun NULL kabul etmez"
+        },
+        "binary": {
+          "size_one": "{{count}} bayt",
+          "size_other": "{{count}} bayt",
+          "preview": "İlk {{count}} bayt gösteriliyor",
+          "empty": "Veri yok",
+          "load": "Dosya yükle…",
+          "save": "Dosyaya kaydet…",
+          "tooLarge": "En fazla 2 MiB'lik bir dosya seçin",
+          "readFailed": "Dosya okunamadı: {{message}}",
+          "saveFailed": "Dosya kaydedilemedi: {{message}}"
+        }
+      },
+      "detail": {
+        "title": "Satır ayrıntıları",
+        "row": "Satır {{number}}",
+        "newRow": "Yeni satır {{number}}",
+        "previous": "Önceki satır",
+        "next": "Sonraki satır",
+        "close": "Satır ayrıntılarını kapat",
+        "empty": "Değerlerini görmek için bir satır seçin"
+      },
+      "toast": {
+        "copied_one": "{{count}} hücre kopyalandı",
+        "copied_other": "{{count}} hücre kopyalandı",
+        "copyFailed": "Kopyalanamadı: {{message}}",
+        "pasteFailed": "Yapıştırılamadı: {{message}}",
+        "pasteSkipped_one": "{{count}} hücre yapıştırılmadı (salt okunur, silinmiş veya tablo dışında)",
+        "pasteSkipped_other": "{{count}} hücre yapıştırılmadı (salt okunur, silinmiş veya tablo dışında)",
+        "pasteInvalid_one": "{{count}} değer sütun türüyle uyuşmuyor ve atlandı",
+        "pasteInvalid_other": "{{count}} değer sütun türleriyle uyuşmuyor ve atlandı",
+        "invalidDiscarded": "Değer sütun türüyle uyuşmuyor ve atıldı",
+        "editFailed": "Değer değiştirilemedi: {{message}}"
+      }
+    }
+  }
+}

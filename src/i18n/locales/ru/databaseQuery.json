@@ -1,0 +1,201 @@
+{
+  "database": {
+    "query": {
+      "label": {
+        "run": "Запрос",
+        "script_one": "Скрипт ({{count}} оператор)",
+        "script_few": "Скрипт ({{count}} оператора)",
+        "script_many": "Скрипт ({{count}} операторов)",
+        "script_other": "Скрипт ({{count}} оператора)",
+        "explain": "Explain"
+      },
+      "notice": {
+        "noStatement": "Поместите курсор в оператор или выделите SQL для выполнения.",
+        "cancelFailed": "Не удалось отменить выполняемый оператор: {{error}}",
+        "cancelledQueued": "Отменено до запуска оператора."
+      },
+      "editor": {
+        "label": "Редактор SQL",
+        "placeholder": "Введите SQL… {{shortcut}} выполняет оператор под курсором"
+      },
+      "toolbar": {
+        "label": "Панель запросов",
+        "run": "Выполнить оператор под курсором или выделение",
+        "runShort": "Выполнить",
+        "runScript": "Выполнить скрипт",
+        "scriptOptions": "Параметры скрипта",
+        "continueOnError": "Продолжать при ошибке",
+        "cancel": "Отменить выполняемый оператор",
+        "explain": "План выполнения",
+        "explainAnalyze": "Explain analyze (выполняет оператор)",
+        "format": "Форматировать SQL",
+        "comment": "Закомментировать/раскомментировать",
+        "open": "Открыть файл SQL",
+        "save": "Сохранить",
+        "saveQuery": "Сохранить как сохранённый запрос",
+        "history": "История запросов",
+        "saved": "Сохранённые запросы",
+        "maxRows": "Лимит строк на результат",
+        "rows_one": "{{formatted}} строка",
+        "rows_few": "{{formatted}} строки",
+        "rows_many": "{{formatted}} строк",
+        "rows_other": "{{formatted}} строки",
+        "autoCommit": "Автофиксация",
+        "autoCommitHint": "Выкл.: первый изменяющий оператор открывает транзакцию, которую вы фиксируете или откатываете.",
+        "transactionOpen_one": "Транзакция · {{count}} оператор",
+        "transactionOpen_few": "Транзакция · {{count}} оператора",
+        "transactionOpen_many": "Транзакция · {{count}} операторов",
+        "transactionOpen_other": "Транзакция · {{count}} оператора"
+      },
+      "params": {
+        "title": "Параметры запроса",
+        "subtitle": "Значения для именованных :параметров в SQL.",
+        "placeholder": "Значение",
+        "run": "Выполнить",
+        "typeOf": "Тип параметра {{name}}",
+        "types": {
+          "auto": "Авто",
+          "text": "Текст",
+          "number": "Число",
+          "null": "NULL"
+        }
+      },
+      "danger": {
+        "title": "Выполнить рискованные операторы?",
+        "message": "Эти операторы могут изменить или удалить много данных:",
+        "productionMessage": "Эти операторы изменяют данные в продакшен-базе.",
+        "production": "Продакшен-подключение",
+        "confirm": "Всё равно выполнить",
+        "analyzeTitle": "Выполнить EXPLAIN ANALYZE?",
+        "analyzeMessage": "EXPLAIN ANALYZE выполняет оператор. Его изменения вступают в силу, если вы их не откатите.",
+        "analyzeConfirm": "Выполнить и объяснить",
+        "reasons": {
+          "update-without-where": "UPDATE без WHERE изменяет все строки",
+          "delete-without-where": "DELETE без WHERE удаляет все строки",
+          "drop": "DROP удаляет объекты и их данные",
+          "truncate": "TRUNCATE удаляет все строки",
+          "alter": "ALTER изменяет структуру"
+        }
+      },
+      "saveQuery": {
+        "title": "Сохранить запрос",
+        "name": "Имя",
+        "folder": "Папка (необязательно)",
+        "thisConnection": "Показывать только для этого подключения",
+        "memoryOnly": "Это подключение не сохранено в хранилище, поэтому запрос сохраняется только до закрытия Voltius.",
+        "saved": "Сохранено «{{name}}»"
+      },
+      "saved": {
+        "title": "Сохранённые запросы",
+        "search": "Фильтр сохранённых запросов",
+        "thisConnection": "Это подключение",
+        "all": "Все",
+        "empty": "Сохранённых запросов пока нет.",
+        "loadFailed": "Не удалось загрузить сохранённые запросы: {{error}}",
+        "saveFailed": "Не удалось сохранить запросы: {{error}}",
+        "rename": "Переименовать",
+        "deleteTitle": "Удалить сохранённый запрос?",
+        "deleteMessage": "«{{name}}» будет удалён из этого хранилища."
+      },
+      "history": {
+        "title": "История",
+        "search": "Поиск по истории",
+        "empty": "Операторов пока нет.",
+        "memoryOnly": "Несохранённое подключение: история хранится только в памяти.",
+        "clear": "Очистить историю",
+        "clearTitle": "Очистить историю запросов?",
+        "clearMessage": "Все операторы, сохранённые для этого хранилища, будут удалены.",
+        "failed": "Ошибка",
+        "loadFailed": "Не удалось загрузить историю: {{error}}",
+        "saveFailed": "Не удалось сохранить историю: {{error}}"
+      },
+      "file": {
+        "tooLarge": "Размер файлов SQL ограничен 1 МиБ.",
+        "saved": "Сохранено: {{name}}"
+      },
+      "split": {
+        "resize": "Изменить размер редактора и результатов"
+      }
+    },
+    "results": {
+      "empty": "Выполните оператор, чтобы увидеть результаты.",
+      "emptyHint": "{{shortcut}} выполняет оператор под курсором.",
+      "running": "Выполняется… {{seconds}} с",
+      "tabs": {
+        "label": "Результаты",
+        "result": "Результат {{index}} · {{rows}}",
+        "messages": "Сообщения"
+      },
+      "grid": {
+        "rows_one": "{{count}} строка",
+        "rows_few": "{{count}} строки",
+        "rows_many": "{{count}} строк",
+        "rows_other": "{{count}} строки",
+        "truncated": "Ограничено первыми {{count}}",
+        "loadAll": "Загрузить все (до {{max}})",
+        "elapsed": "{{ms}} мс",
+        "editable": "Можно редактировать: изменения записываются в {{table}}",
+        "readOnly": {
+          "statement": "Только чтение: редактировать можно только простые SELECT по одной таблице",
+          "noPrimaryKey": "Только чтение: у {{table}} нет первичного ключа",
+          "keyMissing": "Только чтение: результат не содержит полный первичный ключ {{table}}",
+          "columns": "Только чтение: столбцы результата не соответствуют столбцам {{table}}",
+          "session": "Подключение только для чтения",
+          "metadata": "Только чтение: не удалось прочитать структуру {{table}}"
+        },
+        "apply": "Применить ({{count}})",
+        "applying": "Применение…",
+        "discard": "Отменить",
+        "discardOnRun": "В результатах есть несохранённые правки строк. Повторный запуск запроса отменит их.",
+        "discardAndRun": "Отменить и выполнить",
+        "applied_one": "Сохранено {{count}} изменение в {{table}}",
+        "applied_few": "Сохранено {{count}} изменения в {{table}}",
+        "applied_many": "Сохранено {{count}} изменений в {{table}}",
+        "applied_other": "Сохранено {{count}} изменения в {{table}}",
+        "applyFailed": "Не удалось сохранить изменения: {{error}}",
+        "applyLabel": "Редактирование {{table}}",
+        "noRows": "Нет строк"
+      },
+      "messages": {
+        "ok": "OK",
+        "returned_one": "Возвращена {{count}} строка",
+        "returned_few": "Возвращено {{count}} строки",
+        "returned_many": "Возвращено {{count}} строк",
+        "returned_other": "Возвращено {{count}} строки",
+        "affected_one": "Затронута {{count}} строка",
+        "affected_few": "Затронуто {{count}} строки",
+        "affected_many": "Затронуто {{count}} строк",
+        "affected_other": "Затронуто {{count}} строки",
+        "empty": "Сообщений пока нет.",
+        "jump": "Показать в редакторе"
+      },
+      "export": {
+        "button": "Экспорт или копирование строк",
+        "short": "Экспорт",
+        "formats": {
+          "csv": "CSV",
+          "tsv": "TSV",
+          "json": "JSON",
+          "ndjson": "NDJSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown",
+          "html": "HTML",
+          "xlsx": "Excel (XLSX)"
+        },
+        "toFile": "Сохранить как {{format}}…",
+        "copyAs": "Копировать как {{format}}",
+        "wholeTable": "Вся таблица как {{format}}…",
+        "saved_one": "Экспортирована {{count}} строка как {{format}}",
+        "saved_few": "Экспортировано {{count}} строки как {{format}}",
+        "saved_many": "Экспортировано {{count}} строк как {{format}}",
+        "saved_other": "Экспортировано {{count}} строки как {{format}}",
+        "copied_one": "Скопирована {{count}} строка как {{format}}",
+        "copied_few": "Скопировано {{count}} строки как {{format}}",
+        "copied_many": "Скопировано {{count}} строк как {{format}}",
+        "copied_other": "Скопировано {{count}} строки как {{format}}",
+        "failed": "Не удалось выполнить экспорт: {{error}}",
+        "tableLabel": "Экспорт {{table}}"
+      }
+    }
+  }
+}

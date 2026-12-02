@@ -1,0 +1,57 @@
+{
+  "database": {
+    "shared": {
+      "readOnlyBlocked": "Это подключение только для чтения. Можно выполнять только запросы на чтение.",
+      "sessionClosed": "Подключение к базе данных закрыто.",
+      "finishTransactionFirst": "Зафиксируйте или откатите открытую транзакцию, прежде чем переключаться на автофиксацию.",
+      "ddlFailed": "Оператор {{index}} из {{total}} завершился ошибкой (предыдущие операторы уже выполнены): {{error}}",
+      "ddlFailedRolledBack": "Оператор {{index}} из {{total}} завершился ошибкой. Ничего не изменено: {{error}}",
+      "transactionOutcomeUnknown": "Изменение не удалось, а откат не завершился. Переподключитесь и проверьте таблицу, прежде чем повторять. {{error}}",
+      "commit": "Зафиксировать",
+      "rollback": "Откатить",
+      "begin": "Начать транзакцию",
+      "cancel": "Отмена",
+      "close": "Закрыть",
+      "apply": "Применить",
+      "refresh": "Обновить",
+      "copy": "Копировать",
+      "copied": "Скопировано",
+      "save": "Сохранить",
+      "delete": "Удалить",
+      "loading": "Загрузка…",
+      "retry": "Повторить",
+      "engines": {
+        "postgresql": "PostgreSQL",
+        "sqlserver": "SQL Server",
+        "mysql": "MySQL",
+        "mariadb": "MariaDB",
+        "sqlite": "SQLite"
+      },
+      "environments": {
+        "none": "Без окружения",
+        "production": "Продакшен",
+        "staging": "Стейджинг",
+        "development": "Разработка",
+        "test": "Тест"
+      },
+      "objectKinds": {
+        "table": "Таблицы",
+        "view": "Представления",
+        "materialized-view": "Материализованные представления",
+        "function": "Функции",
+        "procedure": "Процедуры",
+        "trigger": "Триггеры",
+        "sequence": "Последовательности"
+      },
+      "objectKind": {
+        "table": "Таблица",
+        "view": "Представление",
+        "materialized-view": "Материализованное представление",
+        "function": "Функция",
+        "procedure": "Процедура",
+        "trigger": "Триггер",
+        "sequence": "Последовательность"
+      }
+    }
+  }
+}

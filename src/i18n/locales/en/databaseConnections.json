@@ -1,0 +1,303 @@
+{
+  "database": {
+    "connections": {
+      "copyName": "{{name}} (copy)",
+      "library": {
+        "label": "Saved database connections",
+        "loading": "Loading connections…",
+        "loadFailed": "Could not load database connections"
+      },
+      "sections": {
+        "recent": "Recent",
+        "noFolder": "No folder",
+        "all": "Connections"
+      },
+      "empty": {
+        "title": "No saved connections",
+        "body": "Add a connection by hand, paste a connection URL, or discover the databases running in Docker or Coolify on one of your SSH hosts.",
+        "noMatch": "No connections match your filter."
+      },
+      "toolbar": {
+        "filter": "Filter by name, host, folder or tag",
+        "new": "New connection",
+        "newBlank": "New connection",
+        "fromUrl": "From connection URL…",
+        "fromPgpass": "Import from .pgpass…",
+        "discover": "Discover",
+        "discoverTitle": "Find PostgreSQL, MySQL, MariaDB and SQL Server containers on a saved SSH host"
+      },
+      "card": {
+        "connect": "Connect",
+        "connectTo": "Connect to {{name}}",
+        "edit": "Edit {{name}}",
+        "connected": "Connected",
+        "readOnly": "Read-only connection",
+        "busy": "Another connection is opening"
+      },
+      "menu": {
+        "connect": "Connect",
+        "connectReadOnly": "Connect read-only",
+        "edit": "Edit",
+        "duplicate": "Duplicate",
+        "copyUrl": "Copy connection URL",
+        "copyPath": "Copy file path",
+        "delete": "Delete"
+      },
+      "environmentShort": {
+        "production": "Prod",
+        "staging": "Stage",
+        "development": "Dev",
+        "test": "Test"
+      },
+      "progress": {
+        "ssh": "Connecting the SSH route via {{host}}…",
+        "database": "Connecting to the database…",
+        "opening": "Opening {{name}}…"
+      },
+      "errors": {
+        "passwordRequired": "Enter the database password to connect.",
+        "notOpened": "The connection was not opened.",
+        "openFailed": "Could not open {{name}}: {{detail}}",
+        "deleteFailed": "Could not delete {{name}}: {{detail}}"
+      },
+      "route": {
+        "label": "Connection route",
+        "direct": "Direct",
+        "unknown": "Unknown SSH host",
+        "unknownHint": "The saved SSH host no longer exists or is not shared with you. Choose another route.",
+        "connectNow": "Connect now",
+        "addressHint": "Enter the database address and port as seen from this SSH host.",
+        "state": {
+          "connected": "SSH session open",
+          "connecting": "SSH session connecting…",
+          "error": "The last SSH attempt failed. It is retried when you connect.",
+          "idle": "Connects in the background when you open this database"
+        },
+        "missing": "The SSH host of this connection no longer exists. Edit the connection and choose another route.",
+        "timeout": "The SSH route via {{host}} did not connect within {{seconds}} s. Open the host's terminal tab to answer any prompt (host key, password, 2FA), then try again.",
+        "closed": "The SSH session to {{host}} was closed while connecting.",
+        "failed": "The SSH route via {{host}} failed: {{detail}}"
+      },
+      "form": {
+        "label": "Database connection",
+        "newTitle": "New connection",
+        "editTitle": "Edit connection",
+        "sections": {
+          "connection": "Connection",
+          "server": "Server",
+          "credentials": "Credentials",
+          "transport": "Transport",
+          "advanced": "Advanced",
+          "organization": "Organization",
+          "file": "Database file"
+        },
+        "name": "Name",
+        "namePlaceholder": "e.g. Shop production",
+        "vault": "Vault",
+        "engine": "Database system",
+        "host": "Host",
+        "port": "Port",
+        "database": "Database",
+        "user": "User",
+        "test": "Test",
+        "testTitle": "Log in read-only, run the init SQL and log out again to check the settings",
+        "save": "Save",
+        "saveTitle": "Save connection (Ctrl+S)",
+        "connect": "Connect",
+        "connectTitle": "Connect (Ctrl+Enter)",
+        "saveAndConnect": "Save and connect",
+        "chooseFile": "Choose SQLite file…",
+        "delete": "Delete connection"
+      },
+      "test": {
+        "ok": "Connected · {{version}} · {{ms}} ms"
+      },
+      "import": {
+        "title": "Import",
+        "url": "Connection URL",
+        "urlPlaceholder": "Paste connection URL, e.g. postgres://user@host:5432/db",
+        "apply": "Apply",
+        "urlInvalid": "This is not a supported connection URL: {{detail}}",
+        "pgpass": "From .pgpass…",
+        "pgpassTitle": "Read host, port, database, user and password from a PostgreSQL .pgpass file",
+        "pgpassFile": ".pgpass file",
+        "pgpassTooLarge": "The file is larger than 64 KiB.",
+        "pgpassEmpty": "The file contains no usable entries.",
+        "pgpassFailed": "Could not import the .pgpass file: {{detail}}",
+        "pgpassChoose": "Choose a .pgpass entry",
+        "pgpassCount_one": "{{count}} entry found",
+        "pgpassCount_other": "{{count}} entries found",
+        "pgpassUse": "Use entry"
+      },
+      "credentials": {
+        "source": "Password source",
+        "databasePassword": "Database password",
+        "unavailableIdentity": "Unavailable identity",
+        "identityHint": "The password is read from the keychain identity each time you connect.",
+        "password": "Password",
+        "savedPlaceholder": "Saved password · type to replace",
+        "remember": "Save password in vault",
+        "rememberHint": "Encrypted in the vault, never shown again.",
+        "retype": "The server settings changed. Enter the password again to keep it saved."
+      },
+      "tls": {
+        "mode": "TLS mode",
+        "modes": {
+          "verify-full": "Verify certificate and host name",
+          "require": "Encrypt without verification",
+          "disable": "No TLS"
+        },
+        "requireWarning": "Traffic is encrypted, but the server's identity is not checked. Anyone who can intercept the connection can impersonate the server and read your credentials.",
+        "disabledWarning": "Database traffic, including the password, may travel unencrypted.",
+        "disabledViaSsh": "SSH encrypts traffic up to the SSH host. From there the database connection is unencrypted.",
+        "sqlServerNote": "SQL Server can still require encryption.",
+        "serverName": "TLS server name (optional)",
+        "serverNamePlaceholder": "DNS name on the database certificate",
+        "ca": "Trusted CA or server certificate",
+        "caIgnored": "Not checked in this mode.",
+        "systemTrust": "Certificates are checked against the operating system's trusted authorities."
+      },
+      "pem": {
+        "none": "No file chosen",
+        "loaded": "Loaded, saved with the connection",
+        "saved": "Saved in the vault",
+        "choose": "Choose…",
+        "replace": "Replace…",
+        "remove": "Remove"
+      },
+      "advanced": {
+        "timeout": "Timeout (s)",
+        "applicationName": "Application name",
+        "defaultSchema": "Default schema",
+        "initSql": "Run after login",
+        "initSqlHint": "Statements run once on every new connection, e.g. SET statements.",
+        "clientCert": "Client certificate",
+        "clientCertSqlServer": "SQL Server does not support client certificates.",
+        "clientKey": "Client key (PKCS#8)",
+        "clientKeyHint": "The key is a secret: it is stored encrypted in the vault and never shown again.",
+        "clientCertHint": "Convert other key formats with: openssl pkcs8 -topk8 -nocrypt -in key.pem -out key.pk8.pem",
+        "summaryTimeout": "{{seconds}} s timeout",
+        "summaryInit": "init SQL",
+        "summaryCert": "client certificate"
+      },
+      "organization": {
+        "environment": "Environment",
+        "color": "Color",
+        "colorHint": "Overrides the environment color in tabs and the status bar.",
+        "clearColor": "Clear",
+        "readOnly": "Read-only",
+        "readOnlyFile": "Read-only (do not change the file)",
+        "readOnlyHint": "Sessions of this connection only run reading statements. When off, you can still choose \"Connect read-only\" per session.",
+        "folder": "Folder",
+        "folderPlaceholder": "e.g. Customers/ACME",
+        "tags": "Tags",
+        "tagsPlaceholder": "Add tag…",
+        "removeTag": "Remove tag {{tag}}",
+        "tagSuggestions": "Existing tags"
+      },
+      "sqlite": {
+        "chooseAnother": "Choose another file on save",
+        "pickOnSave": "You choose the database file when you save or connect."
+      },
+      "validation": {
+        "host": "Enter the server host.",
+        "port": "Enter a port between 1 and 65535.",
+        "database": "Enter the database name.",
+        "user": "Enter the user name.",
+        "hostAndUser": "Enter at least the host and user to test the connection.",
+        "timeout": "The timeout must be between 1 and 120 seconds.",
+        "initSql": "The init SQL must be at most 16 KiB.",
+        "clientKey": "Choose the client key that belongs to the client certificate.",
+        "clientKeyAgain": "The server settings changed. Choose the client key file again.",
+        "passwordToSave": "Enter the password to save it, or turn off \"Save password in vault\".",
+        "passwordAgain": "The server settings changed. Enter the saved password again.",
+        "color": "Choose a color from the palette.",
+        "tags": "A connection can have at most 32 tags.",
+        "pemTooLarge": "The file is larger than 128 KiB.",
+        "pemCertificate": "Choose a public PEM certificate (BEGIN CERTIFICATE) without a private key.",
+        "pemPkcs8": "Choose an unencrypted PKCS#8 key (BEGIN PRIVATE KEY).",
+        "pemEncrypted": "Encrypted keys are not supported. Decrypt it with: openssl pkcs8 -topk8 -nocrypt"
+      },
+      "passwordPrompt": {
+        "title": "Connect to {{name}}",
+        "hint": "The password is used for this session only.",
+        "readOnly": "Opens read-only.",
+        "edit": "Edit connection"
+      },
+      "delete": {
+        "title": "Delete connection?",
+        "message": "\"{{name}}\" and its saved password are removed from the vault. Open sessions stay connected.",
+        "confirm": "Delete"
+      },
+      "toast": {
+        "saved": "{{name}} saved",
+        "deleted": "{{name}} deleted",
+        "urlCopied": "Connection URL of {{name}} copied (without password)",
+        "copyFailed": "Could not copy: {{detail}}"
+      },
+      "discover": {
+        "title": "Discover databases",
+        "subtitle": "Find database containers (Docker, Coolify) on a saved SSH host and add them as connections.",
+        "noHosts": "Save an SSH host first. Discovery runs docker on that host over SSH.",
+        "host": "SSH host",
+        "scan": "Scan",
+        "rescan": "Scan again",
+        "steps": {
+          "ssh": "Connecting to {{host}} in the background…",
+          "docker": "Reading containers on {{host}}…"
+        },
+        "none": "No running database containers were found.",
+        "failures": {
+          "missing": "Docker is not installed on {{host}}, or not on the PATH of the SSH user.",
+          "permission": "The SSH user may not access the Docker socket on {{host}}. Add it to the docker group (sudo usermod -aG docker {{user}}), then reconnect the SSH session.",
+          "daemon": "The Docker daemon on {{host}} is not running.",
+          "other": "Docker reported an error on {{host}}.",
+          "timeout": "Docker on {{host}} did not answer within 30 seconds.",
+          "tooLarge": "Docker on {{host}} returned more data than can be read at once."
+        },
+        "columns": {
+          "name": "Name",
+          "address": "Address on host",
+          "login": "User / database",
+          "password": "Password",
+          "environment": "Environment",
+          "folder": "Folder"
+        },
+        "selectAll": "Select all",
+        "select": "Select {{name}}",
+        "nameOf": "Name for {{name}}",
+        "environmentOf": "Environment for {{name}}",
+        "folderOf": "Folder for {{name}}",
+        "duplicate": "Already saved",
+        "unsupported": "{{kind}} is not supported yet",
+        "noAddress": "No address",
+        "via": {
+          "published": "published port",
+          "network": "network {{network}}",
+          "none": "not reachable from the host"
+        },
+        "passwordFound": "Found",
+        "passwordMissing": "Missing",
+        "passwordMissingHint": "No password in the container environment. You are asked when connecting.",
+        "passwordFile": "Secret file",
+        "passwordFileHint": "The password is kept in a secret file inside the container. You are asked when connecting.",
+        "tlsNote": "Connections are saved with this SSH host as route. TLS is off when the container is only reachable on the host itself (published port or bridge network), because the SSH tunnel already encrypts the traffic; otherwise TLS is required.",
+        "storePasswords": "Save the found passwords in the vault",
+        "save_one": "Save {{count}} connection",
+        "save_other": "Save {{count}} connections",
+        "confirmTitle_one": "Save {{count}} connection?",
+        "confirmTitle_other": "Save {{count}} connections?",
+        "confirmWithPasswords_one": "{{count}} password read from the container environment will be stored encrypted in the vault \"{{vault}}\".",
+        "confirmWithPasswords_other": "{{count}} passwords read from the container environment will be stored encrypted in the vault \"{{vault}}\".",
+        "confirmWithoutPasswords": "No passwords will be stored. You are asked for them when connecting.",
+        "confirm": "Save",
+        "saveFailed_one": "{{count}} connection could not be saved.",
+        "saveFailed_other": "{{count}} connections could not be saved.",
+        "savedToast_one": "{{count}} connection added",
+        "savedToast_other": "{{count}} connections added",
+        "tlsRequired": "TLS on",
+        "tlsRequiredHint": "This network may leave the host (overlay or macvlan), so the connection is saved with TLS required. Switch it off in the connection form if the database has no certificate."
+      }
+    }
+  }
+}

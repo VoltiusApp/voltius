@@ -1,0 +1,315 @@
+{
+  "database": {
+    "connections": {
+      "copyName": "{{name}} (kopie)",
+      "library": {
+        "label": "Uložená databázová připojení",
+        "loading": "Načítání připojení…",
+        "loadFailed": "Databázová připojení se nepodařilo načíst"
+      },
+      "sections": {
+        "recent": "Nedávné",
+        "noFolder": "Bez složky",
+        "all": "Připojení"
+      },
+      "empty": {
+        "title": "Žádná uložená připojení",
+        "body": "Přidejte připojení ručně, vložte URL připojení nebo vyhledejte databáze běžící v Dockeru či Coolify na některém z vašich SSH hostů.",
+        "noMatch": "Filtru neodpovídá žádné připojení."
+      },
+      "toolbar": {
+        "filter": "Filtrovat podle názvu, hostu, složky nebo štítku",
+        "new": "Nové připojení",
+        "newBlank": "Nové připojení",
+        "fromUrl": "Z URL připojení…",
+        "fromPgpass": "Importovat z .pgpass…",
+        "discover": "Vyhledat",
+        "discoverTitle": "Najít kontejnery PostgreSQL, MySQL, MariaDB a SQL Server na uloženém SSH hostu"
+      },
+      "card": {
+        "connect": "Připojit",
+        "connectTo": "Připojit k {{name}}",
+        "edit": "Upravit {{name}}",
+        "connected": "Připojeno",
+        "readOnly": "Připojení jen pro čtení",
+        "busy": "Otevírá se jiné připojení"
+      },
+      "menu": {
+        "connect": "Připojit",
+        "connectReadOnly": "Připojit jen pro čtení",
+        "edit": "Upravit",
+        "duplicate": "Duplikovat",
+        "copyUrl": "Kopírovat URL připojení",
+        "copyPath": "Kopírovat cestu k souboru",
+        "delete": "Smazat"
+      },
+      "environmentShort": {
+        "production": "Prod",
+        "staging": "Stage",
+        "development": "Dev",
+        "test": "Test"
+      },
+      "progress": {
+        "ssh": "Připojování SSH trasy přes {{host}}…",
+        "database": "Připojování k databázi…",
+        "opening": "Otevírání {{name}}…"
+      },
+      "errors": {
+        "passwordRequired": "Pro připojení zadejte heslo k databázi.",
+        "notOpened": "Připojení nebylo otevřeno.",
+        "openFailed": "Nelze otevřít {{name}}: {{detail}}",
+        "deleteFailed": "Nelze smazat {{name}}: {{detail}}"
+      },
+      "route": {
+        "label": "Trasa připojení",
+        "direct": "Přímo",
+        "unknown": "Neznámý SSH host",
+        "unknownHint": "Uložený SSH host už neexistuje nebo s vámi není sdílen. Zvolte jinou trasu.",
+        "connectNow": "Připojit nyní",
+        "addressHint": "Zadejte adresu a port databáze tak, jak je vidí tento SSH host.",
+        "state": {
+          "connected": "SSH relace je otevřená",
+          "connecting": "SSH relace se připojuje…",
+          "error": "Poslední pokus o SSH selhal. Při připojení se zkusí znovu.",
+          "idle": "Připojí se na pozadí při otevření této databáze"
+        },
+        "missing": "SSH host tohoto připojení už neexistuje. Upravte připojení a zvolte jinou trasu.",
+        "timeout": "SSH trasa přes {{host}} se nepřipojila do {{seconds}} s. Otevřete záložku terminálu hostu, odpovězte na případné výzvy (klíč hostu, heslo, 2FA) a zkuste to znovu.",
+        "closed": "SSH relace k {{host}} byla během připojování zavřena.",
+        "failed": "SSH trasa přes {{host}} selhala: {{detail}}"
+      },
+      "form": {
+        "label": "Databázové připojení",
+        "newTitle": "Nové připojení",
+        "editTitle": "Úprava připojení",
+        "sections": {
+          "connection": "Připojení",
+          "server": "Server",
+          "credentials": "Přihlašovací údaje",
+          "transport": "Přenos",
+          "advanced": "Upřesnit",
+          "organization": "Organizace",
+          "file": "Soubor databáze"
+        },
+        "name": "Název",
+        "namePlaceholder": "např. Eshop, produkce",
+        "vault": "Trezor",
+        "engine": "Databázový systém",
+        "host": "Host",
+        "port": "Port",
+        "database": "Databáze",
+        "user": "Uživatel",
+        "test": "Otestovat",
+        "testTitle": "Přihlásit se jen pro čtení, spustit init SQL a znovu se odhlásit pro ověření nastavení",
+        "save": "Uložit",
+        "saveTitle": "Uložit připojení (Ctrl+S)",
+        "connect": "Připojit",
+        "connectTitle": "Připojit (Ctrl+Enter)",
+        "saveAndConnect": "Uložit a připojit",
+        "chooseFile": "Vybrat soubor SQLite…",
+        "delete": "Smazat připojení"
+      },
+      "test": {
+        "ok": "Připojeno · {{version}} · {{ms}} ms"
+      },
+      "import": {
+        "title": "Import",
+        "url": "URL připojení",
+        "urlPlaceholder": "Vložte URL připojení, např. postgres://user@host:5432/db",
+        "apply": "Použít",
+        "urlInvalid": "Toto URL připojení není podporováno: {{detail}}",
+        "pgpass": "Z .pgpass…",
+        "pgpassTitle": "Načíst host, port, databázi, uživatele a heslo ze souboru PostgreSQL .pgpass",
+        "pgpassFile": "Soubor .pgpass",
+        "pgpassTooLarge": "Soubor je větší než 64 KiB.",
+        "pgpassEmpty": "Soubor neobsahuje žádné použitelné záznamy.",
+        "pgpassFailed": "Soubor .pgpass se nepodařilo importovat: {{detail}}",
+        "pgpassChoose": "Vyberte záznam z .pgpass",
+        "pgpassCount_one": "Nalezen {{count}} záznam",
+        "pgpassCount_few": "Nalezeny {{count}} záznamy",
+        "pgpassCount_many": "Nalezeno {{count}} záznamu",
+        "pgpassCount_other": "Nalezeno {{count}} záznamů",
+        "pgpassUse": "Použít záznam"
+      },
+      "credentials": {
+        "source": "Zdroj hesla",
+        "databasePassword": "Heslo k databázi",
+        "unavailableIdentity": "Nedostupná identita",
+        "identityHint": "Heslo se při každém připojení načte z identity v klíčence.",
+        "password": "Heslo",
+        "savedPlaceholder": "Heslo uloženo · pro nahrazení začněte psát",
+        "remember": "Uložit heslo do trezoru",
+        "rememberHint": "Zašifrováno v trezoru, už se nezobrazí.",
+        "retype": "Nastavení serveru se změnilo. Zadejte heslo znovu, aby zůstalo uloženo."
+      },
+      "tls": {
+        "mode": "Režim TLS",
+        "modes": {
+          "verify-full": "Ověřit certifikát a název hostu",
+          "require": "Šifrovat bez ověření",
+          "disable": "Bez TLS"
+        },
+        "requireWarning": "Provoz je šifrovaný, ale identita serveru se neověřuje. Kdokoli, kdo může připojení zachytit, se může vydávat za server a přečíst vaše přihlašovací údaje.",
+        "disabledWarning": "Databázový provoz včetně hesla může být přenášen nešifrovaně.",
+        "disabledViaSsh": "SSH šifruje provoz až k SSH hostu. Odtud je připojení k databázi nešifrované.",
+        "sqlServerNote": "SQL Server může šifrování stále vyžadovat.",
+        "serverName": "Název serveru TLS (volitelné)",
+        "serverNamePlaceholder": "DNS název v certifikátu databáze",
+        "ca": "Důvěryhodná CA nebo certifikát serveru",
+        "caIgnored": "V tomto režimu se nekontroluje.",
+        "systemTrust": "Certifikáty se ověřují proti důvěryhodným autoritám operačního systému."
+      },
+      "pem": {
+        "none": "Nevybrán žádný soubor",
+        "loaded": "Načteno, uloží se s připojením",
+        "saved": "Uloženo v trezoru",
+        "choose": "Vybrat…",
+        "replace": "Nahradit…",
+        "remove": "Odebrat"
+      },
+      "advanced": {
+        "timeout": "Časový limit (s)",
+        "applicationName": "Název aplikace",
+        "defaultSchema": "Výchozí schéma",
+        "initSql": "Spustit po přihlášení",
+        "initSqlHint": "Příkazy se spustí jednou při každém novém připojení, např. příkazy SET.",
+        "clientCert": "Klientský certifikát",
+        "clientCertSqlServer": "SQL Server klientské certifikáty nepodporuje.",
+        "clientKey": "Klientský klíč (PKCS#8)",
+        "clientKeyHint": "Klíč je tajný: ukládá se zašifrovaný v trezoru a už se nezobrazí.",
+        "clientCertHint": "Jiné formáty klíčů převedete příkazem: openssl pkcs8 -topk8 -nocrypt -in key.pem -out key.pk8.pem",
+        "summaryTimeout": "časový limit {{seconds}} s",
+        "summaryInit": "init SQL",
+        "summaryCert": "klientský certifikát"
+      },
+      "organization": {
+        "environment": "Prostředí",
+        "color": "Barva",
+        "colorHint": "Přepíše barvu prostředí na záložkách a ve stavovém řádku.",
+        "clearColor": "Zrušit",
+        "readOnly": "Jen pro čtení",
+        "readOnlyFile": "Jen pro čtení (neměnit soubor)",
+        "readOnlyHint": "Relace tohoto připojení spouštějí jen příkazy pro čtení. Je-li vypnuto, můžete pro jednotlivé relace stále zvolit „Připojit jen pro čtení“.",
+        "folder": "Složka",
+        "folderPlaceholder": "např. Zákazníci/ACME",
+        "tags": "Štítky",
+        "tagsPlaceholder": "Přidat štítek…",
+        "removeTag": "Odebrat štítek {{tag}}",
+        "tagSuggestions": "Existující štítky"
+      },
+      "sqlite": {
+        "chooseAnother": "Zvolit jiný soubor při uložení",
+        "pickOnSave": "Soubor databáze vyberete při uložení nebo připojení."
+      },
+      "validation": {
+        "host": "Zadejte host serveru.",
+        "port": "Zadejte port od 1 do 65535.",
+        "database": "Zadejte název databáze.",
+        "user": "Zadejte uživatelské jméno.",
+        "hostAndUser": "Pro test připojení zadejte alespoň host a uživatele.",
+        "timeout": "Časový limit musí být mezi 1 a 120 sekundami.",
+        "initSql": "Init SQL smí mít nejvýše 16 KiB.",
+        "clientKey": "Vyberte klientský klíč patřící ke klientskému certifikátu.",
+        "clientKeyAgain": "Nastavení serveru se změnilo. Vyberte soubor klientského klíče znovu.",
+        "passwordToSave": "Zadejte heslo, aby se uložilo, nebo vypněte „Uložit heslo do trezoru“.",
+        "passwordAgain": "Nastavení serveru se změnilo. Zadejte uložené heslo znovu.",
+        "color": "Vyberte barvu z palety.",
+        "tags": "Připojení může mít nejvýše 32 štítků.",
+        "pemTooLarge": "Soubor je větší než 128 KiB.",
+        "pemCertificate": "Vyberte veřejný certifikát PEM (BEGIN CERTIFICATE) bez soukromého klíče.",
+        "pemPkcs8": "Vyberte nešifrovaný klíč PKCS#8 (BEGIN PRIVATE KEY).",
+        "pemEncrypted": "Šifrované klíče nejsou podporovány. Dešifrujte jej příkazem: openssl pkcs8 -topk8 -nocrypt"
+      },
+      "passwordPrompt": {
+        "title": "Připojit k {{name}}",
+        "hint": "Heslo se použije jen pro tuto relaci.",
+        "readOnly": "Otevře se jen pro čtení.",
+        "edit": "Upravit připojení"
+      },
+      "delete": {
+        "title": "Smazat připojení?",
+        "message": "„{{name}}“ a jeho uložené heslo budou odstraněny z trezoru. Otevřené relace zůstanou připojené.",
+        "confirm": "Smazat"
+      },
+      "toast": {
+        "saved": "{{name}} uloženo",
+        "deleted": "{{name}} smazáno",
+        "urlCopied": "URL připojení {{name}} zkopírováno (bez hesla)",
+        "copyFailed": "Kopírování se nezdařilo: {{detail}}"
+      },
+      "discover": {
+        "title": "Vyhledání databází",
+        "subtitle": "Najděte databázové kontejnery (Docker, Coolify) na uloženém SSH hostu a přidejte je jako připojení.",
+        "noHosts": "Nejprve uložte SSH host. Vyhledávání spouští docker na tomto hostu přes SSH.",
+        "host": "SSH host",
+        "scan": "Prohledat",
+        "rescan": "Prohledat znovu",
+        "steps": {
+          "ssh": "Připojování k {{host}} na pozadí…",
+          "docker": "Načítání kontejnerů na {{host}}…"
+        },
+        "none": "Nebyly nalezeny žádné běžící databázové kontejnery.",
+        "failures": {
+          "missing": "Docker není na {{host}} nainstalován nebo není v PATH uživatele SSH.",
+          "permission": "Uživatel SSH možná nemá přístup k socketu Dockeru na {{host}}. Přidejte jej do skupiny docker (sudo usermod -aG docker {{user}}) a znovu připojte SSH relaci.",
+          "daemon": "Démon Dockeru na {{host}} neběží.",
+          "other": "Docker na {{host}} nahlásil chybu.",
+          "timeout": "Docker na {{host}} neodpověděl do 30 sekund.",
+          "tooLarge": "Docker na {{host}} vrátil více dat, než lze najednou přečíst."
+        },
+        "columns": {
+          "name": "Název",
+          "address": "Adresa na hostu",
+          "login": "Uživatel / databáze",
+          "password": "Heslo",
+          "environment": "Prostředí",
+          "folder": "Složka"
+        },
+        "selectAll": "Vybrat vše",
+        "select": "Vybrat {{name}}",
+        "nameOf": "Název pro {{name}}",
+        "environmentOf": "Prostředí pro {{name}}",
+        "folderOf": "Složka pro {{name}}",
+        "duplicate": "Již uloženo",
+        "unsupported": "{{kind}} zatím není podporováno",
+        "noAddress": "Bez adresy",
+        "via": {
+          "published": "publikovaný port",
+          "network": "síť {{network}}",
+          "none": "z hostu nedostupné"
+        },
+        "passwordFound": "Nalezeno",
+        "passwordMissing": "Chybí",
+        "passwordMissingHint": "V prostředí kontejneru není žádné heslo. Při připojení se na něj zeptáme.",
+        "passwordFile": "Soubor s tajemstvím",
+        "passwordFileHint": "Heslo je uloženo v souboru s tajemstvím uvnitř kontejneru. Při připojení se na něj zeptáme.",
+        "tlsNote": "Připojení se ukládají s tímto SSH hostitelem jako trasou. TLS je vypnuté, když je kontejner dostupný jen na samotném hostiteli (publikovaný port nebo síť bridge), protože SSH tunel provoz už šifruje; jinak je TLS povinné.",
+        "storePasswords": "Uložit nalezená hesla do trezoru",
+        "save_one": "Uložit {{count}} připojení",
+        "save_few": "Uložit {{count}} připojení",
+        "save_many": "Uložit {{count}} připojení",
+        "save_other": "Uložit {{count}} připojení",
+        "confirmTitle_one": "Uložit {{count}} připojení?",
+        "confirmTitle_few": "Uložit {{count}} připojení?",
+        "confirmTitle_many": "Uložit {{count}} připojení?",
+        "confirmTitle_other": "Uložit {{count}} připojení?",
+        "confirmWithPasswords_one": "{{count}} heslo načtené z prostředí kontejneru bude uloženo zašifrované v trezoru „{{vault}}“.",
+        "confirmWithPasswords_few": "{{count}} hesla načtená z prostředí kontejneru budou uložena zašifrovaná v trezoru „{{vault}}“.",
+        "confirmWithPasswords_many": "{{count}} hesla načteného z prostředí kontejneru bude uloženo zašifrované v trezoru „{{vault}}“.",
+        "confirmWithPasswords_other": "{{count}} hesel načtených z prostředí kontejneru bude uloženo zašifrovaných v trezoru „{{vault}}“.",
+        "confirmWithoutPasswords": "Nebudou uložena žádná hesla. Při připojení se na ně zeptáme.",
+        "confirm": "Uložit",
+        "saveFailed_one": "{{count}} připojení se nepodařilo uložit.",
+        "saveFailed_few": "{{count}} připojení se nepodařilo uložit.",
+        "saveFailed_many": "{{count}} připojení se nepodařilo uložit.",
+        "saveFailed_other": "{{count}} připojení se nepodařilo uložit.",
+        "savedToast_one": "Přidáno {{count}} připojení",
+        "savedToast_few": "Přidána {{count}} připojení",
+        "savedToast_many": "Přidáno {{count}} připojení",
+        "savedToast_other": "Přidáno {{count}} připojení",
+        "tlsRequired": "TLS zapnuto",
+        "tlsRequiredHint": "Tato síť může opustit hostitele (overlay nebo macvlan), proto se připojení uloží s povinným TLS. Pokud databáze nemá certifikát, vypněte ho ve formuláři připojení."
+      }
+    }
+  }
+}

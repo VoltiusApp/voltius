@@ -1,0 +1,183 @@
+{
+  "database": {
+    "query": {
+      "label": {
+        "run": "查询",
+        "script_one": "脚本（{{count}} 条语句）",
+        "script_other": "脚本（{{count}} 条语句）",
+        "explain": "Explain"
+      },
+      "notice": {
+        "noStatement": "请将光标置于某条语句中，或选择要运行的 SQL。",
+        "cancelFailed": "无法取消正在运行的语句：{{error}}",
+        "cancelledQueued": "已在语句开始执行前取消。"
+      },
+      "editor": {
+        "label": "SQL 编辑器",
+        "placeholder": "编写 SQL… {{shortcut}} 运行光标处的语句"
+      },
+      "toolbar": {
+        "label": "查询工具栏",
+        "run": "运行光标处的语句或所选内容",
+        "runShort": "运行",
+        "runScript": "运行脚本",
+        "scriptOptions": "脚本选项",
+        "continueOnError": "出错后继续",
+        "cancel": "取消正在运行的语句",
+        "explain": "执行计划",
+        "explainAnalyze": "Explain analyze（会执行该语句）",
+        "format": "格式化 SQL",
+        "comment": "切换注释",
+        "open": "打开 SQL 文件",
+        "save": "保存",
+        "saveQuery": "另存为已保存的查询",
+        "history": "查询历史",
+        "saved": "已保存的查询",
+        "maxRows": "每个结果的行数上限",
+        "rows_one": "{{formatted}} 行",
+        "rows_other": "{{formatted}} 行",
+        "autoCommit": "自动提交",
+        "autoCommitHint": "关闭：第一条写入语句会开启事务，需由您提交或回滚。",
+        "transactionOpen_one": "事务 · {{count}} 条语句",
+        "transactionOpen_other": "事务 · {{count}} 条语句"
+      },
+      "params": {
+        "title": "查询参数",
+        "subtitle": "SQL 中命名 :参数 的值。",
+        "placeholder": "值",
+        "run": "运行",
+        "typeOf": "{{name}} 的类型",
+        "types": {
+          "auto": "自动",
+          "text": "文本",
+          "number": "数字",
+          "null": "NULL"
+        }
+      },
+      "danger": {
+        "title": "运行高风险语句？",
+        "message": "这些语句可能更改或删除大量数据：",
+        "productionMessage": "这些语句会更改生产数据库中的数据。",
+        "production": "生产连接",
+        "confirm": "仍然运行",
+        "analyzeTitle": "运行 EXPLAIN ANALYZE？",
+        "analyzeMessage": "EXPLAIN ANALYZE 会执行该语句。除非回滚，否则其更改会生效。",
+        "analyzeConfirm": "执行并分析",
+        "reasons": {
+          "update-without-where": "不带 WHERE 的 UPDATE 会更改每一行",
+          "delete-without-where": "不带 WHERE 的 DELETE 会删除每一行",
+          "drop": "DROP 会删除对象及其数据",
+          "truncate": "TRUNCATE 会删除所有行",
+          "alter": "ALTER 会更改结构"
+        }
+      },
+      "saveQuery": {
+        "title": "保存查询",
+        "name": "名称",
+        "folder": "文件夹（可选）",
+        "thisConnection": "仅对此连接显示",
+        "memoryOnly": "此连接未保存在保险库中，因此查询只会保留到 Voltius 关闭。",
+        "saved": "已保存“{{name}}”"
+      },
+      "saved": {
+        "title": "已保存的查询",
+        "search": "筛选已保存的查询",
+        "thisConnection": "此连接",
+        "all": "全部",
+        "empty": "还没有已保存的查询。",
+        "loadFailed": "无法加载已保存的查询：{{error}}",
+        "saveFailed": "无法存储已保存的查询：{{error}}",
+        "rename": "重命名",
+        "deleteTitle": "删除已保存的查询？",
+        "deleteMessage": "“{{name}}”将从此保险库中移除。"
+      },
+      "history": {
+        "title": "历史",
+        "search": "搜索历史",
+        "empty": "还没有语句。",
+        "memoryOnly": "未保存的连接：历史仅保留在内存中。",
+        "clear": "清除历史",
+        "clearTitle": "清除查询历史？",
+        "clearMessage": "此保险库中存储的所有语句都将被移除。",
+        "failed": "失败",
+        "loadFailed": "无法加载历史：{{error}}",
+        "saveFailed": "无法存储历史：{{error}}"
+      },
+      "file": {
+        "tooLarge": "SQL 文件限制为 1 MiB。",
+        "saved": "已保存 {{name}}"
+      },
+      "split": {
+        "resize": "调整编辑器和结果的大小"
+      }
+    },
+    "results": {
+      "empty": "运行语句以查看结果。",
+      "emptyHint": "{{shortcut}} 运行光标处的语句。",
+      "running": "运行中… {{seconds}} 秒",
+      "tabs": {
+        "label": "结果",
+        "result": "结果 {{index}} · {{rows}}",
+        "messages": "消息"
+      },
+      "grid": {
+        "rows_one": "{{count}} 行",
+        "rows_other": "{{count}} 行",
+        "truncated": "仅限前 {{count}} 行",
+        "loadAll": "加载全部（最多 {{max}}）",
+        "elapsed": "{{ms}} ms",
+        "editable": "可编辑：更改将写入 {{table}}",
+        "readOnly": {
+          "statement": "只读：只有简单的单表 SELECT 可以编辑",
+          "noPrimaryKey": "只读：{{table}} 没有主键",
+          "keyMissing": "只读：结果不包含 {{table}} 的完整主键",
+          "columns": "只读：结果列无法对应到 {{table}} 的列",
+          "session": "只读连接",
+          "metadata": "只读：无法读取 {{table}} 的结构"
+        },
+        "apply": "应用 ({{count}})",
+        "applying": "正在应用…",
+        "discard": "放弃",
+        "discardOnRun": "结果中有未保存的行编辑。再次运行查询将放弃这些编辑。",
+        "discardAndRun": "放弃并运行",
+        "applied_one": "已将 {{count}} 项更改保存到 {{table}}",
+        "applied_other": "已将 {{count}} 项更改保存到 {{table}}",
+        "applyFailed": "无法保存更改：{{error}}",
+        "applyLabel": "编辑 {{table}}",
+        "noRows": "无行"
+      },
+      "messages": {
+        "ok": "确定",
+        "returned_one": "返回 {{count}} 行",
+        "returned_other": "返回 {{count}} 行",
+        "affected_one": "影响 {{count}} 行",
+        "affected_other": "影响 {{count}} 行",
+        "empty": "还没有消息。",
+        "jump": "在编辑器中显示"
+      },
+      "export": {
+        "button": "导出或复制行",
+        "short": "导出",
+        "formats": {
+          "csv": "CSV",
+          "tsv": "TSV",
+          "json": "JSON",
+          "ndjson": "NDJSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown",
+          "html": "HTML",
+          "xlsx": "Excel (XLSX)"
+        },
+        "toFile": "另存为 {{format}}…",
+        "copyAs": "复制为 {{format}}",
+        "wholeTable": "整个表导出为 {{format}}…",
+        "saved_one": "已将 {{count}} 行导出为 {{format}}",
+        "saved_other": "已将 {{count}} 行导出为 {{format}}",
+        "copied_one": "已将 {{count}} 行复制为 {{format}}",
+        "copied_other": "已将 {{count}} 行复制为 {{format}}",
+        "failed": "导出失败：{{error}}",
+        "tableLabel": "导出 {{table}}"
+      }
+    }
+  }
+}

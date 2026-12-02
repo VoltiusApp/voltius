@@ -1,0 +1,303 @@
+{
+  "database": {
+    "connections": {
+      "copyName": "{{name}}（副本）",
+      "library": {
+        "label": "已保存的数据库连接",
+        "loading": "正在加载连接…",
+        "loadFailed": "无法加载数据库连接"
+      },
+      "sections": {
+        "recent": "最近",
+        "noFolder": "无文件夹",
+        "all": "连接"
+      },
+      "empty": {
+        "title": "没有已保存的连接",
+        "body": "手动添加连接、粘贴连接 URL，或发现某个 SSH 主机上运行的 Docker 或 Coolify 数据库。",
+        "noMatch": "没有符合筛选条件的连接。"
+      },
+      "toolbar": {
+        "filter": "按名称、主机、文件夹或标签筛选",
+        "new": "新建连接",
+        "newBlank": "新建连接",
+        "fromUrl": "从连接 URL…",
+        "fromPgpass": "从 .pgpass 导入…",
+        "discover": "发现",
+        "discoverTitle": "在已保存的 SSH 主机上查找 PostgreSQL、MySQL、MariaDB 和 SQL Server 容器"
+      },
+      "card": {
+        "connect": "连接",
+        "connectTo": "连接到 {{name}}",
+        "edit": "编辑 {{name}}",
+        "connected": "已连接",
+        "readOnly": "只读连接",
+        "busy": "正在打开另一个连接"
+      },
+      "menu": {
+        "connect": "连接",
+        "connectReadOnly": "以只读方式连接",
+        "edit": "编辑",
+        "duplicate": "复制",
+        "copyUrl": "复制连接 URL",
+        "copyPath": "复制文件路径",
+        "delete": "删除"
+      },
+      "environmentShort": {
+        "production": "生产",
+        "staging": "预发",
+        "development": "开发",
+        "test": "测试"
+      },
+      "progress": {
+        "ssh": "正在通过 {{host}} 建立 SSH 路由…",
+        "database": "正在连接数据库…",
+        "opening": "正在打开 {{name}}…"
+      },
+      "errors": {
+        "passwordRequired": "请输入数据库密码以连接。",
+        "notOpened": "连接未打开。",
+        "openFailed": "无法打开 {{name}}：{{detail}}",
+        "deleteFailed": "无法删除 {{name}}：{{detail}}"
+      },
+      "route": {
+        "label": "连接路由",
+        "direct": "直连",
+        "unknown": "未知的 SSH 主机",
+        "unknownHint": "已保存的 SSH 主机已不存在，或未与您共享。请选择其他路由。",
+        "connectNow": "立即连接",
+        "addressHint": "请输入从该 SSH 主机看到的数据库地址和端口。",
+        "state": {
+          "connected": "SSH 会话已打开",
+          "connecting": "SSH 会话连接中…",
+          "error": "上次 SSH 尝试失败。连接时会重试。",
+          "idle": "打开此数据库时在后台连接"
+        },
+        "missing": "此连接的 SSH 主机已不存在。请编辑连接并选择其他路由。",
+        "timeout": "通过 {{host}} 的 SSH 路由在 {{seconds}} 秒内未能连接。请打开该主机的终端标签页，回应任何提示（主机密钥、密码、双重验证），然后重试。",
+        "closed": "连接时，到 {{host}} 的 SSH 会话已关闭。",
+        "failed": "通过 {{host}} 的 SSH 路由失败：{{detail}}"
+      },
+      "form": {
+        "label": "数据库连接",
+        "newTitle": "新建连接",
+        "editTitle": "编辑连接",
+        "sections": {
+          "connection": "连接",
+          "server": "服务器",
+          "credentials": "凭据",
+          "transport": "传输",
+          "advanced": "高级",
+          "organization": "组织",
+          "file": "数据库文件"
+        },
+        "name": "名称",
+        "namePlaceholder": "例如：商城生产库",
+        "vault": "保险库",
+        "engine": "数据库系统",
+        "host": "主机",
+        "port": "端口",
+        "database": "数据库",
+        "user": "用户",
+        "test": "测试",
+        "testTitle": "以只读方式登录，运行初始化 SQL 后再登出，以检查设置",
+        "save": "保存",
+        "saveTitle": "保存连接 (Ctrl+S)",
+        "connect": "连接",
+        "connectTitle": "连接 (Ctrl+Enter)",
+        "saveAndConnect": "保存并连接",
+        "chooseFile": "选择 SQLite 文件…",
+        "delete": "删除连接"
+      },
+      "test": {
+        "ok": "已连接 · {{version}} · {{ms}} ms"
+      },
+      "import": {
+        "title": "导入",
+        "url": "连接 URL",
+        "urlPlaceholder": "粘贴连接 URL，例如 postgres://user@host:5432/db",
+        "apply": "应用",
+        "urlInvalid": "这不是受支持的连接 URL：{{detail}}",
+        "pgpass": "从 .pgpass…",
+        "pgpassTitle": "从 PostgreSQL .pgpass 文件读取主机、端口、数据库、用户和密码",
+        "pgpassFile": ".pgpass 文件",
+        "pgpassTooLarge": "文件超过 64 KiB。",
+        "pgpassEmpty": "文件中没有可用的条目。",
+        "pgpassFailed": "无法导入 .pgpass 文件：{{detail}}",
+        "pgpassChoose": "选择 .pgpass 条目",
+        "pgpassCount_one": "找到 {{count}} 个条目",
+        "pgpassCount_other": "找到 {{count}} 个条目",
+        "pgpassUse": "使用条目"
+      },
+      "credentials": {
+        "source": "密码来源",
+        "databasePassword": "数据库密码",
+        "unavailableIdentity": "身份不可用",
+        "identityHint": "每次连接时都会从钥匙串身份中读取密码。",
+        "password": "密码",
+        "savedPlaceholder": "已保存密码 · 输入以替换",
+        "remember": "将密码保存到保险库",
+        "rememberHint": "在保险库中加密存储，不会再次显示。",
+        "retype": "服务器设置已更改。请重新输入密码以继续保存。"
+      },
+      "tls": {
+        "mode": "TLS 模式",
+        "modes": {
+          "verify-full": "验证证书和主机名",
+          "require": "加密但不验证",
+          "disable": "不使用 TLS"
+        },
+        "requireWarning": "流量已加密，但不会检查服务器身份。任何能拦截连接的人都可以冒充服务器并读取您的凭据。",
+        "disabledWarning": "数据库流量（包括密码）可能以明文传输。",
+        "disabledViaSsh": "SSH 会加密到 SSH 主机的流量。从该主机到数据库的连接未加密。",
+        "sqlServerNote": "SQL Server 仍可能要求加密。",
+        "serverName": "TLS 服务器名称（可选）",
+        "serverNamePlaceholder": "数据库证书上的 DNS 名称",
+        "ca": "受信任的 CA 或服务器证书",
+        "caIgnored": "此模式下不检查。",
+        "systemTrust": "证书将根据操作系统的受信任颁发机构进行校验。"
+      },
+      "pem": {
+        "none": "未选择文件",
+        "loaded": "已加载，随连接一起保存",
+        "saved": "已保存在保险库中",
+        "choose": "选择…",
+        "replace": "替换…",
+        "remove": "移除"
+      },
+      "advanced": {
+        "timeout": "超时 (秒)",
+        "applicationName": "应用程序名称",
+        "defaultSchema": "默认架构",
+        "initSql": "登录后运行",
+        "initSqlHint": "每个新连接上运行一次的语句，例如 SET 语句。",
+        "clientCert": "客户端证书",
+        "clientCertSqlServer": "SQL Server 不支持客户端证书。",
+        "clientKey": "客户端密钥 (PKCS#8)",
+        "clientKeyHint": "密钥属于机密：它会加密存储在保险库中，不会再次显示。",
+        "clientCertHint": "使用以下命令转换其他密钥格式：openssl pkcs8 -topk8 -nocrypt -in key.pem -out key.pk8.pem",
+        "summaryTimeout": "超时 {{seconds}} 秒",
+        "summaryInit": "初始化 SQL",
+        "summaryCert": "客户端证书"
+      },
+      "organization": {
+        "environment": "环境",
+        "color": "颜色",
+        "colorHint": "覆盖标签页和状态栏中的环境颜色。",
+        "clearColor": "清除",
+        "readOnly": "只读",
+        "readOnlyFile": "只读（不修改文件）",
+        "readOnlyHint": "此连接的会话只运行读取语句。关闭后，仍可在每次会话时选择“以只读方式连接”。",
+        "folder": "文件夹",
+        "folderPlaceholder": "例如：客户/ACME",
+        "tags": "标签",
+        "tagsPlaceholder": "添加标签…",
+        "removeTag": "移除标签 {{tag}}",
+        "tagSuggestions": "现有标签"
+      },
+      "sqlite": {
+        "chooseAnother": "保存时选择其他文件",
+        "pickOnSave": "保存或连接时再选择数据库文件。"
+      },
+      "validation": {
+        "host": "请输入服务器主机。",
+        "port": "请输入 1 到 65535 之间的端口。",
+        "database": "请输入数据库名称。",
+        "user": "请输入用户名。",
+        "hostAndUser": "请至少输入主机和用户以测试连接。",
+        "timeout": "超时必须在 1 到 120 秒之间。",
+        "initSql": "初始化 SQL 不得超过 16 KiB。",
+        "clientKey": "请选择与客户端证书对应的客户端密钥。",
+        "clientKeyAgain": "服务器设置已更改。请重新选择客户端密钥文件。",
+        "passwordToSave": "请输入密码以保存，或关闭“将密码保存到保险库”。",
+        "passwordAgain": "服务器设置已更改。请重新输入已保存的密码。",
+        "color": "请从调色板中选择一种颜色。",
+        "tags": "一个连接最多可有 32 个标签。",
+        "pemTooLarge": "文件超过 128 KiB。",
+        "pemCertificate": "请选择不含私钥的公共 PEM 证书 (BEGIN CERTIFICATE)。",
+        "pemPkcs8": "请选择未加密的 PKCS#8 密钥 (BEGIN PRIVATE KEY)。",
+        "pemEncrypted": "不支持加密密钥。请使用以下命令解密：openssl pkcs8 -topk8 -nocrypt"
+      },
+      "passwordPrompt": {
+        "title": "连接到 {{name}}",
+        "hint": "密码仅用于本次会话。",
+        "readOnly": "以只读方式打开。",
+        "edit": "编辑连接"
+      },
+      "delete": {
+        "title": "删除连接？",
+        "message": "“{{name}}”及其已保存的密码将从保险库中移除。已打开的会话保持连接。",
+        "confirm": "删除"
+      },
+      "toast": {
+        "saved": "已保存 {{name}}",
+        "deleted": "已删除 {{name}}",
+        "urlCopied": "已复制 {{name}} 的连接 URL（不含密码）",
+        "copyFailed": "无法复制：{{detail}}"
+      },
+      "discover": {
+        "title": "发现数据库",
+        "subtitle": "在已保存的 SSH 主机上查找数据库容器（Docker、Coolify），并将它们添加为连接。",
+        "noHosts": "请先保存一个 SSH 主机。发现功能会通过 SSH 在该主机上运行 docker。",
+        "host": "SSH 主机",
+        "scan": "扫描",
+        "rescan": "重新扫描",
+        "steps": {
+          "ssh": "正在后台连接到 {{host}}…",
+          "docker": "正在读取 {{host}} 上的容器…"
+        },
+        "none": "未找到正在运行的数据库容器。",
+        "failures": {
+          "missing": "{{host}} 上未安装 Docker，或不在 SSH 用户的 PATH 中。",
+          "permission": "SSH 用户可能无权访问 {{host}} 上的 Docker 套接字。请将其加入 docker 组 (sudo usermod -aG docker {{user}})，然后重新连接 SSH 会话。",
+          "daemon": "{{host}} 上的 Docker 守护进程未运行。",
+          "other": "Docker 在 {{host}} 上报告了错误。",
+          "timeout": "{{host}} 上的 Docker 在 30 秒内未响应。",
+          "tooLarge": "{{host}} 上的 Docker 返回的数据量超出一次可读取的范围。"
+        },
+        "columns": {
+          "name": "名称",
+          "address": "主机上的地址",
+          "login": "用户 / 数据库",
+          "password": "密码",
+          "environment": "环境",
+          "folder": "文件夹"
+        },
+        "selectAll": "全选",
+        "select": "选择 {{name}}",
+        "nameOf": "{{name}} 的名称",
+        "environmentOf": "{{name}} 的环境",
+        "folderOf": "{{name}} 的文件夹",
+        "duplicate": "已保存",
+        "unsupported": "尚不支持 {{kind}}",
+        "noAddress": "无地址",
+        "via": {
+          "published": "已发布端口",
+          "network": "网络 {{network}}",
+          "none": "无法从主机访问"
+        },
+        "passwordFound": "已找到",
+        "passwordMissing": "缺失",
+        "passwordMissingHint": "容器环境中没有密码。连接时会询问您。",
+        "passwordFile": "密钥文件",
+        "passwordFileHint": "密码保存在容器内的密钥文件中。连接时会询问您。",
+        "tlsNote": "连接以此 SSH 主机作为路由保存。当容器只能在主机本身访问时（已发布端口或 bridge 网络），TLS 关闭，因为 SSH 隧道已加密流量；否则需要 TLS。",
+        "storePasswords": "将找到的密码保存到保险库",
+        "save_one": "保存 {{count}} 个连接",
+        "save_other": "保存 {{count}} 个连接",
+        "confirmTitle_one": "保存 {{count}} 个连接？",
+        "confirmTitle_other": "保存 {{count}} 个连接？",
+        "confirmWithPasswords_one": "从容器环境中读取的 {{count}} 个密码将加密存储在保险库“{{vault}}”中。",
+        "confirmWithPasswords_other": "从容器环境中读取的 {{count}} 个密码将加密存储在保险库“{{vault}}”中。",
+        "confirmWithoutPasswords": "不会存储任何密码。连接时会询问您。",
+        "confirm": "保存",
+        "saveFailed_one": "{{count}} 个连接无法保存。",
+        "saveFailed_other": "{{count}} 个连接无法保存。",
+        "savedToast_one": "已添加 {{count}} 个连接",
+        "savedToast_other": "已添加 {{count}} 个连接",
+        "tlsRequired": "已启用 TLS",
+        "tlsRequiredHint": "此网络可能离开主机（overlay 或 macvlan），因此连接以必需 TLS 保存。如果数据库没有证书，请在连接表单中关闭它。"
+      }
+    }
+  }
+}

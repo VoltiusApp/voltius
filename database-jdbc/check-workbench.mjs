@@ -79,7 +79,7 @@ const connection = {
 };
 const timeout = setTimeout(() => child.kill(), 60_000);
 try {
-  await request({
+  const login = await request({
     engine,
     host: "localhost",
     port: Number(process.env.DB_PORT),
@@ -88,6 +88,7 @@ try {
     password: process.env.DB_PASSWORD,
     caPem: await readFile(process.env.DB_TEST_CA, "utf8"),
   });
+  assert.ok(login.version, "The login reply lacks the server version");
   const name = "voltius_workbench_check";
   await query({
     sql:
@@ -181,6 +182,37 @@ try {
       sql: "INSERT INTO " + name + " (id,label) VALUES " + values,
     });
     assert.equal(bulk.affected, 600);
+    const limited = async (maxRows) =>
+      (
+        await request({
+          op: "query",
+          sql: "SELECT id FROM " + name,
+          parameters: [],
+          maxRows,
+        })
+      )[0];
+    const [few, all] = [await limited(10), await limited(1000)];
+    assert.deepEqual(
+      [few.rows.length, few.truncated, all.rows.length, all.truncated],
+      [10, true, 601, false],
+    );
+    // A cancel line interrupts the running request; it is never answered itself.
+    const sleep =
+      {
+        postgresql: "SELECT pg_sleep(20)",
+        sqlserver: "WAITFOR DELAY '00:00:20'",
+      }[engine] ?? "SELECT SLEEP(20)";
+    const started = Date.now();
+    child.stdin.write(
+      JSON.stringify({ op: "query", sql: sleep, parameters: [], seq: 41 }) + "\n",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    child.stdin.write(JSON.stringify({ op: "cancel", seq: 41 }) + "\n");
+    const interrupted = JSON.parse((await lines.next()).value);
+    assert.ok(Date.now() - started < 15_000, "Cancel did not stop the statement");
+    // MySQL reports an interrupted SLEEP() as a normal result.
+    assert.ok(interrupted.error || engine === "mysql" || engine === "mariadb");
+    assert.equal((await query({ sql: "SELECT 1" }))[0].rows.length, 1);
     const dir = await mkdtemp(join(tmpdir(), "voltius-export-"));
     try {
       for (const format of ["csv", "ndjson"]) {

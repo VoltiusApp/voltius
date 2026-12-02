@@ -1,0 +1,183 @@
+{
+  "database": {
+    "query": {
+      "label": {
+        "run": "Query",
+        "script_one": "Script ({{count}} statement)",
+        "script_other": "Script ({{count}} statements)",
+        "explain": "Explain"
+      },
+      "notice": {
+        "noStatement": "Place the cursor in a statement or select the SQL to run.",
+        "cancelFailed": "Could not cancel the running statement: {{error}}",
+        "cancelledQueued": "Cancelled before the statement started."
+      },
+      "editor": {
+        "label": "SQL editor",
+        "placeholder": "Write SQL… {{shortcut}} runs the statement at the cursor"
+      },
+      "toolbar": {
+        "label": "Query toolbar",
+        "run": "Run statement at cursor or selection",
+        "runShort": "Run",
+        "runScript": "Run script",
+        "scriptOptions": "Script options",
+        "continueOnError": "Continue on error",
+        "cancel": "Cancel running statement",
+        "explain": "Explain plan",
+        "explainAnalyze": "Explain analyze (executes the statement)",
+        "format": "Format SQL",
+        "comment": "Toggle comment",
+        "open": "Open SQL file",
+        "save": "Save",
+        "saveQuery": "Save as saved query",
+        "history": "Query history",
+        "saved": "Saved queries",
+        "maxRows": "Row limit per result",
+        "rows_one": "{{formatted}} row",
+        "rows_other": "{{formatted}} rows",
+        "autoCommit": "Auto-commit",
+        "autoCommitHint": "Off: the first writing statement opens a transaction that you commit or roll back.",
+        "transactionOpen_one": "Transaction · {{count}} statement",
+        "transactionOpen_other": "Transaction · {{count}} statements"
+      },
+      "params": {
+        "title": "Query parameters",
+        "subtitle": "Values for the named :parameters in the SQL.",
+        "placeholder": "Value",
+        "run": "Run",
+        "typeOf": "Type of {{name}}",
+        "types": {
+          "auto": "Auto",
+          "text": "Text",
+          "number": "Number",
+          "null": "NULL"
+        }
+      },
+      "danger": {
+        "title": "Run risky statements?",
+        "message": "These statements can change or remove a lot of data:",
+        "productionMessage": "These statements change data on a production database.",
+        "production": "Production connection",
+        "confirm": "Run anyway",
+        "analyzeTitle": "Run EXPLAIN ANALYZE?",
+        "analyzeMessage": "EXPLAIN ANALYZE executes the statement. Its changes take effect unless you roll them back.",
+        "analyzeConfirm": "Execute and explain",
+        "reasons": {
+          "update-without-where": "UPDATE without WHERE changes every row",
+          "delete-without-where": "DELETE without WHERE removes every row",
+          "drop": "DROP removes objects and their data",
+          "truncate": "TRUNCATE removes all rows",
+          "alter": "ALTER changes the structure"
+        }
+      },
+      "saveQuery": {
+        "title": "Save query",
+        "name": "Name",
+        "folder": "Folder (optional)",
+        "thisConnection": "Show only for this connection",
+        "memoryOnly": "This connection is not saved in a vault, so the query is kept only until Voltius closes.",
+        "saved": "Saved \"{{name}}\""
+      },
+      "saved": {
+        "title": "Saved queries",
+        "search": "Filter saved queries",
+        "thisConnection": "This connection",
+        "all": "All",
+        "empty": "No saved queries yet.",
+        "loadFailed": "Saved queries could not be loaded: {{error}}",
+        "saveFailed": "Saved queries could not be stored: {{error}}",
+        "rename": "Rename",
+        "deleteTitle": "Delete saved query?",
+        "deleteMessage": "\"{{name}}\" will be removed from this vault."
+      },
+      "history": {
+        "title": "History",
+        "search": "Search history",
+        "empty": "No statements yet.",
+        "memoryOnly": "Unsaved connection: history is kept in memory only.",
+        "clear": "Clear history",
+        "clearTitle": "Clear the query history?",
+        "clearMessage": "All statements stored for this vault are removed.",
+        "failed": "Failed",
+        "loadFailed": "History could not be loaded: {{error}}",
+        "saveFailed": "History could not be stored: {{error}}"
+      },
+      "file": {
+        "tooLarge": "SQL files are limited to 1 MiB.",
+        "saved": "Saved {{name}}"
+      },
+      "split": {
+        "resize": "Resize editor and results"
+      }
+    },
+    "results": {
+      "empty": "Run a statement to see results.",
+      "emptyHint": "{{shortcut}} runs the statement at the cursor.",
+      "running": "Running… {{seconds}} s",
+      "tabs": {
+        "label": "Results",
+        "result": "Result {{index}} · {{rows}}",
+        "messages": "Messages"
+      },
+      "grid": {
+        "rows_one": "{{count}} row",
+        "rows_other": "{{count}} rows",
+        "truncated": "Limited to the first {{count}}",
+        "loadAll": "Load all (up to {{max}})",
+        "elapsed": "{{ms}} ms",
+        "editable": "Editable: changes are written to {{table}}",
+        "readOnly": {
+          "statement": "Read-only: only simple single-table SELECTs can be edited",
+          "noPrimaryKey": "Read-only: {{table}} has no primary key",
+          "keyMissing": "Read-only: the result does not include the complete primary key of {{table}}",
+          "columns": "Read-only: the result columns do not map to the columns of {{table}}",
+          "session": "Read-only connection",
+          "metadata": "Read-only: the structure of {{table}} could not be read"
+        },
+        "apply": "Apply ({{count}})",
+        "applying": "Applying…",
+        "discard": "Discard",
+        "discardOnRun": "The results have unsaved row edits. Running the query again discards them.",
+        "discardAndRun": "Discard and run",
+        "applied_one": "Saved {{count}} change to {{table}}",
+        "applied_other": "Saved {{count}} changes to {{table}}",
+        "applyFailed": "Changes could not be saved: {{error}}",
+        "applyLabel": "Edit {{table}}",
+        "noRows": "No rows"
+      },
+      "messages": {
+        "ok": "OK",
+        "returned_one": "{{count}} row returned",
+        "returned_other": "{{count}} rows returned",
+        "affected_one": "{{count}} row affected",
+        "affected_other": "{{count}} rows affected",
+        "empty": "No messages yet.",
+        "jump": "Show in editor"
+      },
+      "export": {
+        "button": "Export or copy rows",
+        "short": "Export",
+        "formats": {
+          "csv": "CSV",
+          "tsv": "TSV",
+          "json": "JSON",
+          "ndjson": "NDJSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown",
+          "html": "HTML",
+          "xlsx": "Excel (XLSX)"
+        },
+        "toFile": "Save as {{format}}…",
+        "copyAs": "Copy as {{format}}",
+        "wholeTable": "Entire table as {{format}}…",
+        "saved_one": "Exported {{count}} row as {{format}}",
+        "saved_other": "Exported {{count}} rows as {{format}}",
+        "copied_one": "Copied {{count}} row as {{format}}",
+        "copied_other": "Copied {{count}} rows as {{format}}",
+        "failed": "Export failed: {{error}}",
+        "tableLabel": "Export {{table}}"
+      }
+    }
+  }
+}

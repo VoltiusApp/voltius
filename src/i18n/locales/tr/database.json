@@ -1,0 +1,57 @@
+{
+  "database": {
+    "shared": {
+      "readOnlyBlocked": "Bu bağlantı salt okunurdur. Yalnızca okuma ifadeleri çalıştırılabilir.",
+      "sessionClosed": "Veritabanı bağlantısı kapalı.",
+      "finishTransactionFirst": "Otomatik onaya geçmeden önce açık işlemi onaylayın veya geri alın.",
+      "ddlFailed": "{{total}} ifadeden {{index}}. başarısız oldu (önceki ifadeler zaten çalıştı): {{error}}",
+      "ddlFailedRolledBack": "{{total}} ifadeden {{index}}. başarısız oldu. Hiçbir şey değişmedi: {{error}}",
+      "transactionOutcomeUnknown": "Değişiklik başarısız oldu ve geri alma tamamlanmadı. Yeniden denemeden önce yeniden bağlanın ve tabloyu kontrol edin. {{error}}",
+      "commit": "Onayla",
+      "rollback": "Geri al",
+      "begin": "İşlemi başlat",
+      "cancel": "İptal",
+      "close": "Kapat",
+      "apply": "Uygula",
+      "refresh": "Yenile",
+      "copy": "Kopyala",
+      "copied": "Kopyalandı",
+      "save": "Kaydet",
+      "delete": "Sil",
+      "loading": "Yükleniyor…",
+      "retry": "Yeniden dene",
+      "engines": {
+        "postgresql": "PostgreSQL",
+        "sqlserver": "SQL Server",
+        "mysql": "MySQL",
+        "mariadb": "MariaDB",
+        "sqlite": "SQLite"
+      },
+      "environments": {
+        "none": "Ortam yok",
+        "production": "Üretim",
+        "staging": "Hazırlık",
+        "development": "Geliştirme",
+        "test": "Test"
+      },
+      "objectKinds": {
+        "table": "Tablolar",
+        "view": "Görünümler",
+        "materialized-view": "Gerçekleştirilmiş görünümler",
+        "function": "Fonksiyonlar",
+        "procedure": "Prosedürler",
+        "trigger": "Tetikleyiciler",
+        "sequence": "Diziler"
+      },
+      "objectKind": {
+        "table": "Tablo",
+        "view": "Görünüm",
+        "materialized-view": "Gerçekleştirilmiş görünüm",
+        "function": "Fonksiyon",
+        "procedure": "Prosedür",
+        "trigger": "Tetikleyici",
+        "sequence": "Dizi"
+      }
+    }
+  }
+}

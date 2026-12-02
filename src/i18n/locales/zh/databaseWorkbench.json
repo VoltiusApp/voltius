@@ -1,0 +1,256 @@
+{
+  "database": {
+    "workbench": {
+      "page": "数据库工作台",
+      "session": {
+        "stripLabel": "数据库会话",
+        "sessions": "已打开的连接",
+        "library": "连接",
+        "open": "打开另一个连接",
+        "close": "断开 {{name}}",
+        "disconnect": "断开连接",
+        "closeOthers": "断开其他连接",
+        "noOtherSessions": "没有其他已打开的连接",
+        "disconnectFailed": "无法正常关闭连接：{{error}}",
+        "transactionBadge": "TX",
+        "status": {
+          "connected": "已连接",
+          "busy": "运行中…",
+          "error": "连接错误"
+        }
+      },
+      "close": {
+        "tabsTitle_one": "放弃未保存的更改？",
+        "tabsTitle_other": "放弃 {{count}} 个标签页中未保存的更改？",
+        "tabsMessage_one": "“{{names}}”有尚未保存或应用的更改。",
+        "tabsMessage_other": "这些标签页有尚未保存或应用的更改：{{names}}。",
+        "discard": "不保存并关闭",
+        "sessionTitle": "断开 {{name}}？",
+        "transaction_one": "仍有一个包含 {{count}} 条语句的事务未结束。断开连接会将其回滚。",
+        "transaction_other": "仍有一个包含 {{count}} 条语句的事务未结束。断开连接会将其回滚。",
+        "unsavedTabs_one": "{{count}} 个标签页有未保存的更改。",
+        "unsavedTabs_other": "{{count}} 个标签页有未保存的更改。",
+        "disconnect": "断开连接"
+      },
+      "tabs": {
+        "label": "已打开的标签页",
+        "newQuery": "新建查询",
+        "newTable": "新建表",
+        "close": "关闭标签页",
+        "closeOthers": "关闭其他标签页",
+        "closeRight": "关闭右侧标签页",
+        "noOtherTabs": "没有其他标签页",
+        "noTabsRight": "右侧没有标签页",
+        "duplicate": "复制查询",
+        "unsaved": "未保存的更改",
+        "crashed": "此标签页出现错误。",
+        "reload": "重新加载标签页"
+      },
+      "tools": {
+        "server-monitor": "服务器监控",
+        "users": "用户与权限",
+        "er-diagram": "ER 图",
+        "schema-diff": "架构差异",
+        "data-diff": "数据差异",
+        "import": "导入数据",
+        "dump": "SQL 转储",
+        "restore": "还原 SQL 转储",
+        "copy-table": "复制表",
+        "titleWith": "{{tool}} · {{detail}}"
+      },
+      "production": {
+        "title": "生产数据库",
+        "writable": "更改会影响线上数据。",
+        "readOnly": "以只读方式打开。"
+      },
+      "status": {
+        "label": "连接状态",
+        "location": "数据库 / 所选架构",
+        "autoCommit": "自动提交",
+        "autoCommitOn": "每条语句自动提交。点击切换为手动事务。",
+        "autoCommitOff": "手动提交：第一次更改会开启事务。点击切换回自动提交。",
+        "begin": "开始",
+        "transactionOpen_one": "事务 · {{count}} 条语句",
+        "transactionOpen_other": "事务 · {{count}} 条语句",
+        "rows_one": "{{formatted}} 行",
+        "rows_other": "{{formatted}} 行",
+        "readOnly": "只读"
+      },
+      "confirmSql": {
+        "preview_one": "将运行的 SQL（{{count}} 条语句）",
+        "preview_other": "将运行的 SQL（{{count}} 条语句）",
+        "previewLabel": "SQL 预览",
+        "empty": "没有可运行的内容。",
+        "typeToConfirm": "这是生产数据库。请输入名称以确认：",
+        "running": "运行中…"
+      },
+      "explorer": {
+        "label": "数据库资源管理器",
+        "treeLabel": "{{name}} 中的对象",
+        "show": "显示资源管理器",
+        "hide": "隐藏资源管理器",
+        "resize": "调整资源管理器大小",
+        "resizeHint": "拖动调整大小，双击重置",
+        "refreshAll": "全部刷新",
+        "collapseAll": "全部折叠",
+        "sessionMenu": "连接操作",
+        "filter": "筛选",
+        "clearFilter": "清除筛选",
+        "filterHint": "筛选只会搜索已加载的对象。",
+        "searchAll": "搜索全部 ({{shortcut}})",
+        "pinned": "已固定",
+        "recent": "最近",
+        "empty": "这里没有内容",
+        "loadFailed": "无法加载",
+        "readOnly": "此连接为只读",
+        "rowEstimate": "≈ {{rows}} 行",
+        "groups": {
+          "indexes": "索引",
+          "foreign-keys": "外键"
+        },
+        "views": {
+          "data": "打开数据",
+          "structure": "结构",
+          "design": "设计",
+          "ddl": "DDL"
+        },
+        "copyName": "复制限定名称",
+        "copyDdl": "复制 DDL",
+        "copyNamed": "复制“{{name}}”",
+        "newQuery": "新建查询",
+        "newTable": "新建表",
+        "openReferenced": "打开 {{name}}",
+        "templates": {
+          "select": "SELECT",
+          "insert": "INSERT",
+          "update": "UPDATE",
+          "delete": "DELETE",
+          "count": "COUNT(*)"
+        },
+        "tools": {
+          "import": "导入数据…",
+          "dump": "转储为 SQL…",
+          "copy-table": "复制到其他连接…",
+          "er-diagram": "ER 图",
+          "schema-diff": "比较架构…"
+        },
+        "actions": {
+          "rename": "重命名…",
+          "duplicate": "复制…",
+          "truncate": "清空",
+          "drop": "删除"
+        },
+        "pin": "固定",
+        "unpin": "取消固定",
+        "dialog": {
+          "newName": "新名称",
+          "preview": "预览 SQL",
+          "sameName": "请选择不同的名称。",
+          "withData": "同时复制行",
+          "renameTitle": "重命名{{kind}} {{name}}",
+          "renameMessage": "将 {{name}} 重命名为 {{to}}。使用旧名称的查询和视图将无法工作。",
+          "renameDone": "已将 {{name}} 重命名为 {{to}}。",
+          "duplicateTitle": "复制{{kind}} {{name}}",
+          "duplicateMessage": "创建 {{to}} 作为 {{name}} 的副本。",
+          "duplicateDone": "已创建 {{to}}。",
+          "truncateTitle": "清空 {{name}}？",
+          "truncateMessage": "删除 {{name}} 的所有行。在事务之外无法撤销。",
+          "truncateDone": "已清空 {{name}}。",
+          "dropTitle": "删除{{kind}} {{name}}？",
+          "dropMessage": "移除 {{name}} 及其中存储的所有内容。",
+          "dropDone": "已删除 {{name}}。"
+        },
+        "switcher": {
+          "title": "切换数据库",
+          "header": "打开数据库",
+          "current": "当前",
+          "profileMissing": "此会话的已保存连接已不存在。",
+          "passwordTitle": "{{database}} 的密码",
+          "passwordMessage": "{{name}} 没有已保存的密码。",
+          "password": "密码",
+          "connect": "连接"
+        }
+      },
+      "palette": {
+        "title": "搜索工作台",
+        "open": "搜索表、列、标签页和操作",
+        "placeholder": "搜索 {{name}}：表、列、已保存的查询、操作…",
+        "searching": "搜索中…",
+        "noResults": "无匹配项",
+        "searchFailed": "目录搜索失败：{{error}}",
+        "hintMove": "移动",
+        "hintRun": "打开",
+        "hintClose": "关闭",
+        "hintSearch": "输入两个字母以搜索数据库",
+        "groups": {
+          "tabs": "已打开的标签页",
+          "recent": "最近的对象",
+          "objects": "数据库对象",
+          "saved": "已保存的查询",
+          "actions": "操作"
+        },
+        "actions": {
+          "newQuery": "新建查询",
+          "closeTab": "关闭标签页",
+          "toggleExplorer": "显示或隐藏资源管理器",
+          "shortcuts": "键盘快捷键",
+          "refresh": "刷新目录",
+          "server-monitor": "服务器监控",
+          "users": "用户与权限",
+          "erDiagram": "所选架构的 ER 图",
+          "schema-diff": "架构差异",
+          "data-diff": "数据差异",
+          "restore": "还原 SQL 转储",
+          "commit": "提交事务",
+          "rollback": "回滚事务",
+          "library": "连接库",
+          "disconnect": "断开连接"
+        }
+      },
+      "shortcuts": {
+        "title": "键盘快捷键",
+        "groups": {
+          "workbench": "工作台",
+          "explorer": "资源管理器",
+          "editor": "查询编辑器",
+          "grid": "数据网格"
+        },
+        "items": {
+          "palette": "搜索全部",
+          "new-query": "新建查询标签页",
+          "close-tab": "关闭标签页",
+          "next-tab": "下一个标签页",
+          "prev-tab": "上一个标签页",
+          "toggle-explorer": "显示或隐藏资源管理器",
+          "shortcuts": "此概览",
+          "filter": "筛选树",
+          "navigate": "移动、展开、折叠",
+          "open": "打开对象",
+          "toggle": "展开或折叠",
+          "menu": "上下文菜单",
+          "run": "运行语句",
+          "runScript": "运行脚本",
+          "cancel": "取消正在运行的查询",
+          "explain": "Explain",
+          "format": "格式化 SQL",
+          "comment": "切换注释",
+          "save": "保存",
+          "history": "查询历史",
+          "refresh": "刷新数据",
+          "apply": "应用更改",
+          "addRow": "添加行",
+          "duplicateRow": "复制行",
+          "deleteRow": "删除行",
+          "edit": "编辑单元格",
+          "rowDetail": "行详情"
+        }
+      },
+      "commands": {
+        "open": "数据库工作台",
+        "search": "数据库：搜索表和列",
+        "newQuery": "数据库：新建查询",
+        "noSession": "没有已打开的数据库连接"
+      }
+    }
+  }
+}

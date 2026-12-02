@@ -25,6 +25,9 @@ function cell(raw: unknown): Cell {
   }
 }
 
+/** Decodes one typed NDJSON cell ({type, value}); shared with transfer.parseImportFile. */
+export const decodeTypedCell = cell;
+
 // NDJSON keeps NULL, empty text, binary values, and 64-bit integers distinct.
 export function importTypedRows(
   text: string,

@@ -1,0 +1,142 @@
+{
+  "database": {
+    "grid": {
+      "label": "Datová mřížka",
+      "empty": "Žádné řádky",
+      "loadingMore": "Načítání dalších řádků…",
+      "loading": "Načítání…",
+      "null": "NULL",
+      "default": "DEFAULT",
+      "newRow": "Nový",
+      "rowStatus": {
+        "inserted": "Nový řádek",
+        "deleted": "Označen ke smazání",
+        "updated": "Změněno"
+      },
+      "header": {
+        "sortHint": "Kliknutím seřadíte · Shift+klik přidá k řazení",
+        "sortAsc": "Seřadit vzestupně",
+        "sortDesc": "Seřadit sestupně",
+        "clearSort": "Zrušit řazení",
+        "primaryKey": "Primární klíč (pozice {{position}})",
+        "foreignKey": "Odkazuje na {{target}}",
+        "menu": "Možnosti sloupce",
+        "columns": "Zobrazit nebo skrýt sloupce",
+        "hide": "Skrýt sloupec",
+        "show": "Zobrazit sloupec",
+        "showAll": "Zobrazit všechny sloupce",
+        "pin": "Připnout sloupec",
+        "unpin": "Odepnout sloupec",
+        "autoFit": "Přizpůsobit šířku obsahu",
+        "selectColumn": "Vybrat sloupec",
+        "copyName": "Kopírovat název sloupce",
+        "resize": "Tažením změníte velikost · dvojklik přizpůsobí šířku",
+        "selectAll": "Vybrat vše"
+      },
+      "menu": {
+        "edit": "Upravit",
+        "editInEditor": "Upravit v editoru…",
+        "setNull": "Nastavit NULL",
+        "setDefault": "Nastavit DEFAULT",
+        "revert": "Vrátit změny",
+        "copy": "Kopírovat",
+        "copyAs": "Kopírovat jako",
+        "paste": "Vložit",
+        "formats": {
+          "tsv": "TSV",
+          "csv": "CSV",
+          "json": "JSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown"
+        },
+        "filter": "Filtrovat podle této hodnoty",
+        "filterOps": {
+          "eq": "Rovná se {{value}}",
+          "ne": "Nerovná se {{value}}",
+          "gt": "Větší než {{value}}",
+          "lt": "Menší než {{value}}",
+          "isNull": "IS NULL",
+          "isNotNull": "IS NOT NULL"
+        },
+        "navigateForeignKey": "Přejít na odkazovaný řádek",
+        "insertRow": "Vložit řádek",
+        "duplicateRow": "Duplikovat řádek",
+        "deleteRow": "Smazat řádek",
+        "restoreRow": "Obnovit řádek",
+        "openDetail": "Podrobnosti řádku",
+        "undo": "Zpět",
+        "redo": "Znovu"
+      },
+      "disabled": {
+        "readOnly": "Úpravy zde nejsou dostupné",
+        "readOnlyColumn": "Tento sloupec je jen pro čtení",
+        "deletedRow": "Řádek je označen ke smazání",
+        "sqliteDefault": "SQLite nemůže vrátit existující hodnotu na výchozí",
+        "notNullable": "Tento sloupec nepřijímá NULL",
+        "noTable": "Dostupné jen pro data tabulky",
+        "binaryFilter": "Binární hodnoty nelze použít jako filtr"
+      },
+      "editor": {
+        "apply": "Použít",
+        "cancel": "Zrušit",
+        "hint": "Enter použije · Esc zruší",
+        "multilineHint": "Ctrl+Enter použije · Esc zruší",
+        "pickDate": "Vybrat datum",
+        "format": "Formátovat",
+        "valid": "Platný JSON",
+        "true": "true",
+        "false": "false",
+        "choose": "Vyberte hodnotu",
+        "invalid": {
+          "integer": "Zadejte celé číslo",
+          "number": "Zadejte číslo",
+          "boolean": "Zadejte true nebo false",
+          "json": "Neplatný JSON",
+          "uuid": "Zadejte UUID",
+          "hex": "Zadejte bajty v šestnáctkové soustavě",
+          "required": "Tento sloupec nepřijímá NULL"
+        },
+        "binary": {
+          "size_one": "{{count}} bajt",
+          "size_few": "{{count}} bajty",
+          "size_many": "{{count}} bajtu",
+          "size_other": "{{count}} bajtů",
+          "preview": "Zobrazeno prvních {{count}} bajtů",
+          "empty": "Žádná data",
+          "load": "Načíst soubor…",
+          "save": "Uložit do souboru…",
+          "tooLarge": "Vyberte soubor o velikosti nejvýše 2 MiB",
+          "readFailed": "Soubor se nepodařilo přečíst: {{message}}",
+          "saveFailed": "Soubor se nepodařilo uložit: {{message}}"
+        }
+      },
+      "detail": {
+        "title": "Podrobnosti řádku",
+        "row": "Řádek {{number}}",
+        "newRow": "Nový řádek {{number}}",
+        "previous": "Předchozí řádek",
+        "next": "Další řádek",
+        "close": "Zavřít podrobnosti řádku",
+        "empty": "Vyberte řádek, aby se zobrazily jeho hodnoty"
+      },
+      "toast": {
+        "copied_one": "Zkopírována {{count}} buňka",
+        "copied_few": "Zkopírovány {{count}} buňky",
+        "copied_many": "Zkopírováno {{count}} buňky",
+        "copied_other": "Zkopírováno {{count}} buněk",
+        "copyFailed": "Kopírování se nezdařilo: {{message}}",
+        "pasteFailed": "Vložení se nezdařilo: {{message}}",
+        "pasteSkipped_one": "{{count}} buňka nebyla vložena (jen pro čtení, smazaná nebo mimo mřížku)",
+        "pasteSkipped_few": "{{count}} buňky nebyly vloženy (jen pro čtení, smazané nebo mimo mřížku)",
+        "pasteSkipped_many": "{{count}} buňky nebylo vloženo (jen pro čtení, smazané nebo mimo mřížku)",
+        "pasteSkipped_other": "{{count}} buněk nebylo vloženo (jen pro čtení, smazané nebo mimo mřížku)",
+        "pasteInvalid_one": "{{count}} hodnota neodpovídá typu sloupce a byla přeskočena",
+        "pasteInvalid_few": "{{count}} hodnoty neodpovídají typům sloupců a byly přeskočeny",
+        "pasteInvalid_many": "{{count}} hodnoty neodpovídá typům sloupců a bylo přeskočeno",
+        "pasteInvalid_other": "{{count}} hodnot neodpovídá typům sloupců a bylo přeskočeno",
+        "invalidDiscarded": "Hodnota neodpovídá typu sloupce a byla zahozena",
+        "editFailed": "Hodnotu se nepodařilo změnit: {{message}}"
+      }
+    }
+  }
+}

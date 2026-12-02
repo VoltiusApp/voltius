@@ -1,0 +1,57 @@
+{
+  "database": {
+    "shared": {
+      "readOnlyBlocked": "This connection is read-only. Only reading statements can run.",
+      "sessionClosed": "The database connection is closed.",
+      "finishTransactionFirst": "Commit or roll back the open transaction before switching to auto-commit.",
+      "ddlFailed": "Statement {{index}} of {{total}} failed (earlier statements already ran): {{error}}",
+      "ddlFailedRolledBack": "Statement {{index}} of {{total}} failed. Nothing was changed: {{error}}",
+      "transactionOutcomeUnknown": "The change failed and the rollback did not complete. Reconnect and check the table before retrying. {{error}}",
+      "commit": "Commit",
+      "rollback": "Rollback",
+      "begin": "Begin transaction",
+      "cancel": "Cancel",
+      "close": "Close",
+      "apply": "Apply",
+      "refresh": "Refresh",
+      "copy": "Copy",
+      "copied": "Copied",
+      "save": "Save",
+      "delete": "Delete",
+      "loading": "Loading…",
+      "retry": "Retry",
+      "engines": {
+        "postgresql": "PostgreSQL",
+        "sqlserver": "SQL Server",
+        "mysql": "MySQL",
+        "mariadb": "MariaDB",
+        "sqlite": "SQLite"
+      },
+      "environments": {
+        "none": "No environment",
+        "production": "Production",
+        "staging": "Staging",
+        "development": "Development",
+        "test": "Test"
+      },
+      "objectKinds": {
+        "table": "Tables",
+        "view": "Views",
+        "materialized-view": "Materialized views",
+        "function": "Functions",
+        "procedure": "Procedures",
+        "trigger": "Triggers",
+        "sequence": "Sequences"
+      },
+      "objectKind": {
+        "table": "Table",
+        "view": "View",
+        "materialized-view": "Materialized view",
+        "function": "Function",
+        "procedure": "Procedure",
+        "trigger": "Trigger",
+        "sequence": "Sequence"
+      }
+    }
+  }
+}

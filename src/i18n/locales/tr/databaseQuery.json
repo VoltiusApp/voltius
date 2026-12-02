@@ -1,0 +1,183 @@
+{
+  "database": {
+    "query": {
+      "label": {
+        "run": "Sorgu",
+        "script_one": "Betik ({{count}} ifade)",
+        "script_other": "Betik ({{count}} ifade)",
+        "explain": "Explain"
+      },
+      "notice": {
+        "noStatement": "İmleci bir ifadeye yerleştirin veya çalıştırılacak SQL'i seçin.",
+        "cancelFailed": "Çalışan ifade iptal edilemedi: {{error}}",
+        "cancelledQueued": "İfade başlamadan önce iptal edildi."
+      },
+      "editor": {
+        "label": "SQL düzenleyici",
+        "placeholder": "SQL yazın… {{shortcut}} imlecin bulunduğu ifadeyi çalıştırır"
+      },
+      "toolbar": {
+        "label": "Sorgu araç çubuğu",
+        "run": "İmlecin bulunduğu ifadeyi veya seçimi çalıştır",
+        "runShort": "Çalıştır",
+        "runScript": "Betiği çalıştır",
+        "scriptOptions": "Betik seçenekleri",
+        "continueOnError": "Hatada devam et",
+        "cancel": "Çalışan ifadeyi iptal et",
+        "explain": "Yürütme planı",
+        "explainAnalyze": "Explain analyze (ifadeyi çalıştırır)",
+        "format": "SQL'i biçimlendir",
+        "comment": "Yorumu aç/kapat",
+        "open": "SQL dosyası aç",
+        "save": "Kaydet",
+        "saveQuery": "Kayıtlı sorgu olarak kaydet",
+        "history": "Sorgu geçmişi",
+        "saved": "Kayıtlı sorgular",
+        "maxRows": "Sonuç başına satır sınırı",
+        "rows_one": "{{formatted}} satır",
+        "rows_other": "{{formatted}} satır",
+        "autoCommit": "Otomatik onay",
+        "autoCommitHint": "Kapalı: ilk yazma ifadesi, sizin onaylayacağınız veya geri alacağınız bir işlem başlatır.",
+        "transactionOpen_one": "İşlem · {{count}} ifade",
+        "transactionOpen_other": "İşlem · {{count}} ifade"
+      },
+      "params": {
+        "title": "Sorgu parametreleri",
+        "subtitle": "SQL'deki adlandırılmış :parametrelerin değerleri.",
+        "placeholder": "Değer",
+        "run": "Çalıştır",
+        "typeOf": "{{name}} türü",
+        "types": {
+          "auto": "Otomatik",
+          "text": "Metin",
+          "number": "Sayı",
+          "null": "NULL"
+        }
+      },
+      "danger": {
+        "title": "Riskli ifadeler çalıştırılsın mı?",
+        "message": "Bu ifadeler çok sayıda veriyi değiştirebilir veya silebilir:",
+        "productionMessage": "Bu ifadeler bir üretim veritabanındaki verileri değiştirir.",
+        "production": "Üretim bağlantısı",
+        "confirm": "Yine de çalıştır",
+        "analyzeTitle": "EXPLAIN ANALYZE çalıştırılsın mı?",
+        "analyzeMessage": "EXPLAIN ANALYZE ifadeyi çalıştırır. Geri almazsanız değişiklikleri kalıcı olur.",
+        "analyzeConfirm": "Çalıştır ve analiz et",
+        "reasons": {
+          "update-without-where": "WHERE olmayan UPDATE her satırı değiştirir",
+          "delete-without-where": "WHERE olmayan DELETE her satırı siler",
+          "drop": "DROP nesneleri ve verilerini kaldırır",
+          "truncate": "TRUNCATE tüm satırları siler",
+          "alter": "ALTER yapıyı değiştirir"
+        }
+      },
+      "saveQuery": {
+        "title": "Sorguyu kaydet",
+        "name": "Ad",
+        "folder": "Klasör (isteğe bağlı)",
+        "thisConnection": "Yalnızca bu bağlantı için göster",
+        "memoryOnly": "Bu bağlantı bir kasada kayıtlı değil, bu yüzden sorgu yalnızca Voltius kapanana kadar saklanır.",
+        "saved": "\"{{name}}\" kaydedildi"
+      },
+      "saved": {
+        "title": "Kayıtlı sorgular",
+        "search": "Kayıtlı sorguları filtrele",
+        "thisConnection": "Bu bağlantı",
+        "all": "Tümü",
+        "empty": "Henüz kayıtlı sorgu yok.",
+        "loadFailed": "Kayıtlı sorgular yüklenemedi: {{error}}",
+        "saveFailed": "Kayıtlı sorgular saklanamadı: {{error}}",
+        "rename": "Yeniden adlandır",
+        "deleteTitle": "Kayıtlı sorgu silinsin mi?",
+        "deleteMessage": "\"{{name}}\" bu kasadan kaldırılacak."
+      },
+      "history": {
+        "title": "Geçmiş",
+        "search": "Geçmişte ara",
+        "empty": "Henüz ifade yok.",
+        "memoryOnly": "Kaydedilmemiş bağlantı: geçmiş yalnızca bellekte tutulur.",
+        "clear": "Geçmişi temizle",
+        "clearTitle": "Sorgu geçmişi temizlensin mi?",
+        "clearMessage": "Bu kasada saklanan tüm ifadeler kaldırılır.",
+        "failed": "Başarısız",
+        "loadFailed": "Geçmiş yüklenemedi: {{error}}",
+        "saveFailed": "Geçmiş saklanamadı: {{error}}"
+      },
+      "file": {
+        "tooLarge": "SQL dosyaları 1 MiB ile sınırlıdır.",
+        "saved": "{{name}} kaydedildi"
+      },
+      "split": {
+        "resize": "Düzenleyiciyi ve sonuçları yeniden boyutlandır"
+      }
+    },
+    "results": {
+      "empty": "Sonuçları görmek için bir ifade çalıştırın.",
+      "emptyHint": "{{shortcut}} imlecin bulunduğu ifadeyi çalıştırır.",
+      "running": "Çalışıyor… {{seconds}} sn",
+      "tabs": {
+        "label": "Sonuçlar",
+        "result": "Sonuç {{index}} · {{rows}}",
+        "messages": "Mesajlar"
+      },
+      "grid": {
+        "rows_one": "{{count}} satır",
+        "rows_other": "{{count}} satır",
+        "truncated": "İlk {{count}} ile sınırlı",
+        "loadAll": "Tümünü yükle (en fazla {{max}})",
+        "elapsed": "{{ms}} ms",
+        "editable": "Düzenlenebilir: değişiklikler {{table}} tablosuna yazılır",
+        "readOnly": {
+          "statement": "Salt okunur: yalnızca basit, tek tablolu SELECT sorguları düzenlenebilir",
+          "noPrimaryKey": "Salt okunur: {{table}} tablosunun birincil anahtarı yok",
+          "keyMissing": "Salt okunur: sonuç, {{table}} tablosunun birincil anahtarının tamamını içermiyor",
+          "columns": "Salt okunur: sonuç sütunları {{table}} tablosunun sütunlarıyla eşleşmiyor",
+          "session": "Salt okunur bağlantı",
+          "metadata": "Salt okunur: {{table}} tablosunun yapısı okunamadı"
+        },
+        "apply": "Uygula ({{count}})",
+        "applying": "Uygulanıyor…",
+        "discard": "Vazgeç",
+        "discardOnRun": "Sonuçlarda kaydedilmemiş satır düzenlemeleri var. Sorguyu yeniden çalıştırmak bunları atar.",
+        "discardAndRun": "Vazgeç ve çalıştır",
+        "applied_one": "{{count}} değişiklik {{table}} tablosuna kaydedildi",
+        "applied_other": "{{count}} değişiklik {{table}} tablosuna kaydedildi",
+        "applyFailed": "Değişiklikler kaydedilemedi: {{error}}",
+        "applyLabel": "{{table}} düzenle",
+        "noRows": "Satır yok"
+      },
+      "messages": {
+        "ok": "Tamam",
+        "returned_one": "{{count}} satır döndürüldü",
+        "returned_other": "{{count}} satır döndürüldü",
+        "affected_one": "{{count}} satır etkilendi",
+        "affected_other": "{{count}} satır etkilendi",
+        "empty": "Henüz mesaj yok.",
+        "jump": "Düzenleyicide göster"
+      },
+      "export": {
+        "button": "Satırları dışa aktar veya kopyala",
+        "short": "Dışa aktar",
+        "formats": {
+          "csv": "CSV",
+          "tsv": "TSV",
+          "json": "JSON",
+          "ndjson": "NDJSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown",
+          "html": "HTML",
+          "xlsx": "Excel (XLSX)"
+        },
+        "toFile": "{{format}} olarak kaydet…",
+        "copyAs": "{{format}} olarak kopyala",
+        "wholeTable": "Tüm tabloyu {{format}} olarak…",
+        "saved_one": "{{count}} satır {{format}} olarak dışa aktarıldı",
+        "saved_other": "{{count}} satır {{format}} olarak dışa aktarıldı",
+        "copied_one": "{{count}} satır {{format}} olarak kopyalandı",
+        "copied_other": "{{count}} satır {{format}} olarak kopyalandı",
+        "failed": "Dışa aktarma başarısız: {{error}}",
+        "tableLabel": "{{table}} dışa aktar"
+      }
+    }
+  }
+}

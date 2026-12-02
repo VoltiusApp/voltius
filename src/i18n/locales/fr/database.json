@@ -1,0 +1,57 @@
+{
+  "database": {
+    "shared": {
+      "readOnlyBlocked": "Cette connexion est en lecture seule. Seules les instructions de lecture peuvent être exécutées.",
+      "sessionClosed": "La connexion à la base de données est fermée.",
+      "finishTransactionFirst": "Validez ou annulez la transaction ouverte avant de passer en validation automatique.",
+      "ddlFailed": "L'instruction {{index}} sur {{total}} a échoué (les instructions précédentes ont déjà été exécutées) : {{error}}",
+      "ddlFailedRolledBack": "L'instruction {{index}} sur {{total}} a échoué. Rien n'a été modifié : {{error}}",
+      "transactionOutcomeUnknown": "La modification a échoué et l'annulation n'a pas abouti. Reconnectez-vous et vérifiez la table avant de réessayer. {{error}}",
+      "commit": "Valider",
+      "rollback": "Annuler la transaction",
+      "begin": "Démarrer une transaction",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "apply": "Appliquer",
+      "refresh": "Actualiser",
+      "copy": "Copier",
+      "copied": "Copié",
+      "save": "Enregistrer",
+      "delete": "Supprimer",
+      "loading": "Chargement…",
+      "retry": "Réessayer",
+      "engines": {
+        "postgresql": "PostgreSQL",
+        "sqlserver": "SQL Server",
+        "mysql": "MySQL",
+        "mariadb": "MariaDB",
+        "sqlite": "SQLite"
+      },
+      "environments": {
+        "none": "Aucun environnement",
+        "production": "Production",
+        "staging": "Préproduction",
+        "development": "Développement",
+        "test": "Test"
+      },
+      "objectKinds": {
+        "table": "Tables",
+        "view": "Vues",
+        "materialized-view": "Vues matérialisées",
+        "function": "Fonctions",
+        "procedure": "Procédures",
+        "trigger": "Déclencheurs",
+        "sequence": "Séquences"
+      },
+      "objectKind": {
+        "table": "Table",
+        "view": "Vue",
+        "materialized-view": "Vue matérialisée",
+        "function": "Fonction",
+        "procedure": "Procédure",
+        "trigger": "Déclencheur",
+        "sequence": "Séquence"
+      }
+    }
+  }
+}

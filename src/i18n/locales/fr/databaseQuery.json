@@ -1,0 +1,192 @@
+{
+  "database": {
+    "query": {
+      "label": {
+        "run": "Requête",
+        "script_one": "Script ({{count}} instruction)",
+        "script_many": "Script ({{count}} instructions)",
+        "script_other": "Script ({{count}} instructions)",
+        "explain": "Explain"
+      },
+      "notice": {
+        "noStatement": "Placez le curseur dans une instruction ou sélectionnez le SQL à exécuter.",
+        "cancelFailed": "Impossible d'annuler l'instruction en cours : {{error}}",
+        "cancelledQueued": "Annulé avant le début de l'instruction."
+      },
+      "editor": {
+        "label": "Éditeur SQL",
+        "placeholder": "Écrivez du SQL… {{shortcut}} exécute l'instruction sous le curseur"
+      },
+      "toolbar": {
+        "label": "Barre d'outils de requête",
+        "run": "Exécuter l'instruction sous le curseur ou la sélection",
+        "runShort": "Exécuter",
+        "runScript": "Exécuter le script",
+        "scriptOptions": "Options du script",
+        "continueOnError": "Continuer en cas d'erreur",
+        "cancel": "Annuler l'instruction en cours",
+        "explain": "Plan d'exécution",
+        "explainAnalyze": "Explain analyze (exécute l'instruction)",
+        "format": "Formater le SQL",
+        "comment": "Commenter/décommenter",
+        "open": "Ouvrir un fichier SQL",
+        "save": "Enregistrer",
+        "saveQuery": "Enregistrer comme requête enregistrée",
+        "history": "Historique des requêtes",
+        "saved": "Requêtes enregistrées",
+        "maxRows": "Limite de lignes par résultat",
+        "rows_one": "{{formatted}} ligne",
+        "rows_many": "{{formatted}} lignes",
+        "rows_other": "{{formatted}} lignes",
+        "autoCommit": "Validation automatique",
+        "autoCommitHint": "Désactivée : la première instruction d'écriture ouvre une transaction que vous validez ou annulez.",
+        "transactionOpen_one": "Transaction · {{count}} instruction",
+        "transactionOpen_many": "Transaction · {{count}} instructions",
+        "transactionOpen_other": "Transaction · {{count}} instructions"
+      },
+      "params": {
+        "title": "Paramètres de la requête",
+        "subtitle": "Valeurs des :paramètres nommés dans le SQL.",
+        "placeholder": "Valeur",
+        "run": "Exécuter",
+        "typeOf": "Type de {{name}}",
+        "types": {
+          "auto": "Auto",
+          "text": "Texte",
+          "number": "Nombre",
+          "null": "NULL"
+        }
+      },
+      "danger": {
+        "title": "Exécuter des instructions risquées ?",
+        "message": "Ces instructions peuvent modifier ou supprimer beaucoup de données :",
+        "productionMessage": "Ces instructions modifient les données d'une base de données de production.",
+        "production": "Connexion de production",
+        "confirm": "Exécuter quand même",
+        "analyzeTitle": "Exécuter EXPLAIN ANALYZE ?",
+        "analyzeMessage": "EXPLAIN ANALYZE exécute l'instruction. Ses modifications prennent effet sauf si vous les annulez.",
+        "analyzeConfirm": "Exécuter et expliquer",
+        "reasons": {
+          "update-without-where": "UPDATE sans WHERE modifie toutes les lignes",
+          "delete-without-where": "DELETE sans WHERE supprime toutes les lignes",
+          "drop": "DROP supprime des objets et leurs données",
+          "truncate": "TRUNCATE supprime toutes les lignes",
+          "alter": "ALTER modifie la structure"
+        }
+      },
+      "saveQuery": {
+        "title": "Enregistrer la requête",
+        "name": "Nom",
+        "folder": "Dossier (facultatif)",
+        "thisConnection": "Afficher uniquement pour cette connexion",
+        "memoryOnly": "Cette connexion n'est pas enregistrée dans un coffre ; la requête n'est donc conservée que jusqu'à la fermeture de Voltius.",
+        "saved": "« {{name}} » enregistrée"
+      },
+      "saved": {
+        "title": "Requêtes enregistrées",
+        "search": "Filtrer les requêtes enregistrées",
+        "thisConnection": "Cette connexion",
+        "all": "Toutes",
+        "empty": "Aucune requête enregistrée pour le moment.",
+        "loadFailed": "Impossible de charger les requêtes enregistrées : {{error}}",
+        "saveFailed": "Impossible de stocker les requêtes enregistrées : {{error}}",
+        "rename": "Renommer",
+        "deleteTitle": "Supprimer la requête enregistrée ?",
+        "deleteMessage": "« {{name}} » sera retirée de ce coffre."
+      },
+      "history": {
+        "title": "Historique",
+        "search": "Rechercher dans l'historique",
+        "empty": "Aucune instruction pour le moment.",
+        "memoryOnly": "Connexion non enregistrée : l'historique n'est conservé qu'en mémoire.",
+        "clear": "Effacer l'historique",
+        "clearTitle": "Effacer l'historique des requêtes ?",
+        "clearMessage": "Toutes les instructions stockées pour ce coffre sont supprimées.",
+        "failed": "Échec",
+        "loadFailed": "Impossible de charger l'historique : {{error}}",
+        "saveFailed": "Impossible de stocker l'historique : {{error}}"
+      },
+      "file": {
+        "tooLarge": "Les fichiers SQL sont limités à 1 Mio.",
+        "saved": "{{name}} enregistré"
+      },
+      "split": {
+        "resize": "Redimensionner l'éditeur et les résultats"
+      }
+    },
+    "results": {
+      "empty": "Exécutez une instruction pour voir les résultats.",
+      "emptyHint": "{{shortcut}} exécute l'instruction sous le curseur.",
+      "running": "Exécution… {{seconds}} s",
+      "tabs": {
+        "label": "Résultats",
+        "result": "Résultat {{index}} · {{rows}}",
+        "messages": "Messages"
+      },
+      "grid": {
+        "rows_one": "{{count}} ligne",
+        "rows_many": "{{count}} lignes",
+        "rows_other": "{{count}} lignes",
+        "truncated": "Limité aux {{count}} premières",
+        "loadAll": "Tout charger (jusqu'à {{max}})",
+        "elapsed": "{{ms}} ms",
+        "editable": "Modifiable : les changements sont écrits dans {{table}}",
+        "readOnly": {
+          "statement": "Lecture seule : seuls les SELECT simples sur une seule table peuvent être modifiés",
+          "noPrimaryKey": "Lecture seule : {{table}} n'a pas de clé primaire",
+          "keyMissing": "Lecture seule : le résultat n'inclut pas la clé primaire complète de {{table}}",
+          "columns": "Lecture seule : les colonnes du résultat ne correspondent pas à celles de {{table}}",
+          "session": "Connexion en lecture seule",
+          "metadata": "Lecture seule : la structure de {{table}} n'a pas pu être lue"
+        },
+        "apply": "Appliquer ({{count}})",
+        "applying": "Application…",
+        "discard": "Abandonner",
+        "discardOnRun": "Les résultats contiennent des modifications de lignes non enregistrées. Relancer la requête les abandonne.",
+        "discardAndRun": "Abandonner et exécuter",
+        "applied_one": "{{count}} modification enregistrée dans {{table}}",
+        "applied_many": "{{count}} modifications enregistrées dans {{table}}",
+        "applied_other": "{{count}} modifications enregistrées dans {{table}}",
+        "applyFailed": "Impossible d'enregistrer les modifications : {{error}}",
+        "applyLabel": "Modifier {{table}}",
+        "noRows": "Aucune ligne"
+      },
+      "messages": {
+        "ok": "OK",
+        "returned_one": "{{count}} ligne renvoyée",
+        "returned_many": "{{count}} lignes renvoyées",
+        "returned_other": "{{count}} lignes renvoyées",
+        "affected_one": "{{count}} ligne affectée",
+        "affected_many": "{{count}} lignes affectées",
+        "affected_other": "{{count}} lignes affectées",
+        "empty": "Aucun message pour le moment.",
+        "jump": "Afficher dans l'éditeur"
+      },
+      "export": {
+        "button": "Exporter ou copier les lignes",
+        "short": "Exporter",
+        "formats": {
+          "csv": "CSV",
+          "tsv": "TSV",
+          "json": "JSON",
+          "ndjson": "NDJSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown",
+          "html": "HTML",
+          "xlsx": "Excel (XLSX)"
+        },
+        "toFile": "Enregistrer en {{format}}…",
+        "copyAs": "Copier en {{format}}",
+        "wholeTable": "Table entière en {{format}}…",
+        "saved_one": "{{count}} ligne exportée en {{format}}",
+        "saved_many": "{{count}} lignes exportées en {{format}}",
+        "saved_other": "{{count}} lignes exportées en {{format}}",
+        "copied_one": "{{count}} ligne copiée en {{format}}",
+        "copied_many": "{{count}} lignes copiées en {{format}}",
+        "copied_other": "{{count}} lignes copiées en {{format}}",
+        "failed": "Échec de l'export : {{error}}",
+        "tableLabel": "Exporter {{table}}"
+      }
+    }
+  }
+}

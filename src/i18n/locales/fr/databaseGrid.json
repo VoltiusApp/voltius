@@ -1,0 +1,138 @@
+{
+  "database": {
+    "grid": {
+      "label": "Grille de données",
+      "empty": "Aucune ligne",
+      "loadingMore": "Chargement de lignes supplémentaires…",
+      "loading": "Chargement…",
+      "null": "NULL",
+      "default": "DEFAULT",
+      "newRow": "Nouvelle",
+      "rowStatus": {
+        "inserted": "Nouvelle ligne",
+        "deleted": "Marquée pour suppression",
+        "updated": "Modifiée"
+      },
+      "header": {
+        "sortHint": "Cliquez pour trier · Maj+clic pour ajouter au tri",
+        "sortAsc": "Tri croissant",
+        "sortDesc": "Tri décroissant",
+        "clearSort": "Effacer le tri",
+        "primaryKey": "Clé primaire (position {{position}})",
+        "foreignKey": "Référence {{target}}",
+        "menu": "Options de colonne",
+        "columns": "Afficher ou masquer les colonnes",
+        "hide": "Masquer la colonne",
+        "show": "Afficher la colonne",
+        "showAll": "Afficher toutes les colonnes",
+        "pin": "Épingler la colonne",
+        "unpin": "Détacher la colonne",
+        "autoFit": "Ajuster la largeur au contenu",
+        "selectColumn": "Sélectionner la colonne",
+        "copyName": "Copier le nom de la colonne",
+        "resize": "Faites glisser pour redimensionner · double-clic pour ajuster",
+        "selectAll": "Tout sélectionner"
+      },
+      "menu": {
+        "edit": "Modifier",
+        "editInEditor": "Modifier dans l'éditeur…",
+        "setNull": "Définir NULL",
+        "setDefault": "Définir DEFAULT",
+        "revert": "Annuler les modifications",
+        "copy": "Copier",
+        "copyAs": "Copier en tant que",
+        "paste": "Coller",
+        "formats": {
+          "tsv": "TSV",
+          "csv": "CSV",
+          "json": "JSON",
+          "sql": "SQL INSERT",
+          "markdown": "Markdown"
+        },
+        "filter": "Filtrer par cette valeur",
+        "filterOps": {
+          "eq": "Égal à {{value}}",
+          "ne": "Différent de {{value}}",
+          "gt": "Supérieur à {{value}}",
+          "lt": "Inférieur à {{value}}",
+          "isNull": "IS NULL",
+          "isNotNull": "IS NOT NULL"
+        },
+        "navigateForeignKey": "Aller à la ligne référencée",
+        "insertRow": "Insérer une ligne",
+        "duplicateRow": "Dupliquer la ligne",
+        "deleteRow": "Supprimer la ligne",
+        "restoreRow": "Restaurer la ligne",
+        "openDetail": "Détails de la ligne",
+        "undo": "Annuler",
+        "redo": "Rétablir"
+      },
+      "disabled": {
+        "readOnly": "La modification n'est pas disponible ici",
+        "readOnlyColumn": "Cette colonne est en lecture seule",
+        "deletedRow": "La ligne est marquée pour suppression",
+        "sqliteDefault": "SQLite ne peut pas rétablir la valeur par défaut d'une valeur existante",
+        "notNullable": "Cette colonne n'accepte pas NULL",
+        "noTable": "Disponible uniquement pour les données de table",
+        "binaryFilter": "Les valeurs binaires ne peuvent pas servir de filtre"
+      },
+      "editor": {
+        "apply": "Appliquer",
+        "cancel": "Annuler",
+        "hint": "Entrée applique · Échap annule",
+        "multilineHint": "Ctrl+Enter applique · Échap annule",
+        "pickDate": "Choisir une date",
+        "format": "Formater",
+        "valid": "JSON valide",
+        "true": "true",
+        "false": "false",
+        "choose": "Choisir une valeur",
+        "invalid": {
+          "integer": "Saisissez un nombre entier",
+          "number": "Saisissez un nombre",
+          "boolean": "Saisissez true ou false",
+          "json": "JSON invalide",
+          "uuid": "Saisissez un UUID",
+          "hex": "Saisissez des octets hexadécimaux",
+          "required": "Cette colonne n'accepte pas NULL"
+        },
+        "binary": {
+          "size_one": "{{count}} octet",
+          "size_many": "{{count}} octets",
+          "size_other": "{{count}} octets",
+          "preview": "Affichage des {{count}} premiers octets",
+          "empty": "Aucune donnée",
+          "load": "Charger un fichier…",
+          "save": "Enregistrer dans un fichier…",
+          "tooLarge": "Choisissez un fichier de 2 Mio maximum",
+          "readFailed": "Impossible de lire le fichier : {{message}}",
+          "saveFailed": "Impossible d'enregistrer le fichier : {{message}}"
+        }
+      },
+      "detail": {
+        "title": "Détails de la ligne",
+        "row": "Ligne {{number}}",
+        "newRow": "Nouvelle ligne {{number}}",
+        "previous": "Ligne précédente",
+        "next": "Ligne suivante",
+        "close": "Fermer les détails de la ligne",
+        "empty": "Sélectionnez une ligne pour voir ses valeurs"
+      },
+      "toast": {
+        "copied_one": "{{count}} cellule copiée",
+        "copied_many": "{{count}} cellules copiées",
+        "copied_other": "{{count}} cellules copiées",
+        "copyFailed": "Impossible de copier : {{message}}",
+        "pasteFailed": "Impossible de coller : {{message}}",
+        "pasteSkipped_one": "{{count}} cellule n'a pas été collée (lecture seule, supprimée ou hors de la grille)",
+        "pasteSkipped_many": "{{count}} cellules n'ont pas été collées (lecture seule, supprimées ou hors de la grille)",
+        "pasteSkipped_other": "{{count}} cellules n'ont pas été collées (lecture seule, supprimées ou hors de la grille)",
+        "pasteInvalid_one": "{{count}} valeur ne correspond pas au type de sa colonne et a été ignorée",
+        "pasteInvalid_many": "{{count}} valeurs ne correspondent pas au type de leur colonne et ont été ignorées",
+        "pasteInvalid_other": "{{count}} valeurs ne correspondent pas au type de leur colonne et ont été ignorées",
+        "invalidDiscarded": "La valeur ne correspond pas au type de la colonne et a été abandonnée",
+        "editFailed": "Impossible de modifier la valeur : {{message}}"
+      }
+    }
+  }
+}

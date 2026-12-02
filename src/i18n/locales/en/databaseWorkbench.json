@@ -1,0 +1,256 @@
+{
+  "database": {
+    "workbench": {
+      "page": "Database workbench",
+      "session": {
+        "stripLabel": "Database sessions",
+        "sessions": "Open connections",
+        "library": "Connections",
+        "open": "Open another connection",
+        "close": "Disconnect {{name}}",
+        "disconnect": "Disconnect",
+        "closeOthers": "Disconnect others",
+        "noOtherSessions": "No other open connections",
+        "disconnectFailed": "Could not close the connection cleanly: {{error}}",
+        "transactionBadge": "TX",
+        "status": {
+          "connected": "Connected",
+          "busy": "Running…",
+          "error": "Connection error"
+        }
+      },
+      "close": {
+        "tabsTitle_one": "Discard unsaved changes?",
+        "tabsTitle_other": "Discard unsaved changes in {{count}} tabs?",
+        "tabsMessage_one": "\"{{names}}\" has changes that are not saved or applied yet.",
+        "tabsMessage_other": "These tabs have changes that are not saved or applied yet: {{names}}.",
+        "discard": "Close without saving",
+        "sessionTitle": "Disconnect {{name}}?",
+        "transaction_one": "A transaction with {{count}} statement is still open. Disconnecting rolls it back.",
+        "transaction_other": "A transaction with {{count}} statements is still open. Disconnecting rolls it back.",
+        "unsavedTabs_one": "{{count}} tab has unsaved changes.",
+        "unsavedTabs_other": "{{count}} tabs have unsaved changes.",
+        "disconnect": "Disconnect"
+      },
+      "tabs": {
+        "label": "Open tabs",
+        "newQuery": "New query",
+        "newTable": "New table",
+        "close": "Close tab",
+        "closeOthers": "Close other tabs",
+        "closeRight": "Close tabs to the right",
+        "noOtherTabs": "No other tabs",
+        "noTabsRight": "No tabs to the right",
+        "duplicate": "Duplicate query",
+        "unsaved": "Unsaved changes",
+        "crashed": "This tab ran into an error.",
+        "reload": "Reload tab"
+      },
+      "tools": {
+        "server-monitor": "Server monitor",
+        "users": "Users & privileges",
+        "er-diagram": "ER diagram",
+        "schema-diff": "Schema diff",
+        "data-diff": "Data diff",
+        "import": "Import data",
+        "dump": "SQL dump",
+        "restore": "Restore SQL dump",
+        "copy-table": "Copy table",
+        "titleWith": "{{tool}} · {{detail}}"
+      },
+      "production": {
+        "title": "Production database",
+        "writable": "Changes affect live data.",
+        "readOnly": "Opened read-only."
+      },
+      "status": {
+        "label": "Connection status",
+        "location": "Database / selected schema",
+        "autoCommit": "Auto-commit",
+        "autoCommitOn": "Every statement commits on its own. Click to switch to manual transactions.",
+        "autoCommitOff": "Manual commit: the first change opens a transaction. Click to switch back to auto-commit.",
+        "begin": "Begin",
+        "transactionOpen_one": "Transaction · {{count}} statement",
+        "transactionOpen_other": "Transaction · {{count}} statements",
+        "rows_one": "{{formatted}} row",
+        "rows_other": "{{formatted}} rows",
+        "readOnly": "Read-only"
+      },
+      "confirmSql": {
+        "preview_one": "SQL to run ({{count}} statement)",
+        "preview_other": "SQL to run ({{count}} statements)",
+        "previewLabel": "SQL preview",
+        "empty": "Nothing to run.",
+        "typeToConfirm": "This is a production database. Type the name to confirm:",
+        "running": "Running…"
+      },
+      "explorer": {
+        "label": "Database explorer",
+        "treeLabel": "Objects in {{name}}",
+        "show": "Show explorer",
+        "hide": "Hide explorer",
+        "resize": "Resize explorer",
+        "resizeHint": "Drag to resize, double-click to reset",
+        "refreshAll": "Refresh everything",
+        "collapseAll": "Collapse all",
+        "sessionMenu": "Connection actions",
+        "filter": "Filter",
+        "clearFilter": "Clear filter",
+        "filterHint": "The filter searches objects that are already loaded.",
+        "searchAll": "Search everything ({{shortcut}})",
+        "pinned": "Pinned",
+        "recent": "Recent",
+        "empty": "Nothing here",
+        "loadFailed": "Could not load",
+        "readOnly": "This connection is read-only",
+        "rowEstimate": "≈ {{rows}} rows",
+        "groups": {
+          "indexes": "Indexes",
+          "foreign-keys": "Foreign keys"
+        },
+        "views": {
+          "data": "Open data",
+          "structure": "Structure",
+          "design": "Design",
+          "ddl": "DDL"
+        },
+        "copyName": "Copy qualified name",
+        "copyDdl": "Copy DDL",
+        "copyNamed": "Copy \"{{name}}\"",
+        "newQuery": "New query",
+        "newTable": "New table",
+        "openReferenced": "Open {{name}}",
+        "templates": {
+          "select": "SELECT",
+          "insert": "INSERT",
+          "update": "UPDATE",
+          "delete": "DELETE",
+          "count": "COUNT(*)"
+        },
+        "tools": {
+          "import": "Import data…",
+          "dump": "Dump to SQL…",
+          "copy-table": "Copy to other connection…",
+          "er-diagram": "ER diagram",
+          "schema-diff": "Compare schema…"
+        },
+        "actions": {
+          "rename": "Rename…",
+          "duplicate": "Duplicate…",
+          "truncate": "Truncate",
+          "drop": "Drop"
+        },
+        "pin": "Pin",
+        "unpin": "Unpin",
+        "dialog": {
+          "newName": "New name",
+          "preview": "Preview SQL",
+          "sameName": "Choose a different name.",
+          "withData": "Copy the rows as well",
+          "renameTitle": "Rename {{kind}} {{name}}",
+          "renameMessage": "Renames {{name}} to {{to}}. Queries and views that use the old name stop working.",
+          "renameDone": "Renamed {{name}} to {{to}}.",
+          "duplicateTitle": "Duplicate {{kind}} {{name}}",
+          "duplicateMessage": "Creates {{to}} as a copy of {{name}}.",
+          "duplicateDone": "Created {{to}}.",
+          "truncateTitle": "Truncate {{name}}?",
+          "truncateMessage": "Deletes every row of {{name}}. This cannot be undone outside a transaction.",
+          "truncateDone": "Truncated {{name}}.",
+          "dropTitle": "Drop {{kind}} {{name}}?",
+          "dropMessage": "Removes {{name}} and everything stored in it.",
+          "dropDone": "Dropped {{name}}."
+        },
+        "switcher": {
+          "title": "Switch database",
+          "header": "Open database",
+          "current": "current",
+          "profileMissing": "The saved connection for this session no longer exists.",
+          "passwordTitle": "Password for {{database}}",
+          "passwordMessage": "{{name}} has no saved password.",
+          "password": "Password",
+          "connect": "Connect"
+        }
+      },
+      "palette": {
+        "title": "Search the workbench",
+        "open": "Search tables, columns, tabs and actions",
+        "placeholder": "Search {{name}}: tables, columns, saved queries, actions…",
+        "searching": "Searching…",
+        "noResults": "No matches",
+        "searchFailed": "Catalog search failed: {{error}}",
+        "hintMove": "move",
+        "hintRun": "open",
+        "hintClose": "close",
+        "hintSearch": "Type two letters to search the database",
+        "groups": {
+          "tabs": "Open tabs",
+          "recent": "Recent objects",
+          "objects": "Database objects",
+          "saved": "Saved queries",
+          "actions": "Actions"
+        },
+        "actions": {
+          "newQuery": "New query",
+          "closeTab": "Close tab",
+          "toggleExplorer": "Show or hide the explorer",
+          "shortcuts": "Keyboard shortcuts",
+          "refresh": "Refresh catalog",
+          "server-monitor": "Server monitor",
+          "users": "Users & privileges",
+          "erDiagram": "ER diagram of the selected schema",
+          "schema-diff": "Schema diff",
+          "data-diff": "Data diff",
+          "restore": "Restore SQL dump",
+          "commit": "Commit transaction",
+          "rollback": "Roll back transaction",
+          "library": "Connection library",
+          "disconnect": "Disconnect"
+        }
+      },
+      "shortcuts": {
+        "title": "Keyboard shortcuts",
+        "groups": {
+          "workbench": "Workbench",
+          "explorer": "Explorer",
+          "editor": "Query editor",
+          "grid": "Data grid"
+        },
+        "items": {
+          "palette": "Search everything",
+          "new-query": "New query tab",
+          "close-tab": "Close tab",
+          "next-tab": "Next tab",
+          "prev-tab": "Previous tab",
+          "toggle-explorer": "Show or hide explorer",
+          "shortcuts": "This overview",
+          "filter": "Filter the tree",
+          "navigate": "Move, expand, collapse",
+          "open": "Open object",
+          "toggle": "Expand or collapse",
+          "menu": "Context menu",
+          "run": "Run statement",
+          "runScript": "Run script",
+          "cancel": "Cancel running query",
+          "explain": "Explain",
+          "format": "Format SQL",
+          "comment": "Toggle comment",
+          "save": "Save",
+          "history": "Query history",
+          "refresh": "Refresh data",
+          "apply": "Apply changes",
+          "addRow": "Add row",
+          "duplicateRow": "Duplicate row",
+          "deleteRow": "Delete row",
+          "edit": "Edit cell",
+          "rowDetail": "Row detail"
+        }
+      },
+      "commands": {
+        "open": "Database Workbench",
+        "search": "Database: Search Tables and Columns",
+        "newQuery": "Database: New Query",
+        "noSession": "No database connection is open"
+      }
+    }
+  }
+}
