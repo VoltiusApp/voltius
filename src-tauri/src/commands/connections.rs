@@ -478,7 +478,7 @@ mod tests {
                 engine: voltius_db::Engine::Postgres,
                 database: Some("app".into()),
                 tls_mode: voltius_db::TlsMode::Verify,
-                ca_key_id: None,
+                ca_pem: None,
                 read_only: true,
                 environment: Some("production".into()),
                 sqlite_path: None,

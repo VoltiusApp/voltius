@@ -16,42 +16,6 @@ interface Props {
   onGoToKeychain: () => void;
 }
 
-export function KeyOptions({ value, keys, none, onPick, onGoToKeychain }: {
-  value: string | null;
-  keys: SshKey[];
-  none: { icon: string; label: string };
-  onPick: (id: string | null) => void;
-  onGoToKeychain: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <PickerOption icon={none.icon} label={none.label} active={value === null} onClick={() => onPick(null)} />
-      {keys.length > 0 && <PickerDivider />}
-      {keys.map((key) => (
-        <PickerOption
-          key={key.id}
-          icon="lucide:key"
-          label={key.name ?? t("connections.keySelector.unnamedKey")}
-          labelTone="primary"
-          badge={key.key_type ? (
-            <span className="text-[10px] shrink-0 text-(--t-text-dim)">{key.key_type}</span>
-          ) : undefined}
-          active={value === key.id}
-          onClick={() => onPick(key.id)}
-        />
-      ))}
-      <PickerDivider edge />
-      <PickerFooterAction
-        icon="lucide:key-round"
-        label={t("connections.common.manageInKeychain")}
-        trailingIcon="lucide:arrow-right"
-        onClick={onGoToKeychain}
-      />
-    </>
-  );
-}
-
 export default function KeySelector({ value, keys, onChange, onGoToKeychain }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -75,12 +39,34 @@ export default function KeySelector({ value, keys, onChange, onGoToKeychain }: P
       />
 
       <PickerSurface open={open} onClose={() => setOpen(false)} anchorRef={buttonRef} title={t("connections.common.sshKey")}>
-        <KeyOptions
-          value={value}
-          keys={keys}
-          none={{ icon: "lucide:file-key", label: t("connections.keySelector.inlinePrivateKey") }}
-          onPick={(id) => { onChange(id); setOpen(false); }}
-          onGoToKeychain={() => { setOpen(false); onGoToKeychain(); }}
+        <PickerOption
+          icon="lucide:file-key"
+          label={t("connections.keySelector.inlinePrivateKey")}
+          active={value === null}
+          onClick={() => { onChange(null); setOpen(false); }}
+        />
+
+        {keys.length > 0 && <PickerDivider />}
+        {keys.map((key) => (
+          <PickerOption
+            key={key.id}
+            icon="lucide:key"
+            label={key.name ?? t("connections.keySelector.unnamedKey")}
+            labelTone="primary"
+            badge={key.key_type ? (
+              <span className="text-[10px] shrink-0 text-(--t-text-dim)">{key.key_type}</span>
+            ) : undefined}
+            active={value === key.id}
+            onClick={() => { onChange(key.id); setOpen(false); }}
+          />
+        ))}
+
+        <PickerDivider edge />
+        <PickerFooterAction
+          icon="lucide:key-round"
+          label={t("connections.common.manageInKeychain")}
+          trailingIcon="lucide:arrow-right"
+          onClick={() => { setOpen(false); onGoToKeychain(); }}
         />
       </PickerSurface>
     </div>

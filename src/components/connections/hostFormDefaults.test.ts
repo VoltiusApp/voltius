@@ -39,14 +39,14 @@ describe("default ports", () => {
 describe("databaseSettingsForSave", () => {
   it("keeps only the server fields for a server engine", () => {
     expect(databaseSettingsForSave({
-      engine: "postgres", database: " orders ", tls_mode: "verify", ca_key_id: "k1", read_only: true,
+      engine: "postgres", database: " orders ", tls_mode: "verify", ca_pem: "  -----BEGIN CERTIFICATE-----\n ", read_only: true,
       environment: "production", sqlite_path: "/tmp/x.db",
-    })).toEqual({ engine: "postgres", database: "orders", tls_mode: "verify", ca_key_id: "k1", read_only: true, environment: "production" });
+    })).toEqual({ engine: "postgres", database: "orders", tls_mode: "verify", ca_pem: "-----BEGIN CERTIFICATE-----", read_only: true, environment: "production" });
   });
 
   it("keeps only the file for SQLite and drops blanks", () => {
     expect(databaseSettingsForSave({
-      engine: "sqlite", database: "orders", tls_mode: "verify", ca_key_id: "k1", read_only: false, sqlite_path: " ~/cache.db ",
+      engine: "sqlite", database: "orders", tls_mode: "verify", ca_pem: "-----BEGIN CERTIFICATE-----", read_only: false, sqlite_path: " ~/cache.db ",
     })).toEqual({ engine: "sqlite", sqlite_path: "~/cache.db", read_only: undefined, environment: undefined });
     expect(databaseSettingsForSave({ engine: "mysql", database: "  " }).database).toBeUndefined();
   });

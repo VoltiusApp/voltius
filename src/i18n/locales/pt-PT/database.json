@@ -16,9 +16,11 @@
         "disable": "Desligado"
       },
       "caCertificate": "Certificado CA",
-      "caFromKeychain": "Do porta-chaves…",
-      "caSystemTrust": "Repositório de confiança do sistema",
-      "caHint": "Escolha a chave do porta-chaves cuja parte pública contém o certificado CA do servidor (PEM). Sem ela, é usado o repositório de confiança do sistema.",
+      "caHint": "Cole o certificado CA do servidor (PEM) ou importe-o de um ficheiro. Deixe vazio para usar o repositório de confiança do sistema.",
+      "caNone": "Nenhum",
+      "caSet": "Definido",
+      "caImport": "Importar de ficheiro…",
+      "caInvalid": "Não é um certificado PEM: tem de começar por -----BEGIN CERTIFICATE-----.",
       "caNeedsVerify": "Só é usado quando o certificado é verificado.",
       "sectionSafety": "Segurança",
       "environmentLabel": "Ambiente",
@@ -50,7 +52,8 @@
         "tables": "Tabelas",
         "views": "Vistas",
         "nullable": "nulo",
-        "retry": "Tentar de novo"
+        "retry": "Tentar de novo",
+        "refresh": "Atualizar esquema"
       },
       "toolbar": {
         "run": "Executar",

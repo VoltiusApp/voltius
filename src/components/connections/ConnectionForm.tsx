@@ -215,7 +215,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       prevVaultIdRef.current = vaultId;
       setIdentityId(null);
       setKeyId(null);
-      setDb((d) => (d.ca_key_id ? { ...d, ca_key_id: undefined } : d));
       setJumpHosts((hops) => hops.filter((hop) => {
         const target = findAnyConnection(hop.connection_id);
         return !target || (target.vault_id ?? "personal") === hostCommands.vaultId;
@@ -595,14 +594,12 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       icon="lucide:waypoints"
       label={t("connections.common.hostsChaining")}
       count={jumpHosts.length}
-      value={bastionName ?? undefined}
+      value={isDb ? (bastionName ?? undefined) : undefined}
       onClick={() => setShowChaining(true)}
       locked={locks("jump_hosts")}
       disabledReason={hasProxyCommand && jumpHosts.length === 0 ? t("connections.form.proxy.jumpHostsNotWithCommand") : undefined}
     />
   );
-
-  const caKey = relevantKeys.find((k) => k.id === db.ca_key_id);
 
   const proxyFields = (
   <ProxyFields
@@ -819,7 +816,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           {isDb && !isSqlite && (
             <DatabaseTlsSection
               settings={db}
-              caName={db.ca_key_id ? (caKey?.name ?? t("connections.keySelector.unnamedKey")) : undefined}
               onChange={patchDb}
               onOpenCa={() => setShowCa(true)}
             />
@@ -1031,10 +1027,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
       <SlideOver open={showCa}>
         <DatabaseCaPanel
-          value={db.ca_key_id ?? null}
-          keys={relevantKeys}
-          onChange={(id) => patchDb({ ca_key_id: id ?? undefined })}
-          onGoToKeychain={() => setActiveNav("keychain")}
+          value={db.ca_pem}
+          onChange={(ca_pem) => patchDb({ ca_pem })}
           onBack={() => setShowCa(false)}
         />
       </SlideOver>

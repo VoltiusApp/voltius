@@ -30,5 +30,5 @@ export const NEW_DATABASE: DatabaseSettings = { engine: "postgres", tls_mode: "v
 export function databaseSettingsForSave(s: DatabaseSettings): DatabaseSettings {
   const shared = { engine: s.engine, read_only: s.read_only || undefined, environment: s.environment };
   if (s.engine === "sqlite") return { ...shared, sqlite_path: s.sqlite_path?.trim() || undefined };
-  return { ...shared, database: s.database?.trim() || undefined, tls_mode: s.tls_mode, ca_key_id: s.ca_key_id };
+  return { ...shared, database: s.database?.trim() || undefined, tls_mode: s.tls_mode, ca_pem: s.ca_pem?.trim() || undefined };
 }

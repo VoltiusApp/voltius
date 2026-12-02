@@ -684,7 +684,9 @@ function openWebSession(set: SessionSetter, connection: Connection): string | nu
   return id;
 }
 
+// Reconnect keeps the workspace state; a removed session drops it with the backend session.
 const closeDatabase = (sessionId: string) => import("@/services/database").then(({ dbClose }) => dbClose(sessionId)).catch(() => {});
+const releaseDatabase = (sessionId: string) => import("@/stores/databaseStore").then(({ useDatabaseStore }) => useDatabaseStore.getState().close(sessionId)).catch(() => {});
 
 async function dialDatabase(set: SessionSetter, sessionId: string, connection: Connection): Promise<void> {
   markSessionConnecting(set, sessionId);
@@ -697,7 +699,7 @@ async function dialDatabase(set: SessionSetter, sessionId: string, connection: C
   }
   // Closed while it opened: the close found nothing to release.
   if (!useSessionStore.getState().sessions.some((s) => s.id === sessionId)) {
-    void closeDatabase(sessionId);
+    void releaseDatabase(sessionId);
     return;
   }
   patchSession(set, sessionId, { status: "connected", everConnected: true });
@@ -1355,7 +1357,7 @@ useSessionStore.subscribe((state, prev) => {
   for (const s of prev.sessions) {
     if (state.sessions.some((x) => x.id === s.id)) continue;
     if (s.type === "web") void closeWebPane(s.id).catch(() => {});
-    if (s.type === "database") void closeDatabase(s.id);
+    if (s.type === "database") void releaseDatabase(s.id);
   }
 });
 

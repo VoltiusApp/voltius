@@ -160,7 +160,7 @@ export interface DatabaseSettings {
   engine: DatabaseEngine;
   database?: string;
   tls_mode?: DatabaseTlsMode;
-  ca_key_id?: string;
+  ca_pem?: string;
   read_only?: boolean;
   environment?: DatabaseEnvironment;
   sqlite_path?: string;

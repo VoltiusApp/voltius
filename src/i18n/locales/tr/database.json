@@ -16,9 +16,11 @@
         "disable": "Kapalı"
       },
       "caCertificate": "CA sertifikası",
-      "caFromKeychain": "Anahtarlıktan…",
-      "caSystemTrust": "Sistem güven deposu",
-      "caHint": "Genel kısmı sunucunun CA sertifikasını (PEM) içeren anahtarlık anahtarını seçin. Seçilmezse sistem güven deposu kullanılır.",
+      "caHint": "Sunucunun CA sertifikasını (PEM) yapıştırın veya bir dosyadan içe aktarın. Boş bırakılırsa sistem güven deposu kullanılır.",
+      "caNone": "Yok",
+      "caSet": "Ayarlandı",
+      "caImport": "Dosyadan içe aktar…",
+      "caInvalid": "PEM sertifikası değil: -----BEGIN CERTIFICATE----- ile başlamalıdır.",
       "caNeedsVerify": "Yalnızca sertifika doğrulanırken kullanılır.",
       "sectionSafety": "Güvenlik",
       "environmentLabel": "Ortam",
@@ -50,7 +52,8 @@
         "tables": "Tablolar",
         "views": "Görünümler",
         "nullable": "null",
-        "retry": "Yeniden dene"
+        "retry": "Yeniden dene",
+        "refresh": "Şemayı yenile"
       },
       "toolbar": {
         "run": "Çalıştır",

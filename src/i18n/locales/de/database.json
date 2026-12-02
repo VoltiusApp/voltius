@@ -16,9 +16,11 @@
         "disable": "Aus"
       },
       "caCertificate": "CA-Zertifikat",
-      "caFromKeychain": "Aus dem Schlüsselbund…",
-      "caSystemTrust": "System-Zertifikatsspeicher",
-      "caHint": "Wähle den Schlüsselbund-Schlüssel, dessen öffentlicher Teil das CA-Zertifikat des Servers (PEM) enthält. Ohne Auswahl gilt der System-Zertifikatsspeicher.",
+      "caHint": "Füge das CA-Zertifikat des Servers (PEM) ein oder importiere es aus einer Datei. Leer gilt der System-Zertifikatsspeicher.",
+      "caNone": "Keins",
+      "caSet": "Gesetzt",
+      "caImport": "Aus Datei importieren…",
+      "caInvalid": "Kein PEM-Zertifikat: Es muss mit -----BEGIN CERTIFICATE----- beginnen.",
       "caNeedsVerify": "Wird nur verwendet, wenn das Zertifikat geprüft wird.",
       "sectionSafety": "Sicherheit",
       "environmentLabel": "Umgebung",
@@ -50,7 +52,8 @@
         "tables": "Tabellen",
         "views": "Ansichten",
         "nullable": "null",
-        "retry": "Erneut versuchen"
+        "retry": "Erneut versuchen",
+        "refresh": "Schema aktualisieren"
       },
       "toolbar": {
         "run": "Ausführen",

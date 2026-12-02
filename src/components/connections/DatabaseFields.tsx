@@ -1,6 +1,7 @@
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
-import type { DatabaseEngine, DatabaseEnvironment, DatabaseSettings, DatabaseTlsMode, SshKey } from "@/types";
+import type { DatabaseEngine, DatabaseEnvironment, DatabaseSettings, DatabaseTlsMode } from "@/types";
 import { DATABASE_ENGINES, DATABASE_ENGINE_LABELS } from "@/utils/connectionType";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { FormSection, formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
@@ -9,10 +10,10 @@ import { ChoiceChip } from "@/components/vault-share/ChoiceChip";
 import { SlideOverHeader } from "@/components/shared/slideOver";
 import { LockedField } from "@/components/sshConfig/ManagedHost";
 import { FieldError, type useRequiredField } from "@/components/shared/fieldValidation";
-import { openSystemDialog } from "@/services/systemDialog";
+import { openSystemDialog, pickWithFileInput } from "@/services/systemDialog";
+import { certificateCommonName, isPemCertificate } from "@/lib/database/certificate";
 import { useIsMobile } from "@/utils/platform";
 import { notifyError } from "@/utils/notifyError";
-import { KeyOptions } from "./KeySelector";
 import { DrillInRow, FormHint, SettingRow } from "./formShared";
 
 type Patch = (patch: Partial<DatabaseSettings>) => void;
@@ -84,14 +85,14 @@ export function DatabaseNameField({ value, onChange }: { value: string; onChange
   );
 }
 
-export function DatabaseTlsSection({ settings, caName, onChange, onOpenCa }: {
+export function DatabaseTlsSection({ settings, onChange, onOpenCa }: {
   settings: DatabaseSettings;
-  caName?: string;
   onChange: Patch;
   onOpenCa: () => void;
 }) {
   const { t } = useTranslation();
   const mode = settings.tls_mode ?? "verify";
+  const ca = settings.ca_pem;
   return (
     <FormSection label={t("database.form.sectionTls")}>
       <LockedField label={t("database.form.tlsMode")} locked={false}>
@@ -106,7 +107,7 @@ export function DatabaseTlsSection({ settings, caName, onChange, onOpenCa }: {
         icon="lucide:file-badge"
         label={t("database.form.caCertificate")}
         count={0}
-        value={caName ?? t("database.form.caFromKeychain")}
+        value={ca ? (certificateCommonName(ca) ?? t("database.form.caSet")) : t("database.form.caNone")}
         onClick={onOpenCa}
         disabledReason={mode === "verify" ? undefined : t("database.form.caNeedsVerify")}
       />
@@ -137,25 +138,51 @@ export function DatabaseSafetySection({ settings, onChange }: { settings: Databa
   );
 }
 
-export function DatabaseCaPanel({ value, keys, onChange, onGoToKeychain, onBack }: {
-  value: string | null;
-  keys: SshKey[];
-  onChange: (id: string | null) => void;
-  onGoToKeychain: () => void;
+export function DatabaseCaPanel({ value, onChange, onBack }: {
+  value: string | undefined;
+  onChange: (pem: string | undefined) => void;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
+  const [draft, setDraft] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const edit = (text: string) => {
+    const valid = !text.trim() || isPemCertificate(text);
+    setDraft(valid ? null : text);
+    if (valid) onChange(text || undefined);
+  };
   return (
     <div className="flex flex-col h-full overflow-hidden bg-(--t-bg-card)">
       <SlideOverHeader icon="lucide:file-badge" title={t("database.form.caCertificate")} onBack={onBack} />
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2">
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         <FormHint>{t("database.form.caHint")}</FormHint>
-        <KeyOptions
-          value={value}
-          keys={keys}
-          none={{ icon: "lucide:shield-check", label: t("database.form.caSystemTrust") }}
-          onPick={(id) => { onChange(id); onBack(); }}
-          onGoToKeychain={onGoToKeychain}
+        <div>
+          <textarea
+            className={`${formInputClass} font-mono text-xs h-48 resize-none`}
+            style={formInputStyle}
+            value={draft ?? value ?? ""}
+            onChange={(e) => edit(e.target.value)}
+            placeholder={"-----BEGIN CERTIFICATE-----\n..."}
+            aria-label={t("database.form.caCertificate")}
+            aria-invalid={draft !== null || undefined}
+            {...formIdentifierProps}
+          />
+          <FieldError show={draft !== null}>{t("database.form.caInvalid")}</FieldError>
+        </div>
+        <button type="button" onClick={() => fileRef.current && pickWithFileInput(fileRef.current)} className="btn btn-secondary px-3 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
+          <Icon icon="lucide:file-up" width={14} />
+          {t("database.form.caImport")}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          className="hidden"
+          accept=".pem,.crt,.cer"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void file.text().then(edit, notifyError);
+          }}
         />
       </div>
     </div>

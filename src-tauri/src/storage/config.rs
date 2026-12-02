@@ -55,7 +55,7 @@ pub struct DatabaseSettings {
     #[serde(default)]
     pub tls_mode: voltius_db::TlsMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ca_key_id: Option<String>,
+    pub ca_pem: Option<String>,
     #[serde(default)]
     pub read_only: bool,
     /// development, staging or production.

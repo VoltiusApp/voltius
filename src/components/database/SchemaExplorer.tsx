@@ -7,6 +7,7 @@ import { describeError } from "@/services/backendErrors";
 import { useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
+import { PanelHeaderIconButton } from "@/components/shared/Panel";
 import { ReadOnlyBadge } from "@/components/shared/ReadOnlyBadge";
 import { PANE_FRAME } from "@/components/shared/paneFrame";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
@@ -104,6 +105,14 @@ export function SchemaExplorer({ sessionId, connection, style }: { sessionId: st
           <div className="flex flex-col min-w-0">
             <span className="text-sm font-bold truncate text-(--t-text-bright)">{connectionDisplayName(connection)}</span>
             <span className="text-xs truncate text-(--t-text-dim)">{databaseSubtitle(connection)}</span>
+          </div>
+          <div className="ml-auto shrink-0">
+            <PanelHeaderIconButton
+              icon="lucide:refresh-cw"
+              title={t("database.workspace.explorer.refresh")}
+              spin={!!session?.schemaLoading}
+              onClick={() => void loadSchema(sessionId, true)}
+            />
           </div>
         </div>
         {(settings?.environment || settings?.read_only) && (

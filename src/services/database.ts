@@ -1,5 +1,4 @@
 import { Channel, invoke } from "@/lib/invoke";
-import { getSecret } from "@/services/vault";
 import { prepareSshDial } from "@/services/sftpTarget";
 import type { ResolvedJumpHost } from "@/services/credentials";
 import type { ProxySpec } from "@/services/proxy";
@@ -77,10 +76,6 @@ export function dbClose(sessionId: string): Promise<void> {
   return invoke("db_close", { sessionId });
 }
 
-async function caPemOf(settings: DatabaseSettings): Promise<string | undefined> {
-  return settings.ca_key_id ? (await getSecret(`key:${settings.ca_key_id}:public`)) ?? undefined : undefined;
-}
-
 async function dialPlan(conn: Connection, settings: DatabaseSettings, password?: string): Promise<{ username: string; password?: string; route: DbRoute }> {
   if (settings.engine === "sqlite") return { username: "", route: {} };
   const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn);
@@ -94,7 +89,7 @@ export async function openDatabase(
 ): Promise<string> {
   const settings = conn.database;
   if (!settings) throw new Error("This host has no database settings");
-  const [plan, caPem] = await Promise.all([dialPlan(conn, settings, password), caPemOf(settings)]);
+  const plan = await dialPlan(conn, settings, password);
   await dbOpen(sessionId, {
     engine: settings.engine,
     host: conn.host,
@@ -103,7 +98,7 @@ export async function openDatabase(
     username: plan.username,
     password: plan.password,
     tlsMode: settings.tls_mode,
-    caPem,
+    caPem: settings.ca_pem,
     readOnly: settings.read_only,
     sqlitePath: settings.sqlite_path,
   }, plan.route);

@@ -63,11 +63,13 @@ export function PanelHeaderIconButton({
   title,
   onClick,
   disabled,
+  spin,
 }: {
   icon: string;
   title: string;
   onClick: () => void;
   disabled?: boolean;
+  spin?: boolean;
 }) {
   const { createRipple, rippleEls } = useRipple();
   return (
@@ -88,7 +90,7 @@ export function PanelHeaderIconButton({
       }}
     >
       {rippleEls}
-      <Icon icon={icon} width={15} />
+      <Icon icon={icon} width={15} className={spin ? "animate-spin" : undefined} />
     </button>
   );
 }

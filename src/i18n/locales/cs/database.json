@@ -16,9 +16,11 @@
         "disable": "Vypnuto"
       },
       "caCertificate": "Certifikát CA",
-      "caFromKeychain": "Z klíčenky…",
-      "caSystemTrust": "Systémové úložiště důvěry",
-      "caHint": "Vyberte klíč z klíčenky, jehož veřejná část obsahuje certifikát CA serveru (PEM). Bez něj se použije systémové úložiště důvěry.",
+      "caHint": "Vložte certifikát CA serveru (PEM) nebo jej importujte ze souboru. Když zůstane prázdný, použije se systémové úložiště důvěry.",
+      "caNone": "Žádný",
+      "caSet": "Nastaven",
+      "caImport": "Importovat ze souboru…",
+      "caInvalid": "Nejde o certifikát PEM: musí začínat řetězcem -----BEGIN CERTIFICATE-----.",
       "caNeedsVerify": "Použije se jen při ověřování certifikátu.",
       "sectionSafety": "Bezpečnost",
       "environmentLabel": "Prostředí",
@@ -50,7 +52,8 @@
         "tables": "Tabulky",
         "views": "Pohledy",
         "nullable": "null",
-        "retry": "Zkusit znovu"
+        "retry": "Zkusit znovu",
+        "refresh": "Obnovit schéma"
       },
       "toolbar": {
         "run": "Spustit",
