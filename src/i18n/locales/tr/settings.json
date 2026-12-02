@@ -1796,7 +1796,7 @@
           },
           "databaseQuery": {
             "label": "Veritabanlarınızı sorgulama",
-            "description": "Açık veritabanı sekmelerinde salt okunur SQL çalıştırma ve döndürülen satırları okuma. Verileri değiştirecek ifadeler reddedilir."
+            "description": "Açık veritabanı sekmelerinde salt okunur SQL çalıştırma, döndürülen satırları okuma veya dışa aktarma, çalıştırmanız için bir sekmenin düzenleyicisine SQL yerleştirme ve çalışan bir sorguyu iptal etme. Verileri değiştirecek ifadeler reddedilir."
           },
           "storage": {
             "label": "Eklenti verilerini sakla",

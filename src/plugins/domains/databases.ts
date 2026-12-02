@@ -1,26 +1,40 @@
 import type { Connection, DatabaseSettings, TerminalSession } from "@/types";
-import type { DbColumn, DbEvent, DbExecSummary, DbSchemaTree, dbExecute, dbSplit } from "@/services/database";
-import { jsonValue } from "@/lib/database/export";
+import type { DbColumn, DbEvent, DbExecSummary, DbSchemaTree, DbValue, dbExecute, dbSplit } from "@/services/database";
+import { formatResults, hasBytePreviews, insertTarget, jsonValue, type ResultExportFormat } from "@/lib/database/export";
+import { tableSelectSql, type TableRef } from "@/lib/database/sql";
+import type { DraftMode } from "@/lib/database/draft";
 
 export const DATABASE_QUERY_MAX_ROWS = 1000;
 export const DATABASE_QUERY_DEFAULT_ROWS = 100;
+export const DATABASE_EXPORT_MAX_ROWS = 10_000;
+export const DATABASE_CONNECT_WAIT_MS = 120_000;
+
+/** Qualifies every table outside the engine's default schema, whatever the database holds. */
+const QUALIFY_NON_DEFAULT = Number.POSITIVE_INFINITY;
 
 export interface DatabasePorts {
   sessions(): TerminalSession[];
+  subscribe(listener: () => void): () => void;
   connection(id: string): Connection | undefined;
   schema(sessionId: string): Promise<DbSchemaTree>;
   split: typeof dbSplit;
   execute: typeof dbExecute;
+  cancel(sessionId: string): Promise<boolean>;
+  draft(sessionId: string, engine: DatabaseSettings["engine"], sql: string, mode: DraftMode): Promise<void>;
+  focus(sessionId: string): void;
 }
 
-export interface PluginDatabaseSession {
-  sessionId: string;
-  connectionId: string | undefined;
-  hostName: string;
+export interface PluginDatabaseSummary {
   engine: DatabaseSettings["engine"];
   database: string | null;
   environment: DatabaseSettings["environment"] | null;
   readOnly: boolean;
+}
+
+export interface PluginDatabaseSession extends PluginDatabaseSummary {
+  sessionId: string;
+  connectionId: string | undefined;
+  hostName: string;
   status: TerminalSession["status"];
 }
 
@@ -31,30 +45,69 @@ export interface PluginDatabaseQueryResult {
   elapsedMs: number | null;
 }
 
+export type PluginDatabaseExportSource =
+  | { table: { schema: string; name: string; limit?: number } }
+  | { sql: string };
+
+export interface PluginDatabaseExport {
+  format: ResultExportFormat;
+  rows: number;
+  truncated: boolean;
+  /** Binary values arrive as a preview of their first bytes, not whole. */
+  binaryPreviews: boolean;
+  content: string;
+}
+
+export const databaseSummary = (settings: DatabaseSettings): PluginDatabaseSummary => ({
+  engine: settings.engine,
+  database: (settings.engine === "sqlite" ? settings.sqlite_path : settings.database) ?? null,
+  environment: settings.environment ?? null,
+  readOnly: !!settings.read_only,
+});
+
+const clampRows = (rows: number, max: number) => Math.min(Math.max(1, Math.floor(rows)), max);
+
 export function createDatabasesAPI(ports: DatabasePorts) {
-  const describe = (s: TerminalSession) => {
+  const describe = (s: TerminalSession): PluginDatabaseSession | null => {
     const conn = s.connectionId ? ports.connection(s.connectionId) : undefined;
     const settings = conn?.database;
     if (s.type !== "database" || !settings) return null;
-    const view: PluginDatabaseSession = {
-      sessionId: s.id,
-      connectionId: s.connectionId,
-      hostName: s.connectionName,
-      engine: settings.engine,
-      database: (settings.engine === "sqlite" ? settings.sqlite_path : settings.database) ?? null,
-      environment: settings.environment ?? null,
-      readOnly: !!settings.read_only,
-      status: s.status,
-    };
+    return { sessionId: s.id, connectionId: s.connectionId, hostName: s.connectionName, ...databaseSummary(settings), status: s.status };
+  };
+
+  const find = (sessionId: string) => ports.sessions().find((s) => s.id === sessionId);
+
+  const open = (sessionId: string): PluginDatabaseSession => {
+    const session = find(sessionId);
+    const view = session && describe(session);
+    if (!view) throw new Error("no open database tab with this sessionId; call database_list_sessions");
     return view;
   };
 
   const connected = (sessionId: string): PluginDatabaseSession => {
-    const session = ports.sessions().find((s) => s.id === sessionId);
-    const view = session && describe(session);
-    if (!view) throw new Error("no open database tab with this sessionId; call database_list_sessions");
+    const view = open(sessionId);
     if (view.status !== "connected") throw new Error(`the database tab is ${view.status}, not connected`);
     return view;
+  };
+
+  /** One statement, always on the read-only path whatever the connection allows. */
+  const readOnly = async (sessionId: string, sql: string, limit: number) => {
+    const { engine } = connected(sessionId);
+    const statements = await ports.split(engine, sql);
+    if (statements.length !== 1) {
+      throw new Error(statements.length ? "send one SQL statement per call" : "no SQL statement given");
+    }
+    let columns: DbColumn[] = [];
+    const rows: DbValue[][] = [];
+    let summary: DbExecSummary | null = null;
+    const onEvent = (event: DbEvent) => {
+      if (event.kind === "begin_result") columns = event.columns;
+      else if (event.kind === "rows") rows.push(...event.rows);
+      else summary = event.summary;
+    };
+    await ports.execute(sessionId, sql, limit, onEvent, true);
+    const done = summary as DbExecSummary | null;
+    return { engine, columns, rows, truncated: done?.truncated ?? false, elapsedMs: done?.elapsed_ms ?? null };
   };
 
   return {
@@ -67,25 +120,63 @@ export function createDatabasesAPI(ports: DatabasePorts) {
       return ports.schema(sessionId);
     },
 
-    /** One statement, always on the read-only path whatever the connection allows. */
     async query(sessionId: string, sql: string, rowLimit = DATABASE_QUERY_DEFAULT_ROWS): Promise<PluginDatabaseQueryResult> {
+      const { columns, rows, truncated, elapsedMs } = await readOnly(sessionId, sql, clampRows(rowLimit, DATABASE_QUERY_MAX_ROWS));
+      return { columns, rows: rows.map((r) => r.map(jsonValue)), truncated, elapsedMs };
+    },
+
+    async export(sessionId: string, source: PluginDatabaseExportSource, format: ResultExportFormat): Promise<PluginDatabaseExport> {
       const { engine } = connected(sessionId);
-      const statements = await ports.split(engine, sql);
-      if (statements.length !== 1) {
-        throw new Error(statements.length ? "send one SQL statement per call" : "no SQL statement given");
+      let ref: TableRef | null = null;
+      let limit = DATABASE_EXPORT_MAX_ROWS;
+      let sql: string;
+      if ("table" in source) {
+        ref = { schema: source.table.schema, table: source.table.name };
+        limit = clampRows(source.table.limit ?? limit, DATABASE_EXPORT_MAX_ROWS);
+        sql = tableSelectSql(engine, ref, QUALIFY_NON_DEFAULT, limit + 1);
+      } else {
+        sql = source.sql;
       }
-      const limit = Math.min(Math.max(1, Math.floor(rowLimit)), DATABASE_QUERY_MAX_ROWS);
-      let columns: DbColumn[] = [];
-      const rows: unknown[][] = [];
-      let summary: DbExecSummary | null = null;
-      const onEvent = (event: DbEvent) => {
-        if (event.kind === "begin_result") columns = event.columns;
-        else if (event.kind === "rows") rows.push(...event.rows.map((r) => r.map(jsonValue)));
-        else summary = event.summary;
-      };
-      await ports.execute(sessionId, sql, limit, onEvent, true);
-      const done = summary as DbExecSummary | null;
-      return { columns, rows, truncated: done?.truncated ?? false, elapsedMs: done?.elapsed_ms ?? null };
+      const { columns, rows, truncated } = await readOnly(sessionId, sql, limit);
+      if (columns.length === 0) throw new Error("the statement returned no result set to export");
+      const table = insertTarget(engine, ref, QUALIFY_NON_DEFAULT);
+      const content = formatResults(format, { engine, table, columns, rows });
+      return { format, rows: rows.length, truncated, binaryPreviews: hasBytePreviews(rows), content };
+    },
+
+    /** Resolves once the tab leaves "connecting" (or after `timeoutMs`, still connecting); rejects on a failed connect. */
+    async whenConnected(sessionId: string, timeoutMs = DATABASE_CONNECT_WAIT_MS): Promise<PluginDatabaseSession> {
+      const pending = () => find(sessionId)?.status === "connecting";
+      if (pending()) {
+        await new Promise<void>((settle) => {
+          const finish = () => {
+            clearTimeout(timer);
+            unsubscribe();
+            settle();
+          };
+          const timer = setTimeout(finish, timeoutMs);
+          const unsubscribe = ports.subscribe(() => {
+            if (!pending()) finish();
+          });
+        });
+      }
+      const session = find(sessionId);
+      if (session?.status === "error" || session?.status === "disconnected") {
+        throw new Error(session.errorMessage ?? `the database tab is ${session.status}`);
+      }
+      return open(sessionId);
+    },
+
+    async cancel(sessionId: string): Promise<boolean> {
+      open(sessionId);
+      return ports.cancel(sessionId);
+    },
+
+    /** Puts SQL in the tab's editor without running it, and brings the tab to the front. */
+    async draft(sessionId: string, sql: string, mode: DraftMode = "replace"): Promise<void> {
+      const { engine } = open(sessionId);
+      ports.focus(sessionId);
+      await ports.draft(sessionId, engine, sql, mode);
     },
   };
 }

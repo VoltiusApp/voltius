@@ -1,4 +1,4 @@
-import { useMemo, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type MutableRefObject, type ReactNode } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { Prec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -6,6 +6,7 @@ import { MariaSQL, MSSQL, MySQL, PostgreSQL, SQLite, sql, type SQLDialect } from
 import { useCmTheme } from "@/components/filetransfer/editor/useCmTheme";
 import { useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { defaultSchemaOf, sqlNamespace } from "@/lib/database/sql";
+import { registerSqlEditor } from "@/lib/database/sqlEditors";
 import { primaryOnly } from "@/utils/primaryModifier";
 import type { DatabaseEngine } from "@/types";
 
@@ -39,6 +40,8 @@ export function SqlEditor({ sessionId, viewRef, fontSize, wrap = false, classNam
   const themeExt = useCmTheme();
   const engine = session?.engine ?? "postgres";
   const schema = session?.schema ?? null;
+  const [view, setView] = useState<EditorView | null>(null);
+  useEffect(() => (view ? registerSqlEditor(sessionId, view) : undefined), [sessionId, view]);
 
   const language = useMemo(
     () => sql({ dialect: DIALECTS[engine], schema: sqlNamespace(schema), defaultSchema: defaultSchemaOf(engine, schema), upperCaseKeywords: true }),
@@ -72,7 +75,7 @@ export function SqlEditor({ sessionId, viewRef, fontSize, wrap = false, classNam
         value={session?.text ?? ""}
         extensions={extensions}
         onChange={(text) => setText(sessionId, text)}
-        onCreateEditor={(view) => { if (viewRef) viewRef.current = view; }}
+        onCreateEditor={(created) => { if (viewRef) viewRef.current = created; setView(created); }}
         height="100%"
         theme="none"
       />

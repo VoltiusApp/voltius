@@ -1,7 +1,7 @@
 import type { DbColumn, DbTableExportFormat, DbValue } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
 import { toTsv } from "./results";
-import { quoteIdent } from "./sql";
+import { quoteIdent, tableName, type TableRef } from "./sql";
 import { cellText } from "./values";
 
 export type ResultExportFormat = DbTableExportFormat | "tsv" | "json" | "markdown";
@@ -17,10 +17,16 @@ export const EXPORT_FORMAT: Record<ResultExportFormat, FormatInfo> = {
   markdown: { label: "Markdown", ext: "md" },
 };
 
-export const RESULT_EXPORT_FORMATS: readonly ResultExportFormat[] = ["csv", "tsv", "json", "ndjson", "sql", "markdown"];
+export const RESULT_EXPORT_FORMATS = ["csv", "tsv", "json", "ndjson", "sql", "markdown"] as const satisfies readonly ResultExportFormat[];
 export const TABLE_EXPORT_FORMATS: readonly DbTableExportFormat[] = ["csv", "ndjson", "sql"];
 
 export const exportFileName = (base: string, format: ResultExportFormat) => `${base}.${EXPORT_FORMAT[format].ext}`;
+
+export const RESULTS_TABLE = "results";
+
+/** The INSERT target: the source table when there is one, else a placeholder. */
+export const insertTarget = (engine: DatabaseEngine, ref: TableRef | null, schemaCount: number) =>
+  ref ? tableName(engine, ref, schemaCount) : quoteIdent(engine, RESULTS_TABLE);
 
 export interface ExportSource {
   engine: DatabaseEngine;

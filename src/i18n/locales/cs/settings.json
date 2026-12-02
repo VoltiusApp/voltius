@@ -1343,7 +1343,7 @@
           },
           "databaseQuery": {
             "label": "Dotazovat se na databáze",
-            "description": "Spouštět SQL jen pro čtení na otevřených databázových kartách a číst vrácené řádky. Příkazy, které by měnily data, jsou odmítnuty."
+            "description": "Spouštět SQL jen pro čtení na otevřených databázových kartách, číst nebo exportovat vrácené řádky, vkládat SQL do editoru karty, abyste ho spustili, a rušit běžící dotaz. Příkazy, které by měnily data, jsou odmítnuty."
           },
           "storage": {
             "label": "Ukládat data pluginu",

@@ -706,6 +706,14 @@ async function dialDatabase(set: SessionSetter, sessionId: string, connection: C
   useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
 }
 
+export function revealMobileDatabase(sessionId: string): void {
+  const session = useSessionStore.getState().sessions.find((s) => s.id === sessionId);
+  const nav = useMobileNavStore.getState();
+  const top = nav.stack[nav.stack.length - 1];
+  if (!session?.connectionId || (top?.kind === "database" && top.sessionId === sessionId)) return;
+  nav.push({ kind: "database", sessionId, connectionId: session.connectionId });
+}
+
 function openDatabaseSession(set: SessionSetter, connection: Connection): string {
   const id = crypto.randomUUID();
   const mobile = isMobileShell();
@@ -716,7 +724,7 @@ function openDatabaseSession(set: SessionSetter, connection: Connection): string
     status: "connecting",
     type: "database",
   }, { background: mobile });
-  if (mobile) useMobileNavStore.getState().push({ kind: "database", sessionId: id, connectionId: connection.id });
+  if (mobile) revealMobileDatabase(id);
   void dialDatabase(set, id, connection);
   return id;
 }

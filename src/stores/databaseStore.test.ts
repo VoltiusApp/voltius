@@ -18,6 +18,10 @@ const files = vi.hoisted(() => ({
 }));
 vi.mock("@/services/saveFile", () => files);
 
+import { EditorSelection, EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { history, undo } from "@codemirror/commands";
+import { registerSqlEditor } from "@/lib/database/sqlEditors";
 import { useDatabaseStore } from "./databaseStore";
 import { useSessionStore } from "./sessionStore";
 import { BackendError } from "@/services/backendErrors";
@@ -187,5 +191,56 @@ describe("databaseStore", () => {
     scripted({ BAD: new BackendError("db-cancelled", "query cancelled") });
     await store().run(ID, "BAD");
     expect(tabState().status).toBe("connected");
+  });
+
+  describe("draft", () => {
+    const mountEditor = (doc: string, cursor: number) => {
+      const view = new EditorView({
+        state: EditorState.create({
+          doc,
+          selection: EditorSelection.single(cursor),
+          extensions: [history(), EditorView.updateListener.of((u) => { if (u.docChanged) store().setText(ID, u.state.doc.toString()); })],
+        }),
+      });
+      store().setText(ID, doc);
+      const unregister = registerSqlEditor(ID, view);
+      return { view, release: () => { unregister(); view.destroy(); } };
+    };
+
+    it.each([
+      ["replace", "SELECT 2"],
+      ["insert", "SELECT SELECT 21;"],
+      ["append", "SELECT 1;\n\nSELECT 2"],
+    ] as const)("%s puts the SQL in the editor as one undo step, without running it", (mode, expected) => {
+      const { view, release } = mountEditor("SELECT 1", 7);
+      try {
+        view.dispatch({ changes: { from: 8, insert: ";" }, userEvent: "input.type" });
+        store().draft(ID, "postgres", "SELECT 2", mode);
+        expect(view.state.doc.toString()).toBe(expected);
+        expect(state().text).toBe(expected);
+        undo(view);
+        expect(view.state.doc.toString()).toBe("SELECT 1;");
+        expect(db.dbExecute).not.toHaveBeenCalled();
+      } finally {
+        release();
+      }
+    });
+
+    it("falls back to the stored text when no editor is mounted, creating the tab state", () => {
+      useDatabaseStore.setState({ sessions: {} });
+      store().draft(ID, "sqlite", "SELECT 1", "append");
+      store().draft(ID, "sqlite", "SELECT 2", "append");
+      store().draft(ID, "sqlite", "SELECT 3", "insert");
+      expect(state()).toMatchObject({ engine: "sqlite", text: "SELECT 1\n\nSELECT 2SELECT 3" });
+    });
+  });
+
+  it("cancels whatever holds the connection, and says when nothing did", async () => {
+    expect(await store().cancelRunning(ID)).toBe(false);
+    expect(db.dbCancel).not.toHaveBeenCalled();
+    db.dbExecute.mockImplementation(() => new Promise(() => {}));
+    void store().run(ID, "SELECT 1");
+    expect(await store().cancelRunning(ID)).toBe(true);
+    expect(db.dbCancel).toHaveBeenCalledWith(ID);
   });
 });

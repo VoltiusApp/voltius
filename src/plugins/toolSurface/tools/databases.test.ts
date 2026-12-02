@@ -7,34 +7,54 @@ const DB = {
   environment: "production", readOnly: false, status: "connected",
 };
 const RESULT = { columns: [{ name: "n", type_name: "int4" }], rows: [[1]], truncated: false, elapsedMs: 2 };
+const EXPORTED = { format: "csv", rows: 1, truncated: false, binaryPreviews: false, content: "n\r\n1\r\n" };
 
 function makePorts(approve = true) {
   const audit = vi.fn();
   const approveFn = vi.fn(async ({ args }: { tool: string; args: Record<string, unknown> }) =>
     (approve ? { approve: true, scope: "c1", via: "granted", args } : { approve: false, reason: "no" }));
+  const connections = [{ id: "c1", name: "orders-db", host: "db", connection_type: "database" }, { id: "c2", name: "web", host: "web" }];
   const api = {
-    sessions: { list: vi.fn(() => [{ id: "db1", type: "database", status: "connected", connectionId: "c1" }, { id: "t1", type: "ssh", status: "connected", connectionId: "c2" }]) },
+    sessions: {
+      list: vi.fn(() => [{ id: "db1", type: "database", status: "connected", connectionId: "c1" }, { id: "t1", type: "ssh", status: "connected", connectionId: "c2" }]),
+      open: vi.fn(async () => "db1"),
+      close: vi.fn(async () => {}),
+    },
+    connections: {
+      list: vi.fn(async () => connections),
+      get: vi.fn(async (id: string) => connections.find((c) => c.id === id) ?? null),
+    },
     databases: {
       list: vi.fn(() => [DB]),
       schema: vi.fn(async () => ({ schemas: [] })),
       query: vi.fn(async () => RESULT),
+      export: vi.fn(async () => EXPORTED),
+      whenConnected: vi.fn(async () => DB),
+      cancel: vi.fn(async () => true),
+      draft: vi.fn(async () => {}),
     },
   };
-  const ports = { api, approve: approveFn, audit, owned: new Set<string>() } as unknown as ToolSurfacePorts;
-  return { ports, api, audit, approve: approveFn };
+  const owned = new Set<string>();
+  const ports = { api, approve: approveFn, audit, owned } as unknown as ToolSurfacePorts;
+  return { ports, api, audit, approve: approveFn, owned };
 }
 
 const tool = (ports: ToolSurfacePorts, name: string) => buildDatabaseTools(ports).find((t) => t.name === name)!;
 
 describe("database verbs", () => {
-  it("declares the read verbs auto and the query verb prompt", () => {
+  it("declares the verbs that reach nothing auto and the rest prompt", () => {
     const { ports } = makePorts();
     expect(buildDatabaseTools(ports).map((t) => [t.name, t.risk])).toEqual([
       ["database_list_sessions", "auto"],
+      ["database_open", "prompt"],
+      ["database_close", "prompt"],
       ["database_schema", "auto"],
+      ["database_draft_query", "auto"],
       ["database_query", "prompt"],
+      ["database_export", "prompt"],
+      ["database_cancel", "prompt"],
     ]);
-    expect(DATABASE_PERMISSIONS).toEqual(expect.arrayContaining(["database:read", "database:query"]));
+    expect(DATABASE_PERMISSIONS).toEqual(expect.arrayContaining(["database:read", "database:query", "sessions:write"]));
   });
 
   it("lists the open database tabs", async () => {
@@ -77,13 +97,14 @@ describe("database verbs", () => {
 
   it("refuses a session that is not a database tab without asking", async () => {
     const { ports, api, approve } = makePorts();
-    for (const name of ["database_schema", "database_query"]) {
-      const result = await tool(ports, name).execute({ sessionId: "t1", sql: "SELECT 1" });
+    const names = ["database_close", "database_schema", "database_draft_query", "database_query", "database_export", "database_cancel"];
+    for (const name of names) {
+      const result = await tool(ports, name).execute({ sessionId: "t1", sql: "SELECT 1", format: "csv" });
       expect(result).toMatchObject({ refused: true, error: expect.stringContaining("database_list_sessions") });
     }
     expect(approve).not.toHaveBeenCalled();
-    expect(api.databases.schema).not.toHaveBeenCalled();
-    expect(api.databases.query).not.toHaveBeenCalled();
+    expect(api.sessions.close).not.toHaveBeenCalled();
+    for (const verb of ["schema", "draft", "query", "export", "cancel"] as const) expect(api.databases[verb]).not.toHaveBeenCalled();
   });
 
   it("hands back the domain's refusal of a write or a second statement", async () => {
@@ -91,5 +112,117 @@ describe("database verbs", () => {
     api.databases.query.mockRejectedValueOnce(new Error("send one SQL statement per call"));
     const result = await tool(ports, "database_query").execute({ sessionId: "db1", sql: "SELECT 1; DELETE FROM t" });
     expect(result).toEqual({ refused: true, error: "send one SQL statement per call" });
+  });
+
+  it("opens a database host as a tab, owns it and returns it once connected", async () => {
+    const { ports, api, audit, owned } = makePorts();
+    expect(await tool(ports, "database_open").execute({ connectionId: "c1" })).toEqual(DB);
+    expect(api.sessions.open).toHaveBeenCalledWith("c1", { background: true });
+    expect(api.databases.whenConnected).toHaveBeenCalledWith("db1");
+    expect(owned.has("db1")).toBe(true);
+    expect(audit).toHaveBeenCalledWith("c1", "agent.session_opened", { tool: "database_open", approval: "granted" });
+  });
+
+  it("hands back the connection error with the tab's id", async () => {
+    const { ports, api } = makePorts();
+    api.databases.whenConnected.mockRejectedValueOnce(new Error("password authentication failed"));
+    expect(await tool(ports, "database_open").execute({ connectionId: "c1" }))
+      .toEqual({ refused: true, error: "password authentication failed", sessionId: "db1" });
+  });
+
+  it("refuses to open a host that is not a database, or no host, without asking", async () => {
+    const { ports, api, approve } = makePorts();
+    expect(await tool(ports, "database_open").execute({ connectionId: "c2" })).toMatchObject({ refused: true, error: expect.stringContaining("not a database host") });
+    expect(await tool(ports, "database_open").execute({ connectionId: "nope" })).toMatchObject({ refused: true });
+    expect(approve).not.toHaveBeenCalled();
+    expect(api.sessions.open).not.toHaveBeenCalled();
+  });
+
+  it("re-checks a connection the approval swapped for one that is not a database", async () => {
+    const { ports, api, approve } = makePorts();
+    approve.mockResolvedValueOnce({ approve: true, scope: "c2", via: "prompted", args: { connectionId: "c2" } });
+    expect(await tool(ports, "database_open").execute({ connectionId: "c1" })).toMatchObject({ refused: true });
+    expect(api.sessions.open).not.toHaveBeenCalled();
+  });
+
+  it("closes only a database tab it opened", async () => {
+    const { ports, api, audit, owned } = makePorts();
+    expect(await tool(ports, "database_close").execute({ sessionId: "db1" })).toMatchObject({ refused: true });
+    expect(api.sessions.close).not.toHaveBeenCalled();
+    owned.add("db1");
+    expect(await tool(ports, "database_close").execute({ sessionId: "db1" })).toEqual({ closed: "db1" });
+    expect(api.sessions.close).toHaveBeenCalledWith("db1");
+    expect(owned.has("db1")).toBe(false);
+    expect(audit).toHaveBeenCalledWith("c1", "agent.session_closed", { tool: "database_close", approval: "granted" });
+  });
+
+  it("cancels the running query once approved, and records it", async () => {
+    const { ports, api, audit } = makePorts();
+    expect(await tool(ports, "database_cancel").execute({ sessionId: "db1" })).toEqual({ cancelled: true });
+    expect(api.databases.cancel).toHaveBeenCalledWith("db1");
+    expect(audit).toHaveBeenCalledWith(
+      "c1", "agent.command_run", { tool: "database_cancel", approval: "granted", sessionType: "database", ownedByCaller: false }, undefined,
+    );
+  });
+
+  it("validates the draft arguments at the schema", () => {
+    const { ports } = makePorts();
+    const schema = tool(ports, "database_draft_query").schema;
+    for (const mode of ["replace", "insert", "append", undefined]) {
+      expect(schema.safeParse({ sessionId: "db1", sql: "SELECT 1", mode }).success).toBe(true);
+    }
+    expect(schema.safeParse({ sessionId: "db1", sql: "SELECT 1", mode: "prepend" }).success).toBe(false);
+    expect(schema.safeParse({ sessionId: "db1", sql: " " }).success).toBe(false);
+  });
+
+  it.each(["replace", "insert", "append"] as const)("drafts with mode %s without asking or recording", async (mode) => {
+    const { ports, api, approve, audit } = makePorts();
+    expect(await tool(ports, "database_draft_query").execute({ sessionId: "db1", sql: "DELETE FROM t", mode })).toEqual({ drafted: true, mode });
+    expect(api.databases.draft).toHaveBeenCalledWith("db1", "DELETE FROM t", mode);
+    expect(approve).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it("drafts by replacing the editor's text by default", async () => {
+    const { ports, api } = makePorts();
+    expect(await tool(ports, "database_draft_query").execute({ sessionId: "db1", sql: "SELECT 1" })).toEqual({ drafted: true, mode: "replace" });
+    expect(api.databases.draft).toHaveBeenCalledWith("db1", "SELECT 1", "replace");
+  });
+
+  it("validates the export arguments at the schema", () => {
+    const { ports } = makePorts();
+    const schema = tool(ports, "database_export").schema;
+    const table = { schema: "public", name: "orders" };
+    for (const format of ["csv", "tsv", "json", "ndjson", "sql", "markdown"]) {
+      expect(schema.safeParse({ sessionId: "db1", table, format }).success).toBe(true);
+    }
+    expect(schema.safeParse({ sessionId: "db1", sql: "SELECT 1", format: "csv" }).success).toBe(true);
+    expect(schema.safeParse({ sessionId: "db1", table: { ...table, limit: 10_000 }, format: "csv" }).success).toBe(true);
+    expect(schema.safeParse({ sessionId: "db1", table: { ...table, limit: 10_001 }, format: "csv" }).success).toBe(false);
+    expect(schema.safeParse({ sessionId: "db1", table, sql: "SELECT 1", format: "csv" }).success).toBe(false);
+    expect(schema.safeParse({ sessionId: "db1", format: "csv" }).success).toBe(false);
+    expect(schema.safeParse({ sessionId: "db1", sql: "SELECT 1", format: "xlsx" }).success).toBe(false);
+  });
+
+  it.each([
+    [{ table: { schema: "public", name: "orders", limit: 5 } }, '{"schema":"public","name":"orders","limit":5}'],
+    [{ sql: "SELECT * FROM orders" }, "SELECT * FROM orders"],
+  ])("exports %j through the domain's read-only path and returns the text", async (source, command) => {
+    const { ports, api, audit } = makePorts();
+    expect(await tool(ports, "database_export").execute({ sessionId: "db1", ...source, format: "markdown" })).toEqual(EXPORTED);
+    expect(api.databases.export).toHaveBeenCalledWith("db1", source, "markdown");
+    expect(audit).toHaveBeenCalledWith(
+      "c1", "agent.command_run", { tool: "database_export", approval: "granted", sessionType: "database", ownedByCaller: false }, { command },
+    );
+  });
+
+  it("exports nothing when the user rejects it, and hands back the domain's refusal", async () => {
+    const rejected = makePorts(false);
+    expect(await tool(rejected.ports, "database_export").execute({ sessionId: "db1", sql: "SELECT 1", format: "csv" })).toMatchObject({ refused: true });
+    expect(rejected.api.databases.export).not.toHaveBeenCalled();
+    const { ports, api } = makePorts();
+    api.databases.export.mockRejectedValueOnce(new Error("the statement returned no result set to export"));
+    expect(await tool(ports, "database_export").execute({ sessionId: "db1", sql: "SET x = 1", format: "csv" }))
+      .toEqual({ refused: true, error: "the statement returned no result set to export" });
   });
 });

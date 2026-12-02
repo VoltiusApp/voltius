@@ -2,6 +2,7 @@ import type { DomainResult, PluginAuditAction, PluginSession } from "@/plugins/a
 import type { ApprovalVia } from "../types";
 import type { ToolSurfacePorts } from "../coreTools";
 import { isRefusal, refusal } from "../refusal";
+import { guardConnectionId } from "../connectionGuard";
 
 export type GateResult =
   | { ok: true; args: Record<string, unknown>; scope: string; via: ApprovalVia }
@@ -247,4 +248,66 @@ export function idOp(
 /** The ownership check every MCP write gate uses. */
 export function mayAct(ports: ToolSurfacePorts, sessionId: string): boolean {
   return ports.owned.acquire?.(sessionId) ?? ports.owned.has(sessionId);
+}
+
+const notOwned = (ports: ToolSurfacePorts) =>
+  refusal(ports.text?.notOwnedError ?? "session not owned by agent; call open_session first");
+
+/** `precheck` refuses a connection this verb cannot open; it runs again after the gate, whose card can edit `connectionId`. */
+export async function openSessionOp(
+  ports: ToolSurfacePorts,
+  gate: ReturnType<typeof makeGate>,
+  tool: string,
+  raw: Record<string, unknown>,
+  precheck?: (connectionId: string) => Promise<unknown>,
+): Promise<{ ok: true; sessionId: string } | { ok: false; result: unknown }> {
+  // Before the gate, deliberately: an id that matches no connection can
+  // never be scoped or pre-authorized, so carding it would ask the user
+  // to authorize an action that is already doomed.
+  const guard = await guardConnectionId(ports.api, String(raw.connectionId));
+  if (!guard.ok) return guard;
+  const before = await precheck?.(String(raw.connectionId));
+  if (before) return { ok: false, result: before };
+  const g = await gate(tool, raw);
+  if (!g.ok) return g;
+  const connectionId = String(g.args.connectionId);
+  const after = await precheck?.(connectionId);
+  if (after) return { ok: false, result: after };
+  // Background: an agent opening a workbench must not pull the user out of
+  // the tab they are working in.
+  const sessionId = await ports.api.sessions.open(connectionId, { background: true });
+  ports.owned.add(sessionId);
+  // After the open succeeds: a failed open produced no session, so there
+  // is nothing to record.
+  ports.audit(g.scope, "agent.session_opened", { tool, approval: g.via });
+  return { ok: true, sessionId };
+}
+
+/** `precheck` refuses a session this verb does not close, before the ownership and lock checks. */
+export async function closeSessionOp(
+  ports: ToolSurfacePorts,
+  gate: ReturnType<typeof makeGate>,
+  tool: string,
+  raw: Record<string, unknown>,
+  precheck?: (sessionId: string) => unknown,
+): Promise<unknown> {
+  const requested = String(raw.sessionId);
+  const refused = precheck?.(requested);
+  if (refused) return refused;
+  if (!mayAct(ports, requested)) {
+    return notOwned(ports);
+  }
+  if (ports.api.sessions.list().some((s) => s.id === requested && s.locked)) {
+    return refusal(ports.text?.tabLockedError ?? "tab_locked: the user locked this tab; ask them to unlock it first");
+  }
+  const g = await gate(tool, raw);
+  if (!g.ok) return g.result;
+  const sessionId = String(g.args.sessionId);
+  if (!mayAct(ports, sessionId)) {
+    return notOwned(ports);
+  }
+  await ports.api.sessions.close(sessionId);
+  ports.owned.delete(sessionId);
+  ports.audit(g.scope, "agent.session_closed", { tool, approval: g.via });
+  return { closed: sessionId };
 }

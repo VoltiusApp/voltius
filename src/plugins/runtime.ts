@@ -27,7 +27,7 @@ import { usePluginStateStore } from "@/stores/pluginStateStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { NotificationSource } from "@/stores/notificationStore";
 import { catalogIcon } from "@/plugins/catalogIcon";
-import { useSessionStore, addSession, localSessionDraft, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
+import { useSessionStore, addSession, localSessionDraft, revealMobileDatabase, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
 import { useTeamStore } from "@/stores/teamStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useFolderStore } from "@/stores/folderStore";
@@ -618,12 +618,21 @@ const knownHostPorts: KnownHostPorts = {
   isTeamVault: isTeamVaultId,
 };
 
+const databaseStore = () => import("@/stores/databaseStore").then((m) => m.useDatabaseStore.getState());
+
 const databasePorts: DatabasePorts = {
   sessions: () => useSessionStore.getState().sessions,
+  subscribe: (listener) => useSessionStore.subscribe(listener),
   connection: (id) => findAnyConnection(id),
   schema: dbSchema,
   split: dbSplit,
   execute: dbExecute,
+  cancel: async (sessionId) => (await databaseStore()).cancelRunning(sessionId),
+  draft: async (sessionId, engine, sql, mode) => (await databaseStore()).draft(sessionId, engine, sql, mode),
+  focus: (sessionId) => {
+    if (isMobileShell()) revealMobileDatabase(sessionId);
+    else focusPaneOf(panePorts, sessionId);
+  },
 };
 
 const historyPorts: HistoryPorts = {
@@ -2349,6 +2358,22 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       query(sessionId, sql, rowLimit) {
         requireGated("database:query");
         return databasesApi.query(sessionId, sql, rowLimit);
+      },
+      export(sessionId, source, format) {
+        requireGated("database:query");
+        return databasesApi.export(sessionId, source, format);
+      },
+      whenConnected(sessionId, timeoutMs) {
+        requireGated("database:read");
+        return databasesApi.whenConnected(sessionId, timeoutMs);
+      },
+      cancel(sessionId) {
+        requireGated("database:query");
+        return databasesApi.cancel(sessionId);
+      },
+      draft(sessionId, sql, mode) {
+        requireGated("database:query");
+        return databasesApi.draft(sessionId, sql, mode);
       },
     },
 

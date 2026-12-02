@@ -1334,7 +1334,7 @@
           },
           "databaseQuery": {
             "label": "Consultar as suas bases de dados",
-            "description": "Executar SQL só de leitura nos separadores de base de dados abertos e ler as linhas devolvidas. As instruções que alterariam dados são recusadas."
+            "description": "Executar SQL só de leitura nos separadores de base de dados abertos, ler ou exportar as linhas devolvidas, colocar SQL no editor de um separador para o executar e cancelar uma consulta em curso. As instruções que alterariam dados são recusadas."
           },
           "storage": {
             "label": "Armazenar dados do plugin",

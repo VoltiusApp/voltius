@@ -4,8 +4,10 @@ import {
   dbCancel, dbClose, dbExecute, dbExportTable, dbSchema, dbSplit,
   type DbColumn, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbTableExportFormat, type DbValue,
 } from "@/services/database";
-import { qualifiesTable, quoteIdent, statementAt, tableName, tableSelectSql, type TableRef } from "@/lib/database/sql";
-import { exportFileName, formatResults, type ResultExportFormat } from "@/lib/database/export";
+import { qualifiesTable, statementAt, tableSelectSql, type TableRef } from "@/lib/database/sql";
+import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
+import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
+import { draftInEditor } from "@/lib/database/sqlEditors";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -56,6 +58,8 @@ interface DatabaseStore {
   runAtCursor: (sessionId: string, from: number, to?: number) => Promise<void>;
   openTable: (sessionId: string, ref: TableRef) => Promise<void>;
   cancel: (sessionId: string) => Promise<void>;
+  cancelRunning: (sessionId: string) => Promise<boolean>;
+  draft: (sessionId: string, engine: DatabaseEngine, sql: string, mode: DraftMode) => void;
   exportResults: (sessionId: string, format: ResultExportFormat) => Promise<void>;
   exportTable: (sessionId: string, ref: TableRef, format: DbTableExportFormat) => Promise<void>;
   cancelExport: (sessionId: string) => Promise<void>;
@@ -75,8 +79,6 @@ export const isRunning = (s: DbSessionState) => s.runStartedAt !== null;
 
 /** A query or a table export holds the connection. */
 export const isBusy = (s: DbSessionState) => isRunning(s) || s.tableExport !== null;
-
-const RESULTS_TABLE = "results";
 
 const schemaCount = (s: DbSessionState) => s.schema?.schemas.length ?? 1;
 
@@ -225,12 +227,26 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     cancel: stopping(runs),
 
+    cancelRunning: async (sessionId) => {
+      const s = session(sessionId);
+      if (!s || !isBusy(s)) return false;
+      await (s.tableExport ? get().cancelExport(sessionId) : get().cancel(sessionId));
+      return true;
+    },
+
+    draft: (sessionId, engine, sql, mode) => {
+      get().ensure(sessionId, engine);
+      if (draftInEditor(sessionId, sql, mode)) return;
+      const text = session(sessionId)?.text ?? "";
+      patch(sessionId, { text: applyDraft(text, draftChange(text, { from: text.length, to: text.length }, sql, mode)) });
+    },
+
     exportResults: async (sessionId, format) => {
       const s = session(sessionId);
       const columns = s?.result?.columns;
       if (!s?.result || !columns) return;
       const { engine, resultTable } = s;
-      const table = resultTable ? tableName(engine, resultTable, schemaCount(s)) : quoteIdent(engine, RESULTS_TABLE);
+      const table = insertTarget(engine, resultTable, schemaCount(s));
       const content = formatResults(format, { engine, table, columns, rows: s.result.rows });
       await exportTextFile(exportFileName(resultTable?.table ?? RESULTS_TABLE, format), content);
     },
