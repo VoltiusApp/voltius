@@ -1,3 +1,4 @@
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef } from "react";
 import { usePopoverFade } from "./useDelayedUnmount";
 import { isInMenuPortal } from "@/components/shared/ContextMenu";
@@ -14,6 +15,8 @@ export function useAnchoredPopover(
   onClose: () => void,
   anchorRef: AnchorRef,
 ) {
+  const ownerDocument = useWindowDocument();
+  const view = ownerDocument.defaultView ?? window;
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -33,16 +36,16 @@ export function useAnchoredPopover(
     // Capture phase: the open popover claims Escape before a modal or page behind it does.
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target;
-      if (e.key !== "Escape" || (target instanceof HTMLElement && owns(target) && isTextField(target))) return;
+      if (e.key !== "Escape" || (target instanceof view.HTMLElement && owns(target) && isTextField(target))) return;
       e.preventDefault();
       e.stopPropagation();
       onCloseRef.current();
     };
-    const offMouseDown = onDocumentMouseDown(onMouseDown);
-    window.addEventListener("keydown", onKeyDown, true);
+    const offMouseDown = onDocumentMouseDown(onMouseDown, ownerDocument);
+    view.addEventListener("keydown", onKeyDown, true);
     return () => {
       offMouseDown();
-      window.removeEventListener("keydown", onKeyDown, true);
+      view.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open, anchorRef]);
 

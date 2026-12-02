@@ -1,3 +1,5 @@
+import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { moveTerminalTab } from "@/services/terminalWindows";
 import { useEffect } from "react";
 import i18n from "@/i18n";
 import { shouldSuppressDragClick, useDragStore } from "@/stores/dragStore";
@@ -10,6 +12,9 @@ import { getToggle } from "@/stores/toggleSettingsStore";
 import { resolveTitlebarTarget, stackKey, stackMemberKeys, titlebarGroupOf } from "@/utils/titlebarItems";
 
 export function usePaneDragController() {
+  const scope = useWorkspaceWindow();
+  const doc = scope?.document ?? document;
+  const view = doc.defaultView ?? window;
   const isPointerDown = useDragStore((s) => s.isPointerDown);
 
   useEffect(() => {
@@ -18,20 +23,34 @@ export function usePaneDragController() {
     // Suppress native text selection for the whole drag gesture — without this
     // the cursor sweeping the pane header title or the minimap gutter selects
     // their text. Cleared on drag end via the cleanup below.
-    const body = document.body;
+    const body = doc.body;
     const prevUserSelect = body.style.userSelect;
     const prevWebkitUserSelect = body.style.webkitUserSelect;
     body.style.userSelect = "none";
     body.style.webkitUserSelect = "none";
-    window.getSelection()?.removeAllRanges();
+    view.getSelection()?.removeAllRanges();
+
+    const dragStore = useDragStore.forWindow(scope);
+    const outside = (e: MouseEvent) => e.clientX < 0 || e.clientY < 0 || e.clientX >= view.innerWidth || e.clientY >= view.innerHeight;
+    const tearOff = () => {
+      const drag = dragStore.getState();
+      if (!drag.isDragging || drag.dragType !== "tab") return false;
+      const key = drag.sourceTitlebarKey?.startsWith("split:") ? drag.sourceTitlebarKey : drag.sessionId && `session:${drag.sessionId}`;
+      if (!key) return false;
+      drag.cancelDrag();
+      void moveTerminalTab(key, "new");
+      return true;
+    };
 
     const onMove = (e: MouseEvent) => {
-      useDragStore.getState().updatePointer(e.clientX, e.clientY);
+      dragStore.getState().updatePointer(e.clientX, e.clientY);
+      if (e.buttons === 1 && outside(e)) tearOff();
     };
 
     const onUp = (e: MouseEvent | PointerEvent) => {
-      const drag = useDragStore.getState();
-      const layout = useLayoutStore.getState();
+      if (outside(e) && tearOff()) return;
+      const drag = useDragStore.forWindow(scope).getState();
+      const layout = useLayoutStore.forWindow(scope).getState();
       if (drag.isDragging && drag.dropTarget) {
         // Ctrl+drag a tab onto a drop zone duplicates the session instead of moving it.
         if (drag.dragType === "tab" && e.ctrlKey && drag.sessionId && drag.dropTarget.type !== "titlebar") {
@@ -48,7 +67,7 @@ export function usePaneDragController() {
               duration: 2500,
             });
           }
-          useDragStore.getState().endDrag();
+          useDragStore.forWindow(scope).getState().endDrag();
           return;
         }
         if (drag.dragType === "tab") {
@@ -62,11 +81,11 @@ export function usePaneDragController() {
                 placement,
               );
             }
-            useDragStore.getState().endDrag();
+            useDragStore.forWindow(scope).getState().endDrag();
             return;
           }
           if (!drag.sessionId) {
-            useDragStore.getState().endDrag();
+            useDragStore.forWindow(scope).getState().endDrag();
             return;
           }
 
@@ -82,10 +101,10 @@ export function usePaneDragController() {
             });
           } else if (drag.dropTarget.type === "session" && drag.dropTarget.sessionId) {
             layout.createSplitTab(drag.dropTarget.sessionId, drag.sessionId, drag.dropTarget.position);
-            useSessionStore.getState().setActive(drag.sessionId);
+            useSessionStore.forWindow(scope).getState().setActive(drag.sessionId);
           } else if (drag.dropTarget.type === "pane" && drag.dropTarget.paneId) {
             layout.splitPane(drag.dropTarget.paneId, drag.sessionId, drag.dropTarget.position);
-            useSessionStore.getState().setActive(drag.sessionId);
+            useSessionStore.forWindow(scope).getState().setActive(drag.sessionId);
           } else {
             useNotificationStore.getState().addToast({
               source: APP_SOURCE,
@@ -108,42 +127,47 @@ export function usePaneDragController() {
               ? [hostKeys[hostKeys.length - 1], "after" as const]
               : [resolveTitlebarTarget(order, drag.dropTarget.targetKey ?? null, placement, titlebarGroupOf), placement];
             layout.placeTitlebarItem(`session:${detachedSessionId}`, targetKey, where);
-            useSessionStore.getState().setActive(detachedSessionId);
+            useSessionStore.forWindow(scope).getState().setActive(detachedSessionId);
           }
         } else if (drag.dragType === "pane" && drag.sourcePaneId && drag.dropTarget.type === "pane" && drag.dropTarget.paneId) {
           layout.movePane(drag.sourcePaneId, drag.dropTarget.paneId, drag.dropTarget.position);
-          if (drag.sessionId) useSessionStore.getState().setActive(drag.sessionId);
+          if (drag.sessionId) useSessionStore.forWindow(scope).getState().setActive(drag.sessionId);
         }
       }
-      useDragStore.getState().endDrag();
+      useDragStore.forWindow(scope).getState().endDrag();
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") useDragStore.getState().cancelDrag();
+      if (e.key === "Escape") useDragStore.forWindow(scope).getState().cancelDrag();
     };
 
     // A lost mouseup used to strand isPointerDown, killing every later click.
-    const onAbort = () => useDragStore.getState().cancelDrag();
+    const onAbort = () => useDragStore.forWindow(scope).getState().cancelDrag();
 
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onAbort);
-    window.addEventListener("blur", onAbort);
-    document.addEventListener("mouseleave", onAbort);
-    window.addEventListener("keydown", onKeyDown);
+    const onLeave = (event: MouseEvent) => {
+      if (event.buttons === 1 && !event.relatedTarget && tearOff()) return;
+      onAbort();
+    };
+
+    view.addEventListener("mousemove", onMove);
+    view.addEventListener("mouseup", onUp);
+    view.addEventListener("pointerup", onUp);
+    view.addEventListener("pointercancel", onAbort);
+    view.addEventListener("blur", onAbort);
+    doc.addEventListener("mouseleave", onLeave);
+    view.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onAbort);
-      window.removeEventListener("blur", onAbort);
-      document.removeEventListener("mouseleave", onAbort);
-      window.removeEventListener("keydown", onKeyDown);
+      view.removeEventListener("mousemove", onMove);
+      view.removeEventListener("mouseup", onUp);
+      view.removeEventListener("pointerup", onUp);
+      view.removeEventListener("pointercancel", onAbort);
+      view.removeEventListener("blur", onAbort);
+      doc.removeEventListener("mouseleave", onLeave);
+      view.removeEventListener("keydown", onKeyDown);
       body.style.userSelect = prevUserSelect;
       body.style.webkitUserSelect = prevWebkitUserSelect;
     };
-  }, [isPointerDown]);
+  }, [isPointerDown, doc, view, scope]);
 }
 
 export { shouldSuppressDragClick };

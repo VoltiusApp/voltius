@@ -1,0 +1,6 @@
+{
+  "identifier": "workspace-window-chrome",
+  "description": "Native title bar dragging for same-origin workspace windows",
+  "windows": ["terminal-*"],
+  "permissions": ["core:window:allow-start-dragging", "core:window:allow-toggle-maximize"]
+}

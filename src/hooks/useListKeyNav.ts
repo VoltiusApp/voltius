@@ -1,3 +1,4 @@
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useUIStore } from "@/stores/uiStore";
@@ -41,6 +42,8 @@ export function useListKeyNav({
   onBackspace,
   extraKeys,
 }: UseListKeyNavOptions): UseListKeyNavResult {
+  const ownerDocument = useWindowDocument();
+  const view = ownerDocument.defaultView ?? window;
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const anchorIdRef = useRef<string | null>(null);
   const focusedIdRef = useRef<string | null>(null);
@@ -91,10 +94,10 @@ export function useListKeyNav({
     if (omniOpen || settingsOpen || importExportModal?.open || sftpPanelOpen) return true;
     // Not every keydown target is an Element — document and text nodes reach here too.
     const target = e.target;
-    if (target instanceof Element && target.closest("input, textarea, [contenteditable]")) {
+    if (target instanceof view.Element && target.closest("input, textarea, [contenteditable]")) {
       return true;
     }
-    if (document.querySelector("[role='dialog']")) return true;
+    if (ownerDocument.querySelector("[role='dialog']")) return true;
     return false;
   }, []);
 
@@ -208,8 +211,8 @@ export function useListKeyNav({
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    view.addEventListener("keydown", handleKeyDown);
+    return () => view.removeEventListener("keydown", handleKeyDown);
   }, [
     isActive,
     orderedIds,

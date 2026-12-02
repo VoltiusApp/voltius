@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { openWorkspaceWindow } from "@/services/terminalWindows";
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -30,6 +32,7 @@ interface NewSessionPopoverProps {
 }
 
 type Row =
+  | { kind: "new-window" }
   | { kind: "quick-connect"; intent: QuickConnectRowIntent }
   | { kind: "host"; connection: Connection }
   | { kind: "local-shell"; shell: ShellOption | null };
@@ -51,6 +54,8 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
   const inputRef = useRef<HTMLInputElement>(null);
   const [pos, setPos] = useState({ top: 0, left: 0 });
 
+  const doc = useWindowDocument();
+  const view = doc.defaultView ?? window;
   const connections = useAllConnections();
   const shells = useLocalShells();
   // Android sandbox can't spawn a local PTY — hide local-shell launchers there.
@@ -88,14 +93,16 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
     for (const c of recent) r.push({ kind: "host", connection: c });
     for (const c of hosts) r.push({ kind: "host", connection: c });
     for (const shell of localShells) r.push({ kind: "local-shell", shell });
+    if (!isMobile) r.push({ kind: "new-window" });
     return r;
-  }, [quickIntent, recent, hosts, localShells]);
+  }, [quickIntent, recent, hosts, localShells, isMobile]);
 
   const activate = useCallback((row: Row) => {
     if (row.kind === "quick-connect") {
       if (row.intent.kind === "invalid-port") return;
       launchQuickConnect(row.intent);
-    } else if (row.kind === "host") launchHost(row.connection.id);
+    } else if (row.kind === "new-window") void openWorkspaceWindow();
+    else if (row.kind === "host") launchHost(row.connection.id);
     else launchLocalShell(row.shell?.path);
     onClose();
   }, [onClose]);
@@ -107,8 +114,8 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
       if (e.key === "ArrowUp") { e.preventDefault(); setSelected((s) => Math.max(s - 1, 0)); }
       if (e.key === "Enter") { e.preventDefault(); const row = rows[selected]; if (row) activate(row); }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    view.addEventListener("keydown", onKey);
+    return () => view.removeEventListener("keydown", onKey);
   }, [rows, selected, activate, onClose]);
 
   // Map a Row to its flat index for selection highlighting.
@@ -243,7 +250,12 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
           </>
         )}
       </div>
+      {!isMobile && <button className="flex items-center gap-2 w-full border-t border-(--t-border) px-3 py-2 text-sm text-(--t-text-secondary)"
+        style={{ background: selected === rows.length - 1 ? "var(--t-border-hover)" : undefined }}
+        onMouseEnter={() => setSelected(rows.length - 1)} onClick={() => activate({ kind: "new-window" })}>
+        <Icon icon="lucide:app-window" width={15} />{t("layout.terminalWindows.newWindow")}
+      </button>}
     </div>,
-    document.body,
+    doc.body,
   );
 }

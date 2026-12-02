@@ -1,17 +1,11 @@
 import { useSessionStore } from "@/stores/sessionStore";
-import { useUIStore } from "@/stores/uiStore";
+import { goToTerminal } from "@/stores/uiStore";
 import { buildQuickConnectConnection, buildWebQuickConnectConnection, type QuickConnectTarget } from "@/services/quickConnect";
 import { connectionTarget, refuseWhilePreviewing } from "@/services/previewGuard";
 import { matchShortcut } from "@/stores/shortcutStore";
 import { isMobileShell } from "@/utils/platform";
 
-/** Bring the terminal view forward, closing the panels that would cover it. */
-export function goToTerminal(): void {
-  const ui = useUIStore.getState();
-  ui.setSidebarOpen(false);
-  ui.setSftpPanelOpen(false);
-  ui.setActiveNav("terminal");
-}
+export { goToTerminal };
 
 /** Connect to a saved host by id, then switch to the terminal view. */
 export function launchHost(connectionId: string): void {

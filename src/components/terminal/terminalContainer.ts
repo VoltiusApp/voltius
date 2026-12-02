@@ -32,7 +32,12 @@ export function disposeClosedTerminals(cache: Map<string, { dispose(): void }>, 
 
 /** Move a cached terminal's element into a new view's container. */
 export function reattachTerminal(entry: CachedTerminal, container: HTMLDivElement): void {
-  if (entry.terminal.element) container.appendChild(entry.terminal.element);
+  const element = entry.terminal.element;
+  if (element) {
+    const changedDocument = element.ownerDocument !== container.ownerDocument;
+    container.appendChild(element);
+    if (changedDocument) entry.terminal.open(container);
+  }
   claimWebglRenderer(entry.terminal);
   entry.fitAddon.fit();
 }
@@ -75,7 +80,8 @@ function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement,
   entry.clip = clip;
 
   const handleWindowResize = () => fitOrDefer(entry);
-  window.addEventListener("resize", handleWindowResize);
+  const view = container.ownerDocument.defaultView ?? window;
+  view.addEventListener("resize", handleWindowResize);
 
   let fitTimer: ReturnType<typeof setTimeout> | null = null;
   const resizeObserver = new ResizeObserver(() => {
@@ -87,11 +93,11 @@ function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement,
   return () => {
     clip.dispose();
     if (entry.clip === clip) entry.clip = null;
-    window.removeEventListener("resize", handleWindowResize);
+    view.removeEventListener("resize", handleWindowResize);
     resizeObserver.disconnect();
     if (fitTimer !== null) clearTimeout(fitTimer);
     // A pane that switches session keeps its container, which must not keep showing this buffer.
-    terminal.element?.remove();
+    if (terminal.element?.parentElement === container) terminal.element.remove();
   };
 }
 

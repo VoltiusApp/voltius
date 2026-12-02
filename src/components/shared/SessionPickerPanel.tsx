@@ -1,4 +1,5 @@
-import { createPortal } from "react-dom";
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { useEffect } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export function SessionPickerPanel({ mode, onConfirm, onClose }: Props) {
+  const ownerDocument = useWindowDocument();
   const { t } = useTranslation();
   const picker = useSnippetTargetPicker();
 
@@ -25,8 +27,8 @@ export function SessionPickerPanel({ mode, onConfirm, onClose }: Props) {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    ownerDocument.addEventListener("keydown", onKey);
+    return () => ownerDocument.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   const label = mode === "insert" ? t("shared.sessionPicker.insertTitle") : t("shared.sessionPicker.executeTitle");
@@ -38,7 +40,7 @@ export function SessionPickerPanel({ mode, onConfirm, onClose }: Props) {
     <ConnectionHostRow key={c.id} connection={c} isSelected={picker.selectedConnectionIds.has(c.id)} onClick={() => picker.toggleConnection(c.id)} multiSelect />
   );
 
-  return createPortal(
+  return createWindowPortal(
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div className="fixed right-0 top-0 h-full w-72 z-50 flex flex-col bg-(--t-bg-base) border-l border-(--t-bg-terminal) shadow-xl">

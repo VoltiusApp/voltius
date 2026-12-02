@@ -1,4 +1,6 @@
-import { create } from "zustand";
+import { create, createStore, type StateCreator } from "zustand";
+import { scopedStore, windowScope } from "./workspaceWindowScope";
+import { ownerOfSession } from "./terminalWindowStore";
 import { gatherGroups, mergeTitlebarItems, placeTitlebarBlock, placeTitlebarItem, replaceKey } from "@/utils/titlebarOrder";
 import { normalizeTabTitle } from "@/utils/sessionLabel";
 
@@ -105,8 +107,13 @@ export function getPaneSessionIds(root: PaneNode | null): string[] {
  * participants.
  */
 export function broadcastActiveForSession(sessionId: string): boolean {
-  const layout = useLayoutStore.getState();
-  return layout.broadcastActive && layout.splitTabActive && getPaneSessionIds(layout.root).includes(sessionId);
+  return activeSplitForSession(sessionId)?.broadcastActive === true;
+}
+
+export function activeSplitForSession(sessionId: string) {
+  const owner = ownerOfSession(sessionId);
+  const layout = useLayoutStore.forWindow(owner ? windowScope(owner.id) : null).getState();
+  return layout.splitTabActive && findLeafBySession(layout.root, sessionId) ? layout : undefined;
 }
 
 export function findLeaf(root: PaneNode | null, paneId: string | null): LeafNode | null {
@@ -265,7 +272,7 @@ function createSplitTabState(root: PaneNode, activePaneId: string | null, broadc
   };
 }
 
-export const useLayoutStore = create<LayoutStore>((set) => ({
+const createLayoutState: StateCreator<LayoutStore> = (set) => ({
   root: null,
   activePaneId: null,
   maximizedPaneId: null,
@@ -463,7 +470,7 @@ export const useLayoutStore = create<LayoutStore>((set) => ({
         return [];
       });
       const activeTab = splitTabs.find((tab) => tab.id === state.activeSplitTabId) ?? splitTabs[splitTabs.length - 1] ?? null;
-      return { splitTabs, ...keys, ...fieldsFromTab(activeTab) };
+      return { splitTabs, ...keys, ...fieldsFromTab(activeTab), splitTabActive: state.splitTabActive && !!activeTab };
     });
   },
 
@@ -538,4 +545,30 @@ export const useLayoutStore = create<LayoutStore>((set) => ({
       };
     });
   },
-}));
+});
+
+export const mainLayoutStore = create(createLayoutState);
+
+export const useLayoutStore = scopedStore<LayoutStore, typeof mainLayoutStore>(mainLayoutStore, (scope) => {
+  const local = createStore(createLayoutState);
+  let syncing = false;
+  const syncTabs = (store: typeof local, source: LayoutStore) => {
+    const current = store.getState();
+    if (source.splitTabs === current.splitTabs && source.pinnedKeys === current.pinnedKeys && source.titlebarOrder === current.titlebarOrder) return;
+    const active = source.splitTabs.find((t) => t.id === current.activeSplitTabId);
+    store.setState({ splitTabs: source.splitTabs, pinnedKeys: source.pinnedKeys, titlebarOrder: source.titlebarOrder,
+      ...fieldsFromTab(active ?? null), splitTabActive: current.splitTabActive && !!active });
+  };
+  syncTabs(local, mainLayoutStore.getState());
+  scope.cleanup.add(mainLayoutStore.subscribe((state) => {
+    if (syncing) return;
+    syncing = true;
+    try { syncTabs(local, state); } finally { syncing = false; }
+  }));
+  scope.cleanup.add(local.subscribe((state) => {
+    if (syncing) return;
+    syncing = true;
+    try { syncTabs(mainLayoutStore, state); } finally { syncing = false; }
+  }));
+  return local;
+});

@@ -1,5 +1,13 @@
 {
   "layout": {
+    "terminalWindows": {
+      "move": "Mover separador para outra janela",
+      "newWindow": "Nova janela",
+      "mainWindow": "Janela principal",
+      "windowName": "Janela {{number}} · {{title}}",
+      "openFailed": "Não foi possível abrir a janela.",
+      "unlockMain": "Desbloquear na janela principal"
+    },
     "nav": {
       "hosts": "Hosts",
       "keychain": "Keychain",

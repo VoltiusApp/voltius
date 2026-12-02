@@ -13,9 +13,9 @@ export function usePointerDrag<T>({ cursor, begin, move }: PointerDragOptions<T>
   const originRef = useRef<{ value: T } | null>(null);
   const [dragging, setDragging] = useState(false);
 
-  const setBodyDragStyle = (active: boolean) => {
-    document.body.style.cursor = active ? cursor : "";
-    document.body.style.userSelect = active ? "none" : "";
+  const setBodyDragStyle = (doc: Document, active: boolean) => {
+    doc.body.style.cursor = active ? cursor : "";
+    doc.body.style.userSelect = active ? "none" : "";
   };
 
   const finish = (e: DragEvent) => {
@@ -25,7 +25,7 @@ export function usePointerDrag<T>({ cursor, begin, move }: PointerDragOptions<T>
     originRef.current = null;
     setDragging(false);
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    setBodyDragStyle(false);
+    setBodyDragStyle(e.currentTarget.ownerDocument, false);
   };
 
   const handlers = {
@@ -36,7 +36,7 @@ export function usePointerDrag<T>({ cursor, begin, move }: PointerDragOptions<T>
       originRef.current = { value: begin(e) };
       setDragging(true);
       e.currentTarget.setPointerCapture?.(e.pointerId);
-      setBodyDragStyle(true);
+      setBodyDragStyle(e.currentTarget.ownerDocument, true);
     },
     onPointerMove: (e: DragEvent) => {
       if (!originRef.current) return;

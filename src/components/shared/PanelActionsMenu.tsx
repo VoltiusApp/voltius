@@ -1,4 +1,5 @@
-import { createPortal } from "react-dom";
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
@@ -10,6 +11,8 @@ interface Props {
 }
 
 export function PanelActionsMenu({ items }: Props) {
+  const ownerDocument = useWindowDocument();
+  const view = ownerDocument.defaultView ?? window;
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, right: 0 });
@@ -19,7 +22,7 @@ export function PanelActionsMenu({ items }: Props) {
   const handleOpen = () => {
     if (btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect();
-      setPos({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
+      setPos({ top: rect.bottom + 4, right: view.innerWidth - rect.right });
     }
     setOpen((o) => !o);
   };
@@ -27,7 +30,7 @@ export function PanelActionsMenu({ items }: Props) {
   return (
     <div ref={btnRef}>
       <PanelHeaderIconButton icon="lucide:ellipsis" title={t("common.action.moreOptions")} onClick={handleOpen} />
-      {fade.mounted && createPortal(
+      {fade.mounted && createWindowPortal(
         <>
           {/* Backdrop: closes menu on outside click without swallowing submenu portal clicks */}
           {open && <div className="fixed inset-0 z-49" onMouseDown={() => setOpen(false)} />}

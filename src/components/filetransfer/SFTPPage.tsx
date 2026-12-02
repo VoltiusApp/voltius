@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { getCurrentWebview, Webview } from "@tauri-apps/api/webview";
 import { invoke } from "@/lib/invoke";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
@@ -84,6 +85,8 @@ function useSideReadOnly(phase: SidePhase, setPhase: Dispatch<SetStateAction<Sid
 }
 
 export default function SFTPPage() {
+  const scope = useWorkspaceWindow();
+  const doc = scope?.document ?? document;
   const { t } = useTranslation();
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
   const pendingSftpConnectionId = useUIStore((s) => s.pendingSftpConnectionId);
@@ -364,19 +367,21 @@ export default function SFTPPage() {
     let unlistenFn: (() => void) | null = null;
     let cancelled = false;
     (async () => {
-      const unlisten = await getCurrentWebview().onDragDropEvent((event) => {
+      const webview = scope ? await Webview.getByLabel(`terminal-${scope.id}`) : getCurrentWebview();
+      if (!webview || cancelled) return;
+      const unlisten = await webview.onDragDropEvent((event) => {
         const p = event.payload;
-        const dpr = window.devicePixelRatio || 1;
+        const dpr = doc.defaultView?.devicePixelRatio || 1;
         if (p.type === "enter" || p.type === "over") {
           const { x, y } = p.position;
-          const hit = hitTestDropTarget(x / dpr, y / dpr, null);
+          const hit = hitTestDropTarget(x / dpr, y / dpr, null, doc);
           if (hit.side === "left" || hit.side === "right") {
             setExternalDragHover(hit.side, hit.folder);
           }
         } else if (p.type === "drop") {
           clearExternalDragHover();
           const { x, y } = p.position;
-          const hit = hitTestDropTarget(x / dpr, y / dpr, null);
+          const hit = hitTestDropTarget(x / dpr, y / dpr, null, doc);
           if ((hit.side === "left" || hit.side === "right") && p.paths.length > 0) {
             void triggerOsDrop(p.paths, hit.side, hit.folder ?? undefined);
           }
@@ -388,7 +393,7 @@ export default function SFTPPage() {
       else unlistenFn = unlisten;
     })();
     return () => { cancelled = true; unlistenFn?.(); };
-  }, [triggerOsDrop]);
+  }, [triggerOsDrop, scope, doc]);
 
   // ── Local-disk upload / download (independent of the cross-pane transfer) ──
   // Mirrors the SFTP right-panel: "Upload" picks local files into this pane's

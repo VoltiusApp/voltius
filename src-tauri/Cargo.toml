@@ -115,10 +115,12 @@ libc = "0.2"
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Pipes", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows-registry = "0.6"
 windows-native-keyring-store = "1"
-windows = { version = "0.61", features = ["Security_Credentials_UI", "Win32_System_WinRT"] }
+windows = { version = "0.61", features = ["Security_Credentials_UI", "Win32_System_WinRT", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_Storage_EnhancedStorage"] }
 windows-future = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# The same WebKit settings used by Tauri; allow the saved terminal windows to reopen at launch.
+webkit2gtk = "2"
 # Persistent credential store: the Secret Service (gnome-keyring/KWallet) over
 # libdbus. The kernel keyutils store below is volatile (wiped on logout/reboot),
 # which silently drops account_id/master_password and breaks auto-login + unlock

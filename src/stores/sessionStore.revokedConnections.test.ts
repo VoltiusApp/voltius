@@ -2,7 +2,7 @@
 import { test, expect, vi, beforeEach } from "vitest";
 import type { TerminalSession } from "@/types";
 
-const sshDisconnect = vi.hoisted(() => vi.fn(async () => true));
+const sshDisconnect = vi.hoisted(() => vi.fn(async (_id: string, _command?: string, kill?: boolean) => !!kill));
 const appToast = vi.hoisted(() => vi.fn());
 
 vi.mock("@/services/ssh", () => ({

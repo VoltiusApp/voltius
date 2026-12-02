@@ -1,5 +1,13 @@
 {
   "layout": {
+    "terminalWindows": {
+      "move": "Move tab to window",
+      "newWindow": "New window",
+      "mainWindow": "Main window",
+      "windowName": "Window {{number}} · {{title}}",
+      "openFailed": "Could not open the window.",
+      "unlockMain": "Unlock in main window"
+    },
     "nav": {
       "hosts": "Hosts",
       "keychain": "Keychain",

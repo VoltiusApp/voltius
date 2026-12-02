@@ -1,4 +1,5 @@
-import { create } from "zustand";
+import { create, createStore, type StateCreator } from "zustand";
+import { scopedStore } from "./workspaceWindowScope";
 import { persist } from "zustand/middleware";
 import type { EnrollmentTokenParts } from "@/services/enrollment/enrollmentToken";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
@@ -249,9 +250,7 @@ interface UIStore {
   toggleMobileSftpTwoPanes: () => void;
 }
 
-export const useUIStore = create<UIStore>()(
-  persist(
-    (set) => {
+const createUiState: StateCreator<UIStore> = (set) => {
       /** A synced preference edit: stamp the section clock and push it. */
       const setPref = (patch: Partial<UIStore>) => {
         set({ ...patch, prefsUpdatedAt: settingsStamp() });
@@ -395,8 +394,10 @@ export const useUIStore = create<UIStore>()(
         setHostPanelPinned: (pinned) => set({ hostPanelPinned: pinned }),
         toggleMobileSftpTwoPanes: () => set((s) => ({ mobileSftpTwoPanes: !s.mobileSftpTwoPanes })),
       };
-    },
-    {
+};
+
+export const mainUIStore = create<UIStore>()(
+  persist(createUiState, {
       name: "voltius-ui",
       version: 1,
       // v0 → v1: plugin right-panel section ids became "${pluginId}:${sectionId}"
@@ -440,3 +441,32 @@ export const useUIStore = create<UIStore>()(
     },
   ),
 );
+
+export const useUIStore = scopedStore<UIStore, typeof mainUIStore>(mainUIStore, (scope) => {
+  const local = createStore(createUiState);
+  const followPreferences = (s: UIStore, prev?: UIStore) => {
+    if (prev && s.prefsUpdatedAt === prev.prefsUpdatedAt) return;
+    local.setState({ uiScale: s.uiScale, terminalFontSize: s.terminalFontSize, homeLayoutMode: s.homeLayoutMode,
+      homeSortMode: s.homeSortMode, keychainLayoutMode: s.keychainLayoutMode, keychainSortMode: s.keychainSortMode,
+      portForwardingLayoutMode: s.portForwardingLayoutMode, portForwardingSortMode: s.portForwardingSortMode,
+      membersLayoutMode: s.membersLayoutMode, membersSortMode: s.membersSortMode, snippetsLayoutMode: s.snippetsLayoutMode,
+      knownHostsLayoutMode: s.knownHostsLayoutMode, prefsUpdatedAt: s.prefsUpdatedAt });
+  };
+  const main = mainUIStore.getState();
+  local.setState({ setUiScale: main.setUiScale, setTerminalFontSize: main.setTerminalFontSize,
+    setHomeLayoutMode: main.setHomeLayoutMode, setHomeSortMode: main.setHomeSortMode,
+    setKeychainLayoutMode: main.setKeychainLayoutMode, setKeychainSortMode: main.setKeychainSortMode,
+    setPortForwardingLayoutMode: main.setPortForwardingLayoutMode, setPortForwardingSortMode: main.setPortForwardingSortMode,
+    setMembersLayoutMode: main.setMembersLayoutMode, setMembersSortMode: main.setMembersSortMode,
+    setSnippetsLayoutMode: main.setSnippetsLayoutMode, setKnownHostsLayoutMode: main.setKnownHostsLayoutMode });
+  followPreferences(main);
+  scope.cleanup.add(mainUIStore.subscribe(followPreferences));
+  return local;
+});
+
+/** Bring the terminal view forward in the window where a launch was requested. */
+export function goToTerminal(ui = useUIStore.getState()): void {
+  ui.setSidebarOpen(false);
+  ui.setSftpPanelOpen(false);
+  ui.setActiveNav("terminal");
+}

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { usePaneDragController } from "./usePaneDragController";
 import { useDragStore } from "@/stores/dragStore";
 import { findLeafBySession, useLayoutStore } from "@/stores/layoutStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
+import * as terminalWindows from "@/services/terminalWindows";
 
 const s = (id: string, connectionId: string) => ({ id, connectionId, connectionName: connectionId, status: "connected", type: "ssh" }) as never;
 
@@ -21,6 +22,18 @@ beforeEach(() => {
   useSessionStore.setState({ sessions: [s("w1", "web"), s("w2", "web"), s("d1", "db"), s("x1", "x")], activeSessionId: "w1" });
   useLayoutStore.setState({ titlebarOrder: ["session:w1", "session:w2", "session:d1", "session:x1"], splitTabs: [], root: null });
   renderHook(() => usePaneDragController());
+});
+afterEach(() => { vi.restoreAllMocks(); });
+
+it("tears off a captured tab drag once when the pointer leaves the native viewport", () => {
+  const move = vi.spyOn(terminalWindows, "moveTerminalTab").mockImplementation(() => undefined);
+  act(() => useDragStore.getState().beginTabDrag("d1", 100, 20));
+  act(() => {
+    const clientX = window.innerWidth + 40;
+    window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX, clientY: 20 }));
+    window.dispatchEvent(new MouseEvent("mouseup", { clientX, clientY: 20 }));
+  });
+  expect(move).toHaveBeenCalledExactlyOnceWith("session:d1", "new");
 });
 
 describe("stack drags", () => {

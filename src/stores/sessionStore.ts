@@ -1,9 +1,11 @@
-import { create } from "zustand";
+import { create, createStore } from "zustand";
+import { scopedStore, interactionWindow } from "./workspaceWindowScope";
+import { useTerminalWindows, ownerOfSession } from "./terminalWindowStore";
 import { keyCertificate } from "@/services/keyCertificate";
 import { reportWakeStep, wakeBeforeConnect } from "@/services/wakeOnLan";
 import i18n from "@/i18n";
 import type { Connection, ConnectionFormData, ContainerTarget, NetbirdChallenge, NetbirdSettings, TailscaleAuth, ConnectRetryOverride, IdentitySaveAs, TerminalSession, SerialConnectParams, SerialLine } from "@/types";
-import { sshConnect, sshDisconnect, sshDisconnectForReconnect, sshDetectDistro, sshSendInput } from "@/services/ssh";
+import { sshConnect, sshDisconnect, sshDisconnectForReconnect, sshDetectDistro } from "@/services/ssh";
 import { carriersOf, containerExecOpen, containerTargetOf } from "@/services/containerExec";
 import { resolveKeepalive } from "@/utils/keepalive";
 import { normalizeTabTitle } from "@/utils/sessionLabel";
@@ -26,7 +28,7 @@ import { auditContextForVaultId } from "@/services/auditContextResolver";
 import { reportAuditClientEvent, type ClientAuditAction } from "@/services/auditReporter";
 import { useConnectionStore, connectionToFormData } from "./connectionStore";
 import { findSavedHostMatch } from "./savedHostMatch";
-import { useUIStore } from "./uiStore";
+import { goToTerminal, useUIStore } from "./uiStore";
 import { preferredShellSetting } from "./terminalSettingsStore";
 import { getToggle, hostToggle } from "./toggleSettingsStore";
 import { useLayoutStore } from "./layoutStore";
@@ -213,13 +215,18 @@ async function buildSshConnectOptions(
  * the tab the user is working in, so it leaves both the active session and the
  * split view untouched — unless there is no active session to preserve.
  */
-export function addSession(set: SessionSetter, session: TerminalSession, options: OpenOptions = {}) {
-  const focus = !options.background || useSessionStore.getState().activeSessionId === null;
+export function addSession(set: SessionSetter, session: TerminalSession, options: OpenOptions = {}, scope = interactionWindow()) {
+  const surface = scope && useTerminalWindows.getState().windows.find((w) => w.id === scope.id);
+  const active = surface ? surface.activeSessionId : mainSessionStore.getState().activeSessionId;
+  const focus = !options.background || active === null;
   set((s) => ({
     sessions: [...s.sessions, session],
-    activeSessionId: focus ? session.id : s.activeSessionId,
+    activeSessionId: focus && !surface ? session.id : s.activeSessionId,
   }));
-  if (focus) useLayoutStore.getState().setSplitTabActive(false);
+  if (surface) {
+    useTerminalWindows.getState().move([session.id], focus ? session.id : active, surface);
+    if (focus) useLayoutStore.forWindow(scope).getState().setSplitTabActive(false);
+  } else if (focus) useLayoutStore.getState().setSplitTabActive(false);
 }
 
 export function localSessionDraft(id: string, shell: string | undefined, connectionName = formatLocalShellTitle(shell ?? null)): TerminalSession {
@@ -250,11 +257,12 @@ export async function settleLocalSpawn(sessionId: string, spawn: Promise<unknown
 async function startLocalSession(set: SessionSetter, cwd?: string): Promise<void> {
   if (refuseWhilePreviewing()) return;
   const sessionId = crypto.randomUUID();
+  const scope = interactionWindow();
+  const ui = useUIStore.forWindow(scope).getState();
   const shell = await policyShell(preferredShellSetting.get() ?? undefined);
-  addSession(set, localSessionDraft(sessionId, shell));
+  addSession(set, localSessionDraft(sessionId, shell), {}, scope);
   await settleLocalSpawn(sessionId, spawnLocalSession(sessionId, shell, cwd, getToggle("shell-integration")));
-  useUIStore.getState().setActiveNav("terminal");
-  useUIStore.getState().setSidebarOpen(false);
+  goToTerminal(ui);
 }
 
 async function startSession(
@@ -722,7 +730,7 @@ function beginConnection(set: SessionSetter, connectionId: string, initialCwd?: 
 async function connectConnection(
   set: SessionSetter,
   connectionId: string,
-  options: OpenOptions & { keepFailedSession?: boolean } = {},
+  options: OpenOptions & { keepFailedSession?: boolean; initialCwd?: string } = {},
 ): Promise<string> {
   const connection = findConnection(connectionId);
   if (!connection) throw new Error(i18n.t("common.error.connectionNotFound"));
@@ -745,7 +753,7 @@ async function connectConnection(
   try {
     const credentials = await resolveConnectionCredentials(connection);
     const sessionConnection = { ...connection, username: credentials.username };
-    await connectSshSession(set, sessionConnection, sessionId, credentials);
+    await connectSshSession(set, sessionConnection, sessionId, credentials, options.initialCwd);
   } catch (err) {
     // connectSshSession already marks the session as "error"; if the failure
     // happened earlier (e.g. credential resolution), mark it here so the
@@ -787,7 +795,7 @@ async function saveIdentityChoice(connection: Connection, saveAs: IdentitySaveAs
   if (teamId) await picks.setVaultDefault(teamId, identityId);
 }
 
-export const useSessionStore = create<SessionStore>((set, get) => ({
+export const mainSessionStore = create<SessionStore>((set, get) => ({
   sessions: [],
   activeSessionId: null,
 
@@ -834,15 +842,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   connectAt: async (connectionId, cwd) => {
     if (refuseWhilePreviewing(connectionTarget(connectionId))) return;
-    await get().connect(connectionId);
-    const session = get().sessions.find((s) => s.id === get().activeSessionId);
-    if (session) {
-      // Brief delay so the shell prompt has time to appear before we send cd
-      await new Promise((r) => setTimeout(r, 400));
-      await sshSendInput(session.id, encodeTerminalInput(`cd "${cwd}"\r`, session.encoding));
-    }
-    useUIStore.getState().setActiveNav("terminal");
-    useUIStore.getState().setSidebarOpen(false);
+    const ui = useUIStore.getState();
+    await connectConnection(set as SessionSetter, connectionId, { initialCwd: cwd });
+    goToTerminal(ui);
   },
 
   connectSerial: async (connectionId) => {
@@ -851,9 +853,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     if (!connection) throw new Error(i18n.t("common.error.connectionNotFound"));
 
     const sessionId = crypto.randomUUID();
+    const ui = useUIStore.getState();
     await startSerialSession(set as SessionSetter, connection, sessionId);
-    useUIStore.getState().setActiveNav("terminal");
-    useUIStore.getState().setSidebarOpen(false);
+    goToTerminal(ui);
   },
 
   connectSerialEphemeral: async (initialPort?: string) => {
@@ -868,8 +870,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       initialSerialPort: initialPort,
     };
     addSession(set as SessionSetter, session);
-    useUIStore.getState().setActiveNav("terminal");
-    useUIStore.getState().setSidebarOpen(false);
+    goToTerminal();
   },
 
   connectSerialEphemeralFinalize: async (sessionId, params) => {
@@ -979,7 +980,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       sessions: remaining,
       activeSessionId:
         state.activeSessionId === sessionId
-          ? (remaining[remaining.length - 1]?.id ?? null)
+          ? ([...remaining].reverse().find((s) => !ownerOfSession(s.id))?.id ?? null)
       : state.activeSessionId,
     });
     useLayoutStore.getState().removeSession(sessionId);
@@ -1269,7 +1270,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       sessions: remaining,
       activeSessionId:
         state.activeSessionId === sessionId
-          ? (remaining[remaining.length - 1]?.id ?? null)
+          ? ([...remaining].reverse().find((s) => !ownerOfSession(s.id))?.id ?? null)
       : state.activeSessionId,
     });
     useLayoutStore.getState().removeSession(sessionId);
@@ -1277,6 +1278,25 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     usePanelSftpStore.getState().closeSession(sessionId);
   },
 }));
+
+export const useSessionStore = scopedStore<SessionStore, typeof mainSessionStore>(mainSessionStore, (scope) => {
+  const local = createStore<SessionStore>(() => ({
+    ...mainSessionStore.getState(), sessions: [], activeSessionId: null,
+    setActive: (id) => useTerminalWindows.getState().activate(scope.id, id),
+  }));
+  const sync = () => {
+    const surface = useTerminalWindows.getState().windows.find((w) => w.id === scope.id);
+    const sessions = mainSessionStore.getState().sessions.filter((s) => surface?.sessionIds.includes(s.id));
+    const activeSessionId = surface?.activeSessionId ?? null;
+    const previous = local.getState();
+    if (previous.activeSessionId !== activeSessionId || previous.sessions.length !== sessions.length ||
+      sessions.some((s, i) => s !== previous.sessions[i])) local.setState({ sessions, activeSessionId });
+  };
+  sync();
+  scope.cleanup.add(mainSessionStore.subscribe(sync));
+  scope.cleanup.add(useTerminalWindows.subscribe(sync));
+  return local;
+});
 
 /**
  * The transport a session's bytes travel over, for callers holding only an id —
@@ -1293,7 +1313,7 @@ export function encodeSessionText(sessionId: string, text: string): Uint8Array {
 }
 
 onConnectionsRevoked((revoked) => {
-  const closing = useSessionStore.getState().sessions.filter(
+  const closing = mainSessionStore.getState().sessions.filter(
     (s) => revoked.has(s.connectionId) && s.type !== "local" && s.type !== "multiplayer",
   );
   if (closing.length === 0) return;

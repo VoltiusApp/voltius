@@ -38,6 +38,7 @@ type Load =
 
 /** `onNotImage` hands the tab back to the text editor when the bytes turn out not to be an image. */
 export function ImageView({ doc, onNotImage }: { doc: EditorDoc; onNotImage: () => void }) {
+  const markImage = useEditorStore((s) => s.markDocImage);
   const { t } = useTranslation();
   const [limit, setLimit] = useState(IMAGE_PREVIEW_MAX_BYTES);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
@@ -57,13 +58,13 @@ export function ImageView({ doc, onNotImage }: { doc: EditorDoc; onNotImage: () 
         if (cancelled) return;
         url = URL.createObjectURL(new Blob([bytes], { type: mime }));
         setLoad({ kind: "ready", url, mime, size: bytes.length });
-        useEditorStore.getState().markDocImage(doc.id);
+        markImage(doc.id);
       })
       .catch((error: EditorReadError | string) => {
         if (cancelled) return;
         if (typeof error !== "string" && error.kind === "binary") return onNotImage();
         // The backend only reports an image as too large after sniffing it as one.
-        if (typeof error !== "string" && error.kind === "too_large") useEditorStore.getState().markDocImage(doc.id);
+        if (typeof error !== "string" && error.kind === "too_large") markImage(doc.id);
         setLoad({ kind: "error", error });
       });
     return () => {

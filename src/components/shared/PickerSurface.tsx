@@ -1,5 +1,6 @@
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { useEffect, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { useIsMobile } from "@/utils/platform";
 import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
@@ -40,6 +41,8 @@ export function PickerSurface({
    *  hover-opened surface has no gap for the pointer to fall through. */
   gap?: number;
 }) {
+  const ownerDocument = useWindowDocument();
+  const view = ownerDocument.defaultView ?? window;
   const isMobile = useIsMobile();
   const popover = useAnchoredPopover(open && !isMobile, onClose, anchorRef);
   const [pos, setPos] = useState<Pos>({ left: 0, width: 0, maxHeight });
@@ -56,21 +59,21 @@ export function PickerSurface({
       // edge, so it is pinned by `right` instead of a computed `left`.
       const w = width === "content" ? undefined : (width ?? r.width);
       const edge = w === undefined
-        ? (align === "right" ? { right: Math.max(8, window.innerWidth - r.right) } : { left: r.left })
+        ? (align === "right" ? { right: Math.max(8, view.innerWidth - r.right) } : { left: r.left })
         : { left: align === "right" ? Math.max(8, r.right - w) : r.left };
-      const spaceBelow = window.innerHeight - r.bottom - 8;
+      const spaceBelow = view.innerHeight - r.bottom - 8;
       const spaceAbove = r.top - 8;
       const goUp = spaceBelow < 150 && spaceAbove > spaceBelow;
       setPos(goUp
-        ? { bottom: window.innerHeight - r.top + gap, ...edge, width: w, maxHeight: Math.min(spaceAbove, maxHeight) }
+        ? { bottom: view.innerHeight - r.top + gap, ...edge, width: w, maxHeight: Math.min(spaceAbove, maxHeight) }
         : { top: r.bottom + gap, ...edge, width: w, maxHeight: Math.min(spaceBelow, maxHeight) });
     };
     measure();
-    window.addEventListener("scroll", measure, true); // capture: catch scrolls in any ancestor
-    window.addEventListener("resize", measure);
+    view.addEventListener("scroll", measure, true); // capture: catch scrolls in any ancestor
+    view.addEventListener("resize", measure);
     return () => {
-      window.removeEventListener("scroll", measure, true);
-      window.removeEventListener("resize", measure);
+      view.removeEventListener("scroll", measure, true);
+      view.removeEventListener("resize", measure);
     };
   }, [open, isMobile, anchorRef, width, maxHeight, align, gap]);
 
@@ -80,7 +83,7 @@ export function PickerSurface({
 
   if (!popover.mounted) return null;
 
-  return createPortal(
+  return createWindowPortal(
     <div
       ref={popover.panelRef}
       onMouseDownCapture={popover.onMouseDownCapture}

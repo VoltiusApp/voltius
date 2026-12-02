@@ -1,3 +1,4 @@
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { useEffect } from "react";
 import { matchShortcut } from "@/stores/shortcutStore";
 
@@ -17,7 +18,7 @@ const nativeInputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.proto
 const nativeTextareaSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
 
 function setNativeValue(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  const setter = el instanceof HTMLTextAreaElement ? nativeTextareaSetter : nativeInputSetter;
+  const setter = el.tagName === "TEXTAREA" ? nativeTextareaSetter : nativeInputSetter;
   setter?.call(el, value);
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
@@ -32,6 +33,7 @@ function getOrCreate(el: Element, currentValue: string): InputHistory {
 }
 
 export function useInputUndo() {
+  const view = useWindowDocument().defaultView ?? window;
   useEffect(() => {
     const onInput = (e: Event) => {
       if (suppressNext) { suppressNext = false; return; }
@@ -84,11 +86,11 @@ export function useInputUndo() {
     };
 
     // Capture phase so we intercept before React's synthetic events
-    window.addEventListener("input", onInput, true);
-    window.addEventListener("keydown", onKeyDown, true);
+    view.addEventListener("input", onInput, true);
+    view.addEventListener("keydown", onKeyDown, true);
     return () => {
-      window.removeEventListener("input", onInput, true);
-      window.removeEventListener("keydown", onKeyDown, true);
+      view.removeEventListener("input", onInput, true);
+      view.removeEventListener("keydown", onKeyDown, true);
     };
-  }, []);
+  }, [view]);
 }

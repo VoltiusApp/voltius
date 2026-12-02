@@ -1,3 +1,4 @@
+import { WorkspaceDialogs } from "@/components/layout/WorkspaceDialogs";
 import { useEffect, useState } from "react";
 import { startSshLinks } from "@/services/hostLinks";
 import DesktopShell from "@/components/layout/DesktopShell";
@@ -5,8 +6,6 @@ import { lazyNamed } from "@/utils/lazyNamed";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import SplashScreen from "@/components/layout/SplashScreen";
 import AppLockOverlay from "@/components/layout/AppLockOverlay";
-import SettingsModal from "@/components/settings/SettingsModal";
-import { ImportExportModal } from "@/components/import-export/ImportExportModal";
 import { SnippetVariableModal } from "@/components/terminal/SnippetVariableModal";
 import { PendingSequenceModal } from "@/components/terminal/PendingSequenceModal";
 import { useKeyboard } from "@/hooks/useKeyboard";
@@ -35,11 +34,7 @@ import { startTeamVaultNames } from "@/services/teamVaultNames";
 import { startTeamDataScrub } from "@/services/teamDataScrub";
 import { startDeepLinks } from "@/services/deepLink";
 import { NotificationToastContainer } from "@/components/notifications/NotificationToastContainer";
-import ThemeCreator from "@/components/theme-creator/ThemeCreator";
 import { PromoHost } from "@/components/promos/PromoHost";
-import CloudAuthModal from "@/components/layout/CloudAuthModal";
-import EnrollModal from "@/components/enrollment/EnrollModal";
-import WhatsNewModal from "@/components/changelog/WhatsNewModal";
 import { EmailVerificationRequiredModal } from "@/components/notifications/EmailVerificationRequiredModal";
 import { SyncedPluginConsentHost } from "@/components/settings/SyncedPluginConsentHost";
 import { DeepLinkConfirmModal } from "@/components/terminal/DeepLinkConfirmModal";
@@ -104,16 +99,11 @@ function App() {
   return (
     <div className="chrome-frame h-full w-full flex flex-col overflow-hidden animate-fadeIn">
       {isMobileShell ? <MobileShell /> : <DesktopShell />}
-      <SettingsModal />
-      <ImportExportModal />
 
+      <WorkspaceDialogs />
       <NotificationToastContainer />
       {!isMobileShell && <FileAccessRequestModal />}
-      <ThemeCreator />
       <PromoHost />
-      <CloudAuthModal />
-      <EnrollModal />
-      <WhatsNewModal />
       <EmailVerificationRequiredModal />
       <DeepLinkConfirmModal />
       <SyncedPluginConsentHost />

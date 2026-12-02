@@ -1,5 +1,13 @@
 {
   "layout": {
+    "terminalWindows": {
+      "move": "Déplacer l’onglet vers une fenêtre",
+      "newWindow": "Nouvelle fenêtre",
+      "mainWindow": "Fenêtre principale",
+      "windowName": "Fenêtre {{number}} · {{title}}",
+      "openFailed": "Impossible d’ouvrir la fenêtre.",
+      "unlockMain": "Déverrouiller dans la fenêtre principale"
+    },
     "nav": {
       "hosts": "Hôtes",
       "keychain": "Trousseau",

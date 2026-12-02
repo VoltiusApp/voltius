@@ -43,6 +43,7 @@ vi.mock("@/services/auditReporter", () => ({ reportAuditClientEvent: vi.fn() }))
 vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: vi.fn(() => ({})) }));
 
 import { useSessionStore } from "./sessionStore";
+import { sshConnect } from "@/services/ssh";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -77,5 +78,13 @@ describe("background open", () => {
     await useSessionStore.getState().connect("c1");
 
     expect(useSessionStore.getState().activeSessionId).not.toBe(first);
+  });
+
+  test("opening an SFTP directory passes it to the new SSH session even if another tab takes focus", async () => {
+    const opening = useSessionStore.getState().connectAt("c1", "/srv/site");
+    const opened = useSessionStore.getState().activeSessionId;
+    useSessionStore.getState().setActive("another-tab");
+    await opening;
+    expect(sshConnect).toHaveBeenCalledWith(expect.objectContaining({ sessionId: opened, initialCwd: "/srv/site" }));
   });
 });

@@ -303,7 +303,7 @@ function ensureLifecycleSetup() {
   });
 }
 
-async function ensureQuitHandler() {
+export async function ensureQuitHandler() {
   if (_quitHandlerRegistered) return;
   _quitHandlerRegistered = true;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -311,7 +311,10 @@ async function ensureQuitHandler() {
   // win.destroy() deadlocks on Windows (message pump waiting for handler
   // to return, handler waiting for destroy to be processed by message pump).
   // Use a Rust-side exit instead, which bypasses the JS/WebView2 layer.
-  const quit = () => { invoke("force_quit").catch(() => {}); };
+  const quit = () => {
+    window.dispatchEvent(new Event("voltius:before-quit"));
+    void invoke("force_quit").catch(() => {});
+  };
   await win.onCloseRequested(async (event) => {
     event.preventDefault();
     const callbacks = [..._onBeforeQuit];

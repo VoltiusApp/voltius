@@ -1,4 +1,5 @@
-import { create } from "zustand";
+import { create, createStore, type StateCreator } from "zustand";
+import { scopedStore } from "./workspaceWindowScope";
 import { moveItem, samePairUnordered } from "@/components/filetransfer/editor/tabDragCore";
 
 export interface EditorDoc {
@@ -47,7 +48,7 @@ function patchFileTabs(tabs: EditorTab[], match: (t: EditorDoc) => boolean, patc
 
 const patchFileTab = (tabs: EditorTab[], id: string, patch: Partial<EditorDoc>) => patchFileTabs(tabs, (t) => t.id === id, patch);
 
-export const useEditorStore = create<EditorState>((set, get) => ({
+const createEditorState: StateCreator<EditorState> = (set, get) => ({
   tabs: [],
   activeTabId: null,
   openDoc: ({ sftpId, path, hostLabel, autoSave, readOnly }) => {
@@ -97,4 +98,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   markDocImage: (id) => set((s) => ({ tabs: patchFileTab(s.tabs, id, { image: true }) })),
   setSftpReadOnly: (sftpId, readOnly) =>
     set((s) => ({ tabs: patchFileTabs(s.tabs, (t) => t.sftpId === sftpId, { readOnly }) })),
-}));
+});
+const mainEditorStore = create(createEditorState);
+export const useEditorStore = scopedStore<EditorState, typeof mainEditorStore>(mainEditorStore, () => createStore(createEditorState));

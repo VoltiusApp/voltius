@@ -1,4 +1,4 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow, Window as NativeWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -16,7 +16,6 @@ import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { holdsControl } from "@/utils/multiplayerControl";
 import { ShareMenu } from "@/components/terminal/ShareMenu";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { usePfToastBridge } from "@/hooks/usePfToastBridge";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { SyncDropdown } from "@/components/layout/SyncDropdown";
 import { usePluginInstaller } from "@/components/settings/usePluginInstaller";
@@ -26,6 +25,9 @@ import { useMcpOwnershipStore } from "@/stores/mcpOwnershipStore";
 import { McpMark, mcpOwnerTitle } from "@/components/shared/McpMark";
 import { findLeaf, firstLeaf, getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
 import { shouldSuppressDragClick } from "@/components/panes/usePaneDragController";
+import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { useWindowSessions } from "@/stores/terminalWindowStore";
+import { terminalWindowMenu } from "@/services/terminalWindows";
 import { mergeTitlebarItems } from "@/utils/titlebarOrder";
 import { orderPinnedFirst } from "@/utils/pinnedOrder";
 import { useAllConnections } from "@/hooks/useAllConnections";
@@ -49,7 +51,7 @@ import { useToggle } from "@/stores/toggleSettingsStore";
 import { useLastActiveByHost, useSessionTabHandlers } from "@/hooks/useTitlebarTabState";
 import { SFTP_TAB_ICON } from "@/lib/conceptIcons";
 
-const appWindow = getCurrentWindow();
+
 
 /** A split tab's title, noting how many more sessions it holds. */
 function splitTitle(t: TFunction, label: string, more: number): string {
@@ -57,6 +59,8 @@ function splitTitle(t: TFunction, label: string, more: number): string {
 }
 
 export default function TitleBar() {
+  const scope = useWorkspaceWindow();
+  const nativeWindow = () => scope ? NativeWindow.getByLabel(`terminal-${scope.id}`) : Promise.resolve(getCurrentWindow());
   const { t } = useTranslation();
   const setActiveNav = useUIStore((s) => s.setActiveNav);
   const leaveTerminal = useUIStore((s) => s.leaveTerminal);
@@ -70,9 +74,11 @@ export default function TitleBar() {
   const setHostPanelPinned = useUIStore((s) => s.setHostPanelPinned);
   const [grouped] = useToggle("group-tabs-by-host");
   const activeThemeName = useThemeStore((s) => s.getActiveTheme().name);
-  const { sessions, activeSessionId } = useSessionStore();
+  const { sessions: allSessions, activeSessionId } = useSessionStore();
+  const sessions = useWindowSessions(allSessions);
   const connections = useAllConnections();
-  const splitTabs = useLayoutStore((s) => s.splitTabs);
+  const allSplitTabs = useLayoutStore((s) => s.splitTabs);
+  const splitTabs = allSplitTabs.filter((tab) => getPaneSessionIds(tab.root).some((id) => sessions.some((s) => s.id === id)));
   const activeSplitTabId = useLayoutStore((s) => s.activeSplitTabId);
   const splitTabActive = useLayoutStore((s) => s.splitTabActive);
   const titlebarOrder = useLayoutStore((s) => s.titlebarOrder);
@@ -87,8 +93,6 @@ export default function TitleBar() {
   const titleBarItems = useStatusBarContributions("titlebar.right");
   const mcpOwners = useMcpOwnershipStore((s) => s.owners);
   const mcpBusy = useMcpOwnershipStore((s) => s.busy);
-
-  usePfToastBridge();
 
   const { providers: syncProviders, effective: sync } = useSyncProviders();
   const syncInstaller = usePluginInstaller();
@@ -152,6 +156,7 @@ export default function TitleBar() {
 
   const isSftpCompact = !sftpPanelOpen && sessions.length > 0;
   const draggedSession = titlebarDropActive ? sessions.find((session) => session.id === draggedSessionId) : null;
+  const allKeys = visibleTitlebarKeys(allSessions, allSplitTabs);
   const visibleItemKeys = visibleTitlebarKeys(sessions, splitTabs);
   const orderedItemKeys = orderPinnedFirst(mergeTitlebarItems(titlebarOrder, visibleItemKeys), isPinned);
   const titlebarItems = buildTitlebarItems(orderedItemKeys, sessions, splitTabs, grouped, isPinned);
@@ -167,8 +172,8 @@ export default function TitleBar() {
   }, [isDraggingIntoTitlebar, tabStrip.stopAutoScroll]);
 
   useEffect(() => {
-    syncTitlebarOrder(visibleItemKeys, grouped ? titlebarKeyGroupOf : undefined);
-  }, [syncTitlebarOrder, visibleItemKeys.join("|"), grouped]);
+    if (!scope) syncTitlebarOrder(allKeys, grouped ? titlebarKeyGroupOf : undefined);
+  }, [scope, syncTitlebarOrder, allKeys.join("|"), grouped]);
 
   useEffect(() => {
     if (sessions.length === 0) leaveTerminal();
@@ -448,15 +453,15 @@ export default function TitleBar() {
                 closeLabel: t("layout.titleBar.closeTab"),
                 onClose: () => closeTabById(menuSession.id),
                 onRename: () => setRenaming({ kind: "session", id: menuSession.id }),
-                extras: menuExtras,
+                extras: [...menuExtras, ...terminalWindowMenu(`session:${menuSession.id}`, scope?.id)],
               })
-            : splitTabMenuItems({
+            : [...terminalWindowMenu(`split:${menuSplitTab!.id}`, scope?.id), ...splitTabMenuItems({
                 tab: menuSplitTab!,
                 t,
                 onFocusPane: (paneId) => handleUnifiedTabClick(menuSplitTab!.id, paneId),
                 onClose: () => closeUnifiedTab(menuSplitTab!.id),
                 onRename: () => setRenaming({ kind: "split", id: menuSplitTab!.id }),
-              })}
+              })]}
           pos={tabMenuPos}
           onClose={closeTabMenu}
         />
@@ -594,13 +599,13 @@ export default function TitleBar() {
 
       {/* Window controls */}
       <div className="flex items-center gap-0.5 px-2 shrink-0">
-        <TitleBarBtn onClick={() => appWindow.minimize()} title={t("layout.titleBar.minimize")}>
+        <TitleBarBtn onClick={() => void nativeWindow().then((w) => w?.minimize())} title={t("layout.titleBar.minimize")}>
           <Icon icon="lucide:minus" width={20} />
         </TitleBarBtn>
-        <TitleBarBtn onClick={() => appWindow.toggleMaximize()} title={t("layout.titleBar.maximize")}>
+        <TitleBarBtn onClick={() => void nativeWindow().then((w) => w?.toggleMaximize())} title={t("layout.titleBar.maximize")}>
           <Icon icon="lucide:square" width={15} />
         </TitleBarBtn>
-        <TitleBarBtn onClick={() => appWindow.close()} title={t("layout.titleBar.close")}>
+        <TitleBarBtn onClick={() => void nativeWindow().then((w) => w?.close())} title={t("layout.titleBar.close")}>
           <Icon icon="lucide:x" width={20} />
         </TitleBarBtn>
       </div>

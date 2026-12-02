@@ -10,6 +10,7 @@ import { useSessionStore, settleLocalSpawn, spawnLocalSession } from "./sessionS
 import { resumeIfStranded } from "./reconnectBackoff";
 import { useLayoutStore, getPaneSessionIds, type SplitTab } from "./layoutStore";
 import { useUIStore } from "./uiStore";
+import { applyWindowView } from "./workspaceWindowView";
 import { inBackground } from "@/services/authPrompt";
 import { isReplaceSyncPending, whenLoginSyncSettled } from "@/services/loginSyncGate";
 import { setRestoreScrollOffset } from "@/hooks/useTerminal";
@@ -63,7 +64,7 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
   }
 
   const snapshot = readWorkspaceSnapshot();
-  if (!snapshot || snapshot.sessions.length === 0 || useSessionStore.getState().sessions.length > 0) {
+  if (!snapshot || (!snapshot.sessions.length && !snapshot.windows?.length && !snapshot.mainView) || useSessionStore.getState().sessions.length > 0) {
     startWorkspaceSnapshotSync();
     return;
   }
@@ -92,6 +93,13 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
 
   useUIStore.getState().setActiveNav("terminal");
   useUIStore.getState().setSidebarOpen(false);
+
+  if (snapshot.windows?.length) {
+    const { restoreTerminalWindows } = await import("@/services/terminalWindows");
+    await restoreTerminalWindows(snapshot.windows);
+  }
+
+  if (snapshot.mainView) applyWindowView(snapshot.mainView);
 
   // 2. Wait for terminals to mount, then track state changes from here on.
   await waitForTerminalMount();

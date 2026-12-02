@@ -1,4 +1,5 @@
-import { create } from "zustand";
+import { create, createStore, type StateCreator } from "zustand";
+import { scopedStore } from "./workspaceWindowScope";
 import type { SplitPosition } from "@/stores/layoutStore";
 
 export type DragType = "tab" | "pane";
@@ -49,7 +50,7 @@ const initial = {
   dropTarget: null,
 };
 
-export const useDragStore = create<DragStore>((set) => ({
+const createDragState: StateCreator<DragStore> = (set) => ({
   ...initial,
   lastDragEndedAt: 0,
 
@@ -64,7 +65,9 @@ export const useDragStore = create<DragStore>((set) => ({
   setDropTarget: (target) => set({ dropTarget: target }),
   endDrag: () => set((state) => ({ ...initial, lastDragEndedAt: state.isDragging ? Date.now() : state.lastDragEndedAt })),
   cancelDrag: () => set({ ...initial, lastDragEndedAt: Date.now() }),
-}));
+});
+const mainDragStore = create(createDragState);
+export const useDragStore = scopedStore<DragStore, typeof mainDragStore>(mainDragStore, () => createStore(createDragState));
 
 export function shouldSuppressDragClick() {
   return Date.now() - useDragStore.getState().lastDragEndedAt < 50;

@@ -1,5 +1,13 @@
 {
   "layout": {
+    "terminalWindows": {
+      "move": "Přesunout kartu do okna",
+      "newWindow": "Nové okno",
+      "mainWindow": "Hlavní okno",
+      "windowName": "Okno {{number}} · {{title}}",
+      "openFailed": "Okno se nepodařilo otevřít.",
+      "unlockMain": "Odemknout v hlavním okně"
+    },
     "nav": {
       "hosts": "Hosty",
       "keychain": "Klíčenka",

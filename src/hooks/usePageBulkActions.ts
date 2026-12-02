@@ -1,3 +1,4 @@
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef } from "react";
 import type { NavItem } from "@/stores/uiStore";
 import { isNavPageVisible } from "@/utils/navPageVisible";
@@ -19,6 +20,8 @@ interface Options {
  * once per navItem and always read the latest state without re-registering.
  */
 export function usePageBulkActions({ navItem, filteredIds, selectedIdSet, setSelection, onDelete }: Options) {
+  const ownerDocument = useWindowDocument();
+  const view = ownerDocument.defaultView ?? window;
   const ref = useRef({ filteredIds, selectedIdSet, setSelection, onDelete });
   ref.current = { filteredIds, selectedIdSet, setSelection, onDelete };
 
@@ -27,8 +30,8 @@ export function usePageBulkActions({ navItem, filteredIds, selectedIdSet, setSel
       if (!isNavPageVisible(navItem)) return;
       ref.current.setSelection(ref.current.filteredIds);
     };
-    window.addEventListener("voltius:select-all", handleSelectAll);
-    return () => window.removeEventListener("voltius:select-all", handleSelectAll);
+    view.addEventListener("voltius:select-all", handleSelectAll);
+    return () => view.removeEventListener("voltius:select-all", handleSelectAll);
   }, [navItem]);
 
   useEffect(() => {
@@ -39,8 +42,8 @@ export function usePageBulkActions({ navItem, filteredIds, selectedIdSet, setSel
       const ids = [...sel];
       if (ids.length > 0 && !refuseWhilePreviewing()) cb(ids);
     };
-    window.addEventListener("voltius:delete", handleDelete);
-    return () => window.removeEventListener("voltius:delete", handleDelete);
+    view.addEventListener("voltius:delete", handleDelete);
+    return () => view.removeEventListener("voltius:delete", handleDelete);
   }, [navItem]);
 
   useEffect(() => {
@@ -49,7 +52,7 @@ export function usePageBulkActions({ navItem, filteredIds, selectedIdSet, setSel
       const sel = ref.current.selectedIdSet;
       if (sel.size === 1 && !refuseWhilePreviewing()) requestRename([...sel][0]);
     };
-    window.addEventListener("voltius:rename", handleRename);
-    return () => window.removeEventListener("voltius:rename", handleRename);
+    view.addEventListener("voltius:rename", handleRename);
+    return () => view.removeEventListener("voltius:rename", handleRename);
   }, [navItem]);
 }

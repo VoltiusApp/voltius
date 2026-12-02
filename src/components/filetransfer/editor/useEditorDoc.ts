@@ -1,3 +1,4 @@
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { readEditorFile, writeEditorFile, type EditorReadError } from "@/services/sftp";
@@ -40,6 +41,8 @@ export function createDebouncedSaver(
 
 /** Loads one editor document and saves it (button, Ctrl+S, auto-save); shared by the desktop tab and the mobile screen. */
 export function useEditorDoc(doc: EditorDoc) {
+  const ownerDocument = useWindowDocument();
+  const view = ownerDocument.defaultView ?? window;
   const { t } = useTranslation();
   const maxBytes = useSftpSettingsStore((s) => s.editorMaxBytes);
   const setDirty = useEditorStore((s) => s.setDirty);
@@ -119,8 +122,8 @@ export function useEditorDoc(doc: EditorDoc) {
         void save();
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    view.addEventListener("keydown", onKey);
+    return () => view.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content, asImage, loading, error, doc.readOnly]);
 

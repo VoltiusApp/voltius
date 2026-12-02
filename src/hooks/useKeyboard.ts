@@ -1,3 +1,6 @@
+import { ownerOfSession } from "@/stores/terminalWindowStore";
+import { useAppLockStore } from "@/stores/appLockStore";
+import { useWindowDocument, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useEffect } from "react";
 import { useUIStore } from "@/stores/uiStore";
 import { usePluginStore } from "@/stores/pluginStore";
@@ -16,8 +19,12 @@ import { pluginSectionIdOf } from "@/components/terminal/terminalPanels";
 const CLIPBOARD_TABS = new Set(["hosts", "keychain", "port-forwarding", "snippets"]);
 
 export function useKeyboard() {
+  const scope = useWorkspaceWindow();
+  const doc = useWindowDocument();
+  const view = doc.defaultView ?? window;
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (useAppLockStore.getState().kind) return;
       const target = e.target as HTMLElement;
       const tag = target.tagName;
       const isInput = tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
@@ -62,7 +69,7 @@ export function useKeyboard() {
         const isPluginSectionSearchable = pluginSectionId !== null &&
           usePluginStore.getState().rightPanelSections.get(pluginSectionId)?.providesPanelSearch === true;
         if (rightPanelOpen && (BUILTIN_SEARCHABLE_SECTIONS.includes(rightPanelSection) || isPluginSectionSearchable)) {
-          window.dispatchEvent(new CustomEvent("voltius:focus-panel-search"));
+          view.dispatchEvent(new CustomEvent("voltius:focus-panel-search"));
         } else if (activeNav === "terminal") {
           const activeId = useSessionStore.getState().activeSessionId;
           if (activeId) openTerminalSearch(activeId);
@@ -98,7 +105,7 @@ export function useKeyboard() {
       if (CLIPBOARD_TABS.has(useUIStore.getState().activeNav)) {
         // A live text selection owns Ctrl+C: copying a hostname out of a card
         // must reach the OS clipboard, not put the card on the vault clipboard.
-        const hasTextSelection = !(window.getSelection()?.isCollapsed ?? true);
+        const hasTextSelection = !(view.getSelection()?.isCollapsed ?? true);
         for (const [id, event] of [
           ["copy", "voltius:clipboard-copy"],
           ["cut", "voltius:clipboard-cut"],
@@ -107,7 +114,7 @@ export function useKeyboard() {
           if (matchShortcut(id, e)) {
             if (id === "copy" && hasTextSelection) return;
             e.preventDefault();
-            window.dispatchEvent(new CustomEvent(event));
+            view.dispatchEvent(new CustomEvent(event));
             return;
           }
         }
@@ -115,7 +122,7 @@ export function useKeyboard() {
 
       if (primaryOnly(e) && !e.shiftKey && !e.altKey && e.key === "a") {
         e.preventDefault();
-        window.dispatchEvent(new CustomEvent("voltius:select-all"));
+        view.dispatchEvent(new CustomEvent("voltius:select-all"));
         return;
       }
 
@@ -139,7 +146,7 @@ export function useKeyboard() {
       ] as const) {
         if (matchShortcut(id, e)) {
           e.preventDefault();
-          window.dispatchEvent(new CustomEvent(event));
+          view.dispatchEvent(new CustomEvent(event));
           return;
         }
       }
@@ -173,7 +180,7 @@ export function useKeyboard() {
       if (matchShortcut("next-tab", e)) {
         e.preventDefault();
         const { activeSessionId, setActive } = useSessionStore.getState();
-        const sessions = sessionsPinnedFirst(useSessionStore.getState().sessions);
+        const sessions = sessionsPinnedFirst(useSessionStore.getState().sessions.filter((s) => ownerOfSession(s.id)?.id === scope?.id));
         if (sessions.length > 1 && activeSessionId) {
           const idx = sessions.findIndex((s) => s.id === activeSessionId);
           const next = sessions[(idx + 1) % sessions.length];
@@ -185,7 +192,7 @@ export function useKeyboard() {
       if (matchShortcut("prev-tab", e)) {
         e.preventDefault();
         const { activeSessionId, setActive } = useSessionStore.getState();
-        const sessions = sessionsPinnedFirst(useSessionStore.getState().sessions);
+        const sessions = sessionsPinnedFirst(useSessionStore.getState().sessions.filter((s) => ownerOfSession(s.id)?.id === scope?.id));
         if (sessions.length > 1 && activeSessionId) {
           const idx = sessions.findIndex((s) => s.id === activeSessionId);
           const prev = sessions[(idx - 1 + sessions.length) % sessions.length];
@@ -195,7 +202,7 @@ export function useKeyboard() {
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+    view.addEventListener("keydown", handleKeyDown);
+    return () => view.removeEventListener("keydown", handleKeyDown);
+  }, [view, scope]);
 }

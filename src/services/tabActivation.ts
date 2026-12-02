@@ -1,26 +1,52 @@
-import { findLeaf, findSessionPane, firstLeaf, useLayoutStore } from "@/stores/layoutStore";
-import { useSessionStore } from "@/stores/sessionStore";
-import { useUIStore } from "@/stores/uiStore";
+import { findLeaf, findSessionPane, firstLeaf, mainLayoutStore, useLayoutStore } from "@/stores/layoutStore";
+import { mainSessionStore } from "@/stores/sessionStore";
+import { ownerOfSession, useTerminalWindows } from "@/stores/terminalWindowStore";
+import { windowScope, type WindowScope } from "@/stores/workspaceWindowScope";
+import { mainUIStore, useUIStore } from "@/stores/uiStore";
+
+export function selectSessionLayout(sessionId: string, scope?: WindowScope) {
+  const layout = useLayoutStore.forWindow(scope).getState();
+  const pane = findSessionPane(layout.splitTabs, sessionId);
+  if (!pane) {
+    if (layout.splitTabActive) layout.setSplitTabActive(false);
+    return;
+  }
+  const tab = layout.splitTabs.find((t) => t.id === pane.tabId)!;
+  if (!layout.splitTabActive || layout.activeSplitTabId !== tab.id) layout.activateSplitTab(tab.id);
+  if (tab.activePaneId !== pane.paneId) layout.setActivePane(pane.paneId);
+  if (tab.maximizedPaneId && tab.maximizedPaneId !== pane.paneId) layout.setMaximized(pane.paneId);
+}
+
+function focusDetached(sessionId: string) {
+  const owner = ownerOfSession(sessionId);
+  if (!owner) return false;
+  const scope = windowScope(owner.id);
+  selectSessionLayout(sessionId, scope);
+  const ui = useUIStore.forWindow(scope).getState();
+  ui.setSftpPanelOpen(false);
+  ui.setActiveNav("terminal");
+  useTerminalWindows.getState().activate(owner.id, sessionId);
+  owner.root.ownerDocument.defaultView?.focus();
+  return true;
+}
 
 export function activateSessionTab(sessionId: string): void {
-  useUIStore.getState().setSftpPanelOpen(false);
-  useLayoutStore.getState().setSplitTabActive(false);
-  useSessionStore.getState().setActive(sessionId);
-  useUIStore.getState().setActiveNav("terminal");
+  if (focusDetached(sessionId)) return;
+  mainUIStore.getState().setSftpPanelOpen(false);
+  mainLayoutStore.getState().setSplitTabActive(false);
+  mainSessionStore.getState().setActive(sessionId);
+  mainUIStore.getState().setActiveNav("terminal");
 }
 
 export function activateSplitTabPane(tabId: string, paneId?: string): void {
-  useUIStore.getState().setSftpPanelOpen(false);
-  useLayoutStore.getState().activateSplitTab(tabId);
-  if (paneId) {
-    useLayoutStore.getState().setActivePane(paneId);
-    // A maximized sibling would otherwise keep the whole tab and hide the picked pane.
-    if (useLayoutStore.getState().maximizedPaneId) useLayoutStore.getState().setMaximized(paneId);
-  }
-  const layout = useLayoutStore.getState();
-  const leaf = findLeaf(layout.root, layout.activePaneId) ?? firstLeaf(layout.root);
-  if (leaf) useSessionStore.getState().setActive(leaf.sessionId);
-  useUIStore.getState().setActiveNav("terminal");
+  const tab = mainLayoutStore.getState().splitTabs.find((item) => item.id === tabId);
+  const target = tab && (findLeaf(tab.root, paneId ?? tab.activePaneId) ?? firstLeaf(tab.root));
+  if (!target) return;
+  if (focusDetached(target.sessionId)) return;
+  selectSessionLayout(target.sessionId);
+  mainSessionStore.getState().setActive(target.sessionId);
+  mainUIStore.getState().setSftpPanelOpen(false);
+  mainUIStore.getState().setActiveNav("terminal");
 }
 
 /** Bring a session forward wherever it lives: its own tab, or its pane in a split. */

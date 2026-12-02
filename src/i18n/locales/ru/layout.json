@@ -1,5 +1,13 @@
 {
   "layout": {
+    "terminalWindows": {
+      "move": "Переместить вкладку в окно",
+      "newWindow": "Новое окно",
+      "mainWindow": "Главное окно",
+      "windowName": "Окно {{number}} · {{title}}",
+      "openFailed": "Не удалось открыть окно.",
+      "unlockMain": "Разблокировать в главном окне"
+    },
     "nav": {
       "hosts": "Хосты",
       "keychain": "Ключи",

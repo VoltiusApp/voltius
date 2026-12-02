@@ -1,6 +1,6 @@
 import { writeClipboard } from "../../utils/clipboard";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { invoke } from "@/lib/invoke";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
@@ -414,7 +414,7 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
       {pos && <ContextMenu items={menuItems} pos={pos} onClose={close} />}
 
       {/* System info popover — portal to escape overflow-hidden pane */}
-      {showDistroInfo && distroRect && showDistroPopover && createPortal(
+      {showDistroInfo && distroRect && showDistroPopover && createWindowPortal(
         <div style={{ ...tooltipStyle, top: distroRect.bottom + 6, left: distroRect.left, display: "flex", alignItems: "center", gap: 10, whiteSpace: "nowrap" }}>
           <Icon
             icon={icon}
@@ -457,7 +457,7 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
       )}
 
       {/* Latency sparkline popover — portal to escape overflow-hidden pane */}
-      {showSparkline && latencyRect && sparklineSnapshot.length >= 2 && createPortal(
+      {showSparkline && latencyRect && sparklineSnapshot.length >= 2 && createWindowPortal(
         <div style={{ ...tooltipStyle, top: latencyRect.bottom + 6, left: latencyRect.left }}>
           <svg width={80} height={20} style={{ display: "block" }}>
             <polyline
