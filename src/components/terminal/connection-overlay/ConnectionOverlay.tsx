@@ -98,6 +98,7 @@ export default function ConnectionOverlay({
   const checking = isConnecting && (netbirdChallenge || tailscaleAuth);
   const verify = tailscaleAuth?.state === "verify" ? tailscaleAuth : undefined;
   const checkUrl = netbirdChallenge?.verificationUri ?? verify?.url;
+  const verifying = checking && !!checkUrl;
   const authDetail = tailscaleAuth?.state === "authenticating"
     ? "Tailscale SSH"
     : steps.find((step) => step.id === "authenticating")?.detail;
@@ -119,16 +120,14 @@ export default function ConnectionOverlay({
   return (
     <DismissBlockedContext.Provider value={dismissBlocked}>
       <div className={className ?? "absolute inset-0 z-20 flex items-center justify-center bg-(--t-bg-terminal)"}>
-        <div className={`flex max-w-full flex-col items-center text-center ${checking ? "@container w-lg max-h-full gap-4 overflow-y-auto px-4 py-4" : "w-80 gap-6"}`}>
-          <div className={checking ? "flex w-full items-center gap-3 text-left wrap-anywhere" : "contents"}>
-            <ConnectionHeader
-              icon={icon}
-              name={name}
-              subtitle={subtitle}
-              isConnecting={isConnecting}
-              showSpecialPanel={!!showSpecialPanel}
-            />
-          </div>
+        <div className={`flex max-w-full flex-col items-center gap-6 text-center ${verifying ? "@container w-lg" : "w-80"} ${checking ? "max-h-full overflow-y-auto px-2 py-3" : ""}`}>
+          <ConnectionHeader
+            icon={icon}
+            name={name}
+            subtitle={subtitle}
+            isConnecting={isConnecting}
+            showSpecialPanel={!!showSpecialPanel}
+          />
 
           {conflict && !isError ? (
             <HostKeyConflictPanel conflict={conflict} resolving={resolving} onResolve={(action) => void resolveConflict(action)} />
