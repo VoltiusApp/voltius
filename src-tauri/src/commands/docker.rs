@@ -9,7 +9,7 @@ use crate::{
     docker::{
         discover::{self, FoundDatabase},
         engine::Engine,
-        local, remote,
+        local, native, remote,
         stream::DockerLogStreamManager,
         types::{
             ContainerAction, DockerContainer, DockerImage, DockerNetwork, DockerStack,
@@ -155,7 +155,10 @@ pub async fn docker_discover_databases(
                 discover::reach(target, via, &route, &known_hosts, &progress).await?
             }
         };
-        Ok::<_, AppError>(discover::discover(host.using(engine)).await?)
+        let containers = discover::discover(host.clone().using(engine)).await;
+        let found = containers.as_deref().unwrap_or(&[]);
+        let installed = native::discover_native(&host, found).await;
+        Ok::<_, AppError>(native::merge(containers, installed)?)
     };
     attempt.run(Box::pin(run)).await
 }

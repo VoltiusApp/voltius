@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use voltius_db::Engine as DbEngine;
 
+use super::discover::{tls_for, FoundDatabase, FoundKind, Target, Via};
 use crate::ssh::exec::{run_captured_with_stdin, shell_quote, Captured};
 use crate::ssh::session::Machine;
 
@@ -301,6 +302,134 @@ pub(crate) async fn login_works(
         .is_some_and(|out| out.code == Some(0))
 }
 
+/// What a container search left a port to: a native row there would be the same server twice.
+fn taken_by_container(containers: &[FoundDatabase], host: &str, port: u16) -> bool {
+    containers
+        .iter()
+        .filter_map(|c| c.target.as_ref())
+        .any(|t| {
+            matches!(t.via, Via::HostNetwork | Via::Published) && t.host == host && t.port == port
+        })
+}
+
+fn native_row(
+    listener: &Listener,
+    engine: DbEngine,
+    database: Option<String>,
+    login: Option<Login>,
+) -> FoundDatabase {
+    let name = format!("{engine:?}").to_lowercase();
+    let (host, port) = (listener.host.clone(), listener.port);
+    let (username, password) = login.map(|l| (l.user, l.password)).unzip();
+    FoundDatabase {
+        id: format!(
+            "native:{name}:{host}:{port}:{}",
+            database.as_deref().unwrap_or("")
+        ),
+        kind: FoundKind::Native,
+        container: None,
+        image: None,
+        runtime: None,
+        process: listener.process.clone(),
+        rootless: false,
+        engine,
+        tls_mode: tls_for(engine),
+        label: None,
+        target: Some(Target {
+            host,
+            port,
+            via: Via::Native,
+            network: None,
+        }),
+        database,
+        username,
+        password,
+        password_file: None,
+    }
+}
+
+/// One row per listed database, or one per server whose databases could not be listed.
+pub(crate) fn native_rows(
+    found: Vec<(Listener, DbEngine, Option<Vec<String>>)>,
+    login: impl Fn(DbEngine, u16, Option<&str>) -> Option<Login>,
+    containers: &[FoundDatabase],
+) -> Vec<FoundDatabase> {
+    let mut rows = Vec::new();
+    for (listener, engine, databases) in found {
+        if taken_by_container(containers, &listener.host, listener.port) {
+            continue;
+        }
+        let databases = databases.map_or(vec![None], |names| names.into_iter().map(Some).collect());
+        for database in databases {
+            let found_login = login(engine, listener.port, database.as_deref());
+            rows.push(native_row(&listener, engine, database, found_login));
+        }
+    }
+    rows
+}
+
+/// A host without a container engine still shows what is installed on it.
+pub(crate) fn merge(
+    containers: Result<Vec<FoundDatabase>, String>,
+    native: Vec<FoundDatabase>,
+) -> Result<Vec<FoundDatabase>, String> {
+    match containers {
+        Ok(mut rows) => {
+            rows.extend(native);
+            Ok(rows)
+        }
+        Err(e) if e == "docker_not_found" || !native.is_empty() => Ok(native),
+        Err(e) => Err(e),
+    }
+}
+
+/// Native databases on `host`; nothing when its shell runs in an LXC or the host can't be read.
+pub async fn discover_native(host: &Machine, containers: &[FoundDatabase]) -> Vec<FoundDatabase> {
+    if host.inside.is_some() {
+        return Vec::new();
+    }
+    let Some(facts) = host_facts(host).await else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for listener in listeners(&facts.ss) {
+        let Some(engine) = engine_of(&listener, facts.mariadbd_installed) else {
+            continue;
+        };
+        let databases = list_databases(host, engine, listener.port, facts.root).await;
+        found.push((listener, engine, databases));
+    }
+    let mut logins = Vec::new();
+    for (listener, engine, databases) in &found {
+        let names: Vec<Option<&str>> = match databases {
+            Some(list) => list.iter().map(|n| Some(n.as_str())).collect(),
+            None => vec![None],
+        };
+        for name in names {
+            let candidate = match engine {
+                DbEngine::Postgres => {
+                    pgpass_login(&facts.pgpass, listener.port, name.unwrap_or("postgres"))
+                }
+                _ => my_cnf_login(&facts.my_cnf, &facts.ssh_user),
+            };
+            let Some(candidate) = candidate else { continue };
+            if login_works(host, *engine, listener.port, name, &candidate).await {
+                logins.push((*engine, listener.port, name.map(str::to_string), candidate));
+            }
+        }
+    }
+    native_rows(
+        found,
+        |engine, port, db| {
+            logins
+                .iter()
+                .find(|(e, p, d, _)| *e == engine && *p == port && d.as_deref() == db)
+                .map(|(_, _, _, l)| l.clone())
+        },
+        containers,
+    )
+}
+
 /// The databases a listing names, without the servers' own.
 pub fn database_names(listing: &str) -> Vec<String> {
     listing
@@ -314,6 +443,7 @@ pub fn database_names(listing: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::docker::discover::{FoundKind, Target, Via};
 
     const SS: &str = "\
 LISTEN 0      4096       127.0.0.1:23700      0.0.0.0:*    users:((\"docker-proxy\",pid=1032483,fd=8))
@@ -536,6 +666,156 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
                 .unwrap();
         assert!(!plain.root && !plain.mariadbd_installed);
         assert!(parse_facts("sh: not found").is_none());
+    }
+
+    fn container_row(host: &str, port: u16, via: Via) -> FoundDatabase {
+        let mut row = native_rows(
+            vec![(
+                listener(host, port, Some("postgres")),
+                DbEngine::Postgres,
+                None,
+            )],
+            |_, _, _| None,
+            &[],
+        )
+        .remove(0);
+        row.kind = FoundKind::Container;
+        row.target = Some(Target {
+            host: host.into(),
+            port,
+            via,
+            network: None,
+        });
+        row
+    }
+
+    #[test]
+    fn native_row_on_a_container_port_is_dropped() {
+        let found = || {
+            vec![(
+                listener("127.0.0.1", 5432, Some("postgres")),
+                DbEngine::Postgres,
+                Some(vec!["app".to_string()]),
+            )]
+        };
+        for via in [Via::HostNetwork, Via::Published] {
+            let containers = [container_row("127.0.0.1", 5432, via)];
+            assert!(
+                native_rows(found(), |_, _, _| None, &containers).is_empty(),
+                "{via:?}"
+            );
+        }
+        let elsewhere = [container_row("172.18.0.2", 5432, Via::Container)];
+        assert_eq!(native_rows(found(), |_, _, _| None, &elsewhere).len(), 1);
+    }
+
+    #[test]
+    fn unlisted_server_gives_one_row() {
+        let rows = native_rows(
+            vec![(
+                listener("127.0.0.1", 3306, Some("mariadbd")),
+                DbEngine::Mariadb,
+                None,
+            )],
+            |_, _, _| None,
+            &[],
+        );
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        assert_eq!(row.database, None);
+        assert_eq!(row.id, "native:mariadb:127.0.0.1:3306:");
+        assert_eq!(row.kind, FoundKind::Native);
+        assert_eq!(row.process.as_deref(), Some("mariadbd"));
+        assert_eq!(row.tls_mode, voltius_db::TlsMode::Disable);
+        let target = row.target.as_ref().unwrap();
+        assert_eq!(
+            (target.host.as_str(), target.port, target.via),
+            ("127.0.0.1", 3306, Via::Native)
+        );
+    }
+
+    #[test]
+    fn rows_per_database_carry_login() {
+        let rows = native_rows(
+            vec![(
+                listener("127.0.0.1", 5432, Some("postgres")),
+                DbEngine::Postgres,
+                Some(vec!["app".to_string(), "shop".to_string()]),
+            )],
+            |engine, port, db| {
+                (engine == DbEngine::Postgres && port == 5432 && db == Some("app")).then(|| Login {
+                    user: "alice".into(),
+                    password: "pw".into(),
+                })
+            },
+            &[],
+        );
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].database.as_deref(), Some("app"));
+        assert_eq!(rows[0].username.as_deref(), Some("alice"));
+        assert_eq!(rows[0].password.as_deref(), Some("pw"));
+        assert_eq!(rows[1].id, "native:postgres:127.0.0.1:5432:shop");
+        assert_eq!(rows[1].password, None);
+    }
+
+    fn one_native() -> Vec<FoundDatabase> {
+        native_rows(
+            vec![(
+                listener("127.0.0.1", 3306, Some("mariadbd")),
+                DbEngine::Mariadb,
+                None,
+            )],
+            |_, _, _| None,
+            &[],
+        )
+    }
+
+    #[test]
+    fn docker_not_found_with_native_rows_returns_rows() {
+        let merged = merge(Err("docker_not_found".into()), one_native()).unwrap();
+        assert_eq!(merged.len(), 1);
+    }
+
+    #[test]
+    fn docker_not_found_without_rows_is_empty_ok() {
+        assert!(merge(Err("docker_not_found".into()), Vec::new())
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn other_docker_error_without_rows_is_returned() {
+        assert_eq!(
+            merge(Err("docker_daemon_down".into()), Vec::new()).unwrap_err(),
+            "docker_daemon_down"
+        );
+        assert_eq!(
+            merge(Err("docker_daemon_down".into()), one_native())
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn containers_come_first() {
+        let container = container_row("172.18.0.2", 5432, Via::Container);
+        let merged = merge(Ok(vec![container]), one_native()).unwrap();
+        assert_eq!(
+            merged.iter().map(|r| r.kind).collect::<Vec<_>>(),
+            [FoundKind::Container, FoundKind::Native]
+        );
+    }
+
+    #[test]
+    fn found_database_wire_shape() {
+        let json = serde_json::to_value(&one_native()[0]).unwrap();
+        assert_eq!(json["kind"], "native");
+        assert_eq!(json["id"], "native:mariadb:127.0.0.1:3306:");
+        assert_eq!(json["container"], serde_json::Value::Null);
+        assert_eq!(json["runtime"], serde_json::Value::Null);
+        assert_eq!(json["process"], "mariadbd");
+        assert_eq!(json["target"]["via"], "native");
     }
 
     #[test]
