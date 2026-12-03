@@ -363,7 +363,7 @@ fn running_ids(ps: &str) -> Vec<String> {
 }
 
 fn inspect_line(quoted: &[String]) -> String {
-    format!("docker inspect --type container {}", quoted.join(" "))
+    format!("docker inspect --type container -- {}", quoted.join(" "))
 }
 
 fn says_rootless(info: &str) -> bool {
@@ -437,9 +437,11 @@ pub async fn discover(host: Machine) -> Result<Vec<FoundDatabase>, String> {
     }
 }
 
+// Docker and Podman fall back to an id prefix, so a name like `cafe` can match another container.
 fn address_in(inspect: &str, name: &str) -> Result<String, String> {
     parse_inspect_all(inspect)?
-        .first()
+        .iter()
+        .find(|c| c.name.trim_start_matches('/') == name)
         .and_then(container_ip)
         .map(|(_, ip)| ip.to_string())
         .ok_or_else(|| format!("Container {name} has no address on its host: is it running?"))
@@ -451,20 +453,29 @@ pub async fn container_address(
     container: &ContainerRef,
 ) -> Result<String, String> {
     let host = Machine::over(handle, Some(container.runtime));
-    let out = engine_captured(
-        &host,
-        &inspect_line(&[shell_quote(&container.name)]),
-        INSPECT_TIMEOUT,
-    )
-    .await?;
+    let name = &container.name;
+    let out = engine_captured(&host, &inspect_line(&[shell_quote(name)]), INSPECT_TIMEOUT)
+        .await
+        .map_err(|code| resolve_error(&code, name))?;
     if out.code != Some(0) {
-        return Err(format!(
-            "Container {} was not found on its host: {}",
-            container.name,
-            out.stderr.trim()
-        ));
+        return Err(resolve_error(&engine_error(out.code, &out.stderr), name));
     }
-    address_in(&out.stdout_text(), &container.name)
+    address_in(&out.stdout_text(), name)
+}
+
+fn resolve_error(code: &str, name: &str) -> String {
+    match code {
+        "docker_timeout" => "The container engine on the host didn't answer in time".into(),
+        "docker_permission_denied" => {
+            "No permission to run the container engine on the host".into()
+        }
+        "docker_not_found" => "The container engine isn't installed on the host".into(),
+        "docker_daemon_down" => "The container engine on the host isn't running".into(),
+        other => format!(
+            "Container {name} was not found on its host: {}",
+            other.trim_start_matches("docker_failed: ")
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -848,6 +859,30 @@ mod tests {
             .contains("orders"));
         assert!(address_in("[]", "orders").is_err());
         assert!(address_in("Error: no such object", "orders").is_err());
+    }
+
+    #[test]
+    fn an_id_prefix_match_never_stands_in_for_a_missing_name() {
+        let other = r#"[{"Id":"cafe1234","Name":"/billing","NetworkSettings":{"Networks":{"n":{"IPAddress":"10.0.2.2"}}}}]"#;
+        assert!(address_in(other, "cafe").is_err());
+    }
+
+    #[test]
+    fn names_cannot_be_read_as_options() {
+        assert_eq!(
+            inspect_line(&[shell_quote("--latest")]),
+            "docker inspect --type container -- '--latest'"
+        );
+    }
+
+    #[test]
+    fn resolve_errors_are_worded() {
+        assert!(resolve_error("docker_timeout", "db").contains("in time"));
+        assert!(resolve_error("docker_permission_denied", "db").contains("permission"));
+        assert!(
+            resolve_error("docker_failed: Error: No such container: db", "db")
+                .starts_with("Container db was not found on its host: Error: No such container")
+        );
     }
 
     #[test]
