@@ -134,6 +134,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
           header={{ title: menuTable.table, subtitle: menuTable.schema }}
           items={[
             { label: t("database.export.openTable"), icon: "lucide:play", onClick: () => void openTable(sessionId, menuTable) },
+            { label: t("database.table.showStructure"), icon: "lucide:list-tree", onClick: () => void openTable(sessionId, menuTable, "structure") },
+            { label: t("database.table.showDdl"), icon: "lucide:code", onClick: () => void openTable(sessionId, menuTable, "ddl") },
             {
               label: t("database.export.table"),
               icon: "lucide:download",

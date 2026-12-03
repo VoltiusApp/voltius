@@ -29,6 +29,9 @@ import { formIdentifierProps, formInputClass, formInputStyle } from "@/component
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
+import type { DbTableView } from "@/stores/databaseWorkbenchStore";
+import { TableDetailsView, detailsSummary, useDdlActions } from "../shared/TableDetailsView";
+import { useTableViewOptions } from "../shared/tableViews";
 import MobileFilterBar from "@/components/mobile/MobileFilterBar";
 import MobileListRow from "@/components/mobile/MobileListRow";
 import MobileSectionHeading from "@/components/mobile/MobileSectionHeading";
@@ -106,7 +109,9 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
               />
             </div>
             {view === "tables" && <TablesView sessionId={sessionId} session={session} connected={connected} onOpened={() => setView("results")} />}
-            {view === "query" && <QueryView sessionId={sessionId} session={session} connection={connection} viewRef={viewRef} connected={connected} />}
+            {view === "query" && (
+              <QueryView sessionId={sessionId} session={session} connection={connection} viewRef={viewRef} connected={connected} onShowTable={() => setView("results")} />
+            )}
             {view === "results" && <ResultsView sessionId={sessionId} session={session} connection={connection} />}
             <DiscardStagedPrompt sessionId={sessionId} session={session} />
           </>
@@ -170,8 +175,8 @@ function TablesView({ sessionId, session, connected, onOpened }: {
   const [tables, views] = groups.map((g) => g.tables.length);
 
   const refOf = (table: DbTableNode) => ({ schema: schema?.name ?? "", table: table.name });
-  const open = (table: DbTableNode) => {
-    void openTable(sessionId, refOf(table));
+  const open = (table: DbTableNode, view: DbTableView = "data") => {
+    void openTable(sessionId, refOf(table), view);
     onOpened();
   };
 
@@ -232,6 +237,8 @@ function TablesView({ sessionId, session, connected, onOpened }: {
           attr="mobile-db-table-action"
           choices={[
             { key: "open", label: t("database.export.openTable"), icon: "lucide:play", run: () => open(actionsFor) },
+            { key: "structure", label: t("database.table.showStructure"), icon: "lucide:list-tree", run: () => open(actionsFor, "structure") },
+            { key: "ddl", label: t("database.table.showDdl"), icon: "lucide:code", run: () => open(actionsFor, "ddl") },
             ...exportChoices(refOf(actionsFor)),
           ]}
           onClose={() => setActionsFor(null)}
@@ -253,8 +260,34 @@ function TablesView({ sessionId, session, connected, onOpened }: {
 
 type QuerySheet = "tabs" | "history" | "saved" | "limit" | "form";
 
-function QueryView({ sessionId, session, connection, viewRef, connected }: {
-  sessionId: string; session: DbSessionState; connection: Connection; viewRef: MutableRefObject<EditorView | null>; connected: boolean;
+function TableTabNote({ sessionId, table, onShow }: { sessionId: string; table: string; onShow: () => void }) {
+  const { t } = useTranslation();
+  const openTableAsQuery = useDatabaseStore((s) => s.openTableAsQuery);
+  return (
+    <div data-mobile-db-table-note className={`flex flex-col items-center gap-4 mx-4 mb-4 px-6 py-8 text-center ${CARD_PANE}`}>
+      <AvatarTile icon="lucide:table-2" iconSize={22} className="w-12 h-12 rounded-xl" />
+      <p className="text-sm text-(--t-text-secondary)">{t("database.table.openAsTable", { table })}</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" className="btn btn-secondary h-11 px-4 rounded-full text-sm flex items-center gap-2" onClick={() => openTableAsQuery(sessionId)}>
+          <Icon icon="lucide:file-code" width={18} />
+          {t("database.table.openAsQuery")}
+        </button>
+        <button type="button" className="btn btn-primary h-11 px-4 rounded-full text-sm flex items-center gap-2" onClick={onShow}>
+          <Icon icon="lucide:table-2" width={18} />
+          {t("database.table.showTable")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function QueryView({ sessionId, session, connection, viewRef, connected, onShowTable }: {
+  sessionId: string;
+  session: DbSessionState;
+  connection: Connection;
+  viewRef: MutableRefObject<EditorView | null>;
+  connected: boolean;
+  onShowTable: () => void;
 }) {
   const { t } = useTranslation();
   const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
@@ -283,23 +316,27 @@ function QueryView({ sessionId, session, connection, viewRef, connected }: {
         <IconOnlyButton {...HEADER_BUTTON} icon="lucide:history" label={t("database.history.toggle")} data-mobile-db-history="" onClick={() => setSheet("history")} />
         <IconOnlyButton {...HEADER_BUTTON} icon="lucide:bookmark" label={t("database.saved.toggle")} data-mobile-db-saved="" onClick={() => setSheet("saved")} />
       </div>
-      <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
-        <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />
-      </div>
-      <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
-        <ChipButton
-          label={rowLimitLabel(t, tab.rowLimit)}
-          ariaLabel={t("database.workspace.toolbar.rowLimit")}
-          className="h-12 px-4 rounded-full"
-          onClick={() => setSheet("limit")}
-        />
-        <RunButton
-          sessionId={sessionId}
-          session={session}
-          disabled={!connected || isBusy(session)}
-          onRun={() => runEditorSelection(sessionId, viewRef.current)}
-        />
-      </div>
+      {tab.table ? <TableTabNote sessionId={sessionId} table={tab.table.table} onShow={onShowTable} /> : (
+        <>
+          <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
+            <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />
+          </div>
+          <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
+            <ChipButton
+              label={rowLimitLabel(t, tab.rowLimit)}
+              ariaLabel={t("database.workspace.toolbar.rowLimit")}
+              className="h-12 px-4 rounded-full"
+              onClick={() => setSheet("limit")}
+            />
+            <RunButton
+              sessionId={sessionId}
+              session={session}
+              disabled={!connected || isBusy(session)}
+              onRun={() => runEditorSelection(sessionId, viewRef.current)}
+            />
+          </div>
+        </>
+      )}
       {sheet === "limit" && (
         <ChoiceSheet
           title={t("database.workspace.toolbar.rowLimit")}
@@ -428,10 +465,13 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
     if (editing.blocked) showHint(editing.blocked);
     else setOpened(editing.addRow());
   };
+  const details = tab.table && tab.view !== "data";
 
   return (
     <div className="relative flex flex-col flex-1 min-h-0">
-      {columns && (
+      {tab.table && <TableViewBar sessionId={sessionId} session={session} />}
+      {details && <TableDetailsView sessionId={sessionId} session={session} layout="list" header={false} />}
+      {!details && columns && (
         <MobileFilterBar
           attr="mobile-db-results-search"
           value={resultsFilter}
@@ -440,7 +480,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
           inset="px-4 pt-1 pb-1"
         />
       )}
-      {result && (
+      {!details && result && (
         <div className="shrink-0 flex items-center gap-3 px-4 py-2 min-h-12">
           <ResultsSummary result={result} shown={indices.length} className="text-sm text-(--t-text-secondary) tabular-nums" />
           {columns && (
@@ -478,19 +518,21 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
           )}
         </div>
       )}
-      <ResultsOutput
-        sessionId={sessionId}
-        session={session}
-        bannerClassName="mx-4 mb-2"
-        runningAction={<RunButton sessionId={sessionId} session={session} className="h-12 px-6 rounded-full text-sm" />}
-        renderRows={(columns, rows) => (layout === "cards"
-          ? <ResultCards columns={columns} rows={editing.rows} kinds={kinds} query={resultsFilter} onOpen={setOpened} />
-          : (
-            <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
-              <ResultsGrid columns={columns} measured={rows} rows={editing.rows} kinds={kinds} query={resultsFilter} fadeEdges />
-            </div>
-          ))}
-      />
+      {!details && (
+        <ResultsOutput
+          sessionId={sessionId}
+          session={session}
+          bannerClassName="mx-4 mb-2"
+          runningAction={<RunButton sessionId={sessionId} session={session} className="h-12 px-6 rounded-full text-sm" />}
+          renderRows={(columns, rows) => (layout === "cards"
+            ? <ResultCards columns={columns} rows={editing.rows} kinds={kinds} query={resultsFilter} onOpen={setOpened} />
+            : (
+              <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
+                <ResultsGrid columns={columns} measured={rows} rows={editing.rows} kinds={kinds} query={resultsFilter} fadeEdges />
+              </div>
+            ))}
+        />
+      )}
       {exporting && result && (
         <ActionSheet
           {...resultsExportHeader(t, result)}
@@ -505,6 +547,30 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
         <RowSheet key={openRow.key} row={openRow} columns={columns} editing={editing} onClose={() => setOpened(null)} />
       )}
       {editing.confirm}
+    </div>
+  );
+}
+
+function TableViewBar({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
+  const { t } = useTranslation();
+  const setTableView = useDatabaseStore((s) => s.setTableView);
+  const views = useTableViewOptions();
+  const tab = activeTab(session);
+  const ddl = useDdlActions(sessionId, session);
+  return (
+    <div data-mobile-db-table-views className="shrink-0 flex items-center gap-2 px-4 pt-1 pb-2">
+      <Pills value={tab.view} onChange={(view) => void setTableView(sessionId, view)} options={views.map(({ value, label }) => ({ value, label }))} />
+      {tab.view !== "data" && tab.details && (
+        <span className="ml-auto min-w-0 truncate text-xs text-(--t-text-dim) tabular-nums">
+          {tab.view === "structure" && detailsSummary(t, tab.details)}
+        </span>
+      )}
+      {tab.view === "ddl" && (
+        <>
+          <IconOnlyButton {...HEADER_BUTTON} icon={ddl.copied ? "lucide:check" : "lucide:copy"} label={t("common.action.copy")} disabled={!ddl.ddl} onClick={ddl.copy} />
+          <IconOnlyButton {...HEADER_BUTTON} icon="lucide:square-pen" label={t("database.table.openDdl")} disabled={!ddl.ddl} onClick={ddl.open} />
+        </>
+      )}
     </div>
   );
 }

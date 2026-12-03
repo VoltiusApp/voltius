@@ -1,7 +1,10 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { appendHistory, capStoredText, MAX_STORED_TEXT, type DbHistoryEntry, type DbHistoryInput } from "@/lib/database/history";
+import type { TableRef } from "@/lib/database/sql";
 import { historyEnabled, keptOnDisk, teamMark, type TypedOnHost } from "./localHistoryPolicy";
+
+export type DbTableView = "data" | "structure" | "ddl";
 
 export interface DbTabDraft {
   id: string;
@@ -9,9 +12,14 @@ export interface DbTabDraft {
   text: string;
   rowLimit: number;
   savedQueryId: string | null;
+  /** Set on a table's own tab, which shows that table instead of an editor. */
+  table: TableRef | null;
+  view: DbTableView;
 }
 
-const DRAFT_FIELDS = Object.keys({ id: 0, name: 0, text: 0, rowLimit: 0, savedQueryId: 0 } satisfies Record<keyof DbTabDraft, 0>) as (keyof DbTabDraft)[];
+const DRAFT_FIELDS = Object.keys(
+  { id: 0, name: 0, text: 0, rowLimit: 0, savedQueryId: 0, table: 0, view: 0 } satisfies Record<keyof DbTabDraft, 0>,
+) as (keyof DbTabDraft)[];
 
 export const pickDraft = (tab: DbTabDraft): DbTabDraft =>
   Object.fromEntries(DRAFT_FIELDS.map((k) => [k, tab[k]])) as unknown as DbTabDraft;

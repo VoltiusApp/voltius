@@ -1,9 +1,9 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    connect, export_table, ChangeKind, Collected, ConnectOptions, DbErrorKind, EditTarget, Engine,
-    ExecOptions, ExportFormat, RowChange, RowValues, Session, TableKind, TableRef, TlsMode,
-    TlsOptions, Transport, Value, ValueKind,
+    connect, export_table, ChangeKind, Collected, ConnectOptions, ConstraintKind, DbErrorKind,
+    EditTarget, Engine, ExecOptions, ExportFormat, RowChange, RowValues, Session, TableKind,
+    TableRef, TlsMode, TlsOptions, Transport, Value, ValueKind,
 };
 
 struct Case {
@@ -417,6 +417,51 @@ fn change(kind: ChangeKind, id: &str, new: Option<&str>, old: Option<&str>) -> R
     }
 }
 
+async fn check_describe(session: &mut dyn Session) {
+    collect(
+        session,
+        "CREATE INDEX voltius_live_i ON voltius_live_t (name)",
+        EXEC,
+    )
+    .await;
+    let schema = edit_target(session).await.schema;
+    let table = TableRef {
+        schema,
+        table: "voltius_live_t".into(),
+        qualify: true,
+    };
+    let details = session.describe_table(&table).await.unwrap();
+    let names: Vec<&str> = details.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["id", "name", "score", "twice"], "{details:?}");
+    assert!(details.columns[0].primary_key);
+    assert!(details.columns[1].nullable && details.columns[1].type_name.contains('2'));
+    assert!(details.columns[3].extra.is_some(), "{details:?}");
+    let index = details.indexes.iter().find(|i| i.name == "voltius_live_i");
+    assert_eq!(
+        index.map(|i| i.columns.clone()),
+        Some(vec!["name".to_owned()])
+    );
+    let key = details
+        .constraints
+        .iter()
+        .find(|c| c.kind == ConstraintKind::PrimaryKey);
+    assert_eq!(
+        key.map(|c| c.columns.clone()),
+        Some(vec!["id".to_owned()]),
+        "{details:?}"
+    );
+    assert!(
+        details.ddl.contains("voltius_live_t") && details.ddl.contains("voltius_live_i"),
+        "{}",
+        details.ddl
+    );
+    let missing = TableRef {
+        table: "voltius_live_missing".into(),
+        ..table
+    };
+    assert!(session.describe_table(&missing).await.is_err());
+}
+
 fn target_in(schema: &str, table: &str, key: &str) -> EditTarget {
     EditTarget {
         schema: schema.into(),
@@ -736,6 +781,7 @@ async fn suite(case: &Case) {
 
     let mut session = open(&opts, false).await;
     check_schema(case, session.as_mut()).await;
+    check_describe(session.as_mut()).await;
     let mut read_only = opts.clone();
     read_only.read_only = true;
     let mut guarded = open(&read_only, false).await;

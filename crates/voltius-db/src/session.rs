@@ -1,8 +1,9 @@
+use crate::describe::{describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange};
 use crate::sql::{edit_source, is_read_only_statement, EditSource};
 use crate::{
     Collected, Column, ColumnNode, ConnectOptions, DbError, DbErrorKind, Engine, ExecOptions,
-    ExecSummary, ResultSink, SchemaNode, SchemaTree, TableKind, TableNode, Value,
+    ExecSummary, ResultSink, SchemaNode, SchemaTree, TableKind, TableNode, TableRef, Value,
 };
 use futures_util::future::BoxFuture;
 use std::future::Future;
@@ -34,6 +35,7 @@ pub trait Session: Send {
     ) -> Result<Vec<String>, DbError>;
     /// The one table a plain `SELECT` reads; an unqualified name gets the schema it resolves to here.
     async fn edit_source(&mut self, sql: &str) -> Result<Option<EditSource>, DbError>;
+    async fn describe_table(&mut self, table: &TableRef) -> Result<TableDetails, DbError>;
     fn canceller(&self) -> Canceller;
     async fn close(self: Box<Self>);
 }
@@ -249,7 +251,7 @@ async fn rolled_back<D: Driver>(
     tx.end(driver, restore, result).await
 }
 
-async fn bound_rows<D: Driver>(
+pub(crate) async fn bound_rows<D: Driver>(
     driver: &mut D,
     sql: &str,
     params: &[Option<String>],
@@ -582,6 +584,13 @@ impl<D: Driver> Session for Conn<D> {
             source.schema = self.settle(result)?;
         }
         Ok(Some(source))
+    }
+
+    async fn describe_table(&mut self, table: &TableRef) -> Result<TableDetails, DbError> {
+        let (engine, gate) = (self.engine, self.gate.clone());
+        let work = describe_table(self.driver()?, engine, table);
+        let result = gate.run(work).await;
+        self.settle(result)
     }
 
     fn canceller(&self) -> Canceller {

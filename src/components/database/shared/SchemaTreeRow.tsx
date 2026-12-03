@@ -28,7 +28,7 @@ export const tableGroups = (schema: DbSchemaNode | undefined, needle = "") => TA
 
 export const tableIcon = (table: Pick<DbTableNode, "kind">) => (table.kind === "view" ? "lucide:eye" : "lucide:table");
 
-export const columnIcon = (column: DbColumnNode) => (column.primary_key ? "lucide:key-round" : FAMILY_ICON[typeFamily(column.type_name)]);
+export const columnIcon = (column: Pick<DbColumnNode, "primary_key" | "type_name">) => (column.primary_key ? "lucide:key-round" : FAMILY_ICON[typeFamily(column.type_name)]);
 
 export function ColumnTypeTag({ column }: { column: DbColumnNode }) {
   const { t } = useTranslation();

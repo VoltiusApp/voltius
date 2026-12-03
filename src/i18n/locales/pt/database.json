@@ -286,6 +286,59 @@
         "docker_timeout": "O motor de contentores não respondeu a tempo.",
         "docker_failed": "O motor de contentores falhou: {{detail}}"
       }
+    },
+    "table": {
+      "views": {
+        "data": "Dados",
+        "structure": "Estrutura",
+        "ddl": "DDL"
+      },
+      "refresh": "Atualizar",
+      "refreshTip": "Recarregar esta vista",
+      "openAsQuery": "Abrir como consulta",
+      "openAsQueryTip": "Abrir o SELECT desta tabela num novo separador de consulta",
+      "loading": "A ler a estrutura da tabela…",
+      "columns": "Colunas",
+      "indexes": "Índices",
+      "constraints": "Restrições",
+      "columnCount_one": "{{n}} coluna",
+      "columnCount_many": "{{n}} colunas",
+      "columnCount_other": "{{n}} colunas",
+      "indexCount_one": "{{n}} índice",
+      "indexCount_many": "{{n}} índices",
+      "indexCount_other": "{{n}} índices",
+      "constraintCount_one": "{{n}} restrição",
+      "constraintCount_many": "{{n}} restrições",
+      "constraintCount_other": "{{n}} restrições",
+      "head": {
+        "name": "Nome",
+        "type": "Tipo",
+        "flags": "Marcas",
+        "default": "Predefinição",
+        "columns": "Colunas",
+        "definition": "Definição",
+        "kind": "Tipo"
+      },
+      "flag": {
+        "primaryKey": "PK",
+        "notNull": "Não nulo",
+        "unique": "Único",
+        "primary": "Primário"
+      },
+      "kind": {
+        "primary_key": "Chave primária",
+        "unique": "Único",
+        "foreign_key": "Chave estrangeira",
+        "check": "Verificação"
+      },
+      "unnamed": "Sem nome",
+      "openDdl": "Abrir num separador de consulta",
+      "openDdlTip": "Editar este DDL num novo separador de consulta",
+      "ddlTab": "DDL de {{table}}",
+      "showStructure": "Mostrar estrutura",
+      "showDdl": "Mostrar DDL",
+      "openAsTable": "{{table}} está aberta como tabela.",
+      "showTable": "Mostrar tabela"
     }
   }
 }

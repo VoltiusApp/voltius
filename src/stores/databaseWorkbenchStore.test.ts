@@ -9,7 +9,7 @@ import { mergeDrafts, useDatabaseWorkbenchStore, type DbHostDrafts, type DbTabDr
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 
 const draft = (id: string, text = `SELECT ${id}`, savedQueryId: string | null = null): DbTabDraft =>
-  ({ id, name: id, text, rowLimit: 1000, savedQueryId });
+  ({ id, name: id, text, rowLimit: 1000, savedQueryId, table: null, view: "data" });
 const drafts = (...tabs: DbTabDraft[]): DbHostDrafts => ({ tabs, activeTabId: tabs[0]?.id ?? "" });
 const onDisk = () => JSON.parse(localStorage.getItem("voltius-database-workbench") ?? "{}").state ?? {};
 const store = () => useDatabaseWorkbenchStore.getState();

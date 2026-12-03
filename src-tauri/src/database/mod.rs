@@ -24,8 +24,8 @@ use tauri::{AppHandle, State};
 use tokio::sync::Mutex;
 use voltius_db::{
     Canceller, Column, ConnectOptions, DbError, DbErrorKind, EditSource, EditTarget, Engine,
-    ExecOptions, ExecSummary, ExportFormat, ResultSink, RowChange, SchemaTree, Session, TableRef,
-    TlsMode, TlsOptions, Transport, Value,
+    ExecOptions, ExecSummary, ExportFormat, ResultSink, RowChange, SchemaTree, Session,
+    TableDetails, TableRef, TlsMode, TlsOptions, Transport, Value,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -421,6 +421,18 @@ pub async fn db_edit_source(
     let mut slot = entry.session.lock().await;
     let session = live(&mut slot)?;
     Ok(session.edit_source(&sql).await?)
+}
+
+#[tauri::command]
+pub async fn db_describe_table(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    table: TableRef,
+) -> Result<TableDetails, AppError> {
+    let entry = sessions.get(&session_id)?;
+    let mut slot = entry.session.lock().await;
+    let session = live(&mut slot)?;
+    Ok(session.describe_table(&table).await?)
 }
 
 #[tauri::command]

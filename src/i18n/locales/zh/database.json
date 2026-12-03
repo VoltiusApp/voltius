@@ -258,6 +258,53 @@
         "docker_timeout": "容器引擎未及时响应。",
         "docker_failed": "容器引擎出错：{{detail}}"
       }
+    },
+    "table": {
+      "views": {
+        "data": "数据",
+        "structure": "结构",
+        "ddl": "DDL"
+      },
+      "refresh": "刷新",
+      "refreshTip": "重新加载此视图",
+      "openAsQuery": "作为查询打开",
+      "openAsQueryTip": "在新的查询标签页中打开此表的 SELECT",
+      "loading": "正在读取表结构…",
+      "columns": "列",
+      "indexes": "索引",
+      "constraints": "约束",
+      "columnCount_other": "{{n}} 列",
+      "indexCount_other": "{{n}} 个索引",
+      "constraintCount_other": "{{n}} 个约束",
+      "head": {
+        "name": "名称",
+        "type": "类型",
+        "flags": "标记",
+        "default": "默认值",
+        "columns": "列",
+        "definition": "定义",
+        "kind": "类别"
+      },
+      "flag": {
+        "primaryKey": "PK",
+        "notNull": "非空",
+        "unique": "唯一",
+        "primary": "主"
+      },
+      "kind": {
+        "primary_key": "主键",
+        "unique": "唯一",
+        "foreign_key": "外键",
+        "check": "检查"
+      },
+      "unnamed": "未命名",
+      "openDdl": "在查询标签页中打开",
+      "openDdlTip": "在新的查询标签页中编辑此 DDL",
+      "ddlTab": "{{table}} DDL",
+      "showStructure": "显示结构",
+      "showDdl": "显示 DDL",
+      "openAsTable": "{{table}} 以表的形式打开。",
+      "showTable": "显示表"
     }
   }
 }

@@ -272,6 +272,56 @@
         "docker_timeout": "The container engine didn't answer in time.",
         "docker_failed": "The container engine failed: {{detail}}"
       }
+    },
+    "table": {
+      "views": {
+        "data": "Data",
+        "structure": "Structure",
+        "ddl": "DDL"
+      },
+      "refresh": "Refresh",
+      "refreshTip": "Reload this view",
+      "openAsQuery": "Open as query",
+      "openAsQueryTip": "Open this table's SELECT in a new query tab",
+      "loading": "Reading the table's structure…",
+      "columns": "Columns",
+      "indexes": "Indexes",
+      "constraints": "Constraints",
+      "columnCount_one": "{{n}} column",
+      "columnCount_other": "{{n}} columns",
+      "indexCount_one": "{{n}} index",
+      "indexCount_other": "{{n}} indexes",
+      "constraintCount_one": "{{n}} constraint",
+      "constraintCount_other": "{{n}} constraints",
+      "head": {
+        "name": "Name",
+        "type": "Type",
+        "flags": "Flags",
+        "default": "Default",
+        "columns": "Columns",
+        "definition": "Definition",
+        "kind": "Kind"
+      },
+      "flag": {
+        "primaryKey": "PK",
+        "notNull": "Not null",
+        "unique": "Unique",
+        "primary": "Primary"
+      },
+      "kind": {
+        "primary_key": "Primary key",
+        "unique": "Unique",
+        "foreign_key": "Foreign key",
+        "check": "Check"
+      },
+      "unnamed": "Unnamed",
+      "openDdl": "Open in query tab",
+      "openDdlTip": "Edit this DDL in a new query tab",
+      "ddlTab": "{{table}} DDL",
+      "showStructure": "Show structure",
+      "showDdl": "Show DDL",
+      "openAsTable": "{{table}} is open as a table.",
+      "showTable": "Show table"
     }
   }
 }

@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import {
-  dbApplyChanges, dbCancel, dbClose, dbEditSource, dbExecute, dbExportTable, dbPreviewChanges, dbSchema, dbSplit,
-  type DbColumn, type DbEditSource, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbTableExportFormat, type DbValue,
+  dbApplyChanges, dbCancel, dbClose, dbDescribeTable, dbEditSource, dbExecute, dbExportTable, dbPreviewChanges, dbSchema, dbSplit,
+  type DbColumn, type DbEditSource, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbTableDetails, type DbTableExportFormat,
+  type DbValue,
 } from "@/services/database";
 import { qualifiesTable, statementAt, tableSelectSql, type TableRef } from "@/lib/database/sql";
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
@@ -17,7 +18,7 @@ import {
 import type { PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseTab } from "@/plugins/domains/databases";
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { useSessionStore } from "@/stores/sessionStore";
-import { pickDraft, useDatabaseWorkbenchStore, type DbHostDrafts, type DbTabDraft } from "@/stores/databaseWorkbenchStore";
+import { pickDraft, useDatabaseWorkbenchStore, type DbHostDrafts, type DbTabDraft, type DbTableView } from "@/stores/databaseWorkbenchStore";
 import { bestEffort } from "@/utils/bestEffort";
 import i18n from "@/i18n";
 import type { DatabaseEngine, TerminalSession } from "@/types";
@@ -42,8 +43,9 @@ export interface DbQueryTab extends DbTabDraft {
   resultsFilter: string;
   /** The table a result came from, when it was opened from the schema. */
   resultTable: TableRef | null;
-  /** The table openTable created or claimed this tab for, which it reuses for that table only. */
-  openedFor: string | null;
+  details: DbTableDetails | null;
+  detailsError: Error | null;
+  detailsLoading: boolean;
   /** Drafted text waiting for this tab's editor to mount; it lands there as one undo step. */
   pendingDraft: string | null;
   /** The statement that produced `result`, re-run after its edits are applied. */
@@ -90,7 +92,13 @@ interface DatabaseStore {
   run: (sessionId: string, statementSql: string) => Promise<void>;
   runAll: (sessionId: string, sql?: string) => Promise<void>;
   runAtCursor: (sessionId: string, from: number, to?: number) => Promise<void>;
-  openTable: (sessionId: string, ref: TableRef) => Promise<void>;
+  /** Selects the table's own tab, or opens one, on `view`. */
+  openTable: (sessionId: string, ref: TableRef, view?: DbTableView) => Promise<void>;
+  setTableView: (sessionId: string, view: DbTableView) => Promise<void>;
+  /** Loads what the active table tab's view shows when it has nothing yet; `force` reloads it. */
+  loadTableView: (sessionId: string, force?: boolean) => Promise<void>;
+  /** A query tab holding the active table tab's SELECT. */
+  openTableAsQuery: (sessionId: string) => void;
   cancel: (sessionId: string) => Promise<void>;
   /** One read-only statement for the agent, tracked as the active tab's run; rejects while the connection is busy. */
   runAgent: (sessionId: string, engine: DatabaseEngine, sql: string, rowLimit: number) => Promise<DbResult>;
@@ -155,7 +163,8 @@ const untitledName = (tabs: readonly { name: string }[]) => {
 
 const tableKey = (ref: TableRef) => JSON.stringify([ref.schema, ref.table]);
 
-const isBlank = (t: DbQueryTab) => !t.text.trim() && t.pendingDraft === null && !t.result && !isRunning(t) && !t.runError && !t.savedQueryId;
+const isBlank = (t: DbQueryTab) =>
+  !t.table && !t.text.trim() && t.pendingDraft === null && !t.result && !isRunning(t) && !t.runError && !t.savedQueryId;
 
 const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab => ({
   id: crypto.randomUUID(),
@@ -167,7 +176,11 @@ const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab =
   rowLimit: DEFAULT_ROW_LIMIT,
   resultsFilter: "",
   resultTable: null,
-  openedFor: null,
+  details: null,
+  detailsError: null,
+  detailsLoading: false,
+  table: null,
+  view: "data",
   pendingDraft: null,
   resultSql: null,
   editSource: null,
@@ -374,18 +387,50 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     if (tabIn(sessionId, tabId)) patchSession(sessionId, () => ({ activeTabId: tabId }));
   };
 
-  /** The tab an earlier openTable made for this table unless it now holds a saved query, else the active one when blank, else a new one. */
+  /** The table's own tab, else the active one when blank, else a new one. */
   const tableTab = (sessionId: string, s: DbSessionState, ref: TableRef) => {
-    const openedFor = tableKey(ref);
-    const opened = s.tabs.find((t) => t.openedFor === openedFor && !t.savedQueryId);
+    const key = tableKey(ref);
+    const opened = s.tabs.find((t) => t.table && tableKey(t.table) === key);
     const active = activeTab(s);
     if (opened) {
       selectTab(sessionId, opened.id);
       return opened.id;
     }
     const tabId = isBlank(active) ? active.id : addTab(sessionId);
-    patch(sessionId, tabId, { name: ref.table, openedFor });
+    patch(sessionId, tabId, { name: ref.table, table: { schema: ref.schema, table: ref.table } });
     return tabId;
+  };
+
+  const loadTableData = async (sessionId: string, tabId: string) => {
+    const s = runnable(sessionId);
+    const tab = tabIn(sessionId, tabId);
+    if (!s || !tab?.table || asksFirst(sessionId, tabId, () => loadTableData(sessionId, tabId))) return;
+    const sql = tableSelectSql(s.engine, tab.table, tab.rowLimit);
+    const running = runOne(sessionId, tabId, sql);
+    patch(sessionId, tabId, { resultTable: tab.table });
+    await running;
+  };
+
+  const loadDetails = async (sessionId: string, tabId: string) => {
+    const tab = tabIn(sessionId, tabId);
+    if (!tab?.table || tab.detailsLoading || !isConnected(sessionId)) return;
+    patch(sessionId, tabId, { detailsLoading: true, detailsError: null });
+    try {
+      const details = await dbDescribeTable(sessionId, tab.table);
+      patch(sessionId, tabId, { details, detailsLoading: false });
+    } catch (e) {
+      patch(sessionId, tabId, { detailsError: failed(sessionId, e), detailsLoading: false });
+    }
+  };
+
+  const loadView = async (sessionId: string, tabId: string, force: boolean) => {
+    const tab = tabIn(sessionId, tabId);
+    if (!tab?.table) return;
+    if (tab.view !== "data") {
+      if (force || (!tab.details && !tab.detailsError)) await loadDetails(sessionId, tabId);
+    } else if (force || (!tab.result && !tab.runError && !isRunning(tab))) {
+      await loadTableData(sessionId, tabId);
+    }
   };
 
   return {
@@ -435,7 +480,11 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     setText: (sessionId, text, tabId) => (tabId ? patch(sessionId, tabId, { text }) : patchActive(sessionId, { text })),
 
-    setRowLimit: (sessionId, rowLimit) => patchActive(sessionId, { rowLimit }),
+    setRowLimit: (sessionId, rowLimit) => {
+      patchActive(sessionId, { rowLimit });
+      const tab = current(sessionId);
+      if (tab?.table && tab.view === "data") void loadTableData(sessionId, tab.id);
+    },
     setResultsFilter: (sessionId, resultsFilter) => patchActive(sessionId, { resultsFilter }),
     dismissRunError: (sessionId) => patchActive(sessionId, { runError: null }),
 
@@ -470,17 +519,31 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (range) await runOne(sessionId, id, text.slice(range[0], range[1]));
     },
 
-    openTable: async (sessionId, ref) => {
-      const s = runnable(sessionId);
+    openTable: async (sessionId, ref, view = "data") => {
+      const s = session(sessionId);
       if (!s) return;
       const tabId = tableTab(sessionId, s, ref);
-      const tab = tabIn(sessionId, tabId);
-      if (!tab || asksFirst(sessionId, tabId, () => get().openTable(sessionId, ref))) return;
-      const sql = tableSelectSql(s.engine, ref, tab.rowLimit);
-      patch(sessionId, tabId, { text: sql });
-      const running = runOne(sessionId, tabId, sql);
-      patch(sessionId, tabId, { resultTable: ref });
-      await running;
+      patch(sessionId, tabId, { view });
+      await loadView(sessionId, tabId, false);
+    },
+
+    setTableView: async (sessionId, view) => {
+      const tab = current(sessionId);
+      if (!tab?.table) return;
+      patch(sessionId, tab.id, { view });
+      await loadView(sessionId, tab.id, false);
+    },
+
+    loadTableView: async (sessionId, force = false) => {
+      const tab = current(sessionId);
+      if (tab) await loadView(sessionId, tab.id, force);
+    },
+
+    openTableAsQuery: (sessionId) => {
+      const s = session(sessionId);
+      const tab = s && activeTab(s);
+      if (!s || !tab?.table) return;
+      addTab(sessionId, { name: tab.table.table, text: tableSelectSql(s.engine, tab.table, tab.rowLimit), rowLimit: tab.rowLimit });
     },
 
     cancel: stopping(runs),
@@ -502,8 +565,9 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     draft: (sessionId, engine, sql, mode, { newTab = false, tabName } = {}) => {
       get().ensure(sessionId, engine);
-      const tabId = newTab ? addTab(sessionId, { name: tabName }) : current(sessionId)!.id;
-      if (!newTab && tabName) get().updateTab(sessionId, tabId, { name: tabName });
+      const into = newTab ? null : current(sessionId)!;
+      const tabId = into && !into.table ? into.id : addTab(sessionId, { name: tabName });
+      if (into && tabId === into.id && tabName) get().updateTab(sessionId, tabId, { name: tabName });
       const placed = editInEditor(tabId, (doc, cursor) => draftChange(doc, cursor, sql, mode));
       const tab = tabIn(sessionId, tabId);
       if (!placed) {
@@ -656,9 +720,15 @@ export function useWorkspaceSession(sessionId: string, engine: DatabaseEngine) {
   const status = useSessionStore((s) => connectionStatus(s.sessions, sessionId));
   const connected = status === "connected";
   const exists = !!session;
+  const tab = session && activeTab(session);
+  const tableView = session && tab?.table ? [tab.id, tab.view, !!tab.result, !!tab.details, isBusy(session)].join("|") : null;
+  const loadTableView = useDatabaseStore((s) => s.loadTableView);
   useEffect(() => ensure(sessionId, engine), [ensure, sessionId, engine]);
   useEffect(() => {
     if (connected && exists) void loadSchema(sessionId);
   }, [connected, exists, loadSchema, sessionId]);
+  useEffect(() => {
+    if (connected && tableView) void loadTableView(sessionId);
+  }, [connected, tableView, loadTableView, sessionId]);
   return { session, status, connected };
 }

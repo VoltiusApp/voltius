@@ -32,6 +32,8 @@ import { menuItems, resultsExportHeader, useResultsExportChoices } from "./share
 import { QueryHistoryList, SavedQueryList, useSaveAction, useTabClose, type QueryFormTarget } from "./shared/QueryLibrary";
 import { SavedQueryForm, savedQueryFormTitle } from "./shared/SavedQueryForm";
 import { QueryTabStrip } from "./QueryTabStrip";
+import { TableDetailsView } from "./shared/TableDetailsView";
+import { useTableViewOptions } from "./shared/tableViews";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
 const LIBRARY_WIDTH = 320;
@@ -97,6 +99,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
   });
 
   if (!session) return null;
+  const tab = activeTab(session);
 
   const tabKeys = (e: KeyboardEvent<HTMLDivElement>) => {
     const add = matchShortcut("new-tab", e.nativeEvent);
@@ -121,32 +124,46 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
           onResize={(explorerWidth) => setLayout({ explorerWidth })}
         />
         <div ref={columnRef} className="flex flex-col flex-1 min-w-0 gap-3">
-          <div className={`relative flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={{ height: `${layout.editorRatio * 100}%` }}>
+          <div className={`relative flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={tab.table ? undefined : { height: `${layout.editorRatio * 100}%` }}>
             <QueryTabStrip sessionId={sessionId} session={session} onClose={tabClose.request} />
-            <QueryToolbar
-              sessionId={sessionId}
-              session={session}
-              connection={connection}
-              connected={connected}
-              viewRef={viewRef}
-              library={library}
-              onLibrary={showLibrary}
-              onForm={openForm}
-            />
-            <SqlEditor sessionId={sessionId} viewRef={viewRef}>
-              <RunHint />
-            </SqlEditor>
+            {tab.table ? (
+              <TableToolbar sessionId={sessionId} session={session} connected={connected} />
+            ) : (
+              <>
+                <QueryToolbar
+                  sessionId={sessionId}
+                  session={session}
+                  connection={connection}
+                  connected={connected}
+                  viewRef={viewRef}
+                  library={library}
+                  onLibrary={showLibrary}
+                  onForm={openForm}
+                />
+                <SqlEditor sessionId={sessionId} viewRef={viewRef}>
+                  <RunHint />
+                </SqlEditor>
+              </>
+            )}
           </div>
-          <GapHandle
-            axis="y"
-            label={t("database.workspace.resizeEditor")}
-            drag={editorDrag}
-            value={layout.editorRatio}
-            range={EDITOR_RATIO}
-            defaultValue={DATABASE_LAYOUT_DEFAULT.editorRatio}
-            onResize={(editorRatio) => setLayout({ editorRatio })}
-          />
-          <ResultsPane sessionId={sessionId} session={session} connection={connection} />
+          {!tab.table && (
+            <GapHandle
+              axis="y"
+              label={t("database.workspace.resizeEditor")}
+              drag={editorDrag}
+              value={layout.editorRatio}
+              range={EDITOR_RATIO}
+              defaultValue={DATABASE_LAYOUT_DEFAULT.editorRatio}
+              onResize={(editorRatio) => setLayout({ editorRatio })}
+            />
+          )}
+          {tab.table && tab.view !== "data" ? (
+            <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`}>
+              <TableDetailsView sessionId={sessionId} session={session} layout="table" />
+            </div>
+          ) : (
+            <ResultsPane sessionId={sessionId} session={session} connection={connection} />
+          )}
         </div>
         {library && (
           <LibraryPanel
@@ -221,8 +238,6 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, libr
 }) {
   const { t } = useTranslation();
   const runAll = useDatabaseStore((s) => s.runAll);
-  const cancel = useDatabaseStore((s) => s.cancel);
-  const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
   const save = useSaveAction(sessionId, session, connection, () => onForm({}));
   const tab = activeTab(session);
   const running = isRunning(tab);
@@ -246,14 +261,7 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, libr
         disabled={!idle}
         onClick={() => void runAll(sessionId)}
       />
-      <ToolbarButton
-        variant={running ? "warning" : "neutral"}
-        icon="lucide:square"
-        iconSize={16}
-        label={t("common.action.cancel")}
-        disabled={!running}
-        onClick={() => void cancel(sessionId)}
-      />
+      <CancelButton sessionId={sessionId} running={running} />
       <div className="ml-auto flex items-center gap-2">
         <ToolbarButton
           compact
@@ -267,14 +275,77 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, libr
         <ToolbarButton compact pressed={library === "history"} icon="lucide:history" iconSize={18} label={t("database.history.toggle")} onClick={() => toggle("history")} />
         <ToolbarButton compact pressed={library === "saved"} icon="lucide:bookmark" iconSize={18} label={t("database.saved.toggle")} onClick={() => toggle("saved")} />
       </div>
-      <FormSelect
-        className="shrink-0 w-36"
-        ariaLabel={t("database.workspace.toolbar.rowLimit")}
-        title={t("database.workspace.toolbar.rowLimit")}
-        value={String(tab.rowLimit)}
-        options={ROW_LIMITS.map((n) => ({ value: String(n), label: rowLimitLabel(t, n) }))}
-        onChange={(v) => setRowLimit(sessionId, Number(v))}
+      <RowLimitSelect sessionId={sessionId} rowLimit={tab.rowLimit} />
+    </div>
+  );
+}
+
+function CancelButton({ sessionId, running }: { sessionId: string; running: boolean }) {
+  const { t } = useTranslation();
+  const cancel = useDatabaseStore((s) => s.cancel);
+  return (
+    <ToolbarButton
+      variant={running ? "warning" : "neutral"}
+      icon="lucide:square"
+      iconSize={16}
+      label={t("common.action.cancel")}
+      disabled={!running}
+      onClick={() => void cancel(sessionId)}
+    />
+  );
+}
+
+function RowLimitSelect({ sessionId, rowLimit }: { sessionId: string; rowLimit: number }) {
+  const { t } = useTranslation();
+  const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
+  return (
+    <FormSelect
+      className="shrink-0 w-36"
+      ariaLabel={t("database.workspace.toolbar.rowLimit")}
+      title={t("database.workspace.toolbar.rowLimit")}
+      value={String(rowLimit)}
+      options={ROW_LIMITS.map((n) => ({ value: String(n), label: rowLimitLabel(t, n) }))}
+      onChange={(v) => setRowLimit(sessionId, Number(v))}
+    />
+  );
+}
+
+function TableToolbar({ sessionId, session, connected }: { sessionId: string; session: DbSessionState; connected: boolean }) {
+  const { t } = useTranslation();
+  const setTableView = useDatabaseStore((s) => s.setTableView);
+  const loadTableView = useDatabaseStore((s) => s.loadTableView);
+  const openTableAsQuery = useDatabaseStore((s) => s.openTableAsQuery);
+  const views = useTableViewOptions();
+  const tab = activeTab(session);
+  const running = isRunning(tab);
+  const loading = tab.view === "data" ? running : tab.detailsLoading;
+  return (
+    <div className="flex items-center gap-2 px-2 py-2 shrink-0 bg-(--t-bg-card)" data-db-table-toolbar>
+      <Pills labelled value={tab.view} onChange={(view) => void setTableView(sessionId, view)} options={views} />
+      <ToolbarButton
+        icon="lucide:refresh-cw"
+        iconSize={16}
+        label={t("database.table.refresh")}
+        title={t("database.table.refreshTip")}
+        disabled={!connected || loading || (tab.view === "data" && isBusy(session))}
+        onClick={() => void loadTableView(sessionId, true)}
       />
+      {tab.view === "data" && (
+        <CancelButton sessionId={sessionId} running={running} />
+      )}
+      <div className="ml-auto flex items-center gap-2">
+        <ToolbarButton
+          compact
+          icon="lucide:file-code"
+          iconSize={18}
+          label={t("database.table.openAsQuery")}
+          title={t("database.table.openAsQueryTip")}
+          onClick={() => openTableAsQuery(sessionId)}
+        />
+        {tab.view === "data" && (
+          <RowLimitSelect sessionId={sessionId} rowLimit={tab.rowLimit} />
+        )}
+      </div>
     </div>
   );
 }

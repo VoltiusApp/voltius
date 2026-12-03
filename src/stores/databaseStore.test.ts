@@ -13,6 +13,7 @@ const db = vi.hoisted(() => ({
   dbEditSource: vi.fn(async () => null),
   dbApplyChanges: vi.fn(async () => 0),
   dbPreviewChanges: vi.fn(async () => []),
+  dbDescribeTable: vi.fn(),
 }));
 vi.mock("@/services/database", () => db);
 const files = vi.hoisted(() => ({
@@ -129,11 +130,13 @@ describe("databaseStore", () => {
     expect(db.dbExecute.mock.calls.map((c) => c[1])).toEqual(["SELECT 1"]);
   });
 
-  it("writes a table preview into the editor and runs it", async () => {
+  it("opens a table in its own tab and loads its rows, leaving the editor text alone", async () => {
     scripted({ 'SELECT * FROM "public"."orders" LIMIT 100;': selectOne(7) });
     store().setRowLimit(ID, 100);
     await store().openTable(ID, { schema: "public", table: "orders" });
-    expect(state().text).toBe('SELECT * FROM "public"."orders" LIMIT 100;');
+    expect(state().table).toEqual({ schema: "public", table: "orders" });
+    expect(state().view).toBe("data");
+    expect(state().text).toBe("");
     expect(state().result?.rows).toEqual([[{ t: "int", v: 7 }]]);
     expect(state().editSource).toEqual({ schema: "public", table: "orders" });
     expect(db.dbEditSource).not.toHaveBeenCalled();
@@ -144,6 +147,7 @@ describe("databaseStore", () => {
     await store().openTable(ID, { schema: "public", table: "orders" });
     await store().exportResults(ID, "sql");
     expect(files.exportTextFile).toHaveBeenLastCalledWith("orders.sql", 'INSERT INTO "public"."orders" ("n") VALUES (7);\n');
+    store().addTab(ID);
     await store().run(ID, "SELECT 1");
     expect(state().resultTable).toBeNull();
     await store().exportResults(ID, "csv");
@@ -241,9 +245,10 @@ describe("databaseStore", () => {
       expect(db.dbExecute).toHaveBeenCalledTimes(1);
     });
 
-    it("asks before a run or an opened table drops them", async () => {
+    it("asks before a run or a table reload drops them, but not when the table is only reselected", async () => {
       const preview = 'SELECT * FROM "public"."t" LIMIT 1000;';
-      scripted({ "SELECT n FROM t": selectOne(1), [preview]: selectOne(2) });
+      const smaller = 'SELECT * FROM "public"."t" LIMIT 100;';
+      scripted({ "SELECT n FROM t": selectOne(1), [preview]: selectOne(2), [smaller]: selectOne(3) });
       await store().openTable(ID, { schema: "public", table: "t" });
       stageInsert();
       await store().run(ID, "SELECT n FROM t");
@@ -257,10 +262,12 @@ describe("databaseStore", () => {
       await store().openTable(ID, { schema: "public", table: "t" });
       expect(session().tabs).toHaveLength(2);
       expect(state().name).toBe("t");
+      expect(state().discardPrompt).toBeNull();
+      store().setRowLimit(ID, 100);
       expect(state().discardPrompt).toBe(1);
       await store().confirmDiscard(ID);
       expect(state().edits.current.added).toEqual([]);
-      expect(db.dbExecute.mock.calls.map((c) => c[1])).toEqual([preview, preview]);
+      expect(db.dbExecute.mock.calls.map((c) => c[1])).toEqual([preview, smaller]);
       expect(state().resultTable).toEqual({ schema: "public", table: "t" });
     });
 
@@ -584,23 +591,48 @@ describe("databaseStore", () => {
       expect(state().name).toBe("orders");
     });
 
-    it("reuses only the tab it opened for that exact table, never a look-alike or a saved query's tab", async () => {
-      const orders = 'SELECT * FROM "public"."orders" LIMIT 1000;';
-      scripted({ [orders]: selectOne(1), 'SELECT * FROM "audit"."orders" LIMIT 1000;': selectOne(2) });
+    it("reuses only that exact table's tab, never a look-alike or a query tab named after it", async () => {
+      scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(1), 'SELECT * FROM "audit"."orders" LIMIT 1000;': selectOne(2) });
       store().setText(ID, "SELECT 42");
       store().updateTab(ID, tabs()[0].id, { name: "orders" });
       await store().openTable(ID, { schema: "public", table: "orders" });
       expect(names()).toEqual(["orders", "orders"]);
-      expect(tabs()[0].text).toBe("SELECT 42");
+      expect(tabs()[0]).toMatchObject({ text: "SELECT 42", table: null });
       await store().openTable(ID, { schema: "audit", table: "orders" });
       expect(tabs()).toHaveLength(3);
       const opened = tabs()[1].id;
       await store().openTable(ID, { schema: "public", table: "orders" });
       expect(session().activeTabId).toBe(opened);
-      store().updateTab(ID, opened, { savedQueryId: "q1" });
+      expect(db.dbExecute).toHaveBeenCalledTimes(2);
+    });
+
+    it("loads a table's structure once per view and reloads it on demand", async () => {
+      const details = { columns: [], indexes: [], constraints: [], comment: null, ddl: "CREATE TABLE t ();" };
+      db.dbDescribeTable.mockResolvedValue(details);
+      await store().openTable(ID, { schema: "public", table: "orders" }, "structure");
+      expect(db.dbExecute).not.toHaveBeenCalled();
+      expect(db.dbDescribeTable).toHaveBeenCalledWith(ID, { schema: "public", table: "orders" });
+      expect(state()).toMatchObject({ view: "structure", details, detailsLoading: false });
+      await store().setTableView(ID, "ddl");
+      expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
+      await store().loadTableView(ID, true);
+      expect(db.dbDescribeTable).toHaveBeenCalledTimes(2);
+      db.dbDescribeTable.mockRejectedValueOnce(new Error("permission denied"));
+      await store().loadTableView(ID, true);
+      expect(state().detailsError?.message).toBe("permission denied");
+      expect(state().details).toEqual(details);
+    });
+
+    it("opens a table's SELECT as a query tab, and drafts land in a query tab, never a table's", async () => {
+      scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(1) });
       await store().openTable(ID, { schema: "public", table: "orders" });
-      expect(tabs()).toHaveLength(4);
-      expect(tabs()[1].text).toBe(orders);
+      const table = state().id;
+      store().openTableAsQuery(ID);
+      expect(state()).toMatchObject({ name: "orders", table: null, text: 'SELECT * FROM "public"."orders" LIMIT 1000;' });
+      store().selectTab(ID, table);
+      const { tabId } = store().draft(ID, "postgres", "SELECT 2", "replace");
+      expect(tabId).not.toBe(table);
+      expect(tabs().find((t) => t.id === table)?.pendingDraft).toBeNull();
     });
 
     it("guards closing a running tab or one with staged edits, and cancels the run when closed", async () => {

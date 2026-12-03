@@ -10,7 +10,7 @@ import { registerSqlEditor } from "@/lib/database/sqlEditors";
 import { primaryOnly } from "@/utils/primaryModifier";
 import type { DatabaseEngine } from "@/types";
 
-const DIALECTS: Record<DatabaseEngine, SQLDialect> = {
+export const DIALECTS: Record<DatabaseEngine, SQLDialect> = {
   postgres: PostgreSQL,
   mysql: MySQL,
   mariadb: MariaSQL,
