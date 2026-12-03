@@ -17,7 +17,8 @@ import {
 import type { PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseTab } from "@/plugins/domains/databases";
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { useSessionStore } from "@/stores/sessionStore";
-import { useDatabaseWorkbenchStore, type DbHostDrafts } from "@/stores/databaseWorkbenchStore";
+import { pickDraft, useDatabaseWorkbenchStore, type DbHostDrafts, type DbTabDraft } from "@/stores/databaseWorkbenchStore";
+import { bestEffort } from "@/utils/bestEffort";
 import i18n from "@/i18n";
 import type { DatabaseEngine, TerminalSession } from "@/types";
 
@@ -33,18 +34,16 @@ export interface DbResult {
   summary: DbExecSummary | null;
 }
 
-export interface DbQueryTab {
-  id: string;
-  name: string;
-  text: string;
+export interface DbQueryTab extends DbTabDraft {
   result: DbResult | null;
   runError: Error | null;
   runStartedAt: number | null;
   runOwner: RunOwner | null;
-  rowLimit: number;
   resultsFilter: string;
   /** The table a result came from, when it was opened from the schema. */
   resultTable: TableRef | null;
+  /** The table openTable created or claimed this tab for, which it reuses for that table only. */
+  openedFor: string | null;
   /** Drafted text waiting for this tab's editor to mount; it lands there as one undo step. */
   pendingDraft: string | null;
   /** The statement that produced `result`, re-run after its edits are applied. */
@@ -54,10 +53,9 @@ export interface DbQueryTab {
   applying: boolean;
   /** Staged changes a run waits to discard, until the user confirms or cancels. */
   discardPrompt: number | null;
-  savedQueryId: string | null;
 }
 
-export type DbTabInit = Partial<Pick<DbQueryTab, "name" | "text" | "rowLimit" | "savedQueryId">>;
+export type DbTabInit = Partial<Omit<DbTabDraft, "id">>;
 
 export interface DbSessionState {
   engine: DatabaseEngine;
@@ -155,9 +153,11 @@ const untitledName = (tabs: readonly { name: string }[]) => {
   return name(tabs.length + 1);
 };
 
-const isBlank = (t: DbQueryTab) => !t.text.trim() && t.pendingDraft === null && !t.result && !isRunning(t) && !t.runError;
+const tableKey = (ref: TableRef) => JSON.stringify([ref.schema, ref.table]);
 
-const freshTab = (init: DbTabInit & { name: string }): DbQueryTab => ({
+const isBlank = (t: DbQueryTab) => !t.text.trim() && t.pendingDraft === null && !t.result && !isRunning(t) && !t.runError && !t.savedQueryId;
+
+const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab => ({
   id: crypto.randomUUID(),
   text: "",
   result: null,
@@ -167,6 +167,7 @@ const freshTab = (init: DbTabInit & { name: string }): DbQueryTab => ({
   rowLimit: DEFAULT_ROW_LIMIT,
   resultsFilter: "",
   resultTable: null,
+  openedFor: null,
   pendingDraft: null,
   resultSql: null,
   editSource: null,
@@ -177,11 +178,11 @@ const freshTab = (init: DbTabInit & { name: string }): DbQueryTab => ({
   ...init,
 });
 
-/** Restored tabs get new ids: two sessions on one host must not share them. */
-const freshSession = (engine: DatabaseEngine, hostId: string | null, saved?: DbHostDrafts): DbSessionState => {
-  const restored = saved?.tabs.map(({ id: _, ...draft }) => freshTab(draft)) ?? [];
+/** Saved tabs another live session of the host holds stay with it: each stored tab is open in one session at most. */
+const freshSession = (engine: DatabaseEngine, hostId: string | null, saved: DbHostDrafts | undefined, taken: ReadonlySet<string>): DbSessionState => {
+  const restored = saved?.tabs.filter((t) => !taken.has(t.id)).map((draft) => freshTab(draft)) ?? [];
   const tabs = restored.length ? restored : [freshTab({ name: untitledName([]) })];
-  const active = saved ? saved.tabs.findIndex((t) => t.id === saved.activeTabId) : 0;
+  const active = tabs.findIndex((t) => t.id === saved?.activeTabId);
   return {
     engine,
     hostId,
@@ -196,8 +197,33 @@ const freshSession = (engine: DatabaseEngine, hostId: string | null, saved?: DbH
 
 export const hostDrafts = (s: DbSessionState): DbHostDrafts => ({
   activeTabId: s.activeTabId,
-  tabs: s.tabs.map(({ id, name, text, rowLimit, savedQueryId }) => ({ id, name, text, rowLimit, savedQueryId })),
+  tabs: s.tabs.map(pickDraft),
 });
+
+/** Every tab id each live session held, so its saves replace or drop only those. */
+const ownedTabs = new Map<string, Set<string>>();
+const DRAFT_SAVE_DELAY_MS = 500;
+const unsavedSessions = new Set<string>();
+let draftSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+const takenTabs = (hostId: string) =>
+  new Set(Object.entries(useDatabaseStore.getState().sessions)
+    .filter(([, s]) => s.hostId === hostId)
+    .flatMap(([id]) => [...(ownedTabs.get(id) ?? [])]));
+
+/** Writes pending tab drafts now: those of `sessionId`, or of every session. */
+export function flushDrafts(sessionId?: string): void {
+  for (const id of sessionId ? [sessionId] : [...unsavedSessions]) {
+    if (!unsavedSessions.delete(id)) continue;
+    const s = useDatabaseStore.getState().sessions[id];
+    const owned = ownedTabs.get(id);
+    if (s?.hostId && owned) bestEffort(() => useDatabaseWorkbenchStore.getState().saveDrafts(s.hostId!, hostDrafts(s), owned));
+  }
+  if (!unsavedSessions.size && draftSaveTimer) {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = null;
+  }
+}
 
 const runs = new Map<string, symbol>();
 /** By tab id. */
@@ -348,17 +374,18 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     if (tabIn(sessionId, tabId)) patchSession(sessionId, () => ({ activeTabId: tabId }));
   };
 
-  /** The tab named after `table`, else the active one when blank, else a new one; selected either way. */
-  const tableTab = (sessionId: string, s: DbSessionState, table: string) => {
-    const named = s.tabs.find((t) => t.name === table);
+  /** The tab an earlier openTable made for this table unless it now holds a saved query, else the active one when blank, else a new one. */
+  const tableTab = (sessionId: string, s: DbSessionState, ref: TableRef) => {
+    const openedFor = tableKey(ref);
+    const opened = s.tabs.find((t) => t.openedFor === openedFor && !t.savedQueryId);
     const active = activeTab(s);
-    if (named) {
-      selectTab(sessionId, named.id);
-      return named.id;
+    if (opened) {
+      selectTab(sessionId, opened.id);
+      return opened.id;
     }
-    if (!isBlank(active)) return addTab(sessionId, { name: table, rowLimit: active.rowLimit });
-    patch(sessionId, active.id, { name: table });
-    return active.id;
+    const tabId = isBlank(active) ? active.id : addTab(sessionId, { rowLimit: active.rowLimit });
+    patch(sessionId, tabId, { name: ref.table, openedFor });
+    return tabId;
   };
 
   return {
@@ -368,10 +395,13 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (session(sessionId)) return;
       const hostId = useSessionStore.getState().sessions.find((x) => x.id === sessionId)?.connectionId ?? null;
       const saved = hostId ? useDatabaseWorkbenchStore.getState().drafts[hostId] : undefined;
-      set((s) => ({ sessions: { ...s.sessions, [sessionId]: freshSession(engine, hostId, saved) } }));
+      const fresh = freshSession(engine, hostId, saved, hostId ? takenTabs(hostId) : new Set());
+      ownedTabs.set(sessionId, new Set(fresh.tabs.map((t) => t.id)));
+      set((s) => ({ sessions: { ...s.sessions, [sessionId]: fresh } }));
     },
 
     close: async (sessionId) => {
+      flushDrafts(sessionId);
       runs.delete(sessionId);
       tableExports.delete(sessionId);
       for (const tab of session(sessionId)?.tabs ?? []) awaitingDiscard.delete(tab.id);
@@ -443,7 +473,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     openTable: async (sessionId, ref) => {
       const s = runnable(sessionId);
       if (!s) return;
-      const tabId = tableTab(sessionId, s, ref.table);
+      const tabId = tableTab(sessionId, s, ref);
       const tab = tabIn(sessionId, tabId);
       if (!tab || asksFirst(sessionId, tabId, () => get().openTable(sessionId, ref))) return;
       const sql = tableSelectSql(s.engine, ref, tab.rowLimit);
@@ -594,12 +624,26 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 });
 
 useDatabaseStore.subscribe((state, prev) => {
-  const { saveDrafts } = useDatabaseWorkbenchStore.getState();
+  for (const id of Object.keys(prev.sessions)) {
+    if (state.sessions[id]) continue;
+    ownedTabs.delete(id);
+    unsavedSessions.delete(id);
+  }
+  let changed = false;
   for (const [id, s] of Object.entries(state.sessions)) {
     const before = prev.sessions[id];
-    if (s.hostId && (s.tabs !== before?.tabs || s.activeTabId !== before.activeTabId)) saveDrafts(s.hostId, hostDrafts(s));
+    if (!s.hostId || (s.tabs === before?.tabs && s.activeTabId === before.activeTabId)) continue;
+    const owned = ownedTabs.get(id);
+    for (const t of s.tabs) owned?.add(t.id);
+    unsavedSessions.add(id);
+    changed = true;
   }
+  if (!changed) return;
+  if (draftSaveTimer) clearTimeout(draftSaveTimer);
+  draftSaveTimer = setTimeout(() => flushDrafts(), DRAFT_SAVE_DELAY_MS);
 });
+
+if (typeof window !== "undefined") window.addEventListener("pagehide", () => flushDrafts());
 
 export function useDbSession(sessionId: string): DbSessionState | undefined {
   return useDatabaseStore((s) => s.sessions[sessionId]);

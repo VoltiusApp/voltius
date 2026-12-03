@@ -1,8 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { isTeamConnection } from "@/services/teamConnectionIds";
-import { appendHistory, type DbHistoryEntry, type DbHistoryInput } from "@/lib/database/history";
-import { getToggle } from "./toggleSettingsStore";
+import { appendHistory, capStoredText, MAX_STORED_TEXT, type DbHistoryEntry, type DbHistoryInput } from "@/lib/database/history";
+import { historyEnabled, keptOnDisk, teamMark, type TypedOnHost } from "./localHistoryPolicy";
 
 export interface DbTabDraft {
   id: string;
@@ -12,26 +11,53 @@ export interface DbTabDraft {
   savedQueryId: string | null;
 }
 
-export interface DbHostDrafts {
+const DRAFT_FIELDS = Object.keys({ id: 0, name: 0, text: 0, rowLimit: 0, savedQueryId: 0 } satisfies Record<keyof DbTabDraft, 0>) as (keyof DbTabDraft)[];
+
+export const pickDraft = (tab: DbTabDraft): DbTabDraft =>
+  Object.fromEntries(DRAFT_FIELDS.map((k) => [k, tab[k]])) as unknown as DbTabDraft;
+
+const sameDraft = (a: DbTabDraft, b: DbTabDraft) => DRAFT_FIELDS.every((k) => a[k] === b[k]);
+
+export interface DbHostDrafts extends TypedOnHost {
   tabs: DbTabDraft[];
   activeTabId: string;
 }
+
+const sameDrafts = (a: DbHostDrafts | undefined, b: DbHostDrafts) =>
+  !!a && a.activeTabId === b.activeTabId && a.team === b.team && a.tabs.length === b.tabs.length
+  && a.tabs.every((t, i) => sameDraft(t, b.tabs[i]));
+
+/**
+ * One session's tabs folded into the host's stored ones: `owned` are the ids that session ever held,
+ * so it replaces or drops only its own tabs and every other session's stay as they were.
+ */
+export function mergeDrafts(stored: DbHostDrafts | undefined, mine: DbHostDrafts, owned: ReadonlySet<string>): DbHostDrafts {
+  const pending = new Map(mine.tabs.map((t) => [t.id, t]));
+  const tabs = (stored?.tabs ?? []).flatMap((t) => {
+    if (!owned.has(t.id)) return [t];
+    const next = pending.get(t.id);
+    pending.delete(t.id);
+    return next ? [next] : [];
+  });
+  return { ...mine, tabs: [...tabs, ...pending.values()] };
+}
+
+const diskDrafts = (drafts: Record<string, DbHostDrafts>): Record<string, DbHostDrafts> => {
+  if (!historyEnabled()) return {};
+  return Object.fromEntries(Object.entries(drafts)
+    .filter(([, d]) => keptOnDisk(d))
+    .map(([hostId, d]) => [hostId, { ...d, tabs: d.tabs.filter((t) => t.text.length <= MAX_STORED_TEXT) }]));
+};
 
 interface DatabaseWorkbenchStore {
   /** Each database host's query tabs on this device, by connection id. */
   drafts: Record<string, DbHostDrafts>;
   history: DbHistoryEntry[];
-  saveDrafts: (hostId: string, drafts: DbHostDrafts) => void;
+  saveDrafts: (hostId: string, mine: Omit<DbHostDrafts, "team">, owned: ReadonlySet<string>) => void;
   record: (entry: DbHistoryInput) => void;
+  /** Drops the host's history and its saved tab drafts. */
   clearHistory: (hostId: string) => void;
 }
-
-const sameDrafts = (a: DbHostDrafts | undefined, b: DbHostDrafts) =>
-  !!a && a.activeTabId === b.activeTabId && a.tabs.length === b.tabs.length
-  && a.tabs.every((t, i) => {
-    const o = b.tabs[i];
-    return t.id === o.id && t.name === o.name && t.text === o.text && t.rowLimit === o.rowLimit && t.savedQueryId === o.savedQueryId;
-  });
 
 export const useDatabaseWorkbenchStore = create<DatabaseWorkbenchStore>()(
   persist(
@@ -39,27 +65,27 @@ export const useDatabaseWorkbenchStore = create<DatabaseWorkbenchStore>()(
       drafts: {},
       history: [],
 
-      saveDrafts: (hostId, drafts) => {
-        if (!sameDrafts(get().drafts[hostId], drafts)) set((s) => ({ drafts: { ...s.drafts, [hostId]: drafts } }));
+      saveDrafts: (hostId, mine, owned) => {
+        const stored = get().drafts[hostId];
+        const next = mergeDrafts(stored, { ...mine, ...teamMark(hostId) }, owned);
+        if (!sameDrafts(stored, next)) set((s) => ({ drafts: { ...s.drafts, [hostId]: next } }));
       },
 
       // Follows the terminal's command-history switch: SQL can carry secrets as literals.
       record: (input) => {
-        if (!getToggle("command-history") || !input.sql.trim()) return;
-        const entry: DbHistoryEntry = {
-          ...input,
-          id: crypto.randomUUID(),
-          at: Date.now(),
-          ...(isTeamConnection(input.hostId) ? { team: true as const } : {}),
-        };
+        if (!historyEnabled() || !input.sql.trim()) return;
+        const entry: DbHistoryEntry = { ...input, sql: capStoredText(input.sql), id: crypto.randomUUID(), at: Date.now(), ...teamMark(input.hostId) };
         set((s) => ({ history: appendHistory(s.history, entry) }));
       },
 
-      clearHistory: (hostId) => set((s) => ({ history: s.history.filter((e) => e.hostId !== hostId) })),
+      clearHistory: (hostId) => set((s) => {
+        const { [hostId]: _, ...drafts } = s.drafts;
+        return { history: s.history.filter((e) => e.hostId !== hostId), drafts };
+      }),
     }),
     {
       name: "voltius-database-workbench",
-      partialize: (s) => ({ drafts: s.drafts, history: s.history.filter((e) => !e.team) }),
+      partialize: (s) => ({ drafts: diskDrafts(s.drafts), history: s.history.filter(keptOnDisk) }),
     },
   ),
 );

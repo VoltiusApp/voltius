@@ -3,7 +3,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import MobileEditScreen from "../MobileEditScreen";
 import { useSnippetStore, type SnippetDraft } from "@/stores/snippetStore";
-import { useAllSnippets } from "@/hooks/useAllSnippets";
+import { useAllSnippets, useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { useVaultScope } from "@/hooks/useVaultScope";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { snippetToForm } from "@/utils/snippetForm";
@@ -46,7 +46,7 @@ const NEW_STEPS: SnippetStep[] = [{ kind: "script", content: "" }];
 function MobileSnippetEditorFields({ editing, placement, draft, readOnly }: EditorProps & EditAccessProps) {
   const { t } = useTranslation();
   const pop = useMobileNavStore((s) => s.pop);
-  const snippets = useAllSnippets();
+  const snippets = useRunnableSnippets();
   const createSnippet = useSnippetStore((s) => s.createSnippet);
   const updateSnippet = useSnippetStore((s) => s.updateSnippet);
   const deleteSnippet = useSnippetStore((s) => s.deleteSnippet);

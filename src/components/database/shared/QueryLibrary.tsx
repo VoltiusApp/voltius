@@ -20,6 +20,7 @@ import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import MobileFilterBar from "@/components/mobile/MobileFilterBar";
 import { ActionSheet } from "../mobile/ActionSheet";
 import { menuItems, type ActionChoice } from "./ExportControls";
+import { IconOnlyButton } from "./IconOnlyButton";
 
 /** Closing a tab that runs a query or holds staged edits asks first. */
 export function useTabClose(sessionId: string) {
@@ -90,15 +91,13 @@ function ListEmpty({ children }: { children: ReactNode }) {
 
 function RowIconButton({ icon, label, mobile, onClick }: { icon: string; label: string; mobile: boolean; onClick: (anchor: DOMRect) => void }) {
   return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      className={`shrink-0 flex items-center justify-center rounded-md text-(--t-text-dim) hover:text-(--t-text-primary) hover:bg-(--t-bg-input) ${mobile ? "w-11 h-11" : "w-7 h-7"}`}
+    <IconOnlyButton
+      icon={icon}
+      label={label}
+      size={mobile ? 20 : 14}
+      className={`rounded-md text-(--t-text-dim) hover:text-(--t-text-primary) hover:bg-(--t-bg-input) ${mobile ? "w-11 h-11" : "w-7 h-7"}`}
       onClick={(e) => { e.stopPropagation(); onClick(e.currentTarget.getBoundingClientRect()); }}
-    >
-      <Icon icon={icon} width={mobile ? 20 : 14} />
-    </button>
+    />
   );
 }
 
@@ -155,6 +154,7 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
   const [clearing, setClearing] = useState(false);
   const entries = useMemo(() => searchHistory(history, connection.id, query), [history, connection.id, query]);
   const hasAny = history.some((e) => e.hostId === connection.id);
+  const hasDrafts = useDatabaseWorkbenchStore((s) => !!s.drafts[connection.id]);
   const { open, insert } = useQueryOpeners(sessionId, session, onOpened);
 
   return (
@@ -190,7 +190,7 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
       <div className="flex justify-end px-3 py-2 shrink-0 border-t border-t-(--t-border)">
         <button
           type="button"
-          disabled={!hasAny}
+          disabled={!hasAny && !hasDrafts}
           className={`flex items-center gap-1.5 font-medium text-(--t-status-error) disabled:opacity-40 hover:underline ${mobile ? "h-11 text-sm" : "text-xs"}`}
           onClick={() => setClearing(true)}
         >

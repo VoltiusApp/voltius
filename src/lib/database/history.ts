@@ -1,9 +1,17 @@
 import { searchMatcher } from "@/utils/search";
 import type { DbExecSummary } from "@/services/database";
+import { bestEffort } from "@/utils/bestEffort";
+import type { TypedOnHost } from "@/stores/localHistoryPolicy";
 
 export const HISTORY_PER_HOST = 500;
 
-export interface DbHistoryEntry {
+export const MAX_STORED_TEXT = 64 * 1024;
+export const TRUNCATED_MARK = "\n-- [truncated]";
+
+export const capStoredText = (text: string) =>
+  text.length > MAX_STORED_TEXT ? text.slice(0, MAX_STORED_TEXT) + TRUNCATED_MARK : text;
+
+export interface DbHistoryEntry extends TypedOnHost {
   id: string;
   hostId: string;
   sql: string;
@@ -13,13 +21,11 @@ export interface DbHistoryEntry {
   rows: number | null;
   error?: string;
   agent?: true;
-  /** Run on a team host: kept in memory, never written to disk. */
-  team?: true;
 }
 
 export type DbHistoryInput = Omit<DbHistoryEntry, "id" | "at" | "team">;
 
-/** Runs one statement and records it, failed or not; `measure` reads the outcome's row count and engine time. */
+/** Runs one statement and records it, failed or not; recording never changes the run's outcome. */
 export async function withHistory<T>(
   record: (input: DbHistoryInput) => void,
   entry: Pick<DbHistoryInput, "hostId" | "sql" | "agent">,
@@ -27,15 +33,18 @@ export async function withHistory<T>(
   measure: (out: T) => { rows: number | null; elapsedMs: number | null },
 ): Promise<T> {
   const started = Date.now();
+  let out: T;
   try {
-    const out = await run();
-    const { rows, elapsedMs } = measure(out);
-    record({ ...entry, rows, durationMs: elapsedMs ?? Date.now() - started });
-    return out;
+    out = await run();
   } catch (e) {
-    record({ ...entry, rows: null, durationMs: Date.now() - started, error: e instanceof Error ? e.message : String(e) });
+    bestEffort(() => record({ ...entry, rows: null, durationMs: Date.now() - started, error: e instanceof Error ? e.message : String(e) }));
     throw e;
   }
+  bestEffort(() => {
+    const { rows, elapsedMs } = measure(out);
+    record({ ...entry, rows, durationMs: elapsedMs ?? Date.now() - started });
+  });
+  return out;
 }
 
 /** Rows returned, else rows affected, and the engine's time. */

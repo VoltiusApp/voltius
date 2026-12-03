@@ -205,7 +205,7 @@
       "title": "Histórico",
       "toggle": "Histórico de consultas",
       "search": "Pesquisar no histórico",
-      "off": "O histórico de consultas está desativado: segue a definição do histórico de comandos.",
+      "off": "O histórico de consultas está desativado e os rascunhos de separadores não são guardados: ambos seguem a definição do histórico de comandos.",
       "empty": "Ainda não foi executada nenhuma consulta neste anfitrião.",
       "noMatch": "Nenhuma consulta corresponde.",
       "openInTab": "Abrir num novo separador",
@@ -218,7 +218,7 @@
       "rows_other": "{{n}} linhas",
       "clear": "Limpar histórico",
       "clearTitle": "Limpar o histórico de consultas deste anfitrião?",
-      "clearMessage": "Todas as instruções registadas para {{name}} são removidas deste dispositivo."
+      "clearMessage": "Todas as instruções registadas para {{name}} e os rascunhos de separadores guardados para ele são removidos deste dispositivo. Os separadores abertos continuam abertos e voltam a ser guardados quando forem editados."
     },
     "saved": {
       "title": "Guardadas",

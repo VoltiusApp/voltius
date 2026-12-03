@@ -1,5 +1,5 @@
 import { readClipboard } from "../../utils/clipboard";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { FolderGlyph } from "@/components/folders/folderAppearance";
@@ -32,7 +32,7 @@ import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { itemsInFolderSubtree } from "@/utils/folderTree";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
 import { snippetToForm } from "@/utils/snippetForm";
-import { withoutSavedQueries } from "@/lib/database/savedQueries";
+import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import type { Snippet, Folder, SnippetFormData, FolderFormData } from "@/types";
 import type { Connection } from "@/types";
 import { acceptsTerminalInput } from "@/utils/sessionType";
@@ -250,9 +250,9 @@ interface PendingInject {
 
 export function SnippetsPanel() {
   const { t } = useTranslation();
-  const { snippets: stored, loading, recentSnippetIds, loadSnippets, createSnippet, updateSnippet, deleteSnippet, trackUsed } =
+  const { loading, recentSnippetIds, loadSnippets, createSnippet, updateSnippet, deleteSnippet, trackUsed } =
     useSnippetStore();
-  const snippets = useMemo(() => withoutSavedQueries(stored), [stored]);
+  const snippets = useRunnableSnippets("personal");
   const { folders, loadFolders, saveFolder, updateFolder, deleteFolder } = useSnippetFolderStore();
   const { sessions, activeSessionId } = useSessionStore();
   const { connections } = useConnectionStore();

@@ -35,6 +35,8 @@ import MobileSectionHeading from "@/components/mobile/MobileSectionHeading";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
 import { SqlEditor, runEditorSelection } from "../shared/SqlEditor";
+import { IconOnlyButton } from "../shared/IconOnlyButton";
+import { TabNameEditor } from "../shared/TabNameEditor";
 import { ResultsGrid } from "../shared/ResultsGrid";
 import { EDITED_CELL_STYLE, Highlight, NullToggle, StagedCell, cellBlock, stateColor } from "../shared/ResultCell";
 import { ResultsSummary } from "../shared/ResultsSummary";
@@ -46,7 +48,6 @@ import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTabl
 import { ActionSheet } from "./ActionSheet";
 import { QueryHistoryList, SavedQueryList, useTabClose } from "../shared/QueryLibrary";
 import { queryTabIcon } from "../shared/queryTabIcon";
-import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { ChangesPreview, DiscardStagedPrompt, HintPill, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
 
 type View = "tables" | "query" | "results";
@@ -273,10 +274,10 @@ function QueryView({ sessionId, session, connection, viewRef, connected }: {
           className="h-10 px-3 rounded-full min-w-0 max-w-[55%]"
           onClick={() => setSheet("tabs")}
         />
-        <HeaderIconButton icon="lucide:plus" label={t("database.tabs.new")} attr="new-tab" onClick={() => addTab(sessionId)} />
+        <IconOnlyButton {...HEADER_BUTTON} icon="lucide:plus" label={t("database.tabs.new")} data-mobile-db-new-tab="" onClick={() => addTab(sessionId)} />
         <span className="ml-auto" />
-        <HeaderIconButton icon="lucide:history" label={t("database.history.toggle")} attr="history" onClick={() => setSheet("history")} />
-        <HeaderIconButton icon="lucide:bookmark" label={t("database.saved.toggle")} attr="saved" onClick={() => setSheet("saved")} />
+        <IconOnlyButton {...HEADER_BUTTON} icon="lucide:history" label={t("database.history.toggle")} data-mobile-db-history="" onClick={() => setSheet("history")} />
+        <IconOnlyButton {...HEADER_BUTTON} icon="lucide:bookmark" label={t("database.saved.toggle")} data-mobile-db-saved="" onClick={() => setSheet("saved")} />
       </div>
       <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
         <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />
@@ -318,21 +319,9 @@ function QueryView({ sessionId, session, connection, viewRef, connected }: {
   );
 }
 
-function HeaderIconButton({ icon, label, attr, onClick }: { icon: string; label: string; attr: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      {...{ [`data-mobile-db-${attr}`]: "" }}
-      aria-label={label}
-      title={label}
-      className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full text-(--t-text-primary)"
-      style={selectableChipStyle(false)}
-      onClick={onClick}
-    >
-      <Icon icon={icon} width={18} />
-    </button>
-  );
-}
+const HEADER_BUTTON = { size: 18, className: "w-10 h-10 rounded-full text-(--t-text-primary)", style: selectableChipStyle(false) };
+const SHEET_BUTTON = { size: 18, className: "w-11 h-11 rounded-full text-(--t-text-dim)" };
+const STAGED_ICON_BUTTON = { size: 20, className: "btn btn-secondary w-12 h-12 rounded-full" };
 
 function QueryTabsSheet({ sessionId, session, onCloseTab, onClose }: {
   sessionId: string; session: DbSessionState; onCloseTab: (tab: DbQueryTab) => void; onClose: () => void;
@@ -340,7 +329,6 @@ function QueryTabsSheet({ sessionId, session, onCloseTab, onClose }: {
   const { t } = useTranslation();
   const selectTab = useDatabaseStore((s) => s.selectTab);
   const addTab = useDatabaseStore((s) => s.addTab);
-  const updateTab = useDatabaseStore((s) => s.updateTab);
   const [renaming, setRenaming] = useState<string | null>(null);
   return (
     <BottomSheet
@@ -366,14 +354,7 @@ function QueryTabsSheet({ sessionId, session, onCloseTab, onClose }: {
           <div key={tab.id} data-mobile-db-tab={tab.id} className="flex items-center gap-1 rounded-xl" style={active ? { background: "var(--t-bg-card)" } : undefined}>
             {renaming === tab.id ? (
               <div className="flex-1 min-w-0 px-3 py-3.5">
-                <InlineNameEditor
-                  value={tab.name}
-                  ariaLabel={t("database.tabs.rename")}
-                  maxLength={80}
-                  className="w-full bg-transparent outline-hidden text-base"
-                  onCommit={(name) => { updateTab(sessionId, tab.id, { name }); setRenaming(null); }}
-                  onCancel={() => setRenaming(null)}
-                />
+                <TabNameEditor sessionId={sessionId} tab={tab} className="w-full bg-transparent outline-hidden text-base" onDone={() => setRenaming(null)} />
               </div>
             ) : (
               <button
@@ -387,20 +368,12 @@ function QueryTabsSheet({ sessionId, session, onCloseTab, onClose }: {
                 {hasStagedEdits(tab) && <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-(--t-status-warning)" aria-label={t("database.tabs.staged")} />}
               </button>
             )}
-            <SheetIconButton icon="lucide:pencil" label={t("database.tabs.rename")} onClick={() => setRenaming(tab.id)} />
-            <SheetIconButton icon="lucide:x" label={t("database.tabs.closeTab")} onClick={() => onCloseTab(tab)} />
+            <IconOnlyButton {...SHEET_BUTTON} icon="lucide:pencil" label={t("database.tabs.rename")} onClick={() => setRenaming(tab.id)} />
+            <IconOnlyButton {...SHEET_BUTTON} icon="lucide:x" label={t("database.tabs.closeTab")} onClick={() => onCloseTab(tab)} />
           </div>
         );
       })}
     </BottomSheet>
-  );
-}
-
-function SheetIconButton({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
-  return (
-    <button type="button" aria-label={label} title={label} className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full text-(--t-text-dim)" onClick={onClick}>
-      <Icon icon={icon} width={18} />
-    </button>
   );
 }
 
@@ -529,14 +502,6 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
 
 const STAGED_BUTTON = "btn btn-secondary h-12 px-4 rounded-full text-sm";
 
-function StagedIconButton({ icon, label, disabled, onClick }: { icon: string; label: string; disabled: boolean; onClick: () => void }) {
-  return (
-    <button type="button" aria-label={label} title={label} disabled={disabled} className="btn btn-secondary w-12 h-12 shrink-0 flex items-center justify-center rounded-full" onClick={onClick}>
-      <Icon icon={icon} width={20} />
-    </button>
-  );
-}
-
 function StagedBar({ sessionId, session, editing }: { sessionId: string; session: DbSessionState; editing: ResultEditing }) {
   const { t } = useTranslation();
   const [reviewing, setReviewing] = useState(false);
@@ -548,8 +513,8 @@ function StagedBar({ sessionId, session, editing }: { sessionId: string; session
       <span className="mr-auto text-sm font-semibold tabular-nums whitespace-nowrap text-(--t-status-warning)" role="status">
         {editing.countLabel}
       </span>
-      <StagedIconButton icon="lucide:undo-2" label={t("database.workspace.edit.undo")} disabled={!canUndo || !!editing.locked} onClick={() => dispatch({ type: "undo" })} />
-      <StagedIconButton icon="lucide:x" label={t("database.workspace.edit.discard")} disabled={!idle} onClick={() => dispatch({ type: "discard" })} />
+      <IconOnlyButton {...STAGED_ICON_BUTTON} icon="lucide:undo-2" label={t("database.workspace.edit.undo")} disabled={!canUndo || !!editing.locked} onClick={() => dispatch({ type: "undo" })} />
+      <IconOnlyButton {...STAGED_ICON_BUTTON} icon="lucide:x" label={t("database.workspace.edit.discard")} disabled={!idle} onClick={() => dispatch({ type: "discard" })} />
       <button type="button" disabled={!idle} className={STAGED_BUTTON} onClick={() => setReviewing(true)}>
         {t("database.workspace.edit.review")}
       </button>

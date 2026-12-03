@@ -31,4 +31,13 @@ describe("query history", () => {
       .rejects.toThrow("nope");
     expect(record).toHaveBeenLastCalledWith(expect.objectContaining({ sql: "BAD", agent: true, rows: null, error: "nope" }));
   });
+
+  it("keeps a statement's outcome when recording it fails", async () => {
+    const record = vi.fn(() => { throw new DOMException("full", "QuotaExceededError"); });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(withHistory(record, { hostId: "a", sql: "SELECT 1" }, async () => 7, (n) => ({ rows: n, elapsedMs: 5 }))).resolves.toBe(7);
+    await expect(withHistory(record, { hostId: "a", sql: "BAD" }, async () => { throw new Error("nope"); }, () => ({ rows: 0, elapsedMs: 0 })))
+      .rejects.toThrow("nope");
+    expect(record).toHaveBeenCalledTimes(2);
+  });
 });

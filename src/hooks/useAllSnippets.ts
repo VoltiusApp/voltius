@@ -13,7 +13,10 @@ export function useAllSnippets(): Snippet[] {
   return useMemo(() => mergeSnippets(personal, teamMap, teamIds), [personal, teamMap, teamIds]);
 }
 
-export function useRunnableSnippets(): Snippet[] {
+/** Snippets a terminal can run, saved queries left out; `personal` limits them to the account's own store. */
+export function useRunnableSnippets(scope: "all" | "personal" = "all"): Snippet[] {
   const all = useAllSnippets();
-  return useMemo(() => withoutSavedQueries(all), [all]);
+  const personal = useSnippetStore((s) => s.snippets);
+  const source = scope === "personal" ? personal : all;
+  return useMemo(() => withoutSavedQueries(source), [source]);
 }

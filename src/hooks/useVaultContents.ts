@@ -1,7 +1,7 @@
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useAllIdentities } from "@/hooks/useAllIdentities";
 import { useAllKeys } from "@/hooks/useAllKeys";
-import { useAllSnippets } from "@/hooks/useAllSnippets";
+import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { useAllPortForwardingRules } from "@/hooks/useAllPortForwardingRules";
 import { useVaultStore } from "@/stores/vaultStore";
 import { usePreviewShows } from "@/hooks/previewScope";
@@ -21,7 +21,7 @@ export function useVaultContents(vaultId?: string): VaultObjectType[] {
   const connections = useAllConnections();
   const identities = useAllIdentities();
   const keys = useAllKeys();
-  const snippets = useAllSnippets();
+  const snippets = useRunnableSnippets();
   const pfRules = useAllPortForwardingRules();
   // A linked team vault is selected by its local id, but its objects carry the team id.
   const teamId = useVaultStore((s) => (vaultId ? s.vaults.find((v) => v.id === vaultId)?.teamId : undefined));

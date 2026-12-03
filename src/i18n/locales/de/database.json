@@ -192,7 +192,7 @@
       "title": "Verlauf",
       "toggle": "Abfrageverlauf",
       "search": "Verlauf durchsuchen",
-      "off": "Der Abfrageverlauf ist aus: Er folgt der Einstellung für den Befehlsverlauf.",
+      "off": "Der Abfrageverlauf ist aus und Tab-Entwürfe werden nicht gespeichert: Beides folgt der Einstellung für den Befehlsverlauf.",
       "empty": "Auf diesem Host wurde noch keine Abfrage ausgeführt.",
       "noMatch": "Keine Abfrage passt.",
       "openInTab": "In neuem Tab öffnen",
@@ -204,7 +204,7 @@
       "rows_other": "{{n}} Zeilen",
       "clear": "Verlauf löschen",
       "clearTitle": "Abfrageverlauf dieses Hosts löschen?",
-      "clearMessage": "Alle für {{name}} aufgezeichneten Anweisungen werden von diesem Gerät entfernt."
+      "clearMessage": "Alle für {{name}} aufgezeichneten Anweisungen und die dafür gespeicherten Tab-Entwürfe werden von diesem Gerät entfernt. Offene Tabs bleiben offen und werden nach der nächsten Änderung wieder gespeichert."
     },
     "saved": {
       "title": "Gespeichert",

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { hasStagedEdits, useDatabaseStore, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import { PaneTab, PaneTabStrip } from "@/components/shared/PaneTabStrip";
-import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
+import { TabNameEditor } from "./shared/TabNameEditor";
 import { queryTabIcon } from "./shared/queryTabIcon";
 
 export function QueryTabStrip({ sessionId, session, onClose }: {
@@ -13,7 +13,6 @@ export function QueryTabStrip({ sessionId, session, onClose }: {
   const { t } = useTranslation();
   const selectTab = useDatabaseStore((s) => s.selectTab);
   const addTab = useDatabaseStore((s) => s.addTab);
-  const updateTab = useDatabaseStore((s) => s.updateTab);
   const [renaming, setRenaming] = useState<string | null>(null);
   const keys = getShortcutHint("new-tab");
 
@@ -46,14 +45,7 @@ export function QueryTabStrip({ sessionId, session, onClose }: {
           onDoubleClick={() => setRenaming(tab.id)}
         >
           {renaming === tab.id ? (
-            <InlineNameEditor
-              value={tab.name}
-              ariaLabel={t("database.tabs.rename")}
-              maxLength={80}
-              className="w-28 min-w-0 bg-transparent outline-hidden"
-              onCommit={(name) => { updateTab(sessionId, tab.id, { name }); setRenaming(null); }}
-              onCancel={() => setRenaming(null)}
-            />
+            <TabNameEditor sessionId={sessionId} tab={tab} className="w-28 min-w-0 bg-transparent outline-hidden" onDone={() => setRenaming(null)} />
           ) : undefined}
         </PaneTab>
       ))}

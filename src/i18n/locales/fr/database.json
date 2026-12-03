@@ -205,7 +205,7 @@
       "title": "Historique",
       "toggle": "Historique des requêtes",
       "search": "Rechercher dans l'historique",
-      "off": "L'historique des requêtes est désactivé : il suit le réglage de l'historique des commandes.",
+      "off": "L'historique des requêtes est désactivé et les brouillons d'onglets ne sont pas enregistrés : tous deux suivent le réglage de l'historique des commandes.",
       "empty": "Aucune requête n'a encore été exécutée sur cet hôte.",
       "noMatch": "Aucune requête ne correspond.",
       "openInTab": "Ouvrir dans un nouvel onglet",
@@ -218,7 +218,7 @@
       "rows_other": "{{n}} lignes",
       "clear": "Effacer l'historique",
       "clearTitle": "Effacer l'historique des requêtes de cet hôte ?",
-      "clearMessage": "Toutes les instructions enregistrées pour {{name}} sont supprimées de cet appareil."
+      "clearMessage": "Toutes les instructions enregistrées pour {{name}} et les brouillons d'onglets conservés pour cet hôte sont supprimés de cet appareil. Les onglets ouverts restent ouverts et sont de nouveau enregistrés dès qu'ils sont modifiés."
     },
     "saved": {
       "title": "Enregistrées",

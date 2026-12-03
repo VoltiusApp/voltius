@@ -192,7 +192,7 @@
       "title": "Geçmiş",
       "toggle": "Sorgu geçmişi",
       "search": "Geçmişte ara",
-      "off": "Sorgu geçmişi kapalı: komut geçmişi ayarını izler.",
+      "off": "Sorgu geçmişi kapalı ve sekme taslakları kaydedilmiyor: ikisi de komut geçmişi ayarını izler.",
       "empty": "Bu sunucuda henüz sorgu çalıştırılmadı.",
       "noMatch": "Eşleşen sorgu yok.",
       "openInTab": "Yeni sekmede aç",
@@ -204,7 +204,7 @@
       "rows_other": "{{n}} satır",
       "clear": "Geçmişi temizle",
       "clearTitle": "Bu sunucunun sorgu geçmişi temizlensin mi?",
-      "clearMessage": "{{name}} için kaydedilen tüm ifadeler bu cihazdan silinir."
+      "clearMessage": "{{name}} için kaydedilen tüm ifadeler ve bu sunucu için saklanan sekme taslakları bu cihazdan silinir. Açık sekmeler açık kalır ve düzenlendiklerinde yeniden kaydedilir."
     },
     "saved": {
       "title": "Kayıtlı",

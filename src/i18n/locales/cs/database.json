@@ -218,7 +218,7 @@
       "title": "Historie",
       "toggle": "Historie dotazů",
       "search": "Hledat v historii",
-      "off": "Historie dotazů je vypnutá: řídí se nastavením historie příkazů.",
+      "off": "Historie dotazů je vypnutá a koncepty karet se neukládají: obojí se řídí nastavením historie příkazů.",
       "empty": "Na tomto hostiteli zatím neběžel žádný dotaz.",
       "noMatch": "Žádný dotaz neodpovídá.",
       "openInTab": "Otevřít v nové kartě",
@@ -232,7 +232,7 @@
       "rows_other": "{{n}} řádků",
       "clear": "Vymazat historii",
       "clearTitle": "Vymazat historii dotazů tohoto hostitele?",
-      "clearMessage": "Všechny příkazy zaznamenané pro {{name}} budou z tohoto zařízení odstraněny."
+      "clearMessage": "Všechny příkazy zaznamenané pro {{name}} a koncepty karet uložené pro tohoto hostitele budou z tohoto zařízení odstraněny. Otevřené karty zůstanou otevřené a po úpravě se znovu uloží."
     },
     "saved": {
       "title": "Uložené",

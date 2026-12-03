@@ -25,7 +25,7 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { history, undo } from "@codemirror/commands";
 import { registerSqlEditor } from "@/lib/database/sqlEditors";
-import { activeTab, closeGuard, tabSummaries, useDatabaseStore, type DbQueryTab } from "./databaseStore";
+import { activeTab, closeGuard, flushDrafts, tabSummaries, useDatabaseStore, type DbQueryTab } from "./databaseStore";
 import { useDatabaseWorkbenchStore } from "./databaseWorkbenchStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 import { NO_EDITS } from "@/lib/database/editing";
@@ -242,9 +242,9 @@ describe("databaseStore", () => {
     });
 
     it("asks before a run or an opened table drops them", async () => {
-      scripted({ "SELECT n FROM t": selectOne(1), 'SELECT * FROM "public"."t" LIMIT 1000;': selectOne(2) });
-      store().updateTab(ID, state().id, { name: "t" });
-      await store().run(ID, "SELECT n FROM t");
+      const preview = 'SELECT * FROM "public"."t" LIMIT 1000;';
+      scripted({ "SELECT n FROM t": selectOne(1), [preview]: selectOne(2) });
+      await store().openTable(ID, { schema: "public", table: "t" });
       stageInsert();
       await store().run(ID, "SELECT n FROM t");
       expect(state().discardPrompt).toBe(1);
@@ -260,7 +260,7 @@ describe("databaseStore", () => {
       expect(state().discardPrompt).toBe(1);
       await store().confirmDiscard(ID);
       expect(state().edits.current.added).toEqual([]);
-      expect(db.dbExecute.mock.calls.map((c) => c[1])).toEqual(["SELECT n FROM t", 'SELECT * FROM "public"."t" LIMIT 1000;']);
+      expect(db.dbExecute.mock.calls.map((c) => c[1])).toEqual([preview, preview]);
       expect(state().resultTable).toEqual({ schema: "public", table: "t" });
     });
 
@@ -575,6 +575,25 @@ describe("databaseStore", () => {
       expect(state().name).toBe("orders");
     });
 
+    it("reuses only the tab it opened for that exact table, never a look-alike or a saved query's tab", async () => {
+      const orders = 'SELECT * FROM "public"."orders" LIMIT 1000;';
+      scripted({ [orders]: selectOne(1), 'SELECT * FROM "audit"."orders" LIMIT 1000;': selectOne(2) });
+      store().setText(ID, "SELECT 42");
+      store().updateTab(ID, tabs()[0].id, { name: "orders" });
+      await store().openTable(ID, { schema: "public", table: "orders" });
+      expect(names()).toEqual(["orders", "orders"]);
+      expect(tabs()[0].text).toBe("SELECT 42");
+      await store().openTable(ID, { schema: "audit", table: "orders" });
+      expect(tabs()).toHaveLength(3);
+      const opened = tabs()[1].id;
+      await store().openTable(ID, { schema: "public", table: "orders" });
+      expect(session().activeTabId).toBe(opened);
+      store().updateTab(ID, opened, { savedQueryId: "q1" });
+      await store().openTable(ID, { schema: "public", table: "orders" });
+      expect(tabs()).toHaveLength(4);
+      expect(tabs()[1].text).toBe(orders);
+    });
+
     it("guards closing a running tab or one with staged edits, and cancels the run when closed", async () => {
       db.dbExecute.mockImplementation(() => new Promise(() => {}));
       expect(closeGuard(state())).toBeNull();
@@ -652,6 +671,62 @@ describe("databaseStore", () => {
         { name: "Orders", text: "SELECT * FROM orders", rowLimit: 100, result: null },
       ]);
       expect(state().name).toBe("Query 1");
+    });
+
+    it("saves tab drafts once typing pauses, not on every keystroke", () => {
+      vi.useFakeTimers();
+      try {
+        const drafts = () => useDatabaseWorkbenchStore.getState().drafts.c1?.tabs.map((t) => t.text);
+        flushDrafts();
+        for (const text of ["S", "SE", "SEL"]) {
+          store().setText(ID, text);
+          vi.advanceTimersByTime(300);
+        }
+        expect(drafts()).toEqual([""]);
+        vi.advanceTimersByTime(200);
+        expect(drafts()).toEqual(["SEL"]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("gives each stored tab to one live session of the host, and each session saves only its own", async () => {
+      const S2 = "s2";
+      useSessionStore.setState({ sessions: [
+        { id: ID, connectionId: "c1", connectionName: "db", status: "connected", type: "database" },
+        { id: S2, connectionId: "c1", connectionName: "db", status: "connected", type: "database" },
+      ] });
+      store().setText(ID, "SELECT mine");
+      const linked = store().addTab(ID, { name: "Saved", text: "SELECT saved", savedQueryId: "q1" });
+      flushDrafts();
+      store().ensure(S2, "postgres");
+      const second = () => store().sessions[S2].tabs;
+      expect(second().map(({ name, text, savedQueryId }) => ({ name, text, savedQueryId }))).toEqual([{ name: "Query 1", text: "", savedQueryId: null }]);
+      store().setText(S2, "SELECT theirs");
+      flushDrafts();
+      await store().closeTab(ID, linked);
+      store().setText(ID, "SELECT mine, edited");
+      flushDrafts();
+      const stored = () => useDatabaseWorkbenchStore.getState().drafts.c1.tabs.map((t) => t.text);
+      expect(stored()).toEqual(["SELECT mine, edited", "SELECT theirs"]);
+      await store().close(ID);
+      await store().close(S2);
+      store().ensure(ID, "postgres");
+      expect(tabs().map((t) => t.text)).toEqual(["SELECT mine, edited", "SELECT theirs"]);
+    });
+
+    it("reports a query's result even when storage is full", async () => {
+      const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        scripted({ "SELECT 1": selectOne(1) });
+        await store().run(ID, "SELECT 1");
+        expect(state().runError).toBeNull();
+        expect(state().result?.rows).toEqual([[{ t: "int", v: 1 }]]);
+        expect(setItem).toHaveBeenCalled();
+      } finally {
+        setItem.mockRestore();
+      }
     });
 
     it("records every executed statement in the host's history, unless command history is off", async () => {
