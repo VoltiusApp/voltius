@@ -199,7 +199,7 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
               {detail("lucide:user", found.username ?? "—")}
               {found.password ? (
                 <span className="flex items-center gap-1.5 min-w-0">
-                  <Icon icon="lucide:key-round" width={12} className="shrink-0 text-(--t-status-success)" />
+                  <Icon icon="lucide:key-round" width={12} className="shrink-0 text-(--t-status-connected)" />
                   <span className={reveal ? "font-mono truncate select-all" : "truncate"}>{reveal ? found.password : t("database.discover.passwordFound")}</span>
                   <span className="relative w-5 h-4 shrink-0"><RevealToggle show={reveal} onToggle={() => setReveal((v) => !v)} /></span>
                 </span>
