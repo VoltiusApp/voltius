@@ -40,8 +40,10 @@
       "routeTcp": "TCP",
       "routeSocket": "Unix socket",
       "socketPath": "Socket path",
-      "socketHint": "Opened on the last jump host. MariaDB and MySQL accounts that use unix_socket sign in as the SSH user, without a password.",
-      "socketNeedsJumpHost": "Add the host the database runs on as a jump host, the socket is opened there."
+      "socketHint": "Opened on the last jump host. MariaDB and MySQL accounts that use unix_socket sign in without a password when the database user has the same name as the SSH user there.",
+      "socketNeedsJumpHost": "Add the host the database runs on as a jump host, the socket is opened there.",
+      "socketPathInvalid": "Enter an absolute path, such as /run/mysqld/mysqld.sock.",
+      "socketStep": "Opening the socket"
     },
     "card": {
       "openTitle": "Open database"

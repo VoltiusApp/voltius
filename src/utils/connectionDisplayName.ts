@@ -1,3 +1,4 @@
+import { isUnixSocketPath } from "@/utils/tunnelFormat";
 import i18n from "@/i18n";
 
 export function connectionDisplayName(c: {
@@ -18,5 +19,7 @@ export function connectionDisplayName(c: {
   if (c.connection_type === "web") {
     return c.name?.trim() || `${c.host ?? ""}:${c.port ?? ""}`;
   }
+  // A Unix socket path has no port.
+  if (isUnixSocketPath(c.host ?? "")) return c.name?.trim() || `${c.username ?? ""}@${c.host}`;
   return c.name?.trim() || `${c.username ?? ""}@${c.host ?? ""}:${c.port ?? ""}`;
 }

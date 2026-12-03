@@ -1,3 +1,4 @@
+import { isUnixSocketPath, unixSocketPathProblem } from "@/utils/tunnelFormat";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -115,6 +116,11 @@ export function DatabaseRouteField({ socket, onChange }: { socket: boolean; onCh
   );
 }
 
+/** A socket path must be absolute and fit `sockaddr_un`. */
+export function socketPathValid(path: string): boolean {
+  return isUnixSocketPath(path) && !unixSocketPathProblem(path);
+}
+
 export function DatabaseSocketField({ path, onChange, hasJumpHost }: { path: string; onChange: (path: string) => void; hasJumpHost: boolean }) {
   const { t } = useTranslation();
   return (
@@ -129,6 +135,7 @@ export function DatabaseSocketField({ path, onChange, hasJumpHost }: { path: str
           {...formIdentifierProps}
         />
       </LockedField>
+      {path !== "" && !socketPathValid(path) && <p className="mt-1 text-xs text-(--t-status-error)" data-database-socket-invalid>{t("database.form.socketPathInvalid")}</p>}
       <FormHint>{t("database.form.socketHint")}</FormHint>
       {!hasJumpHost && <p className="mt-1 text-xs text-(--t-status-warning)" data-database-socket-no-jump>{t("database.form.socketNeedsJumpHost")}</p>}
     </div>

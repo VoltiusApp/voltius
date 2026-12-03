@@ -64,7 +64,7 @@ import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, norm
 import { connectionIconKey } from "@/utils/iconOptions";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { type Protocol, DEFAULT_PORT, NEW_DATABASE, databaseSettingsForSave, defaultPortOf, followDefaultPort, initialProtocol } from "./hostFormDefaults";
-import { DatabaseCaPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseRouteField, DatabaseSafetySection, DatabaseSocketField, DatabaseTlsSection, nextSocketHost, SOCKET_DEFAULT_PATH, socketCapable, SqlitePathField } from "./DatabaseFields";
+import { DatabaseCaPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseRouteField, DatabaseSafetySection, DatabaseSocketField, DatabaseTlsSection, nextSocketHost, SOCKET_DEFAULT_PATH, socketCapable, socketPathValid, SqlitePathField } from "./DatabaseFields";
 import { isUnixSocketPath } from "@/utils/tunnelFormat";
 import { DistroIconPicker } from "./DistroIconPicker";
 import { IconTileButton } from "@/components/shared/IconTileButton";
@@ -140,9 +140,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const isWeb = protocol === "web";
   const isDb = protocol === "database";
   const isSqlite = isDb && db.engine === "sqlite";
-  // A database on a Unix socket keeps the socket path as its host, as port forwards do.
+  // A database on a Unix socket keeps the socket path as its host, as port forwards do. The route is
+  // its own state, so editing the path never flips the form to TCP.
+  const [socketRoute, setSocketRoute] = useState(() => isUnixSocketPath(initial?.host ?? ""));
   const canSocket = isDb && socketCapable(db.engine) && !db.container;
-  const dbSocket = canSocket && isUnixSocketPath(host);
+  const dbSocket = canSocket && socketRoute;
   const fileOnly = protocol !== "ssh";
   const usesIdentity = !fileOnly || isDb;
   const webdavTarget = isWebdav ? parseWebdavUrl(webdavUrl) : null;
@@ -378,6 +380,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
   const readyToSave = isWebdav ? !!webdavTarget
     : isSqlite ? !!db.sqlite_path?.trim()
+    : dbSocket ? socketPathValid(host)
     : !!host.trim() && (port === "" || (port >= 1 && port <= 65535));
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
@@ -413,7 +416,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   };
 
   const changeEngine = (engine: DatabaseEngine) => {
-    if (dbSocket) setHost(nextSocketHost(host, db.engine, engine));
+    if (dbSocket) {
+      setHost(nextSocketHost(host, db.engine, engine));
+      if (!socketCapable(engine)) setSocketRoute(false);
+    }
     patchDb({ engine });
     setPort((p) => followDefaultPort(p, defaultPortOf("database", engine)));
   };
@@ -661,6 +667,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   markDirty();
                   const next = v as Protocol;
                   setProtocol(next);
+                  if (next !== "database" && isUnixSocketPath(host)) {
+                    setHost("");
+                    setSocketRoute(false);
+                  }
                   setUsername((u) => (u === DEFAULT_USERNAME[protocol] ? DEFAULT_USERNAME[next] : u));
                   if (next !== "webdav") {
                     const nextPort = defaultPortOf(next, db.engine);
@@ -674,7 +684,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               <DatabaseRouteField
                 socket={dbSocket}
                 onChange={(socket) => {
+                  if (socket === dbSocket) return;
                   markDirty();
+                  setSocketRoute(socket);
                   setHost(socket ? (SOCKET_DEFAULT_PATH[db.engine] ?? "") : "");
                   if (socket) setPort(defaultPortOf("database", db.engine));
                 }}

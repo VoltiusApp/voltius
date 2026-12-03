@@ -40,8 +40,10 @@
       "routeTcp": "TCP",
       "routeSocket": "Socket Unix",
       "socketPath": "Caminho do socket",
-      "socketHint": "Aberto no último anfitrião de salto. As contas MariaDB e MySQL que usam unix_socket entram como o utilizador SSH, sem palavra-passe.",
-      "socketNeedsJumpHost": "Adicione o anfitrião onde a base de dados corre como anfitrião de salto, o socket é aberto lá."
+      "socketHint": "Aberto no último anfitrião de salto. As contas MariaDB e MySQL que usam unix_socket entram sem palavra-passe quando o utilizador da base de dados tem o mesmo nome que o utilizador SSH nesse anfitrião.",
+      "socketNeedsJumpHost": "Adicione o anfitrião onde a base de dados corre como anfitrião de salto, o socket é aberto lá.",
+      "socketPathInvalid": "Introduza um caminho absoluto, por exemplo /run/mysqld/mysqld.sock.",
+      "socketStep": "A abrir o socket"
     },
     "card": {
       "openTitle": "Abrir base de dados"
