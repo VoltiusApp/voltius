@@ -62,8 +62,10 @@
       "routeTcp": "TCP",
       "routeSocket": "Socket Unix",
       "socketPath": "Caminho do socket",
-      "socketHint": "Aberto no último host de salto. Contas MariaDB e MySQL que usam unix_socket entram como o usuário SSH, sem senha.",
-      "socketNeedsJumpHost": "Adicione o host onde o banco de dados roda como host de salto, o socket é aberto lá."
+      "socketHint": "Aberto no último host de salto. Contas MariaDB e MySQL que usam unix_socket entram sem senha quando o usuário do banco tem o mesmo nome que o usuário SSH nesse host.",
+      "socketNeedsJumpHost": "Adicione o host onde o banco de dados roda como host de salto, o socket é aberto lá.",
+      "socketPathInvalid": "Digite um caminho absoluto, como /run/mysqld/mysqld.sock.",
+      "socketStep": "Abrindo o socket"
     },
     "card": {
       "openTitle": "Abrir banco de dados"

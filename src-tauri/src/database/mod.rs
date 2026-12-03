@@ -90,7 +90,7 @@ pub struct DbOpenOptions {
 impl DbOpenOptions {
     fn into_connect(self) -> ConnectOptions {
         // A Unix socket carries no TLS; PostgreSQL refuses the request there.
-        let tls_mode = if is_unix_socket(&self.host) {
+        let tls_mode = if self.container.is_none() && is_unix_socket(&self.host) {
             TlsMode::Disable
         } else {
             self.tls_mode
@@ -692,13 +692,17 @@ async fn dial(
     if matches!(options.engine, Engine::Sqlite) {
         return Ok((Transport::Tcp, Redial::Direct, Vec::new()));
     }
+    let socket = options.container.is_none() && is_unix_socket(&options.host);
+    if socket && matches!(options.engine, Engine::Mssql) {
+        return Err("SQL Server does not listen on a Unix socket".into());
+    }
     let step = progress.step;
     progress.knocking(&route);
     if jumps.is_empty() {
         if options.container.is_some() {
             return Err("A container target needs the host it runs on as jump host".into());
         }
-        if is_unix_socket(&options.host) {
+        if socket {
             return Err("A socket target needs the host it runs on as jump host".into());
         }
         let route = HopRoute {
@@ -742,10 +746,10 @@ async fn dial(
             (ip, container.port, (SshStep::ResolvingContainer, detail))
         }
         // A socket is opened on the last jump host, where the database runs.
-        None if is_unix_socket(&options.host) => (
+        None if socket => (
             options.host.clone(),
             options.port,
-            (SshStep::TcpConnected, options.host.clone()),
+            (SshStep::OpeningSocket, options.host.clone()),
         ),
         None => (
             options.host.clone(),
@@ -2273,13 +2277,42 @@ mod tests {
             .into_inner()
             .unwrap()
             .iter()
-            .any(|s| s.ends_with("/run/mysqld/mysqld.sock")));
+            .any(|s| s == "OpeningSocket /run/mysqld/mysqld.sock"));
     }
 
     #[test]
     fn a_socket_target_never_asks_for_tls() {
         let options = socket_options("/var/run/postgresql/.s.PGSQL.5432");
         assert_eq!(options.into_connect().tls.mode, TlsMode::Disable);
+    }
+
+    #[test]
+    fn a_container_target_keeps_its_tls_mode() {
+        let mut options = socket_options("/run/mysqld/mysqld.sock");
+        options.container = Some(
+            serde_json::from_value(serde_json::json!({
+                "name": "db", "runtime": "docker", "port": 3306
+            }))
+            .unwrap(),
+        );
+        assert_eq!(options.into_connect().tls.mode, TlsMode::Verify);
+    }
+
+    #[tokio::test]
+    async fn sql_server_does_not_use_a_socket() {
+        let known_hosts = Arc::new(KnownHostsStore::pinned(&[]));
+        let step = |_: SshStep, _: String| {};
+        let progress = Progress {
+            ask: None,
+            step: &step,
+        };
+        let mut options = socket_options("/var/opt/mssql/sock");
+        options.engine = Engine::Mssql;
+        let Err(err) = dial(&options, &[], HopRoute::default(), &known_hosts, &progress).await
+        else {
+            panic!("SQL Server has no Unix socket");
+        };
+        assert!(err.to_string().contains("SQL Server"), "{err}");
     }
 
     #[test]

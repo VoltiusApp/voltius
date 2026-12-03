@@ -901,3 +901,40 @@ test("back_to_tcp_clears_the_socket_path", () => {
   expect((screen.getByPlaceholderText("connections.form.hostPlaceholder") as HTMLInputElement).value).toBe("");
   expect(screen.getByText("database.form.sectionTls")).toBeTruthy();
 });
+
+const socketHost = (host = "/run/mysqld/mysqld.sock") =>
+  conn({ connection_type: "database", host, port: 3306, database: { engine: "mariadb" } });
+const socketInput = () => document.querySelector("[data-database-socket]") as HTMLInputElement | null;
+
+test("clicking the selected route keeps the host", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "db.internal", port: 3306, database: { engine: "mariadb" } }) });
+  fireEvent.click(screen.getByText("database.form.routeTcp"));
+  expect((screen.getByPlaceholderText("connections.form.hostPlaceholder") as HTMLInputElement).value).toBe("db.internal");
+  cleanup();
+  renderSsh({ initial: socketHost("/srv/db.sock") });
+  fireEvent.click(screen.getByText("database.form.routeSocket"));
+  expect(socketInput()!.value).toBe("/srv/db.sock");
+});
+
+test("emptying the socket path keeps the socket route", () => {
+  renderSsh({ initial: socketHost() });
+  fireEvent.change(socketInput()!, { target: { value: "" } });
+  expect(socketInput()).not.toBeNull();
+  expect(screen.queryByText("database.form.sectionTls")).toBeNull();
+});
+
+test("a socket path must be absolute", () => {
+  renderSsh({ initial: socketHost() });
+  fireEvent.change(socketInput()!, { target: { value: "run/mysqld/mysqld.sock" } });
+  expect(socketInput()).not.toBeNull();
+  expect(screen.getByText("database.form.socketPathInvalid")).toBeTruthy();
+});
+
+test("leaving the database protocol drops a socket path from the host", () => {
+  renderSsh({ initial: socketHost() });
+  fireEvent.click(screen.getAllByText("database.form.protocol")[0]);
+  const options = screen.getAllByText("connections.form.protocolSsh");
+  fireEvent.click(options[options.length - 1]);
+  expect((screen.getByPlaceholderText("connections.form.hostPlaceholder") as HTMLInputElement).value).toBe("");
+});
+

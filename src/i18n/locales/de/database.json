@@ -62,8 +62,10 @@
       "routeTcp": "TCP",
       "routeSocket": "Unix-Socket",
       "socketPath": "Socket-Pfad",
-      "socketHint": "Wird auf dem letzten Sprunghost geöffnet. MariaDB- und MySQL-Konten mit unix_socket melden sich als SSH-Benutzer an, ohne Passwort.",
-      "socketNeedsJumpHost": "Trag den Host, auf dem die Datenbank läuft, als Sprunghost ein, dort wird der Socket geöffnet."
+      "socketHint": "Wird auf dem letzten Sprunghost geöffnet. MariaDB- und MySQL-Konten mit unix_socket melden sich ohne Passwort an, wenn der Datenbankbenutzer so heißt wie der SSH-Benutzer dort.",
+      "socketNeedsJumpHost": "Trag den Host, auf dem die Datenbank läuft, als Sprunghost ein, dort wird der Socket geöffnet.",
+      "socketPathInvalid": "Gib einen absoluten Pfad ein, etwa /run/mysqld/mysqld.sock.",
+      "socketStep": "Socket öffnen"
     },
     "card": {
       "openTitle": "Datenbank öffnen"

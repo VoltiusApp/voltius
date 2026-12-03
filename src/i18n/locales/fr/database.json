@@ -62,8 +62,10 @@
       "routeTcp": "TCP",
       "routeSocket": "Socket Unix",
       "socketPath": "Chemin du socket",
-      "socketHint": "Ouvert sur le dernier hôte de rebond. Les comptes MariaDB et MySQL qui utilisent unix_socket se connectent en tant qu'utilisateur SSH, sans mot de passe.",
-      "socketNeedsJumpHost": "Ajoutez l'hôte sur lequel tourne la base de données comme hôte de rebond, le socket y est ouvert."
+      "socketHint": "Ouvert sur le dernier hôte de rebond. Les comptes MariaDB et MySQL qui utilisent unix_socket se connectent sans mot de passe si l'utilisateur de la base porte le même nom que l'utilisateur SSH sur cet hôte.",
+      "socketNeedsJumpHost": "Ajoutez l'hôte sur lequel tourne la base de données comme hôte de rebond, le socket y est ouvert.",
+      "socketPathInvalid": "Saisissez un chemin absolu, par exemple /run/mysqld/mysqld.sock.",
+      "socketStep": "Ouverture du socket"
     },
     "card": {
       "openTitle": "Ouvrir la base de données"
