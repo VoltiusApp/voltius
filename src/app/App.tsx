@@ -1,3 +1,4 @@
+import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
 import { WorkspaceDialogs } from "@/components/layout/WorkspaceDialogs";
 import { useEffect, useState } from "react";
 import { startSshLinks } from "@/services/hostLinks";
@@ -116,17 +117,19 @@ function App() {
       {/* Global snippet variable modal — triggered from OmniSearch, the
           snippets page and the mobile snippet list */}
       {globalPendingInject && (
-        <SnippetVariableModal
-          snippetName={globalPendingInject.snippet.name}
-          partialTemplate={globalPendingInject.partialTemplate}
-          userVars={globalPendingInject.userVars}
-          initialValues={globalPendingInject.initialValues}
-          onInject={(resolvedText, execute) => {
-            void injectPendingSnippet(globalPendingInject, resolvedText, execute);
-            setGlobalPendingInject(null);
-          }}
-          onClose={() => setGlobalPendingInject(null)}
-        />
+        <WorkspaceOverlay windowId={globalPendingInject.windowId}>
+          <SnippetVariableModal
+            snippetName={globalPendingInject.snippet.name}
+            partialTemplate={globalPendingInject.partialTemplate}
+            userVars={globalPendingInject.userVars}
+            initialValues={globalPendingInject.initialValues}
+            onInject={(resolvedText, execute) => {
+              void injectPendingSnippet(globalPendingInject, resolvedText, execute);
+              setGlobalPendingInject(null);
+            }}
+            onClose={() => setGlobalPendingInject(null)}
+          />
+        </WorkspaceOverlay>
       )}
 
       {/* Global snippet sequence variable modal */}

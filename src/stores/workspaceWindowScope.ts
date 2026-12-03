@@ -11,6 +11,7 @@ export interface WindowScope {
 export const WorkspaceWindowContext = createContext<WindowScope | null>(null);
 export const useWorkspaceWindow = () => useContext(WorkspaceWindowContext);
 export const useWindowDocument = () => useWorkspaceWindow()?.document ?? document;
+export const useWindowView = () => useWindowDocument().defaultView ?? window;
 const scopes = new Map<string, WindowScope>();
 export const windowScope = (id: string) => scopes.get(id);
 let interaction: { scope: WindowScope; event: Event } | undefined;
@@ -18,6 +19,11 @@ let interaction: { scope: WindowScope; event: Event } | undefined;
 // Imperative UI commands called by a native input event belong to its window.
 // Background work never inherits a completed click or keypress.
 export const interactionWindow = () => interaction?.event.eventPhase ? interaction.scope : undefined;
+
+/** Destination for user-facing prompts that can also arrive from the backend. */
+export function focusedWorkspaceWindow() {
+  return interactionWindow() ?? Array.from(scopes.values()).find((scope) => scope.document.hasFocus());
+}
 
 export function createWindowScope(id: string, doc: Document) {
   const scope: WindowScope = { id, document: doc, stores: new Map(), cleanup: new Set() };

@@ -1,3 +1,4 @@
+import { focusedWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useSessionStore } from "@/stores/sessionStore";
 import { allConnections } from "@/stores/connectionStore";
 import { useSnippetStore } from "@/stores/snippetStore";
@@ -35,6 +36,7 @@ export async function runSnippetIntoSessions(
   snippet: Snippet, sessionIds: string[], execute: boolean, opts: RunOpts,
 ): Promise<boolean> {
   if (refuseWhilePreviewing(snippetTarget(snippet.id))) return false;
+  const windowId = focusedWorkspaceWindow()?.id ?? null;
   const all = useSessionStore.getState().sessions;
   const targets = sessionIds
     .map((id) => all.find((s) => s.id === id))
@@ -56,6 +58,7 @@ export async function runSnippetIntoSessions(
 
   if (r.missing.length > 0) {
     opts.onNeedVars({
+      windowId,
       snippet, userVars: r.userVars, partialTemplate: r.partialTemplate,
       initialValues: r.initialValues, execute, sessionIds: targets.map((t) => t.id),
     });

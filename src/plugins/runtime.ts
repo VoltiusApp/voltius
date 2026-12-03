@@ -1,3 +1,4 @@
+import { sessionWindowScope } from "@/stores/terminalWindowStore";
 import { invoke } from "@/lib/invoke";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { settleWithin } from "@/lib/settleWithin";
@@ -27,7 +28,7 @@ import { usePluginStateStore } from "@/stores/pluginStateStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { NotificationSource } from "@/stores/notificationStore";
 import { catalogIcon } from "@/plugins/catalogIcon";
-import { useSessionStore, addSession, localSessionDraft, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
+import { useSessionStore, mainSessionStore, addSession, localSessionDraft, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
 import { useTeamStore } from "@/stores/teamStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useFolderStore } from "@/stores/folderStore";
@@ -1501,9 +1502,10 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         s.unregisterGlobalPanel(itemId);
         s.unregisterMobileScreen(itemId);
       },
-      setActiveNav(id) {
+      setActiveNav(id, sessionId) {
         requirePerm(manifest, "ui");
-        useUIStore.getState().setActiveNav(id as NavItem);
+        const ui = sessionId ? useUIStore.forWindow(sessionWindowScope(sessionId)).getState() : useUIStore.getState();
+        ui.setActiveNav(id as NavItem);
       },
       publishState(key, value) {
         requirePerm(manifest, "ui");
@@ -1786,7 +1788,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
     sessions: {
       list() {
         requirePerm(manifest, "sessions:read");
-        return useSessionStore.getState().sessions.map(toPluginSession);
+        return mainSessionStore.getState().sessions.map(toPluginSession);
       },
       getActive() {
         requirePerm(manifest, "sessions:read");
@@ -2093,7 +2095,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
           const label = dockerExecLabel(containerId, containerName);
 
           const newSessionId = crypto.randomUUID();
-          addSession(useSessionStore.setState, localSessionDraft(newSessionId, target.localShell ?? undefined, label));
+          addSession(mainSessionStore.setState, localSessionDraft(newSessionId, target.localShell ?? undefined, label));
           await settleLocalSpawn(
             newSessionId,
             spawnLocalSession(newSessionId, target.localShell ?? undefined).then(() =>

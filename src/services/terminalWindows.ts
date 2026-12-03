@@ -3,7 +3,7 @@ import i18n from "@/i18n";
 import { invoke, isTauri } from "@/lib/invoke";
 import { mainLayoutStore, findLeaf, findSessionPane, getPaneSessionIds } from "@/stores/layoutStore";
 import { mainSessionStore } from "@/stores/sessionStore";
-import { createWindowScope, disposeWindowScope, windowScope } from "@/stores/workspaceWindowScope";
+import { createWindowScope, disposeWindowScope, focusedWorkspaceWindow, windowScope } from "@/stores/workspaceWindowScope";
 import { applyWindowView, currentWindowView } from "@/stores/workspaceWindowView";
 import { useVaultStore } from "@/stores/vaultStore";
 import { mainUIStore, useUIStore } from "@/stores/uiStore";
@@ -72,12 +72,28 @@ function copyAppearance(doc: Document, root: HTMLElement) {
     doc.body.className = document.body.className;
     doc.body.style.cssText = document.body.style.cssText;
   };
+  const copies = new Map<Element, Element>();
   const styles = () => {
-    doc.head.querySelectorAll("[data-main-style]").forEach((el) => el.remove());
-    for (const style of document.head.querySelectorAll('style, link[rel="stylesheet"]')) {
-      const copy = style.cloneNode(true) as HTMLElement;
-      copy.setAttribute("data-main-style", "");
-      doc.head.appendChild(copy);
+    const sources = Array.from(document.head.querySelectorAll('style, link[rel="stylesheet"]'));
+    let next: Element | null = null;
+    // Keep loaded links in place when an editor inserts or updates its own stylesheet.
+    for (const source of sources.reverse()) {
+      let copy = copies.get(source);
+      if (!copy || !copy.isEqualNode(source)) {
+        const updated = doc.importNode(source, true);
+        if (copy) copy.replaceWith(updated);
+        copy = updated;
+        copies.set(source, copy);
+      }
+      if (!copy.parentNode || (next && !(copy.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING))) {
+        doc.head.insertBefore(copy, next);
+      }
+      next = copy;
+    }
+    for (const [source, copy] of copies) {
+      if (source.matches('style, link[rel="stylesheet"]') && document.head.contains(source)) continue;
+      copy.remove();
+      copies.delete(source);
     }
   };
   apply();
@@ -85,7 +101,7 @@ function copyAppearance(doc: Document, root: HTMLElement) {
   const appearance = new MutationObserver(apply);
   for (const node of [original, originalRoot, document.body]) if (node) appearance.observe(node, { attributes: true });
   const sheets = new MutationObserver(styles);
-  sheets.observe(document.head, { childList: true, subtree: true, characterData: true });
+  sheets.observe(document.head, { childList: true, subtree: true, characterData: true, attributes: true });
   return () => { appearance.disconnect(); sheets.disconnect(); };
 }
 
@@ -125,6 +141,7 @@ const surfaces = new Map<string, () => void>();
 const transfers = new Map<string, symbol>();
 
 async function moveSessions(ids: string[], active: string | null, target: string, saved?: SavedTerminalWindow) {
+  const origin = focusedWorkspaceWindow()?.id ?? null;
   const token = Symbol();
   for (const id of ids) transfers.set(id, token);
   let created: Awaited<ReturnType<typeof openSurface>> | undefined;
@@ -166,7 +183,7 @@ async function moveSessions(ids: string[], active: string | null, target: string
       if (active) selectMainTab();
     } else if (active) revealSession(active);
   } catch {
-    appToast("error", i18n.t("layout.terminalWindows.openFailed"));
+    appToast("error", i18n.t("layout.terminalWindows.openFailed"), { windowId: origin });
   } finally {
     created?.dispose();
     for (const id of ids) if (transfers.get(id) === token) transfers.delete(id);
@@ -177,7 +194,17 @@ export function openWorkspaceWindow() {
   return moveSessions([], null, "new");
 }
 
-export function moveTerminalTab(key: string, target: string) {
+export function moveTerminalTab(key: string, target: string, groupSessionIds?: string[]) {
+  if (groupSessionIds) {
+    const active = key.slice("session:".length);
+    const owner = ownerOfSession(active)?.id;
+    const valid = groupSessionIds.every((id) => {
+      const tab = terminalTabSessions(`session:${id}`);
+      return tab.supported && tab.ids.length === 1 && ownerOfSession(id)?.id === owner;
+    });
+    if (valid && groupSessionIds.includes(active)) return moveSessions(groupSessionIds, active, target);
+    return;
+  }
   const { ids, active, supported } = terminalTabSessions(key);
   if (supported) return moveSessions(ids, active, target);
 }
@@ -238,8 +265,14 @@ export function watchTerminalWindows() {
     }),
     listen("workspace-window-requested", () => { void drain(); }).then((off) => { void drain(); return off; }),
   ] : [];
+  const closePopups = () => {
+    for (const dispose of surfaces.values()) dispose();
+    surfaces.clear();
+  };
+  if (!isTauri()) window.addEventListener("pagehide", closePopups);
   const timer = !isTauri() ? window.setInterval(reap, 500) : undefined;
   return () => {
+    window.removeEventListener("pagehide", closePopups);
     stopStore();
     stopSessions();
     clearInterval(timer);

@@ -396,6 +396,33 @@ const createUiState: StateCreator<UIStore> = (set) => {
       };
 };
 
+// Panel geometry and navigation belong to each workspace. These preferences belong to the user.
+function sharedPreferences(state: UIStore) {
+  return {
+    uiScale: state.uiScale,
+    terminalFontSize: state.terminalFontSize,
+    settingsSection: state.settingsSection,
+    pluginsNavExpanded: state.pluginsNavExpanded,
+    homeLayoutMode: state.homeLayoutMode,
+    homeSortMode: state.homeSortMode,
+    keychainLayoutMode: state.keychainLayoutMode,
+    keychainSortMode: state.keychainSortMode,
+    portForwardingLayoutMode: state.portForwardingLayoutMode,
+    activeTunnelsCollapsed: state.activeTunnelsCollapsed,
+    portForwardingSortMode: state.portForwardingSortMode,
+    membersLayoutMode: state.membersLayoutMode,
+    membersSortMode: state.membersSortMode,
+    snippetsLayoutMode: state.snippetsLayoutMode,
+    knownHostsLayoutMode: state.knownHostsLayoutMode,
+    prefsUpdatedAt: state.prefsUpdatedAt,
+    lastSeenChangelogVersion: state.lastSeenChangelogVersion,
+    imagePasteNoticeSeen: state.imagePasteNoticeSeen,
+    terminalKeysDrawerOpen: state.terminalKeysDrawerOpen,
+    terminalKeysDrawerTab: state.terminalKeysDrawerTab,
+    mobileSftpTwoPanes: state.mobileSftpTwoPanes,
+  };
+}
+
 export const mainUIStore = create<UIStore>()(
   persist(createUiState, {
       name: "voltius-ui",
@@ -412,31 +439,11 @@ export const mainUIStore = create<UIStore>()(
         return state as unknown as UIStore;
       },
       partialize: (state) => ({
-        uiScale: state.uiScale,
-        terminalFontSize: state.terminalFontSize,
-        settingsSection: state.settingsSection,
-        pluginsNavExpanded: state.pluginsNavExpanded,
-        homeLayoutMode: state.homeLayoutMode,
-        homeSortMode: state.homeSortMode,
-        keychainLayoutMode: state.keychainLayoutMode,
-        keychainSortMode: state.keychainSortMode,
-        portForwardingLayoutMode: state.portForwardingLayoutMode,
-        activeTunnelsCollapsed: state.activeTunnelsCollapsed,
-        portForwardingSortMode: state.portForwardingSortMode,
-        membersLayoutMode: state.membersLayoutMode,
-        membersSortMode: state.membersSortMode,
-        snippetsLayoutMode: state.snippetsLayoutMode,
-        knownHostsLayoutMode: state.knownHostsLayoutMode,
+        ...sharedPreferences(state),
         rightPanelOpen: state.rightPanelOpen,
         rightPanelSection: state.rightPanelSection,
         rightPanelWidth: state.rightPanelWidth,
-        prefsUpdatedAt: state.prefsUpdatedAt,
-        lastSeenChangelogVersion: state.lastSeenChangelogVersion,
-        imagePasteNoticeSeen: state.imagePasteNoticeSeen,
-        terminalKeysDrawerOpen: state.terminalKeysDrawerOpen,
-        terminalKeysDrawerTab: state.terminalKeysDrawerTab,
         hostPanelPinned: state.hostPanelPinned,
-        mobileSftpTwoPanes: state.mobileSftpTwoPanes,
       }),
     },
   ),
@@ -444,23 +451,16 @@ export const mainUIStore = create<UIStore>()(
 
 export const useUIStore = scopedStore<UIStore, typeof mainUIStore>(mainUIStore, (scope) => {
   const local = createStore(createUiState);
-  const followPreferences = (s: UIStore, prev?: UIStore) => {
-    if (prev && s.prefsUpdatedAt === prev.prefsUpdatedAt) return;
-    local.setState({ uiScale: s.uiScale, terminalFontSize: s.terminalFontSize, homeLayoutMode: s.homeLayoutMode,
-      homeSortMode: s.homeSortMode, keychainLayoutMode: s.keychainLayoutMode, keychainSortMode: s.keychainSortMode,
-      portForwardingLayoutMode: s.portForwardingLayoutMode, portForwardingSortMode: s.portForwardingSortMode,
-      membersLayoutMode: s.membersLayoutMode, membersSortMode: s.membersSortMode, snippetsLayoutMode: s.snippetsLayoutMode,
-      knownHostsLayoutMode: s.knownHostsLayoutMode, prefsUpdatedAt: s.prefsUpdatedAt });
+  const sync = (target: typeof local, source: UIStore) => {
+    const prefs = sharedPreferences(source);
+    const current = target.getState();
+    if ((Object.keys(prefs) as (keyof typeof prefs)[]).some((key) => prefs[key] !== current[key])) {
+      target.setState(prefs);
+    }
   };
-  const main = mainUIStore.getState();
-  local.setState({ setUiScale: main.setUiScale, setTerminalFontSize: main.setTerminalFontSize,
-    setHomeLayoutMode: main.setHomeLayoutMode, setHomeSortMode: main.setHomeSortMode,
-    setKeychainLayoutMode: main.setKeychainLayoutMode, setKeychainSortMode: main.setKeychainSortMode,
-    setPortForwardingLayoutMode: main.setPortForwardingLayoutMode, setPortForwardingSortMode: main.setPortForwardingSortMode,
-    setMembersLayoutMode: main.setMembersLayoutMode, setMembersSortMode: main.setMembersSortMode,
-    setSnippetsLayoutMode: main.setSnippetsLayoutMode, setKnownHostsLayoutMode: main.setKnownHostsLayoutMode });
-  followPreferences(main);
-  scope.cleanup.add(mainUIStore.subscribe(followPreferences));
+  sync(local, mainUIStore.getState());
+  scope.cleanup.add(mainUIStore.subscribe((s) => sync(local, s)));
+  scope.cleanup.add(local.subscribe((s) => sync(mainUIStore, s)));
   return local;
 });
 

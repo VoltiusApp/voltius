@@ -674,7 +674,7 @@ function openWebSession(set: SessionSetter, connection: Connection): string | nu
   if (!ephemeralConnections.has(connection.id)) {
     useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
   }
-  const existing = useSessionStore.getState().sessions.find((s) => s.type === "web" && s.connectionId === connection.id);
+  const existing = mainSessionStore.getState().sessions.find((s) => s.type === "web" && s.connectionId === connection.id);
   if (existing) {
     revealSession(existing.id);
     return existing.id;

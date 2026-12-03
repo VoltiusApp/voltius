@@ -94,6 +94,11 @@ export function getPaneLeaves(root: PaneNode | null): LeafNode[] {
   return [...getPaneLeaves(root.first), ...getPaneLeaves(root.second)];
 }
 
+export function windowSplitTabs(tabs: SplitTab[], sessions: { id: string }[]) {
+  const ids = new Set(sessions.map((s) => s.id));
+  return tabs.filter((tab) => getPaneSessionIds(tab.root).some((id) => ids.has(id)));
+}
+
 export function getPaneSessionIds(root: PaneNode | null): string[] {
   return getPaneLeaves(root).map((leaf) => leaf.sessionId);
 }

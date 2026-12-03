@@ -36,6 +36,24 @@ it("tears off a captured tab drag once when the pointer leaves the native viewpo
   expect(move).toHaveBeenCalledExactlyOnceWith("session:d1", "new");
 });
 
+it("keeps a one-pixel overshoot reversible and tears off a deliberate group drag once", () => {
+  const move = vi.spyOn(terminalWindows, "moveTerminalTab").mockImplementation(() => undefined);
+  const groupSessionIds = ["w1", "w2"];
+  act(() => useDragStore.getState().beginTabDrag("w2", 100, 15, "stack:web", { groupSessionIds }));
+  act(() => {
+    window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX: 120, clientY: -1 }));
+    document.dispatchEvent(new MouseEvent("mouseleave", { buttons: 1, clientX: 120, clientY: -1 }));
+    window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX: 120, clientY: 10 }));
+  });
+  expect(move).not.toHaveBeenCalled();
+  expect(useDragStore.getState().isDragging).toBe(true);
+  act(() => {
+    window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX: 120, clientY: -40 }));
+    window.dispatchEvent(new MouseEvent("mouseup", { clientX: 120, clientY: -40 }));
+  });
+  expect(move).toHaveBeenCalledExactlyOnceWith("session:w2", "new", groupSessionIds);
+});
+
 describe("stack drags", () => {
   it("moves every member when a stack pill is dropped after another tab", () => {
     act(() => useDragStore.getState().beginTabDrag("w1", 0, 0, "stack:web"));

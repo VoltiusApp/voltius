@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { moveTerminalTab, openWorkspaceWindow, restoreTerminalWindows, watchTerminalWindows } from "./terminalWindows";
+import * as containerExec from "./containerExec";
+import { openContainerExec } from "./execSession";
+import { joinTeamSessionAndOpenTab } from "./teamSessionJoin";
+import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { mainSessionStore, useSessionStore } from "@/stores/sessionStore";
 import { mainLayoutStore, useLayoutStore, type SplitNode } from "@/stores/layoutStore";
 import { useTerminalWindows } from "@/stores/terminalWindowStore";
@@ -109,6 +113,89 @@ describe("desktop workspace windows", () => {
     await restoreTerminalWindows([{ id, sessionIds: ["web"], activeSessionId: "web" }]);
     expect(useSessionStore.forWindow(windowScope(id)).getState().activeSessionId).toBe("web");
     expect(mainSessionStore.getState().activeSessionId).toBeNull();
+  });
+
+  it("opens a container in the window that requested it after the backend responds", async () => {
+    await openWorkspaceWindow();
+    const [w] = windows();
+    const button = w.root.appendChild(w.root.ownerDocument.createElement("button"));
+    let connected!: () => void;
+    vi.spyOn(containerExec, "containerExecOpen").mockImplementation(() => new Promise<void>((resolve) => { connected = resolve; }));
+    let opened!: Promise<string>;
+    button.onclick = () => { opened = openContainerExec("a", { kind: "lxc", vmid: 101 }, "Container 101"); };
+    button.click();
+    expect(windows()[0].sessionIds).toEqual([]);
+    connected();
+    const id = await opened;
+    expect(windows()[0]).toMatchObject({ sessionIds: [id], activeSessionId: id });
+    expect(mainSessionStore.getState().activeSessionId).toBe("a");
+    expect(mainSessionStore.getState().sessions.find((s) => s.id === id)?.status).toBe("connected");
+  });
+
+  it("joins a shared session from a secondary Vault without navigating the main window", async () => {
+    await openWorkspaceWindow();
+    const [w] = windows();
+    const ui = useUIStore.forWindow(windowScope(w.id));
+    ui.getState().setSftpPanelOpen(true);
+    vi.spyOn(useTeamSessionStore.getState(), "joinSession").mockResolvedValue("shared");
+    const button = w.root.appendChild(w.root.ownerDocument.createElement("button"));
+    let joined!: Promise<string>;
+    button.onclick = () => { joined = joinTeamSessionAndOpenTab({ sessionId: "invite", connectionName: "Shared" }); };
+    button.click();
+    await joined;
+    expect(windows()[0]).toMatchObject({ sessionIds: ["shared"], activeSessionId: "shared" });
+    expect(ui.getState()).toMatchObject({ activeNav: "terminal", sftpPanelOpen: false });
+    expect(mainSessionStore.getState().activeSessionId).toBe("a");
+    expect(mainUIStore.getState().activeNav).toBe("hosts");
+  });
+
+  it("moves only the displayed group members and preserves the selected member", async () => {
+    await moveTerminalTab("session:a", "new", ["a", "b"]);
+    expect(windows()[0]).toMatchObject({ sessionIds: ["a", "b"], activeSessionId: "a" });
+    expect(mainSessionStore.getState().activeSessionId).toBe("c");
+  });
+
+  it("persists preferences changed in another window while keeping each window's panel independent", async () => {
+    await openWorkspaceWindow();
+    await openWorkspaceWindow();
+    const [first, second] = windows().map((w) => useUIStore.forWindow(windowScope(w.id)));
+    first.getState().markChangelogSeen("0.42.0");
+    first.getState().setSettingsSection("terminal");
+    second.getState().setTerminalKeysDrawerTab("fn");
+    first.getState().setRightPanelSection("history");
+    for (const store of [mainUIStore, first, second]) {
+      expect(store.getState()).toMatchObject({ lastSeenChangelogVersion: "0.42.0", settingsSection: "terminal", terminalKeysDrawerTab: "fn" });
+    }
+    expect(JSON.parse(localStorage.getItem("voltius-ui")!).state.lastSeenChangelogVersion).toBe("0.42.0");
+    expect(second.getState().rightPanelSection).not.toBe("history");
+  });
+
+  it("keeps loaded stylesheets in place when another stylesheet is inserted, edited or removed", async () => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/theme.css";
+    const style = document.createElement("style");
+    document.head.append(link);
+    try {
+      await openWorkspaceWindow();
+      const head = windows()[0].root.ownerDocument.head;
+      const copy = head.querySelector('link[href="/theme.css"]');
+      expect(copy).toBeTruthy();
+      style.textContent = ".cm-editor { color: red }";
+      document.head.insertBefore(style, link);
+      await Promise.resolve();
+      expect(head.querySelector("style")?.nextElementSibling).toBe(copy);
+      style.textContent = ".cm-editor { color: blue }";
+      await Promise.resolve();
+      expect(head.querySelector("style")?.textContent).toBe(style.textContent);
+      style.remove();
+      await Promise.resolve();
+      expect(head.querySelector("style")).toBeNull();
+      expect(head.querySelector("link")).toBe(copy);
+    } finally {
+      link.remove();
+      style.remove();
+    }
   });
 
   it("brings the remaining split forward in the source window after moving its active split out", async () => {

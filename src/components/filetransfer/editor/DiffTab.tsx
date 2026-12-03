@@ -1,4 +1,4 @@
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MergeView } from "@codemirror/merge";
@@ -18,8 +18,7 @@ import { activeChunkIndex, nextChunkIndex, prevChunkIndex } from "./diffChunks";
 import "./diffRibbons.css";
 
 export function DiffTab({ doc }: { doc: DiffDoc }) {
-  const ownerDocument = useWindowDocument();
-  const view = ownerDocument.defaultView ?? window;
+  const view = useWindowView();
   const { t } = useTranslation();
   const maxBytes = useSftpSettingsStore((s) => s.editorMaxBytes);
   const setDiffDirty = useEditorStore((s) => s.setDiffDirty);

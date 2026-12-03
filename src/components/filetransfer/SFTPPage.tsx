@@ -148,7 +148,7 @@ export default function SFTPPage() {
         opening.current[side] = connectId;
         const target = hostDirTarget(host);
         try {
-          const opened = await connectTarget(target, connectId, { interactive: true, background, relink });
+          const opened = await connectTarget(target, connectId, { interactive: true, background, relink, scope });
           sftpId = opened.sftpId;
           if (host.kind === "device") link = { route: host.device.route ?? undefined, rttMs: opened.rttMs, readOnly: opened.readOnly };
         } finally {

@@ -1,3 +1,5 @@
+import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
+import { useTerminalWindows } from "@/stores/terminalWindowStore";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -52,6 +54,7 @@ export function NotificationToastContainer() {
 
 function ToastStack({ only }: { only?: ToastEntry["type"] }) {
   const { t } = useTranslation();
+  const windows = useTerminalWindows((s) => s.windows);
   const all = useNotificationStore((s) => s.toasts);
   const toasts = useMemo(() => (only ? all.filter((x) => x.type === only) : all), [all, only]);
   const dismissToast = useNotificationStore((s) => s.dismissToast);
@@ -147,39 +150,48 @@ function ToastStack({ only }: { only?: ToastEntry["type"] }) {
 
   if (toasts.length === 0) return null;
 
-  return (
-    <div
-      className="fixed bottom-8 right-3 flex flex-col items-end gap-1 z-50 pointer-events-none"
-      aria-live="polite"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      {toasts.map((toast) => {
-        const fading = fadingIds.has(toast.id);
-        if (toast.type === "progress") {
+  const groups = new Map<string | null, ToastEntry[]>();
+  for (const toast of toasts) {
+    const owner = windows.some((w) => w.id === toast.windowId) ? toast.windowId! : null;
+    const group = groups.get(owner);
+    if (group) group.push(toast);
+    else groups.set(owner, [toast]);
+  }
+  return Array.from(groups, ([windowId, group]) => (
+    <WorkspaceOverlay key={windowId ?? "main"} windowId={windowId}>
+      <div
+        className="fixed bottom-8 right-3 flex flex-col items-end gap-1 z-50 pointer-events-none"
+        aria-live="polite"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        {group.map((toast) => {
+          const fading = fadingIds.has(toast.id);
+          if (toast.type === "progress") {
+            return (
+              <ProgressToast
+                key={toast.id}
+                toast={toast}
+                onDismiss={() => {
+                  toast.onCancel?.();
+                  dismissWithFade(toast.id);
+                }}
+                pluginUnloaded={false}
+                leaving={fading}
+              />
+            );
+          }
           return (
-            <ProgressToast
+            <RegularToast
               key={toast.id}
               toast={toast}
-              onDismiss={() => {
-                toast.onCancel?.();
-                dismissWithFade(toast.id);
-              }}
+              onDismiss={() => dismissWithFade(toast.id)}
               pluginUnloaded={false}
               leaving={fading}
             />
           );
-        }
-        return (
-          <RegularToast
-            key={toast.id}
-            toast={toast}
-            onDismiss={() => dismissWithFade(toast.id)}
-            pluginUnloaded={false}
-            leaving={fading}
-          />
-        );
-      })}
-    </div>
-  );
+        })}
+      </div>
+    </WorkspaceOverlay>
+  ));
 }

@@ -1,4 +1,4 @@
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowView, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef } from "react";
 import type { NavItem } from "@/stores/uiStore";
 import { isNavPageVisible } from "@/utils/navPageVisible";
@@ -20,23 +20,23 @@ interface Options {
  * once per navItem and always read the latest state without re-registering.
  */
 export function usePageBulkActions({ navItem, filteredIds, selectedIdSet, setSelection, onDelete }: Options) {
-  const ownerDocument = useWindowDocument();
-  const view = ownerDocument.defaultView ?? window;
+  const view = useWindowView();
+  const scope = useWorkspaceWindow();
   const ref = useRef({ filteredIds, selectedIdSet, setSelection, onDelete });
   ref.current = { filteredIds, selectedIdSet, setSelection, onDelete };
 
   useEffect(() => {
     const handleSelectAll = () => {
-      if (!isNavPageVisible(navItem)) return;
+      if (!isNavPageVisible(navItem, scope)) return;
       ref.current.setSelection(ref.current.filteredIds);
     };
     view.addEventListener("voltius:select-all", handleSelectAll);
     return () => view.removeEventListener("voltius:select-all", handleSelectAll);
-  }, [navItem]);
+  }, [navItem, view, scope]);
 
   useEffect(() => {
     const handleDelete = () => {
-      if (!isNavPageVisible(navItem)) return;
+      if (!isNavPageVisible(navItem, scope)) return;
       const { onDelete: cb, selectedIdSet: sel } = ref.current;
       if (!cb) return;
       const ids = [...sel];
@@ -44,15 +44,15 @@ export function usePageBulkActions({ navItem, filteredIds, selectedIdSet, setSel
     };
     view.addEventListener("voltius:delete", handleDelete);
     return () => view.removeEventListener("voltius:delete", handleDelete);
-  }, [navItem]);
+  }, [navItem, view, scope]);
 
   useEffect(() => {
     const handleRename = () => {
-      if (!isNavPageVisible(navItem)) return;
+      if (!isNavPageVisible(navItem, scope)) return;
       const sel = ref.current.selectedIdSet;
       if (sel.size === 1 && !refuseWhilePreviewing()) requestRename([...sel][0]);
     };
     view.addEventListener("voltius:rename", handleRename);
     return () => view.removeEventListener("voltius:rename", handleRename);
-  }, [navItem]);
+  }, [navItem, view, scope]);
 }

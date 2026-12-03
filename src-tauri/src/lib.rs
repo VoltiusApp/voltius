@@ -249,10 +249,6 @@ pub fn run() {
     }
 
     builder
-        // `WebviewWindow::on_page_load` doesn't exist in this Tauri version (it's
-        // builder-only, and our windows come from tauri.conf.json, not code); the
-        // app-level hook below is the only way to observe reloads.
-        //
         // A reload destroys the listener that would answer bridge requests.
         // Without this every in-flight request hangs until its timeout.
         .on_page_load(|webview, payload| {
@@ -261,6 +257,8 @@ pub fn run() {
                 && payload.event() == tauri::webview::PageLoadEvent::Started
             {
                 let app = webview.app_handle().clone();
+                #[cfg(desktop)]
+                terminal_windows::close_for_reload(&app);
                 let devices = app.clone();
                 // Drain before returning: a connect from the new page must see the new reload count.
                 let drained = app.state::<device_files::link::DeviceLinks>().drain();

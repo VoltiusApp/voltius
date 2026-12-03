@@ -1,4 +1,4 @@
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useEffect, useState, type ReactNode } from "react";
 import { createWindowPortal } from "@/components/shared/WindowPortal";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
@@ -41,8 +41,7 @@ export function PickerSurface({
    *  hover-opened surface has no gap for the pointer to fall through. */
   gap?: number;
 }) {
-  const ownerDocument = useWindowDocument();
-  const view = ownerDocument.defaultView ?? window;
+  const view = useWindowView();
   const isMobile = useIsMobile();
   const popover = useAnchoredPopover(open && !isMobile, onClose, anchorRef);
   const [pos, setPos] = useState<Pos>({ left: 0, width: 0, maxHeight });

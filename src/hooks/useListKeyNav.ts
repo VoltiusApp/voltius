@@ -1,4 +1,4 @@
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useUIStore } from "@/stores/uiStore";
@@ -42,8 +42,8 @@ export function useListKeyNav({
   onBackspace,
   extraKeys,
 }: UseListKeyNavOptions): UseListKeyNavResult {
-  const ownerDocument = useWindowDocument();
-  const view = ownerDocument.defaultView ?? window;
+  const view = useWindowView();
+  const ownerDocument = view.document;
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const anchorIdRef = useRef<string | null>(null);
   const focusedIdRef = useRef<string | null>(null);

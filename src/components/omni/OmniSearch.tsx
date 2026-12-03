@@ -1,4 +1,6 @@
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowView, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { ownerOfSession } from "@/stores/terminalWindowStore";
+import { revealSession } from "@/services/tabActivation";
 import { Fragment, useEffect, useRef, useState, useCallback, useMemo, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { useTranslation } from "react-i18next";
@@ -147,8 +149,9 @@ function KeyHint({ keys, label }: { keys: string; label: string }) {
 const OPEN_SETTING = "open-setting:";
 
 export default function OmniSearch({ onClose }: OmniSearchProps) {
-  const doc = useWindowDocument();
-  const view = doc.defaultView ?? window;
+  const view = useWindowView();
+  const workspace = useWorkspaceWindow();
+  const doc = view.document;
   const { t } = useTranslation();
   const [scope, setScope] = useState<Category>("all");
   const [query, setQuery] = useState(() => useUIStore.getState().omniSeed);
@@ -389,17 +392,23 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
   }, [setHomePendingAction, setActiveNav, onClose]);
 
   const failJoin = useCallback((e: unknown) => {
-    appToast("error", t("omni.joinFailed", { reason: e instanceof Error ? e.message : String(e) }));
-  }, [t]);
+    appToast("error", t("omni.joinFailed", { reason: e instanceof Error ? e.message : String(e) }), { windowId: workspace?.id ?? null });
+  }, [t, workspace]);
 
   const selectItem = useCallback(
     (item: OmniItem) => {
+      const activate = (id: string) => {
+        if (ownerOfSession(id)?.id !== workspace?.id) revealSession(id);
+        else {
+          setActive(id);
+          setActiveNav("terminal");
+        }
+      };
       if (item.kind === "host") {
         launchHost(item.connection.id);
         onClose();
       } else if (item.kind === "session") {
-        setActive(item.session.id);
-        setActiveNav("terminal");
+        activate(item.session.id);
         onClose();
       } else if (item.kind === "key") {
         setKeychainPendingAction({ action: "edit-key", id: item.key.id });
@@ -473,6 +482,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
 
         if (userVars.some(needsUserInput)) {
           setGlobalPendingInject({
+            windowId: workspace?.id ?? null,
             snippet: item.snippet,
             userVars,
             partialTemplate,
@@ -492,10 +502,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
           const localId = Object.entries(useTeamSessionStore.getState().connections).find(
             ([, v]) => v.multiplayerSessionId === session.id,
           )?.[0];
-          if (localId) {
-            setActive(localId);
-            setActiveNav("terminal");
-          }
+          if (localId) activate(localId);
         } else {
           (async () => {
             await joinTeamSessionAndOpenTab({
@@ -534,7 +541,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
       }
     },
     [setActive, setActiveNav, onClose, setSidebarOpen, openSettings, setKeychainPendingAction, pluginCommands,
-     connections, trackUsed, setGlobalPendingInject, notice, failJoin, t],
+     connections, trackUsed, setGlobalPendingInject, notice, failJoin, t, workspace],
   );
 
   const cycleScope = useCallback((step: number) => {

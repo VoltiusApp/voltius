@@ -1,4 +1,4 @@
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef } from "react";
 import { usePopoverFade } from "./useDelayedUnmount";
 import { isInMenuPortal } from "@/components/shared/ContextMenu";
@@ -15,8 +15,8 @@ export function useAnchoredPopover(
   onClose: () => void,
   anchorRef: AnchorRef,
 ) {
-  const ownerDocument = useWindowDocument();
-  const view = ownerDocument.defaultView ?? window;
+  const view = useWindowView();
+  const ownerDocument = view.document;
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

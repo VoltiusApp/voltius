@@ -18,6 +18,15 @@ use windows::{
 
 pub fn install(app_id: &str) {
     use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    use windows::Win32::{
+        Foundation::APPMODEL_ERROR_NO_PACKAGE, Storage::Packaging::Appx::GetCurrentPackageFullName,
+    };
+    // A packaged process already has a taskbar identity, and WindowsApps executables
+    // must be activated through the package rather than a shell link to current_exe.
+    let mut length = 0;
+    if unsafe { GetCurrentPackageFullName(&mut length, None) } != APPMODEL_ERROR_NO_PACKAGE {
+        return;
+    }
     let app_id = HSTRING::from(app_id);
     if let Err(e) = unsafe { SetCurrentProcessExplicitAppUserModelID(&app_id) } {
         log::warn!("setting the Windows taskbar identity failed: {e}");

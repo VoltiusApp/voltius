@@ -1,4 +1,4 @@
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,8 +11,7 @@ interface Props {
 }
 
 export function PanelActionsMenu({ items }: Props) {
-  const ownerDocument = useWindowDocument();
-  const view = ownerDocument.defaultView ?? window;
+  const view = useWindowView();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, right: 0 });

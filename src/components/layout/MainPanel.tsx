@@ -25,7 +25,7 @@ import { PaneView } from "@/components/panes/PaneView";
 import { usePaneDragController } from "@/components/panes/usePaneDragController";
 import { DropZones } from "@/components/panes/DropZones";
 import { DragGhost } from "@/components/panes/DragGhost";
-import { getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
+import { getPaneSessionIds, windowSplitTabs, useLayoutStore } from "@/stores/layoutStore";
 import { useWindowSessions } from "@/stores/terminalWindowStore";
 import { isStatusBarVisible } from "@/utils/sessionVisibility";
 import type { TerminalSession } from "@/types";
@@ -116,7 +116,7 @@ export default function MainPanel() {
   const splitRoot = splitDetached ? null : root;
   const splitTabs = useLayoutStore((s) => s.splitTabs);
   const activeSplitTabId = useLayoutStore((s) => s.activeSplitTabId);
-  const ownedSplits = splitTabs.filter((tab) => getPaneSessionIds(tab.root).some((id) => sessions.some((s) => s.id === id)));
+  const ownedSplits = windowSplitTabs(splitTabs, sessions);
   const splitTabActive = useLayoutStore((s) => s.splitTabActive);
   const splitSessionIds = splitTabs.flatMap((tab) => getPaneSessionIds(tab.root));
 

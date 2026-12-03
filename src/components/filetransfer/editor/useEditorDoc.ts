@@ -1,4 +1,4 @@
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { readEditorFile, writeEditorFile, type EditorReadError } from "@/services/sftp";
@@ -41,8 +41,7 @@ export function createDebouncedSaver(
 
 /** Loads one editor document and saves it (button, Ctrl+S, auto-save); shared by the desktop tab and the mobile screen. */
 export function useEditorDoc(doc: EditorDoc) {
-  const ownerDocument = useWindowDocument();
-  const view = ownerDocument.defaultView ?? window;
+  const view = useWindowView();
   const { t } = useTranslation();
   const maxBytes = useSftpSettingsStore((s) => s.editorMaxBytes);
   const setDirty = useEditorStore((s) => s.setDirty);

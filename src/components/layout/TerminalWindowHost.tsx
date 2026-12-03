@@ -1,3 +1,4 @@
+import { focusWorkspaceWindow } from "@/services/focusWorkspaceWindow";
 import { useInputUndo } from "@/hooks/useInputUndo";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { memo, useEffect } from "react";
@@ -28,7 +29,7 @@ const SecondaryWindow = memo(function SecondaryWindow({ scope }: { scope: Window
     return () => { for (const event of events) scope.document.removeEventListener(event, activity); };
   }, [scope]);
   if (locked) return <div className="grid h-full place-items-center bg-(--t-bg-base)">
-    <button className="px-3 py-2" onClick={() => window.focus()}>{t("layout.terminalWindows.unlockMain")}</button>
+    <button className="px-3 py-2" onClick={() => void focusWorkspaceWindow()}>{t("layout.terminalWindows.unlockMain")}</button>
   </div>;
   return <div className="chrome-frame h-full w-full flex flex-col overflow-hidden"><DesktopWindow /><WorkspaceDialogs /></div>;
 });

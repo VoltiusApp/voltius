@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/shallow";
-import { useWorkspaceWindow } from "./workspaceWindowScope";
+import { useWorkspaceWindow, windowScope } from "./workspaceWindowScope";
 import type { TerminalSession } from "@/types";
 import type { SavedTerminalWindow, WindowPlacement, WindowView } from "./terminalWindowState";
 
@@ -42,6 +42,11 @@ export const useTerminalWindows = create<WindowState>((set) => ({
 
 export function ownerOfSession(id: string) {
   return useTerminalWindows.getState().windows.find((w) => w.sessionIds.includes(id));
+}
+
+export function sessionWindowScope(id: string) {
+  const owner = ownerOfSession(id);
+  return owner && windowScope(owner.id);
 }
 
 export function useWindowSessions(sessions: TerminalSession[]) {

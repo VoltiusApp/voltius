@@ -1,3 +1,4 @@
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { readClipboard } from "../../utils/clipboard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -247,6 +248,7 @@ interface PendingInject {
 // ─── Main panel ───────────────────────────────────────────────────────────────
 
 export function SnippetsPanel() {
+  const view = useWindowView();
   const { t } = useTranslation();
   const { snippets, loading, recentSnippetIds, loadSnippets, createSnippet, updateSnippet, deleteSnippet, trackUsed } =
     useSnippetStore();
@@ -326,9 +328,9 @@ export function SnippetsPanel() {
 
   useEffect(() => {
     const focus = () => { searchRef.current?.focus(); searchRef.current?.select(); };
-    window.addEventListener("voltius:focus-panel-search", focus);
-    return () => window.removeEventListener("voltius:focus-panel-search", focus);
-  }, []);
+    view.addEventListener("voltius:focus-panel-search", focus);
+    return () => view.removeEventListener("voltius:focus-panel-search", focus);
+  }, [view]);
 
   const canInject = !!activeSession && acceptsTerminalInput(activeSession);
 

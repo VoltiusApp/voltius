@@ -43,6 +43,18 @@ fn window_label(id: Uuid) -> String {
     format!("terminal-{id}")
 }
 
+// A reloaded opener cannot drive its old React portals or reclaim their webviews.
+pub fn close_for_reload(app: &tauri::AppHandle) {
+    for (label, window) in app.webview_windows() {
+        if !label.starts_with("terminal-") {
+            continue;
+        }
+        if let Err(e) = window.destroy() {
+            log::warn!("closing workspace window on reload failed: {e}");
+        }
+    }
+}
+
 pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
     let config = app
         .config()

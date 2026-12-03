@@ -1,4 +1,4 @@
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useEffect } from "react";
 import { matchShortcut } from "@/stores/shortcutStore";
 
@@ -33,7 +33,7 @@ function getOrCreate(el: Element, currentValue: string): InputHistory {
 }
 
 export function useInputUndo() {
-  const view = useWindowDocument().defaultView ?? window;
+  const view = useWindowView();
   useEffect(() => {
     const onInput = (e: Event) => {
       if (suppressNext) { suppressNext = false; return; }

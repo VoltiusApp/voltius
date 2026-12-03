@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { openWorkspaceWindow } from "@/services/terminalWindows";
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -54,8 +54,8 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
   const inputRef = useRef<HTMLInputElement>(null);
   const [pos, setPos] = useState({ top: 0, left: 0 });
 
-  const doc = useWindowDocument();
-  const view = doc.defaultView ?? window;
+  const view = useWindowView();
+  const doc = view.document;
   const connections = useAllConnections();
   const shells = useLocalShells();
   // Android sandbox can't spawn a local PTY — hide local-shell launchers there.

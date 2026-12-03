@@ -1,7 +1,8 @@
+import { focusWorkspaceWindow } from "./focusWorkspaceWindow";
 import { findLeaf, findSessionPane, firstLeaf, mainLayoutStore, useLayoutStore } from "@/stores/layoutStore";
 import { mainSessionStore } from "@/stores/sessionStore";
 import { ownerOfSession, useTerminalWindows } from "@/stores/terminalWindowStore";
-import { windowScope, type WindowScope } from "@/stores/workspaceWindowScope";
+import { interactionWindow, windowScope, type WindowScope } from "@/stores/workspaceWindowScope";
 import { mainUIStore, useUIStore } from "@/stores/uiStore";
 
 export function selectSessionLayout(sessionId: string, scope?: WindowScope) {
@@ -26,7 +27,7 @@ function focusDetached(sessionId: string) {
   ui.setSftpPanelOpen(false);
   ui.setActiveNav("terminal");
   useTerminalWindows.getState().activate(owner.id, sessionId);
-  owner.root.ownerDocument.defaultView?.focus();
+  void focusWorkspaceWindow(scope);
   return true;
 }
 
@@ -51,7 +52,8 @@ export function activateSplitTabPane(tabId: string, paneId?: string): void {
 
 /** Bring a session forward wherever it lives: its own tab, or its pane in a split. */
 export function revealSession(sessionId: string): void {
-  const pane = findSessionPane(useLayoutStore.getState().splitTabs, sessionId);
+  if (interactionWindow() && !ownerOfSession(sessionId)) void focusWorkspaceWindow();
+  const pane = findSessionPane(mainLayoutStore.getState().splitTabs, sessionId);
   if (pane) activateSplitTabPane(pane.tabId, pane.paneId);
   else activateSessionTab(sessionId);
 }

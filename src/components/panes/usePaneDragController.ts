@@ -1,4 +1,4 @@
-import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { useWindowView, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { moveTerminalTab } from "@/services/terminalWindows";
 import { useEffect } from "react";
 import i18n from "@/i18n";
@@ -13,8 +13,8 @@ import { resolveTitlebarTarget, stackKey, stackMemberKeys, titlebarGroupOf } fro
 
 export function usePaneDragController() {
   const scope = useWorkspaceWindow();
-  const doc = scope?.document ?? document;
-  const view = doc.defaultView ?? window;
+  const view = useWindowView();
+  const doc = view.document;
   const isPointerDown = useDragStore((s) => s.isPointerDown);
 
   useEffect(() => {
@@ -31,24 +31,32 @@ export function usePaneDragController() {
     view.getSelection()?.removeAllRanges();
 
     const dragStore = useDragStore.forWindow(scope);
-    const outside = (e: MouseEvent) => e.clientX < 0 || e.clientY < 0 || e.clientX >= view.innerWidth || e.clientY >= view.innerHeight;
+    // A small overshoot is common while reordering tabs against a window edge.
+    const pastEdge = (e: MouseEvent) => e.clientX < -24 || e.clientY < -24 || e.clientX > view.innerWidth + 24 || e.clientY > view.innerHeight + 24;
     const tearOff = () => {
       const drag = dragStore.getState();
       if (!drag.isDragging || drag.dragType !== "tab") return false;
       const key = drag.sourceTitlebarKey?.startsWith("split:") ? drag.sourceTitlebarKey : drag.sessionId && `session:${drag.sessionId}`;
       if (!key) return false;
       drag.cancelDrag();
-      void moveTerminalTab(key, "new");
+      if (drag.groupSessionIds) void moveTerminalTab(key, "new", drag.groupSessionIds);
+      else void moveTerminalTab(key, "new");
       return true;
     };
 
+    let leftWindow = false;
     const onMove = (e: MouseEvent) => {
+      if (leftWindow && !e.buttons) {
+        dragStore.getState().cancelDrag();
+        return;
+      }
+      leftWindow = false;
       dragStore.getState().updatePointer(e.clientX, e.clientY);
-      if (e.buttons === 1 && outside(e)) tearOff();
+      if (e.buttons === 1 && pastEdge(e)) tearOff();
     };
 
     const onUp = (e: MouseEvent | PointerEvent) => {
-      if (outside(e) && tearOff()) return;
+      if (pastEdge(e) && tearOff()) return;
       const drag = useDragStore.forWindow(scope).getState();
       const layout = useLayoutStore.forWindow(scope).getState();
       if (drag.isDragging && drag.dropTarget) {
@@ -76,7 +84,7 @@ export function usePaneDragController() {
               const placement = drag.dropTarget.placement ?? "after";
               const order = layout.titlebarOrder;
               layout.reorderTitlebarItem(
-                stackMemberKeys(order, drag.sourceTitlebarKey, titlebarGroupOf),
+                drag.groupSessionIds?.map((id) => `session:${id}`) ?? stackMemberKeys(order, drag.sourceTitlebarKey, titlebarGroupOf),
                 resolveTitlebarTarget(order, drag.dropTarget.targetKey ?? null, placement, titlebarGroupOf),
                 placement,
               );
@@ -145,7 +153,14 @@ export function usePaneDragController() {
     const onAbort = () => useDragStore.forWindow(scope).getState().cancelDrag();
 
     const onLeave = (event: MouseEvent) => {
-      if (event.buttons === 1 && !event.relatedTarget && tearOff()) return;
+      if (event.buttons === 1 && !event.relatedTarget && dragStore.getState().dragType === "tab") {
+        if (pastEdge(event)) tearOff();
+        else {
+          leftWindow = true;
+          dragStore.getState().setDropTarget(null);
+        }
+        return;
+      }
       onAbort();
     };
 

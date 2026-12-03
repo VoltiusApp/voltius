@@ -23,7 +23,7 @@ import { NewSessionPopover } from "@/components/layout/NewSessionPopover";
 import { clearTitlebarDropTarget, useDragStore } from "@/stores/dragStore";
 import { useMcpOwnershipStore } from "@/stores/mcpOwnershipStore";
 import { McpMark, mcpOwnerTitle } from "@/components/shared/McpMark";
-import { findLeaf, firstLeaf, getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
+import { findLeaf, firstLeaf, getPaneSessionIds, windowSplitTabs, useLayoutStore } from "@/stores/layoutStore";
 import { shouldSuppressDragClick } from "@/components/panes/usePaneDragController";
 import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useWindowSessions } from "@/stores/terminalWindowStore";
@@ -78,7 +78,7 @@ export default function TitleBar() {
   const sessions = useWindowSessions(allSessions);
   const connections = useAllConnections();
   const allSplitTabs = useLayoutStore((s) => s.splitTabs);
-  const splitTabs = allSplitTabs.filter((tab) => getPaneSessionIds(tab.root).some((id) => sessions.some((s) => s.id === id)));
+  const splitTabs = windowSplitTabs(allSplitTabs, sessions);
   const activeSplitTabId = useLayoutStore((s) => s.activeSplitTabId);
   const splitTabActive = useLayoutStore((s) => s.splitTabActive);
   const titlebarOrder = useLayoutStore((s) => s.titlebarOrder);

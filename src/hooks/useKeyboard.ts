@@ -1,6 +1,6 @@
 import { ownerOfSession } from "@/stores/terminalWindowStore";
 import { useAppLockStore } from "@/stores/appLockStore";
-import { useWindowDocument, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { useWindowView, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useEffect } from "react";
 import { useUIStore } from "@/stores/uiStore";
 import { usePluginStore } from "@/stores/pluginStore";
@@ -20,8 +20,7 @@ const CLIPBOARD_TABS = new Set(["hosts", "keychain", "port-forwarding", "snippet
 
 export function useKeyboard() {
   const scope = useWorkspaceWindow();
-  const doc = useWindowDocument();
-  const view = doc.defaultView ?? window;
+  const view = useWindowView();
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (useAppLockStore.getState().kind) return;
