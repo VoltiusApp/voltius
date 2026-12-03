@@ -57,8 +57,27 @@ export function dbOpen(sessionId: string, options: DbOpenOptions, route: DbRoute
   });
 }
 
-export function dbExecute(sessionId: string, sql: string, rowLimit: number, onEvent: (event: DbEvent) => void): Promise<void> {
-  return invoke("db_execute", { sessionId, sql, rowLimit, onEvent: new Channel<DbEvent>(onEvent) });
+// JSON has no NaN or Infinity, so the backend sends those floats as their names.
+function decodeFloats(event: DbEvent): DbEvent {
+  if (event.kind === "rows") for (const row of event.rows) for (const v of row) if (v.t === "float") v.v = Number(v.v);
+  return event;
+}
+
+/** `readOnly` runs the statement as on a read-only connection whatever the connection's setting. */
+export function dbExecute(
+  sessionId: string, sql: string, rowLimit: number, onEvent: (event: DbEvent) => void, readOnly = false,
+): Promise<void> {
+  return invoke("db_execute", { sessionId, sql, rowLimit, readOnly, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))) });
+}
+
+export type DbTableExportFormat = "csv" | "ndjson" | "sql";
+export interface DbExportTarget { schema: string; table: string; qualify: boolean }
+
+/** Streams the whole table to `path` in the backend; resolves to the row count. */
+export function dbExportTable(
+  sessionId: string, table: DbExportTarget, format: DbTableExportFormat, path: string, onProgress: (rows: number) => void,
+): Promise<number> {
+  return invoke("db_export_table", { sessionId, table, format, path, onProgress: new Channel<number>(onProgress) });
 }
 
 export function dbSchema(sessionId: string): Promise<DbSchemaTree> {

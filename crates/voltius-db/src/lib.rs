@@ -1,4 +1,5 @@
 mod error;
+mod export;
 mod mssql;
 mod mysql;
 mod net;
@@ -17,8 +18,9 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 pub use error::{DbError, DbErrorKind};
+pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef};
 pub use session::{Canceller, Session};
-pub use sql::{is_read_only_statement, split_statements};
+pub use sql::{is_read_only_statement, quote_ident, split_statements};
 pub use value::{Collected, Value};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -100,6 +102,20 @@ pub trait ResultSink: Send {
 pub struct ExecOptions {
     pub row_limit: usize,
     pub batch_rows: usize,
+    /// Runs as on a read-only connection whatever the connection's own setting.
+    pub read_only: bool,
+    pub whole_values: bool,
+}
+
+impl ExecOptions {
+    pub const fn rows(row_limit: usize, batch_rows: usize) -> Self {
+        Self {
+            row_limit,
+            batch_rows,
+            read_only: false,
+            whole_values: false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]

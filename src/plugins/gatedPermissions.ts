@@ -68,6 +68,10 @@ export const GATED_PERMISSIONS = new Set<string>([
   "plugins:manage",
   "importexport:read",
   "importexport:write",
+  // Open database tabs: `database:read` lists them and their schema; `database:query`
+  // reads table data, so it stays danger even though it never writes.
+  "database:read",
+  "database:query",
 ]);
 
 /**
@@ -99,6 +103,7 @@ export const NON_DANGER_GATED_PERMISSIONS = new Set<string>([
   "sharing:read",
   "settings:read",
   "account:read",
+  "database:read",
 ]);
 
 export function isGatedPermission(perm: string): boolean {
@@ -188,6 +193,8 @@ const PERMISSION_COPY: Record<string, string> = {
   "plugins:manage": "pluginsManage",
   "importexport:read": "importExportRead",
   "importexport:write": "importExportWrite",
+  "database:read": "databaseRead",
+  "database:query": "databaseQuery",
   storage: "storage",
   http: "http",
   "crypto:derive": "cryptoDerive",

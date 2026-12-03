@@ -1,0 +1,184 @@
+import { z } from "zod";
+import type { Tool } from "../types";
+import type { ToolSurfacePorts } from "../coreTools";
+import { refusal } from "../refusal";
+import {
+  DATABASE_EXPORT_MAX_ROWS, DATABASE_QUERY_DEFAULT_ROWS, DATABASE_QUERY_MAX_ROWS, type PluginDatabaseExportSource,
+} from "@/plugins/domains/databases";
+import { RESULT_EXPORT_FORMATS, type ResultExportFormat } from "@/lib/database/export";
+import { DRAFT_MODES, type DraftMode } from "@/lib/database/draft";
+import { isDatabaseProtocol } from "@/utils/connectionType";
+import { closeSessionOp, makeGate, openSessionOp, sessionAuditMeta, sessionGate } from "./helpers";
+
+export const DATABASE_PERMISSIONS = [
+  "database:read", "database:query", "sessions:read", "sessions:write", "connections:read", "audit",
+] as const;
+
+const NOT_A_DATABASE = () => refusal("not an open database tab; call database_list_sessions for the current ids");
+const NOT_A_DATABASE_HOST = () => refusal('not a database host; use the "id" of a list_connections entry that has `database`');
+
+const failure = (err: unknown, extra?: Record<string, unknown>) =>
+  refusal(err instanceof Error ? err.message : String(err), extra);
+
+/** The text of the verbs that act on a database, ending in the consumer's own approval sentence. */
+export function databaseDescriptions(approval: string) {
+  return {
+    database_open:
+      "Open a saved database host as a tab and wait for it to connect. `connectionId` is the "
+      + "\"id\" of a list_connections entry that has `database`. Returns the tab (its `sessionId`, "
+      + `engine, database, environment and read-only flag) once connected, or the connection error. ${approval}`,
+    database_close:
+      `Close a database tab you opened with database_open. A tab the user opened is refused. ${approval}`,
+    database_cancel:
+      "Cancel a database_query or database_export of yours still running in a database tab. A query "
+      + "or export the user started is refused. "
+      + `\`cancelled: false\` means nothing was running. ${approval}`,
+    database_query:
+      "Run one SQL statement on an open database tab and return its columns and rows. It runs as "
+      + "the tab's query, so the tab shows it running and the user can cancel it; it is refused "
+      + "while the tab is busy. It always runs read-only, even on a connection that allows writes: "
+      + "statements that would change data and known side-effecting functions are refused, and "
+      + "the statement runs in a transaction that is rolled back. These checks are a safety net; "
+      + "the database account's privileges are the real guarantee. Send a single statement. "
+      + `\`limit\` caps the rows returned (default ${DATABASE_QUERY_DEFAULT_ROWS}, `
+      + `at most ${DATABASE_QUERY_MAX_ROWS}); \`truncated\` says when more rows were left out. ${approval}`,
+    database_export:
+      "Export rows from an open database tab and return them as text: csv, tsv, json, ndjson, sql "
+      + "(INSERT statements) or markdown. Nothing is written to disk. Give either `table` "
+      + "({ schema, name, limit }) or `sql` (one statement), never both. It runs like database_query: "
+      + "as the tab's query, read-only, rolled back, with known side-effecting functions refused; the "
+      + "database account's privileges are the real guarantee. "
+      + `At most ${DATABASE_EXPORT_MAX_ROWS} rows; \`truncated\` says when more `
+      + "were left out, and `binaryPreviews` when binary values were cut to their first bytes. "
+      + approval,
+  };
+}
+
+export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
+  const gate = makeGate(ports);
+  const descriptions = databaseDescriptions("Prompts the user.");
+  const isDatabase = (sessionId: string) => ports.api.databases.list().some((d) => d.sessionId === sessionId);
+  const onDatabase = (sessionId: string) => (isDatabase(sessionId) ? null : NOT_A_DATABASE());
+
+  const command = async (
+    tool: string,
+    raw: Record<string, unknown>,
+    run: (sessionId: string, args: Record<string, unknown>) => Promise<unknown>,
+    recorded?: (args: Record<string, unknown>) => string,
+  ) => {
+    const sg = await sessionGate(ports, gate, tool, raw, () => onDatabase(String(raw.sessionId)));
+    if (!sg.ok) return sg.result;
+    const local = recorded && { command: recorded(sg.g.args) };
+    ports.audit(sg.g.scope, "agent.command_run", sessionAuditMeta(ports, sg, tool), local);
+    return run(sg.sessionId, sg.g.args).catch(failure);
+  };
+
+  return [
+    {
+      name: "database_list_sessions",
+      description:
+        "List the database tabs open right now: each tab's `sessionId`, host name, engine, database, "
+        + "environment (development, staging, production) and whether its connection is read-only. "
+        + "Use a `sessionId` with database_schema, database_query, database_export and database_draft_query.",
+      risk: "auto",
+      schema: z.object({}),
+      execute: async () => ports.api.databases.list(),
+    },
+    {
+      name: "database_open",
+      description: descriptions.database_open,
+      risk: "prompt",
+      schema: z.object({ connectionId: z.string() }),
+      execute: async (raw) => {
+        const opened = await openSessionOp(ports, gate, "database_open", raw, async (id) => {
+          const conn = await ports.api.connections.get(id);
+          return conn && isDatabaseProtocol(conn) ? null : NOT_A_DATABASE_HOST();
+        });
+        if (!opened.ok) return opened.result;
+        const { sessionId } = opened;
+        return ports.api.databases.whenConnected(sessionId).catch((err) => failure(err, { sessionId }));
+      },
+    },
+    {
+      name: "database_close",
+      description: descriptions.database_close,
+      risk: "prompt",
+      schema: z.object({ sessionId: z.string() }),
+      execute: async (raw) => closeSessionOp(ports, gate, "database_close", raw, onDatabase),
+    },
+    {
+      name: "database_schema",
+      description:
+        "Read the schema of an open database tab: its schemas, their tables and views, and each "
+        + "column's type, nullability and primary key. `sessionId` is an id from database_list_sessions.",
+      risk: "auto",
+      schema: z.object({ sessionId: z.string() }),
+      execute: async (raw) => {
+        const sessionId = String(raw.sessionId);
+        return onDatabase(sessionId) ?? ports.api.databases.schema(sessionId).catch(failure);
+      },
+    },
+    {
+      name: "database_draft_query",
+      description:
+        "Put SQL in a database tab's editor without running it, and bring the tab to the front so the "
+        + "user can review and run it. `mode` is replace (the default), insert at the cursor, or "
+        + "append. The change is one undo step in the editor. `placed` is \"now\" when the text is in "
+        + "the editor, or \"on_open\" when the tab's editor was not showing: the text goes in when it "
+        + "next opens. Works on read-only and production tabs: nothing reaches the database, and "
+        + "running it stays with the user.",
+      risk: "auto",
+      schema: z.object({ sessionId: z.string(), sql: z.string().trim().min(1), mode: z.enum(DRAFT_MODES).optional() }),
+      execute: async (raw) => {
+        const sessionId = String(raw.sessionId);
+        const mode = (raw.mode as DraftMode | undefined) ?? "replace";
+        return onDatabase(sessionId)
+          ?? ports.api.databases.draft(sessionId, String(raw.sql), mode)
+            .then(({ placed }) => ({ drafted: true, mode, placed: placed ? "now" : "on_open" }), failure);
+      },
+    },
+    {
+      name: "database_query",
+      description: descriptions.database_query,
+      risk: "prompt",
+      schema: z.object({
+        sessionId: z.string(),
+        sql: z.string().trim().min(1),
+        limit: z.number().int().min(1).max(DATABASE_QUERY_MAX_ROWS).optional(),
+      }),
+      execute: async (raw) =>
+        command("database_query", raw, (sessionId, args) => {
+          const limit = args.limit === undefined ? undefined : Number(args.limit);
+          return ports.api.databases.query(sessionId, String(args.sql), limit);
+        }, (args) => String(args.sql)),
+    },
+    {
+      name: "database_export",
+      description: descriptions.database_export,
+      risk: "prompt",
+      schema: z.object({
+        sessionId: z.string(),
+        table: z.object({
+          schema: z.string(),
+          name: z.string().min(1),
+          limit: z.number().int().min(1).max(DATABASE_EXPORT_MAX_ROWS).optional(),
+        }).optional(),
+        sql: z.string().trim().min(1).optional(),
+        format: z.enum(RESULT_EXPORT_FORMATS),
+      }).refine((a) => (a.table === undefined) !== (a.sql === undefined), { message: "give either `table` or `sql`" }),
+      execute: async (raw) =>
+        command("database_export", raw, (sessionId, args) => {
+          const source = (args.table ? { table: args.table } : { sql: String(args.sql) }) as PluginDatabaseExportSource;
+          return ports.api.databases.export(sessionId, source, args.format as ResultExportFormat);
+        }, (args) => (args.sql === undefined ? JSON.stringify(args.table) : String(args.sql))),
+    },
+    {
+      name: "database_cancel",
+      description: descriptions.database_cancel,
+      risk: "prompt",
+      schema: z.object({ sessionId: z.string() }),
+      execute: async (raw) =>
+        command("database_cancel", raw, async (sessionId) => ({ cancelled: await ports.api.databases.cancel(sessionId) })),
+    },
+  ];
+}

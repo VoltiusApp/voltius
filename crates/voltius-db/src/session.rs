@@ -132,30 +132,66 @@ fn session_closed() -> DbError {
     DbError::new(DbErrorKind::Closed, "session closed")
 }
 
-fn read_only_transaction(engine: Engine) -> Option<(&'static str, &'static str)> {
-    match engine {
-        Engine::Postgres => Some(("BEGIN TRANSACTION READ ONLY", "ROLLBACK")),
-        Engine::Mysql | Engine::Mariadb => Some(("START TRANSACTION READ ONLY", "ROLLBACK")),
-        Engine::Mssql => Some((
-            "SET XACT_ABORT ON; BEGIN TRANSACTION",
-            "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION",
-        )),
-        Engine::Sqlite => None,
+#[derive(Clone, Copy)]
+struct ReadOnlyRun {
+    begin: &'static str,
+    rollback: &'static str,
+    // Runs after the rollback when `begin`'s first value is truthy.
+    restore: Option<&'static str>,
+    refuse_open: bool,
+}
+
+impl ReadOnlyRun {
+    fn new(engine: Engine, refuse_open: bool) -> Self {
+        let (begin, rollback, restore) = match engine {
+            Engine::Postgres => ("BEGIN TRANSACTION READ ONLY", "ROLLBACK", None),
+            Engine::Mysql | Engine::Mariadb => ("START TRANSACTION READ ONLY", "ROLLBACK", None),
+            Engine::Mssql => (
+                "SELECT CASE WHEN @@OPTIONS & 16384 = 0 THEN 1 ELSE 0 END; \
+                 SET XACT_ABORT ON; BEGIN TRANSACTION",
+                "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION",
+                Some("SET XACT_ABORT OFF"),
+            ),
+            Engine::Sqlite => ("PRAGMA query_only = ON", "PRAGMA query_only = OFF", None),
+        };
+        Self {
+            begin,
+            rollback,
+            restore,
+            refuse_open,
+        }
     }
 }
 
 async fn rolled_back<D: Driver>(
     driver: &mut D,
-    transaction: Option<(&str, &str)>,
+    read_only: Option<ReadOnlyRun>,
     sql: &str,
     out: &mut Out<'_>,
 ) -> Result<(), DbError> {
-    let Some((begin, rollback)) = transaction else {
+    let Some(guard) = read_only else {
         return driver.run(sql, out).await;
     };
-    driver.batch(begin).await?;
+    if guard.refuse_open && driver.in_transaction().await? {
+        let message = "The session has an open transaction; commit or roll it back first";
+        return Err(DbError::new(DbErrorKind::Other, message));
+    }
+    let restore = match guard.restore {
+        Some(restore) => driver
+            .scalar(guard.begin)
+            .await?
+            .truthy()
+            .then_some(restore),
+        None => {
+            driver.batch(guard.begin).await?;
+            None
+        }
+    };
     let result = driver.run(sql, out).await;
-    let ended = driver.batch(rollback).await;
+    let mut ended = driver.batch(guard.rollback).await;
+    if let (Some(restore), Ok(())) = (restore, &ended) {
+        ended = driver.batch(restore).await;
+    }
     result.and(ended)
 }
 
@@ -200,7 +236,11 @@ impl<'a> Out<'a> {
             return false;
         }
         self.count += 1;
-        self.batch.push(row());
+        let mut row = row();
+        if !self.opts.whole_values {
+            row.iter_mut().for_each(Value::clip);
+        }
+        self.batch.push(row);
         if self.batch.len() >= self.opts.batch_rows.max(1) {
             self.flush();
         }
@@ -239,13 +279,20 @@ pub(crate) trait Driver: Send + 'static {
     async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError>;
 
     async fn batch(&mut self, sql: &str) -> Result<(), DbError> {
-        let mut ignored = Collected::default();
-        let opts = ExecOptions {
-            row_limit: 0,
-            batch_rows: 1,
-        };
-        self.run(sql, &mut Out::new(&mut ignored, opts)).await
+        self.scalar(sql).await.map(drop)
     }
+
+    async fn scalar(&mut self, sql: &str) -> Result<Value, DbError> {
+        let mut collected = Collected::default();
+        let opts = ExecOptions::rows(1, 1);
+        self.run(sql, &mut Out::new(&mut collected, opts)).await?;
+        let row = collected.into_first_rows().into_iter().next();
+        Ok(row
+            .and_then(|r| r.into_iter().next())
+            .unwrap_or(Value::Null))
+    }
+
+    async fn in_transaction(&mut self) -> Result<bool, DbError>;
 
     async fn close(self);
 }
@@ -274,14 +321,14 @@ impl<D: Driver> Conn<D> {
         sql: &str,
         opts: ExecOptions,
         sink: &mut dyn ResultSink,
-        transaction: Option<(&str, &str)>,
+        read_only: Option<ReadOnlyRun>,
     ) -> Result<ExecSummary, DbError> {
         let started = Instant::now();
         let Some(driver) = self.driver.as_mut() else {
             return Err(session_closed());
         };
         let mut out = Out::new(sink, opts);
-        let work = rolled_back(driver, transaction, sql, &mut out);
+        let work = rolled_back(driver, read_only, sql, &mut out);
         let result = self.gate.run(work).await.map_err(|e| self.lost(e));
         if self.gate.is_closed() {
             self.driver = None;
@@ -311,19 +358,17 @@ impl<D: Driver> Session for Conn<D> {
         opts: &ExecOptions,
         sink: &mut dyn ResultSink,
     ) -> Result<ExecSummary, DbError> {
-        if self.read_only && !is_read_only_statement(self.engine, sql) {
+        let read_only = self.read_only || opts.read_only;
+        if read_only && !is_read_only_statement(self.engine, sql) {
             return Err(DbError::new(DbErrorKind::ReadOnly, "read-only session"));
         }
-        let transaction = read_only_transaction(self.engine).filter(|_| self.read_only);
-        self.run(sql, *opts, sink, transaction).await
+        let run = read_only.then(|| ReadOnlyRun::new(self.engine, !self.read_only));
+        self.run(sql, *opts, sink, run).await
     }
 
     async fn schema(&mut self) -> Result<SchemaTree, DbError> {
         let mut collected = Collected::default();
-        let opts = ExecOptions {
-            row_limit: usize::MAX,
-            batch_rows: 4096,
-        };
+        let opts = ExecOptions::rows(usize::MAX, 4096);
         let sql = schema_sql(self.engine);
         self.run(&sql, opts, &mut collected, None).await?;
         Ok(build_tree(collected))
@@ -373,8 +418,7 @@ fn schema_sql(engine: Engine) -> String {
 
 fn build_tree(collected: Collected) -> SchemaTree {
     let mut tree = SchemaTree::default();
-    let rows = collected.results.into_iter().next().map(|(_, rows)| rows);
-    for row in rows.unwrap_or_default() {
+    for row in collected.into_first_rows() {
         let Ok([schema, table, kind, col, ty, null, pk]) = <[Value; 7]>::try_from(row) else {
             continue;
         };
@@ -444,10 +488,7 @@ mod tests {
     #[test]
     fn out_truncates_and_batches() {
         let mut sink = Collected::default();
-        let opts = ExecOptions {
-            row_limit: 3,
-            batch_rows: 2,
-        };
+        let opts = ExecOptions::rows(3, 2);
         let mut out = Out::new(&mut sink, opts);
         out.begin(Vec::new());
         let accepted = (0..5).filter(|i| out.push(|| vec![Value::Int(*i)])).count();
@@ -475,6 +516,17 @@ mod tests {
     struct Script {
         log: Vec<String>,
         fails: Option<DbErrorKind>,
+        open: bool,
+    }
+
+    impl Script {
+        fn new(fails: Option<DbErrorKind>, open: bool) -> Self {
+            Self {
+                log: Vec::new(),
+                fails,
+                open,
+            }
+        }
     }
 
     #[async_trait::async_trait]
@@ -487,26 +539,41 @@ mod tests {
             }
         }
 
+        async fn in_transaction(&mut self) -> Result<bool, DbError> {
+            self.log.push("probe".to_owned());
+            Ok(self.open)
+        }
+
         async fn close(self) {}
     }
 
-    const EXEC: ExecOptions = ExecOptions {
-        row_limit: 1,
-        batch_rows: 1,
-    };
+    const EXEC: ExecOptions = ExecOptions::rows(1, 1);
+
+    async fn guarded(driver: &mut Script) -> Result<(), DbError> {
+        let mut sink = Collected::default();
+        let mut out = Out::new(&mut sink, EXEC);
+        let guard = ReadOnlyRun {
+            begin: "begin",
+            rollback: "rollback",
+            restore: None,
+            refuse_open: true,
+        };
+        rolled_back(driver, Some(guard), "q", &mut out).await
+    }
 
     #[tokio::test]
     async fn read_only_runs_roll_back_after_a_failure() {
-        let mut driver = Script {
-            log: Vec::new(),
-            fails: Some(DbErrorKind::Other),
-        };
-        let mut sink = Collected::default();
-        let mut out = Out::new(&mut sink, EXEC);
-        let transaction = Some(("begin", "rollback"));
-        let result = rolled_back(&mut driver, transaction, "q", &mut out).await;
-        assert!(result.is_err());
-        assert_eq!(driver.log, ["begin", "q", "rollback"]);
+        let mut driver = Script::new(Some(DbErrorKind::Other), false);
+        assert!(guarded(&mut driver).await.is_err());
+        assert_eq!(driver.log, ["probe", "begin", "q", "rollback"]);
+    }
+
+    #[tokio::test]
+    async fn read_only_runs_refuse_an_open_transaction() {
+        let mut driver = Script::new(None, true);
+        let refused = guarded(&mut driver).await.unwrap_err();
+        assert!(refused.message.contains("open transaction"));
+        assert_eq!(driver.log, ["probe"]);
     }
 
     #[tokio::test]
@@ -524,10 +591,7 @@ mod tests {
             connect_timeout: Duration::from_secs(1),
         };
         let gate = Gate::default();
-        let driver = Script {
-            log: Vec::new(),
-            fails: Some(DbErrorKind::Network),
-        };
+        let driver = Script::new(Some(DbErrorKind::Network), false);
         let mut conn = Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate));
         let mut sink = Collected::default();
         for _ in 0..2 {

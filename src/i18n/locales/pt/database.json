@@ -121,6 +121,22 @@
       "viewCount_one": "{{n}} vista",
       "viewCount_many": "{{n}} vistas",
       "viewCount_other": "{{n}} vistas"
+    },
+    "export": {
+      "button": "Exportar",
+      "resultsTitle_one": "Exportar {{n}} linha carregada",
+      "resultsTitle_many": "Exportar {{n}} linhas carregadas",
+      "resultsTitle_other": "Exportar {{n}} linhas carregadas",
+      "truncated": "A consulta parou no limite de linhas, por isso só são exportadas as linhas carregadas. Exporte a tabela inteira para obter todas as linhas.",
+      "bytePreview": "Os valores binários com mais de 64 bytes são exportados como pré-visualização.",
+      "busy": "Aguarde que a consulta ou a exportação em curso termine.",
+      "table": "Exportar tabela",
+      "tableAs": "Exportar como {{format}}",
+      "openTable": "Abrir tabela",
+      "tableActions": "Ações da tabela",
+      "running_one": "A exportar {{table}}: {{n}} linha",
+      "running_many": "A exportar {{table}}: {{n}} linhas",
+      "running_other": "A exportar {{table}}: {{n}} linhas"
     }
   }
 }

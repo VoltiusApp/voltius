@@ -1,11 +1,15 @@
 import { z } from "zod";
 import type { PluginAPI } from "@/plugins/api";
-import { buildCoreTools, deriveScope, renameDescriptions, type ToolSurfacePorts, type OwnedSessions } from "@voltius/tools";
+import {
+  buildCoreTools, databaseDescriptions, deriveScope, renameDescriptions, type ToolSurfacePorts, type OwnedSessions,
+} from "@voltius/tools";
 import { listContributions } from "./contributions";
 import { isPluginExposed } from "@/stores/mcpContributionStore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import type { McpOwner } from "@/stores/mcpOwnershipStore";
 import { setTransferId, takeTransferId } from "./transferIdByArgs";
+
+const MCP_APPROVAL = "Runs immediately; your own client is responsible for approval.";
 
 /** The built-in strings describe the agent's approval policy. Over MCP nothing
  *  prompts, so repeating them would misinform the model about the gate. */
@@ -150,7 +154,7 @@ export const MCP_TEXT = {
       "Bring a session's pane to the front so the user sees it, optionally maximizing it within its "
       + "tab. Works on any open session and changes only what is visible. Runs immediately; your "
       + "own client is responsible for approval.",
-    ...renameDescriptions("Runs immediately; your own client is responsible for approval."),
+    ...renameDescriptions(MCP_APPROVAL),
     member_invite:
       "Invite someone to a team by email, or add an existing user by id — exactly one of the two. "
       + "Requires your team role to allow it. Runs immediately; your own client is responsible for "
@@ -219,6 +223,7 @@ export const MCP_TEXT = {
       + "result is then encrypted with it. With `path`, the bundle is written to that file — which "
       + "must be under the user's home directory — and only the path and per-type counts come back; "
       + "without it, the bundle is returned inline.",
+    ...databaseDescriptions(MCP_APPROVAL),
   } as Record<string, string>,
   notOwnedError: "session not opened by this MCP server; call open_session first",
 };

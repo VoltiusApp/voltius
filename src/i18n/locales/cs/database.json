@@ -128,6 +128,24 @@
       "viewCount_few": "{{n}} pohledy",
       "viewCount_many": "{{n}} pohledu",
       "viewCount_other": "{{n}} pohledů"
+    },
+    "export": {
+      "button": "Exportovat",
+      "resultsTitle_one": "Exportovat {{n}} načtený řádek",
+      "resultsTitle_few": "Exportovat {{n}} načtené řádky",
+      "resultsTitle_many": "Exportovat {{n}} načteného řádku",
+      "resultsTitle_other": "Exportovat {{n}} načtených řádků",
+      "truncated": "Dotaz se zastavil na limitu řádků, proto se exportují jen načtené řádky. Pro všechny řádky exportujte celou tabulku.",
+      "bytePreview": "Binární hodnoty delší než 64 bajtů se exportují jen jako náhled.",
+      "busy": "Počkejte, až doběhne spuštěný dotaz nebo export.",
+      "table": "Exportovat tabulku",
+      "tableAs": "Exportovat jako {{format}}",
+      "openTable": "Otevřít tabulku",
+      "tableActions": "Akce tabulky",
+      "running_one": "Export {{table}}: {{n}} řádek",
+      "running_few": "Export {{table}}: {{n}} řádky",
+      "running_many": "Export {{table}}: {{n}} řádku",
+      "running_other": "Export {{table}}: {{n}} řádků"
     }
   }
 }

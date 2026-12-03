@@ -27,7 +27,7 @@ import { usePluginStateStore } from "@/stores/pluginStateStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { NotificationSource } from "@/stores/notificationStore";
 import { catalogIcon } from "@/plugins/catalogIcon";
-import { useSessionStore, addSession, localSessionDraft, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
+import { useSessionStore, addSession, localSessionDraft, revealMobileDatabase, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
 import { useTeamStore } from "@/stores/teamStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useFolderStore } from "@/stores/folderStore";
@@ -109,6 +109,8 @@ import { createObjectsAPI, type ObjectPorts } from "./domains/objects";
 import { createSnippetsAPI, type SnippetPorts } from "./domains/snippets";
 import { createPortForwardsAPI, type PortForwardPorts } from "./domains/portForwarding";
 import { createKnownHostsAPI, type KnownHostPorts } from "./domains/knownHosts";
+import { createDatabasesAPI, type DatabasePorts } from "./domains/databases";
+import { dbSchema, dbSplit } from "@/services/database";
 import { listKnownHosts, deleteKnownHost, trustKnownHost } from "@/services/knownHosts";
 import { createHistoryAPI, type HistoryPorts } from "./domains/history";
 import { useCommandHistoryStore } from "@/stores/commandHistoryStore";
@@ -616,6 +618,23 @@ const knownHostPorts: KnownHostPorts = {
   isTeamVault: isTeamVaultId,
 };
 
+const databaseStore = () => import("@/stores/databaseStore").then((m) => m.useDatabaseStore.getState());
+
+const databasePorts: DatabasePorts = {
+  sessions: () => useSessionStore.getState().sessions,
+  subscribe: (listener) => useSessionStore.subscribe(listener),
+  connection: (id) => findAnyConnection(id),
+  schema: dbSchema,
+  split: dbSplit,
+  run: async (sessionId, engine, sql, rowLimit) => (await databaseStore()).runAgent(sessionId, engine, sql, rowLimit),
+  cancel: async (sessionId) => (await databaseStore()).cancelAgentRun(sessionId),
+  draft: async (sessionId, engine, sql, mode) => (await databaseStore()).draft(sessionId, engine, sql, mode),
+  focus: (sessionId) => {
+    if (isMobileShell()) revealMobileDatabase(sessionId);
+    else focusPaneOf(panePorts, sessionId);
+  },
+};
+
 const historyPorts: HistoryPorts = {
   list: () => useCommandHistoryStore.getState().entries,
 };
@@ -963,6 +982,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
   const portForwardsApi = createPortForwardsAPI(portForwardPorts);
   const knownHostsApi = createKnownHostsAPI(knownHostPorts);
   const historyApi = createHistoryAPI(historyPorts);
+  const databasesApi = createDatabasesAPI(databasePorts);
 
   const api: PluginAPI = {
     pluginId: id,
@@ -2323,6 +2343,37 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requireGated("importexport:write");
         if (!whileActive("importExport.sshConfigSync")) return { ok: false, error: inactiveError(id) };
         return sshConfigSyncNow();
+      },
+    },
+
+    databases: {
+      list() {
+        requireGated("database:read");
+        return databasesApi.list();
+      },
+      schema(sessionId) {
+        requireGated("database:read");
+        return databasesApi.schema(sessionId);
+      },
+      query(sessionId, sql, rowLimit) {
+        requireGated("database:query");
+        return databasesApi.query(sessionId, sql, rowLimit);
+      },
+      export(sessionId, source, format) {
+        requireGated("database:query");
+        return databasesApi.export(sessionId, source, format);
+      },
+      whenConnected(sessionId, timeoutMs) {
+        requireGated("database:read");
+        return databasesApi.whenConnected(sessionId, timeoutMs);
+      },
+      cancel(sessionId) {
+        requireGated("database:query");
+        return databasesApi.cancel(sessionId);
+      },
+      draft(sessionId, sql, mode) {
+        requireGated("database:query");
+        return databasesApi.draft(sessionId, sql, mode);
       },
     },
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { DbColumnNode, DbSchemaNode, DbTableNode } from "@/services/database";
@@ -54,9 +54,12 @@ interface SchemaTreeRowProps {
   leaf?: boolean;
   onClick?: () => void;
   onDoubleClick?: () => void;
+  onContextMenu?: (e: MouseEvent) => void;
 }
 
-export function SchemaTreeRow({ depth, expanded, icon, iconColor = "var(--t-text-dim)", label, trailing, selected = false, leaf = false, onClick, onDoubleClick }: SchemaTreeRowProps) {
+export function SchemaTreeRow({
+  depth, expanded, icon, iconColor = "var(--t-text-dim)", label, trailing, selected = false, leaf = false, onClick, onDoubleClick, onContextMenu,
+}: SchemaTreeRowProps) {
   const { hovered, hoverHandlers } = useRowHover();
   return (
     <div
@@ -68,6 +71,7 @@ export function SchemaTreeRow({ depth, expanded, icon, iconColor = "var(--t-text
       style={{ ...listRowSurface({ selected, hovered }), paddingLeft: 6 + depth * 14 }}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onContextMenu={onContextMenu}
       {...hoverHandlers}
     >
       {expanded === undefined

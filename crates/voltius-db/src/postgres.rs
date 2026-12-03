@@ -13,6 +13,7 @@ use postgres_protocol::types;
 use std::error::Error;
 use std::fmt::Write;
 use tokio_postgres::config::SslMode;
+use tokio_postgres::error::SqlState;
 use tokio_postgres::tls::MakeTlsConnect;
 use tokio_postgres::types::{FromSql, Kind, ToSql, Type};
 use tokio_postgres::{CancelToken, Client, Row};
@@ -105,6 +106,19 @@ impl Driver for Postgres {
             }
         }
         Ok(())
+    }
+
+    // tokio-postgres hides ReadyForQuery's status; a transaction-local setting
+    // outlives its statement only inside a transaction block.
+    async fn in_transaction(&mut self) -> Result<bool, DbError> {
+        let mark = "SELECT set_config('voltius.in_transaction', 'on', true)";
+        match self.client.batch_execute(mark).await {
+            Err(e) if e.code() == Some(&SqlState::IN_FAILED_SQL_TRANSACTION) => return Ok(true),
+            marked => marked?,
+        }
+        let read = "SELECT current_setting('voltius.in_transaction', true) = 'on'";
+        let row = self.client.query_one(read, &[]).await?;
+        Ok(row.get::<_, Option<bool>>(0) == Some(true))
     }
 
     async fn close(self) {}

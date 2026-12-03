@@ -15,8 +15,13 @@ import { toggled } from "@/utils/toggled";
 import { EnvironmentPill } from "@/components/shared/HostPill";
 import { ColumnTypeTag, CountTag, SchemaTreeRow, columnIcon, tableGroups, tableIcon } from "./shared/SchemaTreeRow";
 import { SchemaLoadState } from "./shared/SchemaLoadState";
+import { TableExportStrip, menuItems, useTableExportChoices } from "./shared/ExportControls";
+import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
+import type { TableRef } from "@/lib/database/sql";
 
-export function SchemaExplorer({ sessionId, connection, style }: { sessionId: string; connection: Connection; style?: CSSProperties }) {
+export function SchemaExplorer({ sessionId, connection, connected, style }: {
+  sessionId: string; connection: Connection; connected: boolean; style?: CSSProperties;
+}) {
   const { t } = useTranslation();
   const session = useDbSession(sessionId);
   const openTable = useDatabaseStore((s) => s.openTable);
@@ -25,12 +30,16 @@ export function SchemaExplorer({ sessionId, connection, style }: { sessionId: st
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [openTables, setOpenTables] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
+  const menu = useContextMenu();
+  const [menuTable, setMenuTable] = useState<TableRef | null>(null);
+  const exportChoices = useTableExportChoices(sessionId, session, connected);
   const settings = connection.database;
   const needle = filter.trim().toLowerCase();
 
   const tableRows = (schema: DbSchemaNode, table: DbTableNode) => {
     const key = `t:${schema.name}.${table.name}`;
     const open = openTables.has(key);
+    const ref = { schema: schema.name, table: table.name };
     return [
       <SchemaTreeRow
         key={key}
@@ -41,7 +50,8 @@ export function SchemaExplorer({ sessionId, connection, style }: { sessionId: st
         label={table.name}
         selected={selected === key}
         onClick={() => { setSelected(key); setOpenTables((s) => toggled(s, key)); }}
-        onDoubleClick={() => void openTable(sessionId, { schema: schema.name, table: table.name })}
+        onDoubleClick={() => void openTable(sessionId, ref)}
+        onContextMenu={(e) => { setSelected(key); setMenuTable(ref); menu.open(e); }}
       />,
       ...(open ? table.columns.map((c) => (
         <SchemaTreeRow
@@ -116,6 +126,23 @@ export function SchemaExplorer({ sessionId, connection, style }: { sessionId: st
         <SchemaLoadState sessionId={sessionId} session={session} />
         {session?.schema?.schemas.flatMap(schemaRows)}
       </div>
+      {session && <TableExportStrip sessionId={sessionId} session={session} className="px-3 py-2 border-t border-t-(--t-border)" />}
+      {menu.pos && menuTable && (
+        <ContextMenu
+          pos={menu.pos}
+          onClose={menu.close}
+          header={{ title: menuTable.table, subtitle: menuTable.schema }}
+          items={[
+            { label: t("database.export.openTable"), icon: "lucide:play", onClick: () => void openTable(sessionId, menuTable) },
+            {
+              label: t("database.export.table"),
+              icon: "lucide:download",
+              divider: true,
+              children: menuItems(exportChoices(menuTable)),
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }

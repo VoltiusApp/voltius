@@ -86,6 +86,11 @@ impl Driver for Sqlite {
         Ok(())
     }
 
+    async fn in_transaction(&mut self) -> Result<bool, DbError> {
+        let conn = self.conn.lock().map_err(DbError::other)?;
+        Ok(!conn.is_autocommit())
+    }
+
     async fn close(self) {}
 }
 

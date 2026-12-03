@@ -4,6 +4,8 @@ import type { ToolSurfacePorts } from "../coreTools";
 import { makeGate, objectOp } from "./helpers";
 import { refusal } from "../refusal";
 import { placement } from "../placement";
+import { databaseSummary } from "@/plugins/domains/databases";
+import { isDatabaseProtocol } from "@/utils/connectionType";
 
 export const CONNECTION_PERMISSIONS = ["connections:read", "connections:write", "audit"] as const;
 
@@ -55,7 +57,9 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
       description:
         "List the user's saved SSH/host connections (id, name, host, and the vault and folder each "
         + "is filed in). `team: true` marks one shared through a team vault; it is addressable "
-        + "exactly like a personal connection.",
+        + "exactly like a personal connection. A database host carries `database`: its engine, "
+        + "database, environment (development, staging, production) and whether it is read-only; "
+        + "open one with database_open.",
       risk: "auto",
       schema: z.object({}),
       execute: async () => {
@@ -64,6 +68,7 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
           id: c.id, name: c.name, host: c.host,
           ...placement(c as unknown as Record<string, unknown>),
           ...(c.team ? { team: true } : {}),
+          ...(isDatabaseProtocol(c) && c.database ? { database: databaseSummary(c.database) } : {}),
         }));
       },
     },

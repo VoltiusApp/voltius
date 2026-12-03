@@ -9,9 +9,19 @@ const db = vi.hoisted(() => ({
   dbSchema: vi.fn(),
   dbCancel: vi.fn(async () => {}),
   dbClose: vi.fn(async () => {}),
+  dbExportTable: vi.fn(async (..._args: unknown[]) => 0),
 }));
 vi.mock("@/services/database", () => db);
+const files = vi.hoisted(() => ({
+  exportTextFile: vi.fn(async () => true),
+  saveFileVia: vi.fn(async (_name: string, write: (path: string) => Promise<unknown>) => (await write("/tmp/out")) !== false),
+}));
+vi.mock("@/services/saveFile", () => files);
 
+import { EditorSelection, EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { history, undo } from "@codemirror/commands";
+import { registerSqlEditor } from "@/lib/database/sqlEditors";
 import { useDatabaseStore } from "./databaseStore";
 import { useSessionStore } from "./sessionStore";
 import { BackendError } from "@/services/backendErrors";
@@ -58,7 +68,7 @@ describe("databaseStore", () => {
       summary: { rows_affected: null, truncated: false, elapsed_ms: 3 },
     });
     expect(state().runStartedAt).toBeNull();
-    expect(db.dbExecute).toHaveBeenCalledWith(ID, "SELECT 1", 1000, expect.any(Function));
+    expect(db.dbExecute).toHaveBeenCalledWith(ID, "SELECT 1", 1000, expect.any(Function), false);
   });
 
   it("runs every statement in order and keeps the last result set over a later write", async () => {
@@ -109,6 +119,35 @@ describe("databaseStore", () => {
     expect(state().result?.rows).toEqual([[{ t: "int", v: 7 }]]);
   });
 
+  it("names a result's SQL export after the table it was opened from", async () => {
+    scripted({ 'SELECT * FROM "orders" LIMIT 1000;': selectOne(7), "SELECT 1": selectOne(1) });
+    await store().openTable(ID, { schema: "public", table: "orders" });
+    await store().exportResults(ID, "sql");
+    expect(files.exportTextFile).toHaveBeenLastCalledWith("orders.sql", 'INSERT INTO "orders" ("n") VALUES (7);\n');
+    await store().run(ID, "SELECT 1");
+    expect(state().resultTable).toBeNull();
+    await store().exportResults(ID, "csv");
+    expect(files.exportTextFile).toHaveBeenLastCalledWith("results.csv", "n\r\n1\r\n");
+  });
+
+  it("streams a table export with progress and holds back runs until it ends", async () => {
+    let finish = () => {};
+    db.dbExportTable.mockImplementation(async (...args: unknown[]) => {
+      const onProgress = args[4] as (n: number) => void;
+      onProgress(500);
+      await new Promise<void>((done) => { finish = done; });
+      return 500;
+    });
+    const exporting = store().exportTable(ID, { schema: "public", table: "orders" }, "ndjson");
+    await vi.waitFor(() => expect(state().tableExport).toEqual({ table: "orders", rows: 500 }));
+    expect(db.dbExportTable).toHaveBeenCalledWith(ID, { schema: "public", table: "orders", qualify: false }, "ndjson", "/tmp/out", expect.any(Function));
+    await store().run(ID, "SELECT 1");
+    expect(db.dbExecute).not.toHaveBeenCalled();
+    finish();
+    await exporting;
+    expect(state().tableExport).toBeNull();
+  });
+
   it("loads the schema once unless forced", async () => {
     db.dbSchema.mockResolvedValue({ schemas: [] });
     await store().loadSchema(ID);
@@ -152,5 +191,117 @@ describe("databaseStore", () => {
     scripted({ BAD: new BackendError("db-cancelled", "query cancelled") });
     await store().run(ID, "BAD");
     expect(tabState().status).toBe("connected");
+  });
+
+  describe("draft", () => {
+    const mountEditor = (doc: string, cursor: number) => {
+      const view = new EditorView({
+        state: EditorState.create({
+          doc,
+          selection: EditorSelection.single(cursor),
+          extensions: [history(), EditorView.updateListener.of((u) => { if (u.docChanged) store().setText(ID, u.state.doc.toString()); })],
+        }),
+      });
+      store().setText(ID, doc);
+      const unregister = registerSqlEditor(ID, view);
+      return { view, release: () => { unregister(); view.destroy(); } };
+    };
+
+    it.each([
+      ["replace", "SELECT 2"],
+      ["insert", "SELECT SELECT 21;"],
+      ["append", "SELECT 1;\n\nSELECT 2"],
+    ] as const)("%s puts the SQL in the editor as one undo step, without running it", (mode, expected) => {
+      const { view, release } = mountEditor("SELECT 1", 7);
+      try {
+        view.dispatch({ changes: { from: 8, insert: ";" }, userEvent: "input.type" });
+        store().draft(ID, "postgres", "SELECT 2", mode);
+        expect(view.state.doc.toString()).toBe(expected);
+        expect(state().text).toBe(expected);
+        undo(view);
+        expect(view.state.doc.toString()).toBe("SELECT 1;");
+        expect(db.dbExecute).not.toHaveBeenCalled();
+      } finally {
+        release();
+      }
+    });
+
+    it("holds the draft until the editor mounts, then places it as one undo step", () => {
+      useDatabaseStore.setState({ sessions: {} });
+      expect(store().draft(ID, "sqlite", "SELECT 1", "append")).toBe(false);
+      store().setText(ID, "SELECT 0");
+      store().draft(ID, "sqlite", "SELECT 2", "append");
+      store().draft(ID, "sqlite", "SELECT 3", "insert");
+      expect(state()).toMatchObject({ engine: "sqlite", text: "SELECT 0", pendingDraft: "SELECT 1\n\nSELECT 2SELECT 3" });
+      const { view, release } = mountEditor("SELECT 0", 0);
+      try {
+        store().placePendingDraft(ID);
+        expect(view.state.doc.toString()).toBe("SELECT 1\n\nSELECT 2SELECT 3");
+        expect(state()).toMatchObject({ text: "SELECT 1\n\nSELECT 2SELECT 3", pendingDraft: null });
+        undo(view);
+        expect(view.state.doc.toString()).toBe("SELECT 0");
+        expect(store().draft(ID, "sqlite", "SELECT 4", "replace")).toBe(true);
+        expect(state().pendingDraft).toBeNull();
+      } finally {
+        release();
+      }
+    });
+  });
+
+  describe("agent runs", () => {
+    const hold = () => {
+      let release = () => {};
+      db.dbExecute.mockImplementationOnce(async (_id: string, _sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
+        await new Promise<void>((done) => { release = done; });
+        selectOne(5).forEach(onEvent);
+      });
+      return () => release();
+    };
+
+    it("run read-only as the tab's tracked run, keeping the user's result and holding back the user's Run", async () => {
+      scripted({ "SELECT 1": selectOne(1) });
+      await store().run(ID, "SELECT 1");
+      const shown = state().result;
+      const release = hold();
+      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10);
+      expect(state()).toMatchObject({ runOwner: "agent", runStartedAt: expect.any(Number) });
+      await store().run(ID, "SELECT 1");
+      expect(db.dbExecute).toHaveBeenCalledTimes(2);
+      expect(db.dbExecute).toHaveBeenLastCalledWith(ID, "SELECT 5", 10, expect.any(Function), true);
+      release();
+      expect(await agent).toEqual({ columns: [{ name: "n", type_name: "int4" }], rows: [[{ t: "int", v: 5 }]], summary: { rows_affected: null, truncated: false, elapsed_ms: 3 } });
+      expect(state()).toMatchObject({ runOwner: null, runStartedAt: null });
+      expect(state().result).toBe(shown);
+    });
+
+    it("refuse to start while the user's query holds the tab", async () => {
+      const release = hold();
+      const user = store().run(ID, "SELECT 1");
+      expect(state().runOwner).toBe("user");
+      await expect(store().runAgent(ID, "postgres", "SELECT 5", 10)).rejects.toThrow(/busy/);
+      release();
+      await user;
+      expect(db.dbExecute).toHaveBeenCalledTimes(1);
+    });
+
+    it("cancel only the agent's own run, never the user's query or export", async () => {
+      expect(await store().cancelAgentRun(ID)).toBe(false);
+      const release = hold();
+      const user = store().run(ID, "SELECT 1");
+      await expect(store().cancelAgentRun(ID)).rejects.toThrow("That query was started by the user");
+      expect(db.dbCancel).not.toHaveBeenCalled();
+      release();
+      await user;
+      useDatabaseStore.setState((s) => ({ sessions: { [ID]: { ...s.sessions[ID], tableExport: { table: "orders", rows: 3 } } } }));
+      await expect(store().cancelAgentRun(ID)).rejects.toThrow("That query was started by the user");
+      useDatabaseStore.setState((s) => ({ sessions: { [ID]: { ...s.sessions[ID], tableExport: null } } }));
+
+      db.dbExecute.mockImplementationOnce(() => new Promise((_, fail) => { db.dbCancel.mockImplementationOnce(async () => fail(new BackendError("db-cancelled", "query cancelled"))); }));
+      const agent = store().runAgent(ID, "postgres", "SELECT pg_sleep(60)", 10);
+      expect(await store().cancelAgentRun(ID)).toBe(true);
+      expect(db.dbCancel).toHaveBeenCalledWith(ID);
+      await expect(agent).rejects.toThrow("query cancelled");
+      expect(state()).toMatchObject({ runOwner: null, runStartedAt: null });
+    });
   });
 });

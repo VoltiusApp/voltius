@@ -21,6 +21,8 @@ const ALL_TOOLS = [
   "audit_query",
   "close_session",
   "connection_bulk_import", "connection_create", "connection_delete", "connection_get", "connection_update",
+  "database_cancel", "database_close", "database_draft_query", "database_export", "database_list_sessions",
+  "database_open", "database_query", "database_schema",
   "delete_path",
   "export_objects",
   "folder_create", "folder_delete", "folder_list", "folder_rename",

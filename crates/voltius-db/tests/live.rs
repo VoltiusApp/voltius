@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    connect, Collected, ConnectOptions, DbErrorKind, Engine, ExecOptions, Session, TableKind,
-    TlsMode, TlsOptions, Transport, Value,
+    connect, export_table, Collected, ConnectOptions, DbErrorKind, Engine, ExecOptions,
+    ExportFormat, Session, TableKind, TableRef, TlsMode, TlsOptions, Transport, Value,
 };
 
 struct Case {
@@ -12,8 +12,28 @@ struct Case {
     kinds: &'static [&'static str],
     ten_rows: &'static str,
     sleep: &'static str,
+    begin: &'static str,
     bypasses: &'static [&'static str],
+    setup: &'static [&'static str],
+    lasting: &'static [Lasting],
+    teardown: &'static [&'static str],
 }
+
+// A statement whose effect would outlive a rolled-back read-only run, and a read that shows it.
+struct Lasting {
+    effect: &'static str,
+    probe: &'static str,
+}
+
+const NEXT_VALUE: Lasting = Lasting {
+    effect: "SELECT NEXT VALUE FOR voltius_live_s",
+    probe: "SELECT PREVIOUS VALUE FOR voltius_live_s",
+};
+const SEQUENCE: &[&str] = &[
+    "DROP SEQUENCE IF EXISTS voltius_live_s",
+    "CREATE SEQUENCE voltius_live_s",
+];
+const DROP_SEQUENCE: &[&str] = &["DROP SEQUENCE voltius_live_s"];
 
 const TEN_ROWS: &str =
     "WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 10) SELECT n FROM s";
@@ -35,12 +55,33 @@ const POSTGRES: Case = Case {
     ],
     ten_rows: TEN_ROWS,
     sleep: "SELECT pg_sleep(60)",
+    begin: "BEGIN",
     bypasses: &[
         "SELECT set_config('default_transaction_read_only', 'off', false)",
         "SELECT set_config('standard_conforming_strings', 'off', false)",
         "WITH x AS (SELECT '\\''), d AS (DELETE FROM voltius_live_t RETURNING 1) \
             SELECT 1 FROM d -- '",
     ],
+    setup: SEQUENCE,
+    lasting: &[
+        Lasting {
+            effect: "SELECT nextval('voltius_live_s')",
+            probe: "SELECT last_value, is_called FROM voltius_live_s",
+        },
+        Lasting {
+            effect: "SELECT setval('voltius_live_s', 50)",
+            probe: "SELECT last_value, is_called FROM voltius_live_s",
+        },
+        Lasting {
+            effect: "SELECT pg_advisory_lock(4242)",
+            probe: "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 4242",
+        },
+        Lasting {
+            effect: "SELECT dblink_exec('dbname=postgres', 'DELETE FROM voltius_live_t')",
+            probe: "SELECT count(*) FROM voltius_live_t",
+        },
+    ],
+    teardown: DROP_SEQUENCE,
 };
 
 const MYSQL: Case = Case {
@@ -50,7 +91,11 @@ const MYSQL: Case = Case {
     kinds: MYSQL_KINDS,
     ten_rows: TEN_ROWS,
     sleep: "SELECT SLEEP(60)",
+    begin: "START TRANSACTION",
     bypasses: &["SELECT 1 /*! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */"],
+    setup: &[],
+    lasting: &[],
+    teardown: &[],
 };
 
 const MARIADB: Case = Case {
@@ -59,6 +104,9 @@ const MARIADB: Case = Case {
     bypasses: &[
         "SELECT 1 /*M! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */",
     ],
+    setup: SEQUENCE,
+    lasting: &[NEXT_VALUE],
+    teardown: DROP_SEQUENCE,
     ..MYSQL
 };
 
@@ -73,11 +121,19 @@ const MSSQL: Case = Case {
     ],
     ten_rows: "WITH s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 10) SELECT n FROM s",
     sleep: "WAITFOR DELAY '00:01:00'",
+    begin: "BEGIN TRANSACTION",
     bypasses: &[
         "SELECT 1 DROP TABLE voltius_live_t",
         "SELECT 1 TRUNCATE TABLE voltius_live_t",
         "SELECT 1 EXEC('DEL'+'ETE FROM voltius_live_t')",
     ],
+    setup: SEQUENCE,
+    lasting: &[Lasting {
+        effect: "SELECT NEXT VALUE FOR voltius_live_s",
+        probe:
+            "SELECT CAST(current_value AS BIGINT) FROM sys.sequences WHERE name = 'voltius_live_s'",
+    }],
+    teardown: DROP_SEQUENCE,
 };
 
 const SQLITE: Case = Case {
@@ -88,13 +144,31 @@ const SQLITE: Case = Case {
     ten_rows: TEN_ROWS,
     sleep: "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 10000000000) \
         SELECT count(*) FROM c",
+    begin: "BEGIN",
     bypasses: &[],
+    setup: &[],
+    lasting: &[
+        Lasting {
+            effect: "PRAGMA foreign_keys(1)",
+            probe: "SELECT * FROM pragma_foreign_keys",
+        },
+        Lasting {
+            effect: "PRAGMA journal_mode(OFF)",
+            probe: "SELECT * FROM pragma_journal_mode",
+        },
+        Lasting {
+            effect: "PRAGMA synchronous(0)",
+            probe: "SELECT * FROM pragma_synchronous",
+        },
+        Lasting {
+            effect: "PRAGMA user_version = 7",
+            probe: "PRAGMA user_version",
+        },
+    ],
+    teardown: &[],
 };
 
-const EXEC: ExecOptions = ExecOptions {
-    row_limit: 1000,
-    batch_rows: 100,
-};
+const EXEC: ExecOptions = ExecOptions::rows(1000, 100);
 
 fn base_options(engine: Engine) -> ConnectOptions {
     ConnectOptions {
@@ -160,10 +234,7 @@ async fn check_values(case: &Case, session: &mut dyn Session) {
 }
 
 async fn check_truncation(case: &Case, session: &mut dyn Session) {
-    let exec = ExecOptions {
-        row_limit: 3,
-        batch_rows: 2,
-    };
+    let exec = ExecOptions::rows(3, 2);
     let mut sink = Collected::default();
     let run = session.execute(case.ten_rows, &exec, &mut sink);
     let summary = run.await.unwrap();
@@ -209,20 +280,94 @@ async fn check_cancel(case: &Case, session: &mut dyn Session, stream: bool) {
     assert_eq!(after.is_ok(), !closes);
 }
 
-async fn check_bypasses(case: &Case, writer: &mut dyn Session, guarded: &mut dyn Session) {
-    collect(
-        writer,
-        "INSERT INTO voltius_live_t (id, name) VALUES (1, 'x')",
-        EXEC,
-    )
-    .await;
+async fn check_refusals(case: &Case, target: &mut dyn Session, exec: ExecOptions) {
+    let insert = "INSERT INTO voltius_live_t (id, name) VALUES (2, 'y')";
+    let mut sink = Collected::default();
+    let refused = target.execute(insert, &exec, &mut sink).await.unwrap_err();
+    assert_eq!(refused.kind, DbErrorKind::ReadOnly);
     for sql in case.bypasses {
-        let mut sink = Collected::default();
-        let outcome = guarded.execute(sql, &EXEC, &mut sink).await;
-        assert!(outcome.is_err(), "read-only connection ran {sql}");
+        let outcome = target.execute(sql, &exec, &mut sink).await;
+        assert!(outcome.is_err(), "read-only run went through: {sql}");
     }
-    let left = collect(writer, "SELECT id FROM voltius_live_t", EXEC).await;
+    let left = collect(target, "SELECT id FROM voltius_live_t", exec).await;
     assert_eq!(left.results[0].1.len(), 1, "a bypass changed the table");
+}
+
+async fn check_lasting(case: &Case, target: &mut dyn Session, exec: ExecOptions) {
+    for Lasting { effect, probe } in case.lasting {
+        let before = collect(target, probe, exec).await.into_first_rows();
+        let mut sink = Collected::default();
+        let refused = target.execute(effect, &exec, &mut sink).await.unwrap_err();
+        let reason = (refused.kind, refused.message.as_str());
+        assert_eq!(
+            reason,
+            (DbErrorKind::ReadOnly, "read-only session"),
+            "{effect}"
+        );
+        let after = collect(target, probe, exec).await.into_first_rows();
+        assert_eq!(before, after, "{effect} outlived the read-only run");
+    }
+}
+
+async fn rows(session: &mut dyn Session, sql: &str) -> Vec<Vec<Value>> {
+    collect(session, sql, EXEC).await.into_first_rows()
+}
+
+async fn check_open_transaction(case: &Case, session: &mut dyn Session, forced: ExecOptions) {
+    collect(session, case.begin, EXEC).await;
+    let pending = "INSERT INTO voltius_live_t (id, name) VALUES (9, 'open')";
+    collect(session, pending, EXEC).await;
+    let mut sink = Collected::default();
+    let run = session.execute("SELECT id FROM voltius_live_t", &forced, &mut sink);
+    let refused = run.await.unwrap_err();
+    assert!(refused.message.contains("open transaction"), "{refused:?}");
+    let ninth = "SELECT id FROM voltius_live_t WHERE id = 9";
+    assert_eq!(
+        rows(session, ninth).await.len(),
+        1,
+        "the open transaction ended"
+    );
+    collect(session, "ROLLBACK", EXEC).await;
+    assert!(
+        rows(session, ninth).await.is_empty(),
+        "the pending row was committed"
+    );
+}
+
+async fn check_xact_abort_restored(session: &mut dyn Session, forced: ExecOptions) {
+    let xact_abort = "SELECT @@OPTIONS & 16384";
+    for setting in ["ON", "OFF"] {
+        collect(session, &format!("SET XACT_ABORT {setting}"), EXEC).await;
+        let before = rows(session, xact_abort).await;
+        collect(session, "SELECT 1", forced).await;
+        assert_eq!(
+            rows(session, xact_abort).await,
+            before,
+            "XACT_ABORT {setting}"
+        );
+    }
+}
+
+async fn check_export(reader: &mut dyn Session) {
+    let table = TableRef {
+        schema: String::new(),
+        table: "voltius_live_t".into(),
+        qualify: false,
+    };
+    for (format, header) in [
+        (ExportFormat::Csv, 1),
+        (ExportFormat::Ndjson, 0),
+        (ExportFormat::Sql, 0),
+    ] {
+        let mut out = Vec::new();
+        let mut reported = 0;
+        let written = export_table(reader, &table, format, &mut out, |n| reported = n)
+            .await
+            .unwrap();
+        assert_eq!((written, reported), (5, 5), "{format:?}");
+        let lines = String::from_utf8(out).unwrap().lines().count();
+        assert_eq!(lines, 5 + header, "{format:?}");
+    }
 }
 
 async fn suite(case: &Case) {
@@ -253,12 +398,30 @@ async fn suite(case: &Case) {
     let mut read_only = opts.clone();
     read_only.read_only = true;
     let mut guarded = open(&read_only, false).await;
-    let insert = "INSERT INTO voltius_live_t (id, name) VALUES (1, 'x')";
-    let mut sink = Collected::default();
-    let refused = guarded.execute(insert, &EXEC, &mut sink).await.unwrap_err();
-    assert_eq!(refused.kind, DbErrorKind::ReadOnly);
-    collect(guarded.as_mut(), "SELECT id FROM voltius_live_t", EXEC).await;
-    check_bypasses(case, session.as_mut(), guarded.as_mut()).await;
+    let first = "INSERT INTO voltius_live_t (id, name) VALUES (1, 'x')";
+    collect(session.as_mut(), first, EXEC).await;
+    check_refusals(case, guarded.as_mut(), EXEC).await;
+    let forced = ExecOptions {
+        read_only: true,
+        ..EXEC
+    };
+    check_refusals(case, session.as_mut(), forced).await;
+    for sql in case.setup {
+        collect(session.as_mut(), sql, EXEC).await;
+    }
+    check_lasting(case, guarded.as_mut(), EXEC).await;
+    check_lasting(case, session.as_mut(), forced).await;
+    for sql in case.teardown {
+        collect(session.as_mut(), sql, EXEC).await;
+    }
+    check_open_transaction(case, session.as_mut(), forced).await;
+    if case.engine == Engine::Mssql {
+        check_xact_abort_restored(session.as_mut(), forced).await;
+    }
+    let more =
+        "INSERT INTO voltius_live_t (id, name) VALUES (2, 'b'), (3, 'c'), (4, 'd'), (5, 'e')";
+    collect(session.as_mut(), more, EXEC).await;
+    check_export(guarded.as_mut()).await;
     guarded.close().await;
     collect(session.as_mut(), "DROP TABLE voltius_live_t", EXEC).await;
     session.close().await;

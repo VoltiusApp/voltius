@@ -49,6 +49,40 @@ const MSSQL_DENIED: &[&str] = &[
     "RECONFIGURE", "USE", "SET", "INTO", "CHECKPOINT", "WRITETEXT", "UPDATETEXT", "SETUSER",
 ];
 
+// Effects that outlive the rolled-back transaction, or reach past the session.
+#[rustfmt::skip]
+const POSTGRES_DENIED_CALLS: &[&str] = &[
+    "set_config", "lo_import", "lo_export", "lo_unlink", "lo_from_bytea", "lo_put",
+    "pg_terminate_backend", "pg_cancel_backend", "pg_reload_conf", "pg_rotate_logfile",
+    "pg_switch_wal", "pg_create_restore_point", "nextval", "setval", "pg_advisory_lock",
+    "pg_advisory_lock_shared", "pg_try_advisory_lock", "pg_try_advisory_lock_shared",
+];
+
+// query_only does not stop pragmas that change connection flags, so only these pass.
+#[rustfmt::skip]
+const SQLITE_READ_PRAGMAS: &[&str] = &[
+    "table_info", "table_xinfo", "index_list", "index_info", "index_xinfo", "foreign_key_list",
+    "database_list", "table_list", "collation_list", "function_list", "module_list", "pragma_list",
+    "compile_options", "integrity_check", "quick_check", "foreign_key_check",
+];
+
+// These set their value when given one.
+#[rustfmt::skip]
+const SQLITE_VALUE_PRAGMAS: &[&str] = &[
+    "schema_version", "user_version", "application_id", "data_version", "page_count",
+    "freelist_count",
+];
+
+// Sequences advance outside the transaction.
+const NEXT_VALUE_FOR: &[&str] = &["NEXT", "VALUE", "FOR"];
+
+fn postgres_denied_call(name: &str) -> bool {
+    is_any(name, POSTGRES_DENIED_CALLS)
+        || name
+            .get(..6)
+            .is_some_and(|p| p.eq_ignore_ascii_case("dblink"))
+}
+
 // Server settings can flip string escaping, so a read-only check must hold under each.
 fn backslash_modes(engine: Engine) -> &'static [bool] {
     match engine {
@@ -245,7 +279,7 @@ impl Statement<'_> {
         self.words().any(|w| is_any(w, keywords))
     }
 
-    fn calls(&self, function: &str) -> bool {
+    fn calls(&self, denied: impl Fn(&str) -> bool) -> bool {
         self.tokens.iter().any(|t| {
             let text = &self.sql[t.start..t.end];
             let quoted = text.strip_prefix('"').and_then(|q| q.strip_suffix('"'));
@@ -254,12 +288,28 @@ impl Statement<'_> {
             } else {
                 quoted
             };
-            name.is_some_and(|n| n.eq_ignore_ascii_case(function))
+            name.is_some_and(&denied)
         })
     }
 
-    fn has_punct(&self, punct: u8) -> bool {
-        self.tokens.iter().any(|t| t.kind == Kind::Punct(punct))
+    fn has_phrase(&self, phrase: &[&str]) -> bool {
+        let words: Vec<&str> = self.words().collect();
+        words
+            .windows(phrase.len())
+            .any(|w| w.iter().zip(phrase).all(|(a, b)| a.eq_ignore_ascii_case(b)))
+    }
+
+    fn read_only_pragma(&self) -> bool {
+        let rest = &self.tokens[1..];
+        let rest = match rest {
+            [_, dot, tail @ ..] if dot.kind == Kind::Punct(b'.') => tail,
+            _ => rest,
+        };
+        let Some((name, args)) = rest.split_first() else {
+            return false;
+        };
+        let name = &self.sql[name.start..name.end];
+        is_any(name, SQLITE_READ_PRAGMAS) || (args.is_empty() && is_any(name, SQLITE_VALUE_PRAGMAS))
     }
 
     fn locks_rows(&self) -> bool {
@@ -276,8 +326,11 @@ impl Statement<'_> {
             return true;
         };
         let denied = match engine {
-            Engine::Mssql => self.has_word(MSSQL_DENIED),
-            Engine::Postgres => self.calls("set_config"),
+            Engine::Mssql => self.has_word(MSSQL_DENIED) || self.has_phrase(NEXT_VALUE_FOR),
+            Engine::Mariadb => {
+                self.has_phrase(NEXT_VALUE_FOR) || self.calls(|n| is_any(n, &["nextval", "setval"]))
+            }
+            Engine::Postgres => self.calls(postgres_denied_call),
             _ => false,
         };
         if denied {
@@ -290,7 +343,7 @@ impl Statement<'_> {
             "EXPLAIN" | "DESCRIBE" | "DESC" => {
                 !(self.has_word(&["ANALYZE", "ANALYSE"]) && self.writes())
             }
-            "PRAGMA" => engine == Engine::Sqlite && !self.has_punct(b'='),
+            "PRAGMA" => engine == Engine::Sqlite && self.read_only_pragma(),
             _ => false,
         }
     }
@@ -360,6 +413,16 @@ pub fn split_statements(engine: Engine, sql: &str) -> Vec<Range<usize>> {
     })
 }
 
+pub fn quote_ident(engine: Engine, name: &str) -> String {
+    let (open, close) = match engine {
+        Engine::Postgres | Engine::Sqlite => ('"', '"'),
+        Engine::Mysql | Engine::Mariadb => ('`', '`'),
+        Engine::Mssql => ('[', ']'),
+    };
+    let doubled = name.replace(close, &format!("{close}{close}"));
+    format!("{open}{doubled}{close}")
+}
+
 pub fn is_read_only_statement(engine: Engine, sql: &str) -> bool {
     backslash_modes(engine).iter().all(|&backslash| {
         with_statements(engine, backslash, sql, |statements| {
@@ -411,6 +474,13 @@ mod tests {
     fn sqlite_trigger_body_stays_whole() {
         let sql = "CREATE TRIGGER t AFTER INSERT ON a BEGIN UPDATE b SET n = n + 1; END; SELECT 1";
         assert_eq!(pieces(Sqlite, sql).len(), 2);
+    }
+
+    #[test]
+    fn quote_ident_doubles_the_closing_quote() {
+        assert_eq!(quote_ident(Postgres, "we\"ird"), "\"we\"\"ird\"");
+        assert_eq!(quote_ident(Mariadb, "a`b"), "`a``b`");
+        assert_eq!(quote_ident(Mssql, "a]b"), "[a]]b]");
     }
 
     #[test]
@@ -493,6 +563,75 @@ mod tests {
             writes(Postgres, sql);
         }
         assert!(is_read_only_statement(Postgres, "SELECT 'set_config'"));
+    }
+
+    #[test]
+    fn read_only_rejects_effects_that_outlive_the_rollback() {
+        for sql in [
+            "SELECT nextval('orders_id_seq')",
+            "SELECT setval('s', 1)",
+            "SELECT * FROM dblink('host=x', 'DELETE FROM t') AS r(n int)",
+            "SELECT public.dblink_exec('DELETE FROM t')",
+            "SELECT lo_export(16409, '/tmp/x')",
+            "SELECT lo_import('/etc/passwd')",
+            "SELECT lo_unlink(1), lo_from_bytea(0, 'x'), lo_put(1, 0, 'x')",
+            "SELECT pg_terminate_backend(42)",
+            "SELECT pg_catalog.pg_cancel_backend(42)",
+            "SELECT pg_reload_conf()",
+            "SELECT pg_rotate_logfile()",
+            "SELECT pg_switch_wal()",
+            "SELECT pg_create_restore_point('x')",
+            "SELECT pg_advisory_lock(1)",
+            "SELECT \"NEXTVAL\"('s')",
+        ] {
+            writes(Postgres, sql);
+        }
+        assert!(is_read_only_statement(
+            Postgres,
+            "SELECT 'nextval', currval_x FROM t"
+        ));
+        writes(Mssql, "SELECT NEXT VALUE FOR dbo.order_ids");
+        writes(Mssql, "SELECT next  value\nfor s");
+        writes(Mariadb, "SELECT NEXT VALUE FOR s");
+        writes(Mariadb, "SELECT nextval(s), setval(s, 9)");
+        assert!(is_read_only_statement(
+            Mariadb,
+            "SELECT PREVIOUS VALUE FOR s"
+        ));
+        assert!(is_read_only_statement(Mssql, "SELECT next, value FROM t"));
+    }
+
+    #[test]
+    fn read_only_allows_only_listed_sqlite_pragmas() {
+        for sql in [
+            "PRAGMA table_info(t)",
+            "PRAGMA main.index_list('t')",
+            "PRAGMA table_xinfo = t",
+            "PRAGMA integrity_check(10)",
+            "PRAGMA foreign_key_check",
+            "PRAGMA user_version",
+            "pragma SCHEMA_VERSION",
+            "PRAGMA compile_options",
+            "SELECT * FROM pragma_table_info('t')",
+        ] {
+            assert!(is_read_only_statement(Sqlite, sql), "{sql}");
+        }
+        for sql in [
+            "PRAGMA foreign_keys(0)",
+            "PRAGMA foreign_keys = 0",
+            "PRAGMA journal_mode(OFF)",
+            "PRAGMA main.journal_mode = WAL",
+            "PRAGMA synchronous(0)",
+            "PRAGMA query_only(0)",
+            "PRAGMA user_version(7)",
+            "PRAGMA user_version = 7",
+            "PRAGMA main.schema_version = 1",
+            "PRAGMA foreign_keys",
+            "PRAGMA \"table_info\"(t)",
+            "PRAGMA",
+        ] {
+            writes(Sqlite, sql);
+        }
     }
 
     #[test]
