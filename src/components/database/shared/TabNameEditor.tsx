@@ -10,7 +10,7 @@ export function TabNameEditor({ sessionId, tab, className, onDone }: { sessionId
       value={tab.name}
       ariaLabel={t("database.tabs.rename")}
       maxLength={80}
-      className={className}
+      className={`form-input min-w-0 rounded-md border border-(--t-border) bg-(--t-bg-base) px-1.5 ${className}`}
       onCommit={(name) => { updateTab(sessionId, tab.id, { name }); onDone(); }}
       onCancel={onDone}
     />

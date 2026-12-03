@@ -527,6 +527,15 @@ describe("databaseStore", () => {
       expect(state().name).toBe("Query 2");
     });
 
+    it("starts a new tab at the active tab's row limit unless told otherwise", () => {
+      store().setRowLimit(ID, 100);
+      store().addTab(ID);
+      expect(state().rowLimit).toBe(100);
+      store().setRowLimit(ID, 10000);
+      store().addTab(ID, { rowLimit: 1000 });
+      expect(tabs().map((t) => t.rowLimit)).toEqual([100, 10000, 1000]);
+    });
+
     it("runs, filters, limits and stages on the active tab only", async () => {
       scripted({ "SELECT 1": selectOne(1), "SELECT 2": selectOne(2) });
       const first = state().id;

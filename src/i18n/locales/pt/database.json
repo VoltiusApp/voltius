@@ -234,7 +234,17 @@
       "makeLocal": "Disponibilizar só neste anfitrião",
       "nothingToSave": "Escreva primeiro uma consulta.",
       "deleteTitle": "Eliminar a consulta guardada?",
-      "deleteMessage": "\"{{name}}\" é removida do cofre, em todos os dispositivos sincronizados."
+      "deleteMessage": "\"{{name}}\" é removida do cofre, em todos os dispositivos sincronizados.",
+      "noChanges": "Sem alterações",
+      "edit": "Editar detalhes",
+      "form": {
+        "editTitle": "Editar consulta guardada",
+        "descriptionPlaceholder": "A que responde esta consulta?",
+        "scope": "Disponibilizar em",
+        "thisHost": "Este anfitrião",
+        "allHosts": "Todos os anfitriões de base de dados",
+        "nameRequired": "Dê primeiro um nome à consulta."
+      }
     }
   }
 }

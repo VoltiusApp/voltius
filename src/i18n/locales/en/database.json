@@ -220,7 +220,17 @@
       "makeLocal": "Offer on this host only",
       "nothingToSave": "Write a query before saving it.",
       "deleteTitle": "Delete saved query?",
-      "deleteMessage": "\"{{name}}\" is removed from its vault, on every device it syncs to."
+      "deleteMessage": "\"{{name}}\" is removed from its vault, on every device it syncs to.",
+      "noChanges": "No changes",
+      "edit": "Edit details",
+      "form": {
+        "editTitle": "Edit saved query",
+        "descriptionPlaceholder": "What does this query answer?",
+        "scope": "Offer on",
+        "thisHost": "This host",
+        "allHosts": "All database hosts",
+        "nameRequired": "Name the query first."
+      }
     }
   }
 }

@@ -220,7 +220,17 @@
       "makeLocal": "Yalnızca bu sunucuda sun",
       "nothingToSave": "Önce bir sorgu yazın.",
       "deleteTitle": "Kayıtlı sorgu silinsin mi?",
-      "deleteMessage": "\"{{name}}\", eşitlendiği her cihazda kasasından silinir."
+      "deleteMessage": "\"{{name}}\", eşitlendiği her cihazda kasasından silinir.",
+      "noChanges": "Değişiklik yok",
+      "edit": "Ayrıntıları düzenle",
+      "form": {
+        "editTitle": "Kayıtlı sorguyu düzenle",
+        "descriptionPlaceholder": "Bu sorgu neyi yanıtlıyor?",
+        "scope": "Şurada sun",
+        "thisHost": "Bu ana makine",
+        "allHosts": "Tüm veritabanı ana makineleri",
+        "nameRequired": "Önce sorguya bir ad verin."
+      }
     }
   }
 }

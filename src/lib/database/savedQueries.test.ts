@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Snippet } from "@/types";
-import { isSavedQuery, portableScope, savedQueriesFor, savedQueryForm, savedQuerySql, withoutSavedQueries } from "./savedQueries";
+import { detailsChange, isSavedQuery, portableScope, saveBlock, savedQueriesFor, savedQueryDetails, savedQueryForm, savedQuerySql, withoutSavedQueries } from "./savedQueries";
 
 const snippet = (id: string, over: Partial<Snippet> = {}): Snippet => ({
   id, name: id, steps: [{ kind: "script", content: `SELECT '${id}'` }], tags: [], favorite: false,
@@ -27,10 +27,28 @@ describe("saved queries", () => {
   });
 
   it("maps a query to snippet form data and back", () => {
-    const form = savedQueryForm({ name: "Top", sql: "SELECT 1;\nSELECT 2;", hostId: "h1", vaultId: "team-1" });
-    expect(form).toMatchObject({ name: "Top", database: { connection_id: "h1" }, vault_id: "team-1", steps: [{ kind: "script", content: "SELECT 1;\nSELECT 2;" }] });
+    const details = { name: " Top ", description: "", global: false };
+    const form = savedQueryForm({ details, sql: "SELECT 1;\nSELECT 2;", hostId: "h1", vaultId: "team-1" });
+    expect(form).toMatchObject({ name: "Top", description: undefined, database: { connection_id: "h1" }, vault_id: "team-1", steps: [{ kind: "script", content: "SELECT 1;\nSELECT 2;" }] });
     expect(savedQuerySql(form)).toBe("SELECT 1;\nSELECT 2;");
-    expect(savedQueryForm({ name: "All", sql: "SELECT 1", hostId: null }).database).toEqual({});
+    expect(savedQueryForm({ details: { ...details, global: true }, sql: "SELECT 1", hostId: "h1" }).database).toEqual({});
+    expect(savedQueryForm({ details, sql: "SELECT 1", hostId: null }).database).toEqual({});
+  });
+
+  it("round-trips the save form's details through a saved query", () => {
+    const local = snippet("zeta", { description: "Big spenders", database: { connection_id: "h1" } });
+    expect(savedQueryDetails(local)).toEqual({ name: "zeta", description: "Big spenders", global: false });
+    expect(savedQueryDetails(list[2])).toEqual({ name: "alpha", description: "", global: true });
+    expect(detailsChange({ name: "  Renamed ", description: "  Why  ", global: true }, "h1")).toEqual({ name: "Renamed", description: "Why", database: {} });
+    expect(detailsChange({ name: "x", description: "   ", global: false }, "h1")).toEqual({ name: "x", description: undefined, database: { connection_id: "h1" } });
+  });
+
+  it("blocks saving an empty tab, and a linked tab whose SQL matches its saved query", () => {
+    const linked = snippet("q", { steps: [{ kind: "script", content: "SELECT 1" }] });
+    expect(saveBlock("  \n", undefined)).toBe("empty");
+    expect(saveBlock("SELECT 1", linked)).toBe("unchanged");
+    expect(saveBlock("SELECT 2", linked)).toBeNull();
+    expect(saveBlock("SELECT 1", undefined)).toBeNull();
   });
 
   it("drops the local host id when a query leaves the machine", () => {

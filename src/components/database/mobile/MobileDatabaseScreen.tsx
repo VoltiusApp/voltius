@@ -46,8 +46,9 @@ import { tableGroups, tableIcon } from "../shared/SchemaTreeRow";
 import { useResultsView } from "../shared/useResultsView";
 import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices } from "../shared/ExportControls";
 import { ActionSheet } from "./ActionSheet";
-import { QueryHistoryList, SavedQueryList, useTabClose } from "../shared/QueryLibrary";
-import { queryTabIcon } from "../shared/queryTabIcon";
+import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } from "../shared/QueryLibrary";
+import { SavedQueryForm, savedQueryFormTitle } from "../shared/SavedQueryForm";
+import { queryTabIcon, queryTabIconClass } from "../shared/queryTabIcon";
 import { ChangesPreview, DiscardStagedPrompt, HintPill, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
 
 type View = "tables" | "query" | "results";
@@ -115,12 +116,12 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   );
 }
 
-function ChipButton({ icon, label, ariaLabel, className, onClick }: {
-  icon?: string; label: string; ariaLabel: string; className: string; onClick: () => void;
+function ChipButton({ icon, iconClassName, label, ariaLabel, className, onClick }: {
+  icon?: string; iconClassName?: string; label: string; ariaLabel: string; className: string; onClick: () => void;
 }) {
   return (
     <button type="button" aria-haspopup="listbox" aria-label={ariaLabel} className={`shrink-0 flex items-center gap-1.5 text-sm ${className}`} style={selectableChipStyle(false)} onClick={onClick}>
-      {icon && <Icon icon={icon} width={16} />}
+      {icon && <Icon icon={icon} width={16} className={iconClassName} />}
       <span className="truncate">{label}</span>
       <Icon icon="lucide:chevron-down" width={16} className="shrink-0" />
     </button>
@@ -250,7 +251,7 @@ function TablesView({ sessionId, session, connected, onOpened }: {
   );
 }
 
-type QuerySheet = "tabs" | "history" | "saved" | "limit";
+type QuerySheet = "tabs" | "history" | "saved" | "limit" | "form";
 
 function QueryView({ sessionId, session, connection, viewRef, connected }: {
   sessionId: string; session: DbSessionState; connection: Connection; viewRef: MutableRefObject<EditorView | null>; connected: boolean;
@@ -260,6 +261,8 @@ function QueryView({ sessionId, session, connection, viewRef, connected }: {
   const addTab = useDatabaseStore((s) => s.addTab);
   const tabClose = useTabClose(sessionId);
   const [sheet, setSheet] = useState<QuerySheet | null>(null);
+  const [form, setForm] = useState<QueryFormTarget>({});
+  const openForm = (target: QueryFormTarget) => { setForm(target); setSheet("form"); };
   const tab = activeTab(session);
   const close = () => setSheet(null);
   const list = { sessionId, session, connection, mobile: true, onOpened: close };
@@ -269,6 +272,7 @@ function QueryView({ sessionId, session, connection, viewRef, connected }: {
       <div className="shrink-0 flex items-center gap-2 px-4 pb-2">
         <ChipButton
           icon={queryTabIcon(tab)}
+          iconClassName={queryTabIconClass(tab, "")}
           label={tab.name}
           ariaLabel={t("database.tabs.label")}
           className="h-10 px-3 rounded-full min-w-0 max-w-[55%]"
@@ -310,8 +314,13 @@ function QueryView({ sessionId, session, connection, viewRef, connected }: {
       {(sheet === "history" || sheet === "saved") && (
         <BottomSheet title={t(sheet === "history" ? "database.history.toggle" : "database.saved.toggle")} onClose={close}>
           <div className="flex flex-col h-[65vh]">
-            {sheet === "history" ? <QueryHistoryList {...list} /> : <SavedQueryList {...list} />}
+            {sheet === "history" ? <QueryHistoryList {...list} /> : <SavedQueryList {...list} onForm={openForm} />}
           </div>
+        </BottomSheet>
+      )}
+      {sheet === "form" && (
+        <BottomSheet title={savedQueryFormTitle(t, form)} onClose={close}>
+          <SavedQueryForm sessionId={sessionId} session={session} connection={connection} target={form} mobile onDone={() => setSheet("saved")} />
         </BottomSheet>
       )}
       {tabClose.confirm}
@@ -354,7 +363,7 @@ function QueryTabsSheet({ sessionId, session, onCloseTab, onClose }: {
           <div key={tab.id} data-mobile-db-tab={tab.id} className="flex items-center gap-1 rounded-xl" style={active ? { background: "var(--t-bg-card)" } : undefined}>
             {renaming === tab.id ? (
               <div className="flex-1 min-w-0 px-3 py-3.5">
-                <TabNameEditor sessionId={sessionId} tab={tab} className="w-full bg-transparent outline-hidden text-base" onDone={() => setRenaming(null)} />
+                <TabNameEditor sessionId={sessionId} tab={tab} className="w-full py-1 text-base" onDone={() => setRenaming(null)} />
               </div>
             ) : (
               <button
@@ -363,7 +372,7 @@ function QueryTabsSheet({ sessionId, session, onCloseTab, onClose }: {
                 className="flex-1 min-w-0 flex items-center gap-3 px-3 py-3.5 text-left"
                 onClick={() => { selectTab(sessionId, tab.id); onClose(); }}
               >
-                <Icon icon={queryTabIcon(tab)} width={18} className={`shrink-0 ${active ? "text-(--t-accent)" : "text-(--t-text-dim)"}`} />
+                <Icon icon={queryTabIcon(tab)} width={18} className={`shrink-0 ${queryTabIconClass(tab, active ? "text-(--t-accent)" : "text-(--t-text-dim)")}`} />
                 <span className="truncate text-sm font-medium text-(--t-text-primary)">{tab.name}</span>
                 {hasStagedEdits(tab) && <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-(--t-status-warning)" aria-label={t("database.tabs.staged")} />}
               </button>

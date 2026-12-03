@@ -220,7 +220,17 @@
       "makeLocal": "Nur auf diesem Host anbieten",
       "nothingToSave": "Schreibe zuerst eine Abfrage.",
       "deleteTitle": "Gespeicherte Abfrage löschen?",
-      "deleteMessage": "„{{name}}“ wird aus ihrem Tresor entfernt, auf jedem synchronisierten Gerät."
+      "deleteMessage": "„{{name}}“ wird aus ihrem Tresor entfernt, auf jedem synchronisierten Gerät.",
+      "noChanges": "Keine Änderungen",
+      "edit": "Details bearbeiten",
+      "form": {
+        "editTitle": "Gespeicherte Abfrage bearbeiten",
+        "descriptionPlaceholder": "Welche Frage beantwortet diese Abfrage?",
+        "scope": "Anbieten auf",
+        "thisHost": "Diesem Host",
+        "allHosts": "Allen Datenbank-Hosts",
+        "nameRequired": "Gib der Abfrage zuerst einen Namen."
+      }
     }
   }
 }

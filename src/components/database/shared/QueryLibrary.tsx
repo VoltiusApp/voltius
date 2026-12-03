@@ -8,14 +8,13 @@ import { useSnippetStore } from "@/stores/snippetStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useAllSnippets } from "@/hooks/useAllSnippets";
 import { searchHistory, type DbHistoryEntry } from "@/lib/database/history";
-import { isGlobalQuery, savedQueriesFor, savedQueryForm, savedQuerySql, sqlSteps } from "@/lib/database/savedQueries";
+import { detailsChange, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryForm, savedQuerySql, sqlSteps, type SavedQueryDetails } from "@/lib/database/savedQueries";
 import { snippetToForm } from "@/utils/snippetForm";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber, formatRelative } from "@/utils/localeFormat";
 import { useSearchMatcher } from "@/utils/search";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
-import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import MobileFilterBar from "@/components/mobile/MobileFilterBar";
 import { ActionSheet } from "../mobile/ActionSheet";
@@ -65,24 +64,39 @@ function useQueryOpeners(sessionId: string, session: DbSessionState, onOpened?: 
   };
 }
 
-/** Saves the active tab: over the saved query it came from, else as a new one in the host's vault. */
-export function useSaveQuery(sessionId: string, session: DbSessionState, connection: Connection) {
+export type QueryFormTarget = { snippet?: Snippet };
+
+export function useSavedQueryWrites(sessionId: string, session: DbSessionState, connection: Connection) {
   const all = useAllSnippets();
   const createSnippet = useSnippetStore((s) => s.createSnippet);
   const updateSnippet = useSnippetStore((s) => s.updateSnippet);
   const updateTab = useDatabaseStore((s) => s.updateTab);
   const tab = activeTab(session);
   const linked = tab.savedQueryId ? all.find((s) => s.id === tab.savedQueryId && !s.deleted_at) : undefined;
-  const save = async () => {
-    const sql = tab.text;
-    if (!sql.trim()) return;
-    if (linked) return updateSnippet(linked.id, { ...snippetToForm(linked), steps: sqlSteps(sql) });
-    const form = savedQueryForm({ name: tab.name, sql, hostId: connection.id, vaultId: connection.vault_id });
-    // A team host whose vault this member can't write to keeps the query in their own vault.
-    const created = await createSnippet(form).catch(() => createSnippet({ ...form, vault_id: "personal" }));
-    updateTab(sessionId, tab.id, { savedQueryId: created.id });
+  return {
+    tab,
+    linked,
+    saveChanges: () => linked && updateSnippet(linked.id, { ...snippetToForm(linked), steps: sqlSteps(tab.text) }),
+    create: async (details: SavedQueryDetails) => {
+      const form = savedQueryForm({ details, sql: tab.text, hostId: connection.id, vaultId: connection.vault_id });
+      // A team host whose vault this member can't write to keeps the query in their own vault.
+      const created = await createSnippet(form).catch(() => createSnippet({ ...form, vault_id: "personal" }));
+      updateTab(sessionId, tab.id, { savedQueryId: created.id, name: form.name });
+    },
+    edit: (s: Snippet, details: SavedQueryDetails) => updateSnippet(s.id, { ...snippetToForm(s), ...detailsChange(details, connection.id) }),
   };
-  return { save, linked: !!linked, empty: !tab.text.trim() };
+}
+
+export function useSaveAction(sessionId: string, session: DbSessionState, connection: Connection, onNew: () => void) {
+  const { t } = useTranslation();
+  const { tab, linked, saveChanges } = useSavedQueryWrites(sessionId, session, connection);
+  const block = saveBlock(tab.text, linked);
+  return {
+    label: t(linked ? "database.saved.update" : "database.saved.save"),
+    title: block ? t(block === "empty" ? "database.saved.nothingToSave" : "database.saved.noChanges") : undefined,
+    disabled: !!block,
+    run: () => (linked ? void saveChanges() : onNew()),
+  };
 }
 
 function ListEmpty({ children }: { children: ReactNode }) {
@@ -152,6 +166,7 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
   const [recording] = useToggle("command-history");
   const [query, setQuery] = useState("");
   const [clearing, setClearing] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const entries = useMemo(() => searchHistory(history, connection.id, query), [history, connection.id, query]);
   const hasAny = history.some((e) => e.hostId === connection.id);
   const hasDrafts = useDatabaseWorkbenchStore((s) => !!s.drafts[connection.id]);
@@ -172,7 +187,19 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
               onOpen={() => open({ text: e.sql })}
             >
               <div className="flex-1 min-w-0">
-                <p className={`font-mono break-all line-clamp-3 text-(--t-text-primary) ${mobile ? "text-sm" : "text-xs"}`}>{e.sql}</p>
+                <p className={`font-mono wrap-break-word text-(--t-text-primary) ${expanded === e.id ? "" : "line-clamp-3"} ${mobile ? "text-sm" : "text-xs"}`}>{e.sql}</p>
+                {e.error && (
+                  <button
+                    type="button"
+                    data-db-history-error
+                    aria-expanded={expanded === e.id}
+                    title={e.error}
+                    className={`block w-full mt-1 text-left font-mono text-[11px] text-(--t-status-error) ${expanded === e.id ? "whitespace-pre-wrap wrap-break-word" : "truncate"}`}
+                    onClick={(c) => { c.stopPropagation(); setExpanded(expanded === e.id ? null : e.id); }}
+                  >
+                    {e.error}
+                  </button>
+                )}
                 <p className="mt-1 flex items-center gap-1.5 text-[11px] text-(--t-text-dim) tabular-nums">
                   {e.agent && (
                     <span className="px-1 rounded-sm font-semibold text-(--t-accent) bg-[color-mix(in_srgb,var(--t-accent)_12%,transparent)]">{t("database.history.agent")}</span>
@@ -211,17 +238,16 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
   );
 }
 
-export function SavedQueryList({ sessionId, session, connection, mobile = false, onOpened }: {
-  sessionId: string; session: DbSessionState; connection: Connection; mobile?: boolean; onOpened?: () => void;
+export function SavedQueryList({ sessionId, session, connection, mobile = false, onOpened, onForm }: {
+  sessionId: string; session: DbSessionState; connection: Connection; mobile?: boolean; onOpened?: () => void; onForm: (target: QueryFormTarget) => void;
 }) {
   const { t } = useTranslation();
   const all = useAllSnippets();
   const updateSnippet = useSnippetStore((s) => s.updateSnippet);
   const deleteSnippet = useSnippetStore((s) => s.deleteSnippet);
-  const { save, linked, empty } = useSaveQuery(sessionId, session, connection);
+  const save = useSaveAction(sessionId, session, connection, () => onForm({}));
   const { open } = useQueryOpeners(sessionId, session, onOpened);
   const [query, setQuery] = useState("");
-  const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Snippet | null>(null);
   const [actionsFor, setActionsFor] = useState<Snippet | null>(null);
   const menu = useContextMenu();
@@ -233,7 +259,7 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
   const openSaved = (s: Snippet) => open({ name: s.name, text: savedQuerySql(s), savedQueryId: s.id });
   const choices = (s: Snippet): ActionChoice[] => [
     { key: "open", label: t("database.saved.open"), icon: "lucide:file-plus", run: () => openSaved(s) },
-    { key: "rename", label: t("common.action.rename"), icon: "lucide:text-cursor-input", run: () => setRenaming(s.id) },
+    { key: "edit", label: t("database.saved.edit"), icon: "lucide:pencil", run: () => onForm({ snippet: s }) },
     isGlobalQuery(s)
       ? { key: "scope", label: t("database.saved.makeLocal"), icon: "lucide:database", run: () => update(s, { database: { connection_id: connection.id } }) }
       : { key: "scope", label: t("database.saved.makeGlobal"), icon: "lucide:globe", run: () => update(s, { database: {} }) },
@@ -246,13 +272,13 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
         <button
           type="button"
           data-db-save-query
-          disabled={empty}
-          title={empty ? t("database.saved.nothingToSave") : undefined}
+          disabled={save.disabled}
+          title={save.title}
           className={`btn btn-primary flex-1 flex items-center justify-center gap-2 font-medium ${mobile ? "h-12 rounded-full text-sm" : "h-8 rounded-lg text-xs"}`}
-          onClick={() => void save()}
+          onClick={save.run}
         >
           <Icon icon="lucide:bookmark-plus" width={mobile ? 18 : 14} />
-          {t(linked ? "database.saved.update" : "database.saved.save")}
+          {save.label}
         </button>
       </div>
       <SearchField mobile={mobile} value={query} onChange={setQuery} placeholder={t("database.saved.search")} />
@@ -262,23 +288,13 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
             <LibraryRow
               attr={{ "data-db-saved-query": s.id }}
               mobile={mobile}
-              onOpen={() => { if (renaming !== s.id) openSaved(s); }}
+              onOpen={() => openSaved(s)}
               onContextMenu={(e) => { setActionsFor(s); menu.open(e); }}
             >
               <Icon icon={isGlobalQuery(s) ? "lucide:globe" : "lucide:bookmark"} width={mobile ? 18 : 14} className="shrink-0 text-(--t-text-dim)" />
               <div className="flex-1 min-w-0">
-                {renaming === s.id ? (
-                  <InlineNameEditor
-                    value={s.name}
-                    ariaLabel={t("common.action.rename")}
-                    className={`w-full bg-transparent outline-hidden ${mobile ? "text-base" : "text-sm"}`}
-                    onCommit={(name) => { if (name.trim() && name.trim() !== s.name) update(s, { name: name.trim() }); setRenaming(null); }}
-                    onCancel={() => setRenaming(null)}
-                  />
-                ) : (
-                  <p className={`truncate font-medium text-(--t-text-primary) ${mobile ? "text-base" : "text-sm"}`}>{s.name}</p>
-                )}
-                <p className="truncate font-mono text-[11px] text-(--t-text-dim)">{s.description || savedQuerySql(s)}</p>
+                <p className={`truncate font-medium text-(--t-text-primary) ${mobile ? "text-base" : "text-sm"}`}>{s.name}</p>
+                <p className={`truncate text-(--t-text-dim) ${s.description ? "text-xs" : "font-mono text-[11px]"}`}>{s.description || savedQuerySql(s)}</p>
               </div>
               <RowIconButton
                 icon="lucide:ellipsis"

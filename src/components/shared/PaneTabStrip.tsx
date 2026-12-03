@@ -32,10 +32,11 @@ export const paneTabStyle = (active: boolean): CSSProperties => ({
   borderRight: "1px solid var(--t-border)",
 });
 
-export function PaneTab({ id, active, icon, label, title, dot, outlined, onSelect, onClose, onDoubleClick, onPointerDown, children }: {
+export function PaneTab({ id, active, icon, iconClassName = "opacity-80", label, title, dot, outlined, onSelect, onClose, onDoubleClick, onPointerDown, children }: {
   id: string;
   active: boolean;
   icon: string;
+  iconClassName?: string;
   label: string;
   title?: string;
   /** A coloured dot before the label, for unsaved or staged changes. */
@@ -67,12 +68,12 @@ export function PaneTab({ id, active, icon, label, title, dot, outlined, onSelec
       }}
       onPointerDown={onPointerDown}
     >
-      <Icon icon={icon} width={14} className="shrink-0" style={{ opacity: 0.8 }} />
+      <Icon icon={icon} width={14} className={`shrink-0 ${iconClassName}`} />
       {dot && <span className="shrink-0" style={{ width: 6, height: 6, borderRadius: "50%", background: dot }} />}
       {children ?? <span className="truncate min-w-0">{label}</span>}
       <button
         type="button"
-        className="shrink-0 ml-0.5 rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+        className={`shrink-0 ml-0.5 rounded transition-opacity ${active ? "" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
         title={t("common.action.close")}
         aria-label={t("common.action.close")}
         style={{ color: "var(--t-text-dim)" }}

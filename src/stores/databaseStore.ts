@@ -365,7 +365,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
   const addTab = (sessionId: string, init: DbTabInit = {}) => {
     const s = session(sessionId);
     if (!s) return "";
-    const tab = freshTab({ ...init, name: init.name?.trim() || untitledName(s.tabs) });
+    const tab = freshTab({ rowLimit: activeTab(s).rowLimit, ...init, name: init.name?.trim() || untitledName(s.tabs) });
     patchSession(sessionId, (cur) => ({ tabs: [...cur.tabs, tab], activeTabId: tab.id }));
     return tab.id;
   };
@@ -383,7 +383,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       selectTab(sessionId, opened.id);
       return opened.id;
     }
-    const tabId = isBlank(active) ? active.id : addTab(sessionId, { rowLimit: active.rowLimit });
+    const tabId = isBlank(active) ? active.id : addTab(sessionId);
     patch(sessionId, tabId, { name: ref.table, openedFor });
     return tabId;
   };

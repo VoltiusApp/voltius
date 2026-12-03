@@ -19,14 +19,24 @@ export function savedQueriesFor(snippets: readonly Snippet[], hostId: string | n
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** What the save form edits: a saved query's name, description and which hosts offer it. */
+export interface SavedQueryDetails { name: string; description: string; global: boolean }
+
+export const savedQueryDetails = (s: Pick<Snippet, "name" | "description" | "database">): SavedQueryDetails =>
+  ({ name: s.name, description: s.description ?? "", global: isGlobalQuery(s) });
+
+export const detailsChange = (d: SavedQueryDetails, hostId: string | null): Pick<SnippetFormData, "name" | "description" | "database"> => ({
+  name: d.name.trim(),
+  description: d.description.trim() || undefined,
+  database: d.global || !hostId ? {} : { connection_id: hostId },
+});
+
 export function savedQueryForm(
-  { name, sql, hostId, vaultId, description }: { name: string; sql: string; hostId: string | null; vaultId?: string; description?: string },
+  { details, sql, hostId, vaultId }: { details: SavedQueryDetails; sql: string; hostId: string | null; vaultId?: string },
 ): SnippetFormData {
   return {
-    name,
+    ...detailsChange(details, hostId),
     steps: sqlSteps(sql),
-    description,
-    database: hostId ? { connection_id: hostId } : {},
     tags: [],
     favorite: false,
     only_for_connection_tags: [],
@@ -34,6 +44,10 @@ export function savedQueryForm(
     vault_id: vaultId,
   };
 }
+
+/** Why the tab's SQL cannot be saved: nothing written, or nothing changed since the saved query it came from. */
+export const saveBlock = (sql: string, linked?: Pick<Snippet, "steps">): "empty" | "unchanged" | null =>
+  !sql.trim() ? "empty" : linked && savedQuerySql(linked) === sql ? "unchanged" : null;
 
 /** A host id is local to one machine: exported or shared, a saved query applies to every host. */
 export const portableScope = (s: Pick<Snippet, "database">): SnippetDatabaseScope | undefined => (s.database ? {} : undefined);

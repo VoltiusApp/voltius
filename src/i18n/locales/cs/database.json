@@ -248,7 +248,17 @@
       "makeLocal": "Nabízet jen na tomto hostiteli",
       "nothingToSave": "Nejprve napište dotaz.",
       "deleteTitle": "Smazat uložený dotaz?",
-      "deleteMessage": "„{{name}}“ bude odstraněn z trezoru na všech synchronizovaných zařízeních."
+      "deleteMessage": "„{{name}}“ bude odstraněn z trezoru na všech synchronizovaných zařízeních.",
+      "noChanges": "Žádné změny",
+      "edit": "Upravit podrobnosti",
+      "form": {
+        "editTitle": "Upravit uložený dotaz",
+        "descriptionPlaceholder": "Na co tento dotaz odpovídá?",
+        "scope": "Nabízet na",
+        "thisHost": "Tomto hostiteli",
+        "allHosts": "Všech databázových hostitelích",
+        "nameRequired": "Nejdříve dotaz pojmenujte."
+      }
     }
   }
 }

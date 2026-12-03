@@ -234,7 +234,17 @@
       "makeLocal": "Oferecer só neste host",
       "nothingToSave": "Escreva uma consulta primeiro.",
       "deleteTitle": "Excluir a consulta salva?",
-      "deleteMessage": "\"{{name}}\" será removida do cofre, em todos os dispositivos sincronizados."
+      "deleteMessage": "\"{{name}}\" será removida do cofre, em todos os dispositivos sincronizados.",
+      "noChanges": "Sem alterações",
+      "edit": "Editar detalhes",
+      "form": {
+        "editTitle": "Editar consulta salva",
+        "descriptionPlaceholder": "O que essa consulta responde?",
+        "scope": "Oferecer em",
+        "thisHost": "Este host",
+        "allHosts": "Todos os hosts de banco de dados",
+        "nameRequired": "Dê um nome à consulta primeiro."
+      }
     }
   }
 }

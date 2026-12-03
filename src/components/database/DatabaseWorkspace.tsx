@@ -29,7 +29,8 @@ import { ResultsSummary } from "./shared/ResultsSummary";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
 import { menuItems, resultsExportHeader, useResultsExportChoices } from "./shared/ExportControls";
-import { QueryHistoryList, SavedQueryList, useSaveQuery, useTabClose } from "./shared/QueryLibrary";
+import { QueryHistoryList, SavedQueryList, useSaveAction, useTabClose, type QueryFormTarget } from "./shared/QueryLibrary";
+import { SavedQueryForm, savedQueryFormTitle } from "./shared/SavedQueryForm";
 import { QueryTabStrip } from "./QueryTabStrip";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
@@ -75,6 +76,9 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
   const columnRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [library, setLibrary] = useState<Library | null>(null);
+  const [queryForm, setQueryForm] = useState<QueryFormTarget | null>(null);
+  const showLibrary = (next: Library | null) => { setLibrary(next); setQueryForm(null); };
+  const openForm = (target: QueryFormTarget) => { setLibrary("saved"); setQueryForm(target); };
   const addTab = useDatabaseStore((s) => s.addTab);
   const tabClose = useTabClose(sessionId);
   const { t } = useTranslation();
@@ -126,7 +130,8 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
               connected={connected}
               viewRef={viewRef}
               library={library}
-              onLibrary={setLibrary}
+              onLibrary={showLibrary}
+              onForm={openForm}
             />
             <SqlEditor sessionId={sessionId} viewRef={viewRef}>
               <RunHint />
@@ -143,7 +148,17 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
           />
           <ResultsPane sessionId={sessionId} session={session} connection={connection} />
         </div>
-        {library && <LibraryPanel library={library} onLibrary={setLibrary} sessionId={sessionId} session={session} connection={connection} />}
+        {library && (
+          <LibraryPanel
+            library={library}
+            onLibrary={showLibrary}
+            form={queryForm}
+            onForm={openForm}
+            sessionId={sessionId}
+            session={session}
+            connection={connection}
+          />
+        )}
       </div>
       <DiscardStagedPrompt sessionId={sessionId} session={session} />
       {tabClose.confirm}
@@ -152,15 +167,27 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
   );
 }
 
-function LibraryPanel({ library, onLibrary, sessionId, session, connection }: {
-  library: Library; onLibrary: (next: Library | null) => void; sessionId: string; session: DbSessionState; connection: Connection;
+function LibraryPanel({ library, onLibrary, form, onForm, sessionId, session, connection }: {
+  library: Library;
+  onLibrary: (next: Library | null) => void;
+  form: QueryFormTarget | null;
+  onForm: (target: QueryFormTarget) => void;
+  sessionId: string;
+  session: DbSessionState;
+  connection: Connection;
 }) {
   const { t } = useTranslation();
   const list = { sessionId, session, connection };
+  const closeForm = () => onLibrary("saved");
   return (
-    <div data-db-library={library} className={`flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={{ width: LIBRARY_WIDTH }}>
-      <div className="flex items-center gap-2 px-2 py-2 shrink-0 border-b border-b-(--t-border)">
+    <div data-db-library={library} className={`relative flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={{ width: LIBRARY_WIDTH }}>
+      <div className="flex flex-col gap-2 px-2 pt-2 pb-2 shrink-0 border-b border-b-(--t-border)">
+        <div className="flex items-center gap-2 pl-1">
+          <h2 className="flex-1 min-w-0 truncate text-sm font-semibold text-(--t-text-primary)">{t(`database.${library}.toggle`)}</h2>
+          <PanelHeaderIconButton icon="lucide:x" title={t("common.action.close")} onClick={() => onLibrary(null)} />
+        </div>
         <Pills<Library>
+          labelled
           value={library}
           onChange={onLibrary}
           options={[
@@ -168,16 +195,21 @@ function LibraryPanel({ library, onLibrary, sessionId, session, connection }: {
             { value: "saved", label: t("database.saved.title"), icon: "lucide:bookmark" },
           ]}
         />
-        <div className="ml-auto">
-          <PanelHeaderIconButton icon="lucide:x" title={t("common.action.close")} onClick={() => onLibrary(null)} />
-        </div>
       </div>
-      {library === "history" ? <QueryHistoryList {...list} /> : <SavedQueryList {...list} />}
+      {library === "history" ? <QueryHistoryList {...list} /> : <SavedQueryList {...list} onForm={onForm} />}
+      <SlideOver open={!!form} className="z-20 flex flex-col bg-(--t-bg-card)">
+        {form && (
+          <>
+            <SlideOverHeader icon="lucide:bookmark-plus" title={savedQueryFormTitle(t, form)} onBack={closeForm} />
+            <SavedQueryForm {...list} key={form.snippet?.id ?? "new"} target={form} onDone={closeForm} />
+          </>
+        )}
+      </SlideOver>
     </div>
   );
 }
 
-function QueryToolbar({ sessionId, session, connection, connected, viewRef, library, onLibrary }: {
+function QueryToolbar({ sessionId, session, connection, connected, viewRef, library, onLibrary, onForm }: {
   sessionId: string;
   session: DbSessionState;
   connection: Connection;
@@ -185,12 +217,13 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, libr
   viewRef: MutableRefObject<EditorView | null>;
   library: Library | null;
   onLibrary: (next: Library | null) => void;
+  onForm: (target: QueryFormTarget) => void;
 }) {
   const { t } = useTranslation();
   const runAll = useDatabaseStore((s) => s.runAll);
   const cancel = useDatabaseStore((s) => s.cancel);
   const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
-  const { save, linked, empty } = useSaveQuery(sessionId, session, connection);
+  const save = useSaveAction(sessionId, session, connection, () => onForm({}));
   const tab = activeTab(session);
   const running = isRunning(tab);
   const toggle = (next: Library) => onLibrary(library === next ? null : next);
@@ -226,10 +259,10 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, libr
           compact
           icon="lucide:bookmark-plus"
           iconSize={18}
-          label={t(linked ? "database.saved.update" : "database.saved.save")}
-          title={empty ? t("database.saved.nothingToSave") : undefined}
-          disabled={empty}
-          onClick={() => void save().then(() => onLibrary("saved"))}
+          label={save.label}
+          title={save.title}
+          disabled={save.disabled}
+          onClick={save.run}
         />
         <ToolbarButton compact pressed={library === "history"} icon="lucide:history" iconSize={18} label={t("database.history.toggle")} onClick={() => toggle("history")} />
         <ToolbarButton compact pressed={library === "saved"} icon="lucide:bookmark" iconSize={18} label={t("database.saved.toggle")} onClick={() => toggle("saved")} />

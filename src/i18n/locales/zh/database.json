@@ -206,7 +206,17 @@
       "makeLocal": "仅在此主机上提供",
       "nothingToSave": "请先编写查询。",
       "deleteTitle": "删除已保存的查询？",
-      "deleteMessage": "“{{name}}”将从其保管库中删除，并同步到所有设备。"
+      "deleteMessage": "“{{name}}”将从其保管库中删除，并同步到所有设备。",
+      "noChanges": "没有更改",
+      "edit": "编辑详情",
+      "form": {
+        "editTitle": "编辑已保存的查询",
+        "descriptionPlaceholder": "这个查询用来回答什么？",
+        "scope": "提供范围",
+        "thisHost": "此主机",
+        "allHosts": "所有数据库主机",
+        "nameRequired": "请先为查询命名。"
+      }
     }
   }
 }

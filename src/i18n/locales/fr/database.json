@@ -234,7 +234,17 @@
       "makeLocal": "Proposer sur cet hôte uniquement",
       "nothingToSave": "Écrivez une requête avant de l'enregistrer.",
       "deleteTitle": "Supprimer la requête enregistrée ?",
-      "deleteMessage": "« {{name}} » est supprimée de son coffre, sur tous les appareils synchronisés."
+      "deleteMessage": "« {{name}} » est supprimée de son coffre, sur tous les appareils synchronisés.",
+      "noChanges": "Aucune modification",
+      "edit": "Modifier les détails",
+      "form": {
+        "editTitle": "Modifier la requête enregistrée",
+        "descriptionPlaceholder": "À quoi sert cette requête ?",
+        "scope": "Proposer sur",
+        "thisHost": "Cet hôte",
+        "allHosts": "Tous les hôtes de base de données",
+        "nameRequired": "Nommez d'abord la requête."
+      }
     }
   }
 }

@@ -5,7 +5,7 @@ import { hasStagedEdits, useDatabaseStore, type DbQueryTab, type DbSessionState 
 import { getShortcutHint } from "@/stores/shortcutStore";
 import { PaneTab, PaneTabStrip } from "@/components/shared/PaneTabStrip";
 import { TabNameEditor } from "./shared/TabNameEditor";
-import { queryTabIcon } from "./shared/queryTabIcon";
+import { queryTabIcon, queryTabIconClass } from "./shared/queryTabIcon";
 
 export function QueryTabStrip({ sessionId, session, onClose }: {
   sessionId: string; session: DbSessionState; onClose: (tab: DbQueryTab) => void;
@@ -38,6 +38,7 @@ export function QueryTabStrip({ sessionId, session, onClose }: {
           id={tab.id}
           active={tab.id === session.activeTabId}
           icon={queryTabIcon(tab)}
+          iconClassName={queryTabIconClass(tab, "opacity-80")}
           label={tab.name}
           dot={hasStagedEdits(tab) ? "var(--t-status-warning)" : undefined}
           onSelect={() => selectTab(sessionId, tab.id)}
@@ -45,7 +46,7 @@ export function QueryTabStrip({ sessionId, session, onClose }: {
           onDoubleClick={() => setRenaming(tab.id)}
         >
           {renaming === tab.id ? (
-            <TabNameEditor sessionId={sessionId} tab={tab} className="w-28 min-w-0 bg-transparent outline-hidden" onDone={() => setRenaming(null)} />
+            <TabNameEditor sessionId={sessionId} tab={tab} className="py-0.5 min-w-20 max-w-40 [field-sizing:content]" onDone={() => setRenaming(null)} />
           ) : undefined}
         </PaneTab>
       ))}
