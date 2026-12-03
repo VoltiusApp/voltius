@@ -2,6 +2,7 @@ use portable_pty::CommandBuilder;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+#[cfg(not(windows))]
 use super::ShellPath;
 
 // `cd` to the requested directory on the host, falling back to $HOME when it is
@@ -9,6 +10,7 @@ use super::ShellPath;
 const CD_THEN_EXEC: &str = r#"[ -n "$1" ] && cd -- "$1" 2>/dev/null || cd; shift; exec "$@""#;
 
 // One "path<TAB>resolved target" line per shell, the login shell first (an empty line when unknown).
+#[cfg(not(windows))]
 const PROBE_SHELLS: &str = r#"show() { printf '%s\t%s\n' "$1" "$(readlink -f "$1" 2>/dev/null)"; }
 l=$(getent passwd "$(id -un)" | cut -d: -f7); if [ -n "$l" ]; then show "$l"; else echo; fi
 for p; do [ -x "$p" ] && show "$p"; done"#;
@@ -57,11 +59,13 @@ pub fn host_command(
     cmd
 }
 
+#[cfg(not(windows))]
 pub struct HostShells {
     pub login: Option<ShellPath>,
     pub installed: Vec<ShellPath>,
 }
 
+#[cfg(not(windows))]
 pub fn probe_host_shells(candidates: &[&str]) -> HostShells {
     let stdout = std::process::Command::new("flatpak-spawn")
         .args(["--host", "sh", "-c", PROBE_SHELLS, "sh"])
@@ -72,12 +76,14 @@ pub fn probe_host_shells(candidates: &[&str]) -> HostShells {
     parse_probe(&stdout)
 }
 
+#[cfg(not(windows))]
 fn parse_line(line: &str) -> Option<ShellPath> {
     let (path, target) = line.split_once('\t').unwrap_or((line, ""));
     let path = path.trim();
     (!path.is_empty()).then(|| ShellPath::new(path, target.trim()))
 }
 
+#[cfg(not(windows))]
 fn parse_probe(stdout: &str) -> HostShells {
     let mut lines = stdout.lines();
     let login = lines.next().and_then(parse_line);
@@ -87,6 +93,7 @@ fn parse_probe(stdout: &str) -> HostShells {
     }
 }
 
+#[cfg(not(windows))]
 pub fn host_login_shell() -> Option<String> {
     static LOGIN: OnceLock<Option<String>> = OnceLock::new();
     LOGIN
@@ -150,6 +157,7 @@ mod tests {
         assert_eq!(run(""), "/");
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn parse_probe_splits_login_shell_from_installed_ones() {
         let shells = parse_probe(
@@ -168,6 +176,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn parse_probe_tolerates_a_missing_login_shell_or_target() {
         let shells = parse_probe("\n/bin/bash\t\n");
