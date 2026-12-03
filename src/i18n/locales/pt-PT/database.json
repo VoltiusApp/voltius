@@ -250,16 +250,18 @@
       "menu": "Encontrar bases de dados…",
       "importFromHost": "Importar de um anfitrião…",
       "title": "Bases de dados em {{host}}",
-      "searching": "A procurar contentores de bases de dados em {{host}}…",
-      "emptyTitle": "Nenhum contentor de base de dados em execução",
-      "emptyBody": "Procura contentores PostgreSQL, MySQL, MariaDB e SQL Server com Docker ou Podman.",
+      "searching": "A procurar bases de dados em {{host}}…",
+      "emptyTitle": "Nenhuma base de dados encontrada",
+      "emptyBody": "Procura contentores PostgreSQL, MySQL, MariaDB e SQL Server com Docker ou Podman, e PostgreSQL, MySQL e MariaDB instalados no anfitrião.",
       "retry": "Tentar novamente",
       "via": {
         "published": "porta publicada, através de {{host}}",
         "container": "endereço do contentor em {{network}}, obtido em {{host}} a cada ligação",
-        "hostNetwork": "rede do anfitrião, através de {{host}}"
+        "hostNetwork": "rede do anfitrião, através de {{host}}",
+        "native": "instalada no anfitrião, através de {{host}}"
       },
       "noAddress": "Nenhum endereço alcançável a partir do anfitrião",
+      "native": "Instalada no anfitrião",
       "rootless": "Podman sem root: o anfitrião não alcança os endereços dos contentores. Publique a porta para a importar, por exemplo:",
       "duplicate": "Já importada",
       "saved": "Importada",

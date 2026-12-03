@@ -236,16 +236,18 @@
       "menu": "Veritabanlarını bul…",
       "importFromHost": "Bir sunucudan içe aktar…",
       "title": "{{host}} üzerindeki veritabanları",
-      "searching": "{{host}} üzerinde veritabanı kapsayıcıları aranıyor…",
-      "emptyTitle": "Çalışan veritabanı kapsayıcısı yok",
-      "emptyBody": "Docker veya Podman ile PostgreSQL, MySQL, MariaDB ve SQL Server kapsayıcılarını arar.",
+      "searching": "{{host}} üzerinde veritabanları aranıyor…",
+      "emptyTitle": "Veritabanı bulunamadı",
+      "emptyBody": "Docker veya Podman ile çalışan PostgreSQL, MySQL, MariaDB ve SQL Server kapsayıcılarını, ayrıca sunucuya doğrudan kurulu PostgreSQL, MySQL ve MariaDB'yi arar.",
       "retry": "Tekrar dene",
       "via": {
         "published": "yayımlanan port, {{host}} üzerinden",
         "container": "{{network}} ağındaki kapsayıcı adresi, her bağlantıda {{host}} üzerinde bulunur",
-        "hostNetwork": "sunucu ağı, {{host}} üzerinden"
+        "hostNetwork": "sunucu ağı, {{host}} üzerinden",
+        "native": "sunucuya kurulu, {{host}} üzerinden"
       },
       "noAddress": "Sunucunun erişebildiği bir adres yok",
+      "native": "Sunucuya kurulu",
       "rootless": "Rootless Podman: sunucu kapsayıcı adreslerine erişemez. İçe aktarmak için portu yayımlayın, örneğin:",
       "duplicate": "Zaten içe aktarıldı",
       "saved": "İçe aktarıldı",
