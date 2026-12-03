@@ -33,6 +33,8 @@ struct Rule {
     engine: DbEngine,
     tls: TlsMode,
     images: &'static [&'static str],
+    /// Set by the base image, so images built on top of it still carry them.
+    base_vars: &'static [&'static str],
     port: u16,
     port_vars: &'static [&'static str],
     accounts: &'static [Account],
@@ -70,6 +72,7 @@ const RULES: &[Rule] = &[
             "ankane/pgvector",
             "paradedb/paradedb",
         ],
+        base_vars: &["PG_MAJOR", "PG_VERSION"],
         port: 5432,
         port_vars: &["POSTGRESQL_PORT_NUMBER"],
         accounts: &[
@@ -96,6 +99,7 @@ const RULES: &[Rule] = &[
             "percona",
             "percona/percona-server",
         ],
+        base_vars: &["MYSQL_MAJOR", "MYSQL_VERSION"],
         port: 3306,
         port_vars: MYSQL_PORT_VARS,
         accounts: MYSQL_ACCOUNTS,
@@ -111,6 +115,7 @@ const RULES: &[Rule] = &[
             "linuxserver/mariadb",
             "yobasystems/alpine-mariadb",
         ],
+        base_vars: &["MARIADB_MAJOR", "MARIADB_VERSION"],
         port: 3306,
         port_vars: MYSQL_PORT_VARS,
         accounts: MYSQL_ACCOUNTS,
@@ -120,6 +125,7 @@ const RULES: &[Rule] = &[
         engine: DbEngine::Mssql,
         tls: TlsMode::NoVerify,
         images: &["mssql/server", "mssql/rhel/server", "azure-sql-edge"],
+        base_vars: &[],
         port: 1433,
         port_vars: &["MSSQL_TCP_PORT"],
         accounts: &[Account {
@@ -197,6 +203,23 @@ fn rule_for(image: &str) -> Option<&'static Rule> {
 }
 
 type Env<'a> = HashMap<&'a str, &'a str>;
+
+/// Custom images built on a database image fall back to its env, then to its exposed port.
+fn rule_of(c: &InspectContainer, env: &Env) -> Option<&'static Rule> {
+    rule_for(&c.config.image)
+        .or_else(|| {
+            RULES
+                .iter()
+                .find(|r| r.base_vars.iter().any(|k| env.contains_key(k)))
+        })
+        .or_else(|| {
+            RULES.iter().find(|r| {
+                c.network_settings
+                    .ports
+                    .contains_key(&format!("{}/tcp", r.port))
+            })
+        })
+}
 
 fn env_of(vars: &[String]) -> Env<'_> {
     vars.iter().filter_map(|v| v.split_once('=')).collect()
@@ -323,8 +346,8 @@ fn coolify_label(labels: &HashMap<String, String>) -> Option<String> {
 }
 
 fn found(c: &InspectContainer, runtime: Runtime, rootless: bool) -> Option<FoundDatabase> {
-    let rule = rule_for(&c.config.image)?;
     let env = env_of(&c.config.env);
+    let rule = rule_of(c, &env)?;
     let port = first(&env, rule.port_vars)
         .and_then(|p| p.parse().ok())
         .unwrap_or(rule.port);
@@ -597,6 +620,46 @@ mod tests {
         ] {
             assert_eq!(engine(image), None, "{image}");
         }
+    }
+
+    #[test]
+    fn images_built_on_a_database_image_are_found() {
+        let db = one(&container(
+            "pg-walg:17-3.0.8",
+            &["PG_MAJOR=17", "PG_VERSION=17.2", "POSTGRES_PASSWORD=s3cret"],
+            r#"{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"5433"}]}"#,
+            BRIDGE,
+        ));
+        assert_eq!(db.engine, DbEngine::Postgres);
+        assert_eq!(db.username.as_deref(), Some("postgres"));
+        assert_eq!(db.password.as_deref(), Some("s3cret"));
+        assert_eq!(db.target.unwrap().port, 5433);
+
+        let db = one(&container(
+            "my/mariadb",
+            &["MARIADB_VERSION=11.4"],
+            "{}",
+            BRIDGE,
+        ));
+        assert_eq!(db.engine, DbEngine::Mariadb);
+    }
+
+    #[test]
+    fn an_unknown_image_exposing_a_database_port_is_found() {
+        let db = one(&container(
+            "corp/sqlserver",
+            &[],
+            r#"{"1433/tcp":null}"#,
+            BRIDGE,
+        ));
+        assert_eq!(db.engine, DbEngine::Mssql);
+        assert!(inspect(&container(
+            "nginx",
+            &["NGINX_VERSION=1.27"],
+            r#"{"80/tcp":null}"#,
+            BRIDGE
+        ))
+        .is_empty());
     }
 
     #[test]
