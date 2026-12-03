@@ -1,6 +1,11 @@
 //! Databases installed on the host itself, outside any container.
 
+use std::time::Duration;
+
 use voltius_db::Engine as DbEngine;
+
+use crate::ssh::exec::{run_captured_with_stdin, shell_quote, Captured};
+use crate::ssh::session::Machine;
 
 const LOOPBACK: &str = "127.0.0.1";
 const HIDDEN_DATABASES: &[&str] = &[
@@ -146,6 +151,154 @@ pub fn pgpass_login(pgpass: &str, port: u16, database: &str) -> Option<Login> {
             (local && matches(&p, &port) && matches(&db, database))
                 .then_some(Login { user, password })
         })
+}
+
+const COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
+const LIST_SQL: &str = "SHOW DATABASES";
+const PG_LIST_SQL: &str = "SELECT datname FROM pg_database WHERE NOT datistemplate";
+/// One run collects everything the search needs; a header line opens each part.
+const FACTS_SCRIPT: &str = r#"echo @@uid; id -u
+echo @@user; id -un
+echo @@mariadbd; { command -v mariadbd || [ -x /usr/sbin/mariadbd ]; } >/dev/null 2>&1 && echo yes
+echo @@ss; if [ "$(id -u)" = 0 ]; then ss -H -ltnp; else sudo -n ss -H -ltnp 2>/dev/null || ss -H -ltnp; fi 2>/dev/null
+echo @@mycnf; cat ~/.my.cnf 2>/dev/null
+echo @@pgpass; cat ~/.pgpass 2>/dev/null
+true"#;
+
+/// What the host says about itself, from [`FACTS_SCRIPT`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct HostFacts {
+    pub root: bool,
+    pub mariadbd_installed: bool,
+    pub ssh_user: String,
+    pub ss: String,
+    pub my_cnf: String,
+    pub pgpass: String,
+}
+
+pub(crate) fn parse_facts(out: &str) -> Option<HostFacts> {
+    let mut parts: Vec<(&str, String)> = Vec::new();
+    for line in out.lines() {
+        match line.strip_prefix("@@") {
+            Some(name) => parts.push((name, String::new())),
+            None => {
+                let (_, text) = parts.last_mut()?;
+                text.push_str(line);
+                text.push('\n');
+            }
+        }
+    }
+    let part = |name: &str| {
+        parts
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, t)| t.clone())
+    };
+    let uid = part("uid")?;
+    Some(HostFacts {
+        root: uid.trim() == "0",
+        mariadbd_installed: part("mariadbd").is_some_and(|t| t.trim() == "yes"),
+        ssh_user: part("user").unwrap_or_default().trim().to_string(),
+        ss: part("ss").unwrap_or_default(),
+        my_cnf: part("mycnf").unwrap_or_default(),
+        pgpass: part("pgpass").unwrap_or_default(),
+    })
+}
+
+fn client(engine: DbEngine) -> &'static str {
+    match engine {
+        DbEngine::Mysql => "mysql",
+        _ => "mariadb",
+    }
+}
+
+/// Lists the databases with the server's own local login: root's socket, else `sudo -n`, never a prompt.
+pub(crate) fn list_command(engine: DbEngine, port: u16, root: bool) -> String {
+    if engine == DbEngine::Postgres {
+        let run_as = if root {
+            "runuser -u postgres --"
+        } else {
+            "sudo -n -u postgres"
+        };
+        return format!(
+            "{run_as} psql -X -P pager=off -p {port} -Atc {} </dev/null",
+            shell_quote(PG_LIST_SQL)
+        );
+    }
+    let sudo = if root { "" } else { "sudo -n " };
+    let address = if port == 3306 {
+        String::new()
+    } else {
+        format!("-h {LOOPBACK} -P {port} ")
+    };
+    format!(
+        "{sudo}{} {address}-N -B -e {} </dev/null",
+        client(engine),
+        shell_quote(LIST_SQL)
+    )
+}
+
+/// Signs in over TCP as the saved host will. The password comes on stdin, so no process list shows it.
+pub(crate) fn probe_command(
+    engine: DbEngine,
+    port: u16,
+    database: Option<&str>,
+    login: &Login,
+) -> String {
+    let user = shell_quote(&login.user);
+    if engine == DbEngine::Postgres {
+        let db = shell_quote(database.unwrap_or("postgres"));
+        return format!(
+            "IFS= read -r PGPASSWORD; export PGPASSWORD; psql -X -w -h {LOOPBACK} -p {port} -U {user} -d {db} -Atc 'SELECT 1' </dev/null"
+        );
+    }
+    let db = database
+        .map(|d| format!(" -D {}", shell_quote(d)))
+        .unwrap_or_default();
+    format!(
+        "IFS= read -r MYSQL_PWD; export MYSQL_PWD; {} -h {LOOPBACK} -P {port} -u {user}{db} -N -e 'SELECT 1' </dev/null",
+        client(engine)
+    )
+}
+
+async fn run(host: &Machine, cmd: &str, stdin: Option<&[u8]>) -> Option<Captured> {
+    let line = format!("sh -c {}", shell_quote(cmd));
+    tokio::time::timeout(
+        COMMAND_TIMEOUT,
+        run_captured_with_stdin(&host.handle, &line, stdin),
+    )
+    .await
+    .ok()?
+    .ok()
+}
+
+pub(crate) async fn host_facts(host: &Machine) -> Option<HostFacts> {
+    let out = run(host, FACTS_SCRIPT, None).await?;
+    parse_facts(&out.stdout_text())
+}
+
+pub(crate) async fn list_databases(
+    host: &Machine,
+    engine: DbEngine,
+    port: u16,
+    root: bool,
+) -> Option<Vec<String>> {
+    let out = run(host, &list_command(engine, port, root), None).await?;
+    (out.code == Some(0)).then(|| database_names(&out.stdout_text()))
+}
+
+pub(crate) async fn login_works(
+    host: &Machine,
+    engine: DbEngine,
+    port: u16,
+    database: Option<&str>,
+    login: &Login,
+) -> bool {
+    let stdin = format!("{}\n", login.password);
+    let cmd = probe_command(engine, port, database, login);
+    run(host, &cmd, Some(stdin.as_bytes()))
+        .await
+        .is_some_and(|out| out.code == Some(0))
 }
 
 /// The databases a listing names, without the servers' own.
@@ -306,6 +459,83 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     fn pgpass_other_port_no_match() {
         let pgpass = "localhost:5433:*:alice:pw\n";
         assert_eq!(pgpass_login(pgpass, 5432, "app"), None);
+    }
+
+    #[test]
+    fn list_command_root_mariadb() {
+        assert_eq!(
+            list_command(DbEngine::Mariadb, 3306, true),
+            "mariadb -N -B -e 'SHOW DATABASES' </dev/null"
+        );
+        assert_eq!(
+            list_command(DbEngine::Mariadb, 3307, true),
+            "mariadb -h 127.0.0.1 -P 3307 -N -B -e 'SHOW DATABASES' </dev/null"
+        );
+        assert_eq!(
+            list_command(DbEngine::Mysql, 3306, false),
+            "sudo -n mysql -N -B -e 'SHOW DATABASES' </dev/null"
+        );
+    }
+
+    #[test]
+    fn list_command_root_postgres() {
+        let query = "-Atc 'SELECT datname FROM pg_database WHERE NOT datistemplate' </dev/null";
+        assert_eq!(
+            list_command(DbEngine::Postgres, 5432, true),
+            format!("runuser -u postgres -- psql -X -P pager=off -p 5432 {query}")
+        );
+        assert_eq!(
+            list_command(DbEngine::Postgres, 5433, false),
+            format!("sudo -n -u postgres psql -X -P pager=off -p 5433 {query}")
+        );
+    }
+
+    #[test]
+    fn probe_command_keeps_password_off_argv() {
+        let l = Login {
+            user: "o'brien".into(),
+            password: "top secret".into(),
+        };
+        for engine in [DbEngine::Mariadb, DbEngine::Mysql, DbEngine::Postgres] {
+            let cmd = probe_command(engine, 3306, Some("app"), &l);
+            assert!(!cmd.contains("top secret"), "{cmd}");
+            assert!(cmd.starts_with("IFS= read -r "), "{cmd}");
+            assert!(cmd.contains(r"'o'\''brien'"), "{cmd}");
+            assert!(cmd.contains("127.0.0.1"), "{cmd}");
+        }
+    }
+
+    #[test]
+    fn tls_for_matches_rules() {
+        use voltius_db::TlsMode;
+        assert_eq!(
+            super::super::discover::tls_for(DbEngine::Postgres),
+            TlsMode::Disable
+        );
+        assert_eq!(
+            super::super::discover::tls_for(DbEngine::Mariadb),
+            TlsMode::Disable
+        );
+        assert_eq!(
+            super::super::discover::tls_for(DbEngine::Mysql),
+            TlsMode::NoVerify
+        );
+    }
+
+    #[test]
+    fn facts_read_their_sections() {
+        let out = "@@uid\n0\n@@user\nroot\n@@mariadbd\nyes\n@@ss\nLISTEN 0 1 127.0.0.1:3306 0.0.0.0:*\n@@mycnf\n[client]\npassword=x\n@@pgpass\n";
+        let facts = parse_facts(out).unwrap();
+        assert!(facts.root && facts.mariadbd_installed);
+        assert_eq!(facts.ssh_user, "root");
+        assert_eq!(facts.ss.trim(), "LISTEN 0 1 127.0.0.1:3306 0.0.0.0:*");
+        assert_eq!(facts.my_cnf.trim(), "[client]\npassword=x");
+        assert_eq!(facts.pgpass, "");
+        let plain =
+            parse_facts("@@uid\n1000\n@@user\ndeploy\n@@mariadbd\n@@ss\n@@mycnf\n@@pgpass\n")
+                .unwrap();
+        assert!(!plain.root && !plain.mariadbd_installed);
+        assert!(parse_facts("sh: not found").is_none());
     }
 
     #[test]
