@@ -77,11 +77,11 @@ export function SnapshotList({
       <div className="flex items-center gap-1.5 px-2 py-1.5 border-b border-(--t-border) shrink-0">
         <button
           onClick={onBack}
-          className="p-1 text-(--t-text-muted) hover:text-(--t-text) rounded-sm hover:bg-(--t-bg-card-hover)"
+          className="p-1 text-(--t-text-muted) hover:text-(--t-text-primary) rounded-sm hover:bg-(--t-bg-card-hover)"
         >
           <Icon icon="lucide:arrow-left" width={12} />
         </button>
-        <span className="text-[11px] font-medium text-(--t-text) truncate">
+        <span className="text-[11px] font-medium text-(--t-text-primary) truncate">
           {t("sheetTitleWithId", { name: vmName, vmid })}
         </span>
       </div>
@@ -95,13 +95,13 @@ export function SnapshotList({
             onChange={(e) => onSnapshotInputChange(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && create()}
             placeholder={t("newSnapshotPlaceholder")}
-            className="flex-1 min-w-0 bg-(--t-bg-input) border border-(--t-border) rounded-sm px-2 py-0.5 text-[10px] text-(--t-text) placeholder:text-(--t-text-muted) outline-hidden focus:border-(--t-accent)"
+            className="flex-1 min-w-0 bg-(--t-bg-input) border border-(--t-border) rounded-sm px-2 py-0.5 text-[10px] text-(--t-text-primary) placeholder:text-(--t-text-muted) outline-hidden focus:border-(--t-accent)"
           />
           <button
             onClick={create}
             disabled={creating || !snapshotInput.trim()}
             title={t("createSnapshot")}
-            className="px-2 py-0.5 rounded-sm border border-(--t-border) text-[10px] text-(--t-text-muted) hover:bg-(--t-bg-hover) hover:text-(--t-text) disabled:opacity-40"
+            className="px-2 py-0.5 rounded-sm border border-(--t-border) text-[10px] text-(--t-text-muted) hover:bg-(--t-bg-hover) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             {creating ? <Icon icon="lucide:loader-circle" width={11} className="animate-spin" /> : "+"}
           </button>
@@ -111,7 +111,7 @@ export function SnapshotList({
           value={snapshotInputDesc}
           onChange={(e) => onSnapshotDescChange(e.target.value)}
           placeholder={t("descriptionPlaceholder")}
-          className="bg-(--t-bg-input) border border-(--t-border) rounded-sm px-2 py-0.5 text-[10px] text-(--t-text) placeholder:text-(--t-text-muted) outline-hidden focus:border-(--t-accent)"
+          className="bg-(--t-bg-input) border border-(--t-border) rounded-sm px-2 py-0.5 text-[10px] text-(--t-text-primary) placeholder:text-(--t-text-muted) outline-hidden focus:border-(--t-accent)"
         />
       </div>
 
@@ -130,7 +130,7 @@ export function SnapshotList({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span
-                    className={`text-[11px] truncate ${snap.is_current ? "font-semibold text-(--t-text)" : "text-(--t-text)"}`}
+                    className={`text-[11px] truncate ${snap.is_current ? "font-semibold text-(--t-text-primary)" : "text-(--t-text-primary)"}`}
                   >
                     {snap.name}
                   </span>
@@ -151,7 +151,7 @@ export function SnapshotList({
                     onClick={() => rollback(snap.name)}
                     disabled={busySnap !== null}
                     title={t("rollbackToSnapshot")}
-                    className="p-1 rounded-sm hover:bg-(--t-bg-card-hover) text-(--t-text-muted) hover:text-(--t-text) disabled:opacity-40"
+                    className="p-1 rounded-sm hover:bg-(--t-bg-card-hover) text-(--t-text-muted) hover:text-(--t-text-primary) disabled:opacity-40"
                   >
                     <Icon icon="lucide:history" width={11} />
                   </button>
