@@ -346,16 +346,18 @@
       "menu": "Datenbanken finden…",
       "importFromHost": "Von einem Host importieren…",
       "title": "Datenbanken auf {{host}}",
-      "searching": "Suche Datenbank-Container auf {{host}}…",
-      "emptyTitle": "Keine Datenbank-Container aktiv",
-      "emptyBody": "Sucht PostgreSQL-, MySQL-, MariaDB- und SQL-Server-Container mit Docker oder Podman.",
+      "searching": "Suche Datenbanken auf {{host}}…",
+      "emptyTitle": "Keine Datenbanken gefunden",
+      "emptyBody": "Sucht PostgreSQL-, MySQL-, MariaDB- und SQL-Server-Container mit Docker oder Podman sowie PostgreSQL, MySQL und MariaDB, die direkt auf dem Host installiert sind.",
       "retry": "Erneut versuchen",
       "via": {
         "published": "veröffentlichter Port, über {{host}}",
         "container": "Container-Adresse in {{network}}, bei jeder Verbindung auf {{host}} ermittelt",
-        "hostNetwork": "Host-Netzwerk, über {{host}}"
+        "hostNetwork": "Host-Netzwerk, über {{host}}",
+        "native": "direkt auf dem Host, über {{host}}"
       },
       "noAddress": "Keine vom Host erreichbare Adresse",
+      "native": "Direkt auf dem Host installiert",
       "rootless": "Rootless Podman: Der Host erreicht keine Container-Adressen. Veröffentliche den Port, um sie zu importieren, zum Beispiel:",
       "duplicate": "Bereits importiert",
       "saved": "Importiert",

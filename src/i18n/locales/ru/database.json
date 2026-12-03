@@ -384,16 +384,18 @@
       "menu": "Найти базы данных…",
       "importFromHost": "Импортировать с хоста…",
       "title": "Базы данных на {{host}}",
-      "searching": "Ищем контейнеры баз данных на {{host}}…",
-      "emptyTitle": "Нет запущенных контейнеров баз данных",
-      "emptyBody": "Ищет контейнеры PostgreSQL, MySQL, MariaDB и SQL Server в Docker или Podman.",
+      "searching": "Ищем базы данных на {{host}}…",
+      "emptyTitle": "Базы данных не найдены",
+      "emptyBody": "Ищет контейнеры PostgreSQL, MySQL, MariaDB и SQL Server в Docker или Podman, а также PostgreSQL, MySQL и MariaDB, установленные прямо на хосте.",
       "retry": "Повторить",
       "via": {
         "published": "опубликованный порт, через {{host}}",
         "container": "адрес контейнера в сети {{network}}, определяется на {{host}} при каждом подключении",
-        "hostNetwork": "сеть хоста, через {{host}}"
+        "hostNetwork": "сеть хоста, через {{host}}",
+        "native": "установлена на хосте, через {{host}}"
       },
       "noAddress": "Нет адреса, доступного с хоста",
+      "native": "Установлена на хосте",
       "rootless": "Podman без root: хост не может достучаться до адресов контейнеров. Опубликуйте порт, чтобы импортировать её, например:",
       "duplicate": "Уже импортирована",
       "saved": "Импортирована",

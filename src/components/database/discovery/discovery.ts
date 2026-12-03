@@ -1,8 +1,9 @@
 import type { TFunction } from "i18next";
 import type { Connection, ConnectionFormData, ContainerEngine, DatabaseEngine, DatabaseEnvironment, DatabaseTlsMode } from "@/types";
 import { databaseSettingsForSave } from "@/components/connections/hostFormDefaults";
+import { DATABASE_ENGINE } from "@/lib/database/engines";
 
-export type DiscoveryRoute = "published" | "container" | "hostNetwork";
+export type DiscoveryRoute = "published" | "container" | "hostNetwork" | "native";
 
 export interface DiscoveredTarget {
   host: string;
@@ -11,11 +12,14 @@ export interface DiscoveredTarget {
   network: string | null;
 }
 
+/** `container`, `image` and `runtime` are set for a container, `process` for a database installed on the host. */
 export interface DiscoveredDatabase {
-  containerId: string;
-  container: string;
-  image: string;
-  runtime: ContainerEngine;
+  id: string;
+  kind: "container" | "native";
+  container: string | null;
+  image: string | null;
+  runtime: ContainerEngine | null;
+  process: string | null;
   rootless: boolean;
   engine: DatabaseEngine;
   tlsMode: DatabaseTlsMode;
@@ -45,6 +49,12 @@ export type DiscoveryRow = {
 type DatabaseHost = Pick<ConnectionFormData, "host" | "port" | "connection_type" | "jump_hosts" | "database">;
 export type DiscoveredHost = { data: ConnectionFormData; password: string | null };
 
+/** What a found database is called until the user names it. */
+export function foundName(f: DiscoveredDatabase): string {
+  if (f.kind === "container") return f.label ?? f.container ?? f.id;
+  return f.database ?? `${DATABASE_ENGINE[f.engine].label} ${f.target?.port ?? DATABASE_ENGINE[f.engine].port ?? ""}`.trim();
+}
+
 const viaHost = (c: Pick<Connection, "jump_hosts">) => c.jump_hosts?.[c.jump_hosts.length - 1]?.connection_id;
 
 function sameTarget(c: DatabaseHost, found: DiscoveredDatabase, target: DiscoveredTarget): boolean {
@@ -67,7 +77,7 @@ export function discoveryRows(found: DiscoveredDatabase[], sourceId: string, exi
   return found.map((f) => {
     const duplicate = isDuplicate(f, sourceId, existing);
     const preferred = !!f.target && f.target.via !== "container";
-    return { found: f, duplicate, choice: { selected: preferred && !duplicate, name: f.label ?? f.container, read_only: true } };
+    return { found: f, duplicate, choice: { selected: preferred && !duplicate, name: foundName(f), read_only: true } };
   });
 }
 
@@ -104,11 +114,13 @@ export function discoveredHost(
 ): DiscoveredHost | null {
   const target = found.target;
   if (!target) return null;
-  const container = target.via === "container" ? { name: found.container, runtime: found.runtime, port: target.port } : undefined;
+  const container = target.via === "container" && found.container && found.runtime
+    ? { name: found.container, runtime: found.runtime, port: target.port }
+    : undefined;
   return {
     data: {
-      name: choice.name.trim() || found.container,
-      host: container ? found.container : target.host,
+      name: choice.name.trim() || foundName(found),
+      host: container ? container.name : target.host,
       port: target.port,
       username: found.username ?? "",
       auth_type: "password",

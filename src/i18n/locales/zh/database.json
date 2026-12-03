@@ -327,16 +327,18 @@
       "menu": "查找数据库…",
       "importFromHost": "从主机导入…",
       "title": "{{host}} 上的数据库",
-      "searching": "正在 {{host}} 上查找数据库容器…",
-      "emptyTitle": "没有正在运行的数据库容器",
-      "emptyBody": "通过 Docker 或 Podman 查找 PostgreSQL、MySQL、MariaDB 和 SQL Server 容器。",
+      "searching": "正在 {{host}} 上查找数据库…",
+      "emptyTitle": "未找到数据库",
+      "emptyBody": "查找 Docker 或 Podman 中的 PostgreSQL、MySQL、MariaDB 和 SQL Server 容器，以及直接安装在主机上的 PostgreSQL、MySQL 和 MariaDB。",
       "retry": "重试",
       "via": {
         "published": "已发布端口，经由 {{host}}",
         "container": "{{network}} 网络中的容器地址，每次连接时在 {{host}} 上查询",
-        "hostNetwork": "主机网络，经由 {{host}}"
+        "hostNetwork": "主机网络，经由 {{host}}",
+        "native": "安装在主机上，经由 {{host}}"
       },
       "noAddress": "没有主机可访问的地址",
+      "native": "安装在主机上",
       "rootless": "无 root 的 Podman：主机无法访问容器地址。请发布端口后再导入，例如：",
       "duplicate": "已导入",
       "saved": "已导入",
