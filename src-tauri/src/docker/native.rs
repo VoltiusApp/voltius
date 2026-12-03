@@ -5,7 +5,7 @@ use std::time::Duration;
 use voltius_db::Engine as DbEngine;
 
 use super::discover::{tls_for, FoundDatabase, FoundKind, Target, Via};
-use crate::ssh::exec::{run_captured_with_stdin, shell_quote, Captured};
+use crate::ssh::exec::{run_captured_with_stdin, sh_c, shell_quote, Captured};
 use crate::ssh::session::Machine;
 
 const LOOPBACK: &str = "127.0.0.1";
@@ -158,12 +158,14 @@ const COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
 const LIST_SQL: &str = "SHOW DATABASES";
 const PG_LIST_SQL: &str = "SELECT datname FROM pg_database WHERE NOT datistemplate";
 /// One run collects everything the search needs; a header line opens each part.
-const FACTS_SCRIPT: &str = r#"echo @@uid; id -u
-echo @@user; id -un
-echo @@mariadbd; { command -v mariadbd || [ -x /usr/sbin/mariadbd ]; } >/dev/null 2>&1 && echo yes
-echo @@ss; if [ "$(id -u)" = 0 ]; then ss -H -ltnp; else sudo -n ss -H -ltnp 2>/dev/null || ss -H -ltnp; fi 2>/dev/null
-echo @@mycnf; cat ~/.my.cnf 2>/dev/null
-echo @@pgpass; cat ~/.pgpass 2>/dev/null
+/// Each header starts on a line of its own: a file without a final newline must not swallow the next one.
+/// MariaDB before 10.4 runs as `mysqld`, and RHEL keeps `mariadbd` in `/usr/libexec`.
+const FACTS_SCRIPT: &str = r#"printf '\n@@uid\n'; id -u
+printf '\n@@user\n'; id -un
+printf '\n@@mariadbd\n'; { command -v mariadbd || [ -x /usr/sbin/mariadbd ] || [ -x /usr/libexec/mariadbd ] || for m in mysqld /usr/sbin/mysqld /usr/libexec/mysqld; do "$m" --version 2>/dev/null; done | grep -qi mariadb; } >/dev/null 2>&1 && echo yes
+printf '\n@@ss\n'; if [ "$(id -u)" = 0 ]; then ss -H -ltnp; else sudo -n ss -H -ltnp 2>/dev/null || ss -H -ltnp; fi 2>/dev/null
+printf '\n@@mycnf\n'; cat ~/.my.cnf 2>/dev/null
+printf '\n@@pgpass\n'; cat ~/.pgpass 2>/dev/null
 true"#;
 
 /// What the host says about itself, from [`FACTS_SCRIPT`].
@@ -183,9 +185,10 @@ pub(crate) fn parse_facts(out: &str) -> Option<HostFacts> {
         match line.strip_prefix("@@") {
             Some(name) => parts.push((name, String::new())),
             None => {
-                let (_, text) = parts.last_mut()?;
-                text.push_str(line);
-                text.push('\n');
+                if let Some((_, text)) = parts.last_mut() {
+                    text.push_str(line);
+                    text.push('\n');
+                }
             }
         }
     }
@@ -257,13 +260,13 @@ pub(crate) fn probe_command(
         .map(|d| format!(" -D {}", shell_quote(d)))
         .unwrap_or_default();
     format!(
-        "IFS= read -r MYSQL_PWD; export MYSQL_PWD; {} -h {LOOPBACK} -P {port} -u {user}{db} -N -e 'SELECT 1' </dev/null",
+        "IFS= read -r MYSQL_PWD; export MYSQL_PWD; {} --no-defaults -h {LOOPBACK} -P {port} -u {user}{db} -N -e 'SELECT 1' </dev/null",
         client(engine)
     )
 }
 
 async fn run(host: &Machine, cmd: &str, stdin: Option<&[u8]>) -> Option<Captured> {
-    let line = format!("sh -c {}", shell_quote(cmd));
+    let line = sh_c(cmd, &[]);
     tokio::time::timeout(
         COMMAND_TIMEOUT,
         run_captured_with_stdin(&host.handle, &line, stdin),
@@ -368,6 +371,23 @@ pub(crate) fn native_rows(
     rows
 }
 
+type Candidate = (DbEngine, u16, Option<String>, Login);
+
+fn same_login(a: &Candidate, b: &Candidate) -> bool {
+    (a.0, a.1, &a.3) == (b.0, b.1, &b.3)
+}
+
+/// One probe per distinct login: a stale password is tried once, not once per database.
+fn first_per_login(candidates: &[Candidate]) -> Vec<Candidate> {
+    let mut probes: Vec<Candidate> = Vec::new();
+    for c in candidates {
+        if !probes.iter().any(|p| same_login(p, c)) {
+            probes.push(c.clone());
+        }
+    }
+    probes
+}
+
 /// A host without a container engine still shows what is installed on it.
 pub(crate) fn merge(
     containers: Result<Vec<FoundDatabase>, String>,
@@ -399,7 +419,7 @@ pub async fn discover_native(host: &Machine, containers: &[FoundDatabase]) -> Ve
         let databases = list_databases(host, engine, listener.port, facts.root).await;
         found.push((listener, engine, databases));
     }
-    let mut logins = Vec::new();
+    let mut candidates: Vec<Candidate> = Vec::new();
     for (listener, engine, databases) in &found {
         let names: Vec<Option<&str>> = match databases {
             Some(list) => list.iter().map(|n| Some(n.as_str())).collect(),
@@ -412,12 +432,26 @@ pub async fn discover_native(host: &Machine, containers: &[FoundDatabase]) -> Ve
                 }
                 _ => my_cnf_login(&facts.my_cnf, &facts.ssh_user),
             };
-            let Some(candidate) = candidate else { continue };
-            if login_works(host, *engine, listener.port, name, &candidate).await {
-                logins.push((*engine, listener.port, name.map(str::to_string), candidate));
+            if let Some(login) = candidate {
+                candidates.push((*engine, listener.port, name.map(str::to_string), login));
             }
         }
     }
+    let mut working: Vec<Candidate> = Vec::new();
+    for probe in first_per_login(&candidates) {
+        let (engine, port, database, login) = &probe;
+        // A MySQL login belongs to the account, not the database; Postgres signs in to one.
+        let database = (*engine == DbEngine::Postgres)
+            .then_some(database.as_deref())
+            .flatten();
+        if login_works(host, *engine, *port, database, login).await {
+            working.push(probe);
+        }
+    }
+    let logins: Vec<Candidate> = candidates
+        .into_iter()
+        .filter(|c| working.iter().any(|w| same_login(w, c)))
+        .collect();
     native_rows(
         found,
         |engine, port, db| {
@@ -816,6 +850,62 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
         assert_eq!(json["runtime"], serde_json::Value::Null);
         assert_eq!(json["process"], "mariadbd");
         assert_eq!(json["target"]["via"], "native");
+    }
+
+    #[test]
+    fn probe_command_ignores_option_files() {
+        let l = Login {
+            user: "app".into(),
+            password: "pw".into(),
+        };
+        assert!(
+            probe_command(DbEngine::Mariadb, 3306, None, &l).contains("; mariadb --no-defaults -h")
+        );
+        assert!(probe_command(DbEngine::Mysql, 3306, None, &l).contains("; mysql --no-defaults -h"));
+    }
+
+    #[test]
+    fn facts_markers_start_on_their_own_line() {
+        assert_eq!(FACTS_SCRIPT.matches("echo @@").count(), 0);
+        assert_eq!(FACTS_SCRIPT.matches(r"printf '\n@@").count(), 6);
+        let out = "\n@@uid\n0\n\n@@user\nroot\n\n@@mariadbd\n\n@@ss\n\n@@mycnf\n[client]\npassword=x\n@@pgpass\n*:*:*:u:p\n";
+        let facts = parse_facts(out).unwrap();
+        assert!(facts.root);
+        assert_eq!(facts.my_cnf.trim(), "[client]\npassword=x");
+        assert_eq!(facts.pgpass.trim(), "*:*:*:u:p");
+    }
+
+    #[test]
+    fn mariadb_is_recognised_on_rhel_and_before_10_4() {
+        assert!(FACTS_SCRIPT.contains("/usr/libexec/mariadbd"));
+        assert!(FACTS_SCRIPT.contains("--version"));
+        assert!(FACTS_SCRIPT.contains("grep -qi mariadb"));
+    }
+
+    #[test]
+    fn one_probe_per_login() {
+        let l = |p: &str| Login {
+            user: "root".into(),
+            password: p.into(),
+        };
+        let candidates = vec![
+            (DbEngine::Mariadb, 3306, Some("a".to_string()), l("x")),
+            (DbEngine::Mariadb, 3306, Some("b".to_string()), l("x")),
+            (DbEngine::Mariadb, 3306, Some("c".to_string()), l("y")),
+            (DbEngine::Postgres, 5432, Some("a".to_string()), l("x")),
+        ];
+        let probes = first_per_login(&candidates);
+        assert_eq!(
+            probes
+                .iter()
+                .map(|(e, _, d, l)| (*e, d.as_deref(), l.password.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (DbEngine::Mariadb, Some("a"), "x"),
+                (DbEngine::Mariadb, Some("c"), "y"),
+                (DbEngine::Postgres, Some("a"), "x"),
+            ]
+        );
     }
 
     #[test]
