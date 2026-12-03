@@ -98,6 +98,7 @@ export default function ConnectionOverlay({
   const checking = isConnecting && (netbirdChallenge || tailscaleAuth);
   const verify = tailscaleAuth?.state === "verify" ? tailscaleAuth : undefined;
   const checkUrl = netbirdChallenge?.verificationUri ?? verify?.url;
+  const verifying = checking && !!checkUrl;
   const authDetail = tailscaleAuth?.state === "authenticating"
     ? "Tailscale SSH"
     : steps.find((step) => step.id === "authenticating")?.detail;
@@ -119,7 +120,7 @@ export default function ConnectionOverlay({
   return (
     <DismissBlockedContext.Provider value={dismissBlocked}>
       <div className={className ?? "absolute inset-0 z-20 flex items-center justify-center bg-(--t-bg-terminal)"}>
-        <div className={`flex flex-col items-center gap-6 w-80 max-w-full text-center ${checking ? "max-h-full overflow-y-auto px-2 py-3" : ""}`}>
+        <div className={`flex max-w-full flex-col items-center gap-6 text-center ${verifying ? "@container w-lg" : "w-80"} ${checking ? "max-h-full overflow-y-auto px-2 py-3" : ""}`}>
           <ConnectionHeader
             icon={icon}
             name={name}
