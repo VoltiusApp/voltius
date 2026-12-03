@@ -12,6 +12,7 @@ import { describeError } from "@/services/backendErrors";
 import { statusLine } from "./statusLine";
 import { usePersonalVaultOptions } from "./vaultOptions";
 import { activate, linkAgain, loadPreview, type HostRow, type KeyRow } from "@/services/sshConfig/link";
+import { toggled } from "@/utils/toggled";
 
 type Kind<K extends HostRow["kind"]> = Extract<HostRow, { kind: K }>;
 
@@ -163,11 +164,7 @@ export function SshConfigHostsDialog() {
   const links = rows.filter((r): r is Kind<"link"> => r.kind === "link");
   const pair = (r: Kind<"link">) => ({ alias: r.alias, connectionId: r.connectionId });
   const count = (...kinds: HostRow["kind"][]) => rows.filter((r) => kinds.includes(r.kind)).length;
-  const toggle = (alias: string) => setUnchecked((prev) => {
-    const next = new Set(prev);
-    if (!next.delete(alias)) next.add(alias);
-    return next;
-  });
+  const toggle = (alias: string) => setUnchecked((prev) => toggled(prev, alias));
   const turnOn = async () => {
     setError(null);
     try {

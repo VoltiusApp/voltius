@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import type { TFunction } from "i18next";
 import type { Connection, TerminalSession } from "@/types";
 import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { STATUS_TONE_COLOR, type StatusTone } from "@/utils/statusTone";
@@ -19,7 +20,7 @@ export function sessionTabIcon(
 ): ReactNode {
   const isLocal = session.type === "local";
   const glyph = isLocal ? "lucide:terminal" : session.type === "web" ? "lucide:globe" : null;
-  const connectionIcon = !isLocal && connection ? (connection.icon || connection.distro) : null;
+  const connectionIcon = !isLocal && connection ? connectionIconKey(connection) : null;
   const distroIcon = connectionIcon ? getConnectionIcon(connectionIcon) : null;
   const distroBg = connectionIcon ? getConnectionIconColor(connectionIcon) : null;
 

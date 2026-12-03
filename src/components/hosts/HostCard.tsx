@@ -33,7 +33,8 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { writeClipboard } from "@/utils/clipboard";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import type { TeamMember } from "@/stores/teamStore";
-import { isFileOnlyProtocol, isWebProtocol, protocolLabel } from "@/utils/connectionType";
+import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isWebProtocol, opensTerminal, protocolLabel } from "@/utils/connectionType";
+import { EnvironmentPill, HostPill } from "@/components/shared/HostPill";
 import { openWebHost } from "@/services/webHost";
 import { notifyError } from "@/utils/notifyError";
 import { ManagedBadge } from "@/components/sshConfig/ManagedHost";
@@ -86,16 +87,18 @@ function HostCardBody({
   const isSerial = connection.connection_type === "serial";
   const fileOnly = isFileOnlyProtocol(connection);
   const isWeb = isWebProtocol(connection);
-  const hasShell = !isSerial && !fileOnly && !isWeb;
+  const isDb = isDatabaseProtocol(connection);
+  const hasShell = !isSerial && opensTerminal(connection);
   const protocol = protocolLabel(connection);
   const contributions = useUIContributions("connection.contextMenu", connection);
   const canConnect = useCanConnect(connection);
   const credential = useCredentialPlan(connection);
   const connectAs = useConnectAsMenuItem(connection, credential, () => onConnect(connection));
   const shownUsername = effectiveUsername(connection, credential.plan);
+  const preview = isDb ? databasePreview(connection) : { user: shownUsername, target: connection.host };
   const viewOnly = usePreviewLevel("connection", connection.id) === "view";
   const cannotEditReason = useLackReason("edit");
-  const connectTitle = viewOnly ? t("members.viewAs.level.view") : !canConnect ? t("common.error.connectNotAllowed") : fileOnly ? t("hosts.card.openFilesTitle") : isWeb ? t("hosts.card.openWebTitle") : t("hosts.card.connectTitle");
+  const connectTitle = viewOnly ? t("members.viewAs.level.view") : !canConnect ? t("common.error.connectNotAllowed") : fileOnly ? t("hosts.card.openFilesTitle") : isWeb ? t("hosts.card.openWebTitle") : isDb ? t("database.card.openTitle") : t("hosts.card.connectTitle");
   const connectDisabled = !canConnect || viewOnly;
   const editButton = (reveal: boolean) => (
     <CardActionButton
@@ -185,7 +188,7 @@ function HostCardBody({
     ...(canEdit ? [{ label: t("common.action.edit"), icon: "lucide:pencil", onClick: () => onEdit(connection), shortcut: "E" }] : []),
     ...rename.menuItems,
     ...(isWeb ? [{ label: t("hosts.card.openWebWindow"), icon: "lucide:app-window", onClick: () => void openWebHost(connection).catch(notifyError) }] : []),
-    ...(!isSerial && !isWeb ? [{ label: t("hosts.card.openInSftp"), icon: SFTP_ICON, onClick: () => useUIStore.getState().openSftpWith(connection.id) }] : []),
+    ...(!isSerial && hasFileBrowser(connection) ? [{ label: t("hosts.card.openInSftp"), icon: SFTP_ICON, onClick: () => useUIStore.getState().openSftpWith(connection.id) }] : []),
     ...(connection.host ? [{
       label: t("hosts.card.copyHostnameIp"),
       icon: "lucide:clipboard-copy",
@@ -312,6 +315,7 @@ function HostCardBody({
           <p className="text-xs truncate flex-1 text-(--t-text-secondary)">
             {isSerial
               ? `${t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: connection.serial_baud ?? 115200 })}`
+              : isDb ? databaseSubtitle(connection)
               : `${shownUsername}@${connection.host}:${connection.port}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
             }
           </p>
@@ -334,7 +338,7 @@ function HostCardBody({
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
               title={connectTitle}
             >
-              <Icon icon={fileOnly ? SFTP_ICON : isWeb ? "lucide:globe" : "lucide:terminal"} width={18} />
+              <Icon icon={fileOnly ? SFTP_ICON : isWeb ? "lucide:globe" : isDb ? "lucide:database" : "lucide:terminal"} width={18} />
             </button>
             <CardMenuButton />
           </div>
@@ -349,9 +353,8 @@ function HostCardBody({
                   <p className="text-sm font-bold truncate text-(--t-text-bright)">
                     {rename.editor ?? displayName}
                   </p>
-                  <span className="shrink-0 px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border)">
-                    {protocol}
-                  </span>
+                  <HostPill>{protocol}</HostPill>
+                  <EnvironmentPill environment={connection.database?.environment} />
                   <ManagedBadge id={connection.id} />
                   {pinAlwaysVisible && <CardPinButton color={pinColor} title={pinTooltip} onClick={handlePinClick} />}
                   <PreviewHint type="connection" id={connection.id} layout="grid" />
@@ -426,9 +429,13 @@ function HostCardBody({
                   ) : (
                     <>
                       <span className="truncate">
-                        <span style={{ color: "var(--t-terminal-green)" }}>{shownUsername}</span>
-                        <span>@</span>
-                        <span style={{ color: "var(--t-terminal-cyan)" }}>{connection.host}</span>
+                        {preview.user && (
+                          <>
+                            <span style={{ color: "var(--t-terminal-green)" }}>{preview.user}</span>
+                            <span>@</span>
+                          </>
+                        )}
+                        <span style={{ color: "var(--t-terminal-cyan)" }}>{preview.target}</span>
                       </span>
                       <span className="shrink-0"> &gt;<span className="cursor-blink-char">_</span></span>
                     </>

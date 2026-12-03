@@ -22,7 +22,8 @@ import { compareStrings } from "@/utils/localeFormat";
 import MoveToFolderSheet from "./MoveToFolderSheet";
 import { SheetActionRow, type SheetAction } from "./SheetActionRow";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
-import { isFileOnlyProtocol, isWebProtocol } from "@/utils/connectionType";
+import { hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, opensTerminal } from "@/utils/connectionType";
+import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { SFTP_ICON } from "@/lib/conceptIcons";
 import { connectionTarget } from "@/services/previewGuard";
 import { objectSyncItem } from "@/utils/objectSyncItem";
@@ -56,12 +57,12 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
   const can = usePermissions();
   const canConnect = useCanConnect(conn ?? { id: hostId, vault_id: "personal" });
   const [mode, setMode] = useState<Mode>("menu");
+  const { testing, test } = useDatabaseTest();
 
   if (!conn) return null;
   const name = connectionDisplayName(conn);
   const isSerial = conn.connection_type === "serial" || !!conn.serial_port;
   const fileOnly = isFileOnlyProtocol(conn);
-  const isWeb = isWebProtocol(conn);
   const currentVaultId = conn.vault_id ?? "personal";
   const canEdit = can("EDIT_CONNECTIONS", currentVaultId, conn.id);
   const isTeamHost = isTeamVaultId(conn.vault_id);
@@ -97,9 +98,10 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
   }
 
   const items: SheetAction[] = previewGuarded([
-    ...(canConnect && !isSerial && !fileOnly ? [{ icon: "lucide:terminal", label: t("common.action.connect"), slug: "connect", onTap: () => { closeSheet(); void connect(hostId).catch(console.error); if (!isWeb) setTab("terminal"); } }] : []),
+    ...(canConnect && !isSerial && !fileOnly ? [{ icon: "lucide:terminal", label: t("common.action.connect"), slug: "connect", onTap: () => { closeSheet(); void connect(hostId).catch(console.error); if (opensTerminal(conn)) setTab("terminal"); } }] : []),
+    ...(isDatabaseProtocol(conn) ? [{ icon: testing ? "lucide:loader-circle" : "lucide:plug-zap", label: t("database.form.test"), slug: "test-database", disabled: testing || !canConnect, onTap: () => void test(conn) }] : []),
     ...(canEdit ? [{ icon: "lucide:pencil", label: t("common.action.edit"), slug: "edit", onTap: () => { closeSheet(); push({ kind: "host-edit", hostId }); } }] : []),
-    ...(canConnect && !isSerial && !isWeb ? [{ icon: SFTP_ICON, label: fileOnly ? t("mobile.sheets.hostActions.openFiles") : t("mobile.panelItems.sftp"), slug: fileOnly ? "open-files" : "sftp", onTap: () => { closeSheet(); push({ kind: "panel-sftp", connectionId: hostId }); } }] : []),
+    ...(canConnect && !isSerial && hasFileBrowser(conn) ? [{ icon: SFTP_ICON, label: fileOnly ? t("mobile.sheets.hostActions.openFiles") : t("mobile.panelItems.sftp"), slug: fileOnly ? "open-files" : "sftp", onTap: () => { closeSheet(); push({ kind: "panel-sftp", connectionId: hostId }); } }] : []),
     ...(conn.host ? [{ icon: "lucide:clipboard-copy", label: t("mobile.sheets.hostActions.copyAddress"), slug: "copy-address", reads: true, onTap: () => {
       void writeClipboard(conn.host);
       useNotificationStore.getState().addToast({ source: APP_SOURCE, type: "toast", message: t("mobile.sheets.hostActions.copiedAddress", { host: conn.host }), severity: "success", duration: 2000 });

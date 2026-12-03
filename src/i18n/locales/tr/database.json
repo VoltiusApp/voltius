@@ -1,0 +1,119 @@
+{
+  "database": {
+    "form": {
+      "protocol": "Veritabanı",
+      "engine": "Motor",
+      "sqlitePath": "Veritabanı dosyası",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Gözat…",
+      "databaseName": "Veritabanı",
+      "databaseNamePlaceholder": "Sunucu varsayılanı",
+      "sectionTls": "TLS",
+      "tlsMode": "Sertifika denetimi",
+      "tls": {
+        "verify": "Sertifikayı doğrula",
+        "no_verify": "Şifrele, doğrulama",
+        "disable": "Kapalı"
+      },
+      "caCertificate": "CA sertifikası",
+      "caHint": "Sunucunun CA sertifikasını (PEM) yapıştırın veya bir dosyadan içe aktarın. Boş bırakılırsa sistem güven deposu kullanılır.",
+      "caNone": "Yok",
+      "caSet": "Ayarlandı",
+      "caImport": "Dosyadan içe aktar…",
+      "caInvalid": "PEM sertifikası değil: -----BEGIN CERTIFICATE----- ile başlamalıdır.",
+      "caNeedsVerify": "Yalnızca sertifika doğrulanırken kullanılır.",
+      "sectionSafety": "Güvenlik",
+      "environmentLabel": "Ortam",
+      "environment": {
+        "none": "Yok",
+        "development": "Geliştirme",
+        "staging": "Hazırlık",
+        "production": "Üretim"
+      },
+      "readOnly": "Salt okunur",
+      "readOnlyHint": "Voltius'tan yapılan değişiklikleri engeller. Bunu yalnızca salt okunur bir veritabanı hesabı garanti eder.",
+      "test": "Test et",
+      "testTitle": "Bu ayarlarla bir bağlantı aç, sonra kapat",
+      "testSucceeded": "{{name}} ile bağlantı kuruldu.",
+      "testFailed": "Bağlantı başarısız: {{error}}"
+    },
+    "card": {
+      "openTitle": "Veritabanını aç"
+    },
+    "session": {
+      "production": "Üretim veritabanı",
+      "shareUnavailable": "Paylaşım yalnızca terminal oturumlarında çalışır"
+    },
+    "workspace": {
+      "resizeExplorer": "Gezgini yeniden boyutlandır",
+      "resizeEditor": "Düzenleyiciyi yeniden boyutlandır",
+      "cancelledClosed": "İptal edildi. Bağlantı kapatıldı; devam etmek için yeniden bağlanın.",
+      "explorer": {
+        "label": "Şema",
+        "filter": "Tabloları filtrele…",
+        "tables": "Tablolar",
+        "views": "Görünümler",
+        "nullable": "null",
+        "refresh": "Şemayı yenile"
+      },
+      "toolbar": {
+        "run": "Çalıştır",
+        "runTip": "İmleçteki ifadeyi çalıştır ({{keys}})",
+        "runAll": "Tümünü çalıştır",
+        "runAllTip": "Tüm ifadeleri çalıştır ({{keys}})",
+        "rowLimit": "Satır sınırı",
+        "limit": "Sınır {{n}}"
+      },
+      "hint": {
+        "run": "çalıştır",
+        "runAll": "tümünü çalıştır"
+      },
+      "results": {
+        "label": "Sonuçlar",
+        "empty": "Sonuçlarını burada görmek için bir sorgu çalıştırın.",
+        "search": "Sonuçlarda ara…",
+        "copied": "Kopyalandı",
+        "copyTip": "Görünen satırları sekmeyle ayrılmış metin olarak kopyala",
+        "null": "NULL",
+        "rows_one": "{{n}} satır",
+        "rows_other": "{{n}} satır",
+        "filteredRows_one": "{{shown}} / {{n}} satır",
+        "filteredRows_other": "{{shown}} / {{n}} satır",
+        "affected_one": "{{n}} satır etkilendi",
+        "affected_other": "{{n}} satır etkilendi",
+        "executed": "İfade çalıştırıldı",
+        "elapsed": "{{ms}} ms",
+        "running": "Çalışıyor… {{seconds}} sn",
+        "truncated": "İlk {{n}} satır gösteriliyor. Daha fazlası için sınırı artırın.",
+        "bytes_one": "{{count}} bayt",
+        "bytes_other": "{{count}} bayt"
+      },
+      "status": {
+        "connecting": "Bağlanıyor…",
+        "connected": "Bağlandı",
+        "running": "Çalışıyor",
+        "error": "Bağlantı hatası",
+        "disconnected": "Bağlantı kesildi",
+        "via": "{{name}} üzerinden",
+        "tls": {
+          "verify": "TLS doğrulandı",
+          "no_verify": "TLS doğrulanmadı",
+          "disable": "TLS yok"
+        }
+      }
+    },
+    "mobile": {
+      "viewLabel": "Veritabanı görünümü",
+      "query": "Sorgu",
+      "cards": "Kartlar",
+      "table": "Tablo",
+      "noTables": "Bu şemada tablo veya görünüm yok.",
+      "columns_one": "{{n}} sütun",
+      "columns_other": "{{n}} sütun",
+      "tableCount_one": "{{n}} tablo",
+      "tableCount_other": "{{n}} tablo",
+      "viewCount_one": "{{n}} görünüm",
+      "viewCount_other": "{{n}} görünüm"
+    }
+  }
+}

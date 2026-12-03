@@ -1,0 +1,290 @@
+use std::time::{Duration, Instant};
+use tokio::net::TcpStream;
+use voltius_db::{
+    connect, Collected, ConnectOptions, DbErrorKind, Engine, ExecOptions, Session, TableKind,
+    TlsMode, TlsOptions, Transport, Value,
+};
+
+struct Case {
+    engine: Engine,
+    env: &'static str,
+    values: &'static str,
+    kinds: &'static [&'static str],
+    ten_rows: &'static str,
+    sleep: &'static str,
+    bypasses: &'static [&'static str],
+}
+
+const TEN_ROWS: &str =
+    "WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 10) SELECT n FROM s";
+const MYSQL_VALUES: &str = "SELECT NULL, 42, 1.5e0, 'txt', X'0102', 12.34, NOW(), \
+    JSON_OBJECT('a', 1), 9007199254740993";
+const MYSQL_KINDS: &[&str] = &[
+    "null", "int", "float", "text", "bytes", "text", "text", "text", "text",
+];
+
+const POSTGRES: Case = Case {
+    engine: Engine::Postgres,
+    env: "VOLTIUS_DB_TEST_PG",
+    values: "SELECT NULL::int, true, 42::int8, 1.5::float8, 'txt'::text, '\\x0102'::bytea, \
+        12.34::numeric, now(), gen_random_uuid(), '{\"a\":1}'::jsonb, ARRAY[1, 2], \
+        9007199254740993::int8",
+    kinds: &[
+        "null", "bool", "int", "float", "text", "bytes", "text", "text", "text", "text", "text",
+        "text",
+    ],
+    ten_rows: TEN_ROWS,
+    sleep: "SELECT pg_sleep(60)",
+    bypasses: &[
+        "SELECT set_config('default_transaction_read_only', 'off', false)",
+        "SELECT set_config('standard_conforming_strings', 'off', false)",
+        "WITH x AS (SELECT '\\''), d AS (DELETE FROM voltius_live_t RETURNING 1) \
+            SELECT 1 FROM d -- '",
+    ],
+};
+
+const MYSQL: Case = Case {
+    engine: Engine::Mysql,
+    env: "VOLTIUS_DB_TEST_MYSQL",
+    values: MYSQL_VALUES,
+    kinds: MYSQL_KINDS,
+    ten_rows: TEN_ROWS,
+    sleep: "SELECT SLEEP(60)",
+    bypasses: &["SELECT 1 /*! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */"],
+};
+
+const MARIADB: Case = Case {
+    engine: Engine::Mariadb,
+    env: "VOLTIUS_DB_TEST_MARIADB",
+    bypasses: &[
+        "SELECT 1 /*M! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */",
+    ],
+    ..MYSQL
+};
+
+const MSSQL: Case = Case {
+    engine: Engine::Mssql,
+    env: "VOLTIUS_DB_TEST_MSSQL",
+    values: "SELECT CAST(NULL AS INT), CAST(1 AS BIT), CAST(42 AS BIGINT), CAST(1.5 AS FLOAT), \
+        N'txt', 0x0102, CAST(12.34 AS DECIMAL(10, 2)), SYSDATETIME(), NEWID(), \
+        CAST(9007199254740993 AS BIGINT)",
+    kinds: &[
+        "null", "bool", "int", "float", "text", "bytes", "text", "text", "text", "text",
+    ],
+    ten_rows: "WITH s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 10) SELECT n FROM s",
+    sleep: "WAITFOR DELAY '00:01:00'",
+    bypasses: &[
+        "SELECT 1 DROP TABLE voltius_live_t",
+        "SELECT 1 TRUNCATE TABLE voltius_live_t",
+        "SELECT 1 EXEC('DEL'+'ETE FROM voltius_live_t')",
+    ],
+};
+
+const SQLITE: Case = Case {
+    engine: Engine::Sqlite,
+    env: "",
+    values: "SELECT NULL, 42, 1.5, 'txt', X'0102', 9007199254740993",
+    kinds: &["null", "int", "float", "text", "bytes", "text"],
+    ten_rows: TEN_ROWS,
+    sleep: "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 10000000000) \
+        SELECT count(*) FROM c",
+    bypasses: &[],
+};
+
+const EXEC: ExecOptions = ExecOptions {
+    row_limit: 1000,
+    batch_rows: 100,
+};
+
+fn base_options(engine: Engine) -> ConnectOptions {
+    ConnectOptions {
+        engine,
+        host: String::new(),
+        port: 0,
+        database: None,
+        username: String::new(),
+        password: None,
+        tls: TlsOptions::default(),
+        read_only: false,
+        sqlite_path: None,
+        connect_timeout: Duration::from_secs(20),
+    }
+}
+
+fn from_url(engine: Engine, raw: &str) -> ConnectOptions {
+    let url = url::Url::parse(raw).expect("test database URL");
+    let tls = url.query_pairs().find(|(k, _)| k == "tls");
+    let mode = tls.map(|(_, v)| v.into_owned());
+    let mut opts = base_options(engine);
+    opts.host = url.host_str().unwrap_or("127.0.0.1").to_owned();
+    opts.port = url.port().unwrap_or(0);
+    let database = url.path().trim_start_matches('/');
+    opts.database = (!database.is_empty()).then(|| database.to_owned());
+    opts.username = url.username().to_owned();
+    opts.password = url.password().map(str::to_owned);
+    opts.tls.mode = match mode.as_deref() {
+        Some("disable") => TlsMode::Disable,
+        Some("no_verify") => TlsMode::NoVerify,
+        _ => TlsMode::Verify,
+    };
+    opts
+}
+
+async fn open(opts: &ConnectOptions, stream: bool) -> Box<dyn Session> {
+    let transport = if stream {
+        let addr = (opts.host.as_str(), opts.port);
+        let tcp = TcpStream::connect(addr).await.unwrap();
+        Transport::Stream(Box::new(tcp))
+    } else {
+        Transport::Tcp
+    };
+    connect(opts.clone(), transport).await.expect("connect")
+}
+
+async fn collect(session: &mut dyn Session, sql: &str, exec: ExecOptions) -> Collected {
+    let mut sink = Collected::default();
+    session.execute(sql, &exec, &mut sink).await.expect(sql);
+    sink
+}
+
+fn kind(value: &Value) -> String {
+    let json = serde_json::to_value(value).unwrap();
+    json["t"].as_str().unwrap().to_owned()
+}
+
+async fn check_values(case: &Case, session: &mut dyn Session) {
+    let got = collect(session, case.values, EXEC).await;
+    let row = &got.results[0].1[0];
+    let kinds: Vec<String> = row.iter().map(kind).collect();
+    assert_eq!(kinds, case.kinds, "{row:?}");
+}
+
+async fn check_truncation(case: &Case, session: &mut dyn Session) {
+    let exec = ExecOptions {
+        row_limit: 3,
+        batch_rows: 2,
+    };
+    let mut sink = Collected::default();
+    let run = session.execute(case.ten_rows, &exec, &mut sink);
+    let summary = run.await.unwrap();
+    assert!(summary.truncated);
+    assert_eq!(sink.results[0].1.len(), 3);
+}
+
+async fn check_schema(session: &mut dyn Session) {
+    collect(session, "DROP TABLE IF EXISTS voltius_live_t", EXEC).await;
+    let create = "CREATE TABLE voltius_live_t (id INT PRIMARY KEY, name VARCHAR(20))";
+    collect(session, create, EXEC).await;
+    let tree = session.schema().await.unwrap();
+    let mut tables = tree.schemas.iter().flat_map(|s| &s.tables);
+    let table = tables.find(|t| t.name == "voltius_live_t").expect("table");
+    assert_eq!(table.kind, TableKind::Table);
+    let id = table.columns.iter().find(|c| c.name == "id").unwrap();
+    assert!(id.primary_key);
+}
+
+async fn check_cancel(case: &Case, session: &mut dyn Session, stream: bool) {
+    let canceller = session.canceller();
+    let started = Instant::now();
+    let mut sink = Collected::default();
+    let cancel_soon = async {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        canceller.cancel().await;
+    };
+    let query = session.execute(case.sleep, &EXEC, &mut sink);
+    let guarded = tokio::time::timeout(Duration::from_secs(30), query);
+    let (result, ()) = tokio::join!(guarded, cancel_soon);
+    let result = result.expect("cancel did not stop the query");
+    let closes = stream || case.engine == Engine::Mssql;
+    let expected = if closes {
+        DbErrorKind::Closed
+    } else {
+        DbErrorKind::Cancelled
+    };
+    assert_eq!(result.unwrap_err().kind, expected);
+    assert!(started.elapsed() < Duration::from_secs(20));
+    let after = session
+        .execute("SELECT 1", &EXEC, &mut Collected::default())
+        .await;
+    assert_eq!(after.is_ok(), !closes);
+}
+
+async fn check_bypasses(case: &Case, writer: &mut dyn Session, guarded: &mut dyn Session) {
+    collect(
+        writer,
+        "INSERT INTO voltius_live_t (id, name) VALUES (1, 'x')",
+        EXEC,
+    )
+    .await;
+    for sql in case.bypasses {
+        let mut sink = Collected::default();
+        let outcome = guarded.execute(sql, &EXEC, &mut sink).await;
+        assert!(outcome.is_err(), "read-only connection ran {sql}");
+    }
+    let left = collect(writer, "SELECT id FROM voltius_live_t", EXEC).await;
+    assert_eq!(left.results[0].1.len(), 1, "a bypass changed the table");
+}
+
+async fn suite(case: &Case) {
+    let dir = tempfile::tempdir().unwrap();
+    let network = case.engine != Engine::Sqlite;
+    let opts = if network {
+        let Ok(raw) = std::env::var(case.env) else {
+            eprintln!("{} not set, skipping", case.env);
+            return;
+        };
+        from_url(case.engine, &raw)
+    } else {
+        let mut opts = base_options(Engine::Sqlite);
+        opts.sqlite_path = Some(dir.path().join("live.db"));
+        opts
+    };
+    for stream in [false, true].into_iter().filter(|&s| network || !s) {
+        let mut session = open(&opts, stream).await;
+        assert_eq!(session.engine(), case.engine);
+        check_values(case, session.as_mut()).await;
+        check_truncation(case, session.as_mut()).await;
+        check_cancel(case, session.as_mut(), stream).await;
+        session.close().await;
+    }
+
+    let mut session = open(&opts, false).await;
+    check_schema(session.as_mut()).await;
+    let mut read_only = opts.clone();
+    read_only.read_only = true;
+    let mut guarded = open(&read_only, false).await;
+    let insert = "INSERT INTO voltius_live_t (id, name) VALUES (1, 'x')";
+    let mut sink = Collected::default();
+    let refused = guarded.execute(insert, &EXEC, &mut sink).await.unwrap_err();
+    assert_eq!(refused.kind, DbErrorKind::ReadOnly);
+    collect(guarded.as_mut(), "SELECT id FROM voltius_live_t", EXEC).await;
+    check_bypasses(case, session.as_mut(), guarded.as_mut()).await;
+    guarded.close().await;
+    collect(session.as_mut(), "DROP TABLE voltius_live_t", EXEC).await;
+    session.close().await;
+}
+
+#[tokio::test]
+async fn postgres() {
+    suite(&POSTGRES).await;
+}
+
+#[tokio::test]
+async fn mysql() {
+    suite(&MYSQL).await;
+}
+
+#[tokio::test]
+async fn mariadb() {
+    suite(&MARIADB).await;
+}
+
+#[tokio::test]
+async fn mssql() {
+    suite(&MSSQL).await;
+}
+
+#[tokio::test]
+async fn sqlite() {
+    suite(&SQLITE).await;
+}

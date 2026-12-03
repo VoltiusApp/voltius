@@ -79,6 +79,10 @@
     "device-access-expired": "Přístup k tomuto zařízení skončil. Otevřete ho znovu a požádejte o povolení.",
     "device-read-only": "Toto zařízení sdílí tyto složky pouze pro čtení.",
     "device-forgotten": "Toto zařízení jste zapomněli, a proto byly jeho soubory zavřeny.",
+    "db-read-only": "Toto připojení je jen pro čtení, příkaz proto nebyl odeslán: změnil by data.",
+    "db-tls-failed": "Zabezpečené (TLS) připojení k databázi selhalo. Zkontrolujte certifikát serveru nebo režim TLS připojení.",
+    "db-cancelled": "Dotaz byl zrušen.",
+    "db-closed": "Připojení k databázi bylo ukončeno. Pro pokračování se znovu připojte.",
     "pair": {
       "ended": {
         "accountDevice": "Druhé zařízení je přihlášené k účtu Voltius. Přihlaste se tady raději stejným účtem.",

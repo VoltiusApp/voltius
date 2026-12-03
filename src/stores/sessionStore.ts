@@ -38,13 +38,14 @@ import { cancelBackoff, isSessionEnded, type ReconnectAttemptResult, type Reconn
 import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostCommand";
 import { runHostCommand } from "@/services/hostCommandRun";
 import { notifyError } from "@/utils/notifyError";
-import { isFileOnlyProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
+import { isDatabaseProtocol, isFileOnlyProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { onConnectionsRevoked } from "@/services/connectionRevocations";
 import { appToast } from "@/services/appToast";
 import { revealSession } from "@/services/tabActivation";
 import { isMobileShell } from "@/utils/platform";
 import { closeWebPane } from "@/services/webHost";
+import { useMobileNavStore } from "./mobileNavStore";
 import { connectionTarget, refuseOrThrow, refuseWhilePreviewing } from "@/services/previewGuard";
 
 /** `background: true` opens the session without taking the user's active tab. */
@@ -683,13 +684,51 @@ function openWebSession(set: SessionSetter, connection: Connection): string | nu
   return id;
 }
 
-/** FTP/WebDAV hosts open the file browser, web hosts a page tab. Null when the host has a terminal. */
+// Reconnect keeps the workspace state; a removed session drops it with the backend session.
+const closeDatabase = (sessionId: string) => import("@/services/database").then(({ dbClose }) => dbClose(sessionId)).catch(() => {});
+const releaseDatabase = (sessionId: string) => import("@/stores/databaseStore").then(({ useDatabaseStore }) => useDatabaseStore.getState().close(sessionId)).catch(() => {});
+
+async function dialDatabase(set: SessionSetter, sessionId: string, connection: Connection): Promise<void> {
+  markSessionConnecting(set, sessionId);
+  try {
+    const { openDatabase } = await import("@/services/database");
+    await openDatabase(connection, { sessionId, interactive: true });
+  } catch (err) {
+    markSessionError(set, sessionId, err);
+    return;
+  }
+  // Closed while it opened: the close found nothing to release.
+  if (!useSessionStore.getState().sessions.some((s) => s.id === sessionId)) {
+    void releaseDatabase(sessionId);
+    return;
+  }
+  patchSession(set, sessionId, { status: "connected", everConnected: true });
+  useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
+}
+
+function openDatabaseSession(set: SessionSetter, connection: Connection): string {
+  const id = crypto.randomUUID();
+  const mobile = isMobileShell();
+  addSession(set, {
+    id,
+    connectionId: connection.id,
+    connectionName: connectionDisplayName(connection),
+    status: "connecting",
+    type: "database",
+  }, { background: mobile });
+  if (mobile) useMobileNavStore.getState().push({ kind: "database", sessionId: id, connectionId: connection.id });
+  void dialDatabase(set, id, connection);
+  return id;
+}
+
+/** FTP/WebDAV hosts open the file browser, web hosts a page tab, database hosts a workspace. Null when the host has a terminal. */
 function openWithoutTerminal(set: SessionSetter, connection: Connection, sessionId: string): string | null {
   if (isFileOnlyProtocol(connection)) {
     useUIStore.getState().openSftpWith(connection.id);
     return sessionId;
   }
   if (isWebProtocol(connection)) return openWebSession(set, connection) ?? sessionId;
+  if (isDatabaseProtocol(connection)) return openDatabaseSession(set, connection);
   return null;
 }
 
@@ -817,6 +856,10 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       openWebSession(set as SessionSetter, connection);
       return;
     }
+    if (isDatabaseProtocol(connection)) {
+      openDatabaseSession(set as SessionSetter, connection);
+      return;
+    }
     await startSession(set as SessionSetter, connection, sessionId);
   },
 
@@ -929,7 +972,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
           await serialDisconnect(sessionId).catch(() => {});
         }
       })();
-    } else if (session?.type !== "web") {
+    } else if (session?.type !== "web" && session?.type !== "database") {
       const connection = session?.connectionId ? findConnection(session.connectionId) : undefined;
       const persist = !!session?.persist;
       const wasAttached = session?.status === "connected";
@@ -1047,7 +1090,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   reconnect: async (sessionId, options) => {
     const session = get().sessions.find((s) => s.id === sessionId);
-    if (!session || (session.type !== "ssh" && session.type !== "serial")) return;
+    if (!session || (session.type !== "ssh" && session.type !== "serial" && session.type !== "database")) return;
 
     if (session.type === "serial" && session.serialConfig) {
       markSessionConnecting(set, sessionId);
@@ -1066,6 +1109,12 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     const connection = findConnection(session.connectionId);
     if (!connection) {
       markSessionError(set, sessionId, i18n.t("common.error.connectionConfigNotFound"));
+      return;
+    }
+
+    if (session.type === "database") {
+      await closeDatabase(sessionId);
+      await dialDatabase(set, sessionId, connection);
       return;
     }
 
@@ -1305,6 +1354,16 @@ onConnectionsRevoked((revoked) => {
 useSessionStore.subscribe((state, prev) => {
   if (state.sessions === prev.sessions) return;
   for (const s of prev.sessions) {
-    if (s.type === "web" && !state.sessions.some((x) => x.id === s.id)) void closeWebPane(s.id).catch(() => {});
+    if (state.sessions.some((x) => x.id === s.id)) continue;
+    if (s.type === "web") void closeWebPane(s.id).catch(() => {});
+    if (s.type === "database") void releaseDatabase(s.id);
+  }
+});
+
+useMobileNavStore.subscribe((state, prev) => {
+  if (state.stack === prev.stack) return;
+  for (const screen of prev.stack) {
+    if (screen.kind !== "database" || state.stack.some((x) => x.kind === "database" && x.sessionId === screen.sessionId)) continue;
+    void useSessionStore.getState().disconnect(screen.sessionId);
   }
 });

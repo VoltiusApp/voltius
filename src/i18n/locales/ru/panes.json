@@ -5,7 +5,8 @@
       "serial": "SERIAL",
       "multiplayer": "MPX",
       "local": "LOCAL",
-      "web": "WEB"
+      "web": "WEB",
+      "database": "DB"
     },
     "header": {
       "copied": "Скопировано!",

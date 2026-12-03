@@ -7,14 +7,19 @@ import type { StepConfig } from "./types";
 export const WAKE_STEP = "waking";
 
 const wakeStep = (): StepConfig => ({ id: WAKE_STEP, label: i18n.t("terminal.overlay.steps.waking"), lazy: true });
+const knockSteps = (knocks: boolean): StepConfig[] =>
+  knocks ? [{ id: "knocking", label: i18n.t("terminal.overlay.steps.portKnock") }] : [];
+const tcpStep = (): StepConfig => ({ id: "tcp_connected", label: i18n.t("terminal.overlay.steps.tcpConnection") });
+const handshakeStep = (): StepConfig => ({ id: "handshake", label: i18n.t("terminal.overlay.steps.sshHandshake") });
+const authStep = (): StepConfig => ({ id: "authenticating", label: i18n.t("terminal.overlay.steps.authenticating") });
 
 export function getSshSteps(knocks = false): StepConfig[] {
   return [
     wakeStep(),
-    ...(knocks ? [{ id: "knocking", label: i18n.t("terminal.overlay.steps.portKnock") }] : []),
-    { id: "tcp_connected", label: i18n.t("terminal.overlay.steps.tcpConnection") },
-    { id: "handshake", label: i18n.t("terminal.overlay.steps.sshHandshake") },
-    { id: "authenticating", label: i18n.t("terminal.overlay.steps.authenticating") },
+    ...knockSteps(knocks),
+    tcpStep(),
+    handshakeStep(),
+    authStep(),
     { id: "opening_shell", label: i18n.t("terminal.overlay.steps.openingShell") },
   ];
 }
@@ -22,11 +27,16 @@ export function getSshSteps(knocks = false): StepConfig[] {
 export function getSftpSteps(): StepConfig[] {
   return [
     wakeStep(),
-    { id: "tcp_connected", label: i18n.t("terminal.overlay.steps.tcpConnection") },
-    { id: "handshake", label: i18n.t("terminal.overlay.steps.sshHandshake") },
-    { id: "authenticating", label: i18n.t("terminal.overlay.steps.authenticating") },
+    tcpStep(),
+    handshakeStep(),
+    authStep(),
     { id: "sftp_subsystem", label: i18n.t("terminal.overlay.steps.sftpSubsystem") },
   ];
+}
+
+/** The database's own sign-in is "authenticating"; jump hosts report under "tcp_connected". */
+export function getDatabaseSteps(knocks = false): StepConfig[] {
+  return [wakeStep(), ...knockSteps(knocks), tcpStep(), authStep()];
 }
 
 export function getDeviceSteps(name: string): StepConfig[] {

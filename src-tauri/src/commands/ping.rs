@@ -1,6 +1,6 @@
 use crate::known_hosts::KnownHostsStore;
 use crate::proxy::ProxySpec;
-use crate::ssh::client::{chain_jumps, HopRoute, JumpHostConnect};
+use crate::ssh::client::{connect_jumps, HopRoute, JumpHostConnect};
 use crate::ssh::session::SessionManager;
 use russh::client;
 use std::sync::Arc;
@@ -101,25 +101,12 @@ async fn ping_via_chain(
             .is_ok();
     }
 
-    let first = &jump_hosts[0];
-    let Ok((mut current, _, link)) = first
-        .connect_first(&config, &HopRoute { proxy, knock: None }, &known_hosts, 1)
-        .await
-    else {
-        return false;
-    };
-    if first
-        .authenticate(&mut current, link, None, None)
-        .await
-        .is_err()
-    {
-        return false;
-    }
-    let Ok((current, _passed)) = chain_jumps(
-        current,
-        &jump_hosts[1..],
+    let Ok((current, _passed)) = connect_jumps(
+        &jump_hosts,
         &config,
+        &HopRoute { proxy, knock: None },
         &known_hosts,
+        1,
         None,
         None,
         |_| {},

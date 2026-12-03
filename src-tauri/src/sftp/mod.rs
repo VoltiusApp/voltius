@@ -11,7 +11,7 @@ use crate::known_hosts::{ConflictPrompt, KnownHostsStore};
 use crate::proxy::ProxySpec;
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts};
 use crate::ssh::client::{
-    authenticate_handle, chain_jumps, client_config, connect_first_hop_plain, hop_detail,
+    authenticate_handle, client_config, connect_first_hop_plain, connect_jumps, hop_detail,
     tunnel_hop, HopRoute, JumpHostConnect, SshClient,
 };
 use crate::ssh::exec::open_exec;
@@ -334,11 +334,7 @@ impl SftpManager {
                 app.clone(),
                 "sftp-auth-prompt",
                 connect_id.to_string(),
-                Hop {
-                    host: host.to_string(),
-                    port,
-                    jump_index: None,
-                },
+                Hop::target(host, port),
                 pending,
             )
         });
@@ -363,25 +359,12 @@ impl SftpManager {
             );
             (h, link)
         } else {
-            let first = &jump_hosts[0];
-            let (mut current_handle, via, link) = first
-                .connect_first(&config, &route, &known_hosts, 1)
-                .await?;
-            emit_step(
-                app,
-                connect_id,
-                SftpStep::TcpConnected,
-                hop_detail(&first.host, first.port, " (jump 1)", via.as_deref()),
-            );
-            let first_ask = asker.as_ref().map(|a| a.for_hop(first.hop(0)));
-            first
-                .authenticate(&mut current_handle, link, None, first_ask.as_ref())
-                .await?;
-            let (current_handle, passed) = chain_jumps(
-                current_handle,
-                &jump_hosts[1..],
+            let (current_handle, passed) = connect_jumps(
+                &jump_hosts,
                 &config,
+                &route,
                 &known_hosts,
+                1,
                 None,
                 asker.as_ref(),
                 |detail| emit_step(app, connect_id, SftpStep::TcpConnected, detail),

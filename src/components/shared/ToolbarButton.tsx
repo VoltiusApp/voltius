@@ -2,17 +2,19 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { GREYED_CLASS } from "@/components/shared/greyed";
 
-export type ToolbarVariant = "neutral" | "accent";
+export type ToolbarVariant = "neutral" | "accent" | "warning";
 type Round = "all" | "left" | "right";
 
 const FILL: Record<ToolbarVariant, string> = {
   neutral: "bg-(--t-bg-input) enabled:hover:bg-(--t-bg-input-hover) text-(--t-text-primary) border border-transparent",
-  accent: "bg-(--t-accent) enabled:hover:bg-(--t-accent-hover) text-(--t-on-accent) border border-(--t-accent-hover)",
+  accent: "bg-(--t-accent) enabled:hover:bg-(--t-accent-hover) text-(--t-on-accent) border border-(--t-accent-hover) disabled:bg-(--t-bg-input) disabled:text-(--t-text-primary) disabled:border-transparent",
+  warning: "btn-warning border border-transparent",
 };
 
 const PRESSED: Record<ToolbarVariant, string> = {
   neutral: "bg-[color-mix(in_srgb,var(--t-accent)_15%,var(--t-bg-input))] text-(--t-accent) border border-(--t-accent)",
   accent: "bg-(--t-accent-hover) text-(--t-on-accent) border border-(--t-accent-hover)",
+  warning: "btn-warning border border-transparent",
 };
 
 const ROUND: Record<Round, string> = {

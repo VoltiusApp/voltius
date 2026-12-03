@@ -4,7 +4,7 @@ import { keyCertificate } from "@/services/keyCertificate";
 import { keyMaterial } from "@/services/credentialLogic";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, ConnectionType, PortKnockSettings, NetbirdSettings, WakeOnLanSettings } from "@/types";
+import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, PortKnockSettings, NetbirdSettings, WakeOnLanSettings, DatabaseEngine, DatabaseSettings } from "@/types";
 import { normalizeWakeOnLan } from "@/services/wakeOnLan";
 import WakeOnLanPanel from "./WakeOnLanPanel";
 import { parseWebdavUrl, webDefaultPort } from "@/utils/connectionType";
@@ -38,7 +38,7 @@ import IdentitySelector from "./IdentitySelector";
 import KeySelector from "./KeySelector";
 import { PanelActionsMenu } from "@/components/shared/PanelActionsMenu";
 import { PinButton } from "@/components/shared/PinButton";
-import { findAnyConnection, iconIsOverride, useConnectionStore } from "@/stores/connectionStore";
+import { connectionFromForm, findAnyConnection, iconIsOverride, useConnectionStore } from "@/stores/connectionStore";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatKnockSequence, parseKnockSequence, type KnockOverride } from "@/services/portKnock";
 import { emptyHostSecrets } from "@/services/hostForm";
@@ -59,6 +59,10 @@ import ProxyFields from "./ProxyFields";
 import { useIsMobile } from "@/utils/platform";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, normalizeDistro } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
+import { useDatabaseTest } from "@/hooks/useDatabaseTest";
+import { type Protocol, DEFAULT_PORT, NEW_DATABASE, databaseSettingsForSave, defaultPortOf, followDefaultPort, initialProtocol } from "./hostFormDefaults";
+import { DatabaseCaPanel, DatabaseEngineField, DatabaseNameField, DatabaseSafetySection, DatabaseTlsSection, SqlitePathField } from "./DatabaseFields";
 import { DistroIconPicker } from "./DistroIconPicker";
 import { IconTileButton } from "@/components/shared/IconTileButton";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
@@ -78,7 +82,7 @@ import {
 } from "@/components/shared/Panel";
 import { YouConnectAsRow } from "./YouConnectAsRow";
 import MuxStatus from "./MuxStatus";
-import { FieldError, useReportBlocked, useRequiredField, type MobileEditFormProps } from "@/components/shared/fieldValidation";
+import { FieldError, useReportBlocked, useReportValue, useRequiredField, type MobileEditFormProps } from "@/components/shared/fieldValidation";
 import { SecretInput, TagsAndFolderFields, vaultPickHandler } from "@/components/shared/vaultObjectForm";
 import { normalizeNotes } from "@/components/notes/notesText";
 import {
@@ -102,12 +106,10 @@ type Props = ConnectionFormProps & MobileEditFormProps & {
   hideChrome?: boolean;
 };
 
-type Protocol = "ssh" | "ftp" | "webdav" | "web";
-const DEFAULT_PORT: Record<Exclude<Protocol, "webdav">, number> = { ssh: 22, ftp: 21, web: 443 };
-const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "" };
-const initialProtocol = (type?: ConnectionType): Protocol => (type === "ftp" || type === "webdav" || type === "web" ? type : "ssh");
+const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "" };
 
 const USER_HOST_RE = /^([^\s@]+)@([^\s@:]+)(?::(\d{1,5}))?$/;
+const FOOTER_BUTTON = "h-9 rounded-lg text-sm font-medium flex items-center justify-center gap-2";
 
 function splitUserHost(value: string): { user: string; host: string; port?: number } | null {
   const m = USER_HOST_RE.exec(value.trim());
@@ -116,7 +118,7 @@ function splitUserHost(value: string): { user: string; host: string; port?: numb
   return { user: m[1], host: m[2], port: port && port <= 65535 ? port : undefined };
 }
 
-const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccessProps>(function ConnectionFormEditor({ initial, placement, onSubmit, onClose, onDuplicate, onConnect, onDelete, vaults, hideChrome, revealErrors, onBlockedChange, onMoveToVault, onCopyToVault, readOnly }, ref) {
+const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccessProps>(function ConnectionFormEditor({ initial, placement, onSubmit, onClose, onDuplicate, onConnect, onDelete, vaults, hideChrome, revealErrors, onBlockedChange, onMoveToVault, onCopyToVault, onIconChange, readOnly }, ref) {
   const { t } = useTranslation();
   const owned = useManagedOwned(initial?.id);
   const locks = (f: OwnedField) => owned.includes(f);
@@ -128,10 +130,15 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [ftpSecure, setFtpSecure] = useState(initial?.ftp_secure ?? false);
   const [webdavUrl, setWebdavUrl] = useState(initial?.webdav_url ?? "");
   const [webSecure, setWebSecure] = useState(initial?.web_secure ?? true);
+  const [db, setDb] = useState<DatabaseSettings>(initial?.database ?? NEW_DATABASE);
+  const [showCa, setShowCa] = useState(false);
   const isFtp = protocol === "ftp";
   const isWebdav = protocol === "webdav";
   const isWeb = protocol === "web";
+  const isDb = protocol === "database";
+  const isSqlite = isDb && db.engine === "sqlite";
   const fileOnly = protocol !== "ssh";
+  const usesIdentity = !fileOnly || isDb;
   const webdavTarget = isWebdav ? parseWebdavUrl(webdavUrl) : null;
   const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
   const [password, setPassword] = useState("");
@@ -270,25 +277,45 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   };
 
   const buildSubmit = () => {
+    const common = {
+      name: name.trim() || undefined,
+      tags,
+      folder_id: folderId ?? undefined,
+      vault_id: resolveVaultIdForSave(vaultId),
+      icon,
+      notes: normalizeNotes(notes),
+    };
+    const identityUsername = identityId && selectedIdentity ? selectedIdentity.username : username;
+    if (isDb) {
+      return {
+        data: {
+          ...common,
+          host: isSqlite ? "" : host,
+          port: isSqlite ? 0 : (port || defaultPortOf("database", db.engine) || 0),
+          username: identityUsername,
+          auth_type: "password",
+          identity_id: identityId ?? undefined,
+          jump_hosts: !isSqlite && jumpHosts.length > 0 ? jumpHosts : undefined,
+          connection_type: protocol,
+          database: databaseSettingsForSave(db),
+        } as ConnectionFormData,
+        secrets: { ...emptyHostSecrets(), password: passwordDirty.current ? password : null },
+      };
+    }
     if (fileOnly) {
       return {
         data: {
-          name: name.trim() || undefined,
+          ...common,
           host: webdavTarget?.host ?? host,
           port: webdavTarget?.port ?? (port || (isWeb ? webDefaultPort(webSecure) : DEFAULT_PORT.ftp)),
           username,
           auth_type: "password",
-          tags,
-          folder_id: folderId ?? undefined,
-          vault_id: resolveVaultIdForSave(vaultId),
-          icon,
           connection_type: protocol,
           ...(isFtp
             ? { ftp_secure: ftpSecure }
             : isWeb
               ? { web_secure: webSecure }
               : { webdav_url: webdavTarget?.url, proxy: proxyOverride ?? undefined }),
-          notes: normalizeNotes(notes),
         } as ConnectionFormData,
         secrets: {
           ...emptyHostSecrets(),
@@ -297,24 +324,18 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         },
       };
     }
-    let submitUsername = username;
-    let submitAuthType: AuthType = (keyId || privateKey.trim()) ? "key" : "password";
-    if (identityId && selectedIdentity) {
-      submitUsername = selectedIdentity.username;
-      submitAuthType = selectedIdentity.key_id ? "key" : "password";
-    }
+    const submitAuthType: AuthType = identityId && selectedIdentity
+      ? (selectedIdentity.key_id ? "key" : "password")
+      : (keyId || privateKey.trim()) ? "key" : "password";
     return {
       data: {
-        name: name.trim() || undefined,
+        ...common,
         host,
         port: port || 22,
-        username: submitUsername,
+        username: identityUsername,
         auth_type: submitAuthType,
-        tags,
         identity_id: identityId ?? undefined,
         key_id: !identityId ? (keyId ?? undefined) : undefined,
-        folder_id: folderId ?? undefined,
-        vault_id: resolveVaultIdForSave(vaultId),
         jump_hosts: jumpHosts.length > 0 ? jumpHosts : undefined,
         env_vars: envVars.length > 0 ? envVars : undefined,
         agent_forwarding: agentForwarding,
@@ -326,7 +347,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         ask_vars_each_time: hostCommands.askVarsEachTime,
         terminal_encoding: hostCommands.terminalEncoding || undefined,
         distro: distro || undefined,
-        icon,
         ping_disabled: pingDisabled || undefined,
         share_connection: shareConnection || undefined,
         shell_integration: shellIntegration === "" ? undefined : shellIntegration === "on",
@@ -336,7 +356,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         port_knock: initial?.port_knock || portKnock.enabled || knockSteps.length ? portKnock : undefined,
         netbird: submittedSetting(netbird, initial?.netbird, completeNetbird),
         wake_on_lan: submittedSetting(wakeOnLan, initial?.wake_on_lan, normalizeWakeOnLan),
-        notes: normalizeNotes(notes),
       } as ConnectionFormData,
       secrets: {
         ...emptyHostSecrets(),
@@ -350,20 +369,25 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     };
   };
 
+  const readyToSave = isWebdav ? !!webdavTarget
+    : isSqlite ? !!db.sqlite_path?.trim()
+    : !!host.trim() && (port === "" || (port >= 1 && port <= 65535));
+
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(onSubmit(data, secrets)); },
-    canSave: () => (isWebdav ? !!webdavTarget : !!host.trim() && (port === "" || (port >= 1 && port <= 65535))),
+    canSave: () => readyToSave,
     readOnly,
     flushOnUnmount: hideChrome,
   });
   const markDirty = useCallback(() => { userEditedRef.current = true; _markDirty(); }, [_markDirty]);
   useReportBlocked(blocked, onBlockedChange);
-  const hostField = useRequiredField(host, { enabled: !!hideChrome && !isWebdav, reveal: revealErrors });
+  const hostField = useRequiredField(host, { enabled: !!hideChrome && !isWebdav && !isSqlite, reveal: revealErrors });
+  const sqliteField = useRequiredField(db.sqlite_path ?? "", { enabled: !!hideChrome && isSqlite, reveal: revealErrors });
   const webdavField = useRequiredField(webdavUrl, { enabled: !!hideChrome && isWebdav, reveal: revealErrors });
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -375,6 +399,23 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   useImperativeHandle(ref, () => ({ flush, isDirty: () => userEditedRef.current }), [flush]);
 
   const handleClose = () => flushAndClose(onClose);
+
+  const patchDb = (patch: Partial<DatabaseSettings>) => {
+    markDirty();
+    setDb((d) => ({ ...d, ...patch }));
+  };
+
+  const changeEngine = (engine: DatabaseEngine) => {
+    patchDb({ engine });
+    setPort((p) => followDefaultPort(p, defaultPortOf("database", engine)));
+  };
+
+  const { testing, test } = useDatabaseTest();
+  const testConnection = () => {
+    const { data, secrets } = buildSubmit();
+    const conn = connectionFromForm(data, { id: initial?.id ?? crypto.randomUUID(), now: new Date().toISOString(), prev: initial });
+    void test(conn, identityId ? undefined : (secrets.password ?? undefined));
+  };
 
   const applyHostInput = (value: string) => {
     const target = protocol === "ssh" ? splitUserHost(value) : null;
@@ -407,7 +448,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     setShowPassword((v) => !v);
   }, [showPassword, initial, password, vaultId]);
 
-  const visibleIcon = icon || distro;
+  const visibleIcon = connectionIconKey({ icon, distro, connection_type: protocol, database: db });
+  useReportValue(visibleIcon, onIconChange);
 
   const keepaliveOptions = [
     { value: "", label: t("connections.form.inheritKeepalive", { label: keepalive.label(globalKeepalive) }) },
@@ -539,6 +581,18 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     onDelete: onDelete ? () => onDelete() : undefined,
   }) : [];
 
+  const chainingRow = (
+    <DrillInRow
+      icon="lucide:waypoints"
+      label={t("connections.common.hostsChaining")}
+      count={jumpHosts.length}
+      value={isDb ? (bastionName ?? undefined) : undefined}
+      onClick={() => setShowChaining(true)}
+      locked={locks("jump_hosts")}
+      disabledReason={hasProxyCommand && jumpHosts.length === 0 ? t("connections.form.proxy.jumpHostsNotWithCommand") : undefined}
+    />
+  );
+
   const proxyFields = (
   <ProxyFields
     modes={proxyModes}
@@ -593,6 +647,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   { value: "ftp", label: t("connections.form.protocolFtp") },
                   { value: "webdav", label: t("connections.form.protocolWebdav") },
                   { value: "web", label: t("connections.form.protocolWeb") },
+                  { value: "database", label: t("database.form.protocol") },
                 ]}
                 onChange={(v) => {
                   markDirty();
@@ -600,12 +655,16 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   setProtocol(next);
                   setUsername((u) => (u === DEFAULT_USERNAME[protocol] ? DEFAULT_USERNAME[next] : u));
                   if (next !== "webdav") {
-                    setPort((p) => (isWebdav || p === "" || Object.values(DEFAULT_PORT).includes(p) ? DEFAULT_PORT[next] : p));
+                    const nextPort = defaultPortOf(next, db.engine);
+                    setPort((p) => (isWebdav ? nextPort : followDefaultPort(p, nextPort)));
                   }
                 }}
               />
             </LockedField>
-            {isWebdav ? (
+            {isDb && <DatabaseEngineField engine={db.engine} onChange={changeEngine} />}
+            {isSqlite ? (
+              <SqlitePathField path={db.sqlite_path ?? ""} onChange={(path) => patchDb({ sqlite_path: path })} field={sqliteField} />
+            ) : isWebdav ? (
               <div>
                 <label className={formLabelClass} style={formLabelStyle}>{t("connections.form.webdavUrl")} <span className="text-(--t-accent)">*</span></label>
                 <input
@@ -647,7 +706,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     className={formInputClass}
                     style={{ ...formInputStyle, MozAppearance: "textfield" }}
                     value={port}
-                    placeholder="22"
+                    placeholder={String(defaultPortOf(isDb ? "database" : "ssh", db.engine))}
                     inputMode="numeric"
                     autoComplete="off"
                     onChange={(e) => {
@@ -672,20 +731,19 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               </SettingRow>
             )}
             {isWebdav && proxyFields}
+            {isDb && !isSqlite && (
+              <>
+                <DatabaseNameField value={db.database ?? ""} onChange={(v) => patchDb({ database: v })} />
+                {chainingRow}
+              </>
+            )}
             {!fileOnly && (<>
             <AdvancedDisclosure
               open={showAdvanced}
               onToggle={() => setShowAdvanced((v) => !v)}
               hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
             >
-                <DrillInRow
-                  icon="lucide:waypoints"
-                  label={t("connections.common.hostsChaining")}
-                  count={jumpHosts.length}
-                  onClick={() => setShowChaining(true)}
-                  locked={locks("jump_hosts")}
-                  disabledReason={hasProxyCommand && jumpHosts.length === 0 ? t("connections.form.proxy.jumpHostsNotWithCommand") : undefined}
-                />
+                {chainingRow}
                 <DrillInRow
                   icon="lucide:door-closed-locked"
                   label={t("connections.knock.title")}
@@ -747,9 +805,17 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             </>)}
           </FormSection>
 
-          {!isWeb && (
-          <FormSection label={fileOnly ? t("connections.form.sectionCredentials") : t("connections.form.sectionIdentity")}>
-            {!fileOnly && (
+          {isDb && !isSqlite && (
+            <DatabaseTlsSection
+              settings={db}
+              onChange={patchDb}
+              onOpenCa={() => setShowCa(true)}
+            />
+          )}
+
+          {!isWeb && !isSqlite && (
+          <FormSection label={usesIdentity ? t("connections.form.sectionIdentity") : t("connections.form.sectionCredentials")}>
+            {usesIdentity && (
             <LockedField
               label={<>{t("connections.form.keychainIdentity")}{isTeamHost && <span className="font-normal text-(--t-text-dim)"> · {t("connections.form.sharedWithTeam")}</span>}</>}
               locked={locks("identity_id")}
@@ -763,7 +829,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             </LockedField>
             )}
 
-            {(fileOnly || !identityId) && (
+            {(!usesIdentity || !identityId) && (
               <>
                 <LockedField label={t("connections.common.username")} locked={locks("username")}>
                   <input
@@ -860,9 +926,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               </div>
             )}
 
-            {initial && !fileOnly && <YouConnectAsRow connection={initial} credential={credential} />}
+            {initial && usesIdentity && <YouConnectAsRow connection={initial} credential={credential} />}
           </FormSection>
           )}
+
+          {isDb && <DatabaseSafetySection settings={db} onChange={patchDb} />}
 
           <FormSection label={t("connections.common.general")}>
             <div>
@@ -892,7 +960,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   distroError={distroError}
                   distroRefusedCommand={distroRefusedCommand}
                   onDetectDistro={() => void detectDistroFromForm()}
-                  canDetect={!!(host.trim() && username.trim())}
+                  canDetect={!isDb && !!(host.trim() && username.trim())}
                 />
               </div>
             </div>
@@ -912,15 +980,27 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         </div>
       </div>
       {!hideChrome && (
-        <div className="shrink-0 px-4 py-3 border-t border-(--t-border)">
+        <div className="shrink-0 px-4 py-3 border-t border-(--t-border) flex gap-2">
+          {isDb && (
+            <button
+              type="button"
+              disabled={testing || !readyToSave}
+              title={t("database.form.testTitle")}
+              onClick={testConnection}
+              className={`btn btn-secondary px-3 ${FOOTER_BUTTON}`}
+            >
+              <Icon icon={testing ? "lucide:loader-circle" : "lucide:plug-zap"} width={14} className={testing ? "animate-spin" : undefined} />
+              {t("database.form.test")}
+            </button>
+          )}
           <button
             type="button"
             disabled={!initial || !canConnect || !onConnect}
             title={initial ? undefined : t("connections.form.connectNeedsHost")}
             onClick={connectNow}
-            className="btn btn-primary w-full h-9 rounded-lg text-sm font-medium flex items-center justify-center gap-2"
+            className={`btn btn-primary flex-1 ${FOOTER_BUTTON}`}
           >
-            <Icon icon="lucide:terminal" width={14} />
+            <Icon icon={isDb ? "lucide:database" : "lucide:terminal"} width={14} />
             {t("common.action.connect")}
           </button>
         </div>
@@ -934,6 +1014,14 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           jumpHosts={jumpHosts}
           onChange={(updated) => { markDirty(); setJumpHosts(updated); }}
           onBack={() => setShowChaining(false)}
+        />
+      </SlideOver>
+
+      <SlideOver open={showCa}>
+        <DatabaseCaPanel
+          value={db.ca_pem}
+          onChange={(ca_pem) => patchDb({ ca_pem })}
+          onBack={() => setShowCa(false)}
         />
       </SlideOver>
 

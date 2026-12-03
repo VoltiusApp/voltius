@@ -544,6 +544,7 @@ pub(crate) mod handshake_tests {
     use super::*;
     use crate::error::Classify;
     use crate::known_hosts::KnownHostsStore;
+    pub(crate) use crate::port_forward::test_ssh::served_key;
     use crate::port_forward::test_ssh::{host_key, serve_one};
     use crate::ssh::client::{client_config, connect_first_hop_plain, hop_config, HopError};
     use russh::keys::ssh_key::certificate::Builder;
@@ -582,13 +583,6 @@ pub(crate) mod handshake_tests {
             &key,
         )
         .unwrap()]))
-    }
-
-    pub(crate) fn served_key() -> String {
-        host_key()
-            .public_key()
-            .fingerprint(HashAlg::Sha256)
-            .to_string()
     }
 
     /// Serves one connection presenting `certs` (none: only the plain key), and returns its port.

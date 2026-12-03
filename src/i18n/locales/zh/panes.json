@@ -5,7 +5,8 @@
       "serial": "串口",
       "multiplayer": "MPX",
       "local": "本地",
-      "web": "WEB"
+      "web": "WEB",
+      "database": "DB"
     },
     "header": {
       "copied": "已复制！",

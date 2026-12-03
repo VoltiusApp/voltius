@@ -22,6 +22,7 @@ import { Icon } from "@iconify/react";
 import { useHostPingPolling } from "@/hooks/useHostPingPolling";
 import { EmptySplitPane } from "@/components/panes/PaneTerminal";
 import { WebPane } from "@/components/panes/WebPane";
+import { DatabasePane } from "@/components/panes/DatabasePane";
 import { PaneView } from "@/components/panes/PaneView";
 import { usePaneDragController } from "@/components/panes/usePaneDragController";
 import { DropZones } from "@/components/panes/DropZones";
@@ -73,6 +74,13 @@ const SessionTab = memo(function SessionTab({
   // Hidden under a vault page, or it refits to the vault layout and back.
   const visible = !showSplitWorkspace && selected && !covered;
   const shown = selected && !covered && !sftpPanelOpen;
+  const statusBarVisible = isStatusBarVisible({
+    sessionId: session.id,
+    activeSessionId: selected ? session.id : null,
+    showSplitWorkspace,
+    overlayContent: covered,
+    sftpPanelOpen,
+  });
   const onClosed = useCallback(
     (remoteExit: boolean) => sessionClosed(session.type, session.id, remoteExit),
     [session.type, session.id],
@@ -84,18 +92,14 @@ const SessionTab = memo(function SessionTab({
         <MultiplayerSessionView localSessionId={session.id} active={shown} visible={visible} />
       ) : session.type === "web" ? (
         <WebPane session={session} visible={visible && !covered && !sftpPanelOpen} />
+      ) : session.type === "database" ? (
+        <DatabasePane sessionId={session.id} connectionId={session.connectionId} statusBarVisible={statusBarVisible} />
       ) : (
         <HostAwareTerminalView
           session={session}
           active={shown && session.status === "connected"}
           visible={visible}
-          statusBarVisible={isStatusBarVisible({
-            sessionId: session.id,
-            activeSessionId: selected ? session.id : null,
-            showSplitWorkspace,
-            overlayContent: covered,
-            sftpPanelOpen,
-          })}
+          statusBarVisible={statusBarVisible}
           onClosed={onClosed}
         />
       )}

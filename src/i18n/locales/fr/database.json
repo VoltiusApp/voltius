@@ -1,0 +1,126 @@
+{
+  "database": {
+    "form": {
+      "protocol": "Base de données",
+      "engine": "Moteur",
+      "sqlitePath": "Fichier de base de données",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Parcourir…",
+      "databaseName": "Base de données",
+      "databaseNamePlaceholder": "Par défaut du serveur",
+      "sectionTls": "TLS",
+      "tlsMode": "Vérification du certificat",
+      "tls": {
+        "verify": "Vérifier le certificat",
+        "no_verify": "Chiffrer sans vérifier",
+        "disable": "Désactivé"
+      },
+      "caCertificate": "Certificat CA",
+      "caHint": "Collez le certificat CA du serveur (PEM) ou importez-le depuis un fichier. Laissez vide pour utiliser le magasin de confiance du système.",
+      "caNone": "Aucun",
+      "caSet": "Défini",
+      "caImport": "Importer depuis un fichier…",
+      "caInvalid": "Ce n'est pas un certificat PEM : il doit commencer par -----BEGIN CERTIFICATE-----.",
+      "caNeedsVerify": "Utilisé uniquement quand le certificat est vérifié.",
+      "sectionSafety": "Sécurité",
+      "environmentLabel": "Environnement",
+      "environment": {
+        "none": "Aucun",
+        "development": "Développement",
+        "staging": "Préproduction",
+        "production": "Production"
+      },
+      "readOnly": "Lecture seule",
+      "readOnlyHint": "Bloque les modifications faites depuis Voltius. Seul un compte de base de données en lecture seule le garantit.",
+      "test": "Tester",
+      "testTitle": "Ouvrir une connexion avec ces réglages, puis la fermer",
+      "testSucceeded": "Connecté à {{name}}.",
+      "testFailed": "Échec de la connexion : {{error}}"
+    },
+    "card": {
+      "openTitle": "Ouvrir la base de données"
+    },
+    "session": {
+      "production": "Base de données de production",
+      "shareUnavailable": "Le partage ne fonctionne qu'avec les sessions de terminal"
+    },
+    "workspace": {
+      "resizeExplorer": "Redimensionner l'explorateur",
+      "resizeEditor": "Redimensionner l'éditeur",
+      "cancelledClosed": "Annulée. La connexion a été fermée ; reconnectez-vous pour continuer.",
+      "explorer": {
+        "label": "Schéma",
+        "filter": "Filtrer les tables…",
+        "tables": "Tables",
+        "views": "Vues",
+        "nullable": "null",
+        "refresh": "Actualiser le schéma"
+      },
+      "toolbar": {
+        "run": "Exécuter",
+        "runTip": "Exécuter l'instruction sous le curseur ({{keys}})",
+        "runAll": "Tout exécuter",
+        "runAllTip": "Exécuter toutes les instructions ({{keys}})",
+        "rowLimit": "Limite de lignes",
+        "limit": "Limite {{n}}"
+      },
+      "hint": {
+        "run": "exécuter",
+        "runAll": "tout exécuter"
+      },
+      "results": {
+        "label": "Résultats",
+        "empty": "Exécutez une requête pour voir ses résultats ici.",
+        "search": "Rechercher dans les résultats…",
+        "copied": "Copié",
+        "copyTip": "Copier les lignes visibles en texte séparé par des tabulations",
+        "null": "NULL",
+        "rows_one": "{{n}} ligne",
+        "rows_many": "{{n}} lignes",
+        "rows_other": "{{n}} lignes",
+        "filteredRows_one": "{{shown}} sur {{n}} ligne",
+        "filteredRows_many": "{{shown}} sur {{n}} lignes",
+        "filteredRows_other": "{{shown}} sur {{n}} lignes",
+        "affected_one": "{{n}} ligne modifiée",
+        "affected_many": "{{n}} lignes modifiées",
+        "affected_other": "{{n}} lignes modifiées",
+        "executed": "Instruction exécutée",
+        "elapsed": "{{ms}} ms",
+        "running": "Exécution… {{seconds}} s",
+        "truncated": "Affichage des {{n}} premières lignes. Augmentez la limite pour en voir plus.",
+        "bytes_one": "{{count}} octet",
+        "bytes_many": "{{count}} octets",
+        "bytes_other": "{{count}} octets"
+      },
+      "status": {
+        "connecting": "Connexion…",
+        "connected": "Connecté",
+        "running": "Exécution",
+        "error": "Erreur de connexion",
+        "disconnected": "Déconnecté",
+        "via": "via {{name}}",
+        "tls": {
+          "verify": "TLS vérifié",
+          "no_verify": "TLS non vérifié",
+          "disable": "Sans TLS"
+        }
+      }
+    },
+    "mobile": {
+      "viewLabel": "Vue de la base de données",
+      "query": "Requête",
+      "cards": "Cartes",
+      "table": "Tableau",
+      "noTables": "Aucune table ni vue dans ce schéma.",
+      "columns_one": "{{n}} colonne",
+      "columns_many": "{{n}} colonnes",
+      "columns_other": "{{n}} colonnes",
+      "tableCount_one": "{{n}} table",
+      "tableCount_many": "{{n}} tables",
+      "tableCount_other": "{{n}} tables",
+      "viewCount_one": "{{n}} vue",
+      "viewCount_many": "{{n}} vues",
+      "viewCount_other": "{{n}} vues"
+    }
+  }
+}

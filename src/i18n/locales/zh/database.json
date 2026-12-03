@@ -1,0 +1,112 @@
+{
+  "database": {
+    "form": {
+      "protocol": "数据库",
+      "engine": "引擎",
+      "sqlitePath": "数据库文件",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "浏览…",
+      "databaseName": "数据库",
+      "databaseNamePlaceholder": "服务器默认",
+      "sectionTls": "TLS",
+      "tlsMode": "证书检查",
+      "tls": {
+        "verify": "验证证书",
+        "no_verify": "加密但不验证",
+        "disable": "关闭"
+      },
+      "caCertificate": "CA 证书",
+      "caHint": "粘贴服务器的 CA 证书（PEM），或从文件导入。留空则使用系统信任库。",
+      "caNone": "无",
+      "caSet": "已设置",
+      "caImport": "从文件导入…",
+      "caInvalid": "不是 PEM 证书：必须以 -----BEGIN CERTIFICATE----- 开头。",
+      "caNeedsVerify": "仅在验证证书时使用。",
+      "sectionSafety": "安全",
+      "environmentLabel": "环境",
+      "environment": {
+        "none": "无",
+        "development": "开发",
+        "staging": "预发布",
+        "production": "生产"
+      },
+      "readOnly": "只读",
+      "readOnlyHint": "阻止从 Voltius 发出的更改。只有只读数据库账户才能真正保证这一点。",
+      "test": "测试",
+      "testTitle": "使用这些设置打开连接，然后关闭",
+      "testSucceeded": "已连接到 {{name}}。",
+      "testFailed": "连接失败：{{error}}"
+    },
+    "card": {
+      "openTitle": "打开数据库"
+    },
+    "session": {
+      "production": "生产数据库",
+      "shareUnavailable": "共享仅适用于终端会话"
+    },
+    "workspace": {
+      "resizeExplorer": "调整资源管理器宽度",
+      "resizeEditor": "调整编辑器高度",
+      "cancelledClosed": "已取消。连接已关闭；请重新连接以继续。",
+      "explorer": {
+        "label": "架构",
+        "filter": "筛选表…",
+        "tables": "表",
+        "views": "视图",
+        "nullable": "可空",
+        "refresh": "刷新架构"
+      },
+      "toolbar": {
+        "run": "运行",
+        "runTip": "运行光标处的语句（{{keys}}）",
+        "runAll": "全部运行",
+        "runAllTip": "运行所有语句（{{keys}}）",
+        "rowLimit": "行数上限",
+        "limit": "上限 {{n}}"
+      },
+      "hint": {
+        "run": "运行",
+        "runAll": "全部运行"
+      },
+      "results": {
+        "label": "结果",
+        "empty": "运行查询后，结果将显示在这里。",
+        "search": "搜索结果…",
+        "copied": "已复制",
+        "copyTip": "将可见行复制为制表符分隔的文本",
+        "null": "NULL",
+        "rows_other": "{{n}} 行",
+        "filteredRows_other": "{{shown}} / {{n}} 行",
+        "affected_other": "影响了 {{n}} 行",
+        "executed": "语句已执行",
+        "elapsed": "{{ms}} ms",
+        "running": "运行中… {{seconds}} 秒",
+        "truncated": "仅显示前 {{n}} 行。提高上限以查看更多。",
+        "bytes_other": "{{count}} 字节"
+      },
+      "status": {
+        "connecting": "正在连接…",
+        "connected": "已连接",
+        "running": "运行中",
+        "error": "连接错误",
+        "disconnected": "已断开",
+        "via": "经由 {{name}}",
+        "tls": {
+          "verify": "TLS 已验证",
+          "no_verify": "TLS 未验证",
+          "disable": "无 TLS"
+        }
+      }
+    },
+    "mobile": {
+      "viewLabel": "数据库视图",
+      "query": "查询",
+      "cards": "卡片",
+      "table": "表格",
+      "noTables": "此架构中没有表或视图。",
+      "columns_other": "{{n}} 列",
+      "tableCount_other": "{{n}} 个表",
+      "viewCount_other": "{{n}} 个视图"
+    }
+  }
+}

@@ -79,6 +79,10 @@
     "device-access-expired": "O acesso a este dispositivo terminou. Abra-o novamente para pedir autorização.",
     "device-read-only": "Esse dispositivo partilha estas pastas só para leitura.",
     "device-forgotten": "Esqueceu este dispositivo, por isso os ficheiros dele foram fechados.",
+    "db-read-only": "Esta ligação é só de leitura, por isso a instrução não foi enviada: alteraria dados.",
+    "db-tls-failed": "A ligação segura (TLS) à base de dados falhou. Verifique o certificado do servidor ou o modo TLS da ligação.",
+    "db-cancelled": "A consulta foi cancelada.",
+    "db-closed": "A ligação à base de dados foi fechada. Volte a ligar para continuar.",
     "pair": {
       "ended": {
         "accountDevice": "O outro dispositivo tem sessão iniciada numa conta Voltius. Inicie sessão aqui com a mesma conta.",

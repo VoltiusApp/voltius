@@ -47,6 +47,7 @@ import { EditorTabStrip } from "./editor/EditorTabStrip";
 import { lazyNamed } from "@/utils/lazyNamed";
 import { EditorDropOverlay } from "./editor/EditorDropOverlay";
 import { isFileOnlyProtocol } from "@/utils/connectionType";
+import { PANE_FRAME } from "@/components/shared/paneFrame";
 
 const EditorTab = lazyNamed(() => import("./editor/EditorTab"), "EditorTab");
 const DiffTab = lazyNamed(() => import("./editor/DiffTab"), "DiffTab");
@@ -485,7 +486,7 @@ export default function SFTPPage() {
         <EditorDropOverlay />
       </div>
       <div className={`flex flex-1 min-h-0 gap-3 p-3${activeTab !== null ? " hidden" : ""}`}>
-        <div className="flex-1 min-w-0 rounded-xl overflow-hidden border border-(--t-border)">
+        <div className={`flex-1 min-w-0 ${PANE_FRAME}`}>
           <SidePane
             host={leftHost} phase={leftPhase} refreshTick={leftRefresh}
             onPick={(h) => { setLeftHost(h); connectSide(h, "left"); }}
@@ -515,7 +516,7 @@ export default function SFTPPage() {
           </div>
         </div>
 
-        <div className="flex-1 min-w-0 rounded-xl overflow-hidden border border-(--t-border)">
+        <div className={`flex-1 min-w-0 ${PANE_FRAME}`}>
           <SidePane
             host={rightHost} phase={rightPhase} refreshTick={rightRefresh}
             onPick={(h) => { setRightHost(h); connectSide(h, "right"); }}

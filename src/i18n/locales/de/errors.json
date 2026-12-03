@@ -79,6 +79,10 @@
     "device-access-expired": "Der Zugriff auf dieses Gerät ist beendet. Öffne es erneut, um um Erlaubnis zu fragen.",
     "device-read-only": "Dieses Gerät teilt diese Ordner nur lesend.",
     "device-forgotten": "Du hast dieses Gerät entfernt, deshalb wurden seine Dateien geschlossen.",
+    "db-read-only": "Diese Verbindung ist schreibgeschützt. Die Anweisung wurde nicht gesendet, weil sie Daten ändern würde.",
+    "db-tls-failed": "Die sichere (TLS-)Verbindung zur Datenbank ist fehlgeschlagen. Prüfe das Zertifikat des Servers oder den TLS-Modus der Verbindung.",
+    "db-cancelled": "Die Abfrage wurde abgebrochen.",
+    "db-closed": "Die Verbindung zur Datenbank wurde geschlossen. Verbinde dich neu, um fortzufahren.",
     "pair": {
       "ended": {
         "accountDevice": "Das andere Gerät ist mit einem Voltius-Konto angemeldet. Melde dich stattdessen hier mit demselben Konto an.",

@@ -440,7 +440,12 @@ pub enum SessionInput {
     PauseOutput(bool),
 }
 
-fn emit_step(app: &AppHandle, session_id: &str, step: SshStep, detail: impl Into<String>) {
+pub(crate) fn emit_step(
+    app: &AppHandle,
+    session_id: &str,
+    step: SshStep,
+    detail: impl Into<String>,
+) {
     let _ = app.emit(
         &format!("ssh-step-{}", session_id),
         SshStepEvent {
@@ -1161,26 +1166,36 @@ where
     H: client::Handler + Send + 'static,
     H::Error: Into<HopError>,
 {
+    let dialed = knock_and_dial(route, host, port, user).await?;
+    let handle = client::connect_stream(config, dialed.stream, handler)
+        .await
+        .map_err(|e| after_knock(route, e.into()))?;
+    Ok((handle, dialed.via))
+}
+
+fn after_knock(route: &HopRoute, e: HopError) -> HopError {
+    if route.knock.is_some() {
+        HopError::AfterKnock(Box::new(e))
+    } else {
+        e
+    }
+}
+
+pub(crate) async fn knock_and_dial(
+    route: &HopRoute,
+    host: &str,
+    port: u16,
+    user: &str,
+) -> Result<proxy::Dialed, HopError> {
     if let Some(spec) = &route.knock {
         knock::knock(spec, route.proxy.as_ref(), host, port)
             .await
             .map_err(HopError::Knock)?;
     }
-    let after = |e: HopError| {
-        if route.knock.is_some() {
-            HopError::AfterKnock(Box::new(e))
-        } else {
-            e
-        }
-    };
     let proxy = route.proxy.as_ref().map(|p| p.signing_in_as(user));
-    let dialed = proxy::dial(proxy.as_ref(), host, port)
+    proxy::dial(proxy.as_ref(), host, port)
         .await
-        .map_err(|e| after(HopError::Proxy(e)))?;
-    let handle = client::connect_stream(config, dialed.stream, handler)
-        .await
-        .map_err(|e| after(e.into()))?;
-    Ok((handle, dialed.via))
+        .map_err(|e| after_knock(route, HopError::Proxy(e)))
 }
 
 pub(crate) fn hop_detail(host: &str, port: u16, suffix: &str, via: Option<&str>) -> String {
@@ -1334,7 +1349,7 @@ pub(crate) async fn tunnel_hop(
 }
 
 /// Hops from `first` through each of `jumps`, returning the last hop and the handles it rides on.
-pub(crate) async fn chain_jumps(
+async fn chain_jumps(
     first: client::Handle<SshClient>,
     jumps: &[JumpHostConnect],
     config: &Arc<client::Config>,
@@ -1361,6 +1376,42 @@ pub(crate) async fn chain_jumps(
         reached(format!("{}:{} (jump {})", jump.host, jump.port, i + 2));
     }
     Ok((current, passed))
+}
+
+/// Dials and signs in to every jump host in turn; `reached` hears each hop.
+pub(crate) async fn connect_jumps(
+    jumps: &[JumpHostConnect],
+    config: &Arc<client::Config>,
+    route: &HopRoute,
+    known_hosts: &Arc<KnownHostsStore>,
+    max_attempts: u32,
+    sink: CheckSink<'_>,
+    ask: Option<&AuthAsk>,
+    mut reached: impl FnMut(String),
+) -> Result<
+    (
+        client::Handle<SshClient>,
+        Vec<Arc<client::Handle<SshClient>>>,
+    ),
+    AppError,
+> {
+    let Some((first, rest)) = jumps.split_first() else {
+        return Err("No jump hosts to connect through".into());
+    };
+    let (mut handle, via, link) = first
+        .connect_first(config, route, known_hosts, max_attempts)
+        .await?;
+    reached(hop_detail(
+        &first.host,
+        first.port,
+        " (jump 1)",
+        via.as_deref(),
+    ));
+    let first_ask = ask.map(|a| a.for_hop(first.hop(0)));
+    first
+        .authenticate(&mut handle, link, sink, first_ask.as_ref())
+        .await?;
+    chain_jumps(handle, rest, config, known_hosts, sink, ask, reached).await
 }
 
 impl JumpHostConnect {
@@ -1648,11 +1699,7 @@ pub async fn connect(
         app.clone(),
         "ssh-auth-prompt",
         session_id.clone(),
-        Hop {
-            host: host.to_owned(),
-            port,
-            jump_index: None,
-        },
+        Hop::target(host, port),
         pending_prompts,
     );
     let netbird_pin = netbird
@@ -1714,25 +1761,12 @@ pub async fn connect(
                 );
                 (h, slots)
             } else {
-                let first = &jump_hosts[0];
-                let (mut current_handle, via, link) = first
-                    .connect_first(&config, route, &known_hosts, CONNECT_MAX_ATTEMPTS)
-                    .await?;
-                emit_step(
-                    &app,
-                    &session_id,
-                    SshStep::TcpConnected,
-                    hop_detail(&first.host, first.port, " (jump 1)", via.as_deref()),
-                );
-                let first_ask = asker.for_hop(first.hop(0));
-                first
-                    .authenticate(&mut current_handle, link, sink, Some(&first_ask))
-                    .await?;
-                let (current_handle, passed) = chain_jumps(
-                    current_handle,
-                    &jump_hosts[1..],
+                let (current_handle, passed) = connect_jumps(
+                    jump_hosts,
                     &config,
+                    route,
                     &known_hosts,
+                    CONNECT_MAX_ATTEMPTS,
                     sink,
                     Some(&asker),
                     |detail| emit_step(&app, &session_id, SshStep::TcpConnected, detail),
@@ -2841,6 +2875,7 @@ mod tests {
     }
     use crate::error::{AppError, ErrorCode};
     use crate::known_hosts::KnownHostsStore;
+    use crate::port_forward::test_ssh::{served_key, Relay};
     use russh::client::Prompt;
     use russh::keys::ssh_key::HashAlg;
     use russh::server::{Auth, Response};
@@ -3624,42 +3659,6 @@ mod tests {
         );
     }
 
-    /// Accepts anyone and relays each direct-tcpip channel to the TCP address it names.
-    struct Relay;
-
-    impl russh::server::Handler for Relay {
-        type Error = russh::Error;
-
-        async fn auth_none(&mut self, _: &str) -> Result<Auth, Self::Error> {
-            Ok(Auth::Accept)
-        }
-
-        async fn channel_open_direct_tcpip(
-            &mut self,
-            channel: russh::Channel<russh::server::Msg>,
-            host: &str,
-            port: u32,
-            _: &str,
-            _: u32,
-            reply: russh::server::ChannelOpenHandle,
-            _: &mut russh::server::Session,
-        ) -> Result<(), Self::Error> {
-            let mut tcp = tokio::net::TcpStream::connect((host, port as u16)).await?;
-            reply.accept().await;
-            tokio::spawn(async move {
-                let _ = tokio::io::copy_bidirectional(&mut channel.into_stream(), &mut tcp).await;
-            });
-            Ok(())
-        }
-    }
-
-    fn served_key() -> String {
-        crate::port_forward::test_ssh::host_key()
-            .public_key()
-            .fingerprint(HashAlg::Sha256)
-            .to_string()
-    }
-
     const WRONG_KEY: &str = "SHA256:not-the-servers-key";
 
     fn host_key_warning(port: u16) -> String {
@@ -3841,12 +3840,11 @@ mod tests {
 mod two_factor_tests {
     use super::{authenticate_handle, classify_prompt, wait_for_auth, PromptKind, AUTH_TIMEOUT};
     use crate::error::{AppError, ErrorCode};
-    use crate::ssh::auth_prompt::{AuthAsk, AuthPromptEvent, Hop, PendingPrompts, PromptKindTag};
+    use crate::ssh::auth_prompt::{answering, AuthAsk, AuthPromptEvent, PromptKindTag};
     use russh::client::Prompt;
     use russh::server::{Auth, Response};
     use russh::MethodKind::{self, KeyboardInteractive, Password, PublicKey};
     use std::borrow::Cow;
-    use std::sync::{Arc, Mutex as StdMutex};
 
     const SECRET: &str = "s3cret";
     const CODE: &str = "123456";
@@ -3946,32 +3944,6 @@ mod two_factor_tests {
                 self.round()
             })
         }
-    }
-
-    /// An ask that answers every question with `reply(event)` and records the events.
-    fn answering(
-        reply: fn(&AuthPromptEvent) -> Option<Vec<String>>,
-    ) -> (AuthAsk, Arc<StdMutex<Vec<AuthPromptEvent>>>) {
-        let pending = Arc::new(PendingPrompts::new());
-        let seen = Arc::new(StdMutex::new(Vec::new()));
-        let (log, answerer) = (Arc::clone(&seen), Arc::clone(&pending));
-        let hop = Hop {
-            host: "127.0.0.1".into(),
-            port: 22,
-            jump_index: None,
-        };
-        let ask = AuthAsk::new(
-            "s".into(),
-            hop,
-            pending,
-            Box::new(move |ev: AuthPromptEvent| {
-                let answers = reply(&ev);
-                log.lock().unwrap().push(ev);
-                let answerer = Arc::clone(&answerer);
-                tokio::spawn(async move { answerer.answer("s", answers).await });
-            }),
-        );
-        (ask, seen)
     }
 
     fn code(_: &AuthPromptEvent) -> Option<Vec<String>> {

@@ -1,0 +1,195 @@
+mod error;
+mod mssql;
+mod mysql;
+mod net;
+mod postgres;
+mod session;
+mod sql;
+mod sqlite;
+mod tls;
+mod value;
+
+use serde::{Deserialize, Serialize};
+use std::env;
+use std::future::Future;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use std::time::Duration;
+
+pub use error::{DbError, DbErrorKind};
+pub use session::{Canceller, Session};
+pub use sql::{is_read_only_statement, split_statements};
+pub use value::{Collected, Value};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Engine {
+    Postgres,
+    Mysql,
+    Mariadb,
+    Mssql,
+    Sqlite,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TlsMode {
+    #[default]
+    Verify,
+    NoVerify,
+    Disable,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TlsOptions {
+    pub mode: TlsMode,
+    pub ca_pem: Option<String>,
+    pub client_cert_pem: Option<String>,
+    pub client_key_pem: Option<String>,
+}
+
+impl TlsOptions {
+    fn client_identity(&self) -> Result<Option<(&str, &str)>, DbError> {
+        match (&self.client_cert_pem, &self.client_key_pem) {
+            (Some(cert), Some(key)) => Ok(Some((cert, key))),
+            (None, None) => Ok(None),
+            _ => Err(DbError::new(
+                DbErrorKind::Tls,
+                "client cert and key must both be set",
+            )),
+        }
+    }
+}
+
+pub trait AsyncStream: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + Unpin {}
+impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + Unpin> AsyncStream for T {}
+pub type BoxedStream = Box<dyn AsyncStream>;
+
+pub enum Transport {
+    Tcp,
+    Stream(BoxedStream),
+}
+
+#[derive(Clone)]
+pub struct ConnectOptions {
+    pub engine: Engine,
+    pub host: String,
+    pub port: u16,
+    pub database: Option<String>,
+    pub username: String,
+    pub password: Option<String>,
+    pub tls: TlsOptions,
+    pub read_only: bool,
+    pub sqlite_path: Option<PathBuf>,
+    pub connect_timeout: Duration,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Column {
+    pub name: String,
+    pub type_name: String,
+}
+
+pub trait ResultSink: Send {
+    fn begin_result(&mut self, columns: Vec<Column>);
+    fn rows(&mut self, rows: Vec<Vec<Value>>);
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ExecOptions {
+    pub row_limit: usize,
+    pub batch_rows: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ExecSummary {
+    pub rows_affected: Option<u64>,
+    pub truncated: bool,
+    pub elapsed_ms: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct SchemaTree {
+    pub schemas: Vec<SchemaNode>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SchemaNode {
+    pub name: String,
+    pub tables: Vec<TableNode>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TableNode {
+    pub name: String,
+    pub kind: TableKind,
+    pub columns: Vec<ColumnNode>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TableKind {
+    Table,
+    View,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ColumnNode {
+    pub name: String,
+    pub type_name: String,
+    pub nullable: bool,
+    pub primary_key: bool,
+}
+
+static SCRATCH_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+// Android's std temp dir is not app-writable; the app passes its cache dir here.
+pub fn set_scratch_dir(dir: PathBuf) {
+    let _ = SCRATCH_DIR.set(dir);
+}
+
+fn scratch_dir() -> PathBuf {
+    SCRATCH_DIR.get().cloned().unwrap_or_else(env::temp_dir)
+}
+
+pub async fn connect(
+    opts: ConnectOptions,
+    transport: Transport,
+) -> Result<Box<dyn Session>, DbError> {
+    use Engine::*;
+    let gate = session::Gate::default();
+    let g = gate.clone();
+    match opts.engine {
+        Postgres => open(&opts, gate, postgres::connect(&opts, transport, g)).await,
+        Mysql | Mariadb => open(&opts, gate, mysql::connect(&opts, transport, g)).await,
+        Mssql => open(&opts, gate, mssql::connect(&opts, transport, g)).await,
+        Sqlite => open(&opts, gate, sqlite::connect(&opts, g)).await,
+    }
+}
+
+async fn open<D: session::Driver>(
+    opts: &ConnectOptions,
+    gate: session::Gate,
+    connecting: impl Future<Output = Result<(D, Canceller), DbError>>,
+) -> Result<Box<dyn Session>, DbError> {
+    match net::with_timeout(opts.connect_timeout, connecting).await {
+        Ok((driver, canceller)) => Ok(Box::new(session::Conn::new(opts, driver, gate, canceller))),
+        Err(e) => {
+            gate.close();
+            Err(e)
+        }
+    }
+}
+
+#[cfg(test)]
+mod send_bounds {
+    use super::*;
+
+    fn is_send<T: Send>(_: &T) {}
+
+    #[allow(dead_code)]
+    fn connect_is_send(opts: ConnectOptions, transport: Transport) {
+        is_send(&connect(opts, transport));
+    }
+}

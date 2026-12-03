@@ -22,6 +22,7 @@ import { cloudVaultTarget, localVaultTarget, type VaultAdminTarget } from "@/com
 import { chevronRotateStyle } from "@/utils/icons";
 import { formatRelative } from "@/utils/localeFormat";
 import { memberAvatarLabel, memberLabel } from "@/services/memberLabel";
+import { Kbd } from "@/components/shared/Kbd";
 
 // ─── Members stack ─────────────────────────────────────────────────────────
 
@@ -336,18 +337,7 @@ export default function VaultHeader() {
       >
         <Icon icon="lucide:search" width={14} className="shrink-0" />
         <span className="text-sm flex-1 text-left">{t("layout.vaultHeader.jumpTo")}</span>
-        {omniHint && (
-          <kbd
-            className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-md"
-            style={{
-              background: "color-mix(in srgb, #000000 22%, transparent)",
-              color: "var(--t-text-secondary)",
-              border: "1px solid color-mix(in srgb, #ffffff 7%, transparent)",
-            }}
-          >
-            {omniHint}
-          </kbd>
-        )}
+        {omniHint && <Kbd>{omniHint}</Kbd>}
       </button>
 
       {/* Right zone: online members */}

@@ -1,0 +1,133 @@
+{
+  "database": {
+    "form": {
+      "protocol": "База данных",
+      "engine": "СУБД",
+      "sqlitePath": "Файл базы данных",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Обзор…",
+      "databaseName": "База данных",
+      "databaseNamePlaceholder": "По умолчанию на сервере",
+      "sectionTls": "TLS",
+      "tlsMode": "Проверка сертификата",
+      "tls": {
+        "verify": "Проверять сертификат",
+        "no_verify": "Шифровать без проверки",
+        "disable": "Выключено"
+      },
+      "caCertificate": "Сертификат CA",
+      "caHint": "Вставьте сертификат CA сервера (PEM) или импортируйте его из файла. Если оставить пустым, используется системное хранилище сертификатов.",
+      "caNone": "Нет",
+      "caSet": "Задан",
+      "caImport": "Импортировать из файла…",
+      "caInvalid": "Это не сертификат PEM: он должен начинаться с -----BEGIN CERTIFICATE-----.",
+      "caNeedsVerify": "Используется только при проверке сертификата.",
+      "sectionSafety": "Безопасность",
+      "environmentLabel": "Окружение",
+      "environment": {
+        "none": "Нет",
+        "development": "Разработка",
+        "staging": "Тестовое",
+        "production": "Продакшн"
+      },
+      "readOnly": "Только чтение",
+      "readOnlyHint": "Блокирует изменения из Voltius. Гарантию даёт только учётная запись базы данных с доступом только на чтение.",
+      "test": "Проверить",
+      "testTitle": "Подключиться с этими настройками и закрыть соединение",
+      "testSucceeded": "Подключено к {{name}}.",
+      "testFailed": "Не удалось подключиться: {{error}}"
+    },
+    "card": {
+      "openTitle": "Открыть базу данных"
+    },
+    "session": {
+      "production": "Рабочая база данных",
+      "shareUnavailable": "Демонстрация доступна только для терминальных сессий"
+    },
+    "workspace": {
+      "resizeExplorer": "Изменить ширину обозревателя",
+      "resizeEditor": "Изменить высоту редактора",
+      "cancelledClosed": "Отменено. Подключение закрыто; переподключитесь, чтобы продолжить.",
+      "explorer": {
+        "label": "Схема",
+        "filter": "Фильтр таблиц…",
+        "tables": "Таблицы",
+        "views": "Представления",
+        "nullable": "null",
+        "refresh": "Обновить схему"
+      },
+      "toolbar": {
+        "run": "Выполнить",
+        "runTip": "Выполнить запрос под курсором ({{keys}})",
+        "runAll": "Выполнить всё",
+        "runAllTip": "Выполнить все запросы ({{keys}})",
+        "rowLimit": "Лимит строк",
+        "limit": "Лимит {{n}}"
+      },
+      "hint": {
+        "run": "выполнить",
+        "runAll": "выполнить всё"
+      },
+      "results": {
+        "label": "Результаты",
+        "empty": "Выполните запрос, чтобы увидеть здесь результаты.",
+        "search": "Поиск по результатам…",
+        "copied": "Скопировано",
+        "copyTip": "Скопировать видимые строки как текст с разделителями-табуляциями",
+        "null": "NULL",
+        "rows_one": "{{n}} строка",
+        "rows_few": "{{n}} строки",
+        "rows_many": "{{n}} строк",
+        "rows_other": "{{n}} строки",
+        "filteredRows_one": "{{shown}} из {{n}} строки",
+        "filteredRows_few": "{{shown}} из {{n}} строк",
+        "filteredRows_many": "{{shown}} из {{n}} строк",
+        "filteredRows_other": "{{shown}} из {{n}} строки",
+        "affected_one": "Затронута {{n}} строка",
+        "affected_few": "Затронуто {{n}} строки",
+        "affected_many": "Затронуто {{n}} строк",
+        "affected_other": "Затронуто {{n}} строки",
+        "executed": "Запрос выполнен",
+        "elapsed": "{{ms}} ms",
+        "running": "Выполняется… {{seconds}} с",
+        "truncated": "Показаны первые {{n}} строк. Увеличьте лимит, чтобы увидеть больше.",
+        "bytes_one": "{{count}} байт",
+        "bytes_few": "{{count}} байта",
+        "bytes_many": "{{count}} байт",
+        "bytes_other": "{{count}} байта"
+      },
+      "status": {
+        "connecting": "Подключение…",
+        "connected": "Подключено",
+        "running": "Выполняется",
+        "error": "Ошибка подключения",
+        "disconnected": "Отключено",
+        "via": "через {{name}}",
+        "tls": {
+          "verify": "TLS проверен",
+          "no_verify": "TLS не проверен",
+          "disable": "Без TLS"
+        }
+      }
+    },
+    "mobile": {
+      "viewLabel": "Вид базы данных",
+      "query": "Запрос",
+      "cards": "Карточки",
+      "table": "Таблица",
+      "noTables": "В этой схеме нет таблиц и представлений.",
+      "columns_one": "{{n}} столбец",
+      "columns_few": "{{n}} столбца",
+      "columns_many": "{{n}} столбцов",
+      "columns_other": "{{n}} столбца",
+      "tableCount_one": "{{n}} таблица",
+      "tableCount_few": "{{n}} таблицы",
+      "tableCount_many": "{{n}} таблиц",
+      "tableCount_other": "{{n}} таблицы",
+      "viewCount_one": "{{n}} представление",
+      "viewCount_few": "{{n}} представления",
+      "viewCount_many": "{{n}} представлений",
+      "viewCount_other": "{{n}} представления"
+    }
+  }
+}

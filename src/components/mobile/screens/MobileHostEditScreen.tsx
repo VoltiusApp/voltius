@@ -29,7 +29,8 @@ export default function MobileHostEditScreen({ hostId, placement }: { hostId?: s
       // Flush any pending autosave debounce so a last-keystroke edit is never lost.
       onLeave={() => { formRef.current?.flush(); pop(); }}
       onDiscard={pop}
-      onOverflow={editing ? () => openSheet({ kind: "host-actions", hostId: editing.id, fromEditor: true }) : undefined}
+      // Flushed first: the sheet's actions (Test, Duplicate) read the saved host.
+      onOverflow={editing ? () => { formRef.current?.flush(); openSheet({ kind: "host-actions", hostId: editing.id, fromEditor: true }); } : undefined}
       {...exit.screenProps}
     >
       <ConnectionForm

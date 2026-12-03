@@ -1,0 +1,119 @@
+{
+  "database": {
+    "form": {
+      "protocol": "Database",
+      "engine": "Engine",
+      "sqlitePath": "Database file",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Browse…",
+      "databaseName": "Database",
+      "databaseNamePlaceholder": "Server default",
+      "sectionTls": "TLS",
+      "tlsMode": "Certificate check",
+      "tls": {
+        "verify": "Verify certificate",
+        "no_verify": "Encrypt, don't verify",
+        "disable": "Off"
+      },
+      "caCertificate": "CA certificate",
+      "caHint": "Paste the server's CA certificate (PEM) or import it from a file. Leave it empty to use the system trust store.",
+      "caNone": "None",
+      "caSet": "Set",
+      "caImport": "Import from file…",
+      "caInvalid": "Not a PEM certificate: it must start with -----BEGIN CERTIFICATE-----.",
+      "caNeedsVerify": "Only used when the certificate is verified.",
+      "sectionSafety": "Safety",
+      "environmentLabel": "Environment",
+      "environment": {
+        "none": "None",
+        "development": "Development",
+        "staging": "Staging",
+        "production": "Production"
+      },
+      "readOnly": "Read-only",
+      "readOnlyHint": "Blocks changes made from Voltius. Only a read-only database account guarantees it.",
+      "test": "Test",
+      "testTitle": "Open a connection with these settings, then close it",
+      "testSucceeded": "Connected to {{name}}.",
+      "testFailed": "Connection failed: {{error}}"
+    },
+    "card": {
+      "openTitle": "Open database"
+    },
+    "session": {
+      "production": "Production database",
+      "shareUnavailable": "Sharing works with terminal sessions only"
+    },
+    "workspace": {
+      "resizeExplorer": "Resize explorer",
+      "resizeEditor": "Resize editor",
+      "cancelledClosed": "Cancelled. The connection was closed; reconnect to continue.",
+      "explorer": {
+        "label": "Schema",
+        "filter": "Filter tables…",
+        "tables": "Tables",
+        "views": "Views",
+        "nullable": "null",
+        "refresh": "Refresh schema"
+      },
+      "toolbar": {
+        "run": "Run",
+        "runTip": "Run statement at cursor ({{keys}})",
+        "runAll": "Run all",
+        "runAllTip": "Run every statement ({{keys}})",
+        "rowLimit": "Row limit",
+        "limit": "Limit {{n}}"
+      },
+      "hint": {
+        "run": "run",
+        "runAll": "run all"
+      },
+      "results": {
+        "label": "Results",
+        "empty": "Run a query to see its results here.",
+        "search": "Search results…",
+        "copied": "Copied",
+        "copyTip": "Copy the visible rows as tab-separated text",
+        "null": "NULL",
+        "rows_one": "{{n}} row",
+        "rows_other": "{{n}} rows",
+        "filteredRows_one": "{{shown}} of {{n}} row",
+        "filteredRows_other": "{{shown}} of {{n}} rows",
+        "affected_one": "{{n}} row affected",
+        "affected_other": "{{n}} rows affected",
+        "executed": "Statement executed",
+        "elapsed": "{{ms}} ms",
+        "running": "Running… {{seconds}} s",
+        "truncated": "Showing the first {{n}} rows. Raise the limit to see more.",
+        "bytes_one": "{{count}} byte",
+        "bytes_other": "{{count}} bytes"
+      },
+      "status": {
+        "connecting": "Connecting…",
+        "connected": "Connected",
+        "running": "Running",
+        "error": "Connection error",
+        "disconnected": "Disconnected",
+        "via": "via {{name}}",
+        "tls": {
+          "verify": "TLS verified",
+          "no_verify": "TLS not verified",
+          "disable": "No TLS"
+        }
+      }
+    },
+    "mobile": {
+      "viewLabel": "Database view",
+      "query": "Query",
+      "cards": "Cards",
+      "table": "Table",
+      "noTables": "No tables or views in this schema.",
+      "columns_one": "{{n}} column",
+      "columns_other": "{{n}} columns",
+      "tableCount_one": "{{n}} table",
+      "tableCount_other": "{{n}} tables",
+      "viewCount_one": "{{n}} view",
+      "viewCount_other": "{{n}} views"
+    }
+  }
+}

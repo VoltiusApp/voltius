@@ -3,6 +3,8 @@ import { useAllConnections } from "@/hooks/useAllConnections";
 import { useAllFolders } from "@/hooks/useAllFolders";
 import { useVaultOptions } from "@/hooks/useVaultOptions";
 import { matchesSearch, compareConnections } from "@/utils/connectionFilter";
+import { isDatabaseProtocol } from "@/utils/connectionType";
+import { toggled } from "@/utils/toggled";
 import { hostPickerRows, uniqueVaults, vaultIdOf } from "@/utils/hostPickerTree";
 import { RECENT_HOSTS_CAP, recentlyUsed } from "@/utils/recentHosts";
 import type { SortMode } from "@/components/shared/ToolbarViewControls";
@@ -25,7 +27,7 @@ export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId }: 
   const eligible = useMemo(
     () => connections.filter((c) =>
       (!vaultId || vaultIdOf(c) === vaultId)
-      && (!sshOnly || (c.connection_type !== "serial" && !c.serial_port))
+      && (!sshOnly || (c.connection_type !== "serial" && !c.serial_port && !isDatabaseProtocol(c)))
       && c.id !== excludeId),
     [connections, vaultId, sshOnly, excludeId],
   );
@@ -50,11 +52,7 @@ export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId }: 
 
   const recent = useMemo(() => (searching ? [] : recentlyUsed(inVault, RECENT_HOSTS_CAP)), [inVault, searching]);
 
-  const toggleFolder = useCallback((id: string) => setCollapsed((prev) => {
-    const next = new Set(prev);
-    if (!next.delete(id)) next.add(id);
-    return next;
-  }), []);
+  const toggleFolder = useCallback((id: string) => setCollapsed((prev) => toggled(prev, id)), []);
 
   return {
     rows,

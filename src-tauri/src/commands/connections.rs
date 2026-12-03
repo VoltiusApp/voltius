@@ -73,6 +73,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         ftp_secure: data.ftp_secure,
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
+        database: data.database,
         notes: data.notes,
         created_at: existing.created_at.clone(),
         last_used_at: existing.last_used_at.clone(),
@@ -133,7 +134,7 @@ connection_clocks! {
         terminal_encoding, distro, icon, ping_disabled, share_connection,
         shell_integration, keepalive_preset, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
-        serial_auto_reconnect, ftp_secure, webdav_url, web_secure,
+        serial_auto_reconnect, ftp_secure, webdav_url, web_secure, database,
         notes,
     ],
     by_id: [jump_hosts, env_vars],
@@ -216,6 +217,7 @@ fn build_connection(
         ftp_secure: data.ftp_secure,
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
+        database: data.database,
         notes: data.notes,
         clocks,
     }
@@ -317,8 +319,8 @@ vault_delete_command!(connection_delete, load_connections, save_connections);
 mod tests {
     use super::*;
     use crate::storage::config::{
-        AuthType, Connection, ConnectionFormData, ConnectionType, EnvVar, JumpHost, NetbirdSsh,
-        NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride, WakeOnLan,
+        AuthType, Connection, ConnectionFormData, ConnectionType, DatabaseSettings, EnvVar,
+        JumpHost, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride, WakeOnLan,
     };
     use std::collections::HashMap;
 
@@ -383,6 +385,7 @@ mod tests {
             ftp_secure: false,
             webdav_url: None,
             web_secure: false,
+            database: None,
             notes: Some("orig note".into()),
             updated_at: "2026-01-01T00:00:00Z".into(),
             deleted_at: None,
@@ -471,6 +474,15 @@ mod tests {
             ftp_secure: true,
             webdav_url: Some("https://dav.example.com/".into()),
             web_secure: true,
+            database: Some(DatabaseSettings {
+                engine: voltius_db::Engine::Postgres,
+                database: Some("app".into()),
+                tls_mode: voltius_db::TlsMode::Verify,
+                ca_pem: None,
+                read_only: true,
+                environment: Some("production".into()),
+                sqlite_path: None,
+            }),
             notes: Some("new note".into()),
         }
     }
@@ -677,7 +689,7 @@ mod tests {
     }
 
     /// Pins the exact set of fields `bump_changed_clocks` tracks when everything
-    /// changes (43 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
+    /// changes (44 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
     /// `shell_integration`, `keepalive_preset`, `persist_session`, `proxy`, `port_knock`;
     /// `pinned` is excluded as device-local).
     /// Since Phase 1, create-time init and update-time bump both derive from the
@@ -697,6 +709,7 @@ mod tests {
             "ask_vars_each_time",
             "auth_type",
             "connection_type",
+            "database",
             "distro",
             "env_vars",
             "folder_id",
@@ -739,7 +752,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 43);
+        assert_eq!(keys.len(), 44);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -759,6 +772,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 43);
+        assert_eq!(seeded.len(), 44);
     }
 }

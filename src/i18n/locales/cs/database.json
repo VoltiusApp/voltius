@@ -1,0 +1,133 @@
+{
+  "database": {
+    "form": {
+      "protocol": "Databáze",
+      "engine": "Engine",
+      "sqlitePath": "Soubor databáze",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "Procházet…",
+      "databaseName": "Databáze",
+      "databaseNamePlaceholder": "Výchozí na serveru",
+      "sectionTls": "TLS",
+      "tlsMode": "Kontrola certifikátu",
+      "tls": {
+        "verify": "Ověřit certifikát",
+        "no_verify": "Šifrovat bez ověření",
+        "disable": "Vypnuto"
+      },
+      "caCertificate": "Certifikát CA",
+      "caHint": "Vložte certifikát CA serveru (PEM) nebo jej importujte ze souboru. Když zůstane prázdný, použije se systémové úložiště důvěry.",
+      "caNone": "Žádný",
+      "caSet": "Nastaven",
+      "caImport": "Importovat ze souboru…",
+      "caInvalid": "Nejde o certifikát PEM: musí začínat řetězcem -----BEGIN CERTIFICATE-----.",
+      "caNeedsVerify": "Použije se jen při ověřování certifikátu.",
+      "sectionSafety": "Bezpečnost",
+      "environmentLabel": "Prostředí",
+      "environment": {
+        "none": "Žádné",
+        "development": "Vývoj",
+        "staging": "Staging",
+        "production": "Produkce"
+      },
+      "readOnly": "Jen pro čtení",
+      "readOnlyHint": "Blokuje změny provedené z Voltius. Zaručí to jen databázový účet jen pro čtení.",
+      "test": "Otestovat",
+      "testTitle": "Otevřít spojení s tímto nastavením a pak ho zavřít",
+      "testSucceeded": "Připojeno k {{name}}.",
+      "testFailed": "Připojení selhalo: {{error}}"
+    },
+    "card": {
+      "openTitle": "Otevřít databázi"
+    },
+    "session": {
+      "production": "Produkční databáze",
+      "shareUnavailable": "Sdílení funguje pouze s terminálovými relacemi"
+    },
+    "workspace": {
+      "resizeExplorer": "Změnit šířku průzkumníka",
+      "resizeEditor": "Změnit výšku editoru",
+      "cancelledClosed": "Zrušeno. Připojení bylo ukončeno; pro pokračování se znovu připojte.",
+      "explorer": {
+        "label": "Schéma",
+        "filter": "Filtrovat tabulky…",
+        "tables": "Tabulky",
+        "views": "Pohledy",
+        "nullable": "null",
+        "refresh": "Obnovit schéma"
+      },
+      "toolbar": {
+        "run": "Spustit",
+        "runTip": "Spustit příkaz pod kurzorem ({{keys}})",
+        "runAll": "Spustit vše",
+        "runAllTip": "Spustit všechny příkazy ({{keys}})",
+        "rowLimit": "Limit řádků",
+        "limit": "Limit {{n}}"
+      },
+      "hint": {
+        "run": "spustit",
+        "runAll": "spustit vše"
+      },
+      "results": {
+        "label": "Výsledky",
+        "empty": "Spusťte dotaz a jeho výsledky se zobrazí zde.",
+        "search": "Hledat ve výsledcích…",
+        "copied": "Zkopírováno",
+        "copyTip": "Zkopírovat viditelné řádky jako text oddělený tabulátory",
+        "null": "NULL",
+        "rows_one": "{{n}} řádek",
+        "rows_few": "{{n}} řádky",
+        "rows_many": "{{n}} řádku",
+        "rows_other": "{{n}} řádků",
+        "filteredRows_one": "{{shown}} z {{n}} řádku",
+        "filteredRows_few": "{{shown}} z {{n}} řádků",
+        "filteredRows_many": "{{shown}} z {{n}} řádku",
+        "filteredRows_other": "{{shown}} z {{n}} řádků",
+        "affected_one": "Ovlivněn {{n}} řádek",
+        "affected_few": "Ovlivněny {{n}} řádky",
+        "affected_many": "Ovlivněno {{n}} řádku",
+        "affected_other": "Ovlivněno {{n}} řádků",
+        "executed": "Příkaz proveden",
+        "elapsed": "{{ms}} ms",
+        "running": "Probíhá… {{seconds}} s",
+        "truncated": "Zobrazuje se prvních {{n}} řádků. Pro zobrazení dalších zvyšte limit.",
+        "bytes_one": "{{count}} bajt",
+        "bytes_few": "{{count}} bajty",
+        "bytes_many": "{{count}} bajtu",
+        "bytes_other": "{{count}} bajtů"
+      },
+      "status": {
+        "connecting": "Připojování…",
+        "connected": "Připojeno",
+        "running": "Probíhá",
+        "error": "Chyba připojení",
+        "disconnected": "Odpojeno",
+        "via": "přes {{name}}",
+        "tls": {
+          "verify": "TLS ověřeno",
+          "no_verify": "TLS neověřeno",
+          "disable": "Bez TLS"
+        }
+      }
+    },
+    "mobile": {
+      "viewLabel": "Zobrazení databáze",
+      "query": "Dotaz",
+      "cards": "Karty",
+      "table": "Tabulka",
+      "noTables": "V tomto schématu nejsou žádné tabulky ani pohledy.",
+      "columns_one": "{{n}} sloupec",
+      "columns_few": "{{n}} sloupce",
+      "columns_many": "{{n}} sloupce",
+      "columns_other": "{{n}} sloupců",
+      "tableCount_one": "{{n}} tabulka",
+      "tableCount_few": "{{n}} tabulky",
+      "tableCount_many": "{{n}} tabulky",
+      "tableCount_other": "{{n}} tabulek",
+      "viewCount_one": "{{n}} pohled",
+      "viewCount_few": "{{n}} pohledy",
+      "viewCount_many": "{{n}} pohledu",
+      "viewCount_other": "{{n}} pohledů"
+    }
+  }
+}
