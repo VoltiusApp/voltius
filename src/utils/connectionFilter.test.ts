@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { test, expect } from "vitest";
 import type { Connection } from "@/types";
 import { matchesSearch } from "./connectionFilter";
