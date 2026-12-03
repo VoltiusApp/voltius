@@ -1,4 +1,5 @@
 import { knocksOnConnect } from "@/services/portKnock";
+import { isUnixSocketPath } from "@/utils/tunnelFormat";
 import type { Connection, TerminalSession } from "@/types";
 
 export interface PingTarget {
@@ -22,7 +23,8 @@ export function buildPingTargets(
 
   const byKey = new Map<string, PingTarget>();
   for (const c of connections) {
-    if (c.ping_disabled || !c.host || !c.port) continue;
+    // A socket path is opened on a jump host; there is no address to probe.
+    if (c.ping_disabled || !c.host || !c.port || isUnixSocketPath(c.host)) continue;
     const key = `${c.host}:${c.port}${knocksOnConnect(c) ? "|k" : ""}`;
     let target = byKey.get(key);
     if (!target) {
