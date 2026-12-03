@@ -236,16 +236,19 @@
       "menu": "Find databases…",
       "importFromHost": "Import from a host…",
       "title": "Databases on {{host}}",
-      "searching": "Looking for database containers on {{host}}…",
-      "emptyTitle": "No database containers running",
-      "emptyBody": "Looks for PostgreSQL, MySQL, MariaDB and SQL Server containers with Docker or Podman.",
+      "searching": "Looking for databases on {{host}}…",
+      "emptyTitle": "No databases found",
+      "emptyBody": "Looks for PostgreSQL, MySQL, MariaDB and SQL Server containers with Docker or Podman, and for PostgreSQL, MySQL and MariaDB installed on the host.",
       "retry": "Try again",
       "via": {
         "published": "published port, through {{host}}",
         "container": "container address on {{network}}, looked up on {{host}} at each connect",
-        "hostNetwork": "host network, through {{host}}"
+        "hostNetwork": "host network, through {{host}}",
+        "native": "through {{host}}"
       },
       "noAddress": "No address the host can reach",
+      "native": "Installed on the host",
+      "containersSkipped": "Containers weren't searched: {{reason}}",
       "rootless": "Rootless Podman: the host can't reach container addresses. Publish the port to import it, for example:",
       "duplicate": "Already imported",
       "saved": "Imported",

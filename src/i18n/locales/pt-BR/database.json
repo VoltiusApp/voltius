@@ -250,16 +250,19 @@
       "menu": "Encontrar bancos de dados…",
       "importFromHost": "Importar de um host…",
       "title": "Bancos de dados em {{host}}",
-      "searching": "Procurando contêineres de banco de dados em {{host}}…",
-      "emptyTitle": "Nenhum contêiner de banco de dados em execução",
-      "emptyBody": "Procura contêineres PostgreSQL, MySQL, MariaDB e SQL Server com Docker ou Podman.",
+      "searching": "Procurando bancos de dados em {{host}}…",
+      "emptyTitle": "Nenhum banco de dados encontrado",
+      "emptyBody": "Procura contêineres PostgreSQL, MySQL, MariaDB e SQL Server com Docker ou Podman, e PostgreSQL, MySQL e MariaDB instalados no host.",
       "retry": "Tentar novamente",
       "via": {
         "published": "porta publicada, via {{host}}",
         "container": "endereço do contêiner em {{network}}, consultado em {{host}} a cada conexão",
-        "hostNetwork": "rede do host, via {{host}}"
+        "hostNetwork": "rede do host, via {{host}}",
+        "native": "via {{host}}"
       },
       "noAddress": "Nenhum endereço alcançável pelo host",
+      "native": "Instalado no host",
+      "containersSkipped": "Os contêineres não foram pesquisados: {{reason}}",
       "rootless": "Podman rootless: o host não alcança os endereços dos contêineres. Publique a porta para importá-lo, por exemplo:",
       "duplicate": "Já importado",
       "saved": "Importado",

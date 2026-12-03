@@ -264,16 +264,19 @@
       "menu": "Najít databáze…",
       "importFromHost": "Importovat z hostitele…",
       "title": "Databáze na {{host}}",
-      "searching": "Hledám databázové kontejnery na {{host}}…",
-      "emptyTitle": "Neběží žádné databázové kontejnery",
-      "emptyBody": "Hledá kontejnery PostgreSQL, MySQL, MariaDB a SQL Server v Dockeru nebo Podmanu.",
+      "searching": "Hledám databáze na {{host}}…",
+      "emptyTitle": "Nenalezeny žádné databáze",
+      "emptyBody": "Hledá kontejnery PostgreSQL, MySQL, MariaDB a SQL Server v Dockeru nebo Podmanu a také PostgreSQL, MySQL a MariaDB nainstalované přímo na hostiteli.",
       "retry": "Zkusit znovu",
       "via": {
         "published": "publikovaný port, přes {{host}}",
         "container": "adresa kontejneru v síti {{network}}, zjišťovaná na {{host}} při každém připojení",
-        "hostNetwork": "síť hostitele, přes {{host}}"
+        "hostNetwork": "síť hostitele, přes {{host}}",
+        "native": "přes {{host}}"
       },
       "noAddress": "Žádná adresa dostupná z hostitele",
+      "native": "Nainstalováno na hostiteli",
+      "containersSkipped": "Kontejnery nebyly prohledány: {{reason}}",
       "rootless": "Podman bez roota: hostitel nedosáhne na adresy kontejnerů. Pro import publikujte port, například:",
       "duplicate": "Již importováno",
       "saved": "Importováno",
