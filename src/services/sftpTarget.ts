@@ -1,6 +1,6 @@
 import { sftpOpen, sftpConnect, ftpConnect, webdavConnect } from "@/services/sftp";
-import { reportWakeStep, wakeBeforeConnect } from "@/services/wakeOnLan";
-import { inBackground, withAuthPrompts } from "@/services/authPrompt";
+import { reportWakeStep, wakeBeforeConnect, type WakeDeps } from "@/services/wakeOnLan";
+import { withConnectPrompts } from "@/services/authPrompt";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy, resolveFirstHop } from "@/services/proxy";
 import { resolveKeepalive } from "@/utils/keepalive";
@@ -50,6 +50,11 @@ export async function connectFileBackend(
   return sftpConnectToConnection(conn, connectId, relink, interactive && !background);
 }
 
+export async function prepareSshDial(conn: Connection, onWaiting?: WakeDeps["onWaiting"]) {
+  await wakeBeforeConnect(conn, { onWaiting });
+  return Promise.all([resolveConnectionCredentials(conn), resolveJumpHosts(conn), resolveFirstHop(conn)]);
+}
+
 /** `interactive`: the caller shows the server's sign-in questions for `connectId` (see ConnectionOverlay). */
 export async function sftpConnectToConnection(
   conn: Connection,
@@ -57,12 +62,7 @@ export async function sftpConnectToConnection(
   relink?: string,
   interactive = false,
 ): Promise<string> {
-  await wakeBeforeConnect(conn, { onWaiting: reportWakeStep(`sftp-step-${connectId}`, conn.host) });
-  const [creds, jumpHosts, route] = await Promise.all([
-    resolveConnectionCredentials(conn),
-    resolveJumpHosts(conn),
-    resolveFirstHop(conn),
-  ]);
+  const [creds, jumpHosts, route] = await prepareSshDial(conn, reportWakeStep(`sftp-step-${connectId}`, conn.host));
   const ka = resolveKeepalive(resolveHostKeepalive(conn.keepalive_preset));
   const connect = () => sftpConnect({
     connectId,
@@ -81,6 +81,5 @@ export async function sftpConnectToConnection(
     interactive: true,
     ...route,
   });
-  const answered = () => withAuthPrompts("sftp-auth-prompt", connectId, () => conn, connect);
-  return interactive ? answered() : inBackground(connectId, answered);
+  return withConnectPrompts("sftp-auth-prompt", connectId, conn, interactive, connect);
 }

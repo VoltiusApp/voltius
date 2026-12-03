@@ -1790,6 +1790,14 @@
             "label": "Veri içe aktar",
             "description": "Bağlantıları, kimlikleri, SSH anahtarlarını, kod parçacıklarını ve port yönlendirme kurallarını bir kasaya içe aktarır. Mevcut öğelerin üzerine asla yazılmaz."
           },
+          "databaseRead": {
+            "label": "Açık veritabanlarınızı görme",
+            "description": "Açık veritabanı sekmelerini listeleme ve şemalarını okuma: tablolar, görünümler ve sütun türleri. Tablo verilerini asla okumaz."
+          },
+          "databaseQuery": {
+            "label": "Veritabanlarınızı sorgulama",
+            "description": "Açık veritabanı sekmelerinde salt okunur SQL çalıştırma, döndürülen satırları okuma veya dışa aktarma, çalıştırmanız için bir sekmenin düzenleyicisine SQL yerleştirme ve çalışan bir sorguyu iptal etme. Verileri değiştirecek ifadeler reddedilir."
+          },
           "storage": {
             "label": "Eklenti verilerini sakla",
             "description": "Bu eklentinin kendi ayarlarını ve verilerini cihazınıza kaydeder."

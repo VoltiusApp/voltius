@@ -1,0 +1,476 @@
+import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type MutableRefObject } from "react";
+import { useTranslation } from "react-i18next";
+import type { EditorView } from "@codemirror/view";
+import type { Connection } from "@/types";
+import { ROW_LIMITS, activeTab, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
+import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
+import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
+import { usePointerDrag } from "@/hooks/usePointerDrag";
+import { useCopiedFlash } from "@/hooks/useCopiedFlash";
+import { DragHandle } from "@/components/shared/DragHandle";
+import { FormSelect } from "@/components/shared/FormSelect";
+import { ToolbarButton } from "@/components/shared/ToolbarButton";
+import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
+import { FilterInput } from "@/components/shared/ToolbarViewControls";
+import { CARD_PANE } from "@/components/shared/paneFrame";
+import { SlideOver, SlideOverHeader } from "@/components/shared/slideOver";
+import { Pills } from "@/components/shared/Pills";
+import { PanelHeaderIconButton } from "@/components/shared/Panel";
+import { toTsv } from "@/lib/database/results";
+import type { RowKey } from "@/lib/database/editing";
+import { writeClipboard } from "@/utils/clipboard";
+import { primaryModifierLabel } from "@/utils/primaryModifier";
+import { SchemaExplorer } from "./SchemaExplorer";
+import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
+import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
+import { ResultsGrid, type GridEditor } from "./shared/ResultsGrid";
+import { ChangesPreview, DiscardStagedPrompt, useResultEditing, type ResultEditing } from "./shared/useResultEditing";
+import { ResultsSummary } from "./shared/ResultsSummary";
+import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
+import { useResultsView } from "./shared/useResultsView";
+import { menuItems, resultsExportHeader, useResultsExportChoices } from "./shared/ExportControls";
+import { QueryHistoryList, SavedQueryList, useSaveAction, useTabClose, type QueryFormTarget } from "./shared/QueryLibrary";
+import { SavedQueryForm, savedQueryFormTitle } from "./shared/SavedQueryForm";
+import { QueryTabStrip } from "./QueryTabStrip";
+
+const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
+const LIBRARY_WIDTH = 320;
+type Library = "history" | "saved";
+const EDITOR_RATIO = { min: 0.15, max: 0.85, step: 0.05 };
+type Range = { min: number; max: number; step: number };
+const clamp = (v: number, { min, max }: Range) => Math.min(max, Math.max(min, v));
+
+function GapHandle({ axis, label, drag, value, range, defaultValue, onResize }: {
+  axis: "x" | "y";
+  label: string;
+  drag: ReturnType<typeof usePointerDrag>;
+  value: number;
+  range: Range;
+  defaultValue: number;
+  onResize: (value: number) => void;
+}) {
+  const [less, more] = axis === "x" ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+  return (
+    <DragHandle
+      axis={axis}
+      dragging={drag.dragging}
+      aria-label={label}
+      className={axis === "x" ? "relative z-10 w-3 -mx-3 shrink-0 self-stretch" : "relative z-10 h-3 -my-3 shrink-0"}
+      onDoubleClick={() => onResize(defaultValue)}
+      onKeyDown={(e) => {
+        const dir = e.key === more ? 1 : e.key === less ? -1 : 0;
+        if (dir) onResize(clamp(value + dir * range.step, range));
+      }}
+      {...drag.handlers}
+    />
+  );
+}
+
+export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
+  sessionId: string; connection: Connection; statusBarVisible: boolean;
+}) {
+  const engine = connection.database?.engine ?? "postgres";
+  const { session, status, connected } = useWorkspaceSession(sessionId, engine);
+  const layout = useUIStore((s) => s.databaseLayout);
+  const setLayout = useUIStore((s) => s.setDatabaseLayout);
+  const columnRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const [library, setLibrary] = useState<Library | null>(null);
+  const [queryForm, setQueryForm] = useState<QueryFormTarget | null>(null);
+  const showLibrary = (next: Library | null) => { setLibrary(next); setQueryForm(null); };
+  const openForm = (target: QueryFormTarget) => { setLibrary("saved"); setQueryForm(target); };
+  const addTab = useDatabaseStore((s) => s.addTab);
+  const tabClose = useTabClose(sessionId);
+  const { t } = useTranslation();
+
+  const explorerDrag = usePointerDrag({
+    cursor: "col-resize",
+    begin: (e) => ({ x: e.clientX, width: layout.explorerWidth }),
+    move: (e, start) => setLayout({ explorerWidth: clamp(start.width + e.clientX - start.x, EXPLORER_WIDTH) }),
+  });
+  const editorDrag = usePointerDrag({
+    cursor: "row-resize",
+    begin: () => columnRef.current?.getBoundingClientRect() ?? null,
+    move: (e, rect) => {
+      if (rect) setLayout({ editorRatio: clamp((e.clientY - rect.top) / rect.height, EDITOR_RATIO) });
+    },
+  });
+
+  if (!session) return null;
+
+  const tabKeys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const add = matchShortcut("new-tab", e.nativeEvent);
+    if (!add && !matchShortcut("close-tab", e.nativeEvent)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (add) addTab(sessionId);
+    else tabClose.request(activeTab(session));
+  };
+
+  return (
+    <div className="absolute inset-0 flex flex-col bg-(--t-bg-base)" onKeyDown={tabKeys}>
+      <div className="flex flex-1 min-h-0 gap-3 p-3">
+        <SchemaExplorer sessionId={sessionId} connection={connection} connected={connected} style={{ width: layout.explorerWidth }} />
+        <GapHandle
+          axis="x"
+          label={t("database.workspace.resizeExplorer")}
+          drag={explorerDrag}
+          value={layout.explorerWidth}
+          range={EXPLORER_WIDTH}
+          defaultValue={DATABASE_LAYOUT_DEFAULT.explorerWidth}
+          onResize={(explorerWidth) => setLayout({ explorerWidth })}
+        />
+        <div ref={columnRef} className="flex flex-col flex-1 min-w-0 gap-3">
+          <div className={`relative flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={{ height: `${layout.editorRatio * 100}%` }}>
+            <QueryTabStrip sessionId={sessionId} session={session} onClose={tabClose.request} />
+            <QueryToolbar
+              sessionId={sessionId}
+              session={session}
+              connection={connection}
+              connected={connected}
+              viewRef={viewRef}
+              library={library}
+              onLibrary={showLibrary}
+              onForm={openForm}
+            />
+            <SqlEditor sessionId={sessionId} viewRef={viewRef}>
+              <RunHint />
+            </SqlEditor>
+          </div>
+          <GapHandle
+            axis="y"
+            label={t("database.workspace.resizeEditor")}
+            drag={editorDrag}
+            value={layout.editorRatio}
+            range={EDITOR_RATIO}
+            defaultValue={DATABASE_LAYOUT_DEFAULT.editorRatio}
+            onResize={(editorRatio) => setLayout({ editorRatio })}
+          />
+          <ResultsPane sessionId={sessionId} session={session} connection={connection} />
+        </div>
+        {library && (
+          <LibraryPanel
+            library={library}
+            onLibrary={showLibrary}
+            form={queryForm}
+            onForm={openForm}
+            sessionId={sessionId}
+            session={session}
+            connection={connection}
+          />
+        )}
+      </div>
+      <DiscardStagedPrompt sessionId={sessionId} session={session} />
+      {tabClose.confirm}
+      <DatabaseStatusStrip connection={connection} status={status} running={session.tabs.some(isRunning)} visible={statusBarVisible} />
+    </div>
+  );
+}
+
+function LibraryPanel({ library, onLibrary, form, onForm, sessionId, session, connection }: {
+  library: Library;
+  onLibrary: (next: Library | null) => void;
+  form: QueryFormTarget | null;
+  onForm: (target: QueryFormTarget) => void;
+  sessionId: string;
+  session: DbSessionState;
+  connection: Connection;
+}) {
+  const { t } = useTranslation();
+  const list = { sessionId, session, connection };
+  const closeForm = () => onLibrary("saved");
+  return (
+    <div data-db-library={library} className={`relative flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={{ width: LIBRARY_WIDTH }}>
+      <div className="flex flex-col gap-2 px-2 pt-2 pb-2 shrink-0 border-b border-b-(--t-border)">
+        <div className="flex items-center gap-2 pl-1">
+          <h2 className="flex-1 min-w-0 truncate text-sm font-semibold text-(--t-text-primary)">{t(`database.${library}.toggle`)}</h2>
+          <PanelHeaderIconButton icon="lucide:x" title={t("common.action.close")} onClick={() => onLibrary(null)} />
+        </div>
+        <Pills<Library>
+          labelled
+          value={library}
+          onChange={onLibrary}
+          options={[
+            { value: "history", label: t("database.history.title"), icon: "lucide:history" },
+            { value: "saved", label: t("database.saved.title"), icon: "lucide:bookmark" },
+          ]}
+        />
+      </div>
+      {library === "history" ? <QueryHistoryList {...list} /> : <SavedQueryList {...list} onForm={onForm} />}
+      <SlideOver open={!!form} className="z-20 flex flex-col bg-(--t-bg-card)">
+        {form && (
+          <>
+            <SlideOverHeader icon="lucide:bookmark-plus" title={savedQueryFormTitle(t, form)} onBack={closeForm} />
+            <SavedQueryForm {...list} key={form.snippet?.id ?? "new"} target={form} onDone={closeForm} />
+          </>
+        )}
+      </SlideOver>
+    </div>
+  );
+}
+
+function QueryToolbar({ sessionId, session, connection, connected, viewRef, library, onLibrary, onForm }: {
+  sessionId: string;
+  session: DbSessionState;
+  connection: Connection;
+  connected: boolean;
+  viewRef: MutableRefObject<EditorView | null>;
+  library: Library | null;
+  onLibrary: (next: Library | null) => void;
+  onForm: (target: QueryFormTarget) => void;
+}) {
+  const { t } = useTranslation();
+  const runAll = useDatabaseStore((s) => s.runAll);
+  const cancel = useDatabaseStore((s) => s.cancel);
+  const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
+  const save = useSaveAction(sessionId, session, connection, () => onForm({}));
+  const tab = activeTab(session);
+  const running = isRunning(tab);
+  const toggle = (next: Library) => onLibrary(library === next ? null : next);
+  const idle = connected && !isBusy(session);
+  const mod = primaryModifierLabel("Enter");
+  return (
+    <div className="flex items-center gap-2 px-2 py-2 shrink-0 border-b border-b-(--t-border) bg-(--t-bg-card)">
+      <ToolbarButton
+        variant="accent"
+        icon="lucide:play"
+        label={t("database.workspace.toolbar.run")}
+        title={t("database.workspace.toolbar.runTip", { keys: `${mod}+Enter` })}
+        disabled={!idle}
+        onClick={() => runEditorSelection(sessionId, viewRef.current)}
+      />
+      <ToolbarButton
+        icon="lucide:list-video"
+        label={t("database.workspace.toolbar.runAll")}
+        title={t("database.workspace.toolbar.runAllTip", { keys: `${mod}+Shift+Enter` })}
+        disabled={!idle}
+        onClick={() => void runAll(sessionId)}
+      />
+      <ToolbarButton
+        variant={running ? "warning" : "neutral"}
+        icon="lucide:square"
+        iconSize={16}
+        label={t("common.action.cancel")}
+        disabled={!running}
+        onClick={() => void cancel(sessionId)}
+      />
+      <div className="ml-auto flex items-center gap-2">
+        <ToolbarButton
+          compact
+          icon="lucide:bookmark-plus"
+          iconSize={18}
+          label={save.label}
+          title={save.title}
+          disabled={save.disabled}
+          onClick={save.run}
+        />
+        <ToolbarButton compact pressed={library === "history"} icon="lucide:history" iconSize={18} label={t("database.history.toggle")} onClick={() => toggle("history")} />
+        <ToolbarButton compact pressed={library === "saved"} icon="lucide:bookmark" iconSize={18} label={t("database.saved.toggle")} onClick={() => toggle("saved")} />
+      </div>
+      <FormSelect
+        className="shrink-0 w-36"
+        ariaLabel={t("database.workspace.toolbar.rowLimit")}
+        title={t("database.workspace.toolbar.rowLimit")}
+        value={String(tab.rowLimit)}
+        options={ROW_LIMITS.map((n) => ({ value: String(n), label: rowLimitLabel(t, n) }))}
+        onChange={(v) => setRowLimit(sessionId, Number(v))}
+      />
+    </div>
+  );
+}
+
+function RunHint() {
+  const { t } = useTranslation();
+  const mod = primaryModifierLabel("Enter");
+  const key = (label: string) => (
+    <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-(--t-bg-input) text-(--t-text-primary)" style={{ boxShadow: "var(--t-ring)" }}>{label}</kbd>
+  );
+  return (
+    <div className="absolute right-3 bottom-2 z-10 flex items-center gap-3 text-xs pointer-events-none text-(--t-text-dim)" aria-hidden>
+      <span className="flex items-center gap-1.5">{key(`${mod} ↵`)}{t("database.workspace.hint.run")}</span>
+      <span className="flex items-center gap-1.5">{key(`${mod}+Shift ↵`)}{t("database.workspace.hint.runAll")}</span>
+    </div>
+  );
+}
+
+type EditButtonProps = Omit<ComponentProps<typeof ToolbarButton>, "onClick"> & { block: string | null; onClick: () => void };
+
+function EditButton({ block, onClick, title, ...rest }: EditButtonProps) {
+  return (
+    <ToolbarButton
+      iconSize={14}
+      className="h-7! px-2.5! text-xs!"
+      aria-disabled={!!block || undefined}
+      title={block ?? title}
+      onClick={() => { if (!block) onClick(); }}
+      {...rest}
+    />
+  );
+}
+
+function EditControls({ editing, selection, applying, onReview }: {
+  editing: ResultEditing; selection: ReadonlySet<RowKey>; applying: boolean; onReview: () => void;
+}) {
+  const { t } = useTranslation();
+  const { blocked, count, canUndo, dispatch, rows } = editing;
+  const keys = [...selection];
+  const restore = keys.length > 0 && keys.every((k) => rows.find((r) => r.key === k)?.state === "deleted");
+  const busy = editing.locked;
+  const nothing = busy ?? (count === 0 ? t("database.workspace.edit.noChanges") : null);
+  return (
+    <div className="flex items-center gap-1.5">
+      <EditButton compact icon="lucide:plus" label={t("database.workspace.edit.addRow")} block={blocked} onClick={() => dispatch({ type: "add" })} />
+      <EditButton
+        compact
+        icon={restore ? "lucide:archive-restore" : "lucide:trash-2"}
+        label={t(restore ? "database.workspace.edit.restoreRows" : "database.workspace.edit.deleteRows")}
+        block={blocked ?? (keys.length ? null : t("database.workspace.edit.selectRows"))}
+        onClick={() => dispatch({ type: "toggleDelete", rows: keys })}
+      />
+      {(count > 0 || canUndo) && (
+        <>
+          <span className="w-px h-4 mx-1 bg-(--t-border)" aria-hidden />
+          <span className="text-xs font-semibold tabular-nums whitespace-nowrap text-(--t-status-warning)" role="status">
+            {editing.countLabel}
+          </span>
+          <EditButton
+            compact
+            icon="lucide:undo-2"
+            label={t("database.workspace.edit.undo")}
+            title={t("database.workspace.edit.undoTip", { keys: `${primaryModifierLabel("z")}+Z` })}
+            block={canUndo ? busy : nothing}
+            onClick={() => dispatch({ type: "undo" })}
+          />
+          <EditButton icon="lucide:x" label={t("database.workspace.edit.discard")} block={nothing} onClick={() => dispatch({ type: "discard" })} />
+          <EditButton icon="lucide:file-code" label={t("database.workspace.edit.review")} block={nothing} onClick={onReview} />
+          <EditButton
+            variant="accent"
+            icon="lucide:check"
+            label={t(applying ? "database.workspace.edit.applying" : "database.workspace.edit.apply")}
+            block={nothing}
+            onClick={editing.apply}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function ResultsPane({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
+  const { t } = useTranslation();
+  const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const filterHint = useShortcutHint("filter");
+  const { copied, flash } = useCopiedFlash(1500);
+  const exportMenu = useContextMenu();
+  const exportChoices = useResultsExportChoices(sessionId);
+  const tab = activeTab(session);
+  const { result, resultsFilter } = tab;
+  const { indices, kinds } = useResultsView(result, resultsFilter);
+  const editing = useResultEditing(sessionId, session, connection, indices);
+  const [selection, setSelection] = useState<ReadonlySet<RowKey>>(new Set());
+  const [reviewing, setReviewing] = useState(false);
+  const columns = result?.columns;
+  useEffect(() => setSelection(new Set()), [columns]);
+
+  const focusSearch = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!matchShortcut("filter", e.nativeEvent)) return;
+    e.preventDefault();
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  };
+  const copy = () => {
+    if (!result?.columns) return;
+    void writeClipboard(toTsv(result.columns, editing.rows.map((r) => r.cells))).then(() => flash());
+  };
+  const editor: GridEditor = {
+    ...editing.cells,
+    selected: selection,
+    onSelect: setSelection,
+    onSet: (row, col, value) => editing.setCells(row, { [col]: value }),
+    onUndo: () => editing.dispatch({ type: "undo" }),
+  };
+  const review = reviewing && editing.count > 0 && editing.plan;
+
+  return (
+    <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`} onKeyDown={focusSearch}>
+      {result && (
+        <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
+          <ResultsSummary result={result} shown={indices.length} className="shrink-0 whitespace-nowrap text-xs text-(--t-text-secondary) tabular-nums" />
+          {result.columns && (
+            <>
+              <div className="ml-auto">
+                <EditControls editing={editing} selection={selection} applying={tab.applying} onReview={() => setReviewing(true)} />
+              </div>
+              <FilterInput
+                value={resultsFilter}
+                onChange={(v) => setResultsFilter(sessionId, v)}
+                placeholder={t("database.workspace.results.search")}
+                width={200}
+                hint={filterHint}
+                inputRef={searchRef}
+              />
+              <ToolbarButton
+                icon={copied ? "lucide:check" : "lucide:copy"}
+                iconSize={14}
+                label={copied ? t("database.workspace.results.copied") : t("common.action.copy")}
+                title={t("database.workspace.results.copyTip")}
+                className="h-7! px-2.5! text-xs!"
+                disabled={indices.length === 0}
+                onClick={copy}
+              />
+              <ToolbarButton
+                icon="lucide:download"
+                iconSize={14}
+                label={t("database.export.button")}
+                aria-haspopup="menu"
+                className="h-7! px-2.5! text-xs!"
+                onClick={(e) => exportMenu.openAt(e.currentTarget.getBoundingClientRect())}
+              />
+              {exportMenu.pos && (
+                <ContextMenu
+                  pos={exportMenu.pos}
+                  onClose={exportMenu.close}
+                  header={resultsExportHeader(t, result)}
+                  items={menuItems(exportChoices)}
+                />
+              )}
+            </>
+          )}
+        </div>
+      )}
+      <ResultsOutput
+        sessionId={sessionId}
+        session={session}
+        bannerClassName="mx-3 mt-3"
+        renderRows={(columns, rows) => (
+          <ResultsGrid columns={columns} measured={rows} rows={editing.rows} kinds={kinds} query={resultsFilter} editor={editor} />
+        )}
+      />
+      <SlideOver open={!!review} className="z-20 flex flex-col bg-(--t-bg-card)">
+        {review && (
+          <>
+            <SlideOverHeader
+              icon="lucide:file-code"
+              title={editing.reviewTitle}
+              onBack={() => setReviewing(false)}
+              actions={(
+                <ToolbarButton
+                  variant="accent"
+                  icon="lucide:check"
+                  iconSize={14}
+                  className="h-7! px-2.5! text-xs!"
+                  label={t("database.workspace.edit.apply")}
+                  disabled={!!editing.locked}
+                  onClick={() => { setReviewing(false); editing.apply(); }}
+                />
+              )}
+            />
+            <ChangesPreview sessionId={sessionId} session={session} plan={review} bannerClassName="mx-3 mt-3" />
+          </>
+        )}
+      </SlideOver>
+      {editing.confirm}
+    </div>
+  );
+}

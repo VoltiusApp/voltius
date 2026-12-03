@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
-import { useAllSnippets } from "@/hooks/useAllSnippets";
+import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { SnippetChooserList } from "@/components/snippets/SnippetChooserList";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { PickerSearch } from "@/components/shared/pickerParts";
@@ -20,7 +20,7 @@ export function HostCommandField({ slot, text, snippetId, onChangeText, onChange
   const [choosing, setChoosing] = useState(false);
   const [search, setSearch] = useState("");
   const rowRef = useRef<HTMLDivElement>(null);
-  const snippets = useAllSnippets();
+  const snippets = useRunnableSnippets();
   const picked = snippetId ? snippets.find((s) => s.id === snippetId) : undefined;
   const placeholder = slot === "pre"
     ? t("connections.common.preCommandPlaceholder")

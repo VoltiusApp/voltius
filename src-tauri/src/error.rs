@@ -134,6 +134,12 @@ error_codes! {
     DeviceAccessExpired,
     DeviceReadOnly,
     DeviceForgotten,
+    // Database clients.
+    DbReadOnly,
+    DbTlsFailed,
+    DbCancelled,
+    DbClosed,
+    DbConflict,
 }
 
 /// A lower-level failure whose cause may have an [`ErrorCode`]. The one place
@@ -303,6 +309,26 @@ impl Classify for crate::ssh::client::HopError {
     }
 }
 
+impl Classify for voltius_db::DbError {
+    fn error_code(&self) -> Option<ErrorCode> {
+        use voltius_db::DbErrorKind as K;
+        match self.kind {
+            K::Auth => Some(ErrorCode::LoginRejected),
+            K::Timeout => Some(ErrorCode::TimedOut),
+            K::Tls => Some(ErrorCode::DbTlsFailed),
+            K::ReadOnly => Some(ErrorCode::DbReadOnly),
+            K::Cancelled => Some(ErrorCode::DbCancelled),
+            K::Closed => Some(ErrorCode::DbClosed),
+            K::Conflict => Some(ErrorCode::DbConflict),
+            K::Network | K::Syntax | K::Unsupported | K::Other => None,
+        }
+    }
+
+    fn error_params(&self) -> Vec<(&'static str, String)> {
+        self.row.iter().map(|row| ("row", row.clone())).collect()
+    }
+}
+
 #[derive(Debug, Error)]
 pub enum AppError {
     #[error("{0}")]
@@ -373,6 +399,13 @@ impl AppError {
             AppError::Io(e) => e.error_code(),
             AppError::Json(_) | AppError::Msg(_) => None,
         }
+    }
+}
+
+impl From<voltius_db::DbError> for AppError {
+    fn from(e: voltius_db::DbError) -> Self {
+        let message = e.message.clone();
+        Self::maybe_coded(&e, message)
     }
 }
 

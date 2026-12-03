@@ -5,7 +5,8 @@
       "serial": "SERİ",
       "multiplayer": "MPX",
       "local": "YEREL",
-      "web": "WEB"
+      "web": "WEB",
+      "database": "DB"
     },
     "header": {
       "copied": "Kopyalandı!",

@@ -8,6 +8,7 @@ import { isMobileShell } from "@/utils/platform";
 import { FormSection } from "@/components/shared/Panel";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import type { Connection, Identity } from "@/types";
 
@@ -87,7 +88,7 @@ export function LinkedToSection({ hosts, identities = [], unlink, onLeave }: {
           </LinkedRow>
         ))}
         {hosts.map((c) => {
-          const displayIcon = c.icon || c.distro;
+          const displayIcon = connectionIconKey(c);
           const allowed = unlink?.allowed(c) ?? false;
           return (
             <LinkedRow

@@ -46,9 +46,9 @@ export function BrowserCheckPanel({ kind, url, banner, code, autoOpen, onCancel 
   );
 
   return (
-    <div className="ml-8 mt-2 space-y-2 text-left">
+    <div className={url ? "my-3 space-y-3 rounded-lg border border-(--t-border) bg-(--t-bg-elevated) p-4 text-left @sm:ml-8" : "ml-8 mt-2 text-left"}>
       {url && (
-        <div className="space-y-2 rounded-lg border border-(--t-border) bg-(--t-bg-elevated) p-3 text-xs">
+        <div className="space-y-2 text-xs">
           <div role="status" className="flex items-center gap-2 font-semibold text-(--t-text-primary)">
             <Icon icon="lucide:shield-check" width={14} />
             {text("title")}
@@ -61,15 +61,15 @@ export function BrowserCheckPanel({ kind, url, banner, code, autoOpen, onCancel 
         </div>
       )}
       {browserFailed && <p role="alert" className="text-xs text-status-error">{text("manual")}</p>}
-      <div className="flex flex-wrap gap-2">
+      <div className={url ? "grid grid-cols-2 gap-2 @sm:flex" : "flex"}>
         {url && <>
-          <button className="btn btn-primary rounded-lg px-3 py-2 text-xs" onClick={open}>{text("open")}</button>
-          <button className="btn btn-secondary rounded-lg px-3 py-2 text-xs" onClick={() => copy(url)}>
+          <button className="btn btn-primary col-span-full rounded-lg px-3 py-2 text-xs" onClick={open}>{text("open")}</button>
+          <button className="btn btn-secondary rounded-lg px-3 py-2 text-xs last:col-span-full" onClick={() => copy(url)}>
             {text(copied ? "copied" : "copy")}
           </button>
         </>}
         {onCancel && (
-          <button className="btn btn-ghost rounded-lg px-3 py-2 text-xs" disabled={!!dismissBlocked} title={dismissBlocked} onClick={onCancel}>
+          <button className="btn btn-ghost rounded-lg px-3 py-2 text-xs @sm:not-only:ml-auto" disabled={!!dismissBlocked} title={dismissBlocked} onClick={onCancel}>
             {t("common.action.cancel")}
           </button>
         )}

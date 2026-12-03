@@ -32,6 +32,7 @@ export const CONNECTION_TOOLS = new Set([
   "connection_update",
   "connection_delete",
   "open_session",
+  "database_open",
   "key_add_to_host",
 ]);
 

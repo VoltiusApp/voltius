@@ -7,6 +7,7 @@ const BADGE_KEY = {
   multiplayer: "panes.badge.multiplayer",
   local: "panes.badge.local",
   web: "panes.badge.web",
+  database: "panes.badge.database",
 } as const;
 
 export function SessionTypeBadge({ type }: { type: TerminalSession["type"] }) {

@@ -28,7 +28,7 @@ import { usePluginStateStore } from "@/stores/pluginStateStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { NotificationSource } from "@/stores/notificationStore";
 import { catalogIcon } from "@/plugins/catalogIcon";
-import { useSessionStore, mainSessionStore, addSession, localSessionDraft, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
+import { useSessionStore, mainSessionStore, addSession, localSessionDraft, revealMobileDatabase, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
 import { useTeamStore } from "@/stores/teamStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useFolderStore } from "@/stores/folderStore";
@@ -110,9 +110,13 @@ import { createObjectsAPI, type ObjectPorts } from "./domains/objects";
 import { createSnippetsAPI, type SnippetPorts } from "./domains/snippets";
 import { createPortForwardsAPI, type PortForwardPorts } from "./domains/portForwarding";
 import { createKnownHostsAPI, type KnownHostPorts } from "./domains/knownHosts";
+import { createDatabasesAPI, type DatabasePorts } from "./domains/databases";
+import { dbSchema, dbSplit } from "@/services/database";
 import { listKnownHosts, deleteKnownHost, trustKnownHost } from "@/services/knownHosts";
 import { createHistoryAPI, type HistoryPorts } from "./domains/history";
 import { useCommandHistoryStore } from "@/stores/commandHistoryStore";
+import { useDatabaseWorkbenchStore } from "@/stores/databaseWorkbenchStore";
+import { withoutSavedQueries } from "@/lib/database/savedQueries";
 import {
   detach as detachPaneOf,
   focus as focusPaneOf,
@@ -569,7 +573,7 @@ const snippetPorts: SnippetPorts = {
   hydrate: () => useSnippetStore.getState().loadSnippets(),
   list: () => {
     const s = useSnippetStore.getState();
-    return [...s.snippets, ...Object.values(s.teamSnippets).flat()];
+    return withoutSavedQueries([...s.snippets, ...Object.values(s.teamSnippets).flat()]);
   },
   create: (data) => useSnippetStore.getState().createSnippet(data),
   update: (id, data) => useSnippetStore.getState().updateSnippet(id, data),
@@ -618,6 +622,30 @@ const knownHostPorts: KnownHostPorts = {
   remove: (id) => deleteKnownHost(id),
   trust: (input) => trustKnownHost(input),
   isTeamVault: isTeamVaultId,
+};
+
+const databaseModule = () => import("@/stores/databaseStore");
+const databaseStore = () => databaseModule().then((m) => m.useDatabaseStore.getState());
+
+const databasePorts: DatabasePorts = {
+  sessions: () => useSessionStore.getState().sessions,
+  subscribe: (listener) => useSessionStore.subscribe(listener),
+  connection: (id) => findAnyConnection(id),
+  schema: dbSchema,
+  split: dbSplit,
+  run: async (sessionId, engine, sql, rowLimit) => (await databaseStore()).runAgent(sessionId, engine, sql, rowLimit),
+  cancel: async (sessionId) => (await databaseStore()).cancelAgentRun(sessionId),
+  draft: async (sessionId, engine, sql, mode, options) => (await databaseStore()).draft(sessionId, engine, sql, mode, options),
+  stage: async (sessionId, changes, readOnly) => (await databaseStore()).stageRequested(sessionId, changes, readOnly),
+  tabs: async (sessionId) => {
+    const { tabSummaries, useDatabaseStore } = await databaseModule();
+    return tabSummaries(useDatabaseStore.getState().sessions[sessionId]);
+  },
+  record: (entry) => useDatabaseWorkbenchStore.getState().record(entry),
+  focus: (sessionId) => {
+    if (isMobileShell()) revealMobileDatabase(sessionId);
+    else focusPaneOf(panePorts, sessionId);
+  },
 };
 
 const historyPorts: HistoryPorts = {
@@ -967,6 +995,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
   const portForwardsApi = createPortForwardsAPI(portForwardPorts);
   const knownHostsApi = createKnownHostsAPI(knownHostPorts);
   const historyApi = createHistoryAPI(historyPorts);
+  const databasesApi = createDatabasesAPI(databasePorts);
 
   const api: PluginAPI = {
     pluginId: id,
@@ -2328,6 +2357,45 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requireGated("importexport:write");
         if (!whileActive("importExport.sshConfigSync")) return { ok: false, error: inactiveError(id) };
         return sshConfigSyncNow();
+      },
+    },
+
+    databases: {
+      list() {
+        requireGated("database:read");
+        return databasesApi.list();
+      },
+      schema(sessionId) {
+        requireGated("database:read");
+        return databasesApi.schema(sessionId);
+      },
+      query(sessionId, sql, rowLimit) {
+        requireGated("database:query");
+        return databasesApi.query(sessionId, sql, rowLimit);
+      },
+      export(sessionId, source, format) {
+        requireGated("database:query");
+        return databasesApi.export(sessionId, source, format);
+      },
+      whenConnected(sessionId, timeoutMs) {
+        requireGated("database:read");
+        return databasesApi.whenConnected(sessionId, timeoutMs);
+      },
+      cancel(sessionId) {
+        requireGated("database:query");
+        return databasesApi.cancel(sessionId);
+      },
+      draft(sessionId, sql, mode, options) {
+        requireGated("database:query");
+        return databasesApi.draft(sessionId, sql, mode, options);
+      },
+      tabs(sessionId) {
+        requireGated("database:read");
+        return databasesApi.tabs(sessionId);
+      },
+      stageChanges(sessionId, changes) {
+        requireGated("database:query");
+        return databasesApi.stageChanges(sessionId, changes);
       },
     },
 

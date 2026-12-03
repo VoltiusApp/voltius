@@ -37,7 +37,7 @@ async function findIdentity(id: string) {
   return findLoadedIdentity(id);
 }
 
-function toJumpHost(host: string, port: number, creds: ResolvedCredentials, fallbackUsername = ""): ResolvedJumpHost {
+export function toJumpHost(host: string, port: number, creds: ResolvedCredentials, fallbackUsername = ""): ResolvedJumpHost {
   const { password, privateKey, passphrase } = creds;
   return { host, port, username: creds.username || fallbackUsername, password, privateKey, passphrase };
 }

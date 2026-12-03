@@ -7,6 +7,7 @@ import { matchesSearch, compareConnections } from "@/utils/connectionFilter";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { TeamVaultNotes } from "@/components/shared/VaultUnavailableNote";
 import { AvatarTile } from "@/components/shared/AvatarTile";
+import { avatarIconName } from "@/components/shared/ConnectionAvatar";
 import { useConnectionStore, connectionToFormData } from "@/stores/connectionStore";
 import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
@@ -99,6 +100,7 @@ export default function HostsPage() {
   const [search, setSearch] = useState("");
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [showForm, setShowForm] = useState(false);
+  const [draftIcon, setDraftIcon] = useState("");
   const [showSerialForm, setShowSerialForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newPlacement, setNewPlacement] = useState<NewObjectPlacement>();
@@ -578,6 +580,7 @@ export default function HostsPage() {
     vaults: editing ? vaultOptions.filter((v) => v.id !== (editing.vault_id ?? "personal")) : [],
     onMoveToVault: editing ? (vaultId: string) => handleMoveToVault(editing, vaultId) : undefined,
     onCopyToVault: editing ? (vaultId: string) => handleCopyToVault(editing, vaultId) : undefined,
+    onIconChange: editing ? undefined : setDraftIcon,
   };
 
   return (
@@ -778,7 +781,7 @@ export default function HostsPage() {
                     data-drag-surface="true"
                     {...cardGridProps(layoutMode, "wide")}
                   >
-                    {(showForm || showSerialForm) && !editing && <DraftHostCard layout={layoutMode} serial={showSerialForm} />}
+                    {(showForm || showSerialForm) && !editing && <DraftHostCard layout={layoutMode} serial={showSerialForm} iconKey={draftIcon} />}
                     {mainHosts.map(renderHost)}
                   </div>
                 </div>
@@ -861,9 +864,9 @@ export default function HostsPage() {
   );
 }
 
-function DraftHostCard({ layout, serial = false }: { layout: "grid" | "list"; serial?: boolean }) {
+function DraftHostCard({ layout, serial = false, iconKey }: { layout: "grid" | "list"; serial?: boolean; iconKey: string }) {
   const { t } = useTranslation();
-  const icon = serial ? "lucide:ethernet-port" : "lucide:server";
+  const icon = avatarIconName(iconKey, serial);
   const label = serial ? t("hosts.toolbar.newSerialHost") : t("hosts.toolbar.newHost");
   if (layout === "list") {
     return (

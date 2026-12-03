@@ -4,6 +4,7 @@ members = [
   "crates/voltius-cli",
   "crates/voltius-crypto",
   "crates/voltius-crypto-wasm",
+  "crates/voltius-db",
   "crates/voltius-diagnostics",
 ]
 resolver = "2"

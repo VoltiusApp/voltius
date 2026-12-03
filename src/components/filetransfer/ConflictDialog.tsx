@@ -4,6 +4,7 @@ import { Modal, ModalCard } from "@/components/shared/Modal";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { type FileEntry, type ConflictResolution, formatSize } from "./SFTPTypes";
+import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 
 export function ConflictDialog({ conflict, conflictNumber, totalConflicts, onResolve }: {
   conflict: FileEntry;
@@ -36,7 +37,7 @@ export function ConflictDialog({ conflict, conflictNumber, totalConflicts, onRes
 
         <div className="px-5 py-4">
           <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-(--t-bg-elevated) border border-(--t-border)">
-            <Icon icon={conflict.isDir ? "lucide:folder" : "lucide:file"} width={18} className="shrink-0" style={{ color: conflict.isDir ? "#f0c050" : "var(--t-text-dim)" }} />
+            <Icon icon={conflict.isDir ? "lucide:folder" : "lucide:file"} width={18} className="shrink-0" style={{ color: conflict.isDir ? FOLDER_ICON_COLOR : "var(--t-text-dim)" }} />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate text-(--t-text-primary)">{conflict.name}</p>
               {!conflict.isDir && <p className="text-xs text-(--t-text-dim)">{formatSize(conflict.size)}</p>}

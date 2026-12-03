@@ -1,0 +1,53 @@
+import type { Snippet, SnippetDatabaseScope, SnippetFormData, SnippetStep } from "@/types";
+
+export const isSavedQuery = (s: Pick<Snippet, "database">): boolean => !!s.database;
+
+/** Snippets a terminal can run: saved queries are SQL for the database workspace. */
+export const withoutSavedQueries = <T extends Pick<Snippet, "database">>(snippets: readonly T[]): T[] => snippets.filter((s) => !isSavedQuery(s));
+
+export const sqlSteps = (sql: string): SnippetStep[] => [{ kind: "script", content: sql }];
+
+export const savedQuerySql = (s: Pick<Snippet, "steps">): string =>
+  s.steps.flatMap((step) => (step.kind === "script" ? [step.content] : [])).join("\n");
+
+export const isGlobalQuery = (s: Pick<Snippet, "database">): boolean => !s.database?.connection_id;
+
+/** The host's saved queries and the global ones, live, by name. */
+export function savedQueriesFor(snippets: readonly Snippet[], hostId: string | null): Snippet[] {
+  return snippets
+    .filter((s) => !s.deleted_at && isSavedQuery(s) && (isGlobalQuery(s) || s.database?.connection_id === hostId))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** What the save form edits: a saved query's name, description and which hosts offer it. */
+export interface SavedQueryDetails { name: string; description: string; global: boolean }
+
+export const savedQueryDetails = (s: Pick<Snippet, "name" | "description" | "database">): SavedQueryDetails =>
+  ({ name: s.name, description: s.description ?? "", global: isGlobalQuery(s) });
+
+export const detailsChange = (d: SavedQueryDetails, hostId: string | null): Pick<SnippetFormData, "name" | "description" | "database"> => ({
+  name: d.name.trim(),
+  description: d.description.trim() || undefined,
+  database: d.global || !hostId ? {} : { connection_id: hostId },
+});
+
+export function savedQueryForm(
+  { details, sql, hostId, vaultId }: { details: SavedQueryDetails; sql: string; hostId: string | null; vaultId?: string },
+): SnippetFormData {
+  return {
+    ...detailsChange(details, hostId),
+    steps: sqlSteps(sql),
+    tags: [],
+    favorite: false,
+    only_for_connection_tags: [],
+    only_for_distros: [],
+    vault_id: vaultId,
+  };
+}
+
+/** Why the tab's SQL cannot be saved: nothing written, or nothing changed since the saved query it came from. */
+export const saveBlock = (sql: string, linked?: Pick<Snippet, "steps">): "empty" | "unchanged" | null =>
+  !sql.trim() ? "empty" : linked && savedQuerySql(linked) === sql ? "unchanged" : null;
+
+/** A host id is local to one machine: exported or shared, a saved query applies to every host. */
+export const portableScope = (s: Pick<Snippet, "database">): SnippetDatabaseScope | undefined => (s.database ? {} : undefined);

@@ -1,13 +1,13 @@
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import { useSessionStore } from "@/stores/sessionStore";
+import { useMobileSessionCount } from "../useMobileSessions";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import MobileTerminalTopBar from "../MobileTerminalTopBar";
 
 /** Chrome around the (separately mounted) session layer: persistent top bar or empty state. */
 export default function MobileTerminalScreen() {
   const { t } = useTranslation();
-  const hasSessions = useSessionStore((s) => s.sessions.length > 0);
+  const hasSessions = useMobileSessionCount() > 0;
   const setTab = useMobileNavStore((s) => s.setTab);
 
   if (!hasSessions) {

@@ -38,6 +38,21 @@ const tool = (ports: ToolSurfacePorts, name: string) =>
   buildConnectionTools(ports).find((t) => t.name === name)!;
 
 describe("connection mutation verbs", () => {
+  it("lists a database host with its engine, database, environment and read-only flag", async () => {
+    const pg = {
+      ...MINE, id: "d1", name: "orders", connection_type: "database", vault_id: "v1",
+      database: { engine: "postgres", database: "shop", environment: "production", read_only: true, ca_pem: "PEM" },
+    };
+    const { ports } = makePorts({ list: vi.fn(async () => [MINE, pg]) });
+    expect(await tool(ports, "list_connections").execute({})).toEqual([
+      { id: "c1", name: "mine", host: "m.example", ...AT_ROOT },
+      {
+        id: "d1", name: "orders", host: "m.example", vault_id: "v1", folder_id: null,
+        database: { engine: "postgres", database: "shop", environment: "production", readOnly: true },
+      },
+    ]);
+  });
+
   it("gets one connection by id", async () => {
     const { ports } = makePorts();
     expect(await tool(ports, "connection_get").execute({ connectionId: "c1" }))

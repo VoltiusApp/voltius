@@ -1337,6 +1337,14 @@
             "label": "Importovat data",
             "description": "Importovat připojení, identity, SSH klíče, úryvky a pravidla přesměrování portů do trezoru. Existující položky se nikdy nepřepisují."
           },
+          "databaseRead": {
+            "label": "Zobrazit otevřené databáze",
+            "description": "Vypsat otevřené databázové karty a číst jejich schémata: tabulky, pohledy a typy sloupců. Nikdy nečte data tabulek."
+          },
+          "databaseQuery": {
+            "label": "Dotazovat se na databáze",
+            "description": "Spouštět SQL jen pro čtení na otevřených databázových kartách, číst nebo exportovat vrácené řádky, vkládat SQL do editoru karty, abyste ho spustili, a rušit běžící dotaz. Příkazy, které by měnily data, jsou odmítnuty."
+          },
           "storage": {
             "label": "Ukládat data pluginu",
             "description": "Ukládat vlastní nastavení a data tohoto pluginu do vašeho zařízení."

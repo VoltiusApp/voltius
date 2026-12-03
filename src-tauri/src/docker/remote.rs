@@ -36,67 +36,30 @@ fn build_container_logs_cmd(container_id: &str, tail: u32) -> String {
 pub async fn list_containers(host: &Machine, all: bool) -> Result<Vec<DockerContainer>, String> {
     let all_flag = if all { " -a" } else { "" };
     let cmd = format!("docker ps{all_flag} --format '{}'", cli::JSON_LINE_FORMAT);
-    let output = exec_command(host, &cmd).await?;
-
-    let mut containers = Vec::new();
-    for line in output.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if let Ok(raw) = serde_json::from_str::<CliContainer>(line) {
-            containers.push(raw.into_domain());
-        }
-    }
-    Ok(containers)
+    Ok(cli::parse_lines::<CliContainer>(
+        &exec_command(host, &cmd).await?,
+    ))
 }
 
 pub async fn list_images(host: &Machine) -> Result<Vec<DockerImage>, String> {
     let cmd = format!("docker images --format '{}'", cli::JSON_LINE_FORMAT);
-    let output = exec_command(host, &cmd).await?;
-    let mut images = Vec::new();
-    for line in output.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if let Ok(raw) = serde_json::from_str::<CliImage>(line) {
-            images.push(raw.into_domain());
-        }
-    }
-    Ok(images)
+    Ok(cli::parse_lines::<CliImage>(
+        &exec_command(host, &cmd).await?,
+    ))
 }
 
 pub async fn list_volumes(host: &Machine) -> Result<Vec<DockerVolume>, String> {
     let cmd = format!("docker volume ls --format '{}'", cli::JSON_LINE_FORMAT);
-    let output = exec_command(host, &cmd).await?;
-    let mut volumes = Vec::new();
-    for line in output.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if let Ok(raw) = serde_json::from_str::<CliVolume>(line) {
-            volumes.push(raw.into_domain());
-        }
-    }
-    Ok(volumes)
+    Ok(cli::parse_lines::<CliVolume>(
+        &exec_command(host, &cmd).await?,
+    ))
 }
 
 pub async fn list_networks(host: &Machine) -> Result<Vec<DockerNetwork>, String> {
     let cmd = format!("docker network ls --format '{}'", cli::JSON_LINE_FORMAT);
-    let output = exec_command(host, &cmd).await?;
-    let mut networks = Vec::new();
-    for line in output.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if let Ok(raw) = serde_json::from_str::<CliNetwork>(line) {
-            networks.push(raw.into_domain());
-        }
-    }
-    Ok(networks)
+    Ok(cli::parse_lines::<CliNetwork>(
+        &exec_command(host, &cmd).await?,
+    ))
 }
 
 pub async fn list_stacks(host: &Machine) -> Result<Vec<DockerStack>, String> {

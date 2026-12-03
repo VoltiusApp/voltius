@@ -147,9 +147,23 @@ export function codeFiller(source: TotpSource): () => Promise<string> {
   return () => freshCode(source.params, source.key, contextFor(source, "interactive"));
 }
 
+type AuthPromptEventPrefix = "ssh-auth-prompt" | "sftp-auth-prompt";
+
+/** `interactive`: the caller renders `id`'s connection overlay, so a question may open a dialog there. */
+export function withConnectPrompts<T>(
+  eventPrefix: AuthPromptEventPrefix,
+  id: string,
+  conn: Connection,
+  interactive: boolean,
+  run: () => Promise<T>,
+): Promise<T> {
+  const answered = () => withAuthPrompts(eventPrefix, id, () => conn, run);
+  return interactive ? answered() : inBackground(id, answered);
+}
+
 /** Answers `{eventPrefix}-{id}` questions while `run` connects. */
 export async function withAuthPrompts<T>(
-  eventPrefix: "ssh-auth-prompt" | "sftp-auth-prompt",
+  eventPrefix: AuthPromptEventPrefix,
   id: string,
   connection: () => Connection | undefined | Promise<Connection | undefined>,
   run: () => Promise<T>,

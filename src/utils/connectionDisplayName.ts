@@ -7,9 +7,13 @@ export function connectionDisplayName(c: {
   port?: number;
   connection_type?: string;
   serial_port?: string;
+  database?: { engine: string; sqlite_path?: string };
 }): string {
   if (c.connection_type === "serial") {
     return c.name?.trim() || c.serial_port || i18n.t("common.serialDevice");
+  }
+  if (c.connection_type === "database" && c.database?.engine === "sqlite") {
+    return c.name?.trim() || c.database.sqlite_path || "SQLite";
   }
   if (c.connection_type === "web") {
     return c.name?.trim() || `${c.host ?? ""}:${c.port ?? ""}`;

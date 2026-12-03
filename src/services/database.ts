@@ -1,0 +1,172 @@
+import { Channel, invoke } from "@/lib/invoke";
+import { prepareSshDial } from "@/services/sftpTarget";
+import { withConnectPrompts } from "@/services/authPrompt";
+import { reportWakeStep } from "@/services/wakeOnLan";
+import type { ResolvedJumpHost } from "@/services/credentials";
+import type { ProxySpec } from "@/services/proxy";
+import type { KnockSpec } from "@/services/portKnock";
+import type { Connection, DatabaseContainer, DatabaseEngine, DatabaseSettings, DatabaseTlsMode } from "@/types";
+
+export type DbValue =
+  | { t: "null" }
+  | { t: "bool"; v: boolean }
+  | { t: "int"; v: number }
+  | { t: "float"; v: number }
+  | { t: "text"; v: string }
+  | { t: "bytes"; v: { len: number; hex: string } };
+
+export interface DbColumn { name: string; type_name: string }
+export interface DbExecSummary { rows_affected: number | null; truncated: boolean; elapsed_ms: number }
+
+export type DbEvent =
+  | { kind: "begin_result"; columns: DbColumn[] }
+  | { kind: "rows"; rows: DbValue[][] }
+  | { kind: "done"; summary: DbExecSummary };
+
+export interface DbColumnNode {
+  name: string;
+  type_name: string;
+  nullable: boolean;
+  primary_key: boolean;
+  /** Computed, identity or row-version: the database writes it. */
+  generated: boolean;
+  /** A conflict check can match its value as text. */
+  comparable: boolean;
+}
+export interface DbTableNode { name: string; kind: "table" | "view"; columns: DbColumnNode[] }
+export interface DbSchemaNode { name: string; tables: DbTableNode[] }
+export interface DbSchemaTree { schemas: DbSchemaNode[] }
+
+export interface DbOpenOptions {
+  engine: DatabaseEngine;
+  host: string;
+  port: number;
+  database?: string;
+  username: string;
+  password?: string;
+  tlsMode?: DatabaseTlsMode;
+  caPem?: string;
+  readOnly?: boolean;
+  sqlitePath?: string;
+  container?: DatabaseContainer;
+}
+
+export interface DbRoute {
+  jumpHosts?: ResolvedJumpHost[];
+  proxy?: ProxySpec | null;
+  knock?: KnockSpec | null;
+}
+
+export function dbOpen(sessionId: string, options: DbOpenOptions, route: DbRoute = {}): Promise<void> {
+  return invoke("db_open", {
+    sessionId,
+    options,
+    jumpHosts: route.jumpHosts?.length ? route.jumpHosts : null,
+    proxy: route.proxy ?? null,
+    knock: route.knock ?? null,
+  });
+}
+
+// JSON has no NaN or Infinity, so the backend sends those floats as their names.
+function decodeFloats(event: DbEvent): DbEvent {
+  if (event.kind === "rows") for (const row of event.rows) for (const v of row) if (v.t === "float") v.v = Number(v.v);
+  return event;
+}
+
+/** `readOnly` runs the statement as on a read-only connection whatever the connection's setting. */
+export function dbExecute(
+  sessionId: string, sql: string, rowLimit: number, onEvent: (event: DbEvent) => void, readOnly = false,
+): Promise<void> {
+  return invoke("db_execute", { sessionId, sql, rowLimit, readOnly, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))) });
+}
+
+export type DbTableExportFormat = "csv" | "ndjson" | "sql";
+export interface DbExportTarget { schema: string; table: string; qualify: boolean }
+
+/** Streams the whole table to `path` in the backend; resolves to the row count. */
+export function dbExportTable(
+  sessionId: string, table: DbExportTarget, format: DbTableExportFormat, path: string, onProgress: (rows: number) => void,
+): Promise<number> {
+  return invoke("db_export_table", { sessionId, table, format, path, onProgress: new Channel<number>(onProgress) });
+}
+
+export function dbSchema(sessionId: string): Promise<DbSchemaTree> {
+  return invoke("db_schema", { sessionId });
+}
+
+/** Statement ranges as JS string offsets, comments and separators excluded. */
+export function dbSplit(engine: DatabaseEngine, sql: string): Promise<[number, number][]> {
+  return invoke("db_split", { engine, sql });
+}
+
+export type DbValueKind = "int" | "float" | "text";
+export interface DbEditSource { schema: string | null; table: string }
+export interface DbEditTarget { schema: string; table: string; primaryKey: string[] }
+/** Column name to its value as text, `null` for NULL. */
+export type DbRowValues = Record<string, string | null>;
+export interface DbRowChange {
+  kind: "insert" | "update" | "delete";
+  key: DbRowValues;
+  values: DbRowValues;
+  original: DbRowValues;
+  /** The loaded values' kinds, kept by an untyped SQLite column. */
+  kinds?: Record<string, DbValueKind>;
+}
+
+/** The single table a plain `SELECT` reads, its schema as the session resolves it (null when it can't), or null. */
+export function dbEditSource(sessionId: string, sql: string): Promise<DbEditSource | null> {
+  return invoke("db_edit_source", { sessionId, sql });
+}
+
+/** Runs every change in one transaction; resolves to the number applied. */
+export function dbApplyChanges(sessionId: string, target: DbEditTarget, changes: DbRowChange[]): Promise<number> {
+  return invoke("db_apply_changes", { sessionId, target, changes });
+}
+
+export function dbPreviewChanges(sessionId: string, target: DbEditTarget, changes: DbRowChange[]): Promise<string[]> {
+  return invoke("db_preview_changes", { sessionId, target, changes });
+}
+
+export function dbCancel(sessionId: string): Promise<void> {
+  return invoke("db_cancel", { sessionId });
+}
+
+export function dbClose(sessionId: string): Promise<void> {
+  return invoke("db_close", { sessionId });
+}
+
+async function dialPlan(
+  conn: Connection,
+  settings: DatabaseSettings,
+  sessionId: string,
+  password?: string,
+): Promise<{ username: string; password?: string; route: DbRoute }> {
+  if (settings.engine === "sqlite") return { username: "", route: {} };
+  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, reportWakeStep(`ssh-step-${sessionId}`, conn.host));
+  return { username: creds.username, password: password ?? creds.password, route: { jumpHosts, proxy, knock } };
+}
+
+/** `password`: one typed but not saved yet, as the host editor's Test sends.
+ *  `interactive`: the caller shows `sessionId`'s connection overlay (steps and jump hosts' questions). */
+export async function openDatabase(
+  conn: Connection,
+  { sessionId = crypto.randomUUID(), password, interactive = false }: { sessionId?: string; password?: string; interactive?: boolean } = {},
+): Promise<string> {
+  const settings = conn.database;
+  if (!settings) throw new Error("This host has no database settings");
+  const plan = await dialPlan(conn, settings, sessionId, password);
+  await withConnectPrompts("ssh-auth-prompt", sessionId, conn, interactive, () => dbOpen(sessionId, {
+    engine: settings.engine,
+    host: conn.host,
+    port: conn.port,
+    database: settings.database,
+    username: plan.username,
+    password: plan.password,
+    tlsMode: settings.tls_mode,
+    caPem: settings.ca_pem,
+    readOnly: settings.read_only,
+    sqlitePath: settings.sqlite_path,
+    container: settings.container,
+  }, plan.route));
+  return sessionId;
+}

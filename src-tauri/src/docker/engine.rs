@@ -1,7 +1,7 @@
 //! Docker or Podman. With no engine chosen, a POSIX host without `docker` runs docker
 //! command lines under an `sh` shim that makes `docker` call `podman`.
 
-use crate::ssh::exec::{run_in, shell_quote, stdout_within};
+use crate::ssh::exec::{run_captured, run_in, shell_quote, stdout_within, Captured};
 use crate::ssh::session::Machine;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -61,6 +61,16 @@ pub fn engine_line(host: &Machine, cmd: &str) -> String {
 
 pub async fn engine_stdout(host: &Machine, cmd: &str, limit: Duration) -> Result<String, String> {
     stdout_within(&host.handle, &engine_line(host, cmd), limit).await
+}
+
+pub async fn engine_captured(
+    host: &Machine,
+    cmd: &str,
+    limit: Duration,
+) -> Result<Captured, String> {
+    tokio::time::timeout(limit, run_captured(&host.handle, &engine_line(host, cmd)))
+        .await
+        .map_err(|_| "docker_timeout".to_string())?
 }
 
 fn engine_of(line: &str) -> Option<Engine> {

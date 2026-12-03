@@ -5,13 +5,14 @@ import { statusSurface } from "./statusSurface";
 interface Props {
   error: string;
   onDismiss: () => void;
+  className?: string;
 }
 
-export function ErrorBanner({ error, onDismiss }: Props) {
+export function ErrorBanner({ error, onDismiss, className = "mx-5 mt-3" }: Props) {
   const { t } = useTranslation();
   return (
     <div
-      className="mx-5 mt-3 flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs"
+      className={`${className} flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs`}
       style={statusSurface("error")}
     >
       <Icon icon="lucide:circle-alert" width={14} />

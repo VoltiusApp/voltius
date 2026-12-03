@@ -5,6 +5,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { useActiveTunnelCards } from "@/hooks/useActiveTunnelCards";
 import { formatActiveTunnelLabel, getLocalTunnelHttpUrl } from "@/utils/tunnelFormat";
 import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
+import { connectionIconKey } from "@/utils/iconOptions";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { sessionUserAtHost } from "@/components/terminal/sessionOverlay";
 import { AvatarTile } from "@/components/shared/AvatarTile";
@@ -52,7 +53,7 @@ export function ActiveTunnelsSection() {
 
       {!collapsed && <div {...cardGridProps(layoutMode, "wide")}>
         {sessionCards.map(({ session, connection, tunnels, suppressedPorts, errorCount }) => {
-          const displayIcon = connection ? (connection.icon || connection.distro) : null;
+          const displayIcon = connection ? connectionIconKey(connection) : null;
           const distroIcon = displayIcon ? getConnectionIcon(displayIcon) : null;
           const distroColor = displayIcon ? getConnectionIconColor(displayIcon) : "var(--t-bg-card-avatar)";
           const activeCount = tunnels.length - errorCount;

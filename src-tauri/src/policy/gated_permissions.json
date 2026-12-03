@@ -2,6 +2,8 @@
   "account:read",
   "audit",
   "audit:read",
+  "database:query",
+  "database:read",
   "docker:manage",
   "docker:read",
   "folders:read",

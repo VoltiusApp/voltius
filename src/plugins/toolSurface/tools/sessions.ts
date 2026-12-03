@@ -3,17 +3,13 @@ import type { Tool } from "../types";
 import type { ToolSurfacePorts } from "../coreTools";
 import { captureCommand, sendKeysToSession, sendSerialCommand } from "../capture";
 import { tokensToBytes } from "../keyTokens";
-import { guardConnectionId } from "../connectionGuard";
-import { makeGate, mayAct, sessionAuditMeta, sessionGate } from "./helpers";
+import { closeSessionOp, makeGate, openSessionOp, sessionAuditMeta, sessionGate } from "./helpers";
 import { refusal } from "../refusal";
 
 export const SESSION_PERMISSIONS = [
   "sessions:read", "sessions:write", "terminal:read", "terminal:stream", "terminal:write",
   "connections:read", "audit",
 ] as const;
-
-const notOwned = (ports: ToolSurfacePorts) =>
-  refusal(ports.text?.notOwnedError ?? "session not owned by agent; call open_session first");
 
 export function buildSessionTools(ports: ToolSurfacePorts): Tool[] {
   const gate = makeGate(ports);
@@ -47,22 +43,8 @@ export function buildSessionTools(ports: ToolSurfacePorts): Tool[] {
       risk: "prompt",
       schema: z.object({ connectionId: z.string() }),
       execute: async (raw) => {
-        // Before the gate, deliberately: an id that matches no connection can
-        // never be scoped or pre-authorized, so carding it would ask the user
-        // to authorize an action that is already doomed.
-        const guard = await guardConnectionId(ports.api, String(raw.connectionId));
-        if (!guard.ok) return guard.result;
-        const g = await gate("open_session", raw);
-        if (!g.ok) return g.result;
-        const connectionId = String(g.args.connectionId);
-        // Background: an agent opening a workbench must not pull the user out of
-        // the tab they are working in.
-        const sessionId = await ports.api.sessions.open(connectionId, { background: true });
-        ports.owned.add(sessionId);
-        // After the open succeeds: a failed open produced no session, so there
-        // is nothing to record.
-        ports.audit(g.scope, "agent.session_opened", { tool: "open_session", approval: g.via });
-        return { sessionId };
+        const o = await openSessionOp(ports, gate, "open_session", raw);
+        return o.ok ? { sessionId: o.sessionId } : o.result;
       },
     },
     {
@@ -169,24 +151,7 @@ export function buildSessionTools(ports: ToolSurfacePorts): Tool[] {
       description: "Close an agent-owned workbench session.",
       risk: "prompt",
       schema: z.object({ sessionId: z.string() }),
-      execute: async (raw) => {
-        if (!mayAct(ports, String(raw.sessionId))) {
-          return notOwned(ports);
-        }
-        if (ports.api.sessions.list().some((s) => s.id === String(raw.sessionId) && s.locked)) {
-          return refusal(ports.text?.tabLockedError ?? "tab_locked: the user locked this tab; ask them to unlock it first");
-        }
-        const g = await gate("close_session", raw);
-        if (!g.ok) return g.result;
-        const sessionId = String(g.args.sessionId);
-        if (!mayAct(ports, sessionId)) {
-          return notOwned(ports);
-        }
-        await ports.api.sessions.close(sessionId);
-        ports.owned.delete(sessionId);
-        ports.audit(g.scope, "agent.session_closed", { tool: "close_session", approval: g.via });
-        return { closed: sessionId };
-      },
+      execute: async (raw) => closeSessionOp(ports, gate, "close_session", raw),
     },
   ];
 }

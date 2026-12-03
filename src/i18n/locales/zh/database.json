@@ -1,0 +1,263 @@
+{
+  "database": {
+    "form": {
+      "protocol": "数据库",
+      "engine": "引擎",
+      "sqlitePath": "数据库文件",
+      "sqlitePathPlaceholder": "~/data/app.db",
+      "browse": "浏览…",
+      "databaseName": "数据库",
+      "databaseNamePlaceholder": "服务器默认",
+      "sectionTls": "TLS",
+      "tlsMode": "证书检查",
+      "tls": {
+        "verify": "验证证书",
+        "no_verify": "加密但不验证",
+        "disable": "关闭"
+      },
+      "caCertificate": "CA 证书",
+      "caHint": "粘贴服务器的 CA 证书（PEM），或从文件导入。留空则使用系统信任库。",
+      "caNone": "无",
+      "caSet": "已设置",
+      "caImport": "从文件导入…",
+      "caInvalid": "不是 PEM 证书：必须以 -----BEGIN CERTIFICATE----- 开头。",
+      "caNeedsVerify": "仅在验证证书时使用。",
+      "sectionSafety": "安全",
+      "environmentLabel": "环境",
+      "environment": {
+        "none": "无",
+        "development": "开发",
+        "staging": "预发布",
+        "production": "生产"
+      },
+      "readOnly": "只读",
+      "readOnlyHint": "阻止从 Voltius 发出的更改。只有只读数据库账户才能真正保证这一点。",
+      "test": "测试",
+      "testTitle": "使用这些设置打开连接，然后关闭",
+      "testSucceeded": "已连接到 {{name}}。",
+      "testFailed": "连接失败：{{error}}"
+    },
+    "card": {
+      "openTitle": "打开数据库"
+    },
+    "session": {
+      "production": "生产数据库",
+      "shareUnavailable": "共享仅适用于终端会话"
+    },
+    "workspace": {
+      "resizeExplorer": "调整资源管理器宽度",
+      "resizeEditor": "调整编辑器高度",
+      "cancelledClosed": "已取消。连接已关闭；请重新连接以继续。",
+      "explorer": {
+        "label": "架构",
+        "filter": "筛选表…",
+        "tables": "表",
+        "views": "视图",
+        "nullable": "可空",
+        "refresh": "刷新架构"
+      },
+      "toolbar": {
+        "run": "运行",
+        "runTip": "运行光标处的语句（{{keys}}）",
+        "runAll": "全部运行",
+        "runAllTip": "运行所有语句（{{keys}}）",
+        "rowLimit": "行数上限",
+        "limit": "上限 {{n}}"
+      },
+      "hint": {
+        "run": "运行",
+        "runAll": "全部运行"
+      },
+      "results": {
+        "label": "结果",
+        "empty": "运行查询后，结果将显示在这里。",
+        "search": "搜索结果…",
+        "copied": "已复制",
+        "copyTip": "将可见行复制为制表符分隔的文本",
+        "null": "NULL",
+        "rows_other": "{{n}} 行",
+        "filteredRows_other": "{{shown}} / {{n}} 行",
+        "affected_other": "影响了 {{n}} 行",
+        "executed": "语句已执行",
+        "elapsed": "{{ms}} ms",
+        "running": "运行中… {{seconds}} 秒",
+        "truncated": "仅显示前 {{n}} 行。提高上限以查看更多。",
+        "bytes_other": "{{count}} 字节"
+      },
+      "status": {
+        "connecting": "正在连接…",
+        "connected": "已连接",
+        "running": "运行中",
+        "error": "连接错误",
+        "disconnected": "已断开",
+        "via": "经由 {{name}}",
+        "tls": {
+          "verify": "TLS 已验证",
+          "no_verify": "TLS 未验证",
+          "disable": "无 TLS"
+        }
+      },
+      "edit": {
+        "addRow": "添加行",
+        "deleteRows": "删除行",
+        "restoreRows": "恢复行",
+        "deleteRow": "删除行",
+        "restoreRow": "恢复行",
+        "selectRows": "请先选择要删除的行",
+        "changes_other": "{{n}} 项更改",
+        "noChanges": "没有待应用的更改",
+        "undo": "撤销",
+        "undoTip": "撤销上一次更改（{{keys}}）",
+        "discard": "放弃",
+        "discardTitle_other": "放弃 {{n}} 项待应用的更改？",
+        "discardMessage": "运行查询或打开表会替换这些结果，未应用的更改将会丢失。",
+        "review": "检查",
+        "reviewTitle_other": "检查 {{n}} 项更改",
+        "reviewLoading": "正在生成 SQL…",
+        "apply": "应用",
+        "applying": "正在应用…",
+        "productionTitle": "要将更改应用到生产环境吗？",
+        "productionMessage_other": "{{n}} 项更改将写入 {{name}}（{{environment}}）。",
+        "blocked": {
+          "readOnly": "无法编辑：此连接为只读",
+          "noTable": "编辑需要来自单个表的结果，例如 SELECT … FROM 某个表",
+          "noKey": "编辑需要结果中包含该表的主键",
+          "noSchema": "编辑需要知道表所在的架构：请写明，例如 架构.表",
+          "keyType": "无法编辑：主键列的类型无法精确比较",
+          "duplicateColumns": "无法编辑：结果中同一个表列出现了多次"
+        },
+        "deletedRow": "恢复此行后才能编辑",
+        "readOnlyColumn": "此列无法在此编辑",
+        "nullTip": "设为 NULL",
+        "notNullable": "此列不接受 NULL",
+        "default": "DEFAULT",
+        "cellLabel": "单元格值",
+        "row": "行",
+        "newRow": "新行",
+        "done": "完成"
+      }
+    },
+    "mobile": {
+      "viewLabel": "数据库视图",
+      "query": "查询",
+      "cards": "卡片",
+      "table": "表格",
+      "noTables": "此架构中没有表或视图。",
+      "columns_other": "{{n}} 列",
+      "tableCount_other": "{{n}} 个表",
+      "viewCount_other": "{{n}} 个视图"
+    },
+    "export": {
+      "button": "导出",
+      "resultsTitle_other": "导出已加载的 {{n}} 行",
+      "truncated": "查询在行数上限处停止，因此只导出已加载的行。如需全部行，请导出整张表。",
+      "bytePreview": "超过 64 字节的二进制值仅导出预览。",
+      "busy": "请等待正在运行的查询或导出完成。",
+      "table": "导出表",
+      "tableAs": "导出为 {{format}}",
+      "openTable": "打开表",
+      "tableActions": "表操作",
+      "running_other": "正在导出 {{table}}：{{n}} 行"
+    },
+    "tabs": {
+      "untitled": "查询 {{n}}",
+      "label": "查询标签页",
+      "new": "新建标签页",
+      "newTip": "新建标签页（{{keys}}）",
+      "rename": "重命名标签页",
+      "closeTab": "关闭标签页",
+      "staged": "待应用的更改",
+      "close": {
+        "runningTitle": "停止正在运行的查询？",
+        "runningMessage": "“{{name}}”仍在运行。关闭标签页将取消其查询。",
+        "stagedTitle": "放弃待应用的更改？",
+        "stagedMessage": "“{{name}}”中有尚未应用的更改。关闭标签页将放弃这些更改。",
+        "confirm": "关闭标签页"
+      }
+    },
+    "history": {
+      "title": "历史",
+      "toggle": "查询历史",
+      "search": "搜索历史",
+      "off": "查询历史已关闭，标签页草稿也不会保存：两者都跟随命令历史设置。",
+      "empty": "此主机上尚未运行过查询。",
+      "noMatch": "没有匹配的查询。",
+      "openInTab": "在新标签页中打开",
+      "insert": "插入到编辑器",
+      "agent": "智能体",
+      "failed": "失败",
+      "duration": "{{n}} 毫秒",
+      "rows_other": "{{n}} 行",
+      "clear": "清除历史",
+      "clearTitle": "清除此主机的查询历史？",
+      "clearMessage": "为 {{name}} 记录的所有语句以及为其保存的标签页草稿都将从此设备中删除。已打开的标签页保持打开，编辑后会再次保存。"
+    },
+    "saved": {
+      "title": "已保存",
+      "toggle": "已保存的查询",
+      "save": "保存查询",
+      "update": "保存更改",
+      "search": "搜索已保存的查询",
+      "empty": "还没有已保存的查询。保存标签页中的查询，即可在此处和其他设备上重复使用。",
+      "noMatch": "没有匹配的已保存查询。",
+      "open": "在标签页中打开",
+      "actions": "查询操作",
+      "makeGlobal": "在所有数据库主机上提供",
+      "makeLocal": "仅在此主机上提供",
+      "nothingToSave": "请先编写查询。",
+      "deleteTitle": "删除已保存的查询？",
+      "deleteMessage": "“{{name}}”将从其保管库中删除，并同步到所有设备。",
+      "noChanges": "没有更改",
+      "edit": "编辑详情",
+      "form": {
+        "editTitle": "编辑已保存的查询",
+        "descriptionPlaceholder": "这个查询用来回答什么？",
+        "scope": "提供范围",
+        "thisHost": "此主机",
+        "allHosts": "所有数据库主机",
+        "nameRequired": "请先为查询命名。"
+      }
+    },
+    "discover": {
+      "menu": "查找数据库…",
+      "importFromHost": "从主机导入…",
+      "title": "{{host}} 上的数据库",
+      "searching": "正在 {{host}} 上查找数据库容器…",
+      "emptyTitle": "没有正在运行的数据库容器",
+      "emptyBody": "通过 Docker 或 Podman 查找 PostgreSQL、MySQL、MariaDB 和 SQL Server 容器。",
+      "retry": "重试",
+      "via": {
+        "published": "已发布端口，经由 {{host}}",
+        "container": "{{network}} 网络中的容器地址，每次连接时在 {{host}} 上查询",
+        "hostNetwork": "主机网络，经由 {{host}}"
+      },
+      "noAddress": "没有主机可访问的地址",
+      "rootless": "无 root 的 Podman：主机无法访问容器地址。请发布端口后再导入，例如：",
+      "duplicate": "已导入",
+      "saved": "已导入",
+      "rowFailed": "未导入：{{error}}",
+      "duplicatesSkipped": "已导入，已跳过：{{n}}。",
+      "passwordFound": "已找到密码",
+      "passwordFile": "密码在 {{path}} 中，未读取",
+      "noPassword": "未找到密码",
+      "name": "名称",
+      "footnote": "导入前不会保存任何内容。每个数据库都经由 {{host}} 连接，并保存在它的保险库中。",
+      "import": "导入 {{n}} 个",
+      "imported": "已导入的数据库主机：{{n}}",
+      "importFailed": "未导入：{{n}} 个。每一行都写明了原因；点击导入会重试。",
+      "savedCount": "已导入：{{n}} 个。",
+      "failedOne": "未导入：{{error}}。点击导入会重试。",
+      "noPermission": "你无法向此保险库添加主机。",
+      "resolveStep": "容器地址",
+      "containerTarget": "容器",
+      "containerTargetHint": "最后一个跳板主机上的 {{runtime}} 容器。每次连接时在那里查询其地址，因此重启或重新部署不会影响连接。",
+      "error": {
+        "docker_permission_denied": "此账户无法在主机上使用容器引擎（权限被拒绝）。请将其加入 docker 组，或使用无需 sudo 即可运行 docker 的用户登录。",
+        "docker_not_found": "主机上未安装 docker 或 podman。",
+        "docker_daemon_down": "主机上的容器引擎未运行。",
+        "docker_timeout": "容器引擎未及时响应。",
+        "docker_failed": "容器引擎出错：{{detail}}"
+      }
+    }
+  }
+}

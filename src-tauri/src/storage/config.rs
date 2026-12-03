@@ -44,6 +44,27 @@ pub enum ConnectionType {
     Webdav,
     /// A web UI (HTTP/HTTPS) opened in a webview instead of a terminal.
     Web,
+    Database,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DatabaseSettings {
+    pub engine: voltius_db::Engine,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<String>,
+    #[serde(default)]
+    pub tls_mode: voltius_db::TlsMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ca_pem: Option<String>,
+    #[serde(default)]
+    pub read_only: bool,
+    /// development, staging or production.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sqlite_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container: Option<crate::docker::discover::ContainerRef>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -284,6 +305,8 @@ pub struct Connection {
     /// Web only: use HTTPS instead of HTTP.
     #[serde(default)]
     pub web_secure: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<DatabaseSettings>,
     /// Free-form user notes for this host (reminders, maintenance windows, …).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
@@ -382,6 +405,8 @@ pub struct ConnectionFormData {
     pub webdav_url: Option<String>,
     #[serde(default)]
     pub web_secure: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<DatabaseSettings>,
     #[serde(default)]
     pub notes: Option<String>,
 }
@@ -837,6 +862,13 @@ pub enum SnippetStep {
     Snippet { snippet_id: String },
 }
 
+/// Marks a snippet as a saved database query; no `connection_id` means every database host.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SnippetDatabaseScope {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_id: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Snippet {
     pub id: String,
@@ -847,6 +879,8 @@ pub struct Snippet {
     pub steps: Vec<SnippetStep>,
     #[serde(default)]
     pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<SnippetDatabaseScope>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -872,6 +906,8 @@ pub struct SnippetFormData {
     pub steps: Vec<SnippetStep>,
     #[serde(default)]
     pub description: Option<String>,
+    #[serde(default)]
+    pub database: Option<SnippetDatabaseScope>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -1274,6 +1310,7 @@ mod tests {
             ftp_secure: false,
             webdav_url: None,
             web_secure: false,
+            database: None,
             notes: Some("maintenance window: Sat".into()),
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
@@ -1287,6 +1324,47 @@ mod tests {
         assert!(row.as_object_mut().unwrap().remove("port_knock").is_none());
         let loaded: Connection = serde_json::from_value(row).unwrap();
         assert_eq!(loaded.port_knock, None);
+    }
+
+    #[test]
+    fn database_settings_round_trip_with_defaults() {
+        let mut row = serde_json::to_value(sample_connection()).unwrap();
+        assert!(row.get("database").is_none());
+        row["connection_type"] = "database".into();
+        row["database"] = serde_json::json!({ "engine": "mysql", "read_only": true });
+        let loaded: Connection = serde_json::from_value(row).unwrap();
+        assert_eq!(loaded.connection_type, ConnectionType::Database);
+        let db = loaded.database.clone().unwrap();
+        assert_eq!(db.engine, voltius_db::Engine::Mysql);
+        assert_eq!(db.tls_mode, voltius_db::TlsMode::Verify);
+        assert!(db.read_only);
+        assert_eq!(db.database, None);
+
+        let out = serde_json::to_value(&loaded).unwrap();
+        assert_eq!(out["connection_type"], "database");
+        assert_eq!(out["database"]["tls_mode"], "verify");
+        assert!(out["database"].get("sqlite_path").is_none());
+        assert!(out["database"].get("container").is_none());
+        let again: Connection = serde_json::from_value(out).unwrap();
+        assert_eq!(again.database, loaded.database);
+    }
+
+    #[test]
+    fn a_container_target_round_trips() {
+        let mut row = serde_json::to_value(sample_connection()).unwrap();
+        row["connection_type"] = "database".into();
+        row["database"] = serde_json::json!({
+            "engine": "postgres",
+            "container": { "name": "orders-db", "runtime": "docker", "port": 5432 }
+        });
+        let loaded: Connection = serde_json::from_value(row).unwrap();
+        let container = loaded.database.clone().unwrap().container.unwrap();
+        assert_eq!(
+            (container.name.as_str(), container.port),
+            ("orders-db", 5432)
+        );
+        let out = serde_json::to_value(&loaded).unwrap();
+        assert_eq!(out["database"]["container"]["runtime"], "docker");
     }
 
     fn sample_identity() -> Identity {

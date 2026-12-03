@@ -1,4 +1,5 @@
 pub mod cli;
+pub mod discover;
 pub mod engine;
 pub mod local;
 mod log_stream;

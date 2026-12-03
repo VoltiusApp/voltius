@@ -6,6 +6,7 @@ export function snippetToForm(s: Snippet): SnippetFormData {
     name: s.name,
     steps: s.steps,
     description: s.description,
+    database: s.database,
     tags: s.tags,
     folder_id: s.folder_id,
     favorite: s.favorite,

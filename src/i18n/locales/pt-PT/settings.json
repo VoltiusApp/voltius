@@ -1328,6 +1328,14 @@
             "label": "Importar dados",
             "description": "Importar conexões, identidades, chaves SSH, snippets e regras de encaminhamento de portas para um cofre. Os itens existentes nunca são substituídos."
           },
+          "databaseRead": {
+            "label": "Ver as suas bases de dados abertas",
+            "description": "Listar os separadores de base de dados abertos e ler os seus esquemas: tabelas, vistas e tipos de coluna. Nunca lê os dados das tabelas."
+          },
+          "databaseQuery": {
+            "label": "Consultar as suas bases de dados",
+            "description": "Executar SQL só de leitura nos separadores de base de dados abertos, ler ou exportar as linhas devolvidas, colocar SQL no editor de um separador para o executar e cancelar uma consulta em curso. As instruções que alterariam dados são recusadas."
+          },
           "storage": {
             "label": "Armazenar dados do plugin",
             "description": "Guardar as próprias configurações e dados deste plugin no seu dispositivo."

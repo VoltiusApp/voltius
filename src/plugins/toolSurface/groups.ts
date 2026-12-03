@@ -24,6 +24,7 @@ import { buildAccountTools, ACCOUNT_PERMISSIONS } from "./tools/account";
 import { buildPluginTools, PLUGIN_PERMISSIONS } from "./tools/plugins";
 import { buildMarketplaceTools, MARKETPLACE_PERMISSIONS } from "./tools/marketplace";
 import { buildImportExportTools, IMPORT_EXPORT_PERMISSIONS } from "./tools/importExport";
+import { buildDatabaseTools, DATABASE_PERMISSIONS } from "./tools/databases";
 
 /** One entry per domain: builder and permissions travel together so they cannot drift. */
 const GROUPS = [
@@ -51,6 +52,7 @@ const GROUPS = [
   { build: buildPluginTools, permissions: PLUGIN_PERMISSIONS },
   { build: buildMarketplaceTools, permissions: MARKETPLACE_PERMISSIONS },
   { build: buildImportExportTools, permissions: IMPORT_EXPORT_PERMISSIONS },
+  { build: buildDatabaseTools, permissions: DATABASE_PERMISSIONS },
 ] as const;
 
 export const ALL_PERMISSIONS: readonly string[] = [

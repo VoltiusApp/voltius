@@ -38,6 +38,7 @@ import { activateSessionTab, activateSplitTabPane } from "@/services/tabActivati
 import { pinHostList } from "@/services/hostStack";
 import { sessionMenuItems, pinListExtra } from "@/utils/sessionMenuItems";
 import { StatusDot } from "@/components/shared/StatusDot";
+import { GREYED_CLASS } from "@/components/shared/greyed";
 import { EffectiveSyncIcon, effectiveSyncColor, useSyncMotion } from "@/components/shared/SyncStatusIcon";
 import { sessionStatusTone } from "@/utils/statusTone";
 import { sessionLabel, splitTabLabel } from "@/utils/sessionLabel";
@@ -147,6 +148,7 @@ export default function TitleBar() {
 
   const activeSession = sessions.find((s) => s.id === activeSessionId);
   const isActiveSessionMultiplayer = activeSession?.type === "multiplayer";
+  const shareUnsupported = activeSession?.type === "database";
   const activeMp = activeSessionId ? mpConnections[activeSessionId] : undefined;
   const isActiveSessionSharing = !!activeMp && !activeMp.ended;
   const isActiveSessionEnded = !!activeMp?.ended;
@@ -430,6 +432,7 @@ export default function TitleBar() {
                 title={mcpTooltip([session.id])}
                 mcpBar={renderMcpBar(session.id, [session.id])}
                 compact={isPinned(item.key)}
+                trailing={connection?.database?.environment === "production" ? <StatusDot tone="error" size="sm" label={t("database.session.production")} /> : undefined}
                 {...sessionTabHandlers(session, item.key, isActive, [pinListExtra(t, panelShowsThisSession, () => (panelShowsThisSession ? setHostPanelPinned(false) : pinHostList(session.id)))])}
               />
               {renderTitlebarDropCue(item.key, "after")}
@@ -522,7 +525,8 @@ export default function TitleBar() {
           <button
             ref={shareButtonRef}
             onClick={() => setShareDropdownOpen((o) => !o)}
-            className="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs transition-all"
+            disabled={shareUnsupported}
+            className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-xs transition-all ${GREYED_CLASS}`}
             style={{
               background: isActiveSessionSharing
                 ? "color-mix(in srgb, var(--t-accent) 15%, transparent)"
@@ -533,13 +537,14 @@ export default function TitleBar() {
                 : "1px solid transparent",
             }}
             title={
+              shareUnsupported              ? t("database.session.shareUnavailable") :
               isActiveSessionSharing        ? t("layout.titleBar.sharingCurrently") :
               accountMode !== "server"      ? t("layout.titleBar.signInToShare") :
               tier === "free"               ? t("layout.titleBar.sharingRequiresPro") :
                                               t("layout.titleBar.shareTerminal")
             }
             onMouseEnter={(e) => {
-              if (!isActiveSessionSharing && !shareDropdownOpen) {
+              if (!shareUnsupported && !isActiveSessionSharing && !shareDropdownOpen) {
                 (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-primary)";
                 (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-elevated)";
               }
@@ -557,7 +562,7 @@ export default function TitleBar() {
           {activeSessionId && (
             <ShareMenu
               anchorRef={shareButtonRef}
-              open={shareDropdownOpen}
+              open={shareDropdownOpen && !shareUnsupported}
               onClose={() => setShareDropdownOpen(false)}
               activeSessionId={activeSessionId}
               connectionName={activeSession ? sessionLabel(activeSession) : t("layout.titleBar.terminalFallback")}

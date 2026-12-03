@@ -40,6 +40,7 @@ import { EmailVerificationRequiredModal } from "@/components/notifications/Email
 import { SyncedPluginConsentHost } from "@/components/settings/SyncedPluginConsentHost";
 import { DeepLinkConfirmModal } from "@/components/terminal/DeepLinkConfirmModal";
 import { FileAccessRequestModal } from "@/components/shared/FileAccessRequestModal";
+import { DatabaseDiscoveryDialog } from "@/components/database/discovery/DatabaseDiscoveryDialog";
 import { LanSyncIntroModal } from "@/components/shared/LanSyncIntroModal";
 import { PairDeviceDialog } from "@/components/shared/PairDeviceDialog";
 import { useDeepLinkStore } from "@/stores/deepLinkStore";
@@ -110,6 +111,7 @@ function App() {
       <SyncedPluginConsentHost />
       <LanSyncIntroModal />
       <PairDeviceDialog />
+      <DatabaseDiscoveryDialog />
       <RuleSetPromptHost />
       <VaultIdentityDialogHost />
       <GlobalTransferQueue />

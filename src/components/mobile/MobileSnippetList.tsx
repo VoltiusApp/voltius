@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useAllSnippetFolders } from "@/hooks/useAllSnippetFolders";
-import { useAllSnippets } from "@/hooks/useAllSnippets";
+import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { useMobileFolderScope } from "@/components/mobile/folders/useMobileFolderScope";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { runSnippetIntoSessions } from "@/services/snippetRun";
@@ -49,7 +49,7 @@ function SnippetList({
   currentSessionId, addFolderOpen = false, onCloseAddFolder, scope,
 }: ListProps & { scope: MobileSnippetScope }) {
   const { t } = useTranslation();
-  const snippets = useAllSnippets();
+  const snippets = useRunnableSnippets();
   const { inScope, nav, axisRef, openPath, folders: snFolders, folderIds: snFolderIds, targetVaultId, canEditFolder } = scope;
   const openSheet = useMobileNavStore((s) => s.openSheet);
   const setTab = useMobileNavStore((s) => s.setTab);

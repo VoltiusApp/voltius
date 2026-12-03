@@ -14,6 +14,7 @@ import { PinButton } from "@/components/shared/PinButton";
 import { useSnippetStore, type SnippetDraft } from "@/stores/snippetStore";
 import { useTeamStore } from "@/stores/teamStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
+import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import {
   useEffectivePinned,
   useEffectivePinSource,
@@ -61,6 +62,7 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
   const { t } = useTranslation();
   const isNew = !initial;
   const pinSnippet = useSnippetStore((s) => s.pinSnippet);
+  const runnable = useRunnableSnippets("personal");
   const effPinned = useEffectivePinned(initial ?? { id: "", favorite: false }, "snippet");
   const pinSource = useEffectivePinSource(initial ?? { id: "", favorite: false }, "snippet");
   const isPinned = effPinned;
@@ -225,7 +227,7 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
               <StepListEditor
                 value={steps}
                 onChange={(next) => { markDirty(); setSteps(next); }}
-                snippets={useSnippetStore.getState().snippets.filter((s) => s.id !== initial?.id)}
+                snippets={runnable.filter((s) => s.id !== initial?.id)}
                 onBrowseRemote={(index, field, isDir) => setRemotePick({ index, field, isDir })}
               />
             ) : (

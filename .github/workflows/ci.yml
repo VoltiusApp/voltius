@@ -108,6 +108,64 @@ jobs:
 
       - run: pnpm test
 
+  # Live round-trips against real servers; locally the network tests skip when their URL is unset.
+  db-live:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: voltius
+          POSTGRES_DB: voltius
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: voltius
+          MYSQL_DATABASE: voltius
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pvoltius"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: voltius
+          MARIADB_DATABASE: voltius
+        ports: ['3307:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: Voltius-Live-1
+        ports: ['1433:1433']
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Voltius-Live-1 -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 10s --health-retries 30
+    env:
+      VOLTIUS_DB_TEST_PG: postgres://postgres:voltius@127.0.0.1:5432/voltius?tls=disable
+      VOLTIUS_DB_TEST_MYSQL: mysql://root:voltius@127.0.0.1:3306/voltius?tls=no_verify
+      VOLTIUS_DB_TEST_MARIADB: mysql://root:voltius@127.0.0.1:3307/voltius?tls=disable
+      VOLTIUS_DB_TEST_MSSQL: mssql://sa:Voltius-Live-1@127.0.0.1:1433/master?tls=no_verify
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust (pinned by rust-toolchain.toml)
+        run: rustup show
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - name: Live database tests
+        run: cargo test -p voltius-db
+
   build:
     runs-on: ubuntu-24.04
     steps:

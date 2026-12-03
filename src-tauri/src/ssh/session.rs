@@ -31,6 +31,16 @@ pub struct Machine {
 }
 
 impl Machine {
+    /// A connection with no terminal of its own: nothing to run inside, a POSIX shell assumed.
+    pub fn over(handle: Arc<russh::client::Handle<SshClient>>, engine: Option<Engine>) -> Self {
+        Self {
+            handle,
+            inside: None,
+            platform: None,
+            engine,
+        }
+    }
+
     pub fn using(self, engine: Option<Engine>) -> Self {
         Self { engine, ..self }
     }

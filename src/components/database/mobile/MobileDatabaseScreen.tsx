@@ -1,0 +1,688 @@
+import { Fragment, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { Icon } from "@iconify/react";
+import { useTranslation } from "react-i18next";
+import type { EditorView } from "@codemirror/view";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import type { Connection } from "@/types";
+import type { DbColumn, DbTableNode } from "@/services/database";
+import {
+  ROW_LIMITS, activeTab, hasStagedEdits, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbQueryTab, type DbSessionState,
+} from "@/stores/databaseStore";
+import { useSessionStore } from "@/stores/sessionStore";
+import { useMobileNavStore } from "@/stores/mobileNavStore";
+import { useUIStore, type DbResultsLayout } from "@/stores/uiStore";
+import { useVisualViewport } from "@/hooks/useVisualViewport";
+import { defaultSchemaOf } from "@/lib/database/sql";
+import { CARD_TITLE_COLUMNS, cardTitle } from "@/lib/database/results";
+import type { ColumnKind } from "@/lib/database/values";
+import { valueText, type GridRow, type RowKey } from "@/lib/database/editing";
+import { DATABASE_ENGINE } from "@/lib/database/engines";
+import { connectionDisplayName } from "@/utils/connectionDisplayName";
+import { formatNumber } from "@/utils/localeFormat";
+import { SessionConnectionOverlay } from "@/components/terminal/SessionView";
+import { AvatarTile } from "@/components/shared/AvatarTile";
+import { EnvironmentPill } from "@/components/shared/HostPill";
+import { Pills } from "@/components/shared/Pills";
+import { CARD_PANE } from "@/components/shared/paneFrame";
+import { tint as tintOf } from "@/components/shared/ListGrid";
+import { formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
+import { selectableChipStyle } from "@/components/shared/selectableChip";
+import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
+import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
+import MobileFilterBar from "@/components/mobile/MobileFilterBar";
+import MobileListRow from "@/components/mobile/MobileListRow";
+import MobileSectionHeading from "@/components/mobile/MobileSectionHeading";
+import BottomSheet from "@/components/mobile/sheets/BottomSheet";
+import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
+import { SqlEditor, runEditorSelection } from "../shared/SqlEditor";
+import { IconOnlyButton } from "../shared/IconOnlyButton";
+import { TabNameEditor } from "../shared/TabNameEditor";
+import { ResultsGrid } from "../shared/ResultsGrid";
+import { EDITED_CELL_STYLE, Highlight, NullToggle, StagedCell, cellBlock, stateColor } from "../shared/ResultCell";
+import { ResultsSummary } from "../shared/ResultsSummary";
+import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
+import { SchemaLoadState } from "../shared/SchemaLoadState";
+import { tableGroups, tableIcon } from "../shared/SchemaTreeRow";
+import { useResultsView } from "../shared/useResultsView";
+import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices } from "../shared/ExportControls";
+import { ActionSheet } from "./ActionSheet";
+import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } from "../shared/QueryLibrary";
+import { SavedQueryForm, savedQueryFormTitle } from "../shared/SavedQueryForm";
+import { queryTabIcon, queryTabIconClass } from "../shared/queryTabIcon";
+import { ChangesPreview, DiscardStagedPrompt, HintPill, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
+
+type View = "tables" | "query" | "results";
+
+const CARD_GAP_PX = 12;
+
+export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: string; connection: Connection }) {
+  const { t } = useTranslation();
+  const settings = connection.database;
+  const engine = settings?.engine ?? "postgres";
+  const tab = useSessionStore((s) => s.sessions.find((x) => x.id === sessionId));
+  const { session, connected } = useWorkspaceSession(sessionId, engine);
+  const pop = useMobileNavStore((s) => s.pop);
+  const { keyboardVisible, bottomInset } = useVisualViewport();
+  const viewRef = useRef<EditorView | null>(null);
+  const [view, setView] = useState<View>("tables");
+  const drafted = !!session && activeTab(session).pendingDraft !== null;
+  useEffect(() => {
+    if (drafted) setView("query");
+  }, [drafted]);
+
+  useEffect(() => {
+    if (tab) return;
+    const { stack } = useMobileNavStore.getState();
+    const top = stack[stack.length - 1];
+    if (top?.kind === "database" && top.sessionId === sessionId) pop();
+  }, [tab, sessionId, pop]);
+
+  const subtitle = [DATABASE_ENGINE[engine].label, settings?.read_only && t("database.form.readOnly")].filter(Boolean).join(" · ");
+
+  return (
+    <div
+      data-mobile-database={sessionId}
+      className="absolute inset-0 z-30 flex flex-col bg-(--t-bg-base)"
+      style={{ paddingBottom: keyboardVisible ? bottomInset : "var(--vt-safe-bottom)" }}
+    >
+      <MobileScreenHeader title={connectionDisplayName(connection)} subtitle={subtitle} onBack={pop}>
+        <span className="flex mr-2"><EnvironmentPill environment={settings?.environment} /></span>
+      </MobileScreenHeader>
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        {tab && <SessionConnectionOverlay session={tab} banner />}
+        {session && (
+          <>
+            <div className="shrink-0 px-4 pt-3 pb-2">
+              <MobileSegmentedButtons<View>
+                label={t("database.mobile.viewLabel")}
+                attr="mobile-db-view"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: "tables", label: t("database.workspace.explorer.tables") },
+                  { value: "query", label: t("database.mobile.query") },
+                  { value: "results", label: t("database.workspace.results.label") },
+                ]}
+              />
+            </div>
+            {view === "tables" && <TablesView sessionId={sessionId} session={session} connected={connected} onOpened={() => setView("results")} />}
+            {view === "query" && <QueryView sessionId={sessionId} session={session} connection={connection} viewRef={viewRef} connected={connected} />}
+            {view === "results" && <ResultsView sessionId={sessionId} session={session} connection={connection} />}
+            <DiscardStagedPrompt sessionId={sessionId} session={session} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ChipButton({ icon, iconClassName, label, ariaLabel, className, onClick }: {
+  icon?: string; iconClassName?: string; label: string; ariaLabel: string; className: string; onClick: () => void;
+}) {
+  return (
+    <button type="button" aria-haspopup="listbox" aria-label={ariaLabel} className={`shrink-0 flex items-center gap-1.5 text-sm ${className}`} style={selectableChipStyle(false)} onClick={onClick}>
+      {icon && <Icon icon={icon} width={16} className={iconClassName} />}
+      <span className="truncate">{label}</span>
+      <Icon icon="lucide:chevron-down" width={16} className="shrink-0" />
+    </button>
+  );
+}
+
+function ChoiceSheet<T extends string | number>({ title, attr, options, value, onPick, onClose }: {
+  title: string;
+  attr: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onPick: (v: T) => void;
+  onClose: () => void;
+}) {
+  return (
+    <BottomSheet title={title} onClose={onClose}>
+      {options.map((o) => (
+        <SheetActionRow
+          key={o.value}
+          attr={attr}
+          it={{
+            icon: o.value === value ? "lucide:circle-check" : "lucide:circle",
+            label: o.label,
+            slug: String(o.value),
+            onTap: () => { onPick(o.value); onClose(); },
+          }}
+        />
+      ))}
+    </BottomSheet>
+  );
+}
+
+function TablesView({ sessionId, session, connected, onOpened }: {
+  sessionId: string; session: DbSessionState; connected: boolean; onOpened: () => void;
+}) {
+  const { t } = useTranslation();
+  const openTable = useDatabaseStore((s) => s.openTable);
+  const exportChoices = useTableExportChoices(sessionId, session, connected);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [actionsFor, setActionsFor] = useState<DbTableNode | null>(null);
+  const schemas = session.schema?.schemas ?? [];
+  const schemaName = picked && schemas.some((s) => s.name === picked) ? picked : defaultSchemaOf(session.engine, session.schema);
+  const schema = schemas.find((s) => s.name === schemaName);
+  const groups = tableGroups(schema);
+  const [tables, views] = groups.map((g) => g.tables.length);
+
+  const refOf = (table: DbTableNode) => ({ schema: schema?.name ?? "", table: table.name });
+  const open = (table: DbTableNode) => {
+    void openTable(sessionId, refOf(table));
+    onOpened();
+  };
+
+  return (
+    <>
+      {schema && (
+        <div className="shrink-0 flex items-center gap-2 px-4 py-2 min-h-12">
+          {schemas.length > 1 && (
+            <ChipButton
+              icon="lucide:layers"
+              label={schema.name}
+              ariaLabel={t("database.workspace.explorer.label")}
+              className="h-8 px-3 rounded-lg max-w-[60%]"
+              onClick={() => setPicking(true)}
+            />
+          )}
+          <span className="ml-auto text-xs text-(--t-text-dim) tabular-nums">
+            {[
+              t("database.mobile.tableCount", { count: tables, n: formatNumber(tables) }),
+              views > 0 && t("database.mobile.viewCount", { count: views, n: formatNumber(views) }),
+            ].filter(Boolean).join(" · ")}
+          </span>
+        </div>
+      )}
+      <div data-mobile-db-tables className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-4" style={{ overscrollBehavior: "contain" }}>
+        <SchemaLoadState sessionId={sessionId} session={session} className="px-4 py-3 text-sm" />
+        {schema && tables + views === 0 && (
+          <div className="px-6 py-10 text-sm text-center text-(--t-text-dim)">{t("database.mobile.noTables")}</div>
+        )}
+        {groups.filter((g) => g.tables.length > 0).map((g) => (
+          <Fragment key={g.kind}>
+            <MobileSectionHeading label={t(g.labelKey)} />
+            <div className={`mx-4 ${CARD_PANE}`}>
+              {g.tables.map((tb, i) => (
+                <Fragment key={tb.name}>
+                  {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}
+                  <MobileListRow
+                    attr="mobile-db-table"
+                    id={`${schema?.name}.${tb.name}`}
+                    leading={<AvatarTile icon={tableIcon(tb)} iconSize={20} className="w-10 h-10 rounded-lg" />}
+                    title={tb.name}
+                    subtitle={t("database.mobile.columns", { count: tb.columns.length, n: formatNumber(tb.columns.length) })}
+                    onTap={() => open(tb)}
+                    onLong={() => setActionsFor(tb)}
+                    actionsLabel={t("database.export.tableActions")}
+                    onActions={() => setActionsFor(tb)}
+                  />
+                </Fragment>
+              ))}
+            </div>
+          </Fragment>
+        ))}
+      </div>
+      <TableExportStrip sessionId={sessionId} session={session} className="px-4 py-3 border-t border-t-(--t-border) bg-(--t-bg-chrome)" />
+      {actionsFor && (
+        <ActionSheet
+          title={actionsFor.name}
+          attr="mobile-db-table-action"
+          choices={[
+            { key: "open", label: t("database.export.openTable"), icon: "lucide:play", run: () => open(actionsFor) },
+            ...exportChoices(refOf(actionsFor)),
+          ]}
+          onClose={() => setActionsFor(null)}
+        />
+      )}
+      {picking && (
+        <ChoiceSheet
+          title={t("database.workspace.explorer.label")}
+          attr="mobile-db-schema"
+          options={schemas.map((s) => ({ value: s.name, label: s.name }))}
+          value={schema?.name ?? ""}
+          onPick={setPicked}
+          onClose={() => setPicking(false)}
+        />
+      )}
+    </>
+  );
+}
+
+type QuerySheet = "tabs" | "history" | "saved" | "limit" | "form";
+
+function QueryView({ sessionId, session, connection, viewRef, connected }: {
+  sessionId: string; session: DbSessionState; connection: Connection; viewRef: MutableRefObject<EditorView | null>; connected: boolean;
+}) {
+  const { t } = useTranslation();
+  const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
+  const addTab = useDatabaseStore((s) => s.addTab);
+  const tabClose = useTabClose(sessionId);
+  const [sheet, setSheet] = useState<QuerySheet | null>(null);
+  const [form, setForm] = useState<QueryFormTarget>({});
+  const openForm = (target: QueryFormTarget) => { setForm(target); setSheet("form"); };
+  const tab = activeTab(session);
+  const close = () => setSheet(null);
+  const list = { sessionId, session, connection, mobile: true, onOpened: close };
+
+  return (
+    <>
+      <div className="shrink-0 flex items-center gap-2 px-4 pb-2">
+        <ChipButton
+          icon={queryTabIcon(tab)}
+          iconClassName={queryTabIconClass(tab, "")}
+          label={tab.name}
+          ariaLabel={t("database.tabs.label")}
+          className="h-10 px-3 rounded-full min-w-0 max-w-[55%]"
+          onClick={() => setSheet("tabs")}
+        />
+        <IconOnlyButton {...HEADER_BUTTON} icon="lucide:plus" label={t("database.tabs.new")} data-mobile-db-new-tab="" onClick={() => addTab(sessionId)} />
+        <span className="ml-auto" />
+        <IconOnlyButton {...HEADER_BUTTON} icon="lucide:history" label={t("database.history.toggle")} data-mobile-db-history="" onClick={() => setSheet("history")} />
+        <IconOnlyButton {...HEADER_BUTTON} icon="lucide:bookmark" label={t("database.saved.toggle")} data-mobile-db-saved="" onClick={() => setSheet("saved")} />
+      </div>
+      <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
+        <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />
+      </div>
+      <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
+        <ChipButton
+          label={rowLimitLabel(t, tab.rowLimit)}
+          ariaLabel={t("database.workspace.toolbar.rowLimit")}
+          className="h-12 px-4 rounded-full"
+          onClick={() => setSheet("limit")}
+        />
+        <RunButton
+          sessionId={sessionId}
+          session={session}
+          disabled={!connected || isBusy(session)}
+          onRun={() => runEditorSelection(sessionId, viewRef.current)}
+        />
+      </div>
+      {sheet === "limit" && (
+        <ChoiceSheet
+          title={t("database.workspace.toolbar.rowLimit")}
+          attr="mobile-db-limit"
+          options={ROW_LIMITS.map((n) => ({ value: n as number, label: rowLimitLabel(t, n) }))}
+          value={tab.rowLimit}
+          onPick={(n) => setRowLimit(sessionId, n)}
+          onClose={close}
+        />
+      )}
+      {sheet === "tabs" && <QueryTabsSheet sessionId={sessionId} session={session} onCloseTab={tabClose.request} onClose={close} />}
+      {(sheet === "history" || sheet === "saved") && (
+        <BottomSheet title={t(sheet === "history" ? "database.history.toggle" : "database.saved.toggle")} onClose={close}>
+          <div className="flex flex-col h-[65vh]">
+            {sheet === "history" ? <QueryHistoryList {...list} /> : <SavedQueryList {...list} onForm={openForm} />}
+          </div>
+        </BottomSheet>
+      )}
+      {sheet === "form" && (
+        <BottomSheet title={savedQueryFormTitle(t, form)} onClose={close}>
+          <SavedQueryForm sessionId={sessionId} session={session} connection={connection} target={form} mobile onDone={() => setSheet("saved")} />
+        </BottomSheet>
+      )}
+      {tabClose.confirm}
+    </>
+  );
+}
+
+const HEADER_BUTTON = { size: 18, className: "w-10 h-10 rounded-full text-(--t-text-primary)", style: selectableChipStyle(false) };
+const SHEET_BUTTON = { size: 18, className: "w-11 h-11 rounded-full text-(--t-text-dim)" };
+const STAGED_ICON_BUTTON = { size: 20, className: "btn btn-secondary w-12 h-12 rounded-full" };
+
+function QueryTabsSheet({ sessionId, session, onCloseTab, onClose }: {
+  sessionId: string; session: DbSessionState; onCloseTab: (tab: DbQueryTab) => void; onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const selectTab = useDatabaseStore((s) => s.selectTab);
+  const addTab = useDatabaseStore((s) => s.addTab);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  return (
+    <BottomSheet
+      title={t("database.tabs.label")}
+      onClose={onClose}
+      footer={(
+        <div className="px-4 py-3">
+          <button
+            type="button"
+            data-mobile-db-tab-add
+            className="btn btn-primary w-full h-12 rounded-full text-sm font-medium flex items-center justify-center gap-2"
+            onClick={() => { addTab(sessionId); onClose(); }}
+          >
+            <Icon icon="lucide:plus" width={18} />
+            {t("database.tabs.new")}
+          </button>
+        </div>
+      )}
+    >
+      {session.tabs.map((tab) => {
+        const active = tab.id === session.activeTabId;
+        return (
+          <div key={tab.id} data-mobile-db-tab={tab.id} className="flex items-center gap-1 rounded-xl" style={active ? { background: "var(--t-bg-card)" } : undefined}>
+            {renaming === tab.id ? (
+              <div className="flex-1 min-w-0 px-3 py-3.5">
+                <TabNameEditor sessionId={sessionId} tab={tab} className="w-full py-1 text-base" onDone={() => setRenaming(null)} />
+              </div>
+            ) : (
+              <button
+                type="button"
+                aria-current={active || undefined}
+                className="flex-1 min-w-0 flex items-center gap-3 px-3 py-3.5 text-left"
+                onClick={() => { selectTab(sessionId, tab.id); onClose(); }}
+              >
+                <Icon icon={queryTabIcon(tab)} width={18} className={`shrink-0 ${queryTabIconClass(tab, active ? "text-(--t-accent)" : "text-(--t-text-dim)")}`} />
+                <span className="truncate text-sm font-medium text-(--t-text-primary)">{tab.name}</span>
+                {hasStagedEdits(tab) && <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-(--t-status-warning)" aria-label={t("database.tabs.staged")} />}
+              </button>
+            )}
+            <IconOnlyButton {...SHEET_BUTTON} icon="lucide:pencil" label={t("database.tabs.rename")} onClick={() => setRenaming(tab.id)} />
+            <IconOnlyButton {...SHEET_BUTTON} icon="lucide:x" label={t("database.tabs.closeTab")} onClick={() => onCloseTab(tab)} />
+          </div>
+        );
+      })}
+    </BottomSheet>
+  );
+}
+
+function RunButton({ sessionId, session, disabled = false, onRun, className = "flex-1 h-12 rounded-full text-base" }: {
+  sessionId: string; session: DbSessionState; disabled?: boolean; onRun?: () => void; className?: string;
+}) {
+  const { t } = useTranslation();
+  const cancel = useDatabaseStore((s) => s.cancel);
+  const running = isRunning(activeTab(session));
+  const action = running
+    ? { variant: "btn-warning", icon: "lucide:square", label: t("common.action.cancel"), onClick: () => void cancel(sessionId) }
+    : { variant: "btn-primary", icon: "lucide:play", label: t("database.workspace.toolbar.run"), onClick: onRun };
+  return (
+    <button
+      type="button"
+      data-mobile-db-run={running ? "cancel" : "run"}
+      disabled={!action.onClick || (!running && disabled)}
+      className={`btn ${action.variant} flex items-center justify-center gap-2 font-medium ${className}`}
+      onClick={action.onClick}
+    >
+      <Icon icon={action.icon} width={20} />
+      {action.label}
+    </button>
+  );
+}
+
+function ResultsView({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
+  const { t } = useTranslation();
+  const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
+  const layout = useUIStore((s) => s.mobileDbResultsLayout);
+  const setLayout = useUIStore((s) => s.setMobileDbResultsLayout);
+  const exportChoices = useResultsExportChoices(sessionId);
+  const [exporting, setExporting] = useState(false);
+  const tab = activeTab(session);
+  const { result, resultsFilter } = tab;
+  const { indices, kinds } = useResultsView(result, resultsFilter);
+  const editing = useResultEditing(sessionId, session, connection, indices);
+  const [opened, setOpened] = useState<RowKey | null>(null);
+  const [hint, showHint] = useTransientHint();
+  const columns = result?.columns;
+  const openRow = editing.rows.find((r) => r.key === opened);
+  const addRow = () => {
+    if (editing.blocked) showHint(editing.blocked);
+    else setOpened(editing.addRow());
+  };
+
+  return (
+    <div className="relative flex flex-col flex-1 min-h-0">
+      {columns && (
+        <MobileFilterBar
+          attr="mobile-db-results-search"
+          value={resultsFilter}
+          onChange={(v) => setResultsFilter(sessionId, v)}
+          placeholder={t("database.workspace.results.search")}
+          inset="px-4 pt-1 pb-1"
+        />
+      )}
+      {result && (
+        <div className="shrink-0 flex items-center gap-3 px-4 py-2 min-h-12">
+          <ResultsSummary result={result} shown={indices.length} className="text-sm text-(--t-text-secondary) tabular-nums" />
+          {columns && (
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                data-mobile-db-add-row
+                aria-label={t("database.workspace.edit.addRow")}
+                aria-disabled={!!editing.blocked || undefined}
+                className="w-12 h-12 -my-2 flex items-center justify-center rounded-full text-(--t-text-primary) aria-disabled:opacity-50"
+                onClick={addRow}
+              >
+                <Icon icon="lucide:plus" width={22} />
+              </button>
+              <Pills<DbResultsLayout>
+                value={layout}
+                onChange={setLayout}
+                options={[
+                  { value: "cards", label: t("database.mobile.cards") },
+                  { value: "table", label: t("database.mobile.table") },
+                ]}
+              />
+              <button
+                type="button"
+                data-mobile-db-export
+                aria-haspopup="menu"
+                aria-label={t("database.export.button")}
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full"
+                style={selectableChipStyle(false)}
+                onClick={() => setExporting(true)}
+              >
+                <Icon icon="lucide:download" width={18} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      <ResultsOutput
+        sessionId={sessionId}
+        session={session}
+        bannerClassName="mx-4 mb-2"
+        runningAction={<RunButton sessionId={sessionId} session={session} className="h-12 px-6 rounded-full text-sm" />}
+        renderRows={(columns, rows) => (layout === "cards"
+          ? <ResultCards columns={columns} rows={editing.rows} kinds={kinds} query={resultsFilter} onOpen={setOpened} />
+          : (
+            <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
+              <ResultsGrid columns={columns} measured={rows} rows={editing.rows} kinds={kinds} query={resultsFilter} fadeEdges />
+            </div>
+          ))}
+      />
+      {exporting && result && (
+        <ActionSheet
+          {...resultsExportHeader(t, result)}
+          attr="mobile-db-export"
+          choices={exportChoices}
+          onClose={() => setExporting(false)}
+        />
+      )}
+      {(editing.count > 0 || editing.canUndo) && <StagedBar sessionId={sessionId} session={session} editing={editing} />}
+      <HintPill hint={hint} className="top-16" />
+      {openRow && columns && (
+        <RowSheet key={openRow.key} row={openRow} columns={columns} editing={editing} onClose={() => setOpened(null)} />
+      )}
+      {editing.confirm}
+    </div>
+  );
+}
+
+const STAGED_BUTTON = "btn btn-secondary h-12 px-4 rounded-full text-sm";
+
+function StagedBar({ sessionId, session, editing }: { sessionId: string; session: DbSessionState; editing: ResultEditing }) {
+  const { t } = useTranslation();
+  const [reviewing, setReviewing] = useState(false);
+  const { count, canUndo, dispatch, plan } = editing;
+  const { applying } = activeTab(session);
+  const idle = count > 0 && !editing.locked;
+  return (
+    <div data-mobile-db-staged className="shrink-0 flex items-center gap-2 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
+      <span className="mr-auto text-sm font-semibold tabular-nums whitespace-nowrap text-(--t-status-warning)" role="status">
+        {editing.countLabel}
+      </span>
+      <IconOnlyButton {...STAGED_ICON_BUTTON} icon="lucide:undo-2" label={t("database.workspace.edit.undo")} disabled={!canUndo || !!editing.locked} onClick={() => dispatch({ type: "undo" })} />
+      <IconOnlyButton {...STAGED_ICON_BUTTON} icon="lucide:x" label={t("database.workspace.edit.discard")} disabled={!idle} onClick={() => dispatch({ type: "discard" })} />
+      <button type="button" disabled={!idle} className={STAGED_BUTTON} onClick={() => setReviewing(true)}>
+        {t("database.workspace.edit.review")}
+      </button>
+      <button type="button" data-mobile-db-apply disabled={!idle} className="btn btn-primary h-12 px-5 rounded-full text-sm font-medium" onClick={editing.apply}>
+        {t(applying ? "database.workspace.edit.applying" : "database.workspace.edit.apply")}
+      </button>
+      {reviewing && plan && count > 0 && (
+        <BottomSheet title={editing.reviewTitle} onClose={() => setReviewing(false)}>
+          <div className="flex flex-col h-[60vh]">
+            <ChangesPreview sessionId={sessionId} session={session} plan={plan} fontSize="16px" bannerClassName="mx-2 my-2" />
+          </div>
+        </BottomSheet>
+      )}
+    </div>
+  );
+}
+
+function RowSheet({ row, columns, editing, onClose }: { row: GridRow; columns: DbColumn[]; editing: ResultEditing; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<Record<number, string | null>>({});
+  const { blocked, cells } = editing;
+  const deleted = row.state === "deleted";
+  const shown = (i: number): string | null | undefined => (i in draft ? draft[i] : row.unset.has(i) ? undefined : valueText(row.cells[i]));
+  const done = () => {
+    if (Object.keys(draft).length) editing.setCells(row, draft);
+    onClose();
+  };
+  const toggleDelete = () => {
+    editing.dispatch({ type: "toggleDelete", rows: [row.key] });
+    onClose();
+  };
+
+  return (
+    <BottomSheet
+      title={t(row.state === "added" ? "database.workspace.edit.newRow" : "database.workspace.edit.row")}
+      onClose={done}
+      footer={(
+        <div className="flex gap-3 px-4 py-3">
+          <button
+            type="button"
+            data-mobile-db-delete-row
+            aria-disabled={!!blocked || undefined}
+            className={`btn ${deleted ? "btn-secondary" : "btn-danger"} flex-1 h-12 rounded-full text-sm font-medium flex items-center justify-center gap-2 aria-disabled:opacity-50`}
+            onClick={() => (blocked ? undefined : toggleDelete())}
+          >
+            <Icon icon={deleted ? "lucide:archive-restore" : "lucide:trash-2"} width={18} />
+            {t(deleted ? "database.workspace.edit.restoreRow" : "database.workspace.edit.deleteRow")}
+          </button>
+          <button type="button" className="btn btn-primary flex-1 h-12 rounded-full text-sm font-medium" onClick={done}>
+            {t("database.workspace.edit.done")}
+          </button>
+        </div>
+      )}
+    >
+      {blocked && <p className="px-2 pt-1 pb-2 text-sm text-(--t-text-dim)">{blocked}</p>}
+      <div className="flex flex-col gap-4 px-2 py-2">
+        {columns.map((c, i) => {
+          const reason = cellBlock(cells, row, i, t);
+          const value = shown(i);
+          const edited = i in draft ? draft[i] !== valueText(row.cells[i]) : row.state !== "added" && row.edited.has(i);
+          return (
+            <div key={i} className="flex flex-col gap-1.5">
+              <label htmlFor={`db-field-${i}`} className="flex items-baseline gap-2 min-w-0 text-sm text-(--t-text-dim)">
+                <span className="truncate">{c.name}</span>
+                <span className="font-mono text-xs opacity-75 truncate">{c.type_name}</span>
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id={`db-field-${i}`}
+                  className={`${formInputClass} h-12 disabled:opacity-60`}
+                  style={{ ...formInputStyle, fontSize: 16, ...(edited ? EDITED_CELL_STYLE : {}) }}
+                  value={value ?? ""}
+                  placeholder={value === null ? t("database.workspace.results.null") : value === undefined ? t("database.workspace.edit.default") : undefined}
+                  disabled={!!reason}
+                  onChange={(e) => setDraft({ ...draft, [i]: e.target.value })}
+                  {...formIdentifierProps}
+                />
+                <NullToggle
+                  pressed={value === null}
+                  nullable={!reason && cells.nullable[i]}
+                  onToggle={() => setDraft({ ...draft, [i]: value === null ? "" : null })}
+                  className="h-12 px-3 text-xs"
+                />
+              </div>
+              {reason && !blocked && <p className="text-xs text-(--t-text-dim)">{reason}</p>}
+            </div>
+          );
+        })}
+      </div>
+    </BottomSheet>
+  );
+}
+
+function ResultCards({ columns, rows, kinds, query, onOpen }: {
+  columns: DbColumn[]; rows: GridRow[]; kinds: ColumnKind[]; query: string; onOpen: (key: RowKey) => void;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const bodyLines = Math.max(0, columns.length - CARD_TITLE_COLUMNS);
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 64 + bodyLines * 28 + CARD_GAP_PX,
+    overscan: 4,
+  });
+
+  return (
+    <div ref={scrollRef} data-mobile-db-cards className="flex-1 min-h-0 overflow-y-auto px-4 pt-1 pb-4" style={{ overscrollBehavior: "contain" }}>
+      <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualizer.getVirtualItems().map((item) => (
+          <div
+            key={item.key}
+            data-index={item.index}
+            ref={virtualizer.measureElement}
+            className="absolute left-0 w-full"
+            style={{ top: 0, transform: `translateY(${item.start}px)`, paddingBottom: CARD_GAP_PX }}
+          >
+            <ResultCard columns={columns} row={rows[item.index]} kinds={kinds} query={query} onOpen={onOpen} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ResultCard({ columns, row, kinds, query, onOpen }: {
+  columns: DbColumn[]; row: GridRow; kinds: ColumnKind[]; query: string; onOpen: (key: RowKey) => void;
+}) {
+  const { t } = useTranslation();
+  const color = stateColor(row.state);
+  const tint = color && tintOf(8, color);
+  return (
+    <button
+      type="button"
+      data-mobile-db-card={row.state}
+      className={`w-full text-left p-4 rounded-[var(--r-md)] ${row.state === "deleted" ? "line-through" : ""}`}
+      style={{
+        background: tint ? `linear-gradient(${tint}, ${tint}), var(--t-bg-card)` : "var(--t-bg-card)",
+        boxShadow: color ? `var(--t-ring), inset 3px 0 0 ${color}` : "var(--t-ring)",
+      }}
+      onClick={() => onOpen(row.key)}
+    >
+      <p className="text-base font-semibold truncate text-(--t-text-bright)">
+        <Highlight text={cardTitle(row.cells, { null: t("database.workspace.results.null"), default: t("database.workspace.edit.default") }, row.unset)} query={query} />
+      </p>
+      {columns.length > CARD_TITLE_COLUMNS && (
+        <dl className="mt-2 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1">
+          {columns.slice(CARD_TITLE_COLUMNS).map((c, j) => {
+            const i = j + CARD_TITLE_COLUMNS;
+            return (
+              <Fragment key={i}>
+                <dt className="text-sm truncate max-w-[40vw] text-(--t-text-dim)">{c.name}</dt>
+                <dd className="min-w-0 flex">
+                  <StagedCell row={row} col={i} value={row.cells[i]} kind={kinds[i]} query={query} selected={false} alignNumbers={false} className="flex-1" />
+                </dd>
+              </Fragment>
+            );
+          })}
+        </dl>
+      )}
+    </button>
+  );
+}

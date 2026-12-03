@@ -1,0 +1,865 @@
+use crate::Engine;
+use serde::Serialize;
+use std::ops::Range;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    Word,
+    Quoted,
+    Punct(u8),
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Token {
+    kind: Kind,
+    start: usize,
+    end: usize,
+}
+
+struct Lexer<'a> {
+    engine: Engine,
+    sql: &'a str,
+    bytes: &'a [u8],
+    pos: usize,
+    exec_comments: usize,
+    backslash: bool,
+}
+
+fn is_mysql(engine: Engine) -> bool {
+    matches!(engine, Engine::Mysql | Engine::Mariadb)
+}
+
+fn word_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'$' || b == b'@' || b >= 0x80
+}
+
+fn blank(b: u8) -> bool {
+    b.is_ascii_whitespace() || b.is_ascii_control()
+}
+
+fn is_any(word: &str, keywords: &[&str]) -> bool {
+    keywords.iter().any(|k| word.eq_ignore_ascii_case(k))
+}
+
+// T-SQL needs no separator, so any of these anywhere starts a statement of its own.
+#[rustfmt::skip]
+const MSSQL_DENIED: &[&str] = &[
+    "DROP", "TRUNCATE", "ALTER", "CREATE", "INSERT", "UPDATE", "DELETE", "MERGE", "EXEC",
+    "EXECUTE", "GRANT", "REVOKE", "DENY", "COMMIT", "ROLLBACK", "SAVE", "BEGIN", "BACKUP",
+    "RESTORE", "DBCC", "KILL", "SHUTDOWN", "BULK", "OPENROWSET", "OPENQUERY", "OPENDATASOURCE",
+    "RECONFIGURE", "USE", "SET", "INTO", "CHECKPOINT", "WRITETEXT", "UPDATETEXT", "SETUSER",
+];
+
+// Effects that outlive the rolled-back transaction, or reach past the session.
+#[rustfmt::skip]
+const POSTGRES_DENIED_CALLS: &[&str] = &[
+    "set_config", "lo_import", "lo_export", "lo_unlink", "lo_from_bytea", "lo_put",
+    "pg_terminate_backend", "pg_cancel_backend", "pg_reload_conf", "pg_rotate_logfile",
+    "pg_switch_wal", "pg_create_restore_point", "nextval", "setval", "pg_advisory_lock",
+    "pg_advisory_lock_shared", "pg_try_advisory_lock", "pg_try_advisory_lock_shared",
+];
+
+// query_only does not stop pragmas that change connection flags, so only these pass.
+#[rustfmt::skip]
+const SQLITE_READ_PRAGMAS: &[&str] = &[
+    "table_info", "table_xinfo", "index_list", "index_info", "index_xinfo", "foreign_key_list",
+    "database_list", "table_list", "collation_list", "function_list", "module_list", "pragma_list",
+    "compile_options", "integrity_check", "quick_check", "foreign_key_check",
+];
+
+// These set their value when given one.
+#[rustfmt::skip]
+const SQLITE_VALUE_PRAGMAS: &[&str] = &[
+    "schema_version", "user_version", "application_id", "data_version", "page_count",
+    "freelist_count",
+];
+
+// Sequences advance outside the transaction.
+const NEXT_VALUE_FOR: &[&str] = &["NEXT", "VALUE", "FOR"];
+
+fn postgres_denied_call(name: &str) -> bool {
+    is_any(name, POSTGRES_DENIED_CALLS)
+        || name
+            .get(..6)
+            .is_some_and(|p| p.eq_ignore_ascii_case("dblink"))
+}
+
+// Server settings can flip string escaping, so a read-only check must hold under each.
+fn backslash_modes(engine: Engine) -> &'static [bool] {
+    match engine {
+        Engine::Postgres | Engine::Mysql | Engine::Mariadb => &[false, true],
+        Engine::Mssql | Engine::Sqlite => &[false],
+    }
+}
+
+fn row_lock(pair: &[&str]) -> bool {
+    is_any(pair[0], &["FOR"]) && is_any(pair[1], &["UPDATE", "SHARE", "KEY", "NO"])
+}
+
+impl Lexer<'_> {
+    fn peek(&self, offset: usize) -> Option<u8> {
+        self.bytes.get(self.pos + offset).copied()
+    }
+
+    fn skip_line(&mut self) {
+        while self.peek(0).is_some_and(|b| b != b'\n') {
+            self.pos += 1;
+        }
+    }
+
+    fn skip_block_comment(&mut self) {
+        let nests = self.engine == Engine::Postgres;
+        let mut depth = 0usize;
+        while self.pos < self.bytes.len() {
+            match (self.peek(0), self.peek(1)) {
+                (Some(b'/'), Some(b'*')) if depth == 0 || nests => {
+                    depth += 1;
+                    self.pos += 2;
+                }
+                (Some(b'*'), Some(b'/')) => {
+                    depth -= 1;
+                    self.pos += 2;
+                    if depth == 0 {
+                        return;
+                    }
+                }
+                _ => self.pos += 1,
+            }
+        }
+    }
+
+    fn skip_quoted(&mut self, close: u8, backslash: bool) {
+        self.pos += 1;
+        while let Some(b) = self.peek(0) {
+            if (backslash && b == b'\\') || (b == close && self.peek(1) == Some(close)) {
+                self.pos += 2;
+            } else if b == close {
+                self.pos += 1;
+                return;
+            } else {
+                self.pos += 1;
+            }
+        }
+        self.pos = self.pos.min(self.bytes.len());
+    }
+
+    fn skip_dollar_quote(&mut self) -> bool {
+        let tag_len = self.bytes[self.pos + 1..]
+            .iter()
+            .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_')
+            .count();
+        let tag_end = self.pos + 1 + tag_len;
+        let starts_with_digit = self.peek(1).is_some_and(|b| b.is_ascii_digit());
+        if starts_with_digit || self.bytes.get(tag_end) != Some(&b'$') {
+            return false;
+        }
+        let tag = &self.sql[self.pos..=tag_end];
+        self.pos = match self.sql[tag_end + 1..].find(tag) {
+            Some(at) => tag_end + 1 + at + tag.len(),
+            None => self.bytes.len(),
+        };
+        true
+    }
+
+    fn next_token(&mut self) -> Option<Token> {
+        let mysql = is_mysql(self.engine);
+        while let Some(b) = self.peek(0) {
+            let start = self.pos;
+            let kind = match b {
+                _ if b.is_ascii_whitespace() => {
+                    self.pos += 1;
+                    continue;
+                }
+                b'-' if self.peek(1) == Some(b'-') && (!mysql || self.mysql_dash_comment()) => {
+                    self.skip_line();
+                    continue;
+                }
+                b'#' if mysql => {
+                    self.skip_line();
+                    continue;
+                }
+                b'/' if self.peek(1) == Some(b'*') => {
+                    let marker = match (self.peek(2), self.peek(3)) {
+                        (Some(b'!'), _) => 3,
+                        (Some(b'M'), Some(b'!')) => 4,
+                        _ => 0,
+                    };
+                    if mysql && marker > 0 {
+                        self.pos += marker;
+                        self.exec_comments += 1;
+                        while self.peek(0).is_some_and(|b| b.is_ascii_digit()) {
+                            self.pos += 1;
+                        }
+                    } else {
+                        self.skip_block_comment();
+                    }
+                    continue;
+                }
+                b'*' if self.exec_comments > 0 && self.peek(1) == Some(b'/') => {
+                    self.exec_comments -= 1;
+                    self.pos += 2;
+                    continue;
+                }
+                b'\'' => {
+                    self.skip_quoted(b'\'', self.backslash);
+                    Kind::Quoted
+                }
+                b'"' => {
+                    self.skip_quoted(b'"', mysql && self.backslash);
+                    Kind::Quoted
+                }
+                b'`' if mysql || self.engine == Engine::Sqlite => {
+                    self.skip_quoted(b'`', false);
+                    Kind::Quoted
+                }
+                b'[' if matches!(self.engine, Engine::Mssql | Engine::Sqlite) => {
+                    self.skip_quoted(b']', false);
+                    Kind::Quoted
+                }
+                b'$' if self.engine == Engine::Postgres && self.skip_dollar_quote() => Kind::Quoted,
+                b'#' if self.engine == Engine::Mssql => {
+                    self.pos += 1;
+                    self.skip_word();
+                    Kind::Word
+                }
+                _ if word_byte(b) => {
+                    self.skip_word();
+                    let escaped = self.pos - start == 1 && matches!(b, b'e' | b'E');
+                    if self.engine == Engine::Postgres && escaped && self.peek(0) == Some(b'\'') {
+                        self.skip_quoted(b'\'', true);
+                        Kind::Quoted
+                    } else {
+                        Kind::Word
+                    }
+                }
+                _ => {
+                    self.pos += 1;
+                    Kind::Punct(b)
+                }
+            };
+            return Some(Token {
+                kind,
+                start,
+                end: self.pos,
+            });
+        }
+        None
+    }
+
+    fn skip_word(&mut self) {
+        while self.peek(0).is_some_and(word_byte) {
+            self.pos += 1;
+        }
+    }
+
+    fn mysql_dash_comment(&self) -> bool {
+        self.peek(2).is_none_or(blank)
+    }
+}
+
+struct Statement<'a> {
+    sql: &'a str,
+    tokens: &'a [Token],
+}
+
+impl Statement<'_> {
+    fn range(&self) -> Range<usize> {
+        let first = self.tokens.first().map_or(0, |t| t.start);
+        let last = self.tokens.last().map_or(0, |t| t.end);
+        first..last
+    }
+
+    fn words(&self) -> impl Iterator<Item = &str> + '_ {
+        self.tokens
+            .iter()
+            .filter(|t| t.kind == Kind::Word)
+            .map(|t| &self.sql[t.start..t.end])
+    }
+
+    fn has_word(&self, keywords: &[&str]) -> bool {
+        self.words().any(|w| is_any(w, keywords))
+    }
+
+    fn calls(&self, denied: impl Fn(&str) -> bool) -> bool {
+        self.tokens.iter().any(|t| {
+            let text = &self.sql[t.start..t.end];
+            let quoted = text.strip_prefix('"').and_then(|q| q.strip_suffix('"'));
+            let name = if t.kind == Kind::Word {
+                Some(text)
+            } else {
+                quoted
+            };
+            name.is_some_and(&denied)
+        })
+    }
+
+    fn has_phrase(&self, phrase: &[&str]) -> bool {
+        let words: Vec<&str> = self.words().collect();
+        words
+            .windows(phrase.len())
+            .any(|w| w.iter().zip(phrase).all(|(a, b)| a.eq_ignore_ascii_case(b)))
+    }
+
+    fn read_only_pragma(&self) -> bool {
+        let rest = &self.tokens[1..];
+        let rest = match rest {
+            [_, dot, tail @ ..] if dot.kind == Kind::Punct(b'.') => tail,
+            _ => rest,
+        };
+        let Some((name, args)) = rest.split_first() else {
+            return false;
+        };
+        let name = &self.sql[name.start..name.end];
+        is_any(name, SQLITE_READ_PRAGMAS) || (args.is_empty() && is_any(name, SQLITE_VALUE_PRAGMAS))
+    }
+
+    fn locks_rows(&self) -> bool {
+        let words: Vec<&str> = self.words().collect();
+        words.windows(2).any(row_lock)
+    }
+
+    fn writes(&self) -> bool {
+        self.has_word(&["INSERT", "UPDATE", "DELETE", "MERGE", "INTO"]) || self.locks_rows()
+    }
+
+    fn read_only(&self, engine: Engine) -> bool {
+        let Some(first) = self.words().next() else {
+            return true;
+        };
+        let denied = match engine {
+            Engine::Mssql => self.has_word(MSSQL_DENIED) || self.has_phrase(NEXT_VALUE_FOR),
+            Engine::Mariadb => {
+                self.has_phrase(NEXT_VALUE_FOR) || self.calls(|n| is_any(n, &["nextval", "setval"]))
+            }
+            Engine::Postgres => self.calls(postgres_denied_call),
+            _ => false,
+        };
+        if denied {
+            return false;
+        }
+        match first.to_ascii_uppercase().as_str() {
+            "SELECT" | "WITH" | "VALUES" => !self.writes(),
+            "TABLE" => engine == Engine::Postgres,
+            "SHOW" => true,
+            "EXPLAIN" | "DESCRIBE" | "DESC" => {
+                !(self.has_word(&["ANALYZE", "ANALYSE"]) && self.writes())
+            }
+            "PRAGMA" => engine == Engine::Sqlite && self.read_only_pragma(),
+            _ => false,
+        }
+    }
+}
+
+/// The one table a plain `SELECT` reads, so its rows can be edited by primary key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct EditSource {
+    pub schema: Option<String>,
+    pub table: String,
+}
+
+const SOURCE_DENIED: &[&str] = &[
+    "JOIN",
+    "UNION",
+    "INTERSECT",
+    "EXCEPT",
+    "GROUP",
+    "HAVING",
+    "WINDOW",
+    "INTO",
+    "DISTINCT",
+    "PIVOT",
+    "UNPIVOT",
+    "APPLY",
+];
+const SOURCE_CLAUSES: &[&str] = &["WHERE", "ORDER", "LIMIT", "OFFSET", "FETCH"];
+
+struct Cursor<'a> {
+    engine: Engine,
+    sql: &'a str,
+    tokens: &'a [Token],
+}
+
+impl Cursor<'_> {
+    fn text(&self) -> Option<(Kind, &str)> {
+        let t = self.tokens.first()?;
+        Some((t.kind, &self.sql[t.start..t.end]))
+    }
+
+    fn advance(&mut self) {
+        self.tokens = self.tokens.get(1..).unwrap_or_default();
+    }
+
+    fn at_word(&self, keywords: &[&str]) -> bool {
+        matches!(self.text(), Some((Kind::Word, w)) if is_any(w, keywords))
+    }
+
+    fn eat_word(&mut self, keywords: &[&str]) -> bool {
+        let at = self.at_word(keywords);
+        if at {
+            self.advance();
+        }
+        at
+    }
+
+    fn eat_punct(&mut self, punct: u8) -> bool {
+        let at = matches!(self.text(), Some((Kind::Punct(p), _)) if p == punct);
+        if at {
+            self.advance();
+        }
+        at
+    }
+
+    fn name(&mut self) -> Option<String> {
+        let (kind, text) = self.text()?;
+        let first = text.chars().next()?;
+        let name = match kind {
+            Kind::Word if first.is_ascii_digit() || "@$#".contains(first) => return None,
+            Kind::Word if self.engine == Engine::Postgres => text.to_lowercase(),
+            Kind::Word => text.to_owned(),
+            Kind::Quoted => unquote(self.engine, text)?,
+            Kind::Punct(_) => return None,
+        };
+        self.advance();
+        Some(name)
+    }
+
+    fn path(&mut self) -> Option<Vec<String>> {
+        let mut parts = vec![self.name()?];
+        while self.eat_punct(b'.') {
+            parts.push(self.name()?);
+        }
+        Some(parts)
+    }
+}
+
+fn unquote(engine: Engine, text: &str) -> Option<String> {
+    let open = text.chars().next()?;
+    let allowed = match engine {
+        Engine::Postgres => "\"",
+        Engine::Mysql | Engine::Mariadb => "`",
+        Engine::Mssql => "[\"",
+        Engine::Sqlite => "\"`[",
+    };
+    if !allowed.contains(open) {
+        return None;
+    }
+    let close = if open == '[' { ']' } else { open };
+    let inner = text.strip_prefix(open)?.strip_suffix(close)?;
+    Some(inner.replace(&format!("{close}{close}"), &close.to_string()))
+}
+
+impl Statement<'_> {
+    fn edit_source(&self, engine: Engine) -> Option<EditSource> {
+        let selects = self.words().filter(|w| is_any(w, &["SELECT"])).count();
+        if selects != 1 || self.has_word(SOURCE_DENIED) {
+            return None;
+        }
+        let mut at = Cursor {
+            engine,
+            sql: self.sql,
+            tokens: self.tokens,
+        };
+        if !at.eat_word(&["SELECT"]) {
+            return None;
+        }
+        if engine == Engine::Mssql && at.eat_word(&["TOP"]) {
+            let wrapped = at.eat_punct(b'(');
+            at.advance();
+            if wrapped && !at.eat_punct(b')') {
+                return None;
+            }
+        }
+        if !at.eat_punct(b'*') {
+            at.path()?;
+            while at.eat_punct(b',') {
+                at.path()?;
+            }
+        }
+        if !at.eat_word(&["FROM"]) {
+            return None;
+        }
+        let mut table = at.path()?;
+        if table.len() > 2 {
+            return None;
+        }
+        let alias = at.eat_word(&["AS"]) || !(at.tokens.is_empty() || at.at_word(SOURCE_CLAUSES));
+        if alias {
+            at.name()?;
+        }
+        if !(at.tokens.is_empty() || at.at_word(SOURCE_CLAUSES)) {
+            return None;
+        }
+        let name = table.pop()?;
+        Some(EditSource {
+            schema: table.pop(),
+            table: name,
+        })
+    }
+}
+
+// CREATE bodies (procedures, triggers, BEGIN ATOMIC) hold `;`; END IF/LOOP close uncounted opens.
+fn block_step(prev: Option<&str>, word: &str, next: Option<&str>) -> isize {
+    let control = ["IF", "LOOP", "WHILE", "REPEAT"];
+    if is_any(word, &["END"]) && !next.is_some_and(|n| is_any(n, &control)) {
+        -1
+    } else if is_any(word, &["BEGIN", "CASE"]) && !prev.is_some_and(|p| is_any(p, &["END"])) {
+        1
+    } else {
+        0
+    }
+}
+
+fn with_statements<T>(
+    engine: Engine,
+    backslash: bool,
+    sql: &str,
+    f: impl FnOnce(Vec<Statement<'_>>) -> T,
+) -> T {
+    let mut lexer = Lexer {
+        engine,
+        sql,
+        bytes: sql.as_bytes(),
+        pos: 0,
+        exec_comments: 0,
+        backslash,
+    };
+    let tokens: Vec<Token> = std::iter::from_fn(|| lexer.next_token()).collect();
+    let word = |i: usize| {
+        let token = tokens.get(i).filter(|t| t.kind == Kind::Word)?;
+        Some(&sql[token.start..token.end])
+    };
+    let mut statements = Vec::new();
+    let (mut start, mut depth) = (0, 0isize);
+    for (i, token) in tokens.iter().enumerate() {
+        let in_create = word(start).is_some_and(|w| is_any(w, &["CREATE"]));
+        if let Some(current) = word(i).filter(|_| in_create) {
+            let prev = i.checked_sub(1).and_then(word);
+            depth = (depth + block_step(prev, current, word(i + 1))).max(0);
+        }
+        if token.kind == Kind::Punct(b';') && depth == 0 {
+            if i > start {
+                statements.push(Statement {
+                    sql,
+                    tokens: &tokens[start..i],
+                });
+            }
+            start = i + 1;
+        }
+    }
+    if start < tokens.len() {
+        statements.push(Statement {
+            sql,
+            tokens: &tokens[start..],
+        });
+    }
+    f(statements)
+}
+
+pub fn split_statements(engine: Engine, sql: &str) -> Vec<Range<usize>> {
+    with_statements(engine, is_mysql(engine), sql, |statements| {
+        statements.iter().map(Statement::range).collect()
+    })
+}
+
+pub fn quote_ident(engine: Engine, name: &str) -> String {
+    let (open, close) = match engine {
+        Engine::Postgres | Engine::Sqlite => ('"', '"'),
+        Engine::Mysql | Engine::Mariadb => ('`', '`'),
+        Engine::Mssql => ('[', ']'),
+    };
+    let doubled = name.replace(close, &format!("{close}{close}"));
+    format!("{open}{doubled}{close}")
+}
+
+pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
+    with_statements(
+        engine,
+        is_mysql(engine),
+        sql,
+        |statements| match statements[..] {
+            [ref only] => only.edit_source(engine),
+            _ => None,
+        },
+    )
+}
+
+pub fn is_read_only_statement(engine: Engine, sql: &str) -> bool {
+    backslash_modes(engine).iter().all(|&backslash| {
+        with_statements(engine, backslash, sql, |statements| {
+            statements.iter().all(|s| s.read_only(engine))
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Engine::*;
+
+    fn pieces(engine: Engine, sql: &str) -> Vec<&str> {
+        let ranges = split_statements(engine, sql);
+        ranges.into_iter().map(|r| &sql[r]).collect()
+    }
+
+    #[test]
+    fn splits_on_top_level_semicolons_only() {
+        let sql = "SELECT 'a;b'; -- c;\n SELECT \"x;\" /* ; */ ;; SELECT 3";
+        let expected = ["SELECT 'a;b'", "SELECT \"x;\"", "SELECT 3"];
+        assert_eq!(pieces(Postgres, sql), expected);
+    }
+
+    #[test]
+    fn postgres_dollar_quotes_and_nested_comments() {
+        let sql = "CREATE FUNCTION f() RETURNS int AS $body$ SELECT 1; $body$ LANGUAGE sql; \
+                   /* a /* b; */ c; */ SELECT $1";
+        let got = pieces(Postgres, sql);
+        assert_eq!(got.len(), 2);
+        assert!(got[0].ends_with("LANGUAGE sql"));
+        assert_eq!(got[1], "SELECT $1");
+        let escaped = "SELECT E'it\\'s;'; SELECT 2";
+        assert_eq!(pieces(Postgres, escaped).len(), 2);
+    }
+
+    #[test]
+    fn mysql_comments_quotes_and_bodies() {
+        let hash = "SELECT 1 # x;\n; SELECT `a;b`";
+        assert_eq!(pieces(Mysql, hash).len(), 2);
+        let dashes = "SELECT 'it\\'s;'; SELECT 1--1;";
+        assert_eq!(pieces(Mysql, dashes), ["SELECT 'it\\'s;'", "SELECT 1--1"]);
+        let body = "CREATE PROCEDURE p() BEGIN IF 1 THEN SELECT 1; END IF; SELECT 2; END; CALL p()";
+        assert_eq!(pieces(Mysql, body).len(), 2);
+    }
+
+    #[test]
+    fn sqlite_trigger_body_stays_whole() {
+        let sql = "CREATE TRIGGER t AFTER INSERT ON a BEGIN UPDATE b SET n = n + 1; END; SELECT 1";
+        assert_eq!(pieces(Sqlite, sql).len(), 2);
+    }
+
+    #[test]
+    fn quote_ident_doubles_the_closing_quote() {
+        assert_eq!(quote_ident(Postgres, "we\"ird"), "\"we\"\"ird\"");
+        assert_eq!(quote_ident(Mariadb, "a`b"), "`a``b`");
+        assert_eq!(quote_ident(Mssql, "a]b"), "[a]]b]");
+    }
+
+    #[test]
+    fn mssql_brackets() {
+        assert_eq!(pieces(Mssql, "SELECT [a;b] FROM #t; SELECT 2").len(), 2);
+    }
+
+    fn source(schema: Option<&str>, table: &str) -> Option<EditSource> {
+        Some(EditSource {
+            schema: schema.map(str::to_owned),
+            table: table.to_owned(),
+        })
+    }
+
+    #[test]
+    fn edit_source_reads_one_plain_table() {
+        let preview = "SELECT * FROM \"public\".\"Users\" LIMIT 1000;";
+        assert_eq!(
+            edit_source(Postgres, preview),
+            source(Some("public"), "Users")
+        );
+        let listed = "-- mine\nSELECT u.id, Name FROM Users u WHERE id > 3 ORDER BY 1";
+        assert_eq!(edit_source(Postgres, listed), source(None, "users"));
+        assert_eq!(edit_source(Mysql, listed), source(None, "Users"));
+        let top = "SELECT TOP (10) [id], [a]]b] FROM [dbo].[t] AS x";
+        assert_eq!(edit_source(Mssql, top), source(Some("dbo"), "t"));
+        let quoted = "SELECT `id` FROM `shop`.`orders` WHERE note = 'JOIN'";
+        assert_eq!(edit_source(Mariadb, quoted), source(Some("shop"), "orders"));
+    }
+
+    #[test]
+    fn edit_source_rejects_anything_but_one_plain_table() {
+        for sql in [
+            "SELECT * FROM a JOIN b ON a.id = b.id",
+            "SELECT * FROM a, b",
+            "SELECT count(*) FROM a",
+            "SELECT id AS x FROM a",
+            "SELECT DISTINCT id FROM a",
+            "SELECT * FROM a WHERE id IN (SELECT id FROM b)",
+            "SELECT * FROM a; SELECT * FROM b",
+            "SELECT id FROM a GROUP BY id",
+            "SELECT 1 FROM a",
+            "SELECT * FROM x.y.z",
+            "UPDATE a SET id = 1",
+            "SELECT * FROM 'a'",
+            "WITH c AS (SELECT 1) SELECT * FROM c",
+        ] {
+            assert_eq!(edit_source(Postgres, sql), None, "{sql}");
+        }
+        assert_eq!(edit_source(Mysql, "SELECT * FROM \"a\""), None);
+    }
+
+    #[test]
+    fn read_only_accepts_plain_reads() {
+        for sql in [
+            "SELECT 1",
+            "  -- note\n select * from t where name = 'delete'",
+            "WITH x AS (SELECT 1) SELECT * FROM x",
+            "SHOW TABLES",
+            "EXPLAIN SELECT 1",
+            "EXPLAIN DELETE FROM t",
+            "DESCRIBE t",
+            "VALUES (1)",
+            "SELECT update_time FROM t; SELECT 2",
+            "",
+        ] {
+            assert!(is_read_only_statement(Postgres, sql), "{sql}");
+        }
+        assert!(is_read_only_statement(Postgres, "TABLE t"));
+        assert!(is_read_only_statement(Sqlite, "PRAGMA table_info(t)"));
+    }
+
+    #[test]
+    fn read_only_rejects_writes() {
+        for sql in [
+            "INSERT INTO t VALUES (1)",
+            "SELECT 1; DELETE FROM t",
+            "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d",
+            "SELECT * INTO backup FROM t",
+            "SELECT * FROM t FOR UPDATE",
+            "SELECT * FROM t FOR SHARE",
+            "EXPLAIN ANALYZE DELETE FROM t",
+            "EXPLAIN (ANALYZE) UPDATE t SET a = 1",
+            "DROP TABLE t",
+            "SET x = 1",
+        ] {
+            assert!(!is_read_only_statement(Postgres, sql), "{sql}");
+        }
+        assert!(!is_read_only_statement(Mysql, "TABLE t"));
+        assert!(!is_read_only_statement(Sqlite, "PRAGMA journal_mode = WAL"));
+        let hidden = "SELECT 1 /*!50000 ; DELETE FROM t */";
+        assert!(!is_read_only_statement(Mysql, hidden));
+    }
+
+    fn writes(engine: Engine, sql: &str) {
+        assert!(!is_read_only_statement(engine, sql), "{engine:?}: {sql}");
+    }
+
+    #[test]
+    fn read_only_rejects_mssql_statements_without_separators() {
+        for sql in [
+            "SELECT 1 DROP TABLE t",
+            "SELECT 1 TRUNCATE TABLE t",
+            "SELECT 1 EXEC('DEL'+'ETE FROM t')",
+            "SELECT 1 EXECUTE sp_rename 't', 'u'",
+            "SELECT 1 COMMIT",
+            "SELECT * FROM OPENROWSET('SQLNCLI', 'x', 'SELECT 1')",
+            "WITH c AS (SELECT 1 AS n) SELECT n FROM c BEGIN TRAN",
+        ] {
+            writes(Mssql, sql);
+        }
+        let reads = "SELECT [drop], 'exec' FROM t";
+        assert!(is_read_only_statement(Mssql, reads));
+    }
+
+    #[test]
+    fn read_only_rejects_postgres_session_escapes() {
+        for sql in [
+            "SELECT set_config('default_transaction_read_only', 'off', false)",
+            "SELECT pg_catalog.SET_CONFIG('standard_conforming_strings', 'off', false)",
+            "SELECT \"set_config\"('transaction_read_only', 'off', false)",
+            "WITH x AS (SELECT '\\''), d AS (DELETE FROM t RETURNING 1) SELECT 1 FROM d -- '",
+            "SELECT E'\\'', 1; DELETE FROM t; -- '",
+        ] {
+            writes(Postgres, sql);
+        }
+        assert!(is_read_only_statement(Postgres, "SELECT 'set_config'"));
+    }
+
+    #[test]
+    fn read_only_rejects_effects_that_outlive_the_rollback() {
+        for sql in [
+            "SELECT nextval('orders_id_seq')",
+            "SELECT setval('s', 1)",
+            "SELECT * FROM dblink('host=x', 'DELETE FROM t') AS r(n int)",
+            "SELECT public.dblink_exec('DELETE FROM t')",
+            "SELECT lo_export(16409, '/tmp/x')",
+            "SELECT lo_import('/etc/passwd')",
+            "SELECT lo_unlink(1), lo_from_bytea(0, 'x'), lo_put(1, 0, 'x')",
+            "SELECT pg_terminate_backend(42)",
+            "SELECT pg_catalog.pg_cancel_backend(42)",
+            "SELECT pg_reload_conf()",
+            "SELECT pg_rotate_logfile()",
+            "SELECT pg_switch_wal()",
+            "SELECT pg_create_restore_point('x')",
+            "SELECT pg_advisory_lock(1)",
+            "SELECT \"NEXTVAL\"('s')",
+        ] {
+            writes(Postgres, sql);
+        }
+        assert!(is_read_only_statement(
+            Postgres,
+            "SELECT 'nextval', currval_x FROM t"
+        ));
+        writes(Mssql, "SELECT NEXT VALUE FOR dbo.order_ids");
+        writes(Mssql, "SELECT next  value\nfor s");
+        writes(Mariadb, "SELECT NEXT VALUE FOR s");
+        writes(Mariadb, "SELECT nextval(s), setval(s, 9)");
+        assert!(is_read_only_statement(
+            Mariadb,
+            "SELECT PREVIOUS VALUE FOR s"
+        ));
+        assert!(is_read_only_statement(Mssql, "SELECT next, value FROM t"));
+    }
+
+    #[test]
+    fn read_only_allows_only_listed_sqlite_pragmas() {
+        for sql in [
+            "PRAGMA table_info(t)",
+            "PRAGMA main.index_list('t')",
+            "PRAGMA table_xinfo = t",
+            "PRAGMA integrity_check(10)",
+            "PRAGMA foreign_key_check",
+            "PRAGMA user_version",
+            "pragma SCHEMA_VERSION",
+            "PRAGMA compile_options",
+            "SELECT * FROM pragma_table_info('t')",
+        ] {
+            assert!(is_read_only_statement(Sqlite, sql), "{sql}");
+        }
+        for sql in [
+            "PRAGMA foreign_keys(0)",
+            "PRAGMA foreign_keys = 0",
+            "PRAGMA journal_mode(OFF)",
+            "PRAGMA main.journal_mode = WAL",
+            "PRAGMA synchronous(0)",
+            "PRAGMA query_only(0)",
+            "PRAGMA user_version(7)",
+            "PRAGMA user_version = 7",
+            "PRAGMA main.schema_version = 1",
+            "PRAGMA foreign_keys",
+            "PRAGMA \"table_info\"(t)",
+            "PRAGMA",
+        ] {
+            writes(Sqlite, sql);
+        }
+    }
+
+    #[test]
+    fn read_only_rejects_mysql_hidden_statements() {
+        let mariadb = "SELECT 1 /*M! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM t */";
+        for engine in [Mysql, Mariadb] {
+            writes(engine, mariadb);
+            writes(engine, "SELECT 1 /*M!100100 ; DELETE FROM t */");
+            writes(engine, "SELECT 'a\\'; DELETE FROM t; -- '");
+            writes(engine, "DESCRIBE ANALYZE DELETE FROM t");
+        }
+        assert!(is_read_only_statement(Mariadb, "DESCRIBE t"));
+    }
+
+    #[test]
+    fn read_only_rejects_transaction_and_session_control() {
+        let control = "BEGIN|START TRANSACTION|COMMIT|END|ROLLBACK|ABORT|SAVEPOINT a|RELEASE a|\
+            SET x = 1|RESET ALL|DO $$ BEGIN END $$|CALL p()|LOCK TABLE t|COPY t TO STDOUT|VACUUM|\
+            ANALYZE t|LISTEN c|NOTIFY c";
+        for sql in control.split('|') {
+            for engine in [Postgres, Mysql, Mariadb, Mssql, Sqlite] {
+                writes(engine, sql);
+            }
+        }
+    }
+}

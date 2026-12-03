@@ -12,10 +12,12 @@ export function Pills<T extends string>({
   options,
   value,
   onChange,
+  labelled = false,
 }: {
   options: PillOption<T>[];
   value: T;
   onChange: (v: T) => void;
+  labelled?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [indicatorStyle, setIndicatorStyle] = useState<React.CSSProperties>({});
@@ -65,7 +67,7 @@ export function Pills<T extends string>({
           type="button"
           disabled={opt.disabled}
           onClick={() => !opt.disabled && onChange(opt.value)}
-          className="relative z-10 flex flex-1 items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
+          className="relative z-10 flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
           style={{
             color: value === opt.value
               ? "var(--t-accent)"
@@ -76,7 +78,8 @@ export function Pills<T extends string>({
             opacity: opt.disabled ? 0.4 : 1,
           }}
         >
-          {opt.icon ? <Icon icon={opt.icon} width={16} /> : opt.label}
+          {opt.icon && <Icon icon={opt.icon} width={labelled ? 14 : 16} />}
+          {(labelled || !opt.icon) && opt.label}
         </button>
       ))}
     </div>
