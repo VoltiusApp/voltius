@@ -143,6 +143,8 @@ pub enum Via {
     Published,
     Container,
     HostNetwork,
+    /// Installed on the host itself, outside any container.
+    Native,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -162,13 +164,24 @@ pub struct ContainerRef {
     pub port: u16,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FoundKind {
+    Container,
+    Native,
+}
+
+/// `container`, `image` and `runtime` are set for a container and `process` for a native database.
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FoundDatabase {
-    pub container_id: String,
-    pub container: String,
-    pub image: String,
-    pub runtime: Runtime,
+    /// A container's id, or `native:<engine>:<host>:<port>:<database>`.
+    pub id: String,
+    pub kind: FoundKind,
+    pub container: Option<String>,
+    pub image: Option<String>,
+    pub runtime: Option<Runtime>,
+    pub process: Option<String>,
     /// Rootless Podman: container addresses live in a namespace the jump host cannot reach.
     pub rootless: bool,
     pub engine: DbEngine,
@@ -361,10 +374,12 @@ fn found(c: &InspectContainer, runtime: Runtime, rootless: bool) -> Option<Found
         .unwrap_or(rule.port);
     let account = login(rule, &env);
     Some(FoundDatabase {
-        container_id: c.id.clone(),
-        container: c.name.trim_start_matches('/').to_string(),
-        image: c.config.image.clone(),
-        runtime,
+        id: c.id.clone(),
+        kind: FoundKind::Container,
+        container: Some(c.name.trim_start_matches('/').to_string()),
+        image: Some(c.config.image.clone()),
+        runtime: Some(runtime),
+        process: None,
         rootless,
         engine: rule.engine,
         tls_mode: rule.tls,
@@ -685,8 +700,8 @@ mod tests {
         ));
         assert_eq!(db.engine, DbEngine::Postgres);
         assert_eq!(db.tls_mode, TlsMode::Disable);
-        assert_eq!(db.container, "db");
-        assert_eq!(db.container_id, "abc123");
+        assert_eq!(db.container.as_deref(), Some("db"));
+        assert_eq!(db.id, "abc123");
         assert_eq!(db.username.as_deref(), Some("app"));
         assert_eq!(db.password.as_deref(), Some("s3cret"));
         assert_eq!(db.database.as_deref(), Some("shop"));
@@ -896,7 +911,7 @@ mod tests {
             "HostConfig":{"NetworkMode":"coolify"},"NetworkSettings":{"Ports":{"5432/tcp":null},"Networks":{"coolify":{"IPAddress":"10.0.1.7"}}}}]"#;
         let db = one(json);
         assert_eq!(db.label.as_deref(), Some("Shop / orders-db"));
-        assert_eq!(db.container, "x8k2m");
+        assert_eq!(db.container.as_deref(), Some("x8k2m"));
         assert_eq!(db.target.unwrap().network.as_deref(), Some("coolify"));
 
         let plain = one(&container("postgres", &[], "{}", BRIDGE));
@@ -909,7 +924,7 @@ mod tests {
             "HostConfig":{"NetworkMode":"bridge","PortBindings":{}},
             "NetworkSettings":{"Ports":{"5432/tcp":[{"HostIp":"","HostPort":"5432"}]},"Networks":{"podman":{"IPAddress":"10.88.0.2"}}}}]"#;
         let db = one(json);
-        assert_eq!(db.container, "pg");
+        assert_eq!(db.container.as_deref(), Some("pg"));
         assert_eq!(db.target.unwrap().via, Via::Published);
     }
 
@@ -927,9 +942,9 @@ mod tests {
             "HostConfig":{"NetworkMode":"bridge"},"NetworkSettings":{"Ports":{},"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}},
             {"Id":"9e8d7c6b5a43","Name":"/web","Image":"sha256:aa","Config":{"Image":"nginx","Env":[]},"HostConfig":{},"NetworkSettings":{}}]"#;
         let db = one(json);
-        assert_eq!(db.container, "pg");
+        assert_eq!(db.container.as_deref(), Some("pg"));
         assert_eq!(db.engine, DbEngine::Postgres);
-        assert_eq!(db.runtime, Runtime::Docker);
+        assert_eq!(db.runtime, Some(Runtime::Docker));
     }
 
     #[test]
