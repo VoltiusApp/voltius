@@ -256,11 +256,14 @@
       "retry": "Tentar novamente",
       "via": {
         "published": "porta publicada, através de {{host}}",
-        "container": "endereço do contentor em {{network}}, através de {{host}}",
+        "container": "endereço do contentor em {{network}}, obtido em {{host}} a cada ligação",
         "hostNetwork": "rede do anfitrião, através de {{host}}"
       },
       "noAddress": "Nenhum endereço alcançável a partir do anfitrião",
+      "rootless": "Podman sem root: o anfitrião não alcança os endereços dos contentores. Publique a porta (por exemplo -p 127.0.0.1:5432:5432) para a importar.",
       "duplicate": "Já importada",
+      "saved": "Importada",
+      "rowFailed": "Não importada: {{error}}",
       "duplicatesSkipped": "Já importadas, ignoradas: {{n}}.",
       "passwordFound": "Palavra-passe encontrada",
       "passwordFile": "Palavra-passe em {{path}}, não lida",
@@ -269,7 +272,11 @@
       "footnote": "Nada é guardado até importar. Cada base de dados liga-se através de {{host}} e é guardada no respetivo cofre.",
       "import": "Importar {{n}}",
       "imported": "Anfitriões de base de dados importados: {{n}}",
+      "importFailed": "Não importadas: {{n}}. Cada linha indica o motivo; Importar tenta-as de novo.",
       "noPermission": "Não pode adicionar anfitriões a este cofre.",
+      "resolveStep": "Endereço do contentor",
+      "containerTarget": "Contentor",
+      "containerTargetHint": "Contentor {{runtime}} no último anfitrião de salto. O endereço é obtido aí a cada ligação, por isso um reinício ou nova implementação não o estraga.",
       "error": {
         "docker_permission_denied": "Esta conta não pode usar o motor de contentores no anfitrião (permissão negada). Adicione-a ao grupo docker ou inicie sessão com um utilizador que execute docker sem sudo.",
         "docker_not_found": "Nem o docker nem o podman estão instalados no anfitrião.",

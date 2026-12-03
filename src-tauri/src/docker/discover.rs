@@ -1,18 +1,23 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
-use serde::Serialize;
+use russh::client::Handle;
+use serde::{Deserialize, Serialize};
 use voltius_db::{Engine as DbEngine, TlsMode};
 
-use super::cli::{parse_container_lines, JSON_LINE_FORMAT};
-use super::engine::engine_captured;
+use super::engine::{detect, engine_captured, Engine as Runtime};
 use super::recreate::{parse_inspect_all, InspectContainer, PortBinding};
+use crate::error::AppError;
+use crate::known_hosts::KnownHostsStore;
+use crate::ssh::client::{client_config, connect_jumps, HopRoute, JumpHostConnect, SshClient};
 use crate::ssh::exec::shell_quote;
 use crate::ssh::session::Machine;
 
 const PS_TIMEOUT: Duration = Duration::from_secs(15);
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(20);
 const LOOPBACK: &str = "127.0.0.1";
+const ROOTLESS_INFO: &str = "docker info --format '{{.Host.Security.Rootless}}'";
 
 struct Account {
     users: &'static [&'static str],
@@ -140,12 +145,23 @@ pub struct Target {
     pub network: Option<String>,
 }
 
+/// A database reached on its container's current address, looked up on the jump host at connect time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContainerRef {
+    pub name: String,
+    pub runtime: Runtime,
+    pub port: u16,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FoundDatabase {
     pub container_id: String,
     pub container: String,
     pub image: String,
+    pub runtime: Runtime,
+    /// Rootless Podman: container addresses live in a namespace the jump host cannot reach.
+    pub rootless: bool,
     pub engine: DbEngine,
     pub tls_mode: TlsMode,
     pub label: Option<String>,
@@ -249,7 +265,16 @@ fn published(bindings: &[PortBinding]) -> Option<(String, u16)> {
         .min_by_key(|(host, _)| host.contains(':'))
 }
 
-fn target(c: &InspectContainer, port: u16) -> Option<Target> {
+fn container_ip(c: &InspectContainer) -> Option<(&str, &str)> {
+    c.network_settings
+        .networks
+        .iter()
+        .filter(|(_, ep)| !ep.ip_address.is_empty())
+        .map(|(name, ep)| (name.as_str(), ep.ip_address.as_str()))
+        .min_by_key(|(name, _)| *name)
+}
+
+fn target(c: &InspectContainer, port: u16, rootless: bool) -> Option<Target> {
     if c.host_config.network_mode == "host" {
         return Some(Target {
             host: LOOPBACK.to_string(),
@@ -271,18 +296,14 @@ fn target(c: &InspectContainer, port: u16) -> Option<Target> {
             network: None,
         });
     }
-    let mut networks: Vec<_> = c
-        .network_settings
-        .networks
-        .iter()
-        .filter(|(_, ep)| !ep.ip_address.is_empty())
-        .collect();
-    networks.sort_by_key(|(name, _)| *name);
-    networks.first().map(|(name, ep)| Target {
-        host: ep.ip_address.clone(),
+    if rootless {
+        return None;
+    }
+    container_ip(c).map(|(network, ip)| Target {
+        host: ip.to_string(),
         port,
         via: Via::Container,
-        network: Some(name.to_string()),
+        network: Some(network.to_string()),
     })
 }
 
@@ -298,7 +319,7 @@ fn coolify_label(labels: &HashMap<String, String>) -> Option<String> {
     })
 }
 
-fn found(c: &InspectContainer) -> Option<FoundDatabase> {
+fn found(c: &InspectContainer, runtime: Runtime, rootless: bool) -> Option<FoundDatabase> {
     let rule = rule_for(&c.config.image)?;
     let env = env_of(&c.config.env);
     let port = first(&env, rule.port_vars)
@@ -309,10 +330,12 @@ fn found(c: &InspectContainer) -> Option<FoundDatabase> {
         container_id: c.id.clone(),
         container: c.name.trim_start_matches('/').to_string(),
         image: c.config.image.clone(),
+        runtime,
+        rootless,
         engine: rule.engine,
         tls_mode: rule.tls,
         label: coolify_label(&c.config.labels),
-        target: target(c, port),
+        target: target(c, port, rootless),
         database: first(&env, rule.databases).map(str::to_string),
         username: account.user,
         password: account.password,
@@ -320,8 +343,31 @@ fn found(c: &InspectContainer) -> Option<FoundDatabase> {
     })
 }
 
-pub fn found_in(containers: &[InspectContainer]) -> Vec<FoundDatabase> {
-    containers.iter().filter_map(found).collect()
+pub fn found_in(
+    containers: &[InspectContainer],
+    runtime: Runtime,
+    rootless: bool,
+) -> Vec<FoundDatabase> {
+    containers
+        .iter()
+        .filter_map(|c| found(c, runtime, rootless))
+        .collect()
+}
+
+fn running_ids(ps: &str) -> Vec<String> {
+    ps.lines()
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(shell_quote)
+        .collect()
+}
+
+fn inspect_line(quoted: &[String]) -> String {
+    format!("docker inspect --type container {}", quoted.join(" "))
+}
+
+fn says_rootless(info: &str) -> bool {
+    info.trim().eq_ignore_ascii_case("true")
 }
 
 /// A stable code the UI words, with docker's own message after it when there is no better one.
@@ -340,34 +386,85 @@ pub fn engine_error(code: Option<i32>, stderr: &str) -> String {
     }
 }
 
-pub async fn discover(host: &Machine) -> Result<Vec<FoundDatabase>, String> {
-    let ps = engine_captured(
-        host,
-        &format!("docker ps --format '{JSON_LINE_FORMAT}'"),
-        PS_TIMEOUT,
-    )
-    .await?;
-    if ps.code != Some(0) {
-        return Err(engine_error(ps.code, &ps.stderr));
+async fn run_ok(host: &Machine, cmd: &str, limit: Duration) -> Result<String, String> {
+    let out = engine_captured(host, cmd, limit).await?;
+    match out.code {
+        Some(0) => Ok(out.stdout_text()),
+        code => Err(engine_error(code, &out.stderr)),
     }
-    let ids: Vec<String> = parse_container_lines(&ps.stdout_text())
-        .into_iter()
-        .filter(|c| rule_for(&c.image).is_some())
-        .map(|c| shell_quote(&c.id))
-        .collect();
+}
+
+/// Signs in to the host at the end of `jumps` without a terminal; the hops must outlive the machine.
+pub async fn reach(
+    jumps: &[JumpHostConnect],
+    route: &HopRoute,
+    known_hosts: &Arc<KnownHostsStore>,
+) -> Result<(Machine, Vec<Arc<Handle<SshClient>>>), AppError> {
+    let config = Arc::new(client_config(
+        0,
+        russh::client::Config::default().keepalive_max,
+        false,
+    ));
+    let (last, hops) =
+        connect_jumps(jumps, &config, route, known_hosts, 1, None, None, |_| {}).await?;
+    Ok((Machine::over(Arc::new(last), None), hops))
+}
+
+/// Every running container is inspected: `ps` shows an image id once its tag was pulled again.
+pub async fn discover(host: Machine) -> Result<Vec<FoundDatabase>, String> {
+    let runtime = match host.engine {
+        Some(runtime) => runtime,
+        None => *detect(&host)
+            .await?
+            .first()
+            .ok_or_else(|| "docker_not_found".to_string())?,
+    };
+    let host = host.using(Some(runtime));
+    let ids = running_ids(&run_ok(&host, "docker ps -q --no-trunc", PS_TIMEOUT).await?);
     if ids.is_empty() {
         return Ok(Vec::new());
     }
+    let rootless = runtime == Runtime::Podman
+        && run_ok(&host, ROOTLESS_INFO, PS_TIMEOUT)
+            .await
+            .is_ok_and(|info| says_rootless(&info));
+    let out = engine_captured(&host, &inspect_line(&ids), INSPECT_TIMEOUT).await?;
+    match parse_inspect_all(&out.stdout_text()) {
+        Ok(list) if !list.is_empty() || out.code == Some(0) => {
+            Ok(found_in(&list, runtime, rootless))
+        }
+        _ => Err(engine_error(out.code, &out.stderr)),
+    }
+}
+
+fn address_in(inspect: &str, name: &str) -> Result<String, String> {
+    parse_inspect_all(inspect)?
+        .first()
+        .and_then(container_ip)
+        .map(|(_, ip)| ip.to_string())
+        .ok_or_else(|| format!("Container {name} has no address on its host: is it running?"))
+}
+
+/// The container's address now: Docker hands out another one when it restarts or is recreated.
+pub async fn container_address(
+    handle: Arc<Handle<SshClient>>,
+    container: &ContainerRef,
+) -> Result<String, String> {
+    let host = Machine::over(handle, Some(container.runtime));
     let out = engine_captured(
-        host,
-        &format!("docker inspect {}", ids.join(" ")),
+        &host,
+        &inspect_line(&[shell_quote(&container.name)]),
         INSPECT_TIMEOUT,
     )
     .await?;
-    match parse_inspect_all(&out.stdout_text()) {
-        Ok(list) if !list.is_empty() || out.code == Some(0) => Ok(found_in(&list)),
-        _ => Err(engine_error(out.code, &out.stderr)),
+    if out.code != Some(0) {
+        return Err(format!(
+            "Container {} was not found on its host: {}",
+            container.name,
+            out.stderr.trim()
+        ));
     }
+    address_in(&out.stdout_text(), &container.name)
 }
 
 #[cfg(test)]
@@ -375,7 +472,7 @@ mod tests {
     use super::*;
 
     fn inspect(json: &str) -> Vec<FoundDatabase> {
-        found_in(&parse_inspect_all(json).unwrap())
+        found_in(&parse_inspect_all(json).unwrap(), Runtime::Docker, false)
     }
 
     fn one(json: &str) -> FoundDatabase {
@@ -703,6 +800,72 @@ mod tests {
     fn other_containers_are_left_out() {
         let json = r#"[{"Id":"r","Name":"/cache","Config":{"Image":"redis:7","Env":["REDIS_PASSWORD=x"]},"HostConfig":{},"NetworkSettings":{}}]"#;
         assert!(inspect(json).is_empty());
+    }
+
+    #[test]
+    fn a_container_whose_tag_was_pulled_again_is_still_found() {
+        let ps = "4f2a9c1e0b7d\n\n  9e8d7c6b5a43  \n";
+        assert_eq!(running_ids(ps), ["'4f2a9c1e0b7d'", "'9e8d7c6b5a43'"]);
+        let json = r#"[{"Id":"4f2a9c1e0b7d","Name":"/pg","Image":"sha256:0b1c2d3e4f","Config":{"Image":"postgres:16","Env":[]},
+            "HostConfig":{"NetworkMode":"bridge"},"NetworkSettings":{"Ports":{},"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}},
+            {"Id":"9e8d7c6b5a43","Name":"/web","Image":"sha256:aa","Config":{"Image":"nginx","Env":[]},"HostConfig":{},"NetworkSettings":{}}]"#;
+        let db = one(json);
+        assert_eq!(db.container, "pg");
+        assert_eq!(db.engine, DbEngine::Postgres);
+        assert_eq!(db.runtime, Runtime::Docker);
+    }
+
+    #[test]
+    fn rootless_podman_offers_only_published_ports() {
+        let rootless = |ports: &str| {
+            let json = container("postgres", &[], ports, BRIDGE);
+            let mut all = found_in(&parse_inspect_all(&json).unwrap(), Runtime::Podman, true);
+            all.remove(0)
+        };
+        let hidden = rootless(r#"{"5432/tcp":null}"#);
+        assert!(hidden.rootless);
+        assert_eq!(hidden.target, None);
+        let published = rootless(r#"{"5432/tcp":[{"HostIp":"","HostPort":"15432"}]}"#);
+        assert_eq!(published.target.unwrap().via, Via::Published);
+    }
+
+    #[test]
+    fn podman_info_names_a_rootless_engine() {
+        assert!(says_rootless("true\n"));
+        assert!(!says_rootless("false\n"));
+        assert!(!says_rootless(""));
+    }
+
+    #[test]
+    fn a_container_reference_resolves_to_its_current_address() {
+        let json = r#"[{"Id":"c","Name":"/orders","Config":{"Image":"postgres"},
+            "NetworkSettings":{"Networks":{"zeta":{"IPAddress":"10.0.9.4"},"coolify":{"IPAddress":"10.0.1.9"}}}}]"#;
+        assert_eq!(address_in(json, "orders").unwrap(), "10.0.1.9");
+
+        let stopped = r#"[{"Id":"c","Name":"/orders","NetworkSettings":{"Networks":{"coolify":{"IPAddress":""}}}}]"#;
+        assert!(address_in(stopped, "orders")
+            .unwrap_err()
+            .contains("orders"));
+        assert!(address_in("[]", "orders").is_err());
+        assert!(address_in("Error: no such object", "orders").is_err());
+    }
+
+    #[test]
+    fn a_container_reference_round_trips() {
+        let r: ContainerRef =
+            serde_json::from_str(r#"{"name":"pg","runtime":"podman","port":5432}"#).unwrap();
+        assert_eq!(
+            r,
+            ContainerRef {
+                name: "pg".into(),
+                runtime: Runtime::Podman,
+                port: 5432
+            }
+        );
+        assert_eq!(
+            serde_json::to_value(&r).unwrap(),
+            serde_json::json!({"name":"pg","runtime":"podman","port":5432})
+        );
     }
 
     #[test]

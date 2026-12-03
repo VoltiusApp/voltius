@@ -242,11 +242,14 @@
       "retry": "Try again",
       "via": {
         "published": "published port, through {{host}}",
-        "container": "container address on {{network}}, through {{host}}",
+        "container": "container address on {{network}}, looked up on {{host}} at each connect",
         "hostNetwork": "host network, through {{host}}"
       },
       "noAddress": "No address the host can reach",
+      "rootless": "Rootless Podman: the host can't reach container addresses. Publish the port (for example -p 127.0.0.1:5432:5432) to import it.",
       "duplicate": "Already imported",
+      "saved": "Imported",
+      "rowFailed": "Not imported: {{error}}",
       "duplicatesSkipped": "Already imported, skipped: {{n}}.",
       "passwordFound": "Password found",
       "passwordFile": "Password in {{path}}, not read",
@@ -255,7 +258,11 @@
       "footnote": "Nothing is saved until you import. Each database connects through {{host}} and is saved in its vault.",
       "import": "Import {{n}}",
       "imported": "Database hosts imported: {{n}}",
+      "importFailed": "Not imported: {{n}}. Each row says why; Import tries them again.",
       "noPermission": "You can't add hosts to this vault.",
+      "resolveStep": "Container address",
+      "containerTarget": "Container",
+      "containerTargetHint": "{{runtime}} container on the last jump host. Its address is looked up there at each connect, so a restart or redeploy doesn't break it.",
       "error": {
         "docker_permission_denied": "This account can't use the container engine on the host (permission denied). Add it to the docker group, or sign in as a user that can run docker without sudo.",
         "docker_not_found": "Neither docker nor podman is installed on the host.",

@@ -242,11 +242,14 @@
       "retry": "Erneut versuchen",
       "via": {
         "published": "veröffentlichter Port, über {{host}}",
-        "container": "Container-Adresse in {{network}}, über {{host}}",
+        "container": "Container-Adresse in {{network}}, bei jeder Verbindung auf {{host}} ermittelt",
         "hostNetwork": "Host-Netzwerk, über {{host}}"
       },
       "noAddress": "Keine vom Host erreichbare Adresse",
+      "rootless": "Rootless Podman: Der Host erreicht keine Container-Adressen. Veröffentliche den Port (z. B. -p 127.0.0.1:5432:5432), um sie zu importieren.",
       "duplicate": "Bereits importiert",
+      "saved": "Importiert",
+      "rowFailed": "Nicht importiert: {{error}}",
       "duplicatesSkipped": "Bereits importiert, übersprungen: {{n}}.",
       "passwordFound": "Passwort gefunden",
       "passwordFile": "Passwort in {{path}}, nicht gelesen",
@@ -255,7 +258,11 @@
       "footnote": "Erst beim Import wird etwas gespeichert. Jede Datenbank verbindet sich über {{host}} und wird in dessen Tresor gespeichert.",
       "import": "{{n}} importieren",
       "imported": "Datenbank-Hosts importiert: {{n}}",
+      "importFailed": "Nicht importiert: {{n}}. Jede Zeile nennt den Grund; Importieren versucht sie erneut.",
       "noPermission": "Du kannst diesem Tresor keine Hosts hinzufügen.",
+      "resolveStep": "Container-Adresse",
+      "containerTarget": "Container",
+      "containerTargetHint": "{{runtime}}-Container auf dem letzten Jump-Host. Seine Adresse wird dort bei jeder Verbindung ermittelt, ein Neustart oder Redeploy macht also nichts kaputt.",
       "error": {
         "docker_permission_denied": "Dieses Konto darf die Container-Engine auf dem Host nicht nutzen (Zugriff verweigert). Füge es der docker-Gruppe hinzu oder melde dich mit einem Benutzer an, der docker ohne sudo ausführen kann.",
         "docker_not_found": "Weder docker noch podman ist auf dem Host installiert.",

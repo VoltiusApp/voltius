@@ -17,10 +17,9 @@ import { allConnections } from "@/stores/connectionStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { usePermissions } from "@/hooks/usePermission";
 import { closeDatabaseDiscovery, useDatabaseDiscoveryStore } from "@/stores/databaseDiscoveryStore";
-import { discoverDatabases, discoveryErrorMessage, importDiscovered } from "@/services/databaseDiscovery";
+import { cancelDiscovery, discoverDatabases, discoveryErrorMessage, importDiscovered } from "@/services/databaseDiscovery";
 import { appToast } from "@/services/appToast";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
-import { notifyError } from "@/utils/notifyError";
 import { useIsMobile } from "@/utils/platform";
 import { discoveryRows, importable, type DiscoveryChoice, type DiscoveryRow } from "./discovery";
 
@@ -62,16 +61,20 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
 
   useEffect(() => {
     let live = true;
+    const discoveryId = crypto.randomUUID();
     setPhase({ kind: "loading" });
-    discoverDatabases(source).then(
+    discoverDatabases(source, discoveryId).then(
       (found) => {
         if (!live) return;
         setRows(discoveryRows(found, source.id, allConnections()));
         setPhase({ kind: "ready" });
       },
       (err) => { if (live) setPhase({ kind: "error", message: discoveryErrorMessage(err) }); },
-    );
-    return () => { live = false; };
+    ).finally(() => { live = false; });
+    return () => {
+      if (live) void cancelDiscovery(discoveryId);
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.id, attempt]);
 
@@ -84,17 +87,19 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
 
   const runImport = async () => {
     setImporting(true);
-    try {
-      const saved = await importDiscovered(rows, source);
-      appToast("success", t("database.discover.imported", { n: saved }));
-      const { onImported } = useDatabaseDiscoveryStore.getState();
-      closeDatabaseDiscovery();
-      onImported?.();
-    } catch (err) {
-      notifyError(err);
-    } finally {
-      setImporting(false);
+    const before = rows.filter((r) => r.saved).length;
+    const result = await importDiscovered(rows, source, setRows);
+    setImporting(false);
+    const saved = result.filter((r) => r.saved).length - before;
+    const failed = result.filter((r) => r.error && !r.saved).length;
+    if (saved > 0) appToast("success", t("database.discover.imported", { n: saved }));
+    if (failed > 0) {
+      appToast("error", t("database.discover.importFailed", { n: failed }));
+      return;
     }
+    const { onImported } = useDatabaseDiscoveryStore.getState();
+    closeDatabaseDiscovery();
+    onImported?.();
   };
 
   const body = phase.kind === "loading" ? (
@@ -156,9 +161,9 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [reveal, setReveal] = useState(false);
-  const { found, choice, duplicate } = row;
+  const { found, choice, duplicate, saved, error } = row;
   const target = found.target;
-  const blocked = duplicate || !target;
+  const blocked = duplicate || !target || !!saved;
   const settings: DatabaseSettings = { engine: found.engine, environment: choice.environment, read_only: choice.read_only };
   const detail = (icon: string, text: ReactNode) => (
     <span className="flex items-center gap-1.5 min-w-0">
@@ -192,8 +197,8 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
           <div className="text-xs font-mono text-(--t-text-dim) truncate">{found.container} · {found.image}</div>
           <div className="grid gap-1 text-xs text-(--t-text-secondary)">
             {target
-              ? detail("lucide:route", <><span className="font-mono">{target.host}:{target.port}</span> · {t(`database.discover.via.${target.via}`, { host: via, network: target.network ?? "" })}</>)
-              : detail("lucide:circle-off", t("database.discover.noAddress"))}
+              ? detail("lucide:route", <><span className="font-mono">{target.via === "container" ? found.container : target.host}:{target.port}</span> · {t(`database.discover.via.${target.via}`, { host: via, network: target.network ?? "" })}</>)
+              : detail("lucide:circle-off", t(found.rootless ? "database.discover.rootless" : "database.discover.noAddress"))}
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {detail("lucide:database", found.database ?? t("database.form.databaseNamePlaceholder"))}
               {detail("lucide:user", found.username ?? "—")}
@@ -205,8 +210,16 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
                 </span>
               ) : detail("lucide:key-round", found.passwordFile ? t("database.discover.passwordFile", { path: found.passwordFile }) : t("database.discover.noPassword"))}
             </div>
-            {duplicate && detail("lucide:copy-check", t("database.discover.duplicate"))}
+            {saved
+              ? detail("lucide:circle-check", t("database.discover.saved"))
+              : duplicate && detail("lucide:copy-check", t("database.discover.duplicate"))}
           </div>
+          {error && !saved && (
+            <div className="flex items-start gap-1.5 mt-1 px-2 py-1.5 rounded-md text-xs" style={statusSurface("error")} data-discovery-row-error>
+              <Icon icon="lucide:circle-alert" width={12} className="shrink-0 mt-0.5" />
+              <span className="break-words">{t("database.discover.rowFailed", { error })}</span>
+            </div>
+          )}
         </div>
         <button
           type="button"

@@ -270,11 +270,14 @@
       "retry": "Zkusit znovu",
       "via": {
         "published": "publikovaný port, přes {{host}}",
-        "container": "adresa kontejneru v síti {{network}}, přes {{host}}",
+        "container": "adresa kontejneru v síti {{network}}, zjišťovaná na {{host}} při každém připojení",
         "hostNetwork": "síť hostitele, přes {{host}}"
       },
       "noAddress": "Žádná adresa dostupná z hostitele",
+      "rootless": "Podman bez roota: hostitel nedosáhne na adresy kontejnerů. Pro import publikujte port (například -p 127.0.0.1:5432:5432).",
       "duplicate": "Již importováno",
+      "saved": "Importováno",
+      "rowFailed": "Neimportováno: {{error}}",
       "duplicatesSkipped": "Již importováno, přeskočeno: {{n}}.",
       "passwordFound": "Heslo nalezeno",
       "passwordFile": "Heslo v {{path}}, nenačteno",
@@ -283,7 +286,11 @@
       "footnote": "Nic se neuloží, dokud neimportujete. Každá databáze se připojuje přes {{host}} a uloží se do jeho trezoru.",
       "import": "Importovat {{n}}",
       "imported": "Importováno databázových hostitelů: {{n}}",
+      "importFailed": "Neimportováno: {{n}}. U každého řádku je důvod; Importovat je zkusí znovu.",
       "noPermission": "Do tohoto trezoru nemůžete přidávat hostitele.",
+      "resolveStep": "Adresa kontejneru",
+      "containerTarget": "Kontejner",
+      "containerTargetHint": "Kontejner {{runtime}} na posledním skokovém hostiteli. Jeho adresa se tam zjišťuje při každém připojení, takže restart ani nové nasazení nic nerozbije.",
       "error": {
         "docker_permission_denied": "Tento účet nemůže na hostiteli používat kontejnerový engine (přístup odepřen). Přidejte ho do skupiny docker, nebo se přihlaste jako uživatel, který spouští docker bez sudo.",
         "docker_not_found": "Na hostiteli není nainstalován docker ani podman.",

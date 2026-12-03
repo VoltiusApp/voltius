@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Connection } from "@/types";
-import { discoveredHost, discoveryRows, importable, isDuplicate, type DiscoveredDatabase } from "./discovery";
+import { discoveredHost, discoveryRows, importable, importRows, isDuplicate, type DiscoveredDatabase } from "./discovery";
 
 const found = (over: Partial<DiscoveredDatabase> = {}): DiscoveredDatabase => ({
   containerId: "c1",
   container: "shop-db",
   image: "postgres:16",
+  runtime: "docker",
+  rootless: false,
   engine: "postgres",
   tlsMode: "disable",
   label: null,
@@ -59,8 +61,11 @@ describe("database discovery", () => {
       { id: "ssh1", vault_id: "personal" },
     );
     expect(host?.password).toBeNull();
-    expect(host?.data).toMatchObject({ name: "shop-db", host: "172.18.0.4", port: 1433, username: "" });
-    expect(host?.data.database).toEqual({ engine: "mssql", database: undefined, tls_mode: "no_verify", ca_pem: undefined, read_only: undefined, environment: undefined });
+    expect(host?.data).toMatchObject({ name: "shop-db", host: "shop-db", port: 1433, username: "" });
+    expect(host?.data.database).toEqual({
+      engine: "mssql", database: undefined, tls_mode: "no_verify", ca_pem: undefined, read_only: undefined, environment: undefined,
+      container: { name: "shop-db", runtime: "docker", port: 1433 },
+    });
   });
 
   it("builds nothing for a container with no reachable address", () => {
@@ -76,6 +81,60 @@ describe("database discovery", () => {
     expect(isDuplicate(found(), "ssh1", [dbHost({ connection_type: "ssh" })])).toBe(false);
     expect(isDuplicate(found({ database: null }), "ssh1", [dbHost({ database: { engine: "postgres" } })])).toBe(true);
     expect(isDuplicate(found(), "ssh1", [dbHost({ jump_hosts: [{ id: "a", connection_id: "bastion" }, { id: "b", connection_id: "ssh1" }] })])).toBe(true);
+  });
+
+  it("knows a container target by its jump host, container name and database, whatever its address now", () => {
+    const now = found({ runtime: "podman", target: { host: "10.0.1.9", port: 5432, via: "container", network: "coolify" } });
+    const saved = dbHost({ host: "shop-db", port: 5432, database: { engine: "postgres", database: "shop", container: { name: "shop-db", runtime: "podman", port: 5432 } } });
+    expect(isDuplicate(now, "ssh1", [saved])).toBe(true);
+    expect(isDuplicate(now, "ssh2", [saved])).toBe(false);
+    expect(isDuplicate(found({ container: "other", target: now.target }), "ssh1", [saved])).toBe(false);
+    expect(isDuplicate(found({ target: { host: "shop-db", port: 5432, via: "published", network: null } }), "ssh1", [saved])).toBe(false);
+    expect(isDuplicate(now, "ssh1", [dbHost({ host: "10.0.1.9", port: 5432 })])).toBe(false);
+  });
+
+  it("offers container targets unchecked and published ports checked", () => {
+    const rows = discoveryRows(
+      [found({ containerId: "a" }), found({ containerId: "b", target: { host: "10.0.1.9", port: 5432, via: "container", network: "x" } })],
+      "ssh1",
+      [],
+    );
+    expect(rows.map((r) => r.choice.selected)).toEqual([true, false]);
+    expect(importable({ ...rows[1], choice: { ...rows[1].choice, selected: true } })).toBe(true);
+  });
+
+  it("marks each saved row, keeps the failed ones chosen with their reason, and a retry saves only those", async () => {
+    const rows = discoveryRows(
+      [found({ containerId: "a", database: "one" }), found({ containerId: "b", database: "two" }), found({ containerId: "c", database: "three" })],
+      "ssh1",
+      [],
+    );
+    const saved: string[] = [];
+    const seen: number[] = [];
+    const failing = async (host: { data: { database?: { database?: string } } }) => {
+      if (host.data.database?.database === "two") throw new Error("vault is locked");
+      saved.push(host.data.database!.database!);
+    };
+    const first = await importRows(rows, { id: "ssh1", vault_id: "personal" }, [], failing, (r) => seen.push(r.filter((x) => x.saved).length));
+    expect(saved).toEqual(["one", "three"]);
+    expect(seen).toEqual([1, 1, 2]);
+    expect(first.map((r) => [r.saved ?? false, r.error ?? null, r.duplicate, importable(r)])).toEqual([
+      [true, null, false, false],
+      [false, "vault is locked", false, true],
+      [true, null, false, false],
+    ]);
+
+    const again = await importRows(first, { id: "ssh1", vault_id: "personal" }, [], async (host) => { saved.push(host.data.database!.database!); });
+    expect(saved).toEqual(["one", "three", "two"]);
+    expect(again.every((r) => r.saved && !r.error)).toBe(true);
+  });
+
+  it("a row saved during the import makes a later row with the same target a duplicate", async () => {
+    const rows = discoveryRows([found({ containerId: "a" }), found({ containerId: "b" })], "ssh1", []);
+    const save = vi.fn(async () => {});
+    const out = await importRows(rows, { id: "ssh1", vault_id: "personal" }, [], save);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(out.map((r) => [r.saved ?? false, r.duplicate])).toEqual([[true, false], [false, true]]);
   });
 
   it("preselects importable rows, read-only on, named after Coolify when it can", () => {

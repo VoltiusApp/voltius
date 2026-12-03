@@ -1,4 +1,4 @@
-import type { Connection, ConnectionFormData, DatabaseEngine, DatabaseEnvironment, DatabaseTlsMode } from "@/types";
+import type { Connection, ConnectionFormData, ContainerEngine, DatabaseEngine, DatabaseEnvironment, DatabaseTlsMode } from "@/types";
 import { databaseSettingsForSave } from "@/components/connections/hostFormDefaults";
 
 export type DiscoveryRoute = "published" | "container" | "hostNetwork";
@@ -14,6 +14,8 @@ export interface DiscoveredDatabase {
   containerId: string;
   container: string;
   image: string;
+  runtime: ContainerEngine;
+  rootless: boolean;
   engine: DatabaseEngine;
   tlsMode: DatabaseTlsMode;
   label: string | null;
@@ -31,11 +33,24 @@ export interface DiscoveryChoice {
   read_only: boolean;
 }
 
-export type DiscoveryRow = { found: DiscoveredDatabase; duplicate: boolean; choice: DiscoveryChoice };
+export type DiscoveryRow = {
+  found: DiscoveredDatabase;
+  duplicate: boolean;
+  choice: DiscoveryChoice;
+  saved?: boolean;
+  error?: string;
+};
 
-type DatabaseHost = Pick<Connection, "host" | "port" | "connection_type" | "jump_hosts" | "database">;
+type DatabaseHost = Pick<ConnectionFormData, "host" | "port" | "connection_type" | "jump_hosts" | "database">;
+export type DiscoveredHost = { data: ConnectionFormData; password: string | null };
 
 const viaHost = (c: Pick<Connection, "jump_hosts">) => c.jump_hosts?.[c.jump_hosts.length - 1]?.connection_id;
+
+function sameTarget(c: DatabaseHost, found: DiscoveredDatabase, target: DiscoveredTarget): boolean {
+  const container = c.database?.container;
+  if (target.via === "container") return container?.name === found.container;
+  return !container && c.host === target.host && c.port === target.port;
+}
 
 export function isDuplicate(found: DiscoveredDatabase, sourceId: string, existing: DatabaseHost[]): boolean {
   const target = found.target;
@@ -43,31 +58,35 @@ export function isDuplicate(found: DiscoveredDatabase, sourceId: string, existin
   return existing.some((c) =>
     c.connection_type === "database"
     && viaHost(c) === sourceId
-    && c.host === target.host
-    && c.port === target.port
+    && sameTarget(c, found, target)
     && (c.database?.database ?? "") === (found.database ?? ""));
 }
 
 export function discoveryRows(found: DiscoveredDatabase[], sourceId: string, existing: DatabaseHost[]): DiscoveryRow[] {
   return found.map((f) => {
     const duplicate = isDuplicate(f, sourceId, existing);
-    return { found: f, duplicate, choice: { selected: !!f.target && !duplicate, name: f.label ?? f.container, read_only: true } };
+    const preferred = !!f.target && f.target.via !== "container";
+    return { found: f, duplicate, choice: { selected: preferred && !duplicate, name: f.label ?? f.container, read_only: true } };
   });
 }
 
-export const importable = (row: DiscoveryRow) => row.choice.selected && !!row.found.target && !row.duplicate;
+export const withDuplicates = (rows: DiscoveryRow[], sourceId: string, existing: DatabaseHost[]): DiscoveryRow[] =>
+  rows.map((r) => (r.saved ? r : { ...r, duplicate: isDuplicate(r.found, sourceId, existing) }));
+
+export const importable = (row: DiscoveryRow) => row.choice.selected && !!row.found.target && !row.duplicate && !row.saved;
 
 export function discoveredHost(
   found: DiscoveredDatabase,
   choice: DiscoveryChoice,
   source: Pick<Connection, "id" | "vault_id">,
-): { data: ConnectionFormData; password: string | null } | null {
+): DiscoveredHost | null {
   const target = found.target;
   if (!target) return null;
+  const container = target.via === "container" ? { name: found.container, runtime: found.runtime, port: target.port } : undefined;
   return {
     data: {
       name: choice.name.trim() || found.container,
-      host: target.host,
+      host: container ? found.container : target.host,
       port: target.port,
       username: found.username ?? "",
       auth_type: "password",
@@ -81,8 +100,37 @@ export function discoveredHost(
         tls_mode: found.tlsMode,
         read_only: choice.read_only,
         environment: choice.environment,
+        container,
       }),
     },
     password: found.password,
   };
+}
+
+/** Saves the chosen rows one by one; `onChange` hears each outcome, and a failed row stays chosen for a retry. */
+export async function importRows(
+  rows: DiscoveryRow[],
+  source: Pick<Connection, "id" | "vault_id">,
+  existing: DatabaseHost[],
+  save: (host: DiscoveredHost) => Promise<unknown>,
+  onChange: (rows: DiscoveryRow[]) => void = () => {},
+): Promise<DiscoveryRow[]> {
+  const known = [...existing];
+  let current = rows;
+  for (let i = 0; i < current.length; i++) {
+    const row = current[i];
+    const host = importable(row) ? discoveredHost(row.found, row.choice, source) : null;
+    if (!host) continue;
+    let outcome: DiscoveryRow;
+    try {
+      await save(host);
+      known.push(host.data);
+      outcome = { ...row, saved: true, error: undefined };
+    } catch (err) {
+      outcome = { ...row, error: err instanceof Error ? err.message : String(err) };
+    }
+    current = withDuplicates(current.map((r, j) => (j === i ? outcome : r)), source.id, known);
+    onChange(current);
+  }
+  return current;
 }

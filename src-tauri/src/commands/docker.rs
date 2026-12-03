@@ -1,9 +1,11 @@
+use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use crate::{
     commands::host_command::host_command,
+    connect_cancel::ConnectCancels,
     docker::{
         discover::{self, FoundDatabase},
         engine::Engine,
@@ -14,8 +16,13 @@ use crate::{
             DockerStackService, DockerVolume, ImageUpdateStatus, RecreateResult, StackAction,
         },
     },
+    error::AppError,
+    knock::KnockSpec,
+    known_hosts::KnownHostsStore,
+    proxy::ProxySpec,
     sftp::SftpManager,
     ssh::{
+        client::{HopRoute, JumpHostConnect},
         exec::{docker_exec, shell_quote},
         session::SessionManager,
     },
@@ -106,17 +113,39 @@ log_stream_command!(
     local::stream_stack_logs
 );
 
+/// Runs on `session_id`'s connection when given, else signs in through `jump_hosts`
+/// (ending at the host itself) without a terminal and hangs up when done.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn docker_discover_databases(
     session_manager: State<'_, SessionManager>,
-    session_id: String,
+    cancels: State<'_, ConnectCancels>,
+    known_hosts: State<'_, Arc<KnownHostsStore>>,
+    discovery_id: String,
+    session_id: Option<String>,
+    jump_hosts: Option<Vec<JumpHostConnect>>,
+    proxy: Option<ProxySpec>,
+    knock: Option<KnockSpec>,
     engine: Option<Engine>,
-) -> Result<Vec<FoundDatabase>, String> {
-    let host = session_manager
-        .get_machine(&session_id)
-        .await?
-        .using(engine);
-    discover::discover(&host).await
+) -> Result<Vec<FoundDatabase>, AppError> {
+    let attempt = cancels.begin(&discovery_id);
+    let run = async {
+        let (host, _hops) = match session_id {
+            Some(id) => (session_manager.get_machine(&id).await?, Vec::new()),
+            None => {
+                let route = HopRoute { proxy, knock };
+                let jumps = jump_hosts.unwrap_or_default();
+                discover::reach(&jumps, &route, &known_hosts).await?
+            }
+        };
+        Ok::<_, AppError>(discover::discover(host.using(engine)).await?)
+    };
+    attempt.run(Box::pin(run)).await
+}
+
+#[tauri::command]
+pub fn docker_discover_cancel(cancels: State<'_, ConnectCancels>, discovery_id: String) {
+    cancels.cancel(&discovery_id);
 }
 
 #[tauri::command]

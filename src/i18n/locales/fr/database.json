@@ -256,11 +256,14 @@
       "retry": "Réessayer",
       "via": {
         "published": "port publié, via {{host}}",
-        "container": "adresse du conteneur sur {{network}}, via {{host}}",
+        "container": "adresse du conteneur sur {{network}}, recherchée sur {{host}} à chaque connexion",
         "hostNetwork": "réseau de l'hôte, via {{host}}"
       },
       "noAddress": "Aucune adresse joignable depuis l'hôte",
+      "rootless": "Podman sans root : l'hôte ne peut pas joindre les adresses des conteneurs. Publiez le port (par exemple -p 127.0.0.1:5432:5432) pour l'importer.",
       "duplicate": "Déjà importée",
+      "saved": "Importée",
+      "rowFailed": "Non importée : {{error}}",
       "duplicatesSkipped": "Déjà importées, ignorées : {{n}}.",
       "passwordFound": "Mot de passe trouvé",
       "passwordFile": "Mot de passe dans {{path}}, non lu",
@@ -269,7 +272,11 @@
       "footnote": "Rien n'est enregistré avant l'import. Chaque base de données se connecte via {{host}} et est enregistrée dans son coffre.",
       "import": "Importer {{n}}",
       "imported": "Hôtes de base de données importés : {{n}}",
+      "importFailed": "Non importées : {{n}}. Chaque ligne indique pourquoi ; Importer les retente.",
       "noPermission": "Vous ne pouvez pas ajouter d'hôtes à ce coffre.",
+      "resolveStep": "Adresse du conteneur",
+      "containerTarget": "Conteneur",
+      "containerTargetHint": "Conteneur {{runtime}} sur le dernier hôte de rebond. Son adresse y est recherchée à chaque connexion : un redémarrage ou un redéploiement ne casse rien.",
       "error": {
         "docker_permission_denied": "Ce compte ne peut pas utiliser le moteur de conteneurs sur l'hôte (permission refusée). Ajoutez-le au groupe docker, ou connectez-vous avec un utilisateur qui peut lancer docker sans sudo.",
         "docker_not_found": "Ni docker ni podman n'est installé sur l'hôte.",

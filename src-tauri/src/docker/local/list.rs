@@ -18,15 +18,7 @@ async fn list_containers_cli(
     args.extend(["--format", cli::JSON_LINE_FORMAT]);
     let output = run_wsl_docker(local_shell, &args).await?;
 
-    output
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| {
-            serde_json::from_str::<CliContainer>(line)
-                .map(CliContainer::into_domain)
-                .map_err(|e| format!("Failed to parse docker ps output: {e}"))
-        })
-        .collect()
+    Ok(cli::parse_lines::<CliContainer>(&output))
 }
 
 pub async fn list_containers(
@@ -84,15 +76,7 @@ pub async fn list_images(local_shell: Option<&str>) -> Result<Vec<DockerImage>, 
     if should_use_wsl_cli(local_shell) {
         let output =
             run_wsl_docker(local_shell, &["images", "--format", cli::JSON_LINE_FORMAT]).await?;
-        return output
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .map(|line| {
-                serde_json::from_str::<CliImage>(line)
-                    .map(CliImage::into_domain)
-                    .map_err(|e| format!("Failed to parse docker images output: {e}"))
-            })
-            .collect();
+        return Ok(cli::parse_lines::<CliImage>(&output));
     }
 
     let docker = connect()?;
@@ -119,15 +103,7 @@ pub async fn list_volumes(local_shell: Option<&str>) -> Result<Vec<DockerVolume>
             &["volume", "ls", "--format", cli::JSON_LINE_FORMAT],
         )
         .await?;
-        return output
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .map(|line| {
-                serde_json::from_str::<CliVolume>(line)
-                    .map(CliVolume::into_domain)
-                    .map_err(|e| format!("Failed to parse docker volume output: {e}"))
-            })
-            .collect();
+        return Ok(cli::parse_lines::<CliVolume>(&output));
     }
 
     let docker = connect()?;
@@ -153,15 +129,7 @@ pub async fn list_networks(local_shell: Option<&str>) -> Result<Vec<DockerNetwor
             &["network", "ls", "--format", cli::JSON_LINE_FORMAT],
         )
         .await?;
-        return output
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .map(|line| {
-                serde_json::from_str::<CliNetwork>(line)
-                    .map(CliNetwork::into_domain)
-                    .map_err(|e| format!("Failed to parse docker network output: {e}"))
-            })
-            .collect();
+        return Ok(cli::parse_lines::<CliNetwork>(&output));
     }
 
     let docker = connect()?;

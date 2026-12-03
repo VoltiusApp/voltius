@@ -164,6 +164,14 @@ export interface DatabaseSettings {
   read_only?: boolean;
   environment?: DatabaseEnvironment;
   sqlite_path?: string;
+  /** Reached on the container's current address, looked up on the last jump host at connect time. */
+  container?: DatabaseContainer;
+}
+
+export interface DatabaseContainer {
+  name: string;
+  runtime: ContainerEngine;
+  port: number;
 }
 
 export interface Connection {

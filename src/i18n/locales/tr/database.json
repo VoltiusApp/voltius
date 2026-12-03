@@ -242,11 +242,14 @@
       "retry": "Tekrar dene",
       "via": {
         "published": "yayımlanan port, {{host}} üzerinden",
-        "container": "{{network}} ağındaki kapsayıcı adresi, {{host}} üzerinden",
+        "container": "{{network}} ağındaki kapsayıcı adresi, her bağlantıda {{host}} üzerinde bulunur",
         "hostNetwork": "sunucu ağı, {{host}} üzerinden"
       },
       "noAddress": "Sunucunun erişebildiği bir adres yok",
+      "rootless": "Rootless Podman: sunucu kapsayıcı adreslerine erişemez. İçe aktarmak için portu yayımlayın (örneğin -p 127.0.0.1:5432:5432).",
       "duplicate": "Zaten içe aktarıldı",
+      "saved": "İçe aktarıldı",
+      "rowFailed": "İçe aktarılmadı: {{error}}",
       "duplicatesSkipped": "Zaten içe aktarıldı, atlanan: {{n}}.",
       "passwordFound": "Parola bulundu",
       "passwordFile": "Parola {{path}} içinde, okunmadı",
@@ -255,7 +258,11 @@
       "footnote": "İçe aktarana kadar hiçbir şey kaydedilmez. Her veritabanı {{host}} üzerinden bağlanır ve onun kasasına kaydedilir.",
       "import": "{{n}} içe aktar",
       "imported": "İçe aktarılan veritabanı sunucuları: {{n}}",
+      "importFailed": "İçe aktarılmayan: {{n}}. Her satır nedenini gösterir; İçe aktar yeniden dener.",
       "noPermission": "Bu kasaya sunucu ekleyemezsiniz.",
+      "resolveStep": "Kapsayıcı adresi",
+      "containerTarget": "Kapsayıcı",
+      "containerTargetHint": "Son atlama sunucusundaki {{runtime}} kapsayıcısı. Adresi her bağlantıda orada bulunur, bu yüzden yeniden başlatma veya yeniden dağıtım bağlantıyı bozmaz.",
       "error": {
         "docker_permission_denied": "Bu hesap sunucudaki kapsayıcı motorunu kullanamıyor (izin reddedildi). Hesabı docker grubuna ekleyin veya docker'ı sudo olmadan çalıştırabilen bir kullanıcıyla oturum açın.",
         "docker_not_found": "Sunucuda ne docker ne de podman kurulu.",

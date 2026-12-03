@@ -228,11 +228,14 @@
       "retry": "重试",
       "via": {
         "published": "已发布端口，经由 {{host}}",
-        "container": "{{network}} 网络中的容器地址，经由 {{host}}",
+        "container": "{{network}} 网络中的容器地址，每次连接时在 {{host}} 上查询",
         "hostNetwork": "主机网络，经由 {{host}}"
       },
       "noAddress": "没有主机可访问的地址",
+      "rootless": "无 root 的 Podman：主机无法访问容器地址。请发布端口（例如 -p 127.0.0.1:5432:5432）后再导入。",
       "duplicate": "已导入",
+      "saved": "已导入",
+      "rowFailed": "未导入：{{error}}",
       "duplicatesSkipped": "已导入，已跳过：{{n}}。",
       "passwordFound": "已找到密码",
       "passwordFile": "密码在 {{path}} 中，未读取",
@@ -241,7 +244,11 @@
       "footnote": "导入前不会保存任何内容。每个数据库都经由 {{host}} 连接，并保存在它的保险库中。",
       "import": "导入 {{n}} 个",
       "imported": "已导入的数据库主机：{{n}}",
+      "importFailed": "未导入：{{n}} 个。每一行都写明了原因；点击导入会重试。",
       "noPermission": "你无法向此保险库添加主机。",
+      "resolveStep": "容器地址",
+      "containerTarget": "容器",
+      "containerTargetHint": "最后一个跳板主机上的 {{runtime}} 容器。每次连接时在那里查询其地址，因此重启或重新部署不会影响连接。",
       "error": {
         "docker_permission_denied": "此账户无法在主机上使用容器引擎（权限被拒绝）。请将其加入 docker 组，或使用无需 sudo 即可运行 docker 的用户登录。",
         "docker_not_found": "主机上未安装 docker 或 podman。",

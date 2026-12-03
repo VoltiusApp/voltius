@@ -36,6 +36,7 @@ pub enum SshStep {
     Handshake,
     Authenticating,
     OpeningShell,
+    ResolvingContainer,
 }
 
 #[derive(Debug, Clone, Serialize)]

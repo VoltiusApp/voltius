@@ -1,4 +1,5 @@
 use crate::connect_cancel::ConnectCancels;
+use crate::docker::discover::{container_address, ContainerRef};
 use crate::error::AppError;
 use crate::knock::KnockSpec;
 use crate::known_hosts::KnownHostsStore;
@@ -62,6 +63,8 @@ pub struct DbOpenOptions {
     pub read_only: bool,
     #[serde(default)]
     pub sqlite_path: Option<String>,
+    #[serde(default)]
+    pub container: Option<ContainerRef>,
 }
 
 impl DbOpenOptions {
@@ -185,6 +188,9 @@ async fn dial(
         step(SshStep::Knocking, spec.steps.len().to_string());
     }
     if jumps.is_empty() {
+        if options.container.is_some() {
+            return Err("A container target needs the host it runs on as jump host".into());
+        }
         let route = HopRoute {
             proxy: proxy::resolve_spec(route.proxy.as_ref(), &options.host, options.port).await,
             ..route
@@ -216,8 +222,25 @@ async fn dial(
         |detail| step(SshStep::TcpConnected, detail),
     )
     .await?;
+    let last = Arc::new(last);
+    let (host, port, (kind, detail)) = match &options.container {
+        Some(container) => {
+            step(SshStep::ResolvingContainer, container.name.clone());
+            let ip = container_address(Arc::clone(&last), container).await?;
+            let detail = format!("{} → {ip}:{}", container.name, container.port);
+            (ip, container.port, (SshStep::ResolvingContainer, detail))
+        }
+        None => (
+            options.host.clone(),
+            options.port,
+            (
+                SshStep::TcpConnected,
+                format!("{}:{}", options.host, options.port),
+            ),
+        ),
+    };
     let channel = last
-        .channel_open_direct_tcpip(options.host.as_str(), options.port as u32, "127.0.0.1", 0)
+        .channel_open_direct_tcpip(host.as_str(), port as u32, "127.0.0.1", 0)
         .await
         .map_err(|e| {
             AppError::caused(
@@ -225,11 +248,8 @@ async fn dial(
                 &e,
             )
         })?;
-    step(
-        SshStep::TcpConnected,
-        format!("{}:{}", options.host, options.port),
-    );
-    tunnel.push(Arc::new(last));
+    step(kind, detail);
+    tunnel.push(last);
     Ok((Transport::Stream(Box::new(channel.into_stream())), tunnel))
 }
 

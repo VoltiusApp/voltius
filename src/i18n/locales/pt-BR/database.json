@@ -256,11 +256,14 @@
       "retry": "Tentar novamente",
       "via": {
         "published": "porta publicada, via {{host}}",
-        "container": "endereço do contêiner em {{network}}, via {{host}}",
+        "container": "endereço do contêiner em {{network}}, consultado em {{host}} a cada conexão",
         "hostNetwork": "rede do host, via {{host}}"
       },
       "noAddress": "Nenhum endereço alcançável pelo host",
+      "rootless": "Podman rootless: o host não alcança os endereços dos contêineres. Publique a porta (por exemplo -p 127.0.0.1:5432:5432) para importá-lo.",
       "duplicate": "Já importado",
+      "saved": "Importado",
+      "rowFailed": "Não importado: {{error}}",
       "duplicatesSkipped": "Já importados, ignorados: {{n}}.",
       "passwordFound": "Senha encontrada",
       "passwordFile": "Senha em {{path}}, não lida",
@@ -269,7 +272,11 @@
       "footnote": "Nada é salvo até você importar. Cada banco de dados se conecta via {{host}} e é salvo no cofre dele.",
       "import": "Importar {{n}}",
       "imported": "Hosts de banco de dados importados: {{n}}",
+      "importFailed": "Não importados: {{n}}. Cada linha mostra o motivo; Importar tenta de novo.",
       "noPermission": "Você não pode adicionar hosts a este cofre.",
+      "resolveStep": "Endereço do contêiner",
+      "containerTarget": "Contêiner",
+      "containerTargetHint": "Contêiner {{runtime}} no último host de salto. O endereço é consultado lá a cada conexão, então reiniciar ou reimplantar não quebra nada.",
       "error": {
         "docker_permission_denied": "Esta conta não pode usar o mecanismo de contêineres no host (permissão negada). Adicione-a ao grupo docker ou entre com um usuário que execute docker sem sudo.",
         "docker_not_found": "Nem docker nem podman estão instalados no host.",
