@@ -1,7 +1,8 @@
 use super::link::READ_ONLY_MESSAGE;
 use super::roots::{normalize, Jail, Resolved, SharedRoots};
 use russh_sftp::protocol::{
-    Attrs, Data, File as Entry, FileAttributes, Handle, Name, OpenFlags, Status, StatusCode,
+    Attrs, Data, File as Entry, FileAttributes, Handle, Name, OpenFlags, SftpHandle, Status,
+    StatusCode,
 };
 use russh_sftp::server::StatusReply;
 use std::collections::{HashMap, VecDeque};
@@ -32,7 +33,7 @@ enum Open {
 pub struct SharedFs {
     roots: Arc<SharedRoots>,
     read_only: bool,
-    open: HashMap<String, Open>,
+    open: HashMap<SftpHandle, Open>,
     next: u64,
 }
 
@@ -238,12 +239,12 @@ impl SharedFs {
 
     fn insert(&mut self, id: u32, open: Open) -> Handle {
         self.next += 1;
-        let handle = self.next.to_string();
+        let handle = SftpHandle::from(self.next.to_string());
         self.open.insert(handle.clone(), open);
         Handle { id, handle }
     }
 
-    fn file(&self, handle: &str) -> Result<OpenFile, StatusCode> {
+    fn file(&self, handle: &SftpHandle) -> Result<OpenFile, StatusCode> {
         match self.open.get(handle) {
             Some(Open::File(f)) => Ok(f.clone()),
             _ => Err(StatusCode::Failure),
@@ -320,7 +321,7 @@ impl russh_sftp::server::Handler for SharedFs {
         Ok(Attrs { id, attrs })
     }
 
-    async fn fstat(&mut self, id: u32, handle: String) -> Result<Attrs, StatusReply> {
+    async fn fstat(&mut self, id: u32, handle: SftpHandle) -> Result<Attrs, StatusReply> {
         let f = self.file(&handle)?;
         let meta = blocking(move || f.file.metadata().map_err(io_status)).await?;
         Ok(Attrs {
@@ -335,7 +336,7 @@ impl russh_sftp::server::Handler for SharedFs {
         Ok(self.insert(id, Open::Dir(entries)))
     }
 
-    async fn readdir(&mut self, id: u32, handle: String) -> Result<Name, StatusReply> {
+    async fn readdir(&mut self, id: u32, handle: SftpHandle) -> Result<Name, StatusReply> {
         let Some(Open::Dir(entries)) = self.open.get_mut(&handle) else {
             return Err(StatusCode::Failure.into());
         };
@@ -377,7 +378,7 @@ impl russh_sftp::server::Handler for SharedFs {
     async fn read(
         &mut self,
         id: u32,
-        handle: String,
+        handle: SftpHandle,
         offset: u64,
         len: u32,
     ) -> Result<Data, StatusReply> {
@@ -398,7 +399,7 @@ impl russh_sftp::server::Handler for SharedFs {
     async fn write(
         &mut self,
         id: u32,
-        handle: String,
+        handle: SftpHandle,
         offset: u64,
         data: Vec<u8>,
     ) -> Result<Status, StatusReply> {
@@ -415,7 +416,7 @@ impl russh_sftp::server::Handler for SharedFs {
         Ok(ok(id))
     }
 
-    async fn close(&mut self, id: u32, handle: String) -> Result<Status, StatusReply> {
+    async fn close(&mut self, id: u32, handle: SftpHandle) -> Result<Status, StatusReply> {
         self.open.remove(&handle).ok_or(StatusCode::Failure)?;
         Ok(ok(id))
     }
@@ -436,7 +437,7 @@ impl russh_sftp::server::Handler for SharedFs {
     async fn fsetstat(
         &mut self,
         id: u32,
-        handle: String,
+        handle: SftpHandle,
         attrs: FileAttributes,
     ) -> Result<Status, StatusReply> {
         self.writable()?;
