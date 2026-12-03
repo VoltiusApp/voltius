@@ -21,13 +21,20 @@ export function matchRanges(text: string, query: string): [number, number][] {
 
 const tsvField = (s: string) => (/[\t\n\r"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
-export function toTsv(columns: readonly DbColumn[], rows: readonly DbValue[][]): string {
+export function toTsv(columns: readonly DbColumn[], rows: readonly (readonly DbValue[])[]): string {
   const lines = [columns.map((c) => tsvField(c.name)), ...rows.map((r) => r.map((v) => tsvField(cellText(v))))];
   return lines.map((cells) => cells.join("\t")).join("\n");
 }
 
 export const CARD_TITLE_COLUMNS = 2;
 
-export function cardTitle(row: readonly DbValue[], nullLabel: string): string {
-  return row.slice(0, CARD_TITLE_COLUMNS).map((v) => (v.t === "null" ? nullLabel : cellText(v))).join(" · ");
+export function cardTitle(
+  row: readonly DbValue[],
+  labels: { null: string; default: string },
+  unset: ReadonlySet<number> = new Set(),
+): string {
+  return row
+    .slice(0, CARD_TITLE_COLUMNS)
+    .map((v, i) => (unset.has(i) ? labels.default : v.t === "null" ? labels.null : cellText(v)))
+    .join(" · ");
 }

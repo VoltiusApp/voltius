@@ -7,6 +7,7 @@ import {
 } from "@/plugins/domains/databases";
 import { RESULT_EXPORT_FORMATS, type ResultExportFormat } from "@/lib/database/export";
 import { DRAFT_MODES, type DraftMode } from "@/lib/database/draft";
+import type { RequestedChange } from "@/lib/database/editing";
 import { isDatabaseProtocol } from "@/utils/connectionType";
 import { closeSessionOp, makeGate, openSessionOp, sessionAuditMeta, sessionGate } from "./helpers";
 
@@ -16,6 +17,8 @@ export const DATABASE_PERMISSIONS = [
 
 const NOT_A_DATABASE = () => refusal("not an open database tab; call database_list_sessions for the current ids");
 const NOT_A_DATABASE_HOST = () => refusal('not a database host; use the "id" of a list_connections entry that has `database`');
+
+const CELL = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 
 const failure = (err: unknown, extra?: Record<string, unknown>) =>
   refusal(err instanceof Error ? err.message : String(err), extra);
@@ -51,6 +54,16 @@ export function databaseDescriptions(approval: string) {
       + `At most ${DATABASE_EXPORT_MAX_ROWS} rows; \`truncated\` says when more `
       + "were left out, and `binaryPreviews` when binary values were cut to their first bytes. "
       + approval,
+    database_stage_changes:
+      "Stage row changes in a database tab's results grid, exactly as if the user had edited the "
+      + "grid, and bring the tab to the front. Nothing is written: the user reviews the staged rows "
+      + "and presses Apply. `changes` is a list of { kind: insert | update | delete, key, values }: "
+      + "`key` ({ column: value }) picks one loaded row by its values as shown, and is required for "
+      + "update and delete; `values` ({ column: value or null }) sets cells, and is required for "
+      + "update. Generated columns can't be set. Editing is refused, with the grid's reason, on a "
+      + "read-only connection, when the result lacks the table's primary key, when its table or "
+      + "schema can't be resolved, or when it shows a table column twice. Returns what was staged "
+      + "and the SQL that Apply would run.",
   };
 }
 
@@ -79,7 +92,8 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
       description:
         "List the database tabs open right now: each tab's `sessionId`, host name, engine, database, "
         + "environment (development, staging, production) and whether its connection is read-only. "
-        + "Use a `sessionId` with database_schema, database_query, database_export and database_draft_query.",
+        + "Use a `sessionId` with database_schema, database_query, database_export, database_draft_query "
+        + "and database_stage_changes.",
       risk: "auto",
       schema: z.object({}),
       execute: async () => ports.api.databases.list(),
@@ -135,6 +149,24 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
         return onDatabase(sessionId)
           ?? ports.api.databases.draft(sessionId, String(raw.sql), mode)
             .then(({ placed }) => ({ drafted: true, mode, placed: placed ? "now" : "on_open" }), failure);
+      },
+    },
+    {
+      name: "database_stage_changes",
+      description: descriptions.database_stage_changes,
+      risk: "auto",
+      schema: z.object({
+        sessionId: z.string(),
+        changes: z.array(z.object({
+          kind: z.enum(["insert", "update", "delete"]),
+          key: z.record(z.string(), CELL).optional(),
+          values: z.record(z.string(), CELL).optional(),
+        })).min(1),
+      }),
+      execute: async (raw) => {
+        const sessionId = String(raw.sessionId);
+        return onDatabase(sessionId)
+          ?? ports.api.databases.stageChanges(sessionId, raw.changes as RequestedChange[]).catch(failure);
       },
     },
     {

@@ -1,5 +1,5 @@
 use crate::{Column, ResultSink};
-use chrono::NaiveDateTime;
+use chrono::{NaiveDateTime, SubsecRound, Timelike};
 use serde::{Serialize, Serializer};
 use std::fmt::Write;
 
@@ -112,6 +112,16 @@ pub(crate) fn iso_datetime(dt: NaiveDateTime) -> String {
     dt.format("%Y-%m-%dT%H:%M:%S%.f").to_string()
 }
 
+/// `at` rounded to `digits` of a second, and that fraction as text without trailing zeros.
+pub(crate) fn rounded<T: Timelike + SubsecRound>(at: T, digits: u16) -> (T, String) {
+    let at = at.round_subsecs(digits);
+    let unit = 10u32.pow(9 - u32::from(digits));
+    let width = usize::from(digits);
+    let text = format!(".{:0width$}", at.nanosecond() / unit);
+    let fraction = text.trim_end_matches(['0', '.']).to_owned();
+    (at, fraction)
+}
+
 #[derive(Debug, Default)]
 pub struct Collected {
     pub results: Vec<(Vec<Column>, Vec<Vec<Value>>)>,
@@ -139,6 +149,21 @@ impl ResultSink for Collected {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fractions_round_to_their_digits_and_drop_trailing_zeros() {
+        let at = |nanos| chrono::NaiveTime::from_hms_nano_opt(23, 59, 58, nanos).unwrap();
+        let shown = |nanos, digits| {
+            let (t, fraction) = rounded(at(nanos), digits);
+            format!("{}{fraction}", t.format("%H:%M:%S"))
+        };
+        assert_eq!(shown(6_666_666, 3), "23:59:58.007");
+        assert_eq!(shown(123_456_700, 7), "23:59:58.1234567");
+        assert_eq!(shown(1_200, 7), "23:59:58.0000012");
+        assert_eq!(shown(500_000_000, 7), "23:59:58.5");
+        assert_eq!(shown(0, 7), "23:59:58");
+        assert_eq!(shown(999_600_000, 3), "23:59:59");
+    }
 
     #[test]
     fn ints_beyond_js_precision_become_text() {

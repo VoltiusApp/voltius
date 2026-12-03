@@ -83,6 +83,7 @@
     "db-tls-failed": "Zabezpečené (TLS) připojení k databázi selhalo. Zkontrolujte certifikát serveru nebo režim TLS připojení.",
     "db-cancelled": "Dotaz byl zrušen.",
     "db-closed": "Připojení k databázi bylo ukončeno. Pro pokračování se znovu připojte.",
+    "db-conflict": "Řádek, kde {{row}}, se od načtení výsledků změnil nebo byl smazán. Nic nebylo uloženo.",
     "pair": {
       "ended": {
         "accountDevice": "Druhé zařízení je přihlášené k účtu Voltius. Přihlaste se tady raději stejným účtem.",

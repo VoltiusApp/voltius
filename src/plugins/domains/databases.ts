@@ -4,14 +4,12 @@ import type { DbResult } from "@/stores/databaseStore";
 import { formatResults, hasBytePreviews, insertTarget, jsonValue, type ResultExportFormat } from "@/lib/database/export";
 import { tableSelectSql, type TableRef } from "@/lib/database/sql";
 import type { DraftMode } from "@/lib/database/draft";
+import type { RequestedChange, StagedSummary } from "@/lib/database/editing";
 
 export const DATABASE_QUERY_MAX_ROWS = 1000;
 export const DATABASE_QUERY_DEFAULT_ROWS = 100;
 export const DATABASE_EXPORT_MAX_ROWS = 10_000;
 export const DATABASE_CONNECT_WAIT_MS = 120_000;
-
-/** Qualifies every table outside the engine's default schema, whatever the database holds. */
-const QUALIFY_NON_DEFAULT = Number.POSITIVE_INFINITY;
 
 export interface DatabasePorts {
   sessions(): TerminalSession[];
@@ -25,6 +23,7 @@ export interface DatabasePorts {
   cancel(sessionId: string): Promise<boolean>;
   /** True when the text went into the open editor, false when it lands once the editor opens. */
   draft(sessionId: string, engine: DatabaseSettings["engine"], sql: string, mode: DraftMode): Promise<boolean>;
+  stage(sessionId: string, changes: readonly RequestedChange[], readOnly: boolean): Promise<StagedSummary>;
   focus(sessionId: string): void;
 }
 
@@ -128,13 +127,13 @@ export function createDatabasesAPI(ports: DatabasePorts) {
       if ("table" in source) {
         ref = { schema: source.table.schema, table: source.table.name };
         limit = clampRows(source.table.limit ?? limit, DATABASE_EXPORT_MAX_ROWS);
-        sql = tableSelectSql(engine, ref, QUALIFY_NON_DEFAULT, limit + 1);
+        sql = tableSelectSql(engine, ref, limit + 1);
       } else {
         sql = source.sql;
       }
       const { columns, rows, truncated } = await readOnly(sessionId, sql, limit);
       if (columns.length === 0) throw new Error("the statement returned no result set to export");
-      const table = insertTarget(engine, ref, QUALIFY_NON_DEFAULT);
+      const table = insertTarget(engine, ref);
       const content = formatResults(format, { engine, table, columns, rows });
       return { format, rows: rows.length, truncated, binaryPreviews: hasBytePreviews(rows), content };
     },
@@ -172,6 +171,14 @@ export function createDatabasesAPI(ports: DatabasePorts) {
       const { engine } = open(sessionId);
       ports.focus(sessionId);
       return { placed: await ports.draft(sessionId, engine, sql, mode) };
+    },
+
+    /** Stages row changes in the tab's grid for the user to review and apply; writes nothing. */
+    async stageChanges(sessionId: string, changes: readonly RequestedChange[]): Promise<StagedSummary> {
+      const { readOnly } = connected(sessionId);
+      const staged = await ports.stage(sessionId, changes, readOnly);
+      ports.focus(sessionId);
+      return staged;
     },
   };
 }

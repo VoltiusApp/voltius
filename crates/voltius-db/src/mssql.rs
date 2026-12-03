@@ -1,6 +1,6 @@
 use crate::net::dial;
 use crate::session::{Canceller, Driver, Gate, Out};
-use crate::value::iso_datetime;
+use crate::value::rounded;
 use crate::{
     scratch_dir, BoxedStream, Column, ConnectOptions, DbError, DbErrorKind, TlsMode, Transport,
     Value,
@@ -9,7 +9,9 @@ use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime};
 use futures_util::TryStreamExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use tiberius::{AuthMethod, Client, ColumnData, Config, EncryptionLevel, FromSql, QueryItem};
+use tiberius::{
+    AuthMethod, Client, ColumnData, Config, EncryptionLevel, FromSql, QueryItem, QueryStream, ToSql,
+};
 use tokio_util::compat::{Compat, TokioAsyncWriteCompatExt};
 
 pub(crate) struct Mssql {
@@ -76,25 +78,38 @@ pub(crate) async fn connect(
 #[async_trait::async_trait]
 impl Driver for Mssql {
     async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
-        let mut stream = self.client.simple_query(sql).await?;
-        while let Some(item) = stream.try_next().await? {
-            match item {
-                QueryItem::Metadata(meta) => out.begin(meta.columns().iter().map(column).collect()),
-                QueryItem::Row(row) => {
-                    out.push(|| row.cells().map(|(_, data)| decode(data)).collect());
-                }
-            }
-        }
-        Ok(())
+        drain(self.client.simple_query(sql).await?, out).await
     }
 
     async fn in_transaction(&mut self) -> Result<bool, DbError> {
         Ok(self.scalar("SELECT @@TRANCOUNT").await?.truthy())
     }
 
+    async fn bound(
+        &mut self,
+        sql: &str,
+        params: &[Option<String>],
+        out: &mut Out<'_>,
+    ) -> Result<(), DbError> {
+        let params: Vec<&dyn ToSql> = params.iter().map(|p| p as &dyn ToSql).collect();
+        drain(self.client.query(sql, &params).await?, out).await
+    }
+
     async fn close(self) {
         let _ = self.client.close().await;
     }
+}
+
+async fn drain(mut stream: QueryStream<'_>, out: &mut Out<'_>) -> Result<(), DbError> {
+    while let Some(item) = stream.try_next().await? {
+        match item {
+            QueryItem::Metadata(meta) => out.begin(meta.columns().iter().map(column).collect()),
+            QueryItem::Row(row) => {
+                out.push(|| row.cells().map(|(_, data)| decode(data)).collect());
+            }
+        }
+    }
+    Ok(())
 }
 
 fn column(c: &tiberius::Column) -> Column {
@@ -124,6 +139,16 @@ fn float(value: Option<impl Into<f64>>) -> Value {
     value.map_or(Value::Null, |v| Value::Float(v.into()))
 }
 
+// SQL Server rejects text with more fractional digits than the type stores.
+const DATETIME_DIGITS: u16 = 3;
+const DATETIME2_DIGITS: u16 = 7;
+const DATE_TIME: &str = "%Y-%m-%dT%H:%M:%S";
+
+fn iso(at: NaiveDateTime, digits: u16) -> String {
+    let (at, fraction) = rounded(at, digits);
+    format!("{}{fraction}", at.format(DATE_TIME))
+}
+
 fn decode(data: &ColumnData<'static>) -> Value {
     match data {
         ColumnData::U8(v) => int(*v),
@@ -138,14 +163,21 @@ fn decode(data: &ColumnData<'static>) -> Value {
         ColumnData::Binary(v) => v.as_deref().map_or(Value::Null, Value::bytes),
         ColumnData::Numeric(v) => text(v.as_ref()),
         ColumnData::Xml(v) => text(v.as_deref()),
-        ColumnData::DateTime(_) | ColumnData::SmallDateTime(_) | ColumnData::DateTime2(_) => {
-            converted::<NaiveDateTime>(data, iso_datetime)
+        ColumnData::DateTime(_) | ColumnData::SmallDateTime(_) => {
+            converted::<NaiveDateTime>(data, |at| iso(at, DATETIME_DIGITS))
+        }
+        ColumnData::DateTime2(_) => {
+            converted::<NaiveDateTime>(data, |at| iso(at, DATETIME2_DIGITS))
         }
         ColumnData::Date(_) => converted::<NaiveDate>(data, |d| d.to_string()),
-        ColumnData::Time(_) => converted::<NaiveTime>(data, |t| t.to_string()),
-        ColumnData::DateTimeOffset(_) => {
-            converted::<DateTime<FixedOffset>>(data, |dt| dt.to_rfc3339())
-        }
+        ColumnData::Time(_) => converted::<NaiveTime>(data, |at| {
+            let (at, fraction) = rounded(at, DATETIME2_DIGITS);
+            format!("{}{fraction}", at.format("%H:%M:%S"))
+        }),
+        ColumnData::DateTimeOffset(_) => converted::<DateTime<FixedOffset>>(data, |at| {
+            let (at, fraction) = rounded(at, DATETIME2_DIGITS);
+            format!("{}{fraction}{}", at.format(DATE_TIME), at.format("%:z"))
+        }),
     }
 }
 

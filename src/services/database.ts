@@ -23,7 +23,16 @@ export type DbEvent =
   | { kind: "rows"; rows: DbValue[][] }
   | { kind: "done"; summary: DbExecSummary };
 
-export interface DbColumnNode { name: string; type_name: string; nullable: boolean; primary_key: boolean }
+export interface DbColumnNode {
+  name: string;
+  type_name: string;
+  nullable: boolean;
+  primary_key: boolean;
+  /** Computed, identity or row-version: the database writes it. */
+  generated: boolean;
+  /** A conflict check can match its value as text. */
+  comparable: boolean;
+}
 export interface DbTableNode { name: string; kind: "table" | "view"; columns: DbColumnNode[] }
 export interface DbSchemaNode { name: string; tables: DbTableNode[] }
 export interface DbSchemaTree { schemas: DbSchemaNode[] }
@@ -87,6 +96,34 @@ export function dbSchema(sessionId: string): Promise<DbSchemaTree> {
 /** Statement ranges as JS string offsets, comments and separators excluded. */
 export function dbSplit(engine: DatabaseEngine, sql: string): Promise<[number, number][]> {
   return invoke("db_split", { engine, sql });
+}
+
+export type DbValueKind = "int" | "float" | "text";
+export interface DbEditSource { schema: string | null; table: string }
+export interface DbEditTarget { schema: string; table: string; primaryKey: string[] }
+/** Column name to its value as text, `null` for NULL. */
+export type DbRowValues = Record<string, string | null>;
+export interface DbRowChange {
+  kind: "insert" | "update" | "delete";
+  key: DbRowValues;
+  values: DbRowValues;
+  original: DbRowValues;
+  /** The loaded values' kinds, kept by an untyped SQLite column. */
+  kinds?: Record<string, DbValueKind>;
+}
+
+/** The single table a plain `SELECT` reads, its schema as the session resolves it (null when it can't), or null. */
+export function dbEditSource(sessionId: string, sql: string): Promise<DbEditSource | null> {
+  return invoke("db_edit_source", { sessionId, sql });
+}
+
+/** Runs every change in one transaction; resolves to the number applied. */
+export function dbApplyChanges(sessionId: string, target: DbEditTarget, changes: DbRowChange[]): Promise<number> {
+  return invoke("db_apply_changes", { sessionId, target, changes });
+}
+
+export function dbPreviewChanges(sessionId: string, target: DbEditTarget, changes: DbRowChange[]): Promise<string[]> {
+  return invoke("db_preview_changes", { sessionId, target, changes });
 }
 
 export function dbCancel(sessionId: string): Promise<void> {

@@ -3,7 +3,7 @@ use crate::{Column, ConnectOptions, DbError, DbErrorKind, ResultSink, Value};
 use futures_util::FutureExt;
 use rusqlite::fallible_iterator::FallibleIterator;
 use rusqlite::types::ValueRef;
-use rusqlite::{Batch, Connection, ErrorCode, OpenFlags};
+use rusqlite::{Batch, Connection, ErrorCode, OpenFlags, Statement};
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -64,16 +64,19 @@ impl ResultSink for Relay {
     }
 }
 
-#[async_trait::async_trait]
-impl Driver for Sqlite {
-    async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
+impl Sqlite {
+    async fn relay(
+        &self,
+        out: &mut Out<'_>,
+        work: impl FnOnce(&Connection, &mut Out<'_>) -> Result<(), DbError> + Send + 'static,
+    ) -> Result<(), DbError> {
         let (tx, mut rx) = mpsc::channel(4);
-        let (conn, sql, opts) = (Arc::clone(&self.conn), sql.to_owned(), out.options());
+        let (conn, opts) = (Arc::clone(&self.conn), out.options());
         let job = blocking(move || {
             let conn = conn.lock().map_err(DbError::other)?;
             let mut relay = Relay(tx);
             let mut inner = Out::new(&mut relay, opts);
-            run_batch(&conn, &sql, &mut inner)?;
+            work(&conn, &mut inner)?;
             Ok(inner.finish(Instant::now()))
         });
         while let Some(event) = rx.recv().await {
@@ -84,6 +87,32 @@ impl Driver for Sqlite {
         }
         out.absorb(job.await?);
         Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl Driver for Sqlite {
+    async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
+        let sql = sql.to_owned();
+        self.relay(out, move |conn, out| run_batch(conn, &sql, out))
+            .await
+    }
+
+    async fn bound(
+        &mut self,
+        sql: &str,
+        params: &[Option<String>],
+        out: &mut Out<'_>,
+    ) -> Result<(), DbError> {
+        let (sql, params) = (sql.to_owned(), params.to_vec());
+        self.relay(out, move |conn, out| {
+            let mut statement = conn.prepare(&sql)?;
+            for (i, param) in params.iter().enumerate() {
+                statement.raw_bind_parameter(i + 1, param)?;
+            }
+            step(&mut statement, out)
+        })
+        .await
     }
 
     async fn in_transaction(&mut self) -> Result<bool, DbError> {
@@ -97,18 +126,23 @@ impl Driver for Sqlite {
 fn run_batch(conn: &Connection, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
     let mut batch = Batch::new(conn, sql);
     while let Some(mut statement) = batch.next()? {
-        let width = statement.column_count();
-        if width == 0 {
-            out.affected(statement.raw_execute()? as u64);
-            continue;
-        }
-        out.begin(statement.columns().iter().map(column).collect());
-        let mut rows = statement.raw_query();
-        while let Some(row) = rows.next()? {
-            let cell = |i: usize| row.get_ref(i).map_or(Value::Null, decode);
-            if !out.push(|| (0..width).map(cell).collect()) {
-                break;
-            }
+        step(&mut statement, out)?;
+    }
+    Ok(())
+}
+
+fn step(statement: &mut Statement<'_>, out: &mut Out<'_>) -> Result<(), DbError> {
+    let width = statement.column_count();
+    if width == 0 {
+        out.affected(statement.raw_execute()? as u64);
+        return Ok(());
+    }
+    out.begin(statement.columns().iter().map(column).collect());
+    let mut rows = statement.raw_query();
+    while let Some(row) = rows.next()? {
+        let cell = |i: usize| row.get_ref(i).map_or(Value::Null, decode);
+        if !out.push(|| (0..width).map(cell).collect()) {
+            break;
         }
     }
     Ok(())

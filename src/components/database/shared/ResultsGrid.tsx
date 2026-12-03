@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { DbColumn, DbValue } from "@/services/database";
 import { columnWidths, gridTemplate, type ColumnKind, type MeasureText, type TextFont } from "@/lib/database/values";
+import type { GridRow, RowKey } from "@/lib/database/editing";
 import { COLUMN_LABEL_STYLE, ColumnHeaderBar, LIST_ROW_CLASS, listRowSurface, useListViewport, useRowHover } from "@/components/shared/ListGrid";
 import { fadeMask } from "@/hooks/useTabStripScroll";
-import { KIND_CLASS, ResultCell } from "./ResultCell";
+import { primaryOnly } from "@/utils/primaryModifier";
+import { KIND_CLASS, StagedCell, cellBlock, rowSurface, type CellEditing } from "./ResultCell";
+import { HintPill, useTransientHint } from "./useResultEditing";
 
 const GAP_PX = 8;
 const ROW_PX = 34;
@@ -40,37 +43,124 @@ function domTextMeter(): MeasureText {
   };
 }
 
+/** Row selection and cell edits; without it the grid only displays. */
+export interface GridEditor extends CellEditing {
+  selected: ReadonlySet<RowKey>;
+  onSelect: (keys: ReadonlySet<RowKey>) => void;
+  onSet: (row: GridRow, col: number, value: string | null) => void;
+  onUndo: () => void;
+}
+
 interface Props {
   columns: DbColumn[];
-  rows: DbValue[][];
-  indices: number[];
+  /** The loaded values, which size the columns so edits don't shift them. */
+  measured: DbValue[][];
+  rows: GridRow[];
   kinds: ColumnKind[];
   query: string;
   fadeEdges?: boolean;
+  editor?: GridEditor;
 }
 
-export function ResultsGrid({ columns, rows, indices, kinds, query, fadeEdges = false }: Props) {
+type Cell = { row: RowKey; col: number };
+const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+
+export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges = false, editor }: Props) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewport, reportViewport] = useListViewport();
-  const [selected, setSelected] = useState<number | null>(null);
-  const widths = useMemo(() => columnWidths(columns, rows, kinds, domTextMeter()), [columns, rows, kinds]);
+  const [ownSelection, setOwnSelection] = useState<ReadonlySet<RowKey>>(new Set());
+  const [active, setActive] = useState<Cell | null>(null);
+  const [editing, setEditing] = useState<Cell | null>(null);
+  const [hint, setHint] = useTransientHint();
+  const anchor = useRef<RowKey | null>(null);
+  const selected = editor?.selected ?? ownSelection;
+  const select = editor?.onSelect ?? setOwnSelection;
+  const widths = useMemo(() => columnWidths(columns, measured, kinds, domTextMeter()), [columns, measured, kinds]);
   const template = gridTemplate(widths);
   const minWidth = widths.reduce((sum, w) => sum + w, 0) + GAP_PX * (widths.length - 1);
   const virtualizer = useVirtualizer({
-    count: indices.length,
+    count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_PX,
     overscan: 15,
   });
 
-  useEffect(() => setSelected(null), [columns]);
+  useEffect(() => {
+    setOwnSelection(new Set());
+    setActive(null);
+    setEditing(null);
+  }, [columns]);
   useEffect(() => {
     if (scrollRef.current) reportViewport(scrollRef.current);
   });
 
+  const indexOf = (key: RowKey) => rows.findIndex((r) => r.key === key);
+  const last = rows[rows.length - 1];
+  const addedKey = last?.state === "added" ? last.key : null;
+
+  useEffect(() => {
+    if (!addedKey || !editor) return;
+    const col = Math.max(0, editor.columnEditable.indexOf(true));
+    setActive({ row: addedKey, col });
+    editor.onSelect(new Set([addedKey]));
+    virtualizer.scrollToIndex(rows.length - 1);
+    scrollRef.current?.focus();
+  }, [addedKey]);
+
+  const pick = (e: MouseEvent, row: GridRow, col: number) => {
+    setActive({ row: row.key, col });
+    if (e.shiftKey && anchor.current) {
+      const [a, b] = [indexOf(anchor.current), indexOf(row.key)].sort((x, y) => x - y);
+      if (a >= 0) return select(new Set(rows.slice(a, b + 1).map((r) => r.key)));
+    }
+    anchor.current = row.key;
+    if (!e.metaKey && !e.ctrlKey) return select(new Set([row.key]));
+    const next = new Set(selected);
+    if (!next.delete(row.key)) next.add(row.key);
+    select(next);
+  };
+
+  const startEdit = (cell: Cell) => {
+    const row = rows[indexOf(cell.row)];
+    if (!editor || !row) return;
+    const block = cellBlock(editor, row, cell.col, t);
+    if (block) setHint(block);
+    else setEditing(cell);
+  };
+
+  const finishEdit = (row: GridRow, col: number, value?: string | null) => {
+    if (value !== undefined) editor?.onSet(row, col, value);
+    setEditing(null);
+    scrollRef.current?.focus();
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!editor || editing) return;
+    if (primaryOnly(e.nativeEvent) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      editor.onUndo();
+      return;
+    }
+    if (!active) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      startEdit(active);
+      return;
+    }
+    const step = ARROWS[e.key];
+    const at = indexOf(active.row);
+    if (!step || at < 0) return;
+    e.preventDefault();
+    const index = Math.min(rows.length - 1, Math.max(0, at + step[0]));
+    const col = Math.min(columns.length - 1, Math.max(0, active.col + step[1]));
+    setActive({ row: rows[index].key, col });
+    if (step[0]) select(new Set([rows[index].key]));
+    virtualizer.scrollToIndex(index);
+  };
+
   return (
-    <div className="flex flex-col flex-1 min-h-0" style={fadeEdges ? fadeMask({ start: viewport.scrollLeft > 1, end: viewport.end }) : undefined}>
+    <div className="relative flex flex-col flex-1 min-h-0" style={fadeEdges ? fadeMask({ start: viewport.scrollLeft > 1, end: viewport.end }) : undefined}>
       <ColumnHeaderBar template={template} minWidth={minWidth} viewport={viewport}>
         {columns.map((c, i) => (
           <span
@@ -86,36 +176,56 @@ export function ResultsGrid({ columns, rows, indices, kinds, query, fadeEdges = 
         ref={scrollRef}
         role="grid"
         aria-label={t("database.workspace.results.label")}
-        aria-rowcount={indices.length}
+        aria-rowcount={rows.length}
+        aria-multiselectable={editor ? true : undefined}
         tabIndex={0}
         className="flex-1 min-h-0 overflow-auto py-1 focus:outline-hidden"
         onScroll={(e) => reportViewport(e.currentTarget)}
+        onKeyDown={onKeyDown}
       >
         <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((item) => {
-            const rowIndex = indices[item.index];
+            const row = rows[item.index];
             return (
               <ResultRow
                 key={item.key}
                 top={item.start}
-                row={rows[rowIndex]}
+                row={row}
                 kinds={kinds}
                 query={query}
                 template={template}
                 minWidth={minWidth}
-                selected={selected === rowIndex}
-                onSelect={() => setSelected(rowIndex)}
+                selected={selected.has(row.key)}
+                activeCol={active?.row === row.key ? active.col : null}
+                editingCol={editing?.row === row.key ? editing.col : null}
+                editor={editor}
+                onPick={(e, col) => pick(e, row, col)}
+                onEdit={(col) => startEdit({ row: row.key, col })}
+                onFinish={(col, value) => finishEdit(row, col, value)}
               />
             );
           })}
         </div>
       </div>
+      <HintPill hint={hint} />
     </div>
   );
 }
 
-function ResultRow({ top, row, kinds, query, template, minWidth, selected, onSelect }: {
-  top: number; row: DbValue[]; kinds: ColumnKind[]; query: string; template: string; minWidth: number; selected: boolean; onSelect: () => void;
+function ResultRow({ top, row, kinds, query, template, minWidth, selected, activeCol, editingCol, editor, onPick, onEdit, onFinish }: {
+  top: number;
+  row: GridRow;
+  kinds: ColumnKind[];
+  query: string;
+  template: string;
+  minWidth: number;
+  selected: boolean;
+  activeCol: number | null;
+  editingCol: number | null;
+  editor?: GridEditor;
+  onPick: (e: MouseEvent, col: number) => void;
+  onEdit: (col: number) => void;
+  onFinish: (col: number, value?: string | null) => void;
 }) {
   const { hovered, hoverHandlers } = useRowHover();
   return (
@@ -124,12 +234,27 @@ function ResultRow({ top, row, kinds, query, template, minWidth, selected, onSel
         role="row"
         aria-selected={selected}
         className={LIST_ROW_CLASS}
-        style={{ ...listRowSurface({ selected, hovered }), gridTemplateColumns: template, minWidth }}
-        onClick={onSelect}
+        style={{ ...rowSurface(row.state, listRowSurface({ selected, hovered })), gridTemplateColumns: template, minWidth }}
+        onClick={(e) => onPick(e, activeCol ?? 0)}
         {...hoverHandlers}
       >
-        {row.map((value, i) => (
-          <ResultCell key={i} value={value} kind={kinds[i]} query={query} selected={selected} className={i === 0 ? "" : "px-2"} />
+        {row.cells.map((value, i) => (
+          <StagedCell
+            key={i}
+            row={row}
+            col={i}
+            value={value}
+            kind={kinds[i]}
+            query={query}
+            selected={selected}
+            active={activeCol === i && !!editor}
+            editing={editingCol === i}
+            nullable={editor?.nullable[i] ?? false}
+            className={i === 0 ? "" : "px-2"}
+            onClick={(e) => { e.stopPropagation(); onPick(e, i); }}
+            onDoubleClick={() => onEdit(i)}
+            onFinish={(v) => onFinish(i, v)}
+          />
         ))}
       </div>
     </div>

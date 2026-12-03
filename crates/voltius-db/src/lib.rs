@@ -1,3 +1,4 @@
+mod edit;
 mod error;
 mod export;
 mod mssql;
@@ -17,10 +18,11 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 
+pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
 pub use error::{DbError, DbErrorKind};
 pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef};
 pub use session::{Canceller, Session};
-pub use sql::{is_read_only_statement, quote_ident, split_statements};
+pub use sql::{is_read_only_statement, quote_ident, split_statements, EditSource};
 pub use value::{Collected, Value};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -156,6 +158,10 @@ pub struct ColumnNode {
     pub type_name: String,
     pub nullable: bool,
     pub primary_key: bool,
+    /// Computed, identity or row-version: the database writes it.
+    pub generated: bool,
+    /// A conflict check can match its value as text.
+    pub comparable: bool,
 }
 
 static SCRATCH_DIR: OnceLock<PathBuf> = OnceLock::new();

@@ -94,13 +94,15 @@ describe("toTsv", () => {
 });
 
 describe("cardTitle", () => {
+  const LABELS = { null: "NULL", default: "DEFAULT" };
   it("joins the first two cells and labels NULL", () => {
-    expect(cardTitle([int(1042), text("pending"), text("ana@example.com")], "NULL")).toBe("1042 · pending");
-    expect(cardTitle([NULL, text("x")], "NULL")).toBe("NULL · x");
+    expect(cardTitle([int(1042), text("pending"), text("ana@example.com")], LABELS)).toBe("1042 · pending");
+    expect(cardTitle([NULL, text("x")], LABELS)).toBe("NULL · x");
+    expect(cardTitle([NULL, text("x")], LABELS, new Set([0]))).toBe("DEFAULT · x");
   });
 
   it("uses the lone cell of a one-column row", () => {
-    expect(cardTitle([text("only")], "NULL")).toBe("only");
+    expect(cardTitle([text("only")], LABELS)).toBe("only");
   });
 });
 
@@ -113,15 +115,11 @@ describe("quoteIdent", () => {
 });
 
 describe("tableSelectSql", () => {
-  it("uses LIMIT or TOP per engine", () => {
-    expect(tableSelectSql("postgres", { schema: "public", table: "orders" }, 1, 100)).toBe('SELECT * FROM "orders" LIMIT 100;');
-    expect(tableSelectSql("mariadb", { schema: "events", table: "hits" }, 1, 1000)).toBe("SELECT * FROM `hits` LIMIT 1000;");
-    expect(tableSelectSql("mssql", { schema: "dbo", table: "Invoices" }, 2, 100)).toBe("SELECT TOP 100 * FROM [Invoices];");
-  });
-
-  it("qualifies a table outside the default schema when there are several", () => {
-    expect(tableSelectSql("postgres", { schema: "audit", table: "log" }, 2, 10)).toBe('SELECT * FROM "audit"."log" LIMIT 10;');
-    expect(tableSelectSql("mssql", { schema: "sales", table: "Orders" }, 2, 10)).toBe("SELECT TOP 10 * FROM [sales].[Orders];");
+  it("uses LIMIT or TOP per engine and always names the schema it was opened from", () => {
+    expect(tableSelectSql("postgres", { schema: "public", table: "orders" }, 100)).toBe('SELECT * FROM "public"."orders" LIMIT 100;');
+    expect(tableSelectSql("mariadb", { schema: "events", table: "hits" }, 1000)).toBe("SELECT * FROM `events`.`hits` LIMIT 1000;");
+    expect(tableSelectSql("mssql", { schema: "dbo", table: "Invoices" }, 100)).toBe("SELECT TOP 100 * FROM [dbo].[Invoices];");
+    expect(tableSelectSql("sqlite", { schema: "main", table: "t" }, 10)).toBe('SELECT * FROM "t" LIMIT 10;');
   });
 });
 
@@ -146,7 +144,7 @@ describe("schema completion", () => {
   const tree = {
     schemas: [
       { name: "audit", tables: [] },
-      { name: "public", tables: [{ name: "orders", kind: "table" as const, columns: [{ name: "id", type_name: "bigint", nullable: false, primary_key: true }] }] },
+      { name: "public", tables: [{ name: "orders", kind: "table" as const, columns: [{ name: "id", type_name: "bigint", nullable: false, primary_key: true, generated: false, comparable: true }] }] },
     ],
   };
 

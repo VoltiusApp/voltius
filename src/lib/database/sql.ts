@@ -14,16 +14,16 @@ export interface TableRef {
   table: string;
 }
 
-export const qualifiesTable = (engine: DatabaseEngine, ref: TableRef, schemaCount: number) =>
-  schemaCount > 1 && ref.schema !== DATABASE_ENGINE[engine].defaultSchema;
+/** An unqualified name resolves by the session's search path, which needn't pick this schema. */
+export const qualifiesTable = (engine: DatabaseEngine) => engine !== "sqlite";
 
-export function tableName(engine: DatabaseEngine, ref: TableRef, schemaCount: number): string {
-  const schema = qualifiesTable(engine, ref, schemaCount) ? `${quoteIdent(engine, ref.schema)}.` : "";
+export function tableName(engine: DatabaseEngine, ref: TableRef): string {
+  const schema = qualifiesTable(engine) ? `${quoteIdent(engine, ref.schema)}.` : "";
   return `${schema}${quoteIdent(engine, ref.table)}`;
 }
 
-export function tableSelectSql(engine: DatabaseEngine, ref: TableRef, schemaCount: number, limit: number): string {
-  const name = tableName(engine, ref, schemaCount);
+export function tableSelectSql(engine: DatabaseEngine, ref: TableRef, limit: number): string {
+  const name = tableName(engine, ref);
   return engine === "mssql" ? `SELECT TOP ${limit} * FROM ${name};` : `SELECT * FROM ${name} LIMIT ${limit};`;
 }
 

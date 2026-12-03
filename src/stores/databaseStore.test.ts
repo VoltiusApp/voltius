@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbEvent } from "@/services/database";
+import type { DbColumnNode, DbEvent, DbSchemaTree } from "@/services/database";
 import type { TerminalSession } from "@/types";
 
 const db = vi.hoisted(() => ({
@@ -10,6 +10,9 @@ const db = vi.hoisted(() => ({
   dbCancel: vi.fn(async () => {}),
   dbClose: vi.fn(async () => {}),
   dbExportTable: vi.fn(async (..._args: unknown[]) => 0),
+  dbEditSource: vi.fn(async () => null),
+  dbApplyChanges: vi.fn(async () => 0),
+  dbPreviewChanges: vi.fn(async () => []),
 }));
 vi.mock("@/services/database", () => db);
 const files = vi.hoisted(() => ({
@@ -22,7 +25,8 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { history, undo } from "@codemirror/commands";
 import { registerSqlEditor } from "@/lib/database/sqlEditors";
-import { useDatabaseStore } from "./databaseStore";
+import { useDatabaseStore, type DbSessionState } from "./databaseStore";
+import { NO_EDITS } from "@/lib/database/editing";
 import { useSessionStore } from "./sessionStore";
 import { BackendError } from "@/services/backendErrors";
 import i18n from "@/i18n";
@@ -42,6 +46,15 @@ const closed = () => new BackendError("db-closed", "session closed");
 const tabState = () => useSessionStore.getState().sessions[0];
 const updated = { rows_affected: 2, truncated: false, elapsed_ms: 1 };
 const update: DbEvent[] = [{ kind: "done", summary: updated }];
+
+const hold = () => {
+  let release = () => {};
+  db.dbExecute.mockImplementationOnce(async (_id: string, _sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
+    await new Promise<void>((done) => { release = done; });
+    selectOne(5).forEach(onEvent);
+  });
+  return () => release();
+};
 
 function scripted(outcomes: Record<string, DbEvent[] | Error>) {
   db.dbExecute.mockImplementation(async (_id: string, sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
@@ -112,18 +125,20 @@ describe("databaseStore", () => {
   });
 
   it("writes a table preview into the editor and runs it", async () => {
-    scripted({ 'SELECT * FROM "orders" LIMIT 100;': selectOne(7) });
+    scripted({ 'SELECT * FROM "public"."orders" LIMIT 100;': selectOne(7) });
     store().setRowLimit(ID, 100);
     await store().openTable(ID, { schema: "public", table: "orders" });
-    expect(state().text).toBe('SELECT * FROM "orders" LIMIT 100;');
+    expect(state().text).toBe('SELECT * FROM "public"."orders" LIMIT 100;');
     expect(state().result?.rows).toEqual([[{ t: "int", v: 7 }]]);
+    expect(state().editSource).toEqual({ schema: "public", table: "orders" });
+    expect(db.dbEditSource).not.toHaveBeenCalled();
   });
 
   it("names a result's SQL export after the table it was opened from", async () => {
-    scripted({ 'SELECT * FROM "orders" LIMIT 1000;': selectOne(7), "SELECT 1": selectOne(1) });
+    scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(7), "SELECT 1": selectOne(1) });
     await store().openTable(ID, { schema: "public", table: "orders" });
     await store().exportResults(ID, "sql");
-    expect(files.exportTextFile).toHaveBeenLastCalledWith("orders.sql", 'INSERT INTO "orders" ("n") VALUES (7);\n');
+    expect(files.exportTextFile).toHaveBeenLastCalledWith("orders.sql", 'INSERT INTO "public"."orders" ("n") VALUES (7);\n');
     await store().run(ID, "SELECT 1");
     expect(state().resultTable).toBeNull();
     await store().exportResults(ID, "csv");
@@ -140,7 +155,7 @@ describe("databaseStore", () => {
     });
     const exporting = store().exportTable(ID, { schema: "public", table: "orders" }, "ndjson");
     await vi.waitFor(() => expect(state().tableExport).toEqual({ table: "orders", rows: 500 }));
-    expect(db.dbExportTable).toHaveBeenCalledWith(ID, { schema: "public", table: "orders", qualify: false }, "ndjson", "/tmp/out", expect.any(Function));
+    expect(db.dbExportTable).toHaveBeenCalledWith(ID, { schema: "public", table: "orders", qualify: true }, "ndjson", "/tmp/out", expect.any(Function));
     await store().run(ID, "SELECT 1");
     expect(db.dbExecute).not.toHaveBeenCalled();
     finish();
@@ -185,6 +200,180 @@ describe("databaseStore", () => {
     const message = i18n.t("database.workspace.cancelledClosed");
     expect(state().runError?.message).toBe(message);
     expect(tabState()).toMatchObject({ status: "error", errorMessage: message });
+  });
+
+  describe("staged edits", () => {
+    const plan = {
+      target: { schema: "public", table: "t", primaryKey: ["n"] },
+      columns: [{ name: "n", type_name: "int4", nullable: false, primary_key: true, generated: false, comparable: true }],
+      key: [0],
+    };
+    const stageInsert = () => {
+      store().stage(ID, { type: "add" });
+      store().stage(ID, { type: "set", row: "n1", cells: { 0: "5" } });
+    };
+    const insert = { kind: "insert", key: {}, values: { n: "5" }, original: {} };
+
+    it("applies them, then re-runs the query that produced the result", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1) });
+      await store().run(ID, "SELECT n FROM t");
+      expect(db.dbEditSource).toHaveBeenCalledWith(ID, "SELECT n FROM t");
+      stageInsert();
+      expect(await store().applyChanges(ID, plan)).toBe(true);
+      expect(db.dbApplyChanges).toHaveBeenCalledWith(ID, plan.target, [insert]);
+      expect(db.dbExecute).toHaveBeenCalledTimes(2);
+      expect(state().edits.current.added).toEqual([]);
+    });
+
+    it("keeps them and shows the conflict when applying fails", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1) });
+      await store().run(ID, "SELECT n FROM t");
+      stageInsert();
+      db.dbApplyChanges.mockRejectedValueOnce(new BackendError("db-conflict", "changed", { row: "n = 1" }));
+      expect(await store().applyChanges(ID, plan)).toBe(false);
+      expect(state().runError).toBeInstanceOf(BackendError);
+      expect(state().edits.current.added).toHaveLength(1);
+      expect(db.dbExecute).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks before a run or an opened table drops them", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1), 'SELECT * FROM "public"."t" LIMIT 1000;': selectOne(2) });
+      await store().run(ID, "SELECT n FROM t");
+      stageInsert();
+      await store().run(ID, "SELECT n FROM t");
+      expect(state().discardPrompt).toBe(1);
+      expect(db.dbExecute).toHaveBeenCalledTimes(1);
+      store().cancelDiscard(ID);
+      expect(state().discardPrompt).toBeNull();
+      expect(state().edits.current.added).toHaveLength(1);
+
+      await store().openTable(ID, { schema: "public", table: "t" });
+      expect(state().discardPrompt).toBe(1);
+      await store().confirmDiscard(ID);
+      expect(state().edits.current.added).toEqual([]);
+      expect(db.dbExecute.mock.calls.map((c) => c[1])).toEqual(["SELECT n FROM t", 'SELECT * FROM "public"."t" LIMIT 1000;']);
+      expect(state().resultTable).toEqual({ schema: "public", table: "t" });
+    });
+
+    it("locks staging while applying and clears what it applied", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1) });
+      await store().run(ID, "SELECT n FROM t");
+      stageInsert();
+      let finish = () => {};
+      db.dbApplyChanges.mockImplementationOnce(() => new Promise<number>((done) => { finish = () => done(1); }));
+      const applying = store().applyChanges(ID, plan);
+      store().stage(ID, { type: "add" });
+      store().stage(ID, { type: "discard" });
+      await store().run(ID, "SELECT n FROM t");
+      expect(state().edits.current.added).toHaveLength(1);
+      expect(db.dbExecute).toHaveBeenCalledTimes(1);
+      finish();
+      expect(await applying).toBe(true);
+      expect(state().edits.current.added).toEqual([]);
+      expect(state().discardPrompt).toBeNull();
+      expect(db.dbExecute).toHaveBeenCalledTimes(2);
+    });
+
+    it("survive an agent run, which locks staging, applying and discarding until it ends", async () => {
+      scripted({ "SELECT n FROM t": selectOne(1) });
+      await store().run(ID, "SELECT n FROM t");
+      stageInsert();
+      await store().run(ID, "SELECT n FROM t");
+      expect(state().discardPrompt).toBe(1);
+      const { result, edits } = state();
+      const release = hold();
+      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10);
+      store().stage(ID, { type: "discard" });
+      await store().confirmDiscard(ID);
+      expect(await store().applyChanges(ID, plan)).toBe(false);
+      expect(state().discardPrompt).toBe(1);
+      release();
+      await agent;
+      expect(state().result).toBe(result);
+      expect(state().edits).toBe(edits);
+      expect(db.dbApplyChanges).not.toHaveBeenCalled();
+      store().cancelDiscard(ID);
+    });
+  });
+
+  describe("agent-staged changes", () => {
+    const node = (name: string, extra: Partial<DbColumnNode> = {}): DbColumnNode =>
+      ({ name, type_name: "text", nullable: true, primary_key: false, generated: false, comparable: true, ...extra });
+    const tableColumns = [node("id", { type_name: "int4", nullable: false, primary_key: true }), node("name"), node("made", { generated: true })];
+    const tree = (columns = tableColumns): DbSchemaTree => ({ schemas: [{ name: "public", tables: [{ name: "t", kind: "table", columns }] }] });
+    const resultColumns = [{ name: "id", type_name: "int4" }, { name: "name", type_name: "text" }, { name: "made", type_name: "text" }];
+    const loaded = (over: Partial<DbSessionState> = {}) => useDatabaseStore.setState((s) => ({
+      sessions: {
+        ...s.sessions,
+        [ID]: {
+          ...s.sessions[ID],
+          schema: tree(),
+          editSource: { schema: "public", table: "t" },
+          result: {
+            columns: resultColumns,
+            rows: [[{ t: "int", v: 1 }, { t: "text", v: "Ann" }, { t: "null" }], [{ t: "int", v: 2 }, { t: "text", v: "Bob" }, { t: "null" }]],
+            summary: null,
+          },
+          ...over,
+        },
+      },
+    }));
+    const blocked = (key: string) => i18n.t(`database.workspace.edit.blocked.${key}`, { lng: "en" });
+
+    it("stages them exactly like grid edits and previews the SQL, without applying", async () => {
+      loaded();
+      db.dbPreviewChanges.mockResolvedValueOnce(["DELETE …", "UPDATE …", "INSERT …"] as never);
+      const summary = await store().stageRequested(ID, [
+        { kind: "insert", values: { id: 3, name: "Cy" } },
+        { kind: "update", key: { id: 2 }, values: { name: null } },
+        { kind: "delete", key: { id: 1 } },
+      ], false);
+      expect(summary).toEqual({
+        table: { schema: "public", name: "t" }, staged: { insert: 1, update: 1, delete: 1 }, pending: 3,
+        statements: ["DELETE …", "UPDATE …", "INSERT …"],
+      });
+      expect(state().edits.current).toEqual({ cells: { 1: { 1: null } }, added: [{ id: 1, values: { 0: "3", 1: "Cy" } }], deleted: [0], nextId: 2 });
+      expect(state().edits.past).toHaveLength(3);
+      const [, target, changes] = db.dbPreviewChanges.mock.calls[0] as unknown as [string, unknown, { kind: string }[]];
+      expect(target).toEqual({ schema: "public", table: "t", primaryKey: ["id"] });
+      expect(changes.map((c) => c.kind)).toEqual(["delete", "update", "insert"]);
+      expect(db.dbApplyChanges).not.toHaveBeenCalled();
+      expect(db.dbExecute).not.toHaveBeenCalled();
+    });
+
+    it("keeps the changes staged and reports a failed preview instead of throwing", async () => {
+      loaded();
+      db.dbPreviewChanges.mockRejectedValueOnce(new Error("preview down") as never);
+      const summary = await store().stageRequested(ID, [{ kind: "delete", key: { id: 1 } }], false);
+      expect(summary.statements).toEqual([]);
+      expect(summary.previewError).toBe("preview down");
+      expect(state().edits.current.deleted).toEqual([0]);
+    });
+
+    it.each([
+      ["readOnly", {}, true],
+      ["noTable", { result: null }, false],
+      ["noTable", { editSource: null }, false],
+      ["noSchema", { editSource: { schema: null, table: "t" } }, false],
+      ["noKey", { schema: tree(tableColumns.map((c) => ({ ...c, primary_key: false }))) }, false],
+      ["keyType", { schema: tree(tableColumns.map((c, i) => (i === 0 ? { ...c, comparable: false } : c))) }, false],
+      ["duplicateColumns", { result: { columns: [...resultColumns, { name: "ID", type_name: "int4" }], rows: [], summary: null } }, false],
+    ] as const)("refuses with the grid's %s reason", async (reason, over, readOnly) => {
+      loaded(over as Partial<DbSessionState>);
+      await expect(store().stageRequested(ID, [{ kind: "insert" }], readOnly)).rejects.toThrow(blocked(reason));
+      expect(state().edits).toBe(NO_EDITS);
+      expect(db.dbPreviewChanges).not.toHaveBeenCalled();
+    });
+
+    it("refuses while changes apply, and a generated column", async () => {
+      loaded({ applying: true });
+      await expect(store().stageRequested(ID, [{ kind: "insert" }], false))
+        .rejects.toThrow(i18n.t("database.workspace.edit.applying", { lng: "en" }));
+      loaded({ applying: false });
+      await expect(store().stageRequested(ID, [{ kind: "update", key: { id: 1 }, values: { made: "x" } }], false))
+        .rejects.toThrow('changes[0]: column "made" can\'t be edited');
+      expect(state().edits).toBe(NO_EDITS);
+    });
   });
 
   it("keeps the tab connected after a plain query error", async () => {
@@ -249,15 +438,6 @@ describe("databaseStore", () => {
   });
 
   describe("agent runs", () => {
-    const hold = () => {
-      let release = () => {};
-      db.dbExecute.mockImplementationOnce(async (_id: string, _sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
-        await new Promise<void>((done) => { release = done; });
-        selectOne(5).forEach(onEvent);
-      });
-      return () => release();
-    };
-
     it("run read-only as the tab's tracked run, keeping the user's result and holding back the user's Run", async () => {
       scripted({ "SELECT 1": selectOne(1) });
       await store().run(ID, "SELECT 1");

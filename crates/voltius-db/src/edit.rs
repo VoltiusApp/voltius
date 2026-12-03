@@ -1,0 +1,606 @@
+use crate::export::string_literal;
+use crate::sql::quote_ident;
+use crate::{DbError, DbErrorKind, Engine};
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap};
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditTarget {
+    pub schema: String,
+    pub table: String,
+    pub primary_key: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChangeKind {
+    Insert,
+    Update,
+    Delete,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ValueKind {
+    Int,
+    Float,
+    Text,
+}
+
+/// Column name to its value as text, `None` for NULL.
+pub type RowValues = BTreeMap<String, Option<String>>;
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RowChange {
+    pub kind: ChangeKind,
+    #[serde(default)]
+    pub key: RowValues,
+    #[serde(default)]
+    pub values: RowValues,
+    #[serde(default)]
+    pub original: RowValues,
+    /// The loaded row's value kinds, which an untyped SQLite column keeps.
+    #[serde(default)]
+    pub kinds: BTreeMap<String, ValueKind>,
+}
+
+pub(crate) type ColumnTypes = HashMap<String, String>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Render {
+    Bind,
+    Display,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct Built {
+    pub sql: String,
+    pub params: Vec<Option<String>>,
+}
+
+fn is_mysql(engine: Engine) -> bool {
+    matches!(engine, Engine::Mysql | Engine::Mariadb)
+}
+
+/// Values of these types don't survive a text round trip, so no check compares them.
+pub(crate) fn comparable(engine: Engine, type_name: &str) -> bool {
+    let ty = type_name.trim().to_ascii_lowercase();
+    match engine {
+        Engine::Sqlite => {
+            ty.contains("int") || !["real", "floa", "doub"].iter().any(|f| ty.contains(f))
+        }
+        Engine::Mssql => !matches!(
+            ty.as_str(),
+            "float"
+                | "real"
+                | "xml"
+                | "text"
+                | "ntext"
+                | "image"
+                | "sql_variant"
+                | "geography"
+                | "geometry"
+                | "hierarchyid"
+        ),
+        Engine::Postgres | Engine::Mysql | Engine::Mariadb => !matches!(
+            ty.as_str(),
+            "float" | "double" | "real" | "double precision"
+        ),
+    }
+}
+
+fn is_text(engine: Engine, type_name: &str) -> bool {
+    let ty = type_name.to_ascii_lowercase();
+    match engine {
+        Engine::Mysql | Engine::Mariadb => matches!(
+            ty.as_str(),
+            "char" | "varchar" | "tinytext" | "text" | "mediumtext" | "longtext" | "enum" | "set"
+        ),
+        Engine::Mssql => matches!(ty.as_str(), "char" | "varchar" | "nchar" | "nvarchar"),
+        Engine::Postgres | Engine::Sqlite => false,
+    }
+}
+
+pub(crate) fn column_types_sql(engine: Engine) -> &'static str {
+    match engine {
+        Engine::Postgres => {
+            "SELECT a.attname, format_type(a.atttypid, -1) FROM pg_catalog.pg_attribute a \
+             JOIN pg_catalog.pg_class c ON c.oid = a.attrelid \
+             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped"
+        }
+        Engine::Mysql | Engine::Mariadb => {
+            "SELECT COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS \
+             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?"
+        }
+        Engine::Mssql => {
+            "SELECT COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS \
+             WHERE TABLE_SCHEMA = @P1 AND TABLE_NAME = @P2"
+        }
+        Engine::Sqlite => "SELECT name, type FROM pragma_table_xinfo(?2, ?1)",
+    }
+}
+
+/// The schema an unqualified table name resolves to on this session, NULL when none does.
+pub(crate) fn schema_lookup(engine: Engine, table: &str) -> (&'static str, Vec<Option<String>>) {
+    match engine {
+        Engine::Postgres => (
+            "SELECT n.nspname FROM pg_catalog.pg_class c \
+             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
+             WHERE c.oid = to_regclass($1)",
+            vec![Some(quote_ident(engine, table))],
+        ),
+        Engine::Mssql => (
+            "SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(@P1))",
+            vec![Some(quote_ident(engine, table))],
+        ),
+        Engine::Mysql | Engine::Mariadb => ("SELECT DATABASE()", Vec::new()),
+        Engine::Sqlite => ("SELECT 'main'", Vec::new()),
+    }
+}
+
+fn invalid(message: String) -> DbError {
+    DbError::new(DbErrorKind::Other, message)
+}
+
+struct Builder<'a> {
+    engine: Engine,
+    types: &'a ColumnTypes,
+    kinds: &'a BTreeMap<String, ValueKind>,
+    render: Render,
+    params: Vec<Option<String>>,
+}
+
+impl Builder<'_> {
+    fn ident(&self, name: &str) -> String {
+        quote_ident(self.engine, name)
+    }
+
+    fn type_of(&self, column: &str) -> Result<&str, DbError> {
+        let ty = self.types.get(column);
+        let ty = ty.ok_or_else(|| invalid(format!("Column {column} is not in the table")))?;
+        Ok(ty.as_str())
+    }
+
+    // An untyped SQLite column stores what it's given, so a number has to arrive as one.
+    fn sqlite_cast(&self, column: &str, value: Option<&str>) -> Option<&'static str> {
+        let value = value?;
+        match self.kinds.get(column)? {
+            ValueKind::Int if value.parse::<i64>().is_ok() => Some("INTEGER"),
+            ValueKind::Float if value.parse::<f64>().is_ok() => Some("REAL"),
+            _ => None,
+        }
+    }
+
+    fn value(&mut self, column: &str, value: Option<&str>) -> Result<String, DbError> {
+        let ty = self.type_of(column)?.to_owned();
+        let slot = match self.render {
+            Render::Display => {
+                value.map_or_else(|| "NULL".to_owned(), |v| string_literal(self.engine, v))
+            }
+            Render::Bind => {
+                self.params.push(value.map(str::to_owned));
+                let n = self.params.len();
+                match self.engine {
+                    Engine::Postgres => format!("${n}"),
+                    Engine::Mssql => format!("@P{n}"),
+                    Engine::Mysql | Engine::Mariadb | Engine::Sqlite => "?".to_owned(),
+                }
+            }
+        };
+        let cast = match self.engine {
+            Engine::Postgres => Some(ty.as_str()),
+            Engine::Mysql | Engine::Mariadb if ty.eq_ignore_ascii_case("json") => Some("JSON"),
+            Engine::Sqlite if ty.trim().is_empty() => self.sqlite_cast(column, value),
+            _ => None,
+        };
+        Ok(match cast {
+            Some(cast) => format!("CAST({slot} AS {cast})"),
+            None => slot,
+        })
+    }
+
+    fn assign(&mut self, column: &str, value: &Option<String>) -> Result<String, DbError> {
+        let value = self.value(column, value.as_deref())?;
+        Ok(format!("{} = {value}", self.ident(column)))
+    }
+
+    // PostgreSQL compares text forms: json, xml and point have no equality operator.
+    // MySQL and SQL Server compare text by bytes, past case, accents and trailing spaces.
+    fn unchanged(&mut self, column: &str, original: &Option<String>) -> Result<String, DbError> {
+        let col = self.ident(column);
+        let text = is_text(self.engine, self.type_of(column)?);
+        let v = self.value(column, original.as_deref())?;
+        Ok(match self.engine {
+            Engine::Postgres => {
+                format!("CAST({col} AS text) IS NOT DISTINCT FROM CAST({v} AS text)")
+            }
+            Engine::Mysql | Engine::Mariadb if text => {
+                format!("BINARY CONVERT({col} USING utf8mb4) <=> BINARY CONVERT({v} USING utf8mb4)")
+            }
+            Engine::Mysql | Engine::Mariadb => format!("{col} <=> {v}"),
+            Engine::Mssql if text => format!(
+                "(({col} + N'|') COLLATE Latin1_General_BIN2 = ({v} + N'|') \
+                 OR ({col} IS NULL AND {v} IS NULL))"
+            ),
+            Engine::Mssql => format!("({col} = {v} OR ({col} IS NULL AND {v} IS NULL))"),
+            Engine::Sqlite => format!("{col} IS {v} COLLATE BINARY"),
+        })
+    }
+
+    fn filter(&mut self, target: &EditTarget, change: &RowChange) -> Result<String, DbError> {
+        let mut parts = Vec::new();
+        for column in &target.primary_key {
+            let key = change.key.get(column);
+            let key = key.ok_or_else(|| invalid(format!("Missing key column {column}")))?;
+            parts.push(self.assign(column, key)?);
+        }
+        for (column, original) in &change.original {
+            if target.primary_key.contains(column) {
+                continue;
+            }
+            if comparable(self.engine, self.type_of(column)?) {
+                parts.push(self.unchanged(column, original)?);
+            }
+        }
+        Ok(parts.join(" AND "))
+    }
+
+    fn statement(&mut self, target: &EditTarget, change: &RowChange) -> Result<String, DbError> {
+        let table = format!(
+            "{}.{}",
+            self.ident(&target.schema),
+            self.ident(&target.table)
+        );
+        let values = &change.values;
+        let sql = match change.kind {
+            ChangeKind::Insert if values.is_empty() && is_mysql(self.engine) => {
+                format!("INSERT INTO {table} () VALUES ()")
+            }
+            ChangeKind::Insert if values.is_empty() => {
+                format!("INSERT INTO {table} DEFAULT VALUES")
+            }
+            ChangeKind::Insert => {
+                let columns: Vec<String> = values.keys().map(|c| self.ident(c)).collect();
+                let bound = values.iter().map(|(c, v)| self.value(c, v.as_deref()));
+                let bound = bound.collect::<Result<Vec<_>, _>>()?;
+                format!(
+                    "INSERT INTO {table} ({}) VALUES ({})",
+                    columns.join(", "),
+                    bound.join(", ")
+                )
+            }
+            ChangeKind::Update if values.is_empty() => {
+                return Err(invalid("An update must change a column".to_owned()))
+            }
+            ChangeKind::Update => {
+                let sets = values.iter().map(|(c, v)| self.assign(c, v));
+                let sets = sets.collect::<Result<Vec<_>, _>>()?.join(", ");
+                let filter = self.filter(target, change)?;
+                format!("UPDATE {table} SET {sets} WHERE {filter}")
+            }
+            ChangeKind::Delete => {
+                format!("DELETE FROM {table} WHERE {}", self.filter(target, change)?)
+            }
+        };
+        // Triggers add their own counts to the done tokens; @@ROWCOUNT is this statement's.
+        Ok(match (self.engine, self.render) {
+            (Engine::Mssql, Render::Bind) => format!("{sql}; SELECT @@ROWCOUNT"),
+            _ => sql,
+        })
+    }
+}
+
+pub(crate) fn statements(
+    engine: Engine,
+    target: &EditTarget,
+    changes: &[RowChange],
+    types: &ColumnTypes,
+    render: Render,
+) -> Result<Vec<Built>, DbError> {
+    if target.primary_key.is_empty() {
+        return Err(invalid("Editing needs the table's primary key".to_owned()));
+    }
+    for column in &target.primary_key {
+        let ty = types.get(column).map_or("", String::as_str);
+        if !comparable(engine, ty) {
+            let message = format!("Key column {column} has type {ty}, which can't be matched");
+            return Err(invalid(message));
+        }
+    }
+    let build = |change: &RowChange| {
+        let mut builder = Builder {
+            engine,
+            types,
+            kinds: &change.kinds,
+            render,
+            params: Vec::new(),
+        };
+        let sql = builder.statement(target, change)?;
+        Ok(Built {
+            sql,
+            params: builder.params,
+        })
+    };
+    changes.iter().map(build).collect()
+}
+
+/// Names a change's row for a conflict, by its primary key.
+pub(crate) fn row_label(target: &EditTarget, change: &RowChange) -> String {
+    let values = match change.kind {
+        ChangeKind::Insert => &change.values,
+        ChangeKind::Update | ChangeKind::Delete => &change.key,
+    };
+    let parts: Vec<String> = target
+        .primary_key
+        .iter()
+        .filter_map(|c| {
+            values
+                .get(c)
+                .map(|v| format!("{c} = {}", v.as_deref().unwrap_or("NULL")))
+        })
+        .collect();
+    parts.join(", ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Engine::*;
+
+    fn row(pairs: &[(&str, Option<&str>)]) -> RowValues {
+        let owned = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), v.map(str::to_owned)));
+        owned.collect()
+    }
+
+    fn types(pairs: &[(&str, &str)]) -> ColumnTypes {
+        let owned = pairs
+            .iter()
+            .map(|(c, t)| ((*c).to_owned(), (*t).to_owned()));
+        owned.collect()
+    }
+
+    fn target() -> EditTarget {
+        EditTarget {
+            schema: "app".into(),
+            table: "users".into(),
+            primary_key: vec!["id".into()],
+        }
+    }
+
+    fn change(
+        kind: ChangeKind,
+        key: RowValues,
+        values: RowValues,
+        original: RowValues,
+    ) -> RowChange {
+        RowChange {
+            kind,
+            key,
+            values,
+            original,
+            kinds: BTreeMap::new(),
+        }
+    }
+
+    fn update() -> RowChange {
+        change(
+            ChangeKind::Update,
+            row(&[("id", Some("3"))]),
+            row(&[("name", Some("O'Brien")), ("note", None)]),
+            row(&[("name", Some("Ann")), ("note", Some("x"))]),
+        )
+    }
+
+    fn insert() -> RowChange {
+        let values = row(&[("id", Some("4")), ("name", None)]);
+        change(
+            ChangeKind::Insert,
+            RowValues::new(),
+            values,
+            RowValues::new(),
+        )
+    }
+
+    fn delete() -> RowChange {
+        let original = row(&[("id", Some("3")), ("name", Some("Ann")), ("note", None)]);
+        change(
+            ChangeKind::Delete,
+            row(&[("id", Some("3"))]),
+            RowValues::new(),
+            original,
+        )
+    }
+
+    fn pg_types() -> ColumnTypes {
+        types(&[("id", "integer"), ("name", "text"), ("note", "jsonb")])
+    }
+
+    fn my_types() -> ColumnTypes {
+        types(&[("id", "int"), ("name", "varchar"), ("note", "json")])
+    }
+
+    fn ms_types() -> ColumnTypes {
+        types(&[("id", "int"), ("name", "nvarchar"), ("note", "datetime2")])
+    }
+
+    fn lite_types() -> ColumnTypes {
+        types(&[("id", "INTEGER"), ("name", "TEXT"), ("note", "")])
+    }
+
+    fn built(engine: Engine, change: RowChange, types: &ColumnTypes) -> Built {
+        let built = statements(engine, &target(), &[change], types, Render::Bind);
+        built.unwrap().remove(0)
+    }
+
+    fn shown(engine: Engine, change: RowChange, types: &ColumnTypes) -> String {
+        let built = statements(engine, &target(), &[change], types, Render::Display);
+        built.unwrap().remove(0).sql
+    }
+
+    #[test]
+    fn postgres_casts_bound_text_and_compares_text_forms() {
+        let got = built(Postgres, update(), &pg_types());
+        assert_eq!(
+            got.sql,
+            "UPDATE \"app\".\"users\" SET \"name\" = CAST($1 AS text), \"note\" = CAST($2 AS jsonb) \
+             WHERE \"id\" = CAST($3 AS integer) \
+             AND CAST(\"name\" AS text) IS NOT DISTINCT FROM CAST(CAST($4 AS text) AS text) \
+             AND CAST(\"note\" AS text) IS NOT DISTINCT FROM CAST(CAST($5 AS jsonb) AS text)"
+        );
+        let expected = [Some("O'Brien"), None, Some("3"), Some("Ann"), Some("x")];
+        assert_eq!(got.params, expected.map(|v| v.map(str::to_owned)));
+    }
+
+    #[test]
+    fn mysql_compares_text_by_bytes_and_casts_json() {
+        let got = built(Mysql, update(), &my_types());
+        assert_eq!(
+            got.sql,
+            "UPDATE `app`.`users` SET `name` = ?, `note` = CAST(? AS JSON) WHERE `id` = ? \
+             AND BINARY CONVERT(`name` USING utf8mb4) <=> BINARY CONVERT(? USING utf8mb4) \
+             AND `note` <=> CAST(? AS JSON)"
+        );
+        assert_eq!(got.params.len(), 5);
+    }
+
+    #[test]
+    fn mssql_compares_text_binary_and_reads_its_own_row_count() {
+        let got = built(Mssql, update(), &ms_types());
+        assert_eq!(
+            got.sql,
+            "UPDATE [app].[users] SET [name] = @P1, [note] = @P2 WHERE [id] = @P3 \
+             AND (([name] + N'|') COLLATE Latin1_General_BIN2 = (@P4 + N'|') \
+             OR ([name] IS NULL AND @P4 IS NULL)) \
+             AND ([note] = @P5 OR ([note] IS NULL AND @P5 IS NULL)); SELECT @@ROWCOUNT"
+        );
+        assert_eq!(got.params.len(), 5);
+        assert!(!shown(Mssql, update(), &ms_types()).contains("@@ROWCOUNT"));
+    }
+
+    #[test]
+    fn sqlite_compares_binary_and_keeps_untyped_numbers_numeric() {
+        let got = built(Sqlite, update(), &lite_types());
+        assert_eq!(
+            got.sql,
+            "UPDATE \"app\".\"users\" SET \"name\" = ?, \"note\" = ? WHERE \"id\" = ? \
+             AND \"name\" IS ? COLLATE BINARY AND \"note\" IS ? COLLATE BINARY"
+        );
+        let untyped = types(&[("id", ""), ("name", "")]);
+        let mut numeric = change(
+            ChangeKind::Update,
+            row(&[("id", Some("7"))]),
+            row(&[("name", Some("2.5"))]),
+            row(&[("name", Some("1.5"))]),
+        );
+        numeric.kinds = [("id", ValueKind::Int), ("name", ValueKind::Float)]
+            .map(|(c, k)| (c.to_owned(), k))
+            .into();
+        let got = built(Sqlite, numeric.clone(), &untyped);
+        assert_eq!(
+            got.sql,
+            "UPDATE \"app\".\"users\" SET \"name\" = CAST(? AS REAL) \
+             WHERE \"id\" = CAST(? AS INTEGER) AND \"name\" IS CAST(? AS REAL) COLLATE BINARY"
+        );
+        numeric.values = row(&[("name", Some("n/a"))]);
+        let text = built(Sqlite, numeric, &untyped).sql;
+        assert!(
+            text.starts_with("UPDATE \"app\".\"users\" SET \"name\" = ? WHERE"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn deletes_check_every_comparable_column() {
+        let ms = built(Mssql, delete(), &ms_types());
+        assert_eq!(
+            ms.sql,
+            "DELETE FROM [app].[users] WHERE [id] = @P1 \
+             AND (([name] + N'|') COLLATE Latin1_General_BIN2 = (@P2 + N'|') \
+             OR ([name] IS NULL AND @P2 IS NULL)) \
+             AND ([note] = @P3 OR ([note] IS NULL AND @P3 IS NULL)); SELECT @@ROWCOUNT"
+        );
+        let imprecise = types(&[("id", "int"), ("name", "float"), ("note", "xml")]);
+        let skipped = built(Mssql, delete(), &imprecise);
+        assert_eq!(
+            skipped.sql,
+            "DELETE FROM [app].[users] WHERE [id] = @P1; SELECT @@ROWCOUNT"
+        );
+        let single = types(&[("id", "int"), ("name", "float"), ("note", "text")]);
+        let my = built(Mysql, delete(), &single);
+        assert_eq!(
+            my.sql,
+            "DELETE FROM `app`.`users` WHERE `id` = ? \
+             AND BINARY CONVERT(`note` USING utf8mb4) <=> BINARY CONVERT(? USING utf8mb4)"
+        );
+    }
+
+    #[test]
+    fn inserts_per_engine() {
+        let pg = built(Postgres, insert(), &pg_types());
+        assert_eq!(
+            pg.sql,
+            "INSERT INTO \"app\".\"users\" (\"id\", \"name\") VALUES (CAST($1 AS integer), CAST($2 AS text))"
+        );
+        assert_eq!(pg.params, vec![Some("4".to_owned()), None]);
+        let empty = RowChange {
+            values: RowValues::new(),
+            ..insert()
+        };
+        let my = built(Mariadb, empty.clone(), &my_types());
+        assert_eq!(my.sql, "INSERT INTO `app`.`users` () VALUES ()");
+        let lite = built(Sqlite, empty, &lite_types());
+        assert_eq!(lite.sql, "INSERT INTO \"app\".\"users\" DEFAULT VALUES");
+    }
+
+    #[test]
+    fn display_renders_escaped_literals_never_bound_slots() {
+        assert_eq!(
+            shown(
+                Mysql,
+                update(),
+                &types(&[("id", "int"), ("name", "date"), ("note", "int")])
+            ),
+            "UPDATE `app`.`users` SET `name` = 'O''Brien', `note` = NULL WHERE `id` = '3' \
+             AND `name` <=> 'Ann' AND `note` <=> 'x'"
+        );
+        assert!(shown(Mssql, update(), &ms_types()).contains("[name] = N'O''Brien'"));
+    }
+
+    #[test]
+    fn refuses_unknown_columns_missing_keys_imprecise_keys_and_keyless_targets() {
+        let types = pg_types();
+        let mut unknown = update();
+        unknown.values.insert("ghost".into(), None);
+        assert!(statements(Postgres, &target(), &[unknown], &types, Render::Bind).is_err());
+        let mut keyless = update();
+        keyless.key.clear();
+        assert!(statements(Postgres, &target(), &[keyless], &types, Render::Bind).is_err());
+        let no_pk = EditTarget {
+            primary_key: Vec::new(),
+            ..target()
+        };
+        assert!(statements(Postgres, &no_pk, &[delete()], &types, Render::Bind).is_err());
+        let float_key = super::tests::types(&[("id", "double precision"), ("name", "text")]);
+        let err = statements(Postgres, &target(), &[delete()], &float_key, Render::Bind);
+        assert!(err.unwrap_err().message.contains("can't be matched"));
+    }
+
+    #[test]
+    fn comparability_follows_each_engines_types() {
+        assert!(!comparable(Mysql, "float") && !comparable(Mariadb, "double"));
+        assert!(!comparable(Postgres, "real") && comparable(Postgres, "numeric"));
+        assert!(!comparable(Mssql, "geography") && comparable(Mssql, "nvarchar"));
+        assert!(!comparable(Sqlite, "DOUBLE PRECISION") && comparable(Sqlite, "BIGINT"));
+        assert!(comparable(Sqlite, ""));
+    }
+
+    #[test]
+    fn labels_rows_by_primary_key() {
+        assert_eq!(row_label(&target(), &update()), "id = 3");
+        assert_eq!(row_label(&target(), &insert()), "id = 4");
+    }
+}

@@ -18,6 +18,11 @@ const RESULT: DbResult = {
   summary: { rows_affected: null, truncated: true, elapsed_ms: 4 },
 };
 
+const STAGED = {
+  table: { schema: "public", name: "orders" }, staged: { insert: 1, update: 0, delete: 0 }, pending: 1,
+  statements: ['INSERT INTO "public"."orders" ("id") VALUES ($1)'],
+};
+
 function makePorts(over: Partial<DatabasePorts> = {}) {
   const ports: DatabasePorts = {
     sessions: () => [
@@ -32,6 +37,7 @@ function makePorts(over: Partial<DatabasePorts> = {}) {
     subscribe: () => () => {},
     cancel: vi.fn(async () => true),
     draft: vi.fn(async () => true),
+    stage: vi.fn(async () => STAGED),
     focus: vi.fn(),
     ...over,
   };
@@ -99,8 +105,8 @@ describe("databases domain", () => {
   it("writes the source table into SQL exports and a placeholder for a statement", async () => {
     const { ports, api } = makePorts();
     const table = await api.export("db1", { table: { schema: "public", name: "orders" } }, "sql");
-    expect(table.content).toBe('INSERT INTO "orders" ("id", "raw") VALUES (1, \'\\xbeef\'::bytea);\nINSERT INTO "orders" ("id", "raw") VALUES (NULL, NULL);\n');
-    expect(vi.mocked(ports.run).mock.calls[0].slice(2, 4)).toEqual(['SELECT * FROM "orders" LIMIT 10001;', 10_000]);
+    expect(table.content).toBe('INSERT INTO "public"."orders" ("id", "raw") VALUES (1, \'\\xbeef\'::bytea);\nINSERT INTO "public"."orders" ("id", "raw") VALUES (NULL, NULL);\n');
+    expect(vi.mocked(ports.run).mock.calls[0].slice(2, 4)).toEqual(['SELECT * FROM "public"."orders" LIMIT 10001;', 10_000]);
     const statement = await api.export("db1", { sql: "SELECT id, raw FROM orders" }, "ndjson");
     expect(statement.content).toBe('{"id":1,"raw":"0xbeef"}\n{"id":null,"raw":null}\n');
     expect(vi.mocked(ports.run).mock.calls[1].slice(2, 4)).toEqual(["SELECT id, raw FROM orders", 10_000]);
@@ -148,6 +154,18 @@ describe("databases domain", () => {
     expect(ports.draft).toHaveBeenCalledWith("db2", "sqlite", "SELECT 1", "replace");
     await expect(api.draft("t1", "SELECT 1")).rejects.toThrow(/no open database tab/);
     expect(ports.draft).toHaveBeenCalledTimes(1);
+  });
+
+  it("stages changes with the connection's read-only flag, then brings the tab forward", async () => {
+    const { ports, api } = makePorts();
+    const changes = [{ kind: "insert" as const, values: { id: 1 } }];
+    expect(await api.stageChanges("db1", changes)).toEqual(STAGED);
+    expect(ports.stage).toHaveBeenCalledWith("db1", changes, false);
+    expect(ports.focus).toHaveBeenCalledWith("db1");
+    await expect(api.stageChanges("db2", changes)).rejects.toThrow(/connecting, not connected/);
+    vi.mocked(ports.stage).mockRejectedValueOnce(new Error("Editing is off: this connection is read-only"));
+    await expect(api.stageChanges("db1", changes)).rejects.toThrow(/read-only/);
+    expect(ports.focus).toHaveBeenCalledTimes(1);
   });
 
   it("cancels only on a database tab", async () => {

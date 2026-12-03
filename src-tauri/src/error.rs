@@ -139,6 +139,7 @@ error_codes! {
     DbTlsFailed,
     DbCancelled,
     DbClosed,
+    DbConflict,
 }
 
 /// A lower-level failure whose cause may have an [`ErrorCode`]. The one place
@@ -318,8 +319,13 @@ impl Classify for voltius_db::DbError {
             K::ReadOnly => Some(ErrorCode::DbReadOnly),
             K::Cancelled => Some(ErrorCode::DbCancelled),
             K::Closed => Some(ErrorCode::DbClosed),
+            K::Conflict => Some(ErrorCode::DbConflict),
             K::Network | K::Syntax | K::Unsupported | K::Other => None,
         }
+    }
+
+    fn error_params(&self) -> Vec<(&'static str, String)> {
+        self.row.iter().map(|row| ("row", row.clone())).collect()
     }
 }
 

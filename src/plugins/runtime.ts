@@ -629,6 +629,7 @@ const databasePorts: DatabasePorts = {
   run: async (sessionId, engine, sql, rowLimit) => (await databaseStore()).runAgent(sessionId, engine, sql, rowLimit),
   cancel: async (sessionId) => (await databaseStore()).cancelAgentRun(sessionId),
   draft: async (sessionId, engine, sql, mode) => (await databaseStore()).draft(sessionId, engine, sql, mode),
+  stage: async (sessionId, changes, readOnly) => (await databaseStore()).stageRequested(sessionId, changes, readOnly),
   focus: (sessionId) => {
     if (isMobileShell()) revealMobileDatabase(sessionId);
     else focusPaneOf(panePorts, sessionId);
@@ -2374,6 +2375,10 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       draft(sessionId, sql, mode) {
         requireGated("database:query");
         return databasesApi.draft(sessionId, sql, mode);
+      },
+      stageChanges(sessionId, changes) {
+        requireGated("database:query");
+        return databasesApi.stageChanges(sessionId, changes);
       },
     },
 
