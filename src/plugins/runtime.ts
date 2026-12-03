@@ -1,3 +1,4 @@
+import { sessionWindowScope } from "@/stores/terminalWindowStore";
 import { invoke } from "@/lib/invoke";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { settleWithin } from "@/lib/settleWithin";
@@ -27,7 +28,7 @@ import { usePluginStateStore } from "@/stores/pluginStateStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { NotificationSource } from "@/stores/notificationStore";
 import { catalogIcon } from "@/plugins/catalogIcon";
-import { useSessionStore, addSession, localSessionDraft, revealMobileDatabase, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
+import { useSessionStore, mainSessionStore, addSession, localSessionDraft, revealMobileDatabase, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
 import { useTeamStore } from "@/stores/teamStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useFolderStore } from "@/stores/folderStore";
@@ -307,7 +308,7 @@ function ensureLifecycleSetup() {
   });
 }
 
-async function ensureQuitHandler() {
+export async function ensureQuitHandler() {
   if (_quitHandlerRegistered) return;
   _quitHandlerRegistered = true;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -315,7 +316,10 @@ async function ensureQuitHandler() {
   // win.destroy() deadlocks on Windows (message pump waiting for handler
   // to return, handler waiting for destroy to be processed by message pump).
   // Use a Rust-side exit instead, which bypasses the JS/WebView2 layer.
-  const quit = () => { invoke("force_quit").catch(() => {}); };
+  const quit = () => {
+    window.dispatchEvent(new Event("voltius:before-quit"));
+    void invoke("force_quit").catch(() => {});
+  };
   await win.onCloseRequested(async (event) => {
     event.preventDefault();
     const callbacks = [..._onBeforeQuit];
@@ -1527,9 +1531,10 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         s.unregisterGlobalPanel(itemId);
         s.unregisterMobileScreen(itemId);
       },
-      setActiveNav(id) {
+      setActiveNav(id, sessionId) {
         requirePerm(manifest, "ui");
-        useUIStore.getState().setActiveNav(id as NavItem);
+        const ui = sessionId ? useUIStore.forWindow(sessionWindowScope(sessionId)).getState() : useUIStore.getState();
+        ui.setActiveNav(id as NavItem);
       },
       publishState(key, value) {
         requirePerm(manifest, "ui");
@@ -1812,7 +1817,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
     sessions: {
       list() {
         requirePerm(manifest, "sessions:read");
-        return useSessionStore.getState().sessions.map(toPluginSession);
+        return mainSessionStore.getState().sessions.map(toPluginSession);
       },
       getActive() {
         requirePerm(manifest, "sessions:read");
@@ -2119,7 +2124,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
           const label = dockerExecLabel(containerId, containerName);
 
           const newSessionId = crypto.randomUUID();
-          addSession(useSessionStore.setState, localSessionDraft(newSessionId, target.localShell ?? undefined, label));
+          addSession(mainSessionStore.setState, localSessionDraft(newSessionId, target.localShell ?? undefined, label));
           await settleLocalSpawn(
             newSessionId,
             spawnLocalSession(newSessionId, target.localShell ?? undefined).then(() =>

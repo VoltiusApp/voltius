@@ -1,6 +1,6 @@
 import { Icon } from "@iconify/react";
 import { useState, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { useTranslation } from "react-i18next";
 import { useUIStore } from "@/stores/uiStore";
 import { useThemeStore } from "@/stores/themeStore";
@@ -179,7 +179,7 @@ export function SidebarAccountButton() {
         <Icon icon="lucide:circle-user" width={18} />
       </button>
 
-      {popover.mounted && createPortal(
+      {popover.mounted && createWindowPortal(
         <div
           ref={popover.panelRef}
           className="fixed z-9999"

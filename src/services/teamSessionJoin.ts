@@ -1,5 +1,6 @@
+import { interactionWindow } from "@/stores/workspaceWindowScope";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
-import { useSessionStore } from "@/stores/sessionStore";
+import { addSession, mainSessionStore } from "@/stores/sessionStore";
 import { showTerminalNav } from "@/services/terminalNav";
 import i18n from "@/i18n";
 import { resolveJoinInput } from "@/services/resolveJoinInput";
@@ -18,7 +19,7 @@ export interface JoinTeamSessionParams {
  * site: TeamSessions, OmniSearch's team-session and join-code items, and the
  * notification inbox's session-shared action.
  */
-export async function joinTeamSessionAndOpenTab(params: JoinTeamSessionParams): Promise<string> {
+export async function joinTeamSessionAndOpenTab(params: JoinTeamSessionParams, scope = interactionWindow()): Promise<string> {
   const localSessionId = await useTeamSessionStore
     .getState()
     .joinSession(
@@ -27,26 +28,21 @@ export async function joinTeamSessionAndOpenTab(params: JoinTeamSessionParams): 
       params.inviteToken,
     );
 
-  useSessionStore.setState((s) => ({
-    sessions: [
-      ...s.sessions,
-      {
-        id: localSessionId,
-        connectionId: params.sessionId,
-        connectionName: params.connectionName,
-        status: "connected" as const,
-        type: "multiplayer" as const,
-      },
-    ],
-    activeSessionId: localSessionId,
-  }));
-  showTerminalNav();
+  addSession(mainSessionStore.setState, {
+    id: localSessionId,
+    connectionId: params.sessionId,
+    connectionName: params.connectionName,
+    status: "connected",
+    type: "multiplayer",
+  }, {}, scope);
+  showTerminalNav(scope);
 
   return localSessionId;
 }
 
 export async function joinSessionByCode(code: string): Promise<string> {
+  const scope = interactionWindow();
   refuseOrThrow();
   const { sessionId, inviteToken } = await resolveJoinInput(code);
-  return joinTeamSessionAndOpenTab({ sessionId, inviteToken, connectionName: i18n.t("hosts.teamSessions.sharedTerminalFallback") });
+  return joinTeamSessionAndOpenTab({ sessionId, inviteToken, connectionName: i18n.t("hosts.teamSessions.sharedTerminalFallback") }, scope);
 }

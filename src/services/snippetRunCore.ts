@@ -7,6 +7,7 @@ import {
 import { snippetScriptText } from "@/services/snippetSteps";
 
 export interface SnippetPendingInject {
+  windowId?: string | null;
   snippet: Snippet;
   userVars: ParsedVariable[];
   partialTemplate: string;

@@ -9,6 +9,7 @@
 //   - `semantic` — { side, files, hoverSide, hoverFolder }, changes only when
 //                  crossing into a different drop target
 
+import { interactionWindow } from "@/stores/workspaceWindowScope";
 import { useSyncExternalStore } from "react";
 import type { FileEntry } from "./SFTPTypes";
 import { isValidMoveTarget } from "./moveTargetCore";
@@ -95,8 +96,9 @@ export function hitTestDropTarget(
   x: number,
   y: number,
   sourceSide: DragSide | null,
+  doc: Document = document,
 ): { side: DragSide | null; folder: string | null } {
-  const el = document.elementFromPoint(x, y) as HTMLElement | null;
+  const el = doc.elementFromPoint(x, y) as HTMLElement | null;
   if (!el) return { side: null, folder: null };
   const sideEl = el.closest<HTMLElement>("[data-drop-side]");
   if (!sideEl) return { side: null, folder: null };
@@ -117,6 +119,8 @@ export function clearExternalDragHover() {
 }
 
 export function startInternalDragGesture(opts: StartOpts) {
+  const doc = interactionWindow()?.document ?? document;
+  const view = doc.defaultView ?? window;
   let armed = true;            // potential-drag phase, before threshold
   let active = false;          // true once we've activated and emitted semantic state
   let movedFar = false;        // tracks if drag actually occurred — used to suppress click
@@ -144,20 +148,20 @@ export function startInternalDragGesture(opts: StartOpts) {
       movedFar = true;
       opts.onActivate?.();
       setMove(ev.clientX, ev.clientY);
-      const hover = resolveHover(hitTestDropTarget(ev.clientX, ev.clientY, null));
+      const hover = resolveHover(hitTestDropTarget(ev.clientX, ev.clientY, null, doc));
       setSemantic({ side: opts.side, files: opts.files, ...hover });
       return;
     }
     if (!active) return;
     setMove(ev.clientX, ev.clientY);
-    const hover = resolveHover(hitTestDropTarget(ev.clientX, ev.clientY, null));
+    const hover = resolveHover(hitTestDropTarget(ev.clientX, ev.clientY, null, doc));
     setSemantic({ side: opts.side, files: opts.files, ...hover });
   };
 
   const onUp = (ev: PointerEvent) => {
     cleanup();
     if (!active) return;
-    const hit = hitTestDropTarget(ev.clientX, ev.clientY, null);
+    const hit = hitTestDropTarget(ev.clientX, ev.clientY, null, doc);
     setSemantic(null);
     if (!hit.side) return;
     if (hit.side === opts.side) {
@@ -182,27 +186,27 @@ export function startInternalDragGesture(opts: StartOpts) {
     if (!movedFar) return;
     ev.stopPropagation();
     ev.preventDefault();
-    window.removeEventListener("click", onClickCapture, true);
+    view.removeEventListener("click", onClickCapture, true);
   };
 
   // The row's pointerdown is not default-prevented, so the browser would otherwise select text under the drag.
   const onSelectStart = (ev: Event) => ev.preventDefault();
 
   function cleanup() {
-    window.removeEventListener("selectstart", onSelectStart, true);
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-    window.removeEventListener("pointercancel", onUp);
-    window.removeEventListener("keydown", onKey);
+    view.removeEventListener("selectstart", onSelectStart, true);
+    view.removeEventListener("pointermove", onMove);
+    view.removeEventListener("pointerup", onUp);
+    view.removeEventListener("pointercancel", onUp);
+    view.removeEventListener("keydown", onKey);
     // Click handler is removed by itself after firing, but if no click
     // fires (e.g., pointercancel) we still want to clean up shortly.
-    setTimeout(() => window.removeEventListener("click", onClickCapture, true), 0);
+    setTimeout(() => view.removeEventListener("click", onClickCapture, true), 0);
   }
 
-  window.addEventListener("selectstart", onSelectStart, true);
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", onUp);
-  window.addEventListener("pointercancel", onUp);
-  window.addEventListener("keydown", onKey);
-  window.addEventListener("click", onClickCapture, true);
+  view.addEventListener("selectstart", onSelectStart, true);
+  view.addEventListener("pointermove", onMove);
+  view.addEventListener("pointerup", onUp);
+  view.addEventListener("pointercancel", onUp);
+  view.addEventListener("keydown", onKey);
+  view.addEventListener("click", onClickCapture, true);
 }

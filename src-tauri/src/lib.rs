@@ -57,6 +57,8 @@ mod system_auth;
 mod system_bars;
 mod terminal_kbd;
 mod terminal_output;
+#[cfg(desktop)]
+mod terminal_windows;
 mod tls;
 mod tmux_pin;
 mod updater;
@@ -66,6 +68,8 @@ mod web_proxy;
 mod webdav;
 #[cfg(windows)]
 mod win_security;
+#[cfg(windows)]
+mod windows_jump_list;
 
 use commands::http::HttpSseStreamManager;
 use docker::stream::DockerLogStreamManager;
@@ -185,6 +189,10 @@ pub fn run() {
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             use tauri::Manager;
+            if argv.iter().skip(1).any(|arg| arg == "--new-window") {
+                terminal_windows::request_window(app);
+                return;
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
@@ -242,10 +250,6 @@ pub fn run() {
     }
 
     builder
-        // `WebviewWindow::on_page_load` doesn't exist in this Tauri version (it's
-        // builder-only, and our windows come from tauri.conf.json, not code); the
-        // app-level hook below is the only way to observe reloads.
-        //
         // A reload destroys the listener that would answer bridge requests.
         // Without this every in-flight request hangs until its timeout.
         .on_page_load(|webview, payload| {
@@ -254,6 +258,8 @@ pub fn run() {
                 && payload.event() == tauri::webview::PageLoadEvent::Started
             {
                 let app = webview.app_handle().clone();
+                #[cfg(desktop)]
+                terminal_windows::close_for_reload(&app);
                 let devices = app.clone();
                 // Drain before returning: a connect from the new page must see the new reload count.
                 let drained = app.state::<device_files::link::DeviceLinks>().drain();
@@ -283,7 +289,12 @@ pub fn run() {
             log::set_max_level(log::LevelFilter::Info);
 
             #[cfg(desktop)]
-            main_window::restore_and_show(app.handle());
+            {
+                #[cfg(windows)]
+                windows_jump_list::install(&app.config().identifier);
+                terminal_windows::create_main(app)?;
+                main_window::restore_and_show(app.handle());
+            }
 
             #[cfg(target_os = "ios")]
             {
@@ -352,6 +363,10 @@ pub fn run() {
         .manage(device_files::link::DeviceLinks::default())
         .manage(database::DbSessions::default())
         .invoke_handler(tauri::generate_handler![
+            #[cfg(desktop)]
+            terminal_windows::terminal_window_ready,
+            #[cfg(desktop)]
+            terminal_windows::take_window_requests,
             auth::auth_challenge,
             auth::auth_device,
             auth::auth_login,
@@ -759,7 +774,21 @@ pub fn run() {
             proxy::command::proxy_command_trusted,
             proxy::command::proxy_command_revoke,
         ])
-        .build(tauri::generate_context!())
+        .build({
+            let context = tauri::generate_context!();
+            #[cfg(desktop)]
+            let context = {
+                let mut context = context;
+                // Install the window.open handler on the configured main webview.
+                for window in &mut context.config_mut().app.windows {
+                    if window.label == "main" {
+                        window.create = false;
+                    }
+                }
+                context
+            };
+            context
+        })
         .expect("error while running tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {

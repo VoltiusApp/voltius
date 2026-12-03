@@ -1235,8 +1235,8 @@ export interface PluginAPI {
     /** Render a React widget in the terminal status bar's right-side slot. Returns a cleanup function. */
     registerStatusBarItem(slot: UIStatusBarSlot, fn: UIStatusBarContributionFactory): () => void;
     unregister(id: string): void;
-    /** Switch the app's active navigation section. */
-    setActiveNav(id: string): void;
+    /** Switch navigation in the initiating window, or the window owning the supplied session. */
+    setActiveNav(id: string, sessionId?: string): void;
     /** Publish a plain, serialisable state snapshot for host UI to read, keyed
      *  by `<pluginId>::<key>`. Host surfaces subscribe to this instead of
      *  importing the plugin's runtime module. Cleared on unload/disable. */

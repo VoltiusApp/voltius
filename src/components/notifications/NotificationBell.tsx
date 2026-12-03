@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -251,7 +251,7 @@ function DesktopNotificationBell() {
         </button>
       </div>
 
-      {popover.mounted && pos && createPortal(
+      {popover.mounted && pos && createWindowPortal(
         <div
           ref={dropdownRef}
           className={`surface-float ${popover.className}`}

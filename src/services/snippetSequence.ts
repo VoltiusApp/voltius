@@ -1,3 +1,4 @@
+import { focusedWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import {
   sftpClose, fsExists, sftpExists, fsRename, sftpRename, fsDelete, sftpDelete,
 } from "@/services/sftp";
@@ -160,6 +161,7 @@ export async function executeSequenceForTargets(
 // ─── Orchestrator ───────────────────────────────────────────────────────────
 
 export interface SequencePrompt {
+  windowId?: string | null;
   snippet: Snippet;
   userVars: ParsedVariable[];
   partialTemplate: string;
@@ -395,6 +397,7 @@ export async function runSnippetSequence(
   onPrompt: (p: SequencePrompt) => void,
   initialValues?: Record<string, string>,
 ): Promise<SequenceRunResult | "prompting"> {
+  const windowId = focusedWorkspaceWindow()?.id ?? null;
   const flat = flattenFromStore(snippet);
 
   // User-variable pass is one-shot (which vars prompt, modal preview): dynamic
@@ -471,6 +474,7 @@ export async function runSnippetSequence(
 
   if (stillMissing.length > 0) {
     onPrompt({
+      windowId,
       snippet,
       userVars: vars.userVars,
       partialTemplate: vars.partialTemplate,

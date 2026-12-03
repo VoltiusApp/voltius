@@ -1,3 +1,4 @@
+import { interactionWindow } from "@/stores/workspaceWindowScope";
 // Pointer-event tab drag (modeled on internalDrag.ts). Two external-store
 // slices: high-frequency cursor `move` and low-frequency `semantic` (drop target).
 import { useSyncExternalStore } from "react";
@@ -65,8 +66,8 @@ export function useTabMove(): TabMoveState {
 
 const THRESHOLD = 5;
 
-function computeTarget(x: number, y: number, draggingId: string, canDiff: boolean): TabDropTarget {
-  const el = document.elementFromPoint(x, y) as HTMLElement | null;
+function computeTarget(x: number, y: number, draggingId: string, canDiff: boolean, doc: Document = document): TabDropTarget {
+  const el = doc.elementFromPoint(x, y) as HTMLElement | null;
   const tabEl = el?.closest<HTMLElement>("[data-tab-id]");
   if (tabEl) {
     const targetId = tabEl.dataset.tabId;
@@ -97,6 +98,8 @@ function computeTarget(x: number, y: number, draggingId: string, canDiff: boolea
 export function startTabDragGesture(opts: {
   id: string; label: string; canDiff: boolean; startX: number; startY: number;
 }): void {
+  const doc = interactionWindow()?.document ?? document;
+  const view = doc.defaultView ?? window;
   let armed = true, active = false, moved = false;
 
   const onMove = (ev: PointerEvent) => {
@@ -109,14 +112,14 @@ export function startTabDragGesture(opts: {
     setMove(ev.clientX, ev.clientY);
     setSemantic({
       draggingId: opts.id, label: opts.label,
-      target: computeTarget(ev.clientX, ev.clientY, opts.id, opts.canDiff),
+      target: computeTarget(ev.clientX, ev.clientY, opts.id, opts.canDiff, doc),
     });
   };
 
   const finish = (ev: PointerEvent) => {
     cleanup();
     if (!active) return;
-    const target = computeTarget(ev.clientX, ev.clientY, opts.id, opts.canDiff);
+    const target = computeTarget(ev.clientX, ev.clientY, opts.id, opts.canDiff, doc);
     setSemantic(null);
     if (!target) return;
     const store = useEditorStore.getState();
@@ -147,19 +150,19 @@ export function startTabDragGesture(opts: {
   const onClickCapture = (ev: MouseEvent) => {
     if (!moved) return;
     ev.stopPropagation(); ev.preventDefault();
-    window.removeEventListener("click", onClickCapture, true);
+    view.removeEventListener("click", onClickCapture, true);
   };
   function cleanup() {
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", finish);
-    window.removeEventListener("pointercancel", finish);
-    window.removeEventListener("keydown", onKey);
-    setTimeout(() => window.removeEventListener("click", onClickCapture, true), 0);
+    view.removeEventListener("pointermove", onMove);
+    view.removeEventListener("pointerup", finish);
+    view.removeEventListener("pointercancel", finish);
+    view.removeEventListener("keydown", onKey);
+    setTimeout(() => view.removeEventListener("click", onClickCapture, true), 0);
   }
 
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", finish);
-  window.addEventListener("pointercancel", finish);
-  window.addEventListener("keydown", onKey);
-  window.addEventListener("click", onClickCapture, true);
+  view.addEventListener("pointermove", onMove);
+  view.addEventListener("pointerup", finish);
+  view.addEventListener("pointercancel", finish);
+  view.addEventListener("keydown", onKey);
+  view.addEventListener("click", onClickCapture, true);
 }

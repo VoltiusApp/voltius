@@ -1,3 +1,4 @@
+import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
 import { useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
@@ -70,6 +71,7 @@ export function VaultIdentityDialog({ teamId, onClose }: { teamId: string; onClo
 
 export function VaultIdentityDialogHost() {
   const teamId = useVaultIdentityDialogStore((s) => s.teamId);
+  const windowId = useVaultIdentityDialogStore((s) => s.windowId);
   const close = useVaultIdentityDialogStore((s) => s.close);
-  return teamId ? <VaultIdentityDialog teamId={teamId} onClose={close} /> : null;
+  return teamId ? <WorkspaceOverlay key={teamId} windowId={windowId}><VaultIdentityDialog teamId={teamId} onClose={close} /></WorkspaceOverlay> : null;
 }

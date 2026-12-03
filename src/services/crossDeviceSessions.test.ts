@@ -20,8 +20,9 @@ vi.mock("@/stores/liveSessionManifestCore", () => ({
 vi.mock("@/stores/toggleSettingsStore", () => ({ getToggle: h.getToggle }));
 vi.mock("@/services/liveSessionPublisher", () => ({ publishLiveSessionsNow: h.publishLiveSessionsNow }));
 vi.mock("@/services/vault", () => ({})); // safety: avoid transitive tauri imports
-vi.mock("@/stores/sessionStore", () => ({
-  useSessionStore: {
+vi.mock("@/stores/sessionStore", async (original) => ({
+  ...await original<typeof import("@/stores/sessionStore")>(),
+  mainSessionStore: {
     getState: () => ({ sessions: h.sessions, removeSession: h.removeSession, reconnect: h.reconnect }),
     setState: h.setState,
   },
@@ -33,8 +34,8 @@ vi.mock("@/stores/connectionStore", () => ({
 vi.mock("@/stores/crossDeviceSessionsStore", () => ({
   useCrossDeviceSessionsStore: { getState: () => ({ manifests: {}, tombstones: {}, markClosed: h.markClosed }) },
 }));
-vi.mock("@/stores/uiStore", () => ({
-  useUIStore: { getState: () => ({ setActiveNav: vi.fn(), setSidebarOpen: vi.fn() }) },
+vi.mock("@/stores/uiStore", async (original) => ({
+  ...await original<typeof import("@/stores/uiStore")>(), goToTerminal: vi.fn(),
 }));
 
 import { getJoinableSessions, joinRemoteSession, runClosedCheck, sessionEnded } from "./crossDeviceSessions";

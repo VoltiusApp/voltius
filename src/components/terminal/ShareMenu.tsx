@@ -1,7 +1,7 @@
 import { writeClipboard } from "../../utils/clipboard";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { Icon } from "@iconify/react";
 import { useTeamStore } from "@/stores/teamStore";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
@@ -225,7 +225,7 @@ export function ShareMenu({ anchorRef, open, onClose, activeSessionId, connectio
 
   if (!fade.mounted) return null;
 
-  return createPortal(
+  return createWindowPortal(
     <div
       ref={fade.panelRef}
       className={`surface-float fixed z-9999 ${fade.className}`}

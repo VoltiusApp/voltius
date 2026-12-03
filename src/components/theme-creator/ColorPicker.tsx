@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { useMountFade } from "@/hooks/useDelayedUnmount";
 import { onDocumentMouseDown } from "@/lib/documentPress";
 
@@ -212,7 +212,7 @@ function Popover({
   const opaqueHex = hsvaToHex(h, s, v, 1);
   const hueHex = hsvaToHex(h, 100, 100, 1);
 
-  return createPortal(
+  return createWindowPortal(
     <div
       ref={boxRef}
       data-menu-portal=""

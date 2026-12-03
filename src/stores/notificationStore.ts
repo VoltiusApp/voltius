@@ -1,3 +1,4 @@
+import { focusedWorkspaceWindow } from "./workspaceWindowScope";
 import { create } from "zustand";
 import type { ToastSeverity } from "@/plugins/api";
 
@@ -18,6 +19,7 @@ export function sourceKey(source: NotificationSource): string {
 }
 
 export interface ToastEntry {
+  windowId?: string | null;
   id: string;
   source: NotificationSource;
   type: "toast" | "progress";
@@ -142,7 +144,7 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
 
   addToast(entry) {
     const id = `${sourceKey(entry.source)}:${crypto.randomUUID()}`;
-    const toast: ToastEntry = { ...entry, id, createdAt: Date.now() };
+    const toast: ToastEntry = { windowId: focusedWorkspaceWindow()?.id, ...entry, id, createdAt: Date.now() };
 
     set((s) => {
       let toasts = [...s.toasts, toast];

@@ -121,8 +121,7 @@ export function inlineSyntax(theme: AppTheme): InlineSyntax {
   };
 }
 
-/** Placeholder and autocomplete popup styled like the app's own menus; fixed to body so panels cannot clip it. */
-export const cmPopupChrome: Extension = [tooltips({ position: "fixed", parent: document.body }), EditorView.theme({
+const popupTheme = EditorView.theme({
   ".cm-placeholder": { color: "var(--t-text-muted)" },
   ".cm-tooltip.cm-tooltip-autocomplete": {
     background: "var(--t-bg-card)",
@@ -144,4 +143,9 @@ export const cmPopupChrome: Extension = [tooltips({ position: "fixed", parent: d
     },
   },
   ".cm-completionMatchedText": { textDecoration: "none" },
-})];
+});
+
+/** Mount autocomplete above clipping panels in the editor's own native window. */
+export function cmPopupChrome(doc: Document): Extension {
+  return [tooltips({ position: "fixed", parent: doc.body }), popupTheme];
+}

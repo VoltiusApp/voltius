@@ -8431,6 +8431,7 @@ dependencies = [
  "voltius-db",
  "voltius-diagnostics",
  "vt100",
+ "webkit2gtk",
  "webpki-roots",
  "windows 0.61.3",
  "windows-future 0.2.1",

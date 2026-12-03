@@ -67,8 +67,8 @@ export function ProxmoxPanel() {
 
   const onShell = async (vmid: number, vmName: string) => {
     try {
-      await px.openShell(vmid, vmName);
-      api?.ui.setActiveNav("terminal");
+      const sessionId = await px.openShell(vmid, vmName);
+      api?.ui.setActiveNav("terminal", sessionId);
     } catch (e) {
       console.error("[proxmox] open shell failed:", e);
       api?.notifications.toast(t("shellFailed", { error: String(e) }), { severity: "error" });

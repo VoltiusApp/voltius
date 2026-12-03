@@ -39,6 +39,8 @@ export function attachTerminalClipboard(
   container: HTMLElement,
   opts: TerminalClipboardOptions = {},
 ): TerminalClipboardHandle {
+  const doc = container.ownerDocument;
+  const view = doc.defaultView ?? window;
   // ── copy-on-select feedback badge ────────────────────────────────────────
   let badgeEl: HTMLDivElement | null = null;
   let badgeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -56,9 +58,9 @@ export function attachTerminalClipboard(
     const bh = 28;
     let bx = x + 8;
     let by = y - bh - 8;
-    if (bx + bw > window.innerWidth) bx = x - bw - 8;
+    if (bx + bw > view.innerWidth) bx = x - bw - 8;
     if (by < 0) by = y + 8;
-    const el = document.createElement("div");
+    const el = doc.createElement("div");
     Object.assign(el.style, {
       position: "fixed",
       zIndex: "10000",
@@ -81,7 +83,7 @@ export function attachTerminalClipboard(
       transition: "opacity 100ms ease-out, transform 100ms ease-out",
     });
     el.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-    document.body.appendChild(el);
+    doc.body.appendChild(el);
     badgeEl = el;
     requestAnimationFrame(() => {
       if (badgeEl !== el) return;
@@ -192,7 +194,7 @@ export function attachTerminalClipboard(
     if (!target) return;
     replaying = true;
     target.dispatchEvent(cloneMouse("mousedown", src));
-    if (release) document.dispatchEvent(cloneMouse("mouseup", release));
+    if (release) doc.dispatchEvent(cloneMouse("mouseup", release));
     replaying = false;
   };
 
@@ -271,14 +273,14 @@ export function attachTerminalClipboard(
     );
   };
   container.addEventListener("mousedown", handleMouseDown, true);
-  window.addEventListener("mousemove", handleMouseMove, true);
-  window.addEventListener("mousemove", handlePaneDrag);
-  window.addEventListener("mouseup", handleMouseUp);
+  view.addEventListener("mousemove", handleMouseMove, true);
+  view.addEventListener("mousemove", handlePaneDrag);
+  view.addEventListener("mouseup", handleMouseUp);
   const handleBlur = () => {
     ctrlHandoff = false;
     unpark();
   };
-  window.addEventListener("blur", handleBlur);
+  view.addEventListener("blur", handleBlur);
 
   const pasteClipboard = async () => {
     const text = await readClipboard().catch(() => "");
@@ -339,10 +341,10 @@ export function attachTerminalClipboard(
       unpark();
       restoreReporting();
       container.removeEventListener("mousedown", handleMouseDown, true);
-      window.removeEventListener("mousemove", handleMouseMove, true);
-      window.removeEventListener("mousemove", handlePaneDrag);
-      window.removeEventListener("mouseup", handleMouseUp);
-      window.removeEventListener("blur", handleBlur);
+      view.removeEventListener("mousemove", handleMouseMove, true);
+      view.removeEventListener("mousemove", handlePaneDrag);
+      view.removeEventListener("mouseup", handleMouseUp);
+      view.removeEventListener("blur", handleBlur);
       container.removeEventListener("contextmenu", handleContextMenu);
       selectionDispose.dispose();
       for (const d of paneSelectionResets) d.dispose();
