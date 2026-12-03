@@ -244,10 +244,11 @@
         "published": "published port, through {{host}}",
         "container": "container address on {{network}}, looked up on {{host}} at each connect",
         "hostNetwork": "host network, through {{host}}",
-        "native": "installed on the host, through {{host}}"
+        "native": "through {{host}}"
       },
       "noAddress": "No address the host can reach",
       "native": "Installed on the host",
+      "containersSkipped": "Containers weren't searched: {{reason}}",
       "rootless": "Rootless Podman: the host can't reach container addresses. Publish the port to import it, for example:",
       "duplicate": "Already imported",
       "saved": "Imported",

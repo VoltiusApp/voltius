@@ -258,10 +258,11 @@
         "published": "porta publicada, através de {{host}}",
         "container": "endereço do contentor em {{network}}, obtido em {{host}} a cada ligação",
         "hostNetwork": "rede do anfitrião, através de {{host}}",
-        "native": "instalada no anfitrião, através de {{host}}"
+        "native": "através de {{host}}"
       },
       "noAddress": "Nenhum endereço alcançável a partir do anfitrião",
       "native": "Instalada no anfitrião",
+      "containersSkipped": "Os contentores não foram procurados: {{reason}}",
       "rootless": "Podman sem root: o anfitrião não alcança os endereços dos contentores. Publique a porta para a importar, por exemplo:",
       "duplicate": "Já importada",
       "saved": "Importada",

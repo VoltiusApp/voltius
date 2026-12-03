@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use voltius_db::Engine as DbEngine;
 
-use super::discover::{tls_for, FoundDatabase, FoundKind, Target, Via};
+use super::discover::{tls_for, Discovery, FoundDatabase, FoundKind, Target, Via};
 use crate::ssh::exec::{run_captured_with_stdin, sh_c, shell_quote, Captured};
 use crate::ssh::session::Machine;
 
@@ -25,6 +25,7 @@ pub struct Listener {
     pub host: String,
     pub port: u16,
     pub process: Option<String>,
+    pub pid: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,7 +34,8 @@ pub struct Login {
     pub password: String,
 }
 
-/// `ss -H -ltnp` lines, one listener per address and port; IPv4 and IPv6 of one port collapse into one.
+/// `ss -H -ltnp` lines, one listener per server: the same process (or, without process
+/// names, the same port) on several addresses is one server, reached on loopback when it listens there.
 pub fn listeners(ss: &str) -> Vec<Listener> {
     let mut found: Vec<Listener> = Vec::new();
     for line in ss.lines() {
@@ -50,17 +52,24 @@ pub fn listeners(ss: &str) -> Vec<Listener> {
             "0.0.0.0" | "*" | "::" | "127.0.0.1" | "::1" => LOOPBACK.to_string(),
             ip => ip.split('%').next().unwrap_or(ip).to_string(),
         };
-        let process = fields
-            .iter()
-            .find_map(|f| f.strip_prefix("users:((\""))
+        let users = fields.iter().find_map(|f| f.strip_prefix("users:((\""));
+        let process = users
             .and_then(|rest| rest.split('"').next())
             .map(str::to_string);
-        if !found.iter().any(|l| l.host == host && l.port == port) {
-            found.push(Listener {
+        let pid = users
+            .and_then(|rest| rest.split("pid=").nth(1))
+            .and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next())
+            .and_then(|n| n.parse().ok());
+        let same_server = |l: &Listener| l.port == port && l.pid == pid;
+        match found.iter_mut().find(|l| same_server(l)) {
+            Some(known) if host == LOOPBACK => known.host = host,
+            Some(_) => {}
+            None => found.push(Listener {
                 host,
                 port,
                 process,
-            });
+                pid,
+            }),
         }
     }
     found
@@ -217,7 +226,7 @@ fn client(engine: DbEngine) -> &'static str {
 }
 
 /// Lists the databases with the server's own local login: root's socket, else `sudo -n`, never a prompt.
-pub(crate) fn list_command(engine: DbEngine, port: u16, root: bool) -> String {
+pub(crate) fn list_command(engine: DbEngine, host: &str, port: u16, root: bool) -> String {
     if engine == DbEngine::Postgres {
         let run_as = if root {
             "runuser -u postgres --"
@@ -230,13 +239,15 @@ pub(crate) fn list_command(engine: DbEngine, port: u16, root: bool) -> String {
         );
     }
     let sudo = if root { "" } else { "sudo -n " };
+    // The default socket answers for the server on 3306 whatever address it listens on.
     let address = if port == 3306 {
         String::new()
     } else {
-        format!("-h {LOOPBACK} -P {port} ")
+        format!("-h {} -P {port} ", shell_quote(host))
     };
+    // -r keeps names with a backslash, tab or newline as they are.
     format!(
-        "{sudo}{} {address}-N -B -e {} </dev/null",
+        "{sudo}{} {address}-N -B -r -e {} </dev/null",
         client(engine),
         shell_quote(LIST_SQL)
     )
@@ -245,22 +256,24 @@ pub(crate) fn list_command(engine: DbEngine, port: u16, root: bool) -> String {
 /// Signs in over TCP as the saved host will. The password comes on stdin, so no process list shows it.
 pub(crate) fn probe_command(
     engine: DbEngine,
+    host: &str,
     port: u16,
     database: Option<&str>,
     login: &Login,
 ) -> String {
     let user = shell_quote(&login.user);
+    let host = shell_quote(host);
     if engine == DbEngine::Postgres {
         let db = shell_quote(database.unwrap_or("postgres"));
         return format!(
-            "IFS= read -r PGPASSWORD; export PGPASSWORD; psql -X -w -h {LOOPBACK} -p {port} -U {user} -d {db} -Atc 'SELECT 1' </dev/null"
+            "IFS= read -r PGPASSWORD; export PGPASSWORD; psql -X -w -h {host} -p {port} -U {user} -d {db} -Atc 'SELECT 1' </dev/null"
         );
     }
     let db = database
         .map(|d| format!(" -D {}", shell_quote(d)))
         .unwrap_or_default();
     format!(
-        "IFS= read -r MYSQL_PWD; export MYSQL_PWD; {} --no-defaults -h {LOOPBACK} -P {port} -u {user}{db} -N -e 'SELECT 1' </dev/null",
+        "IFS= read -r MYSQL_PWD; export MYSQL_PWD; {} --no-defaults -h {host} -P {port} -u {user}{db} -N -e 'SELECT 1' </dev/null",
         client(engine)
     )
 }
@@ -284,25 +297,43 @@ pub(crate) async fn host_facts(host: &Machine) -> Option<HostFacts> {
 pub(crate) async fn list_databases(
     host: &Machine,
     engine: DbEngine,
-    port: u16,
+    listener: &Listener,
     root: bool,
 ) -> Option<Vec<String>> {
-    let out = run(host, &list_command(engine, port, root), None).await?;
+    let cmd = list_command(engine, &listener.host, listener.port, root);
+    let out = run(host, &cmd, None).await?;
     (out.code == Some(0)).then(|| database_names(&out.stdout_text()))
 }
 
-pub(crate) async fn login_works(
-    host: &Machine,
-    engine: DbEngine,
-    port: u16,
-    database: Option<&str>,
-    login: &Login,
-) -> bool {
-    let stdin = format!("{}\n", login.password);
-    let cmd = probe_command(engine, port, database, login);
+pub(crate) async fn login_works(host: &Machine, probe: &Candidate) -> bool {
+    // A MySQL login belongs to the account, not the database; Postgres signs in to one.
+    let database = (probe.engine == DbEngine::Postgres)
+        .then_some(probe.database.as_deref())
+        .flatten();
+    let stdin = format!("{}\n", probe.login.password);
+    let cmd = probe_command(
+        probe.engine,
+        &probe.host,
+        probe.port,
+        database,
+        &probe.login,
+    );
     run(host, &cmd, Some(stdin.as_bytes()))
         .await
         .is_some_and(|out| out.code == Some(0))
+}
+
+/// LXC shells and hosts without a POSIX shell are not searched: what runs there is not on `127.0.0.1` of the SSH host.
+pub(crate) fn searchable(inside: Option<&str>, platform: Option<&str>) -> bool {
+    inside.is_none() && platform.is_none()
+}
+
+/// Listeners a container search has not already claimed; those are left out before anything is listed.
+pub(crate) fn free_listeners(found: Vec<Listener>, containers: &[FoundDatabase]) -> Vec<Listener> {
+    found
+        .into_iter()
+        .filter(|l| !taken_by_container(containers, &l.host, l.port))
+        .collect()
 }
 
 /// What a container search left a port to: a native row there would be the same server twice.
@@ -354,27 +385,31 @@ fn native_row(
 /// One row per listed database, or one per server whose databases could not be listed.
 pub(crate) fn native_rows(
     found: Vec<(Listener, DbEngine, Option<Vec<String>>)>,
-    login: impl Fn(DbEngine, u16, Option<&str>) -> Option<Login>,
-    containers: &[FoundDatabase],
+    login: impl Fn(DbEngine, &Listener, Option<&str>) -> Option<Login>,
 ) -> Vec<FoundDatabase> {
     let mut rows = Vec::new();
     for (listener, engine, databases) in found {
-        if taken_by_container(containers, &listener.host, listener.port) {
-            continue;
-        }
         let databases = databases.map_or(vec![None], |names| names.into_iter().map(Some).collect());
         for database in databases {
-            let found_login = login(engine, listener.port, database.as_deref());
+            let found_login = login(engine, &listener, database.as_deref());
             rows.push(native_row(&listener, engine, database, found_login));
         }
     }
     rows
 }
 
-type Candidate = (DbEngine, u16, Option<String>, Login);
+/// A login found for one database of one server, before it is probed.
+#[derive(Debug, Clone)]
+pub(crate) struct Candidate {
+    pub engine: DbEngine,
+    pub host: String,
+    pub port: u16,
+    pub database: Option<String>,
+    pub login: Login,
+}
 
 fn same_login(a: &Candidate, b: &Candidate) -> bool {
-    (a.0, a.1, &a.3) == (b.0, b.1, &b.3)
+    (a.engine, &a.host, a.port, &a.login) == (b.engine, &b.host, b.port, &b.login)
 }
 
 /// One probe per distinct login: a stale password is tried once, not once per database.
@@ -389,34 +424,40 @@ fn first_per_login(candidates: &[Candidate]) -> Vec<Candidate> {
 }
 
 /// A host without a container engine still shows what is installed on it.
+/// A container error that leaves native rows to show travels with them, so the dialog can still say it.
 pub(crate) fn merge(
     containers: Result<Vec<FoundDatabase>, String>,
     native: Vec<FoundDatabase>,
-) -> Result<Vec<FoundDatabase>, String> {
-    match containers {
+) -> Result<Discovery, String> {
+    let (found, container_error) = match containers {
         Ok(mut rows) => {
             rows.extend(native);
-            Ok(rows)
+            (rows, None)
         }
-        Err(e) if e == "docker_not_found" || !native.is_empty() => Ok(native),
-        Err(e) => Err(e),
-    }
+        Err(e) if e == "docker_not_found" => (native, None),
+        Err(e) if !native.is_empty() => (native, Some(e)),
+        Err(e) => return Err(e),
+    };
+    Ok(Discovery {
+        found,
+        container_error,
+    })
 }
 
 /// Native databases on `host`; nothing when its shell runs in an LXC or the host can't be read.
 pub async fn discover_native(host: &Machine, containers: &[FoundDatabase]) -> Vec<FoundDatabase> {
-    if host.inside.is_some() {
+    if !searchable(host.inside.as_deref(), host.platform) {
         return Vec::new();
     }
     let Some(facts) = host_facts(host).await else {
         return Vec::new();
     };
     let mut found = Vec::new();
-    for listener in listeners(&facts.ss) {
+    for listener in free_listeners(listeners(&facts.ss), containers) {
         let Some(engine) = engine_of(&listener, facts.mariadbd_installed) else {
             continue;
         };
-        let databases = list_databases(host, engine, listener.port, facts.root).await;
+        let databases = list_databases(host, engine, &listener, facts.root).await;
         found.push((listener, engine, databases));
     }
     let mut candidates: Vec<Candidate> = Vec::new();
@@ -433,18 +474,19 @@ pub async fn discover_native(host: &Machine, containers: &[FoundDatabase]) -> Ve
                 _ => my_cnf_login(&facts.my_cnf, &facts.ssh_user),
             };
             if let Some(login) = candidate {
-                candidates.push((*engine, listener.port, name.map(str::to_string), login));
+                candidates.push(Candidate {
+                    engine: *engine,
+                    host: listener.host.clone(),
+                    port: listener.port,
+                    database: name.map(str::to_string),
+                    login,
+                });
             }
         }
     }
     let mut working: Vec<Candidate> = Vec::new();
     for probe in first_per_login(&candidates) {
-        let (engine, port, database, login) = &probe;
-        // A MySQL login belongs to the account, not the database; Postgres signs in to one.
-        let database = (*engine == DbEngine::Postgres)
-            .then_some(database.as_deref())
-            .flatten();
-        if login_works(host, *engine, *port, database, login).await {
+        if login_works(host, &probe).await {
             working.push(probe);
         }
     }
@@ -452,16 +494,17 @@ pub async fn discover_native(host: &Machine, containers: &[FoundDatabase]) -> Ve
         .into_iter()
         .filter(|c| working.iter().any(|w| same_login(w, c)))
         .collect();
-    native_rows(
-        found,
-        |engine, port, db| {
-            logins
-                .iter()
-                .find(|(e, p, d, _)| *e == engine && *p == port && d.as_deref() == db)
-                .map(|(_, _, _, l)| l.clone())
-        },
-        containers,
-    )
+    native_rows(found, |engine, listener, db| {
+        logins
+            .iter()
+            .find(|c| {
+                c.engine == engine
+                    && c.host == listener.host
+                    && c.port == listener.port
+                    && c.database.as_deref() == db
+            })
+            .map(|c| c.login.clone())
+    })
 }
 
 /// The databases a listing names, without the servers' own.
@@ -493,19 +536,48 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
             host: host.into(),
             port,
             process: process.map(Into::into),
+            pid: None,
         }
+    }
+
+    fn shape(l: &Listener) -> (&str, u16, Option<&str>) {
+        (l.host.as_str(), l.port, l.process.as_deref())
     }
 
     #[test]
     fn listeners_merge_v4_v6_and_normalise() {
         let found = listeners(SS);
-        let postgres = listener("127.0.0.1", 5432, Some("postgres"));
-        assert_eq!(found.iter().filter(|l| **l == postgres).count(), 1);
-        assert!(found
-            .iter()
-            .any(|l| l.host == "10.66.0.1" && l.port == 9104));
-        assert!(found.contains(&listener("127.0.0.1", 3306, Some("mariadbd"))));
+        let shapes: Vec<_> = found.iter().map(shape).collect();
+        let postgres = ("127.0.0.1", 5432, Some("postgres"));
+        assert_eq!(shapes.iter().filter(|s| **s == postgres).count(), 1);
+        assert!(shapes.contains(&("10.66.0.1", 9104, Some("mysqld_exporter"))));
+        assert!(shapes.contains(&("127.0.0.1", 3306, Some("mariadbd"))));
         assert_eq!(found.len(), 5);
+        assert_eq!(
+            found.iter().find(|l| l.port == 3306).unwrap().pid,
+            Some(1149)
+        );
+    }
+
+    #[test]
+    fn one_server_on_two_addresses_is_one_listener() {
+        let ss = "LISTEN 0 1 10.0.0.5:5432 0.0.0.0:* users:((\"postgres\",pid=7,fd=5))\nLISTEN 0 1 127.0.0.1:5432 0.0.0.0:* users:((\"postgres\",pid=7,fd=6))\n";
+        let shapes: Vec<_> = listeners(ss)
+            .iter()
+            .map(|l| shape(l).0.to_string())
+            .collect();
+        assert_eq!(shapes, ["127.0.0.1"]);
+        let bare = "LISTEN 0 1 10.0.0.5:5432 0.0.0.0:*\nLISTEN 0 1 127.0.0.1:5432 0.0.0.0:*\n";
+        let hosts: Vec<_> = listeners(bare).into_iter().map(|l| l.host).collect();
+        assert_eq!(hosts, ["127.0.0.1"]);
+        let only_remote = "LISTEN 0 1 10.0.0.5:5432 0.0.0.0:* users:((\"postgres\",pid=7,fd=5))\n";
+        assert_eq!(listeners(only_remote)[0].host, "10.0.0.5");
+    }
+
+    #[test]
+    fn different_servers_on_one_port_stay_apart() {
+        let ss = "LISTEN 0 1 10.0.0.5:5432 0.0.0.0:* users:((\"postgres\",pid=7,fd=5))\nLISTEN 0 1 10.0.0.6:5432 0.0.0.0:* users:((\"postgres\",pid=9,fd=5))\n";
+        assert_eq!(listeners(ss).len(), 2);
     }
 
     #[test]
@@ -628,16 +700,20 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     #[test]
     fn list_command_root_mariadb() {
         assert_eq!(
-            list_command(DbEngine::Mariadb, 3306, true),
-            "mariadb -N -B -e 'SHOW DATABASES' </dev/null"
+            list_command(DbEngine::Mariadb, "127.0.0.1", 3306, true),
+            "mariadb -N -B -r -e 'SHOW DATABASES' </dev/null"
         );
         assert_eq!(
-            list_command(DbEngine::Mariadb, 3307, true),
-            "mariadb -h 127.0.0.1 -P 3307 -N -B -e 'SHOW DATABASES' </dev/null"
+            list_command(DbEngine::Mariadb, "127.0.0.1", 3307, true),
+            "mariadb -h '127.0.0.1' -P 3307 -N -B -r -e 'SHOW DATABASES' </dev/null"
         );
         assert_eq!(
-            list_command(DbEngine::Mysql, 3306, false),
-            "sudo -n mysql -N -B -e 'SHOW DATABASES' </dev/null"
+            list_command(DbEngine::Mysql, "10.66.0.1", 3306, false),
+            "sudo -n mysql -N -B -r -e 'SHOW DATABASES' </dev/null"
+        );
+        assert_eq!(
+            list_command(DbEngine::Mariadb, "10.66.0.1", 3307, true),
+            "mariadb -h '10.66.0.1' -P 3307 -N -B -r -e 'SHOW DATABASES' </dev/null"
         );
     }
 
@@ -645,11 +721,11 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     fn list_command_root_postgres() {
         let query = "-Atc 'SELECT datname FROM pg_database WHERE NOT datistemplate' </dev/null";
         assert_eq!(
-            list_command(DbEngine::Postgres, 5432, true),
+            list_command(DbEngine::Postgres, "127.0.0.1", 5432, true),
             format!("runuser -u postgres -- psql -X -P pager=off -p 5432 {query}")
         );
         assert_eq!(
-            list_command(DbEngine::Postgres, 5433, false),
+            list_command(DbEngine::Postgres, "10.0.0.5", 5433, false),
             format!("sudo -n -u postgres psql -X -P pager=off -p 5433 {query}")
         );
     }
@@ -661,7 +737,7 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
             password: "top secret".into(),
         };
         for engine in [DbEngine::Mariadb, DbEngine::Mysql, DbEngine::Postgres] {
-            let cmd = probe_command(engine, 3306, Some("app"), &l);
+            let cmd = probe_command(engine, "127.0.0.1", 3306, Some("app"), &l);
             assert!(!cmd.contains("top secret"), "{cmd}");
             assert!(cmd.starts_with("IFS= read -r "), "{cmd}");
             assert!(cmd.contains(r"'o'\''brien'"), "{cmd}");
@@ -710,7 +786,6 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
                 None,
             )],
             |_, _, _| None,
-            &[],
         )
         .remove(0);
         row.kind = FoundKind::Container;
@@ -724,23 +799,21 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     }
 
     #[test]
-    fn native_row_on_a_container_port_is_dropped() {
-        let found = || {
-            vec![(
-                listener("127.0.0.1", 5432, Some("postgres")),
-                DbEngine::Postgres,
-                Some(vec!["app".to_string()]),
-            )]
-        };
+    fn container_ports_are_left_out_before_listing() {
+        let found = || vec![listener("127.0.0.1", 5432, Some("postgres"))];
         for via in [Via::HostNetwork, Via::Published] {
             let containers = [container_row("127.0.0.1", 5432, via)];
-            assert!(
-                native_rows(found(), |_, _, _| None, &containers).is_empty(),
-                "{via:?}"
-            );
+            assert!(free_listeners(found(), &containers).is_empty(), "{via:?}");
         }
         let elsewhere = [container_row("172.18.0.2", 5432, Via::Container)];
-        assert_eq!(native_rows(found(), |_, _, _| None, &elsewhere).len(), 1);
+        assert_eq!(free_listeners(found(), &elsewhere).len(), 1);
+    }
+
+    #[test]
+    fn lxc_and_windows_shells_are_not_searched() {
+        assert!(searchable(None, None));
+        assert!(!searchable(Some("101"), None));
+        assert!(!searchable(None, Some("windows")));
     }
 
     #[test]
@@ -752,7 +825,6 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
                 None,
             )],
             |_, _, _| None,
-            &[],
         );
         assert_eq!(rows.len(), 1);
         let row = &rows[0];
@@ -776,13 +848,14 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
                 DbEngine::Postgres,
                 Some(vec!["app".to_string(), "shop".to_string()]),
             )],
-            |engine, port, db| {
-                (engine == DbEngine::Postgres && port == 5432 && db == Some("app")).then(|| Login {
-                    user: "alice".into(),
-                    password: "pw".into(),
+            |engine, l, db| {
+                (engine == DbEngine::Postgres && l.port == 5432 && db == Some("app")).then(|| {
+                    Login {
+                        user: "alice".into(),
+                        password: "pw".into(),
+                    }
                 })
             },
-            &[],
         );
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].database.as_deref(), Some("app"));
@@ -800,20 +873,21 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
                 None,
             )],
             |_, _, _| None,
-            &[],
         )
     }
 
     #[test]
     fn docker_not_found_with_native_rows_returns_rows() {
         let merged = merge(Err("docker_not_found".into()), one_native()).unwrap();
-        assert_eq!(merged.len(), 1);
+        assert_eq!(merged.found.len(), 1);
+        assert_eq!(merged.container_error, None);
     }
 
     #[test]
     fn docker_not_found_without_rows_is_empty_ok() {
         assert!(merge(Err("docker_not_found".into()), Vec::new())
             .unwrap()
+            .found
             .is_empty());
     }
 
@@ -823,11 +897,11 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
             merge(Err("docker_daemon_down".into()), Vec::new()).unwrap_err(),
             "docker_daemon_down"
         );
+        let merged = merge(Err("docker_daemon_down".into()), one_native()).unwrap();
+        assert_eq!(merged.found.len(), 1);
         assert_eq!(
-            merge(Err("docker_daemon_down".into()), one_native())
-                .unwrap()
-                .len(),
-            1
+            merged.container_error.as_deref(),
+            Some("docker_daemon_down")
         );
     }
 
@@ -836,9 +910,12 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
         let container = container_row("172.18.0.2", 5432, Via::Container);
         let merged = merge(Ok(vec![container]), one_native()).unwrap();
         assert_eq!(
-            merged.iter().map(|r| r.kind).collect::<Vec<_>>(),
+            merged.found.iter().map(|r| r.kind).collect::<Vec<_>>(),
             [FoundKind::Container, FoundKind::Native]
         );
+        assert_eq!(merged.container_error, None);
+        let json = serde_json::to_value(&merged).unwrap();
+        assert!(json["found"].is_array() && json["containerError"].is_null());
     }
 
     #[test]
@@ -858,10 +935,21 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
             user: "app".into(),
             password: "pw".into(),
         };
-        assert!(
-            probe_command(DbEngine::Mariadb, 3306, None, &l).contains("; mariadb --no-defaults -h")
-        );
-        assert!(probe_command(DbEngine::Mysql, 3306, None, &l).contains("; mysql --no-defaults -h"));
+        let local = |engine| probe_command(engine, "127.0.0.1", 3306, None, &l);
+        assert!(local(DbEngine::Mariadb).contains("; mariadb --no-defaults -h"));
+        assert!(local(DbEngine::Mysql).contains("; mysql --no-defaults -h"));
+    }
+
+    #[test]
+    fn probe_uses_the_listener_address() {
+        let l = Login {
+            user: "app".into(),
+            password: "pw".into(),
+        };
+        for engine in [DbEngine::Mariadb, DbEngine::Postgres] {
+            let cmd = probe_command(engine, "10.66.0.1", 5432, None, &l);
+            assert!(cmd.contains("-h '10.66.0.1'"), "{cmd}");
+        }
     }
 
     #[test]
@@ -884,21 +972,27 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
 
     #[test]
     fn one_probe_per_login() {
-        let l = |p: &str| Login {
-            user: "root".into(),
-            password: p.into(),
+        let c = |engine, port, db: &str, password: &str| Candidate {
+            engine,
+            host: "127.0.0.1".into(),
+            port,
+            database: Some(db.to_string()),
+            login: Login {
+                user: "root".into(),
+                password: password.into(),
+            },
         };
         let candidates = vec![
-            (DbEngine::Mariadb, 3306, Some("a".to_string()), l("x")),
-            (DbEngine::Mariadb, 3306, Some("b".to_string()), l("x")),
-            (DbEngine::Mariadb, 3306, Some("c".to_string()), l("y")),
-            (DbEngine::Postgres, 5432, Some("a".to_string()), l("x")),
+            c(DbEngine::Mariadb, 3306, "a", "x"),
+            c(DbEngine::Mariadb, 3306, "b", "x"),
+            c(DbEngine::Mariadb, 3306, "c", "y"),
+            c(DbEngine::Postgres, 5432, "a", "x"),
         ];
         let probes = first_per_login(&candidates);
         assert_eq!(
             probes
                 .iter()
-                .map(|(e, _, d, l)| (*e, d.as_deref(), l.password.as_str()))
+                .map(|p| (p.engine, p.database.as_deref(), p.login.password.as_str()))
                 .collect::<Vec<_>>(),
             [
                 (DbEngine::Mariadb, Some("a"), "x"),

@@ -7,7 +7,7 @@ use crate::{
     commands::host_command::host_command,
     connect_cancel::ConnectCancels,
     docker::{
-        discover::{self, FoundDatabase},
+        discover::{self, Discovery},
         engine::Engine,
         local, native, remote,
         stream::DockerLogStreamManager,
@@ -131,7 +131,7 @@ pub async fn docker_discover_databases(
     proxy: Option<ProxySpec>,
     knock: Option<KnockSpec>,
     engine: Option<Engine>,
-) -> Result<Vec<FoundDatabase>, AppError> {
+) -> Result<Discovery, AppError> {
     let attempt = cancels.begin(&discovery_id);
     let run = async {
         let (host, _hops) = match session_id {

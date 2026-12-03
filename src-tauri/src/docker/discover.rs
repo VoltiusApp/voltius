@@ -194,6 +194,14 @@ pub struct FoundDatabase {
     pub password_file: Option<String>,
 }
 
+/// What "Find databases" returns: the rows, and the container search's error when rows exist anyway.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Discovery {
+    pub found: Vec<FoundDatabase>,
+    pub container_error: Option<String>,
+}
+
 /// The TLS mode the engine's stock image serves; a database installed on the host gets the same.
 pub(crate) fn tls_for(engine: DbEngine) -> TlsMode {
     RULES

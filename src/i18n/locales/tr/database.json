@@ -244,10 +244,11 @@
         "published": "yayımlanan port, {{host}} üzerinden",
         "container": "{{network}} ağındaki kapsayıcı adresi, her bağlantıda {{host}} üzerinde bulunur",
         "hostNetwork": "sunucu ağı, {{host}} üzerinden",
-        "native": "sunucuya kurulu, {{host}} üzerinden"
+        "native": "{{host}} üzerinden"
       },
       "noAddress": "Sunucunun erişebildiği bir adres yok",
       "native": "Sunucuya kurulu",
+      "containersSkipped": "Kapsayıcılar aranmadı: {{reason}}",
       "rootless": "Rootless Podman: sunucu kapsayıcı adreslerine erişemez. İçe aktarmak için portu yayımlayın, örneğin:",
       "duplicate": "Zaten içe aktarıldı",
       "saved": "İçe aktarıldı",
