@@ -14,7 +14,7 @@ export function TabDragGhost() {
         maxWidth: "220px",
         background: "var(--t-bg-card)",
         border: "1px solid var(--t-border)",
-        color: "var(--t-text)",
+        color: "var(--t-text-primary)",
         boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
       }}
     >
