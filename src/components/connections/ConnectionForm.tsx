@@ -64,7 +64,8 @@ import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, norm
 import { connectionIconKey } from "@/utils/iconOptions";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { type Protocol, DEFAULT_PORT, NEW_DATABASE, databaseSettingsForSave, defaultPortOf, followDefaultPort, initialProtocol } from "./hostFormDefaults";
-import { DatabaseCaPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseSafetySection, DatabaseTlsSection, SqlitePathField } from "./DatabaseFields";
+import { DatabaseCaPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseRouteField, DatabaseSafetySection, DatabaseSocketField, DatabaseTlsSection, nextSocketHost, SOCKET_DEFAULT_PATH, socketCapable, SqlitePathField } from "./DatabaseFields";
+import { isUnixSocketPath } from "@/utils/tunnelFormat";
 import { DistroIconPicker } from "./DistroIconPicker";
 import { IconTileButton } from "@/components/shared/IconTileButton";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
@@ -139,6 +140,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const isWeb = protocol === "web";
   const isDb = protocol === "database";
   const isSqlite = isDb && db.engine === "sqlite";
+  // A database on a Unix socket keeps the socket path as its host, as port forwards do.
+  const canSocket = isDb && socketCapable(db.engine) && !db.container;
+  const dbSocket = canSocket && isUnixSocketPath(host);
   const fileOnly = protocol !== "ssh";
   const usesIdentity = !fileOnly || isDb;
   const webdavTarget = isWebdav ? parseWebdavUrl(webdavUrl) : null;
@@ -409,6 +413,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   };
 
   const changeEngine = (engine: DatabaseEngine) => {
+    if (dbSocket) setHost(nextSocketHost(host, db.engine, engine));
     patchDb({ engine });
     setPort((p) => followDefaultPort(p, defaultPortOf("database", engine)));
   };
@@ -665,6 +670,16 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               />
             </LockedField>
             {isDb && <DatabaseEngineField engine={db.engine} onChange={changeEngine} />}
+            {canSocket && (
+              <DatabaseRouteField
+                socket={dbSocket}
+                onChange={(socket) => {
+                  markDirty();
+                  setHost(socket ? (SOCKET_DEFAULT_PATH[db.engine] ?? "") : "");
+                  if (socket) setPort(defaultPortOf("database", db.engine));
+                }}
+              />
+            )}
             {isDb && !isSqlite && !initial && (
               <DrillInRow icon="lucide:database-search" label={t("database.discover.importFromHost")} count={0} onClick={() => setShowImportHost(true)} />
             )}
@@ -693,6 +708,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               </div>
             ) : isDb && db.container ? (
               <DatabaseContainerField container={db.container} />
+            ) : dbSocket ? (
+              <DatabaseSocketField path={host} onChange={(path) => { markDirty(); setHost(path); }} hasJumpHost={jumpHosts.length > 0} />
             ) : (
               <div className="flex gap-2.5">
                 <LockedField className="flex-1" label={<>{t("connections.form.hostIp")} <span className="text-(--t-accent)">*</span></>} locked={locks("host")}>
@@ -813,7 +830,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             </>)}
           </FormSection>
 
-          {isDb && !isSqlite && (
+          {isDb && !isSqlite && !dbSocket && (
             <DatabaseTlsSection
               settings={db}
               onChange={patchDb}

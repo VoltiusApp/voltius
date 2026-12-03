@@ -35,7 +35,13 @@
       "test": "Test et",
       "testTitle": "Bu ayarlarla bir bağlantı aç, sonra kapat",
       "testSucceeded": "{{name}} ile bağlantı kuruldu.",
-      "testFailed": "Bağlantı başarısız: {{error}}"
+      "testFailed": "Bağlantı başarısız: {{error}}",
+      "route": "Bağlantı yolu",
+      "routeTcp": "TCP",
+      "routeSocket": "Unix soketi",
+      "socketPath": "Soket yolu",
+      "socketHint": "Son atlama sunucusunda açılır. unix_socket kullanan MariaDB ve MySQL hesapları SSH kullanıcısı olarak, parolasız girer.",
+      "socketNeedsJumpHost": "Veritabanının çalıştığı sunucuyu atlama sunucusu olarak ekleyin, soket orada açılır."
     },
     "card": {
       "openTitle": "Veritabanını aç"

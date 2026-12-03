@@ -85,6 +85,56 @@ export function DatabaseNameField({ value, onChange }: { value: string; onChange
   );
 }
 
+/** Where each engine's server listens locally on a stock Debian or Ubuntu install. */
+export const SOCKET_DEFAULT_PATH: Partial<Record<DatabaseEngine, string>> = {
+  mysql: "/run/mysqld/mysqld.sock",
+  mariadb: "/run/mysqld/mysqld.sock",
+  postgres: "/var/run/postgresql/.s.PGSQL.5432",
+};
+
+export function socketCapable(engine: DatabaseEngine): boolean {
+  return engine in SOCKET_DEFAULT_PATH;
+}
+
+/** The socket path after an engine change: a default path follows the engine, a path the user typed stays. */
+export function nextSocketHost(host: string, from: DatabaseEngine, to: DatabaseEngine): string {
+  const next = SOCKET_DEFAULT_PATH[to];
+  if (!next) return "";
+  return host === SOCKET_DEFAULT_PATH[from] ? next : host;
+}
+
+export function DatabaseRouteField({ socket, onChange }: { socket: boolean; onChange: (socket: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <LockedField label={t("database.form.route")} locked={false}>
+      <div className="flex flex-wrap gap-1.5">
+        <ChoiceChip label={t("database.form.routeTcp")} selected={!socket} onClick={() => onChange(false)} />
+        <ChoiceChip label={t("database.form.routeSocket")} selected={socket} onClick={() => onChange(true)} />
+      </div>
+    </LockedField>
+  );
+}
+
+export function DatabaseSocketField({ path, onChange, hasJumpHost }: { path: string; onChange: (path: string) => void; hasJumpHost: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <LockedField label={<>{t("database.form.socketPath")} <span className="text-(--t-accent)">*</span></>} locked={false}>
+        <input
+          className={formInputClass}
+          style={formInputStyle}
+          value={path}
+          onChange={(e) => onChange(e.target.value)}
+          data-database-socket
+          {...formIdentifierProps}
+        />
+      </LockedField>
+      <FormHint>{t("database.form.socketHint")}</FormHint>
+      {!hasJumpHost && <p className="mt-1 text-xs text-(--t-status-warning)" data-database-socket-no-jump>{t("database.form.socketNeedsJumpHost")}</p>}
+    </div>
+  );
+}
+
 const RUNTIME_LABEL: Record<DatabaseContainer["runtime"], string> = { docker: "Docker", podman: "Podman" };
 
 export function DatabaseContainerField({ container }: { container: DatabaseContainer }) {

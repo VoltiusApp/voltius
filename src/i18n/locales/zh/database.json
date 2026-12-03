@@ -35,7 +35,13 @@
       "test": "测试",
       "testTitle": "使用这些设置打开连接，然后关闭",
       "testSucceeded": "已连接到 {{name}}。",
-      "testFailed": "连接失败：{{error}}"
+      "testFailed": "连接失败：{{error}}",
+      "route": "连接方式",
+      "routeTcp": "TCP",
+      "routeSocket": "Unix 套接字",
+      "socketPath": "套接字路径",
+      "socketHint": "在最后一个跳板主机上打开。使用 unix_socket 的 MariaDB 和 MySQL 账户以 SSH 用户身份登录，无需密码。",
+      "socketNeedsJumpHost": "请把数据库所在的主机添加为跳板主机，套接字在那里打开。"
     },
     "card": {
       "openTitle": "打开数据库"

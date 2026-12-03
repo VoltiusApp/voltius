@@ -35,7 +35,13 @@
       "test": "Otestovat",
       "testTitle": "Otevřít spojení s tímto nastavením a pak ho zavřít",
       "testSucceeded": "Připojeno k {{name}}.",
-      "testFailed": "Připojení selhalo: {{error}}"
+      "testFailed": "Připojení selhalo: {{error}}",
+      "route": "Připojit přes",
+      "routeTcp": "TCP",
+      "routeSocket": "Unixový socket",
+      "socketPath": "Cesta k socketu",
+      "socketHint": "Otevírá se na posledním skokovém hostiteli. Účty MariaDB a MySQL s unix_socket se přihlásí jako uživatel SSH, bez hesla.",
+      "socketNeedsJumpHost": "Přidejte hostitele, na kterém databáze běží, jako skokového hostitele, socket se otevře tam."
     },
     "card": {
       "openTitle": "Otevřít databázi"

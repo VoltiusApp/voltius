@@ -35,7 +35,13 @@
       "test": "Testar",
       "testTitle": "Abrir uma conexão com estas configurações e depois fechá-la",
       "testSucceeded": "Conectado a {{name}}.",
-      "testFailed": "Falha na conexão: {{error}}"
+      "testFailed": "Falha na conexão: {{error}}",
+      "route": "Conectar via",
+      "routeTcp": "TCP",
+      "routeSocket": "Socket Unix",
+      "socketPath": "Caminho do socket",
+      "socketHint": "Aberto no último host de salto. Contas MariaDB e MySQL que usam unix_socket entram como o usuário SSH, sem senha.",
+      "socketNeedsJumpHost": "Adicione o host onde o banco de dados roda como host de salto, o socket é aberto lá."
     },
     "card": {
       "openTitle": "Abrir banco de dados"
