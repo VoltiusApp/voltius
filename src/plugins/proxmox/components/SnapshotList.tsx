@@ -101,7 +101,7 @@ export function SnapshotList({
             onClick={create}
             disabled={creating || !snapshotInput.trim()}
             title={t("createSnapshot")}
-            className="px-2 py-0.5 rounded-sm border border-(--t-border) text-[10px] text-(--t-text-muted) hover:bg-(--t-bg-hover) hover:text-(--t-text-primary) disabled:opacity-40"
+            className="px-2 py-0.5 rounded-sm border border-(--t-border) text-[10px] text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             {creating ? <Icon icon="lucide:loader-circle" width={11} className="animate-spin" /> : "+"}
           </button>
