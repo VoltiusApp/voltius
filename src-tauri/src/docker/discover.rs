@@ -181,6 +181,14 @@ pub struct FoundDatabase {
     pub password_file: Option<String>,
 }
 
+/// The TLS mode the engine's stock image serves; a database installed on the host gets the same.
+pub(crate) fn tls_for(engine: DbEngine) -> TlsMode {
+    RULES
+        .iter()
+        .find(|r| r.engine == engine)
+        .map_or(TlsMode::NoVerify, |r| r.tls)
+}
+
 /// `docker.io/library/postgres:16@sha256:…` → `postgres`; any registry host is dropped.
 fn repository(image: &str) -> String {
     let image = image
