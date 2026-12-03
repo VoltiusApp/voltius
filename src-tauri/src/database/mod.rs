@@ -7,7 +7,7 @@ use crate::proxy::{self, ProxySpec};
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts};
 use crate::ssh::client::{
     client_config, connect_jumps, emit_step, hop_detail, knock_and_dial, HopRoute, JumpHostConnect,
-    SshClient, SshStep,
+    Progress, SshClient, SshStep,
 };
 use russh::client::Handle;
 use serde::{Deserialize, Serialize};
@@ -34,12 +34,6 @@ const TUNNEL_KEEPALIVE_SECS: u64 = 15;
 const TUNNEL_KEEPALIVE_MAX: usize = 3;
 
 type Tunnel = Vec<Arc<Handle<SshClient>>>;
-
-/// Where a connect reports its steps and asks the jump hosts' sign-in questions.
-struct Progress<'a> {
-    ask: Option<&'a AuthAsk>,
-    step: &'a (dyn Fn(SshStep, String) + Sync),
-}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -184,9 +178,7 @@ async fn dial(
         return Ok((Transport::Tcp, Vec::new()));
     }
     let step = progress.step;
-    if let Some(spec) = &route.knock {
-        step(SshStep::Knocking, spec.steps.len().to_string());
-    }
+    progress.knocking(&route);
     if jumps.is_empty() {
         if options.container.is_some() {
             return Err("A container target needs the host it runs on as jump host".into());
@@ -474,56 +466,9 @@ pub async fn db_split(engine: Engine, sql: String) -> Vec<[usize; 2]> {
 mod tests {
     use super::*;
     use crate::error::ErrorCode;
-    use crate::port_forward::test_ssh::{relay, serve_one, served_key};
+    use crate::port_forward::test_ssh::{serve_code_gate, served_key, CODE};
     use crate::ssh::auth_prompt::answering;
-    use russh::server::{Auth, ChannelOpenHandle, Msg, Response};
-    use std::borrow::Cow;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-
-    const CODE: &str = "123456";
-
-    /// A jump host that signs in only with a verification code, then relays.
-    struct CodeGate;
-
-    impl russh::server::Handler for CodeGate {
-        type Error = russh::Error;
-
-        async fn auth_keyboard_interactive<'a>(
-            &'a mut self,
-            _: &str,
-            _: &str,
-            response: Option<Response<'a>>,
-        ) -> Result<Auth, Self::Error> {
-            let Some(mut answers) = response else {
-                return Ok(Auth::Partial {
-                    name: Cow::Borrowed(""),
-                    instructions: Cow::Borrowed(""),
-                    prompts: Cow::Owned(vec![(Cow::Borrowed("Verification code:"), false)]),
-                });
-            };
-            Ok(if answers.next().as_deref() == Some(CODE.as_bytes()) {
-                Auth::Accept
-            } else {
-                Auth::Reject {
-                    proceed_with_methods: None,
-                    partial_success: false,
-                }
-            })
-        }
-
-        async fn channel_open_direct_tcpip(
-            &mut self,
-            channel: russh::Channel<Msg>,
-            host: &str,
-            port: u32,
-            _: &str,
-            _: u32,
-            reply: ChannelOpenHandle,
-            _: &mut russh::server::Session,
-        ) -> Result<(), Self::Error> {
-            relay(channel, host, port, reply).await
-        }
-    }
 
     async fn echo_server() -> u16 {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -539,13 +484,7 @@ mod tests {
     #[tokio::test]
     async fn a_jump_host_code_is_asked_and_its_hops_reported() {
         let db_port = echo_server().await;
-        let config = russh::server::Config {
-            methods: (&[russh::MethodKind::KeyboardInteractive][..]).into(),
-            auth_rejection_time: Duration::ZERO,
-            auth_rejection_time_initial: Some(Duration::ZERO),
-            ..Default::default()
-        };
-        let jump_port = serve_one(config, CodeGate).await;
+        let jump_port = serve_code_gate().await;
         let jump = JumpHostConnect {
             host: "127.0.0.1".into(),
             port: jump_port,

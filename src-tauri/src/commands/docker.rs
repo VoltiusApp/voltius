@@ -22,7 +22,8 @@ use crate::{
     proxy::ProxySpec,
     sftp::SftpManager,
     ssh::{
-        client::{HopRoute, JumpHostConnect},
+        auth_prompt::{AuthAsk, Hop, PendingPrompts},
+        client::{emit_step, HopRoute, JumpHostConnect, Progress},
         exec::{docker_exec, shell_quote},
         session::SessionManager,
     },
@@ -114,13 +115,16 @@ log_stream_command!(
 );
 
 /// Runs on `session_id`'s connection when given, else signs in through `jump_hosts`
-/// (ending at the host itself) without a terminal and hangs up when done.
+/// (ending at the host itself) without a terminal, reporting `ssh-step-{discovery_id}`
+/// and asking `ssh-auth-prompt-{discovery_id}`, and hangs up when done.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn docker_discover_databases(
+    app: AppHandle,
     session_manager: State<'_, SessionManager>,
     cancels: State<'_, ConnectCancels>,
     known_hosts: State<'_, Arc<KnownHostsStore>>,
+    pending_prompts: State<'_, Arc<PendingPrompts>>,
     discovery_id: String,
     session_id: Option<String>,
     jump_hosts: Option<Vec<JumpHostConnect>>,
@@ -133,9 +137,22 @@ pub async fn docker_discover_databases(
         let (host, _hops) = match session_id {
             Some(id) => (session_manager.get_machine(&id).await?, Vec::new()),
             None => {
-                let route = HopRoute { proxy, knock };
                 let jumps = jump_hosts.unwrap_or_default();
-                discover::reach(&jumps, &route, &known_hosts).await?
+                let (target, via) = jumps.split_last().ok_or("No host to search")?;
+                let ask = AuthAsk::via_app(
+                    app.clone(),
+                    "ssh-auth-prompt",
+                    discovery_id.clone(),
+                    Hop::target(&target.host, target.port),
+                    Arc::clone(&*pending_prompts),
+                );
+                let step = |kind, detail: String| emit_step(&app, &discovery_id, kind, detail);
+                let progress = Progress {
+                    ask: Some(&ask),
+                    step: &step,
+                };
+                let route = HopRoute { proxy, knock };
+                discover::reach(target, via, &route, &known_hosts, &progress).await?
             }
         };
         Ok::<_, AppError>(discover::discover(host.using(engine)).await?)

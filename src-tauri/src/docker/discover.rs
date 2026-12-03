@@ -10,7 +10,10 @@ use super::engine::{detect, engine_captured, Engine as Runtime};
 use super::recreate::{parse_inspect_all, InspectContainer, PortBinding};
 use crate::error::AppError;
 use crate::known_hosts::KnownHostsStore;
-use crate::ssh::client::{client_config, connect_jumps, HopRoute, JumpHostConnect, SshClient};
+use crate::ssh::client::{
+    client_config, connect_jumps, hop_detail, HopRoute, JumpHostConnect, Progress, SshClient,
+    SshStep,
+};
 use crate::ssh::exec::shell_quote;
 use crate::ssh::session::Machine;
 
@@ -394,20 +397,52 @@ async fn run_ok(host: &Machine, cmd: &str, limit: Duration) -> Result<String, St
     }
 }
 
-/// Signs in to the host at the end of `jumps` without a terminal; the hops must outlive the machine.
+/// Signs in to `target` through `via` without a terminal; the hops must outlive the machine.
 pub async fn reach(
-    jumps: &[JumpHostConnect],
+    target: &JumpHostConnect,
+    via: &[JumpHostConnect],
     route: &HopRoute,
     known_hosts: &Arc<KnownHostsStore>,
+    progress: &Progress<'_>,
 ) -> Result<(Machine, Vec<Arc<Handle<SshClient>>>), AppError> {
     let config = Arc::new(client_config(
         0,
         russh::client::Config::default().keepalive_max,
         false,
     ));
-    let (last, hops) =
-        connect_jumps(jumps, &config, route, known_hosts, 1, None, None, |_| {}).await?;
-    Ok((Machine::over(Arc::new(last), None), hops))
+    let step = progress.step;
+    let signing_in = format!("{}@{}", target.username, target.host);
+    progress.knocking(route);
+    let (handle, hops) = if via.is_empty() {
+        let (mut handle, dialed, link) =
+            target.connect_first(&config, route, known_hosts, 1).await?;
+        let detail = hop_detail(&target.host, target.port, "", dialed.as_deref());
+        step(SshStep::TcpConnected, detail);
+        step(SshStep::Authenticating, signing_in);
+        target
+            .authenticate(&mut handle, link, None, progress.ask)
+            .await?;
+        (handle, Vec::new())
+    } else {
+        let (last, mut hops) = connect_jumps(
+            via,
+            &config,
+            route,
+            known_hosts,
+            1,
+            None,
+            progress.ask,
+            |detail| step(SshStep::TcpConnected, detail),
+        )
+        .await?;
+        step(SshStep::Authenticating, signing_in);
+        let handle = target
+            .reach_through(&last, &config, known_hosts, None, progress.ask)
+            .await?;
+        hops.push(Arc::new(last));
+        (handle, hops)
+    };
+    Ok((Machine::over(Arc::new(handle), None), hops))
 }
 
 /// Every running container is inspected: `ps` shows an image id once its tag was pulled again.
@@ -926,6 +961,58 @@ mod tests {
         assert_eq!(
             engine_error(Some(1), "Error: boom\n"),
             "docker_failed: Error: boom"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_jump_host_and_the_host_each_ask_their_code() {
+        use crate::port_forward::test_ssh::{serve_code_gate, served_key, CODE};
+        use crate::ssh::auth_prompt::answering;
+
+        let (jump_port, host_port) = (serve_code_gate().await, serve_code_gate().await);
+        let at = |port| JumpHostConnect {
+            host: LOOPBACK.into(),
+            port,
+            username: "u".into(),
+            password: Some("p".into()),
+            private_key: None,
+            passphrase: None,
+        };
+        let known_hosts = Arc::new(KnownHostsStore::pinned(&[
+            (LOOPBACK, jump_port, &served_key()),
+            (LOOPBACK, host_port, &served_key()),
+        ]));
+        let (ask, asked) = answering(|_| Some(vec![CODE.into()]));
+        let steps = std::sync::Mutex::new(Vec::new());
+        let step = |kind: SshStep, detail: String| {
+            steps.lock().unwrap().push(format!("{kind:?} {detail}"))
+        };
+        let progress = Progress {
+            ask: Some(&ask),
+            step: &step,
+        };
+
+        let (_, hops) = reach(
+            &at(host_port),
+            &[at(jump_port)],
+            &HopRoute::default(),
+            &known_hosts,
+            &progress,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(hops.len(), 1);
+        let asked = asked.lock().unwrap();
+        let askers: Vec<_> = asked.iter().map(|e| e.hop.jump_index).collect();
+        assert_eq!(askers, [Some(0), None]);
+        assert_eq!(asked[0].hop.port, jump_port);
+        assert_eq!(
+            steps.into_inner().unwrap(),
+            [
+                format!("TcpConnected {LOOPBACK}:{jump_port} (jump 1)"),
+                format!("Authenticating u@{LOOPBACK}"),
+            ]
         );
     }
 }

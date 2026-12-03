@@ -1,10 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import type { Connection, DatabaseSettings } from "@/types";
 import { Modal, ModalCard } from "@/components/shared/Modal";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
-import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
+import { avatarIconName, ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
+import ConnectionOverlay, { getDatabaseSteps } from "@/components/terminal/connection-overlay";
+import { connectionIconKey } from "@/utils/iconOptions";
+import { knocksOnConnect } from "@/services/portKnock";
+import { liveSession } from "@/services/tmuxOnConnect";
 import { CheckboxBox } from "@/components/shared/Checkbox";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { EnvironmentPill } from "@/components/shared/HostPill";
@@ -64,11 +68,17 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
   const [importing, setImporting] = useState(false);
   const host = connectionDisplayName(source);
 
+  const [run, setRun] = useState<{ id: string; sessionId?: string } | null>(null);
+  const knocks = knocksOnConnect(source);
+  const steps = useMemo(() => getDatabaseSteps(knocks), [knocks, t]);
+
   useEffect(() => {
     let live = true;
     const discoveryId = crypto.randomUUID();
+    const sessionId = liveSession(source.id);
+    setRun({ id: discoveryId, sessionId });
     setPhase({ kind: "loading" });
-    discoverDatabases(source, discoveryId).then(
+    discoverDatabases(source, discoveryId, sessionId).then(
       (found) => {
         if (!live) return;
         setRows(discoveryRows(found, source.id, allConnections()));
@@ -106,7 +116,20 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
     onImported?.();
   };
 
-  const body = phase.kind === "loading" ? (
+  const body = phase.kind === "loading" && run && !run.sessionId ? (
+    <ConnectionOverlay
+      sessionId={run.id}
+      status="connecting"
+      name={host}
+      subtitle={t("database.discover.searching", { host })}
+      icon={avatarIconName(connectionIconKey(source), false)}
+      vaultId={source.vault_id}
+      connectionId={source.id}
+      steps={steps}
+      stepEventName={`ssh-step-${run.id}`}
+      className="flex justify-center py-6"
+    />
+  ) : phase.kind === "loading" ? (
     <div className="flex items-center justify-center gap-2 py-12 text-sm text-(--t-text-dim)" data-discovery-state="loading">
       <Icon icon="lucide:loader-circle" width={16} className="animate-spin" />
       {t("database.discover.searching", { host })}
