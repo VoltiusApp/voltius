@@ -1,10 +1,13 @@
+use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use crate::{
     commands::host_command::host_command,
+    connect_cancel::ConnectCancels,
     docker::{
+        discover::{self, FoundDatabase},
         engine::Engine,
         local, remote,
         stream::DockerLogStreamManager,
@@ -13,8 +16,14 @@ use crate::{
             DockerStackService, DockerVolume, ImageUpdateStatus, RecreateResult, StackAction,
         },
     },
+    error::AppError,
+    knock::KnockSpec,
+    known_hosts::KnownHostsStore,
+    proxy::ProxySpec,
     sftp::SftpManager,
     ssh::{
+        auth_prompt::{AuthAsk, Hop, PendingPrompts},
+        client::{emit_step, HopRoute, JumpHostConnect, Progress},
         exec::{docker_exec, shell_quote},
         session::SessionManager,
     },
@@ -104,6 +113,57 @@ log_stream_command!(
     remote::stream_stack_logs,
     local::stream_stack_logs
 );
+
+/// Runs on `session_id`'s connection when given, else signs in through `jump_hosts`
+/// (ending at the host itself) without a terminal, reporting `ssh-step-{discovery_id}`
+/// and asking `ssh-auth-prompt-{discovery_id}`, and hangs up when done.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn docker_discover_databases(
+    app: AppHandle,
+    session_manager: State<'_, SessionManager>,
+    cancels: State<'_, ConnectCancels>,
+    known_hosts: State<'_, Arc<KnownHostsStore>>,
+    pending_prompts: State<'_, Arc<PendingPrompts>>,
+    discovery_id: String,
+    session_id: Option<String>,
+    jump_hosts: Option<Vec<JumpHostConnect>>,
+    proxy: Option<ProxySpec>,
+    knock: Option<KnockSpec>,
+    engine: Option<Engine>,
+) -> Result<Vec<FoundDatabase>, AppError> {
+    let attempt = cancels.begin(&discovery_id);
+    let run = async {
+        let (host, _hops) = match session_id {
+            Some(id) => (session_manager.get_machine(&id).await?, Vec::new()),
+            None => {
+                let jumps = jump_hosts.unwrap_or_default();
+                let (target, via) = jumps.split_last().ok_or("No host to search")?;
+                let ask = AuthAsk::via_app(
+                    app.clone(),
+                    "ssh-auth-prompt",
+                    discovery_id.clone(),
+                    Hop::target(&target.host, target.port),
+                    Arc::clone(&*pending_prompts),
+                );
+                let step = |kind, detail: String| emit_step(&app, &discovery_id, kind, detail);
+                let progress = Progress {
+                    ask: Some(&ask),
+                    step: &step,
+                };
+                let route = HopRoute { proxy, knock };
+                discover::reach(target, via, &route, &known_hosts, &progress).await?
+            }
+        };
+        Ok::<_, AppError>(discover::discover(host.using(engine)).await?)
+    };
+    attempt.run(Box::pin(run)).await
+}
+
+#[tauri::command]
+pub fn docker_discover_cancel(cancels: State<'_, ConnectCancels>, discovery_id: String) {
+    cancels.cancel(&discovery_id);
+}
 
 #[tauri::command]
 pub async fn docker_stop_log_stream(

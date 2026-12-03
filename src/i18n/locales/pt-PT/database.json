@@ -245,6 +245,47 @@
         "allHosts": "Todos os anfitriões de base de dados",
         "nameRequired": "Dê primeiro um nome à consulta."
       }
+    },
+    "discover": {
+      "menu": "Encontrar bases de dados…",
+      "importFromHost": "Importar de um anfitrião…",
+      "title": "Bases de dados em {{host}}",
+      "searching": "A procurar contentores de bases de dados em {{host}}…",
+      "emptyTitle": "Nenhum contentor de base de dados em execução",
+      "emptyBody": "Procura contentores PostgreSQL, MySQL, MariaDB e SQL Server com Docker ou Podman.",
+      "retry": "Tentar novamente",
+      "via": {
+        "published": "porta publicada, através de {{host}}",
+        "container": "endereço do contentor em {{network}}, obtido em {{host}} a cada ligação",
+        "hostNetwork": "rede do anfitrião, através de {{host}}"
+      },
+      "noAddress": "Nenhum endereço alcançável a partir do anfitrião",
+      "rootless": "Podman sem root: o anfitrião não alcança os endereços dos contentores. Publique a porta para a importar, por exemplo:",
+      "duplicate": "Já importada",
+      "saved": "Importada",
+      "rowFailed": "Não importada: {{error}}",
+      "duplicatesSkipped": "Já importadas, ignoradas: {{n}}.",
+      "passwordFound": "Palavra-passe encontrada",
+      "passwordFile": "Palavra-passe em {{path}}, não lida",
+      "noPassword": "Nenhuma palavra-passe encontrada",
+      "name": "Nome",
+      "footnote": "Nada é guardado até importar. Cada base de dados liga-se através de {{host}} e é guardada no respetivo cofre.",
+      "import": "Importar {{n}}",
+      "imported": "Anfitriões de base de dados importados: {{n}}",
+      "importFailed": "Não importadas: {{n}}. Cada linha indica o motivo; Importar tenta-as de novo.",
+      "savedCount": "Importadas: {{n}}.",
+      "failedOne": "Não importada: {{error}}. Importar tenta de novo.",
+      "noPermission": "Não pode adicionar anfitriões a este cofre.",
+      "resolveStep": "Endereço do contentor",
+      "containerTarget": "Contentor",
+      "containerTargetHint": "Contentor {{runtime}} no último anfitrião de salto. O endereço é obtido aí a cada ligação, por isso um reinício ou nova implementação não o estraga.",
+      "error": {
+        "docker_permission_denied": "Esta conta não pode usar o motor de contentores no anfitrião (permissão negada). Adicione-a ao grupo docker ou inicie sessão com um utilizador que execute docker sem sudo.",
+        "docker_not_found": "Nem o docker nem o podman estão instalados no anfitrião.",
+        "docker_daemon_down": "O motor de contentores não está em execução no anfitrião.",
+        "docker_timeout": "O motor de contentores não respondeu a tempo.",
+        "docker_failed": "O motor de contentores falhou: {{detail}}"
+      }
     }
   }
 }

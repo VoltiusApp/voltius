@@ -105,10 +105,11 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
   const database = session.type === "database";
   const knocks = !!connection && knocksOnConnect(connection);
   const sqlite = connection?.database?.engine === "sqlite";
+  const container = !!connection?.database?.container;
   // A new array resets the step listener. Rebuild only when its labels or steps change.
   const steps = useMemo(
-    () => serial ? getSerialSteps() : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks),
-    [serial, database, sqlite, knocks, t],
+    () => serial ? getSerialSteps() : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks, container),
+    [serial, database, sqlite, knocks, container, t],
   );
   const { plan } = useCredentialPlan(connection ?? NO_CONNECTION);
   const connectSerialEphemeralFinalize = useSessionStore((s) => s.connectSerialEphemeralFinalize);

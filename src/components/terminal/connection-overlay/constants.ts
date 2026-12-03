@@ -35,8 +35,9 @@ export function getSftpSteps(): StepConfig[] {
 }
 
 /** The database's own sign-in is "authenticating"; jump hosts report under "tcp_connected". */
-export function getDatabaseSteps(knocks = false): StepConfig[] {
-  return [wakeStep(), ...knockSteps(knocks), tcpStep(), authStep()];
+export function getDatabaseSteps(knocks = false, container = false): StepConfig[] {
+  const resolve: StepConfig[] = container ? [{ id: "resolving_container", label: i18n.t("database.discover.resolveStep") }] : [];
+  return [wakeStep(), ...knockSteps(knocks), tcpStep(), ...resolve, authStep()];
 }
 
 export function getDeviceSteps(name: string): StepConfig[] {

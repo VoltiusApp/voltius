@@ -63,6 +63,8 @@ pub struct DatabaseSettings {
     pub environment: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sqlite_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container: Option<crate::docker::discover::ContainerRef>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -1342,8 +1344,27 @@ mod tests {
         assert_eq!(out["connection_type"], "database");
         assert_eq!(out["database"]["tls_mode"], "verify");
         assert!(out["database"].get("sqlite_path").is_none());
+        assert!(out["database"].get("container").is_none());
         let again: Connection = serde_json::from_value(out).unwrap();
         assert_eq!(again.database, loaded.database);
+    }
+
+    #[test]
+    fn a_container_target_round_trips() {
+        let mut row = serde_json::to_value(sample_connection()).unwrap();
+        row["connection_type"] = "database".into();
+        row["database"] = serde_json::json!({
+            "engine": "postgres",
+            "container": { "name": "orders-db", "runtime": "docker", "port": 5432 }
+        });
+        let loaded: Connection = serde_json::from_value(row).unwrap();
+        let container = loaded.database.clone().unwrap().container.unwrap();
+        assert_eq!(
+            (container.name.as_str(), container.port),
+            ("orders-db", 5432)
+        );
+        let out = serde_json::to_value(&loaded).unwrap();
+        assert_eq!(out["database"]["container"]["runtime"], "docker");
     }
 
     fn sample_identity() -> Identity {

@@ -119,8 +119,24 @@ pub struct CliContainer {
     ports: CliPorts,
 }
 
-impl CliContainer {
-    pub fn into_domain(self) -> DockerContainer {
+pub trait CliRow: serde::de::DeserializeOwned {
+    type Domain;
+    fn into_domain(self) -> Self::Domain;
+}
+
+/// One `--format '{{json .}}'` row per line; a row that does not parse is skipped.
+pub fn parse_lines<T: CliRow>(output: &str) -> Vec<T::Domain> {
+    output
+        .lines()
+        .filter_map(|line| serde_json::from_str::<T>(line.trim()).ok())
+        .map(T::into_domain)
+        .collect()
+}
+
+impl CliRow for CliContainer {
+    type Domain = DockerContainer;
+
+    fn into_domain(self) -> DockerContainer {
         let status = if self.status.is_empty() {
             self.state.clone()
         } else {
@@ -179,8 +195,10 @@ pub struct CliImage {
     size: CliSize,
 }
 
-impl CliImage {
-    pub fn into_domain(self) -> DockerImage {
+impl CliRow for CliImage {
+    type Domain = DockerImage;
+
+    fn into_domain(self) -> DockerImage {
         let repo_tag = if self.tag.is_empty() || self.tag == "<none>" {
             self.repository.clone()
         } else {
@@ -206,8 +224,10 @@ pub struct CliVolume {
     driver: String,
 }
 
-impl CliVolume {
-    pub fn into_domain(self) -> DockerVolume {
+impl CliRow for CliVolume {
+    type Domain = DockerVolume;
+
+    fn into_domain(self) -> DockerVolume {
         DockerVolume {
             name: self.name,
             driver: self.driver,
@@ -240,8 +260,10 @@ pub struct CliNetwork {
     driver: String,
 }
 
-impl CliNetwork {
-    pub fn into_domain(self) -> DockerNetwork {
+impl CliRow for CliNetwork {
+    type Domain = DockerNetwork;
+
+    fn into_domain(self) -> DockerNetwork {
         DockerNetwork {
             id: self.id,
             name: self.name,
@@ -309,6 +331,15 @@ pub fn parse_size(s: &str) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_line_is_one_row_and_a_bad_line_is_skipped() {
+        let out = "{\"Name\":\"data\",\"Driver\":\"local\"}\n\nWARNING: not json\n  {\"Name\":\"logs\",\"Driver\":\"nfs\"}  \n";
+        let volumes = parse_lines::<CliVolume>(out);
+        let names: Vec<_> = volumes.iter().map(|v| v.name.as_str()).collect();
+        assert_eq!(names, ["data", "logs"]);
+        assert!(parse_lines::<CliContainer>("").is_empty());
+    }
 
     #[test]
     fn podman_rows_read_like_docker_rows() {

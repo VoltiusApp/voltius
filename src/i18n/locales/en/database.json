@@ -231,6 +231,47 @@
         "allHosts": "All database hosts",
         "nameRequired": "Name the query first."
       }
+    },
+    "discover": {
+      "menu": "Find databases…",
+      "importFromHost": "Import from a host…",
+      "title": "Databases on {{host}}",
+      "searching": "Looking for database containers on {{host}}…",
+      "emptyTitle": "No database containers running",
+      "emptyBody": "Looks for PostgreSQL, MySQL, MariaDB and SQL Server containers with Docker or Podman.",
+      "retry": "Try again",
+      "via": {
+        "published": "published port, through {{host}}",
+        "container": "container address on {{network}}, looked up on {{host}} at each connect",
+        "hostNetwork": "host network, through {{host}}"
+      },
+      "noAddress": "No address the host can reach",
+      "rootless": "Rootless Podman: the host can't reach container addresses. Publish the port to import it, for example:",
+      "duplicate": "Already imported",
+      "saved": "Imported",
+      "rowFailed": "Not imported: {{error}}",
+      "duplicatesSkipped": "Already imported, skipped: {{n}}.",
+      "passwordFound": "Password found",
+      "passwordFile": "Password in {{path}}, not read",
+      "noPassword": "No password found",
+      "name": "Name",
+      "footnote": "Nothing is saved until you import. Each database connects through {{host}} and is saved in its vault.",
+      "import": "Import {{n}}",
+      "imported": "Database hosts imported: {{n}}",
+      "importFailed": "Not imported: {{n}}. Each row says why; Import tries them again.",
+      "savedCount": "Imported: {{n}}.",
+      "failedOne": "Not imported: {{error}}. Import tries it again.",
+      "noPermission": "You can't add hosts to this vault.",
+      "resolveStep": "Container address",
+      "containerTarget": "Container",
+      "containerTargetHint": "{{runtime}} container on the last jump host. Its address is looked up there at each connect, so a restart or redeploy doesn't break it.",
+      "error": {
+        "docker_permission_denied": "This account can't use the container engine on the host (permission denied). Add it to the docker group, or sign in as a user that can run docker without sudo.",
+        "docker_not_found": "Neither docker nor podman is installed on the host.",
+        "docker_daemon_down": "The container engine isn't running on the host.",
+        "docker_timeout": "The container engine didn't answer in time.",
+        "docker_failed": "The container engine failed: {{detail}}"
+      }
     }
   }
 }

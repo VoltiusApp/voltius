@@ -36,12 +36,27 @@ pub enum SshStep {
     Handshake,
     Authenticating,
     OpeningShell,
+    ResolvingContainer,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SshStepEvent {
     pub step: SshStep,
     pub detail: String,
+}
+
+/// Where a connect reports its steps and asks the hosts' sign-in questions.
+pub struct Progress<'a> {
+    pub ask: Option<&'a AuthAsk>,
+    pub step: &'a (dyn Fn(SshStep, String) + Sync),
+}
+
+impl Progress<'_> {
+    pub fn knocking(&self, route: &HopRoute) {
+        if let Some(spec) = &route.knock {
+            (self.step)(SshStep::Knocking, spec.steps.len().to_string());
+        }
+    }
 }
 
 pub struct SshClient {

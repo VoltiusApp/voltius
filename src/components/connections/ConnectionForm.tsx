@@ -19,6 +19,8 @@ import NetbirdPanel from "./NetbirdPanel";
 import { completeNetbird } from "@/services/netbirdSettings";
 import { submittedSetting } from "./submittedSetting";
 import { SlideOver } from "@/components/shared/slideOver";
+import { HostPickerPanel } from "@/components/shared/HostPickerPanel";
+import { openDatabaseDiscovery } from "@/stores/databaseDiscoveryStore";
 import { useUIStore } from "@/stores/uiStore";
 import { getSecret } from "@/services/vault";
 import { sshDetectDistroDirect } from "@/services/ssh";
@@ -62,7 +64,7 @@ import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, norm
 import { connectionIconKey } from "@/utils/iconOptions";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { type Protocol, DEFAULT_PORT, NEW_DATABASE, databaseSettingsForSave, defaultPortOf, followDefaultPort, initialProtocol } from "./hostFormDefaults";
-import { DatabaseCaPanel, DatabaseEngineField, DatabaseNameField, DatabaseSafetySection, DatabaseTlsSection, SqlitePathField } from "./DatabaseFields";
+import { DatabaseCaPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseSafetySection, DatabaseTlsSection, SqlitePathField } from "./DatabaseFields";
 import { DistroIconPicker } from "./DistroIconPicker";
 import { IconTileButton } from "@/components/shared/IconTileButton";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
@@ -150,6 +152,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [keyId, setKeyId] = useState<string | null>(initial?.key_id ?? null);
   const [jumpHosts, setJumpHosts] = useState<JumpHost[]>(initial?.jump_hosts ?? []);
   const [showChaining, setShowChaining] = useState(false);
+  const [showImportHost, setShowImportHost] = useState(false);
   const [envVars, setEnvVars] = useState<EnvVar[]>(initial?.env_vars ?? []);
   const [showEnvVars, setShowEnvVars] = useState(false);
   const [portKnock, setPortKnock] = useState<PortKnockSettings>(initial?.port_knock ?? { enabled: false });
@@ -662,6 +665,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               />
             </LockedField>
             {isDb && <DatabaseEngineField engine={db.engine} onChange={changeEngine} />}
+            {isDb && !isSqlite && !initial && (
+              <DrillInRow icon="lucide:database-search" label={t("database.discover.importFromHost")} count={0} onClick={() => setShowImportHost(true)} />
+            )}
             {isSqlite ? (
               <SqlitePathField path={db.sqlite_path ?? ""} onChange={(path) => patchDb({ sqlite_path: path })} field={sqliteField} />
             ) : isWebdav ? (
@@ -685,6 +691,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   <p className="mt-1 text-xs text-(--t-status-warning)" data-webdav-plaintext>{t("connections.form.webdavPlaintextWarning")}</p>
                 )}
               </div>
+            ) : isDb && db.container ? (
+              <DatabaseContainerField container={db.container} />
             ) : (
               <div className="flex gap-2.5">
                 <LockedField className="flex-1" label={<>{t("connections.form.hostIp")} <span className="text-(--t-accent)">*</span></>} locked={locks("host")}>
@@ -1015,6 +1023,20 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           onChange={(updated) => { markDirty(); setJumpHosts(updated); }}
           onBack={() => setShowChaining(false)}
         />
+      </SlideOver>
+
+      <SlideOver open={showImportHost}>
+        {showImportHost && (
+          <HostPickerPanel
+            sshOnly
+            onBack={() => setShowImportHost(false)}
+            onPick={(choice) => {
+              if (choice.kind !== "remote") return;
+              setShowImportHost(false);
+              openDatabaseDiscovery(choice.connection.id, onClose);
+            }}
+          />
+        )}
       </SlideOver>
 
       <SlideOver open={showCa}>

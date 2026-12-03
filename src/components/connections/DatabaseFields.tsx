@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
-import type { DatabaseEngine, DatabaseEnvironment, DatabaseSettings, DatabaseTlsMode } from "@/types";
+import type { DatabaseContainer, DatabaseEngine, DatabaseEnvironment, DatabaseSettings, DatabaseTlsMode } from "@/types";
 import { DATABASE_ENGINE, DATABASE_ENGINES } from "@/lib/database/engines";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { FormSection, formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
@@ -82,6 +82,33 @@ export function DatabaseNameField({ value, onChange }: { value: string; onChange
         {...formIdentifierProps}
       />
     </LockedField>
+  );
+}
+
+const RUNTIME_LABEL: Record<DatabaseContainer["runtime"], string> = { docker: "Docker", podman: "Podman" };
+
+export function DatabaseContainerField({ container }: { container: DatabaseContainer }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <div className="flex gap-2.5">
+        <LockedField className="flex-1 min-w-0" label={t("database.discover.containerTarget")} locked>
+          <input
+            className={`${formInputClass} text-ellipsis`}
+            style={formInputStyle}
+            value={container.name}
+            title={container.name}
+            readOnly
+            data-database-container
+            {...formIdentifierProps}
+          />
+        </LockedField>
+        <LockedField className="w-20" label={t("connections.common.port")} locked>
+          <input className={formInputClass} style={formInputStyle} value={container.port} readOnly />
+        </LockedField>
+      </div>
+      <FormHint>{t("database.discover.containerTargetHint", { runtime: RUNTIME_LABEL[container.runtime] })}</FormHint>
+    </div>
   );
 }
 

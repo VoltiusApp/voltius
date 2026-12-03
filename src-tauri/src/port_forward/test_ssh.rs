@@ -3,9 +3,11 @@
 
 use russh::keys::ssh_key::private::Ed25519Keypair;
 use russh::keys::PrivateKey;
-use russh::server::{Auth, ChannelOpenHandle, Msg as ServerMsg, Session};
+use russh::server::{Auth, ChannelOpenHandle, Msg as ServerMsg, Response, Session};
 use russh::{Channel, ChannelMsg};
+use std::borrow::Cow;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 
@@ -120,6 +122,62 @@ impl russh::server::Handler for Relay {
     ) -> Result<(), Self::Error> {
         relay(channel, host, port, reply).await
     }
+}
+
+pub const CODE: &str = "123456";
+
+/// Signs in only with the verification code `CODE`, then relays like `Relay`.
+pub struct CodeGate;
+
+impl russh::server::Handler for CodeGate {
+    type Error = russh::Error;
+
+    async fn auth_keyboard_interactive<'a>(
+        &'a mut self,
+        _: &str,
+        _: &str,
+        response: Option<Response<'a>>,
+    ) -> Result<Auth, Self::Error> {
+        let Some(mut answers) = response else {
+            return Ok(Auth::Partial {
+                name: Cow::Borrowed(""),
+                instructions: Cow::Borrowed(""),
+                prompts: Cow::Owned(vec![(Cow::Borrowed("Verification code:"), false)]),
+            });
+        };
+        Ok(if answers.next().as_deref() == Some(CODE.as_bytes()) {
+            Auth::Accept
+        } else {
+            Auth::Reject {
+                proceed_with_methods: None,
+                partial_success: false,
+            }
+        })
+    }
+
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        channel: Channel<ServerMsg>,
+        host: &str,
+        port: u32,
+        _: &str,
+        _: u32,
+        reply: ChannelOpenHandle,
+        _: &mut Session,
+    ) -> Result<(), Self::Error> {
+        relay(channel, host, port, reply).await
+    }
+}
+
+/// Serves one `CodeGate` connection offering keyboard-interactive only, and returns the port.
+pub async fn serve_code_gate() -> u16 {
+    let config = russh::server::Config {
+        methods: (&[russh::MethodKind::KeyboardInteractive][..]).into(),
+        auth_rejection_time: Duration::ZERO,
+        auth_rejection_time_initial: Some(Duration::ZERO),
+        ..Default::default()
+    };
+    serve_one(config, CodeGate).await
 }
 
 pub struct TestClient;

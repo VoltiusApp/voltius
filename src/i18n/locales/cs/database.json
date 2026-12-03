@@ -259,6 +259,47 @@
         "allHosts": "Všech databázových hostitelích",
         "nameRequired": "Nejdříve dotaz pojmenujte."
       }
+    },
+    "discover": {
+      "menu": "Najít databáze…",
+      "importFromHost": "Importovat z hostitele…",
+      "title": "Databáze na {{host}}",
+      "searching": "Hledám databázové kontejnery na {{host}}…",
+      "emptyTitle": "Neběží žádné databázové kontejnery",
+      "emptyBody": "Hledá kontejnery PostgreSQL, MySQL, MariaDB a SQL Server v Dockeru nebo Podmanu.",
+      "retry": "Zkusit znovu",
+      "via": {
+        "published": "publikovaný port, přes {{host}}",
+        "container": "adresa kontejneru v síti {{network}}, zjišťovaná na {{host}} při každém připojení",
+        "hostNetwork": "síť hostitele, přes {{host}}"
+      },
+      "noAddress": "Žádná adresa dostupná z hostitele",
+      "rootless": "Podman bez roota: hostitel nedosáhne na adresy kontejnerů. Pro import publikujte port, například:",
+      "duplicate": "Již importováno",
+      "saved": "Importováno",
+      "rowFailed": "Neimportováno: {{error}}",
+      "duplicatesSkipped": "Již importováno, přeskočeno: {{n}}.",
+      "passwordFound": "Heslo nalezeno",
+      "passwordFile": "Heslo v {{path}}, nenačteno",
+      "noPassword": "Heslo nenalezeno",
+      "name": "Název",
+      "footnote": "Nic se neuloží, dokud neimportujete. Každá databáze se připojuje přes {{host}} a uloží se do jeho trezoru.",
+      "import": "Importovat {{n}}",
+      "imported": "Importováno databázových hostitelů: {{n}}",
+      "importFailed": "Neimportováno: {{n}}. U každého řádku je důvod; Importovat je zkusí znovu.",
+      "savedCount": "Importováno: {{n}}.",
+      "failedOne": "Neimportováno: {{error}}. Importovat to zkusí znovu.",
+      "noPermission": "Do tohoto trezoru nemůžete přidávat hostitele.",
+      "resolveStep": "Adresa kontejneru",
+      "containerTarget": "Kontejner",
+      "containerTargetHint": "Kontejner {{runtime}} na posledním skokovém hostiteli. Jeho adresa se tam zjišťuje při každém připojení, takže restart ani nové nasazení nic nerozbije.",
+      "error": {
+        "docker_permission_denied": "Tento účet nemůže na hostiteli používat kontejnerový engine (přístup odepřen). Přidejte ho do skupiny docker, nebo se přihlaste jako uživatel, který spouští docker bez sudo.",
+        "docker_not_found": "Na hostiteli není nainstalován docker ani podman.",
+        "docker_daemon_down": "Kontejnerový engine na hostiteli neběží.",
+        "docker_timeout": "Kontejnerový engine neodpověděl včas.",
+        "docker_failed": "Kontejnerový engine selhal: {{detail}}"
+      }
     }
   }
 }

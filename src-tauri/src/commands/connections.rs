@@ -482,6 +482,7 @@ mod tests {
                 read_only: true,
                 environment: Some("production".into()),
                 sqlite_path: None,
+                container: None,
             }),
             notes: Some("new note".into()),
         }

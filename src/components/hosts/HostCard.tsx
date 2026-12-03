@@ -48,6 +48,7 @@ import {
 import { knocksOnConnect } from "@/services/portKnock";
 import { memberLabel } from "@/services/memberLabel";
 import { SFTP_ICON } from "@/lib/conceptIcons";
+import { openDatabaseDiscovery } from "@/stores/databaseDiscoveryStore";
 
 const EMPTY_TEAM_MEMBERS: TeamMember[] = [];
 
@@ -205,6 +206,7 @@ function HostCardBody({
       },
     }] : []),
     ...(hasShell && onExecuteSnippet ? [{ label: t("hosts.card.executeSnippet"), icon: "lucide:braces", onClick: () => onExecuteSnippet(connection), divider: true }] : []),
+    ...(hasShell ? [{ label: t("database.discover.menu"), icon: "lucide:database-search", onClick: () => openDatabaseDiscovery(connection.id), disabledReason: canConnect ? undefined : t("common.error.connectNotAllowed") }] : []),
     ...buildConnectionMenuItems({
       t,
       canEdit,

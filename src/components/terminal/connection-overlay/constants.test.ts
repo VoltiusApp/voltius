@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 
-const { getSshSteps } = await import("./constants");
+const { getDatabaseSteps, getSshSteps } = await import("./constants");
 
 describe("getSshSteps", () => {
   test("lists the knocking step only when asked, after the wake step", () => {
@@ -12,5 +12,13 @@ describe("getSshSteps", () => {
 
   test("the wake step shows only once a wake reports it", () => {
     expect(getSshSteps()[0]).toMatchObject({ id: "waking", lazy: true });
+  });
+});
+
+describe("getDatabaseSteps", () => {
+  test("a container target looks up its address between the jump hosts and the sign-in", () => {
+    const ids = (container: boolean) => getDatabaseSteps(false, container).map((s) => s.id);
+    expect(ids(true)).toEqual(["waking", "tcp_connected", "resolving_container", "authenticating"]);
+    expect(ids(false)).not.toContain("resolving_container");
   });
 });
