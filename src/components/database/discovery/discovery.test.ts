@@ -243,5 +243,18 @@ describe("database discovery", () => {
       expect(isDuplicate(installed(), "ssh2", [saved])).toBe(false);
     });
   });
-});
 
+  it("the native route line does not repeat the row's subtitle, in any language", () => {
+    const files = import.meta.glob("../../../i18n/locales/*/database.json", { eager: true }) as Record<string, { default: Record<string, unknown> }>;
+    expect(Object.keys(files).length).toBeGreaterThanOrEqual(10);
+    for (const [lng, { default: text }] of Object.entries(files)) {
+      const find = (o: Record<string, unknown>): Record<string, unknown> | undefined =>
+        (o.discover as Record<string, unknown>) ?? Object.values(o).filter((v) => v && typeof v === "object").map((v) => find(v as Record<string, unknown>)).find(Boolean);
+      const discover = find(text)!;
+      const subtitle = String(discover.native).toLowerCase();
+      const route = String((discover.via as Record<string, string>).native).toLowerCase();
+      expect(route.includes(subtitle), `${lng}: ${route}`).toBe(false);
+      expect(discover.containersSkipped, lng).toBeTypeOf("string");
+    }
+  });
+});

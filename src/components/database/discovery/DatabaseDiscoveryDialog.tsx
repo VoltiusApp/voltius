@@ -65,6 +65,7 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [rows, setRows] = useState<DiscoveryRow[]>([]);
+  const [containerWarning, setContainerWarning] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const host = connectionDisplayName(source);
 
@@ -79,9 +80,10 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
     setRun({ id: discoveryId, sessionId });
     setPhase({ kind: "loading" });
     discoverDatabases(source, discoveryId, sessionId).then(
-      (found) => {
+      ({ found, containerError }) => {
         if (!live) return;
         setRows(discoveryRows(found, source.id, allConnections()));
+        setContainerWarning(containerError ? discoveryErrorMessage(containerError) : null);
         setPhase({ kind: "ready" });
       },
       (err) => { if (live) setPhase({ kind: "error", message: discoveryErrorMessage(err) }); },
@@ -145,6 +147,12 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
     <EmptyState size="section" icon="lucide:database" title={t("database.discover.emptyTitle")} body={t("database.discover.emptyBody")} />
   ) : (
     <div className="space-y-2 pb-2" data-discovery-state="ready">
+      {containerWarning && (
+        <div className="flex items-start gap-1.5 px-2 py-1.5 rounded-md text-xs" style={statusSurface("warning")} data-discovery-container-warning>
+          <Icon icon="lucide:triangle-alert" width={14} className="shrink-0 mt-0.5" />
+          <span className="flex-1 break-words">{t("database.discover.containersSkipped", { reason: containerWarning })}</span>
+        </div>
+      )}
       {rows.map((row, i) => (
         <DiscoveryRowCard key={row.found.id} row={row} via={host} onChange={(patch) => update(i, patch)} />
       ))}

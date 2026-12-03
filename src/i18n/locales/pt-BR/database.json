@@ -373,10 +373,11 @@
         "published": "porta publicada, via {{host}}",
         "container": "endereço do contêiner em {{network}}, consultado em {{host}} a cada conexão",
         "hostNetwork": "rede do host, via {{host}}",
-        "native": "instalado no host, via {{host}}"
+        "native": "via {{host}}"
       },
       "noAddress": "Nenhum endereço alcançável pelo host",
       "native": "Instalado no host",
+      "containersSkipped": "Os contêineres não foram pesquisados: {{reason}}",
       "rootless": "Podman rootless: o host não alcança os endereços dos contêineres. Publique a porta para importá-lo, por exemplo:",
       "duplicate": "Já importado",
       "saved": "Importado",

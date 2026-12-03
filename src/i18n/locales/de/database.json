@@ -354,10 +354,11 @@
         "published": "veröffentlichter Port, über {{host}}",
         "container": "Container-Adresse in {{network}}, bei jeder Verbindung auf {{host}} ermittelt",
         "hostNetwork": "Host-Netzwerk, über {{host}}",
-        "native": "direkt auf dem Host, über {{host}}"
+        "native": "über {{host}}"
       },
       "noAddress": "Keine vom Host erreichbare Adresse",
       "native": "Direkt auf dem Host installiert",
+      "containersSkipped": "Container wurden nicht durchsucht: {{reason}}",
       "rootless": "Rootless Podman: Der Host erreicht keine Container-Adressen. Veröffentliche den Port, um sie zu importieren, zum Beispiel:",
       "duplicate": "Bereits importiert",
       "saved": "Importiert",

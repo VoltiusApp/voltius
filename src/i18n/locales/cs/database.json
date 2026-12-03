@@ -392,10 +392,11 @@
         "published": "publikovaný port, přes {{host}}",
         "container": "adresa kontejneru v síti {{network}}, zjišťovaná na {{host}} při každém připojení",
         "hostNetwork": "síť hostitele, přes {{host}}",
-        "native": "nainstalováno na hostiteli, přes {{host}}"
+        "native": "přes {{host}}"
       },
       "noAddress": "Žádná adresa dostupná z hostitele",
       "native": "Nainstalováno na hostiteli",
+      "containersSkipped": "Kontejnery nebyly prohledány: {{reason}}",
       "rootless": "Podman bez roota: hostitel nedosáhne na adresy kontejnerů. Pro import publikujte port, například:",
       "duplicate": "Již importováno",
       "saved": "Importováno",

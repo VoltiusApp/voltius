@@ -335,10 +335,11 @@
         "published": "已发布端口，经由 {{host}}",
         "container": "{{network}} 网络中的容器地址，每次连接时在 {{host}} 上查询",
         "hostNetwork": "主机网络，经由 {{host}}",
-        "native": "安装在主机上，经由 {{host}}"
+        "native": "经由 {{host}}"
       },
       "noAddress": "没有主机可访问的地址",
       "native": "安装在主机上",
+      "containersSkipped": "未搜索容器：{{reason}}",
       "rootless": "无 root 的 Podman：主机无法访问容器地址。请发布端口后再导入，例如：",
       "duplicate": "已导入",
       "saved": "已导入",

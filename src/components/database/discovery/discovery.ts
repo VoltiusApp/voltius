@@ -31,6 +31,12 @@ export interface DiscoveredDatabase {
   passwordFile: string | null;
 }
 
+/** The rows, plus the container search's error when installed databases were found anyway. */
+export interface DiscoveryResult {
+  found: DiscoveredDatabase[];
+  containerError: string | null;
+}
+
 export interface DiscoveryChoice {
   selected: boolean;
   name: string;

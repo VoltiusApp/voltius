@@ -373,10 +373,11 @@
         "published": "port publié, via {{host}}",
         "container": "adresse du conteneur sur {{network}}, recherchée sur {{host}} à chaque connexion",
         "hostNetwork": "réseau de l'hôte, via {{host}}",
-        "native": "installée sur l'hôte, via {{host}}"
+        "native": "via {{host}}"
       },
       "noAddress": "Aucune adresse joignable depuis l'hôte",
       "native": "Installée sur l'hôte",
+      "containersSkipped": "Les conteneurs n'ont pas été recherchés : {{reason}}",
       "rootless": "Podman sans root : l'hôte ne peut pas joindre les adresses des conteneurs. Publiez le port pour l'importer, par exemple :",
       "duplicate": "Déjà importée",
       "saved": "Importée",

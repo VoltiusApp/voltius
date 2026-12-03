@@ -93,10 +93,25 @@ describe("installed databases", () => {
       target: { host: "127.0.0.1", port: 3306, via: "native", network: null },
       database: "app", username: null, password: null, passwordFile: null,
     };
-    vi.mocked(invoke).mockImplementation(async (cmd: string) => (cmd === "docker_discover_databases" ? [row] : null) as never);
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => (cmd === "docker_discover_databases" ? { found: [row], containerError: null } : null) as never);
     render(<DatabaseDiscoveryDialog />);
     await screen.findByText("database.discover.native");
     expect(screen.queryByText("database.discover.rootless")).toBeNull();
+    expect(screen.queryByText("database.discover.containersSkipped")).toBeNull();
+    expect(document.querySelector('[data-discovery-row="native:mariadb:127.0.0.1:3306:app"]')).not.toBeNull();
+  });
+
+  test("a container error next to installed rows is shown, not dropped", async () => {
+    const row = {
+      id: "native:mariadb:127.0.0.1:3306:app", kind: "native", container: null, image: null, runtime: null, rootless: false,
+      process: "mariadbd", engine: "mariadb", tlsMode: "disable", label: null,
+      target: { host: "127.0.0.1", port: 3306, via: "native", network: null },
+      database: "app", username: null, password: null, passwordFile: null,
+    };
+    vi.mocked(invoke).mockImplementation(async (cmd: string) =>
+      (cmd === "docker_discover_databases" ? { found: [row], containerError: "docker_permission_denied" } : null) as never);
+    render(<DatabaseDiscoveryDialog />);
+    await screen.findByText("database.discover.containersSkipped");
     expect(document.querySelector('[data-discovery-row="native:mariadb:127.0.0.1:3306:app"]')).not.toBeNull();
   });
 });
