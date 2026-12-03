@@ -346,7 +346,8 @@
         "primary_key": "Primární klíč",
         "unique": "Unikátní",
         "foreign_key": "Cizí klíč",
-        "check": "Kontrola"
+        "check": "Kontrola",
+        "exclusion": "Vyloučení"
       },
       "unnamed": "Bez názvu",
       "openDdl": "Otevřít v kartě dotazu",

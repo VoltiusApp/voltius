@@ -88,6 +88,7 @@ interface DatabaseStore {
   setRowLimit: (sessionId: string, rowLimit: number) => void;
   setResultsFilter: (sessionId: string, filter: string) => void;
   dismissRunError: (sessionId: string) => void;
+  dismissDetailsError: (sessionId: string) => void;
   loadSchema: (sessionId: string, force?: boolean) => Promise<void>;
   run: (sessionId: string, statementSql: string) => Promise<void>;
   runAll: (sessionId: string, sql?: string) => Promise<void>;
@@ -423,6 +424,11 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     }
   };
 
+  const showView = async (sessionId: string, tabId: string, view: DbTableView) => {
+    patch(sessionId, tabId, { view });
+    await loadView(sessionId, tabId, false);
+  };
+
   const loadView = async (sessionId: string, tabId: string, force: boolean) => {
     const tab = tabIn(sessionId, tabId);
     if (!tab?.table) return;
@@ -481,12 +487,15 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     setText: (sessionId, text, tabId) => (tabId ? patch(sessionId, tabId, { text }) : patchActive(sessionId, { text })),
 
     setRowLimit: (sessionId, rowLimit) => {
-      patchActive(sessionId, { rowLimit });
       const tab = current(sessionId);
-      if (tab?.table && tab.view === "data") void loadTableData(sessionId, tab.id);
+      const reload = !!tab?.table && tab.view === "data";
+      if (!tab || (reload && !runnable(sessionId))) return;
+      patch(sessionId, tab.id, { rowLimit });
+      if (reload) void loadTableData(sessionId, tab.id);
     },
     setResultsFilter: (sessionId, resultsFilter) => patchActive(sessionId, { resultsFilter }),
     dismissRunError: (sessionId) => patchActive(sessionId, { runError: null }),
+    dismissDetailsError: (sessionId) => patchActive(sessionId, { detailsError: null }),
 
     loadSchema: async (sessionId, force = false) => {
       const s = session(sessionId);
@@ -521,17 +530,12 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     openTable: async (sessionId, ref, view = "data") => {
       const s = session(sessionId);
-      if (!s) return;
-      const tabId = tableTab(sessionId, s, ref);
-      patch(sessionId, tabId, { view });
-      await loadView(sessionId, tabId, false);
+      if (s) await showView(sessionId, tableTab(sessionId, s, ref), view);
     },
 
     setTableView: async (sessionId, view) => {
       const tab = current(sessionId);
-      if (!tab?.table) return;
-      patch(sessionId, tab.id, { view });
-      await loadView(sessionId, tab.id, false);
+      if (tab?.table) await showView(sessionId, tab.id, view);
     },
 
     loadTableView: async (sessionId, force = false) => {
@@ -672,7 +676,8 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
         return false;
       }
       patch(sessionId, tab.id, { applying: false, edits: NO_EDITS });
-      if (tab.resultSql) await runOne(sessionId, tab.id, tab.resultSql);
+      if (tab.table) await loadTableData(sessionId, tab.id);
+      else if (tab.resultSql) await runOne(sessionId, tab.id, tab.resultSql);
       return true;
     },
 

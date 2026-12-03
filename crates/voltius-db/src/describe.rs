@@ -33,6 +33,8 @@ pub struct IndexDetail {
     pub primary: bool,
     pub method: Option<String>,
     pub definition: Option<String>,
+    pub included: Vec<String>,
+    pub filter: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -42,6 +44,7 @@ pub enum ConstraintKind {
     Unique,
     ForeignKey,
     Check,
+    Exclusion,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -58,19 +61,29 @@ struct Query {
 }
 
 struct Catalog {
-    /// One row: kind, view definition (views only), table comment.
+    /// One row: kind, view definition (views only), table comment, CREATE object word, suffix.
     source: Query,
     /// name, type, nullable, default, primary key, extra, comment.
     columns: Query,
-    /// name, unique, primary, method, definition, column.
+    /// name, unique, primary, method, definition, column, included, filter.
     indexes: Query,
-    /// key, name, kind (p/u/f/c), column, ref schema, ref table, ref column, on update, on delete, definition.
+    /// key, name, kind (p/u/f/c/x), column, ref schema, ref table, ref column, on update, on delete,
+    /// definition, method.
     constraints: Vec<Query>,
 }
 
 const PG_SOURCE: &str = "SELECT c.relkind::text, \
     CASE WHEN c.relkind IN ('v', 'm') THEN pg_catalog.pg_get_viewdef(c.oid, true) END, \
-    pg_catalog.obj_description(c.oid, 'pg_class') \
+    pg_catalog.obj_description(c.oid, 'pg_class'), \
+    CASE WHEN c.relkind = 'f' THEN 'FOREIGN TABLE' WHEN c.relpersistence = 'u' THEN 'UNLOGGED TABLE' \
+        ELSE 'TABLE' END, \
+    CASE WHEN c.relkind = 'p' THEN ' PARTITION BY ' || pg_catalog.pg_get_partkeydef(c.oid) \
+        WHEN c.relkind = 'f' THEN (SELECT ' SERVER ' || pg_catalog.quote_ident(fs.srvname) \
+            || COALESCE(' OPTIONS (' || (SELECT string_agg(pg_catalog.quote_ident(o.option_name) \
+                || ' ' || pg_catalog.quote_literal(o.option_value), ', ') \
+                FROM pg_catalog.pg_options_to_table(ft.ftoptions) o) || ')', '') \
+            FROM pg_catalog.pg_foreign_table ft \
+            JOIN pg_catalog.pg_foreign_server fs ON fs.oid = ft.ftserver WHERE ft.ftrelid = c.oid) END \
     FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
     WHERE n.nspname = $1 AND c.relname = $2";
 
@@ -93,7 +106,8 @@ const PG_COLUMNS: &str = "SELECT a.attname, pg_catalog.format_type(a.atttypid, a
     ORDER BY a.attnum";
 
 const PG_INDEXES: &str = "SELECT i.relname, ix.indisunique, ix.indisprimary, am.amname, \
-    pg_catalog.pg_get_indexdef(ix.indexrelid), pg_catalog.pg_get_indexdef(ix.indexrelid, k.n, true) \
+    pg_catalog.pg_get_indexdef(ix.indexrelid), pg_catalog.pg_get_indexdef(ix.indexrelid, k.n, true), \
+    0, NULL \
     FROM pg_catalog.pg_index ix \
     JOIN pg_catalog.pg_class i ON i.oid = ix.indexrelid \
     JOIN pg_catalog.pg_class c ON c.oid = ix.indrelid \
@@ -104,7 +118,8 @@ const PG_INDEXES: &str = "SELECT i.relname, ix.indisunique, ix.indisprimary, am.
     ORDER BY ix.indisprimary DESC, i.relname, k.n";
 
 const PG_CONSTRAINTS: &str = "SELECT con.conname, con.conname, con.contype::text, a.attname, \
-    rn.nspname, rc.relname, ra.attname, NULL, NULL, pg_catalog.pg_get_constraintdef(con.oid, true) \
+    rn.nspname, rc.relname, ra.attname, NULL, NULL, pg_catalog.pg_get_constraintdef(con.oid, true), \
+    NULL \
     FROM pg_catalog.pg_constraint con \
     JOIN pg_catalog.pg_class c ON c.oid = con.conrelid \
     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
@@ -113,10 +128,10 @@ const PG_CONSTRAINTS: &str = "SELECT con.conname, con.conname, con.contype::text
     LEFT JOIN pg_catalog.pg_class rc ON rc.oid = con.confrelid \
     LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace \
     LEFT JOIN pg_catalog.pg_attribute ra ON ra.attrelid = con.confrelid AND ra.attnum = k.refnum \
-    WHERE n.nspname = $1 AND c.relname = $2 AND con.contype IN ('p', 'u', 'f', 'c') \
+    WHERE n.nspname = $1 AND c.relname = $2 AND con.contype IN ('p', 'u', 'f', 'c', 'x') \
     ORDER BY con.conname, k.i";
 
-const MYSQL_SOURCE: &str = "SELECT TABLE_TYPE, NULL, NULLIF(TABLE_COMMENT, '') \
+const MYSQL_SOURCE: &str = "SELECT TABLE_TYPE, NULL, NULLIF(TABLE_COMMENT, ''), 'TABLE', NULL \
     FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?";
 
 const MYSQL_COLUMNS: &str = "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, \
@@ -125,7 +140,7 @@ const MYSQL_COLUMNS: &str = "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUM
     ORDER BY ORDINAL_POSITION";
 
 const MYSQL_INDEXES: &str = "SELECT INDEX_NAME, CASE WHEN NON_UNIQUE = 0 THEN 1 ELSE 0 END, \
-    CASE WHEN INDEX_NAME = 'PRIMARY' THEN 1 ELSE 0 END, INDEX_TYPE, NULL, COLUMN_NAME \
+    CASE WHEN INDEX_NAME = 'PRIMARY' THEN 1 ELSE 0 END, INDEX_TYPE, NULL, COLUMN_NAME, 0, NULL \
     FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? \
     ORDER BY CASE WHEN INDEX_NAME = 'PRIMARY' THEN 0 ELSE 1 END, INDEX_NAME, SEQ_IN_INDEX";
 
@@ -133,7 +148,7 @@ const MYSQL_CONSTRAINTS: &str = "SELECT TC.CONSTRAINT_NAME, TC.CONSTRAINT_NAME, 
     CASE TC.CONSTRAINT_TYPE WHEN 'PRIMARY KEY' THEN 'p' WHEN 'UNIQUE' THEN 'u' \
         WHEN 'FOREIGN KEY' THEN 'f' ELSE 'c' END, \
     K.COLUMN_NAME, K.REFERENCED_TABLE_SCHEMA, K.REFERENCED_TABLE_NAME, K.REFERENCED_COLUMN_NAME, \
-    R.UPDATE_RULE, R.DELETE_RULE, NULL \
+    R.UPDATE_RULE, R.DELETE_RULE, NULL, NULL \
     FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS TC \
     LEFT JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE K ON K.CONSTRAINT_SCHEMA = TC.CONSTRAINT_SCHEMA \
         AND K.CONSTRAINT_NAME = TC.CONSTRAINT_NAME AND K.TABLE_NAME = TC.TABLE_NAME \
@@ -151,14 +166,15 @@ const MARIADB_CHECKS: &str = "SELECT CONSTRAINT_NAME, CHECK_CLAUSE \
 
 const MSSQL_SOURCE: &str =
     "SELECT o.type, CASE WHEN o.type = 'V' THEN OBJECT_DEFINITION(o.object_id) END, \
-    CAST(ep.value AS nvarchar(4000)) \
+    CAST(ep.value AS nvarchar(4000)), 'TABLE', NULL \
     FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id \
     LEFT JOIN sys.extended_properties ep ON ep.class = 1 AND ep.major_id = o.object_id \
         AND ep.minor_id = 0 AND ep.name = 'MS_Description' \
     WHERE s.name = @P1 AND o.name = @P2 AND o.type IN ('U', 'V')";
 
 const MSSQL_COLUMNS: &str = "SELECT c.name, \
-    CASE WHEN t.name IN ('varchar', 'char', 'varbinary', 'binary') \
+    CASE WHEN t.is_user_defined = 1 THEN QUOTENAME(SCHEMA_NAME(t.schema_id)) + '.' + QUOTENAME(t.name) \
+        WHEN t.name IN ('varchar', 'char', 'varbinary', 'binary') \
             THEN t.name + '(' + CASE WHEN c.max_length = -1 THEN 'max' \
                 ELSE CAST(c.max_length AS varchar(10)) END + ')' \
         WHEN t.name IN ('nvarchar', 'nchar') \
@@ -194,19 +210,19 @@ const MSSQL_COLUMNS: &str = "SELECT c.name, \
 
 const MSSQL_INDEXES: &str =
     "SELECT i.name, CAST(i.is_unique AS int), CAST(i.is_primary_key AS int), \
-    i.type_desc, NULL, col.name \
+    i.type_desc, NULL, col.name, CAST(ic.is_included_column AS int), i.filter_definition \
     FROM sys.indexes i \
     JOIN sys.objects o ON o.object_id = i.object_id \
     JOIN sys.schemas s ON s.schema_id = o.schema_id \
     JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id \
     JOIN sys.columns col ON col.object_id = ic.object_id AND col.column_id = ic.column_id \
     WHERE s.name = @P1 AND o.name = @P2 AND i.index_id > 0 AND i.is_hypothetical = 0 \
-        AND ic.is_included_column = 0 \
-    ORDER BY i.is_primary_key DESC, i.name, ic.key_ordinal";
+    ORDER BY i.is_primary_key DESC, i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id";
 
 const MSSQL_KEYS: &str = "SELECT kc.name, kc.name, CASE kc.type WHEN 'PK' THEN 'p' ELSE 'u' END, \
-    col.name, NULL, NULL, NULL, NULL, NULL, NULL \
+    col.name, NULL, NULL, NULL, NULL, NULL, NULL, i.type_desc \
     FROM sys.key_constraints kc \
+    JOIN sys.indexes i ON i.object_id = kc.parent_object_id AND i.index_id = kc.unique_index_id \
     JOIN sys.objects o ON o.object_id = kc.parent_object_id \
     JOIN sys.schemas s ON s.schema_id = o.schema_id \
     JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id AND ic.index_id = kc.unique_index_id \
@@ -216,7 +232,7 @@ const MSSQL_KEYS: &str = "SELECT kc.name, kc.name, CASE kc.type WHEN 'PK' THEN '
 
 const MSSQL_FOREIGN_KEYS: &str = "SELECT fk.name, fk.name, 'f', pc.name, rs.name, rt.name, rc.name, \
     REPLACE(fk.update_referential_action_desc, '_', ' '), \
-    REPLACE(fk.delete_referential_action_desc, '_', ' '), NULL \
+    REPLACE(fk.delete_referential_action_desc, '_', ' '), NULL, NULL \
     FROM sys.foreign_keys fk \
     JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id \
     JOIN sys.objects o ON o.object_id = fk.parent_object_id \
@@ -230,7 +246,7 @@ const MSSQL_FOREIGN_KEYS: &str = "SELECT fk.name, fk.name, 'f', pc.name, rs.name
     ORDER BY fk.name, fkc.constraint_column_id";
 
 const MSSQL_CHECKS: &str = "SELECT cc.name, cc.name, 'c', col.name, NULL, NULL, NULL, NULL, NULL, \
-    'CHECK ' + cc.definition \
+    'CHECK ' + cc.definition, NULL \
     FROM sys.check_constraints cc \
     JOIN sys.objects o ON o.object_id = cc.parent_object_id \
     JOIN sys.schemas s ON s.schema_id = o.schema_id \
@@ -239,7 +255,7 @@ const MSSQL_CHECKS: &str = "SELECT cc.name, cc.name, 'c', col.name, NULL, NULL, 
     WHERE s.name = @P1 AND o.name = @P2 \
     ORDER BY cc.name";
 
-const SQLITE_SOURCE: &str = "SELECT type, NULL, NULL FROM sqlite_master \
+const SQLITE_SOURCE: &str = "SELECT type, NULL, NULL, 'TABLE', NULL FROM sqlite_master \
     WHERE ?1 = 'main' AND name = ?2 AND type IN ('table', 'view')";
 
 const SQLITE_COLUMNS: &str = "SELECT name, type, \"notnull\" = 0, dflt_value, pk > 0, \
@@ -248,18 +264,18 @@ const SQLITE_COLUMNS: &str = "SELECT name, type, \"notnull\" = 0, dflt_value, pk
     FROM pragma_table_xinfo(?2, ?1) WHERE hidden <> 1 ORDER BY cid";
 
 const SQLITE_INDEXES: &str =
-    "SELECT il.name, il.\"unique\", il.origin = 'pk', NULL, m.sql, ii.name \
+    "SELECT il.name, il.\"unique\", il.origin = 'pk', NULL, m.sql, ii.name, 0, NULL \
     FROM pragma_index_list(?2, ?1) il \
     JOIN pragma_index_info(il.name, ?1) ii \
     LEFT JOIN sqlite_master m ON m.type = 'index' AND m.name = il.name \
     ORDER BY il.origin = 'pk' DESC, il.name, ii.seqno";
 
 const SQLITE_PRIMARY_KEY: &str =
-    "SELECT 'pk', NULL, 'p', name, NULL, NULL, NULL, NULL, NULL, NULL \
+    "SELECT 'pk', NULL, 'p', name, NULL, NULL, NULL, NULL, NULL, NULL, NULL \
     FROM pragma_table_info(?2, ?1) WHERE pk > 0 ORDER BY pk";
 
 const SQLITE_FOREIGN_KEYS: &str = "SELECT 'fk' || id, NULL, 'f', \"from\", ?1, \"table\", \"to\", \
-    on_update, on_delete, NULL \
+    on_update, on_delete, NULL, NULL \
     FROM pragma_foreign_key_list(?2, ?1) ORDER BY id, seq";
 
 const SQLITE_DDL: &str = "SELECT sql FROM sqlite_master \
@@ -342,7 +358,8 @@ fn columns(rows: Vec<Vec<Value>>) -> Vec<ColumnDetail> {
 fn indexes(rows: Vec<Vec<Value>>) -> Vec<IndexDetail> {
     let mut out: Vec<IndexDetail> = Vec::new();
     for row in rows {
-        let Ok([name, unique, primary, method, definition, column]) = <[Value; 6]>::try_from(row)
+        let Ok([name, unique, primary, method, definition, column, included, filter]) =
+            <[Value; 8]>::try_from(row)
         else {
             continue;
         };
@@ -355,10 +372,16 @@ fn indexes(rows: Vec<Vec<Value>>) -> Vec<IndexDetail> {
                 primary: primary.truthy(),
                 method: opt_text(&method),
                 definition: opt_text(&definition),
+                included: Vec::new(),
+                filter: opt_text(&filter),
             });
         }
         if let (Some(index), Some(column)) = (out.last_mut(), opt_text(&column)) {
-            index.columns.push(column);
+            if included.truthy() {
+                index.included.push(column);
+            } else {
+                index.columns.push(column);
+            }
         }
     }
     out
@@ -371,6 +394,7 @@ struct ConstraintRow {
     ref_columns: Vec<String>,
     on_update: Option<String>,
     on_delete: Option<String>,
+    method: Option<String>,
 }
 
 fn constraint_kind(code: &str) -> ConstraintKind {
@@ -378,6 +402,7 @@ fn constraint_kind(code: &str) -> ConstraintKind {
         "p" => ConstraintKind::PrimaryKey,
         "u" => ConstraintKind::Unique,
         "f" => ConstraintKind::ForeignKey,
+        "x" => ConstraintKind::Exclusion,
         _ => ConstraintKind::Check,
     }
 }
@@ -388,6 +413,7 @@ fn rank(kind: ConstraintKind) -> u8 {
         ConstraintKind::Unique => 1,
         ConstraintKind::ForeignKey => 2,
         ConstraintKind::Check => 3,
+        ConstraintKind::Exclusion => 4,
     }
 }
 
@@ -402,10 +428,17 @@ fn referential(action: Option<&str>) -> Option<&str> {
 
 fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
     let columns = quoted_list(engine, &row.detail.columns);
+    let method = row
+        .method
+        .as_deref()
+        .filter(|m| matches!(*m, "CLUSTERED" | "NONCLUSTERED"))
+        .map(|m| format!("{m} "))
+        .unwrap_or_default();
     match row.detail.kind {
-        ConstraintKind::PrimaryKey => format!("PRIMARY KEY ({columns})"),
-        ConstraintKind::Unique => format!("UNIQUE ({columns})"),
+        ConstraintKind::PrimaryKey => format!("PRIMARY KEY {method}({columns})"),
+        ConstraintKind::Unique => format!("UNIQUE {method}({columns})"),
         ConstraintKind::Check => "CHECK".to_owned(),
+        ConstraintKind::Exclusion => "EXCLUDE".to_owned(),
         ConstraintKind::ForeignKey => {
             let (schema, table) = row.reference.clone().unwrap_or_default();
             let target = if engine == Engine::Sqlite {
@@ -437,8 +470,8 @@ fn constraints(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<ConstraintDetail> {
     let mut given: Vec<Option<String>> = Vec::new();
     for row in rows {
         let Ok(
-            [key, name, kind, column, ref_schema, ref_table, ref_column, on_update, on_delete, definition],
-        ) = <[Value; 10]>::try_from(row)
+            [key, name, kind, column, ref_schema, ref_table, ref_column, on_update, on_delete, definition, method],
+        ) = <[Value; 11]>::try_from(row)
         else {
             continue;
         };
@@ -456,6 +489,7 @@ fn constraints(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<ConstraintDetail> {
                 ref_columns: Vec::new(),
                 on_update: opt_text(&on_update),
                 on_delete: opt_text(&on_delete),
+                method: opt_text(&method),
             });
             given.push(opt_text(&definition));
         }
@@ -580,14 +614,95 @@ fn column_sql(engine: Engine, column: &ColumnDetail) -> String {
     parts.join(" ")
 }
 
-/// PostgreSQL and SQL Server keep no CREATE TABLE text, so it is rebuilt from the catalog.
-fn built_ddl(engine: Engine, table: &TableRef, details: &TableDetails) -> String {
-    let name = qualified(engine, table);
+fn index_sql(engine: Engine, table: &str, index: &IndexDetail) -> String {
+    if let Some(definition) = &index.definition {
+        return definition.clone();
+    }
+    let method = index.method.as_deref().unwrap_or_default();
+    let target = format!("{} ON {table}", quote_ident(engine, &index.name));
+    if method == "CLUSTERED COLUMNSTORE" {
+        return format!("CREATE CLUSTERED COLUMNSTORE INDEX {target}");
+    }
+    if !matches!(
+        method,
+        "" | "CLUSTERED" | "NONCLUSTERED" | "NONCLUSTERED COLUMNSTORE"
+    ) {
+        return format!("-- {method} index {} is not rebuilt here", index.name);
+    }
+    let (keys, included) = if method.contains("COLUMNSTORE") {
+        (
+            [&index.columns[..], &index.included[..]].concat(),
+            Vec::new(),
+        )
+    } else {
+        (index.columns.clone(), index.included.clone())
+    };
+    let unique = if index.unique { "UNIQUE " } else { "" };
+    let kind = if method.is_empty() {
+        String::new()
+    } else {
+        format!("{method} ")
+    };
+    let mut sql = format!(
+        "CREATE {unique}{kind}INDEX {target} ({})",
+        quoted_list(engine, &keys)
+    );
+    if !included.is_empty() {
+        sql += &format!(" INCLUDE ({})", quoted_list(engine, &included));
+    }
+    if let Some(filter) = &index.filter {
+        sql += &format!(" WHERE {filter}");
+    }
+    sql
+}
+
+fn index_statements(engine: Engine, table: &str, details: &TableDetails) -> Vec<String> {
     let constraint_names: Vec<&str> = details
         .constraints
         .iter()
         .filter_map(|c| c.name.as_deref())
         .collect();
+    details
+        .indexes
+        .iter()
+        .filter(|i| !i.primary && !constraint_names.contains(&i.name.as_str()))
+        .map(|i| index_sql(engine, table, i))
+        .collect()
+}
+
+fn comment_statements(
+    engine: Engine,
+    object: &str,
+    name: &str,
+    details: &TableDetails,
+) -> Vec<String> {
+    if engine != Engine::Postgres {
+        return Vec::new();
+    }
+    let table = details
+        .comment
+        .iter()
+        .map(|c| format!("COMMENT ON {object} {name} IS {}", string_literal(c)));
+    let columns = details.columns.iter().filter_map(|column| {
+        let comment = column.comment.as_ref()?;
+        let target = format!("{name}.{}", quote_ident(engine, &column.name));
+        Some(format!(
+            "COMMENT ON COLUMN {target} IS {}",
+            string_literal(comment)
+        ))
+    });
+    table.chain(columns).collect()
+}
+
+/// PostgreSQL and SQL Server keep no CREATE TABLE text, so it is rebuilt from the catalog.
+fn built_ddl(
+    engine: Engine,
+    table: &TableRef,
+    details: &TableDetails,
+    object: &str,
+    suffix: &str,
+) -> String {
+    let name = qualified(engine, table);
     let items: Vec<String> = details
         .columns
         .iter()
@@ -598,61 +713,44 @@ fn built_ddl(engine: Engine, table: &TableRef, details: &TableDetails) -> String
         }))
         .collect();
     let mut statements = vec![format!(
-        "CREATE TABLE {name} (\n  {}\n)",
+        "CREATE {object} {name} (\n  {}\n){suffix}",
         items.join(",\n  ")
     )];
-    for index in &details.indexes {
-        if constraint_names.contains(&index.name.as_str()) || index.primary {
-            continue;
-        }
-        let definition = index.definition.clone().unwrap_or_else(|| {
-            let kind = index
-                .method
-                .as_deref()
-                .filter(|m| matches!(*m, "CLUSTERED" | "NONCLUSTERED"))
-                .map(|m| format!("{m} "))
-                .unwrap_or_default();
-            format!(
-                "CREATE {}{kind}INDEX {} ON {name} ({})",
-                if index.unique { "UNIQUE " } else { "" },
-                quote_ident(engine, &index.name),
-                quoted_list(engine, &index.columns)
-            )
-        });
-        statements.push(definition);
-    }
-    if engine == Engine::Postgres {
-        if let Some(comment) = &details.comment {
-            statements.push(format!(
-                "COMMENT ON TABLE {name} IS {}",
-                string_literal(comment)
-            ));
-        }
-        for column in &details.columns {
-            if let Some(comment) = &column.comment {
-                let target = format!("{name}.{}", quote_ident(engine, &column.name));
-                statements.push(format!(
-                    "COMMENT ON COLUMN {target} IS {}",
-                    string_literal(comment)
-                ));
-            }
-        }
-    }
+    statements.extend(index_statements(engine, &name, details));
+    let comment_object = if object == "FOREIGN TABLE" {
+        "FOREIGN TABLE"
+    } else {
+        "TABLE"
+    };
+    statements.extend(comment_statements(engine, comment_object, &name, details));
     script(engine, statements)
 }
 
-fn view_ddl(engine: Engine, table: &TableRef, definition: &str) -> String {
-    match engine {
-        Engine::Postgres => script(
-            engine,
-            vec![format!(
-                "CREATE OR REPLACE VIEW {} AS\n{}",
-                qualified(engine, table),
-                definition.trim()
-            )],
-        ),
-        _ => script(engine, vec![definition.to_owned()]),
+fn view_ddl(
+    engine: Engine,
+    table: &TableRef,
+    definition: &str,
+    materialized: bool,
+    details: &TableDetails,
+) -> String {
+    if engine != Engine::Postgres {
+        return script(engine, vec![definition.to_owned()]);
     }
+    let name = qualified(engine, table);
+    let head = if materialized {
+        "CREATE MATERIALIZED VIEW"
+    } else {
+        "CREATE OR REPLACE VIEW"
+    };
+    let object = if materialized {
+        "MATERIALIZED VIEW"
+    } else {
+        "VIEW"
+    };
+    let mut statements = vec![format!("{head} {name} AS\n{}", definition.trim())];
+    statements.extend(index_statements(engine, &name, details));
+    statements.extend(comment_statements(engine, object, &name, details));
+    script(engine, statements)
 }
 
 pub(crate) async fn describe_table<D: Driver>(
@@ -662,10 +760,10 @@ pub(crate) async fn describe_table<D: Driver>(
 ) -> Result<TableDetails, DbError> {
     let catalog = catalog(engine, table);
     let source = fetch(driver, &catalog.source).await?;
-    let Some([kind, view_definition, comment]) = source
+    let Some([kind, view_definition, comment, object, suffix]) = source
         .into_iter()
         .next()
-        .and_then(|row| <[Value; 3]>::try_from(row).ok())
+        .and_then(|row| <[Value; 5]>::try_from(row).ok())
     else {
         return Err(not_found(table));
     };
@@ -707,14 +805,17 @@ pub(crate) async fn describe_table<D: Driver>(
             )
         }
         Engine::Postgres | Engine::Mssql => match opt_text(&view_definition) {
-            Some(definition) => view_ddl(engine, table, &definition),
+            Some(definition) => {
+                let materialized = kind.text() == "m";
+                view_ddl(engine, table, &definition, materialized, &details)
+            }
             None if matches!(kind.text().trim(), "V" | "v" | "m") => {
                 format!(
                     "-- {} has no visible definition\n",
                     qualified(engine, table)
                 )
             }
-            None => built_ddl(engine, table, &details),
+            None => built_ddl(engine, table, &details, &object.text(), &suffix.text()),
         },
     };
     Ok(details)
@@ -728,49 +829,50 @@ mod tests {
         Value::Text(s.to_owned())
     }
 
-    fn constraint_row(cells: [Option<&str>; 10]) -> Vec<Value> {
+    fn cells<const N: usize>(cells: [Option<&str>; N]) -> Vec<Value> {
         cells.iter().map(|c| c.map_or(Value::Null, text)).collect()
+    }
+
+    fn key_row(name: &str, kind: &str, column: &str, method: Option<&str>) -> Vec<Value> {
+        let n = Some(name);
+        cells([
+            n,
+            n,
+            Some(kind),
+            Some(column),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            method,
+        ])
+    }
+
+    fn fk_row(column: &str, referenced: &str) -> Vec<Value> {
+        let n = Some("fk_o");
+        cells([
+            n,
+            n,
+            Some("f"),
+            Some(column),
+            Some("s"),
+            Some("t"),
+            Some(referenced),
+            Some("CASCADE"),
+            Some("NO ACTION"),
+            None,
+            None,
+        ])
     }
 
     #[test]
     fn constraints_group_columns_and_rank_by_kind() {
         let rows = vec![
-            constraint_row([
-                Some("fk_o"),
-                Some("fk_o"),
-                Some("f"),
-                Some("a"),
-                Some("s"),
-                Some("t"),
-                Some("x"),
-                Some("CASCADE"),
-                Some("NO ACTION"),
-                None,
-            ]),
-            constraint_row([
-                Some("fk_o"),
-                Some("fk_o"),
-                Some("f"),
-                Some("b"),
-                Some("s"),
-                Some("t"),
-                Some("y"),
-                Some("CASCADE"),
-                Some("NO ACTION"),
-                None,
-            ]),
-            constraint_row([
-                Some("pk"),
-                Some("pk"),
-                Some("p"),
-                Some("id"),
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-            ]),
+            fk_row("a", "x"),
+            fk_row("b", "y"),
+            key_row("pk", "p", "id", None),
         ];
         let out = constraints(Engine::Mysql, rows);
         assert_eq!(out.len(), 2);
@@ -784,11 +886,23 @@ mod tests {
     }
 
     #[test]
+    fn mssql_keys_keep_clustering_and_exclusion_sorts_last() {
+        let rows = vec![
+            key_row("ex", "x", "during", None),
+            key_row("pk", "p", "id", Some("NONCLUSTERED")),
+        ];
+        let out = constraints(Engine::Mssql, rows);
+        assert_eq!(out[0].definition, "PRIMARY KEY NONCLUSTERED ([id])");
+        assert_eq!(out[1].kind, ConstraintKind::Exclusion);
+    }
+
+    #[test]
     fn a_given_definition_wins_and_sqlite_references_stay_unqualified() {
-        let given = constraint_row([
-            Some("c"),
-            Some("c"),
-            Some("c"),
+        let c = Some("c");
+        let given = cells([
+            c,
+            c,
+            c,
             None,
             None,
             None,
@@ -796,12 +910,13 @@ mod tests {
             None,
             None,
             Some("CHECK (n > 0)"),
+            None,
         ]);
         assert_eq!(
             constraints(Engine::Postgres, vec![given])[0].definition,
             "CHECK (n > 0)"
         );
-        let fk = constraint_row([
+        let fk = cells([
             Some("fk0"),
             None,
             Some("f"),
@@ -811,6 +926,7 @@ mod tests {
             Some("id"),
             Some("NO ACTION"),
             Some("SET NULL"),
+            None,
             None,
         ]);
         let out = constraints(Engine::Sqlite, vec![fk]);
@@ -822,8 +938,8 @@ mod tests {
     }
 
     #[test]
-    fn indexes_group_consecutive_columns() {
-        let row = |name: &str, col: &str| {
+    fn indexes_group_consecutive_columns_and_split_included_ones() {
+        let row = |name: &str, col: &str, included: i64| {
             vec![
                 text(name),
                 Value::Int(1),
@@ -831,11 +947,19 @@ mod tests {
                 Value::Null,
                 Value::Null,
                 text(col),
+                Value::Int(included),
+                Value::Null,
             ]
         };
-        let out = indexes(vec![row("i", "a"), row("i", "b"), row("j", "c")]);
+        let out = indexes(vec![
+            row("i", "a", 0),
+            row("i", "b", 0),
+            row("i", "c", 1),
+            row("j", "d", 0),
+        ]);
         assert_eq!(out.len(), 2);
         assert_eq!(out[0].columns, vec!["a", "b"]);
+        assert_eq!(out[0].included, vec!["c"]);
         assert!(out[0].unique && !out[0].primary);
     }
 
@@ -857,15 +981,40 @@ mod tests {
         }
     }
 
+    fn index(name: &str, columns: &[&str], definition: Option<&str>) -> IndexDetail {
+        IndexDetail {
+            name: name.into(),
+            columns: columns.iter().map(|c| (*c).to_owned()).collect(),
+            unique: false,
+            primary: false,
+            method: None,
+            definition: definition.map(Into::into),
+            included: Vec::new(),
+            filter: None,
+        }
+    }
+
+    fn table(schema: &str, name: &str) -> TableRef {
+        TableRef {
+            schema: schema.into(),
+            table: name.into(),
+            qualify: true,
+        }
+    }
+
     #[test]
     fn postgres_ddl_is_rebuilt_with_constraints_indexes_and_comments() {
-        let table = TableRef {
-            schema: "public".into(),
-            table: "users".into(),
-            qualify: true,
-        };
         let mut name = column("name", "text", true, Some("'x'::text"), None);
         name.comment = Some("it's".into());
+        let primary = IndexDetail {
+            unique: true,
+            primary: true,
+            ..index(
+                "users_pkey",
+                &["id"],
+                Some("CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"),
+            )
+        };
         let details = TableDetails {
             columns: vec![
                 column(
@@ -885,26 +1034,12 @@ mod tests {
                 ),
             ],
             indexes: vec![
-                IndexDetail {
-                    name: "users_pkey".into(),
-                    columns: vec!["id".into()],
-                    unique: true,
-                    primary: true,
-                    method: None,
-                    definition: Some(
-                        "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)".into(),
-                    ),
-                },
-                IndexDetail {
-                    name: "users_name".into(),
-                    columns: vec!["name".into()],
-                    unique: false,
-                    primary: false,
-                    method: None,
-                    definition: Some(
-                        "CREATE INDEX users_name ON public.users USING btree (name)".into(),
-                    ),
-                },
+                primary,
+                index(
+                    "users_name",
+                    &["name"],
+                    Some("CREATE INDEX users_name ON public.users USING btree (name)"),
+                ),
             ],
             constraints: vec![ConstraintDetail {
                 name: Some("users_pkey".into()),
@@ -915,7 +1050,13 @@ mod tests {
             comment: None,
             ddl: String::new(),
         };
-        let ddl = built_ddl(Engine::Postgres, &table, &details);
+        let ddl = built_ddl(
+            Engine::Postgres,
+            &table("public", "users"),
+            &details,
+            "TABLE",
+            "",
+        );
         assert_eq!(
             ddl,
             "CREATE TABLE \"public\".\"users\" (\n  \"id\" integer GENERATED ALWAYS AS IDENTITY NOT NULL,\n  \
@@ -927,31 +1068,67 @@ mod tests {
     }
 
     #[test]
+    fn postgres_keeps_partitioning_and_materialized_views() {
+        let details = TableDetails {
+            columns: vec![column("at", "date", false, None, None)],
+            ..TableDetails::default()
+        };
+        let partitioned = built_ddl(
+            Engine::Postgres,
+            &table("public", "events"),
+            &details,
+            "TABLE",
+            " PARTITION BY RANGE (at)",
+        );
+        assert!(partitioned.starts_with("CREATE TABLE \"public\".\"events\" (\n  \"at\" date NOT NULL\n) PARTITION BY RANGE (at);"));
+        let with_index = TableDetails {
+            indexes: vec![index(
+                "mv_at",
+                &["at"],
+                Some("CREATE INDEX mv_at ON public.mv USING btree (at)"),
+            )],
+            ..details
+        };
+        let view = view_ddl(
+            Engine::Postgres,
+            &table("public", "mv"),
+            " SELECT 1 AS at;",
+            true,
+            &with_index,
+        );
+        assert_eq!(
+            view,
+            "CREATE MATERIALIZED VIEW \"public\".\"mv\" AS\nSELECT 1 AS at;\n\n\
+             CREATE INDEX mv_at ON public.mv USING btree (at);\n"
+        );
+    }
+
+    #[test]
     fn mssql_ddl_uses_go_batches_and_builds_indexes() {
-        let table = TableRef {
-            schema: "dbo".into(),
-            table: "t".into(),
-            qualify: true,
+        let filtered = IndexDetail {
+            unique: true,
+            method: Some("NONCLUSTERED".into()),
+            included: vec!["total".into()],
+            filter: Some("([deleted] IS NULL)".into()),
+            ..index("ix", &["id"], None)
+        };
+        let columnstore = IndexDetail {
+            method: Some("CLUSTERED COLUMNSTORE".into()),
+            ..index("cci", &[], None)
         };
         let details = TableDetails {
             columns: vec![
                 column("id", "int", false, None, Some("IDENTITY(1,1)")),
                 column("total", "int", true, None, Some("AS ([id]*(2)) PERSISTED")),
             ],
-            indexes: vec![IndexDetail {
-                name: "ix".into(),
-                columns: vec!["id".into()],
-                unique: false,
-                primary: false,
-                method: Some("NONCLUSTERED".into()),
-                definition: None,
-            }],
+            indexes: vec![filtered, columnstore],
             ..TableDetails::default()
         };
         assert_eq!(
-            built_ddl(Engine::Mssql, &table, &details),
+            built_ddl(Engine::Mssql, &table("dbo", "t"), &details, "TABLE", ""),
             "CREATE TABLE [dbo].[t] (\n  [id] int IDENTITY(1,1) NOT NULL,\n  [total] AS ([id]*(2)) PERSISTED\n)\nGO\n\n\
-             CREATE NONCLUSTERED INDEX [ix] ON [dbo].[t] ([id])\nGO\n"
+             CREATE UNIQUE NONCLUSTERED INDEX [ix] ON [dbo].[t] ([id]) INCLUDE ([total]) WHERE ([deleted] IS NULL)\nGO\n\n\
+             CREATE CLUSTERED COLUMNSTORE INDEX [cci] ON [dbo].[t]\nGO\n"
         );
     }
 }

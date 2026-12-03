@@ -312,7 +312,8 @@
         "primary_key": "Primärschlüssel",
         "unique": "Eindeutig",
         "foreign_key": "Fremdschlüssel",
-        "check": "Check"
+        "check": "Check",
+        "exclusion": "Ausschluss"
       },
       "unnamed": "Ohne Namen",
       "openDdl": "In Abfrage-Tab öffnen",

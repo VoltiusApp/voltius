@@ -606,6 +606,37 @@ describe("databaseStore", () => {
       expect(db.dbExecute).toHaveBeenCalledTimes(2);
     });
 
+    it("keeps a table tab's row limit while another run holds the connection", async () => {
+      scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(1), "SELECT 9": selectOne(9) });
+      await store().openTable(ID, { schema: "public", table: "orders" });
+      const table = state().id;
+      const release = hold();
+      store().addTab(ID);
+      const running = store().run(ID, "SELECT 9");
+      store().selectTab(ID, table);
+      store().setRowLimit(ID, 100);
+      expect(state().rowLimit).toBe(1000);
+      release();
+      await running;
+      expect(db.dbExecute).toHaveBeenCalledTimes(2);
+    });
+
+    it("reloads a table tab after Apply and keeps the table as the export target", async () => {
+      const preview = 'SELECT * FROM "public"."t" LIMIT 1000;';
+      scripted({ [preview]: selectOne(1) });
+      await store().openTable(ID, { schema: "public", table: "t" });
+      store().stage(ID, { type: "add" });
+      store().stage(ID, { type: "set", row: "n1", cells: { 0: "5" } });
+      const plan = {
+        target: { schema: "public", table: "t", primaryKey: ["n"] },
+        columns: [{ name: "n", type_name: "int4", nullable: false, primary_key: true, generated: false, comparable: true }],
+        key: [0],
+      };
+      expect(await store().applyChanges(ID, plan)).toBe(true);
+      expect(db.dbExecute.mock.calls.map((c) => c[1])).toEqual([preview, preview]);
+      expect(state().resultTable).toEqual({ schema: "public", table: "t" });
+    });
+
     it("loads a table's structure once per view and reloads it on demand", async () => {
       const details = { columns: [], indexes: [], constraints: [], comment: null, ddl: "CREATE TABLE t ();" };
       db.dbDescribeTable.mockResolvedValue(details);
@@ -621,6 +652,8 @@ describe("databaseStore", () => {
       await store().loadTableView(ID, true);
       expect(state().detailsError?.message).toBe("permission denied");
       expect(state().details).toEqual(details);
+      store().dismissDetailsError(ID);
+      expect(state().detailsError).toBeNull();
     });
 
     it("opens a table's SELECT as a query tab, and drafts land in a query tab, never a table's", async () => {

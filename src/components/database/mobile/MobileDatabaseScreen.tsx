@@ -552,21 +552,17 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
 }
 
 function TableViewBar({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
-  const { t } = useTranslation();
   const setTableView = useDatabaseStore((s) => s.setTableView);
   const views = useTableViewOptions();
   const tab = activeTab(session);
-  const ddl = useDdlActions(sessionId, session);
+  const actions = useDdlActions(sessionId, session);
+  const running = isRunning(tab) && tab.view !== "data";
   return (
     <div data-mobile-db-table-views className="shrink-0 flex items-center gap-2 px-4 pt-1 pb-2">
       <Pills value={tab.view} onChange={(view) => void setTableView(sessionId, view)} options={views.map(({ value, label }) => ({ value, label }))} />
-      {tab.view === "ddl" && (
-        <>
-          <span className="ml-auto" />
-          <IconOnlyButton {...HEADER_BUTTON} icon={ddl.copied ? "lucide:check" : "lucide:copy"} label={t("common.action.copy")} disabled={!ddl.ddl} onClick={ddl.copy} />
-          <IconOnlyButton {...HEADER_BUTTON} icon="lucide:square-pen" label={t("database.table.openDdl")} disabled={!ddl.ddl} onClick={ddl.open} />
-        </>
-      )}
+      <span className="ml-auto" />
+      {running && <RunButton sessionId={sessionId} session={session} className="h-10 px-4 rounded-full text-sm" />}
+      {actions.map((a) => <IconOnlyButton key={a.key} {...HEADER_BUTTON} icon={a.icon} label={a.label} disabled={a.disabled} onClick={a.onClick} />)}
     </div>
   );
 }

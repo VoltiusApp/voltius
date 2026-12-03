@@ -113,7 +113,6 @@ export interface DbRowChange {
   kinds?: Record<string, DbValueKind>;
 }
 
-/** The single table a plain `SELECT` reads, its schema as the session resolves it (null when it can't), or null. */
 export interface DbColumnDetail {
   name: string;
   type_name: string;
@@ -131,8 +130,10 @@ export interface DbIndexDetail {
   primary: boolean;
   method: string | null;
   definition: string | null;
+  included: string[];
+  filter: string | null;
 }
-export type DbConstraintKind = "primary_key" | "unique" | "foreign_key" | "check";
+export type DbConstraintKind = "primary_key" | "unique" | "foreign_key" | "check" | "exclusion";
 export interface DbConstraintDetail { name: string | null; kind: DbConstraintKind; columns: string[]; definition: string }
 export interface DbTableDetails {
   columns: DbColumnDetail[];
@@ -146,6 +147,7 @@ export function dbDescribeTable(sessionId: string, table: { schema: string; tabl
   return invoke("db_describe_table", { sessionId, table });
 }
 
+/** The single table a plain `SELECT` reads, its schema as the session resolves it (null when it can't), or null. */
 export function dbEditSource(sessionId: string, sql: string): Promise<DbEditSource | null> {
   return invoke("db_edit_source", { sessionId, sql });
 }

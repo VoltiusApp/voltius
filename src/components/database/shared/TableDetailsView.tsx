@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import type { DbTableDetails } from "@/services/database";
+import type { DbConstraintDetail, DbTableDetails } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
 import { activeTab, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
@@ -14,7 +14,6 @@ import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import { writeClipboard } from "@/utils/clipboard";
 import { formatNumber } from "@/utils/localeFormat";
 import { SqlPreview } from "./SqlEditor";
-import { CopyButton } from "./CopyButton";
 import { columnIcon } from "./SchemaTreeRow";
 
 type Layout = "table" | "list";
@@ -37,6 +36,14 @@ interface Section {
   heads: [string, string, string, string];
   items: Item[];
 }
+
+const CONSTRAINT_ICON: Record<DbConstraintDetail["kind"], string> = {
+  primary_key: "lucide:key-round",
+  unique: "lucide:fingerprint",
+  foreign_key: "lucide:link",
+  check: "lucide:shield-check",
+  exclusion: "lucide:split",
+};
 
 const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ") || null;
 
@@ -78,7 +85,7 @@ function sections(t: TFunction, details: DbTableDetails): Section[] {
       heads: [head("name"), head("columns"), head("kind"), head("definition")],
       items: details.constraints.map((c, n) => ({
         key: c.name ?? `#${n}`,
-        icon: c.kind === "primary_key" ? "lucide:key-round" : c.kind === "foreign_key" ? "lucide:link" : c.kind === "unique" ? "lucide:fingerprint" : "lucide:shield-check",
+        icon: CONSTRAINT_ICON[c.kind],
         iconColor: c.kind === "primary_key" ? FOLDER_ICON_COLOR : undefined,
         name: c.name ?? t("database.table.unnamed"),
         muted: !c.name,
@@ -183,36 +190,46 @@ function Ddl({ ddl, engine, layout }: { ddl: string; engine: DbSessionState["eng
   );
 }
 
-export function useDdlActions(sessionId: string, session: DbSessionState) {
+export interface ViewAction { key: string; icon: string; label: string; title?: string; disabled: boolean; onClick: () => void }
+
+export function useDdlActions(sessionId: string, session: DbSessionState): ViewAction[] {
   const { t } = useTranslation();
   const addTab = useDatabaseStore((s) => s.addTab);
   const { copied, flash } = useCopiedFlash(1500);
   const tab = activeTab(session);
   const ddl = tab.details?.ddl ?? null;
-  return {
-    ddl,
-    copied,
-    copy: () => { if (ddl) void writeClipboard(ddl).then(() => flash()); },
-    open: () => { if (ddl && tab.table) addTab(sessionId, { name: t("database.table.ddlTab", { table: tab.table.table }), text: ddl }); },
-  };
+  if (tab.view !== "ddl") return [];
+  return [
+    {
+      key: "copy",
+      icon: copied ? "lucide:check" : "lucide:copy",
+      label: copied ? t("database.workspace.results.copied") : t("common.action.copy"),
+      disabled: !ddl,
+      onClick: () => { if (ddl) void writeClipboard(ddl).then(() => flash()); },
+    },
+    {
+      key: "open",
+      icon: "lucide:square-pen",
+      label: t("database.table.openDdl"),
+      title: t("database.table.openDdlTip"),
+      disabled: !ddl,
+      onClick: () => { if (ddl && tab.table) addTab(sessionId, { name: t("database.table.ddlTab", { table: tab.table.table }), text: ddl }); },
+    },
+  ];
 }
 
-function DdlHeader({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
+function DetailsHeader({ sessionId, session, details }: { sessionId: string; session: DbSessionState; details: DbTableDetails }) {
   const { t } = useTranslation();
-  const { ddl, copied, copy, open } = useDdlActions(sessionId, session);
+  const actions = useDdlActions(sessionId, session);
   return (
-    <>
-      <CopyButton copied={copied} disabled={!ddl} onClick={copy} />
-      <ToolbarButton
-        icon="lucide:square-pen"
-        iconSize={14}
-        label={t("database.table.openDdl")}
-        title={t("database.table.openDdlTip")}
-        className="h-7! px-2.5! text-xs!"
-        disabled={!ddl}
-        onClick={open}
-      />
-    </>
+    <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
+      <span className="text-xs text-(--t-text-secondary) tabular-nums whitespace-nowrap truncate">{detailsSummary(t, details)}</span>
+      {actions.length > 0 && (
+        <span className="ml-auto flex items-center gap-2">
+          {actions.map(({ key, ...a }) => <ToolbarButton key={key} iconSize={14} className="h-7! px-2.5! text-xs!" {...a} />)}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -222,6 +239,7 @@ export function TableDetailsView({ sessionId, session, layout, header = true }: 
 }) {
   const { t } = useTranslation();
   const loadTableView = useDatabaseStore((s) => s.loadTableView);
+  const dismissDetailsError = useDatabaseStore((s) => s.dismissDetailsError);
   const tab = activeTab(session);
   const { details, detailsError, detailsLoading, view } = tab;
   let body: ReactNode = null;
@@ -233,20 +251,21 @@ export function TableDetailsView({ sessionId, session, layout, header = true }: 
         <span className="text-sm text-(--t-text-secondary)">{t("database.table.loading")}</span>
       </div>
     );
+  } else if (!detailsError) {
+    body = (
+      <div className="flex flex-1 items-center justify-center">
+        <ToolbarButton icon="lucide:refresh-cw" iconSize={16} label={t("database.table.refresh")} onClick={() => void loadTableView(sessionId, true)} />
+      </div>
+    );
   }
   return (
     <>
-      {header && details && (
-        <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
-          <span className="text-xs text-(--t-text-secondary) tabular-nums whitespace-nowrap truncate">{detailsSummary(t, details)}</span>
-          {view === "ddl" && <span className="ml-auto flex items-center gap-2"><DdlHeader sessionId={sessionId} session={session} /></span>}
-        </div>
-      )}
+      {header && details && <DetailsHeader sessionId={sessionId} session={session} details={details} />}
       {detailsError && (
         <ErrorBanner
           className={layout === "list" ? "mx-4 mb-2" : "mx-3 mt-3"}
           error={describeError(detailsError, t)}
-          onDismiss={() => void loadTableView(sessionId, true)}
+          onDismiss={() => dismissDetailsError(sessionId)}
         />
       )}
       {body}

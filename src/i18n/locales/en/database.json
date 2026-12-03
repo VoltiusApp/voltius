@@ -312,7 +312,8 @@
         "primary_key": "Primary key",
         "unique": "Unique",
         "foreign_key": "Foreign key",
-        "check": "Check"
+        "check": "Check",
+        "exclusion": "Exclusion"
       },
       "unnamed": "Unnamed",
       "openDdl": "Open in query tab",

@@ -331,9 +331,7 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
         disabled={!connected || loading || (tab.view === "data" && isBusy(session))}
         onClick={() => void loadTableView(sessionId, true)}
       />
-      {tab.view === "data" && (
-        <CancelButton sessionId={sessionId} running={running} />
-      )}
+      <CancelButton sessionId={sessionId} running={running} />
       <div className="ml-auto flex items-center gap-2">
         <ToolbarButton
           compact

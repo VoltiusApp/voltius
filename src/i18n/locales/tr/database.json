@@ -312,7 +312,8 @@
         "primary_key": "Birincil anahtar",
         "unique": "Benzersiz",
         "foreign_key": "Yabancı anahtar",
-        "check": "Denetim"
+        "check": "Denetim",
+        "exclusion": "Dışlama"
       },
       "unnamed": "Adsız",
       "openDdl": "Sorgu sekmesinde aç",

@@ -295,7 +295,8 @@
         "primary_key": "主键",
         "unique": "唯一",
         "foreign_key": "外键",
-        "check": "检查"
+        "check": "检查",
+        "exclusion": "排除"
       },
       "unnamed": "未命名",
       "openDdl": "在查询标签页中打开",
