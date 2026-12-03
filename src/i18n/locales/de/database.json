@@ -57,7 +57,13 @@
       "test": "Testen",
       "testTitle": "Mit diesen Einstellungen verbinden und die Verbindung wieder schließen",
       "testSucceeded": "Mit {{name}} verbunden.",
-      "testFailed": "Verbindung fehlgeschlagen: {{error}}"
+      "testFailed": "Verbindung fehlgeschlagen: {{error}}",
+      "route": "Verbinden über",
+      "routeTcp": "TCP",
+      "routeSocket": "Unix-Socket",
+      "socketPath": "Socket-Pfad",
+      "socketHint": "Wird auf dem letzten Sprunghost geöffnet. MariaDB- und MySQL-Konten mit unix_socket melden sich als SSH-Benutzer an, ohne Passwort.",
+      "socketNeedsJumpHost": "Trag den Host, auf dem die Datenbank läuft, als Sprunghost ein, dort wird der Socket geöffnet."
     },
     "card": {
       "openTitle": "Datenbank öffnen"

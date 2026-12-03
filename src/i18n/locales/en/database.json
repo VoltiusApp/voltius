@@ -57,7 +57,13 @@
       "test": "Test",
       "testTitle": "Open a connection with these settings, then close it",
       "testSucceeded": "Connected to {{name}}.",
-      "testFailed": "Connection failed: {{error}}"
+      "testFailed": "Connection failed: {{error}}",
+      "route": "Connect through",
+      "routeTcp": "TCP",
+      "routeSocket": "Unix socket",
+      "socketPath": "Socket path",
+      "socketHint": "Opened on the last jump host. MariaDB and MySQL accounts that use unix_socket sign in as the SSH user, without a password.",
+      "socketNeedsJumpHost": "Add the host the database runs on as a jump host, the socket is opened there."
     },
     "card": {
       "openTitle": "Open database"

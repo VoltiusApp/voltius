@@ -57,7 +57,13 @@
       "test": "Testar",
       "testTitle": "Abrir uma ligação com estas definições e depois fechá-la",
       "testSucceeded": "Ligado a {{name}}.",
-      "testFailed": "A ligação falhou: {{error}}"
+      "testFailed": "A ligação falhou: {{error}}",
+      "route": "Ligar através de",
+      "routeTcp": "TCP",
+      "routeSocket": "Socket Unix",
+      "socketPath": "Caminho do socket",
+      "socketHint": "Aberto no último anfitrião de salto. As contas MariaDB e MySQL que usam unix_socket entram como o utilizador SSH, sem palavra-passe.",
+      "socketNeedsJumpHost": "Adicione o anfitrião onde a base de dados corre como anfitrião de salto, o socket é aberto lá."
     },
     "card": {
       "openTitle": "Abrir base de dados"

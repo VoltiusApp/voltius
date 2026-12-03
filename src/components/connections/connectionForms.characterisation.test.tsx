@@ -886,3 +886,18 @@ test("the client certificate row is greyed out for SQL Server", () => {
   renderSsh({ initial: databaseHost({ host: "sql", port: 1433, database: { engine: "mssql" } }) });
   expect(screen.getByText("database.form.clientCertUnsupported")).toBeTruthy();
 });
+
+test("a database host on a socket path shows the socket field instead of host, port and TLS", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "/run/mysqld/mysqld.sock", port: 3306, database: { engine: "mariadb" } }) });
+  expect((document.querySelector("[data-database-socket]") as HTMLInputElement).value).toBe("/run/mysqld/mysqld.sock");
+  expect(screen.queryByText("database.form.sectionTls")).toBeNull();
+  expect(screen.queryByPlaceholderText("connections.form.hostPlaceholder")).toBeNull();
+});
+
+test("back_to_tcp_clears_the_socket_path", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "/run/mysqld/mysqld.sock", port: 3306, database: { engine: "mariadb" } }) });
+  fireEvent.click(screen.getByText("database.form.routeTcp"));
+  expect(document.querySelector("[data-database-socket]")).toBeNull();
+  expect((screen.getByPlaceholderText("connections.form.hostPlaceholder") as HTMLInputElement).value).toBe("");
+  expect(screen.getByText("database.form.sectionTls")).toBeTruthy();
+});
