@@ -246,7 +246,7 @@
         "hostNetwork": "Host-Netzwerk, über {{host}}"
       },
       "noAddress": "Keine vom Host erreichbare Adresse",
-      "rootless": "Rootless Podman: Der Host erreicht keine Container-Adressen. Veröffentliche den Port (z. B. -p 127.0.0.1:5432:5432), um sie zu importieren.",
+      "rootless": "Rootless Podman: Der Host erreicht keine Container-Adressen. Veröffentliche den Port, um sie zu importieren, zum Beispiel:",
       "duplicate": "Bereits importiert",
       "saved": "Importiert",
       "rowFailed": "Nicht importiert: {{error}}",
@@ -259,6 +259,8 @@
       "import": "{{n}} importieren",
       "imported": "Datenbank-Hosts importiert: {{n}}",
       "importFailed": "Nicht importiert: {{n}}. Jede Zeile nennt den Grund; Importieren versucht sie erneut.",
+      "savedCount": "Importiert: {{n}}.",
+      "failedOne": "Nicht importiert: {{error}}. Importieren versucht es erneut.",
       "noPermission": "Du kannst diesem Tresor keine Hosts hinzufügen.",
       "resolveStep": "Container-Adresse",
       "containerTarget": "Container",

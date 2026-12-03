@@ -246,7 +246,7 @@
         "hostNetwork": "host network, through {{host}}"
       },
       "noAddress": "No address the host can reach",
-      "rootless": "Rootless Podman: the host can't reach container addresses. Publish the port (for example -p 127.0.0.1:5432:5432) to import it.",
+      "rootless": "Rootless Podman: the host can't reach container addresses. Publish the port to import it, for example:",
       "duplicate": "Already imported",
       "saved": "Imported",
       "rowFailed": "Not imported: {{error}}",
@@ -259,6 +259,8 @@
       "import": "Import {{n}}",
       "imported": "Database hosts imported: {{n}}",
       "importFailed": "Not imported: {{n}}. Each row says why; Import tries them again.",
+      "savedCount": "Imported: {{n}}.",
+      "failedOne": "Not imported: {{error}}. Import tries it again.",
       "noPermission": "You can't add hosts to this vault.",
       "resolveStep": "Container address",
       "containerTarget": "Container",

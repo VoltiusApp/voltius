@@ -1,6 +1,8 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import type { Connection } from "@/types";
-import { discoveredHost, discoveryRows, importable, importRows, isDuplicate, type DiscoveredDatabase } from "./discovery";
+import i18n from "@/i18n";
+import { discoveredHost, discoveryFooter, discoveryFootnote, discoveryRows, importable, importRows, isDuplicate, type DiscoveredDatabase } from "./discovery";
 
 const found = (over: Partial<DiscoveredDatabase> = {}): DiscoveredDatabase => ({
   containerId: "c1",
@@ -153,5 +155,38 @@ describe("database discovery", () => {
     expect(rows[3].choice.name).toBe("Shop / orders-db");
     expect(rows[1].choice.name).toBe("shop-db");
     expect(importable({ ...rows[0], choice: { ...rows[0].choice, selected: true } })).toBe(false);
+  });
+
+  it("offers the import footer only once there are rows, and only a retry after a failed or empty search", () => {
+    const rows = discoveryRows([found()], "ssh1", []);
+    expect(discoveryFooter("loading", [])).toBe("cancel");
+    expect(discoveryFooter("error", [])).toBe("retry");
+    expect(discoveryFooter("ready", [])).toBe("retry");
+    expect(discoveryFooter("ready", rows)).toBe("import");
+  });
+
+  it("words the footnote from what the import did", async () => {
+    const t = i18n.getFixedT("en");
+    const existing = [dbHost({ database: { engine: "postgres", database: "four" } })];
+    const rows = discoveryRows(
+      [found({ containerId: "a", database: "one" }), found({ containerId: "b", database: "two" }), found({ containerId: "c", database: "three" }), found({ containerId: "d", database: "four" })],
+      "ssh1",
+      existing,
+    );
+    expect(discoveryFootnote(rows, "bastion", t)).toBe(
+      "Nothing is saved until you import. Each database connects through bastion and is saved in its vault. Already imported, skipped: 1.",
+    );
+
+    const fail = (names: string[]) => async (host: { data: { database?: { database?: string } } }) => {
+      if (names.includes(host.data.database!.database!)) throw new Error("disk full");
+    };
+    const one = await importRows(rows, { id: "ssh1", vault_id: "personal" }, existing, fail(["two"]));
+    expect(discoveryFootnote(one, "bastion", t)).toBe("Imported: 2. Not imported: disk full. Import tries it again. Already imported, skipped: 1.");
+    expect(one.filter(importable).map((r) => r.found.database)).toEqual(["two"]);
+
+    const two = await importRows(rows, { id: "ssh1", vault_id: "personal" }, existing, fail(["two", "three"]));
+    expect(discoveryFootnote(two, "bastion", t)).toBe(
+      "Imported: 1. Not imported: 2. Each row says why; Import tries them again. Already imported, skipped: 1.",
+    );
   });
 });

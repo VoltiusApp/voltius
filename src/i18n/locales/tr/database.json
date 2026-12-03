@@ -246,7 +246,7 @@
         "hostNetwork": "sunucu ağı, {{host}} üzerinden"
       },
       "noAddress": "Sunucunun erişebildiği bir adres yok",
-      "rootless": "Rootless Podman: sunucu kapsayıcı adreslerine erişemez. İçe aktarmak için portu yayımlayın (örneğin -p 127.0.0.1:5432:5432).",
+      "rootless": "Rootless Podman: sunucu kapsayıcı adreslerine erişemez. İçe aktarmak için portu yayımlayın, örneğin:",
       "duplicate": "Zaten içe aktarıldı",
       "saved": "İçe aktarıldı",
       "rowFailed": "İçe aktarılmadı: {{error}}",
@@ -259,6 +259,8 @@
       "import": "{{n}} içe aktar",
       "imported": "İçe aktarılan veritabanı sunucuları: {{n}}",
       "importFailed": "İçe aktarılmayan: {{n}}. Her satır nedenini gösterir; İçe aktar yeniden dener.",
+      "savedCount": "İçe aktarılan: {{n}}.",
+      "failedOne": "İçe aktarılmadı: {{error}}. İçe aktar yeniden dener.",
       "noPermission": "Bu kasaya sunucu ekleyemezsiniz.",
       "resolveStep": "Kapsayıcı adresi",
       "containerTarget": "Kapsayıcı",

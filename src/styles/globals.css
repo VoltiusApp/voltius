@@ -834,6 +834,7 @@ fieldset:disabled :is(input, textarea, button) { cursor: default; }
   input[type="checkbox"]:checked::after, .checkbox-box[data-checked]::after { content: ""; width: 0.3rem; height: 0.55rem; border: solid var(--t-on-accent); border-width: 0 2px 2px 0; transform: translateY(-0.05rem) rotate(45deg); }
   .checkbox-box[data-mixed]::after { content: ""; width: 0.5rem; height: 2px; border-radius: 1px; background: var(--t-on-accent); }
   input[type="checkbox"]:disabled { cursor: default; opacity: 0.6; }
+  :disabled > .checkbox-box { cursor: inherit; }
   input[type="checkbox"]:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 1px; }
   .focus-ring-scope :focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
 }

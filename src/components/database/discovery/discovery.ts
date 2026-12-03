@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { Connection, ConnectionFormData, ContainerEngine, DatabaseEngine, DatabaseEnvironment, DatabaseTlsMode } from "@/types";
 import { databaseSettingsForSave } from "@/components/connections/hostFormDefaults";
 
@@ -74,6 +75,27 @@ export const withDuplicates = (rows: DiscoveryRow[], sourceId: string, existing:
   rows.map((r) => (r.saved ? r : { ...r, duplicate: isDuplicate(r.found, sourceId, existing) }));
 
 export const importable = (row: DiscoveryRow) => row.choice.selected && !!row.found.target && !row.duplicate && !row.saved;
+
+export type DiscoveryPhase = "loading" | "error" | "ready";
+
+export const discoveryFooter = (phase: DiscoveryPhase, rows: DiscoveryRow[]): "cancel" | "retry" | "import" =>
+  phase === "loading" ? "cancel" : phase === "ready" && rows.length > 0 ? "import" : "retry";
+
+export function discoveryFootnote(rows: DiscoveryRow[], host: string, t: TFunction): string {
+  const saved = rows.filter((r) => r.saved).length;
+  const failed = rows.filter((r) => r.error && !r.saved);
+  const duplicates = rows.filter((r) => r.duplicate).length;
+  const parts = saved + failed.length === 0
+    ? [t("database.discover.footnote", { host })]
+    : [
+      saved > 0 && t("database.discover.savedCount", { n: saved }),
+      failed.length === 1
+        ? t("database.discover.failedOne", { error: failed[0].error })
+        : failed.length > 1 && t("database.discover.importFailed", { n: failed.length }),
+    ];
+  if (duplicates > 0) parts.push(t("database.discover.duplicatesSkipped", { n: duplicates }));
+  return parts.filter(Boolean).join(" ");
+}
 
 export function discoveredHost(
   found: DiscoveredDatabase,

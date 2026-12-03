@@ -274,7 +274,7 @@
         "hostNetwork": "síť hostitele, přes {{host}}"
       },
       "noAddress": "Žádná adresa dostupná z hostitele",
-      "rootless": "Podman bez roota: hostitel nedosáhne na adresy kontejnerů. Pro import publikujte port (například -p 127.0.0.1:5432:5432).",
+      "rootless": "Podman bez roota: hostitel nedosáhne na adresy kontejnerů. Pro import publikujte port, například:",
       "duplicate": "Již importováno",
       "saved": "Importováno",
       "rowFailed": "Neimportováno: {{error}}",
@@ -287,6 +287,8 @@
       "import": "Importovat {{n}}",
       "imported": "Importováno databázových hostitelů: {{n}}",
       "importFailed": "Neimportováno: {{n}}. U každého řádku je důvod; Importovat je zkusí znovu.",
+      "savedCount": "Importováno: {{n}}.",
+      "failedOne": "Neimportováno: {{error}}. Importovat to zkusí znovu.",
       "noPermission": "Do tohoto trezoru nemůžete přidávat hostitele.",
       "resolveStep": "Adresa kontejneru",
       "containerTarget": "Kontejner",

@@ -260,7 +260,7 @@
         "hostNetwork": "réseau de l'hôte, via {{host}}"
       },
       "noAddress": "Aucune adresse joignable depuis l'hôte",
-      "rootless": "Podman sans root : l'hôte ne peut pas joindre les adresses des conteneurs. Publiez le port (par exemple -p 127.0.0.1:5432:5432) pour l'importer.",
+      "rootless": "Podman sans root : l'hôte ne peut pas joindre les adresses des conteneurs. Publiez le port pour l'importer, par exemple :",
       "duplicate": "Déjà importée",
       "saved": "Importée",
       "rowFailed": "Non importée : {{error}}",
@@ -273,6 +273,8 @@
       "import": "Importer {{n}}",
       "imported": "Hôtes de base de données importés : {{n}}",
       "importFailed": "Non importées : {{n}}. Chaque ligne indique pourquoi ; Importer les retente.",
+      "savedCount": "Importées : {{n}}.",
+      "failedOne": "Non importée : {{error}}. Importer la retente.",
       "noPermission": "Vous ne pouvez pas ajouter d'hôtes à ce coffre.",
       "resolveStep": "Adresse du conteneur",
       "containerTarget": "Conteneur",

@@ -20,12 +20,16 @@ import { usePermissions } from "@/hooks/usePermission";
 import { closeDatabaseDiscovery, useDatabaseDiscoveryStore } from "@/stores/databaseDiscoveryStore";
 import { cancelDiscovery, discoverDatabases, discoveryErrorMessage, importDiscovered } from "@/services/databaseDiscovery";
 import { appToast } from "@/services/appToast";
+import { GREYED_CLASS } from "@/components/shared/greyed";
+import { useCopyText } from "@/hooks/useCopyText";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { useIsMobile } from "@/utils/platform";
-import { discoveryRows, importable, type DiscoveryChoice, type DiscoveryRow } from "./discovery";
+import { discoveryFooter, discoveryFootnote, discoveryRows, importable, type DiscoveryChoice, type DiscoveryPhase, type DiscoveryRow } from "./discovery";
+
+const FOOTER_BUTTON = "px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5";
 
 type Frame = (parts: { body: ReactNode; footer: ReactNode }) => ReactNode;
-type Phase = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready" };
+type Phase = { kind: Exclude<DiscoveryPhase, "error"> } | { kind: "error"; message: string };
 
 export function DatabaseDiscoveryDialog() {
   const { t } = useTranslation();
@@ -35,7 +39,7 @@ export function DatabaseDiscoveryDialog() {
   if (!source) return null;
   const title = t("database.discover.title", { host: connectionDisplayName(source) });
   const frame: Frame = isMobile
-    ? ({ body, footer }) => <BottomSheet title={title} onClose={closeDatabaseDiscovery} footer={footer}>{body}</BottomSheet>
+    ? ({ body, footer }) => <BottomSheet title={title} onClose={closeDatabaseDiscovery} footer={<div className="px-4 pt-2 pb-3">{footer}</div>}>{body}</BottomSheet>
     : ({ body, footer }) => (
       <Modal onClose={closeDatabaseDiscovery}>
         <ModalCard solid className="flex flex-col w-[min(42rem,calc(100vw-2rem))] max-h-[min(40rem,85vh)]">
@@ -83,7 +87,6 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, choice: { ...r.choice, ...patch } } : r)));
 
   const chosen = rows.filter(importable).length;
-  const duplicates = rows.filter((r) => r.duplicate).length;
   const canCreate = can("EDIT_CONNECTIONS", source.vault_id);
 
   const runImport = async () => {
@@ -109,19 +112,14 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
       {t("database.discover.searching", { host })}
     </div>
   ) : phase.kind === "error" ? (
-    <div className="py-6 space-y-3" data-discovery-state="error">
+    <div className="py-6" data-discovery-state="error">
       <div className="flex items-start gap-2.5 px-4 py-3 rounded-lg text-sm" style={statusSurface("error")}>
         <Icon icon="lucide:circle-alert" width={16} className="shrink-0 mt-0.5" />
         <span className="flex-1 break-words">{phase.message}</span>
       </div>
-      <button type="button" onClick={() => setAttempt((n) => n + 1)} className="btn btn-secondary px-3 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
-        <Icon icon="lucide:rotate-cw" width={14} />
-        {t("database.discover.retry")}
-      </button>
     </div>
   ) : rows.length === 0 ? (
-    <EmptyState size="section" icon="lucide:database" title={t("database.discover.emptyTitle")} body={t("database.discover.emptyBody")}
-      action={{ label: t("database.discover.retry"), icon: "lucide:rotate-cw", onClick: () => setAttempt((n) => n + 1) }} />
+    <EmptyState size="section" icon="lucide:database" title={t("database.discover.emptyTitle")} body={t("database.discover.emptyBody")} />
   ) : (
     <div className="space-y-2 pb-2" data-discovery-state="ready">
       {rows.map((row, i) => (
@@ -130,27 +128,31 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
     </div>
   );
 
+  const footerKind = discoveryFooter(phase.kind, rows);
   const footer = (
-    <div className="space-y-3">
-      <p className="text-xs text-(--t-text-dim)">
-        {t("database.discover.footnote", { host })}
-        {duplicates > 0 && <> {t("database.discover.duplicatesSkipped", { n: duplicates })}</>}
-      </p>
+    <div className="space-y-3" data-discovery-footer={footerKind}>
+      {footerKind === "import" && <p className="text-xs text-(--t-text-dim)" data-discovery-footnote>{discoveryFootnote(rows, host, t)}</p>}
       <div className="flex gap-2 justify-end">
-        <button type="button" onClick={closeDatabaseDiscovery} className="btn btn-secondary px-4 py-2 rounded-lg text-sm font-medium">
+        <button type="button" onClick={closeDatabaseDiscovery} className={`btn btn-secondary ${FOOTER_BUTTON}`}>
           {t("common.action.cancel")}
         </button>
-        <button
+        {footerKind === "retry" && (
+          <button type="button" onClick={() => setAttempt((n) => n + 1)} className={`btn btn-primary ${FOOTER_BUTTON}`}>
+            <Icon icon="lucide:rotate-cw" width={14} />
+            {t("database.discover.retry")}
+          </button>
+        )}
+        {footerKind === "import" && <button
           type="button"
           onClick={() => void runImport()}
           disabled={importing || chosen === 0 || !canCreate}
           title={canCreate ? undefined : t("database.discover.noPermission")}
           data-discovery-import
-          className="btn btn-primary px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5"
+          className={`btn btn-primary ${FOOTER_BUTTON}`}
         >
           {importing && <Icon icon="lucide:loader-circle" width={14} className="animate-spin" />}
           {t("database.discover.import", { n: chosen })}
-        </button>
+        </button>}
       </div>
     </div>
   );
@@ -164,12 +166,16 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
   const [reveal, setReveal] = useState(false);
   const { found, choice, duplicate, saved, error } = row;
   const target = found.target;
-  const blocked = duplicate || !target || !!saved;
+  const inVault = duplicate || !!saved;
+  const blocked = inVault || !target;
+  const blockedReason = saved ? t("database.discover.saved") : duplicate ? t("database.discover.duplicate") : target ? undefined : t("database.discover.noAddress");
+  const title = choice.name || found.container;
+  const publishPort = DATABASE_ENGINE[found.engine].port;
   const settings: DatabaseSettings = { engine: found.engine, environment: choice.environment, read_only: choice.read_only };
-  const detail = (icon: string, text: ReactNode) => (
-    <span className="flex items-center gap-1.5 min-w-0">
-      <Icon icon={icon} width={12} className="shrink-0 text-(--t-text-dim)" />
-      <span className="truncate">{text}</span>
+  const detail = (icon: string, text: ReactNode, textClass = "truncate") => (
+    <span className="flex items-start gap-1.5 min-w-0">
+      <Icon icon={icon} width={12} className="shrink-0 mt-0.5 text-(--t-text-dim)" />
+      <span className={`min-w-0 ${textClass}`}>{text}</span>
     </span>
   );
 
@@ -179,27 +185,30 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
         <button
           type="button"
           role="checkbox"
-          aria-checked={importable(row)}
+          aria-checked={importable(row) || inVault}
           aria-label={choice.name}
           disabled={blocked}
+          title={blockedReason}
           onClick={() => onChange({ selected: !choice.selected })}
-          className="mt-2 disabled:opacity-40"
+          className={`mt-2 ${GREYED_CLASS}`}
         >
-          <CheckboxBox checked={importable(row)} />
+          <CheckboxBox checked={importable(row) || inVault} />
         </button>
         <ConnectionAvatar connection={{ connection_type: "database", database: { engine: found.engine } }} size={32} />
         <div className="flex-1 min-w-0 space-y-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-sm font-medium text-(--t-text-primary) truncate">{choice.name || found.container}</span>
+            <span className="text-sm font-medium text-(--t-text-primary) truncate">{title}</span>
             <span className="text-xs text-(--t-text-dim) shrink-0">{DATABASE_ENGINE[found.engine].label}</span>
             <EnvironmentPill environment={choice.environment} />
             {choice.read_only && <Icon icon="lucide:lock" width={12} className="shrink-0 text-(--t-text-dim)" aria-label={t("database.form.readOnly")} />}
           </div>
-          <div className="text-xs font-mono text-(--t-text-dim) truncate">{found.container} · {found.image}</div>
+          <div className="text-xs font-mono text-(--t-text-dim) truncate">{[title !== found.container && found.container, found.image].filter(Boolean).join(" · ")}</div>
           <div className="grid gap-1 text-xs text-(--t-text-secondary)">
             {target
-              ? detail("lucide:route", <><span className="font-mono">{target.via === "container" ? found.container : target.host}:{target.port}</span> · {t(`database.discover.via.${target.via}`, { host: via, network: target.network ?? "" })}</>)
-              : detail("lucide:circle-off", t(found.rootless ? "database.discover.rootless" : "database.discover.noAddress"))}
+              ? detail("lucide:route", <><span className="font-mono">{target.via !== "container" && target.host}:{target.port}</span> · {t(`database.discover.via.${target.via}`, { host: via, network: target.network ?? "" })}</>, "line-clamp-3 sm:line-clamp-2 wrap-anywhere")
+              : detail("lucide:circle-off", found.rootless
+                ? <>{t("database.discover.rootless")}<CopyCommand command={`-p 127.0.0.1:${publishPort}:${publishPort}`} /></>
+                : t("database.discover.noAddress"), "wrap-anywhere")}
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {detail("lucide:database", found.database ?? t("database.form.databaseNamePlaceholder"))}
               {detail("lucide:user", found.username ?? "—")}
@@ -207,7 +216,7 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
                 <span className="flex items-center gap-1.5 min-w-0">
                   <Icon icon="lucide:key-round" width={12} className="shrink-0 text-(--t-status-connected)" />
                   <span className={reveal ? "font-mono truncate select-all" : "truncate"}>{reveal ? found.password : t("database.discover.passwordFound")}</span>
-                  <span className="relative w-5 h-4 shrink-0"><RevealToggle show={reveal} onToggle={() => setReveal((v) => !v)} /></span>
+                  <span className="relative w-6 h-4 shrink-0"><RevealToggle show={reveal} onToggle={() => setReveal((v) => !v)} /></span>
                 </span>
               ) : detail("lucide:key-round", found.passwordFile ? t("database.discover.passwordFile", { path: found.passwordFile }) : t("database.discover.noPassword"))}
             </div>
@@ -229,7 +238,7 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
           onClick={() => setOpen((v) => !v)}
           disabled={blocked}
           aria-expanded={open}
-          className="p-1.5 rounded-md text-(--t-text-dim) hover:text-(--t-text-primary) disabled:opacity-40"
+          className={`p-1.5 rounded-md text-(--t-text-dim) hover:text-(--t-text-primary) ${GREYED_CLASS}`}
         />
       </div>
       {open && !blocked && (
@@ -249,5 +258,22 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
         </div>
       )}
     </div>
+  );
+}
+
+function CopyCommand({ command }: { command: string }) {
+  const { t } = useTranslation();
+  const { copied, copy } = useCopyText();
+  return (
+    <span className="mt-1 flex w-fit max-w-full items-center gap-1 rounded-md border border-(--t-border) bg-(--t-bg-elevated) pl-1.5 font-mono text-(--t-text-primary)">
+      <span className="min-w-0 select-all wrap-anywhere">{command}</span>
+      <IconOnlyButton
+        icon={copied ? "lucide:check" : "lucide:copy"}
+        label={t(copied ? "terminal.shared.copied" : "common.action.copy")}
+        size={12}
+        onClick={() => copy(command)}
+        className={`p-1 rounded-md transition-colors ${copied ? "text-(--t-accent)" : "text-(--t-text-dim) hover:text-(--t-text-primary)"}`}
+      />
+    </span>
   );
 }

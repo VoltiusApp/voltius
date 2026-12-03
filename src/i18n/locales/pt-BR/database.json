@@ -260,7 +260,7 @@
         "hostNetwork": "rede do host, via {{host}}"
       },
       "noAddress": "Nenhum endereço alcançável pelo host",
-      "rootless": "Podman rootless: o host não alcança os endereços dos contêineres. Publique a porta (por exemplo -p 127.0.0.1:5432:5432) para importá-lo.",
+      "rootless": "Podman rootless: o host não alcança os endereços dos contêineres. Publique a porta para importá-lo, por exemplo:",
       "duplicate": "Já importado",
       "saved": "Importado",
       "rowFailed": "Não importado: {{error}}",
@@ -273,6 +273,8 @@
       "import": "Importar {{n}}",
       "imported": "Hosts de banco de dados importados: {{n}}",
       "importFailed": "Não importados: {{n}}. Cada linha mostra o motivo; Importar tenta de novo.",
+      "savedCount": "Importados: {{n}}.",
+      "failedOne": "Não importado: {{error}}. Importar tenta de novo.",
       "noPermission": "Você não pode adicionar hosts a este cofre.",
       "resolveStep": "Endereço do contêiner",
       "containerTarget": "Contêiner",

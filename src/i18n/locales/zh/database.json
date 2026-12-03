@@ -232,7 +232,7 @@
         "hostNetwork": "主机网络，经由 {{host}}"
       },
       "noAddress": "没有主机可访问的地址",
-      "rootless": "无 root 的 Podman：主机无法访问容器地址。请发布端口（例如 -p 127.0.0.1:5432:5432）后再导入。",
+      "rootless": "无 root 的 Podman：主机无法访问容器地址。请发布端口后再导入，例如：",
       "duplicate": "已导入",
       "saved": "已导入",
       "rowFailed": "未导入：{{error}}",
@@ -245,6 +245,8 @@
       "import": "导入 {{n}} 个",
       "imported": "已导入的数据库主机：{{n}}",
       "importFailed": "未导入：{{n}} 个。每一行都写明了原因；点击导入会重试。",
+      "savedCount": "已导入：{{n}} 个。",
+      "failedOne": "未导入：{{error}}。点击导入会重试。",
       "noPermission": "你无法向此保险库添加主机。",
       "resolveStep": "容器地址",
       "containerTarget": "容器",

@@ -260,7 +260,7 @@
         "hostNetwork": "rede do anfitrião, através de {{host}}"
       },
       "noAddress": "Nenhum endereço alcançável a partir do anfitrião",
-      "rootless": "Podman sem root: o anfitrião não alcança os endereços dos contentores. Publique a porta (por exemplo -p 127.0.0.1:5432:5432) para a importar.",
+      "rootless": "Podman sem root: o anfitrião não alcança os endereços dos contentores. Publique a porta para a importar, por exemplo:",
       "duplicate": "Já importada",
       "saved": "Importada",
       "rowFailed": "Não importada: {{error}}",
@@ -273,6 +273,8 @@
       "import": "Importar {{n}}",
       "imported": "Anfitriões de base de dados importados: {{n}}",
       "importFailed": "Não importadas: {{n}}. Cada linha indica o motivo; Importar tenta-as de novo.",
+      "savedCount": "Importadas: {{n}}.",
+      "failedOne": "Não importada: {{error}}. Importar tenta de novo.",
       "noPermission": "Não pode adicionar anfitriões a este cofre.",
       "resolveStep": "Endereço do contentor",
       "containerTarget": "Contentor",
