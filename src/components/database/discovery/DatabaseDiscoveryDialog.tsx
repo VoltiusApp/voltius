@@ -8,6 +8,7 @@ import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { CheckboxBox } from "@/components/shared/Checkbox";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { EnvironmentPill } from "@/components/shared/HostPill";
+import { IconOnlyButton } from "@/components/database/shared/IconOnlyButton";
 import { RevealToggle } from "@/components/shared/vaultObjectForm";
 import { formIdentifierProps, formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "@/components/shared/Panel";
 import { statusSurface } from "@/components/shared/statusSurface";
@@ -221,16 +222,15 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
             </div>
           )}
         </div>
-        <button
-          type="button"
+        <IconOnlyButton
+          icon={open ? "lucide:chevron-up" : "lucide:chevron-down"}
+          label={t("common.action.edit")}
+          size={16}
           onClick={() => setOpen((v) => !v)}
           disabled={blocked}
           aria-expanded={open}
-          aria-label={t("common.action.edit")}
           className="p-1.5 rounded-md text-(--t-text-dim) hover:text-(--t-text-primary) disabled:opacity-40"
-        >
-          <Icon icon={open ? "lucide:chevron-up" : "lucide:chevron-down"} width={16} />
-        </button>
+        />
       </div>
       {open && !blocked && (
         <div className="px-3 pb-3 space-y-3">
