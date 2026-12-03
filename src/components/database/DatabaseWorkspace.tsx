@@ -33,6 +33,7 @@ import { QueryHistoryList, SavedQueryList, useSaveAction, useTabClose, type Quer
 import { SavedQueryForm, savedQueryFormTitle } from "./shared/SavedQueryForm";
 import { QueryTabStrip } from "./QueryTabStrip";
 import { TableDetailsView } from "./shared/TableDetailsView";
+import { CopyButton } from "./shared/CopyButton";
 import { useTableViewOptions } from "./shared/tableViews";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
@@ -481,15 +482,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
                 hint={filterHint}
                 inputRef={searchRef}
               />
-              <ToolbarButton
-                icon={copied ? "lucide:check" : "lucide:copy"}
-                iconSize={14}
-                label={copied ? t("database.workspace.results.copied") : t("common.action.copy")}
-                title={t("database.workspace.results.copyTip")}
-                className="h-7! px-2.5! text-xs!"
-                disabled={indices.length === 0}
-                onClick={copy}
-              />
+              <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={copy} />
               <ToolbarButton
                 icon="lucide:download"
                 iconSize={14}

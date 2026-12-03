@@ -2,6 +2,7 @@ use crate::session::{bound_rows, Driver, Out};
 use crate::sql::quote_ident;
 use crate::{Collected, DbError, DbErrorKind, Engine, ExecOptions, TableRef, Value};
 use serde::Serialize;
+use std::time::Instant;
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct TableDetails {
@@ -317,6 +318,7 @@ async fn run_rows<D: Driver>(driver: &mut D, sql: &str) -> Result<Vec<Vec<Value>
     let mut collected = Collected::default();
     let mut out = Out::new(&mut collected, ExecOptions::rows(usize::MAX, 4096));
     driver.run(sql, &mut out).await?;
+    out.finish(Instant::now());
     Ok(collected.into_first_rows())
 }
 

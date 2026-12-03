@@ -30,7 +30,7 @@ import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
 import type { DbTableView } from "@/stores/databaseWorkbenchStore";
-import { TableDetailsView, detailsSummary, useDdlActions } from "../shared/TableDetailsView";
+import { TableDetailsView, useDdlActions } from "../shared/TableDetailsView";
 import { useTableViewOptions } from "../shared/tableViews";
 import MobileFilterBar from "@/components/mobile/MobileFilterBar";
 import MobileListRow from "@/components/mobile/MobileListRow";
@@ -560,13 +560,9 @@ function TableViewBar({ sessionId, session }: { sessionId: string; session: DbSe
   return (
     <div data-mobile-db-table-views className="shrink-0 flex items-center gap-2 px-4 pt-1 pb-2">
       <Pills value={tab.view} onChange={(view) => void setTableView(sessionId, view)} options={views.map(({ value, label }) => ({ value, label }))} />
-      {tab.view !== "data" && tab.details && (
-        <span className="ml-auto min-w-0 truncate text-xs text-(--t-text-dim) tabular-nums">
-          {tab.view === "structure" && detailsSummary(t, tab.details)}
-        </span>
-      )}
       {tab.view === "ddl" && (
         <>
+          <span className="ml-auto" />
           <IconOnlyButton {...HEADER_BUTTON} icon={ddl.copied ? "lucide:check" : "lucide:copy"} label={t("common.action.copy")} disabled={!ddl.ddl} onClick={ddl.copy} />
           <IconOnlyButton {...HEADER_BUTTON} icon="lucide:square-pen" label={t("database.table.openDdl")} disabled={!ddl.ddl} onClick={ddl.open} />
         </>

@@ -314,7 +314,7 @@
         "name": "Nome",
         "type": "Tipo",
         "flags": "Marcas",
-        "default": "Predefinição",
+        "details": "Detalhes",
         "columns": "Colunas",
         "definition": "Definição",
         "kind": "Tipo"

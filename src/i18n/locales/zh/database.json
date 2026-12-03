@@ -280,7 +280,7 @@
         "name": "名称",
         "type": "类型",
         "flags": "标记",
-        "default": "默认值",
+        "details": "详情",
         "columns": "列",
         "definition": "定义",
         "kind": "类别"

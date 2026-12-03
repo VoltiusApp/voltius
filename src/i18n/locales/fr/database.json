@@ -314,7 +314,7 @@
         "name": "Nom",
         "type": "Type",
         "flags": "Attributs",
-        "default": "Défaut",
+        "details": "Détails",
         "columns": "Colonnes",
         "definition": "Définition",
         "kind": "Type"

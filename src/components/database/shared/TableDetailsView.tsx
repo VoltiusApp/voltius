@@ -1,14 +1,10 @@
-import { Fragment, useMemo, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import CodeMirror from "@uiw/react-codemirror";
-import { EditorView } from "@codemirror/view";
-import { sql } from "@codemirror/lang-sql";
 import type { DbTableDetails } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
 import { activeTab, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
-import { useCmTheme } from "@/components/filetransfer/editor/useCmTheme";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
@@ -17,7 +13,8 @@ import { CARD_PANE } from "@/components/shared/paneFrame";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import { writeClipboard } from "@/utils/clipboard";
 import { formatNumber } from "@/utils/localeFormat";
-import { DIALECTS } from "./SqlEditor";
+import { SqlPreview } from "./SqlEditor";
+import { CopyButton } from "./CopyButton";
 import { columnIcon } from "./SchemaTreeRow";
 
 type Layout = "table" | "list";
@@ -48,7 +45,7 @@ function sections(t: TFunction, details: DbTableDetails): Section[] {
   return [
     {
       key: "columns",
-      heads: [head("name"), head("type"), head("flags"), head("default")],
+      heads: [head("name"), head("type"), head("flags"), head("details")],
       items: details.columns.map((c) => ({
         key: c.name,
         icon: columnIcon(c),
@@ -156,7 +153,7 @@ function SectionList({ section, label }: { section: Section; label: string }) {
   );
 }
 
-export function detailsSummary(t: TFunction, details: DbTableDetails): string {
+function detailsSummary(t: TFunction, details: DbTableDetails): string {
   const count = (key: string, n: number) => t(`database.table.${key}`, { count: n, n: formatNumber(n) });
   return [
     count("columnCount", details.columns.length),
@@ -179,23 +176,9 @@ function Structure({ details, layout }: { details: DbTableDetails; layout: Layou
 }
 
 function Ddl({ ddl, engine, layout }: { ddl: string; engine: DbSessionState["engine"]; layout: Layout }) {
-  const themeExt = useCmTheme();
-  const extensions = useMemo(
-    () => [...themeExt, sql({ dialect: DIALECTS[engine], upperCaseKeywords: true }), EditorView.lineWrapping],
-    [themeExt, engine],
-  );
   return (
     <div data-db-ddl-view className={layout === "list" ? `flex flex-col flex-1 min-h-0 mx-4 mb-4 overflow-hidden ${CARD_PANE}` : "flex flex-col flex-1 min-h-0"}>
-      <CodeMirror
-        value={ddl}
-        editable={false}
-        readOnly
-        extensions={extensions}
-        basicSetup={{ lineNumbers: layout === "table", foldGutter: false, highlightActiveLine: false, highlightActiveLineGutter: false }}
-        className="flex-1 min-h-0 overflow-auto"
-        height="100%"
-        style={layout === "list" ? { fontSize: "14px" } : undefined}
-      />
+      <SqlPreview engine={engine} text={ddl} fontSize={layout === "list" ? "14px" : undefined} />
     </div>
   );
 }
@@ -219,14 +202,7 @@ function DdlHeader({ sessionId, session }: { sessionId: string; session: DbSessi
   const { ddl, copied, copy, open } = useDdlActions(sessionId, session);
   return (
     <>
-      <ToolbarButton
-        icon={copied ? "lucide:check" : "lucide:copy"}
-        iconSize={14}
-        label={copied ? t("database.workspace.results.copied") : t("common.action.copy")}
-        className="h-7! px-2.5! text-xs!"
-        disabled={!ddl}
-        onClick={copy}
-      />
+      <CopyButton copied={copied} disabled={!ddl} onClick={copy} />
       <ToolbarButton
         icon="lucide:square-pen"
         iconSize={14}

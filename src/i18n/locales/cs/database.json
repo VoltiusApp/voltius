@@ -331,7 +331,7 @@
         "name": "Název",
         "type": "Typ",
         "flags": "Příznaky",
-        "default": "Výchozí",
+        "details": "Podrobnosti",
         "columns": "Sloupce",
         "definition": "Definice",
         "kind": "Druh"

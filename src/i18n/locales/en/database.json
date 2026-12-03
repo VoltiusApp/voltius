@@ -297,7 +297,7 @@
         "name": "Name",
         "type": "Type",
         "flags": "Flags",
-        "default": "Default",
+        "details": "Details",
         "columns": "Columns",
         "definition": "Definition",
         "kind": "Kind"

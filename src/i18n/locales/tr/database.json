@@ -297,7 +297,7 @@
         "name": "Ad",
         "type": "Tür",
         "flags": "İşaretler",
-        "default": "Varsayılan",
+        "details": "Ayrıntılar",
         "columns": "Sütunlar",
         "definition": "Tanım",
         "kind": "Çeşit"

@@ -297,7 +297,7 @@
         "name": "Name",
         "type": "Typ",
         "flags": "Merkmale",
-        "default": "Standard",
+        "details": "Details",
         "columns": "Spalten",
         "definition": "Definition",
         "kind": "Art"
