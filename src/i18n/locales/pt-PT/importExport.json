@@ -160,6 +160,9 @@
         "recentPeople": {
           "label": "Pessoas Recentes"
         },
+        "sftpPairs": {
+          "label": "Pares SFTP"
+        },
         "vaults": {
           "label": "Cofres"
         }
@@ -178,6 +181,9 @@
         "recentPeople_one": "{{count}} pessoa recente",
         "recentPeople_other": "{{count}} pessoas recentes",
         "recentPeople_many": "{{count}} pessoas recentes",
+        "sftpPairs_one": "{{count}} par guardado",
+        "sftpPairs_other": "{{count}} pares guardados",
+        "sftpPairs_many": "{{count}} pares guardados",
         "vaults_one": "{{count}} cofre",
         "vaults_other": "{{count}} cofres",
         "vaults_many": "{{count}} cofres"

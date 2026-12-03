@@ -847,7 +847,8 @@
         "uiPreferences": { "label": "Interface", "sub": "Scale, layouts and sort order" },
         "shortcuts": { "label": "Shortcuts", "sub": "Keyboard overrides" },
         "appSettings": { "label": "App settings", "sub": "Terminal, SFTP, plugins, language" },
-        "recentPeople": { "label": "Recent people", "sub": "Who you have invited lately" }
+        "recentPeople": { "label": "Recent people", "sub": "Who you have invited lately" },
+        "sftpPairs": { "label": "SFTP pairs", "sub": "Saved pairs of hosts and folders" }
       },
       "settingKey": {
         "preferredShell": "Default shell",

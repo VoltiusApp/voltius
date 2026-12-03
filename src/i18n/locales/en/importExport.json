@@ -136,6 +136,7 @@
         "shortcuts": { "label": "Shortcuts" },
         "appSettings": { "label": "App Settings" },
         "recentPeople": { "label": "Recent People" },
+        "sftpPairs": { "label": "SFTP Pairs" },
         "vaults": { "label": "Vaults" }
       },
       "describe": {
@@ -149,6 +150,8 @@
         "appSettingsDefault": "Default settings",
         "recentPeople_one": "{{count}} recent person",
         "recentPeople_other": "{{count}} recent people",
+        "sftpPairs_one": "{{count}} saved pair",
+        "sftpPairs_other": "{{count}} saved pairs",
         "vaults_one": "{{count}} vault",
         "vaults_other": "{{count}} vaults"
       }

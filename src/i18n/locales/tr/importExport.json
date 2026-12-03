@@ -146,6 +146,9 @@
         "recentPeople": {
           "label": "Son kişiler"
         },
+        "sftpPairs": {
+          "label": "SFTP çiftleri"
+        },
         "vaults": {
           "label": "Kasalar"
         }
@@ -161,6 +164,8 @@
         "appSettingsDefault": "Varsayılan ayarlar",
         "recentPeople_one": "{{count}} son kişi",
         "recentPeople_other": "{{count}} son kişi",
+        "sftpPairs_one": "{{count}} kayıtlı çift",
+        "sftpPairs_other": "{{count}} kayıtlı çift",
         "vaults_one": "{{count}} kasa",
         "vaults_other": "{{count}} kasa"
       }

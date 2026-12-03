@@ -145,6 +145,15 @@
       "connectionLost": "Connexion perdue",
       "moveSourceNotDeleted": "Copié, mais impossible de supprimer l’original de {{names}} : {{error}}"
     },
+    "pairs": {
+      "label": "Paires enregistrées",
+      "save": "Enregistrer les deux côtés comme paire",
+      "needsBothSides": "Connectez d'abord les deux côtés",
+      "noTeamHosts": "Une paire ne peut pas inclure un hôte d'un coffre d'équipe",
+      "hostUnavailable": "L'un des hôtes de cette paire n'est pas sur cet appareil",
+      "nameLabel": "Nom de la paire",
+      "update": "Mettre à jour avec les dossiers actuels"
+    },
     "queue": {
       "queued": "En attente",
       "title": "Transferts",

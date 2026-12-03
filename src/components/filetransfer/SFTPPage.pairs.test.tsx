@@ -1,0 +1,181 @@
+import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { HostChoice, SidePhase } from "./SFTPTypes";
+import type { PairEnds, SavedPair } from "@/services/sftpPairs";
+
+type PaneProps = { phase: SidePhase; host: HostChoice | null; onPick: (h: HostChoice) => void; onNavigate: (p: string) => void };
+type BarProps = { shown: PairEnds | null; renaming: string | null; onOpen: (pair: SavedPair, hosts: Record<"left" | "right", HostChoice>) => void };
+
+const h = vi.hoisted(() => ({
+  panes: {} as Record<string, PaneProps>,
+  bar: null as BarProps | null,
+  connectFileBackend: vi.fn(),
+  sftpClose: vi.fn(),
+  missing: new Set<string>(),
+  teamIds: new Set<string>(),
+}));
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (k: string) => k }),
+  initReactI18next: { type: "3rdParty", init: () => {} },
+}));
+vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
+vi.mock("@tauri-apps/api/webview", () => ({
+  getCurrentWebview: () => ({ onDragDropEvent: async () => () => {} }),
+}));
+vi.mock("@/lib/invoke", () => ({ invoke: vi.fn() }));
+vi.mock("@/services/sync", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/sync")>()),
+  scheduleSync: vi.fn(),
+}));
+vi.mock("@/services/sftp", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/sftp")>()),
+  sftpClose: h.sftpClose,
+  sftpCanonicalize: async () => "/home/u",
+  sftpIsDir: async (_sftpId: string, path: string) => !h.missing.has(path),
+  fsIsDir: async (path: string) => !h.missing.has(path),
+  fsHomeDir: async () => "/Users/me",
+}));
+vi.mock("@/services/sftpTarget", () => ({ connectFileBackend: h.connectFileBackend }));
+vi.mock("@/services/knownHosts", () => ({ cancelKnownHostPrompt: async () => {} }));
+vi.mock("@/services/teamConnectionIds", () => ({ isTeamConnection: (id: string) => h.teamIds.has(id) }));
+vi.mock("./SidePane", () => ({
+  SidePane: (p: PaneProps & { side: string }) => {
+    h.panes[p.side] = p;
+    return null;
+  },
+}));
+vi.mock("./SavedPairsBar", () => ({
+  SavedPairsBar: (p: BarProps) => {
+    h.bar = p;
+    return null;
+  },
+}));
+vi.mock("./editor/EditorTabStrip", () => ({ EditorTabStrip: () => null }));
+vi.mock("./editor/EditorDropOverlay", () => ({ EditorDropOverlay: () => null }));
+vi.mock("./InternalDragGhost", () => ({ InternalDragGhost: () => null }));
+vi.mock("./editor/TabDragGhost", () => ({ TabDragGhost: () => null }));
+
+import SFTPPage from "./SFTPPage";
+import { savedPairs } from "@/services/sftpPairs";
+import { useSftpPairsStore } from "@/stores/sftpPairsStore";
+
+const remote = (id: string) => ({
+  kind: "remote",
+  connection: { id, name: id, host: `${id}.example`, port: 22, username: "u", connection_type: "ssh" },
+}) as unknown as HostChoice;
+const local: HostChoice = { kind: "local" };
+
+const devToDeploy: SavedPair = {
+  id: "p1",
+  name: "dev to deploy",
+  left: { kind: "remote", connectionId: "dev", path: "/srv/app" },
+  right: { kind: "remote", connectionId: "deploy", path: "/opt/app" },
+};
+const open = (pair: SavedPair, hosts: Record<"left" | "right", HostChoice>) => act(async () => { h.bar!.onOpen(pair, hosts); });
+const phase = (side: "left" | "right") => h.panes[side].phase;
+const saveButton = () => screen.getByTitle(/^fileTransfer\.pairs\./) as HTMLButtonElement;
+
+beforeEach(() => {
+  h.panes = {};
+  h.bar = null;
+  h.missing = new Set();
+  h.teamIds = new Set();
+  h.connectFileBackend.mockReset();
+  h.sftpClose.mockReset().mockResolvedValue(undefined);
+  useSftpPairsStore.setState({ rows: {} });
+});
+afterEach(cleanup);
+
+test("opening a pair connects both sides and lands each in its saved folder", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1").mockResolvedValueOnce("s2");
+  render(<SFTPPage />);
+
+  await open(devToDeploy, { left: remote("dev"), right: remote("deploy") });
+
+  expect(phase("left")).toMatchObject({ tag: "connected", sftpId: "s1", cwd: "/srv/app", home: "/home/u" });
+  expect(phase("right")).toMatchObject({ tag: "connected", sftpId: "s2", cwd: "/opt/app" });
+  expect(h.panes.left.host).toEqual(remote("dev"));
+  expect(h.bar!.shown).toEqual({ left: devToDeploy.left, right: devToDeploy.right });
+});
+
+test("a side already on the pair's host changes folder without reconnecting", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1").mockResolvedValueOnce("s2");
+  render(<SFTPPage />);
+  await act(async () => { h.panes.left.onPick(remote("dev")); });
+  expect(phase("left")).toMatchObject({ sftpId: "s1", cwd: "/home/u" });
+
+  await open(devToDeploy, { left: remote("dev"), right: remote("deploy") });
+
+  expect(h.connectFileBackend).toHaveBeenCalledTimes(2);
+  expect(h.sftpClose).not.toHaveBeenCalled();
+  expect(phase("left")).toMatchObject({ tag: "connected", sftpId: "s1", cwd: "/srv/app", selected: [] });
+  expect(phase("right")).toMatchObject({ tag: "connected", sftpId: "s2", cwd: "/opt/app" });
+});
+
+test("a side showing another host is switched to the pair's", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s0").mockResolvedValueOnce("s1").mockResolvedValueOnce("s2");
+  render(<SFTPPage />);
+  await act(async () => { h.panes.left.onPick(remote("other")); });
+
+  await open(devToDeploy, { left: remote("dev"), right: remote("deploy") });
+
+  expect(h.sftpClose).toHaveBeenCalledWith("s0");
+  expect(phase("left")).toMatchObject({ sftpId: "s1", cwd: "/srv/app" });
+});
+
+test("a saved folder that is gone leaves a connected side where it was, and a new one at home", async () => {
+  h.missing = new Set(["/srv/app", "/opt/app"]);
+  h.connectFileBackend.mockResolvedValueOnce("s1").mockResolvedValueOnce("s2");
+  render(<SFTPPage />);
+  await act(async () => { h.panes.left.onPick(remote("dev")); });
+  await act(async () => { h.panes.left.onNavigate("/var/log"); });
+
+  await open(devToDeploy, { left: remote("dev"), right: remote("deploy") });
+
+  expect(phase("left")).toMatchObject({ sftpId: "s1", cwd: "/var/log" });
+  expect(phase("right")).toMatchObject({ sftpId: "s2", cwd: "/home/u" });
+});
+
+test("this machine's side opens in the saved local folder", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1");
+  render(<SFTPPage />);
+  const pair: SavedPair = { ...devToDeploy, left: { kind: "local", path: "/Users/me/build" } };
+
+  await open(pair, { left: local, right: remote("deploy") });
+
+  expect(phase("left")).toMatchObject({ tag: "connected", sftpId: null, cwd: "/Users/me/build", home: "/Users/me" });
+});
+
+test("both sides are saved as a pair named after its hosts, ready to be renamed", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1");
+  render(<SFTPPage />);
+  expect(saveButton()).toMatchObject({ disabled: true, title: "fileTransfer.pairs.needsBothSides" });
+
+  await act(async () => { h.panes.left.onPick(local); });
+  await act(async () => { h.panes.right.onPick(remote("deploy")); });
+  await act(async () => { h.panes.right.onNavigate("/opt/app"); });
+  expect(saveButton()).toMatchObject({ disabled: false, title: "fileTransfer.pairs.save" });
+  fireEvent.click(saveButton());
+
+  const [saved] = savedPairs(useSftpPairsStore.getState().rows);
+  expect(saved).toMatchObject({
+    name: "fileTransfer.common.localMachine ↔ deploy",
+    left: { kind: "local", path: "/Users/me" },
+    right: { kind: "remote", connectionId: "deploy", path: "/opt/app" },
+  });
+  expect(h.bar!.renaming).toBe(saved.id);
+});
+
+test("a team host on either side cannot be saved in a pair", async () => {
+  h.teamIds = new Set(["deploy"]);
+  h.connectFileBackend.mockResolvedValueOnce("s1");
+  render(<SFTPPage />);
+  await act(async () => { h.panes.left.onPick(local); });
+  await act(async () => { h.panes.right.onPick(remote("deploy")); });
+
+  expect(saveButton()).toMatchObject({ disabled: true, title: "fileTransfer.pairs.noTeamHosts" });
+  fireEvent.click(saveButton());
+
+  expect(savedPairs(useSftpPairsStore.getState().rows)).toEqual([]);
+});

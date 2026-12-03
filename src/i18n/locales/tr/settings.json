@@ -729,6 +729,10 @@
         "recentPeople": {
           "label": "Son kişiler",
           "sub": "Yakın zamanda davet ettiğiniz kişiler"
+        },
+        "sftpPairs": {
+          "label": "SFTP çiftleri",
+          "sub": "Kayıtlı sunucu ve klasör çiftleri"
         }
       },
       "settingKey": {

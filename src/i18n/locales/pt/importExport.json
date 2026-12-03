@@ -150,6 +150,7 @@
         "shortcuts": { "label": "Atalhos" },
         "appSettings": { "label": "Configurações do App" },
         "recentPeople": { "label": "Pessoas Recentes" },
+        "sftpPairs": { "label": "Pares SFTP" },
         "vaults": { "label": "Cofres" }
       },
       "describe": {
@@ -166,6 +167,9 @@
         "recentPeople_one": "{{count}} pessoa recente",
         "recentPeople_other": "{{count}} pessoas recentes",
         "recentPeople_many": "{{count}} pessoas recentes",
+        "sftpPairs_one": "{{count}} par salvo",
+        "sftpPairs_other": "{{count}} pares salvos",
+        "sftpPairs_many": "{{count}} pares salvos",
         "vaults_one": "{{count}} cofre",
         "vaults_other": "{{count}} cofres",
         "vaults_many": "{{count}} cofres"

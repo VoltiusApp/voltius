@@ -134,6 +134,15 @@
       "connectionLost": "Verbindung verloren",
       "moveSourceNotDeleted": "Kopiert, aber das Original von {{names}} konnte nicht entfernt werden: {{error}}"
     },
+    "pairs": {
+      "label": "Gespeicherte Paare",
+      "save": "Beide Seiten als Paar speichern",
+      "needsBothSides": "Verbinde zuerst beide Seiten",
+      "noTeamHosts": "Ein Paar kann keinen Host aus einem Team-Tresor enthalten",
+      "hostUnavailable": "Einer der Hosts dieses Paars ist nicht auf diesem Gerät",
+      "nameLabel": "Name des Paars",
+      "update": "Auf die aktuellen Ordner aktualisieren"
+    },
     "queue": {
       "queued": "In Warteschlange",
       "title": "Übertragungen",
