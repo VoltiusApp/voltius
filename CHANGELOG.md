@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A database running in a container showed as offline in the host list even when it was up. Its reachability check now looks the container up on the host it runs on, the same way opening it does
+
 ## [0.90.1] - 2026-12-03
 
 ### Fixed
