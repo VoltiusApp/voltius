@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A MySQL or MariaDB host with a database set lists only that database's tables. It used to list every database on the server, which on a server with many tables took minutes and blocked queries in the meantime
+
 ## [0.90.1] - 2026-12-03
 
 ### Fixed

@@ -604,21 +604,26 @@ const SQLITE_SCHEMA: &str = "SELECT 'main', m.name, m.type, p.name, p.type, \
     ORDER BY m.name, p.cid";
 
 fn schema_sql(engine: Engine) -> String {
-    let (hidden, generated) = match engine {
+    // A MySQL database is a schema, so a connection that names one lists only
+    // it; listing every database on a busy server takes minutes.
+    let (hidden, generated, scope) = match engine {
         Engine::Sqlite => return SQLITE_SCHEMA.to_owned(),
         Engine::Postgres => (
             "'pg_catalog', 'information_schema'",
             "C.IS_GENERATED = 'ALWAYS' OR C.IDENTITY_GENERATION = 'ALWAYS'",
+            "",
         ),
         Engine::Mysql | Engine::Mariadb => (
             "'mysql', 'information_schema', 'performance_schema', 'sys'",
             "COALESCE(C.GENERATION_EXPRESSION, '') <> ''",
+            " AND (DATABASE() IS NULL OR C.TABLE_SCHEMA = DATABASE())",
         ),
         Engine::Mssql => (
             "'INFORMATION_SCHEMA', 'sys'",
             "C.DATA_TYPE = 'timestamp' OR EXISTS (SELECT 1 FROM sys.columns S \
              WHERE S.object_id = OBJECT_ID(QUOTENAME(C.TABLE_SCHEMA) + '.' + QUOTENAME(C.TABLE_NAME)) \
              AND S.name = C.COLUMN_NAME AND (S.is_computed = 1 OR S.is_identity = 1))",
+            "",
         ),
     };
     format!(
@@ -631,7 +636,7 @@ fn schema_sql(engine: Engine) -> String {
          CASE WHEN {generated} THEN 1 ELSE 0 END \
          FROM INFORMATION_SCHEMA.COLUMNS C JOIN INFORMATION_SCHEMA.TABLES T \
          ON T.TABLE_SCHEMA = C.TABLE_SCHEMA AND T.TABLE_NAME = C.TABLE_NAME \
-         WHERE C.TABLE_SCHEMA NOT IN ({hidden}) \
+         WHERE C.TABLE_SCHEMA NOT IN ({hidden}){scope} \
          ORDER BY C.TABLE_SCHEMA, C.TABLE_NAME, C.ORDINAL_POSITION"
     )
 }

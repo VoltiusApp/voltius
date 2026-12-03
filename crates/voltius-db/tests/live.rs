@@ -268,6 +268,26 @@ async fn check_schema(case: &Case, session: &mut dyn Session) {
     assert!(column("id").primary_key && !column("id").generated);
     assert!(column("twice").generated, "{table:?}");
     assert!(column("id").comparable && !column("score").comparable);
+    if matches!(case.engine, Engine::Mysql | Engine::Mariadb) {
+        check_schema_stays_in_database(session).await;
+    }
+}
+
+// A MySQL database is a schema; listing every one on a busy server took minutes.
+async fn check_schema_stays_in_database(session: &mut dyn Session) {
+    collect(
+        session,
+        "CREATE DATABASE IF NOT EXISTS voltius_live_other",
+        EXEC,
+    )
+    .await;
+    let other = "CREATE TABLE IF NOT EXISTS voltius_live_other.elsewhere (id INT)";
+    collect(session, other, EXEC).await;
+    let tree = session.schema().await.unwrap();
+    collect(session, "DROP DATABASE voltius_live_other", EXEC).await;
+    let names: Vec<&str> = tree.schemas.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names.len(), 1, "{names:?}");
+    assert_ne!(names[0], "voltius_live_other");
 }
 
 async fn check_cancel(case: &Case, session: &mut dyn Session, stream: bool) {
