@@ -1,18 +1,16 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { isTeamConnection } from "@/services/teamConnectionIds";
 import { usePolicyStore } from "./policyStore";
-import { getToggle, useToggleSettingsStore } from "./toggleSettingsStore";
+import { useToggleSettingsStore } from "./toggleSettingsStore";
+import { historyEnabled, keptOnDisk, teamMark, type TypedOnHost } from "./localHistoryPolicy";
 
-export interface CommandHistoryEntry {
+export interface CommandHistoryEntry extends TypedOnHost {
   id: string;
   command: string;
   timestamp: number;
   sessionId: string;
   sessionName: string;
   connectionId: string;
-  /** Typed on a team host: kept in memory, never written to disk. */
-  team?: true;
 }
 
 /** Where a typed line's echo would start. `text` is null once that line is gone. */
@@ -54,8 +52,6 @@ export const ECHO_WAIT_MS = 2000;
 function isEscapeSequence(data: string): boolean {
   return data.charCodeAt(0) === 0x1b;
 }
-
-const historyEnabled = () => getToggle("command-history");
 
 const anchors = new Map<string, EchoAnchor>();
 /** Sessions with an entered line still waiting for its echo: what is typed meanwhile has no prompt to land after. */
@@ -139,7 +135,7 @@ export const useCommandHistoryStore = create<CommandHistoryStore>()(
           sessionId,
           sessionName,
           connectionId,
-          ...(isTeamConnection(connectionId) ? { team: true as const } : {}),
+          ...teamMark(connectionId),
         };
         set((s) => ({ entries: dedupeTail([...s.entries, entry]).slice(-MAX_HISTORY) }));
       };
@@ -248,7 +244,7 @@ export const useCommandHistoryStore = create<CommandHistoryStore>()(
     },
     {
       name: "voltius-command-history",
-      partialize: (s) => ({ entries: s.entries.filter((e) => !e.team) }),
+      partialize: (s) => ({ entries: s.entries.filter(keptOnDisk) }),
     },
   ),
 );

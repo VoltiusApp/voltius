@@ -1,6 +1,7 @@
 import type { Snippet } from "@/types";
 import type { SnippetExport } from "./import-export/formats";
 import { stepsToExport } from "./import-export/snippetRefs";
+import { portableScope } from "@/lib/database/savedQueries";
 import type { CatalogEntry } from "./snippetCatalog";
 
 const MARKETPLACE_REPO = "https://github.com/voltiusApp/marketplace";
@@ -32,6 +33,7 @@ export function buildShareEntry(snippets: Snippet[], opts: ShareOptions): Catalo
     name: s.name,
     steps: stepsToExport(s.steps, idToEid, s.name),
     description: s.description,
+    database: portableScope(s),
     tags: [...s.tags],
     favorite: false,
     only_for_connection_tags: [...s.only_for_connection_tags],

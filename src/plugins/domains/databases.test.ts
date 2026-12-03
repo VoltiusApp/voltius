@@ -23,6 +23,8 @@ const STAGED = {
   statements: ['INSERT INTO "public"."orders" ("id") VALUES ($1)'],
 };
 
+const TAB = { id: "q1", name: "Query 1", active: true, running: false, hasStagedEdits: false };
+
 function makePorts(over: Partial<DatabasePorts> = {}) {
   const ports: DatabasePorts = {
     sessions: () => [
@@ -36,9 +38,11 @@ function makePorts(over: Partial<DatabasePorts> = {}) {
     run: vi.fn(async () => RESULT),
     subscribe: () => () => {},
     cancel: vi.fn(async () => true),
-    draft: vi.fn(async () => true),
+    draft: vi.fn(async () => ({ tabId: "q1", tabName: "Query 1", placed: true })),
     stage: vi.fn(async () => STAGED),
     focus: vi.fn(),
+    tabs: vi.fn(async () => [TAB]),
+    record: vi.fn(),
     ...over,
   };
   return { ports, api: createDatabasesAPI(ports) };
@@ -149,11 +153,31 @@ describe("databases domain", () => {
 
   it("drafts into the tab's editor after bringing it forward, replacing by default", async () => {
     const { ports, api } = makePorts();
-    expect(await api.draft("db2", "SELECT 1")).toEqual({ placed: true });
+    expect(await api.draft("db2", "SELECT 1")).toEqual({ tabId: "q1", tabName: "Query 1", placed: true });
     expect(ports.focus).toHaveBeenCalledWith("db2");
-    expect(ports.draft).toHaveBeenCalledWith("db2", "sqlite", "SELECT 1", "replace");
+    expect(ports.draft).toHaveBeenCalledWith("db2", "sqlite", "SELECT 1", "replace", {});
+    await api.draft("db2", "SELECT 2", "append", { newTab: true, tabName: "Orders" });
+    expect(ports.draft).toHaveBeenLastCalledWith("db2", "sqlite", "SELECT 2", "append", { newTab: true, tabName: "Orders" });
     await expect(api.draft("t1", "SELECT 1")).rejects.toThrow(/no open database tab/);
-    expect(ports.draft).toHaveBeenCalledTimes(1);
+    expect(ports.draft).toHaveBeenCalledTimes(2);
+  });
+
+  it("lists a database tab's query tabs", async () => {
+    const { api } = makePorts();
+    expect(await api.tabs("db1")).toEqual([TAB]);
+    await expect(api.tabs("t1")).rejects.toThrow(/no open database tab/);
+  });
+
+  it("records the agent's queries in the host's history, failed ones too, but not refused ones", async () => {
+    const { ports, api } = makePorts();
+    await api.query("db1", "SELECT * FROM orders");
+    expect(ports.record).toHaveBeenLastCalledWith({ hostId: "c-pg", sql: "SELECT * FROM orders", agent: true, rows: 2, durationMs: 4 });
+    vi.mocked(ports.run).mockRejectedValueOnce(new Error("permission denied"));
+    await expect(api.query("db1", "SELECT secret")).rejects.toThrow("permission denied");
+    expect(ports.record).toHaveBeenLastCalledWith(expect.objectContaining({ sql: "SELECT secret", agent: true, rows: null, error: "permission denied" }));
+    await expect(api.query("db1", "SELECT 1; SELECT 2")).rejects.toThrow(/one SQL statement/);
+    await api.export("db1", { sql: "SELECT 1" }, "csv");
+    expect(ports.record).toHaveBeenCalledTimes(2);
   });
 
   it("stages changes with the connection's read-only flag, then brings the tab forward", async () => {

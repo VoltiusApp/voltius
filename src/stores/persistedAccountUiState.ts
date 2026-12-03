@@ -25,6 +25,8 @@ export const ACCOUNT_SCOPED_STORAGE_KEYS = [
   "voltius-recent-people",
   // Commands typed into this account's sessions, and their unsent input buffers.
   "voltius-command-history",
+  // Query tabs and executed SQL, keyed by this account's database hosts.
+  "voltius-database-workbench",
   // Open tabs, which name this account's connections and sessions.
   "voltius-workspace-snapshot",
   // Session manifests published by this account's other devices.

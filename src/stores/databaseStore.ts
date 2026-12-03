@@ -8,13 +8,17 @@ import { qualifiesTable, statementAt, tableSelectSql, type TableRef } from "@/li
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { editInEditor } from "@/lib/database/sqlEditors";
+import { resultOutcome, withHistory } from "@/lib/database/history";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
 import {
   NO_EDITS, blockedKey, changeCount, editPlan, isPlan, reduceEdits, requestedEdits, toChanges,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits, type StagedSummary,
 } from "@/lib/database/editing";
+import type { PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseTab } from "@/plugins/domains/databases";
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { useSessionStore } from "@/stores/sessionStore";
+import { pickDraft, useDatabaseWorkbenchStore, type DbHostDrafts, type DbTabDraft } from "@/stores/databaseWorkbenchStore";
+import { bestEffort } from "@/utils/bestEffort";
 import i18n from "@/i18n";
 import type { DatabaseEngine, TerminalSession } from "@/types";
 
@@ -30,22 +34,17 @@ export interface DbResult {
   summary: DbExecSummary | null;
 }
 
-export interface DbSessionState {
-  engine: DatabaseEngine;
-  schema: DbSchemaTree | null;
-  schemaLoading: boolean;
-  schemaError: Error | null;
-  text: string;
+export interface DbQueryTab extends DbTabDraft {
   result: DbResult | null;
   runError: Error | null;
   runStartedAt: number | null;
   runOwner: RunOwner | null;
-  rowLimit: number;
   resultsFilter: string;
   /** The table a result came from, when it was opened from the schema. */
   resultTable: TableRef | null;
-  tableExport: DbTableExport | null;
-  /** Drafted text waiting for the editor to mount; it lands there as one undo step. */
+  /** The table openTable created or claimed this tab for, which it reuses for that table only. */
+  openedFor: string | null;
+  /** Drafted text waiting for this tab's editor to mount; it lands there as one undo step. */
   pendingDraft: string | null;
   /** The statement that produced `result`, re-run after its edits are applied. */
   resultSql: string | null;
@@ -56,6 +55,20 @@ export interface DbSessionState {
   discardPrompt: number | null;
 }
 
+export type DbTabInit = Partial<Omit<DbTabDraft, "id">>;
+
+export interface DbSessionState {
+  engine: DatabaseEngine;
+  /** The host's connection id, which keys its tabs and history on this device. */
+  hostId: string | null;
+  schema: DbSchemaTree | null;
+  schemaLoading: boolean;
+  schemaError: Error | null;
+  tableExport: DbTableExport | null;
+  tabs: DbQueryTab[];
+  activeTabId: string;
+}
+
 export type RunOwner = "user" | "agent";
 
 export interface DbTableExport { table: string; rows: number }
@@ -64,7 +77,12 @@ interface DatabaseStore {
   sessions: Record<string, DbSessionState>;
   ensure: (sessionId: string, engine: DatabaseEngine) => void;
   close: (sessionId: string) => Promise<void>;
-  setText: (sessionId: string, text: string) => void;
+  addTab: (sessionId: string, init?: DbTabInit) => string;
+  selectTab: (sessionId: string, tabId: string) => void;
+  updateTab: (sessionId: string, tabId: string, change: Pick<DbTabInit, "name" | "savedQueryId">) => void;
+  /** Cancels the tab's query first; the last tab gives way to an empty one. */
+  closeTab: (sessionId: string, tabId: string) => Promise<void>;
+  setText: (sessionId: string, text: string, tabId?: string) => void;
   setRowLimit: (sessionId: string, rowLimit: number) => void;
   setResultsFilter: (sessionId: string, filter: string) => void;
   dismissRunError: (sessionId: string) => void;
@@ -74,13 +92,12 @@ interface DatabaseStore {
   runAtCursor: (sessionId: string, from: number, to?: number) => Promise<void>;
   openTable: (sessionId: string, ref: TableRef) => Promise<void>;
   cancel: (sessionId: string) => Promise<void>;
-  /** One read-only statement for the agent, tracked like a user run; rejects while the tab is busy. */
+  /** One read-only statement for the agent, tracked as the active tab's run; rejects while the connection is busy. */
   runAgent: (sessionId: string, engine: DatabaseEngine, sql: string, rowLimit: number) => Promise<DbResult>;
   /** False when nothing runs; rejects when the running work is the user's. */
   cancelAgentRun: (sessionId: string) => Promise<boolean>;
-  /** True when the text went into a mounted editor, false when it waits for the editor to mount. */
-  draft: (sessionId: string, engine: DatabaseEngine, sql: string, mode: DraftMode) => boolean;
-  placePendingDraft: (sessionId: string) => void;
+  draft: (sessionId: string, engine: DatabaseEngine, sql: string, mode: DraftMode, options?: PluginDatabaseDraftOptions) => PluginDatabaseDraft;
+  placePendingDraft: (sessionId: string, tabId: string) => void;
   exportResults: (sessionId: string, format: ResultExportFormat) => Promise<void>;
   exportTable: (sessionId: string, ref: TableRef, format: DbTableExportFormat) => Promise<void>;
   cancelExport: (sessionId: string) => Promise<void>;
@@ -104,26 +121,44 @@ const failed = (sessionId: string, e: unknown, cancelled = false): Error => {
   return error;
 };
 
-export const isRunning = (s: DbSessionState) => s.runStartedAt !== null;
+export const isRunning = (t: DbQueryTab) => t.runStartedAt !== null;
 
-/** A query, a table export or an apply holds the connection. */
-export const isBusy = (s: DbSessionState) => isRunning(s) || s.tableExport !== null || s.applying;
+export const activeTab = (s: DbSessionState): DbQueryTab => s.tabs.find((t) => t.id === s.activeTabId) ?? s.tabs[0];
 
-/** The i18n key of why staged edits can't change now: an apply or a run, the agent's included, holds the result. */
-export const editLock = (s: DbSessionState): string | null =>
-  s.applying ? "database.workspace.edit.applying" : isRunning(s) ? "database.export.busy" : null;
+/** The i18n key of why the tab's staged edits can't change now: its apply or its run, the agent's included. */
+export const editLock = (t: DbQueryTab): string | null =>
+  t.applying ? "database.workspace.edit.applying" : isRunning(t) ? "database.export.busy" : null;
 
+export const hasStagedEdits = (t: DbQueryTab) => changeCount(t.edits.current) > 0;
+
+/** A query, a table export or an apply holds the connection, whichever tab started it. */
+export const isBusy = (s: DbSessionState) => s.tableExport !== null || s.tabs.some((t) => isRunning(t) || t.applying);
+
+/** Why closing the tab needs a confirmation, or null. */
+export const closeGuard = (t: DbQueryTab): "running" | "staged" | null =>
+  isRunning(t) ? "running" : hasStagedEdits(t) ? "staged" : null;
+
+export const tabSummaries = (s: DbSessionState | undefined): PluginDatabaseTab[] =>
+  s?.tabs.map((t) => ({ id: t.id, name: t.name, active: t.id === s.activeTabId, running: isRunning(t), hasStagedEdits: hasStagedEdits(t) })) ?? [];
 
 const connectionStatus = (sessions: TerminalSession[], sessionId: string): DbConnectionStatus =>
   sessions.find((x) => x.id === sessionId)?.status ?? "disconnected";
 
 const isConnected = (sessionId: string) => connectionStatus(useSessionStore.getState().sessions, sessionId) === "connected";
 
-const freshSession = (engine: DatabaseEngine): DbSessionState => ({
-  engine,
-  schema: null,
-  schemaLoading: false,
-  schemaError: null,
+const untitledName = (tabs: readonly { name: string }[]) => {
+  const taken = new Set(tabs.map((t) => t.name));
+  const name = (n: number) => i18n.t("database.tabs.untitled", { n });
+  for (let n = 1; n <= tabs.length; n++) if (!taken.has(name(n))) return name(n);
+  return name(tabs.length + 1);
+};
+
+const tableKey = (ref: TableRef) => JSON.stringify([ref.schema, ref.table]);
+
+const isBlank = (t: DbQueryTab) => !t.text.trim() && t.pendingDraft === null && !t.result && !isRunning(t) && !t.runError && !t.savedQueryId;
+
+const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab => ({
+  id: crypto.randomUUID(),
   text: "",
   result: null,
   runError: null,
@@ -132,16 +167,66 @@ const freshSession = (engine: DatabaseEngine): DbSessionState => ({
   rowLimit: DEFAULT_ROW_LIMIT,
   resultsFilter: "",
   resultTable: null,
-  tableExport: null,
+  openedFor: null,
   pendingDraft: null,
   resultSql: null,
   editSource: null,
   edits: NO_EDITS,
   applying: false,
   discardPrompt: null,
+  savedQueryId: null,
+  ...init,
 });
 
+/** Saved tabs another live session of the host holds stay with it: each stored tab is open in one session at most. */
+const freshSession = (engine: DatabaseEngine, hostId: string | null, saved: DbHostDrafts | undefined, taken: ReadonlySet<string>): DbSessionState => {
+  const restored = saved?.tabs.filter((t) => !taken.has(t.id)).map((draft) => freshTab(draft)) ?? [];
+  const tabs = restored.length ? restored : [freshTab({ name: untitledName([]) })];
+  const active = tabs.findIndex((t) => t.id === saved?.activeTabId);
+  return {
+    engine,
+    hostId,
+    schema: null,
+    schemaLoading: false,
+    schemaError: null,
+    tableExport: null,
+    tabs,
+    activeTabId: tabs[Math.max(0, active)]?.id ?? tabs[0].id,
+  };
+};
+
+export const hostDrafts = (s: DbSessionState): DbHostDrafts => ({
+  activeTabId: s.activeTabId,
+  tabs: s.tabs.map(pickDraft),
+});
+
+/** Every tab id each live session held, so its saves replace or drop only those. */
+const ownedTabs = new Map<string, Set<string>>();
+const DRAFT_SAVE_DELAY_MS = 500;
+const unsavedSessions = new Set<string>();
+let draftSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+const takenTabs = (hostId: string) =>
+  new Set(Object.entries(useDatabaseStore.getState().sessions)
+    .filter(([, s]) => s.hostId === hostId)
+    .flatMap(([id]) => [...(ownedTabs.get(id) ?? [])]));
+
+/** Writes pending tab drafts now: those of `sessionId`, or of every session. */
+export function flushDrafts(sessionId?: string): void {
+  for (const id of sessionId ? [sessionId] : [...unsavedSessions]) {
+    if (!unsavedSessions.delete(id)) continue;
+    const s = useDatabaseStore.getState().sessions[id];
+    const owned = ownedTabs.get(id);
+    if (s?.hostId && owned) bestEffort(() => useDatabaseWorkbenchStore.getState().saveDrafts(s.hostId!, hostDrafts(s), owned));
+  }
+  if (!unsavedSessions.size && draftSaveTimer) {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = null;
+  }
+}
+
 const runs = new Map<string, symbol>();
+/** By tab id. */
 const awaitingDiscard = new Map<string, () => Promise<void>>();
 const tableExports = new Map<string, symbol>();
 
@@ -151,13 +236,27 @@ const stopping = (tokens: Map<string, symbol>) => async (sessionId: string) => {
 };
 
 export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
-  const patch = (sessionId: string, change: Partial<DbSessionState>) =>
+  const patchSession = (sessionId: string, change: (current: DbSessionState) => Partial<DbSessionState>) =>
     set((s) => {
       const current = s.sessions[sessionId];
-      return current ? { sessions: { ...s.sessions, [sessionId]: { ...current, ...change } } } : s;
+      return current ? { sessions: { ...s.sessions, [sessionId]: { ...current, ...change(current) } } } : s;
     });
 
+  /** A tab closed meanwhile takes nothing: a late run or apply lands nowhere. */
+  const patch = (sessionId: string, tabId: string, change: Partial<DbQueryTab>) =>
+    patchSession(sessionId, (current) => ({ tabs: current.tabs.map((t) => (t.id === tabId ? { ...t, ...change } : t)) }));
+
   const session = (sessionId: string): DbSessionState | undefined => get().sessions[sessionId];
+  const tabIn = (sessionId: string, tabId: string) => session(sessionId)?.tabs.find((t) => t.id === tabId);
+  const current = (sessionId: string) => {
+    const s = session(sessionId);
+    return s && activeTab(s);
+  };
+
+  const patchActive = (sessionId: string, change: Partial<DbQueryTab>) => {
+    const tab = current(sessionId);
+    if (tab) patch(sessionId, tab.id, change);
+  };
 
   const runnable = (sessionId: string) => {
     const s = session(sessionId);
@@ -178,83 +277,134 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     return current;
   };
 
-  const showResult = (sessionId: string, sql: string) => (next: DbResult) => {
-    if (next.columns || !session(sessionId)?.result?.columns) patch(sessionId, { result: next, resultSql: next.columns ? sql : null });
+  const showResult = (sessionId: string, tabId: string, sql: string) => (next: DbResult) => {
+    if (next.columns || !tabIn(sessionId, tabId)?.result?.columns) patch(sessionId, tabId, { result: next, resultSql: next.columns ? sql : null });
   };
 
-  const tracked = async <T>(sessionId: string, owner: RunOwner, change: Partial<DbSessionState>, body: (live: () => boolean) => Promise<T>) => {
+  const record = useDatabaseWorkbenchStore.getState().record;
+  const executeLogged = (sessionId: string, tabId: string, sql: string, rowLimit: number) => {
+    const hostId = session(sessionId)?.hostId;
+    const run = () => execute(sessionId, sql, rowLimit, false, showResult(sessionId, tabId, sql));
+    return hostId ? withHistory(record, { hostId, sql }, run, resultOutcome) : run();
+  };
+
+  /** The connection runs one thing at a time, so `runs` is by session; the run's state lives on its tab. */
+  const tracked = async <T>(
+    sessionId: string, tabId: string, owner: RunOwner, change: Partial<DbQueryTab>, body: (live: () => boolean) => Promise<T>,
+  ) => {
     const token = Symbol(sessionId);
     const live = () => runs.get(sessionId) === token;
     runs.set(sessionId, token);
-    patch(sessionId, { ...change, runStartedAt: Date.now(), runOwner: owner });
+    patch(sessionId, tabId, { ...change, runStartedAt: Date.now(), runOwner: owner });
     try {
       return await body(live);
     } catch (e) {
       throw failed(sessionId, e, !live());
     } finally {
       if (live()) runs.delete(sessionId);
-      patch(sessionId, { runStartedAt: null, runOwner: null });
+      patch(sessionId, tabId, { runStartedAt: null, runOwner: null });
     }
   };
 
   /** Holds `retry` behind the discard prompt when changes are staged; true when it did. */
-  const asksFirst = (sessionId: string, retry: () => Promise<void>) => {
-    const count = changeCount(session(sessionId)?.edits.current ?? NO_EDITS.current);
+  const asksFirst = (sessionId: string, tabId: string, retry: () => Promise<void>) => {
+    const count = changeCount(tabIn(sessionId, tabId)?.edits.current ?? NO_EDITS.current);
     if (count === 0) return false;
-    awaitingDiscard.set(sessionId, retry);
-    patch(sessionId, { discardPrompt: count });
+    awaitingDiscard.set(tabId, retry);
+    patch(sessionId, tabId, { discardPrompt: count });
     return true;
   };
 
-  const settleDiscard = (sessionId: string, change: Partial<DbSessionState>) => {
-    const retry = awaitingDiscard.get(sessionId);
-    awaitingDiscard.delete(sessionId);
-    patch(sessionId, { ...change, discardPrompt: null });
+  const settleDiscard = (sessionId: string, change: Partial<DbQueryTab>) => {
+    const tab = current(sessionId);
+    if (!tab) return undefined;
+    const retry = awaitingDiscard.get(tab.id);
+    awaitingDiscard.delete(tab.id);
+    patch(sessionId, tab.id, { ...change, discardPrompt: null });
     return retry;
   };
 
-  const runStatements = async (sessionId: string, statements: string[]) => {
-    const start = runnable(sessionId);
-    if (!start || statements.length === 0 || asksFirst(sessionId, () => runStatements(sessionId, statements))) return;
+  const runStatements = async (sessionId: string, tabId: string, statements: string[]) => {
+    const tab = tabIn(sessionId, tabId);
+    if (!runnable(sessionId) || !tab || statements.length === 0 || asksFirst(sessionId, tabId, () => runStatements(sessionId, tabId, statements))) return;
     const fresh = {
       runError: null, result: null, resultsFilter: "", resultTable: null,
       resultSql: null, editSource: null, edits: NO_EDITS,
     };
-    await tracked(sessionId, "user", fresh, async (live) => {
+    await tracked(sessionId, tabId, "user", fresh, async (live) => {
       for (const sql of statements) {
         if (!live()) break;
-        await execute(sessionId, sql, start.rowLimit, false, showResult(sessionId, sql));
+        await executeLogged(sessionId, tabId, sql, tab.rowLimit);
       }
-      const done = session(sessionId);
+      const done = tabIn(sessionId, tabId);
       if (done?.result?.columns && done.resultSql && live()) {
         const editSource = done.resultTable ?? await dbEditSource(sessionId, done.resultSql).catch(() => null);
-        if (live()) patch(sessionId, { editSource });
+        if (live()) patch(sessionId, tabId, { editSource });
       }
-    }).catch((runError: Error) => patch(sessionId, { runError }));
+    }).catch((runError: Error) => patch(sessionId, tabId, { runError }));
   };
 
-  const split = async (sessionId: string, sql: string) => {
+  const runOne = (sessionId: string, tabId: string, sql: string) => runStatements(sessionId, tabId, sql.trim() ? [sql] : []);
+
+  const split = async (sessionId: string, tabId: string, sql: string) => {
     const s = session(sessionId);
     if (!s || !sql.trim()) return [];
     try {
       return await dbSplit(s.engine, sql);
     } catch (e) {
-      patch(sessionId, { runError: toError(e) });
+      patch(sessionId, tabId, { runError: toError(e) });
       return [];
     }
+  };
+
+  const runScript = async (sessionId: string, tabId: string, text: string) => {
+    const ranges = await split(sessionId, tabId, text);
+    await runStatements(sessionId, tabId, ranges.map(([a, b]) => text.slice(a, b)));
+  };
+
+  const addTab = (sessionId: string, init: DbTabInit = {}) => {
+    const s = session(sessionId);
+    if (!s) return "";
+    const tab = freshTab({ rowLimit: activeTab(s).rowLimit, ...init, name: init.name?.trim() || untitledName(s.tabs) });
+    patchSession(sessionId, (cur) => ({ tabs: [...cur.tabs, tab], activeTabId: tab.id }));
+    return tab.id;
+  };
+
+  const selectTab = (sessionId: string, tabId: string) => {
+    if (tabIn(sessionId, tabId)) patchSession(sessionId, () => ({ activeTabId: tabId }));
+  };
+
+  /** The tab an earlier openTable made for this table unless it now holds a saved query, else the active one when blank, else a new one. */
+  const tableTab = (sessionId: string, s: DbSessionState, ref: TableRef) => {
+    const openedFor = tableKey(ref);
+    const opened = s.tabs.find((t) => t.openedFor === openedFor && !t.savedQueryId);
+    const active = activeTab(s);
+    if (opened) {
+      selectTab(sessionId, opened.id);
+      return opened.id;
+    }
+    const tabId = isBlank(active) ? active.id : addTab(sessionId);
+    patch(sessionId, tabId, { name: ref.table, openedFor });
+    return tabId;
   };
 
   return {
     sessions: {},
 
     ensure: (sessionId, engine) => {
-      if (!session(sessionId)) set((s) => ({ sessions: { ...s.sessions, [sessionId]: freshSession(engine) } }));
+      if (session(sessionId)) return;
+      const hostId = useSessionStore.getState().sessions.find((x) => x.id === sessionId)?.connectionId ?? null;
+      const saved = hostId ? useDatabaseWorkbenchStore.getState().drafts[hostId] : undefined;
+      const fresh = freshSession(engine, hostId, saved, hostId ? takenTabs(hostId) : new Set());
+      ownedTabs.set(sessionId, new Set(fresh.tabs.map((t) => t.id)));
+      set((s) => ({ sessions: { ...s.sessions, [sessionId]: fresh } }));
     },
 
     close: async (sessionId) => {
+      flushDrafts(sessionId);
       runs.delete(sessionId);
-      awaitingDiscard.delete(sessionId);
       tableExports.delete(sessionId);
+      for (const tab of session(sessionId)?.tabs ?? []) awaitingDiscard.delete(tab.id);
       set((s) => {
         const { [sessionId]: _, ...rest } = s.sessions;
         return { sessions: rest };
@@ -262,44 +412,74 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       await dbClose(sessionId).catch(() => {});
     },
 
-    setText: (sessionId, text) => patch(sessionId, { text }),
-    setRowLimit: (sessionId, rowLimit) => patch(sessionId, { rowLimit }),
-    setResultsFilter: (sessionId, resultsFilter) => patch(sessionId, { resultsFilter }),
-    dismissRunError: (sessionId) => patch(sessionId, { runError: null }),
+    addTab,
+    selectTab,
+
+    updateTab: (sessionId, tabId, { name, savedQueryId }) => {
+      const trimmed = name?.trim();
+      patch(sessionId, tabId, { ...(trimmed ? { name: trimmed } : {}), ...(savedQueryId !== undefined ? { savedQueryId } : {}) });
+    },
+
+    closeTab: async (sessionId, tabId) => {
+      const s = session(sessionId);
+      const tab = tabIn(sessionId, tabId);
+      if (!s || !tab) return;
+      awaitingDiscard.delete(tabId);
+      const index = s.tabs.indexOf(tab);
+      const rest = s.tabs.filter((t) => t.id !== tabId);
+      const tabs = rest.length ? rest : [freshTab({ name: untitledName([]), rowLimit: tab.rowLimit })];
+      const activeTabId = s.activeTabId === tabId ? tabs[Math.min(index, tabs.length - 1)].id : s.activeTabId;
+      patchSession(sessionId, () => ({ tabs, activeTabId }));
+      if (isRunning(tab)) await get().cancel(sessionId);
+    },
+
+    setText: (sessionId, text, tabId) => (tabId ? patch(sessionId, tabId, { text }) : patchActive(sessionId, { text })),
+
+    setRowLimit: (sessionId, rowLimit) => patchActive(sessionId, { rowLimit }),
+    setResultsFilter: (sessionId, resultsFilter) => patchActive(sessionId, { resultsFilter }),
+    dismissRunError: (sessionId) => patchActive(sessionId, { runError: null }),
 
     loadSchema: async (sessionId, force = false) => {
       const s = session(sessionId);
       if (!s || s.schemaLoading || (s.schema && !force) || !isConnected(sessionId)) return;
-      patch(sessionId, { schemaLoading: true, schemaError: null });
+      patchSession(sessionId, () => ({ schemaLoading: true, schemaError: null }));
       try {
-        patch(sessionId, { schema: await dbSchema(sessionId), schemaLoading: false });
+        const schema = await dbSchema(sessionId);
+        patchSession(sessionId, () => ({ schema, schemaLoading: false }));
       } catch (e) {
-        patch(sessionId, { schemaError: failed(sessionId, e), schemaLoading: false });
+        patchSession(sessionId, () => ({ schemaError: failed(sessionId, e), schemaLoading: false }));
       }
     },
 
-    run: (sessionId, statementSql) => runStatements(sessionId, statementSql.trim() ? [statementSql] : []),
+    run: async (sessionId, statementSql) => {
+      const tab = current(sessionId);
+      if (tab) await runOne(sessionId, tab.id, statementSql);
+    },
 
     runAll: async (sessionId, sql) => {
-      const text = sql ?? session(sessionId)?.text ?? "";
-      const ranges = await split(sessionId, text);
-      await runStatements(sessionId, ranges.map(([a, b]) => text.slice(a, b)));
+      const tab = current(sessionId);
+      if (tab) await runScript(sessionId, tab.id, sql ?? tab.text);
     },
 
     runAtCursor: async (sessionId, from, to = from) => {
-      const text = session(sessionId)?.text ?? "";
-      if (from !== to) return get().runAll(sessionId, text.slice(Math.min(from, to), Math.max(from, to)));
-      const range = statementAt(await split(sessionId, text), from);
-      if (range) await get().run(sessionId, text.slice(range[0], range[1]));
+      const tab = current(sessionId);
+      if (!tab) return;
+      const { id, text } = tab;
+      if (from !== to) return runScript(sessionId, id, text.slice(Math.min(from, to), Math.max(from, to)));
+      const range = statementAt(await split(sessionId, id, text), from);
+      if (range) await runOne(sessionId, id, text.slice(range[0], range[1]));
     },
 
     openTable: async (sessionId, ref) => {
       const s = runnable(sessionId);
-      if (!s || asksFirst(sessionId, () => get().openTable(sessionId, ref))) return;
-      const sql = tableSelectSql(s.engine, ref, s.rowLimit);
-      patch(sessionId, { text: sql });
-      const running = get().run(sessionId, sql);
-      patch(sessionId, { resultTable: ref });
+      if (!s) return;
+      const tabId = tableTab(sessionId, s, ref);
+      const tab = tabIn(sessionId, tabId);
+      if (!tab || asksFirst(sessionId, tabId, () => get().openTable(sessionId, ref))) return;
+      const sql = tableSelectSql(s.engine, ref, tab.rowLimit);
+      patch(sessionId, tabId, { text: sql });
+      const running = runOne(sessionId, tabId, sql);
+      patch(sessionId, tabId, { resultTable: ref });
       await running;
     },
 
@@ -307,40 +487,46 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     runAgent: (sessionId, engine, sql, rowLimit) => {
       get().ensure(sessionId, engine);
-      if (!runnable(sessionId)) return Promise.reject(new Error("the database tab is busy with another query or export; try again once it finishes"));
-      return tracked(sessionId, "agent", {}, () => execute(sessionId, sql, rowLimit, true, () => {}));
+      const tab = runnable(sessionId) && current(sessionId);
+      if (!tab) return Promise.reject(new Error("the database tab is busy with another query or export; try again once it finishes"));
+      return tracked(sessionId, tab.id, "agent", {}, () => execute(sessionId, sql, rowLimit, true, () => {}));
     },
 
     cancelAgentRun: async (sessionId) => {
       const s = session(sessionId);
       if (!s || !isBusy(s)) return false;
-      if (s.runOwner !== "agent") throw new Error("That query was started by the user; only the user can cancel it");
+      if (!s.tabs.some((t) => t.runOwner === "agent")) throw new Error("That query was started by the user; only the user can cancel it");
       await get().cancel(sessionId);
       return true;
     },
 
-    draft: (sessionId, engine, sql, mode) => {
+    draft: (sessionId, engine, sql, mode, { newTab = false, tabName } = {}) => {
       get().ensure(sessionId, engine);
-      if (editInEditor(sessionId, (doc, cursor) => draftChange(doc, cursor, sql, mode))) return true;
-      const s = session(sessionId);
-      const base = s?.pendingDraft ?? s?.text ?? "";
-      patch(sessionId, { pendingDraft: applyDraft(base, draftChange(base, { from: base.length, to: base.length }, sql, mode)) });
-      return false;
+      const tabId = newTab ? addTab(sessionId, { name: tabName }) : current(sessionId)!.id;
+      if (!newTab && tabName) get().updateTab(sessionId, tabId, { name: tabName });
+      const placed = editInEditor(tabId, (doc, cursor) => draftChange(doc, cursor, sql, mode));
+      const tab = tabIn(sessionId, tabId);
+      if (!placed) {
+        const base = tab?.pendingDraft ?? tab?.text ?? "";
+        patch(sessionId, tabId, { pendingDraft: applyDraft(base, draftChange(base, { from: base.length, to: base.length }, sql, mode)) });
+      }
+      return { tabId, tabName: tab?.name ?? "", placed };
     },
 
-    placePendingDraft: (sessionId) => {
-      const pending = session(sessionId)?.pendingDraft;
+    placePendingDraft: (sessionId, tabId) => {
+      const pending = tabIn(sessionId, tabId)?.pendingDraft;
       if (pending == null) return;
-      if (editInEditor(sessionId, (doc) => ({ from: 0, to: doc.length, insert: pending }))) patch(sessionId, { pendingDraft: null });
+      if (editInEditor(tabId, (doc) => ({ from: 0, to: doc.length, insert: pending }))) patch(sessionId, tabId, { pendingDraft: null });
     },
 
     exportResults: async (sessionId, format) => {
       const s = session(sessionId);
-      const columns = s?.result?.columns;
-      if (!s?.result || !columns) return;
-      const { engine, resultTable } = s;
-      const table = insertTarget(engine, resultTable);
-      const content = formatResults(format, { engine, table, columns, rows: s.result.rows });
+      const tab = s && activeTab(s);
+      const columns = tab?.result?.columns;
+      if (!s || !tab?.result || !columns) return;
+      const { resultTable } = tab;
+      const table = insertTarget(s.engine, resultTable);
+      const content = formatResults(format, { engine: s.engine, table, columns, rows: tab.result.rows });
       await exportTextFile(exportFileName(resultTable?.table ?? RESULTS_TABLE, format), content);
     },
 
@@ -348,16 +534,17 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const s = runnable(sessionId);
       if (!s) return;
       const target = { ...ref, qualify: qualifiesTable(s.engine) };
+      const progress = (tableExport: DbTableExport | null) => patchSession(sessionId, () => ({ tableExport }));
       await saveFileVia(exportFileName(ref.table, format), async (path) => {
         if (!runnable(sessionId)) return false;
         const token = Symbol(sessionId);
         tableExports.set(sessionId, token);
-        const progress = (rows: number) => {
-          if (tableExports.get(sessionId) === token) patch(sessionId, { tableExport: { table: ref.table, rows } });
+        const onRows = (rows: number) => {
+          if (tableExports.get(sessionId) === token) progress({ table: ref.table, rows });
         };
-        progress(0);
+        onRows(0);
         try {
-          await dbExportTable(sessionId, target, format, path, progress);
+          await dbExportTable(sessionId, target, format, path, onRows);
           return true;
         } catch (e) {
           const cancelled = tableExports.get(sessionId) !== token;
@@ -366,7 +553,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
           throw error;
         } finally {
           if (tableExports.get(sessionId) === token) tableExports.delete(sessionId);
-          patch(sessionId, { tableExport: null });
+          progress(null);
         }
       });
     },
@@ -374,19 +561,20 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     cancelExport: stopping(tableExports),
 
     stage: (sessionId, action) => {
-      const s = session(sessionId);
-      if (s && !editLock(s)) patch(sessionId, { edits: reduceEdits(s.edits, action) });
+      const tab = current(sessionId);
+      if (tab && !editLock(tab)) patch(sessionId, tab.id, { edits: reduceEdits(tab.edits, action) });
     },
 
     stageRequested: async (sessionId, changes, readOnly) => {
       const s = session(sessionId);
-      const columns = s?.result?.columns ?? null;
-      const planned = s ? editPlan(s.engine, s.schema, s.editSource, columns, readOnly) : "noTable";
-      const blocked = blockedKey(s ? editLock(s) : null, planned);
-      if (blocked || !s?.result || !columns || !isPlan(planned)) {
+      const tab = s && activeTab(s);
+      const columns = tab?.result?.columns ?? null;
+      const planned = s && tab ? editPlan(s.engine, s.schema, tab.editSource, columns, readOnly) : "noTable";
+      const blocked = blockedKey(tab ? editLock(tab) : null, planned);
+      if (blocked || !tab?.result || !columns || !isPlan(planned)) {
         throw new Error(i18n.t(blocked ?? "database.workspace.edit.blocked.noTable", { lng: "en" }));
       }
-      const requested = requestedEdits(planned, columns, s.result.rows, s.edits.current, changes);
+      const requested = requestedEdits(planned, columns, tab.result.rows, tab.edits.current, changes);
       if ("errors" in requested) throw new Error(requested.errors.join("; "));
       for (const action of requested.actions) get().stage(sessionId, action);
       const staged = { insert: 0, update: 0, delete: 0 };
@@ -394,7 +582,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       return {
         table: { schema: planned.target.schema, name: planned.target.table },
         staged,
-        pending: changeCount(session(sessionId)?.edits.current ?? NO_EDITS.current),
+        pending: changeCount(tabIn(sessionId, tab.id)?.edits.current ?? NO_EDITS.current),
         ...(await get().previewChanges(sessionId, planned).then(
           (statements) => ({ statements }),
           (e: unknown) => ({ statements: [], previewError: toError(e).message }),
@@ -403,24 +591,24 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     },
 
     previewChanges: async (sessionId, plan) => {
-      const s = session(sessionId);
-      if (!s?.result) return [];
-      return dbPreviewChanges(sessionId, plan.target, toChanges(plan, s.result.rows, s.edits.current));
+      const tab = current(sessionId);
+      if (!tab?.result) return [];
+      return dbPreviewChanges(sessionId, plan.target, toChanges(plan, tab.result.rows, tab.edits.current));
     },
 
     applyChanges: async (sessionId, plan) => {
-      const s = runnable(sessionId);
-      const changes = s?.result ? toChanges(plan, s.result.rows, s.edits.current) : [];
-      if (!s || s.applying || changes.length === 0) return false;
-      patch(sessionId, { applying: true, runError: null });
+      const tab = runnable(sessionId) && current(sessionId);
+      const changes = tab && tab.result ? toChanges(plan, tab.result.rows, tab.edits.current) : [];
+      if (!tab || tab.applying || changes.length === 0) return false;
+      patch(sessionId, tab.id, { applying: true, runError: null });
       try {
         await dbApplyChanges(sessionId, plan.target, changes);
       } catch (e) {
-        patch(sessionId, { applying: false, runError: failed(sessionId, e) });
+        patch(sessionId, tab.id, { applying: false, runError: failed(sessionId, e) });
         return false;
       }
-      patch(sessionId, { applying: false, edits: NO_EDITS });
-      if (s.resultSql) await get().run(sessionId, s.resultSql);
+      patch(sessionId, tab.id, { applying: false, edits: NO_EDITS });
+      if (tab.resultSql) await runOne(sessionId, tab.id, tab.resultSql);
       return true;
     },
 
@@ -434,6 +622,28 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     },
   };
 });
+
+useDatabaseStore.subscribe((state, prev) => {
+  for (const id of Object.keys(prev.sessions)) {
+    if (state.sessions[id]) continue;
+    ownedTabs.delete(id);
+    unsavedSessions.delete(id);
+  }
+  let changed = false;
+  for (const [id, s] of Object.entries(state.sessions)) {
+    const before = prev.sessions[id];
+    if (!s.hostId || (s.tabs === before?.tabs && s.activeTabId === before.activeTabId)) continue;
+    const owned = ownedTabs.get(id);
+    for (const t of s.tabs) owned?.add(t.id);
+    unsavedSessions.add(id);
+    changed = true;
+  }
+  if (!changed) return;
+  if (draftSaveTimer) clearTimeout(draftSaveTimer);
+  draftSaveTimer = setTimeout(() => flushDrafts(), DRAFT_SAVE_DELAY_MS);
+});
+
+if (typeof window !== "undefined") window.addEventListener("pagehide", () => flushDrafts());
 
 export function useDbSession(sessionId: string): DbSessionState | undefined {
   return useDatabaseStore((s) => s.sessions[sessionId]);

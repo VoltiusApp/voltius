@@ -171,6 +171,66 @@
       "tableActions": "Tabellenaktionen",
       "running_one": "{{table}} wird exportiert: {{n}} Zeile",
       "running_other": "{{table}} wird exportiert: {{n}} Zeilen"
+    },
+    "tabs": {
+      "untitled": "Abfrage {{n}}",
+      "label": "Abfrage-Tabs",
+      "new": "Neuer Tab",
+      "newTip": "Neuer Tab ({{keys}})",
+      "rename": "Tab umbenennen",
+      "closeTab": "Tab schließen",
+      "staged": "Vorgemerkte Änderungen",
+      "close": {
+        "runningTitle": "Laufende Abfrage abbrechen?",
+        "runningMessage": "„{{name}}“ läuft noch. Beim Schließen des Tabs wird die Abfrage abgebrochen.",
+        "stagedTitle": "Vorgemerkte Änderungen verwerfen?",
+        "stagedMessage": "„{{name}}“ enthält nie angewendete Änderungen. Beim Schließen des Tabs gehen sie verloren.",
+        "confirm": "Tab schließen"
+      }
+    },
+    "history": {
+      "title": "Verlauf",
+      "toggle": "Abfrageverlauf",
+      "search": "Verlauf durchsuchen",
+      "off": "Der Abfrageverlauf ist aus und Tab-Entwürfe werden nicht gespeichert: Beides folgt der Einstellung für den Befehlsverlauf.",
+      "empty": "Auf diesem Host wurde noch keine Abfrage ausgeführt.",
+      "noMatch": "Keine Abfrage passt.",
+      "openInTab": "In neuem Tab öffnen",
+      "insert": "In den Editor einfügen",
+      "agent": "Agent",
+      "failed": "Fehlgeschlagen",
+      "duration": "{{n}} ms",
+      "rows_one": "{{n}} Zeile",
+      "rows_other": "{{n}} Zeilen",
+      "clear": "Verlauf löschen",
+      "clearTitle": "Abfrageverlauf dieses Hosts löschen?",
+      "clearMessage": "Alle für {{name}} aufgezeichneten Anweisungen und die dafür gespeicherten Tab-Entwürfe werden von diesem Gerät entfernt. Offene Tabs bleiben offen und werden nach der nächsten Änderung wieder gespeichert."
+    },
+    "saved": {
+      "title": "Gespeichert",
+      "toggle": "Gespeicherte Abfragen",
+      "save": "Abfrage speichern",
+      "update": "Änderungen speichern",
+      "search": "Gespeicherte Abfragen durchsuchen",
+      "empty": "Noch keine gespeicherten Abfragen. Speichere die Abfrage eines Tabs, um sie hier und auf deinen anderen Geräten wiederzuverwenden.",
+      "noMatch": "Keine gespeicherte Abfrage passt.",
+      "open": "In einem Tab öffnen",
+      "actions": "Aktionen für die Abfrage",
+      "makeGlobal": "Auf allen Datenbank-Hosts anbieten",
+      "makeLocal": "Nur auf diesem Host anbieten",
+      "nothingToSave": "Schreibe zuerst eine Abfrage.",
+      "deleteTitle": "Gespeicherte Abfrage löschen?",
+      "deleteMessage": "„{{name}}“ wird aus ihrem Tresor entfernt, auf jedem synchronisierten Gerät.",
+      "noChanges": "Keine Änderungen",
+      "edit": "Details bearbeiten",
+      "form": {
+        "editTitle": "Gespeicherte Abfrage bearbeiten",
+        "descriptionPlaceholder": "Welche Frage beantwortet diese Abfrage?",
+        "scope": "Anbieten auf",
+        "thisHost": "Diesem Host",
+        "allHosts": "Allen Datenbank-Hosts",
+        "nameRequired": "Gib der Abfrage zuerst einen Namen."
+      }
     }
   }
 }

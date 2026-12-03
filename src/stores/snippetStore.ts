@@ -4,6 +4,7 @@ import type { Snippet, SnippetFormData } from "@/types";
 import type { SnippetPendingInject } from "@/services/snippetRunCore";
 import type { SequencePrompt } from "@/services/snippetSequence";
 import { normalizeSnippetSteps } from "@/services/snippetSteps";
+import { snippetToForm } from "@/utils/snippetForm";
 import * as api from "@/services/snippets";
 import { syncAfterEdit } from "@/stores/syncAfterEdit";
 import { reportAuditMutation } from "@/services/auditMutations";
@@ -29,17 +30,6 @@ let _nextQueueId = 1;
 // In-memory recent injection tracking (not persisted — cosmetic only)
 const MAX_RECENT = 5;
 let _recentIds: string[] = [];
-
-/** Rebuilds a full SnippetFormData from a stored snippet: `snippet_update`
- *  replaces rather than merges, so a partial payload must spread this. */
-export function snippetToFormData(s: Snippet): SnippetFormData {
-  return {
-    name: s.name, steps: s.steps, description: s.description,
-    tags: s.tags, folder_id: s.folder_id, favorite: s.favorite,
-    only_for_connection_tags: s.only_for_connection_tags,
-    only_for_distros: s.only_for_distros, vault_id: s.vault_id,
-  };
-}
 
 interface SnippetStore {
   snippets: Snippet[];
@@ -95,6 +85,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
         name: data.name,
         steps: data.steps,
         description: data.description,
+        database: data.database,
         tags: data.tags ?? [],
         folder_id: data.folder_id,
         favorite: data.favorite ?? false,
@@ -145,6 +136,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
         name: data.name,
         steps: data.steps,
         description: data.description,
+        database: data.database,
         tags: data.tags ?? prev.tags,
         folder_id: data.folder_id,
         favorite: data.favorite ?? prev.favorite,
@@ -171,7 +163,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
         return localSnippets ? { snippets: localSnippets, teamSnippets: next } : { teamSnippets: next };
       });
       reportAuditMutation("snippet", "updated", { id: migrated.id, name: migrated.name, vault_id: migrated.vault_id });
-      const prevData = snippetToFormData(prev);
+      const prevData = snippetToForm(prev);
       useHistoryStore.getState().push({
         label: `Updated snippet "${prev.name}"`,
         undo: async () => { await useSnippetStore.getState().updateSnippet(id, prevData); },
@@ -207,7 +199,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
     syncAfterEdit();
     if (prev) reportAuditMutation("snippet", "updated", { id, name: data.name ?? prev.name, vault_id: data.vault_id ?? prev.vault_id });
     if (prev) {
-      const prevData = snippetToFormData(prev);
+      const prevData = snippetToForm(prev);
       useHistoryStore.getState().push({
         label: `Updated snippet "${prev.name}"`,
         undo: async () => { await useSnippetStore.getState().updateSnippet(id, prevData); },
@@ -245,7 +237,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
     syncAfterEdit();
     if (prev) reportAuditMutation("snippet", "deleted", { id: prev.id, name: prev.name, vault_id: prev.vault_id });
     if (prev) {
-      const prevData = snippetToFormData(prev);
+      const prevData = snippetToForm(prev);
       pushDeleteHistory({
         label: `Deleted snippet "${prev.name}"`,
         id,
@@ -267,7 +259,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
     const snippet = (get().snippets as Snippet[]).find((s) => s.id === id);
     if (!snippet) return;
     const nextFavorite = pinned ?? false;
-    await api.updateSnippet(id, { ...snippetToFormData(snippet), favorite: nextFavorite });
+    await api.updateSnippet(id, { ...snippetToForm(snippet), favorite: nextFavorite });
     set((s) => ({ snippets: (s.snippets as Snippet[]).map((sn) => sn.id === id ? { ...sn, favorite: nextFavorite } : sn) }));
     syncAfterEdit();
   },

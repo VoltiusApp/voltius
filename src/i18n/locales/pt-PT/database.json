@@ -184,6 +184,67 @@
       "running_one": "A exportar {{table}}: {{n}} linha",
       "running_many": "A exportar {{table}}: {{n}} linhas",
       "running_other": "A exportar {{table}}: {{n}} linhas"
+    },
+    "tabs": {
+      "untitled": "Consulta {{n}}",
+      "label": "Separadores de consulta",
+      "new": "Novo separador",
+      "newTip": "Novo separador ({{keys}})",
+      "rename": "Mudar o nome do separador",
+      "closeTab": "Fechar separador",
+      "staged": "Alterações pendentes",
+      "close": {
+        "runningTitle": "Parar a consulta em execução?",
+        "runningMessage": "\"{{name}}\" ainda está em execução. Fechar o separador cancela a consulta.",
+        "stagedTitle": "Descartar as alterações pendentes?",
+        "stagedMessage": "\"{{name}}\" tem alterações que nunca foram aplicadas. Fechar o separador descarta-as.",
+        "confirm": "Fechar separador"
+      }
+    },
+    "history": {
+      "title": "Histórico",
+      "toggle": "Histórico de consultas",
+      "search": "Pesquisar no histórico",
+      "off": "O histórico de consultas está desativado e os rascunhos de separadores não são guardados: ambos seguem a definição do histórico de comandos.",
+      "empty": "Ainda não foi executada nenhuma consulta neste anfitrião.",
+      "noMatch": "Nenhuma consulta corresponde.",
+      "openInTab": "Abrir num novo separador",
+      "insert": "Inserir no editor",
+      "agent": "Agente",
+      "failed": "Falhou",
+      "duration": "{{n}} ms",
+      "rows_one": "{{n}} linha",
+      "rows_many": "{{n}} linhas",
+      "rows_other": "{{n}} linhas",
+      "clear": "Limpar histórico",
+      "clearTitle": "Limpar o histórico de consultas deste anfitrião?",
+      "clearMessage": "Todas as instruções registadas para {{name}} e os rascunhos de separadores guardados para ele são removidos deste dispositivo. Os separadores abertos continuam abertos e voltam a ser guardados quando forem editados."
+    },
+    "saved": {
+      "title": "Guardadas",
+      "toggle": "Consultas guardadas",
+      "save": "Guardar consulta",
+      "update": "Guardar alterações",
+      "search": "Pesquisar consultas guardadas",
+      "empty": "Ainda não há consultas guardadas. Guarde a consulta de um separador para a reutilizar aqui e nos seus outros dispositivos.",
+      "noMatch": "Nenhuma consulta guardada corresponde.",
+      "open": "Abrir num separador",
+      "actions": "Ações da consulta",
+      "makeGlobal": "Disponibilizar em todos os anfitriões de bases de dados",
+      "makeLocal": "Disponibilizar só neste anfitrião",
+      "nothingToSave": "Escreva primeiro uma consulta.",
+      "deleteTitle": "Eliminar a consulta guardada?",
+      "deleteMessage": "\"{{name}}\" é removida do cofre, em todos os dispositivos sincronizados.",
+      "noChanges": "Sem alterações",
+      "edit": "Editar detalhes",
+      "form": {
+        "editTitle": "Editar consulta guardada",
+        "descriptionPlaceholder": "A que responde esta consulta?",
+        "scope": "Disponibilizar em",
+        "thisHost": "Este anfitrião",
+        "allHosts": "Todos os anfitriões de base de dados",
+        "nameRequired": "Dê primeiro um nome à consulta."
+      }
     }
   }
 }

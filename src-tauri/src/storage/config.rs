@@ -860,6 +860,13 @@ pub enum SnippetStep {
     Snippet { snippet_id: String },
 }
 
+/// Marks a snippet as a saved database query; no `connection_id` means every database host.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SnippetDatabaseScope {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_id: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Snippet {
     pub id: String,
@@ -870,6 +877,8 @@ pub struct Snippet {
     pub steps: Vec<SnippetStep>,
     #[serde(default)]
     pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<SnippetDatabaseScope>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -895,6 +904,8 @@ pub struct SnippetFormData {
     pub steps: Vec<SnippetStep>,
     #[serde(default)]
     pub description: Option<String>,
+    #[serde(default)]
+    pub database: Option<SnippetDatabaseScope>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]

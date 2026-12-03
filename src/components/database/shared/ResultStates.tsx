@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DbColumn, DbValue } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
-import { useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { activeTab, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { formatNumber } from "@/utils/localeFormat";
 
@@ -50,7 +50,7 @@ export function ResultsOutput({ sessionId, session, bannerClassName, runningActi
 }) {
   const { t } = useTranslation();
   const dismissRunError = useDatabaseStore((s) => s.dismissRunError);
-  const { result, runError, runStartedAt } = session;
+  const { result, runError, runStartedAt } = activeTab(session);
   let body: ReactNode = null;
   if (result?.columns) body = renderRows(result.columns, result.rows);
   else if (runStartedAt) body = <RunningIndicator startedAt={runStartedAt}>{runningAction}</RunningIndicator>;

@@ -184,6 +184,67 @@
       "running_one": "Export de {{table}} : {{n}} ligne",
       "running_many": "Export de {{table}} : {{n}} lignes",
       "running_other": "Export de {{table}} : {{n}} lignes"
+    },
+    "tabs": {
+      "untitled": "Requête {{n}}",
+      "label": "Onglets de requête",
+      "new": "Nouvel onglet",
+      "newTip": "Nouvel onglet ({{keys}})",
+      "rename": "Renommer l'onglet",
+      "closeTab": "Fermer l'onglet",
+      "staged": "Modifications en attente",
+      "close": {
+        "runningTitle": "Arrêter la requête en cours ?",
+        "runningMessage": "« {{name}} » est encore en cours d'exécution. Fermer l'onglet annule sa requête.",
+        "stagedTitle": "Abandonner les modifications en attente ?",
+        "stagedMessage": "« {{name}} » contient des modifications jamais appliquées. Fermer l'onglet les abandonne.",
+        "confirm": "Fermer l'onglet"
+      }
+    },
+    "history": {
+      "title": "Historique",
+      "toggle": "Historique des requêtes",
+      "search": "Rechercher dans l'historique",
+      "off": "L'historique des requêtes est désactivé et les brouillons d'onglets ne sont pas enregistrés : tous deux suivent le réglage de l'historique des commandes.",
+      "empty": "Aucune requête n'a encore été exécutée sur cet hôte.",
+      "noMatch": "Aucune requête ne correspond.",
+      "openInTab": "Ouvrir dans un nouvel onglet",
+      "insert": "Insérer dans l'éditeur",
+      "agent": "Agent",
+      "failed": "Échec",
+      "duration": "{{n}} ms",
+      "rows_one": "{{n}} ligne",
+      "rows_many": "{{n}} lignes",
+      "rows_other": "{{n}} lignes",
+      "clear": "Effacer l'historique",
+      "clearTitle": "Effacer l'historique des requêtes de cet hôte ?",
+      "clearMessage": "Toutes les instructions enregistrées pour {{name}} et les brouillons d'onglets conservés pour cet hôte sont supprimés de cet appareil. Les onglets ouverts restent ouverts et sont de nouveau enregistrés dès qu'ils sont modifiés."
+    },
+    "saved": {
+      "title": "Enregistrées",
+      "toggle": "Requêtes enregistrées",
+      "save": "Enregistrer la requête",
+      "update": "Enregistrer les modifications",
+      "search": "Rechercher les requêtes enregistrées",
+      "empty": "Aucune requête enregistrée. Enregistrez la requête d'un onglet pour la réutiliser ici et sur vos autres appareils.",
+      "noMatch": "Aucune requête enregistrée ne correspond.",
+      "open": "Ouvrir dans un onglet",
+      "actions": "Actions de la requête",
+      "makeGlobal": "Proposer sur tous les hôtes de bases de données",
+      "makeLocal": "Proposer sur cet hôte uniquement",
+      "nothingToSave": "Écrivez une requête avant de l'enregistrer.",
+      "deleteTitle": "Supprimer la requête enregistrée ?",
+      "deleteMessage": "« {{name}} » est supprimée de son coffre, sur tous les appareils synchronisés.",
+      "noChanges": "Aucune modification",
+      "edit": "Modifier les détails",
+      "form": {
+        "editTitle": "Modifier la requête enregistrée",
+        "descriptionPlaceholder": "À quoi sert cette requête ?",
+        "scope": "Proposer sur",
+        "thisHost": "Cet hôte",
+        "allHosts": "Tous les hôtes de base de données",
+        "nameRequired": "Nommez d'abord la requête."
+      }
     }
   }
 }

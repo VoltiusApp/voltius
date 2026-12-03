@@ -5,6 +5,7 @@ import { formatResults, hasBytePreviews, insertTarget, jsonValue, type ResultExp
 import { tableSelectSql, type TableRef } from "@/lib/database/sql";
 import type { DraftMode } from "@/lib/database/draft";
 import type { RequestedChange, StagedSummary } from "@/lib/database/editing";
+import { resultOutcome, withHistory, type DbHistoryInput } from "@/lib/database/history";
 
 export const DATABASE_QUERY_MAX_ROWS = 1000;
 export const DATABASE_QUERY_DEFAULT_ROWS = 100;
@@ -21,10 +22,33 @@ export interface DatabasePorts {
   run(sessionId: string, engine: DatabaseSettings["engine"], sql: string, rowLimit: number): Promise<DbResult>;
   /** Cancels only the agent's own run. */
   cancel(sessionId: string): Promise<boolean>;
-  /** True when the text went into the open editor, false when it lands once the editor opens. */
-  draft(sessionId: string, engine: DatabaseSettings["engine"], sql: string, mode: DraftMode): Promise<boolean>;
+  draft(sessionId: string, engine: DatabaseSettings["engine"], sql: string, mode: DraftMode, options: PluginDatabaseDraftOptions): Promise<PluginDatabaseDraft>;
   stage(sessionId: string, changes: readonly RequestedChange[], readOnly: boolean): Promise<StagedSummary>;
   focus(sessionId: string): void;
+  tabs(sessionId: string): Promise<PluginDatabaseTab[]>;
+  record(entry: DbHistoryInput): void;
+}
+
+/** A query tab inside a database tab. */
+export interface PluginDatabaseTab {
+  id: string;
+  name: string;
+  active: boolean;
+  running: boolean;
+  hasStagedEdits: boolean;
+}
+
+export interface PluginDatabaseDraftOptions {
+  /** Draft into a new query tab instead of the active one. */
+  newTab?: boolean;
+  tabName?: string;
+}
+
+export interface PluginDatabaseDraft {
+  tabId: string;
+  tabName: string;
+  /** False when the tab's editor was not showing: the text goes in when it next opens. */
+  placed: boolean;
 }
 
 export interface PluginDatabaseSummary {
@@ -94,13 +118,16 @@ export function createDatabasesAPI(ports: DatabasePorts) {
   };
 
   /** One statement, always on the read-only path whatever the connection allows. */
-  const readOnly = async (sessionId: string, sql: string, limit: number) => {
-    const { engine } = connected(sessionId);
+  const readOnly = async (sessionId: string, sql: string, limit: number, logged = false) => {
+    const { engine, connectionId } = connected(sessionId);
     const statements = await ports.split(engine, sql);
     if (statements.length !== 1) {
       throw new Error(statements.length ? "send one SQL statement per call" : "no SQL statement given");
     }
-    const { columns, rows, summary } = await ports.run(sessionId, engine, sql, limit);
+    const run = () => ports.run(sessionId, engine, sql, limit);
+    const { columns, rows, summary } = await (logged && connectionId
+      ? withHistory(ports.record, { hostId: connectionId, sql, agent: true }, run, resultOutcome)
+      : run());
     return { engine, columns: columns ?? [], rows, truncated: summary?.truncated ?? false, elapsedMs: summary?.elapsed_ms ?? null };
   };
 
@@ -114,8 +141,14 @@ export function createDatabasesAPI(ports: DatabasePorts) {
       return ports.schema(sessionId);
     },
 
+    async tabs(sessionId: string): Promise<PluginDatabaseTab[]> {
+      open(sessionId);
+      return ports.tabs(sessionId);
+    },
+
+    /** Recorded in the host's query history as the agent's. */
     async query(sessionId: string, sql: string, rowLimit = DATABASE_QUERY_DEFAULT_ROWS): Promise<PluginDatabaseQueryResult> {
-      const { columns, rows, truncated, elapsedMs } = await readOnly(sessionId, sql, clampRows(rowLimit, DATABASE_QUERY_MAX_ROWS));
+      const { columns, rows, truncated, elapsedMs } = await readOnly(sessionId, sql, clampRows(rowLimit, DATABASE_QUERY_MAX_ROWS), true);
       return { columns, rows: rows.map((r) => r.map(jsonValue)), truncated, elapsedMs };
     },
 
@@ -167,10 +200,10 @@ export function createDatabasesAPI(ports: DatabasePorts) {
     },
 
     /** Puts SQL in the tab's editor without running it, and brings the tab to the front. */
-    async draft(sessionId: string, sql: string, mode: DraftMode = "replace"): Promise<{ placed: boolean }> {
+    async draft(sessionId: string, sql: string, mode: DraftMode = "replace", options: PluginDatabaseDraftOptions = {}): Promise<PluginDatabaseDraft> {
       const { engine } = open(sessionId);
       ports.focus(sessionId);
-      return { placed: await ports.draft(sessionId, engine, sql, mode) };
+      return ports.draft(sessionId, engine, sql, mode, options);
     },
 
     /** Stages row changes in the tab's grid for the user to review and apply; writes nothing. */

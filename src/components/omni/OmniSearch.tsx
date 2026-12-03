@@ -21,6 +21,7 @@ import { runSnippetSequence, reportSequenceResult } from "@/services/snippetSequ
 import { getActiveRunnableSession } from "@/services/snippetRun";
 import { snippetMatcher, snippetScriptText } from "@/services/snippetSteps";
 import { SnippetPreview } from "@/components/snippets/HighlightedScript";
+import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { searchMatcher } from "@/utils/search";
 import { matchesSearch } from "@/utils/connectionFilter";
 import type { Connection, TerminalSession, SshKey, Identity, Snippet } from "@/types";
@@ -158,7 +159,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
   const connections = useAllConnections();
   const shells = useLocalShells();
   const { sessions, setActive } = useSessionStore();
-  const snippets = useSnippetStore((s) => s.snippets);
+  const snippets = useRunnableSnippets("personal");
   const { trackUsed, setGlobalPendingInject } = useSnippetStore();
   const identities = useIdentityStore((s) => s.identities);
   const keys = useKeyStore((s) => s.keys);

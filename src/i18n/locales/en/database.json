@@ -171,6 +171,66 @@
       "tableActions": "Table actions",
       "running_one": "Exporting {{table}}: {{n}} row",
       "running_other": "Exporting {{table}}: {{n}} rows"
+    },
+    "tabs": {
+      "untitled": "Query {{n}}",
+      "label": "Query tabs",
+      "new": "New tab",
+      "newTip": "New tab ({{keys}})",
+      "rename": "Rename tab",
+      "closeTab": "Close tab",
+      "staged": "Staged changes",
+      "close": {
+        "runningTitle": "Stop the running query?",
+        "runningMessage": "\"{{name}}\" is still running. Closing the tab cancels its query.",
+        "stagedTitle": "Discard staged changes?",
+        "stagedMessage": "\"{{name}}\" has staged changes that were never applied. Closing the tab discards them.",
+        "confirm": "Close tab"
+      }
+    },
+    "history": {
+      "title": "History",
+      "toggle": "Query history",
+      "search": "Search history",
+      "off": "Query history is off and tab drafts are not saved: both follow the command history setting.",
+      "empty": "No query has run on this host yet.",
+      "noMatch": "No query matches.",
+      "openInTab": "Open in a new tab",
+      "insert": "Insert into the editor",
+      "agent": "Agent",
+      "failed": "Failed",
+      "duration": "{{n}} ms",
+      "rows_one": "{{n}} row",
+      "rows_other": "{{n}} rows",
+      "clear": "Clear history",
+      "clearTitle": "Clear this host's query history?",
+      "clearMessage": "Every statement recorded for {{name}} and the tab drafts saved for it are removed from this device. Open tabs stay open and are saved again once edited."
+    },
+    "saved": {
+      "title": "Saved",
+      "toggle": "Saved queries",
+      "save": "Save query",
+      "update": "Save changes",
+      "search": "Search saved queries",
+      "empty": "No saved queries yet. Save a tab's query to reuse it here and on your other devices.",
+      "noMatch": "No saved query matches.",
+      "open": "Open in a tab",
+      "actions": "Query actions",
+      "makeGlobal": "Offer on every database host",
+      "makeLocal": "Offer on this host only",
+      "nothingToSave": "Write a query before saving it.",
+      "deleteTitle": "Delete saved query?",
+      "deleteMessage": "\"{{name}}\" is removed from its vault, on every device it syncs to.",
+      "noChanges": "No changes",
+      "edit": "Edit details",
+      "form": {
+        "editTitle": "Edit saved query",
+        "descriptionPlaceholder": "What does this query answer?",
+        "scope": "Offer on",
+        "thisHost": "This host",
+        "allHosts": "All database hosts",
+        "nameRequired": "Name the query first."
+      }
     }
   }
 }

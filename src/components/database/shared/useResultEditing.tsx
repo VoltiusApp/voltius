@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
-import { editLock, isBusy, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { activeTab, editLock, isBusy, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { describeError } from "@/services/backendErrors";
 import {
   blockedKey, changeCount, editPlan, gridRows, isPlan, lastAddedKey, type CellEdits, type EditAction, type EditPlan, type GridRow, type RowKey,
@@ -18,7 +18,7 @@ export interface ResultEditing {
   plan: EditPlan | null;
   /** Why the result can't be edited, or null when it can. */
   blocked: string | null;
-  /** Why staged changes can't change right now (an apply or a run), or null. */
+  /** Why staged changes can't change or be applied now (this tab's apply or run, or the connection busy), or null. */
   locked: string | null;
   cells: CellEditing;
   rows: GridRow[];
@@ -40,7 +40,9 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
   const stage = useDatabaseStore((s) => s.stage);
   const applyChanges = useDatabaseStore((s) => s.applyChanges);
   const [confirming, setConfirming] = useState(false);
-  const { engine, schema, editSource, result, edits } = session;
+  const { engine, schema } = session;
+  const tab = activeTab(session);
+  const { editSource, result, edits } = tab;
   const settings = connection.database;
   const readOnly = !!settings?.read_only;
   const columns = result?.columns ?? null;
@@ -50,9 +52,10 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
     [result?.rows, indices, edits, columns],
   );
   const plan = isPlan(planned) ? planned : null;
-  const lock = editLock(session);
-  const locked = lock && t(lock);
+  const lock = editLock(tab);
   const reason = blockedKey(lock, planned);
+  const held = lock ?? (isBusy(session) ? "database.export.busy" : null);
+  const locked = held && t(held);
   const blocked = reason && t(reason);
   const cells = useMemo<CellEditing>(() => ({
     columnEditable: plan?.columns.map((c) => c !== null) ?? [],
@@ -80,8 +83,8 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
     setCells: (row, values) => dispatch({ type: "set", row: row.key, cells: values, original: row.original }),
     addRow: () => {
       dispatch({ type: "add" });
-      const after = useDatabaseStore.getState().sessions[sessionId]?.edits.current;
-      return after ? lastAddedKey(after) : null;
+      const after = useDatabaseStore.getState().sessions[sessionId];
+      return after ? lastAddedKey(activeTab(after).edits.current) : null;
     },
     apply: () => (environment === "production" ? setConfirming(true) : commit()),
     confirm: confirming && environment && (
@@ -107,7 +110,7 @@ export function DiscardStagedPrompt({ sessionId, session }: { sessionId: string;
   const { t } = useTranslation();
   const confirmDiscard = useDatabaseStore((s) => s.confirmDiscard);
   const cancelDiscard = useDatabaseStore((s) => s.cancelDiscard);
-  const count = session.discardPrompt;
+  const count = activeTab(session).discardPrompt;
   if (count === null) return null;
   return (
     <ConfirmModal
@@ -130,7 +133,7 @@ export function ChangesPreview({ sessionId, session, plan, fontSize, bannerClass
   const { t } = useTranslation();
   const previewChanges = useDatabaseStore((s) => s.previewChanges);
   const [shown, setShown] = useState<{ text: string } | { error: string } | null>(null);
-  const edits = session.edits.current;
+  const edits = activeTab(session).edits.current;
 
   useEffect(() => {
     let live = true;

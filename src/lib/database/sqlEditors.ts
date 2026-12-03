@@ -4,16 +4,17 @@ import type { DraftChange } from "./draft";
 
 const editors = new Map<string, EditorView>();
 
-export function registerSqlEditor(sessionId: string, view: EditorView): () => void {
-  editors.set(sessionId, view);
+/** By query tab id. */
+export function registerSqlEditor(tabId: string, view: EditorView): () => void {
+  editors.set(tabId, view);
   return () => {
-    if (editors.get(sessionId) === view) editors.delete(sessionId);
+    if (editors.get(tabId) === view) editors.delete(tabId);
   };
 }
 
 /** One isolated history event, so a single undo restores the text it replaced. False when no editor is mounted. */
-export function editInEditor(sessionId: string, change: (doc: string, cursor: { from: number; to: number }) => DraftChange): boolean {
-  const view = editors.get(sessionId);
+export function editInEditor(tabId: string, change: (doc: string, cursor: { from: number; to: number }) => DraftChange): boolean {
+  const view = editors.get(tabId);
   if (!view) return false;
   const next = change(view.state.doc.toString(), view.state.selection.main);
   view.dispatch({

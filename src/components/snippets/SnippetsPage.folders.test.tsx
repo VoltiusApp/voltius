@@ -145,7 +145,7 @@ vi.mock("@/hooks/useWritableVaultIds", () => ({
   useDefaultVaultId: () => h.defaultVaultId,
   resolveVaultIdForSave: (v: string) => v,
 }));
-vi.mock("@/hooks/useAllSnippets", () => ({ useAllSnippets: () => h.snippets }));
+vi.mock("@/hooks/useAllSnippets", () => ({ useRunnableSnippets: () => h.snippets }));
 vi.mock("@/hooks/useAllConnections", () => ({ useAllConnections: () => [] }));
 
 function selectorStore<T extends object>(state: T) {

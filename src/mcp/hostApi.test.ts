@@ -62,6 +62,7 @@ describe("MCP host API surface", () => {
       () => api.databases.cancel("s1"),
       () => api.databases.draft("s1", "SELECT 1"),
       () => api.databases.stageChanges("s1", [{ kind: "insert" }]),
+      () => api.databases.tabs("s1"),
     ];
 
     for (const call of calls) {

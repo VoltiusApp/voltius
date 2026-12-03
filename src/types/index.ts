@@ -399,11 +399,17 @@ export type SnippetStep =
     }
   | { kind: "snippet"; snippet_id: string };
 
+/** Marks a snippet as a saved database query; `connection_id` absent means every database host. */
+export interface SnippetDatabaseScope {
+  connection_id?: string;
+}
+
 export interface Snippet {
   id: string;
   name: string;
   steps: SnippetStep[];
   description?: string;
+  database?: SnippetDatabaseScope;
   tags: string[];
   folder_id?: string;
   favorite: boolean;
@@ -420,6 +426,7 @@ export interface SnippetFormData {
   name: string;
   steps: SnippetStep[];
   description?: string;
+  database?: SnippetDatabaseScope;
   tags: string[];
   folder_id?: string;
   favorite: boolean;

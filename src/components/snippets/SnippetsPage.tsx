@@ -22,7 +22,7 @@ import { folderDragHandlers } from "@/utils/folderDragHandlers";
 import { useFolderNavigation } from "@/hooks/useFolderNavigation";
 import { useNewFolder } from "@/hooks/useNewFolder";
 import { useEffectivePinnedPredicate } from "@/hooks/useEffectivePinned";
-import { useAllSnippets } from "@/hooks/useAllSnippets";
+import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { useAllSnippetFolders } from "@/hooks/useAllSnippetFolders";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { DragSelectSurface } from "@/components/shared/DragSelectSurface";
@@ -252,7 +252,7 @@ export function SnippetsPage() {
   const recentEntries = useSnippetRecentStore((s) => s.entries);
   const addRecentEntry = useSnippetRecentStore((s) => s.add);
   const removeRecentEntry = useSnippetRecentStore((s) => s.remove);
-  const snippets = useAllSnippets();
+  const snippets = useRunnableSnippets();
   const { loadFolders, saveFolder, updateFolder, deleteFolder, moveFolder } = useSnippetFolderStore();
   const folders = useAllSnippetFolders();
   const { sessions, activeSessionId } = useSessionStore();
@@ -620,17 +620,7 @@ export function SnippetsPage() {
   }
 
   async function handleDuplicate(snippet: Snippet) {
-    await createSnippet(copyingRulesOf({
-      name: `${snippet.name} (copy)`,
-      steps: snippet.steps,
-      description: snippet.description,
-      tags: [...snippet.tags],
-      folder_id: snippet.folder_id,
-      favorite: false,
-      only_for_connection_tags: [...snippet.only_for_connection_tags],
-      only_for_distros: [...snippet.only_for_distros],
-      vault_id: snippet.vault_id,
-    }, snippet.id));
+    await createSnippet(copyingRulesOf({ ...snippetToForm(snippet), name: `${snippet.name} (copy)`, favorite: false }, snippet.id));
   }
 
   async function handleToggleFavorite(snippet: Snippet) {

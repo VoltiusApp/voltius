@@ -31,6 +31,8 @@ import { useCloseWhenGone } from "@/hooks/useCloseWhenGone";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { itemsInFolderSubtree } from "@/utils/folderTree";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
+import { snippetToForm } from "@/utils/snippetForm";
+import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import type { Snippet, Folder, SnippetFormData, FolderFormData } from "@/types";
 import type { Connection } from "@/types";
 import { acceptsTerminalInput } from "@/utils/sessionType";
@@ -248,8 +250,9 @@ interface PendingInject {
 
 export function SnippetsPanel() {
   const { t } = useTranslation();
-  const { snippets, loading, recentSnippetIds, loadSnippets, createSnippet, updateSnippet, deleteSnippet, trackUsed } =
+  const { loading, recentSnippetIds, loadSnippets, createSnippet, updateSnippet, deleteSnippet, trackUsed } =
     useSnippetStore();
+  const snippets = useRunnableSnippets("personal");
   const { folders, loadFolders, saveFolder, updateFolder, deleteFolder } = useSnippetFolderStore();
   const { sessions, activeSessionId } = useSessionStore();
   const { connections } = useConnectionStore();
@@ -377,45 +380,15 @@ export function SnippetsPanel() {
   }
 
   async function handleMoveToFolder(snippet: Snippet, folderId: string | null) {
-    await updateSnippet(snippet.id, {
-      name: snippet.name,
-      steps: snippet.steps,
-      description: snippet.description,
-      tags: snippet.tags,
-      folder_id: folderId ?? undefined,
-      favorite: snippet.favorite,
-      only_for_connection_tags: snippet.only_for_connection_tags,
-      only_for_distros: snippet.only_for_distros,
-      vault_id: snippet.vault_id,
-    });
+    await updateSnippet(snippet.id, { ...snippetToForm(snippet), folder_id: folderId ?? undefined });
   }
 
   async function handleToggleFavorite(snippet: Snippet) {
-    await updateSnippet(snippet.id, {
-      name: snippet.name,
-      steps: snippet.steps,
-      description: snippet.description,
-      tags: snippet.tags,
-      folder_id: snippet.folder_id,
-      favorite: !snippet.favorite,
-      only_for_connection_tags: snippet.only_for_connection_tags,
-      only_for_distros: snippet.only_for_distros,
-      vault_id: snippet.vault_id,
-    });
+    await updateSnippet(snippet.id, { ...snippetToForm(snippet), favorite: !snippet.favorite });
   }
 
   async function handleDuplicate(snippet: Snippet) {
-    await createSnippet(copyingRulesOf({
-      name: `${snippet.name} (copy)`,
-      steps: snippet.steps,
-      description: snippet.description,
-      tags: [...snippet.tags],
-      folder_id: snippet.folder_id,
-      favorite: false,
-      only_for_connection_tags: [...snippet.only_for_connection_tags],
-      only_for_distros: [...snippet.only_for_distros],
-      vault_id: snippet.vault_id,
-    }, snippet.id));
+    await createSnippet(copyingRulesOf({ ...snippetToForm(snippet), name: `${snippet.name} (copy)`, favorite: false }, snippet.id));
   }
 
   function toggleFolderCollapse(id: string) {
