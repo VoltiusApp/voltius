@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.90.1] - 2026-12-03
+
+### Fixed
+
+- "Find databases…" also finds databases running from a custom image built on a database image, such as Postgres with a backup tool added, and containers that expose a database port. Unrelated containers may show up too; untick them in the preview (#1005)
+
 ## [0.90.0] - 2026-12-03
 
 ### Added
