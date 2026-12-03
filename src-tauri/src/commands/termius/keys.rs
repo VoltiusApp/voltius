@@ -138,7 +138,7 @@ fn decode_keytar_blob(blob: &[u8]) -> Result<String, String> {
     if let Ok(s) = std::str::from_utf8(blob) {
         return Ok(s.to_string());
     }
-    if blob.len() % 2 == 0 {
+    if blob.len().is_multiple_of(2) {
         let u16: Vec<u16> = blob
             .chunks_exact(2)
             .map(|c| u16::from_le_bytes([c[0], c[1]]))

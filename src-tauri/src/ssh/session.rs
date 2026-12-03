@@ -432,13 +432,17 @@ fn normalize_distro(id: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_distro, ChannelIo, Link, SessionManager};
-    use crate::ssh::client::SshClient;
-    use crate::ssh::exec::pct_exec;
+    use super::{parse_distro, SessionManager};
+    // The connection tests below run against a process server that only builds on unix.
     #[cfg(unix)]
-    use crate::ssh::test_proc_server::{proc_server_pinned, ProcOptions};
-    use std::sync::Arc;
-    use tokio::time::{timeout, Duration};
+    use {
+        super::{ChannelIo, Link},
+        crate::ssh::client::SshClient,
+        crate::ssh::exec::pct_exec,
+        crate::ssh::test_proc_server::{proc_server_pinned, ProcOptions},
+        std::sync::Arc,
+        tokio::time::{timeout, Duration},
+    };
 
     #[test]
     fn parse_distro_reads_os_release_and_proxmox_markers() {
@@ -455,6 +459,7 @@ mod tests {
         assert_eq!(mgr.ping("no-such-session").await, None);
     }
 
+    #[cfg(unix)]
     fn idle_io() -> ChannelIo {
         ChannelIo {
             input_tx: tokio::sync::mpsc::channel(1).0,

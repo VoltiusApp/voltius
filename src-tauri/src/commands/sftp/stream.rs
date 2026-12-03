@@ -61,7 +61,7 @@ pub struct Job<'a, E> {
 }
 
 impl<'a, E: TransferEvents> Job<'a, E> {
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn new(events: &'a E, transfer_id: &'a str, token: &'a CancellationToken) -> Self {
         Self::with_progress(events, transfer_id, token, Progress::default())
     }
