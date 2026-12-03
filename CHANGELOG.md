@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- "Find databases…" also finds PostgreSQL, MySQL and MariaDB installed directly on the host, one row per database, and works on hosts without Docker. When `~/.my.cnf` or `~/.pgpass` holds a login that works over TCP, the row comes with it
+
 ## [0.90.1] - 2026-12-03
 
 ### Fixed
