@@ -119,6 +119,15 @@ pub struct CliContainer {
     ports: CliPorts,
 }
 
+/// Rows of `ps --format '{{json .}}'`; a row that does not parse is skipped.
+pub fn parse_container_lines(output: &str) -> Vec<DockerContainer> {
+    output
+        .lines()
+        .filter_map(|line| serde_json::from_str::<CliContainer>(line.trim()).ok())
+        .map(CliContainer::into_domain)
+        .collect()
+}
+
 impl CliContainer {
     pub fn into_domain(self) -> DockerContainer {
         let status = if self.status.is_empty() {

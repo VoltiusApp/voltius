@@ -5,6 +5,7 @@ use uuid::Uuid;
 use crate::{
     commands::host_command::host_command,
     docker::{
+        discover::{self, FoundDatabase},
         engine::Engine,
         local, remote,
         stream::DockerLogStreamManager,
@@ -104,6 +105,19 @@ log_stream_command!(
     remote::stream_stack_logs,
     local::stream_stack_logs
 );
+
+#[tauri::command]
+pub async fn docker_discover_databases(
+    session_manager: State<'_, SessionManager>,
+    session_id: String,
+    engine: Option<Engine>,
+) -> Result<Vec<FoundDatabase>, String> {
+    let host = session_manager
+        .get_machine(&session_id)
+        .await?
+        .using(engine);
+    discover::discover(&host).await
+}
 
 #[tauri::command]
 pub async fn docker_stop_log_stream(

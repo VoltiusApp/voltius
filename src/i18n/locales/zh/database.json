@@ -217,6 +217,38 @@
         "allHosts": "所有数据库主机",
         "nameRequired": "请先为查询命名。"
       }
+    },
+    "discover": {
+      "menu": "查找数据库…",
+      "importFromHost": "从主机导入…",
+      "title": "{{host}} 上的数据库",
+      "searching": "正在 {{host}} 上查找数据库容器…",
+      "emptyTitle": "没有正在运行的数据库容器",
+      "emptyBody": "通过 Docker 或 Podman 查找 PostgreSQL、MySQL、MariaDB 和 SQL Server 容器。",
+      "retry": "重试",
+      "via": {
+        "published": "已发布端口，经由 {{host}}",
+        "container": "{{network}} 网络中的容器地址，经由 {{host}}",
+        "hostNetwork": "主机网络，经由 {{host}}"
+      },
+      "noAddress": "没有主机可访问的地址",
+      "duplicate": "已导入",
+      "duplicatesSkipped": "已导入，已跳过：{{n}}。",
+      "passwordFound": "已找到密码",
+      "passwordFile": "密码在 {{path}} 中，未读取",
+      "noPassword": "未找到密码",
+      "name": "名称",
+      "footnote": "导入前不会保存任何内容。每个数据库都经由 {{host}} 连接，并保存在它的保险库中。",
+      "import": "导入 {{n}} 个",
+      "imported": "已导入的数据库主机：{{n}}",
+      "noPermission": "你无法向此保险库添加主机。",
+      "error": {
+        "docker_permission_denied": "此账户无法在主机上使用容器引擎（权限被拒绝）。请将其加入 docker 组，或使用无需 sudo 即可运行 docker 的用户登录。",
+        "docker_not_found": "主机上未安装 docker 或 podman。",
+        "docker_daemon_down": "主机上的容器引擎未运行。",
+        "docker_timeout": "容器引擎未及时响应。",
+        "docker_failed": "容器引擎出错：{{detail}}"
+      }
     }
   }
 }

@@ -2,7 +2,7 @@ use tauri::AppHandle;
 use tokio::io::AsyncReadExt;
 use tokio::time::Duration;
 
-use super::cli::{self, CliContainer, CliImage, CliNetwork, CliVolume};
+use super::cli::{self, CliImage, CliNetwork, CliVolume};
 use super::log_stream::{emit_error, emit_line, log_event};
 use super::recreate::{build_network_connects, build_run_args, build_run_command, parse_inspect};
 use super::types::*;
@@ -36,19 +36,7 @@ fn build_container_logs_cmd(container_id: &str, tail: u32) -> String {
 pub async fn list_containers(host: &Machine, all: bool) -> Result<Vec<DockerContainer>, String> {
     let all_flag = if all { " -a" } else { "" };
     let cmd = format!("docker ps{all_flag} --format '{}'", cli::JSON_LINE_FORMAT);
-    let output = exec_command(host, &cmd).await?;
-
-    let mut containers = Vec::new();
-    for line in output.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if let Ok(raw) = serde_json::from_str::<CliContainer>(line) {
-            containers.push(raw.into_domain());
-        }
-    }
-    Ok(containers)
+    Ok(cli::parse_container_lines(&exec_command(host, &cmd).await?))
 }
 
 pub async fn list_images(host: &Machine) -> Result<Vec<DockerImage>, String> {

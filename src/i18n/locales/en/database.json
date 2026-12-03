@@ -231,6 +231,38 @@
         "allHosts": "All database hosts",
         "nameRequired": "Name the query first."
       }
+    },
+    "discover": {
+      "menu": "Find databases…",
+      "importFromHost": "Import from a host…",
+      "title": "Databases on {{host}}",
+      "searching": "Looking for database containers on {{host}}…",
+      "emptyTitle": "No database containers running",
+      "emptyBody": "Looks for PostgreSQL, MySQL, MariaDB and SQL Server containers with Docker or Podman.",
+      "retry": "Try again",
+      "via": {
+        "published": "published port, through {{host}}",
+        "container": "container address on {{network}}, through {{host}}",
+        "hostNetwork": "host network, through {{host}}"
+      },
+      "noAddress": "No address the host can reach",
+      "duplicate": "Already imported",
+      "duplicatesSkipped": "Already imported, skipped: {{n}}.",
+      "passwordFound": "Password found",
+      "passwordFile": "Password in {{path}}, not read",
+      "noPassword": "No password found",
+      "name": "Name",
+      "footnote": "Nothing is saved until you import. Each database connects through {{host}} and is saved in its vault.",
+      "import": "Import {{n}}",
+      "imported": "Database hosts imported: {{n}}",
+      "noPermission": "You can't add hosts to this vault.",
+      "error": {
+        "docker_permission_denied": "This account can't use the container engine on the host (permission denied). Add it to the docker group, or sign in as a user that can run docker without sudo.",
+        "docker_not_found": "Neither docker nor podman is installed on the host.",
+        "docker_daemon_down": "The container engine isn't running on the host.",
+        "docker_timeout": "The container engine didn't answer in time.",
+        "docker_failed": "The container engine failed: {{detail}}"
+      }
     }
   }
 }

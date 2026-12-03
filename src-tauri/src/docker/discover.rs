@@ -1,0 +1,733 @@
+use std::collections::HashMap;
+use std::time::Duration;
+
+use serde::Serialize;
+use voltius_db::{Engine as DbEngine, TlsMode};
+
+use super::cli::{parse_container_lines, JSON_LINE_FORMAT};
+use super::engine::engine_captured;
+use super::recreate::{parse_inspect_all, InspectContainer, PortBinding};
+use crate::ssh::exec::shell_quote;
+use crate::ssh::session::Machine;
+
+const PS_TIMEOUT: Duration = Duration::from_secs(15);
+const INSPECT_TIMEOUT: Duration = Duration::from_secs(20);
+const LOOPBACK: &str = "127.0.0.1";
+
+struct Account {
+    users: &'static [&'static str],
+    default_user: &'static str,
+    passwords: &'static [&'static str],
+}
+
+/// `tls`: what the stock image serves; the tunnel already encrypts the hop.
+struct Rule {
+    engine: DbEngine,
+    tls: TlsMode,
+    images: &'static [&'static str],
+    port: u16,
+    port_vars: &'static [&'static str],
+    accounts: &'static [Account],
+    databases: &'static [&'static str],
+}
+
+const MYSQL_ACCOUNTS: &[Account] = &[
+    Account {
+        users: &["MARIADB_USER", "MYSQL_USER"],
+        default_user: "",
+        passwords: &["MARIADB_PASSWORD", "MYSQL_PASSWORD"],
+    },
+    Account {
+        users: &["MARIADB_ROOT_USER", "MYSQL_ROOT_USER"],
+        default_user: "root",
+        passwords: &["MARIADB_ROOT_PASSWORD", "MYSQL_ROOT_PASSWORD"],
+    },
+];
+const MYSQL_DATABASES: &[&str] = &["MARIADB_DATABASE", "MYSQL_DATABASE"];
+const MYSQL_PORT_VARS: &[&str] = &["MARIADB_PORT_NUMBER", "MYSQL_PORT_NUMBER", "MYSQL_TCP_PORT"];
+
+const RULES: &[Rule] = &[
+    Rule {
+        engine: DbEngine::Postgres,
+        tls: TlsMode::Disable,
+        images: &[
+            "postgres",
+            "bitnami/postgresql",
+            "bitnami/postgresql-repmgr",
+            "supabase/postgres",
+            "timescale/timescaledb",
+            "timescale/timescaledb-ha",
+            "postgis/postgis",
+            "pgvector/pgvector",
+            "ankane/pgvector",
+            "paradedb/paradedb",
+        ],
+        port: 5432,
+        port_vars: &["POSTGRESQL_PORT_NUMBER"],
+        accounts: &[
+            Account {
+                users: &["POSTGRES_USER", "POSTGRESQL_USERNAME"],
+                default_user: "postgres",
+                passwords: &["POSTGRES_PASSWORD", "POSTGRESQL_PASSWORD"],
+            },
+            Account {
+                users: &[],
+                default_user: "postgres",
+                passwords: &["POSTGRESQL_POSTGRES_PASSWORD", "POSTGRES_POSTGRES_PASSWORD"],
+            },
+        ],
+        databases: &["POSTGRES_DB", "POSTGRESQL_DATABASE", "POSTGRES_DATABASE"],
+    },
+    Rule {
+        engine: DbEngine::Mysql,
+        tls: TlsMode::NoVerify,
+        images: &[
+            "mysql",
+            "mysql/mysql-server",
+            "bitnami/mysql",
+            "percona",
+            "percona/percona-server",
+        ],
+        port: 3306,
+        port_vars: MYSQL_PORT_VARS,
+        accounts: MYSQL_ACCOUNTS,
+        databases: MYSQL_DATABASES,
+    },
+    Rule {
+        engine: DbEngine::Mariadb,
+        tls: TlsMode::Disable,
+        images: &[
+            "mariadb",
+            "bitnami/mariadb",
+            "bitnami/mariadb-galera",
+            "linuxserver/mariadb",
+            "yobasystems/alpine-mariadb",
+        ],
+        port: 3306,
+        port_vars: MYSQL_PORT_VARS,
+        accounts: MYSQL_ACCOUNTS,
+        databases: MYSQL_DATABASES,
+    },
+    Rule {
+        engine: DbEngine::Mssql,
+        tls: TlsMode::NoVerify,
+        images: &["mssql/server", "mssql/rhel/server", "azure-sql-edge"],
+        port: 1433,
+        port_vars: &["MSSQL_TCP_PORT"],
+        accounts: &[Account {
+            users: &[],
+            default_user: "sa",
+            passwords: &["MSSQL_SA_PASSWORD", "SA_PASSWORD"],
+        }],
+        databases: &[],
+    },
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Via {
+    Published,
+    Container,
+    HostNetwork,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Target {
+    pub host: String,
+    pub port: u16,
+    pub via: Via,
+    pub network: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundDatabase {
+    pub container_id: String,
+    pub container: String,
+    pub image: String,
+    pub engine: DbEngine,
+    pub tls_mode: TlsMode,
+    pub label: Option<String>,
+    pub target: Option<Target>,
+    pub database: Option<String>,
+    pub username: Option<String>,
+    pub password: Option<String>,
+    pub password_file: Option<String>,
+}
+
+/// `docker.io/library/postgres:16@sha256:…` → `postgres`; any registry host is dropped.
+fn repository(image: &str) -> String {
+    let image = image
+        .split('@')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let tag_at = image.rfind(':').filter(|&i| !image[i..].contains('/'));
+    let repo = &image[..tag_at.unwrap_or(image.len())];
+    let repo = match repo.split_once('/') {
+        Some((first, rest)) if first.contains(['.', ':']) || first == "localhost" => rest,
+        _ => repo,
+    };
+    repo.strip_prefix("library/").unwrap_or(repo).to_string()
+}
+
+fn rule_for(image: &str) -> Option<&'static Rule> {
+    let repo = repository(image);
+    RULES.iter().find(|r| r.images.contains(&repo.as_str()))
+}
+
+type Env<'a> = HashMap<&'a str, &'a str>;
+
+fn env_of(vars: &[String]) -> Env<'_> {
+    vars.iter().filter_map(|v| v.split_once('=')).collect()
+}
+
+fn first<'a>(env: &Env<'a>, keys: &[&str]) -> Option<&'a str> {
+    keys.iter()
+        .find_map(|k| env.get(k).copied().filter(|v| !v.is_empty()))
+}
+
+struct Login {
+    user: Option<String>,
+    password: Option<String>,
+    password_file: Option<String>,
+}
+
+fn pick<'a>(
+    rule: &Rule,
+    user_of: impl Fn(&Account) -> Option<&'a str>,
+    secret_of: impl Fn(&Account) -> Option<&'a str>,
+) -> Option<(String, String)> {
+    rule.accounts
+        .iter()
+        .find_map(|a| Some((user_of(a)?.to_string(), secret_of(a)?.to_string())))
+}
+
+fn login(rule: &Rule, env: &Env) -> Login {
+    let user_of = |a: &Account| {
+        first(env, a.users).or_else(|| (!a.default_user.is_empty()).then_some(a.default_user))
+    };
+    let password_of = |a: &Account| first(env, a.passwords);
+    let file_of = |a: &Account| {
+        a.passwords
+            .iter()
+            .find_map(|k| first(env, &[format!("{k}_FILE").as_str()]))
+    };
+    if let Some((user, password)) = pick(rule, user_of, password_of) {
+        return Login {
+            user: Some(user),
+            password: Some(password),
+            password_file: None,
+        };
+    }
+    if let Some((user, file)) = pick(rule, user_of, file_of) {
+        return Login {
+            user: Some(user),
+            password: None,
+            password_file: Some(file),
+        };
+    }
+    Login {
+        user: rule.accounts.iter().find_map(user_of).map(str::to_string),
+        password: None,
+        password_file: None,
+    }
+}
+
+fn published(bindings: &[PortBinding]) -> Option<(String, u16)> {
+    bindings
+        .iter()
+        .filter_map(|b| {
+            let port = b.host_port.parse::<u16>().ok().filter(|&p| p != 0)?;
+            let host = match b.host_ip.as_str() {
+                "" | "0.0.0.0" | "::" => LOOPBACK.to_string(),
+                ip => ip.to_string(),
+            };
+            Some((host, port))
+        })
+        .min_by_key(|(host, _)| host.contains(':'))
+}
+
+fn target(c: &InspectContainer, port: u16) -> Option<Target> {
+    if c.host_config.network_mode == "host" {
+        return Some(Target {
+            host: LOOPBACK.to_string(),
+            port,
+            via: Via::HostNetwork,
+            network: None,
+        });
+    }
+    let bindings = c
+        .network_settings
+        .ports
+        .get(&format!("{port}/tcp"))
+        .and_then(Option::as_deref);
+    if let Some((host, port)) = bindings.and_then(published) {
+        return Some(Target {
+            host,
+            port,
+            via: Via::Published,
+            network: None,
+        });
+    }
+    let mut networks: Vec<_> = c
+        .network_settings
+        .networks
+        .iter()
+        .filter(|(_, ep)| !ep.ip_address.is_empty())
+        .collect();
+    networks.sort_by_key(|(name, _)| *name);
+    networks.first().map(|(name, ep)| Target {
+        host: ep.ip_address.clone(),
+        port,
+        via: Via::Container,
+        network: Some(name.to_string()),
+    })
+}
+
+/// Coolify names its containers by uuid; its labels carry the names the user gave.
+fn coolify_label(labels: &HashMap<String, String>) -> Option<String> {
+    let get = |k: &str| labels.get(k).map(|v| v.trim()).filter(|v| !v.is_empty());
+    let resource = get("coolify.resourceName")
+        .or_else(|| get("coolify.serviceName"))
+        .or_else(|| get("coolify.name"))?;
+    Some(match get("coolify.projectName") {
+        Some(project) if project != resource => format!("{project} / {resource}"),
+        _ => resource.to_string(),
+    })
+}
+
+fn found(c: &InspectContainer) -> Option<FoundDatabase> {
+    let rule = rule_for(&c.config.image)?;
+    let env = env_of(&c.config.env);
+    let port = first(&env, rule.port_vars)
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(rule.port);
+    let account = login(rule, &env);
+    Some(FoundDatabase {
+        container_id: c.id.clone(),
+        container: c.name.trim_start_matches('/').to_string(),
+        image: c.config.image.clone(),
+        engine: rule.engine,
+        tls_mode: rule.tls,
+        label: coolify_label(&c.config.labels),
+        target: target(c, port),
+        database: first(&env, rule.databases).map(str::to_string),
+        username: account.user,
+        password: account.password,
+        password_file: account.password_file,
+    })
+}
+
+pub fn found_in(containers: &[InspectContainer]) -> Vec<FoundDatabase> {
+    containers.iter().filter_map(found).collect()
+}
+
+/// A stable code the UI words, with docker's own message after it when there is no better one.
+pub fn engine_error(code: Option<i32>, stderr: &str) -> String {
+    let lower = stderr.to_ascii_lowercase();
+    if lower.contains("permission denied") || lower.contains("sudo") {
+        "docker_permission_denied".into()
+    } else if code == Some(127) || lower.contains("command not found") {
+        "docker_not_found".into()
+    } else if lower.contains("cannot connect to the docker daemon")
+        || lower.contains("is the docker daemon running")
+    {
+        "docker_daemon_down".into()
+    } else {
+        format!("docker_failed: {}", stderr.trim())
+    }
+}
+
+pub async fn discover(host: &Machine) -> Result<Vec<FoundDatabase>, String> {
+    let ps = engine_captured(
+        host,
+        &format!("docker ps --format '{JSON_LINE_FORMAT}'"),
+        PS_TIMEOUT,
+    )
+    .await?;
+    if ps.code != Some(0) {
+        return Err(engine_error(ps.code, &ps.stderr));
+    }
+    let ids: Vec<String> = parse_container_lines(&ps.stdout_text())
+        .into_iter()
+        .filter(|c| rule_for(&c.image).is_some())
+        .map(|c| shell_quote(&c.id))
+        .collect();
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let out = engine_captured(
+        host,
+        &format!("docker inspect {}", ids.join(" ")),
+        INSPECT_TIMEOUT,
+    )
+    .await?;
+    match parse_inspect_all(&out.stdout_text()) {
+        Ok(list) if !list.is_empty() || out.code == Some(0) => Ok(found_in(&list)),
+        _ => Err(engine_error(out.code, &out.stderr)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn inspect(json: &str) -> Vec<FoundDatabase> {
+        found_in(&parse_inspect_all(json).unwrap())
+    }
+
+    fn one(json: &str) -> FoundDatabase {
+        let mut all = inspect(json);
+        assert_eq!(all.len(), 1);
+        all.remove(0)
+    }
+
+    fn container(image: &str, env: &[&str], ports: &str, networks: &str) -> String {
+        format!(
+            r#"[{{"Id":"abc123","Name":"/db","Config":{{"Image":"{image}","Env":{env},"Labels":null}},
+            "HostConfig":{{"NetworkMode":"bridge"}},
+            "NetworkSettings":{{"Ports":{ports},"Networks":{networks}}}}}]"#,
+            env = serde_json::to_string(env).unwrap(),
+        )
+    }
+
+    const BRIDGE: &str = r#"{"bridge":{"IPAddress":"172.17.0.3"}}"#;
+
+    #[test]
+    fn image_references_reduce_to_their_repository() {
+        assert_eq!(repository("postgres"), "postgres");
+        assert_eq!(repository("postgres:16-alpine"), "postgres");
+        assert_eq!(repository("docker.io/library/postgres:16"), "postgres");
+        assert_eq!(
+            repository("Bitnami/PostgreSQL:latest"),
+            "bitnami/postgresql"
+        );
+        assert_eq!(
+            repository("mcr.microsoft.com/mssql/server:2022-latest"),
+            "mssql/server"
+        );
+        assert_eq!(repository("localhost:5000/mariadb:11"), "mariadb");
+        assert_eq!(
+            repository("ghcr.io/supabase/postgres@sha256:00ff"),
+            "supabase/postgres"
+        );
+    }
+
+    #[test]
+    fn the_rule_table_knows_each_image_family() {
+        let engine = |image: &str| rule_for(image).map(|r| r.engine);
+        for image in [
+            "postgres:16",
+            "bitnami/postgresql:15",
+            "supabase/postgres:15.1.0",
+            "timescale/timescaledb:latest-pg16",
+            "timescale/timescaledb-ha:pg16",
+            "postgis/postgis:16-3.4",
+            "pgvector/pgvector:pg16",
+        ] {
+            assert_eq!(engine(image), Some(DbEngine::Postgres), "{image}");
+        }
+        for image in ["mysql:8", "bitnami/mysql", "mysql/mysql-server:8.0"] {
+            assert_eq!(engine(image), Some(DbEngine::Mysql), "{image}");
+        }
+        for image in [
+            "mariadb:11",
+            "bitnami/mariadb",
+            "lscr.io/linuxserver/mariadb",
+        ] {
+            assert_eq!(engine(image), Some(DbEngine::Mariadb), "{image}");
+        }
+        for image in [
+            "mcr.microsoft.com/mssql/server:2022-latest",
+            "mcr.microsoft.com/azure-sql-edge",
+        ] {
+            assert_eq!(engine(image), Some(DbEngine::Mssql), "{image}");
+        }
+        for image in [
+            "redis:7",
+            "nginx",
+            "postgrest/postgrest",
+            "adminer",
+            "my/postgres-backup",
+        ] {
+            assert_eq!(engine(image), None, "{image}");
+        }
+    }
+
+    #[test]
+    fn official_postgres_with_a_published_port() {
+        let db = one(&container(
+            "postgres:16",
+            &[
+                "POSTGRES_USER=app",
+                "POSTGRES_PASSWORD=s3cret",
+                "POSTGRES_DB=shop",
+                "PATH=/usr/bin",
+            ],
+            r#"{"5432/tcp":[{"HostIp":"0.0.0.0","HostPort":"15432"},{"HostIp":"::","HostPort":"15432"}]}"#,
+            BRIDGE,
+        ));
+        assert_eq!(db.engine, DbEngine::Postgres);
+        assert_eq!(db.tls_mode, TlsMode::Disable);
+        assert_eq!(db.container, "db");
+        assert_eq!(db.container_id, "abc123");
+        assert_eq!(db.username.as_deref(), Some("app"));
+        assert_eq!(db.password.as_deref(), Some("s3cret"));
+        assert_eq!(db.database.as_deref(), Some("shop"));
+        assert_eq!(
+            db.target,
+            Some(Target {
+                host: "127.0.0.1".into(),
+                port: 15432,
+                via: Via::Published,
+                network: None
+            })
+        );
+    }
+
+    #[test]
+    fn an_unpublished_port_is_reached_on_the_container_ip() {
+        let db = one(&container(
+            "postgres:16",
+            &["POSTGRES_PASSWORD=pw"],
+            r#"{"5432/tcp":null}"#,
+            r#"{"zeta":{"IPAddress":"10.0.9.4"},"app_net":{"IPAddress":"172.20.0.5"},"none":{"IPAddress":""}}"#,
+        ));
+        assert_eq!(db.username.as_deref(), Some("postgres"));
+        assert_eq!(db.database, None);
+        assert_eq!(
+            db.target,
+            Some(Target {
+                host: "172.20.0.5".into(),
+                port: 5432,
+                via: Via::Container,
+                network: Some("app_net".into())
+            })
+        );
+    }
+
+    #[test]
+    fn a_port_bound_to_one_address_targets_that_address() {
+        let db = one(&container(
+            "mariadb:11",
+            &["MARIADB_ROOT_PASSWORD=r"],
+            r#"{"3306/tcp":[{"HostIp":"10.1.2.3","HostPort":"3307"}]}"#,
+            BRIDGE,
+        ));
+        let target = db.target.unwrap();
+        assert_eq!((target.host.as_str(), target.port), ("10.1.2.3", 3307));
+    }
+
+    #[test]
+    fn host_networking_listens_on_the_host_loopback() {
+        let json = r#"[{"Id":"h","Name":"/pg","Config":{"Image":"postgres","Env":[]},
+            "HostConfig":{"NetworkMode":"host"},"NetworkSettings":{"Ports":{},"Networks":{"host":{"IPAddress":""}}}}]"#;
+        let target = one(json).target.unwrap();
+        assert_eq!(target.via, Via::HostNetwork);
+        assert_eq!((target.host.as_str(), target.port), ("127.0.0.1", 5432));
+    }
+
+    #[test]
+    fn no_route_when_the_container_has_no_address() {
+        let db = one(&container("postgres", &[], "{}", "{}"));
+        assert_eq!(db.target, None);
+    }
+
+    #[test]
+    fn bitnami_postgres_reads_its_own_variables_and_port() {
+        let db = one(&container(
+            "bitnami/postgresql:16",
+            &[
+                "POSTGRESQL_USERNAME=bn",
+                "POSTGRESQL_PASSWORD=bnpw",
+                "POSTGRESQL_DATABASE=bndb",
+                "POSTGRESQL_PORT_NUMBER=5433",
+            ],
+            r#"{"5433/tcp":[{"HostIp":"","HostPort":"5433"}]}"#,
+            BRIDGE,
+        ));
+        assert_eq!(db.username.as_deref(), Some("bn"));
+        assert_eq!(db.password.as_deref(), Some("bnpw"));
+        assert_eq!(db.database.as_deref(), Some("bndb"));
+        assert_eq!(db.target.unwrap().port, 5433);
+    }
+
+    #[test]
+    fn bitnami_postgres_falls_back_to_the_superuser_password() {
+        let db = one(&container(
+            "bitnami/postgresql",
+            &["POSTGRESQL_POSTGRES_PASSWORD=super"],
+            "{}",
+            BRIDGE,
+        ));
+        assert_eq!(db.username.as_deref(), Some("postgres"));
+        assert_eq!(db.password.as_deref(), Some("super"));
+    }
+
+    #[test]
+    fn mysql_prefers_the_app_user_then_root() {
+        let app = one(&container(
+            "mysql:8",
+            &[
+                "MYSQL_ROOT_PASSWORD=root",
+                "MYSQL_USER=wp",
+                "MYSQL_PASSWORD=wppw",
+                "MYSQL_DATABASE=wordpress",
+            ],
+            "{}",
+            BRIDGE,
+        ));
+        assert_eq!(app.engine, DbEngine::Mysql);
+        assert_eq!(app.username.as_deref(), Some("wp"));
+        assert_eq!(app.password.as_deref(), Some("wppw"));
+        assert_eq!(app.database.as_deref(), Some("wordpress"));
+
+        let root = one(&container(
+            "mysql:8",
+            &["MYSQL_ROOT_PASSWORD=root", "MYSQL_PASSWORD=orphan"],
+            "{}",
+            BRIDGE,
+        ));
+        assert_eq!(root.username.as_deref(), Some("root"));
+        assert_eq!(root.password.as_deref(), Some("root"));
+
+        let empty = one(&container(
+            "mysql:8",
+            &["MYSQL_ALLOW_EMPTY_PASSWORD=yes"],
+            "{}",
+            BRIDGE,
+        ));
+        assert_eq!(empty.username.as_deref(), Some("root"));
+        assert_eq!(empty.password, None);
+    }
+
+    #[test]
+    fn mariadb_reads_both_prefixes() {
+        let db = one(&container(
+            "mariadb:11",
+            &[
+                "MARIADB_USER=m",
+                "MARIADB_PASSWORD=mp",
+                "MYSQL_DATABASE=legacy",
+            ],
+            "{}",
+            BRIDGE,
+        ));
+        assert_eq!(db.engine, DbEngine::Mariadb);
+        assert_eq!(db.username.as_deref(), Some("m"));
+        assert_eq!(db.password.as_deref(), Some("mp"));
+        assert_eq!(db.database.as_deref(), Some("legacy"));
+
+        let bitnami = one(&container(
+            "bitnami/mariadb",
+            &[
+                "MARIADB_ROOT_USER=admin",
+                "MARIADB_ROOT_PASSWORD=ap",
+                "MARIADB_PORT_NUMBER=3310",
+            ],
+            "{}",
+            BRIDGE,
+        ));
+        assert_eq!(bitnami.username.as_deref(), Some("admin"));
+        assert_eq!(bitnami.target.unwrap().port, 3310);
+    }
+
+    #[test]
+    fn sql_server_signs_in_as_sa() {
+        for var in ["MSSQL_SA_PASSWORD", "SA_PASSWORD"] {
+            let db = one(&container(
+                "mcr.microsoft.com/mssql/server:2022-latest",
+                &["ACCEPT_EULA=Y", &format!("{var}=Str0ng!")],
+                r#"{"1433/tcp":[{"HostIp":"127.0.0.1","HostPort":"1433"}]}"#,
+                BRIDGE,
+            ));
+            assert_eq!(db.engine, DbEngine::Mssql);
+            assert_eq!(db.tls_mode, TlsMode::NoVerify);
+            assert_eq!(db.username.as_deref(), Some("sa"));
+            assert_eq!(db.password.as_deref(), Some("Str0ng!"));
+            assert_eq!(db.target.unwrap().via, Via::Published);
+        }
+    }
+
+    #[test]
+    fn a_password_file_is_noted_not_read() {
+        let db = one(&container(
+            "postgres",
+            &["POSTGRES_USER=u", "POSTGRES_PASSWORD_FILE=/run/secrets/pg"],
+            "{}",
+            BRIDGE,
+        ));
+        assert_eq!(db.username.as_deref(), Some("u"));
+        assert_eq!(db.password, None);
+        assert_eq!(db.password_file.as_deref(), Some("/run/secrets/pg"));
+    }
+
+    #[test]
+    fn an_env_value_may_hold_an_equals_sign() {
+        let db = one(&container(
+            "postgres",
+            &["POSTGRES_PASSWORD=a=b=c"],
+            "{}",
+            BRIDGE,
+        ));
+        assert_eq!(db.password.as_deref(), Some("a=b=c"));
+    }
+
+    #[test]
+    fn coolify_labels_name_the_database() {
+        let json = r#"[{"Id":"c","Name":"/x8k2m","Config":{"Image":"postgres:16-alpine","Env":[],
+            "Labels":{"coolify.managed":"true","coolify.type":"database","coolify.projectName":"Shop","coolify.resourceName":"orders-db"}},
+            "HostConfig":{"NetworkMode":"coolify"},"NetworkSettings":{"Ports":{"5432/tcp":null},"Networks":{"coolify":{"IPAddress":"10.0.1.7"}}}}]"#;
+        let db = one(json);
+        assert_eq!(db.label.as_deref(), Some("Shop / orders-db"));
+        assert_eq!(db.container, "x8k2m");
+        assert_eq!(db.target.unwrap().network.as_deref(), Some("coolify"));
+
+        let plain = one(&container("postgres", &[], "{}", BRIDGE));
+        assert_eq!(plain.label, None);
+    }
+
+    #[test]
+    fn podman_inspect_reads_the_same_way() {
+        let json = r#"[{"Id":"p1","Name":"pg","Config":{"Image":"docker.io/library/postgres:16","Env":["POSTGRES_PASSWORD=pp"],"Labels":null},
+            "HostConfig":{"NetworkMode":"bridge","PortBindings":{}},
+            "NetworkSettings":{"Ports":{"5432/tcp":[{"HostIp":"","HostPort":"5432"}]},"Networks":{"podman":{"IPAddress":"10.88.0.2"}}}}]"#;
+        let db = one(json);
+        assert_eq!(db.container, "pg");
+        assert_eq!(db.target.unwrap().via, Via::Published);
+    }
+
+    #[test]
+    fn other_containers_are_left_out() {
+        let json = r#"[{"Id":"r","Name":"/cache","Config":{"Image":"redis:7","Env":["REDIS_PASSWORD=x"]},"HostConfig":{},"NetworkSettings":{}}]"#;
+        assert!(inspect(json).is_empty());
+    }
+
+    #[test]
+    fn engine_errors_have_codes() {
+        assert_eq!(
+            engine_error(
+                Some(1),
+                "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock"
+            ),
+            "docker_permission_denied"
+        );
+        assert_eq!(
+            engine_error(Some(127), "sh: docker: command not found"),
+            "docker_not_found"
+        );
+        assert_eq!(
+            engine_error(
+                Some(1),
+                "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"
+            ),
+            "docker_daemon_down"
+        );
+        assert_eq!(
+            engine_error(Some(1), "Error: boom\n"),
+            "docker_failed: Error: boom"
+        );
+    }
+}

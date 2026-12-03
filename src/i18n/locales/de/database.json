@@ -231,6 +231,38 @@
         "allHosts": "Allen Datenbank-Hosts",
         "nameRequired": "Gib der Abfrage zuerst einen Namen."
       }
+    },
+    "discover": {
+      "menu": "Datenbanken finden…",
+      "importFromHost": "Von einem Host importieren…",
+      "title": "Datenbanken auf {{host}}",
+      "searching": "Suche Datenbank-Container auf {{host}}…",
+      "emptyTitle": "Keine Datenbank-Container aktiv",
+      "emptyBody": "Sucht PostgreSQL-, MySQL-, MariaDB- und SQL-Server-Container mit Docker oder Podman.",
+      "retry": "Erneut versuchen",
+      "via": {
+        "published": "veröffentlichter Port, über {{host}}",
+        "container": "Container-Adresse in {{network}}, über {{host}}",
+        "hostNetwork": "Host-Netzwerk, über {{host}}"
+      },
+      "noAddress": "Keine vom Host erreichbare Adresse",
+      "duplicate": "Bereits importiert",
+      "duplicatesSkipped": "Bereits importiert, übersprungen: {{n}}.",
+      "passwordFound": "Passwort gefunden",
+      "passwordFile": "Passwort in {{path}}, nicht gelesen",
+      "noPassword": "Kein Passwort gefunden",
+      "name": "Name",
+      "footnote": "Erst beim Import wird etwas gespeichert. Jede Datenbank verbindet sich über {{host}} und wird in dessen Tresor gespeichert.",
+      "import": "{{n}} importieren",
+      "imported": "Datenbank-Hosts importiert: {{n}}",
+      "noPermission": "Du kannst diesem Tresor keine Hosts hinzufügen.",
+      "error": {
+        "docker_permission_denied": "Dieses Konto darf die Container-Engine auf dem Host nicht nutzen (Zugriff verweigert). Füge es der docker-Gruppe hinzu oder melde dich mit einem Benutzer an, der docker ohne sudo ausführen kann.",
+        "docker_not_found": "Weder docker noch podman ist auf dem Host installiert.",
+        "docker_daemon_down": "Die Container-Engine läuft auf dem Host nicht.",
+        "docker_timeout": "Die Container-Engine hat nicht rechtzeitig geantwortet.",
+        "docker_failed": "Die Container-Engine ist fehlgeschlagen: {{detail}}"
+      }
     }
   }
 }

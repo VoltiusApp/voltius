@@ -13,8 +13,12 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
+use super::cli::null_as_default;
+
 #[derive(Deserialize)]
 pub struct InspectContainer {
+    #[serde(rename = "Id", alias = "ID", default)]
+    pub id: String,
     #[serde(rename = "Name", default)]
     pub name: String,
     #[serde(rename = "Config", default)]
@@ -29,17 +33,19 @@ pub struct InspectContainer {
 
 #[derive(Deserialize, Default)]
 pub struct InspectConfig {
+    #[serde(rename = "Image", default)]
+    pub image: String,
     #[serde(rename = "Hostname", default)]
     pub hostname: String,
     #[serde(rename = "User", default)]
     pub user: String,
-    #[serde(rename = "Env", default)]
+    #[serde(rename = "Env", default, deserialize_with = "null_as_default")]
     pub env: Vec<String>,
     #[serde(rename = "Cmd", default)]
     pub cmd: Option<Vec<String>>,
     #[serde(rename = "Entrypoint", default)]
     pub entrypoint: Option<Vec<String>>,
-    #[serde(rename = "Labels", default)]
+    #[serde(rename = "Labels", default, deserialize_with = "null_as_default")]
     pub labels: HashMap<String, String>,
     #[serde(rename = "WorkingDir", default)]
     pub working_dir: String,
@@ -117,14 +123,18 @@ pub struct InspectMount {
 
 #[derive(Deserialize, Default)]
 pub struct InspectNetworkSettings {
-    #[serde(rename = "Networks", default)]
+    #[serde(rename = "Networks", default, deserialize_with = "null_as_default")]
     pub networks: HashMap<String, NetworkEndpoint>,
+    #[serde(rename = "Ports", default, deserialize_with = "null_as_default")]
+    pub ports: HashMap<String, Option<Vec<PortBinding>>>,
 }
 
 #[derive(Deserialize, Default)]
 pub struct NetworkEndpoint {
     #[serde(rename = "IPAMConfig", default)]
     pub ipam: Option<IpamConfig>,
+    #[serde(rename = "IPAddress", default, deserialize_with = "null_as_default")]
+    pub ip_address: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -438,10 +448,13 @@ pub fn build_run_command(c: &InspectContainer, image: &str) -> String {
     out
 }
 
+pub fn parse_inspect_all(json: &str) -> Result<Vec<InspectContainer>, String> {
+    serde_json::from_str(json.trim()).map_err(|e| format!("parse inspect: {e}"))
+}
+
 /// Parse the `docker inspect <id>` JSON array and return the single container.
 pub fn parse_inspect(json: &str) -> Result<InspectContainer, String> {
-    let mut parsed: Vec<InspectContainer> =
-        serde_json::from_str(json.trim()).map_err(|e| format!("parse inspect: {e}"))?;
+    let mut parsed = parse_inspect_all(json)?;
     if parsed.is_empty() {
         return Err("inspect returned no container".into());
     }

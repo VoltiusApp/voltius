@@ -231,6 +231,38 @@
         "allHosts": "Tüm veritabanı ana makineleri",
         "nameRequired": "Önce sorguya bir ad verin."
       }
+    },
+    "discover": {
+      "menu": "Veritabanlarını bul…",
+      "importFromHost": "Bir sunucudan içe aktar…",
+      "title": "{{host}} üzerindeki veritabanları",
+      "searching": "{{host}} üzerinde veritabanı kapsayıcıları aranıyor…",
+      "emptyTitle": "Çalışan veritabanı kapsayıcısı yok",
+      "emptyBody": "Docker veya Podman ile PostgreSQL, MySQL, MariaDB ve SQL Server kapsayıcılarını arar.",
+      "retry": "Tekrar dene",
+      "via": {
+        "published": "yayımlanan port, {{host}} üzerinden",
+        "container": "{{network}} ağındaki kapsayıcı adresi, {{host}} üzerinden",
+        "hostNetwork": "sunucu ağı, {{host}} üzerinden"
+      },
+      "noAddress": "Sunucunun erişebildiği bir adres yok",
+      "duplicate": "Zaten içe aktarıldı",
+      "duplicatesSkipped": "Zaten içe aktarıldı, atlanan: {{n}}.",
+      "passwordFound": "Parola bulundu",
+      "passwordFile": "Parola {{path}} içinde, okunmadı",
+      "noPassword": "Parola bulunamadı",
+      "name": "Ad",
+      "footnote": "İçe aktarana kadar hiçbir şey kaydedilmez. Her veritabanı {{host}} üzerinden bağlanır ve onun kasasına kaydedilir.",
+      "import": "{{n}} içe aktar",
+      "imported": "İçe aktarılan veritabanı sunucuları: {{n}}",
+      "noPermission": "Bu kasaya sunucu ekleyemezsiniz.",
+      "error": {
+        "docker_permission_denied": "Bu hesap sunucudaki kapsayıcı motorunu kullanamıyor (izin reddedildi). Hesabı docker grubuna ekleyin veya docker'ı sudo olmadan çalıştırabilen bir kullanıcıyla oturum açın.",
+        "docker_not_found": "Sunucuda ne docker ne de podman kurulu.",
+        "docker_daemon_down": "Kapsayıcı motoru sunucuda çalışmıyor.",
+        "docker_timeout": "Kapsayıcı motoru zamanında yanıt vermedi.",
+        "docker_failed": "Kapsayıcı motoru başarısız oldu: {{detail}}"
+      }
     }
   }
 }
