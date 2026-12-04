@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A MySQL, MariaDB or PostgreSQL host can connect through a Unix socket on its last jump host instead of TCP. Pick "Unix socket" in the host form and enter the path. MariaDB and MySQL accounts that use unix_socket then sign in without a password when their name matches the SSH user on that host, for example root when you connect to the server as root
+
 ## [0.90.1] - 2026-12-03
 
 ### Fixed

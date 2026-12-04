@@ -16,6 +16,12 @@ function sess(over: Partial<TerminalSession>): TerminalSession {
 }
 
 describe("buildPingTargets", () => {
+  test("socket_hosts_are_not_pinged", () => {
+    const socket = conn({ id: "s", host: "/run/mysqld/mysqld.sock", port: 3306, connection_type: "database" });
+    const targets = buildPingTargets([socket, conn({ id: "t" })], []);
+    expect(targets.map((t) => t.key)).toEqual(["h1:22"]);
+  });
+
   test("collapses connections sharing host:port into one target", () => {
     const targets = buildPingTargets(
       [conn({ id: "a" }), conn({ id: "b" }), conn({ id: "c", host: "h2" })],
