@@ -283,7 +283,7 @@ describe("databaseStore", () => {
       stageInsert();
       await store().run(ID, "SELECT n FROM t");
       expect(state().discardPrompt).toBe(1);
-      expect(db.dbExecute).toHaveBeenCalledTimes(1);
+      expect(db.dbExecute).not.toHaveBeenCalled();
       store().cancelDiscard(ID);
       expect(state().discardPrompt).toBeNull();
       expect(state().edits.current.added).toHaveLength(1);

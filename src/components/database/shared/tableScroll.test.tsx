@@ -39,7 +39,8 @@ beforeEach(() => {
 
 test("asks for more about one screen before the end", () => {
   expect(nearEnd({ startIndex: 0, endIndex: 19 }, 500)).toBe(false);
-  expect(nearEnd({ startIndex: 460, endIndex: 479 }, 500)).toBe(true);
+  expect(nearEnd({ startIndex: 459, endIndex: 479 }, 500)).toBe(false);
+  expect(nearEnd({ startIndex: 461, endIndex: 480 }, 500)).toBe(true);
   expect(nearEnd(null, 500)).toBe(false);
   expect(nearEnd({ startIndex: 0, endIndex: 0 }, 0)).toBe(false);
 });
