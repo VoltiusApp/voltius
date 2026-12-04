@@ -150,9 +150,7 @@ test("Ctrl+C with nothing chosen leaves the browser's copy", () => {
 test("Ctrl+C with text selected in a cell leaves the browser's copy", () => {
   const editor = renderEditable();
   fireEvent.click(cellAt(0, 1));
-  const range = document.createRange();
-  range.selectNodeContents(cellAt(0, 1));
-  window.getSelection()?.addRange(range);
+  window.getSelection()?.selectAllChildren(cellAt(0, 1));
   try {
     expect(fireEvent.keyDown(screen.getByRole("grid"), chord("c"))).toBe(true);
     expect(editor.onCopy).not.toHaveBeenCalled();
