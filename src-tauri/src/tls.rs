@@ -15,7 +15,15 @@ use tokio_rustls::rustls::{
 pub const TLS_PIN_PREFIX: &str = "tls-sha256:";
 
 pub fn install_ring_provider() {
-    let _ = ring::default_provider().install_default();
+    let _ = ring_provider().install_default();
+}
+
+// rustls 0.23.48 deprecates its ring provider because ring has no post-quantum key
+// exchange. Voltius stays on ring: aws-lc-rs hangs the TLS handshake on Android (see
+// src-tauri/Cargo.toml). Move to the rustls-ring crate once rustls 0.24 is released.
+#[allow(deprecated)]
+fn ring_provider() -> CryptoProvider {
+    ring::default_provider()
 }
 /// Known-hosts entry for a host whose certificate a CA vouched for; never a pin.
 pub const TLS_WEBPKI_MARKER: &str = "tls-webpki";
@@ -76,7 +84,7 @@ fn setup_failed(e: impl std::fmt::Display) -> String {
 }
 
 pub fn provider() -> Arc<CryptoProvider> {
-    Arc::new(ring::default_provider())
+    Arc::new(ring_provider())
 }
 
 /// WebPKI first; a certificate it refuses passes only if its fingerprint is pinned.
