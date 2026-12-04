@@ -48,10 +48,14 @@ describe("saved queries", () => {
 
   it("blocks saving an empty tab, and a linked tab whose SQL matches its saved query", () => {
     const linked = snippet("q", { steps: [{ kind: "script", content: "SELECT 1" }] });
-    expect(saveBlock("  \n", undefined)).toBe("empty");
-    expect(saveBlock("SELECT 1", linked)).toBe("unchanged");
-    expect(saveBlock("SELECT 2", linked)).toBeNull();
-    expect(saveBlock("SELECT 1", undefined)).toBeNull();
+    expect(saveBlock("  \n", null, undefined)).toBe("empty");
+    expect(saveBlock("SELECT 1", null, linked)).toBe("unchanged");
+    expect(saveBlock("SELECT 2", null, linked)).toBeNull();
+    expect(saveBlock("SELECT 1", null, undefined)).toBeNull();
+    expect(saveBlock("SELECT 1", "billing", linked)).toBe("unchanged");
+    const onHost = { ...linked, database: { connection_id: "h1", database: "billing" } };
+    expect(saveBlock("SELECT 1", "billing", onHost)).toBe("unchanged");
+    expect(saveBlock("SELECT 1", null, onHost)).toBeNull();
   });
 
   it("drops the local host id when a query leaves the machine", () => {

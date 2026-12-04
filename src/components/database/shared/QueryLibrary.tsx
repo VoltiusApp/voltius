@@ -2,14 +2,15 @@ import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection, Snippet } from "@/types";
-import { activeTab, closeGuard, useDatabaseStore, type DbQueryTab, type DbSessionState, type DbTabInit } from "@/stores/databaseStore";
+import { activeDatabase, activeTab, closeGuard, useDatabaseStore, type DbQueryTab, type DbSessionState, type DbTabInit } from "@/stores/databaseStore";
 import { useDatabaseWorkbenchStore } from "@/stores/databaseWorkbenchStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useAllSnippets } from "@/hooks/useAllSnippets";
 import { searchHistory, type DbHistoryEntry } from "@/lib/database/history";
 import {
-  detailsChange, hostScope, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryDatabase, savedQueryForm, savedQuerySql, sqlSteps, type SavedQueryDetails,
+  detailsChange, hostScope, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryDatabase, savedQueryForm, savedQuerySql, scopeOnDatabase, sqlSteps,
+  type SavedQueryDetails,
 } from "@/lib/database/savedQueries";
 import { snippetToForm } from "@/utils/snippetForm";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
@@ -74,25 +75,29 @@ export function useSavedQueryWrites(sessionId: string, session: DbSessionState, 
   const updateSnippet = useSnippetStore((s) => s.updateSnippet);
   const updateTab = useDatabaseStore((s) => s.updateTab);
   const tab = activeTab(session);
+  const database = activeDatabase(session);
   const linked = tab.savedQueryId ? all.find((s) => s.id === tab.savedQueryId && !s.deleted_at) : undefined;
   return {
     tab,
+    database,
     linked,
-    saveChanges: () => linked && updateSnippet(linked.id, { ...snippetToForm(linked), steps: sqlSteps(tab.text) }),
+    saveChanges: () => linked && updateSnippet(linked.id, {
+      ...snippetToForm(linked), steps: sqlSteps(tab.text), database: scopeOnDatabase(linked, database),
+    }),
     create: async (details: SavedQueryDetails) => {
-      const form = savedQueryForm({ details, sql: tab.text, hostId: connection.id, database: tab.database, vaultId: connection.vault_id });
+      const form = savedQueryForm({ details, sql: tab.text, hostId: connection.id, database, vaultId: connection.vault_id });
       // A team host whose vault this member can't write to keeps the query in their own vault.
       const created = await createSnippet(form).catch(() => createSnippet({ ...form, vault_id: "personal" }));
       updateTab(sessionId, tab.id, { savedQueryId: created.id, name: form.name });
     },
-    edit: (s: Snippet, details: SavedQueryDetails) => updateSnippet(s.id, { ...snippetToForm(s), ...detailsChange(details, connection.id, savedQueryDatabase(s) ?? null) }),
+    edit: (s: Snippet, details: SavedQueryDetails) => updateSnippet(s.id, { ...snippetToForm(s), ...detailsChange(details, connection.id, database) }),
   };
 }
 
 export function useSaveAction(sessionId: string, session: DbSessionState, connection: Connection, onNew: () => void) {
   const { t } = useTranslation();
-  const { tab, linked, saveChanges } = useSavedQueryWrites(sessionId, session, connection);
-  const block = saveBlock(tab.text, linked);
+  const { tab, database, linked, saveChanges } = useSavedQueryWrites(sessionId, session, connection);
+  const block = saveBlock(tab.text, database, linked);
   return {
     label: t(linked ? "database.saved.update" : "database.saved.save"),
     title: block ? t(block === "empty" ? "database.saved.nothingToSave" : "database.saved.noChanges") : undefined,
@@ -263,7 +268,7 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
     { key: "open", label: t("database.saved.open"), icon: "lucide:file-plus", run: () => openSaved(s) },
     { key: "edit", label: t("database.saved.edit"), icon: "lucide:pencil", run: () => onForm({ snippet: s }) },
     isGlobalQuery(s)
-      ? { key: "scope", label: t("database.saved.makeLocal"), icon: "lucide:database", run: () => update(s, { database: hostScope(connection.id, null) }) }
+      ? { key: "scope", label: t("database.saved.makeLocal"), icon: "lucide:database", run: () => update(s, { database: hostScope(connection.id, activeDatabase(session)) }) }
       : { key: "scope", label: t("database.saved.makeGlobal"), icon: "lucide:globe", run: () => update(s, { database: {} }) },
     { key: "delete", label: t("common.action.delete"), icon: "lucide:trash-2", danger: true, run: () => setDeleting(s) },
   ];

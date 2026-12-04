@@ -97,7 +97,7 @@ interface DatabaseStore {
   loadSchema: (sessionId: string, database: string | null, force?: boolean) => Promise<void>;
   /** The database list, then the host's own schema and the active tab's. */
   loadWorkspace: (sessionId: string) => Promise<void>;
-  /** False, and nothing changes, while the tab runs or holds staged edits. */
+  /** False, and nothing changes, on a table's tab or while the tab runs or holds staged edits. */
   setTabDatabase: (sessionId: string, tabId: string, database: string | null) => boolean;
   run: (sessionId: string, statementSql: string) => Promise<void>;
   runAll: (sessionId: string, sql?: string) => Promise<void>;
@@ -147,13 +147,20 @@ export const dbKey = (database: string | null) => database ?? "";
 
 const NO_SCHEMA: DbSchemaState = { tree: null, loading: false, error: null };
 
-export const schemaOf = (s: DbSessionState, database: string | null): DbSchemaState => s.schemas[dbKey(database)] ?? NO_SCHEMA;
+/** The host's own database by its name is null, so it keys one tab per table and one schema. */
+export const canonicalDatabase = (s: DbSessionState, name: string | null): string | null =>
+  name !== null && name === s.databases?.default ? null : name;
 
-export const activeSchema = (s: DbSessionState): DbSchemaState => schemaOf(s, activeTab(s).database);
+export const activeDatabase = (s: DbSessionState): string | null => canonicalDatabase(s, activeTab(s).database);
+
+export const schemaOf = (s: DbSessionState, database: string | null): DbSchemaState =>
+  s.schemas[dbKey(canonicalDatabase(s, database))] ?? NO_SCHEMA;
+
+export const activeSchema = (s: DbSessionState): DbSchemaState => schemaOf(s, activeDatabase(s));
 
 const SERVER_LEVEL: ReadonlySet<DatabaseEngine> = new Set(["mysql", "mariadb"]);
 
-const hasOwnSchema = (s: DbSessionState) => !SERVER_LEVEL.has(s.engine) || s.databases?.default !== null;
+const hasOwnSchema = (s: DbSessionState) => !SERVER_LEVEL.has(s.engine) || (s.databases !== null && s.databases.default !== null);
 
 /** The i18n key of why the tab's staged edits can't change now: its apply or its run, the agent's included. */
 export const editLock = (t: DbQueryTab): string | null =>
@@ -410,7 +417,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     const s = session(sessionId);
     if (!s) return "";
     const active = activeTab(s);
-    const database = init.database === undefined ? active.database : init.database;
+    const database = canonicalDatabase(s, init.database === undefined ? active.database : init.database);
     const tab = freshTab({ rowLimit: active.rowLimit, ...init, database, name: init.name?.trim() || untitledName(s.tabs) });
     patchSession(sessionId, (cur) => ({ tabs: [...cur.tabs, tab], activeTabId: tab.id }));
     return tab.id;
@@ -421,9 +428,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
   };
 
   /** The table's own tab, else the active one when blank, else a new one. */
-  const tableTab = (sessionId: string, s: DbSessionState, ref: TableRef, database: string | null) => {
+  const tableTab = (sessionId: string, s: DbSessionState, ref: TableRef, name: string | null) => {
+    const database = canonicalDatabase(s, name);
     const key = tableKey(database, ref);
-    const opened = s.tabs.find((t) => t.table && tableKey(t.database, t.table) === key);
+    const opened = s.tabs.find((t) => t.table && tableKey(canonicalDatabase(s, t.database), t.table) === key);
     const active = activeTab(s);
     if (opened) {
       selectTab(sessionId, opened.id);
@@ -543,10 +551,12 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       return listing;
     },
 
-    loadSchema: async (sessionId, database, force = false) => {
+    loadSchema: async (sessionId, name, force = false) => {
       const s = session(sessionId);
-      const known = s && schemaOf(s, database);
-      if (!s || known?.loading || (known?.tree && !force) || (database === null && !hasOwnSchema(s)) || !isConnected(sessionId)) return;
+      if (!s) return;
+      const database = canonicalDatabase(s, name);
+      const known = schemaOf(s, database);
+      if (known.loading || (known.tree && !force) || (database === null && !hasOwnSchema(s)) || !isConnected(sessionId)) return;
       const key = dbKey(database);
       const put = (change: Partial<DbSchemaState>) =>
         patchSession(sessionId, (cur) => ({ schemas: { ...cur.schemas, [key]: { ...schemaOf(cur, database), ...change } } }));
@@ -562,13 +572,15 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       await get().loadDatabases(sessionId);
       const s = session(sessionId);
       if (!s) return;
-      const wanted = new Set([null, activeTab(s).database]);
+      const wanted = new Set([null, activeDatabase(s)]);
       await Promise.all([...wanted].map((database) => get().loadSchema(sessionId, database)));
     },
 
-    setTabDatabase: (sessionId, tabId, database) => {
+    setTabDatabase: (sessionId, tabId, name) => {
+      const s = session(sessionId);
       const tab = tabIn(sessionId, tabId);
-      if (!tab || closeGuard(tab)) return false;
+      if (!s || !tab || tab.table || closeGuard(tab)) return false;
+      const database = canonicalDatabase(s, name);
       if (tab.database !== database) patch(sessionId, tabId, { ...NO_RESULT, details: null, detailsError: null, database });
       return true;
     },

@@ -36,6 +36,10 @@ export const detailsChange = (
   database: d.global || !hostId ? {} : hostScope(hostId, database),
 });
 
+/** A host's query moved onto `database`; a global one keeps its scope. */
+export const scopeOnDatabase = (s: Pick<Snippet, "database">, database: string | null): SnippetDatabaseScope | undefined =>
+  s.database?.connection_id ? hostScope(s.database.connection_id, database) : s.database;
+
 /** The database a saved query opens on: undefined for a global one, which opens on the active tab's. */
 export const savedQueryDatabase = (s: Pick<Snippet, "database">): string | null | undefined =>
   isGlobalQuery(s) ? undefined : s.database?.database ?? null;
@@ -55,9 +59,10 @@ export function savedQueryForm(
   };
 }
 
-/** Why the tab's SQL cannot be saved: nothing written, or nothing changed since the saved query it came from. */
-export const saveBlock = (sql: string, linked?: Pick<Snippet, "steps">): "empty" | "unchanged" | null =>
-  !sql.trim() ? "empty" : linked && savedQuerySql(linked) === sql ? "unchanged" : null;
+/** Why the tab's SQL cannot be saved: nothing written, or neither it nor its database changed since the saved query it came from. */
+export const saveBlock = (sql: string, database: string | null, linked?: Pick<Snippet, "steps" | "database">): "empty" | "unchanged" | null =>
+  !sql.trim() ? "empty"
+  : linked && savedQuerySql(linked) === sql && (savedQueryDatabase(linked) ?? database) === database ? "unchanged" : null;
 
 /** A host id is local to one machine: exported or shared, a saved query applies to every host. */
 export const portableScope = (s: Pick<Snippet, "database">): SnippetDatabaseScope | undefined => (s.database ? {} : undefined);

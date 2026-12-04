@@ -858,6 +858,29 @@ describe("databaseStore", () => {
       expect(db.dbExecute.mock.calls.map((c) => c[1])).toEqual(["a", "b"]);
     });
 
+    it("a cancel reaches the database the run is on, whichever tab is active", async () => {
+      store().setTabDatabase(ID, state().id, "billing");
+      const release = hold();
+      const running = store().run(ID, "SELECT 1");
+      store().addTab(ID, { database: null });
+      await store().cancel(ID);
+      expect(db.dbCancel).toHaveBeenCalledWith(ID, "billing");
+      release();
+      await running;
+    });
+
+    it("the host's own database by name and by null opens one table tab", async () => {
+      db.dbDatabases.mockResolvedValue({ default: "app", names: ["app", "billing"], complete: true });
+      await store().loadDatabases(ID);
+      scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(1) });
+      await store().openTable(ID, orders);
+      await store().openTable(ID, orders, "data", "app");
+      expect(session().tabs.map((t) => [t.name, t.database])).toEqual([["orders", null]]);
+      expect(store().setTabDatabase(ID, state().id, "billing")).toBe(false);
+      store().addTab(ID, { database: "app" });
+      expect(state().database).toBeNull();
+    });
+
     it("a tab's database can't change while it runs or holds staged edits", async () => {
       const release = hold();
       const running = store().run(ID, "SELECT 1");
@@ -890,6 +913,7 @@ describe("databaseStore", () => {
       reopen("mysql");
       const databases = { default: null, names: ["app", "billing"], complete: true };
       db.dbDatabases.mockResolvedValue(databases);
+      await store().loadSchema(ID, null, true);
       await store().loadWorkspace(ID);
       expect(session().databases).toEqual(databases);
       expect(db.dbSchema).not.toHaveBeenCalled();
