@@ -11,10 +11,10 @@ vi.mock("@iconify/react", () => ({ Icon: () => null }));
 import { FilterBar, SearchAllOffer } from "./FilterBar";
 import {
   ID, applied, browse, button, connect, filterOf, paid, resetFilterStores, setResultsFilter, setTableBrowse, tableTab,
+  type ColumnCondition,
 } from "./filterTestFixtures";
-import type { DbCondition } from "@/services/database";
 
-const range: DbCondition = { kind: "column", id: "c2", column: "total", op: "between", values: ["10", "50"] };
+const range: ColumnCondition = { kind: "column", id: "c2", column: "total", op: "between", values: ["10", "50"] };
 
 const field = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });

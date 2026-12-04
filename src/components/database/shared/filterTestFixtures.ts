@@ -30,7 +30,8 @@ export const tableTab = (over: Partial<DbQueryTab> = {}): DbQueryTab => ({
   ...over,
 });
 export const filterOf = (conditions: DbCondition[], whereText = ""): DbRowFilter => ({ conditions, whereText });
-export const paid: DbCondition = { kind: "column", id: "c1", column: "status", op: "eq", values: ["paid"] };
+export type ColumnCondition = Extract<DbCondition, { kind: "column" }>;
+export const paid: ColumnCondition = { kind: "column", id: "c1", column: "status", op: "eq", values: ["paid"] };
 export const connect = (status: TerminalSession["status"]) =>
   useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "db", status, type: "database" }] });
 
