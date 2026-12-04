@@ -304,17 +304,21 @@ impl Statement<'_> {
         self.words().any(|w| is_any(w, keywords))
     }
 
-    fn calls(&self, denied: impl Fn(&str) -> bool) -> bool {
-        self.tokens.iter().any(|t| {
-            let text = &self.sql[t.start..t.end];
-            let quoted = text.strip_prefix('"').and_then(|q| q.strip_suffix('"'));
-            let name = if t.kind == Kind::Word {
-                Some(text)
-            } else {
-                quoted
-            };
-            name.is_some_and(&denied)
-        })
+    fn call_name(&self, engine: Engine, t: &Token) -> Option<&str> {
+        let text = &self.sql[t.start..t.end];
+        let quoted = |q: char| text.strip_prefix(q).and_then(|n| n.strip_suffix(q));
+        let backtick = is_mysql(engine) || engine == Engine::Sqlite;
+        match t.kind {
+            Kind::Word => Some(text),
+            Kind::Quoted => quoted('"').or_else(|| quoted('`').filter(|_| backtick)),
+            Kind::Punct(_) => None,
+        }
+    }
+
+    fn calls(&self, engine: Engine, denied: impl Fn(&str) -> bool) -> bool {
+        self.tokens
+            .iter()
+            .any(|t| self.call_name(engine, t).is_some_and(&denied))
     }
 
     fn has_phrase(&self, phrase: &[&str]) -> bool {
@@ -337,12 +341,18 @@ impl Statement<'_> {
         is_any(name, SQLITE_READ_PRAGMAS) || (args.is_empty() && is_any(name, SQLITE_VALUE_PRAGMAS))
     }
 
-    fn mysql_session_effect(&self) -> bool {
+    fn mysql_session_effect(&self, engine: Engine) -> bool {
         let assigns = self
             .tokens
             .windows(2)
             .any(|pair| pair[0].kind == Kind::Punct(b':') && pair[1].kind == Kind::Punct(b'='));
-        assigns || self.calls(|n| is_any(n, MYSQL_DENIED_CALLS))
+        let sets_insert_id = self.tokens.windows(3).any(|w| {
+            let name = self.call_name(engine, &w[0]);
+            name.is_some_and(|n| is_any(n, &["last_insert_id"]))
+                && w[1].kind == Kind::Punct(b'(')
+                && w[2].kind != Kind::Punct(b')')
+        });
+        assigns || sets_insert_id || self.calls(engine, |n| is_any(n, MYSQL_DENIED_CALLS))
     }
 
     fn locks_rows(&self) -> bool {
@@ -360,13 +370,13 @@ impl Statement<'_> {
         };
         let denied = match engine {
             Engine::Mssql => self.has_word(MSSQL_DENIED) || self.has_phrase(NEXT_VALUE_FOR),
-            Engine::Mysql => self.mysql_session_effect(),
+            Engine::Mysql => self.mysql_session_effect(engine),
             Engine::Mariadb => {
-                self.mysql_session_effect()
+                self.mysql_session_effect(engine)
                     || self.has_phrase(NEXT_VALUE_FOR)
-                    || self.calls(|n| is_any(n, &["nextval", "setval"]))
+                    || self.calls(engine, |n| is_any(n, &["nextval", "setval"]))
             }
-            Engine::Postgres => self.calls(postgres_denied_call),
+            Engine::Postgres => self.calls(engine, postgres_denied_call),
             Engine::Sqlite => false,
         };
         if denied {
@@ -903,12 +913,19 @@ mod tests {
         writes(Mssql, "SELECT next  value\nfor s");
         writes(Mariadb, "SELECT NEXT VALUE FOR s");
         writes(Mariadb, "SELECT nextval(s), setval(s, 9)");
+        writes(Mariadb, "SELECT `nextval`(s)");
+        writes(Mariadb, "SELECT `setval`(s, 9)");
         writes(Postgres, "SELECT $é$'$é$, pg_terminate_backend(1), $é$'$é$");
         for engine in [Mysql, Mariadb] {
             writes(engine, "SELECT GET_LOCK('a', 0)");
             writes(engine, "SELECT release_lock('a'), RELEASE_ALL_LOCKS()");
             writes(engine, "SELECT @v := 1");
+            writes(engine, "SELECT `GET_LOCK`('a', 0)");
+            writes(engine, "SELECT `release_lock`('a'), `RELEASE_ALL_LOCKS`()");
+            writes(engine, "SELECT LAST_INSERT_ID(5)");
+            writes(engine, "SELECT `last_insert_id`(id + 1) FROM t");
             assert!(is_read_only_statement(engine, "SELECT @v"));
+            assert!(is_read_only_statement(engine, "SELECT LAST_INSERT_ID()"));
         }
         assert!(is_read_only_statement(
             Mariadb,
