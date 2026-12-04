@@ -133,11 +133,14 @@ interface DatabaseStore {
 
 const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
 
-/** A closed backend session moves the tab to its reconnect overlay; the workspace state stays. */
-const failed = (sessionId: string, e: unknown, cancelled = false): Error => {
+/** The host's own connection closing moves the tab to its reconnect overlay; another database's reopens on its next use. */
+const failed = (sessionId: string, database: string | null, e: unknown, cancelled = false): Error => {
   if (backendErrorCode(e) !== "db-closed") return toError(e);
   const error = cancelled ? new Error(i18n.t("database.workspace.cancelledClosed")) : toError(e);
-  useSessionStore.getState().markError(sessionId, describeError(error, i18n.t), "db-closed");
+  const s = useDatabaseStore.getState().sessions[sessionId];
+  if (!s || canonicalDatabase(s, database) === null) {
+    useSessionStore.getState().markError(sessionId, describeError(error, i18n.t), "db-closed");
+  }
   return error;
 };
 
@@ -356,7 +359,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     try {
       return await body(live);
     } catch (e) {
-      throw failed(sessionId, e, !live());
+      throw failed(sessionId, database, e, !live());
     } finally {
       if (live()) runs.delete(sessionId);
       patch(sessionId, tabId, { runStartedAt: null, runOwner: null });
@@ -462,7 +465,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const details = await dbDescribeTable(sessionId, tab.database, tab.table);
       patch(sessionId, tabId, { details, detailsLoading: false });
     } catch (e) {
-      patch(sessionId, tabId, { detailsError: failed(sessionId, e), detailsLoading: false });
+      patch(sessionId, tabId, { detailsError: failed(sessionId, tab.database, e), detailsLoading: false });
     }
   };
 
@@ -547,7 +550,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (!s || (s.databases && !force) || !isConnected(sessionId)) return Promise.resolve();
       const listing = dbDatabases(sessionId).then(
         (databases) => patchSession(sessionId, () => ({ databases, databasesError: null })),
-        (e: unknown) => patchSession(sessionId, () => ({ databasesError: failed(sessionId, e) })),
+        (e: unknown) => patchSession(sessionId, () => ({ databasesError: failed(sessionId, null, e) })),
       ).finally(() => listings.delete(sessionId));
       listings.set(sessionId, listing);
       return listing;
@@ -566,7 +569,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       try {
         put({ tree: await dbSchema(sessionId, database), loading: false });
       } catch (e) {
-        put({ error: failed(sessionId, e), loading: false });
+        put({ error: failed(sessionId, database, e), loading: false });
       }
     },
 
@@ -703,7 +706,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
           return true;
         } catch (e) {
           const cancelled = tableExports.get(sessionId) !== token;
-          const error = failed(sessionId, e, cancelled);
+          const error = failed(sessionId, database, e, cancelled);
           if (cancelled) return false;
           throw error;
         } finally {
@@ -759,7 +762,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       try {
         await dbApplyChanges(sessionId, tab.database, plan.target, changes);
       } catch (e) {
-        patch(sessionId, tab.id, { applying: false, runError: failed(sessionId, e) });
+        patch(sessionId, tab.id, { applying: false, runError: failed(sessionId, tab.database, e) });
         return false;
       }
       patch(sessionId, tab.id, { applying: false, edits: NO_EDITS });

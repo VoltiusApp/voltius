@@ -311,11 +311,13 @@ async fn open_with(case: &Case, user: Option<&str>, database: Option<&str>) -> B
 
 async fn check_databases(case: &Case, session: &mut dyn Session) {
     let engine = case.engine;
-    let other = "voltius live other";
-    let quoted = quote_ident(engine, other);
+    let others = ["voltius live other", "Mixed Case", "données"];
     let hidden = quote_ident(engine, "voltius_hidden");
     let limited = quote_ident(engine, "voltius_limited");
-    attempt(session, &format!("CREATE DATABASE {quoted}")).await;
+    for other in others {
+        let quoted = quote_ident(engine, other);
+        attempt(session, &format!("CREATE DATABASE {quoted}")).await;
+    }
     let sealed = engine != Engine::Mssql;
     if sealed {
         attempt(session, &format!("CREATE DATABASE {hidden}")).await;
@@ -344,7 +346,9 @@ async fn check_databases(case: &Case, session: &mut dyn Session) {
         "voltius"
     };
     assert_eq!(list.current.as_deref(), Some(current));
-    assert!(list.names.contains(&other.to_owned()), "{list:?}");
+    for other in others {
+        assert!(list.names.contains(&other.to_owned()), "{list:?}");
+    }
     let system = [
         "information_schema",
         "mysql",
@@ -371,10 +375,12 @@ async fn check_databases(case: &Case, session: &mut dyn Session) {
         );
         limited.close().await;
     }
-    let mut elsewhere = open_with(case, None, Some(other)).await;
-    let list = elsewhere.databases().await.unwrap();
-    assert_eq!(list.current.as_deref(), Some(other));
-    elsewhere.close().await;
+    for other in others {
+        let mut elsewhere = open_with(case, None, Some(other)).await;
+        let list = elsewhere.databases().await.unwrap();
+        assert_eq!(list.current.as_deref(), Some(other));
+        elsewhere.close().await;
+    }
 }
 
 async fn check_cancel(case: &Case, session: &mut dyn Session, stream: bool) {

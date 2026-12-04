@@ -200,6 +200,18 @@ describe("databaseStore", () => {
     expect(db.dbExecute).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the session when another database's connection closed, and runs there again next time", async () => {
+    store().addTab(ID, { database: "billing" });
+    scripted({ "SELECT 1": closed() });
+    await store().run(ID, "SELECT 1");
+    expect(tabState().status).toBe("connected");
+    expect(state().runError?.message).toBe("session closed");
+    scripted({ "SELECT 1": selectOne(1) });
+    await store().run(ID, "SELECT 1");
+    expect(db.dbExecute).toHaveBeenLastCalledWith(ID, "billing", "SELECT 1", 1000, expect.any(Function), false);
+    expect(state().result?.rows).toEqual([[{ t: "int", v: 1 }]]);
+  });
+
   it("says so when a cancel closed the connection", async () => {
     let reject: (e: unknown) => void = () => {};
     db.dbExecute.mockImplementation(() => new Promise((_, fail) => { reject = fail; }));

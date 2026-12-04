@@ -18,6 +18,7 @@ use std::future::Future;
 use std::io::BufWriter;
 use std::ops::Range;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::ipc::Channel;
@@ -33,6 +34,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const BATCH_ROWS: usize = 500;
 const TUNNEL_KEEPALIVE_SECS: u64 = 15;
 const TUNNEL_KEEPALIVE_MAX: usize = 3;
+const MAX_DATABASE_CONNS: usize = 8;
 
 type Tunnel = Vec<Arc<Handle<SshClient>>>;
 type Opener = Arc<
@@ -115,6 +117,7 @@ impl ResultSink for ChannelSink {
 struct DbConn {
     session: Mutex<Option<Box<dyn Session>>>,
     canceller: Canceller,
+    used: AtomicU64,
 }
 
 impl DbConn {
@@ -122,6 +125,7 @@ impl DbConn {
         Arc::new(Self {
             canceller: session.canceller(),
             session: Mutex::new(Some(session)),
+            used: AtomicU64::new(0),
         })
     }
 
@@ -240,6 +244,7 @@ struct DbHost {
     allowed: Option<Vec<String>>,
     // None once the host is closed, so a connection opening meanwhile is closed, not kept.
     conns: std::sync::Mutex<Option<Conns>>,
+    uses: AtomicU64,
     open: Opener,
     // The direct-tcpip channels live only as long as the SSH connections under them.
     _tunnel: Tunnel,
@@ -264,6 +269,7 @@ impl DbHost {
             default: current.or_else(|| template.database.clone()),
             allowed,
             conns: std::sync::Mutex::new(Some(HashMap::from([(None, own)]))),
+            uses: AtomicU64::new(0),
             template,
             redial,
             open,
@@ -282,7 +288,31 @@ impl DbHost {
         resolve_database(self.default.as_deref(), self.allowed.as_deref(), database)
     }
 
+    // Only a connection no caller holds is idle; a caller racing in sees it gone and reopens.
+    fn evict_idle(&self) -> Option<Box<dyn Session>> {
+        let mut guard = self.conns();
+        let conns = guard.as_mut()?;
+        let open = conns
+            .iter()
+            .filter_map(|(key, cell)| Some((key.as_ref()?, cell.get()?)));
+        if open.clone().count() < MAX_DATABASE_CONNS {
+            return None;
+        }
+        let key = open
+            .filter(|(_, conn)| Arc::strong_count(conn) == 1)
+            .min_by_key(|(_, conn)| conn.used.load(Ordering::Relaxed))
+            .map(|(key, _)| Some(key.clone()))?;
+        let session = conns.get(&key)?.get()?.session.try_lock().ok()?.take();
+        conns.remove(&key);
+        session
+    }
+
     async fn open_conn(&self, database: Option<String>) -> Result<Arc<DbConn>, AppError> {
+        if database.is_some() {
+            if let Some(idle) = self.evict_idle() {
+                idle.close().await;
+            }
+        }
         let t = &self.template;
         let (transport, _) = self.redial.dial(&t.host, t.port, &t.username).await?;
         let mut options = t.clone();
@@ -300,18 +330,24 @@ impl DbHost {
 
     async fn conn(&self, database: Option<&str>) -> Result<Arc<DbConn>, AppError> {
         let key = self.key(database)?;
-        let cell = self
-            .conns()
-            .as_mut()
-            .map(|conns| Arc::clone(conns.entry(key.clone()).or_default()))
-            .ok_or_else(session_closed)?;
-        let opening = cell.get_or_try_init(|| Box::pin(self.open_conn(key)));
-        let conn = Arc::clone(opening.await?);
-        if !self.holds(&cell) {
-            conn.close().await;
-            return Err(session_closed());
+        loop {
+            let cell = self
+                .conns()
+                .as_mut()
+                .map(|conns| Arc::clone(conns.entry(key.clone()).or_default()))
+                .ok_or_else(session_closed)?;
+            let opening = cell.get_or_try_init(|| Box::pin(self.open_conn(key.clone())));
+            let conn = Arc::clone(opening.await?);
+            if self.holds(&cell) {
+                let tick = self.uses.fetch_add(1, Ordering::Relaxed);
+                conn.used.store(tick, Ordering::Relaxed);
+                return Ok(conn);
+            }
+            if self.conns().is_none() {
+                conn.close().await;
+                return Err(session_closed());
+            }
         }
-        Ok(conn)
     }
 
     async fn forget(&self, conn: &Arc<DbConn>) {
@@ -947,6 +983,34 @@ mod tests {
         assert!(other.session.lock().await.is_none());
         assert!(host.conn(Some("hr")).await.is_err());
         assert_eq!(opened.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn past_the_cap_the_least_recently_used_idle_database_is_closed() {
+        let (host, opened) = direct_host().await;
+        let own = host.conn(None).await.unwrap();
+        let busy = host.conn(Some("db0")).await.unwrap();
+        for i in 1..MAX_DATABASE_CONNS {
+            host.conn(Some(format!("db{i}").as_str())).await.unwrap();
+        }
+        host.conn(Some("db1")).await.unwrap();
+
+        host.conn(Some("extra")).await.unwrap();
+        host.conn(Some("db2")).await.unwrap();
+
+        assert!(own.session.lock().await.is_some());
+        assert!(busy.session.lock().await.is_some());
+        let held = |name: &str| {
+            host.conns()
+                .as_ref()
+                .unwrap()
+                .contains_key(&Some(name.to_owned()))
+        };
+        assert!(held("db0") && held("db1") && held("db2") && held("extra"));
+        assert!(!held("db3"));
+        let opened = opened.lock().unwrap();
+        assert_eq!(opened.len(), 1 + MAX_DATABASE_CONNS + 2);
+        assert_eq!(opened.last().unwrap().as_deref(), Some("db2"));
     }
 
     #[test]
