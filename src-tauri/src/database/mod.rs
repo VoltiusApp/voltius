@@ -18,7 +18,7 @@ use std::future::Future;
 use std::io::BufWriter;
 use std::ops::Range;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::ipc::Channel;
@@ -119,7 +119,7 @@ struct DbConn {
     session: Mutex<Option<Box<dyn Session>>>,
     canceller: Canceller,
     used: AtomicU64,
-    open_tx: AtomicBool,
+    tx: std::sync::Mutex<TxState>,
 }
 
 impl DbConn {
@@ -128,8 +128,12 @@ impl DbConn {
             canceller: session.canceller(),
             session: Mutex::new(Some(session)),
             used: AtomicU64::new(0),
-            open_tx: AtomicBool::new(false),
+            tx: std::sync::Mutex::new(TxState::default()),
         })
+    }
+
+    fn tx(&self) -> TxState {
+        *self.tx.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     async fn close(&self) {
@@ -302,9 +306,7 @@ impl DbHost {
             return None;
         }
         let key = open
-            .filter(|(_, conn)| {
-                Arc::strong_count(conn) == 1 && !conn.open_tx.load(Ordering::Relaxed)
-            })
+            .filter(|(_, conn)| Arc::strong_count(conn) == 1 && !conn.tx().open)
             .min_by_key(|(_, conn)| conn.used.load(Ordering::Relaxed))
             .map(|(key, _)| Some(key.clone()))?;
         let session = conns.get(&key)?.get()?.session.try_lock().ok()?.take();
@@ -372,8 +374,7 @@ impl DbHost {
             let mut slot = conn.session.lock().await;
             let result = f(live(&mut slot)?).await;
             if let Some(session) = slot.as_ref() {
-                conn.open_tx
-                    .store(session.transaction().open, Ordering::Relaxed);
+                *conn.tx.lock().unwrap_or_else(|e| e.into_inner()) = session.transaction();
             }
             result
         };
@@ -422,11 +423,10 @@ impl DbHost {
     }
 
     async fn transaction_state(&self, database: Option<&str>) -> Result<TxState, AppError> {
-        let Some(conn) = self.existing(database)? else {
-            return Ok(TxState::default());
-        };
-        let slot = conn.session.lock().await;
-        Ok(slot.as_ref().map(|s| s.transaction()).unwrap_or_default())
+        Ok(self
+            .existing(database)?
+            .map(|conn| conn.tx())
+            .unwrap_or_default())
     }
 
     async fn close(&self) {
@@ -1124,6 +1124,31 @@ mod tests {
             assert!(cell.get().unwrap().session.try_lock().unwrap().is_some());
         }
         assert_eq!(opened.lock().unwrap().len(), 1 + MAX_DATABASE_CONNS + 1);
+    }
+
+    #[tokio::test]
+    async fn state_is_read_from_the_cache_while_a_query_holds_the_session() {
+        let (host, _) = direct_host().await;
+        let begin = ExecOptions {
+            origin: Origin::User { manual: false },
+            ..ExecOptions::rows(10, 10)
+        };
+        host.with_session(Some("busy".into()), |session| {
+            Box::pin(async move {
+                session
+                    .execute("BEGIN", &begin, &mut voltius_db::Collected::default())
+                    .await?;
+                Ok(())
+            })
+        })
+        .await
+        .unwrap();
+        let conn = host.conn(Some("busy")).await.unwrap();
+        let _running = conn.session.try_lock().unwrap();
+
+        let state = host.transaction_state(Some("busy")).await.unwrap();
+
+        assert!(state.open);
     }
 
     #[tokio::test]
