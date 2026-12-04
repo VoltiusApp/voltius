@@ -62,7 +62,8 @@
         "nullable": "null",
         "refresh": "Schema aktualisieren",
         "default": "Standard",
-        "newQuery": "Neue Abfrage"
+        "newQuery": "Neue Abfrage",
+        "listFailed": "Die Datenbanken konnten nicht aufgelistet werden."
       },
       "toolbar": {
         "run": "Ausführen",

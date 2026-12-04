@@ -78,7 +78,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
         className="form-input w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm disabled:opacity-50"
         style={formInputStyle}
       >
-        <span className="text-(--t-text-primary)">{selectedLabel}</span>
+        <span className="min-w-0 truncate text-(--t-text-primary)">{selectedLabel}</span>
         <Icon
           icon="lucide:chevron-down"
           width={14}

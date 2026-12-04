@@ -62,7 +62,8 @@
         "nullable": "null",
         "refresh": "Refresh schema",
         "default": "default",
-        "newQuery": "New query"
+        "newQuery": "New query",
+        "listFailed": "Couldn't list the databases."
       },
       "toolbar": {
         "run": "Run",

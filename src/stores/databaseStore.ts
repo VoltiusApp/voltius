@@ -97,8 +97,8 @@ interface DatabaseStore {
   loadSchema: (sessionId: string, database: string | null, force?: boolean) => Promise<void>;
   /** The database list, then the host's own schema and the active tab's. */
   loadWorkspace: (sessionId: string) => Promise<void>;
-  /** The database list, then every schema loaded so far, the host's own when none is. */
-  reloadSchemas: (sessionId: string) => Promise<void>;
+  /** The database list, then every schema loaded so far and every one in `open`, the host's own when none is. */
+  reloadSchemas: (sessionId: string, open?: readonly (string | null)[]) => Promise<void>;
   /** False, and nothing changes, on a table's tab or while the tab runs or holds staged edits. */
   setTabDatabase: (sessionId: string, tabId: string, database: string | null) => boolean;
   run: (sessionId: string, statementSql: string) => Promise<void>;
@@ -160,9 +160,9 @@ export const schemaOf = (s: DbSessionState, database: string | null): DbSchemaSt
 
 export const activeSchema = (s: DbSessionState): DbSchemaState => schemaOf(s, activeDatabase(s));
 
-const SERVER_LEVEL: ReadonlySet<DatabaseEngine> = new Set(["mysql", "mariadb"]);
+export const SERVER_LEVEL: ReadonlySet<DatabaseEngine> = new Set(["mysql", "mariadb"]);
 
-const hasOwnSchema = (s: DbSessionState) => !SERVER_LEVEL.has(s.engine) || (s.databases !== null && s.databases.default !== null);
+export const hasOwnSchema = (s: DbSessionState) => !SERVER_LEVEL.has(s.engine) || (s.databases !== null && s.databases.default !== null);
 
 /** The i18n key of why the tab's staged edits can't change now: its apply or its run, the agent's included. */
 export const editLock = (t: DbQueryTab): string | null =>
@@ -578,12 +578,12 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       await Promise.all([...wanted].map((database) => get().loadSchema(sessionId, database)));
     },
 
-    reloadSchemas: async (sessionId) => {
+    reloadSchemas: async (sessionId, open = []) => {
       await get().loadDatabases(sessionId, true);
       const s = session(sessionId);
       if (!s) return;
-      const loaded = Object.keys(s.schemas).map((key) => key || null);
-      await Promise.all((loaded.length ? loaded : [null]).map((database) => get().loadSchema(sessionId, database, true)));
+      const wanted = new Set([...Object.keys(s.schemas).map((key) => key || null), ...open.map((name) => canonicalDatabase(s, name))]);
+      await Promise.all([...(wanted.size ? wanted : [null])].map((database) => get().loadSchema(sessionId, database, true)));
     },
 
     setTabDatabase: (sessionId, tabId, name) => {

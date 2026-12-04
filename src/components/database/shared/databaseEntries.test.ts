@@ -43,13 +43,17 @@ describe("databaseChoices", () => {
     expect(databaseChoices("mysql", list(null, ["a", "b"]), null)?.map((c) => c.name)).toEqual([null, "a", "b"]);
   });
 
-  it("keeps a tab's database that is no longer shown, marked unavailable once the list is known", () => {
+  it("keeps a tab's database that is no longer shown, marked unavailable only by a complete list", () => {
     expect(databaseChoices("postgres", list("shop", ["shop"]), "gone")).toEqual([
       { database: null, name: "shop", available: true },
       { database: "gone", name: "gone", available: false },
     ]);
     expect(databaseChoices("postgres", null, "billing")).toEqual([
       { database: null, name: null, available: true },
+      { database: "billing", name: "billing", available: true },
+    ]);
+    expect(databaseChoices("postgres", list("shop", ["shop"], false), "billing")).toEqual([
+      { database: null, name: "shop", available: true },
       { database: "billing", name: "billing", available: true },
     ]);
   });

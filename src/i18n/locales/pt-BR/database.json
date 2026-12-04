@@ -62,7 +62,8 @@
         "nullable": "nulo",
         "refresh": "Atualizar esquema",
         "default": "padrão",
-        "newQuery": "Nova consulta"
+        "newQuery": "Nova consulta",
+        "listFailed": "Não foi possível listar os bancos de dados."
       },
       "toolbar": {
         "run": "Executar",

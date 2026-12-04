@@ -15,13 +15,20 @@ export function SchemaLoadState({ sessionId, session, database, className = "px-
         <div className="flex items-center justify-center h-16"><Icon icon="lucide:loader-circle" width={16} className="animate-spin text-(--t-text-dim)" /></div>
       )}
       {schema?.error && (
-        <div className={`${className} text-(--t-status-error)`}>
-          {describeError(schema.error, t)}{" "}
-          <button type="button" className="underline opacity-80 hover:opacity-100" onClick={() => void loadSchema(sessionId, database, true)}>
-            {t("common.action.retry")}
-          </button>
-        </div>
+        <LoadError className={className} message={describeError(schema.error, t)} onRetry={() => void loadSchema(sessionId, database, true)} />
       )}
     </>
+  );
+}
+
+export function LoadError({ className, message, onRetry }: { className: string; message: string; onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className={`${className} text-(--t-status-error)`}>
+      {message}{" "}
+      <button type="button" className="underline opacity-80 hover:opacity-100" onClick={onRetry}>
+        {t("common.action.retry")}
+      </button>
+    </div>
   );
 }

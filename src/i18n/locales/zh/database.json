@@ -62,7 +62,8 @@
         "nullable": "可空",
         "refresh": "刷新架构",
         "default": "默认",
-        "newQuery": "新建查询"
+        "newQuery": "新建查询",
+        "listFailed": "无法列出数据库。"
       },
       "toolbar": {
         "run": "运行",

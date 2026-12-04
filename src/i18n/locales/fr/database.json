@@ -62,7 +62,8 @@
         "nullable": "null",
         "refresh": "Actualiser le schéma",
         "default": "par défaut",
-        "newQuery": "Nouvelle requête"
+        "newQuery": "Nouvelle requête",
+        "listFailed": "Impossible de lister les bases de données."
       },
       "toolbar": {
         "run": "Exécuter",

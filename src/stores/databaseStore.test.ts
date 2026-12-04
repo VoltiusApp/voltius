@@ -932,6 +932,18 @@ describe("databaseStore", () => {
       expect(db.dbSchema).toHaveBeenCalledWith(ID, "billing");
     });
 
+    it("a refresh loads a database opened while the schema could not load", async () => {
+      db.dbDatabases.mockResolvedValue({ default: "app", names: ["app", "billing", "crm"], complete: true });
+      db.dbSchema.mockResolvedValue({ schemas: [] });
+      await store().loadWorkspace(ID);
+      tab("connecting");
+      await store().loadSchema(ID, "crm");
+      expect(db.dbSchema).not.toHaveBeenCalledWith(ID, "crm");
+      tab("connected");
+      await store().reloadSchemas(ID, [null, "crm"]);
+      expect(schemaOf(session(), "crm")).toEqual({ tree: { schemas: [] }, loading: false, error: null });
+    });
+
     it("stored drafts without database read as the host's own", () => {
       const { database: _, ...legacy } = draft("old", "x");
       reopen("postgres", [legacy as DbTabDraft]);

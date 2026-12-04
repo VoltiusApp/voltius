@@ -62,7 +62,8 @@
         "nullable": "null",
         "refresh": "Şemayı yenile",
         "default": "varsayılan",
-        "newQuery": "Yeni sorgu"
+        "newQuery": "Yeni sorgu",
+        "listFailed": "Veritabanları listelenemedi."
       },
       "toolbar": {
         "run": "Çalıştır",

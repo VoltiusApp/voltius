@@ -26,5 +26,5 @@ export function databaseChoices(engine: DatabaseEngine, list: DbDatabases | null
   const named = (entries ?? []).filter((e) => e.database !== null).map((e) => ({ database: e.database, name: e.name, available: true }));
   const choices: DbChoice[] = [{ database: null, name: list?.default ?? null, available: true }, ...named];
   if (current === null || named.some((c) => c.database === current)) return choices;
-  return [...choices, { database: current, name: current, available: list === null }];
+  return [...choices, { database: current, name: current, available: !list?.complete }];
 }

@@ -62,7 +62,8 @@
         "nullable": "null",
         "refresh": "Obnovit schéma",
         "default": "výchozí",
-        "newQuery": "Nový dotaz"
+        "newQuery": "Nový dotaz",
+        "listFailed": "Databáze se nepodařilo vypsat."
       },
       "toolbar": {
         "run": "Spustit",

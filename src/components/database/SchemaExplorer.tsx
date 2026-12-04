@@ -1,8 +1,8 @@
-import { useState, type ComponentProps, type CSSProperties } from "react";
+import { useEffect, useState, type ComponentProps, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
 import type { DbSchemaNode, DbSchemaTree, DbTableNode } from "@/services/database";
-import { dbKey, schemaOf, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
+import { SERVER_LEVEL, dbKey, hasOwnSchema, schemaOf, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
@@ -14,7 +14,7 @@ import { databaseSubtitle } from "@/utils/connectionType";
 import { toggled } from "@/utils/toggled";
 import { EnvironmentPill } from "@/components/shared/HostPill";
 import { ColumnTypeTag, CountTag, DATABASE_ICON, DefaultTag, SchemaTreeRow, columnIcon, tableGroups, tableIcon } from "./shared/SchemaTreeRow";
-import { SchemaLoadState } from "./shared/SchemaLoadState";
+import { LoadError, SchemaLoadState } from "./shared/SchemaLoadState";
 import { TableExportStrip, menuItems, useTableExportChoices } from "./shared/ExportControls";
 import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import type { TableRef } from "@/lib/database/sql";
@@ -45,6 +45,15 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
   const loading = !!session && Object.values(session.schemas).some((schema) => schema.loading);
   const settings = connection.database;
   const needle = filter.trim().toLowerCase();
+  const expanded = (entry: DbEntry) => entry.isDefault !== flippedDatabases.has(entry.name);
+  const openDatabases = entries?.filter(expanded).map((e) => e.database) ?? [];
+  const openKey = JSON.stringify(openDatabases);
+  const listFailed = !!session && !entries && !hasOwnSchema(session) && (!!session.databasesError || session.databases?.complete === false);
+
+  useEffect(() => {
+    if (!connected) return;
+    for (const database of JSON.parse(openKey) as (string | null)[]) void loadSchema(sessionId, database);
+  }, [connected, openKey, loadSchema, sessionId]);
 
   const tableRows = (database: string | null, schema: DbSchemaNode, table: DbTableNode, depth: number) => {
     const key = `t:${dbKey(database)}/${schema.name}.${table.name}`;
@@ -111,7 +120,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
   // A MySQL database is a single schema of the same name: its folders sit right under the database row.
   const treeRows = (database: string | null, tree: DbSchemaTree | null, depth: number, name?: string) => {
     const schemas = tree?.schemas ?? [];
-    return schemas.length === 1 && schemas[0].name === name
+    return !!session && SERVER_LEVEL.has(session.engine) && schemas.length === 1 && schemas[0].name === name
       ? folderRows(database, schemas[0], depth)
       : schemas.flatMap((schema) => schemaRows(database, schema, depth));
   };
@@ -120,7 +129,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
     const key = `d:${entry.name}`;
     const nested = treeRows(entry.database, treeOf(entry.database), 1, entry.name);
     if (needle && nested.length === 0) return [];
-    const open = !!needle || entry.isDefault !== flippedDatabases.has(entry.name);
+    const open = !!needle || expanded(entry);
     return [
       <SchemaTreeRow
         key={key}
@@ -130,10 +139,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         iconColor={entry.isDefault ? "var(--t-accent)" : undefined}
         label={entry.name}
         trailing={entry.isDefault ? <DefaultTag /> : undefined}
-        onClick={() => {
-          setFlippedDatabases((s) => toggled(s, entry.name));
-          if (!open) void loadSchema(sessionId, entry.database);
-        }}
+        onClick={() => setFlippedDatabases((s) => toggled(s, entry.name))}
         onContextMenu={(e) => { setMenuTarget({ entry }); menu.open(e); }}
       />,
       ...(open ? [
@@ -177,7 +183,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
               icon="lucide:refresh-cw"
               title={t("database.workspace.explorer.refresh")}
               spin={loading}
-              onClick={() => void reloadSchemas(sessionId)}
+              onClick={() => void reloadSchemas(sessionId, openDatabases)}
             />
           </div>
         </div>
@@ -194,6 +200,9 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
       <div role="tree" aria-label={t("database.workspace.explorer.label")} className="flex-1 overflow-y-auto py-1">
         {entries ? entries.flatMap(databaseRows) : (
           <>
+            {listFailed && (
+              <LoadError className="px-3 py-2 text-xs" message={t("database.workspace.explorer.listFailed")} onRetry={() => void reloadSchemas(sessionId)} />
+            )}
             <SchemaLoadState sessionId={sessionId} session={session} database={null} />
             {treeRows(null, treeOf(null), 0)}
           </>
