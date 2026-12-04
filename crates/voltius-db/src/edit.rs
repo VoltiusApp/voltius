@@ -90,15 +90,19 @@ pub(crate) fn comparable(engine: Engine, type_name: &str) -> bool {
     }
 }
 
-fn is_text(engine: Engine, type_name: &str) -> bool {
-    let ty = type_name.to_ascii_lowercase();
+pub(crate) fn is_text(engine: Engine, type_name: &str) -> bool {
+    let ty = type_name.trim().to_ascii_lowercase();
     match engine {
         Engine::Mysql | Engine::Mariadb => matches!(
             ty.as_str(),
             "char" | "varchar" | "tinytext" | "text" | "mediumtext" | "longtext" | "enum" | "set"
         ),
         Engine::Mssql => matches!(ty.as_str(), "char" | "varchar" | "nchar" | "nvarchar"),
-        Engine::Postgres | Engine::Sqlite => false,
+        Engine::Postgres => matches!(
+            ty.as_str(),
+            "text" | "character varying" | "varchar" | "character" | "char" | "bpchar" | "citext"
+        ),
+        Engine::Sqlite => ["char", "clob", "text"].iter().any(|t| ty.contains(t)),
     }
 }
 
@@ -202,9 +206,8 @@ impl<'a> Builder<'a> {
         }
     }
 
-    pub(crate) fn value(&mut self, column: &str, value: Option<&str>) -> Result<String, DbError> {
-        let ty = self.type_of(column)?.to_owned();
-        let slot = match self.render {
+    fn slot(&mut self, value: Option<&str>) -> String {
+        match self.render {
             Render::Display => {
                 value.map_or_else(|| "NULL".to_owned(), |v| string_literal(self.engine, v))
             }
@@ -217,7 +220,16 @@ impl<'a> Builder<'a> {
                     Engine::Mysql | Engine::Mariadb | Engine::Sqlite => "?".to_owned(),
                 }
             }
-        };
+        }
+    }
+
+    pub(crate) fn text(&mut self, value: &str) -> String {
+        self.slot(Some(value))
+    }
+
+    pub(crate) fn value(&mut self, column: &str, value: Option<&str>) -> Result<String, DbError> {
+        let ty = self.type_of(column)?.to_owned();
+        let slot = self.slot(value);
         let cast = match self.engine {
             Engine::Postgres => Some(ty.as_str()),
             Engine::Mysql | Engine::Mariadb if ty.eq_ignore_ascii_case("json") => Some("JSON"),

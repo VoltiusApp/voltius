@@ -2,8 +2,9 @@ use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
     connect, export_table, quote_ident, ChangeKind, Collected, ConnectOptions, ConstraintKind,
-    DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, RowChange, RowValues, RowsRequest,
-    Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport, Value, ValueKind,
+    DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, RowChange, RowFilter, RowValues,
+    RowsRequest, Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport, Value,
+    ValueKind,
 };
 
 struct Case {
@@ -957,6 +958,7 @@ async fn check_browse_wide_keys(case: &Case, session: &mut dyn Session, guarded:
         after: None,
         offset: 0,
         limit: 500,
+        filter: RowFilter::default(),
     };
     let (keys, chunks, keyed) = walk(guarded, ["big", "at"], req).await;
     assert_eq!((chunks, keyed), (3, true), "{engine:?} wide keyset");
@@ -1030,6 +1032,7 @@ async fn check_browse(case: &Case, session: &mut dyn Session) {
         after: None,
         offset: 0,
         limit: 500,
+        filter: RowFilter::default(),
     };
     let mut expected: Vec<String> = (1..=BROWSED_ROWS / 2)
         .flat_map(|n| ["a", "b"].map(|line| format!("{n:08}/{line}")))

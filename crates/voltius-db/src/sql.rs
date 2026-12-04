@@ -1,4 +1,4 @@
-use crate::Engine;
+use crate::{DbError, Engine};
 use serde::Serialize;
 use std::ops::Range;
 
@@ -569,6 +569,10 @@ pub fn quote_ident(engine: Engine, name: &str) -> String {
     };
     let doubled = name.replace(close, &format!("{close}{close}"));
     format!("{open}{doubled}{close}")
+}
+
+pub(crate) fn check_condition(_engine: Engine, _text: &str) -> Result<(), DbError> {
+    Ok(())
 }
 
 pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {

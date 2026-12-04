@@ -1,4 +1,4 @@
-use crate::browse::{self, RowsChunk, RowsRequest};
+use crate::browse::{self, RowFilter, RowsChunk, RowsRequest};
 use crate::describe::{describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
 use crate::sql::{edit_source, is_read_only_statement, EditSource};
@@ -460,19 +460,22 @@ async fn count_rows<D: Driver>(
     engine: Engine,
     table: &TableRef,
     exact: bool,
-) -> Result<Option<u64>, DbError> {
-    let (sql, params) = if exact {
-        (browse::count_sql(engine, table), Vec::new())
+    cached: Option<ColumnTypes>,
+) -> Result<(Option<ColumnTypes>, Option<u64>), DbError> {
+    let (sql, params, types) = if exact {
+        let key = (table.schema.clone(), table.table.clone());
+        let types = cached_types(driver, engine, &key, cached).await?;
+        let built = browse::count_sql(engine, table, &RowFilter::default(), &types)?;
+        (built.sql, built.params, Some(types))
     } else {
         match browse::estimate_sql(engine, table) {
-            Some((sql, params)) => (sql.to_owned(), params),
-            None => return Ok(None),
+            Some((sql, params)) => (sql.to_owned(), params, None),
+            None => return Ok((None, None)),
         }
     };
     let (rows, _) = bound_rows(driver, &sql, &params).await?;
-    Ok(count_value(
-        rows.into_iter().next().and_then(|r| r.into_iter().next()),
-    ))
+    let count = count_value(rows.into_iter().next().and_then(|r| r.into_iter().next()));
+    Ok((types, count))
 }
 
 const VALUE_KEYS_PER_QUERY: usize = 100;
@@ -800,11 +803,18 @@ impl<D: Driver> Session for Conn<D> {
     }
 
     async fn table_count(&mut self, table: &TableRef, exact: bool) -> Result<Option<u64>, DbError> {
+        let key = (table.schema.clone(), table.table.clone());
+        let cached = self.types.get(&key).cloned();
         let (engine, gate, tx) = (self.engine, self.gate.clone(), self.read_tx());
         let driver = self.driver()?;
-        let work = async move { guarded!(driver, tx, count_rows(driver, engine, table, exact)) };
+        let work =
+            async move { guarded!(driver, tx, count_rows(driver, engine, table, exact, cached)) };
         let result = gate.run(work).await;
-        self.settle(result)
+        let (types, count) = self.settle(result)?;
+        if let Some(types) = types {
+            self.types.insert(key, types);
+        }
+        Ok(count)
     }
 
     async fn table_values(
