@@ -132,7 +132,7 @@ describe("databases domain", () => {
   it("exports a table through the read-only path, one row past the limit to tell truncation", async () => {
     const { ports, api } = makePorts();
     const result = await api.export("db1", { table: { schema: "sales", name: "orders", limit: 2 } }, "csv");
-    expect(ports.run).toHaveBeenCalledWith("db1", "postgres", 'SELECT * FROM "sales"."orders" LIMIT 3;', 2);
+    expect(ports.run).toHaveBeenCalledWith("db1", "postgres", 'SELECT * FROM "sales"."orders" LIMIT 3;', 2, null);
     expect(result).toEqual({ format: "csv", rows: 2, truncated: true, binaryPreviews: false, content: "id,raw\r\n1,0xbeef\r\n,\r\n" });
   });
 
