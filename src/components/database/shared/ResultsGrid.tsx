@@ -309,10 +309,16 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
 }
 
 const SORT_ICON = { ascending: "lucide:arrow-up", descending: "lucide:arrow-down" } as const;
-const MARK = {
+export const MARK = {
   primary: { icon: "lucide:key-round", color: "var(--t-status-warning)", label: "database.table.kind.primary_key" },
   foreign: { icon: "lucide:link", color: "var(--t-text-muted)", label: "database.table.kind.foreign_key" },
 } as const;
+
+export function ColumnMarkIcon({ mark }: { mark: ColumnMark }) {
+  const { t } = useTranslation();
+  if (!mark) return null;
+  return <Icon icon={MARK[mark].icon} width={12} className="shrink-0" style={{ color: MARK[mark].color }} role="img" aria-label={t(MARK[mark].label)} />;
+}
 
 function ColumnHeader({ column, kind, mark, sort }: { column: DbColumn; kind: ColumnKind; mark: ColumnMark; sort?: GridSort }) {
   const { t } = useTranslation();
@@ -320,9 +326,7 @@ function ColumnHeader({ column, kind, mark, sort }: { column: DbColumn; kind: Co
   const className = `relative min-w-0 flex h-full items-center gap-1 px-2 ${kind === "number" ? "justify-end" : "justify-start"} ${order ? "text-(--t-text-primary)" : "text-(--t-text-dim)"}`;
   const label = (
     <>
-      {mark && (
-        <Icon icon={MARK[mark].icon} width={12} className="shrink-0" style={{ color: MARK[mark].color }} role="img" aria-label={t(MARK[mark].label)} />
-      )}
+      <ColumnMarkIcon mark={mark} />
       <span className="truncate" style={COLUMN_LABEL_STYLE}>{column.name}</span>
       <span className={`truncate ${TYPE_CLASS} text-(--t-text-muted) opacity-75`}>{column.type_name}</span>
       {order && <Icon icon={SORT_ICON[order]} width={12} className="shrink-0" />}

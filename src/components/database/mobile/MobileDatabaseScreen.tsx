@@ -16,7 +16,7 @@ import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { defaultSchemaOf } from "@/lib/database/sql";
 import { CARD_TITLE_COLUMNS, cardTitle } from "@/lib/database/results";
 import type { ColumnKind } from "@/lib/database/values";
-import { valueText, type GridRow, type RowKey } from "@/lib/database/editing";
+import type { GridRow, RowKey } from "@/lib/database/editing";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber } from "@/utils/localeFormat";
@@ -26,7 +26,6 @@ import { EnvironmentPill } from "@/components/shared/HostPill";
 import { Pills } from "@/components/shared/Pills";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { tint as tintOf } from "@/components/shared/ListGrid";
-import { formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
@@ -43,7 +42,8 @@ import { SqlEditor, runEditorSelection } from "../shared/SqlEditor";
 import { IconOnlyButton } from "../shared/IconOnlyButton";
 import { TabNameEditor } from "../shared/TabNameEditor";
 import { ResultsGrid } from "../shared/ResultsGrid";
-import { EDITED_CELL_STYLE, Highlight, NullToggle, StagedCell, cellBlock, stateColor } from "../shared/ResultCell";
+import { Highlight, StagedCell, stateColor } from "../shared/ResultCell";
+import { RowFields, rowValue } from "../shared/RowFields";
 import { RowsSummary, searchPlaceholderKey, useNearEnd, useTableScroll, useWholeRow } from "../shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
 import { DatabaseListError, SchemaLoadState, TabDatabaseError } from "../shared/SchemaLoadState";
@@ -753,9 +753,9 @@ function StagedBar({ sessionId, session, editing }: { sessionId: string; session
 function RowSheet({ row, columns, editing, onClose }: { row: GridRow; columns: DbColumn[]; editing: ResultEditing; onClose: () => void }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<Record<number, string | null>>({});
-  const { blocked, cells } = editing;
+  const { blocked } = editing;
   const deleted = row.state === "deleted";
-  const shown = (i: number): string | null | undefined => (i in draft ? draft[i] : row.unset.has(i) ? undefined : valueText(row.cells[i]));
+  const shown = (i: number) => (i in draft ? draft[i] : rowValue(row, i));
   const done = () => {
     if (Object.keys(draft).length) editing.setCells(row, draft);
     onClose();
@@ -788,39 +788,8 @@ function RowSheet({ row, columns, editing, onClose }: { row: GridRow; columns: D
       )}
     >
       {blocked && <p className="px-2 pt-1 pb-2 text-sm text-(--t-text-dim)">{blocked}</p>}
-      <div className="flex flex-col gap-4 px-2 py-2">
-        {columns.map((c, i) => {
-          const reason = cellBlock(cells, row, i, t);
-          const value = shown(i);
-          const edited = i in draft ? draft[i] !== valueText(row.cells[i]) : row.state !== "added" && row.edited.has(i);
-          return (
-            <div key={i} className="flex flex-col gap-1.5">
-              <label htmlFor={`db-field-${i}`} className="flex items-baseline gap-2 min-w-0 text-sm text-(--t-text-dim)">
-                <span className="truncate">{c.name}</span>
-                <span className="font-mono text-xs opacity-75 truncate">{c.type_name}</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  id={`db-field-${i}`}
-                  className={`${formInputClass} h-12 disabled:opacity-60`}
-                  style={{ ...formInputStyle, fontSize: 16, ...(edited ? EDITED_CELL_STYLE : {}) }}
-                  value={value ?? ""}
-                  placeholder={value === null ? t("database.workspace.results.null") : value === undefined ? t("database.workspace.edit.default") : undefined}
-                  disabled={!!reason}
-                  onChange={(e) => setDraft({ ...draft, [i]: e.target.value })}
-                  {...formIdentifierProps}
-                />
-                <NullToggle
-                  pressed={value === null}
-                  nullable={!reason && cells.nullable[i]}
-                  onToggle={() => setDraft({ ...draft, [i]: value === null ? "" : null })}
-                  className="h-12 px-3 text-xs"
-                />
-              </div>
-              {reason && !blocked && <p className="text-xs text-(--t-text-dim)">{reason}</p>}
-            </div>
-          );
-        })}
+      <div className="px-2 py-2">
+        <RowFields row={row} columns={columns} editing={editing} value={shown} onChange={(i, v) => setDraft({ ...draft, [i]: v })} touch />
       </div>
     </BottomSheet>
   );
