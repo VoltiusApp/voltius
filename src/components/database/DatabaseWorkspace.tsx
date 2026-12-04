@@ -27,8 +27,7 @@ import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
 import { ResultsGrid, type GridEditor } from "./shared/ResultsGrid";
 import { ChangesPreview, DiscardStagedPrompt, useResultEditing, type ResultEditing } from "./shared/useResultEditing";
-import { ResultsSummary } from "./shared/ResultsSummary";
-import { TableRowsSummary, useTableScroll } from "./shared/tableScroll";
+import { RowsSummary, searchPlaceholderKey, useTableScroll } from "./shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
 import { menuItems, resultsExportHeader, useResultsExportChoices } from "./shared/ExportControls";
@@ -464,8 +463,6 @@ function EditControls({ editing, selection, applying, onReview }: {
   );
 }
 
-const SUMMARY_CLASS = "shrink-0 whitespace-nowrap text-xs text-(--t-text-secondary) tabular-nums";
-
 function ResultsPane({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
@@ -516,9 +513,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`} onKeyDown={focusSearch}>
       {result && (
         <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
-          {scroll
-            ? <TableRowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className={SUMMARY_CLASS} />
-            : <ResultsSummary result={result} shown={indices.length} className={SUMMARY_CLASS} />}
+          <RowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className="shrink-0 whitespace-nowrap text-xs text-(--t-text-secondary) tabular-nums" />
           {result.columns && (
             <>
               <div className="ml-auto">
@@ -527,7 +522,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
               <FilterInput
                 value={resultsFilter}
                 onChange={(v) => setResultsFilter(sessionId, v)}
-                placeholder={t(scroll ? "database.table.searchLoaded" : "database.workspace.results.search")}
+                placeholder={t(searchPlaceholderKey(tab))}
                 width={scroll ? 230 : 200}
                 hint={filterHint}
                 inputRef={searchRef}
@@ -565,9 +560,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
             kinds={kinds}
             query={resultsFilter}
             editor={editor}
-            sort={scroll?.sort}
-            onNearEnd={scroll?.onNearEnd}
-            footer={scroll?.footer}
+            {...scroll?.grid}
           />
         )}
       />

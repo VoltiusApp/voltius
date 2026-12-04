@@ -43,8 +43,7 @@ import { IconOnlyButton } from "../shared/IconOnlyButton";
 import { TabNameEditor } from "../shared/TabNameEditor";
 import { ResultsGrid } from "../shared/ResultsGrid";
 import { EDITED_CELL_STYLE, Highlight, NullToggle, StagedCell, cellBlock, stateColor } from "../shared/ResultCell";
-import { ResultsSummary } from "../shared/ResultsSummary";
-import { TableRowsSummary, useNearEnd, useTableScroll } from "../shared/tableScroll";
+import { RowsSummary, searchPlaceholderKey, useNearEnd, useTableScroll } from "../shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
 import { DatabaseListError, SchemaLoadState, TabDatabaseError } from "../shared/SchemaLoadState";
 import { DATABASE_ICON, tableGroups, tableIcon } from "../shared/SchemaTreeRow";
@@ -444,7 +443,6 @@ function QueryView({ sessionId, session, connection, viewRef, connected, onShowT
 }
 
 const MOBILE_BANNER = "shrink-0 px-4 pb-2 text-sm";
-const MOBILE_SUMMARY_CLASS = "text-sm text-(--t-text-secondary) tabular-nums";
 
 const sortValue = (sort: DbSort | null) => (sort ? `${sort.descending ? "d" : "a"}:${sort.column}` : "");
 const parseSort = (value: string): DbSort | null => (value ? { column: value.slice(2), descending: value[0] === "d" } : null);
@@ -581,15 +579,13 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
           attr="mobile-db-results-search"
           value={resultsFilter}
           onChange={(v) => setResultsFilter(sessionId, v)}
-          placeholder={t(scroll ? "database.table.searchLoaded" : "database.workspace.results.search")}
+          placeholder={t(searchPlaceholderKey(tab))}
           inset="px-4 pt-1 pb-1"
         />
       )}
       {!details && result && (
         <div className="shrink-0 flex items-center gap-3 px-4 py-2 min-h-12">
-          {scroll
-            ? <TableRowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className={MOBILE_SUMMARY_CLASS} />
-            : <ResultsSummary result={result} shown={indices.length} className={MOBILE_SUMMARY_CLASS} />}
+          <RowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className="text-sm text-(--t-text-secondary) tabular-nums" />
           {columns && (
             <div className="ml-auto flex items-center gap-2">
               {scroll && (
@@ -651,8 +647,8 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
                 kinds={kinds}
                 query={resultsFilter}
                 onOpen={openWhole}
-                onNearEnd={scroll?.onNearEnd}
-                footer={scroll?.footer}
+                onNearEnd={scroll?.grid.onNearEnd}
+                footer={scroll?.grid.footer}
               />
             )
             : (
@@ -664,9 +660,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
                   kinds={kinds}
                   query={resultsFilter}
                   fadeEdges
-                  sort={scroll?.sort}
-                  onNearEnd={scroll?.onNearEnd}
-                  footer={scroll?.footer}
+                  {...scroll?.grid}
                 />
               </div>
             ))}

@@ -11,7 +11,7 @@ import { useDatabaseStore, type DbBrowse, type DbQueryTab } from "@/stores/datab
 import type { DbValue } from "@/services/database";
 import type { GridRow } from "@/lib/database/editing";
 import { ResultsGrid } from "./ResultsGrid";
-import { TableRowsFooter, TableRowsSummary, nearEnd } from "./tableScroll";
+import { RowsSummary, TableRowsFooter, nearEnd } from "./tableScroll";
 
 const ID = "s1";
 const countRows = vi.fn(async () => {});
@@ -46,7 +46,7 @@ test("asks for more about one screen before the end", () => {
 
 test("shows the estimate, which counts every row when clicked", () => {
   const tab = tableTab({ browse: browse({ estimate: 2_300_000 }) });
-  render(<TableRowsSummary sessionId={ID} tab={tab} shown={1000} className="" />);
+  render(<RowsSummary sessionId={ID} tab={tab} shown={1000} className="" />);
   screen.getByText(/database\.table\.rows\.loaded:1,000/);
   fireEvent.click(screen.getByRole("button", { name: "database.table.rows.estimate:2.3M" }));
   expect(countRows).toHaveBeenCalledWith(ID);
@@ -54,13 +54,13 @@ test("shows the estimate, which counts every row when clicked", () => {
 
 test("an estimate below the loaded rows is not shown", () => {
   const tab = tableTab({ browse: browse({ estimate: 0 }) });
-  render(<TableRowsSummary sessionId={ID} tab={tab} shown={1000} className="" />);
+  render(<RowsSummary sessionId={ID} tab={tab} shown={1000} className="" />);
   screen.getByRole("button", { name: "database.table.rows.count" });
 });
 
 test("an exact count replaces the estimate", () => {
   const tab = tableTab({ browse: browse({ estimate: 2_300_000, exact: 2_301_554 }) });
-  render(<TableRowsSummary sessionId={ID} tab={tab} shown={1000} className="" />);
+  render(<RowsSummary sessionId={ID} tab={tab} shown={1000} className="" />);
   screen.getByText(/database\.table\.rows\.exact:2,301,554/);
   expect(screen.queryByRole("button")).toBeNull();
 });

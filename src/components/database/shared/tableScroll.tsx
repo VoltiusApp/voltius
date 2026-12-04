@@ -23,12 +23,13 @@ export function useNearEnd(range: Range, count: number, onNearEnd: (() => void) 
 }
 
 export interface TableScroll {
-  sort: GridSort;
-  onNearEnd: () => void;
-  footer: ReactNode;
+  /** Props for `ResultsGrid` (and the mobile cards, which take `onNearEnd` and `footer`). */
+  grid: { sort: GridSort; onNearEnd: () => void; footer: ReactNode };
   /** Columns are sized from the first chunk, so they hold still as more rows arrive. */
   measured: (rows: DbValue[][]) => DbValue[][];
 }
+
+export const searchPlaceholderKey = (tab: DbQueryTab) => (tab.browse ? "database.table.searchLoaded" : "database.workspace.results.search");
 
 /** A table tab's sort, paging and footer for its grid; null on a query tab. */
 export function useTableScroll(sessionId: string, tab: DbQueryTab): TableScroll | null {
@@ -36,9 +37,11 @@ export function useTableScroll(sessionId: string, tab: DbQueryTab): TableScroll 
   const loadMoreRows = useDatabaseStore((s) => s.loadMoreRows);
   if (!tab.table || !tab.browse) return null;
   return {
-    sort: { value: tab.sort, onSort: (column) => void setTableSort(sessionId, nextSort(tab.sort, column)) },
-    onNearEnd: () => void loadMoreRows(sessionId, tab.id),
-    footer: <TableRowsFooter sessionId={sessionId} tab={tab} />,
+    grid: {
+      sort: { value: tab.sort, onSort: (column) => void setTableSort(sessionId, nextSort(tab.sort, column)) },
+      onNearEnd: () => void loadMoreRows(sessionId, tab.id),
+      footer: <TableRowsFooter sessionId={sessionId} tab={tab} />,
+    },
     measured: (rows) => rows.slice(0, TABLE_CHUNK_ROWS),
   };
 }
@@ -82,15 +85,16 @@ export function TableRowsFooter({ sessionId, tab }: { sessionId: string; tab: Db
 
 const compact = (n: number) => (n >= 10_000 ? formatNumber(n, { notation: "compact", maximumFractionDigits: 1 }) : formatNumber(n));
 
-/** Loaded rows against the table's size: the catalog's estimate, or an exact count one click away. */
-export function TableRowsSummary({ sessionId, tab, shown, className }: {
+/** A table tab's loaded rows against the table's size (the catalog's estimate, or an exact count one click away);
+ *  a query tab's result summary. */
+export function RowsSummary({ sessionId, tab, shown, className }: {
   sessionId: string; tab: DbQueryTab; shown: number; className: string;
 }) {
   const { t } = useTranslation();
   const countRows = useDatabaseStore((s) => s.countRows);
   const { browse, result } = tab;
-  if (!browse || !result) return null;
-  if (!browse.more) return <ResultsSummary result={result} shown={shown} className={className} />;
+  if (!result) return null;
+  if (!browse?.more) return <ResultsSummary result={result} shown={shown} className={className} />;
   const loaded = result.rows.length;
   const estimate = browse.estimate !== null && browse.estimate >= loaded ? browse.estimate : null;
   const count = (label: string, title: string) => (

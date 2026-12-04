@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A database host now reaches every database on its server: the explorer lists them, each tab remembers its database, and a host setting chooses which ones appear. Hosts saved before this keep showing only their own database.
+- Table tabs scroll through tables of any size: rows load in chunks as you scroll, column headers sort on the server, and the row count shows the database's estimate with an exact count one click away. Long values show a preview and load in full when you edit, copy or export them.
 
 ## [0.90.1] - 2026-12-03
 
