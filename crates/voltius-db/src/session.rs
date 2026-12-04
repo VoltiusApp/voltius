@@ -405,15 +405,41 @@ macro_rules! reading {
     }};
 }
 
+/// Runs `reading!` with the table's cached column types (none when `$fresh`) and caches the types `$work` returns.
+macro_rules! typed_reading {
+    ($conn:ident, $table:expr, $fresh:expr, |$driver:ident, $engine:ident, $cached:ident| $work:expr) => {{
+        let key: TypesKey = ($table.schema.clone(), $table.table.clone());
+        let $cached = if $fresh {
+            None
+        } else {
+            $conn.types.get(&key).cloned()
+        };
+        let (types, out) = reading!($conn, |$driver, $engine| $work)?;
+        keep_types(&mut $conn.types, key, types);
+        out
+    }};
+}
+
+fn keep_types(
+    cache: &mut std::collections::HashMap<TypesKey, ColumnTypes>,
+    key: TypesKey,
+    found: impl Into<Option<ColumnTypes>>,
+) {
+    if let Some(types) = found.into() {
+        cache.insert(key, types);
+    }
+}
+
 async fn cached_types<D: Driver>(
     driver: &mut D,
     engine: Engine,
-    key: &TypesKey,
+    schema: &str,
+    table: &str,
     cached: Option<ColumnTypes>,
 ) -> Result<ColumnTypes, DbError> {
     match cached {
         Some(types) => Ok(types),
-        None => table_types(driver, engine, &key.0, &key.1).await,
+        None => table_types(driver, engine, schema, table).await,
     }
 }
 
@@ -451,8 +477,7 @@ async fn browse_rows<D: Driver>(
     cached: Option<ColumnTypes>,
     read_only: bool,
 ) -> Result<(ColumnTypes, RowsChunk), DbError> {
-    let key = (req.table.schema.clone(), req.table.table.clone());
-    let types = cached_types(driver, engine, &key, cached).await?;
+    let types = cached_types(driver, engine, &req.table.schema, &req.table.table, cached).await?;
     let built = browse::rows_sql(engine, req, &types)?;
     refuse_writes(engine, read_only, &req.filter, &built.sql)?;
     let opts = ExecOptions {
@@ -502,8 +527,7 @@ async fn count_rows<D: Driver>(
         let types = if filter.is_empty() {
             None
         } else {
-            let key = (table.schema.clone(), table.table.clone());
-            Some(cached_types(driver, engine, &key, cached).await?)
+            Some(cached_types(driver, engine, &table.schema, &table.table, cached).await?)
         };
         let none = ColumnTypes::new();
         let built = browse::count_sql(engine, table, filter, types.as_ref().unwrap_or(&none))?;
@@ -828,19 +852,14 @@ impl<D: Driver> Session for Conn<D> {
     }
 
     async fn table_rows(&mut self, req: &RowsRequest) -> Result<RowsChunk, DbError> {
-        let key = (req.table.schema.clone(), req.table.table.clone());
         let first = req.offset == 0 && req.after.is_none();
-        let cached = if first {
-            None
-        } else {
-            self.types.get(&key).cloned()
-        };
         let read_only = self.read_only;
-        let (types, chunk) = reading!(self, |driver, engine| {
-            browse_rows(driver, engine, req, cached, read_only)
-        })?;
-        self.types.insert(key, types);
-        Ok(chunk)
+        Ok(typed_reading!(
+            self,
+            req.table,
+            first,
+            |driver, engine, cached| { browse_rows(driver, engine, req, cached, read_only) }
+        ))
     }
 
     async fn table_count(
@@ -852,28 +871,24 @@ impl<D: Driver> Session for Conn<D> {
         if !exact && !filter.is_empty() {
             return Ok(None);
         }
-        let key = (table.schema.clone(), table.table.clone());
-        let cached = self.types.get(&key).cloned();
         let read_only = self.read_only;
-        let (types, count) = reading!(self, |driver, engine| {
-            count_rows(driver, engine, table, filter, exact, cached, read_only)
-        })?;
-        if let Some(types) = types {
-            self.types.insert(key, types);
-        }
-        Ok(count)
+        Ok(typed_reading!(
+            self,
+            table,
+            false,
+            |driver, engine, cached| {
+                count_rows(driver, engine, table, filter, exact, cached, read_only)
+            }
+        ))
     }
 
     async fn table_query_text(&mut self, req: &RowsRequest) -> Result<String, DbError> {
-        let key = (req.table.schema.clone(), req.table.table.clone());
-        let cached = self.types.get(&key).cloned();
-        let lookup = key.clone();
-        let types = reading!(self, |driver, engine| {
-            cached_types(driver, engine, &lookup, cached)
-        })?;
-        let text = browse::query_text(self.engine, req, &types);
-        self.types.insert(key, types);
-        text
+        typed_reading!(self, req.table, false, |driver, engine, cached| async {
+            let (schema, table) = (&req.table.schema, &req.table.table);
+            let types = cached_types(driver, engine, schema, table, cached).await?;
+            let text = browse::query_text(engine, req, &types);
+            Ok((types, text))
+        })
     }
 
     async fn table_values(
@@ -882,16 +897,17 @@ impl<D: Driver> Session for Conn<D> {
         column: &str,
         keys: &[RowValues],
     ) -> Result<Vec<Option<Value>>, DbError> {
-        let key = (target.schema.clone(), target.table.clone());
-        let cached = self.types.get(&key).cloned();
-        let lookup = key.clone();
-        let (types, values) = reading!(self, |driver, engine| async {
-            let types = cached_types(driver, engine, &lookup, cached).await?;
-            let values = whole_values(driver, engine, target, column, keys, &types).await?;
-            Ok((types, values))
-        })?;
-        self.types.insert(key, types);
-        Ok(values)
+        Ok(typed_reading!(
+            self,
+            target,
+            false,
+            |driver, engine, cached| async {
+                let (schema, table) = (&target.schema, &target.table);
+                let types = cached_types(driver, engine, schema, table, cached).await?;
+                let values = whole_values(driver, engine, target, column, keys, &types).await?;
+                Ok((types, values))
+            }
+        ))
     }
 
     fn canceller(&self) -> Canceller {
