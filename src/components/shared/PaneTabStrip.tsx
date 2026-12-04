@@ -26,7 +26,7 @@ export function PaneTabStrip({ activeKey, leading, trailing, children }: {
 }
 
 export const paneTabStyle = (active: boolean): CSSProperties => ({
-  color: active ? "var(--t-text)" : "var(--t-text-dim)",
+  color: active ? "var(--t-text-primary)" : "var(--t-text-dim)",
   background: active ? "var(--t-bg-card)" : "transparent",
   borderTop: active ? "2px solid var(--t-accent)" : "2px solid transparent",
   borderRight: "1px solid var(--t-border)",

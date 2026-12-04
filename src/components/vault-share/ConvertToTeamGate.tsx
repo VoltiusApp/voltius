@@ -19,7 +19,7 @@ interface Props {
 }
 
 const COSTS: { icon: string; color: string; key: string }[] = [
-  { icon: "lucide:triangle-alert", color: "var(--t-warn, #f59e0b)", key: "members.convert.offlineWarning" },
+  { icon: "lucide:triangle-alert", color: "var(--t-status-warning)", key: "members.convert.offlineWarning" },
   { icon: "lucide:key-round", color: "var(--t-text-dim)", key: "members.convert.keyCustody" },
   { icon: "lucide:arrow-right", color: "var(--t-text-dim)", key: "members.convert.change" },
 ];

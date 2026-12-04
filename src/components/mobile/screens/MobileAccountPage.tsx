@@ -181,7 +181,7 @@ export default function MobileAccountPage() {
                 data-account-signout-confirm
                 onClick={requestSignOut}
                 className="w-full h-11 rounded-xl text-sm font-semibold"
-                style={{ background: "var(--t-danger, #e5484d)", color: "#fff" }}
+                style={{ background: "var(--t-status-error)", color: "#fff" }}
               >
                 {t("mobile.account.signOut")}
               </button>
@@ -205,7 +205,7 @@ export default function MobileAccountPage() {
               data-account-delete
               onClick={() => setDeletingAccount(true)}
               className="mt-3 w-full h-11 rounded-xl text-sm font-medium flex items-center justify-center gap-2"
-              style={{ color: "var(--t-danger, #e5484d)" }}
+              style={{ color: "var(--t-status-error)" }}
             >
               <Icon icon="lucide:user-x" width={16} />
               {t("shared.deleteAccount.action")}

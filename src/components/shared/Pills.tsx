@@ -41,7 +41,9 @@ export function Pills<T extends string>({
     if (!container) return;
     const ro = new ResizeObserver(updateIndicator);
     ro.observe(container);
-    return () => ro.disconnect();
+    let live = true;
+    void document.fonts?.ready.then(() => { if (live) updateIndicator(); });
+    return () => { live = false; ro.disconnect(); };
   }, [updateIndicator]);
 
   return (

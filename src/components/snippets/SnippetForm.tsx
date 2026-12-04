@@ -250,7 +250,7 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
                     className="inline-flex items-center gap-1 text-xs font-mono px-1.5 py-0.5 rounded-sm"
                     style={{
                       background: v.dynamic ? "color-mix(in srgb, var(--t-accent) 15%, transparent)" : "var(--t-bg-elevated)",
-                      color: v.dynamic ? "var(--t-accent)" : "var(--t-text)",
+                      color: v.dynamic ? "var(--t-accent)" : "var(--t-text-primary)",
                       border: "1px solid var(--t-border)",
                     }}
                   >
@@ -268,7 +268,7 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
                 <Trans
                   i18nKey="snippets.form.syntaxHint"
                   values={{ open: "{{", prompt: "{{name:type}}", choice: "choice:a,b" }}
-                  components={{ code: <code className="font-mono bg-(--t-bg-elevated) px-1 rounded-sm" style={{ color: "var(--t-text)" }} /> }}
+                  components={{ code: <code className="font-mono bg-(--t-bg-elevated) px-1 rounded-sm" style={{ color: "var(--t-text-primary)" }} /> }}
                 />
               </p>
             )}
