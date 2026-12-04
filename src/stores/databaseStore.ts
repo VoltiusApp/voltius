@@ -346,7 +346,7 @@ const DRAFT_SAVE_DELAY_MS = 500;
 const unsavedSessions = new Set<string>();
 let draftSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
-const takenTabs = (hostId: string) =>
+const takenTabs = (hostId: string): Set<string> =>
   new Set(Object.entries(useDatabaseStore.getState().sessions)
     .filter(([, s]) => s.hostId === hostId)
     .flatMap(([id]) => [...(ownedTabs.get(id) ?? [])]));
@@ -385,13 +385,14 @@ const stopping = (tokens: Map<string, Running>) => async (sessionId: string) => 
   await dbCancel(sessionId, running?.database ?? null).catch(() => {});
 };
 
-const patchSession = (sessionId: string, change: (current: DbSessionState) => Partial<DbSessionState>) =>
+const patchSession = (sessionId: string, change: (current: DbSessionState) => Partial<DbSessionState>): void => {
   useDatabaseStore.setState((s) => {
     const current = s.sessions[sessionId];
     return current ? { sessions: { ...s.sessions, [sessionId]: { ...current, ...change(current) } } } : s;
   });
+};
 
-const recordTransaction = (sessionId: string, database: string | null, tx: DbTxState) =>
+const recordTransaction = (sessionId: string, database: string | null, tx: DbTxState): void =>
   patchSession(sessionId, (s) => {
     const key = transactionKey(s, database);
     const { [key]: _, ...rest } = s.transactions;
@@ -399,14 +400,14 @@ const recordTransaction = (sessionId: string, database: string | null, tx: DbTxS
   });
 
 /** A failed statement can open, abort or end the transaction, so its state is read again. */
-const resyncTransaction = async (sessionId: string, database: string | null) => {
+const resyncTransaction = async (sessionId: string, database: string | null): Promise<void> => {
   const s = useDatabaseStore.getState().sessions[sessionId];
   if (!s || (!s.manualCommit && transactionIn(s, database) === null)) return;
   await dbTransactionState(sessionId, database).then((tx) => recordTransaction(sessionId, database, tx), () => {});
 };
 
 /** Drops the transactions a closed connection rolled back, saying so once unless the user closed it. */
-const forgetTransactions = (sessionId: string, keys: readonly string[], announce = true) => {
+const forgetTransactions = (sessionId: string, keys: readonly string[], announce = true): void => {
   const s = useDatabaseStore.getState().sessions[sessionId];
   const lost = s ? keys.filter((key) => hasOwn(s.transactions, key)) : [];
   if (!s || !lost.length) return;
