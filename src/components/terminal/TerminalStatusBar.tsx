@@ -23,7 +23,7 @@ import { metricsStart, metricsStop, onMetricsSnapshot, type MetricsSnapshot } fr
 import { getDistroIcon, getDistroColor, getDistroLabel } from "@/utils/icons";
 import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import { StatusDot } from "@/components/shared/StatusDot";
-import { StatusStrip, StatusStripBadge, StatusStripButton } from "@/components/shared/StatusStrip";
+import { STATUS_STRIP_ITEM, StatusStrip, StatusStripBadge, StatusStripButton } from "@/components/shared/StatusStrip";
 import { latencyColor, latencyTone, pingStatusTone } from "@/utils/statusTone";
 import type { SerialConnectParams, SerialLine, SerialLines } from "@/types";
 import { serialSendBreak } from "@/services/serial";
@@ -119,7 +119,6 @@ function sparklinePoints(values: number[], width: number, height: number): strin
 }
 
 const SPARKLINE_MAX = 20;
-const statusBarItemClass = "h-full rounded-none transition-colors hover:bg-(--t-bg-card-hover)";
 const statusBarIdentityGroupClass = "flex items-center h-full";
 
 const SERIAL_LINES: SerialLine[] = ["dtr", "rts"];
@@ -583,7 +582,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
               <div className={statusBarIdentityGroupClass}>
                 {systemIcon && showDistroPopover && (
                   <div
-                    className={`flex items-center px-1 ${statusBarItemClass}`}
+                    className={`flex items-center px-1 ${STATUS_STRIP_ITEM}`}
                     style={{ position: "relative", display: "flex", alignItems: "center" }}
                     onMouseEnter={showDistroPopover ? handleDistroMouseEnter : undefined}
                     onMouseLeave={showDistroPopover ? () => setShowDistroInfo(false) : undefined}
@@ -644,7 +643,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                 <span
                   title={userAtHost}
                   onClick={handleCopyHost}
-                  className={`flex items-center px-1 text-(--t-text-dim) ${statusBarItemClass}`}
+                  className={`flex items-center px-1 text-(--t-text-dim) ${STATUS_STRIP_ITEM}`}
                   style={{
                     maxWidth: 160,
                     overflow: "hidden",
@@ -668,7 +667,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
           )}
           {sessionType === "local" && systemIcon && showDistroPopover && (
             <div
-              className={`flex items-center px-1 ${statusBarItemClass}`}
+              className={`flex items-center px-1 ${STATUS_STRIP_ITEM}`}
               style={{ position: "relative", display: "flex", alignItems: "center" }}
               onMouseEnter={handleDistroMouseEnter}
               onMouseLeave={() => setShowDistroInfo(false)}
@@ -730,7 +729,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
               <span
                 title={serialLabel}
                 onClick={handleCopyHost}
-                className={`flex items-center px-1 text-(--t-text-dim) ${statusBarItemClass}`}
+                className={`flex items-center px-1 text-(--t-text-dim) ${STATUS_STRIP_ITEM}`}
                 style={{
                   maxWidth: 160,
                   overflow: "hidden",
@@ -787,7 +786,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
           {metrics && (
             <button
               onClick={() => metricsSectionId && toggleRightPanel(pluginPanelId(metricsSectionId))}
-              className={`flex items-center gap-1.5 px-1.5 ${statusBarItemClass}`}
+              className={`flex items-center gap-1.5 px-1.5 ${STATUS_STRIP_ITEM}`}
               style={{
                 color: "var(--t-text-dim)",
                 background: metricsIsActive ? "var(--t-bg-elevated)" : undefined,
@@ -822,7 +821,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
           {sessionType === "ssh" && (
             <button
               onClick={() => toggleRightPanel("ports")}
-              className={`flex items-center gap-1 px-1.5 ${statusBarItemClass}`}
+              className={`flex items-center gap-1 px-1.5 ${STATUS_STRIP_ITEM}`}
               style={{
                 color: "var(--t-text-dim)",
                 background: portsIsActive

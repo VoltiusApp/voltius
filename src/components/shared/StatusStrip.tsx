@@ -11,6 +11,8 @@ export function StatusStrip({ borderTopColor = "var(--t-border)", className = ""
   );
 }
 
+export const STATUS_STRIP_ITEM = "h-full rounded-none transition-colors hover:bg-(--t-bg-card-hover)";
+
 export function StatusStripBadge({ children }: { children: ReactNode }) {
   return <span className="px-1.5 text-[10px] font-semibold text-(--t-text-dim)">{children}</span>;
 }
@@ -37,7 +39,7 @@ export function StatusStripButton({
       aria-disabled={disabled || undefined}
       aria-haspopup={menuOpen === undefined ? undefined : "menu"}
       aria-expanded={menuOpen}
-      className="flex items-center gap-1 h-full px-1 rounded-none whitespace-nowrap transition-colors hover:bg-(--t-bg-card-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--t-accent) aria-disabled:cursor-default aria-disabled:hover:bg-transparent"
+      className={`flex items-center gap-1 px-1 whitespace-nowrap ${STATUS_STRIP_ITEM} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--t-accent) aria-disabled:cursor-default aria-disabled:hover:bg-transparent`}
       style={{
         color,
         opacity: disabled ? 0.25 : dimmed ? 0.45 : 1,

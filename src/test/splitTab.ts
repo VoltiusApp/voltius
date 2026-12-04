@@ -1,6 +1,5 @@
 import type { SplitTab } from "@/stores/layoutStore";
 
-/** Split tab "T": pane p1 (session p1s) beside the active pane p2 (session p2s). */
 export const twoPaneSplit: SplitTab = {
   id: "T",
   root: {
