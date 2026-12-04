@@ -1356,3 +1356,24 @@ mod tests {
         assert!(codes[0] != codes[1] || codes[1] != codes[2]);
     }
 }
+
+/// Pinned from the crypto crates this format was written with: an upgrade that changes the
+/// bytes on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+    use crate::crypto::hex;
+
+    #[test]
+    fn proofs_and_sas_are_stable() {
+        assert_eq!(
+            hex(&proof(&[12; 32], &[13; 32], true)),
+            "2f8e610e9058bc5fee0a3c4a2d31492cba3ead76df95b3db47cf9227938d5bd7"
+        );
+        assert_eq!(sas(&[14; 32], &[15; 32], &[16; 32]), 154959);
+        assert_eq!(
+            hex(&sas_commit(&[14; 32], &[15; 32])),
+            "4d1644ebcfaa7eb70255546af0a4e11998cf94507b98f5290d7134534b6929f1"
+        );
+    }
+}

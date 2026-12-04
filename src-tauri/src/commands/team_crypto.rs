@@ -217,3 +217,35 @@ mod tests {
         assert_ne!(k1, k2);
     }
 }
+
+/// Pinned from the crypto crates this format was written with: an upgrade that changes the
+/// bytes on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+
+    #[test]
+    fn the_derived_keypair_is_stable() {
+        let derived = derive_x25519_keypair(vec![5; 32]).unwrap();
+        assert_eq!(
+            derived.public_key,
+            "BOvYvnkMQJNHJS4h5OV8gz415JT5R0lQH0GQBPK/8EY="
+        );
+        assert_eq!(
+            derived.private_key,
+            "6VpjDm/0M3BhLJ7+wHtIg1VcOMkPrxR7hNiU/A2WfG4="
+        );
+    }
+
+    #[test]
+    fn an_existing_wrapped_key_still_unwraps() {
+        let a_pub = x25519_public_from_private(vec![10; 32]).unwrap();
+        assert_eq!(a_pub, "93/0sQeIv9ymLKC7Fg1CfPV2LYXytcrWgH7Jw/673gk=");
+        let b_pub = x25519_public_from_private(vec![11; 32]).unwrap();
+        assert_eq!(b_pub, "c7LYt2qptTZgAyvI9di+46OuTjs6f9Sa3oH3NHo0qmg=");
+        let wrapped =
+            "KtIxP7w9Z1V+nuUmfhY9nzF7FfkiNVsVgO3WwpuQixibznruISNLxJp1DqThxIXDFz+l7RyBgIzg";
+        let unwrapped = x25519_unwrap_key(STANDARD.encode([11u8; 32]), a_pub, wrapped.into());
+        assert_eq!(unwrapped.unwrap(), b"session key bytes");
+    }
+}
