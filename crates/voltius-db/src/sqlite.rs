@@ -137,7 +137,7 @@ fn step(statement: &mut Statement<'_>, out: &mut Out<'_>) -> Result<(), DbError>
         out.affected(statement.raw_execute()? as u64);
         return Ok(());
     }
-    out.begin(statement.columns().iter().map(column).collect());
+    out.begin(statement.columns().map(column).collect());
     let mut rows = statement.raw_query();
     while let Some(row) = rows.next()? {
         let cell = |i: usize| row.get_ref(i).map_or(Value::Null, decode);
@@ -148,7 +148,7 @@ fn step(statement: &mut Statement<'_>, out: &mut Out<'_>) -> Result<(), DbError>
     Ok(())
 }
 
-fn column(c: &rusqlite::Column<'_>) -> Column {
+fn column(c: rusqlite::Column<'_>) -> Column {
     Column {
         name: c.name().to_owned(),
         type_name: c.decl_type().unwrap_or_default().to_owned(),

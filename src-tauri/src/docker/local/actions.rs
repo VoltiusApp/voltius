@@ -42,36 +42,23 @@ pub async fn container_action(
     }
 
     let docker = connect()?;
-    match action {
-        ContainerAction::Start => docker
-            .start_container(container_id, None)
-            .await
-            .map_err(|e| format!("{e}"))?,
-        ContainerAction::Stop => docker
-            .stop_container(container_id, None)
-            .await
-            .map_err(|e| format!("{e}"))?,
-        ContainerAction::Restart => docker
-            .restart_container(container_id, None)
-            .await
-            .map_err(|e| format!("{e}"))?,
-        ContainerAction::Remove => docker
-            .remove_container(
-                container_id,
-                Some(RemoveContainerOptionsBuilder::new().force(true).build()),
-            )
-            .await
-            .map_err(|e| format!("{e}"))?,
-        ContainerAction::Pause => docker
-            .pause_container(container_id)
-            .await
-            .map_err(|e| format!("{e}"))?,
-        ContainerAction::Unpause => docker
-            .unpause_container(container_id)
-            .await
-            .map_err(|e| format!("{e}"))?,
-    }
-    Ok(())
+    // Start and stop also report whether the container already was in that state; both are success.
+    let result = match action {
+        ContainerAction::Start => docker.start_container(container_id, None).await.map(drop),
+        ContainerAction::Stop => docker.stop_container(container_id, None).await.map(drop),
+        ContainerAction::Restart => docker.restart_container(container_id, None).await,
+        ContainerAction::Remove => {
+            docker
+                .remove_container(
+                    container_id,
+                    Some(RemoveContainerOptionsBuilder::new().force(true).build()),
+                )
+                .await
+        }
+        ContainerAction::Pause => docker.pause_container(container_id).await,
+        ContainerAction::Unpause => docker.unpause_container(container_id).await,
+    };
+    result.map_err(|e| format!("{e}"))
 }
 
 pub async fn stack_action(

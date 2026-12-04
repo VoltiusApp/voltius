@@ -47,8 +47,8 @@ pub async fn metrics_start(
         })
     } else {
         let app = app.clone();
+        let mut metrics = LocalMetrics::new().map_err(|e| e.to_string())?;
         tokio::spawn(async move {
-            let mut metrics = LocalMetrics::new();
             tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
             loop {
                 let snap = metrics.snapshot();
