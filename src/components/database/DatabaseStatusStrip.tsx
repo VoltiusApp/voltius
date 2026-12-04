@@ -1,12 +1,8 @@
 import { Fragment, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import type { Connection, DatabaseTlsMode } from "@/types";
-import {
-  activeDatabase, activeTransaction, activityOf, openTransactionCount, transactionLocks, useDatabaseStore,
-  type DbActivity, type DbConnectionStatus, type DbSessionState,
-} from "@/stores/databaseStore";
+import { activeDatabase, activityOf, type DbConnectionStatus, type DbSessionState } from "@/stores/databaseStore";
 import { useStatusBarPresence } from "@/stores/statusBarStore";
 import { useConnection } from "@/hooks/useAllConnections";
 import { StatusDot } from "@/components/shared/StatusDot";
@@ -14,24 +10,14 @@ import { StatusStrip, StatusStripBadge, StatusStripButton } from "@/components/s
 import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import { STATUS_TONE_COLOR, sessionStatusTone } from "@/utils/statusTone";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
-import { formatNumber } from "@/utils/localeFormat";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
+import { activityLabel, useTransactionControls } from "./shared/useTransactionControls";
 
 const TLS_ICON: Record<DatabaseTlsMode, string> = {
   verify: "lucide:shield-check",
   no_verify: "lucide:shield-alert",
   disable: "lucide:shield-off",
 };
-
-const MODES = [
-  { manual: false, key: "auto", icon: "lucide:zap" },
-  { manual: true, key: "manual", icon: "lucide:hand" },
-] as const;
-
-const ENDINGS = [
-  { commit: true, key: "commit", icon: "lucide:check", color: "var(--t-accent)" },
-  { commit: false, key: "rollback", icon: "lucide:undo-2", color: "var(--t-status-error)" },
-] as const;
 
 const MENU_GAP = 8;
 
@@ -57,37 +43,19 @@ function Dotted({ items }: { items: ReactNode[] }) {
   );
 }
 
-function activityLabel(t: TFunction, a: DbActivity) {
-  return a.kind === "exporting"
-    ? t("database.activity.exporting", { table: a.table, rows: formatNumber(a.rows) })
-    : t(`database.activity.${a.kind}`);
-}
-
 function TransactionSlot({ sessionId, session, readOnly, connected }: {
   sessionId: string; session: DbSessionState; readOnly: boolean; connected: boolean;
 }) {
   const { t } = useTranslation();
-  const setManualCommit = useDatabaseStore((s) => s.setManualCommit);
-  const endTransaction = useDatabaseStore((s) => s.endTransaction);
   const menu = useContextMenu();
-  const locks = transactionLocks(session, { readOnly, connected });
-  const open = activeTransaction(session);
-  const others = openTransactionCount(session) - (open === null ? 0 : 1);
-  const mode = MODES.find((m) => m.manual === session.manualCommit) ?? MODES[0];
-  const reason = (key: string | null) => (key ? t(key) : undefined);
-  const modeLock = reason(locks.mode);
-  const endLock = reason(locks.end);
-  const modeText = (m: (typeof MODES)[number]) => ({
-    label: t(`database.transaction.mode.${m.key}`), hint: t(`database.transaction.mode.${m.key}Hint`),
-  });
-  const current = modeText(mode);
+  const { modes, mode, modeLock, endings, endLock, open, others } = useTransactionControls(sessionId, session, { readOnly, connected });
 
   return (
     <span className="flex items-center gap-1.5 h-full">
       <StatusStripButton
         icon={mode.icon}
-        label={current.label}
-        title={modeLock ?? current.hint}
+        label={mode.label}
+        title={modeLock ?? mode.hint}
         color="var(--t-text-secondary)"
         disabled={!!modeLock}
         menuOpen={!!menu.pos}
@@ -101,15 +69,15 @@ function TransactionSlot({ sessionId, session, readOnly, connected }: {
           <span role="status" className="whitespace-nowrap tabular-nums text-(--t-status-warning)">
             {t("database.transaction.open", { count: open })}
           </span>
-          {ENDINGS.map((end) => (
+          {endings.map((end) => (
             <StatusStripButton
               key={end.key}
               icon={end.icon}
-              label={t(`database.transaction.${end.key}`)}
+              label={end.label}
               color={end.color}
               title={endLock}
               disabled={!!endLock}
-              onClick={() => void endTransaction(sessionId, end.commit)}
+              onClick={end.run}
             />
           ))}
         </>
@@ -120,11 +88,7 @@ function TransactionSlot({ sessionId, session, readOnly, connected }: {
           pos={menu.pos}
           onClose={menu.close}
           direction="up"
-          items={MODES.map((m) => ({
-            ...modeText(m),
-            icon: m.manual === session.manualCommit ? "lucide:check" : m.icon,
-            onClick: () => setManualCommit(sessionId, m.manual),
-          }))}
+          items={modes.map((m) => ({ label: m.label, hint: m.hint, icon: m.current ? "lucide:check" : m.icon, onClick: m.pick }))}
         />
       )}
     </span>

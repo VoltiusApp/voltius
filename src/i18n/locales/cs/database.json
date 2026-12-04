@@ -498,7 +498,8 @@
         "auto": "Automatické potvrzování",
         "manual": "Ruční potvrzování",
         "autoHint": "Každý příkaz se potvrdí samostatně",
-        "manualHint": "Změny čekají na Potvrdit nebo Vrátit zpět"
+        "manualHint": "Změny čekají na Potvrdit nebo Vrátit zpět",
+        "label": "Režim potvrzování"
       },
       "open_one": "Otevřená transakce · {{count}} příkaz",
       "open_few": "Otevřená transakce · {{count}} příkazy",

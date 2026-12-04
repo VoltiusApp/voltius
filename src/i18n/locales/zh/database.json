@@ -423,7 +423,8 @@
         "auto": "自动提交",
         "manual": "手动提交",
         "autoHint": "每条语句单独提交",
-        "manualHint": "更改等待提交或回滚"
+        "manualHint": "更改等待提交或回滚",
+        "label": "提交模式"
       },
       "open_other": "事务已打开 · {{count}} 条语句",
       "others_other": "+{{count}} 个其他数据库",

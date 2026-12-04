@@ -448,7 +448,8 @@
         "auto": "Auto-commit",
         "manual": "Manual commit",
         "autoHint": "Each statement commits on its own",
-        "manualHint": "Changes wait for Commit or Rollback"
+        "manualHint": "Changes wait for Commit or Rollback",
+        "label": "Commit mode"
       },
       "open_one": "Transaction open · {{count}} statement",
       "open_other": "Transaction open · {{count}} statements",

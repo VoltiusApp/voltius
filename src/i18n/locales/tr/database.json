@@ -448,7 +448,8 @@
         "auto": "Otomatik commit",
         "manual": "Elle commit",
         "autoHint": "Her ifade kendi başına commit edilir",
-        "manualHint": "Değişiklikler Commit veya Geri al bekler"
+        "manualHint": "Değişiklikler Commit veya Geri al bekler",
+        "label": "Commit modu"
       },
       "open_one": "İşlem açık · {{count}} ifade",
       "open_other": "İşlem açık · {{count}} ifade",

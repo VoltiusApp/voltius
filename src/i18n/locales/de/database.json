@@ -448,7 +448,8 @@
         "auto": "Auto-Commit",
         "manual": "Manueller Commit",
         "autoHint": "Jede Anweisung wird einzeln festgeschrieben",
-        "manualHint": "Änderungen warten auf Commit oder Rollback"
+        "manualHint": "Änderungen warten auf Commit oder Rollback",
+        "label": "Commit-Modus"
       },
       "open_one": "Transaktion offen · {{count}} Anweisung",
       "open_other": "Transaktion offen · {{count}} Anweisungen",

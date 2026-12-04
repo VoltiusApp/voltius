@@ -473,7 +473,8 @@
         "auto": "Confirmação automática",
         "manual": "Confirmação manual",
         "autoHint": "Cada instrução é confirmada sozinha",
-        "manualHint": "As alterações aguardam Confirmar ou Reverter"
+        "manualHint": "As alterações aguardam Confirmar ou Reverter",
+        "label": "Modo de confirmação"
       },
       "open_one": "Transação aberta · {{count}} instrução",
       "open_many": "Transação aberta · {{count}} instruções",
