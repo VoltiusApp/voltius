@@ -1,6 +1,6 @@
 use crate::connect_cancel::ConnectCancels;
 use crate::docker::discover::{container_address, ContainerRef};
-use crate::error::AppError;
+use crate::error::{AppError, ErrorCode};
 use crate::knock::KnockSpec;
 use crate::known_hosts::KnownHostsStore;
 use crate::proxy::{self, ProxySpec};
@@ -9,6 +9,7 @@ use crate::ssh::client::{
     client_config, connect_jumps, emit_step, hop_detail, knock_and_dial, HopRoute, JumpHostConnect,
     Progress, SshClient, SshStep,
 };
+use futures_util::future::BoxFuture;
 use russh::client::Handle;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -21,7 +22,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
     Canceller, Column, ConnectOptions, DbError, DbErrorKind, EditSource, EditTarget, Engine,
     ExecOptions, ExecSummary, ExportFormat, ResultSink, RowChange, SchemaTree, Session,
@@ -34,6 +35,13 @@ const TUNNEL_KEEPALIVE_SECS: u64 = 15;
 const TUNNEL_KEEPALIVE_MAX: usize = 3;
 
 type Tunnel = Vec<Arc<Handle<SshClient>>>;
+type Opener = Arc<
+    dyn Fn(ConnectOptions, Transport) -> BoxFuture<'static, Result<Box<dyn Session>, DbError>>
+        + Send
+        + Sync,
+>;
+type ConnCell = Arc<OnceCell<Arc<DbConn>>>;
+type Conns = HashMap<Option<String>, ConnCell>;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -59,6 +67,8 @@ pub struct DbOpenOptions {
     pub sqlite_path: Option<String>,
     #[serde(default)]
     pub container: Option<ContainerRef>,
+    #[serde(default)]
+    pub databases: Option<Vec<String>>,
 }
 
 impl DbOpenOptions {
@@ -102,32 +112,279 @@ impl ResultSink for ChannelSink {
     }
 }
 
-struct DbEntry {
-    engine: Engine,
-    read_only: bool,
+struct DbConn {
     session: Mutex<Option<Box<dyn Session>>>,
     canceller: Canceller,
-    // The direct-tcpip channel lives only as long as the SSH connections under it.
-    _tunnel: Tunnel,
+}
+
+impl DbConn {
+    fn new(session: Box<dyn Session>) -> Arc<Self> {
+        Arc::new(Self {
+            canceller: session.canceller(),
+            session: Mutex::new(Some(session)),
+        })
+    }
+
+    async fn close(&self) {
+        let session = match self.session.try_lock() {
+            Ok(mut idle) => idle.take(),
+            Err(_) => {
+                self.canceller.cancel().await;
+                self.session.lock().await.take()
+            }
+        };
+        if let Some(session) = session {
+            session.close().await;
+        }
+    }
+}
+
+fn session_closed() -> AppError {
+    "Database session closed".into()
 }
 
 // A mapped guard held across an await makes the command futures fail their Send proof.
 fn live(slot: &mut Option<Box<dyn Session>>) -> Result<&mut Box<dyn Session>, AppError> {
-    slot.as_mut()
-        .ok_or_else(|| "Database session closed".into())
+    slot.as_mut().ok_or_else(session_closed)
+}
+
+enum Redial {
+    Direct,
+    Route(HopRoute),
+    Tunnel {
+        last: Arc<Handle<SshClient>>,
+        host: String,
+        port: u16,
+    },
+}
+
+impl Redial {
+    /// `host` is the configured database host; a tunnel dials its resolved target instead.
+    async fn dial(
+        &self,
+        host: &str,
+        port: u16,
+        user: &str,
+    ) -> Result<(Transport, Option<String>), AppError> {
+        match self {
+            Self::Direct => Ok((Transport::Tcp, None)),
+            Self::Route(route) => {
+                let dialed = knock_and_dial(route, host, port, user)
+                    .await
+                    .map_err(|e| e.describe("Database connection failed"))?;
+                Ok((Transport::Stream(Box::new(dialed.stream)), dialed.via))
+            }
+            Self::Tunnel {
+                last,
+                host: target,
+                port: target_port,
+            } => {
+                let channel = last
+                    .channel_open_direct_tcpip(target.as_str(), *target_port as u32, "127.0.0.1", 0)
+                    .await
+                    .map_err(|e| {
+                        AppError::caused(format!("Failed to open tunnel to database {host}"), &e)
+                    })?;
+                Ok((Transport::Stream(Box::new(channel.into_stream())), None))
+            }
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct DbDatabases {
+    default: Option<String>,
+    names: Vec<String>,
+    complete: bool,
+}
+
+fn resolve_database(
+    default: Option<&str>,
+    allowed: Option<&[String]>,
+    requested: Option<&str>,
+) -> Result<Option<String>, AppError> {
+    let Some(name) = requested.filter(|name| Some(*name) != default) else {
+        return Ok(None);
+    };
+    if allowed.is_some_and(|list| !list.iter().any(|a| a == name)) {
+        return Err("This host shows only some of the server's databases; change Databases in the host's settings".into());
+    }
+    Ok(Some(name.to_owned()))
+}
+
+fn visible_databases(
+    listed: Vec<String>,
+    default: Option<&str>,
+    allowed: Option<&[String]>,
+) -> Vec<String> {
+    let mut names: Vec<String> = listed
+        .into_iter()
+        .filter(|name| allowed.is_none_or(|list| list.contains(name)))
+        .chain(default.map(str::to_owned))
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+struct DbHost {
+    engine: Engine,
+    read_only: bool,
+    template: ConnectOptions,
+    redial: Redial,
+    default: Option<String>,
+    allowed: Option<Vec<String>>,
+    // None once the host is closed, so a connection opening meanwhile is closed, not kept.
+    conns: std::sync::Mutex<Option<Conns>>,
+    open: Opener,
+    // The direct-tcpip channels live only as long as the SSH connections under them.
+    _tunnel: Tunnel,
+}
+
+impl DbHost {
+    async fn start(
+        mut options: DbOpenOptions,
+        transport: Transport,
+        redial: Redial,
+        tunnel: Tunnel,
+        open: Opener,
+    ) -> Result<Self, AppError> {
+        let allowed = options.databases.take();
+        let template = options.into_connect();
+        let mut session = open(template.clone(), transport).await?;
+        let current = session.databases().await.ok().and_then(|list| list.current);
+        let own = Arc::new(OnceCell::new_with(Some(DbConn::new(session))));
+        Ok(Self {
+            engine: template.engine,
+            read_only: template.read_only,
+            default: current.or_else(|| template.database.clone()),
+            allowed,
+            conns: std::sync::Mutex::new(Some(HashMap::from([(None, own)]))),
+            template,
+            redial,
+            open,
+            _tunnel: tunnel,
+        })
+    }
+
+    fn conns(&self) -> std::sync::MutexGuard<'_, Option<Conns>> {
+        self.conns.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn key(&self, database: Option<&str>) -> Result<Option<String>, AppError> {
+        if matches!(self.engine, Engine::Sqlite) {
+            return Ok(None);
+        }
+        resolve_database(self.default.as_deref(), self.allowed.as_deref(), database)
+    }
+
+    async fn open_conn(&self, database: Option<String>) -> Result<Arc<DbConn>, AppError> {
+        let t = &self.template;
+        let (transport, _) = self.redial.dial(&t.host, t.port, &t.username).await?;
+        let mut options = t.clone();
+        if database.is_some() {
+            options.database = database;
+        }
+        Ok(DbConn::new((self.open)(options, transport).await?))
+    }
+
+    fn holds(&self, cell: &ConnCell) -> bool {
+        self.conns()
+            .as_ref()
+            .is_some_and(|conns| conns.values().any(|c| Arc::ptr_eq(c, cell)))
+    }
+
+    async fn conn(&self, database: Option<&str>) -> Result<Arc<DbConn>, AppError> {
+        let key = self.key(database)?;
+        let cell = self
+            .conns()
+            .as_mut()
+            .map(|conns| Arc::clone(conns.entry(key.clone()).or_default()))
+            .ok_or_else(session_closed)?;
+        let opening = cell.get_or_try_init(|| Box::pin(self.open_conn(key)));
+        let conn = Arc::clone(opening.await?);
+        if !self.holds(&cell) {
+            conn.close().await;
+            return Err(session_closed());
+        }
+        Ok(conn)
+    }
+
+    async fn forget(&self, conn: &Arc<DbConn>) {
+        if let Some(conns) = self.conns().as_mut() {
+            conns.retain(|_, cell| !cell.get().is_some_and(|c| Arc::ptr_eq(c, conn)));
+        }
+        conn.close().await;
+    }
+
+    async fn with_session<T>(
+        &self,
+        database: Option<String>,
+        f: impl for<'s> FnOnce(&'s mut Box<dyn Session>) -> BoxFuture<'s, Result<T, AppError>>,
+    ) -> Result<T, AppError> {
+        let conn = self.conn(database.as_deref()).await?;
+        let result = {
+            let mut slot = conn.session.lock().await;
+            f(live(&mut slot)?).await
+        };
+        if matches!(&result, Err(e) if e.code() == Some(ErrorCode::DbClosed)) {
+            self.forget(&conn).await;
+        }
+        result
+    }
+
+    async fn databases(&self) -> DbDatabases {
+        let listed = self
+            .with_session(None, |session| {
+                Box::pin(async move { Ok(session.databases().await?) })
+            })
+            .await;
+        let (names, complete) = match listed {
+            Ok(list) => (list.names, true),
+            Err(_) => (Vec::new(), false),
+        };
+        let (default, allowed) = (self.default.as_deref(), self.allowed.as_deref());
+        DbDatabases {
+            names: visible_databases(names, default, allowed),
+            default: self.default.clone(),
+            complete,
+        }
+    }
+
+    async fn cancel(&self, database: Option<&str>) -> Result<(), AppError> {
+        let key = self.key(database)?;
+        let conn = self
+            .conns()
+            .as_ref()
+            .and_then(|conns| conns.get(&key))
+            .and_then(|cell| cell.get().cloned());
+        if let Some(conn) = conn {
+            conn.canceller.cancel().await;
+        }
+        Ok(())
+    }
+
+    async fn close(&self) {
+        let conns = self.conns().take();
+        for (_, cell) in conns.into_iter().flatten() {
+            if let Some(conn) = cell.get() {
+                conn.close().await;
+            }
+        }
+    }
 }
 
 #[derive(Default)]
 pub struct DbSessions {
-    entries: std::sync::Mutex<HashMap<String, Arc<DbEntry>>>,
+    entries: std::sync::Mutex<HashMap<String, Arc<DbHost>>>,
 }
 
 impl DbSessions {
-    fn entries(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<DbEntry>>> {
+    fn entries(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<DbHost>>> {
         self.entries.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn get(&self, id: &str) -> Result<Arc<DbEntry>, AppError> {
+    fn get(&self, id: &str) -> Result<Arc<DbHost>, AppError> {
         self.entries()
             .get(id)
             .cloned()
@@ -138,23 +395,10 @@ impl DbSessions {
     pub fn close_all(&self) -> impl Future<Output = ()> + Send + 'static {
         let drained: Vec<_> = self.entries().drain().map(|(_, e)| e).collect();
         async move {
-            for entry in drained {
-                close_entry(entry).await;
+            for host in drained {
+                host.close().await;
             }
         }
-    }
-}
-
-async fn close_entry(entry: Arc<DbEntry>) {
-    let session = match entry.session.try_lock() {
-        Ok(mut idle) => idle.take(),
-        Err(_) => {
-            entry.canceller.cancel().await;
-            entry.session.lock().await.take()
-        }
-    };
-    if let Some(session) = session {
-        session.close().await;
     }
 }
 
@@ -173,9 +417,9 @@ async fn dial(
     route: HopRoute,
     known_hosts: &Arc<KnownHostsStore>,
     progress: &Progress<'_>,
-) -> Result<(Transport, Tunnel), AppError> {
+) -> Result<(Transport, Redial, Tunnel), AppError> {
     if matches!(options.engine, Engine::Sqlite) {
-        return Ok((Transport::Tcp, Vec::new()));
+        return Ok((Transport::Tcp, Redial::Direct, Vec::new()));
     }
     let step = progress.step;
     progress.knocking(&route);
@@ -189,14 +433,15 @@ async fn dial(
         };
         // The engines cancel a query over a second socket only on a plain TCP transport.
         if route.knock.is_none() && matches!(route.proxy, None | Some(ProxySpec::Direct)) {
-            return Ok((Transport::Tcp, Vec::new()));
+            return Ok((Transport::Tcp, Redial::Direct, Vec::new()));
         }
-        let dialed = knock_and_dial(&route, &options.host, options.port, &options.username)
-            .await
-            .map_err(|e| e.describe("Database connection failed"))?;
-        let detail = hop_detail(&options.host, options.port, "", dialed.via.as_deref());
+        let redial = Redial::Route(route);
+        let (transport, via) = redial
+            .dial(&options.host, options.port, &options.username)
+            .await?;
+        let detail = hop_detail(&options.host, options.port, "", via.as_deref());
         step(SshStep::TcpConnected, detail);
-        return Ok((Transport::Stream(Box::new(dialed.stream)), Vec::new()));
+        return Ok((transport, redial, Vec::new()));
     }
     let config = Arc::new(client_config(
         TUNNEL_KEEPALIVE_SECS,
@@ -231,34 +476,35 @@ async fn dial(
             ),
         ),
     };
-    let channel = last
-        .channel_open_direct_tcpip(host.as_str(), port as u32, "127.0.0.1", 0)
-        .await
-        .map_err(|e| {
-            AppError::caused(
-                format!("Failed to open tunnel to database {}", options.host),
-                &e,
-            )
-        })?;
+    let redial = Redial::Tunnel {
+        last: Arc::clone(&last),
+        host,
+        port,
+    };
+    let (transport, _) = redial
+        .dial(&options.host, options.port, &options.username)
+        .await?;
     step(kind, detail);
     tunnel.push(last);
-    Ok((Transport::Stream(Box::new(channel.into_stream())), tunnel))
+    Ok((transport, redial, tunnel))
 }
 
-async fn connect(
+async fn open_host(
     options: DbOpenOptions,
     jumps: Vec<JumpHostConnect>,
     route: HopRoute,
     known_hosts: Arc<KnownHostsStore>,
     progress: Progress<'_>,
-) -> Result<(Box<dyn Session>, Tunnel), AppError> {
-    let (transport, tunnel) = dial(&options, &jumps, route, &known_hosts, &progress).await?;
+) -> Result<DbHost, AppError> {
+    let (transport, redial, tunnel) =
+        dial(&options, &jumps, route, &known_hosts, &progress).await?;
     if !matches!(options.engine, Engine::Sqlite) {
         let detail = format!("{}@{}", options.username, options.host);
         (progress.step)(SshStep::Authenticating, detail);
     }
-    let session = voltius_db::connect(options.into_connect(), transport).await?;
-    Ok((session, tunnel))
+    let open: Opener =
+        Arc::new(|options, transport| Box::pin(voltius_db::connect(options, transport)));
+    DbHost::start(options, transport, redial, tunnel, open).await
 }
 
 #[tauri::command]
@@ -275,7 +521,6 @@ pub async fn db_open(
     knock: Option<KnockSpec>,
 ) -> Result<(), AppError> {
     let attempt = cancels.begin(&session_id);
-    let read_only = options.read_only;
     // The frontend decides whether a question reaches the user or is refused (`withAuthPrompts`).
     let ask = AuthAsk::via_app(
         app.clone(),
@@ -286,8 +531,8 @@ pub async fn db_open(
     );
     let step = |kind, detail: String| emit_step(&app, &session_id, kind, detail);
     // Boxed: Android builds this command's future on the WebView's ~1 MB JavaBridge stack.
-    let (session, tunnel) = attempt
-        .run(Box::pin(connect(
+    let host = attempt
+        .run(Box::pin(open_host(
             options,
             jump_hosts.unwrap_or_default(),
             HopRoute { proxy, knock },
@@ -298,103 +543,111 @@ pub async fn db_open(
             },
         )))
         .await?;
-    let entry = Arc::new(DbEntry {
-        engine: session.engine(),
-        read_only,
-        canceller: session.canceller(),
-        session: Mutex::new(Some(session)),
-        _tunnel: tunnel,
-    });
+    let host = Arc::new(host);
     if let Some(cancelled) = attempt.cancelled() {
-        close_entry(entry).await;
+        host.close().await;
         return Err(cancelled);
     }
-    let replaced = sessions.entries().insert(session_id, entry);
+    let replaced = sessions.entries().insert(session_id, host);
     if let Some(old) = replaced {
-        close_entry(old).await;
+        old.close().await;
     }
     Ok(())
+}
+
+#[tauri::command]
+pub async fn db_databases(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+) -> Result<DbDatabases, AppError> {
+    Ok(sessions.get(&session_id)?.databases().await)
 }
 
 #[tauri::command]
 pub async fn db_execute(
     sessions: State<'_, DbSessions>,
     session_id: String,
+    database: Option<String>,
     sql: String,
     row_limit: usize,
     read_only: Option<bool>,
     on_event: Channel<DbEvent>,
 ) -> Result<(), AppError> {
-    let entry = sessions.get(&session_id)?;
+    let host = sessions.get(&session_id)?;
     let read_only = read_only.unwrap_or(false);
-    refuse_write(entry.read_only || read_only, || {
-        !voltius_db::is_read_only_statement(entry.engine, &sql)
+    refuse_write(host.read_only || read_only, || {
+        !voltius_db::is_read_only_statement(host.engine, &sql)
     })?;
-    let mut slot = entry.session.lock().await;
-    let session = live(&mut slot)?;
     let opts = ExecOptions {
         read_only,
         ..ExecOptions::rows(row_limit, BATCH_ROWS)
     };
-    let mut sink = ChannelSink(on_event.clone());
-    let summary = session.execute(&sql, &opts, &mut sink).await?;
-    let _ = on_event.send(DbEvent::Done { summary });
-    Ok(())
+    host.with_session(database, move |session| {
+        Box::pin(async move {
+            let mut sink = ChannelSink(on_event.clone());
+            let summary = session.execute(&sql, &opts, &mut sink).await?;
+            let _ = on_event.send(DbEvent::Done { summary });
+            Ok(())
+        })
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn db_schema(
     sessions: State<'_, DbSessions>,
     session_id: String,
+    database: Option<String>,
 ) -> Result<SchemaTree, AppError> {
-    let entry = sessions.get(&session_id)?;
-    let mut slot = entry.session.lock().await;
-    let session = live(&mut slot)?;
-    Ok(session.schema().await?)
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, |session| {
+        Box::pin(async move { Ok(session.schema().await?) })
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn db_export_table(
     sessions: State<'_, DbSessions>,
     session_id: String,
+    database: Option<String>,
     table: TableRef,
     format: ExportFormat,
     path: String,
     on_progress: Channel<u64>,
 ) -> Result<u64, AppError> {
-    let entry = sessions.get(&session_id)?;
-    let mut slot = entry.session.lock().await;
-    let session = live(&mut slot)?;
-    let out = BufWriter::new(File::create(&path)?);
-    let progress = move |rows| {
-        let _ = on_progress.send(rows);
-    };
-    let exported = Box::pin(voltius_db::export_table(
-        &mut **session,
-        &table,
-        format,
-        out,
-        progress,
-    ))
-    .await;
-    if exported.is_err() {
-        let _ = std::fs::remove_file(&path);
-    }
-    Ok(exported?)
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move {
+            let out = BufWriter::new(File::create(&path)?);
+            let progress = move |rows| {
+                let _ = on_progress.send(rows);
+            };
+            let exported =
+                voltius_db::export_table(&mut **session, &table, format, out, progress).await;
+            if exported.is_err() {
+                let _ = std::fs::remove_file(&path);
+            }
+            Ok(exported?)
+        })
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn db_apply_changes(
     sessions: State<'_, DbSessions>,
     session_id: String,
+    database: Option<String>,
     target: EditTarget,
     changes: Vec<RowChange>,
 ) -> Result<usize, AppError> {
-    let entry = sessions.get(&session_id)?;
-    refuse_write(entry.read_only, || true)?;
-    let mut slot = entry.session.lock().await;
-    let session = live(&mut slot)?;
-    Ok(session.apply_changes(&target, &changes).await?)
+    let host = sessions.get(&session_id)?;
+    refuse_write(host.read_only, || true)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.apply_changes(&target, &changes).await?) })
+    })
+    .await
 }
 
 /// The statements `db_apply_changes` would run, values shown as literals.
@@ -402,46 +655,53 @@ pub async fn db_apply_changes(
 pub async fn db_preview_changes(
     sessions: State<'_, DbSessions>,
     session_id: String,
+    database: Option<String>,
     target: EditTarget,
     changes: Vec<RowChange>,
 ) -> Result<Vec<String>, AppError> {
-    let entry = sessions.get(&session_id)?;
-    let mut slot = entry.session.lock().await;
-    let session = live(&mut slot)?;
-    Ok(session.preview_changes(&target, &changes).await?)
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.preview_changes(&target, &changes).await?) })
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn db_edit_source(
     sessions: State<'_, DbSessions>,
     session_id: String,
+    database: Option<String>,
     sql: String,
 ) -> Result<Option<EditSource>, AppError> {
-    let entry = sessions.get(&session_id)?;
-    let mut slot = entry.session.lock().await;
-    let session = live(&mut slot)?;
-    Ok(session.edit_source(&sql).await?)
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.edit_source(&sql).await?) })
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn db_describe_table(
     sessions: State<'_, DbSessions>,
     session_id: String,
+    database: Option<String>,
     table: TableRef,
 ) -> Result<TableDetails, AppError> {
-    let entry = sessions.get(&session_id)?;
-    let mut slot = entry.session.lock().await;
-    let session = live(&mut slot)?;
-    Ok(session.describe_table(&table).await?)
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.describe_table(&table).await?) })
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn db_cancel(
     sessions: State<'_, DbSessions>,
     session_id: String,
+    database: Option<String>,
 ) -> Result<(), AppError> {
-    sessions.get(&session_id)?.canceller.cancel().await;
-    Ok(())
+    let host = sessions.get(&session_id)?;
+    host.cancel(database.as_deref()).await
 }
 
 #[tauri::command]
@@ -452,8 +712,8 @@ pub async fn db_close(
 ) -> Result<(), AppError> {
     cancels.cancel(&session_id);
     let removed = sessions.entries().remove(&session_id);
-    if let Some(entry) = removed {
-        close_entry(entry).await;
+    if let Some(host) = removed {
+        host.close().await;
     }
     Ok(())
 }
@@ -477,41 +737,102 @@ pub async fn db_split(engine: Engine, sql: String) -> Vec<[usize; 2]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::ErrorCode;
     use crate::port_forward::test_ssh::{serve_code_gate, served_key, CODE};
-    use crate::ssh::auth_prompt::answering;
+    use crate::ssh::auth_prompt::{answering, AuthPromptEvent};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    type Opened = Arc<std::sync::Mutex<Vec<Option<String>>>>;
 
     async fn echo_server() -> u16 {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         tokio::spawn(async move {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            let (mut read, mut write) = socket.split();
-            let _ = tokio::io::copy(&mut read, &mut write).await;
+            while let Ok((mut socket, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let (mut read, mut write) = socket.split();
+                    let _ = tokio::io::copy(&mut read, &mut write).await;
+                });
+            }
         });
         port
     }
 
-    #[tokio::test]
-    async fn a_jump_host_code_is_asked_and_its_hops_reported() {
-        let db_port = echo_server().await;
-        let jump_port = serve_code_gate().await;
-        let jump = JumpHostConnect {
+    async fn assert_echoes(transport: Transport) {
+        let Transport::Stream(mut stream) = transport else {
+            panic!("a jump host must tunnel the database socket");
+        };
+        stream.write_all(b"ping").await.unwrap();
+        let mut echoed = [0; 4];
+        stream.read_exact(&mut echoed).await.unwrap();
+        assert_eq!(&echoed, b"ping");
+    }
+
+    fn postgres_options(port: u16) -> DbOpenOptions {
+        serde_json::from_value(serde_json::json!({
+            "engine": "postgres",
+            "host": "127.0.0.1",
+            "port": port,
+            "database": "shop",
+            "username": "app",
+        }))
+        .unwrap()
+    }
+
+    fn jump_to(port: u16) -> JumpHostConnect {
+        JumpHostConnect {
             host: "127.0.0.1".into(),
-            port: jump_port,
+            port,
             username: "u".into(),
             password: Some("p".into()),
             private_key: None,
             passphrase: None,
-        };
-        let options: DbOpenOptions = serde_json::from_value(serde_json::json!({
-            "engine": "postgres",
-            "host": "127.0.0.1",
-            "port": db_port,
-            "username": "app",
-        }))
+        }
+    }
+
+    fn recording_opener() -> (Opener, Opened) {
+        let opened = Opened::default();
+        let record = Arc::clone(&opened);
+        let open: Opener = Arc::new(move |options: ConnectOptions, transport: Transport| {
+            record.lock().unwrap().push(options.database.clone());
+            Box::pin(async move {
+                if matches!(transport, Transport::Stream(_)) {
+                    assert_echoes(transport).await;
+                }
+                let options = ConnectOptions {
+                    engine: Engine::Sqlite,
+                    sqlite_path: Some(":memory:".into()),
+                    ..options
+                };
+                voltius_db::connect(options, Transport::Tcp).await
+            })
+        });
+        (open, opened)
+    }
+
+    async fn direct_host() -> (DbHost, Opened) {
+        let (open, opened) = recording_opener();
+        let host = DbHost::start(
+            postgres_options(0),
+            Transport::Tcp,
+            Redial::Direct,
+            Vec::new(),
+            open,
+        )
+        .await
         .unwrap();
+        (host, opened)
+    }
+
+    struct Dialed {
+        transport: Transport,
+        redial: Redial,
+        tunnel: Tunnel,
+        asked: Vec<AuthPromptEvent>,
+        steps: Vec<String>,
+    }
+
+    async fn dial_through_code_gate(db_port: u16) -> Dialed {
+        let jump_port = serve_code_gate().await;
         let known_hosts = Arc::new(KnownHostsStore::pinned(&[(
             "127.0.0.1",
             jump_port,
@@ -526,35 +847,137 @@ mod tests {
             ask: Some(&ask),
             step: &step,
         };
-
-        let (transport, tunnel) = dial(
-            &options,
-            &[jump],
+        let (transport, redial, tunnel) = dial(
+            &postgres_options(db_port),
+            &[jump_to(jump_port)],
             HopRoute::default(),
             &known_hosts,
             &progress,
         )
         .await
         .unwrap();
-        let Transport::Stream(mut stream) = transport else {
-            panic!("a jump host must tunnel the database socket");
-        };
-        stream.write_all(b"ping").await.unwrap();
-        let mut echoed = [0; 4];
-        stream.read_exact(&mut echoed).await.unwrap();
+        let asked = std::mem::take(&mut *asked.lock().unwrap());
+        Dialed {
+            transport,
+            redial,
+            tunnel,
+            asked,
+            steps: steps.into_inner().unwrap(),
+        }
+    }
 
-        assert_eq!(&echoed, b"ping");
-        assert_eq!(tunnel.len(), 1);
-        let asked = asked.lock().unwrap();
+    #[tokio::test]
+    async fn a_jump_host_code_is_asked_and_its_hops_reported() {
+        let db_port = echo_server().await;
+        let dialed = dial_through_code_gate(db_port).await;
+        assert_echoes(dialed.transport).await;
+
+        assert_eq!(dialed.tunnel.len(), 1);
+        let asked = &dialed.asked;
         assert_eq!(asked.len(), 1);
-        assert_eq!(asked[0].hop.port, jump_port);
         assert_eq!(asked[0].hop.jump_index, Some(0));
+        let jump_port = asked[0].hop.port;
         assert_eq!(
-            steps.into_inner().unwrap(),
+            dialed.steps,
             [
                 format!("TcpConnected 127.0.0.1:{jump_port} (jump 1)"),
                 format!("TcpConnected 127.0.0.1:{db_port}"),
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_second_database_reuses_the_jump_hosts() {
+        let db_port = echo_server().await;
+        let Dialed {
+            transport,
+            redial,
+            tunnel,
+            asked,
+            ..
+        } = dial_through_code_gate(db_port).await;
+        let (open, opened) = recording_opener();
+        let host = DbHost::start(postgres_options(db_port), transport, redial, tunnel, open)
+            .await
+            .unwrap();
+
+        let first = host.conn(Some("other")).await.unwrap();
+        let again = host.conn(Some("other")).await.unwrap();
+
+        assert!(Arc::ptr_eq(&first, &again));
+        assert_eq!(asked.len(), 1);
+        assert_eq!(
+            *opened.lock().unwrap(),
+            [Some("shop".to_owned()), Some("other".to_owned())]
+        );
+    }
+
+    #[tokio::test]
+    async fn two_first_uses_of_a_database_share_one_connection() {
+        let (host, opened) = direct_host().await;
+
+        let (a, b) = tokio::join!(host.conn(Some("x")), host.conn(Some("x")));
+
+        assert!(Arc::ptr_eq(&a.unwrap(), &b.unwrap()));
+        assert_eq!(
+            *opened.lock().unwrap(),
+            [Some("shop".to_owned()), Some("x".to_owned())]
+        );
+    }
+
+    #[tokio::test]
+    async fn closing_the_host_closes_every_database_connection() {
+        let (host, opened) = direct_host().await;
+        let own = host.conn(None).await.unwrap();
+        let other = host.conn(Some("billing")).await.unwrap();
+
+        host.close().await;
+
+        assert!(own.session.lock().await.is_none());
+        assert!(other.session.lock().await.is_none());
+        assert!(host.conn(Some("hr")).await.is_err());
+        assert_eq!(opened.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn the_host_database_by_name_is_its_own_connection() {
+        assert_eq!(
+            resolve_database(Some("shop"), None, Some("shop")).unwrap(),
+            None
+        );
+        assert_eq!(resolve_database(Some("shop"), None, None).unwrap(), None);
+    }
+
+    #[test]
+    fn a_database_outside_the_shown_list_is_refused() {
+        let allowed = ["billing".to_owned()];
+        let resolve = |name| resolve_database(Some("shop"), Some(&allowed[..]), Some(name));
+        assert!(resolve("hr").is_err());
+        assert_eq!(resolve("billing").unwrap().as_deref(), Some("billing"));
+        assert_eq!(resolve("shop").unwrap(), None);
+    }
+
+    #[test]
+    fn names_are_kept_exactly() {
+        assert_eq!(
+            resolve_database(None, None, Some("Mixed Case"))
+                .unwrap()
+                .as_deref(),
+            Some("Mixed Case")
+        );
+    }
+
+    #[test]
+    fn the_list_keeps_the_default_and_honours_the_allow_list() {
+        let listed = ["a", "shop", "b"].map(String::from).to_vec();
+        let allowed = ["b".to_owned()];
+        assert_eq!(
+            visible_databases(listed.clone(), Some("shop"), Some(&allowed[..])),
+            ["b", "shop"]
+        );
+        assert_eq!(
+            visible_databases(listed, Some("zz"), None),
+            ["a", "b", "shop", "zz"]
         );
     }
 
