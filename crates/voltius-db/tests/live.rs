@@ -1,9 +1,9 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    connect, export_table, ChangeKind, Collected, ConnectOptions, ConstraintKind, DbErrorKind,
-    EditTarget, Engine, ExecOptions, ExportFormat, RowChange, RowValues, Session, TableKind,
-    TableRef, TlsMode, TlsOptions, Transport, Value, ValueKind,
+    connect, export_table, quote_ident, ChangeKind, Collected, ConnectOptions, ConstraintKind,
+    DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, RowChange, RowValues, Session,
+    TableKind, TableRef, TlsMode, TlsOptions, Transport, Value, ValueKind,
 };
 
 struct Case {
@@ -180,6 +180,7 @@ const SQLITE: Case = Case {
 };
 
 const EXEC: ExecOptions = ExecOptions::rows(1000, 100);
+const LIMITED_PASSWORD: &str = "Voltius-limited-1";
 
 fn base_options(engine: Engine) -> ConnectOptions {
     ConnectOptions {
@@ -268,6 +269,112 @@ async fn check_schema(case: &Case, session: &mut dyn Session) {
     assert!(column("id").primary_key && !column("id").generated);
     assert!(column("twice").generated, "{table:?}");
     assert!(column("id").comparable && !column("score").comparable);
+    if matches!(case.engine, Engine::Mysql | Engine::Mariadb) {
+        check_schema_stays_in_database(session).await;
+    }
+}
+
+async fn check_schema_stays_in_database(session: &mut dyn Session) {
+    let other = "voltius_live_other";
+    collect(
+        session,
+        &format!("CREATE DATABASE IF NOT EXISTS {other}"),
+        EXEC,
+    )
+    .await;
+    let table = format!("CREATE TABLE IF NOT EXISTS {other}.elsewhere (id INT)");
+    collect(session, &table, EXEC).await;
+    let tree = session.schema().await.unwrap();
+    assert!(tree.schemas.iter().all(|s| s.name != other));
+}
+
+async fn attempt(session: &mut dyn Session, sql: &str) {
+    let mut sink = Collected::default();
+    let _ = session.execute(sql, &EXEC, &mut sink).await;
+}
+
+fn case_options(case: &Case) -> ConnectOptions {
+    from_url(case.engine, &std::env::var(case.env).unwrap())
+}
+
+async fn open_with(case: &Case, user: Option<&str>, database: Option<&str>) -> Box<dyn Session> {
+    let mut opts = case_options(case);
+    if let Some(user) = user {
+        opts.username = user.to_owned();
+        opts.password = Some(LIMITED_PASSWORD.to_owned());
+    }
+    if let Some(database) = database {
+        opts.database = Some(database.to_owned());
+    }
+    open(&opts, false).await
+}
+
+async fn check_databases(case: &Case, session: &mut dyn Session) {
+    let engine = case.engine;
+    let other = "voltius live other";
+    let quoted = quote_ident(engine, other);
+    let hidden = quote_ident(engine, "voltius_hidden");
+    let limited = quote_ident(engine, "voltius_limited");
+    attempt(session, &format!("CREATE DATABASE {quoted}")).await;
+    let sealed = engine != Engine::Mssql;
+    if sealed {
+        attempt(session, &format!("CREATE DATABASE {hidden}")).await;
+    }
+    match engine {
+        Engine::Postgres => {
+            let role = format!("CREATE ROLE {limited} LOGIN PASSWORD '{LIMITED_PASSWORD}'");
+            attempt(session, &role).await;
+            let revoke = format!("REVOKE CONNECT ON DATABASE {hidden} FROM PUBLIC");
+            attempt(session, &revoke).await;
+        }
+        Engine::Mysql | Engine::Mariadb => {
+            let user = "'voltius_limited'@'%'";
+            let create =
+                format!("CREATE USER IF NOT EXISTS {user} IDENTIFIED BY '{LIMITED_PASSWORD}'");
+            collect(session, &create, EXEC).await;
+            collect(session, &format!("GRANT ALL ON voltius.* TO {user}"), EXEC).await;
+        }
+        _ => {}
+    }
+
+    let list = session.databases().await.unwrap();
+    let current = if engine == Engine::Mssql {
+        "master"
+    } else {
+        "voltius"
+    };
+    assert_eq!(list.current.as_deref(), Some(current));
+    assert!(list.names.contains(&other.to_owned()), "{list:?}");
+    let system = [
+        "information_schema",
+        "mysql",
+        "performance_schema",
+        "sys",
+        "template0",
+        "template1",
+        "tempdb",
+        "model",
+        "msdb",
+    ];
+    assert!(
+        !list.names.iter().any(|n| system.contains(&n.as_str())),
+        "{list:?}"
+    );
+    assert!(!sealed || list.names.contains(&"voltius_hidden".to_owned()));
+
+    if sealed {
+        let mut limited = open_with(case, Some("voltius_limited"), None).await;
+        let seen = limited.databases().await.unwrap();
+        assert!(
+            !seen.names.contains(&"voltius_hidden".to_owned()),
+            "{seen:?}"
+        );
+        limited.close().await;
+    }
+    let mut elsewhere = open_with(case, None, Some(other)).await;
+    let list = elsewhere.databases().await.unwrap();
+    assert_eq!(list.current.as_deref(), Some(other));
+    elsewhere.close().await;
 }
 
 async fn check_cancel(case: &Case, session: &mut dyn Session, stream: bool) {
@@ -782,6 +889,9 @@ async fn suite(case: &Case) {
     let mut session = open(&opts, false).await;
     check_schema(case, session.as_mut()).await;
     check_describe(session.as_mut()).await;
+    if network {
+        check_databases(case, session.as_mut()).await;
+    }
     let mut read_only = opts.clone();
     read_only.read_only = true;
     let mut guarded = open(&read_only, false).await;

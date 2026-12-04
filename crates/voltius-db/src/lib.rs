@@ -134,6 +134,12 @@ pub struct SchemaTree {
     pub schemas: Vec<SchemaNode>,
 }
 
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DatabaseList {
+    pub current: Option<String>,
+    pub names: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct SchemaNode {
     pub name: String,
