@@ -207,7 +207,8 @@ use echo_windows::EchoOff;
 mod echo_windows {
     use std::io;
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
-    use windows_sys::Win32::Foundation::{BOOL, HANDLE};
+    use windows_sys::core::BOOL;
+    use windows_sys::Win32::Foundation::HANDLE;
     use windows_sys::Win32::System::Console::{
         GetConsoleMode, GetStdHandle, SetConsoleCtrlHandler, SetConsoleMode, ENABLE_ECHO_INPUT,
         STD_INPUT_HANDLE,
