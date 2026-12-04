@@ -60,7 +60,9 @@
         "tables": "Tabelas",
         "views": "Views",
         "nullable": "nulo",
-        "refresh": "Atualizar esquema"
+        "refresh": "Atualizar esquema",
+        "default": "padrão",
+        "newQuery": "Nova consulta"
       },
       "toolbar": {
         "run": "Executar",
@@ -68,7 +70,14 @@
         "runAll": "Executar tudo",
         "runAllTip": "Executar todas as instruções ({{keys}})",
         "rowLimit": "Limite de linhas",
-        "limit": "Limite {{n}}"
+        "limit": "Limite {{n}}",
+        "database": "Banco de dados",
+        "serverDefault": "Padrão do servidor",
+        "databaseUnavailable": "{{name}} (indisponível)",
+        "databaseLocked": {
+          "running": "Aguarde a consulta terminar antes de trocar de banco de dados.",
+          "staged": "Aplique ou descarte as alterações pendentes antes de trocar de banco de dados."
+        }
       },
       "hint": {
         "run": "executar",
@@ -205,7 +214,8 @@
         "stagedTitle": "Descartar as alterações pendentes?",
         "stagedMessage": "\"{{name}}\" tem alterações que nunca foram aplicadas. Fechar a aba as descarta.",
         "confirm": "Fechar aba"
-      }
+      },
+      "onDatabase": "{{name}} em {{database}}"
     },
     "history": {
       "title": "Histórico",

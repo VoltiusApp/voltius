@@ -97,6 +97,8 @@ interface DatabaseStore {
   loadSchema: (sessionId: string, database: string | null, force?: boolean) => Promise<void>;
   /** The database list, then the host's own schema and the active tab's. */
   loadWorkspace: (sessionId: string) => Promise<void>;
+  /** The database list, then every schema loaded so far, the host's own when none is. */
+  reloadSchemas: (sessionId: string) => Promise<void>;
   /** False, and nothing changes, on a table's tab or while the tab runs or holds staged edits. */
   setTabDatabase: (sessionId: string, tabId: string, database: string | null) => boolean;
   run: (sessionId: string, statementSql: string) => Promise<void>;
@@ -574,6 +576,14 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (!s) return;
       const wanted = new Set([null, activeDatabase(s)]);
       await Promise.all([...wanted].map((database) => get().loadSchema(sessionId, database)));
+    },
+
+    reloadSchemas: async (sessionId) => {
+      await get().loadDatabases(sessionId, true);
+      const s = session(sessionId);
+      if (!s) return;
+      const loaded = Object.keys(s.schemas).map((key) => key || null);
+      await Promise.all((loaded.length ? loaded : [null]).map((database) => get().loadSchema(sessionId, database, true)));
     },
 
     setTabDatabase: (sessionId, tabId, name) => {

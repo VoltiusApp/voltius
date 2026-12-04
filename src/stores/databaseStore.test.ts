@@ -919,6 +919,19 @@ describe("databaseStore", () => {
       expect(db.dbSchema).not.toHaveBeenCalled();
     });
 
+    it("a refresh reloads the list and every schema loaded so far", async () => {
+      db.dbDatabases.mockResolvedValue({ default: "app", names: ["app", "billing", "crm"], complete: true });
+      db.dbSchema.mockResolvedValue({ schemas: [] });
+      await store().loadWorkspace(ID);
+      await store().loadSchema(ID, "billing");
+      vi.clearAllMocks();
+      await store().reloadSchemas(ID);
+      expect(db.dbDatabases).toHaveBeenCalledTimes(1);
+      expect(db.dbSchema).toHaveBeenCalledTimes(2);
+      expect(db.dbSchema).toHaveBeenCalledWith(ID, null);
+      expect(db.dbSchema).toHaveBeenCalledWith(ID, "billing");
+    });
+
     it("stored drafts without database read as the host's own", () => {
       const { database: _, ...legacy } = draft("old", "x");
       reopen("postgres", [legacy as DbTabDraft]);

@@ -60,7 +60,9 @@
         "tables": "Tabellen",
         "views": "Ansichten",
         "nullable": "null",
-        "refresh": "Schema aktualisieren"
+        "refresh": "Schema aktualisieren",
+        "default": "Standard",
+        "newQuery": "Neue Abfrage"
       },
       "toolbar": {
         "run": "Ausführen",
@@ -68,7 +70,14 @@
         "runAll": "Alle ausführen",
         "runAllTip": "Alle Anweisungen ausführen ({{keys}})",
         "rowLimit": "Zeilenlimit",
-        "limit": "Limit {{n}}"
+        "limit": "Limit {{n}}",
+        "database": "Datenbank",
+        "serverDefault": "Server-Standard",
+        "databaseUnavailable": "{{name}} (nicht verfügbar)",
+        "databaseLocked": {
+          "running": "Warte, bis die Abfrage beendet ist, bevor du die Datenbank wechselst.",
+          "staged": "Übernimm oder verwirf die vorgemerkten Änderungen, bevor du die Datenbank wechselst."
+        }
       },
       "hint": {
         "run": "ausführen",
@@ -192,7 +201,8 @@
         "stagedTitle": "Vorgemerkte Änderungen verwerfen?",
         "stagedMessage": "„{{name}}“ enthält nie angewendete Änderungen. Beim Schließen des Tabs gehen sie verloren.",
         "confirm": "Tab schließen"
-      }
+      },
+      "onDatabase": "{{name}} in {{database}}"
     },
     "history": {
       "title": "Verlauf",

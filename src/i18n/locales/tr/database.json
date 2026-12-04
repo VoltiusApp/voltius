@@ -60,7 +60,9 @@
         "tables": "Tablolar",
         "views": "Görünümler",
         "nullable": "null",
-        "refresh": "Şemayı yenile"
+        "refresh": "Şemayı yenile",
+        "default": "varsayılan",
+        "newQuery": "Yeni sorgu"
       },
       "toolbar": {
         "run": "Çalıştır",
@@ -68,7 +70,14 @@
         "runAll": "Tümünü çalıştır",
         "runAllTip": "Tüm ifadeleri çalıştır ({{keys}})",
         "rowLimit": "Satır sınırı",
-        "limit": "Sınır {{n}}"
+        "limit": "Sınır {{n}}",
+        "database": "Veritabanı",
+        "serverDefault": "Sunucu varsayılanı",
+        "databaseUnavailable": "{{name}} (kullanılamıyor)",
+        "databaseLocked": {
+          "running": "Veritabanını değiştirmeden önce sorgunun bitmesini bekleyin.",
+          "staged": "Veritabanını değiştirmeden önce bekleyen değişiklikleri uygulayın veya atın."
+        }
       },
       "hint": {
         "run": "çalıştır",
@@ -192,7 +201,8 @@
         "stagedTitle": "Bekleyen değişiklikler atılsın mı?",
         "stagedMessage": "\"{{name}}\" hiç uygulanmamış değişiklikler içeriyor. Sekmeyi kapatmak bunları atar.",
         "confirm": "Sekmeyi kapat"
-      }
+      },
+      "onDatabase": "{{name}}, {{database}} içinde"
     },
     "history": {
       "title": "Geçmiş",

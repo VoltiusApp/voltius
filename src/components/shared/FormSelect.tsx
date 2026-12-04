@@ -25,9 +25,11 @@ interface Props {
   disabled?: boolean;
   /** Title of the Android bottom sheet the options open in (the field's label). */
   title?: string;
+  /** The trigger's tooltip, e.g. why it is disabled. */
+  tooltip?: string;
 }
 
-export function FormSelect({ value, options, onChange, className = "", ariaLabel, disabled, title }: Props) {
+export function FormSelect({ value, options, onChange, className = "", ariaLabel, disabled, title, tooltip }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState<{ minWidth: number; align: "left" | "right" }>({ minWidth: 0, align: "left" });
@@ -54,6 +56,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
           aria-haspopup="listbox"
           aria-expanded={open}
           disabled={disabled}
+          title={tooltip}
           data-row-control
           onClick={toggle}
           className="flex items-center gap-1 min-h-10 pl-3 pr-2 -mr-2 rounded-full text-sm text-right text-(--t-accent) disabled:opacity-50"
@@ -69,6 +72,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
         aria-haspopup="listbox"
         aria-expanded={open}
         disabled={disabled}
+        title={tooltip}
         onClick={toggle}
         data-form-select
         className="form-input w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm disabled:opacity-50"

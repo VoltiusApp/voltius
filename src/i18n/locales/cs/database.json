@@ -60,7 +60,9 @@
         "tables": "Tabulky",
         "views": "Pohledy",
         "nullable": "null",
-        "refresh": "Obnovit schéma"
+        "refresh": "Obnovit schéma",
+        "default": "výchozí",
+        "newQuery": "Nový dotaz"
       },
       "toolbar": {
         "run": "Spustit",
@@ -68,7 +70,14 @@
         "runAll": "Spustit vše",
         "runAllTip": "Spustit všechny příkazy ({{keys}})",
         "rowLimit": "Limit řádků",
-        "limit": "Limit {{n}}"
+        "limit": "Limit {{n}}",
+        "database": "Databáze",
+        "serverDefault": "Výchozí na serveru",
+        "databaseUnavailable": "{{name}} (nedostupná)",
+        "databaseLocked": {
+          "running": "Před změnou databáze počkejte, až dotaz doběhne.",
+          "staged": "Před změnou databáze připravené změny použijte, nebo je zahoďte."
+        }
       },
       "hint": {
         "run": "spustit",
@@ -218,7 +227,8 @@
         "stagedTitle": "Zahodit připravené změny?",
         "stagedMessage": "„{{name}}“ obsahuje změny, které nebyly nikdy použity. Zavřením karty se zahodí.",
         "confirm": "Zavřít kartu"
-      }
+      },
+      "onDatabase": "{{name}} v databázi {{database}}"
     },
     "history": {
       "title": "Historie",

@@ -60,7 +60,9 @@
         "tables": "Tables",
         "views": "Vues",
         "nullable": "null",
-        "refresh": "Actualiser le schéma"
+        "refresh": "Actualiser le schéma",
+        "default": "par défaut",
+        "newQuery": "Nouvelle requête"
       },
       "toolbar": {
         "run": "Exécuter",
@@ -68,7 +70,14 @@
         "runAll": "Tout exécuter",
         "runAllTip": "Exécuter toutes les instructions ({{keys}})",
         "rowLimit": "Limite de lignes",
-        "limit": "Limite {{n}}"
+        "limit": "Limite {{n}}",
+        "database": "Base de données",
+        "serverDefault": "Par défaut du serveur",
+        "databaseUnavailable": "{{name}} (indisponible)",
+        "databaseLocked": {
+          "running": "Attendez la fin de la requête avant de changer de base de données.",
+          "staged": "Appliquez ou abandonnez les modifications en attente avant de changer de base de données."
+        }
       },
       "hint": {
         "run": "exécuter",
@@ -205,7 +214,8 @@
         "stagedTitle": "Abandonner les modifications en attente ?",
         "stagedMessage": "« {{name}} » contient des modifications jamais appliquées. Fermer l'onglet les abandonne.",
         "confirm": "Fermer l'onglet"
-      }
+      },
+      "onDatabase": "{{name}} dans {{database}}"
     },
     "history": {
       "title": "Historique",

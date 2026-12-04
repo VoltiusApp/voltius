@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent, t
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
-import { ROW_LIMITS, activeTab, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState } from "@/stores/databaseStore";
+import {
+  ROW_LIMITS, activeDatabase, activeSchema, activeTab, closeGuard, dbKey, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState,
+} from "@/stores/databaseStore";
 import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
@@ -20,6 +22,7 @@ import { toTsv } from "@/lib/database/results";
 import type { RowKey } from "@/lib/database/editing";
 import { writeClipboard } from "@/utils/clipboard";
 import { primaryModifierLabel } from "@/utils/primaryModifier";
+import { describeError } from "@/services/backendErrors";
 import { SchemaExplorer } from "./SchemaExplorer";
 import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
@@ -35,6 +38,7 @@ import { QueryTabStrip } from "./QueryTabStrip";
 import { TableDetailsView } from "./shared/TableDetailsView";
 import { CopyButton } from "./shared/CopyButton";
 import { useTableViewOptions } from "./shared/tableViews";
+import { databaseChoices, type DbChoice } from "./shared/databaseEntries";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
 const LIBRARY_WIDTH = 320;
@@ -276,8 +280,36 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, libr
         <ToolbarButton compact pressed={library === "history"} icon="lucide:history" iconSize={18} label={t("database.history.toggle")} onClick={() => toggle("history")} />
         <ToolbarButton compact pressed={library === "saved"} icon="lucide:bookmark" iconSize={18} label={t("database.saved.toggle")} onClick={() => toggle("saved")} />
       </div>
+      <DatabaseSelect sessionId={sessionId} session={session} />
       <RowLimitSelect sessionId={sessionId} rowLimit={tab.rowLimit} />
     </div>
+  );
+}
+
+function DatabaseSelect({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
+  const { t } = useTranslation();
+  const setTabDatabase = useDatabaseStore((s) => s.setTabDatabase);
+  const tab = activeTab(session);
+  const current = activeDatabase(session);
+  const choices = databaseChoices(session.engine, session.databases, current);
+  if (!choices) return null;
+  const guard = closeGuard(tab);
+  const failed = activeSchema(session).error;
+  const label = ({ name, available }: DbChoice) => {
+    const shown = name ?? t("database.workspace.toolbar.serverDefault");
+    return available ? shown : t("database.workspace.toolbar.databaseUnavailable", { name: shown });
+  };
+  return (
+    <FormSelect
+      className="shrink-0 w-44"
+      ariaLabel={t("database.workspace.toolbar.database")}
+      title={t("database.workspace.toolbar.database")}
+      tooltip={guard ? t(`database.workspace.toolbar.databaseLocked.${guard}`) : failed ? describeError(failed, t) : undefined}
+      disabled={!!guard}
+      value={dbKey(current)}
+      options={choices.map((c) => ({ value: dbKey(c.database), label: label(c), disabled: !c.available }))}
+      onChange={(v) => setTabDatabase(sessionId, tab.id, choices.find((c) => dbKey(c.database) === v)?.database ?? null)}
+    />
   );
 }
 

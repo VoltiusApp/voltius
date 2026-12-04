@@ -1,8 +1,8 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type ComponentProps, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
-import type { DbSchemaNode, DbTableNode } from "@/services/database";
-import { schemaOf, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
+import type { DbSchemaNode, DbSchemaTree, DbTableNode } from "@/services/database";
+import { dbKey, schemaOf, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
@@ -13,11 +13,15 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { databaseSubtitle } from "@/utils/connectionType";
 import { toggled } from "@/utils/toggled";
 import { EnvironmentPill } from "@/components/shared/HostPill";
-import { ColumnTypeTag, CountTag, SchemaTreeRow, columnIcon, tableGroups, tableIcon } from "./shared/SchemaTreeRow";
+import { ColumnTypeTag, CountTag, DATABASE_ICON, DefaultTag, SchemaTreeRow, columnIcon, tableGroups, tableIcon } from "./shared/SchemaTreeRow";
 import { SchemaLoadState } from "./shared/SchemaLoadState";
 import { TableExportStrip, menuItems, useTableExportChoices } from "./shared/ExportControls";
 import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import type { TableRef } from "@/lib/database/sql";
+import { databaseEntries, type DbEntry } from "./shared/databaseEntries";
+
+type TableTarget = { table: TableRef; database: string | null };
+type MenuContent = Pick<ComponentProps<typeof ContextMenu>, "header" | "items">;
 
 export function SchemaExplorer({ sessionId, connection, connected, style }: {
   sessionId: string; connection: Connection; connected: boolean; style?: CSSProperties;
@@ -26,38 +30,43 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
   const session = useDbSession(sessionId);
   const openTable = useDatabaseStore((s) => s.openTable);
   const loadSchema = useDatabaseStore((s) => s.loadSchema);
+  const reloadSchemas = useDatabaseStore((s) => s.reloadSchemas);
+  const addTab = useDatabaseStore((s) => s.addTab);
   const [filter, setFilter] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [flippedDatabases, setFlippedDatabases] = useState<ReadonlySet<string>>(new Set());
   const [openTables, setOpenTables] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
   const menu = useContextMenu();
-  const [menuTable, setMenuTable] = useState<TableRef | null>(null);
+  const [menuTarget, setMenuTarget] = useState<TableTarget | { entry: DbEntry } | null>(null);
   const exportChoices = useTableExportChoices(sessionId, session, connected);
-  const ownSchema = session && schemaOf(session, null);
+  const entries = session ? databaseEntries(session.engine, session.databases) : null;
+  const treeOf = (database: string | null) => (session ? schemaOf(session, database).tree : null);
+  const loading = !!session && Object.values(session.schemas).some((schema) => schema.loading);
   const settings = connection.database;
   const needle = filter.trim().toLowerCase();
 
-  const tableRows = (schema: DbSchemaNode, table: DbTableNode) => {
-    const key = `t:${schema.name}.${table.name}`;
+  const tableRows = (database: string | null, schema: DbSchemaNode, table: DbTableNode, depth: number) => {
+    const key = `t:${dbKey(database)}/${schema.name}.${table.name}`;
     const open = openTables.has(key);
     const ref = { schema: schema.name, table: table.name };
     return [
       <SchemaTreeRow
         key={key}
-        depth={2}
+        depth={depth}
         expanded={table.columns.length ? open : undefined}
         icon={tableIcon(table)}
         iconColor={selected === key ? "var(--t-accent)" : undefined}
         label={table.name}
         selected={selected === key}
         onClick={() => { setSelected(key); setOpenTables((s) => toggled(s, key)); }}
-        onDoubleClick={() => void openTable(sessionId, ref)}
-        onContextMenu={(e) => { setSelected(key); setMenuTable(ref); menu.open(e); }}
+        onDoubleClick={() => void openTable(sessionId, ref, "data", database)}
+        onContextMenu={(e) => { setSelected(key); setMenuTarget({ table: ref, database }); menu.open(e); }}
       />,
       ...(open ? table.columns.map((c) => (
         <SchemaTreeRow
           key={`${key}.${c.name}`}
-          depth={3}
+          depth={depth + 1}
           leaf
           icon={columnIcon(c)}
           iconColor={c.primary_key ? FOLDER_ICON_COLOR : undefined}
@@ -68,32 +77,91 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
     ];
   };
 
-  const schemaRows = (schema: DbSchemaNode) => {
-    const key = `s:${schema.name}`;
-    const folders = tableGroups(schema, needle).map((f) => ({ ...f, key: `f:${schema.name}:${f.kind}` }))
-      .filter((f) => f.tables.length > 0 || (!needle && f.kind === "table"));
+  const folderRows = (database: string | null, schema: DbSchemaNode, depth: number) => tableGroups(schema, needle)
+    .map((f) => ({ ...f, key: `f:${dbKey(database)}/${schema.name}:${f.kind}` }))
+    .filter((f) => f.tables.length > 0 || (!needle && f.kind === "table"))
+    .flatMap((f) => {
+      const open = !!needle || !collapsed.has(f.key);
+      return [
+        <SchemaTreeRow
+          key={f.key}
+          depth={depth}
+          expanded={open}
+          icon="lucide:folder"
+          iconColor={FOLDER_ICON_COLOR}
+          label={t(f.labelKey)}
+          trailing={<CountTag count={f.tables.length} />}
+          onClick={() => setCollapsed((s) => toggled(s, f.key))}
+        />,
+        ...(open ? f.tables.flatMap((tb) => tableRows(database, schema, tb, depth + 1)) : []),
+      ];
+    });
+
+  const schemaRows = (database: string | null, schema: DbSchemaNode, depth: number) => {
+    const folders = folderRows(database, schema, depth + 1);
     if (needle && folders.length === 0) return [];
+    const key = `s:${dbKey(database)}/${schema.name}`;
     const open = !collapsed.has(key);
     return [
-      <SchemaTreeRow key={key} depth={0} expanded={open} icon="lucide:layers" label={schema.name} onClick={() => setCollapsed((s) => toggled(s, key))} />,
-      ...(open ? folders.flatMap((f) => {
-        const folderOpen = !!needle || !collapsed.has(f.key);
-        return [
-          <SchemaTreeRow
-            key={f.key}
-            depth={1}
-            expanded={folderOpen}
-            icon="lucide:folder"
-            iconColor={FOLDER_ICON_COLOR}
-            label={t(f.labelKey)}
-            trailing={<CountTag count={f.tables.length} />}
-            onClick={() => setCollapsed((s) => toggled(s, f.key))}
-          />,
-          ...(folderOpen ? f.tables.flatMap((tb) => tableRows(schema, tb)) : []),
-        ];
-      }) : []),
+      <SchemaTreeRow key={key} depth={depth} expanded={open} icon="lucide:layers" label={schema.name} onClick={() => setCollapsed((s) => toggled(s, key))} />,
+      ...(open ? folders : []),
     ];
   };
+
+  // A MySQL database is a single schema of the same name: its folders sit right under the database row.
+  const treeRows = (database: string | null, tree: DbSchemaTree | null, depth: number, name?: string) => {
+    const schemas = tree?.schemas ?? [];
+    return schemas.length === 1 && schemas[0].name === name
+      ? folderRows(database, schemas[0], depth)
+      : schemas.flatMap((schema) => schemaRows(database, schema, depth));
+  };
+
+  const databaseRows = (entry: DbEntry) => {
+    const key = `d:${entry.name}`;
+    const nested = treeRows(entry.database, treeOf(entry.database), 1, entry.name);
+    if (needle && nested.length === 0) return [];
+    const open = !!needle || entry.isDefault !== flippedDatabases.has(entry.name);
+    return [
+      <SchemaTreeRow
+        key={key}
+        depth={0}
+        expanded={open}
+        icon={DATABASE_ICON}
+        iconColor={entry.isDefault ? "var(--t-accent)" : undefined}
+        label={entry.name}
+        trailing={entry.isDefault ? <DefaultTag /> : undefined}
+        onClick={() => {
+          setFlippedDatabases((s) => toggled(s, entry.name));
+          if (!open) void loadSchema(sessionId, entry.database);
+        }}
+        onContextMenu={(e) => { setMenuTarget({ entry }); menu.open(e); }}
+      />,
+      ...(open ? [
+        <SchemaLoadState key={`${key}:state`} sessionId={sessionId} session={session} database={entry.database} className="pl-9 pr-3 py-2 text-xs" />,
+        ...nested,
+      ] : []),
+    ];
+  };
+
+  const tableMenu = ({ table, database }: TableTarget): MenuContent => ({
+    header: { title: table.table, subtitle: table.schema },
+    items: [
+      { label: t("database.export.openTable"), icon: "lucide:play", onClick: () => void openTable(sessionId, table, "data", database) },
+      { label: t("database.table.showStructure"), icon: "lucide:list-tree", onClick: () => void openTable(sessionId, table, "structure", database) },
+      { label: t("database.table.showDdl"), icon: "lucide:code", onClick: () => void openTable(sessionId, table, "ddl", database) },
+      {
+        label: t("database.export.table"),
+        icon: "lucide:download",
+        divider: true,
+        children: menuItems(exportChoices(table, database)),
+      },
+    ],
+  });
+
+  const databaseMenu = (entry: DbEntry): MenuContent => ({
+    header: { title: entry.name },
+    items: [{ label: t("database.workspace.explorer.newQuery"), icon: "lucide:file-code", onClick: () => { addTab(sessionId, { database: entry.database }); } }],
+  });
 
   return (
     <div className={`flex flex-col shrink-0 min-w-0 ${CARD_PANE}`} style={style}>
@@ -108,8 +176,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
             <PanelHeaderIconButton
               icon="lucide:refresh-cw"
               title={t("database.workspace.explorer.refresh")}
-              spin={!!ownSchema?.loading}
-              onClick={() => void loadSchema(sessionId, null, true)}
+              spin={loading}
+              onClick={() => void reloadSchemas(sessionId)}
             />
           </div>
         </div>
@@ -124,27 +192,16 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         <FilterInput full value={filter} onChange={setFilter} placeholder={t("database.workspace.explorer.filter")} />
       </div>
       <div role="tree" aria-label={t("database.workspace.explorer.label")} className="flex-1 overflow-y-auto py-1">
-        <SchemaLoadState sessionId={sessionId} session={session} database={null} />
-        {ownSchema?.tree?.schemas.flatMap(schemaRows)}
+        {entries ? entries.flatMap(databaseRows) : (
+          <>
+            <SchemaLoadState sessionId={sessionId} session={session} database={null} />
+            {treeRows(null, treeOf(null), 0)}
+          </>
+        )}
       </div>
       {session && <TableExportStrip sessionId={sessionId} session={session} className="px-3 py-2 border-t border-t-(--t-border)" />}
-      {menu.pos && menuTable && (
-        <ContextMenu
-          pos={menu.pos}
-          onClose={menu.close}
-          header={{ title: menuTable.table, subtitle: menuTable.schema }}
-          items={[
-            { label: t("database.export.openTable"), icon: "lucide:play", onClick: () => void openTable(sessionId, menuTable) },
-            { label: t("database.table.showStructure"), icon: "lucide:list-tree", onClick: () => void openTable(sessionId, menuTable, "structure") },
-            { label: t("database.table.showDdl"), icon: "lucide:code", onClick: () => void openTable(sessionId, menuTable, "ddl") },
-            {
-              label: t("database.export.table"),
-              icon: "lucide:download",
-              divider: true,
-              children: menuItems(exportChoices(menuTable, null)),
-            },
-          ]}
-        />
+      {menu.pos && menuTarget && (
+        <ContextMenu pos={menu.pos} onClose={menu.close} {...("entry" in menuTarget ? databaseMenu(menuTarget.entry) : tableMenu(menuTarget))} />
       )}
     </div>
   );

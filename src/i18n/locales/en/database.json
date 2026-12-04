@@ -60,7 +60,9 @@
         "tables": "Tables",
         "views": "Views",
         "nullable": "null",
-        "refresh": "Refresh schema"
+        "refresh": "Refresh schema",
+        "default": "default",
+        "newQuery": "New query"
       },
       "toolbar": {
         "run": "Run",
@@ -68,7 +70,14 @@
         "runAll": "Run all",
         "runAllTip": "Run every statement ({{keys}})",
         "rowLimit": "Row limit",
-        "limit": "Limit {{n}}"
+        "limit": "Limit {{n}}",
+        "database": "Database",
+        "serverDefault": "Server default",
+        "databaseUnavailable": "{{name}} (unavailable)",
+        "databaseLocked": {
+          "running": "Wait for the query to finish before changing the database.",
+          "staged": "Apply or discard the staged changes before changing the database."
+        }
       },
       "hint": {
         "run": "run",
@@ -192,7 +201,8 @@
         "stagedTitle": "Discard staged changes?",
         "stagedMessage": "\"{{name}}\" has staged changes that were never applied. Closing the tab discards them.",
         "confirm": "Close tab"
-      }
+      },
+      "onDatabase": "{{name}} in {{database}}"
     },
     "history": {
       "title": "History",
