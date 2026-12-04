@@ -140,24 +140,53 @@ pub(crate) fn schema_lookup(engine: Engine, table: &str) -> (&'static str, Vec<O
     }
 }
 
-fn invalid(message: String) -> DbError {
+pub(crate) fn invalid(message: String) -> DbError {
     DbError::new(DbErrorKind::Other, message)
 }
 
-struct Builder<'a> {
+static NO_KINDS: BTreeMap<String, ValueKind> = BTreeMap::new();
+
+pub(crate) struct Builder<'a> {
     engine: Engine,
     types: &'a ColumnTypes,
     kinds: &'a BTreeMap<String, ValueKind>,
     render: Render,
-    params: Vec<Option<String>>,
+    pub(crate) params: Vec<Option<String>>,
 }
 
-impl Builder<'_> {
-    fn ident(&self, name: &str) -> String {
+impl<'a> Builder<'a> {
+    pub(crate) fn new(engine: Engine, types: &'a ColumnTypes, render: Render) -> Self {
+        Self::with_kinds(engine, types, &NO_KINDS, render)
+    }
+
+    fn with_kinds(
+        engine: Engine,
+        types: &'a ColumnTypes,
+        kinds: &'a BTreeMap<String, ValueKind>,
+        render: Render,
+    ) -> Self {
+        Self {
+            engine,
+            types,
+            kinds,
+            render,
+            params: Vec::new(),
+        }
+    }
+
+    pub(crate) fn ident(&self, name: &str) -> String {
         quote_ident(self.engine, name)
     }
 
-    fn type_of(&self, column: &str) -> Result<&str, DbError> {
+    pub(crate) fn table(&self, target: &EditTarget) -> String {
+        format!(
+            "{}.{}",
+            self.ident(&target.schema),
+            self.ident(&target.table)
+        )
+    }
+
+    pub(crate) fn type_of(&self, column: &str) -> Result<&str, DbError> {
         let ty = self.types.get(column);
         let ty = ty.ok_or_else(|| invalid(format!("Column {column} is not in the table")))?;
         Ok(ty.as_str())
@@ -173,7 +202,7 @@ impl Builder<'_> {
         }
     }
 
-    fn value(&mut self, column: &str, value: Option<&str>) -> Result<String, DbError> {
+    pub(crate) fn value(&mut self, column: &str, value: Option<&str>) -> Result<String, DbError> {
         let ty = self.type_of(column)?.to_owned();
         let slot = match self.render {
             Render::Display => {
@@ -201,7 +230,11 @@ impl Builder<'_> {
         })
     }
 
-    fn assign(&mut self, column: &str, value: &Option<String>) -> Result<String, DbError> {
+    pub(crate) fn assign(
+        &mut self,
+        column: &str,
+        value: &Option<String>,
+    ) -> Result<String, DbError> {
         let value = self.value(column, value.as_deref())?;
         Ok(format!("{} = {value}", self.ident(column)))
     }
@@ -248,11 +281,7 @@ impl Builder<'_> {
     }
 
     fn statement(&mut self, target: &EditTarget, change: &RowChange) -> Result<String, DbError> {
-        let table = format!(
-            "{}.{}",
-            self.ident(&target.schema),
-            self.ident(&target.table)
-        );
+        let table = self.table(target);
         let values = &change.values;
         let sql = match change.kind {
             ChangeKind::Insert if values.is_empty() && is_mysql(self.engine) => {
@@ -310,13 +339,7 @@ pub(crate) fn statements(
         }
     }
     let build = |change: &RowChange| {
-        let mut builder = Builder {
-            engine,
-            types,
-            kinds: &change.kinds,
-            render,
-            params: Vec::new(),
-        };
+        let mut builder = Builder::with_kinds(engine, types, &change.kinds, render);
         let sql = builder.statement(target, change)?;
         Ok(Built {
             sql,
