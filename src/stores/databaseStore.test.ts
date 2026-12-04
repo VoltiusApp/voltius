@@ -30,7 +30,7 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { history, undo } from "@codemirror/commands";
 import { registerSqlEditor } from "@/lib/database/sqlEditors";
-import { activeTab, atRowCap, closeGuard, flushDrafts, schemaOf, tabSummaries, useDatabaseStore, type DbQueryTab } from "./databaseStore";
+import { activeTab, atRowCap, closeGuard, flushDrafts, nextSort, schemaOf, tabSummaries, useDatabaseStore, type DbQueryTab } from "./databaseStore";
 import { useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 import { NO_EDITS } from "@/lib/database/editing";
@@ -687,7 +687,7 @@ describe("databaseStore", () => {
       tables({ "public.orders": 1 });
       await store().openTable(ID, { schema: "public", table: "orders" });
       const table = state().id;
-      await store().sortTable(ID, "n");
+      await store().setTableSort(ID, { column: "n", descending: false });
       store().openTableAsQuery(ID);
       expect(state()).toMatchObject({ name: "orders", table: null, text: 'SELECT * FROM "public"."orders" ORDER BY "n" LIMIT 1000;' });
       store().selectTab(ID, table);
@@ -854,6 +854,7 @@ describe("databaseStore", () => {
     const withSchema = () => useDatabaseStore.setState((s) => ({
       sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: { "": { tree: keyed, loading: false, error: null } } } },
     }));
+    const sortBy = (column: string) => store().setTableSort(ID, nextSort(state().sort, column));
     const numbers = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
     const pending = () => {
       let release = (_: DbRowsChunk) => {};
@@ -883,7 +884,7 @@ describe("databaseStore", () => {
       const release = pending();
       const more = store().loadMoreRows(ID, state().id);
       db.dbTableRows.mockResolvedValueOnce(chunk([9]));
-      await store().sortTable(ID, "name");
+      await sortBy("name");
       release(chunk([2]));
       await more;
       expect(state().result?.rows).toEqual([[{ t: "int", v: 9 }]]);
@@ -919,12 +920,12 @@ describe("databaseStore", () => {
       await store().openTable(ID, orders);
       const sorts = [];
       for (let i = 0; i < 3; i++) {
-        await store().sortTable(ID, "name");
+        await sortBy("name");
         sorts.push(state().sort);
       }
       expect(sorts).toEqual([{ column: "name", descending: false }, { column: "name", descending: true }, null]);
-      await store().sortTable(ID, "id");
-      await store().sortTable(ID, "name");
+      await sortBy("id");
+      await sortBy("name");
       expect(state().sort).toEqual({ column: "name", descending: false });
       flushDrafts();
       expect(useDatabaseWorkbenchStore.getState().drafts.c1.tabs[0].sort).toEqual({ column: "name", descending: false });
@@ -942,7 +943,7 @@ describe("databaseStore", () => {
       tables({ "public.orders": 1 });
       await store().openTable(ID, orders);
       store().stage(ID, { type: "add" });
-      await store().sortTable(ID, "n");
+      await sortBy("n");
       expect(state().discardPrompt).toBe(1);
       expect(state().sort).toBeNull();
       await store().confirmDiscard(ID);

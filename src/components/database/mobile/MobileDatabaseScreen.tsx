@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { Connection } from "@/types";
-import type { DbColumn, DbTableNode } from "@/services/database";
+import type { TFunction } from "i18next";
+import type { DbColumn, DbSort, DbTableNode } from "@/services/database";
 import {
   ROW_LIMITS, activeDatabase, activeTab, dbKey, hasStagedEdits, isBusy, isRunning, schemaOf, useDatabaseStore, useWorkspaceSession, type DbQueryTab, type DbSessionState,
 } from "@/stores/databaseStore";
@@ -43,6 +44,7 @@ import { TabNameEditor } from "../shared/TabNameEditor";
 import { ResultsGrid } from "../shared/ResultsGrid";
 import { EDITED_CELL_STYLE, Highlight, NullToggle, StagedCell, cellBlock, stateColor } from "../shared/ResultCell";
 import { ResultsSummary } from "../shared/ResultsSummary";
+import { TableRowsSummary, useNearEnd, useTableScroll } from "../shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
 import { DatabaseListError, SchemaLoadState, TabDatabaseError } from "../shared/SchemaLoadState";
 import { DATABASE_ICON, tableGroups, tableIcon } from "../shared/SchemaTreeRow";
@@ -442,6 +444,18 @@ function QueryView({ sessionId, session, connection, viewRef, connected, onShowT
 }
 
 const MOBILE_BANNER = "shrink-0 px-4 pb-2 text-sm";
+const MOBILE_SUMMARY_CLASS = "text-sm text-(--t-text-secondary) tabular-nums";
+
+const sortValue = (sort: DbSort | null) => (sort ? `${sort.descending ? "d" : "a"}:${sort.column}` : "");
+const parseSort = (value: string): DbSort | null => (value ? { column: value.slice(2), descending: value[0] === "d" } : null);
+const sortChoices = (t: TFunction, columns: readonly DbColumn[]) => [
+  { value: "", label: t("database.table.noSort") },
+  ...columns.flatMap((c) => [false, true].map((descending) => ({
+    value: sortValue({ column: c.name, descending }),
+    label: c.name,
+    sublabel: t(descending ? "database.table.descending" : "database.table.ascending"),
+  }))),
+];
 const HEADER_BUTTON = { size: 18, className: "w-10 h-10 rounded-full text-(--t-text-primary)", style: selectableChipStyle(false) };
 const SHEET_BUTTON = { size: 18, className: "w-11 h-11 rounded-full text-(--t-text-dim)" };
 const STAGED_ICON_BUTTON = { size: 20, className: "btn btn-secondary w-12 h-12 rounded-full" };
@@ -526,6 +540,7 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
 function ResultsView({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
+  const setTableSort = useDatabaseStore((s) => s.setTableSort);
   const layout = useUIStore((s) => s.mobileDbResultsLayout);
   const setLayout = useUIStore((s) => s.setMobileDbResultsLayout);
   const exportChoices = useResultsExportChoices(sessionId);
@@ -534,6 +549,8 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
   const { result, resultsFilter } = tab;
   const { indices, kinds } = useResultsView(result, resultsFilter);
   const editing = useResultEditing(sessionId, session, connection, indices);
+  const scroll = useTableScroll(sessionId, tab);
+  const [sorting, setSorting] = useState(false);
   const [opened, setOpened] = useState<RowKey | null>(null);
   const [hint, showHint] = useTransientHint();
   const columns = result?.columns;
@@ -558,15 +575,29 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
           attr="mobile-db-results-search"
           value={resultsFilter}
           onChange={(v) => setResultsFilter(sessionId, v)}
-          placeholder={t("database.workspace.results.search")}
+          placeholder={t(scroll ? "database.table.searchLoaded" : "database.workspace.results.search")}
           inset="px-4 pt-1 pb-1"
         />
       )}
       {!details && result && (
         <div className="shrink-0 flex items-center gap-3 px-4 py-2 min-h-12">
-          <ResultsSummary result={result} shown={indices.length} className="text-sm text-(--t-text-secondary) tabular-nums" />
+          {scroll
+            ? <TableRowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className={MOBILE_SUMMARY_CLASS} />
+            : <ResultsSummary result={result} shown={indices.length} className={MOBILE_SUMMARY_CLASS} />}
           {columns && (
             <div className="ml-auto flex items-center gap-2">
+              {scroll && (
+                <button
+                  type="button"
+                  data-mobile-db-sort
+                  aria-label={t("database.table.sort")}
+                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full"
+                  style={selectableChipStyle(!!tab.sort)}
+                  onClick={() => setSorting(true)}
+                >
+                  <Icon icon="lucide:arrow-up-down" width={18} />
+                </button>
+              )}
               <button
                 type="button"
                 data-mobile-db-add-row
@@ -607,12 +638,42 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
           bannerClassName="mx-4 mb-2"
           runningAction={<RunButton sessionId={sessionId} session={session} className="h-12 px-6 rounded-full text-sm" />}
           renderRows={(columns, rows) => (layout === "cards"
-            ? <ResultCards columns={columns} rows={editing.rows} kinds={kinds} query={resultsFilter} onOpen={setOpened} />
+            ? (
+              <ResultCards
+                columns={columns}
+                rows={editing.rows}
+                kinds={kinds}
+                query={resultsFilter}
+                onOpen={setOpened}
+                onNearEnd={scroll?.onNearEnd}
+                footer={scroll?.footer}
+              />
+            )
             : (
               <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
-                <ResultsGrid columns={columns} measured={rows} rows={editing.rows} kinds={kinds} query={resultsFilter} fadeEdges />
+                <ResultsGrid
+                  columns={columns}
+                  measured={scroll ? scroll.measured(rows) : rows}
+                  rows={editing.rows}
+                  kinds={kinds}
+                  query={resultsFilter}
+                  fadeEdges
+                  sort={scroll?.sort}
+                  onNearEnd={scroll?.onNearEnd}
+                  footer={scroll?.footer}
+                />
               </div>
             ))}
+        />
+      )}
+      {sorting && scroll && columns && (
+        <ChoiceSheet
+          title={t("database.table.sort")}
+          attr="mobile-db-sort"
+          options={sortChoices(t, columns)}
+          value={sortValue(tab.sort)}
+          onPick={(v) => void setTableSort(sessionId, parseSort(v))}
+          onClose={() => setSorting(false)}
         />
       )}
       {exporting && result && (
@@ -757,8 +818,9 @@ function RowSheet({ row, columns, editing, onClose }: { row: GridRow; columns: D
   );
 }
 
-function ResultCards({ columns, rows, kinds, query, onOpen }: {
+function ResultCards({ columns, rows, kinds, query, onOpen, onNearEnd, footer }: {
   columns: DbColumn[]; rows: GridRow[]; kinds: ColumnKind[]; query: string; onOpen: (key: RowKey) => void;
+  onNearEnd?: () => void; footer?: ReactNode;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyLines = Math.max(0, columns.length - CARD_TITLE_COLUMNS);
@@ -768,6 +830,7 @@ function ResultCards({ columns, rows, kinds, query, onOpen }: {
     estimateSize: () => 64 + bodyLines * 28 + CARD_GAP_PX,
     overscan: 4,
   });
+  useNearEnd(virtualizer.range, rows.length, onNearEnd);
 
   return (
     <div ref={scrollRef} data-mobile-db-cards className="flex-1 min-h-0 overflow-y-auto px-4 pt-1 pb-4" style={{ overscrollBehavior: "contain" }}>
@@ -784,6 +847,7 @@ function ResultCards({ columns, rows, kinds, query, onOpen }: {
           </div>
         ))}
       </div>
+      {footer}
     </div>
   );
 }

@@ -289,6 +289,15 @@
       "refreshTip": "重新加载此视图",
       "openAsQuery": "作为查询打开",
       "openAsQueryTip": "在新的查询标签页中打开此表的 SELECT",
+      "loadingRows": "正在加载行…",
+      "moreFailed": "无法加载更多行。",
+      "rowCap": "已加载 {{n}} 行。按某一列排序以查看其他行。",
+      "searchLoaded": "搜索已加载的行",
+      "sortTip": "按此列排序：升序、降序、关闭",
+      "sort": "排序",
+      "noSort": "不排序",
+      "ascending": "升序",
+      "descending": "降序",
       "loading": "正在读取表结构…",
       "columns": "列",
       "indexes": "索引",
@@ -325,7 +334,15 @@
       "showStructure": "显示结构",
       "showDdl": "显示 DDL",
       "openAsTable": "{{table}} 以表的形式打开。",
-      "showTable": "显示表"
+      "showTable": "显示表",
+      "rows": {
+        "loaded_other": "已加载 {{n}} 行",
+        "matching_other": "{{n}} 行匹配",
+        "exact_other": "共 {{n}} 行",
+        "estimate_other": "约 {{n}} 行",
+        "count": "统计行数",
+        "countTip": "统计表中的所有行"
+      }
     }
   }
 }

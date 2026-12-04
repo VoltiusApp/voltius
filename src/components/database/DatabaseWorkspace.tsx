@@ -28,6 +28,7 @@ import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
 import { ResultsGrid, type GridEditor } from "./shared/ResultsGrid";
 import { ChangesPreview, DiscardStagedPrompt, useResultEditing, type ResultEditing } from "./shared/useResultEditing";
 import { ResultsSummary } from "./shared/ResultsSummary";
+import { TableRowsSummary, useTableScroll } from "./shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
 import { menuItems, resultsExportHeader, useResultsExportChoices } from "./shared/ExportControls";
@@ -359,7 +360,7 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
   const views = useTableViewOptions();
   const tab = activeTab(session);
   const running = isRunning(tab);
-  const loading = tab.view === "data" ? running : tab.detailsLoading;
+  const loading = tab.view === "data" ? !tab.result && tab.browse?.loadingSince != null : tab.detailsLoading;
   return (
     <div className="flex items-center gap-2 px-2 py-2 shrink-0 bg-(--t-bg-card)" data-db-table-toolbar>
       <Pills labelled value={tab.view} onChange={(view) => void setTableView(sessionId, view)} options={views} />
@@ -368,7 +369,7 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
         iconSize={16}
         label={t("database.table.refresh")}
         title={t("database.table.refreshTip")}
-        disabled={!connected || loading || (tab.view === "data" && isBusy(session))}
+        disabled={!connected || loading}
         onClick={() => void loadTableView(sessionId, true)}
       />
       <CancelButton sessionId={sessionId} running={running} />
@@ -381,9 +382,6 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
           title={t("database.table.openAsQueryTip")}
           onClick={() => openTableAsQuery(sessionId)}
         />
-        {tab.view === "data" && (
-          <RowLimitSelect sessionId={sessionId} rowLimit={tab.rowLimit} />
-        )}
       </div>
     </div>
   );
@@ -466,6 +464,8 @@ function EditControls({ editing, selection, applying, onReview }: {
   );
 }
 
+const SUMMARY_CLASS = "shrink-0 whitespace-nowrap text-xs text-(--t-text-secondary) tabular-nums";
+
 function ResultsPane({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
@@ -478,6 +478,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const { result, resultsFilter } = tab;
   const { indices, kinds } = useResultsView(result, resultsFilter);
   const editing = useResultEditing(sessionId, session, connection, indices);
+  const scroll = useTableScroll(sessionId, tab);
   const [selection, setSelection] = useState<ReadonlySet<RowKey>>(new Set());
   const [reviewing, setReviewing] = useState(false);
   const columns = result?.columns;
@@ -506,7 +507,9 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`} onKeyDown={focusSearch}>
       {result && (
         <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
-          <ResultsSummary result={result} shown={indices.length} className="shrink-0 whitespace-nowrap text-xs text-(--t-text-secondary) tabular-nums" />
+          {scroll
+            ? <TableRowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className={SUMMARY_CLASS} />
+            : <ResultsSummary result={result} shown={indices.length} className={SUMMARY_CLASS} />}
           {result.columns && (
             <>
               <div className="ml-auto">
@@ -515,7 +518,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
               <FilterInput
                 value={resultsFilter}
                 onChange={(v) => setResultsFilter(sessionId, v)}
-                placeholder={t("database.workspace.results.search")}
+                placeholder={t(scroll ? "database.table.searchLoaded" : "database.workspace.results.search")}
                 width={200}
                 hint={filterHint}
                 inputRef={searchRef}
@@ -546,7 +549,17 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
         session={session}
         bannerClassName="mx-3 mt-3"
         renderRows={(columns, rows) => (
-          <ResultsGrid columns={columns} measured={rows} rows={editing.rows} kinds={kinds} query={resultsFilter} editor={editor} />
+          <ResultsGrid
+            columns={columns}
+            measured={scroll ? scroll.measured(rows) : rows}
+            rows={editing.rows}
+            kinds={kinds}
+            query={resultsFilter}
+            editor={editor}
+            sort={scroll?.sort}
+            onNearEnd={scroll?.onNearEnd}
+            footer={scroll?.footer}
+          />
         )}
       />
       <SlideOver open={!!review} className="z-20 flex flex-col bg-(--t-bg-card)">

@@ -125,8 +125,8 @@ interface DatabaseStore {
   setTableView: (sessionId: string, view: DbTableView) => Promise<void>;
   /** The next chunk of a table tab's rows, when there are more and none is loading; `retry` after a failed one. */
   loadMoreRows: (sessionId: string, tabId: string, retry?: boolean) => Promise<void>;
-  /** Cycles the active table tab's order on `column`: ascending, descending, off. */
-  sortTable: (sessionId: string, column: string) => Promise<void>;
+  /** Reloads the active table tab in this order; asks first when edits are staged. */
+  setTableSort: (sessionId: string, sort: DbSort | null) => Promise<void>;
   /** An exact row count of the active table tab, run like a query so Cancel stops it. */
   countRows: (sessionId: string) => Promise<void>;
   /** Loads what the active table tab's view shows when it has nothing yet; `force` reloads it. */
@@ -170,6 +170,7 @@ export const isRunning = (t: DbQueryTab) => t.runStartedAt !== null;
 
 export const atRowCap = (t: DbQueryTab) => (t.result?.rows.length ?? 0) >= TABLE_ROW_CAP;
 
+/** A header click's next order on `column`: ascending, descending, off. */
 export const nextSort = (sort: DbSort | null, column: string): DbSort | null => {
   if (sort?.column !== column) return { column, descending: false };
   return sort.descending ? null : { column, descending: true };
@@ -720,10 +721,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       await fetchChunk(sessionId, tabId, walk);
     },
 
-    sortTable: async (sessionId, column) => {
+    setTableSort: async (sessionId, sort) => {
       const tab = current(sessionId);
-      if (!tab?.table || !isConnected(sessionId) || asksFirst(sessionId, tab.id, () => get().sortTable(sessionId, column))) return;
-      patch(sessionId, tab.id, { sort: nextSort(tab.sort, column) });
+      if (!tab?.table || !isConnected(sessionId) || asksFirst(sessionId, tab.id, () => get().setTableSort(sessionId, sort))) return;
+      patch(sessionId, tab.id, { sort });
       await loadTableData(sessionId, tab.id);
     },
 

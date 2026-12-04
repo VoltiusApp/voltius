@@ -1,0 +1,120 @@
+import { useEffect, type ReactNode } from "react";
+import { Icon } from "@iconify/react";
+import { useTranslation } from "react-i18next";
+import type { DbSort, DbValue } from "@/services/database";
+import {
+  TABLE_CHUNK_ROWS, TABLE_ROW_CAP, atRowCap, isRunning, nextSort, useDatabaseStore, type DbQueryTab,
+} from "@/stores/databaseStore";
+import { formatNumber } from "@/utils/localeFormat";
+import { ResultsSummary } from "./ResultsSummary";
+
+export interface GridSort { value: DbSort | null; onSort: (column: string) => void }
+
+type Range = { startIndex: number; endIndex: number } | null;
+
+/** About one screen of rows left below the visible ones. */
+export const nearEnd = (range: Range, count: number): boolean =>
+  !!range && count > 0 && range.endIndex >= count - 1 - (range.endIndex - range.startIndex);
+
+export function useNearEnd(range: Range, count: number, onNearEnd: (() => void) | undefined) {
+  useEffect(() => {
+    if (onNearEnd && nearEnd(range, count)) onNearEnd();
+  });
+}
+
+export interface TableScroll {
+  sort: GridSort;
+  onNearEnd: () => void;
+  footer: ReactNode;
+  /** Columns are sized from the first chunk, so they hold still as more rows arrive. */
+  measured: (rows: DbValue[][]) => DbValue[][];
+}
+
+/** A table tab's sort, paging and footer for its grid; null on a query tab. */
+export function useTableScroll(sessionId: string, tab: DbQueryTab): TableScroll | null {
+  const setTableSort = useDatabaseStore((s) => s.setTableSort);
+  const loadMoreRows = useDatabaseStore((s) => s.loadMoreRows);
+  if (!tab.table || !tab.browse) return null;
+  return {
+    sort: { value: tab.sort, onSort: (column) => void setTableSort(sessionId, nextSort(tab.sort, column)) },
+    onNearEnd: () => void loadMoreRows(sessionId, tab.id),
+    footer: <TableRowsFooter sessionId={sessionId} tab={tab} />,
+    measured: (rows) => rows.slice(0, TABLE_CHUNK_ROWS),
+  };
+}
+
+const FOOTER_CLASS = "flex items-center gap-2 px-5 py-3 text-xs text-(--t-text-secondary)";
+
+export function TableRowsFooter({ sessionId, tab }: { sessionId: string; tab: DbQueryTab }) {
+  const { t } = useTranslation();
+  const loadMoreRows = useDatabaseStore((s) => s.loadMoreRows);
+  const browse = tab.browse;
+  if (!browse || !tab.result?.rows.length) return null;
+  if (browse.loadingSince !== null) {
+    return (
+      <div className={FOOTER_CLASS} role="status" data-db-rows-footer="loading">
+        <Icon icon="lucide:loader-circle" width={14} className="animate-spin text-(--t-accent)" />
+        {t("database.table.loadingRows")}
+      </div>
+    );
+  }
+  if (browse.error) {
+    return (
+      <div className={FOOTER_CLASS} role="alert" data-db-rows-footer="error">
+        <Icon icon="lucide:triangle-alert" width={14} className="text-(--t-status-warning)" />
+        {t("database.table.moreFailed")}
+        <button type="button" className="font-medium text-(--t-accent) hover:underline" onClick={() => void loadMoreRows(sessionId, tab.id, true)}>
+          {t("common.action.retry")}
+        </button>
+      </div>
+    );
+  }
+  if (browse.more && atRowCap(tab)) {
+    return (
+      <div className={FOOTER_CLASS} data-db-rows-footer="cap">
+        <Icon icon="lucide:info" width={14} className="text-(--t-accent)" />
+        {t("database.table.rowCap", { n: formatNumber(TABLE_ROW_CAP) })}
+      </div>
+    );
+  }
+  return null;
+}
+
+const compact = (n: number) => (n >= 10_000 ? formatNumber(n, { notation: "compact", maximumFractionDigits: 1 }) : formatNumber(n));
+
+/** Loaded rows against the table's size: the catalog's estimate, or an exact count one click away. */
+export function TableRowsSummary({ sessionId, tab, shown, className }: {
+  sessionId: string; tab: DbQueryTab; shown: number; className: string;
+}) {
+  const { t } = useTranslation();
+  const countRows = useDatabaseStore((s) => s.countRows);
+  const { browse, result } = tab;
+  if (!browse || !result) return null;
+  if (!browse.more) return <ResultsSummary result={result} shown={shown} className={className} />;
+  const loaded = result.rows.length;
+  const estimate = browse.estimate !== null && browse.estimate >= loaded ? browse.estimate : null;
+  const count = (label: string, title: string) => (
+    <button
+      type="button"
+      data-db-count-rows
+      className="underline decoration-dotted underline-offset-2 hover:text-(--t-text-primary) disabled:no-underline"
+      title={title}
+      disabled={isRunning(tab)}
+      onClick={() => void countRows(sessionId)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <span className={className}>
+      {t("database.table.rows.loaded", { count: loaded, n: formatNumber(loaded) })}
+      {shown !== loaded && ` · ${t("database.table.rows.matching", { count: shown, n: formatNumber(shown) })}`}
+      {" · "}
+      {browse.exact !== null
+        ? t("database.table.rows.exact", { count: browse.exact, n: formatNumber(browse.exact) })
+        : estimate !== null
+          ? count(t("database.table.rows.estimate", { count: estimate, n: compact(estimate) }), t("database.table.rows.countTip"))
+          : count(t("database.table.rows.count"), t("database.table.rows.countTip"))}
+    </span>
+  );
+}

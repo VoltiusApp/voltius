@@ -334,6 +334,15 @@
       "refreshTip": "Znovu načíst toto zobrazení",
       "openAsQuery": "Otevřít jako dotaz",
       "openAsQueryTip": "Otevřít SELECT této tabulky v nové kartě dotazu",
+      "loadingRows": "Načítání řádků…",
+      "moreFailed": "Další řádky se nepodařilo načíst.",
+      "rowCap": "Načteno {{n}} řádků. Seřaďte podle sloupce a uvidíte jiné řádky.",
+      "searchLoaded": "Hledat v načtených řádcích",
+      "sortTip": "Řadit podle tohoto sloupce: vzestupně, sestupně, vypnout",
+      "sort": "Řazení",
+      "noSort": "Bez řazení",
+      "ascending": "Vzestupně",
+      "descending": "Sestupně",
       "loading": "Načítání struktury tabulky…",
       "columns": "Sloupce",
       "indexes": "Indexy",
@@ -379,7 +388,27 @@
       "showStructure": "Zobrazit strukturu",
       "showDdl": "Zobrazit DDL",
       "openAsTable": "{{table}} je otevřena jako tabulka.",
-      "showTable": "Zobrazit tabulku"
+      "showTable": "Zobrazit tabulku",
+      "rows": {
+        "loaded_one": "{{n}} načtený",
+        "loaded_few": "{{n}} načtené",
+        "loaded_many": "{{n}} načteného",
+        "loaded_other": "{{n}} načtených",
+        "matching_one": "{{n}} odpovídá",
+        "matching_few": "{{n}} odpovídají",
+        "matching_many": "{{n}} odpovídá",
+        "matching_other": "{{n}} odpovídá",
+        "exact_one": "{{n}} řádek",
+        "exact_few": "{{n}} řádky",
+        "exact_many": "{{n}} řádku",
+        "exact_other": "{{n}} řádků",
+        "estimate_one": "~{{n}} řádek",
+        "estimate_few": "~{{n}} řádky",
+        "estimate_many": "~{{n}} řádku",
+        "estimate_other": "~{{n}} řádků",
+        "count": "Spočítat řádky",
+        "countTip": "Spočítat všechny řádky tabulky"
+      }
     }
   }
 }

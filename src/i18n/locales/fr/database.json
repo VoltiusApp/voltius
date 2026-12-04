@@ -319,6 +319,15 @@
       "refreshTip": "Recharger cette vue",
       "openAsQuery": "Ouvrir en requête",
       "openAsQueryTip": "Ouvrir le SELECT de cette table dans un nouvel onglet de requête",
+      "loadingRows": "Chargement des lignes…",
+      "moreFailed": "Impossible de charger plus de lignes.",
+      "rowCap": "{{n}} lignes chargées. Triez par une colonne pour voir d'autres lignes.",
+      "searchLoaded": "Rechercher dans les lignes chargées",
+      "sortTip": "Trier par cette colonne : croissant, décroissant, aucun",
+      "sort": "Trier",
+      "noSort": "Aucun tri",
+      "ascending": "Croissant",
+      "descending": "Décroissant",
       "loading": "Lecture de la structure de la table…",
       "columns": "Colonnes",
       "indexes": "Index",
@@ -361,7 +370,23 @@
       "showStructure": "Afficher la structure",
       "showDdl": "Afficher le DDL",
       "openAsTable": "{{table}} est ouverte comme table.",
-      "showTable": "Afficher la table"
+      "showTable": "Afficher la table",
+      "rows": {
+        "loaded_one": "{{n}} chargée",
+        "loaded_many": "{{n}} chargées",
+        "loaded_other": "{{n}} chargées",
+        "matching_one": "{{n}} correspond",
+        "matching_many": "{{n}} correspondent",
+        "matching_other": "{{n}} correspondent",
+        "exact_one": "{{n}} ligne",
+        "exact_many": "{{n}} lignes",
+        "exact_other": "{{n}} lignes",
+        "estimate_one": "~{{n}} ligne",
+        "estimate_many": "~{{n}} lignes",
+        "estimate_other": "~{{n}} lignes",
+        "count": "Compter les lignes",
+        "countTip": "Compter toutes les lignes de la table"
+      }
     }
   }
 }

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { DbColumn, DbValue } from "@/services/database";
@@ -9,6 +10,7 @@ import { fadeMask } from "@/hooks/useTabStripScroll";
 import { primaryOnly } from "@/utils/primaryModifier";
 import { KIND_CLASS, StagedCell, cellBlock, rowSurface, type CellEditing } from "./ResultCell";
 import { HintPill, useTransientHint } from "./useResultEditing";
+import { useNearEnd, type GridSort } from "./tableScroll";
 
 const GAP_PX = 8;
 const ROW_PX = 34;
@@ -60,12 +62,16 @@ interface Props {
   query: string;
   fadeEdges?: boolean;
   editor?: GridEditor;
+  /** Server-side order: headers become buttons that cycle it. */
+  sort?: GridSort;
+  onNearEnd?: () => void;
+  footer?: ReactNode;
 }
 
 type Cell = { row: RowKey; col: number };
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
-export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges = false, editor }: Props) {
+export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges = false, editor, sort, onNearEnd, footer }: Props) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewport, reportViewport] = useListViewport();
@@ -85,6 +91,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     estimateSize: () => ROW_PX,
     overscan: 15,
   });
+  useNearEnd(virtualizer.range, rows.length, onNearEnd);
 
   useEffect(() => {
     setOwnSelection(new Set());
@@ -163,13 +170,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     <div className="relative flex flex-col flex-1 min-h-0" style={fadeEdges ? fadeMask({ start: viewport.scrollLeft > 1, end: viewport.end }) : undefined}>
       <ColumnHeaderBar template={template} minWidth={minWidth} viewport={viewport}>
         {columns.map((c, i) => (
-          <span
-            key={i}
-            className={`relative min-w-0 flex h-full items-center gap-1 ${kinds[i] === "number" ? "justify-end" : "justify-start"} ${i === 0 ? "" : "px-2"} text-(--t-text-dim)`}
-          >
-            <span className="truncate" style={COLUMN_LABEL_STYLE}>{c.name}</span>
-            <span className={`truncate ${TYPE_CLASS} text-(--t-text-muted) opacity-75`}>{c.type_name}</span>
-          </span>
+          <ColumnHeader key={i} column={c} kind={kinds[i]} first={i === 0} sort={sort} />
         ))}
       </ColumnHeaderBar>
       <div
@@ -206,9 +207,38 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
             );
           })}
         </div>
+        {footer}
       </div>
       <HintPill hint={hint} />
     </div>
+  );
+}
+
+const SORT_ICON = { ascending: "lucide:arrow-up", descending: "lucide:arrow-down" } as const;
+
+function ColumnHeader({ column, kind, first, sort }: { column: DbColumn; kind: ColumnKind; first: boolean; sort?: GridSort }) {
+  const { t } = useTranslation();
+  const order = sort?.value?.column === column.name ? (sort.value.descending ? "descending" : "ascending") : null;
+  const className = `relative min-w-0 flex h-full items-center gap-1 ${kind === "number" ? "justify-end" : "justify-start"} ${first ? "" : "px-2"} ${order ? "text-(--t-text-primary)" : "text-(--t-text-dim)"}`;
+  const label = (
+    <>
+      <span className="truncate" style={COLUMN_LABEL_STYLE}>{column.name}</span>
+      <span className={`truncate ${TYPE_CLASS} text-(--t-text-muted) opacity-75`}>{column.type_name}</span>
+      {order && <Icon icon={SORT_ICON[order]} width={12} className="shrink-0" />}
+    </>
+  );
+  if (!sort) return <span className={className}>{label}</span>;
+  return (
+    <button
+      type="button"
+      role="columnheader"
+      aria-sort={order ?? "none"}
+      title={t("database.table.sortTip")}
+      className={`${className} hover:text-(--t-text-primary)`}
+      onClick={() => sort.onSort(column.name)}
+    >
+      {label}
+    </button>
   );
 }
 
