@@ -8,11 +8,11 @@ pub struct LocalProcesses {
 }
 
 impl LocalProcesses {
-    pub fn new() -> Self {
-        let mut sys = System::new();
+    pub fn new() -> Result<Self, sysinfo::Error> {
+        let mut sys = System::new()?;
         sys.refresh_processes(ProcessesToUpdate::All, true);
-        let users = Users::new_with_refreshed_list();
-        Self { sys, users }
+        let users = Users::new_with_refreshed_list()?;
+        Ok(Self { sys, users })
     }
 
     pub fn snapshot(&mut self) -> ProcessSnapshot {

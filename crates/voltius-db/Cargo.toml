@@ -11,21 +11,21 @@ chrono = { version = "0.4", default-features = false, features = ["std"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 mysql_async = { version = "0.37", default-features = false, features = ["minimal-rust", "rustls-tls", "ring", "tls12"] }
 postgres-protocol = "0.6"
-rusqlite = { version = "0.40", features = ["bundled", "column_decltype"] }
+rusqlite = { version = "0.43", features = ["bundled", "column_decltype"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # 0.13's rustls backend hard-links aws-lc-rs; 0.12 stays on ring (rustls 0.21).
 tiberius = { version = "0.12.3", default-features = false, features = ["tds73", "rustls", "chrono"] }
 tokio = { version = "1", features = ["rt", "macros", "net", "io-util", "time", "sync"] }
-tokio-postgres = "0.7.18"
+tokio-postgres = "0.7.19"
 tokio-postgres-rustls = { version = "0.14", default-features = false }
 tokio-util = { version = "0.7", default-features = false, features = ["compat"] }
 uuid = "1"
 webpki-roots = "1"
 
 [dev-dependencies]
-rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
 tempfile = "3"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 url = "2"

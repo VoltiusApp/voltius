@@ -33,8 +33,8 @@ pub async fn processes_start(
         })
     } else {
         let app = app.clone();
+        let mut local = LocalProcesses::new().map_err(|e| e.to_string())?;
         tokio::spawn(async move {
-            let mut local = LocalProcesses::new();
             loop {
                 let snap = local.snapshot();
                 let _ = app.emit(&event, &snap);
@@ -74,7 +74,7 @@ pub async fn process_kill(
         RemoteProcesses::kill(&machine, pid, force).await
     } else {
         // Spin up a fresh System to locate the process at kill time
-        let local = LocalProcesses::new();
+        let local = LocalProcesses::new().map_err(|e| e.to_string())?;
         local.kill(pid, force)
     }
 }

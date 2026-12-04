@@ -11,20 +11,20 @@ pub struct LocalMetrics {
 }
 
 impl LocalMetrics {
-    pub fn new() -> Self {
-        let mut sys = System::new();
+    pub fn new() -> Result<Self, sysinfo::Error> {
+        let mut sys = System::new()?;
         sys.refresh_cpu_usage();
         sys.refresh_memory();
-        let networks = Networks::new_with_refreshed_list();
-        let disks = Disks::new_with_refreshed_list();
+        let networks = Networks::new_with_refreshed_list()?;
+        let disks = Disks::new_with_refreshed_list()?;
         let last_disks = collect_disks(&disks);
-        Self {
+        Ok(Self {
             sys,
             networks,
             disks,
             disk_tick: 9,
             last_disks,
-        }
+        })
     }
 
     pub fn snapshot(&mut self) -> MetricsSnapshot {

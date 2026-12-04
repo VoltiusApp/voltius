@@ -79,19 +79,11 @@ struct TestPki {
 }
 
 static TEST_PKI: LazyLock<TestPki> = LazyLock::new(|| {
-    let ca_key = rcgen::KeyPair::generate().unwrap();
-    let mut ca_params = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
-    ca_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
-    let ca = ca_params.self_signed(&ca_key).unwrap();
-    let proxy_key = rcgen::KeyPair::generate().unwrap();
-    let proxy_cert = rcgen::CertificateParams::new(vec!["127.0.0.1".to_string()])
-        .unwrap()
-        .signed_by(&proxy_key, &ca, &ca_key)
-        .unwrap();
+    let (leaf, ca) = crate::tls::pin_tests::ca_signed();
     TestPki {
-        ca: ca.der().clone(),
-        proxy_cert: proxy_cert.der().clone(),
-        proxy_key: proxy_key.serialize_der(),
+        ca,
+        proxy_cert: leaf.cert,
+        proxy_key: leaf.key,
     }
 });
 

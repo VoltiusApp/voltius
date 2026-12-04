@@ -117,10 +117,11 @@ mod tests {
         let mut ca_params = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
         ca_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
         let ca = ca_params.self_signed(&ca_key).unwrap();
+        let issuer = rcgen::Issuer::new(ca_params, ca_key);
         let key = rcgen::KeyPair::generate().unwrap();
         let names = vec!["db.test".to_string()];
         let params = rcgen::CertificateParams::new(names).unwrap();
-        let leaf = params.signed_by(&key, &ca, &ca_key).unwrap();
+        let leaf = params.signed_by(&key, &issuer).unwrap();
         Pki {
             ca_pem: ca.pem(),
             leaf: leaf.der().clone(),
@@ -178,7 +179,7 @@ mod tests {
         let ck = rcgen::generate_simple_self_signed(names).unwrap();
         let full = TlsOptions {
             client_cert_pem: Some(ck.cert.pem()),
-            client_key_pem: Some(ck.key_pair.serialize_pem()),
+            client_key_pem: Some(ck.signing_key.serialize_pem()),
             ..TlsOptions::default()
         };
         assert!(client_config(&full).is_ok());

@@ -140,24 +140,27 @@ fn detect_gpus() -> Vec<String> {
 
 #[tauri::command]
 pub fn get_system_info() -> SystemInfo {
-    let mut sys = System::new();
-    sys.refresh_cpu_all();
-    sys.refresh_memory();
+    // A platform sysinfo can't read reports no CPUs and no memory, as sysinfo itself did before 0.40.
+    let sys = System::new().ok().map(|mut sys| {
+        sys.refresh_cpu_all();
+        sys.refresh_memory();
+        sys
+    });
+    let cpus = sys.as_ref().map_or(&[][..], System::cpus);
 
-    let cpu_brand = sys
-        .cpus()
+    let cpu_brand = cpus
         .first()
         .map(|c| c.brand().to_string())
         .unwrap_or_default();
 
-    let cpu_cores_logical = sys.cpus().len();
+    let cpu_cores_logical = cpus.len();
     let cpu_cores_physical = sysinfo::System::physical_core_count().unwrap_or(cpu_cores_logical);
 
     SystemInfo {
         cpu_brand,
         cpu_cores_physical,
         cpu_cores_logical,
-        mem_total_kb: sys.total_memory() / 1024,
+        mem_total_kb: sys.as_ref().map_or(0, System::total_memory) / 1024,
         os_name: System::name().unwrap_or_default(),
         os_version: System::os_version().unwrap_or_default(),
         kernel_version: System::kernel_version().unwrap_or_default(),

@@ -187,7 +187,9 @@ fn app_process_running() -> bool {
     ) else {
         return false;
     };
-    let mut sys = System::new();
+    let Ok(mut sys) = System::new() else {
+        return false;
+    };
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,
         false,
