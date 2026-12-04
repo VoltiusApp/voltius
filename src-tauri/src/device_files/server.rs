@@ -51,7 +51,7 @@ fn io_status(e: io::Error) -> StatusCode {
     }
 }
 
-fn ok(id: u32) -> Status {
+pub(crate) fn ok(id: u32) -> Status {
     Status {
         id,
         status_code: StatusCode::Ok,

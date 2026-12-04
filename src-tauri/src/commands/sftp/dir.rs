@@ -42,6 +42,7 @@ pub async fn sftp_transfer_dir(
 pub(crate) mod tests {
     use super::*;
     use crate::commands::sftp::resume::{endpoint::LocalFs, sftp_fs::SftpFs, walk};
+    use crate::device_files::server::ok;
     use crate::sftp::backend::test_tree::{assert_downloaded, children, lookup, Recorder, ROOT};
     use russh_sftp::client::SftpSession;
     use russh_sftp::protocol::{
@@ -71,8 +72,26 @@ pub(crate) mod tests {
     }
 
     /// Handles name the opened path, so the path is read back from the handle's bytes.
-    fn handle_path(handle: &SftpHandle) -> &str {
+    pub(crate) fn handle_path(handle: &SftpHandle) -> &str {
         std::str::from_utf8(handle.as_bytes()).expect("handles are paths")
+    }
+
+    /// Up to `len` bytes of `content` from `offset`, or `Eof` past its end.
+    pub(crate) fn read_at(
+        id: u32,
+        content: &[u8],
+        offset: u64,
+        len: usize,
+    ) -> Result<Data, StatusCode> {
+        let start = usize::try_from(offset).map_err(|_| StatusCode::Eof)?;
+        if start >= content.len() {
+            return Err(StatusCode::Eof);
+        }
+        let end = content.len().min(start.saturating_add(len));
+        Ok(Data {
+            id,
+            data: content[start..end].to_vec(),
+        })
     }
 
     impl russh_sftp::server::Handler for TreeServer {
@@ -132,26 +151,12 @@ pub(crate) mod tests {
         ) -> Result<Data, StatusCode> {
             let content = lookup(handle_path(&handle))
                 .flatten()
-                .ok_or(StatusCode::NoSuchFile)?
-                .as_bytes();
-            let start = offset as usize;
-            if start >= content.len() {
-                return Err(StatusCode::Eof);
-            }
-            let end = content.len().min(start + len as usize);
-            Ok(Data {
-                id,
-                data: content[start..end].to_vec(),
-            })
+                .ok_or(StatusCode::NoSuchFile)?;
+            read_at(id, content.as_bytes(), offset, len as usize)
         }
 
         async fn close(&mut self, id: u32, _: SftpHandle) -> Result<Status, StatusCode> {
-            Ok(Status {
-                id,
-                status_code: StatusCode::Ok,
-                error_message: "Ok".into(),
-                language_tag: "en-US".into(),
-            })
+            Ok(ok(id))
         }
     }
 
