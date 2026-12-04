@@ -94,6 +94,9 @@ export type RunOwner = "user" | "agent";
 
 export interface DbTableExport { table: string; rows: number }
 
+/** `rows`: the rows asked about, as they were, with the previews loaded. `stale`: a new walk replaced them meanwhile. */
+export interface CompletedRows { rows: DbValue[][]; partial: boolean; stale: boolean }
+
 interface DatabaseStore {
   sessions: Record<string, DbSessionState>;
   ensure: (sessionId: string, engine: DatabaseEngine) => void;
@@ -143,7 +146,7 @@ interface DatabaseStore {
   exportResults: (sessionId: string, format: ResultExportFormat) => Promise<void>;
   /** Replaces the previews in these result rows of a table tab by whole values; the tab's rows after, and
    *  `partial` when some stay previews (no primary key, or the row is gone). */
-  completeRows: (sessionId: string, tabId: string, indices: readonly number[]) => Promise<{ rows: DbValue[][]; partial: boolean }>;
+  completeRows: (sessionId: string, tabId: string, indices: readonly number[]) => Promise<CompletedRows>;
   exportTable: (sessionId: string, ref: TableRef, format: DbTableExportFormat, database: string | null) => Promise<void>;
   cancelExport: (sessionId: string) => Promise<void>;
   stage: (sessionId: string, action: EditAction) => void;
@@ -322,6 +325,9 @@ const tableExports = new Map<string, Running>();
 /** By tab id: the latest walk through a table tab's rows; a chunk from an older one is dropped. */
 const walks = new Map<string, object>();
 const listings = new Map<string, Promise<void>>();
+/** By session and database key: a schema load in flight, so callers can wait for it. */
+const schemaLoads = new Map<string, Promise<void>>();
+const schemaLoadKey = (sessionId: string, key: string) => `${sessionId}\u0000${key}`;
 
 const stopping = (tokens: Map<string, Running>) => async (sessionId: string) => {
   const running = tokens.get(sessionId);
@@ -491,7 +497,8 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
   const tableTarget = (engine: DatabaseEngine, ref: TableRef): DbTableName => ({ ...ref, qualify: qualifiesTable(engine) });
 
-  const fetchChunk = async (sessionId: string, tabId: string, walk: object) => {
+  /** `keep`: the previous walk's columns, kept on a failed first chunk so its headers can still change the sort. */
+  const fetchChunk = async (sessionId: string, tabId: string, walk: object, keep: DbColumn[] | null = null) => {
     const s = session(sessionId);
     const tab = tabIn(sessionId, tabId);
     const browse = tab?.browse;
@@ -508,7 +515,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (!live() || !now?.browse) return;
       const columns = loaded.length ? now.result?.columns ?? chunk.columns : chunk.columns;
       patch(sessionId, tabId, {
-        result: { columns, rows: loaded.length ? loaded.concat(chunk.rows) : chunk.rows, summary: null },
+        result: { columns, rows: loaded.length ? (now.result?.rows ?? loaded).concat(chunk.rows) : chunk.rows, summary: null },
         browse: { ...now.browse, more: chunk.more, after: chunk.after, loadingSince: null },
       });
       if (loaded.length === 0) {
@@ -521,7 +528,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (!live()) return;
       const error = failed(sessionId, tab.database, e);
       patchBrowse(sessionId, tabId, { loadingSince: null, error: loaded.length ? error : null });
-      if (!loaded.length) patch(sessionId, tabId, { runError: error });
+      if (!loaded.length) patch(sessionId, tabId, { runError: error, ...(keep ? { result: { columns: keep, rows: [], summary: null } } : {}) });
     }
   };
 
@@ -532,14 +539,18 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     if (!s || !tab?.table || !isConnected(sessionId) || asksFirst(sessionId, tabId, () => loadTableData(sessionId, tabId))) return;
     const walk = {};
     walks.set(tabId, walk);
-    const key = primaryKeyOf(schemaOf(s, canonicalDatabase(s, tab.database)).tree, tab.table);
+    const keep = tab.result?.columns ?? null;
     patch(sessionId, tabId, {
       ...NO_RESULT,
       resultTable: tab.table,
       editSource: { schema: tab.table.schema, table: tab.table.table },
-      browse: { key, more: true, after: null, loadingSince: null, error: null, estimate: null, exact: null },
+      browse: { key: [], more: true, after: null, loadingSince: Date.now(), error: null, estimate: null, exact: null },
     });
-    await fetchChunk(sessionId, tabId, walk);
+    await get().loadSchema(sessionId, tab.database);
+    const now = session(sessionId);
+    if (!now || walks.get(tabId) !== walk) return;
+    patchBrowse(sessionId, tabId, { key: primaryKeyOf(schemaOf(now, canonicalDatabase(now, tab.database)).tree, tab.table) });
+    await fetchChunk(sessionId, tabId, walk, keep);
   };
 
   const loadDetails = async (sessionId: string, tabId: string) => {
@@ -586,6 +597,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       runs.delete(sessionId);
       tableExports.delete(sessionId);
       listings.delete(sessionId);
+      for (const k of schemaLoads.keys()) if (k.startsWith(schemaLoadKey(sessionId, ""))) schemaLoads.delete(k);
       for (const tab of session(sessionId)?.tabs ?? []) {
         awaitingDiscard.delete(tab.id);
         walks.delete(tab.id);
@@ -644,16 +656,24 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (!s) return;
       const database = canonicalDatabase(s, name);
       const known = schemaOf(s, database);
-      if (known.loading || (known.tree && !force) || (database === null && !hasOwnSchema(s)) || !isConnected(sessionId)) return;
       const key = dbKey(database);
+      const loadKey = schemaLoadKey(sessionId, key);
+      if (known.loading) return schemaLoads.get(loadKey);
+      if ((known.tree && !force) || (database === null && !hasOwnSchema(s)) || !isConnected(sessionId)) return;
       const put = (change: Partial<DbSchemaState>) =>
         patchSession(sessionId, (cur) => ({ schemas: { ...cur.schemas, [key]: { ...schemaOf(cur, database), ...change } } }));
       put({ loading: true, error: null });
-      try {
-        put({ tree: await dbSchema(sessionId, database), loading: false });
-      } catch (e) {
-        put({ error: failed(sessionId, database, e), loading: false });
-      }
+      const load = (async () => {
+        try {
+          put({ tree: await dbSchema(sessionId, database), loading: false });
+        } catch (e) {
+          put({ error: failed(sessionId, database, e), loading: false });
+        } finally {
+          schemaLoads.delete(loadKey);
+        }
+      })();
+      schemaLoads.set(loadKey, load);
+      await load;
     },
 
     loadWorkspace: async (sessionId) => {
@@ -833,12 +853,13 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const tab = tabIn(sessionId, tabId);
       const result = tab?.result;
       const columns = result?.columns;
-      if (!tab?.table || !result || !columns) return { rows: result?.rows ?? [], partial: false };
+      if (!tab?.table || !result || !columns) return { rows: result?.rows ?? [], partial: false, stale: false };
       const wanted = indices.filter((i) => result.rows[i]?.some((v) => v.t === "text_preview"));
-      if (!wanted.length) return { rows: result.rows, partial: false };
+      if (!wanted.length) return { rows: result.rows, partial: false, stale: false };
       const key = tab.browse?.key ?? [];
       const keyAt = key.map((name) => columns.findIndex((c) => c.name === name));
-      if (!key.length || keyAt.some((c) => c < 0)) return { rows: result.rows, partial: true };
+      if (!key.length || keyAt.some((c) => c < 0)) return { rows: result.rows, partial: true, stale: false };
+      const walk = walks.get(tabId);
       const target = { schema: tab.table.schema, table: tab.table.table, primaryKey: key };
       const keyOf = (row: DbValue[]) => Object.fromEntries(key.map((name, k) => [name, valueText(row[keyAt[k]])]));
       const whole = new Map<number, DbValue[]>();
@@ -858,12 +879,11 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
           whole.set(i, row);
         });
       }
+      const rows = result.rows.map((row, i) => whole.get(i) ?? row);
       const now = tabIn(sessionId, tabId)?.result;
-      if (!now) return { rows: result.rows, partial: true };
-      if (!whole.size) return { rows: now.rows, partial };
-      const rows = now.rows.map((row, i) => (row === result.rows[i] ? whole.get(i) ?? row : row));
-      patch(sessionId, tabId, { result: { ...now, rows } });
-      return { rows, partial };
+      if (!now || walks.get(tabId) !== walk) return { rows, partial, stale: true };
+      if (whole.size) patch(sessionId, tabId, { result: { ...now, rows: now.rows.map((row, i) => (row === result.rows[i] ? whole.get(i) ?? row : row)) } });
+      return { rows, partial, stale: false };
     },
 
     stage: (sessionId, action) => {

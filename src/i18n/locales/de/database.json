@@ -314,6 +314,7 @@
       "ascending": "Aufsteigend",
       "descending": "Absteigend",
       "previewsKept": "Einige lange Werte sind noch Vorschauen: Die Tabelle hat keinen Primärschlüssel, über den sich ihre Zeilen finden lassen, oder die Zeilen gibt es nicht mehr.",
+      "previewLoading": "Der ganze Wert wird geladen…",
       "loading": "Tabellenstruktur wird gelesen…",
       "columns": "Spalten",
       "indexes": "Indizes",

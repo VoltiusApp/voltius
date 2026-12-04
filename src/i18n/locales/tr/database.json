@@ -314,6 +314,7 @@
       "ascending": "Artan",
       "descending": "Azalan",
       "previewsKept": "Bazı uzun değerler hâlâ önizleme: tablonun satırlarını bulmak için birincil anahtarı yok ya da satırlar artık yok.",
+      "previewLoading": "Değerin tamamı yükleniyor…",
       "loading": "Tablo yapısı okunuyor…",
       "columns": "Sütunlar",
       "indexes": "Dizinler",

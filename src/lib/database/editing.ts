@@ -64,7 +64,11 @@ function setCells(s: StagedSnapshot, row: RowKey, cells: CellEdits, original?: r
   const before = s.cells[n] ?? {};
   const merged: Record<number, string | null> = { ...before, ...cells };
   for (const col of Object.keys(cells).map(Number)) {
-    if (sameValue(original?.[col], merged[col])) delete merged[col];
+    // An edit made over a preview would write back only its loaded part.
+    if (original?.[col]?.t === "text_preview") {
+      if (col in before) merged[col] = before[col];
+      else delete merged[col];
+    } else if (sameValue(original?.[col], merged[col])) delete merged[col];
   }
   if (sameEdits(merged, before)) return s;
   const { [n]: _, ...rest } = s.cells;

@@ -27,7 +27,7 @@ import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
 import { ResultsGrid, type GridEditor } from "./shared/ResultsGrid";
 import { ChangesPreview, DiscardStagedPrompt, useResultEditing, type ResultEditing } from "./shared/useResultEditing";
-import { RowsSummary, searchPlaceholderKey, useTableScroll } from "./shared/tableScroll";
+import { RowsSummary, searchPlaceholderKey, useTableScroll, useWholeRow } from "./shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
 import { menuItems, resultsExportHeader, useResultsExportChoices } from "./shared/ExportControls";
@@ -477,6 +477,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const editing = useResultEditing(sessionId, session, connection, indices);
   const scroll = useTableScroll(sessionId, tab);
   const completeRows = useDatabaseStore((s) => s.completeRows);
+  const wholeRow = useWholeRow(sessionId, tab);
   const [selection, setSelection] = useState<ReadonlySet<RowKey>>(new Set());
   const [reviewing, setReviewing] = useState(false);
   const columns = result?.columns;
@@ -491,7 +492,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const copy = async () => {
     if (!result?.columns) return;
     const shown = editing.rows.map((r) => resultIndex(r.key));
-    const { rows: whole } = await completeRows(sessionId, tab.id, shown.flatMap((i) => (i === null ? [] : [i])));
+    const { rows: whole } = await completeRows(sessionId, tab.id, shown.flatMap((i) => (i === null ? [] : [i]))).catch(() => result);
     const cells = editing.rows.map((r, n) => r.cells.map((v, c) => (v.t === "text_preview" ? whole[shown[n] ?? -1]?.[c] ?? v : v)));
     await writeClipboard(toTsv(result.columns, cells));
     flash();
@@ -501,10 +502,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     selected: selection,
     onSelect: setSelection,
     onSet: (row, col, value) => editing.setCells(row, { [col]: value }),
-    wholeValue: async (row) => {
-      const i = resultIndex(row.key);
-      return i === null || !(await completeRows(sessionId, tab.id, [i])).partial;
-    },
+    wholeValue: (row) => wholeRow(row.key),
     onUndo: () => editing.dispatch({ type: "undo" }),
   };
   const review = reviewing && editing.count > 0 && editing.plan;

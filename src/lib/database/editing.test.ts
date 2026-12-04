@@ -174,6 +174,13 @@ describe("toChanges", () => {
     expect(deleted.original).toEqual({ id: "1", name: "Ann" });
   });
 
+  it("refuses an edit made over a preview, keeping the other cells", () => {
+    const preview: DbValue = { t: "text_preview", v: { len: 5000, text: "long" } };
+    const original = [int(1), text("Ann"), preview];
+    const s = run({ type: "set", row: resultRowKey(0), cells: { 1: "Anna", 2: "long… plus" }, original }).current;
+    expect(s.cells[0]).toEqual({ 1: "Anna" });
+  });
+
   it("finds the result row a grid row shows", () => {
     expect(resultIndex(resultRowKey(4))).toBe(4);
     expect(resultIndex("n1")).toBeNull();

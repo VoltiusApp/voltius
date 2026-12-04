@@ -329,6 +329,7 @@
       "ascending": "Crescente",
       "descending": "Decrescente",
       "previewsKept": "Alguns valores longos continuam a ser pré-visualizações: a tabela não tem chave primária para encontrar as suas linhas, ou as linhas já não existem.",
+      "previewLoading": "A carregar o valor completo…",
       "loading": "A ler a estrutura da tabela…",
       "columns": "Colunas",
       "indexes": "Índices",

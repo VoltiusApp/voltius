@@ -314,6 +314,7 @@
       "ascending": "Ascending",
       "descending": "Descending",
       "previewsKept": "Some long values are still previews: this table has no primary key to find their rows by, or the rows are gone.",
+      "previewLoading": "Loading the whole value…",
       "loading": "Reading the table's structure…",
       "columns": "Columns",
       "indexes": "Indexes",

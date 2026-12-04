@@ -344,6 +344,7 @@
       "ascending": "Vzestupně",
       "descending": "Sestupně",
       "previewsKept": "Některé dlouhé hodnoty jsou stále jen náhledy: tabulka nemá primární klíč, podle kterého by se jejich řádky daly najít, nebo řádky už neexistují.",
+      "previewLoading": "Načítání celé hodnoty…",
       "loading": "Načítání struktury tabulky…",
       "columns": "Sloupce",
       "indexes": "Indexy",

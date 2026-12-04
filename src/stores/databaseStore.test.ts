@@ -1006,6 +1006,65 @@ describe("databaseStore", () => {
       expect(gone.rows[0][1]).toEqual(preview);
     });
 
+    const previewed = (more = false): DbRowsChunk => ({
+      columns: [{ name: "id", type_name: "int8" }, { name: "name", type_name: "text" }],
+      rows: [[{ t: "int", v: 1 }, { t: "text_preview", v: { len: 5000, text: "a" } }]],
+      more,
+      after: more ? ["1"] : null,
+    });
+    const whole: DbValue = { t: "text", v: "a".repeat(5000) };
+
+    it("waits for the schema loading meanwhile, so the walk pages by the primary key", async () => {
+      let done = (_: DbSchemaTree) => {};
+      db.dbSchema.mockImplementationOnce(() => new Promise<DbSchemaTree>((r) => { done = r; }));
+      const loading = store().loadSchema(ID, null);
+      tables({ "public.orders": 1 });
+      const opening = store().openTable(ID, orders);
+      done(keyed);
+      await loading;
+      await opening;
+      expect(db.dbSchema).toHaveBeenCalledTimes(1);
+      expect(rowsRequest(0).primaryKey).toEqual(["id"]);
+    });
+
+    it("keeps the headers when a sort fails, so the sort can be changed back", async () => {
+      tables({ "public.orders": 1 });
+      await store().openTable(ID, orders);
+      db.dbTableRows.mockRejectedValueOnce(new Error("could not identify an ordering operator for type json"));
+      await store().setTableSort(ID, { column: "n", descending: false });
+      expect(state().runError?.message).toContain("ordering operator");
+      expect(state().result).toEqual({ columns: [{ name: "n", type_name: "int4" }], rows: [], summary: null });
+    });
+
+    it("drops whole values that arrive after a new walk started", async () => {
+      withSchema();
+      db.dbTableRows.mockResolvedValueOnce(previewed());
+      await store().openTable(ID, orders);
+      let answer = (_: (DbValue | null)[]) => {};
+      db.dbTableValues.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+      const completing = store().completeRows(ID, state().id, [0]);
+      db.dbTableRows.mockResolvedValueOnce(previewed());
+      await store().setTableSort(ID, { column: "name", descending: false });
+      answer([whole]);
+      const done = await completing;
+      expect(done.stale).toBe(true);
+      expect(state().result?.rows[0][1].t).toBe("text_preview");
+    });
+
+    it("keeps whole values loaded while the next chunk was on its way", async () => {
+      withSchema();
+      db.dbTableRows.mockResolvedValueOnce(previewed(true));
+      await store().openTable(ID, orders);
+      const release = pending();
+      const more = store().loadMoreRows(ID, state().id);
+      db.dbTableValues.mockResolvedValueOnce([whole]);
+      expect((await store().completeRows(ID, state().id, [0])).stale).toBe(false);
+      release(chunk([2]));
+      await more;
+      expect(state().result?.rows[0][1]).toEqual(whole);
+      expect(state().result?.rows).toHaveLength(2);
+    });
+
     it("runs a query in another tab while a chunk loads", async () => {
       const release = pending();
       const opening = store().openTable(ID, orders);

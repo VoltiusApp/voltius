@@ -329,6 +329,7 @@
       "ascending": "Crescente",
       "descending": "Decrescente",
       "previewsKept": "Alguns valores longos ainda são prévias: a tabela não tem chave primária para encontrar as linhas deles, ou as linhas não existem mais.",
+      "previewLoading": "Carregando o valor completo…",
       "loading": "Lendo a estrutura da tabela…",
       "columns": "Colunas",
       "indexes": "Índices",

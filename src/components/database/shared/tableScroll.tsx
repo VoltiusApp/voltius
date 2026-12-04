@@ -7,6 +7,8 @@ import {
 } from "@/stores/databaseStore";
 import { formatNumber } from "@/utils/localeFormat";
 import { ResultsSummary } from "./ResultsSummary";
+import { resultIndex, type RowKey } from "@/lib/database/editing";
+import { describeError } from "@/services/backendErrors";
 
 export interface GridSort { value: DbSort | null; onSort: (column: string) => void }
 
@@ -24,7 +26,7 @@ export function useNearEnd(range: Range, count: number, onNearEnd: (() => void) 
 
 export interface TableScroll {
   /** Props for `ResultsGrid` (and the mobile cards, which take `onNearEnd` and `footer`). */
-  grid: { sort: GridSort; onNearEnd: () => void; footer: ReactNode };
+  grid: { sort: GridSort; onNearEnd?: () => void; footer: ReactNode };
   /** Columns are sized from the first chunk, so they hold still as more rows arrive. */
   measured: (rows: DbValue[][]) => DbValue[][];
 }
@@ -39,10 +41,27 @@ export function useTableScroll(sessionId: string, tab: DbQueryTab): TableScroll 
   return {
     grid: {
       sort: { value: tab.sort, onSort: (column) => void setTableSort(sessionId, nextSort(tab.sort, column)) },
-      onNearEnd: () => void loadMoreRows(sessionId, tab.id),
+      // While searching, the shown rows are few and always near their end: loading on that would never stop.
+      onNearEnd: tab.resultsFilter ? undefined : () => void loadMoreRows(sessionId, tab.id),
       footer: <TableRowsFooter sessionId={sessionId} tab={tab} />,
     },
     measured: (rows) => rows.slice(0, TABLE_CHUNK_ROWS),
+  };
+}
+
+/** Loads the whole values behind a row's previews: null when it may be edited, else why not ("" when a new walk replaced it). */
+export function useWholeRow(sessionId: string, tab: DbQueryTab): (key: RowKey) => Promise<string | null> {
+  const { t } = useTranslation();
+  const completeRows = useDatabaseStore((s) => s.completeRows);
+  return async (key) => {
+    const i = resultIndex(key);
+    if (i === null) return null;
+    try {
+      const { partial, stale } = await completeRows(sessionId, tab.id, [i]);
+      return stale ? "" : partial ? t("database.table.previewsKept") : null;
+    } catch (e) {
+      return describeError(e, t);
+    }
   };
 }
 

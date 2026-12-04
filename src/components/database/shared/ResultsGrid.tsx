@@ -51,8 +51,8 @@ export interface GridEditor extends CellEditing {
   onSelect: (keys: ReadonlySet<RowKey>) => void;
   onSet: (row: GridRow, col: number, value: string | null) => void;
   onUndo: () => void;
-  /** Loads the whole values behind the row's previews; false when some stay previews. */
-  wholeValue?: (row: GridRow) => Promise<boolean>;
+  /** Loads the whole values behind the row's previews: null when done, else why not ("" to say nothing). */
+  wholeValue?: (row: GridRow) => Promise<string | null>;
 }
 
 interface Props {
@@ -80,6 +80,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
   const [ownSelection, setOwnSelection] = useState<ReadonlySet<RowKey>>(new Set());
   const [active, setActive] = useState<Cell | null>(null);
   const [editing, setEditing] = useState<Cell | null>(null);
+  const [pending, setPending] = useState<Cell | null>(null);
   const [hint, setHint] = useTransientHint();
   const anchor = useRef<RowKey | null>(null);
   const selected = editor?.selected ?? ownSelection;
@@ -137,13 +138,24 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
   const startEdit = async (cell: Cell) => {
     const row = rows[indexOf(cell.row)];
     if (!editor || !row) return;
-    const block = cellBlock(editor, row, cell.col, t);
-    if (block) return setHint(block);
-    if (row.original[cell.col]?.t === "text_preview" && editor.wholeValue && !(await editor.wholeValue(row))) {
-      return setHint(t("database.table.previewsKept"));
+    if (row.original[cell.col]?.t === "text_preview" && editor.wholeValue) {
+      setPending(cell);
+      const why = await editor.wholeValue(row);
+      if (why === null) return;
+      setPending(null);
+      if (why) setHint(why);
+      return;
     }
-    setEditing(cell);
+    const block = cellBlock(editor, row, cell.col, t);
+    if (block) setHint(block);
+    else setEditing(cell);
   };
+  useEffect(() => {
+    const row = pending && rows[indexOf(pending.row)];
+    if (!pending || !row || row.original[pending.col]?.t === "text_preview") return;
+    setPending(null);
+    void startEdit(pending);
+  }, [rows, pending]);
 
   const finishEdit = (row: GridRow, col: number, value?: string | null) => {
     if (value !== undefined) editor?.onSet(row, col, value);

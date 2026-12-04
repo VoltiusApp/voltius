@@ -99,3 +99,32 @@ test("sortable headers show the order and cycle it", () => {
   fireEvent.click(id);
   expect(onSort).toHaveBeenCalledWith("id");
 });
+
+test("editing a preview waits for the whole value, then opens the editor on it", async () => {
+  const columns = [{ name: "id", type_name: "int4" }, { name: "note", type_name: "text" }];
+  const gridRow = (note: DbValue): GridRow => {
+    const cells: DbValue[] = [{ t: "int", v: 1 }, note];
+    return { key: "r0", cells, original: cells, state: "clean", edited: new Set(), unset: new Set() };
+  };
+  let answer = (_: string | null) => {};
+  const wholeValue = vi.fn(() => new Promise<string | null>((r) => { answer = r; }));
+  const editor = {
+    columnEditable: [true, true], nullable: [false, true], blocked: null,
+    selected: new Set<string>(), onSelect: vi.fn(), onSet: vi.fn(), onUndo: vi.fn(), wholeValue,
+  };
+  const grid = (row: GridRow) => (
+    <ResultsGrid columns={columns} measured={[[...row.cells]]} rows={[row]} kinds={["number", "text"]} query="" editor={editor} />
+  );
+  const rect = { x: 0, y: 0, top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600, toJSON: () => ({}) } as DOMRect;
+  const laidOut = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(rect);
+  const preview = gridRow({ t: "text_preview", v: { len: 5000, text: "abc" } });
+  const { rerender } = render(grid(preview));
+  fireEvent.doubleClick(screen.getByText("abc…"));
+  expect(wholeValue).toHaveBeenCalledWith(preview);
+  expect(screen.queryByRole("textbox")).toBeNull();
+  answer(null);
+  await Promise.resolve();
+  rerender(grid(gridRow({ t: "text", v: "abc".repeat(2000) })));
+  expect((await screen.findByRole("textbox") as HTMLInputElement).value).toBe("abc".repeat(2000));
+  laidOut.mockRestore();
+});

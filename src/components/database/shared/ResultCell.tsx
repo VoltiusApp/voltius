@@ -79,6 +79,7 @@ export function cellBlock(editing: CellEditing, row: GridRow, col: number, t: TF
   if (editing.blocked) return editing.blocked;
   if (row.state === "deleted") return t("database.workspace.edit.deletedRow");
   if (!editing.columnEditable[col] || row.original[col]?.t === "bytes") return t("database.workspace.edit.readOnlyColumn");
+  if (row.original[col]?.t === "text_preview") return t("database.table.previewLoading");
   return null;
 }
 
