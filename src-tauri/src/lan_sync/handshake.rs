@@ -5,7 +5,7 @@ use super::protocol::{
     MAX_FRAME, PROTOCOL_VERSION,
 };
 use hkdf::Hkdf;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 use snow::StatelessTransportState;
 use std::sync::Arc;
@@ -1023,7 +1023,7 @@ mod tests {
             for _ in 0..16 {
                 let (a, mut b) = duplex(64 * 1024);
                 let mut garbage = [0u8; 64];
-                rand::Rng::fill(&mut rand::thread_rng(), &mut garbage[..]);
+                rand::Rng::fill_bytes(&mut rand::rng(), &mut garbage[..]);
                 b.write_all(&garbage).await.unwrap();
                 b.shutdown().await.unwrap();
                 let r = handshake(a, initiator, &identity("dev-a"), &[k]).await;
@@ -1354,5 +1354,26 @@ mod tests {
         };
         let codes = [run().await, run().await, run().await];
         assert!(codes[0] != codes[1] || codes[1] != codes[2]);
+    }
+}
+
+/// Pinned from the crypto crates this format was written with: an upgrade that changes the
+/// bytes on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+    use crate::crypto::hex;
+
+    #[test]
+    fn proofs_and_sas_are_stable() {
+        assert_eq!(
+            hex(&proof(&[12; 32], &[13; 32], true)),
+            "2f8e610e9058bc5fee0a3c4a2d31492cba3ead76df95b3db47cf9227938d5bd7"
+        );
+        assert_eq!(sas(&[14; 32], &[15; 32], &[16; 32]), 154959);
+        assert_eq!(
+            hex(&sas_commit(&[14; 32], &[15; 32])),
+            "4d1644ebcfaa7eb70255546af0a4e11998cf94507b98f5290d7134534b6929f1"
+        );
     }
 }

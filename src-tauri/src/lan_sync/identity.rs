@@ -37,7 +37,7 @@ impl DeviceKey {
 
     pub fn generate() -> Self {
         let mut private = [0u8; 32];
-        rand::Rng::fill(&mut rand::rngs::OsRng, &mut private);
+        rand::Rng::fill_bytes(&mut voltius_crypto::os_rng(), &mut private);
         Self::from_private(private)
     }
 
@@ -124,5 +124,29 @@ mod tests {
             &sig
         ));
         assert!(!verify_signature(&k.public, b"hello", &sig[..63]));
+    }
+}
+
+/// Pinned from the crypto crates this format was written with: an upgrade that changes the
+/// bytes on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+    use crate::crypto::hex;
+
+    #[test]
+    fn device_keys_and_signatures_are_stable() {
+        assert_eq!(
+            hex(&derive_auth_key(&[6; 32])),
+            "f4297a145466a0146296431a0834a7fe8e35be0ee32435b60b048ab6f8f86ade"
+        );
+        let key = DeviceKey::from_private([8; 32]);
+        assert_eq!(
+            hex(&key.public),
+            "1398f62c6d1a457c51ba6a4b5f3dbd2f69fca93216218dc8997e416bd17d93ca"
+        );
+        let sig = key.sign(b"voltius known answer");
+        assert_eq!(hex(&sig), "83a442a8d06324b8e162e1a723bf7a24e341eaae76248ade128fc66625fbdee1cc73685943016a6da88499a8f6fc1bac30d0d3e76fdc7c606da4e2519642860b");
+        assert!(verify_signature(&key.public, b"voltius known answer", &sig));
     }
 }

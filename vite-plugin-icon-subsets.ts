@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import type { Plugin, ResolvedConfig } from "vite";
-import { DEVICON_PLAIN_NAMES } from "./src/utils/deviconPlainNames";
+import { DEVICON_PLAIN_NAMES } from "./src/utils/deviconPlainNames.ts";
 
 const LUCIDE_ID = "virtual:lucide-subset";
 const DEVICON_PLAIN_ID = "virtual:devicon-plain-subset";
@@ -10,6 +10,8 @@ const DEVICON_PLAIN_ID = "virtual:devicon-plain-subset";
 interface IconifyJSON {
   prefix: string;
   icons: Record<string, unknown>;
+  /** Old names of renamed icons, each pointing at its new name (or at another alias). */
+  aliases?: Record<string, { parent: string }>;
   width?: number;
   height?: number;
 }
@@ -36,13 +38,24 @@ function usedLucideNames(): Set<string> {
   return used;
 }
 
-function subset(data: IconifyJSON, names: Iterable<string>, warn: (msg: string) => void): IconifyJSON {
+export function subset(data: IconifyJSON, names: Iterable<string>, warn: (msg: string) => void): IconifyJSON {
   const icons: Record<string, unknown> = {};
+  const aliases: Record<string, { parent: string }> = {};
+  // A name the set now lists as an alias keeps working: the alias goes in with what it points at.
+  const add = (name: string): boolean => {
+    if (data.icons[name]) {
+      icons[name] = data.icons[name];
+      return true;
+    }
+    const alias = data.aliases?.[name];
+    if (!alias || !add(alias.parent)) return false;
+    aliases[name] = alias;
+    return true;
+  };
   for (const name of names) {
-    if (data.icons[name]) icons[name] = data.icons[name];
-    else warn(`[icon-subsets] icon not found in @iconify-json/${data.prefix}: "${name}"`);
+    if (!add(name)) warn(`[icon-subsets] icon not found in @iconify-json/${data.prefix}: "${name}"`);
   }
-  return { prefix: data.prefix, icons, width: data.width, height: data.height };
+  return { prefix: data.prefix, icons, aliases, width: data.width, height: data.height };
 }
 
 /** Emits only the icons the app uses, so the full Iconify sets never reach the bundle. */

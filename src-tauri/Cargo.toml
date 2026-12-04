@@ -54,20 +54,20 @@ thiserror = "2"
 log = "0.4"
 tauri-plugin-log = "2"
 voltius-diagnostics = { path = "../crates/voltius-diagnostics" }
-chacha20poly1305 = { version = "0.10", features = ["rand_core"] }
+chacha20poly1305 = { version = "0.11", features = ["getrandom"] }
 voltius-crypto = { path = "../crates/voltius-crypto" }
 voltius-db = { path = "../crates/voltius-db" }
-hkdf = "0.12"
-hmac = "0.12"
-snow = "0.9"
-sha2 = "0.10"
+hkdf = "0.13"
+hmac = "0.13"
+snow = "0.10"
+sha2 = "0.11"
 zeroize = "1"
-rand = "0.8"
+rand = "0.10"
 mdns-sd = "0.21"
 if-addrs = "0.15"
 socket2 = { version = "0.6", features = ["all"] }
-x25519-dalek = { version = "2", features = ["static_secrets"] }
-ed25519-dalek = "2"
+x25519-dalek = { version = "3", features = ["static_secrets"] }
+ed25519-dalek = "3"
 keyring-core = "1"
 base64 = "0.22"
 hostname = "0.4"
@@ -78,7 +78,8 @@ ruzstd = "0.9"
 tar = "0.4"
 flate2 = "1"
 portable-pty = "0.9"
-ssh-key = { version = "0.6", features = ["ed25519", "p256", "p384", "p521", "rsa", "encryption"] }
+ssh-key = { version = "0.6", features = ["ed25519", "p256", "p384", "p521", "rsa", "encryption", "getrandom"] }
+# Stays on 0.9: ssh-key 0.6 (its newest stable line) converts from rsa 0.9 keys.
 rsa = { version = "0.9", features = ["getrandom"] }
 sysinfo = "0.39"
 # Pure-Rust font enumeration for the theme editor's font pickers. `fontdb` scans the

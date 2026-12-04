@@ -1,5 +1,5 @@
 use chacha20poly1305::{
-    aead::{Aead, AeadCore, KeyInit, OsRng},
+    aead::{Aead, Generate, KeyInit},
     Key, XChaCha20Poly1305, XNonce,
 };
 use serde::{Deserialize, Serialize};
@@ -41,9 +41,10 @@ pub fn encrypt_payload(
     };
     let payload_json = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
 
-    let key = Key::from_slice(&enc_key);
+    let key =
+        &Key::try_from(enc_key.as_slice()).map_err(|_| "enc_key must be 32 bytes".to_string())?;
     let cipher = XChaCha20Poly1305::new(key);
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let nonce = XNonce::generate();
     let ciphertext = cipher
         .encrypt(&nonce, payload_json.as_slice())
         .map_err(|e| format!("Encryption failed: {e}"))?;
@@ -97,12 +98,13 @@ fn decrypt_blob(enc_key: &[u8], blob: &[u8]) -> Result<BlobPayload, String> {
         return Err("Blob malformed".to_string());
     }
     let nonce_start = 4 + header_len;
-    let nonce = XNonce::from_slice(&blob[nonce_start..nonce_start + NONCE_LEN]);
+    let nonce = XNonce::try_from(&blob[nonce_start..nonce_start + NONCE_LEN])
+        .map_err(|_| "Blob malformed".to_string())?;
     let ciphertext = &blob[nonce_start + NONCE_LEN..];
-    let key = Key::from_slice(enc_key);
+    let key = &Key::try_from(enc_key).map_err(|_| "enc_key must be 32 bytes".to_string())?;
     let cipher = XChaCha20Poly1305::new(key);
     let plaintext = cipher
-        .decrypt(nonce, ciphertext)
+        .decrypt(&nonce, ciphertext)
         .map_err(|_| "Decryption failed — wrong key or corrupted blob".to_string())?;
     serde_json::from_slice(&plaintext).map_err(|e| e.to_string())
 }
@@ -283,9 +285,10 @@ pub fn backup_export(
     };
     let payload_json = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
 
-    let key = Key::from_slice(&enc_key);
+    let key =
+        &Key::try_from(enc_key.as_slice()).map_err(|_| "enc_key must be 32 bytes".to_string())?;
     let cipher = XChaCha20Poly1305::new(key);
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let nonce = XNonce::generate();
     let ciphertext = cipher
         .encrypt(&nonce, payload_json.as_slice())
         .map_err(|e| format!("Encryption failed: {e}"))?;
@@ -752,5 +755,20 @@ mod tests {
     fn restore_dest_ignores_unknown_subdirectories() {
         let dir = std::path::Path::new("/cfg");
         assert_eq!(restore_dest(dir, "plugins/plugin-docker/index.js"), None);
+    }
+}
+
+/// Pinned from the crypto crates this format was written with: an upgrade that changes the
+/// bytes on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+
+    #[test]
+    fn an_existing_blob_still_decrypts() {
+        let blob = crate::commands::crypto::decode_hex("0d0000007b2276657273696f6e223a327d1749ba6ca9fc3e90fb7a71871c4df3c0d737bff4e9b1a49acea2c6ccae70bfddac8c051a333b75341ef318862cdd777d45f1c659161e6ab7710d051fcaa0e9863267a08c61889a25efff11b0189c2b97e898334810d14f7889ca5ea18dc4d4b1e15b8e2168f69fbb").unwrap();
+        let payload = decrypt_blob(&[9; 32], &blob).unwrap();
+        assert_eq!(payload.files["a.json"], "{}");
+        assert_eq!(payload.secrets["s"], "x");
     }
 }
