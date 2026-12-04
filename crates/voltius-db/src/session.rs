@@ -335,6 +335,8 @@ enum Guard {
     Step(Step),
 }
 
+const UNGUARDED: Option<Guard> = None;
+
 impl Guard {
     async fn begin<D: Driver>(self, driver: &mut D) -> Result<Option<&'static str>, DbError> {
         match self {
@@ -368,15 +370,6 @@ macro_rules! guarded {
             None => $work.await,
         }
     };
-}
-
-async fn run_guarded<D: Driver>(
-    driver: &mut D,
-    guard: Option<Guard>,
-    sql: &str,
-    out: &mut Out<'_>,
-) -> Result<(), DbError> {
-    guarded!(driver, guard, driver.run(sql, out))
 }
 
 pub(crate) async fn bound_rows<D: Driver>(
@@ -857,11 +850,10 @@ impl<D: Driver> Conn<D> {
         guard: Option<Guard>,
     ) -> Result<ExecSummary, DbError> {
         let started = Instant::now();
-        let gate = self.gate.clone();
         let mut out = Out::new(sink, opts);
-        let work = run_guarded(self.driver()?, guard, sql, &mut out);
-        let result = gate.run(work).await;
-        self.settle(result).map(|()| out.finish(started))
+        let sent = &mut out;
+        reading!(self, guard, |driver, _engine| driver.run(sql, sent))?;
+        Ok(out.finish(started))
     }
 
     async fn user_run(
@@ -890,9 +882,7 @@ impl<D: Driver> Conn<D> {
     }
 
     async fn probe(&mut self) -> Result<bool, DbError> {
-        let gate = self.gate.clone();
-        let result = gate.run(self.driver()?.in_transaction()).await;
-        self.settle(result)
+        reading!(self, UNGUARDED, |driver, _engine| driver.in_transaction())
     }
 
     // `assumed` stands in when the probe fails on a session that is still open.
@@ -918,10 +908,13 @@ impl<D: Driver> Conn<D> {
         if render == Render::Bind && self.read_only {
             return Err(DbError::new(DbErrorKind::ReadOnly, "read-only session"));
         }
-        let (engine, gate) = (self.engine, self.gate.clone());
-        let work = edit_changes(self.driver()?, engine, target, changes, render);
-        let result = gate.run(work).await;
-        self.settle(result)
+        let step = match render {
+            Render::Display => self.step(),
+            Render::Bind => UNGUARDED,
+        };
+        reading!(self, step, |driver, engine| {
+            edit_changes(driver, engine, target, changes, render)
+        })
     }
 
     // A transport failure leaves the driver unusable, so later runs report a closed session.
@@ -1081,10 +1074,8 @@ impl<D: Driver> Session for Conn<D> {
         if !state.open {
             return Ok(state);
         }
-        let gate = self.gate.clone();
         let finish = transaction_end(self.engine, commit);
-        let result = gate.run(self.driver()?.batch(finish)).await;
-        let ended = self.settle(result);
+        let ended = reading!(self, UNGUARDED, |driver, _engine| driver.batch(finish));
         let _ = self.refresh(ended.is_err(), 0).await;
         ended.map(|()| self.tx)
     }
@@ -1341,7 +1332,7 @@ mod tests {
             out: &mut Out<'_>,
         ) -> Result<(), DbError> {
             let answer = |cells: &[&str]| cells.iter().map(|c| Value::Text((*c).into())).collect();
-            if sql.contains("pragma_table_xinfo") {
+            if sql.contains("pragma_table_xinfo") || sql.contains("pg_attribute") {
                 out.begin(Vec::new());
                 out.push(|| answer(&["id", "INTEGER"]));
             } else if sql == "SELECT 'main'" {
@@ -1369,7 +1360,7 @@ mod tests {
             restore: None,
             refuse_open: true,
         };
-        run_guarded(driver, Some(Guard::Tx(guard)), "q", &mut out).await
+        guarded!(driver, Some(Guard::Tx(guard)), driver.run("q", &mut out))
     }
 
     #[test]
@@ -1665,6 +1656,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_typed_begin_in_manual_mode_is_not_doubled() {
+        let mut session = with_table().await;
+        run(&mut *session, "BEGIN", MANUAL).await.unwrap();
+        let opened = TxState {
+            open: true,
+            statements: 0,
+        };
+        assert_eq!(session.transaction(), opened);
+        run(&mut *session, "COMMIT", MANUAL).await.unwrap();
+        assert_eq!(session.transaction(), TxState::default());
+    }
+
+    #[tokio::test]
     async fn generated_reads_do_not_open_or_count() {
         let mut session = with_table().await;
         run(&mut *session, "SELECT 1", EXEC).await.unwrap();
@@ -1725,5 +1729,13 @@ mod tests {
         ];
         assert_eq!(log, &kept);
         assert_eq!(conn.transaction().statements, 2);
+
+        let (target, change) = delete_one();
+        let changes = [change];
+        conn.driver.as_mut().unwrap().log.clear();
+        conn.preview_changes(&target, &changes).await.unwrap();
+        let log = &conn.driver.as_ref().unwrap().log;
+        let previewed = ["SAVEPOINT voltius_step", "RELEASE SAVEPOINT voltius_step"];
+        assert_eq!(log, &previewed);
     }
 }

@@ -699,18 +699,47 @@ pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
     )
 }
 
-#[rustfmt::skip]
-const TRANSACTION_CONTROL: &[&str] = &[
-    "BEGIN", "START", "COMMIT", "END", "ROLLBACK", "ABORT", "SAVEPOINT", "RELEASE", "PREPARE",
-    "SAVE",
-];
+fn transaction_control(engine: Engine, word: &str, next: Option<&str>) -> bool {
+    let is = |keywords: &[&str]| is_any(word, keywords);
+    let followed_by = |keywords: &[&str]| next.is_some_and(|n| is_any(n, keywords));
+    match engine {
+        Engine::Postgres => {
+            is(&[
+                "BEGIN",
+                "COMMIT",
+                "END",
+                "ROLLBACK",
+                "ABORT",
+                "SAVEPOINT",
+                "RELEASE",
+            ]) || (is(&["START", "PREPARE"]) && followed_by(&["TRANSACTION"]))
+        }
+        Engine::Mysql | Engine::Mariadb => {
+            is(&["COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "XA"])
+                || (is(&["BEGIN"]) && (next.is_none() || followed_by(&["WORK"])))
+                || (is(&["START"]) && followed_by(&["TRANSACTION"]))
+        }
+        Engine::Mssql => {
+            is(&["COMMIT", "ROLLBACK"])
+                || (is(&["BEGIN", "SAVE"]) && followed_by(&["TRAN", "TRANSACTION", "DISTRIBUTED"]))
+        }
+        Engine::Sqlite => is(&["BEGIN", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE"]),
+    }
+}
 
 pub(crate) fn controls_transaction(engine: Engine, sql: &str) -> bool {
     with_statements(engine, is_mysql(engine), sql, |statements| {
         statements.iter().any(|s| {
-            s.words()
-                .next()
-                .is_some_and(|w| is_any(w, TRANSACTION_CONTROL))
+            let words: Vec<&str> = s.words().collect();
+            // T-SQL needs no separator, so a control word anywhere starts a statement of its own.
+            let starts = if engine == Engine::Mssql {
+                words.len()
+            } else {
+                1
+            };
+            let next = |i: usize| words.get(i + 1).copied();
+            let control = |(i, word): (usize, &&str)| transaction_control(engine, word, next(i));
+            words.iter().enumerate().take(starts).any(control)
         })
     })
 }
@@ -1111,17 +1140,58 @@ mod tests {
 
     #[test]
     fn detects_transaction_control() {
-        let control = "begin|SELECT 1; COMMIT|start transaction|END|rollback to savepoint a";
-        for sql in control.split('|') {
-            assert!(controls_transaction(Postgres, sql), "{sql}");
-        }
-        assert!(controls_transaction(Mssql, "SAVE TRAN s"));
-        for sql in [
-            "SELECT 'commit'",
-            "UPDATE t SET begin = 1",
-            "-- commit\nSELECT 1",
-        ] {
-            assert!(!controls_transaction(Postgres, sql), "{sql}");
+        let control = [
+            (
+                Postgres,
+                "begin|SELECT 1; COMMIT|start transaction|END|rollback to savepoint a",
+            ),
+            (
+                Postgres,
+                "ABORT|RELEASE SAVEPOINT a|PREPARE TRANSACTION 'x'|COMMIT PREPARED 'x'",
+            ),
+            (
+                Mysql,
+                "BEGIN|begin work|START TRANSACTION|SAVEPOINT a|RELEASE SAVEPOINT a",
+            ),
+            (Mariadb, "XA START 'x'|ROLLBACK|SELECT 1; COMMIT"),
+            (
+                Mssql,
+                "SAVE TRAN s|BEGIN TRANSACTION|BEGIN DISTRIBUTED TRANSACTION|COMMIT",
+            ),
+            (
+                Mssql,
+                "SELECT 1 COMMIT TRANSACTION|BEGIN TRY ROLLBACK END TRY BEGIN CATCH END CATCH",
+            ),
+            (
+                Sqlite,
+                "BEGIN IMMEDIATE|END|COMMIT|SAVEPOINT a|RELEASE a|ROLLBACK",
+            ),
+        ];
+        let plain = [
+            (
+                Postgres,
+                "SELECT 'commit'|UPDATE t SET begin = 1|-- commit\nSELECT 1",
+            ),
+            (Postgres, "PREPARE s AS SELECT 1|START REPLICA"),
+            (
+                Mysql,
+                "PREPARE s FROM 'SELECT 1'|START REPLICA|UPDATE t SET `commit` = 1",
+            ),
+            (Mariadb, "BEGIN NOT ATOMIC SELECT 1; END"),
+            (
+                Mssql,
+                "BEGIN TRY SELECT 1 END TRY BEGIN CATCH END CATCH|BEGIN SELECT 1 END",
+            ),
+            (Mssql, "SELECT [commit] FROM t"),
+            (Sqlite, "SELECT 'begin'|ABORT"),
+        ];
+        for (expected, cases) in [(true, &control[..]), (false, &plain[..])] {
+            for &(engine, list) in cases {
+                for sql in list.split('|') {
+                    let got = controls_transaction(engine, sql);
+                    assert_eq!(got, expected, "{engine:?}: {sql}");
+                }
+            }
         }
     }
 }
