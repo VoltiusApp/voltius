@@ -1,3 +1,4 @@
+use crate::edit::invalid;
 use crate::{DbError, Engine};
 use serde::Serialize;
 use std::ops::Range;
@@ -23,6 +24,7 @@ struct Lexer<'a> {
     pos: usize,
     exec_comments: usize,
     backslash: bool,
+    unterminated: bool,
 }
 
 fn is_mysql(engine: Engine) -> bool {
@@ -96,7 +98,19 @@ fn row_lock(pair: &[&str]) -> bool {
     is_any(pair[0], &["FOR"]) && is_any(pair[1], &["UPDATE", "SHARE", "KEY", "NO"])
 }
 
-impl Lexer<'_> {
+impl<'a> Lexer<'a> {
+    fn new(engine: Engine, sql: &'a str, backslash: bool) -> Self {
+        Self {
+            engine,
+            sql,
+            bytes: sql.as_bytes(),
+            pos: 0,
+            exec_comments: 0,
+            backslash,
+            unterminated: false,
+        }
+    }
+
     fn peek(&self, offset: usize) -> Option<u8> {
         self.bytes.get(self.pos + offset).copied()
     }
@@ -141,6 +155,7 @@ impl Lexer<'_> {
             }
         }
         self.pos = self.pos.min(self.bytes.len());
+        self.unterminated = true;
     }
 
     fn skip_dollar_quote(&mut self) -> bool {
@@ -156,7 +171,10 @@ impl Lexer<'_> {
         let tag = &self.sql[self.pos..=tag_end];
         self.pos = match self.sql[tag_end + 1..].find(tag) {
             Some(at) => tag_end + 1 + at + tag.len(),
-            None => self.bytes.len(),
+            None => {
+                self.unterminated = true;
+                self.bytes.len()
+            }
         };
         true
     }
@@ -515,14 +533,7 @@ fn with_statements<T>(
     sql: &str,
     f: impl FnOnce(Vec<Statement<'_>>) -> T,
 ) -> T {
-    let mut lexer = Lexer {
-        engine,
-        sql,
-        bytes: sql.as_bytes(),
-        pos: 0,
-        exec_comments: 0,
-        backslash,
-    };
+    let mut lexer = Lexer::new(engine, sql, backslash);
     let tokens: Vec<Token> = std::iter::from_fn(|| lexer.next_token()).collect();
     let word = |i: usize| {
         let token = tokens.get(i).filter(|t| t.kind == Kind::Word)?;
@@ -571,8 +582,78 @@ pub fn quote_ident(engine: Engine, name: &str) -> String {
     format!("{open}{doubled}{close}")
 }
 
-pub(crate) fn check_condition(_engine: Engine, _text: &str) -> Result<(), DbError> {
-    Ok(())
+const MAX_CONDITION_BYTES: usize = 10_000;
+
+fn balanced(tokens: &[Token]) -> bool {
+    let depth = tokens.iter().try_fold(0usize, |depth, t| match t.kind {
+        Kind::Punct(b'(') => Some(depth + 1),
+        Kind::Punct(b')') => depth.checked_sub(1),
+        _ => Some(depth),
+    });
+    depth == Some(0)
+}
+
+fn bind_param(engine: Engine, sql: &str, token: &Token, next: Option<&Token>) -> bool {
+    let text = &sql[token.start..token.end];
+    let first = text.as_bytes().first().copied();
+    match (token.kind, engine) {
+        (Kind::Punct(b'?'), Engine::Mysql | Engine::Mariadb | Engine::Sqlite) => true,
+        (Kind::Punct(b':'), Engine::Sqlite) => {
+            next.is_some_and(|n| n.kind == Kind::Word && n.start == token.end)
+        }
+        (Kind::Word, Engine::Postgres) => text
+            .strip_prefix('$')
+            .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit())),
+        (Kind::Word, Engine::Mssql) => first == Some(b'@') && !text.starts_with("@@"),
+        (Kind::Word, Engine::Sqlite) => matches!(first, Some(b'@' | b'$')),
+        _ => false,
+    }
+}
+
+fn condition_problem(engine: Engine, text: &str) -> Option<&'static str> {
+    if text.len() > MAX_CONDITION_BYTES {
+        return Some("is too long");
+    }
+    // Without one, both escaping modes end every quote at the same byte.
+    let escapes = backslash_modes(engine).contains(&true);
+    if escapes && (text.contains("\\'") || text.contains("\\\"")) {
+        return Some("must not contain backslash-escaped quotes");
+    }
+    let mut lexer = Lexer::new(engine, text, false);
+    let mut tokens = Vec::new();
+    let mut covered = 0;
+    let mut commented = false;
+    let blank = |gap: &[u8]| gap.iter().all(u8::is_ascii_whitespace);
+    while let Some(token) = lexer.next_token() {
+        commented |= !blank(&lexer.bytes[covered..token.start]);
+        covered = token.end;
+        tokens.push(token);
+    }
+    commented |= !blank(&lexer.bytes[covered..]);
+    let dollar = |t: &Token| t.kind == Kind::Quoted && lexer.bytes[t.start] == b'$';
+    let problem = if lexer.unterminated {
+        "has an unterminated quote"
+    } else if commented {
+        "must not contain comments"
+    } else if tokens.iter().any(|t| t.kind == Kind::Punct(b';')) {
+        "must not contain ';'"
+    } else if engine == Engine::Postgres && tokens.iter().any(dollar) {
+        "must not contain dollar-quoted strings"
+    } else if !balanced(&tokens) {
+        "has unbalanced parentheses"
+    } else if (0..tokens.len()).any(|i| bind_param(engine, text, &tokens[i], tokens.get(i + 1))) {
+        "must not contain bind parameters"
+    } else {
+        return None;
+    };
+    Some(problem)
+}
+
+pub(crate) fn check_condition(engine: Engine, text: &str) -> Result<(), DbError> {
+    match condition_problem(engine, text) {
+        Some(problem) => Err(invalid(format!("The condition {problem}"))),
+        None => Ok(()),
+    }
 }
 
 pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
@@ -853,6 +934,92 @@ mod tests {
             writes(engine, "DESCRIBE ANALYZE DELETE FROM t");
         }
         assert!(is_read_only_statement(Mariadb, "DESCRIBE t"));
+    }
+
+    const ALL: [Engine; 5] = [Postgres, Mysql, Mariadb, Mssql, Sqlite];
+
+    fn refused(engine: Engine, text: &str, problem: &str) {
+        let err = check_condition(engine, text).expect_err(text);
+        let expected = format!("The condition {problem}");
+        assert_eq!(err.message, expected, "{engine:?}: {text}");
+    }
+
+    #[test]
+    fn check_condition_refuses_escapes() {
+        let long = "a = 1 AND ".repeat(1001);
+        for engine in ALL {
+            refused(engine, "1=1) OR (1=1", "has unbalanced parentheses");
+            refused(engine, "(1=1", "has unbalanced parentheses");
+            refused(engine, "1=1; DROP TABLE t", "must not contain ';'");
+            refused(engine, "1=1 -- x", "must not contain comments");
+            refused(engine, "1=1 /* x */", "must not contain comments");
+            refused(engine, "name = 'x", "has an unterminated quote");
+            refused(engine, &long, "is too long");
+        }
+        for engine in [Mysql, Mariadb] {
+            refused(engine, "1=1 # x", "must not contain comments");
+            refused(engine, "1=1 /*! OR 1=1 */", "must not contain comments");
+            refused(
+                engine,
+                "1=1 /*M! ; DELETE FROM t */",
+                "must not contain comments",
+            );
+            let escaped = "name = 'it\\'s' OR 1=1";
+            refused(engine, escaped, "must not contain backslash-escaped quotes");
+            refused(
+                engine,
+                "note = \"a\\\" OR 1=1",
+                "must not contain backslash-escaped quotes",
+            );
+            refused(engine, "id = ?", "must not contain bind parameters");
+        }
+        refused(
+            Postgres,
+            "x = $$;$$",
+            "must not contain dollar-quoted strings",
+        );
+        refused(
+            Postgres,
+            "x = $t$a$t$",
+            "must not contain dollar-quoted strings",
+        );
+        refused(
+            Postgres,
+            "x = E'\\''",
+            "must not contain backslash-escaped quotes",
+        );
+        refused(Postgres, "id = $1", "must not contain bind parameters");
+        for text in ["id = ?", "id = ?1", "id = :id", "id = @id", "id = $id"] {
+            refused(Sqlite, text, "must not contain bind parameters");
+        }
+        refused(Mssql, "id = @P1", "must not contain bind parameters");
+        refused(Mssql, "id = @id", "must not contain bind parameters");
+        refused(Mssql, "[a = 1", "has an unterminated quote");
+    }
+
+    #[test]
+    fn check_condition_accepts_ordinary_conditions() {
+        for engine in ALL {
+            for text in [
+                "name = 'a;b'",
+                "note = ')'",
+                "name = 'O''Brien'",
+                "(a = 1 OR b IN (1, 2))",
+                "note = '-- x /* y'",
+            ] {
+                assert!(check_condition(engine, text).is_ok(), "{engine:?}: {text}");
+            }
+        }
+        for (engine, text) in [
+            (Mssql, "[weird name] = 1"),
+            (Mssql, "path = 'C:\\'"),
+            (Mssql, "@@ROWCOUNT >= 0"),
+            (Postgres, "data ? 'key' AND n::int = 1"),
+            (Mysql, "a--1 = 2"),
+            (Sqlite, "[weird name] = 1"),
+        ] {
+            assert!(check_condition(engine, text).is_ok(), "{engine:?}: {text}");
+        }
     }
 
     #[test]

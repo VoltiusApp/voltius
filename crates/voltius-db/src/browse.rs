@@ -493,7 +493,6 @@ pub(crate) fn rows_sql(
     select(engine, req, types, Render::Bind)
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn query_text(
     engine: Engine,
     req: &RowsRequest,
