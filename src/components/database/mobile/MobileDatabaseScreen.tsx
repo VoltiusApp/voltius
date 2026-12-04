@@ -28,6 +28,7 @@ import { CARD_PANE } from "@/components/shared/paneFrame";
 import { tint as tintOf } from "@/components/shared/ListGrid";
 import { formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
+import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
 import type { DbTableView } from "@/stores/databaseWorkbenchStore";
@@ -53,6 +54,8 @@ import { useTabDatabase } from "../shared/useTabDatabase";
 import { useResultsView } from "../shared/useResultsView";
 import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices } from "../shared/ExportControls";
 import { ActionSheet } from "./ActionSheet";
+import { MobileFilterChips } from "./MobileFilterChips";
+import { useConnectionBlock } from "../shared/FilterBar";
 import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } from "../shared/QueryLibrary";
 import { SavedQueryForm, savedQueryFormTitle } from "../shared/SavedQueryForm";
 import { queryTabIcon, queryTabIconClass } from "../shared/queryTabIcon";
@@ -312,12 +315,18 @@ type QuerySheet = "tabs" | "history" | "saved" | "limit" | "database" | "form";
 function TableTabNote({ sessionId, table, onShow }: { sessionId: string; table: string; onShow: () => void }) {
   const { t } = useTranslation();
   const openTableAsQuery = useDatabaseStore((s) => s.openTableAsQuery);
+  const blocked = useConnectionBlock(sessionId);
   return (
     <div data-mobile-db-table-note className={`flex flex-col items-center gap-4 mx-4 mb-4 px-6 py-8 text-center ${CARD_PANE}`}>
       <AvatarTile icon="lucide:table-2" iconSize={22} className="w-12 h-12 rounded-xl" />
       <p className="text-sm text-(--t-text-secondary)">{t("database.table.openAsTable", { table })}</p>
       <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" className="btn btn-secondary h-11 px-4 rounded-full text-sm flex items-center gap-2" onClick={() => void openTableAsQuery(sessionId)}>
+        <button
+          type="button"
+          data-mobile-db-open-as-query
+          {...greyedTapProps(blocked, () => void openTableAsQuery(sessionId))}
+          className="btn btn-secondary h-11 px-4 rounded-full text-sm flex items-center gap-2 aria-disabled:opacity-50"
+        >
           <Icon icon="lucide:file-code" width={18} />
           {t("database.table.openAsQuery")}
         </button>
@@ -582,6 +591,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
           inset="px-4 pt-1 pb-1"
         />
       )}
+      {scroll && !details && <MobileFilterChips key={tab.id} sessionId={sessionId} tab={tab} />}
       {!details && result && (
         <div className="shrink-0 flex items-center gap-3 px-4 py-2 min-h-12">
           <RowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className="text-sm text-(--t-text-secondary) tabular-nums" />

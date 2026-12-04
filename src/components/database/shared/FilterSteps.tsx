@@ -11,12 +11,13 @@ import {
 
 export type FilterStepsLayout = "popover" | "sheet";
 
-const SIZE: Record<FilterStepsLayout, { text: string; input: string; row: string; chip: string; button: string; footer: string }> = {
+const SIZE: Record<FilterStepsLayout, { text: string; input: string; row: string; chip: string; back: string; button: string; footer: string }> = {
   popover: {
     text: "text-xs",
     input: "h-8 px-2.5 text-xs",
     row: "px-2 py-1.5 text-xs",
     chip: "px-2 py-1 text-[11px]",
+    back: "w-6 h-6 -ml-0.5",
     button: "h-7! px-2.5! text-xs!",
     footer: "justify-end",
   },
@@ -25,12 +26,13 @@ const SIZE: Record<FilterStepsLayout, { text: string; input: string; row: string
     input: "h-11 px-3 text-sm",
     row: "px-3 py-3 text-sm",
     chip: "px-3.5 py-2 text-sm",
+    back: "w-11 h-11 -ml-2.5",
     button: "h-11! px-4! text-sm! flex-1 justify-center",
     footer: "",
   },
 };
 
-const INPUT = "form-input min-w-0 flex-1 rounded-lg font-mono outline-hidden bg-(--t-bg-input) border border-(--t-border-hover) text-(--t-text-primary)";
+export const FILTER_INPUT = "form-input min-w-0 flex-1 rounded-lg font-mono outline-hidden bg-(--t-bg-input) border border-(--t-border-hover) text-(--t-text-primary)";
 
 type Target = { search: true } | { search: false; column: DbColumn };
 
@@ -107,7 +109,7 @@ function ColumnStep({ columns, layout, onPick, onCancel }: {
         value={query}
         aria-label={t("database.filter.searchColumns")}
         placeholder={t("database.filter.searchColumns")}
-        className={`${INPUT} flex-none font-sans ${size.input}`}
+        className={`${FILTER_INPUT} flex-none font-sans ${size.input}`}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={keys}
       />
@@ -186,7 +188,7 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
       aria-label={label}
       placeholder={label}
       aria-invalid={(shape === "list" ? problem : valueProblem(type, texts[i] ?? "")) !== null || undefined}
-      className={`${INPUT} ${size.input}`}
+      className={`${FILTER_INPUT} ${size.input}`}
       onChange={(e) => setText(i, e.target.value)}
       onKeyDown={keys}
     />
@@ -200,7 +202,7 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
           type="button"
           aria-label={t("database.filter.back")}
           title={t("database.filter.back")}
-          className="flex items-center justify-center w-6 h-6 -ml-0.5 rounded-md shrink-0 text-(--t-text-secondary) hover:text-(--t-text-primary)"
+          className={`flex items-center justify-center rounded-md shrink-0 text-(--t-text-secondary) hover:text-(--t-text-primary) ${size.back}`}
           onClick={onBack}
         >
           <Icon icon="lucide:arrow-left" width={14} />
@@ -241,18 +243,28 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
         <div className="flex">{input(0, target.search ? t("database.filter.searchText") : value)}</div>
       ) : null}
       {problem && <p role="alert" className="text-[11px] text-(--t-status-error)">{t(problem)}</p>}
-      <div className={`flex items-center gap-2 ${size.footer}`}>
-        <ToolbarButton icon="lucide:x" iconSize={14} className={size.button} label={t("common.action.cancel")} onClick={onCancel} />
-        <ToolbarButton
-          variant="accent"
-          icon="lucide:check"
-          iconSize={14}
-          className={size.button}
-          label={t("database.filter.apply")}
-          disabled={!ready}
-          onClick={apply}
-        />
-      </div>
+      <StepFooter layout={layout} ready={ready} onApply={apply} onCancel={onCancel} />
+    </div>
+  );
+}
+
+export function StepFooter({ layout, ready, onApply, onCancel }: {
+  layout: FilterStepsLayout; ready: boolean; onApply: () => void; onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const size = SIZE[layout];
+  return (
+    <div className={`flex items-center gap-2 ${size.footer}`}>
+      <ToolbarButton icon="lucide:x" iconSize={14} className={size.button} label={t("common.action.cancel")} onClick={onCancel} />
+      <ToolbarButton
+        variant="accent"
+        icon="lucide:check"
+        iconSize={14}
+        className={size.button}
+        label={t("database.filter.apply")}
+        disabled={!ready}
+        onClick={onApply}
+      />
     </div>
   );
 }
