@@ -58,7 +58,7 @@ import { MobileFilterChips } from "./MobileFilterChips";
 import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } from "../shared/QueryLibrary";
 import { SavedQueryForm, savedQueryFormTitle } from "../shared/SavedQueryForm";
 import { queryTabIcon, queryTabIconClass } from "../shared/queryTabIcon";
-import { ChangesPreview, DiscardStagedPrompt, HintPill, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
+import { ChangesPreview, DiscardStagedPrompt, HintPill, deleteToggle, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
 
 type View = "tables" | "query" | "results";
 
@@ -755,6 +755,7 @@ function RowSheet({ row, columns, editing, onClose }: { row: GridRow; columns: D
   const [draft, setDraft] = useState<Record<number, string | null>>({});
   const { blocked } = editing;
   const deleted = row.state === "deleted";
+  const toggle = deleteToggle(deleted, false);
   const shown = (i: number) => (i in draft ? draft[i] : rowValue(row, i));
   const done = () => {
     if (Object.keys(draft).length) editing.setCells(row, draft);
@@ -778,8 +779,8 @@ function RowSheet({ row, columns, editing, onClose }: { row: GridRow; columns: D
             className={`btn ${deleted ? "btn-secondary" : "btn-danger"} flex-1 h-12 rounded-full text-sm font-medium flex items-center justify-center gap-2 aria-disabled:opacity-50`}
             onClick={() => (blocked ? undefined : toggleDelete())}
           >
-            <Icon icon={deleted ? "lucide:archive-restore" : "lucide:trash-2"} width={18} />
-            {t(deleted ? "database.workspace.edit.restoreRow" : "database.workspace.edit.deleteRow")}
+            <Icon icon={toggle.icon} width={18} />
+            {t(toggle.label)}
           </button>
           <button type="button" className="btn btn-primary flex-1 h-12 rounded-full text-sm font-medium" onClick={done}>
             {t("database.workspace.edit.done")}
