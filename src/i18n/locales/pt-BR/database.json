@@ -8,7 +8,7 @@
       "browse": "Procurar…",
       "databaseName": "Banco de dados",
       "databaseNamePlaceholder": "Padrão do servidor",
-      "shownDatabases": "Bancos de dados",
+      "shownDatabases": "Bancos de dados visíveis",
       "shownAll": "Todos que este login pode abrir",
       "shownOnly": "Somente estes",
       "shownPlaceholder": "Adicionar nome de banco de dados",

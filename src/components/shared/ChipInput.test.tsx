@@ -7,7 +7,7 @@ vi.mock("@iconify/react", () => ({ Icon: () => null }));
 
 afterEach(cleanup);
 
-function Harness({ initial = [] as string[], onEscape }: { initial?: string[]; onEscape?: () => void }) {
+function Harness({ initial = [] as string[], onEscape, addOnBlur }: { initial?: string[]; onEscape?: () => void; addOnBlur?: boolean }) {
   const [value, setValue] = useState(initial);
   const [input, setInput] = useState("");
   return (
@@ -25,6 +25,7 @@ function Harness({ initial = [] as string[], onEscape }: { initial?: string[]; o
       placeholder="add one"
       ariaLabel="words"
       onEscape={onEscape}
+      addOnBlur={addOnBlur}
     />
   );
 }
@@ -53,6 +54,18 @@ describe("ChipInput", () => {
     fireEvent.keyDown(box(), { key: "Enter" });
     fireEvent.change(box(), { target: { value: "," } });
     expect(chips()).toEqual([]);
+  });
+
+  it("adds pending text on blur only when asked to", () => {
+    const { unmount } = render(<Harness />);
+    fireEvent.change(box(), { target: { value: "draft" } });
+    fireEvent.blur(box());
+    expect(chips()).toEqual([]);
+    unmount();
+    render(<Harness addOnBlur />);
+    fireEvent.change(box(), { target: { value: " draft " } });
+    fireEvent.blur(box());
+    expect(chips()).toEqual(["draft"]);
   });
 
   it("removes the last chip on Backspace in an empty input", () => {

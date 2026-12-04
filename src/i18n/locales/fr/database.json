@@ -8,7 +8,7 @@
       "browse": "Parcourir…",
       "databaseName": "Base de données",
       "databaseNamePlaceholder": "Par défaut du serveur",
-      "shownDatabases": "Bases de données",
+      "shownDatabases": "Bases visibles",
       "shownAll": "Toutes celles que ce compte peut ouvrir",
       "shownOnly": "Uniquement celles-ci",
       "shownPlaceholder": "Ajouter un nom de base",

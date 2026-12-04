@@ -8,7 +8,7 @@
       "browse": "浏览…",
       "databaseName": "数据库",
       "databaseNamePlaceholder": "服务器默认",
-      "shownDatabases": "数据库",
+      "shownDatabases": "可见的数据库",
       "shownAll": "此登录可打开的全部",
       "shownOnly": "仅这些",
       "shownPlaceholder": "添加数据库名称",

@@ -113,6 +113,7 @@ export function DatabaseShownField({ settings, onChange }: { settings: DatabaseS
             input={input}
             onInputChange={setInput}
             onAdd={add}
+            addOnBlur
             onRemove={(n) => onChange({ shown_databases: names.filter((x) => x !== n) })}
             renderChip={(n, children) => (
               <span key={n} className="flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium font-mono bg-(--t-bg-elevated) text-(--t-text-primary)">

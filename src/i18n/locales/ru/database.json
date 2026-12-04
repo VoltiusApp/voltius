@@ -8,7 +8,7 @@
       "browse": "Обзор…",
       "databaseName": "База данных",
       "databaseNamePlaceholder": "По умолчанию на сервере",
-      "shownDatabases": "Базы данных",
+      "shownDatabases": "Видимые базы данных",
       "shownAll": "Все, которые может открыть этот логин",
       "shownOnly": "Только эти",
       "shownPlaceholder": "Добавить имя базы данных",

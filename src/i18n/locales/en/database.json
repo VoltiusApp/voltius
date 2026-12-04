@@ -8,7 +8,7 @@
       "browse": "Browse…",
       "databaseName": "Database",
       "databaseNamePlaceholder": "Server default",
-      "shownDatabases": "Databases",
+      "shownDatabases": "Visible databases",
       "shownAll": "All this login can open",
       "shownOnly": "Only these",
       "shownPlaceholder": "Add a database name",
