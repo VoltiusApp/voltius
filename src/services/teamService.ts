@@ -6,6 +6,7 @@ import { assertNotPreviewing } from "@/services/previewGuard";
 import { getJwt, getServerUrl } from "@/services/authTokens";
 import { parseJwtPayload } from "@/utils/jwtPayload";
 import type { OwnerSeats } from "@/services/seatMath";
+import { translateWith } from "@/i18n/translate";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -490,7 +491,7 @@ async function authedCall(
   interpolate?: (status: number) => Record<string, unknown>,
 ): Promise<void> {
   const res = await serverFetch(path, init);
-  if (!res.ok) throw new Error(i18n.t(errorKey, interpolate?.(res.status)));
+  if (!res.ok) throw new Error(translateWith(i18n.t, errorKey, interpolate?.(res.status)));
 }
 
 export async function updateInvitePreferences(allowStrangerInvites: boolean): Promise<void> {

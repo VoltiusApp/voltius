@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
-    "@codemirror/commands": "6.10.3",
+    "@codemirror/commands": "6.11.2",
     "@codemirror/lang-css": "^6.3.1",
     "@codemirror/lang-html": "^6.4.12",
     "@codemirror/lang-javascript": "^6.2.5",
@@ -56,17 +56,17 @@
     "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
     "country-flag-emoji-polyfill": "^0.1.10",
-    "es-module-lexer": "^2.3.2",
-    "i18next": "^26.7.2",
+    "es-module-lexer": "^3.0.5",
+    "i18next": "^27.2.10",
     "qrcode-generator": "2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^17.1.13",
+    "react-i18next": "^18.0.3",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "sql-formatter": "^15.10.0",
     "uplot": "^1.6.32",
-    "zod": "4.6.6",
+    "zod": "4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -78,12 +78,12 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.0.1",
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vite-plugin-svgr": "^5.2.0",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   }
 }

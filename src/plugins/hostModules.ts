@@ -1,7 +1,7 @@
 // The asm.js build, not the default wasm one: wasm needs 'wasm-unsafe-eval' in the
 // CSP, and an engine that doesn't know that token blocks it and silently loads no
 // plugins at all. Synchronous, so there is no init to await.
-import { parse } from "es-module-lexer/js";
+import { parse, type Import } from "es-module-lexer/js";
 import * as React from "react";
 import * as ReactJsxRuntime from "react/jsx-runtime";
 import * as ReactDOM from "react-dom";
@@ -78,16 +78,16 @@ export function hostModuleUrls(): Record<string, string> {
 }
 
 /**
- * The specifier, read from the source rather than `imp.n`. es-module-lexer decodes
- * `n` with an indirect `eval` and swallows the failure, so under a CSP without
- * 'unsafe-eval' every `n` is undefined while the offsets stay correct — which made
- * the old `n === undefined` branch skip every import, both breaking plugin loading
- * and silently disabling the allowlist below. Returns null for a non-literal.
+ * The specifier as written in the source, not the lexer's decoded `specifier`: an
+ * escaped host specifier must not resolve to the host module. Reading the source also
+ * keeps the allowlist below independent of how the lexer decodes (es-module-lexer 2
+ * decoded with an indirect `eval`, which a CSP without 'unsafe-eval' blocked, and the
+ * allowlist then skipped every import). Returns null for a non-literal.
  */
-function specifierOf(source: string, imp: { s: number; e: number; d: number }): string | null {
-  const raw = source.slice(imp.s, imp.e);
+function specifierOf(source: string, imp: Import): string | null {
+  const raw = source.slice(imp.start, imp.end);
   // Static specifier offsets exclude the quotes; dynamic import() offsets include them.
-  if (imp.d === -1) return raw;
+  if (imp.type !== "dynamic") return raw;
   const q = raw[0];
   if ((q === '"' || q === "'") && raw.length >= 2 && raw[raw.length - 1] === q) {
     return raw.slice(1, -1);
@@ -111,15 +111,15 @@ export async function resolveHostSpecifiers(source: string): Promise<string> {
   let out = "";
   let last = 0;
   for (const imp of imports) {
-    if (imp.d === -2) continue; // import.meta — carries no specifier
+    if (imp.type === "import-meta") continue; // carries no specifier
     const spec = specifierOf(source, imp);
     if (spec === null) {
       throw new Error("Plugin bundle contains a dynamic import() with a non-literal specifier");
     }
     const url = urls[spec];
     if (url) {
-      out += source.slice(last, imp.s) + (imp.d > -1 ? JSON.stringify(url) : url);
-      last = imp.e;
+      out += source.slice(last, imp.start) + (imp.type === "dynamic" ? JSON.stringify(url) : url);
+      last = imp.end;
       continue;
     }
     if (!spec.startsWith("./") && !spec.startsWith("../")) {
