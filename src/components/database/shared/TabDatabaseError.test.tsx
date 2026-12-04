@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, test, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string, o?: { name?: string }) => (o?.name ? `${k}:${o.name}` : k) }),
@@ -19,6 +19,8 @@ const onTab = (tab: Partial<DbQueryTab>) => useDatabaseStore.setState((s) => {
 });
 
 const loadSchemaOf = useDatabaseStore.getState().loadSchema;
+
+afterEach(cleanup);
 
 beforeEach(() => {
   useDatabaseStore.setState({ sessions: {}, loadSchema: loadSchemaOf });
