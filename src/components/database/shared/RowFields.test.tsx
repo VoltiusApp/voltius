@@ -11,7 +11,7 @@ vi.mock("@iconify/react", () => ({
 }));
 
 import type { DbValue } from "@/services/database";
-import type { GridRow } from "@/lib/database/editing";
+import type { CellEdits, GridRow } from "@/lib/database/editing";
 import { RowFields } from "./RowFields";
 import type { ResultEditing } from "./useResultEditing";
 
@@ -27,11 +27,11 @@ const editing = {
 const shown = ["1", "9", "a"];
 
 const renderFields = (extra: {
-  onToggleNull?: (col: number, v: string | null) => void; onCommit?: (col: number) => void; onRevert?: (col: number) => void; touch?: boolean;
+  draft?: CellEdits; onToggleNull?: (col: number, v: string | null) => void; onCommit?: (col: number) => void; onRevert?: (col: number) => void; touch?: boolean;
 } = {}) => {
   const onChange = vi.fn();
   render(
-    <RowFields row={row} columns={columns} editing={editing} marks={["primary", null, null]} value={(i) => shown[i]} onChange={onChange} touch={false} {...extra} />,
+    <RowFields row={row} columns={columns} editing={editing} marks={["primary", null, null]} draft={{}} onChange={onChange} touch={false} {...extra} />,
   );
   return { onChange, fields: screen.getAllByRole("textbox") };
 };
@@ -60,13 +60,21 @@ test("typing then blur commits that column", () => {
   expect(onCommit).toHaveBeenCalledWith(2);
 });
 
-test("Ctrl+Enter commits, a plain Enter does not", () => {
+test("Enter and Ctrl+Enter commit, Shift+Enter is left to type a newline", () => {
   const onCommit = vi.fn();
   const { fields } = renderFields({ onCommit });
-  fireEvent.keyDown(fields[0], { key: "Enter" });
+  expect(fireEvent.keyDown(fields[0], { key: "Enter", shiftKey: true })).toBe(true);
   expect(onCommit).not.toHaveBeenCalled();
-  fireEvent.keyDown(fields[0], { key: "Enter", ctrlKey: true });
-  expect(onCommit).toHaveBeenCalledWith(0);
+  expect(fireEvent.keyDown(fields[0], { key: "Enter" })).toBe(false);
+  expect(onCommit).toHaveBeenLastCalledWith(0);
+  fireEvent.keyDown(fields[2], { key: "Enter", ctrlKey: true });
+  expect(onCommit).toHaveBeenLastCalledWith(2);
+  expect(onCommit).toHaveBeenCalledTimes(2);
+});
+
+test("a draft shows over the row's value", () => {
+  const { fields } = renderFields({ draft: { 2: "typed" } });
+  expect(fields.map((f) => (f as HTMLTextAreaElement).value)).toEqual(["1", "9", "typed"]);
 });
 
 test("Esc reverts the field without committing it", () => {
@@ -80,10 +88,11 @@ test("Esc reverts the field without committing it", () => {
   expect(onCommit).not.toHaveBeenCalled();
 });
 
-test("without onCommit, fields stay drafts", () => {
+test("without onCommit, fields stay drafts and Enter types a newline", () => {
   const onRevert = vi.fn();
   const { fields } = renderFields({ onRevert, touch: true });
   fields[2].focus();
+  expect(fireEvent.keyDown(fields[2], { key: "Enter" })).toBe(true);
   fireEvent.keyDown(fields[2], { key: "Escape" });
   fireEvent.blur(fields[2]);
   expect(onRevert).not.toHaveBeenCalled();
@@ -104,4 +113,17 @@ test("with onToggleNull, the NULL toggle goes there instead of onChange", () => 
   fireEvent.click(screen.getAllByRole("button", { name: "database.workspace.results.null" })[2]);
   expect(onToggleNull).toHaveBeenCalledWith(2, null);
   expect(onChange).not.toHaveBeenCalled();
+});
+
+test("turning NULL off focuses the field when it commits on its own, and only then", () => {
+  const onCommit = vi.fn();
+  const { onChange, fields } = renderFields({ onCommit, draft: { 2: null } });
+  fireEvent.click(screen.getAllByRole("button", { name: "database.workspace.results.null" })[2]);
+  expect(onChange).toHaveBeenCalledWith(2, "");
+  expect(document.activeElement).toBe(fields[2]);
+  expect(onCommit).not.toHaveBeenCalled();
+  cleanup();
+  const touch = renderFields({ draft: { 2: null }, touch: true });
+  fireEvent.click(screen.getAllByRole("button", { name: "database.workspace.results.null" })[2]);
+  expect(document.activeElement).not.toBe(touch.fields[2]);
 });

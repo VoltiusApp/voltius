@@ -41,8 +41,8 @@ const setup = (blocked: string | null = null) => {
   } as unknown as ResultEditing;
   const onHint = vi.fn();
   const onClose = vi.fn();
-  const view = (row: GridRow | null) => (
-    <RowInspector sessionId="s" tab={{} as DbQueryTab} row={row} columns={columns} editing={editing} onHint={onHint} onClose={onClose} />
+  const view = (row: GridRow | null, tab = {} as DbQueryTab) => (
+    <RowInspector sessionId="s" tab={tab} row={row} columns={columns} editing={editing} onHint={onHint} onClose={onClose} />
   );
   return { editing, onHint, onClose, view };
 };
@@ -91,7 +91,20 @@ test("a field typed into r9 still lands on r9 when the row changes to r4 before 
   expect(editing.setCells).toHaveBeenCalledTimes(1);
 });
 
-test("Esc in a field drops its draft without staging", () => {
+test("a draft typed into a result that is then replaced is dropped, not staged", () => {
+  const { editing, view } = setup();
+  const loaded = { result: { columns: [...columns], rows: [] } } as unknown as DbQueryTab;
+  const { rerender } = render(view(r9, loaded));
+  fireEvent.change(fields()[2], { target: { value: "b" } });
+  rerender(view(r9, { result: { ...loaded.result, rows: [[]] } } as unknown as DbQueryTab));
+  expect(fields()[2].value).toBe("b");
+  rerender(view(r9, { result: { columns: [...columns], rows: [] } } as unknown as DbQueryTab));
+  expect(fields()[2].value).toBe("nine");
+  fireEvent.blur(fields()[2]);
+  expect(editing.setCells).not.toHaveBeenCalled();
+});
+
+test("Esc in a field drops its draft without staging, and a second Esc closes the panel", () => {
   const { editing, onClose, view } = setup();
   render(view(r9));
   fireEvent.change(fields()[2], { target: { value: "b" } });
@@ -100,6 +113,10 @@ test("Esc in a field drops its draft without staging", () => {
   expect(fields()[2].value).toBe("nine");
   expect(editing.setCells).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
+  const panel = document.querySelector("[data-db-inspector]");
+  expect(document.activeElement).toBe(panel);
+  fireEvent.keyDown(panel!, { key: "Escape" });
+  expect(onClose).toHaveBeenCalledOnce();
 });
 
 test("Esc elsewhere in the panel closes it", () => {
@@ -109,11 +126,22 @@ test("Esc elsewhere in the panel closes it", () => {
   expect(onClose).toHaveBeenCalledOnce();
 });
 
-test("the NULL toggle stages right away", () => {
+test("turning NULL on stages right away", () => {
   const { editing, view } = setup();
   render(view(r9));
   fireEvent.click(screen.getAllByRole("button", { name: "database.workspace.results.null" })[2]);
   expect(editing.setCells).toHaveBeenCalledExactlyOnceWith(r9, { 2: null });
+});
+
+test("turning NULL off empties and focuses the field, staging only on commit", () => {
+  const { editing, view } = setup();
+  render(view(gridRow("r9", { t: "null" })));
+  fireEvent.click(screen.getAllByRole("button", { name: "database.workspace.results.null" })[2]);
+  expect(editing.setCells).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(fields()[2]);
+  expect(fields()[2].value).toBe("");
+  fireEvent.keyDown(fields()[2], { key: "Enter" });
+  expect(editing.setCells).toHaveBeenCalledExactlyOnceWith(r9, { 2: "" });
 });
 
 test("Delete row toggles the shown row's delete", () => {

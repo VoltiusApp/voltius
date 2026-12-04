@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { DbColumn } from "@/services/database";
 import type { DbQueryTab } from "@/stores/databaseStore";
@@ -6,7 +6,7 @@ import { resultIndex, type CellEdits, type ColumnMark, type GridRow, type RowKey
 import { formatNumber } from "@/utils/localeFormat";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
 import { EmptyNote } from "./ResultStates";
-import { RowFields, rowValue } from "./RowFields";
+import { RowFields } from "./RowFields";
 import { stateColor } from "./ResultCell";
 import { useWholeRow } from "./tableScroll";
 import { EditButton, deleteToggle, type ResultEditing } from "./useResultEditing";
@@ -16,7 +16,8 @@ const STATE_WORD: Partial<Record<RowState, string>> = {
   deleted: "database.workspace.inspector.deleted",
 };
 
-type Draft = { key: RowKey | null; cells: CellEdits };
+/** `result` is the result's columns: a new run or walk replaces them, loading more rows keeps them. */
+type Draft = { key: RowKey | null; result: DbColumn[] | null; cells: CellEdits };
 
 export function RowInspector({ sessionId, tab, row, columns, editing, marks, onHint, onClose }: {
   sessionId: string;
@@ -30,28 +31,33 @@ export function RowInspector({ sessionId, tab, row, columns, editing, marks, onH
 }) {
   const { t } = useTranslation();
   const wholeRow = useWholeRow(sessionId, tab);
+  const asideRef = useRef<HTMLElement>(null);
   const key = row?.key ?? null;
-  const [draft, setDraft] = useState<Draft>({ key, cells: {} });
-  const typed: CellEdits = draft.key === key ? draft.cells : {};
+  const result = tab.result?.columns ?? null;
+  const [draft, setDraft] = useState<Draft>({ key, result, cells: {} });
+  const current = draft.key === key && draft.result === result;
+  const typed: CellEdits = current ? draft.cells : {};
 
-  const stage = (at: RowKey | null, cells: CellEdits) => {
-    const target = editing.rows.find((r) => r.key === at);
+  // A draft for a replaced result is dropped: its row key may name another row now.
+  const stage = ({ key: at, result: from }: Draft, cells: CellEdits) => {
+    const target = from === result && editing.rows.find((r) => r.key === at);
     if (target && Object.keys(cells).length) editing.setCells(target, cells);
   };
   const dropDraft = (col: number) =>
-    setDraft({ key: draft.key, cells: Object.fromEntries(Object.entries(draft.cells).filter(([c]) => Number(c) !== col)) });
+    setDraft({ ...draft, cells: Object.fromEntries(Object.entries(draft.cells).filter(([c]) => Number(c) !== col)) });
   const commit = (col: number) => {
     if (!(col in draft.cells)) return;
-    stage(draft.key, { [col]: draft.cells[col] });
+    stage(draft, { [col]: draft.cells[col] });
     dropDraft(col);
   };
+  const type = (col: number, v: string | null) => setDraft({ key, result, cells: { ...typed, [col]: v } });
 
   // A draft stays with the row it was typed into, even when the shown row changes before blur.
   useEffect(() => {
-    if (draft.key === key) return;
-    stage(draft.key, draft.cells);
-    setDraft({ key, cells: {} });
-  }, [key]);
+    if (current) return;
+    stage(draft, draft.cells);
+    setDraft({ key, result, cells: {} });
+  }, [key, result]);
 
   useEffect(() => {
     if (!row?.cells.some((v) => v.t === "text_preview")) return;
@@ -76,9 +82,11 @@ export function RowInspector({ sessionId, tab, row, columns, editing, marks, onH
 
   return (
     <aside
+      ref={asideRef}
       data-db-inspector
+      tabIndex={-1}
       aria-label={t("database.workspace.inspector.toggle")}
-      className="flex flex-col w-[340px] shrink-0 min-h-0 border-l border-(--t-border)"
+      className="flex flex-col w-[340px] shrink-0 min-h-0 border-l border-(--t-border) focus:outline-hidden"
       onKeyDown={closeOnEsc}
     >
       <div className="flex items-center gap-2 pl-3 pr-2 py-2 shrink-0 border-b border-b-(--t-border)">
@@ -97,14 +105,18 @@ export function RowInspector({ sessionId, tab, row, columns, editing, marks, onH
               columns={columns}
               editing={editing}
               marks={marks}
-              value={(i) => (i in typed ? typed[i] : rowValue(row, i))}
-              onChange={(i, v) => setDraft({ key, cells: { ...typed, [i]: v } })}
+              draft={typed}
+              onChange={type}
               onToggleNull={(i, v) => {
-                editing.setCells(row, { [i]: v });
+                if (v !== null) return type(i, v);
+                editing.setCells(row, { [i]: null });
                 dropDraft(i);
               }}
               onCommit={commit}
-              onRevert={dropDraft}
+              onRevert={(i) => {
+                dropDraft(i);
+                asideRef.current?.focus();
+              }}
               touch={false}
             />
           </div>

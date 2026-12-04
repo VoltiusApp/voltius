@@ -1,39 +1,41 @@
-import { useId, useRef, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { DbColumn } from "@/services/database";
-import { valueText, type ColumnMark, type GridRow } from "@/lib/database/editing";
-import { primaryOnly } from "@/utils/primaryModifier";
+import { valueText, type CellEdits, type ColumnMark, type GridRow } from "@/lib/database/editing";
 import { formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { EDITED_CELL_STYLE, NullToggle, cellBlock } from "./ResultCell";
 import { ColumnMarkIcon } from "./ResultsGrid";
 import type { ResultEditing } from "./useResultEditing";
 
 const SIZE = {
-  touch: { field: { fontSize: 16, minHeight: 48, paddingTop: 12, paddingBottom: 12, maxHeight: "calc(8lh + 26px)" }, toggle: "h-12 px-3 text-xs" },
-  desktop: { field: { minHeight: 32, maxHeight: "calc(8lh + 18px)" }, toggle: "h-8 px-2 text-[10px]" },
+  touch: { field: { fontSize: 16, minHeight: 48, paddingTop: 12, paddingBottom: 12 }, toggle: "h-12 px-3 text-xs" },
+  desktop: { field: { minHeight: 32 }, toggle: "h-8 px-2 text-[10px]" },
 } as const;
+const MAX_LINES = 8;
 
-/** A row's value for a column as a field shows it: undefined while a new row leaves it to its default. */
-export const rowValue = (row: GridRow, col: number): string | null | undefined =>
+const rowValue = (row: GridRow, col: number): string | null | undefined =>
   row.unset.has(col) ? undefined : valueText(row.cells[col]);
 
-// Measured, not counted from newlines: wrapped lines need room too. An inline ref re-measures on every render.
-function fitHeight(el: HTMLTextAreaElement | null) {
-  if (!el) return;
+// Measured, not counted from newlines: wrapped lines need room too.
+function fitHeight(el: HTMLTextAreaElement) {
   el.style.height = "auto";
-  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  const style = getComputedStyle(el);
+  const frame = el.offsetHeight - el.clientHeight;
+  const cap = MAX_LINES * parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + frame;
+  el.style.height = `${Math.min(el.scrollHeight + frame, cap || Infinity)}px`;
 }
 
-export function RowFields({ row, columns, editing, marks, value, onChange, onToggleNull = onChange, onCommit, onRevert, touch }: {
+export function RowFields({ row, columns, editing, marks, draft, onChange, onToggleNull = onChange, onCommit, onRevert, touch }: {
   row: GridRow;
   columns: DbColumn[];
   editing: ResultEditing;
   marks?: readonly ColumnMark[];
-  value: (col: number) => string | null | undefined;
+  /** Values typed but not staged yet, shown over the row's. */
+  draft: CellEdits;
   onChange: (col: number, v: string | null) => void;
   /** The NULL toggle's change; `onChange` when absent. */
   onToggleNull?: (col: number, v: string | null) => void;
-  /** Stages a field on blur and Ctrl/Cmd+Enter; without it, fields stay drafts for the caller to commit. */
+  /** Stages a field on blur and Enter (Shift+Enter is a newline); without it, fields stay drafts for the caller to commit. */
   onCommit?: (col: number) => void;
   /** Drops a field's draft, back to the row's value; Esc calls it when `onCommit` is given. */
   onRevert?: (col: number) => void;
@@ -42,20 +44,31 @@ export function RowFields({ row, columns, editing, marks, value, onChange, onTog
   const { t } = useTranslation();
   const id = useId();
   const reverting = useRef(false);
+  const inputs = useRef<(HTMLTextAreaElement | null)[]>([]);
+  const fitted = useRef(new WeakMap<HTMLTextAreaElement, string>());
   const { blocked, cells } = editing;
   const size = SIZE[touch ? "touch" : "desktop"];
+  const value = (col: number) => (col in draft ? draft[col] : rowValue(row, col));
+
+  useLayoutEffect(() => {
+    for (const el of inputs.current) {
+      if (!el || fitted.current.get(el) === el.value) continue;
+      fitted.current.set(el, el.value);
+      fitHeight(el);
+    }
+  });
 
   const onKeyDown = (col: number) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!onCommit) return;
-    if (e.key === "Enter" && primaryOnly(e.nativeEvent)) {
+    if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       onCommit(col);
     } else if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      onRevert?.(col);
-      // blur() fires onBlur synchronously; it must not commit the draft Esc just dropped.
+      // Moving focus off the field fires onBlur synchronously; it must not commit the draft Esc just dropped.
       reverting.current = true;
+      onRevert?.(col);
       e.currentTarget.blur();
       reverting.current = false;
     }
@@ -81,7 +94,7 @@ export function RowFields({ row, columns, editing, marks, value, onChange, onTog
             <div className="flex items-start gap-2">
               <textarea
                 id={fieldId}
-                ref={(el) => fitHeight(el)}
+                ref={(el) => { inputs.current[i] = el; }}
                 rows={1}
                 className={`${formInputClass} block disabled:opacity-60`}
                 style={{ ...formInputStyle, ...size.field, resize: "none", ...(edited ? EDITED_CELL_STYLE : {}) }}
@@ -96,7 +109,10 @@ export function RowFields({ row, columns, editing, marks, value, onChange, onTog
               <NullToggle
                 pressed={v === null}
                 nullable={!reason && cells.nullable[i]}
-                onToggle={() => onToggleNull(i, v === null ? "" : null)}
+                onToggle={() => {
+                  onToggleNull(i, v === null ? "" : null);
+                  if (v === null && onCommit) inputs.current[i]?.focus();
+                }}
                 className={size.toggle}
               />
             </div>

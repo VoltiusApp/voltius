@@ -43,7 +43,7 @@ import { IconOnlyButton } from "../shared/IconOnlyButton";
 import { TabNameEditor } from "../shared/TabNameEditor";
 import { ResultsGrid } from "../shared/ResultsGrid";
 import { Highlight, StagedCell, stateColor } from "../shared/ResultCell";
-import { RowFields, rowValue } from "../shared/RowFields";
+import { RowFields } from "../shared/RowFields";
 import { RowsSummary, searchPlaceholderKey, useNearEnd, useTableScroll, useWholeRow } from "../shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
 import { DatabaseListError, SchemaLoadState, TabDatabaseError } from "../shared/SchemaLoadState";
@@ -756,7 +756,6 @@ function RowSheet({ row, columns, editing, onClose }: { row: GridRow; columns: D
   const { blocked } = editing;
   const deleted = row.state === "deleted";
   const toggle = deleteToggle(deleted, false);
-  const shown = (i: number) => (i in draft ? draft[i] : rowValue(row, i));
   const done = () => {
     if (Object.keys(draft).length) editing.setCells(row, draft);
     onClose();
@@ -790,7 +789,7 @@ function RowSheet({ row, columns, editing, onClose }: { row: GridRow; columns: D
     >
       {blocked && <p className="px-2 pt-1 pb-2 text-sm text-(--t-text-dim)">{blocked}</p>}
       <div className="px-2 py-2">
-        <RowFields row={row} columns={columns} editing={editing} value={shown} onChange={(i, v) => setDraft({ ...draft, [i]: v })} touch />
+        <RowFields row={row} columns={columns} editing={editing} draft={draft} onChange={(i, v) => setDraft({ ...draft, [i]: v })} touch />
       </div>
     </BottomSheet>
   );
