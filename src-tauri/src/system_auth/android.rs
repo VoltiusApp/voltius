@@ -1,8 +1,9 @@
 use super::seal::{self, PlatformSealer, SealOutcome, Sealer};
 use super::VerifyOutcome;
-use crate::android_ctx::{load_class, with_env};
+use crate::android_ctx::{call_static_bool, load_class, native, with_env};
 use jni::objects::{JByteArray, JClass, JValue};
-use jni::JNIEnv;
+use jni::strings::JNIString;
+use jni::EnvUnowned;
 use std::sync::Mutex;
 use tokio::sync::oneshot;
 
@@ -24,8 +25,8 @@ pub fn available() -> bool {
         let cls = load_class(env, CLASS)?;
         env.call_static_method(
             &cls,
-            "available",
-            "(Landroid/content/Context;)Z",
+            jni::jni_str!("available"),
+            jni::jni_sig!("(Landroid/content/Context;)Z"),
             &[JValue::Object(ctx)],
         )?
         .z()
@@ -55,8 +56,8 @@ async fn prompt(method: &str, title: &str, bytes: Option<&[u8]>) -> Option<Reply
                 let arr = env.byte_array_from_slice(b)?;
                 env.call_static_method(
                     &cls,
-                    method,
-                    "(Ljava/lang/String;[B)Z",
+                    JNIString::from(method),
+                    jni::jni_sig!("(Ljava/lang/String;[B)Z"),
                     &[JValue::Object(&title), JValue::Object(&arr)],
                 )?
                 .z()
@@ -64,8 +65,8 @@ async fn prompt(method: &str, title: &str, bytes: Option<&[u8]>) -> Option<Reply
             None => env
                 .call_static_method(
                     &cls,
-                    method,
-                    "(Ljava/lang/String;)Z",
+                    JNIString::from(method),
+                    jni::jni_sig!("(Ljava/lang/String;)Z"),
                     &[JValue::Object(&title)],
                 )?
                 .z(),
@@ -91,8 +92,8 @@ impl Sealer for PlatformSealer {
             let cls = load_class(env, CLASS)?;
             env.call_static_method(
                 &cls,
-                "sealAvailable",
-                "(Landroid/content/Context;)Z",
+                jni::jni_str!("sealAvailable"),
+                jni::jni_sig!("(Landroid/content/Context;)Z"),
                 &[JValue::Object(ctx)],
             )?
             .z()
@@ -122,11 +123,7 @@ impl Sealer for PlatformSealer {
 }
 
 fn call_flag(method: &str, on: bool) {
-    let _ = with_env(method, |env, _ctx| {
-        let cls = load_class(env, CLASS)?;
-        env.call_static_method(&cls, method, "(Z)V", &[JValue::Bool(on.into())])?
-            .v()
-    });
+    call_static_bool(CLASS, method, on);
 }
 
 pub fn set_secure(on: bool) {
@@ -139,19 +136,22 @@ pub fn set_hide_in_recents(on: bool) {
 
 #[no_mangle]
 pub extern "system" fn Java_com_voltius_app_VoltiusBiometric_nativeAuthResult<'local>(
-    env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     code: jni::sys::jint,
     data: JByteArray<'local>,
 ) {
-    let bytes = if data.is_null() {
-        None
-    } else {
-        env.convert_byte_array(&data).ok()
-    };
-    if let Some(tx) = PENDING.lock().unwrap().take() {
-        let _ = tx.send((code, bytes));
-    }
+    native(&mut env, |env| {
+        let bytes = if data.is_null() {
+            None
+        } else {
+            env.convert_byte_array(&data).ok()
+        };
+        if let Some(tx) = PENDING.lock().unwrap().take() {
+            let _ = tx.send((code, bytes));
+        }
+        Ok(())
+    })
 }
 
 #[cfg(test)]

@@ -115,7 +115,7 @@ fn raw_machine_id() -> Option<String> {
 /// anti-abuse identifier: stable across uninstall/reinstall for a fixed signing key.
 #[cfg(target_os = "android")]
 fn android_id() -> Option<String> {
-    use jni::objects::{JString, JValue};
+    use jni::objects::JValue;
 
     // Use the captured app Context (NOT ndk_context — tao 0.35 doesn't populate it, and a
     // panic across the JNI boundary aborts the process). See `crate::android_ctx`.
@@ -123,25 +123,23 @@ fn android_id() -> Option<String> {
         let resolver = env
             .call_method(
                 context,
-                "getContentResolver",
-                "()Landroid/content/ContentResolver;",
+                jni::jni_str!("getContentResolver"),
+                jni::jni_sig!("()Landroid/content/ContentResolver;"),
                 &[],
             )?
             .l()?;
         let key = env.new_string("android_id")?;
         let id_obj = env
             .call_static_method(
-                "android/provider/Settings$Secure",
-                "getString",
-                "(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;",
+                jni::jni_str!("android/provider/Settings$Secure"),
+                jni::jni_str!("getString"),
+                jni::jni_sig!(
+                    "(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;"
+                ),
                 &[JValue::Object(&resolver), JValue::Object(&key)],
             )?
             .l()?;
-        if id_obj.is_null() {
-            return Ok(None);
-        }
-        let s: String = env.get_string(&JString::from(id_obj))?.into();
-        Ok(if s.is_empty() { None } else { Some(s) })
+        Ok(crate::android_ctx::opt_string(env, id_obj)?.filter(|s| !s.is_empty()))
     })
     .ok()
     .flatten()

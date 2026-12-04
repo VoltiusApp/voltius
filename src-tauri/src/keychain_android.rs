@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use jni::objects::{JString, JValue};
+use jni::objects::JValue;
 use keyring_core::api::{CredentialApi, CredentialPersistence, CredentialStoreApi};
 use keyring_core::{Credential, Entry, Error, Result};
 
@@ -30,17 +30,12 @@ fn raw_get(storage_key: &str) -> Result<Option<String>> {
         let val = env
             .call_static_method(
                 &cls,
-                "get",
-                "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
+                jni::jni_str!("get"),
+                jni::jni_sig!("(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;"),
                 &[JValue::Object(ctx), JValue::Object(&jkey)],
             )?
             .l()?;
-        if val.is_null() {
-            Ok(None)
-        } else {
-            let s: String = env.get_string(&JString::from(val))?.into();
-            Ok(Some(s))
-        }
+        crate::android_ctx::opt_string(env, val)
     })
     .map_err(platform_err)
 }
@@ -52,8 +47,8 @@ fn raw_set(storage_key: &str, value: &str) -> Result<()> {
         let jval = env.new_string(value)?;
         env.call_static_method(
             &cls,
-            "set",
-            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V",
+            jni::jni_str!("set"),
+            jni::jni_sig!("(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V"),
             &[
                 JValue::Object(ctx),
                 JValue::Object(&jkey),
@@ -71,8 +66,8 @@ fn raw_delete(storage_key: &str) -> Result<()> {
         let jkey = env.new_string(storage_key)?;
         env.call_static_method(
             &cls,
-            "delete",
-            "(Landroid/content/Context;Ljava/lang/String;)V",
+            jni::jni_str!("delete"),
+            jni::jni_sig!("(Landroid/content/Context;Ljava/lang/String;)V"),
             &[JValue::Object(ctx), JValue::Object(&jkey)],
         )?
         .v()
