@@ -368,6 +368,24 @@
         "count": "Zeilen zählen",
         "countTip": "Alle Zeilen der Tabelle zählen"
       }
+    },
+    "filter": {
+      "op": {
+        "contains": "enthält",
+        "notContains": "enthält nicht",
+        "startsWith": "beginnt mit",
+        "endsWith": "endet mit",
+        "isNull": "ist null",
+        "isNotNull": "ist nicht null",
+        "in": "in",
+        "notIn": "nicht in",
+        "between": "zwischen {{a}} und {{b}}"
+      },
+      "anyColumn": "beliebige Spalte enthält \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "Geben Sie eine ganze Zahl ein.",
+        "number": "Geben Sie eine Zahl ein."
+      }
     }
   }
 }

@@ -34,6 +34,7 @@ import { activeTab, atRowCap, closeGuard, flushDrafts, nextSort, schemaOf, tabSu
 import { useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 import { NO_EDITS } from "@/lib/database/editing";
+import { NO_FILTER } from "@/lib/database/filters";
 import { useSessionStore } from "./sessionStore";
 import { BackendError } from "@/services/backendErrors";
 import i18n from "@/i18n";
@@ -882,7 +883,7 @@ describe("databaseStore", () => {
       await store().openTable(ID, orders);
       expect(rowsRequest(0)).toMatchObject({ primaryKey: ["id"], after: null, offset: 0, limit: 500 });
       await vi.waitFor(() => expect(state().browse?.estimate).toBe(2_300_000));
-      expect(db.dbTableCount).toHaveBeenCalledWith(ID, null, { ...orders, qualify: true }, false);
+      expect(db.dbTableCount).toHaveBeenCalledWith(ID, null, { ...orders, qualify: true }, NO_FILTER, false);
       await store().loadMoreRows(ID, state().id);
       expect(rowsRequest(1)).toMatchObject({ primaryKey: ["id"], after: ["500"], offset: 500 });
       expect(state().result?.rows).toHaveLength(502);
@@ -971,7 +972,7 @@ describe("databaseStore", () => {
       db.dbTableCount.mockImplementationOnce(() => new Promise<number | null>((done) => { finish = done; }));
       const counting = store().countRows(ID);
       expect(state().runStartedAt).not.toBeNull();
-      expect(db.dbTableCount).toHaveBeenLastCalledWith(ID, null, { ...orders, qualify: true }, true);
+      expect(db.dbTableCount).toHaveBeenLastCalledWith(ID, null, { ...orders, qualify: true }, NO_FILTER, true);
       await store().cancel(ID);
       expect(db.dbCancel).toHaveBeenCalledWith(ID, null);
       finish(1234);

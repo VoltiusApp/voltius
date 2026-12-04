@@ -346,6 +346,24 @@
         "count": "统计行数",
         "countTip": "统计表中的所有行"
       }
+    },
+    "filter": {
+      "op": {
+        "contains": "包含",
+        "notContains": "不包含",
+        "startsWith": "开头为",
+        "endsWith": "结尾为",
+        "isNull": "为空",
+        "isNotNull": "不为空",
+        "in": "在",
+        "notIn": "不在",
+        "between": "介于 {{a}} 和 {{b}} 之间"
+      },
+      "anyColumn": "任一列包含 \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "请输入整数。",
+        "number": "请输入数字。"
+      }
     }
   }
 }

@@ -412,6 +412,24 @@
         "count": "Посчитать строки",
         "countTip": "Посчитать все строки таблицы"
       }
+    },
+    "filter": {
+      "op": {
+        "contains": "содержит",
+        "notContains": "не содержит",
+        "startsWith": "начинается с",
+        "endsWith": "заканчивается на",
+        "isNull": "равно null",
+        "isNotNull": "не равно null",
+        "in": "в",
+        "notIn": "не в",
+        "between": "между {{a}} и {{b}}"
+      },
+      "anyColumn": "любой столбец содержит \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "Введите целое число.",
+        "number": "Введите число."
+      }
     }
   }
 }

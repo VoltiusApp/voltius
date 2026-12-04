@@ -412,6 +412,24 @@
         "count": "Spočítat řádky",
         "countTip": "Spočítat všechny řádky tabulky"
       }
+    },
+    "filter": {
+      "op": {
+        "contains": "obsahuje",
+        "notContains": "neobsahuje",
+        "startsWith": "začíná na",
+        "endsWith": "končí na",
+        "isNull": "je null",
+        "isNotNull": "není null",
+        "in": "v",
+        "notIn": "není v",
+        "between": "mezi {{a}} a {{b}}"
+      },
+      "anyColumn": "libovolný sloupec obsahuje \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "Zadejte celé číslo.",
+        "number": "Zadejte číslo."
+      }
     }
   }
 }

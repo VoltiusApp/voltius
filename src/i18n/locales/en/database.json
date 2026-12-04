@@ -368,6 +368,24 @@
         "count": "Count rows",
         "countTip": "Count every row in the table"
       }
+    },
+    "filter": {
+      "op": {
+        "contains": "contains",
+        "notContains": "does not contain",
+        "startsWith": "starts with",
+        "endsWith": "ends with",
+        "isNull": "is null",
+        "isNotNull": "is not null",
+        "in": "in",
+        "notIn": "not in",
+        "between": "between {{a}} and {{b}}"
+      },
+      "anyColumn": "any column contains \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "Enter a whole number.",
+        "number": "Enter a number."
+      }
     }
   }
 }

@@ -368,6 +368,24 @@
         "count": "Satırları say",
         "countTip": "Tablodaki tüm satırları say"
       }
+    },
+    "filter": {
+      "op": {
+        "contains": "içerir",
+        "notContains": "içermez",
+        "startsWith": "ile başlar",
+        "endsWith": "ile biter",
+        "isNull": "null",
+        "isNotNull": "null değil",
+        "in": "içinde",
+        "notIn": "içinde değil",
+        "between": "{{a}} ile {{b}} arasında"
+      },
+      "anyColumn": "herhangi bir sütun \"{{text}}\" içerir",
+      "problem": {
+        "wholeNumber": "Bir tam sayı girin.",
+        "number": "Bir sayı girin."
+      }
     }
   }
 }

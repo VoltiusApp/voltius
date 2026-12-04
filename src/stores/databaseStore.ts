@@ -10,6 +10,7 @@ import { qualifiesTable, statementAt, tableSelectSql, type TableRef } from "@/li
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { editInEditor } from "@/lib/database/sqlEditors";
+import { NO_FILTER } from "@/lib/database/filters";
 import { resultOutcome, withHistory } from "@/lib/database/history";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
 import {
@@ -519,7 +520,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
         browse: { ...now.browse, more: chunk.more, after: chunk.after, loadingSince: null },
       });
       if (loaded.length === 0) {
-        dbTableCount(sessionId, tab.database, name, false).then(
+        dbTableCount(sessionId, tab.database, name, NO_FILTER, false).then(
           (estimate) => live() && patchBrowse(sessionId, tabId, { estimate }),
           () => {},
         );
@@ -759,7 +760,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (!s || !tab?.table || !tab.browse) return;
       const name = tableTarget(s.engine, tab.table);
       await tracked(sessionId, tab.id, tab.database, "user", {}, async (live) => {
-        const exact = await dbTableCount(sessionId, tab.database, name, true);
+        const exact = await dbTableCount(sessionId, tab.database, name, NO_FILTER, true);
         if (live()) patchBrowse(sessionId, tab.id, { exact });
       }).catch((runError: Error) => patch(sessionId, tab.id, { runError }));
     },

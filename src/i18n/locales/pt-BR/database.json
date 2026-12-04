@@ -390,6 +390,24 @@
         "count": "Contar linhas",
         "countTip": "Contar todas as linhas da tabela"
       }
+    },
+    "filter": {
+      "op": {
+        "contains": "contém",
+        "notContains": "não contém",
+        "startsWith": "começa com",
+        "endsWith": "termina com",
+        "isNull": "é nulo",
+        "isNotNull": "não é nulo",
+        "in": "em",
+        "notIn": "não em",
+        "between": "entre {{a}} e {{b}}"
+      },
+      "anyColumn": "qualquer coluna contém \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "Digite um número inteiro.",
+        "number": "Digite um número."
+      }
     }
   }
 }
