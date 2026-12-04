@@ -12,7 +12,9 @@ export interface SettingConsequence {
 
 export interface SettingOption { value: string; label: string }
 
-export type Translate = (key: string, options?: Record<string, unknown>) => string;
+import type { Translate } from "@/i18n/translate";
+
+export type { Translate };
 
 interface NumericControl {
   min: number;
