@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
 import {
-  ROW_LIMITS, activeDatabase, activeSchema, activeTab, closeGuard, dbKey, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState,
+  ROW_LIMITS, activeSchema, activeTab, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState,
 } from "@/stores/databaseStore";
 import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
@@ -38,7 +38,7 @@ import { QueryTabStrip } from "./QueryTabStrip";
 import { TableDetailsView } from "./shared/TableDetailsView";
 import { CopyButton } from "./shared/CopyButton";
 import { useTableViewOptions } from "./shared/tableViews";
-import { databaseChoices, type DbChoice } from "./shared/databaseEntries";
+import { useTabDatabase } from "./shared/useTabDatabase";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
 const LIBRARY_WIDTH = 320;
@@ -288,27 +288,19 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, libr
 
 function DatabaseSelect({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
   const { t } = useTranslation();
-  const setTabDatabase = useDatabaseStore((s) => s.setTabDatabase);
-  const tab = activeTab(session);
-  const current = activeDatabase(session);
-  const choices = databaseChoices(session.engine, session.databases, current);
-  if (!choices) return null;
-  const guard = closeGuard(tab);
+  const { options, value, locked, pick } = useTabDatabase(sessionId, session);
+  if (!options) return null;
   const failed = activeSchema(session).error;
-  const label = ({ name, available }: DbChoice) => {
-    const shown = name ?? t("database.workspace.toolbar.serverDefault");
-    return available ? shown : t("database.workspace.toolbar.databaseUnavailable", { name: shown });
-  };
   return (
     <FormSelect
       className="shrink-0 w-44"
       ariaLabel={t("database.workspace.toolbar.database")}
       title={t("database.workspace.toolbar.database")}
-      tooltip={guard ? t(`database.workspace.toolbar.databaseLocked.${guard}`) : failed ? describeError(failed, t) : undefined}
-      disabled={!!guard}
-      value={dbKey(current)}
-      options={choices.map((c) => ({ value: dbKey(c.database), label: label(c), disabled: !c.available }))}
-      onChange={(v) => setTabDatabase(sessionId, tab.id, choices.find((c) => dbKey(c.database) === v)?.database ?? null)}
+      tooltip={locked ?? (failed ? describeError(failed, t) : undefined)}
+      disabled={!!locked}
+      value={value}
+      options={options}
+      onChange={pick}
     />
   );
 }

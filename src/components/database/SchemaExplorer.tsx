@@ -1,8 +1,8 @@
-import { useEffect, useState, type ComponentProps, type CSSProperties } from "react";
+import { useState, type ComponentProps, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
 import type { DbSchemaNode, DbSchemaTree, DbTableNode } from "@/services/database";
-import { SERVER_LEVEL, dbKey, hasOwnSchema, schemaOf, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
+import { SERVER_LEVEL, dbKey, schemaOf, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
@@ -14,7 +14,8 @@ import { databaseSubtitle } from "@/utils/connectionType";
 import { toggled } from "@/utils/toggled";
 import { EnvironmentPill } from "@/components/shared/HostPill";
 import { ColumnTypeTag, CountTag, DATABASE_ICON, DefaultTag, SchemaTreeRow, columnIcon, tableGroups, tableIcon } from "./shared/SchemaTreeRow";
-import { LoadError, SchemaLoadState } from "./shared/SchemaLoadState";
+import { DatabaseListError, SchemaLoadState } from "./shared/SchemaLoadState";
+import { useLoadSchemas } from "./shared/useLoadSchemas";
 import { TableExportStrip, menuItems, useTableExportChoices } from "./shared/ExportControls";
 import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import type { TableRef } from "@/lib/database/sql";
@@ -29,7 +30,6 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
   const { t } = useTranslation();
   const session = useDbSession(sessionId);
   const openTable = useDatabaseStore((s) => s.openTable);
-  const loadSchema = useDatabaseStore((s) => s.loadSchema);
   const reloadSchemas = useDatabaseStore((s) => s.reloadSchemas);
   const addTab = useDatabaseStore((s) => s.addTab);
   const [filter, setFilter] = useState("");
@@ -47,13 +47,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
   const needle = filter.trim().toLowerCase();
   const expanded = (entry: DbEntry) => entry.isDefault !== flippedDatabases.has(entry.name);
   const openDatabases = entries?.filter(expanded).map((e) => e.database) ?? [];
-  const openKey = JSON.stringify(openDatabases);
-  const listFailed = !!session && !entries && !hasOwnSchema(session) && (!!session.databasesError || session.databases?.complete === false);
-
-  useEffect(() => {
-    if (!connected) return;
-    for (const database of JSON.parse(openKey) as (string | null)[]) void loadSchema(sessionId, database);
-  }, [connected, openKey, loadSchema, sessionId]);
+  useLoadSchemas(sessionId, connected, openDatabases);
 
   const tableRows = (database: string | null, schema: DbSchemaNode, table: DbTableNode, depth: number) => {
     const key = `t:${dbKey(database)}/${schema.name}.${table.name}`;
@@ -200,9 +194,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
       <div role="tree" aria-label={t("database.workspace.explorer.label")} className="flex-1 overflow-y-auto py-1">
         {entries ? entries.flatMap(databaseRows) : (
           <>
-            {listFailed && (
-              <LoadError className="px-3 py-2 text-xs" message={t("database.workspace.explorer.listFailed")} onRetry={() => void reloadSchemas(sessionId)} />
-            )}
+            {session && <DatabaseListError sessionId={sessionId} session={session} className="px-3 py-2 text-xs" />}
             <SchemaLoadState sessionId={sessionId} session={session} database={null} />
             {treeRows(null, treeOf(null), 0)}
           </>
