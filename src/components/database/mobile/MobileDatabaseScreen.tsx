@@ -539,7 +539,6 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
   const setTableSort = useDatabaseStore((s) => s.setTableSort);
-  const wholeRow = useWholeRow(sessionId, tab);
   const layout = useUIStore((s) => s.mobileDbResultsLayout);
   const setLayout = useUIStore((s) => s.setMobileDbResultsLayout);
   const exportChoices = useResultsExportChoices(sessionId);
@@ -549,6 +548,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
   const { indices, kinds } = useResultsView(result, resultsFilter);
   const editing = useResultEditing(sessionId, session, connection, indices);
   const scroll = useTableScroll(sessionId, tab);
+  const wholeRow = useWholeRow(sessionId, tab);
   const [sorting, setSorting] = useState(false);
   const [opened, setOpened] = useState<RowKey | null>(null);
   const [hint, showHint] = useTransientHint();

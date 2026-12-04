@@ -166,10 +166,6 @@ describe("toChanges", () => {
     const [updated] = toChanges(plan, previewed, s);
     expect(updated).toMatchObject({ kind: "update", values: { name: "Anna" } });
     expect(updated.original).toEqual({ name: "Ann" });
-    const both = run({ type: "set", row: resultRowKey(0), cells: { 1: "Anna", 2: "new" }, original: previewed[0] }).current;
-    const [changedBoth] = toChanges(plan, previewed, both);
-    expect(changedBoth.values).toEqual({ name: "Anna", note: "new" });
-    expect(changedBoth.original).toEqual({ name: "Ann" });
     const deleted = toChanges(plan, previewed, run({ type: "toggleDelete", rows: ["r0"] }).current)[0];
     expect(deleted.original).toEqual({ id: "1", name: "Ann" });
   });

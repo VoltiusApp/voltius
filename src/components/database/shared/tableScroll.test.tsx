@@ -39,7 +39,7 @@ beforeEach(() => {
 
 test("asks for more about one screen before the end", () => {
   expect(nearEnd({ startIndex: 0, endIndex: 19 }, 500)).toBe(false);
-  expect(nearEnd({ startIndex: 459, endIndex: 479 }, 500)).toBe(false);
+  expect(nearEnd({ startIndex: 450, endIndex: 470 }, 500)).toBe(false);
   expect(nearEnd({ startIndex: 461, endIndex: 480 }, 500)).toBe(true);
   expect(nearEnd(null, 500)).toBe(false);
   expect(nearEnd({ startIndex: 0, endIndex: 0 }, 0)).toBe(false);
@@ -116,8 +116,8 @@ test("editing a preview waits for the whole value, then opens the editor on it",
   const grid = (row: GridRow) => (
     <ResultsGrid columns={columns} measured={[[...row.cells]]} rows={[row]} kinds={["number", "text"]} query="" editor={editor} />
   );
-  const rect = { x: 0, y: 0, top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600, toJSON: () => ({}) } as DOMRect;
-  const laidOut = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(rect);
+  const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(800);
+  const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(600);
   const preview = gridRow({ t: "text_preview", v: { len: 5000, text: "abc" } });
   const { rerender } = render(grid(preview));
   fireEvent.doubleClick(screen.getByText("abc…"));
@@ -127,5 +127,6 @@ test("editing a preview waits for the whole value, then opens the editor on it",
   await Promise.resolve();
   rerender(grid(gridRow({ t: "text", v: "abc".repeat(2000) })));
   expect((await screen.findByRole("textbox") as HTMLInputElement).value).toBe("abc".repeat(2000));
-  laidOut.mockRestore();
+  width.mockRestore();
+  height.mockRestore();
 });

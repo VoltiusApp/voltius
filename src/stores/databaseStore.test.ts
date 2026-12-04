@@ -994,7 +994,7 @@ describe("databaseStore", () => {
       const preview: DbValue = { t: "text_preview", v: { len: 5000, text: "a" } };
       db.dbTableRows.mockResolvedValueOnce({ ...chunk([1]), rows: [[preview]] });
       await store().openTable(ID, orders);
-      expect(await store().completeRows(ID, state().id, [0])).toEqual({ rows: [[preview]], partial: true });
+      expect(await store().completeRows(ID, state().id, [0])).toEqual({ rows: [[preview]], partial: true, stale: false });
       expect(db.dbTableValues).not.toHaveBeenCalled();
 
       withSchema();
