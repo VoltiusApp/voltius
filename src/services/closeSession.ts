@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { openTransactionCount, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { hasOpenTransaction, openTransactionCount, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
 import { useLockNudgeStore } from "@/stores/lockNudgeStore";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
@@ -30,12 +30,6 @@ export function closeSession(sessionId: string): Promise<void> {
   return disconnected;
 }
 
-export const hasOpenTransaction = (sessionId: string): boolean => {
-  const s = useDatabaseStore.getState().sessions[sessionId];
-  return !!s && openTransactionCount(s) > 0;
-};
-
-/** Asks before closing those of `sessionIds` with an open transaction, and returns them. */
 export const holdTransactions = (sessionIds: string[], quit = false): string[] => {
   const open = sessionIds.filter(hasOpenTransaction);
   if (open.length > 0) useTransactionCloseStore.getState().ask(open, quit);

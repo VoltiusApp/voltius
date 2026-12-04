@@ -442,17 +442,19 @@
         "readOnly": "Salt okunur bağlantı asla yazmaz",
         "endFirst": "Önce commit edin veya geri alın",
         "offline": "Önce yeniden bağlanın",
-        "busy": "Çalışan sorgunun bitmesini bekleyin"
+        "busy": "Çalışan sorgunun bitmesini bekleyin",
+        "failed": "İşlem başarısız oldu: geri alın"
       },
       "mode": {
         "auto": "Otomatik commit",
-        "manual": "Elle commit",
+        "manual": "Manuel commit",
         "autoHint": "Her ifade kendi başına commit edilir",
         "manualHint": "Değişiklikler Commit veya Geri al bekler",
         "label": "Commit modu"
       },
       "open_one": "İşlem açık · {{count}} ifade",
       "open_other": "İşlem açık · {{count}} ifade",
+      "failed": "İşlem başarısız oldu",
       "others_one": "+{{count}} diğer veritabanı",
       "others_other": "+{{count}} diğer veritabanı",
       "commit": "Commit",
@@ -463,6 +465,12 @@
         "message_other": "Kapatmak, {{database}} üzerindeki {{count}} açık işlemi geri alır; değişiklikleri kaybolur.",
         "confirm": "Geri al ve kapat",
         "quit": "Geri al ve çık"
+      },
+      "cancel": {
+        "title": "İptal edilip geri alınsın mı?",
+        "message_one": "İptal etmek bağlantıyı kapatır ve {{database}} üzerindeki {{count}} açık işlemi geri alır.",
+        "message_other": "İptal etmek bağlantıyı kapatır ve {{database}} üzerindeki {{count}} açık işlemi geri alır.",
+        "confirm": "İptal et ve geri al"
       }
     },
     "activity": {
@@ -473,7 +481,8 @@
       "applying": "Değişiklikler uygulanıyor…",
       "committing": "Commit ediliyor…",
       "rollingBack": "Geri alınıyor…",
-      "exporting": "{{table}} dışa aktarılıyor · {{rows}} satır"
+      "exporting_one": "{{table}} dışa aktarılıyor · {{rows}} satır",
+      "exporting_other": "{{table}} dışa aktarılıyor · {{rows}} satır"
     }
   }
 }

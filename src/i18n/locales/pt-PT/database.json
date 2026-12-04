@@ -467,7 +467,8 @@
         "readOnly": "Uma ligação só de leitura nunca escreve",
         "endFirst": "Confirme ou reverta primeiro",
         "offline": "Volte a ligar primeiro",
-        "busy": "Aguarde que a consulta em curso termine"
+        "busy": "Aguarde que a consulta em curso termine",
+        "failed": "A transação falhou: reverta-a"
       },
       "mode": {
         "auto": "Confirmação automática",
@@ -479,6 +480,7 @@
       "open_one": "Transação aberta · {{count}} instrução",
       "open_many": "Transação aberta · {{count}} instruções",
       "open_other": "Transação aberta · {{count}} instruções",
+      "failed": "Transação falhada",
       "others_one": "+{{count}} outra base de dados",
       "others_many": "+{{count}} outras bases de dados",
       "others_other": "+{{count}} outras bases de dados",
@@ -491,6 +493,13 @@
         "message_other": "Fechar reverte {{count}} transações abertas ({{database}}); as respetivas alterações serão perdidas.",
         "confirm": "Reverter e fechar",
         "quit": "Reverter e sair"
+      },
+      "cancel": {
+        "title": "Cancelar e reverter?",
+        "message_one": "Cancelar fecha a ligação e reverte a transação aberta ({{database}}).",
+        "message_many": "Cancelar fecha a ligação e reverte {{count}} transações abertas ({{database}}).",
+        "message_other": "Cancelar fecha a ligação e reverte {{count}} transações abertas ({{database}}).",
+        "confirm": "Cancelar e reverter"
       }
     },
     "activity": {
@@ -501,7 +510,9 @@
       "applying": "A aplicar alterações…",
       "committing": "A confirmar…",
       "rollingBack": "A reverter…",
-      "exporting": "A exportar {{table}} · {{rows}} linhas"
+      "exporting_one": "A exportar {{table}} · {{rows}} linha",
+      "exporting_many": "A exportar {{table}} · {{rows}} linhas",
+      "exporting_other": "A exportar {{table}} · {{rows}} linhas"
     }
   }
 }

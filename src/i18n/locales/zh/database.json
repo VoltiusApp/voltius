@@ -417,7 +417,8 @@
         "readOnly": "只读连接从不写入",
         "endFirst": "请先提交或回滚",
         "offline": "请先重新连接",
-        "busy": "请等待正在运行的查询完成"
+        "busy": "请等待正在运行的查询完成",
+        "failed": "事务已失败：请回滚"
       },
       "mode": {
         "auto": "自动提交",
@@ -427,6 +428,7 @@
         "label": "提交模式"
       },
       "open_other": "事务已打开 · {{count}} 条语句",
+      "failed": "事务已失败",
       "others_other": "+{{count}} 个其他数据库",
       "commit": "提交",
       "rollback": "回滚",
@@ -435,6 +437,11 @@
         "message_other": "关闭将回滚 {{database}} 上的 {{count}} 个打开的事务；其更改将丢失。",
         "confirm": "回滚并关闭",
         "quit": "回滚并退出"
+      },
+      "cancel": {
+        "title": "取消并回滚？",
+        "message_other": "取消将关闭连接，并回滚 {{database}} 上的 {{count}} 个打开的事务。",
+        "confirm": "取消并回滚"
       }
     },
     "activity": {
@@ -445,7 +452,7 @@
       "applying": "正在应用更改…",
       "committing": "正在提交…",
       "rollingBack": "正在回滚…",
-      "exporting": "正在导出 {{table}} · {{rows}} 行"
+      "exporting_other": "正在导出 {{table}} · {{rows}} 行"
     }
   }
 }

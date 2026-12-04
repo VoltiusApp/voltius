@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 
 const appToast = vi.hoisted(() => vi.fn());
 vi.mock("@/services/appToast", () => ({ appToast }));
 
-import { useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { useDatabaseStore, watchSessionConnections, type DbSessionState } from "@/stores/databaseStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useLockNudgeStore } from "@/stores/lockNudgeStore";
 import { setDatabaseCloseGuard, useMobileNavStore } from "@/stores/mobileNavStore";
@@ -34,6 +34,12 @@ function setup(sessions: TerminalSession[], transactions: Record<string, Record<
     close: vi.fn(async () => {}),
   });
 }
+
+let stopWatching = (): void => {};
+beforeAll(() => {
+  stopWatching = watchSessionConnections();
+});
+afterAll(() => stopWatching());
 
 beforeEach(() => {
   appToast.mockClear();

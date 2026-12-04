@@ -46,9 +46,8 @@ function Dotted({ items }: { items: ReactNode[] }) {
 function TransactionSlot({ sessionId, session, readOnly, connected }: {
   sessionId: string; session: DbSessionState; readOnly: boolean; connected: boolean;
 }) {
-  const { t } = useTranslation();
   const menu = useContextMenu();
-  const { modes, mode, modeLock, endings, endLock, open, others } = useTransactionControls(sessionId, session, { readOnly, connected });
+  const { modes, mode, modeLock, endings, open, others } = useTransactionControls(sessionId, session, { readOnly, connected });
 
   return (
     <span className="flex items-center gap-1.5 h-full">
@@ -64,10 +63,10 @@ function TransactionSlot({ sessionId, session, readOnly, connected }: {
           menu.openAt({ left: r.left, bottom: r.top - MENU_GAP });
         }}
       />
-      {open !== null && (
+      {open && (
         <>
-          <span role="status" className="whitespace-nowrap tabular-nums text-(--t-status-warning)">
-            {t("database.transaction.open", { count: open })}
+          <span role="status" title={open.title} className="whitespace-nowrap tabular-nums text-(--t-status-warning)">
+            {open.label}
           </span>
           {endings.map((end) => (
             <StatusStripButton
@@ -75,14 +74,14 @@ function TransactionSlot({ sessionId, session, readOnly, connected }: {
               icon={end.icon}
               label={end.label}
               color={end.color}
-              title={endLock}
-              disabled={!!endLock}
+              title={end.lock}
+              disabled={!!end.lock}
               onClick={end.run}
             />
           ))}
         </>
       )}
-      {others > 0 && <Dim>{t("database.transaction.others", { count: others })}</Dim>}
+      {others && <span title={others.title}><Dim>{others.label}</Dim></span>}
       {menu.pos && (
         <ContextMenu
           pos={menu.pos}

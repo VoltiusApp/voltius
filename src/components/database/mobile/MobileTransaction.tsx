@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { activityOf, type DbSessionState } from "@/stores/databaseStore";
 import { activityLabel, useTransactionControls } from "../shared/useTransactionControls";
 import { BAR_BUTTON, BottomBar, ChipButton, ChoiceSheet, explainOr } from "./MobileControls";
+
+type StatusPart = { label: string; title?: string };
 
 type Props = { sessionId: string; session: DbSessionState; connected: boolean; onLocked: (reason: string) => void };
 
@@ -36,24 +38,30 @@ export function TransactionModeChip({ sessionId, session, readOnly, connected, o
 
 export function TransactionBar({ sessionId, session, connected, onLocked }: Props) {
   const { t } = useTranslation();
-  const { endings, endLock, open, others } = useTransactionControls(sessionId, session, { connected });
-  if (open === null && others === 0) return null;
+  const { endings, open, others } = useTransactionControls(sessionId, session, { connected });
+  if (!open && !others) return null;
   const ending = session.ending && activityOf(session);
-  const status = [
-    ending ? activityLabel(t, ending) : open !== null && t("database.transaction.open", { count: open }),
-    others > 0 && t("database.transaction.others", { count: others }),
-  ].filter(Boolean).join(" · ");
+  const parts = [
+    ending ? { label: activityLabel(t, ending), title: open?.title } : open,
+    others,
+  ].filter((part): part is StatusPart => part !== null);
+  const status = parts.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && " · "}
+      <span title={part.title}>{part.label}</span>
+    </Fragment>
+  ));
   return (
     <BottomBar attr="mobile-db-transaction" status={status} className="mt-auto">
-      {open !== null && [...endings].reverse().map((end) => (
+      {open && [...endings].reverse().map((end) => (
         <button
           key={end.key}
           type="button"
           data-mobile-db-transaction-end={end.key}
-          aria-disabled={!!endLock || undefined}
+          aria-disabled={!!end.lock || undefined}
           className={end.commit ? BAR_BUTTON.primary : BAR_BUTTON.secondary}
           style={end.commit ? undefined : { color: end.color }}
-          onClick={explainOr(endLock, onLocked, end.run)}
+          onClick={explainOr(end.lock, onLocked, end.run)}
         >
           {end.label}
         </button>

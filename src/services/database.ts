@@ -77,15 +77,17 @@ function decodeFloats(event: DbEvent): DbEvent {
   return event;
 }
 
-export interface DbTxState { open: boolean; statements: number }
+/** `failed`: a statement aborted the transaction; it can only roll back. */
+export interface DbTxState { open: boolean; statements: number; failed: boolean }
 
-/** `readOnly` runs the statement as on a read-only connection whatever the connection's setting; `manual` begins a transaction when none is open. */
+/** `readOnly` runs the statement as on a read-only connection whatever the connection's setting; `manual` begins a transaction when none is open;
+ *  `generated` runs it like the app's own reads: it neither opens nor counts in a transaction. */
 export function dbExecute(
   sessionId: string, database: string | null, sql: string, rowLimit: number, onEvent: (event: DbEvent) => void, readOnly = false,
-  manual?: boolean,
+  manual?: boolean, generated = false,
 ): Promise<DbTxState> {
   return invoke("db_execute", {
-    sessionId, database, sql, rowLimit, readOnly, manual, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))),
+    sessionId, database, sql, rowLimit, readOnly, manual, generated, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))),
   });
 }
 
@@ -113,8 +115,9 @@ export function dbSchema(sessionId: string, database: string | null): Promise<Db
   return invoke("db_schema", { sessionId, database });
 }
 
-/** `complete` false: the login may not list the server's databases, and `names` holds only the default. */
-export interface DbDatabases { default: string | null; names: string[]; complete: boolean }
+/** `complete` false: the login may not list the server's databases, and `names` holds only the default.
+ *  `cancelCloses`: cancelling a query closes its connection, rolling back its transaction. */
+export interface DbDatabases { default: string | null; names: string[]; complete: boolean; cancelCloses?: boolean }
 
 export function dbDatabases(sessionId: string): Promise<DbDatabases> {
   return invoke("db_databases", { sessionId });

@@ -9,6 +9,8 @@ vi.mock("@/services/duplicateSession", async () => {
 });
 vi.mock("@/stores/sessionStore", () => ({ useSessionStore: { getState: () => ({ reconnect, setSessionsLocked, sessions: [] }) } }));
 vi.mock("@/stores/shortcutStore", () => ({ getShortcutHint: (id: string) => `hint:${id}` }));
+const openTransactions = vi.hoisted(() => new Set<string>());
+vi.mock("@/stores/databaseStore", () => ({ hasOpenTransaction: (id: string) => openTransactions.has(id) }));
 
 import { newSessionOnHostItem, sessionMenuItems } from "./sessionMenuItems";
 import { useLayoutStore } from "@/stores/layoutStore";
@@ -26,6 +28,7 @@ const LOCK = "layout.titleBar.lock.lockTab";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  openTransactions.clear();
   useLayoutStore.setState({ splitTabs: [], pinnedKeys: [] });
 });
 
@@ -54,6 +57,14 @@ test("reconnect and close are wired to the store and the caller", () => {
   items[items.length - 1].onClick!();
   expect(onClose).toHaveBeenCalled();
   expect(items[items.length - 1].danger).toBe(true);
+});
+
+test("reconnect is greyed out with the reason while a connected database session holds an open transaction", () => {
+  const reconnectItem = (over: Partial<TerminalSession>) => build({ type: "database", ...over }).find((i) => i.label === "panes.header.reconnect")!;
+  expect(reconnectItem({}).disabledReason).toBeUndefined();
+  openTransactions.add("s1");
+  expect(reconnectItem({}).disabledReason).toBe("database.transaction.lock.endFirst");
+  expect(reconnectItem({ status: "error" }).disabledReason).toBeUndefined();
 });
 
 test("a locked session offers Unlock and greys out close with the reason", () => {

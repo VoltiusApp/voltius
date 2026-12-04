@@ -56,6 +56,7 @@ import { setRuleSetMoveConfirmer } from "@/services/teamObjectPersistence";
 import { confirmRuleSetMove } from "@/services/ruleSetMoveGuard";
 import { holdQuitWhileTransactionsOpen, holdsTransactions } from "@/services/closeSession";
 import { setDatabaseCloseGuard } from "@/stores/mobileNavStore";
+import { watchSessionConnections } from "@/stores/databaseStore";
 import { startSshConfigOnboarding } from "@/services/sshConfig/onboarding";
 
 const MobileShell = lazyNamed(() => import("@/components/mobile/MobileShell"), "default");
@@ -97,6 +98,7 @@ function App() {
   useEffect(() => (ready ? startSshConfigOnboarding() : undefined), [ready]);
   const platform = usePlatform();
   useEffect(() => (platform && !isMobilePlatform(platform) ? holdQuitWhileTransactionsOpen() : undefined), [platform]);
+  useEffect(() => watchSessionConnections(), []);
   const globalPendingInject = useSnippetStore((s) => s.globalPendingInject);
   const setGlobalPendingInject = useSnippetStore((s) => s.setGlobalPendingInject);
 

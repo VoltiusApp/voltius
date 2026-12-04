@@ -442,7 +442,8 @@
         "readOnly": "Schreibgeschützte Verbindungen schreiben nie",
         "endFirst": "Zuerst committen oder zurückrollen",
         "offline": "Verbinde dich zuerst neu",
-        "busy": "Warte, bis die laufende Abfrage fertig ist"
+        "busy": "Warte, bis die laufende Abfrage fertig ist",
+        "failed": "Die Transaktion ist fehlgeschlagen: zurückrollen"
       },
       "mode": {
         "auto": "Auto-Commit",
@@ -453,6 +454,7 @@
       },
       "open_one": "Transaktion offen · {{count}} Anweisung",
       "open_other": "Transaktion offen · {{count}} Anweisungen",
+      "failed": "Transaktion fehlgeschlagen",
       "others_one": "+{{count}} weitere Datenbank",
       "others_other": "+{{count}} weitere Datenbanken",
       "commit": "Commit",
@@ -463,6 +465,12 @@
         "message_other": "Beim Schließen werden {{count}} offene Transaktionen in {{database}} zurückgerollt; ihre Änderungen gehen verloren.",
         "confirm": "Zurückrollen und schließen",
         "quit": "Zurückrollen und beenden"
+      },
+      "cancel": {
+        "title": "Abbrechen und zurückrollen?",
+        "message_one": "Abbrechen schließt die Verbindung und rollt die offene Transaktion in {{database}} zurück.",
+        "message_other": "Abbrechen schließt die Verbindung und rollt die {{count}} offenen Transaktionen in {{database}} zurück.",
+        "confirm": "Abbrechen und zurückrollen"
       }
     },
     "activity": {
@@ -473,7 +481,8 @@
       "applying": "Änderungen werden angewendet…",
       "committing": "Commit läuft…",
       "rollingBack": "Rollback läuft…",
-      "exporting": "{{table}} wird exportiert · {{rows}} Zeilen"
+      "exporting_one": "{{table}} wird exportiert · {{rows}} Zeile",
+      "exporting_other": "{{table}} wird exportiert · {{rows}} Zeilen"
     }
   }
 }

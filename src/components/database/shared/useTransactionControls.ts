@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
-  activeTransaction, openTransactionCount, transactionLocks, useDatabaseStore, type DbActivity, type DbSessionState,
+  activeTransaction, openTransactionCount, transactionLocks, transactionNames, useDatabaseStore, type DbActivity, type DbSessionState,
 } from "@/stores/databaseStore";
 import { formatNumber } from "@/utils/localeFormat";
 
@@ -16,21 +16,22 @@ const ENDINGS = [
 ] as const;
 
 export type TransactionMode = { key: "auto" | "manual"; manual: boolean; icon: string; label: string; hint: string; current: boolean; pick: () => void };
-export type TransactionEnding = { commit: boolean; key: "commit" | "rollback"; icon: string; color: string; label: string; run: () => void };
+export type TransactionEnding = {
+  commit: boolean; key: "commit" | "rollback"; icon: string; color: string; label: string; lock: string | undefined; run: () => void;
+};
 
 export type TransactionControls = {
   modes: TransactionMode[];
   mode: TransactionMode;
   modeLock: string | undefined;
   endings: TransactionEnding[];
-  endLock: string | undefined;
-  open: number | null;
-  others: number;
+  open: { label: string; title: string } | null;
+  others: { label: string; title: string } | null;
 };
 
 export function activityLabel(t: TFunction, a: DbActivity): string {
   return a.kind === "exporting"
-    ? t("database.activity.exporting", { table: a.table, rows: formatNumber(a.rows) })
+    ? t("database.activity.exporting", { table: a.table, rows: formatNumber(a.rows), count: a.rows })
     : t(`database.activity.${a.kind}`);
 }
 
@@ -42,6 +43,8 @@ export function useTransactionControls(
   const endTransaction = useDatabaseStore((s) => s.endTransaction);
   const locks = transactionLocks(session, { readOnly, connected });
   const open = activeTransaction(session);
+  const others = openTransactionCount(session) - (open === null ? 0 : 1);
+  const names = transactionNames(session);
   const reason = (key: string | null) => (key ? t(key) : undefined);
   const modes = MODES.map((m) => ({
     key: m.key,
@@ -56,9 +59,16 @@ export function useTransactionControls(
     modes,
     mode: modes.find((m) => m.current) ?? modes[0],
     modeLock: reason(locks.mode),
-    endings: ENDINGS.map((e) => ({ ...e, label: t(`database.transaction.${e.key}`), run: () => void endTransaction(sessionId, e.commit) })),
-    endLock: reason(locks.end),
-    open,
-    others: openTransactionCount(session) - (open === null ? 0 : 1),
+    endings: ENDINGS.map((e) => ({
+      ...e,
+      label: t(`database.transaction.${e.key}`),
+      lock: reason(e.commit ? locks.commit : locks.end),
+      run: () => void endTransaction(sessionId, e.commit),
+    })),
+    open: open && {
+      label: open.failed ? t("database.transaction.failed") : t("database.transaction.open", { count: open.statements }),
+      title: names.active,
+    },
+    others: others > 0 ? { label: t("database.transaction.others", { count: others }), title: names.others } : null,
   };
 }

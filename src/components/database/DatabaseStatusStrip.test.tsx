@@ -12,6 +12,7 @@ vi.mock("@/hooks/useAllConnections", () => ({ useConnection: () => undefined }))
 import type { Connection } from "@/types";
 import { useDatabaseStore, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
+import { formatList } from "@/utils/localeFormat";
 import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 
 const ID = "s1";
@@ -34,6 +35,7 @@ const show = (readOnly = false) => render(
 );
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const tx = (statements: number, failed = false) => ({ statements, failed });
 const { setManualCommit, endTransaction } = useDatabaseStore.getState();
 
 afterEach(cleanup);
@@ -70,7 +72,7 @@ test("picking Manual commit in the mode menu turns it on", () => {
 test("an open transaction shows its statements, and Commit ends it", () => {
   const spy = vi.fn(async () => {});
   useDatabaseStore.setState({ endTransaction: spy });
-  setSession({ manualCommit: true, transactions: { "": 3 } });
+  setSession({ manualCommit: true, transactions: { "": tx(3) } });
   show();
   expect(screen.getByRole("status").textContent).toBe("database.transaction.open:3");
   expect(button("database.transaction.rollback").getAttribute("aria-haspopup")).toBeNull();
@@ -80,10 +82,27 @@ test("an open transaction shows its statements, and Commit ends it", () => {
   expect(spy).toHaveBeenCalledWith(ID, true);
 });
 
-test("transactions open on other databases are counted apart", () => {
-  setSession({ manualCommit: true, transactions: { "": 1, analytics: 2, logs: 4 } });
+test("transactions open on other databases are counted apart, each label naming its databases", () => {
+  const databases = { default: "shop", names: ["analytics", "logs", "shop"], complete: true };
+  setSession({ manualCommit: true, databases, transactions: { "": tx(1), analytics: tx(2), logs: tx(4) } });
   show();
-  screen.getByText("database.transaction.others:2");
+  expect(screen.getByText("database.transaction.others:2").closest("[title]")?.getAttribute("title")).toBe(formatList(["analytics", "logs"]));
+  expect(screen.getByRole("status").getAttribute("title")).toBe("shop");
+});
+
+test("a failed transaction says so and greys Commit out, leaving Rollback", () => {
+  const spy = vi.fn(async () => {});
+  useDatabaseStore.setState({ endTransaction: spy });
+  setSession({ manualCommit: true, transactions: { "": tx(2, true) } });
+  show();
+  expect(screen.getByRole("status").textContent).toBe("database.transaction.failed");
+  const commit = button("database.transaction.commit");
+  expect(commit.getAttribute("aria-disabled")).toBe("true");
+  expect(commit.getAttribute("title")).toBe("database.transaction.lock.failed");
+  fireEvent.click(commit);
+  expect(spy).not.toHaveBeenCalled();
+  fireEvent.click(button("database.transaction.rollback"));
+  expect(spy).toHaveBeenCalledWith(ID, false);
 });
 
 test("a read-only host greys the mode out with the reason", () => {
@@ -96,7 +115,7 @@ test("a read-only host greys the mode out with the reason", () => {
 test("a running query greys Commit out until it finishes", () => {
   const spy = vi.fn(async () => {});
   useDatabaseStore.setState({ endTransaction: spy });
-  setSession({ manualCommit: true, transactions: { "": 2 } }, { runStartedAt: 1, runOwner: "user", runKind: "query" });
+  setSession({ manualCommit: true, transactions: { "": tx(2) } }, { runStartedAt: 1, runOwner: "user", runKind: "query" });
   show();
   const commit = button("database.transaction.commit");
   expect(commit.getAttribute("aria-disabled")).toBe("true");
@@ -109,5 +128,5 @@ test("a running query greys Commit out until it finishes", () => {
 test("a table export shows the table and its rows so far", () => {
   setSession({ tableExport: { table: "orders", rows: 500 } });
   show();
-  screen.getByText("database.activity.exporting:orders,500");
+  screen.getByText("database.activity.exporting:orders,500,500");
 });

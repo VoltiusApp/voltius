@@ -27,7 +27,8 @@ const props = () => ({ sessionId: ID, session: useDatabaseStore.getState().sessi
 const showChip = (readOnly = false) => render(<TransactionModeChip {...props()} readOnly={readOnly} />);
 const showBar = () => render(<TransactionBar {...props()} />);
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
-const openTransaction = { manualCommit: true, transactions: { "": 3 } };
+const tx = (statements: number, failed = false) => ({ statements, failed });
+const openTransaction = { manualCommit: true, transactions: { "": tx(3) } };
 
 afterEach(cleanup);
 
@@ -80,14 +81,14 @@ test("an open transaction shows its statements, Rollback then Commit, and Commit
 });
 
 test("a transaction open only on another database shows there, with nothing to commit here", () => {
-  setSession({ manualCommit: true, transactions: { analytics: 2 } });
+  setSession({ manualCommit: true, transactions: { analytics: tx(2) } });
   showBar();
   expect(screen.getByRole("status").textContent).toBe("database.transaction.others:1");
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
 test("the active database's transaction and the others share the status", () => {
-  setSession({ manualCommit: true, transactions: { "": 3, analytics: 2, logs: 1 } });
+  setSession({ manualCommit: true, transactions: { "": tx(3), analytics: tx(2), logs: tx(1) } });
   showBar();
   expect(screen.getByRole("status").textContent).toBe("database.transaction.open:3 · database.transaction.others:2");
   button("database.transaction.commit");
@@ -111,4 +112,18 @@ test("while committing, the bar says so and both buttons stay locked", () => {
   expect(screen.getByRole("status").textContent).toBe("database.activity.committing");
   for (const b of screen.getAllByRole("button")) expect(b.getAttribute("aria-disabled")).toBe("true");
   expect(screen.queryByRole("button", { name: /cancel/i })).toBeNull();
+});
+
+test("a failed transaction says so, and Commit reports why it can only roll back", () => {
+  const spy = vi.fn(async () => {});
+  useDatabaseStore.setState({ endTransaction: spy });
+  setSession({ manualCommit: true, transactions: { "": tx(1, true), logs: tx(1) } });
+  showBar();
+  expect(screen.getByRole("status").textContent).toBe("database.transaction.failed · database.transaction.others:1");
+  expect(screen.getByText("database.transaction.others:1").getAttribute("title")).toBe("logs");
+  fireEvent.click(button("database.transaction.commit"));
+  expect(onLocked).toHaveBeenCalledWith("database.transaction.lock.failed");
+  expect(spy).not.toHaveBeenCalled();
+  fireEvent.click(button("database.transaction.rollback"));
+  expect(spy).toHaveBeenCalledWith(ID, false);
 });

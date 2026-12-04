@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string, o?: object) => (o ? `${k} ${JSON.stringify(o)}` : k) }),
+  initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 const h = vi.hoisted(() => ({ closeSessionTabs: vi.fn(), quitApp: vi.fn(async () => {}) }));
@@ -24,7 +25,7 @@ beforeEach(() => {
   h.closeSessionTabs.mockClear();
   h.quitApp.mockClear();
   useDatabaseStore.setState({ sessions: { a: dbSession({ "": 1, shop: 2 }), b: dbSession({}) } });
-  useTransactionCloseStore.setState({ pending: null, quit: false });
+  useTransactionCloseStore.setState({ pending: null, quit: false, cancel: null });
 });
 
 afterEach(cleanup);
@@ -75,5 +76,25 @@ describe("TransactionCloseConfirm", () => {
     fireEvent.click(screen.getByText("database.transaction.close.quit"));
     expect(h.quitApp).toHaveBeenCalled();
     expect(h.closeSessionTabs).not.toHaveBeenCalled();
+  });
+
+  test("a cancel that rolls back a transaction runs only once confirmed", () => {
+    const proceed = vi.fn();
+    useTransactionCloseStore.getState().askCancel({ count: 1, database: "shop", proceed });
+    render(<TransactionCloseConfirm />);
+    const message = screen.getByText(/database\.transaction\.cancel\.message/).textContent ?? "";
+    expect(message).toContain("shop");
+    fireEvent.click(screen.getByText("database.transaction.cancel.confirm"));
+    expect(proceed).toHaveBeenCalledTimes(1);
+    expect(useTransactionCloseStore.getState().cancel).toBeNull();
+  });
+
+  test("declining the cancel leaves the query running", () => {
+    const proceed = vi.fn();
+    useTransactionCloseStore.getState().askCancel({ count: 1, database: "shop", proceed });
+    render(<TransactionCloseConfirm />);
+    fireEvent.click(screen.getByText("common.action.cancel"));
+    expect(proceed).not.toHaveBeenCalled();
+    expect(useTransactionCloseStore.getState().cancel).toBeNull();
   });
 });

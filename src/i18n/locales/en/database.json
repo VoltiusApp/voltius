@@ -442,7 +442,8 @@
         "readOnly": "Read-only hosts never write",
         "endFirst": "Commit or roll back first",
         "offline": "Reconnect first",
-        "busy": "Wait for the running query"
+        "busy": "Wait for the running query",
+        "failed": "The transaction failed: roll it back"
       },
       "mode": {
         "auto": "Auto-commit",
@@ -453,6 +454,7 @@
       },
       "open_one": "Transaction open · {{count}} statement",
       "open_other": "Transaction open · {{count}} statements",
+      "failed": "Transaction failed",
       "others_one": "+{{count}} other database",
       "others_other": "+{{count}} other databases",
       "commit": "Commit",
@@ -463,6 +465,12 @@
         "message_other": "Closing rolls back {{count}} open transactions on {{database}}; their changes are lost.",
         "confirm": "Roll back and close",
         "quit": "Roll back and quit"
+      },
+      "cancel": {
+        "title": "Cancel and roll back?",
+        "message_one": "Cancelling closes the connection and rolls back the open transaction on {{database}}.",
+        "message_other": "Cancelling closes the connection and rolls back the {{count}} open transactions on {{database}}.",
+        "confirm": "Cancel and roll back"
       }
     },
     "activity": {
@@ -473,7 +481,8 @@
       "applying": "Applying changes…",
       "committing": "Committing…",
       "rollingBack": "Rolling back…",
-      "exporting": "Exporting {{table}} · {{rows}} rows"
+      "exporting_one": "Exporting {{table}} · {{rows}} row",
+      "exporting_other": "Exporting {{table}} · {{rows}} rows"
     }
   }
 }

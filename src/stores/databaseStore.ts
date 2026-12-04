@@ -21,6 +21,7 @@ import type { PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseTab
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { appToast } from "@/services/appToast";
 import { useSessionStore } from "@/stores/sessionStore";
+import { useTransactionCloseStore } from "@/stores/transactionCloseStore";
 import { pickDraft, useDatabaseWorkbenchStore, type DbHostDrafts, type DbTabDraft, type DbTableView } from "@/stores/databaseWorkbenchStore";
 import { bestEffort } from "@/utils/bestEffort";
 import { formatList } from "@/utils/localeFormat";
@@ -91,10 +92,12 @@ export interface DbSessionState {
   tabs: DbQueryTab[];
   activeTabId: string;
   manualCommit: boolean;
-  /** Open transactions by `dbKey`: the statements run in each. */
-  transactions: Record<string, number>;
+  /** Open transactions by `dbKey`. */
+  transactions: Record<string, DbTransaction>;
   ending: "commit" | "rollback" | null;
 }
+
+export interface DbTransaction { statements: number; failed: boolean }
 
 export interface DbSchemaState { tree: DbSchemaTree | null; loading: boolean; error: Error | null }
 
@@ -225,28 +228,46 @@ export const isBusy = (s: DbSessionState) => !!s.ending || s.tableExport !== nul
 
 const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 
-const transactionKey = (s: DbSessionState, database: string | null) => dbKey(canonicalDatabase(s, database));
+const transactionKey = (s: DbSessionState, database: string | null): string => dbKey(canonicalDatabase(s, database));
 
-const transactionIn = (s: DbSessionState, database: string | null): number | null => {
+const transactionIn = (s: DbSessionState, database: string | null): DbTransaction | null => {
   const key = transactionKey(s, database);
   return hasOwn(s.transactions, key) ? s.transactions[key] : null;
 };
 
 export const openTransactionCount = (s: DbSessionState) => Object.keys(s.transactions).length;
 
+export const hasOpenTransaction = (sessionId: string): boolean => {
+  const s = useDatabaseStore.getState().sessions[sessionId];
+  return !!s && openTransactionCount(s) > 0;
+};
+
+const activeKey = (s: DbSessionState): string => dbKey(activeDatabase(s));
+
 /** The databases of `keys`, every open transaction's by default, across sessions as one list. */
 export const transactionDatabaseNames = (sessions: readonly DbSessionState[], keys?: readonly string[]): string =>
   formatList([...new Set(sessions.flatMap((s) =>
     (keys ?? Object.keys(s.transactions)).map((key) => key || (s.databases?.default ?? i18n.t("database.transaction.defaultDatabase")))))]);
 
-/** The statements run in the active database's open transaction, or null. */
-export const activeTransaction = (s: DbSessionState): number | null => transactionIn(s, activeDatabase(s));
+export const activeTransaction = (s: DbSessionState): DbTransaction | null => transactionIn(s, activeDatabase(s));
+
+export const transactionNames = (s: DbSessionState): { active: string; others: string } => ({
+  active: transactionDatabaseNames([s], [activeKey(s)]),
+  others: transactionDatabaseNames([s], Object.keys(s.transactions).filter((key) => key !== activeKey(s))),
+});
+
+/** The open transactions a cancel on `database` rolls back: cancelling closes the connection, and on the
+ *  host's own database the whole session with it. */
+const cancelRollsBack = (s: DbSessionState, database: string | null): string[] => {
+  if (s.databases?.cancelCloses === false) return [];
+  const key = transactionKey(s, database);
+  return key === "" ? Object.keys(s.transactions) : Object.keys(s.transactions).filter((k) => k === key);
+};
 
 export type DbActivity =
   | { kind: "exporting"; table: string; rows: number }
   | { kind: "committing" | "rollingBack" | "applying" | "agent" | "counting" | "running" | "loading" };
 
-/** What holds the connection, most telling first. */
 export const activityOf = (s: DbSessionState): DbActivity | null => {
   if (s.ending) return { kind: s.ending === "commit" ? "committing" : "rollingBack" };
   if (s.tableExport) return { kind: "exporting", ...s.tableExport };
@@ -256,11 +277,17 @@ export const activityOf = (s: DbSessionState): DbActivity | null => {
   return activeTab(s).browse?.loadingSince != null ? { kind: "loading" } : null;
 };
 
-/** The i18n keys of why the commit mode, and commit or rollback, can't change now. */
-export const transactionLocks = (s: DbSessionState, { readOnly, connected }: { readOnly: boolean; connected: boolean }) => ({
-  mode: readOnly ? "database.transaction.lock.readOnly" : s.manualCommit && openTransactionCount(s) > 0 ? "database.transaction.lock.endFirst" : null,
-  end: !connected ? "database.transaction.lock.offline" : isBusy(s) ? "database.transaction.lock.busy" : null,
-});
+export interface TransactionLocks { mode: string | null; end: string | null; commit: string | null }
+
+/** The i18n keys of why the commit mode, commit or rollback, and commit alone can't change now. */
+export const transactionLocks = (s: DbSessionState, { readOnly, connected }: { readOnly: boolean; connected: boolean }): TransactionLocks => {
+  const end = !connected ? "database.transaction.lock.offline" : isBusy(s) ? "database.transaction.lock.busy" : null;
+  return {
+    mode: readOnly ? "database.transaction.lock.readOnly" : s.manualCommit && openTransactionCount(s) > 0 ? "database.transaction.lock.endFirst" : null,
+    end,
+    commit: end ?? (activeTransaction(s)?.failed ? "database.transaction.lock.failed" : null),
+  };
+};
 
 /** Why closing the tab needs a confirmation, or null. */
 export const closeGuard = (t: DbQueryTab): "running" | "staged" | null =>
@@ -384,10 +411,23 @@ const listings = new Map<string, Promise<void>>();
 const schemaLoads = new Map<string, Promise<void>>();
 const schemaLoadKey = (sessionId: string, key: string) => `${sessionId}\u0000${key}`;
 
-const stopping = (tokens: Map<string, Running>) => async (sessionId: string) => {
+const stop = async (tokens: Map<string, Running>, sessionId: string): Promise<void> => {
   const running = tokens.get(sessionId);
   tokens.delete(sessionId);
   await dbCancel(sessionId, running?.database ?? null).catch(() => {});
+};
+
+const confirmCancel = (sessionId: string, database: string | null, go: () => Promise<void>): Promise<void> => {
+  const s = useDatabaseStore.getState().sessions[sessionId];
+  const lost = s ? cancelRollsBack(s, database) : [];
+  if (!s || !lost.length) return go();
+  useTransactionCloseStore.getState().askCancel({ count: lost.length, database: transactionDatabaseNames([s], lost), proceed: () => void go() });
+  return Promise.resolve();
+};
+
+const stopping = (tokens: Map<string, Running>) => (sessionId: string): Promise<void> => {
+  const running = tokens.get(sessionId);
+  return confirmCancel(sessionId, running?.database ?? null, () => (tokens.get(sessionId) === running ? stop(tokens, sessionId) : Promise.resolve()));
 };
 
 const patchSession = (sessionId: string, change: (current: DbSessionState) => Partial<DbSessionState>): void => {
@@ -401,14 +441,22 @@ const recordTransaction = (sessionId: string, database: string | null, tx: DbTxS
   patchSession(sessionId, (s) => {
     const key = transactionKey(s, database);
     const { [key]: _, ...rest } = s.transactions;
-    return { transactions: tx.open ? { ...rest, [key]: tx.statements } : rest };
+    return { transactions: tx.open ? { ...rest, [key]: { statements: tx.statements, failed: tx.failed } } : rest };
   });
 
-/** A failed statement can open, abort or end the transaction, so its state is read again. */
-const resyncTransaction = async (sessionId: string, database: string | null): Promise<void> => {
+/** A failed statement can open, abort or end the transaction; a failed generated read (`opens` false) only end or abort it. */
+const resyncTransaction = async (sessionId: string, database: string | null, opens = true): Promise<void> => {
   const s = useDatabaseStore.getState().sessions[sessionId];
-  if (!s || (!s.manualCommit && transactionIn(s, database) === null)) return;
+  if (!s || (!(opens && s.manualCommit) && transactionIn(s, database) === null)) return;
   await dbTransactionState(sessionId, database).then((tx) => recordTransaction(sessionId, database, tx), () => {});
+};
+
+/** Entries recorded under the host's own database by its name, before the list named it, move to its key. */
+const canonicalTransactions = (transactions: Record<string, DbTransaction>, name: string | null): Record<string, DbTransaction> => {
+  if (name === null || !hasOwn(transactions, name)) return transactions;
+  const { [name]: named, ...rest } = transactions;
+  const own = hasOwn(rest, "") ? rest[""] : null;
+  return { ...rest, "": own && own.statements >= named.statements ? own : named };
 };
 
 /** Drops the transactions a closed connection rolled back, saying so once unless the user closed it. */
@@ -445,7 +493,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
   const execute = async (
     sessionId: string, database: string | null, sql: string, rowLimit: number, readOnly: boolean, show: (next: DbResult) => void,
-    manual?: boolean,
+    manual?: boolean, generated = false,
   ) => {
     let current: DbResult = { columns: null, rows: [], summary: null };
     const update = (next: DbResult) => {
@@ -456,7 +504,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (event.kind === "begin_result") update({ columns: event.columns, rows: [], summary: null });
       else if (event.kind === "rows") update({ ...current, rows: current.rows.concat(event.rows) });
       else update({ ...current, summary: event.summary });
-    }, readOnly, manual);
+    }, readOnly, manual, generated);
     return { result: current, tx };
   };
 
@@ -465,10 +513,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
   };
 
   const record = useDatabaseWorkbenchStore.getState().record;
-  const executeLogged = (sessionId: string, tab: DbQueryTab, sql: string, manual: boolean) => {
+  const executeLogged = (sessionId: string, tab: DbQueryTab, sql: string, manual: boolean, generated: boolean) => {
     const hostId = session(sessionId)?.hostId;
     const run = async () => {
-      const { result, tx } = await execute(sessionId, tab.database, sql, tab.rowLimit, false, showResult(sessionId, tab.id, sql), manual);
+      const { result, tx } = await execute(sessionId, tab.database, sql, tab.rowLimit, false, showResult(sessionId, tab.id, sql), manual, generated);
       recordTransaction(sessionId, tab.database, tx);
       return result;
     };
@@ -524,14 +572,15 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     return retry;
   };
 
-  const runStatements = async (sessionId: string, tabId: string, statements: string[]) => {
+  /** `generated`: the app re-runs the result's query; it neither opens nor counts in a transaction. */
+  const runStatements = async (sessionId: string, tabId: string, statements: string[], generated = false) => {
     const s = runnable(sessionId);
     const tab = tabIn(sessionId, tabId);
-    if (!s || !tab || statements.length === 0 || asksFirst(sessionId, tabId, () => runStatements(sessionId, tabId, statements))) return;
+    if (!s || !tab || statements.length === 0 || asksFirst(sessionId, tabId, () => runStatements(sessionId, tabId, statements, generated))) return;
     await tracked(sessionId, tabId, tab.database, "user", NO_RESULT, async (live) => {
       for (const sql of statements) {
         if (!live()) break;
-        await executeLogged(sessionId, tab, sql, s.manualCommit);
+        await executeLogged(sessionId, tab, sql, s.manualCommit, generated);
       }
       const done = tabIn(sessionId, tabId);
       if (done?.result?.columns && done.resultSql && live()) {
@@ -540,7 +589,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       }
     }).catch(async (runError: Error) => {
       patch(sessionId, tabId, { runError });
-      await resyncTransaction(sessionId, tab.database);
+      await resyncTransaction(sessionId, tab.database, !generated);
     });
   };
 
@@ -632,6 +681,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const error = failed(sessionId, tab.database, e);
       patchBrowse(sessionId, tabId, { loadingSince: null, error: loaded.length ? error : null });
       if (!loaded.length) patch(sessionId, tabId, { runError: error, ...(keep ? { result: { columns: keep, rows: [], summary: null } } : {}) });
+      await resyncTransaction(sessionId, tab.database, false);
     }
   };
 
@@ -665,6 +715,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       patch(sessionId, tabId, { details, detailsLoading: false });
     } catch (e) {
       patch(sessionId, tabId, { detailsError: failed(sessionId, tab.database, e), detailsLoading: false });
+      await resyncTransaction(sessionId, tab.database, false);
     }
   };
 
@@ -723,17 +774,21 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     },
 
     closeTab: async (sessionId, tabId) => {
-      const s = session(sessionId);
+      const close = async () => {
+        const s = session(sessionId);
+        const tab = tabIn(sessionId, tabId);
+        if (!s || !tab) return;
+        awaitingDiscard.delete(tabId);
+        walks.delete(tabId);
+        const index = s.tabs.indexOf(tab);
+        const rest = s.tabs.filter((t) => t.id !== tabId);
+        const tabs = rest.length ? rest : [freshTab({ name: untitledName([]), rowLimit: tab.rowLimit, database: tab.database })];
+        const activeTabId = s.activeTabId === tabId ? tabs[Math.min(index, tabs.length - 1)].id : s.activeTabId;
+        patchSession(sessionId, () => ({ tabs, activeTabId }));
+        if (isRunning(tab)) await stop(runs, sessionId);
+      };
       const tab = tabIn(sessionId, tabId);
-      if (!s || !tab) return;
-      awaitingDiscard.delete(tabId);
-      walks.delete(tabId);
-      const index = s.tabs.indexOf(tab);
-      const rest = s.tabs.filter((t) => t.id !== tabId);
-      const tabs = rest.length ? rest : [freshTab({ name: untitledName([]), rowLimit: tab.rowLimit, database: tab.database })];
-      const activeTabId = s.activeTabId === tabId ? tabs[Math.min(index, tabs.length - 1)].id : s.activeTabId;
-      patchSession(sessionId, () => ({ tabs, activeTabId }));
-      if (isRunning(tab)) await get().cancel(sessionId);
+      await (tab && isRunning(tab) ? confirmCancel(sessionId, runs.get(sessionId)?.database ?? tab.database, close) : close());
     },
 
     setText: (sessionId, text, tabId) => (tabId ? patch(sessionId, tabId, { text }) : patchActive(sessionId, { text })),
@@ -749,7 +804,9 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (pending) return pending;
       if (!s || (s.databases && !force) || !isConnected(sessionId)) return Promise.resolve();
       const listing = dbDatabases(sessionId).then(
-        (databases) => patchSession(sessionId, () => ({ databases, databasesError: null })),
+        (databases) => patchSession(sessionId, (cur) => ({
+          databases, databasesError: null, transactions: canonicalTransactions(cur.transactions, databases.default),
+        })),
         (e: unknown) => patchSession(sessionId, () => ({ databasesError: failed(sessionId, null, e) })),
       ).finally(() => listings.delete(sessionId));
       listings.set(sessionId, listing);
@@ -865,7 +922,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       await tracked(sessionId, tab.id, tab.database, "user", { runKind: "count" }, async (live) => {
         const exact = await dbTableCount(sessionId, tab.database, name, tab.filter, true);
         if (live() && walks.get(tab.id) === walk) patchBrowse(sessionId, tab.id, { exact });
-      }).catch((runError: Error) => patch(sessionId, tab.id, { runError }));
+      }).catch(async (runError: Error) => {
+        patch(sessionId, tab.id, { runError });
+        await resyncTransaction(sessionId, tab.database, false);
+      });
     },
 
     openTableAsQuery: async (sessionId) => {
@@ -896,7 +956,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const s = session(sessionId);
       if (!s || !isBusy(s)) return false;
       if (!s.tabs.some((t) => t.runOwner === "agent")) throw new Error("That query was started by the user; only the user can cancel it");
-      await get().cancel(sessionId);
+      if (cancelRollsBack(s, runs.get(sessionId)?.database ?? null).length) {
+        throw new Error("Cancelling would close the connection and roll back the user's open transaction; wait for the query to finish");
+      }
+      await stop(runs, sessionId);
       return true;
     },
 
@@ -1045,7 +1108,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       patch(sessionId, tab.id, applied ? { applying: false, edits: NO_EDITS } : { applying: false });
       if (!applied) return false;
       if (tab.table) await loadTableData(sessionId, tab.id);
-      else if (tab.resultSql) await runOne(sessionId, tab.id, tab.resultSql);
+      else if (tab.resultSql) await runStatements(sessionId, tab.id, [tab.resultSql], true);
       return true;
     },
 
@@ -1091,12 +1154,14 @@ useDatabaseStore.subscribe((state, prev) => {
   draftSaveTimer = setTimeout(() => flushDrafts(), DRAFT_SAVE_DELAY_MS);
 });
 
-useSessionStore.subscribe(({ sessions }) => {
-  for (const [id, s] of Object.entries(useDatabaseStore.getState().sessions)) {
-    const row = sessions.find((x) => x.id === id);
-    if (openTransactionCount(s) && row?.status !== "connected") forgetTransactions(id, Object.keys(s.transactions), row !== undefined);
-  }
-});
+export function watchSessionConnections(): () => void {
+  return useSessionStore.subscribe(({ sessions }) => {
+    for (const [id, s] of Object.entries(useDatabaseStore.getState().sessions)) {
+      const row = sessions.find((x) => x.id === id);
+      if (openTransactionCount(s) && row?.status !== "connected") forgetTransactions(id, Object.keys(s.transactions), row !== undefined);
+    }
+  });
+}
 
 if (typeof window !== "undefined") window.addEventListener("pagehide", () => flushDrafts());
 
