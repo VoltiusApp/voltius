@@ -6,7 +6,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string, o?: Record<string, unknown>) => (o ? `${k}:${Object.values(o).join(",")}` : k) }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
-vi.mock("@iconify/react", () => ({ Icon: () => null }));
+vi.mock("@iconify/react", () => ({ Icon: ({ icon }: { icon: string }) => <i data-icon={icon} /> }));
 vi.mock("@/hooks/useAllConnections", () => ({ useConnection: () => undefined }));
 
 import type { Connection } from "@/types";
@@ -56,9 +56,15 @@ test("picking Manual commit in the mode menu turns it on", () => {
   const spy = vi.fn();
   useDatabaseStore.setState({ setManualCommit: spy });
   show();
-  fireEvent.click(button("database.transaction.mode.auto"));
+  const mode = button("database.transaction.mode.auto");
+  expect(mode.getAttribute("aria-haspopup")).toBe("menu");
+  expect(mode.getAttribute("aria-expanded")).toBe("false");
+  expect(mode.querySelector('[data-icon="lucide:chevron-up"]')).not.toBeNull();
+  fireEvent.click(mode);
+  expect(mode.getAttribute("aria-expanded")).toBe("true");
   fireEvent.click(button(/^database\.transaction\.mode\.manual/));
   expect(spy).toHaveBeenCalledWith(ID, true);
+  expect(mode.getAttribute("aria-expanded")).toBe("false");
 });
 
 test("an open transaction shows its statements, and Commit ends it", () => {
@@ -67,8 +73,10 @@ test("an open transaction shows its statements, and Commit ends it", () => {
   setSession({ manualCommit: true, transactions: { "": 3 } });
   show();
   expect(screen.getByRole("status").textContent).toBe("database.transaction.open:3");
-  button("database.transaction.rollback");
-  fireEvent.click(button("database.transaction.commit"));
+  expect(button("database.transaction.rollback").getAttribute("aria-haspopup")).toBeNull();
+  const commit = button("database.transaction.commit");
+  expect(commit.querySelector('[data-icon="lucide:chevron-up"]')).toBeNull();
+  fireEvent.click(commit);
   expect(spy).toHaveBeenCalledWith(ID, true);
 });
 
