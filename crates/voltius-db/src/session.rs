@@ -845,8 +845,7 @@ impl<D: Driver> Session for Conn<D> {
 }
 
 const SQLITE_SCHEMA: &str = "SELECT 'main', m.name, m.type, p.name, p.type, \
-    CASE WHEN p.\"notnull\" = 0 THEN 'YES' ELSE 'NO' END, p.pk > 0, p.hidden IN (2, 3), \
-    EXISTS (SELECT 1 FROM pragma_foreign_key_list(m.name) f WHERE f.\"from\" = p.name) \
+    CASE WHEN p.\"notnull\" = 0 THEN 'YES' ELSE 'NO' END, p.pk > 0, p.hidden IN (2, 3) \
     FROM sqlite_master m JOIN pragma_table_xinfo(m.name) p \
     WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite_%' AND p.hidden <> 1 \
     ORDER BY m.name, p.cid";
@@ -874,24 +873,18 @@ fn schema_sql(engine: Engine) -> String {
             "",
         ),
     };
-    let (primary, foreign) = (in_constraint("PRIMARY KEY"), in_constraint("FOREIGN KEY"));
     format!(
         "SELECT C.TABLE_SCHEMA, C.TABLE_NAME, T.TABLE_TYPE, C.COLUMN_NAME, C.DATA_TYPE, \
-         C.IS_NULLABLE, {primary}, CASE WHEN {generated} THEN 1 ELSE 0 END, {foreign} \
+         C.IS_NULLABLE, CASE WHEN EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS TC \
+         JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE K ON K.CONSTRAINT_NAME = TC.CONSTRAINT_NAME \
+         AND K.TABLE_SCHEMA = TC.TABLE_SCHEMA AND K.TABLE_NAME = TC.TABLE_NAME \
+         WHERE TC.CONSTRAINT_TYPE = 'PRIMARY KEY' AND TC.TABLE_SCHEMA = C.TABLE_SCHEMA \
+         AND TC.TABLE_NAME = C.TABLE_NAME AND K.COLUMN_NAME = C.COLUMN_NAME) THEN 1 ELSE 0 END, \
+         CASE WHEN {generated} THEN 1 ELSE 0 END \
          FROM INFORMATION_SCHEMA.COLUMNS C JOIN INFORMATION_SCHEMA.TABLES T \
          ON T.TABLE_SCHEMA = C.TABLE_SCHEMA AND T.TABLE_NAME = C.TABLE_NAME \
          WHERE C.TABLE_SCHEMA NOT IN ({hidden}){scope} \
          ORDER BY C.TABLE_SCHEMA, C.TABLE_NAME, C.ORDINAL_POSITION"
-    )
-}
-
-fn in_constraint(kind: &str) -> String {
-    format!(
-        "CASE WHEN EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS TC \
-         JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE K ON K.CONSTRAINT_NAME = TC.CONSTRAINT_NAME \
-         AND K.TABLE_SCHEMA = TC.TABLE_SCHEMA AND K.TABLE_NAME = TC.TABLE_NAME \
-         WHERE TC.CONSTRAINT_TYPE = '{kind}' AND TC.TABLE_SCHEMA = C.TABLE_SCHEMA \
-         AND TC.TABLE_NAME = C.TABLE_NAME AND K.COLUMN_NAME = C.COLUMN_NAME) THEN 1 ELSE 0 END"
     )
 }
 
@@ -938,8 +931,7 @@ fn database_list(collected: Collected) -> DatabaseList {
 fn build_tree(engine: Engine, collected: Collected) -> SchemaTree {
     let mut tree = SchemaTree::default();
     for row in collected.into_first_rows() {
-        let Ok([schema, table, kind, col, ty, null, pk, generated, fk]) =
-            <[Value; 9]>::try_from(row)
+        let Ok([schema, table, kind, col, ty, null, pk, generated]) = <[Value; 8]>::try_from(row)
         else {
             continue;
         };
@@ -973,7 +965,6 @@ fn build_tree(engine: Engine, collected: Collected) -> SchemaTree {
                 type_name,
                 nullable: null.truthy(),
                 primary_key: pk.truthy(),
-                foreign_key: fk.truthy(),
                 generated: generated.truthy(),
             });
         }
@@ -985,7 +976,7 @@ fn build_tree(engine: Engine, collected: Collected) -> SchemaTree {
 mod tests {
     use super::*;
 
-    fn row(cells: [&str; 9]) -> Vec<Value> {
+    fn row(cells: [&str; 8]) -> Vec<Value> {
         cells.iter().map(|c| Value::Text((*c).to_owned())).collect()
     }
 
@@ -1013,27 +1004,11 @@ mod tests {
     #[test]
     fn tree_groups_consecutive_rows() {
         let rows = vec![
-            row([
-                "public", "users", "TABLE", "id", "int4", "NO", "1", "1", "0",
-            ]),
-            row([
-                "public", "users", "TABLE", "name", "text", "YES", "0", "0", "1",
-            ]),
-            row([
-                "public", "users", "TABLE", "score", "real", "YES", "0", "0", "0",
-            ]),
-            row(["public", "v", "VIEW", "id", "int4", "YES", "0", "0", "0"]),
-            row([
-                "audit",
-                "log",
-                "TABLE",
-                "at",
-                "timestamptz",
-                "NO",
-                "0",
-                "0",
-                "0",
-            ]),
+            row(["public", "users", "TABLE", "id", "int4", "NO", "1", "1"]),
+            row(["public", "users", "TABLE", "name", "text", "YES", "0", "0"]),
+            row(["public", "users", "TABLE", "score", "real", "YES", "0", "0"]),
+            row(["public", "v", "VIEW", "id", "int4", "YES", "0", "0"]),
+            row(["audit", "log", "TABLE", "at", "timestamptz", "NO", "0", "0"]),
         ];
         let collected = Collected {
             results: vec![(Vec::new(), rows)],
@@ -1045,7 +1020,6 @@ mod tests {
         assert!(users.columns[0].primary_key && !users.columns[0].nullable);
         assert!(users.columns[1].nullable && !users.columns[1].primary_key);
         assert!(users.columns[0].generated && !users.columns[1].generated);
-        assert!(users.columns[1].foreign_key && !users.columns[0].foreign_key);
         assert!(users.columns[1].comparable && !users.columns[2].comparable);
         assert_eq!(tree.schemas[0].tables[1].kind, TableKind::View);
         assert_eq!(tree.schemas[1].tables[0].columns[0].name, "at");

@@ -162,7 +162,7 @@ describe("schema completion", () => {
   const tree = {
     schemas: [
       { name: "audit", tables: [] },
-      { name: "public", tables: [{ name: "orders", kind: "table" as const, columns: [{ name: "id", type_name: "bigint", nullable: false, primary_key: true, foreign_key: false, generated: false, comparable: true }] }] },
+      { name: "public", tables: [{ name: "orders", kind: "table" as const, columns: [{ name: "id", type_name: "bigint", nullable: false, primary_key: true, generated: false, comparable: true }] }] },
     ],
   };
 

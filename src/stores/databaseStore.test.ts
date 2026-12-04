@@ -245,7 +245,7 @@ describe("databaseStore", () => {
   describe("staged edits", () => {
     const plan = {
       target: { schema: "public", table: "t", primaryKey: ["n"] },
-      columns: [{ name: "n", type_name: "int4", nullable: false, primary_key: true, foreign_key: false, generated: false, comparable: true }],
+      columns: [{ name: "n", type_name: "int4", nullable: false, primary_key: true, generated: false, comparable: true }],
       key: [0],
     };
     const stageInsert = () => {
@@ -344,7 +344,7 @@ describe("databaseStore", () => {
 
   describe("agent-staged changes", () => {
     const node = (name: string, extra: Partial<DbColumnNode> = {}): DbColumnNode =>
-      ({ name, type_name: "text", nullable: true, primary_key: false, foreign_key: false, generated: false, comparable: true, ...extra });
+      ({ name, type_name: "text", nullable: true, primary_key: false, generated: false, comparable: true, ...extra });
     const tableColumns = [node("id", { type_name: "int4", nullable: false, primary_key: true }), node("name"), node("made", { generated: true })];
     const tree = (columns = tableColumns): DbSchemaTree => ({ schemas: [{ name: "public", tables: [{ name: "t", kind: "table", columns }] }] });
     const resultColumns = [{ name: "id", type_name: "int4" }, { name: "name", type_name: "text" }, { name: "made", type_name: "text" }];
@@ -656,7 +656,7 @@ describe("databaseStore", () => {
       store().stage(ID, { type: "set", row: "n1", cells: { 0: "5" } });
       const plan = {
         target: { schema: "public", table: "t", primaryKey: ["n"] },
-        columns: [{ name: "n", type_name: "int4", nullable: false, primary_key: true, foreign_key: false, generated: false, comparable: true }],
+        columns: [{ name: "n", type_name: "int4", nullable: false, primary_key: true, generated: false, comparable: true }],
         key: [0],
       };
       expect(await store().applyChanges(ID, plan)).toBe(true);
@@ -681,6 +681,19 @@ describe("databaseStore", () => {
       expect(state().details).toEqual(details);
       store().dismissDetailsError(ID);
       expect(state().detailsError).toBeNull();
+    });
+
+    it("reads a table's details after its first rows on Data, once, for the grid's foreign-key marks", async () => {
+      tables({ "public.orders": 1 });
+      const details = { columns: [], indexes: [], constraints: [], comment: null, ddl: "" };
+      db.dbDescribeTable.mockResolvedValue(details);
+      await store().openTable(ID, { schema: "public", table: "orders" });
+      expect(db.dbTableRows).toHaveBeenCalledTimes(1);
+      expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
+      expect(state().details).toEqual(details);
+      await store().loadTableView(ID, true);
+      expect(db.dbTableRows).toHaveBeenCalledTimes(2);
+      expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
     });
 
     it("opens a table's SELECT as a query tab, and drafts land in a query tab, never a table's", async () => {
@@ -849,7 +862,7 @@ describe("databaseStore", () => {
   describe("table chunks", () => {
     const orders = { schema: "public", table: "orders" };
     const column = (name: string, primary_key: boolean): DbColumnNode =>
-      ({ name, type_name: "int4", nullable: !primary_key, primary_key, foreign_key: false, generated: false, comparable: true });
+      ({ name, type_name: "int4", nullable: !primary_key, primary_key, generated: false, comparable: true });
     const keyed: DbSchemaTree = { schemas: [{ name: "public", tables: [{ name: "orders", kind: "table", columns: [column("id", true), column("name", false)] }] }] };
     const withSchema = () => useDatabaseStore.setState((s) => ({
       sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: { "": { tree: keyed, loading: false, error: null } } } },

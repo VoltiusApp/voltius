@@ -575,8 +575,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     if (!tab?.table) return;
     if (tab.view !== "data") {
       if (force || (!tab.details && !tab.detailsError)) await loadDetails(sessionId, tabId);
-    } else if (force || (!tab.result && !tab.runError && !tab.browse)) {
-      await loadTableData(sessionId, tabId);
+    } else {
+      if (force || (!tab.result && !tab.runError && !tab.browse)) await loadTableData(sessionId, tabId);
+      const now = tabIn(sessionId, tabId);
+      if (now && !now.details && !now.detailsError) await loadDetails(sessionId, tabId);
     }
   };
 

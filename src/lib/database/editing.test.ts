@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DbColumn, DbColumnNode, DbSchemaTree, DbValue } from "@/services/database";
+import type { DbColumn, DbColumnNode, DbSchemaTree, DbTableDetails, DbValue } from "@/services/database";
 import {
   NO_EDITS, changeCount, columnMarks, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultIndex, resultRowKey, toChanges,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits,
@@ -15,7 +15,7 @@ const set = (row: number, col: number, value: string | null): EditAction =>
   ({ type: "set", row: resultRowKey(row), cells: { [col]: value }, original: rows[row] });
 
 const node = (name: string, type_name = "text", primary_key = false, extra: Partial<DbColumnNode> = {}): DbColumnNode =>
-  ({ name, type_name, nullable: !primary_key, primary_key, foreign_key: false, generated: false, comparable: true, ...extra });
+  ({ name, type_name, nullable: !primary_key, primary_key, generated: false, comparable: true, ...extra });
 const col = (name: string, type_name = "text"): DbColumn => ({ name, type_name });
 const users = [node("id", "integer", true), node("name"), node("note"), node("avatar", "bytea")];
 const counters = [node("id", "integer", true, { generated: true }), node("total", "integer", false, { generated: true }), node("label")];
@@ -246,10 +246,16 @@ describe("requestedEdits", () => {
 
 describe("columnMarks", () => {
   it("marks primary and foreign key columns by name", () => {
-    const orders = [node("id", "integer", true), node("user_id", "integer", false, { foreign_key: true }), node("note")];
+    const orders = [node("id", "integer", true), node("user_id", "integer"), node("note")];
     const withOrders: DbSchemaTree = { schemas: [{ name: "public", tables: [{ name: "orders", kind: "table", columns: orders }] }] };
     const ref = { schema: "public", table: "orders" };
-    expect(columnMarks(withOrders, ref, [col("note"), col("user_id"), col("id"), col("extra")])).toEqual([null, "foreign", "primary", null]);
-    expect(columnMarks(null, ref, [col("id")])).toEqual([null]);
+    const details: DbTableDetails = {
+      columns: [], indexes: [], comment: null, ddl: "",
+      constraints: [{ name: "orders_user_fk", kind: "foreign_key", columns: ["user_id"], definition: "" }],
+    };
+    const shown = [col("note"), col("user_id"), col("id"), col("extra")];
+    expect(columnMarks(withOrders, ref, shown, details)).toEqual([null, "foreign", "primary", null]);
+    expect(columnMarks(withOrders, ref, shown, null)).toEqual([null, null, "primary", null]);
+    expect(columnMarks(null, ref, [col("id")], null)).toEqual([null]);
   });
 });

@@ -42,7 +42,10 @@ export function useTableScroll(sessionId: string, tab: DbQueryTab): TableScroll 
     return session ? schemaOf(session, tab.database).tree : null;
   });
   const columns = tab.result?.columns;
-  const marks = useMemo(() => (tab.table && columns ? columnMarks(tree, tab.table, columns) : []), [tree, tab.table, columns]);
+  const marks = useMemo(
+    () => (tab.table && columns ? columnMarks(tree, tab.table, columns, tab.details) : []),
+    [tree, tab.table, columns, tab.details],
+  );
   if (!tab.table || !tab.browse) return null;
   return {
     grid: {
