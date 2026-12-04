@@ -4,7 +4,7 @@ import en from "@/i18n/locales/en/database.json";
 import type { DbCondition, DbFilterOp } from "@/services/database";
 import {
   arity, booleanValue, conditionLabel, hasFilter, joinList, newConditionId, NO_FILTER, operatorLabel, operatorsFor,
-  splitList, typeCategory, valueProblem,
+  splitList, typeCategory, valueProblem, whereChange,
 } from "./filters";
 
 const lookup = (key: string): string =>
@@ -68,6 +68,14 @@ describe("booleanValue", () => {
     expect(booleanValue("mysql", false)).toBe("0");
     expect(booleanValue("mssql", true)).toBe("1");
     expect(booleanValue("sqlite", true)).toBe("1");
+  });
+});
+
+describe("whereChange", () => {
+  it("gives the trimmed text when it differs, null when only spacing changed", () => {
+    expect(whereChange("  total > 50 ", "")).toBe("total > 50");
+    expect(whereChange(" a = 1\n", "a = 1")).toBeNull();
+    expect(whereChange("", "a = 1")).toBe("");
   });
 });
 

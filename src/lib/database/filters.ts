@@ -15,6 +15,11 @@ export function hasFilter(filter: DbRowFilter): boolean {
   return filter.conditions.length > 0 || filter.whereText.trim() !== "";
 }
 
+export function whereChange(draft: string, current: string): string | null {
+  const next = draft.trim();
+  return next === current.trim() ? null : next;
+}
+
 let counter = 0;
 export function newConditionId(): string {
   counter += 1;

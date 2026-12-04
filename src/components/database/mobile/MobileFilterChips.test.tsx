@@ -14,50 +14,17 @@ vi.mock("@/components/mobile/sheets/BottomSheet", () => ({
   default: ({ title, children }: { title?: string; children: ReactNode }) => <div role="dialog" aria-label={title}>{children}</div>,
 }));
 
-import { useDatabaseStore, type DbBrowse, type DbQueryTab } from "@/stores/databaseStore";
-import { useSessionStore } from "@/stores/sessionStore";
-import type { DbCondition, DbRowFilter } from "@/services/database";
-import type { TerminalSession } from "@/types";
+import type { DbQueryTab } from "@/stores/databaseStore";
 import { MobileFilterChips } from "./MobileFilterChips";
+import {
+  ID, applied, button, connect, filterOf, paid, resetFilterStores, setResultsFilter, setTableBrowse, tableTab,
+} from "../shared/filterTestFixtures";
 
-const ID = "s1";
-const setTableBrowse = vi.fn(async () => {});
-const setResultsFilter = vi.fn();
-const original = useDatabaseStore.getState();
-
-const columns = [
-  { name: "id", type_name: "int4" },
-  { name: "status", type_name: "text" },
-  { name: "created_at", type_name: "timestamptz" },
-];
-const browse = (over: Partial<DbBrowse> = {}): DbBrowse =>
-  ({ key: ["id"], more: true, after: null, loadingSince: null, error: null, estimate: null, exact: null, ...over });
-const tableTab = (over: Partial<DbQueryTab> = {}): DbQueryTab => ({
-  ...useDatabaseStore.getState().sessions[ID].tabs[0],
-  table: { schema: "public", table: "orders" },
-  view: "data",
-  result: { columns, rows: [], summary: null },
-  browse: browse(),
-  ...over,
-});
-const filterOf = (conditions: DbCondition[], whereText = ""): DbRowFilter => ({ conditions, whereText });
-const paid: DbCondition = { kind: "column", id: "c1", column: "status", op: "eq", values: ["paid"] };
-const connect = (status: TerminalSession["status"]) =>
-  useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "db", status, type: "database" }] });
-const show = (tab: DbQueryTab) => render(<MobileFilterChips sessionId={ID} tab={tab} />);
-
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const show = (tab: DbQueryTab) => render(<MobileFilterChips sessionId={ID} tab={tab} search={<input aria-label="search" />} />);
 const sheet = (name: string) => within(screen.getByRole("dialog", { name }));
-const applied = (filter: DbRowFilter) => expect(setTableBrowse).toHaveBeenLastCalledWith(ID, { filter });
 
 afterEach(cleanup);
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  connect("connected");
-  useDatabaseStore.setState({ ...original, sessions: {}, setTableBrowse, setResultsFilter });
-  useDatabaseStore.getState().ensure(ID, "postgres");
-});
+beforeEach(resetFilterStores);
 
 test("adds a filter through the sheet: column, then a between with two values", () => {
   show(tableTab({ filter: filterOf([paid]) }));
@@ -118,6 +85,18 @@ test("the search row adds a search chip and empties the search box", () => {
   fireEvent.click(button("database.table.searchAllNoCount"));
   expect(setResultsFilter).toHaveBeenCalledWith(ID, "");
   applied(filterOf([paid, { kind: "search", id: expect.any(String), text: "door" }]));
+});
+
+test("Enter in the search box searches all rows when the offer shows", () => {
+  const { unmount } = show(tableTab());
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "search" }), { key: "Enter" });
+  expect(setTableBrowse).not.toHaveBeenCalled();
+  unmount();
+
+  show(tableTab({ resultsFilter: "door" }));
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "search" }), { key: "Enter" });
+  expect(setResultsFilter).toHaveBeenCalledWith(ID, "");
+  applied(filterOf([{ kind: "search", id: expect.any(String), text: "door" }]));
 });
 
 test("while disconnected everything stays in view, greyed out, and a tap tells why", () => {

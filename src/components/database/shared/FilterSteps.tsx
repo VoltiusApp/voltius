@@ -11,22 +11,24 @@ import {
 
 export type FilterStepsLayout = "popover" | "sheet";
 
-const SIZE: Record<FilterStepsLayout, { text: string; input: string; row: string; chip: string; back: string; button: string; footer: string }> = {
+const SIZE: Record<FilterStepsLayout, { text: string; input: string; row: string; chip: string; back: string; pair: string; button: string; footer: string }> = {
   popover: {
     text: "text-xs",
     input: "h-8 px-2.5 text-xs",
     row: "px-2 py-1.5 text-xs",
     chip: "px-2 py-1 text-[11px]",
     back: "w-6 h-6 -ml-0.5",
+    pair: "flex items-center gap-2",
     button: "h-7! px-2.5! text-xs!",
     footer: "justify-end",
   },
   sheet: {
     text: "text-sm",
-    input: "h-11 px-3 text-sm",
+    input: "h-11 px-3 text-sm w-full",
     row: "px-3 py-3 text-sm",
     chip: "px-3.5 py-2 text-sm",
     back: "w-11 h-11 -ml-2.5",
+    pair: "grid gap-2",
     button: "h-11! px-4! text-sm! flex-1 justify-center",
     footer: "",
   },
@@ -232,9 +234,9 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
           ))}
         </div>
       ) : shape === 2 ? (
-        <div className="flex items-center gap-2">
+        <div className={size.pair}>
           {input(0, value)}
-          <span className="shrink-0 text-(--t-text-secondary)">{t("database.filter.and")}</span>
+          {layout === "popover" && <span className="shrink-0 text-(--t-text-secondary)">{t("database.filter.and")}</span>}
           {input(1, value)}
         </div>
       ) : shape === "list" ? (

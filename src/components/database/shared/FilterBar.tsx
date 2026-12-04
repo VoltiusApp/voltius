@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type 
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { DbCondition, DbRowFilter } from "@/services/database";
-import { useDatabaseStore, useDbConnected, type DbQueryTab } from "@/stores/databaseStore";
-import { NO_FILTER, conditionLabel, hasFilter, newConditionId } from "@/lib/database/filters";
+import { useDatabaseStore, type DbQueryTab } from "@/stores/databaseStore";
+import { NO_FILTER, conditionLabel, hasFilter, newConditionId, whereChange } from "@/lib/database/filters";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { GREYED_CLASS } from "@/components/shared/greyed";
@@ -11,13 +11,9 @@ import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { Kbd } from "@/components/shared/Kbd";
 import { FilterSteps, type FilterStepsLayout } from "./FilterSteps";
 import { rowsTotal } from "./tableScroll";
+import { useConnectionBlock } from "./useTabDatabase";
 
 const QUIET = `flex items-center gap-1.5 h-7 px-2 shrink-0 rounded-lg text-xs text-(--t-text-secondary) enabled:hover:text-(--t-text-primary) ${GREYED_CLASS}`;
-
-export function useConnectionBlock(sessionId: string): string | null {
-  const { t } = useTranslation();
-  return useDbConnected(sessionId) ? null : t("database.table.needsConnection");
-}
 
 export function useFilterActions(sessionId: string, tab: DbQueryTab) {
   const { t } = useTranslation();
@@ -157,7 +153,8 @@ function WhereField({ whereText, blocked, onApply }: { whereText: string; blocke
   }, [open]);
 
   const commit = () => {
-    if (draft.trim() !== whereText.trim()) onApply(draft.trim());
+    const next = whereChange(draft, whereText);
+    if (next !== null) onApply(next);
   };
   const keys = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
@@ -221,6 +218,12 @@ export function useSearchAll(sessionId: string, tab: DbQueryTab) {
   };
 }
 
+export const searchAllOnEnter = (offer: ReturnType<typeof useSearchAll>) => (e: KeyboardEvent) => {
+  if (e.key !== "Enter" || !offer || offer.blocked) return;
+  e.preventDefault();
+  offer.run();
+};
+
 export function SearchAllOffer({ sessionId, tab, children }: { sessionId: string; tab: DbQueryTab; children: ReactNode }) {
   const offer = useSearchAll(sessionId, tab);
   const [focused, setFocused] = useState(false);
@@ -231,11 +234,7 @@ export function SearchAllOffer({ sessionId, tab, children }: { sessionId: string
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
-      onKeyDown={(e) => {
-        if (e.key !== "Enter" || !offer || offer.blocked) return;
-        e.preventDefault();
-        offer.run();
-      }}
+      onKeyDown={searchAllOnEnter(offer)}
     >
       {children}
       {offer && focused && (

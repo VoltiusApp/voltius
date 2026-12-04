@@ -1,8 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { describeError } from "@/services/backendErrors";
-import { activeDatabase, activeTab, closeGuard, dbKey, schemaOf, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { activeDatabase, activeTab, closeGuard, dbKey, schemaOf, useDatabaseStore, useDbConnected, type DbSessionState } from "@/stores/databaseStore";
 import type { FormSelectOption } from "@/components/shared/FormSelect";
 import { databaseChoices } from "./databaseEntries";
+
+export function useConnectionBlock(sessionId: string): string | null {
+  const { t } = useTranslation();
+  return useDbConnected(sessionId) ? null : t("database.table.needsConnection");
+}
 
 /** The active query tab's database picker, keyed by `dbKey`; `locked` is why it can't change now, `unavailable` why its
  * database can't be used, `retry` reloads its schema when that is why. */

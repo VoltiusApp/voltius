@@ -1,21 +1,21 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { DbCondition } from "@/services/database";
 import type { DbQueryTab } from "@/stores/databaseStore";
-import { conditionLabel, hasFilter } from "@/lib/database/filters";
+import { conditionLabel, hasFilter, whereChange } from "@/lib/database/filters";
 import { formIdentifierProps } from "@/components/shared/Panel";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
-import { FilterChip, useFilterActions, useSearchAll } from "../shared/FilterBar";
+import { FilterChip, searchAllOnEnter, useFilterActions, useSearchAll } from "../shared/FilterBar";
 import { FILTER_INPUT, FilterSteps, StepFooter } from "../shared/FilterSteps";
 
 type Sheet = { kind: "filter"; initial: DbCondition | null } | { kind: "where" };
 
 const PILL = "shrink-0 flex items-center gap-2 h-11 px-4 rounded-full text-sm text-(--t-text-secondary) aria-disabled:opacity-50";
 
-export function MobileFilterChips({ sessionId, tab }: { sessionId: string; tab: DbQueryTab }) {
+export function MobileFilterChips({ sessionId, tab, search }: { sessionId: string; tab: DbQueryTab; search?: ReactNode }) {
   const { t } = useTranslation();
   const actions = useFilterActions(sessionId, tab);
   const offer = useSearchAll(sessionId, tab);
@@ -27,6 +27,7 @@ export function MobileFilterChips({ sessionId, tab }: { sessionId: string; tab: 
 
   return (
     <>
+      {search && <div className="shrink-0" onKeyDown={searchAllOnEnter(offer)}>{search}</div>}
       {offer && (
         <button
           type="button"
@@ -80,7 +81,7 @@ export function MobileFilterChips({ sessionId, tab }: { sessionId: string; tab: 
       </div>
       {sheet?.kind === "filter" && (
         <BottomSheet title={t(sheet.initial ? "database.filter.edit" : "database.filter.add")} onClose={close}>
-          <div className="flex flex-col max-h-[70vh] px-2 pb-2">
+          <div className="flex flex-col h-[65vh]">
             <FilterSteps
               engine={actions.engine}
               columns={actions.columns}
@@ -112,9 +113,10 @@ export function MobileFilterChips({ sessionId, tab }: { sessionId: string; tab: 
 function WhereSheet({ whereText, onApply, onClose }: { whereText: string; onApply: (text: string) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(whereText);
+  const next = whereChange(draft, whereText);
   return (
     <BottomSheet title="WHERE" onClose={onClose}>
-      <div className="flex flex-col gap-2.5 px-2 pb-2">
+      <div className="flex flex-col gap-2.5">
         <textarea
           {...formIdentifierProps}
           value={draft}
@@ -124,7 +126,7 @@ function WhereSheet({ whereText, onApply, onClose }: { whereText: string; onAppl
           className={`${FILTER_INPUT} flex-none px-3 py-2.5 text-sm resize-none`}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <StepFooter layout="sheet" ready={draft.trim() !== whereText.trim()} onApply={() => onApply(draft.trim())} onCancel={onClose} />
+        <StepFooter layout="sheet" ready={next !== null} onApply={() => next !== null && onApply(next)} onCancel={onClose} />
       </div>
     </BottomSheet>
   );

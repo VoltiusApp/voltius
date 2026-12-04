@@ -50,12 +50,11 @@ import { DatabaseListError, SchemaLoadState, TabDatabaseError } from "../shared/
 import { DATABASE_ICON, tableGroups, tableIcon } from "../shared/SchemaTreeRow";
 import { databaseEntries } from "../shared/databaseEntries";
 import { useLoadSchemas } from "../shared/useLoadSchemas";
-import { useTabDatabase } from "../shared/useTabDatabase";
+import { useConnectionBlock, useTabDatabase } from "../shared/useTabDatabase";
 import { useResultsView } from "../shared/useResultsView";
 import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices } from "../shared/ExportControls";
 import { ActionSheet } from "./ActionSheet";
 import { MobileFilterChips } from "./MobileFilterChips";
-import { useConnectionBlock } from "../shared/FilterBar";
 import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } from "../shared/QueryLibrary";
 import { SavedQueryForm, savedQueryFormTitle } from "../shared/SavedQueryForm";
 import { queryTabIcon, queryTabIconClass } from "../shared/queryTabIcon";
@@ -572,6 +571,15 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
     else setOpened(editing.addRow());
   };
   const details = tab.table && tab.view !== "data";
+  const search = columns && (
+    <MobileFilterBar
+      attr="mobile-db-results-search"
+      value={resultsFilter}
+      onChange={(v) => setResultsFilter(sessionId, v)}
+      placeholder={t(searchPlaceholderKey(tab))}
+      inset="px-4 pt-1 pb-1"
+    />
+  );
 
   return (
     <div className="relative flex flex-col flex-1 min-h-0">
@@ -582,16 +590,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
         </>
       )}
       {details && <TableDetailsView sessionId={sessionId} session={session} layout="list" header={false} />}
-      {!details && columns && (
-        <MobileFilterBar
-          attr="mobile-db-results-search"
-          value={resultsFilter}
-          onChange={(v) => setResultsFilter(sessionId, v)}
-          placeholder={t(searchPlaceholderKey(tab))}
-          inset="px-4 pt-1 pb-1"
-        />
-      )}
-      {scroll && !details && <MobileFilterChips key={tab.id} sessionId={sessionId} tab={tab} />}
+      {!details && (scroll ? <MobileFilterChips key={tab.id} sessionId={sessionId} tab={tab} search={search} /> : search)}
       {!details && result && (
         <div className="shrink-0 flex items-center gap-3 px-4 py-2 min-h-12">
           <RowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className="text-sm text-(--t-text-secondary) tabular-nums" />

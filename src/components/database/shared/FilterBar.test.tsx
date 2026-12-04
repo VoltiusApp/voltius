@@ -8,54 +8,20 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 
-import { useDatabaseStore, type DbBrowse, type DbQueryTab } from "@/stores/databaseStore";
-import { useSessionStore } from "@/stores/sessionStore";
-import type { DbCondition, DbRowFilter } from "@/services/database";
-import type { TerminalSession } from "@/types";
 import { FilterBar, SearchAllOffer } from "./FilterBar";
+import {
+  ID, applied, browse, button, connect, filterOf, paid, resetFilterStores, setResultsFilter, setTableBrowse, tableTab,
+} from "./filterTestFixtures";
+import type { DbCondition } from "@/services/database";
 
-const ID = "s1";
-const setTableBrowse = vi.fn(async () => {});
-const setResultsFilter = vi.fn();
-const original = useDatabaseStore.getState();
-
-const columns = [
-  { name: "id", type_name: "int4" },
-  { name: "status", type_name: "text" },
-  { name: "total", type_name: "numeric" },
-  { name: "blob", type_name: "bytea" },
-  { name: "gift", type_name: "bool" },
-];
-const browse = (over: Partial<DbBrowse> = {}): DbBrowse =>
-  ({ key: ["id"], more: true, after: null, loadingSince: null, error: null, estimate: null, exact: null, ...over });
-const tableTab = (over: Partial<DbQueryTab> = {}): DbQueryTab => ({
-  ...useDatabaseStore.getState().sessions[ID].tabs[0],
-  table: { schema: "public", table: "orders" },
-  view: "data",
-  result: { columns, rows: [], summary: null },
-  browse: browse(),
-  ...over,
-});
-const filterOf = (conditions: DbCondition[], whereText = ""): DbRowFilter => ({ conditions, whereText });
-const paid: DbCondition = { kind: "column", id: "c1", column: "status", op: "eq", values: ["paid"] };
 const range: DbCondition = { kind: "column", id: "c2", column: "total", op: "between", values: ["10", "50"] };
-const connect = (status: TerminalSession["status"]) =>
-  useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "db", status, type: "database" }] });
 
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const field = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const operators = () => within(screen.getByRole("group", { name: "database.filter.operator" })).getAllByRole("button");
-const applied = (filter: DbRowFilter) => expect(setTableBrowse).toHaveBeenLastCalledWith(ID, { filter });
 
 afterEach(cleanup);
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  connect("connected");
-  useDatabaseStore.setState({ ...original, sessions: {}, setTableBrowse, setResultsFilter });
-  useDatabaseStore.getState().ensure(ID, "postgres");
-});
+beforeEach(resetFilterStores);
 
 test("adds a filter through column, operator and value", () => {
   render(<FilterBar sessionId={ID} tab={tableTab()} />);
