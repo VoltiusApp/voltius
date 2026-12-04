@@ -1745,7 +1745,9 @@ mod tests {
             };
             let mut conn = scripted_on(engine, driver);
             conn.tx = open(1);
-            let failed = conn.apply_changes(&target, &[change.clone()], false).await;
+            let failed = conn
+                .apply_changes(&target, std::slice::from_ref(&change), false)
+                .await;
             assert_eq!(
                 failed.unwrap_err().kind,
                 DbErrorKind::Conflict,
