@@ -11,12 +11,15 @@ import {
 
 export type FilterStepsLayout = "popover" | "sheet";
 
-const SIZE: Record<FilterStepsLayout, { text: string; input: string; row: string; chip: string; back: string; pair: string; button: string; footer: string }> = {
+const SIZE: Record<FilterStepsLayout, {
+  text: string; input: string; row: string; chip: string; chipRest?: string; group: string; back: string; pair: string; button: string; footer: string;
+}> = {
   popover: {
     text: "text-xs",
     input: "h-8 px-2.5 text-xs",
     row: "px-2 py-1.5 text-xs",
-    chip: "px-2 py-1 text-[11px]",
+    chip: "px-2 py-1 text-[11px] rounded-lg",
+    group: "gap-1",
     back: "w-6 h-6 -ml-0.5",
     pair: "flex items-center gap-2",
     button: "h-7! px-2.5! text-xs!",
@@ -26,10 +29,12 @@ const SIZE: Record<FilterStepsLayout, { text: string; input: string; row: string
     text: "text-sm",
     input: "h-11 px-3 text-sm w-full",
     row: "px-3 py-3 text-sm",
-    chip: "px-3.5 py-2 text-sm",
+    chip: "px-4 h-11 text-sm rounded-full",
+    chipRest: "var(--t-bg-input)",
+    group: "gap-2",
     back: "w-11 h-11 -ml-2.5",
     pair: "grid gap-2",
-    button: "h-11! px-4! text-sm! flex-1 justify-center",
+    button: "h-11! px-4! text-sm! flex-1 justify-center rounded-full!",
     footer: "",
   },
 };
@@ -215,9 +220,16 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
         {!target.search && <span className="shrink-0 font-mono text-[10px] text-(--t-text-dim)">{type}</span>}
       </div>
       {ops.length > 0 && (
-        <div role="group" aria-label={t("database.filter.operator")} className="flex flex-wrap gap-1">
+        <div role="group" aria-label={t("database.filter.operator")} className={`flex flex-wrap ${size.group}`}>
           {ops.map((o) => (
-            <ChoiceChip key={o} className={size.chip} label={operatorLabel(o, t)} selected={o === op} onClick={() => onOp(o)} />
+            <ChoiceChip
+              key={o}
+              className={size.chip}
+              restBackground={size.chipRest}
+              label={operatorLabel(o, t)}
+              selected={o === op}
+              onClick={() => onOp(o)}
+            />
           ))}
         </div>
       )}
@@ -227,6 +239,7 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
             <ChoiceChip
               key={String(b)}
               className={`${size.chip} font-mono`}
+              restBackground={size.chipRest}
               label={String(b)}
               selected={texts[0] === booleanValue(engine, b)}
               onClick={() => onTexts([booleanValue(engine, b)])}
@@ -251,13 +264,15 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
 }
 
 export function StepFooter({ layout, ready, onApply, onCancel }: {
-  layout: FilterStepsLayout; ready: boolean; onApply: () => void; onCancel: () => void;
+  layout: FilterStepsLayout; ready: boolean; onApply: () => void; onCancel?: () => void;
 }) {
   const { t } = useTranslation();
   const size = SIZE[layout];
   return (
     <div className={`flex items-center gap-2 ${size.footer}`}>
-      <ToolbarButton icon="lucide:x" iconSize={14} className={size.button} label={t("common.action.cancel")} onClick={onCancel} />
+      {layout === "popover" && (
+        <ToolbarButton icon="lucide:x" iconSize={14} className={size.button} label={t("common.action.cancel")} onClick={onCancel} />
+      )}
       <ToolbarButton
         variant="accent"
         icon="lucide:check"

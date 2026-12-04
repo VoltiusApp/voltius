@@ -81,19 +81,17 @@ export function MobileFilterChips({ sessionId, tab, search }: { sessionId: strin
       </div>
       {sheet?.kind === "filter" && (
         <BottomSheet title={t(sheet.initial ? "database.filter.edit" : "database.filter.add")} onClose={close}>
-          <div className="flex flex-col h-[65vh]">
-            <FilterSteps
-              engine={actions.engine}
-              columns={actions.columns}
-              initial={sheet.initial}
-              layout="sheet"
-              onApply={(condition) => {
-                close();
-                actions.put(condition);
-              }}
-              onCancel={close}
-            />
-          </div>
+          <FilterSteps
+            engine={actions.engine}
+            columns={actions.columns}
+            initial={sheet.initial}
+            layout="sheet"
+            onApply={(condition) => {
+              close();
+              actions.put(condition);
+            }}
+            onCancel={close}
+          />
         </BottomSheet>
       )}
       {sheet?.kind === "where" && (
@@ -126,7 +124,7 @@ function WhereSheet({ whereText, onApply, onClose }: { whereText: string; onAppl
           className={`${FILTER_INPUT} flex-none px-3 py-2.5 text-sm resize-none`}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <StepFooter layout="sheet" ready={next !== null} onApply={() => next !== null && onApply(next)} onCancel={onClose} />
+        <StepFooter layout="sheet" ready={next !== null} onApply={() => next !== null && onApply(next)} />
       </div>
     </BottomSheet>
   );
