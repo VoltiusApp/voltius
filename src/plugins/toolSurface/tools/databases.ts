@@ -20,6 +20,11 @@ const NOT_A_DATABASE_HOST = () => refusal('not a database host; use the "id" of 
 
 const CELL = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 
+const DATABASE_FIELD = { database: z.string().min(1).optional() };
+const DATABASE_NOTE =
+  " `database` picks another database on the same server (names from database_list_databases); "
+  + "omitted, it is the host's own database, not the active query tab's.";
+
 const failure = (err: unknown, extra?: Record<string, unknown>) =>
   refusal(err instanceof Error ? err.message : String(err), extra);
 
@@ -45,7 +50,7 @@ export function databaseDescriptions(approval: string) {
       + "safety net; the database account's privileges are the real guarantee. Send a single statement. "
       + `\`limit\` caps the rows returned (default ${DATABASE_QUERY_DEFAULT_ROWS}, `
       + `at most ${DATABASE_QUERY_MAX_ROWS}); \`truncated\` says when more rows were left out. The `
-      + `statement lands in the host's query history, marked as run by you. ${approval}`,
+      + `statement lands in the host's query history, marked as run by you.${DATABASE_NOTE} ${approval}`,
     database_export:
       "Export rows from an open database tab and return them as text: csv, tsv, json, ndjson, sql "
       + "(INSERT statements) or markdown. Nothing is written to disk. Give either `table` "
@@ -53,8 +58,8 @@ export function databaseDescriptions(approval: string) {
       + "as the active query tab's run, read-only, rolled back, with known side-effecting functions refused; the "
       + "database account's privileges are the real guarantee. "
       + `At most ${DATABASE_EXPORT_MAX_ROWS} rows; \`truncated\` says when more `
-      + "were left out, and `binaryPreviews` when binary values were cut to their first bytes. "
-      + approval,
+      + "were left out, and `binaryPreviews` when binary values were cut to their first bytes."
+      + `${DATABASE_NOTE} A \`table\` is read from that database. ${approval}`,
     database_stage_changes:
       "Stage row changes in a database tab's results grid, exactly as if the user had edited the "
       + "grid, and bring the tab to the front. Nothing is written: the user reviews the staged rows "
@@ -94,9 +99,9 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
         "List the database tabs open right now: each tab's `sessionId`, host name, engine, database, "
         + "environment (development, staging, production), whether its connection is read-only, and "
         + "its query tabs (`tabs`: id, name, whether it is the active one, running, and whether it "
-        + "holds staged edits). Use a `sessionId` with database_schema, database_query, "
-        + "database_export, database_draft_query and database_stage_changes; those act on the "
-        + "active query tab.",
+        + "holds staged edits). Use a `sessionId` with database_list_databases, database_schema, "
+        + "database_query, database_export, database_draft_query and database_stage_changes; those "
+        + "act on the active query tab.",
       risk: "auto",
       schema: z.object({}),
       execute: async () => Promise.all(ports.api.databases.list().map(async (d) => ({
@@ -130,12 +135,28 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
       name: "database_schema",
       description:
         "Read the schema of an open database tab: its schemas, their tables and views, and each "
-        + "column's type, nullability and primary key. `sessionId` is an id from database_list_sessions.",
+        + "column's type, nullability and primary key. `sessionId` is an id from database_list_sessions."
+        + DATABASE_NOTE,
+      risk: "auto",
+      schema: z.object({ sessionId: z.string(), ...DATABASE_FIELD }),
+      execute: async (raw) => {
+        const sessionId = String(raw.sessionId);
+        return onDatabase(sessionId) ?? ports.api.databases.schema(sessionId, raw.database as string | undefined).catch(failure);
+      },
+    },
+    {
+      name: "database_list_databases",
+      description:
+        "List the databases the host shows on an open database tab's server: `default` is the host's "
+        + "own database, `databases` the names you can pass as `database`, and `complete` is false "
+        + "when the login may not list every database on the server. `sessionId` is an id from "
+        + "database_list_sessions.",
       risk: "auto",
       schema: z.object({ sessionId: z.string() }),
       execute: async (raw) => {
         const sessionId = String(raw.sessionId);
-        return onDatabase(sessionId) ?? ports.api.databases.schema(sessionId).catch(failure);
+        return onDatabase(sessionId)
+          ?? ports.api.databases.databases(sessionId).then(({ names, ...rest }) => ({ ...rest, databases: names }), failure);
       },
     },
     {
@@ -148,7 +169,9 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
         + "editor. Returns the query tab's `tabId` and `tabName`, and `placed`: \"now\" when the text "
         + "is in the editor, or \"on_open\" when that tab's editor was not showing: the text goes in "
         + "when it next opens. Works on read-only and production tabs: nothing reaches the database, "
-        + "and running it stays with the user.",
+        + "and running it stays with the user. With `database`, it always opens a new query tab on "
+        + "that database, even when `newTab` is false, because the active tab may be on another one; "
+        + "omitted, it drafts into the active query tab (or a new one with `newTab`) as before.",
       risk: "auto",
       schema: z.object({
         sessionId: z.string(),
@@ -156,11 +179,12 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
         mode: z.enum(DRAFT_MODES).optional(),
         newTab: z.boolean().optional(),
         tabName: z.string().trim().min(1).max(80).optional(),
+        ...DATABASE_FIELD,
       }),
       execute: async (raw) => {
         const sessionId = String(raw.sessionId);
         const mode = (raw.mode as DraftMode | undefined) ?? "replace";
-        const options = { newTab: raw.newTab === true, ...(raw.tabName ? { tabName: String(raw.tabName) } : {}) };
+        const options = { newTab: raw.newTab === true, ...(raw.tabName ? { tabName: String(raw.tabName) } : {}), ...(raw.database ? { database: String(raw.database) } : {}) };
         return onDatabase(sessionId)
           ?? ports.api.databases.draft(sessionId, String(raw.sql), mode, options)
             .then(({ placed, ...tab }) => ({ drafted: true, mode, ...tab, placed: placed ? "now" : "on_open" }), failure);
@@ -192,11 +216,12 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
         sessionId: z.string(),
         sql: z.string().trim().min(1),
         limit: z.number().int().min(1).max(DATABASE_QUERY_MAX_ROWS).optional(),
+        ...DATABASE_FIELD,
       }),
       execute: async (raw) =>
         command("database_query", raw, (sessionId, args) => {
           const limit = args.limit === undefined ? undefined : Number(args.limit);
-          return ports.api.databases.query(sessionId, String(args.sql), limit);
+          return ports.api.databases.query(sessionId, String(args.sql), limit, args.database as string | undefined);
         }, (args) => String(args.sql)),
     },
     {
@@ -212,11 +237,12 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
         }).optional(),
         sql: z.string().trim().min(1).optional(),
         format: z.enum(RESULT_EXPORT_FORMATS),
+        ...DATABASE_FIELD,
       }).refine((a) => (a.table === undefined) !== (a.sql === undefined), { message: "give either `table` or `sql`" }),
       execute: async (raw) =>
         command("database_export", raw, (sessionId, args) => {
           const source = (args.table ? { table: args.table } : { sql: String(args.sql) }) as PluginDatabaseExportSource;
-          return ports.api.databases.export(sessionId, source, args.format as ResultExportFormat);
+          return ports.api.databases.export(sessionId, source, args.format as ResultExportFormat, args.database as string | undefined);
         }, (args) => (args.sql === undefined ? JSON.stringify(args.table) : String(args.sql))),
     },
     {

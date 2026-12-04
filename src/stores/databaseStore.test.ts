@@ -299,7 +299,7 @@ describe("databaseStore", () => {
       expect(state().discardPrompt).toBe(1);
       const { result, edits } = state();
       const release = hold();
-      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10);
+      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10, null);
       store().stage(ID, { type: "discard" });
       await store().confirmDiscard(ID);
       expect(await store().applyChanges(ID, plan)).toBe(false);
@@ -479,7 +479,7 @@ describe("databaseStore", () => {
       await store().run(ID, "SELECT 1");
       const shown = state().result;
       const release = hold();
-      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10);
+      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10, null);
       expect(state()).toMatchObject({ runOwner: "agent", runStartedAt: expect.any(Number) });
       await store().run(ID, "SELECT 1");
       expect(db.dbExecute).toHaveBeenCalledTimes(2);
@@ -494,7 +494,7 @@ describe("databaseStore", () => {
       const release = hold();
       const user = store().run(ID, "SELECT 1");
       expect(state().runOwner).toBe("user");
-      await expect(store().runAgent(ID, "postgres", "SELECT 5", 10)).rejects.toThrow(/busy/);
+      await expect(store().runAgent(ID, "postgres", "SELECT 5", 10, null)).rejects.toThrow(/busy/);
       release();
       await user;
       expect(db.dbExecute).toHaveBeenCalledTimes(1);
@@ -513,7 +513,7 @@ describe("databaseStore", () => {
       useDatabaseStore.setState((s) => ({ sessions: { [ID]: { ...s.sessions[ID], tableExport: null } } }));
 
       db.dbExecute.mockImplementationOnce(() => new Promise((_, fail) => { db.dbCancel.mockImplementationOnce(async () => fail(new BackendError("db-cancelled", "query cancelled"))); }));
-      const agent = store().runAgent(ID, "postgres", "SELECT pg_sleep(60)", 10);
+      const agent = store().runAgent(ID, "postgres", "SELECT pg_sleep(60)", 10, null);
       expect(await store().cancelAgentRun(ID)).toBe(true);
       expect(db.dbCancel).toHaveBeenCalledWith(ID, null);
       await expect(agent).rejects.toThrow("query cancelled");
@@ -717,7 +717,7 @@ describe("databaseStore", () => {
       await store().run(ID, "SELECT 1");
       const second = store().addTab(ID);
       const release = hold();
-      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10);
+      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10, null);
       expect(tabSummaries(session()).map((t) => t.running)).toEqual([false, true]);
       expect(state()).toMatchObject({ id: second, runOwner: "agent" });
       store().stage(ID, { type: "add" });

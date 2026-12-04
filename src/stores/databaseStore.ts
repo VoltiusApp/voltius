@@ -113,7 +113,7 @@ interface DatabaseStore {
   openTableAsQuery: (sessionId: string) => void;
   cancel: (sessionId: string) => Promise<void>;
   /** One read-only statement for the agent, tracked as the active tab's run; rejects while the connection is busy. */
-  runAgent: (sessionId: string, engine: DatabaseEngine, sql: string, rowLimit: number) => Promise<DbResult>;
+  runAgent: (sessionId: string, engine: DatabaseEngine, sql: string, rowLimit: number, database: string | null) => Promise<DbResult>;
   /** False when nothing runs; rejects when the running work is the user's. */
   cancelAgentRun: (sessionId: string) => Promise<boolean>;
   draft: (sessionId: string, engine: DatabaseEngine, sql: string, mode: DraftMode, options?: PluginDatabaseDraftOptions) => PluginDatabaseDraft;
@@ -638,11 +638,12 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     cancel: stopping(runs),
 
-    runAgent: (sessionId, engine, sql, rowLimit) => {
+    runAgent: (sessionId, engine, sql, rowLimit, database) => {
       get().ensure(sessionId, engine);
       const tab = runnable(sessionId) && current(sessionId);
       if (!tab) return Promise.reject(new Error("the database tab is busy with another query or export; try again once it finishes"));
-      return tracked(sessionId, tab.id, null, "agent", {}, () => execute(sessionId, null, sql, rowLimit, true, () => {}));
+      const target = canonicalDatabase(session(sessionId)!, database);
+      return tracked(sessionId, tab.id, target, "agent", {}, () => execute(sessionId, target, sql, rowLimit, true, () => {}));
     },
 
     cancelAgentRun: async (sessionId) => {
@@ -653,10 +654,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       return true;
     },
 
-    draft: (sessionId, engine, sql, mode, { newTab = false, tabName } = {}) => {
+    draft: (sessionId, engine, sql, mode, { newTab = false, tabName, database } = {}) => {
       get().ensure(sessionId, engine);
-      const into = newTab ? null : current(sessionId)!;
-      const tabId = into && !into.table ? into.id : addTab(sessionId, { name: tabName, database: null });
+      const into = newTab || database !== undefined ? null : current(sessionId)!;
+      const tabId = into && !into.table ? into.id : addTab(sessionId, { name: tabName, database: database ?? null });
       if (into && tabId === into.id && tabName) get().updateTab(sessionId, tabId, { name: tabName });
       const placed = editInEditor(tabId, (doc, cursor) => draftChange(doc, cursor, sql, mode));
       const tab = tabIn(sessionId, tabId);
