@@ -388,7 +388,12 @@
         "estimate_many": "~{{n}} linhas",
         "estimate_other": "~{{n}} linhas",
         "count": "Contar linhas",
-        "countTip": "Contar todas as linhas da tabela"
+        "countTip": "Contar todas as linhas da tabela",
+        "countMatches": "Contar resultados",
+        "countMatchesTip": "Contar todas as linhas que correspondem aos filtros",
+        "matches_one": "{{n}} resultado",
+        "matches_many": "{{n}} resultados",
+        "matches_other": "{{n}} resultados"
       }
     },
     "filter": {

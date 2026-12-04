@@ -366,7 +366,11 @@
         "estimate_one": "~{{n}} row",
         "estimate_other": "~{{n}} rows",
         "count": "Count rows",
-        "countTip": "Count every row in the table"
+        "countTip": "Count every row in the table",
+        "countMatches": "Count matches",
+        "countMatchesTip": "Count every row that matches the filters",
+        "matches_one": "{{n}} match",
+        "matches_other": "{{n}} matches"
       }
     },
     "filter": {

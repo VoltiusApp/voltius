@@ -344,7 +344,10 @@
         "exact_other": "共 {{n}} 行",
         "estimate_other": "约 {{n}} 行",
         "count": "统计行数",
-        "countTip": "统计表中的所有行"
+        "countTip": "统计表中的所有行",
+        "countMatches": "统计匹配行数",
+        "countMatchesTip": "统计符合筛选条件的所有行",
+        "matches_other": "共 {{n}} 行匹配"
       }
     },
     "filter": {

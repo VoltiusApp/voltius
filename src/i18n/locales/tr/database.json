@@ -366,7 +366,11 @@
         "estimate_one": "~{{n}} satır",
         "estimate_other": "~{{n}} satır",
         "count": "Satırları say",
-        "countTip": "Tablodaki tüm satırları say"
+        "countTip": "Tablodaki tüm satırları say",
+        "countMatches": "Eşleşenleri say",
+        "countMatchesTip": "Filtrelere uyan tüm satırları say",
+        "matches_one": "{{n}} eşleşme",
+        "matches_other": "{{n}} eşleşme"
       }
     },
     "filter": {

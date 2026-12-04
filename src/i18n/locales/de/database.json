@@ -366,7 +366,11 @@
         "estimate_one": "~{{n}} Zeile",
         "estimate_other": "~{{n}} Zeilen",
         "count": "Zeilen zählen",
-        "countTip": "Alle Zeilen der Tabelle zählen"
+        "countTip": "Alle Zeilen der Tabelle zählen",
+        "countMatches": "Treffer zählen",
+        "countMatchesTip": "Alle Zeilen zählen, die den Filtern entsprechen",
+        "matches_one": "{{n}} Treffer",
+        "matches_other": "{{n}} Treffer"
       }
     },
     "filter": {

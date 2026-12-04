@@ -8,7 +8,7 @@ vi.mock("react-i18next", () => ({
 }));
 
 import { useDatabaseStore, type DbBrowse, type DbQueryTab } from "@/stores/databaseStore";
-import type { DbValue } from "@/services/database";
+import type { DbRowFilter, DbValue } from "@/services/database";
 import type { GridRow } from "@/lib/database/editing";
 import { ResultsGrid } from "./ResultsGrid";
 import { RowsSummary, TableRowsFooter, nearEnd } from "./tableScroll";
@@ -51,6 +51,17 @@ test("shows the estimate, which counts every row when clicked", () => {
   screen.getByText(/database\.table\.rows\.loaded:1,000/);
   fireEvent.click(screen.getByRole("button", { name: "database.table.rows.estimate:2.3M" }));
   expect(countRows).toHaveBeenCalledWith(ID);
+});
+
+test("with a filter, counts the matches and never shows the table's estimate", () => {
+  const filter: DbRowFilter = { conditions: [{ kind: "search", id: "c1", text: "ada" }], whereText: "" };
+  const { unmount } = render(<RowsSummary sessionId={ID} tab={tableTab({ filter, browse: browse({ estimate: 2_300_000 }) })} shown={1000} className="" />);
+  expect(screen.queryByText(/database\.table\.rows\.estimate/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "database.table.rows.countMatches" }));
+  expect(countRows).toHaveBeenCalledWith(ID);
+  unmount();
+  render(<RowsSummary sessionId={ID} tab={tableTab({ filter, browse: browse({ exact: 1234 }) })} shown={1000} className="" />);
+  screen.getByText(/database\.table\.rows\.matches:1,234/);
 });
 
 test("an estimate below the loaded rows is not shown", () => {

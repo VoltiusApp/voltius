@@ -195,7 +195,7 @@ export interface DbRowsRequest {
   after: (string | null)[] | null;
   offset: number;
   limit: number;
-  filter?: DbRowFilter;
+  filter: DbRowFilter;
 }
 export interface DbRowsChunk { columns: DbColumn[]; rows: DbValue[][]; more: boolean; after: (string | null)[] | null }
 

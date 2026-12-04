@@ -410,7 +410,13 @@
         "estimate_many": "~{{n}} řádku",
         "estimate_other": "~{{n}} řádků",
         "count": "Spočítat řádky",
-        "countTip": "Spočítat všechny řádky tabulky"
+        "countTip": "Spočítat všechny řádky tabulky",
+        "countMatches": "Spočítat shody",
+        "countMatchesTip": "Spočítat všechny řádky, které odpovídají filtrům",
+        "matches_one": "{{n}} shoda",
+        "matches_few": "{{n}} shody",
+        "matches_many": "{{n}} shody",
+        "matches_other": "{{n}} shod"
       }
     },
     "filter": {

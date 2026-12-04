@@ -317,7 +317,7 @@ function TableTabNote({ sessionId, table, onShow }: { sessionId: string; table: 
       <AvatarTile icon="lucide:table-2" iconSize={22} className="w-12 h-12 rounded-xl" />
       <p className="text-sm text-(--t-text-secondary)">{t("database.table.openAsTable", { table })}</p>
       <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" className="btn btn-secondary h-11 px-4 rounded-full text-sm flex items-center gap-2" onClick={() => openTableAsQuery(sessionId)}>
+        <button type="button" className="btn btn-secondary h-11 px-4 rounded-full text-sm flex items-center gap-2" onClick={() => void openTableAsQuery(sessionId)}>
           <Icon icon="lucide:file-code" width={18} />
           {t("database.table.openAsQuery")}
         </button>
@@ -538,7 +538,7 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
 function ResultsView({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
-  const setTableSort = useDatabaseStore((s) => s.setTableSort);
+  const setTableBrowse = useDatabaseStore((s) => s.setTableBrowse);
   const layout = useUIStore((s) => s.mobileDbResultsLayout);
   const setLayout = useUIStore((s) => s.setMobileDbResultsLayout);
   const exportChoices = useResultsExportChoices(sessionId);
@@ -671,7 +671,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
           attr="mobile-db-sort"
           options={sortChoices(t, columns)}
           value={sortValue(tab.sort)}
-          onPick={(v) => void setTableSort(sessionId, parseSort(v))}
+          onPick={(v) => void setTableBrowse(sessionId, { sort: parseSort(v) })}
           onClose={() => setSorting(false)}
         />
       )}

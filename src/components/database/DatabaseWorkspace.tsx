@@ -379,7 +379,7 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
           iconSize={18}
           label={t("database.table.openAsQuery")}
           title={t("database.table.openAsQueryTip")}
-          onClick={() => openTableAsQuery(sessionId)}
+          onClick={() => void openTableAsQuery(sessionId)}
         />
       </div>
     </div>
