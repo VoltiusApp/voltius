@@ -8,18 +8,21 @@ import { EDITED_CELL_STYLE, NullToggle, cellBlock } from "./ResultCell";
 import { ColumnMarkIcon } from "./ResultsGrid";
 import type { ResultEditing } from "./useResultEditing";
 
-const MAX_ROWS = 8;
-
 const SIZE = {
-  touch: { field: { fontSize: 16, minHeight: 48 }, toggle: "h-12 px-3 text-xs" },
-  desktop: { field: { minHeight: 32 }, toggle: "h-8 px-2 text-[10px]" },
+  touch: { field: { fontSize: 16, minHeight: 48, paddingTop: 12, paddingBottom: 12, maxHeight: "calc(8lh + 26px)" }, toggle: "h-12 px-3 text-xs" },
+  desktop: { field: { minHeight: 32, maxHeight: "calc(8lh + 18px)" }, toggle: "h-8 px-2 text-[10px]" },
 } as const;
 
 /** A row's value for a column as a field shows it: undefined while a new row leaves it to its default. */
 export const rowValue = (row: GridRow, col: number): string | null | undefined =>
   row.unset.has(col) ? undefined : valueText(row.cells[col]);
 
-const lineCount = (v: string | null | undefined) => Math.min(MAX_ROWS, Math.max(1, (v ?? "").split("\n").length));
+// Measured, not counted from newlines: wrapped lines need room too. An inline ref re-measures on every render.
+function fitHeight(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+}
 
 export function RowFields({ row, columns, editing, marks, value, onChange, onToggleNull = onChange, onCommit, onRevert, touch }: {
   row: GridRow;
@@ -78,7 +81,8 @@ export function RowFields({ row, columns, editing, marks, value, onChange, onTog
             <div className="flex items-start gap-2">
               <textarea
                 id={fieldId}
-                rows={lineCount(v)}
+                ref={(el) => fitHeight(el)}
+                rows={1}
                 className={`${formInputClass} block disabled:opacity-60`}
                 style={{ ...formInputStyle, ...size.field, resize: "none", ...(edited ? EDITED_CELL_STYLE : {}) }}
                 value={v ?? ""}
