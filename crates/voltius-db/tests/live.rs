@@ -629,7 +629,7 @@ fn named(rows: &[(i64, Option<&str>)]) -> Vec<(Value, Value)> {
         .collect()
 }
 
-async fn check_edits(case: &Case, session: &mut dyn Session, guarded: &mut dyn Session) {
+async fn check_edits(session: &mut dyn Session, guarded: &mut dyn Session) {
     use ChangeKind::*;
     let target = edit_target(session).await;
     let quoted = "O'Brien \"q\" \\";
@@ -637,14 +637,20 @@ async fn check_edits(case: &Case, session: &mut dyn Session, guarded: &mut dyn S
         change(Insert, "2", Some("it's"), None),
         change(Update, "1", None, Some("x")),
     ];
-    assert_eq!(session.apply_changes(&target, &first).await.unwrap(), 2);
+    assert_eq!(
+        session.apply_changes(&target, &first, false).await.unwrap(),
+        2
+    );
     assert_eq!(names(session).await, named(&[(1, None), (2, Some("it's"))]));
 
     let second = [
         change(Update, "2", Some(quoted), Some("it's")),
         change(Insert, "3", None, None),
     ];
-    session.apply_changes(&target, &second).await.unwrap();
+    session
+        .apply_changes(&target, &second, false)
+        .await
+        .unwrap();
     assert_eq!(
         names(session).await,
         named(&[(1, None), (2, Some(quoted)), (3, None)])
@@ -665,7 +671,10 @@ async fn check_edits(case: &Case, session: &mut dyn Session, guarded: &mut dyn S
         change(Insert, "4", Some("new"), None),
         change(Update, "2", Some("mine"), Some(quoted)),
     ];
-    let conflict = session.apply_changes(&target, &stale).await.unwrap_err();
+    let conflict = session
+        .apply_changes(&target, &stale, false)
+        .await
+        .unwrap_err();
     assert_eq!(conflict.kind, DbErrorKind::Conflict);
     assert_eq!(conflict.row.as_deref(), Some("id = 2"));
     let kept = named(&[(1, None), (2, Some("theirs")), (3, None)]);
@@ -675,7 +684,10 @@ async fn check_edits(case: &Case, session: &mut dyn Session, guarded: &mut dyn S
         let sql = format!("UPDATE voltius_live_t SET name = '{theirs}' WHERE id = 2");
         collect(session, &sql, EXEC).await;
         let blind = [change(Update, "2", Some("mine"), Some("theirs"))];
-        let missed = session.apply_changes(&target, &blind).await.unwrap_err();
+        let missed = session
+            .apply_changes(&target, &blind, false)
+            .await
+            .unwrap_err();
         assert_eq!(missed.kind, DbErrorKind::Conflict, "{theirs:?}");
     }
     collect(
@@ -686,23 +698,41 @@ async fn check_edits(case: &Case, session: &mut dyn Session, guarded: &mut dyn S
     .await;
 
     let stale_delete = [change(Delete, "2", None, Some("stale"))];
-    let refused = session.apply_changes(&target, &stale_delete).await;
+    let refused = session.apply_changes(&target, &stale_delete, false).await;
     assert_eq!(refused.unwrap_err().kind, DbErrorKind::Conflict);
     assert_eq!(names(session).await, kept, "a stale delete wrote");
 
-    collect(session, case.begin, EXEC).await;
-    let pending = [change(Update, "1", Some("in"), None)];
-    let inside = session.apply_changes(&target, &pending).await.unwrap_err();
-    assert!(inside.message.contains("open transaction"), "{inside:?}");
-    collect(session, "ROLLBACK", EXEC).await;
+    let pending = "INSERT INTO voltius_live_t (id, name) VALUES (4, 'open')";
+    collect(session, pending, MANUAL).await;
+    let joined = [
+        change(Update, "1", Some("in"), None),
+        change(Delete, "99", None, None),
+    ];
+    let missed = session
+        .apply_changes(&target, &joined, false)
+        .await
+        .unwrap_err();
+    assert_eq!(missed.kind, DbErrorKind::Conflict);
+    assert_eq!(session.transaction(), opened(1));
+    let with_pending = named(&[(1, None), (2, Some("theirs")), (3, None), (4, Some("open"))]);
+    assert_eq!(
+        names(session).await,
+        with_pending,
+        "the conflict undid too much"
+    );
+    ended(session, false).await;
+    assert_eq!(names(session).await, kept);
 
     check_single_precision(session, &target).await;
 
     let gone = [change(Delete, "99", None, None)];
-    let missing = session.apply_changes(&target, &gone).await.unwrap_err();
+    let missing = session
+        .apply_changes(&target, &gone, false)
+        .await
+        .unwrap_err();
     assert_eq!(missing.kind, DbErrorKind::Conflict);
     session
-        .apply_changes(&target, &[change(Delete, "3", None, None)])
+        .apply_changes(&target, &[change(Delete, "3", None, None)], false)
         .await
         .unwrap();
     assert_eq!(
@@ -710,7 +740,10 @@ async fn check_edits(case: &Case, session: &mut dyn Session, guarded: &mut dyn S
         named(&[(1, None), (2, Some("theirs"))])
     );
 
-    let refused = guarded.apply_changes(&target, &first).await.unwrap_err();
+    let refused = guarded
+        .apply_changes(&target, &first, false)
+        .await
+        .unwrap_err();
     assert_eq!(refused.kind, DbErrorKind::ReadOnly);
     assert_eq!(names(session).await.len(), 2);
 }
@@ -730,10 +763,10 @@ async fn check_single_precision(session: &mut dyn Session, target: &EditTarget) 
     let mut edit = change(ChangeKind::Update, "1", None, None);
     edit.values = values(&[("score", Some("0.25"))]);
     edit.original = values(&[("score", Some(&shown))]);
-    session.apply_changes(target, &[edit]).await.unwrap();
+    session.apply_changes(target, &[edit], false).await.unwrap();
     let mut gone = change(ChangeKind::Insert, "7", Some("seven"), None);
     session
-        .apply_changes(target, &[gone.clone()])
+        .apply_changes(target, &[gone.clone()], false)
         .await
         .unwrap();
     collect(
@@ -750,7 +783,7 @@ async fn check_single_precision(session: &mut dyn Session, target: &EditTarget) 
         ("score", Some("0.3")),
     ]);
     gone.values = RowValues::new();
-    session.apply_changes(target, &[gone]).await.unwrap();
+    session.apply_changes(target, &[gone], false).await.unwrap();
 }
 
 async fn check_schemas_resolve(case: &Case, session: &mut dyn Session) {
@@ -785,11 +818,11 @@ async fn check_schemas_resolve(case: &Case, session: &mut dyn Session) {
     let target = edit_target(session).await;
     assert_eq!(target.schema, default);
     let ours = [change(ChangeKind::Update, "1", Some("ours"), None)];
-    session.apply_changes(&target, &ours).await.unwrap();
+    session.apply_changes(&target, &ours, false).await.unwrap();
     let untouched = first_cell(session, &format!("SELECT name FROM {other} WHERE id = 1")).await;
     assert_eq!(untouched, Value::Text("other".into()));
     let back = [change(ChangeKind::Update, "1", None, Some("ours"))];
-    session.apply_changes(&target, &back).await.unwrap();
+    session.apply_changes(&target, &back, false).await.unwrap();
 
     if case.engine == Engine::Postgres {
         collect(session, "SET search_path TO voltius_other, public", EXEC).await;
@@ -808,11 +841,11 @@ async fn check_mssql_counts_and_times(session: &mut dyn Session) {
     collect(session, trigger, EXEC).await;
     let target = edit_target(session).await;
     let edit = [change(ChangeKind::Update, "1", Some("trig"), None)];
-    session.apply_changes(&target, &edit).await.unwrap();
+    session.apply_changes(&target, &edit, false).await.unwrap();
     let logged = first_cell(session, "SELECT COUNT(*) FROM voltius_live_log").await;
     assert_eq!(logged, Value::Int(2));
     let back = [change(ChangeKind::Update, "1", None, Some("trig"))];
-    session.apply_changes(&target, &back).await.unwrap();
+    session.apply_changes(&target, &back, false).await.unwrap();
     collect(session, "DROP TRIGGER voltius_live_trg", EXEC).await;
     collect(session, "DROP TABLE voltius_live_log", EXEC).await;
 
@@ -857,7 +890,10 @@ async fn check_mssql_counts_and_times(session: &mut dyn Session) {
         kinds: Default::default(),
     };
     let target = target_in("dbo", "voltius_live_dt", "at");
-    session.apply_changes(&target, &[edit]).await.unwrap();
+    session
+        .apply_changes(&target, &[edit], false)
+        .await
+        .unwrap();
     collect(session, "DROP TABLE voltius_live_dt", EXEC).await;
 }
 
@@ -879,7 +915,10 @@ async fn check_sqlite_untyped(session: &mut dyn Session) {
         kinds: [int("id"), int("v")].into(),
     };
     let target = target_in("main", "voltius_live_u", "id");
-    session.apply_changes(&target, &[edit]).await.unwrap();
+    session
+        .apply_changes(&target, &[edit], false)
+        .await
+        .unwrap();
     let stored = first_cell(session, "SELECT typeof(v) || ':' || v FROM voltius_live_u").await;
     assert_eq!(stored, Value::Text("integer:3".into()));
     collect(session, "DROP TABLE voltius_live_u", EXEC).await;
@@ -1331,6 +1370,13 @@ const MANUAL: ExecOptions = ExecOptions {
     ..EXEC
 };
 
+fn opened(statements: u32) -> TxState {
+    TxState {
+        open: true,
+        statements,
+    }
+}
+
 async fn ended(session: &mut dyn Session, commit: bool) {
     let state = session.end_transaction(commit).await.unwrap();
     assert_eq!(state, TxState::default());
@@ -1350,13 +1396,8 @@ async fn check_manual_transaction(case: &Case, session: &mut dyn Session) {
     };
     let count = format!("SELECT COUNT(*) FROM {table}{hint}");
     let mut other = open_with(case, None, None).await;
-    let open = |statements| TxState {
-        open: true,
-        statements,
-    };
-
     collect(session, &insert(1), MANUAL).await;
-    assert_eq!(session.transaction(), open(1));
+    assert_eq!(session.transaction(), opened(1));
     assert_eq!(first_cell(other.as_mut(), &count).await, Value::Int(0));
     ended(session, true).await;
     assert_eq!(first_cell(other.as_mut(), &count).await, Value::Int(1));
@@ -1366,7 +1407,7 @@ async fn check_manual_transaction(case: &Case, session: &mut dyn Session) {
     assert_eq!(first_cell(session, &count).await, Value::Int(1));
 
     collect(session, case.begin, AUTO).await;
-    assert_eq!(session.transaction(), open(0));
+    assert_eq!(session.transaction(), opened(0));
     ended(session, true).await;
 
     match case.engine {
@@ -1379,7 +1420,7 @@ async fn check_manual_transaction(case: &Case, session: &mut dyn Session) {
             let req = rows_request(browsed(&schema, &table), &["id"], None, 10);
             let chunk = session.table_rows(&req).await.unwrap();
             assert_eq!(chunk.rows.len(), 2);
-            assert_eq!(session.transaction(), open(1));
+            assert_eq!(session.transaction(), opened(1));
             ended(session, false).await;
         }
         Engine::Mysql | Engine::Mariadb => {
@@ -1458,7 +1499,7 @@ async fn suite(case: &Case) {
         EXEC,
     )
     .await;
-    check_edits(case, session.as_mut(), guarded.as_mut()).await;
+    check_edits(session.as_mut(), guarded.as_mut()).await;
     check_schemas_resolve(case, session.as_mut()).await;
     check_browse(case, session.as_mut()).await;
     check_browse_wide_keys(case, session.as_mut(), guarded.as_mut()).await;

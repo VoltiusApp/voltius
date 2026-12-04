@@ -690,7 +690,7 @@ pub async fn db_apply_changes(
     let host = sessions.get(&session_id)?;
     refuse_write(host.read_only, || true)?;
     host.with_session(database, move |session| {
-        Box::pin(async move { Ok(session.apply_changes(&target, &changes).await?) })
+        Box::pin(async move { Ok(session.apply_changes(&target, &changes, false).await?) })
     })
     .await
 }
