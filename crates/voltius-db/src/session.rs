@@ -395,6 +395,16 @@ macro_rules! guarded {
     };
 }
 
+/// Runs `$work` like `guarded!` on `$conn`'s driver, behind its gate, and settles the result.
+macro_rules! reading {
+    ($conn:ident, |$driver:ident, $engine:ident| $work:expr) => {{
+        let ($engine, gate, tx) = ($conn.engine, $conn.gate.clone(), $conn.read_tx());
+        let $driver = $conn.driver()?;
+        let result = gate.run(async move { guarded!($driver, tx, $work) }).await;
+        $conn.settle(result)
+    }};
+}
+
 async fn cached_types<D: Driver>(
     driver: &mut D,
     engine: Engine,
@@ -825,22 +835,10 @@ impl<D: Driver> Session for Conn<D> {
         } else {
             self.types.get(&key).cloned()
         };
-        let (engine, read_only, gate, tx) = (
-            self.engine,
-            self.read_only,
-            self.gate.clone(),
-            self.read_tx(),
-        );
-        let driver = self.driver()?;
-        let work = async move {
-            guarded!(
-                driver,
-                tx,
-                browse_rows(driver, engine, req, cached, read_only)
-            )
-        };
-        let result = gate.run(work).await;
-        let (types, chunk) = self.settle(result)?;
+        let read_only = self.read_only;
+        let (types, chunk) = reading!(self, |driver, engine| {
+            browse_rows(driver, engine, req, cached, read_only)
+        })?;
         self.types.insert(key, types);
         Ok(chunk)
     }
@@ -856,22 +854,10 @@ impl<D: Driver> Session for Conn<D> {
         }
         let key = (table.schema.clone(), table.table.clone());
         let cached = self.types.get(&key).cloned();
-        let (engine, read_only, gate, tx) = (
-            self.engine,
-            self.read_only,
-            self.gate.clone(),
-            self.read_tx(),
-        );
-        let driver = self.driver()?;
-        let work = async move {
-            guarded!(
-                driver,
-                tx,
-                count_rows(driver, engine, table, filter, exact, cached, read_only)
-            )
-        };
-        let result = gate.run(work).await;
-        let (types, count) = self.settle(result)?;
+        let read_only = self.read_only;
+        let (types, count) = reading!(self, |driver, engine| {
+            count_rows(driver, engine, table, filter, exact, cached, read_only)
+        })?;
         if let Some(types) = types {
             self.types.insert(key, types);
         }
@@ -881,14 +867,11 @@ impl<D: Driver> Session for Conn<D> {
     async fn table_query_text(&mut self, req: &RowsRequest) -> Result<String, DbError> {
         let key = (req.table.schema.clone(), req.table.table.clone());
         let cached = self.types.get(&key).cloned();
-        let (engine, gate, tx) = (self.engine, self.gate.clone(), self.read_tx());
-        let driver = self.driver()?;
         let lookup = key.clone();
-        let work =
-            async move { guarded!(driver, tx, cached_types(driver, engine, &lookup, cached)) };
-        let result = gate.run(work).await;
-        let types = self.settle(result)?;
-        let text = browse::query_text(engine, req, &types);
+        let types = reading!(self, |driver, engine| {
+            cached_types(driver, engine, &lookup, cached)
+        })?;
+        let text = browse::query_text(self.engine, req, &types);
         self.types.insert(key, types);
         text
     }
@@ -901,18 +884,12 @@ impl<D: Driver> Session for Conn<D> {
     ) -> Result<Vec<Option<Value>>, DbError> {
         let key = (target.schema.clone(), target.table.clone());
         let cached = self.types.get(&key).cloned();
-        let (engine, gate, tx) = (self.engine, self.gate.clone(), self.read_tx());
-        let driver = self.driver()?;
-        let work = async move {
-            let looked_up = guarded!(driver, tx, async {
-                let types = cached_types(driver, engine, &key, cached).await?;
-                let values = whole_values(driver, engine, target, column, keys, &types).await?;
-                Ok((types, values))
-            });
-            looked_up.map(|(types, values)| (key, types, values))
-        };
-        let result = gate.run(work).await;
-        let (key, types, values) = self.settle(result)?;
+        let lookup = key.clone();
+        let (types, values) = reading!(self, |driver, engine| async {
+            let types = cached_types(driver, engine, &lookup, cached).await?;
+            let values = whole_values(driver, engine, target, column, keys, &types).await?;
+            Ok((types, values))
+        })?;
         self.types.insert(key, types);
         Ok(values)
     }

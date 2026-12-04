@@ -31,8 +31,10 @@ fn is_mysql(engine: Engine) -> bool {
     matches!(engine, Engine::Mysql | Engine::Mariadb)
 }
 
-fn word_byte(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_' || b == b'$' || b == b'@' || b >= 0x80
+// On PostgreSQL `@` is an operator character, so `@$1` is `@ $1`.
+fn word_byte(engine: Engine, b: u8) -> bool {
+    let at = b == b'@' && engine != Engine::Postgres;
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'$' || at || b >= 0x80
 }
 
 fn blank(b: u8) -> bool {
@@ -78,6 +80,9 @@ const SQLITE_VALUE_PRAGMAS: &[&str] = &[
 
 // Sequences advance outside the transaction.
 const NEXT_VALUE_FOR: &[&str] = &["NEXT", "VALUE", "FOR"];
+
+// Named locks belong to the session, not the transaction.
+const MYSQL_DENIED_CALLS: &[&str] = &["get_lock", "release_lock", "release_all_locks"];
 
 fn postgres_denied_call(name: &str) -> bool {
     is_any(name, POSTGRES_DENIED_CALLS)
@@ -161,7 +166,7 @@ impl<'a> Lexer<'a> {
     fn skip_dollar_quote(&mut self) -> bool {
         let tag_len = self.bytes[self.pos + 1..]
             .iter()
-            .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_')
+            .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_' || **b >= 0x80)
             .count();
         let tag_end = self.pos + 1 + tag_len;
         let starts_with_digit = self.peek(1).is_some_and(|b| b.is_ascii_digit());
@@ -240,7 +245,7 @@ impl<'a> Lexer<'a> {
                     self.skip_word();
                     Kind::Word
                 }
-                _ if word_byte(b) => {
+                _ if word_byte(self.engine, b) => {
                     self.skip_word();
                     let escaped = self.pos - start == 1 && matches!(b, b'e' | b'E');
                     if self.engine == Engine::Postgres && escaped && self.peek(0) == Some(b'\'') {
@@ -265,7 +270,8 @@ impl<'a> Lexer<'a> {
     }
 
     fn skip_word(&mut self) {
-        while self.peek(0).is_some_and(word_byte) {
+        let engine = self.engine;
+        while self.peek(0).is_some_and(|b| word_byte(engine, b)) {
             self.pos += 1;
         }
     }
@@ -331,6 +337,14 @@ impl Statement<'_> {
         is_any(name, SQLITE_READ_PRAGMAS) || (args.is_empty() && is_any(name, SQLITE_VALUE_PRAGMAS))
     }
 
+    fn mysql_session_effect(&self) -> bool {
+        let assigns = self
+            .tokens
+            .windows(2)
+            .any(|pair| pair[0].kind == Kind::Punct(b':') && pair[1].kind == Kind::Punct(b'='));
+        assigns || self.calls(|n| is_any(n, MYSQL_DENIED_CALLS))
+    }
+
     fn locks_rows(&self) -> bool {
         let words: Vec<&str> = self.words().collect();
         words.windows(2).any(row_lock)
@@ -346,11 +360,14 @@ impl Statement<'_> {
         };
         let denied = match engine {
             Engine::Mssql => self.has_word(MSSQL_DENIED) || self.has_phrase(NEXT_VALUE_FOR),
+            Engine::Mysql => self.mysql_session_effect(),
             Engine::Mariadb => {
-                self.has_phrase(NEXT_VALUE_FOR) || self.calls(|n| is_any(n, &["nextval", "setval"]))
+                self.mysql_session_effect()
+                    || self.has_phrase(NEXT_VALUE_FOR)
+                    || self.calls(|n| is_any(n, &["nextval", "setval"]))
             }
             Engine::Postgres => self.calls(postgres_denied_call),
-            _ => false,
+            Engine::Sqlite => false,
         };
         if denied {
             return false;
@@ -598,12 +615,14 @@ fn bind_param(engine: Engine, sql: &str, token: &Token, next: Option<&Token>) ->
     let first = text.as_bytes().first().copied();
     match (token.kind, engine) {
         (Kind::Punct(b'?'), Engine::Mysql | Engine::Mariadb | Engine::Sqlite) => true,
-        (Kind::Punct(b':'), Engine::Sqlite) => {
+        (Kind::Punct(b':' | b'#'), Engine::Sqlite) => {
             next.is_some_and(|n| n.kind == Kind::Word && n.start == token.end)
         }
-        (Kind::Word, Engine::Postgres) => text
-            .strip_prefix('$')
-            .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit())),
+        (Kind::Word, Engine::Postgres) => {
+            let ident = first.is_some_and(|b| b.is_ascii_alphabetic() || b == b'_' || b >= 0x80);
+            let slot = |w: &[u8]| w[0] == b'$' && w[1].is_ascii_digit();
+            !ident && text.as_bytes().windows(2).any(slot)
+        }
         (Kind::Word, Engine::Mssql) => first == Some(b'@') && !text.starts_with("@@"),
         (Kind::Word, Engine::Sqlite) => matches!(first, Some(b'@' | b'$')),
         _ => false,
@@ -614,7 +633,7 @@ fn condition_problem(engine: Engine, text: &str) -> Option<&'static str> {
     if text.len() > MAX_CONDITION_BYTES {
         return Some("is too long");
     }
-    // Without one, both escaping modes end every quote at the same byte.
+    // With no backslash before a quote, both escaping modes end each quote at the same byte.
     let escapes = backslash_modes(engine).contains(&true);
     if escapes && (text.contains("\\'") || text.contains("\\\"")) {
         return Some("must not contain backslash-escaped quotes");
@@ -623,13 +642,13 @@ fn condition_problem(engine: Engine, text: &str) -> Option<&'static str> {
     let mut tokens = Vec::new();
     let mut covered = 0;
     let mut commented = false;
-    let blank = |gap: &[u8]| gap.iter().all(u8::is_ascii_whitespace);
+    let whitespace = |gap: &[u8]| gap.iter().all(u8::is_ascii_whitespace);
     while let Some(token) = lexer.next_token() {
-        commented |= !blank(&lexer.bytes[covered..token.start]);
+        commented |= !whitespace(&lexer.bytes[covered..token.start]);
         covered = token.end;
         tokens.push(token);
     }
-    commented |= !blank(&lexer.bytes[covered..]);
+    commented |= !whitespace(&lexer.bytes[covered..]);
     let dollar = |t: &Token| t.kind == Kind::Quoted && lexer.bytes[t.start] == b'$';
     let problem = if lexer.unterminated {
         "has an unterminated quote"
@@ -884,6 +903,13 @@ mod tests {
         writes(Mssql, "SELECT next  value\nfor s");
         writes(Mariadb, "SELECT NEXT VALUE FOR s");
         writes(Mariadb, "SELECT nextval(s), setval(s, 9)");
+        writes(Postgres, "SELECT $é$'$é$, pg_terminate_backend(1), $é$'$é$");
+        for engine in [Mysql, Mariadb] {
+            writes(engine, "SELECT GET_LOCK('a', 0)");
+            writes(engine, "SELECT release_lock('a'), RELEASE_ALL_LOCKS()");
+            writes(engine, "SELECT @v := 1");
+            assert!(is_read_only_statement(engine, "SELECT @v"));
+        }
         assert!(is_read_only_statement(
             Mariadb,
             "SELECT PREVIOUS VALUE FOR s"
@@ -988,8 +1014,14 @@ mod tests {
             "x = E'\\''",
             "must not contain backslash-escaped quotes",
         );
-        refused(Postgres, "id = $1", "must not contain bind parameters");
-        for text in ["id = ?", "id = ?1", "id = :id", "id = @id", "id = $id"] {
+        let hidden = "x = $é$'$é$ OR pg_terminate_backend(1) IS NOT NULL OR x = $é$'$é$";
+        refused(Postgres, hidden, "must not contain dollar-quoted strings");
+        for text in ["id = $1", "x = @$1", "x = $1and y = 1", "x = 1$1"] {
+            refused(Postgres, text, "must not contain bind parameters");
+        }
+        for text in [
+            "id = ?", "id = ?1", "id = :id", "id = @id", "id = $id", "id = #id",
+        ] {
             refused(Sqlite, text, "must not contain bind parameters");
         }
         refused(Mssql, "id = @P1", "must not contain bind parameters");
@@ -1015,6 +1047,7 @@ mod tests {
             (Mssql, "path = 'C:\\'"),
             (Mssql, "@@ROWCOUNT >= 0"),
             (Postgres, "data ? 'key' AND n::int = 1"),
+            (Postgres, "a$1 = 1 AND @ x > 0"),
             (Mysql, "a--1 = 2"),
             (Sqlite, "[weird name] = 1"),
         ] {

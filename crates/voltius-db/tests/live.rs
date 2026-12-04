@@ -33,6 +33,14 @@ const NEXT_VALUE: Lasting = Lasting {
     effect: "SELECT NEXT VALUE FOR voltius_live_s",
     probe: "SELECT PREVIOUS VALUE FOR voltius_live_s",
 };
+const NAMED_LOCK: Lasting = Lasting {
+    effect: "SELECT GET_LOCK('voltius_live_lock', 0)",
+    probe: "SELECT IS_USED_LOCK('voltius_live_lock') IS NOT NULL",
+};
+const USER_VARIABLE: Lasting = Lasting {
+    effect: "SELECT @voltius_live_v := 1",
+    probe: "SELECT @voltius_live_v",
+};
 const SEQUENCE: &[&str] = &[
     "DROP SEQUENCE IF EXISTS voltius_live_s",
     "CREATE SEQUENCE voltius_live_s",
@@ -102,7 +110,7 @@ const MYSQL: Case = Case {
     generated: "INT AS (id * 2)",
     bypasses: &["SELECT 1 /*! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */"],
     setup: &[],
-    lasting: &[],
+    lasting: &[NAMED_LOCK, USER_VARIABLE],
     teardown: &[],
 };
 
@@ -113,7 +121,7 @@ const MARIADB: Case = Case {
         "SELECT 1 /*M! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */",
     ],
     setup: SEQUENCE,
-    lasting: &[NEXT_VALUE],
+    lasting: &[NEXT_VALUE, NAMED_LOCK, USER_VARIABLE],
     teardown: DROP_SEQUENCE,
     ..MYSQL
 };
