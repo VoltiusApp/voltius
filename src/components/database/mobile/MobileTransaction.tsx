@@ -41,10 +41,11 @@ export function TransactionBar({ sessionId, session, connected, onLocked }: Prop
   const { endings, open, others } = useTransactionControls(sessionId, session, { connected });
   if (!open && !others) return null;
   const ending = session.ending && activityOf(session);
-  const parts = [
+  const candidates: (StatusPart | null)[] = [
     ending ? { label: activityLabel(t, ending), title: open?.title } : open,
     others,
-  ].filter((part): part is StatusPart => part !== null);
+  ];
+  const parts = candidates.filter((part): part is StatusPart => part !== null);
   const status = parts.map((part, i) => (
     <Fragment key={i}>
       {i > 0 && " · "}
