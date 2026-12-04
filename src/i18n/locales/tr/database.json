@@ -313,6 +313,7 @@
       "noSort": "Sıralama yok",
       "ascending": "Artan",
       "descending": "Azalan",
+      "previewsKept": "Bazı uzun değerler hâlâ önizleme: tablonun satırlarını bulmak için birincil anahtarı yok ya da satırlar artık yok.",
       "loading": "Tablo yapısı okunuyor…",
       "columns": "Sütunlar",
       "indexes": "Dizinler",

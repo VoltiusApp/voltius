@@ -19,7 +19,7 @@ import { SlideOver, SlideOverHeader } from "@/components/shared/slideOver";
 import { Pills } from "@/components/shared/Pills";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
 import { toTsv } from "@/lib/database/results";
-import type { RowKey } from "@/lib/database/editing";
+import { resultIndex, type RowKey } from "@/lib/database/editing";
 import { writeClipboard } from "@/utils/clipboard";
 import { primaryModifierLabel } from "@/utils/primaryModifier";
 import { SchemaExplorer } from "./SchemaExplorer";
@@ -479,6 +479,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const { indices, kinds } = useResultsView(result, resultsFilter);
   const editing = useResultEditing(sessionId, session, connection, indices);
   const scroll = useTableScroll(sessionId, tab);
+  const completeRows = useDatabaseStore((s) => s.completeRows);
   const [selection, setSelection] = useState<ReadonlySet<RowKey>>(new Set());
   const [reviewing, setReviewing] = useState(false);
   const columns = result?.columns;
@@ -490,15 +491,23 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     searchRef.current?.focus();
     searchRef.current?.select();
   };
-  const copy = () => {
+  const copy = async () => {
     if (!result?.columns) return;
-    void writeClipboard(toTsv(result.columns, editing.rows.map((r) => r.cells))).then(() => flash());
+    const shown = editing.rows.map((r) => resultIndex(r.key));
+    const { rows: whole } = await completeRows(sessionId, tab.id, shown.flatMap((i) => (i === null ? [] : [i])));
+    const cells = editing.rows.map((r, n) => r.cells.map((v, c) => (v.t === "text_preview" ? whole[shown[n] ?? -1]?.[c] ?? v : v)));
+    await writeClipboard(toTsv(result.columns, cells));
+    flash();
   };
   const editor: GridEditor = {
     ...editing.cells,
     selected: selection,
     onSelect: setSelection,
     onSet: (row, col, value) => editing.setCells(row, { [col]: value }),
+    wholeValue: async (row) => {
+      const i = resultIndex(row.key);
+      return i === null || !(await completeRows(sessionId, tab.id, [i])).partial;
+    },
     onUndo: () => editing.dispatch({ type: "undo" }),
   };
   const review = reviewing && editing.count > 0 && editing.plan;
@@ -523,7 +532,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
                 hint={filterHint}
                 inputRef={searchRef}
               />
-              <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={copy} />
+              <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={() => void copy()} />
               <ToolbarButton
                 icon="lucide:download"
                 iconSize={14}
@@ -536,7 +545,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
                 <ContextMenu
                   pos={exportMenu.pos}
                   onClose={exportMenu.close}
-                  header={resultsExportHeader(t, result)}
+                  header={resultsExportHeader(t, tab, result)}
                   items={menuItems(exportChoices)}
                 />
               )}

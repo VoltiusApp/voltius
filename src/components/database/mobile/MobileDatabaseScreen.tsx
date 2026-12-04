@@ -16,7 +16,7 @@ import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { defaultSchemaOf } from "@/lib/database/sql";
 import { CARD_TITLE_COLUMNS, cardTitle } from "@/lib/database/results";
 import type { ColumnKind } from "@/lib/database/values";
-import { valueText, type GridRow, type RowKey } from "@/lib/database/editing";
+import { resultIndex, valueText, type GridRow, type RowKey } from "@/lib/database/editing";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber } from "@/utils/localeFormat";
@@ -541,6 +541,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
   const setTableSort = useDatabaseStore((s) => s.setTableSort);
+  const completeRows = useDatabaseStore((s) => s.completeRows);
   const layout = useUIStore((s) => s.mobileDbResultsLayout);
   const setLayout = useUIStore((s) => s.setMobileDbResultsLayout);
   const exportChoices = useResultsExportChoices(sessionId);
@@ -555,6 +556,11 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
   const [hint, showHint] = useTransientHint();
   const columns = result?.columns;
   const openRow = editing.rows.find((r) => r.key === opened);
+  const openWhole = (key: RowKey) => {
+    setOpened(key);
+    const i = resultIndex(key);
+    if (i !== null) void completeRows(sessionId, tab.id, [i]).then(({ partial }) => partial && showHint(t("database.table.previewsKept")));
+  };
   const addRow = () => {
     if (editing.blocked) showHint(editing.blocked);
     else setOpened(editing.addRow());
@@ -644,7 +650,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
                 rows={editing.rows}
                 kinds={kinds}
                 query={resultsFilter}
-                onOpen={setOpened}
+                onOpen={openWhole}
                 onNearEnd={scroll?.onNearEnd}
                 footer={scroll?.footer}
               />
@@ -678,7 +684,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
       )}
       {exporting && result && (
         <ActionSheet
-          {...resultsExportHeader(t, result)}
+          {...resultsExportHeader(t, tab, result)}
           attr="mobile-db-export"
           choices={exportChoices}
           onClose={() => setExporting(false)}

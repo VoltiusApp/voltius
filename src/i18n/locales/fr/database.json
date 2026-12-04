@@ -328,6 +328,7 @@
       "noSort": "Aucun tri",
       "ascending": "Croissant",
       "descending": "Décroissant",
+      "previewsKept": "Certaines valeurs longues restent des aperçus : la table n'a pas de clé primaire pour retrouver leurs lignes, ou ces lignes n'existent plus.",
       "loading": "Lecture de la structure de la table…",
       "columns": "Colonnes",
       "indexes": "Index",

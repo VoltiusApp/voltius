@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import {
   dbApplyChanges, dbCancel, dbClose, dbDatabases, dbDescribeTable, dbEditSource, dbExecute, dbExportTable, dbPreviewChanges, dbSchema,
-  dbTableCount, dbTableRows, type DbSort, type DbTableName,
+  dbTableCount, dbTableRows, dbTableValues, type DbSort, type DbTableName,
   dbSplit, type DbColumn, type DbDatabases, type DbEditSource, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbTableDetails,
   type DbTableExportFormat, type DbValue,
 } from "@/services/database";
@@ -13,7 +13,7 @@ import { editInEditor } from "@/lib/database/sqlEditors";
 import { resultOutcome, withHistory } from "@/lib/database/history";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
 import {
-  NO_EDITS, blockedKey, changeCount, editPlan, isPlan, primaryKeyOf, reduceEdits, requestedEdits, toChanges,
+  NO_EDITS, blockedKey, changeCount, editPlan, isPlan, primaryKeyOf, reduceEdits, requestedEdits, toChanges, valueText,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits, type StagedSummary,
 } from "@/lib/database/editing";
 import type { PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseTab } from "@/plugins/domains/databases";
@@ -141,6 +141,9 @@ interface DatabaseStore {
   draft: (sessionId: string, engine: DatabaseEngine, sql: string, mode: DraftMode, options?: PluginDatabaseDraftOptions) => PluginDatabaseDraft;
   placePendingDraft: (sessionId: string, tabId: string) => void;
   exportResults: (sessionId: string, format: ResultExportFormat) => Promise<void>;
+  /** Replaces the previews in these result rows of a table tab by whole values; the tab's rows after, and
+   *  `partial` when some stay previews (no primary key, or the row is gone). */
+  completeRows: (sessionId: string, tabId: string, indices: readonly number[]) => Promise<{ rows: DbValue[][]; partial: boolean }>;
   exportTable: (sessionId: string, ref: TableRef, format: DbTableExportFormat, database: string | null) => Promise<void>;
   cancelExport: (sessionId: string) => Promise<void>;
   stage: (sessionId: string, action: EditAction) => void;
@@ -791,7 +794,8 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (!s || !tab?.result || !columns) return;
       const { resultTable } = tab;
       const table = insertTarget(s.engine, resultTable);
-      const content = formatResults(format, { engine: s.engine, table, columns, rows: tab.result.rows });
+      const { rows } = await get().completeRows(sessionId, tab.id, tab.result.rows.map((_, i) => i));
+      const content = formatResults(format, { engine: s.engine, table, columns, rows });
       await exportTextFile(exportFileName(resultTable?.table ?? RESULTS_TABLE, format), content);
     },
 
@@ -824,6 +828,43 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     },
 
     cancelExport: stopping(tableExports),
+
+    completeRows: async (sessionId, tabId, indices) => {
+      const tab = tabIn(sessionId, tabId);
+      const result = tab?.result;
+      const columns = result?.columns;
+      if (!tab?.table || !result || !columns) return { rows: result?.rows ?? [], partial: false };
+      const wanted = indices.filter((i) => result.rows[i]?.some((v) => v.t === "text_preview"));
+      if (!wanted.length) return { rows: result.rows, partial: false };
+      const key = tab.browse?.key ?? [];
+      const keyAt = key.map((name) => columns.findIndex((c) => c.name === name));
+      if (!key.length || keyAt.some((c) => c < 0)) return { rows: result.rows, partial: true };
+      const target = { schema: tab.table.schema, table: tab.table.table, primaryKey: key };
+      const keyOf = (row: DbValue[]) => Object.fromEntries(key.map((name, k) => [name, valueText(row[keyAt[k]])]));
+      const whole = new Map<number, DbValue[]>();
+      let partial = false;
+      for (const [c, column] of columns.entries()) {
+        const at = wanted.filter((i) => result.rows[i][c].t === "text_preview");
+        if (!at.length) continue;
+        const values = await dbTableValues(sessionId, tab.database, target, column.name, at.map((i) => keyOf(result.rows[i])));
+        at.forEach((i, n) => {
+          const value = values[n];
+          if (!value) {
+            partial = true;
+            return;
+          }
+          const row = whole.get(i) ?? [...result.rows[i]];
+          row[c] = value;
+          whole.set(i, row);
+        });
+      }
+      const now = tabIn(sessionId, tabId)?.result;
+      if (!now) return { rows: result.rows, partial: true };
+      if (!whole.size) return { rows: now.rows, partial };
+      const rows = now.rows.map((row, i) => (row === result.rows[i] ? whole.get(i) ?? row : row));
+      patch(sessionId, tabId, { result: { ...now, rows } });
+      return { rows, partial };
+    },
 
     stage: (sessionId, action) => {
       const tab = current(sessionId);

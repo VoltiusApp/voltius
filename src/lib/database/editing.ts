@@ -14,6 +14,12 @@ function parseKey(key: RowKey): { added: boolean; n: number } {
   return { added: key.startsWith("n"), n: Number(key.slice(1)) };
 }
 
+/** The result row a grid row shows, null for a staged new row. */
+export const resultIndex = (key: RowKey): number | null => {
+  const { added, n } = parseKey(key);
+  return added ? null : n;
+};
+
 /** Column index to its staged value, `null` for NULL. */
 export type CellEdits = Readonly<Record<number, string | null>>;
 
@@ -303,6 +309,7 @@ export function toChanges(plan: EditPlan, rows: readonly DbValue[][], s: StagedS
   const named = (cols: readonly number[], value: (col: number) => string | null): DbRowValues =>
     Object.fromEntries(cols.map((c) => [names.get(c) ?? "", value(c)]));
   const texts = (i: number) => (c: number) => valueText(rows[i][c]);
+  const checked = (i: number, cs: readonly number[]) => cs.filter((c) => rows[i][c].t !== "text_preview");
   const known = (i: number) => ({
     key: named(plan.key, texts(i)),
     kinds: Object.fromEntries(loaded.flatMap((c) => {
@@ -312,14 +319,14 @@ export function toChanges(plan: EditPlan, rows: readonly DbValue[][], s: StagedS
   });
   const cols = (edits: CellEdits) => Object.keys(edits).map(Number);
   return [
-    ...s.deleted.map((i): DbRowChange => ({ kind: "delete", ...known(i), values: {}, original: named(loaded, texts(i)) })),
+    ...s.deleted.map((i): DbRowChange => ({ kind: "delete", ...known(i), values: {}, original: named(checked(i, loaded), texts(i)) })),
     ...editedRows(s).map((i): DbRowChange => {
       const edits = s.cells[i];
       return {
         kind: "update",
         ...known(i),
         values: named(cols(edits), (c) => edits[c]),
-        original: named(cols(edits), texts(i)),
+        original: named(checked(i, cols(edits)), texts(i)),
       };
     }),
     ...s.added.map((r): DbRowChange => ({ kind: "insert", key: {}, values: named(cols(r.values), (c) => r.values[c]), original: {} })),

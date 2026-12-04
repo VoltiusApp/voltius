@@ -81,6 +81,8 @@ export function uniqueKeys(columns: readonly DbColumn[]): string[] {
 
 const markdownCell = (s: string) => s.replace(/\|/g, "\\|").replace(/\r?\n|\r/g, "<br>");
 
+export const hasTextPreviews = (rows: readonly DbValue[][]): boolean => rows.some((r) => r.some((v) => v.t === "text_preview"));
+
 export function hasBytePreviews(rows: readonly DbValue[][]): boolean {
   return rows.some((r) => r.some((v) => v.t === "bytes" && v.v.hex.length < v.v.len * 2));
 }

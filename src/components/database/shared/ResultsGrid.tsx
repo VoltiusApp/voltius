@@ -51,6 +51,8 @@ export interface GridEditor extends CellEditing {
   onSelect: (keys: ReadonlySet<RowKey>) => void;
   onSet: (row: GridRow, col: number, value: string | null) => void;
   onUndo: () => void;
+  /** Loads the whole values behind the row's previews; false when some stay previews. */
+  wholeValue?: (row: GridRow) => Promise<boolean>;
 }
 
 interface Props {
@@ -132,12 +134,15 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     select(next);
   };
 
-  const startEdit = (cell: Cell) => {
+  const startEdit = async (cell: Cell) => {
     const row = rows[indexOf(cell.row)];
     if (!editor || !row) return;
     const block = cellBlock(editor, row, cell.col, t);
-    if (block) setHint(block);
-    else setEditing(cell);
+    if (block) return setHint(block);
+    if (row.original[cell.col]?.t === "text_preview" && editor.wholeValue && !(await editor.wholeValue(row))) {
+      return setHint(t("database.table.previewsKept"));
+    }
+    setEditing(cell);
   };
 
   const finishEdit = (row: GridRow, col: number, value?: string | null) => {
@@ -156,7 +161,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     if (!active) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      startEdit(active);
+      void startEdit(active);
       return;
     }
     const step = ARROWS[e.key];
@@ -205,7 +210,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
                 editingCol={editing?.row === row.key ? editing.col : null}
                 editor={editor}
                 onPick={(e, col) => pick(e, row, col)}
-                onEdit={(col) => startEdit({ row: row.key, col })}
+                onEdit={(col) => void startEdit({ row: row.key, col })}
                 onFinish={(col, value) => finishEdit(row, col, value)}
               />
             );

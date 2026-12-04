@@ -313,6 +313,7 @@
       "noSort": "No sort",
       "ascending": "Ascending",
       "descending": "Descending",
+      "previewsKept": "Some long values are still previews: this table has no primary key to find their rows by, or the rows are gone.",
       "loading": "Reading the table's structure…",
       "columns": "Columns",
       "indexes": "Indexes",

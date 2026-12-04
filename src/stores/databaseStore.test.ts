@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbColumnNode, DbEvent, DbRowsChunk, DbRowsRequest, DbSchemaTree } from "@/services/database";
+import type { DbColumnNode, DbEvent, DbRowsChunk, DbRowsRequest, DbSchemaTree, DbValue } from "@/services/database";
 import type { TerminalSession } from "@/types";
 
 const db = vi.hoisted(() => ({
@@ -969,6 +969,41 @@ describe("databaseStore", () => {
       await store().countRows(ID);
       expect(state().browse?.exact).toBe(1234);
       expect(state().runStartedAt).toBeNull();
+    });
+
+    it("replaces previews by key, once per column, and exports whole values", async () => {
+      withSchema();
+      const preview = (text: string): DbValue => ({ t: "text_preview", v: { len: 5000, text } });
+      const rowsWith: DbRowsChunk = {
+        columns: [{ name: "id", type_name: "int8" }, { name: "name", type_name: "text" }],
+        rows: [[{ t: "int", v: 1 }, preview("a")], [{ t: "int", v: 2 }, { t: "text", v: "b" }], [{ t: "int", v: 3 }, preview("c")]],
+        more: false,
+        after: null,
+      };
+      db.dbTableRows.mockResolvedValueOnce(rowsWith);
+      await store().openTable(ID, orders);
+      db.dbTableValues.mockResolvedValueOnce([{ t: "text", v: "a".repeat(5000) }, { t: "text", v: "c".repeat(5000) }]);
+      await store().exportResults(ID, "csv");
+      expect(db.dbTableValues).toHaveBeenCalledTimes(1);
+      expect(db.dbTableValues).toHaveBeenCalledWith(ID, null, { schema: "public", table: "orders", primaryKey: ["id"] }, "name", [{ id: "1" }, { id: "3" }]);
+      expect(files.exportTextFile).toHaveBeenCalledWith("orders.csv", `id,name\r\n1,${"a".repeat(5000)}\r\n2,b\r\n3,${"c".repeat(5000)}\r\n`);
+      expect(state().result?.rows[0][1]).toEqual({ t: "text", v: "a".repeat(5000) });
+    });
+
+    it("keeps previews on a table without a primary key, or for a row that's gone, and says so", async () => {
+      const preview: DbValue = { t: "text_preview", v: { len: 5000, text: "a" } };
+      db.dbTableRows.mockResolvedValueOnce({ ...chunk([1]), rows: [[preview]] });
+      await store().openTable(ID, orders);
+      expect(await store().completeRows(ID, state().id, [0])).toEqual({ rows: [[preview]], partial: true });
+      expect(db.dbTableValues).not.toHaveBeenCalled();
+
+      withSchema();
+      db.dbTableRows.mockResolvedValueOnce({ columns: [{ name: "id", type_name: "int8" }, { name: "name", type_name: "text" }], rows: [[{ t: "int", v: 1 }, preview]], more: false, after: null });
+      await store().loadTableView(ID, true);
+      db.dbTableValues.mockResolvedValueOnce([null]);
+      const gone = await store().completeRows(ID, state().id, [0]);
+      expect(gone.partial).toBe(true);
+      expect(gone.rows[0][1]).toEqual(preview);
     });
 
     it("runs a query in another tab while a chunk loads", async () => {

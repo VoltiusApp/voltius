@@ -298,6 +298,7 @@
       "noSort": "不排序",
       "ascending": "升序",
       "descending": "降序",
+      "previewsKept": "部分长值仍是预览：该表没有可用于查找其行的主键，或这些行已不存在。",
       "loading": "正在读取表结构…",
       "columns": "列",
       "indexes": "索引",

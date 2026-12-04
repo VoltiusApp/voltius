@@ -313,6 +313,7 @@
       "noSort": "Keine Sortierung",
       "ascending": "Aufsteigend",
       "descending": "Absteigend",
+      "previewsKept": "Einige lange Werte sind noch Vorschauen: Die Tabelle hat keinen Primärschlüssel, über den sich ihre Zeilen finden lassen, oder die Zeilen gibt es nicht mehr.",
       "loading": "Tabellenstruktur wird gelesen…",
       "columns": "Spalten",
       "indexes": "Indizes",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DbColumn, DbColumnNode, DbSchemaTree, DbValue } from "@/services/database";
 import {
-  NO_EDITS, changeCount, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultRowKey, toChanges,
+  NO_EDITS, changeCount, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultIndex, resultRowKey, toChanges,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits,
 } from "./editing";
 
@@ -157,6 +157,26 @@ describe("toChanges", () => {
     const s = run({ type: "toggleDelete", rows: ["r0"] }).current;
     const [deleted] = toChanges(counted, [[int(7), text("seven")]], s);
     expect(deleted).toMatchObject({ key: { id: "7" }, original: { id: "7", label: "seven" } });
+  });
+
+  it("leaves a previewed value out of the conflict check, never comparing or writing the preview", () => {
+    const preview: DbValue = { t: "text_preview", v: { len: 5000, text: "long" } };
+    const previewed: DbValue[][] = [[int(1), text("Ann"), preview]];
+    const s = run({ type: "set", row: resultRowKey(0), cells: { 1: "Anna" }, original: previewed[0] }).current;
+    const [updated] = toChanges(plan, previewed, s);
+    expect(updated).toMatchObject({ kind: "update", values: { name: "Anna" } });
+    expect(updated.original).toEqual({ name: "Ann" });
+    const both = run({ type: "set", row: resultRowKey(0), cells: { 1: "Anna", 2: "new" }, original: previewed[0] }).current;
+    const [changedBoth] = toChanges(plan, previewed, both);
+    expect(changedBoth.values).toEqual({ name: "Anna", note: "new" });
+    expect(changedBoth.original).toEqual({ name: "Ann" });
+    const deleted = toChanges(plan, previewed, run({ type: "toggleDelete", rows: ["r0"] }).current)[0];
+    expect(deleted.original).toEqual({ id: "1", name: "Ann" });
+  });
+
+  it("finds the result row a grid row shows", () => {
+    expect(resultIndex(resultRowKey(4))).toBe(4);
+    expect(resultIndex("n1")).toBeNull();
   });
 
   it("skips the edits of a row staged for deletion", () => {
