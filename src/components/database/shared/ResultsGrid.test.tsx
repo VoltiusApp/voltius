@@ -14,7 +14,7 @@ import type { DbValue } from "@/services/database";
 import type { GridRow } from "@/lib/database/editing";
 import { listRowSurface } from "@/components/shared/ListGrid";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
-import { ResultsGrid } from "./ResultsGrid";
+import { ResultsGrid, widestRowNumber } from "./ResultsGrid";
 
 const columns = [{ name: "id", type_name: "int4" }, { name: "user_id", type_name: "int4" }, { name: "paid", type_name: "bool" }];
 const gridRow = (key: string, id: number, paid: boolean, state: GridRow["state"] = "clean"): GridRow => {
@@ -53,6 +53,11 @@ test("numbers rows by their place in the result; a new row has none", () => {
   expect(second.firstElementChild?.textContent).toBe("10");
   expect(added.getAttribute("aria-rowindex")).toBeNull();
   expect(added.firstElementChild?.textContent).toBe("");
+});
+
+test("the row number column fits a high number left after a search", () => {
+  expect(widestRowNumber([gridRow("r123456", 1, true)])).toBe(123457);
+  expect(widestRowNumber(rows)).toBe(9999);
 });
 
 test("marks key columns in their headers", () => {

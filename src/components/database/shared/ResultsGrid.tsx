@@ -78,6 +78,10 @@ interface Props {
   footer?: ReactNode;
 }
 
+/** Sized for the highest number shown, which a search can leave far above the count of shown rows. */
+export const widestRowNumber = (rows: readonly GridRow[]): number =>
+  rows.reduce((max, r) => Math.max(max, (resultIndex(r.key) ?? 0) + 1), 9999);
+
 type Cell = { row: RowKey; col: number };
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
@@ -96,12 +100,14 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
   const [compact] = useToggle("database-compact-rows");
   const [zebra] = useToggle("database-alternate-rows");
   const sortable = !!sort;
-  const meter = useMemo(domTextMeter, []);
-  const widths = useMemo(
-    () => columnWidths(columns, measured, kinds, meter).map((w, i) => w + (sortable ? ICON_PX : 0) + (marks?.[i] ? ICON_PX : 0)),
-    [columns, measured, kinds, sortable, marks, meter],
-  );
-  const gutter = Math.ceil(meter(String(Math.max(rows.length, 9999)), "number")) + GUTTER_PAD_PX;
+  const lastNumber = useMemo(() => widestRowNumber(rows), [rows]);
+  const { widths, gutter } = useMemo(() => {
+    const meter = domTextMeter();
+    return {
+      widths: columnWidths(columns, measured, kinds, meter).map((w, i) => w + (sortable ? ICON_PX : 0) + (marks?.[i] ? ICON_PX : 0)),
+      gutter: Math.ceil(meter(String(lastNumber), "number")) + GUTTER_PAD_PX,
+    };
+  }, [columns, measured, kinds, sortable, marks, lastNumber]);
   const template = `${gutter}px ${gridTemplate(widths)}`;
   const minWidth = gutter + widths.reduce((sum, w) => sum + w, 0) + GAP_PX * widths.length;
   const rowPx = compact ? COMPACT_ROW_PX : ROW_PX;
