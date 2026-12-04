@@ -182,6 +182,23 @@
         "row": "Строка",
         "newRow": "Новая строка",
         "done": "Готово"
+      },
+      "paste": {
+        "pickCell": "Выберите ячейку, куда вставить",
+        "tooLarge": "Слишком много ячеек за раз (больше {{max}})",
+        "done_one": "Вставлена {{pasted}} ячейка",
+        "done_few": "Вставлено {{pasted}} ячейки",
+        "done_many": "Вставлено {{pasted}} ячеек",
+        "done_other": "Вставлено {{pasted}} ячейки",
+        "doneSkipped_one": "Вставлена {{pasted}} ячейка, пропущено: {{skipped}}",
+        "doneSkipped_few": "Вставлено {{pasted}} ячейки, пропущено: {{skipped}}",
+        "doneSkipped_many": "Вставлено {{pasted}} ячеек, пропущено: {{skipped}}",
+        "doneSkipped_other": "Вставлено {{pasted}} ячейки, пропущено: {{skipped}}"
+      },
+      "rowMenu": {
+        "inspect": "Просмотреть строку",
+        "copy": "Копировать строки",
+        "paste": "Вставить"
       }
     },
     "mobile": {

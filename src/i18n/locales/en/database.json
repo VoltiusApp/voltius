@@ -164,6 +164,19 @@
         "row": "Row",
         "newRow": "New row",
         "done": "Done"
+      },
+      "paste": {
+        "pickCell": "Click a cell to paste into",
+        "tooLarge": "Too many cells to paste at once (more than {{max}})",
+        "done_one": "Pasted {{pasted}} cell",
+        "done_other": "Pasted {{pasted}} cells",
+        "doneSkipped_one": "Pasted {{pasted}} cell, skipped {{skipped}}",
+        "doneSkipped_other": "Pasted {{pasted}} cells, skipped {{skipped}}"
+      },
+      "rowMenu": {
+        "inspect": "Inspect row",
+        "copy": "Copy rows",
+        "paste": "Paste"
       }
     },
     "mobile": {

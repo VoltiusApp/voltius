@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -14,7 +14,7 @@ import type { DbValue } from "@/services/database";
 import type { GridRow } from "@/lib/database/editing";
 import { listRowSurface } from "@/components/shared/ListGrid";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
-import { ResultsGrid, widestRowNumber } from "./ResultsGrid";
+import { ResultsGrid, widestRowNumber, type GridEditor } from "./ResultsGrid";
 
 const columns = [{ name: "id", type_name: "int4" }, { name: "user_id", type_name: "int4" }, { name: "paid", type_name: "bool" }];
 const gridRow = (key: string, id: number, paid: boolean, state: GridRow["state"] = "clean"): GridRow => {
@@ -23,7 +23,7 @@ const gridRow = (key: string, id: number, paid: boolean, state: GridRow["state"]
 };
 const rows = [gridRow("r4", 1, true), gridRow("r9", 2, false), gridRow("n0", 3, false, "added")];
 
-const grid = () => (
+const grid = (editor?: GridEditor) => (
   <ResultsGrid
     columns={columns}
     measured={rows.map((r) => [...r.cells])}
@@ -31,8 +31,30 @@ const grid = () => (
     kinds={["number", "number", "mono"]}
     query=""
     marks={["primary", "foreign", null]}
+    editor={editor}
   />
 );
+
+const renderEditable = (extra: Partial<GridEditor> = {}) => {
+  const editor = {
+    columnEditable: [true, true, true],
+    nullable: [false, false, false],
+    blocked: null,
+    selected: new Set<string>(),
+    onSelect: vi.fn(),
+    onSet: vi.fn(),
+    onUndo: vi.fn(),
+    onPaste: vi.fn(),
+    onCopy: vi.fn(),
+    onInspect: vi.fn(),
+    rowMenu: vi.fn(() => [{ label: "Inspect row", onClick: () => {} }]),
+    ...extra,
+  };
+  render(grid(editor));
+  return editor;
+};
+const cellAt = (row: number, col: number) => screen.getAllByRole("row")[row].children[col + 1] as HTMLElement;
+const clipboard = (text: string) => ({ clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "") } });
 
 const sizes: { mockRestore: () => void }[] = [];
 beforeEach(() => {
@@ -85,4 +107,59 @@ test("a striped row is shaded only while nothing else colours it", () => {
   expect(listRowSurface({ striped: true }).background).not.toBe("transparent");
   expect(listRowSurface({}).background).toBe("transparent");
   expect(listRowSurface({ striped: true, selected: true })).toEqual(listRowSurface({ selected: true }));
+});
+
+test("Ctrl+V on the grid pastes at the active cell", () => {
+  const editor = renderEditable();
+  fireEvent.click(cellAt(1, 1));
+  const surface = screen.getByRole("grid");
+  surface.focus();
+  expect(fireEvent.paste(surface, clipboard("5"))).toBe(false);
+  expect(editor.onPaste).toHaveBeenCalledWith("5", { row: "r9", col: 1 });
+});
+
+test("a paste with no active cell asks for one", () => {
+  const editor = renderEditable();
+  const surface = screen.getByRole("grid");
+  surface.focus();
+  fireEvent.paste(surface, clipboard("5"));
+  expect(editor.onPaste).not.toHaveBeenCalled();
+  screen.getByText("database.workspace.paste.pickCell");
+});
+
+test("a paste into a cell editor is left to the input", async () => {
+  const editor = renderEditable();
+  fireEvent.doubleClick(cellAt(1, 1));
+  const input = await screen.findByRole("textbox", { name: "database.workspace.edit.cellLabel" });
+  expect(document.activeElement).toBe(input);
+  expect(fireEvent.paste(input, clipboard("5"))).toBe(true);
+  expect(editor.onPaste).not.toHaveBeenCalled();
+});
+
+test("Ctrl+C copies the selected rows in grid order", () => {
+  const editor = renderEditable({ selected: new Set(["r9", "r4"]) });
+  const surface = screen.getByRole("grid");
+  surface.focus();
+  fireEvent.copy(surface);
+  expect(editor.onCopy).toHaveBeenCalledWith(["r4", "r9"]);
+});
+
+test("Space opens the inspector", () => {
+  const editor = renderEditable();
+  fireEvent.click(cellAt(0, 0));
+  fireEvent.keyDown(screen.getByRole("grid"), { key: " " });
+  expect(editor.onInspect).toHaveBeenCalledTimes(1);
+});
+
+test("right-click selects the row and opens its menu", () => {
+  const editor = renderEditable();
+  fireEvent.contextMenu(cellAt(1, 1));
+  expect(editor.onSelect).toHaveBeenCalledWith(new Set(["r9"]));
+  expect(editor.rowMenu).toHaveBeenCalledWith(["r9"], { row: "r9", col: 1 });
+  screen.getByText("Inspect row");
+});
+
+test("without an editor, right-click keeps the browser menu", () => {
+  render(grid());
+  expect(fireEvent.contextMenu(cellAt(1, 1))).toBe(true);
 });

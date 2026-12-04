@@ -182,6 +182,23 @@
         "row": "Řádek",
         "newRow": "Nový řádek",
         "done": "Hotovo"
+      },
+      "paste": {
+        "pickCell": "Klikněte na buňku, kam vložit",
+        "tooLarge": "Příliš mnoho buněk najednou (více než {{max}})",
+        "done_one": "Vložena {{pasted}} buňka",
+        "done_few": "Vloženy {{pasted}} buňky",
+        "done_many": "Vloženo {{pasted}} buňky",
+        "done_other": "Vloženo {{pasted}} buněk",
+        "doneSkipped_one": "Vložena {{pasted}} buňka, přeskočeno: {{skipped}}",
+        "doneSkipped_few": "Vloženy {{pasted}} buňky, přeskočeno: {{skipped}}",
+        "doneSkipped_many": "Vloženo {{pasted}} buňky, přeskočeno: {{skipped}}",
+        "doneSkipped_other": "Vloženo {{pasted}} buněk, přeskočeno: {{skipped}}"
+      },
+      "rowMenu": {
+        "inspect": "Prohlédnout řádek",
+        "copy": "Kopírovat řádky",
+        "paste": "Vložit"
       }
     },
     "mobile": {

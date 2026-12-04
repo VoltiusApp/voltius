@@ -5,6 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { DbColumn, DbValue } from "@/services/database";
 import { columnWidths, gridTemplate, type ColumnKind, type MeasureText, type TextFont } from "@/lib/database/values";
 import { resultIndex, type ColumnMark, type GridRow, type RowKey } from "@/lib/database/editing";
+import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import { COLUMN_LABEL_STYLE, ColumnHeaderBar, LIST_ROW_CLASS, listRowSurface, useListViewport, useRowHover } from "@/components/shared/ListGrid";
 import { fadeMask } from "@/hooks/useTabStripScroll";
 import { primaryOnly } from "@/utils/primaryModifier";
@@ -59,6 +60,12 @@ export interface GridEditor extends CellEditing {
   onUndo: () => void;
   /** Loads the whole values behind the row's previews: null when done, else why not ("" to say nothing). */
   wholeValue?: (row: GridRow) => Promise<string | null>;
+  onPaste?: (text: string, anchor: GridCell) => void;
+  /** The chosen rows in grid order: the selection, else the active row. */
+  onCopy?: (keys: readonly RowKey[]) => void;
+  onInspect?: () => void;
+  onActiveRow?: (key: RowKey | null) => void;
+  rowMenu?: (keys: readonly RowKey[], cell: GridCell) => ContextMenuItem[];
 }
 
 interface Props {
@@ -82,7 +89,7 @@ interface Props {
 export const widestRowNumber = (rows: readonly GridRow[]): number =>
   rows.reduce((max, r) => Math.max(max, (resultIndex(r.key) ?? 0) + 1), 9999);
 
-type Cell = { row: RowKey; col: number };
+export type GridCell = { row: RowKey; col: number };
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
 export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges = false, editor, sort, marks, onNearEnd, footer }: Props) {
@@ -90,11 +97,13 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewport, reportViewport] = useListViewport();
   const [ownSelection, setOwnSelection] = useState<ReadonlySet<RowKey>>(new Set());
-  const [active, setActive] = useState<Cell | null>(null);
-  const [editing, setEditing] = useState<Cell | null>(null);
-  const [pending, setPending] = useState<Cell | null>(null);
+  const [active, setActive] = useState<GridCell | null>(null);
+  const [editing, setEditing] = useState<GridCell | null>(null);
+  const [pending, setPending] = useState<GridCell | null>(null);
   const [hint, setHint] = useTransientHint();
   const anchor = useRef<RowKey | null>(null);
+  const menu = useContextMenu();
+  const [menuAt, setMenuAt] = useState<{ keys: readonly RowKey[]; cell: GridCell } | null>(null);
   const selected = editor?.selected ?? ownSelection;
   const select = editor?.onSelect ?? setOwnSelection;
   const [compact] = useToggle("database-compact-rows");
@@ -129,7 +138,10 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     if (scrollRef.current) reportViewport(scrollRef.current);
   });
 
+  useEffect(() => editor?.onActiveRow?.(active?.row ?? null), [active?.row]);
+
   const indexOf = (key: RowKey) => rows.findIndex((r) => r.key === key);
+  const inGridOrder = (keys: ReadonlySet<RowKey>) => rows.filter((r) => keys.has(r.key)).map((r) => r.key);
   const last = rows[rows.length - 1];
   const addedKey = last?.state === "added" ? last.key : null;
 
@@ -155,7 +167,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     select(next);
   };
 
-  const startEdit = async (cell: Cell) => {
+  const startEdit = async (cell: GridCell) => {
     const row = rows[indexOf(cell.row)];
     if (!editor || !row) return;
     if (row.original[cell.col]?.t === "text_preview" && editor.wholeValue) {
@@ -183,11 +195,56 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     scrollRef.current?.focus();
   };
 
+  const openMenu = (e: MouseEvent, row: GridRow, col: number) => {
+    if (!editor?.rowMenu || editing) return;
+    menu.open(e);
+    const cell = { row: row.key, col };
+    const kept = selected.has(row.key);
+    setActive(cell);
+    if (!kept) {
+      anchor.current = row.key;
+      select(new Set([row.key]));
+    }
+    setMenuAt({ keys: kept ? inGridOrder(selected) : [row.key], cell });
+  };
+
+  // WebKit aims clipboard events at the body when nothing is text-selected, so listen on the document and require the grid's focus.
+  useEffect(() => {
+    const grid = scrollRef.current;
+    if (!editor || !grid) return;
+    const focused = () => document.activeElement === grid;
+    const onPaste = (e: ClipboardEvent) => {
+      if (!editor.onPaste || !focused()) return;
+      e.preventDefault();
+      if (!active) return setHint(t("database.workspace.paste.pickCell"));
+      editor.onPaste(e.clipboardData?.getData("text/plain") ?? "", active);
+    };
+    const onCopy = (e: ClipboardEvent) => {
+      if (!editor.onCopy || !focused()) return;
+      const keys = inGridOrder(selected);
+      if (!keys.length && active) keys.push(active.row);
+      if (!keys.length) return;
+      e.preventDefault();
+      editor.onCopy(keys);
+    };
+    document.addEventListener("paste", onPaste);
+    document.addEventListener("copy", onCopy);
+    return () => {
+      document.removeEventListener("paste", onPaste);
+      document.removeEventListener("copy", onCopy);
+    };
+  });
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!editor || editing) return;
     if (primaryOnly(e.nativeEvent) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
       e.preventDefault();
       editor.onUndo();
+      return;
+    }
+    if (e.key === " " && editor.onInspect && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      editor.onInspect();
       return;
     }
     if (!active) return;
@@ -247,6 +304,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
                 onPick={(e, col) => pick(e, row, col)}
                 onEdit={(col) => void startEdit({ row: row.key, col })}
                 onFinish={(col, value) => finishEdit(row, col, value)}
+                onMenu={(e, col) => openMenu(e, row, col)}
               />
             );
           })}
@@ -254,6 +312,9 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
         {footer}
       </div>
       <HintPill hint={hint} />
+      {menu.pos && menuAt && editor?.rowMenu && (
+        <ContextMenu pos={menu.pos} onClose={menu.close} items={editor.rowMenu(menuAt.keys, menuAt.cell)} />
+      )}
     </div>
   );
 }
@@ -293,7 +354,7 @@ function ColumnHeader({ column, kind, mark, sort }: { column: DbColumn; kind: Co
   );
 }
 
-function ResultRow({ top, row, striped, compact, kinds, query, template, minWidth, selected, activeCol, editingCol, editor, onPick, onEdit, onFinish }: {
+function ResultRow({ top, row, striped, compact, kinds, query, template, minWidth, selected, activeCol, editingCol, editor, onPick, onEdit, onFinish, onMenu }: {
   top: number;
   row: GridRow;
   striped: boolean;
@@ -309,6 +370,7 @@ function ResultRow({ top, row, striped, compact, kinds, query, template, minWidt
   onPick: (e: MouseEvent, col: number) => void;
   onEdit: (col: number) => void;
   onFinish: (col: number, value?: string | null) => void;
+  onMenu: (e: MouseEvent, col: number) => void;
 }) {
   const { hovered, hoverHandlers } = useRowHover();
   const index = resultIndex(row.key);
@@ -327,6 +389,7 @@ function ResultRow({ top, row, striped, compact, kinds, query, template, minWidt
           ...(compact ? { paddingTop: COMPACT_PAD_PX, paddingBottom: COMPACT_PAD_PX } : {}),
         }}
         onClick={(e) => onPick(e, activeCol ?? 0)}
+        onContextMenu={(e) => onMenu(e, activeCol ?? 0)}
         {...hoverHandlers}
       >
         <span aria-hidden className={GUTTER_CLASS}>{index === null ? "" : index + 1}</span>
@@ -344,6 +407,7 @@ function ResultRow({ top, row, striped, compact, kinds, query, template, minWidt
             nullable={editor?.nullable[i] ?? false}
             className="px-2"
             onClick={(e) => { e.stopPropagation(); onPick(e, i); }}
+            onContextMenu={(e) => { e.stopPropagation(); onMenu(e, i); }}
             onDoubleClick={() => onEdit(i)}
             onFinish={(v) => onFinish(i, v)}
           />

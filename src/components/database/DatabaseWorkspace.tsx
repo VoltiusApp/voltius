@@ -12,21 +12,23 @@ import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { DragHandle } from "@/components/shared/DragHandle";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
-import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
+import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { SlideOver, SlideOverHeader } from "@/components/shared/slideOver";
 import { Pills } from "@/components/shared/Pills";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
 import { toTsv } from "@/lib/database/results";
-import { resultIndex, type RowKey } from "@/lib/database/editing";
-import { writeClipboard } from "@/utils/clipboard";
+import { resultIndex, type GridRow, type RowKey } from "@/lib/database/editing";
+import { MAX_PASTE_CELLS, planPaste } from "@/lib/database/paste";
+import { readClipboard, writeClipboard } from "@/utils/clipboard";
+import { formatNumber } from "@/utils/localeFormat";
 import { primaryModifierLabel } from "@/utils/primaryModifier";
 import { SchemaExplorer } from "./SchemaExplorer";
 import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
-import { ResultsGrid, type GridEditor } from "./shared/ResultsGrid";
-import { ChangesPreview, DiscardStagedPrompt, useResultEditing, type ResultEditing } from "./shared/useResultEditing";
+import { ResultsGrid, type GridCell, type GridEditor } from "./shared/ResultsGrid";
+import { ChangesPreview, DiscardStagedPrompt, HintPill, useResultEditing, useTransientHint, type ResultEditing } from "./shared/useResultEditing";
 import { RowsSummary, searchPlaceholderKey, useTableScroll, useWholeRow } from "./shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
@@ -417,13 +419,20 @@ function EditButton({ block, onClick, title, ...rest }: EditButtonProps) {
   );
 }
 
+function deleteToggle(rows: readonly GridRow[], keys: readonly RowKey[]) {
+  const restore = keys.length > 0 && keys.every((k) => rows.find((r) => r.key === k)?.state === "deleted");
+  return restore
+    ? { icon: "lucide:archive-restore", label: "database.workspace.edit.restoreRows" }
+    : { icon: "lucide:trash-2", label: "database.workspace.edit.deleteRows" };
+}
+
 function EditControls({ editing, selection, applying, onReview }: {
   editing: ResultEditing; selection: ReadonlySet<RowKey>; applying: boolean; onReview: () => void;
 }) {
   const { t } = useTranslation();
   const { blocked, count, canUndo, dispatch, rows } = editing;
   const keys = [...selection];
-  const restore = keys.length > 0 && keys.every((k) => rows.find((r) => r.key === k)?.state === "deleted");
+  const toggle = deleteToggle(rows, keys);
   const busy = editing.locked;
   const nothing = busy ?? (count === 0 ? t("database.workspace.edit.noChanges") : null);
   return (
@@ -431,8 +440,8 @@ function EditControls({ editing, selection, applying, onReview }: {
       <EditButton compact icon="lucide:plus" label={t("database.workspace.edit.addRow")} block={blocked} onClick={() => dispatch({ type: "add" })} />
       <EditButton
         compact
-        icon={restore ? "lucide:archive-restore" : "lucide:trash-2"}
-        label={t(restore ? "database.workspace.edit.restoreRows" : "database.workspace.edit.deleteRows")}
+        icon={toggle.icon}
+        label={t(toggle.label)}
         block={blocked ?? (keys.length ? null : t("database.workspace.edit.selectRows"))}
         onClick={() => dispatch({ type: "toggleDelete", rows: keys })}
       />
@@ -482,6 +491,9 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const wholeRow = useWholeRow(sessionId, tab);
   const [selection, setSelection] = useState<ReadonlySet<RowKey>>(new Set());
   const [reviewing, setReviewing] = useState(false);
+  const [, setInspecting] = useState(false);
+  const [, setActiveRow] = useState<RowKey | null>(null);
+  const [hint, setHint] = useTransientHint();
   const columns = result?.columns;
   useEffect(() => setSelection(new Set()), [columns]);
 
@@ -491,13 +503,46 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     searchRef.current?.focus();
     searchRef.current?.select();
   };
-  const copy = async () => {
+  const copyRows = async (rows: readonly GridRow[]) => {
     if (!result?.columns) return;
-    const shown = editing.rows.map((r) => resultIndex(r.key));
+    const shown = rows.map((r) => resultIndex(r.key));
     const { rows: whole } = await completeRows(sessionId, tab.id, shown.flatMap((i) => (i === null ? [] : [i]))).catch(() => result);
-    const cells = editing.rows.map((r, n) => r.cells.map((v, c) => (v.t === "text_preview" ? whole[shown[n] ?? -1]?.[c] ?? v : v)));
+    const cells = rows.map((r, n) => r.cells.map((v, c) => (v.t === "text_preview" ? whole[shown[n] ?? -1]?.[c] ?? v : v)));
     await writeClipboard(toTsv(result.columns, cells));
     flash();
+  };
+  const copyKeys = (keys: readonly RowKey[]) => {
+    const chosen = new Set(keys);
+    void copyRows(editing.rows.filter((r) => chosen.has(r.key)));
+  };
+  const paste = (text: string, anchor: GridCell) => {
+    const { plan, blocked } = editing;
+    if (blocked || !plan || !columns) return setHint(blocked ?? "");
+    const complete = tab.browse ? !tab.browse.more : !result?.summary?.truncated;
+    const planned = planPaste(text, { columns, plan, rows: editing.rows, anchor, selected: selection, complete });
+    if ("tooLarge" in planned) return setHint(t("database.workspace.paste.tooLarge", { max: formatNumber(MAX_PASTE_CELLS) }));
+    const { action, pasted, skipped } = planned;
+    if (action) editing.dispatch(action);
+    setHint(t(skipped ? "database.workspace.paste.doneSkipped" : "database.workspace.paste.done", {
+      count: pasted, pasted: formatNumber(pasted), skipped: formatNumber(skipped),
+    }));
+  };
+  const inspect = () => setInspecting(true);
+  const rowMenu = (keys: readonly RowKey[], cell: GridCell): ContextMenuItem[] => {
+    const toggle = deleteToggle(editing.rows, keys);
+    const blocked = editing.blocked ?? undefined;
+    return [
+      { label: t("database.workspace.rowMenu.inspect"), icon: "lucide:panel-right", shortcut: "Space", onClick: inspect },
+      { label: t("database.workspace.rowMenu.copy"), icon: "lucide:copy", shortcut: `${primaryModifierLabel("c")}+C`, onClick: () => copyKeys(keys) },
+      {
+        label: t("database.workspace.rowMenu.paste"),
+        icon: "lucide:clipboard-paste",
+        shortcut: `${primaryModifierLabel("v")}+V`,
+        disabledReason: blocked,
+        onClick: () => void readClipboard().then((text) => paste(text, cell), () => {}),
+      },
+      { label: t(toggle.label), icon: toggle.icon, divider: true, disabledReason: blocked, onClick: () => editing.dispatch({ type: "toggleDelete", rows: keys }) },
+    ];
   };
   const editor: GridEditor = {
     ...editing.cells,
@@ -506,6 +551,11 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     onSet: (row, col, value) => editing.setCells(row, { [col]: value }),
     wholeValue: (row) => wholeRow(row.key),
     onUndo: () => editing.dispatch({ type: "undo" }),
+    onPaste: paste,
+    onCopy: copyKeys,
+    onInspect: inspect,
+    onActiveRow: setActiveRow,
+    rowMenu,
   };
   const review = reviewing && editing.count > 0 && editing.plan;
 
@@ -529,7 +579,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
                   inputRef={searchRef}
                 />
               </SearchAllOffer>
-              <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={() => void copy()} />
+              <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={() => void copyRows(editing.rows)} />
               <ToolbarButton
                 icon="lucide:download"
                 iconSize={14}
@@ -590,6 +640,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
           </>
         )}
       </SlideOver>
+      <HintPill hint={hint} />
       {editing.confirm}
     </div>
   );

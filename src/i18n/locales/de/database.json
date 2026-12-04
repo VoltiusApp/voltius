@@ -164,6 +164,19 @@
         "row": "Zeile",
         "newRow": "Neue Zeile",
         "done": "Fertig"
+      },
+      "paste": {
+        "pickCell": "Klicke auf eine Zelle, in die eingefügt werden soll",
+        "tooLarge": "Zu viele Zellen auf einmal (mehr als {{max}})",
+        "done_one": "{{pasted}} Zelle eingefügt",
+        "done_other": "{{pasted}} Zellen eingefügt",
+        "doneSkipped_one": "{{pasted}} Zelle eingefügt, {{skipped}} übersprungen",
+        "doneSkipped_other": "{{pasted}} Zellen eingefügt, {{skipped}} übersprungen"
+      },
+      "rowMenu": {
+        "inspect": "Zeile ansehen",
+        "copy": "Zeilen kopieren",
+        "paste": "Einfügen"
       }
     },
     "mobile": {

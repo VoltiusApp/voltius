@@ -176,7 +176,7 @@ function CellEditor({ value, nullable, onFinish }: { value: DbValue; nullable: b
   );
 }
 
-export function StagedCell({ row, col, value, kind, query, selected, active = false, editing = false, nullable = false, alignNumbers, className = "", onClick, onDoubleClick, onFinish }: {
+export function StagedCell({ row, col, value, kind, query, selected, active = false, editing = false, nullable = false, alignNumbers, className = "", onClick, onDoubleClick, onContextMenu, onFinish }: {
   row: GridRow;
   col: number;
   value: DbValue;
@@ -190,6 +190,7 @@ export function StagedCell({ row, col, value, kind, query, selected, active = fa
   className?: string;
   onClick?: (e: MouseEvent) => void;
   onDoubleClick?: () => void;
+  onContextMenu?: (e: MouseEvent) => void;
   onFinish?: (value?: string | null) => void;
 }) {
   const { t } = useTranslation();
@@ -208,6 +209,7 @@ export function StagedCell({ row, col, value, kind, query, selected, active = fa
       style={style}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onContextMenu={onContextMenu}
     >
       {content}
     </div>

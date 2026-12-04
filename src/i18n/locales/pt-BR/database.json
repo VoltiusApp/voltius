@@ -173,6 +173,21 @@
         "row": "Linha",
         "newRow": "Nova linha",
         "done": "Concluído"
+      },
+      "paste": {
+        "pickCell": "Clique na célula onde colar",
+        "tooLarge": "Células demais para colar de uma vez (mais de {{max}})",
+        "done_one": "{{pasted}} célula colada",
+        "done_many": "{{pasted}} células coladas",
+        "done_other": "{{pasted}} células coladas",
+        "doneSkipped_one": "{{pasted}} célula colada, ignoradas: {{skipped}}",
+        "doneSkipped_many": "{{pasted}} células coladas, ignoradas: {{skipped}}",
+        "doneSkipped_other": "{{pasted}} células coladas, ignoradas: {{skipped}}"
+      },
+      "rowMenu": {
+        "inspect": "Inspecionar linha",
+        "copy": "Copiar linhas",
+        "paste": "Colar"
       }
     },
     "mobile": {
