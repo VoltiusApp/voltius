@@ -1,10 +1,10 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    connect, export_table, quote_ident, ChangeKind, Collected, ConnectOptions, ConstraintKind,
-    DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, RowChange, RowFilter, RowValues,
-    RowsRequest, Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport, Value,
-    ValueKind,
+    connect, export_table, quote_ident, ChangeKind, Collected, Condition, ConnectOptions,
+    ConstraintKind, DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp,
+    RowChange, RowFilter, RowValues, RowsRequest, Session, SortKey, TableKind, TableRef, TlsMode,
+    TlsOptions, Transport, Value, ValueKind,
 };
 
 struct Case {
@@ -960,13 +960,27 @@ async fn check_browse_wide_keys(case: &Case, session: &mut dyn Session, guarded:
         limit: 500,
         filter: RowFilter::default(),
     };
-    let (keys, chunks, keyed) = walk(guarded, ["big", "at"], req).await;
+    let (keys, chunks, keyed) = walk(guarded, ["big", "at"], req.clone()).await;
     assert_eq!((chunks, keyed), (3, true), "{engine:?} wide keyset");
     let mut sorted = keys.clone();
     sorted.sort();
     sorted.dedup();
     assert_eq!(sorted.len(), BROWSED_ROWS, "{engine:?} every wide key once");
     assert_eq!(keys, sorted, "{engine:?} wide key order");
+    // As doubles, ...995 and ...997 would equal ...996 too.
+    let exact = RowsRequest {
+        filter: RowFilter {
+            conditions: vec![Condition::Column {
+                column: "big".into(),
+                op: FilterOp::Eq,
+                values: vec!["9007199254740996".into()],
+            }],
+            where_text: String::new(),
+        },
+        ..req
+    };
+    let chunk = guarded.table_rows(&exact).await.unwrap();
+    assert_eq!(chunk.rows.len(), 2, "{engine:?} filter on a key past 2^53");
     collect(session, &format!("DROP TABLE {table}"), EXEC).await;
 }
 

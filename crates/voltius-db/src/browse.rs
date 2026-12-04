@@ -112,6 +112,7 @@ fn is_mysql(engine: Engine) -> bool {
 }
 
 const MAX_LISTED: usize = 1000;
+const MSSQL_MAX_PARAMS: usize = 2100;
 
 fn as_text(engine: Engine, expr: &str) -> String {
     let ty = match engine {
@@ -123,16 +124,57 @@ fn as_text(engine: Engine, expr: &str) -> String {
     format!("CAST({expr} AS {ty})")
 }
 
-fn searchable(engine: Engine, type_name: &str) -> bool {
-    let ty = type_name.trim().to_ascii_lowercase();
-    let binary =
-        matches!(ty.as_str(), "bytea" | "binary" | "varbinary" | "image") || ty.ends_with("blob");
+fn text_expr(engine: Engine, col: &str, ty: &str) -> String {
+    match engine {
+        _ if is_text(engine, ty) => col.to_owned(),
+        Engine::Mssql
+            if matches!(
+                ty,
+                "date" | "datetime" | "datetime2" | "smalldatetime" | "datetimeoffset" | "time"
+            ) =>
+        {
+            format!("CONVERT(nvarchar(max), {col}, 121)")
+        }
+        Engine::Mssql if matches!(ty, "float" | "real") => {
+            format!("CONVERT(nvarchar(max), {col}, 3)")
+        }
+        _ => as_text(engine, col),
+    }
+}
+
+fn searchable(engine: Engine, ty: &str) -> bool {
+    let binary = matches!(ty, "bytea" | "binary" | "varbinary" | "image") || ty.ends_with("blob");
     let opaque = engine == Engine::Mssql
         && matches!(
-            ty.as_str(),
+            ty,
             "geography" | "geometry" | "hierarchyid" | "sql_variant" | "timestamp" | "rowversion"
         );
     !binary && !opaque
+}
+
+fn unordered(engine: Engine, ty: &str) -> bool {
+    match engine {
+        Engine::Postgres => matches!(
+            ty,
+            "json" | "xml" | "point" | "line" | "lseg" | "box" | "path" | "polygon" | "circle"
+        ),
+        Engine::Mssql => matches!(
+            ty,
+            "xml"
+                | "text"
+                | "ntext"
+                | "image"
+                | "sql_variant"
+                | "geography"
+                | "geometry"
+                | "hierarchyid"
+        ),
+        Engine::Mysql | Engine::Mariadb | Engine::Sqlite => false,
+    }
+}
+
+fn type_key(b: &Builder<'_>, column: &str) -> Result<String, DbError> {
+    Ok(b.type_of(column)?.trim().to_ascii_lowercase())
 }
 
 fn like_pattern(op: FilterOp, value: &str) -> String {
@@ -150,25 +192,13 @@ fn like_pattern(op: FilterOp, value: &str) -> String {
     }
 }
 
-fn like(
-    b: &mut Builder<'_>,
-    engine: Engine,
-    column: &str,
-    pattern: &str,
-    negated: bool,
-) -> Result<String, DbError> {
-    let col = b.ident(column);
-    let expr = if is_text(engine, b.type_of(column)?) {
-        col
-    } else {
-        as_text(engine, &col)
-    };
+fn like(b: &mut Builder<'_>, engine: Engine, expr: &str, pattern: &str, negated: bool) -> String {
     let slot = b.text(pattern);
     let not = if negated { " NOT" } else { "" };
-    Ok(match engine {
+    match engine {
         Engine::Postgres => format!("{expr}{not} ILIKE {slot} ESCAPE '!'"),
         _ => format!("LOWER({expr}){not} LIKE LOWER({slot}) ESCAPE '!'"),
-    })
+    }
 }
 
 fn check_values(column: &str, op: FilterOp, values: &[String]) -> Result<(), DbError> {
@@ -198,47 +228,55 @@ fn column_condition(
     op: FilterOp,
     values: &[String],
 ) -> Result<String, DbError> {
-    let ty = b.type_of(column)?.trim().to_ascii_lowercase();
+    let ty = type_key(b, column)?;
     check_values(column, op, values)?;
     let col = b.ident(column);
-    // PostgreSQL json, jsonb and xml have no comparison operators.
-    let text_form = !comparable(engine, &ty)
-        || (engine == Engine::Postgres && matches!(ty.as_str(), "json" | "jsonb" | "xml"));
-    let lhs = if text_form {
-        as_text(engine, &col)
-    } else {
-        col.clone()
-    };
-    let liked = matches!(
-        op,
-        FilterOp::Contains | FilterOp::NotContains | FilterOp::StartsWith | FilterOp::EndsWith
-    );
-    let mut slots = Vec::new();
-    if !liked {
-        for value in values {
-            slots.push(if text_form {
-                b.text(value)
-            } else {
-                b.value(column, Some(value.as_str()))?
-            });
+    let symbol = match op {
+        FilterOp::IsNull => return Ok(format!("{col} IS NULL")),
+        FilterOp::IsNotNull => return Ok(format!("{col} IS NOT NULL")),
+        FilterOp::Contains | FilterOp::NotContains | FilterOp::StartsWith | FilterOp::EndsWith => {
+            if !searchable(engine, &ty) {
+                let message = format!("Column {column} can't be searched as text");
+                return Err(invalid(message));
+            }
+            let expr = text_expr(engine, &col, &ty);
+            let pattern = like_pattern(op, &values[0]);
+            return Ok(like(
+                b,
+                engine,
+                &expr,
+                &pattern,
+                op == FilterOp::NotContains,
+            ));
         }
+        FilterOp::Eq => "=",
+        FilterOp::Ne => "<>",
+        FilterOp::Lt => "<",
+        FilterOp::Le => "<=",
+        FilterOp::Gt => ">",
+        FilterOp::Ge => ">=",
+        FilterOp::Between => "BETWEEN",
+        FilterOp::In => "IN",
+        FilterOp::NotIn => "NOT IN",
+    };
+    let text_form = unordered(engine, &ty);
+    let lhs = if text_form {
+        text_expr(engine, &col, &ty)
+    } else {
+        col
+    };
+    let mut slots = Vec::with_capacity(values.len());
+    for value in values {
+        slots.push(if text_form {
+            b.text(value)
+        } else {
+            compare_slot(b, engine, column, Some(value.as_str()))?
+        });
     }
     Ok(match op {
-        FilterOp::Eq => format!("{lhs} = {}", slots[0]),
-        FilterOp::Ne => format!("{lhs} <> {}", slots[0]),
-        FilterOp::Lt => format!("{lhs} < {}", slots[0]),
-        FilterOp::Le => format!("{lhs} <= {}", slots[0]),
-        FilterOp::Gt => format!("{lhs} > {}", slots[0]),
-        FilterOp::Ge => format!("{lhs} >= {}", slots[0]),
-        FilterOp::Between => format!("{lhs} BETWEEN {} AND {}", slots[0], slots[1]),
-        FilterOp::In => format!("{lhs} IN ({})", slots.join(", ")),
-        FilterOp::NotIn => format!("{lhs} NOT IN ({})", slots.join(", ")),
-        FilterOp::IsNull => format!("{col} IS NULL"),
-        FilterOp::IsNotNull => format!("{col} IS NOT NULL"),
-        FilterOp::Contains | FilterOp::NotContains | FilterOp::StartsWith | FilterOp::EndsWith => {
-            let pattern = like_pattern(op, &values[0]);
-            like(b, engine, column, &pattern, op == FilterOp::NotContains)?
-        }
+        FilterOp::Between => format!("{lhs} {symbol} {} AND {}", slots[0], slots[1]),
+        FilterOp::In | FilterOp::NotIn => format!("{lhs} {symbol} ({})", slots.join(", ")),
+        _ => format!("{lhs} {symbol} {}", slots[0]),
     })
 }
 
@@ -248,10 +286,13 @@ fn search(
     types: &ColumnTypes,
     text: &str,
 ) -> Result<String, DbError> {
-    let mut columns: Vec<&String> = types
+    if text.trim().is_empty() {
+        return Err(invalid("The search text is empty".to_owned()));
+    }
+    let mut columns: Vec<(&String, String)> = types
         .iter()
+        .map(|(column, ty)| (column, ty.trim().to_ascii_lowercase()))
         .filter(|(_, ty)| searchable(engine, ty))
-        .map(|(column, _)| column)
         .collect();
     if columns.is_empty() {
         return Err(invalid(
@@ -260,10 +301,13 @@ fn search(
     }
     columns.sort();
     let pattern = like_pattern(FilterOp::Contains, text);
-    let mut matches = Vec::with_capacity(columns.len());
-    for column in columns {
-        matches.push(like(b, engine, column, &pattern, false)?);
-    }
+    let matches: Vec<String> = columns
+        .iter()
+        .map(|(column, ty)| {
+            let expr = text_expr(engine, &b.ident(column), ty);
+            like(b, engine, &expr, &pattern, false)
+        })
+        .collect();
     Ok(format!("({})", matches.join(" OR ")))
 }
 
@@ -290,21 +334,34 @@ pub(crate) fn filter_sql(
     Ok((!parts.is_empty()).then(|| parts.join(" AND ")))
 }
 
-/// A bound key value compared the way the column sorts: SQL Server's nvarchar parameter would sort
-/// varchar keys by Unicode rules, and MySQL compares numbers to text as doubles.
-fn key_slot(
+fn finish(engine: Engine, sql: String, params: Vec<Option<String>>) -> Result<Built, DbError> {
+    if engine == Engine::Mssql && params.len() > MSSQL_MAX_PARAMS {
+        let n = params.len();
+        let message = format!("SQL Server takes at most 2,100 values in a query; this one has {n}");
+        return Err(invalid(message));
+    }
+    Ok(Built { sql, params })
+}
+
+/// A bound value compared the way the column sorts: SQL Server's nvarchar parameter would sort
+/// varchar columns by Unicode rules, and MySQL compares numbers to text as doubles.
+fn compare_slot(
     b: &mut Builder<'_>,
     engine: Engine,
     column: &str,
     value: Option<&str>,
 ) -> Result<String, DbError> {
     let slot = b.value(column, value)?;
-    let ty = b.type_of(column)?.trim().to_ascii_lowercase();
+    let ty = type_key(b, column)?;
+    let integer = matches!(
+        ty.as_str(),
+        "tinyint" | "smallint" | "mediumint" | "int" | "integer" | "bigint"
+    );
     Ok(match engine {
         Engine::Mssql if matches!(ty.as_str(), "char" | "varchar") => {
             format!("CAST({slot} AS varchar(8000))")
         }
-        _ if is_mysql(engine) && ty.ends_with("int") => format!("CAST({slot} AS DECIMAL(65,0))"),
+        _ if is_mysql(engine) && integer => format!("CAST({slot} AS DECIMAL(65,0))"),
         _ if is_mysql(engine) && matches!(ty.as_str(), "decimal" | "numeric") => {
             format!("CAST({slot} AS DECIMAL(65,30))")
         }
@@ -329,10 +386,10 @@ fn after_key(
         for i in 0..key.len() {
             let mut parts = Vec::new();
             for (column, value) in key.iter().zip(after).take(i) {
-                let slot = key_slot(b, engine, column, value.as_deref())?;
+                let slot = compare_slot(b, engine, column, value.as_deref())?;
                 parts.push(format!("{} = {slot}", b.ident(column)));
             }
-            let slot = key_slot(b, engine, &key[i], after[i].as_deref())?;
+            let slot = compare_slot(b, engine, &key[i], after[i].as_deref())?;
             parts.push(format!("{} {op} {slot}", b.ident(&key[i])));
             alternatives.push(match parts.len() {
                 1 => parts.remove(0),
@@ -344,7 +401,7 @@ fn after_key(
     let columns: Vec<String> = key.iter().map(|c| b.ident(c)).collect();
     let mut slots = Vec::new();
     for (column, value) in key.iter().zip(after) {
-        slots.push(key_slot(b, engine, column, value.as_deref())?);
+        slots.push(compare_slot(b, engine, column, value.as_deref())?);
     }
     Ok(format!(
         "({}) {op} ({})",
@@ -425,10 +482,7 @@ fn select(
         sql.push_str(&format!(" ORDER BY {}", order.join(", ")));
     }
     sql.push_str(&page(engine, !order.is_empty(), offset, req.limit));
-    Ok(Built {
-        sql,
-        params: b.params,
-    })
+    finish(engine, sql, b.params)
 }
 
 pub(crate) fn rows_sql(
@@ -501,10 +555,7 @@ pub(crate) fn count_sql(
     if let Some(condition) = filter_sql(&mut b, engine, filter, types)? {
         sql.push_str(&format!(" WHERE {condition}"));
     }
-    Ok(Built {
-        sql,
-        params: b.params,
-    })
+    finish(engine, sql, b.params)
 }
 
 pub(crate) fn values_sql(
@@ -540,10 +591,7 @@ pub(crate) fn values_sql(
         b.table(target),
         matches.join(" OR ")
     );
-    Ok(Built {
-        sql,
-        params: b.params,
-    })
+    finish(engine, sql, b.params)
 }
 
 #[cfg(test)]
@@ -942,18 +990,46 @@ mod tests {
             lite.sql,
             "LOWER(CAST(\"n\" AS TEXT)) LIKE LOWER(?) ESCAPE '!'"
         );
+        let shown = condition(
+            Mssql,
+            &types(&[("at", "datetime2"), ("f", "float")]),
+            vec![
+                cond("at", FilterOp::Contains, &["2026"]),
+                cond("f", FilterOp::Contains, &["1.5"]),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            shown.sql,
+            "LOWER(CONVERT(nvarchar(max), [at], 121)) LIKE LOWER(@P1) ESCAPE '!' \
+             AND LOWER(CONVERT(nvarchar(max), [f], 3)) LIKE LOWER(@P2) ESCAPE '!'"
+        );
+        let binary = types(&[("raw", "varbinary")]);
+        let refused = condition(
+            Mssql,
+            &binary,
+            vec![cond("raw", FilterOp::Contains, &["a"])],
+        );
+        assert!(refused.is_err());
     }
 
     #[test]
-    fn json_and_float_compare_text_forms() {
-        let pg = types(&[("doc", "jsonb"), ("n", "integer")]);
+    fn only_unordered_types_compare_text_forms() {
+        let pg = types(&[
+            ("doc", "json"),
+            ("data", "jsonb"),
+            ("n", "integer"),
+            ("price", "double precision"),
+        ]);
         let got = condition(
             Postgres,
             &pg,
             vec![
                 cond("doc", FilterOp::Eq, &["{\"a\": 1}"]),
+                cond("data", FilterOp::Eq, &["{\"a\": 1}"]),
                 cond("n", FilterOp::Between, &["1", "9"]),
                 cond("n", FilterOp::NotIn, &["3", "4"]),
+                cond("price", FilterOp::Gt, &["9"]),
                 cond("doc", FilterOp::IsNull, &[]),
             ],
         )
@@ -961,18 +1037,51 @@ mod tests {
         assert_eq!(
             got.sql,
             "CAST(\"doc\" AS text) = $1 \
-             AND \"n\" BETWEEN CAST($2 AS integer) AND CAST($3 AS integer) \
-             AND \"n\" NOT IN (CAST($4 AS integer), CAST($5 AS integer)) \
+             AND \"data\" = CAST($2 AS jsonb) \
+             AND \"n\" BETWEEN CAST($3 AS integer) AND CAST($4 AS integer) \
+             AND \"n\" NOT IN (CAST($5 AS integer), CAST($6 AS integer)) \
+             AND \"price\" > CAST($7 AS double precision) \
              AND \"doc\" IS NULL"
         );
-        assert_eq!(got.params, params(&["{\"a\": 1}", "1", "9", "3", "4"]));
+        assert_eq!(
+            got.params,
+            params(&["{\"a\": 1}", "{\"a\": 1}", "1", "9", "3", "4", "9"])
+        );
         let ms = condition(
             Mssql,
-            &types(&[("f", "float")]),
-            vec![cond("f", FilterOp::Eq, &["1.5"])],
+            &types(&[("f", "float"), ("x", "xml"), ("code", "varchar")]),
+            vec![
+                cond("f", FilterOp::Gt, &["9"]),
+                cond("x", FilterOp::Eq, &["<a/>"]),
+                cond("code", FilterOp::Eq, &["A1"]),
+            ],
         )
         .unwrap();
-        assert_eq!(ms.sql, "CAST([f] AS nvarchar(max)) = @P1");
+        assert_eq!(
+            ms.sql,
+            "[f] > @P1 AND CAST([x] AS nvarchar(max)) = @P2 \
+             AND [code] = CAST(@P3 AS varchar(8000))"
+        );
+    }
+
+    #[test]
+    fn mysql_compares_integers_exactly() {
+        let ty = types(&[("big", "bigint"), ("p", "point")]);
+        let got = condition(
+            Mysql,
+            &ty,
+            vec![
+                cond("big", FilterOp::Eq, &["9007199254740993"]),
+                cond("p", FilterOp::IsNotNull, &[]),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            got.sql,
+            "`big` = CAST(? AS DECIMAL(65,0)) AND `p` IS NOT NULL"
+        );
+        let point = condition(Mysql, &ty, vec![cond("p", FilterOp::Eq, &["x"])]).unwrap();
+        assert_eq!(point.sql, "`p` = ?");
     }
 
     #[test]
@@ -993,6 +1102,21 @@ mod tests {
             1000
         );
         assert!(condition(Mysql, &ty, vec![cond("ghost", FilterOp::Eq, &["1"])]).is_err());
+        let lists = || -> Vec<Condition> {
+            (0..3)
+                .map(|_| cond("n", FilterOp::In, &many[..1000]))
+                .collect()
+        };
+        let t = table("dbo", "t");
+        let err = count_sql(Mssql, &t, &filter(lists(), ""), &ty).unwrap_err();
+        assert!(err.message.contains("2,100"), "{}", err.message);
+        assert_eq!(
+            count_sql(Postgres, &t, &filter(lists(), ""), &ty)
+                .unwrap()
+                .params
+                .len(),
+            3000
+        );
     }
 
     #[test]
@@ -1011,6 +1135,8 @@ mod tests {
              OR LOWER([name]) LIKE LOWER(@P2) ESCAPE '!')"
         );
         assert_eq!(got.params, params(&["%x!%%", "%x!%%"]));
+        let blank = Condition::Search { text: "  ".into() };
+        assert!(condition(Mssql, &ty, vec![blank]).is_err());
         let binary = types(&[("blob", "varbinary")]);
         let err = condition(Mssql, &binary, vec![search()]).unwrap_err();
         assert_eq!(

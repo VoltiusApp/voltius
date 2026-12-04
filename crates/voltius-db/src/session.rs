@@ -459,14 +459,20 @@ async fn count_rows<D: Driver>(
     driver: &mut D,
     engine: Engine,
     table: &TableRef,
+    filter: &RowFilter,
     exact: bool,
     cached: Option<ColumnTypes>,
 ) -> Result<(Option<ColumnTypes>, Option<u64>), DbError> {
     let (sql, params, types) = if exact {
-        let key = (table.schema.clone(), table.table.clone());
-        let types = cached_types(driver, engine, &key, cached).await?;
-        let built = browse::count_sql(engine, table, &RowFilter::default(), &types)?;
-        (built.sql, built.params, Some(types))
+        let types = if filter.is_empty() {
+            None
+        } else {
+            let key = (table.schema.clone(), table.table.clone());
+            Some(cached_types(driver, engine, &key, cached).await?)
+        };
+        let none = ColumnTypes::new();
+        let built = browse::count_sql(engine, table, filter, types.as_ref().unwrap_or(&none))?;
+        (built.sql, built.params, types)
     } else {
         match browse::estimate_sql(engine, table) {
             Some((sql, params)) => (sql.to_owned(), params, None),
@@ -807,8 +813,13 @@ impl<D: Driver> Session for Conn<D> {
         let cached = self.types.get(&key).cloned();
         let (engine, gate, tx) = (self.engine, self.gate.clone(), self.read_tx());
         let driver = self.driver()?;
-        let work =
-            async move { guarded!(driver, tx, count_rows(driver, engine, table, exact, cached)) };
+        let work = async move {
+            guarded!(
+                driver,
+                tx,
+                count_rows(driver, engine, table, &RowFilter::default(), exact, cached)
+            )
+        };
         let result = gate.run(work).await;
         let (types, count) = self.settle(result)?;
         if let Some(types) = types {
