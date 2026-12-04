@@ -456,7 +456,13 @@
       "others_one": "+{{count}} diğer veritabanı",
       "others_other": "+{{count}} diğer veritabanı",
       "commit": "Commit",
-      "rollback": "Geri al"
+      "rollback": "Geri al",
+      "close": {
+        "title": "Açık bir işlemle kapatılsın mı?",
+        "message_one": "Kapatmak, {{database}} üzerindeki {{count}} açık işlemi geri alır; değişiklikleri kaybolur.",
+        "message_other": "Kapatmak, {{database}} üzerindeki {{count}} açık işlemi geri alır; değişiklikleri kaybolur.",
+        "confirm": "Geri al ve kapat"
+      }
     },
     "activity": {
       "running": "Sorgu çalışıyor…",

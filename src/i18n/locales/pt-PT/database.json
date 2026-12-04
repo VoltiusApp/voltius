@@ -483,7 +483,14 @@
       "others_many": "+{{count}} outras bases de dados",
       "others_other": "+{{count}} outras bases de dados",
       "commit": "Confirmar",
-      "rollback": "Reverter"
+      "rollback": "Reverter",
+      "close": {
+        "title": "Fechar com uma transação aberta?",
+        "message_one": "Fechar reverte {{count}} transação aberta ({{database}}); as respetivas alterações serão perdidas.",
+        "message_many": "Fechar reverte {{count}} transações abertas ({{database}}); as respetivas alterações serão perdidas.",
+        "message_other": "Fechar reverte {{count}} transações abertas ({{database}}); as respetivas alterações serão perdidas.",
+        "confirm": "Reverter e fechar"
+      }
     },
     "activity": {
       "running": "A executar consulta…",

@@ -1,9 +1,11 @@
 import i18n from "@/i18n";
+import { openTransactionCount, useDatabaseStore } from "@/stores/databaseStore";
 import { getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
 import { useLockNudgeStore } from "@/stores/lockNudgeStore";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
+import { useTransactionCloseStore } from "@/stores/transactionCloseStore";
 import { useUIStore } from "@/stores/uiStore";
 import { isSessionLocked } from "@/services/tabLock";
 import { activateSessionTab, activateSplitTabPane } from "@/services/tabActivation";
@@ -26,21 +28,30 @@ export function closeSession(sessionId: string): Promise<void> {
   return disconnected;
 }
 
-export function closeSessionTabs(sessionIds: string[], opts: { reportKept?: boolean } = {}): CloseResult {
-  const kept = sessionIds.filter(isSessionLocked);
+const inTransaction = (sessionId: string): boolean => {
+  const s = useDatabaseStore.getState().sessions[sessionId];
+  return !!s && openTransactionCount(s) > 0;
+};
+
+/** Locked tabs stay and nudge; without `force`, tabs with an open transaction stay until the user confirms. */
+export function closeSessionTabs(sessionIds: string[], opts: { reportKept?: boolean; force?: boolean } = {}): CloseResult {
+  const locked = sessionIds.filter(isSessionLocked);
+  const asked = opts.force ? [] : sessionIds.filter((id) => !locked.includes(id) && inTransaction(id));
+  const kept = sessionIds.filter((id) => locked.includes(id) || asked.includes(id));
   const closed = sessionIds.filter((id) => !kept.includes(id));
   const teardowns = closed.map((id) => {
     const disconnected = closeSession(id);
     useLayoutStore.getState().removeSession(id);
     return disconnected;
   });
-  if (kept.length > 0) {
-    useLockNudgeStore.getState().nudge(kept);
+  if (asked.length > 0) useTransactionCloseStore.getState().ask(asked);
+  if (locked.length > 0) {
+    useLockNudgeStore.getState().nudge(locked);
     if (opts.reportKept) {
       useNotificationStore.getState().addToast({
         source: APP_SOURCE,
         type: "toast",
-        message: i18n.t("layout.titleBar.lock.keptToast", { count: kept.length }),
+        message: i18n.t("layout.titleBar.lock.keptToast", { count: locked.length }),
         severity: "info",
         duration: 3000,
       });

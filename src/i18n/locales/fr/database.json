@@ -483,7 +483,14 @@
       "others_many": "+{{count}} autres bases",
       "others_other": "+{{count}} autres bases",
       "commit": "Valider",
-      "rollback": "Annuler"
+      "rollback": "Annuler",
+      "close": {
+        "title": "Fermer avec une transaction ouverte ?",
+        "message_one": "La fermeture annule {{count}} transaction ouverte sur {{database}} ; ses modifications seront perdues.",
+        "message_many": "La fermeture annule {{count}} transactions ouvertes sur {{database}} ; leurs modifications seront perdues.",
+        "message_other": "La fermeture annule {{count}} transactions ouvertes sur {{database}} ; leurs modifications seront perdues.",
+        "confirm": "Annuler et fermer"
+      }
     },
     "activity": {
       "running": "Exécution de la requête…",

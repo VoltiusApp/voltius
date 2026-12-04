@@ -456,7 +456,13 @@
       "others_one": "+{{count}} other database",
       "others_other": "+{{count}} other databases",
       "commit": "Commit",
-      "rollback": "Rollback"
+      "rollback": "Rollback",
+      "close": {
+        "title": "Close with an open transaction?",
+        "message_one": "Closing rolls back {{count}} open transaction on {{database}}; its changes are lost.",
+        "message_other": "Closing rolls back {{count}} open transactions on {{database}}; their changes are lost.",
+        "confirm": "Roll back and close"
+      }
     },
     "activity": {
       "running": "Running query…",

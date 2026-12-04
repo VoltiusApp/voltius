@@ -234,6 +234,11 @@ const transactionIn = (s: DbSessionState, database: string | null): number | nul
 
 export const openTransactionCount = (s: DbSessionState) => Object.keys(s.transactions).length;
 
+/** The databases of `keys`, every open transaction's by default, across sessions as one list. */
+export const transactionDatabaseNames = (sessions: readonly DbSessionState[], keys?: readonly string[]): string =>
+  formatList([...new Set(sessions.flatMap((s) =>
+    (keys ?? Object.keys(s.transactions)).map((key) => key || (s.databases?.default ?? i18n.t("database.transaction.defaultDatabase")))))]);
+
 /** The statements run in the active database's open transaction, or null. */
 export const activeTransaction = (s: DbSessionState): number | null => transactionIn(s, activeDatabase(s));
 
@@ -413,8 +418,7 @@ const forgetTransactions = (sessionId: string, keys: readonly string[], announce
   if (!s || !lost.length) return;
   patchSession(sessionId, (cur) => ({ transactions: Object.fromEntries(Object.entries(cur.transactions).filter(([key]) => !lost.includes(key))) }));
   if (!announce) return;
-  const names = lost.map((key) => key || (s.databases?.default ?? i18n.t("database.transaction.defaultDatabase")));
-  appToast("warning", i18n.t("database.transaction.lost", { database: formatList(names) }));
+  appToast("warning", i18n.t("database.transaction.lost", { database: transactionDatabaseNames([s], lost) }));
 };
 
 export const useDatabaseStore = create<DatabaseStore>()((set, get) => {

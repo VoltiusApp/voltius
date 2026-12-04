@@ -45,6 +45,7 @@ import { SyncedPluginConsentHost } from "@/components/settings/SyncedPluginConse
 import { DeepLinkConfirmModal } from "@/components/terminal/DeepLinkConfirmModal";
 import { FileAccessRequestModal } from "@/components/shared/FileAccessRequestModal";
 import { DatabaseDiscoveryDialog } from "@/components/database/discovery/DatabaseDiscoveryDialog";
+import { TransactionCloseConfirm } from "@/components/database/TransactionCloseConfirm";
 import { LanSyncIntroModal } from "@/components/shared/LanSyncIntroModal";
 import { PairDeviceDialog } from "@/components/shared/PairDeviceDialog";
 import { useDeepLinkStore } from "@/stores/deepLinkStore";
@@ -121,6 +122,7 @@ function App() {
       <LanSyncIntroModal />
       <PairDeviceDialog />
       <DatabaseDiscoveryDialog />
+      <TransactionCloseConfirm />
       <RuleSetPromptHost />
       <VaultIdentityDialogHost />
       <GlobalTransferQueue />

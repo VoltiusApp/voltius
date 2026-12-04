@@ -510,7 +510,15 @@
       "others_many": "+{{count}} další databáze",
       "others_other": "+{{count}} dalších databází",
       "commit": "Potvrdit",
-      "rollback": "Vrátit zpět"
+      "rollback": "Vrátit zpět",
+      "close": {
+        "title": "Zavřít s otevřenou transakcí?",
+        "message_one": "Zavřením se vrátí zpět {{count}} otevřená transakce ({{database}}); její změny budou ztraceny.",
+        "message_few": "Zavřením se vrátí zpět {{count}} otevřené transakce ({{database}}); jejich změny budou ztraceny.",
+        "message_many": "Zavřením se vrátí zpět {{count}} otevřené transakce ({{database}}); jejich změny budou ztraceny.",
+        "message_other": "Zavřením se vrátí zpět {{count}} otevřených transakcí ({{database}}); jejich změny budou ztraceny.",
+        "confirm": "Vrátit zpět a zavřít"
+      }
     },
     "activity": {
       "running": "Probíhá dotaz…",
