@@ -82,7 +82,11 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
   const anchor = useRef<RowKey | null>(null);
   const selected = editor?.selected ?? ownSelection;
   const select = editor?.onSelect ?? setOwnSelection;
-  const widths = useMemo(() => columnWidths(columns, measured, kinds, domTextMeter()), [columns, measured, kinds]);
+  const sortable = !!sort;
+  const widths = useMemo(
+    () => columnWidths(columns, measured, kinds, domTextMeter()).map((w) => (sortable ? w + SORT_ICON_PX : w)),
+    [columns, measured, kinds, sortable],
+  );
   const template = gridTemplate(widths);
   const minWidth = widths.reduce((sum, w) => sum + w, 0) + GAP_PX * (widths.length - 1);
   const virtualizer = useVirtualizer({
@@ -214,6 +218,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
   );
 }
 
+const SORT_ICON_PX = 16;
 const SORT_ICON = { ascending: "lucide:arrow-up", descending: "lucide:arrow-down" } as const;
 
 function ColumnHeader({ column, kind, first, sort }: { column: DbColumn; kind: ColumnKind; first: boolean; sort?: GridSort }) {

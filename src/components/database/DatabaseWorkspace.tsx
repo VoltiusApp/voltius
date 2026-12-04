@@ -519,7 +519,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
                 value={resultsFilter}
                 onChange={(v) => setResultsFilter(sessionId, v)}
                 placeholder={t(scroll ? "database.table.searchLoaded" : "database.workspace.results.search")}
-                width={200}
+                width={scroll ? 230 : 200}
                 hint={filterHint}
                 inputRef={searchRef}
               />
