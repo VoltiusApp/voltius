@@ -1446,6 +1446,14 @@ describe("databaseStore", () => {
       expect(appToast).toHaveBeenCalledWith("warning", lost(i18n.t("database.transaction.defaultDatabase"), "billing"));
     });
 
+    it("drops a transaction without a toast when the user closes the session", async () => {
+      opened(1);
+      await store().run(ID, "INSERT INTO t VALUES (1)");
+      useSessionStore.setState({ sessions: [] });
+      expect(session().transactions).toEqual({});
+      expect(appToast).not.toHaveBeenCalled();
+    });
+
     it("follows a BEGIN typed in auto-commit mode, and reads it again when a statement in it fails", async () => {
       opened(0);
       await store().run(ID, "BEGIN");

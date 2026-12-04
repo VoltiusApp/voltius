@@ -405,12 +405,13 @@ const resyncTransaction = async (sessionId: string, database: string | null) => 
   await dbTransactionState(sessionId, database).then((tx) => recordTransaction(sessionId, database, tx), () => {});
 };
 
-/** Drops the transactions a closed connection rolled back, saying so once. */
-const forgetTransactions = (sessionId: string, keys: readonly string[]) => {
+/** Drops the transactions a closed connection rolled back, saying so once unless the user closed it. */
+const forgetTransactions = (sessionId: string, keys: readonly string[], announce = true) => {
   const s = useDatabaseStore.getState().sessions[sessionId];
   const lost = s ? keys.filter((key) => hasOwn(s.transactions, key)) : [];
   if (!s || !lost.length) return;
   patchSession(sessionId, (cur) => ({ transactions: Object.fromEntries(Object.entries(cur.transactions).filter(([key]) => !lost.includes(key))) }));
+  if (!announce) return;
   const names = lost.map((key) => key || (s.databases?.default ?? i18n.t("database.transaction.defaultDatabase")));
   appToast("warning", i18n.t("database.transaction.lost", { database: formatList(names) }));
 };
@@ -1087,7 +1088,8 @@ useDatabaseStore.subscribe((state, prev) => {
 
 useSessionStore.subscribe(({ sessions }) => {
   for (const [id, s] of Object.entries(useDatabaseStore.getState().sessions)) {
-    if (openTransactionCount(s) && connectionStatus(sessions, id) !== "connected") forgetTransactions(id, Object.keys(s.transactions));
+    const row = sessions.find((x) => x.id === id);
+    if (openTransactionCount(s) && row?.status !== "connected") forgetTransactions(id, Object.keys(s.transactions), row !== undefined);
   }
 });
 
