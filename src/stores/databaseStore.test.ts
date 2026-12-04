@@ -1014,16 +1014,20 @@ describe("databaseStore", () => {
       expect(state().browse?.exact).toBeNull();
     });
 
-    it("asks before a filter drops staged edits", async () => {
+    it("asks before a filter drops staged edits, and keeps the search box's text until the filter applies", async () => {
       tables({ "public.orders": 1 });
       await store().openTable(ID, orders);
+      store().setResultsFilter(ID, "door");
       store().stage(ID, { type: "add" });
-      await store().setTableBrowse(ID, { filter });
+      await store().setTableBrowse(ID, { filter, resultsFilter: "" });
       expect(state().discardPrompt).toBe(1);
-      expect(state().filter).toBe(NO_FILTER);
+      expect(state()).toMatchObject({ filter: NO_FILTER, resultsFilter: "door" });
+      store().cancelDiscard(ID);
+      expect(state()).toMatchObject({ filter: NO_FILTER, resultsFilter: "door" });
+      await store().setTableBrowse(ID, { filter, resultsFilter: "" });
       expect(db.dbTableRows).toHaveBeenCalledTimes(1);
       await store().confirmDiscard(ID);
-      expect(state().filter).toBe(filter);
+      expect(state()).toMatchObject({ filter, resultsFilter: "" });
       expect(db.dbTableRows).toHaveBeenCalledTimes(2);
     });
 

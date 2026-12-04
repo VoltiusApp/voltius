@@ -63,7 +63,7 @@ export function FilterSteps({ engine, columns, initial, layout, onApply, onCance
   const [texts, setTexts] = useState<string[]>(() => textsOf(initial));
   const pick = (column: DbColumn) => {
     setTarget({ search: false, column });
-    setOp(operatorsFor(column.type_name)[0]);
+    setOp(operatorsFor(engine, column.type_name)[0]);
     setTexts([]);
   };
   if (!target) return <ColumnStep columns={columns} layout={layout} onPick={pick} onCancel={onCancel} />;
@@ -153,15 +153,15 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
   }, [op, layout]);
 
   const type = target.search ? "text" : target.column.type_name;
-  const offered: DbFilterOp[] = target.search ? [] : operatorsFor(type);
+  const offered: DbFilterOp[] = target.search ? [] : operatorsFor(engine, type);
   const ops = op && !target.search && !offered.includes(op) ? [...offered, op] : offered;
   const shape = target.search ? 1 : op ? arity(op) : 0;
-  const category = typeCategory(type);
+  const category = typeCategory(engine, type);
   const boolean = category === "boolean" && (op === "eq" || op === "ne");
   const items = shape === "list" ? splitList(texts[0] ?? "") : Array.from({ length: shape }, (_, i) => texts[i] ?? "");
   const blankAllowed = !target.search && (op === "eq" || op === "ne") && category === "text";
   const complete = shape === "list" ? items.length > 0 : items.every((v) => v.trim() !== "" || blankAllowed);
-  const problem = items.map((v) => valueProblem(type, v)).find((p) => p !== null) ?? null;
+  const problem = items.map((v) => valueProblem(engine, type, v)).find((p) => p !== null) ?? null;
   const ready = (target.search || op !== null) && complete && problem === null;
 
   const apply = () => {
@@ -189,7 +189,7 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
       value={texts[i] ?? ""}
       aria-label={label}
       placeholder={label}
-      aria-invalid={(shape === "list" ? problem : valueProblem(type, texts[i] ?? "")) !== null || undefined}
+      aria-invalid={(shape === "list" ? problem : valueProblem(engine, type, texts[i] ?? "")) !== null || undefined}
       className={`${FILTER_INPUT} ${size.input}`}
       onChange={(e) => setText(i, e.target.value)}
       onKeyDown={keys}

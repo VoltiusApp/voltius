@@ -17,7 +17,7 @@ vi.mock("@/components/mobile/sheets/BottomSheet", () => ({
 import type { DbQueryTab } from "@/stores/databaseStore";
 import { MobileFilterChips } from "./MobileFilterChips";
 import {
-  ID, applied, button, connect, filterOf, paid, resetFilterStores, setResultsFilter, setTableBrowse, tableTab,
+  ID, applied, button, connect, filterOf, paid, resetFilterStores, setTableBrowse, tableTab,
 } from "../shared/filterTestFixtures";
 
 const show = (tab: DbQueryTab) => render(<MobileFilterChips sessionId={ID} tab={tab} search={<input aria-label="search" />} />);
@@ -83,8 +83,7 @@ test("the search row adds a search chip and empties the search box", () => {
 
   show(tableTab({ resultsFilter: " door ", filter: filterOf([paid]) }));
   fireEvent.click(button("database.table.searchAllNoCount"));
-  expect(setResultsFilter).toHaveBeenCalledWith(ID, "");
-  applied(filterOf([paid, { kind: "search", id: expect.any(String), text: "door" }]));
+  applied(filterOf([paid, { kind: "search", id: expect.any(String), text: "door" }]), { resultsFilter: "" });
 });
 
 test("Enter in the search box searches all rows when the offer shows", () => {
@@ -95,8 +94,7 @@ test("Enter in the search box searches all rows when the offer shows", () => {
 
   show(tableTab({ resultsFilter: "door" }));
   fireEvent.keyDown(screen.getByRole("textbox", { name: "search" }), { key: "Enter" });
-  expect(setResultsFilter).toHaveBeenCalledWith(ID, "");
-  applied(filterOf([{ kind: "search", id: expect.any(String), text: "door" }]));
+  applied(filterOf([{ kind: "search", id: expect.any(String), text: "door" }]), { resultsFilter: "" });
 });
 
 test("while disconnected everything stays in view, greyed out, and a tap tells why", () => {

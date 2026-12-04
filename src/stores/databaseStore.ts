@@ -130,7 +130,7 @@ interface DatabaseStore {
   /** The next chunk of a table tab's rows, when there are more and none is loading; `retry` after a failed one. */
   loadMoreRows: (sessionId: string, tabId: string, retry?: boolean) => Promise<void>;
   /** Reloads the active table tab with this order or filter; asks first when edits are staged. */
-  setTableBrowse: (sessionId: string, change: { sort?: DbSort | null; filter?: DbRowFilter }) => Promise<void>;
+  setTableBrowse: (sessionId: string, change: { sort?: DbSort | null; filter?: DbRowFilter; resultsFilter?: string }) => Promise<void>;
   /** An exact count of the active table tab's matching rows, run like a query so Cancel stops it. */
   countRows: (sessionId: string) => Promise<void>;
   /** Loads what the active table tab's view shows when it has nothing yet; `force` reloads it. */

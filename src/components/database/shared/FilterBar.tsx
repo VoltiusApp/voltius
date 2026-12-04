@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { DbCondition, DbRowFilter } from "@/services/database";
 import { useDatabaseStore, type DbQueryTab } from "@/stores/databaseStore";
 import { NO_FILTER, conditionLabel, hasFilter, newConditionId, whereChange } from "@/lib/database/filters";
+import { tableColumnsOf } from "@/lib/database/editing";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { GREYED_CLASS } from "@/components/shared/greyed";
@@ -11,7 +12,7 @@ import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { Kbd } from "@/components/shared/Kbd";
 import { FilterSteps, type FilterStepsLayout } from "./FilterSteps";
 import { rowsTotal } from "./tableScroll";
-import { useConnectionBlock } from "./useTabDatabase";
+import { useConnectionBlock, useSchemaTree } from "./useTabDatabase";
 
 const QUIET = `flex items-center gap-1.5 h-7 px-2 shrink-0 rounded-lg text-xs text-(--t-text-secondary) enabled:hover:text-(--t-text-primary) ${GREYED_CLASS}`;
 
@@ -20,21 +21,22 @@ export function useFilterActions(sessionId: string, tab: DbQueryTab) {
   const engine = useDatabaseStore((s) => s.sessions[sessionId]?.engine ?? "postgres");
   const setTableBrowse = useDatabaseStore((s) => s.setTableBrowse);
   const blocked = useConnectionBlock(sessionId);
-  const setFilter = (next: DbRowFilter) => void setTableBrowse(sessionId, { filter: next });
+  const setFilter = (next: DbRowFilter, also?: { resultsFilter: string }) => void setTableBrowse(sessionId, { filter: next, ...also });
+  const tree = useSchemaTree(sessionId, tab.database);
   const { filter } = tab;
-  const columns = tab.result?.columns ?? tab.details?.columns ?? null;
+  const columns = (tab.table ? tableColumnsOf(tree, tab.table) : null) ?? tab.details?.columns ?? tab.result?.columns ?? null;
   return {
     engine,
     filter,
     blocked,
     columns: columns ?? [],
     addBlock: blocked ?? (columns ? null : t("database.filter.columnsLoading")),
-    put: (condition: DbCondition) => {
+    put: (condition: DbCondition, also?: { resultsFilter: string }) => {
       const known = filter.conditions.some((c) => c.id === condition.id);
       setFilter({
         ...filter,
         conditions: known ? filter.conditions.map((c) => (c.id === condition.id ? condition : c)) : [...filter.conditions, condition],
-      });
+      }, also);
     },
     remove: (id: string) => setFilter({ ...filter, conditions: filter.conditions.filter((c) => c.id !== id) }),
     setWhere: (whereText: string) => setFilter({ ...filter, whereText }),
@@ -203,7 +205,6 @@ function WhereField({ whereText, blocked, onApply }: { whereText: string; blocke
 export function useSearchAll(sessionId: string, tab: DbQueryTab) {
   const { t } = useTranslation();
   const { put, blocked } = useFilterActions(sessionId, tab);
-  const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
   const text = tab.resultsFilter.trim();
   if (!text || !tab.table || !tab.browse || tab.view !== "data") return null;
   const n = rowsTotal(tab, t);
@@ -211,9 +212,7 @@ export function useSearchAll(sessionId: string, tab: DbQueryTab) {
     label: n ? t("database.table.searchAll", { n, text }) : t("database.table.searchAllNoCount", { text }),
     blocked,
     run: () => {
-      if (blocked) return;
-      setResultsFilter(sessionId, "");
-      put({ kind: "search", id: newConditionId(), text });
+      if (!blocked) put({ kind: "search", id: newConditionId(), text }, { resultsFilter: "" });
     },
   };
 }
@@ -242,11 +241,9 @@ export function SearchAllOffer({ sessionId, tab, children }: { sessionId: string
           <button
             type="button"
             data-db-search-all
-            disabled={!!offer.blocked}
-            title={offer.blocked ?? undefined}
+            {...greyed("popover", offer.blocked, offer.run)}
             className={`flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-left text-xs text-(--t-text-primary) bg-(--t-bg-card-hover) ${GREYED_CLASS}`}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={offer.run}
           >
             <Icon icon="lucide:list-filter" width={13} className="shrink-0 text-(--t-accent)" />
             <span className="flex-1 min-w-0 truncate">{offer.label}</span>

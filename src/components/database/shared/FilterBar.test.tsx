@@ -10,7 +10,7 @@ vi.mock("@iconify/react", () => ({ Icon: () => null }));
 
 import { FilterBar, SearchAllOffer } from "./FilterBar";
 import {
-  ID, applied, browse, button, connect, filterOf, paid, resetFilterStores, setResultsFilter, setTableBrowse, tableTab,
+  ID, applied, browse, button, connect, filterOf, paid, resetFilterStores, setTableBrowse, tableTab, withSchema,
   type ColumnCondition,
 } from "./filterTestFixtures";
 
@@ -54,6 +54,30 @@ test("a boolean column picks true or false as the engine spells it", () => {
   fireEvent.click(button("false"));
   fireEvent.click(button("database.filter.apply"));
   applied(filterOf([{ kind: "column", id: expect.any(String), column: "gift", op: "eq", values: ["false"] }]));
+});
+
+test("operators come from the schema's MySQL types, not the driver's wire names", () => {
+  withSchema("mysql", [{ name: "note", type_name: "text" }, { name: "qty", type_name: "int" }]);
+  const wire = [{ name: "note", type_name: "blob" }, { name: "qty", type_name: "long" }];
+  render(<FilterBar sessionId={ID} tab={tableTab({ result: { columns: wire, rows: [], summary: null } })} />);
+  fireEvent.click(button("database.filter.add"));
+  fireEvent.click(button(/^note/));
+  button("database.filter.op.contains");
+  fireEvent.click(button("database.filter.back"));
+  fireEvent.click(button(/^qty/));
+  type("database.filter.value", "1.5");
+  expect(screen.getByRole("alert").textContent).toBe("database.filter.problem.wholeNumber");
+  expect((button("database.filter.apply") as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("a SQL Server bit column picks true or false, and columns come from the schema with no rows loaded", () => {
+  withSchema("mssql", [{ name: "active", type_name: "bit" }]);
+  render(<FilterBar sessionId={ID} tab={tableTab({ result: null })} />);
+  fireEvent.click(button("database.filter.add"));
+  fireEvent.click(button(/^active/));
+  fireEvent.click(button("true"));
+  fireEvent.click(button("database.filter.apply"));
+  applied(filterOf([{ kind: "column", id: expect.any(String), column: "active", op: "eq", values: ["1"] }]));
 });
 
 test("editing a chip opens on its values, refuses a bad number and keeps the chip's place", () => {
@@ -125,8 +149,7 @@ test("the search offer adds a search chip and empties the search box", () => {
   expect(screen.queryByRole("button", { name: /database\.table\.searchAll/ })).toBeNull();
   fireEvent.focus(field("search"));
   fireEvent.click(button(/^database\.table\.searchAll:database\.table\.approx:2\.3M/));
-  expect(setResultsFilter).toHaveBeenCalledWith(ID, "");
-  applied(filterOf([{ kind: "search", id: expect.any(String), text: "door" }]));
+  applied(filterOf([{ kind: "search", id: expect.any(String), text: "door" }]), { resultsFilter: "" });
 });
 
 test("Enter takes the offer, which reads without a count when none is known; a query tab has none", () => {
@@ -136,7 +159,7 @@ test("Enter takes the offer, which reads without a count when none is known; a q
   fireEvent.focus(field("search"));
   button(/^database\.table\.searchAllNoCount/);
   fireEvent.keyDown(field("search"), { key: "Enter" });
-  applied(filterOf([paid, { kind: "search", id: expect.any(String), text: "door" }]));
+  applied(filterOf([paid, { kind: "search", id: expect.any(String), text: "door" }]), { resultsFilter: "" });
   unmount();
 
   const query = tableTab({ table: null, browse: null, resultsFilter: "door" });

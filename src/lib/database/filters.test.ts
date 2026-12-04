@@ -24,28 +24,43 @@ describe("typeCategory", () => {
     ["datetime2", "timestamp"], ["timestamp with time zone", "timestamp"], ["double precision", "float"],
     ["enum('a','b')", "text"], ["int4[]", "other"], ["interval", "other"], ["", "other"],
   ])("%s is %s", (type, expected) => {
-    expect(typeCategory(type)).toBe(expected);
+    expect(typeCategory("postgres", type)).toBe(expected);
   });
 });
 
 describe("operatorsFor", () => {
   it("lets binary columns only test for null", () => {
-    expect(operatorsFor("bytea")).toEqual(["isNull", "isNotNull"]);
+    expect(operatorsFor("postgres", "bytea")).toEqual(["isNull", "isNotNull"]);
   });
 
   it("limits booleans to equality and null checks", () => {
-    expect(operatorsFor("bool")).toEqual(["eq", "ne", "isNull", "isNotNull"]);
+    expect(operatorsFor("postgres", "bool")).toEqual(["eq", "ne", "isNull", "isNotNull"]);
   });
 
   it("offers text matching on text and lists on integers", () => {
-    expect(operatorsFor("text")).toEqual(expect.arrayContaining(["contains", "startsWith", "in", "between"]));
-    expect(operatorsFor("int4")).toEqual(expect.arrayContaining(["in", "between"]));
-    expect(operatorsFor("int4")).not.toContain("contains");
+    expect(operatorsFor("postgres", "text")).toEqual(expect.arrayContaining(["contains", "startsWith", "in", "between"]));
+    expect(operatorsFor("postgres", "int4")).toEqual(expect.arrayContaining(["in", "between"]));
+    expect(operatorsFor("postgres", "int4")).not.toContain("contains");
+  });
+
+  it("lets SQL Server's rowversion, spatial and variant columns only test for null, as Rust refuses the rest", () => {
+    for (const type of ["timestamp", "rowversion", "geography", "geometry", "hierarchyid", "sql_variant"]) {
+      expect(operatorsFor("mssql", type)).toEqual(["isNull", "isNotNull"]);
+    }
+    expect(operatorsFor("postgres", "timestamp")).toContain("between");
+    expect(operatorsFor("mysql", "geometry")).toContain("contains");
+  });
+
+  it("reads the schema's MySQL and SQL Server type names", () => {
+    expect(operatorsFor("mysql", "text")).toContain("contains");
+    expect(operatorsFor("mysql", "int")).toEqual(expect.arrayContaining(["in", "between"]));
+    expect(operatorsFor("mssql", "bit")).toEqual(["eq", "ne", "isNull", "isNotNull"]);
+    expect(valueProblem("mysql", "int", "1.5")).toBe("database.filter.problem.wholeNumber");
   });
 
   it("returns a copy", () => {
-    operatorsFor("text").pop();
-    expect(operatorsFor("text")).toContain("isNotNull");
+    operatorsFor("postgres", "text").pop();
+    expect(operatorsFor("postgres", "text")).toContain("isNotNull");
   });
 });
 
@@ -104,24 +119,24 @@ describe("newConditionId", () => {
 
 describe("valueProblem", () => {
   it("wants whole numbers on integer columns", () => {
-    expect(valueProblem("int4", "42")).toBeNull();
-    expect(valueProblem("bigint", " -7 ")).toBeNull();
-    expect(valueProblem("int4", "1.5")).toBe("database.filter.problem.wholeNumber");
-    expect(valueProblem("int4", "abc")).toBe("database.filter.problem.wholeNumber");
+    expect(valueProblem("postgres", "int4", "42")).toBeNull();
+    expect(valueProblem("postgres", "bigint", " -7 ")).toBeNull();
+    expect(valueProblem("postgres", "int4", "1.5")).toBe("database.filter.problem.wholeNumber");
+    expect(valueProblem("postgres", "int4", "abc")).toBe("database.filter.problem.wholeNumber");
   });
 
   it("wants numbers on decimal and float columns", () => {
-    expect(valueProblem("numeric(10,2)", "1.5")).toBeNull();
-    expect(valueProblem("float8", "1e3")).toBeNull();
-    expect(valueProblem("numeric", "1,5")).toBe("database.filter.problem.number");
-    expect(valueProblem("double precision", "x")).toBe("database.filter.problem.number");
+    expect(valueProblem("postgres", "numeric(10,2)", "1.5")).toBeNull();
+    expect(valueProblem("postgres", "float8", "1e3")).toBeNull();
+    expect(valueProblem("postgres", "numeric", "1,5")).toBe("database.filter.problem.number");
+    expect(valueProblem("postgres", "double precision", "x")).toBe("database.filter.problem.number");
   });
 
   it("does not judge other columns or blank values", () => {
-    expect(valueProblem("uuid", "not-a-uuid")).toBeNull();
-    expect(valueProblem("boolean", "maybe")).toBeNull();
-    expect(valueProblem("text", "anything")).toBeNull();
-    expect(valueProblem("int4", "")).toBeNull();
+    expect(valueProblem("postgres", "uuid", "not-a-uuid")).toBeNull();
+    expect(valueProblem("postgres", "boolean", "maybe")).toBeNull();
+    expect(valueProblem("postgres", "text", "anything")).toBeNull();
+    expect(valueProblem("postgres", "int4", "")).toBeNull();
   });
 });
 

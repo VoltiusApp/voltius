@@ -5,7 +5,7 @@ import { quoteField } from "./values";
 
 export type TypeCategory =
   | "integer" | "decimal" | "float" | "boolean" | "date" | "time" | "timestamp"
-  | "text" | "binary" | "json" | "uuid" | "other";
+  | "text" | "binary" | "json" | "uuid" | "opaque" | "other";
 
 export const NO_FILTER: DbRowFilter = Object.freeze({
   conditions: Object.freeze([]) as unknown as DbCondition[],
@@ -54,8 +54,12 @@ const OTHER_NAMES = new Set([
   "user-defined", "rowversion", "interval",
 ]);
 
-export function typeCategory(type: string): TypeCategory {
+const MSSQL_OPAQUE = new Set(["timestamp", "rowversion", "geography", "geometry", "hierarchyid", "sql_variant"]);
+
+// The schema's own type names, as Rust's filter rules see them; `typeFamily` guesses display from any spelling.
+export function typeCategory(engine: DatabaseEngine, type: string): TypeCategory {
   const raw = type.trim().toLowerCase().replace(/\s+/g, " ");
+  if (engine === "mssql" && MSSQL_OPAQUE.has(raw)) return "opaque";
   if (EXACT[raw]) return EXACT[raw];
   if (raw.endsWith("[]") || raw.startsWith("_")) return "other";
   const base = raw
@@ -91,12 +95,13 @@ const OPERATORS: Record<TypeCategory, DbFilterOp[]> = {
   boolean: ["eq", "ne", ...NULLS],
   uuid: ["eq", "ne", ...LISTS, "contains", "startsWith", ...NULLS],
   binary: NULLS,
+  opaque: NULLS,
   json: ["contains", "notContains", "eq", "ne", ...NULLS],
   other: ["eq", "ne", "lt", "le", "gt", "ge", "contains", "notContains", ...LISTS, ...NULLS],
 };
 
-export function operatorsFor(type: string): DbFilterOp[] {
-  return [...OPERATORS[typeCategory(type)]];
+export function operatorsFor(engine: DatabaseEngine, type: string): DbFilterOp[] {
+  return [...OPERATORS[typeCategory(engine, type)]];
 }
 
 export function arity(op: DbFilterOp): 0 | 1 | 2 | "list" {
@@ -122,10 +127,10 @@ export function booleanValue(engine: DatabaseEngine, value: boolean): string {
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 const WHOLE = /^[+-]?\d+$/;
 
-export function valueProblem(type: string, value: string): string | null {
+export function valueProblem(engine: DatabaseEngine, type: string, value: string): string | null {
   const text = value.trim();
   if (text === "") return null;
-  switch (typeCategory(type)) {
+  switch (typeCategory(engine, type)) {
     case "integer":
       return WHOLE.test(text) ? null : "database.filter.problem.wholeNumber";
     case "decimal":

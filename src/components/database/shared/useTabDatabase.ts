@@ -4,6 +4,12 @@ import { activeDatabase, activeTab, closeGuard, dbKey, schemaOf, useDatabaseStor
 import type { FormSelectOption } from "@/components/shared/FormSelect";
 import { databaseChoices } from "./databaseEntries";
 
+export const useSchemaTree = (sessionId: string, database: string | null) =>
+  useDatabaseStore((s) => {
+    const session = s.sessions[sessionId];
+    return session ? schemaOf(session, database).tree : null;
+  });
+
 export function useConnectionBlock(sessionId: string): string | null {
   const { t } = useTranslation();
   return useDbConnected(sessionId) ? null : t("database.table.needsConnection");

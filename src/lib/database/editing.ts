@@ -172,9 +172,12 @@ export function findTable(tree: DbSchemaTree | null, schema: string, table: stri
   return owner && node ? { owner, table: node } : null;
 }
 
+export const tableColumnsOf = (tree: DbSchemaTree | null, ref: { schema: string; table: string }): DbColumnNode[] | null =>
+  findTable(tree, ref.schema, ref.table)?.table.columns ?? null;
+
 /** The table's primary key columns, none when the schema isn't loaded or the object has none. */
 export const primaryKeyOf = (tree: DbSchemaTree | null, ref: { schema: string; table: string }): string[] =>
-  findTable(tree, ref.schema, ref.table)?.table.columns.filter((c) => c.primary_key).map((c) => c.name) ?? [];
+  tableColumnsOf(tree, ref)?.filter((c) => c.primary_key).map((c) => c.name) ?? [];
 
 export type ColumnMark = "primary" | "foreign" | null;
 

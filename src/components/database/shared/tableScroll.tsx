@@ -4,13 +4,14 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DbSort, DbValue } from "@/services/database";
 import {
-  TABLE_CHUNK_ROWS, TABLE_ROW_CAP, atRowCap, isRunning, nextSort, schemaOf, useDatabaseStore, type DbQueryTab,
+  TABLE_CHUNK_ROWS, TABLE_ROW_CAP, atRowCap, isRunning, nextSort, useDatabaseStore, type DbQueryTab,
 } from "@/stores/databaseStore";
 import { formatNumber } from "@/utils/localeFormat";
 import { ResultsSummary } from "./ResultsSummary";
 import { columnMarks, resultIndex, type ColumnMark, type RowKey } from "@/lib/database/editing";
 import { hasFilter } from "@/lib/database/filters";
 import { describeError } from "@/services/backendErrors";
+import { useSchemaTree } from "./useTabDatabase";
 
 export interface GridSort { value: DbSort | null; onSort: (column: string) => void }
 
@@ -39,10 +40,7 @@ export const searchPlaceholderKey = (tab: DbQueryTab) => (tab.browse ? "database
 export function useTableScroll(sessionId: string, tab: DbQueryTab): TableScroll | null {
   const setTableBrowse = useDatabaseStore((s) => s.setTableBrowse);
   const loadMoreRows = useDatabaseStore((s) => s.loadMoreRows);
-  const tree = useDatabaseStore((s) => {
-    const session = s.sessions[sessionId];
-    return session ? schemaOf(session, tab.database).tree : null;
-  });
+  const tree = useSchemaTree(sessionId, tab.database);
   const columns = tab.result?.columns;
   const marks = useMemo(
     () => (tab.table && columns ? columnMarks(tree, tab.table, columns, tab.details) : []),
