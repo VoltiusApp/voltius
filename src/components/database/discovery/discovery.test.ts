@@ -51,7 +51,7 @@ describe("database discovery", () => {
       auth_type: "password",
       vault_id: "team-1",
       connection_type: "database",
-      database: { engine: "postgres", database: "shop", tls_mode: "disable", read_only: true, environment: "production" },
+      database: { engine: "postgres", database: "shop", tls_mode: "disable", read_only: true, environment: "production", show_all_databases: true },
     });
     expect(host?.data.jump_hosts).toEqual([{ id: expect.any(String), connection_id: "ssh1" }]);
   });
@@ -65,7 +65,7 @@ describe("database discovery", () => {
     expect(host?.password).toBeNull();
     expect(host?.data).toMatchObject({ name: "shop-db", host: "shop-db", port: 1433, username: "" });
     expect(host?.data.database).toEqual({
-      engine: "mssql", database: undefined, tls_mode: "no_verify", ca_pem: undefined, read_only: undefined, environment: undefined,
+      engine: "mssql", database: undefined, tls_mode: "no_verify", ca_pem: undefined, read_only: undefined, environment: undefined, show_all_databases: true, shown_databases: undefined,
       container: { name: "shop-db", runtime: "docker", port: 1433 },
     });
   });
