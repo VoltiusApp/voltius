@@ -69,23 +69,33 @@ pub trait Session: Send {
 type CancelFn = dyn Fn() -> BoxFuture<'static, ()> + Send + Sync;
 
 #[derive(Clone)]
-pub struct Canceller(Arc<CancelFn>);
+pub struct Canceller {
+    cancel: Arc<CancelFn>,
+    closes: bool,
+}
 
 impl Canceller {
     pub async fn cancel(&self) {
-        (self.0)().await
+        (self.cancel)().await
     }
 
-    fn new<F, Fut>(cancel: F) -> Self
+    pub fn closes(&self) -> bool {
+        self.closes
+    }
+
+    fn new<F, Fut>(closes: bool, cancel: F) -> Self
     where
         F: Fn() -> Fut + Send + Sync + 'static,
         Fut: Future<Output = ()> + Send + 'static,
     {
-        Self(Arc::new(move || Box::pin(cancel())))
+        Self {
+            cancel: Arc::new(move || Box::pin(cancel())),
+            closes,
+        }
     }
 
     pub(crate) fn closing(gate: Gate) -> Self {
-        Self::new(move || {
+        Self::new(true, move || {
             gate.close();
             std::future::ready(())
         })
@@ -96,7 +106,7 @@ impl Canceller {
         F: Fn() -> Fut + Send + Sync + 'static,
         Fut: Future<Output = ()> + Send + 'static,
     {
-        Self::new(move || {
+        Self::new(false, move || {
             gate.request();
             cancel()
         })
@@ -178,6 +188,11 @@ const EVERY_ROW: ExecOptions = ExecOptions::rows(usize::MAX, 4096);
 
 const MSSQL_ROLLBACK: &str = "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION";
 
+fn failed_commit() -> DbError {
+    let message = "The transaction had failed, so it was rolled back: nothing was committed";
+    DbError::new(DbErrorKind::Other, message)
+}
+
 fn open_transaction() -> DbError {
     let message = "The session has an open transaction; commit or roll it back first";
     DbError::new(DbErrorKind::Other, message)
@@ -235,7 +250,7 @@ impl Tx {
     }
 
     async fn begin<D: Driver>(self, driver: &mut D) -> Result<Option<&'static str>, DbError> {
-        if self.refuse_open && driver.in_transaction().await? {
+        if self.refuse_open && driver.in_transaction().await? != TxStatus::Idle {
             return Err(open_transaction());
         }
         match self.restore {
@@ -296,10 +311,10 @@ impl Step {
     }
 
     fn opening(engine: Engine) -> Self {
+        // XACT_ABORT stays off on SQL Server: a failed statement must not doom the user's transaction.
         let begin = match engine {
-            Engine::Postgres | Engine::Sqlite => "BEGIN",
-            Engine::Mysql | Engine::Mariadb => "START TRANSACTION",
             Engine::Mssql => "BEGIN TRANSACTION",
+            _ => Tx::new(engine, false, false).begin,
         };
         Self {
             begin,
@@ -357,7 +372,6 @@ impl Guard {
     }
 }
 
-/// Runs `$work` on `$driver` inside `$guard` when there is one.
 macro_rules! guarded {
     ($driver:ident, $guard:expr, $work:expr) => {
         match $guard {
@@ -464,10 +478,7 @@ async fn lookup_schema<D: Driver>(
 type TypesKey = (String, String);
 
 /// Runs `$work` like `guarded!` on `$conn`'s driver, behind its gate, and settles the result.
-macro_rules! reading {
-    ($conn:ident, |$driver:ident, $engine:ident| $work:expr) => {
-        reading!($conn, $conn.read_guard(), |$driver, $engine| $work)
-    };
+macro_rules! driving {
     ($conn:ident, $guard:expr, |$driver:ident, $engine:ident| $work:expr) => {{
         let ($engine, gate, guard) = ($conn.engine, $conn.gate.clone(), $guard);
         let $driver = $conn.driver()?;
@@ -475,6 +486,17 @@ macro_rules! reading {
             .run(async move { guarded!($driver, guard, $work) })
             .await;
         $conn.settle(result)
+    }};
+}
+
+/// `driving!` for a generated read, whose failure can end the user's transaction.
+macro_rules! reading {
+    ($conn:ident, |$driver:ident, $engine:ident| $work:expr) => {
+        reading!($conn, $conn.read_guard(), |$driver, $engine| $work)
+    };
+    ($conn:ident, $guard:expr, |$driver:ident, $engine:ident| $work:expr) => {{
+        let result = driving!($conn, $guard, |$driver, $engine| $work);
+        $conn.checked(result).await
     }};
 }
 
@@ -768,9 +790,26 @@ pub(crate) trait Driver: Send + 'static {
             .unwrap_or(Value::Null))
     }
 
-    async fn in_transaction(&mut self) -> Result<bool, DbError>;
+    async fn in_transaction(&mut self) -> Result<TxStatus, DbError>;
 
     async fn close(self);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TxStatus {
+    Idle,
+    Open,
+    Failed,
+}
+
+impl From<bool> for TxStatus {
+    fn from(open: bool) -> Self {
+        if open {
+            Self::Open
+        } else {
+            Self::Idle
+        }
+    }
 }
 
 pub(crate) struct Conn<D> {
@@ -833,7 +872,7 @@ impl<D: Driver> Conn<D> {
         let started = Instant::now();
         let mut out = Out::new(sink, opts);
         let sent = &mut out;
-        reading!(self, guard, |driver, _engine| driver.run(sql, sent))?;
+        driving!(self, guard, |driver, _engine| driver.run(sql, sent))?;
         Ok(out.finish(started))
     }
 
@@ -855,6 +894,10 @@ impl<D: Driver> Conn<D> {
             self.step()
         };
         let result = self.run(sql, opts, sink, guard).await;
+        // Without transaction control an auto-commit PostgreSQL run ends outside a transaction.
+        if self.engine == Engine::Postgres && !manual && !self.tx.open && !controls {
+            return result;
+        }
         self.tracked(began, 1, result).await
     }
 
@@ -874,21 +917,37 @@ impl<D: Driver> Conn<D> {
         result
     }
 
-    async fn probe(&mut self) -> Result<bool, DbError> {
-        reading!(self, UNGUARDED, |driver, _engine| driver.in_transaction())
+    async fn checked<T>(&mut self, result: Result<T, DbError>) -> Result<T, DbError> {
+        if result.is_err() && self.tx.open {
+            let _ = self.refresh(true, 0).await;
+        }
+        result
+    }
+
+    async fn probe(&mut self) -> Result<TxStatus, DbError> {
+        driving!(self, UNGUARDED, |driver, _engine| driver.in_transaction())
     }
 
     // `assumed` stands in when the probe fails on a session that is still open.
     async fn refresh(&mut self, assumed: bool, counted: u32) -> Result<TxState, DbError> {
         let probed = self.probe().await;
-        let fallback = assumed && self.driver.is_some();
-        let open = probed.as_ref().ok().copied().unwrap_or(fallback);
+        let kept = match (assumed && self.driver.is_some(), self.tx.failed) {
+            (false, _) => TxStatus::Idle,
+            (true, false) => TxStatus::Open,
+            (true, true) => TxStatus::Failed,
+        };
+        let status = probed.as_ref().copied().unwrap_or(kept);
+        let open = status != TxStatus::Idle;
         let statements = if open {
             self.tx.statements.saturating_add(counted)
         } else {
             0
         };
-        self.tx = TxState { open, statements };
+        self.tx = TxState {
+            open,
+            statements,
+            failed: status == TxStatus::Failed,
+        };
         probed.map(|_| self.tx)
     }
 
@@ -899,9 +958,16 @@ impl<D: Driver> Conn<D> {
         render: Render,
         guard: Option<Guard>,
     ) -> Result<Vec<String>, DbError> {
-        reading!(self, guard, |driver, engine| {
+        driving!(self, guard, |driver, engine| {
             built_changes(driver, engine, target, changes, render)
         })
+    }
+
+    async fn listing(&mut self, sql: &str) -> Result<Collected, DbError> {
+        let mut collected = Collected::default();
+        let step = self.step();
+        let listed = self.run(sql, EVERY_ROW, &mut collected, step).await;
+        self.checked(listed).await.map(|_| collected)
     }
 
     // A transport failure leaves the driver unusable, so later runs report a closed session.
@@ -935,14 +1001,12 @@ impl<D: Driver> Session for Conn<D> {
             Origin::Generated => self.step(),
             Origin::User { manual } => return self.user_run(sql, *opts, sink, manual).await,
         };
-        self.run(sql, *opts, sink, guard).await
+        let result = self.run(sql, *opts, sink, guard).await;
+        self.checked(result).await
     }
 
     async fn schema(&mut self) -> Result<SchemaTree, DbError> {
-        let mut collected = Collected::default();
-        let sql = schema_sql(self.engine);
-        let step = self.step();
-        self.run(&sql, EVERY_ROW, &mut collected, step).await?;
+        let collected = self.listing(&schema_sql(self.engine)).await?;
         Ok(build_tree(self.engine, collected))
     }
 
@@ -950,10 +1014,7 @@ impl<D: Driver> Session for Conn<D> {
         let Some(sql) = databases_sql(self.engine) else {
             return Ok(DatabaseList::default());
         };
-        let mut collected = Collected::default();
-        let step = self.step();
-        self.run(&sql, EVERY_ROW, &mut collected, step).await?;
-        Ok(database_list(collected))
+        Ok(database_list(self.listing(&sql).await?))
     }
 
     async fn apply_changes(
@@ -974,6 +1035,10 @@ impl<D: Driver> Session for Conn<D> {
             Guard::Tx(Tx::new(self.engine, false, true))
         };
         let applied = self.edit(target, changes, Render::Bind, Some(guard)).await;
+        // The PostgreSQL apply's own transaction ends with it, committed or rolled back.
+        if self.engine == Engine::Postgres && matches!(guard, Guard::Tx(_)) {
+            return Ok(applied?.len());
+        }
         let statements = u32::try_from(changes.len()).unwrap_or(u32::MAX);
         Ok(self.tracked(began, statements, applied).await?.len())
     }
@@ -984,7 +1049,8 @@ impl<D: Driver> Session for Conn<D> {
         changes: &[RowChange],
     ) -> Result<Vec<String>, DbError> {
         let step = self.step();
-        self.edit(target, changes, Render::Display, step).await
+        let previewed = self.edit(target, changes, Render::Display, step).await;
+        self.checked(previewed).await
     }
 
     async fn edit_source(&mut self, sql: &str) -> Result<Option<EditSource>, DbError> {
@@ -1075,10 +1141,15 @@ impl<D: Driver> Session for Conn<D> {
         if !state.open {
             return Ok(state);
         }
-        let finish = transaction_end(self.engine, commit);
-        let ended = reading!(self, UNGUARDED, |driver, _engine| driver.batch(finish));
+        let doomed = commit && state.failed;
+        let finish = transaction_end(self.engine, commit && !doomed);
+        let ended = driving!(self, UNGUARDED, |driver, _engine| driver.batch(finish));
         let _ = self.refresh(ended.is_err(), 0).await;
-        ended.map(|()| self.tx)
+        ended?;
+        if doomed {
+            return Err(failed_commit());
+        }
+        Ok(self.tx)
     }
 
     fn canceller(&self) -> Canceller {
@@ -1308,6 +1379,7 @@ mod tests {
         log: Vec<String>,
         fails: Option<DbErrorKind>,
         open: bool,
+        failed: bool,
         affected: u64,
     }
 
@@ -1315,15 +1387,22 @@ mod tests {
     impl Driver for Script {
         async fn run(&mut self, sql: &str, _: &mut Out<'_>) -> Result<(), DbError> {
             self.log.push(sql.to_owned());
+            if matches!(sql, "COMMIT" | "ROLLBACK") {
+                (self.open, self.failed) = (false, false);
+            }
             match self.fails.filter(|_| sql == "q") {
                 Some(kind) => Err(DbError::new(kind, "boom")),
                 None => Ok(()),
             }
         }
 
-        async fn in_transaction(&mut self) -> Result<bool, DbError> {
+        async fn in_transaction(&mut self) -> Result<TxStatus, DbError> {
             self.log.push("probe".to_owned());
-            Ok(self.open)
+            Ok(if self.failed {
+                TxStatus::Failed
+            } else {
+                self.open.into()
+            })
         }
 
         async fn bound(
@@ -1671,6 +1750,7 @@ mod tests {
         TxState {
             open: true,
             statements,
+            failed: false,
         }
     }
 
@@ -1833,5 +1913,83 @@ mod tests {
             let log = &conn.driver.as_ref().unwrap().log;
             assert_eq!(log, &[begin, batch, "probe"], "{engine:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_failed_postgres_transaction_rolls_back_instead_of_committing() {
+        let driver = Script {
+            fails: Some(DbErrorKind::Other),
+            open: true,
+            failed: true,
+            ..Script::default()
+        };
+        let mut conn = scripted_on(Engine::Postgres, driver);
+        conn.tx = open(1);
+        let mut sink = Collected::default();
+        assert!(conn.execute("q", &MANUAL, &mut sink).await.is_err());
+        let doomed = TxState {
+            failed: true,
+            ..open(1)
+        };
+        assert_eq!(conn.transaction(), doomed);
+
+        conn.driver.as_mut().unwrap().log.clear();
+        let refused = conn.end_transaction(true).await.unwrap_err();
+        assert!(
+            refused.message.contains("nothing was committed"),
+            "{refused:?}"
+        );
+        let log = &conn.driver.as_ref().unwrap().log;
+        assert_eq!(log, &["probe", "ROLLBACK", "probe"]);
+        assert_eq!(conn.transaction(), TxState::default());
+    }
+
+    #[tokio::test]
+    async fn a_failed_generated_read_rereads_the_transaction() {
+        let driver = Script {
+            fails: Some(DbErrorKind::Other),
+            ..Script::default()
+        };
+        let mut conn = scripted_on(Engine::Mssql, driver);
+        conn.tx = open(2);
+        let mut sink = Collected::default();
+        assert!(conn.execute("q", &EXEC, &mut sink).await.is_err());
+        let log = &conn.driver.as_ref().unwrap().log;
+        assert_eq!(log, &["q", "probe"]);
+        assert_eq!(conn.transaction(), TxState::default());
+    }
+
+    #[tokio::test]
+    async fn auto_commit_postgres_runs_skip_the_probe_unless_they_control_the_transaction() {
+        let driver = Script {
+            affected: 1,
+            ..Script::default()
+        };
+        let mut conn = scripted_on(Engine::Postgres, driver);
+        let mut sink = Collected::default();
+        conn.execute("q", &AUTO, &mut sink).await.unwrap();
+        let (target, change) = delete_row("1");
+        conn.apply_changes(&target, &[change], false).await.unwrap();
+        let log = &conn.driver.as_ref().unwrap().log;
+        assert!(log[3].starts_with("DELETE FROM"), "{log:?}");
+        assert_eq!(
+            [&log[..3], &log[4..]].concat(),
+            ["q", "probe", "BEGIN", "COMMIT"]
+        );
+
+        conn.driver.as_mut().unwrap().log.clear();
+        conn.execute("BEGIN", &AUTO, &mut sink).await.unwrap();
+        let log = &conn.driver.as_ref().unwrap().log;
+        assert_eq!(log, &["BEGIN", "probe"]);
+    }
+
+    #[test]
+    fn a_canceller_says_whether_it_closes_the_connection() {
+        let gate = Gate::default;
+        assert!(Canceller::closing(gate()).closes());
+        assert!(!Canceller::requesting(gate(), || async {}).closes());
+        let wait = Duration::from_secs(1);
+        assert!(Canceller::out_of_band(gate(), false, wait, || async {}).closes());
+        assert!(!Canceller::out_of_band(gate(), true, wait, || async {}).closes());
     }
 }

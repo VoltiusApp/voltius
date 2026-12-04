@@ -207,10 +207,12 @@ impl Redial {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DbDatabases {
     default: Option<String>,
     names: Vec<String>,
     complete: bool,
+    cancel_closes: bool,
 }
 
 fn resolve_database(
@@ -249,6 +251,7 @@ struct DbHost {
     redial: Redial,
     default: Option<String>,
     allowed: Option<Vec<String>>,
+    cancel_closes: bool,
     // None once the host is closed, so a connection opening meanwhile is closed, not kept.
     conns: std::sync::Mutex<Option<Conns>>,
     uses: AtomicU64,
@@ -269,12 +272,14 @@ impl DbHost {
         let template = options.into_connect();
         let mut session = open(template.clone(), transport).await?;
         let current = session.databases().await.ok().and_then(|list| list.current);
+        let cancel_closes = session.canceller().closes();
         let own = Arc::new(OnceCell::new_with(Some(DbConn::new(session))));
         Ok(Self {
             engine: template.engine,
             read_only: template.read_only,
             default: current.or_else(|| template.database.clone()),
             allowed,
+            cancel_closes,
             conns: std::sync::Mutex::new(Some(HashMap::from([(None, own)]))),
             uses: AtomicU64::new(0),
             template,
@@ -403,6 +408,7 @@ impl DbHost {
             names: visible_databases(names, default, allowed),
             default: self.default.clone(),
             complete,
+            cancel_closes: self.cancel_closes,
         }
     }
 
@@ -628,6 +634,14 @@ pub async fn db_databases(
     Ok(sessions.get(&session_id)?.databases().await)
 }
 
+fn run_origin(generated: bool, manual: bool) -> Origin {
+    if generated {
+        Origin::Generated
+    } else {
+        Origin::User { manual }
+    }
+}
+
 #[tauri::command]
 pub async fn db_execute(
     sessions: State<'_, DbSessions>,
@@ -637,6 +651,7 @@ pub async fn db_execute(
     row_limit: usize,
     read_only: Option<bool>,
     manual: Option<bool>,
+    generated: Option<bool>,
     on_event: Channel<DbEvent>,
 ) -> Result<TxState, AppError> {
     let host = sessions.get(&session_id)?;
@@ -645,13 +660,10 @@ pub async fn db_execute(
     refuse_write(forced, || {
         !voltius_db::is_read_only_statement(host.engine, &sql)
     })?;
-    let origin = if forced {
-        Origin::Generated
-    } else {
-        Origin::User {
-            manual: manual.unwrap_or(false),
-        }
-    };
+    let origin = run_origin(
+        forced || generated.unwrap_or(false),
+        manual.unwrap_or(false),
+    );
     let opts = ExecOptions {
         read_only,
         origin,
@@ -1201,6 +1213,23 @@ mod tests {
         let opened = opened.lock().unwrap();
         assert_eq!(opened.len(), 1 + MAX_DATABASE_CONNS + 2);
         assert_eq!(opened.last().unwrap().as_deref(), Some("db2"));
+    }
+
+    #[tokio::test]
+    async fn the_database_list_says_whether_cancel_closes_the_connection() {
+        let (host, _) = direct_host().await;
+
+        let listed = serde_json::to_value(host.databases().await).unwrap();
+
+        assert_eq!(listed["cancelCloses"], false);
+        assert_eq!(listed["complete"], true);
+    }
+
+    #[test]
+    fn a_rerun_or_a_read_only_run_is_generated() {
+        assert_eq!(run_origin(true, true), Origin::Generated);
+        assert_eq!(run_origin(false, true), Origin::User { manual: true });
+        assert_eq!(run_origin(false, false), Origin::User { manual: false });
     }
 
     #[test]

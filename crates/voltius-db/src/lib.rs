@@ -129,6 +129,7 @@ pub enum Origin {
 pub struct TxState {
     pub open: bool,
     pub statements: u32,
+    pub failed: bool,
 }
 
 impl ExecOptions {

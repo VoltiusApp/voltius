@@ -409,6 +409,7 @@ async fn check_cancel(case: &Case, session: &mut dyn Session, stream: bool) {
     let (result, ()) = tokio::join!(guarded, cancel_soon);
     let result = result.expect("cancel did not stop the query");
     let closes = stream || case.engine == Engine::Mssql;
+    assert_eq!(canceller.closes(), closes);
     let expected = if closes {
         DbErrorKind::Closed
     } else {
@@ -1374,6 +1375,7 @@ fn opened(statements: u32) -> TxState {
     TxState {
         open: true,
         statements,
+        failed: false,
     }
 }
 
@@ -1422,6 +1424,18 @@ async fn check_manual_transaction(case: &Case, session: &mut dyn Session) {
             assert_eq!(chunk.rows.len(), 2);
             assert_eq!(session.transaction(), opened(1));
             ended(session, false).await;
+
+            collect(session, &insert(4), MANUAL).await;
+            let broken = session.execute("RELEASE SAVEPOINT voltius_missing", &MANUAL, &mut sink);
+            assert!(broken.await.is_err());
+            assert!(session.transaction().failed, "{:?}", session.transaction());
+            let refused = session.end_transaction(true).await.unwrap_err();
+            assert!(
+                refused.message.contains("nothing was committed"),
+                "{refused:?}"
+            );
+            assert_eq!(session.transaction(), TxState::default());
+            assert_eq!(first_cell(other.as_mut(), &count).await, Value::Int(1));
         }
         Engine::Mysql | Engine::Mariadb => {
             collect(session, &insert(3), MANUAL).await;
