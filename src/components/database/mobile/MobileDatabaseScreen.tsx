@@ -124,8 +124,10 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   );
 }
 
-function ChipButton({ icon, iconClassName, label, ariaLabel, className, disabled, onClick }: {
-  icon?: string; iconClassName?: string; label: string; ariaLabel: string; className: string; disabled?: boolean; onClick: () => void;
+/** `shrinks` lets the chip give way to its neighbours; `narrowLabel` replaces `label` on phones under 400px wide. */
+function ChipButton({ icon, iconClassName, label, narrowLabel, ariaLabel, className, shrinks, disabled, onClick }: {
+  icon?: string; iconClassName?: string; label: string; narrowLabel?: string; ariaLabel: string; className: string; shrinks?: boolean; disabled?: boolean;
+  onClick: () => void;
 }) {
   return (
     <button
@@ -133,12 +135,17 @@ function ChipButton({ icon, iconClassName, label, ariaLabel, className, disabled
       aria-haspopup="listbox"
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}
-      className={`shrink-0 flex items-center gap-1.5 text-sm aria-disabled:opacity-50 ${className}`}
+      className={`${shrinks ? "min-w-0" : "shrink-0"} flex items-center gap-1.5 text-sm aria-disabled:opacity-50 ${className}`}
       style={selectableChipStyle(false)}
       onClick={onClick}
     >
-      {icon && <Icon icon={icon} width={16} className={iconClassName} />}
-      <span className="truncate">{label}</span>
+      {icon && <Icon icon={icon} width={16} className={`shrink-0 ${iconClassName ?? ""}`} />}
+      {narrowLabel ? (
+        <>
+          <span className="truncate max-[399px]:hidden">{label}</span>
+          <span className="truncate min-[400px]:hidden">{narrowLabel}</span>
+        </>
+      ) : <span className="truncate">{label}</span>}
       <Icon icon="lucide:chevron-down" width={16} className="shrink-0" />
     </button>
   );
@@ -370,16 +377,18 @@ function QueryView({ sessionId, session, connection, viewRef, connected, onShowT
             {picker.options && (
               <ChipButton
                 icon={picker.unavailable ? "lucide:triangle-alert" : DATABASE_ICON}
-                iconClassName={picker.unavailable ? "shrink-0 text-(--t-status-warning)" : undefined}
+                iconClassName={picker.unavailable ? "text-(--t-status-warning)" : undefined}
                 label={picker.options.find((o) => o.value === picker.value)?.label ?? ""}
                 ariaLabel={t("database.workspace.toolbar.database")}
                 className="h-12 px-4 rounded-full max-w-[40%]"
+                shrinks
                 disabled={!!picker.locked}
                 onClick={openPicker}
               />
             )}
             <ChipButton
               label={rowLimitLabel(t, tab.rowLimit)}
+              narrowLabel={formatNumber(tab.rowLimit)}
               ariaLabel={t("database.workspace.toolbar.rowLimit")}
               className="h-12 px-4 rounded-full"
               onClick={() => setSheet("limit")}

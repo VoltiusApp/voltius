@@ -18,8 +18,10 @@ const onTab = (tab: Partial<DbQueryTab>) => useDatabaseStore.setState((s) => {
   return { sessions: { ...s.sessions, [ID]: next } };
 });
 
+const loadSchemaOf = useDatabaseStore.getState().loadSchema;
+
 beforeEach(() => {
-  useDatabaseStore.setState({ sessions: {} });
+  useDatabaseStore.setState({ sessions: {}, loadSchema: loadSchemaOf });
   useDatabaseStore.getState().ensure(ID, "postgres");
 });
 
@@ -30,6 +32,21 @@ test("a query tab on a gone database says so and opens the picker", () => {
   screen.getByText(/database\.workspace\.toolbar\.databaseGone:gone/);
   fireEvent.click(screen.getByRole("button", { name: "database.workspace.toolbar.pickDatabase" }));
   expect(onPick).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button", { name: "common.action.retry" })).toBeNull();
+});
+
+test("a schema that failed to load offers a retry that reloads it", () => {
+  onTab({ database: "a" });
+  const loadSchema = vi.fn(async () => {});
+  useDatabaseStore.setState((s) => ({
+    loadSchema,
+    sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: { a: { tree: null, loading: false, error: new Error("connection lost") } } } },
+  }));
+  render(<TabDatabaseError sessionId={ID} session={session()} className="" onPick={() => {}} />);
+  screen.getByText(/connection lost/);
+  screen.getByRole("button", { name: "database.workspace.toolbar.pickDatabase" });
+  fireEvent.click(screen.getByRole("button", { name: "common.action.retry" }));
+  expect(loadSchema).toHaveBeenCalledWith(ID, "a", true);
 });
 
 test("a table tab shows the same error without a way to pick", () => {

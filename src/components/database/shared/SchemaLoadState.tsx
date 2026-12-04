@@ -38,10 +38,10 @@ export function TabDatabaseError({ sessionId, session, className, onPick }: {
   sessionId: string; session: DbSessionState; className: string; onPick?: () => void;
 }) {
   const { t } = useTranslation();
-  const { options, unavailable } = useTabDatabase(sessionId, session);
+  const { options, unavailable, retry } = useTabDatabase(sessionId, session);
   if (!unavailable) return null;
   const pick = onPick && options && !activeTab(session).table ? { label: t("database.workspace.toolbar.pickDatabase"), run: onPick } : undefined;
-  return <LoadError className={className} message={unavailable} action={pick} />;
+  return <LoadError className={className} message={unavailable} action={pick} onRetry={retry ?? undefined} />;
 }
 
 function LoadError({ className, message, onRetry, action }: {
