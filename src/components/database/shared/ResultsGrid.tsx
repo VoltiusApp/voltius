@@ -70,8 +70,9 @@ export interface GridEditor extends CellEditing {
   rowMenu?: (keys: readonly RowKey[], cell: GridCell) => ContextMenuItem[];
   /** Shows the grid's hints in the caller's pill instead of its own. */
   onHint?: (hint: string) => void;
-  /** A row Add row just staged: the grid makes it active, selects it and scrolls to it. */
+  /** A row Add row just staged: the grid makes it active, selects it and scrolls to it, then calls `onRevealed`. */
   reveal?: RowKey | null;
+  onRevealed?: () => void;
 }
 
 interface Props {
@@ -152,11 +153,13 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
   const revealed = useRef<RowKey | null>(null);
 
   useEffect(() => {
-    const key = editor?.reveal;
+    const key = editor?.reveal ?? null;
+    if (!key) revealed.current = null;
     if (!editor || !key || revealed.current === key) return;
     const at = indexOf(key);
     if (at < 0) return;
     revealed.current = key;
+    editor.onRevealed?.();
     setActive({ row: key, col: Math.max(0, editor.columnEditable.indexOf(true)) });
     editor.onSelect(new Set([key]));
     virtualizer.scrollToIndex(at);
@@ -259,6 +262,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     const col = Math.min(columns.length - 1, Math.max(0, active.col + step[1]));
     setActive({ row: rows[index].key, col });
     if (step[0]) select(new Set([rows[index].key]));
+    window.getSelection()?.removeAllRanges();
     virtualizer.scrollToIndex(index);
   };
 

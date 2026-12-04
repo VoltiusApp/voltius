@@ -569,6 +569,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     rowMenu,
     onHint: setHint,
     reveal,
+    onRevealed: () => setReveal(null),
   };
   const review = reviewing && editing.count > 0 && editing.plan;
 

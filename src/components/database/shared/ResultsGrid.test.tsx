@@ -193,6 +193,16 @@ test("a new row becomes active only when Add row asks for it", () => {
   expect(editor.onPaste).toHaveBeenCalledWith({ row: "n0", col: 0 });
 });
 
+test("the same new row key is shown again after the caller clears it", () => {
+  const editor = editorWith();
+  const onRevealed = vi.fn();
+  const { rerender } = render(grid({ ...editor, reveal: "n0", onRevealed }));
+  rerender(grid({ ...editor, reveal: null, onRevealed }));
+  rerender(grid({ ...editor, reveal: "n0", onRevealed }));
+  expect(editor.onSelect).toHaveBeenCalledTimes(2);
+  expect(onRevealed).toHaveBeenCalledTimes(2);
+});
+
 test("Space opens the inspector", () => {
   const editor = renderEditable();
   fireEvent.click(cellAt(0, 0));
