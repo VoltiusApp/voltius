@@ -68,6 +68,10 @@ export interface GridEditor extends CellEditing {
   onInspect?: () => void;
   onActiveRow?: (key: RowKey | null) => void;
   rowMenu?: (keys: readonly RowKey[], cell: GridCell) => ContextMenuItem[];
+  /** Shows the grid's hints in the caller's pill instead of its own. */
+  onHint?: (hint: string) => void;
+  /** A row Add row just staged: the grid makes it active, selects it and scrolls to it. */
+  reveal?: RowKey | null;
 }
 
 interface Props {
@@ -102,7 +106,8 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
   const [active, setActive] = useState<GridCell | null>(null);
   const [editing, setEditing] = useState<GridCell | null>(null);
   const [pending, setPending] = useState<GridCell | null>(null);
-  const [hint, setHint] = useTransientHint();
+  const [ownHint, setOwnHint] = useTransientHint();
+  const setHint = editor?.onHint ?? setOwnHint;
   const anchor = useRef<RowKey | null>(null);
   const menu = useContextMenu();
   const [menuAt, setMenuAt] = useState<{ keys: readonly RowKey[]; cell: GridCell } | null>(null);
@@ -144,17 +149,19 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
 
   const indexOf = (key: RowKey) => rows.findIndex((r) => r.key === key);
   const inGridOrder = (keys: ReadonlySet<RowKey>) => rows.filter((r) => keys.has(r.key)).map((r) => r.key);
-  const last = rows[rows.length - 1];
-  const addedKey = last?.state === "added" ? last.key : null;
+  const revealed = useRef<RowKey | null>(null);
 
   useEffect(() => {
-    if (!addedKey || !editor) return;
-    const col = Math.max(0, editor.columnEditable.indexOf(true));
-    setActive({ row: addedKey, col });
-    editor.onSelect(new Set([addedKey]));
-    virtualizer.scrollToIndex(rows.length - 1);
+    const key = editor?.reveal;
+    if (!editor || !key || revealed.current === key) return;
+    const at = indexOf(key);
+    if (at < 0) return;
+    revealed.current = key;
+    setActive({ row: key, col: Math.max(0, editor.columnEditable.indexOf(true)) });
+    editor.onSelect(new Set([key]));
+    virtualizer.scrollToIndex(at);
     scrollRef.current?.focus();
-  }, [addedKey]);
+  });
 
   const pick = (e: MouseEvent, row: GridRow, col: number) => {
     setActive({ row: row.key, col });
@@ -217,13 +224,15 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
       editor.onUndo();
       return;
     }
+    // Keys from the footer's buttons bubble here too; those keep their own meaning.
+    if (e.target !== e.currentTarget) return;
     if (editor.onPaste && matchShortcut("paste", e.nativeEvent)) {
       e.preventDefault();
       if (active) editor.onPaste(active);
       else setHint(t("database.workspace.paste.pickCell"));
       return;
     }
-    if (editor.onCopy && matchShortcut("copy", e.nativeEvent)) {
+    if (editor.onCopy && matchShortcut("copy", e.nativeEvent) && (window.getSelection()?.isCollapsed ?? true)) {
       const keys = inGridOrder(selected);
       if (!keys.length && active) keys.push(active.row);
       if (!keys.length) return;
@@ -300,7 +309,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
         </div>
         {footer}
       </div>
-      <HintPill hint={hint} />
+      <HintPill hint={ownHint} />
       {menu.pos && menuAt && editor?.rowMenu && (
         <ContextMenu pos={menu.pos} onClose={menu.close} items={editor.rowMenu(menuAt.keys, menuAt.cell)} />
       )}

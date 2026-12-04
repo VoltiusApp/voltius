@@ -176,6 +176,8 @@
       "rowMenu": {
         "inspect": "Inspect row",
         "copy": "Copy rows",
+        "copyValue": "Copy value",
+        "copyRow": "Copy row",
         "paste": "Paste"
       },
       "inspector": {

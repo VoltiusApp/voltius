@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("react-i18next", () => ({
@@ -23,34 +24,37 @@ const gridRow = (key: string, id: number, paid: boolean, state: GridRow["state"]
 };
 const rows = [gridRow("r4", 1, true), gridRow("r9", 2, false), gridRow("n0", 3, false, "added")];
 
-const grid = (editor?: GridEditor) => (
+const saved = rows.slice(0, 2);
+const grid = (editor?: GridEditor, shown = rows, footer?: ReactNode) => (
   <ResultsGrid
     columns={columns}
-    measured={rows.map((r) => [...r.cells])}
-    rows={rows}
+    measured={shown.map((r) => [...r.cells])}
+    rows={shown}
     kinds={["number", "number", "mono"]}
     query=""
     marks={["primary", "foreign", null]}
     editor={editor}
+    footer={footer}
   />
 );
 
-const renderEditable = (extra: Partial<GridEditor> = {}) => {
-  const editor = {
-    columnEditable: [true, true, true],
-    nullable: [false, false, false],
-    blocked: null,
-    selected: new Set<string>(),
-    onSelect: vi.fn(),
-    onSet: vi.fn(),
-    onUndo: vi.fn(),
-    onPaste: vi.fn(),
-    onCopy: vi.fn(),
-    onInspect: vi.fn(),
-    rowMenu: vi.fn(() => [{ label: "Inspect row", onClick: () => {} }]),
-    ...extra,
-  };
-  render(grid(editor));
+const editorWith = (extra: Partial<GridEditor> = {}) => ({
+  columnEditable: [true, true, true],
+  nullable: [false, false, false],
+  blocked: null,
+  selected: new Set<string>(),
+  onSelect: vi.fn(),
+  onSet: vi.fn(),
+  onUndo: vi.fn(),
+  onPaste: vi.fn(),
+  onCopy: vi.fn(),
+  onInspect: vi.fn(),
+  rowMenu: vi.fn(() => [{ label: "Inspect row", onClick: () => {} }]),
+  ...extra,
+});
+const renderEditable = (extra: Partial<GridEditor> = {}, shown = saved, footer?: ReactNode) => {
+  const editor = editorWith(extra);
+  render(grid(editor, shown, footer));
   return editor;
 };
 const cellAt = (row: number, col: number) => screen.getAllByRole("row")[row].children[col + 1] as HTMLElement;
@@ -141,6 +145,52 @@ test("Ctrl+C with nothing chosen leaves the browser's copy", () => {
   const editor = renderEditable();
   expect(fireEvent.keyDown(screen.getByRole("grid"), chord("c"))).toBe(true);
   expect(editor.onCopy).not.toHaveBeenCalled();
+});
+
+test("Ctrl+C with text selected in a cell leaves the browser's copy", () => {
+  const editor = renderEditable();
+  fireEvent.click(cellAt(0, 1));
+  const range = document.createRange();
+  range.selectNodeContents(cellAt(0, 1));
+  window.getSelection()?.addRange(range);
+  try {
+    expect(fireEvent.keyDown(screen.getByRole("grid"), chord("c"))).toBe(true);
+    expect(editor.onCopy).not.toHaveBeenCalled();
+  } finally {
+    window.getSelection()?.removeAllRanges();
+  }
+});
+
+test("Space, Ctrl+V and Ctrl+C on a footer button keep the button's meaning", () => {
+  const editor = renderEditable({}, saved, <button type="button">Retry</button>);
+  fireEvent.click(cellAt(0, 0));
+  const retry = screen.getByRole("button", { name: "Retry" });
+  expect(fireEvent.keyDown(retry, { key: " " })).toBe(true);
+  expect(fireEvent.keyDown(retry, chord("v"))).toBe(true);
+  expect(fireEvent.keyDown(retry, chord("c"))).toBe(true);
+  expect(editor.onInspect).not.toHaveBeenCalled();
+  expect(editor.onPaste).not.toHaveBeenCalled();
+  expect(editor.onCopy).not.toHaveBeenCalled();
+});
+
+test("with onHint, the grid's hints go there instead of its own pill", () => {
+  const onHint = vi.fn();
+  renderEditable({ onHint });
+  fireEvent.keyDown(screen.getByRole("grid"), chord("v"));
+  expect(onHint).toHaveBeenCalledWith("database.workspace.paste.pickCell");
+  expect(screen.queryByText("database.workspace.paste.pickCell")).toBeNull();
+});
+
+test("a new row becomes active only when Add row asks for it", () => {
+  const editor = editorWith();
+  const { rerender } = render(grid(editor));
+  expect(editor.onSelect).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByRole("grid"), chord("v"));
+  expect(editor.onPaste).not.toHaveBeenCalled();
+  rerender(grid({ ...editor, reveal: "n0" }));
+  expect(editor.onSelect).toHaveBeenCalledExactlyOnceWith(new Set(["n0"]));
+  fireEvent.keyDown(screen.getByRole("grid"), chord("v"));
+  expect(editor.onPaste).toHaveBeenCalledWith({ row: "n0", col: 0 });
 });
 
 test("Space opens the inspector", () => {

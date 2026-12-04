@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
@@ -185,17 +185,20 @@ export function HintPill({ hint, className = "bottom-3" }: { hint: string | null
   );
 }
 
-type EditButtonProps = Omit<ComponentProps<typeof ToolbarButton>, "onClick"> & { block: string | null; onClick: () => void };
+type EditButtonProps = Omit<ComponentProps<typeof ToolbarButton>, "onClick"> & {
+  block?: string | null;
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
+};
 
-/** A toolbar action greyed out with `block` as its reason. */
-export function EditButton({ block, onClick, title, ...rest }: EditButtonProps) {
+/** A results toolbar button, greyed out with `block` as its reason. */
+export function EditButton({ block = null, onClick, title, ...rest }: EditButtonProps) {
   return (
     <ToolbarButton
       iconSize={14}
       className="h-7! px-2.5! text-xs!"
       aria-disabled={!!block || undefined}
       title={block ?? title}
-      onClick={() => { if (!block) onClick(); }}
+      onClick={(e) => { if (!block) onClick(e); }}
       {...rest}
     />
   );

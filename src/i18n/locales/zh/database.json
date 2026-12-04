@@ -165,6 +165,8 @@
       "rowMenu": {
         "inspect": "查看行",
         "copy": "复制行",
+        "copyValue": "复制值",
+        "copyRow": "复制此行",
         "paste": "粘贴"
       },
       "inspector": {

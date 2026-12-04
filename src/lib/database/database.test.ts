@@ -102,6 +102,10 @@ describe("toTsv", () => {
     const tsv = toTsv([col("id"), col("note")], [[int(1), text('a\tb')], [NULL, text('say "hi"')]]);
     expect(tsv).toBe('id\tnote\n1\t"a\tb"\n\t"say ""hi"""');
   });
+
+  it("leaves the header out without columns", () => {
+    expect(toTsv(null, [[int(1), text("a")], [NULL, text("b")]])).toBe("1\ta\n\tb");
+  });
 });
 
 describe("cardTitle", () => {

@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Table tabs scroll through tables of any size: rows load in chunks as you scroll, column headers sort on the server, and the row count shows the database's estimate with an exact count one click away. Long values show a preview and load in full when you edit, copy or export them.
 - Result grids number their rows, mark primary and foreign key columns, and show booleans as a coloured dot. Two new settings under Appearance: compact rows, and alternate row colours (on by default).
 - Table tabs filter the whole table on the server: add filters by column with operators that fit its type, write your own WHERE condition, or turn a search into "search all rows". Filters are saved with the tab, the row count counts the matches, and "Open as query" keeps them. Thanks to @KyuubiDDragon, whose #996 was the reference.
-- On desktop, a row inspector beside the results shows the selected row as a form you can edit (press Space or right-click a row), and cells copied from a spreadsheet paste into the grid as staged changes, adding rows past the end when the whole result is loaded. Right-click a row to copy, paste, inspect or delete it. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- On desktop, a row inspector beside the results shows the selected row as a form you can edit (press Space or right-click a row), and cells copied from a spreadsheet paste into the grid as staged changes, adding rows past the end when the whole result is loaded. Right-click a cell to copy its value, or a row to copy, paste, inspect or delete it. Thanks to @KyuubiDDragon, whose #996 was the reference.
 
 ## [0.90.1] - 2026-12-03
 

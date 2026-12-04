@@ -187,6 +187,8 @@
       "rowMenu": {
         "inspect": "Inspecionar linha",
         "copy": "Copiar linhas",
+        "copyValue": "Copiar valor",
+        "copyRow": "Copiar linha",
         "paste": "Colar"
       },
       "inspector": {

@@ -198,6 +198,8 @@
       "rowMenu": {
         "inspect": "Prohlédnout řádek",
         "copy": "Kopírovat řádky",
+        "copyValue": "Kopírovat hodnotu",
+        "copyRow": "Kopírovat řádek",
         "paste": "Vložit"
       },
       "inspector": {

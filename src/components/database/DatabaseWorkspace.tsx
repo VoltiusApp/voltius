@@ -21,7 +21,8 @@ import { Pills } from "@/components/shared/Pills";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
 import { toTsv } from "@/lib/database/results";
 import { resultIndex, type GridRow, type RowKey } from "@/lib/database/editing";
-import { MAX_PASTE_CELLS, planPaste } from "@/lib/database/paste";
+import { MAX_PASTE_CELLS, holdsWholeResult, planPaste } from "@/lib/database/paste";
+import { cellText } from "@/lib/database/values";
 import { readClipboard, writeClipboard } from "@/utils/clipboard";
 import { formatNumber } from "@/utils/localeFormat";
 import { primaryModifierLabel } from "@/utils/primaryModifier";
@@ -409,11 +410,11 @@ function RunHint() {
 }
 
 function rowsDeleteToggle(rows: readonly GridRow[], keys: readonly RowKey[]) {
-  return deleteToggle(keys.length > 0 && keys.every((k) => rows.find((r) => r.key === k)?.state === "deleted"), true);
+  return deleteToggle(keys.length > 0 && keys.every((k) => rows.find((r) => r.key === k)?.state === "deleted"), keys.length !== 1);
 }
 
-function EditControls({ editing, selection, applying, onReview }: {
-  editing: ResultEditing; selection: ReadonlySet<RowKey>; applying: boolean; onReview: () => void;
+function EditControls({ editing, selection, applying, onAdd, onReview }: {
+  editing: ResultEditing; selection: ReadonlySet<RowKey>; applying: boolean; onAdd: () => void; onReview: () => void;
 }) {
   const { t } = useTranslation();
   const { blocked, count, canUndo, dispatch, rows } = editing;
@@ -423,7 +424,7 @@ function EditControls({ editing, selection, applying, onReview }: {
   const nothing = busy ?? (count === 0 ? t("database.workspace.edit.noChanges") : null);
   return (
     <div className="flex items-center gap-1.5">
-      <EditButton compact icon="lucide:plus" label={t("database.workspace.edit.addRow")} block={blocked} onClick={() => dispatch({ type: "add" })} />
+      <EditButton compact icon="lucide:plus" label={t("database.workspace.edit.addRow")} block={blocked} onClick={onAdd} />
       <EditButton
         compact
         icon={toggle.icon}
@@ -481,6 +482,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const [reviewing, setReviewing] = useState(false);
   const [inspecting, setInspecting] = useState(false);
   const [activeRow, setActiveRow] = useState<RowKey | null>(null);
+  const [reveal, setReveal] = useState<RowKey | null>(null);
   const [hint, setHint] = useTransientHint();
   const columns = result?.columns;
   useEffect(() => setSelection(new Set()), [columns]);
@@ -491,17 +493,26 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     searchRef.current?.focus();
     searchRef.current?.select();
   };
-  const copyRows = async (rows: readonly GridRow[]) => {
-    if (!result?.columns) return;
+  const wholeCells = async (rows: readonly GridRow[]) => {
     const shown = rows.map((r) => resultIndex(r.key));
-    const { rows: whole } = await completeRows(sessionId, tab.id, shown.flatMap((i) => (i === null ? [] : [i]))).catch(() => result);
-    const cells = rows.map((r, n) => r.cells.map((v, c) => (v.t === "text_preview" ? whole[shown[n] ?? -1]?.[c] ?? v : v)));
-    await writeClipboard(toTsv(result.columns, cells));
+    const { rows: whole } = await completeRows(sessionId, tab.id, shown.flatMap((i) => (i === null ? [] : [i]))).catch(() => ({ rows: [] }));
+    return rows.map((r, n) => r.cells.map((v, c) => (v.t === "text_preview" ? whole[shown[n] ?? -1]?.[c] ?? v : v)));
+  };
+  const copyRows = async (rows: readonly GridRow[], header: boolean) => {
+    if (!result?.columns) return;
+    await writeClipboard(toTsv(header ? result.columns : null, await wholeCells(rows)));
     flash();
   };
   const copyKeys = (keys: readonly RowKey[]) => {
     const chosen = new Set(keys);
-    void copyRows(editing.rows.filter((r) => chosen.has(r.key)));
+    void copyRows(editing.rows.filter((r) => chosen.has(r.key)), false);
+  };
+  const copyValue = async ({ row: key, col }: GridCell) => {
+    const row = editing.rows.find((r) => r.key === key);
+    if (!row) return;
+    const [cells] = await wholeCells([row]);
+    await writeClipboard(cellText(cells[col]));
+    flash();
   };
   const paste = async (anchor: GridCell) => {
     const { plan, blocked } = editing;
@@ -512,7 +523,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     } catch (e) {
       return setHint(describeError(e, t));
     }
-    const complete = tab.browse ? !tab.browse.more : !result?.summary?.truncated;
+    const complete = holdsWholeResult(tab, indices.length);
     const planned = planPaste(text, { columns, plan, rows: editing.rows, anchor, selected: selection, complete });
     if ("tooLarge" in planned) return setHint(t("database.workspace.paste.tooLarge", { max: formatNumber(MAX_PASTE_CELLS) }));
     const { action, pasted, skipped } = planned;
@@ -527,7 +538,13 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     const blocked = editing.blocked ?? undefined;
     return [
       { label: t("database.workspace.rowMenu.inspect"), icon: "lucide:panel-right", shortcut: "Space", onClick: inspect },
-      { label: t("database.workspace.rowMenu.copy"), icon: "lucide:copy", shortcut: copyHint, onClick: () => copyKeys(keys) },
+      { label: t("database.workspace.rowMenu.copyValue"), icon: "lucide:clipboard-copy", divider: true, onClick: () => void copyValue(cell) },
+      {
+        label: t(keys.length === 1 ? "database.workspace.rowMenu.copyRow" : "database.workspace.rowMenu.copy"),
+        icon: "lucide:copy",
+        shortcut: copyHint,
+        onClick: () => copyKeys(keys),
+      },
       {
         label: t("database.workspace.rowMenu.paste"),
         icon: "lucide:clipboard-paste",
@@ -550,6 +567,8 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     onInspect: inspect,
     onActiveRow: setActiveRow,
     rowMenu,
+    onHint: setHint,
+    reveal,
   };
   const review = reviewing && editing.count > 0 && editing.plan;
 
@@ -561,7 +580,13 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
           {result.columns && (
             <>
               <div className="ml-auto">
-                <EditControls editing={editing} selection={selection} applying={tab.applying} onReview={() => setReviewing(true)} />
+                <EditControls
+                  editing={editing}
+                  selection={selection}
+                  applying={tab.applying}
+                  onAdd={() => setReveal(editing.addRow())}
+                  onReview={() => setReviewing(true)}
+                />
               </div>
               <SearchAllOffer sessionId={sessionId} tab={tab}>
                 <FilterInput
@@ -573,22 +598,18 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
                   inputRef={searchRef}
                 />
               </SearchAllOffer>
-              <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={() => void copyRows(editing.rows)} />
-              <ToolbarButton
+              <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={() => void copyRows(editing.rows, true)} />
+              <EditButton
                 compact
                 pressed={inspecting}
                 icon="lucide:panel-right"
-                iconSize={14}
                 label={t("database.workspace.inspector.toggle")}
-                className="h-7! px-2.5! text-xs!"
                 onClick={() => setInspecting(!inspecting)}
               />
-              <ToolbarButton
+              <EditButton
                 icon="lucide:download"
-                iconSize={14}
                 label={t("database.export.button")}
                 aria-haspopup="menu"
-                className="h-7! px-2.5! text-xs!"
                 onClick={(e) => exportMenu.openAt(e.currentTarget.getBoundingClientRect())}
               />
               {exportMenu.pos && (
@@ -623,6 +644,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
             </div>
             {inspecting && (
               <RowInspector
+                key={tab.id}
                 sessionId={sessionId}
                 tab={tab}
                 row={editing.rows.find((r) => r.key === activeRow) ?? null}
@@ -644,13 +666,11 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
               title={editing.reviewTitle}
               onBack={() => setReviewing(false)}
               actions={(
-                <ToolbarButton
+                <EditButton
                   variant="accent"
                   icon="lucide:check"
-                  iconSize={14}
-                  className="h-7! px-2.5! text-xs!"
                   label={t("database.workspace.edit.apply")}
-                  disabled={!!editing.locked}
+                  block={editing.locked}
                   onClick={() => { setReviewing(false); editing.apply(); }}
                 />
               )}

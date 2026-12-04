@@ -176,6 +176,8 @@
       "rowMenu": {
         "inspect": "Satırı incele",
         "copy": "Satırları kopyala",
+        "copyValue": "Değeri kopyala",
+        "copyRow": "Satırı kopyala",
         "paste": "Yapıştır"
       },
       "inspector": {

@@ -176,6 +176,8 @@
       "rowMenu": {
         "inspect": "Zeile ansehen",
         "copy": "Zeilen kopieren",
+        "copyValue": "Wert kopieren",
+        "copyRow": "Zeile kopieren",
         "paste": "Einfügen"
       },
       "inspector": {
