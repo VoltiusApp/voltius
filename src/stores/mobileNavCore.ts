@@ -43,6 +43,10 @@ export interface MobileNavState {
 
 export const initialMobileNavState: MobileNavState = { tab: "hosts", stack: [], sheet: null };
 
+/** The database sessions whose screen is on `from` but not on `to`: leaving it closes them. */
+export const droppedDatabaseSessions = (from: readonly MobileScreen[], to: readonly MobileScreen[]): string[] =>
+  from.flatMap((s) => (s.kind === "database" && !to.some((x) => x.kind === "database" && x.sessionId === s.sessionId) ? [s.sessionId] : []));
+
 /**
  * Hardware back: close sheet → pop stack → return to hosts tab → unhandled
  * (unhandled lets the system background the app).

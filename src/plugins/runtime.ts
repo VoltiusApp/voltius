@@ -1,6 +1,5 @@
 import { invoke } from "@/lib/invoke";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { settleWithin } from "@/lib/settleWithin";
 import { closePfTunnel, getPfState, openPfTunnel } from "@/services/portForwardingTunnels";
 import { whenLoginSyncSettled } from "@/services/loginSyncGate";
 import { resolvePort } from "@/plugins/domains/ports";
@@ -159,6 +158,7 @@ import { isRetiredPlugin } from "./retired";
 import { base64ToBytes, bytesToBase64, hexToBytes } from "@/utils/base64";
 import { base64ToByteArray } from "@/services/teamVaultSyncCore";
 import { closeSessionTabs } from "@/services/closeSession";
+import { addQuitHook } from "@/services/appQuit";
 import { primaryModifierLabel, primaryOnly } from "@/utils/primaryModifier";
 
 function pluginSource(manifest: PluginManifest): NotificationSource {
@@ -241,14 +241,12 @@ async function resolveConnectionRecord(connectionId: string): Promise<Connection
 const _onConnectionEstablished = new Set<(conn: PluginConnection) => void>();
 const _onConnectionClosed = new Set<(conn: PluginConnection) => void>();
 const _onSessionActivated = new Set<(session: PluginSession) => void>();
-const _onBeforeQuit = new Set<() => void | Promise<void>>();
 // sessions namespace listeners (separate from lifecycle so sessions:read permission can gate them)
 const _onSessionConnected = new Set<(session: PluginSession) => void>();
 const _onSessionDisconnected = new Set<(session: PluginSession) => void>();
 const _onSessionTabActivated = new Set<(session: PluginSession) => void>();
 
 let _lifecycleUnsubscribe: (() => void) | null = null;
-let _quitHandlerRegistered = false;
 
 function safeCall<T>(cb: (arg: T) => unknown, arg: T) {
   try { cb(arg); } catch (e) { console.warn("[plugin-runtime] lifecycle callback error", e); }
@@ -304,45 +302,6 @@ function ensureLifecycleSetup() {
 
     prevSessions = currentMap;
     prevActiveId = activeSessionId;
-  });
-}
-
-async function ensureQuitHandler() {
-  if (_quitHandlerRegistered) return;
-  _quitHandlerRegistered = true;
-  const { getCurrentWindow } = await import("@tauri-apps/api/window");
-  const win = getCurrentWindow();
-  // win.destroy() deadlocks on Windows (message pump waiting for handler
-  // to return, handler waiting for destroy to be processed by message pump).
-  // Use a Rust-side exit instead, which bypasses the JS/WebView2 layer.
-  const quit = () => { invoke("force_quit").catch(() => {}); };
-  await win.onCloseRequested(async (event) => {
-    event.preventDefault();
-    const callbacks = [..._onBeforeQuit];
-    if (callbacks.length === 0) {
-      quit();
-      return;
-    }
-    // A hidden window over a live process is worse than a slow close, so the
-    // exit is armed up front: it survives a throw or an invoke that never lands.
-    const fallback = setTimeout(quit, 6000);
-    // Without this the window stays up for the whole wait, which reads as a
-    // hang when a quit hook does network work (gist-sync pushes on exit).
-    // Awaited, because a window the user reopened is only distinguishable from
-    // a hide that failed once the hide itself has landed.
-    const hidden = await settleWithin(win.hide().then(() => true), 1000, false);
-    try {
-      await Promise.race([
-        Promise.allSettled(callbacks.map(async (cb) => cb())),
-        new Promise<void>((r) => setTimeout(r, 5000)),
-      ]);
-    } finally {
-      clearTimeout(fallback);
-      // Single-instance raises the window when the user relaunches Voltius
-      // mid-wait. Exiting then would close an app the user just reopened.
-      const reopened = hidden && (await settleWithin(win.isVisible(), 1000, false));
-      if (!reopened) quit();
-    }
   });
 }
 
@@ -1857,6 +1816,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       async close(sessionId) {
         requirePerm(manifest, "sessions:write");
         const result = closeSessionTabs([sessionId]);
+        if (result.asked.length > 0) throw new Error(`transaction_open: session "${sessionId}" has an open transaction; the user is asked to roll it back`);
         if (result.kept.length > 0) throw new Error(`tab_locked: session "${sessionId}" is locked by the user`);
         await result.settled;
       },
@@ -2179,11 +2139,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         _settingsListeners.get(id)!.add(cb);
         return () => _settingsListeners.get(id)?.delete(cb);
       },
-      onBeforeQuit(cb) {
-        void ensureQuitHandler();
-        _onBeforeQuit.add(cb);
-        return () => _onBeforeQuit.delete(cb);
-      },
+      onBeforeQuit: addQuitHook,
       waitForLoginSync: whenLoginSyncSettled,
     },
 

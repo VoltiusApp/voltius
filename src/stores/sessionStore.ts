@@ -46,6 +46,7 @@ import { revealSession } from "@/services/tabActivation";
 import { isMobileShell } from "@/utils/platform";
 import { closeWebPane } from "@/services/webHost";
 import { useMobileNavStore } from "./mobileNavStore";
+import { droppedDatabaseSessions } from "./mobileNavCore";
 import { connectionTarget, refuseOrThrow, refuseWhilePreviewing } from "@/services/previewGuard";
 
 /** `background: true` opens the session without taking the user's active tab. */
@@ -1370,8 +1371,5 @@ useSessionStore.subscribe((state, prev) => {
 
 useMobileNavStore.subscribe((state, prev) => {
   if (state.stack === prev.stack) return;
-  for (const screen of prev.stack) {
-    if (screen.kind !== "database" || state.stack.some((x) => x.kind === "database" && x.sessionId === screen.sessionId)) continue;
-    void useSessionStore.getState().disconnect(screen.sessionId);
-  }
+  for (const id of droppedDatabaseSessions(prev.stack, state.stack)) void useSessionStore.getState().disconnect(id);
 });

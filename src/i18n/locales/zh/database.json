@@ -433,7 +433,8 @@
       "close": {
         "title": "在事务未结束时关闭？",
         "message_other": "关闭将回滚 {{database}} 上的 {{count}} 个打开的事务；其更改将丢失。",
-        "confirm": "回滚并关闭"
+        "confirm": "回滚并关闭",
+        "quit": "回滚并退出"
       }
     },
     "activity": {

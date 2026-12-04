@@ -461,7 +461,8 @@
         "title": "Mit offener Transaktion schließen?",
         "message_one": "Beim Schließen wird {{count}} offene Transaktion in {{database}} zurückgerollt; ihre Änderungen gehen verloren.",
         "message_other": "Beim Schließen werden {{count}} offene Transaktionen in {{database}} zurückgerollt; ihre Änderungen gehen verloren.",
-        "confirm": "Zurückrollen und schließen"
+        "confirm": "Zurückrollen und schließen",
+        "quit": "Zurückrollen und beenden"
       }
     },
     "activity": {

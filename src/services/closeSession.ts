@@ -10,7 +10,8 @@ import { useUIStore } from "@/stores/uiStore";
 import { isSessionLocked } from "@/services/tabLock";
 import { activateSessionTab, activateSplitTabPane } from "@/services/tabActivation";
 
-export interface CloseResult { closed: string[]; kept: string[]; settled: Promise<void> }
+/** `asked`: the part of `kept` held for an open transaction until the user confirms. */
+export interface CloseResult { closed: string[]; kept: string[]; asked: string[]; settled: Promise<void> }
 
 /** Tear down a session: leave/stop any multiplayer connection, then disconnect and drop it. */
 export function closeSession(sessionId: string): Promise<void> {
@@ -28,15 +29,26 @@ export function closeSession(sessionId: string): Promise<void> {
   return disconnected;
 }
 
-const inTransaction = (sessionId: string): boolean => {
+export const hasOpenTransaction = (sessionId: string): boolean => {
   const s = useDatabaseStore.getState().sessions[sessionId];
   return !!s && openTransactionCount(s) > 0;
 };
 
+/** Asks before closing those of `sessionIds` with an open transaction, and returns them. */
+export const holdTransactions = (sessionIds: string[], quit = false): string[] => {
+  const open = sessionIds.filter(hasOpenTransaction);
+  if (open.length > 0) useTransactionCloseStore.getState().ask(open, quit);
+  return open;
+};
+
+export const holdsTransactions = (sessionIds: string[]): boolean => holdTransactions(sessionIds).length > 0;
+
+export const holdQuitForTransactions = (): boolean => holdTransactions(Object.keys(useDatabaseStore.getState().sessions), true).length > 0;
+
 /** Locked tabs stay and nudge; without `force`, tabs with an open transaction stay until the user confirms. */
 export function closeSessionTabs(sessionIds: string[], opts: { reportKept?: boolean; force?: boolean } = {}): CloseResult {
   const locked = sessionIds.filter(isSessionLocked);
-  const asked = opts.force ? [] : sessionIds.filter((id) => !locked.includes(id) && inTransaction(id));
+  const asked = opts.force ? [] : holdTransactions(sessionIds.filter((id) => !locked.includes(id)));
   const kept = sessionIds.filter((id) => locked.includes(id) || asked.includes(id));
   const closed = sessionIds.filter((id) => !kept.includes(id));
   const teardowns = closed.map((id) => {
@@ -44,7 +56,6 @@ export function closeSessionTabs(sessionIds: string[], opts: { reportKept?: bool
     useLayoutStore.getState().removeSession(id);
     return disconnected;
   });
-  if (asked.length > 0) useTransactionCloseStore.getState().ask(asked);
   if (locked.length > 0) {
     useLockNudgeStore.getState().nudge(locked);
     if (opts.reportKept) {
@@ -58,7 +69,7 @@ export function closeSessionTabs(sessionIds: string[], opts: { reportKept?: bool
     }
   }
   if (useSessionStore.getState().sessions.length === 0) useUIStore.getState().leaveTerminal();
-  return { closed, kept, settled: Promise.allSettled(teardowns).then(() => undefined) };
+  return { closed, kept, asked, settled: Promise.allSettled(teardowns).then(() => undefined) };
 }
 
 export function closeSplitTabSessions(tabId: string): CloseResult {

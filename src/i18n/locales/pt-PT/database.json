@@ -489,7 +489,8 @@
         "message_one": "Fechar reverte {{count}} transação aberta ({{database}}); as respetivas alterações serão perdidas.",
         "message_many": "Fechar reverte {{count}} transações abertas ({{database}}); as respetivas alterações serão perdidas.",
         "message_other": "Fechar reverte {{count}} transações abertas ({{database}}); as respetivas alterações serão perdidas.",
-        "confirm": "Reverter e fechar"
+        "confirm": "Reverter e fechar",
+        "quit": "Reverter e sair"
       }
     },
     "activity": {

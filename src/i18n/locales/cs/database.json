@@ -517,7 +517,8 @@
         "message_few": "Zavřením se vrátí zpět {{count}} otevřené transakce ({{database}}); jejich změny budou ztraceny.",
         "message_many": "Zavřením se vrátí zpět {{count}} otevřené transakce ({{database}}); jejich změny budou ztraceny.",
         "message_other": "Zavřením se vrátí zpět {{count}} otevřených transakcí ({{database}}); jejich změny budou ztraceny.",
-        "confirm": "Vrátit zpět a zavřít"
+        "confirm": "Vrátit zpět a zavřít",
+        "quit": "Vrátit zpět a ukončit"
       }
     },
     "activity": {

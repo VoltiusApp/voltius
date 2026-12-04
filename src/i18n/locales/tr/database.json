@@ -461,7 +461,8 @@
         "title": "Açık bir işlemle kapatılsın mı?",
         "message_one": "Kapatmak, {{database}} üzerindeki {{count}} açık işlemi geri alır; değişiklikleri kaybolur.",
         "message_other": "Kapatmak, {{database}} üzerindeki {{count}} açık işlemi geri alır; değişiklikleri kaybolur.",
-        "confirm": "Geri al ve kapat"
+        "confirm": "Geri al ve kapat",
+        "quit": "Geri al ve çık"
       }
     },
     "activity": {
