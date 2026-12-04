@@ -112,7 +112,11 @@
         "bytes_one": "{{count}} bajt",
         "bytes_few": "{{count}} bajty",
         "bytes_many": "{{count}} bajtu",
-        "bytes_other": "{{count}} bajtů"
+        "bytes_other": "{{count}} bajtů",
+        "preview_one": "Náhled hodnoty o {{n}} bajtu. Otevřete buňku a načtěte ji celou.",
+        "preview_few": "Náhled hodnoty o {{n}} bajtech. Otevřete buňku a načtěte ji celou.",
+        "preview_many": "Náhled hodnoty o {{n}} bajtu. Otevřete buňku a načtěte ji celou.",
+        "preview_other": "Náhled hodnoty o {{n}} bajtech. Otevřete buňku a načtěte ji celou."
       },
       "status": {
         "connecting": "Připojování…",

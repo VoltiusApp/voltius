@@ -109,6 +109,8 @@ pub struct ExecOptions {
     /// Runs as on a read-only connection whatever the connection's own setting.
     pub read_only: bool,
     pub whole_values: bool,
+    /// Text longer than this many bytes arrives as a `Value::TextPreview`.
+    pub text_preview: Option<usize>,
 }
 
 impl ExecOptions {
@@ -118,6 +120,7 @@ impl ExecOptions {
             batch_rows,
             read_only: false,
             whole_values: false,
+            text_preview: None,
         }
     }
 }

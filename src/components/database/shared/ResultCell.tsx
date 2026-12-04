@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import type { DbValue } from "@/services/database";
 import { cellText, type ColumnKind } from "@/lib/database/values";
 import { matchRanges } from "@/lib/database/results";
+import { formatNumber } from "@/utils/localeFormat";
 import { valueText, type GridRow, type RowState } from "@/lib/database/editing";
 import { formIdentifierProps } from "@/components/shared/Panel";
 import { tint } from "@/components/shared/ListGrid";
@@ -54,11 +55,17 @@ export function ResultCell({ value, kind, query, selected = false, alignNumbers 
     <span
       className={`truncate min-w-0 ${KIND_CLASS[kind]} ${alignNumbers && kind === "number" ? "text-right" : ""} ${className}`}
       style={kind === "mono" ? { color: selected ? "var(--t-text-secondary)" : "var(--t-text-dim)" } : undefined}
-      title={value.t === "bytes" ? t("database.workspace.results.bytes", { count: value.v.len }) : text.length > 40 ? text : undefined}
+      title={cellTitle(value, text, t)}
     >
       <Highlight text={text} query={query} />
     </span>
   );
+}
+
+function cellTitle(value: DbValue, text: string, t: TFunction): string | undefined {
+  if (value.t === "bytes") return t("database.workspace.results.bytes", { count: value.v.len });
+  if (value.t === "text_preview") return t("database.workspace.results.preview", { count: value.v.len, n: formatNumber(value.v.len) });
+  return text.length > 40 ? text : undefined;
 }
 
 export interface CellEditing {

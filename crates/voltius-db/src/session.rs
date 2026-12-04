@@ -394,7 +394,8 @@ impl<'a> Out<'a> {
         self.count += 1;
         let mut row = row();
         if !self.opts.whole_values {
-            row.iter_mut().for_each(Value::clip);
+            let limit = self.opts.text_preview;
+            row.iter_mut().for_each(|value| value.clip(limit));
         }
         self.batch.push(row);
         if self.batch.len() >= self.opts.batch_rows.max(1) {

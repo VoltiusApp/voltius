@@ -26,9 +26,14 @@ export function cellText(v: DbValue): string {
     case "int":
     case "float": return String(v.v);
     case "text": return v.v;
-    case "bytes": return `0x${v.v.hex}${v.v.hex.length / 2 < v.v.len ? "…" : ""}`;
+    case "text_preview": return `${v.v.text}…`;
+    case "bytes": return `0x${v.v.hex}${isPreview(v) ? "…" : ""}`;
   }
 }
+
+/** Only part of the value was loaded. */
+export const isPreview = (v: DbValue): boolean =>
+  v.t === "text_preview" || (v.t === "bytes" && v.v.hex.length / 2 < v.v.len);
 
 export function columnKind(column: DbColumn, rows: readonly DbValue[][], index: number): ColumnKind {
   const first = rows.find((r) => r[index]?.t !== "null")?.[index];

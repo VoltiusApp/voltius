@@ -100,7 +100,8 @@
         "elapsed": "{{ms}} ms",
         "running": "运行中… {{seconds}} 秒",
         "truncated": "仅显示前 {{n}} 行。提高上限以查看更多。",
-        "bytes_other": "{{count}} 字节"
+        "bytes_other": "{{count}} 字节",
+        "preview_other": "{{n}} 字节值的预览。打开单元格以加载完整内容。"
       },
       "status": {
         "connecting": "正在连接…",

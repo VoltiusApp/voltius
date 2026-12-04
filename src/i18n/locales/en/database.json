@@ -104,7 +104,9 @@
         "running": "Running… {{seconds}} s",
         "truncated": "Showing the first {{n}} rows. Raise the limit to see more.",
         "bytes_one": "{{count}} byte",
-        "bytes_other": "{{count}} bytes"
+        "bytes_other": "{{count}} bytes",
+        "preview_one": "Preview of a {{n}} byte value. Open the cell to load all of it.",
+        "preview_other": "Preview of a {{n}} byte value. Open the cell to load all of it."
       },
       "status": {
         "connecting": "Connecting…",

@@ -14,6 +14,8 @@ export type DbValue =
   | { t: "int"; v: number }
   | { t: "float"; v: number }
   | { t: "text"; v: string }
+  /** The first bytes of a longer text; `len` is the whole value's length in bytes. */
+  | { t: "text_preview"; v: { len: number; text: string } }
   | { t: "bytes"; v: { len: number; hex: string } };
 
 export interface DbColumn { name: string; type_name: string }

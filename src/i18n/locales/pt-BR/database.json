@@ -108,7 +108,10 @@
         "truncated": "Mostrando as primeiras {{n}} linhas. Aumente o limite para ver mais.",
         "bytes_one": "{{count}} byte",
         "bytes_many": "{{count}} bytes",
-        "bytes_other": "{{count}} bytes"
+        "bytes_other": "{{count}} bytes",
+        "preview_one": "Prévia de um valor de {{n}} byte. Abra a célula para carregá-lo inteiro.",
+        "preview_many": "Prévia de um valor de {{n}} bytes. Abra a célula para carregá-lo inteiro.",
+        "preview_other": "Prévia de um valor de {{n}} bytes. Abra a célula para carregá-lo inteiro."
       },
       "status": {
         "connecting": "Conectando…",

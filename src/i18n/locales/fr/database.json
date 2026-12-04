@@ -108,7 +108,10 @@
         "truncated": "Affichage des {{n}} premières lignes. Augmentez la limite pour en voir plus.",
         "bytes_one": "{{count}} octet",
         "bytes_many": "{{count}} octets",
-        "bytes_other": "{{count}} octets"
+        "bytes_other": "{{count}} octets",
+        "preview_one": "Aperçu d'une valeur de {{n}} octet. Ouvrez la cellule pour la charger en entier.",
+        "preview_many": "Aperçu d'une valeur de {{n}} octets. Ouvrez la cellule pour la charger en entier.",
+        "preview_other": "Aperçu d'une valeur de {{n}} octets. Ouvrez la cellule pour la charger en entier."
       },
       "status": {
         "connecting": "Connexion…",

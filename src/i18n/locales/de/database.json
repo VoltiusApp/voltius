@@ -104,7 +104,9 @@
         "running": "Läuft… {{seconds}} s",
         "truncated": "Die ersten {{n}} Zeilen werden angezeigt. Erhöhe das Limit, um mehr zu sehen.",
         "bytes_one": "{{count}} Byte",
-        "bytes_other": "{{count}} Bytes"
+        "bytes_other": "{{count}} Bytes",
+        "preview_one": "Vorschau eines Werts mit {{n}} Byte. Öffne die Zelle, um alles zu laden.",
+        "preview_other": "Vorschau eines Werts mit {{n}} Bytes. Öffne die Zelle, um alles zu laden."
       },
       "status": {
         "connecting": "Verbinde…",

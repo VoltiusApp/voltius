@@ -104,7 +104,9 @@
         "running": "Çalışıyor… {{seconds}} sn",
         "truncated": "İlk {{n}} satır gösteriliyor. Daha fazlası için sınırı artırın.",
         "bytes_one": "{{count}} bayt",
-        "bytes_other": "{{count}} bayt"
+        "bytes_other": "{{count}} bayt",
+        "preview_one": "{{n}} baytlık bir değerin önizlemesi. Tamamını yüklemek için hücreyi açın.",
+        "preview_other": "{{n}} baytlık bir değerin önizlemesi. Tamamını yüklemek için hücreyi açın."
       },
       "status": {
         "connecting": "Bağlanıyor…",
