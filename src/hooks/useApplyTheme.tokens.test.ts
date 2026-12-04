@@ -1,10 +1,13 @@
 import { test, expect } from "vitest";
 
-const sources = import.meta.glob(["/src/**/*.{ts,tsx,css}", "!/src/**/*.test.{ts,tsx}"], {
-  eager: true,
-  query: "?raw",
-  import: "default",
-}) as Record<string, string>;
+import { readSource } from "../test/readSource";
+
+const sources = Object.fromEntries(
+  Object.keys(import.meta.glob(["/src/**/*.{ts,tsx,css}", "!/src/**/*.test.{ts,tsx}"])).map((file) => [
+    file,
+    readSource(file),
+  ]),
+);
 
 const tokens = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((m) => m[1]);
 
