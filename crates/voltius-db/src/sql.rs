@@ -699,11 +699,12 @@ pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
     )
 }
 
+// Only Postgres (step savepoints) and SQLite (a nested BEGIN fails) act on this.
 fn transaction_control(engine: Engine, word: &str, next: Option<&str>) -> bool {
     let is = |keywords: &[&str]| is_any(word, keywords);
-    let followed_by = |keywords: &[&str]| next.is_some_and(|n| is_any(n, keywords));
     match engine {
         Engine::Postgres => {
+            let followed_by = |keywords: &[&str]| next.is_some_and(|n| is_any(n, keywords));
             is(&[
                 "BEGIN",
                 "COMMIT",
@@ -714,32 +715,17 @@ fn transaction_control(engine: Engine, word: &str, next: Option<&str>) -> bool {
                 "RELEASE",
             ]) || (is(&["START", "PREPARE"]) && followed_by(&["TRANSACTION"]))
         }
-        Engine::Mysql | Engine::Mariadb => {
-            is(&["COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "XA"])
-                || (is(&["BEGIN"]) && (next.is_none() || followed_by(&["WORK"])))
-                || (is(&["START"]) && followed_by(&["TRANSACTION"]))
-        }
-        Engine::Mssql => {
-            is(&["COMMIT", "ROLLBACK"])
-                || (is(&["BEGIN", "SAVE"]) && followed_by(&["TRAN", "TRANSACTION", "DISTRIBUTED"]))
-        }
         Engine::Sqlite => is(&["BEGIN", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE"]),
+        Engine::Mysql | Engine::Mariadb | Engine::Mssql => false,
     }
 }
 
 pub(crate) fn controls_transaction(engine: Engine, sql: &str) -> bool {
     with_statements(engine, is_mysql(engine), sql, |statements| {
         statements.iter().any(|s| {
-            let words: Vec<&str> = s.words().collect();
-            // T-SQL needs no separator, so a control word anywhere starts a statement of its own.
-            let starts = if engine == Engine::Mssql {
-                words.len()
-            } else {
-                1
-            };
-            let next = |i: usize| words.get(i + 1).copied();
-            let control = |(i, word): (usize, &&str)| transaction_control(engine, word, next(i));
-            words.iter().enumerate().take(starts).any(control)
+            let mut words = s.words();
+            let first = words.next();
+            first.is_some_and(|word| transaction_control(engine, word, words.next()))
         })
     })
 }
@@ -1150,19 +1136,6 @@ mod tests {
                 "ABORT|RELEASE SAVEPOINT a|PREPARE TRANSACTION 'x'|COMMIT PREPARED 'x'",
             ),
             (
-                Mysql,
-                "BEGIN|begin work|START TRANSACTION|SAVEPOINT a|RELEASE SAVEPOINT a",
-            ),
-            (Mariadb, "XA START 'x'|ROLLBACK|SELECT 1; COMMIT"),
-            (
-                Mssql,
-                "SAVE TRAN s|BEGIN TRANSACTION|BEGIN DISTRIBUTED TRANSACTION|COMMIT",
-            ),
-            (
-                Mssql,
-                "SELECT 1 COMMIT TRANSACTION|BEGIN TRY ROLLBACK END TRY BEGIN CATCH END CATCH",
-            ),
-            (
                 Sqlite,
                 "BEGIN IMMEDIATE|END|COMMIT|SAVEPOINT a|RELEASE a|ROLLBACK",
             ),
@@ -1174,16 +1147,9 @@ mod tests {
             ),
             (Postgres, "PREPARE s AS SELECT 1|START REPLICA"),
             (
-                Mysql,
-                "PREPARE s FROM 'SELECT 1'|START REPLICA|UPDATE t SET `commit` = 1",
+                Sqlite,
+                "SELECT 'begin'|ABORT|CREATE TRIGGER g AFTER INSERT ON t BEGIN SELECT 1; END",
             ),
-            (Mariadb, "BEGIN NOT ATOMIC SELECT 1; END"),
-            (
-                Mssql,
-                "BEGIN TRY SELECT 1 END TRY BEGIN CATCH END CATCH|BEGIN SELECT 1 END",
-            ),
-            (Mssql, "SELECT [commit] FROM t"),
-            (Sqlite, "SELECT 'begin'|ABORT"),
         ];
         for (expected, cases) in [(true, &control[..]), (false, &plain[..])] {
             for &(engine, list) in cases {

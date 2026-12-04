@@ -275,7 +275,7 @@ fn transaction_end(engine: Engine, commit: bool) -> &'static str {
 struct Step {
     begin: &'static str,
     undo: &'static str,
-    keep: Option<&'static str>,
+    release: Option<&'static str>,
 }
 
 impl Step {
@@ -284,12 +284,12 @@ impl Step {
             Engine::Mssql => Self {
                 begin: "SAVE TRANSACTION voltius_step",
                 undo: "ROLLBACK TRANSACTION voltius_step",
-                keep: None,
+                release: None,
             },
             _ => Self {
                 begin: "SAVEPOINT voltius_step",
                 undo: "ROLLBACK TO SAVEPOINT voltius_step",
-                keep: Some("RELEASE SAVEPOINT voltius_step"),
+                release: Some("RELEASE SAVEPOINT voltius_step"),
             },
         }
     }
@@ -303,7 +303,7 @@ impl Step {
         Self {
             begin,
             undo: transaction_end(engine, false),
-            keep: None,
+            release: None,
         }
     }
 
@@ -316,15 +316,13 @@ impl Step {
         driver: &mut D,
         result: Result<T, DbError>,
     ) -> Result<T, DbError> {
-        let finish = if result.is_ok() {
-            self.keep
-        } else {
-            Some(self.undo)
+        let mut ended = match result {
+            Ok(_) => Ok(()),
+            Err(_) => driver.batch(self.undo).await,
         };
-        let ended = match finish {
-            Some(sql) => driver.batch(sql).await,
-            None => Ok(()),
-        };
+        if let (Some(release), Ok(())) = (self.release, &ended) {
+            ended = driver.batch(release).await;
+        }
         result.and_then(|value| ended.map(|()| value))
     }
 }
@@ -865,7 +863,8 @@ impl<D: Driver> Conn<D> {
     ) -> Result<ExecSummary, DbError> {
         let was_open = self.tx.open;
         let controls = controls_transaction(self.engine, sql);
-        let began = manual && !was_open && !controls;
+        let nested_begin_fails = controls && self.engine == Engine::Sqlite;
+        let began = manual && !was_open && !nested_begin_fails;
         let guard = if began {
             Some(Guard::Step(Step::opening(self.engine)))
         } else if controls {
@@ -1477,16 +1476,22 @@ mod tests {
         assert_eq!(driver.log, ["probe"]);
     }
 
+    fn scripted(opts: ConnectOptions, driver: Script) -> Conn<Script> {
+        let gate = Gate::default();
+        Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate))
+    }
+
+    fn scripted_on(engine: Engine, driver: Script) -> Conn<Script> {
+        let opts = ConnectOptions {
+            engine,
+            ..sqlite_opts(false)
+        };
+        scripted(opts, driver)
+    }
+
     #[tokio::test]
     async fn an_unqualified_source_gets_the_schema_the_session_resolves() {
-        let gate = Gate::default();
-        let opts = sqlite_opts(false);
-        let mut conn = Conn::new(
-            &opts,
-            Script::default(),
-            gate.clone(),
-            Canceller::closing(gate),
-        );
+        let mut conn = scripted(sqlite_opts(false), Script::default());
         let source = conn.edit_source("SELECT * FROM t").await.unwrap().unwrap();
         assert_eq!(
             (source.schema.as_deref(), source.table.as_str()),
@@ -1498,10 +1503,7 @@ mod tests {
     #[tokio::test]
     async fn a_read_only_session_refuses_changes_but_previews_them() {
         let (target, change) = delete_one();
-        let gate = Gate::default();
-        let opts = sqlite_opts(true);
-        let driver = Script::default();
-        let mut conn = Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate));
+        let mut conn = scripted(sqlite_opts(true), Script::default());
         let changes = [change];
         let refused = conn.apply_changes(&target, &changes).await;
         assert_eq!(refused.unwrap_err().kind, DbErrorKind::ReadOnly);
@@ -1512,10 +1514,7 @@ mod tests {
 
     #[tokio::test]
     async fn read_only_refuses_a_filter_that_writes() {
-        let gate = Gate::default();
-        let opts = sqlite_opts(true);
-        let driver = Script::default();
-        let mut conn = Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate));
+        let mut conn = scripted(sqlite_opts(true), Script::default());
         let mut req = RowsRequest {
             table: TableRef {
                 schema: "main".into(),
@@ -1549,13 +1548,11 @@ mod tests {
 
     #[tokio::test]
     async fn transport_failure_closes_the_session() {
-        let opts = sqlite_opts(false);
-        let gate = Gate::default();
         let driver = Script {
             fails: Some(DbErrorKind::Network),
             ..Script::default()
         };
-        let mut conn = Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate));
+        let mut conn = scripted(sqlite_opts(false), driver);
         let mut sink = Collected::default();
         for _ in 0..2 {
             let err = conn.execute("q", &EXEC, &mut sink).await.unwrap_err();
@@ -1683,17 +1680,12 @@ mod tests {
 
     #[tokio::test]
     async fn postgres_steps_run_under_a_savepoint_while_open() {
-        let gate = Gate::default();
-        let opts = ConnectOptions {
-            engine: Engine::Postgres,
-            ..sqlite_opts(false)
-        };
         let driver = Script {
             fails: Some(DbErrorKind::Other),
             open: true,
             ..Script::default()
         };
-        let mut conn = Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate));
+        let mut conn = scripted_on(Engine::Postgres, driver);
         let open = TxState {
             open: true,
             statements: 1,
@@ -1706,6 +1698,7 @@ mod tests {
             "SAVEPOINT voltius_step",
             "q",
             "ROLLBACK TO SAVEPOINT voltius_step",
+            "RELEASE SAVEPOINT voltius_step",
             "probe",
         ];
         assert_eq!(log, &failed);
@@ -1737,5 +1730,30 @@ mod tests {
         let log = &conn.driver.as_ref().unwrap().log;
         let previewed = ["SAVEPOINT voltius_step", "RELEASE SAVEPOINT voltius_step"];
         assert_eq!(log, &previewed);
+    }
+
+    #[tokio::test]
+    async fn manual_mode_begins_whatever_a_server_batch_contains() {
+        let batches = [
+            (
+                Engine::Mssql,
+                "BEGIN TRANSACTION",
+                "BEGIN TRY SELECT 1 END TRY BEGIN CATCH ROLLBACK TRANSACTION END CATCH",
+            ),
+            (
+                Engine::Mssql,
+                "BEGIN TRANSACTION",
+                "CREATE TRIGGER g ON t AFTER INSERT AS ROLLBACK TRANSACTION",
+            ),
+            (Engine::Postgres, "BEGIN", "COMMIT"),
+            (Engine::Mysql, "START TRANSACTION", "START TRANSACTION"),
+        ];
+        for (engine, begin, batch) in batches {
+            let mut conn = scripted_on(engine, Script::default());
+            let mut sink = Collected::default();
+            conn.execute(batch, &MANUAL, &mut sink).await.unwrap();
+            let log = &conn.driver.as_ref().unwrap().log;
+            assert_eq!(log, &[begin, batch, "probe"], "{engine:?}");
+        }
     }
 }
