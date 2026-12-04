@@ -40,7 +40,11 @@ pub(crate) fn keyset(engine: Engine, req: &RowsRequest, types: &ColumnTypes) -> 
     };
     let typed = |column: &String| {
         types.get(column).is_some_and(|ty| {
-            comparable(engine, ty) && !(engine == Engine::Sqlite && ty.trim().is_empty())
+            let ty = ty.trim().to_ascii_lowercase();
+            let untyped = engine == Engine::Sqlite && ty.is_empty();
+            // MySQL orders ENUM and SET by their index but compares them to text by spelling.
+            let indexed = is_mysql(engine) && matches!(ty.as_str(), "enum" | "set");
+            comparable(engine, &ty) && !untyped && !indexed
         })
     };
     !key.is_empty() && ordered && key.iter().all(typed)
@@ -52,6 +56,32 @@ fn known(types: &ColumnTypes, column: &str) -> Result<(), DbError> {
     } else {
         Err(invalid(format!("Column {column} is not in the table")))
     }
+}
+
+fn is_mysql(engine: Engine) -> bool {
+    matches!(engine, Engine::Mysql | Engine::Mariadb)
+}
+
+/// A bound key value compared the way the column sorts: SQL Server's nvarchar parameter would sort
+/// varchar keys by Unicode rules, and MySQL compares numbers to text as doubles.
+fn key_slot(
+    b: &mut Builder<'_>,
+    engine: Engine,
+    column: &str,
+    value: Option<&str>,
+) -> Result<String, DbError> {
+    let slot = b.value(column, value)?;
+    let ty = b.type_of(column)?.trim().to_ascii_lowercase();
+    Ok(match engine {
+        Engine::Mssql if matches!(ty.as_str(), "char" | "varchar") => {
+            format!("CAST({slot} AS varchar(8000))")
+        }
+        _ if is_mysql(engine) && ty.ends_with("int") => format!("CAST({slot} AS DECIMAL(65,0))"),
+        _ if is_mysql(engine) && matches!(ty.as_str(), "decimal" | "numeric") => {
+            format!("CAST({slot} AS DECIMAL(65,30))")
+        }
+        _ => slot,
+    })
 }
 
 fn after_key(
@@ -71,9 +101,10 @@ fn after_key(
         for i in 0..key.len() {
             let mut parts = Vec::new();
             for (column, value) in key.iter().zip(after).take(i) {
-                parts.push(b.assign(column, value)?);
+                let slot = key_slot(b, engine, column, value.as_deref())?;
+                parts.push(format!("{} = {slot}", b.ident(column)));
             }
-            let slot = b.value(&key[i], after[i].as_deref())?;
+            let slot = key_slot(b, engine, &key[i], after[i].as_deref())?;
             parts.push(format!("{} {op} {slot}", b.ident(&key[i])));
             alternatives.push(match parts.len() {
                 1 => parts.remove(0),
@@ -85,7 +116,7 @@ fn after_key(
     let columns: Vec<String> = key.iter().map(|c| b.ident(c)).collect();
     let mut slots = Vec::new();
     for (column, value) in key.iter().zip(after) {
-        slots.push(b.value(column, value.as_deref())?);
+        slots.push(key_slot(b, engine, column, value.as_deref())?);
     }
     Ok(format!(
         "({}) {op} ({})",
@@ -317,13 +348,13 @@ mod tests {
     }
 
     #[test]
-    fn mysql_and_sqlite_compare_rows_without_casts() {
+    fn mysql_and_sqlite_compare_rows() {
         let ty = types(&[("a", "int"), ("b", "varchar")]);
         let mut req = request(table("shop", "t"), &["a", "b"]);
         req.after = after(&["1", "x"]);
         assert_eq!(
             sql(Mysql, &req, &ty).sql,
-            "SELECT * FROM `shop`.`t` WHERE (`a`, `b`) > (?, ?) ORDER BY `a`, `b` LIMIT 500"
+            "SELECT * FROM `shop`.`t` WHERE (`a`, `b`) > (CAST(? AS DECIMAL(65,0)), ?) ORDER BY `a`, `b` LIMIT 500"
         );
         let lite = types(&[("a", "INTEGER"), ("b", "TEXT")]);
         let req = RowsRequest {
@@ -337,6 +368,34 @@ mod tests {
             sql(Sqlite, &req, &lite).sql,
             "SELECT * FROM \"t\" WHERE (\"a\", \"b\") > (?, ?) ORDER BY \"a\", \"b\" LIMIT 500"
         );
+    }
+
+    #[test]
+    fn key_values_compare_the_way_their_columns_sort() {
+        let ms = types(&[("a", "varchar"), ("b", "nvarchar")]);
+        let mut req = request(table("dbo", "t"), &["a", "b"]);
+        req.after = after(&["a-c", "x"]);
+        assert_eq!(
+            sql(Mssql, &req, &ms).sql,
+            "SELECT * FROM [dbo].[t] WHERE [a] > CAST(@P1 AS varchar(8000)) OR \
+             ([a] = CAST(@P2 AS varchar(8000)) AND [b] > @P3) ORDER BY [a], [b] OFFSET 0 ROWS FETCH NEXT 500 ROWS ONLY"
+        );
+        let my = types(&[("big", "bigint"), ("price", "decimal")]);
+        let mut req = request(table("shop", "t"), &["big", "price"]);
+        req.after = after(&["9007199254740993", "1.50"]);
+        assert_eq!(
+            sql(Mysql, &req, &my).sql,
+            "SELECT * FROM `shop`.`t` WHERE (`big`, `price`) > (CAST(? AS DECIMAL(65,0)), CAST(? AS DECIMAL(65,30))) \
+             ORDER BY `big`, `price` LIMIT 500"
+        );
+    }
+
+    #[test]
+    fn mysql_enum_and_set_keys_page_by_offset() {
+        let req = request(table("shop", "t"), &["state"]);
+        assert!(!keyset(Mariadb, &req, &types(&[("state", "enum")])));
+        assert!(!keyset(Mysql, &req, &types(&[("state", "set")])));
+        assert!(keyset(Mysql, &req, &types(&[("state", "varchar")])));
     }
 
     #[test]

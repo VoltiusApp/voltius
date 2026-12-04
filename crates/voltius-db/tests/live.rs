@@ -871,6 +871,7 @@ async fn check_sqlite_untyped(session: &mut dyn Session) {
 
 const BROWSED: &str = "Order Lines";
 const BROWSED_ROWS: usize = 1234;
+const ORDER_KEY: [&str; 2] = ["Order Id", "line"];
 
 fn browsed(schema: &str, table: &str) -> TableRef {
     TableRef {
@@ -890,12 +891,16 @@ fn key_text(value: &Value) -> String {
     }
 }
 
-async fn walk(session: &mut dyn Session, mut req: RowsRequest) -> (Vec<String>, usize, bool) {
+async fn walk(
+    session: &mut dyn Session,
+    [first, second]: [&str; 2],
+    mut req: RowsRequest,
+) -> (Vec<String>, usize, bool) {
     let (mut keys, mut chunks, mut keyed) = (Vec::new(), 0, false);
     loop {
         let chunk = session.table_rows(&req).await.unwrap();
         let at = |name: &str| chunk.columns.iter().position(|c| c.name == name).unwrap();
-        let (id, line) = (at("Order Id"), at("line"));
+        let (id, line) = (at(first), at(second));
         keys.extend(
             chunk
                 .rows
@@ -910,6 +915,57 @@ async fn walk(session: &mut dyn Session, mut req: RowsRequest) -> (Vec<String>, 
         req.after = chunk.after;
         req.offset += chunk.rows.len() as u64;
     }
+}
+
+// Keys past 2^53 and timestamps, walked on a read-only connection, which wraps each chunk in a rolled-back transaction.
+async fn check_browse_wide_keys(case: &Case, session: &mut dyn Session, guarded: &mut dyn Session) {
+    let engine = case.engine;
+    let at_type = match engine {
+        Engine::Postgres => "TIMESTAMP",
+        Engine::Mysql | Engine::Mariadb => "DATETIME",
+        Engine::Mssql => "DATETIME2",
+        Engine::Sqlite => "TIMESTAMP",
+    };
+    let table = quote_ident(engine, "voltius_live_wide");
+    collect(session, &format!("DROP TABLE IF EXISTS {table}"), EXEC).await;
+    let create = format!(
+        "CREATE TABLE {table} (big BIGINT NOT NULL, at {at_type} NOT NULL, PRIMARY KEY (big, at))"
+    );
+    collect(session, &create, EXEC).await;
+    let rows: Vec<String> = (0..BROWSED_ROWS)
+        .map(|i| {
+            format!(
+                "({}, '2026-01-01 00:00:{:02}')",
+                9_007_199_254_740_993u64 + i as u64 / 2,
+                i % 2
+            )
+        })
+        .collect();
+    for batch in rows.chunks(200) {
+        let sql = format!("INSERT INTO {table} (big, at) VALUES {}", batch.join(", "));
+        collect(session, &sql, EXEC).await;
+    }
+    let source = session
+        .edit_source(&format!("SELECT * FROM {table}"))
+        .await
+        .unwrap();
+    let schema = source.and_then(|s| s.schema).expect("resolved schema");
+    let req = RowsRequest {
+        table: browsed(&schema, "voltius_live_wide"),
+        primary_key: vec!["big".into(), "at".into()],
+        sort: None,
+        after: None,
+        offset: 0,
+        limit: 500,
+    };
+    let (keys, chunks, keyed) = walk(guarded, ["big", "at"], req).await;
+    assert_eq!((chunks, keyed), (3, true), "{engine:?} wide keyset");
+    let mut sorted = keys.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(sorted.len(), BROWSED_ROWS, "{engine:?} every wide key once");
+    assert_eq!(keys, sorted, "{engine:?} wide key order");
+    collect(session, &format!("DROP TABLE {table}"), EXEC).await;
 }
 
 async fn check_browse(case: &Case, session: &mut dyn Session) {
@@ -979,7 +1035,7 @@ async fn check_browse(case: &Case, session: &mut dyn Session) {
         .flat_map(|n| ["a", "b"].map(|line| format!("{n:08}/{line}")))
         .collect();
 
-    let (keys, chunks, keyed) = walk(session, request(BROWSED, &["Order Id", "line"], None)).await;
+    let (keys, chunks, keyed) = walk(session, ORDER_KEY, request(BROWSED, &ORDER_KEY, None)).await;
     assert_eq!((chunks, keyed), (3, true), "{engine:?} keyset");
     assert_eq!(keys, expected, "{engine:?} keyset order");
 
@@ -992,7 +1048,7 @@ async fn check_browse(case: &Case, session: &mut dyn Session) {
         ("voltius_live_keyless", &[][..], None),
         ("voltius_live_v", &[][..], None),
     ] {
-        let (mut keys, chunks, keyed) = walk(session, request(name, key, sort)).await;
+        let (mut keys, chunks, keyed) = walk(session, ORDER_KEY, request(name, key, sort)).await;
         assert_eq!((chunks, keyed), (3, false), "{engine:?} {name} by offset");
         keys.sort();
         expected.sort();
@@ -1138,6 +1194,7 @@ async fn suite(case: &Case) {
     check_edits(case, session.as_mut(), guarded.as_mut()).await;
     check_schemas_resolve(case, session.as_mut()).await;
     check_browse(case, session.as_mut()).await;
+    check_browse_wide_keys(case, session.as_mut(), guarded.as_mut()).await;
     match case.engine {
         Engine::Mssql => check_mssql_counts_and_times(session.as_mut()).await,
         Engine::Sqlite => check_sqlite_untyped(session.as_mut()).await,
