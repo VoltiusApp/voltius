@@ -938,7 +938,8 @@ fn database_list(collected: Collected) -> DatabaseList {
 fn build_tree(engine: Engine, collected: Collected) -> SchemaTree {
     let mut tree = SchemaTree::default();
     for row in collected.into_first_rows() {
-        let Ok([schema, table, kind, col, ty, null, pk, generated, fk]) = <[Value; 9]>::try_from(row)
+        let Ok([schema, table, kind, col, ty, null, pk, generated, fk]) =
+            <[Value; 9]>::try_from(row)
         else {
             continue;
         };
@@ -1012,11 +1013,27 @@ mod tests {
     #[test]
     fn tree_groups_consecutive_rows() {
         let rows = vec![
-            row(["public", "users", "TABLE", "id", "int4", "NO", "1", "1", "0"]),
-            row(["public", "users", "TABLE", "name", "text", "YES", "0", "0", "1"]),
-            row(["public", "users", "TABLE", "score", "real", "YES", "0", "0", "0"]),
+            row([
+                "public", "users", "TABLE", "id", "int4", "NO", "1", "1", "0",
+            ]),
+            row([
+                "public", "users", "TABLE", "name", "text", "YES", "0", "0", "1",
+            ]),
+            row([
+                "public", "users", "TABLE", "score", "real", "YES", "0", "0", "0",
+            ]),
             row(["public", "v", "VIEW", "id", "int4", "YES", "0", "0", "0"]),
-            row(["audit", "log", "TABLE", "at", "timestamptz", "NO", "0", "0", "0"]),
+            row([
+                "audit",
+                "log",
+                "TABLE",
+                "at",
+                "timestamptz",
+                "NO",
+                "0",
+                "0",
+                "0",
+            ]),
         ];
         let collected = Collected {
             results: vec![(Vec::new(), rows)],

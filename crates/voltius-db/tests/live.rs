@@ -269,7 +269,10 @@ async fn check_schema(case: &Case, session: &mut dyn Session) {
     let column = |name: &str| table.columns.iter().find(|c| c.name == name).unwrap();
     assert!(column("id").primary_key && !column("id").generated);
     assert!(column("twice").generated, "{table:?}");
-    assert!(column("parent").foreign_key && !column("id").foreign_key, "{table:?}");
+    assert!(
+        column("parent").foreign_key && !column("id").foreign_key,
+        "{table:?}"
+    );
     assert!(column("id").comparable && !column("score").comparable);
     if matches!(case.engine, Engine::Mysql | Engine::Mariadb) {
         check_schema_stays_in_database(session).await;
