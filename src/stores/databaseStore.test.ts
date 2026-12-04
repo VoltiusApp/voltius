@@ -157,7 +157,7 @@ describe("databaseStore", () => {
     expect(db.dbEditSource).not.toHaveBeenCalled();
     expect(db.dbExecute).not.toHaveBeenCalled();
     expect(rowsRequest(0)).toEqual({
-      table: { schema: "public", table: "orders", qualify: true }, primaryKey: [], sort: null, after: null, offset: 0, limit: 500,
+      table: { schema: "public", table: "orders", qualify: true }, primaryKey: [], sort: null, filter: NO_FILTER, after: null, offset: 0, limit: 500,
     });
     expect(useDatabaseWorkbenchStore.getState().history).toEqual([]);
   });
