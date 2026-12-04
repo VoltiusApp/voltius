@@ -143,6 +143,10 @@ fn session_closed() -> AppError {
     "Database session closed".into()
 }
 
+fn lost<T>(result: &Result<T, AppError>) -> bool {
+    matches!(result, Err(e) if e.code() == Some(ErrorCode::DbClosed))
+}
+
 // A mapped guard held across an await makes the command futures fail their Send proof.
 fn live(slot: &mut Option<Box<dyn Session>>) -> Result<&mut Box<dyn Session>, AppError> {
     slot.as_mut().ok_or_else(session_closed)
@@ -327,18 +331,22 @@ impl DbHost {
             let mut slot = conn.session.lock().await;
             f(live(&mut slot)?).await
         };
-        if matches!(&result, Err(e) if e.code() == Some(ErrorCode::DbClosed)) {
+        if lost(&result) {
             self.forget(&conn).await;
         }
         result
     }
 
     async fn databases(&self) -> DbDatabases {
-        let listed = self
-            .with_session(None, |session| {
+        let list = || {
+            self.with_session(None, |session| {
                 Box::pin(async move { Ok(session.databases().await?) })
             })
-            .await;
+        };
+        let mut listed = list().await;
+        if lost(&listed) {
+            listed = list().await;
+        }
         let (names, complete) = match listed {
             Ok(list) => (list.names, true),
             Err(_) => (Vec::new(), false),
@@ -827,7 +835,8 @@ mod tests {
         transport: Transport,
         redial: Redial,
         tunnel: Tunnel,
-        asked: Vec<AuthPromptEvent>,
+        asked: Arc<std::sync::Mutex<Vec<AuthPromptEvent>>>,
+        _ask: AuthAsk,
         steps: Vec<String>,
     }
 
@@ -856,12 +865,12 @@ mod tests {
         )
         .await
         .unwrap();
-        let asked = std::mem::take(&mut *asked.lock().unwrap());
         Dialed {
             transport,
             redial,
             tunnel,
             asked,
+            _ask: ask,
             steps: steps.into_inner().unwrap(),
         }
     }
@@ -873,7 +882,7 @@ mod tests {
         assert_echoes(dialed.transport).await;
 
         assert_eq!(dialed.tunnel.len(), 1);
-        let asked = &dialed.asked;
+        let asked = dialed.asked.lock().unwrap();
         assert_eq!(asked.len(), 1);
         assert_eq!(asked[0].hop.jump_index, Some(0));
         let jump_port = asked[0].hop.port;
@@ -894,6 +903,7 @@ mod tests {
             redial,
             tunnel,
             asked,
+            _ask,
             ..
         } = dial_through_code_gate(db_port).await;
         let (open, opened) = recording_opener();
@@ -905,7 +915,7 @@ mod tests {
         let again = host.conn(Some("other")).await.unwrap();
 
         assert!(Arc::ptr_eq(&first, &again));
-        assert_eq!(asked.len(), 1);
+        assert_eq!(asked.lock().unwrap().len(), 1);
         assert_eq!(
             *opened.lock().unwrap(),
             [Some("shop".to_owned()), Some("other".to_owned())]
