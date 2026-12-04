@@ -37,12 +37,13 @@ beforeEach(() => {
   useDatabaseStore.getState().ensure(ID, "postgres");
 });
 
-test("the chip shows the commit mode and picking Manual commit switches it", () => {
+test("the icon chip names the commit mode and picking Manual commit switches it", () => {
   const spy = vi.fn();
   useDatabaseStore.setState({ setManualCommit: spy });
   showChip();
-  const chip = button("database.transaction.mode.label");
-  expect(chip.textContent).toBe("database.transaction.mode.auto");
+  const chip = button("database.transaction.mode.auto");
+  expect(chip.textContent).toBe("");
+  expect(chip.getAttribute("title")).toBe("database.transaction.mode.autoHint");
   fireEvent.click(chip);
   const sheet = within(screen.getByRole("dialog", { name: "database.transaction.mode.label" }));
   sheet.getByText("database.transaction.mode.manualHint");
@@ -53,8 +54,9 @@ test("the chip shows the commit mode and picking Manual commit switches it", () 
 
 test("on a read-only host the chip explains why and opens no sheet", () => {
   showChip(true);
-  const chip = button("database.transaction.mode.label");
+  const chip = button("database.transaction.mode.auto");
   expect(chip.getAttribute("aria-disabled")).toBe("true");
+  expect(chip.getAttribute("title")).toBe("database.transaction.lock.readOnly");
   fireEvent.click(chip);
   expect(onLocked).toHaveBeenCalledWith("database.transaction.lock.readOnly");
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -75,6 +77,20 @@ test("an open transaction shows its statements, Rollback then Commit, and Commit
   fireEvent.click(button("database.transaction.commit"));
   expect(spy).toHaveBeenCalledWith(ID, true);
   expect(onLocked).not.toHaveBeenCalled();
+});
+
+test("a transaction open only on another database shows there, with nothing to commit here", () => {
+  setSession({ manualCommit: true, transactions: { analytics: 2 } });
+  showBar();
+  expect(screen.getByRole("status").textContent).toBe("database.transaction.others:1");
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
+test("the active database's transaction and the others share the status", () => {
+  setSession({ manualCommit: true, transactions: { "": 3, analytics: 2, logs: 1 } });
+  showBar();
+  expect(screen.getByRole("status").textContent).toBe("database.transaction.open:3 · database.transaction.others:2");
+  button("database.transaction.commit");
 });
 
 test("while a tab runs, Commit reports the busy reason instead", () => {

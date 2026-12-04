@@ -36,7 +36,7 @@ import { EditorView } from "@codemirror/view";
 import { history, undo } from "@codemirror/commands";
 import { registerSqlEditor } from "@/lib/database/sqlEditors";
 import {
-  activeTab, activeTransaction, activityOf, atRowCap, closeGuard, flushDrafts, nextSort, openTransactionCount, schemaOf, tabSummaries,
+  activeTab, activeTransaction, activityOf, atRowCap, closeGuard, flushDrafts, isBusy, nextSort, openTransactionCount, schemaOf, tabSummaries,
   transactionLocks, useDatabaseStore, type DbQueryTab, type DbSessionState,
 } from "./databaseStore";
 import { useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchStore";
@@ -1379,6 +1379,7 @@ describe("databaseStore", () => {
       db.dbEndTransaction.mockImplementationOnce(() => new Promise<DbTxState>((done) => { finish = () => done(NO_TX); }));
       const committing = store().endTransaction(ID, true);
       expect(activityOf(session())).toEqual({ kind: "committing" });
+      expect(isBusy(session())).toBe(true);
       expect(locks().end).toBe("database.transaction.lock.busy");
       await store().run(ID, "SELECT 1");
       expect(db.dbExecute).toHaveBeenCalledTimes(1);
@@ -1386,6 +1387,7 @@ describe("databaseStore", () => {
       await committing;
       expect(db.dbEndTransaction).toHaveBeenCalledWith(ID, null, true);
       expect(session()).toMatchObject({ transactions: {}, ending: null });
+      expect(isBusy(session())).toBe(false);
       expect(activeTransaction(session())).toBeNull();
     });
 

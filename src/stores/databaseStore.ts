@@ -220,8 +220,8 @@ export const editLock = (t: DbQueryTab): string | null =>
 
 export const hasStagedEdits = (t: DbQueryTab) => changeCount(t.edits.current) > 0;
 
-/** A query, a table export or an apply holds the connection, whichever tab started it. */
-export const isBusy = (s: DbSessionState) => s.tableExport !== null || s.tabs.some((t) => isRunning(t) || t.applying);
+/** A query, a table export, an apply or a commit / rollback holds the connection, whichever tab started it. */
+export const isBusy = (s: DbSessionState) => !!s.ending || s.tableExport !== null || s.tabs.some((t) => isRunning(t) || t.applying);
 
 const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 
@@ -254,7 +254,7 @@ export const activityOf = (s: DbSessionState): DbActivity | null => {
 /** The i18n keys of why the commit mode, and commit or rollback, can't change now. */
 export const transactionLocks = (s: DbSessionState, { readOnly, connected }: { readOnly: boolean; connected: boolean }) => ({
   mode: readOnly ? "database.transaction.lock.readOnly" : s.manualCommit && openTransactionCount(s) > 0 ? "database.transaction.lock.endFirst" : null,
-  end: !connected ? "database.transaction.lock.offline" : isBusy(s) || s.ending ? "database.transaction.lock.busy" : null,
+  end: !connected ? "database.transaction.lock.offline" : isBusy(s) ? "database.transaction.lock.busy" : null,
 });
 
 /** Why closing the tab needs a confirmation, or null. */
@@ -436,7 +436,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
   const runnable = (sessionId: string) => {
     const s = session(sessionId);
-    return s && !isBusy(s) && !s.ending && isConnected(sessionId) ? s : undefined;
+    return s && !isBusy(s) && isConnected(sessionId) ? s : undefined;
   };
 
   const execute = async (

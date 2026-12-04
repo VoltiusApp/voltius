@@ -53,7 +53,7 @@ import { useConnectionBlock, useTabDatabase } from "../shared/useTabDatabase";
 import { useResultsView } from "../shared/useResultsView";
 import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices } from "../shared/ExportControls";
 import { ActionSheet } from "./ActionSheet";
-import { BottomBar, ChipButton, ChoiceSheet, explainOr } from "./MobileControls";
+import { BAR_BUTTON, BottomBar, ChipButton, ChoiceSheet, explainOr } from "./MobileControls";
 import { TransactionBar, TransactionModeChip } from "./MobileTransaction";
 import { MobileFilterChips } from "./MobileFilterChips";
 import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } from "../shared/QueryLibrary";
@@ -673,8 +673,6 @@ function TableViewBar({ sessionId, session }: { sessionId: string; session: DbSe
   );
 }
 
-const STAGED_BUTTON = "btn btn-secondary h-12 px-4 rounded-full text-sm";
-
 function StagedBar({ sessionId, session, editing }: { sessionId: string; session: DbSessionState; editing: ResultEditing }) {
   const { t } = useTranslation();
   const [reviewing, setReviewing] = useState(false);
@@ -685,10 +683,10 @@ function StagedBar({ sessionId, session, editing }: { sessionId: string; session
     <BottomBar attr="mobile-db-staged" status={editing.countLabel}>
       <IconOnlyButton {...STAGED_ICON_BUTTON} icon="lucide:undo-2" label={t("database.workspace.edit.undo")} disabled={!canUndo || !!editing.locked} onClick={() => dispatch({ type: "undo" })} />
       <IconOnlyButton {...STAGED_ICON_BUTTON} icon="lucide:x" label={t("database.workspace.edit.discard")} disabled={!idle} onClick={() => dispatch({ type: "discard" })} />
-      <button type="button" disabled={!idle} className={STAGED_BUTTON} onClick={() => setReviewing(true)}>
+      <button type="button" disabled={!idle} className={BAR_BUTTON.secondary} onClick={() => setReviewing(true)}>
         {t("database.workspace.edit.review")}
       </button>
-      <button type="button" data-mobile-db-apply disabled={!idle} className="btn btn-primary h-12 px-5 rounded-full text-sm font-medium" onClick={editing.apply}>
+      <button type="button" data-mobile-db-apply disabled={!idle} className={BAR_BUTTON.primary} onClick={editing.apply}>
         {t(applying ? "database.workspace.edit.applying" : "database.workspace.edit.apply")}
       </button>
       {reviewing && plan && count > 0 && (
