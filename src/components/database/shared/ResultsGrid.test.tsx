@@ -54,7 +54,7 @@ const renderEditable = (extra: Partial<GridEditor> = {}) => {
   return editor;
 };
 const cellAt = (row: number, col: number) => screen.getAllByRole("row")[row].children[col + 1] as HTMLElement;
-const clipboard = (text: string) => ({ clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "") } });
+const chord = (key: string) => ({ key, ctrlKey: true });
 
 const sizes: { mockRestore: () => void }[] = [];
 beforeEach(() => {
@@ -112,17 +112,13 @@ test("a striped row is shaded only while nothing else colours it", () => {
 test("Ctrl+V on the grid pastes at the active cell", () => {
   const editor = renderEditable();
   fireEvent.click(cellAt(1, 1));
-  const surface = screen.getByRole("grid");
-  surface.focus();
-  expect(fireEvent.paste(surface, clipboard("5"))).toBe(false);
-  expect(editor.onPaste).toHaveBeenCalledWith("5", { row: "r9", col: 1 });
+  expect(fireEvent.keyDown(screen.getByRole("grid"), chord("v"))).toBe(false);
+  expect(editor.onPaste).toHaveBeenCalledWith({ row: "r9", col: 1 });
 });
 
 test("a paste with no active cell asks for one", () => {
   const editor = renderEditable();
-  const surface = screen.getByRole("grid");
-  surface.focus();
-  fireEvent.paste(surface, clipboard("5"));
+  fireEvent.keyDown(screen.getByRole("grid"), chord("v"));
   expect(editor.onPaste).not.toHaveBeenCalled();
   screen.getByText("database.workspace.paste.pickCell");
 });
@@ -131,17 +127,20 @@ test("a paste into a cell editor is left to the input", async () => {
   const editor = renderEditable();
   fireEvent.doubleClick(cellAt(1, 1));
   const input = await screen.findByRole("textbox", { name: "database.workspace.edit.cellLabel" });
-  expect(document.activeElement).toBe(input);
-  expect(fireEvent.paste(input, clipboard("5"))).toBe(true);
+  expect(fireEvent.keyDown(input, chord("v"))).toBe(true);
   expect(editor.onPaste).not.toHaveBeenCalled();
 });
 
 test("Ctrl+C copies the selected rows in grid order", () => {
   const editor = renderEditable({ selected: new Set(["r9", "r4"]) });
-  const surface = screen.getByRole("grid");
-  surface.focus();
-  fireEvent.copy(surface);
+  expect(fireEvent.keyDown(screen.getByRole("grid"), chord("c"))).toBe(false);
   expect(editor.onCopy).toHaveBeenCalledWith(["r4", "r9"]);
+});
+
+test("Ctrl+C with nothing chosen leaves the browser's copy", () => {
+  const editor = renderEditable();
+  expect(fireEvent.keyDown(screen.getByRole("grid"), chord("c"))).toBe(true);
+  expect(editor.onCopy).not.toHaveBeenCalled();
 });
 
 test("Space opens the inspector", () => {

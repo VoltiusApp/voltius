@@ -7,6 +7,7 @@ import {
 } from "@/stores/databaseStore";
 import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
+import { describeError } from "@/services/backendErrors";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { DragHandle } from "@/components/shared/DragHandle";
@@ -479,6 +480,8 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
   const searchRef = useRef<HTMLInputElement>(null);
   const filterHint = useShortcutHint("filter");
+  const copyHint = useShortcutHint("copy");
+  const pasteHint = useShortcutHint("paste");
   const { copied, flash } = useCopiedFlash(1500);
   const exportMenu = useContextMenu();
   const exportChoices = useResultsExportChoices(sessionId);
@@ -515,9 +518,15 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     const chosen = new Set(keys);
     void copyRows(editing.rows.filter((r) => chosen.has(r.key)));
   };
-  const paste = (text: string, anchor: GridCell) => {
+  const paste = async (anchor: GridCell) => {
     const { plan, blocked } = editing;
     if (blocked || !plan || !columns) return setHint(blocked ?? "");
+    let text: string;
+    try {
+      text = await readClipboard();
+    } catch (e) {
+      return setHint(describeError(e, t));
+    }
     const complete = tab.browse ? !tab.browse.more : !result?.summary?.truncated;
     const planned = planPaste(text, { columns, plan, rows: editing.rows, anchor, selected: selection, complete });
     if ("tooLarge" in planned) return setHint(t("database.workspace.paste.tooLarge", { max: formatNumber(MAX_PASTE_CELLS) }));
@@ -533,13 +542,13 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     const blocked = editing.blocked ?? undefined;
     return [
       { label: t("database.workspace.rowMenu.inspect"), icon: "lucide:panel-right", shortcut: "Space", onClick: inspect },
-      { label: t("database.workspace.rowMenu.copy"), icon: "lucide:copy", shortcut: `${primaryModifierLabel("c")}+C`, onClick: () => copyKeys(keys) },
+      { label: t("database.workspace.rowMenu.copy"), icon: "lucide:copy", shortcut: copyHint, onClick: () => copyKeys(keys) },
       {
         label: t("database.workspace.rowMenu.paste"),
         icon: "lucide:clipboard-paste",
-        shortcut: `${primaryModifierLabel("v")}+V`,
+        shortcut: pasteHint,
         disabledReason: blocked,
-        onClick: () => void readClipboard().then((text) => paste(text, cell), () => {}),
+        onClick: () => void paste(cell),
       },
       { label: t(toggle.label), icon: toggle.icon, divider: true, disabledReason: blocked, onClick: () => editing.dispatch({ type: "toggleDelete", rows: keys }) },
     ];
@@ -551,7 +560,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     onSet: (row, col, value) => editing.setCells(row, { [col]: value }),
     wholeValue: (row) => wholeRow(row.key),
     onUndo: () => editing.dispatch({ type: "undo" }),
-    onPaste: paste,
+    onPaste: (anchor) => void paste(anchor),
     onCopy: copyKeys,
     onInspect: inspect,
     onActiveRow: setActiveRow,

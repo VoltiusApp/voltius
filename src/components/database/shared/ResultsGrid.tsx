@@ -9,6 +9,7 @@ import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/
 import { COLUMN_LABEL_STYLE, ColumnHeaderBar, LIST_ROW_CLASS, listRowSurface, useListViewport, useRowHover } from "@/components/shared/ListGrid";
 import { fadeMask } from "@/hooks/useTabStripScroll";
 import { primaryOnly } from "@/utils/primaryModifier";
+import { matchShortcut } from "@/stores/shortcutStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { KIND_CLASS, StagedCell, cellBlock, rowSurface, stateColor, type CellEditing } from "./ResultCell";
 import { HintPill, useTransientHint } from "./useResultEditing";
@@ -60,7 +61,8 @@ export interface GridEditor extends CellEditing {
   onUndo: () => void;
   /** Loads the whole values behind the row's previews: null when done, else why not ("" to say nothing). */
   wholeValue?: (row: GridRow) => Promise<string | null>;
-  onPaste?: (text: string, anchor: GridCell) => void;
+  /** Pastes the clipboard at this cell. */
+  onPaste?: (anchor: GridCell) => void;
   /** The chosen rows in grid order: the selection, else the active row. */
   onCopy?: (keys: readonly RowKey[]) => void;
   onInspect?: () => void;
@@ -208,38 +210,25 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     setMenuAt({ keys: kept ? inGridOrder(selected) : [row.key], cell });
   };
 
-  // WebKit aims clipboard events at the body when nothing is text-selected, so listen on the document and require the grid's focus.
-  useEffect(() => {
-    const grid = scrollRef.current;
-    if (!editor || !grid) return;
-    const focused = () => document.activeElement === grid;
-    const onPaste = (e: ClipboardEvent) => {
-      if (!editor.onPaste || !focused()) return;
-      e.preventDefault();
-      if (!active) return setHint(t("database.workspace.paste.pickCell"));
-      editor.onPaste(e.clipboardData?.getData("text/plain") ?? "", active);
-    };
-    const onCopy = (e: ClipboardEvent) => {
-      if (!editor.onCopy || !focused()) return;
-      const keys = inGridOrder(selected);
-      if (!keys.length && active) keys.push(active.row);
-      if (!keys.length) return;
-      e.preventDefault();
-      editor.onCopy(keys);
-    };
-    document.addEventListener("paste", onPaste);
-    document.addEventListener("copy", onCopy);
-    return () => {
-      document.removeEventListener("paste", onPaste);
-      document.removeEventListener("copy", onCopy);
-    };
-  });
-
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!editor || editing) return;
     if (primaryOnly(e.nativeEvent) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
       e.preventDefault();
       editor.onUndo();
+      return;
+    }
+    if (editor.onPaste && matchShortcut("paste", e.nativeEvent)) {
+      e.preventDefault();
+      if (active) editor.onPaste(active);
+      else setHint(t("database.workspace.paste.pickCell"));
+      return;
+    }
+    if (editor.onCopy && matchShortcut("copy", e.nativeEvent)) {
+      const keys = inGridOrder(selected);
+      if (!keys.length && active) keys.push(active.row);
+      if (!keys.length) return;
+      e.preventDefault();
+      editor.onCopy(keys);
       return;
     }
     if (e.key === " " && editor.onInspect && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
