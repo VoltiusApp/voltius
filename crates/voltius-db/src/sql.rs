@@ -699,6 +699,22 @@ pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
     )
 }
 
+#[rustfmt::skip]
+const TRANSACTION_CONTROL: &[&str] = &[
+    "BEGIN", "START", "COMMIT", "END", "ROLLBACK", "ABORT", "SAVEPOINT", "RELEASE", "PREPARE",
+    "SAVE",
+];
+
+pub(crate) fn controls_transaction(engine: Engine, sql: &str) -> bool {
+    with_statements(engine, is_mysql(engine), sql, |statements| {
+        statements.iter().any(|s| {
+            s.words()
+                .next()
+                .is_some_and(|w| is_any(w, TRANSACTION_CONTROL))
+        })
+    })
+}
+
 pub fn is_read_only_statement(engine: Engine, sql: &str) -> bool {
     backslash_modes(engine).iter().all(|&backslash| {
         with_statements(engine, backslash, sql, |statements| {
@@ -1090,6 +1106,22 @@ mod tests {
             for engine in [Postgres, Mysql, Mariadb, Mssql, Sqlite] {
                 writes(engine, sql);
             }
+        }
+    }
+
+    #[test]
+    fn detects_transaction_control() {
+        let control = "begin|SELECT 1; COMMIT|start transaction|END|rollback to savepoint a";
+        for sql in control.split('|') {
+            assert!(controls_transaction(Postgres, sql), "{sql}");
+        }
+        assert!(controls_transaction(Mssql, "SAVE TRAN s"));
+        for sql in [
+            "SELECT 'commit'",
+            "UPDATE t SET begin = 1",
+            "-- commit\nSELECT 1",
+        ] {
+            assert!(!controls_transaction(Postgres, sql), "{sql}");
         }
     }
 }

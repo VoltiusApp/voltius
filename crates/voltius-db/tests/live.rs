@@ -2,9 +2,9 @@ use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
     connect, export_table, quote_ident, ChangeKind, Collected, Condition, ConnectOptions,
-    ConstraintKind, DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp,
+    ConstraintKind, DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp, Origin,
     RowChange, RowFilter, RowValues, RowsRequest, Session, SortKey, TableKind, TableRef, TlsMode,
-    TlsOptions, Transport, Value, ValueKind,
+    TlsOptions, Transport, TxState, Value, ValueKind,
 };
 
 struct Case {
@@ -1322,6 +1322,80 @@ async fn check_read_only_refuses_pg_terminate_backend_in_where(
     }
 }
 
+const AUTO: ExecOptions = ExecOptions {
+    origin: Origin::User { manual: false },
+    ..EXEC
+};
+const MANUAL: ExecOptions = ExecOptions {
+    origin: Origin::User { manual: true },
+    ..EXEC
+};
+
+async fn ended(session: &mut dyn Session, commit: bool) {
+    let state = session.end_transaction(commit).await.unwrap();
+    assert_eq!(state, TxState::default());
+}
+
+async fn check_manual_transaction(case: &Case, session: &mut dyn Session) {
+    let table = format!("voltius_live_tx_{:?}", case.engine).to_lowercase();
+    collect(session, &format!("DROP TABLE IF EXISTS {table}"), EXEC).await;
+    let create = format!("CREATE TABLE {table} (id INT PRIMARY KEY)");
+    collect(session, &create, EXEC).await;
+    let insert = |id: i32| format!("INSERT INTO {table} (id) VALUES ({id})");
+    // SQL Server's locking read would wait on the other session's uncommitted row.
+    let hint = if case.engine == Engine::Mssql {
+        " WITH (READPAST)"
+    } else {
+        ""
+    };
+    let count = format!("SELECT COUNT(*) FROM {table}{hint}");
+    let mut other = open_with(case, None, None).await;
+    let open = |statements| TxState {
+        open: true,
+        statements,
+    };
+
+    collect(session, &insert(1), MANUAL).await;
+    assert_eq!(session.transaction(), open(1));
+    assert_eq!(first_cell(other.as_mut(), &count).await, Value::Int(0));
+    ended(session, true).await;
+    assert_eq!(first_cell(other.as_mut(), &count).await, Value::Int(1));
+
+    collect(session, &insert(2), MANUAL).await;
+    ended(session, false).await;
+    assert_eq!(first_cell(session, &count).await, Value::Int(1));
+
+    collect(session, case.begin, AUTO).await;
+    assert_eq!(session.transaction(), open(0));
+    ended(session, true).await;
+
+    match case.engine {
+        Engine::Postgres => {
+            collect(session, &insert(3), MANUAL).await;
+            let mut sink = Collected::default();
+            let failed = session.execute("SELECT 1/0", &MANUAL, &mut sink).await;
+            assert!(failed.is_err());
+            let schema = table_schema(session, &table).await;
+            let req = rows_request(browsed(&schema, &table), &["id"], None, 10);
+            let chunk = session.table_rows(&req).await.unwrap();
+            assert_eq!(chunk.rows.len(), 2);
+            assert_eq!(session.transaction(), open(1));
+            ended(session, false).await;
+        }
+        Engine::Mysql | Engine::Mariadb => {
+            collect(session, &insert(3), MANUAL).await;
+            let implicit = format!("{table}_implicit");
+            let create = format!("CREATE TABLE {implicit} (id INT)");
+            collect(session, &create, MANUAL).await;
+            assert!(!session.transaction().open, "DDL did not commit");
+            collect(session, &format!("DROP TABLE {implicit}"), EXEC).await;
+        }
+        _ => {}
+    }
+    other.close().await;
+    collect(session, &format!("DROP TABLE {table}"), EXEC).await;
+}
+
 async fn suite(case: &Case) {
     let dir = tempfile::tempdir().unwrap();
     let network = case.engine != Engine::Sqlite;
@@ -1401,6 +1475,9 @@ async fn suite(case: &Case) {
         Engine::Mssql => check_mssql_counts_and_times(session.as_mut()).await,
         Engine::Sqlite => check_sqlite_untyped(session.as_mut()).await,
         Engine::Mysql | Engine::Mariadb => check_mysql_bit_filter(session.as_mut()).await,
+    }
+    if network {
+        check_manual_transaction(case, session.as_mut()).await;
     }
     guarded.close().await;
     collect(session.as_mut(), "DROP TABLE voltius_live_t", EXEC).await;

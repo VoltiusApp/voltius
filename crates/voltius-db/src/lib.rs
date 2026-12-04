@@ -113,6 +113,22 @@ pub struct ExecOptions {
     pub whole_values: bool,
     /// Text longer than this many bytes arrives as a `Value::TextPreview`.
     pub text_preview: Option<usize>,
+    pub origin: Origin,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Origin {
+    #[default]
+    Generated,
+    User {
+        manual: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct TxState {
+    pub open: bool,
+    pub statements: u32,
 }
 
 impl ExecOptions {
@@ -123,6 +139,7 @@ impl ExecOptions {
             read_only: false,
             whole_values: false,
             text_preview: None,
+            origin: Origin::Generated,
         }
     }
 }

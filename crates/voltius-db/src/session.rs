@@ -1,12 +1,12 @@
 use crate::browse::{self, RowFilter, RowsChunk, RowsRequest};
 use crate::describe::{describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
-use crate::sql::{edit_source, is_read_only_statement, EditSource};
+use crate::sql::{controls_transaction, edit_source, is_read_only_statement, EditSource};
 use crate::value::TEXT_PREVIEW_BYTES;
 use crate::{
     Collected, Column, ColumnNode, ConnectOptions, DatabaseList, DbError, DbErrorKind, Engine,
-    ExecOptions, ExecSummary, ResultSink, SchemaNode, SchemaTree, TableKind, TableNode, TableRef,
-    Value,
+    ExecOptions, ExecSummary, Origin, ResultSink, SchemaNode, SchemaTree, TableKind, TableNode,
+    TableRef, TxState, Value,
 };
 use futures_util::future::BoxFuture;
 use std::future::Future;
@@ -58,6 +58,9 @@ pub trait Session: Send {
         column: &str,
         keys: &[RowValues],
     ) -> Result<Vec<Option<Value>>, DbError>;
+    /// The user's transaction as of the last call; no I/O.
+    fn transaction(&self) -> TxState;
+    async fn end_transaction(&mut self, commit: bool) -> Result<TxState, DbError>;
     fn canceller(&self) -> Canceller;
     async fn close(self: Box<Self>);
 }
@@ -259,18 +262,121 @@ impl Tx {
     }
 }
 
-async fn rolled_back<D: Driver>(
+fn transaction_end(engine: Engine, commit: bool) -> &'static str {
+    match (engine, commit) {
+        (Engine::Mssql, true) => "WHILE @@TRANCOUNT > 0 COMMIT TRANSACTION",
+        (Engine::Mssql, false) => MSSQL_ROLLBACK,
+        (_, true) => "COMMIT",
+        (_, false) => "ROLLBACK",
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Step {
+    begin: &'static str,
+    undo: &'static str,
+    keep: Option<&'static str>,
+}
+
+impl Step {
+    fn savepoint(engine: Engine) -> Self {
+        match engine {
+            Engine::Mssql => Self {
+                begin: "SAVE TRANSACTION voltius_step",
+                undo: "ROLLBACK TRANSACTION voltius_step",
+                keep: None,
+            },
+            _ => Self {
+                begin: "SAVEPOINT voltius_step",
+                undo: "ROLLBACK TO SAVEPOINT voltius_step",
+                keep: Some("RELEASE SAVEPOINT voltius_step"),
+            },
+        }
+    }
+
+    fn opening(engine: Engine) -> Self {
+        let begin = match engine {
+            Engine::Postgres | Engine::Sqlite => "BEGIN",
+            Engine::Mysql | Engine::Mariadb => "START TRANSACTION",
+            Engine::Mssql => "BEGIN TRANSACTION",
+        };
+        Self {
+            begin,
+            undo: transaction_end(engine, false),
+            keep: None,
+        }
+    }
+
+    async fn begin<D: Driver>(self, driver: &mut D) -> Result<(), DbError> {
+        driver.batch(self.begin).await
+    }
+
+    async fn end<D: Driver, T>(
+        self,
+        driver: &mut D,
+        result: Result<T, DbError>,
+    ) -> Result<T, DbError> {
+        let finish = if result.is_ok() {
+            self.keep
+        } else {
+            Some(self.undo)
+        };
+        let ended = match finish {
+            Some(sql) => driver.batch(sql).await,
+            None => Ok(()),
+        };
+        result.and_then(|value| ended.map(|()| value))
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Guard {
+    Tx(Tx),
+    Step(Step),
+}
+
+impl Guard {
+    async fn begin<D: Driver>(self, driver: &mut D) -> Result<Option<&'static str>, DbError> {
+        match self {
+            Self::Tx(tx) => tx.begin(driver).await,
+            Self::Step(step) => step.begin(driver).await.map(|()| None),
+        }
+    }
+
+    async fn end<D: Driver, T>(
+        self,
+        driver: &mut D,
+        restore: Option<&'static str>,
+        result: Result<T, DbError>,
+    ) -> Result<T, DbError> {
+        match self {
+            Self::Tx(tx) => tx.end(driver, restore, result).await,
+            Self::Step(step) => step.end(driver, result).await,
+        }
+    }
+}
+
+/// Runs `$work` on `$driver` inside `$guard` when there is one.
+macro_rules! guarded {
+    ($driver:ident, $guard:expr, $work:expr) => {
+        match $guard {
+            Some(guard) => {
+                let restore = guard.begin($driver).await?;
+                let result = $work.await;
+                guard.end($driver, restore, result).await
+            }
+            None => $work.await,
+        }
+    };
+}
+
+async fn run_guarded<D: Driver>(
     driver: &mut D,
-    transaction: Option<Tx>,
+    guard: Option<Guard>,
     sql: &str,
     out: &mut Out<'_>,
 ) -> Result<(), DbError> {
-    let Some(tx) = transaction else {
-        return driver.run(sql, out).await;
-    };
-    let restore = tx.begin(driver).await?;
-    let result = driver.run(sql, out).await;
-    tx.end(driver, restore, result).await
+    guarded!(driver, guard, driver.run(sql, out))
 }
 
 pub(crate) async fn bound_rows<D: Driver>(
@@ -359,10 +465,12 @@ async fn edit_changes<D: Driver>(
     if render == Render::Display {
         return built_changes(driver, engine, target, changes, render).await;
     }
-    let tx = Tx::new(engine, false, true);
-    let restore = tx.begin(driver).await?;
-    let result = built_changes(driver, engine, target, changes, render).await;
-    tx.end(driver, restore, result).await
+    let tx = Guard::Tx(Tx::new(engine, false, true));
+    guarded!(
+        driver,
+        Some(tx),
+        built_changes(driver, engine, target, changes, render)
+    )
 }
 
 async fn lookup_schema<D: Driver>(
@@ -381,26 +489,17 @@ async fn lookup_schema<D: Driver>(
 
 type TypesKey = (String, String);
 
-/// Runs `$work` on `$driver` inside `$tx` when there is one: a read-only host's always-rolled-back transaction.
-macro_rules! guarded {
-    ($driver:ident, $tx:expr, $work:expr) => {
-        match $tx {
-            Some(tx) => {
-                let restore = tx.begin($driver).await?;
-                let result = $work.await;
-                tx.end($driver, restore, result).await
-            }
-            None => $work.await,
-        }
-    };
-}
-
 /// Runs `$work` like `guarded!` on `$conn`'s driver, behind its gate, and settles the result.
 macro_rules! reading {
-    ($conn:ident, |$driver:ident, $engine:ident| $work:expr) => {{
-        let ($engine, gate, tx) = ($conn.engine, $conn.gate.clone(), $conn.read_tx());
+    ($conn:ident, |$driver:ident, $engine:ident| $work:expr) => {
+        reading!($conn, $conn.read_guard(), |$driver, $engine| $work)
+    };
+    ($conn:ident, $guard:expr, |$driver:ident, $engine:ident| $work:expr) => {{
+        let ($engine, gate, guard) = ($conn.engine, $conn.gate.clone(), $guard);
         let $driver = $conn.driver()?;
-        let result = gate.run(async move { guarded!($driver, tx, $work) }).await;
+        let result = gate
+            .run(async move { guarded!($driver, guard, $work) })
+            .await;
         $conn.settle(result)
     }};
 }
@@ -707,6 +806,7 @@ pub(crate) struct Conn<D> {
     gate: Gate,
     canceller: Canceller,
     types: std::collections::HashMap<TypesKey, ColumnTypes>,
+    tx: TxState,
 }
 
 impl<D: Driver> Conn<D> {
@@ -718,12 +818,23 @@ impl<D: Driver> Conn<D> {
             gate,
             canceller,
             types: std::collections::HashMap::new(),
+            tx: TxState::default(),
         }
     }
 
+    // One failed statement aborts a whole PostgreSQL transaction unless a savepoint catches it.
+    fn step(&self) -> Option<Guard> {
+        let wrap = self.tx.open && self.engine == Engine::Postgres;
+        wrap.then(|| Guard::Step(Step::savepoint(self.engine)))
+    }
+
     /// Generated reads run like a read-only host's queries: in a transaction that always rolls back.
-    fn read_tx(&self) -> Option<Tx> {
-        self.read_only.then(|| Tx::new(self.engine, true, false))
+    fn read_guard(&self) -> Option<Guard> {
+        if self.read_only {
+            Some(Guard::Tx(Tx::new(self.engine, true, false)))
+        } else {
+            self.step()
+        }
     }
 
     fn driver(&mut self) -> Result<&mut D, DbError> {
@@ -743,14 +854,59 @@ impl<D: Driver> Conn<D> {
         sql: &str,
         opts: ExecOptions,
         sink: &mut dyn ResultSink,
-        transaction: Option<Tx>,
+        guard: Option<Guard>,
     ) -> Result<ExecSummary, DbError> {
         let started = Instant::now();
         let gate = self.gate.clone();
         let mut out = Out::new(sink, opts);
-        let work = rolled_back(self.driver()?, transaction, sql, &mut out);
+        let work = run_guarded(self.driver()?, guard, sql, &mut out);
         let result = gate.run(work).await;
         self.settle(result).map(|()| out.finish(started))
+    }
+
+    async fn user_run(
+        &mut self,
+        sql: &str,
+        opts: ExecOptions,
+        sink: &mut dyn ResultSink,
+        manual: bool,
+    ) -> Result<ExecSummary, DbError> {
+        let was_open = self.tx.open;
+        let controls = controls_transaction(self.engine, sql);
+        let began = manual && !was_open && !controls;
+        let guard = if began {
+            Some(Guard::Step(Step::opening(self.engine)))
+        } else if controls {
+            None
+        } else {
+            self.step()
+        };
+        let result = self.run(sql, opts, sink, guard).await;
+        let ok = result.is_ok();
+        let assumed = if began { ok } else { was_open };
+        let counted = u32::from(ok && (was_open || began));
+        let _ = self.refresh(assumed, counted).await;
+        result
+    }
+
+    async fn probe(&mut self) -> Result<bool, DbError> {
+        let gate = self.gate.clone();
+        let result = gate.run(self.driver()?.in_transaction()).await;
+        self.settle(result)
+    }
+
+    // `assumed` stands in when the probe fails on a session that is still open.
+    async fn refresh(&mut self, assumed: bool, counted: u32) -> Result<TxState, DbError> {
+        let probed = self.probe().await;
+        let fallback = assumed && self.driver.is_some();
+        let open = probed.as_ref().ok().copied().unwrap_or(fallback);
+        let statements = if open {
+            self.tx.statements.saturating_add(counted)
+        } else {
+            0
+        };
+        self.tx = TxState { open, statements };
+        probed.map(|_| self.tx)
     }
 
     async fn edit(
@@ -794,14 +950,19 @@ impl<D: Driver> Session for Conn<D> {
         if read_only && !is_read_only_statement(self.engine, sql) {
             return Err(DbError::new(DbErrorKind::ReadOnly, "read-only session"));
         }
-        let run = read_only.then(|| Tx::new(self.engine, true, !self.read_only));
-        self.run(sql, *opts, sink, run).await
+        let guard = match opts.origin {
+            _ if read_only => Some(Guard::Tx(Tx::new(self.engine, true, !self.read_only))),
+            Origin::Generated => self.step(),
+            Origin::User { manual } => return self.user_run(sql, *opts, sink, manual).await,
+        };
+        self.run(sql, *opts, sink, guard).await
     }
 
     async fn schema(&mut self) -> Result<SchemaTree, DbError> {
         let mut collected = Collected::default();
         let sql = schema_sql(self.engine);
-        self.run(&sql, EVERY_ROW, &mut collected, None).await?;
+        let step = self.step();
+        self.run(&sql, EVERY_ROW, &mut collected, step).await?;
         Ok(build_tree(self.engine, collected))
     }
 
@@ -810,7 +971,8 @@ impl<D: Driver> Session for Conn<D> {
             return Ok(DatabaseList::default());
         };
         let mut collected = Collected::default();
-        self.run(&sql, EVERY_ROW, &mut collected, None).await?;
+        let step = self.step();
+        self.run(&sql, EVERY_ROW, &mut collected, step).await?;
         Ok(database_list(collected))
     }
 
@@ -836,19 +998,19 @@ impl<D: Driver> Session for Conn<D> {
             return Ok(None);
         };
         if source.schema.is_none() {
-            let (engine, gate) = (self.engine, self.gate.clone());
-            let work = lookup_schema(self.driver()?, engine, &source.table);
-            let result = gate.run(work).await;
-            source.schema = self.settle(result)?;
+            let table = &source.table;
+            let schema = reading!(self, self.step(), |driver, engine| {
+                lookup_schema(driver, engine, table)
+            })?;
+            source.schema = schema;
         }
         Ok(Some(source))
     }
 
     async fn describe_table(&mut self, table: &TableRef) -> Result<TableDetails, DbError> {
-        let (engine, gate) = (self.engine, self.gate.clone());
-        let work = describe_table(self.driver()?, engine, table);
-        let result = gate.run(work).await;
-        self.settle(result)
+        reading!(self, self.step(), |driver, engine| {
+            describe_table(driver, engine, table)
+        })
     }
 
     async fn table_rows(&mut self, req: &RowsRequest) -> Result<RowsChunk, DbError> {
@@ -908,6 +1070,23 @@ impl<D: Driver> Session for Conn<D> {
                 Ok((types, values))
             }
         ))
+    }
+
+    fn transaction(&self) -> TxState {
+        self.tx
+    }
+
+    async fn end_transaction(&mut self, commit: bool) -> Result<TxState, DbError> {
+        let state = self.refresh(self.tx.open, 0).await?;
+        if !state.open {
+            return Ok(state);
+        }
+        let gate = self.gate.clone();
+        let finish = transaction_end(self.engine, commit);
+        let result = gate.run(self.driver()?.batch(finish)).await;
+        let ended = self.settle(result);
+        let _ = self.refresh(ended.is_err(), 0).await;
+        ended.map(|()| self.tx)
     }
 
     fn canceller(&self) -> Canceller {
@@ -1190,7 +1369,7 @@ mod tests {
             restore: None,
             refuse_open: true,
         };
-        rolled_back(driver, Some(guard), "q", &mut out).await
+        run_guarded(driver, Some(Guard::Tx(guard)), "q", &mut out).await
     }
 
     #[test]
@@ -1391,5 +1570,160 @@ mod tests {
             let err = conn.execute("q", &EXEC, &mut sink).await.unwrap_err();
             assert_eq!(err.kind, DbErrorKind::Closed);
         }
+    }
+
+    const AUTO: ExecOptions = ExecOptions {
+        origin: Origin::User { manual: false },
+        ..EXEC
+    };
+    const MANUAL: ExecOptions = ExecOptions {
+        origin: Origin::User { manual: true },
+        ..EXEC
+    };
+    const INSERT: &str = "INSERT INTO t VALUES (1)";
+
+    async fn run(session: &mut dyn Session, sql: &str, opts: ExecOptions) -> Result<(), DbError> {
+        let mut sink = Collected::default();
+        session.execute(sql, &opts, &mut sink).await.map(drop)
+    }
+
+    async fn with_table() -> Box<dyn Session> {
+        let mut opts = sqlite_opts(false);
+        opts.sqlite_path = Some(":memory:".into());
+        let mut session = crate::connect(opts, crate::Transport::Tcp).await.unwrap();
+        run(&mut *session, "CREATE TABLE t(a)", AUTO).await.unwrap();
+        session
+    }
+
+    async fn count(session: &mut dyn Session) -> Value {
+        let mut sink = Collected::default();
+        let counted = session.execute("SELECT count(*) FROM t", &EXEC, &mut sink);
+        counted.await.unwrap();
+        sink.into_first_rows().remove(0).remove(0)
+    }
+
+    #[tokio::test]
+    async fn manual_statement_opens_a_transaction_and_counts() {
+        let mut session = with_table().await;
+        assert_eq!(session.transaction(), TxState::default());
+        for _ in 0..2 {
+            run(&mut *session, INSERT, MANUAL).await.unwrap();
+        }
+        let expected = TxState {
+            open: true,
+            statements: 2,
+        };
+        assert_eq!(session.transaction(), expected);
+    }
+
+    async fn ended_manual_insert(commit: bool) -> Value {
+        let mut session = with_table().await;
+        run(&mut *session, INSERT, MANUAL).await.unwrap();
+        let ended = session.end_transaction(commit).await.unwrap();
+        assert_eq!(ended, TxState::default());
+        assert_eq!(session.transaction(), TxState::default());
+        count(&mut *session).await
+    }
+
+    #[tokio::test]
+    async fn rollback_undoes_manual_work() {
+        assert_eq!(ended_manual_insert(false).await, Value::Int(0));
+    }
+
+    #[tokio::test]
+    async fn commit_keeps_manual_work() {
+        assert_eq!(ended_manual_insert(true).await, Value::Int(1));
+    }
+
+    #[tokio::test]
+    async fn a_failed_statement_that_opened_the_transaction_rolls_it_back() {
+        let mut session = with_table().await;
+        let failed = run(&mut *session, "INSERT INTO missing VALUES (1)", MANUAL).await;
+        assert!(failed.is_err());
+        assert!(!session.transaction().open);
+        run(&mut *session, "BEGIN", AUTO).await.unwrap();
+        assert!(
+            session.transaction().open,
+            "the failed run left its BEGIN open"
+        );
+    }
+
+    #[tokio::test]
+    async fn sql_begin_is_tracked_in_auto_mode() {
+        let mut session = with_table().await;
+        let state = |statements| TxState {
+            open: true,
+            statements,
+        };
+        run(&mut *session, "BEGIN", AUTO).await.unwrap();
+        assert_eq!(session.transaction(), state(0));
+        run(&mut *session, INSERT, AUTO).await.unwrap();
+        assert_eq!(session.transaction(), state(1));
+        run(&mut *session, "COMMIT", AUTO).await.unwrap();
+        assert_eq!(session.transaction(), TxState::default());
+        assert_eq!(count(&mut *session).await, Value::Int(1));
+    }
+
+    #[tokio::test]
+    async fn generated_reads_do_not_open_or_count() {
+        let mut session = with_table().await;
+        run(&mut *session, "SELECT 1", EXEC).await.unwrap();
+        assert_eq!(session.transaction(), TxState::default());
+        run(&mut *session, "BEGIN", AUTO).await.unwrap();
+        run(&mut *session, INSERT, AUTO).await.unwrap();
+        let before = session.transaction();
+        run(&mut *session, "SELECT 1", EXEC).await.unwrap();
+        assert_eq!(session.transaction(), before);
+        assert_eq!(before.statements, 1);
+    }
+
+    #[tokio::test]
+    async fn postgres_steps_run_under_a_savepoint_while_open() {
+        let gate = Gate::default();
+        let opts = ConnectOptions {
+            engine: Engine::Postgres,
+            ..sqlite_opts(false)
+        };
+        let driver = Script {
+            fails: Some(DbErrorKind::Other),
+            open: true,
+            ..Script::default()
+        };
+        let mut conn = Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate));
+        let open = TxState {
+            open: true,
+            statements: 1,
+        };
+        conn.tx = open;
+        let mut sink = Collected::default();
+        assert!(conn.execute("q", &MANUAL, &mut sink).await.is_err());
+        let log = &conn.driver.as_ref().unwrap().log;
+        let failed = [
+            "SAVEPOINT voltius_step",
+            "q",
+            "ROLLBACK TO SAVEPOINT voltius_step",
+            "probe",
+        ];
+        assert_eq!(log, &failed);
+        assert_eq!(conn.transaction(), open);
+
+        let script = conn.driver.as_mut().unwrap();
+        script.fails = None;
+        script.log.clear();
+        conn.execute("q", &MANUAL, &mut sink).await.unwrap();
+        conn.databases().await.unwrap();
+        let listed = databases_sql(Engine::Postgres).unwrap();
+        let log = &conn.driver.as_ref().unwrap().log;
+        let kept = [
+            "SAVEPOINT voltius_step",
+            "q",
+            "RELEASE SAVEPOINT voltius_step",
+            "probe",
+            "SAVEPOINT voltius_step",
+            listed.as_str(),
+            "RELEASE SAVEPOINT voltius_step",
+        ];
+        assert_eq!(log, &kept);
+        assert_eq!(conn.transaction().statements, 2);
     }
 }
