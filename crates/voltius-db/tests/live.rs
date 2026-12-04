@@ -1222,6 +1222,35 @@ async fn check_filters_walk_each_matching_row_once(
     collect(session, &format!("DROP TABLE {table}"), EXEC).await;
 }
 
+async fn ids_of(session: &mut dyn Session, req: &RowsRequest) -> Vec<Value> {
+    let chunk = session.table_rows(req).await.unwrap();
+    let at = chunk.columns.iter().position(|c| c.name == "id").unwrap();
+    chunk.rows.iter().map(|r| r[at].clone()).collect()
+}
+
+async fn check_mysql_bit_filter(session: &mut dyn Session) {
+    let table = "voltius_live_bits";
+    collect(session, &format!("DROP TABLE IF EXISTS {table}"), EXEC).await;
+    let create = format!("CREATE TABLE {table} (id INT NOT NULL PRIMARY KEY, flag BIT(1))");
+    collect(session, &create, EXEC).await;
+    let insert = format!("INSERT INTO {table} (id, flag) VALUES (1, b'1'), (2, b'0'), (3, b'1')");
+    collect(session, &insert, EXEC).await;
+    let schema = table_schema(session, table).await;
+    let req = RowsRequest {
+        filter: RowFilter {
+            conditions: vec![Condition::Column {
+                column: "flag".into(),
+                op: FilterOp::Eq,
+                values: vec!["1".into()],
+            }],
+            where_text: String::new(),
+        },
+        ..rows_request(browsed(&schema, table), &["id"], None, 10)
+    };
+    assert_eq!(ids_of(session, &req).await, [Value::Int(1), Value::Int(3)]);
+    collect(session, &format!("DROP TABLE {table}"), EXEC).await;
+}
+
 async fn check_search_skips_binary_columns(case: &Case, session: &mut dyn Session) {
     let engine = case.engine;
     let (text, _) = text_types(engine);
@@ -1251,10 +1280,11 @@ async fn check_search_skips_binary_columns(case: &Case, session: &mut dyn Sessio
         filter: filter.clone(),
         ..rows_request(browsed(&schema, "voltius_live_search"), &["id"], None, 10)
     };
-    let chunk = session.table_rows(&req).await.unwrap();
-    let at = chunk.columns.iter().position(|c| c.name == "id").unwrap();
-    let ids: Vec<Value> = chunk.rows.iter().map(|r| r[at].clone()).collect();
-    assert_eq!(ids, [Value::Int(1)], "{engine:?} search");
+    assert_eq!(
+        ids_of(session, &req).await,
+        [Value::Int(1)],
+        "{engine:?} search"
+    );
     let counted = session
         .table_count(&req.table, &filter, true)
         .await
@@ -1370,7 +1400,7 @@ async fn suite(case: &Case) {
         }
         Engine::Mssql => check_mssql_counts_and_times(session.as_mut()).await,
         Engine::Sqlite => check_sqlite_untyped(session.as_mut()).await,
-        _ => {}
+        Engine::Mysql | Engine::Mariadb => check_mysql_bit_filter(session.as_mut()).await,
     }
     guarded.close().await;
     collect(session.as_mut(), "DROP TABLE voltius_live_t", EXEC).await;

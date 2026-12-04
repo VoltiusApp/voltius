@@ -631,7 +631,9 @@ fn bind_param(engine: Engine, sql: &str, token: &Token, next: Option<&Token>) ->
         (Kind::Word, Engine::Postgres) => {
             let ident = first.is_some_and(|b| b.is_ascii_alphabetic() || b == b'_' || b >= 0x80);
             let slot = |w: &[u8]| w[0] == b'$' && w[1].is_ascii_digit();
-            !ident && text.as_bytes().windows(2).any(slot)
+            // PostgreSQL may lex `1$a$` as `1` then a dollar quote, which this lexer reads as one word.
+            let numbered = first.is_some_and(|b| b.is_ascii_digit()) && text.contains('$');
+            numbered || (!ident && text.as_bytes().windows(2).any(slot))
         }
         (Kind::Word, Engine::Mssql) => first == Some(b'@') && !text.starts_with("@@"),
         (Kind::Word, Engine::Sqlite) => matches!(first, Some(b'@' | b'$')),
@@ -1033,7 +1035,14 @@ mod tests {
         );
         let hidden = "x = $é$'$é$ OR pg_terminate_backend(1) IS NOT NULL OR x = $é$'$é$";
         refused(Postgres, hidden, "must not contain dollar-quoted strings");
-        for text in ["id = $1", "x = @$1", "x = $1and y = 1", "x = 1$1"] {
+        for text in [
+            "id = $1",
+            "x = @$1",
+            "x = $1and y = 1",
+            "x = 1$1",
+            "x = 1$a$",
+            "x IN (1$a$, 2$a$)",
+        ] {
             refused(Postgres, text, "must not contain bind parameters");
         }
         for text in [

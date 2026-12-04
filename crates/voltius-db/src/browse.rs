@@ -362,6 +362,7 @@ fn compare_slot(
             format!("CAST({slot} AS varchar(8000))")
         }
         _ if is_mysql(engine) && integer => format!("CAST({slot} AS DECIMAL(65,0))"),
+        _ if is_mysql(engine) && ty == "bit" => format!("CAST({slot} AS UNSIGNED)"),
         _ if is_mysql(engine) && matches!(ty.as_str(), "decimal" | "numeric") => {
             format!("CAST({slot} AS DECIMAL(65,30))")
         }
@@ -1081,6 +1082,16 @@ mod tests {
         );
         let point = condition(Mysql, &ty, vec![cond("p", FilterOp::Eq, &["x"])]).unwrap();
         assert_eq!(point.sql, "`p` = ?");
+    }
+
+    #[test]
+    fn mysql_compares_bits_as_numbers() {
+        let ty = types(&[("flag", "bit")]);
+        let got = condition(Mysql, &ty, vec![cond("flag", FilterOp::Eq, &["1"])]).unwrap();
+        assert_eq!(got.sql, "`flag` = CAST(? AS UNSIGNED)");
+        assert_eq!(got.params, params(&["1"]));
+        let ms = condition(Mssql, &ty, vec![cond("flag", FilterOp::Eq, &["1"])]).unwrap();
+        assert_eq!(ms.sql, "[flag] = @P1");
     }
 
     #[test]
