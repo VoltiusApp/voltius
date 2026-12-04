@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbColumnNode, DbEvent, DbRowFilter, DbRowsChunk, DbRowsRequest, DbSchemaTree, DbValue } from "@/services/database";
+import type { DbColumnNode, DbEvent, DbRowFilter, DbRowsChunk, DbRowsRequest, DbSchemaTree, DbTxState, DbValue } from "@/services/database";
 import type { TerminalSession } from "@/types";
 
 const db = vi.hoisted(() => ({
-  dbExecute: vi.fn(),
+  dbExecute: vi.fn().mockResolvedValue({ open: false, statements: 0 }),
   dbSplit: vi.fn(),
   dbSchema: vi.fn(),
   dbDatabases: vi.fn(),
@@ -12,7 +12,9 @@ const db = vi.hoisted(() => ({
   dbClose: vi.fn(async () => {}),
   dbExportTable: vi.fn(async (..._args: unknown[]) => 0),
   dbEditSource: vi.fn(async () => null),
-  dbApplyChanges: vi.fn(async () => 0),
+  dbApplyChanges: vi.fn(async (): Promise<DbTxState> => ({ open: false, statements: 0 })),
+  dbEndTransaction: vi.fn(async (): Promise<DbTxState> => ({ open: false, statements: 0 })),
+  dbTransactionState: vi.fn(async (): Promise<DbTxState> => ({ open: false, statements: 0 })),
   dbPreviewChanges: vi.fn(async () => []),
   dbDescribeTable: vi.fn(),
   dbTableRows: vi.fn(),
@@ -26,24 +28,32 @@ const files = vi.hoisted(() => ({
   saveFileVia: vi.fn(async (_name: string, write: (path: string) => Promise<unknown>) => (await write("/tmp/out")) !== false),
 }));
 vi.mock("@/services/saveFile", () => files);
+const appToast = vi.hoisted(() => vi.fn());
+vi.mock("@/services/appToast", () => ({ appToast }));
 
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { history, undo } from "@codemirror/commands";
 import { registerSqlEditor } from "@/lib/database/sqlEditors";
-import { activeTab, atRowCap, closeGuard, flushDrafts, nextSort, schemaOf, tabSummaries, useDatabaseStore, type DbQueryTab } from "./databaseStore";
+import {
+  activeTab, activeTransaction, activityOf, atRowCap, closeGuard, flushDrafts, nextSort, openTransactionCount, schemaOf, tabSummaries,
+  transactionLocks, useDatabaseStore, type DbQueryTab, type DbSessionState,
+} from "./databaseStore";
 import { useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 import { NO_EDITS, changeCount } from "@/lib/database/editing";
 import { NO_FILTER } from "@/lib/database/filters";
 import { useSessionStore } from "./sessionStore";
 import { BackendError } from "@/services/backendErrors";
+import { formatList } from "@/utils/localeFormat";
 import i18n from "@/i18n";
 
 const ID = "s1";
 const store = () => useDatabaseStore.getState();
 const session = () => store().sessions[ID];
 const state = () => activeTab(session());
+const setSession = (change: Partial<DbSessionState>) =>
+  useDatabaseStore.setState((s) => ({ sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], ...change } } }));
 const tab = (status: TerminalSession["status"]) =>
   useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "db", status, type: "database" }] });
 
@@ -54,6 +64,7 @@ const selectOne = (value: number): DbEvent[] => [
 ];
 const closed = () => new BackendError("db-closed", "session closed");
 const tabState = () => useSessionStore.getState().sessions[0];
+const NO_TX: DbTxState = { open: false, statements: 0 };
 const updated = { rows_affected: 2, truncated: false, elapsed_ms: 1 };
 const update: DbEvent[] = [{ kind: "done", summary: updated }];
 
@@ -62,6 +73,7 @@ const hold = () => {
   db.dbExecute.mockImplementationOnce(async (_id: string, _db: string | null, _sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
     await new Promise<void>((done) => { release = done; });
     selectOne(5).forEach(onEvent);
+    return NO_TX;
   });
   return () => release();
 };
@@ -81,6 +93,7 @@ function scripted(outcomes: Record<string, DbEvent[] | Error>) {
     const outcome = outcomes[sql];
     if (outcome instanceof Error) throw outcome;
     outcome.forEach(onEvent);
+    return NO_TX;
   });
 }
 
@@ -103,7 +116,7 @@ describe("databaseStore", () => {
       summary: { rows_affected: null, truncated: false, elapsed_ms: 3 },
     });
     expect(state().runStartedAt).toBeNull();
-    expect(db.dbExecute).toHaveBeenCalledWith(ID, null, "SELECT 1", 1000, expect.any(Function), false);
+    expect(db.dbExecute).toHaveBeenCalledWith(ID, null, "SELECT 1", 1000, expect.any(Function), false, false);
   });
 
   it("runs every statement in order and keeps the last result set over a later write", async () => {
@@ -129,6 +142,7 @@ describe("databaseStore", () => {
     expect(db.dbExecute).toHaveBeenCalledTimes(2);
     expect(state().runError?.message).toBe("syntax error");
     expect(state().runStartedAt).toBeNull();
+    expect(db.dbTransactionState).not.toHaveBeenCalled();
   });
 
   it("runs the statement under the cursor, or the selection as a script", async () => {
@@ -228,7 +242,7 @@ describe("databaseStore", () => {
     expect(state().runError?.message).toBe("session closed");
     scripted({ "SELECT 1": selectOne(1) });
     await store().run(ID, "SELECT 1");
-    expect(db.dbExecute).toHaveBeenLastCalledWith(ID, "billing", "SELECT 1", 1000, expect.any(Function), false);
+    expect(db.dbExecute).toHaveBeenLastCalledWith(ID, "billing", "SELECT 1", 1000, expect.any(Function), false, false);
     expect(state().result?.rows).toEqual([[{ t: "int", v: 1 }]]);
   });
 
@@ -262,9 +276,20 @@ describe("databaseStore", () => {
       expect(db.dbEditSource).toHaveBeenCalledWith(ID, null, "SELECT n FROM t");
       stageInsert();
       expect(await store().applyChanges(ID, plan)).toBe(true);
-      expect(db.dbApplyChanges).toHaveBeenCalledWith(ID, null, plan.target, [insert]);
+      expect(db.dbApplyChanges).toHaveBeenCalledWith(ID, null, plan.target, [insert], false);
       expect(db.dbExecute).toHaveBeenCalledTimes(2);
       expect(state().edits.current.added).toEqual([]);
+    });
+
+    it("go into the open transaction in manual commit mode", async () => {
+      tables({ "public.t": 1 });
+      await store().openTable(ID, { schema: "public", table: "t" });
+      store().setManualCommit(ID, true);
+      stageInsert();
+      db.dbApplyChanges.mockResolvedValueOnce({ open: true, statements: 1 });
+      expect(await store().applyChanges(ID, plan)).toBe(true);
+      expect(db.dbApplyChanges).toHaveBeenCalledWith(ID, null, plan.target, [insert], true);
+      expect(activeTransaction(session())).toBe(1);
     });
 
     it("keeps them and shows the conflict when applying fails", async () => {
@@ -308,7 +333,7 @@ describe("databaseStore", () => {
       await store().run(ID, "SELECT n FROM t");
       stageInsert();
       let finish = () => {};
-      db.dbApplyChanges.mockImplementationOnce(() => new Promise<number>((done) => { finish = () => done(1); }));
+      db.dbApplyChanges.mockImplementationOnce(() => new Promise<DbTxState>((done) => { finish = () => done(NO_TX); }));
       const applying = store().applyChanges(ID, plan);
       store().stage(ID, { type: "add" });
       store().stage(ID, { type: "discard" });
@@ -527,7 +552,7 @@ describe("databaseStore", () => {
       expect(state()).toMatchObject({ runOwner: "agent", runStartedAt: expect.any(Number) });
       await store().run(ID, "SELECT 1");
       expect(db.dbExecute).toHaveBeenCalledTimes(2);
-      expect(db.dbExecute).toHaveBeenLastCalledWith(ID, null, "SELECT 5", 10, expect.any(Function), true);
+      expect(db.dbExecute).toHaveBeenLastCalledWith(ID, null, "SELECT 5", 10, expect.any(Function), true, undefined);
       release();
       expect(await agent).toEqual({ columns: [{ name: "n", type_name: "int4" }], rows: [[{ t: "int", v: 5 }]], summary: { rows_affected: null, truncated: false, elapsed_ms: 3 } });
       expect(state()).toMatchObject({ runOwner: null, runStartedAt: null });
@@ -552,9 +577,9 @@ describe("databaseStore", () => {
       expect(db.dbCancel).not.toHaveBeenCalled();
       release();
       await user;
-      useDatabaseStore.setState((s) => ({ sessions: { [ID]: { ...s.sessions[ID], tableExport: { table: "orders", rows: 3 } } } }));
+      setSession({ tableExport: { table: "orders", rows: 3 } });
       await expect(store().cancelAgentRun(ID)).rejects.toThrow("That query was started by the user");
-      useDatabaseStore.setState((s) => ({ sessions: { [ID]: { ...s.sessions[ID], tableExport: null } } }));
+      setSession({ tableExport: null });
 
       db.dbExecute.mockImplementationOnce(() => new Promise((_, fail) => { db.dbCancel.mockImplementationOnce(async () => fail(new BackendError("db-cancelled", "query cancelled"))); }));
       const agent = store().runAgent(ID, "postgres", "SELECT pg_sleep(60)", 10, null);
@@ -606,7 +631,7 @@ describe("databaseStore", () => {
       expect(b).toMatchObject({ id: second, resultsFilter: "", rowLimit: 100, text: "SELECT 2" });
       expect(b.result?.rows).toEqual([[{ t: "int", v: 2 }]]);
       expect(b.edits.current.added).toEqual([]);
-      expect(db.dbExecute).toHaveBeenLastCalledWith(ID, null, "SELECT 2", 100, expect.any(Function), false);
+      expect(db.dbExecute).toHaveBeenLastCalledWith(ID, null, "SELECT 2", 100, expect.any(Function), false, false);
     });
 
     it("keeps a run's results in the tab that started it after switching away", async () => {
@@ -614,6 +639,7 @@ describe("databaseStore", () => {
       db.dbExecute.mockImplementation(async (_id: string, _db: string | null, _sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
         await new Promise<void>((done) => { finish = done; });
         selectOne(9).forEach(onEvent);
+        return NO_TX;
       });
       const first = state().id;
       const running = store().run(ID, "SELECT 9");
@@ -879,9 +905,7 @@ describe("databaseStore", () => {
     const column = (name: string, primary_key: boolean): DbColumnNode =>
       ({ name, type_name: "int4", nullable: !primary_key, primary_key, generated: false, comparable: true });
     const keyed: DbSchemaTree = { schemas: [{ name: "public", tables: [{ name: "orders", kind: "table", columns: [column("id", true), column("name", false)] }] }] };
-    const withSchema = () => useDatabaseStore.setState((s) => ({
-      sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: { "": { tree: keyed, loading: false, error: null } } } },
-    }));
+    const withSchema = () => setSession({ schemas: { "": { tree: keyed, loading: false, error: null } } });
     const sortBy = (column: string) => store().setTableBrowse(ID, { sort: nextSort(state().sort, column) });
     const filter: DbRowFilter = { conditions: [{ kind: "column", id: "c1", column: "n", op: "gt", values: ["5"] }], whereText: "" };
     const numbers = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
@@ -1219,7 +1243,7 @@ describe("databaseStore", () => {
       scripted({ "SELECT 1": selectOne(1) });
       expect(store().setTabDatabase(ID, state().id, "billing")).toBe(true);
       await store().run(ID, "SELECT 1");
-      expect(db.dbExecute).toHaveBeenCalledWith(ID, "billing", "SELECT 1", 1000, expect.any(Function), false);
+      expect(db.dbExecute).toHaveBeenCalledWith(ID, "billing", "SELECT 1", 1000, expect.any(Function), false, false);
       expect(db.dbEditSource).toHaveBeenCalledWith(ID, "billing", "SELECT 1");
     });
 
@@ -1333,6 +1357,152 @@ describe("databaseStore", () => {
       const { database: _, ...legacy } = draft("old", "x");
       reopen("postgres", [legacy as DbTabDraft]);
       expect(state()).toMatchObject({ id: "old", database: null });
+    });
+  });
+
+  describe("transactions", () => {
+    const opened = (statements: number) => db.dbExecute.mockResolvedValueOnce({ open: true, statements });
+    const locks = (readOnly = false, connected = true) => transactionLocks(session(), { readOnly, connected });
+    const lost = (...names: string[]) => i18n.t("database.transaction.lost", { database: formatList(names) });
+
+    beforeEach(() => {
+      db.dbExecute.mockResolvedValue(NO_TX);
+    });
+
+    it("opens, counts and commits a manual transaction", async () => {
+      store().setManualCommit(ID, true);
+      opened(1);
+      await store().run(ID, "INSERT INTO t VALUES (1)");
+      expect(db.dbExecute).toHaveBeenCalledWith(ID, null, "INSERT INTO t VALUES (1)", 1000, expect.any(Function), false, true);
+      expect(activeTransaction(session())).toBe(1);
+      let finish = () => {};
+      db.dbEndTransaction.mockImplementationOnce(() => new Promise<DbTxState>((done) => { finish = () => done(NO_TX); }));
+      const committing = store().endTransaction(ID, true);
+      expect(activityOf(session())).toEqual({ kind: "committing" });
+      expect(locks().end).toBe("database.transaction.lock.busy");
+      await store().run(ID, "SELECT 1");
+      expect(db.dbExecute).toHaveBeenCalledTimes(1);
+      finish();
+      await committing;
+      expect(db.dbEndTransaction).toHaveBeenCalledWith(ID, null, true);
+      expect(session()).toMatchObject({ transactions: {}, ending: null });
+      expect(activeTransaction(session())).toBeNull();
+    });
+
+    it("refuses auto-commit while a transaction is open", async () => {
+      store().setManualCommit(ID, true);
+      opened(2);
+      await store().run(ID, "UPDATE t SET a = 1");
+      store().setManualCommit(ID, false);
+      expect(session().manualCommit).toBe(true);
+      expect(locks().mode).toBe("database.transaction.lock.endFirst");
+      await store().endTransaction(ID, false);
+      expect(db.dbEndTransaction).toHaveBeenCalledWith(ID, null, false);
+      expect(locks().mode).toBeNull();
+      store().setManualCommit(ID, false);
+      expect(session().manualCommit).toBe(false);
+    });
+
+    it("forgets a transaction whose connection closed and says so", async () => {
+      store().addTab(ID, { database: "billing" });
+      store().setManualCommit(ID, true);
+      opened(1);
+      await store().run(ID, "INSERT INTO t VALUES (1)");
+      expect(session().transactions).toEqual({ billing: 1 });
+      db.dbExecute.mockRejectedValueOnce(closed());
+      await store().run(ID, "SELECT 1");
+      expect(tabState().status).toBe("connected");
+      expect(session().transactions).toEqual({});
+      expect(appToast).toHaveBeenCalledTimes(1);
+      expect(appToast).toHaveBeenCalledWith("warning", lost("billing"));
+    });
+
+    it("says once that the host's own transaction was lost, naming its database", async () => {
+      setSession({ databases: { default: "app", names: ["app"], complete: true } });
+      store().setManualCommit(ID, true);
+      opened(1);
+      await store().run(ID, "INSERT INTO t VALUES (1)");
+      db.dbExecute.mockRejectedValueOnce(closed());
+      await store().run(ID, "SELECT 1");
+      expect(tabState().status).toBe("error");
+      expect(session().transactions).toEqual({});
+      expect(appToast).toHaveBeenCalledTimes(1);
+      expect(appToast).toHaveBeenCalledWith("warning", lost("app"));
+    });
+
+    it("forgets every transaction when the session disconnects", async () => {
+      store().setManualCommit(ID, true);
+      opened(1);
+      await store().run(ID, "INSERT INTO t VALUES (1)");
+      store().addTab(ID, { database: "billing" });
+      opened(3);
+      await store().run(ID, "INSERT INTO t VALUES (2)");
+      expect(openTransactionCount(session())).toBe(2);
+      tab("disconnected");
+      expect(session().transactions).toEqual({});
+      expect(locks(false, false).end).toBe("database.transaction.lock.offline");
+      tab("connected");
+      expect(appToast).toHaveBeenCalledTimes(1);
+      expect(appToast).toHaveBeenCalledWith("warning", lost(i18n.t("database.transaction.defaultDatabase"), "billing"));
+    });
+
+    it("follows a BEGIN typed in auto-commit mode, and reads it again when a statement in it fails", async () => {
+      opened(0);
+      await store().run(ID, "BEGIN");
+      expect(db.dbExecute).toHaveBeenCalledWith(ID, null, "BEGIN", 1000, expect.any(Function), false, false);
+      expect(activeTransaction(session())).toBe(0);
+      db.dbExecute.mockRejectedValueOnce(new Error("deadlock detected"));
+      await store().run(ID, "UPDATE t SET a = 1");
+      expect(db.dbTransactionState).toHaveBeenCalledWith(ID, null);
+      expect(activeTransaction(session())).toBeNull();
+    });
+
+    it("reports an export over a run, then the agent's run, then nothing", async () => {
+      expect(activityOf(session())).toBeNull();
+      const release = hold();
+      const running = store().run(ID, "SELECT 1");
+      expect(activityOf(session())).toEqual({ kind: "running" });
+      setSession({ tableExport: { table: "orders", rows: 3 } });
+      expect(activityOf(session())).toEqual({ kind: "exporting", table: "orders", rows: 3 });
+      setSession({ tableExport: null });
+      release();
+      await running;
+      const releaseAgent = hold();
+      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10, null);
+      expect(activityOf(session())).toEqual({ kind: "agent" });
+      releaseAgent();
+      await agent;
+      expect(activityOf(session())).toBeNull();
+    });
+
+    it("reports an exact count as counting and a loading chunk as loading", async () => {
+      tables({ "public.t": 1 });
+      await store().openTable(ID, { schema: "public", table: "t" });
+      let finish = () => {};
+      db.dbTableCount.mockImplementationOnce(() => new Promise<number | null>((done) => { finish = () => done(1); }));
+      const counting = store().countRows(ID);
+      expect(activityOf(session())).toEqual({ kind: "counting" });
+      finish();
+      await counting;
+      expect(activityOf(session())).toBeNull();
+      db.dbTableRows.mockImplementationOnce(() => new Promise(() => {}));
+      void store().loadTableView(ID, true);
+      expect(activityOf(session())).toEqual({ kind: "loading" });
+    });
+
+    it("locks the commit mode on a read-only host or while a manual transaction is open, and its end while busy or offline", async () => {
+      expect(locks()).toEqual({ mode: null, end: null });
+      expect(locks(true).mode).toBe("database.transaction.lock.readOnly");
+      expect(locks(false, false).end).toBe("database.transaction.lock.offline");
+      store().setManualCommit(ID, true);
+      opened(1);
+      await store().run(ID, "INSERT INTO t VALUES (1)");
+      expect(locks().mode).toBe("database.transaction.lock.endFirst");
+      const release = hold();
+      const running = store().run(ID, "SELECT 1");
+      expect(locks().end).toBe("database.transaction.lock.busy");
+      release();
+      await running;
     });
   });
 });

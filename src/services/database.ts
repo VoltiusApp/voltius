@@ -77,11 +77,25 @@ function decodeFloats(event: DbEvent): DbEvent {
   return event;
 }
 
-/** `readOnly` runs the statement as on a read-only connection whatever the connection's setting. */
+export interface DbTxState { open: boolean; statements: number }
+
+/** `readOnly` runs the statement as on a read-only connection whatever the connection's setting; `manual` begins a transaction when none is open. */
 export function dbExecute(
   sessionId: string, database: string | null, sql: string, rowLimit: number, onEvent: (event: DbEvent) => void, readOnly = false,
-): Promise<void> {
-  return invoke("db_execute", { sessionId, database, sql, rowLimit, readOnly, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))) });
+  manual?: boolean,
+): Promise<DbTxState> {
+  return invoke("db_execute", {
+    sessionId, database, sql, rowLimit, readOnly, manual, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))),
+  });
+}
+
+export function dbEndTransaction(sessionId: string, database: string | null, commit: boolean): Promise<DbTxState> {
+  return invoke("db_end_transaction", { sessionId, database, commit });
+}
+
+/** A cached state: never waits behind a running statement or opens a connection. */
+export function dbTransactionState(sessionId: string, database: string | null): Promise<DbTxState> {
+  return invoke("db_transaction_state", { sessionId, database });
 }
 
 export type DbTableExportFormat = "csv" | "ndjson" | "sql";
@@ -166,11 +180,11 @@ export function dbEditSource(sessionId: string, database: string | null, sql: st
   return invoke("db_edit_source", { sessionId, database, sql });
 }
 
-/** Runs every change in one transaction; resolves to the number applied. */
+/** Runs every change in one transaction; `manual` leaves it open for a commit or rollback. */
 export function dbApplyChanges(
-  sessionId: string, database: string | null, target: DbEditTarget, changes: DbRowChange[],
-): Promise<number> {
-  return invoke("db_apply_changes", { sessionId, database, target, changes });
+  sessionId: string, database: string | null, target: DbEditTarget, changes: DbRowChange[], manual: boolean,
+): Promise<DbTxState> {
+  return invoke("db_apply_changes", { sessionId, database, target, changes, manual });
 }
 
 export function dbPreviewChanges(

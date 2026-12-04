@@ -435,6 +435,16 @@
       "searchText": "Metin",
       "anyColumnName": "Herhangi bir sütun",
       "apply": "Filtreyi uygula"
+    },
+    "transaction": {
+      "lost": "{{database}} üzerindeki açık işlem geri alındı: bağlantı kapandı",
+      "defaultDatabase": "varsayılan veritabanı",
+      "lock": {
+        "readOnly": "Salt okunur bağlantı asla yazmaz",
+        "endFirst": "Önce commit edin veya geri alın",
+        "offline": "Önce yeniden bağlanın",
+        "busy": "Çalışan sorgunun bitmesini bekleyin"
+      }
     }
   }
 }

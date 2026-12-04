@@ -435,6 +435,16 @@
       "searchText": "Text",
       "anyColumnName": "Beliebige Spalte",
       "apply": "Filter anwenden"
+    },
+    "transaction": {
+      "lost": "Die offene Transaktion in {{database}} wurde zurückgerollt: Die Verbindung wurde geschlossen",
+      "defaultDatabase": "der Standarddatenbank",
+      "lock": {
+        "readOnly": "Schreibgeschützte Verbindungen schreiben nie",
+        "endFirst": "Zuerst committen oder zurückrollen",
+        "offline": "Verbinde dich zuerst neu",
+        "busy": "Warte, bis die laufende Abfrage fertig ist"
+      }
     }
   }
 }

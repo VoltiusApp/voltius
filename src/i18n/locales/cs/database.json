@@ -485,6 +485,16 @@
       "searchText": "Text",
       "anyColumnName": "Libovolný sloupec",
       "apply": "Použít filtr"
+    },
+    "transaction": {
+      "lost": "Otevřená transakce ({{database}}) byla vrácena zpět: připojení bylo ukončeno",
+      "defaultDatabase": "výchozí databáze",
+      "lock": {
+        "readOnly": "Připojení jen pro čtení nikdy nezapisuje",
+        "endFirst": "Nejprve potvrďte nebo vraťte zpět",
+        "offline": "Nejprve se znovu připojte",
+        "busy": "Počkejte, až doběhne spuštěný dotaz"
+      }
     }
   }
 }

@@ -460,6 +460,16 @@
       "searchText": "Texto",
       "anyColumnName": "Qualquer coluna",
       "apply": "Aplicar filtro"
+    },
+    "transaction": {
+      "lost": "A transação aberta ({{database}}) foi revertida: a ligação foi fechada",
+      "defaultDatabase": "base de dados predefinida",
+      "lock": {
+        "readOnly": "Uma ligação só de leitura nunca escreve",
+        "endFirst": "Confirme ou reverta primeiro",
+        "offline": "Volte a ligar primeiro",
+        "busy": "Aguarde que a consulta em curso termine"
+      }
     }
   }
 }

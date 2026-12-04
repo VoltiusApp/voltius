@@ -435,6 +435,16 @@
       "searchText": "Text",
       "anyColumnName": "Any column",
       "apply": "Apply filter"
+    },
+    "transaction": {
+      "lost": "The open transaction on {{database}} was rolled back: the connection closed",
+      "defaultDatabase": "the default database",
+      "lock": {
+        "readOnly": "Read-only hosts never write",
+        "endFirst": "Commit or roll back first",
+        "offline": "Reconnect first",
+        "busy": "Wait for the running query"
+      }
     }
   }
 }

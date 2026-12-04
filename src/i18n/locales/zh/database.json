@@ -410,6 +410,16 @@
       "searchText": "文本",
       "anyColumnName": "任一列",
       "apply": "应用筛选"
+    },
+    "transaction": {
+      "lost": "{{database}} 上打开的事务已回滚：连接已关闭",
+      "defaultDatabase": "默认数据库",
+      "lock": {
+        "readOnly": "只读连接从不写入",
+        "endFirst": "请先提交或回滚",
+        "offline": "请先重新连接",
+        "busy": "请等待正在运行的查询完成"
+      }
     }
   }
 }
