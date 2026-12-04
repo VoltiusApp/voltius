@@ -5,6 +5,7 @@ import { reportWakeStep } from "@/services/wakeOnLan";
 import type { ResolvedJumpHost } from "@/services/credentials";
 import type { ProxySpec } from "@/services/proxy";
 import type { KnockSpec } from "@/services/portKnock";
+import { shownDatabases } from "@/lib/database/engines";
 import type { Connection, DatabaseContainer, DatabaseEngine, DatabaseSettings, DatabaseTlsMode } from "@/types";
 
 export type DbValue =
@@ -49,6 +50,7 @@ export interface DbOpenOptions {
   readOnly?: boolean;
   sqlitePath?: string;
   container?: DatabaseContainer;
+  databases?: string[] | null;
 }
 
 export interface DbRoute {
@@ -201,6 +203,7 @@ export async function openDatabase(
     readOnly: settings.read_only,
     sqlitePath: settings.sqlite_path,
     container: settings.container,
+    databases: shownDatabases(settings),
   }, plan.route));
   return sessionId;
 }

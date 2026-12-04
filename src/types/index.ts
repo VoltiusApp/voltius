@@ -166,6 +166,9 @@ export interface DatabaseSettings {
   sqlite_path?: string;
   /** Reached on the container's current address, looked up on the last jump host at connect time. */
   container?: DatabaseContainer;
+  /** Absent on a host saved before the setting: only its own database. */
+  show_all_databases?: boolean;
+  shown_databases?: string[];
 }
 
 export interface DatabaseContainer {

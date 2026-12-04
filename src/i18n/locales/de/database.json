@@ -8,6 +8,12 @@
       "browse": "Durchsuchen…",
       "databaseName": "Datenbank",
       "databaseNamePlaceholder": "Server-Standard",
+      "shownDatabases": "Datenbanken",
+      "shownAll": "Alle, die dieses Konto öffnen kann",
+      "shownOnly": "Nur diese",
+      "shownPlaceholder": "Datenbanknamen hinzufügen",
+      "shownRemove": "{{name}} entfernen",
+      "shownHint": "Welche Datenbanken für diesen Host erscheinen. Die Berechtigungen des Datenbankkontos halten die übrigen privat.",
       "sectionTls": "TLS",
       "tlsMode": "Zertifikatsprüfung",
       "tls": {

@@ -8,6 +8,12 @@
       "browse": "浏览…",
       "databaseName": "数据库",
       "databaseNamePlaceholder": "服务器默认",
+      "shownDatabases": "数据库",
+      "shownAll": "此登录可打开的全部",
+      "shownOnly": "仅这些",
+      "shownPlaceholder": "添加数据库名称",
+      "shownRemove": "移除 {{name}}",
+      "shownHint": "此主机显示哪些数据库。其余数据库是否私密，取决于数据库账户自身的权限。",
       "sectionTls": "TLS",
       "tlsMode": "证书检查",
       "tls": {

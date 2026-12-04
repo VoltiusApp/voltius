@@ -483,6 +483,8 @@ mod tests {
                 environment: Some("production".into()),
                 sqlite_path: None,
                 container: None,
+                show_all_databases: true,
+                shown_databases: vec!["billing".into()],
             }),
             notes: Some("new note".into()),
         }

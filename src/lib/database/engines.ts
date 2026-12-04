@@ -1,4 +1,4 @@
-import type { DatabaseEngine } from "@/types";
+import type { DatabaseEngine, DatabaseSettings } from "@/types";
 import type { ConnectionIconId } from "@/utils/iconOptions";
 
 interface EngineInfo {
@@ -19,3 +19,8 @@ export const DATABASE_ENGINE: Record<DatabaseEngine, EngineInfo> = {
 };
 
 export const DATABASE_ENGINES = Object.keys(DATABASE_ENGINE) as DatabaseEngine[];
+
+export function shownDatabases(s: DatabaseSettings): string[] | null {
+  if (s.engine === "sqlite") return [];
+  return s.show_all_databases ? null : (s.shown_databases ?? []);
+}

@@ -5,6 +5,8 @@ import type { DatabaseContainer, DatabaseEngine, DatabaseEnvironment, DatabaseSe
 import { DATABASE_ENGINE, DATABASE_ENGINES } from "@/lib/database/engines";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { FormSection, formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
+import { Pills } from "@/components/shared/Pills";
+import { ChipInput } from "@/components/shared/ChipInput";
 import { Toggle } from "@/components/shared/Toggle";
 import { ChoiceChip } from "@/components/vault-share/ChoiceChip";
 import { SlideOverHeader } from "@/components/shared/slideOver";
@@ -81,6 +83,49 @@ export function DatabaseNameField({ value, onChange }: { value: string; onChange
         placeholder={t("database.form.databaseNamePlaceholder")}
         {...formIdentifierProps}
       />
+    </LockedField>
+  );
+}
+
+export function DatabaseShownField({ settings, onChange }: { settings: DatabaseSettings; onChange: Patch }) {
+  const { t } = useTranslation();
+  const [input, setInput] = useState("");
+  const names = settings.shown_databases ?? [];
+  const add = (name: string) => {
+    if (!names.includes(name)) onChange({ shown_databases: [...names, name] });
+    setInput("");
+  };
+  return (
+    <LockedField label={t("database.form.shownDatabases")} locked={false}>
+      <div className="flex flex-col gap-2">
+        <Pills
+          labelled
+          value={settings.show_all_databases ? "all" : "only"}
+          onChange={(v) => onChange({ show_all_databases: v === "all" })}
+          options={[
+            { value: "all", label: t("database.form.shownAll") },
+            { value: "only", label: t("database.form.shownOnly") },
+          ]}
+        />
+        {!settings.show_all_databases && (
+          <ChipInput
+            value={names}
+            input={input}
+            onInputChange={setInput}
+            onAdd={add}
+            onRemove={(n) => onChange({ shown_databases: names.filter((x) => x !== n) })}
+            renderChip={(n, children) => (
+              <span key={n} className="flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium font-mono bg-(--t-bg-elevated) text-(--t-text-primary)">
+                {children}
+              </span>
+            )}
+            removeLabel={(n) => t("database.form.shownRemove", { name: n })}
+            placeholder={t("database.form.shownPlaceholder")}
+            ariaLabel={t("database.form.shownDatabases")}
+          />
+        )}
+        <FormHint>{t("database.form.shownHint")}</FormHint>
+      </div>
     </LockedField>
   );
 }

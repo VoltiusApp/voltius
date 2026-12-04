@@ -8,6 +8,12 @@
       "browse": "Procurar…",
       "databaseName": "Base de dados",
       "databaseNamePlaceholder": "Predefinição do servidor",
+      "shownDatabases": "Bases de dados",
+      "shownAll": "Todas as que esta conta pode abrir",
+      "shownOnly": "Apenas estas",
+      "shownPlaceholder": "Adicionar nome de base de dados",
+      "shownRemove": "Remover {{name}}",
+      "shownHint": "Que bases de dados aparecem neste anfitrião. São as permissões da conta da base de dados que mantêm as outras privadas.",
       "sectionTls": "TLS",
       "tlsMode": "Verificação do certificado",
       "tls": {

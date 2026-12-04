@@ -8,6 +8,12 @@
       "browse": "Browse…",
       "databaseName": "Database",
       "databaseNamePlaceholder": "Server default",
+      "shownDatabases": "Databases",
+      "shownAll": "All this login can open",
+      "shownOnly": "Only these",
+      "shownPlaceholder": "Add a database name",
+      "shownRemove": "Remove {{name}}",
+      "shownHint": "Which databases appear for this host. The database account's own permissions are what keep the others private.",
       "sectionTls": "TLS",
       "tlsMode": "Certificate check",
       "tls": {

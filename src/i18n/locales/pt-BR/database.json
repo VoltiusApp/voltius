@@ -8,6 +8,12 @@
       "browse": "Procurar…",
       "databaseName": "Banco de dados",
       "databaseNamePlaceholder": "Padrão do servidor",
+      "shownDatabases": "Bancos de dados",
+      "shownAll": "Todos que este login pode abrir",
+      "shownOnly": "Somente estes",
+      "shownPlaceholder": "Adicionar nome de banco de dados",
+      "shownRemove": "Remover {{name}}",
+      "shownHint": "Quais bancos de dados aparecem para este host. As permissões da própria conta do banco de dados é que mantêm os outros privados.",
       "sectionTls": "TLS",
       "tlsMode": "Verificação do certificado",
       "tls": {

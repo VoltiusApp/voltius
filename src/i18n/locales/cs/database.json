@@ -8,6 +8,12 @@
       "browse": "Procházet…",
       "databaseName": "Databáze",
       "databaseNamePlaceholder": "Výchozí na serveru",
+      "shownDatabases": "Databáze",
+      "shownAll": "Všechny, které tento účet může otevřít",
+      "shownOnly": "Pouze tyto",
+      "shownPlaceholder": "Přidat název databáze",
+      "shownRemove": "Odebrat {{name}}",
+      "shownHint": "Které databáze se u tohoto hostitele zobrazují. Ostatní chrání oprávnění samotného databázového účtu.",
       "sectionTls": "TLS",
       "tlsMode": "Kontrola certifikátu",
       "tls": {

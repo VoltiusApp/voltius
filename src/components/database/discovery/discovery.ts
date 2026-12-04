@@ -123,6 +123,7 @@ export function discoveredHost(
         read_only: choice.read_only,
         environment: choice.environment,
         container,
+        show_all_databases: true,
       }),
     },
     password: found.password,

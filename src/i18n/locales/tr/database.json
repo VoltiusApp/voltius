@@ -8,6 +8,12 @@
       "browse": "Gözat…",
       "databaseName": "Veritabanı",
       "databaseNamePlaceholder": "Sunucu varsayılanı",
+      "shownDatabases": "Veritabanları",
+      "shownAll": "Bu girişin açabildiği tümü",
+      "shownOnly": "Yalnızca bunlar",
+      "shownPlaceholder": "Veritabanı adı ekle",
+      "shownRemove": "{{name}} adını kaldır",
+      "shownHint": "Bu ana makine için hangi veritabanlarının görüneceği. Diğerlerini gizli tutan, veritabanı hesabının kendi izinleridir.",
       "sectionTls": "TLS",
       "tlsMode": "Sertifika denetimi",
       "tls": {
