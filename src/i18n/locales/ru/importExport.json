@@ -164,6 +164,7 @@
         "shortcuts": { "label": "Сочетания клавиш" },
         "appSettings": { "label": "Настройки приложения" },
         "recentPeople": { "label": "Недавние контакты" },
+        "sftpPairs": { "label": "Пары SFTP" },
         "vaults": { "label": "Хранилища" }
       },
       "describe": {
@@ -183,6 +184,10 @@
         "recentPeople_few": "{{count}} недавних контакта",
         "recentPeople_many": "{{count}} недавних контактов",
         "recentPeople_other": "{{count}} недавних контактов",
+        "sftpPairs_one": "{{count}} сохранённая пара",
+        "sftpPairs_few": "{{count}} сохранённые пары",
+        "sftpPairs_many": "{{count}} сохранённых пар",
+        "sftpPairs_other": "{{count}} сохранённых пар",
         "vaults_one": "{{count}} хранилище",
         "vaults_few": "{{count}} хранилища",
         "vaults_many": "{{count}} хранилищ",

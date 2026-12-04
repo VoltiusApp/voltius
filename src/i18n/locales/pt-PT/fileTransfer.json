@@ -147,6 +147,15 @@
       "connectionLost": "Conexão perdida",
       "moveSourceNotDeleted": "Copiado, mas não foi possível remover o original de {{names}}: {{error}}"
     },
+    "pairs": {
+      "label": "Pares guardados",
+      "save": "Guardar os dois lados como um par",
+      "needsBothSides": "Ligue primeiro os dois lados",
+      "noTeamHosts": "Um par não pode incluir um host do cofre da equipe",
+      "hostUnavailable": "Um dos hosts deste par não está neste dispositivo",
+      "nameLabel": "Nome do par",
+      "update": "Atualizar para as pastas atuais"
+    },
     "queue": {
       "queued": "Em fila",
       "title": "Transferências",

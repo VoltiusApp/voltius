@@ -853,7 +853,8 @@
         "uiPreferences": { "label": "Interface", "sub": "Échelle, dispositions et tri" },
         "shortcuts": { "label": "Raccourcis", "sub": "Raccourcis clavier personnalisés" },
         "appSettings": { "label": "Paramètres de l'application", "sub": "Terminal, SFTP, extensions, langue" },
-        "recentPeople": { "label": "Personnes récentes", "sub": "Vos invitations récentes" }
+        "recentPeople": { "label": "Personnes récentes", "sub": "Vos invitations récentes" },
+        "sftpPairs": { "label": "Paires SFTP", "sub": "Paires d'hôtes et de dossiers enregistrées" }
       },
       "settingKey": {
         "preferredShell": "Shell par défaut",

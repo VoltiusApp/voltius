@@ -6,6 +6,7 @@ import { uiPreferencesHandler } from "./handlers/uiPreferences";
 import { shortcutsHandler } from "./handlers/shortcuts";
 import { appSettingsHandler } from "./handlers/appSettings";
 import { recentPeopleHandler } from "./handlers/recentPeople";
+import { sftpPairsHandler } from "./handlers/sftpPairs";
 import { vaultsHandler } from "./handlers/vaults";
 
 // ─── Handler registry ─────────────────────────────────────────────────────────
@@ -24,6 +25,7 @@ export const USER_DATA_HANDLERS: UserDataHandler[] = [
   shortcutsHandler,
   appSettingsHandler,
   recentPeopleHandler,
+  sftpPairsHandler,
   vaultsHandler,
 ];
 

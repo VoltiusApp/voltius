@@ -124,15 +124,26 @@ export function SidePane({
   }
   prevPhaseTagRef.current = phase.tag;
 
-  const navigate = useCallback((p: string) => {
+  const pushHistory = useCallback((p: string) => {
     const hist = historyRef.current;
     const idx = histIdxRef.current;
     // Truncate forward history, push new entry
     historyRef.current = [...hist.slice(0, idx + 1), p];
     histIdxRef.current = historyRef.current.length - 1;
     setHistState({ canBack: histIdxRef.current > 0, canForward: false });
+  }, []);
+
+  const navigate = useCallback((p: string) => {
+    pushHistory(p);
     onNavigate(p);
-  }, [onNavigate]);
+  }, [pushHistory, onNavigate]);
+
+  // A folder this pane did not navigate to itself (a saved pair opened on a
+  // connected side) joins the history like any other step.
+  const shownCwd = phase.tag === "connected" ? phase.cwd : null;
+  useEffect(() => {
+    if (shownCwd !== null && historyRef.current[histIdxRef.current] !== shownCwd) pushHistory(shownCwd);
+  }, [shownCwd, pushHistory]);
 
   const goBack = useCallback(() => {
     const idx = histIdxRef.current;

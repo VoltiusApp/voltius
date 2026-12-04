@@ -874,6 +874,10 @@
         "recentPeople": {
           "label": "Nedávné osoby",
           "sub": "Koho jste nedávno pozvali"
+        },
+        "sftpPairs": {
+          "label": "Páry SFTP",
+          "sub": "Uložené páry hostů a složek"
         }
       },
       "settingKey": {

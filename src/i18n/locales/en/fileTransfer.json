@@ -134,6 +134,15 @@
       "connectionLost": "Connection lost",
       "moveSourceNotDeleted": "Copied, but could not remove the original of {{names}}: {{error}}"
     },
+    "pairs": {
+      "label": "Saved pairs",
+      "save": "Save both sides as a pair",
+      "needsBothSides": "Connect both sides first",
+      "noTeamHosts": "A pair can't include a host from a team vault",
+      "hostUnavailable": "One of this pair's hosts isn't on this device",
+      "nameLabel": "Pair name",
+      "update": "Update to the current folders"
+    },
     "queue": {
       "queued": "Queued",
       "title": "Transfers",
