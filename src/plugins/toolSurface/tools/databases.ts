@@ -87,7 +87,8 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
   ) => {
     const sg = await sessionGate(ports, gate, tool, raw, () => onDatabase(String(raw.sessionId)));
     if (!sg.ok) return sg.result;
-    const local = recorded && { command: recorded(sg.g.args) };
+    const on = sg.g.args.database ? `-- database: ${String(sg.g.args.database)}\n` : "";
+    const local = recorded && { command: on + recorded(sg.g.args) };
     ports.audit(sg.g.scope, "agent.command_run", sessionAuditMeta(ports, sg, tool), local);
     return run(sg.sessionId, sg.g.args).catch(failure);
   };
