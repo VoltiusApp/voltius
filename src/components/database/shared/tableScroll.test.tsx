@@ -86,7 +86,7 @@ test("sortable headers show the order and cycle it", () => {
   render(
     <ResultsGrid
       columns={columns}
-      measured={grid.map((r) => r.cells)}
+      measured={grid.map((r) => [...r.cells])}
       rows={grid}
       kinds={["number", "text"]}
       query=""
