@@ -916,7 +916,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       }
       const requested = requestedEdits(planned, columns, tab.result.rows, tab.edits.current, changes);
       if ("errors" in requested) throw new Error(requested.errors.join("; "));
-      for (const action of requested.actions) get().stage(sessionId, action);
+      get().stage(sessionId, { type: "batch", actions: requested.actions });
       const staged = { insert: 0, update: 0, delete: 0 };
       for (const change of changes) staged[change.kind] += 1;
       return {

@@ -41,6 +41,7 @@ export type EditAction =
   | { type: "set"; row: RowKey; cells: CellEdits; original?: readonly DbValue[] }
   | { type: "add"; cells?: CellEdits }
   | { type: "toggleDelete"; rows: readonly RowKey[] }
+  | { type: "batch"; actions: readonly EditAction[] }
   | { type: "undo" }
   | { type: "discard" };
 
@@ -86,6 +87,16 @@ function toggleDelete(s: StagedSnapshot, rows: readonly RowKey[]): StagedSnapsho
   return { ...s, deleted, added };
 }
 
+function applyEdit(s: StagedSnapshot, action: EditAction): StagedSnapshot {
+  switch (action.type) {
+    case "add": return { ...s, added: [...s.added, { id: s.nextId, values: action.cells ?? {} }], nextId: s.nextId + 1 };
+    case "set": return setCells(s, action.row, action.cells, action.original);
+    case "toggleDelete": return toggleDelete(s, action.rows);
+    case "batch": return action.actions.reduce(applyEdit, s);
+    default: return s;
+  }
+}
+
 export function reduceEdits(state: StagedEdits, action: EditAction): StagedEdits {
   if (action.type === "discard") return NO_EDITS;
   if (action.type === "undo") {
@@ -93,9 +104,7 @@ export function reduceEdits(state: StagedEdits, action: EditAction): StagedEdits
     return last ? { current: last, past: state.past.slice(0, -1) } : state;
   }
   const s = state.current;
-  const next = action.type === "add"
-    ? { ...s, added: [...s.added, { id: s.nextId, values: action.cells ?? {} }], nextId: s.nextId + 1 }
-    : action.type === "set" ? setCells(s, action.row, action.cells, action.original) : toggleDelete(s, action.rows);
+  const next = applyEdit(s, action);
   return next === s ? state : { current: next, past: [...state.past, s] };
 }
 
