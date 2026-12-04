@@ -85,11 +85,11 @@ export function dbExecute(
 }
 
 export type DbTableExportFormat = "csv" | "ndjson" | "sql";
-export interface DbExportTarget { schema: string; table: string; qualify: boolean }
+export interface DbTableName { schema: string; table: string; qualify: boolean }
 
 /** Streams the whole table to `path` in the backend; resolves to the row count. */
 export function dbExportTable(
-  sessionId: string, database: string | null, table: DbExportTarget, format: DbTableExportFormat, path: string,
+  sessionId: string, database: string | null, table: DbTableName, format: DbTableExportFormat, path: string,
   onProgress: (rows: number) => void,
 ): Promise<number> {
   return invoke("db_export_table", { sessionId, database, table, format, path, onProgress: new Channel<number>(onProgress) });
@@ -177,6 +177,36 @@ export function dbPreviewChanges(
   sessionId: string, database: string | null, target: DbEditTarget, changes: DbRowChange[],
 ): Promise<string[]> {
   return invoke("db_preview_changes", { sessionId, database, target, changes });
+}
+
+export interface DbSort { column: string; descending: boolean }
+export interface DbRowsRequest {
+  table: DbTableName;
+  primaryKey: string[];
+  sort: DbSort | null;
+  /** The last loaded row's key, as the previous chunk's `after` gave it; null pages by `offset`. */
+  after: (string | null)[] | null;
+  offset: number;
+  limit: number;
+}
+export interface DbRowsChunk { columns: DbColumn[]; rows: DbValue[][]; more: boolean; after: (string | null)[] | null }
+
+export async function dbTableRows(sessionId: string, database: string | null, request: DbRowsRequest): Promise<DbRowsChunk> {
+  const chunk = await invoke<DbRowsChunk>("db_table_rows", { sessionId, database, request });
+  decodeFloats({ kind: "rows", rows: chunk.rows });
+  return chunk;
+}
+
+/** `exact` false: the catalog's estimate, null when there is none. */
+export function dbTableCount(sessionId: string, database: string | null, table: DbTableName, exact: boolean): Promise<number | null> {
+  return invoke("db_table_count", { sessionId, database, table, exact });
+}
+
+/** Whole values of `column` for each key; null where no row matches any more. */
+export function dbTableValues(
+  sessionId: string, database: string | null, target: DbEditTarget, column: string, keys: DbRowValues[],
+): Promise<(DbValue | null)[]> {
+  return invoke("db_table_values", { sessionId, database, target, column, keys });
 }
 
 export function dbCancel(sessionId: string, database: string | null): Promise<void> {

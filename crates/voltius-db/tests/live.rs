@@ -2,8 +2,8 @@ use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
     connect, export_table, quote_ident, ChangeKind, Collected, ConnectOptions, ConstraintKind,
-    DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, RowChange, RowValues, Session,
-    TableKind, TableRef, TlsMode, TlsOptions, Transport, Value, ValueKind,
+    DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, RowChange, RowValues, RowsRequest,
+    Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport, Value, ValueKind,
 };
 
 struct Case {
@@ -869,6 +869,210 @@ async fn check_sqlite_untyped(session: &mut dyn Session) {
     collect(session, "DROP TABLE voltius_live_u", EXEC).await;
 }
 
+const BROWSED: &str = "Order Lines";
+const BROWSED_ROWS: usize = 1234;
+
+fn browsed(schema: &str, table: &str) -> TableRef {
+    TableRef {
+        schema: schema.into(),
+        table: table.into(),
+        qualify: true,
+    }
+}
+
+fn key_text(value: &Value) -> String {
+    match value {
+        Value::Int(n) => format!("{n:08}"),
+        other => serde_json::to_value(other).unwrap()["v"]
+            .as_str()
+            .unwrap()
+            .to_owned(),
+    }
+}
+
+async fn walk(session: &mut dyn Session, mut req: RowsRequest) -> (Vec<String>, usize, bool) {
+    let (mut keys, mut chunks, mut keyed) = (Vec::new(), 0, false);
+    loop {
+        let chunk = session.table_rows(&req).await.unwrap();
+        let at = |name: &str| chunk.columns.iter().position(|c| c.name == name).unwrap();
+        let (id, line) = (at("Order Id"), at("line"));
+        keys.extend(
+            chunk
+                .rows
+                .iter()
+                .map(|r| format!("{}/{}", key_text(&r[id]), key_text(&r[line]))),
+        );
+        chunks += 1;
+        keyed |= chunk.after.is_some();
+        if !chunk.more {
+            return (keys, chunks, keyed);
+        }
+        req.after = chunk.after;
+        req.offset += chunk.rows.len() as u64;
+    }
+}
+
+async fn check_browse(case: &Case, session: &mut dyn Session) {
+    let engine = case.engine;
+    let q = |name: &str| quote_ident(engine, name);
+    let (text, long) = match engine {
+        Engine::Mssql => ("NVARCHAR(20)", "NVARCHAR(MAX)"),
+        Engine::Mysql | Engine::Mariadb => ("VARCHAR(20)", "LONGTEXT"),
+        _ => ("VARCHAR(20)", "TEXT"),
+    };
+    let (table, keyless, view) = (q(BROWSED), q("voltius_live_keyless"), q("voltius_live_v"));
+    let id = q("Order Id");
+    for sql in [
+        format!("DROP VIEW IF EXISTS {view}"),
+        format!("DROP TABLE IF EXISTS {table}"),
+        format!("DROP TABLE IF EXISTS {keyless}"),
+        format!(
+            "CREATE TABLE {table} ({id} INT NOT NULL, line {text} NOT NULL, note {long}, \
+             PRIMARY KEY ({id}, line))"
+        ),
+        format!("CREATE TABLE {keyless} ({id} INT, line {text}, note {long})"),
+    ] {
+        collect(session, &sql, EXEC).await;
+    }
+    let rows: Vec<String> = (1..=BROWSED_ROWS / 2)
+        .flat_map(|n| ["a", "b"].map(|line| format!("({n}, '{line}', 'n{n}')")))
+        .collect();
+    for batch in rows.chunks(200) {
+        let sql = format!(
+            "INSERT INTO {table} ({id}, line, note) VALUES {}",
+            batch.join(", ")
+        );
+        collect(session, &sql, EXEC).await;
+    }
+    let long_note = format!(
+        "UPDATE {table} SET note = '{}' WHERE {id} = 1 AND line = 'a'",
+        "x".repeat(5000)
+    );
+    collect(session, &long_note, EXEC).await;
+    collect(
+        session,
+        &format!("INSERT INTO {keyless} SELECT {id}, line, note FROM {table}"),
+        EXEC,
+    )
+    .await;
+    collect(
+        session,
+        &format!("CREATE VIEW {view} AS SELECT * FROM {table}"),
+        EXEC,
+    )
+    .await;
+
+    let source = session
+        .edit_source(&format!("SELECT * FROM {table}"))
+        .await
+        .unwrap();
+    let schema = source.and_then(|s| s.schema).expect("resolved schema");
+    let request = |name: &str, key: &[&str], sort: Option<SortKey>| RowsRequest {
+        table: browsed(&schema, name),
+        primary_key: key.iter().map(|k| (*k).to_owned()).collect(),
+        sort,
+        after: None,
+        offset: 0,
+        limit: 500,
+    };
+    let mut expected: Vec<String> = (1..=BROWSED_ROWS / 2)
+        .flat_map(|n| ["a", "b"].map(|line| format!("{n:08}/{line}")))
+        .collect();
+
+    let (keys, chunks, keyed) = walk(session, request(BROWSED, &["Order Id", "line"], None)).await;
+    assert_eq!((chunks, keyed), (3, true), "{engine:?} keyset");
+    assert_eq!(keys, expected, "{engine:?} keyset order");
+
+    let by_note = Some(SortKey {
+        column: "note".into(),
+        descending: true,
+    });
+    for (name, key, sort) in [
+        (BROWSED, &["Order Id", "line"][..], by_note),
+        ("voltius_live_keyless", &[][..], None),
+        ("voltius_live_v", &[][..], None),
+    ] {
+        let (mut keys, chunks, keyed) = walk(session, request(name, key, sort)).await;
+        assert_eq!((chunks, keyed), (3, false), "{engine:?} {name} by offset");
+        keys.sort();
+        expected.sort();
+        assert_eq!(keys, expected, "{engine:?} {name} every row once");
+    }
+
+    let first = session
+        .table_rows(&request(BROWSED, &["Order Id", "line"], None))
+        .await
+        .unwrap();
+    let note = first.columns.iter().position(|c| c.name == "note").unwrap();
+    assert!(
+        matches!(&first.rows[0][note], Value::TextPreview { len: 5000, .. }),
+        "{engine:?} preview"
+    );
+    let target = EditTarget {
+        schema: schema.clone(),
+        table: BROWSED.into(),
+        primary_key: vec!["Order Id".into(), "line".into()],
+    };
+    let key = |n: &str, line: &str| values(&[("Order Id", Some(n)), ("line", Some(line))]);
+    let whole = session
+        .table_values(
+            &target,
+            "note",
+            &[key("1", "a"), key("99999", "z"), key("2", "b")],
+        )
+        .await
+        .unwrap();
+    assert!(
+        matches!(&whole[0], Some(Value::Text(t)) if t.len() == 5000),
+        "{engine:?} whole value"
+    );
+    assert_eq!(whole[1], None, "{engine:?} missing key");
+    assert_eq!(
+        whole[2],
+        Some(Value::Text("n2".into())),
+        "{engine:?} short value"
+    );
+
+    let counted = session
+        .table_count(&browsed(&schema, BROWSED), true)
+        .await
+        .unwrap();
+    assert_eq!(counted, Some(BROWSED_ROWS as u64), "{engine:?} exact count");
+    let analyze = match engine {
+        Engine::Postgres => Some(format!("ANALYZE {table}")),
+        Engine::Mysql | Engine::Mariadb => Some(format!("ANALYZE TABLE {table}")),
+        _ => None,
+    };
+    if let Some(sql) = analyze {
+        collect(session, &sql, EXEC).await;
+    }
+    let estimate = session
+        .table_count(&browsed(&schema, BROWSED), false)
+        .await
+        .unwrap();
+    match engine {
+        Engine::Sqlite => assert_eq!(estimate, None),
+        Engine::Mssql => assert_eq!(estimate, Some(BROWSED_ROWS as u64)),
+        _ => assert!(
+            estimate.is_some_and(|n| n > 0),
+            "{engine:?} estimate {estimate:?}"
+        ),
+    }
+    let view_estimate = session
+        .table_count(&browsed(&schema, "voltius_live_v"), false)
+        .await
+        .unwrap();
+    assert_eq!(view_estimate, None, "{engine:?} view estimate");
+
+    for sql in [
+        format!("DROP VIEW {view}"),
+        format!("DROP TABLE {table}"),
+        format!("DROP TABLE {keyless}"),
+    ] {
+        collect(session, &sql, EXEC).await;
+    }
+}
+
 async fn suite(case: &Case) {
     let dir = tempfile::tempdir().unwrap();
     let network = case.engine != Engine::Sqlite;
@@ -933,6 +1137,7 @@ async fn suite(case: &Case) {
     .await;
     check_edits(case, session.as_mut(), guarded.as_mut()).await;
     check_schemas_resolve(case, session.as_mut()).await;
+    check_browse(case, session.as_mut()).await;
     match case.engine {
         Engine::Mssql => check_mssql_counts_and_times(session.as_mut()).await,
         Engine::Sqlite => check_sqlite_untyped(session.as_mut()).await,

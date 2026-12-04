@@ -26,8 +26,9 @@ use tauri::{AppHandle, State};
 use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
     Canceller, Column, ConnectOptions, DbError, DbErrorKind, EditSource, EditTarget, Engine,
-    ExecOptions, ExecSummary, ExportFormat, ResultSink, RowChange, SchemaTree, Session,
-    TableDetails, TableRef, TlsMode, TlsOptions, Transport, Value,
+    ExecOptions, ExecSummary, ExportFormat, ResultSink, RowChange, RowValues, RowsChunk,
+    RowsRequest, SchemaTree, Session, TableDetails, TableRef, TlsMode, TlsOptions, Transport,
+    Value,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -734,6 +735,51 @@ pub async fn db_describe_table(
     let host = sessions.get(&session_id)?;
     host.with_session(database, move |session| {
         Box::pin(async move { Ok(session.describe_table(&table).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_table_rows(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    request: RowsRequest,
+) -> Result<RowsChunk, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.table_rows(&request).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_table_count(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    table: TableRef,
+    exact: bool,
+) -> Result<Option<u64>, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.table_count(&table, exact).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_table_values(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    target: EditTarget,
+    column: String,
+    keys: Vec<RowValues>,
+) -> Result<Vec<Option<Value>>, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.table_values(&target, &column, &keys).await?) })
     })
     .await
 }
