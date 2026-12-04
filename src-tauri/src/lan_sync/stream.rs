@@ -175,7 +175,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::lan_sync::handshake::{handshake, IDLE_TIMEOUT, WRITE_TIMEOUT};
     use crate::lan_sync::identity::{derive_auth_key, test_identity as identity};
-    use rand::{Rng, RngCore};
+    use rand::{Rng, RngExt};
     use std::time::Duration;
     use tokio::io::duplex;
     use tokio::time::Instant;
@@ -206,11 +206,11 @@ pub(crate) mod tests {
     async fn echo_survives_odd_chunk_sizes() {
         let (mut a, mut b) = streams().await;
         let mut sent = vec![0u8; 3 * 1024 * 1024];
-        rand::thread_rng().fill_bytes(&mut sent);
+        rand::rng().fill_bytes(&mut sent);
         let send = async {
             let mut rest = &sent[..];
             while !rest.is_empty() {
-                let n = rand::thread_rng().gen_range(1..200_000).min(rest.len());
+                let n = rand::rng().random_range(1..200_000).min(rest.len());
                 a.write_all(&rest[..n]).await.unwrap();
                 rest = &rest[n..];
             }

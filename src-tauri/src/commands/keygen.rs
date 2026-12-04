@@ -1,5 +1,6 @@
-use rand::RngCore;
+// ssh-key 0.6 and rsa 0.9 take the rand_core generation ssh-key re-exports.
 use serde::Serialize;
+use ssh_key::rand_core::{OsRng, RngCore};
 use ssh_key::{Algorithm, Cipher, EcdsaCurve, Kdf, LineEnding, PrivateKey};
 use tokio::task::spawn_blocking;
 
@@ -122,7 +123,7 @@ pub async fn generate_ssh_keypair(
     rounds: Option<u32>,
 ) -> Result<GeneratedKeyPair, String> {
     spawn_blocking(move || {
-        let mut rng = rand::thread_rng();
+        let mut rng = OsRng;
 
         let (private_key, key_type_label) = match key_type.as_str() {
             "ed25519" => {
@@ -203,7 +204,7 @@ pub async fn generate_ssh_keypair(
 
 #[cfg(test)]
 pub(crate) fn ed25519_pem(passphrase: Option<&str>) -> (String, String) {
-    let mut rng = rand::thread_rng();
+    let mut rng = OsRng;
     let key = PrivateKey::random(&mut rng, Algorithm::Ed25519).unwrap();
     let public = key.public_key().to_openssh().unwrap();
     let pem = match passphrase {
