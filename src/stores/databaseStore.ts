@@ -427,6 +427,7 @@ const confirmCancel = (sessionId: string, database: string | null, go: () => Pro
 
 const stopping = (tokens: Map<string, Running>) => (sessionId: string): Promise<void> => {
   const running = tokens.get(sessionId);
+  if (!running) return Promise.resolve();
   return confirmCancel(sessionId, running?.database ?? null, () => (tokens.get(sessionId) === running ? stop(tokens, sessionId) : Promise.resolve()));
 };
 

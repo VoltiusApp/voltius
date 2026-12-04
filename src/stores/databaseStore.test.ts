@@ -1590,6 +1590,13 @@ describe("databaseStore", () => {
         await finish();
       });
 
+      it("does nothing when nothing is running", async () => {
+        listed(true);
+        await store().cancel(ID);
+        expect(db.dbCancel).not.toHaveBeenCalled();
+        expect(useTransactionCloseStore.getState().cancel).toBeNull();
+      });
+
       it("cancels at once when the engine cancels in band, or no transaction is at stake", async () => {
         listed(false);
         const finish = runSelect();
