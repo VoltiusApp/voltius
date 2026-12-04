@@ -99,6 +99,8 @@ const TOGGLE_ROWS: Record<ToggleId, ToggleRow> = {
   "select-to-copy": { titleKey: "settings.terminal.selectToCopy.title", descKey: "settings.terminal.selectToCopy.desc" },
   "drag-selects-text": { titleKey: "settings.terminal.dragSelectsText.title", descKey: "settings.terminal.dragSelectsText.desc", mobileHidden: true },
   "group-tabs-by-host": { titleKey: "settings.appearance.groupTabsByHost.title", descKey: "settings.appearance.groupTabsByHost.desc", mobileHidden: true },
+  "database-compact-rows": { titleKey: "settings.appearance.databaseCompactRows.title", descKey: "settings.appearance.databaseCompactRows.desc" },
+  "database-alternate-rows": { titleKey: "settings.appearance.databaseAlternateRows.title", descKey: "settings.appearance.databaseAlternateRows.desc" },
   "ignore-bracketed-paste": { titleKey: "settings.terminal.ignoreBracketedPaste.title", descKey: "settings.terminal.ignoreBracketedPaste.desc" },
   "command-history": { titleKey: "settings.terminal.commandHistory.title", descKey: "settings.terminal.commandHistory.desc" },
   "paste-image-as-path": { titleKey: "settings.terminal.pasteImageAsPath.title", descKey: "settings.terminal.pasteImageAsPath.desc" },

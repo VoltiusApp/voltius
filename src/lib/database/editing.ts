@@ -176,6 +176,17 @@ export function findTable(tree: DbSchemaTree | null, schema: string, table: stri
 export const primaryKeyOf = (tree: DbSchemaTree | null, ref: { schema: string; table: string }): string[] =>
   findTable(tree, ref.schema, ref.table)?.table.columns.filter((c) => c.primary_key).map((c) => c.name) ?? [];
 
+export type ColumnMark = "primary" | "foreign" | null;
+
+/** Key markers for a table's result columns, by name; none when the schema isn't loaded. */
+export function columnMarks(tree: DbSchemaTree | null, ref: { schema: string; table: string }, columns: readonly DbColumn[]): ColumnMark[] {
+  const nodes = findTable(tree, ref.schema, ref.table)?.table.columns ?? [];
+  return columns.map((c) => {
+    const node = byName(nodes, c.name);
+    return node?.primary_key ? "primary" : node?.foreign_key ? "foreign" : null;
+  });
+}
+
 function readable(engine: DatabaseEngine, node: DbColumnNode | undefined, column: DbColumn): node is DbColumnNode {
   if (!node || typeFamily(node.type_name) === "binary" || typeFamily(column.type_name) === "binary") return false;
   return !(engine === "postgres" && column.type_name.startsWith("_"));

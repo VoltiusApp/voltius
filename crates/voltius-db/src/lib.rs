@@ -171,6 +171,7 @@ pub struct ColumnNode {
     pub type_name: String,
     pub nullable: bool,
     pub primary_key: bool,
+    pub foreign_key: bool,
     /// Computed, identity or row-version: the database writes it.
     pub generated: bool,
     /// A conflict check can match its value as text.

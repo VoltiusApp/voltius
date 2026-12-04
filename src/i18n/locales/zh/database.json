@@ -93,6 +93,7 @@
         "copied": "已复制",
         "copyTip": "将可见行复制为制表符分隔的文本",
         "null": "NULL",
+        "rowNumber": "行号",
         "rows_other": "{{n}} 行",
         "filteredRows_other": "{{shown}} / {{n}} 行",
         "affected_other": "影响了 {{n}} 行",

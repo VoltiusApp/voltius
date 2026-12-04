@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DbColumn, DbColumnNode, DbSchemaTree, DbValue } from "@/services/database";
 import {
-  NO_EDITS, changeCount, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultIndex, resultRowKey, toChanges,
+  NO_EDITS, changeCount, columnMarks, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultIndex, resultRowKey, toChanges,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits,
 } from "./editing";
 
@@ -15,7 +15,7 @@ const set = (row: number, col: number, value: string | null): EditAction =>
   ({ type: "set", row: resultRowKey(row), cells: { [col]: value }, original: rows[row] });
 
 const node = (name: string, type_name = "text", primary_key = false, extra: Partial<DbColumnNode> = {}): DbColumnNode =>
-  ({ name, type_name, nullable: !primary_key, primary_key, generated: false, comparable: true, ...extra });
+  ({ name, type_name, nullable: !primary_key, primary_key, foreign_key: false, generated: false, comparable: true, ...extra });
 const col = (name: string, type_name = "text"): DbColumn => ({ name, type_name });
 const users = [node("id", "integer", true), node("name"), node("note"), node("avatar", "bytea")];
 const counters = [node("id", "integer", true, { generated: true }), node("total", "integer", false, { generated: true }), node("label")];
@@ -241,5 +241,15 @@ describe("requestedEdits", () => {
       'changes[0]: key {"label":"a"} matches 2 loaded rows, not one',
       'changes[1]: column "total" can\'t be edited',
     ] });
+  });
+});
+
+describe("columnMarks", () => {
+  it("marks primary and foreign key columns by name", () => {
+    const orders = [node("id", "integer", true), node("user_id", "integer", false, { foreign_key: true }), node("note")];
+    const withOrders: DbSchemaTree = { schemas: [{ name: "public", tables: [{ name: "orders", kind: "table", columns: orders }] }] };
+    const ref = { schema: "public", table: "orders" };
+    expect(columnMarks(withOrders, ref, [col("note"), col("user_id"), col("id"), col("extra")])).toEqual([null, "foreign", "primary", null]);
+    expect(columnMarks(null, ref, [col("id")])).toEqual([null]);
   });
 });

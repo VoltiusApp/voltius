@@ -257,7 +257,8 @@ async fn check_truncation(case: &Case, session: &mut dyn Session) {
 async fn check_schema(case: &Case, session: &mut dyn Session) {
     collect(session, "DROP TABLE IF EXISTS voltius_live_t", EXEC).await;
     let create = format!(
-        "CREATE TABLE voltius_live_t (id INT PRIMARY KEY, name VARCHAR(20), score {}, twice {})",
+        "CREATE TABLE voltius_live_t (id INT PRIMARY KEY, name VARCHAR(20), score {}, twice {}, \
+         parent INT, FOREIGN KEY (parent) REFERENCES voltius_live_t (id))",
         case.single, case.generated
     );
     collect(session, &create, EXEC).await;
@@ -268,6 +269,7 @@ async fn check_schema(case: &Case, session: &mut dyn Session) {
     let column = |name: &str| table.columns.iter().find(|c| c.name == name).unwrap();
     assert!(column("id").primary_key && !column("id").generated);
     assert!(column("twice").generated, "{table:?}");
+    assert!(column("parent").foreign_key && !column("id").foreign_key, "{table:?}");
     assert!(column("id").comparable && !column("score").comparable);
     if matches!(case.engine, Engine::Mysql | Engine::Mariadb) {
         check_schema_stays_in_database(session).await;

@@ -1,13 +1,13 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { DbSort, DbValue } from "@/services/database";
 import {
-  TABLE_CHUNK_ROWS, TABLE_ROW_CAP, atRowCap, isRunning, nextSort, useDatabaseStore, type DbQueryTab,
+  TABLE_CHUNK_ROWS, TABLE_ROW_CAP, atRowCap, isRunning, nextSort, schemaOf, useDatabaseStore, type DbQueryTab,
 } from "@/stores/databaseStore";
 import { formatNumber } from "@/utils/localeFormat";
 import { ResultsSummary } from "./ResultsSummary";
-import { resultIndex, type RowKey } from "@/lib/database/editing";
+import { columnMarks, resultIndex, type ColumnMark, type RowKey } from "@/lib/database/editing";
 import { describeError } from "@/services/backendErrors";
 
 export interface GridSort { value: DbSort | null; onSort: (column: string) => void }
@@ -26,7 +26,7 @@ export function useNearEnd(range: Range, count: number, onNearEnd: (() => void) 
 
 export interface TableScroll {
   /** Props for `ResultsGrid` (and the mobile cards, which take `onNearEnd` and `footer`). */
-  grid: { sort: GridSort; onNearEnd?: () => void; footer: ReactNode };
+  grid: { sort: GridSort; marks: ColumnMark[]; onNearEnd?: () => void; footer: ReactNode };
   /** Columns are sized from the first chunk, so they hold still as more rows arrive. */
   measured: (rows: DbValue[][]) => DbValue[][];
 }
@@ -37,10 +37,17 @@ export const searchPlaceholderKey = (tab: DbQueryTab) => (tab.browse ? "database
 export function useTableScroll(sessionId: string, tab: DbQueryTab): TableScroll | null {
   const setTableSort = useDatabaseStore((s) => s.setTableSort);
   const loadMoreRows = useDatabaseStore((s) => s.loadMoreRows);
+  const tree = useDatabaseStore((s) => {
+    const session = s.sessions[sessionId];
+    return session ? schemaOf(session, tab.database).tree : null;
+  });
+  const columns = tab.result?.columns;
+  const marks = useMemo(() => (tab.table && columns ? columnMarks(tree, tab.table, columns) : []), [tree, tab.table, columns]);
   if (!tab.table || !tab.browse) return null;
   return {
     grid: {
       sort: { value: tab.sort, onSort: (column) => void setTableSort(sessionId, nextSort(tab.sort, column)) },
+      marks,
       // While searching, the shown rows are few and always near their end: loading on that would never stop.
       onNearEnd: tab.resultsFilter ? undefined : () => void loadMoreRows(sessionId, tab.id),
       footer: <TableRowsFooter sessionId={sessionId} tab={tab} />,

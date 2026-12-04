@@ -93,6 +93,7 @@
         "copied": "Zkopírováno",
         "copyTip": "Zkopírovat viditelné řádky jako text oddělený tabulátory",
         "null": "NULL",
+        "rowNumber": "Číslo řádku",
         "rows_one": "{{n}} řádek",
         "rows_few": "{{n}} řádky",
         "rows_many": "{{n}} řádku",

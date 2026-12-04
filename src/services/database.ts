@@ -31,6 +31,7 @@ export interface DbColumnNode {
   type_name: string;
   nullable: boolean;
   primary_key: boolean;
+  foreign_key: boolean;
   /** Computed, identity or row-version: the database writes it. */
   generated: boolean;
   /** A conflict check can match its value as text. */

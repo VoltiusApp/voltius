@@ -51,6 +51,15 @@ export function ResultCell({ value, kind, query, selected = false, alignNumbers 
   const { t } = useTranslation();
   if (value.t === "null") return <span className={`${PLACEHOLDER_CLASS} ${className}`}>{t("database.workspace.results.null")}</span>;
   const text = cellText(value);
+  if (value.t === "bool") {
+    const color = value.v ? "var(--t-status-connected)" : "var(--t-text-dim)";
+    return (
+      <span data-db-bool={text} className={`flex items-center gap-1 min-w-0 text-xs font-mono ${className}`} style={{ color }}>
+        <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
+        <span className="truncate"><Highlight text={text} query={query} /></span>
+      </span>
+    );
+  }
   return (
     <span
       className={`truncate min-w-0 ${KIND_CLASS[kind]} ${alignNumbers && kind === "number" ? "text-right" : ""} ${className}`}

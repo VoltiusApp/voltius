@@ -90,6 +90,14 @@
         "title": "Group tabs by host",
         "desc": "Sessions on the same host share one tab. Hover it to switch between them."
       },
+      "databaseCompactRows": {
+        "title": "Compact table rows",
+        "desc": "Database result grids show more rows at once, with less space around each."
+      },
+      "databaseAlternateRows": {
+        "title": "Alternate row colors",
+        "desc": "Every other row in database result grids is shaded, so a row is easier to follow across a wide table."
+      },
       "colorTheme": "Color Theme",
       "import": "Import",
       "importTitle": "Import theme(s)",
@@ -1424,6 +1432,12 @@
       },
       "groupTabsByHost": {
         "label": "Group tabs by host"
+      },
+      "databaseCompactRows": {
+        "label": "Compact table rows"
+      },
+      "databaseAlternateRows": {
+        "label": "Alternate row colors"
       },
       "ignoreBracketedPaste": {
         "label": "Plain paste (no bracketed paste)"
