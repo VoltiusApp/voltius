@@ -754,3 +754,18 @@ mod tests {
         assert_eq!(restore_dest(dir, "plugins/plugin-docker/index.js"), None);
     }
 }
+
+/// Pinned from the crypto crates this format was written with: an upgrade that changes the
+/// bytes on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+
+    #[test]
+    fn an_existing_blob_still_decrypts() {
+        let blob = crate::commands::crypto::decode_hex("0d0000007b2276657273696f6e223a327d1749ba6ca9fc3e90fb7a71871c4df3c0d737bff4e9b1a49acea2c6ccae70bfddac8c051a333b75341ef318862cdd777d45f1c659161e6ab7710d051fcaa0e9863267a08c61889a25efff11b0189c2b97e898334810d14f7889ca5ea18dc4d4b1e15b8e2168f69fbb").unwrap();
+        let payload = decrypt_blob(&[9; 32], &blob).unwrap();
+        assert_eq!(payload.files["a.json"], "{}");
+        assert_eq!(payload.secrets["s"], "x");
+    }
+}

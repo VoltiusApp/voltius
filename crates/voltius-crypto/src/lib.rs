@@ -181,3 +181,69 @@ mod tests {
         assert_eq!(unwrapped_private, x25519_private);
     }
 }
+
+/// Outputs pinned from the crypto crates this format was written with, so an upgrade that
+/// changes a derived key or can't read an existing vault blob fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+
+    const PASSWORD: &str = "correct horse battery staple";
+
+    fn hex(bytes: &[u8]) -> String {
+        bytes.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    fn unhex(s: &str) -> Vec<u8> {
+        (0..s.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn derived_keys_are_stable() {
+        let keys = derive_keys(PASSWORD, "account-1").unwrap();
+        assert_eq!(
+            hex(&keys.auth_key),
+            "7864d366f101c373128cd096605de2a44302c78a30103445bdeaa67b30c1ede5"
+        );
+        assert_eq!(
+            hex(&keys.enc_key),
+            "55a1063422d562683539270c028eac37736d8f21c98dc5cf55579973d272bf3e"
+        );
+        let gist = derive_enc_key_raw_salt(PASSWORD, &[0x11; 16]).unwrap();
+        assert_eq!(
+            hex(&gist),
+            "00717fab8e94dedae882985cc0ccb69c7c8dd2361a37e696bc0751739c882664"
+        );
+    }
+
+    #[test]
+    fn an_existing_blob_still_decrypts() {
+        let blob = unhex("014339eaa2dfec871f3a3350c4e9d1a60673a2dc3e94ccac2da529e063129a0f8c73cd9e76811ee064b87d836519be25b07fdba0cc340076c154181fc4");
+        assert_eq!(
+            xchacha20poly1305_decrypt(&[7; 32], &blob).unwrap(),
+            b"voltius known answer"
+        );
+    }
+
+    #[test]
+    fn existing_wrapped_user_secrets_still_unwrap() {
+        let wrapped = unhex("018fc6017cbc3792f07432e0042bd9a4461955999d845822727a1741e7efb6ded69bcae062ae97201844f708ce07f0c88645ffef9ddc0538c547910af4ad7d11073532d2aeeec04477be4f0eaa4e5b34a0e971a56e74a67f2452f8401cf75d645f77190d9e9e00debf");
+        assert_eq!(
+            unwrap_user_secrets(&[1; 32], &wrapped).unwrap(),
+            ([2; 32], [3; 32])
+        );
+    }
+
+    #[test]
+    fn x25519_public_key_is_stable() {
+        let secret = x25519_dalek::StaticSecret::from([9; 32]);
+        let public = x25519_dalek::PublicKey::from(&secret);
+        assert_eq!(
+            hex(public.as_bytes()),
+            "57db4b359f23ae5e146e4e2512056704722506348c150c14753d0c933d04d421"
+        );
+    }
+}

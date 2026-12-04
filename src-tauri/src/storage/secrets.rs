@@ -1219,3 +1219,16 @@ mod tests {
         assert_eq!(store.get("password:a").unwrap(), None);
     }
 }
+
+/// Pinned from the crypto crates this format was written with: an upgrade that changes the
+/// bytes on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+
+    #[test]
+    fn an_existing_secrets_file_still_decrypts() {
+        let blob = crate::commands::crypto::decode_hex("18c19fc5066819af8853bff7777c58613f016669c17dae4ae07a6e23925522212e60fb44b458334d6a7e889416a30feda69daafa5444a95511e22b3bc1").unwrap();
+        assert_eq!(decrypt(&[4; 32], &blob).unwrap().secrets["k"], "v");
+    }
+}
