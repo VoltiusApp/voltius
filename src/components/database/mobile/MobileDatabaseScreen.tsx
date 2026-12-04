@@ -6,7 +6,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { Connection } from "@/types";
 import type { DbColumn, DbTableNode } from "@/services/database";
 import {
-  ROW_LIMITS, activeTab, hasStagedEdits, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbQueryTab, type DbSessionState,
+  ROW_LIMITS, activeTab, hasStagedEdits, isBusy, isRunning, schemaOf, useDatabaseStore, useWorkspaceSession, type DbQueryTab, type DbSessionState,
 } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
@@ -168,8 +168,9 @@ function TablesView({ sessionId, session, connected, onOpened }: {
   const [picked, setPicked] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [actionsFor, setActionsFor] = useState<DbTableNode | null>(null);
-  const schemas = session.schema?.schemas ?? [];
-  const schemaName = picked && schemas.some((s) => s.name === picked) ? picked : defaultSchemaOf(session.engine, session.schema);
+  const { tree } = schemaOf(session, null);
+  const schemas = tree?.schemas ?? [];
+  const schemaName = picked && schemas.some((s) => s.name === picked) ? picked : defaultSchemaOf(session.engine, tree);
   const schema = schemas.find((s) => s.name === schemaName);
   const groups = tableGroups(schema);
   const [tables, views] = groups.map((g) => g.tables.length);
@@ -202,7 +203,7 @@ function TablesView({ sessionId, session, connected, onOpened }: {
         </div>
       )}
       <div data-mobile-db-tables className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-4" style={{ overscrollBehavior: "contain" }}>
-        <SchemaLoadState sessionId={sessionId} session={session} className="px-4 py-3 text-sm" />
+        <SchemaLoadState sessionId={sessionId} session={session} database={null} className="px-4 py-3 text-sm" />
         {schema && tables + views === 0 && (
           <div className="px-6 py-10 text-sm text-center text-(--t-text-dim)">{t("database.mobile.noTables")}</div>
         )}
@@ -239,7 +240,7 @@ function TablesView({ sessionId, session, connected, onOpened }: {
             { key: "open", label: t("database.export.openTable"), icon: "lucide:play", run: () => open(actionsFor) },
             { key: "structure", label: t("database.table.showStructure"), icon: "lucide:list-tree", run: () => open(actionsFor, "structure") },
             { key: "ddl", label: t("database.table.showDdl"), icon: "lucide:code", run: () => open(actionsFor, "ddl") },
-            ...exportChoices(refOf(actionsFor)),
+            ...exportChoices(refOf(actionsFor), null),
           ]}
           onClose={() => setActionsFor(null)}
         />

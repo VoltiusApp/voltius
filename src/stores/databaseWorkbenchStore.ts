@@ -15,10 +15,12 @@ export interface DbTabDraft {
   /** Set on a table's own tab, which shows that table instead of an editor. */
   table: TableRef | null;
   view: DbTableView;
+  /** Null: the host's own database. */
+  database: string | null;
 }
 
 const DRAFT_FIELDS = Object.keys(
-  { id: 0, name: 0, text: 0, rowLimit: 0, savedQueryId: 0, table: 0, view: 0 } satisfies Record<keyof DbTabDraft, 0>,
+  { id: 0, name: 0, text: 0, rowLimit: 0, savedQueryId: 0, table: 0, view: 0, database: 0 } satisfies Record<keyof DbTabDraft, 0>,
 ) as (keyof DbTabDraft)[];
 
 export const pickDraft = (tab: DbTabDraft): DbTabDraft =>

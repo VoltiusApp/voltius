@@ -627,7 +627,7 @@ const databasePorts: DatabasePorts = {
   sessions: () => useSessionStore.getState().sessions,
   subscribe: (listener) => useSessionStore.subscribe(listener),
   connection: (id) => findAnyConnection(id),
-  schema: dbSchema,
+  schema: (sessionId) => dbSchema(sessionId, null),
   split: dbSplit,
   run: async (sessionId, engine, sql, rowLimit) => (await databaseStore()).runAgent(sessionId, engine, sql, rowLimit),
   cancel: async (sessionId) => (await databaseStore()).cancelAgentRun(sessionId),

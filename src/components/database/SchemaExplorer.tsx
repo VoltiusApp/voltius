@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
 import type { DbSchemaNode, DbTableNode } from "@/services/database";
-import { useDatabaseStore, useDbSession } from "@/stores/databaseStore";
+import { schemaOf, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
@@ -33,6 +33,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
   const menu = useContextMenu();
   const [menuTable, setMenuTable] = useState<TableRef | null>(null);
   const exportChoices = useTableExportChoices(sessionId, session, connected);
+  const ownSchema = session && schemaOf(session, null);
   const settings = connection.database;
   const needle = filter.trim().toLowerCase();
 
@@ -107,8 +108,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
             <PanelHeaderIconButton
               icon="lucide:refresh-cw"
               title={t("database.workspace.explorer.refresh")}
-              spin={!!session?.schemaLoading}
-              onClick={() => void loadSchema(sessionId, true)}
+              spin={!!ownSchema?.loading}
+              onClick={() => void loadSchema(sessionId, null, true)}
             />
           </div>
         </div>
@@ -123,8 +124,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         <FilterInput full value={filter} onChange={setFilter} placeholder={t("database.workspace.explorer.filter")} />
       </div>
       <div role="tree" aria-label={t("database.workspace.explorer.label")} className="flex-1 overflow-y-auto py-1">
-        <SchemaLoadState sessionId={sessionId} session={session} />
-        {session?.schema?.schemas.flatMap(schemaRows)}
+        <SchemaLoadState sessionId={sessionId} session={session} database={null} />
+        {ownSchema?.tree?.schemas.flatMap(schemaRows)}
       </div>
       {session && <TableExportStrip sessionId={sessionId} session={session} className="px-3 py-2 border-t border-t-(--t-border)" />}
       {menu.pos && menuTable && (
@@ -140,7 +141,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
               label: t("database.export.table"),
               icon: "lucide:download",
               divider: true,
-              children: menuItems(exportChoices(menuTable)),
+              children: menuItems(exportChoices(menuTable, null)),
             },
           ]}
         />

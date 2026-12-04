@@ -25,17 +25,27 @@ export interface SavedQueryDetails { name: string; description: string; global: 
 export const savedQueryDetails = (s: Pick<Snippet, "name" | "description" | "database">): SavedQueryDetails =>
   ({ name: s.name, description: s.description ?? "", global: isGlobalQuery(s) });
 
-export const detailsChange = (d: SavedQueryDetails, hostId: string | null): Pick<SnippetFormData, "name" | "description" | "database"> => ({
+export const hostScope = (hostId: string, database: string | null): SnippetDatabaseScope =>
+  ({ connection_id: hostId, ...(database === null ? {} : { database }) });
+
+export const detailsChange = (
+  d: SavedQueryDetails, hostId: string | null, database: string | null,
+): Pick<SnippetFormData, "name" | "description" | "database"> => ({
   name: d.name.trim(),
   description: d.description.trim() || undefined,
-  database: d.global || !hostId ? {} : { connection_id: hostId },
+  database: d.global || !hostId ? {} : hostScope(hostId, database),
 });
 
+/** The database a saved query opens on: undefined for a global one, which opens on the active tab's. */
+export const savedQueryDatabase = (s: Pick<Snippet, "database">): string | null | undefined =>
+  isGlobalQuery(s) ? undefined : s.database?.database ?? null;
+
 export function savedQueryForm(
-  { details, sql, hostId, vaultId }: { details: SavedQueryDetails; sql: string; hostId: string | null; vaultId?: string },
+  { details, sql, hostId, database, vaultId }:
+  { details: SavedQueryDetails; sql: string; hostId: string | null; database: string | null; vaultId?: string },
 ): SnippetFormData {
   return {
-    ...detailsChange(details, hostId),
+    ...detailsChange(details, hostId, database),
     steps: sqlSteps(sql),
     tags: [],
     favorite: false,

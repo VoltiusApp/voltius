@@ -413,6 +413,7 @@ export type SnippetStep =
 /** Marks a snippet as a saved database query; `connection_id` absent means every database host. */
 export interface SnippetDatabaseScope {
   connection_id?: string;
+  database?: string;
 }
 
 export interface Snippet {

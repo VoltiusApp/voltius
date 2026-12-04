@@ -8,7 +8,9 @@ import { useSnippetStore } from "@/stores/snippetStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useAllSnippets } from "@/hooks/useAllSnippets";
 import { searchHistory, type DbHistoryEntry } from "@/lib/database/history";
-import { detailsChange, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryForm, savedQuerySql, sqlSteps, type SavedQueryDetails } from "@/lib/database/savedQueries";
+import {
+  detailsChange, hostScope, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryDatabase, savedQueryForm, savedQuerySql, sqlSteps, type SavedQueryDetails,
+} from "@/lib/database/savedQueries";
 import { snippetToForm } from "@/utils/snippetForm";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber, formatRelative } from "@/utils/localeFormat";
@@ -78,12 +80,12 @@ export function useSavedQueryWrites(sessionId: string, session: DbSessionState, 
     linked,
     saveChanges: () => linked && updateSnippet(linked.id, { ...snippetToForm(linked), steps: sqlSteps(tab.text) }),
     create: async (details: SavedQueryDetails) => {
-      const form = savedQueryForm({ details, sql: tab.text, hostId: connection.id, vaultId: connection.vault_id });
+      const form = savedQueryForm({ details, sql: tab.text, hostId: connection.id, database: tab.database, vaultId: connection.vault_id });
       // A team host whose vault this member can't write to keeps the query in their own vault.
       const created = await createSnippet(form).catch(() => createSnippet({ ...form, vault_id: "personal" }));
       updateTab(sessionId, tab.id, { savedQueryId: created.id, name: form.name });
     },
-    edit: (s: Snippet, details: SavedQueryDetails) => updateSnippet(s.id, { ...snippetToForm(s), ...detailsChange(details, connection.id) }),
+    edit: (s: Snippet, details: SavedQueryDetails) => updateSnippet(s.id, { ...snippetToForm(s), ...detailsChange(details, connection.id, savedQueryDatabase(s) ?? null) }),
   };
 }
 
@@ -256,12 +258,12 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
   const shown = saved.filter((s) => match(s.name, s.description, savedQuerySql(s)));
 
   const update = (s: Snippet, change: Partial<Snippet>) => void updateSnippet(s.id, { ...snippetToForm(s), ...change });
-  const openSaved = (s: Snippet) => open({ name: s.name, text: savedQuerySql(s), savedQueryId: s.id });
+  const openSaved = (s: Snippet) => open({ name: s.name, text: savedQuerySql(s), savedQueryId: s.id, database: savedQueryDatabase(s) });
   const choices = (s: Snippet): ActionChoice[] => [
     { key: "open", label: t("database.saved.open"), icon: "lucide:file-plus", run: () => openSaved(s) },
     { key: "edit", label: t("database.saved.edit"), icon: "lucide:pencil", run: () => onForm({ snippet: s }) },
     isGlobalQuery(s)
-      ? { key: "scope", label: t("database.saved.makeLocal"), icon: "lucide:database", run: () => update(s, { database: { connection_id: connection.id } }) }
+      ? { key: "scope", label: t("database.saved.makeLocal"), icon: "lucide:database", run: () => update(s, { database: hostScope(connection.id, null) }) }
       : { key: "scope", label: t("database.saved.makeGlobal"), icon: "lucide:globe", run: () => update(s, { database: {} }) },
     { key: "delete", label: t("common.action.delete"), icon: "lucide:trash-2", danger: true, run: () => setDeleting(s) },
   ];
