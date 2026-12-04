@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import {
   dbApplyChanges, dbCancel, dbClose, dbDatabases, dbDescribeTable, dbEditSource, dbExecute, dbExportTable, dbPreviewChanges, dbSchema,
+  dbTableCount, dbTableRows, type DbSort, type DbTableName,
   dbSplit, type DbColumn, type DbDatabases, type DbEditSource, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbTableDetails,
   type DbTableExportFormat, type DbValue,
 } from "@/services/database";
@@ -12,7 +13,7 @@ import { editInEditor } from "@/lib/database/sqlEditors";
 import { resultOutcome, withHistory } from "@/lib/database/history";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
 import {
-  NO_EDITS, blockedKey, changeCount, editPlan, isPlan, reduceEdits, requestedEdits, toChanges,
+  NO_EDITS, blockedKey, changeCount, editPlan, isPlan, primaryKeyOf, reduceEdits, requestedEdits, toChanges,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits, type StagedSummary,
 } from "@/lib/database/editing";
 import type { PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseTab } from "@/plugins/domains/databases";
@@ -27,12 +28,26 @@ export type DbConnectionStatus = TerminalSession["status"];
 
 export const ROW_LIMITS = [100, 1000, 10000] as const;
 export const DEFAULT_ROW_LIMIT = 1000;
+export const TABLE_CHUNK_ROWS = 500;
+export const TABLE_ROW_CAP = 50_000;
 
 /** One result set, or a statement's outcome when it returned none (`columns` null). */
 export interface DbResult {
   columns: DbColumn[] | null;
   rows: DbValue[][];
   summary: DbExecSummary | null;
+}
+
+/** A table tab's walk through its rows. */
+export interface DbBrowse {
+  /** The primary key the walk pages by, fixed when it starts. */
+  key: string[];
+  more: boolean;
+  after: (string | null)[] | null;
+  loadingSince: number | null;
+  error: Error | null;
+  estimate: number | null;
+  exact: number | null;
 }
 
 export interface DbQueryTab extends DbTabDraft {
@@ -55,6 +70,7 @@ export interface DbQueryTab extends DbTabDraft {
   applying: boolean;
   /** Staged changes a run waits to discard, until the user confirms or cancels. */
   discardPrompt: number | null;
+  browse: DbBrowse | null;
 }
 
 export type DbTabInit = Partial<Omit<DbTabDraft, "id">>;
@@ -107,6 +123,12 @@ interface DatabaseStore {
   /** Selects the table's own tab, or opens one, on `view`. */
   openTable: (sessionId: string, ref: TableRef, view?: DbTableView, database?: string | null) => Promise<void>;
   setTableView: (sessionId: string, view: DbTableView) => Promise<void>;
+  /** The next chunk of a table tab's rows, when there are more and none is loading; `retry` after a failed one. */
+  loadMoreRows: (sessionId: string, tabId: string, retry?: boolean) => Promise<void>;
+  /** Cycles the active table tab's order on `column`: ascending, descending, off. */
+  sortTable: (sessionId: string, column: string) => Promise<void>;
+  /** An exact row count of the active table tab, run like a query so Cancel stops it. */
+  countRows: (sessionId: string) => Promise<void>;
   /** Loads what the active table tab's view shows when it has nothing yet; `force` reloads it. */
   loadTableView: (sessionId: string, force?: boolean) => Promise<void>;
   /** A query tab holding the active table tab's SELECT. */
@@ -145,6 +167,13 @@ const failed = (sessionId: string, database: string | null, e: unknown, cancelle
 };
 
 export const isRunning = (t: DbQueryTab) => t.runStartedAt !== null;
+
+export const atRowCap = (t: DbQueryTab) => (t.result?.rows.length ?? 0) >= TABLE_ROW_CAP;
+
+export const nextSort = (sort: DbSort | null, column: string): DbSort | null => {
+  if (sort?.column !== column) return { column, descending: false };
+  return sort.descending ? null : { column, descending: true };
+};
 
 export const activeTab = (s: DbSessionState): DbQueryTab => s.tabs.find((t) => t.id === s.activeTabId) ?? s.tabs[0];
 
@@ -225,14 +254,16 @@ const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab =
   edits: NO_EDITS,
   applying: false,
   discardPrompt: null,
+  browse: null,
   savedQueryId: null,
   database: null,
+  sort: null,
   ...init,
 });
 
 /** Saved tabs another live session of the host holds stay with it: each stored tab is open in one session at most. */
 const freshSession = (engine: DatabaseEngine, hostId: string | null, saved: DbHostDrafts | undefined, taken: ReadonlySet<string>): DbSessionState => {
-  const restored = saved?.tabs.filter((t) => !taken.has(t.id)).map((draft) => freshTab({ ...draft, database: draft.database ?? null })) ?? [];
+  const restored = saved?.tabs.filter((t) => !taken.has(t.id)).map((draft) => freshTab({ ...draft, database: draft.database ?? null, sort: draft.sort ?? null })) ?? [];
   const tabs = restored.length ? restored : [freshTab({ name: untitledName([]) })];
   const active = tabs.findIndex((t) => t.id === saved?.activeTabId);
   return {
@@ -284,6 +315,8 @@ const runs = new Map<string, Running>();
 /** By tab id. */
 const awaitingDiscard = new Map<string, () => Promise<void>>();
 const tableExports = new Map<string, Running>();
+/** By tab id: the latest walk through a table tab's rows; a chunk from an older one is dropped. */
+const walks = new Map<string, object>();
 const listings = new Map<string, Promise<void>>();
 
 const stopping = (tokens: Map<string, Running>) => async (sessionId: string) => {
@@ -447,14 +480,62 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     return tabId;
   };
 
-  const loadTableData = async (sessionId: string, tabId: string) => {
-    const s = runnable(sessionId);
+  const patchBrowse = (sessionId: string, tabId: string, change: Partial<DbBrowse>) => {
+    const browse = tabIn(sessionId, tabId)?.browse;
+    if (browse) patch(sessionId, tabId, { browse: { ...browse, ...change } });
+  };
+
+  const tableTarget = (engine: DatabaseEngine, ref: TableRef): DbTableName => ({ ...ref, qualify: qualifiesTable(engine) });
+
+  const fetchChunk = async (sessionId: string, tabId: string, walk: object) => {
+    const s = session(sessionId);
     const tab = tabIn(sessionId, tabId);
-    if (!s || !tab?.table || asksFirst(sessionId, tabId, () => loadTableData(sessionId, tabId))) return;
-    const sql = tableSelectSql(s.engine, tab.table, tab.rowLimit);
-    const running = runOne(sessionId, tabId, sql);
-    patch(sessionId, tabId, { resultTable: tab.table });
-    await running;
+    const browse = tab?.browse;
+    if (!s || !tab?.table || !browse) return;
+    const live = () => walks.get(tabId) === walk;
+    const loaded = tab.result?.rows ?? [];
+    const name = tableTarget(s.engine, tab.table);
+    patchBrowse(sessionId, tabId, { loadingSince: Date.now(), error: null });
+    try {
+      const chunk = await dbTableRows(sessionId, tab.database, {
+        table: name, primaryKey: browse.key, sort: tab.sort, after: browse.after, offset: loaded.length, limit: TABLE_CHUNK_ROWS,
+      });
+      const now = tabIn(sessionId, tabId);
+      if (!live() || !now?.browse) return;
+      const columns = loaded.length ? now.result?.columns ?? chunk.columns : chunk.columns;
+      patch(sessionId, tabId, {
+        result: { columns, rows: loaded.length ? loaded.concat(chunk.rows) : chunk.rows, summary: null },
+        browse: { ...now.browse, more: chunk.more, after: chunk.after, loadingSince: null },
+      });
+      if (loaded.length === 0) {
+        dbTableCount(sessionId, tab.database, name, false).then(
+          (estimate) => live() && patchBrowse(sessionId, tabId, { estimate }),
+          () => {},
+        );
+      }
+    } catch (e) {
+      if (!live()) return;
+      const error = failed(sessionId, tab.database, e);
+      patchBrowse(sessionId, tabId, { loadingSince: null, error: loaded.length ? error : null });
+      if (!loaded.length) patch(sessionId, tabId, { runError: error });
+    }
+  };
+
+  /** Starts a new walk from the first row; a chunk still loading for the old one is left to finish and dropped. */
+  const loadTableData = async (sessionId: string, tabId: string) => {
+    const s = session(sessionId);
+    const tab = tabIn(sessionId, tabId);
+    if (!s || !tab?.table || !isConnected(sessionId) || asksFirst(sessionId, tabId, () => loadTableData(sessionId, tabId))) return;
+    const walk = {};
+    walks.set(tabId, walk);
+    const key = primaryKeyOf(schemaOf(s, canonicalDatabase(s, tab.database)).tree, tab.table);
+    patch(sessionId, tabId, {
+      ...NO_RESULT,
+      resultTable: tab.table,
+      editSource: { schema: tab.table.schema, table: tab.table.table },
+      browse: { key, more: true, after: null, loadingSince: null, error: null, estimate: null, exact: null },
+    });
+    await fetchChunk(sessionId, tabId, walk);
   };
 
   const loadDetails = async (sessionId: string, tabId: string) => {
@@ -479,7 +560,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     if (!tab?.table) return;
     if (tab.view !== "data") {
       if (force || (!tab.details && !tab.detailsError)) await loadDetails(sessionId, tabId);
-    } else if (force || (!tab.result && !tab.runError && !isRunning(tab))) {
+    } else if (force || (!tab.result && !tab.runError && !tab.browse)) {
       await loadTableData(sessionId, tabId);
     }
   };
@@ -501,7 +582,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       runs.delete(sessionId);
       tableExports.delete(sessionId);
       listings.delete(sessionId);
-      for (const tab of session(sessionId)?.tabs ?? []) awaitingDiscard.delete(tab.id);
+      for (const tab of session(sessionId)?.tabs ?? []) {
+        awaitingDiscard.delete(tab.id);
+        walks.delete(tab.id);
+      }
       set((s) => {
         const { [sessionId]: _, ...rest } = s.sessions;
         return { sessions: rest };
@@ -522,6 +606,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const tab = tabIn(sessionId, tabId);
       if (!s || !tab) return;
       awaitingDiscard.delete(tabId);
+      walks.delete(tabId);
       const index = s.tabs.indexOf(tab);
       const rest = s.tabs.filter((t) => t.id !== tabId);
       const tabs = rest.length ? rest : [freshTab({ name: untitledName([]), rowLimit: tab.rowLimit, database: tab.database })];
@@ -532,13 +617,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     setText: (sessionId, text, tabId) => (tabId ? patch(sessionId, tabId, { text }) : patchActive(sessionId, { text })),
 
-    setRowLimit: (sessionId, rowLimit) => {
-      const tab = current(sessionId);
-      const reload = !!tab?.table && tab.view === "data";
-      if (!tab || (reload && !runnable(sessionId))) return;
-      patch(sessionId, tab.id, { rowLimit });
-      if (reload) void loadTableData(sessionId, tab.id);
-    },
+    setRowLimit: (sessionId, rowLimit) => patchActive(sessionId, { rowLimit }),
     setResultsFilter: (sessionId, resultsFilter) => patchActive(sessionId, { resultsFilter }),
     dismissRunError: (sessionId) => patchActive(sessionId, { runError: null }),
     dismissDetailsError: (sessionId) => patchActive(sessionId, { detailsError: null }),
@@ -632,11 +711,38 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (tab) await loadView(sessionId, tab.id, force);
     },
 
+    loadMoreRows: async (sessionId, tabId, retry = false) => {
+      const tab = tabIn(sessionId, tabId);
+      const browse = tab?.browse;
+      const walk = walks.get(tabId);
+      if (!tab?.result?.columns || !browse || !walk || !browse.more || browse.loadingSince !== null || atRowCap(tab)) return;
+      if ((browse.error && !retry) || !isConnected(sessionId)) return;
+      await fetchChunk(sessionId, tabId, walk);
+    },
+
+    sortTable: async (sessionId, column) => {
+      const tab = current(sessionId);
+      if (!tab?.table || !isConnected(sessionId) || asksFirst(sessionId, tab.id, () => get().sortTable(sessionId, column))) return;
+      patch(sessionId, tab.id, { sort: nextSort(tab.sort, column) });
+      await loadTableData(sessionId, tab.id);
+    },
+
+    countRows: async (sessionId) => {
+      const s = runnable(sessionId);
+      const tab = s && activeTab(s);
+      if (!s || !tab?.table || !tab.browse) return;
+      const name = tableTarget(s.engine, tab.table);
+      await tracked(sessionId, tab.id, tab.database, "user", {}, async (live) => {
+        const exact = await dbTableCount(sessionId, tab.database, name, true);
+        if (live()) patchBrowse(sessionId, tab.id, { exact });
+      }).catch((runError: Error) => patch(sessionId, tab.id, { runError }));
+    },
+
     openTableAsQuery: (sessionId) => {
       const s = session(sessionId);
       const tab = s && activeTab(s);
       if (!s || !tab?.table) return;
-      addTab(sessionId, { name: tab.table.table, text: tableSelectSql(s.engine, tab.table, tab.rowLimit), rowLimit: tab.rowLimit });
+      addTab(sessionId, { name: tab.table.table, text: tableSelectSql(s.engine, tab.table, tab.rowLimit, tab.sort), rowLimit: tab.rowLimit });
     },
 
     cancel: stopping(runs),
@@ -691,7 +797,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     exportTable: async (sessionId, ref, format, database) => {
       const s = runnable(sessionId);
       if (!s) return;
-      const target = { ...ref, qualify: qualifiesTable(s.engine) };
+      const target = tableTarget(s.engine, ref);
       const progress = (tableExport: DbTableExport | null) => patchSession(sessionId, () => ({ tableExport }));
       await saveFileVia(exportFileName(ref.table, format), async (path) => {
         if (!runnable(sessionId)) return false;

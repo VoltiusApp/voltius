@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbColumnNode, DbEvent, DbSchemaTree } from "@/services/database";
+import type { DbColumnNode, DbEvent, DbRowsChunk, DbRowsRequest, DbSchemaTree } from "@/services/database";
 import type { TerminalSession } from "@/types";
 
 const db = vi.hoisted(() => ({
@@ -15,6 +15,9 @@ const db = vi.hoisted(() => ({
   dbApplyChanges: vi.fn(async () => 0),
   dbPreviewChanges: vi.fn(async () => []),
   dbDescribeTable: vi.fn(),
+  dbTableRows: vi.fn(),
+  dbTableCount: vi.fn(async (): Promise<number | null> => null),
+  dbTableValues: vi.fn(),
 }));
 vi.mock("@/services/database", () => db);
 const files = vi.hoisted(() => ({
@@ -27,7 +30,7 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { history, undo } from "@codemirror/commands";
 import { registerSqlEditor } from "@/lib/database/sqlEditors";
-import { activeTab, closeGuard, flushDrafts, schemaOf, tabSummaries, useDatabaseStore, type DbQueryTab } from "./databaseStore";
+import { activeTab, atRowCap, closeGuard, flushDrafts, schemaOf, tabSummaries, useDatabaseStore, type DbQueryTab } from "./databaseStore";
 import { useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 import { NO_EDITS } from "@/lib/database/editing";
@@ -60,6 +63,16 @@ const hold = () => {
   });
   return () => release();
 };
+
+const chunk = (values: number[], more = false, after: (string | null)[] | null = null): DbRowsChunk =>
+  ({ columns: [{ name: "n", type_name: "int4" }], rows: values.map((v) => [{ t: "int", v }]), more, after });
+
+/** Each table's one row, by `schema.table`. */
+function tables(rows: Record<string, number>) {
+  db.dbTableRows.mockImplementation(async (_id: string, _db: string | null, req: DbRowsRequest) => chunk([rows[`${req.table.schema}.${req.table.table}`]]));
+}
+
+const rowsRequest = (call: number) => db.dbTableRows.mock.calls[call][2] as DbRowsRequest;
 
 function scripted(outcomes: Record<string, DbEvent[] | Error>) {
   db.dbExecute.mockImplementation(async (_id: string, _db: string | null, sql: string, _limit: number, onEvent: (e: DbEvent) => void) => {
@@ -132,8 +145,7 @@ describe("databaseStore", () => {
   });
 
   it("opens a table in its own tab and loads its rows, leaving the editor text alone", async () => {
-    scripted({ 'SELECT * FROM "public"."orders" LIMIT 100;': selectOne(7) });
-    store().setRowLimit(ID, 100);
+    tables({ "public.orders": 7 });
     await store().openTable(ID, { schema: "public", table: "orders" });
     expect(state().table).toEqual({ schema: "public", table: "orders" });
     expect(state().view).toBe("data");
@@ -141,10 +153,16 @@ describe("databaseStore", () => {
     expect(state().result?.rows).toEqual([[{ t: "int", v: 7 }]]);
     expect(state().editSource).toEqual({ schema: "public", table: "orders" });
     expect(db.dbEditSource).not.toHaveBeenCalled();
+    expect(db.dbExecute).not.toHaveBeenCalled();
+    expect(rowsRequest(0)).toEqual({
+      table: { schema: "public", table: "orders", qualify: true }, primaryKey: [], sort: null, after: null, offset: 0, limit: 500,
+    });
+    expect(useDatabaseWorkbenchStore.getState().history).toEqual([]);
   });
 
   it("names a result's SQL export after the table it was opened from", async () => {
-    scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(7), "SELECT 1": selectOne(1) });
+    tables({ "public.orders": 7 });
+    scripted({ "SELECT 1": selectOne(1) });
     await store().openTable(ID, { schema: "public", table: "orders" });
     await store().exportResults(ID, "sql");
     expect(files.exportTextFile).toHaveBeenLastCalledWith("orders.sql", 'INSERT INTO "public"."orders" ("n") VALUES (7);\n');
@@ -259,9 +277,8 @@ describe("databaseStore", () => {
     });
 
     it("asks before a run or a table reload drops them, but not when the table is only reselected", async () => {
-      const preview = 'SELECT * FROM "public"."t" LIMIT 1000;';
-      const smaller = 'SELECT * FROM "public"."t" LIMIT 100;';
-      scripted({ "SELECT n FROM t": selectOne(1), [preview]: selectOne(2), [smaller]: selectOne(3) });
+      tables({ "public.t": 2 });
+      scripted({ "SELECT n FROM t": selectOne(1) });
       await store().openTable(ID, { schema: "public", table: "t" });
       stageInsert();
       await store().run(ID, "SELECT n FROM t");
@@ -276,11 +293,11 @@ describe("databaseStore", () => {
       expect(session().tabs).toHaveLength(2);
       expect(state().name).toBe("t");
       expect(state().discardPrompt).toBeNull();
-      store().setRowLimit(ID, 100);
+      await store().loadTableView(ID, true);
       expect(state().discardPrompt).toBe(1);
       await store().confirmDiscard(ID);
       expect(state().edits.current.added).toEqual([]);
-      expect(db.dbExecute.mock.calls.map((c) => c[2])).toEqual([preview, smaller]);
+      expect(db.dbTableRows).toHaveBeenCalledTimes(2);
       expect(state().resultTable).toEqual({ schema: "public", table: "t" });
     });
 
@@ -595,7 +612,7 @@ describe("databaseStore", () => {
     });
 
     it("opens a table in the tab named after it, reusing a blank one or that table's tab", async () => {
-      scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(1), 'SELECT * FROM "public"."users" LIMIT 1000;': selectOne(2) });
+      tables({ "public.orders": 1, "public.users": 2 });
       await store().openTable(ID, { schema: "public", table: "orders" });
       expect(names()).toEqual(["orders"]);
       await store().openTable(ID, { schema: "public", table: "users" });
@@ -606,7 +623,7 @@ describe("databaseStore", () => {
     });
 
     it("reuses only that exact table's tab, never a look-alike or a query tab named after it", async () => {
-      scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(1), 'SELECT * FROM "audit"."orders" LIMIT 1000;': selectOne(2) });
+      tables({ "public.orders": 1, "audit.orders": 2 });
       store().setText(ID, "SELECT 42");
       store().updateTab(ID, tabs()[0].id, { name: "orders" });
       await store().openTable(ID, { schema: "public", table: "orders" });
@@ -617,27 +634,23 @@ describe("databaseStore", () => {
       const opened = tabs()[1].id;
       await store().openTable(ID, { schema: "public", table: "orders" });
       expect(session().activeTabId).toBe(opened);
-      expect(db.dbExecute).toHaveBeenCalledTimes(2);
+      expect(db.dbTableRows).toHaveBeenCalledTimes(2);
     });
 
-    it("keeps a table tab's row limit while another run holds the connection", async () => {
-      scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(1), "SELECT 9": selectOne(9) });
-      await store().openTable(ID, { schema: "public", table: "orders" });
-      const table = state().id;
+    it("loads a table's rows while a query in another tab holds the connection", async () => {
+      tables({ "public.orders": 1 });
       const release = hold();
-      store().addTab(ID);
       const running = store().run(ID, "SELECT 9");
-      store().selectTab(ID, table);
-      store().setRowLimit(ID, 100);
-      expect(state().rowLimit).toBe(1000);
+      store().addTab(ID);
+      await store().openTable(ID, { schema: "public", table: "orders" });
+      expect(state().result?.rows).toEqual([[{ t: "int", v: 1 }]]);
       release();
       await running;
-      expect(db.dbExecute).toHaveBeenCalledTimes(2);
+      expect(db.dbExecute).toHaveBeenCalledTimes(1);
     });
 
     it("reloads a table tab after Apply and keeps the table as the export target", async () => {
-      const preview = 'SELECT * FROM "public"."t" LIMIT 1000;';
-      scripted({ [preview]: selectOne(1) });
+      tables({ "public.t": 1 });
       await store().openTable(ID, { schema: "public", table: "t" });
       store().stage(ID, { type: "add" });
       store().stage(ID, { type: "set", row: "n1", cells: { 0: "5" } });
@@ -647,7 +660,7 @@ describe("databaseStore", () => {
         key: [0],
       };
       expect(await store().applyChanges(ID, plan)).toBe(true);
-      expect(db.dbExecute.mock.calls.map((c) => c[2])).toEqual([preview, preview]);
+      expect(db.dbTableRows).toHaveBeenCalledTimes(2);
       expect(state().resultTable).toEqual({ schema: "public", table: "t" });
     });
 
@@ -655,7 +668,7 @@ describe("databaseStore", () => {
       const details = { columns: [], indexes: [], constraints: [], comment: null, ddl: "CREATE TABLE t ();" };
       db.dbDescribeTable.mockResolvedValue(details);
       await store().openTable(ID, { schema: "public", table: "orders" }, "structure");
-      expect(db.dbExecute).not.toHaveBeenCalled();
+      expect(db.dbTableRows).not.toHaveBeenCalled();
       expect(db.dbDescribeTable).toHaveBeenCalledWith(ID, null, { schema: "public", table: "orders" });
       expect(state()).toMatchObject({ view: "structure", details, detailsLoading: false });
       await store().setTableView(ID, "ddl");
@@ -671,11 +684,12 @@ describe("databaseStore", () => {
     });
 
     it("opens a table's SELECT as a query tab, and drafts land in a query tab, never a table's", async () => {
-      scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(1) });
+      tables({ "public.orders": 1 });
       await store().openTable(ID, { schema: "public", table: "orders" });
       const table = state().id;
+      await store().sortTable(ID, "n");
       store().openTableAsQuery(ID);
-      expect(state()).toMatchObject({ name: "orders", table: null, text: 'SELECT * FROM "public"."orders" LIMIT 1000;' });
+      expect(state()).toMatchObject({ name: "orders", table: null, text: 'SELECT * FROM "public"."orders" ORDER BY "n" LIMIT 1000;' });
       store().selectTab(ID, table);
       const { tabId } = store().draft(ID, "postgres", "SELECT 2", "replace");
       expect(tabId).not.toBe(table);
@@ -832,10 +846,147 @@ describe("databaseStore", () => {
     });
   });
 
+  describe("table chunks", () => {
+    const orders = { schema: "public", table: "orders" };
+    const column = (name: string, primary_key: boolean): DbColumnNode =>
+      ({ name, type_name: "int4", nullable: !primary_key, primary_key, generated: false, comparable: true });
+    const keyed: DbSchemaTree = { schemas: [{ name: "public", tables: [{ name: "orders", kind: "table", columns: [column("id", true), column("name", false)] }] }] };
+    const withSchema = () => useDatabaseStore.setState((s) => ({
+      sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: { "": { tree: keyed, loading: false, error: null } } } },
+    }));
+    const numbers = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
+    const pending = () => {
+      let release = (_: DbRowsChunk) => {};
+      db.dbTableRows.mockImplementationOnce(() => new Promise<DbRowsChunk>((done) => { release = done; }));
+      return (next: DbRowsChunk) => release(next);
+    };
+
+    it("pages by the primary key, appends each chunk and reads the estimate", async () => {
+      withSchema();
+      db.dbTableRows.mockResolvedValueOnce(chunk(numbers(1, 500), true, ["500"])).mockResolvedValueOnce(chunk(numbers(501, 2)));
+      db.dbTableCount.mockResolvedValueOnce(2_300_000);
+      await store().openTable(ID, orders);
+      expect(rowsRequest(0)).toMatchObject({ primaryKey: ["id"], after: null, offset: 0, limit: 500 });
+      await vi.waitFor(() => expect(state().browse?.estimate).toBe(2_300_000));
+      expect(db.dbTableCount).toHaveBeenCalledWith(ID, null, { ...orders, qualify: true }, false);
+      await store().loadMoreRows(ID, state().id);
+      expect(rowsRequest(1)).toMatchObject({ primaryKey: ["id"], after: ["500"], offset: 500 });
+      expect(state().result?.rows).toHaveLength(502);
+      expect(state().browse).toMatchObject({ more: false, loadingSince: null });
+      await store().loadMoreRows(ID, state().id);
+      expect(db.dbTableRows).toHaveBeenCalledTimes(2);
+    });
+
+    it("discards a chunk that finishes after a sort change", async () => {
+      db.dbTableRows.mockResolvedValueOnce(chunk([1], true));
+      await store().openTable(ID, orders);
+      const release = pending();
+      const more = store().loadMoreRows(ID, state().id);
+      db.dbTableRows.mockResolvedValueOnce(chunk([9]));
+      await store().sortTable(ID, "name");
+      release(chunk([2]));
+      await more;
+      expect(state().result?.rows).toEqual([[{ t: "int", v: 9 }]]);
+      expect(rowsRequest(2)).toMatchObject({ sort: { column: "name", descending: false }, offset: 0, after: null });
+      expect(db.dbCancel).not.toHaveBeenCalled();
+    });
+
+    it("keeps the rows loaded when a later chunk fails, and retries only when asked", async () => {
+      db.dbTableRows.mockResolvedValueOnce(chunk([1], true)).mockRejectedValueOnce(new Error("timeout"));
+      await store().openTable(ID, orders);
+      await store().loadMoreRows(ID, state().id);
+      expect(state().browse?.error?.message).toBe("timeout");
+      expect(state().runError).toBeNull();
+      expect(state().result?.rows).toHaveLength(1);
+      await store().loadMoreRows(ID, state().id);
+      expect(db.dbTableRows).toHaveBeenCalledTimes(2);
+      db.dbTableRows.mockResolvedValueOnce(chunk([2]));
+      await store().loadMoreRows(ID, state().id, true);
+      expect(state().result?.rows).toHaveLength(2);
+      expect(state().browse?.error).toBeNull();
+    });
+
+    it("stops at 50,000 rows", async () => {
+      db.dbTableRows.mockResolvedValueOnce(chunk(numbers(1, 50_000), true));
+      await store().openTable(ID, orders);
+      await store().loadMoreRows(ID, state().id);
+      expect(db.dbTableRows).toHaveBeenCalledTimes(1);
+      expect(atRowCap(state())).toBe(true);
+    });
+
+    it("cycles a column's sort and keeps it with the tab", async () => {
+      tables({ "public.orders": 1 });
+      await store().openTable(ID, orders);
+      const sorts = [];
+      for (let i = 0; i < 3; i++) {
+        await store().sortTable(ID, "name");
+        sorts.push(state().sort);
+      }
+      expect(sorts).toEqual([{ column: "name", descending: false }, { column: "name", descending: true }, null]);
+      await store().sortTable(ID, "id");
+      await store().sortTable(ID, "name");
+      expect(state().sort).toEqual({ column: "name", descending: false });
+      flushDrafts();
+      expect(useDatabaseWorkbenchStore.getState().drafts.c1.tabs[0].sort).toEqual({ column: "name", descending: false });
+    });
+
+    it("reads a stored tab saved before sorting existed as unsorted", () => {
+      useDatabaseStore.setState({ sessions: {} });
+      const old = { id: "t1", name: "orders", text: "", rowLimit: 1000, savedQueryId: null, table: orders, view: "data", database: null };
+      useDatabaseWorkbenchStore.setState({ drafts: { c1: { tabs: [old as unknown as DbTabDraft], activeTabId: "t1" } } });
+      store().ensure(ID, "postgres");
+      expect(state().sort).toBeNull();
+    });
+
+    it("asks before a sort drops staged edits", async () => {
+      tables({ "public.orders": 1 });
+      await store().openTable(ID, orders);
+      store().stage(ID, { type: "add" });
+      await store().sortTable(ID, "n");
+      expect(state().discardPrompt).toBe(1);
+      expect(state().sort).toBeNull();
+      await store().confirmDiscard(ID);
+      expect(state().sort).toEqual({ column: "n", descending: false });
+      expect(db.dbTableRows).toHaveBeenCalledTimes(2);
+    });
+
+    it("counts every row as a run that Cancel stops", async () => {
+      tables({ "public.orders": 1 });
+      await store().openTable(ID, orders);
+      let finish = (_: number | null) => {};
+      db.dbTableCount.mockImplementationOnce(() => new Promise<number | null>((done) => { finish = done; }));
+      const counting = store().countRows(ID);
+      expect(state().runStartedAt).not.toBeNull();
+      expect(db.dbTableCount).toHaveBeenLastCalledWith(ID, null, { ...orders, qualify: true }, true);
+      await store().cancel(ID);
+      expect(db.dbCancel).toHaveBeenCalledWith(ID, null);
+      finish(1234);
+      await counting;
+      expect(state().browse?.exact).toBeNull();
+
+      db.dbTableCount.mockResolvedValueOnce(1234);
+      await store().countRows(ID);
+      expect(state().browse?.exact).toBe(1234);
+      expect(state().runStartedAt).toBeNull();
+    });
+
+    it("runs a query in another tab while a chunk loads", async () => {
+      const release = pending();
+      const opening = store().openTable(ID, orders);
+      store().addTab(ID);
+      scripted({ "SELECT 1": selectOne(1) });
+      await store().run(ID, "SELECT 1");
+      expect(state().result?.rows).toEqual([[{ t: "int", v: 1 }]]);
+      release(chunk([5]));
+      await opening;
+      expect(session().tabs[0].result?.rows).toEqual([[{ t: "int", v: 5 }]]);
+    });
+  });
+
   describe("databases", () => {
     const orders = { schema: "public", table: "orders" };
     const draft = (id: string, database: string | null): DbTabDraft =>
-      ({ id, name: id, text: "", rowLimit: 1000, savedQueryId: null, table: null, view: "data", database });
+      ({ id, name: id, text: "", rowLimit: 1000, savedQueryId: null, table: null, view: "data", database, sort: null });
     const reopen = (engine: "postgres" | "mysql", tabs: DbTabDraft[] = [], activeTabId = tabs[0]?.id ?? "") => {
       useDatabaseStore.setState({ sessions: {} });
       useDatabaseWorkbenchStore.setState({ drafts: tabs.length ? { c1: { tabs, activeTabId } } : {} });
@@ -861,13 +1012,13 @@ describe("databaseStore", () => {
     });
 
     it("the same table in two databases opens two tabs", async () => {
-      scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(1) });
+      tables({ "public.orders": 1 });
       await store().openTable(ID, orders, "data", "a");
       await store().openTable(ID, orders, "data", "b");
       expect(session().tabs.map((t) => [t.name, t.database])).toEqual([["orders", "a"], ["orders", "b"]]);
       await store().openTable(ID, orders, "data", "a");
       expect(state().database).toBe("a");
-      expect(db.dbExecute.mock.calls.map((c) => c[1])).toEqual(["a", "b"]);
+      expect(db.dbTableRows.mock.calls.map((c) => c[1])).toEqual(["a", "b"]);
     });
 
     it("a cancel reaches the database the run is on, whichever tab is active", async () => {
@@ -884,7 +1035,7 @@ describe("databaseStore", () => {
     it("the host's own database by name and by null opens one table tab", async () => {
       db.dbDatabases.mockResolvedValue({ default: "app", names: ["app", "billing"], complete: true });
       await store().loadDatabases(ID);
-      scripted({ 'SELECT * FROM "public"."orders" LIMIT 1000;': selectOne(1) });
+      tables({ "public.orders": 1 });
       await store().openTable(ID, orders);
       await store().openTable(ID, orders, "data", "app");
       expect(session().tabs.map((t) => [t.name, t.database])).toEqual([["orders", null]]);

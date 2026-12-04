@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { appendHistory, capStoredText, MAX_STORED_TEXT, type DbHistoryEntry, type DbHistoryInput } from "@/lib/database/history";
 import type { TableRef } from "@/lib/database/sql";
+import type { DbSort } from "@/services/database";
 import { historyEnabled, keptOnDisk, teamMark, type TypedOnHost } from "./localHistoryPolicy";
 
 export type DbTableView = "data" | "structure" | "ddl";
@@ -17,10 +18,12 @@ export interface DbTabDraft {
   view: DbTableView;
   /** Null: the host's own database. */
   database: string | null;
+  /** A table tab's server-side order. */
+  sort: DbSort | null;
 }
 
 const DRAFT_FIELDS = Object.keys(
-  { id: 0, name: 0, text: 0, rowLimit: 0, savedQueryId: 0, table: 0, view: 0, database: 0 } satisfies Record<keyof DbTabDraft, 0>,
+  { id: 0, name: 0, text: 0, rowLimit: 0, savedQueryId: 0, table: 0, view: 0, database: 0, sort: 0 } satisfies Record<keyof DbTabDraft, 0>,
 ) as (keyof DbTabDraft)[];
 
 export const pickDraft = (tab: DbTabDraft): DbTabDraft =>

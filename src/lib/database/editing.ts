@@ -1,5 +1,6 @@
 import type {
-  DbColumn, DbColumnNode, DbEditSource, DbEditTarget, DbRowChange, DbRowValues, DbSchemaTree, DbValue, DbValueKind,
+  DbColumn, DbColumnNode, DbEditSource, DbEditTarget, DbRowChange, DbRowValues, DbSchemaNode, DbSchemaTree, DbTableNode, DbValue,
+  DbValueKind,
 } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
 import { cellText, typeFamily } from "./values";
@@ -154,6 +155,17 @@ function byName<T extends { name: string }>(items: readonly T[], name: string): 
   return folded.length === 1 ? folded[0] : undefined;
 }
 
+/** The schema tree's node for a table, matched as `editPlan` matches a result's source. */
+export function findTable(tree: DbSchemaTree | null, schema: string, table: string): { owner: DbSchemaNode; table: DbTableNode } | null {
+  const owner = tree && byName(tree.schemas, schema);
+  const node = owner && byName(owner.tables, table);
+  return owner && node ? { owner, table: node } : null;
+}
+
+/** The table's primary key columns, none when the schema isn't loaded or the object has none. */
+export const primaryKeyOf = (tree: DbSchemaTree | null, ref: { schema: string; table: string }): string[] =>
+  findTable(tree, ref.schema, ref.table)?.table.columns.filter((c) => c.primary_key).map((c) => c.name) ?? [];
+
 function readable(engine: DatabaseEngine, node: DbColumnNode | undefined, column: DbColumn): node is DbColumnNode {
   if (!node || typeFamily(node.type_name) === "binary" || typeFamily(column.type_name) === "binary") return false;
   return !(engine === "postgres" && column.type_name.startsWith("_"));
@@ -172,9 +184,9 @@ export function editPlan(
   if (readOnly) return "readOnly";
   if (!source || !tree || !columns) return "noTable";
   if (source.schema === null) return "noSchema";
-  const owner = byName(tree.schemas, source.schema);
-  const table = owner && byName(owner.tables, source.table);
-  if (!owner || !table || table.kind !== "table") return "noTable";
+  const found = findTable(tree, source.schema, source.table);
+  if (!found || found.table.kind !== "table") return "noTable";
+  const { owner, table } = found;
   const shown = columns.map((c) => byName(table.columns, c.name));
   if (shown.some((node, i) => node && shown.indexOf(node) !== i)) return "duplicateColumns";
   const pk = table.columns.filter((c) => c.primary_key);

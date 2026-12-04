@@ -1,4 +1,4 @@
-import type { DbSchemaTree } from "@/services/database";
+import type { DbSchemaTree, DbSort } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
 import { DATABASE_ENGINE } from "./engines";
 
@@ -22,9 +22,10 @@ export function tableName(engine: DatabaseEngine, ref: TableRef): string {
   return `${schema}${quoteIdent(engine, ref.table)}`;
 }
 
-export function tableSelectSql(engine: DatabaseEngine, ref: TableRef, limit: number): string {
+export function tableSelectSql(engine: DatabaseEngine, ref: TableRef, limit: number, sort: DbSort | null = null): string {
   const name = tableName(engine, ref);
-  return engine === "mssql" ? `SELECT TOP ${limit} * FROM ${name};` : `SELECT * FROM ${name} LIMIT ${limit};`;
+  const order = sort ? ` ORDER BY ${quoteIdent(engine, sort.column)}${sort.descending ? " DESC" : ""}` : "";
+  return engine === "mssql" ? `SELECT TOP ${limit} * FROM ${name}${order};` : `SELECT * FROM ${name}${order} LIMIT ${limit};`;
 }
 
 export function statementAt(ranges: readonly StatementRange[], cursor: number): StatementRange | null {
