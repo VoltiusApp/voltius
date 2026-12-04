@@ -1696,7 +1696,8 @@ mod tests {
             .unwrap();
         let (target, second) = delete_row("2");
         let (_, missing) = delete_row("1");
-        let failed = session.apply_changes(&target, &[second, missing], false);
+        let changes = [second, missing];
+        let failed = session.apply_changes(&target, &changes, false);
         let conflict = failed.await.unwrap_err();
         assert_eq!(conflict.kind, DbErrorKind::Conflict);
         assert_eq!(conflict.row.as_deref(), Some("id = 1"));
