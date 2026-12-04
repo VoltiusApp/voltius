@@ -122,7 +122,6 @@
       "status": {
         "connecting": "Připojování…",
         "connected": "Připojeno",
-        "running": "Probíhá",
         "error": "Chyba připojení",
         "disconnected": "Odpojeno",
         "via": "přes {{name}}",
@@ -494,7 +493,33 @@
         "endFirst": "Nejprve potvrďte nebo vraťte zpět",
         "offline": "Nejprve se znovu připojte",
         "busy": "Počkejte, až doběhne spuštěný dotaz"
-      }
+      },
+      "mode": {
+        "auto": "Automatické potvrzování",
+        "manual": "Ruční potvrzování",
+        "autoHint": "Každý příkaz se potvrdí samostatně",
+        "manualHint": "Změny čekají na Potvrdit nebo Vrátit zpět"
+      },
+      "open_one": "Otevřená transakce · {{count}} příkaz",
+      "open_few": "Otevřená transakce · {{count}} příkazy",
+      "open_many": "Otevřená transakce · {{count}} příkazu",
+      "open_other": "Otevřená transakce · {{count}} příkazů",
+      "others_one": "+{{count}} další databáze",
+      "others_few": "+{{count}} další databáze",
+      "others_many": "+{{count}} další databáze",
+      "others_other": "+{{count}} dalších databází",
+      "commit": "Potvrdit",
+      "rollback": "Vrátit zpět"
+    },
+    "activity": {
+      "running": "Probíhá dotaz…",
+      "agent": "Agent spouští dotaz…",
+      "counting": "Počítání řádků…",
+      "loading": "Načítání řádků…",
+      "applying": "Používání změn…",
+      "committing": "Potvrzování…",
+      "rollingBack": "Vracení zpět…",
+      "exporting": "Export {{table}} · {{rows}} řádků"
     }
   }
 }

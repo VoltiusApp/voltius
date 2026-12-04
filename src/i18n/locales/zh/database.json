@@ -107,7 +107,6 @@
       "status": {
         "connecting": "正在连接…",
         "connected": "已连接",
-        "running": "运行中",
         "error": "连接错误",
         "disconnected": "已断开",
         "via": "经由 {{name}}",
@@ -419,7 +418,27 @@
         "endFirst": "请先提交或回滚",
         "offline": "请先重新连接",
         "busy": "请等待正在运行的查询完成"
-      }
+      },
+      "mode": {
+        "auto": "自动提交",
+        "manual": "手动提交",
+        "autoHint": "每条语句单独提交",
+        "manualHint": "更改等待提交或回滚"
+      },
+      "open_other": "事务已打开 · {{count}} 条语句",
+      "others_other": "+{{count}} 个其他数据库",
+      "commit": "提交",
+      "rollback": "回滚"
+    },
+    "activity": {
+      "running": "正在运行查询…",
+      "agent": "智能体正在运行查询…",
+      "counting": "正在统计行数…",
+      "loading": "正在加载行…",
+      "applying": "正在应用更改…",
+      "committing": "正在提交…",
+      "rollingBack": "正在回滚…",
+      "exporting": "正在导出 {{table}} · {{rows}} 行"
     }
   }
 }

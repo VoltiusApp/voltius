@@ -117,7 +117,6 @@
       "status": {
         "connecting": "Connexion…",
         "connected": "Connecté",
-        "running": "Exécution",
         "error": "Erreur de connexion",
         "disconnected": "Déconnecté",
         "via": "via {{name}}",
@@ -469,7 +468,31 @@
         "endFirst": "Validez ou annulez d'abord",
         "offline": "Reconnectez-vous d'abord",
         "busy": "Attendez la fin de la requête en cours"
-      }
+      },
+      "mode": {
+        "auto": "Validation automatique",
+        "manual": "Validation manuelle",
+        "autoHint": "Chaque instruction est validée seule",
+        "manualHint": "Les modifications attendent Valider ou Annuler"
+      },
+      "open_one": "Transaction ouverte · {{count}} instruction",
+      "open_many": "Transaction ouverte · {{count}} instructions",
+      "open_other": "Transaction ouverte · {{count}} instructions",
+      "others_one": "+{{count}} autre base",
+      "others_many": "+{{count}} autres bases",
+      "others_other": "+{{count}} autres bases",
+      "commit": "Valider",
+      "rollback": "Annuler"
+    },
+    "activity": {
+      "running": "Exécution de la requête…",
+      "agent": "L'agent exécute une requête…",
+      "counting": "Comptage des lignes…",
+      "loading": "Chargement des lignes…",
+      "applying": "Application des modifications…",
+      "committing": "Validation…",
+      "rollingBack": "Annulation…",
+      "exporting": "Export de {{table}} · {{rows}} lignes"
     }
   }
 }

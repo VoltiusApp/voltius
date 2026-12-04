@@ -117,7 +117,6 @@
       "status": {
         "connecting": "A ligar…",
         "connected": "Ligado",
-        "running": "A executar",
         "error": "Erro de ligação",
         "disconnected": "Desligado",
         "via": "via {{name}}",
@@ -469,7 +468,31 @@
         "endFirst": "Confirme ou reverta primeiro",
         "offline": "Reconecte primeiro",
         "busy": "Aguarde a consulta em andamento terminar"
-      }
+      },
+      "mode": {
+        "auto": "Confirmação automática",
+        "manual": "Confirmação manual",
+        "autoHint": "Cada instrução é confirmada sozinha",
+        "manualHint": "As alterações aguardam Confirmar ou Reverter"
+      },
+      "open_one": "Transação aberta · {{count}} instrução",
+      "open_many": "Transação aberta · {{count}} instruções",
+      "open_other": "Transação aberta · {{count}} instruções",
+      "others_one": "+{{count}} outro banco de dados",
+      "others_many": "+{{count}} outros bancos de dados",
+      "others_other": "+{{count}} outros bancos de dados",
+      "commit": "Confirmar",
+      "rollback": "Reverter"
+    },
+    "activity": {
+      "running": "Executando consulta…",
+      "agent": "O agente está executando uma consulta…",
+      "counting": "Contando linhas…",
+      "loading": "Carregando linhas…",
+      "applying": "Aplicando alterações…",
+      "committing": "Confirmando…",
+      "rollingBack": "Revertendo…",
+      "exporting": "Exportando {{table}} · {{rows}} linhas"
     }
   }
 }

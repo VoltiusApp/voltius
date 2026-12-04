@@ -112,7 +112,6 @@
       "status": {
         "connecting": "Connecting…",
         "connected": "Connected",
-        "running": "Running",
         "error": "Connection error",
         "disconnected": "Disconnected",
         "via": "via {{name}}",
@@ -444,7 +443,29 @@
         "endFirst": "Commit or roll back first",
         "offline": "Reconnect first",
         "busy": "Wait for the running query"
-      }
+      },
+      "mode": {
+        "auto": "Auto-commit",
+        "manual": "Manual commit",
+        "autoHint": "Each statement commits on its own",
+        "manualHint": "Changes wait for Commit or Rollback"
+      },
+      "open_one": "Transaction open · {{count}} statement",
+      "open_other": "Transaction open · {{count}} statements",
+      "others_one": "+{{count}} other database",
+      "others_other": "+{{count}} other databases",
+      "commit": "Commit",
+      "rollback": "Rollback"
+    },
+    "activity": {
+      "running": "Running query…",
+      "agent": "Agent running a query…",
+      "counting": "Counting rows…",
+      "loading": "Loading rows…",
+      "applying": "Applying changes…",
+      "committing": "Committing…",
+      "rollingBack": "Rolling back…",
+      "exporting": "Exporting {{table}} · {{rows}} rows"
     }
   }
 }

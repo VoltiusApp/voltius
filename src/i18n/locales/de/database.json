@@ -112,7 +112,6 @@
       "status": {
         "connecting": "Verbinde…",
         "connected": "Verbunden",
-        "running": "Läuft",
         "error": "Verbindungsfehler",
         "disconnected": "Getrennt",
         "via": "über {{name}}",
@@ -444,7 +443,29 @@
         "endFirst": "Zuerst committen oder zurückrollen",
         "offline": "Verbinde dich zuerst neu",
         "busy": "Warte, bis die laufende Abfrage fertig ist"
-      }
+      },
+      "mode": {
+        "auto": "Auto-Commit",
+        "manual": "Manueller Commit",
+        "autoHint": "Jede Anweisung wird einzeln festgeschrieben",
+        "manualHint": "Änderungen warten auf Commit oder Rollback"
+      },
+      "open_one": "Transaktion offen · {{count}} Anweisung",
+      "open_other": "Transaktion offen · {{count}} Anweisungen",
+      "others_one": "+{{count}} weitere Datenbank",
+      "others_other": "+{{count}} weitere Datenbanken",
+      "commit": "Commit",
+      "rollback": "Rollback"
+    },
+    "activity": {
+      "running": "Abfrage läuft…",
+      "agent": "Agent führt eine Abfrage aus…",
+      "counting": "Zeilen werden gezählt…",
+      "loading": "Zeilen werden geladen…",
+      "applying": "Änderungen werden angewendet…",
+      "committing": "Commit läuft…",
+      "rollingBack": "Rollback läuft…",
+      "exporting": "{{table}} wird exportiert · {{rows}} Zeilen"
     }
   }
 }

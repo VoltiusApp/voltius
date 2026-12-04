@@ -112,7 +112,6 @@
       "status": {
         "connecting": "Bağlanıyor…",
         "connected": "Bağlandı",
-        "running": "Çalışıyor",
         "error": "Bağlantı hatası",
         "disconnected": "Bağlantı kesildi",
         "via": "{{name}} üzerinden",
@@ -444,7 +443,29 @@
         "endFirst": "Önce commit edin veya geri alın",
         "offline": "Önce yeniden bağlanın",
         "busy": "Çalışan sorgunun bitmesini bekleyin"
-      }
+      },
+      "mode": {
+        "auto": "Otomatik commit",
+        "manual": "Elle commit",
+        "autoHint": "Her ifade kendi başına commit edilir",
+        "manualHint": "Değişiklikler Commit veya Geri al bekler"
+      },
+      "open_one": "İşlem açık · {{count}} ifade",
+      "open_other": "İşlem açık · {{count}} ifade",
+      "others_one": "+{{count}} diğer veritabanı",
+      "others_other": "+{{count}} diğer veritabanı",
+      "commit": "Commit",
+      "rollback": "Geri al"
+    },
+    "activity": {
+      "running": "Sorgu çalışıyor…",
+      "agent": "Ajan bir sorgu çalıştırıyor…",
+      "counting": "Satırlar sayılıyor…",
+      "loading": "Satırlar yükleniyor…",
+      "applying": "Değişiklikler uygulanıyor…",
+      "committing": "Commit ediliyor…",
+      "rollingBack": "Geri alınıyor…",
+      "exporting": "{{table}} dışa aktarılıyor · {{rows}} satır"
     }
   }
 }
