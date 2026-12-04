@@ -417,7 +417,11 @@
         "matches_few": "{{n}} shody",
         "matches_many": "{{n}} shody",
         "matches_other": "{{n}} shod"
-      }
+      },
+      "searchAll": "Hledat „{{text}}“ ve všech řádcích ({{n}})",
+      "searchAllNoCount": "Hledat „{{text}}“ ve všech řádcích",
+      "approx": "~{{n}}",
+      "needsConnection": "Nejprve se připojte k databázi."
     },
     "filter": {
       "op": {
@@ -435,7 +439,26 @@
       "problem": {
         "wholeNumber": "Zadejte celé číslo.",
         "number": "Zadejte číslo."
-      }
+      },
+      "add": "Přidat filtr",
+      "edit": "Upravit filtr",
+      "remove": "Odebrat filtr",
+      "clear": "Vymazat",
+      "clearTip": "Odebrat všechny filtry",
+      "whereTip": "Filtrovat podmínkou SQL. Enter ji použije, Esc ji vrátí.",
+      "wherePlaceholder": "Podmínka SQL, např. total > 50",
+      "columnsLoading": "Počkejte, až se načtou sloupce tabulky.",
+      "searchColumns": "Hledat sloupce",
+      "noColumns": "Žádné odpovídající sloupce",
+      "back": "Zpět na sloupce",
+      "operator": "Operátor",
+      "between": "mezi",
+      "and": "a",
+      "value": "Hodnota",
+      "list": "Hodnoty oddělené čárkami",
+      "searchText": "Text",
+      "anyColumnName": "Libovolný sloupec",
+      "apply": "Použít filtr"
     }
   }
 }

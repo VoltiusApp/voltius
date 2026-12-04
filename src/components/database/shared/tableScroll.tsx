@@ -1,6 +1,7 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import type { DbSort, DbValue } from "@/services/database";
 import {
   TABLE_CHUNK_ROWS, TABLE_ROW_CAP, atRowCap, isRunning, nextSort, schemaOf, useDatabaseStore, type DbQueryTab,
@@ -115,6 +116,20 @@ export function TableRowsFooter({ sessionId, tab }: { sessionId: string; tab: Db
 
 const compact = (n: number) => (n >= 10_000 ? formatNumber(n, { notation: "compact", maximumFractionDigits: 1 }) : formatNumber(n));
 
+const shownEstimate = (tab: DbQueryTab): number | null => {
+  const estimate = tab.browse?.estimate ?? null;
+  return !hasFilter(tab.filter) && estimate !== null && estimate >= (tab.result?.rows.length ?? 0) ? estimate : null;
+};
+
+export function rowsTotal(tab: DbQueryTab, t: TFunction): string | null {
+  const { browse, result } = tab;
+  if (!browse || !result) return null;
+  if (!browse.more) return formatNumber(result.rows.length);
+  if (browse.exact !== null) return formatNumber(browse.exact);
+  const estimate = shownEstimate(tab);
+  return estimate === null ? null : t("database.table.approx", { n: compact(estimate) });
+}
+
 /** A table tab's loaded rows against the table's size (the catalog's estimate, or an exact count one click away),
  *  or against its matching rows when filtered; a query tab's result summary. */
 export function RowsSummary({ sessionId, tab, shown, className }: {
@@ -127,7 +142,7 @@ export function RowsSummary({ sessionId, tab, shown, className }: {
   if (!browse?.more) return <ResultsSummary result={result} shown={shown} className={className} />;
   const loaded = result.rows.length;
   const filtered = hasFilter(tab.filter);
-  const estimate = !filtered && browse.estimate !== null && browse.estimate >= loaded ? browse.estimate : null;
+  const estimate = shownEstimate(tab);
   const count = (label: string) => (
     <button
       type="button"

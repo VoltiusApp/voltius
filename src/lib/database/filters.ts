@@ -159,8 +159,16 @@ export function splitList(text: string): string[] {
   return items;
 }
 
+export function joinList(items: string[]): string {
+  return items.map((v) => (v === "" || v !== v.trim() || /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(", ");
+}
+
 const SYMBOLS: Partial<Record<DbFilterOp, string>> = { eq: "=", ne: "≠", lt: "<", le: "≤", gt: ">", ge: "≥" };
 const MAX_SHOWN = 40;
+
+export function operatorLabel(op: DbFilterOp, t: TFunction): string {
+  return SYMBOLS[op] ?? t(op === "between" ? "database.filter.between" : `database.filter.op.${op}`);
+}
 
 const shown = (value: string) => (value.length > MAX_SHOWN ? `${value.slice(0, MAX_SHOWN)}…` : value);
 
@@ -176,6 +184,6 @@ export function conditionLabel(c: DbCondition, t: TFunction): string {
     case "list":
       return `${c.column} ${word(c.op)} (${c.values.map(shown).join(", ")})`;
     default:
-      return `${c.column} ${SYMBOLS[c.op] ?? word(c.op)} ${first}`;
+      return `${c.column} ${operatorLabel(c.op, t)} ${first}`;
   }
 }

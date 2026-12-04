@@ -371,7 +371,11 @@
         "countMatchesTip": "Alle Zeilen zählen, die den Filtern entsprechen",
         "matches_one": "{{n}} Treffer",
         "matches_other": "{{n}} Treffer"
-      }
+      },
+      "searchAll": "Alle {{n}} Zeilen nach „{{text}}“ durchsuchen",
+      "searchAllNoCount": "Alle Zeilen nach „{{text}}“ durchsuchen",
+      "approx": "~{{n}}",
+      "needsConnection": "Zuerst mit der Datenbank verbinden."
     },
     "filter": {
       "op": {
@@ -389,7 +393,26 @@
       "problem": {
         "wholeNumber": "Geben Sie eine ganze Zahl ein.",
         "number": "Geben Sie eine Zahl ein."
-      }
+      },
+      "add": "Filter hinzufügen",
+      "edit": "Filter bearbeiten",
+      "remove": "Filter entfernen",
+      "clear": "Leeren",
+      "clearTip": "Alle Filter entfernen",
+      "whereTip": "Mit einer SQL-Bedingung filtern. Enter wendet sie an, Esc stellt sie wieder her.",
+      "wherePlaceholder": "SQL-Bedingung, z. B. total > 50",
+      "columnsLoading": "Warten, bis die Spalten der Tabelle geladen sind.",
+      "searchColumns": "Spalten suchen",
+      "noColumns": "Keine passenden Spalten",
+      "back": "Zurück zu den Spalten",
+      "operator": "Operator",
+      "between": "zwischen",
+      "and": "und",
+      "value": "Wert",
+      "list": "Werte, durch Kommas getrennt",
+      "searchText": "Text",
+      "anyColumnName": "Beliebige Spalte",
+      "apply": "Filter anwenden"
     }
   }
 }

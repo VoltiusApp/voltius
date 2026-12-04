@@ -394,7 +394,11 @@
         "matches_one": "{{n}} résultat",
         "matches_many": "{{n}} résultats",
         "matches_other": "{{n}} résultats"
-      }
+      },
+      "searchAll": "Rechercher « {{text}} » dans les {{n}} lignes",
+      "searchAllNoCount": "Rechercher « {{text}} » dans toutes les lignes",
+      "approx": "~{{n}}",
+      "needsConnection": "Connectez-vous d’abord à la base de données."
     },
     "filter": {
       "op": {
@@ -412,7 +416,26 @@
       "problem": {
         "wholeNumber": "Saisissez un nombre entier.",
         "number": "Saisissez un nombre."
-      }
+      },
+      "add": "Ajouter un filtre",
+      "edit": "Modifier le filtre",
+      "remove": "Retirer le filtre",
+      "clear": "Effacer",
+      "clearTip": "Retirer tous les filtres",
+      "whereTip": "Filtrer avec une condition SQL. Entrée l’applique, Échap la rétablit.",
+      "wherePlaceholder": "Condition SQL, p. ex. total > 50",
+      "columnsLoading": "Attendez le chargement des colonnes de la table.",
+      "searchColumns": "Rechercher une colonne",
+      "noColumns": "Aucune colonne correspondante",
+      "back": "Retour aux colonnes",
+      "operator": "Opérateur",
+      "between": "entre",
+      "and": "et",
+      "value": "Valeur",
+      "list": "Valeurs séparées par des virgules",
+      "searchText": "Texte",
+      "anyColumnName": "N’importe quelle colonne",
+      "apply": "Appliquer le filtre"
     }
   }
 }

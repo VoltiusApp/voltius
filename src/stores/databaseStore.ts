@@ -990,11 +990,15 @@ export function useDbSession(sessionId: string): DbSessionState | undefined {
   return useDatabaseStore((s) => s.sessions[sessionId]);
 }
 
+const useDbStatus = (sessionId: string) => useSessionStore((s) => connectionStatus(s.sessions, sessionId));
+
+export const useDbConnected = (sessionId: string) => useDbStatus(sessionId) === "connected";
+
 export function useWorkspaceSession(sessionId: string, engine: DatabaseEngine) {
   const ensure = useDatabaseStore((s) => s.ensure);
   const loadWorkspace = useDatabaseStore((s) => s.loadWorkspace);
   const session = useDbSession(sessionId);
-  const status = useSessionStore((s) => connectionStatus(s.sessions, sessionId));
+  const status = useDbStatus(sessionId);
   const connected = status === "connected";
   const exists = !!session;
   const tab = session && activeTab(session);

@@ -3,8 +3,8 @@ import type { TFunction } from "i18next";
 import en from "@/i18n/locales/en/database.json";
 import type { DbCondition, DbFilterOp } from "@/services/database";
 import {
-  arity, booleanValue, conditionLabel, hasFilter, newConditionId, NO_FILTER, operatorsFor, splitList,
-  typeCategory, valueProblem,
+  arity, booleanValue, conditionLabel, hasFilter, joinList, newConditionId, NO_FILTER, operatorLabel, operatorsFor,
+  splitList, typeCategory, valueProblem,
 } from "./filters";
 
 const lookup = (key: string): string =>
@@ -129,6 +129,22 @@ describe("splitList", () => {
   it("keeps quoted blanks and drops empty items", () => {
     expect(splitList('"", ,x,')).toEqual(["", "x"]);
     expect(splitList("")).toEqual([]);
+  });
+});
+
+describe("joinList", () => {
+  it("writes items back so splitList reads the same items", () => {
+    const items = ["a", "b, c", 'say "hi"', "", " padded "];
+    expect(joinList(items)).toBe('a, "b, c", "say ""hi""", "", " padded "');
+    expect(splitList(joinList(items))).toEqual(items);
+  });
+});
+
+describe("operatorLabel", () => {
+  it("names comparisons by symbol and the rest by word", () => {
+    expect(operatorLabel("ge", t)).toBe("≥");
+    expect(operatorLabel("between", t)).toBe("between");
+    expect(operatorLabel("isNotNull", t)).toBe("is not null");
   });
 });
 
