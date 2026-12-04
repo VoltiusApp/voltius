@@ -27,9 +27,11 @@ interface Props {
   title?: string;
   /** The trigger's tooltip, e.g. why it is disabled. */
   tooltip?: string;
+  /** Marks the chosen value as unusable; `tooltip` says why. */
+  warning?: boolean;
 }
 
-export function FormSelect({ value, options, onChange, className = "", ariaLabel, disabled, title, tooltip }: Props) {
+export function FormSelect({ value, options, onChange, className = "", ariaLabel, disabled, title, tooltip, warning }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState<{ minWidth: number; align: "left" | "right" }>({ minWidth: 0, align: "left" });
@@ -42,6 +44,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
   };
 
   const selectedLabel = options.find((o) => o.value === value)?.label ?? value;
+  const label = <span className="min-w-0 truncate text-(--t-text-primary)">{selectedLabel}</span>;
   // Android settings row: the value is trailing text (M3), the row tap opens the sheet.
   const inRow = useInListRow();
   const rowLabel = useListRowLabel();
@@ -78,7 +81,12 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
         className="form-input w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm disabled:opacity-50"
         style={formInputStyle}
       >
-        <span className="min-w-0 truncate text-(--t-text-primary)">{selectedLabel}</span>
+        {warning ? (
+          <span className="flex items-center gap-1.5 min-w-0">
+            <Icon icon="lucide:triangle-alert" width={14} className="shrink-0 text-(--t-status-warning)" />
+            {label}
+          </span>
+        ) : label}
         <Icon
           icon="lucide:chevron-down"
           width={14}

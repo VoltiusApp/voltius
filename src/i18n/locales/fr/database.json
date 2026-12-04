@@ -74,7 +74,9 @@
         "limit": "Limite {{n}}",
         "database": "Base de données",
         "serverDefault": "Par défaut du serveur",
-        "databaseUnavailable": "{{name}} (indisponible)",
+        "unavailable": "Indisponible",
+        "databaseGone": "La base {{name}} n'existe pas sur ce serveur, ou cet hôte ne l'affiche pas.",
+        "pickDatabase": "Choisir une autre base",
         "databaseLocked": {
           "running": "Attendez la fin de la requête avant de changer de base de données.",
           "staged": "Appliquez ou abandonnez les modifications en attente avant de changer de base de données."

@@ -74,7 +74,9 @@
         "limit": "上限 {{n}}",
         "database": "数据库",
         "serverDefault": "服务器默认",
-        "databaseUnavailable": "{{name}}（不可用）",
+        "unavailable": "不可用",
+        "databaseGone": "此服务器上没有数据库 {{name}}，或此主机不显示它。",
+        "pickDatabase": "选择其他数据库",
         "databaseLocked": {
           "running": "请等待查询完成后再切换数据库。",
           "staged": "请先应用或放弃待应用的更改，再切换数据库。"

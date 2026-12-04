@@ -44,6 +44,12 @@ export const scopeOnDatabase = (s: Pick<Snippet, "database">, database: string |
 export const savedQueryDatabase = (s: Pick<Snippet, "database">): string | null | undefined =>
   isGlobalQuery(s) ? undefined : s.database?.database ?? null;
 
+/** Edited details keep a host's query on its own database; a global one made the host's takes the tab's. */
+export const editedDetails = (s: Pick<Snippet, "database">, d: SavedQueryDetails, hostId: string | null, tabDatabase: string | null) => {
+  const own = savedQueryDatabase(s);
+  return detailsChange(d, hostId, own === undefined ? tabDatabase : own);
+};
+
 export function savedQueryForm(
   { details, sql, hostId, database, vaultId }:
   { details: SavedQueryDetails; sql: string; hostId: string | null; database: string | null; vaultId?: string },

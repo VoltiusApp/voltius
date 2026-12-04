@@ -74,7 +74,9 @@
         "limit": "Sınır {{n}}",
         "database": "Veritabanı",
         "serverDefault": "Sunucu varsayılanı",
-        "databaseUnavailable": "{{name}} (kullanılamıyor)",
+        "unavailable": "Kullanılamıyor",
+        "databaseGone": "{{name}} veritabanı bu sunucuda yok veya bu ana makine onu göstermiyor.",
+        "pickDatabase": "Başka bir veritabanı seç",
         "databaseLocked": {
           "running": "Veritabanını değiştirmeden önce sorgunun bitmesini bekleyin.",
           "staged": "Veritabanını değiştirmeden önce bekleyen değişiklikleri uygulayın veya atın."

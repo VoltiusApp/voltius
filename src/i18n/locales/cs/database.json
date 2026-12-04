@@ -74,7 +74,9 @@
         "limit": "Limit {{n}}",
         "database": "Databáze",
         "serverDefault": "Výchozí na serveru",
-        "databaseUnavailable": "{{name}} (nedostupná)",
+        "unavailable": "Nedostupná",
+        "databaseGone": "Databáze {{name}} na tomto serveru není, nebo ji tento hostitel nezobrazuje.",
+        "pickDatabase": "Vybrat jinou databázi",
         "databaseLocked": {
           "running": "Před změnou databáze počkejte, až dotaz doběhne.",
           "staged": "Před změnou databáze připravené změny použijte, nebo je zahoďte."

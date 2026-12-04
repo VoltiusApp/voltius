@@ -9,7 +9,7 @@ import { useToggle } from "@/stores/toggleSettingsStore";
 import { useAllSnippets } from "@/hooks/useAllSnippets";
 import { searchHistory, type DbHistoryEntry } from "@/lib/database/history";
 import {
-  detailsChange, hostScope, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryDatabase, savedQueryForm, savedQuerySql, scopeOnDatabase, sqlSteps,
+  editedDetails, hostScope, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryDatabase, savedQueryForm, savedQuerySql, scopeOnDatabase, sqlSteps,
   type SavedQueryDetails,
 } from "@/lib/database/savedQueries";
 import { snippetToForm } from "@/utils/snippetForm";
@@ -90,7 +90,7 @@ export function useSavedQueryWrites(sessionId: string, session: DbSessionState, 
       const created = await createSnippet(form).catch(() => createSnippet({ ...form, vault_id: "personal" }));
       updateTab(sessionId, tab.id, { savedQueryId: created.id, name: form.name });
     },
-    edit: (s: Snippet, details: SavedQueryDetails) => updateSnippet(s.id, { ...snippetToForm(s), ...detailsChange(details, connection.id, database) }),
+    edit: (s: Snippet, details: SavedQueryDetails) => updateSnippet(s.id, { ...snippetToForm(s), ...editedDetails(s, details, connection.id, database) }),
   };
 }
 

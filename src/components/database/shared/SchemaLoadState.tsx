@@ -1,8 +1,10 @@
+import { Fragment } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { describeError } from "@/services/backendErrors";
-import { hasOwnSchema, schemaOf, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { activeTab, hasOwnSchema, schemaOf, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { databaseEntries } from "./databaseEntries";
+import { useTabDatabase } from "./useTabDatabase";
 
 export function SchemaLoadState({ sessionId, session, database, className = "px-3 py-2 text-xs" }: {
   sessionId: string; session: DbSessionState | undefined; database: string | null; className?: string;
@@ -31,14 +33,31 @@ export function DatabaseListError({ sessionId, session, className }: { sessionId
   return <LoadError className={className} message={t("database.workspace.explorer.listFailed")} onRetry={() => void reloadSchemas(sessionId)} />;
 }
 
-function LoadError({ className, message, onRetry }: { className: string; message: string; onRetry: () => void }) {
+/** The active tab's database can't be used; a query tab offers to pick another, a table tab can't change its database. */
+export function TabDatabaseError({ sessionId, session, className, onPick }: {
+  sessionId: string; session: DbSessionState; className: string; onPick?: () => void;
+}) {
   const { t } = useTranslation();
+  const { options, unavailable } = useTabDatabase(sessionId, session);
+  if (!unavailable) return null;
+  const pick = onPick && options && !activeTab(session).table ? { label: t("database.workspace.toolbar.pickDatabase"), run: onPick } : undefined;
+  return <LoadError className={className} message={unavailable} action={pick} />;
+}
+
+function LoadError({ className, message, onRetry, action }: {
+  className: string; message: string; onRetry?: () => void; action?: { label: string; run: () => void };
+}) {
+  const { t } = useTranslation();
+  const actions = [...(action ? [action] : []), ...(onRetry ? [{ label: t("common.action.retry"), run: onRetry }] : [])];
   return (
     <div className={`${className} text-(--t-status-error)`}>
-      {message}{" "}
-      <button type="button" className="underline opacity-80 hover:opacity-100" onClick={onRetry}>
-        {t("common.action.retry")}
-      </button>
+      {message}
+      {actions.map(({ label, run }) => (
+        <Fragment key={label}>
+          {" "}
+          <button type="button" className="underline opacity-80 hover:opacity-100" onClick={run}>{label}</button>
+        </Fragment>
+      ))}
     </div>
   );
 }

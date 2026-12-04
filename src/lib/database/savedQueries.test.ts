@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snippet } from "@/types";
 import {
-  detailsChange, isSavedQuery, portableScope, saveBlock, savedQueriesFor, savedQueryDatabase, savedQueryDetails, savedQueryForm, savedQuerySql,
+  detailsChange, editedDetails, isSavedQuery, portableScope, saveBlock, savedQueriesFor, savedQueryDatabase, savedQueryDetails, savedQueryForm, savedQuerySql,
   withoutSavedQueries,
 } from "./savedQueries";
 
@@ -71,5 +71,13 @@ describe("saved queries", () => {
     expect(savedQueryDatabase(snippet("q", { database: { connection_id: "h1", database: "billing" } }))).toBe("billing");
     expect(savedQueryDatabase(snippet("q", { database: { connection_id: "h1" } }))).toBeNull();
     expect(savedQueryDatabase(snippet("q", { database: {} }))).toBeUndefined();
+  });
+
+  it("editing a host's saved query keeps its database; making a global one the host's takes the tab's", () => {
+    const details = { name: "q", description: "", global: false };
+    const onBilling = snippet("q", { database: { connection_id: "h1", database: "billing" } });
+    expect(editedDetails(onBilling, details, "h1", "hr").database).toEqual({ connection_id: "h1", database: "billing" });
+    expect(editedDetails(snippet("q", { database: { connection_id: "h1" } }), details, "h1", "hr").database).toEqual({ connection_id: "h1" });
+    expect(editedDetails(snippet("q", { database: {} }), details, "h1", "hr").database).toEqual({ connection_id: "h1", database: "hr" });
   });
 });

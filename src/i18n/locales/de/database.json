@@ -74,7 +74,9 @@
         "limit": "Limit {{n}}",
         "database": "Datenbank",
         "serverDefault": "Server-Standard",
-        "databaseUnavailable": "{{name}} (nicht verfügbar)",
+        "unavailable": "Nicht verfügbar",
+        "databaseGone": "Die Datenbank {{name}} gibt es auf diesem Server nicht, oder dieser Host zeigt sie nicht an.",
+        "pickDatabase": "Andere Datenbank wählen",
         "databaseLocked": {
           "running": "Warte, bis die Abfrage beendet ist, bevor du die Datenbank wechselst.",
           "staged": "Übernimm oder verwirf die vorgemerkten Änderungen, bevor du die Datenbank wechselst."

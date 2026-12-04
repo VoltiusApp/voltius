@@ -74,7 +74,9 @@
         "limit": "Limit {{n}}",
         "database": "Database",
         "serverDefault": "Server default",
-        "databaseUnavailable": "{{name}} (unavailable)",
+        "unavailable": "Unavailable",
+        "databaseGone": "The database {{name}} isn't on this server, or this host doesn't show it.",
+        "pickDatabase": "Pick another database",
         "databaseLocked": {
           "running": "Wait for the query to finish before changing the database.",
           "staged": "Apply or discard the staged changes before changing the database."

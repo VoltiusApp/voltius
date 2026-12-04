@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type MutableRefObject, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
 import {
-  ROW_LIMITS, activeSchema, activeTab, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState,
+  ROW_LIMITS, activeDatabase, activeTab, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState,
 } from "@/stores/databaseStore";
 import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
@@ -22,7 +22,6 @@ import { toTsv } from "@/lib/database/results";
 import type { RowKey } from "@/lib/database/editing";
 import { writeClipboard } from "@/utils/clipboard";
 import { primaryModifierLabel } from "@/utils/primaryModifier";
-import { describeError } from "@/services/backendErrors";
 import { SchemaExplorer } from "./SchemaExplorer";
 import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
@@ -39,6 +38,7 @@ import { TableDetailsView } from "./shared/TableDetailsView";
 import { CopyButton } from "./shared/CopyButton";
 import { useTableViewOptions } from "./shared/tableViews";
 import { useTabDatabase } from "./shared/useTabDatabase";
+import { TabDatabaseError } from "./shared/SchemaLoadState";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
 const LIBRARY_WIDTH = 320;
@@ -82,6 +82,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
   const setLayout = useUIStore((s) => s.setDatabaseLayout);
   const columnRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
   const [library, setLibrary] = useState<Library | null>(null);
   const [queryForm, setQueryForm] = useState<QueryFormTarget | null>(null);
   const showLibrary = (next: Library | null) => { setLibrary(next); setQueryForm(null); };
@@ -134,21 +135,28 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
             {tab.table ? (
               <TableToolbar sessionId={sessionId} session={session} connected={connected} />
             ) : (
-              <>
-                <QueryToolbar
-                  sessionId={sessionId}
-                  session={session}
-                  connection={connection}
-                  connected={connected}
-                  viewRef={viewRef}
-                  library={library}
-                  onLibrary={showLibrary}
-                  onForm={openForm}
-                />
-                <SqlEditor sessionId={sessionId} viewRef={viewRef}>
-                  <RunHint />
-                </SqlEditor>
-              </>
+              <QueryToolbar
+                sessionId={sessionId}
+                session={session}
+                connection={connection}
+                connected={connected}
+                viewRef={viewRef}
+                pickerRef={pickerRef}
+                library={library}
+                onLibrary={showLibrary}
+                onForm={openForm}
+              />
+            )}
+            <TabDatabaseError
+              sessionId={sessionId}
+              session={session}
+              className="px-3 py-2 text-xs border-b border-b-(--t-border)"
+              onPick={() => pickerRef.current?.querySelector<HTMLButtonElement>("[data-form-select]")?.click()}
+            />
+            {!tab.table && (
+              <SqlEditor sessionId={sessionId} viewRef={viewRef}>
+                <RunHint />
+              </SqlEditor>
             )}
           </div>
           {!tab.table && (
@@ -184,7 +192,13 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
       </div>
       <DiscardStagedPrompt sessionId={sessionId} session={session} />
       {tabClose.confirm}
-      <DatabaseStatusStrip connection={connection} status={status} running={session.tabs.some(isRunning)} visible={statusBarVisible} />
+      <DatabaseStatusStrip
+        connection={connection}
+        database={activeDatabase(session) ?? session.databases?.default ?? null}
+        status={status}
+        running={session.tabs.some(isRunning)}
+        visible={statusBarVisible}
+      />
     </div>
   );
 }
@@ -231,12 +245,13 @@ function LibraryPanel({ library, onLibrary, form, onForm, sessionId, session, co
   );
 }
 
-function QueryToolbar({ sessionId, session, connection, connected, viewRef, library, onLibrary, onForm }: {
+function QueryToolbar({ sessionId, session, connection, connected, viewRef, pickerRef, library, onLibrary, onForm }: {
   sessionId: string;
   session: DbSessionState;
   connection: Connection;
   connected: boolean;
   viewRef: MutableRefObject<EditorView | null>;
+  pickerRef: RefObject<HTMLDivElement | null>;
   library: Library | null;
   onLibrary: (next: Library | null) => void;
   onForm: (target: QueryFormTarget) => void;
@@ -280,28 +295,29 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, libr
         <ToolbarButton compact pressed={library === "history"} icon="lucide:history" iconSize={18} label={t("database.history.toggle")} onClick={() => toggle("history")} />
         <ToolbarButton compact pressed={library === "saved"} icon="lucide:bookmark" iconSize={18} label={t("database.saved.toggle")} onClick={() => toggle("saved")} />
       </div>
-      <DatabaseSelect sessionId={sessionId} session={session} />
+      <DatabaseSelect sessionId={sessionId} session={session} pickerRef={pickerRef} />
       <RowLimitSelect sessionId={sessionId} rowLimit={tab.rowLimit} />
     </div>
   );
 }
 
-function DatabaseSelect({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
+function DatabaseSelect({ sessionId, session, pickerRef }: { sessionId: string; session: DbSessionState; pickerRef: RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation();
-  const { options, value, locked, pick } = useTabDatabase(sessionId, session);
+  const { options, value, locked, unavailable, pick } = useTabDatabase(sessionId, session);
   if (!options) return null;
-  const failed = activeSchema(session).error;
   return (
-    <FormSelect
-      className="shrink-0 w-44"
-      ariaLabel={t("database.workspace.toolbar.database")}
-      title={t("database.workspace.toolbar.database")}
-      tooltip={locked ?? (failed ? describeError(failed, t) : undefined)}
-      disabled={!!locked}
-      value={value}
-      options={options}
-      onChange={pick}
-    />
+    <div ref={pickerRef} className="shrink-0 w-44">
+      <FormSelect
+        ariaLabel={t("database.workspace.toolbar.database")}
+        title={t("database.workspace.toolbar.database")}
+        tooltip={locked ?? unavailable ?? undefined}
+        warning={!!unavailable}
+        disabled={!!locked}
+        value={value}
+        options={options}
+        onChange={pick}
+      />
+    </div>
   );
 }
 

@@ -37,10 +37,21 @@ test("the host's own database first, keyed by dbKey, and picking sets the tab's"
   expect(activeTab(session()).database).toBe("a");
 });
 
-test("a database gone from the listing stays as an unavailable choice", () => {
+test("a database gone from the listing stays as an unavailable choice, and says why", () => {
   patch(["shop", "a"], { database: "gone" });
-  const options = picker().options ?? [];
-  expect(options[options.length - 1]).toEqual({ value: "gone", label: "database.workspace.toolbar.databaseUnavailable:gone", disabled: true });
+  const p = picker();
+  const options = p.options ?? [];
+  expect(options[options.length - 1]).toEqual({ value: "gone", label: "gone", sublabel: "database.workspace.toolbar.unavailable", disabled: true });
+  expect(p.unavailable).toBe("database.workspace.toolbar.databaseGone:gone");
+});
+
+test("the tab's schema error is why its database is unavailable", () => {
+  patch(["shop", "a"], { database: "a" });
+  expect(picker().unavailable).toBeNull();
+  useDatabaseStore.setState((s) => ({
+    sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: { a: { tree: null, loading: false, error: new Error("permission denied") } } } },
+  }));
+  expect(picker().unavailable).toBe("permission denied");
 });
 
 test("locked while the tab runs", () => {

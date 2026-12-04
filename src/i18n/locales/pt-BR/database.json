@@ -74,7 +74,9 @@
         "limit": "Limite {{n}}",
         "database": "Banco de dados",
         "serverDefault": "Padrão do servidor",
-        "databaseUnavailable": "{{name}} (indisponível)",
+        "unavailable": "Indisponível",
+        "databaseGone": "O banco de dados {{name}} não está neste servidor, ou este host não o mostra.",
+        "pickDatabase": "Escolher outro banco de dados",
         "databaseLocked": {
           "running": "Aguarde a consulta terminar antes de trocar de banco de dados.",
           "staged": "Aplique ou descarte as alterações pendentes antes de trocar de banco de dados."
