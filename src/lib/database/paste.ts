@@ -1,5 +1,6 @@
 import type { DbColumn } from "@/services/database";
-import type { EditAction, EditPlan, GridRow, RowKey } from "./editing";
+import type { DbQueryTab } from "@/stores/databaseStore";
+import { cellRefusal, type EditAction, type EditPlan, type GridRow, type RowKey } from "./editing";
 
 export const MAX_PASTE_CELLS = 50_000;
 
@@ -52,6 +53,10 @@ export function parseClipboardTable(text: string): string[][] {
   return parseDelimited(body, "\t");
 }
 
+/** The grid shows every row of the result: none filtered out by a search, none left on the server. */
+export const holdsWholeResult = ({ result, browse }: Pick<DbQueryTab, "result" | "browse">, shown: number): boolean =>
+  !!result && shown === result.rows.length && (browse ? !browse.more : !result.summary?.truncated);
+
 export interface PasteTarget {
   columns: readonly DbColumn[];
   plan: EditPlan;
@@ -79,8 +84,6 @@ export function planPaste(text: string, target: PasteTarget): PastePlan {
     ? rows.filter((r) => selected.has(r.key)).map((row) => ({ row, line: lines[0] }))
     : lines.map((line, i) => ({ row: rows[start + i], line }));
 
-  const accepts = (row: GridRow | undefined, col: number) =>
-    row ? row.state !== "deleted" && row.original[col]?.t !== "text_preview" : complete;
   const actions: EditAction[] = [];
   let pasted = 0;
   let skipped = 0;
@@ -89,7 +92,7 @@ export function planPaste(text: string, target: PasteTarget): PastePlan {
     line.forEach((value, j) => {
       const col = anchor.col + j;
       const node = plan.columns[col];
-      if (!node || !accepts(row, col)) {
+      if (!node || (row ? cellRefusal(true, row, col) : !complete)) {
         skipped++;
         return;
       }

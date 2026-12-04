@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DbColumn, DbColumnNode, DbValue } from "@/services/database";
 import type { EditPlan, GridRow, RowState } from "./editing";
-import { MAX_PASTE_CELLS, parseClipboardTable, planPaste, type PasteTarget } from "./paste";
+import { MAX_PASTE_CELLS, holdsWholeResult, parseClipboardTable, planPaste, type PasteTarget } from "./paste";
 
 const text = (v: string): DbValue => ({ t: "text", v });
 const int = (v: number): DbValue => ({ t: "int", v });
@@ -102,6 +102,15 @@ describe("planPaste", () => {
     });
   });
 
+  it("skips a binary value the grid shows as read-only", () => {
+    const bytes = gridRow("r1", [int(2), { t: "bytes", v: { hex: "abcd", len: 2 } }, int(20)]);
+    expect(planPaste("2\t0xabcd", target({ anchor: { row: "r1", col: 0 }, rows: [rows[0], bytes] }))).toEqual({
+      action: { type: "batch", actions: [{ type: "set", row: "r1", cells: { 0: "2" }, original: bytes.original }] },
+      pasted: 1,
+      skipped: 1,
+    });
+  });
+
   it("stages nothing when every cell lands on a skipped spot", () => {
     expect(planPaste("x", target({ anchor: { row: "r2", col: 0 } }))).toEqual({ action: null, pasted: 0, skipped: 1 });
     expect(planPaste("", target())).toEqual({ action: null, pasted: 0, skipped: 0 });
@@ -133,5 +142,24 @@ describe("planPaste", () => {
   it("refuses a paste over the cell limit", () => {
     expect(planPaste(Array(MAX_PASTE_CELLS + 1).fill("x").join("\t"), target())).toEqual({ tooLarge: true });
     expect(planPaste(Array(MAX_PASTE_CELLS).fill("x").join("\t"), target())).not.toEqual({ tooLarge: true });
+  });
+});
+
+describe("holdsWholeResult", () => {
+  const result = (n: number, truncated = false) =>
+    ({ columns, rows: Array.from({ length: n }, () => [int(1), text("a"), int(2)]), summary: { rows_affected: null, truncated, elapsed_ms: 1 } });
+  const browse = (more: boolean) => ({ key: ["id"], more, after: null, loadingSince: null, error: null, estimate: null, exact: null });
+
+  it("needs every row shown and none left to load", () => {
+    expect(holdsWholeResult({ result: result(3), browse: null }, 3)).toBe(true);
+    expect(holdsWholeResult({ result: result(3, true), browse: null }, 3)).toBe(false);
+    expect(holdsWholeResult({ result: result(3), browse: browse(false) }, 3)).toBe(true);
+    expect(holdsWholeResult({ result: result(3), browse: browse(true) }, 3)).toBe(false);
+    expect(holdsWholeResult({ result: null, browse: null }, 0)).toBe(false);
+  });
+
+  it("is false while a search hides some rows", () => {
+    expect(holdsWholeResult({ result: result(3), browse: null }, 1)).toBe(false);
+    expect(holdsWholeResult({ result: result(3), browse: browse(false) }, 2)).toBe(false);
   });
 });

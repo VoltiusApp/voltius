@@ -5,7 +5,7 @@ import type { DbValue } from "@/services/database";
 import { cellText, type ColumnKind } from "@/lib/database/values";
 import { matchRanges } from "@/lib/database/results";
 import { formatNumber } from "@/utils/localeFormat";
-import { valueText, type GridRow, type RowState } from "@/lib/database/editing";
+import { cellRefusal, valueText, type CellRefusal, type GridRow, type RowState } from "@/lib/database/editing";
 import { formIdentifierProps } from "@/components/shared/Panel";
 import { tint } from "@/components/shared/ListGrid";
 
@@ -84,12 +84,16 @@ export interface CellEditing {
   blocked: string | null;
 }
 
+const REFUSAL_KEY: Record<CellRefusal, string> = {
+  deleted: "database.workspace.edit.deletedRow",
+  readOnly: "database.workspace.edit.readOnlyColumn",
+  preview: "database.table.previewLoading",
+};
+
 export function cellBlock(editing: CellEditing, row: GridRow, col: number, t: TFunction): string | null {
   if (editing.blocked) return editing.blocked;
-  if (row.state === "deleted") return t("database.workspace.edit.deletedRow");
-  if (!editing.columnEditable[col] || row.original[col]?.t === "bytes") return t("database.workspace.edit.readOnlyColumn");
-  if (row.original[col]?.t === "text_preview") return t("database.table.previewLoading");
-  return null;
+  const refusal = cellRefusal(!!editing.columnEditable[col], row, col);
+  return refusal && t(REFUSAL_KEY[refusal]);
 }
 
 const STATE_COLOR: Partial<Record<RowState, string>> = { added: "var(--t-status-connected)", deleted: "var(--t-status-error)" };
