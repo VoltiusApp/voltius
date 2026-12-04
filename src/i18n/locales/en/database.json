@@ -177,6 +177,13 @@
         "inspect": "Inspect row",
         "copy": "Copy rows",
         "paste": "Paste"
+      },
+      "inspector": {
+        "title": "Row {{n}}",
+        "empty": "Select a row to see it here",
+        "toggle": "Row inspector",
+        "edited": "Edited",
+        "deleted": "Deleted"
       }
     },
     "mobile": {

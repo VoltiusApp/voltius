@@ -21,13 +21,15 @@ export const rowValue = (row: GridRow, col: number): string | null | undefined =
 
 const lineCount = (v: string | null | undefined) => Math.min(MAX_ROWS, Math.max(1, (v ?? "").split("\n").length));
 
-export function RowFields({ row, columns, editing, marks, value, onChange, onCommit, onRevert, touch }: {
+export function RowFields({ row, columns, editing, marks, value, onChange, onToggleNull = onChange, onCommit, onRevert, touch }: {
   row: GridRow;
   columns: DbColumn[];
   editing: ResultEditing;
   marks?: readonly ColumnMark[];
   value: (col: number) => string | null | undefined;
   onChange: (col: number, v: string | null) => void;
+  /** The NULL toggle's change; `onChange` when absent. */
+  onToggleNull?: (col: number, v: string | null) => void;
   /** Stages a field on blur and Ctrl/Cmd+Enter; without it, fields stay drafts for the caller to commit. */
   onCommit?: (col: number) => void;
   /** Drops a field's draft, back to the row's value; Esc calls it when `onCommit` is given. */
@@ -90,7 +92,7 @@ export function RowFields({ row, columns, editing, marks, value, onChange, onCom
               <NullToggle
                 pressed={v === null}
                 nullable={!reason && cells.nullable[i]}
-                onToggle={() => onChange(i, v === null ? "" : null)}
+                onToggle={() => onToggleNull(i, v === null ? "" : null)}
                 className={size.toggle}
               />
             </div>

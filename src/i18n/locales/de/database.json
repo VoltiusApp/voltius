@@ -177,6 +177,13 @@
         "inspect": "Zeile ansehen",
         "copy": "Zeilen kopieren",
         "paste": "Einfügen"
+      },
+      "inspector": {
+        "title": "Zeile {{n}}",
+        "empty": "Wähle eine Zeile, um sie hier zu sehen",
+        "toggle": "Zeileninspektor",
+        "edited": "Bearbeitet",
+        "deleted": "Gelöscht"
       }
     },
     "mobile": {

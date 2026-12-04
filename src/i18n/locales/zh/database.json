@@ -166,6 +166,13 @@
         "inspect": "查看行",
         "copy": "复制行",
         "paste": "粘贴"
+      },
+      "inspector": {
+        "title": "第 {{n}} 行",
+        "empty": "选择一行以在此查看",
+        "toggle": "行检查器",
+        "edited": "已编辑",
+        "deleted": "已删除"
       }
     },
     "mobile": {

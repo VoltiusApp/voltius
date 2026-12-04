@@ -188,6 +188,13 @@
         "inspect": "Inspecionar linha",
         "copy": "Copiar linhas",
         "paste": "Colar"
+      },
+      "inspector": {
+        "title": "Linha {{n}}",
+        "empty": "Selecione uma linha para a ver aqui",
+        "toggle": "Inspetor de linha",
+        "edited": "Editada",
+        "deleted": "Eliminada"
       }
     },
     "mobile": {

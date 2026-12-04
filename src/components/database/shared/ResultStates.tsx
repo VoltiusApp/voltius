@@ -41,6 +41,10 @@ function TruncatedNote({ count }: { count: number }) {
   );
 }
 
+export function EmptyNote({ children }: { children: ReactNode }) {
+  return <div className="flex flex-1 items-center justify-center px-6 text-sm text-center text-(--t-text-dim)">{children}</div>;
+}
+
 export function ResultsOutput({ sessionId, session, bannerClassName, runningAction, renderRows }: {
   sessionId: string;
   session: DbSessionState;
@@ -57,7 +61,7 @@ export function ResultsOutput({ sessionId, session, bannerClassName, runningActi
   else if (runStartedAt) body = <RunningIndicator startedAt={runStartedAt}>{runningAction}</RunningIndicator>;
   else if (loadingSince !== null) body = <RunningIndicator startedAt={loadingSince} />;
   else if (!result && !runError) {
-    body = <div className="flex flex-1 items-center justify-center px-6 text-sm text-center text-(--t-text-dim)">{t("database.workspace.results.empty")}</div>;
+    body = <EmptyNote>{t("database.workspace.results.empty")}</EmptyNote>;
   }
   return (
     <>

@@ -26,7 +26,9 @@ const editing = {
 } as unknown as ResultEditing;
 const shown = ["1", "9", "a"];
 
-const renderFields = (extra: { onCommit?: (col: number) => void; onRevert?: (col: number) => void; touch?: boolean } = {}) => {
+const renderFields = (extra: {
+  onToggleNull?: (col: number, v: string | null) => void; onCommit?: (col: number) => void; onRevert?: (col: number) => void; touch?: boolean;
+} = {}) => {
   const onChange = vi.fn();
   render(
     <RowFields row={row} columns={columns} editing={editing} marks={["primary", null, null]} value={(i) => shown[i]} onChange={onChange} touch={false} {...extra} />,
@@ -94,4 +96,12 @@ test("the NULL toggle sets the column to null", () => {
   expect(onChange).toHaveBeenCalledWith(2, null);
   fireEvent.click(toggles[0]);
   expect(onChange).toHaveBeenCalledTimes(1);
+});
+
+test("with onToggleNull, the NULL toggle goes there instead of onChange", () => {
+  const onToggleNull = vi.fn();
+  const { onChange } = renderFields({ onToggleNull });
+  fireEvent.click(screen.getAllByRole("button", { name: "database.workspace.results.null" })[2]);
+  expect(onToggleNull).toHaveBeenCalledWith(2, null);
+  expect(onChange).not.toHaveBeenCalled();
 });

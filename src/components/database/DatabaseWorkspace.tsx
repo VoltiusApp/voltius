@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type MutableRefObject, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MutableRefObject, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
@@ -29,9 +29,12 @@ import { SchemaExplorer } from "./SchemaExplorer";
 import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
 import { ResultsGrid, type GridCell, type GridEditor } from "./shared/ResultsGrid";
-import { ChangesPreview, DiscardStagedPrompt, HintPill, useResultEditing, useTransientHint, type ResultEditing } from "./shared/useResultEditing";
+import {
+  ChangesPreview, DiscardStagedPrompt, EditButton, HintPill, deleteToggle, useResultEditing, useTransientHint, type ResultEditing,
+} from "./shared/useResultEditing";
 import { RowsSummary, searchPlaceholderKey, useTableScroll, useWholeRow } from "./shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
+import { RowInspector } from "./shared/RowInspector";
 import { useResultsView } from "./shared/useResultsView";
 import { menuItems, resultsExportHeader, useResultsExportChoices } from "./shared/ExportControls";
 import { QueryHistoryList, SavedQueryList, useSaveAction, useTabClose, type QueryFormTarget } from "./shared/QueryLibrary";
@@ -405,26 +408,8 @@ function RunHint() {
   );
 }
 
-type EditButtonProps = Omit<ComponentProps<typeof ToolbarButton>, "onClick"> & { block: string | null; onClick: () => void };
-
-function EditButton({ block, onClick, title, ...rest }: EditButtonProps) {
-  return (
-    <ToolbarButton
-      iconSize={14}
-      className="h-7! px-2.5! text-xs!"
-      aria-disabled={!!block || undefined}
-      title={block ?? title}
-      onClick={() => { if (!block) onClick(); }}
-      {...rest}
-    />
-  );
-}
-
-function deleteToggle(rows: readonly GridRow[], keys: readonly RowKey[]) {
-  const restore = keys.length > 0 && keys.every((k) => rows.find((r) => r.key === k)?.state === "deleted");
-  return restore
-    ? { icon: "lucide:archive-restore", label: "database.workspace.edit.restoreRows" }
-    : { icon: "lucide:trash-2", label: "database.workspace.edit.deleteRows" };
+function rowsDeleteToggle(rows: readonly GridRow[], keys: readonly RowKey[]) {
+  return deleteToggle(keys.length > 0 && keys.every((k) => rows.find((r) => r.key === k)?.state === "deleted"), true);
 }
 
 function EditControls({ editing, selection, applying, onReview }: {
@@ -433,7 +418,7 @@ function EditControls({ editing, selection, applying, onReview }: {
   const { t } = useTranslation();
   const { blocked, count, canUndo, dispatch, rows } = editing;
   const keys = [...selection];
-  const toggle = deleteToggle(rows, keys);
+  const toggle = rowsDeleteToggle(rows, keys);
   const busy = editing.locked;
   const nothing = busy ?? (count === 0 ? t("database.workspace.edit.noChanges") : null);
   return (
@@ -494,8 +479,8 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const wholeRow = useWholeRow(sessionId, tab);
   const [selection, setSelection] = useState<ReadonlySet<RowKey>>(new Set());
   const [reviewing, setReviewing] = useState(false);
-  const [, setInspecting] = useState(false);
-  const [, setActiveRow] = useState<RowKey | null>(null);
+  const [inspecting, setInspecting] = useState(false);
+  const [activeRow, setActiveRow] = useState<RowKey | null>(null);
   const [hint, setHint] = useTransientHint();
   const columns = result?.columns;
   useEffect(() => setSelection(new Set()), [columns]);
@@ -538,7 +523,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   };
   const inspect = () => setInspecting(true);
   const rowMenu = (keys: readonly RowKey[], cell: GridCell): ContextMenuItem[] => {
-    const toggle = deleteToggle(editing.rows, keys);
+    const toggle = rowsDeleteToggle(editing.rows, keys);
     const blocked = editing.blocked ?? undefined;
     return [
       { label: t("database.workspace.rowMenu.inspect"), icon: "lucide:panel-right", shortcut: "Space", onClick: inspect },
@@ -590,6 +575,15 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
               </SearchAllOffer>
               <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={() => void copyRows(editing.rows)} />
               <ToolbarButton
+                compact
+                pressed={inspecting}
+                icon="lucide:panel-right"
+                iconSize={14}
+                label={t("database.workspace.inspector.toggle")}
+                className="h-7! px-2.5! text-xs!"
+                onClick={() => setInspecting(!inspecting)}
+              />
+              <ToolbarButton
                 icon="lucide:download"
                 iconSize={14}
                 label={t("database.export.button")}
@@ -615,15 +609,31 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
         session={session}
         bannerClassName="mx-3 mt-3"
         renderRows={(columns, rows) => (
-          <ResultsGrid
-            columns={columns}
-            measured={scroll ? scroll.measured(rows) : rows}
-            rows={editing.rows}
-            kinds={kinds}
-            query={resultsFilter}
-            editor={editor}
-            {...scroll?.grid}
-          />
+          <div className="flex flex-1 min-h-0">
+            <div className="flex flex-col flex-1 min-w-0 min-h-0">
+              <ResultsGrid
+                columns={columns}
+                measured={scroll ? scroll.measured(rows) : rows}
+                rows={editing.rows}
+                kinds={kinds}
+                query={resultsFilter}
+                editor={editor}
+                {...scroll?.grid}
+              />
+            </div>
+            {inspecting && (
+              <RowInspector
+                sessionId={sessionId}
+                tab={tab}
+                row={editing.rows.find((r) => r.key === activeRow) ?? null}
+                columns={columns}
+                editing={editing}
+                marks={scroll?.grid.marks}
+                onHint={setHint}
+                onClose={() => setInspecting(false)}
+              />
+            )}
+          </div>
         )}
       />
       <SlideOver open={!!review} className="z-20 flex flex-col bg-(--t-bg-card)">

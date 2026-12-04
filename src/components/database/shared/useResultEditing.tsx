@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
@@ -9,6 +9,7 @@ import {
 } from "@/lib/database/editing";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
+import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber } from "@/utils/localeFormat";
 import { SqlPreview } from "./SqlEditor";
@@ -182,4 +183,26 @@ export function HintPill({ hint, className = "bottom-3" }: { hint: string | null
       {hint}
     </div>
   );
+}
+
+type EditButtonProps = Omit<ComponentProps<typeof ToolbarButton>, "onClick"> & { block: string | null; onClick: () => void };
+
+/** A toolbar action greyed out with `block` as its reason. */
+export function EditButton({ block, onClick, title, ...rest }: EditButtonProps) {
+  return (
+    <ToolbarButton
+      iconSize={14}
+      className="h-7! px-2.5! text-xs!"
+      aria-disabled={!!block || undefined}
+      title={block ?? title}
+      onClick={() => { if (!block) onClick(); }}
+      {...rest}
+    />
+  );
+}
+
+export function deleteToggle(restore: boolean, many: boolean) {
+  return restore
+    ? { icon: "lucide:archive-restore", label: many ? "database.workspace.edit.restoreRows" : "database.workspace.edit.restoreRow" }
+    : { icon: "lucide:trash-2", label: many ? "database.workspace.edit.deleteRows" : "database.workspace.edit.deleteRow" };
 }

@@ -199,6 +199,13 @@
         "inspect": "Prohlédnout řádek",
         "copy": "Kopírovat řádky",
         "paste": "Vložit"
+      },
+      "inspector": {
+        "title": "Řádek {{n}}",
+        "empty": "Vyberte řádek a zobrazí se zde",
+        "toggle": "Inspektor řádku",
+        "edited": "Upraveno",
+        "deleted": "Smazáno"
       }
     },
     "mobile": {

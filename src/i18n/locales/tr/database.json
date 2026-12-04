@@ -177,6 +177,13 @@
         "inspect": "Satırı incele",
         "copy": "Satırları kopyala",
         "paste": "Yapıştır"
+      },
+      "inspector": {
+        "title": "Satır {{n}}",
+        "empty": "Burada görmek için bir satır seçin",
+        "toggle": "Satır denetçisi",
+        "edited": "Düzenlendi",
+        "deleted": "Silindi"
       }
     },
     "mobile": {
