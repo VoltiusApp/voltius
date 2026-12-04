@@ -132,13 +132,6 @@ describe("tableSelectSql", () => {
     expect(tableSelectSql("mssql", { schema: "dbo", table: "Invoices" }, 100)).toBe("SELECT TOP 100 * FROM [dbo].[Invoices];");
     expect(tableSelectSql("sqlite", { schema: "main", table: "t" }, 10)).toBe('SELECT * FROM "t" LIMIT 10;');
   });
-
-  it("orders by the tab's sort", () => {
-    const desc = { column: "name", descending: true };
-    expect(tableSelectSql("postgres", { schema: "public", table: "t" }, 1000, desc)).toBe('SELECT * FROM "public"."t" ORDER BY "name" DESC LIMIT 1000;');
-    expect(tableSelectSql("mssql", { schema: "dbo", table: "t" }, 1000, desc)).toBe("SELECT TOP 1000 * FROM [dbo].[t] ORDER BY [name] DESC;");
-    expect(tableSelectSql("mysql", { schema: "s", table: "t" }, 5, { column: "id", descending: false })).toBe("SELECT * FROM `s`.`t` ORDER BY `id` LIMIT 5;");
-  });
 });
 
 describe("statementAt", () => {

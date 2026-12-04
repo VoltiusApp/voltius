@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { DatabaseEngine } from "@/types";
 import type { DbCondition, DbFilterOp, DbRowFilter } from "@/services/database";
+import { quoteField } from "./values";
 
 export type TypeCategory =
   | "integer" | "decimal" | "float" | "boolean" | "date" | "time" | "timestamp"
@@ -165,7 +166,7 @@ export function splitList(text: string): string[] {
 }
 
 export function joinList(items: string[]): string {
-  return items.map((v) => (v === "" || v !== v.trim() || /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(", ");
+  return items.map((v) => quoteField(v, /^$|^\s|\s$|[",]/)).join(", ");
 }
 
 const SYMBOLS: Partial<Record<DbFilterOp, string>> = { eq: "=", ne: "≠", lt: "<", le: "≤", gt: ">", ge: "≥" };
