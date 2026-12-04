@@ -611,6 +611,8 @@ pub fn run() {
             database::db_table_count,
             database::db_table_query_text,
             database::db_table_values,
+            database::db_end_transaction,
+            database::db_transaction_state,
             commands::sftp::ftp_connect,
             commands::sftp::webdav_connect,
             commands::sftp::sftp_open,
