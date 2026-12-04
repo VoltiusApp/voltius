@@ -1,19 +1,19 @@
 import { defineConfig } from "vitest/config";
 import path from "path";
 import svgr from "vite-plugin-svgr";
-import { iconSubsets } from "./vite-plugin-icon-subsets";
+import { iconSubsets } from "./vite-plugin-icon-subsets.ts";
 
 export default defineConfig({
   // Resolve the virtual icon subsets imported by ui.ts transitively via src/utils/icons.ts
   plugins: [svgr(), iconSubsets()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
       // First-party plugin source imports this as a bare specifier (resolved to a
       // host module at runtime via hostModules.ts); map it to the real module here
       // so first-party plugin unit tests can import it directly, same shared React.
-      "@voltius/ui": path.resolve(__dirname, "./src/plugins/ui.ts"),
-      "@voltius/tools": path.resolve(__dirname, "./src/plugins/toolSurface/index.ts"),
+      "@voltius/ui": path.resolve(import.meta.dirname, "./src/plugins/ui.ts"),
+      "@voltius/tools": path.resolve(import.meta.dirname, "./src/plugins/toolSurface/index.ts"),
     },
   },
   test: {
