@@ -54,8 +54,7 @@ import { RuleSetPromptHost } from "@/components/permissions/RuleSetPromptHost";
 import { VaultIdentityDialogHost } from "@/components/connections/VaultIdentityDialog";
 import { setRuleSetMoveConfirmer } from "@/services/teamObjectPersistence";
 import { confirmRuleSetMove } from "@/services/ruleSetMoveGuard";
-import { holdQuitForTransactions, holdsTransactions } from "@/services/closeSession";
-import { addQuitHold } from "@/services/appQuit";
+import { holdQuitWhileTransactionsOpen, holdsTransactions } from "@/services/closeSession";
 import { setDatabaseCloseGuard } from "@/stores/mobileNavStore";
 import { startSshConfigOnboarding } from "@/services/sshConfig/onboarding";
 
@@ -97,7 +96,7 @@ function App() {
   }, [ready]);
   useEffect(() => (ready ? startSshConfigOnboarding() : undefined), [ready]);
   const platform = usePlatform();
-  useEffect(() => (platform && !isMobilePlatform(platform) ? addQuitHold(holdQuitForTransactions) : undefined), [platform]);
+  useEffect(() => (platform && !isMobilePlatform(platform) ? holdQuitWhileTransactionsOpen() : undefined), [platform]);
   const globalPendingInject = useSnippetStore((s) => s.globalPendingInject);
   const setGlobalPendingInject = useSnippetStore((s) => s.setGlobalPendingInject);
 

@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { openTransactionCount, useDatabaseStore } from "@/stores/databaseStore";
+import { openTransactionCount, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
 import { useLockNudgeStore } from "@/stores/lockNudgeStore";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
@@ -7,6 +7,7 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { useTransactionCloseStore } from "@/stores/transactionCloseStore";
 import { useUIStore } from "@/stores/uiStore";
+import { addQuitHold } from "@/services/appQuit";
 import { isSessionLocked } from "@/services/tabLock";
 import { activateSessionTab, activateSplitTabPane } from "@/services/tabActivation";
 
@@ -44,6 +45,29 @@ export const holdTransactions = (sessionIds: string[], quit = false): string[] =
 export const holdsTransactions = (sessionIds: string[]): boolean => holdTransactions(sessionIds).length > 0;
 
 export const holdQuitForTransactions = (): boolean => holdTransactions(Object.keys(useDatabaseStore.getState().sessions), true).length > 0;
+
+const anyOpenTransaction = (sessions: Record<string, DbSessionState>): boolean =>
+  Object.values(sessions).some((s) => openTransactionCount(s) > 0);
+
+/** Holds the app's quit to ask about open transactions, only while one is open. Returns the stop. */
+export function holdQuitWhileTransactionsOpen(): () => void {
+  let release: (() => void) | null = null;
+  const sync = (open: boolean): void => {
+    if (open && !release) release = addQuitHold(holdQuitForTransactions);
+    else if (!open && release) {
+      release();
+      release = null;
+    }
+  };
+  sync(anyOpenTransaction(useDatabaseStore.getState().sessions));
+  const unsubscribe = useDatabaseStore.subscribe((state, prev) => {
+    if (state.sessions !== prev.sessions) sync(anyOpenTransaction(state.sessions));
+  });
+  return () => {
+    unsubscribe();
+    sync(false);
+  };
+}
 
 /** Locked tabs stay and nudge; without `force`, tabs with an open transaction stay until the user confirms. */
 export function closeSessionTabs(sessionIds: string[], opts: { reportKept?: boolean; force?: boolean } = {}): CloseResult {

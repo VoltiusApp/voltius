@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 type CloseHandler = (event: { preventDefault: () => void }) => unknown;
 
-const { closeHandlers, invoke } = vi.hoisted(() => ({
-  closeHandlers: [] as CloseHandler[],
+const w = vi.hoisted(() => ({
+  handlers: [] as CloseHandler[],
   invoke: vi.fn(() => Promise.resolve()),
+  failNext: false,
 }));
 
 vi.mock("@tauri-apps/api/window", () => ({
@@ -13,55 +14,105 @@ vi.mock("@tauri-apps/api/window", () => ({
     hide: () => Promise.resolve(),
     isVisible: () => Promise.resolve(false),
     onCloseRequested: (cb: CloseHandler) => {
-      closeHandlers.push(cb);
-      return Promise.resolve(() => {});
+      if (w.failNext) {
+        w.failNext = false;
+        return Promise.reject(new Error("no window"));
+      }
+      w.handlers.push(cb);
+      return Promise.resolve(() => { w.handlers = w.handlers.filter((h) => h !== cb); });
     },
   }),
 }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: w.invoke }));
 
+import { useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { useTransactionCloseStore } from "@/stores/transactionCloseStore";
 import { addQuitHold, addQuitHook } from "./appQuit";
+import { holdQuitWhileTransactionsOpen } from "./closeSession";
 
 const flush = () => new Promise<void>((r) => setTimeout(r, 0));
 
 async function fireClose(): Promise<void> {
   await flush();
   const prevent = vi.fn();
-  await closeHandlers[closeHandlers.length - 1]({ preventDefault: prevent });
+  await w.handlers[w.handlers.length - 1]({ preventDefault: prevent });
   expect(prevent).toHaveBeenCalled();
 }
 
-beforeEach(() => invoke.mockClear());
+const withTransaction = (open: boolean): void =>
+  useDatabaseStore.setState({ sessions: { a: { transactions: open ? { "": 1 } : {}, databases: null, tabs: [] } as unknown as DbSessionState } });
 
-describe("the close handler with quit holds", () => {
-  test("a hold keeps the app open and skips the quit hooks", async () => {
-    const hook = vi.fn();
-    const offHook = addQuitHook(hook);
-    const offHold = addQuitHold(() => true);
-    await fireClose();
-    expect(hook).not.toHaveBeenCalled();
-    expect(invoke).not.toHaveBeenCalled();
-    offHold();
-    offHook();
-  });
+const cleanups: (() => void)[] = [];
+const track = (off: () => void): (() => void) => {
+  cleanups.push(off);
+  return off;
+};
 
-  test("every hold is asked, and a released one lets the quit through", async () => {
-    const first = vi.fn(() => false);
-    const second = vi.fn(() => false);
-    const offFirst = addQuitHold(first);
-    const offSecond = addQuitHold(second);
-    await fireClose();
-    expect(first).toHaveBeenCalled();
-    expect(second).toHaveBeenCalled();
-    expect(invoke).toHaveBeenCalledWith("force_quit");
-    offFirst();
-    offSecond();
-  });
+beforeEach(() => {
+  w.invoke.mockClear();
+  withTransaction(false);
+  useTransactionCloseStore.setState({ pending: null, quit: false });
+});
 
-  test("registers a single close listener for hooks and holds", async () => {
-    addQuitHook(() => {})();
-    addQuitHold(() => false)();
+afterEach(async () => {
+  cleanups.splice(0).forEach((off) => off());
+  await flush();
+});
+
+describe("the window close listener", () => {
+  test("is absent while no transaction is open and no plugin hook is registered", async () => {
+    track(holdQuitWhileTransactionsOpen());
     await flush();
-    expect(closeHandlers).toHaveLength(1);
+    expect(w.handlers).toHaveLength(0);
+  });
+
+  test("is registered while a transaction is open, and removed when it ends", async () => {
+    track(holdQuitWhileTransactionsOpen());
+    withTransaction(true);
+    await flush();
+    expect(w.handlers).toHaveLength(1);
+    withTransaction(false);
+    await flush();
+    expect(w.handlers).toHaveLength(0);
+  });
+
+  test("holds the quit and asks while a transaction is open", async () => {
+    track(holdQuitWhileTransactionsOpen());
+    withTransaction(true);
+    await fireClose();
+    expect(w.invoke).not.toHaveBeenCalled();
+    expect(useTransactionCloseStore.getState()).toMatchObject({ pending: ["a"], quit: true });
+  });
+
+  test("a plugin hook registers it, and the hook runs before the quit", async () => {
+    const hook = vi.fn();
+    track(addQuitHook(hook));
+    await fireClose();
+    expect(hook).toHaveBeenCalled();
+    expect(w.invoke).toHaveBeenCalledWith("force_quit");
+  });
+
+  test("one listener serves hooks and holds", async () => {
+    track(addQuitHook(() => {}));
+    track(addQuitHold(() => false));
+    await flush();
+    expect(w.handlers).toHaveLength(1);
+  });
+
+  test("a throwing hold does not block the quit", async () => {
+    track(addQuitHold(() => { throw new Error("boom"); }));
+    await fireClose();
+    expect(w.invoke).toHaveBeenCalledWith("force_quit");
+  });
+
+  test("a failed registration is retried on the next registration", async () => {
+    w.failNext = true;
+    const off = addQuitHold(() => false);
+    await flush();
+    expect(w.handlers).toHaveLength(0);
+    off();
+    track(addQuitHold(() => false));
+    await flush();
+    expect(w.handlers).toHaveLength(1);
   });
 });

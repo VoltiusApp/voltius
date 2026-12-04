@@ -473,7 +473,7 @@
         "auto": "Validation automatique",
         "manual": "Validation manuelle",
         "autoHint": "Chaque instruction est validée seule",
-        "manualHint": "Les modifications attendent Valider ou Annuler",
+        "manualHint": "Les modifications attendent « Valider » ou « Annuler la transaction »",
         "label": "Mode de validation"
       },
       "open_one": "Transaction ouverte · {{count}} instruction",
