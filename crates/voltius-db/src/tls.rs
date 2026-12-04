@@ -8,11 +8,19 @@ use std::sync::Arc;
 
 // mysql_async builds its own ClientConfig from the process-wide default provider.
 pub(crate) fn install_ring_provider() {
-    let _ = ring::default_provider().install_default();
+    let _ = ring_provider().install_default();
+}
+
+// rustls 0.23.48 deprecates its ring provider because ring has no post-quantum key
+// exchange. Voltius stays on ring: aws-lc-rs hangs the TLS handshake on Android (see
+// src-tauri/Cargo.toml). Move to the rustls-ring crate once rustls 0.24 is released.
+#[allow(deprecated)]
+fn ring_provider() -> CryptoProvider {
+    ring::default_provider()
 }
 
 pub(crate) fn client_config(opts: &TlsOptions) -> Result<ClientConfig, DbError> {
-    let provider = Arc::new(ring::default_provider());
+    let provider = Arc::new(ring_provider());
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .map_err(DbError::tls)?;
@@ -130,7 +138,7 @@ mod tests {
 
     async fn handshake(pki: &Pki, opts: &TlsOptions) -> bool {
         let key = PrivatePkcs8KeyDer::from(pki.key.clone()).into();
-        let server = ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
+        let server = ServerConfig::builder_with_provider(Arc::new(ring_provider()))
             .with_safe_default_protocol_versions()
             .unwrap()
             .with_no_client_auth()
