@@ -397,7 +397,8 @@
       "views": {
         "data": "Données",
         "structure": "Structure",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Relations"
       },
       "refresh": "Actualiser",
       "refreshTip": "Recharger cette vue",
@@ -439,7 +440,10 @@
         "columns": "Colonnes",
         "definition": "Définition",
         "kind": "Type",
-        "timing": "Moment"
+        "timing": "Moment",
+        "table": "Table",
+        "rules": "Règles",
+        "constraint": "Contrainte"
       },
       "flag": {
         "primaryKey": "PK",
@@ -492,7 +496,17 @@
       "searchAll": "Rechercher « {{text}} » dans les {{n}} lignes",
       "searchAllNoCount": "Rechercher « {{text}} » dans toutes les lignes",
       "approx": "~{{n}}",
-      "needsConnection": "Connectez-vous d’abord à la base de données."
+      "needsConnection": "Connectez-vous d’abord à la base de données.",
+      "relations": {
+        "references": "Référence",
+        "referencedBy": "Référencée par",
+        "none": "Aucune clé étrangère ne part de cette table ni n'y mène.",
+        "viewHasNone": "Les vues n'ont pas de clés étrangères.",
+        "summary": "Référence : {{references}} · Référencée par : {{referencedBy}}",
+        "loading": "Lecture des clés étrangères qui pointent vers cette table…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {
@@ -793,7 +807,8 @@
         "readOnly": "Indisponible : cette connexion est en lecture seule",
         "disconnected": "Connectez-vous d'abord à la base de données",
         "engine": "Indisponible pour ce moteur de base de données",
-        "noDatabaseTab": "Ouvrez d'abord un onglet de base de données"
+        "noDatabaseTab": "Ouvrez d'abord un onglet de base de données",
+        "desktopOnly": "Disponible sur ordinateur"
       },
       "file": {
         "none": "Aucun fichier choisi",
@@ -809,6 +824,36 @@
       "dataDiff": {
         "title": "Comparer les données",
         "description": "Comparer les lignes d'une table entre deux bases de données et obtenir le SQL qui aligne l'une sur l'autre"
+      },
+      "er": {
+        "title": "Diagramme ER",
+        "description": "Les tables et leurs clés étrangères sous forme de diagramme",
+        "reading": "Lecture des tables…",
+        "progress": "Lecture des tables : {{done}} sur {{total}}",
+        "find": "Chercher une table",
+        "notFound": "Aucune table affichée ne correspond",
+        "keysOnly": "Clés seulement",
+        "tables": "Tables",
+        "all": "Toutes",
+        "none": "Aucune",
+        "related": "Avec relations",
+        "showing_one": "Tables affichées : {{shown}} sur {{total}}",
+        "showing_many": "Tables affichées : {{shown}} sur {{total}}",
+        "showing_other": "Tables affichées : {{shown}} sur {{total}}",
+        "zoomIn": "Zoom avant",
+        "zoomOut": "Zoom arrière",
+        "actualSize": "Taille réelle",
+        "fit": "Ajuster à l’écran",
+        "reset": "Réinitialiser la disposition",
+        "export": "Exporter en SVG",
+        "exported": "Exporté",
+        "empty": "Aucune table à afficher",
+        "more": "+{{n}} de plus",
+        "cancelled": "Lecture annulée.",
+        "desktopOnly": "Le diagramme ER est disponible sur ordinateur.",
+        "show": "Voir dans le diagramme ER",
+        "layoutFailed": "Impossible de charger la mise en page du diagramme.",
+        "addHidden": "Appuyez sur Entrée pour ajouter {{name}}"
       },
       "copyTable": {
         "title": "Copier la table",

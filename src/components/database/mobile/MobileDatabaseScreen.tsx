@@ -31,7 +31,7 @@ import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
 import type { DbTableView } from "@/stores/databaseWorkbenchStore";
-import { TableDetailsView, useDdlActions } from "../shared/TableDetailsView";
+import { TableDetailsView, useViewActions } from "../shared/TableDetailsView";
 import { useTableViewOptions } from "../shared/tableViews";
 import MobileFilterBar from "@/components/mobile/MobileFilterBar";
 import MobileListRow from "@/components/mobile/MobileListRow";
@@ -85,7 +85,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   const [view, setView] = useState<View>("tables");
   const [toolsOpen, setToolsOpen] = useState(false);
   const [browsing, setBrowsing] = useState<string | null | undefined>(undefined);
-  const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected);
+  const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected, true);
   const { toolTab, leaveTool } = useToolScreen(sessionId, session, () => setView("results"));
   const drafted = !!session && activeTab(session).pendingDraft !== null;
   useEffect(() => {
@@ -745,7 +745,7 @@ function ResultsView({ sessionId, session, connection, connected }: {
     <div className="relative flex flex-col flex-1 min-h-0">
       {tab.table && (
         <>
-          <TableViewBar sessionId={sessionId} session={session} />
+          <TableViewBar sessionId={sessionId} session={session} onLocked={showHint} />
           <TabDatabaseError sessionId={sessionId} session={session} className={MOBILE_BANNER} />
         </>
       )}
@@ -864,18 +864,35 @@ function ResultsView({ sessionId, session, connection, connected }: {
   );
 }
 
-function TableViewBar({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
+function TableViewBar({ sessionId, session, onLocked }: { sessionId: string; session: DbSessionState; onLocked: (reason: string) => void }) {
   const setTableView = useDatabaseStore((s) => s.setTableView);
-  const views = useTableViewOptions();
   const tab = activeTab(session);
-  const actions = useDdlActions(sessionId, session);
+  const views = useTableViewOptions(session);
+  const actions = useViewActions(sessionId, session, true);
   const running = isRunning(tab) && tab.view !== "data";
   return (
-    <div data-mobile-db-table-views className="shrink-0 flex items-center gap-2 px-4 pt-1 pb-2">
-      <Pills value={tab.view} onChange={(view) => void setTableView(sessionId, view)} options={views.map(({ value, label }) => ({ value, label }))} />
+    <div data-mobile-db-table-views className="shrink-0 flex items-center gap-2 min-h-13 px-4 pt-1 pb-2">
+      <Pills
+        value={tab.view}
+        onChange={(view) => void setTableView(sessionId, view)}
+        onLocked={(option) => { if (option.title) onLocked(option.title); }}
+        options={views.map(({ value, label, disabled, title }) => ({ value, label, disabled, title }))}
+      />
       <span className="ml-auto" />
       {running && <RunButton sessionId={sessionId} session={session} className="h-10 px-4 rounded-full text-sm" />}
-      {actions.map((a) => <IconOnlyButton key={a.key} {...HEADER_BUTTON} icon={a.icon} label={a.label} disabled={a.disabled} onClick={a.onClick} />)}
+      {actions.map((a) => (
+        <IconOnlyButton
+          key={a.key}
+          data-view-action={a.key}
+          {...HEADER_BUTTON}
+          className={`${HEADER_BUTTON.className} aria-disabled:opacity-40 aria-disabled:text-(--t-text-dim) disabled:opacity-40 disabled:text-(--t-text-dim)`}
+          icon={a.icon}
+          label={a.label}
+          disabled={a.disabled}
+          aria-disabled={!!a.reason || undefined}
+          onClick={explainOr(a.reason, onLocked, a.onClick)}
+        />
+      ))}
     </div>
   );
 }

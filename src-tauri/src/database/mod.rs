@@ -31,7 +31,7 @@ use voltius_db::{
     CopyTarget, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest, DataDiffSummary, DbError,
     DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource, EditTarget, Engine,
     ExecOptions, ExecSummary, ExportFormat, ImportProgress, ImportRequest, ImportSummary,
-    ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
+    IncomingKey, ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
     RestoreSummary, ResultSink, Risk, RowChange, RowFilter, RowValues, RowsChunk, RowsRequest,
     SchemaDiff, SchemaSnapshot, SchemaTree, Session, SnapshotProgress, TableDetails, TableRef,
     TlsMode, TlsOptions, Transport, TxState, Value, WriteEffects,
@@ -1116,6 +1116,18 @@ async fn on_side<T: 'static, P: Serialize + Send + 'static>(
     held.await.map_err(|e| side.tagged(e))
 }
 
+fn read_snapshot<'s>(
+    session: &'s mut Box<dyn Session>,
+    schema: Option<String>,
+    cancel: Arc<AtomicBool>,
+    progress: impl FnMut(SnapshotProgress) + Send + 's,
+) -> BoxFuture<'s, Result<SchemaSnapshot, AppError>> {
+    Box::pin(async move {
+        let snapshot = voltius_db::snapshot(&mut **session, schema.as_deref(), &cancel, progress);
+        Ok(snapshot.await?)
+    })
+}
+
 async fn snapshot_side(
     run: &RunTarget,
     side: DiffSide,
@@ -1126,10 +1138,29 @@ async fn snapshot_side(
     let cancel = Arc::clone(cancel);
     let progress = reporter(channel, side);
     on_side(run, side, channel, move |session| {
+        read_snapshot(session, schema, cancel, progress)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_schema_snapshot(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    schema: Option<String>,
+    run_id: String,
+    on_progress: Channel<SnapshotProgress>,
+) -> Result<SchemaSnapshot, AppError> {
+    let host = sessions.get(&session_id)?;
+    let (cancel, [run], _registration) =
+        sessions.register_tool_run(run_id, [(Arc::clone(&host), database.clone())]);
+    host.with_session_probing(database, true, move |session| {
+        let armed = Armed::new(run.armed);
+        let read = read_snapshot(session, schema, cancel, sender(on_progress));
         Box::pin(async move {
-            let snapshot =
-                voltius_db::snapshot(&mut **session, schema.as_deref(), &cancel, progress);
-            Ok(snapshot.await?)
+            let _armed = armed;
+            read.await
         })
     })
     .await
@@ -1489,6 +1520,23 @@ pub async fn db_describe_table(
     let host = sessions.get(&session_id)?;
     host.with_session(database, move |session| {
         Box::pin(async move { Ok(session.describe_table(&table).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_table_references(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    table: TableRef,
+) -> Result<Vec<IncomingKey>, AppError> {
+    let host = sessions.get(&session_id)?;
+    let cancel = AtomicBool::new(false);
+    host.with_session(database, move |session| {
+        Box::pin(
+            async move { Ok(voltius_db::incoming_keys(&mut **session, &table, &cancel).await?) },
+        )
     })
     .await
 }

@@ -90,7 +90,7 @@ pub enum ConstraintKind {
     Exclusion,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ConstraintDetail {
     pub name: Option<String>,
     pub kind: ConstraintKind,
@@ -104,6 +104,8 @@ pub struct ConstraintTarget {
     pub schema: String,
     pub table: String,
     pub columns: Vec<String>,
+    pub on_delete: Option<String>,
+    pub on_update: Option<String>,
 }
 
 pub(crate) struct Query {
@@ -168,9 +170,11 @@ const PG_INDEXES: &str = "SELECT i.relname, ix.indisunique, ix.indisprimary, am.
     WHERE n.nspname = $1 AND c.relname = $2 \
     ORDER BY ix.indisprimary DESC, i.relname, k.n";
 
-const PG_CONSTRAINTS: &str = "SELECT con.conname, con.conname, con.contype::text, a.attname, \
-    rn.nspname, rc.relname, ra.attname, NULL, NULL, pg_catalog.pg_get_constraintdef(con.oid, true), \
-    NULL \
+macro_rules! pg_constraint_rows {
+    () => {
+        "con.conname, con.conname, con.contype::text, a.attname, rn.nspname, rc.relname, \
+    ra.attname, con.confupdtype::text, con.confdeltype::text, \
+    pg_catalog.pg_get_constraintdef(con.oid, true), NULL \
     FROM pg_catalog.pg_constraint con \
     JOIN pg_catalog.pg_class c ON c.oid = con.conrelid \
     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
@@ -178,9 +182,17 @@ const PG_CONSTRAINTS: &str = "SELECT con.conname, con.conname, con.contype::text
     LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum \
     LEFT JOIN pg_catalog.pg_class rc ON rc.oid = con.confrelid \
     LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace \
-    LEFT JOIN pg_catalog.pg_attribute ra ON ra.attrelid = con.confrelid AND ra.attnum = k.refnum \
-    WHERE n.nspname = $1 AND c.relname = $2 AND con.contype IN ('p', 'u', 'f', 'c', 'x') \
-    ORDER BY con.conname, k.i";
+    LEFT JOIN pg_catalog.pg_attribute ra ON ra.attrelid = con.confrelid AND ra.attnum = k.refnum"
+    };
+}
+pub(crate) use pg_constraint_rows;
+
+const PG_CONSTRAINTS: &str = concat!(
+    "SELECT ",
+    pg_constraint_rows!(),
+    " WHERE n.nspname = $1 AND c.relname = $2 AND con.contype IN ('p', 'u', 'f', 'c', 'x') \
+    ORDER BY con.conname, k.i"
+);
 
 const MYSQL_SOURCE: &str = "SELECT TABLE_TYPE, NULL, NULLIF(TABLE_COMMENT, ''), 'TABLE', NULL \
     FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?";
@@ -201,7 +213,9 @@ const MYSQL_INDEXES: &str = "SELECT INDEX_NAME, CASE WHEN NON_UNIQUE = 0 THEN 1 
     FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? \
     ORDER BY CASE WHEN INDEX_NAME = 'PRIMARY' THEN 0 ELSE 1 END, INDEX_NAME, SEQ_IN_INDEX";
 
-const MYSQL_CONSTRAINTS: &str = "SELECT TC.CONSTRAINT_NAME, TC.CONSTRAINT_NAME, \
+macro_rules! mysql_constraint_rows {
+    () => {
+        "TC.CONSTRAINT_NAME, TC.CONSTRAINT_NAME, \
     CASE TC.CONSTRAINT_TYPE WHEN 'PRIMARY KEY' THEN 'p' WHEN 'UNIQUE' THEN 'u' \
         WHEN 'FOREIGN KEY' THEN 'f' ELSE 'c' END, \
     K.COLUMN_NAME, K.REFERENCED_TABLE_SCHEMA, K.REFERENCED_TABLE_NAME, K.REFERENCED_COLUMN_NAME, \
@@ -211,9 +225,17 @@ const MYSQL_CONSTRAINTS: &str = "SELECT TC.CONSTRAINT_NAME, TC.CONSTRAINT_NAME, 
         AND K.CONSTRAINT_NAME = TC.CONSTRAINT_NAME AND K.TABLE_NAME = TC.TABLE_NAME \
     LEFT JOIN INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS R \
         ON R.CONSTRAINT_SCHEMA = TC.CONSTRAINT_SCHEMA AND R.CONSTRAINT_NAME = TC.CONSTRAINT_NAME \
-        AND R.TABLE_NAME = TC.TABLE_NAME \
-    WHERE TC.TABLE_SCHEMA = ? AND TC.TABLE_NAME = ? \
-    ORDER BY TC.CONSTRAINT_NAME, K.ORDINAL_POSITION";
+        AND R.TABLE_NAME = TC.TABLE_NAME"
+    };
+}
+pub(crate) use mysql_constraint_rows;
+
+const MYSQL_CONSTRAINTS: &str = concat!(
+    "SELECT ",
+    mysql_constraint_rows!(),
+    " WHERE TC.TABLE_SCHEMA = ? AND TC.TABLE_NAME = ? \
+    ORDER BY TC.CONSTRAINT_NAME, K.ORDINAL_POSITION"
+);
 
 const MYSQL_CHECKS: &str = "SELECT CONSTRAINT_NAME, CHECK_CLAUSE \
     FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = ?";
@@ -287,7 +309,9 @@ const MSSQL_KEYS: &str = "SELECT kc.name, kc.name, CASE kc.type WHEN 'PK' THEN '
     WHERE s.name = @P1 AND o.name = @P2 AND ic.is_included_column = 0 \
     ORDER BY kc.name, ic.key_ordinal";
 
-const MSSQL_FOREIGN_KEYS: &str = "SELECT fk.name, fk.name, 'f', pc.name, rs.name, rt.name, rc.name, \
+macro_rules! mssql_foreign_key_rows {
+    () => {
+        "fk.name, fk.name, 'f', pc.name, rs.name, rt.name, rc.name, \
     REPLACE(fk.update_referential_action_desc, '_', ' '), \
     REPLACE(fk.delete_referential_action_desc, '_', ' '), NULL, NULL \
     FROM sys.foreign_keys fk \
@@ -298,9 +322,16 @@ const MSSQL_FOREIGN_KEYS: &str = "SELECT fk.name, fk.name, 'f', pc.name, rs.name
     JOIN sys.objects rt ON rt.object_id = fk.referenced_object_id \
     JOIN sys.schemas rs ON rs.schema_id = rt.schema_id \
     JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id \
-        AND rc.column_id = fkc.referenced_column_id \
-    WHERE s.name = @P1 AND o.name = @P2 \
-    ORDER BY fk.name, fkc.constraint_column_id";
+        AND rc.column_id = fkc.referenced_column_id"
+    };
+}
+pub(crate) use mssql_foreign_key_rows;
+
+const MSSQL_FOREIGN_KEYS: &str = concat!(
+    "SELECT ",
+    mssql_foreign_key_rows!(),
+    " WHERE s.name = @P1 AND o.name = @P2 ORDER BY fk.name, fkc.constraint_column_id"
+);
 
 const MSSQL_CHECKS: &str = "SELECT cc.name, cc.name, 'c', col.name, NULL, NULL, NULL, NULL, NULL, \
     'CHECK ' + cc.definition, NULL \
@@ -447,8 +478,6 @@ fn indexes(rows: Vec<Vec<Value>>) -> Vec<IndexDetail> {
 struct ConstraintRow {
     key: String,
     detail: ConstraintDetail,
-    on_update: Option<String>,
-    on_delete: Option<String>,
     method: Option<String>,
 }
 
@@ -477,13 +506,24 @@ pub(crate) fn quoted_list(engine: Engine, names: &[String]) -> String {
     quoted.join(", ")
 }
 
+fn spelled(engine: Engine, action: &str) -> &str {
+    match (engine, action) {
+        (Engine::Postgres, "a") => "NO ACTION",
+        (Engine::Postgres, "r") => "RESTRICT",
+        (Engine::Postgres, "c") => "CASCADE",
+        (Engine::Postgres, "n") => "SET NULL",
+        (Engine::Postgres, "d") => "SET DEFAULT",
+        _ => action,
+    }
+}
+
 // InnoDB treats RESTRICT as NO ACTION, and MariaDB reports either for the same key.
 fn referential(engine: Engine, action: Option<&str>) -> Option<&str> {
     let innodb = matches!(engine, Engine::Mysql | Engine::Mariadb);
     let default = |a: &&str| {
         a.eq_ignore_ascii_case("NO ACTION") || (innodb && a.eq_ignore_ascii_case("RESTRICT"))
     };
-    action.filter(|a| !default(a))
+    action.map(|a| spelled(engine, a)).filter(|a| !default(a))
 }
 
 fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
@@ -510,10 +550,10 @@ fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
             if !reference.columns.is_empty() {
                 sql += &format!(" ({})", quoted_list(engine, &reference.columns));
             }
-            if let Some(action) = referential(engine, row.on_delete.as_deref()) {
+            if let Some(action) = &reference.on_delete {
                 sql += &format!(" ON DELETE {action}");
             }
-            if let Some(action) = referential(engine, row.on_update.as_deref()) {
+            if let Some(action) = &reference.on_update {
                 sql += &format!(" ON UPDATE {action}");
             }
             sql
@@ -521,7 +561,7 @@ fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
     }
 }
 
-fn constraints(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<ConstraintDetail> {
+pub(crate) fn constraints(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<ConstraintDetail> {
     let mut grouped: Vec<ConstraintRow> = Vec::new();
     let mut given: Vec<Option<String>> = Vec::new();
     for row in rows {
@@ -534,12 +574,17 @@ fn constraints(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<ConstraintDetail> {
         let key = key.text();
         if grouped.last().is_none_or(|c| c.key != key) {
             let kind = constraint_kind(&kind.text());
+            let rule = |action: &Value| {
+                referential(engine, opt_text(action).as_deref()).map(str::to_ascii_uppercase)
+            };
             let references = opt_text(&ref_table)
                 .filter(|_| kind == ConstraintKind::ForeignKey)
                 .map(|table| ConstraintTarget {
                     schema: ref_schema.text(),
                     table,
                     columns: Vec::new(),
+                    on_delete: rule(&on_delete),
+                    on_update: rule(&on_update),
                 });
             grouped.push(ConstraintRow {
                 key,
@@ -550,8 +595,6 @@ fn constraints(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<ConstraintDetail> {
                     definition: String::new(),
                     references,
                 },
-                on_update: opt_text(&on_update),
-                on_delete: opt_text(&on_delete),
                 method: opt_text(&method),
             });
             given.push(opt_text(&definition));
@@ -1210,8 +1253,8 @@ mod tests {
             Some("public"),
             Some("users"),
             Some("id"),
-            None,
-            None,
+            Some("a"),
+            Some("c"),
             None,
             None,
         ]);
@@ -1234,6 +1277,8 @@ mod tests {
             schema: "public".into(),
             table: "users".into(),
             columns: vec!["id".into()],
+            on_delete: Some("CASCADE".into()),
+            on_update: None,
         };
         assert_eq!(out[0].references, Some(target));
         assert_eq!(out[1].kind, ConstraintKind::Check);

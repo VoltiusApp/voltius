@@ -379,7 +379,8 @@
       "views": {
         "data": "Daten",
         "structure": "Struktur",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Beziehungen"
       },
       "refresh": "Aktualisieren",
       "refreshTip": "Diese Ansicht neu laden",
@@ -417,7 +418,10 @@
         "columns": "Spalten",
         "definition": "Definition",
         "kind": "Art",
-        "timing": "Zeitpunkt"
+        "timing": "Zeitpunkt",
+        "table": "Tabelle",
+        "rules": "Regeln",
+        "constraint": "Constraint"
       },
       "flag": {
         "primaryKey": "PK",
@@ -465,7 +469,17 @@
       "searchAll": "Alle {{n}} Zeilen nach „{{text}}“ durchsuchen",
       "searchAllNoCount": "Alle Zeilen nach „{{text}}“ durchsuchen",
       "approx": "~{{n}}",
-      "needsConnection": "Zuerst mit der Datenbank verbinden."
+      "needsConnection": "Zuerst mit der Datenbank verbinden.",
+      "relations": {
+        "references": "Verweist auf",
+        "referencedBy": "Referenziert von",
+        "none": "Keine Fremdschlüssel führen aus dieser Tabelle heraus oder in sie hinein.",
+        "viewHasNone": "Ansichten haben keine Fremdschlüssel.",
+        "summary": "Verweist auf: {{references}} · Referenziert von: {{referencedBy}}",
+        "loading": "Fremdschlüssel, die auf diese Tabelle zeigen, werden gelesen…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {
@@ -742,7 +756,8 @@
         "readOnly": "Nicht verfügbar: Diese Verbindung ist schreibgeschützt",
         "disconnected": "Verbinde dich zuerst mit der Datenbank",
         "engine": "Für diese Datenbank-Engine nicht verfügbar",
-        "noDatabaseTab": "Öffne zuerst einen Datenbank-Tab"
+        "noDatabaseTab": "Öffne zuerst einen Datenbank-Tab",
+        "desktopOnly": "Auf dem Desktop verfügbar"
       },
       "file": {
         "none": "Keine Datei gewählt",
@@ -758,6 +773,35 @@
       "dataDiff": {
         "title": "Daten vergleichen",
         "description": "Die Zeilen einer Tabelle in zwei Datenbanken vergleichen und das SQL erhalten, das die eine an die andere angleicht"
+      },
+      "er": {
+        "title": "ER-Diagramm",
+        "description": "Die Tabellen und ihre Fremdschlüssel als Diagramm",
+        "reading": "Tabellen werden gelesen…",
+        "progress": "Tabellen werden gelesen: {{done}} von {{total}}",
+        "find": "Tabelle suchen",
+        "notFound": "Keine angezeigte Tabelle passt",
+        "keysOnly": "Nur Schlüssel",
+        "tables": "Tabellen",
+        "all": "Alle",
+        "none": "Keine",
+        "related": "Mit Beziehungen",
+        "showing_one": "{{shown}} von {{total}} Tabelle angezeigt",
+        "showing_other": "{{shown}} von {{total}} Tabellen angezeigt",
+        "zoomIn": "Vergrößern",
+        "zoomOut": "Verkleinern",
+        "actualSize": "Originalgröße",
+        "fit": "An Bildschirm anpassen",
+        "reset": "Anordnung zurücksetzen",
+        "export": "Als SVG exportieren",
+        "exported": "Exportiert",
+        "empty": "Keine Tabellen anzuzeigen",
+        "more": "+{{n}} weitere",
+        "cancelled": "Lesen abgebrochen.",
+        "desktopOnly": "Das ER-Diagramm ist auf dem Desktop verfügbar.",
+        "show": "Im ER-Diagramm zeigen",
+        "layoutFailed": "Das Diagramm-Layout konnte nicht geladen werden.",
+        "addHidden": "Eingabetaste fügt {{name}} hinzu"
       },
       "copyTable": {
         "title": "Tabelle kopieren",

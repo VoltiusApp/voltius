@@ -50,4 +50,4 @@ export const dumpBlocker = (state: DumpReadiness) => firstReason("database.dump.
 
 const UNSAFE = /[\\/:*?"<>|]/g;
 
-export const dumpFileName = (database: string, at: Date) => `${database.replace(UNSAFE, "_")}-${isoDate(at)}.sql`;
+export const dumpFileName = (database: string, at: Date, extension = "sql") => `${database.replace(UNSAFE, "_")}-${isoDate(at)}.${extension}`;

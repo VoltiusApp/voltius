@@ -7,14 +7,14 @@ import type { ActionChoice } from "../shared/ExportControls";
 export type TableTarget = { table: TableRef; database: string | null };
 export type DatabaseTarget = { database: string | null };
 
-export function useToolChoices(sessionId: string, session: DbSessionState | undefined, readOnly: boolean, connected: boolean) {
+export function useToolChoices(sessionId: string, session: DbSessionState | undefined, readOnly: boolean, connected: boolean, mobile: boolean) {
   const { t } = useTranslation();
   const openTool = useDatabaseStore((s) => s.openTool);
   /** `where` defaults to the target's kind; "any" lists every tool, as the Tools menu does. */
   return (target?: TableTarget | DatabaseTarget, where: DbToolTarget | "any" | undefined = target && ("table" in target ? "table" : "database")): ActionChoice[] => (session
     ? toolChoices(
       t,
-      { engine: session.engine, readOnly, connected },
+      { engine: session.engine, readOnly, connected, mobile },
       (kind) => openTool(sessionId, kind, target),
       where === "any" ? undefined : where,
     )

@@ -170,7 +170,7 @@ export function dbImportTable(args: {
   return invokeWithProgress("db_import_table", args);
 }
 
-/** Stops an import, dump, restore or comparison by its run id; a late cancel of the session would fail a committed write. */
+/** Stops a tool run by its run id; a late cancel of the session would fail a committed write. */
 export function dbToolCancel(runId: string): Promise<void> {
   return invoke("db_tool_cancel", { runId });
 }
@@ -484,7 +484,9 @@ export interface DbConstraintDetail {
   kind: DbConstraintKind;
   columns: string[];
   definition: string;
-  references: { schema: string; table: string; columns: string[] } | null;
+  references: {
+    schema: string; table: string; columns: string[]; on_delete: string | null; on_update: string | null;
+  } | null;
 }
 export interface DbTableDetails {
   columns: DbColumnDetail[];
@@ -498,6 +500,31 @@ export function dbDescribeTable(
   sessionId: string, database: string | null, table: { schema: string; table: string },
 ): Promise<DbTableDetails> {
   return invoke("db_describe_table", { sessionId, database, table });
+}
+
+export interface DbIncomingKey { schema: string; table: string; key: DbConstraintDetail }
+
+export function dbTableReferences(
+  sessionId: string, database: string | null, table: { schema: string; table: string },
+): Promise<DbIncomingKey[]> {
+  return invoke("db_table_references", { sessionId, database, table });
+}
+
+export interface DbSnapshotObject { table: DbTableName; view: boolean; details: DbTableDetails }
+export interface DbSchemaSnapshot {
+  engine: DatabaseEngine;
+  schema: string;
+  objects: DbSnapshotObject[];
+  types: string[];
+}
+export interface DbSnapshotProgress { objectsDone: number; objects: number; current: string | null }
+
+/** Reads every table and view of a schema; a null schema is the engine's default. */
+export function dbSchemaSnapshot(args: {
+  sessionId: string; database: string | null; schema: string | null; runId: string;
+  onProgress: (progress: DbSnapshotProgress) => void;
+}): Promise<DbSchemaSnapshot> {
+  return invokeWithProgress("db_schema_snapshot", args);
 }
 
 export interface DbObjectRef {
