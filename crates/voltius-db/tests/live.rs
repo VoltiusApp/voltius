@@ -1,11 +1,12 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    connect, export_table, quote_ident, ChangeKind, Collected, Condition, ConnectOptions,
-    ConstraintKind, ConstraintTarget, DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat,
-    FilterOp, ObjectKind, ObjectRef, Origin, RoutineKind, RowChange, RowFilter, RowValues,
-    RowsRequest, SchemaNode, SchemaTree, Session, SortKey, TableKind, TableRef, TlsMode,
-    TlsOptions, Transport, TxState, Value, ValueKind,
+    connect, export_table, import_table, quote_ident, ChangeKind, Collected, Condition,
+    ConnectOptions, ConstraintKind, ConstraintTarget, CsvFormat, DbErrorKind, EditTarget, Engine,
+    ExecOptions, ExportFormat, FilterOp, ImportColumn, ImportRequest, ObjectKind, ObjectRef,
+    Origin, RoutineKind, RowChange, RowFilter, RowValues, RowsRequest, SchemaNode, SchemaTree,
+    Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport, TxState, Value,
+    ValueKind,
 };
 
 struct Case {
@@ -513,6 +514,70 @@ async fn check_export(reader: &mut dyn Session) {
         let lines = String::from_utf8(out).unwrap().lines().count();
         assert_eq!(lines, 5 + header, "{format:?}");
     }
+}
+
+fn import_csv(ids: std::ops::RangeInclusive<i64>, bad: i64) -> String {
+    let mut data = String::from("id,n,note\n");
+    for id in ids {
+        let n = if id == bad {
+            String::new()
+        } else {
+            id.to_string()
+        };
+        let note = match id % 3 {
+            0 => String::new(),
+            _ if id == 7 => "\"a, é\"".to_owned(),
+            _ => format!("note {id}"),
+        };
+        data.push_str(&format!("{id},{n},{note}\n"));
+    }
+    data
+}
+
+async fn check_import(case: &Case, session: &mut dyn Session) {
+    let dir = tempfile::tempdir().unwrap();
+    collect(session, "DROP TABLE IF EXISTS voltius_import", EXEC).await;
+    let create =
+        "CREATE TABLE voltius_import (id int primary key, n int not null, note varchar(50))";
+    collect(session, create, EXEC).await;
+    let schema = table_schema(session, "voltius_import").await;
+    let column = |source: usize, target: &str| ImportColumn {
+        source,
+        target: target.into(),
+    };
+    let req = ImportRequest {
+        table: TableRef {
+            schema,
+            table: "voltius_import".into(),
+            qualify: true,
+        },
+        columns: vec![column(0, "id"), column(1, "n"), column(2, "note")],
+        replace: false,
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let count = "SELECT COUNT(*) FROM voltius_import";
+    for (ids, bad) in [(1..=1_200, 0), (2_001..=3_200, 2_900)] {
+        let path = dir.path().join(format!("import-{bad}.csv"));
+        std::fs::write(&path, import_csv(ids, bad)).unwrap();
+        let format = CsvFormat::default();
+        let imported = import_table(session, &req, &path, &format, &cancel, |_| {}).await;
+        if bad == 0 {
+            assert_eq!(imported.unwrap().rows, 1_200, "{:?}", case.engine);
+        } else {
+            let err = imported.unwrap_err();
+            let named = "Import failed on rows 501–1,000: ";
+            assert!(err.message.starts_with(named), "{:?}: {err:?}", case.engine);
+        }
+        assert_eq!(first_cell(session, count).await, Value::Int(1_200));
+    }
+    let empty = "SELECT COUNT(*) FROM voltius_import WHERE note IS NULL";
+    assert_eq!(first_cell(session, empty).await, Value::Int(400));
+    let quoted = "SELECT note FROM voltius_import WHERE id = 7";
+    assert_eq!(
+        first_cell(session, quoted).await,
+        Value::Text("a, é".into())
+    );
+    collect(session, "DROP TABLE voltius_import", EXEC).await;
 }
 
 fn values(pairs: &[(&str, Option<&str>)]) -> RowValues {
@@ -1794,6 +1859,7 @@ async fn suite(case: &Case) {
         "INSERT INTO voltius_live_t (id, name) VALUES (2, 'b'), (3, 'c'), (4, 'd'), (5, 'e')";
     collect(session.as_mut(), more, EXEC).await;
     check_export(guarded.as_mut()).await;
+    check_import(case, session.as_mut()).await;
     collect(
         session.as_mut(),
         "DELETE FROM voltius_live_t WHERE id > 1",

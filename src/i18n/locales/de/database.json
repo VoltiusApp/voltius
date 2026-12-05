@@ -244,6 +244,8 @@
       "close": {
         "runningTitle": "Laufende Abfrage abbrechen?",
         "runningMessage": "„{{name}}“ läuft noch. Beim Schließen des Tabs wird die Abfrage abgebrochen.",
+        "importRunningTitle": "Laufenden Import abbrechen?",
+        "importRunningMessage": "„{{name}}“ importiert noch. Beim Schließen des Tabs wird der Import abgebrochen und nichts geschrieben.",
         "stagedTitle": "Vorgemerkte Änderungen verwerfen?",
         "stagedMessage": "„{{name}}“ enthält nie angewendete Änderungen. Beim Schließen des Tabs gehen sie verloren.",
         "confirm": "Tab schließen"
@@ -512,6 +514,90 @@
       "rollingBack": "Rollback läuft…",
       "exporting_one": "{{table}} wird exportiert · {{rows}} Zeile",
       "exporting_other": "{{table}} wird exportiert · {{rows}} Zeilen"
+    },
+    "import": {
+      "target": "Zieltabelle",
+      "chooseTable": "Tabelle wählen",
+      "tablesLoading": "Tabellen werden geladen…",
+      "noTables": "Diese Datenbank hat keine Tabelle zum Importieren",
+      "file": "Datei",
+      "noFile": "Keine Datei gewählt",
+      "choose": "Datei wählen…",
+      "chooseAnother": "Andere wählen…",
+      "reading": "Datei wird gelesen…",
+      "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
+      "delimiter": "Trennzeichen",
+      "delimiters": {
+        "auto": "Automatisch",
+        "comma": "Komma",
+        "semicolon": "Semikolon",
+        "tab": "Tabulator",
+        "pipe": "Senkrechter Strich"
+      },
+      "detected": "Auto · {{delimiter}}",
+      "header": "Erste Zeile ist die Kopfzeile",
+      "nullMarker": "NULL-Markierung",
+      "nulls": {
+        "empty": "Leere Zelle",
+        "backslash_n": "\\N",
+        "null_word": "NULL",
+        "none": "Keine: Jeder Wert ist Text"
+      },
+      "columns": "Spalten",
+      "columnsEmpty": "Wähle eine Datei, um ihre Spalten zuzuordnen.",
+      "skip": "Überspringen",
+      "targetFor": "Tabellenspalte für {{column}}",
+      "unmapped_one": "{{columns}} wird nicht aus der Datei befüllt und akzeptiert kein NULL: Die Spalte braucht einen Standardwert, sonst schlägt der Import fehl.",
+      "unmapped_other": "{{columns}} werden nicht aus der Datei befüllt und akzeptieren kein NULL: Sie brauchen Standardwerte, sonst schlägt der Import fehl.",
+      "preview": "Vorschau",
+      "previewEmpty": "Wähle eine Datei, um ihre ersten Zeilen zu sehen.",
+      "previewNoColumns": "Ordne eine Dateispalte einer Tabellenspalte zu, um sie in der Vorschau zu sehen.",
+      "problem": {
+        "boolean": "Kein Wahr- oder Falsch-Wert.",
+        "uuid": "Keine gültige UUID.",
+        "json": "Kein gültiges JSON."
+      },
+      "replace": "Vorhandene Zeilen ersetzen",
+      "replaceHint": "Löscht zuerst alle Zeilen der Tabelle, in derselben Transaktion.",
+      "button": "Importieren",
+      "run_one": "{{n}} Spalte in {{table}} importieren",
+      "run_other": "{{n}} Spalten in {{table}} importieren",
+      "rows_one": "{{n}} Zeile",
+      "rows_other": "{{n}} Zeilen",
+      "done_one": "{{n}} Zeile in {{seconds}} s importiert",
+      "done_other": "{{n}} Zeilen in {{seconds}} s importiert",
+      "doneReplaced_one": "{{n}} Zeile in {{seconds}} s importiert, ersetzt: {{replaced}}",
+      "doneReplaced_other": "{{n}} Zeilen in {{seconds}} s importiert, ersetzt: {{replaced}}",
+      "cancelled": "Import abgebrochen.",
+      "unchanged": "Nichts wurde importiert: Die Tabelle ist unverändert.",
+      "tryAgain": "Erneut versuchen",
+      "productionMessage": "Die Zeilen der Datei werden in {{table}} auf {{name}} ({{environment}}) geschrieben.",
+      "productionTitle": "In Produktion importieren?",
+      "replaceTitle": "Alle Zeilen von {{table}} ersetzen?",
+      "replaceMessage": "Alle vorhandenen Zeilen von {{table}} werden zuerst gelöscht, dann werden die Zeilen der Datei hinzugefügt. Schlägt der Import fehl oder wird er abgebrochen, ändert sich nichts.",
+      "blocked": {
+        "readOnly": "Import ist aus: Diese Verbindung ist schreibgeschützt",
+        "disconnected": "Verbinde dich mit der Datenbank, um zu importieren",
+        "busy": "Warte, bis die laufende Abfrage, der Export oder der Import beendet ist",
+        "noTable": "Wähle die Tabelle, in die importiert wird",
+        "noFile": "Wähle eine Datei zum Importieren",
+        "inspecting": "Warte, bis die Datei gelesen ist",
+        "noColumns": "Ordne mindestens eine Dateispalte einer Tabellenspalte zu"
+      }
+    },
+    "tools": {
+      "menu": "Werkzeuge",
+      "choice": "{{tool}}…",
+      "import": {
+        "title": "CSV importieren",
+        "description": "Zeilen aus einer CSV-Datei in eine Tabelle laden"
+      },
+      "reason": {
+        "readOnly": "Nicht verfügbar: Diese Verbindung ist schreibgeschützt",
+        "disconnected": "Verbinde dich zuerst mit der Datenbank",
+        "engine": "Für diese Datenbank-Engine nicht verfügbar",
+        "noDatabaseTab": "Öffne zuerst einen Datenbank-Tab"
+      }
     }
   }
 }

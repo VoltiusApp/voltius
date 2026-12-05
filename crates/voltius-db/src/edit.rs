@@ -1,6 +1,6 @@
 use crate::export::string_literal;
 use crate::sql::{quote_ident, quote_qualified};
-use crate::{DbError, DbErrorKind, Engine};
+use crate::{DbError, DbErrorKind, Engine, TableRef};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 
@@ -148,6 +148,24 @@ pub(crate) fn invalid(message: String) -> DbError {
     DbError::new(DbErrorKind::Other, message)
 }
 
+pub(crate) fn column_type<'t>(types: &'t ColumnTypes, column: &str) -> Result<&'t str, DbError> {
+    let ty = types.get(column);
+    let ty = ty.ok_or_else(|| invalid(format!("Column {column} is not in the table")))?;
+    Ok(ty.as_str())
+}
+
+// Triggers add their own counts to the done tokens; @@ROWCOUNT is this statement's.
+fn counted(engine: Engine, sql: String) -> String {
+    match engine {
+        Engine::Mssql => format!("{sql}; SELECT @@ROWCOUNT"),
+        _ => sql,
+    }
+}
+
+pub(crate) fn delete_all(engine: Engine, table: &TableRef) -> String {
+    counted(engine, format!("DELETE FROM {}", table.quoted(engine)))
+}
+
 static NO_KINDS: BTreeMap<String, ValueKind> = BTreeMap::new();
 
 pub(crate) struct Builder<'a> {
@@ -187,9 +205,7 @@ impl<'a> Builder<'a> {
     }
 
     pub(crate) fn type_of(&self, column: &str) -> Result<&str, DbError> {
-        let ty = self.types.get(column);
-        let ty = ty.ok_or_else(|| invalid(format!("Column {column} is not in the table")))?;
-        Ok(ty.as_str())
+        column_type(self.types, column)
     }
 
     // An untyped SQLite column stores what it's given, so a number has to arrive as one.
@@ -299,14 +315,8 @@ impl<'a> Builder<'a> {
                 format!("INSERT INTO {table} DEFAULT VALUES")
             }
             ChangeKind::Insert => {
-                let columns: Vec<String> = values.keys().map(|c| self.ident(c)).collect();
-                let bound = values.iter().map(|(c, v)| self.value(c, v.as_deref()));
-                let bound = bound.collect::<Result<Vec<_>, _>>()?;
-                format!(
-                    "INSERT INTO {table} ({}) VALUES ({})",
-                    columns.join(", "),
-                    bound.join(", ")
-                )
+                let columns: Vec<&String> = values.keys().collect();
+                self.insert(&table, &columns, [values.values()])?
             }
             ChangeKind::Update if values.is_empty() => {
                 return Err(invalid("An update must change a column".to_owned()))
@@ -321,12 +331,53 @@ impl<'a> Builder<'a> {
                 format!("DELETE FROM {table} WHERE {}", self.filter(target, change)?)
             }
         };
-        // Triggers add their own counts to the done tokens; @@ROWCOUNT is this statement's.
-        Ok(match (self.engine, self.render) {
-            (Engine::Mssql, Render::Bind) => format!("{sql}; SELECT @@ROWCOUNT"),
-            _ => sql,
+        Ok(match self.render {
+            Render::Bind => counted(self.engine, sql),
+            Render::Display => sql,
         })
     }
+
+    fn insert<'v, C, R>(
+        &mut self,
+        table: &str,
+        columns: &[C],
+        rows: impl IntoIterator<Item = R>,
+    ) -> Result<String, DbError>
+    where
+        C: AsRef<str>,
+        R: IntoIterator<Item = &'v Option<String>>,
+    {
+        let names: Vec<String> = columns.iter().map(|c| self.ident(c.as_ref())).collect();
+        let mut tuples = Vec::new();
+        for row in rows {
+            let bound = columns
+                .iter()
+                .zip(row)
+                .map(|(c, v)| self.value(c.as_ref(), v.as_deref()));
+            let bound = bound.collect::<Result<Vec<_>, _>>()?;
+            tuples.push(format!("({})", bound.join(", ")));
+        }
+        Ok(format!(
+            "INSERT INTO {table} ({}) VALUES {}",
+            names.join(", "),
+            tuples.join(", ")
+        ))
+    }
+}
+
+pub(crate) fn insert_rows(
+    engine: Engine,
+    table: &TableRef,
+    columns: &[String],
+    rows: &[Vec<Option<String>>],
+    types: &ColumnTypes,
+) -> Result<Built, DbError> {
+    let mut builder = Builder::new(engine, types, Render::Bind);
+    let sql = builder.insert(&table.quoted(engine), columns, rows)?;
+    Ok(Built {
+        sql,
+        params: builder.params,
+    })
 }
 
 pub(crate) fn statements(
@@ -567,6 +618,64 @@ mod tests {
             "DELETE FROM `app`.`users` WHERE `id` = ? \
              AND BINARY CONVERT(`note` USING utf8mb4) <=> BINARY CONVERT(? USING utf8mb4)"
         );
+    }
+
+    #[test]
+    fn insert_rows_binds_every_cell_with_casts() {
+        let table = TableRef {
+            schema: "app".into(),
+            table: "users".into(),
+            qualify: true,
+        };
+        let columns = ["id".to_owned(), "name".to_owned()];
+        let rows = [
+            vec![Some("1".to_owned()), Some("Ann".to_owned())],
+            vec![Some("2".to_owned()), None],
+        ];
+        let pg = insert_rows(Postgres, &table, &columns, &rows, &pg_types()).unwrap();
+        assert_eq!(
+            pg.sql,
+            "INSERT INTO \"app\".\"users\" (\"id\", \"name\") VALUES \
+             (CAST($1 AS integer), CAST($2 AS text)), (CAST($3 AS integer), CAST($4 AS text))"
+        );
+        let params = [Some("1"), Some("Ann"), Some("2"), None];
+        assert_eq!(pg.params, params.map(|v| v.map(str::to_owned)));
+        let ms = insert_rows(Mssql, &table, &columns, &rows, &ms_types()).unwrap();
+        assert_eq!(
+            ms.sql,
+            "INSERT INTO [app].[users] ([id], [name]) VALUES (@P1, @P2), (@P3, @P4)"
+        );
+        let my = insert_rows(Mysql, &table, &columns, &rows, &my_types()).unwrap();
+        assert_eq!(
+            my.sql,
+            "INSERT INTO `app`.`users` (`id`, `name`) VALUES (?, ?), (?, ?)"
+        );
+        let unqualified = TableRef {
+            qualify: false,
+            ..table.clone()
+        };
+        let lite = insert_rows(Sqlite, &unqualified, &columns, &rows, &lite_types()).unwrap();
+        assert_eq!(
+            lite.sql,
+            "INSERT INTO \"users\" (\"id\", \"name\") VALUES (?, ?), (?, ?)"
+        );
+        let unknown = ["nope".to_owned()];
+        let err = insert_rows(Sqlite, &table, &unknown, &rows, &lite_types()).unwrap_err();
+        assert_eq!(err.message, "Column nope is not in the table");
+    }
+
+    #[test]
+    fn delete_all_counts_its_own_rows_on_mssql() {
+        let table = TableRef {
+            schema: "dbo".into(),
+            table: "t".into(),
+            qualify: true,
+        };
+        assert_eq!(
+            delete_all(Mssql, &table),
+            "DELETE FROM [dbo].[t]; SELECT @@ROWCOUNT"
+        );
+        assert_eq!(delete_all(Postgres, &table), "DELETE FROM \"dbo\".\"t\"");
     }
 
     #[test]

@@ -100,9 +100,10 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
         "List the database tabs open right now: each tab's `sessionId`, host name, engine, database, "
         + "environment (development, staging, production), whether its connection is read-only, and "
         + "its query tabs (`tabs`: id, name, whether it is the active one, running, and whether it "
-        + "holds staged edits). Use a `sessionId` with database_list_databases, database_schema, "
+        + "holds staged edits; `tool` marks a tool's tab, such as a CSV import, which these tools never "
+        + "use). Use a `sessionId` with database_list_databases, database_schema, "
         + "database_query, database_export, database_draft_query and database_stage_changes; those "
-        + "act on the active query tab.",
+        + "act on the active query tab, or on the first query tab when a tool's tab is active.",
       risk: "auto",
       schema: z.object({}),
       execute: async () => Promise.all(ports.api.databases.list().map(async (d) => ({

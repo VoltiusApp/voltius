@@ -1,6 +1,7 @@
 use crate::browse::{self, RowFilter, RowsChunk, RowsRequest};
 use crate::describe::{describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
+use crate::import::{self, CsvRows, ImportProgress, ImportRequest, ImportSummary};
 use crate::objects;
 use crate::sql::{controls_transaction, edit_source, is_read_only_statement, EditSource};
 use crate::value::{opt_text, TEXT_PREVIEW_BYTES};
@@ -65,6 +66,14 @@ pub trait Session: Send {
     /// The user's transaction as of the last call; no I/O.
     fn transaction(&self) -> TxState;
     async fn end_transaction(&mut self, commit: bool) -> Result<TxState, DbError>;
+    /// Inserts every row in one transaction; an error or `cancel` rolls them all back.
+    async fn import_rows(
+        &mut self,
+        req: &ImportRequest,
+        rows: &mut CsvRows,
+        cancel: &AtomicBool,
+        progress: &mut (dyn FnMut(ImportProgress) + Send),
+    ) -> Result<ImportSummary, DbError>;
     fn canceller(&self) -> Canceller;
     async fn close(self: Box<Self>);
 }
@@ -185,6 +194,10 @@ impl Gate {
 
 fn session_closed() -> DbError {
     DbError::new(DbErrorKind::Closed, "session closed")
+}
+
+fn read_only_session() -> DbError {
+    DbError::new(DbErrorKind::ReadOnly, "read-only session")
 }
 
 const EVERY_ROW: ExecOptions = ExecOptions::rows(usize::MAX, 4096);
@@ -401,6 +414,19 @@ pub(crate) async fn bound_rows<D: Driver>(
     Ok((last.unwrap_or_default(), affected))
 }
 
+// SQL Server reports a statement's own count as a row; the others as the affected count.
+async fn counted_rows<D: Driver>(
+    driver: &mut D,
+    sql: &str,
+    params: &[Option<String>],
+) -> Result<Option<u64>, DbError> {
+    let (rows, affected) = bound_rows(driver, sql, params).await?;
+    Ok(match rows.first().and_then(|row| row.first()) {
+        Some(Value::Int(n)) => u64::try_from(*n).ok(),
+        _ => affected,
+    })
+}
+
 async fn column_types<D: Driver>(
     driver: &mut D,
     engine: Engine,
@@ -437,11 +463,7 @@ async fn apply_each<D: Driver>(
     changes: &[RowChange],
 ) -> Result<(), DbError> {
     for (statement, change) in built.iter().zip(changes) {
-        let (rows, affected) = bound_rows(driver, &statement.sql, &statement.params).await?;
-        let counted = match rows.first().and_then(|row| row.first()) {
-            Some(Value::Int(n)) => u64::try_from(*n).ok(),
-            _ => affected,
-        };
+        let counted = counted_rows(driver, &statement.sql, &statement.params).await?;
         if counted != Some(1) {
             return Err(DbError::conflict(edit::row_label(target, change)));
         }
@@ -462,6 +484,95 @@ async fn built_changes<D: Driver>(
         apply_each(driver, &built, target, changes).await?;
     }
     Ok(built.into_iter().map(|b| b.sql).collect())
+}
+
+fn import_targets(
+    req: &ImportRequest,
+    types: &ColumnTypes,
+    width: usize,
+) -> Result<Vec<String>, DbError> {
+    if req.columns.is_empty() {
+        return Err(edit::invalid("Map at least one column".to_owned()));
+    }
+    let check = |column: &import::ImportColumn| -> Result<String, DbError> {
+        edit::column_type(types, &column.target)?;
+        if column.source >= width {
+            let message = format!("The file has no column {}", column.source + 1);
+            return Err(edit::invalid(message));
+        }
+        Ok(column.target.clone())
+    };
+    req.columns.iter().map(check).collect()
+}
+
+async fn insert_batches<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    req: &ImportRequest,
+    types: &ColumnTypes,
+    rows: &mut CsvRows,
+    cancel: &AtomicBool,
+    progress: &mut (dyn FnMut(ImportProgress) + Send),
+) -> Result<(u64, Option<u64>), DbError> {
+    let targets = import_targets(req, types, rows.columns().len())?;
+    let replaced = if req.replace {
+        counted_rows(driver, &edit::delete_all(engine, &req.table), &[]).await?
+    } else {
+        None
+    };
+    let size = import::batch_rows(engine, targets.len());
+    let mut total = 0;
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            return Err(import::cancelled());
+        }
+        let first = rows.row();
+        let Some(batch) = rows.next_batch(size)? else {
+            break;
+        };
+        let picked: Vec<Vec<Option<String>>> = batch
+            .iter()
+            .map(|row| {
+                let cell = |c: &import::ImportColumn| row.get(c.source).cloned().flatten();
+                req.columns.iter().map(cell).collect()
+            })
+            .collect();
+        let built = edit::insert_rows(engine, &req.table, &targets, &picked, types)?;
+        let inserted = bound_rows(driver, &built.sql, &built.params).await;
+        inserted.map_err(|e| import::failed_rows(e, first, rows.row() - 1))?;
+        total += batch.len() as u64;
+        progress(ImportProgress {
+            rows: total,
+            bytes: rows.bytes_read(),
+            size: rows.size(),
+        });
+    }
+    if req.replace && total == 0 {
+        let message = "The file has no rows: nothing was replaced".to_owned();
+        return Err(edit::invalid(message));
+    }
+    Ok((total, replaced))
+}
+
+async fn import_into<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    req: &ImportRequest,
+    rows: &mut CsvRows,
+    cancel: &AtomicBool,
+    progress: &mut (dyn FnMut(ImportProgress) + Send),
+) -> Result<ImportSummary, DbError> {
+    let started = Instant::now();
+    let types = table_types(driver, engine, &req.table.schema, &req.table.table).await?;
+    let tx = Tx::new(engine, false, true);
+    let restore = tx.begin(driver).await?;
+    let result = insert_batches(driver, engine, req, &types, rows, cancel, progress).await;
+    let (inserted, replaced) = tx.end(driver, restore, result).await?;
+    Ok(ImportSummary {
+        rows: inserted,
+        replaced,
+        elapsed_ms: started.elapsed().as_millis() as u64,
+    })
 }
 
 async fn lookup_schema<D: Driver>(
@@ -1007,7 +1118,7 @@ impl<D: Driver> Session for Conn<D> {
     ) -> Result<ExecSummary, DbError> {
         let read_only = self.read_only || opts.read_only;
         if read_only && !is_read_only_statement(self.engine, sql) {
-            return Err(DbError::new(DbErrorKind::ReadOnly, "read-only session"));
+            return Err(read_only_session());
         }
         let guard = match opts.origin {
             _ if read_only => Some(Guard::Tx(Tx::new(self.engine, true, !self.read_only))),
@@ -1040,7 +1151,7 @@ impl<D: Driver> Session for Conn<D> {
         manual: bool,
     ) -> Result<usize, DbError> {
         if self.read_only {
-            return Err(DbError::new(DbErrorKind::ReadOnly, "read-only session"));
+            return Err(read_only_session());
         }
         let began = manual && !self.tx.open;
         let guard = if began {
@@ -1172,6 +1283,22 @@ impl<D: Driver> Session for Conn<D> {
             return Err(failed_commit());
         }
         Ok(self.tx)
+    }
+
+    async fn import_rows(
+        &mut self,
+        req: &ImportRequest,
+        rows: &mut CsvRows,
+        cancel: &AtomicBool,
+        progress: &mut (dyn FnMut(ImportProgress) + Send),
+    ) -> Result<ImportSummary, DbError> {
+        if self.read_only {
+            return Err(read_only_session());
+        }
+        let (engine, gate) = (self.engine, self.gate.clone());
+        let work = import_into(self.driver()?, engine, req, rows, cancel, progress);
+        let result = gate.run(work).await;
+        self.settle(result)
     }
 
     fn canceller(&self) -> Canceller {
@@ -1583,21 +1710,6 @@ mod tests {
         assert_eq!(driver.log, ["probe"]);
     }
 
-    fn sqlite_opts(read_only: bool) -> ConnectOptions {
-        ConnectOptions {
-            engine: Engine::Sqlite,
-            host: String::new(),
-            port: 0,
-            database: None,
-            username: String::new(),
-            password: None,
-            tls: Default::default(),
-            read_only,
-            sqlite_path: None,
-            connect_timeout: Duration::from_secs(1),
-        }
-    }
-
     fn delete_row(id: &str) -> (EditTarget, RowChange) {
         let target = EditTarget {
             schema: "main".into(),
@@ -1618,7 +1730,7 @@ mod tests {
     async fn a_change_that_hits_no_row_rolls_every_change_back() {
         let (target, change) = delete_row("1");
         let changes = [change];
-        let mut conn = scripted(sqlite_opts(false), Script::default());
+        let mut conn = scripted(crate::sqlite::test_options(None, false), Script::default());
         let err = conn
             .apply_changes(&target, &changes, false)
             .await
@@ -1649,14 +1761,14 @@ mod tests {
     fn scripted_on(engine: Engine, driver: Script) -> Conn<Script> {
         let opts = ConnectOptions {
             engine,
-            ..sqlite_opts(false)
+            ..crate::sqlite::test_options(None, false)
         };
         scripted(opts, driver)
     }
 
     #[tokio::test]
     async fn an_unqualified_source_gets_the_schema_the_session_resolves() {
-        let mut conn = scripted(sqlite_opts(false), Script::default());
+        let mut conn = scripted(crate::sqlite::test_options(None, false), Script::default());
         let source = conn.edit_source("SELECT * FROM t").await.unwrap().unwrap();
         assert_eq!(
             (source.schema.as_deref(), source.table.as_str()),
@@ -1668,7 +1780,7 @@ mod tests {
     #[tokio::test]
     async fn a_read_only_session_refuses_changes_but_previews_them() {
         let (target, change) = delete_row("1");
-        let mut conn = scripted(sqlite_opts(true), Script::default());
+        let mut conn = scripted(crate::sqlite::test_options(None, true), Script::default());
         let changes = [change];
         let refused = conn.apply_changes(&target, &changes, false).await;
         assert_eq!(refused.unwrap_err().kind, DbErrorKind::ReadOnly);
@@ -1679,7 +1791,7 @@ mod tests {
 
     #[tokio::test]
     async fn read_only_refuses_a_filter_that_writes() {
-        let mut conn = scripted(sqlite_opts(true), Script::default());
+        let mut conn = scripted(crate::sqlite::test_options(None, true), Script::default());
         let mut req = RowsRequest {
             table: TableRef {
                 schema: "main".into(),
@@ -1717,7 +1829,7 @@ mod tests {
             fails: Some(DbErrorKind::Network),
             ..Script::default()
         };
-        let mut conn = scripted(sqlite_opts(false), driver);
+        let mut conn = scripted(crate::sqlite::test_options(None, false), driver);
         let mut sink = Collected::default();
         for _ in 0..2 {
             let err = conn.execute("q", &EXEC, &mut sink).await.unwrap_err();
@@ -1741,7 +1853,7 @@ mod tests {
     }
 
     async fn with_table() -> Box<dyn Session> {
-        let mut opts = sqlite_opts(false);
+        let mut opts = crate::sqlite::test_options(None, false);
         opts.sqlite_path = Some(":memory:".into());
         let mut session = crate::connect(opts, crate::Transport::Tcp).await.unwrap();
         run(&mut *session, "CREATE TABLE t(id INTEGER)", AUTO)

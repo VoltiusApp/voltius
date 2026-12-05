@@ -278,6 +278,8 @@
       "close": {
         "runningTitle": "Zastavit běžící dotaz?",
         "runningMessage": "„{{name}}“ stále běží. Zavřením karty se dotaz zruší.",
+        "importRunningTitle": "Zastavit probíhající import?",
+        "importRunningMessage": "„{{name}}“ stále importuje. Zavřením karty se import zruší a nic se nezapíše.",
         "stagedTitle": "Zahodit připravené změny?",
         "stagedMessage": "„{{name}}“ obsahuje změny, které nebyly nikdy použity. Zavřením karty se zahodí.",
         "confirm": "Zavřít kartu"
@@ -576,6 +578,100 @@
       "exporting_few": "Export {{table}} · {{rows}} řádky",
       "exporting_many": "Export {{table}} · {{rows}} řádku",
       "exporting_other": "Export {{table}} · {{rows}} řádků"
+    },
+    "import": {
+      "target": "Cílová tabulka",
+      "chooseTable": "Vyberte tabulku",
+      "tablesLoading": "Načítání tabulek…",
+      "noTables": "Tato databáze nemá žádnou tabulku pro import",
+      "file": "Soubor",
+      "noFile": "Není vybrán žádný soubor",
+      "choose": "Vybrat soubor…",
+      "chooseAnother": "Vybrat jiný…",
+      "reading": "Čtení souboru…",
+      "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
+      "delimiter": "Oddělovač",
+      "delimiters": {
+        "auto": "Automaticky",
+        "comma": "Čárka",
+        "semicolon": "Středník",
+        "tab": "Tabulátor",
+        "pipe": "Svislá čára"
+      },
+      "detected": "Autom. · {{delimiter}}",
+      "header": "První řádek je záhlaví",
+      "nullMarker": "Značka NULL",
+      "nulls": {
+        "empty": "Prázdná buňka",
+        "backslash_n": "\\N",
+        "null_word": "NULL",
+        "none": "Žádná: každá hodnota je text"
+      },
+      "columns": "Sloupce",
+      "columnsEmpty": "Vyberte soubor a přiřaďte jeho sloupce.",
+      "skip": "Přeskočit",
+      "targetFor": "Sloupec tabulky pro {{column}}",
+      "unmapped_one": "{{columns}} se ze souboru nevyplní a nepřijímá NULL: potřebuje výchozí hodnotu, jinak import selže.",
+      "unmapped_few": "{{columns}} se ze souboru nevyplní a nepřijímají NULL: potřebují výchozí hodnoty, jinak import selže.",
+      "unmapped_many": "{{columns}} se ze souboru nevyplní a nepřijímají NULL: potřebují výchozí hodnoty, jinak import selže.",
+      "unmapped_other": "{{columns}} se ze souboru nevyplní a nepřijímají NULL: potřebují výchozí hodnoty, jinak import selže.",
+      "preview": "Náhled",
+      "previewEmpty": "Vyberte soubor a zobrazte jeho první řádky.",
+      "previewNoColumns": "Přiřaďte sloupec souboru ke sloupci tabulky, abyste viděli jeho náhled.",
+      "problem": {
+        "boolean": "Není to hodnota true ani false.",
+        "uuid": "Není to platné UUID.",
+        "json": "Není to platný JSON."
+      },
+      "replace": "Nahradit existující řádky",
+      "replaceHint": "Nejdřív smaže všechny řádky tabulky, ve stejné transakci.",
+      "button": "Importovat",
+      "run_one": "Importovat {{n}} sloupec do {{table}}",
+      "run_few": "Importovat {{n}} sloupce do {{table}}",
+      "run_many": "Importovat {{n}} sloupce do {{table}}",
+      "run_other": "Importovat {{n}} sloupců do {{table}}",
+      "rows_one": "{{n}} řádek",
+      "rows_few": "{{n}} řádky",
+      "rows_many": "{{n}} řádku",
+      "rows_other": "{{n}} řádků",
+      "done_one": "Importován {{n}} řádek za {{seconds}} s",
+      "done_few": "Importovány {{n}} řádky za {{seconds}} s",
+      "done_many": "Importováno {{n}} řádku za {{seconds}} s",
+      "done_other": "Importováno {{n}} řádků za {{seconds}} s",
+      "doneReplaced_one": "Importován {{n}} řádek za {{seconds}} s, nahrazeno: {{replaced}}",
+      "doneReplaced_few": "Importovány {{n}} řádky za {{seconds}} s, nahrazeno: {{replaced}}",
+      "doneReplaced_many": "Importováno {{n}} řádku za {{seconds}} s, nahrazeno: {{replaced}}",
+      "doneReplaced_other": "Importováno {{n}} řádků za {{seconds}} s, nahrazeno: {{replaced}}",
+      "cancelled": "Import zrušen.",
+      "unchanged": "Nic nebylo importováno: tabulka je beze změny.",
+      "tryAgain": "Zkusit znovu",
+      "productionMessage": "Řádky ze souboru se zapíšou do {{table}} na {{name}} ({{environment}}).",
+      "productionTitle": "Importovat do produkce?",
+      "replaceTitle": "Nahradit všechny řádky {{table}}?",
+      "replaceMessage": "Nejdřív se smažou všechny existující řádky {{table}}, potom se přidají řádky ze souboru. Pokud import selže nebo ho zrušíte, nic se nezmění.",
+      "blocked": {
+        "readOnly": "Import je vypnutý: toto připojení je jen pro čtení",
+        "disconnected": "Pro import se připojte k databázi",
+        "busy": "Počkejte, až doběhne spuštěný dotaz, export nebo import",
+        "noTable": "Vyberte tabulku, do které se importuje",
+        "noFile": "Vyberte soubor k importu",
+        "inspecting": "Počkejte na přečtení souboru",
+        "noColumns": "Přiřaďte aspoň jeden sloupec souboru ke sloupci tabulky"
+      }
+    },
+    "tools": {
+      "menu": "Nástroje",
+      "choice": "{{tool}}…",
+      "import": {
+        "title": "Importovat CSV",
+        "description": "Načíst řádky ze souboru CSV do tabulky"
+      },
+      "reason": {
+        "readOnly": "Nedostupné: toto připojení je jen pro čtení",
+        "disconnected": "Nejprve se připojte k databázi",
+        "engine": "Pro tento databázový stroj není k dispozici",
+        "noDatabaseTab": "Nejprve otevřete kartu databáze"
+      }
     }
   }
 }

@@ -244,6 +244,8 @@
       "close": {
         "runningTitle": "Stop the running query?",
         "runningMessage": "\"{{name}}\" is still running. Closing the tab cancels its query.",
+        "importRunningTitle": "Stop the running import?",
+        "importRunningMessage": "\"{{name}}\" is still importing. Closing the tab cancels the import and nothing is written.",
         "stagedTitle": "Discard staged changes?",
         "stagedMessage": "\"{{name}}\" has staged changes that were never applied. Closing the tab discards them.",
         "confirm": "Close tab"
@@ -512,6 +514,90 @@
       "rollingBack": "Rolling back…",
       "exporting_one": "Exporting {{table}} · {{rows}} row",
       "exporting_other": "Exporting {{table}} · {{rows}} rows"
+    },
+    "import": {
+      "target": "Target table",
+      "chooseTable": "Choose a table",
+      "tablesLoading": "Loading tables…",
+      "noTables": "This database has no tables to import into",
+      "file": "File",
+      "noFile": "No file chosen",
+      "choose": "Choose file…",
+      "chooseAnother": "Choose another…",
+      "reading": "Reading the file…",
+      "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
+      "delimiter": "Delimiter",
+      "delimiters": {
+        "auto": "Auto",
+        "comma": "Comma",
+        "semicolon": "Semicolon",
+        "tab": "Tab",
+        "pipe": "Pipe"
+      },
+      "detected": "Auto · {{delimiter}}",
+      "header": "First row is the header",
+      "nullMarker": "NULL marker",
+      "nulls": {
+        "empty": "Empty cell",
+        "backslash_n": "\\N",
+        "null_word": "NULL",
+        "none": "None: every value is text"
+      },
+      "columns": "Columns",
+      "columnsEmpty": "Choose a file to map its columns.",
+      "skip": "Skip",
+      "targetFor": "Table column for {{column}}",
+      "unmapped_one": "{{columns}} isn't filled from the file and doesn't accept NULL: it needs a default value, or the import fails.",
+      "unmapped_other": "{{columns}} aren't filled from the file and don't accept NULL: they need default values, or the import fails.",
+      "preview": "Preview",
+      "previewEmpty": "Choose a file to preview its first rows.",
+      "previewNoColumns": "Map a file column to a table column to preview it.",
+      "problem": {
+        "boolean": "Not a true or false value.",
+        "uuid": "Not a valid UUID.",
+        "json": "Not valid JSON."
+      },
+      "replace": "Replace existing rows",
+      "replaceHint": "Deletes every row of the table first, in the same transaction.",
+      "button": "Import",
+      "run_one": "Import {{n}} column into {{table}}",
+      "run_other": "Import {{n}} columns into {{table}}",
+      "rows_one": "{{n}} row",
+      "rows_other": "{{n}} rows",
+      "done_one": "Imported {{n}} row in {{seconds}} s",
+      "done_other": "Imported {{n}} rows in {{seconds}} s",
+      "doneReplaced_one": "Imported {{n}} row in {{seconds}} s, replaced {{replaced}}",
+      "doneReplaced_other": "Imported {{n}} rows in {{seconds}} s, replaced {{replaced}}",
+      "cancelled": "Import cancelled.",
+      "unchanged": "Nothing was imported: the table is unchanged.",
+      "tryAgain": "Try again",
+      "productionMessage": "The file's rows will be written to {{table}} on {{name}} ({{environment}}).",
+      "productionTitle": "Import into production?",
+      "replaceTitle": "Replace every row of {{table}}?",
+      "replaceMessage": "Every existing row of {{table}} is deleted first, then the file's rows are added. If the import fails or is cancelled, nothing changes.",
+      "blocked": {
+        "readOnly": "Importing is off: this connection is read-only",
+        "disconnected": "Connect to the database to import",
+        "busy": "Wait for the running query, export or import to finish",
+        "noTable": "Choose the table to import into",
+        "noFile": "Choose a file to import",
+        "inspecting": "Wait for the file to be read",
+        "noColumns": "Map at least one file column to a table column"
+      }
+    },
+    "tools": {
+      "menu": "Tools",
+      "choice": "{{tool}}…",
+      "import": {
+        "title": "Import CSV",
+        "description": "Load rows from a CSV file into a table"
+      },
+      "reason": {
+        "readOnly": "Unavailable: this connection is read-only",
+        "disconnected": "Connect to the database first",
+        "engine": "Not available for this database engine",
+        "noDatabaseTab": "Open a database tab first"
+      }
     }
   }
 }

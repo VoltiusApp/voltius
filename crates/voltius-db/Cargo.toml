@@ -8,6 +8,7 @@ license = "AGPL-3.0"
 [dependencies]
 async-trait = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
+csv = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 mysql_async = { version = "0.37", default-features = false, features = ["minimal-rust", "rustls-tls", "ring", "tls12"] }
 postgres-protocol = "0.6"

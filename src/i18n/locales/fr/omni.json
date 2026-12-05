@@ -145,7 +145,8 @@
       "selectAllTerminal": "Sélectionner toute la sortie du terminal",
       "copyTerminalOutput": "Copier la sortie du terminal",
       "saveTerminalOutput": "Enregistrer la sortie du terminal…",
-      "terminalOutputCopied": "Sortie du terminal copiée"
+      "terminalOutputCopied": "Sortie du terminal copiée",
+      "databaseTool": "Base de données : {{tool}}"
     },
     "dialogLabel": "Palette de commandes",
     "resultCount_one": "{{count}} résultat",

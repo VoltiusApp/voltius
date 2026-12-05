@@ -3,6 +3,7 @@ mod describe;
 mod edit;
 mod error;
 mod export;
+mod import;
 mod mssql;
 mod mysql;
 mod net;
@@ -28,6 +29,10 @@ pub use describe::{
 pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
 pub use error::{DbError, DbErrorKind};
 pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef};
+pub use import::{
+    import_table, inspect, CsvFormat, CsvPreview, CsvRows, Delimiter, ImportColumn, ImportProgress,
+    ImportRequest, ImportSummary, NullMarker,
+};
 pub use objects::{ObjectKind, ObjectRef};
 pub use session::{Canceller, Session};
 pub use sql::{is_read_only_statement, quote_ident, split_statements, EditSource};
@@ -289,5 +294,16 @@ mod send_bounds {
     #[allow(dead_code)]
     fn connect_is_send(opts: ConnectOptions, transport: Transport) {
         is_send(&connect(opts, transport));
+    }
+
+    #[allow(dead_code)]
+    fn import_is_send(
+        session: &mut dyn Session,
+        req: &ImportRequest,
+        path: &std::path::Path,
+        format: &CsvFormat,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) {
+        is_send(&import_table(session, req, path, format, cancel, |_| {}));
     }
 }
