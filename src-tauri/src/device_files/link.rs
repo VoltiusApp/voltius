@@ -2,9 +2,8 @@ use crate::error::{AppError, ErrorCode};
 use crate::lan_sync::manager::{FilesDialError, FilesDialer};
 use crate::lan_sync::protocol::{FilesReply, FilesRequest, Refusal};
 use crate::lan_sync::stream::SessionStream;
-use crate::sftp::link::SftpReopen;
+use crate::sftp::link::{start_session, Sftp, SftpReopen};
 use async_trait::async_trait;
-use russh_sftp::client::SftpSession;
 use std::collections::HashMap;
 use std::future::Future;
 use std::io;
@@ -185,7 +184,7 @@ impl DeviceLink {
         err
     }
 
-    pub async fn dial(&self) -> Result<SftpSession, AppError> {
+    pub async fn dial(&self) -> Result<Sftp, AppError> {
         let dialer = self
             .source
             .dialer()
@@ -228,7 +227,7 @@ impl DeviceLink {
         ) {
             (self.events.read_only)(id, read_only);
         }
-        let session = SftpSession::new(Wire::new(stream, self.closed.clone(), ()))
+        let session = start_session(Wire::new(stream, self.closed.clone(), ()))
             .await
             .map_err(unreachable)?;
         self.opened.store(true, Ordering::Relaxed);
@@ -333,7 +332,7 @@ impl DeviceLinks {
 
 #[async_trait]
 impl SftpReopen for DeviceLink {
-    async fn open(&self) -> Result<SftpSession, AppError> {
+    async fn open(&self) -> Result<Sftp, AppError> {
         self.dial().await
     }
 
