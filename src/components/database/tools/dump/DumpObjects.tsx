@@ -4,7 +4,7 @@ import type { DumpEntry } from "@/lib/database/dumpModel";
 import { formatNumber } from "@/utils/localeFormat";
 import { tableIcon } from "@/lib/database/schemaObjects";
 import { EmptyNote } from "../../shared/ResultStates";
-import { SMALL_BUTTON, ToolCheckRow, ToolRunButton } from "../shared/ToolFrame";
+import { ToolCheckRow, ToolSmallButton } from "../shared/ToolFrame";
 
 const bySchema = (entries: readonly DumpEntry[]) => {
   const groups = new Map<string, DumpEntry[]>();
@@ -28,16 +28,7 @@ export function DumpObjects({ entries, chosen, loading, busy, onSet }: {
   if (!entries.length) return <EmptyNote>{t(loading ? "database.dump.loading" : "database.dump.empty")}</EmptyNote>;
   const all = entries.map((e) => e.key);
   const bulk = (label: string, on: boolean) => (
-    <ToolRunButton
-      variant="neutral"
-      icon={on ? "lucide:square-check" : "lucide:square"}
-      iconSize={14}
-      className={SMALL_BUTTON}
-      label={label}
-      blocked={busy ?? null}
-      mobile={false}
-      onRun={() => onSet(all, on)}
-    />
+    <ToolSmallButton icon={on ? "lucide:square-check" : "lucide:square"} label={label} blocked={busy ?? null} onRun={() => onSet(all, on)} />
   );
   return (
     <>

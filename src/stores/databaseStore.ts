@@ -1463,7 +1463,7 @@ export function useDbSession(sessionId: string): DbSessionState | undefined {
   return useDatabaseStore((s) => s.sessions[sessionId]);
 }
 
-export const useDbStatus = (sessionId: string) => useSessionStore((s) => connectionStatus(s.sessions, sessionId));
+const useDbStatus = (sessionId: string) => useSessionStore((s) => connectionStatus(s.sessions, sessionId));
 
 export const useDbConnected = (sessionId: string) => useDbStatus(sessionId) === "connected";
 

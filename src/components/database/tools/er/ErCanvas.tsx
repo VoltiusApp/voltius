@@ -6,6 +6,7 @@ import { ER_ARROW, ER_BOX, erBounds, rowIcon, rowLabels, rowMid, titleText, boxT
 
 const G = ER_GEOMETRY;
 const ZOOM = { min: 0.1, max: 4, step: 1.2 } as const;
+const CLICK_SLOP = 3;
 const clampZoom = (k: number) => Math.min(ZOOM.max, Math.max(ZOOM.min, k));
 
 export interface ErView { x: number; y: number; k: number }
@@ -192,7 +193,8 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
   const uid = useId().replace(/[^\w-]/g, "");
   const marker = { base: `er-arrow-${uid}`, lit: `er-arrow-lit-${uid}` };
   const panning = useRef<{ x: number; y: number } | null>(null);
-  const dragging = useRef<{ id: string; x: number; y: number } | null>(null);
+  const dragging = useRef<{ id: string; x: number; y: number; startX: number; startY: number } | null>(null);
+  const dragged = useRef(false);
   const scale = useRef(view.k);
   useEffect(() => { scale.current = view.k; }, [view.k]);
 
@@ -216,7 +218,8 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
     down: (e, id) => {
       if (e.button !== 0) return;
       e.stopPropagation();
-      dragging.current = { id, x: e.clientX, y: e.clientY };
+      dragging.current = { id, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
+      dragged.current = false;
       e.currentTarget.setPointerCapture(e.pointerId);
     },
     move: (e) => {
@@ -224,10 +227,14 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
       if (!drag) return;
       onMove(drag.id, (e.clientX - drag.x) / scale.current, (e.clientY - drag.y) / scale.current);
       dragging.current = { ...drag, x: e.clientX, y: e.clientY };
+      if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > CLICK_SLOP) dragged.current = true;
     },
     up: () => { dragging.current = null; },
     hover: setHover,
-    focus: onFocus,
+    focus: (id) => {
+      if (dragged.current) dragged.current = false;
+      else onFocus(id);
+    },
     open: onOpen,
   }), [onMove, onFocus, onOpen]);
 

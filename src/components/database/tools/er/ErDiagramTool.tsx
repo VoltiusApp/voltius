@@ -3,7 +3,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { DbSchemaSnapshot } from "@/services/database";
 import { exportTextFile } from "@/services/saveFile";
-import { erId, layoutEr, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
+import { erId, erTables, layoutEr, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
 import { pickableSchemas, sideSchema } from "@/lib/database/diffModel";
 import { dumpFileName } from "@/lib/database/dumpModel";
 import { relatedDatabase, schemaOf, useDatabaseStore } from "@/stores/databaseStore";
@@ -16,35 +16,24 @@ import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { formatNumber } from "@/utils/localeFormat";
 import { EmptyNote } from "../../shared/ResultStates";
 import { useLoadSchemas } from "../../shared/useLoadSchemas";
-import { SMALL_BUTTON, ToolRunButton } from "../shared/ToolFrame";
+import { SMALL_BUTTON, ToolSmallButton } from "../shared/ToolFrame";
 import { ToolFailed, ToolProgress, percentOf } from "../shared/ToolOutcome";
 import { needsDatabase, toolDatabaseName } from "../shared/toolDatabase";
 import type { ToolViewProps } from "../ToolTabView";
 import { ErCanvas, moveNodes, useErViewport, type Offset } from "./ErCanvas";
 import { ErTablePicker } from "./ErTablePicker";
-import { edgeTitle, erSvg } from "./erSvg";
-
-type Dagre = typeof import("@dagrejs/dagre");
+import { edgeTitles, erSvg, moreText } from "./erSvg";
+import { useDagre } from "./useDagre";
 
 const NO_OFFSETS: ReadonlyMap<string, Offset> = new Map();
 
-function useDagre() {
-  const [dagre, setDagre] = useState<Dagre | null>(null);
-  useEffect(() => {
-    let live = true;
-    void import("@dagrejs/dagre").then((module) => { if (live) setDagre(module); });
-    return () => { live = false; };
-  }, []);
-  return dagre;
-}
-
-function findNode(layout: ErLayout | null, query: string): ErNode | null {
+function findTable<T extends { table: string }>(items: readonly T[], query: string): T | null {
   const needle = query.trim().toLowerCase();
-  if (!layout || !needle) return null;
-  const name = (node: ErNode) => node.table.toLowerCase();
-  return layout.nodes.find((node) => name(node) === needle)
-    ?? layout.nodes.find((node) => name(node).startsWith(needle))
-    ?? layout.nodes.find((node) => name(node).includes(needle))
+  if (!needle) return null;
+  const name = (item: T) => item.table.toLowerCase();
+  return items.find((item) => name(item) === needle)
+    ?? items.find((item) => name(item).startsWith(needle))
+    ?? items.find((item) => name(item).includes(needle))
     ?? null;
 }
 
@@ -66,7 +55,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
   const state = useErState(tab.id);
   const store = useDatabaseErStore.getState();
   const openTable = useDatabaseStore((s) => s.openTable);
-  const dagre = useDagre();
+  const { dagre, error: layoutError, retry: retryLayout } = useDagre();
   const viewport = useErViewport();
   const { centre, fit } = viewport;
   const { copied: exported, flash } = useCopiedFlash(1500);
@@ -97,46 +86,57 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
       : null),
     [dagre, state.summary, state.selected, state.keysOnly],
   );
-  const [drag, setDrag] = useState<{ base: ErLayout | null; offsets: ReadonlyMap<string, Offset> }>({ base: null, offsets: NO_OFFSETS });
-  const offsets = drag.base === base ? drag.offsets : NO_OFFSETS;
+  const dragKey = useMemo(() => ({ summary: state.summary, selected: state.selected }), [state.summary, state.selected]);
+  const [drag, setDrag] = useState<{ key: object | null; offsets: ReadonlyMap<string, Offset> }>({ key: null, offsets: NO_OFFSETS });
+  const offsets = drag.key === dragKey ? drag.offsets : NO_OFFSETS;
   const layout = useMemo(() => base && moveNodes(base, offsets), [base, offsets]);
   const [focused, setFocused] = useState<string | null>(focus && erId(focus.schema, focus.table));
   const [find, setFind] = useState("");
 
   const framed = useRef<{ base: ErLayout | null; summary: DbSchemaSnapshot | null }>({ base: null, summary: null });
+  const found = useRef<string | null>(null);
   useEffect(() => {
     if (!base || framed.current.base === base) return;
     const first = framed.current.summary !== state.summary;
     framed.current = { base, summary: state.summary };
-    const node = first && focus ? base.nodes.find((n) => n.id === erId(focus.schema, focus.table)) : undefined;
+    const target = found.current ?? (first && focus ? erId(focus.schema, focus.table) : null);
+    found.current = null;
+    const node = target ? base.nodes.find((n) => n.id === target) : undefined;
     if (node) centre(node);
     else fit(base);
   }, [base, state.summary, focus, centre, fit]);
 
   const onMove = useCallback((id: string, dx: number, dy: number) => setDrag((d) => {
-    const next = new Map(d.base === base ? d.offsets : NO_OFFSETS);
+    const next = new Map(d.key === dragKey ? d.offsets : NO_OFFSETS);
     const at = next.get(id) ?? { x: 0, y: 0 };
     next.set(id, { x: at.x + dx, y: at.y + dy });
-    return { base, offsets: next };
-  }), [base]);
+    return { key: dragKey, offsets: next };
+  }), [dragKey]);
   const onOpen = useCallback((node: ErNode) => {
     const home = state.summary?.schema ?? node.schema;
     void openTable(sessionId, { schema: node.schema, table: node.table }, "data", relatedDatabase(session, tab.database, home, node.schema));
   }, [openTable, sessionId, session, tab.database, state.summary]);
-  const texts = useMemo(() => ({
-    open: t("database.export.openTable"),
-    more: (n: number) => t("database.tools.er.more", { n: formatNumber(n) }),
-    edge: (edge: ErEdge) => (layout ? edgeTitle(t, layout, edge) : ""),
-  }), [t, layout]);
+  const texts = useMemo(() => {
+    const titles = base ? edgeTitles(t, base) : new Map<string, string>();
+    return { open: t("database.export.openTable"), more: (n: number) => moreText(t, n), edge: (edge: ErEdge) => titles.get(edge.id) ?? "" };
+  }, [t, base]);
 
+  const tables = useMemo(() => (state.summary ? erTables(state.summary) : []), [state.summary]);
   const onFind = (query: string) => {
     setFind(query);
-    const hit = findNode(layout, query);
-    if (!hit) return;
-    setFocused(hit.id);
-    centre(hit);
+    const shown = layout && findTable(layout.nodes, query);
+    if (shown) {
+      setFocused(shown.id);
+      centre(shown);
+      return;
+    }
+    const hidden = findTable(tables, query);
+    if (!hidden) return;
+    found.current = hidden.id;
+    setFocused(hidden.id);
+    store.select(tab.id, [hidden.id], true);
   };
-  const missing = !!find.trim() && !!layout && !findNode(layout, find);
+  const missing = !!find.trim() && !!state.summary && !findTable(tables, find);
 
   const exportSvg = async () => {
     const element = viewport.ref.current;
@@ -145,20 +145,10 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
     if (await exportTextFile(name, erSvg(t, layout, { focused, element }))) flash();
   };
 
-  const noDiagram = !layout || layout.nodes.length === 0 ? t(running ? "database.tools.er.reading" : "database.tools.er.empty") : null;
+  const waiting = running || (!dagre && !layoutError);
+  const noDiagram = !layout || layout.nodes.length === 0 ? t(waiting ? "database.tools.er.reading" : "database.tools.er.empty") : null;
   const button = (key: string, icon: string, label: string, run: () => void, reason: string | null, compact = true) => (
-    <ToolRunButton
-      data-er-action={key}
-      variant="neutral"
-      icon={icon}
-      iconSize={14}
-      className={SMALL_BUTTON}
-      compact={compact}
-      label={label}
-      blocked={reason}
-      mobile={false}
-      onRun={run}
-    />
+    <ToolSmallButton data-er-action={key} icon={icon} compact={compact} label={label} blocked={reason} onRun={run} />
   );
   const schemaLabel = t("database.diff.schema");
   const options = tree.tree?.schemas.map((s) => s.name) ?? [];
@@ -178,7 +168,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
         />
       )}
       <ErTablePicker
-        snapshot={state.summary}
+        tables={tables}
         selected={state.selected ?? []}
         blocked={running ? blocked : state.summary ? null : noDiagram}
         actions={{
@@ -205,16 +195,17 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
         type="button"
         data-er-zoom
         aria-label={t("database.tools.er.actualSize")}
-        title={t("database.tools.er.actualSize")}
-        className="h-7 min-w-12 px-1.5 rounded-md text-xs tabular-nums text-(--t-text-secondary) hover:bg-(--t-bg-input)"
-        onClick={() => viewport.zoom(() => 1)}
+        aria-disabled={!!noDiagram || undefined}
+        title={noDiagram ?? t("database.tools.er.actualSize")}
+        className="h-7 min-w-12 px-1.5 rounded-md text-xs tabular-nums text-(--t-text-secondary) hover:bg-(--t-bg-input) aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
+        onClick={() => { if (!noDiagram) viewport.zoom(() => 1); }}
       >
         {formatNumber(viewport.view.k, { style: "percent", maximumFractionDigits: 0 })}
       </button>
       {button("zoom-in", "lucide:zoom-in", t("database.tools.er.zoomIn"), () => viewport.zoom((k) => k * viewport.step), noDiagram)}
       {button("fit", "lucide:maximize", t("database.tools.er.fit"), () => { if (layout) fit(layout); }, noDiagram)}
       {button("reset", "lucide:layout-grid", t("database.tools.er.reset"), () => {
-        setDrag({ base, offsets: NO_OFFSETS });
+        setDrag({ key: dragKey, offsets: NO_OFFSETS });
         if (base) fit(base);
       }, noDiagram)}
       {button("export", exported ? "lucide:check" : "lucide:image-down", t(exported ? "database.tools.er.exported" : "database.tools.er.export"), () => void exportSvg(), noDiagram, false)}
@@ -222,9 +213,10 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
     </div>
   );
 
-  const note = running || (idle && !blockedKey) ? "database.tools.er.reading"
+  const note = running ? "database.tools.er.reading"
     : blockedKey && !state.summary ? blockedKey
-    : state.phase === "failed" ? null
+    : state.phase === "failed" || layoutError ? null
+    : idle || !dagre ? "database.tools.er.reading"
     : "database.tools.er.empty";
   let body: ReactNode = note && <EmptyNote>{t(note)}</EmptyNote>;
   if (layout && layout.nodes.length > 0) {
@@ -259,6 +251,14 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
         error={state.error}
         cancelled={t("database.tools.er.cancelled")}
         retry={button("retry", "lucide:rotate-ccw", t("database.tools.tryAgain"), () => load(schema), blocked, false)}
+      />
+    );
+  } else if (layoutError) {
+    footer = (
+      <ToolFailed
+        error={layoutError}
+        failure={t("database.tools.er.layoutFailed")}
+        retry={button("retry-layout", "lucide:rotate-ccw", t("database.tools.tryAgain"), retryLayout, null, false)}
       />
     );
   } else if (state.hidden > 0 && state.selected) {

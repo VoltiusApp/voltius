@@ -747,7 +747,8 @@
         "more": "另有 {{n}} 列",
         "cancelled": "读取已取消。",
         "desktopOnly": "ER 图仅在桌面端可用。",
-        "show": "在 ER 图中显示"
+        "show": "在 ER 图中显示",
+        "layoutFailed": "无法加载图表布局。"
       },
       "copyTable": {
         "title": "复制表",

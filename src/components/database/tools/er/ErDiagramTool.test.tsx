@@ -16,11 +16,14 @@ const db = vi.hoisted(() => ({
 vi.mock("@/services/database", () => db);
 const files = vi.hoisted(() => ({ saveFileVia: vi.fn(), exportTextFile: vi.fn(async (_name: string, _content: string) => true) }));
 vi.mock("@/services/saveFile", () => files);
+const dagre = vi.hoisted(() => ({ loadDagre: vi.fn() }));
+vi.mock("@/lib/database/loadDagre", () => dagre);
 
 import type { Connection } from "@/types";
-import type { DbConstraintDetail, DbSchemaSnapshot, DbSnapshotObject, DbSnapshotProgress } from "@/services/database";
+import type { DbSchemaSnapshot, DbSnapshotProgress } from "@/services/database";
 import type { TableRef } from "@/lib/database/sql";
 import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
+import { SHOP_TABLES, shopSnapshot } from "@/lib/database/erTestFixtures";
 import { activeTab, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { useDatabaseErStore } from "@/stores/databaseErStore";
 import { held } from "@/test/held";
@@ -29,28 +32,8 @@ import { ErDiagramTool } from "./ErDiagramTool";
 const ID = "s1";
 const openTable = vi.fn(async (..._args: unknown[]) => {});
 
-const fk = (column: string, table: string): DbConstraintDetail => ({
-  name: `${column}_fkey`, kind: "foreign_key", columns: [column], definition: "",
-  references: { schema: "public", table, columns: ["id"], on_delete: "CASCADE", on_update: null },
-});
-const table = (name: string, constraints: DbConstraintDetail[] = []): DbSnapshotObject => ({
-  table: { schema: "public", table: name, qualify: true },
-  view: false,
-  details: {
-    columns: [
-      { name: "id", type_name: "integer", nullable: false, default: null, primary_key: true, extra: null, comment: null },
-      ...constraints.map((c) => ({ name: c.columns[0], type_name: "integer", nullable: true, default: null, primary_key: false, extra: null, comment: null })),
-      { name: "body", type_name: "text", nullable: true, default: null, primary_key: false, extra: null, comment: null },
-    ],
-    indexes: [], constraints, comment: null, ddl: "",
-  },
-});
-const snapshot: DbSchemaSnapshot = {
-  engine: "postgres",
-  schema: "public",
-  objects: [table("customers"), table("orders", [fk("customer_id", "customers")]), table("invoices", [fk("order_id", "orders")]), table("notes")],
-  types: [],
-};
+const snapshot = shopSnapshot();
+const LOADS = { timeout: 5000 };
 
 function Tool({ layout = "desktop" }: { layout?: "desktop" | "mobile" }) {
   const session = useDbSession(ID);
@@ -68,7 +51,6 @@ const drawn = async (focus: TableRef | null = null) => {
   open(focus);
   await waitFor(() => expect(document.querySelectorAll("[data-er-node]").length).toBeGreaterThan(0), LOADS);
 };
-const LOADS = { timeout: 5000 };
 const nodes = () => [...document.querySelectorAll("[data-er-node]")].map((n) => n.getAttribute("data-er-node"));
 const node = (name: string) => document.querySelector<SVGGElement>(`[data-er-node="${name}"]`)!;
 const focusedNodes = () => [...document.querySelectorAll("[data-er-focused]")].map((n) => n.getAttribute("data-er-node"));
@@ -78,6 +60,8 @@ afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
   db.dbSchemaSnapshot.mockReset();
+  dagre.loadDagre.mockReset();
+  dagre.loadDagre.mockImplementation(() => vi.importActual("@dagrejs/dagre"));
   useDatabaseErStore.setState({ diagrams: {} });
   useDatabaseStore.setState({ sessions: {}, openTable });
   useDatabaseStore.getState().ensure(ID, "postgres");
@@ -87,7 +71,7 @@ beforeEach(() => {
       [ID]: {
         ...s.sessions[ID],
         databases: { default: "crm", names: ["crm"], complete: true },
-        schemas: loadedSchemas([schemaNode({ tables: snapshot.objects.map((o) => tableNode(o.table.table)) }), schemaNode({ name: "audit" })]),
+        schemas: loadedSchemas([schemaNode({ tables: SHOP_TABLES.map((name) => tableNode(name)) }), schemaNode({ name: "audit" })]),
       },
     },
   }));
@@ -105,7 +89,7 @@ test("reads the schema with progress, then draws a box per table and a line per 
   expect(document.querySelector("[data-er-canvas]")).toBeNull();
   await act(async () => settle.finish(snapshot));
   await waitFor(() => expect(nodes()).toHaveLength(4), LOADS);
-  expect(nodes()).toEqual(expect.arrayContaining(["customers", "orders", "invoices", "notes"]));
+  expect(nodes()).toEqual(expect.arrayContaining(SHOP_TABLES));
   expect(document.querySelectorAll("[data-er-edge]")).toHaveLength(2);
   expect(screen.queryByRole("progressbar")).toBeNull();
   expect(document.querySelector("[data-er-showing]")).toBeNull();
@@ -129,6 +113,38 @@ test("the find box moves the highlight to the matching table, and says when none
   expect(document.querySelector("[data-er-not-found]")).not.toBeNull();
 });
 
+test("find reaches a hidden table: it is drawn and highlighted", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  expect(nodes()).not.toContain("notes");
+  fireEvent.change(screen.getByPlaceholderText("database.tools.er.find"), { target: { value: "notes" } });
+  await waitFor(() => expect(nodes()).toContain("notes"));
+  expect(focusedNodes()).toEqual(["notes"]);
+  expect(document.querySelector("[data-er-not-found]")).toBeNull();
+});
+
+test("a failed load of the layout library says so and loads it again on retry", async () => {
+  dagre.loadDagre.mockRejectedValueOnce(new Error("chunk failed"));
+  db.dbSchemaSnapshot.mockResolvedValueOnce(snapshot);
+  open();
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("database.tools.er.layoutFailed");
+  expect(document.querySelector("[data-er-canvas]")).toBeNull();
+  fireEvent.click(document.querySelector("[data-er-action='retry-layout']")!);
+  await waitFor(() => expect(nodes()).toHaveLength(4), LOADS);
+  expect(dagre.loadDagre).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("while the layout library loads, the diagram reads as loading, not empty", async () => {
+  dagre.loadDagre.mockImplementationOnce(() => new Promise(() => {}));
+  db.dbSchemaSnapshot.mockResolvedValueOnce(snapshot);
+  open();
+  await waitFor(() => expect(useDatabaseErStore.getState().diagrams[activeTab(useDatabaseStore.getState().sessions[ID]).id]?.phase).toBe("done"));
+  expect(screen.getByText("database.tools.er.reading")).toBeTruthy();
+  expect(action("fit").title).toBe("database.tools.er.reading");
+  expect(document.querySelector("[data-er-zoom]")?.getAttribute("aria-disabled")).toBe("true");
+});
+
 test("double-clicking a box, or its open button, opens that table's data", async () => {
   await drawn();
   fireEvent.doubleClick(node("customers"));
@@ -145,7 +161,7 @@ test("Export SVG saves a standalone file with every table drawn", async () => {
   expect(name).toMatch(/^crm-public-er-.*\.svg$/);
   expect(markup).toContain("<svg");
   expect(markup).toContain('xmlns="http://www.w3.org/2000/svg"');
-  for (const table of ["customers", "orders", "invoices", "notes"]) expect(markup).toContain(`>${table}<`);
+  for (const table of SHOP_TABLES) expect(markup).toContain(`>${table}<`);
   expect(markup).not.toContain("\u0000");
 });
 

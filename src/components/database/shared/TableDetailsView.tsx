@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DbTableDetails, DbTriggerNode } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
-import { activeTab, schemaOf, useDatabaseStore, useDbStatus, type DbSessionState } from "@/stores/databaseStore";
+import { activeTab, schemaOf, useDatabaseStore, useDbConnected, type DbSessionState } from "@/stores/databaseStore";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
@@ -114,7 +114,7 @@ export function useViewActions(sessionId: string, session: DbSessionState, mobil
   const { t } = useTranslation();
   const addTab = useDatabaseStore((s) => s.addTab);
   const openTool = useDatabaseStore((s) => s.openTool);
-  const connected = useDbStatus(sessionId) === "connected";
+  const connected = useDbConnected(sessionId);
   const { copied, flash } = useCopiedFlash(1500);
   const tab = activeTab(session);
   const ddl = tab.details?.ddl ?? null;

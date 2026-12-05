@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbConstraintDetail, DbSchemaSnapshot, DbSnapshotObject, DbSnapshotProgress } from "@/services/database";
+import type { DbSchemaSnapshot, DbSnapshotProgress } from "@/services/database";
 
 const db = vi.hoisted(() => ({
   dbSchemaSnapshot: vi.fn(),
@@ -12,6 +12,7 @@ const db = vi.hoisted(() => ({
 vi.mock("@/services/database", () => db);
 
 import { erId } from "@/lib/database/erLayout";
+import { shopSnapshot as snapshot } from "@/lib/database/erTestFixtures";
 import { held } from "@/test/held";
 import { useDatabaseErStore } from "./databaseErStore";
 import { activeTab, useDatabaseStore } from "./databaseStore";
@@ -19,30 +20,6 @@ import { disposeTool } from "./databaseTools";
 
 const SID = "s1";
 
-const fk = (column: string, table: string): DbConstraintDetail => ({
-  name: `${column}_fkey`, kind: "foreign_key", columns: [column], definition: "",
-  references: { schema: "public", table, columns: ["id"], on_delete: null, on_update: null },
-});
-const table = (name: string, constraints: DbConstraintDetail[] = [], view = false): DbSnapshotObject => ({
-  table: { schema: "public", table: name, qualify: true },
-  view,
-  details: {
-    columns: [{ name: "id", type_name: "integer", nullable: false, default: null, primary_key: true, extra: null, comment: null }],
-    indexes: [], constraints, comment: null, ddl: "",
-  },
-});
-const snapshot = (): DbSchemaSnapshot => ({
-  engine: "postgres",
-  schema: "public",
-  objects: [
-    table("customers"),
-    table("orders", [fk("customer_id", "customers")]),
-    table("invoices", [fk("order_id", "orders")]),
-    table("notes"),
-    table("totals", [], true),
-  ],
-  types: [],
-});
 const id = (name: string) => erId("public", name);
 
 let tabId = "";
@@ -131,6 +108,18 @@ describe("databaseErStore", () => {
     db.dbSchemaSnapshot.mockResolvedValueOnce(snapshot());
     await store().setSchema(SID, tabId, null, "audit");
     expect(db.dbSchemaSnapshot).toHaveBeenLastCalledWith(expect.objectContaining({ schema: "audit" }));
+    expect(current().selected).toHaveLength(4);
+  });
+
+  it("drops the old schema's picks when a switch fails, so a retry starts from the defaults", async () => {
+    open();
+    await loaded();
+    store().selectNone(tabId);
+    db.dbSchemaSnapshot.mockRejectedValueOnce(new Error("permission denied"));
+    await store().setSchema(SID, tabId, null, "audit");
+    expect(current()).toMatchObject({ phase: "failed", schema: "audit", selected: null });
+    db.dbSchemaSnapshot.mockResolvedValueOnce(snapshot());
+    await store().load(SID, tabId, null, "audit");
     expect(current().selected).toHaveLength(4);
   });
 

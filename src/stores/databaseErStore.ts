@@ -62,7 +62,7 @@ export const useDatabaseErStore = create<DatabaseErStore>()((set, get) => {
       const before = state(tabId);
       if (toolLocked(before)) return;
       const kept = before && before.schema === schema ? before.selected : null;
-      put(tabId, { schema });
+      put(tabId, kept ? { schema } : { schema, selected: null, hidden: 0 });
       await runTool<DbSnapshotProgress, DbSchemaSnapshot>(sessionId, tabId, database, tabs, async (runId, onProgress) => {
         const snapshot = await dbSchemaSnapshot({ sessionId, database, schema, runId, onProgress });
         if (state(tabId)?.runId === runId) put(tabId, firstSelection(snapshot, kept, focusOf(sessionId, tabId)));

@@ -799,7 +799,8 @@
         "more": "+{{n}} more",
         "cancelled": "Reading cancelled.",
         "desktopOnly": "The ER diagram is available on desktop.",
-        "show": "Show in ER diagram"
+        "show": "Show in ER diagram",
+        "layoutFailed": "Couldn't load the diagram layout."
       },
       "copyTable": {
         "title": "Copy table",

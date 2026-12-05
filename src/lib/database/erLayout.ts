@@ -37,6 +37,9 @@ const snapshotTables = (snapshot: DbSchemaSnapshot) => snapshot.objects.filter((
 
 export const tableIds = (snapshot: DbSchemaSnapshot) => snapshotTables(snapshot).map(objectId);
 
+export const erTables = (snapshot: DbSchemaSnapshot) =>
+  snapshotTables(snapshot).map((object) => ({ id: objectId(object), table: object.table.table }));
+
 /** Tables with a foreign key going out or coming in; ids of referenced tables outside the snapshot included. */
 export const relatedIds = (snapshot: DbSchemaSnapshot) =>
   new Set(snapshotTables(snapshot).flatMap(foreignKeys).flatMap((key) => [key.from, key.to]));

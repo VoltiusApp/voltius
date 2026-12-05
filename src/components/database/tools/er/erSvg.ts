@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { ER_GEOMETRY, edgePath, type ErColumn, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
 import { CONSTRAINT_ICON } from "@/lib/database/schemaObjects";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
+import { formatNumber } from "@/utils/localeFormat";
 import { columnIcon } from "../../shared/SchemaTreeRow";
 
 const G = ER_GEOMETRY;
@@ -34,13 +35,15 @@ export function rowLabels(node: ErNode, column: ErColumn) {
   return { name: fit(column.name, chars - type.length - 2), type };
 }
 
-export function edgeTitle(t: TFunction, layout: ErLayout, edge: ErEdge) {
-  const name = (id: string) => layout.nodes.find((node) => node.id === id)?.table ?? "";
-  return [
-    edge.name ?? `${name(edge.from)} → ${name(edge.to)}`,
+export const moreText = (t: TFunction, n: number) => t("database.tools.er.more", { n: formatNumber(n) });
+
+export function edgeTitles(t: TFunction, layout: ErLayout): Map<string, string> {
+  const names = new Map(layout.nodes.map((node) => [node.id, node.table]));
+  return new Map(layout.edges.map((edge: ErEdge) => [edge.id, [
+    edge.name ?? `${names.get(edge.from) ?? ""} → ${names.get(edge.to) ?? ""}`,
     edge.onDelete && t("database.table.relations.onDelete", { rule: edge.onDelete }),
     edge.onUpdate && t("database.table.relations.onUpdate", { rule: edge.onUpdate }),
-  ].filter(Boolean).join("\n");
+  ].filter(Boolean).join("\n")]));
 }
 
 export function erBounds(layout: ErLayout) {
@@ -73,7 +76,9 @@ function palette(element: Element): Palette {
   }
 }
 
-const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// XML 1.0 forbids C0 controls other than tab, LF and CR, even escaped.
+const esc = (text: string) =>
+  text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const attrs = (values: Record<string, string | number | undefined>) =>
   Object.entries(values).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}="${esc(String(v))}"`).join(" ");
@@ -115,11 +120,12 @@ export function erSvg(t: TFunction, layout: ErLayout, { focused, element }: { fo
   const colors = palette(element);
   const font = getComputedStyle(element).fontFamily || "system-ui, sans-serif";
   const box = erBounds(layout);
+  const titles = edgeTitles(t, layout);
   const edges = layout.edges.map((edge) => [
     `<path ${attrs({ d: edgePath(layout, edge), fill: "none", stroke: colors.edge, "stroke-width": 1.25, "stroke-dasharray": edge.optional ? "5 4" : undefined, "marker-end": "url(#er-arrow)" })}>`,
-    `<title>${esc(edgeTitle(t, layout, edge))}</title></path>`,
+    `<title>${esc(titles.get(edge.id) ?? "")}</title></path>`,
   ].join(""));
-  const nodes = layout.nodes.map((node) => nodeMarkup(node, node.id === focused, colors, t("database.tools.er.more", { n: node.more })));
+  const nodes = layout.nodes.map((node) => nodeMarkup(node, node.id === focused, colors, moreText(t, node.more)));
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<svg ${attrs({ xmlns: "http://www.w3.org/2000/svg", width: box.width, height: box.height, viewBox: `${box.x} ${box.y} ${box.width} ${box.height}`, "font-family": font })}>`,

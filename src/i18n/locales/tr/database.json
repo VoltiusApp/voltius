@@ -799,7 +799,8 @@
         "more": "+{{n}} tane daha",
         "cancelled": "Okuma iptal edildi.",
         "desktopOnly": "ER diyagramı masaüstünde kullanılabilir.",
-        "show": "ER diyagramında göster"
+        "show": "ER diyagramında göster",
+        "layoutFailed": "Diyagram yerleşimi yüklenemedi."
       },
       "copyTable": {
         "title": "Tabloyu kopyala",

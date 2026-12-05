@@ -851,7 +851,8 @@
         "more": "+{{n}} mais",
         "cancelled": "Leitura cancelada.",
         "desktopOnly": "O diagrama ER está disponível no computador.",
-        "show": "Mostrar no diagrama ER"
+        "show": "Mostrar no diagrama ER",
+        "layoutFailed": "Não foi possível carregar o layout do diagrama."
       },
       "copyTable": {
         "title": "Copiar tabela",

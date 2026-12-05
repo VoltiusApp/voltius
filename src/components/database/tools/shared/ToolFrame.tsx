@@ -184,6 +184,10 @@ export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "
   );
 }
 
+export function ToolSmallButton(props: { label: string; icon: string; blocked: string | null; onRun: () => void; compact?: boolean } & DataAttributes) {
+  return <ToolRunButton {...props} variant="neutral" iconSize={14} className={SMALL_BUTTON} mobile={false} />;
+}
+
 export function ToolIdleFooter({ blocked, mobile, children }: { blocked: string | null; mobile: boolean; children: ReactNode }) {
   return (
     <div className={`flex gap-3 ${mobile ? "flex-col-reverse items-stretch" : "items-center justify-end"}`}>

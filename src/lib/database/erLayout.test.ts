@@ -1,32 +1,8 @@
 import * as dagre from "@dagrejs/dagre";
 import { describe, expect, it } from "vitest";
-import type { DbColumnDetail, DbConstraintDetail, DbSchemaSnapshot, DbSnapshotObject } from "@/services/database";
+import type { DbSchemaSnapshot } from "@/services/database";
 import { ER_GEOMETRY, defaultSelection, edgePath, erId, layoutEr, type ErLayout, type ErOptions } from "./erLayout";
-
-const column = (name: string, over: Partial<DbColumnDetail> = {}): DbColumnDetail =>
-  ({ name, type_name: "integer", nullable: false, default: null, primary_key: false, extra: null, comment: null, ...over });
-const pk = (name: string) => column(name, { primary_key: true });
-
-const foreignKey = (
-  columns: string[], table: string, targetColumns: string[], schema = "public",
-): DbConstraintDetail => ({
-  name: `${columns.join("_")}_fkey`,
-  kind: "foreign_key",
-  columns,
-  definition: "",
-  references: { schema, table, columns: targetColumns, on_delete: "CASCADE", on_update: null },
-});
-
-const table = (
-  name: string, columns: DbColumnDetail[], constraints: DbConstraintDetail[] = [], over: { schema?: string; view?: boolean } = {},
-): DbSnapshotObject => ({
-  table: { schema: over.schema ?? "public", table: name, qualify: false },
-  view: over.view ?? false,
-  details: { columns, indexes: [], constraints, comment: null, ddl: "" },
-});
-
-const snapshot = (objects: DbSnapshotObject[], engine: DbSchemaSnapshot["engine"] = "postgres"): DbSchemaSnapshot =>
-  ({ engine, schema: objects[0]?.table.schema ?? "public", objects, types: [] });
+import { column, foreignKey, pk, snapshot, table } from "./erTestFixtures";
 
 const id = (name: string, schema = "public") => erId(schema, name);
 const everything = (s: DbSchemaSnapshot) => new Set(s.objects.map((object) => erId(object.table.schema, object.table.table)));
