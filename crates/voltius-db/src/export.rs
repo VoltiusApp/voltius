@@ -500,7 +500,6 @@ pub(crate) async fn export_rows<W: Write + Send, P: FnMut(u64) + Send>(
 mod tests {
     use super::*;
     use crate::session::Gate;
-    use std::io::Read;
     use std::time::Duration;
 
     fn column(name: &str) -> Column {
@@ -765,10 +764,7 @@ mod tests {
                 cut_cells: 0
             }
         );
-        let mut archive = zip::ZipArchive::new(io::Cursor::new(out)).unwrap();
-        let mut sheet = String::new();
-        let mut part = archive.by_name("xl/worksheets/sheet1.xml").unwrap();
-        part.read_to_string(&mut sheet).unwrap();
+        let sheet = crate::xlsx::sheet_xml(&out, 1);
         assert_eq!(sheet.matches("<row ").count(), 7);
     }
 
@@ -806,10 +802,6 @@ mod tests {
         let (engine, format) = (Engine::Postgres, ExportFormat::Sql);
         let mut writer =
             ExportWriter::selected(&mut out, format, engine, target, &selection, |_| {});
-        let column = |name: &str| Column {
-            name: name.into(),
-            type_name: String::new(),
-        };
         writer.begin_result(vec![column("id"), column("cost")]);
         let cost = Value::Text("12.34".into());
         writer.rows(vec![

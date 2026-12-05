@@ -8,6 +8,7 @@ const STYLE: &str = concat!(
     "body { font: 13px system-ui, sans-serif }",
     " table { border-collapse: collapse }",
     " th, td { border: 1px solid #ddd; padding: 4px 8px; white-space: pre-wrap;",
+    " overflow-wrap: anywhere;",
     " vertical-align: top; text-align: left }",
     " th { position: sticky; top: 0; background: #f4f4f5 }",
     " th.n { text-align: right }",

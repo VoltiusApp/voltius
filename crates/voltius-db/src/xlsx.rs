@@ -83,6 +83,7 @@ pub(crate) struct XlsxWriter<W: Write> {
     kinds: Vec<CellKind>,
     widths: Option<Vec<usize>>,
     sheets: usize,
+    filter_rows: Vec<u64>,
     open: Option<OpenSheet>,
     max_rows: u64,
     max_bytes: u64,
@@ -113,6 +114,7 @@ impl<W: Write> XlsxWriter<W> {
             kinds: Vec::new(),
             widths: None,
             sheets: 0,
+            filter_rows: Vec::new(),
             open: None,
             max_rows,
             max_bytes,
@@ -250,6 +252,7 @@ impl<W: Write> XlsxWriter<W> {
         push_column_name(self.columns.len().saturating_sub(1), &mut self.buf);
         let _ = write!(self.buf, "{last_row}\"/></worksheet>");
         self.flush_buf()?;
+        self.filter_rows.push(last_row);
         self.open = None;
         Ok(())
     }
@@ -296,7 +299,17 @@ impl<W: Write> XlsxWriter<W> {
             );
         }
         types.push_str("</Types>");
-        workbook.push_str("</sheets></workbook>");
+        let mut last_col = String::new();
+        push_column_name(self.columns.len().saturating_sub(1), &mut last_col);
+        workbook.push_str("</sheets><definedNames>");
+        for (i, last_row) in self.filter_rows.iter().enumerate() {
+            let _ = write!(
+                workbook,
+                "<definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"{i}\" hidden=\"1\">'Sheet{n}'!$A$1:${last_col}${last_row}</definedName>",
+                n = i + 1
+            );
+        }
+        workbook.push_str("</definedNames></workbook>");
         let _ = write!(
             rels,
             "<Relationship Id=\"rId{}\" Type=\"{REL_NS}/styles\" Target=\"styles.xml\"/></Relationships>",
@@ -512,8 +525,13 @@ pub(crate) fn cell_xml(
             false
         }
         Value::Int(i) => {
-            number_cell(col, row, "", i, out);
-            false
+            let text = i.to_string();
+            if excel_decimal(&text).is_some() {
+                number_cell(col, row, "", &text, out);
+                false
+            } else {
+                inline_cell(col, row, INLINE, &text, out)
+            }
         }
         Value::Float(f) if f.is_finite() => {
             number_cell(col, row, "", format_args!("{f:?}"), out);
@@ -540,38 +558,50 @@ pub(crate) fn cell_xml(
 }
 
 #[cfg(test)]
+fn read(archive: &mut zip::ZipArchive<std::io::Cursor<Vec<u8>>>, name: &str) -> String {
+    use std::io::Read as _;
+    let mut text = String::new();
+    archive
+        .by_name(name)
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
+    text
+}
+
+#[cfg(test)]
+pub(crate) fn sheet_xml(bytes: &[u8], n: usize) -> String {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).unwrap();
+    read(&mut archive, &format!("xl/worksheets/sheet{n}.xml"))
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Cursor, Read};
+    use std::io::Cursor;
     use zip::ZipArchive;
 
     type Archive = ZipArchive<Cursor<Vec<u8>>>;
 
-    fn build(columns: &[&str], rows: &[Vec<Value>], limits: Option<(u64, u64)>) -> (Archive, u64) {
+    fn build(
+        columns: &[&str],
+        kinds: Option<Vec<CellKind>>,
+        rows: &[Vec<Value>],
+        limits: Option<(u64, u64)>,
+    ) -> (Archive, u64) {
         let columns: Vec<String> = columns.iter().map(|c| c.to_string()).collect();
         let mut writer = match limits {
             Some((r, b)) => XlsxWriter::with_limits(Vec::new(), r, b),
             None => XlsxWriter::new(Vec::new()),
         };
-        writer
-            .begin(&columns, vec![CellKind::General; columns.len()])
-            .unwrap();
+        let kinds = kinds.unwrap_or_else(|| vec![CellKind::General; columns.len()]);
+        writer.begin(&columns, kinds).unwrap();
         writer.rows(rows).unwrap();
         let done = writer.finish().unwrap();
         (
             ZipArchive::new(Cursor::new(done.out)).unwrap(),
             done.cut_cells,
         )
-    }
-
-    fn read(archive: &mut Archive, name: &str) -> String {
-        let mut text = String::new();
-        archive
-            .by_name(name)
-            .unwrap()
-            .read_to_string(&mut text)
-            .unwrap();
-        text
     }
 
     #[test]
@@ -599,7 +629,7 @@ mod tests {
             ],
             vec![Value::Null; 5],
         ];
-        let (mut archive, cut) = build(&["id", "name", "ok", "score", "raw"], &rows, None);
+        let (mut archive, cut) = build(&["id", "name", "ok", "score", "raw"], None, &rows, None);
         assert_eq!(cut, 0);
         let mut names: Vec<String> = archive
             .file_names()
@@ -632,7 +662,7 @@ mod tests {
     #[test]
     fn escapes_what_xml_cannot_carry() {
         let rows = vec![vec![Value::Text("a\u{1}b _x0041_ ".into())]];
-        let (mut archive, _) = build(&["t"], &rows, None);
+        let (mut archive, _) = build(&["t"], None, &rows, None);
         let sheet = read(&mut archive, "xl/worksheets/sheet1.xml");
         assert!(sheet.contains("a_x0001_b _x005F_x0041_ "));
         assert!(sheet.contains("xml:space=\"preserve\""));
@@ -644,7 +674,7 @@ mod tests {
             Value::Text("é".repeat(40_000)),
             Value::Text("a".repeat(32_767)),
         ]];
-        let (mut archive, cut) = build(&["a", "b"], &rows, None);
+        let (mut archive, cut) = build(&["a", "b"], None, &rows, None);
         assert_eq!(cut, 1);
         let sheet = read(&mut archive, "xl/worksheets/sheet1.xml");
         assert_eq!(sheet.matches('é').count(), 32_767);
@@ -653,7 +683,7 @@ mod tests {
     #[test]
     fn rolls_over_to_a_new_sheet() {
         let rows: Vec<Vec<Value>> = (1..=3).map(|i| vec![Value::Int(i)]).collect();
-        let (mut archive, _) = build(&["n"], &rows, Some((3, u64::MAX)));
+        let (mut archive, _) = build(&["n"], None, &rows, Some((3, u64::MAX)));
         let first = read(&mut archive, "xl/worksheets/sheet1.xml");
         let second = read(&mut archive, "xl/worksheets/sheet2.xml");
         assert!(first.contains("<c r=\"A1\" s=\"1\""));
@@ -666,9 +696,46 @@ mod tests {
         let workbook = read(&mut archive, "xl/workbook.xml");
         assert!(workbook.contains("name=\"Sheet1\""));
         assert!(workbook.contains("name=\"Sheet2\""));
+        assert!(workbook.contains(
+            "<definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'Sheet1'!$A$1:$A$3</definedName>"
+        ));
+        assert!(workbook.contains(
+            "<definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"1\" hidden=\"1\">'Sheet2'!$A$1:$A$2</definedName>"
+        ));
         let types = read(&mut archive, "[Content_Types].xml");
         assert!(types.contains("/xl/worksheets/sheet1.xml"));
         assert!(types.contains("/xl/worksheets/sheet2.xml"));
+    }
+
+    #[test]
+    fn rolls_over_when_a_sheet_reaches_the_byte_limit() {
+        let rows: Vec<Vec<Value>> = (1..=2).map(|i| vec![Value::Int(i)]).collect();
+        let (mut archive, _) = build(&["n"], None, &rows, Some((u64::MAX, 1)));
+        let first = read(&mut archive, "xl/worksheets/sheet1.xml");
+        let second = read(&mut archive, "xl/worksheets/sheet2.xml");
+        assert!(first.contains("<c r=\"A2\"><v>1</v></c>"));
+        assert!(second.contains("<c r=\"A1\" s=\"1\""));
+        assert!(second.contains("<c r=\"A2\"><v>2</v></c>"));
+        assert!(!second.contains("<v>1</v>"));
+    }
+
+    #[test]
+    fn integers_beyond_fifteen_digits_stay_exact_as_text() {
+        let cell = |i: i64| {
+            let mut out = String::new();
+            cell_xml(0, 2, &Value::Int(i), CellKind::General, &mut out);
+            out
+        };
+        assert_eq!(
+            cell(999_999_999_999_999),
+            "<c r=\"A2\"><v>999999999999999</v></c>"
+        );
+        assert_eq!(cell(-42), "<c r=\"A2\"><v>-42</v></c>");
+        for i in [4_111_111_111_111_111, i64::MIN] {
+            let out = cell(i);
+            assert!(out.contains("t=\"inlineStr\""), "{out}");
+            assert!(out.contains(&format!("<t>{i}</t>")), "{out}");
+        }
     }
 
     #[test]
@@ -681,7 +748,7 @@ mod tests {
 
     #[test]
     fn empty_result_is_a_valid_workbook() {
-        let (mut archive, _) = build(&["a", "b"], &[], None);
+        let (mut archive, _) = build(&["a", "b"], None, &[], None);
         let sheet = read(&mut archive, "xl/worksheets/sheet1.xml");
         assert!(sheet.contains("<c r=\"A1\" s=\"1\""));
         assert!(sheet.contains("<c r=\"B1\" s=\"1\""));
@@ -725,18 +792,12 @@ mod tests {
 
     #[test]
     fn typed_cells() {
-        let columns = vec!["d".to_string(), "n".to_string()];
-        let mut writer = XlsxWriter::new(Vec::new());
-        writer
-            .begin(&columns, vec![CellKind::Date, CellKind::Decimal])
-            .unwrap();
-        writer
-            .rows(&[vec![
-                Value::Text("2024-02-29".into()),
-                Value::Text("99999999999999999".into()),
-            ]])
-            .unwrap();
-        let mut archive = ZipArchive::new(Cursor::new(writer.finish().unwrap().out)).unwrap();
+        let rows = [vec![
+            Value::Text("2024-02-29".into()),
+            Value::Text("99999999999999999".into()),
+        ]];
+        let kinds = Some(vec![CellKind::Date, CellKind::Decimal]);
+        let (mut archive, _) = build(&["d", "n"], kinds, &rows, None);
         let sheet = read(&mut archive, "xl/worksheets/sheet1.xml");
         assert!(sheet.contains("<c r=\"A2\" s=\"2\"><v>45351</v></c>"));
         assert!(sheet.contains("<c r=\"B2\" t=\"inlineStr\"><is><t>99999999999999999</t></is></c>"));
