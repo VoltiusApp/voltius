@@ -101,20 +101,29 @@ export function MonitorTable<T>({ columns, minWidth, rows, rowKey, rowProps, emp
   );
 }
 
-export function MobileRows<T>({ rows, rowKey, render, empty, ...data }: {
-  rows: T[]; rowKey: (row: T) => string | number; render: (row: T) => ReactNode; empty: string;
-} & DataAttributes) {
+interface RowsProps<T> { rows: T[]; rowKey: (row: T) => string | number; render: (row: T) => ReactNode }
+
+/** Mobile rows in one card, a hairline between them. */
+export function RowCard<T>({ rows, rowKey, render, className = "mx-4" }: RowsProps<T> & { className?: string }) {
+  return (
+    <div className={`${className} ${CARD_PANE}`}>
+      {rows.map((row, i) => (
+        <Fragment key={rowKey(row)}>
+          {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}
+          {render(row)}
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+export const MOBILE_SCROLL = "flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-4";
+
+export function MobileRows<T>({ rows, rowKey, render, empty, ...data }: RowsProps<T> & { empty: string } & DataAttributes) {
   if (!rows.length) return <EmptyNote>{empty}</EmptyNote>;
   return (
-    <div {...data} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-4" style={{ overscrollBehavior: "contain" }}>
-      <div className={`mx-4 ${CARD_PANE}`}>
-        {rows.map((row, i) => (
-          <Fragment key={rowKey(row)}>
-            {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}
-            {render(row)}
-          </Fragment>
-        ))}
-      </div>
+    <div {...data} className={MOBILE_SCROLL} style={{ overscrollBehavior: "contain" }}>
+      <RowCard rows={rows} rowKey={rowKey} render={render} />
     </div>
   );
 }

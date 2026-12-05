@@ -862,7 +862,170 @@
           "nameTaken": "That name already exists",
           "passwordRequired": "Enter a password",
           "passwordNul": "A password can't contain a NUL character",
-          "passwordMismatch": "The passwords don't match"
+          "passwordMismatch": "The passwords don't match",
+          "loginRequired": "Choose a server login"
+        },
+        "loading": "Reading users and roles…",
+        "refresh": "Refresh",
+        "refreshFailed": "Couldn't refresh: {{error}}",
+        "filter": "Filter users and roles",
+        "choose": "Choose a user or role to see its memberships and privileges",
+        "actions": "Actions",
+        "review": "Review statements",
+        "empty": {
+          "none": "No users or roles",
+          "filtered": "No user or role matches the filter"
+        },
+        "group": {
+          "logins": "Logins without a user here"
+        },
+        "kind": {
+          "user": "User",
+          "role": "Role",
+          "login": "Server login"
+        },
+        "badge": {
+          "you": "You",
+          "superuser": "Superuser",
+          "disabled": "Disabled",
+          "noLogin": "Can't log in"
+        },
+        "flag": {
+          "superuser": "Superuser",
+          "createDb": "Can create databases",
+          "createRole": "Can create roles",
+          "replication": "Replication",
+          "bypassRls": "Bypasses row security",
+          "locked": "Locked",
+          "passwordExpired": "Password expired",
+          "disabled": "Disabled"
+        },
+        "action": {
+          "create": "Create",
+          "password": "Change password",
+          "enableLogin": "Enable login",
+          "disableLogin": "Disable login",
+          "drop": "Drop",
+          "addToDatabase": "Add to this database",
+          "grant": "Grant privileges",
+          "revokeAll": "Revoke all on this object",
+          "revokeOne": "Revoke {{privilege}}"
+        },
+        "memberOf": {
+          "title": "Member of",
+          "add": "Add to role…",
+          "remove": "Remove from {{role}}",
+          "empty": "Not a member of any role",
+          "noTargets": "There is no role to add it to"
+        },
+        "members": {
+          "title": "Members",
+          "empty": "No members"
+        },
+        "grants": {
+          "title": "Privileges",
+          "loading": "Reading privileges…",
+          "empty": "No privileges granted directly",
+          "object": "Object",
+          "privileges": "Privileges",
+          "actions": "Revoke"
+        },
+        "grantState": {
+          "withGrantOption": "grant option",
+          "denied": "denied"
+        },
+        "grantStateTip": {
+          "withGrantOption": "Can grant this privilege to others",
+          "denied": "Explicitly denied; revoking removes the deny"
+        },
+        "objectKind": {
+          "server": "Server",
+          "database": "Database",
+          "schema": "Schema",
+          "table": "Table or view",
+          "column": "Column",
+          "sequence": "Sequence",
+          "function": "Function",
+          "procedure": "Procedure"
+        },
+        "note": {
+          "accountsFromGrants": "Without access to mysql.user, accounts are read from their grants: roles and memberships aren't shown.",
+          "loginsLimited": "Without VIEW ANY DEFINITION or ALTER ANY LOGIN, only some server logins are listed.",
+          "grantsUnavailable": "Some privileges couldn't be read: {{message}}"
+        },
+        "create": {
+          "title": "Create user or role",
+          "kind": "What to create",
+          "noLogins": "Every server login already has a user in this database",
+          "kindLabel": {
+            "user": "User",
+            "role": "Role",
+            "login": "New login and user",
+            "existing": "User for an existing login"
+          },
+          "kindDetail": {
+            "user": "An account that logs in with a password",
+            "role": "A set of privileges to give to users",
+            "login": "A server login with a password, and its user in this database",
+            "existing": "A user in this database for a server login that has none"
+          }
+        },
+        "field": {
+          "name": "Name",
+          "host": "Host",
+          "login": "Server login",
+          "canLogin": "Can log in",
+          "canLoginHint": "Without it, this is a role that others are made members of",
+          "password": "Password",
+          "passwordOptional": "Password (optional)",
+          "repeat": "Repeat the password"
+        },
+        "password": {
+          "title": "Change the password of {{name}}"
+        },
+        "grant": {
+          "title": "Grant privileges to {{name}}",
+          "kind": "Object type",
+          "object": "Object",
+          "privileges": "Privileges",
+          "chooseObject": "Choose an object",
+          "choosePrivilege": "Choose at least one privilege",
+          "noDatabase": "This tab has no database",
+          "noObjects": "There is nothing of this type in this database",
+          "loadingObjects": "Reading the database's objects…",
+          "withGrantOption": "With grant option",
+          "withGrantOptionHint": "It can grant these privileges to others",
+          "nothing": "This server offers no privileges to grant here"
+        },
+        "confirm": {
+          "createUser": "Create user {{name}}?",
+          "createRole": "Create role {{name}}?",
+          "drop": "Drop {{name}}?",
+          "password": "Change the password of {{name}}?",
+          "enableLogin": "Enable login for {{name}}?",
+          "disableLogin": "Disable login for {{name}}?",
+          "grant": "Grant privileges to {{name}}?",
+          "revoke": "Revoke privileges from {{name}}?",
+          "addMember": "Add {{name}} to a role?",
+          "removeMember": "Remove {{name}} from a role?",
+          "message": "These statements run on the server:",
+          "dropMessage": "This can't be undone. These statements run on the server:",
+          "host": "On {{name}}",
+          "run": "Run",
+          "busy": "Running…",
+          "preparing": "Preparing…"
+        },
+        "done": {
+          "createUser": "User {{name}} created",
+          "createRole": "Role {{name}} created",
+          "drop": "{{name}} dropped",
+          "password": "Password of {{name}} changed",
+          "enableLogin": "Login enabled for {{name}}",
+          "disableLogin": "Login disabled for {{name}}",
+          "grant": "Privileges granted to {{name}}",
+          "revoke": "Privileges revoked from {{name}}",
+          "addMember": "{{name}} added to the role",
+          "removeMember": "{{name}} removed from the role"
         }
       },
       "writes": {

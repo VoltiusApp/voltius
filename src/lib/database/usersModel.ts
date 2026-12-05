@@ -1,5 +1,7 @@
 import type { DatabaseEngine } from "@/types";
-import type { DbGrant, DbGrantObject, DbGrantObjectKind, DbPrincipal, DbPrincipalId, DbPrincipalKind } from "@/services/database";
+import type {
+  DbGrant, DbGrantObject, DbGrantObjectKind, DbPrincipal, DbPrincipalId, DbPrincipalKind, DbSchemaTree,
+} from "@/services/database";
 import { searchMatcher } from "@/utils/search";
 
 export interface UsersPrefs {
@@ -83,6 +85,24 @@ export function objectLabel(engine: DatabaseEngine, { kind, schema, name, detail
   return engine === "postgres" && (kind === "function" || kind === "procedure") ? `${qualified}(${detail ?? ""})` : qualified;
 }
 
+/** What a grant of `kind` can name: the tab's database itself, or the objects of its schema tree. */
+export function grantTargets(engine: DatabaseEngine, kind: DbGrantObjectKind, database: string | null, tree: DbSchemaTree | null): DbGrantObject[] {
+  const target = (schema: string | null, name: string | null, detail: string | null = null): DbGrantObject => ({ kind, schema, name, detail });
+  if (kind === "database") return database === null ? [] : [target(null, database)];
+  const schemas = tree?.schemas ?? [];
+  switch (kind) {
+    case "schema": return schemas.map((s) => target(s.name, null));
+    case "table": return schemas.flatMap((s) => s.tables.map((tb) => target(s.name, tb.name)));
+    case "sequence": return schemas.flatMap((s) => s.sequences.map((q) => target(s.name, q.name)));
+    case "function":
+    case "procedure":
+      return schemas.flatMap((s) => s.routines
+        .filter((r) => r.kind === kind)
+        .map((r) => target(s.name, r.name, engine === "postgres" ? r.arguments ?? "" : null)));
+    default: return [];
+  }
+}
+
 const NAME_LIMIT = 128;
 const P = "database.tools.users.problem";
 
@@ -107,13 +127,26 @@ export interface UsersContext { engine: DatabaseEngine; readOnly: boolean; conne
 
 const R = "database.tools.users.reason";
 
+const loginOff = (p: DbPrincipal) => p.flags.includes("disabled") || p.flags.includes("locked");
+
 const lacksLogin = (engine: DatabaseEngine, p: DbPrincipal) =>
-  p.kind === "role" ? engine !== "postgres" : engine === "mssql" && p.kind === "user" && !p.canLogin;
+  p.kind === "role" ? engine !== "postgres" : engine === "mssql" && p.kind === "user" && !p.canLogin && !loginOff(p);
+
+/** Whether the principal's login is on, as Enable/Disable login switches it. */
+export function loginEnabled(engine: DatabaseEngine, p: DbPrincipal): boolean {
+  if (engine === "postgres") return p.canLogin;
+  return !p.flags.includes(engine === "mssql" ? "disabled" : "locked");
+}
+
+/** The i18n key of why nothing can be changed now (Create included), or null. */
+export const changeBlocked = ({ readOnly, connected }: UsersContext): string | null =>
+  (!connected ? "database.tools.reason.disconnected" : readOnly ? "database.tools.reason.readOnly" : null);
 
 /** The i18n key of why the action can't be done on this principal now, or null. */
-export function actionBlocked(action: UsersAction, principal: DbPrincipal, { engine, readOnly, connected }: UsersContext): string | null {
-  if (!connected) return "database.tools.reason.disconnected";
-  if (readOnly) return "database.tools.reason.readOnly";
+export function actionBlocked(action: UsersAction, principal: DbPrincipal, ctx: UsersContext): string | null {
+  const blocked = changeBlocked(ctx);
+  if (blocked) return blocked;
+  const { engine } = ctx;
   switch (action) {
     case "drop":
       if (principal.current) return `${R}.ownAccount`;

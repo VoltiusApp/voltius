@@ -917,7 +917,170 @@
           "nameTaken": "Ce nom existe déjà",
           "passwordRequired": "Saisissez un mot de passe",
           "passwordNul": "Un mot de passe ne peut pas contenir le caractère NUL",
-          "passwordMismatch": "Les mots de passe ne correspondent pas"
+          "passwordMismatch": "Les mots de passe ne correspondent pas",
+          "loginRequired": "Choisissez une connexion du serveur"
+        },
+        "loading": "Lecture des utilisateurs et des rôles…",
+        "refresh": "Actualiser",
+        "refreshFailed": "Échec de l'actualisation : {{error}}",
+        "filter": "Filtrer les utilisateurs et les rôles",
+        "choose": "Choisissez un utilisateur ou un rôle pour voir ses appartenances et ses privilèges",
+        "actions": "Actions",
+        "review": "Vérifier les instructions",
+        "empty": {
+          "none": "Aucun utilisateur ni rôle",
+          "filtered": "Aucun utilisateur ni rôle ne correspond au filtre"
+        },
+        "group": {
+          "logins": "Connexions sans utilisateur dans cette base"
+        },
+        "kind": {
+          "user": "Utilisateur",
+          "role": "Rôle",
+          "login": "Connexion serveur"
+        },
+        "badge": {
+          "you": "Vous",
+          "superuser": "Superutilisateur",
+          "disabled": "Désactivé",
+          "noLogin": "Sans connexion"
+        },
+        "flag": {
+          "superuser": "Superutilisateur",
+          "createDb": "Peut créer des bases",
+          "createRole": "Peut créer des rôles",
+          "replication": "Réplication",
+          "bypassRls": "Contourne la sécurité des lignes",
+          "locked": "Verrouillé",
+          "passwordExpired": "Mot de passe expiré",
+          "disabled": "Désactivé"
+        },
+        "action": {
+          "create": "Créer",
+          "password": "Changer le mot de passe",
+          "enableLogin": "Activer la connexion",
+          "disableLogin": "Désactiver la connexion",
+          "drop": "Supprimer",
+          "addToDatabase": "Ajouter à cette base",
+          "grant": "Accorder des privilèges",
+          "revokeAll": "Tout révoquer sur cet objet",
+          "revokeOne": "Révoquer {{privilege}}"
+        },
+        "memberOf": {
+          "title": "Membre de",
+          "add": "Ajouter à un rôle…",
+          "remove": "Retirer de {{role}}",
+          "empty": "Membre d'aucun rôle",
+          "noTargets": "Aucun rôle auquel l'ajouter"
+        },
+        "members": {
+          "title": "Membres",
+          "empty": "Aucun membre"
+        },
+        "grants": {
+          "title": "Privilèges",
+          "loading": "Lecture des privilèges…",
+          "empty": "Aucun privilège accordé directement",
+          "object": "Objet",
+          "privileges": "Privilèges",
+          "actions": "Révoquer"
+        },
+        "grantState": {
+          "withGrantOption": "peut accorder",
+          "denied": "refusé"
+        },
+        "grantStateTip": {
+          "withGrantOption": "Peut accorder ce privilège à d'autres",
+          "denied": "Refusé explicitement ; révoquer lève le refus"
+        },
+        "objectKind": {
+          "server": "Serveur",
+          "database": "Base de données",
+          "schema": "Schéma",
+          "table": "Table ou vue",
+          "column": "Colonne",
+          "sequence": "Séquence",
+          "function": "Fonction",
+          "procedure": "Procédure"
+        },
+        "note": {
+          "accountsFromGrants": "Sans accès à mysql.user, les comptes sont lus depuis leurs privilèges : les rôles et les appartenances ne sont pas affichés.",
+          "loginsLimited": "Sans VIEW ANY DEFINITION ni ALTER ANY LOGIN, seules certaines connexions du serveur sont listées.",
+          "grantsUnavailable": "Certains privilèges n'ont pas pu être lus : {{message}}"
+        },
+        "create": {
+          "title": "Créer un utilisateur ou un rôle",
+          "kind": "Ce qui est créé",
+          "noLogins": "Chaque connexion du serveur a déjà un utilisateur dans cette base",
+          "kindLabel": {
+            "user": "Utilisateur",
+            "role": "Rôle",
+            "login": "Nouvelle connexion et utilisateur",
+            "existing": "Utilisateur pour une connexion existante"
+          },
+          "kindDetail": {
+            "user": "Un compte qui se connecte avec un mot de passe",
+            "role": "Un ensemble de privilèges à donner aux utilisateurs",
+            "login": "Une connexion du serveur avec un mot de passe, et son utilisateur dans cette base",
+            "existing": "Un utilisateur dans cette base pour une connexion du serveur qui n'en a pas"
+          }
+        },
+        "field": {
+          "name": "Nom",
+          "host": "Hôte",
+          "login": "Connexion serveur",
+          "canLogin": "Peut se connecter",
+          "canLoginHint": "Sans cela, c'est un rôle dont d'autres deviennent membres",
+          "password": "Mot de passe",
+          "passwordOptional": "Mot de passe (facultatif)",
+          "repeat": "Répéter le mot de passe"
+        },
+        "password": {
+          "title": "Changer le mot de passe de {{name}}"
+        },
+        "grant": {
+          "title": "Accorder des privilèges à {{name}}",
+          "kind": "Type d'objet",
+          "object": "Objet",
+          "privileges": "Privilèges",
+          "chooseObject": "Choisissez un objet",
+          "choosePrivilege": "Choisissez au moins un privilège",
+          "noDatabase": "Cet onglet n'a pas de base de données",
+          "noObjects": "Rien de ce type dans cette base",
+          "loadingObjects": "Lecture des objets de la base…",
+          "withGrantOption": "Avec droit de transmission",
+          "withGrantOptionHint": "Il pourra accorder ces privilèges à d'autres",
+          "nothing": "Ce serveur ne propose ici aucun privilège à accorder"
+        },
+        "confirm": {
+          "createUser": "Créer l'utilisateur {{name}} ?",
+          "createRole": "Créer le rôle {{name}} ?",
+          "drop": "Supprimer {{name}} ?",
+          "password": "Changer le mot de passe de {{name}} ?",
+          "enableLogin": "Activer la connexion de {{name}} ?",
+          "disableLogin": "Désactiver la connexion de {{name}} ?",
+          "grant": "Accorder des privilèges à {{name}} ?",
+          "revoke": "Révoquer des privilèges de {{name}} ?",
+          "addMember": "Ajouter {{name}} à un rôle ?",
+          "removeMember": "Retirer {{name}} d'un rôle ?",
+          "message": "Ces instructions s'exécutent sur le serveur :",
+          "dropMessage": "Cette action est irréversible. Ces instructions s'exécutent sur le serveur :",
+          "host": "Sur {{name}}",
+          "run": "Exécuter",
+          "busy": "Exécution…",
+          "preparing": "Préparation…"
+        },
+        "done": {
+          "createUser": "Utilisateur {{name}} créé",
+          "createRole": "Rôle {{name}} créé",
+          "drop": "{{name}} supprimé",
+          "password": "Mot de passe de {{name}} changé",
+          "enableLogin": "Connexion activée pour {{name}}",
+          "disableLogin": "Connexion désactivée pour {{name}}",
+          "grant": "Privilèges accordés à {{name}}",
+          "revoke": "Privilèges révoqués de {{name}}",
+          "addMember": "{{name}} ajouté au rôle",
+          "removeMember": "{{name}} retiré du rôle"
         }
       },
       "writes": {

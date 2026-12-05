@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { DbGrant, DbGrantObject, DbPrincipal, DbPrincipalId } from "@/services/database";
+import type { DbGrant, DbGrantObject, DbPrincipal, DbPrincipalId, DbSchemaTree } from "@/services/database";
 import {
-  actionBlocked, filterPrincipals, groupGrants, membersOf, nameProblem, objectLabel, passwordProblem, principalKey, roleTargets, sortPrincipals,
+  actionBlocked, filterPrincipals, grantTargets, groupGrants, loginEnabled, membersOf, nameProblem, objectLabel, passwordProblem, principalKey, roleTargets, sortPrincipals,
   usersPrefs, USERS_DEFAULTS, type UsersContext,
 } from "./usersModel";
 
@@ -208,9 +208,59 @@ describe("actionBlocked", () => {
     expect(actionBlocked("password", principal("lg", { kind: "login" }), ctxMssql)).toBeNull();
   });
 
+  it("lets a SQL Server user whose login is disabled have it enabled again", () => {
+    const off = principal("off", { canLogin: false, flags: ["disabled"] });
+    expect(actionBlocked("login", off, { ...ctx, engine: "mssql" })).toBeNull();
+    expect(actionBlocked("password", off, { ...ctx, engine: "mssql" })).toBeNull();
+  });
+
   it("keeps grants, revokes and memberships off a login with no user in this database", () => {
     const login = principal("lg", { kind: "login" });
     for (const action of ["grant", "revoke", "member"] as const) expect(actionBlocked(action, login, { ...ctx, engine: "mssql" })).toBe(`${R}.loginOnly`);
     expect(actionBlocked("drop", login, { ...ctx, engine: "mssql" })).toBeNull();
+  });
+});
+
+describe("loginEnabled", () => {
+  it("reads PostgreSQL's LOGIN, MySQL's account lock and SQL Server's disabled login", () => {
+    expect(loginEnabled("postgres", principal("r", { kind: "role", canLogin: false }))).toBe(false);
+    expect(loginEnabled("postgres", principal("u"))).toBe(true);
+    expect(loginEnabled("mysql", principal("u", { canLogin: false, flags: ["locked"] }))).toBe(false);
+    expect(loginEnabled("mariadb", principal("u"))).toBe(true);
+    expect(loginEnabled("mssql", principal("u", { canLogin: false, flags: ["disabled"] }))).toBe(false);
+    expect(loginEnabled("mssql", principal("u", { flags: ["locked"] }))).toBe(true);
+  });
+});
+
+describe("grantTargets", () => {
+  const tree: DbSchemaTree = {
+    schemas: [{
+      name: "app",
+      tables: [{ name: "orders", kind: "table", columns: [], rows: null }, { name: "open_orders", kind: "view", columns: [], rows: null }],
+      routines: [
+        { name: "total", kind: "function", arguments: "integer, text", returns: "numeric" },
+        { name: "purge", kind: "procedure", arguments: null, returns: null },
+      ],
+      triggers: [],
+      sequences: [{ name: "orders_id_seq", type_name: "bigint" }],
+    }],
+  };
+
+  it("names the tab's database for a database grant, and nothing without one", () => {
+    expect(grantTargets("postgres", "database", "shop", null)).toEqual([object("database", null, "shop")]);
+    expect(grantTargets("mysql", "database", null, tree)).toEqual([]);
+  });
+
+  it("lists schemas, tables with views, and sequences from the tree", () => {
+    expect(grantTargets("postgres", "schema", "shop", tree)).toEqual([object("schema", "app", null)]);
+    expect(grantTargets("postgres", "table", "shop", tree).map((o) => o.name)).toEqual(["orders", "open_orders"]);
+    expect(grantTargets("postgres", "sequence", "shop", tree)).toEqual([object("sequence", "app", "orders_id_seq")]);
+    expect(grantTargets("postgres", "table", "shop", null)).toEqual([]);
+  });
+
+  it("keeps PostgreSQL routine arguments, which tell overloads apart, and only there", () => {
+    expect(grantTargets("postgres", "function", "shop", tree)).toEqual([object("function", "app", "total", "integer, text")]);
+    expect(grantTargets("postgres", "procedure", "shop", tree)).toEqual([object("procedure", "app", "purge", "")]);
+    expect(grantTargets("mysql", "function", "shop", tree)).toEqual([object("function", "app", "total")]);
   });
 });

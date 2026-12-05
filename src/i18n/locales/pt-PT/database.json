@@ -917,7 +917,170 @@
           "nameTaken": "Esse nome já existe",
           "passwordRequired": "Introduza uma palavra-passe",
           "passwordNul": "Uma palavra-passe não pode conter o caráter NUL",
-          "passwordMismatch": "As palavras-passe não coincidem"
+          "passwordMismatch": "As palavras-passe não coincidem",
+          "loginRequired": "Escolha um início de sessão do servidor"
+        },
+        "loading": "A ler utilizadores e funções…",
+        "refresh": "Atualizar",
+        "refreshFailed": "Não foi possível atualizar: {{error}}",
+        "filter": "Filtrar utilizadores e funções",
+        "choose": "Escolha um utilizador ou função para ver as suas associações e privilégios",
+        "actions": "Ações",
+        "review": "Rever instruções",
+        "empty": {
+          "none": "Nenhum utilizador ou função",
+          "filtered": "Nenhum utilizador ou função corresponde ao filtro"
+        },
+        "group": {
+          "logins": "Inícios de sessão sem utilizador nesta base"
+        },
+        "kind": {
+          "user": "Utilizador",
+          "role": "Função",
+          "login": "Início de sessão do servidor"
+        },
+        "badge": {
+          "you": "Você",
+          "superuser": "Superutilizador",
+          "disabled": "Desativado",
+          "noLogin": "Sem início de sessão"
+        },
+        "flag": {
+          "superuser": "Superutilizador",
+          "createDb": "Pode criar bases de dados",
+          "createRole": "Pode criar funções",
+          "replication": "Replicação",
+          "bypassRls": "Ignora a segurança de linhas",
+          "locked": "Bloqueado",
+          "passwordExpired": "Palavra-passe expirada",
+          "disabled": "Desativado"
+        },
+        "action": {
+          "create": "Criar",
+          "password": "Alterar palavra-passe",
+          "enableLogin": "Ativar início de sessão",
+          "disableLogin": "Desativar início de sessão",
+          "drop": "Eliminar",
+          "addToDatabase": "Adicionar a esta base de dados",
+          "grant": "Conceder privilégios",
+          "revokeAll": "Revogar tudo neste objeto",
+          "revokeOne": "Revogar {{privilege}}"
+        },
+        "memberOf": {
+          "title": "Membro de",
+          "add": "Adicionar a uma função…",
+          "remove": "Remover de {{role}}",
+          "empty": "Não é membro de nenhuma função",
+          "noTargets": "Não há nenhuma função à qual o adicionar"
+        },
+        "members": {
+          "title": "Membros",
+          "empty": "Nenhum membro"
+        },
+        "grants": {
+          "title": "Privilégios",
+          "loading": "A ler privilégios…",
+          "empty": "Nenhum privilégio concedido diretamente",
+          "object": "Objeto",
+          "privileges": "Privilégios",
+          "actions": "Revogar"
+        },
+        "grantState": {
+          "withGrantOption": "pode conceder",
+          "denied": "negado"
+        },
+        "grantStateTip": {
+          "withGrantOption": "Pode conceder este privilégio a outros",
+          "denied": "Negado explicitamente; revogar remove a negação"
+        },
+        "objectKind": {
+          "server": "Servidor",
+          "database": "Base de dados",
+          "schema": "Esquema",
+          "table": "Tabela ou vista",
+          "column": "Coluna",
+          "sequence": "Sequência",
+          "function": "Função",
+          "procedure": "Procedimento"
+        },
+        "note": {
+          "accountsFromGrants": "Sem acesso a mysql.user, as contas são lidas a partir das permissões: as funções e associações não são mostradas.",
+          "loginsLimited": "Sem VIEW ANY DEFINITION ou ALTER ANY LOGIN, só alguns inícios de sessão do servidor são listados.",
+          "grantsUnavailable": "Não foi possível ler alguns privilégios: {{message}}"
+        },
+        "create": {
+          "title": "Criar utilizador ou função",
+          "kind": "O que criar",
+          "noLogins": "Todos os inícios de sessão do servidor já têm um utilizador nesta base de dados",
+          "kindLabel": {
+            "user": "Utilizador",
+            "role": "Função",
+            "login": "Novo início de sessão e utilizador",
+            "existing": "Utilizador para um início de sessão existente"
+          },
+          "kindDetail": {
+            "user": "Uma conta que inicia sessão com palavra-passe",
+            "role": "Um conjunto de privilégios a dar a utilizadores",
+            "login": "Um início de sessão do servidor com palavra-passe, e o seu utilizador nesta base de dados",
+            "existing": "Um utilizador nesta base de dados para um início de sessão do servidor que ainda não tem"
+          }
+        },
+        "field": {
+          "name": "Nome",
+          "host": "Anfitrião",
+          "login": "Início de sessão do servidor",
+          "canLogin": "Pode iniciar sessão",
+          "canLoginHint": "Sem isto, é uma função da qual outros se tornam membros",
+          "password": "Palavra-passe",
+          "passwordOptional": "Palavra-passe (opcional)",
+          "repeat": "Repita a palavra-passe"
+        },
+        "password": {
+          "title": "Alterar a palavra-passe de {{name}}"
+        },
+        "grant": {
+          "title": "Conceder privilégios a {{name}}",
+          "kind": "Tipo de objeto",
+          "object": "Objeto",
+          "privileges": "Privilégios",
+          "chooseObject": "Escolha um objeto",
+          "choosePrivilege": "Escolha pelo menos um privilégio",
+          "noDatabase": "Este separador não tem base de dados",
+          "noObjects": "Não há nada deste tipo nesta base de dados",
+          "loadingObjects": "A ler os objetos da base de dados…",
+          "withGrantOption": "Com opção de concessão",
+          "withGrantOptionHint": "Poderá conceder estes privilégios a outros",
+          "nothing": "Este servidor não oferece privilégios para conceder aqui"
+        },
+        "confirm": {
+          "createUser": "Criar o utilizador {{name}}?",
+          "createRole": "Criar a função {{name}}?",
+          "drop": "Eliminar {{name}}?",
+          "password": "Alterar a palavra-passe de {{name}}?",
+          "enableLogin": "Ativar o início de sessão de {{name}}?",
+          "disableLogin": "Desativar o início de sessão de {{name}}?",
+          "grant": "Conceder privilégios a {{name}}?",
+          "revoke": "Revogar privilégios de {{name}}?",
+          "addMember": "Adicionar {{name}} a uma função?",
+          "removeMember": "Remover {{name}} de uma função?",
+          "message": "Estas instruções são executadas no servidor:",
+          "dropMessage": "Isto não pode ser anulado. Estas instruções são executadas no servidor:",
+          "host": "Em {{name}}",
+          "run": "Executar",
+          "busy": "A executar…",
+          "preparing": "A preparar…"
+        },
+        "done": {
+          "createUser": "Utilizador {{name}} criado",
+          "createRole": "Função {{name}} criada",
+          "drop": "{{name}} eliminado",
+          "password": "Palavra-passe de {{name}} alterada",
+          "enableLogin": "Início de sessão de {{name}} ativado",
+          "disableLogin": "Início de sessão de {{name}} desativado",
+          "grant": "Privilégios concedidos a {{name}}",
+          "revoke": "Privilégios revogados de {{name}}",
+          "addMember": "{{name}} adicionado à função",
+          "removeMember": "{{name}} removido da função"
         }
       },
       "writes": {
