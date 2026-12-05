@@ -618,7 +618,7 @@ fn fill_checks(found: &mut [ConstraintDetail], rows: Vec<Vec<Value>>) {
 
 fn not_found(table: &TableRef) -> DbError {
     let message = format!("Table {}.{} not found", table.schema, table.table);
-    DbError::new(DbErrorKind::Other, message)
+    DbError::new(DbErrorKind::NotFound, message)
 }
 
 fn qualified(engine: Engine, table: &TableRef) -> String {
@@ -835,7 +835,7 @@ pub(crate) fn constraint_sql(engine: Engine, constraint: &ConstraintDetail) -> S
 }
 
 /// PostgreSQL and SQL Server keep no CREATE TABLE text, so it is rebuilt from the catalog.
-fn built_ddl(
+pub(crate) fn built_ddl(
     engine: Engine,
     table: &TableRef,
     details: &TableDetails,

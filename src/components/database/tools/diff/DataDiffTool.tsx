@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { dataScriptBlocker, foldsNames, scopeTables, tablePairs, type TablePair } from "@/lib/database/diffModel";
+import { dataScriptBlocker, foldsNames, tablePairs, type TablePair } from "@/lib/database/diffModel";
 import { dumpFileName } from "@/lib/database/dumpModel";
 import { tableTarget } from "@/stores/databaseStore";
 import { useDataDiffState, useDatabaseDataDiffStore } from "@/stores/databaseDataDiffStore";
@@ -15,14 +15,7 @@ import { DataDiffTables } from "./DataDiffTables";
 import { DiffFooter } from "./DiffFooter";
 import { DiffSidesSection } from "./DiffSides";
 import { noSqlText } from "./diffText";
-import { useDiffSides, type DiffEnd } from "./useDiffSides";
-
-function useScope(end: DiffEnd | null) {
-  const tree = end?.tree ?? null;
-  const engine = end?.engine;
-  const schema = end?.schema?.value ?? null;
-  return useMemo(() => (engine ? scopeTables(tree, engine, schema) : null), [tree, engine, schema]);
-}
+import { useDiffSides, useScope } from "./useDiffSides";
 
 export function DataDiffTool(props: ToolViewProps) {
   const { sessionId, tab, layout } = props;

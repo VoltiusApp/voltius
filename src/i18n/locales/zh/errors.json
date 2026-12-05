@@ -84,6 +84,8 @@
     "db-cancelled": "查询已取消。",
     "db-closed": "与数据库的连接已关闭。请重新连接以继续。",
     "db-conflict": "{{row}} 所在的行在结果加载后已被修改或删除。未保存任何更改。",
+    "db-copy-table-kept": "复制失败，且其创建的表 {{table}} 无法删除，仍留在目标中。{{details}}",
+    "db-copy-refused": "复制已无法运行：目标在规划后发生了变化。",
     "pair": {
       "ended": {
         "accountDevice": "另一台设备已登录 Voltius 账号。请改在这里用同一账号登录。",

@@ -7,6 +7,7 @@ import { tableLabel } from "@/lib/database/sql";
 import { CheckboxBox } from "@/components/shared/Checkbox";
 import { formatNumber } from "@/utils/localeFormat";
 import { tableIcon } from "@/lib/database/schemaObjects";
+import { CODE_BLOCK, WarnLine } from "../shared/ToolFrame";
 import { changeText, noteText } from "./diffText";
 
 interface EntriesProps {
@@ -73,13 +74,10 @@ function Entry({ entry, index, props }: { entry: DbDiffEntry; index: number; pro
             </ul>
           )}
           {entry.notes.map((note, i) => (
-            <p key={i} data-diff-note={note.kind} className={`${DETAIL} flex items-start gap-1.5 text-(--t-status-warning)`}>
-              <Icon icon="lucide:triangle-alert" width={12} className="shrink-0 mt-0.5" />
-              <span className="min-w-0 wrap-break-word">{noteText(t, note)}</span>
-            </p>
+            <WarnLine key={i} data-diff-note={note.kind} className="px-3">{noteText(t, note)}</WarnLine>
           ))}
           {entry.statements.length > 0 && (
-            <pre className="mx-3 p-2 overflow-x-auto rounded bg-(--t-bg-input) text-xs font-mono text-(--t-text-primary)">
+            <pre className={CODE_BLOCK}>
               {entry.statements.map((s) => s.sql).join("\n\n")}
             </pre>
           )}

@@ -1,9 +1,11 @@
 mod browse;
+mod copy;
 mod data_diff;
 mod describe;
 mod diff;
 mod dump;
 mod edit;
+mod effects;
 mod error;
 mod export;
 mod import;
@@ -27,6 +29,11 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 pub use browse::{Condition, FilterOp, RowFilter, RowsChunk, RowsRequest, SortKey};
+pub use copy::{
+    copy_into, copy_source, copy_target, map_type, plan_copy, CopyColumn, CopyMode, CopyNote,
+    CopyPhase, CopyPlan, CopyProgress, CopyRefusal, CopyRequest, CopyRows, CopySpool, CopySummary,
+    CopyTarget,
+};
 pub use data_diff::{
     data_diff, data_diff_merge, data_diff_source, data_diff_target, DataDiffProgress,
     DataDiffRequest, DataDiffSummary, DiffTarget, RowDiffKind, RowDifference, SpooledSource,
@@ -41,6 +48,7 @@ pub use diff::{
 };
 pub use dump::{dump, DumpObject, DumpProgress, DumpRequest, DumpSummary};
 pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
+pub use effects::{write_effects, WriteEffects};
 pub use error::{DbError, DbErrorKind};
 pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef};
 pub use import::{
@@ -351,6 +359,21 @@ mod send_bounds {
             cancel,
             |_| {},
         ));
+    }
+
+    #[allow(dead_code)]
+    fn copy_is_send(
+        source: &mut dyn Session,
+        target: &mut dyn Session,
+        spool: CopySpool,
+        plan: &CopyPlan,
+        req: &CopyRequest,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) {
+        is_send(&copy_target(target, &req.target, cancel));
+        is_send(&write_effects(target, &req.target, cancel));
+        is_send(&copy_source(source, plan, req, cancel, |_| {}));
+        is_send(&copy_into(target, spool, plan, req, cancel, |_| {}));
     }
 
     #[allow(dead_code)]

@@ -146,6 +146,18 @@ export function dbImportInspect(path: string, format: DbCsvFormat): Promise<DbCs
   return invoke("db_import_inspect", { path, format });
 }
 
+/** What writing to a table reaches beyond its rows. */
+export interface DbWriteEffects {
+  /** Tables a DELETE on it also deletes from (ON DELETE CASCADE). */
+  cascades: string[];
+  /** Its storage engine when that one has no transactions, so a stopped write stays. */
+  noRollback: string | null;
+}
+
+export function dbWriteEffects(sessionId: string, database: string | null, table: DbTableName): Promise<DbWriteEffects> {
+  return invoke("db_write_effects", { sessionId, database, table });
+}
+
 export function dbImportTable(args: {
   sessionId: string; database: string | null; request: DbImportRequest; path: string; format: DbCsvFormat;
   runId: string; onProgress: (progress: DbImportProgress) => void;
@@ -332,6 +344,69 @@ export function dbDataDiff(args: {
   onProgress: (progress: DbDataDiffProgress) => void;
 }): Promise<DbDataDiffSummary> {
   return invokeWithProgress("db_data_diff", args);
+}
+
+export type DbCopyMode = "create" | "append" | "replace";
+/** `mode` null: Create when the target table is missing, else Append. */
+export interface DbCopyRequest { source: DbTableName; target: DbTableName; mode: DbCopyMode | null }
+export type DbCopyNote =
+  | { kind: "storedAsText" }
+  | { kind: "losesTimeZone" }
+  | { kind: "losesPrecision" }
+  | { kind: "losesTime" }
+  | { kind: "losesDate" }
+  | { kind: "limitsLength"; length: number }
+  | { kind: "limitsBytes"; length: number }
+  | { kind: "outOfRow" }
+  | { kind: "identityAsPlain"; column: string }
+  | { kind: "computedAsValues"; column: string }
+  | { kind: "computedByTarget"; column: string }
+  | { kind: "defaultDropped"; column: string; default: string }
+  | { kind: "foreignKeyNotCopied"; columns: string[]; references: string }
+  | { kind: "constraintNotCopied"; constraint: DbConstraintKind; columns: string[] }
+  | { kind: "indexNotCopied"; name: string }
+  | { kind: "targetDefaults"; columns: string[] }
+  | { kind: "createNotTransactional" }
+  | { kind: "deleteCascades"; tables: string[] }
+  | { kind: "notTransactional"; engine: string }
+  | { kind: "checksNotCopied" }
+  | { kind: "autoincrementNotCopied" };
+export type DbCopyRefusal =
+  | { kind: "sameTable" }
+  | { kind: "tableExists" }
+  | { kind: "tableMissing" }
+  | { kind: "notATable" }
+  | { kind: "missingValues"; columns: string[] }
+  | { kind: "noColumns" };
+export interface DbCopyColumn { source: string; sourceType: string; target: string; targetType: string; notes: DbCopyNote[] }
+export interface DbCopyPlan {
+  mode: DbCopyMode;
+  targetExists: boolean;
+  /** The CREATE script the copy runs (Create only). */
+  create: string | null;
+  columns: DbCopyColumn[];
+  /** Source columns no target column takes. */
+  skipped: string[];
+  notes: DbCopyNote[];
+  refused: DbCopyRefusal | null;
+}
+export type DbCopyProgress = DbDiffProgress<{ phase: "read" | "write"; rows: number; bytes: number }>;
+/** `replaced`: the rows a Replace deleted first, when the engine counts them. */
+export interface DbCopySummary { rows: number; mode: DbCopyMode; replaced: number | null; elapsedMs: number }
+
+/** `onProgress` only says when a side waits for its busy connection. */
+export function dbCopyPlan(
+  source: DbEndpoint, target: DbEndpoint, request: DbCopyRequest, onProgress: (progress: DbCopyProgress) => void = () => {},
+): Promise<DbCopyPlan> {
+  return invokeWithProgress("db_copy_plan", { source, target, request, onProgress });
+}
+
+/** Plans the target again when it runs; pass the previewed plan's `mode` so a changed target refuses instead. */
+export function dbCopyTable(args: {
+  source: DbEndpoint; target: DbEndpoint; request: DbCopyRequest; runId: string;
+  onProgress: (progress: DbCopyProgress) => void;
+}): Promise<DbCopySummary> {
+  return invokeWithProgress("db_copy_table", args);
 }
 
 export function dbSchema(sessionId: string, database: string | null): Promise<DbSchemaTree> {

@@ -569,7 +569,7 @@
       "productionMessage": "Dosyanın satırları {{name}} ({{environment}}) üzerindeki {{table}} tablosuna yazılacak.",
       "productionTitle": "Üretime içe aktarılsın mı?",
       "replaceTitle": "{{table}} tablosunun tüm satırları değiştirilsin mi?",
-      "replaceMessage": "Önce {{table}} tablosundaki tüm mevcut satırlar silinir, ardından dosyanın satırları eklenir. İçe aktarma başarısız olursa veya iptal edilirse hiçbir şey değişmez.",
+      "replaceMessage": "Önce {{table}} tablosundaki tüm mevcut satırlar silinir, ardından dosyanın satırları eklenir.",
       "blocked": {
         "readOnly": "İçe aktarma kapalı: bu bağlantı salt okunur",
         "disconnected": "İçe aktarmak için veritabanına bağlanın",
@@ -720,6 +720,15 @@
       "dataDiff": {
         "title": "Verileri karşılaştır",
         "description": "Bir tablonun satırlarını iki veritabanı arasında karşılaştırın ve birini diğerine uyduran SQL'i alın"
+      },
+      "copyTable": {
+        "title": "Tabloyu kopyala",
+        "description": "Bir tablonun yapısını ve satırlarını bu bağlantıda ya da başka birinde başka bir veritabanına veya şemaya kopyala"
+      },
+      "writes": {
+        "cascades": "{{table}} tablosunun satırlarını silmek, {{tables}} içinde onlara başvuran satırları da siler (ON DELETE CASCADE).",
+        "noRollback": "{{engine}} tabloları geri alınmaz: bir hata veya iptalden önce silinen ya da yazılanlar kalır.",
+        "rollsBack": "Başarısız olursa veya iptal edilirse hiçbir şey değişmez."
       }
     },
     "diff": {
@@ -859,6 +868,111 @@
       "skipDeletesHint": "SQL yalnızca hedefte olan satırlara dokunmaz",
       "deletesSkipped": "SQL yalnızca {{name}} içinde olan satırlara dokunmaz",
       "cascades": "Buradaki satırları silmek {{tables}} içindeki satırları da siler (ON DELETE CASCADE): onları korumak için Silmeleri atla'yı işaretleyip yeniden karşılaştırın"
+    },
+    "copy": {
+      "sides": "Kopyala",
+      "sourceHint": "satırlar buradan okunur",
+      "targetHint": "satırlar buraya yazılır",
+      "copyTo": "Şuraya kopyala",
+      "direction": "{{source}} kaynağından {{target}} hedefine kopyala",
+      "table": "Tablo",
+      "chooseTable": "Bir tablo seçin…",
+      "tablesLoading": "Tablolar yükleniyor…",
+      "noTables": "Kopyalanacak tablo yok",
+      "targetName": "Hedef tablo adı",
+      "modeTitle": "Mod",
+      "mode": {
+        "create": "Oluştur",
+        "append": "Ekle",
+        "replace": "Değiştir"
+      },
+      "modeHint": {
+        "create": "Tabloyu hedefte oluştur, ardından satırları içine kopyala",
+        "append": "Satırları mevcut tabloya ekle",
+        "replace": "Mevcut tablonun satırlarını sil, ardından tek bir işlemde kopyala"
+      },
+      "plan": "Plan",
+      "notYet": "Kopyalamanın ne yapacağını görmek için bir tablo ve hedef seçin",
+      "planning": "Kopyalama planlanıyor…",
+      "createScript": "Tablo şununla oluşturulur",
+      "skipped_one": "Hedef tabloda bu adda sütun olmadığı için kopyalanmadı: {{columns}}",
+      "skipped_other": "Hedef tabloda bu adlarda sütun olmadığı için kopyalanmadı: {{columns}}",
+      "note": {
+        "storedAsText": "Metin olarak saklanır: hedefte eşleşen bir tür yok",
+        "losesTimeZone": "Saat dilimini kaybeder",
+        "losesPrecision": "Hassasiyet kaybedebilir",
+        "losesTime": "Günün saatini kaybeder",
+        "losesDate": "Tarihi kaybeder",
+        "limitsLength": "{{length}} karakterle sınırlı",
+        "limitsBytes": "{{length}} baytla sınırlı",
+        "outOfRow": "Bir MySQL satırı en fazla 65.535 bayt tuttuğu için LONGTEXT veya LONGBLOB olarak saklanır",
+        "identityAsPlain": "{{column}} düz bir tamsayı olur: kimliği başka bir motora kopyalanmaz",
+        "computedAsValues": "{{column}} kaynakta hesaplanır: değerleri düz bir sütuna kopyalanır",
+        "computedByTarget": "{{column}} hedef tarafından hesaplanır, bu yüzden kopyalanmaz",
+        "defaultDropped": "{{column}} sütununun varsayılanı ({{default}}) kopyalanmaz",
+        "foreignKeyNotCopied": "{{references}} tablosuna giden yabancı anahtar ({{columns}}) kopyalanmaz",
+        "constraintNotCopied": "{{constraint}} ({{columns}}) kopyalanmaz",
+        "constraintNotCopiedBare": "{{constraint}} kopyalanmaz",
+        "indexNotCopied": "{{name}} dizini kopyalanmaz",
+        "targetDefaults": "Kaynakta bu sütunlar olmadığı için hedefin varsayılanlarına bırakılır: {{columns}}",
+        "createNotTransactional": "CREATE TABLE hemen işlenir: kopyalama başarısız olursa tablo yeniden silinir, ancak kopan bir bağlantı onu geride bırakabilir",
+        "deleteCascades": "Değiştirme, hedefin satırlarını ve onlarla birlikte {{tables}} içinde onlara başvuran satırları siler (ON DELETE CASCADE)",
+        "notTransactional": "{{engine}} tabloları geri alınmaz: kopyalama başarısız olursa veya iptal edilirse, o ana kadar silinen ya da yazılanlar kalır",
+        "checksNotCopied": "CHECK kısıtlamaları kopyalanmaz: SQLite bunları bildirmez",
+        "autoincrementNotCopied": "AUTOINCREMENT kopyalanmaz: SQLite bunu bildirmez"
+      },
+      "refused": {
+        "sameTable": "Bu, kopyalanan tablonun kendisi: başka bir hedef veya ad seçin",
+        "tableExists": "Hedef tablo zaten var: satırları ona ekleyin ya da satırlarını değiştirin",
+        "tableMissing": "Hedef tablo henüz yok: oluşturun",
+        "notATable": "Hedef bir tablo değil, bir görünüm",
+        "missingValues": "Hedef tablo {{columns}} için değer istiyor; kaynakta bunlar yok ve varsayılanları da yok",
+        "noColumns": "Hiçbir kaynak sütununun hedef tabloda aynı adlı bir sütunu yok"
+      },
+      "blocked": {
+        "noTable": "Kopyalanacak tabloyu seçin",
+        "targetHost": "Hedef veritabanının sekmesi kapalı: yeniden açın ve tekrar deneyin",
+        "readOnly": "{{name}} salt okunur: içine hiçbir şey kopyalanamaz",
+        "noName": "Hedef tabloya bir ad verin",
+        "planning": "Kopyalamanın planlanmasını bekleyin",
+        "planFailed": "Kopyalama planlanamadı: hataya bakın",
+        "noPlan": "Kopyalama planlandığında kullanılabilir",
+        "disconnected": "Kopyalamak için veritabanına bağlanın",
+        "noDatabase": "Önce bir veritabanı seçin",
+        "noOther": "Kopyalanacak veritabanını seçin",
+        "noSchema": "{{name}} içinde kopyalanacak bir şema yok",
+        "busy": "Çalışan sorgunun, dışa aktarmanın veya aracın bitmesini bekleyin",
+        "otherBusy": "{{name}} çalışan sorgusunu bitirene kadar bekleyin",
+        "loading": "Tabloların yüklenmesini bekleyin",
+        "running": "Kopyalamanın bitmesini bekleyin"
+      },
+      "run": {
+        "create": "{{table}} oluştur ve kopyala",
+        "append": "{{table}} tablosuna kopyala",
+        "replace": "{{table}} satırlarını değiştir"
+      },
+      "copying": "Kopyalanıyor…",
+      "reading_one": "{{name}} kaynağından {{n}} satır okundu ({{size}})",
+      "reading_other": "{{name}} kaynağından {{n}} satır okundu ({{size}})",
+      "writing_one": "{{name}} hedefine {{total}} satırdan {{n}} tanesi yazıldı",
+      "writing_other": "{{name}} hedefine {{total}} satırdan {{n}} tanesi yazıldı",
+      "done_one": "{{n}} satır {{seconds}} sn içinde {{table}} tablosuna kopyalandı",
+      "done_other": "{{n}} satır {{seconds}} sn içinde {{table}} tablosuna kopyalandı",
+      "doneCreated_one": "{{table}} oluşturuldu ve {{n}} satır {{seconds}} sn içinde kopyalandı",
+      "doneCreated_other": "{{table}} oluşturuldu ve {{n}} satır {{seconds}} sn içinde kopyalandı",
+      "doneReplaced_one": "{{n}} satır {{seconds}} sn içinde {{table}} tablosuna kopyalandı, değiştirilen: {{replaced}}",
+      "doneReplaced_other": "{{n}} satır {{seconds}} sn içinde {{table}} tablosuna kopyalandı, değiştirilen: {{replaced}}",
+      "doneReplacedAll_one": "{{table}} tablosunun satırları {{seconds}} sn içinde kopyalanan {{n}} satırla değiştirildi",
+      "doneReplacedAll_other": "{{table}} tablosunun satırları {{seconds}} sn içinde kopyalanan {{n}} satırla değiştirildi",
+      "openTarget": "Hedef tabloyu aç",
+      "cancelled": "Kopyalama iptal edildi.",
+      "unchanged": "Hedefe hiçbir şey yazılmadı.",
+      "productionTitle": "Üretime kopyalansın mı?",
+      "productionMessage": "Satırlar {{name}} ({{environment}}) üzerindeki {{table}} tablosuna yazılacak.",
+      "replaceTitle": "{{table}} tablosunun tüm satırları değiştirilsin mi?",
+      "replaceMessage": "Önce {{table}} tablosunun tüm mevcut satırları silinir, ardından kaynağın satırları kopyalanır.",
+      "noOthers": "Kopyalanacak veritabanı yok: başka bir veritabanına bağlanın ya da bu bağlantıda daha fazla veritabanı gösterin",
+      "planAgain": "Yeniden planla"
     }
   }
 }

@@ -858,6 +858,44 @@ pub(crate) fn requalify(engine: Engine, sql: &str, from: &str, to: Option<&str>)
     out
 }
 
+fn dotted_name(tokens: &[Token], from: usize) -> Option<Range<usize>> {
+    let is_name = |t: &Token| matches!(t.kind, Kind::Word | Kind::Quoted);
+    if !is_name(tokens.get(from)?) {
+        return None;
+    }
+    let mut end = from + 1;
+    while is_dot(tokens.get(end)).is_some() && tokens.get(end + 1).is_some_and(is_name) {
+        end += 2;
+    }
+    Some(from..end)
+}
+
+/// The CREATE INDEX statement with its index renamed to `name` on `table`, both given quoted.
+pub(crate) fn retarget_index(engine: Engine, sql: &str, name: &str, table: &str) -> Option<String> {
+    let mut lexer = Lexer::new(engine, sql, is_mysql(engine));
+    let tokens: Vec<Token> = std::iter::from_fn(|| lexer.next_token()).collect();
+    let word = |i: usize, w: &str| tokens.get(i).is_some_and(|t| is_word(sql, t, w));
+    let mut at = tokens.iter().position(|t| is_word(sql, t, "INDEX"))? + 1;
+    if word(at, "IF") && word(at + 1, "NOT") && word(at + 2, "EXISTS") {
+        at += 3;
+    }
+    let index = dotted_name(&tokens, at)?;
+    let mut on = index.end;
+    if !word(on, "ON") {
+        return None;
+    }
+    on += 1;
+    if word(on, "ONLY") {
+        on += 1;
+    }
+    let target = dotted_name(&tokens, on)?;
+    let span = |r: &Range<usize>| tokens[r.start].start..tokens[r.end - 1].end;
+    let (index, target) = (span(&index), span(&target));
+    let between = &sql[index.end..target.start];
+    let (head, tail) = (&sql[..index.start], &sql[target.end..]);
+    Some(format!("{head}{name}{between}{table}{tail}"))
+}
+
 pub fn quote_ident(engine: Engine, name: &str) -> String {
     let (open, close) = match engine {
         Engine::Postgres | Engine::Sqlite => ('"', '"'),
@@ -1159,6 +1197,36 @@ mod tests {
             requalify(Mysql, mysql, "db1", None),
             "select `t`.`id` AS `id` from `t`"
         );
+    }
+
+    #[test]
+    fn retarget_index_renames_the_index_and_its_table_only() {
+        let pg =
+            "CREATE UNIQUE INDEX orders_email_idx ON public.orders USING btree (lower(email)) \
+                  WHERE (orders.id > 0)";
+        assert_eq!(
+            retarget_index(Postgres, pg, "\"copy_email_idx\"", "\"arch\".\"copy\"").as_deref(),
+            Some(
+                "CREATE UNIQUE INDEX \"copy_email_idx\" ON \"arch\".\"copy\" USING btree \
+                 (lower(email)) WHERE (orders.id > 0)"
+            )
+        );
+        let only = "CREATE INDEX \"Ix\" ON ONLY \"S\".\"T\" USING btree (a)";
+        assert_eq!(
+            retarget_index(Postgres, only, "\"n\"", "\"t\"").as_deref(),
+            Some("CREATE INDEX \"n\" ON ONLY \"t\" USING btree (a)")
+        );
+        let sqlite =
+            "create index if not exists main.ix_parent on parent (name) where name <> 'on x'";
+        assert_eq!(
+            retarget_index(Sqlite, sqlite, "\"ix_copy\"", "\"copy\"").as_deref(),
+            Some("create index if not exists \"ix_copy\" on \"copy\" (name) where name <> 'on x'")
+        );
+        assert_eq!(
+            retarget_index(Postgres, "CREATE INDEX ON t (a)", "n", "u"),
+            None
+        );
+        assert_eq!(retarget_index(Sqlite, "CREATE TABLE t (a)", "n", "u"), None);
     }
 
     #[test]

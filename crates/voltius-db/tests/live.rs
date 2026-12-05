@@ -1,15 +1,16 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    compare, connect, data_diff, data_diff_merge, data_diff_source, data_diff_target, dump,
-    export_table, import_table, quote_ident, snapshot, sql_literal, Change, ChangeKind, Collected,
-    Condition, ConnectOptions, ConstraintKind, ConstraintTarget, CsvFormat, DataDiffRequest,
-    DataDiffSummary, DbErrorKind, DiffEntry, DiffKind, DumpObject, DumpRequest, EditTarget, Engine,
-    ExecOptions, ExportFormat, FilterOp, ImportColumn, ImportRequest, ObjectKind, ObjectRef,
-    Origin, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary, RoutineKind, RowChange,
-    RowDiffKind, RowFilter, RowValues, RowsRequest, SchemaDiff, SchemaNode, SchemaSnapshot,
-    SchemaTree, Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport, TxState,
-    Value, ValueKind,
+    compare, connect, copy_into, copy_source, copy_target, data_diff, data_diff_merge,
+    data_diff_source, data_diff_target, dump, export_table, import_table, plan_copy, quote_ident,
+    snapshot, sql_literal, Change, ChangeKind, Collected, Condition, ConnectOptions,
+    ConstraintKind, ConstraintTarget, CopyMode, CopyNote, CopyPlan, CopyRequest, CopySummary,
+    CsvFormat, DataDiffRequest, DataDiffSummary, DbError, DbErrorKind, DiffEntry, DiffKind,
+    DumpObject, DumpRequest, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp, ImportColumn,
+    ImportRequest, ObjectKind, ObjectRef, Origin, RestoreOptions, RestoreProgress, RestoreScript,
+    RestoreSummary, RoutineKind, RowChange, RowDiffKind, RowFilter, RowValues, RowsRequest,
+    SchemaDiff, SchemaNode, SchemaSnapshot, SchemaTree, Session, SortKey, TableKind, TableRef,
+    TlsMode, TlsOptions, Transport, TxState, Value, ValueKind,
 };
 
 struct Case {
@@ -2775,4 +2776,694 @@ async fn mssql() {
 #[tokio::test]
 async fn sqlite() {
     suite(&SQLITE).await;
+}
+
+const COPY_SOURCE: &str = "voltius_copy_src";
+const COPY_TARGET: &str = "voltius_copy_dst";
+const COPY_COLUMNS: [&str; 8] = ["id", "flag", "uid", "doc", "stamp", "amount", "raw", "note"];
+
+struct CopyRow {
+    id: i64,
+    flag: Option<bool>,
+    uid: Option<&'static str>,
+    doc: Option<&'static str>,
+    stamp: Option<&'static str>,
+    amount: Option<&'static str>,
+    // SQLite keeps a NUMERIC value as a double, so its rows hold amounts a double keeps exactly.
+    sqlite_amount: Option<&'static str>,
+    raw: Option<&'static [u8]>,
+    note: Option<&'static str>,
+}
+
+const COPY_ROWS: [CopyRow; 3] = [
+    CopyRow {
+        id: 1,
+        flag: Some(true),
+        uid: Some("a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"),
+        doc: Some(r#"{"a": [1, "x"], "s": "it's \"q\""}"#),
+        stamp: Some("2026-01-02 03:04:05.123456"),
+        amount: Some("12345678901234.123456"),
+        sqlite_amount: Some("1234.5"),
+        raw: Some(&[0, 255, 16]),
+        note: Some("it's \"quoted\"\nline two\ttab — ünïcødé 漢字 😀 back\\slash"),
+    },
+    CopyRow {
+        id: 2,
+        flag: Some(false),
+        uid: Some("00000000-0000-0000-0000-000000000000"),
+        doc: Some("{}"),
+        stamp: Some("1999-12-31 23:59:59"),
+        amount: Some("-0.000001"),
+        sqlite_amount: Some("-0.25"),
+        raw: Some(&[]),
+        note: Some(""),
+    },
+    CopyRow {
+        id: 3,
+        flag: None,
+        uid: None,
+        doc: None,
+        stamp: None,
+        amount: None,
+        sqlite_amount: None,
+        raw: None,
+        note: None,
+    },
+];
+
+const COPY_PAIRS: [(Engine, Engine); 12] = [
+    (Engine::Postgres, Engine::Postgres),
+    (Engine::Postgres, Engine::Mysql),
+    (Engine::Mysql, Engine::Postgres),
+    (Engine::Postgres, Engine::Mssql),
+    (Engine::Mssql, Engine::Postgres),
+    (Engine::Mysql, Engine::Mssql),
+    (Engine::Mssql, Engine::Mysql),
+    (Engine::Postgres, Engine::Mariadb),
+    (Engine::Mariadb, Engine::Postgres),
+    (Engine::Mysql, Engine::Mariadb),
+    (Engine::Mssql, Engine::Mssql),
+    (Engine::Sqlite, Engine::Postgres),
+];
+
+impl CopyRow {
+    fn amount(&self, engine: Engine) -> Option<&'static str> {
+        if engine == Engine::Sqlite {
+            self.sqlite_amount
+        } else {
+            self.amount
+        }
+    }
+}
+
+async fn copy_session(engine: Engine, dir: &std::path::Path) -> Option<Box<dyn Session>> {
+    let opts = if engine == Engine::Sqlite {
+        let mut opts = base_options(engine);
+        opts.sqlite_path = Some(dir.join("copy.db"));
+        opts
+    } else {
+        let cases = [&POSTGRES, &MYSQL, &MARIADB, &MSSQL];
+        let case = cases.into_iter().find(|c| c.engine == engine)?;
+        from_url(engine, &std::env::var(case.env).ok()?)
+    };
+    Some(open(&opts, false).await)
+}
+
+fn copy_table(engine: Engine, name: &str) -> TableRef {
+    let schema = match engine {
+        Engine::Postgres => "public",
+        Engine::Mysql | Engine::Mariadb => "voltius",
+        Engine::Mssql => "dbo",
+        Engine::Sqlite => "main",
+    };
+    TableRef {
+        schema: schema.into(),
+        table: name.into(),
+        qualify: engine != Engine::Sqlite,
+    }
+}
+
+fn copy_source_objects(engine: Engine) -> Vec<String> {
+    let types = match engine {
+        Engine::Postgres => [
+            "INT GENERATED ALWAYS AS IDENTITY",
+            "BOOLEAN",
+            "UUID",
+            "JSONB",
+            "TIMESTAMPTZ",
+            "NUMERIC(20,6)",
+            "BYTEA",
+            "TEXT",
+        ],
+        Engine::Mysql | Engine::Mariadb => [
+            "INT AUTO_INCREMENT",
+            "BOOLEAN",
+            "CHAR(36)",
+            "JSON",
+            "DATETIME(6)",
+            "DECIMAL(20,6)",
+            "VARBINARY(64)",
+            "TEXT",
+        ],
+        Engine::Mssql => [
+            "INT IDENTITY(1,1)",
+            "BIT",
+            "UNIQUEIDENTIFIER",
+            "NVARCHAR(MAX)",
+            "DATETIMEOFFSET(6)",
+            "DECIMAL(20,6)",
+            "VARBINARY(64)",
+            "NVARCHAR(MAX)",
+        ],
+        Engine::Sqlite => [
+            "INTEGER",
+            "BOOLEAN",
+            "UUID",
+            "JSON",
+            "TIMESTAMPTZ",
+            "NUMERIC(20,6)",
+            "BLOB",
+            "TEXT",
+        ],
+    };
+    let columns: Vec<String> = COPY_COLUMNS
+        .iter()
+        .zip(types)
+        .map(|(c, t)| format!("{c} {t}"))
+        .collect();
+    let charset = if is_mysql(engine) {
+        " CHARACTER SET utf8mb4"
+    } else {
+        ""
+    };
+    let create = format!(
+        "CREATE TABLE {COPY_SOURCE} ({}, PRIMARY KEY (id)){charset}",
+        columns.join(", ")
+    );
+    let literal = |value: Value| sql_literal(engine, &value);
+    let text = |v: Option<&str>| v.map_or(Value::Null, |v| Value::Text(v.into()));
+    let rows: Vec<String> = COPY_ROWS
+        .iter()
+        .map(|r| {
+            let stamp = r.stamp.map(|s| match engine {
+                Engine::Mysql | Engine::Mariadb => s.to_owned(),
+                _ => format!("{}+00:00", s.replacen(' ', "T", 1)),
+            });
+            let cells = [
+                r.id.to_string(),
+                literal(r.flag.map_or(Value::Null, Value::Bool)),
+                literal(text(r.uid)),
+                literal(text(r.doc)),
+                literal(text(stamp.as_deref())),
+                r.amount(engine).unwrap_or("NULL").to_owned(),
+                literal(r.raw.map_or(Value::Null, Value::bytes)),
+                literal(text(r.note)),
+            ];
+            format!("({})", cells.join(", "))
+        })
+        .collect();
+    let values = if engine == Engine::Postgres {
+        "OVERRIDING SYSTEM VALUE VALUES"
+    } else {
+        "VALUES"
+    };
+    let insert = format!(
+        "INSERT INTO {COPY_SOURCE} ({}) {values} {}",
+        COPY_COLUMNS.join(", "),
+        rows.join(", ")
+    );
+    let insert = if engine == Engine::Mssql {
+        format!(
+            "SET IDENTITY_INSERT {COPY_SOURCE} ON; {insert}; SET IDENTITY_INSERT {COPY_SOURCE} OFF"
+        )
+    } else {
+        insert
+    };
+    vec![
+        format!("DROP TABLE IF EXISTS {COPY_SOURCE}"),
+        format!("DROP TABLE IF EXISTS {COPY_TARGET}"),
+        create,
+        insert,
+    ]
+}
+
+// The same value read from any engine: flags as 1/0, bytes as hex, instants in UTC without a
+// zone, decimals without trailing zeros, JSON reserialised.
+fn copy_canonical(column: &str, value: &Value) -> Option<String> {
+    let text = match value {
+        Value::Null => return None,
+        Value::Bool(b) => u8::from(*b).to_string(),
+        Value::Int(i) => i.to_string(),
+        Value::Float(f) => f.to_string(),
+        Value::Text(t) | Value::TextPreview { text: t, .. } => t.clone(),
+        Value::Bytes { data, .. } => data.iter().map(|b| format!("{b:02x}")).collect(),
+    };
+    let fraction = |t: &str| {
+        if t.contains('.') {
+            t.trim_end_matches('0').trim_end_matches('.').to_owned()
+        } else {
+            t.to_owned()
+        }
+    };
+    Some(match column {
+        "uid" => text.to_ascii_lowercase(),
+        "doc" => serde_json::from_str::<serde_json::Value>(&text).map_or(text, |j| j.to_string()),
+        "stamp" => {
+            let t = text.replacen(' ', "T", 1);
+            let utc = ["Z", "+00:00", "+00"]
+                .iter()
+                .find_map(|z| t.strip_suffix(z));
+            fraction(utc.unwrap_or(&t))
+        }
+        "amount" => fraction(&text),
+        _ => text,
+    })
+}
+
+fn copy_expected(source: Engine) -> Vec<Vec<Option<String>>> {
+    let text = |v: Option<&str>| v.map_or(Value::Null, |v| Value::Text(v.into()));
+    let row = |r: &CopyRow| {
+        let cells = [
+            Value::Int(r.id),
+            r.flag.map_or(Value::Null, Value::Bool),
+            text(r.uid),
+            text(r.doc),
+            text(r.stamp),
+            text(r.amount(source)),
+            r.raw.map_or(Value::Null, Value::bytes),
+            text(r.note),
+        ];
+        let canonical = COPY_COLUMNS.iter().zip(&cells);
+        canonical.map(|(c, v)| copy_canonical(c, v)).collect()
+    };
+    COPY_ROWS.iter().map(row).collect()
+}
+
+async fn copy_rows_of(session: &mut dyn Session) -> Vec<Vec<Option<String>>> {
+    let sql = format!(
+        "SELECT {} FROM {COPY_TARGET} ORDER BY id",
+        COPY_COLUMNS.join(", ")
+    );
+    let rows = collect(session, &sql, EXEC).await.into_first_rows();
+    let canonical = |row: &Vec<Value>| {
+        let cells = COPY_COLUMNS.iter().zip(row);
+        cells.map(|(c, v)| copy_canonical(c, v)).collect()
+    };
+    rows.iter().map(canonical).collect()
+}
+
+async fn copied(
+    source: &mut dyn Session,
+    target: &mut dyn Session,
+    plan: &CopyPlan,
+    req: &CopyRequest,
+) -> Result<CopySummary, DbError> {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let spool = copy_source(source, plan, req, &cancel, |_| {}).await?;
+    copy_into(target, spool, plan, req, &cancel, |_| {}).await
+}
+
+async fn check_copy(from: Engine, to: Engine, dir: &std::path::Path) {
+    let case = format!("{from:?} -> {to:?}");
+    let mut source = copy_session(from, dir).await.unwrap();
+    let mut target = copy_session(to, dir).await.unwrap();
+    let drop_target = format!("DROP TABLE IF EXISTS {COPY_TARGET}");
+    collect(target.as_mut(), &drop_target, EXEC).await;
+    let req = CopyRequest {
+        source: copy_table(from, COPY_SOURCE),
+        target: copy_table(to, COPY_TARGET),
+        mode: None,
+    };
+    let details = source.describe_table(&req.source).await.unwrap();
+    let plan = plan_copy(from, &details, to, None, &req, false);
+    assert_eq!(plan.refused, None, "{case}: {plan:?}");
+    let created = plan.create.clone().unwrap_or_default();
+    if (from, to) == (Engine::Mssql, Engine::Mssql) {
+        let checked = created.replacen("(\n  ", "(\n  CHECK ([amount] > 0),\n  ", 1);
+        assert_ne!(checked, created, "{case}");
+        let mut failing = plan.clone();
+        failing.create = Some(checked);
+        let err = copied(source.as_mut(), target.as_mut(), &failing, &req).await;
+        let err = err.expect_err(&case);
+        let named = "Copy failed on rows 1–3: ";
+        assert!(err.message.starts_with(named), "{case}: {}", err.message);
+        assert_copy_missing(target.as_mut(), COPY_TARGET, &case).await;
+    }
+    let summary = copied(source.as_mut(), target.as_mut(), &plan, &req).await;
+    let summary = summary.unwrap_or_else(|e| panic!("{case}: {e:?}\n{created}"));
+    assert_eq!(
+        (summary.rows, summary.mode, summary.replaced),
+        (3, CopyMode::Create, None),
+        "{case}"
+    );
+    let expected = copy_expected(from);
+    let found = copy_rows_of(target.as_mut()).await;
+    assert_eq!(found, expected, "{case}\n{created}");
+
+    if from == to || (is_mysql(from) && is_mysql(to)) {
+        let diff = DataDiffRequest {
+            source: req.source.clone(),
+            target: req.target.clone(),
+            columns: None,
+            skip_deletes: false,
+        };
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        let none = None::<Vec<u8>>;
+        let diffed = data_diff(
+            source.as_mut(),
+            target.as_mut(),
+            &diff,
+            none,
+            &cancel,
+            |_| {},
+        );
+        let summary = diffed.await.unwrap_or_else(|e| panic!("{case}: {e:?}"));
+        let s = &summary;
+        assert_eq!(
+            (s.compared, s.inserts, s.updates, s.deletes),
+            (3, 0, 0, 0),
+            "{case}: {summary:#?}"
+        );
+        let next = format!("INSERT INTO {COPY_TARGET} (note) VALUES ('next')");
+        collect(target.as_mut(), &next, EXEC).await;
+        let highest = format!("SELECT MAX(id) FROM {COPY_TARGET}");
+        let highest = first_cell(target.as_mut(), &highest).await;
+        let id = copy_canonical("id", &highest);
+        assert_eq!(id.as_deref(), Some("4"), "{case}: identity after the copy");
+    }
+
+    if (from, to) == (Engine::Postgres, Engine::Mysql) {
+        let replace = CopyRequest {
+            mode: Some(CopyMode::Replace),
+            ..req.clone()
+        };
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        let existing = copy_target(target.as_mut(), &replace.target, &cancel).await;
+        let existing = existing.unwrap_or_else(|e| panic!("{case}: {e:?}"));
+        let plan = plan_copy(from, &details, to, existing.as_ref(), &replace, false);
+        assert_eq!(plan.refused, None, "{case}: {plan:?}");
+        let summary = copied(source.as_mut(), target.as_mut(), &plan, &replace).await;
+        let summary = summary.unwrap_or_else(|e| panic!("{case} replace: {e:?}"));
+        assert_eq!(
+            (summary.rows, summary.mode, summary.replaced),
+            (3, CopyMode::Replace, Some(3)),
+            "{case}"
+        );
+        assert_eq!(copy_rows_of(target.as_mut()).await, expected, "{case}");
+    }
+
+    collect(target.as_mut(), &drop_target, EXEC).await;
+    source.close().await;
+    target.close().await;
+}
+
+const COPY_FAILING: [&str; 4] = [
+    "CREATE TABLE voltius_copy_bad (id INTEGER PRIMARY KEY, n INTEGER)",
+    "WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < 700) \
+     INSERT INTO voltius_copy_bad (id, n) SELECT i, CASE WHEN i = 600 THEN 'oops' ELSE i END FROM s",
+    "CREATE TABLE voltius_copy_good (id INTEGER PRIMARY KEY, n INTEGER)",
+    "WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < 700) \
+     INSERT INTO voltius_copy_good (id, n) SELECT i, i FROM s",
+];
+
+async fn assert_copy_missing(session: &mut dyn Session, table: &str, case: &str) {
+    let mut sink = Collected::default();
+    let sql = format!("SELECT COUNT(*) FROM {table}");
+    let counted = session.execute(&sql, &EXEC, &mut sink).await;
+    assert!(counted.is_err(), "{case}: {table} is still there");
+}
+
+// A value only the target refuses fails the second batch; then a cancel after the first batch.
+async fn check_copy_rolls_back(dir: &std::path::Path) {
+    let mut lite = copy_session(Engine::Sqlite, dir).await.unwrap();
+    for sql in COPY_FAILING {
+        collect(lite.as_mut(), sql, EXEC).await;
+    }
+    let targets = [
+        Engine::Postgres,
+        Engine::Mysql,
+        Engine::Mariadb,
+        Engine::Mssql,
+    ];
+    for to in targets {
+        let Some(mut target) = copy_session(to, dir).await else {
+            continue;
+        };
+        let case = format!("Sqlite -> {to:?}");
+        let request = |name: &str| CopyRequest {
+            source: copy_table(Engine::Sqlite, name),
+            target: copy_table(to, name),
+            mode: None,
+        };
+        let (bad, good) = (request("voltius_copy_bad"), request("voltius_copy_good"));
+        for req in [&bad, &good] {
+            let gone = format!("DROP TABLE IF EXISTS {}", req.target.table);
+            collect(target.as_mut(), &gone, EXEC).await;
+        }
+
+        let details = lite.describe_table(&bad.source).await.unwrap();
+        let plan = plan_copy(Engine::Sqlite, &details, to, None, &bad, false);
+        let err = copied(lite.as_mut(), target.as_mut(), &plan, &bad).await;
+        let err = err.expect_err(&case);
+        let named = "Copy failed on rows 501–700: ";
+        assert!(err.message.starts_with(named), "{case}: {}", err.message);
+        assert_copy_missing(target.as_mut(), &bad.target.table, &case).await;
+
+        let details = lite.describe_table(&good.source).await.unwrap();
+        let plan = plan_copy(Engine::Sqlite, &details, to, None, &good, false);
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        let spool = copy_source(lite.as_mut(), &plan, &good, &cancel, |_| {}).await;
+        let spool = spool.unwrap_or_else(|e| panic!("{case}: {e:?}"));
+        let stop = |_| cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+        let err = copy_into(target.as_mut(), spool, &plan, &good, &cancel, stop).await;
+        let err = err.expect_err(&case);
+        assert_eq!(err.kind, DbErrorKind::Cancelled, "{case}: {err:?}");
+        assert_eq!(err.message, "Copy cancelled; nothing was written", "{case}");
+        assert_copy_missing(target.as_mut(), &good.target.table, &case).await;
+        assert_eq!(first_cell(target.as_mut(), "SELECT 1").await, Value::Int(1));
+        target.close().await;
+    }
+    lite.close().await;
+}
+
+#[tokio::test]
+async fn copies_tables_across_engines() {
+    let dir = tempfile::tempdir().unwrap();
+    let engines = [
+        Engine::Postgres,
+        Engine::Mysql,
+        Engine::Mariadb,
+        Engine::Mssql,
+        Engine::Sqlite,
+    ];
+    let mut ready = Vec::new();
+    for engine in engines {
+        let Some(mut session) = copy_session(engine, dir.path()).await else {
+            eprintln!("{engine:?} not configured, its copies are skipped");
+            continue;
+        };
+        for sql in copy_source_objects(engine) {
+            collect(session.as_mut(), &sql, EXEC).await;
+        }
+        session.close().await;
+        ready.push(engine);
+    }
+    for (from, to) in COPY_PAIRS {
+        if ready.contains(&from) && ready.contains(&to) {
+            check_copy(from, to, dir.path()).await;
+        }
+    }
+    check_copy_rolls_back(dir.path()).await;
+    check_copy_bits(dir.path()).await;
+    check_replace_reaches_other_tables(dir.path()).await;
+    for engine in ready {
+        let mut session = copy_session(engine, dir.path()).await.unwrap();
+        let gone = format!("DROP TABLE IF EXISTS {COPY_SOURCE}");
+        collect(session.as_mut(), &gone, EXEC).await;
+        session.close().await;
+    }
+}
+
+const COPY_PARENT: &str = "voltius_copy_parent";
+const COPY_KID: &str = "voltius_copy_kid";
+const COPY_MYISAM: &str = "voltius_copy_myisam";
+
+// A Replace's DELETE runs on through ON DELETE CASCADE, and a MyISAM target never rolls back.
+async fn check_replace_reaches_other_tables(dir: &std::path::Path) {
+    let mut lite = copy_session(Engine::Sqlite, dir).await.unwrap();
+    let seed = [
+        format!("DROP TABLE IF EXISTS {COPY_PARENT}"),
+        format!("CREATE TABLE {COPY_PARENT} (id INTEGER PRIMARY KEY)"),
+        format!("INSERT INTO {COPY_PARENT} (id) VALUES (1), (2)"),
+    ];
+    for sql in &seed {
+        collect(lite.as_mut(), sql, EXEC).await;
+    }
+    let targets = [
+        Engine::Postgres,
+        Engine::Mysql,
+        Engine::Mariadb,
+        Engine::Mssql,
+    ];
+    for to in targets {
+        let Some(mut target) = copy_session(to, dir).await else {
+            continue;
+        };
+        let case = format!("Sqlite -> {to:?} replace");
+        let gone = [
+            format!("DROP TABLE IF EXISTS {COPY_KID}"),
+            format!("DROP TABLE IF EXISTS {COPY_PARENT}"),
+            format!("DROP TABLE IF EXISTS {COPY_MYISAM}"),
+        ];
+        let setup = [
+            format!("CREATE TABLE {COPY_PARENT} (id INT PRIMARY KEY)"),
+            format!(
+                "CREATE TABLE {COPY_KID} (id INT PRIMARY KEY, parent INT, \
+                 FOREIGN KEY (parent) REFERENCES {COPY_PARENT} (id) ON DELETE CASCADE)"
+            ),
+            format!("INSERT INTO {COPY_PARENT} (id) VALUES (1)"),
+            format!("INSERT INTO {COPY_KID} (id, parent) VALUES (1, 1)"),
+        ];
+        for sql in gone.iter().chain(&setup) {
+            collect(target.as_mut(), sql, EXEC).await;
+        }
+        let request = |name: &str, mode| CopyRequest {
+            source: copy_table(Engine::Sqlite, COPY_PARENT),
+            target: copy_table(to, name),
+            mode: Some(mode),
+        };
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        let req = request(COPY_PARENT, CopyMode::Replace);
+        let details = lite.describe_table(&req.source).await.unwrap();
+        let existing = copy_target(target.as_mut(), &req.target, &cancel).await;
+        let existing = existing.unwrap_or_else(|e| panic!("{case}: {e:?}"));
+        let plan = plan_copy(Engine::Sqlite, &details, to, existing.as_ref(), &req, false);
+        assert_eq!(plan.refused, None, "{case}: {plan:?}");
+        let kid = copy_table(to, COPY_KID);
+        let cascades = CopyNote::DeleteCascades {
+            tables: vec![format!("{}.{}", kid.schema, kid.table)],
+        };
+        assert!(plan.notes.contains(&cascades), "{case}: {:?}", plan.notes);
+        let summary = copied(lite.as_mut(), target.as_mut(), &plan, &req).await;
+        let summary = summary.unwrap_or_else(|e| panic!("{case}: {e:?}"));
+        assert_eq!(summary.rows, 2, "{case}");
+        let kids = format!("SELECT COUNT(*) FROM {COPY_KID}");
+        let kids = first_cell(target.as_mut(), &kids).await;
+        assert_eq!(kids, Value::Int(0), "{case}: the cascade emptied it");
+
+        if is_mysql(to) {
+            let myisam = format!("CREATE TABLE {COPY_MYISAM} (id INT PRIMARY KEY) ENGINE=MyISAM");
+            collect(target.as_mut(), &myisam, EXEC).await;
+            let req = request(COPY_MYISAM, CopyMode::Append);
+            let existing = copy_target(target.as_mut(), &req.target, &cancel).await;
+            let existing = existing.unwrap_or_else(|e| panic!("{case}: {e:?}"));
+            let plan = plan_copy(Engine::Sqlite, &details, to, existing.as_ref(), &req, false);
+            let kept = CopyNote::NotTransactional {
+                engine: "MyISAM".into(),
+            };
+            assert!(plan.notes.contains(&kept), "{case}: {:?}", plan.notes);
+        }
+        for sql in &gone {
+            collect(target.as_mut(), sql, EXEC).await;
+        }
+        target.close().await;
+    }
+    collect(lite.as_mut(), &seed[0], EXEC).await;
+    lite.close().await;
+}
+
+const COPY_BITS: &str = "voltius_copy_bits";
+const COPY_BITS_TARGET: &str = "voltius_copy_bits_dst";
+
+async fn bits_of(session: &mut dyn Session) -> Vec<Vec<Option<String>>> {
+    let read = if is_mysql(session.engine()) {
+        "b1 + 0, b8 + 0"
+    } else {
+        "CAST(b1 AS INT), b8"
+    };
+    let sql = format!("SELECT id, {read} FROM {COPY_BITS_TARGET} ORDER BY id");
+    let rows = collect(session, &sql, EXEC).await.into_first_rows();
+    let canonical = |row: &Vec<Value>| row.iter().map(|v| copy_canonical("", v)).collect();
+    rows.iter().map(canonical).collect()
+}
+
+fn bit_rows(rows: &[[Option<&str>; 3]]) -> Vec<Vec<Option<String>>> {
+    let owned = |row: &[Option<&str>; 3]| row.iter().map(|v| v.map(str::to_owned)).collect();
+    rows.iter().map(owned).collect()
+}
+
+// MySQL BIT reads as bytes and takes a bound string as bytes, so it is copied as a number.
+async fn check_copy_bits(dir: &std::path::Path) {
+    let Some(mut mysql) = copy_session(Engine::Mysql, dir).await else {
+        return;
+    };
+    let seed = [
+        format!("DROP TABLE IF EXISTS {COPY_BITS}"),
+        format!("CREATE TABLE {COPY_BITS} (id INT PRIMARY KEY, b1 BIT(1), b8 BIT(8))"),
+        format!(
+            "INSERT INTO {COPY_BITS} VALUES (1, b'1', b'00000101'), (2, b'0', b'11111111'), \
+             (3, NULL, NULL)"
+        ),
+    ];
+    for sql in &seed {
+        collect(mysql.as_mut(), sql, EXEC).await;
+    }
+    let drop_target = format!("DROP TABLE IF EXISTS {COPY_BITS_TARGET}");
+    for to in [Engine::Mysql, Engine::Mariadb, Engine::Postgres] {
+        let Some(mut target) = copy_session(to, dir).await else {
+            continue;
+        };
+        let case = format!("Mysql bits -> {to:?}");
+        collect(target.as_mut(), &drop_target, EXEC).await;
+        let req = CopyRequest {
+            source: copy_table(Engine::Mysql, COPY_BITS),
+            target: copy_table(to, COPY_BITS_TARGET),
+            mode: None,
+        };
+        let details = mysql.describe_table(&req.source).await.unwrap();
+        let plan = plan_copy(Engine::Mysql, &details, to, None, &req, false);
+        let summary = copied(mysql.as_mut(), target.as_mut(), &plan, &req).await;
+        let summary = summary.unwrap_or_else(|e| panic!("{case}: {e:?}"));
+        assert_eq!(summary.rows, 3, "{case}");
+        let eights = if is_mysql(to) {
+            ["5", "255"]
+        } else {
+            ["0x05", "0xff"]
+        };
+        let wanted = bit_rows(&[
+            [Some("1"), Some("1"), Some(eights[0])],
+            [Some("2"), Some("0"), Some(eights[1])],
+            [Some("3"), None, None],
+        ]);
+        assert_eq!(bits_of(target.as_mut()).await, wanted, "{case}");
+        if to == Engine::Mysql {
+            check_booleans_append_into_bits(target.as_mut(), dir).await;
+        }
+        collect(target.as_mut(), &drop_target, EXEC).await;
+        target.close().await;
+    }
+    collect(mysql.as_mut(), &seed[0], EXEC).await;
+    mysql.close().await;
+}
+
+async fn check_booleans_append_into_bits(target: &mut dyn Session, dir: &std::path::Path) {
+    let Some(mut pg) = copy_session(Engine::Postgres, dir).await else {
+        return;
+    };
+    let seed = [
+        format!("DROP TABLE IF EXISTS {COPY_BITS}"),
+        format!("CREATE TABLE {COPY_BITS} (id INT PRIMARY KEY, b1 BOOLEAN, b8 SMALLINT)"),
+        format!("INSERT INTO {COPY_BITS} VALUES (4, TRUE, 7), (5, FALSE, NULL)"),
+    ];
+    for sql in &seed {
+        collect(pg.as_mut(), sql, EXEC).await;
+    }
+    let req = CopyRequest {
+        source: copy_table(Engine::Postgres, COPY_BITS),
+        target: copy_table(Engine::Mysql, COPY_BITS_TARGET),
+        mode: Some(CopyMode::Append),
+    };
+    let details = pg.describe_table(&req.source).await.unwrap();
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let existing = copy_target(target, &req.target, &cancel).await.unwrap();
+    let plan = plan_copy(
+        Engine::Postgres,
+        &details,
+        Engine::Mysql,
+        existing.as_ref(),
+        &req,
+        false,
+    );
+    assert_eq!(plan.refused, None, "{plan:?}");
+    let summary = copied(pg.as_mut(), target, &plan, &req).await;
+    let summary = summary.unwrap_or_else(|e| panic!("Postgres booleans -> Mysql bits: {e:?}"));
+    assert_eq!(summary.rows, 2);
+    let appended = bits_of(target).await;
+    let wanted = bit_rows(&[
+        [Some("4"), Some("1"), Some("7")],
+        [Some("5"), Some("0"), None],
+    ]);
+    assert_eq!(appended[3..], wanted[..], "Postgres booleans -> Mysql bits");
+    collect(pg.as_mut(), &seed[0], EXEC).await;
+    pg.close().await;
 }

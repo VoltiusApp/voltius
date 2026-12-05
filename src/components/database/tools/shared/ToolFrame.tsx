@@ -6,6 +6,8 @@ import { CARD_PANE } from "@/components/shared/paneFrame";
 
 export const SMALL_BUTTON = "h-7! px-2.5! text-xs!";
 
+export const CODE_BLOCK = "mx-3 p-2 overflow-x-auto rounded bg-(--t-bg-input) text-xs font-mono text-(--t-text-primary)";
+
 type DataAttributes = { [key: `data-${string}`]: string | boolean | undefined };
 
 export function ToolSection({ title, className = "shrink-0", children }: { title: string; className?: string; children: ReactNode }) {
@@ -81,6 +83,42 @@ export function ToolOption({ checked, label, hint, reason, danger, className = "
         {hint && <span className="block text-xs text-(--t-text-dim)">{hint}</span>}
       </span>
     </button>
+  );
+}
+
+export function ToolChoice({ checked, label, detail, blocked, danger, onPick, ...data }: {
+  checked: boolean; label: string; detail?: string | null; blocked?: string; danger?: boolean; onPick: () => void;
+} & DataAttributes) {
+  return (
+    <button
+      {...data}
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      aria-disabled={!!blocked || undefined}
+      title={blocked}
+      onClick={() => { if (!blocked) onPick(); }}
+      className="flex items-start gap-2.5 w-full min-w-0 px-3 py-1.5 text-left hover:bg-(--t-bg-hover) aria-disabled:opacity-50"
+    >
+      <Icon
+        icon={checked ? "lucide:circle-dot" : "lucide:circle"}
+        width={14}
+        className={`shrink-0 mt-0.5 ${checked ? "text-(--t-accent)" : "text-(--t-text-dim)"}`}
+      />
+      <span className="min-w-0">
+        <span className={`block truncate text-sm ${danger ? "text-(--t-status-error)" : "text-(--t-text-primary)"}`}>{label}</span>
+        {detail && <span className="block text-xs text-(--t-text-dim)">{detail}</span>}
+      </span>
+    </button>
+  );
+}
+
+export function WarnLine({ children, className = "", ...data }: { children: ReactNode; className?: string } & DataAttributes) {
+  return (
+    <p {...data} className={`flex items-start gap-1.5 text-xs text-(--t-status-warning) ${className}`}>
+      <Icon icon="lucide:triangle-alert" width={12} className="shrink-0 mt-0.5" />
+      <span className="min-w-0 wrap-break-word">{children}</span>
+    </p>
   );
 }
 

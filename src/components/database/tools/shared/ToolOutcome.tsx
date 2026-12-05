@@ -3,8 +3,9 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
+import type { ToolPhase } from "@/stores/databaseToolRun";
 import { formatNumber } from "@/utils/localeFormat";
-import { SMALL_BUTTON } from "./ToolFrame";
+import { SMALL_BUTTON, ToolIdleFooter } from "./ToolFrame";
 
 export const percentOf = (done: number, total: number) => (total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0);
 
@@ -40,7 +41,10 @@ export function ToolDone({ children, action }: { children: ReactNode; action?: R
   );
 }
 
-export function ToolFailed({ error, cancelled, note, retry }: { error: Error; cancelled?: string; note?: string; retry: ReactNode }) {
+/** `failure` is said in place of the error's own text. */
+export function ToolFailed({ error, cancelled, failure, note, retry }: {
+  error: Error; cancelled?: string; failure?: string; note?: string; retry: ReactNode;
+}) {
   const { t } = useTranslation();
   const stopped = backendErrorCode(error) === "db-cancelled";
   return (
@@ -52,11 +56,40 @@ export function ToolFailed({ error, cancelled, note, retry }: { error: Error; ca
       />
       <div className="flex-1 min-w-0">
         <p className={`text-sm wrap-break-word ${stopped ? "text-(--t-text-primary)" : "text-(--t-status-error)"}`}>
-          {stopped && cancelled ? cancelled : describeError(error, t)}
+          {stopped && cancelled ? cancelled : failure ?? describeError(error, t)}
         </p>
         {note && <p className="text-xs text-(--t-text-dim)">{note}</p>}
       </div>
       {retry}
+    </div>
+  );
+}
+
+/** `run` draws the tool's run button: idle with `idle`, after a failure as Try again. */
+export function ToolFooter({ state, mobile, blocked, progress, run, idle, cancelled, failure, note, done }: {
+  state: { phase: ToolPhase; error: Error | null; actionError: Error | null };
+  mobile: boolean;
+  blocked: string | null;
+  progress: ReactNode;
+  run: (label: string, icon: string) => ReactNode;
+  idle: { label: string; icon: string };
+  cancelled: string;
+  failure?: string;
+  note?: string;
+  done: { text: ReactNode; action?: ReactNode; reason?: ReactNode; actions?: ReactNode } | null;
+}) {
+  const { t } = useTranslation();
+  if (state.phase === "running") return <>{progress}</>;
+  if (state.phase === "failed" && state.error) {
+    return <ToolFailed error={state.error} cancelled={cancelled} failure={failure} note={note} retry={run(t("database.tools.tryAgain"), "lucide:rotate-ccw")} />;
+  }
+  if (state.phase !== "done" || !done) return <ToolIdleFooter blocked={blocked} mobile={mobile}>{run(idle.label, idle.icon)}</ToolIdleFooter>;
+  return (
+    <div className="flex flex-col gap-2">
+      <ToolDone action={done.action}>{done.text}</ToolDone>
+      {done.reason}
+      {state.actionError && <p role="alert" className="text-xs wrap-break-word text-(--t-status-error)">{describeError(state.actionError, t)}</p>}
+      {done.actions}
     </div>
   );
 }

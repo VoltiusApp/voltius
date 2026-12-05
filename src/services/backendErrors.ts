@@ -90,6 +90,8 @@ export const BACKEND_ERROR_CODES = [
   "db-cancelled",
   "db-closed",
   "db-conflict",
+  "db-copy-table-kept",
+  "db-copy-refused",
 ] as const;
 
 export type BackendErrorCode = (typeof BACKEND_ERROR_CODES)[number];

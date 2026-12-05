@@ -35,6 +35,20 @@ describe("endpointOptions", () => {
     ]);
     expect(options.map((o) => o.endpoint)).toEqual([{ sessionId: "s1", database: null }]);
   });
+
+  it("lists the tab's own single-schema database too when asked, as a copy's target", () => {
+    const self = { sessionId: "s1", database: "archive" };
+    const mysql = host({ engine: "mysql", entries: [{ database: null, name: "crm" }, { database: "archive", name: "archive" }] });
+    expect(endpointOptions(self, [mysql], true).map((o) => o.endpoint)).toEqual([
+      { sessionId: "s1", database: null },
+      { sessionId: "s1", database: "archive" },
+    ]);
+    const sqlite = host({ sessionId: "s2", engine: "sqlite", entries: null, defaultName: "app.db" });
+    expect(endpointOptions({ sessionId: "s2", database: null }, [sqlite], true).map((o) => [o.endpoint, o.name])).toEqual([
+      [{ sessionId: "s2", database: null }, "app.db"],
+    ]);
+    expect(endpointOptions({ sessionId: "s2", database: null }, [sqlite])).toEqual([]);
+  });
 });
 
 describe("orient", () => {

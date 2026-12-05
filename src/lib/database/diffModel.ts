@@ -27,14 +27,14 @@ export interface DiffHost {
 
 export interface EndpointOption { endpoint: DbEndpoint; name: string; host: string; engine: DatabaseEngine }
 
-/** The tab's own database is listed too where it has schemas: two of them can be compared. */
-export function endpointOptions(self: DbEndpoint, hosts: readonly DiffHost[]): EndpointOption[] {
+/** The tab's own database is listed too where it has schemas, or `withSelf`: two of them can be compared. */
+export function endpointOptions(self: DbEndpoint, hosts: readonly DiffHost[], withSelf = false): EndpointOption[] {
   return hosts.flatMap((host) => {
     const listed: { database: string | null; name: string }[] = host.entries
       ?? (host.ownSchema ? [{ database: null, name: host.defaultName ?? host.host }] : []);
     return listed
       .map(({ database, name }) => ({ endpoint: { sessionId: host.sessionId, database }, name, host: host.host, engine: host.engine }))
-      .filter((option) => pickableSchemas(host.engine) || endpointKey(option.endpoint) !== endpointKey(self));
+      .filter((option) => withSelf || pickableSchemas(host.engine) || endpointKey(option.endpoint) !== endpointKey(self));
   });
 }
 
@@ -134,7 +134,7 @@ export interface CompareReadiness {
   noTable?: boolean;
 }
 
-export const compareBlocker = (state: CompareReadiness) => firstReason("database.diff.blocked", {
+export const compareBlocker = (state: CompareReadiness, prefix = "database.diff.blocked") => firstReason(prefix, {
   disconnected: !state.connected,
   noDatabase: state.noDatabase,
   noOther: state.noOther,

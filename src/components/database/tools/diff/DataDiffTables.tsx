@@ -1,7 +1,7 @@
-import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TablePair } from "@/lib/database/diffModel";
 import { EmptyNote } from "../../shared/ResultStates";
+import { ToolChoice } from "../shared/ToolFrame";
 
 export function DataDiffTables({ pairs, chosen, empty, busy, names, onPick }: {
   pairs: TablePair[] | null;
@@ -22,26 +22,14 @@ export function DataDiffTables({ pairs, chosen, empty, busy, names, onPick }: {
         const blocked = busy ?? reason ?? undefined;
         return (
           <li key={`${pair.source?.name ?? ""}\u0000${pair.target?.name ?? ""}`}>
-            <button
-              type="button"
-              role="radio"
+            <ToolChoice
               data-data-diff-table={pair.name}
-              aria-checked={checked}
-              aria-disabled={!!blocked || undefined}
-              title={blocked}
-              onClick={() => { if (!blocked) onPick(pair); }}
-              className="flex items-start gap-2.5 w-full min-w-0 px-3 py-1.5 text-left hover:bg-(--t-bg-hover) aria-disabled:opacity-50"
-            >
-              <Icon
-                icon={checked ? "lucide:circle-dot" : "lucide:circle"}
-                width={14}
-                className={`shrink-0 mt-0.5 ${checked ? "text-(--t-accent)" : "text-(--t-text-dim)"}`}
-              />
-              <span className="min-w-0">
-                <span className="block truncate text-sm text-(--t-text-primary)">{pair.name}</span>
-                {reason && <span className="block text-xs text-(--t-text-dim)">{reason}</span>}
-              </span>
-            </button>
+              checked={checked}
+              label={pair.name}
+              detail={reason}
+              blocked={blocked}
+              onPick={() => onPick(pair)}
+            />
           </li>
         );
       })}

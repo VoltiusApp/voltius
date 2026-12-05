@@ -3,7 +3,7 @@ import type { DatabaseEngine } from "@/types";
 import type { ActionChoice } from "@/components/database/shared/ExportControls";
 import type { TableRef } from "./sql";
 
-export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff";
+export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table";
 
 /** Where a tool is offered besides the Tools menu: a table's menu opens it on that table. */
 export type DbToolTarget = "table" | "database";
@@ -68,6 +68,15 @@ export const DB_TOOLS: Record<DbToolKind, DbTool> = {
     targets: ["table", "database"],
     engines: "all",
     keywords: ["compare", "diff", "data", "rows", "sync", "align"],
+  },
+  "copy-table": {
+    icon: "lucide:copy",
+    labelKey: "database.tools.copyTable.title",
+    descriptionKey: "database.tools.copyTable.description",
+    writes: false,
+    targets: ["table"],
+    engines: "all",
+    keywords: ["copy", "table", "transfer", "migrate", "move", "clone", "rows"],
   },
 };
 

@@ -1,3 +1,4 @@
+import type { DatabaseEngine } from "@/types";
 import type { DbEndpoint } from "@/services/database";
 import { backendErrorParams } from "@/services/backendErrors";
 import { revealSession } from "@/services/tabActivation";
@@ -51,15 +52,18 @@ export function diffFailed(sessionId: string, ends: DiffEnds, e: unknown): Error
   return end?.sessionId === sessionId ? failed(sessionId, end.database, e) : toError(e);
 }
 
-export function openScript(from: string, target: DbEndpoint, sql: string, tabName: string) {
-  const store = useDatabaseStore.getState();
-  const engine = store.sessions[target.sessionId]?.engine;
+export function onTarget(from: string, target: DbEndpoint, open: (engine: DatabaseEngine) => void) {
+  const engine = useDatabaseStore.getState().sessions[target.sessionId]?.engine;
   if (!engine) throw new Error(i18n.t("database.diff.targetGone"));
-  store.draft(target.sessionId, engine, sql, "replace", { newTab: true, tabName, database: target.database ?? undefined });
+  open(engine);
   if (target.sessionId === from) return;
   if (isMobileShell()) revealMobileDatabase(target.sessionId);
   else revealSession(target.sessionId);
 }
+
+export const openScript = (from: string, target: DbEndpoint, sql: string, tabName: string) => onTarget(from, target, (engine) => {
+  useDatabaseStore.getState().draft(target.sessionId, engine, sql, "replace", { newTab: true, tabName, database: target.database ?? undefined });
+});
 
 interface ScriptTabs {
   state: (tabId: string) => { phase: ToolPhase } | undefined;

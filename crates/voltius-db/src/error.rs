@@ -1,3 +1,4 @@
+use crate::copy::CopyRefusal;
 use serde::Serialize;
 use std::error::Error;
 use std::fmt;
@@ -15,6 +16,8 @@ pub enum DbErrorKind {
     Cancelled,
     Closed,
     Conflict,
+    /// The table or view asked for is not there.
+    NotFound,
     Unsupported,
     Other,
 }
@@ -28,6 +31,12 @@ pub struct DbError {
     /// The script statement a restore stopped before.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub statement: Option<u32>,
+    /// The table a failed copy created and could not drop again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kept_table: Option<String>,
+    /// Why a copy's plan, made again as it runs, refuses it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copy_refused: Option<CopyRefusal>,
 }
 
 impl DbError {
@@ -37,6 +46,8 @@ impl DbError {
             message: message.into(),
             row: None,
             statement: None,
+            kept_table: None,
+            copy_refused: None,
         }
     }
 

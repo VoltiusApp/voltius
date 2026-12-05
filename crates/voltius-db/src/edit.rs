@@ -323,7 +323,7 @@ impl<'a> Builder<'a> {
             }
             ChangeKind::Insert => {
                 let columns: Vec<&String> = values.keys().collect();
-                self.insert(&table, &columns, [values.values()])?
+                self.insert(&table, &columns, [values.values()], false, Self::text_cell)?
             }
             ChangeKind::Update if values.is_empty() => {
                 return Err(invalid("An update must change a column".to_owned()))
@@ -344,31 +344,89 @@ impl<'a> Builder<'a> {
         })
     }
 
-    fn insert<'v, C, R>(
+    pub(crate) fn engine(&self) -> Engine {
+        self.engine
+    }
+
+    /// `cell` writes one value of a row into the statement.
+    pub(crate) fn insert<C, R>(
         &mut self,
         table: &str,
         columns: &[C],
         rows: impl IntoIterator<Item = R>,
+        overriding: bool,
+        mut cell: impl FnMut(&mut Self, &str, R::Item) -> Result<String, DbError>,
     ) -> Result<String, DbError>
     where
         C: AsRef<str>,
-        R: IntoIterator<Item = &'v Option<String>>,
+        R: IntoIterator,
     {
         let names: Vec<String> = columns.iter().map(|c| self.ident(c.as_ref())).collect();
         let mut tuples = Vec::new();
         for row in rows {
-            let bound = columns
-                .iter()
-                .zip(row)
-                .map(|(c, v)| self.value(c.as_ref(), v.as_deref()));
-            let bound = bound.collect::<Result<Vec<_>, _>>()?;
+            let mut bound = Vec::new();
+            for (column, value) in columns.iter().zip(row) {
+                bound.push(cell(self, column.as_ref(), value)?);
+            }
             tuples.push(format!("({})", bound.join(", ")));
         }
         Ok(format!(
-            "INSERT INTO {table} ({}) VALUES {}",
+            "INSERT INTO {table} ({}) {} {}",
             names.join(", "),
+            values_keyword(overriding),
             tuples.join(", ")
         ))
+    }
+
+    fn text_cell(&mut self, column: &str, value: &Option<String>) -> Result<String, DbError> {
+        self.value(column, value.as_deref())
+    }
+
+    pub(crate) fn built(self, sql: String) -> Built {
+        Built {
+            sql,
+            params: self.params,
+        }
+    }
+}
+
+/// How a bound text value reaches its column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Slot {
+    /// Through the column's own conversion, as `Builder::value` writes it.
+    Plain,
+    /// Hex the engine decodes into bytes.
+    Hex,
+    Cast(&'static str),
+}
+
+impl Builder<'_> {
+    pub(crate) fn bound(
+        &mut self,
+        column: &str,
+        text: Option<&str>,
+        slot: Slot,
+    ) -> Result<String, DbError> {
+        let hex = match slot {
+            Slot::Plain => return self.value(column, text),
+            Slot::Cast(ty) => return Ok(format!("CAST({} AS {ty})", self.slot(text))),
+            Slot::Hex => self.slot(text),
+        };
+        Ok(match self.engine {
+            Engine::Postgres => format!("CAST({hex} AS bytea)"),
+            Engine::Mysql | Engine::Mariadb => format!("UNHEX({hex})"),
+            Engine::Mssql => format!("CONVERT(varbinary(max), {hex}, 2)"),
+            Engine::Sqlite => format!("unhex({hex})"),
+        })
+    }
+}
+
+/// PostgreSQL takes a value for an identity column that always generates only by override.
+pub(crate) fn values_keyword(overriding: bool) -> &'static str {
+    if overriding {
+        "OVERRIDING SYSTEM VALUE VALUES"
+    } else {
+        "VALUES"
     }
 }
 
@@ -380,11 +438,9 @@ pub(crate) fn insert_rows(
     types: &ColumnTypes,
 ) -> Result<Built, DbError> {
     let mut builder = Builder::new(engine, types, Render::Bind);
-    let sql = builder.insert(&table.quoted(engine), columns, rows)?;
-    Ok(Built {
-        sql,
-        params: builder.params,
-    })
+    let table = table.quoted(engine);
+    let sql = builder.insert(&table, columns, rows, false, Builder::text_cell)?;
+    Ok(builder.built(sql))
 }
 
 pub(crate) fn statements(
@@ -407,10 +463,7 @@ pub(crate) fn statements(
     let build = |change: &RowChange| {
         let mut builder = Builder::with_kinds(engine, types, &change.kinds, render);
         let sql = builder.statement(target, change)?;
-        Ok(Built {
-            sql,
-            params: builder.params,
-        })
+        Ok(builder.built(sql))
     };
     changes.iter().map(build).collect()
 }
@@ -434,7 +487,7 @@ pub(crate) fn row_label(target: &EditTarget, change: &RowChange) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use Engine::*;
 
@@ -445,7 +498,7 @@ mod tests {
         owned.collect()
     }
 
-    fn types(pairs: &[(&str, &str)]) -> ColumnTypes {
+    pub(crate) fn types(pairs: &[(&str, &str)]) -> ColumnTypes {
         let owned = pairs
             .iter()
             .map(|(c, t)| ((*c).to_owned(), (*t).to_owned()));

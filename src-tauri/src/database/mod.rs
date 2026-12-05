@@ -25,13 +25,14 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
-    Canceller, Column, ConnectOptions, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest,
-    DataDiffSummary, DbError, DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource,
-    EditTarget, Engine, ExecOptions, ExecSummary, ExportFormat, ImportProgress, ImportRequest,
-    ImportSummary, ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress,
-    RestoreScript, RestoreSummary, ResultSink, RowChange, RowFilter, RowValues, RowsChunk,
-    RowsRequest, SchemaDiff, SchemaSnapshot, SchemaTree, Session, SnapshotProgress, TableDetails,
-    TableRef, TlsMode, TlsOptions, Transport, TxState, Value,
+    Canceller, Column, ConnectOptions, CopyPlan, CopyProgress, CopyRequest, CopySummary,
+    CopyTarget, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest, DataDiffSummary, DbError,
+    DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource, EditTarget, Engine,
+    ExecOptions, ExecSummary, ExportFormat, ImportProgress, ImportRequest, ImportSummary,
+    ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
+    RestoreSummary, ResultSink, RowChange, RowFilter, RowValues, RowsChunk, RowsRequest,
+    SchemaDiff, SchemaSnapshot, SchemaTree, Session, SnapshotProgress, TableDetails, TableRef,
+    TlsMode, TlsOptions, Transport, TxState, Value, WriteEffects,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -515,6 +516,15 @@ struct RunTarget {
     armed: Arc<AtomicBool>,
 }
 
+impl RunTarget {
+    fn new(target: DbTarget) -> Self {
+        Self {
+            target,
+            armed: Arc::new(AtomicBool::new(false)),
+        }
+    }
+}
+
 struct Armed(Arc<AtomicBool>);
 
 impl Armed {
@@ -556,10 +566,7 @@ impl DbSessions {
         targets: [DbTarget; N],
     ) -> (Arc<AtomicBool>, [RunTarget; N], ToolRunRegistration<'_>) {
         let flag = Arc::new(AtomicBool::new(false));
-        let targets = targets.map(|target| RunTarget {
-            target,
-            armed: Arc::new(AtomicBool::new(false)),
-        });
+        let targets = targets.map(RunTarget::new);
         let run = ToolRun {
             flag: Arc::clone(&flag),
             targets: Vec::from(targets.clone()),
@@ -1038,6 +1045,10 @@ impl DiffSide {
             Self::Target => "target",
         }
     }
+
+    fn tagged(self, e: AppError) -> AppError {
+        e.with_param("side", self.name())
+    }
 }
 
 /// `waiting`: the side's connection is busy with something else, so the run waits for it.
@@ -1064,6 +1075,15 @@ fn emitter<P: Serialize + Send + 'static>(
     }
 }
 
+/// A side's progress, as the run's own steps report it.
+fn reporter<P: Serialize + Send + 'static>(
+    channel: &Channel<DiffProgress<P>>,
+    side: DiffSide,
+) -> impl FnMut(P) + Send + 'static {
+    let mut emit = emitter(channel, side);
+    move |progress| emit(false, Some(progress))
+}
+
 /// One side's turn: only its connection is held and armed, and its failures name the side.
 async fn on_side<T: 'static, P: Serialize + Send + 'static>(
     run: &RunTarget,
@@ -1083,7 +1103,7 @@ async fn on_side<T: 'static, P: Serialize + Send + 'static>(
             ran.await
         })
     });
-    held.await.map_err(|e| e.with_param("side", side.name()))
+    held.await.map_err(|e| side.tagged(e))
 }
 
 async fn snapshot_side(
@@ -1094,10 +1114,9 @@ async fn snapshot_side(
     channel: &Channel<DiffProgress<SnapshotProgress>>,
 ) -> Result<SchemaSnapshot, AppError> {
     let cancel = Arc::clone(cancel);
-    let mut emit = emitter(channel, side);
+    let progress = reporter(channel, side);
     on_side(run, side, channel, move |session| {
         Box::pin(async move {
-            let progress = move |snapshot| emit(false, Some(snapshot));
             let snapshot =
                 voltius_db::snapshot(&mut **session, schema.as_deref(), &cancel, progress);
             Ok(snapshot.await?)
@@ -1181,12 +1200,11 @@ pub async fn db_data_diff(
         })
     })
     .await?;
-    let mut emit = emitter(progress, DiffSide::Target);
+    let report = reporter(progress, DiffSide::Target);
     on_side(&target, DiffSide::Target, progress, move |session| {
         Box::pin(async move {
             let out = path.as_ref().map(File::create).transpose()?;
             let out = out.map(BufWriter::new);
-            let report = move |counts| emit(false, Some(counts));
             let compared =
                 voltius_db::data_diff_merge(&mut **session, spooled, out, &cancel, report).await;
             let summary = removed_if_failed(path.as_deref(), compared)?;
@@ -1196,6 +1214,180 @@ pub async fn db_data_diff(
             Ok(summary)
         })
     })
+    .await
+}
+
+#[derive(Clone, Copy)]
+struct CopyEnds {
+    from: Engine,
+    to: Engine,
+    same_database: bool,
+}
+
+impl CopyEnds {
+    fn of((source, source_db): &DbTarget, (target, target_db): &DbTarget) -> Self {
+        Self {
+            from: source.engine,
+            to: target.engine,
+            same_database: Arc::ptr_eq(source, target) && source_db == target_db,
+        }
+    }
+
+    fn plan(
+        self,
+        source: &TableDetails,
+        target: Option<&CopyTarget>,
+        req: &CopyRequest,
+    ) -> CopyPlan {
+        voltius_db::plan_copy(self.from, source, self.to, target, req, self.same_database)
+    }
+}
+
+async fn existing_table(
+    run: &RunTarget,
+    table: TableRef,
+    cancel: Arc<AtomicBool>,
+    channel: &Channel<DiffProgress<CopyProgress>>,
+) -> Result<Option<CopyTarget>, AppError> {
+    on_side(run, DiffSide::Target, channel, move |session| {
+        Box::pin(async move {
+            let found = voltius_db::copy_target(&mut **session, &table, &cancel).await;
+            Ok(found?)
+        })
+    })
+    .await
+}
+
+async fn copy_plan(
+    sessions: &DbSessions,
+    source: &Endpoint,
+    target: &Endpoint,
+    req: CopyRequest,
+    channel: &Channel<DiffProgress<CopyProgress>>,
+) -> Result<CopyPlan, AppError> {
+    let [source, target] = sessions.endpoints(source, target, false)?;
+    let ends = CopyEnds::of(&source, &target);
+    let (source, target) = (RunTarget::new(source), RunTarget::new(target));
+    let table = req.source.clone();
+    let details = on_side(&source, DiffSide::Source, channel, move |session| {
+        Box::pin(async move { Ok(session.describe_table(&table).await?) })
+    })
+    .await?;
+    let cancel = Arc::new(AtomicBool::new(false));
+    let existing = existing_table(&target, req.target.clone(), cancel, channel).await?;
+    Ok(ends.plan(&details, existing.as_ref(), &req))
+}
+
+/// Reads the source table, then the target's if it exists, one side at a time.
+#[tauri::command]
+pub async fn db_copy_plan(
+    sessions: State<'_, DbSessions>,
+    source: Endpoint,
+    target: Endpoint,
+    request: CopyRequest,
+    on_progress: Channel<DiffProgress<CopyProgress>>,
+) -> Result<CopyPlan, AppError> {
+    Box::pin(copy_plan(
+        &sessions,
+        &source,
+        &target,
+        request,
+        &on_progress,
+    ))
+    .await
+}
+
+/// What writing to `table` reaches beyond its rows, for a confirmation to name.
+#[tauri::command]
+pub async fn db_write_effects(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    table: TableRef,
+) -> Result<WriteEffects, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move {
+            let cancel = AtomicBool::new(false);
+            let effects = voltius_db::write_effects(&mut **session, &table, &cancel).await;
+            Ok(effects?)
+        })
+    })
+    .await
+}
+
+fn unchanged(read: &CopyPlan, now: &CopyPlan) -> Result<(), AppError> {
+    let read_columns = read.columns.iter().map(|c| &c.source);
+    if read_columns.eq(now.columns.iter().map(|c| &c.source)) {
+        return Ok(());
+    }
+    Err("The target table changed while the copy read the source: nothing was written".into())
+}
+
+async fn copy_table(
+    sessions: &DbSessions,
+    source: &Endpoint,
+    target: &Endpoint,
+    request: CopyRequest,
+    run_id: String,
+    progress: &Channel<DiffProgress<CopyProgress>>,
+) -> Result<CopySummary, AppError> {
+    let [source, target] = sessions.endpoints(source, target, false)?;
+    refuse_write(target.0.read_only, || true)?;
+    let ends = CopyEnds::of(&source, &target);
+    let (cancel, [source], _registration) = sessions.register_tool_run(run_id, [source]);
+    // Left out of the run: a session cancel around COMMIT would misreport the outcome.
+    let target = RunTarget::new(target);
+    let table = request.target.clone();
+    let existing = existing_table(&target, table, Arc::clone(&cancel), progress).await?;
+    let (req, flag) = (request.clone(), Arc::clone(&cancel));
+    let report = reporter(progress, DiffSide::Source);
+    let (details, read, spool) = on_side(&source, DiffSide::Source, progress, move |session| {
+        Box::pin(async move {
+            let details = session.describe_table(&req.source).await?;
+            let plan = ends.plan(&details, existing.as_ref(), &req);
+            let spool = voltius_db::copy_source(&mut **session, &plan, &req, &flag, report);
+            let spool = spool.await?;
+            Ok((details, plan, spool))
+        })
+    })
+    .await?;
+    let report = reporter(progress, DiffSide::Target);
+    on_side(&target, DiffSide::Target, progress, move |session| {
+        Box::pin(async move {
+            let found = voltius_db::copy_target(&mut **session, &request.target, &cancel).await;
+            let req = CopyRequest {
+                mode: Some(read.mode),
+                ..request
+            };
+            let plan = ends.plan(&details, found?.as_ref(), &req);
+            unchanged(&read, &plan)?;
+            let copied = voltius_db::copy_into(&mut **session, spool, &plan, &req, &cancel, report);
+            Ok(copied.await?)
+        })
+    })
+    .await
+}
+
+/// Spools the source, then plans the target again and writes it in one transaction. Only the flag
+/// stops the write, between batches, so its rollback and cleanup always run.
+#[tauri::command]
+pub async fn db_copy_table(
+    sessions: State<'_, DbSessions>,
+    source: Endpoint,
+    target: Endpoint,
+    request: CopyRequest,
+    run_id: String,
+    on_progress: Channel<DiffProgress<CopyProgress>>,
+) -> Result<CopySummary, AppError> {
+    Box::pin(copy_table(
+        &sessions,
+        &source,
+        &target,
+        request,
+        run_id,
+        &on_progress,
+    ))
     .await
 }
 
@@ -1817,9 +2009,7 @@ mod tests {
 
     async fn sessions_with_one_host() -> (DbSessions, Arc<DbHost>) {
         let host = Arc::new(direct_host().await.0);
-        let sessions = DbSessions::default();
-        sessions.entries().insert("s".into(), Arc::clone(&host));
-        (sessions, host)
+        (sessions_with(&[("s", &host)]), host)
     }
 
     fn endpoint(session_id: &str, database: Option<&str>) -> Endpoint {
@@ -1864,8 +2054,8 @@ mod tests {
         assert_ne!(scope(None), scope(Some("app")));
     }
 
-    fn recording_progress() -> (
-        Channel<DiffProgress<SnapshotProgress>>,
+    fn recording_progress<P>() -> (
+        Channel<DiffProgress<P>>,
         tokio::sync::mpsc::UnboundedReceiver<serde_json::Value>,
     ) {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
@@ -1884,7 +2074,7 @@ mod tests {
         let sides = sessions.endpoints(&endpoint("s", None), &endpoint("s", Some("x")), true);
         let (_, [source, target], _registration) =
             sessions.register_tool_run("d".into(), sides.unwrap());
-        let (channel, mut events) = recording_progress();
+        let (channel, mut events) = recording_progress::<SnapshotProgress>();
         let other = host.conn(Some("x")).await.unwrap();
 
         let (watched, flags) = (
@@ -1924,6 +2114,308 @@ mod tests {
         });
         let failed = serde_json::to_value(failed.await.unwrap_err()).unwrap();
         assert_eq!(failed["params"]["side"], "source");
+    }
+
+    async fn sqlite_host(path: &std::path::Path, read_only_session: bool) -> DbHost {
+        let options = serde_json::json!({ "engine": "sqlite", "sqlitePath": path });
+        let open: Opener = Arc::new(move |options: ConnectOptions, transport: Transport| {
+            let read_only = options.read_only || read_only_session;
+            Box::pin(voltius_db::connect(
+                ConnectOptions {
+                    read_only,
+                    ..options
+                },
+                transport,
+            ))
+        });
+        let options = serde_json::from_value(options).unwrap();
+        let started = DbHost::start(options, Transport::Tcp, Redial::Direct, Vec::new(), open);
+        started.await.unwrap()
+    }
+
+    fn sessions_with(hosts: &[(&str, &Arc<DbHost>)]) -> DbSessions {
+        let sessions = DbSessions::default();
+        for (id, host) in hosts {
+            sessions.entries().insert((*id).into(), Arc::clone(host));
+        }
+        sessions
+    }
+
+    async fn run_sql(host: &DbHost, sql: &str) -> Vec<Vec<Value>> {
+        let sql = sql.to_owned();
+        let ran = host.with_session(None, move |session| {
+            Box::pin(async move {
+                let mut found = voltius_db::Collected::default();
+                let opts = ExecOptions::rows(1000, 1000);
+                session.execute(&sql, &opts, &mut found).await?;
+                Ok(found.into_first_rows())
+            })
+        });
+        ran.await.unwrap()
+    }
+
+    async fn seeded(host: &DbHost) {
+        run_sql(host, "CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").await;
+        run_sql(
+            host,
+            "INSERT INTO t (id, name) VALUES (1, 'ann'), (2, 'bo')",
+        )
+        .await;
+    }
+
+    fn copy_request(from: &str, to: &str) -> CopyRequest {
+        serde_json::from_value(serde_json::json!({
+            "source": { "schema": "main", "table": from },
+            "target": { "schema": "main", "table": to },
+        }))
+        .unwrap()
+    }
+
+    fn sides_and_phases(
+        events: &mut tokio::sync::mpsc::UnboundedReceiver<serde_json::Value>,
+    ) -> Vec<(String, String)> {
+        let mut seen = Vec::new();
+        while let Ok(event) = events.try_recv() {
+            if let Some(phase) = event["phase"].as_str() {
+                seen.push((event["side"].as_str().unwrap().to_owned(), phase.to_owned()));
+            }
+        }
+        seen
+    }
+
+    async fn source_waits(events: &mut tokio::sync::mpsc::UnboundedReceiver<serde_json::Value>) {
+        let waiting = serde_json::json!({ "side": "source", "waiting": true });
+        while events.recv().await.unwrap() != waiting {}
+    }
+
+    async fn copy_between(
+        sessions: &DbSessions,
+        from: &str,
+        to: &str,
+        request: CopyRequest,
+        channel: &Channel<DiffProgress<CopyProgress>>,
+    ) -> Result<CopySummary, AppError> {
+        let (from, to) = (endpoint(from, None), endpoint(to, None));
+        copy_table(sessions, &from, &to, request, "r".into(), channel).await
+    }
+
+    struct Pair {
+        dir: tempfile::TempDir,
+        source: Arc<DbHost>,
+        target: Arc<DbHost>,
+        sessions: DbSessions,
+    }
+
+    async fn seeded_pair() -> Pair {
+        let dir = tempfile::tempdir().unwrap();
+        let source = Arc::new(sqlite_host(&dir.path().join("a.db"), false).await);
+        let target = Arc::new(sqlite_host(&dir.path().join("b.db"), false).await);
+        seeded(&source).await;
+        let sessions = sessions_with(&[("a", &source), ("b", &target)]);
+        Pair {
+            dir,
+            source,
+            target,
+            sessions,
+        }
+    }
+
+    /// Copies `t` while the source is held, running `meanwhile` once the copy waits for it.
+    async fn copy_while_source_held(
+        pair: &Pair,
+        meanwhile: impl Future<Output = ()>,
+    ) -> Result<CopySummary, AppError> {
+        let (channel, mut events) = recording_progress::<CopyProgress>();
+        let conn = pair.source.conn(None).await.unwrap();
+        let held = conn.session.lock().await;
+        let copied = copy_between(&pair.sessions, "a", "b", copy_request("t", "t"), &channel);
+        let release = async {
+            source_waits(&mut events).await;
+            meanwhile.await;
+            drop(held);
+        };
+        let both = async { tokio::join!(copied, release) };
+        let (copied, ()) = tokio::time::timeout(Duration::from_secs(10), both)
+            .await
+            .unwrap();
+        copied
+    }
+
+    #[tokio::test]
+    async fn a_read_only_target_is_refused_before_the_source_is_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = Arc::new(sqlite_host(&dir.path().join("a.db"), false).await);
+        let mut target = sqlite_host(&dir.path().join("b.db"), false).await;
+        target.read_only = true;
+        let sessions = sessions_with(&[("a", &source), ("b", &Arc::new(target))]);
+        let conn = source.conn(None).await.unwrap();
+        let _held = conn.session.lock().await;
+        let (channel, _events) = recording_progress::<CopyProgress>();
+
+        let copied = copy_between(&sessions, "a", "b", copy_request("t", "t"), &channel);
+        let refused = tokio::time::timeout(Duration::from_secs(10), copied)
+            .await
+            .expect("refused without waiting for the source");
+
+        assert_eq!(refused.unwrap_err().code(), Some(ErrorCode::DbReadOnly));
+        assert!(sessions.tool_runs().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_copy_on_one_connection_releases_the_source_before_writing() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = Arc::new(sqlite_host(&dir.path().join("a.db"), false).await);
+        seeded(&host).await;
+        let sessions = sessions_with(&[("s", &host)]);
+        let here = endpoint("s", None);
+        let (channel, mut events) = recording_progress::<CopyProgress>();
+
+        let plan = |to: &str| copy_plan(&sessions, &here, &here, copy_request("t", to), &channel);
+        let itself = plan("t").await.unwrap();
+        assert_eq!(itself.refused, Some(voltius_db::CopyRefusal::SameTable));
+        let fresh = plan("t_copy").await;
+        let fresh = fresh.unwrap();
+        assert!(!fresh.target_exists && fresh.refused.is_none());
+
+        let copied = copy_between(&sessions, "s", "s", copy_request("t", "t_copy"), &channel);
+        let summary = tokio::time::timeout(Duration::from_secs(10), copied)
+            .await
+            .expect("the source's lock is released before the target takes it")
+            .unwrap();
+
+        assert_eq!(
+            (summary.rows, summary.mode),
+            (2, voltius_db::CopyMode::Create)
+        );
+        let rows = run_sql(&host, "SELECT id, name FROM t_copy ORDER BY id").await;
+        let row = |id, name: &str| vec![Value::Int(id), Value::Text(name.into())];
+        assert_eq!(rows, [row(1, "ann"), row(2, "bo")]);
+        let seen = sides_and_phases(&mut events);
+        let at = |side: &str, phase: &str| (side.to_owned(), phase.to_owned());
+        assert_eq!(seen.first(), Some(&at("source", "read")));
+        assert_eq!(seen.last(), Some(&at("target", "write")));
+        assert!(plan("t_copy").await.unwrap().target_exists);
+    }
+
+    #[tokio::test]
+    async fn the_target_is_planned_again_once_the_source_is_read() {
+        let pair = seeded_pair().await;
+        let created = async {
+            run_sql(&pair.target, "CREATE TABLE t (id INTEGER PRIMARY KEY)").await;
+        };
+
+        let refused = copy_while_source_held(&pair, created).await.unwrap_err();
+
+        let expected = "This copy can't run: the target table already exists";
+        assert_eq!(refused.to_string(), expected);
+        assert!(run_sql(&pair.target, "SELECT id FROM t").await.is_empty());
+        let json = serde_json::to_value(refused).unwrap();
+        assert_eq!(json["code"], "db-copy-refused");
+        assert_eq!(json["params"]["side"], "target");
+        let refusal = json["params"]["refusal"].as_str().unwrap();
+        let refusal: serde_json::Value = serde_json::from_str(refusal).unwrap();
+        assert_eq!(refusal, serde_json::json!({ "kind": "tableExists" }));
+    }
+
+    #[tokio::test]
+    async fn copy_failures_name_their_side() {
+        let pair = seeded_pair().await;
+        let cancel = async {
+            assert!(pair.sessions.cancel_tool_run("r").is_empty());
+        };
+        let cancelled = copy_while_source_held(&pair, cancel).await.unwrap_err();
+        let cancelled = serde_json::to_value(cancelled).unwrap();
+        assert_eq!(cancelled["code"], "db-cancelled");
+        assert_eq!(cancelled["params"]["side"], "source");
+        let tables = run_sql(&pair.target, "SELECT name FROM sqlite_master").await;
+        assert!(tables.is_empty());
+
+        let locked = pair.dir.path().join("c.db");
+        std::fs::File::create(&locked).unwrap();
+        let read_only = Arc::new(sqlite_host(&locked, true).await);
+        let sessions = sessions_with(&[("a", &pair.source), ("c", &read_only)]);
+        let (channel, _events) = recording_progress::<CopyProgress>();
+        let copied = copy_between(&sessions, "a", "c", copy_request("t", "t"), &channel);
+        let refused = serde_json::to_value(copied.await.unwrap_err()).unwrap();
+        assert_eq!(refused["code"], "db-read-only");
+        assert_eq!(refused["params"]["side"], "target");
+    }
+
+    #[test]
+    fn a_table_a_failed_copy_left_is_named_for_the_ui() {
+        let message = "Copy failed on rows 1–3: duplicate key";
+        let err = AppError::from(DbError {
+            kept_table: Some("shop.t".into()),
+            ..DbError::new(DbErrorKind::Other, message)
+        });
+        let json = serde_json::to_value(DiffSide::Target.tagged(err)).unwrap();
+        assert_eq!(json["code"], "db-copy-table-kept");
+        assert_eq!(json["params"]["table"], "shop.t");
+        assert_eq!(json["params"]["details"], message);
+        assert_eq!(json["params"]["side"], "target");
+        let missing = AppError::from(DbError::new(
+            DbErrorKind::NotFound,
+            "Table main.t not found",
+        ));
+        assert_eq!(
+            serde_json::to_value(missing).unwrap(),
+            "Table main.t not found"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_plan_waits_for_a_busy_side_and_says_so() {
+        let pair = seeded_pair().await;
+        let (channel, mut events) = recording_progress::<CopyProgress>();
+        let (from, to) = (endpoint("a", None), endpoint("b", None));
+        let conn = pair.source.conn(None).await.unwrap();
+        let held = conn.session.lock().await;
+        let planned = copy_plan(&pair.sessions, &from, &to, copy_request("t", "t"), &channel);
+        let release = async {
+            source_waits(&mut events).await;
+            drop(held);
+        };
+        let both = async { tokio::join!(planned, release) };
+        let (planned, ()) = tokio::time::timeout(Duration::from_secs(10), both)
+            .await
+            .unwrap();
+        assert!(!planned.unwrap().target_exists);
+    }
+
+    #[tokio::test]
+    async fn write_effects_name_the_tables_a_delete_cascades_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = Arc::new(sqlite_host(&dir.path().join("a.db"), false).await);
+        seeded(&host).await;
+        run_sql(
+            &host,
+            "CREATE TABLE kid (id INTEGER PRIMARY KEY, t INTEGER REFERENCES t (id) ON DELETE CASCADE)",
+        )
+        .await;
+        let sessions = sessions_with(&[("s", &host)]);
+        let table = copy_request("t", "t").source;
+        let (channel, _events) = recording_progress::<CopyProgress>();
+        let request = serde_json::from_value(serde_json::json!({
+            "source": { "schema": "main", "table": "kid" },
+            "target": { "schema": "main", "table": "t" },
+            "mode": "replace",
+        }))
+        .unwrap();
+        let here = endpoint("s", None);
+        let plan = copy_plan(&sessions, &here, &here, request, &channel)
+            .await
+            .unwrap();
+        let cascades = voltius_db::CopyNote::DeleteCascades {
+            tables: vec!["kid".into()],
+        };
+        assert!(plan.notes.contains(&cascades), "{:?}", plan.notes);
+        let effects = host.with_session(None, move |session| {
+            Box::pin(async move {
+                let cancel = AtomicBool::new(false);
+                Ok(voltius_db::write_effects(&mut **session, &table, &cancel).await?)
+            })
+        });
+        assert_eq!(effects.await.unwrap().cascades, ["kid"]);
     }
 
     #[tokio::test]

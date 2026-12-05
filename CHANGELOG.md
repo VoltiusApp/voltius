@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Import a CSV or TSV file into a table: map its columns, check a typed preview, then import in one transaction with progress and cancel, on desktop and mobile. Tools now open as tabs, from the explorer's Tools menu, a table's menu, or Ctrl+K. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Dump a database or chosen tables to a SQL file (structure, data or both) and restore a SQL file, without pg_dump or mysqldump on the host, on desktop and mobile. Restores run in one transaction when the script allows it and report each failed statement. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Compare the structure of two databases, or one table's rows across them, and get the SQL that makes one match the other, on desktop and mobile. The databases can be on the same server or on two open database hosts. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Copy a table, structure and rows, to another database, schema or open database host, across PostgreSQL, MySQL, MariaDB, SQL Server and SQLite where the column types map, with a preview of the table it will create and notes for anything that changes on the way, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 
 ## [0.90.1] - 2026-12-03
 

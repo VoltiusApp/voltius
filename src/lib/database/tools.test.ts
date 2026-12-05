@@ -46,8 +46,8 @@ describe("toolChoices", () => {
 
   it("lists every tool in the Tools menu, table tools in a table's menu and database tools in a database's", () => {
     const keys = (target?: "table" | "database") => toolChoices(i18n.t, ctx, () => {}, target).map((c) => c.key);
-    expect(keys()).toEqual(["import", "dump", "restore", "schema-diff", "data-diff"]);
-    expect(keys("table")).toEqual(["import", "dump", "data-diff"]);
+    expect(keys()).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table"]);
+    expect(keys("table")).toEqual(["import", "dump", "data-diff", "copy-table"]);
     expect(keys("database")).toEqual(["dump", "restore", "schema-diff", "data-diff"]);
   });
 
@@ -59,6 +59,11 @@ describe("toolChoices", () => {
       ["schema-diff", undefined],
       ["data-diff", undefined],
     ]);
+  });
+
+  it("keeps Copy table on a read-only host's table menu: it only reads this host, and the target is checked when it runs", () => {
+    const choices = toolChoices(i18n.t, { ...ctx, readOnly: true }, () => {}, "table");
+    expect(choices.find((c) => c.key === "copy-table")).toMatchObject({ label: "Copy table…", icon: "lucide:copy", disabledReason: undefined });
   });
 
   it("names the comparisons for the menus", () => {

@@ -25,13 +25,14 @@ describe("database tool commands", () => {
     expect(label()).toBe("Database: Import CSV…");
     expect(commands.map((c) => c.id)).toEqual([
       "database.tool.import", "database.tool.dump", "database.tool.restore", "database.tool.schema-diff", "database.tool.data-diff",
+      "database.tool.copy-table",
     ]);
   });
 
-  test("the comparisons only read, so a read-only host keeps them", () => {
+  test("the comparisons and the copy only read the active host, so a read-only host keeps them", () => {
     useConnectionStore.setState({ connections: [host(true)], teamConnections: {} });
     useSessionStore.setState({ sessions: [session("database")], activeSessionId: "s1" });
-    for (const id of ["database.tool.schema-diff", "database.tool.data-diff"]) {
+    for (const id of ["database.tool.schema-diff", "database.tool.data-diff", "database.tool.copy-table"]) {
       expect(commandGuard(commands.find((c) => c.id === id)!)?.()).toBeUndefined();
     }
   });
@@ -45,6 +46,12 @@ describe("database tool commands", () => {
     useConnectionStore.setState({ connections: [host(true)], teamConnections: {} });
     useSessionStore.setState({ sessions: [session("database")], activeSessionId: "s1" });
     expect(guard()).toEqual({ message: "Unavailable: this connection is read-only", proceed: false });
+  });
+
+  test("Ctrl+K finds Copy table by what it does", () => {
+    const copy = commands.find((c) => c.id === "database.tool.copy-table")!;
+    expect(typeof copy.label === "function" ? copy.label() : copy.label).toBe("Database: Copy table…");
+    expect(copy.keywords).toEqual(expect.arrayContaining(["copy", "table", "migrate"]));
   });
 
   test("opens the tool on the active database session", async () => {

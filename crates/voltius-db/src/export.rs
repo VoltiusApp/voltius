@@ -1,4 +1,5 @@
 use crate::describe::TableDetails;
+use crate::edit::values_keyword;
 use crate::sql::{quote_ident, quote_qualified};
 use crate::value::hex;
 use crate::{
@@ -278,15 +279,11 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ResultSink for ExportWriter<W, P> {
                     .iter()
                     .map(|c| quote_ident(self.engine, c))
                     .collect();
-                let values = if self.overriding {
-                    "OVERRIDING SYSTEM VALUE VALUES"
-                } else {
-                    "VALUES"
-                };
                 self.insert = format!(
-                    "INSERT INTO {} ({}) {values}",
+                    "INSERT INTO {} ({}) {}",
                     self.target,
-                    names.join(", ")
+                    names.join(", "),
+                    values_keyword(self.overriding)
                 );
             }
             ExportFormat::Ndjson => {}

@@ -84,6 +84,8 @@
     "db-cancelled": "A consulta foi cancelada.",
     "db-closed": "A conexão com o banco de dados foi encerrada. Reconecte para continuar.",
     "db-conflict": "A linha em que {{row}} foi alterada ou excluída desde que os resultados foram carregados. Nada foi salvo.",
+    "db-copy-table-kept": "A cópia falhou e a tabela {{table}} que ela criou não pôde ser removida: ela ainda está no destino. {{details}}",
+    "db-copy-refused": "A cópia não pode mais ser executada: o destino mudou desde que foi planejada.",
     "pair": {
       "ended": {
         "accountDevice": "O outro dispositivo está conectado a uma conta Voltius. Entre aqui com a mesma conta.",

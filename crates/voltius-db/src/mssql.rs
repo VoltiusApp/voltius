@@ -9,6 +9,7 @@ use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime};
 use futures_util::TryStreamExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+use tiberius::numeric::Numeric;
 use tiberius::{
     AuthMethod, Client, ColumnData, Config, EncryptionLevel, FromSql, QueryItem, QueryStream, ToSql,
 };
@@ -149,6 +150,19 @@ fn iso(at: NaiveDateTime, digits: u16) -> String {
     format!("{}{fraction}", at.format(DATE_TIME))
 }
 
+// tiberius prints a negative decimal's fraction with its own sign: -0.5 as "0.-5".
+fn decimal(n: Numeric) -> String {
+    let scale = usize::from(n.scale());
+    let sign = if n.value() < 0 { "-" } else { "" };
+    let digits = format!("{:0>width$}", n.value().unsigned_abs(), width = scale + 1);
+    let (whole, fraction) = digits.split_at(digits.len() - scale);
+    if scale == 0 {
+        format!("{sign}{whole}")
+    } else {
+        format!("{sign}{whole}.{fraction}")
+    }
+}
+
 fn decode(data: &ColumnData<'static>) -> Value {
     match data {
         ColumnData::U8(v) => int(*v),
@@ -161,7 +175,7 @@ fn decode(data: &ColumnData<'static>) -> Value {
         ColumnData::String(v) => text(v.as_deref()),
         ColumnData::Guid(v) => text(v.as_ref()),
         ColumnData::Binary(v) => v.as_deref().map_or(Value::Null, Value::bytes),
-        ColumnData::Numeric(v) => text(v.as_ref()),
+        ColumnData::Numeric(v) => v.map_or(Value::Null, |n| Value::Text(decimal(n))),
         ColumnData::Xml(v) => text(v.as_deref()),
         ColumnData::DateTime(_) | ColumnData::SmallDateTime(_) => {
             converted::<NaiveDateTime>(data, |at| iso(at, DATETIME_DIGITS))
@@ -213,6 +227,23 @@ mod tests {
         assert_eq!(decode(&text), Value::Text("hé".into()));
         let blob = decode(&ColumnData::Binary(Some(Cow::Borrowed(&[1u8, 2, 3][..]))));
         assert!(matches!(blob, Value::Bytes { len: 3, .. }));
+    }
+
+    #[test]
+    fn decimals_keep_their_sign_and_scale() {
+        let shown = |value, scale| {
+            decode(&ColumnData::Numeric(Some(Numeric::new_with_scale(
+                value, scale,
+            ))))
+        };
+        let as_text = |t: &str| Value::Text(t.into());
+        assert_eq!(shown(-1, 6), as_text("-0.000001"));
+        assert_eq!(shown(-12_500, 3), as_text("-12.500"));
+        let big = 12_345_678_901_234_123_456;
+        assert_eq!(shown(big, 6), as_text("12345678901234.123456"));
+        assert_eq!(shown(5, 2), as_text("0.05"));
+        assert_eq!(shown(1234, 0), as_text("1234"));
+        assert_eq!(decode(&ColumnData::Numeric(None)), Value::Null);
     }
 
     #[test]

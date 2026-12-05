@@ -84,6 +84,8 @@
     "db-cancelled": "Dotaz byl zrušen.",
     "db-closed": "Připojení k databázi bylo ukončeno. Pro pokračování se znovu připojte.",
     "db-conflict": "Řádek, kde {{row}}, se od načtení výsledků změnil nebo byl smazán. Nic nebylo uloženo.",
+    "db-copy-table-kept": "Kopírování selhalo a tabulku {{table}}, kterou vytvořilo, se nepodařilo odstranit: na cíli stále je. {{details}}",
+    "db-copy-refused": "Kopírování už nelze spustit: cíl se od naplánování změnil.",
     "pair": {
       "ended": {
         "accountDevice": "Druhé zařízení je přihlášené k účtu Voltius. Přihlaste se tady raději stejným účtem.",

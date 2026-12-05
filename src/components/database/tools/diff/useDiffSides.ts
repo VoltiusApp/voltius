@@ -6,10 +6,10 @@ import {
   canonicalDatabase, hasOwnSchema, isBusy, schemaOf, useDatabaseStore, type DbQueryTab, type DbSessionState,
 } from "@/stores/databaseStore";
 import { busyElsewhere, type ToolPhase } from "@/stores/databaseToolRun";
-import { useSessionStore } from "@/stores/sessionStore";
+import { connectionForSession, useSessionStore } from "@/stores/sessionStore";
 import {
-  compareBlocker, endpointKey, endpointOptions, orient, pickableSchemas, sideSchema, type CompareReadiness, type DiffHost, type DiffSides,
-  type EndpointOption,
+  compareBlocker, endpointKey, endpointOptions, orient, pickableSchemas, scopeTables, sideSchema, type CompareReadiness, type DiffHost,
+  type DiffSides, type EndpointOption,
 } from "@/lib/database/diffModel";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { databaseEntries } from "../../shared/databaseEntries";
@@ -22,6 +22,7 @@ export interface DiffEnd {
   engine: DatabaseEngine;
   name: string;
   database: string;
+  connection: Connection | undefined;
   tree: DbSchemaTree | null;
   loading: boolean;
   schema: { options: string[]; value: string; chosen: string | null } | null;
@@ -40,7 +41,7 @@ function diffHost(sessionId: string, host: string, session: DbSessionState): Dif
 
 /** `preferred` stands in for an unpicked schema once the side is known to have it. */
 function diffEnd(
-  side: DiffEnd["side"], endpoint: DbEndpoint, session: DbSessionState, names: { name: string; database: string },
+  side: DiffEnd["side"], endpoint: DbEndpoint, session: DbSessionState, names: { name: string; database: string; connection: Connection | undefined },
   picked: string | null, preferred: string | null = null,
 ): DiffEnd {
   const { tree, loading } = schemaOf(session, endpoint.database);
@@ -52,9 +53,33 @@ function diffEnd(
   return { side, endpoint, engine, ...names, tree, loading, schema };
 }
 
+export function useScope(end: DiffEnd | null) {
+  const tree = end?.tree ?? null;
+  const engine = end?.engine;
+  const schema = end?.schema?.value ?? null;
+  return useMemo(() => (engine ? scopeTables(tree, engine, schema) : null), [tree, engine, schema]);
+}
+
+/** i18n keys naming the sides; `blocked` prefixes the keys of why the run can't start. */
+export interface SideTexts {
+  title: string; sourceHint: string; targetHint: string; pick: string; direction: string; noOthers: string; blocked: string;
+}
+
+const DIFF_TEXTS: SideTexts = {
+  title: "database.diff.sides",
+  sourceHint: "database.diff.sourceHint",
+  targetHint: "database.diff.targetHint",
+  pick: "database.diff.compareWith",
+  direction: "database.diff.direction",
+  noOthers: "database.diff.noOthers",
+  blocked: "database.diff.blocked",
+};
+
+/** `withSelf`: the tab's own database and schema may be the other side too, as a copy's target. */
 export function useDiffSides(
   { sessionId, session, tab, connection, connected }: { sessionId: string; session: DbSessionState; tab: DbQueryTab; connection: Connection; connected: boolean },
   sides: DiffSides & { phase: ToolPhase },
+  { withSelf = false, texts = DIFF_TEXTS }: { withSelf?: boolean; texts?: SideTexts } = {},
 ) {
   const { t } = useTranslation();
   const terminals = useSessionStore((s) => s.sessions);
@@ -70,8 +95,8 @@ export function useDiffSides(
   const hostName = connectionDisplayName(connection);
   const self: DbEndpoint = useMemo(() => ({ sessionId, database: canonicalDatabase(session, tab.database) }), [sessionId, session, tab.database]);
   const options = useMemo(
-    () => endpointOptions(self, [diffHost(sessionId, hostName, session), ...others.map((x) => diffHost(x.id, x.connectionName, workspaces[x.id]))]),
-    [self, sessionId, hostName, session, others, workspaces],
+    () => endpointOptions(self, [diffHost(sessionId, hostName, session), ...others.map((x) => diffHost(x.id, x.connectionName, workspaces[x.id]))], withSelf),
+    [self, sessionId, hostName, session, others, workspaces, withSelf],
   );
 
   const unlisted = others.filter((x) => !workspaces[x.id].databases).map((x) => x.id).join(" ");
@@ -90,11 +115,14 @@ export function useDiffSides(
 
   const preset = tab.tool?.table?.schema ?? null;
   const tabName = toolDatabaseName(session, tab, connection);
-  const tabEnd = diffEnd("tab", self, session, { name: tabName, database: tabName }, sides.tabSchema ?? preset);
+  const tabEnd = diffEnd("tab", self, session, { name: tabName, database: tabName, connection }, sides.tabSchema ?? preset);
   const otherSession = other && workspaces[other.endpoint.sessionId];
-  const otherName = other && (other.endpoint.sessionId === sessionId ? other.name : t("database.diff.onHost", { database: other.name, host: other.host }));
+  const ownHost = other?.endpoint.sessionId === sessionId;
+  const otherName = other && (ownHost ? other.name : t("database.diff.onHost", { database: other.name, host: other.host }));
+  const otherTerminal = !ownHost && other ? others.find((x) => x.id === other.endpoint.sessionId) : undefined;
+  const otherConnection = ownHost ? connection : otherTerminal && connectionForSession(otherTerminal);
   const otherEnd = other && otherSession && otherName
-    ? diffEnd("other", other.endpoint, otherSession, { name: otherName, database: other.name }, sides.otherSchema, preset)
+    ? diffEnd("other", other.endpoint, otherSession, { name: otherName, database: other.name, connection: otherConnection }, sides.otherSchema, preset)
     : null;
   const sameEndpoint = !!other && endpointKey(other.endpoint) === endpointKey(self);
   const inSchema = (end: DiffEnd | null) => (end && sameEndpoint && end.schema ? { ...end, name: `${end.name} · ${end.schema.value}` } : end);
@@ -106,21 +134,21 @@ export function useDiffSides(
     noDatabase: needsDatabase(session, tab),
     noOther: !ends,
     noSchema: unscoped(tabEnd) || unscoped(otherEnd),
-    sameSchema: sameEndpoint && tabEnd.schema?.value === otherEnd?.schema?.value,
+    sameSchema: !withSelf && sameEndpoint && tabEnd.schema?.value === otherEnd?.schema?.value,
     busy: busyElsewhere(session, sides.phase),
     otherBusy: !!other && !!otherSession && other.endpoint.sessionId !== sessionId && isBusy(otherSession),
   };
   const blocked = (more: Partial<CompareReadiness> = {}) => {
-    const key = compareBlocker({ ...readiness, ...more });
+    const key = compareBlocker({ ...readiness, ...more }, texts.blocked);
     return key && t(key, { name: unscoped(tabEnd) ? tabEnd.name : otherEnd?.name });
   };
-  const busy = sides.phase === "running" ? t("database.diff.blocked.running") : undefined;
+  const busy = sides.phase === "running" ? t(`${texts.blocked}.running`) : undefined;
   /** "Waiting for …" while the side the run needs next is busy with something else. */
   const waiting = (progress: DbDiffProgress<unknown> | null) => {
     const end = progress?.waiting && (progress.side === "source" ? source : target);
     return end ? t("database.diff.waiting", { name: end.name }) : null;
   };
-  return { options, other, tabEnd, otherEnd, source, target, ends, busy, blocked, waiting };
+  return { options, other, tabEnd, otherEnd, source, target, ends, busy, blocked, waiting, texts };
 }
 
 export type DiffSidesView = ReturnType<typeof useDiffSides>;

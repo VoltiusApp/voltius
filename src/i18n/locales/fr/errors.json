@@ -84,6 +84,8 @@
     "db-cancelled": "La requête a été annulée.",
     "db-closed": "La connexion à la base de données a été fermée. Reconnectez-vous pour continuer.",
     "db-conflict": "La ligne où {{row}} a été modifiée ou supprimée depuis le chargement des résultats. Rien n'a été enregistré.",
+    "db-copy-table-kept": "La copie a échoué et la table {{table}} qu'elle avait créée n'a pas pu être supprimée : elle est toujours sur la cible. {{details}}",
+    "db-copy-refused": "La copie ne peut plus s'exécuter : la cible a changé depuis sa planification.",
     "pair": {
       "ended": {
         "accountDevice": "L'autre appareil est connecté à un compte Voltius. Connectez-vous plutôt ici avec le même compte.",
