@@ -132,7 +132,7 @@ fn designed(engine: Engine, design: &TableDesign) -> TableDetails {
 }
 
 fn text(comment: &Option<String>) -> Option<&str> {
-    comment.as_deref().filter(|c| !c.is_empty())
+    comment.as_deref().filter(|c| !c.trim().is_empty())
 }
 
 pub(crate) fn identity_extra(engine: Engine) -> Option<&'static str> {
@@ -173,7 +173,7 @@ pub(crate) fn column_detail(
         default: design.default.clone(),
         primary_key: described.is_some_and(|d| d.primary_key),
         extra,
-        comment: design.comment.clone(),
+        comment: text(&design.comment).map(str::to_owned),
         collation: described.and_then(|d| d.collation.clone()),
     }
 }
@@ -193,13 +193,7 @@ pub(crate) fn constraint_detail(engine: Engine, design: &DesignConstraint) -> Co
         ConstraintKind::Exclusion => expression,
         ConstraintKind::ForeignKey => {
             let reference = references.clone().unwrap_or_default();
-            let target = TableRef {
-                schema: reference.schema.clone(),
-                table: reference.table.clone(),
-                qualify: false,
-            };
-            let target = ddl_name(engine, &target);
-            foreign_key_sql(engine, &columns, &target, &reference)
+            foreign_key_sql(engine, &columns, &reference)
         }
     };
     ConstraintDetail {
@@ -311,7 +305,7 @@ fn extended_property(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::describe::constraint_sql;
+    use crate::describe::{column_sql, constraint_sql};
     use ConstraintKind::*;
     use Engine::*;
 
@@ -536,7 +530,7 @@ mod tests {
         assert_eq!(constraint_sql(Postgres, &postgres), postgres.definition);
         assert_eq!(
             constraint_detail(Mysql, &team).definition,
-            "FOREIGN KEY (`team_id`) REFERENCES `teams` (`id`) ON DELETE CASCADE"
+            "FOREIGN KEY (`team_id`) REFERENCES `app`.`teams` (`id`) ON DELETE CASCADE"
         );
     }
 
@@ -559,5 +553,12 @@ mod tests {
         assert_eq!(kept.collation.as_deref(), Some("C"));
         let plain = column_detail(Postgres, &column("id", "bigint"), Some(&described));
         assert_eq!(plain.extra, None);
+        let blank = DesignColumn {
+            comment: Some(" ".into()),
+            ..column("note", "text")
+        };
+        let blank = column_detail(Mysql, &blank, None);
+        assert_eq!(blank.comment, None);
+        assert_eq!(column_sql(Mysql, &blank), "`note` text NOT NULL");
     }
 }

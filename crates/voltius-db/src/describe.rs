@@ -533,9 +533,13 @@ pub(crate) fn rule(engine: Engine, action: Option<&str>) -> Option<String> {
 pub(crate) fn foreign_key_sql(
     engine: Engine,
     columns: &str,
-    target: &str,
     reference: &ConstraintTarget,
 ) -> String {
+    let target = if engine == Engine::Sqlite {
+        quote_ident(engine, &reference.table)
+    } else {
+        quote_qualified(engine, &reference.schema, &reference.table)
+    };
     let mut sql = format!("FOREIGN KEY ({columns}) REFERENCES {target}");
     if !reference.columns.is_empty() {
         sql += &format!(" ({})", quoted_list(engine, &reference.columns));
@@ -564,12 +568,7 @@ fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
         ConstraintKind::Exclusion => "EXCLUDE".to_owned(),
         ConstraintKind::ForeignKey => {
             let reference = row.detail.references.clone().unwrap_or_default();
-            let target = if engine == Engine::Sqlite {
-                quote_ident(engine, &reference.table)
-            } else {
-                quote_qualified(engine, &reference.schema, &reference.table)
-            };
-            foreign_key_sql(engine, &columns, &target, &reference)
+            foreign_key_sql(engine, &columns, &reference)
         }
     }
 }
