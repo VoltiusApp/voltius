@@ -73,9 +73,9 @@ export function groupGrants(grants: readonly DbGrant[]): GrantGroup[] {
     || (a.object.detail ?? "").localeCompare(b.object.detail ?? ""));
 }
 
-export function objectLabel(engine: DatabaseEngine, { kind, schema, name, detail }: DbGrantObject): string {
+export function objectLabel(engine: DatabaseEngine, { kind, schema, name, detail }: DbGrantObject, serverLabel: string): string {
   const mysql = engine === "mysql" || engine === "mariadb";
-  if (kind === "server") return mysql ? "*.*" : "SERVER";
+  if (kind === "server") return mysql ? "*.*" : serverLabel;
   if (kind === "database") return mysql ? `${name ?? "*"}.*` : name ?? "";
   if (kind === "schema") return schema ?? name ?? "";
   const qualified = [schema, name].filter((part) => part !== null && part !== "").join(".");

@@ -44,6 +44,7 @@ const open = (database?: string | null) => {
   opened.push(opened_);
   return opened_;
 };
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const watched = async () => {
   store().watch(SID, tabId);
   await vi.waitFor(() => expect(current()?.loading).toBe(false));
@@ -91,7 +92,7 @@ describe("databaseUsersStore loading", () => {
     const query = useDatabaseStore.getState().addTab(SID);
     store().watch(SID, query);
     store().watch(SID, "gone");
-    await Promise.resolve();
+    await settle();
     expect(db.dbUsers).not.toHaveBeenCalled();
     await store().select(query, id("ann"));
     await store().reload("gone");
@@ -127,7 +128,7 @@ describe("databaseUsersStore loading", () => {
     second.finish(overview("new"));
     await reloading;
     first.finish(overview("old"));
-    await Promise.resolve();
+    await settle();
     expect(current().overview?.principals.map((p) => p.id.name)).toEqual(["new"]);
   });
 });
@@ -179,6 +180,16 @@ describe("databaseUsersStore selection", () => {
     newer.finish([table("b")]);
     await second;
     expect(current().pending).toBeNull();
+  });
+
+  it("a failed read for a selection that was left shows no error", async () => {
+    await watched();
+    const slow = grantsHeld();
+    const first = store().select(tabId, id("ann"));
+    await store().select(tabId, id("bob"));
+    slow.fail(new Error("permission denied"));
+    await first;
+    expect(current().error).toBeNull();
   });
 
   it("selecting nothing clears the selection", async () => {
@@ -292,8 +303,16 @@ describe("databaseUsersStore disposal", () => {
     await disposeTool(tab());
     expect(current()).toBeUndefined();
     late.finish(overview("ann"));
-    await Promise.resolve();
+    await settle();
     expect(current()).toBeUndefined();
+  });
+
+  it("refuses a preview or a change for a tab that is gone", async () => {
+    await watched();
+    await store().dispose(tabId);
+    await expect(store().statements(tabId, { kind: "drop", id: id("ann") })).rejects.toThrow();
+    await expect(store().apply(tabId, { kind: "drop", id: id("ann") })).rejects.toThrow();
+    expect(db.dbUserChange).not.toHaveBeenCalled();
   });
 
   it("drops the state when the tab closes", async () => {

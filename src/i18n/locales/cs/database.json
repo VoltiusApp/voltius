@@ -962,6 +962,9 @@
           "noLogin": "Tento účet se nemůže přihlásit, takže není co přepínat",
           "loginOnly": "Toto je přihlášení k serveru bez uživatele v této databázi; nejprve ho do databáze přidejte"
         },
+        "object": {
+          "server": "Server"
+        },
         "problem": {
           "nameEmpty": "Zadejte název",
           "nameLong": "Název má nejvýše 128 znaků",

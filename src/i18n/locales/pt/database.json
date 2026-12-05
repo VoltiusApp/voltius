@@ -907,6 +907,9 @@
           "noLogin": "Esta conta não pode iniciar sessão, por isso não há início de sessão para alternar",
           "loginOnly": "Este é um início de sessão do servidor sem utilizador nesta base de dados; adicione-o primeiro à base de dados"
         },
+        "object": {
+          "server": "Servidor"
+        },
         "problem": {
           "nameEmpty": "Introduza um nome",
           "nameLong": "Um nome tem no máximo 128 carateres",

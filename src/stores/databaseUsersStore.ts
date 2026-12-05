@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect } from "react";
 import { create } from "zustand";
 import {
   dbUserChange, dbUserGrants, dbUsers, dbUserStatements, type DbGrant, type DbPrincipalChange, type DbPrincipalId, type DbUsersOverview,
 } from "@/services/database";
-import { principalKey, sameId, usersPrefs, type UsersPrefs } from "@/lib/database/usersModel";
+import { principalKey, sameId, usersPrefs } from "@/lib/database/usersModel";
 import { toolDatabase } from "@/components/database/tools/shared/toolDatabase";
 import { registerToolDisposer } from "@/stores/databaseTools";
 import { tabRecords } from "@/stores/databaseToolRun";
-import { toError, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { toError, useDatabaseStore } from "@/stores/databaseStore";
+import { toolPrefs } from "@/stores/toolPrefs";
 
 export interface UsersState {
   overview: DbUsersOverview | null;
@@ -40,27 +41,19 @@ interface Run {
 }
 
 const runs = new Map<string, Run>();
+let overviewReads = 0;
+const noTool = () => new Error("This tab is closed");
 
-const usersTabIn = (sessions: Record<string, DbSessionState>, sessionId: string, tabId: string) => {
-  const tab = sessions[sessionId]?.tabs.find((t) => t.id === tabId);
-  return tab?.tool?.kind === "users" ? tab : undefined;
-};
-
-const savedPrefs = (sessionId: string, tabId: string) => usersPrefs(usersTabIn(useDatabaseStore.getState().sessions, sessionId, tabId)?.tool?.users);
+const usersPrefsOf = toolPrefs("users", usersPrefs);
 
 const databaseOf = (sessionId: string, tabId: string): string | null => {
   const { sessions } = useDatabaseStore.getState();
-  const tab = usersTabIn(sessions, sessionId, tabId);
+  const tab = usersPrefsOf.tabIn(sessions, sessionId, tabId);
   return tab ? toolDatabase(sessions[sessionId], tab) : null;
 };
 
 export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => {
   const { state, put, drop } = tabRecords<UsersState>(() => get().users, (users) => set({ users }), NO_USERS);
-
-  const setPrefs = (sessionId: string, tabId: string, change: Partial<UsersPrefs>) => {
-    if (!usersTabIn(useDatabaseStore.getState().sessions, sessionId, tabId)) return;
-    useDatabaseStore.getState().setToolOptions(sessionId, tabId, { users: { ...savedPrefs(sessionId, tabId), ...change } });
-  };
 
   const readGrants = async (tabId: string, id: DbPrincipalId, force = false) => {
     const run = runs.get(tabId);
@@ -73,7 +66,8 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
       if (runs.get(tabId)?.epoch !== epoch) return;
       put(tabId, { grants: { ...state(tabId)?.grants, [key]: list }, error: null });
     } catch (e) {
-      if (runs.get(tabId)?.epoch === epoch) put(tabId, { error: toError(e) });
+      const selected = usersPrefsOf.read(run.sessionId, tabId).selected;
+      if (runs.get(tabId)?.epoch === epoch && selected && principalKey(selected) === key) put(tabId, { error: toError(e) });
     } finally {
       if (runs.has(tabId) && state(tabId)?.pending === key) put(tabId, { pending: null });
     }
@@ -82,14 +76,14 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
   const readOverview = async (tabId: string) => {
     const run = runs.get(tabId);
     if (!run) return;
-    const seq = ++run.overviewSeq;
+    const seq = (run.overviewSeq = ++overviewReads);
     put(tabId, { loading: true });
     try {
       const overview = await dbUsers(run.sessionId, databaseOf(run.sessionId, tabId));
       if (runs.get(tabId)?.overviewSeq !== seq) return;
       put(tabId, { overview, loading: false, error: null });
-      const { selected } = savedPrefs(run.sessionId, tabId);
-      if (selected && !overview.principals.some((p) => sameId(p.id, selected))) setPrefs(run.sessionId, tabId, { selected: null });
+      const { selected } = usersPrefsOf.read(run.sessionId, tabId);
+      if (selected && !overview.principals.some((p) => sameId(p.id, selected))) usersPrefsOf.set(run.sessionId, tabId, { selected: null });
     } catch (e) {
       if (runs.get(tabId)?.overviewSeq === seq) put(tabId, { loading: false, error: toError(e) });
     }
@@ -102,7 +96,7 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
       run.epoch++;
       put(tabId, { grants: {}, pending: null });
     }
-    const { selected } = savedPrefs(run.sessionId, tabId);
+    const { selected } = usersPrefsOf.read(run.sessionId, tabId);
     await Promise.all([readOverview(tabId), selected ? readGrants(tabId, selected, fresh) : undefined]);
   };
 
@@ -110,7 +104,7 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
     users: {},
 
     watch: (sessionId, tabId) => {
-      if (runs.has(tabId) || !usersTabIn(useDatabaseStore.getState().sessions, sessionId, tabId)) return;
+      if (runs.has(tabId) || !usersPrefsOf.tab(sessionId, tabId)) return;
       runs.set(tabId, { sessionId, overviewSeq: 0, epoch: 0 });
       void refresh(tabId, false);
     },
@@ -120,19 +114,19 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
     select: async (tabId, id) => {
       const run = runs.get(tabId);
       if (!run) return;
-      setPrefs(run.sessionId, tabId, { selected: id });
+      usersPrefsOf.set(run.sessionId, tabId, { selected: id });
       if (id) await readGrants(tabId, id);
       else put(tabId, { pending: null });
     },
 
     setFilter: (tabId, filter) => {
       const run = runs.get(tabId);
-      if (run) setPrefs(run.sessionId, tabId, { filter });
+      if (run) usersPrefsOf.set(run.sessionId, tabId, { filter });
     },
 
     statements: async (tabId, change) => {
       const run = runs.get(tabId);
-      if (!run) return [];
+      if (!run) throw noTool();
       return dbUserStatements(run.sessionId, databaseOf(run.sessionId, tabId), change).catch((e: unknown) => {
         throw toError(e);
       });
@@ -140,13 +134,13 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
 
     apply: async (tabId, change) => {
       const run = runs.get(tabId);
-      if (!run) return;
+      if (!run) throw noTool();
       await dbUserChange(run.sessionId, databaseOf(run.sessionId, tabId), change).catch((e: unknown) => {
         throw toError(e);
       });
       if (runs.get(tabId) !== run) return;
-      const { selected } = savedPrefs(run.sessionId, tabId);
-      if (change.kind === "drop" && selected && sameId(selected, change.id)) setPrefs(run.sessionId, tabId, { selected: null });
+      const { selected } = usersPrefsOf.read(run.sessionId, tabId);
+      if (change.kind === "drop" && selected && sameId(selected, change.id)) usersPrefsOf.set(run.sessionId, tabId, { selected: null });
       run.epoch++;
       const { [principalKey(change.id)]: _, ...rest } = state(tabId)?.grants ?? {};
       put(tabId, { grants: rest, pending: null });
@@ -162,10 +156,7 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
 
 export const useUsersState = (tabId: string): UsersState => useDatabaseUsersStore((s) => s.users[tabId] ?? NO_USERS);
 
-export function useUsersPrefs(sessionId: string, tabId: string): UsersPrefs {
-  const saved = useDatabaseStore((s) => usersTabIn(s.sessions, sessionId, tabId)?.tool?.users);
-  return useMemo(() => usersPrefs(saved), [saved]);
-}
+export const useUsersPrefs = usersPrefsOf.usePrefs;
 
 export function useUsers(sessionId: string, tabId: string) {
   const store = useDatabaseUsersStore;

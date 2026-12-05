@@ -907,6 +907,9 @@
           "noLogin": "Esta conta não pode fazer login, então não há login para alternar",
           "loginOnly": "Este é um login do servidor sem usuário neste banco de dados; adicione-o ao banco primeiro"
         },
+        "object": {
+          "server": "Servidor"
+        },
         "problem": {
           "nameEmpty": "Informe um nome",
           "nameLong": "Um nome tem no máximo 128 caracteres",

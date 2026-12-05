@@ -111,18 +111,18 @@ describe("groupGrants", () => {
 
 describe("objectLabel", () => {
   it("names each kind the way its engine writes it", () => {
-    expect(objectLabel("postgres", object("table", "public", "orders"))).toBe("public.orders");
-    expect(objectLabel("postgres", object("column", "public", "orders", "total"))).toBe("public.orders.total");
-    expect(objectLabel("postgres", object("function", "s", "f", "integer, text"))).toBe("s.f(integer, text)");
-    expect(objectLabel("postgres", object("schema", "s", null))).toBe("s");
-    expect(objectLabel("postgres", object("database", null, "crm"))).toBe("crm");
-    expect(objectLabel("postgres", object("sequence", "s", "q"))).toBe("s.q");
-    expect(objectLabel("mysql", object("server", null, null))).toBe("*.*");
-    expect(objectLabel("mariadb", object("database", null, "crm"))).toBe("crm.*");
-    expect(objectLabel("mysql", object("procedure", "crm", "p"))).toBe("crm.p");
-    expect(objectLabel("mssql", object("server", null, null))).toBe("SERVER");
-    expect(objectLabel("mssql", object("table", "dbo", "t"))).toBe("dbo.t");
-    expect(objectLabel("mssql", object("database", null, "crm"))).toBe("crm");
+    expect(objectLabel("postgres", object("table", "public", "orders"), "Server")).toBe("public.orders");
+    expect(objectLabel("postgres", object("column", "public", "orders", "total"), "Server")).toBe("public.orders.total");
+    expect(objectLabel("postgres", object("function", "s", "f", "integer, text"), "Server")).toBe("s.f(integer, text)");
+    expect(objectLabel("postgres", object("schema", "s", null), "Server")).toBe("s");
+    expect(objectLabel("postgres", object("database", null, "crm"), "Server")).toBe("crm");
+    expect(objectLabel("postgres", object("sequence", "s", "q"), "Server")).toBe("s.q");
+    expect(objectLabel("mysql", object("server", null, null), "Server")).toBe("*.*");
+    expect(objectLabel("mariadb", object("database", null, "crm"), "Server")).toBe("crm.*");
+    expect(objectLabel("mysql", object("procedure", "crm", "p"), "Server")).toBe("crm.p");
+    expect(objectLabel("mssql", object("server", null, null), "Server")).toBe("Server");
+    expect(objectLabel("mssql", object("table", "dbo", "t"), "Server")).toBe("dbo.t");
+    expect(objectLabel("mssql", object("database", null, "crm"), "Server")).toBe("crm");
   });
 });
 

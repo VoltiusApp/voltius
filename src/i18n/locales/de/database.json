@@ -852,6 +852,9 @@
           "noLogin": "Dieses Konto kann sich nicht anmelden, es gibt also kein Login zum Umschalten",
           "loginOnly": "Dies ist ein Server-Login ohne Benutzer in dieser Datenbank; fügen Sie es zuerst der Datenbank hinzu"
         },
+        "object": {
+          "server": "Server"
+        },
         "problem": {
           "nameEmpty": "Geben Sie einen Namen ein",
           "nameLong": "Ein Name hat höchstens 128 Zeichen",

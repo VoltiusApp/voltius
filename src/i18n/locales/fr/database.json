@@ -907,6 +907,9 @@
           "noLogin": "Ce compte ne peut pas se connecter, il n'y a donc pas de connexion à activer ou désactiver",
           "loginOnly": "Ceci est une connexion du serveur sans utilisateur dans cette base ; ajoutez-la d'abord à la base"
         },
+        "object": {
+          "server": "Serveur"
+        },
         "problem": {
           "nameEmpty": "Saisissez un nom",
           "nameLong": "Un nom compte au plus 128 caractères",

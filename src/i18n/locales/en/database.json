@@ -852,6 +852,9 @@
           "noLogin": "This account can't log in, so there is no login to switch",
           "loginOnly": "This is a server login with no user in this database; add it to the database first"
         },
+        "object": {
+          "server": "Server"
+        },
         "problem": {
           "nameEmpty": "Enter a name",
           "nameLong": "A name is at most 128 characters",
