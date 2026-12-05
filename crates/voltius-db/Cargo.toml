@@ -24,6 +24,7 @@ tokio-postgres-rustls = { version = "0.14", default-features = false }
 tokio-util = { version = "0.7", default-features = false, features = ["compat"] }
 uuid = "1"
 webpki-roots = "1"
+zip = { version = "9.2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }

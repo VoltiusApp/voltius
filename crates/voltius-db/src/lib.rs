@@ -20,6 +20,8 @@ mod sql;
 mod sqlite;
 mod tls;
 mod value;
+#[allow(dead_code)]
+mod xlsx;
 
 use serde::{Deserialize, Serialize};
 use std::env;

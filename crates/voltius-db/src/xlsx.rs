@@ -1,0 +1,585 @@
+use crate::value::hex;
+use crate::Value;
+use std::fmt::Write as _;
+use std::io::{self, Write};
+use zip::write::{SimpleFileOptions, StreamWriter};
+use zip::{CompressionMethod, ZipWriter};
+
+const MAX_COLUMNS: usize = 16_384;
+const SHEET_ROWS: u64 = 1_048_576;
+const SHEET_BYTES: u64 = 3 << 30;
+const CELL_UNITS: usize = 32_767;
+const MIN_WIDTH: usize = 8;
+const MAX_WIDTH: usize = 60;
+const XML_DECL: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
+const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const REL_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const PACKAGE_REL_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+const INLINE: &str = r#" t="inlineStr""#;
+const HEADER_INLINE: &str = r#" s="1" t="inlineStr""#;
+
+const STYLES: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+    r#"<numFmts count="3">"#,
+    r#"<numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>"#,
+    r#"<numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm:ss"/>"#,
+    r#"<numFmt numFmtId="166" formatCode="hh:mm:ss"/>"#,
+    r#"</numFmts>"#,
+    r#"<fonts count="2">"#,
+    r#"<font><sz val="11"/><name val="Calibri"/></font>"#,
+    r#"<font><b/><sz val="11"/><name val="Calibri"/></font>"#,
+    r#"</fonts>"#,
+    r#"<fills count="2"><fill><patternFill patternType="none"/></fill>"#,
+    r#"<fill><patternFill patternType="gray125"/></fill></fills>"#,
+    r#"<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"#,
+    r#"<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>"#,
+    r#"<cellXfs count="5">"#,
+    r#"<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>"#,
+    r#"<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>"#,
+    r#"<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>"#,
+    r#"<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>"#,
+    r#"<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>"#,
+    r#"</cellXfs>"#,
+    r#"<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>"#,
+    r#"</styleSheet>"#,
+);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CellKind {
+    General,
+    Date,
+    DateTime,
+    Time,
+    Decimal,
+}
+
+pub(crate) struct XlsxDone<W> {
+    pub out: W,
+    pub cut_cells: u64,
+}
+
+struct OpenSheet {
+    last_row: u64,
+    bytes: u64,
+}
+
+pub(crate) struct XlsxWriter<W: Write> {
+    zip: ZipWriter<StreamWriter<W>>,
+    columns: Vec<String>,
+    kinds: Vec<CellKind>,
+    widths: Option<Vec<usize>>,
+    sheets: usize,
+    open: Option<OpenSheet>,
+    max_rows: u64,
+    max_bytes: u64,
+    cut_cells: u64,
+    buf: String,
+}
+
+fn file_options() -> SimpleFileOptions {
+    SimpleFileOptions::default()
+        .compression_method(CompressionMethod::Deflated)
+        .large_file(false)
+}
+
+impl<W: Write> XlsxWriter<W> {
+    pub(crate) fn new(out: W) -> Self {
+        Self::build(out, SHEET_ROWS, SHEET_BYTES)
+    }
+
+    #[cfg(test)]
+    fn with_limits(out: W, rows_per_sheet: u64, bytes_per_sheet: u64) -> Self {
+        Self::build(out, rows_per_sheet, bytes_per_sheet)
+    }
+
+    fn build(out: W, max_rows: u64, max_bytes: u64) -> Self {
+        Self {
+            zip: ZipWriter::new_stream(out),
+            columns: Vec::new(),
+            kinds: Vec::new(),
+            widths: None,
+            sheets: 0,
+            open: None,
+            max_rows,
+            max_bytes,
+            cut_cells: 0,
+            buf: String::new(),
+        }
+    }
+
+    pub(crate) fn begin(&mut self, columns: &[String], kinds: Vec<CellKind>) -> io::Result<()> {
+        if columns.len() > MAX_COLUMNS {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Excel sheets hold at most 16,384 columns",
+            ));
+        }
+        self.columns = columns.to_vec();
+        self.kinds = kinds;
+        Ok(())
+    }
+
+    pub(crate) fn rows(&mut self, rows: &[Vec<Value>]) -> io::Result<()> {
+        if rows.is_empty() {
+            return Ok(());
+        }
+        if self.widths.is_none() {
+            self.widths = Some(self.measure(rows));
+        }
+        for row in rows {
+            self.row(row)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn finish(mut self) -> io::Result<XlsxDone<W>> {
+        if self.sheets == 0 {
+            self.open_sheet()?;
+        }
+        self.close_sheet()?;
+        self.package_parts()?;
+        let stream = self.zip.finish().map_err(io::Error::other)?;
+        Ok(XlsxDone {
+            out: stream.into_inner(),
+            cut_cells: self.cut_cells,
+        })
+    }
+
+    fn measure(&self, rows: &[Vec<Value>]) -> Vec<usize> {
+        let mut widths: Vec<usize> = self.columns.iter().map(|c| c.chars().count()).collect();
+        for row in rows {
+            for (width, value) in widths.iter_mut().zip(row) {
+                *width = (*width).max(display_len(value));
+            }
+        }
+        widths
+            .into_iter()
+            .map(|w| w.clamp(MIN_WIDTH, MAX_WIDTH))
+            .collect()
+    }
+
+    fn row(&mut self, values: &[Value]) -> io::Result<()> {
+        let full = self
+            .open
+            .as_ref()
+            .is_none_or(|s| s.last_row + 1 > self.max_rows || s.bytes >= self.max_bytes);
+        if full {
+            self.close_sheet()?;
+            self.open_sheet()?;
+        }
+        let row_no = self.open.as_ref().map_or(1, |s| s.last_row) + 1;
+        self.buf.clear();
+        let _ = write!(self.buf, "<row r=\"{row_no}\">");
+        for (col, value) in values.iter().enumerate() {
+            let kind = self.kinds.get(col).copied().unwrap_or(CellKind::General);
+            if cell_xml(col, row_no, value, kind, &mut self.buf) {
+                self.cut_cells += 1;
+            }
+        }
+        self.buf.push_str("</row>");
+        if let Some(sheet) = self.open.as_mut() {
+            sheet.last_row = row_no;
+        }
+        self.flush_buf()
+    }
+
+    fn open_sheet(&mut self) -> io::Result<()> {
+        if self.widths.is_none() {
+            self.widths = Some(self.measure(&[]));
+        }
+        self.sheets += 1;
+        self.zip
+            .start_file(
+                format!("xl/worksheets/sheet{}.xml", self.sheets),
+                file_options(),
+            )
+            .map_err(io::Error::other)?;
+        self.buf.clear();
+        self.buf.push_str(XML_DECL);
+        let _ = write!(
+            self.buf,
+            "<worksheet xmlns=\"{MAIN_NS}\"><sheetViews><sheetView workbookViewId=\"0\">\
+             <pane ySplit=\"1\" topLeftCell=\"A2\" state=\"frozen\"/></sheetView></sheetViews>"
+        );
+        if let Some(widths) = self.widths.as_ref().filter(|w| !w.is_empty()) {
+            self.buf.push_str("<cols>");
+            for (i, width) in widths.iter().enumerate() {
+                let n = i + 1;
+                let _ = write!(
+                    self.buf,
+                    "<col min=\"{n}\" max=\"{n}\" width=\"{width}\" customWidth=\"1\"/>"
+                );
+            }
+            self.buf.push_str("</cols>");
+        }
+        self.buf.push_str("<sheetData><row r=\"1\">");
+        for (col, name) in self.columns.iter().enumerate() {
+            if inline_cell(col, 1, HEADER_INLINE, name, &mut self.buf) {
+                self.cut_cells += 1;
+            }
+        }
+        self.buf.push_str("</row>");
+        self.open = Some(OpenSheet {
+            last_row: 1,
+            bytes: 0,
+        });
+        self.flush_buf()
+    }
+
+    fn close_sheet(&mut self) -> io::Result<()> {
+        let Some(sheet) = self.open.as_ref() else {
+            return Ok(());
+        };
+        let last_row = sheet.last_row;
+        self.buf.clear();
+        self.buf.push_str("</sheetData><autoFilter ref=\"A1:");
+        push_column_name(self.columns.len().saturating_sub(1), &mut self.buf);
+        let _ = write!(self.buf, "{last_row}\"/></worksheet>");
+        self.flush_buf()?;
+        self.open = None;
+        Ok(())
+    }
+
+    fn flush_buf(&mut self) -> io::Result<()> {
+        self.zip.write_all(self.buf.as_bytes())?;
+        if let Some(sheet) = self.open.as_mut() {
+            sheet.bytes += self.buf.len() as u64;
+        }
+        self.buf.clear();
+        Ok(())
+    }
+
+    fn part(&mut self, name: &str, body: &str) -> io::Result<()> {
+        self.zip
+            .start_file(name, file_options())
+            .map_err(io::Error::other)?;
+        self.zip.write_all(body.as_bytes())
+    }
+
+    fn package_parts(&mut self) -> io::Result<()> {
+        let mut types = format!(
+            "{XML_DECL}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\
+             <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
+             <Default Extension=\"xml\" ContentType=\"application/xml\"/>\
+             <Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>\
+             <Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>"
+        );
+        let mut workbook =
+            format!("{XML_DECL}<workbook xmlns=\"{MAIN_NS}\" xmlns:r=\"{REL_NS}\"><sheets>");
+        let mut rels = format!("{XML_DECL}<Relationships xmlns=\"{PACKAGE_REL_NS}\">");
+        for n in 1..=self.sheets {
+            let _ = write!(
+                types,
+                "<Override PartName=\"/xl/worksheets/sheet{n}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"
+            );
+            let _ = write!(
+                workbook,
+                "<sheet name=\"Sheet{n}\" sheetId=\"{n}\" r:id=\"rId{n}\"/>"
+            );
+            let _ = write!(
+                rels,
+                "<Relationship Id=\"rId{n}\" Type=\"{REL_NS}/worksheet\" Target=\"worksheets/sheet{n}.xml\"/>"
+            );
+        }
+        types.push_str("</Types>");
+        workbook.push_str("</sheets></workbook>");
+        let _ = write!(
+            rels,
+            "<Relationship Id=\"rId{}\" Type=\"{REL_NS}/styles\" Target=\"styles.xml\"/></Relationships>",
+            self.sheets + 1
+        );
+        let root_rels = format!(
+            "{XML_DECL}<Relationships xmlns=\"{PACKAGE_REL_NS}\">\
+             <Relationship Id=\"rId1\" Type=\"{REL_NS}/officeDocument\" Target=\"xl/workbook.xml\"/>\
+             </Relationships>"
+        );
+        self.part("xl/workbook.xml", &workbook)?;
+        self.part("xl/_rels/workbook.xml.rels", &rels)?;
+        self.part("xl/styles.xml", STYLES)?;
+        self.part("_rels/.rels", &root_rels)?;
+        self.part("[Content_Types].xml", &types)
+    }
+}
+
+pub(crate) fn column_name(index: usize) -> String {
+    let mut name = String::new();
+    push_column_name(index, &mut name);
+    name
+}
+
+fn push_column_name(mut index: usize, out: &mut String) {
+    let mut letters = [0u8; 4];
+    let mut n = 0;
+    loop {
+        letters[n] = b'A' + (index % 26) as u8;
+        n += 1;
+        if index < 26 {
+            break;
+        }
+        index = index / 26 - 1;
+    }
+    out.extend(letters[..n].iter().rev().map(|b| char::from(*b)));
+}
+
+fn display_len(value: &Value) -> usize {
+    match value {
+        Value::Null => 0,
+        Value::Bool(_) => 5,
+        Value::Int(i) => i.to_string().len(),
+        Value::Float(f) => f.to_string().len(),
+        Value::Text(text) | Value::TextPreview { text, .. } => text.chars().count(),
+        Value::Bytes { data, .. } => 2 + data.len() * 2,
+    }
+}
+
+fn open_cell(col: usize, row: u64, attrs: &str, out: &mut String) {
+    out.push_str("<c r=\"");
+    push_column_name(col, out);
+    let _ = write!(out, "{row}\"{attrs}>");
+}
+
+fn clip(text: &str) -> (&str, bool) {
+    if text.len() <= CELL_UNITS {
+        return (text, false);
+    }
+    let mut units = 0;
+    for (i, c) in text.char_indices() {
+        units += c.len_utf16();
+        if units > CELL_UNITS {
+            return (&text[..i], true);
+        }
+    }
+    (text, false)
+}
+
+fn is_escape_literal(rest: &[u8]) -> bool {
+    rest.len() >= 7
+        && rest[1] == b'x'
+        && rest[2..6].iter().all(u8::is_ascii_hexdigit)
+        && rest[6] == b'_'
+}
+
+fn escape_into(text: &str, out: &mut String) {
+    let bytes = text.as_bytes();
+    for (i, c) in text.char_indices() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\t' | '\n' => out.push(c),
+            '_' if is_escape_literal(&bytes[i..]) => out.push_str("_x005F_"),
+            c if (c as u32) < 0x20 || matches!(c, '\u{fffe}' | '\u{ffff}') => {
+                let _ = write!(out, "_x{:04X}_", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+}
+
+fn inline_cell(col: usize, row: u64, attrs: &str, text: &str, out: &mut String) -> bool {
+    let (text, cut) = clip(text);
+    open_cell(col, row, attrs, out);
+    let preserve = text.starts_with(char::is_whitespace)
+        || text.ends_with(char::is_whitespace)
+        || text.contains('\n');
+    out.push_str(if preserve {
+        "<is><t xml:space=\"preserve\">"
+    } else {
+        "<is><t>"
+    });
+    escape_into(text, out);
+    out.push_str("</t></is></c>");
+    cut
+}
+
+pub(crate) fn cell_xml(
+    col: usize,
+    row: u64,
+    value: &Value,
+    _kind: CellKind,
+    out: &mut String,
+) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(b) => {
+            open_cell(col, row, r#" t="b""#, out);
+            out.push_str(if *b { "<v>1</v></c>" } else { "<v>0</v></c>" });
+            false
+        }
+        Value::Int(i) => {
+            open_cell(col, row, "", out);
+            let _ = write!(out, "<v>{i}</v></c>");
+            false
+        }
+        Value::Float(f) if f.is_finite() => {
+            open_cell(col, row, "", out);
+            let _ = write!(out, "<v>{f}</v></c>");
+            false
+        }
+        Value::Float(f) => {
+            let name = if f.is_nan() {
+                "NaN"
+            } else if *f > 0.0 {
+                "Infinity"
+            } else {
+                "-Infinity"
+            };
+            inline_cell(col, row, INLINE, name, out)
+        }
+        Value::Text(text) | Value::TextPreview { text, .. } => {
+            inline_cell(col, row, INLINE, text, out)
+        }
+        Value::Bytes { data, .. } => {
+            inline_cell(col, row, INLINE, &format!("0x{}", hex(data)), out)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Cursor, Read};
+    use zip::ZipArchive;
+
+    type Archive = ZipArchive<Cursor<Vec<u8>>>;
+
+    fn build(columns: &[&str], rows: &[Vec<Value>], limits: Option<(u64, u64)>) -> (Archive, u64) {
+        let columns: Vec<String> = columns.iter().map(|c| c.to_string()).collect();
+        let mut writer = match limits {
+            Some((r, b)) => XlsxWriter::with_limits(Vec::new(), r, b),
+            None => XlsxWriter::new(Vec::new()),
+        };
+        writer
+            .begin(&columns, vec![CellKind::General; columns.len()])
+            .unwrap();
+        writer.rows(rows).unwrap();
+        let done = writer.finish().unwrap();
+        (
+            ZipArchive::new(Cursor::new(done.out)).unwrap(),
+            done.cut_cells,
+        )
+    }
+
+    fn read(archive: &mut Archive, name: &str) -> String {
+        let mut text = String::new();
+        archive
+            .by_name(name)
+            .unwrap()
+            .read_to_string(&mut text)
+            .unwrap();
+        text
+    }
+
+    #[test]
+    fn column_names() {
+        assert_eq!(column_name(0), "A");
+        assert_eq!(column_name(25), "Z");
+        assert_eq!(column_name(26), "AA");
+        assert_eq!(column_name(701), "ZZ");
+        assert_eq!(column_name(702), "AAA");
+        assert_eq!(column_name(16383), "XFD");
+    }
+
+    #[test]
+    fn writes_a_workbook_excel_can_read() {
+        let rows = vec![
+            vec![
+                Value::Int(1),
+                Value::Text("a & <b>".into()),
+                Value::Bool(true),
+                Value::Float(1.5),
+                Value::Bytes {
+                    len: 2,
+                    data: vec![0xde, 0xad],
+                },
+            ],
+            vec![Value::Null; 5],
+        ];
+        let (mut archive, cut) = build(&["id", "name", "ok", "score", "raw"], &rows, None);
+        assert_eq!(cut, 0);
+        let mut names: Vec<String> = archive.file_names().map(str::to_string).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                "[Content_Types].xml",
+                "_rels/.rels",
+                "xl/_rels/workbook.xml.rels",
+                "xl/styles.xml",
+                "xl/workbook.xml",
+                "xl/worksheets/sheet1.xml",
+            ]
+        );
+        let sheet = read(&mut archive, "xl/worksheets/sheet1.xml");
+        assert!(sheet.contains("<c r=\"A2\"><v>1</v></c>"));
+        assert!(sheet.contains("a &amp; &lt;b&gt;"));
+        assert!(sheet.contains("t=\"b\"><v>1</v>"));
+        assert!(sheet.contains("<v>1.5</v>"));
+        assert!(sheet.contains("0xdead"));
+        assert!(!sheet.contains("<c r=\"A3\""));
+        assert!(sheet.contains("<pane ySplit=\"1\""));
+        assert!(sheet.contains("<autoFilter ref=\"A1:E3\"/>"));
+        assert!(sheet.contains("<c r=\"A1\" s=\"1\""));
+    }
+
+    #[test]
+    fn escapes_what_xml_cannot_carry() {
+        let rows = vec![vec![Value::Text("a\u{1}b _x0041_ ".into())]];
+        let (mut archive, _) = build(&["t"], &rows, None);
+        let sheet = read(&mut archive, "xl/worksheets/sheet1.xml");
+        assert!(sheet.contains("a_x0001_b _x005F_x0041_ "));
+        assert!(sheet.contains("xml:space=\"preserve\""));
+    }
+
+    #[test]
+    fn cuts_overlong_text_and_counts() {
+        let rows = vec![vec![
+            Value::Text("é".repeat(40_000)),
+            Value::Text("a".repeat(32_767)),
+        ]];
+        let (mut archive, cut) = build(&["a", "b"], &rows, None);
+        assert_eq!(cut, 1);
+        let sheet = read(&mut archive, "xl/worksheets/sheet1.xml");
+        assert_eq!(sheet.matches('é').count(), 32_767);
+    }
+
+    #[test]
+    fn rolls_over_to_a_new_sheet() {
+        let rows: Vec<Vec<Value>> = (1..=3).map(|i| vec![Value::Int(i)]).collect();
+        let (mut archive, _) = build(&["n"], &rows, Some((3, u64::MAX)));
+        let first = read(&mut archive, "xl/worksheets/sheet1.xml");
+        let second = read(&mut archive, "xl/worksheets/sheet2.xml");
+        assert!(first.contains("<c r=\"A1\" s=\"1\""));
+        assert!(first.contains("<c r=\"A2\"><v>1</v></c>"));
+        assert!(first.contains("<c r=\"A3\"><v>2</v></c>"));
+        assert!(first.contains("<autoFilter ref=\"A1:A3\"/>"));
+        assert!(second.contains("<c r=\"A1\" s=\"1\""));
+        assert!(second.contains("<c r=\"A2\"><v>3</v></c>"));
+        assert!(second.contains("<autoFilter ref=\"A1:A2\"/>"));
+        let workbook = read(&mut archive, "xl/workbook.xml");
+        assert!(workbook.contains("name=\"Sheet1\""));
+        assert!(workbook.contains("name=\"Sheet2\""));
+        let types = read(&mut archive, "[Content_Types].xml");
+        assert!(types.contains("/xl/worksheets/sheet1.xml"));
+        assert!(types.contains("/xl/worksheets/sheet2.xml"));
+    }
+
+    #[test]
+    fn refuses_too_many_columns() {
+        let columns: Vec<String> = (0..16_385).map(|i| i.to_string()).collect();
+        let mut writer = XlsxWriter::new(Vec::new());
+        let err = writer.begin(&columns, Vec::new()).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn empty_result_is_a_valid_workbook() {
+        let (mut archive, _) = build(&["a", "b"], &[], None);
+        let sheet = read(&mut archive, "xl/worksheets/sheet1.xml");
+        assert!(sheet.contains("<c r=\"A1\" s=\"1\""));
+        assert!(sheet.contains("<c r=\"B1\" s=\"1\""));
+        assert!(sheet.contains("<autoFilter ref=\"A1:B1\"/>"));
+    }
+}
