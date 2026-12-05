@@ -1,4 +1,5 @@
 use crate::error::transport_kind;
+use crate::monitor::APPLICATION_NAME;
 use crate::net::loopback_bridge;
 use crate::session::{Canceller, Driver, Gate, Out, TxStatus};
 use crate::sql::split_statements;
@@ -68,6 +69,7 @@ pub(crate) async fn connect(
         .prefer_socket(false)
         // An edit that rewrites a value unchanged still matched its row.
         .client_found_rows(true)
+        .connect_attribute("program_name", APPLICATION_NAME)
         .ssl_opts(ssl_opts(&opts.tls, &opts.host)?)
         .into();
     let mut conn = Conn::new(my_opts.clone()).await?;
@@ -244,6 +246,7 @@ impl From<mysql_async::Error> for DbError {
             mysql_async::Error::Server(server) => match server.code {
                 1044 | 1045 => DbErrorKind::Auth,
                 1064 => DbErrorKind::Syntax,
+                1094 => DbErrorKind::NotFound,
                 1290 | 1792 => DbErrorKind::ReadOnly,
                 1317 => DbErrorKind::Cancelled,
                 3024 => DbErrorKind::Timeout,

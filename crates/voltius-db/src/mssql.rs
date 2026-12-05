@@ -1,3 +1,4 @@
+use crate::monitor::APPLICATION_NAME;
 use crate::net::dial;
 use crate::session::{Canceller, Driver, Gate, Out, TxStatus};
 use crate::value::rounded;
@@ -46,6 +47,7 @@ pub(crate) async fn connect(
     let mut config = Config::new();
     config.host(&opts.host);
     config.port(opts.port);
+    config.application_name(APPLICATION_NAME);
     let password = opts.password.as_deref().unwrap_or_default();
     config.authentication(AuthMethod::sql_server(&opts.username, password));
     if let Some(database) = &opts.database {
@@ -203,6 +205,7 @@ impl From<tiberius::error::Error> for DbError {
                 18456 => DbErrorKind::Auth,
                 102 | 156 | 170 => DbErrorKind::Syntax,
                 3906 => DbErrorKind::ReadOnly,
+                6106 => DbErrorKind::NotFound,
                 _ => DbErrorKind::Other,
             },
             Error::Tls(_) => DbErrorKind::Tls,

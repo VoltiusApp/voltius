@@ -3,6 +3,7 @@ use crate::copy::{self, CopyProgress, CopyRows, CopySummary};
 use crate::describe::{describe_schema, describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
 use crate::import::{self, CsvRows, ImportProgress, ImportRequest, ImportSummary};
+use crate::monitor::{self, EndMode, EndOutcome, EndTarget, ServerActivity};
 use crate::objects;
 use crate::restore::{self, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary};
 use crate::sql::{controls_transaction, edit_source, is_read_only_statement, EditSource};
@@ -99,6 +100,15 @@ pub trait Session: Send {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(RestoreProgress) + Send),
     ) -> Result<RestoreSummary, DbError>;
+    async fn server_activity(&mut self) -> Result<ServerActivity, DbError>;
+    /// Acts only while `target` still matches the session its snapshot listed.
+    async fn end_session(
+        &mut self,
+        target: &EndTarget,
+        mode: EndMode,
+    ) -> Result<EndOutcome, DbError>;
+    /// The server's id for this connection, read once at connect.
+    fn backend_id(&self) -> Option<i64>;
     fn canceller(&self) -> Canceller;
     async fn close(self: Box<Self>);
 }
@@ -1058,6 +1068,7 @@ pub(crate) struct Conn<D> {
     canceller: Canceller,
     types: std::collections::HashMap<TypesKey, ColumnTypes>,
     tx: TxState,
+    backend_id: Option<i64>,
 }
 
 impl<D: Driver> Conn<D> {
@@ -1070,6 +1081,7 @@ impl<D: Driver> Conn<D> {
             canceller,
             types: std::collections::HashMap::new(),
             tx: TxState::default(),
+            backend_id: None,
         }
     }
 
@@ -1077,6 +1089,10 @@ impl<D: Driver> Conn<D> {
     fn step(&self) -> Option<Guard> {
         let wrap = self.tx.open && self.engine == Engine::Postgres;
         wrap.then(|| Guard::Step(Step::savepoint(self.engine)))
+    }
+
+    pub(crate) fn with_backend_id(self, backend_id: Option<i64>) -> Self {
+        Self { backend_id, ..self }
     }
 
     /// Generated reads run like a read-only host's queries: in a transaction that always rolls back.
@@ -1466,6 +1482,29 @@ impl<D: Driver> Session for Conn<D> {
         gated!(self, |driver, engine| restore::run_script(
             driver, engine, script, opts, cancel, progress
         ))
+    }
+
+    async fn server_activity(&mut self) -> Result<ServerActivity, DbError> {
+        monitor::check_supported(self.engine)?;
+        reading!(self, |driver, engine| monitor::activity(driver, engine))
+    }
+
+    async fn end_session(
+        &mut self,
+        target: &EndTarget,
+        mode: EndMode,
+    ) -> Result<EndOutcome, DbError> {
+        if self.read_only {
+            return Err(read_only_session());
+        }
+        monitor::refuse_end(self.engine, self.backend_id, target)?;
+        gated!(self, |driver, engine| monitor::end(
+            driver, engine, target, mode
+        ))
+    }
+
+    fn backend_id(&self) -> Option<i64> {
+        self.backend_id
     }
 
     fn canceller(&self) -> Canceller {
@@ -2012,15 +2051,12 @@ pub(crate) mod tests {
         "SELECT pg_catalog.set_config('search_path', '\"$user\", public', false)";
 
     async fn described_with(failing: Vec<&'static str>) -> (Conn<Script>, Result<(), DbError>) {
-        let mut opts = crate::sqlite::test_options(None, false);
-        opts.engine = Engine::Postgres;
         let driver = Script {
             answers: vec![(NAMESPACE, "1"), ("SHOW search_path", PATH)],
             failing,
             ..Script::default()
         };
-        let gate = Gate::default();
-        let mut conn = Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate));
+        let mut conn = scripted_on(Engine::Postgres, driver);
         let cancel = AtomicBool::new(false);
         let mut ignore = |_: usize| {};
         let described = conn.describe_schema("public", &[], &cancel, &mut ignore);
@@ -2054,6 +2090,60 @@ pub(crate) mod tests {
         let mut sink = Collected::default();
         let after = conn.execute("SELECT 1", &EXEC, &mut sink).await;
         assert_eq!(after.unwrap_err().kind, DbErrorKind::Closed);
+    }
+
+    fn conn_on(engine: Engine, read_only: bool) -> Conn<Script> {
+        let opts = ConnectOptions {
+            engine,
+            ..crate::sqlite::test_options(None, read_only)
+        };
+        scripted(opts, Script::default())
+    }
+
+    fn end_target(id: i64) -> EndTarget {
+        EndTarget {
+            id,
+            started: None,
+            user: None,
+            host: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_read_only_host_lists_activity_but_ends_nothing() {
+        let mut conn = conn_on(Engine::Postgres, true).with_backend_id(Some(7));
+        assert_eq!(conn.backend_id(), Some(7));
+        for mode in [EndMode::Cancel, EndMode::Terminate] {
+            let refused = conn.end_session(&end_target(42), mode).await.unwrap_err();
+            assert_eq!(refused.kind, DbErrorKind::ReadOnly);
+        }
+        assert!(conn.driver.as_ref().unwrap().log.is_empty());
+        conn.server_activity().await.unwrap();
+        let log = &conn.driver.as_ref().unwrap().log;
+        assert_eq!(
+            log.first().map(String::as_str),
+            Some("BEGIN TRANSACTION READ ONLY")
+        );
+        assert_eq!(log.last().map(String::as_str), Some("ROLLBACK"));
+    }
+
+    #[tokio::test]
+    async fn a_session_never_ends_itself() {
+        let mut conn = conn_on(Engine::Postgres, false).with_backend_id(Some(42));
+        let refused = conn.end_session(&end_target(42), EndMode::Terminate).await;
+        assert_eq!(refused.unwrap_err().kind, DbErrorKind::Other);
+        assert!(conn.driver.as_ref().unwrap().log.is_empty());
+    }
+
+    #[tokio::test]
+    async fn sqlite_has_no_server_activity() {
+        let mut conn = conn_on(Engine::Sqlite, false);
+        assert_eq!(conn.backend_id(), None);
+        let activity = conn.server_activity().await.unwrap_err();
+        assert_eq!(activity.kind, DbErrorKind::Unsupported);
+        let ended = conn.end_session(&end_target(1), EndMode::Cancel).await;
+        assert_eq!(ended.unwrap_err().kind, DbErrorKind::Unsupported);
+        assert!(conn.driver.as_ref().unwrap().log.is_empty());
     }
 
     #[tokio::test]

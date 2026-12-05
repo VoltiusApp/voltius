@@ -16,7 +16,7 @@ pub enum DbErrorKind {
     Cancelled,
     Closed,
     Conflict,
-    /// The table or view asked for is not there.
+    /// The table, view or session asked for is not there.
     NotFound,
     Unsupported,
     Other,

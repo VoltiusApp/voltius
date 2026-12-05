@@ -3,13 +3,14 @@ use tokio::net::TcpStream;
 use voltius_db::{
     compare, connect, copy_into, copy_source, copy_target, data_diff, data_diff_merge,
     data_diff_source, data_diff_target, dump, export_table, import_table, plan_copy, quote_ident,
-    snapshot, sql_literal, Change, ChangeKind, Collected, Condition, ConnectOptions,
+    snapshot, sql_literal, ActivityNote, Change, ChangeKind, Collected, Condition, ConnectOptions,
     ConstraintKind, ConstraintTarget, CopyMode, CopyNote, CopyPlan, CopyRequest, CopySummary,
     CsvFormat, DataDiffRequest, DataDiffSummary, DbError, DbErrorKind, DiffEntry, DiffKind,
-    DumpObject, DumpRequest, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp, ImportColumn,
-    ImportRequest, ObjectKind, ObjectRef, Origin, RestoreOptions, RestoreProgress, RestoreScript,
-    RestoreSummary, RoutineKind, RowChange, RowDiffKind, RowFilter, RowValues, RowsRequest,
-    SchemaDiff, SchemaNode, SchemaSnapshot, SchemaTree, Session, SortKey, TableKind, TableRef,
+    DumpObject, DumpRequest, EditTarget, EndMode, EndOutcome, EndTarget, Engine, ExecOptions,
+    ExportFormat, FilterOp, ImportColumn, ImportRequest, ObjectKind, ObjectRef, Origin,
+    RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary, RoutineKind, RowChange,
+    RowDiffKind, RowFilter, RowValues, RowsRequest, SchemaDiff, SchemaNode, SchemaSnapshot,
+    SchemaTree, ServerActivity, ServerSession, Session, SessionState, SortKey, TableKind, TableRef,
     TlsMode, TlsOptions, Transport, TxState, Value, ValueKind,
 };
 
@@ -2659,6 +2660,287 @@ async fn check_manual_transaction(case: &Case, session: &mut dyn Session) {
     collect(session, &format!("DROP TABLE {table}"), EXEC).await;
 }
 
+async fn poll_activity(
+    monitor: &mut dyn Session,
+    what: &str,
+    done: impl Fn(&ServerActivity) -> bool,
+) -> ServerActivity {
+    let mut last = ServerActivity::default();
+    for _ in 0..80 {
+        last = monitor.server_activity().await.expect("server activity");
+        if done(&last) {
+            return last;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    panic!("{what} never showed: {last:?}");
+}
+
+async fn watch(
+    monitor: &mut dyn Session,
+    id: i64,
+    ready: impl Fn(&ServerSession) -> bool,
+) -> (ServerActivity, ServerSession) {
+    let matching = |s: &ServerSession| s.id == id && ready(s);
+    let what = format!("session {id}");
+    let activity = poll_activity(monitor, &what, |a| a.sessions.iter().any(matching)).await;
+    let at = activity.sessions.iter().position(matching).unwrap();
+    let seen = activity.sessions[at].clone();
+    (activity, seen)
+}
+
+fn end_target(seen: &ServerSession) -> EndTarget {
+    EndTarget {
+        id: seen.id,
+        started: seen.started.clone(),
+        user: seen.user.clone(),
+        host: seen.client.clone(),
+    }
+}
+
+fn bare_target(id: i64) -> EndTarget {
+    EndTarget {
+        id,
+        started: None,
+        user: None,
+        host: None,
+    }
+}
+
+fn current_ids(activity: &ServerActivity) -> Vec<i64> {
+    let current = activity.sessions.iter().filter(|s| s.current);
+    current.map(|s| s.id).collect()
+}
+
+async fn ended_while_sleeping(
+    case: &Case,
+    busy: &mut dyn Session,
+    monitor: &mut dyn Session,
+    modes: &[EndMode],
+) -> (Result<Collected, DbError>, Vec<EndOutcome>) {
+    let id = busy.backend_id().expect("busy backend id");
+    let monitor_id = monitor.backend_id().expect("monitor backend id");
+    let mut sink = Collected::default();
+    let sleeping = tokio::time::timeout(
+        Duration::from_secs(30),
+        busy.execute(case.sleep, &EXEC, &mut sink),
+    );
+    let ending = async {
+        let running = |s: &ServerSession| s.running_ms.is_some_and(|ms| ms >= 1000);
+        let (activity, seen) = watch(monitor, id, running).await;
+        assert_eq!(seen.state, SessionState::Active, "{seen:?}");
+        let query = seen.query.as_deref().unwrap_or_default();
+        assert!(query.contains(case.sleep), "{seen:?}");
+        assert!(seen.running_ms.is_some_and(|ms| ms < 60_000), "{seen:?}");
+        assert_eq!(current_ids(&activity), [monitor_id]);
+        if case.engine != Engine::Mariadb {
+            assert_eq!(seen.application.as_deref(), Some("Voltius"), "{seen:?}");
+        }
+        let stale = EndTarget {
+            started: Some("1999-01-01T00:00:00.000Z".into()),
+            user: Some("voltius_nobody".into()),
+            ..end_target(&seen)
+        };
+        let refused = monitor.end_session(&stale, EndMode::Terminate).await;
+        assert_eq!(refused.unwrap(), EndOutcome::AlreadyEnded);
+        let mut outcomes = Vec::new();
+        for &mode in modes {
+            outcomes.push(monitor.end_session(&end_target(&seen), mode).await.unwrap());
+        }
+        outcomes
+    };
+    let (slept, outcomes) = tokio::join!(sleeping, ending);
+    let slept = slept.expect("ending the session did not stop its sleep");
+    (slept.map(|_| sink), outcomes)
+}
+
+async fn check_monitor_ends(case: &Case, opts: &ConnectOptions, monitor: &mut dyn Session) {
+    let mssql = case.engine == Engine::Mssql;
+    let mut busy = open(opts, false).await;
+    let cancel: &[EndMode] = if mssql {
+        &[EndMode::Cancel, EndMode::Terminate]
+    } else {
+        &[EndMode::Cancel]
+    };
+    let (slept, outcomes) = ended_while_sleeping(case, busy.as_mut(), monitor, cancel).await;
+    if mssql {
+        assert_eq!(outcomes, [EndOutcome::NotSupported, EndOutcome::Done]);
+        assert!(slept.is_err());
+        busy = open(opts, false).await;
+    } else {
+        assert_eq!(outcomes, [EndOutcome::Done]);
+        match slept {
+            Err(e) => assert_eq!(e.kind, DbErrorKind::Cancelled, "{e:?}"),
+            // A killed MySQL SLEEP() returns 1 instead of failing.
+            Ok(sink) => assert_eq!(sink.into_first_rows()[0][0], Value::Int(1)),
+        }
+        collect(busy.as_mut(), "SELECT 1", EXEC).await;
+    }
+
+    let terminate = [EndMode::Terminate];
+    let (slept, outcomes) = ended_while_sleeping(case, busy.as_mut(), monitor, &terminate).await;
+    assert_eq!(outcomes, [EndOutcome::Done]);
+    assert!(slept.is_err());
+    let after = busy
+        .execute("SELECT 1", &EXEC, &mut Collected::default())
+        .await;
+    assert!(after.is_err(), "the ended session still runs queries");
+    let id = busy.backend_id().unwrap();
+    poll_activity(monitor, "the ended session's exit", |a| {
+        a.sessions.iter().all(|s| s.id != id)
+    })
+    .await;
+    let ended = monitor
+        .end_session(&bare_target(id), EndMode::Terminate)
+        .await;
+    assert_eq!(ended.unwrap(), EndOutcome::AlreadyEnded);
+    busy.close().await;
+}
+
+async fn check_monitor_locks(case: &Case, opts: &ConnectOptions, monitor: &mut dyn Session) {
+    let mut holder = open(opts, false).await;
+    let mut waiter = open(opts, false).await;
+    let holder_id = holder.backend_id().unwrap();
+    let waiter_id = waiter.backend_id().unwrap();
+    attempt(holder.as_mut(), "DROP TABLE voltius_monitor_t").await;
+    let create = "CREATE TABLE voltius_monitor_t (id INT PRIMARY KEY, n INT)";
+    collect(holder.as_mut(), create, EXEC).await;
+    let insert = "INSERT INTO voltius_monitor_t (id, n) VALUES (1, 0)";
+    collect(holder.as_mut(), insert, EXEC).await;
+    collect(holder.as_mut(), case.begin, EXEC).await;
+    let update = "UPDATE voltius_monitor_t SET n = 1 WHERE id = 1";
+    collect(holder.as_mut(), update, EXEC).await;
+
+    let open_for = |s: &ServerSession| s.transaction_ms.is_some_and(|ms| ms >= 1000);
+    let (_, idle) = watch(monitor, holder_id, open_for).await;
+    assert_eq!(idle.state, SessionState::IdleInTransaction, "{idle:?}");
+    assert_eq!(idle.running_ms, None, "{idle:?}");
+
+    let mut sink = Collected::default();
+    let blocked_update = "UPDATE voltius_monitor_t SET n = 2 WHERE id = 1";
+    let waiting = tokio::time::timeout(
+        Duration::from_secs(30),
+        waiter.execute(blocked_update, &EXEC, &mut sink),
+    );
+    let watching = async {
+        let blocked = |s: &ServerSession| s.blocked_by.contains(&holder_id);
+        let (activity, seen) = watch(monitor, waiter_id, blocked).await;
+        assert_eq!(seen.state, SessionState::Waiting, "{seen:?}");
+        let locks = &activity.locks;
+        let mut waits = locks
+            .iter()
+            .filter(|l| l.session == waiter_id && !l.granted);
+        assert!(
+            waits.any(|l| l.blocked_by.contains(&holder_id)),
+            "{locks:?}"
+        );
+        let held = locks.iter().any(|l| l.session == holder_id && l.granted);
+        assert!(held, "{locks:?}");
+        collect(holder.as_mut(), "ROLLBACK", EXEC).await;
+    };
+    let (updated, ()) = tokio::join!(waiting, watching);
+    updated.expect("the waiter stayed blocked").expect("update");
+    collect(holder.as_mut(), "DROP TABLE voltius_monitor_t", EXEC).await;
+    holder.close().await;
+    waiter.close().await;
+}
+
+const MONITOR_LIMITED: &str = "voltius_monitor_limited";
+
+async fn retried(session: &mut dyn Session, sql: &str) {
+    for _ in 0..40 {
+        if session
+            .execute(sql, &EXEC, &mut Collected::default())
+            .await
+            .is_ok()
+        {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    panic!("{sql} kept failing");
+}
+
+async fn check_monitor_limited(case: &Case, admin: &mut dyn Session) {
+    let user = MONITOR_LIMITED;
+    let (create, remove) = match case.engine {
+        Engine::Postgres => (
+            vec![format!(
+                "CREATE ROLE {user} LOGIN PASSWORD '{LIMITED_PASSWORD}'"
+            )],
+            format!("DROP ROLE {user}"),
+        ),
+        Engine::Mysql | Engine::Mariadb => (
+            vec![
+                format!("CREATE USER '{user}'@'%' IDENTIFIED BY '{LIMITED_PASSWORD}'"),
+                format!("GRANT SELECT ON voltius.* TO '{user}'@'%'"),
+            ],
+            format!("DROP USER '{user}'@'%'"),
+        ),
+        Engine::Mssql => (
+            vec![format!(
+                "CREATE LOGIN {user} WITH PASSWORD = '{LIMITED_PASSWORD}', CHECK_POLICY = OFF"
+            )],
+            format!("DROP LOGIN {user}"),
+        ),
+        Engine::Sqlite => return,
+    };
+    attempt(admin, &remove).await;
+    for sql in &create {
+        collect(admin, sql, EXEC).await;
+    }
+    let admin_id = admin.backend_id().unwrap();
+    let mut limited = open_with(case, Some(user), None).await;
+    let own = limited.backend_id().unwrap();
+    let activity = limited.server_activity().await.unwrap();
+    assert_eq!(current_ids(&activity), [own]);
+    let notes = &activity.notes;
+    if case.engine == Engine::Postgres {
+        assert!(notes.contains(&ActivityNote::QueryTextHidden), "{notes:?}");
+        let other = activity.sessions.iter().find(|s| s.id == admin_id);
+        assert_eq!(other.expect("admin listed").query, None);
+    } else {
+        let privilege = if case.engine == Engine::Mssql {
+            "VIEW SERVER STATE"
+        } else {
+            "PROCESS"
+        };
+        let note = ActivityNote::OnlyOwnSessions {
+            privilege: privilege.into(),
+        };
+        assert!(notes.contains(&note), "{notes:?}");
+        let mut users = activity.sessions.iter().map(|s| s.user.as_deref());
+        assert!(users.all(|u| u == Some(user)), "{activity:?}");
+    }
+    limited.close().await;
+    retried(admin, &remove).await;
+}
+
+async fn check_monitor(case: &Case, opts: &ConnectOptions) {
+    let mut monitor = open(opts, false).await;
+    let monitor_id = monitor.backend_id().expect("monitor backend id");
+    let itself = bare_target(monitor_id);
+    let refused = monitor.end_session(&itself, EndMode::Cancel).await;
+    assert!(refused.is_err(), "a session ended itself");
+
+    check_monitor_ends(case, opts, monitor.as_mut()).await;
+    check_monitor_locks(case, opts, monitor.as_mut()).await;
+    check_monitor_limited(case, monitor.as_mut()).await;
+
+    let mut read_only = opts.clone();
+    read_only.read_only = true;
+    let mut guarded = open(&read_only, false).await;
+    let activity = guarded.server_activity().await.unwrap();
+    assert_eq!(current_ids(&activity), [guarded.backend_id().unwrap()]);
+    assert!(activity.sessions.iter().any(|s| s.id == monitor_id));
+    for mode in [EndMode::Cancel, EndMode::Terminate] {
+        let refused = guarded.end_session(&itself, mode).await.unwrap_err();
+        assert_eq!(refused.kind, DbErrorKind::ReadOnly);
+    }
+    guarded.close().await;
+    monitor.close().await;
+}
+
 async fn suite(case: &Case) {
     let dir = tempfile::tempdir().unwrap();
     let network = case.engine != Engine::Sqlite;
@@ -2688,6 +2970,11 @@ async fn suite(case: &Case) {
     check_schema_objects(case, session.as_mut()).await;
     if network {
         check_databases(case, session.as_mut()).await;
+        check_monitor(case, &opts).await;
+    } else {
+        let activity = session.server_activity().await.unwrap_err();
+        assert_eq!(activity.kind, DbErrorKind::Unsupported);
+        assert_eq!(session.backend_id(), None);
     }
     let mut read_only = opts.clone();
     read_only.read_only = true;
