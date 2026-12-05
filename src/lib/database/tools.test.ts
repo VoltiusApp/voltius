@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
-import { DB_TOOLS, toolChoices, toolUnavailable } from "./tools";
+import { DB_TOOLS, serverWide, toolChoices, toolUnavailable, type DbToolContext } from "./tools";
 
 const ctx = { engine: "postgres" as const, readOnly: false, connected: true };
 
@@ -46,7 +46,7 @@ describe("toolChoices", () => {
 
   it("lists every tool in the Tools menu, table tools in a table's menu and database tools in a database's", () => {
     const keys = (target?: "table" | "database") => toolChoices(i18n.t, ctx, () => {}, target).map((c) => c.key);
-    expect(keys()).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table"]);
+    expect(keys()).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table", "monitor"]);
     expect(keys("table")).toEqual(["import", "dump", "data-diff", "copy-table"]);
     expect(keys("database")).toEqual(["dump", "restore", "schema-diff", "data-diff"]);
   });
@@ -66,8 +66,26 @@ describe("toolChoices", () => {
     expect(choices.find((c) => c.key === "copy-table")).toMatchObject({ label: "Copy table…", icon: "lucide:copy", disabledReason: undefined });
   });
 
+  it("offers the server monitor in the Tools menu only, on a read-only host too, and greys it out on SQLite", () => {
+    const monitor = (c: DbToolContext) => toolChoices(i18n.t, c, () => {}).find((choice) => choice.key === "monitor");
+    expect(monitor({ ...ctx, readOnly: true })).toMatchObject({ label: "Server monitor…", icon: "lucide:activity", disabledReason: undefined });
+    for (const engine of ["mysql", "mariadb", "mssql"] as const) expect(monitor({ ...ctx, engine })?.disabledReason).toBeUndefined();
+    expect(monitor({ ...ctx, engine: "sqlite" })?.disabledReason).toBe(i18n.t("database.tools.reason.engine"));
+    expect(toolUnavailable("monitor", { ...ctx, engine: "sqlite" })).toBe("database.tools.reason.engine");
+    for (const target of ["table", "database"] as const) {
+      expect(toolChoices(i18n.t, ctx, () => {}, target).some((choice) => choice.key === "monitor")).toBe(false);
+    }
+  });
+
   it("names the comparisons for the menus", () => {
     const labels = toolChoices(i18n.t, ctx, () => {}, "database").map((c) => c.label);
     expect(labels.slice(2)).toEqual(["Compare structure…", "Compare data…"]);
+  });
+});
+
+describe("serverWide", () => {
+  it("holds for a tool with no table or database target", () => {
+    expect(serverWide("monitor")).toBe(true);
+    expect(serverWide("dump")).toBe(false);
   });
 });

@@ -2,8 +2,9 @@ import type { TFunction } from "i18next";
 import type { DatabaseEngine } from "@/types";
 import type { ActionChoice } from "@/components/database/shared/ExportControls";
 import type { TableRef } from "./sql";
+import type { MonitorPrefs } from "./monitorModel";
 
-export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table";
+export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table" | "monitor";
 
 /** Where a tool is offered besides the Tools menu: a table's menu opens it on that table. */
 export type DbToolTarget = "table" | "database";
@@ -11,7 +12,10 @@ export type DbToolTarget = "table" | "database";
 export interface DbToolTab {
   kind: DbToolKind;
   table: TableRef | null;
+  monitor?: MonitorPrefs;
 }
+
+export type DbToolOptions = Omit<DbToolTab, "kind" | "table">;
 
 export interface DbTool {
   icon: string;
@@ -78,9 +82,20 @@ export const DB_TOOLS: Record<DbToolKind, DbTool> = {
     engines: "all",
     keywords: ["copy", "table", "transfer", "migrate", "move", "clone", "rows"],
   },
+  monitor: {
+    icon: "lucide:activity",
+    labelKey: "database.tools.monitor.title",
+    descriptionKey: "database.tools.monitor.description",
+    writes: false,
+    targets: [],
+    engines: ["postgres", "mysql", "mariadb", "mssql"],
+    keywords: ["monitor", "sessions", "processlist", "locks", "kill", "activity", "blocking", "queries"],
+  },
 };
 
 export const DB_TOOL_KINDS = Object.keys(DB_TOOLS) as DbToolKind[];
+
+export const serverWide = (kind: DbToolKind) => DB_TOOLS[kind].targets.length === 0;
 
 export interface DbToolContext { engine: DatabaseEngine; readOnly: boolean; connected: boolean }
 

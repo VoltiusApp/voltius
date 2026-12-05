@@ -9,6 +9,7 @@ mod effects;
 mod error;
 mod export;
 mod import;
+mod monitor;
 mod mssql;
 mod mysql;
 mod net;
@@ -54,6 +55,10 @@ pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef
 pub use import::{
     import_table, inspect, CsvFormat, CsvPreview, CsvRows, Delimiter, ImportColumn, ImportProgress,
     ImportRequest, ImportSummary, NullMarker,
+};
+pub use monitor::{
+    ActivityNote, EndMode, EndOutcome, EndTarget, ServerActivity, ServerLock, ServerSession,
+    SessionState,
 };
 pub use objects::{ObjectKind, ObjectRef};
 pub use restore::{
@@ -304,8 +309,16 @@ async fn open<D: session::Driver>(
     gate: session::Gate,
     connecting: impl Future<Output = Result<(D, Canceller), DbError>>,
 ) -> Result<Box<dyn Session>, DbError> {
-    match net::with_timeout(opts.connect_timeout, connecting).await {
-        Ok((driver, canceller)) => Ok(Box::new(session::Conn::new(opts, driver, gate, canceller))),
+    let identified = async {
+        let (mut driver, canceller) = connecting.await?;
+        let id = monitor::backend_id(&mut driver, opts.engine).await?;
+        Ok::<_, DbError>((driver, canceller, id))
+    };
+    match net::with_timeout(opts.connect_timeout, identified).await {
+        Ok((driver, canceller, id)) => {
+            let conn = session::Conn::new(opts, driver, gate, canceller).with_backend_id(id);
+            Ok(Box::new(conn))
+        }
         Err(e) => {
             gate.close();
             Err(e)

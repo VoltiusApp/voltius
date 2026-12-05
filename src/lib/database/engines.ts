@@ -20,6 +20,9 @@ export const DATABASE_ENGINE: Record<DatabaseEngine, EngineInfo> = {
 
 export const DATABASE_ENGINES = Object.keys(DATABASE_ENGINE) as DatabaseEngine[];
 
+export const isProduction = (connection: { database?: DatabaseSettings } | null | undefined): boolean =>
+  connection?.database?.environment === "production";
+
 export function shownDatabases(s: DatabaseSettings): string[] | null {
   if (s.engine === "sqlite") return [];
   return s.show_all_databases ? null : (s.shown_databases ?? []);

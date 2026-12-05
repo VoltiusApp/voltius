@@ -8,7 +8,7 @@ import {
 } from "@/services/database";
 import { qualifiesTable, statementAt, type TableRef } from "@/lib/database/sql";
 import { refKey, signature, tableObjectKey, type DbObjectKey } from "@/lib/database/schemaObjects";
-import { DB_TOOLS, type DbToolKind } from "@/lib/database/tools";
+import { DB_TOOLS, serverWide, type DbToolKind, type DbToolOptions } from "@/lib/database/tools";
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { editInEditor } from "@/lib/database/sqlEditors";
@@ -152,7 +152,7 @@ interface DatabaseStore {
   run: (sessionId: string, statementSql: string) => Promise<void>;
   runAll: (sessionId: string, sql?: string) => Promise<void>;
   runAtCursor: (sessionId: string, from: number, to?: number) => Promise<void>;
-  /** Selects the tool's tab on the same table and database, or opens one; the database defaults to the active tab's. */
+  /** Selects the tool's tab on the same table and database, or opens one; the database defaults to the active tab's, none for a server-wide tool. */
   openTool: (sessionId: string, kind: DbToolKind, init?: { table?: TableRef | null; database?: string | null }) => void;
   /** Selects the table's own tab, or opens one, on `view`. */
   openTable: (sessionId: string, ref: TableRef, view?: DbTableView, database?: string | null, kind?: DbTableNode["kind"]) => Promise<void>;
@@ -195,6 +195,7 @@ interface DatabaseStore {
   /** Marks a tool tab running, so the connection reads as busy and closing it asks first. */
   setToolRunning: (sessionId: string, tabId: string, running: boolean) => void;
   setToolTable: (sessionId: string, tabId: string, table: TableRef | null) => void;
+  setToolOptions: (sessionId: string, tabId: string, options: DbToolOptions) => void;
   reloadTable: (sessionId: string, ref: TableRef, database: string | null) => Promise<void>;
 }
 
@@ -205,7 +206,7 @@ export const failed = (sessionId: string, database: string | null, e: unknown, c
   if (backendErrorCode(e) !== "db-closed") return toError(e);
   const error = cancelled ? new Error(i18n.t("database.workspace.cancelledClosed")) : toError(e);
   const s = useDatabaseStore.getState().sessions[sessionId];
-  if (s && canonicalDatabase(s, database) !== null) forgetTransactions(sessionId, [transactionKey(s, database)]);
+  if (s && canonicalDatabase(s, database) !== null) transactionLost(sessionId, database);
   else useSessionStore.getState().markError(sessionId, describeError(error, i18n.t), "db-closed");
   return error;
 };
@@ -533,6 +534,12 @@ const forgetTransactions = (sessionId: string, keys: readonly string[], announce
   patchSession(sessionId, (cur) => ({ transactions: Object.fromEntries(Object.entries(cur.transactions).filter(([key]) => !lost.includes(key))) }));
   if (!announce) return;
   appToast("warning", i18n.t("database.transaction.lost", { database: transactionDatabaseNames([s], lost) }));
+};
+
+/** The connection to `database` closed: its open transaction, if any, rolled back with it. */
+export const transactionLost = (sessionId: string, database: string | null): void => {
+  const s = useDatabaseStore.getState().sessions[sessionId];
+  if (s) forgetTransactions(sessionId, [transactionKey(s, database)]);
 };
 
 export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
@@ -1044,7 +1051,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const s = session(sessionId);
       if (!s) return;
       const table = init.table ? { schema: init.table.schema, table: init.table.table } : null;
-      const database = canonicalDatabase(s, init.database === undefined ? activeTab(s).database : init.database);
+      const database = serverWide(kind) ? null : canonicalDatabase(s, init.database === undefined ? activeTab(s).database : init.database);
       const key = toolKey(kind, database, table);
       const opened = s.tabs.find((t) => t.tool && toolKey(t.tool.kind, canonicalDatabase(s, t.database), t.tool.table) === key);
       placeTab(sessionId, s, opened, { name: toolTabName(kind, table), tool: { kind, table }, database });
@@ -1312,6 +1319,11 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const tool = tab.tool;
       const generated = tab.name === toolTabName(tool.kind, tool.table);
       patch(sessionId, tabId, { tool: { ...tool, table }, ...(generated ? { name: toolTabName(tool.kind, table) } : {}) });
+    },
+
+    setToolOptions: (sessionId, tabId, options) => {
+      const tool = tabIn(sessionId, tabId)?.tool;
+      if (tool) patch(sessionId, tabId, { tool: { ...tool, ...options } });
     },
 
     reloadTable: async (sessionId, ref, database) => {
