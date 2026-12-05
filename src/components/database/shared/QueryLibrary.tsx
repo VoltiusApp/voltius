@@ -2,14 +2,14 @@ import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection, Snippet } from "@/types";
-import { activeDatabase, activeTab, closeGuard, useDatabaseStore, type DbQueryTab, type DbSessionState, type DbTabInit } from "@/stores/databaseStore";
-import { useDatabaseWorkbenchStore } from "@/stores/databaseWorkbenchStore";
+import { activeDatabase, activeTab, closeGuard, useDatabaseStore, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
+import { hostObjects, useDatabaseWorkbenchStore } from "@/stores/databaseWorkbenchStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useAllSnippets } from "@/hooks/useAllSnippets";
 import { searchHistory, type DbHistoryEntry } from "@/lib/database/history";
 import {
-  editedDetails, hostScope, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryDatabase, savedQueryForm, savedQuerySql, scopeOnDatabase, sqlSteps,
+  editedDetails, hostScope, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryFields, savedQueryForm, savedQueryIcon, savedQuerySummary, scopeOnDatabase, sqlSteps,
   type SavedQueryDetails,
 } from "@/lib/database/savedQueries";
 import { snippetToForm } from "@/utils/snippetForm";
@@ -51,19 +51,16 @@ export function useTabClose(sessionId: string) {
 /** Opens SQL in a new tab, or the tab already holding a saved query; `onOpened` follows either. */
 function useQueryOpeners(sessionId: string, session: DbSessionState, onOpened?: () => void) {
   const addTab = useDatabaseStore((s) => s.addTab);
-  const selectTab = useDatabaseStore((s) => s.selectTab);
+  const openSavedQuery = useDatabaseStore((s) => s.openSavedQuery);
   const draft = useDatabaseStore((s) => s.draft);
+  const opened = (opening: () => unknown) => {
+    opening();
+    onOpened?.();
+  };
   return {
-    open: (init: DbTabInit) => {
-      const linked = init.savedQueryId && session.tabs.find((t) => t.savedQueryId === init.savedQueryId);
-      if (linked) selectTab(sessionId, linked.id);
-      else addTab(sessionId, init);
-      onOpened?.();
-    },
-    insert: (sql: string) => {
-      draft(sessionId, session.engine, sql, "insert");
-      onOpened?.();
-    },
+    open: (text: string) => opened(() => addTab(sessionId, { text })),
+    openSaved: (s: Snippet) => opened(() => openSavedQuery(sessionId, s)),
+    insert: (sql: string) => opened(() => draft(sessionId, session.engine, sql, "insert")),
   };
 }
 
@@ -177,6 +174,7 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
   const entries = useMemo(() => searchHistory(history, connection.id, query), [history, connection.id, query]);
   const hasAny = history.some((e) => e.hostId === connection.id);
   const hasDrafts = useDatabaseWorkbenchStore((s) => !!s.drafts[connection.id]);
+  const hasRecent = useDatabaseWorkbenchStore((s) => hostObjects(s.objects, connection.id).recent.length > 0);
   const { open, insert } = useQueryOpeners(sessionId, session, onOpened);
 
   return (
@@ -191,7 +189,7 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
               mobile={mobile}
               align="items-start"
               title={t("database.history.openInTab")}
-              onOpen={() => open({ text: e.sql })}
+              onOpen={() => open(e.sql)}
             >
               <div className="flex-1 min-w-0">
                 <p className={`font-mono wrap-break-word text-(--t-text-primary) ${expanded === e.id ? "" : "line-clamp-3"} ${mobile ? "text-sm" : "text-xs"}`}>{e.sql}</p>
@@ -224,7 +222,7 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
       <div className="flex justify-end px-3 py-2 shrink-0 border-t border-t-(--t-border)">
         <button
           type="button"
-          disabled={!hasAny && !hasDrafts}
+          disabled={!hasAny && !hasDrafts && !hasRecent}
           className={`flex items-center gap-1.5 font-medium text-(--t-status-error) disabled:opacity-40 hover:underline ${mobile ? "h-11 text-sm" : "text-xs"}`}
           onClick={() => setClearing(true)}
         >
@@ -253,17 +251,16 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
   const updateSnippet = useSnippetStore((s) => s.updateSnippet);
   const deleteSnippet = useSnippetStore((s) => s.deleteSnippet);
   const save = useSaveAction(sessionId, session, connection, () => onForm({}));
-  const { open } = useQueryOpeners(sessionId, session, onOpened);
+  const { openSaved } = useQueryOpeners(sessionId, session, onOpened);
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<Snippet | null>(null);
   const [actionsFor, setActionsFor] = useState<Snippet | null>(null);
   const menu = useContextMenu();
   const saved = useMemo(() => savedQueriesFor(all, connection.id), [all, connection.id]);
   const match = useSearchMatcher(query);
-  const shown = saved.filter((s) => match(s.name, s.description, savedQuerySql(s)));
+  const shown = saved.filter((s) => match(...savedQueryFields(s)));
 
   const update = (s: Snippet, change: Partial<Snippet>) => void updateSnippet(s.id, { ...snippetToForm(s), ...change });
-  const openSaved = (s: Snippet) => open({ name: s.name, text: savedQuerySql(s), savedQueryId: s.id, database: savedQueryDatabase(s) });
   const choices = (s: Snippet): ActionChoice[] => [
     { key: "open", label: t("database.saved.open"), icon: "lucide:file-plus", run: () => openSaved(s) },
     { key: "edit", label: t("database.saved.edit"), icon: "lucide:pencil", run: () => onForm({ snippet: s }) },
@@ -298,10 +295,10 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
               onOpen={() => openSaved(s)}
               onContextMenu={(e) => { setActionsFor(s); menu.open(e); }}
             >
-              <Icon icon={isGlobalQuery(s) ? "lucide:globe" : "lucide:bookmark"} width={mobile ? 18 : 14} className="shrink-0 text-(--t-text-dim)" />
+              <Icon icon={savedQueryIcon(s)} width={mobile ? 18 : 14} className="shrink-0 text-(--t-text-dim)" />
               <div className="flex-1 min-w-0">
                 <p className={`truncate font-medium text-(--t-text-primary) ${mobile ? "text-base" : "text-sm"}`}>{s.name}</p>
-                <p className={`truncate text-(--t-text-dim) ${s.description ? "text-xs" : "font-mono text-[11px]"}`}>{s.description || savedQuerySql(s)}</p>
+                <p className={`truncate text-(--t-text-dim) ${s.description ? "text-xs" : "font-mono text-[11px]"}`}>{savedQuerySummary(s)}</p>
               </div>
               <RowIconButton
                 icon="lucide:ellipsis"

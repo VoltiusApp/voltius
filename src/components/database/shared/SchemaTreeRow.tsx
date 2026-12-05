@@ -30,7 +30,7 @@ export function ColumnTypeTag({ column }: { column: DbColumnNode }) {
 
 export const DetailTag = ({ text }: { text: string }) => <span className="min-w-0 truncate text-xs font-mono text-(--t-text-dim)">{text}</span>;
 
-export const CountTag = ({ count }: { count: number }) => <span className="text-xs tabular-nums text-(--t-text-dim)">{count}</span>;
+export const CountTag = ({ count }: { count: number | string }) => <span className="text-xs tabular-nums text-(--t-text-dim)">{count}</span>;
 
 export const DATABASE_ICON = "lucide:database";
 

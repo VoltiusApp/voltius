@@ -26,6 +26,7 @@ pub trait Session: Send {
         sink: &mut dyn ResultSink,
     ) -> Result<ExecSummary, DbError>;
     async fn schema(&mut self) -> Result<SchemaTree, DbError>;
+    async fn object_names(&mut self) -> Result<SchemaTree, DbError>;
     /// Databases this login can open, system ones excluded; always includes the current one.
     async fn databases(&mut self) -> Result<DatabaseList, DbError>;
     /// Runs every change in one transaction or savepoint; a change that hits no row undoes them all.
@@ -602,7 +603,7 @@ async fn browse_rows<D: Driver>(
     Ok((types, chunk))
 }
 
-fn count_value(value: Option<Value>) -> Option<u64> {
+pub(crate) fn count_value(value: Option<Value>) -> Option<u64> {
     match value? {
         Value::Int(n) => u64::try_from(n).ok(),
         Value::Text(t) => t.parse().ok(),
@@ -632,7 +633,7 @@ async fn count_rows<D: Driver>(
         (built.sql, built.params, types)
     } else {
         match browse::estimate_sql(engine, table) {
-            Some((sql, params)) => (sql.to_owned(), params, None),
+            Some((sql, params)) => (sql, params, None),
             None => return Ok((None, None)),
         }
     };
@@ -950,6 +951,19 @@ impl<D: Driver> Conn<D> {
         probed.map(|_| self.tx)
     }
 
+    async fn tree_with_objects(&mut self, tables_sql: &str) -> Result<SchemaTree, DbError> {
+        let collected = self.listing(tables_sql).await?;
+        let mut tree = build_tree(self.engine, collected);
+        for (list, sql) in objects::list_sql(self.engine) {
+            match self.listing(&sql).await {
+                Ok(found) => objects::attach(&mut tree, list, found.into_first_rows()),
+                Err(e) if objects::skippable(&e) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(tree)
+    }
+
     async fn edit(
         &mut self,
         target: &EditTarget,
@@ -1005,16 +1019,11 @@ impl<D: Driver> Session for Conn<D> {
     }
 
     async fn schema(&mut self) -> Result<SchemaTree, DbError> {
-        let collected = self.listing(&schema_sql(self.engine)).await?;
-        let mut tree = build_tree(self.engine, collected);
-        for (list, sql) in objects::list_sql(self.engine) {
-            match self.listing(&sql).await {
-                Ok(found) => objects::attach(&mut tree, list, found.into_first_rows()),
-                Err(e) if objects::skippable(&e) => {}
-                Err(e) => return Err(e),
-            }
-        }
-        Ok(tree)
+        self.tree_with_objects(&schema_sql(self.engine)).await
+    }
+
+    async fn object_names(&mut self) -> Result<SchemaTree, DbError> {
+        self.tree_with_objects(&names_sql(self.engine)).await
     }
 
     async fn databases(&mut self) -> Result<DatabaseList, DbError> {
@@ -1178,40 +1187,66 @@ impl<D: Driver> Session for Conn<D> {
     }
 }
 
-const SQLITE_SCHEMA: &str = "SELECT 'main', m.name, m.type, p.name, p.type, \
-    CASE WHEN p.\"notnull\" = 0 THEN 'YES' ELSE 'NO' END, p.pk > 0, p.hidden IN (2, 3) \
-    FROM sqlite_master m JOIN pragma_table_xinfo(m.name) p \
-    WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite_%' AND p.hidden <> 1 \
-    ORDER BY m.name, p.cid";
+const SQLITE_TABLES: &str = "m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite_%'";
 
 const MYSQL_HIDDEN: &str = "'mysql', 'information_schema', 'performance_schema', 'sys'";
-pub(crate) const MSSQL_HIDDEN: &str = "'INFORMATION_SCHEMA', 'sys'";
+const MSSQL_HIDDEN: &str = "'INFORMATION_SCHEMA', 'sys'";
 
 pub(crate) fn mysql_scope(schema: &str) -> String {
     format!("{schema} NOT IN ({MYSQL_HIDDEN}) AND (DATABASE() IS NULL OR {schema} = DATABASE())")
 }
 
+pub(crate) fn mssql_scope(schema: &str) -> String {
+    format!("{schema} NOT IN ({MSSQL_HIDDEN})")
+}
+
+// `alias` names the relation carrying TABLE_SCHEMA; `T` is always INFORMATION_SCHEMA.TABLES.
+fn table_scope(engine: Engine, alias: &str) -> String {
+    let schema = format!("{alias}.TABLE_SCHEMA");
+    match engine {
+        Engine::Mysql | Engine::Mariadb => {
+            format!("{} AND T.TABLE_TYPE <> 'SEQUENCE'", mysql_scope(&schema))
+        }
+        Engine::Mssql => mssql_scope(&schema),
+        Engine::Postgres | Engine::Sqlite => {
+            format!("{schema} NOT IN ('pg_catalog', 'information_schema')")
+        }
+    }
+}
+
+fn names_sql(engine: Engine) -> String {
+    if engine == Engine::Sqlite {
+        return format!(
+            "SELECT 'main', m.name, m.type FROM sqlite_master m WHERE {SQLITE_TABLES} \
+             ORDER BY m.name"
+        );
+    }
+    format!(
+        "SELECT T.TABLE_SCHEMA, T.TABLE_NAME, T.TABLE_TYPE FROM INFORMATION_SCHEMA.TABLES T \
+         WHERE {} ORDER BY T.TABLE_SCHEMA, T.TABLE_NAME",
+        table_scope(engine, "T")
+    )
+}
+
 fn schema_sql(engine: Engine) -> String {
-    let (generated, scope) = match engine {
-        Engine::Sqlite => return SQLITE_SCHEMA.to_owned(),
-        Engine::Postgres => (
-            "C.IS_GENERATED = 'ALWAYS' OR C.IDENTITY_GENERATION = 'ALWAYS'",
-            "C.TABLE_SCHEMA NOT IN ('pg_catalog', 'information_schema')".to_owned(),
-        ),
-        Engine::Mysql | Engine::Mariadb => (
-            "COALESCE(C.GENERATION_EXPRESSION, '') <> ''",
-            format!(
-                "{} AND T.TABLE_TYPE <> 'SEQUENCE'",
-                mysql_scope("C.TABLE_SCHEMA")
-            ),
-        ),
-        Engine::Mssql => (
+    let generated = match engine {
+        Engine::Sqlite => {
+            return format!(
+                "SELECT 'main', m.name, m.type, p.name, p.type, \
+                 CASE WHEN p.\"notnull\" = 0 THEN 'YES' ELSE 'NO' END, p.pk > 0, \
+                 p.hidden IN (2, 3) FROM sqlite_master m JOIN pragma_table_xinfo(m.name) p \
+                 WHERE {SQLITE_TABLES} AND p.hidden <> 1 ORDER BY m.name, p.cid"
+            )
+        }
+        Engine::Postgres => "C.IS_GENERATED = 'ALWAYS' OR C.IDENTITY_GENERATION = 'ALWAYS'",
+        Engine::Mysql | Engine::Mariadb => "COALESCE(C.GENERATION_EXPRESSION, '') <> ''",
+        Engine::Mssql => {
             "C.DATA_TYPE = 'timestamp' OR EXISTS (SELECT 1 FROM sys.columns S \
              WHERE S.object_id = OBJECT_ID(QUOTENAME(C.TABLE_SCHEMA) + '.' + QUOTENAME(C.TABLE_NAME)) \
-             AND S.name = C.COLUMN_NAME AND (S.is_computed = 1 OR S.is_identity = 1))",
-            format!("C.TABLE_SCHEMA NOT IN ({MSSQL_HIDDEN})"),
-        ),
+             AND S.name = C.COLUMN_NAME AND (S.is_computed = 1 OR S.is_identity = 1))"
+        }
     };
+    let scope = table_scope(engine, "C");
     format!(
         "SELECT C.TABLE_SCHEMA, C.TABLE_NAME, T.TABLE_TYPE, C.COLUMN_NAME, C.DATA_TYPE, \
          C.IS_NULLABLE, CASE WHEN EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS TC \
@@ -1269,9 +1304,9 @@ fn database_list(collected: Collected) -> DatabaseList {
 
 fn build_tree(engine: Engine, collected: Collected) -> SchemaTree {
     let mut tree = SchemaTree::default();
-    for row in collected.into_first_rows() {
-        let Ok([schema, table, kind, col, ty, null, pk, generated]) = <[Value; 8]>::try_from(row)
-        else {
+    for mut row in collected.into_first_rows() {
+        let column = row.split_off(row.len().min(3));
+        let Ok([schema, table, kind]) = <[Value; 3]>::try_from(row) else {
             continue;
         };
         let (schema, table) = (schema.text(), table.text());
@@ -1291,8 +1326,12 @@ fn build_tree(engine: Engine, collected: Collected) -> SchemaTree {
                 name: table,
                 kind,
                 columns: Vec::new(),
+                rows: None,
             });
         }
+        let Ok([col, ty, null, pk, generated]) = <[Value; 5]>::try_from(column) else {
+            continue;
+        };
         if let Some(t) = node.tables.last_mut() {
             let type_name = ty.text();
             t.columns.push(ColumnNode {
@@ -1365,6 +1404,33 @@ mod tests {
     fn mariadb_sequences_stay_out_of_the_tables() {
         assert!(schema_sql(Engine::Mariadb).contains("TABLE_TYPE <> 'SEQUENCE'"));
         assert!(schema_sql(Engine::Mysql).contains("C.TABLE_SCHEMA = DATABASE()"));
+        assert!(names_sql(Engine::Mariadb).contains("T.TABLE_TYPE <> 'SEQUENCE'"));
+        assert!(names_sql(Engine::Mysql).contains("T.TABLE_SCHEMA = DATABASE()"));
+        let mssql = names_sql(Engine::Mssql);
+        assert!(mssql.contains("T.TABLE_SCHEMA NOT IN ('INFORMATION_SCHEMA', 'sys')"));
+        assert!(names_sql(Engine::Sqlite).contains("NOT LIKE 'sqlite_%'"));
+    }
+
+    #[test]
+    fn names_build_tables_without_columns() {
+        let name = |cells: [&str; 3]| -> Vec<Value> {
+            cells.iter().map(|c| Value::Text((*c).to_owned())).collect()
+        };
+        let rows = vec![
+            name(["public", "orders", "BASE TABLE"]),
+            name(["public", "recent", "VIEW"]),
+        ];
+        let collected = Collected {
+            results: vec![(Vec::new(), rows)],
+        };
+        let tree = build_tree(Engine::Postgres, collected);
+        let tables = &tree.schemas[0].tables;
+        assert_eq!(tables.len(), 2);
+        assert!(tables
+            .iter()
+            .all(|t| t.columns.is_empty() && t.rows.is_none()));
+        assert_eq!(tables[0].kind, TableKind::Table);
+        assert_eq!(tables[1].kind, TableKind::View);
     }
 
     #[test]

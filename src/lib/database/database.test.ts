@@ -3,7 +3,7 @@ import type { DbColumn, DbValue } from "@/services/database";
 import { cellText, columnKind, columnWidths, typeFamily } from "./values";
 import { cardTitle, filterRows, matchRanges, toTsv } from "./results";
 import { defaultSchemaOf, quoteIdent, sqlNamespace, statementAt, tableSelectSql } from "./sql";
-import { schemaNode } from "./schemaTestFixtures";
+import { schemaNode, tableNode } from "./schemaTestFixtures";
 
 const text = (v: string): DbValue => ({ t: "text", v });
 const int = (v: number): DbValue => ({ t: "int", v });
@@ -160,7 +160,7 @@ describe("schema completion", () => {
   const tree = {
     schemas: [
       schemaNode({ name: "audit" }),
-      schemaNode({ tables: [{ name: "orders", kind: "table", columns: [{ name: "id", type_name: "bigint", nullable: false, primary_key: true, generated: false, comparable: true }] }] }),
+      schemaNode({ tables: [tableNode("orders", { columns: [{ name: "id", type_name: "bigint", nullable: false, primary_key: true, generated: false, comparable: true }] })] }),
     ],
   };
 

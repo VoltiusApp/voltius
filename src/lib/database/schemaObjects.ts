@@ -1,5 +1,5 @@
 import type {
-  DbConstraintDetail, DbIndexDetail, DbObjectRef, DbRoutineNode, DbSchemaNode, DbSequenceNode, DbTableDetails, DbTableNode, DbTriggerNode,
+  DbConstraintDetail, DbIndexDetail, DbObjectRef, DbRoutineNode, DbSchemaNode, DbSchemaTree, DbSequenceNode, DbTableDetails, DbTableNode, DbTriggerNode,
 } from "@/services/database";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import type { TableRef } from "./sql";
@@ -68,16 +68,60 @@ export function objectRef(o: SchemaObject): DbObjectRef | null {
   }
 }
 
-export function schemaFolders(schema: DbSchemaNode | undefined, needle = ""): SchemaFolder[] {
-  const name = schema?.name ?? "";
-  const objects: SchemaObject[] = schema ? [
+/** Identifies an object across loads; `database` null is the host's own. */
+export interface DbObjectKey {
+  database: string | null;
+  schema: string;
+  kind: SchemaObject["kind"];
+  name: string;
+  arguments: string | null;
+  table: string | null;
+}
+
+const KEY_FIELDS = Object.keys(
+  { database: 0, schema: 0, kind: 0, name: 0, arguments: 0, table: 0 } satisfies Record<keyof DbObjectKey, 0>,
+) as (keyof DbObjectKey)[];
+
+export const sameObject = (a: DbObjectKey, b: DbObjectKey) => KEY_FIELDS.every((k) => a[k] === b[k]);
+
+export const tableObjectKey = (ref: TableRef, kind: DbTableNode["kind"], database: string | null): DbObjectKey =>
+  ({ database, schema: ref.schema, kind, name: ref.table, arguments: null, table: null });
+
+export const refKey = (ref: DbObjectRef, database: string | null): DbObjectKey => ({
+  database,
+  schema: ref.schema,
+  kind: ref.kind === "function" || ref.kind === "procedure" ? "routine" : ref.kind,
+  name: ref.name,
+  arguments: ref.arguments,
+  table: ref.table,
+});
+
+export const objectKey = (o: SchemaObject, database: string | null): DbObjectKey =>
+  o.kind === "table" || o.kind === "view"
+    ? tableObjectKey({ schema: o.schema, table: o.node.name }, o.kind, database)
+    : refKey(objectRef(o)!, database);
+
+export function schemaObjects(schema: DbSchemaNode | undefined): SchemaObject[] {
+  if (!schema) return [];
+  const { name } = schema;
+  return [
     ...schema.tables.map((node): SchemaObject => ({ kind: node.kind, schema: name, node })),
     ...schema.routines.map((node): SchemaObject => ({ kind: "routine", schema: name, node })),
     ...schema.triggers.map((node): SchemaObject => ({ kind: "trigger", schema: name, node })),
     ...schema.sequences.map((node): SchemaObject => ({ kind: "sequence", schema: name, node })),
-  ] : [];
-  const lowered = needle.toLowerCase();
-  const matching = lowered ? objects.filter((o) => objectLabel(o).toLowerCase().includes(lowered)) : objects;
+  ];
+}
+
+export function findObject(tree: DbSchemaTree | null, key: DbObjectKey): SchemaObject | null {
+  const schema = tree?.schemas.find((s) => s.name === key.schema);
+  return schemaObjects(schema).find((o) => sameObject(objectKey(o, key.database), key)) ?? null;
+}
+
+export const objectMatches = (o: SchemaObject, needle: string) => objectLabel(o).toLowerCase().includes(needle.toLowerCase());
+
+export function schemaFolders(schema: DbSchemaNode | undefined, needle = ""): SchemaFolder[] {
+  const objects = schemaObjects(schema);
+  const matching = needle ? objects.filter((o) => objectMatches(o, needle)) : objects;
   const defs: { kind: SchemaFolder["kind"]; labelKey: string; defaultOpen: boolean }[] = [
     { kind: "table", labelKey: "database.workspace.explorer.tables", defaultOpen: true },
     { kind: "view", labelKey: "database.workspace.explorer.views", defaultOpen: true },
@@ -87,7 +131,7 @@ export function schemaFolders(schema: DbSchemaNode | undefined, needle = ""): Sc
   ];
   return defs
     .map((d) => ({ ...d, items: matching.filter((o) => o.kind === d.kind) }))
-    .filter((f) => f.items.length > 0 || (!lowered && f.kind === "table"));
+    .filter((f) => f.items.length > 0 || (!needle && f.kind === "table"));
 }
 
 export const tableTriggers = (schema: DbSchemaNode | undefined, table: string): DbTriggerNode[] =>

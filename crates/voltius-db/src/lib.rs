@@ -218,6 +218,7 @@ pub struct TableNode {
     pub name: String,
     pub kind: TableKind,
     pub columns: Vec<ColumnNode>,
+    pub rows: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

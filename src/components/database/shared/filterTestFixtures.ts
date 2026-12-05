@@ -1,9 +1,9 @@
 import { expect, vi } from "vitest";
 import { screen } from "@testing-library/react";
-import { useDatabaseStore, type DbBrowse, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
+import { useDatabaseStore, type DbBrowse, type DbQueryTab, type DbSchemaState, type DbSessionState } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import type { DbColumn, DbCondition, DbRowFilter, DbSchemaNode } from "@/services/database";
-import { loadedSchemas, schemaNode } from "@/lib/database/schemaTestFixtures";
+import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import type { DatabaseEngine, TerminalSession } from "@/types";
 
 export const ID = "s1";
@@ -43,9 +43,13 @@ export const seedSchemas = (schemas: DbSchemaNode[], over: Partial<DbSessionStat
   sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], ...over, schemas: loadedSchemas(schemas) } },
 }));
 
+export const seedObjectNames = (database: string, names: DbSchemaState) => useDatabaseStore.setState((s) => ({
+  sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], objectNames: { ...s.sessions[ID].objectNames, [database]: names } } },
+}));
+
 export function withSchema(engine: DatabaseEngine, typed: DbColumn[]) {
   const nodes = typed.map((c) => ({ ...c, nullable: true, primary_key: false, generated: false, comparable: true }));
-  seedSchemas([schemaNode({ tables: [{ name: "orders", kind: "table", columns: nodes }] })], { engine });
+  seedSchemas([schemaNode({ tables: [tableNode("orders", { columns: nodes })] })], { engine });
 }
 
 export function resetFilterStores() {

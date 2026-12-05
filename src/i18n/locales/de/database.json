@@ -69,7 +69,16 @@
         "listFailed": "Die Datenbanken konnten nicht aufgelistet werden.",
         "showDefinition": "Definition anzeigen",
         "copyName": "Namen kopieren",
-        "loadingDetails": "Wird geladen…"
+        "loadingDetails": "Wird geladen…",
+        "pinned": "Angeheftet",
+        "recent": "Zuletzt verwendet",
+        "pin": "Anheften",
+        "unpin": "Lösen",
+        "notFound": "Nicht gefunden",
+        "pinLimit": "Es lassen sich höchstens {{n}} Objekte anheften.",
+        "pinUnavailable": "Diese Sitzung gehört zu keiner gespeicherten Verbindung.",
+        "rowsEstimate_one": "{{n}} Zeile (geschätzt)",
+        "rowsEstimate_other": "{{n}} Zeilen (geschätzt)"
       },
       "toolbar": {
         "run": "Ausführen",
@@ -204,7 +213,10 @@
       "tableCount_one": "{{n}} Tabelle",
       "tableCount_other": "{{n}} Tabellen",
       "viewCount_one": "{{n}} Ansicht",
-      "viewCount_other": "{{n}} Ansichten"
+      "viewCount_other": "{{n}} Ansichten",
+      "searchObjects": "Objekte suchen…",
+      "searchResults": "Ergebnisse",
+      "noMatches": "Keine passenden Objekte."
     },
     "export": {
       "button": "Exportieren",
@@ -254,7 +266,7 @@
       "rows_other": "{{n}} Zeilen",
       "clear": "Verlauf löschen",
       "clearTitle": "Abfrageverlauf dieses Hosts löschen?",
-      "clearMessage": "Alle für {{name}} aufgezeichneten Anweisungen und die dafür gespeicherten Tab-Entwürfe werden von diesem Gerät entfernt. Offene Tabs bleiben offen und werden nach der nächsten Änderung wieder gespeichert."
+      "clearMessage": "Alle für {{name}} aufgezeichneten Anweisungen, die zuletzt geöffneten Objekte und die dafür gespeicherten Tab-Entwürfe werden von diesem Gerät entfernt. Offene Tabs bleiben offen und werden nach der nächsten Änderung wieder gespeichert."
     },
     "saved": {
       "title": "Gespeichert",

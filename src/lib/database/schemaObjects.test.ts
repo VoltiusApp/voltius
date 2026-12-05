@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { DbColumnNode, DbSchemaNode, DbTableDetails } from "@/services/database";
-import { objectDetail, objectIcon, objectId, objectLabel, objectRef, schemaFolders, signature, tableFolders, tableTriggers, type SchemaObject } from "./schemaObjects";
-import { schemaNode } from "./schemaTestFixtures";
+import {
+  findObject, objectDetail, objectIcon, objectId, objectKey, objectLabel, objectRef, refKey, sameObject, schemaFolders, schemaObjects, signature,
+  tableFolders, tableTriggers, type SchemaObject,
+} from "./schemaObjects";
+import { schemaNode, tableNode } from "./schemaTestFixtures";
 
 const column: DbColumnNode = { name: "id", type_name: "int", nullable: false, primary_key: true, generated: false, comparable: true };
 
 const schema: DbSchemaNode = {
   name: "public",
   tables: [
-    { name: "users", kind: "table", columns: [column] },
-    { name: "audit_log", kind: "table", columns: [column] },
-    { name: "active_users", kind: "view", columns: [column] },
+    tableNode("users", { columns: [column] }),
+    tableNode("audit_log", { columns: [column] }),
+    tableNode("active_users", { kind: "view", columns: [column] }),
   ],
   routines: [
     { name: "f", kind: "function", arguments: "a integer", returns: "integer" },
@@ -43,6 +46,28 @@ describe("schemaFolders", () => {
       ["table", ["audit_log"]],
       ["trigger", ["audit_users"]],
     ]);
+  });
+});
+
+describe("object keys", () => {
+  const tree = { schemas: [schema] };
+
+  it("find every object of a tree again by its key", () => {
+    for (const o of schemaObjects(schema)) expect(findObject(tree, objectKey(o, "shop"))).toEqual(o);
+  });
+
+  it("tell overloads, databases and table from view apart", () => {
+    const [, , , f1, f2] = schemaObjects(schema);
+    expect(sameObject(objectKey(f1, null), objectKey(f2, null))).toBe(false);
+    expect(sameObject(objectKey(f1, null), objectKey(f1, "shop"))).toBe(false);
+    expect(findObject(tree, { ...objectKey(schemaObjects(schema)[0], null), kind: "view" })).toBeNull();
+    expect(findObject(null, objectKey(f1, null))).toBeNull();
+  });
+
+  it("key a definition's object as its tree node", () => {
+    const [, , , f1, , purge, trigger, sequence] = schemaObjects(schema);
+    for (const o of [f1, purge, trigger, sequence]) expect(refKey(objectRef(o)!, "shop")).toEqual(objectKey(o, "shop"));
+    expect(objectKey(trigger, null)).toEqual({ database: null, schema: "public", kind: "trigger", name: "audit_users", arguments: null, table: "users" });
   });
 });
 

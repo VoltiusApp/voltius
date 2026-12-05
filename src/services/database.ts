@@ -36,7 +36,8 @@ export interface DbColumnNode {
   /** A conflict check can match its value as text. */
   comparable: boolean;
 }
-export interface DbTableNode { name: string; kind: "table" | "view"; columns: DbColumnNode[] }
+/** `rows`: the catalog's row estimate, null when there is none. */
+export interface DbTableNode { name: string; kind: "table" | "view"; columns: DbColumnNode[]; rows: number | null }
 export interface DbRoutineNode { name: string; kind: "function" | "procedure"; arguments: string | null; returns: string | null }
 export interface DbTriggerNode { name: string; table: string; timing: string }
 export interface DbSequenceNode { name: string; type_name: string | null }
@@ -122,6 +123,11 @@ export function dbExportTable(
 
 export function dbSchema(sessionId: string, database: string | null): Promise<DbSchemaTree> {
   return invoke("db_schema", { sessionId, database });
+}
+
+/** The schema tree with each table's and view's `columns` left empty. */
+export function dbObjectNames(sessionId: string, database: string | null): Promise<DbSchemaTree> {
+  return invoke("db_object_names", { sessionId, database });
 }
 
 /** `complete` false: the login may not list the server's databases, and `names` holds only the default.

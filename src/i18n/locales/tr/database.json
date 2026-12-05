@@ -69,7 +69,16 @@
         "listFailed": "Veritabanları listelenemedi.",
         "showDefinition": "Tanımı göster",
         "copyName": "Adı kopyala",
-        "loadingDetails": "Yükleniyor…"
+        "loadingDetails": "Yükleniyor…",
+        "pinned": "Sabitlenenler",
+        "recent": "Son kullanılanlar",
+        "pin": "Sabitle",
+        "unpin": "Sabitlemeyi kaldır",
+        "notFound": "Bulunamadı",
+        "pinLimit": "En fazla {{n}} nesne sabitlenebilir.",
+        "pinUnavailable": "Bu oturum kayıtlı bir bağlantıya bağlı değil.",
+        "rowsEstimate_one": "{{n}} satır (tahmini)",
+        "rowsEstimate_other": "{{n}} satır (tahmini)"
       },
       "toolbar": {
         "run": "Çalıştır",
@@ -204,7 +213,10 @@
       "tableCount_one": "{{n}} tablo",
       "tableCount_other": "{{n}} tablo",
       "viewCount_one": "{{n}} görünüm",
-      "viewCount_other": "{{n}} görünüm"
+      "viewCount_other": "{{n}} görünüm",
+      "searchObjects": "Nesne ara…",
+      "searchResults": "Sonuçlar",
+      "noMatches": "Eşleşen nesne yok."
     },
     "export": {
       "button": "Dışa aktar",
@@ -254,7 +266,7 @@
       "rows_other": "{{n}} satır",
       "clear": "Geçmişi temizle",
       "clearTitle": "Bu sunucunun sorgu geçmişi temizlensin mi?",
-      "clearMessage": "{{name}} için kaydedilen tüm ifadeler ve bu sunucu için saklanan sekme taslakları bu cihazdan silinir. Açık sekmeler açık kalır ve düzenlendiklerinde yeniden kaydedilir."
+      "clearMessage": "{{name}} için kaydedilen tüm ifadeler, son açılan nesneler ve bu sunucu için saklanan sekme taslakları bu cihazdan silinir. Açık sekmeler açık kalır ve düzenlendiklerinde yeniden kaydedilir."
     },
     "saved": {
       "title": "Kayıtlı",

@@ -23,7 +23,8 @@
       "joinByInviteCode": "通过邀请码加入",
       "importExport": "导入 / 导出",
       "availablePlugins": "可用插件",
-      "enrollmentToken": "注册令牌"
+      "enrollmentToken": "注册令牌",
+      "database": "数据库"
     },
     "pluginSettingsDescription": "插件设置",
     "pluginNotInstalled": "未安装",
@@ -157,6 +158,13 @@
       "title": "使用此注册令牌加入 {{team}}",
       "titleUnknown": "使用此注册令牌加入公司",
       "detailApproval": "{{host}} · 管理员会审批每个请求"
+    },
+    "database": {
+      "searchMore_one": "再搜索 {{count}} 个数据库",
+      "searchMore_other": "再搜索 {{count}} 个数据库",
+      "searching": "正在搜索第 {{done}} 个，共 {{count}} 个…",
+      "failed_one": "{{count}} 个无法搜索",
+      "failed_other": "{{count}} 个无法搜索"
     }
   }
 }

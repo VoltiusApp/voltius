@@ -4,7 +4,7 @@ import {
   NO_EDITS, changeCount, columnMarks, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultIndex, resultRowKey, toChanges,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits,
 } from "./editing";
-import { schemaNode } from "./schemaTestFixtures";
+import { schemaNode, tableNode } from "./schemaTestFixtures";
 
 const text = (v: string): DbValue => ({ t: "text", v });
 const int = (v: number): DbValue => ({ t: "int", v });
@@ -25,13 +25,13 @@ const tree: DbSchemaTree = {
   schemas: [
     schemaNode({
       tables: [
-        { name: "users", kind: "table", columns: users },
-        { name: "v", kind: "view", columns: users },
-        { name: "counters", kind: "table", columns: counters },
-        { name: "points", kind: "table", columns: floats },
+        tableNode("users", { columns: users }),
+        tableNode("v", { kind: "view", columns: users }),
+        tableNode("counters", { columns: counters }),
+        tableNode("points", { columns: floats }),
       ],
     }),
-    schemaNode({ name: "audit", tables: [{ name: "users", kind: "table", columns: users }] }),
+    schemaNode({ name: "audit", tables: [tableNode("users", { columns: users })] }),
   ],
 };
 const columns = [col("id", "int4"), col("name"), col("note")];
@@ -278,7 +278,7 @@ describe("requestedEdits", () => {
 describe("columnMarks", () => {
   it("marks primary and foreign key columns by name", () => {
     const orders = [node("id", "integer", true), node("user_id", "integer"), node("note")];
-    const withOrders: DbSchemaTree = { schemas: [schemaNode({ tables: [{ name: "orders", kind: "table", columns: orders }] })] };
+    const withOrders: DbSchemaTree = { schemas: [schemaNode({ tables: [tableNode("orders", { columns: orders })] })] };
     const ref = { schema: "public", table: "orders" };
     const details: DbTableDetails = {
       columns: [], indexes: [], comment: null, ddl: "",
