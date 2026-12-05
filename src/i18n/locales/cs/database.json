@@ -8,6 +8,12 @@
       "browse": "Procházet…",
       "databaseName": "Databáze",
       "databaseNamePlaceholder": "Výchozí na serveru",
+      "shownDatabases": "Viditelné databáze",
+      "shownAll": "Všechny, které tento účet může otevřít",
+      "shownOnly": "Pouze tyto",
+      "shownPlaceholder": "Přidat název databáze",
+      "shownRemove": "Odebrat {{name}}",
+      "shownHint": "Které databáze se u tohoto hostitele zobrazují. Ostatní chrání oprávnění samotného databázového účtu.",
       "sectionTls": "TLS",
       "tlsMode": "Kontrola certifikátu",
       "tls": {
@@ -54,7 +60,10 @@
         "tables": "Tabulky",
         "views": "Pohledy",
         "nullable": "null",
-        "refresh": "Obnovit schéma"
+        "refresh": "Obnovit schéma",
+        "default": "výchozí",
+        "newQuery": "Nový dotaz",
+        "listFailed": "Databáze se nepodařilo vypsat."
       },
       "toolbar": {
         "run": "Spustit",
@@ -62,7 +71,16 @@
         "runAll": "Spustit vše",
         "runAllTip": "Spustit všechny příkazy ({{keys}})",
         "rowLimit": "Limit řádků",
-        "limit": "Limit {{n}}"
+        "limit": "Limit {{n}}",
+        "database": "Databáze",
+        "serverDefault": "Výchozí na serveru",
+        "unavailable": "Nedostupná",
+        "databaseGone": "Databáze {{name}} na tomto serveru není, nebo ji tento hostitel nezobrazuje.",
+        "pickDatabase": "Vybrat jinou databázi",
+        "databaseLocked": {
+          "running": "Před změnou databáze počkejte, až dotaz doběhne.",
+          "staged": "Před změnou databáze připravené změny použijte, nebo je zahoďte."
+        }
       },
       "hint": {
         "run": "spustit",
@@ -212,7 +230,8 @@
         "stagedTitle": "Zahodit připravené změny?",
         "stagedMessage": "„{{name}}“ obsahuje změny, které nebyly nikdy použity. Zavřením karty se zahodí.",
         "confirm": "Zavřít kartu"
-      }
+      },
+      "onDatabase": "{{name}} v databázi {{database}}"
     },
     "history": {
       "title": "Historie",

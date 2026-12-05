@@ -9,6 +9,7 @@ export type SheetAction = {
   danger?: boolean;
   disabled?: boolean;
   disabledReason?: string;
+  hint?: string;
   /** Copies or shares data the previewing admin can already read; stays allowed in a preview. */
   reads?: boolean;
   onTap: () => void;
@@ -38,7 +39,7 @@ export function SheetActionRow({ attr, it }: { attr: string; it: SheetAction }) 
       <Icon icon={it.icon} width={18} />
       <span className="flex flex-col">
         <span className="text-sm font-medium">{it.label}</span>
-        {it.disabledReason && <span className="text-xs text-(--t-text-dim)">{it.disabledReason}</span>}
+        {(it.disabledReason ?? it.hint) && <span className="text-xs text-(--t-text-dim)">{it.disabledReason ?? it.hint}</span>}
       </span>
     </button>
   );

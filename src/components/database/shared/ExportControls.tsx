@@ -37,18 +37,18 @@ export function useResultsExportChoices(sessionId: string): ActionChoice[] {
 
 export function useTableExportChoices(
   sessionId: string, session: DbSessionState | undefined, connected: boolean,
-): (ref: TableRef) => ActionChoice[] {
+): (ref: TableRef, database: string | null) => ActionChoice[] {
   const { t } = useTranslation();
   const exportTable = useDatabaseStore((s) => s.exportTable);
   const disabledReason = !connected
     ? t("database.workspace.status.disconnected")
     : !session || isBusy(session) ? t("database.export.busy") : undefined;
-  return (ref) => TABLE_EXPORT_FORMATS.map((format: DbTableExportFormat) => ({
+  return (ref, database) => TABLE_EXPORT_FORMATS.map((format: DbTableExportFormat) => ({
     key: format,
     label: t("database.export.tableAs", { format: EXPORT_FORMAT[format].label }),
     icon: "lucide:file-down",
     disabledReason,
-    run: () => void exportTable(sessionId, ref, format),
+    run: () => void exportTable(sessionId, ref, format, database),
   }));
 }
 

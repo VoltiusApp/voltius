@@ -8,6 +8,12 @@
       "browse": "Browse…",
       "databaseName": "Database",
       "databaseNamePlaceholder": "Server default",
+      "shownDatabases": "Visible databases",
+      "shownAll": "All this login can open",
+      "shownOnly": "Only these",
+      "shownPlaceholder": "Add a database name",
+      "shownRemove": "Remove {{name}}",
+      "shownHint": "Which databases appear for this host. The database account's own permissions are what keep the others private.",
       "sectionTls": "TLS",
       "tlsMode": "Certificate check",
       "tls": {
@@ -54,7 +60,10 @@
         "tables": "Tables",
         "views": "Views",
         "nullable": "null",
-        "refresh": "Refresh schema"
+        "refresh": "Refresh schema",
+        "default": "default",
+        "newQuery": "New query",
+        "listFailed": "Couldn't list the databases."
       },
       "toolbar": {
         "run": "Run",
@@ -62,7 +71,16 @@
         "runAll": "Run all",
         "runAllTip": "Run every statement ({{keys}})",
         "rowLimit": "Row limit",
-        "limit": "Limit {{n}}"
+        "limit": "Limit {{n}}",
+        "database": "Database",
+        "serverDefault": "Server default",
+        "unavailable": "Unavailable",
+        "databaseGone": "The database {{name}} isn't on this server, or this host doesn't show it.",
+        "pickDatabase": "Pick another database",
+        "databaseLocked": {
+          "running": "Wait for the query to finish before changing the database.",
+          "staged": "Apply or discard the staged changes before changing the database."
+        }
       },
       "hint": {
         "run": "run",
@@ -186,7 +204,8 @@
         "stagedTitle": "Discard staged changes?",
         "stagedMessage": "\"{{name}}\" has staged changes that were never applied. Closing the tab discards them.",
         "confirm": "Close tab"
-      }
+      },
+      "onDatabase": "{{name}} in {{database}}"
     },
     "history": {
       "title": "History",

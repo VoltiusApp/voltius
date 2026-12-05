@@ -6,7 +6,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { Connection } from "@/types";
 import type { DbColumn, DbTableNode } from "@/services/database";
 import {
-  ROW_LIMITS, activeTab, hasStagedEdits, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbQueryTab, type DbSessionState,
+  ROW_LIMITS, activeDatabase, activeTab, dbKey, hasStagedEdits, isBusy, isRunning, schemaOf, useDatabaseStore, useWorkspaceSession, type DbQueryTab, type DbSessionState,
 } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
@@ -44,8 +44,11 @@ import { ResultsGrid } from "../shared/ResultsGrid";
 import { EDITED_CELL_STYLE, Highlight, NullToggle, StagedCell, cellBlock, stateColor } from "../shared/ResultCell";
 import { ResultsSummary } from "../shared/ResultsSummary";
 import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
-import { SchemaLoadState } from "../shared/SchemaLoadState";
-import { tableGroups, tableIcon } from "../shared/SchemaTreeRow";
+import { DatabaseListError, SchemaLoadState, TabDatabaseError } from "../shared/SchemaLoadState";
+import { DATABASE_ICON, tableGroups, tableIcon } from "../shared/SchemaTreeRow";
+import { databaseEntries } from "../shared/databaseEntries";
+import { useLoadSchemas } from "../shared/useLoadSchemas";
+import { useTabDatabase } from "../shared/useTabDatabase";
 import { useResultsView } from "../shared/useResultsView";
 import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices } from "../shared/ExportControls";
 import { ActionSheet } from "./ActionSheet";
@@ -121,13 +124,28 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   );
 }
 
-function ChipButton({ icon, iconClassName, label, ariaLabel, className, onClick }: {
-  icon?: string; iconClassName?: string; label: string; ariaLabel: string; className: string; onClick: () => void;
+/** `shrinks` lets the chip give way to its neighbours; `narrowLabel` replaces `label` on phones under 400px wide. */
+function ChipButton({ icon, iconClassName, label, narrowLabel, ariaLabel, className, shrinks, disabled, onClick }: {
+  icon?: string; iconClassName?: string; label: string; narrowLabel?: string; ariaLabel: string; className: string; shrinks?: boolean; disabled?: boolean;
+  onClick: () => void;
 }) {
   return (
-    <button type="button" aria-haspopup="listbox" aria-label={ariaLabel} className={`shrink-0 flex items-center gap-1.5 text-sm ${className}`} style={selectableChipStyle(false)} onClick={onClick}>
-      {icon && <Icon icon={icon} width={16} className={iconClassName} />}
-      <span className="truncate">{label}</span>
+    <button
+      type="button"
+      aria-haspopup="listbox"
+      aria-label={ariaLabel}
+      aria-disabled={disabled || undefined}
+      className={`${shrinks ? "min-w-0" : "shrink-0"} flex items-center gap-1.5 text-sm aria-disabled:opacity-50 ${className}`}
+      style={selectableChipStyle(false)}
+      onClick={onClick}
+    >
+      {icon && <Icon icon={icon} width={16} className={`shrink-0 ${iconClassName ?? ""}`} />}
+      {narrowLabel ? (
+        <>
+          <span className="truncate max-[399px]:hidden">{label}</span>
+          <span className="truncate min-[400px]:hidden">{narrowLabel}</span>
+        </>
+      ) : <span className="truncate">{label}</span>}
       <Icon icon="lucide:chevron-down" width={16} className="shrink-0" />
     </button>
   );
@@ -136,7 +154,7 @@ function ChipButton({ icon, iconClassName, label, ariaLabel, className, onClick 
 function ChoiceSheet<T extends string | number>({ title, attr, options, value, onPick, onClose }: {
   title: string;
   attr: string;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; sublabel?: string; disabled?: boolean }[];
   value: T;
   onPick: (v: T) => void;
   onClose: () => void;
@@ -150,6 +168,8 @@ function ChoiceSheet<T extends string | number>({ title, attr, options, value, o
           it={{
             icon: o.value === value ? "lucide:circle-check" : "lucide:circle",
             label: o.label,
+            hint: o.sublabel,
+            disabled: o.disabled,
             slug: String(o.value),
             onTap: () => { onPick(o.value); onClose(); },
           }}
@@ -166,43 +186,61 @@ function TablesView({ sessionId, session, connected, onOpened }: {
   const openTable = useDatabaseStore((s) => s.openTable);
   const exportChoices = useTableExportChoices(sessionId, session, connected);
   const [picked, setPicked] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<"database" | "schema" | null>(null);
   const [actionsFor, setActionsFor] = useState<DbTableNode | null>(null);
-  const schemas = session.schema?.schemas ?? [];
-  const schemaName = picked && schemas.some((s) => s.name === picked) ? picked : defaultSchemaOf(session.engine, session.schema);
+  const [browsing, setBrowsing] = useState(() => activeDatabase(session));
+  const entries = databaseEntries(session.engine, session.databases);
+  const entry = entries?.find((e) => e.database === browsing) ?? entries?.[0];
+  const database = entry?.database ?? null;
+  useLoadSchemas(sessionId, connected, [database]);
+  const { tree } = schemaOf(session, database);
+  const schemas = tree?.schemas ?? [];
+  const schemaName = picked && schemas.some((s) => s.name === picked) ? picked : defaultSchemaOf(session.engine, tree);
   const schema = schemas.find((s) => s.name === schemaName);
   const groups = tableGroups(schema);
   const [tables, views] = groups.map((g) => g.tables.length);
 
   const refOf = (table: DbTableNode) => ({ schema: schema?.name ?? "", table: table.name });
   const open = (table: DbTableNode, view: DbTableView = "data") => {
-    void openTable(sessionId, refOf(table), view);
+    void openTable(sessionId, refOf(table), view, database);
     onOpened();
   };
 
   return (
     <>
-      {schema && (
+      {(entry || schema) && (
         <div className="shrink-0 flex items-center gap-2 px-4 py-2 min-h-12">
-          {schemas.length > 1 && (
+          {entry && (
+            <ChipButton
+              icon={DATABASE_ICON}
+              label={entry.name}
+              ariaLabel={t("database.workspace.toolbar.database")}
+              className="h-8 px-3 rounded-lg max-w-[40%]"
+              onClick={() => setPicking("database")}
+            />
+          )}
+          {schema && schemas.length > 1 && (
             <ChipButton
               icon="lucide:layers"
               label={schema.name}
               ariaLabel={t("database.workspace.explorer.label")}
-              className="h-8 px-3 rounded-lg max-w-[60%]"
-              onClick={() => setPicking(true)}
+              className={`h-8 px-3 rounded-lg ${entry ? "max-w-[40%]" : "max-w-[60%]"}`}
+              onClick={() => setPicking("schema")}
             />
           )}
-          <span className="ml-auto text-xs text-(--t-text-dim) tabular-nums">
-            {[
-              t("database.mobile.tableCount", { count: tables, n: formatNumber(tables) }),
-              views > 0 && t("database.mobile.viewCount", { count: views, n: formatNumber(views) }),
-            ].filter(Boolean).join(" · ")}
-          </span>
+          {schema && (
+            <span className="ml-auto min-w-0 truncate text-xs text-(--t-text-dim) tabular-nums">
+              {[
+                t("database.mobile.tableCount", { count: tables, n: formatNumber(tables) }),
+                views > 0 && t("database.mobile.viewCount", { count: views, n: formatNumber(views) }),
+              ].filter(Boolean).join(" · ")}
+            </span>
+          )}
         </div>
       )}
       <div data-mobile-db-tables className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-4" style={{ overscrollBehavior: "contain" }}>
-        <SchemaLoadState sessionId={sessionId} session={session} className="px-4 py-3 text-sm" />
+        <DatabaseListError sessionId={sessionId} session={session} className="px-4 py-3 text-sm" />
+        <SchemaLoadState sessionId={sessionId} session={session} database={database} className="px-4 py-3 text-sm" />
         {schema && tables + views === 0 && (
           <div className="px-6 py-10 text-sm text-center text-(--t-text-dim)">{t("database.mobile.noTables")}</div>
         )}
@@ -239,26 +277,36 @@ function TablesView({ sessionId, session, connected, onOpened }: {
             { key: "open", label: t("database.export.openTable"), icon: "lucide:play", run: () => open(actionsFor) },
             { key: "structure", label: t("database.table.showStructure"), icon: "lucide:list-tree", run: () => open(actionsFor, "structure") },
             { key: "ddl", label: t("database.table.showDdl"), icon: "lucide:code", run: () => open(actionsFor, "ddl") },
-            ...exportChoices(refOf(actionsFor)),
+            ...exportChoices(refOf(actionsFor), database),
           ]}
           onClose={() => setActionsFor(null)}
         />
       )}
-      {picking && (
+      {picking === "schema" && (
         <ChoiceSheet
           title={t("database.workspace.explorer.label")}
           attr="mobile-db-schema"
           options={schemas.map((s) => ({ value: s.name, label: s.name }))}
           value={schema?.name ?? ""}
           onPick={setPicked}
-          onClose={() => setPicking(false)}
+          onClose={() => setPicking(null)}
+        />
+      )}
+      {picking === "database" && entries && entry && (
+        <ChoiceSheet
+          title={t("database.workspace.toolbar.database")}
+          attr="mobile-db-database"
+          options={entries.map((e) => ({ value: dbKey(e.database), label: e.name, sublabel: e.isDefault ? t("database.workspace.explorer.default") : undefined }))}
+          value={dbKey(entry.database)}
+          onPick={(key) => { setBrowsing(entries.find((e) => dbKey(e.database) === key)?.database ?? null); setPicked(null); }}
+          onClose={() => setPicking(null)}
         />
       )}
     </>
   );
 }
 
-type QuerySheet = "tabs" | "history" | "saved" | "limit" | "form";
+type QuerySheet = "tabs" | "history" | "saved" | "limit" | "database" | "form";
 
 function TableTabNote({ sessionId, table, onShow }: { sessionId: string; table: string; onShow: () => void }) {
   const { t } = useTranslation();
@@ -295,6 +343,9 @@ function QueryView({ sessionId, session, connection, viewRef, connected, onShowT
   const tabClose = useTabClose(sessionId);
   const [sheet, setSheet] = useState<QuerySheet | null>(null);
   const [form, setForm] = useState<QueryFormTarget>({});
+  const [hint, showHint] = useTransientHint();
+  const picker = useTabDatabase(sessionId, session);
+  const openPicker = () => (picker.locked ? showHint(picker.locked) : setSheet("database"));
   const openForm = (target: QueryFormTarget) => { setForm(target); setSheet("form"); };
   const tab = activeTab(session);
   const close = () => setSheet(null);
@@ -316,14 +367,28 @@ function QueryView({ sessionId, session, connection, viewRef, connected, onShowT
         <IconOnlyButton {...HEADER_BUTTON} icon="lucide:history" label={t("database.history.toggle")} data-mobile-db-history="" onClick={() => setSheet("history")} />
         <IconOnlyButton {...HEADER_BUTTON} icon="lucide:bookmark" label={t("database.saved.toggle")} data-mobile-db-saved="" onClick={() => setSheet("saved")} />
       </div>
+      <TabDatabaseError sessionId={sessionId} session={session} className={MOBILE_BANNER} onPick={openPicker} />
       {tab.table ? <TableTabNote sessionId={sessionId} table={tab.table.table} onShow={onShowTable} /> : (
         <>
           <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
             <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />
           </div>
           <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
+            {picker.options && (
+              <ChipButton
+                icon={picker.unavailable ? "lucide:triangle-alert" : DATABASE_ICON}
+                iconClassName={picker.unavailable ? "text-(--t-status-warning)" : undefined}
+                label={picker.options.find((o) => o.value === picker.value)?.label ?? ""}
+                ariaLabel={t("database.workspace.toolbar.database")}
+                className="h-12 px-4 rounded-full max-w-[40%]"
+                shrinks
+                disabled={!!picker.locked}
+                onClick={openPicker}
+              />
+            )}
             <ChipButton
               label={rowLimitLabel(t, tab.rowLimit)}
+              narrowLabel={formatNumber(tab.rowLimit)}
               ariaLabel={t("database.workspace.toolbar.rowLimit")}
               className="h-12 px-4 rounded-full"
               onClick={() => setSheet("limit")}
@@ -347,6 +412,16 @@ function QueryView({ sessionId, session, connection, viewRef, connected, onShowT
           onClose={close}
         />
       )}
+      {sheet === "database" && picker.options && (
+        <ChoiceSheet
+          title={t("database.workspace.toolbar.database")}
+          attr="mobile-db-database"
+          options={picker.options}
+          value={picker.value}
+          onPick={picker.pick}
+          onClose={close}
+        />
+      )}
       {sheet === "tabs" && <QueryTabsSheet sessionId={sessionId} session={session} onCloseTab={tabClose.request} onClose={close} />}
       {(sheet === "history" || sheet === "saved") && (
         <BottomSheet title={t(sheet === "history" ? "database.history.toggle" : "database.saved.toggle")} onClose={close}>
@@ -361,10 +436,12 @@ function QueryView({ sessionId, session, connection, viewRef, connected, onShowT
         </BottomSheet>
       )}
       {tabClose.confirm}
+      <HintPill hint={hint} className="bottom-20" />
     </>
   );
 }
 
+const MOBILE_BANNER = "shrink-0 px-4 pb-2 text-sm";
 const HEADER_BUTTON = { size: 18, className: "w-10 h-10 rounded-full text-(--t-text-primary)", style: selectableChipStyle(false) };
 const SHEET_BUTTON = { size: 18, className: "w-11 h-11 rounded-full text-(--t-text-dim)" };
 const STAGED_ICON_BUTTON = { size: 20, className: "btn btn-secondary w-12 h-12 rounded-full" };
@@ -469,7 +546,12 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
 
   return (
     <div className="relative flex flex-col flex-1 min-h-0">
-      {tab.table && <TableViewBar sessionId={sessionId} session={session} />}
+      {tab.table && (
+        <>
+          <TableViewBar sessionId={sessionId} session={session} />
+          <TabDatabaseError sessionId={sessionId} session={session} className={MOBILE_BANNER} />
+        </>
+      )}
       {details && <TableDetailsView sessionId={sessionId} session={session} layout="list" header={false} />}
       {!details && columns && (
         <MobileFilterBar

@@ -64,7 +64,7 @@ import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, norm
 import { connectionIconKey } from "@/utils/iconOptions";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { type Protocol, DEFAULT_PORT, NEW_DATABASE, databaseSettingsForSave, defaultPortOf, followDefaultPort, initialProtocol } from "./hostFormDefaults";
-import { DatabaseCaPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseSafetySection, DatabaseTlsSection, SqlitePathField } from "./DatabaseFields";
+import { DatabaseCaPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseSafetySection, DatabaseShownField, DatabaseTlsSection, SqlitePathField } from "./DatabaseFields";
 import { DistroIconPicker } from "./DistroIconPicker";
 import { IconTileButton } from "@/components/shared/IconTileButton";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
@@ -742,6 +742,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             {isDb && !isSqlite && (
               <>
                 <DatabaseNameField value={db.database ?? ""} onChange={(v) => patchDb({ database: v })} />
+                <DatabaseShownField settings={db} onChange={patchDb} />
                 {chainingRow}
               </>
             )}

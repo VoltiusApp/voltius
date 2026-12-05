@@ -596,6 +596,7 @@ pub fn run() {
             commands::sftp::sftp_stat,
             commands::sftp::sftp_connect,
             database::db_open,
+            database::db_databases,
             database::db_execute,
             database::db_schema,
             database::db_export_table,

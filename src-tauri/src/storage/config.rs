@@ -65,6 +65,10 @@ pub struct DatabaseSettings {
     pub sqlite_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub container: Option<crate::docker::discover::ContainerRef>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub show_all_databases: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shown_databases: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -867,6 +871,8 @@ pub enum SnippetStep {
 pub struct SnippetDatabaseScope {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connection_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1147,6 +1153,27 @@ mod tests {
         let back: T = serde_json::from_value(v1.clone()).expect("deserialize");
         let v2 = serde_json::to_value(&back).expect("re-serialize");
         assert_eq!(v1, v2);
+    }
+
+    #[test]
+    fn settings_without_the_new_fields_still_load() {
+        let s: DatabaseSettings =
+            serde_json::from_str(r#"{"engine":"postgres","database":"shop"}"#).unwrap();
+        assert!(!s.show_all_databases);
+        assert!(s.shown_databases.is_empty());
+        let v = serde_json::to_value(&s).unwrap();
+        assert!(v.get("show_all_databases").is_none() && v.get("shown_databases").is_none());
+    }
+
+    #[test]
+    fn database_visibility_round_trips() {
+        let s: DatabaseSettings = serde_json::from_str(
+            r#"{"engine":"postgres","show_all_databases":true,"shown_databases":["billing"]}"#,
+        )
+        .unwrap();
+        assert!(s.show_all_databases);
+        assert_eq!(s.shown_databases, vec!["billing".to_string()]);
+        assert_json_round_trip(&s);
     }
 
     #[test]

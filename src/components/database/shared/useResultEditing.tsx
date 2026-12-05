@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
-import { activeTab, editLock, isBusy, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { activeSchema, activeTab, editLock, isBusy, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { describeError } from "@/services/backendErrors";
 import {
   blockedKey, changeCount, editPlan, gridRows, isPlan, lastAddedKey, type CellEdits, type EditAction, type EditPlan, type GridRow, type RowKey,
@@ -40,7 +40,8 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
   const stage = useDatabaseStore((s) => s.stage);
   const applyChanges = useDatabaseStore((s) => s.applyChanges);
   const [confirming, setConfirming] = useState(false);
-  const { engine, schema } = session;
+  const { engine } = session;
+  const schema = activeSchema(session).tree;
   const tab = activeTab(session);
   const { editSource, result, edits } = tab;
   const settings = connection.database;

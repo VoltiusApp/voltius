@@ -20,7 +20,7 @@ import type {
   PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseExport, PluginDatabaseExportSource, PluginDatabaseQueryResult,
   PluginDatabaseSession, PluginDatabaseTab,
 } from "./domains/databases";
-import type { DbSchemaTree } from "@/services/database";
+import type { DbDatabases, DbSchemaTree } from "@/services/database";
 import type { ResultExportFormat } from "@/lib/database/export";
 import type { DraftMode } from "@/lib/database/draft";
 import type { RequestedChange, StagedSummary } from "@/lib/database/editing";
@@ -1452,14 +1452,15 @@ export interface PluginAPI {
     sshConfigSync(): Promise<DomainResult<SyncSummary>>;
   };
 
-  // Open database tabs. list/schema/whenConnected require the gated "database:read"; the rest
+  // Open database tabs. list/schema/databases/whenConnected require the gated "database:read"; the rest
   // "database:query". query and export always run read-only, one statement at a time, as the
   // tab's run; cancel stops only those, never the user's own query.
   databases: {
     list(): PluginDatabaseSession[];
-    schema(sessionId: string): Promise<DbSchemaTree>;
-    query(sessionId: string, sql: string, rowLimit?: number): Promise<PluginDatabaseQueryResult>;
-    export(sessionId: string, source: PluginDatabaseExportSource, format: ResultExportFormat): Promise<PluginDatabaseExport>;
+    schema(sessionId: string, database?: string): Promise<DbSchemaTree>;
+    databases(sessionId: string): Promise<DbDatabases>;
+    query(sessionId: string, sql: string, rowLimit?: number, database?: string): Promise<PluginDatabaseQueryResult>;
+    export(sessionId: string, source: PluginDatabaseExportSource, format: ResultExportFormat, database?: string): Promise<PluginDatabaseExport>;
     whenConnected(sessionId: string, timeoutMs?: number): Promise<PluginDatabaseSession>;
     cancel(sessionId: string): Promise<boolean>;
     draft(sessionId: string, sql: string, mode?: DraftMode, options?: PluginDatabaseDraftOptions): Promise<PluginDatabaseDraft>;

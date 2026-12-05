@@ -6,6 +6,7 @@ import { getShortcutHint } from "@/stores/shortcutStore";
 import { PaneTab, PaneTabStrip } from "@/components/shared/PaneTabStrip";
 import { TabNameEditor } from "./shared/TabNameEditor";
 import { queryTabIcon, queryTabIconClass } from "./shared/queryTabIcon";
+import { databaseEntries } from "./shared/databaseEntries";
 
 export function QueryTabStrip({ sessionId, session, onClose }: {
   sessionId: string; session: DbSessionState; onClose: (tab: DbQueryTab) => void;
@@ -15,6 +16,11 @@ export function QueryTabStrip({ sessionId, session, onClose }: {
   const addTab = useDatabaseStore((s) => s.addTab);
   const [renaming, setRenaming] = useState<string | null>(null);
   const keys = getShortcutHint("new-tab");
+  const severalDatabases = databaseEntries(session.engine, session.databases) !== null;
+  const tip = (tab: DbQueryTab) => {
+    const database = tab.database ?? session.databases?.default;
+    return database && (severalDatabases || tab.database !== null) ? t("database.tabs.onDatabase", { name: tab.name, database }) : undefined;
+  };
 
   return (
     <PaneTabStrip
@@ -40,6 +46,7 @@ export function QueryTabStrip({ sessionId, session, onClose }: {
           icon={queryTabIcon(tab)}
           iconClassName={queryTabIconClass(tab, "opacity-80")}
           label={tab.name}
+          title={tip(tab)}
           dot={hasStagedEdits(tab) ? "var(--t-status-warning)" : undefined}
           onSelect={() => selectTab(sessionId, tab.id)}
           onClose={() => onClose(tab)}

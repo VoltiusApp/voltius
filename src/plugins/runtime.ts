@@ -110,7 +110,7 @@ import { createSnippetsAPI, type SnippetPorts } from "./domains/snippets";
 import { createPortForwardsAPI, type PortForwardPorts } from "./domains/portForwarding";
 import { createKnownHostsAPI, type KnownHostPorts } from "./domains/knownHosts";
 import { createDatabasesAPI, type DatabasePorts } from "./domains/databases";
-import { dbSchema, dbSplit } from "@/services/database";
+import { dbDatabases, dbSchema, dbSplit } from "@/services/database";
 import { listKnownHosts, deleteKnownHost, trustKnownHost } from "@/services/knownHosts";
 import { createHistoryAPI, type HistoryPorts } from "./domains/history";
 import { useCommandHistoryStore } from "@/stores/commandHistoryStore";
@@ -627,9 +627,10 @@ const databasePorts: DatabasePorts = {
   sessions: () => useSessionStore.getState().sessions,
   subscribe: (listener) => useSessionStore.subscribe(listener),
   connection: (id) => findAnyConnection(id),
-  schema: dbSchema,
+  schema: (sessionId, database) => dbSchema(sessionId, database),
+  databases: dbDatabases,
   split: dbSplit,
-  run: async (sessionId, engine, sql, rowLimit) => (await databaseStore()).runAgent(sessionId, engine, sql, rowLimit),
+  run: async (sessionId, engine, sql, rowLimit, database) => (await databaseStore()).runAgent(sessionId, engine, sql, rowLimit, database),
   cancel: async (sessionId) => (await databaseStore()).cancelAgentRun(sessionId),
   draft: async (sessionId, engine, sql, mode, options) => (await databaseStore()).draft(sessionId, engine, sql, mode, options),
   stage: async (sessionId, changes, readOnly) => (await databaseStore()).stageRequested(sessionId, changes, readOnly),
@@ -2360,17 +2361,21 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requireGated("database:read");
         return databasesApi.list();
       },
-      schema(sessionId) {
+      schema(sessionId, database) {
         requireGated("database:read");
-        return databasesApi.schema(sessionId);
+        return databasesApi.schema(sessionId, database);
       },
-      query(sessionId, sql, rowLimit) {
-        requireGated("database:query");
-        return databasesApi.query(sessionId, sql, rowLimit);
+      databases(sessionId) {
+        requireGated("database:read");
+        return databasesApi.databases(sessionId);
       },
-      export(sessionId, source, format) {
+      query(sessionId, sql, rowLimit, database) {
         requireGated("database:query");
-        return databasesApi.export(sessionId, source, format);
+        return databasesApi.query(sessionId, sql, rowLimit, database);
+      },
+      export(sessionId, source, format, database) {
+        requireGated("database:query");
+        return databasesApi.export(sessionId, source, format, database);
       },
       whenConnected(sessionId, timeoutMs) {
         requireGated("database:read");

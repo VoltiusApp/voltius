@@ -5,6 +5,7 @@ import { reportWakeStep } from "@/services/wakeOnLan";
 import type { ResolvedJumpHost } from "@/services/credentials";
 import type { ProxySpec } from "@/services/proxy";
 import type { KnockSpec } from "@/services/portKnock";
+import { shownDatabases } from "@/lib/database/engines";
 import type { Connection, DatabaseContainer, DatabaseEngine, DatabaseSettings, DatabaseTlsMode } from "@/types";
 
 export type DbValue =
@@ -49,6 +50,7 @@ export interface DbOpenOptions {
   readOnly?: boolean;
   sqlitePath?: string;
   container?: DatabaseContainer;
+  databases?: string[] | null;
 }
 
 export interface DbRoute {
@@ -75,9 +77,9 @@ function decodeFloats(event: DbEvent): DbEvent {
 
 /** `readOnly` runs the statement as on a read-only connection whatever the connection's setting. */
 export function dbExecute(
-  sessionId: string, sql: string, rowLimit: number, onEvent: (event: DbEvent) => void, readOnly = false,
+  sessionId: string, database: string | null, sql: string, rowLimit: number, onEvent: (event: DbEvent) => void, readOnly = false,
 ): Promise<void> {
-  return invoke("db_execute", { sessionId, sql, rowLimit, readOnly, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))) });
+  return invoke("db_execute", { sessionId, database, sql, rowLimit, readOnly, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))) });
 }
 
 export type DbTableExportFormat = "csv" | "ndjson" | "sql";
@@ -85,13 +87,21 @@ export interface DbExportTarget { schema: string; table: string; qualify: boolea
 
 /** Streams the whole table to `path` in the backend; resolves to the row count. */
 export function dbExportTable(
-  sessionId: string, table: DbExportTarget, format: DbTableExportFormat, path: string, onProgress: (rows: number) => void,
+  sessionId: string, database: string | null, table: DbExportTarget, format: DbTableExportFormat, path: string,
+  onProgress: (rows: number) => void,
 ): Promise<number> {
-  return invoke("db_export_table", { sessionId, table, format, path, onProgress: new Channel<number>(onProgress) });
+  return invoke("db_export_table", { sessionId, database, table, format, path, onProgress: new Channel<number>(onProgress) });
 }
 
-export function dbSchema(sessionId: string): Promise<DbSchemaTree> {
-  return invoke("db_schema", { sessionId });
+export function dbSchema(sessionId: string, database: string | null): Promise<DbSchemaTree> {
+  return invoke("db_schema", { sessionId, database });
+}
+
+/** `complete` false: the login may not list the server's databases, and `names` holds only the default. */
+export interface DbDatabases { default: string | null; names: string[]; complete: boolean }
+
+export function dbDatabases(sessionId: string): Promise<DbDatabases> {
+  return invoke("db_databases", { sessionId });
 }
 
 /** Statement ranges as JS string offsets, comments and separators excluded. */
@@ -143,26 +153,32 @@ export interface DbTableDetails {
   ddl: string;
 }
 
-export function dbDescribeTable(sessionId: string, table: { schema: string; table: string }): Promise<DbTableDetails> {
-  return invoke("db_describe_table", { sessionId, table });
+export function dbDescribeTable(
+  sessionId: string, database: string | null, table: { schema: string; table: string },
+): Promise<DbTableDetails> {
+  return invoke("db_describe_table", { sessionId, database, table });
 }
 
 /** The single table a plain `SELECT` reads, its schema as the session resolves it (null when it can't), or null. */
-export function dbEditSource(sessionId: string, sql: string): Promise<DbEditSource | null> {
-  return invoke("db_edit_source", { sessionId, sql });
+export function dbEditSource(sessionId: string, database: string | null, sql: string): Promise<DbEditSource | null> {
+  return invoke("db_edit_source", { sessionId, database, sql });
 }
 
 /** Runs every change in one transaction; resolves to the number applied. */
-export function dbApplyChanges(sessionId: string, target: DbEditTarget, changes: DbRowChange[]): Promise<number> {
-  return invoke("db_apply_changes", { sessionId, target, changes });
+export function dbApplyChanges(
+  sessionId: string, database: string | null, target: DbEditTarget, changes: DbRowChange[],
+): Promise<number> {
+  return invoke("db_apply_changes", { sessionId, database, target, changes });
 }
 
-export function dbPreviewChanges(sessionId: string, target: DbEditTarget, changes: DbRowChange[]): Promise<string[]> {
-  return invoke("db_preview_changes", { sessionId, target, changes });
+export function dbPreviewChanges(
+  sessionId: string, database: string | null, target: DbEditTarget, changes: DbRowChange[],
+): Promise<string[]> {
+  return invoke("db_preview_changes", { sessionId, database, target, changes });
 }
 
-export function dbCancel(sessionId: string): Promise<void> {
-  return invoke("db_cancel", { sessionId });
+export function dbCancel(sessionId: string, database: string | null): Promise<void> {
+  return invoke("db_cancel", { sessionId, database });
 }
 
 export function dbClose(sessionId: string): Promise<void> {
@@ -201,6 +217,7 @@ export async function openDatabase(
     readOnly: settings.read_only,
     sqlitePath: settings.sqlite_path,
     container: settings.container,
+    databases: shownDatabases(settings),
   }, plan.route));
   return sessionId;
 }

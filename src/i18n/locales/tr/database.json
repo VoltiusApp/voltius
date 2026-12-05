@@ -8,6 +8,12 @@
       "browse": "Gözat…",
       "databaseName": "Veritabanı",
       "databaseNamePlaceholder": "Sunucu varsayılanı",
+      "shownDatabases": "Görünen veritabanları",
+      "shownAll": "Bu girişin açabildiği tümü",
+      "shownOnly": "Yalnızca bunlar",
+      "shownPlaceholder": "Veritabanı adı ekle",
+      "shownRemove": "{{name}} adını kaldır",
+      "shownHint": "Bu ana makine için hangi veritabanlarının görüneceği. Diğerlerini gizli tutan, veritabanı hesabının kendi izinleridir.",
       "sectionTls": "TLS",
       "tlsMode": "Sertifika denetimi",
       "tls": {
@@ -54,7 +60,10 @@
         "tables": "Tablolar",
         "views": "Görünümler",
         "nullable": "null",
-        "refresh": "Şemayı yenile"
+        "refresh": "Şemayı yenile",
+        "default": "varsayılan",
+        "newQuery": "Yeni sorgu",
+        "listFailed": "Veritabanları listelenemedi."
       },
       "toolbar": {
         "run": "Çalıştır",
@@ -62,7 +71,16 @@
         "runAll": "Tümünü çalıştır",
         "runAllTip": "Tüm ifadeleri çalıştır ({{keys}})",
         "rowLimit": "Satır sınırı",
-        "limit": "Sınır {{n}}"
+        "limit": "Sınır {{n}}",
+        "database": "Veritabanı",
+        "serverDefault": "Sunucu varsayılanı",
+        "unavailable": "Kullanılamıyor",
+        "databaseGone": "{{name}} veritabanı bu sunucuda yok veya bu ana makine onu göstermiyor.",
+        "pickDatabase": "Başka bir veritabanı seç",
+        "databaseLocked": {
+          "running": "Veritabanını değiştirmeden önce sorgunun bitmesini bekleyin.",
+          "staged": "Veritabanını değiştirmeden önce bekleyen değişiklikleri uygulayın veya atın."
+        }
       },
       "hint": {
         "run": "çalıştır",
@@ -186,7 +204,8 @@
         "stagedTitle": "Bekleyen değişiklikler atılsın mı?",
         "stagedMessage": "\"{{name}}\" hiç uygulanmamış değişiklikler içeriyor. Sekmeyi kapatmak bunları atar.",
         "confirm": "Sekmeyi kapat"
-      }
+      },
+      "onDatabase": "{{name}}, {{database}} içinde"
     },
     "history": {
       "title": "Geçmiş",

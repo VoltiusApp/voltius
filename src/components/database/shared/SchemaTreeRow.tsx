@@ -42,6 +42,13 @@ export function ColumnTypeTag({ column }: { column: DbColumnNode }) {
 
 export const CountTag = ({ count }: { count: number }) => <span className="text-xs tabular-nums text-(--t-text-dim)">{count}</span>;
 
+export const DATABASE_ICON = "lucide:database";
+
+export function DefaultTag() {
+  const { t } = useTranslation();
+  return <span className="text-[10px] font-semibold uppercase tracking-wide text-(--t-accent)">{t("database.workspace.explorer.default")}</span>;
+}
+
 interface SchemaTreeRowProps {
   depth: number;
   expanded?: boolean;

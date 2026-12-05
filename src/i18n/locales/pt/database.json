@@ -8,6 +8,12 @@
       "browse": "Procurar…",
       "databaseName": "Base de dados",
       "databaseNamePlaceholder": "Predefinição do servidor",
+      "shownDatabases": "Bases de dados visíveis",
+      "shownAll": "Todas as que esta conta pode abrir",
+      "shownOnly": "Apenas estas",
+      "shownPlaceholder": "Adicionar nome de base de dados",
+      "shownRemove": "Remover {{name}}",
+      "shownHint": "Que bases de dados aparecem neste anfitrião. São as permissões da conta da base de dados que mantêm as outras privadas.",
       "sectionTls": "TLS",
       "tlsMode": "Verificação do certificado",
       "tls": {
@@ -54,7 +60,10 @@
         "tables": "Tabelas",
         "views": "Vistas",
         "nullable": "nulo",
-        "refresh": "Atualizar esquema"
+        "refresh": "Atualizar esquema",
+        "default": "predefinida",
+        "newQuery": "Nova consulta",
+        "listFailed": "Não foi possível listar as bases de dados."
       },
       "toolbar": {
         "run": "Executar",
@@ -62,7 +71,16 @@
         "runAll": "Executar tudo",
         "runAllTip": "Executar todas as instruções ({{keys}})",
         "rowLimit": "Limite de linhas",
-        "limit": "Limite {{n}}"
+        "limit": "Limite {{n}}",
+        "database": "Base de dados",
+        "serverDefault": "Predefinição do servidor",
+        "unavailable": "Indisponível",
+        "databaseGone": "A base de dados {{name}} não está neste servidor, ou este anfitrião não a mostra.",
+        "pickDatabase": "Escolher outra base de dados",
+        "databaseLocked": {
+          "running": "Aguarde que a consulta termine antes de mudar de base de dados.",
+          "staged": "Aplique ou descarte as alterações pendentes antes de mudar de base de dados."
+        }
       },
       "hint": {
         "run": "executar",
@@ -199,7 +217,8 @@
         "stagedTitle": "Descartar as alterações pendentes?",
         "stagedMessage": "\"{{name}}\" tem alterações que nunca foram aplicadas. Fechar o separador descarta-as.",
         "confirm": "Fechar separador"
-      }
+      },
+      "onDatabase": "{{name}} em {{database}}"
     },
     "history": {
       "title": "Histórico",

@@ -8,6 +8,12 @@
       "browse": "Durchsuchen…",
       "databaseName": "Datenbank",
       "databaseNamePlaceholder": "Server-Standard",
+      "shownDatabases": "Sichtbare Datenbanken",
+      "shownAll": "Alle, die dieses Konto öffnen kann",
+      "shownOnly": "Nur diese",
+      "shownPlaceholder": "Datenbanknamen hinzufügen",
+      "shownRemove": "{{name}} entfernen",
+      "shownHint": "Welche Datenbanken für diesen Host erscheinen. Die Berechtigungen des Datenbankkontos halten die übrigen privat.",
       "sectionTls": "TLS",
       "tlsMode": "Zertifikatsprüfung",
       "tls": {
@@ -54,7 +60,10 @@
         "tables": "Tabellen",
         "views": "Ansichten",
         "nullable": "null",
-        "refresh": "Schema aktualisieren"
+        "refresh": "Schema aktualisieren",
+        "default": "Standard",
+        "newQuery": "Neue Abfrage",
+        "listFailed": "Die Datenbanken konnten nicht aufgelistet werden."
       },
       "toolbar": {
         "run": "Ausführen",
@@ -62,7 +71,16 @@
         "runAll": "Alle ausführen",
         "runAllTip": "Alle Anweisungen ausführen ({{keys}})",
         "rowLimit": "Zeilenlimit",
-        "limit": "Limit {{n}}"
+        "limit": "Limit {{n}}",
+        "database": "Datenbank",
+        "serverDefault": "Server-Standard",
+        "unavailable": "Nicht verfügbar",
+        "databaseGone": "Die Datenbank {{name}} gibt es auf diesem Server nicht, oder dieser Host zeigt sie nicht an.",
+        "pickDatabase": "Andere Datenbank wählen",
+        "databaseLocked": {
+          "running": "Warte, bis die Abfrage beendet ist, bevor du die Datenbank wechselst.",
+          "staged": "Übernimm oder verwirf die vorgemerkten Änderungen, bevor du die Datenbank wechselst."
+        }
       },
       "hint": {
         "run": "ausführen",
@@ -186,7 +204,8 @@
         "stagedTitle": "Vorgemerkte Änderungen verwerfen?",
         "stagedMessage": "„{{name}}“ enthält nie angewendete Änderungen. Beim Schließen des Tabs gehen sie verloren.",
         "confirm": "Tab schließen"
-      }
+      },
+      "onDatabase": "{{name}} in {{database}}"
     },
     "history": {
       "title": "Verlauf",

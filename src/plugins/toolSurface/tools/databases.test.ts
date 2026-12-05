@@ -32,6 +32,7 @@ function makePorts(approve = true) {
     databases: {
       list: vi.fn(() => [DB]),
       schema: vi.fn(async () => ({ schemas: [] })),
+      databases: vi.fn(async () => ({ default: "shop", names: ["shop", "billing"], complete: true })),
       query: vi.fn(async () => RESULT),
       export: vi.fn(async () => EXPORTED),
       whenConnected: vi.fn(async () => DB),
@@ -56,6 +57,7 @@ describe("database verbs", () => {
       ["database_open", "prompt"],
       ["database_close", "prompt"],
       ["database_schema", "auto"],
+      ["database_list_databases", "auto"],
       ["database_draft_query", "auto"],
       ["database_stage_changes", "auto"],
       ["database_query", "prompt"],
@@ -87,13 +89,56 @@ describe("database verbs", () => {
     const { ports, api, audit } = makePorts();
     const result = await tool(ports, "database_query").execute({ sessionId: "db1", sql: "SELECT 1", limit: 10 });
     expect(result).toEqual(RESULT);
-    expect(api.databases.query).toHaveBeenCalledWith("db1", "SELECT 1", 10);
+    expect(api.databases.query).toHaveBeenCalledWith("db1", "SELECT 1", 10, undefined);
     expect(audit).toHaveBeenCalledWith(
       "c1",
       "agent.command_run",
       { tool: "database_query", approval: "granted", sessionType: "database", ownedByCaller: false },
       { command: "SELECT 1" },
     );
+  });
+
+  it("database_query runs on the named database, and its approval and audit name it", async () => {
+    const { ports, api, audit, approve } = makePorts();
+    await tool(ports, "database_query").execute({ sessionId: "db1", sql: "SELECT 1", database: "billing" });
+    expect(api.databases.query).toHaveBeenCalledWith("db1", "SELECT 1", undefined, "billing");
+    expect(approve).toHaveBeenCalledWith({ tool: "database_query", args: expect.objectContaining({ database: "billing" }) });
+    expect(audit.mock.calls[0][3]).toEqual({ command: "-- database: billing\nSELECT 1" });
+  });
+
+  it("omitting database leaves the choice to the domain's own default", async () => {
+    const { ports, api } = makePorts();
+    await tool(ports, "database_query").execute({ sessionId: "db1", sql: "SELECT 1" });
+    expect(api.databases.query).toHaveBeenCalledWith("db1", "SELECT 1", undefined, undefined);
+  });
+
+  it("a database the host doesn't show is refused with the setting named", async () => {
+    const { ports, api } = makePorts();
+    api.databases.query.mockRejectedValueOnce(new Error("not shown; see Databases in the host's settings"));
+    expect(await tool(ports, "database_query").execute({ sessionId: "db1", sql: "SELECT 1", database: "secret" }))
+      .toMatchObject({ refused: true, error: expect.stringContaining("Databases") });
+  });
+
+  it("database_list_databases returns the shown list", async () => {
+    const { ports, api } = makePorts();
+    expect(await tool(ports, "database_list_databases").execute({ sessionId: "db1" }))
+      .toEqual({ default: "shop", databases: ["shop", "billing"], complete: true });
+    expect(api.databases.databases).toHaveBeenCalledWith("db1");
+  });
+
+  it("database_schema and database_export pass the database", async () => {
+    const { ports, api, audit } = makePorts();
+    await tool(ports, "database_schema").execute({ sessionId: "db1", database: "billing" });
+    expect(api.databases.schema).toHaveBeenCalledWith("db1", "billing");
+    await tool(ports, "database_export").execute({ sessionId: "db1", table: { schema: "public", name: "t" }, format: "csv", database: "billing" });
+    expect(api.databases.export).toHaveBeenCalledWith("db1", { table: { schema: "public", name: "t" } }, "csv", "billing");
+    expect(audit.mock.calls[0][3]).toEqual({ command: '-- database: billing\n{"schema":"public","name":"t"}' });
+  });
+
+  it("database_draft_query with database opens the draft on that database", async () => {
+    const { ports, api } = makePorts();
+    await tool(ports, "database_draft_query").execute({ sessionId: "db1", sql: "SELECT 1", database: "billing" });
+    expect(api.databases.draft).toHaveBeenCalledWith("db1", "SELECT 1", "replace", { newTab: false, database: "billing" });
   });
 
   it("runs nothing when the user rejects the query", async () => {
@@ -106,14 +151,14 @@ describe("database verbs", () => {
 
   it("refuses a session that is not a database tab without asking", async () => {
     const { ports, api, approve } = makePorts();
-    const names = ["database_close", "database_schema", "database_draft_query", "database_query", "database_export", "database_cancel"];
+    const names = ["database_close", "database_schema", "database_list_databases", "database_draft_query", "database_query", "database_export", "database_cancel"];
     for (const name of names) {
       const result = await tool(ports, name).execute({ sessionId: "t1", sql: "SELECT 1", format: "csv" });
       expect(result).toMatchObject({ refused: true, error: expect.stringContaining("database_list_sessions") });
     }
     expect(approve).not.toHaveBeenCalled();
     expect(api.sessions.close).not.toHaveBeenCalled();
-    for (const verb of ["schema", "draft", "query", "export", "cancel"] as const) expect(api.databases[verb]).not.toHaveBeenCalled();
+    for (const verb of ["schema", "databases", "draft", "query", "export", "cancel"] as const) expect(api.databases[verb]).not.toHaveBeenCalled();
   });
 
   it("hands back the domain's refusal of a write or a second statement", async () => {
@@ -242,7 +287,7 @@ describe("database verbs", () => {
   ])("exports %j through the domain's read-only path and returns the text", async (source, command) => {
     const { ports, api, audit } = makePorts();
     expect(await tool(ports, "database_export").execute({ sessionId: "db1", ...source, format: "markdown" })).toEqual(EXPORTED);
-    expect(api.databases.export).toHaveBeenCalledWith("db1", source, "markdown");
+    expect(api.databases.export).toHaveBeenCalledWith("db1", source, "markdown", undefined);
     expect(audit).toHaveBeenCalledWith(
       "c1", "agent.command_run", { tool: "database_export", approval: "granted", sessionType: "database", ownedByCaller: false }, { command },
     );

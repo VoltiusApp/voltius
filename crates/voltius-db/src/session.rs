@@ -2,8 +2,9 @@ use crate::describe::{describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange};
 use crate::sql::{edit_source, is_read_only_statement, EditSource};
 use crate::{
-    Collected, Column, ColumnNode, ConnectOptions, DbError, DbErrorKind, Engine, ExecOptions,
-    ExecSummary, ResultSink, SchemaNode, SchemaTree, TableKind, TableNode, TableRef, Value,
+    Collected, Column, ColumnNode, ConnectOptions, DatabaseList, DbError, DbErrorKind, Engine,
+    ExecOptions, ExecSummary, ResultSink, SchemaNode, SchemaTree, TableKind, TableNode, TableRef,
+    Value,
 };
 use futures_util::future::BoxFuture;
 use std::future::Future;
@@ -22,6 +23,8 @@ pub trait Session: Send {
         sink: &mut dyn ResultSink,
     ) -> Result<ExecSummary, DbError>;
     async fn schema(&mut self) -> Result<SchemaTree, DbError>;
+    /// Databases this login can open, system ones excluded; always includes the current one.
+    async fn databases(&mut self) -> Result<DatabaseList, DbError>;
     /// Runs every change in one transaction; a change that hits no row rolls them all back.
     async fn apply_changes(
         &mut self,
@@ -556,6 +559,15 @@ impl<D: Driver> Session for Conn<D> {
         Ok(build_tree(self.engine, collected))
     }
 
+    async fn databases(&mut self) -> Result<DatabaseList, DbError> {
+        let Some(sql) = databases_sql(self.engine) else {
+            return Ok(DatabaseList::default());
+        };
+        let mut collected = Collected::default();
+        self.run(&sql, EVERY_ROW, &mut collected, None).await?;
+        Ok(database_list(collected))
+    }
+
     async fn apply_changes(
         &mut self,
         target: &EditTarget,
@@ -612,22 +624,27 @@ const SQLITE_SCHEMA: &str = "SELECT 'main', m.name, m.type, p.name, p.type, \
     WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite_%' AND p.hidden <> 1 \
     ORDER BY m.name, p.cid";
 
+const MYSQL_HIDDEN: &str = "'mysql', 'information_schema', 'performance_schema', 'sys'";
+
 fn schema_sql(engine: Engine) -> String {
-    let (hidden, generated) = match engine {
+    let (hidden, generated, scope) = match engine {
         Engine::Sqlite => return SQLITE_SCHEMA.to_owned(),
         Engine::Postgres => (
             "'pg_catalog', 'information_schema'",
             "C.IS_GENERATED = 'ALWAYS' OR C.IDENTITY_GENERATION = 'ALWAYS'",
+            "",
         ),
         Engine::Mysql | Engine::Mariadb => (
-            "'mysql', 'information_schema', 'performance_schema', 'sys'",
+            MYSQL_HIDDEN,
             "COALESCE(C.GENERATION_EXPRESSION, '') <> ''",
+            " AND (DATABASE() IS NULL OR C.TABLE_SCHEMA = DATABASE())",
         ),
         Engine::Mssql => (
             "'INFORMATION_SCHEMA', 'sys'",
             "C.DATA_TYPE = 'timestamp' OR EXISTS (SELECT 1 FROM sys.columns S \
              WHERE S.object_id = OBJECT_ID(QUOTENAME(C.TABLE_SCHEMA) + '.' + QUOTENAME(C.TABLE_NAME)) \
              AND S.name = C.COLUMN_NAME AND (S.is_computed = 1 OR S.is_identity = 1))",
+            "",
         ),
     };
     format!(
@@ -640,9 +657,49 @@ fn schema_sql(engine: Engine) -> String {
          CASE WHEN {generated} THEN 1 ELSE 0 END \
          FROM INFORMATION_SCHEMA.COLUMNS C JOIN INFORMATION_SCHEMA.TABLES T \
          ON T.TABLE_SCHEMA = C.TABLE_SCHEMA AND T.TABLE_NAME = C.TABLE_NAME \
-         WHERE C.TABLE_SCHEMA NOT IN ({hidden}) \
+         WHERE C.TABLE_SCHEMA NOT IN ({hidden}){scope} \
          ORDER BY C.TABLE_SCHEMA, C.TABLE_NAME, C.ORDINAL_POSITION"
     )
+}
+
+fn databases_sql(engine: Engine) -> Option<String> {
+    let sql = match engine {
+        Engine::Sqlite => return None,
+        Engine::Postgres => "SELECT datname, datname = current_database() FROM pg_database \
+            WHERE datallowconn AND NOT datistemplate AND has_database_privilege(datname, 'CONNECT') \
+            ORDER BY datname"
+            .to_owned(),
+        Engine::Mysql | Engine::Mariadb => format!(
+            "SELECT SCHEMA_NAME, SCHEMA_NAME = DATABASE() FROM INFORMATION_SCHEMA.SCHEMATA \
+             WHERE SCHEMA_NAME NOT IN ({MYSQL_HIDDEN}) ORDER BY SCHEMA_NAME"
+        ),
+        Engine::Mssql => "SELECT name, CASE WHEN name = DB_NAME() THEN 1 ELSE 0 END \
+            FROM sys.databases WHERE HAS_DBACCESS(name) = 1 AND state = 0 \
+            AND (database_id > 4 OR name = DB_NAME()) ORDER BY name"
+            .to_owned(),
+    };
+    Some(sql)
+}
+
+fn database_list(collected: Collected) -> DatabaseList {
+    let mut list = DatabaseList::default();
+    for row in collected.into_first_rows() {
+        let Ok([name, current]) = <[Value; 2]>::try_from(row) else {
+            continue;
+        };
+        let name = name.text();
+        if current.truthy() {
+            list.current = Some(name.clone());
+        }
+        list.names.push(name);
+    }
+    if let Some(current) = &list.current {
+        if !list.names.contains(current) {
+            list.names.push(current.clone());
+        }
+    }
+    list.names.sort();
+    list
 }
 
 fn build_tree(engine: Engine, collected: Collected) -> SchemaTree {
@@ -695,6 +752,27 @@ mod tests {
 
     fn row(cells: [&str; 8]) -> Vec<Value> {
         cells.iter().map(|c| Value::Text((*c).to_owned())).collect()
+    }
+
+    #[test]
+    fn databases_sql_filters_by_access() {
+        let pg = databases_sql(Engine::Postgres).unwrap();
+        assert!(pg.contains("has_database_privilege(datname, 'CONNECT')"));
+        assert!(pg.contains("NOT datistemplate"));
+        let ms = databases_sql(Engine::Mssql).unwrap();
+        assert!(ms.contains("HAS_DBACCESS(name) = 1") && ms.contains("database_id > 4"));
+        assert!(databases_sql(Engine::Sqlite).is_none());
+    }
+
+    #[test]
+    fn database_list_marks_current_and_sorts() {
+        let row = |name: &str, current: bool| vec![Value::Text(name.into()), Value::Bool(current)];
+        let collected = Collected {
+            results: vec![(Vec::new(), vec![row("b", false), row("a", true)])],
+        };
+        let list = database_list(collected);
+        assert_eq!(list.current.as_deref(), Some("a"));
+        assert_eq!(list.names, ["a", "b"]);
     }
 
     #[test]

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A database host now reaches every database on its server: the explorer lists them, each tab remembers its database, and a host setting chooses which ones appear. Hosts saved before this keep showing only their own database.
+
 ## [0.90.1] - 2026-12-03
 
 ### Fixed

@@ -39,8 +39,9 @@ function Dotted({ items }: { items: ReactNode[] }) {
   );
 }
 
-export function DatabaseStatusStrip({ connection, status, running, visible }: {
-  connection: Connection; status: DbConnectionStatus; running: boolean; visible: boolean;
+/** `database` is the active tab's, by name; null falls back to the host's setting. */
+export function DatabaseStatusStrip({ connection, database, status, running, visible }: {
+  connection: Connection; database: string | null; status: DbConnectionStatus; running: boolean; visible: boolean;
 }) {
   const { t } = useTranslation();
   useStatusBarPresence(visible);
@@ -71,7 +72,7 @@ export function DatabaseStatusStrip({ connection, status, running, visible }: {
       </div>
       {settings && (
         <div className="flex items-center gap-2 h-full min-w-0 text-(--t-text-dim)">
-          <Dotted items={[DATABASE_ENGINE[settings.engine].label, settings.engine === "sqlite" ? settings.sqlite_path : settings.database]} />
+          <Dotted items={[DATABASE_ENGINE[settings.engine].label, settings.engine === "sqlite" ? settings.sqlite_path : (database ?? settings.database)]} />
         </div>
       )}
     </StatusStrip>

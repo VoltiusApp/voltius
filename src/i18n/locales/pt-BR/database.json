@@ -8,6 +8,12 @@
       "browse": "Procurar…",
       "databaseName": "Banco de dados",
       "databaseNamePlaceholder": "Padrão do servidor",
+      "shownDatabases": "Bancos de dados visíveis",
+      "shownAll": "Todos que este login pode abrir",
+      "shownOnly": "Somente estes",
+      "shownPlaceholder": "Adicionar nome de banco de dados",
+      "shownRemove": "Remover {{name}}",
+      "shownHint": "Quais bancos de dados aparecem para este host. As permissões da própria conta do banco de dados é que mantêm os outros privados.",
       "sectionTls": "TLS",
       "tlsMode": "Verificação do certificado",
       "tls": {
@@ -54,7 +60,10 @@
         "tables": "Tabelas",
         "views": "Views",
         "nullable": "nulo",
-        "refresh": "Atualizar esquema"
+        "refresh": "Atualizar esquema",
+        "default": "padrão",
+        "newQuery": "Nova consulta",
+        "listFailed": "Não foi possível listar os bancos de dados."
       },
       "toolbar": {
         "run": "Executar",
@@ -62,7 +71,16 @@
         "runAll": "Executar tudo",
         "runAllTip": "Executar todas as instruções ({{keys}})",
         "rowLimit": "Limite de linhas",
-        "limit": "Limite {{n}}"
+        "limit": "Limite {{n}}",
+        "database": "Banco de dados",
+        "serverDefault": "Padrão do servidor",
+        "unavailable": "Indisponível",
+        "databaseGone": "O banco de dados {{name}} não está neste servidor, ou este host não o mostra.",
+        "pickDatabase": "Escolher outro banco de dados",
+        "databaseLocked": {
+          "running": "Aguarde a consulta terminar antes de trocar de banco de dados.",
+          "staged": "Aplique ou descarte as alterações pendentes antes de trocar de banco de dados."
+        }
       },
       "hint": {
         "run": "executar",
@@ -199,7 +217,8 @@
         "stagedTitle": "Descartar as alterações pendentes?",
         "stagedMessage": "\"{{name}}\" tem alterações que nunca foram aplicadas. Fechar a aba as descarta.",
         "confirm": "Fechar aba"
-      }
+      },
+      "onDatabase": "{{name}} em {{database}}"
     },
     "history": {
       "title": "Histórico",

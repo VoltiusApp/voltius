@@ -4,7 +4,7 @@ import { Prec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { MariaSQL, MSSQL, MySQL, PostgreSQL, SQLite, sql, type SQLDialect } from "@codemirror/lang-sql";
 import { useCmTheme } from "@/components/filetransfer/editor/useCmTheme";
-import { activeTab, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
+import { activeSchema, activeTab, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { defaultSchemaOf, sqlNamespace } from "@/lib/database/sql";
 import { registerSqlEditor } from "@/lib/database/sqlEditors";
 import { primaryOnly } from "@/utils/primaryModifier";
@@ -44,7 +44,7 @@ export function SqlEditor({ sessionId, viewRef, fontSize, wrap = false, classNam
   const placePendingDraft = useDatabaseStore((s) => s.placePendingDraft);
   const themeExt = useCmTheme();
   const engine = session?.engine ?? "postgres";
-  const schema = session?.schema ?? null;
+  const schema = (session && activeSchema(session).tree) ?? null;
   // The view carries the tab it was made for: on a tab switch the old view outlives one render.
   const [editor, setEditor] = useState<{ view: EditorView; tabId: string } | null>(null);
   useEffect(() => {

@@ -8,6 +8,12 @@
       "browse": "Parcourir…",
       "databaseName": "Base de données",
       "databaseNamePlaceholder": "Par défaut du serveur",
+      "shownDatabases": "Bases visibles",
+      "shownAll": "Toutes celles que ce compte peut ouvrir",
+      "shownOnly": "Uniquement celles-ci",
+      "shownPlaceholder": "Ajouter un nom de base",
+      "shownRemove": "Retirer {{name}}",
+      "shownHint": "Les bases qui apparaissent pour cet hôte. Ce sont les permissions du compte de base de données qui gardent les autres privées.",
       "sectionTls": "TLS",
       "tlsMode": "Vérification du certificat",
       "tls": {
@@ -54,7 +60,10 @@
         "tables": "Tables",
         "views": "Vues",
         "nullable": "null",
-        "refresh": "Actualiser le schéma"
+        "refresh": "Actualiser le schéma",
+        "default": "par défaut",
+        "newQuery": "Nouvelle requête",
+        "listFailed": "Impossible de lister les bases de données."
       },
       "toolbar": {
         "run": "Exécuter",
@@ -62,7 +71,16 @@
         "runAll": "Tout exécuter",
         "runAllTip": "Exécuter toutes les instructions ({{keys}})",
         "rowLimit": "Limite de lignes",
-        "limit": "Limite {{n}}"
+        "limit": "Limite {{n}}",
+        "database": "Base de données",
+        "serverDefault": "Par défaut du serveur",
+        "unavailable": "Indisponible",
+        "databaseGone": "La base {{name}} n'existe pas sur ce serveur, ou cet hôte ne l'affiche pas.",
+        "pickDatabase": "Choisir une autre base",
+        "databaseLocked": {
+          "running": "Attendez la fin de la requête avant de changer de base de données.",
+          "staged": "Appliquez ou abandonnez les modifications en attente avant de changer de base de données."
+        }
       },
       "hint": {
         "run": "exécuter",
@@ -199,7 +217,8 @@
         "stagedTitle": "Abandonner les modifications en attente ?",
         "stagedMessage": "« {{name}} » contient des modifications jamais appliquées. Fermer l'onglet les abandonne.",
         "confirm": "Fermer l'onglet"
-      }
+      },
+      "onDatabase": "{{name}} dans {{database}}"
     },
     "history": {
       "title": "Historique",
