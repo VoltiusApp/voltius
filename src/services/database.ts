@@ -484,7 +484,9 @@ export interface DbConstraintDetail {
   kind: DbConstraintKind;
   columns: string[];
   definition: string;
-  references: { schema: string; table: string; columns: string[] } | null;
+  references: {
+    schema: string; table: string; columns: string[]; on_delete: string | null; on_update: string | null;
+  } | null;
 }
 export interface DbTableDetails {
   columns: DbColumnDetail[];
@@ -498,6 +500,32 @@ export function dbDescribeTable(
   sessionId: string, database: string | null, table: { schema: string; table: string },
 ): Promise<DbTableDetails> {
   return invoke("db_describe_table", { sessionId, database, table });
+}
+
+export interface DbIncomingKey { schema: string; table: string; key: DbConstraintDetail }
+
+/** The foreign keys of other tables that point at this one. */
+export function dbTableReferences(
+  sessionId: string, database: string | null, table: { schema: string; table: string },
+): Promise<DbIncomingKey[]> {
+  return invoke("db_table_references", { sessionId, database, table });
+}
+
+export interface DbSnapshotObject { table: DbTableName; view: boolean; details: DbTableDetails }
+export interface DbSchemaSnapshot {
+  engine: DatabaseEngine;
+  schema: string;
+  objects: DbSnapshotObject[];
+  types: string[];
+}
+export interface DbSnapshotProgress { objectsDone: number; objects: number; current: string | null }
+
+/** Reads every table and view of a schema; a null schema is the engine's default. */
+export function dbSchemaSnapshot(args: {
+  sessionId: string; database: string | null; schema: string | null; runId: string;
+  onProgress: (progress: DbSnapshotProgress) => void;
+}): Promise<DbSchemaSnapshot> {
+  return invokeWithProgress("db_schema_snapshot", args);
 }
 
 export interface DbObjectRef {

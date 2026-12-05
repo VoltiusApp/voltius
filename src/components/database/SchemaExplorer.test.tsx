@@ -38,7 +38,7 @@ const details: DbTableDetails = {
     { name: "orders_pkey", kind: "primary_key", columns: ["id"], definition: "PRIMARY KEY (id)", references: null },
     {
       name: "orders_user_fk", kind: "foreign_key", columns: ["user_id"], definition: "FOREIGN KEY (user_id) REFERENCES users(id)",
-      references: { schema: "public", table: "users", columns: ["id"] },
+      references: { schema: "public", table: "users", columns: ["id"], on_delete: null, on_update: null },
     },
     { name: null, kind: "unique", columns: ["code"], definition: "UNIQUE (code)", references: null },
   ],
