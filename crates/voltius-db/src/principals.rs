@@ -2393,9 +2393,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(one(Engine::Mssql, &login), "CREATE USER [u] FOR LOGIN [l]");
-        let set: PrincipalChange =
-            serde_json::from_str(r#"{"kind":"setLogin","id":{"name":"u"},"enabled":false}"#)
-                .unwrap();
+        let set: PrincipalChange = serde_json::from_str(
+            r#"{"kind":"setLogin","id":{"name":"u"},"principal":"user","enabled":false}"#,
+        )
+        .unwrap();
         assert_eq!(one(Engine::Postgres, &set), "ALTER ROLE \"u\" WITH NOLOGIN");
 
         let note = serde_json::to_value(UsersNote::GrantsUnavailable {
