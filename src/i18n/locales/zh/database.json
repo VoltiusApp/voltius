@@ -674,6 +674,14 @@
         "title": "复制表",
         "description": "将表的结构和行复制到另一个数据库或模式，可以在此连接或其他连接上"
       },
+      "monitor": {
+        "title": "服务器监视器",
+        "description": "此服务器上的实时会话、正在运行的查询和锁，可取消查询和结束会话",
+        "reason": {
+          "ownConnection": "这是监视器自己的连接",
+          "wholeSessionOnly": "SQL Server 只能结束整个会话"
+        }
+      },
       "writes": {
         "cascades": "删除 {{table}} 的行也会删除 {{tables}} 中引用它们的行（ON DELETE CASCADE）。",
         "noRollback": "{{engine}} 表不会回滚：失败或取消之前已删除或写入的内容会保留。",

@@ -725,6 +725,14 @@
         "title": "Tabelle kopieren",
         "description": "Struktur und Zeilen einer Tabelle in eine andere Datenbank oder ein anderes Schema kopieren, auf dieser oder einer anderen Verbindung"
       },
+      "monitor": {
+        "title": "Server-Monitor",
+        "description": "Live-Sitzungen, laufende Abfragen und Sperren auf diesem Server, mit Abfrage abbrechen und Sitzung beenden",
+        "reason": {
+          "ownConnection": "Das ist die eigene Verbindung des Monitors",
+          "wholeSessionOnly": "SQL Server kann nur die ganze Sitzung beenden"
+        }
+      },
       "writes": {
         "cascades": "Das Löschen der Zeilen von {{table}} löscht auch die Zeilen, die auf sie verweisen, in {{tables}} (ON DELETE CASCADE).",
         "noRollback": "{{engine}}-Tabellen werden nicht zurückgerollt: Was vor einem Fehler oder Abbruch gelöscht oder geschrieben wurde, bleibt.",

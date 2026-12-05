@@ -776,6 +776,14 @@
         "title": "Copier la table",
         "description": "Copier la structure et les lignes d'une table dans une autre base ou un autre schéma, sur cette connexion ou une autre"
       },
+      "monitor": {
+        "title": "Moniteur du serveur",
+        "description": "Sessions en direct, requêtes en cours et verrous sur ce serveur, avec Annuler la requête et Terminer la session",
+        "reason": {
+          "ownConnection": "C'est la connexion du moniteur lui-même",
+          "wholeSessionOnly": "SQL Server ne peut terminer que la session entière"
+        }
+      },
       "writes": {
         "cascades": "Supprimer les lignes de {{table}} supprime aussi les lignes qui y font référence dans {{tables}} (ON DELETE CASCADE).",
         "noRollback": "Les tables {{engine}} ne sont pas annulées : ce qui a été supprimé ou écrit avant un échec ou une annulation reste.",

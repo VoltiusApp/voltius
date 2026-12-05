@@ -776,6 +776,14 @@
         "title": "Copiar tabela",
         "description": "Copiar a estrutura e as linhas de uma tabela para outro banco de dados ou esquema, nesta conexão ou em outra"
       },
+      "monitor": {
+        "title": "Monitor do servidor",
+        "description": "Sessões ao vivo, consultas em execução e bloqueios neste servidor, com Cancelar consulta e Encerrar sessão",
+        "reason": {
+          "ownConnection": "Esta é a conexão do próprio monitor",
+          "wholeSessionOnly": "O SQL Server só consegue encerrar a sessão inteira"
+        }
+      },
       "writes": {
         "cascades": "Excluir as linhas de {{table}} também exclui as linhas que as referenciam em {{tables}} (ON DELETE CASCADE).",
         "noRollback": "Tabelas {{engine}} não são revertidas: o que foi excluído ou escrito antes de uma falha ou cancelamento permanece.",

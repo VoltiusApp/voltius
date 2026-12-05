@@ -725,6 +725,14 @@
         "title": "Tabloyu kopyala",
         "description": "Bir tablonun yapısını ve satırlarını bu bağlantıda ya da başka birinde başka bir veritabanına veya şemaya kopyala"
       },
+      "monitor": {
+        "title": "Sunucu izleyici",
+        "description": "Bu sunucudaki canlı oturumlar, çalışan sorgular ve kilitler; Sorguyu iptal et ve Oturumu sonlandır ile",
+        "reason": {
+          "ownConnection": "Bu, izleyicinin kendi bağlantısı",
+          "wholeSessionOnly": "SQL Server yalnızca oturumun tamamını sonlandırabilir"
+        }
+      },
       "writes": {
         "cascades": "{{table}} tablosunun satırlarını silmek, {{tables}} içinde onlara başvuran satırları da siler (ON DELETE CASCADE).",
         "noRollback": "{{engine}} tabloları geri alınmaz: bir hata veya iptalden önce silinen ya da yazılanlar kalır.",

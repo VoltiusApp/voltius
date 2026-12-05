@@ -725,6 +725,14 @@
         "title": "Copy table",
         "description": "Copy a table's structure and rows into another database or schema, on this connection or another"
       },
+      "monitor": {
+        "title": "Server monitor",
+        "description": "Live sessions, running queries and locks on this server, with Cancel query and End session",
+        "reason": {
+          "ownConnection": "This is the monitor's own connection",
+          "wholeSessionOnly": "SQL Server can only end the whole session"
+        }
+      },
       "writes": {
         "cascades": "Deleting the rows of {{table}} also deletes the rows that refer to them in {{tables}} (ON DELETE CASCADE).",
         "noRollback": "{{engine}} tables don't roll back: what was deleted or written before a failure or Cancel stays.",

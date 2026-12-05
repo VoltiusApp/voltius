@@ -827,6 +827,14 @@
         "title": "Kopírovat tabulku",
         "description": "Zkopírovat strukturu a řádky tabulky do jiné databáze nebo schématu, na tomto nebo jiném připojení"
       },
+      "monitor": {
+        "title": "Monitor serveru",
+        "description": "Živé relace, běžící dotazy a zámky na tomto serveru, s možností Zrušit dotaz a Ukončit relaci",
+        "reason": {
+          "ownConnection": "Toto je vlastní připojení monitoru",
+          "wholeSessionOnly": "SQL Server umí ukončit jen celou relaci"
+        }
+      },
       "writes": {
         "cascades": "Smazání řádků {{table}} smaže i řádky, které na ně odkazují, v {{tables}} (ON DELETE CASCADE).",
         "noRollback": "Tabulky {{engine}} se nevracejí zpět: co se smazalo nebo zapsalo před selháním nebo zrušením, zůstane.",
