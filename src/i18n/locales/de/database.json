@@ -731,6 +731,112 @@
         "reason": {
           "ownConnection": "Das ist die eigene Verbindung des Monitors",
           "wholeSessionOnly": "SQL Server kann nur die ganze Sitzung beenden"
+        },
+        "loading": "Sitzungen des Servers werden gelesen…",
+        "filter": "Sitzungen und Sperren filtern",
+        "hideIdle": "Inaktive ausblenden",
+        "options": "Monitor-Optionen",
+        "refresh": "Aktualisieren",
+        "refreshTip": "Jetzt aktualisieren (F5)",
+        "refreshFailed": "Aktualisierung fehlgeschlagen, letzte Liste wird angezeigt: {{error}}",
+        "updated": "Aktualisiert {{time}}",
+        "sessionTitle": "Sitzung {{id}}",
+        "sessionNotListed": "Diese Sitzung ist nicht in der Liste",
+        "queryHidden": "Verborgen",
+        "noQuery": "Keine Abfrage",
+        "longRunning": "Läuft seit über einer Minute",
+        "transactionAge": "Transaktion offen seit {{duration}}",
+        "blockedByList": "Blockiert von {{ids}}",
+        "view": {
+          "label": "Anzeigen",
+          "sessions": "Sitzungen {{n}}",
+          "locks": "Sperren {{n}}"
+        },
+        "interval": {
+          "label": "Automatisch aktualisieren",
+          "off": "Aus",
+          "every": "Alle {{duration}}"
+        },
+        "summary": {
+          "active_one": "{{n}} aktiv",
+          "active_other": "{{n}} aktiv",
+          "idle_one": "{{n}} inaktiv",
+          "idle_other": "{{n}} inaktiv",
+          "waiting_one": "{{n}} wartend",
+          "waiting_other": "{{n}} wartend",
+          "blocked_one": "{{n}} blockiert",
+          "blocked_other": "{{n}} blockiert"
+        },
+        "state": {
+          "active": "Aktiv",
+          "idle": "Inaktiv",
+          "idleInTransaction": "Inaktiv in Transaktion",
+          "waiting": "Wartend",
+          "background": "Hintergrund",
+          "other": "Sonstige"
+        },
+        "own": {
+          "monitor": "Monitor",
+          "workspace": "Voltius",
+          "workspaceTip": "Einer der Datenbank-Tabs dieses Fensters"
+        },
+        "column": {
+          "id": "ID",
+          "user": "Benutzer",
+          "database": "Datenbank",
+          "client": "Client",
+          "application": "Anwendung",
+          "state": "Zustand",
+          "stateDetail": "Detail",
+          "running": "Laufzeit",
+          "waiting": "Wartet auf",
+          "started": "Verbunden seit",
+          "query": "Abfrage",
+          "actions": "Aktionen",
+          "session": "Sitzung",
+          "object": "Objekt",
+          "mode": "Modus",
+          "status": "Status",
+          "blockedBy": "Blockiert von"
+        },
+        "lock": {
+          "granted": "Gewährt",
+          "waiting": "Wartend"
+        },
+        "action": {
+          "cancel": "Abfrage abbrechen",
+          "terminate": "Sitzung beenden"
+        },
+        "empty": {
+          "sessions": "Keine Sitzungen",
+          "sessionsFiltered": "Keine Sitzung passt zum Filter",
+          "locks": "Keine Sperren gehalten oder angefordert",
+          "locksFiltered": "Keine Sperre passt zum Filter"
+        },
+        "note": {
+          "onlyOwnSessions": "Nur die eigenen Sitzungen dieses Logins werden angezeigt: Ihm fehlt das Recht {{privilege}}.",
+          "queryTextHidden": "Abfrage, Zustand und Zeiten anderer Rollen sind verborgen: Dieses Login ist kein Superuser und hat pg_read_all_stats nicht.",
+          "locksUnavailable": "Sperren konnten nicht gelesen werden: {{message}}",
+          "locksSummaryOnly": "Einzelne Sperren sind hier nicht lesbar: Jede Zeile ist eine offene InnoDB-Transaktion und das, worauf sie wartet.",
+          "lockNamesCurrentDatabase": "Objektnamen werden nur in der Datenbank dieser Verbindung aufgelöst; Objekte anderer Datenbanken erscheinen als IDs."
+        },
+        "confirm": {
+          "cancelTitle": "Diese Abfrage abbrechen?",
+          "terminateTitle": "Diese Sitzung beenden?",
+          "cancelMessage": "Nur die laufende Anweisung stoppt; die Verbindung bleibt offen.",
+          "terminateMessage": "Die Verbindung wird geschlossen und ihre offene Transaktion zurückgerollt.",
+          "host": "Auf {{name}}",
+          "busy": "Wird gesendet…",
+          "workspace": {
+            "cancel": "Das ist einer der Datenbank-Tabs dieses Fensters: Seine laufende Abfrage bricht mit einem Fehler ab.",
+            "terminate": "Das ist einer der Datenbank-Tabs dieses Fensters: Dieser Tab zeigt seine Sitzung dann als geschlossen."
+          }
+        },
+        "outcome": {
+          "cancel": "Abfrage abgebrochen",
+          "terminate": "Sitzung beendet",
+          "alreadyEnded": "Diese Sitzung war schon beendet",
+          "notSupported": "Dieser Server kann das für diese Sitzung nicht"
         }
       },
       "writes": {

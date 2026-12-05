@@ -42,6 +42,13 @@ describe("filterSessions", () => {
     expect(ids(filterSessions(rows, { filter: "  ", hideIdle: false }))).toEqual([41, 42, 43]);
   });
 
+  it("matches the state as shown when given its label", () => {
+    const label = (state: string) => ({ idleInTransaction: "Idle in transaction", idle: "Idle" } as Record<string, string>)[state] ?? state;
+    expect(ids(filterSessions(rows, { filter: "in transaction", hideIdle: false }))).toEqual([]);
+    expect(ids(filterSessions(rows, { filter: "in transaction", hideIdle: false }, label))).toEqual([43]);
+    expect(ids(filterSessions(rows, { filter: "idleintransaction", hideIdle: false }, label))).toEqual([43]);
+  });
+
   it("hides idle sessions but never one idle in a transaction, which holds its locks", () => {
     expect(ids(filterSessions(rows, { filter: "", hideIdle: true }))).toEqual([41, 43]);
   });

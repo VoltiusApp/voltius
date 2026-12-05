@@ -1,5 +1,5 @@
 import type { DatabaseEngine } from "@/types";
-import type { DbEndMode, DbServerLock, DbServerSession } from "@/services/database";
+import type { DbEndMode, DbServerLock, DbServerSession, DbSessionState } from "@/services/database";
 import { formatNumber } from "@/utils/localeFormat";
 
 /** Seconds between refreshes; 0 is Off. */
@@ -35,17 +35,21 @@ const resting = (row: DbServerSession) => row.state === "idle" || row.state === 
 
 export const isLongRunning = (row: DbServerSession) => !resting(row) && (sessionDuration(row) ?? 0) >= LONG_RUNNING_MS;
 
-const searchable = (row: DbServerSession) =>
-  [String(row.id), row.user, row.database, row.client, row.application, row.state, row.stateDetail, row.query]
+export type StateLabel = (state: DbSessionState) => string;
+
+const searchable = (row: DbServerSession, stateLabel?: StateLabel) =>
+  [String(row.id), row.user, row.database, row.client, row.application, row.state, stateLabel?.(row.state), row.stateDetail, row.query]
     .filter((part): part is string => !!part)
     .join("\n")
     .toLowerCase();
 
 const needleOf = (filter: string) => filter.trim().toLowerCase();
 
-export function filterSessions(rows: readonly DbServerSession[], { filter, hideIdle }: Pick<MonitorPrefs, "filter" | "hideIdle">): DbServerSession[] {
+export function filterSessions(
+  rows: readonly DbServerSession[], { filter, hideIdle }: Pick<MonitorPrefs, "filter" | "hideIdle">, stateLabel?: StateLabel,
+): DbServerSession[] {
   const needle = needleOf(filter);
-  return rows.filter((row) => !(hideIdle && row.state === "idle") && (!needle || searchable(row).includes(needle)));
+  return rows.filter((row) => !(hideIdle && row.state === "idle") && (!needle || searchable(row, stateLabel).includes(needle)));
 }
 
 export function filterLocks(locks: readonly DbServerLock[], filter: string): DbServerLock[] {
