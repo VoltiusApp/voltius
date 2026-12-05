@@ -10,17 +10,22 @@ use russh::client::{Handle, Handler};
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::{Config as SftpConfig, SftpSession};
 use std::future::Future;
+use std::io;
+use std::ops::{Deref, DerefMut};
+use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::Mutex;
-use tokio::time::{timeout, Instant};
+use tokio::time::{sleep_until, timeout, Instant};
 use tokio_util::sync::CancellationToken;
 
 pub const LINK_POLL: Duration = Duration::from_secs(1);
 pub const LINK_PROBE: Duration = Duration::from_secs(5);
-/// How long a browsing call (listing, stat, rename, open) may take before the link counts
-/// as dead. Transfers have the stall watchdog in `unless_lost` instead.
+/// How long the server may stay silent during a browsing call (listing, stat, rename, open)
+/// before the link counts as dead. Transfers have the stall watchdog in `unless_lost` instead.
 pub const BROWSE_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub struct SftpLink<H: Handler = SshClient> {
@@ -50,7 +55,7 @@ pub(crate) fn is_transport_dead(e: &SftpError) -> bool {
 pub async fn open_sftp<H: Handler>(
     handle: &Handle<H>,
     opener: &SftpOpener,
-) -> Result<SftpSession, String> {
+) -> Result<Sftp, String> {
     let channel = handle
         .channel_open_session()
         .await
@@ -78,8 +83,91 @@ const WRITES_IN_FLIGHT: usize = 64;
 /// of others needs this long on a slow link (60 s is ~35 KB/s). Browsing uses `bounded`.
 const REQUEST_TIMEOUT_SECS: u64 = 60;
 
+/// An SFTP session that also knows when its server last sent anything.
+pub struct Sftp {
+    session: SftpSession,
+    heard: Arc<Heard>,
+}
+
+impl Deref for Sftp {
+    type Target = SftpSession;
+
+    fn deref(&self) -> &SftpSession {
+        &self.session
+    }
+}
+
+impl DerefMut for Sftp {
+    fn deref_mut(&mut self) -> &mut SftpSession {
+        &mut self.session
+    }
+}
+
+/// When bytes last arrived, as milliseconds after `born`.
+struct Heard {
+    born: Instant,
+    last_ms: AtomicU64,
+}
+
+impl Heard {
+    fn new() -> Self {
+        Self {
+            born: Instant::now(),
+            last_ms: AtomicU64::new(0),
+        }
+    }
+
+    fn now(&self) {
+        let ms = u64::try_from(self.born.elapsed().as_millis()).unwrap_or(u64::MAX);
+        self.last_ms.fetch_max(ms, Ordering::Relaxed);
+    }
+
+    fn last(&self) -> Instant {
+        self.born + Duration::from_millis(self.last_ms.load(Ordering::Relaxed))
+    }
+}
+
+/// Passes `inner` through and notes in `heard` whenever a read returns bytes.
+struct Listened<S> {
+    inner: S,
+    heard: Arc<Heard>,
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for Listened<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let before = buf.filled().len();
+        let polled = Pin::new(&mut self.inner).poll_read(cx, buf);
+        if matches!(polled, Poll::Ready(Ok(()))) && buf.filled().len() > before {
+            self.heard.now();
+        }
+        polled
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for Listened<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
 /// Starts the SFTP protocol on `stream` with pipelined reads and writes.
-pub(crate) async fn start_session<S>(stream: S) -> Result<SftpSession, SftpError>
+pub(crate) async fn start_session<S>(stream: S) -> Result<Sftp, SftpError>
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
@@ -89,32 +177,54 @@ where
         request_timeout_secs: REQUEST_TIMEOUT_SECS,
         ..SftpConfig::default()
     };
-    SftpSession::new_with_config(stream, config).await
+    let heard = Arc::new(Heard::new());
+    let stream = Listened {
+        inner: stream,
+        heard: Arc::clone(&heard),
+    };
+    let session = SftpSession::new_with_config(stream, config).await?;
+    Ok(Sftp { session, heard })
 }
 
-/// `call` within `BROWSE_TIMEOUT`, failing as `Timeout` (a dead transport) past it.
+/// `call` on `sftp`, failing as `Timeout` (a dead transport) once the server has sent
+/// nothing for `BROWSE_TIMEOUT`. Each READDIR round of a long listing gets its own window.
+/// Replies to other users of the session (a transfer) count too, so behind a busy transfer
+/// a stuck call falls back to the request timeout.
 pub(crate) async fn bounded<T>(
+    sftp: &Sftp,
     call: impl Future<Output = Result<T, SftpError>>,
 ) -> Result<T, SftpError> {
-    timeout(BROWSE_TIMEOUT, call)
-        .await
-        .unwrap_or(Err(SftpError::Timeout))
+    let started = Instant::now();
+    let quiet_since = || sftp.heard.last().max(started);
+    tokio::pin!(call);
+    loop {
+        let since = quiet_since();
+        tokio::select! {
+            biased;
+            done = &mut call => return done,
+            () = sleep_until(since + BROWSE_TIMEOUT) => {
+                if quiet_since() == since {
+                    return Err(SftpError::Timeout);
+                }
+            }
+        }
+    }
 }
 
 /// The lock and the round trip both count against the caller's timeout.
-async fn answers(session: &Mutex<SftpSession>) -> Result<(), SftpError> {
+async fn answers(session: &Mutex<Sftp>) -> Result<(), SftpError> {
     session.lock().await.canonicalize(".").await.map(|_| ())
 }
 
 #[async_trait]
 pub trait SftpReopen: Send + Sync {
-    async fn open(&self) -> Result<SftpSession, AppError>;
+    async fn open(&self) -> Result<Sftp, AppError>;
 
     fn closed_now(&self) -> bool;
 
     fn closed(&self) -> &CancellationToken;
 
-    async fn dead(&self, session: &Mutex<SftpSession>) -> bool {
+    async fn dead(&self, session: &Mutex<Sftp>) -> bool {
         if self.closed_now() {
             return true;
         }
@@ -129,7 +239,7 @@ pub trait SftpReopen: Send + Sync {
         AppError::from("Timed out reopening the SFTP channel")
     }
 
-    async fn open_bounded(&self) -> Result<SftpSession, AppError> {
+    async fn open_bounded(&self) -> Result<Sftp, AppError> {
         timeout(LINK_PROBE, self.open())
             .await
             .map_err(|_| self.open_timed_out())?
@@ -137,7 +247,7 @@ pub trait SftpReopen: Send + Sync {
 
     /// Open a fresh channel and swap it into the shared session in place, so every
     /// holder of the same `Arc` heals. The open and the lock are each bounded.
-    async fn reopen(&self, session: &Mutex<SftpSession>) -> Result<(), String> {
+    async fn reopen(&self, session: &Mutex<Sftp>) -> Result<(), String> {
         let fresh = self.open_bounded().await?;
         let mut sftp = timeout(LINK_PROBE, session.lock())
             .await
@@ -148,7 +258,7 @@ pub trait SftpReopen: Send + Sync {
 
     async fn wait(
         &self,
-        session: &Mutex<SftpSession>,
+        session: &Mutex<Sftp>,
         token: &CancellationToken,
         deadline: Instant,
     ) -> Result<(), AppError> {
@@ -156,7 +266,7 @@ pub trait SftpReopen: Send + Sync {
     }
 }
 
-async fn revive<L: SftpReopen + ?Sized>(link: &L, session: &Mutex<SftpSession>) -> bool {
+async fn revive<L: SftpReopen + ?Sized>(link: &L, session: &Mutex<Sftp>) -> bool {
     if link.closed_now() {
         return false;
     }
@@ -168,7 +278,7 @@ async fn revive<L: SftpReopen + ?Sized>(link: &L, session: &Mutex<SftpSession>) 
 
 #[async_trait]
 impl<H: Handler> SftpReopen for SftpLink<H> {
-    async fn open(&self) -> Result<SftpSession, AppError> {
+    async fn open(&self) -> Result<Sftp, AppError> {
         let handle = read_cell(&self.handle);
         open_sftp(&handle, &self.opener)
             .await
@@ -244,7 +354,7 @@ mod tests {
     use std::time::Duration;
     use tokio::time::Instant;
 
-    async fn linked(opts: ProcOptions) -> (Arc<SftpLink<TestClient>>, Mutex<SftpSession>) {
+    async fn linked(opts: ProcOptions) -> (Arc<SftpLink<TestClient>>, Mutex<Sftp>) {
         let (handle, _) = proc_server(opts).await;
         let link = Arc::new(SftpLink {
             handle: own_cell(handle),
@@ -369,12 +479,12 @@ mod transport_tests {
 
 #[cfg(test)]
 mod pipelining_tests {
-    use super::start_session;
+    use super::{bounded, start_session, BROWSE_TIMEOUT};
     use crate::commands::sftp::dir::tests::{handle_path, read_at};
     use crate::commands::sftp::pump;
     use crate::device_files::server::ok;
     use russh_sftp::protocol::{
-        Data, FileAttributes, Handle, OpenFlags, SftpHandle, Status, StatusCode,
+        Data, File, FileAttributes, Handle, Name, OpenFlags, SftpHandle, Status, StatusCode,
     };
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
@@ -393,13 +503,20 @@ mod pipelining_tests {
     const SLOW: u64 = 100_000;
     /// Larger than 32 reads of 256 KiB, so too many reads in flight would show.
     const SLOW_FILE_LEN: usize = 12 << 20;
+    /// Names per READDIR reply, as OpenSSH sends them.
+    const NAMES_PER_READDIR: usize = 100;
+    /// Long names, ~245 bytes per entry with its longname: about 20 s at `SLOW`, well past
+    /// `BROWSE_TIMEOUT`.
+    const LONG_LISTING: usize = 8000;
 
     type Files = Arc<Mutex<HashMap<String, Vec<u8>>>>;
 
-    /// In-memory files; handles are the file names. A READ returns at most `read_cap`.
+    /// In-memory files in one flat directory; handles are the paths. A READ returns at most
+    /// `read_cap`, `listed` is how far each open listing has got.
     struct MemServer {
         files: Files,
         read_cap: usize,
+        listed: HashMap<String, usize>,
     }
 
     impl russh_sftp::server::Handler for MemServer {
@@ -458,6 +575,35 @@ mod pipelining_tests {
             Ok(ok(id))
         }
 
+        async fn opendir(&mut self, id: u32, path: String) -> Result<Handle, StatusCode> {
+            self.listed.insert(path.clone(), 0);
+            Ok(Handle {
+                id,
+                handle: path.into(),
+            })
+        }
+
+        async fn readdir(&mut self, id: u32, handle: SftpHandle) -> Result<Name, StatusCode> {
+            let at = self
+                .listed
+                .get_mut(handle_path(&handle))
+                .ok_or(StatusCode::Failure)?;
+            let files: Vec<File> = self
+                .files
+                .lock()
+                .unwrap()
+                .keys()
+                .skip(*at)
+                .take(NAMES_PER_READDIR)
+                .map(|path| File::new(path.trim_start_matches('/'), FileAttributes::empty()))
+                .collect();
+            if files.is_empty() {
+                return Err(StatusCode::Eof);
+            }
+            *at += files.len();
+            Ok(Name { id, files })
+        }
+
         async fn close(&mut self, id: u32, _: SftpHandle) -> Result<Status, StatusCode> {
             Ok(ok(id))
         }
@@ -509,7 +655,11 @@ mod pipelining_tests {
         delay_one_way(far_read, near_write, rate);
         tokio::spawn(russh_sftp::server::run(
             server,
-            MemServer { files, read_cap },
+            MemServer {
+                files,
+                read_cap,
+                listed: HashMap::new(),
+            },
         ));
         client
     }
@@ -589,5 +739,29 @@ mod pipelining_tests {
     #[tokio::test(start_paused = true)]
     async fn an_upload_finishes_on_a_slow_link() {
         upload(Some(SLOW), SLOW_FILE_LEN).await;
+    }
+
+    /// The browse timeout counts silence, not the whole listing, so a slow link that keeps
+    /// answering READDIR rounds can list a folder that takes longer than it in total.
+    #[tokio::test(start_paused = true)]
+    async fn a_long_listing_finishes_on_a_slow_link() {
+        let files = Files::default();
+        files
+            .lock()
+            .unwrap()
+            .extend((0..LONG_LISTING).map(|i| (format!("/{i:0>100}"), Vec::new())));
+        let session = start_session(link_to(files, Some(SLOW), READ_CAP))
+            .await
+            .unwrap();
+
+        let started = Instant::now();
+        let listed = bounded(&session, session.read_dir("/")).await.unwrap();
+        let elapsed = started.elapsed();
+
+        assert_eq!(listed.count(), LONG_LISTING);
+        assert!(
+            elapsed > BROWSE_TIMEOUT,
+            "took {elapsed:?}: too quick to tell a per-round timeout from a total one"
+        );
     }
 }

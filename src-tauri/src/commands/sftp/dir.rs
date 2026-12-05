@@ -44,7 +44,7 @@ pub(crate) mod tests {
     use crate::commands::sftp::resume::{endpoint::LocalFs, sftp_fs::SftpFs, walk};
     use crate::device_files::server::ok;
     use crate::sftp::backend::test_tree::{assert_downloaded, children, lookup, Recorder, ROOT};
-    use russh_sftp::client::SftpSession;
+    use crate::sftp::link::{start_session, Sftp};
     use russh_sftp::protocol::{
         Attrs, Data, File, FileAttributes, Handle, Name, OpenFlags, SftpHandle, Status, StatusCode,
     };
@@ -160,10 +160,18 @@ pub(crate) mod tests {
         }
     }
 
-    async fn serve_tree() -> Arc<Mutex<SftpSession>> {
+    /// A session talking to `handler` over an in-memory pipe.
+    pub(crate) async fn session_with<H>(handler: H) -> Sftp
+    where
+        H: russh_sftp::server::Handler + Send + 'static,
+    {
         let (client, server) = tokio::io::duplex(1 << 16);
-        russh_sftp::server::run(server, TreeServer::default()).await;
-        Arc::new(Mutex::new(SftpSession::new(client).await.unwrap()))
+        russh_sftp::server::run(server, handler).await;
+        start_session(client).await.unwrap()
+    }
+
+    async fn serve_tree() -> Arc<Mutex<Sftp>> {
+        Arc::new(Mutex::new(session_with(TreeServer::default()).await))
     }
 
     #[tokio::test]

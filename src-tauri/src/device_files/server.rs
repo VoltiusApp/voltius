@@ -489,11 +489,13 @@ impl russh_sftp::server::Handler for SharedFs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands::sftp::dir::tests::session_with;
     use crate::commands::sftp::resume::endpoint::LocalFs;
     use crate::commands::sftp::resume::engine_tests::{noise, s, tree};
     use crate::commands::sftp::resume::sftp_fs::SftpFs;
     use crate::commands::sftp::resume::{clear_resume, copy_tree, mark_resume};
     use crate::sftp::backend::test_tree::Recorder;
+    use crate::sftp::link::Sftp;
     use russh_sftp::client::error::Error as SftpError;
     use russh_sftp::client::SftpSession;
     use russh_sftp::protocol::{FileAttributes, OpenFlags};
@@ -506,7 +508,7 @@ mod tests {
 
     struct Served {
         dir: tempfile::TempDir,
-        sftp: SftpSession,
+        sftp: Sftp,
     }
 
     impl Served {
@@ -530,9 +532,7 @@ mod tests {
         #[cfg(unix)]
         std::os::unix::fs::symlink(dir.path().join("secret"), dir.path().join("alpha/out"))
             .unwrap();
-        let (client, server) = tokio::io::duplex(1 << 16);
-        russh_sftp::server::run(server, SharedFs::new(SharedRoots::new(&shares), read_only)).await;
-        let sftp = SftpSession::new(client).await.unwrap();
+        let sftp = session_with(SharedFs::new(SharedRoots::new(&shares), read_only)).await;
         Served { dir, sftp }
     }
 

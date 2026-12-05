@@ -9,7 +9,7 @@ use crate::commands::sftp::{sort_listing, RemoteFile, SftpFile, TarProbe};
 use crate::error::AppError;
 use crate::sftp::attrs::{apply_mode, apply_via_shell, AttrChange};
 use crate::sftp::backend::{FileBackend, NO_SHELL};
-use crate::sftp::link::{bounded, is_transport_dead, SftpLink, SftpReopen};
+use crate::sftp::link::{bounded, is_transport_dead, Sftp, SftpLink, SftpReopen};
 use crate::ssh::exec::{run_captured, sh_c, Captured};
 use crate::ssh::live_cells::read_cell;
 use crate::ssh::session::SessionHandle;
@@ -59,7 +59,7 @@ macro_rules! retry_sftp {
         let mut guard = this.session.lock().await;
         let first = {
             let $sftp = &*guard;
-            bounded($call).await
+            bounded($sftp, $call).await
         };
         match first {
             Ok(v) => Ok(v),
@@ -71,7 +71,7 @@ macro_rules! retry_sftp {
                 Ok(fresh) => {
                     *guard = fresh;
                     let $sftp = &*guard;
-                    bounded($call)
+                    bounded($sftp, $call)
                         .await
                         .map_err(|e| AppError::caused(format_args!("{} failed", $what), &e))
                 }
@@ -88,7 +88,7 @@ pub struct SshExtras {
 
 #[derive(Clone)]
 pub struct RealSftp {
-    session: Arc<Mutex<SftpSession>>,
+    session: Arc<Mutex<Sftp>>,
     link: Arc<dyn SftpReopen>,
     ssh: Option<SshExtras>,
 }
@@ -120,7 +120,7 @@ impl RealSftp {
         Ok(Self::over(link, session))
     }
 
-    pub fn over(link: Arc<dyn SftpReopen>, session: SftpSession) -> Self {
+    pub fn over(link: Arc<dyn SftpReopen>, session: Sftp) -> Self {
         Self {
             session: Arc::new(Mutex::new(session)),
             link,
@@ -277,7 +277,7 @@ async fn listing(sftp: &SftpSession, path: &str) -> Result<Vec<RemoteFile>, Sftp
 /// Recursively remove a file or directory tree over SFTP. `symlink_metadata`
 /// ensures symlinks to directories are deleted as files (not followed).
 fn remove_recursive(
-    session: Arc<Mutex<SftpSession>>,
+    session: Arc<Mutex<Sftp>>,
     path: String,
 ) -> Pin<Box<dyn Future<Output = Result<(), AppError>> + Send>> {
     Box::pin(async move {
@@ -325,7 +325,7 @@ mod tests {
     use crate::ssh::test_proc_server::{proc_server, sftp_server_path, ProcLog, ProcOptions};
 
     struct Shared {
-        session: Mutex<SftpSession>,
+        session: Mutex<Sftp>,
         link: SftpLink<TestClient>,
     }
 
@@ -442,7 +442,7 @@ mod piped_tests {
 
     #[async_trait]
     impl SftpReopen for Piped {
-        async fn open(&self) -> Result<SftpSession, AppError> {
+        async fn open(&self) -> Result<Sftp, AppError> {
             self.opens.fetch_add(1, Ordering::SeqCst);
             let (client, mut near) = tokio::io::duplex(1 << 16);
             let (mut far, server) = tokio::io::duplex(1 << 16);
