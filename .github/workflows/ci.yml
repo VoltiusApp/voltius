@@ -142,6 +142,25 @@ jobs:
       - name: Cargo check
         run: cargo check -p voltius --lib --target ${{ matrix.target }}
 
+  # Otherwise first built by publish-crypto-wasm on the push to main.
+  wasm-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust (pinned by rust-toolchain.toml)
+        run: |
+          rustup show
+          rustup target add wasm32-unknown-unknown
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          key: wasm32-unknown-unknown
+          workspaces: '. -> target'
+
+      - name: Cargo check
+        run: cargo check -p crypto-wasm --target wasm32-unknown-unknown
+
   frontend-tests:
     runs-on: ubuntu-latest
     steps:
