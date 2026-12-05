@@ -2717,6 +2717,7 @@ async fn ended_while_sleeping(
     busy: &mut dyn Session,
     monitor: &mut dyn Session,
     modes: &[EndMode],
+    named: bool,
 ) -> (Result<Collected, DbError>, Vec<EndOutcome>) {
     let id = busy.backend_id().expect("busy backend id");
     let monitor_id = monitor.backend_id().expect("monitor backend id");
@@ -2733,7 +2734,7 @@ async fn ended_while_sleeping(
         assert!(query.contains(case.sleep), "{seen:?}");
         assert!(seen.running_ms.is_some_and(|ms| ms < 60_000), "{seen:?}");
         assert_eq!(current_ids(&activity), [monitor_id]);
-        if case.engine != Engine::Mariadb {
+        if named {
             assert_eq!(seen.application.as_deref(), Some("Voltius"), "{seen:?}");
         }
         let stale = EndTarget {
@@ -2754,33 +2755,52 @@ async fn ended_while_sleeping(
     (slept.map(|_| sink), outcomes)
 }
 
+// MySQL keeps connect attributes in performance_schema, and mysql_async drops them over TLS.
+async fn names_application(case: &Case, opts: &ConnectOptions, monitor: &mut dyn Session) -> bool {
+    if !is_mysql(case.engine) {
+        return true;
+    }
+    let schema = first_cell(monitor, "SELECT @@performance_schema").await;
+    opts.tls.mode == TlsMode::Disable && schema == Value::Int(1)
+}
+
+// A killed MySQL SLEEP() returns 1 instead of failing.
+fn assert_sleep_stopped(case: &Case, slept: Result<Collected, DbError>, kind: Option<DbErrorKind>) {
+    match slept {
+        Err(e) => assert!(kind.is_none_or(|kind| e.kind == kind), "{e:?}"),
+        Ok(sink) => {
+            assert!(is_mysql(case.engine), "the sleep ran to its end");
+            assert_eq!(sink.into_first_rows()[0][0], Value::Int(1));
+        }
+    }
+}
+
 async fn check_monitor_ends(case: &Case, opts: &ConnectOptions, monitor: &mut dyn Session) {
     let mssql = case.engine == Engine::Mssql;
+    let named = names_application(case, opts, monitor).await;
     let mut busy = open(opts, false).await;
     let cancel: &[EndMode] = if mssql {
         &[EndMode::Cancel, EndMode::Terminate]
     } else {
         &[EndMode::Cancel]
     };
-    let (slept, outcomes) = ended_while_sleeping(case, busy.as_mut(), monitor, cancel).await;
+    let (slept, outcomes) = ended_while_sleeping(case, busy.as_mut(), monitor, cancel, named).await;
     if mssql {
         assert_eq!(outcomes, [EndOutcome::NotSupported, EndOutcome::Done]);
-        assert!(slept.is_err());
+        assert_sleep_stopped(case, slept, None);
+        busy.close().await;
         busy = open(opts, false).await;
     } else {
         assert_eq!(outcomes, [EndOutcome::Done]);
-        match slept {
-            Err(e) => assert_eq!(e.kind, DbErrorKind::Cancelled, "{e:?}"),
-            // A killed MySQL SLEEP() returns 1 instead of failing.
-            Ok(sink) => assert_eq!(sink.into_first_rows()[0][0], Value::Int(1)),
-        }
+        assert_sleep_stopped(case, slept, Some(DbErrorKind::Cancelled));
         collect(busy.as_mut(), "SELECT 1", EXEC).await;
     }
 
     let terminate = [EndMode::Terminate];
-    let (slept, outcomes) = ended_while_sleeping(case, busy.as_mut(), monitor, &terminate).await;
+    let (slept, outcomes) =
+        ended_while_sleeping(case, busy.as_mut(), monitor, &terminate, named).await;
     assert_eq!(outcomes, [EndOutcome::Done]);
-    assert!(slept.is_err());
+    assert_sleep_stopped(case, slept, None);
     let after = busy
         .execute("SELECT 1", &EXEC, &mut Collected::default())
         .await;
@@ -2898,7 +2918,13 @@ async fn check_monitor_limited(case: &Case, admin: &mut dyn Session) {
     if case.engine == Engine::Postgres {
         assert!(notes.contains(&ActivityNote::QueryTextHidden), "{notes:?}");
         let other = activity.sessions.iter().find(|s| s.id == admin_id);
-        assert_eq!(other.expect("admin listed").query, None);
+        let other = other.expect("admin listed");
+        assert_eq!(other.state, SessionState::Other, "{other:?}");
+        assert_eq!(
+            (other.query.as_deref(), other.started.as_deref()),
+            (None, None)
+        );
+        assert_eq!(other.user.as_deref(), Some("postgres"), "{other:?}");
     } else {
         let privilege = if case.engine == Engine::Mssql {
             "VIEW SERVER STATE"

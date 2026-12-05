@@ -125,9 +125,13 @@ pub(crate) async fn backend_id<D: Driver>(
         Ok(Server::Mssql) => "SELECT @@SPID",
         Err(_) => return Ok(None),
     };
-    Ok(id(&driver.scalar(sql).await?))
+    let read = settled(driver.scalar(sql).await)?;
+    Ok(read.ok().and_then(|value| id(&value)))
 }
 
+// Without pg_read_all_stats another role's row has a NULL backend_type, state and start.
+const PG_CLIENT_ROWS: &str =
+    "(a.backend_type = 'client backend' OR (a.backend_type IS NULL AND a.usesysid IS NOT NULL))";
 const PG_STARTED: &str =
     "to_char(a.backend_start AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')";
 const MSSQL_STARTED: &str = "CONVERT(varchar(23), s.login_time, 126)";
@@ -172,7 +176,7 @@ fn sessions_sql(server: Server, full: bool) -> String {
              THEN array_to_string(pg_catalog.pg_blocking_pids(a.pid), ',') END, \
              a.pid = pg_catalog.pg_backend_pid() \
              FROM pg_catalog.pg_stat_activity a \
-             WHERE a.backend_type = 'client backend' ORDER BY a.pid"
+             WHERE {PG_CLIENT_ROWS} ORDER BY a.pid"
         ),
         Server::Mysql | Server::Mariadb => {
             let time = if server == Server::Mariadb {
@@ -300,7 +304,7 @@ const MSSQL_LOCKS: &str = "SELECT CAST(l.request_session_id AS bigint), \
     FROM sys.dm_tran_locks l \
     WHERE l.request_session_id <> @@SPID \
     AND (l.resource_type <> 'DATABASE' OR l.request_status <> 'GRANT') \
-    ORDER BY l.request_status, l.request_session_id";
+    ORDER BY CASE WHEN l.request_status = 'GRANT' THEN 1 ELSE 0 END, l.request_session_id";
 
 /// Tried in order until one runs; columns: session, object, mode, granted, blocked by.
 fn lock_queries(server: Server) -> Vec<(String, Option<ActivityNote>)> {
@@ -639,7 +643,8 @@ mod tests {
     fn postgres_lists_client_backends_and_hides_nothing_it_may_show() {
         let sql = sessions_sql(Server::Postgres, true);
         assert_eq!(sql, sessions_sql(Server::Postgres, false));
-        assert!(sql.contains("a.backend_type = 'client backend'"));
+        assert!(sql.contains(&format!("WHERE {PG_CLIENT_ROWS}")));
+        assert!(PG_CLIENT_ROWS.contains("a.backend_type IS NULL AND a.usesysid IS NOT NULL"));
         assert!(sql.contains("NULLIF(a.query, '<insufficient privilege>')"));
         assert!(sql.contains("pg_catalog.pg_blocking_pids(a.pid)"));
         assert!(sql.contains("a.xact_start") && sql.contains("a.query_start"));
@@ -838,6 +843,62 @@ mod tests {
         sleeping[0] = Value::Text("not an id".into());
         assert!(session_row(Server::Mysql, sleeping).is_none());
         assert!(session_row(Server::Mysql, vec![Value::Int(1)]).is_none());
+    }
+
+    #[test]
+    fn another_roles_hidden_postgres_row_is_listed_as_other() {
+        let mut hidden = values([None; 16]);
+        hidden[0] = Value::Int(77);
+        hidden[2] = Value::Text("postgres".into());
+        hidden[3] = Value::Text("voltius".into());
+        hidden[5] = Value::Text("Voltius".into());
+        hidden[12] = Value::Text(String::new());
+        let session = session_row(Server::Postgres, hidden).unwrap();
+        assert_eq!(session.state, SessionState::Other);
+        assert_eq!((session.started, session.query), (None, None));
+        assert_eq!((session.running_ms, session.transaction_ms), (None, None));
+        assert_eq!(session.user.as_deref(), Some("postgres"));
+    }
+
+    #[test]
+    fn only_a_broken_connection_fails_a_catalog_read() {
+        for kind in [DbErrorKind::Other, DbErrorKind::Auth, DbErrorKind::Syntax] {
+            let refused = settled::<()>(Err(DbError::new(kind, "no")));
+            assert!(refused.unwrap().is_err(), "{kind:?}");
+        }
+        for kind in [
+            DbErrorKind::Network,
+            DbErrorKind::Closed,
+            DbErrorKind::Timeout,
+        ] {
+            assert!(
+                settled::<()>(Err(DbError::new(kind, "lost"))).is_err(),
+                "{kind:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn the_backend_id_is_best_effort() {
+        let mut driver = Script {
+            answers: vec![("SELECT @@SPID", "53")],
+            ..Script::default()
+        };
+        let found = backend_id(&mut driver, Engine::Mssql).await.unwrap();
+        assert_eq!(found, Some(53));
+        let mut odd = Script {
+            answers: vec![("SELECT CONNECTION_ID()", "not a number")],
+            ..Script::default()
+        };
+        assert_eq!(backend_id(&mut odd, Engine::Mysql).await.unwrap(), None);
+        let mut lost = Script {
+            failing: vec!["SELECT pg_catalog.pg_backend_pid()"],
+            ..Script::default()
+        };
+        assert!(backend_id(&mut lost, Engine::Postgres).await.is_err());
+        let mut sqlite = Script::default();
+        assert_eq!(backend_id(&mut sqlite, Engine::Sqlite).await.unwrap(), None);
+        assert!(sqlite.log.is_empty());
     }
 
     #[test]

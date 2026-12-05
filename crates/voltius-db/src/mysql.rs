@@ -69,6 +69,7 @@ pub(crate) async fn connect(
         .prefer_socket(false)
         // An edit that rewrites a value unchanged still matched its row.
         .client_found_rows(true)
+        // Lost over TLS: mysql_async's SSLRequest omits CLIENT_CONNECT_ATTRS.
         .connect_attribute("program_name", APPLICATION_NAME)
         .ssl_opts(ssl_opts(&opts.tls, &opts.host)?)
         .into();
