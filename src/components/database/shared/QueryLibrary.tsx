@@ -34,12 +34,13 @@ export function useTabClose(sessionId: string) {
     if (guard) setPending({ tab, guard });
     else void closeTab(sessionId, tab.id);
   };
+  const key = pending?.tab.tool && pending.guard === "running" ? `${pending.tab.tool.kind}Running` : pending?.guard;
   const confirm = pending && (
     <ConfirmModal
       tone="warning"
       icon={pending.guard === "running" ? "lucide:square" : "lucide:undo-2"}
-      title={t(`database.tabs.close.${pending.guard}Title`)}
-      message={t(`database.tabs.close.${pending.guard}Message`, { name: pending.tab.name })}
+      title={t(`database.tabs.close.${key}Title`)}
+      message={t(`database.tabs.close.${key}Message`, { name: pending.tab.name })}
       confirmLabel={t("database.tabs.close.confirm")}
       onConfirm={() => { void closeTab(sessionId, pending.tab.id); setPending(null); }}
       onCancel={() => setPending(null)}

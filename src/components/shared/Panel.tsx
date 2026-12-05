@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { SaveState } from "@/hooks/useAutosave";
@@ -67,7 +68,7 @@ export function PanelHeaderIconButton({
 }: {
   icon: string;
   title: string;
-  onClick: () => void;
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   spin?: boolean;
 }) {

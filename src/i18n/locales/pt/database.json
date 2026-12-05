@@ -261,6 +261,8 @@
       "close": {
         "runningTitle": "Parar a consulta em execução?",
         "runningMessage": "\"{{name}}\" ainda está em execução. Fechar o separador cancela a consulta.",
+        "importRunningTitle": "Parar a importação em curso?",
+        "importRunningMessage": "\"{{name}}\" ainda está a importar. Fechar o separador cancela a importação e nada é escrito.",
         "stagedTitle": "Descartar as alterações pendentes?",
         "stagedMessage": "\"{{name}}\" tem alterações que nunca foram aplicadas. Fechar o separador descarta-as.",
         "confirm": "Fechar separador"
@@ -544,6 +546,95 @@
       "exporting_one": "Exportando {{table}} · {{rows}} linha",
       "exporting_many": "Exportando {{table}} · {{rows}} linhas",
       "exporting_other": "Exportando {{table}} · {{rows}} linhas"
+    },
+    "import": {
+      "target": "Tabela de destino",
+      "chooseTable": "Escolher uma tabela",
+      "tablesLoading": "A carregar tabelas…",
+      "noTables": "Esta base de dados não tem tabelas para importar",
+      "file": "Ficheiro",
+      "noFile": "Nenhum ficheiro escolhido",
+      "choose": "Escolher ficheiro…",
+      "chooseAnother": "Escolher outro…",
+      "reading": "A ler o ficheiro…",
+      "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
+      "delimiter": "Delimitador",
+      "delimiters": {
+        "auto": "Automático",
+        "comma": "Vírgula",
+        "semicolon": "Ponto e vírgula",
+        "tab": "Tabulação",
+        "pipe": "Barra vertical"
+      },
+      "detected": "Auto · {{delimiter}}",
+      "header": "A primeira linha é o cabeçalho",
+      "nullMarker": "Marcador NULL",
+      "nulls": {
+        "empty": "Célula vazia",
+        "backslash_n": "\\N",
+        "null_word": "NULL",
+        "none": "Nenhum: todos os valores são texto"
+      },
+      "columns": "Colunas",
+      "columnsEmpty": "Escolha um ficheiro para mapear as suas colunas.",
+      "skip": "Ignorar",
+      "targetFor": "Coluna da tabela para {{column}}",
+      "unmapped_one": "{{columns}} não é preenchida pelo ficheiro e não aceita NULL: precisa de um valor predefinido, ou a importação falha.",
+      "unmapped_many": "{{columns}} não são preenchidas pelo ficheiro e não aceitam NULL: precisam de valores predefinidos, ou a importação falha.",
+      "unmapped_other": "{{columns}} não são preenchidas pelo ficheiro e não aceitam NULL: precisam de valores predefinidos, ou a importação falha.",
+      "preview": "Pré-visualização",
+      "previewEmpty": "Escolha um ficheiro para ver as suas primeiras linhas.",
+      "previewNoColumns": "Mapeie uma coluna do ficheiro para uma coluna da tabela para a pré-visualizar.",
+      "problem": {
+        "boolean": "Não é um valor verdadeiro ou falso.",
+        "uuid": "Não é um UUID válido.",
+        "json": "Não é JSON válido."
+      },
+      "replace": "Substituir as linhas existentes",
+      "replaceHint": "Apaga primeiro todas as linhas da tabela, na mesma transação.",
+      "button": "Importar",
+      "run_one": "Importar {{n}} coluna para {{table}}",
+      "run_many": "Importar {{n}} colunas para {{table}}",
+      "run_other": "Importar {{n}} colunas para {{table}}",
+      "rows_one": "{{n}} linha",
+      "rows_many": "{{n}} linhas",
+      "rows_other": "{{n}} linhas",
+      "done_one": "{{n}} linha importada em {{seconds}} s",
+      "done_many": "{{n}} linhas importadas em {{seconds}} s",
+      "done_other": "{{n}} linhas importadas em {{seconds}} s",
+      "doneReplaced_one": "{{n}} linha importada em {{seconds}} s, substituídas: {{replaced}}",
+      "doneReplaced_many": "{{n}} linhas importadas em {{seconds}} s, substituídas: {{replaced}}",
+      "doneReplaced_other": "{{n}} linhas importadas em {{seconds}} s, substituídas: {{replaced}}",
+      "cancelled": "Importação cancelada.",
+      "unchanged": "Nada foi importado: a tabela não mudou.",
+      "tryAgain": "Tentar novamente",
+      "productionMessage": "As linhas do ficheiro serão escritas em {{table}} em {{name}} ({{environment}}).",
+      "productionTitle": "Importar para produção?",
+      "replaceTitle": "Substituir todas as linhas de {{table}}?",
+      "replaceMessage": "Todas as linhas existentes de {{table}} são apagadas primeiro, depois as linhas do ficheiro são adicionadas. Se a importação falhar ou for cancelada, nada muda.",
+      "blocked": {
+        "readOnly": "A importação está desativada: esta conexão é somente leitura",
+        "disconnected": "Ligue-se à base de dados para importar",
+        "busy": "Aguarde que a consulta, a exportação ou a importação em curso termine",
+        "noTable": "Escolha a tabela para onde importar",
+        "noFile": "Escolha um ficheiro para importar",
+        "inspecting": "Aguarde a leitura do ficheiro",
+        "noColumns": "Mapeie pelo menos uma coluna do ficheiro para uma coluna da tabela"
+      }
+    },
+    "tools": {
+      "menu": "Ferramentas",
+      "choice": "{{tool}}…",
+      "import": {
+        "title": "Importar CSV",
+        "description": "Carregar linhas de um ficheiro CSV para uma tabela"
+      },
+      "reason": {
+        "readOnly": "Indisponível: esta conexão é somente leitura",
+        "disconnected": "Ligue-se primeiro à base de dados",
+        "engine": "Indisponível para este motor de base de dados",
+        "noDatabaseTab": "Abra primeiro um separador de base de dados"
+      }
     }
   }
 }

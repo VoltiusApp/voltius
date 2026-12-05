@@ -227,6 +227,8 @@
       "close": {
         "runningTitle": "停止正在运行的查询？",
         "runningMessage": "“{{name}}”仍在运行。关闭标签页将取消其查询。",
+        "importRunningTitle": "停止正在进行的导入？",
+        "importRunningMessage": "“{{name}}”仍在导入。关闭标签页将取消导入，且不会写入任何内容。",
         "stagedTitle": "放弃待应用的更改？",
         "stagedMessage": "“{{name}}”中有尚未应用的更改。关闭标签页将放弃这些更改。",
         "confirm": "关闭标签页"
@@ -480,6 +482,85 @@
       "committing": "正在提交…",
       "rollingBack": "正在回滚…",
       "exporting_other": "正在导出 {{table}} · {{rows}} 行"
+    },
+    "import": {
+      "target": "目标表",
+      "chooseTable": "选择表",
+      "tablesLoading": "正在加载表…",
+      "noTables": "此数据库没有可导入的表",
+      "file": "文件",
+      "noFile": "未选择文件",
+      "choose": "选择文件…",
+      "chooseAnother": "选择其他文件…",
+      "reading": "正在读取文件…",
+      "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
+      "delimiter": "分隔符",
+      "delimiters": {
+        "auto": "自动",
+        "comma": "逗号",
+        "semicolon": "分号",
+        "tab": "制表符",
+        "pipe": "竖线"
+      },
+      "detected": "自动 · {{delimiter}}",
+      "header": "第一行是表头",
+      "nullMarker": "NULL 标记",
+      "nulls": {
+        "empty": "空单元格",
+        "backslash_n": "\\N",
+        "null_word": "NULL",
+        "none": "无：所有值都是文本"
+      },
+      "columns": "列",
+      "columnsEmpty": "选择文件以映射其列。",
+      "skip": "跳过",
+      "targetFor": "{{column}} 对应的表列",
+      "unmapped_other": "{{columns}} 不会从文件中填充且不接受 NULL：需要默认值，否则导入会失败。",
+      "preview": "预览",
+      "previewEmpty": "选择文件以预览其前几行。",
+      "previewNoColumns": "将文件列映射到表列即可预览。",
+      "problem": {
+        "boolean": "不是 true 或 false 值。",
+        "uuid": "不是有效的 UUID。",
+        "json": "不是有效的 JSON。"
+      },
+      "replace": "替换现有行",
+      "replaceHint": "先在同一事务中删除表中的所有行。",
+      "button": "导入",
+      "run_other": "将 {{n}} 列导入 {{table}}",
+      "rows_other": "{{n}} 行",
+      "done_other": "已在 {{seconds}} 秒内导入 {{n}} 行",
+      "doneReplaced_other": "已在 {{seconds}} 秒内导入 {{n}} 行，替换 {{replaced}} 行",
+      "cancelled": "导入已取消。",
+      "unchanged": "未导入任何内容：表保持不变。",
+      "tryAgain": "重试",
+      "productionMessage": "文件中的行将写入 {{name}}（{{environment}}）上的 {{table}}。",
+      "productionTitle": "要导入到生产环境吗？",
+      "replaceTitle": "要替换 {{table}} 的所有行吗？",
+      "replaceMessage": "先删除 {{table}} 中的所有现有行，再添加文件中的行。如果导入失败或被取消，则不会有任何更改。",
+      "blocked": {
+        "readOnly": "无法导入：此连接为只读",
+        "disconnected": "连接到数据库后才能导入",
+        "busy": "请等待正在运行的查询、导出或导入完成",
+        "noTable": "选择要导入的表",
+        "noFile": "选择要导入的文件",
+        "inspecting": "请等待文件读取完成",
+        "noColumns": "至少将一个文件列映射到表列"
+      }
+    },
+    "tools": {
+      "menu": "工具",
+      "choice": "{{tool}}…",
+      "import": {
+        "title": "导入 CSV",
+        "description": "将 CSV 文件中的行加载到表中"
+      },
+      "reason": {
+        "readOnly": "不可用：此连接为只读",
+        "disconnected": "请先连接到数据库",
+        "engine": "此数据库引擎不支持",
+        "noDatabaseTab": "请先打开一个数据库标签页"
+      }
     }
   }
 }

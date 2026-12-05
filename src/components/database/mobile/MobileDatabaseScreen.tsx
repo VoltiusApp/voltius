@@ -57,9 +57,11 @@ import { databaseEntries } from "../shared/databaseEntries";
 import { useLoadSchemas } from "../shared/useLoadSchemas";
 import { useConnectionBlock, useTabDatabase } from "../shared/useTabDatabase";
 import { useResultsView } from "../shared/useResultsView";
-import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices } from "../shared/ExportControls";
+import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices, type ActionChoice } from "../shared/ExportControls";
+import { useToolChoices, type TableTarget } from "../tools/useToolChoices";
 import { ActionSheet } from "./ActionSheet";
 import { BAR_BUTTON, BottomBar, ChipButton, ChoiceSheet, explainOr } from "./MobileControls";
+import { MobileToolScreen, useToolScreen } from "./MobileToolScreen";
 import { TransactionBar, TransactionModeChip } from "./MobileTransaction";
 import { MobileFilterChips } from "./MobileFilterChips";
 import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } from "../shared/QueryLibrary";
@@ -81,6 +83,9 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   const { keyboardVisible, bottomInset } = useVisualViewport();
   const viewRef = useRef<EditorView | null>(null);
   const [view, setView] = useState<View>("tables");
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected);
+  const { toolTab, leaveTool } = useToolScreen(sessionId, session, () => setView("results"));
   const drafted = !!session && activeTab(session).pendingDraft !== null;
   useEffect(() => {
     if (drafted) setView("query");
@@ -102,7 +107,17 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
       style={{ paddingBottom: keyboardVisible ? bottomInset : "var(--vt-safe-bottom)" }}
     >
       <MobileScreenHeader title={connectionDisplayName(connection)} subtitle={subtitle} onBack={pop}>
-        <span className="flex mr-2"><EnvironmentPill environment={settings?.environment} /></span>
+        <span className="flex"><EnvironmentPill environment={settings?.environment} /></span>
+        <IconOnlyButton
+          icon="lucide:wrench"
+          size={20}
+          label={t("database.tools.menu")}
+          data-mobile-db-tools=""
+          aria-haspopup="menu"
+          disabled={!session}
+          className="w-12 h-12 mr-1 rounded-full text-(--t-text-primary) disabled:opacity-50"
+          onClick={() => setToolsOpen(true)}
+        />
       </MobileScreenHeader>
       <div className="relative flex-1 min-h-0 flex flex-col">
         {tab && <SessionConnectionOverlay session={tab} banner />}
@@ -121,15 +136,24 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
                 ]}
               />
             </div>
-            {view === "tables" && <TablesView sessionId={sessionId} session={session} connected={connected} onOpened={setView} />}
-            {view === "query" && (
+            {view === "tables" && (
+              <TablesView sessionId={sessionId} session={session} connected={connected} toolChoices={toolChoices} onOpened={setView} />
+            )}
+            {/* Query and Results act on query tabs only; a tool tab is covered by its own screen. */}
+            {view === "query" && !toolTab && (
               <QueryView sessionId={sessionId} session={session} connection={connection} viewRef={viewRef} connected={connected} onShowTable={() => setView("results")} />
             )}
-            {view === "results" && <ResultsView sessionId={sessionId} session={session} connection={connection} connected={connected} />}
+            {view === "results" && !toolTab && <ResultsView sessionId={sessionId} session={session} connection={connection} connected={connected} />}
             <DiscardStagedPrompt sessionId={sessionId} session={session} />
           </>
         )}
       </div>
+      {session && toolTab && (
+        <MobileToolScreen sessionId={sessionId} session={session} tab={toolTab} connection={connection} connected={connected} onBack={leaveTool} />
+      )}
+      {toolsOpen && (
+        <ActionSheet title={t("database.tools.menu")} attr="mobile-db-tool-choice" choices={toolChoices()} onClose={() => setToolsOpen(false)} />
+      )}
     </div>
   );
 }
@@ -171,8 +195,9 @@ function SearchMoreRow({ more, disabledReason, onSearch }: { more: MoreDatabases
   );
 }
 
-export function TablesView({ sessionId, session, connected, onOpened }: {
-  sessionId: string; session: DbSessionState; connected: boolean; onOpened: (view: "query" | "results") => void;
+export function TablesView({ sessionId, session, connected, toolChoices, onOpened }: {
+  sessionId: string; session: DbSessionState; connected: boolean; toolChoices: (target?: TableTarget) => ActionChoice[];
+  onOpened: (view: "query" | "results") => void;
 }) {
   const { t } = useTranslation();
   const openTable = useDatabaseStore((s) => s.openTable);
@@ -336,6 +361,7 @@ export function TablesView({ sessionId, session, connected, onOpened }: {
             { key: "structure", label: t("database.table.showStructure"), icon: "lucide:list-tree", run: () => open(actionsFor, "structure") },
             { key: "ddl", label: t("database.table.showDdl"), icon: "lucide:code", run: () => open(actionsFor, "ddl") },
             ...exportChoices(refOf(actionsFor), database),
+            ...toolChoices({ table: refOf(actionsFor), database }),
           ]}
           onClose={() => setActionsFor(null)}
         />

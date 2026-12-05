@@ -121,6 +121,38 @@ export function dbExportTable(
   return invoke("db_export_table", { sessionId, database, table, format, path, onProgress: new Channel<number>(onProgress) });
 }
 
+export type DbCsvDelimiter = "auto" | "comma" | "semicolon" | "tab" | "pipe";
+export type DbCsvNull = "empty" | "backslash_n" | "null_word" | "none";
+export interface DbCsvFormat { delimiter: DbCsvDelimiter; header: boolean; null: DbCsvNull }
+export interface DbCsvPreview {
+  columns: string[];
+  rows: (string | null)[][];
+  delimiter: DbCsvDelimiter;
+  encoding: string;
+  size: number;
+}
+export interface DbImportColumn { source: number; target: string }
+export interface DbImportRequest { table: DbTableName; columns: DbImportColumn[]; replace: boolean }
+export interface DbImportProgress { rows: number; bytes: number; size: number }
+export interface DbImportSummary { rows: number; replaced: number | null; elapsedMs: number }
+
+export function dbImportInspect(path: string, format: DbCsvFormat): Promise<DbCsvPreview> {
+  return invoke("db_import_inspect", { path, format });
+}
+
+export function dbImportTable(args: {
+  sessionId: string; database: string | null; request: DbImportRequest; path: string; format: DbCsvFormat;
+  importId: string; onProgress: (progress: DbImportProgress) => void;
+}): Promise<DbImportSummary> {
+  const { onProgress, ...rest } = args;
+  return invoke("db_import_table", { ...rest, onProgress: new Channel<DbImportProgress>(onProgress) });
+}
+
+/** The only way to stop an import: it is all-or-nothing, and a late cancel of the session would fail a committed one. */
+export function dbImportCancel(importId: string): Promise<void> {
+  return invoke("db_import_cancel", { importId });
+}
+
 export function dbSchema(sessionId: string, database: string | null): Promise<DbSchemaTree> {
   return invoke("db_schema", { sessionId, database });
 }

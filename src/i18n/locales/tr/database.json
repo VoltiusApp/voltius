@@ -244,6 +244,8 @@
       "close": {
         "runningTitle": "Çalışan sorgu durdurulsun mu?",
         "runningMessage": "\"{{name}}\" hâlâ çalışıyor. Sekmeyi kapatmak sorgusunu iptal eder.",
+        "importRunningTitle": "Çalışan içe aktarma durdurulsun mu?",
+        "importRunningMessage": "\"{{name}}\" hâlâ içe aktarıyor. Sekmeyi kapatmak içe aktarmayı iptal eder ve hiçbir şey yazılmaz.",
         "stagedTitle": "Bekleyen değişiklikler atılsın mı?",
         "stagedMessage": "\"{{name}}\" hiç uygulanmamış değişiklikler içeriyor. Sekmeyi kapatmak bunları atar.",
         "confirm": "Sekmeyi kapat"
@@ -512,6 +514,90 @@
       "rollingBack": "Geri alınıyor…",
       "exporting_one": "{{table}} dışa aktarılıyor · {{rows}} satır",
       "exporting_other": "{{table}} dışa aktarılıyor · {{rows}} satır"
+    },
+    "import": {
+      "target": "Hedef tablo",
+      "chooseTable": "Bir tablo seçin",
+      "tablesLoading": "Tablolar yükleniyor…",
+      "noTables": "Bu veritabanında içe aktarılacak tablo yok",
+      "file": "Dosya",
+      "noFile": "Dosya seçilmedi",
+      "choose": "Dosya seç…",
+      "chooseAnother": "Başka birini seç…",
+      "reading": "Dosya okunuyor…",
+      "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
+      "delimiter": "Ayırıcı",
+      "delimiters": {
+        "auto": "Otomatik",
+        "comma": "Virgül",
+        "semicolon": "Noktalı virgül",
+        "tab": "Sekme",
+        "pipe": "Dikey çizgi"
+      },
+      "detected": "Otomatik · {{delimiter}}",
+      "header": "İlk satır başlıktır",
+      "nullMarker": "NULL işareti",
+      "nulls": {
+        "empty": "Boş hücre",
+        "backslash_n": "\\N",
+        "null_word": "NULL",
+        "none": "Yok: her değer metindir"
+      },
+      "columns": "Sütunlar",
+      "columnsEmpty": "Sütunlarını eşlemek için bir dosya seçin.",
+      "skip": "Atla",
+      "targetFor": "{{column}} için tablo sütunu",
+      "unmapped_one": "{{columns}} dosyadan doldurulmuyor ve NULL kabul etmiyor: varsayılan bir değer gerekir, yoksa içe aktarma başarısız olur.",
+      "unmapped_other": "{{columns}} dosyadan doldurulmuyor ve NULL kabul etmiyor: varsayılan değerler gerekir, yoksa içe aktarma başarısız olur.",
+      "preview": "Önizleme",
+      "previewEmpty": "İlk satırlarını önizlemek için bir dosya seçin.",
+      "previewNoColumns": "Önizlemek için bir dosya sütununu bir tablo sütunuyla eşleyin.",
+      "problem": {
+        "boolean": "true veya false değeri değil.",
+        "uuid": "Geçerli bir UUID değil.",
+        "json": "Geçerli JSON değil."
+      },
+      "replace": "Mevcut satırları değiştir",
+      "replaceHint": "Önce tablonun tüm satırlarını aynı işlemde siler.",
+      "button": "İçe aktar",
+      "run_one": "{{n}} sütunu {{table}} tablosuna aktar",
+      "run_other": "{{n}} sütunu {{table}} tablosuna aktar",
+      "rows_one": "{{n}} satır",
+      "rows_other": "{{n}} satır",
+      "done_one": "{{n}} satır {{seconds}} sn'de içe aktarıldı",
+      "done_other": "{{n}} satır {{seconds}} sn'de içe aktarıldı",
+      "doneReplaced_one": "{{n}} satır {{seconds}} sn'de içe aktarıldı, değiştirilen: {{replaced}}",
+      "doneReplaced_other": "{{n}} satır {{seconds}} sn'de içe aktarıldı, değiştirilen: {{replaced}}",
+      "cancelled": "İçe aktarma iptal edildi.",
+      "unchanged": "Hiçbir şey içe aktarılmadı: tablo değişmedi.",
+      "tryAgain": "Tekrar dene",
+      "productionMessage": "Dosyanın satırları {{name}} ({{environment}}) üzerindeki {{table}} tablosuna yazılacak.",
+      "productionTitle": "Üretime içe aktarılsın mı?",
+      "replaceTitle": "{{table}} tablosunun tüm satırları değiştirilsin mi?",
+      "replaceMessage": "Önce {{table}} tablosundaki tüm mevcut satırlar silinir, ardından dosyanın satırları eklenir. İçe aktarma başarısız olursa veya iptal edilirse hiçbir şey değişmez.",
+      "blocked": {
+        "readOnly": "İçe aktarma kapalı: bu bağlantı salt okunur",
+        "disconnected": "İçe aktarmak için veritabanına bağlanın",
+        "busy": "Çalışan sorgunun, dışa aktarmanın veya içe aktarmanın bitmesini bekleyin",
+        "noTable": "İçe aktarılacak tabloyu seçin",
+        "noFile": "İçe aktarılacak bir dosya seçin",
+        "inspecting": "Dosyanın okunmasını bekleyin",
+        "noColumns": "En az bir dosya sütununu bir tablo sütunuyla eşleyin"
+      }
+    },
+    "tools": {
+      "menu": "Araçlar",
+      "choice": "{{tool}}…",
+      "import": {
+        "title": "CSV içe aktar",
+        "description": "Bir CSV dosyasındaki satırları bir tabloya yükle"
+      },
+      "reason": {
+        "readOnly": "Kullanılamaz: bu bağlantı salt okunur",
+        "disconnected": "Önce veritabanına bağlanın",
+        "engine": "Bu veritabanı motorunda kullanılamaz",
+        "noDatabaseTab": "Önce bir veritabanı sekmesi açın"
+      }
     }
   }
 }

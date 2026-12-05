@@ -140,7 +140,8 @@
       "selectAllTerminal": "Tüm Terminal Çıktısını Seç",
       "copyTerminalOutput": "Terminal Çıktısını Kopyala",
       "saveTerminalOutput": "Terminal Çıktısını Kaydet…",
-      "terminalOutputCopied": "Terminal çıktısı kopyalandı"
+      "terminalOutputCopied": "Terminal çıktısı kopyalandı",
+      "databaseTool": "Veritabanı: {{tool}}"
     },
     "dialogLabel": "Komut paleti",
     "resultCount_one": "{{count}} sonuç",

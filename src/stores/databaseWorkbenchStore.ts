@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import { appendHistory, capStoredText, MAX_STORED_TEXT, type DbHistoryEntry, type DbHistoryInput } from "@/lib/database/history";
 import { sameObject, type DbObjectKey } from "@/lib/database/schemaObjects";
 import type { TableRef } from "@/lib/database/sql";
+import type { DbToolTab } from "@/lib/database/tools";
 import type { DbRowFilter, DbSort } from "@/services/database";
 import { historyEnabled, keptOnDisk, teamMark, type TypedOnHost } from "./localHistoryPolicy";
 
@@ -22,10 +23,12 @@ export interface DbTabDraft {
   /** A table tab's server-side order. */
   sort: DbSort | null;
   filter: DbRowFilter;
+  /** Set on a tool's own tab, which shows that tool instead of an editor. */
+  tool: DbToolTab | null;
 }
 
 const DRAFT_FIELDS = Object.keys(
-  { id: 0, name: 0, text: 0, rowLimit: 0, savedQueryId: 0, table: 0, view: 0, database: 0, sort: 0, filter: 0 } satisfies Record<keyof DbTabDraft, 0>,
+  { id: 0, name: 0, text: 0, rowLimit: 0, savedQueryId: 0, table: 0, view: 0, database: 0, sort: 0, filter: 0, tool: 0 } satisfies Record<keyof DbTabDraft, 0>,
 ) as (keyof DbTabDraft)[];
 
 export const pickDraft = (tab: DbTabDraft): DbTabDraft =>

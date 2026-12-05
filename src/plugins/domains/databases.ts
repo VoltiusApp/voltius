@@ -37,6 +37,8 @@ export interface PluginDatabaseTab {
   active: boolean;
   running: boolean;
   hasStagedEdits: boolean;
+  /** Set on a tool's tab (e.g. "import"), which holds no SQL and takes no draft or query. */
+  tool?: string;
 }
 
 export interface PluginDatabaseDraftOptions {

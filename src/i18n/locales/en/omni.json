@@ -140,7 +140,8 @@
       "selectAllTerminal": "Select All Terminal Output",
       "copyTerminalOutput": "Copy Terminal Output",
       "saveTerminalOutput": "Save Terminal Output…",
-      "terminalOutputCopied": "Terminal output copied"
+      "terminalOutputCopied": "Terminal output copied",
+      "databaseTool": "Database: {{tool}}"
     },
     "dialogLabel": "Command palette",
     "resultCount_one": "{{count}} result",

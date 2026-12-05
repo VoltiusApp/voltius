@@ -29,9 +29,9 @@ import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import type { TableRef } from "@/lib/database/sql";
 import { useObjectChoices } from "./shared/useObjectChoices";
 import { useSavedObjects } from "./shared/useSavedObjects";
+import { useToolChoices, type TableTarget as TableAt } from "./tools/useToolChoices";
 import { databaseEntries, type DbEntry } from "./shared/databaseEntries";
 
-type TableAt = { table: TableRef; database: string | null };
 type TableTarget = TableAt & { kind: DbTableNode["kind"] };
 type ObjectTarget = { object: SchemaObject; database: string | null };
 type SavedTarget = { saved: SavedObject };
@@ -51,6 +51,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
   const loadTableDetails = useDatabaseStore((s) => s.loadTableDetails);
   const reloadSchemas = useDatabaseStore((s) => s.reloadSchemas);
   const addTab = useDatabaseStore((s) => s.addTab);
+  const toolsMenu = useContextMenu();
   const [filter, setFilter] = useState("");
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
@@ -148,6 +149,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
       ];
     });
   };
+  const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected);
+  const toolItems = (target?: TableAt) => menuItems(toolChoices(target));
 
   const tableRows = (database: string | null, schema: DbSchemaNode, table: DbTableNode, depth: number) => {
     const key = `t:${dbKey(database)}/${schema.name}.${table.name}`;
@@ -293,6 +296,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         divider: true,
         children: menuItems(exportChoices(table, database)),
       },
+      ...toolItems({ table, database }).map((item, i) => ({ ...item, divider: i === 0 })),
     ],
   });
 
@@ -325,7 +329,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
             <span className="text-sm font-bold truncate text-(--t-text-bright)">{connectionDisplayName(connection)}</span>
             <span className="text-xs truncate text-(--t-text-dim)">{databaseSubtitle(connection)}</span>
           </div>
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto shrink-0 flex items-center">
+            <PanelHeaderIconButton icon="lucide:wrench" title={t("database.tools.menu")} onClick={(e) => toolsMenu.openAt(e.currentTarget.getBoundingClientRect())} />
             <PanelHeaderIconButton
               icon="lucide:refresh-cw"
               title={t("database.workspace.explorer.refresh")}
@@ -359,6 +364,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
       {menu.pos && menuTarget && (
         <ContextMenu pos={menu.pos} onClose={menu.close} {...menuContent(menuTarget)} />
       )}
+      {toolsMenu.pos && <ContextMenu pos={toolsMenu.pos} onClose={toolsMenu.close} items={toolItems()} />}
     </div>
   );
 }

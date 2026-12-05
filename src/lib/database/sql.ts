@@ -17,6 +17,9 @@ export interface TableRef {
 /** An unqualified name resolves by the session's search path, which needn't pick this schema. */
 export const qualifiesTable = (engine: DatabaseEngine) => engine !== "sqlite";
 
+export const tableLabel = (engine: DatabaseEngine, ref: TableRef): string =>
+  qualifiesTable(engine) ? `${ref.schema}.${ref.table}` : ref.table;
+
 export function tableName(engine: DatabaseEngine, ref: TableRef): string {
   const schema = qualifiesTable(engine) ? `${quoteIdent(engine, ref.schema)}.` : "";
   return `${schema}${quoteIdent(engine, ref.table)}`;

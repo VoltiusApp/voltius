@@ -13,6 +13,7 @@ import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber } from "@/utils/localeFormat";
 import { SqlPreview } from "./SqlEditor";
+import { useProductionConfirm } from "./useProductionConfirm";
 import type { CellEditing } from "./ResultCell";
 
 export interface ResultEditing {
@@ -40,7 +41,6 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
   const { t } = useTranslation();
   const stage = useDatabaseStore((s) => s.stage);
   const applyChanges = useDatabaseStore((s) => s.applyChanges);
-  const [confirming, setConfirming] = useState(false);
   const { engine } = session;
   const schema = activeSchema(session).tree;
   const tab = activeTab(session);
@@ -66,11 +66,17 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
   }), [plan, blocked]);
   const count = changeCount(edits.current);
   const dispatch = (action: EditAction) => stage(sessionId, action);
-  const commit = () => {
-    setConfirming(false);
-    if (plan) void applyChanges(sessionId, plan);
-  };
   const environment = settings?.environment;
+  const production = useProductionConfirm(
+    environment,
+    () => { if (plan) void applyChanges(sessionId, plan); },
+    t("database.workspace.edit.productionMessage", {
+      count,
+      n: formatNumber(count),
+      name: connectionDisplayName(connection),
+      environment: environment && t(`database.form.environment.${environment}`),
+    }),
+  );
   return {
     plan,
     blocked,
@@ -88,23 +94,8 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
       const after = useDatabaseStore.getState().sessions[sessionId];
       return after ? lastAddedKey(activeTab(after).edits.current) : null;
     },
-    apply: () => (environment === "production" ? setConfirming(true) : commit()),
-    confirm: confirming && environment && (
-      <ConfirmModal
-        tone="warning"
-        icon="lucide:shield-alert"
-        title={t("database.workspace.edit.productionTitle")}
-        message={t("database.workspace.edit.productionMessage", {
-          count,
-          n: formatNumber(count),
-          name: connectionDisplayName(connection),
-          environment: t(`database.form.environment.${environment}`),
-        })}
-        confirmLabel={t("database.workspace.edit.apply")}
-        onConfirm={commit}
-        onCancel={() => setConfirming(false)}
-      />
-    ),
+    apply: production.request,
+    confirm: production.dialog,
   };
 }
 

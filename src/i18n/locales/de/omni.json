@@ -140,7 +140,8 @@
       "selectAllTerminal": "Gesamte Terminalausgabe auswählen",
       "copyTerminalOutput": "Terminalausgabe kopieren",
       "saveTerminalOutput": "Terminalausgabe speichern…",
-      "terminalOutputCopied": "Terminalausgabe kopiert"
+      "terminalOutputCopied": "Terminalausgabe kopiert",
+      "databaseTool": "Datenbank: {{tool}}"
     },
     "dialogLabel": "Befehlspalette",
     "resultCount_one": "{{count}} Ergebnis",

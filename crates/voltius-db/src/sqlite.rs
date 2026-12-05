@@ -123,6 +123,22 @@ impl Driver for Sqlite {
     async fn close(self) {}
 }
 
+#[cfg(test)]
+pub(crate) fn test_options(path: Option<std::path::PathBuf>, read_only: bool) -> ConnectOptions {
+    ConnectOptions {
+        engine: crate::Engine::Sqlite,
+        host: String::new(),
+        port: 0,
+        database: None,
+        username: String::new(),
+        password: None,
+        tls: Default::default(),
+        read_only,
+        sqlite_path: path,
+        connect_timeout: std::time::Duration::from_secs(1),
+    }
+}
+
 fn run_batch(conn: &Connection, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
     let mut batch = Batch::new(conn, sql);
     while let Some(mut statement) = batch.next()? {

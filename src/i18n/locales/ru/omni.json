@@ -150,7 +150,8 @@
       "selectAllTerminal": "Выделить весь вывод терминала",
       "copyTerminalOutput": "Копировать вывод терминала",
       "saveTerminalOutput": "Сохранить вывод терминала…",
-      "terminalOutputCopied": "Вывод терминала скопирован"
+      "terminalOutputCopied": "Вывод терминала скопирован",
+      "databaseTool": "База данных: {{tool}}"
     },
     "dialogLabel": "Палитра команд",
     "resultCount_one": "{{count}} результат",

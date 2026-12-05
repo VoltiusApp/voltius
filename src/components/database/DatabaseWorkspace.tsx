@@ -47,6 +47,7 @@ import { useTableViewOptions } from "./shared/tableViews";
 import { FilterBar, SearchAllOffer } from "./shared/FilterBar";
 import { useTabDatabase } from "./shared/useTabDatabase";
 import { TabDatabaseError } from "./shared/SchemaLoadState";
+import { ToolTabView } from "./tools/ToolTabView";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
 const LIBRARY_WIDTH = 320;
@@ -114,6 +115,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
 
   if (!session) return null;
   const tab = activeTab(session);
+  const editor = !tab.table && !tab.tool;
 
   const tabKeys = (e: KeyboardEvent<HTMLDivElement>) => {
     const add = matchShortcut("new-tab", e.nativeEvent);
@@ -138,11 +140,10 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
           onResize={(explorerWidth) => setLayout({ explorerWidth })}
         />
         <div ref={columnRef} className="flex flex-col flex-1 min-w-0 gap-3">
-          <div className={`relative flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={tab.table ? undefined : { height: `${layout.editorRatio * 100}%` }}>
+          <div className={`relative flex flex-col shrink-0 min-h-0 ${CARD_PANE}`} style={editor ? { height: `${layout.editorRatio * 100}%` } : undefined}>
             <QueryTabStrip sessionId={sessionId} session={session} onClose={tabClose.request} />
-            {tab.table ? (
-              <TableToolbar sessionId={sessionId} session={session} connected={connected} />
-            ) : (
+            {tab.table && <TableToolbar sessionId={sessionId} session={session} connected={connected} />}
+            {editor && (
               <QueryToolbar
                 sessionId={sessionId}
                 session={session}
@@ -159,15 +160,15 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
               sessionId={sessionId}
               session={session}
               className="px-3 py-2 text-xs border-b border-b-(--t-border)"
-              onPick={() => pickerRef.current?.querySelector<HTMLButtonElement>("[data-form-select]")?.click()}
+              onPick={editor ? () => pickerRef.current?.querySelector<HTMLButtonElement>("[data-form-select]")?.click() : undefined}
             />
-            {!tab.table && (
+            {editor && (
               <SqlEditor sessionId={sessionId} viewRef={viewRef}>
                 <RunHint />
               </SqlEditor>
             )}
           </div>
-          {!tab.table && (
+          {editor && (
             <GapHandle
               axis="y"
               label={t("database.workspace.resizeEditor")}
@@ -178,7 +179,9 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
               onResize={(editorRatio) => setLayout({ editorRatio })}
             />
           )}
-          {tab.table && tab.view !== "data" ? (
+          {tab.tool ? (
+            <ToolTabView sessionId={sessionId} session={session} connection={connection} connected={connected} />
+          ) : tab.table && tab.view !== "data" ? (
             <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`}>
               <TableDetailsView sessionId={sessionId} session={session} layout="table" />
             </div>
@@ -568,7 +571,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const review = reviewing && editing.count > 0 && editing.plan;
 
   return (
-    <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`} onKeyDown={focusSearch}>
+    <div data-db-results className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`} onKeyDown={focusSearch}>
       {result && (
         <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
           <RowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className="shrink-0 whitespace-nowrap text-xs text-(--t-text-secondary) tabular-nums" />

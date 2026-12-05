@@ -42,7 +42,8 @@ import {
   tabSummaries, transactionLocks, transactionNames, useDatabaseStore, watchSessionConnections, type DbQueryTab, type DbSessionState,
 } from "./databaseStore";
 import { useTransactionCloseStore } from "./transactionCloseStore";
-import { useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchStore";
+import { pickDraft, useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchStore";
+import { useDatabaseImportStore } from "./databaseImportStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 import { NO_EDITS, changeCount } from "@/lib/database/editing";
 import { NO_FILTER } from "@/lib/database/filters";
@@ -449,6 +450,31 @@ describe("databaseStore", () => {
       expect(changeCount(state().edits.current)).toBe(3);
       store().stage(ID, { type: "undo" });
       expect(changeCount(state().edits.current)).toBe(0);
+    });
+
+    it("stages on the query tab while a tool's tab is active", async () => {
+      loaded();
+      const query = state().id;
+      const tool = store().addTab(ID, { name: "Import", tool: { kind: "import", table: null } });
+      db.dbPreviewChanges.mockResolvedValueOnce([] as never);
+      const summary = await store().stageRequested(ID, [{ kind: "delete", key: { id: 1 } }], false);
+      expect(summary.pending).toBe(1);
+      expect(session().tabs.find((t) => t.id === query)?.edits.current.deleted).toEqual([0]);
+      expect(state().id).toBe(tool);
+      expect(changeCount(state().edits.current)).toBe(0);
+    });
+
+    it("plans staged changes against the query tab's database, not an active tool tab's", async () => {
+      loaded();
+      const query = state().id;
+      store().addTab(ID, { name: "Import", tool: { kind: "import", table: null }, database: "billing" });
+      useDatabaseStore.setState((s) => ({
+        sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: { ...s.sessions[ID].schemas, billing: { tree: { schemas: [] }, loading: false, error: null } } } },
+      }));
+      db.dbPreviewChanges.mockResolvedValueOnce([] as never);
+      const summary = await store().stageRequested(ID, [{ kind: "delete", key: { id: 1 } }], false);
+      expect(summary.table).toEqual({ schema: "public", name: "t" });
+      expect(session().tabs.find((t) => t.id === query)?.edits.current.deleted).toEqual([0]);
     });
 
     it("keeps the changes staged and reports a failed preview instead of throwing", async () => {
@@ -934,6 +960,176 @@ describe("databaseStore", () => {
     });
   });
 
+  describe("tool tabs", () => {
+    const orders = { schema: "public", table: "orders" };
+    const tabs = () => session().tabs;
+    const openTool = () => store().addTab(ID, { name: "Import", tool: { kind: "import", table: orders } });
+
+    it("a running tool marks its tab running, so the connection is busy and closing asks first", () => {
+      const id = openTool();
+      store().setToolRunning(ID, id, true);
+      expect(state().runOwner).toBe("user");
+      expect(closeGuard(state())).toBe("running");
+      expect(isBusy(session())).toBe(true);
+      store().setToolRunning(ID, id, false);
+      expect(closeGuard(state())).toBeNull();
+      expect(isBusy(session())).toBe(false);
+    });
+
+    it("opening a table from a tool tab keeps the tool and opens the table in its own tab", async () => {
+      tables({ "public.orders": 1 });
+      const id = openTool();
+      await store().openTable(ID, orders);
+      expect(tabs().find((t) => t.id === id)).toMatchObject({ table: null, tool: { kind: "import", table: orders } });
+      expect(state()).toMatchObject({ table: orders, tool: null });
+    });
+
+    it("keeps its tool and target table across a restart", () => {
+      const id = openTool();
+      store().setToolTable(ID, id, { schema: "public", table: "users" });
+      flushDrafts();
+      useDatabaseStore.setState({ sessions: {} });
+      store().ensure(ID, "postgres");
+      expect(tabs().find((t) => t.id === id)?.tool).toEqual({ kind: "import", table: { schema: "public", table: "users" } });
+    });
+
+    it("reloadTable reloads the schema and every open tab on that table", async () => {
+      tables({ "public.orders": 1 });
+      await store().openTable(ID, orders);
+      openTool();
+      db.dbSchema.mockClear();
+      db.dbTableRows.mockClear();
+      await store().reloadTable(ID, orders, null);
+      expect(db.dbSchema).toHaveBeenCalledWith(ID, null);
+      expect(db.dbTableRows).toHaveBeenCalledTimes(1);
+    });
+
+    it("openTool takes the blank tab, then focuses the tab already open on the same table", () => {
+      store().openTool(ID, "import", { table: orders });
+      expect(tabs()).toHaveLength(1);
+      const first = state().id;
+      expect(state()).toMatchObject({ name: "Import CSV · orders", tool: { kind: "import", table: orders }, database: null });
+      store().addTab(ID);
+      store().openTool(ID, "import", { table: orders });
+      expect(state().id).toBe(first);
+      expect(tabs()).toHaveLength(2);
+    });
+
+    it("openTool on another table or none opens a tab of its own", () => {
+      store().setText(ID, "SELECT 1");
+      store().openTool(ID, "import");
+      expect(state()).toMatchObject({ name: "Import CSV", tool: { kind: "import", table: null } });
+      store().openTool(ID, "import", { table: orders });
+      expect(tabs().map((t) => t.name)).toEqual(["Query 1", "Import CSV", "Import CSV · orders"]);
+      expect(state().tool).toEqual({ kind: "import", table: orders });
+    });
+
+    it("openTool runs on the active tab's database unless told another", () => {
+      store().setText(ID, "SELECT 1");
+      store().addTab(ID, { database: "sales", text: "SELECT 2" });
+      store().openTool(ID, "import");
+      expect(state().database).toBe("sales");
+      store().openTool(ID, "import", { table: orders, database: null });
+      expect(state().database).toBeNull();
+    });
+
+    it("keeps its tool in the saved draft, and reads a draft saved before tools as none", () => {
+      store().openTool(ID, "import", { table: orders });
+      const draft = pickDraft(state());
+      expect(draft.tool).toEqual({ kind: "import", table: orders });
+      const { tool: _, ...old } = { ...draft, id: "old" };
+      useDatabaseStore.setState({ sessions: {} });
+      useDatabaseWorkbenchStore.setState({ drafts: { c1: { tabs: [old as DbTabDraft], activeTabId: "old" } } });
+      store().ensure(ID, "postgres");
+      expect(state().tool).toBeNull();
+    });
+
+    it("closing a tool tab disposes its import and never cancels the session's own run", async () => {
+      const dispose = vi.spyOn(useDatabaseImportStore.getState(), "dispose").mockResolvedValue(undefined);
+      const id = openTool();
+      store().setToolRunning(ID, id, true);
+      await store().closeTab(ID, id);
+      expect(dispose).toHaveBeenCalledWith(id);
+      expect(db.dbCancel).not.toHaveBeenCalled();
+      dispose.mockRestore();
+    });
+
+    it("an agent's draft never lands on an active tool tab", () => {
+      store().setText(ID, "SELECT 1");
+      const tool = openTool();
+      const drafted = store().draft(ID, "postgres", "SELECT 2", "replace", { tabName: "Report" });
+      expect(drafted.tabId).not.toBe(tool);
+      expect(tabs().find((t) => t.id === drafted.tabId)).toMatchObject({ tool: null, table: null, name: "Report", pendingDraft: "SELECT 2" });
+      expect(tabs().find((t) => t.id === tool)).toMatchObject({ name: "Import", text: "", pendingDraft: null });
+    });
+
+    it("an agent's run started on an active tool tab is tracked on a query tab, so closing the tool leaves it cancellable", async () => {
+      const query = state().id;
+      store().setText(ID, "SELECT 1");
+      const tool = openTool();
+      const release = hold();
+      const agent = store().runAgent(ID, "postgres", "SELECT 5", 10, null);
+      expect(tabs().find((t) => t.id === query)).toMatchObject({ runOwner: "agent" });
+      expect(tabs().find((t) => t.id === tool)).toMatchObject({ runOwner: null, runStartedAt: null });
+      expect(state().id).toBe(tool);
+      await store().closeTab(ID, tool);
+      expect(db.dbCancel).not.toHaveBeenCalled();
+      expect(await store().cancelAgentRun(ID)).toBe(true);
+      expect(db.dbCancel).toHaveBeenCalledWith(ID, null);
+      release();
+      await agent;
+    });
+
+    it("an agent's run with only a tool tab open takes a new query tab behind it", async () => {
+      store().openTool(ID, "import");
+      const tool = state().id;
+      scripted({ "SELECT 5": selectOne(5) });
+      await store().runAgent(ID, "postgres", "SELECT 5", 10, null);
+      expect(tabs()).toHaveLength(2);
+      expect(tabs()[1].tool).toBeNull();
+      expect(state().id).toBe(tool);
+    });
+
+    it("lists a tool's tab to the agent with its kind", () => {
+      const tool = openTool();
+      expect(tabSummaries(session()).find((t) => t.id === tool)).toMatchObject({ tool: "import" });
+      expect(tabSummaries(session())[0]).not.toHaveProperty("tool");
+    });
+
+    it("renames a tool tab with its target table while its name is still the generated one", () => {
+      const users = { schema: "public", table: "users" };
+      store().openTool(ID, "import", { table: orders });
+      const id = state().id;
+      store().setToolTable(ID, id, users);
+      expect(state()).toMatchObject({ name: "Import CSV · users", tool: { kind: "import", table: users } });
+      store().updateTab(ID, id, { name: "Monthly load" });
+      store().setToolTable(ID, id, orders);
+      expect(state()).toMatchObject({ name: "Monthly load", tool: { kind: "import", table: orders } });
+    });
+
+    it("a tool tab's database never changes", () => {
+      const id = openTool();
+      expect(store().setTabDatabase(ID, id, "billing")).toBe(false);
+      expect(state().database).toBeNull();
+    });
+
+    it("exports the query tab's results while a tool's tab is active", async () => {
+      scripted({ "SELECT 1": selectOne(1) });
+      await store().run(ID, "SELECT 1");
+      openTool();
+      await store().exportResults(ID, "csv");
+      expect(files.exportTextFile).toHaveBeenLastCalledWith("results.csv", "n\r\n1\r\n");
+    });
+
+    it("closing the session disposes every tool tab's import", async () => {
+      const dispose = vi.spyOn(useDatabaseImportStore.getState(), "dispose").mockResolvedValue(undefined);
+      const id = openTool();
+      await store().close(ID);
+      expect(dispose).toHaveBeenCalledWith(id);
+      dispose.mockRestore();
+    });
+  });
+
   describe("table chunks", () => {
     const orders = { schema: "public", table: "orders" };
     const column = (name: string, primary_key: boolean): DbColumnNode =>
@@ -1028,7 +1224,7 @@ describe("databaseStore", () => {
 
     it("restores a tab's saved filter, and reads one saved before filters existed as none", () => {
       useDatabaseStore.setState({ sessions: {} });
-      const saved: DbTabDraft = { id: "t1", name: "orders", text: "", rowLimit: 1000, savedQueryId: null, table: orders, view: "data", database: null, sort: null, filter };
+      const saved: DbTabDraft = { id: "t1", name: "orders", text: "", rowLimit: 1000, savedQueryId: null, table: orders, view: "data", database: null, sort: null, filter, tool: null };
       const { filter: _, ...old } = { ...saved, id: "t2" };
       useDatabaseWorkbenchStore.setState({ drafts: { c1: { tabs: [saved, old as DbTabDraft], activeTabId: "t1" } } });
       store().ensure(ID, "postgres");
@@ -1266,7 +1462,7 @@ describe("databaseStore", () => {
   describe("databases", () => {
     const orders = { schema: "public", table: "orders" };
     const draft = (id: string, database: string | null): DbTabDraft =>
-      ({ id, name: id, text: "", rowLimit: 1000, savedQueryId: null, table: null, view: "data", database, sort: null, filter: NO_FILTER });
+      ({ id, name: id, text: "", rowLimit: 1000, savedQueryId: null, table: null, view: "data", database, sort: null, filter: NO_FILTER, tool: null });
     const reopen = (engine: "postgres" | "mysql", tabs: DbTabDraft[] = [], activeTabId = tabs[0]?.id ?? "") => {
       useDatabaseStore.setState({ sessions: {} });
       useDatabaseWorkbenchStore.setState({ drafts: tabs.length ? { c1: { tabs, activeTabId } } : {} });
