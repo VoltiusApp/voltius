@@ -104,7 +104,9 @@
         "running": "Läuft… {{seconds}} s",
         "truncated": "Die ersten {{n}} Zeilen werden angezeigt. Erhöhe das Limit, um mehr zu sehen.",
         "bytes_one": "{{count}} Byte",
-        "bytes_other": "{{count}} Bytes"
+        "bytes_other": "{{count}} Bytes",
+        "preview_one": "Vorschau eines Werts mit {{n}} Byte. Öffne die Zelle, um alles zu laden.",
+        "preview_other": "Vorschau eines Werts mit {{n}} Bytes. Öffne die Zelle, um alles zu laden."
       },
       "status": {
         "connecting": "Verbinde…",
@@ -302,6 +304,17 @@
       "refreshTip": "Diese Ansicht neu laden",
       "openAsQuery": "Als Abfrage öffnen",
       "openAsQueryTip": "Das SELECT dieser Tabelle in einem neuen Abfrage-Tab öffnen",
+      "loadingRows": "Zeilen werden geladen…",
+      "moreFailed": "Weitere Zeilen konnten nicht geladen werden.",
+      "rowCap": "{{n}} Zeilen geladen. Sortiere nach einer Spalte, um andere Zeilen zu sehen.",
+      "searchLoaded": "Geladene Zeilen durchsuchen",
+      "sortTip": "Nach dieser Spalte sortieren: aufsteigend, absteigend, aus",
+      "sort": "Sortieren",
+      "noSort": "Keine Sortierung",
+      "ascending": "Aufsteigend",
+      "descending": "Absteigend",
+      "previewsKept": "Einige lange Werte sind noch Vorschauen: Die Tabelle hat keinen Primärschlüssel, über den sich ihre Zeilen finden lassen, oder die Zeilen gibt es nicht mehr.",
+      "previewLoading": "Der ganze Wert wird geladen…",
       "loading": "Tabellenstruktur wird gelesen…",
       "columns": "Spalten",
       "indexes": "Indizes",
@@ -341,7 +354,19 @@
       "showStructure": "Struktur anzeigen",
       "showDdl": "DDL anzeigen",
       "openAsTable": "{{table}} ist als Tabelle geöffnet.",
-      "showTable": "Tabelle anzeigen"
+      "showTable": "Tabelle anzeigen",
+      "rows": {
+        "loaded_one": "{{n}} geladen",
+        "loaded_other": "{{n}} geladen",
+        "matching_one": "{{n}} Treffer",
+        "matching_other": "{{n}} Treffer",
+        "exact_one": "{{n}} Zeile",
+        "exact_other": "{{n}} Zeilen",
+        "estimate_one": "~{{n}} Zeile",
+        "estimate_other": "~{{n}} Zeilen",
+        "count": "Zeilen zählen",
+        "countTip": "Alle Zeilen der Tabelle zählen"
+      }
     }
   }
 }

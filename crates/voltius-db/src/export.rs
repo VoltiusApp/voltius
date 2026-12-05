@@ -46,7 +46,7 @@ pub fn sql_literal(engine: Engine, value: &Value) -> String {
         Value::Int(i) => i.to_string(),
         Value::Float(f) if f.is_finite() => f.to_string(),
         Value::Float(_) => string_literal(engine, &value.text()),
-        Value::Text(s) => string_literal(engine, s),
+        Value::Text(s) | Value::TextPreview { text: s, .. } => string_literal(engine, s),
         Value::Bytes { data, .. } => match engine {
             Engine::Postgres => format!("'\\x{}'::bytea", hex(data)),
             Engine::Mssql => format!("0x{}", hex(data)),

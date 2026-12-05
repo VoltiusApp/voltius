@@ -19,7 +19,7 @@ import { SlideOver, SlideOverHeader } from "@/components/shared/slideOver";
 import { Pills } from "@/components/shared/Pills";
 import { PanelHeaderIconButton } from "@/components/shared/Panel";
 import { toTsv } from "@/lib/database/results";
-import type { RowKey } from "@/lib/database/editing";
+import { resultIndex, type RowKey } from "@/lib/database/editing";
 import { writeClipboard } from "@/utils/clipboard";
 import { primaryModifierLabel } from "@/utils/primaryModifier";
 import { SchemaExplorer } from "./SchemaExplorer";
@@ -27,7 +27,7 @@ import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
 import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
 import { ResultsGrid, type GridEditor } from "./shared/ResultsGrid";
 import { ChangesPreview, DiscardStagedPrompt, useResultEditing, type ResultEditing } from "./shared/useResultEditing";
-import { ResultsSummary } from "./shared/ResultsSummary";
+import { RowsSummary, searchPlaceholderKey, useTableScroll, useWholeRow } from "./shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
 import { useResultsView } from "./shared/useResultsView";
 import { menuItems, resultsExportHeader, useResultsExportChoices } from "./shared/ExportControls";
@@ -359,7 +359,7 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
   const views = useTableViewOptions();
   const tab = activeTab(session);
   const running = isRunning(tab);
-  const loading = tab.view === "data" ? running : tab.detailsLoading;
+  const loading = tab.view === "data" ? !tab.result && tab.browse?.loadingSince != null : tab.detailsLoading;
   return (
     <div className="flex items-center gap-2 px-2 py-2 shrink-0 bg-(--t-bg-card)" data-db-table-toolbar>
       <Pills labelled value={tab.view} onChange={(view) => void setTableView(sessionId, view)} options={views} />
@@ -368,7 +368,7 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
         iconSize={16}
         label={t("database.table.refresh")}
         title={t("database.table.refreshTip")}
-        disabled={!connected || loading || (tab.view === "data" && isBusy(session))}
+        disabled={!connected || loading}
         onClick={() => void loadTableView(sessionId, true)}
       />
       <CancelButton sessionId={sessionId} running={running} />
@@ -381,9 +381,6 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
           title={t("database.table.openAsQueryTip")}
           onClick={() => openTableAsQuery(sessionId)}
         />
-        {tab.view === "data" && (
-          <RowLimitSelect sessionId={sessionId} rowLimit={tab.rowLimit} />
-        )}
       </div>
     </div>
   );
@@ -478,6 +475,9 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
   const { result, resultsFilter } = tab;
   const { indices, kinds } = useResultsView(result, resultsFilter);
   const editing = useResultEditing(sessionId, session, connection, indices);
+  const scroll = useTableScroll(sessionId, tab);
+  const completeRows = useDatabaseStore((s) => s.completeRows);
+  const wholeRow = useWholeRow(sessionId, tab);
   const [selection, setSelection] = useState<ReadonlySet<RowKey>>(new Set());
   const [reviewing, setReviewing] = useState(false);
   const columns = result?.columns;
@@ -489,15 +489,20 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     searchRef.current?.focus();
     searchRef.current?.select();
   };
-  const copy = () => {
+  const copy = async () => {
     if (!result?.columns) return;
-    void writeClipboard(toTsv(result.columns, editing.rows.map((r) => r.cells))).then(() => flash());
+    const shown = editing.rows.map((r) => resultIndex(r.key));
+    const { rows: whole } = await completeRows(sessionId, tab.id, shown.flatMap((i) => (i === null ? [] : [i]))).catch(() => result);
+    const cells = editing.rows.map((r, n) => r.cells.map((v, c) => (v.t === "text_preview" ? whole[shown[n] ?? -1]?.[c] ?? v : v)));
+    await writeClipboard(toTsv(result.columns, cells));
+    flash();
   };
   const editor: GridEditor = {
     ...editing.cells,
     selected: selection,
     onSelect: setSelection,
     onSet: (row, col, value) => editing.setCells(row, { [col]: value }),
+    wholeValue: (row) => wholeRow(row.key),
     onUndo: () => editing.dispatch({ type: "undo" }),
   };
   const review = reviewing && editing.count > 0 && editing.plan;
@@ -506,7 +511,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
     <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`} onKeyDown={focusSearch}>
       {result && (
         <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
-          <ResultsSummary result={result} shown={indices.length} className="shrink-0 whitespace-nowrap text-xs text-(--t-text-secondary) tabular-nums" />
+          <RowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className="shrink-0 whitespace-nowrap text-xs text-(--t-text-secondary) tabular-nums" />
           {result.columns && (
             <>
               <div className="ml-auto">
@@ -515,12 +520,12 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
               <FilterInput
                 value={resultsFilter}
                 onChange={(v) => setResultsFilter(sessionId, v)}
-                placeholder={t("database.workspace.results.search")}
-                width={200}
+                placeholder={t(searchPlaceholderKey(tab))}
+                width={scroll ? 230 : 200}
                 hint={filterHint}
                 inputRef={searchRef}
               />
-              <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={copy} />
+              <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={() => void copy()} />
               <ToolbarButton
                 icon="lucide:download"
                 iconSize={14}
@@ -533,7 +538,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
                 <ContextMenu
                   pos={exportMenu.pos}
                   onClose={exportMenu.close}
-                  header={resultsExportHeader(t, result)}
+                  header={resultsExportHeader(t, tab, result)}
                   items={menuItems(exportChoices)}
                 />
               )}
@@ -546,7 +551,15 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
         session={session}
         bannerClassName="mx-3 mt-3"
         renderRows={(columns, rows) => (
-          <ResultsGrid columns={columns} measured={rows} rows={editing.rows} kinds={kinds} query={resultsFilter} editor={editor} />
+          <ResultsGrid
+            columns={columns}
+            measured={scroll ? scroll.measured(rows) : rows}
+            rows={editing.rows}
+            kinds={kinds}
+            query={resultsFilter}
+            editor={editor}
+            {...scroll?.grid}
+          />
         )}
       />
       <SlideOver open={!!review} className="z-20 flex flex-col bg-(--t-bg-card)">

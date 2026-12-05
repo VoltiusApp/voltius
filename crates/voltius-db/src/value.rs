@@ -4,6 +4,7 @@ use serde::{Serialize, Serializer};
 use std::fmt::Write;
 
 const PREVIEW_BYTES: usize = 64;
+pub(crate) const TEXT_PREVIEW_BYTES: usize = 1024;
 const JS_SAFE_INT: i64 = (1 << 53) - 1;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -20,6 +21,11 @@ pub enum Value {
         len: usize,
         #[serde(rename = "hex", serialize_with = "hex_preview")]
         data: Vec<u8>,
+    },
+    /// The first bytes of a longer text, cut on a char boundary; `len` is the whole value's byte length.
+    TextPreview {
+        len: usize,
+        text: String,
     },
 }
 
@@ -69,10 +75,27 @@ impl Value {
         }
     }
 
-    pub(crate) fn clip(&mut self) {
-        if let Value::Bytes { data, .. } = self {
-            data.truncate(PREVIEW_BYTES);
-            data.shrink_to_fit();
+    pub(crate) fn clip(&mut self, text_limit: Option<usize>) {
+        match self {
+            Value::Bytes { data, .. } => {
+                data.truncate(PREVIEW_BYTES);
+                data.shrink_to_fit();
+            }
+            Value::Text(text) => {
+                let Some(limit) = text_limit.filter(|&limit| text.len() > limit) else {
+                    return;
+                };
+                let mut cut = limit;
+                while !text.is_char_boundary(cut) {
+                    cut -= 1;
+                }
+                let len = text.len();
+                *self = Value::TextPreview {
+                    len,
+                    text: text[..cut].to_owned(),
+                };
+            }
+            _ => {}
         }
     }
 
@@ -82,7 +105,7 @@ impl Value {
             Value::Bool(b) => b.to_string(),
             Value::Int(i) => i.to_string(),
             Value::Float(f) => float_name(*f).map_or_else(|| f.to_string(), str::to_owned),
-            Value::Text(s) => s.clone(),
+            Value::Text(s) | Value::TextPreview { text: s, .. } => s.clone(),
             Value::Bytes { data, .. } => hex(data),
         }
     }
@@ -102,7 +125,7 @@ impl Value {
             Value::Bool(b) => b.into(),
             Value::Int(i) => i.into(),
             Value::Float(f) => float_name(f).map_or_else(|| f.into(), Into::into),
-            Value::Text(s) => s.into(),
+            Value::Text(s) | Value::TextPreview { text: s, .. } => s.into(),
             Value::Bytes { data, .. } => format!("\\x{}", hex(&data)).into(),
         }
     }
@@ -181,11 +204,46 @@ mod tests {
         let json = serde_json::to_value(&value).unwrap();
         assert_eq!(json["v"]["len"], 100);
         assert_eq!(json["v"]["hex"].as_str().unwrap().len(), PREVIEW_BYTES * 2);
-        value.clip();
+        value.clip(None);
         let Value::Bytes { len, data } = value else {
             panic!("not bytes");
         };
         assert_eq!((len, data.len()), (100, PREVIEW_BYTES));
+    }
+
+    #[test]
+    fn clips_long_text_on_a_char_boundary() {
+        let mut value = Value::Text("é".repeat(600));
+        value.clip(Some(1023));
+        let Value::TextPreview { len, text } = value else {
+            panic!("not a preview");
+        };
+        assert_eq!(len, 1200);
+        assert_eq!(text.len(), 1022);
+        assert!(text.chars().all(|c| c == 'é'));
+    }
+
+    #[test]
+    fn leaves_text_alone_without_a_limit_or_under_it() {
+        let mut long = Value::Text("x".repeat(2000));
+        long.clip(None);
+        assert!(matches!(long, Value::Text(_)));
+        let mut short = Value::Text("abc".into());
+        short.clip(Some(TEXT_PREVIEW_BYTES));
+        assert_eq!(short, Value::Text("abc".into()));
+        let mut exact = Value::Text("x".repeat(TEXT_PREVIEW_BYTES));
+        exact.clip(Some(TEXT_PREVIEW_BYTES));
+        assert!(matches!(exact, Value::Text(_)));
+    }
+
+    #[test]
+    fn serializes_a_preview() {
+        let value = Value::TextPreview {
+            len: 5000,
+            text: "ab".into(),
+        };
+        let expected = serde_json::json!({"t": "text_preview", "v": {"len": 5000, "text": "ab"}});
+        assert_eq!(serde_json::to_value(&value).unwrap(), expected);
     }
 
     #[test]

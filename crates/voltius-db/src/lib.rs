@@ -1,3 +1,4 @@
+mod browse;
 mod describe;
 mod edit;
 mod error;
@@ -19,6 +20,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 
+pub use browse::{RowsChunk, RowsRequest, SortKey};
 pub use describe::{ColumnDetail, ConstraintDetail, ConstraintKind, IndexDetail, TableDetails};
 pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
 pub use error::{DbError, DbErrorKind};
@@ -109,6 +111,8 @@ pub struct ExecOptions {
     /// Runs as on a read-only connection whatever the connection's own setting.
     pub read_only: bool,
     pub whole_values: bool,
+    /// Text longer than this many bytes arrives as a `Value::TextPreview`.
+    pub text_preview: Option<usize>,
 }
 
 impl ExecOptions {
@@ -118,6 +122,7 @@ impl ExecOptions {
             batch_rows,
             read_only: false,
             whole_values: false,
+            text_preview: None,
         }
     }
 }

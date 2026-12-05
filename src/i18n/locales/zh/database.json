@@ -100,7 +100,8 @@
         "elapsed": "{{ms}} ms",
         "running": "运行中… {{seconds}} 秒",
         "truncated": "仅显示前 {{n}} 行。提高上限以查看更多。",
-        "bytes_other": "{{count}} 字节"
+        "bytes_other": "{{count}} 字节",
+        "preview_other": "{{n}} 字节值的预览。打开单元格以加载完整内容。"
       },
       "status": {
         "connecting": "正在连接…",
@@ -288,6 +289,17 @@
       "refreshTip": "重新加载此视图",
       "openAsQuery": "作为查询打开",
       "openAsQueryTip": "在新的查询标签页中打开此表的 SELECT",
+      "loadingRows": "正在加载行…",
+      "moreFailed": "无法加载更多行。",
+      "rowCap": "已加载 {{n}} 行。按某一列排序以查看其他行。",
+      "searchLoaded": "搜索已加载的行",
+      "sortTip": "按此列排序：升序、降序、关闭",
+      "sort": "排序",
+      "noSort": "不排序",
+      "ascending": "升序",
+      "descending": "降序",
+      "previewsKept": "部分长值仍是预览：该表没有可用于查找其行的主键，或这些行已不存在。",
+      "previewLoading": "正在加载完整值…",
       "loading": "正在读取表结构…",
       "columns": "列",
       "indexes": "索引",
@@ -324,7 +336,15 @@
       "showStructure": "显示结构",
       "showDdl": "显示 DDL",
       "openAsTable": "{{table}} 以表的形式打开。",
-      "showTable": "显示表"
+      "showTable": "显示表",
+      "rows": {
+        "loaded_other": "已加载 {{n}} 行",
+        "matching_other": "{{n}} 行匹配",
+        "exact_other": "共 {{n}} 行",
+        "estimate_other": "约 {{n}} 行",
+        "count": "统计行数",
+        "countTip": "统计表中的所有行"
+      }
     }
   }
 }

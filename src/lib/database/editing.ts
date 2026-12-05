@@ -1,5 +1,6 @@
 import type {
-  DbColumn, DbColumnNode, DbEditSource, DbEditTarget, DbRowChange, DbRowValues, DbSchemaTree, DbValue, DbValueKind,
+  DbColumn, DbColumnNode, DbEditSource, DbEditTarget, DbRowChange, DbRowValues, DbSchemaNode, DbSchemaTree, DbTableNode, DbValue,
+  DbValueKind,
 } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
 import { cellText, typeFamily } from "./values";
@@ -12,6 +13,12 @@ const addedRowKey = (id: number): RowKey => `n${id}`;
 function parseKey(key: RowKey): { added: boolean; n: number } {
   return { added: key.startsWith("n"), n: Number(key.slice(1)) };
 }
+
+/** The result row a grid row shows, null for a staged new row. */
+export const resultIndex = (key: RowKey): number | null => {
+  const { added, n } = parseKey(key);
+  return added ? null : n;
+};
 
 /** Column index to its staged value, `null` for NULL. */
 export type CellEdits = Readonly<Record<number, string | null>>;
@@ -57,7 +64,11 @@ function setCells(s: StagedSnapshot, row: RowKey, cells: CellEdits, original?: r
   const before = s.cells[n] ?? {};
   const merged: Record<number, string | null> = { ...before, ...cells };
   for (const col of Object.keys(cells).map(Number)) {
-    if (sameValue(original?.[col], merged[col])) delete merged[col];
+    // An edit made over a preview would write back only its loaded part.
+    if (original?.[col]?.t === "text_preview") {
+      if (col in before) merged[col] = before[col];
+      else delete merged[col];
+    } else if (sameValue(original?.[col], merged[col])) delete merged[col];
   }
   if (sameEdits(merged, before)) return s;
   const { [n]: _, ...rest } = s.cells;
@@ -154,6 +165,17 @@ function byName<T extends { name: string }>(items: readonly T[], name: string): 
   return folded.length === 1 ? folded[0] : undefined;
 }
 
+/** The schema tree's node for a table, matched as `editPlan` matches a result's source. */
+export function findTable(tree: DbSchemaTree | null, schema: string, table: string): { owner: DbSchemaNode; table: DbTableNode } | null {
+  const owner = tree && byName(tree.schemas, schema);
+  const node = owner && byName(owner.tables, table);
+  return owner && node ? { owner, table: node } : null;
+}
+
+/** The table's primary key columns, none when the schema isn't loaded or the object has none. */
+export const primaryKeyOf = (tree: DbSchemaTree | null, ref: { schema: string; table: string }): string[] =>
+  findTable(tree, ref.schema, ref.table)?.table.columns.filter((c) => c.primary_key).map((c) => c.name) ?? [];
+
 function readable(engine: DatabaseEngine, node: DbColumnNode | undefined, column: DbColumn): node is DbColumnNode {
   if (!node || typeFamily(node.type_name) === "binary" || typeFamily(column.type_name) === "binary") return false;
   return !(engine === "postgres" && column.type_name.startsWith("_"));
@@ -172,9 +194,9 @@ export function editPlan(
   if (readOnly) return "readOnly";
   if (!source || !tree || !columns) return "noTable";
   if (source.schema === null) return "noSchema";
-  const owner = byName(tree.schemas, source.schema);
-  const table = owner && byName(owner.tables, source.table);
-  if (!owner || !table || table.kind !== "table") return "noTable";
+  const found = findTable(tree, source.schema, source.table);
+  if (!found || found.table.kind !== "table") return "noTable";
+  const { owner, table } = found;
   const shown = columns.map((c) => byName(table.columns, c.name));
   if (shown.some((node, i) => node && shown.indexOf(node) !== i)) return "duplicateColumns";
   const pk = table.columns.filter((c) => c.primary_key);
@@ -291,6 +313,7 @@ export function toChanges(plan: EditPlan, rows: readonly DbValue[][], s: StagedS
   const named = (cols: readonly number[], value: (col: number) => string | null): DbRowValues =>
     Object.fromEntries(cols.map((c) => [names.get(c) ?? "", value(c)]));
   const texts = (i: number) => (c: number) => valueText(rows[i][c]);
+  const checked = (i: number, cs: readonly number[]) => cs.filter((c) => rows[i][c].t !== "text_preview");
   const known = (i: number) => ({
     key: named(plan.key, texts(i)),
     kinds: Object.fromEntries(loaded.flatMap((c) => {
@@ -300,14 +323,14 @@ export function toChanges(plan: EditPlan, rows: readonly DbValue[][], s: StagedS
   });
   const cols = (edits: CellEdits) => Object.keys(edits).map(Number);
   return [
-    ...s.deleted.map((i): DbRowChange => ({ kind: "delete", ...known(i), values: {}, original: named(loaded, texts(i)) })),
+    ...s.deleted.map((i): DbRowChange => ({ kind: "delete", ...known(i), values: {}, original: named(checked(i, loaded), texts(i)) })),
     ...editedRows(s).map((i): DbRowChange => {
       const edits = s.cells[i];
       return {
         kind: "update",
         ...known(i),
         values: named(cols(edits), (c) => edits[c]),
-        original: named(cols(edits), texts(i)),
+        original: named(checked(i, cols(edits)), texts(i)),
       };
     }),
     ...s.added.map((r): DbRowChange => ({ kind: "insert", key: {}, values: named(cols(r.values), (c) => r.values[c]), original: {} })),

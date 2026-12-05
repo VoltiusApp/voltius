@@ -50,10 +50,12 @@ export function ResultsOutput({ sessionId, session, bannerClassName, runningActi
 }) {
   const { t } = useTranslation();
   const dismissRunError = useDatabaseStore((s) => s.dismissRunError);
-  const { result, runError, runStartedAt } = activeTab(session);
+  const { result, runError, runStartedAt, browse } = activeTab(session);
+  const loadingSince = browse?.loadingSince ?? null;
   let body: ReactNode = null;
   if (result?.columns) body = renderRows(result.columns, result.rows);
   else if (runStartedAt) body = <RunningIndicator startedAt={runStartedAt}>{runningAction}</RunningIndicator>;
+  else if (loadingSince !== null) body = <RunningIndicator startedAt={loadingSince} />;
   else if (!result && !runError) {
     body = <div className="flex flex-1 items-center justify-center px-6 text-sm text-center text-(--t-text-dim)">{t("database.workspace.results.empty")}</div>;
   }

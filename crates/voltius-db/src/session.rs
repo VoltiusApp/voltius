@@ -1,6 +1,8 @@
+use crate::browse::{self, RowsChunk, RowsRequest};
 use crate::describe::{describe_table, TableDetails};
-use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange};
+use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
 use crate::sql::{edit_source, is_read_only_statement, EditSource};
+use crate::value::TEXT_PREVIEW_BYTES;
 use crate::{
     Collected, Column, ColumnNode, ConnectOptions, DatabaseList, DbError, DbErrorKind, Engine,
     ExecOptions, ExecSummary, ResultSink, SchemaNode, SchemaTree, TableKind, TableNode, TableRef,
@@ -39,6 +41,16 @@ pub trait Session: Send {
     /// The one table a plain `SELECT` reads; an unqualified name gets the schema it resolves to here.
     async fn edit_source(&mut self, sql: &str) -> Result<Option<EditSource>, DbError>;
     async fn describe_table(&mut self, table: &TableRef) -> Result<TableDetails, DbError>;
+    async fn table_rows(&mut self, req: &RowsRequest) -> Result<RowsChunk, DbError>;
+    /// `exact` false: the catalog's estimate, `None` when the engine or object has none.
+    async fn table_count(&mut self, table: &TableRef, exact: bool) -> Result<Option<u64>, DbError>;
+    /// Whole values of `column` for each key, `None` where no row matches any more.
+    async fn table_values(
+        &mut self,
+        target: &EditTarget,
+        column: &str,
+        keys: &[RowValues],
+    ) -> Result<Vec<Option<Value>>, DbError>;
     fn canceller(&self) -> Canceller;
     async fn close(self: Box<Self>);
 }
@@ -272,8 +284,17 @@ async fn column_types<D: Driver>(
     engine: Engine,
     target: &EditTarget,
 ) -> Result<ColumnTypes, DbError> {
+    table_types(driver, engine, &target.schema, &target.table).await
+}
+
+async fn table_types<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    schema: &str,
+    table: &str,
+) -> Result<ColumnTypes, DbError> {
     let sql = edit::column_types_sql(engine);
-    let params = [Some(target.schema.clone()), Some(target.table.clone())];
+    let params = [Some(schema.to_owned()), Some(table.to_owned())];
     let (rows, _) = bound_rows(driver, sql, &params).await?;
     let types: ColumnTypes = rows
         .into_iter()
@@ -281,7 +302,7 @@ async fn column_types<D: Driver>(
         .map(|[name, ty]| (name.text(), ty.text()))
         .collect();
     if types.is_empty() {
-        let message = format!("Table {}.{} not found", target.schema, target.table);
+        let message = format!("Table {schema}.{table} not found");
         return Err(DbError::new(DbErrorKind::Other, message));
     }
     Ok(types)
@@ -351,6 +372,154 @@ async fn lookup_schema<D: Driver>(
     Ok(found.filter(|v| *v != Value::Null).map(|v| v.text()))
 }
 
+type TypesKey = (String, String);
+
+/// Runs `$work` on `$driver` inside `$tx` when there is one: a read-only host's always-rolled-back transaction.
+macro_rules! guarded {
+    ($driver:ident, $tx:expr, $work:expr) => {
+        match $tx {
+            Some(tx) => {
+                let restore = tx.begin($driver).await?;
+                let result = $work.await;
+                tx.end($driver, restore, result).await
+            }
+            None => $work.await,
+        }
+    };
+}
+
+async fn cached_types<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    key: &TypesKey,
+    cached: Option<ColumnTypes>,
+) -> Result<ColumnTypes, DbError> {
+    match cached {
+        Some(types) => Ok(types),
+        None => table_types(driver, engine, &key.0, &key.1).await,
+    }
+}
+
+/// The key to page after, unless a key value can't travel back as text.
+fn last_key(columns: &[Column], row: &[Value], key: &[String]) -> Option<Vec<Option<String>>> {
+    let at = |name: &String| columns.iter().position(|c| &c.name == name);
+    key.iter()
+        .map(|name| match row.get(at(name)?)? {
+            Value::Bytes { .. } | Value::TextPreview { .. } => None,
+            Value::Null => Some(None),
+            value => Some(Some(value.text())),
+        })
+        .collect()
+}
+
+async fn browse_rows<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    req: &RowsRequest,
+    cached: Option<ColumnTypes>,
+) -> Result<(ColumnTypes, RowsChunk), DbError> {
+    let key = (req.table.schema.clone(), req.table.table.clone());
+    let types = cached_types(driver, engine, &key, cached).await?;
+    let built = browse::rows_sql(engine, req, &types)?;
+    let opts = ExecOptions {
+        text_preview: Some(TEXT_PREVIEW_BYTES),
+        ..ExecOptions::rows(req.limit, req.limit)
+    };
+    let mut collected = Collected::default();
+    let mut out = Out::new(&mut collected, opts);
+    driver.bound(&built.sql, &built.params, &mut out).await?;
+    out.finish(Instant::now());
+    let (columns, rows) = collected.results.pop().unwrap_or_default();
+    let more = req.limit > 0 && rows.len() == req.limit;
+    let after = match rows.last() {
+        Some(row) if more && browse::keyset(engine, req, &types) => {
+            last_key(&columns, row, &req.primary_key)
+        }
+        _ => None,
+    };
+    let chunk = RowsChunk {
+        columns,
+        rows,
+        more,
+        after,
+    };
+    Ok((types, chunk))
+}
+
+fn count_value(value: Option<Value>) -> Option<u64> {
+    match value? {
+        Value::Int(n) => u64::try_from(n).ok(),
+        Value::Text(t) => t.parse().ok(),
+        Value::Float(f) if f >= 0.0 => Some(f as u64),
+        _ => None,
+    }
+}
+
+async fn count_rows<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    table: &TableRef,
+    exact: bool,
+) -> Result<Option<u64>, DbError> {
+    let (sql, params) = if exact {
+        (browse::count_sql(engine, table), Vec::new())
+    } else {
+        match browse::estimate_sql(engine, table) {
+            Some((sql, params)) => (sql.to_owned(), params),
+            None => return Ok(None),
+        }
+    };
+    let (rows, _) = bound_rows(driver, &sql, &params).await?;
+    Ok(count_value(
+        rows.into_iter().next().and_then(|r| r.into_iter().next()),
+    ))
+}
+
+const VALUE_KEYS_PER_QUERY: usize = 100;
+
+async fn whole_values<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    target: &EditTarget,
+    column: &str,
+    keys: &[RowValues],
+    types: &ColumnTypes,
+) -> Result<Vec<Option<Value>>, DbError> {
+    let width = target.primary_key.len();
+    let mut found = vec![None; keys.len()];
+    for (batch, chunk) in keys.chunks(VALUE_KEYS_PER_QUERY).enumerate() {
+        let built = browse::values_sql(engine, target, column, chunk, types)?;
+        let mut collected = Collected::default();
+        let opts = ExecOptions {
+            whole_values: true,
+            ..EVERY_ROW
+        };
+        let mut out = Out::new(&mut collected, opts);
+        driver.bound(&built.sql, &built.params, &mut out).await?;
+        out.finish(Instant::now());
+        for mut row in collected.into_first_rows() {
+            if row.len() != width + 1 {
+                continue;
+            }
+            let value = row.pop();
+            let texts: Vec<Option<String>> = row
+                .iter()
+                .map(|v| (*v != Value::Null).then(|| v.text()))
+                .collect();
+            for (i, key) in chunk.iter().enumerate() {
+                let wanted = target
+                    .primary_key
+                    .iter()
+                    .map(|pk| key.get(pk).cloned().flatten());
+                if wanted.eq(texts.iter().cloned()) {
+                    found[batch * VALUE_KEYS_PER_QUERY + i] = value.clone();
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
 pub(crate) struct Out<'a> {
     sink: &'a mut dyn ResultSink,
     opts: ExecOptions,
@@ -394,7 +563,8 @@ impl<'a> Out<'a> {
         self.count += 1;
         let mut row = row();
         if !self.opts.whole_values {
-            row.iter_mut().for_each(Value::clip);
+            let limit = self.opts.text_preview;
+            row.iter_mut().for_each(|value| value.clip(limit));
         }
         self.batch.push(row);
         if self.batch.len() >= self.opts.batch_rows.max(1) {
@@ -467,6 +637,7 @@ pub(crate) struct Conn<D> {
     driver: Option<D>,
     gate: Gate,
     canceller: Canceller,
+    types: std::collections::HashMap<TypesKey, ColumnTypes>,
 }
 
 impl<D: Driver> Conn<D> {
@@ -477,7 +648,13 @@ impl<D: Driver> Conn<D> {
             driver: Some(driver),
             gate,
             canceller,
+            types: std::collections::HashMap::new(),
         }
+    }
+
+    /// Generated reads run like a read-only host's queries: in a transaction that always rolls back.
+    fn read_tx(&self) -> Option<Tx> {
+        self.read_only.then(|| Tx::new(self.engine, true, false))
     }
 
     fn driver(&mut self) -> Result<&mut D, DbError> {
@@ -603,6 +780,55 @@ impl<D: Driver> Session for Conn<D> {
         let work = describe_table(self.driver()?, engine, table);
         let result = gate.run(work).await;
         self.settle(result)
+    }
+
+    async fn table_rows(&mut self, req: &RowsRequest) -> Result<RowsChunk, DbError> {
+        let key = (req.table.schema.clone(), req.table.table.clone());
+        let first = req.offset == 0 && req.after.is_none();
+        let cached = if first {
+            None
+        } else {
+            self.types.get(&key).cloned()
+        };
+        let (engine, gate, tx) = (self.engine, self.gate.clone(), self.read_tx());
+        let driver = self.driver()?;
+        let work = async move { guarded!(driver, tx, browse_rows(driver, engine, req, cached)) };
+        let result = gate.run(work).await;
+        let (types, chunk) = self.settle(result)?;
+        self.types.insert(key, types);
+        Ok(chunk)
+    }
+
+    async fn table_count(&mut self, table: &TableRef, exact: bool) -> Result<Option<u64>, DbError> {
+        let (engine, gate, tx) = (self.engine, self.gate.clone(), self.read_tx());
+        let driver = self.driver()?;
+        let work = async move { guarded!(driver, tx, count_rows(driver, engine, table, exact)) };
+        let result = gate.run(work).await;
+        self.settle(result)
+    }
+
+    async fn table_values(
+        &mut self,
+        target: &EditTarget,
+        column: &str,
+        keys: &[RowValues],
+    ) -> Result<Vec<Option<Value>>, DbError> {
+        let key = (target.schema.clone(), target.table.clone());
+        let cached = self.types.get(&key).cloned();
+        let (engine, gate, tx) = (self.engine, self.gate.clone(), self.read_tx());
+        let driver = self.driver()?;
+        let work = async move {
+            let looked_up = guarded!(driver, tx, async {
+                let types = cached_types(driver, engine, &key, cached).await?;
+                let values = whole_values(driver, engine, target, column, keys, &types).await?;
+                Ok((types, values))
+            });
+            looked_up.map(|(types, values)| (key, types, values))
+        };
+        let result = gate.run(work).await;
+        let (key, types, values) = self.settle(result)?;
+        self.types.insert(key, types);
+        Ok(values)
     }
 
     fn canceller(&self) -> Canceller {
@@ -886,6 +1112,33 @@ mod tests {
             refuse_open: true,
         };
         rolled_back(driver, Some(guard), "q", &mut out).await
+    }
+
+    #[test]
+    fn pages_after_the_last_key_unless_it_cant_travel_as_text() {
+        let col = |name: &str| Column {
+            name: name.into(),
+            type_name: String::new(),
+        };
+        let columns = [col("note"), col("id"), col("line")];
+        let key = ["id".to_owned(), "line".to_owned()];
+        let row = [Value::Null, Value::Int(7), Value::Text("a".into())];
+        let expected = vec![Some("7".to_owned()), Some("a".to_owned())];
+        assert_eq!(last_key(&columns, &row, &key), Some(expected));
+        let clipped = [Value::Null, Value::Int(7), Value::bytes(&[1; 100])];
+        assert_eq!(last_key(&columns, &clipped, &key), None);
+        let missing = ["gone".to_owned()];
+        assert_eq!(last_key(&columns, &row, &missing), None);
+    }
+
+    #[test]
+    fn counts_read_ints_text_and_floats() {
+        assert_eq!(count_value(Some(Value::Int(12))), Some(12));
+        assert_eq!(count_value(Some(Value::Int(-1))), None);
+        assert_eq!(count_value(Some(Value::Text("99".into()))), Some(99));
+        assert_eq!(count_value(Some(Value::Float(2.0e6))), Some(2_000_000));
+        assert_eq!(count_value(Some(Value::Null)), None);
+        assert_eq!(count_value(None), None);
     }
 
     #[tokio::test]

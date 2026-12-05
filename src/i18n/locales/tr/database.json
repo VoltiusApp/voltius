@@ -104,7 +104,9 @@
         "running": "Çalışıyor… {{seconds}} sn",
         "truncated": "İlk {{n}} satır gösteriliyor. Daha fazlası için sınırı artırın.",
         "bytes_one": "{{count}} bayt",
-        "bytes_other": "{{count}} bayt"
+        "bytes_other": "{{count}} bayt",
+        "preview_one": "{{n}} baytlık bir değerin önizlemesi. Tamamını yüklemek için hücreyi açın.",
+        "preview_other": "{{n}} baytlık bir değerin önizlemesi. Tamamını yüklemek için hücreyi açın."
       },
       "status": {
         "connecting": "Bağlanıyor…",
@@ -302,6 +304,17 @@
       "refreshTip": "Bu görünümü yeniden yükle",
       "openAsQuery": "Sorgu olarak aç",
       "openAsQueryTip": "Bu tablonun SELECT sorgusunu yeni bir sorgu sekmesinde aç",
+      "loadingRows": "Satırlar yükleniyor…",
+      "moreFailed": "Daha fazla satır yüklenemedi.",
+      "rowCap": "{{n}} satır yüklendi. Diğer satırları görmek için bir sütuna göre sıralayın.",
+      "searchLoaded": "Yüklenen satırlarda ara",
+      "sortTip": "Bu sütuna göre sırala: artan, azalan, kapalı",
+      "sort": "Sırala",
+      "noSort": "Sıralama yok",
+      "ascending": "Artan",
+      "descending": "Azalan",
+      "previewsKept": "Bazı uzun değerler hâlâ önizleme: tablonun satırlarını bulmak için birincil anahtarı yok ya da satırlar artık yok.",
+      "previewLoading": "Değerin tamamı yükleniyor…",
       "loading": "Tablo yapısı okunuyor…",
       "columns": "Sütunlar",
       "indexes": "Dizinler",
@@ -341,7 +354,19 @@
       "showStructure": "Yapıyı göster",
       "showDdl": "DDL'i göster",
       "openAsTable": "{{table}} tablo olarak açık.",
-      "showTable": "Tabloyu göster"
+      "showTable": "Tabloyu göster",
+      "rows": {
+        "loaded_one": "{{n}} yüklendi",
+        "loaded_other": "{{n}} yüklendi",
+        "matching_one": "{{n}} eşleşme",
+        "matching_other": "{{n}} eşleşme",
+        "exact_one": "{{n}} satır",
+        "exact_other": "{{n}} satır",
+        "estimate_one": "~{{n}} satır",
+        "estimate_other": "~{{n}} satır",
+        "count": "Satırları say",
+        "countTip": "Tablodaki tüm satırları say"
+      }
     }
   }
 }

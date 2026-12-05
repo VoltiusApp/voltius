@@ -108,7 +108,10 @@
         "truncated": "Mostrando as primeiras {{n}} linhas. Aumente o limite para ver mais.",
         "bytes_one": "{{count}} byte",
         "bytes_many": "{{count}} bytes",
-        "bytes_other": "{{count}} bytes"
+        "bytes_other": "{{count}} bytes",
+        "preview_one": "Prévia de um valor de {{n}} byte. Abra a célula para carregá-lo inteiro.",
+        "preview_many": "Prévia de um valor de {{n}} bytes. Abra a célula para carregá-lo inteiro.",
+        "preview_other": "Prévia de um valor de {{n}} bytes. Abra a célula para carregá-lo inteiro."
       },
       "status": {
         "connecting": "Conectando…",
@@ -316,6 +319,17 @@
       "refreshTip": "Recarregar esta visualização",
       "openAsQuery": "Abrir como consulta",
       "openAsQueryTip": "Abrir o SELECT desta tabela em uma nova aba de consulta",
+      "loadingRows": "Carregando linhas…",
+      "moreFailed": "Não foi possível carregar mais linhas.",
+      "rowCap": "{{n}} linhas carregadas. Ordene por uma coluna para ver outras linhas.",
+      "searchLoaded": "Pesquisar nas linhas carregadas",
+      "sortTip": "Ordenar por esta coluna: crescente, decrescente, desativado",
+      "sort": "Ordenar",
+      "noSort": "Sem ordenação",
+      "ascending": "Crescente",
+      "descending": "Decrescente",
+      "previewsKept": "Alguns valores longos ainda são prévias: a tabela não tem chave primária para encontrar as linhas deles, ou as linhas não existem mais.",
+      "previewLoading": "Carregando o valor completo…",
       "loading": "Lendo a estrutura da tabela…",
       "columns": "Colunas",
       "indexes": "Índices",
@@ -358,7 +372,23 @@
       "showStructure": "Mostrar estrutura",
       "showDdl": "Mostrar DDL",
       "openAsTable": "{{table}} está aberta como tabela.",
-      "showTable": "Mostrar tabela"
+      "showTable": "Mostrar tabela",
+      "rows": {
+        "loaded_one": "{{n}} carregada",
+        "loaded_many": "{{n}} carregadas",
+        "loaded_other": "{{n}} carregadas",
+        "matching_one": "{{n}} corresponde",
+        "matching_many": "{{n}} correspondem",
+        "matching_other": "{{n}} correspondem",
+        "exact_one": "{{n}} linha",
+        "exact_many": "{{n}} linhas",
+        "exact_other": "{{n}} linhas",
+        "estimate_one": "~{{n}} linha",
+        "estimate_many": "~{{n}} linhas",
+        "estimate_other": "~{{n}} linhas",
+        "count": "Contar linhas",
+        "countTip": "Contar todas as linhas da tabela"
+      }
     }
   }
 }

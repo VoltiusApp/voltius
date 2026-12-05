@@ -104,7 +104,9 @@
         "running": "Running… {{seconds}} s",
         "truncated": "Showing the first {{n}} rows. Raise the limit to see more.",
         "bytes_one": "{{count}} byte",
-        "bytes_other": "{{count}} bytes"
+        "bytes_other": "{{count}} bytes",
+        "preview_one": "Preview of a {{n}} byte value. Open the cell to load all of it.",
+        "preview_other": "Preview of a {{n}} byte value. Open the cell to load all of it."
       },
       "status": {
         "connecting": "Connecting…",
@@ -302,6 +304,17 @@
       "refreshTip": "Reload this view",
       "openAsQuery": "Open as query",
       "openAsQueryTip": "Open this table's SELECT in a new query tab",
+      "loadingRows": "Loading rows…",
+      "moreFailed": "Couldn't load more rows.",
+      "rowCap": "{{n}} rows loaded. Sort by a column to see other rows.",
+      "searchLoaded": "Search loaded rows",
+      "sortTip": "Sort by this column: ascending, descending, off",
+      "sort": "Sort",
+      "noSort": "No sort",
+      "ascending": "Ascending",
+      "descending": "Descending",
+      "previewsKept": "Some long values are still previews: this table has no primary key to find their rows by, or the rows are gone.",
+      "previewLoading": "Loading the whole value…",
       "loading": "Reading the table's structure…",
       "columns": "Columns",
       "indexes": "Indexes",
@@ -341,7 +354,19 @@
       "showStructure": "Show structure",
       "showDdl": "Show DDL",
       "openAsTable": "{{table}} is open as a table.",
-      "showTable": "Show table"
+      "showTable": "Show table",
+      "rows": {
+        "loaded_one": "{{n}} loaded",
+        "loaded_other": "{{n}} loaded",
+        "matching_one": "{{n}} matches",
+        "matching_other": "{{n}} match",
+        "exact_one": "{{n}} row",
+        "exact_other": "{{n}} rows",
+        "estimate_one": "~{{n}} row",
+        "estimate_other": "~{{n}} rows",
+        "count": "Count rows",
+        "countTip": "Count every row in the table"
+      }
     }
   }
 }

@@ -54,6 +54,7 @@ export function sqlLiteral(engine: DatabaseEngine, v: DbValue): string {
     case "int": return String(v.v);
     case "float": return Number.isFinite(v.v) ? String(v.v) : sqlString(engine, String(v.v));
     case "text": return sqlString(engine, v.v);
+    case "text_preview": return sqlString(engine, v.v.text);
     case "bytes":
       if (engine === "postgres") return `'\\x${v.v.hex}'::bytea`;
       return engine === "mssql" ? `0x${v.v.hex}` : `X'${v.v.hex}'`;
@@ -63,6 +64,7 @@ export function sqlLiteral(engine: DatabaseEngine, v: DbValue): string {
 /** NaN and the infinities become their names, as the backend's streamed export writes them. */
 export function jsonValue(v: DbValue): unknown {
   if (v.t === "null") return null;
+  if (v.t === "text_preview") return v.v.text;
   if (v.t === "bytes" || (v.t === "float" && !Number.isFinite(v.v))) return cellText(v);
   return v.v;
 }
@@ -78,6 +80,8 @@ export function uniqueKeys(columns: readonly DbColumn[]): string[] {
 }
 
 const markdownCell = (s: string) => s.replace(/\|/g, "\\|").replace(/\r?\n|\r/g, "<br>");
+
+export const hasTextPreviews = (rows: readonly DbValue[][]): boolean => rows.some((r) => r.some((v) => v.t === "text_preview"));
 
 export function hasBytePreviews(rows: readonly DbValue[][]): boolean {
   return rows.some((r) => r.some((v) => v.t === "bytes" && v.v.hex.length < v.v.len * 2));
