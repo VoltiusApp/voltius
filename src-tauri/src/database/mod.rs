@@ -30,11 +30,11 @@ use voltius_db::{
     Canceller, Column, ConnectOptions, CopyPlan, CopyProgress, CopyRequest, CopySummary,
     CopyTarget, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest, DataDiffSummary, DbError,
     DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource, EditTarget, Engine,
-    ExecOptions, ExecSummary, ExportFormat, ImportProgress, ImportRequest, ImportSummary,
-    ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
-    RestoreSummary, ResultSink, Risk, RowChange, RowFilter, RowValues, RowsChunk, RowsRequest,
-    SchemaDiff, SchemaSnapshot, SchemaTree, Session, SnapshotProgress, TableDetails, TableRef,
-    TlsMode, TlsOptions, Transport, TxState, Value, WriteEffects,
+    ExecOptions, ExecSummary, ExportDone, ExportFormat, ImportProgress, ImportRequest,
+    ImportSummary, ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress,
+    RestoreScript, RestoreSummary, ResultSink, Risk, RowChange, RowFilter, RowValues, RowsChunk,
+    RowsRequest, SchemaDiff, SchemaSnapshot, SchemaTree, Session, SnapshotProgress, TableDetails,
+    TableRef, TlsMode, TlsOptions, Transport, TxState, Value, WriteEffects,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -883,7 +883,7 @@ pub async fn db_export_table(
     format: ExportFormat,
     path: String,
     on_progress: Channel<u64>,
-) -> Result<u64, AppError> {
+) -> Result<ExportDone, AppError> {
     let host = sessions.get(&session_id)?;
     host.with_session(database, move |session| {
         Box::pin(async move {

@@ -1,7 +1,9 @@
 use crate::describe::TableDetails;
 use crate::edit::values_keyword;
+use crate::html::{html_head, html_row, numeric_columns, HTML_END};
 use crate::sql::{quote_ident, quote_qualified};
 use crate::value::hex;
+use crate::xlsx::{cell_kind, CellKind, XlsxWriter};
 use crate::{
     Canceller, Column, DbError, DbErrorKind, Engine, ExecOptions, ResultSink, Session, Value,
 };
@@ -20,6 +22,15 @@ pub enum ExportFormat {
     Csv,
     Ndjson,
     Sql,
+    Xlsx,
+    Html,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportDone {
+    pub rows: u64,
+    pub cut_cells: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -91,7 +102,7 @@ pub(crate) fn string_literal(engine: Engine, s: &str) -> String {
     }
 }
 
-fn cell_text(value: &Value) -> String {
+pub(crate) fn cell_text(value: &Value) -> String {
     match value {
         Value::Bytes { data, .. } => format!("0x{}", hex(data)),
         other => other.text(),
@@ -114,17 +125,71 @@ fn json_value(value: &Value) -> serde_json::Value {
     }
 }
 
-pub struct ExportWriter<W, P> {
-    out: W,
+enum Sink<W: Write> {
+    Text(W),
+    Xlsx(Box<XlsxWriter<W>>),
+}
+
+struct Output<W: Write> {
+    sink: Sink<W>,
+    failed: Option<io::Error>,
+    stop: Option<Canceller>,
+}
+
+impl<W: Write> Output<W> {
+    fn put(&mut self, write: impl FnOnce(&mut Sink<W>) -> io::Result<()>) {
+        if self.failed.is_some() {
+            return;
+        }
+        if let Err(e) = write(&mut self.sink) {
+            self.failed = Some(e);
+            if let Some(stop) = self.stop.take() {
+                tokio::spawn(async move { stop.cancel().await });
+            }
+        }
+    }
+
+    fn text(&mut self, text: &str) {
+        self.put(|sink| match sink {
+            Sink::Text(out) => out.write_all(text.as_bytes()),
+            Sink::Xlsx(_) => Ok(()),
+        });
+    }
+
+    fn xlsx(&mut self, write: impl FnOnce(&mut XlsxWriter<W>) -> io::Result<()>) {
+        self.put(|sink| match sink {
+            Sink::Xlsx(xlsx) => write(xlsx),
+            Sink::Text(_) => Ok(()),
+        });
+    }
+
+    fn finish(self) -> io::Result<u64> {
+        if let Some(e) = self.failed {
+            return Err(e);
+        }
+        match self.sink {
+            Sink::Text(mut out) => out.flush().map(|()| 0),
+            Sink::Xlsx(xlsx) => {
+                let mut done = xlsx.finish()?;
+                done.out.flush()?;
+                Ok(done.cut_cells)
+            }
+        }
+    }
+}
+
+pub struct ExportWriter<W: Write, P> {
+    out: Output<W>,
     format: ExportFormat,
     engine: Engine,
     target: String,
+    title: String,
     columns: Vec<String>,
+    kinds: Vec<CellKind>,
+    numeric: Option<Vec<bool>>,
     insert: String,
     rows: u64,
-    failed: Option<io::Error>,
     progress: P,
-    stop: Option<Canceller>,
     overriding: bool,
     grouped: bool,
     money: Vec<String>,
@@ -135,17 +200,26 @@ pub struct ExportWriter<W, P> {
 
 impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
     pub fn new(out: W, format: ExportFormat, engine: Engine, target: String, progress: P) -> Self {
+        let sink = match format {
+            ExportFormat::Xlsx => Sink::Xlsx(Box::new(XlsxWriter::new(out))),
+            _ => Sink::Text(out),
+        };
         Self {
-            out,
+            out: Output {
+                sink,
+                failed: None,
+                stop: None,
+            },
             format,
             engine,
             target,
+            title: String::new(),
             columns: Vec::new(),
+            kinds: Vec::new(),
+            numeric: None,
             insert: String::new(),
             rows: 0,
-            failed: None,
             progress,
-            stop: None,
             overriding: false,
             grouped: false,
             money: Vec::new(),
@@ -171,7 +245,10 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
     }
 
     pub(crate) fn out(&self) -> &W {
-        &self.out
+        match &self.out.sink {
+            Sink::Text(out) => out,
+            Sink::Xlsx(_) => unreachable!("only text exports read their writer back"),
+        }
     }
 
     fn values(&self, row: &[Value]) -> String {
@@ -192,7 +269,7 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
         let text = format!("{lead}({})", self.values(row));
         self.open_rows += 1;
         self.open_bytes += text.len();
-        self.write(&text);
+        self.out.text(&text);
         if self.open_rows >= INSERT_ROWS || self.open_bytes >= INSERT_BYTES {
             self.close_insert();
         }
@@ -206,7 +283,7 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
             } else {
                 ";\n"
             };
-            self.write(end);
+            self.out.text(end);
             self.open_rows = 0;
             self.open_bytes = 0;
         }
@@ -235,34 +312,45 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
                 line
             }
             ExportFormat::Sql => format!("{} ({});\n", self.insert, self.values(row)),
+            ExportFormat::Html => html_row(row, self.numeric.as_deref().unwrap_or_default()),
+            ExportFormat::Xlsx => String::new(),
         }
     }
 
-    fn write(&mut self, text: &str) {
-        if self.failed.is_some() {
+    fn open_page(&mut self, rows: &[Vec<Value>]) {
+        if self.format != ExportFormat::Html || self.numeric.is_some() {
             return;
         }
-        if let Err(e) = self.out.write_all(text.as_bytes()) {
-            self.failed = Some(e);
-            if let Some(stop) = self.stop.take() {
-                tokio::spawn(async move { stop.cancel().await });
-            }
-        }
+        let numeric = numeric_columns(&self.kinds, rows);
+        let head = html_head(&self.title, &self.columns, &numeric);
+        self.numeric = Some(numeric);
+        self.out.text(&head);
     }
 
-    pub fn finish(mut self) -> io::Result<u64> {
+    pub fn finish(mut self) -> io::Result<ExportDone> {
         self.close_insert();
-        match self.failed.take() {
-            Some(e) => Err(e),
-            None => self.out.flush().map(|()| self.rows),
+        if self.format == ExportFormat::Html {
+            self.open_page(&[]);
+            self.out.text(HTML_END);
         }
+        let cut_cells = self.out.finish()?;
+        Ok(ExportDone {
+            rows: self.rows,
+            cut_cells,
+        })
     }
 }
 
 impl<W: Write + Send, P: FnMut(u64) + Send> ResultSink for ExportWriter<W, P> {
     fn begin_result(&mut self, columns: Vec<Column>) {
         self.close_insert();
+        let engine = self.engine;
+        self.kinds = columns
+            .iter()
+            .map(|c| cell_kind(engine, &c.type_name))
+            .collect();
         self.columns = columns.into_iter().map(|c| c.name).collect();
+        self.numeric = None;
         self.cast = self
             .columns
             .iter()
@@ -271,7 +359,7 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ResultSink for ExportWriter<W, P> {
         match self.format {
             ExportFormat::Csv => {
                 let header: Vec<String> = self.columns.iter().map(|c| csv_field(c)).collect();
-                self.write(&format!("{}\r\n", header.join(",")));
+                self.out.text(&format!("{}\r\n", header.join(",")));
             }
             ExportFormat::Sql => {
                 let names: Vec<String> = self
@@ -286,17 +374,28 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ResultSink for ExportWriter<W, P> {
                     values_keyword(self.overriding)
                 );
             }
-            ExportFormat::Ndjson => {}
+            ExportFormat::Xlsx => {
+                let (columns, kinds) = (&self.columns, self.kinds.clone());
+                self.out.xlsx(|xlsx| xlsx.begin(columns, kinds));
+            }
+            ExportFormat::Ndjson | ExportFormat::Html => {}
         }
     }
 
     fn rows(&mut self, rows: Vec<Vec<Value>>) {
-        for row in &rows {
-            if self.grouped && self.format == ExportFormat::Sql {
-                self.grouped_row(row);
-            } else {
-                let line = self.line(row);
-                self.write(&line);
+        if !rows.is_empty() {
+            self.open_page(&rows);
+        }
+        if self.format == ExportFormat::Xlsx {
+            self.out.xlsx(|xlsx| xlsx.rows(&rows));
+        } else {
+            for row in &rows {
+                if self.grouped && self.format == ExportFormat::Sql {
+                    self.grouped_row(row);
+                } else {
+                    let line = self.line(row);
+                    self.out.text(&line);
+                }
             }
         }
         self.rows += rows.len() as u64;
@@ -324,7 +423,7 @@ pub async fn export_table<W: Write + Send, P: FnMut(u64) + Send>(
     format: ExportFormat,
     out: W,
     progress: P,
-) -> Result<u64, DbError> {
+) -> Result<ExportDone, DbError> {
     let mut all = Selection::default();
     if session.engine() == Engine::Postgres {
         if let Ok(details) = session.describe_table(table).await {
@@ -332,6 +431,22 @@ pub async fn export_table<W: Write + Send, P: FnMut(u64) + Send>(
         }
     }
     export_rows(session, table, &all, format, out, progress).await
+}
+
+pub fn export_values<W: Write + Send>(
+    out: W,
+    format: ExportFormat,
+    engine: Engine,
+    title: &str,
+    columns: Vec<Column>,
+    rows: Vec<Vec<Value>>,
+) -> Result<ExportDone, DbError> {
+    let target = quote_ident(engine, title);
+    let mut writer = ExportWriter::new(out, format, engine, target, |_| {});
+    writer.title = title.to_owned();
+    writer.begin_result(columns);
+    writer.rows(rows);
+    writer.finish().map_err(write_failed)
 }
 
 /// Every column by name, money ones read as numeric, when the table has any.
@@ -356,7 +471,7 @@ pub(crate) async fn export_rows<W: Write + Send, P: FnMut(u64) + Send>(
     format: ExportFormat,
     out: W,
     progress: P,
-) -> Result<u64, DbError> {
+) -> Result<ExportDone, DbError> {
     let engine = session.engine();
     let source = table.quoted(engine);
     let columns = if selection.columns.is_empty() {
@@ -370,7 +485,8 @@ pub(crate) async fn export_rows<W: Write + Send, P: FnMut(u64) + Send>(
     let sql = format!("SELECT {columns} FROM {source}");
     let target = selection.target.clone().unwrap_or(source);
     let mut writer = ExportWriter::selected(out, format, engine, target, selection, progress);
-    writer.stop = Some(session.canceller());
+    writer.title = table.table.clone();
+    writer.out.stop = Some(session.canceller());
     let opts = ExecOptions {
         whole_values: true,
         ..ExecOptions::rows(usize::MAX, EXPORT_BATCH_ROWS)
@@ -383,22 +499,45 @@ pub(crate) async fn export_rows<W: Write + Send, P: FnMut(u64) + Send>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::session::Gate;
+    use std::io::Read;
+    use std::time::Duration;
 
-    fn export(format: ExportFormat, engine: Engine, rows: Vec<Vec<Value>>) -> (String, Vec<u64>) {
+    fn column(name: &str) -> Column {
+        Column {
+            name: name.into(),
+            type_name: String::new(),
+        }
+    }
+
+    fn columns() -> Vec<Column> {
+        vec![column("id"), column("note, \"x\""), column("raw")]
+    }
+
+    fn written(
+        format: ExportFormat,
+        engine: Engine,
+        title: &str,
+        columns: Vec<Column>,
+        batches: Vec<Vec<Vec<Value>>>,
+    ) -> (Vec<u8>, Vec<u64>, ExportDone) {
         let mut seen = Vec::new();
         let mut out = Vec::new();
         let mut writer =
             ExportWriter::new(&mut out, format, engine, "\"t\"".into(), |n| seen.push(n));
-        let column = |name: &str| Column {
-            name: name.into(),
-            type_name: String::new(),
-        };
-        writer.begin_result(vec![column("id"), column("note, \"x\""), column("raw")]);
-        for row in rows {
-            writer.rows(vec![row]);
+        writer.title = title.into();
+        writer.begin_result(columns);
+        for batch in batches {
+            writer.rows(batch);
         }
-        let written = writer.finish().unwrap();
-        assert_eq!(written, seen.last().copied().unwrap_or(0));
+        let done = writer.finish().unwrap();
+        assert_eq!(done.rows, seen.last().copied().unwrap_or(0));
+        (out, seen, done)
+    }
+
+    fn export(format: ExportFormat, engine: Engine, rows: Vec<Vec<Value>>) -> (String, Vec<u64>) {
+        let batches = rows.into_iter().map(|row| vec![row]).collect();
+        let (out, seen, _) = written(format, engine, "t", columns(), batches);
         (String::from_utf8(out).unwrap(), seen)
     }
 
@@ -528,27 +667,119 @@ mod tests {
         assert!(sql.ends_with("VALUES\n('y');\n"));
     }
 
-    #[test]
-    fn a_failed_write_is_reported_once_the_rows_stop() {
-        struct Full;
-        impl Write for Full {
-            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-                Err(io::Error::other("disk full"))
+    struct FailsAfter(usize);
+
+    impl Write for FailsAfter {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            if buf.len() > self.0 {
+                return Err(io::Error::other("disk full"));
             }
-            fn flush(&mut self) -> io::Result<()> {
-                Ok(())
-            }
+            self.0 -= buf.len();
+            Ok(buf.len())
         }
-        let mut writer = ExportWriter::new(
-            Full,
-            ExportFormat::Ndjson,
-            Engine::Sqlite,
-            String::new(),
-            |_| {},
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_cancels_the_query_and_errors() {
+        for format in [ExportFormat::Ndjson, ExportFormat::Xlsx] {
+            let gate = Gate::default();
+            let (engine, target) = (Engine::Sqlite, String::new());
+            let mut writer = ExportWriter::new(FailsAfter(4), format, engine, target, |_| {});
+            writer.out.stop = Some(Canceller::closing(gate.clone()));
+            writer.begin_result(vec![column("id")]);
+            writer.rows(vec![vec![Value::Int(1)]]);
+            let failed = writer.finish().unwrap_err().to_string();
+            assert!(failed.contains("disk full"), "{format:?}: {failed}");
+            let closed = async {
+                while !gate.is_closed() {
+                    tokio::task::yield_now().await;
+                }
+            };
+            let waited = tokio::time::timeout(Duration::from_secs(5), closed).await;
+            assert!(waited.is_ok(), "{format:?} left the query running");
+        }
+    }
+
+    #[test]
+    fn html_escapes_everything() {
+        let cell = Value::Text("<script>alert('x')</script> & \"q\"".into());
+        let batches = vec![vec![vec![cell]]];
+        let format = ExportFormat::Html;
+        let (out, _, _) = written(
+            format,
+            Engine::Postgres,
+            "t<1>",
+            vec![column("a<b")],
+            batches,
         );
-        writer.begin_result(Vec::new());
-        writer.rows(vec![vec![Value::Int(1)]]);
-        assert_eq!(writer.finish().unwrap_err().to_string(), "disk full");
+        let html = String::from_utf8(out).unwrap();
+        assert!(html.contains("<th>a&lt;b</th>"), "{html}");
+        let text = "&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt; &amp; &quot;q&quot;";
+        assert!(html.contains(text), "{html}");
+        assert!(html.contains("<title>t&lt;1&gt;</title>"));
+        assert!(!html.contains("<script>"));
+        assert!(html.starts_with("<!DOCTYPE html>"));
+        assert!(html.ends_with("</tbody></table></body></html>\n"));
+    }
+
+    #[test]
+    fn html_marks_nulls_and_numbers() {
+        let batches = vec![vec![vec![Value::Int(1), Value::Null]]];
+        let columns = vec![column("n"), column("gone")];
+        let (out, _, _) = written(ExportFormat::Html, Engine::Postgres, "t", columns, batches);
+        let html = String::from_utf8(out).unwrap();
+        assert!(
+            html.contains("<th class=\"n\">n</th><th>gone</th>"),
+            "{html}"
+        );
+        assert!(html.contains("<tr><td class=\"n\">1</td><td class=\"null\">NULL</td></tr>"));
+    }
+
+    #[test]
+    fn html_page_closes_without_rows() {
+        let (out, _, _) = written(ExportFormat::Html, Engine::Postgres, "t", columns(), vec![]);
+        let html = String::from_utf8(out).unwrap();
+        assert!(html.contains("<th>id</th>"));
+        assert!(
+            html.ends_with("<tbody>\n</tbody></table></body></html>\n"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn xlsx_through_export_writer_reports_progress_and_rows() {
+        let row = |n: i64| vec![Value::Int(n), Value::Text("x".into()), Value::Null];
+        let batches = (0..3_i64)
+            .map(|b| vec![row(b * 2), row(b * 2 + 1)])
+            .collect();
+        let format = ExportFormat::Xlsx;
+        let (out, progress, done) = written(format, Engine::Postgres, "t", columns(), batches);
+        assert_eq!(progress, [2, 4, 6]);
+        assert_eq!(
+            done,
+            ExportDone {
+                rows: 6,
+                cut_cells: 0
+            }
+        );
+        let mut archive = zip::ZipArchive::new(io::Cursor::new(out)).unwrap();
+        let mut sheet = String::new();
+        let mut part = archive.by_name("xl/worksheets/sheet1.xml").unwrap();
+        part.read_to_string(&mut sheet).unwrap();
+        assert_eq!(sheet.matches("<row ").count(), 7);
+    }
+
+    #[test]
+    fn export_values_matches_streamed_table_output() {
+        let (streamed, _) = export(ExportFormat::Csv, Engine::Postgres, sample());
+        let mut out = Vec::new();
+        let (format, engine) = (ExportFormat::Csv, Engine::Postgres);
+        let done = export_values(&mut out, format, engine, "t", columns(), sample()).unwrap();
+        assert_eq!(done.rows, 3);
+        assert_eq!(String::from_utf8(out).unwrap(), streamed);
     }
 
     #[test]

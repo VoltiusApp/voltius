@@ -315,7 +315,8 @@ impl<W: Write> XlsxWriter<W> {
     }
 }
 
-pub(crate) fn column_name(index: usize) -> String {
+#[cfg(test)]
+fn column_name(index: usize) -> String {
     let mut name = String::new();
     push_column_name(index, &mut name);
     name
@@ -433,6 +434,7 @@ pub(crate) fn excel_serial(text: &str, kind: CellKind) -> Option<f64> {
         .get(..10)
         .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
     let (body, _) = split_zone(text, if day.is_some() { 10 } else { 0 });
+    let body = body.trim_end();
     let clock = match day {
         Some(_) => body[10..].trim_start_matches(['T', 't', ' ']),
         None => body,
@@ -694,6 +696,10 @@ mod tests {
         assert_eq!(excel_serial("2024-02-29T12:00:00", DateTime), Some(45351.5));
         assert_eq!(
             excel_serial("2024-02-29 06:00:00+02:00", DateTime),
+            Some(45351.25)
+        );
+        assert_eq!(
+            excel_serial("2024-02-29 06:00:00 +02:00", DateTime),
             Some(45351.25)
         );
         assert_eq!(excel_serial("18:00:00", Time), Some(0.75));
