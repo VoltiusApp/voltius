@@ -286,7 +286,10 @@
       "objectActions": "Ações do objeto",
       "running_one": "Exportando {{table}}: {{n}} linha",
       "running_many": "Exportando {{table}}: {{n}} linhas",
-      "running_other": "Exportando {{table}}: {{n}} linhas"
+      "running_other": "Exportando {{table}}: {{n}} linhas",
+      "cellsCut_one": "{{n}} valor passava dos 32.767 caracteres do Excel e foi cortado.",
+      "cellsCut_many": "{{n}} valores passavam dos 32.767 caracteres do Excel e foram cortados.",
+      "cellsCut_other": "{{n}} valores passavam dos 32.767 caracteres do Excel e foram cortados."
     },
     "tabs": {
       "untitled": "Consulta {{n}}",

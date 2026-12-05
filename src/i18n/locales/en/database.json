@@ -269,7 +269,9 @@
       "tableActions": "Table actions",
       "objectActions": "Object actions",
       "running_one": "Exporting {{table}}: {{n}} row",
-      "running_other": "Exporting {{table}}: {{n}} rows"
+      "running_other": "Exporting {{table}}: {{n}} rows",
+      "cellsCut_one": "{{n}} value was longer than Excel's 32,767 characters and was cut.",
+      "cellsCut_other": "{{n}} values were longer than Excel's 32,767 characters and were cut."
     },
     "tabs": {
       "untitled": "Query {{n}}",

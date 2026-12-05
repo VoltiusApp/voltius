@@ -5,7 +5,7 @@ import { refusal } from "../refusal";
 import {
   DATABASE_EXPORT_MAX_ROWS, DATABASE_QUERY_DEFAULT_ROWS, DATABASE_QUERY_MAX_ROWS, type PluginDatabaseExportSource,
 } from "@/plugins/domains/databases";
-import { RESULT_EXPORT_FORMATS, type ResultExportFormat } from "@/lib/database/export";
+import { AGENT_EXPORT_FORMATS, type TextResultFormat } from "@/lib/database/export";
 import { DRAFT_MODES, type DraftMode } from "@/lib/database/draft";
 import type { RequestedChange } from "@/lib/database/editing";
 import { isDatabaseProtocol } from "@/utils/connectionType";
@@ -238,13 +238,13 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
           limit: z.number().int().min(1).max(DATABASE_EXPORT_MAX_ROWS).optional(),
         }).optional(),
         sql: z.string().trim().min(1).optional(),
-        format: z.enum(RESULT_EXPORT_FORMATS),
+        format: z.enum(AGENT_EXPORT_FORMATS),
         ...DATABASE_FIELD,
       }).refine((a) => (a.table === undefined) !== (a.sql === undefined), { message: "give either `table` or `sql`" }),
       execute: async (raw) =>
         command("database_export", raw, (sessionId, args) => {
           const source = (args.table ? { table: args.table } : { sql: String(args.sql) }) as PluginDatabaseExportSource;
-          return ports.api.databases.export(sessionId, source, args.format as ResultExportFormat, args.database as string | undefined);
+          return ports.api.databases.export(sessionId, source, args.format as TextResultFormat, args.database as string | undefined);
         }, (args) => (args.sql === undefined ? JSON.stringify(args.table) : String(args.sql))),
     },
     {

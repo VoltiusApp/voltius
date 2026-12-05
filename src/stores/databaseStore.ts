@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import {
-  dbApplyChanges, dbCancel, dbClose, dbDatabases, dbDescribeTable, dbEditSource, dbEndTransaction, dbExecute, dbExportTable, dbObjectDefinition,
+  dbApplyChanges, dbCancel, dbClose, dbDatabases, dbDescribeTable, dbEditSource, dbEndTransaction, dbExecute, dbExportResults, dbExportTable, dbObjectDefinition,
   dbObjectNames, dbPreviewChanges, dbSchema, dbStatements, dbTableCount, dbTableQueryText, dbTableRows, dbTableValues, dbTransactionState,
   type DbRisk, type DbRowFilter, type DbRowsRequest, type DbSort, type DbStatement, type DbTableName, type DbColumn, type DbDatabases,
   type DbEditSource, type DbEvent, type DbExecSummary, type DbObjectRef, type DbSchemaTree, type DbTableDetails, type DbTableExportFormat,
@@ -10,7 +10,7 @@ import {
 import { qualifiesTable, statementAt, type TableRef } from "@/lib/database/sql";
 import { refKey, signature, tableObjectKey, type DbObjectKey } from "@/lib/database/schemaObjects";
 import { DB_TOOLS, type DbToolKind } from "@/lib/database/tools";
-import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
+import { exportFileName, formatResults, insertTarget, isBackendResultFormat, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { planReader, type DbPlan } from "@/lib/database/plan";
 import { sqlFormatter } from "@/lib/database/format";
@@ -31,7 +31,7 @@ import { useTransactionCloseStore } from "@/stores/transactionCloseStore";
 import { disposeTool } from "@/stores/databaseTools";
 import { pickDraft, useDatabaseWorkbenchStore, type DbHostDrafts, type DbTabDraft, type DbTableView } from "@/stores/databaseWorkbenchStore";
 import { bestEffort } from "@/utils/bestEffort";
-import { formatList } from "@/utils/localeFormat";
+import { formatList, formatNumber } from "@/utils/localeFormat";
 import i18n from "@/i18n";
 import type { DatabaseEngine, Snippet, TerminalSession } from "@/types";
 
@@ -217,6 +217,10 @@ interface DatabaseStore {
 }
 
 export const toError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
+
+const warnCut = (n: number) => {
+  if (n > 0) appToast("warning", i18n.t("database.export.cellsCut", { count: n, n: formatNumber(n) }));
+};
 
 /** The host's own connection closing moves the tab to its reconnect overlay; another database's reopens on its next use. */
 export const failed = (sessionId: string, database: string | null, e: unknown, cancelled = false): Error => {
@@ -1238,10 +1242,15 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const columns = tab?.result?.columns;
       if (!s || !tab?.result || !columns) return;
       const { resultTable } = tab;
-      const table = insertTarget(s.engine, resultTable);
       const { rows } = await get().completeRows(sessionId, tab.id, tab.result.rows.map((_, i) => i));
-      const content = formatResults(format, { engine: s.engine, table, columns, rows });
-      await exportTextFile(exportFileName(resultTable?.table ?? RESULTS_TABLE, format), content);
+      const title = resultTable?.table ?? RESULTS_TABLE;
+      const fileName = exportFileName(title, format);
+      if (isBackendResultFormat(format)) {
+        await saveFileVia(fileName, async (path) => warnCut((await dbExportResults(s.engine, title, columns, rows, format, path)).cutCells));
+        return;
+      }
+      const table = insertTarget(s.engine, resultTable);
+      await exportTextFile(fileName, formatResults(format, { engine: s.engine, table, columns, rows }));
     },
 
     exportTable: async (sessionId, ref, format, database) => {
@@ -1258,7 +1267,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
         };
         onRows(0);
         try {
-          await dbExportTable(sessionId, database, target, format, path, onRows);
+          warnCut((await dbExportTable(sessionId, database, target, format, path, onRows)).cutCells);
           return true;
         } catch (e) {
           const cancelled = tableExports.get(sessionId) !== token;

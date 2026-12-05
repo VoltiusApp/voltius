@@ -146,7 +146,7 @@ pub struct ConnectOptions {
     pub connect_timeout: Duration,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Column {
     pub name: String,
     pub type_name: String,

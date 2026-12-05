@@ -278,7 +278,9 @@ describe("database verbs", () => {
     expect(schema.safeParse({ sessionId: "db1", table: { ...table, limit: 10_001 }, format: "csv" }).success).toBe(false);
     expect(schema.safeParse({ sessionId: "db1", table, sql: "SELECT 1", format: "csv" }).success).toBe(false);
     expect(schema.safeParse({ sessionId: "db1", format: "csv" }).success).toBe(false);
-    expect(schema.safeParse({ sessionId: "db1", sql: "SELECT 1", format: "xlsx" }).success).toBe(false);
+    for (const format of ["xlsx", "html"]) {
+      expect(schema.safeParse({ sessionId: "db1", sql: "SELECT 1", format }).success).toBe(false);
+    }
   });
 
   it.each([

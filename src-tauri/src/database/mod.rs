@@ -897,6 +897,24 @@ pub async fn db_export_table(
     .await
 }
 
+#[tauri::command]
+pub async fn db_export_results(
+    engine: Engine,
+    title: String,
+    columns: Vec<Column>,
+    rows: Vec<Vec<Value>>,
+    format: ExportFormat,
+    path: String,
+) -> Result<ExportDone, AppError> {
+    let target = path.clone();
+    let exported = blocking(move || {
+        let out = BufWriter::new(File::create(&target)?);
+        voltius_db::export_values(out, format, engine, &title, columns, rows)
+    })
+    .await;
+    removed_if_failed(Some(path.as_str()), exported)
+}
+
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, DbError> + Send + 'static,
 ) -> Result<T, AppError> {
@@ -910,7 +928,10 @@ fn sender<T: tauri::ipc::IpcResponse + Send>(channel: Channel<T>) -> impl FnMut(
     }
 }
 
-fn removed_if_failed<T>(path: Option<&str>, result: Result<T, DbError>) -> Result<T, AppError> {
+fn removed_if_failed<T, E>(path: Option<&str>, result: Result<T, E>) -> Result<T, AppError>
+where
+    AppError: From<E>,
+{
     if let (Err(_), Some(path)) = (&result, path) {
         let _ = std::fs::remove_file(path);
     }

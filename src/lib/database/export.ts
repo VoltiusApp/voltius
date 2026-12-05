@@ -15,10 +15,20 @@ export const EXPORT_FORMAT: Record<ResultExportFormat, FormatInfo> = {
   ndjson: { label: "NDJSON", ext: "ndjson" },
   sql: { label: "SQL INSERT", ext: "sql" },
   markdown: { label: "Markdown", ext: "md" },
+  xlsx: { label: "Excel", ext: "xlsx" },
+  html: { label: "HTML", ext: "html" },
 };
 
-export const RESULT_EXPORT_FORMATS = ["csv", "tsv", "json", "ndjson", "sql", "markdown"] as const satisfies readonly ResultExportFormat[];
-export const TABLE_EXPORT_FORMATS: readonly DbTableExportFormat[] = ["csv", "ndjson", "sql"];
+/** Written by the backend: the rows travel to it instead of being formatted here. */
+export const BACKEND_RESULT_FORMATS = ["xlsx", "html"] as const satisfies readonly ResultExportFormat[];
+export type BackendResultFormat = (typeof BACKEND_RESULT_FORMATS)[number];
+export type TextResultFormat = Exclude<ResultExportFormat, BackendResultFormat>;
+export const isBackendResultFormat = (format: ResultExportFormat): format is BackendResultFormat =>
+  (BACKEND_RESULT_FORMATS as readonly ResultExportFormat[]).includes(format);
+
+export const AGENT_EXPORT_FORMATS = ["csv", "tsv", "json", "ndjson", "sql", "markdown"] as const satisfies readonly TextResultFormat[];
+export const RESULT_EXPORT_FORMATS = [...AGENT_EXPORT_FORMATS, ...BACKEND_RESULT_FORMATS] as const satisfies readonly ResultExportFormat[];
+export const TABLE_EXPORT_FORMATS: readonly DbTableExportFormat[] = ["csv", "ndjson", "sql", "xlsx", "html"];
 
 export const exportFileName = (base: string, format: ResultExportFormat) => `${base}.${EXPORT_FORMAT[format].ext}`;
 
@@ -87,7 +97,7 @@ export function hasBytePreviews(rows: readonly DbValue[][]): boolean {
   return rows.some((r) => r.some((v) => v.t === "bytes" && v.v.hex.length < v.v.len * 2));
 }
 
-export function formatResults(format: ResultExportFormat, { engine, table, columns, rows }: ExportSource): string {
+export function formatResults(format: TextResultFormat, { engine, table, columns, rows }: ExportSource): string {
   const objects = () => {
     const keys = uniqueKeys(columns);
     return rows.map((r) => Object.fromEntries(keys.map((k, i) => [k, jsonValue(r[i])])));
