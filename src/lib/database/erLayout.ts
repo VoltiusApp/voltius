@@ -124,8 +124,11 @@ export function layoutEr(dagre: Dagre, snapshot: DbSchemaSnapshot, options: ErOp
   }
 
   const rowsOf = (id: string, names: string[]) => {
-    const columns = nodes.get(id)?.columns ?? [];
-    return names.map((name) => columns.findIndex((column) => column.name === name)).filter((row) => row >= 0);
+    const node = nodes.get(id);
+    if (!node) return [];
+    const hidden = node.more > 0 ? node.columns.length : -1;
+    return names.map((name) => node.columns.findIndex((column) => column.name === name))
+      .map((row) => (row >= 0 ? row : hidden)).filter((row) => row >= 0);
   };
   const nullable = new Map(tables.map((object) => [
     objectId(object), new Set(object.details.columns.filter((column) => column.nullable).map((column) => column.name)),
@@ -163,15 +166,27 @@ function anchorY(node: ErNode, rows: number[]) {
   return rows.length > 0 ? node.y + G.header + rows[0] * G.row + G.row / 2 : node.y + G.header / 2;
 }
 
+const nodeIndex = new WeakMap<ErNode[], Map<string, ErNode>>();
+
+function nodeById(layout: ErLayout, id: string) {
+  let index = nodeIndex.get(layout.nodes);
+  if (!index) {
+    index = new Map(layout.nodes.map((node) => [node.id, node]));
+    nodeIndex.set(layout.nodes, index);
+  }
+  return index.get(id);
+}
+
 export function edgePath(layout: ErLayout, edge: ErEdge): string {
-  const from = layout.nodes.find((node) => node.id === edge.from);
-  const to = layout.nodes.find((node) => node.id === edge.to);
+  const from = nodeById(layout, edge.from);
+  const to = nodeById(layout, edge.to);
   if (!from || !to) return "";
   const y1 = anchorY(from, edge.fromRows);
   const y2 = anchorY(to, edge.toRows);
   if (edge.from === edge.to) {
     const right = from.x + from.width;
-    const reach = right + G.rankSep / 2;
+    // Control points bound the curve, so the loop stays inside the margin and the grid's nodeSep.
+    const reach = right + G.margin;
     const spread = y1 === y2 ? G.row : 0;
     return `M ${right} ${y1} C ${reach} ${y1 - spread}, ${reach} ${y2 + spread}, ${right} ${y2}`;
   }

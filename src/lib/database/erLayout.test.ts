@@ -104,6 +104,23 @@ describe("layoutEr", () => {
     expect(y2).toBe(box.y + ER_GEOMETRY.header + ER_GEOMETRY.row * 0.5);
   });
 
+  it("a self-reference loop fits the margin and the gap to the next box", () => {
+    const employees = table(
+      "employees",
+      [pk("id"), column("manager_id", { nullable: true })],
+      [foreignKey(["manager_id"], "employees", ["id"])],
+    );
+    const zones = table("zones", [pk("id")]);
+    const l = layout(snapshot([employees, zones]));
+    const xs = points(edgePath(l, l.edges[0])).filter((_, i) => i % 2 === 0);
+    expect(node(l, "zones").y).toBe(node(l, "employees").y);
+    expect(Math.max(...xs)).toBeLessThan(node(l, "zones").x);
+
+    const alone = layout(snapshot([employees]));
+    const loneXs = points(edgePath(alone, alone.edges[0])).filter((_, i) => i % 2 === 0);
+    expect(Math.max(...loneXs)).toBeLessThanOrEqual(alone.width);
+  });
+
   it("edgePath runs from the key row to the referenced row", () => {
     const l = layout(shop);
     const from = node(l, "orders");
@@ -112,6 +129,18 @@ describe("layoutEr", () => {
     const [x1, y1, , , , , x2, y2] = points(edgePath(l, l.edges[0]));
     expect([x1, y1]).toEqual([from.x + from.width, from.y + ER_GEOMETRY.header + ER_GEOMETRY.row * 1.5]);
     expect([x2, y2]).toEqual([to.x, to.y + ER_GEOMETRY.header + ER_GEOMETRY.row * 0.5]);
+  });
+
+  it("edgePath leaves the left side when the target is to the left", () => {
+    const l = layout(shop);
+    const to = node(l, "customers");
+    const moved = { ...l, nodes: l.nodes.map((n) => (n.id === id("orders") ? { ...n, x: to.x + to.width + 100 } : n)) };
+    const from = node(moved, "orders");
+    const [x1, , c1, , c2, , x2] = points(edgePath(moved, moved.edges[0]));
+    expect(x1).toBe(from.x);
+    expect(x2).toBe(to.x + to.width);
+    expect(c1).toBeLessThan(x1);
+    expect(c2).toBeGreaterThan(x2);
   });
 
   it("unconnected tables go in a grid below the connected ones", () => {
@@ -153,12 +182,24 @@ describe("layoutEr", () => {
     const lines = table("line_items", [column("note"), pk("line"), pk("order_id")]);
     const shipments = table(
       "shipments",
-      [pk("id"), column("line"), column("order_id")],
+      [column("order_id"), pk("id"), column("line")],
       [foreignKey(["order_id", "line"], "line_items", ["order_id", "line"])],
     );
     const [edge] = layout(snapshot([lines, shipments])).edges;
-    expect(edge.fromRows).toEqual([2, 1]);
+    expect(edge.fromRows).toEqual([0, 2]);
     expect(edge.toRows).toEqual([2, 1]);
+  });
+
+  it("a key column past maxRows anchors on the +n more row", () => {
+    const filler = Array.from({ length: ER_GEOMETRY.maxRows + 4 }, (_, i) => column(`c${i}`));
+    const wide = table("wide", [...filler, column("customer_id")], [foreignKey(["customer_id"], "customers", ["id"])]);
+    const l = layout(snapshot([customers, wide]));
+    const [edge] = l.edges;
+    expect(edge.fromRows).toEqual([ER_GEOMETRY.maxRows]);
+    expect(edge.toRows).toEqual([0]);
+    const box = node(l, "wide");
+    const [, y1] = points(edgePath(l, edge));
+    expect(y1).toBe(box.y + ER_GEOMETRY.header + ER_GEOMETRY.maxRows * ER_GEOMETRY.row + ER_GEOMETRY.row / 2);
   });
 
   it("implicit SQLite target anchors toRows: []", () => {
