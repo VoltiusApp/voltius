@@ -871,7 +871,7 @@ function TableViewBar({ sessionId, session, onLocked }: { sessionId: string; ses
   const actions = useViewActions(sessionId, session, true);
   const running = isRunning(tab) && tab.view !== "data";
   return (
-    <div data-mobile-db-table-views className="shrink-0 flex items-center gap-2 px-4 pt-1 pb-2">
+    <div data-mobile-db-table-views className="shrink-0 flex items-center gap-2 min-h-13 px-4 pt-1 pb-2">
       <Pills
         value={tab.view}
         onChange={(view) => void setTableView(sessionId, view)}
@@ -885,7 +885,7 @@ function TableViewBar({ sessionId, session, onLocked }: { sessionId: string; ses
           key={a.key}
           data-view-action={a.key}
           {...HEADER_BUTTON}
-          className={`${HEADER_BUTTON.className} aria-disabled:opacity-50`}
+          className={`${HEADER_BUTTON.className} aria-disabled:opacity-40 aria-disabled:text-(--t-text-dim) disabled:opacity-40 disabled:text-(--t-text-dim)`}
           icon={a.icon}
           label={a.label}
           disabled={a.disabled}

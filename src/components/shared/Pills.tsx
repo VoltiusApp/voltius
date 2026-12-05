@@ -19,7 +19,7 @@ export function Pills<T extends string>({
   options: PillOption<T>[];
   value: T;
   onChange: (v: T) => void;
-  /** Given, a disabled option stays tappable and reports the tap here instead of changing the value. */
+  /** A tap on a disabled option lands here instead of changing the value. */
   onLocked?: (option: PillOption<T>) => void;
   labelled?: boolean;
 }) {
@@ -69,7 +69,6 @@ export function Pills<T extends string>({
         <button
           key={opt.value}
           type="button"
-          disabled={opt.disabled && !onLocked}
           aria-disabled={opt.disabled || undefined}
           title={opt.title}
           onClick={() => (opt.disabled ? onLocked?.(opt) : onChange(opt.value))}

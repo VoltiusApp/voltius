@@ -188,6 +188,7 @@ test("tapping Show in ER diagram on a table's Relations says it is for desktop a
     }));
   });
   const bar = within(document.querySelector<HTMLElement>("[data-mobile-db-table-views]")!);
+  expect(document.querySelector("[data-db-relations-summary]")?.textContent).toBe("database.table.relations.summary");
   const er = bar.getByRole("button", { name: "database.tools.er.show" });
   expect(er.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(er);

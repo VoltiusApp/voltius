@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { useDatabaseStore } from "@/stores/databaseStore";
@@ -31,6 +31,7 @@ export interface Section {
 const noteSelect = (item: Item) => (item.onOpen ? "" : " select-text");
 
 const TEMPLATE = "minmax(10rem, 1.2fr) minmax(8rem, 1fr) minmax(6rem, auto) minmax(12rem, 2fr)";
+const SUBGRID_ROW = "col-span-full grid grid-cols-subgrid items-center px-4 border-b border-b-(--t-border)";
 
 function Flags({ flags }: { flags: string[] }) {
   return (
@@ -51,10 +52,10 @@ function ItemName({ item }: { item: Item }) {
   );
 }
 
-function Row({ item, className, style, children }: { item: Item; className: string; style?: CSSProperties; children: ReactNode }) {
-  if (!item.onOpen) return <div className={className} style={style}>{children}</div>;
+function Row({ item, className, children }: { item: Item; className: string; children: ReactNode }) {
+  if (!item.onOpen) return <div className={className}>{children}</div>;
   return (
-    <button type="button" className={`${className} w-full text-left cursor-pointer hover:bg-(--t-bg-card-hover) active:bg-(--t-bg-card-hover)`} style={style} onClick={item.onOpen}>
+    <button type="button" className={`${className} w-full text-left cursor-pointer hover:bg-(--t-bg-card-hover) active:bg-(--t-bg-card-hover)`} onClick={item.onOpen}>
       {children}
     </button>
   );
@@ -64,17 +65,19 @@ function SectionTable({ section, label }: { section: Section; label: string }) {
   return (
     <section data-db-structure={section.key} className="flex flex-col">
       <h3 className="px-4 pt-4 pb-2 text-xs font-semibold text-(--t-text-secondary)">{label}</h3>
-      <div className="grid items-center gap-x-3 px-4 h-7 border-b border-b-(--t-border) text-(--t-text-dim)" style={{ gridTemplateColumns: TEMPLATE }}>
-        {section.heads.map((h, i) => <span key={i} className="truncate" style={COLUMN_LABEL_STYLE}>{h}</span>)}
+      <div className="grid gap-x-3" style={{ gridTemplateColumns: TEMPLATE }}>
+        <div className={`${SUBGRID_ROW} h-7 text-(--t-text-dim)`}>
+          {section.heads.map((h, i) => <span key={i} className="truncate" style={COLUMN_LABEL_STYLE}>{h}</span>)}
+        </div>
+        {section.items.map((item) => (
+          <Row key={item.key} item={item} className={`${SUBGRID_ROW} py-1.5`}>
+            <ItemName item={item} />
+            <span className="truncate font-mono text-xs text-(--t-text-secondary)" title={item.detail}>{item.detail}</span>
+            <Flags flags={item.flags} />
+            <span className={`truncate font-mono text-xs text-(--t-text-dim)${noteSelect(item)}`} title={item.note ?? undefined}>{item.note}</span>
+          </Row>
+        ))}
       </div>
-      {section.items.map((item) => (
-        <Row key={item.key} item={item} className="grid items-center gap-x-3 px-4 py-1.5 border-b border-b-(--t-border)" style={{ gridTemplateColumns: TEMPLATE }}>
-          <ItemName item={item} />
-          <span className="truncate font-mono text-xs text-(--t-text-secondary)" title={item.detail}>{item.detail}</span>
-          <Flags flags={item.flags} />
-          <span className={`truncate font-mono text-xs text-(--t-text-dim)${noteSelect(item)}`} title={item.note ?? undefined}>{item.note}</span>
-        </Row>
-      ))}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import type { DbConstraintDetail, DbIncomingKey, DbTableDetails } from "@/services/database";
 import { activeTab, relatedDatabase, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import type { TableRef } from "@/lib/database/sql";
+import { ruleLabels } from "@/lib/database/schemaObjects";
 import { formatNumber } from "@/utils/localeFormat";
 import { DetailSection, ReloadButton, detailsScroll, type Item, type Layout, type Section } from "./detailSections";
 import { tabShowsView } from "./tableViews";
@@ -16,11 +17,6 @@ const outgoing = (details: DbTableDetails): Relation[] =>
     key.kind === "foreign_key" && key.references ? [{ other: { schema: key.references.schema, table: key.references.table }, key }] : []);
 
 const incoming = (references: DbIncomingKey[]): Relation[] => references.map(({ schema, table, key }) => ({ other: { schema, table }, key }));
-
-const rules = (t: TFunction, { references }: DbConstraintDetail): string[] => [
-  references?.on_delete && t("database.table.relations.onDelete", { rule: references.on_delete }),
-  references?.on_update && t("database.table.relations.onUpdate", { rule: references.on_update }),
-].filter((f): f is string => !!f);
 
 export function relationsSummary(t: TFunction, details: DbTableDetails, references: DbIncomingKey[] | null): string {
   return t("database.table.relations.summary", {
@@ -46,8 +42,8 @@ export function RelationsView({ sessionId, session, layout }: { sessionId: strin
     key: `${other.schema}.${other.table}#${key.name ?? n}`,
     icon,
     name: label(other),
-    detail: `${key.columns.join(", ")} → ${key.references?.columns.join(", ") ?? ""}`,
-    flags: rules(t, key),
+    detail: key.references?.columns.length ? `${key.columns.join(", ")} → ${key.references.columns.join(", ")}` : key.columns.join(", "),
+    flags: ruleLabels(t, key.references?.on_delete, key.references?.on_update),
     note: key.name,
     onOpen: () => void openTable(sessionId, other, "data", relatedDatabase(session, tab.database, table.schema, other.schema)),
   }));

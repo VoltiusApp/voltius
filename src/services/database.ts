@@ -170,7 +170,7 @@ export function dbImportTable(args: {
   return invokeWithProgress("db_import_table", args);
 }
 
-/** Stops an import, dump, restore or comparison by its run id; a late cancel of the session would fail a committed write. */
+/** Stops a tool run by its run id; a late cancel of the session would fail a committed write. */
 export function dbToolCancel(runId: string): Promise<void> {
   return invoke("db_tool_cancel", { runId });
 }
@@ -504,7 +504,6 @@ export function dbDescribeTable(
 
 export interface DbIncomingKey { schema: string; table: string; key: DbConstraintDetail }
 
-/** The foreign keys of other tables that point at this one. */
 export function dbTableReferences(
   sessionId: string, database: string | null, table: { schema: string; table: string },
 ): Promise<DbIncomingKey[]> {

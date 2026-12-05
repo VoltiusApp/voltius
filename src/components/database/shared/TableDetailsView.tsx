@@ -185,6 +185,7 @@ export function TableDetailsView({ sessionId, session, layout, header = true }: 
   const { details, detailsLoading, view, table } = tab;
   const detailsError = tab.detailsError ?? (view === "relations" ? tab.referencesError : null);
   const triggers = table ? tableTriggers(schemaOf(session, tab.database).tree?.schemas.find((s) => s.name === table.schema), table.table) : [];
+  const summary = details && (view === "relations" ? relationsSummary(t, details, tab.references) : detailsSummary(t, details, triggers));
   let body: ReactNode = null;
   if (details) {
     body = view === "ddl" ? <Ddl ddl={details.ddl} engine={session.engine} layout={layout} />
@@ -206,12 +207,9 @@ export function TableDetailsView({ sessionId, session, layout, header = true }: 
   }
   return (
     <>
-      {header && details && (
-        <DetailsHeader
-          sessionId={sessionId}
-          session={session}
-          summary={view === "relations" ? relationsSummary(t, details, tab.references) : detailsSummary(t, details, triggers)}
-        />
+      {header && summary && <DetailsHeader sessionId={sessionId} session={session} summary={summary} />}
+      {!header && summary && view === "relations" && (
+        <p data-db-relations-summary className="shrink-0 px-6 pb-1 text-sm text-(--t-text-secondary) tabular-nums">{summary}</p>
       )}
       {detailsError && (
         <ErrorBanner

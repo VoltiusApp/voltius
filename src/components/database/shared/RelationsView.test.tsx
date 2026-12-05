@@ -46,9 +46,11 @@ const show = (layout: "table" | "list" = "table") =>
   render(<RelationsView sessionId={ID} session={useDatabaseStore.getState().sessions[ID]} layout={layout} />).container;
 const section = (container: HTMLElement, key: string) => container.querySelector<HTMLElement>(`[data-db-structure=${key}]`);
 
+const pickView = vi.fn();
+
 function ViewPills() {
   const session = useDatabaseStore((s) => s.sessions[ID]);
-  return <Pills labelled value="data" onChange={() => {}} options={useTableViewOptions(session)} />;
+  return <Pills labelled value="data" onChange={pickView} options={useTableViewOptions(session)} />;
 }
 
 afterEach(cleanup);
@@ -78,6 +80,8 @@ test("lists outgoing and incoming keys", () => {
   expect(incoming?.textContent).toContain("order_id → id");
   expect(incoming?.querySelectorAll("button")).toHaveLength(1);
   expect(container.textContent).toContain("database.table.head.rules");
+  const head = [...out!.querySelectorAll("span")].find((span) => span.textContent === "database.table.head.table")!;
+  expect(out!.querySelector("button")!.parentElement).toBe(head.parentElement!.parentElement);
 });
 
 test("opens the other table in the tab's database", () => {
@@ -116,6 +120,15 @@ test("on SQLite, a table in another attached schema is named with its schema", (
   expect(incoming?.textContent).toContain("aux.invoices");
 });
 
+test("on SQLite, a key to the implicit primary key shows only its own columns", () => {
+  reset("sqlite");
+  const main = { schema: "main", table: "orders" };
+  seed({ table: main, details: withKeys([fk("fk_customer", ["customer_id"], { schema: "main", table: "customers", columns: [] })]) });
+  const out = section(show(), "references");
+  expect(out?.textContent).toContain("customer_id");
+  expect(out?.textContent).not.toContain("→");
+});
+
 test("a table without foreign keys says so", () => {
   seed({});
   const container = show();
@@ -148,17 +161,22 @@ test("relations pill is greyed on a view, with the reason", () => {
   seed({}, "view");
   render(<ViewPills />);
   const pill = screen.getByRole<HTMLButtonElement>("button", { name: "database.table.views.relations" });
-  expect(pill.disabled).toBe(true);
+  expect(pill.disabled).toBe(false);
+  expect(pill.getAttribute("aria-disabled")).toBe("true");
   expect(pill.title).toBe("database.table.relations.viewHasNone");
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "database.table.views.structure" }).disabled).toBe(false);
+  fireEvent.click(pill);
+  expect(pickView).not.toHaveBeenCalled();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "database.table.views.structure" }).getAttribute("aria-disabled")).toBeNull();
 });
 
 test("relations pill is available on a table", () => {
   seed({});
   render(<ViewPills />);
   const pill = screen.getByRole<HTMLButtonElement>("button", { name: "database.table.views.relations" });
-  expect(pill.disabled).toBe(false);
+  expect(pill.getAttribute("aria-disabled")).toBeNull();
   expect(pill.title).toBe("");
+  fireEvent.click(pill);
+  expect(pickView).toHaveBeenCalledWith("relations");
 });
 
 test("the details view routes Relations and sums up its keys in the header", () => {

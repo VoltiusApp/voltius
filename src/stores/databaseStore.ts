@@ -407,6 +407,8 @@ const NO_RESULT = {
   runError: null, result: null, plan: null, resultsFilter: "", resultTable: null, resultSql: null, editSource: null, edits: NO_EDITS,
 } satisfies Partial<DbQueryTab>;
 
+const NO_DETAILS = { details: null, detailsError: null, references: null, referencesError: null } satisfies Partial<DbQueryTab>;
+
 const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab => ({
   id: crypto.randomUUID(),
   text: "",
@@ -418,11 +420,8 @@ const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab =
   rowLimit: DEFAULT_ROW_LIMIT,
   resultsFilter: "",
   resultTable: null,
-  details: null,
-  detailsError: null,
+  ...NO_DETAILS,
   detailsLoading: false,
-  references: null,
-  referencesError: null,
   table: null,
   view: "data",
   pendingDraft: null,
@@ -1106,7 +1105,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const tab = tabIn(sessionId, tabId);
       if (!s || !tab || tab.table || tab.tool || closeGuard(tab)) return false;
       const database = canonicalDatabase(s, name);
-      if (tab.database !== database) patch(sessionId, tabId, { ...NO_RESULT, details: null, detailsError: null, references: null, referencesError: null, database });
+      if (tab.database !== database) patch(sessionId, tabId, { ...NO_RESULT, ...NO_DETAILS, database });
       return true;
     },
 
