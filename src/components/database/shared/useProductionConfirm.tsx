@@ -1,6 +1,19 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import type { Connection } from "@/types";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
+import { connectionDisplayName } from "@/utils/connectionDisplayName";
+
+/** The host's name and environment, as a confirmation names them. */
+export const hostLabels = (t: TFunction, connection: Connection) => {
+  const environment = connection.database?.environment;
+  return { name: connectionDisplayName(connection), environment: environment && t(`database.form.environment.${environment}`) };
+};
+
+/** On a production host `key` names the host; `extra` follows it on every host. */
+export const confirmMessage = (t: TFunction, connection: Connection, key: string, values: Record<string, unknown>, extra?: string | false) =>
+  [connection.database?.environment === "production" && t(key, { ...values, ...hostLabels(t, connection) }), extra].filter(Boolean).join(" ");
 
 export interface ConfirmOptions {
   confirmLabel?: string;

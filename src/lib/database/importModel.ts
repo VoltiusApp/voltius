@@ -1,6 +1,7 @@
 import type { DbColumnNode, DbImportColumn } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
 import { typeCategory, valueProblem } from "./filters";
+import { firstReason } from "./tools";
 
 const sameName = (name: string) => name.trim().toLowerCase();
 
@@ -67,14 +68,12 @@ export interface ImportReadiness {
   inspecting: boolean;
 }
 
-export function importBlocker(state: ImportReadiness): string | null {
-  const reason = state.readOnly ? "readOnly"
-    : !state.connected ? "disconnected"
-    : state.busy ? "busy"
-    : !state.table ? "noTable"
-    : state.inspecting ? "inspecting"
-    : !state.file ? "noFile"
-    : state.mapped === 0 ? "noColumns"
-    : null;
-  return reason && `database.import.blocked.${reason}`;
-}
+export const importBlocker = (state: ImportReadiness) => firstReason("database.import.blocked", {
+  readOnly: state.readOnly,
+  disconnected: !state.connected,
+  busy: state.busy,
+  noTable: !state.table,
+  inspecting: state.inspecting,
+  noFile: !state.file,
+  noColumns: state.mapped === 0,
+});

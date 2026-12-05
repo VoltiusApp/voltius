@@ -25,6 +25,9 @@ pub struct DbError {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub row: Option<String>,
+    /// The script statement a restore stopped before.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub statement: Option<u32>,
 }
 
 impl DbError {
@@ -33,6 +36,7 @@ impl DbError {
             kind,
             message: message.into(),
             row: None,
+            statement: None,
         }
     }
 

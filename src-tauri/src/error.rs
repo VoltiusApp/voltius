@@ -325,7 +325,9 @@ impl Classify for voltius_db::DbError {
     }
 
     fn error_params(&self) -> Vec<(&'static str, String)> {
-        self.row.iter().map(|row| ("row", row.clone())).collect()
+        let row = self.row.iter().map(|row| ("row", row.clone()));
+        let statement = self.statement.iter().map(|n| ("statement", n.to_string()));
+        row.chain(statement).collect()
     }
 }
 

@@ -8,7 +8,7 @@ export interface PickedImportFile {
   release(): Promise<void>;
 }
 
-const IMPORT_FILTERS = [{ name: "CSV", extensions: ["csv", "tsv", "txt"] }];
+const IMPORT_EXTENSIONS = ["csv", "tsv", "txt"];
 
 function baseName(path: string): string {
   return path.split(/[/\\]/).pop() || path;
@@ -29,10 +29,15 @@ async function pickStaged(onStaging: () => void): Promise<PickedImportFile | nul
 }
 
 /** `onStaging` runs once a mobile pick starts being copied, which can take a while for a large file. */
-export async function pickImportFile(onStaging: () => void = () => {}): Promise<PickedImportFile | null> {
+export async function pickLocalFile(
+  { extensions }: { extensions: string[] },
+  onStaging: () => void = () => {},
+): Promise<PickedImportFile | null> {
   const platform = getPlatformSync();
   if (platform === "android" || platform === "ios") return pickStaged(onStaging);
-  const path = await openSystemDialog({ multiple: false, filters: IMPORT_FILTERS });
+  const path = await openSystemDialog({ multiple: false, filters: [{ name: extensions.join(", "), extensions }] });
   if (typeof path !== "string") return null;
   return { path, name: baseName(path), release: async () => {} };
 }
+
+export const pickImportFile = (onStaging?: () => void) => pickLocalFile({ extensions: IMPORT_EXTENSIONS }, onStaging);

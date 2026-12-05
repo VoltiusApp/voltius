@@ -3,7 +3,10 @@ import type { DatabaseEngine } from "@/types";
 import type { ActionChoice } from "@/components/database/shared/ExportControls";
 import type { TableRef } from "./sql";
 
-export type DbToolKind = "import";
+export type DbToolKind = "import" | "dump" | "restore";
+
+/** Where a tool is offered besides the Tools menu: a table's menu opens it on that table. */
+export type DbToolTarget = "table" | "database";
 
 export interface DbToolTab {
   kind: DbToolKind;
@@ -15,6 +18,7 @@ export interface DbTool {
   labelKey: string;
   descriptionKey: string;
   writes: boolean;
+  targets: readonly DbToolTarget[];
   engines: readonly DatabaseEngine[] | "all";
   keywords: readonly string[];
 }
@@ -25,8 +29,27 @@ export const DB_TOOLS: Record<DbToolKind, DbTool> = {
     labelKey: "database.tools.import.title",
     descriptionKey: "database.tools.import.description",
     writes: true,
+    targets: ["table"],
     engines: "all",
     keywords: ["import", "csv", "load", "upload", "rows"],
+  },
+  dump: {
+    icon: "lucide:database-backup",
+    labelKey: "database.tools.dump.title",
+    descriptionKey: "database.tools.dump.description",
+    writes: false,
+    targets: ["table", "database"],
+    engines: "all",
+    keywords: ["dump", "backup", "export", "sql", "schema", "pg_dump", "mysqldump"],
+  },
+  restore: {
+    icon: "lucide:archive-restore",
+    labelKey: "database.tools.restore.title",
+    descriptionKey: "database.tools.restore.description",
+    writes: true,
+    targets: ["database"],
+    engines: "all",
+    keywords: ["restore", "load", "run", "script", "sql", "file", "backup"],
   },
 };
 
@@ -42,10 +65,15 @@ export function toolUnavailable(kind: DbToolKind, { engine, readOnly, connected 
   return connected ? null : "database.tools.reason.disconnected";
 }
 
+export const firstReason = (prefix: string, reasons: Record<string, boolean>): string | null => {
+  const hit = Object.entries(reasons).find(([, holds]) => holds);
+  return hit ? `${prefix}.${hit[0]}` : null;
+};
+
 export const toolChoiceLabel = (t: TFunction, kind: DbToolKind) => t("database.tools.choice", { tool: t(DB_TOOLS[kind].labelKey) });
 
-export function toolChoices(t: TFunction, ctx: DbToolContext, open: (kind: DbToolKind) => void): ActionChoice[] {
-  return DB_TOOL_KINDS.map((kind) => {
+export function toolChoices(t: TFunction, ctx: DbToolContext, open: (kind: DbToolKind) => void, target?: DbToolTarget): ActionChoice[] {
+  return DB_TOOL_KINDS.filter((kind) => !target || DB_TOOLS[kind].targets.includes(target)).map((kind) => {
     const reason = toolUnavailable(kind, ctx);
     return {
       key: kind,

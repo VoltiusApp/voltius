@@ -23,6 +23,7 @@ describe("database tool commands", () => {
 
   test("one command per tool, named after it", () => {
     expect(label()).toBe("Database: Import CSV…");
+    expect(commands.map((c) => c.id)).toEqual(["database.tool.import", "database.tool.dump", "database.tool.restore"]);
   });
 
   test("with a terminal active the guard says a database tab is needed and does not proceed", () => {

@@ -10,10 +10,9 @@ import {
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
-import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber } from "@/utils/localeFormat";
 import { SqlPreview } from "./SqlEditor";
-import { useProductionConfirm } from "./useProductionConfirm";
+import { hostLabels, useProductionConfirm } from "./useProductionConfirm";
 import type { CellEditing } from "./ResultCell";
 
 export interface ResultEditing {
@@ -70,12 +69,7 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
   const production = useProductionConfirm(
     environment,
     () => { if (plan) void applyChanges(sessionId, plan); },
-    t("database.workspace.edit.productionMessage", {
-      count,
-      n: formatNumber(count),
-      name: connectionDisplayName(connection),
-      environment: environment && t(`database.form.environment.${environment}`),
-    }),
+    t("database.workspace.edit.productionMessage", { count, n: formatNumber(count), ...hostLabels(t, connection) }),
   );
   return {
     plan,

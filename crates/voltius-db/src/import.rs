@@ -113,13 +113,13 @@ pub struct CsvPreview {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Encoding {
+pub(crate) enum Encoding {
     Utf8,
     Windows1252,
 }
 
 impl Encoding {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Encoding::Utf8 => "UTF-8",
             Encoding::Windows1252 => "Windows-1252",
@@ -134,7 +134,7 @@ impl Encoding {
         }
     }
 
-    fn decode(self, bytes: &[u8]) -> String {
+    pub(crate) fn decode(self, bytes: &[u8]) -> String {
         match self {
             Encoding::Utf8 => String::from_utf8_lossy(bytes).into_owned(),
             Encoding::Windows1252 => bytes
@@ -173,7 +173,7 @@ fn count_outside_quotes(line: &[u8], needle: u8) -> usize {
     count
 }
 
-fn read_error(e: impl std::fmt::Display) -> DbError {
+pub(crate) fn read_error(e: impl std::fmt::Display) -> DbError {
     DbError::new(DbErrorKind::Other, format!("Cannot read the file: {e}"))
 }
 
@@ -351,7 +351,7 @@ pub(crate) fn cancelled() -> DbError {
     )
 }
 
-fn grouped(n: u64) -> String {
+pub(crate) fn grouped(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, c) in digits.char_indices() {
@@ -402,14 +402,14 @@ pub fn inspect(path: &Path, format: &CsvFormat) -> Result<CsvPreview, DbError> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{Collected, ExecOptions, Transport, Value};
     use std::io::Write;
     use std::sync::atomic::Ordering;
     use tempfile::{NamedTempFile, TempDir};
 
-    fn file(bytes: &[u8]) -> NamedTempFile {
+    pub(crate) fn file(bytes: &[u8]) -> NamedTempFile {
         let mut f = NamedTempFile::new().unwrap();
         f.write_all(bytes).unwrap();
         f.flush().unwrap();
@@ -567,13 +567,13 @@ mod tests {
 
     const TABLE: &str = "CREATE TABLE t (id INTEGER PRIMARY KEY CHECK (id > 0), name TEXT)";
 
-    async fn database(dir: &TempDir, read_only: bool) -> Box<dyn Session> {
+    pub(crate) async fn database(dir: &TempDir, read_only: bool) -> Box<dyn Session> {
         let path = Some(dir.path().join("import.db"));
         let opts = crate::sqlite::test_options(path, read_only);
         crate::connect(opts, Transport::Tcp).await.unwrap()
     }
 
-    async fn table(dir: &TempDir, seed: &[i64]) -> Box<dyn Session> {
+    pub(crate) async fn table(dir: &TempDir, seed: &[i64]) -> Box<dyn Session> {
         let mut session = database(dir, false).await;
         run(session.as_mut(), TABLE).await;
         for id in seed {
@@ -583,7 +583,7 @@ mod tests {
         session
     }
 
-    async fn run(session: &mut dyn Session, sql: &str) -> Vec<Vec<Value>> {
+    pub(crate) async fn run(session: &mut dyn Session, sql: &str) -> Vec<Vec<Value>> {
         let mut sink = Collected::default();
         let opts = ExecOptions::rows(10, 10);
         session.execute(sql, &opts, &mut sink).await.unwrap();

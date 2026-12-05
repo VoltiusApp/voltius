@@ -521,10 +521,6 @@
       "tablesLoading": "Tabellen werden geladen…",
       "noTables": "Diese Datenbank hat keine Tabelle zum Importieren",
       "file": "Datei",
-      "noFile": "Keine Datei gewählt",
-      "choose": "Datei wählen…",
-      "chooseAnother": "Andere wählen…",
-      "reading": "Datei wird gelesen…",
       "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
       "delimiter": "Trennzeichen",
       "delimiters": {
@@ -570,7 +566,6 @@
       "doneReplaced_other": "{{n}} Zeilen in {{seconds}} s importiert, ersetzt: {{replaced}}",
       "cancelled": "Import abgebrochen.",
       "unchanged": "Nichts wurde importiert: Die Tabelle ist unverändert.",
-      "tryAgain": "Erneut versuchen",
       "productionMessage": "Die Zeilen der Datei werden in {{table}} auf {{name}} ({{environment}}) geschrieben.",
       "productionTitle": "In Produktion importieren?",
       "replaceTitle": "Alle Zeilen von {{table}} ersetzen?",
@@ -585,6 +580,111 @@
         "noColumns": "Ordne mindestens eine Dateispalte einer Tabellenspalte zu"
       }
     },
+    "dump": {
+      "contents": "Inhalt",
+      "structure": "Struktur",
+      "structureHint": "CREATE-Anweisungen für die Tabellen und Sichten",
+      "data": "Daten",
+      "dataHint": "INSERT-Anweisungen für jede Zeile der Tabellen",
+      "drop": "Vorhandene Objekte zuerst löschen",
+      "dropHint": "Fügt vor jedem CREATE ein DROP … IF EXISTS ein, damit eine Wiederherstellung sie ersetzt",
+      "dropNeedsStructure": "Benötigt Struktur: Ein DROP steht nur vor einem CREATE",
+      "notIncluded": {
+        "postgres": "Trigger, Routinen, Berechtigungen, Schemas, Typen und Enums, Erweiterungen und eigenständige Sequenzen sind nicht enthalten; Sequenzen, die zu Spalten gehören, schon. Partitionierte Tabellen werden als normale Tabellen neu angelegt.",
+        "mssql": "Trigger, Routinen, Berechtigungen, Schemas, benutzerdefinierte Typen und Sequenzen sind nicht enthalten.",
+        "mysql": "Trigger, Routinen, Events und Berechtigungen sind nicht enthalten.",
+        "mariadb": "Trigger, Routinen, Events, Berechtigungen und Sequenzen sind nicht enthalten."
+      },
+      "objects": "Tabellen und Sichten",
+      "loading": "Tabellen werden geladen…",
+      "empty": "Diese Datenbank hat keine Tabellen oder Sichten",
+      "chosen_one": "{{n}} von {{total}} ausgewählt",
+      "chosen_other": "{{n}} von {{total}} ausgewählt",
+      "all": "Alle",
+      "none": "Keine",
+      "save": "Speichern unter…",
+      "saveAgain": "Erneut speichern…",
+      "rows_one": "{{n}} Zeile",
+      "rows_other": "{{n}} Zeilen",
+      "progress": "{{done}} von {{total}} Objekten · {{rows}}",
+      "done_one": "{{n}} Objekt mit {{rows}} ({{size}}) in {{seconds}} s gesichert",
+      "done_other": "{{n}} Objekte mit {{rows}} ({{size}}) in {{seconds}} s gesichert",
+      "cancelled": "Dump abgebrochen.",
+      "noFile": "Es wurde keine Datei gespeichert.",
+      "blocked": {
+        "disconnected": "Verbinde dich mit der Datenbank, um sie zu sichern",
+        "noDatabase": "Wähle zuerst eine Datenbank",
+        "busy": "Warte, bis die laufende Abfrage, der Export oder das Werkzeug fertig ist",
+        "loading": "Warte, bis die Tabellen geladen sind",
+        "noObjects": "Wähle mindestens eine Tabelle oder Sicht",
+        "nothing": "Wähle Struktur, Daten oder beides",
+        "running": "Warte, bis der Dump fertig ist"
+      }
+    },
+    "restore": {
+      "file": "Datei",
+      "fileDetails_one": "{{n}} Anweisung · {{size}} · {{encoding}}",
+      "fileDetails_other": "{{n}} Anweisungen · {{size}} · {{encoding}}",
+      "options": "Optionen",
+      "target": "Ziel",
+      "into": "In {{database}} auf {{host}}",
+      "intoHost": "In {{host}}",
+      "otherEngine": "Dieser Dump stammt aus {{engine}}; diese Verbindung ist {{target}}.",
+      "otherDatabase": "Dieser Dump stammt aus {{database}}, nicht aus {{target}}.",
+      "usesDatabase": "Anweisung {{n}} wechselt mit USE die Datenbank, die Anweisungen danach laufen dort.",
+      "transaction": "In einer Transaktion ausführen",
+      "transactionHint": "Schlägt eine Anweisung fehl oder brichst du ab, wird alles zurückgerollt",
+      "managesTransactions": "Anweisung {{n}} verwaltet Transaktionen selbst, daher kann das Skript nicht in einer laufen",
+      "implicitCommit": "Bei MySQL und MariaDB schreibt jedes CREATE, ALTER oder DROP fest, was davor lief: Eine Transaktion schützt also nur die Anweisungen nach der letzten Strukturänderung.",
+      "onError": "Bei Fehler",
+      "stop": "Beim ersten Fehler anhalten",
+      "continue": "Weitermachen und Fehler auflisten",
+      "savepoint": "Jede Anweisung läuft unter einem Savepoint, damit ein Fehler die anderen nicht rückgängig macht; das ist langsamer.",
+      "statementsTitle": "Anweisungen",
+      "statements_one": "{{n}} Anweisung in der Datei",
+      "statements_other": "{{n}} Anweisungen in der Datei",
+      "drops_one": "{{n}} Anweisung löscht Objekte",
+      "drops_other": "{{n}} Anweisungen löschen Objekte",
+      "more_one": "… und {{n}} weitere",
+      "more_other": "… und {{n}} weitere",
+      "previewEmpty": "Wähle eine .sql-Datei, um ihre Anweisungen zu sehen.",
+      "errors_one": "{{n}} Anweisung fehlgeschlagen",
+      "errors_other": "{{n}} Anweisungen fehlgeschlagen",
+      "errorsShown": "die ersten {{n}} angezeigt",
+      "button": "Wiederherstellen",
+      "run_one": "{{n}} Anweisung in {{database}} ausführen",
+      "run_other": "{{n}} Anweisungen in {{database}} ausführen",
+      "progress": "{{done}} von {{total}} Anweisungen",
+      "progressErrors_one": "{{done}} von {{total}} Anweisungen · {{n}} fehlgeschlagen",
+      "progressErrors_other": "{{done}} von {{total}} Anweisungen · {{n}} fehlgeschlagen",
+      "done_one": "{{n}} Anweisung in {{seconds}} s ausgeführt",
+      "done_other": "{{n}} Anweisungen in {{seconds}} s ausgeführt",
+      "doneErrors_one": "Fertig in {{seconds}} s: {{done}} ausgeführt, {{n}} fehlgeschlagen",
+      "doneErrors_other": "Fertig in {{seconds}} s: {{done}} ausgeführt, {{n}} fehlgeschlagen",
+      "cancelled": "Wiederherstellung abgebrochen.",
+      "cancelledBefore": "Wiederherstellung vor Anweisung {{n}} abgebrochen.",
+      "rolledBack": "Die Transaktion wurde zurückgerollt: Nichts hat sich geändert.",
+      "kept": "Die Anweisungen davor bleiben angewendet.",
+      "keptBeforeStructure": "Anweisungen bis zum letzten CREATE, ALTER oder DROP davor bleiben angewendet; der Rest wurde zurückgerollt.",
+      "productionTitle": "In Produktion wiederherstellen?",
+      "productionMessage_one": "Die {{n}} Anweisung des Skripts läuft auf {{database}} auf {{name}} ({{environment}}).",
+      "productionMessage_other": "Die {{n}} Anweisungen des Skripts laufen auf {{database}} auf {{name}} ({{environment}}).",
+      "noTransactionTitle": "Ohne Transaktion ausführen?",
+      "noTransactionMessage": "Jede Anweisung bleibt, sobald sie gelaufen ist: Schlägt eine fehl oder brichst du ab, bleiben die davor angewendet.",
+      "dropsTitle": "Skript ausführen, das Objekte löscht?",
+      "dropsMessage_one": "{{n}} Anweisung des Skripts löscht Objekte in {{database}}.",
+      "dropsMessage_other": "{{n}} Anweisungen des Skripts löschen Objekte in {{database}}.",
+      "blocked": {
+        "readOnly": "Wiederherstellen ist aus: Diese Verbindung ist schreibgeschützt",
+        "disconnected": "Verbinde dich mit der Datenbank, um wiederherzustellen",
+        "noDatabase": "Wähle zuerst eine Datenbank",
+        "busy": "Warte, bis die laufende Abfrage, der Export oder das Werkzeug fertig ist",
+        "inspecting": "Warte, bis die Datei gelesen ist",
+        "noFile": "Wähle eine .sql-Datei zum Wiederherstellen",
+        "empty": "Die Datei enthält keine Anweisungen",
+        "running": "Warte, bis die Wiederherstellung fertig ist"
+      }
+    },
     "tools": {
       "menu": "Werkzeuge",
       "choice": "{{tool}}…",
@@ -592,12 +692,27 @@
         "title": "CSV importieren",
         "description": "Zeilen aus einer CSV-Datei in eine Tabelle laden"
       },
+      "dump": {
+        "title": "SQL-Dump",
+        "description": "Tabellen und Sichten als SQL-Skript speichern: Struktur, Daten oder beides"
+      },
+      "restore": {
+        "title": "Aus SQL wiederherstellen",
+        "description": "Eine SQL-Skriptdatei, etwa einen Dump, auf dieser Datenbank ausführen"
+      },
       "reason": {
         "readOnly": "Nicht verfügbar: Diese Verbindung ist schreibgeschützt",
         "disconnected": "Verbinde dich zuerst mit der Datenbank",
         "engine": "Für diese Datenbank-Engine nicht verfügbar",
         "noDatabaseTab": "Öffne zuerst einen Datenbank-Tab"
-      }
+      },
+      "file": {
+        "none": "Keine Datei gewählt",
+        "choose": "Datei wählen…",
+        "chooseAnother": "Andere wählen…",
+        "reading": "Datei wird gelesen…"
+      },
+      "tryAgain": "Erneut versuchen"
     }
   }
 }

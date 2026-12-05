@@ -489,10 +489,6 @@
       "tablesLoading": "正在加载表…",
       "noTables": "此数据库没有可导入的表",
       "file": "文件",
-      "noFile": "未选择文件",
-      "choose": "选择文件…",
-      "chooseAnother": "选择其他文件…",
-      "reading": "正在读取文件…",
       "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
       "delimiter": "分隔符",
       "delimiters": {
@@ -533,7 +529,6 @@
       "doneReplaced_other": "已在 {{seconds}} 秒内导入 {{n}} 行，替换 {{replaced}} 行",
       "cancelled": "导入已取消。",
       "unchanged": "未导入任何内容：表保持不变。",
-      "tryAgain": "重试",
       "productionMessage": "文件中的行将写入 {{name}}（{{environment}}）上的 {{table}}。",
       "productionTitle": "要导入到生产环境吗？",
       "replaceTitle": "要替换 {{table}} 的所有行吗？",
@@ -548,6 +543,97 @@
         "noColumns": "至少将一个文件列映射到表列"
       }
     },
+    "dump": {
+      "contents": "内容",
+      "structure": "结构",
+      "structureHint": "表和视图的 CREATE 语句",
+      "data": "数据",
+      "dataHint": "表中每一行的 INSERT 语句",
+      "drop": "先删除已有对象",
+      "dropHint": "在每个 CREATE 前加上 DROP … IF EXISTS，恢复时会替换它们",
+      "dropNeedsStructure": "需要结构：DROP 只出现在 CREATE 之前",
+      "notIncluded": {
+        "postgres": "不包含触发器、例程、权限、模式、类型和枚举、扩展及独立序列；列所属的序列会包含。分区表会重建为普通表。",
+        "mssql": "不包含触发器、例程、权限、模式、用户定义类型和序列。",
+        "mysql": "不包含触发器、例程、事件和权限。",
+        "mariadb": "不包含触发器、例程、事件、权限和序列。"
+      },
+      "objects": "表和视图",
+      "loading": "正在加载表…",
+      "empty": "此数据库没有表或视图",
+      "chosen_other": "已选 {{n}} / {{total}}",
+      "all": "全选",
+      "none": "全不选",
+      "save": "另存为…",
+      "saveAgain": "再次保存…",
+      "rows_other": "{{n}} 行",
+      "progress": "{{done}} / {{total}} 个对象 · {{rows}}",
+      "done_other": "已在 {{seconds}} 秒内导出 {{n}} 个对象，共 {{rows}}（{{size}}）",
+      "cancelled": "导出已取消。",
+      "noFile": "未保存任何文件。",
+      "blocked": {
+        "disconnected": "请连接数据库后再导出",
+        "noDatabase": "请先选择数据库",
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "loading": "请等待表加载完成",
+        "noObjects": "请至少选择一个表或视图",
+        "nothing": "请选择结构、数据或两者",
+        "running": "请等待导出完成"
+      }
+    },
+    "restore": {
+      "file": "文件",
+      "fileDetails_other": "{{n}} 条语句 · {{size}} · {{encoding}}",
+      "options": "选项",
+      "target": "目标",
+      "into": "到 {{host}} 上的 {{database}}",
+      "intoHost": "到 {{host}}",
+      "otherEngine": "此转储来自 {{engine}}；当前连接是 {{target}}。",
+      "otherDatabase": "此转储来自 {{database}}，而不是 {{target}}。",
+      "usesDatabase": "第 {{n}} 条语句用 USE 切换了数据库，之后的语句会在那里运行。",
+      "transaction": "在一个事务中运行",
+      "transactionHint": "如果某条语句失败或你取消，全部回滚",
+      "managesTransactions": "第 {{n}} 条语句自行管理事务，因此脚本无法在一个事务中运行",
+      "implicitCommit": "在 MySQL 和 MariaDB 中，每个 CREATE、ALTER 或 DROP 都会提交它之前运行的内容，因此一个事务只保护最后一次结构变更之后的语句。",
+      "onError": "出错时",
+      "stop": "在第一个错误处停止",
+      "continue": "继续并列出错误",
+      "savepoint": "每条语句都在保存点下运行，失败不会撤销其他语句，但速度更慢。",
+      "statementsTitle": "语句",
+      "statements_other": "文件中有 {{n}} 条语句",
+      "drops_other": "{{n}} 条语句会删除对象",
+      "more_other": "… 还有 {{n}} 条",
+      "previewEmpty": "选择一个 .sql 文件以查看其语句。",
+      "errors_other": "{{n}} 条语句失败",
+      "errorsShown": "仅显示前 {{n}} 条",
+      "button": "恢复",
+      "run_other": "在 {{database}} 上运行 {{n}} 条语句",
+      "progress": "{{done}} / {{total}} 条语句",
+      "progressErrors_other": "{{done}} / {{total}} 条语句 · {{n}} 条失败",
+      "done_other": "已在 {{seconds}} 秒内运行 {{n}} 条语句",
+      "doneErrors_other": "{{seconds}} 秒内完成：{{done}} 条成功，{{n}} 条失败",
+      "cancelled": "恢复已取消。",
+      "cancelledBefore": "恢复已在第 {{n}} 条语句之前取消。",
+      "rolledBack": "事务已回滚：没有任何更改。",
+      "kept": "在它之前运行的语句仍然生效。",
+      "keptBeforeStructure": "在它之前最后一个 CREATE、ALTER 或 DROP 及之前的语句仍然生效；其余已回滚。",
+      "productionTitle": "在生产环境中恢复？",
+      "productionMessage_other": "脚本的 {{n}} 条语句将在 {{name}}（{{environment}}）的 {{database}} 上运行。",
+      "noTransactionTitle": "不使用事务运行？",
+      "noTransactionMessage": "每条语句运行后即保留：如果某条失败或你取消，之前的语句仍然生效。",
+      "dropsTitle": "运行会删除对象的脚本？",
+      "dropsMessage_other": "脚本中有 {{n}} 条语句会删除 {{database}} 中的对象。",
+      "blocked": {
+        "readOnly": "恢复已关闭：此连接为只读",
+        "disconnected": "请连接数据库后再恢复",
+        "noDatabase": "请先选择数据库",
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "inspecting": "请等待文件读取完成",
+        "noFile": "请选择要恢复的 .sql 文件",
+        "empty": "文件中没有可运行的语句",
+        "running": "请等待恢复完成"
+      }
+    },
     "tools": {
       "menu": "工具",
       "choice": "{{tool}}…",
@@ -555,12 +641,27 @@
         "title": "导入 CSV",
         "description": "将 CSV 文件中的行加载到表中"
       },
+      "dump": {
+        "title": "导出为 SQL",
+        "description": "将表和视图保存为 SQL 脚本：结构、数据或两者"
+      },
+      "restore": {
+        "title": "从 SQL 恢复",
+        "description": "在此数据库上运行 SQL 脚本文件，例如转储文件"
+      },
       "reason": {
         "readOnly": "不可用：此连接为只读",
         "disconnected": "请先连接到数据库",
         "engine": "此数据库引擎不支持",
         "noDatabaseTab": "请先打开一个数据库标签页"
-      }
+      },
+      "file": {
+        "none": "未选择文件",
+        "choose": "选择文件…",
+        "chooseAnother": "选择其他文件…",
+        "reading": "正在读取文件…"
+      },
+      "tryAgain": "重试"
     }
   }
 }

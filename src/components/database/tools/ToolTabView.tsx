@@ -8,6 +8,9 @@ import { DB_TOOLS, type DbToolKind } from "@/lib/database/tools";
 import { tableLabel } from "@/lib/database/sql";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { ImportTool } from "./import/ImportTool";
+import { DumpTool } from "./dump/DumpTool";
+import { RestoreTool } from "./restore/RestoreTool";
+import { toolDatabase } from "./shared/toolDatabase";
 
 export interface ToolViewProps {
   sessionId: string;
@@ -18,14 +21,13 @@ export interface ToolViewProps {
   layout: "desktop" | "mobile";
 }
 
-export const TOOL_VIEWS: Record<DbToolKind, ComponentType<ToolViewProps>> = { import: ImportTool };
+export const TOOL_VIEWS: Record<DbToolKind, ComponentType<ToolViewProps>> = { import: ImportTool, dump: DumpTool, restore: RestoreTool };
 
 export function toolTabHeading(t: TFunction, session: DbSessionState, tab: DbQueryTab) {
   if (!tab.tool) return null;
   const tool = DB_TOOLS[tab.tool.kind];
   const table = tab.tool.table && tableLabel(session.engine, tab.tool.table);
-  const database = tab.database ?? session.databases?.default ?? null;
-  return { kind: tab.tool.kind, tool, title: t(tool.labelKey), detail: [table, database].filter(Boolean).join(" · ") };
+  return { kind: tab.tool.kind, tool, title: t(tool.labelKey), detail: [table, toolDatabase(session, tab)].filter(Boolean).join(" · ") };
 }
 
 export function ToolTabView({ sessionId, session, connection, connected }: {

@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The database explorer and the mobile Tables screen list each schema's routines, triggers and sequences, and an expanded table shows its keys, indexes, checks and triggers. Open any routine, trigger or sequence to read its definition in a new query tab, and a table's Structure lists its triggers. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Pin tables and other database objects to keep them at the top of the explorer and the mobile Tables screen, next to the ones you opened recently. Tables show an estimated row count, and Ctrl+K (or the search field on mobile) finds tables, views, routines, triggers, sequences and saved queries of the open database host, with a "Search N more databases" row for the databases not loaded yet. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Import a CSV or TSV file into a table: map its columns, check a typed preview, then import in one transaction with progress and cancel, on desktop and mobile. Tools now open as tabs, from the explorer's Tools menu, a table's menu, or Ctrl+K. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Dump a database or chosen tables to a SQL file (structure, data or both) and restore a SQL file, without pg_dump or mysqldump on the host, on desktop and mobile. Restores run in one transaction when the script allows it and report each failed statement. Thanks to @KyuubiDDragon, whose #996 was the reference.
 
 ## [0.90.1] - 2026-12-03
 
