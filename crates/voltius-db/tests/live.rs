@@ -1,3 +1,5 @@
+use futures_util::FutureExt;
+use std::panic::AssertUnwindSafe;
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
@@ -7,11 +9,12 @@ use voltius_db::{
     ConstraintKind, ConstraintTarget, CopyMode, CopyNote, CopyPlan, CopyRequest, CopySummary,
     CsvFormat, DataDiffRequest, DataDiffSummary, DbError, DbErrorKind, DiffEntry, DiffKind,
     DumpObject, DumpRequest, EditTarget, EndMode, EndOutcome, EndTarget, Engine, ExecOptions,
-    ExportFormat, FilterOp, ImportColumn, ImportRequest, ObjectKind, ObjectRef, Origin,
-    RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary, RoutineKind, RowChange,
-    RowDiffKind, RowFilter, RowValues, RowsRequest, SchemaDiff, SchemaNode, SchemaSnapshot,
-    SchemaTree, ServerActivity, ServerSession, Session, SessionState, SortKey, TableKind, TableRef,
-    TlsMode, TlsOptions, Transport, TxState, Value, ValueKind,
+    ExportFormat, FilterOp, Grant, GrantObject, GrantObjectKind, GrantState, ImportColumn,
+    ImportRequest, ObjectKind, ObjectRef, Origin, Principal, PrincipalChange, PrincipalId,
+    PrincipalKind, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary, RoutineKind,
+    RowChange, RowDiffKind, RowFilter, RowValues, RowsRequest, SchemaDiff, SchemaNode,
+    SchemaSnapshot, SchemaTree, ServerActivity, ServerSession, Session, SessionState, SortKey,
+    TableKind, TableRef, TlsMode, TlsOptions, Transport, TxState, UsersNote, Value, ValueKind,
 };
 
 struct Case {
@@ -2967,6 +2970,494 @@ async fn check_monitor(case: &Case, opts: &ConnectOptions) {
     monitor.close().await;
 }
 
+const USER: &str = "voltius_u_user";
+const ROLE: &str = "voltius_u_role";
+const HOSTILE: &str = "voltius_u_a\"b'c]d`x@h é";
+const ATOMIC: &str = "voltius_u_atomic";
+const FIRST_PASSWORD: &str = "Volt'ius-u-1";
+const SECOND_PASSWORD: &str = "Volt'ius-u-2";
+
+struct UserFixtures {
+    setup: &'static [&'static str],
+    teardown: &'static [&'static str],
+    table: GrantObject,
+    column: GrantObject,
+    container: GrantObject,
+    container_privilege: &'static str,
+    routine: GrantObject,
+}
+
+fn grant_object(
+    kind: GrantObjectKind,
+    schema: Option<&str>,
+    name: Option<&str>,
+    detail: Option<&str>,
+) -> GrantObject {
+    GrantObject {
+        kind,
+        schema: schema.map(Into::into),
+        name: name.map(Into::into),
+        detail: detail.map(Into::into),
+    }
+}
+
+fn user_fixtures(engine: Engine) -> UserFixtures {
+    use GrantObjectKind as K;
+    let (schema, table) = match engine {
+        Engine::Mysql | Engine::Mariadb => ("voltius", "voltius_u_t"),
+        _ => ("voltius_u_s", "t"),
+    };
+    let table_object = grant_object(K::Table, Some(schema), Some(table), None);
+    let column = grant_object(K::Column, Some(schema), Some(table), Some("note"));
+    match engine {
+        Engine::Postgres => UserFixtures {
+            setup: &[
+                "CREATE SCHEMA voltius_u_s",
+                "CREATE TABLE voltius_u_s.t (id int, note text)",
+                "CREATE FUNCTION voltius_u_s.f(a integer, b text) RETURNS integer \
+                 LANGUAGE sql AS 'SELECT 1'",
+            ],
+            teardown: &["DROP SCHEMA IF EXISTS voltius_u_s CASCADE"],
+            container: grant_object(K::Schema, Some(schema), None, None),
+            container_privilege: "USAGE",
+            routine: grant_object(
+                K::Function,
+                Some(schema),
+                Some("f"),
+                Some("a integer, b text"),
+            ),
+            table: table_object,
+            column,
+        },
+        Engine::Mysql | Engine::Mariadb => UserFixtures {
+            setup: &[
+                "CREATE TABLE voltius_u_t (id INT, note TEXT)",
+                "CREATE PROCEDURE voltius_u_p() SELECT 1",
+            ],
+            teardown: &[
+                "DROP TABLE IF EXISTS voltius_u_t",
+                "DROP PROCEDURE IF EXISTS voltius_u_p",
+            ],
+            container: grant_object(K::Database, None, Some(schema), None),
+            container_privilege: "INSERT",
+            routine: grant_object(K::Procedure, Some(schema), Some("voltius_u_p"), None),
+            table: table_object,
+            column,
+        },
+        _ => UserFixtures {
+            setup: &[
+                "CREATE SCHEMA voltius_u_s",
+                "CREATE TABLE voltius_u_s.t (id INT, note NVARCHAR(20))",
+                "CREATE PROCEDURE voltius_u_s.p AS SELECT 1",
+            ],
+            teardown: &[
+                "DROP PROCEDURE IF EXISTS voltius_u_s.p",
+                "DROP TABLE IF EXISTS voltius_u_s.t",
+                "DROP SCHEMA IF EXISTS voltius_u_s",
+            ],
+            container: grant_object(K::Schema, Some(schema), None, None),
+            container_privilege: "SELECT",
+            routine: grant_object(K::Procedure, Some(schema), Some("p"), None),
+            table: table_object,
+            column,
+        },
+    }
+}
+
+fn user_id(engine: Engine, name: &str) -> PrincipalId {
+    PrincipalId {
+        name: name.into(),
+        host: is_mysql(engine).then(|| "%".to_owned()),
+    }
+}
+
+fn role_id(engine: Engine) -> PrincipalId {
+    PrincipalId {
+        name: ROLE.into(),
+        host: (engine == Engine::Mysql).then(|| "%".to_owned()),
+    }
+}
+
+fn create_account(name: &str, role: bool, login: bool, password: Option<&str>) -> PrincipalChange {
+    PrincipalChange::Create {
+        name: name.into(),
+        host: None,
+        role,
+        login,
+        password: password.map(Into::into),
+        for_login: None,
+    }
+}
+
+fn granting(
+    id: &PrincipalId,
+    object: &GrantObject,
+    privilege: &str,
+    option: bool,
+) -> PrincipalChange {
+    PrincipalChange::Grant {
+        id: id.clone(),
+        object: object.clone(),
+        privileges: vec![privilege.into()],
+        grant_option: option,
+    }
+}
+
+fn membership(id: &PrincipalId, role: &PrincipalId, add: bool) -> PrincipalChange {
+    PrincipalChange::Membership {
+        id: id.clone(),
+        role: role.clone(),
+        add,
+    }
+}
+
+fn login_state(id: &PrincipalId, enabled: bool) -> PrincipalChange {
+    PrincipalChange::SetLogin {
+        id: id.clone(),
+        enabled,
+    }
+}
+
+async fn apply_principal(session: &mut dyn Session, change: &PrincipalChange) {
+    if let Err(e) = session.change_principal(change).await {
+        panic!("{:?} failed: {e:?}", session.principal_statements(change));
+    }
+}
+
+async fn retried_change(session: &mut dyn Session, change: &PrincipalChange) {
+    for _ in 0..40 {
+        if session.change_principal(change).await.is_ok() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    apply_principal(session, change).await;
+}
+
+async fn find_principal(session: &mut dyn Session, id: &PrincipalId) -> Option<Principal> {
+    let listed = session.principals().await.unwrap().principals;
+    listed.into_iter().find(|p| &p.id == id)
+}
+
+async fn principal_of(session: &mut dyn Session, id: &PrincipalId) -> Principal {
+    let found = find_principal(session, id).await;
+    found.unwrap_or_else(|| panic!("{id:?} is not listed"))
+}
+
+fn as_user(opts: &ConnectOptions, name: &str, password: &str) -> ConnectOptions {
+    let mut opts = opts.clone();
+    opts.username = name.into();
+    opts.password = Some(password.into());
+    if is_mysql(opts.engine) {
+        opts.database = None;
+    }
+    opts
+}
+
+async fn try_open(opts: &ConnectOptions) -> Result<Box<dyn Session>, DbError> {
+    connect(opts.clone(), Transport::Tcp).await
+}
+
+// Dropping a SQL Server user keeps its login, listed on its own until dropped in turn.
+async fn drop_account(admin: &mut dyn Session, id: &PrincipalId, keeps_login: bool) {
+    let drop = PrincipalChange::Drop { id: id.clone() };
+    apply_principal(admin, &drop).await;
+    if keeps_login {
+        assert_eq!(principal_of(admin, id).await.kind, PrincipalKind::Login);
+        retried_change(admin, &drop).await;
+    }
+    let left = find_principal(admin, id).await;
+    assert!(left.is_none(), "{left:?} is still listed");
+}
+
+async fn drop_user_fixtures(engine: Engine, admin: &mut dyn Session) {
+    let names = [USER, HOSTILE, ATOMIC, ROLE];
+    let quoted = names.map(|name| quote_ident(engine, name));
+    let mut statements = Vec::new();
+    match engine {
+        Engine::Postgres => {
+            for name in &quoted {
+                statements.push(format!("DROP OWNED BY {name}"));
+                statements.push(format!("DROP ROLE IF EXISTS {name}"));
+            }
+        }
+        Engine::Mysql | Engine::Mariadb => {
+            for name in names {
+                let literal = sql_literal(engine, &Value::Text(name.into()));
+                statements.push(format!("DROP USER IF EXISTS {literal}@'%'"));
+            }
+            statements.push(format!("DROP ROLE IF EXISTS {}", quoted[3]));
+        }
+        _ => {
+            for name in &quoted {
+                statements.push(format!("DROP USER IF EXISTS {name}"));
+            }
+            statements.push(format!("DROP ROLE IF EXISTS {}", quoted[3]));
+            for name in &quoted[..3] {
+                statements.push(format!("DROP LOGIN {name}"));
+            }
+        }
+    }
+    for sql in statements {
+        attempt(admin, &sql).await;
+    }
+    for sql in user_fixtures(engine).teardown {
+        attempt(admin, sql).await;
+    }
+}
+
+async fn check_limited_view(engine: Engine, session: &mut dyn Session, user: &PrincipalId) {
+    let overview = session.principals().await.unwrap();
+    let me = overview.principals.iter().find(|p| &p.id == user);
+    assert!(me.is_some_and(|p| p.current), "{overview:?}");
+    let note = match engine {
+        Engine::Mysql | Engine::Mariadb => Some(UsersNote::AccountsFromGrants),
+        Engine::Mssql => Some(UsersNote::LoginsLimited),
+        _ => None,
+    };
+    if let Some(note) = note {
+        assert!(overview.notes.contains(&note), "{:?}", overview.notes);
+    }
+    session.principal_grants(user).await.unwrap();
+}
+
+fn on_fixtures(engine: Engine, fixtures: &UserFixtures, object: &GrantObject) -> bool {
+    let ours = [
+        &fixtures.table,
+        &fixtures.column,
+        &fixtures.container,
+        &fixtures.routine,
+    ];
+    ours.contains(&object) || (is_mysql(engine) && object.kind == GrantObjectKind::Server)
+}
+
+async fn fixture_grants(
+    engine: Engine,
+    session: &mut dyn Session,
+    fixtures: &UserFixtures,
+    id: &PrincipalId,
+) -> Vec<Grant> {
+    let grants = session.principal_grants(id).await.unwrap();
+    let ours = grants
+        .into_iter()
+        .filter(|g| on_fixtures(engine, fixtures, &g.object));
+    ours.collect()
+}
+
+fn listed_grant(object: &GrantObject, privilege: &str, state: GrantState) -> Grant {
+    Grant {
+        object: object.clone(),
+        privilege: privilege.into(),
+        state,
+    }
+}
+
+async fn check_grants(
+    engine: Engine,
+    admin: &mut dyn Session,
+    fixtures: &UserFixtures,
+    user: &PrincipalId,
+) {
+    let option = !is_mysql(engine);
+    let (table, privilege) = (&fixtures.table, fixtures.container_privilege);
+    apply_principal(admin, &granting(user, table, "SELECT", option)).await;
+    apply_principal(admin, &granting(user, &fixtures.column, "UPDATE", false)).await;
+    apply_principal(
+        admin,
+        &granting(user, &fixtures.container, privilege, false),
+    )
+    .await;
+    apply_principal(admin, &granting(user, &fixtures.routine, "EXECUTE", false)).await;
+    let selected = if option {
+        GrantState::WithGrantOption
+    } else {
+        GrantState::Granted
+    };
+    let mut expected = vec![
+        listed_grant(table, "SELECT", selected),
+        listed_grant(&fixtures.column, "UPDATE", GrantState::Granted),
+        listed_grant(&fixtures.container, privilege, GrantState::Granted),
+        listed_grant(&fixtures.routine, "EXECUTE", GrantState::Granted),
+    ];
+    let quoted = quote_ident(engine, &user.name);
+    if engine == Engine::Mssql {
+        let deny = format!("DENY DELETE ON OBJECT::voltius_u_s.t TO {quoted}");
+        collect(admin, &deny, EXEC).await;
+        expected.push(listed_grant(table, "DELETE", GrantState::Denied));
+    } else if is_mysql(engine) {
+        let account = sql_literal(engine, &Value::Text(user.name.clone()));
+        collect(
+            admin,
+            &format!("GRANT PROCESS ON *.* TO {account}@'%'"),
+            EXEC,
+        )
+        .await;
+        let server = grant_object(GrantObjectKind::Server, None, None, None);
+        expected.push(listed_grant(&server, "PROCESS", GrantState::Granted));
+    }
+    let listed = fixture_grants(engine, admin, fixtures, user).await;
+    for grant in &expected {
+        assert!(listed.contains(grant), "{grant:?} is not in {listed:?}");
+    }
+    for grant in &listed {
+        let revoke = PrincipalChange::Revoke {
+            id: user.clone(),
+            object: grant.object.clone(),
+            privileges: vec![grant.privilege.clone()],
+        };
+        apply_principal(admin, &revoke).await;
+    }
+    let left = fixture_grants(engine, admin, fixtures, user).await;
+    assert!(left.is_empty(), "revoking left {left:?}");
+}
+
+async fn check_failed_change_leaves_nothing(engine: Engine, admin: &mut dyn Session) {
+    let atomic = user_id(engine, ATOMIC);
+    let failing = match engine {
+        Engine::Mssql => {
+            apply_principal(admin, &create_account(ATOMIC, false, false, None)).await;
+            create_account(ATOMIC, false, true, Some(FIRST_PASSWORD))
+        }
+        _ => membership(&atomic, &user_id(engine, "voltius_u_missing"), true),
+    };
+    let statements = admin.principal_statements(&failing).unwrap();
+    assert!(
+        admin.change_principal(&failing).await.is_err(),
+        "{statements:?}"
+    );
+    assert_eq!(admin.transaction(), TxState::default());
+    if engine == Engine::Mssql {
+        assert_eq!(statements.len(), 2, "{statements:?}");
+        let logins = "SELECT COUNT(*) FROM sys.server_principals WHERE name = 'voltius_u_atomic'";
+        assert_eq!(first_cell(admin, logins).await, Value::Int(0));
+        drop_account(admin, &atomic, false).await;
+    } else {
+        assert_eq!(rows(admin, "SELECT 1").await.len(), 1);
+    }
+}
+
+async fn users_round_trip(engine: Engine, opts: &ConnectOptions, admin: &mut dyn Session) {
+    let fixtures = user_fixtures(engine);
+    for sql in fixtures.setup {
+        collect(admin, sql, EXEC).await;
+    }
+    let overview = admin.principals().await.unwrap();
+    assert!(overview.notes.is_empty(), "{:?}", overview.notes);
+    assert!(!overview.grantable.is_empty());
+    assert!(
+        overview.principals.iter().any(|p| p.current),
+        "{overview:?}"
+    );
+
+    let user = user_id(engine, USER);
+    apply_principal(
+        admin,
+        &create_account(USER, false, true, Some(FIRST_PASSWORD)),
+    )
+    .await;
+    let listed = principal_of(admin, &user).await;
+    assert_eq!(
+        (listed.kind, listed.can_login),
+        (PrincipalKind::User, true),
+        "{listed:?}"
+    );
+    let mut connected = try_open(&as_user(opts, USER, FIRST_PASSWORD))
+        .await
+        .expect("new user");
+    check_limited_view(engine, connected.as_mut(), &user).await;
+    connected.close().await;
+
+    let password = PrincipalChange::Password {
+        id: user.clone(),
+        password: SECOND_PASSWORD.into(),
+    };
+    apply_principal(admin, &password).await;
+    let reopened = try_open(&as_user(opts, USER, SECOND_PASSWORD)).await;
+    reopened.expect("the new password").close().await;
+    let stale = try_open(&as_user(opts, USER, FIRST_PASSWORD)).await;
+    assert!(stale.is_err(), "the old password still connects");
+
+    let role = role_id(engine);
+    apply_principal(admin, &create_account(ROLE, true, false, None)).await;
+    assert_eq!(principal_of(admin, &role).await.kind, PrincipalKind::Role);
+    apply_principal(admin, &membership(&user, &role, true)).await;
+    assert!(principal_of(admin, &user).await.member_of.contains(&role));
+    apply_principal(admin, &membership(&user, &role, false)).await;
+    assert!(!principal_of(admin, &user).await.member_of.contains(&role));
+
+    check_grants(engine, admin, &fixtures, &user).await;
+
+    apply_principal(admin, &login_state(&user, false)).await;
+    assert!(!principal_of(admin, &user).await.can_login);
+    let disabled = try_open(&as_user(opts, USER, SECOND_PASSWORD)).await;
+    assert!(disabled.is_err(), "a disabled login connected");
+    apply_principal(admin, &login_state(&user, true)).await;
+    assert!(principal_of(admin, &user).await.can_login);
+    let enabled = try_open(&as_user(opts, USER, SECOND_PASSWORD)).await;
+    enabled.expect("an enabled login").close().await;
+
+    let mut read_only = opts.clone();
+    read_only.read_only = true;
+    let mut guarded = open(&read_only, false).await;
+    let drop_user = PrincipalChange::Drop { id: user.clone() };
+    let refused = guarded.change_principal(&drop_user).await.unwrap_err();
+    assert_eq!(refused.kind, DbErrorKind::ReadOnly);
+    assert_eq!(guarded.principal_statements(&drop_user).unwrap().len(), 1);
+    assert!(find_principal(guarded.as_mut(), &user).await.is_some());
+    guarded.close().await;
+
+    if matches!(engine, Engine::Postgres | Engine::Mssql) {
+        check_failed_change_leaves_nothing(engine, admin).await;
+    }
+
+    let hostile = user_id(engine, HOSTILE);
+    apply_principal(
+        admin,
+        &create_account(HOSTILE, false, true, Some(FIRST_PASSWORD)),
+    )
+    .await;
+    assert_eq!(
+        principal_of(admin, &hostile).await.kind,
+        PrincipalKind::User
+    );
+    apply_principal(admin, &granting(&hostile, &fixtures.table, "SELECT", false)).await;
+    let granted = fixture_grants(engine, admin, &fixtures, &hostile).await;
+    let select = listed_grant(&fixtures.table, "SELECT", GrantState::Granted);
+    assert_eq!(granted, [select.clone()]);
+    let revoke = PrincipalChange::Revoke {
+        id: hostile.clone(),
+        object: fixtures.table.clone(),
+        privileges: vec![select.privilege],
+    };
+    apply_principal(admin, &revoke).await;
+    assert!(fixture_grants(engine, admin, &fixtures, &hostile)
+        .await
+        .is_empty());
+    apply_principal(admin, &membership(&hostile, &role, true)).await;
+    assert_eq!(
+        principal_of(admin, &hostile).await.member_of,
+        [role.clone()]
+    );
+    apply_principal(admin, &membership(&hostile, &role, false)).await;
+    let logins = engine == Engine::Mssql;
+    drop_account(admin, &hostile, logins).await;
+    drop_account(admin, &user, logins).await;
+    drop_account(admin, &role, false).await;
+}
+
+async fn check_users(case: &Case, opts: &ConnectOptions) {
+    let mut admin = open(opts, false).await;
+    drop_user_fixtures(case.engine, admin.as_mut()).await;
+    let checked = AssertUnwindSafe(users_round_trip(case.engine, opts, admin.as_mut()))
+        .catch_unwind()
+        .await;
+    drop_user_fixtures(case.engine, admin.as_mut()).await;
+    admin.close().await;
+    if let Err(panic) = checked {
+        std::panic::resume_unwind(panic);
+    }
+}
+
 async fn suite(case: &Case) {
     let dir = tempfile::tempdir().unwrap();
     let network = case.engine != Engine::Sqlite;
@@ -2997,10 +3488,13 @@ async fn suite(case: &Case) {
     if network {
         check_databases(case, session.as_mut()).await;
         check_monitor(case, &opts).await;
+        check_users(case, &opts).await;
     } else {
         let activity = session.server_activity().await.unwrap_err();
         assert_eq!(activity.kind, DbErrorKind::Unsupported);
         assert_eq!(session.backend_id(), None);
+        let users = session.principals().await.unwrap_err();
+        assert_eq!(users.kind, DbErrorKind::Unsupported);
     }
     let mut read_only = opts.clone();
     read_only.read_only = true;
