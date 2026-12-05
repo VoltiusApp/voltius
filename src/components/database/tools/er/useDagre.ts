@@ -4,7 +4,6 @@ import { toError } from "@/stores/databaseStore";
 
 type Dagre = Awaited<ReturnType<typeof loadDagre>>;
 
-/** The layout library, loaded on first use; `retry` loads it again after a failure. */
 export function useDagre() {
   const [loaded, setLoaded] = useState<{ dagre: Dagre | null; error: Error | null }>({ dagre: null, error: null });
   const [attempt, setAttempt] = useState(0);

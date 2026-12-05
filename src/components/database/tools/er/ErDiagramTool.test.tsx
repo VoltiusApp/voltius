@@ -204,3 +204,71 @@ test("on a phone the tab says the diagram is for desktop and reads nothing", () 
   expect(document.querySelector("[data-er-canvas]")).toBeNull();
   expect(db.dbSchemaSnapshot).not.toHaveBeenCalled();
 });
+
+const zoomText = () => document.querySelector("[data-er-zoom]")!.textContent;
+
+test("picking tables or Keys only keeps the zoom and position; Fit frames again", async () => {
+  await drawn();
+  const fitted = zoomText();
+  fireEvent.click(action("zoom-in"));
+  const zoomed = zoomText();
+  expect(zoomed).not.toBe(fitted);
+  fireEvent.click(action("keys"));
+  expect(zoomText()).toBe(zoomed);
+  fireEvent.click(document.querySelector("[data-er-tables]")!);
+  await waitFor(() => expect(document.querySelector("[data-er-picker]")).not.toBeNull());
+  fireEvent.click(document.querySelector("[data-er-pick='notes']")!);
+  await waitFor(() => expect(nodes()).toHaveLength(3));
+  expect(zoomText()).toBe(zoomed);
+  fireEvent.click(action("fit"));
+  expect(zoomText()).toBe(fitted);
+});
+
+test("a trackpad pinch zooms by the gesture's scale", async () => {
+  await drawn();
+  const canvas = document.querySelector<HTMLElement>("[data-er-canvas]")!;
+  const percent = () => Number.parseInt(zoomText() ?? "", 10);
+  const before = percent();
+  const gesture = (type: string, scale: number) => {
+    const event = Object.assign(new Event(type, { cancelable: true }), { scale, clientX: 0, clientY: 0 });
+    act(() => { canvas.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+  };
+  gesture("gesturestart", 1);
+  gesture("gesturechange", 2);
+  expect(percent()).toBe(before * 2);
+  gesture("gesturechange", 3);
+  expect(percent()).toBe(before * 3);
+  gesture("gestureend", 3);
+});
+
+test("the table picker marks a list that scrolls on", async () => {
+  await drawn();
+  fireEvent.click(document.querySelector("[data-er-tables]")!);
+  const list = await waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-er-pick-list]");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  expect(document.querySelector("[data-er-pick-more]")).toBeNull();
+  Object.defineProperties(list, { scrollHeight: { value: 400, configurable: true }, clientHeight: { value: 200, configurable: true } });
+  fireEvent.scroll(list);
+  expect(document.querySelector("[data-er-pick-more]")).not.toBeNull();
+  Object.defineProperty(list, "scrollTop", { value: 200, configurable: true });
+  fireEvent.scroll(list);
+  expect(document.querySelector("[data-er-pick-more]")).toBeNull();
+});
+
+test("opened from a table, frames the table with its neighbours, no closer than 100%", async () => {
+  const width = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(400);
+  const height = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(300);
+  try {
+    await drawn({ schema: "public", table: "orders" });
+    const percent = Number.parseInt(zoomText() ?? "", 10);
+    expect(percent).toBeGreaterThan(10);
+    expect(percent).toBeLessThan(100);
+  } finally {
+    width.mockRestore();
+    height.mockRestore();
+  }
+});

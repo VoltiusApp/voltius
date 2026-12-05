@@ -3,7 +3,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { DbSchemaSnapshot } from "@/services/database";
 import { exportTextFile } from "@/services/saveFile";
-import { erId, erTables, layoutEr, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
+import { erId, erNeighbours, erTables, layoutEr, moveNodes, type ErEdge, type ErLayout, type ErNode, type ErPoint } from "@/lib/database/erLayout";
 import { pickableSchemas, sideSchema } from "@/lib/database/diffModel";
 import { dumpFileName } from "@/lib/database/dumpModel";
 import { relatedDatabase, schemaOf, useDatabaseStore } from "@/stores/databaseStore";
@@ -20,12 +20,12 @@ import { SMALL_BUTTON, ToolSmallButton } from "../shared/ToolFrame";
 import { ToolFailed, ToolProgress, percentOf } from "../shared/ToolOutcome";
 import { needsDatabase, toolDatabaseName } from "../shared/toolDatabase";
 import type { ToolViewProps } from "../ToolTabView";
-import { ErCanvas, moveNodes, useErViewport, type Offset } from "./ErCanvas";
+import { ErCanvas, useErViewport } from "./ErCanvas";
 import { ErTablePicker } from "./ErTablePicker";
 import { edgeTitles, erSvg, moreText } from "./erSvg";
 import { useDagre } from "./useDagre";
 
-const NO_OFFSETS: ReadonlyMap<string, Offset> = new Map();
+const NO_OFFSETS: ReadonlyMap<string, ErPoint> = new Map();
 
 function findTable<T extends { table: string }>(items: readonly T[], query: string): T | null {
   const needle = query.trim().toLowerCase();
@@ -87,7 +87,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
     [dagre, state.summary, state.selected, state.keysOnly],
   );
   const dragKey = useMemo(() => ({ summary: state.summary, selected: state.selected }), [state.summary, state.selected]);
-  const [drag, setDrag] = useState<{ key: object | null; offsets: ReadonlyMap<string, Offset> }>({ key: null, offsets: NO_OFFSETS });
+  const [drag, setDrag] = useState<{ key: object | null; offsets: ReadonlyMap<string, ErPoint> }>({ key: null, offsets: NO_OFFSETS });
   const offsets = drag.key === dragKey ? drag.offsets : NO_OFFSETS;
   const layout = useMemo(() => base && moveNodes(base, offsets), [base, offsets]);
   const [focused, setFocused] = useState<string | null>(focus && erId(focus.schema, focus.table));
@@ -97,13 +97,15 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
   const found = useRef<string | null>(null);
   useEffect(() => {
     if (!base || framed.current.base === base) return;
-    const first = framed.current.summary !== state.summary;
-    framed.current = { base, summary: state.summary };
-    const target = found.current ?? (first && focus ? erId(focus.schema, focus.table) : null);
+    framed.current.base = base;
+    const added = found.current && base.nodes.find((n) => n.id === found.current);
     found.current = null;
-    const node = target ? base.nodes.find((n) => n.id === target) : undefined;
-    if (node) centre(node);
-    else fit(base);
+    const focusId = focus && erId(focus.schema, focus.table);
+    if (added) centre(added);
+    else if (framed.current.summary !== state.summary && base.nodes.length > 0) {
+      framed.current.summary = state.summary;
+      fit(base, focusId && base.nodes.some((n) => n.id === focusId) ? erNeighbours(base.edges, focusId) : undefined);
+    }
   }, [base, state.summary, focus, centre, fit]);
 
   const onMove = useCallback((id: string, dx: number, dy: number) => setDrag((d) => {
@@ -158,6 +160,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
     <div className="flex flex-wrap items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
       {pickable && schema !== null && (
         <FormSelect
+          compact
           className="w-44"
           title={schemaLabel}
           ariaLabel={schemaLabel}

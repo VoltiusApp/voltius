@@ -29,9 +29,10 @@ interface Props {
   tooltip?: string;
   /** Marks the chosen value as unusable; `tooltip` says why. */
   warning?: boolean;
+  compact?: boolean;
 }
 
-export function FormSelect({ value, options, onChange, className = "", ariaLabel, disabled, title, tooltip, warning }: Props) {
+export function FormSelect({ value, options, onChange, className = "", ariaLabel, disabled, title, tooltip, warning, compact = false }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState<{ minWidth: number; align: "left" | "right" }>({ minWidth: 0, align: "left" });
@@ -78,7 +79,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
         title={tooltip}
         onClick={toggle}
         data-form-select
-        className="form-input w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm disabled:opacity-50"
+        className={`form-input w-full flex items-center justify-between rounded-lg disabled:opacity-50 ${compact ? "h-7 px-2.5 text-xs" : "px-3 py-2 text-sm"}`}
         style={formInputStyle}
       >
         {warning ? (

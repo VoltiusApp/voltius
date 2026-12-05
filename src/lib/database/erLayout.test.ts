@@ -1,7 +1,7 @@
 import * as dagre from "@dagrejs/dagre";
 import { describe, expect, it } from "vitest";
 import type { DbSchemaSnapshot } from "@/services/database";
-import { ER_GEOMETRY, defaultSelection, edgePath, erId, layoutEr, type ErLayout, type ErOptions } from "./erLayout";
+import { ER_GEOMETRY, defaultSelection, edgePath, erId, erNeighbours, layoutEr, moveNodes, type ErLayout, type ErNode, type ErOptions, type ErPoint } from "./erLayout";
 import { column, foreignKey, pk, snapshot, table } from "./erTestFixtures";
 
 const id = (name: string, schema = "public") => erId(schema, name);
@@ -56,7 +56,7 @@ describe("layoutEr", () => {
     const l = layout(shop);
     expect(l.edges).toEqual([{
       id: expect.any(String), from: id("orders"), to: id("customers"), fromRows: [1], toRows: [0],
-      name: "customer_id_fkey", onDelete: "CASCADE", onUpdate: null, optional: false,
+      name: "customer_id_fkey", onDelete: "CASCADE", onUpdate: null, optional: false, via: [], arrive: 0,
     }]);
   });
 
@@ -97,6 +97,17 @@ describe("layoutEr", () => {
     expect(Math.max(...loneXs)).toBeLessThanOrEqual(alone.width);
   });
 
+  it("a self-reference loop reaches clear of the box and comes back into the key row", () => {
+    const categories = table("categories", [pk("id"), column("parent_id", { nullable: true })], [foreignKey(["parent_id"], "categories", ["id"])]);
+    const l = layout(snapshot([categories]));
+    const box = node(l, "categories");
+    const [x1, , c1, , c2, , x2] = points(edgePath(l, l.edges[0]));
+    expect(x1).toBe(box.x + box.width);
+    expect(x2).toBe(box.x + box.width);
+    expect(0.75 * (Math.min(c1, c2) - x1)).toBeGreaterThanOrEqual(ER_GEOMETRY.loop);
+    expect(l.width).toBeGreaterThanOrEqual(box.x + box.width + ER_GEOMETRY.loop + ER_GEOMETRY.margin);
+  });
+
   it("edgePath runs from the key row to the referenced row", () => {
     const l = layout(shop);
     const from = node(l, "orders");
@@ -117,6 +128,66 @@ describe("layoutEr", () => {
     expect(x2).toBe(to.x + to.width);
     expect(c1).toBeLessThan(x1);
     expect(c2).toBeGreaterThan(x2);
+  });
+
+  describe("a key spanning several columns", () => {
+    const chain = snapshot([
+      table("a", [pk("id"), column("b_id"), column("d_id")], [foreignKey(["b_id"], "b", ["id"]), foreignKey(["d_id"], "d", ["id"])]),
+      table("b", [pk("id"), column("c_id")], [foreignKey(["c_id"], "c", ["id"])]),
+      table("c", [pk("id"), column("d_id")], [foreignKey(["d_id"], "d", ["id"])]),
+      table("d", [pk("id")]),
+    ]);
+    const long = (l: ErLayout) => l.edges.find((e) => e.from === id("a") && e.to === id("d"))!;
+    const inside = (n: ErNode, p: ErPoint) => p.x > n.x && p.x < n.x + n.width && p.y > n.y && p.y < n.y + n.height;
+
+    it("routes between the boxes it passes, deterministically", () => {
+      const l = layout(chain);
+      expect(layout(chain)).toEqual(l);
+      const edge = long(l);
+      expect(edge.via.length).toBeGreaterThan(1);
+      for (const point of edge.via) for (const n of l.nodes) expect(inside(n, point)).toBe(false);
+      for (const point of edge.via) {
+        expect(point.x).toBeLessThanOrEqual(l.width);
+        expect(point.y).toBeLessThanOrEqual(l.height);
+      }
+      expect(l.edges.find((e) => e.from === id("a") && e.to === id("b"))!.via).toEqual([]);
+    });
+
+    it("draws through its route from the key row to the referenced box", () => {
+      const l = layout(chain);
+      const edge = long(l);
+      const a = node(l, "a");
+      const d = node(l, "d");
+      const xy = points(edgePath(l, edge));
+      expect(xy.slice(0, 2)).toEqual([a.x + a.width, a.y + ER_GEOMETRY.header + ER_GEOMETRY.row * 2.5]);
+      expect(xy[xy.length - 2]).toBe(d.x);
+      for (const point of edge.via) expect(edgePath(l, edge)).toContain(`${point.x} ${point.y}`);
+    });
+
+    it("drops the route of the keys of a dragged box, so the line follows the box", () => {
+      const l = layout(chain);
+      const moved = moveNodes(l, new Map([[id("d"), { x: 40, y: 400 }]]));
+      expect(long(moved).via).toEqual([]);
+      expect(moved.nodes).not.toBe(l.nodes);
+      expect(moved.edges.find((e) => e.from === id("a") && e.to === id("b"))).toBe(l.edges.find((e) => e.from === id("a") && e.to === id("b")));
+      expect(long(l).via.length).toBeGreaterThan(1);
+    });
+  });
+
+  it("keys arriving at one row land at spread points within it", () => {
+    const invoices = table("invoices", [pk("id"), column("customer_id")], [foreignKey(["customer_id"], "customers", ["id"])]);
+    const l = layout(snapshot([customers, orders, invoices]));
+    const arrivals = l.edges.map((edge) => edge.arrive).sort((a, b) => a - b);
+    expect(arrivals).toEqual([-ER_GEOMETRY.arrive, ER_GEOMETRY.arrive]);
+    const ends = l.edges.map((edge) => points(edgePath(l, edge)).pop());
+    expect(new Set(ends).size).toBe(2);
+  });
+
+  it("neighbours are the table and the tables its keys join", () => {
+    const tags = table("tags", [pk("id")]);
+    const l = layout(snapshot([customers, orders, tags]));
+    expect(erNeighbours(l.edges, id("customers"))).toEqual(new Set([id("customers"), id("orders")]));
+    expect(erNeighbours(l.edges, id("tags"))).toEqual(new Set([id("tags")]));
   });
 
   it("unconnected tables go in a grid below the connected ones", () => {

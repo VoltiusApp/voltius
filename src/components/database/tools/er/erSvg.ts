@@ -1,7 +1,7 @@
 import { buildIcon, getIcon } from "@iconify/react";
 import type { TFunction } from "i18next";
-import { ER_GEOMETRY, edgePath, type ErColumn, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
-import { CONSTRAINT_ICON } from "@/lib/database/schemaObjects";
+import { ER_GEOMETRY, boxTitle, edgePath, type ErColumn, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
+import { CONSTRAINT_ICON, ruleLabels } from "@/lib/database/schemaObjects";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import { formatNumber } from "@/utils/localeFormat";
 import { columnIcon } from "../../shared/SchemaTreeRow";
@@ -14,8 +14,6 @@ export const ER_ARROW = { path: "M 0 0 L 10 5 L 0 10 z", viewBox: "0 0 10 10", r
 export type ErTone = "pk" | "fk" | "plain";
 
 export const rowMid = (row: number) => G.header + row * G.row + G.row / 2;
-
-export const boxTitle = (node: ErNode) => (node.stub ? `${node.schema}.${node.table}` : node.table);
 
 export function rowIcon(column: ErColumn): { icon: string; tone: ErTone } {
   if (column.pk) return { icon: columnIcon({ primary_key: true, type_name: column.type }), tone: "pk" };
@@ -41,16 +39,17 @@ export function edgeTitles(t: TFunction, layout: ErLayout): Map<string, string> 
   const names = new Map(layout.nodes.map((node) => [node.id, node.table]));
   return new Map(layout.edges.map((edge: ErEdge) => [edge.id, [
     edge.name ?? `${names.get(edge.from) ?? ""} → ${names.get(edge.to) ?? ""}`,
-    edge.onDelete && t("database.table.relations.onDelete", { rule: edge.onDelete }),
-    edge.onUpdate && t("database.table.relations.onUpdate", { rule: edge.onUpdate }),
-  ].filter(Boolean).join("\n")]));
+    ...ruleLabels(t, edge.onDelete, edge.onUpdate),
+  ].join("\n")]));
 }
 
-export function erBounds(layout: ErLayout) {
-  const x = Math.min(0, ...layout.nodes.map((node) => node.x - G.margin));
-  const y = Math.min(0, ...layout.nodes.map((node) => node.y - G.margin));
-  const right = Math.max(layout.width, ...layout.nodes.map((node) => node.x + node.width + G.margin));
-  const bottom = Math.max(layout.height, ...layout.nodes.map((node) => node.y + node.height + G.margin));
+export function erBounds(layout: ErLayout, ids?: ReadonlySet<string>) {
+  const nodes = ids ? layout.nodes.filter((node) => ids.has(node.id)) : layout.nodes;
+  const start = ids ? { x: Infinity, y: Infinity, right: -Infinity, bottom: -Infinity } : { x: 0, y: 0, right: layout.width, bottom: layout.height };
+  const x = Math.min(start.x, ...nodes.map((node) => node.x - G.margin));
+  const y = Math.min(start.y, ...nodes.map((node) => node.y - G.margin));
+  const right = Math.max(start.right, ...nodes.map((node) => node.x + node.width + G.margin));
+  const bottom = Math.max(start.bottom, ...nodes.map((node) => node.y + node.height + G.margin));
   return { x, y, width: right - x, height: bottom - y };
 }
 
@@ -115,7 +114,6 @@ function nodeMarkup(node: ErNode, focused: boolean, colors: Palette, more: strin
   ].join("");
 }
 
-/** A standalone SVG of `layout`, its theme colours resolved from `element`. */
 export function erSvg(t: TFunction, layout: ErLayout, { focused, element }: { focused: string | null; element: Element }) {
   const colors = palette(element);
   const font = getComputedStyle(element).fontFamily || "system-ui, sans-serif";

@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Icon } from "@iconify/react";
-import { ER_GEOMETRY, edgePath, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
+import { ER_GEOMETRY, boxTitle, edgePath, erNeighbours, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
-import { ER_ARROW, ER_BOX, erBounds, rowIcon, rowLabels, rowMid, titleText, boxTitle, type ErTone } from "./erSvg";
+import { ER_ARROW, ER_BOX, erBounds, rowIcon, rowLabels, rowMid, titleText, type ErTone } from "./erSvg";
 
 const G = ER_GEOMETRY;
 const ZOOM = { min: 0.1, max: 4, step: 1.2 } as const;
@@ -10,16 +10,6 @@ const CLICK_SLOP = 3;
 const clampZoom = (k: number) => Math.min(ZOOM.max, Math.max(ZOOM.min, k));
 
 export interface ErView { x: number; y: number; k: number }
-export interface Offset { x: number; y: number }
-
-export function moveNodes(layout: ErLayout, offsets: ReadonlyMap<string, Offset>): ErLayout {
-  if (offsets.size === 0) return layout;
-  const nodes = layout.nodes.map((node) => {
-    const offset = offsets.get(node.id);
-    return offset ? { ...node, x: node.x + offset.x, y: node.y + offset.y } : node;
-  });
-  return { ...layout, nodes };
-}
 
 export function useErViewport() {
   const ref = useRef<HTMLDivElement>(null);
@@ -32,9 +22,9 @@ export function useErViewport() {
     const py = at?.y ?? h / 2;
     return { k, x: px - ((px - v.x) * k) / v.k, y: py - ((py - v.y) * k) / v.k };
   }), [size]);
-  const fit = useCallback((layout: ErLayout) => {
+  const fit = useCallback((layout: ErLayout, ids?: ReadonlySet<string>) => {
     const { w, h } = size();
-    const box = erBounds(layout);
+    const box = erBounds(layout, ids);
     const k = clampZoom(Math.min(1, w / box.width, h / box.height));
     setView({ k, x: (w - box.width * k) / 2 - box.x * k, y: (h - box.height * k) / 2 - box.y * k });
   }, [size]);
@@ -201,17 +191,33 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const at = (e: { clientX: number; clientY: number }) => {
+      const r = el.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    let pinched: number | null = null;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (e.ctrlKey || e.metaKey) {
-        const r = el.getBoundingClientRect();
-        zoom((k) => k * Math.exp(-e.deltaY * 0.01), { x: e.clientX - r.left, y: e.clientY - r.top });
-      } else {
-        pan(-e.deltaX, -e.deltaY);
+      if (!(e.ctrlKey || e.metaKey)) pan(-e.deltaX, -e.deltaY);
+      else if (pinched === null) zoom((k) => k * Math.exp(-e.deltaY * 0.01), at(e));
+    };
+    // WKWebView reports a trackpad pinch as gesture events with a running scale, not as ctrl+wheel.
+    const onGesture = (e: Event) => {
+      e.preventDefault();
+      const gesture = e as Event & { scale: number; clientX: number; clientY: number };
+      if (e.type === "gestureend") pinched = null;
+      else if (e.type === "gesturestart" || pinched === null) pinched = 1;
+      else if (gesture.scale > 0) {
+        const ratio = gesture.scale / pinched;
+        pinched = gesture.scale;
+        zoom((k) => k * ratio, at(gesture));
       }
     };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    const listeners: [string, (e: Event) => void][] = [
+      ["wheel", onWheel as (e: Event) => void], ["gesturestart", onGesture], ["gesturechange", onGesture], ["gestureend", onGesture],
+    ];
+    for (const [type, listener] of listeners) el.addEventListener(type, listener, { passive: false });
+    return () => { for (const [type, listener] of listeners) el.removeEventListener(type, listener); };
   }, [ref, zoom, pan]);
 
   const events = useMemo<BoxEvents>(() => ({
@@ -240,12 +246,7 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
 
   const hoverNode = hover && "node" in hover ? hover.node : null;
   const litEdge = (edge: ErEdge) => !!hover && ("edge" in hover ? hover.edge === edge.id : edge.from === hover.node || edge.to === hover.node);
-  const near = useMemo(() => {
-    if (!hoverNode) return null;
-    const ids = new Set([hoverNode]);
-    for (const edge of layout.edges) if (edge.from === hoverNode || edge.to === hoverNode) ids.add(edge.from).add(edge.to);
-    return ids;
-  }, [hoverNode, layout.edges]);
+  const near = useMemo(() => (hoverNode ? erNeighbours(layout.edges, hoverNode) : null), [hoverNode, layout.edges]);
   const edges = [...layout.edges].sort((a, b) => Number(litEdge(a)) - Number(litEdge(b)));
 
   return (
