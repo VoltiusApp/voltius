@@ -764,6 +764,7 @@
         "reading": "A ler o ficheiro…"
       },
       "tryAgain": "Tentar novamente",
+      "onHost": "Em {{name}}",
       "schemaDiff": {
         "title": "Comparar estrutura",
         "description": "Comparar as tabelas e vistas de duas bases de dados e obter o SQL que torna uma igual à outra"
@@ -883,7 +884,6 @@
           "terminateTitle": "Terminar esta sessão?",
           "cancelMessage": "Só a instrução em execução para; a ligação continua aberta.",
           "terminateMessage": "A ligação fecha e a sua transação aberta é revertida.",
-          "host": "Em {{name}}",
           "busy": "A enviar…",
           "workspace": {
             "cancel": "Os separadores desta janela usam esta ligação ({{database}}): a consulta em execução nela para com um erro.",
@@ -980,6 +980,7 @@
         "grants": {
           "title": "Privilégios",
           "loading": "A ler privilégios…",
+          "failed": "Não foi possível ler os privilégios: {{error}}",
           "empty": "Nenhum privilégio concedido diretamente",
           "object": "Objeto",
           "privileges": "Privilégios",
@@ -1065,7 +1066,6 @@
           "removeMember": "Remover {{name}} de uma função?",
           "message": "Estas instruções são executadas no servidor:",
           "dropMessage": "Isto não pode ser anulado. Estas instruções são executadas no servidor:",
-          "host": "Em {{name}}",
           "run": "Executar",
           "busy": "A executar…",
           "preparing": "A preparar…"

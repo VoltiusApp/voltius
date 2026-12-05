@@ -1,6 +1,6 @@
 import type { DatabaseEngine } from "@/types";
 import type {
-  DbGrant, DbGrantObject, DbGrantObjectKind, DbPrincipal, DbPrincipalId, DbPrincipalKind, DbSchemaTree,
+  DbGrant, DbGrantObject, DbGrantObjectKind, DbPrincipal, DbPrincipalChange, DbPrincipalId, DbPrincipalKind, DbSchemaTree,
 } from "@/services/database";
 import { searchMatcher } from "@/utils/search";
 
@@ -23,6 +23,9 @@ export function usersPrefs(saved: Partial<UsersPrefs> | undefined): UsersPrefs {
 export const principalKey = (id: DbPrincipalId): string => (id.host === null ? id.name : `${id.name}@${id.host}`);
 
 export const sameId = (a: DbPrincipalId, b: DbPrincipalId) => a.name === b.name && a.host === b.host;
+
+export const changedId = (change: DbPrincipalChange): DbPrincipalId =>
+  (change.kind === "create" ? { name: change.name, host: change.host } : change.id);
 
 export function filterPrincipals(list: readonly DbPrincipal[], filter: string): DbPrincipal[] {
   const matches = searchMatcher(filter);
@@ -85,7 +88,6 @@ export function objectLabel(engine: DatabaseEngine, { kind, schema, name, detail
   return engine === "postgres" && (kind === "function" || kind === "procedure") ? `${qualified}(${detail ?? ""})` : qualified;
 }
 
-/** What a grant of `kind` can name: the tab's database itself, or the objects of its schema tree. */
 export function grantTargets(engine: DatabaseEngine, kind: DbGrantObjectKind, database: string | null, tree: DbSchemaTree | null): DbGrantObject[] {
   const target = (schema: string | null, name: string | null, detail: string | null = null): DbGrantObject => ({ kind, schema, name, detail });
   if (kind === "database") return database === null ? [] : [target(null, database)];
@@ -132,13 +134,11 @@ const loginOff = (p: DbPrincipal) => p.flags.includes("disabled") || p.flags.inc
 const lacksLogin = (engine: DatabaseEngine, p: DbPrincipal) =>
   p.kind === "role" ? engine !== "postgres" : engine === "mssql" && p.kind === "user" && !p.canLogin && !loginOff(p);
 
-/** Whether the principal's login is on, as Enable/Disable login switches it. */
 export function loginEnabled(engine: DatabaseEngine, p: DbPrincipal): boolean {
   if (engine === "postgres") return p.canLogin;
   return !p.flags.includes(engine === "mssql" ? "disabled" : "locked");
 }
 
-/** The i18n key of why nothing can be changed now (Create included), or null. */
 export const changeBlocked = ({ readOnly, connected }: UsersContext): string | null =>
   (!connected ? "database.tools.reason.disconnected" : readOnly ? "database.tools.reason.readOnly" : null);
 

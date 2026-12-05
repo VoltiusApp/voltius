@@ -3,7 +3,7 @@ import { create } from "zustand";
 import {
   dbUserChange, dbUserGrants, dbUsers, dbUserStatements, type DbGrant, type DbPrincipalChange, type DbPrincipalId, type DbUsersOverview,
 } from "@/services/database";
-import { principalKey, sameId, usersPrefs } from "@/lib/database/usersModel";
+import { changedId, principalKey, sameId, usersPrefs } from "@/lib/database/usersModel";
 import { toolDatabase } from "@/components/database/tools/shared/toolDatabase";
 import { registerToolDisposer } from "@/stores/databaseTools";
 import { tabRecords } from "@/stores/databaseToolRun";
@@ -18,9 +18,12 @@ export interface UsersState {
   pending: string | null;
   loading: boolean;
   error: Error | null;
+  grantsError: { key: string; error: Error } | null;
 }
 
-export const NO_USERS: UsersState = Object.freeze<UsersState>({ overview: null, grants: Object.freeze({}), pending: null, loading: false, error: null });
+export const NO_USERS: UsersState = Object.freeze<UsersState>({
+  overview: null, grants: Object.freeze({}), pending: null, loading: false, error: null, grantsError: null,
+});
 
 interface DatabaseUsersStore {
   users: Record<string, UsersState>;
@@ -60,14 +63,14 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
     const key = principalKey(id);
     if (!run || (!force && state(tabId)?.grants[key])) return;
     const epoch = run.epoch;
-    put(tabId, { pending: key });
+    put(tabId, { pending: key, grantsError: null });
     try {
       const list = await dbUserGrants(run.sessionId, databaseOf(run.sessionId, tabId), id);
       if (runs.get(tabId)?.epoch !== epoch) return;
-      put(tabId, { grants: { ...state(tabId)?.grants, [key]: list }, error: null });
+      put(tabId, { grants: { ...state(tabId)?.grants, [key]: list } });
     } catch (e) {
       const selected = usersPrefsOf.read(run.sessionId, tabId).selected;
-      if (runs.get(tabId)?.epoch === epoch && selected && principalKey(selected) === key) put(tabId, { error: toError(e) });
+      if (runs.get(tabId)?.epoch === epoch && selected && principalKey(selected) === key) put(tabId, { grantsError: { key, error: toError(e) } });
     } finally {
       if (runs.has(tabId) && state(tabId)?.pending === key) put(tabId, { pending: null });
     }
@@ -94,7 +97,7 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
     if (!run) return;
     if (fresh) {
       run.epoch++;
-      put(tabId, { grants: {}, pending: null });
+      put(tabId, { grants: {}, pending: null, grantsError: null });
     }
     const { selected } = usersPrefsOf.read(run.sessionId, tabId);
     await Promise.all([readOverview(tabId), selected ? readGrants(tabId, selected, fresh) : undefined]);
@@ -142,7 +145,7 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
       const { selected } = usersPrefsOf.read(run.sessionId, tabId);
       if (change.kind === "drop" && selected && sameId(selected, change.id)) usersPrefsOf.set(run.sessionId, tabId, { selected: null });
       run.epoch++;
-      const { [principalKey(change.id)]: _, ...rest } = state(tabId)?.grants ?? {};
+      const { [principalKey(changedId(change))]: _, ...rest } = state(tabId)?.grants ?? {};
       put(tabId, { grants: rest, pending: null });
       await refresh(tabId, false);
     },
@@ -167,6 +170,7 @@ export function useUsers(sessionId: string, tabId: string) {
   return {
     overview: state.overview,
     grants: key ? state.grants[key] ?? null : null,
+    grantsError: key !== null && state.grantsError?.key === key ? state.grantsError.error : null,
     loading: state.loading || (key !== null && state.pending === key),
     error: state.error,
     prefs,

@@ -1,16 +1,17 @@
 import { useTranslation } from "react-i18next";
 import type { DatabaseEngine } from "@/types";
 import type { DbGrant, DbPrincipal, DbPrincipalChange } from "@/services/database";
+import { describeError } from "@/services/backendErrors";
 import { groupGrants, objectLabel, type GrantGroup } from "@/lib/database/usersModel";
 import { EmptyNote } from "../../shared/ResultStates";
 import { MonitorTable, RowCard, type MonitorColumn } from "../monitor/monitorParts";
-import { BlockedButton, Chip, ICON_BUTTON, U } from "./usersParts";
+import { BlockedButton, Chip, U, actionClass, iconActionClass } from "./usersParts";
 
 const groupKey = (g: GrantGroup) => JSON.stringify(g.object);
 
 const Note = ({ text }: { text: string }) => <div className="py-6"><EmptyNote>{text}</EmptyNote></div>;
 
-function GrantChip({ grant, revokeBlocked, onRevoke }: { grant: DbGrant; revokeBlocked?: string; onRevoke: () => void }) {
+function GrantChip({ grant, revokeBlocked, mobile, onRevoke }: { grant: DbGrant; revokeBlocked?: string; mobile: boolean; onRevoke: () => void }) {
   const { t } = useTranslation();
   const state = grant.state === "granted" ? "" : ` · ${t(`${U}.grantState.${grant.state}`)}`;
   return (
@@ -21,20 +22,41 @@ function GrantChip({ grant, revokeBlocked, onRevoke }: { grant: DbGrant; revokeB
       title={grant.state === "granted" ? undefined : t(`${U}.grantStateTip.${grant.state}`)}
       removeLabel={t(`${U}.action.revokeOne`, { privilege: grant.privilege })}
       removeBlocked={revokeBlocked}
+      mobile={mobile}
       onRemove={onRevoke}
     />
   );
 }
 
-export function PrincipalGrants({ engine, principal, grants, revokeBlocked, mobile, onChange }: {
+export function PrincipalGrants({ engine, principal, grants, failed, revokeBlocked, mobile, onChange, onRetry }: {
   engine: DatabaseEngine;
   principal: DbPrincipal;
   grants: DbGrant[] | null;
+  failed: Error | null;
   revokeBlocked?: string;
   mobile: boolean;
   onChange: (change: DbPrincipalChange) => void;
+  onRetry: () => void;
 }) {
   const { t } = useTranslation();
+  if (!grants && failed) {
+    return (
+      <div data-users-grants-failed="" className="flex flex-wrap items-center gap-3 px-3 py-3">
+        <p role="alert" className="flex-1 min-w-0 text-xs wrap-break-word text-(--t-status-error)">
+          {t(`${U}.grants.failed`, { error: describeError(failed, t) })}
+        </p>
+        <BlockedButton
+          data-users-grants-retry=""
+          icon="lucide:rotate-ccw"
+          iconSize={14}
+          label={t("database.tools.tryAgain")}
+          className={actionClass(mobile)}
+          blocked={null}
+          onRun={onRetry}
+        />
+      </div>
+    );
+  }
   if (!grants) return <Note text={t(`${U}.grants.loading`)} />;
   const groups = groupGrants(grants);
   const label = (g: GrantGroup) => objectLabel(engine, g.object, t(`${U}.object.server`));
@@ -48,7 +70,7 @@ export function PrincipalGrants({ engine, principal, grants, revokeBlocked, mobi
   const chips = (g: GrantGroup) => (
     <span className="flex flex-wrap gap-1 min-w-0">
       {g.grants.map((grant) => (
-        <GrantChip key={`${grant.privilege}:${grant.state}`} grant={grant} revokeBlocked={revokeBlocked} onRevoke={() => revoke(g, [grant.privilege])} />
+        <GrantChip key={`${grant.privilege}:${grant.state}`} grant={grant} revokeBlocked={revokeBlocked} mobile={mobile} onRevoke={() => revoke(g, [grant.privilege])} />
       ))}
     </span>
   );
@@ -60,8 +82,9 @@ export function PrincipalGrants({ engine, principal, grants, revokeBlocked, mobi
       iconSize={14}
       label={t(`${U}.action.revokeAll`)}
       aria-label={t(`${U}.action.revokeAll`)}
-      className={ICON_BUTTON}
+      className={iconActionClass(mobile)}
       blocked={revokeBlocked}
+      mobile={mobile}
       onRun={() => revoke(g, g.grants.map((x) => x.privilege))}
     />
   );

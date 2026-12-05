@@ -21,7 +21,7 @@ import { GrantDialog } from "./GrantDialog";
 import { PasswordDialog } from "./PasswordDialog";
 import { DetailHeader, PrincipalSections } from "./PrincipalDetail";
 import { MobilePrincipalList, PrincipalList } from "./PrincipalList";
-import { U, nameOf, principalChoices, principalSummary } from "./usersParts";
+import { U, detailSubtitle, nameOf, principalChoices } from "./usersParts";
 
 type Dialog =
   | { kind: "create"; preset?: CreatePreset }
@@ -32,7 +32,7 @@ const noteText = (t: TFunction, note: DbUsersNote) => t(`${U}.note.${note.kind}`
 
 export function UsersTool({ sessionId, session, tab, connection, connected, layout }: ToolViewProps) {
   const { t } = useTranslation();
-  const { overview, grants, loading, error, prefs, select, setFilter, reload, statements, apply } = useUsers(sessionId, tab.id);
+  const { overview, grants, grantsError, loading, error, prefs, select, setFilter, reload, statements, apply } = useUsers(sessionId, tab.id);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -51,7 +51,6 @@ export function UsersTool({ sessionId, session, tab, connection, connected, layo
 
   const close = () => setDialog(null);
   useBackInterceptor(showDetail, () => setDetailOpen(false));
-  useBackInterceptor(mobile && dialog?.kind === "confirm", close);
 
   const open = (id: DbPrincipalId) => {
     void select(id);
@@ -82,12 +81,14 @@ export function UsersTool({ sessionId, session, tab, connection, connected, layo
       principal={selected}
       principals={all}
       grants={grants}
+      grantsError={grantsError}
       grantable={overview?.grantable ?? []}
       ctx={ctx}
       mobile={mobile}
       onChange={(change) => setDialog({ kind: "confirm", change })}
       onGrant={() => setDialog({ kind: "grant", principal: selected })}
       onOpen={(id) => void select(id)}
+      onRetryGrants={() => void select(selected.id)}
     />
   );
 
@@ -129,7 +130,7 @@ export function UsersTool({ sessionId, session, tab, connection, connected, layo
       <div className="flex flex-col flex-1 min-h-0">{body}</div>
       {showDetail && selected && (
         <div data-users-detail="" className="absolute inset-0 z-20 flex flex-col bg-(--t-bg-base)">
-          <MobileScreenHeader title={nameOf(selected)} subtitle={principalSummary(t, selected)} onBack={() => setDetailOpen(false)}>
+          <MobileScreenHeader title={nameOf(selected)} subtitle={detailSubtitle(t, selected)} onBack={() => setDetailOpen(false)}>
             <IconOnlyButton
               data-users-actions=""
               icon="lucide:ellipsis-vertical"
@@ -146,7 +147,7 @@ export function UsersTool({ sessionId, session, tab, connection, connected, layo
       {sheet && showDetail && selected && (
         <ActionSheet title={nameOf(selected)} attr="users-sheet-action" choices={choicesFor(selected)} onClose={() => setSheet(false)} />
       )}
-      {dialog?.kind === "confirm" && <ChangeConfirm change={dialog.change} connection={connection} runner={runner} onCancel={close} onDone={close} />}
+      {dialog?.kind === "confirm" && <ChangeConfirm change={dialog.change} connection={connection} runner={runner} mobile={mobile} onCancel={close} onDone={close} />}
       {dialog?.kind === "password" && <PasswordDialog principal={dialog.principal} {...base} />}
       {dialog?.kind === "grant" && (
         <GrantDialog

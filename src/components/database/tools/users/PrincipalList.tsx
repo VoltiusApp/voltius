@@ -4,14 +4,13 @@ import { principalKey, sameId } from "@/lib/database/usersModel";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import MobileListRow from "@/components/mobile/MobileListRow";
 import MobileFilterBar from "@/components/mobile/MobileFilterBar";
-import { tapOrExplain } from "@/components/mobile/tapOrExplain";
+import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { EmptyNote } from "../../shared/ResultStates";
 import { IconOnlyButton } from "../../shared/IconOnlyButton";
 import { SMALL_BUTTON } from "../shared/ToolFrame";
 import { MOBILE_SCROLL, RowCard } from "../monitor/monitorParts";
-import { BlockedButton, ICON_BUTTON, KindIcon, PrincipalBadges, U, nameOf, principalSummary } from "./usersParts";
+import { BlockedButton, KindIcon, PrincipalBadges, U, iconActionClass, nameOf, principalSummary } from "./usersParts";
 
-/** SQL Server logins with no user in this database are listed apart, after everything else. */
 const groups = (rows: DbPrincipal[]) => [
   { key: "principals", rows: rows.filter((p) => p.kind !== "login") },
   { key: "logins", rows: rows.filter((p) => p.kind === "login") },
@@ -50,7 +49,7 @@ export function PrincipalList({ rows, filter, empty, createBlocked, refreshBlock
           label={t(`${U}.refresh`)}
           aria-label={t(`${U}.refresh`)}
           aria-busy={loading || undefined}
-          className={ICON_BUTTON}
+          className={iconActionClass(false)}
           blocked={refreshBlocked}
           onRun={onRefresh}
         />
@@ -120,10 +119,9 @@ export function MobilePrincipalList({ rows, filter, empty, createBlocked, refres
             icon={b.icon}
             size={20}
             label={b.label}
-            aria-disabled={!!b.blocked || undefined}
+            {...greyedTapProps(b.blocked, b.run)}
             aria-busy={(b.key === "refresh" && loading) || undefined}
             className="w-10 h-10 rounded-full text-(--t-text-secondary) aria-disabled:opacity-50"
-            onClick={tapOrExplain(b.blocked, b.run)}
           />
         ))}
       />

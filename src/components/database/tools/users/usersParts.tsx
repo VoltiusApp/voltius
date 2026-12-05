@@ -3,10 +3,11 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DbPrincipal, DbPrincipalChange, DbPrincipalKind } from "@/services/database";
-import { actionBlocked, changeBlocked, loginEnabled, principalKey, type UsersAction, type UsersContext } from "@/lib/database/usersModel";
+import { actionBlocked, changeBlocked, changedId, loginEnabled, principalKey, type UsersAction, type UsersContext } from "@/lib/database/usersModel";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
+import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import type { ActionChoice } from "../../shared/ExportControls";
-import type { DataAttributes } from "../shared/ToolFrame";
+import { SMALL_BUTTON, type DataAttributes } from "../shared/ToolFrame";
 
 export const U = "database.tools.users";
 
@@ -19,7 +20,7 @@ export const blockedText = (t: TFunction, action: UsersAction, p: DbPrincipal, c
 
 type BadgeKey = "you" | "superuser" | "disabled" | "noLogin";
 
-function badgeKeys(p: DbPrincipal): BadgeKey[] {
+export function badgeKeys(p: DbPrincipal): BadgeKey[] {
   const off = p.flags.includes("disabled") || p.flags.includes("locked");
   return [
     p.current && "you",
@@ -52,11 +53,13 @@ export const KindIcon = ({ kind, size = 14, className = "" }: { kind: DbPrincipa
   <Icon icon={KIND_ICON[kind]} width={size} className={`shrink-0 text-(--t-text-dim) ${className}`} />
 );
 
-/** "Role · Superuser · Create databases": the kind, then every flag. */
 export const principalSummary = (t: TFunction, p: DbPrincipal) =>
   [t(`${U}.kind.${p.kind}`), ...p.flags.map((f) => t(`${U}.flag.${f}`))].join(" · ");
 
 export const nameOf = (p: DbPrincipal) => principalKey(p.id);
+
+export const detailSubtitle = (t: TFunction, p: DbPrincipal) =>
+  [principalSummary(t, p), ...badgeKeys(p).filter((k) => k === "you" || k === "noLogin").map((k) => t(`${U}.badge.${k}`))].join(" · ");
 
 export interface PrincipalHandlers {
   change: (change: DbPrincipalChange) => void;
@@ -64,7 +67,6 @@ export interface PrincipalHandlers {
   addToDatabase: () => void;
 }
 
-/** The principal's own actions, greyed with their reason; desktop buttons and the mobile sheet both list these. */
 export function principalChoices(t: TFunction, p: DbPrincipal, ctx: UsersContext, on: PrincipalHandlers): ActionChoice[] {
   const enabled = loginEnabled(ctx.engine, p);
   const choices: ActionChoice[] = [
@@ -87,7 +89,6 @@ export function principalChoices(t: TFunction, p: DbPrincipal, ctx: UsersContext
   ];
 }
 
-/** Destructive changes confirm in the danger style. */
 export const destructive = (change: DbPrincipalChange) => change.kind === "drop" || (change.kind === "setLogin" && !change.enabled);
 
 export function changeKey(change: DbPrincipalChange): string {
@@ -99,50 +100,56 @@ export function changeKey(change: DbPrincipalChange): string {
   }
 }
 
-export const changeName = (change: DbPrincipalChange) =>
-  (change.kind === "create" ? principalKey({ name: change.name, host: change.host }) : principalKey(change.id));
+export const changeName = (change: DbPrincipalChange) => principalKey(changedId(change));
 
-export function Chip({ label, title, onRemove, removeLabel, removeBlocked, onOpen, ...data }: {
+/** Touch shows no tooltip, so on mobile a greyed control says its reason when tapped. */
+export const greyed = (mobile: boolean, blocked: string | null | undefined, run: () => void) =>
+  (mobile ? greyedTapProps(blocked, run) : {
+    "aria-disabled": !!blocked || undefined,
+    title: blocked ?? undefined,
+    onClick: () => { if (!blocked) run(); },
+  });
+
+export const actionClass = (mobile: boolean) => (mobile ? "h-10! px-3! text-sm!" : SMALL_BUTTON);
+
+export const iconActionClass = (mobile: boolean) => `shrink-0 px-0! justify-center ${mobile ? "h-10! w-10!" : "h-7! w-7!"}`;
+
+export function Chip({ label, title, onRemove, removeLabel, removeBlocked, onOpen, mobile = false, ...data }: {
   label: string;
   title?: string;
   onRemove?: () => void;
   removeLabel?: string;
   removeBlocked?: string;
   onOpen?: () => void;
+  mobile?: boolean;
 } & DataAttributes) {
-  const text = <span className="truncate">{label}</span>;
   return (
-    <span {...data} title={title} className="inline-flex items-center gap-1 max-w-full min-w-0 h-6 px-2 rounded bg-(--t-bg-input) text-xs text-(--t-text-primary)">
-      {onOpen ? <button type="button" className="min-w-0 truncate text-left underline-offset-2 hover:underline" onClick={onOpen}>{label}</button> : text}
+    <span
+      {...data}
+      title={title}
+      className={`inline-flex items-center gap-1 max-w-full min-w-0 rounded bg-(--t-bg-input) text-(--t-text-primary) ${mobile ? "h-8 pl-3 text-sm" : "h-6 px-2 text-xs"} ${mobile && !onRemove ? "pr-3" : ""}`}
+    >
+      {onOpen
+        ? <button type="button" className="min-w-0 truncate text-left underline-offset-2 hover:underline" onClick={onOpen}>{label}</button>
+        : <span className="truncate">{label}</span>}
       {onRemove && (
         <button
           type="button"
           data-users-chip-remove=""
           aria-label={removeLabel}
+          {...greyed(mobile, removeBlocked, onRemove)}
           title={removeBlocked ?? removeLabel}
-          aria-disabled={!!removeBlocked || undefined}
-          className="shrink-0 -mr-1 p-0.5 rounded text-(--t-text-dim) hover:text-(--t-text-primary) aria-disabled:opacity-50"
-          onClick={() => { if (!removeBlocked) onRemove(); }}
+          className={`shrink-0 flex items-center justify-center rounded text-(--t-text-dim) hover:text-(--t-text-primary) aria-disabled:opacity-50 ${mobile ? "w-10 h-10 -my-1" : "-mr-1 p-0.5"}`}
         >
-          <Icon icon="lucide:x" width={12} />
+          <Icon icon="lucide:x" width={mobile ? 16 : 12} />
         </button>
       )}
     </span>
   );
 }
 
-/** A toolbar button greyed with its reason as the tooltip; a click then does nothing. */
-export function BlockedButton({ blocked, onRun, ...rest }: Omit<ComponentProps<typeof ToolbarButton>, "onClick" | "title"> & {
-  blocked: string | null | undefined; onRun: () => void;
+export function BlockedButton({ blocked, onRun, mobile = false, ...rest }: Omit<ComponentProps<typeof ToolbarButton>, "onClick" | "title"> & {
+  blocked: string | null | undefined; onRun: () => void; mobile?: boolean;
 }) {
-  return (
-    <ToolbarButton
-      {...rest}
-      title={blocked ?? rest.label}
-      aria-disabled={!!blocked || undefined}
-      onClick={() => { if (!blocked) onRun(); }}
-    />
-  );
+  return <ToolbarButton {...rest} {...greyed(mobile, blocked, onRun)} title={blocked ?? rest.label} />;
 }
-
-export const ICON_BUTTON = "shrink-0 h-7! w-7! px-0! justify-center";

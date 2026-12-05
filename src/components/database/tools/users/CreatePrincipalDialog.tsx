@@ -4,10 +4,9 @@ import type { DatabaseEngine } from "@/types";
 import type { DbPrincipal, DbPrincipalChange } from "@/services/database";
 import { nameProblem, passwordProblem } from "@/lib/database/usersModel";
 import { FormSelect } from "@/components/shared/FormSelect";
-import { formLabelClass, formLabelStyle } from "@/components/shared/Panel";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { ToolChoice, ToolOption } from "../shared/ToolFrame";
-import { PasswordFields, TextField, UsersDialog, useConfirmStep, type DialogBase } from "./UsersDialog";
+import { Field, PasswordFields, TextField, UsersDialog, useConfirmStep, type DialogBase } from "./UsersDialog";
 import { U } from "./usersParts";
 
 export type CreateKind = "user" | "role" | "login" | "existing";
@@ -41,7 +40,7 @@ export function CreatePrincipalDialog({ engine, principals, preset, ...base }: D
   const takesPassword = pg ? canLogin : kind === "user" || kind === "login";
   const accountHost = hosted ? host.trim() || "%" : null;
   const existing = principals
-    .filter((p) => (mysqlFamily(engine) ? p.id.host === accountHost : !(kind === "existing" && p.kind === "login")))
+    .filter((p) => (mysqlFamily(engine) ? p.id.host === accountHost : !(kind !== "login" && p.kind === "login")))
     .map((p) => p.id.name);
   const problem = nameProblem(name, existing, engine === "mssql")
     ?? (kind === "existing" && !login ? `${U}.problem.loginRequired` : null)
@@ -93,8 +92,7 @@ export function CreatePrincipalDialog({ engine, principals, preset, ...base }: D
         </div>
       )}
       {kind === "existing" && (
-        <div>
-          <span className={formLabelClass} style={formLabelStyle}>{t(`${U}.field.login`)}</span>
+        <Field label={t(`${U}.field.login`)}>
           <FormSelect
             ariaLabel={t(`${U}.field.login`)}
             title={t(`${U}.field.login`)}
@@ -102,7 +100,7 @@ export function CreatePrincipalDialog({ engine, principals, preset, ...base }: D
             options={logins.map((l) => ({ value: l, label: l }))}
             onChange={pickLogin}
           />
-        </div>
+        </Field>
       )}
       <TextField data-users-name="" autoFocus={!base.mobile} label={t(`${U}.field.name`)} value={name} onChange={setName} />
       {hosted && <TextField data-users-host="" label={t(`${U}.field.host`)} placeholder="%" value={host} onChange={setHost} />}

@@ -91,14 +91,14 @@ function Tool({ layout, settings, connected }: { layout: "desktop" | "mobile"; s
 }
 
 let tabId = "";
-const show = async ({ layout = "desktop", engine = "postgres", settings = {}, connected = true }: {
-  layout?: "desktop" | "mobile"; engine?: DatabaseEngine; settings?: Partial<DatabaseSettings>; connected?: boolean;
+const show = async ({ layout = "desktop", engine = "postgres", settings = {}, connected = true, first = "app" }: {
+  layout?: "desktop" | "mobile"; engine?: DatabaseEngine; settings?: Partial<DatabaseSettings>; connected?: boolean; first?: string;
 } = {}) => {
   useDatabaseStore.getState().ensure(SID, engine);
   useDatabaseStore.getState().openTool(SID, "users");
   tabId = activeTab(useDatabaseStore.getState().sessions[SID]).id;
   render(<Tool layout={layout} settings={settings} connected={connected} />);
-  await waitFor(() => expect(row("app")).toBeTruthy());
+  await waitFor(() => expect(row(first)).toBeTruthy());
 };
 
 const row = (name: string) => document.querySelector<HTMLElement>(`[data-users-principal="${name}"]`);
@@ -289,6 +289,47 @@ describe("desktop", () => {
     expect(db.dbUserChange).not.toHaveBeenCalled();
   });
 
+  test("a failed grants read says so in the section and tries again, without blaming the overview", async () => {
+    db.dbUserGrants.mockRejectedValueOnce(new Error("permission denied for pg_class"));
+    await show();
+    await choose("app");
+    const failed = await found("[data-users-grants-failed]");
+    expect(within(failed).getByRole("alert").textContent).toBe(`${U}.grants.failed {"error":"permission denied for pg_class"}`);
+    expect(document.querySelector("[data-users-error]")).toBeNull();
+    expect(screen.queryByText(`${U}.grants.loading`)).toBeNull();
+    fireEvent.click(failed.querySelector("[data-users-grants-retry]")!);
+    await found('[data-users-grant-object="public.orders"]');
+    expect(document.querySelector("[data-users-grants-failed]")).toBeNull();
+  });
+
+  test("MySQL accounts take a host, % by default; MariaDB roles have none", async () => {
+    db.dbUsers.mockResolvedValue({ ...postgres(), principals: [{ ...principal("app"), id: id("app", "%") }] });
+    await show({ engine: "mysql", first: "app@%" });
+    fireEvent.click(document.querySelector("[data-users-create]")!);
+    expect(document.querySelector('[data-users-create-kind="user"]')!.getAttribute("aria-checked")).toBe("true");
+    expect(document.querySelector<HTMLInputElement>("[data-users-host]")!.value).toBe("%");
+    type("data-users-name", "app");
+    type("data-users-password", "pw");
+    type("data-users-repeat", "pw");
+    expect(document.querySelector<HTMLElement>("[data-users-submit]")!.title).toBe(`${U}.problem.nameTaken`);
+    type("data-users-host", "10.%");
+    fireEvent.click(document.querySelector("[data-users-submit]")!);
+    await statementsShown();
+    statementsFor({ kind: "create", name: "app", host: "10.%", role: false, login: true, password: "pw", forLogin: null });
+    cleanup();
+    await useDatabaseUsersStore.getState().dispose(tabId);
+    useDatabaseStore.setState({ sessions: {} });
+    await show({ engine: "mariadb", first: "app@%" });
+    fireEvent.click(document.querySelector("[data-users-create]")!);
+    fireEvent.click(document.querySelector('[data-users-create-kind="role"]')!);
+    expect(document.querySelector("[data-users-host]")).toBeNull();
+    expect(document.querySelector("[data-users-password]")).toBeNull();
+    type("data-users-name", "auditors");
+    fireEvent.click(document.querySelector("[data-users-submit]")!);
+    await statementsShown();
+    statementsFor({ kind: "create", name: "auditors", host: null, role: true, login: false, password: null, forLogin: null });
+  });
+
   test("a production host confirms in the production style", async () => {
     await show({ settings: { environment: "production" } });
     await choose("app");
@@ -355,6 +396,31 @@ describe("mobile", () => {
     const drop = document.querySelector<HTMLButtonElement>('[data-users-sheet-action="drop"]')!;
     expect(drop.disabled).toBe(true);
     expect(drop.textContent).toContain(`${U}.reason.ownAccount`);
+    expect(document.querySelector("[data-users-detail] header")!.textContent).toContain(`${U}.badge.you`);
+  });
+
+  test("on a read-only host a tap on a greyed control says why and changes nothing", async () => {
+    await show({ layout: "mobile", settings: { read_only: true } });
+    tap("app");
+    const reason = "database.tools.reason.readOnly";
+    for (const selector of ["[data-users-grant-open]", "[data-users-add-role]", '[data-users-grant="SELECT"] [data-users-chip-remove]', "[data-users-revoke-object]"]) {
+      appToast.mockClear();
+      fireEvent.click(await found(selector));
+      expect(appToast).toHaveBeenCalledWith("info", reason);
+    }
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(db.dbUserStatements).not.toHaveBeenCalled();
+  });
+
+  test("Add to role picks the role from a sheet", async () => {
+    await show({ layout: "mobile" });
+    tap("app");
+    fireEvent.click(await found("[data-users-add-role]"));
+    const sheet = screen.getByRole("dialog", { name: `${U}.memberOf.add` });
+    expect([...sheet.querySelectorAll("[data-users-role-target]")].map((b) => b.getAttribute("data-users-role-target"))).toEqual(["admin", "writers"]);
+    fireEvent.click(sheet.querySelector('[data-users-role-target="writers"]')!);
+    await statementsShown();
+    statementsFor({ kind: "membership", id: id("app"), role: id("writers"), add: true });
   });
 
   test("Create opens full screen and confirms like on desktop", async () => {

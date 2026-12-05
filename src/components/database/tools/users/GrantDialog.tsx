@@ -6,23 +6,13 @@ import { describeError } from "@/services/backendErrors";
 import { grantTargets, objectLabel } from "@/lib/database/usersModel";
 import { schemaOf, useDbSession } from "@/stores/databaseStore";
 import { FormSelect } from "@/components/shared/FormSelect";
-import { formLabelClass, formLabelStyle } from "@/components/shared/Panel";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { useLoadSchemas } from "../../shared/useLoadSchemas";
 import { ToolOption } from "../shared/ToolFrame";
-import { UsersDialog, useConfirmStep, type DialogBase } from "./UsersDialog";
+import { Field, UsersDialog, useConfirmStep, type DialogBase } from "./UsersDialog";
 import { U, nameOf } from "./usersParts";
 
 const targetKey = (o: DbGrantObject) => JSON.stringify([o.schema, o.name, o.detail]);
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <span className={formLabelClass} style={formLabelStyle}>{label}</span>
-      {children}
-    </div>
-  );
-}
 
 export function GrantDialog({ engine, principal, grantable, sessionId, database, connected, ...base }: DialogBase & {
   engine: DatabaseEngine;

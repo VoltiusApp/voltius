@@ -7,7 +7,8 @@ import { appToast } from "@/services/appToast";
 import { isProduction } from "@/lib/database/engines";
 import { toError } from "@/stores/databaseStore";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
-import { hostLabels } from "../../shared/useProductionConfirm";
+import { useBackInterceptor } from "@/hooks/useBackInterceptor";
+import { hostLine } from "../../shared/useProductionConfirm";
 import { CODE_BLOCK } from "../shared/ToolFrame";
 import { U, changeKey, changeName, destructive } from "./usersParts";
 
@@ -16,9 +17,9 @@ export interface ChangeRunner {
   apply: (change: DbPrincipalChange) => Promise<void>;
 }
 
-/** Shows the statements a change runs (passwords masked by the server) and runs it once confirmed. */
-export function ChangeConfirm({ change, connection, runner, onCancel, onDone }: {
+export function ChangeConfirm({ change, connection, runner, mobile, onCancel, onDone }: {
   change: DbPrincipalChange;
+  mobile: boolean;
   connection: Connection;
   runner: ChangeRunner;
   onCancel: () => void;
@@ -28,11 +29,11 @@ export function ChangeConfirm({ change, connection, runner, onCancel, onDone }: 
   const [statements, setStatements] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { name, environment } = hostLabels(t, connection);
   const production = isProduction(connection);
   const danger = destructive(change);
   const key = changeKey(change);
   const who = changeName(change);
+  useBackInterceptor(mobile, onCancel);
 
   useEffect(() => {
     let live = true;
@@ -62,7 +63,7 @@ export function ChangeConfirm({ change, connection, runner, onCancel, onDone }: 
       tone={danger ? "danger" : production ? "warning" : "primary"}
       icon={production ? "lucide:shield-alert" : undefined}
       title={t(`${U}.confirm.${key}`, { name: who })}
-      subtitle={t(`${U}.confirm.host`, { name: environment ? `${name} (${environment})` : name })}
+      subtitle={hostLine(t, connection)}
       message={t(`${U}.confirm.${change.kind === "drop" ? "dropMessage" : "message"}`)}
       confirmLabel={t(`${U}.confirm.run`)}
       busy={busy || !statements}

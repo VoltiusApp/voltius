@@ -764,6 +764,7 @@
         "reading": "Lecture du fichier…"
       },
       "tryAgain": "Réessayer",
+      "onHost": "Sur {{name}}",
       "schemaDiff": {
         "title": "Comparer la structure",
         "description": "Comparer les tables et les vues de deux bases de données et obtenir le SQL qui aligne l'une sur l'autre"
@@ -883,7 +884,6 @@
           "terminateTitle": "Terminer cette session ?",
           "cancelMessage": "Seule l'instruction en cours s'arrête ; la connexion reste ouverte.",
           "terminateMessage": "La connexion se ferme et sa transaction ouverte est annulée.",
-          "host": "Sur {{name}}",
           "busy": "Envoi…",
           "workspace": {
             "cancel": "Les onglets de cette fenêtre utilisent cette connexion à {{database}} : la requête qui y tourne s'arrête avec une erreur.",
@@ -980,6 +980,7 @@
         "grants": {
           "title": "Privilèges",
           "loading": "Lecture des privilèges…",
+          "failed": "Impossible de lire les privilèges : {{error}}",
           "empty": "Aucun privilège accordé directement",
           "object": "Objet",
           "privileges": "Privilèges",
@@ -1065,7 +1066,6 @@
           "removeMember": "Retirer {{name}} d'un rôle ?",
           "message": "Ces instructions s'exécutent sur le serveur :",
           "dropMessage": "Cette action est irréversible. Ces instructions s'exécutent sur le serveur :",
-          "host": "Sur {{name}}",
           "run": "Exécuter",
           "busy": "Exécution…",
           "preparing": "Préparation…"

@@ -18,21 +18,19 @@ export interface DialogBase {
   onClose: () => void;
 }
 
-/** The form keeps its state while its confirmation shows, so Cancel there returns to it as it was. */
 export function useConfirmStep({ mobile, connection, runner, onClose }: DialogBase) {
   const [change, setChange] = useState<DbPrincipalChange | null>(null);
-  useBackInterceptor(mobile && !!change, () => setChange(null));
-  const confirm = change && <ChangeConfirm change={change} connection={connection} runner={runner} onCancel={() => setChange(null)} onDone={onClose} />;
+  const confirm = change && (
+    <ChangeConfirm change={change} connection={connection} runner={runner} mobile={mobile} onCancel={() => setChange(null)} onDone={onClose} />
+  );
   return { confirm, review: setChange };
 }
 
-/** A form that ends in a change to confirm: a modal on desktop, a full screen on mobile. */
 export function UsersDialog({ mobile, title, icon, submitLabel, problem, onSubmit, onClose, children, ...data }: {
   mobile: boolean;
   title: string;
   icon: string;
   submitLabel: string;
-  /** Why the form can't be sent yet; greys the submit and is said under the fields. */
   problem: string | null;
   onSubmit: () => void;
   onClose: () => void;
@@ -86,6 +84,15 @@ export function UsersDialog({ mobile, title, icon, submitLabel, problem, onSubmi
         </div>
       </ModalCard>
     </Modal>
+  );
+}
+
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <span className={formLabelClass} style={formLabelStyle}>{label}</span>
+      {children}
+    </div>
   );
 }
 

@@ -713,6 +713,7 @@
         "reading": "Dosya okunuyor…"
       },
       "tryAgain": "Tekrar dene",
+      "onHost": "{{name}} üzerinde",
       "schemaDiff": {
         "title": "Yapıyı karşılaştır",
         "description": "İki veritabanının tablolarını ve görünümlerini karşılaştırın ve birini diğerine uyduran SQL'i alın"
@@ -828,7 +829,6 @@
           "terminateTitle": "Bu oturum sonlandırılsın mı?",
           "cancelMessage": "Yalnızca çalışan deyim durur; bağlantı açık kalır.",
           "terminateMessage": "Bağlantı kapanır ve açık işlemi geri alınır.",
-          "host": "{{name}} üzerinde",
           "busy": "Gönderiliyor…",
           "workspace": {
             "cancel": "Bu pencerenin sekmeleri bu {{database}} bağlantısını kullanıyor: üzerinde çalışan sorgu bir hatayla durur.",
@@ -925,6 +925,7 @@
         "grants": {
           "title": "Ayrıcalıklar",
           "loading": "Ayrıcalıklar okunuyor…",
+          "failed": "Ayrıcalıklar okunamadı: {{error}}",
           "empty": "Doğrudan verilmiş ayrıcalık yok",
           "object": "Nesne",
           "privileges": "Ayrıcalıklar",
@@ -1010,7 +1011,6 @@
           "removeMember": "{{name}} bir rolden çıkarılsın mı?",
           "message": "Sunucuda şu ifadeler çalışır:",
           "dropMessage": "Bu geri alınamaz. Sunucuda şu ifadeler çalışır:",
-          "host": "{{name}} üzerinde",
           "run": "Çalıştır",
           "busy": "Çalışıyor…",
           "preparing": "Hazırlanıyor…"

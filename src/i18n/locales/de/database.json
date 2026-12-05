@@ -713,6 +713,7 @@
         "reading": "Datei wird gelesen…"
       },
       "tryAgain": "Erneut versuchen",
+      "onHost": "Auf {{name}}",
       "schemaDiff": {
         "title": "Struktur vergleichen",
         "description": "Tabellen und Sichten zweier Datenbanken vergleichen und das SQL erhalten, das die eine an die andere angleicht"
@@ -828,7 +829,6 @@
           "terminateTitle": "Diese Sitzung beenden?",
           "cancelMessage": "Nur die laufende Anweisung stoppt; die Verbindung bleibt offen.",
           "terminateMessage": "Die Verbindung wird geschlossen und ihre offene Transaktion zurückgerollt.",
-          "host": "Auf {{name}}",
           "busy": "Wird gesendet…",
           "workspace": {
             "cancel": "Die Tabs dieses Fensters nutzen diese Verbindung zu {{database}}: Die Abfrage, die darauf läuft, bricht mit einem Fehler ab.",
@@ -925,6 +925,7 @@
         "grants": {
           "title": "Berechtigungen",
           "loading": "Berechtigungen werden gelesen…",
+          "failed": "Berechtigungen konnten nicht gelesen werden: {{error}}",
           "empty": "Keine direkt erteilten Berechtigungen",
           "object": "Objekt",
           "privileges": "Berechtigungen",
@@ -1010,7 +1011,6 @@
           "removeMember": "{{name}} aus einer Rolle entfernen?",
           "message": "Diese Anweisungen werden auf dem Server ausgeführt:",
           "dropMessage": "Das lässt sich nicht rückgängig machen. Diese Anweisungen werden auf dem Server ausgeführt:",
-          "host": "Auf {{name}}",
           "run": "Ausführen",
           "busy": "Wird ausgeführt…",
           "preparing": "Wird vorbereitet…"

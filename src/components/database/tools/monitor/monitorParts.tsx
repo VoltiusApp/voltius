@@ -103,10 +103,9 @@ export function MonitorTable<T>({ columns, minWidth, rows, rowKey, rowProps, emp
 
 interface RowsProps<T> { rows: T[]; rowKey: (row: T) => string | number; render: (row: T) => ReactNode }
 
-/** Mobile rows in one card, a hairline between them. */
-export function RowCard<T>({ rows, rowKey, render, className = "mx-4" }: RowsProps<T> & { className?: string }) {
+export function RowCard<T>({ rows, rowKey, render, className = `mx-4 ${CARD_PANE}` }: RowsProps<T> & { className?: string }) {
   return (
-    <div className={`${className} ${CARD_PANE}`}>
+    <div className={className}>
       {rows.map((row, i) => (
         <Fragment key={rowKey(row)}>
           {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}

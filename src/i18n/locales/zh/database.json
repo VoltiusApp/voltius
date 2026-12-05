@@ -662,6 +662,7 @@
         "reading": "正在读取文件…"
       },
       "tryAgain": "重试",
+      "onHost": "在 {{name}} 上",
       "schemaDiff": {
         "title": "比较结构",
         "description": "比较两个数据库的表和视图，并获取使二者一致的 SQL"
@@ -773,7 +774,6 @@
           "terminateTitle": "结束此会话？",
           "cancelMessage": "只有正在运行的语句会停止；连接保持打开。",
           "terminateMessage": "连接将关闭，其未提交的事务将回滚。",
-          "host": "在 {{name}} 上",
           "busy": "正在发送…",
           "workspace": {
             "cancel": "此窗口的标签页使用这个到 {{database}} 的连接：其上正在运行的查询将以错误停止。",
@@ -870,6 +870,7 @@
         "grants": {
           "title": "权限",
           "loading": "正在读取权限…",
+          "failed": "无法读取权限：{{error}}",
           "empty": "没有直接授予的权限",
           "object": "对象",
           "privileges": "权限",
@@ -955,7 +956,6 @@
           "removeMember": "将 {{name}} 从角色移除？",
           "message": "将在服务器上运行以下语句：",
           "dropMessage": "此操作无法撤销。将在服务器上运行以下语句：",
-          "host": "在 {{name}} 上",
           "run": "运行",
           "busy": "正在运行…",
           "preparing": "正在准备…"

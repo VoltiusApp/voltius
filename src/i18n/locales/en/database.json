@@ -713,6 +713,7 @@
         "reading": "Reading the file…"
       },
       "tryAgain": "Try again",
+      "onHost": "On {{name}}",
       "schemaDiff": {
         "title": "Compare structure",
         "description": "Compare the tables and views of two databases and get the SQL that makes one match the other"
@@ -828,7 +829,6 @@
           "terminateTitle": "End this session?",
           "cancelMessage": "Only the running statement stops; the connection stays open.",
           "terminateMessage": "The connection closes and its open transaction rolls back.",
-          "host": "On {{name}}",
           "busy": "Sending…",
           "workspace": {
             "cancel": "This window's tabs use this connection to {{database}}: the query running on it stops with an error.",
@@ -925,6 +925,7 @@
         "grants": {
           "title": "Privileges",
           "loading": "Reading privileges…",
+          "failed": "Couldn't read the privileges: {{error}}",
           "empty": "No privileges granted directly",
           "object": "Object",
           "privileges": "Privileges",
@@ -1010,7 +1011,6 @@
           "removeMember": "Remove {{name}} from a role?",
           "message": "These statements run on the server:",
           "dropMessage": "This can't be undone. These statements run on the server:",
-          "host": "On {{name}}",
           "run": "Run",
           "busy": "Running…",
           "preparing": "Preparing…"

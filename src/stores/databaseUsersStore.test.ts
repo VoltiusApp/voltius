@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbGrant, DbPrincipal, DbPrincipalId, DbUsersOverview } from "@/services/database";
+import type { DbGrant, DbPrincipal, DbPrincipalChange, DbPrincipalId, DbUsersOverview } from "@/services/database";
 
 const db = vi.hoisted(() => ({
   dbUsers: vi.fn(),
@@ -189,6 +189,7 @@ describe("databaseUsersStore selection", () => {
     await store().select(tabId, id("bob"));
     slow.fail(new Error("permission denied"));
     await first;
+    expect(current().grantsError).toBeNull();
     expect(current().error).toBeNull();
   });
 
@@ -199,13 +200,17 @@ describe("databaseUsersStore selection", () => {
     expect(saved()?.selected).toBeNull();
   });
 
-  it("keeps a grants error on screen with the overview intact", async () => {
+  it("keeps a grants error apart from the overview's, for its principal, until it is read again", async () => {
     await watched();
     db.dbUserGrants.mockRejectedValueOnce(new Error("permission denied"));
     await store().select(tabId, id("ann"));
-    expect(current().error?.message).toBe("permission denied");
+    expect(current().grantsError).toEqual({ key: "ann", error: new Error("permission denied") });
+    expect(current().error).toBeNull();
     expect(current().overview).not.toBeNull();
     expect(current().pending).toBeNull();
+    await store().select(tabId, id("ann"));
+    expect(current().grantsError).toBeNull();
+    expect(current().grants.ann).toEqual([table("SELECT:ann")]);
   });
 
   it("keeps the selection and the filter on the tab, so they are saved with it", async () => {
@@ -253,6 +258,18 @@ describe("databaseUsersStore changes", () => {
     expect(current().grants.ann).toEqual([table("SELECT:ann")]);
     expect(current().grants.bob).toBeUndefined();
     expect(db.dbUserGrants).toHaveBeenCalledTimes(2);
+  });
+
+  it("creates a principal, which has no id yet, and reads the overview again", async () => {
+    await watched();
+    await store().select(tabId, id("ann"));
+    db.dbUsers.mockResolvedValueOnce(overview("ann", "bob", "cy"));
+    const create: DbPrincipalChange = { kind: "create", name: "cy", host: null, role: false, login: true, password: "pw", forLogin: null };
+    await store().apply(tabId, create);
+    expect(db.dbUserChange).toHaveBeenCalledWith(SID, null, create);
+    expect(current().overview?.principals.map((p) => p.id.name)).toEqual(["ann", "bob", "cy"]);
+    expect(current().grants.ann).toEqual([table("SELECT:ann")]);
+    expect(current().error).toBeNull();
   });
 
   it("clears the selection when its principal is dropped", async () => {

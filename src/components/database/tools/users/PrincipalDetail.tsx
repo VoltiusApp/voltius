@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { DbGrant, DbPrincipal, DbPrincipalChange, DbPrincipalId, DbPrivilegeSet } from "@/services/database";
 import { membersOf, principalKey, roleTargets, type UsersContext } from "@/lib/database/usersModel";
@@ -7,7 +7,10 @@ import { CARD_PANE } from "@/components/shared/paneFrame";
 import type { ActionChoice } from "../../shared/ExportControls";
 import { SMALL_BUTTON, type DataAttributes } from "../shared/ToolFrame";
 import { PrincipalGrants } from "./PrincipalGrants";
-import { BlockedButton, Chip, KindIcon, PrincipalBadges, U, blockedText, nameOf, principalSummary } from "./usersParts";
+import { ActionSheet } from "../../mobile/ActionSheet";
+import {
+  BlockedButton, Chip, KIND_ICON, KindIcon, PrincipalBadges, U, actionClass, blockedText, nameOf, principalSummary,
+} from "./usersParts";
 
 function DetailSection({ title, action, children, ...data }: { title: string; action?: ReactNode; children: ReactNode } & DataAttributes) {
   return (
@@ -61,17 +64,21 @@ export interface DetailProps {
   principal: DbPrincipal;
   principals: DbPrincipal[];
   grants: DbGrant[] | null;
+  grantsError: Error | null;
   grantable: DbPrivilegeSet[];
   ctx: UsersContext;
   mobile: boolean;
   onChange: (change: DbPrincipalChange) => void;
   onGrant: () => void;
   onOpen: (id: DbPrincipalId) => void;
+  onRetryGrants: () => void;
 }
 
-/** Memberships, members and grants: the desktop pane and the mobile screen stack the same sections. */
-export function PrincipalSections({ principal, principals, grants, grantable, ctx, mobile, onChange, onGrant, onOpen }: DetailProps) {
+export function PrincipalSections({
+  principal, principals, grants, grantsError, grantable, ctx, mobile, onChange, onGrant, onOpen, onRetryGrants,
+}: DetailProps) {
   const { t } = useTranslation();
+  const [picking, setPicking] = useState(false);
   const memberBlocked = blockedText(t, "member", principal, ctx);
   const targets = roleTargets(ctx.engine, principals, principal);
   const members = membersOf(principals, principal.id);
@@ -84,13 +91,23 @@ export function PrincipalSections({ principal, principals, grants, grantable, ct
       <DetailSection
         data-users-member-of=""
         title={t(`${U}.memberOf.title`)}
-        action={(
-          <span data-users-add-role="" title={addBlocked} className="w-44">
+        action={mobile || addBlocked ? (
+          <BlockedButton
+            data-users-add-role=""
+            icon="lucide:user-plus"
+            iconSize={14}
+            label={t(`${U}.memberOf.add`)}
+            className={actionClass(mobile)}
+            blocked={addBlocked}
+            mobile={mobile}
+            onRun={() => setPicking(true)}
+          />
+        ) : (
+          <span data-users-add-role="" className="w-44">
             <FormSelect
               compact
               ariaLabel={t(`${U}.memberOf.add`)}
               title={t(`${U}.memberOf.add`)}
-              disabled={!!addBlocked}
               value=""
               options={[
                 { value: "", label: t(`${U}.memberOf.add`), disabled: true },
@@ -113,6 +130,7 @@ export function PrincipalSections({ principal, principals, grants, grantable, ct
               onOpen={principals.some((p) => principalKey(p.id) === principalKey(role)) ? () => onOpen(role) : undefined}
               removeLabel={t(`${U}.memberOf.remove`, { role: principalKey(role) })}
               removeBlocked={memberBlocked}
+              mobile={mobile}
               onRemove={() => membership(role, false)}
             />
           ))}
@@ -121,7 +139,7 @@ export function PrincipalSections({ principal, principals, grants, grantable, ct
       {(principal.kind === "role" || members.length > 0) && (
         <DetailSection data-users-members="" title={t(`${U}.members.title`)}>
           <ChipRow empty={t(`${U}.members.empty`)}>
-            {members.map((m) => <Chip key={principalKey(m.id)} data-users-member={principalKey(m.id)} label={nameOf(m)} onOpen={() => onOpen(m.id)} />)}
+            {members.map((m) => <Chip key={principalKey(m.id)} data-users-member={principalKey(m.id)} label={nameOf(m)} mobile={mobile} onOpen={() => onOpen(m.id)} />)}
           </ChipRow>
         </DetailSection>
       )}
@@ -134,8 +152,9 @@ export function PrincipalSections({ principal, principals, grants, grantable, ct
             icon="lucide:shield-plus"
             iconSize={14}
             label={t(`${U}.action.grant`)}
-            className={SMALL_BUTTON}
+            className={actionClass(mobile)}
             blocked={grantBlocked}
+            mobile={mobile}
             onRun={onGrant}
           />
         )}
@@ -144,11 +163,21 @@ export function PrincipalSections({ principal, principals, grants, grantable, ct
           engine={ctx.engine}
           principal={principal}
           grants={grants}
+          failed={grantsError}
           revokeBlocked={blockedText(t, "revoke", principal, ctx)}
           mobile={mobile}
           onChange={onChange}
+          onRetry={onRetryGrants}
         />
       </DetailSection>
+      {picking && (
+        <ActionSheet
+          title={t(`${U}.memberOf.add`)}
+          attr="users-role-target"
+          choices={targets.map((r) => ({ key: principalKey(r.id), label: nameOf(r), icon: KIND_ICON[r.kind], run: () => membership(r.id, true) }))}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </>
   );
 }

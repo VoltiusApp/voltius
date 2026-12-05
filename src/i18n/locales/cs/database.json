@@ -815,6 +815,7 @@
         "reading": "Čtení souboru…"
       },
       "tryAgain": "Zkusit znovu",
+      "onHost": "Na {{name}}",
       "schemaDiff": {
         "title": "Porovnat strukturu",
         "description": "Porovnat tabulky a pohledy dvou databází a získat SQL, které jednu sladí s druhou"
@@ -938,7 +939,6 @@
           "terminateTitle": "Ukončit tuto relaci?",
           "cancelMessage": "Zastaví se jen běžící příkaz; připojení zůstane otevřené.",
           "terminateMessage": "Připojení se zavře a jeho otevřená transakce se vrátí zpět.",
-          "host": "Na {{name}}",
           "busy": "Odesílání…",
           "workspace": {
             "cancel": "Karty tohoto okna používají toto připojení ({{database}}): dotaz, který na něm běží, skončí chybou.",
@@ -1035,6 +1035,7 @@
         "grants": {
           "title": "Oprávnění",
           "loading": "Načítání oprávnění…",
+          "failed": "Oprávnění nešlo načíst: {{error}}",
           "empty": "Žádná přímo udělená oprávnění",
           "object": "Objekt",
           "privileges": "Oprávnění",
@@ -1120,7 +1121,6 @@
           "removeMember": "Odebrat {{name}} z role?",
           "message": "Na serveru se spustí tyto příkazy:",
           "dropMessage": "Tuto akci nelze vrátit. Na serveru se spustí tyto příkazy:",
-          "host": "Na {{name}}",
           "run": "Spustit",
           "busy": "Spouštění…",
           "preparing": "Příprava…"

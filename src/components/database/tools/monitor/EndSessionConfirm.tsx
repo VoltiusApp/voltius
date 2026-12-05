@@ -7,7 +7,7 @@ import { appToast } from "@/services/appToast";
 import { isProduction } from "@/lib/database/engines";
 import { toError } from "@/stores/databaseStore";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
-import { hostLabels } from "../../shared/useProductionConfirm";
+import { hostLine } from "../../shared/useProductionConfirm";
 import { WarnLine } from "../shared/ToolFrame";
 import { END_ICON, QueryBlock, SessionSummary, workspaceDatabase } from "./MonitorSessions";
 import { M } from "./monitorParts";
@@ -24,7 +24,6 @@ export function EndSessionConfirm({ request: { row, mode }, connection, queryHid
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { name, environment } = hostLabels(t, connection);
   const production = isProduction(connection);
 
   const confirm = async () => {
@@ -51,7 +50,7 @@ export function EndSessionConfirm({ request: { row, mode }, connection, queryHid
       tone={production || mode === "terminate" ? "danger" : "warning"}
       icon={production ? "lucide:shield-alert" : END_ICON[mode]}
       title={t(`${M}.confirm.${mode}Title`)}
-      subtitle={t(`${M}.confirm.host`, { name: environment ? `${name} (${environment})` : name })}
+      subtitle={hostLine(t, connection)}
       message={t(`${M}.confirm.${mode}Message`)}
       confirmLabel={t(`${M}.action.${mode}`)}
       busy={busy}

@@ -764,6 +764,7 @@
         "reading": "Lendo o arquivo…"
       },
       "tryAgain": "Tentar novamente",
+      "onHost": "Em {{name}}",
       "schemaDiff": {
         "title": "Comparar estrutura",
         "description": "Comparar as tabelas e visões de dois bancos de dados e obter o SQL que deixa um igual ao outro"
@@ -883,7 +884,6 @@
           "terminateTitle": "Encerrar esta sessão?",
           "cancelMessage": "Só a instrução em execução para; a conexão continua aberta.",
           "terminateMessage": "A conexão fecha e a transação aberta dela é revertida.",
-          "host": "Em {{name}}",
           "busy": "Enviando…",
           "workspace": {
             "cancel": "As abas desta janela usam esta conexão ({{database}}): a consulta em execução nela para com um erro.",
@@ -980,6 +980,7 @@
         "grants": {
           "title": "Privilégios",
           "loading": "Lendo privilégios…",
+          "failed": "Não foi possível ler os privilégios: {{error}}",
           "empty": "Nenhum privilégio concedido diretamente",
           "object": "Objeto",
           "privileges": "Privilégios",
@@ -1065,7 +1066,6 @@
           "removeMember": "Remover {{name}} de um papel?",
           "message": "Estas instruções são executadas no servidor:",
           "dropMessage": "Isso não pode ser desfeito. Estas instruções são executadas no servidor:",
-          "host": "Em {{name}}",
           "run": "Executar",
           "busy": "Executando…",
           "preparing": "Preparando…"
