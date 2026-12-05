@@ -379,7 +379,8 @@
       "views": {
         "data": "Veri",
         "structure": "Yapı",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "İlişkiler"
       },
       "refresh": "Yenile",
       "refreshTip": "Bu görünümü yeniden yükle",
@@ -417,7 +418,10 @@
         "columns": "Sütunlar",
         "definition": "Tanım",
         "kind": "Çeşit",
-        "timing": "Zamanlama"
+        "timing": "Zamanlama",
+        "table": "Tablo",
+        "rules": "Kurallar",
+        "constraint": "Kısıtlama"
       },
       "flag": {
         "primaryKey": "PK",
@@ -465,7 +469,17 @@
       "searchAll": "Tüm {{n}} satırda “{{text}}” ara",
       "searchAllNoCount": "Tüm satırlarda “{{text}}” ara",
       "approx": "~{{n}}",
-      "needsConnection": "Önce veritabanına bağlanın."
+      "needsConnection": "Önce veritabanına bağlanın.",
+      "relations": {
+        "references": "Başvurduğu tablolar",
+        "referencedBy": "Başvuran tablolar",
+        "none": "Bu tablodan çıkan ya da bu tabloya gelen yabancı anahtar yok.",
+        "viewHasNone": "Görünümlerin yabancı anahtarı olmaz.",
+        "summary": "Başvurduğu: {{references}} · Başvuran: {{referencedBy}}",
+        "loading": "Bu tabloyu gösteren yabancı anahtarlar okunuyor…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {
@@ -742,7 +756,8 @@
         "readOnly": "Kullanılamaz: bu bağlantı salt okunur",
         "disconnected": "Önce veritabanına bağlanın",
         "engine": "Bu veritabanı motorunda kullanılamaz",
-        "noDatabaseTab": "Önce bir veritabanı sekmesi açın"
+        "noDatabaseTab": "Önce bir veritabanı sekmesi açın",
+        "desktopOnly": "Masaüstünde kullanılabilir"
       },
       "file": {
         "none": "Dosya seçilmedi",
@@ -758,6 +773,35 @@
       "dataDiff": {
         "title": "Verileri karşılaştır",
         "description": "Bir tablonun satırlarını iki veritabanı arasında karşılaştırın ve birini diğerine uyduran SQL'i alın"
+      },
+      "er": {
+        "title": "ER diyagramı",
+        "description": "Tablolar ve yabancı anahtarları bir diyagram olarak",
+        "reading": "Tablolar okunuyor…",
+        "progress": "Tablolar okunuyor: {{done}} / {{total}}",
+        "find": "Tablo bul",
+        "notFound": "Gösterilen hiçbir tablo eşleşmiyor",
+        "keysOnly": "Yalnızca anahtarlar",
+        "tables": "Tablolar",
+        "all": "Tümü",
+        "none": "Hiçbiri",
+        "related": "İlişkisi olanlar",
+        "showing_one": "{{total}} tablodan {{shown}} tanesi gösteriliyor",
+        "showing_other": "{{total}} tablodan {{shown}} tanesi gösteriliyor",
+        "zoomIn": "Yakınlaştır",
+        "zoomOut": "Uzaklaştır",
+        "actualSize": "Gerçek boyut",
+        "fit": "Ekrana sığdır",
+        "reset": "Yerleşimi sıfırla",
+        "export": "SVG olarak dışa aktar",
+        "exported": "Dışa aktarıldı",
+        "empty": "Gösterilecek tablo yok",
+        "more": "+{{n}} tane daha",
+        "cancelled": "Okuma iptal edildi.",
+        "desktopOnly": "ER diyagramı masaüstünde kullanılabilir.",
+        "show": "ER diyagramında göster",
+        "layoutFailed": "Diyagram yerleşimi yüklenemedi.",
+        "addHidden": "{{name}} eklemek için Enter tuşuna basın"
       },
       "copyTable": {
         "title": "Tabloyu kopyala",

@@ -7,7 +7,7 @@ import type { DbToolTab } from "@/lib/database/tools";
 import type { DbRowFilter, DbSort } from "@/services/database";
 import { historyEnabled, keptOnDisk, teamMark, type TypedOnHost } from "./localHistoryPolicy";
 
-export type DbTableView = "data" | "structure" | "ddl";
+export type DbTableView = "data" | "structure" | "ddl" | "relations";
 
 export interface DbTabDraft {
   id: string;
