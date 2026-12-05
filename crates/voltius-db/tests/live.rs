@@ -1666,6 +1666,23 @@ async fn check_incoming_keys(session: &mut dyn Session, schema: &str) {
     let found = incoming_edges(session, schema, own).await;
     assert_eq!(found, vec![itself], "{engine:?}");
 
+    if matches!(engine, Engine::Postgres | Engine::Mssql) {
+        let other = "voltius_live_ref_other";
+        let far = format!("{other}.voltius_live_ref_far");
+        collect(session, &format!("CREATE SCHEMA {other}"), EXEC).await;
+        let create = format!(
+            "CREATE TABLE {far} (id INT PRIMARY KEY, pid INT, \
+             FOREIGN KEY (pid) REFERENCES {schema}.{to} (id))"
+        );
+        collect(session, &create, EXEC).await;
+        let found = incoming_edges(session, schema, to).await;
+        let edge = Edge::new(other, "voltius_live_ref_far", &["pid"], to, &["id"], None);
+        assert_eq!(found.len(), 3, "{engine:?}: {found:?}");
+        assert!(found.contains(&edge), "{engine:?}: {found:?}");
+        collect(session, &format!("DROP TABLE {far}"), EXEC).await;
+        collect(session, &format!("DROP SCHEMA {other}"), EXEC).await;
+    }
+
     for table in [
         "voltius_live_ref_child",
         "voltius_live_ref_parent",

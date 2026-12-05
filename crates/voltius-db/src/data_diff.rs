@@ -1,6 +1,6 @@
 use crate::browse::searchable;
 use crate::describe::{ColumnDetail, ConstraintKind, TableDetails};
-use crate::diff::{catalog_rows, folds, name_key, no_sql_reason, NoSqlReason, WHAT};
+use crate::diff::{catalog_rows, folds, name_key, no_sql_reason, tolerated, NoSqlReason, WHAT};
 use crate::dump::{always_identity, check, computed, label, put, stopped, Counted, RowsScript};
 use crate::edit::{invalid, is_text};
 use crate::export::{
@@ -636,7 +636,7 @@ pub(crate) async fn cascades(
     cancel: &AtomicBool,
 ) -> Result<Vec<String>, DbError> {
     let qualify = session.engine() != Engine::Sqlite;
-    let keys = incoming_keys(session, table, cancel).await?;
+    let keys = tolerated(incoming_keys(session, table, cancel).await, cancel)?;
     let cascading = keys.into_iter().filter(|k| {
         let target = k.key.references.as_ref();
         target.and_then(|r| r.on_delete.as_deref()) == Some("CASCADE")

@@ -337,16 +337,25 @@ fn types_sql(engine: Engine, schema: &str) -> Option<String> {
     })
 }
 
-// Wrapping is always correct, so only a cancel stops the run when the catalog can't be read.
-pub(crate) fn lookup_read<T>(
+// A catalog read that only refines the result: on failure only a cancel stops the run.
+pub(crate) fn tolerated<T: Default>(
     ran: Result<T, DbError>,
     cancel: &AtomicBool,
-) -> Result<bool, DbError> {
+) -> Result<T, DbError> {
     match ran {
-        Ok(_) => Ok(true),
-        Err(e) if e.kind == DbErrorKind::Cancelled => Err(e),
-        Err(_) => check(cancel, WHAT).map(|()| false),
+        Err(e) if e.kind != DbErrorKind::Cancelled => check(cancel, WHAT).map(|()| T::default()),
+        ran => ran,
     }
+}
+
+pub(crate) async fn catalog_query(
+    session: &mut dyn Session,
+    sql: &str,
+) -> Result<Vec<Vec<Value>>, DbError> {
+    let mut found = Collected::default();
+    let opts = ExecOptions::rows(10_000, 10_000);
+    session.execute(sql, &opts, &mut found).await?;
+    Ok(found.into_first_rows())
 }
 
 /// A catalog query whose rows only refine the result: none when it can't be read.
@@ -355,15 +364,7 @@ pub(crate) async fn catalog_rows(
     sql: &str,
     cancel: &AtomicBool,
 ) -> Result<Vec<Vec<Value>>, DbError> {
-    let mut found = Collected::default();
-    let opts = ExecOptions::rows(10_000, 10_000);
-    let ran = session.execute(sql, &opts, &mut found).await;
-    let read = lookup_read(ran, cancel)?;
-    Ok(if read {
-        found.into_first_rows()
-    } else {
-        Vec::new()
-    })
+    tolerated(catalog_query(session, sql).await, cancel)
 }
 
 fn with_args(base: &str, args: Option<String>) -> String {
@@ -1861,16 +1862,16 @@ pub(crate) mod tests {
     #[test]
     fn a_failed_key_lookup_falls_back_to_wrapping_unless_cancelled() {
         let (go, stop) = (AtomicBool::new(false), AtomicBool::new(true));
-        let denied = || Err::<(), _>(DbError::new(DbErrorKind::Other, "permission denied"));
-        assert!(lookup_read(Ok(()), &go).unwrap());
-        assert!(!lookup_read(denied(), &go).unwrap());
+        let denied = || Err::<bool, _>(DbError::new(DbErrorKind::Other, "permission denied"));
+        assert!(tolerated(Ok(true), &go).unwrap());
+        assert!(!tolerated(denied(), &go).unwrap());
         assert_eq!(
-            lookup_read(denied(), &stop).unwrap_err().kind,
+            tolerated(denied(), &stop).unwrap_err().kind,
             DbErrorKind::Cancelled
         );
-        let cancelled = Err::<(), _>(DbError::cancelled());
+        let cancelled = Err::<bool, _>(DbError::cancelled());
         assert_eq!(
-            lookup_read(cancelled, &go).unwrap_err().kind,
+            tolerated(cancelled, &go).unwrap_err().kind,
             DbErrorKind::Cancelled
         );
     }
