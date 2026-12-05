@@ -38,7 +38,7 @@ export const isPreview = (v: DbValue): boolean =>
 export function columnKind(column: DbColumn, rows: readonly DbValue[][], index: number): ColumnKind {
   const first = rows.find((r) => r[index]?.t !== "null")?.[index];
   const family = typeFamily(column.type_name);
-  if (first?.t === "bytes" || MONO_FAMILIES.has(family)) return "mono";
+  if (first?.t === "bytes" || first?.t === "bool" || MONO_FAMILIES.has(family)) return "mono";
   if (first?.t === "int" || first?.t === "float" || family === "number") return "number";
   return "text";
 }
@@ -53,6 +53,8 @@ const MEASURE_CHARS = 80;
 const CELL_PAD_PX = 16;
 const HEADER_GAP_PX = 4;
 const SLACK_PX = 4;
+/** The dot before `true` / `false`, and its gap. */
+const BOOL_MARK_PX = 10;
 
 /** Fixed track minimums: virtualized rows are separate grids, so `auto` tracks would not line up. */
 export function columnWidths(columns: readonly DbColumn[], rows: readonly DbValue[][], kinds: readonly ColumnKind[], measure: MeasureText): number[] {
@@ -61,9 +63,10 @@ export function columnWidths(columns: readonly DbColumn[], rows: readonly DbValu
     const header = measure(c.name, "label") + HEADER_GAP_PX + measure(c.type_name, "type");
     const cell = sample.reduce((max, r) => {
       const v = r[i];
-      return v && v.t !== "null" ? Math.max(max, measure(cellText(v).slice(0, MEASURE_CHARS), kinds[i])) : max;
+      if (!v || v.t === "null") return max;
+      return Math.max(max, measure(cellText(v).slice(0, MEASURE_CHARS), kinds[i]) + (v.t === "bool" ? BOOL_MARK_PX : 0));
     }, 0);
-    const pad = (i === 0 ? 0 : CELL_PAD_PX) + SLACK_PX;
+    const pad = CELL_PAD_PX + SLACK_PX;
     return Math.ceil(Math.min(MAX_COLUMN_PX, Math.max(MIN_COLUMN_PX, header + pad, cell + pad)));
   });
 }

@@ -93,6 +93,7 @@
         "copied": "Copiado",
         "copyTip": "Copiar as linhas visíveis como texto separado por tabulações",
         "null": "NULL",
+        "rowNumber": "Número da linha",
         "rows_one": "{{n}} linha",
         "rows_many": "{{n}} linhas",
         "rows_other": "{{n}} linhas",

@@ -1,5 +1,5 @@
 import type {
-  DbColumn, DbColumnNode, DbEditSource, DbEditTarget, DbRowChange, DbRowValues, DbSchemaNode, DbSchemaTree, DbTableNode, DbValue,
+  DbColumn, DbColumnNode, DbEditSource, DbEditTarget, DbRowChange, DbRowValues, DbSchemaNode, DbSchemaTree, DbTableDetails, DbTableNode, DbValue,
   DbValueKind,
 } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
@@ -175,6 +175,17 @@ export function findTable(tree: DbSchemaTree | null, schema: string, table: stri
 /** The table's primary key columns, none when the schema isn't loaded or the object has none. */
 export const primaryKeyOf = (tree: DbSchemaTree | null, ref: { schema: string; table: string }): string[] =>
   findTable(tree, ref.schema, ref.table)?.table.columns.filter((c) => c.primary_key).map((c) => c.name) ?? [];
+
+export type ColumnMark = "primary" | "foreign" | null;
+
+/** Key markers for a table's result columns: primary keys from the schema, foreign keys from the table's details. */
+export function columnMarks(
+  tree: DbSchemaTree | null, ref: { schema: string; table: string }, columns: readonly DbColumn[], details: DbTableDetails | null,
+): ColumnMark[] {
+  const primary = new Set(primaryKeyOf(tree, ref));
+  const foreign = new Set(details?.constraints.filter((c) => c.kind === "foreign_key").flatMap((c) => c.columns));
+  return columns.map((c) => (primary.has(c.name) ? "primary" : foreign.has(c.name) ? "foreign" : null));
+}
 
 function readable(engine: DatabaseEngine, node: DbColumnNode | undefined, column: DbColumn): node is DbColumnNode {
   if (!node || typeFamily(node.type_name) === "binary" || typeFamily(column.type_name) === "binary") return false;

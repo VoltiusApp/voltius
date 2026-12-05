@@ -41,6 +41,11 @@ describe("columnKind", () => {
     expect(columnKind(col("n", "BIGINT UNSIGNED"), [], 0)).toBe("number");
   });
 
+  it("shows booleans monospaced, but not integers stored in a boolean column", () => {
+    expect(columnKind(col("paid", "bool"), [[{ t: "bool", v: true }]], 0)).toBe("mono");
+    expect(columnKind(col("paid", "BOOLEAN"), [[int(1)]], 0)).toBe("number");
+  });
+
   it("keeps timestamps and bytes monospaced and the rest as text", () => {
     expect(columnKind(col("at", "timestamptz"), [[text("2026-12-01")]], 0)).toBe("mono");
     expect(columnKind(col("span", "interval"), [], 0)).toBe("mono");
@@ -61,6 +66,12 @@ describe("columnWidths", () => {
     const measure = (s: string) => s.length * 10;
     const [, status] = columnWidths([col("id"), col("status_code", "timestamptz")], [[int(1), NULL]], ["number", "mono"], measure);
     expect(status).toBe(110 + 4 + 110 + 16 + 4);
+  });
+
+  it("leaves room for the dot before a boolean", () => {
+    const measure = (s: string) => s.length * 20;
+    const [paid] = columnWidths([col("p", "b")], [[{ t: "bool", v: false }]], ["mono"], measure);
+    expect(paid).toBe(100 + 10 + 16 + 4);
   });
 });
 

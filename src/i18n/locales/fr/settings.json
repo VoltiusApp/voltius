@@ -91,6 +91,14 @@
         "title": "Regrouper les onglets par hôte",
         "desc": "Les sessions d'un même hôte partagent un onglet. Survolez-le pour passer de l'une à l'autre."
       },
+      "databaseCompactRows": {
+        "title": "Lignes de tableau compactes",
+        "desc": "Les grilles de résultats des bases de données affichent plus de lignes à la fois, avec moins d'espace autour de chacune."
+      },
+      "databaseAlternateRows": {
+        "title": "Couleurs de lignes alternées",
+        "desc": "Une ligne sur deux est teintée dans les grilles de résultats des bases de données, pour suivre plus facilement une ligne dans un tableau large."
+      },
       "colorTheme": "Thème de couleurs",
       "import": "Importer",
       "importTitle": "Importer un ou plusieurs thèmes",
@@ -1437,6 +1445,12 @@
       },
       "groupTabsByHost": {
         "label": "Regrouper les onglets par hôte"
+      },
+      "databaseCompactRows": {
+        "label": "Lignes de tableau compactes"
+      },
+      "databaseAlternateRows": {
+        "label": "Couleurs de lignes alternées"
       },
       "ignoreBracketedPaste": {
         "label": "Collage simple (sans crochets)"

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { DbColumn, DbColumnNode, DbSchemaTree, DbValue } from "@/services/database";
+import type { DbColumn, DbColumnNode, DbSchemaTree, DbTableDetails, DbValue } from "@/services/database";
 import {
-  NO_EDITS, changeCount, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultIndex, resultRowKey, toChanges,
+  NO_EDITS, changeCount, columnMarks, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultIndex, resultRowKey, toChanges,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits,
 } from "./editing";
 
@@ -241,5 +241,21 @@ describe("requestedEdits", () => {
       'changes[0]: key {"label":"a"} matches 2 loaded rows, not one',
       'changes[1]: column "total" can\'t be edited',
     ] });
+  });
+});
+
+describe("columnMarks", () => {
+  it("marks primary and foreign key columns by name", () => {
+    const orders = [node("id", "integer", true), node("user_id", "integer"), node("note")];
+    const withOrders: DbSchemaTree = { schemas: [{ name: "public", tables: [{ name: "orders", kind: "table", columns: orders }] }] };
+    const ref = { schema: "public", table: "orders" };
+    const details: DbTableDetails = {
+      columns: [], indexes: [], comment: null, ddl: "",
+      constraints: [{ name: "orders_user_fk", kind: "foreign_key", columns: ["user_id"], definition: "" }],
+    };
+    const shown = [col("note"), col("user_id"), col("id"), col("extra")];
+    expect(columnMarks(withOrders, ref, shown, details)).toEqual([null, "foreign", "primary", null]);
+    expect(columnMarks(withOrders, ref, shown, null)).toEqual([null, null, "primary", null]);
+    expect(columnMarks(null, ref, [col("id")], null)).toEqual([null]);
   });
 });

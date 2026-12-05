@@ -683,6 +683,19 @@ describe("databaseStore", () => {
       expect(state().detailsError).toBeNull();
     });
 
+    it("reads a table's details after its first rows on Data, once, for the grid's foreign-key marks", async () => {
+      tables({ "public.orders": 1 });
+      const details = { columns: [], indexes: [], constraints: [], comment: null, ddl: "" };
+      db.dbDescribeTable.mockResolvedValue(details);
+      await store().openTable(ID, { schema: "public", table: "orders" });
+      expect(db.dbTableRows).toHaveBeenCalledTimes(1);
+      expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
+      expect(state().details).toEqual(details);
+      await store().loadTableView(ID, true);
+      expect(db.dbTableRows).toHaveBeenCalledTimes(2);
+      expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
+    });
+
     it("opens a table's SELECT as a query tab, and drafts land in a query tab, never a table's", async () => {
       tables({ "public.orders": 1 });
       await store().openTable(ID, { schema: "public", table: "orders" });

@@ -93,6 +93,7 @@
         "copied": "Copied",
         "copyTip": "Copy the visible rows as tab-separated text",
         "null": "NULL",
+        "rowNumber": "Row number",
         "rows_one": "{{n}} row",
         "rows_other": "{{n}} rows",
         "filteredRows_one": "{{shown}} of {{n}} row",

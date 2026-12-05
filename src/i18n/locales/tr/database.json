@@ -93,6 +93,7 @@
         "copied": "Kopyalandı",
         "copyTip": "Görünen satırları sekmeyle ayrılmış metin olarak kopyala",
         "null": "NULL",
+        "rowNumber": "Satır numarası",
         "rows_one": "{{n}} satır",
         "rows_other": "{{n}} satır",
         "filteredRows_one": "{{shown}} / {{n}} satır",

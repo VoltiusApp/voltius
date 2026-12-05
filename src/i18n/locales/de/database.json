@@ -93,6 +93,7 @@
         "copied": "Kopiert",
         "copyTip": "Sichtbare Zeilen als tabulatorgetrennten Text kopieren",
         "null": "NULL",
+        "rowNumber": "Zeilennummer",
         "rows_one": "{{n}} Zeile",
         "rows_other": "{{n}} Zeilen",
         "filteredRows_one": "{{shown}} von {{n}} Zeile",

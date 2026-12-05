@@ -22,10 +22,13 @@ export const COLUMN_LABEL_STYLE: CSSProperties = { fontSize: "0.6875rem", fontWe
 
 export const tint = (pct: number, color = "var(--t-accent)") => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
-export function listRowSurface({ selected = false, hovered = false, dropTarget = false }: { selected?: boolean; hovered?: boolean; dropTarget?: boolean }): CSSProperties {
+export function listRowSurface({ selected = false, hovered = false, dropTarget = false, striped = false }: {
+  selected?: boolean; hovered?: boolean; dropTarget?: boolean; striped?: boolean;
+}): CSSProperties {
   if (dropTarget) return { background: tint(35), border: `1px solid ${tint(70)}` };
   if (selected) return { background: tint(22), border: `1px solid ${tint(45)}` };
   if (hovered) return { background: tint(5, "var(--t-text-primary)"), border: `1px solid ${tint(6, "var(--t-text-primary)")}` };
+  if (striped) return { background: tint(3, "var(--t-text-primary)"), border: "1px solid transparent" };
   return { background: "transparent", border: "1px solid transparent" };
 }
 
