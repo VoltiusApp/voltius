@@ -47,13 +47,13 @@ export const usePanelSftpStore = create<PanelSftpStore>((set, get) => ({
         return;
       }
 
-      if (session.type !== "ssh") {
+      const exec = session.containerExec;
+      if (session.type !== "ssh" || exec?.kind === "kubernetes") {
         set((s) => ({ sessions: { ...s.sessions, [session.id]: { tag: "error", message: i18n.t("terminal.sftp.notSupportedForSessionType") } } }));
         return;
       }
 
       // Container exec sessions run sftp-server inside the container, on the tab's own connection.
-      const exec = session.containerExec;
       if (exec) {
         const sftpId = exec.kind === "docker"
           ? await invoke<string>("docker_sftp_open", { sessionId: session.id, containerId: exec.containerId, engine: dockerEngineFor(session.connectionId) ?? null })
