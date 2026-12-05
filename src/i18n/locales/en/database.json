@@ -111,7 +111,13 @@
         "databaseLocked": {
           "running": "Wait for the query to finish before changing the database.",
           "staged": "Apply or discard the staged changes before changing the database."
-        }
+        },
+        "explain": "Explain",
+        "explainTip": "Show the plan of the statement at the cursor, without running it",
+        "format": "Format SQL",
+        "formatTip": "Format the selection, or the whole query",
+        "nothingToFormat": "Write a query before formatting it.",
+        "formatFailed": "Couldn't format this SQL: {{error}}"
       },
       "hint": {
         "run": "run",
@@ -139,6 +145,10 @@
         "bytes_other": "{{count}} bytes",
         "preview_one": "Preview of a {{n}} byte value. Open the cell to load all of it.",
         "preview_other": "Preview of a {{n}} byte value. Open the cell to load all of it."
+      },
+      "plan": {
+        "title": "Query plan",
+        "copyTip": "Copy the plan as text"
       },
       "status": {
         "connecting": "Connecting…",
@@ -216,6 +226,18 @@
         "toggle": "Row inspector",
         "edited": "Edited",
         "deleted": "Deleted"
+      }
+    },
+    "risk": {
+      "title": "Run a destructive statement?",
+      "message": "This runs on {{name}} and can't be undone:",
+      "confirm": "Run anyway",
+      "reason": {
+        "drop": "Drops an object (DROP)",
+        "truncate": "Empties a table (TRUNCATE)",
+        "alter": "Changes an object's definition (ALTER)",
+        "delete_all": "Deletes every row (DELETE without WHERE)",
+        "update_all": "Updates every row (UPDATE without WHERE)"
       }
     },
     "mobile": {

@@ -112,7 +112,13 @@
         "databaseLocked": {
           "running": "Attendez la fin de la requête avant de changer de base de données.",
           "staged": "Appliquez ou abandonnez les modifications en attente avant de changer de base de données."
-        }
+        },
+        "explain": "Plan d'exécution",
+        "explainTip": "Afficher le plan de l'instruction sous le curseur, sans l'exécuter",
+        "format": "Formater le SQL",
+        "formatTip": "Formater la sélection ou toute la requête",
+        "nothingToFormat": "Écrivez une requête avant de la formater.",
+        "formatFailed": "Impossible de formater ce SQL : {{error}}"
       },
       "hint": {
         "run": "exécuter",
@@ -145,6 +151,10 @@
         "preview_one": "Aperçu d'une valeur de {{n}} octet. Ouvrez la cellule pour la charger en entier.",
         "preview_many": "Aperçu d'une valeur de {{n}} octets. Ouvrez la cellule pour la charger en entier.",
         "preview_other": "Aperçu d'une valeur de {{n}} octets. Ouvrez la cellule pour la charger en entier."
+      },
+      "plan": {
+        "title": "Plan d'exécution",
+        "copyTip": "Copier le plan en texte"
       },
       "status": {
         "connecting": "Connexion…",
@@ -228,6 +238,18 @@
         "toggle": "Inspecteur de ligne",
         "edited": "Modifiée",
         "deleted": "Supprimée"
+      }
+    },
+    "risk": {
+      "title": "Exécuter une instruction destructrice ?",
+      "message": "Elle s'exécute sur {{name}} et ne peut pas être annulée :",
+      "confirm": "Exécuter quand même",
+      "reason": {
+        "drop": "Supprime un objet (DROP)",
+        "truncate": "Vide une table (TRUNCATE)",
+        "alter": "Modifie la définition d'un objet (ALTER)",
+        "delete_all": "Supprime toutes les lignes (DELETE sans WHERE)",
+        "update_all": "Modifie toutes les lignes (UPDATE sans WHERE)"
       }
     },
     "mobile": {

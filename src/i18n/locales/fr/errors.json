@@ -86,6 +86,7 @@
     "db-conflict": "La ligne où {{row}} a été modifiée ou supprimée depuis le chargement des résultats. Rien n'a été enregistré.",
     "db-copy-table-kept": "La copie a échoué et la table {{table}} qu'elle avait créée n'a pas pu être supprimée : elle est toujours sur la cible. {{details}}",
     "db-copy-refused": "La copie ne peut plus s'exécuter : la cible a changé depuis sa planification.",
+    "db-not-explainable": "Seule une instruction SELECT, INSERT, UPDATE, DELETE ou MERGE unique a un plan. Placez le curseur dans l'une d'elles, ou n'en sélectionnez qu'une.",
     "pair": {
       "ended": {
         "accountDevice": "L'autre appareil est connecté à un compte Voltius. Connectez-vous plutôt ici avec le même compte.",

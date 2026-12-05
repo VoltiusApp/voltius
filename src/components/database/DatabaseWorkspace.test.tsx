@@ -20,6 +20,7 @@ vi.mock("./shared/SqlEditor", () => ({
   SqlEditor: () => <div data-testid="sql-editor" />,
   SqlPreview: () => null,
   runEditorSelection: vi.fn(),
+  formatBlock: () => null,
 }));
 
 import type { Connection } from "@/types";

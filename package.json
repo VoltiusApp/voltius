@@ -64,6 +64,7 @@
     "react-i18next": "^17.0.8",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
+    "sql-formatter": "^15.10.0",
     "uplot": "^1.6.32",
     "zod": "4.6.6",
     "zustand": "^5.0.14"

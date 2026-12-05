@@ -111,7 +111,13 @@
         "databaseLocked": {
           "running": "Warte, bis die Abfrage beendet ist, bevor du die Datenbank wechselst.",
           "staged": "Übernimm oder verwirf die vorgemerkten Änderungen, bevor du die Datenbank wechselst."
-        }
+        },
+        "explain": "Ausführungsplan",
+        "explainTip": "Plan der Anweisung am Cursor anzeigen, ohne sie auszuführen",
+        "format": "SQL formatieren",
+        "formatTip": "Auswahl oder die ganze Abfrage formatieren",
+        "nothingToFormat": "Schreibe zuerst eine Abfrage.",
+        "formatFailed": "Dieses SQL lässt sich nicht formatieren: {{error}}"
       },
       "hint": {
         "run": "ausführen",
@@ -139,6 +145,10 @@
         "bytes_other": "{{count}} Bytes",
         "preview_one": "Vorschau eines Werts mit {{n}} Byte. Öffne die Zelle, um alles zu laden.",
         "preview_other": "Vorschau eines Werts mit {{n}} Bytes. Öffne die Zelle, um alles zu laden."
+      },
+      "plan": {
+        "title": "Ausführungsplan",
+        "copyTip": "Plan als Text kopieren"
       },
       "status": {
         "connecting": "Verbinde…",
@@ -216,6 +226,18 @@
         "toggle": "Zeileninspektor",
         "edited": "Bearbeitet",
         "deleted": "Gelöscht"
+      }
+    },
+    "risk": {
+      "title": "Destruktive Anweisung ausführen?",
+      "message": "Sie läuft auf {{name}} und lässt sich nicht rückgängig machen:",
+      "confirm": "Trotzdem ausführen",
+      "reason": {
+        "drop": "Löscht ein Objekt (DROP)",
+        "truncate": "Leert eine Tabelle (TRUNCATE)",
+        "alter": "Ändert die Definition eines Objekts (ALTER)",
+        "delete_all": "Löscht alle Zeilen (DELETE ohne WHERE)",
+        "update_all": "Ändert alle Zeilen (UPDATE ohne WHERE)"
       }
     },
     "mobile": {

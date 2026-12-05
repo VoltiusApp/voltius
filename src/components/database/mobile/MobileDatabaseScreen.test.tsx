@@ -13,7 +13,7 @@ vi.mock("@/components/mobile/sheets/BottomSheet", () => ({
 }));
 const writeClipboard = vi.hoisted(() => vi.fn());
 vi.mock("@/utils/clipboard", () => ({ writeClipboard }));
-vi.mock("../shared/SqlEditor", () => ({ SqlEditor: () => null, SqlPreview: () => null, runEditorSelection: () => {} }));
+vi.mock("../shared/SqlEditor", () => ({ SqlEditor: () => null, SqlPreview: () => null, runEditorSelection: () => {}, formatBlock: () => null }));
 
 import type { Connection } from "@/types";
 import { activeTab, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";

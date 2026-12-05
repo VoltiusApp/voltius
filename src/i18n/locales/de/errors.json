@@ -86,6 +86,7 @@
     "db-conflict": "Die Zeile mit {{row}} wurde seit dem Laden der Ergebnisse geändert oder gelöscht. Es wurde nichts gespeichert.",
     "db-copy-table-kept": "Das Kopieren ist fehlgeschlagen, und die dabei erstellte Tabelle {{table}} konnte nicht wieder entfernt werden: Sie ist noch im Ziel vorhanden. {{details}}",
     "db-copy-refused": "Die Kopie kann nicht mehr laufen: Das Ziel hat sich seit der Planung geändert.",
+    "db-not-explainable": "Nur eine einzelne SELECT-, INSERT-, UPDATE-, DELETE- oder MERGE-Anweisung hat einen Plan. Setze den Cursor in eine davon oder wähle genau eine aus.",
     "pair": {
       "ended": {
         "accountDevice": "Das andere Gerät ist mit einem Voltius-Konto angemeldet. Melde dich stattdessen hier mit demselben Konto an.",

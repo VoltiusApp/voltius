@@ -110,7 +110,13 @@
         "databaseLocked": {
           "running": "请等待查询完成后再切换数据库。",
           "staged": "请先应用或放弃待应用的更改，再切换数据库。"
-        }
+        },
+        "explain": "执行计划",
+        "explainTip": "显示光标处语句的执行计划，不运行该语句",
+        "format": "格式化 SQL",
+        "formatTip": "格式化所选内容或整个查询",
+        "nothingToFormat": "请先编写查询。",
+        "formatFailed": "无法格式化此 SQL：{{error}}"
       },
       "hint": {
         "run": "运行",
@@ -133,6 +139,10 @@
         "truncated": "仅显示前 {{n}} 行。提高上限以查看更多。",
         "bytes_other": "{{count}} 字节",
         "preview_other": "{{n}} 字节值的预览。打开单元格以加载完整内容。"
+      },
+      "plan": {
+        "title": "执行计划",
+        "copyTip": "将计划复制为文本"
       },
       "status": {
         "connecting": "正在连接…",
@@ -204,6 +214,18 @@
         "toggle": "行检查器",
         "edited": "已编辑",
         "deleted": "已删除"
+      }
+    },
+    "risk": {
+      "title": "要运行破坏性语句吗？",
+      "message": "它将在 {{name}} 上运行，且无法撤销：",
+      "confirm": "仍然运行",
+      "reason": {
+        "drop": "删除对象（DROP）",
+        "truncate": "清空表（TRUNCATE）",
+        "alter": "更改对象定义（ALTER）",
+        "delete_all": "删除所有行（不带 WHERE 的 DELETE）",
+        "update_all": "更新所有行（不带 WHERE 的 UPDATE）"
       }
     },
     "mobile": {

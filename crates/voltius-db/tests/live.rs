@@ -443,6 +443,46 @@ async fn check_refusals(case: &Case, target: &mut dyn Session, exec: ExecOptions
     assert_eq!(left.results[0].1.len(), 1, "a bypass changed the table");
 }
 
+async fn check_explain(case: &Case, session: &mut dyn Session, guarded: &mut dyn Session) {
+    let explain = ExecOptions {
+        explain: true,
+        ..EXEC
+    };
+    let forced = ExecOptions {
+        read_only: true,
+        ..explain
+    };
+    let by_id = "SELECT id FROM voltius_live_t WHERE id = 1";
+    for read in [
+        collect(guarded, by_id, explain).await,
+        collect(session, by_id, forced).await,
+    ] {
+        assert!(read.results.iter().any(|(_, rows)| !rows.is_empty()));
+    }
+    let delete = "DELETE FROM voltius_live_t";
+    let before = rows(session, "SELECT id FROM voltius_live_t").await;
+    collect(session, delete, explain).await;
+    let mut sink = Collected::default();
+    let mysql = matches!(case.engine, Engine::Mysql | Engine::Mariadb);
+    let expected = if mysql {
+        Err(DbErrorKind::ReadOnly)
+    } else {
+        Ok(())
+    };
+    let planned = [
+        guarded.execute(delete, &explain, &mut sink).await.map(drop),
+        session.execute(delete, &forced, &mut sink).await.map(drop),
+    ];
+    for kind in planned.map(|p| p.map_err(|e| e.kind)) {
+        assert_eq!(kind, expected, "{:?}", case.engine);
+    }
+    let after = rows(session, "SELECT id FROM voltius_live_t").await;
+    assert_eq!(before, after, "EXPLAIN ran the DELETE");
+    let two = session.execute("SELECT 1; SELECT 2", &explain, &mut sink);
+    assert_eq!(two.await.unwrap_err().kind, DbErrorKind::NotExplainable);
+    assert_eq!(first_cell(session, "SELECT 7").await, Value::Int(7));
+}
+
 async fn check_lasting(case: &Case, target: &mut dyn Session, exec: ExecOptions) {
     for Lasting { effect, probe } in case.lasting {
         let before = collect(target, probe, exec).await.into_first_rows();
@@ -2659,7 +2699,11 @@ async fn check_manual_transaction(case: &Case, session: &mut dyn Session) {
     collect(session, &format!("DROP TABLE {table}"), EXEC).await;
 }
 
+// The copy test creates and drops tables in every engine's database, so it runs alone.
+static SHARED_DATABASES: tokio::sync::RwLock<()> = tokio::sync::RwLock::const_new(());
+
 async fn suite(case: &Case) {
+    let _shared = SHARED_DATABASES.read().await;
     let dir = tempfile::tempdir().unwrap();
     let network = case.engine != Engine::Sqlite;
     let opts = if network {
@@ -2700,6 +2744,7 @@ async fn suite(case: &Case) {
         ..EXEC
     };
     check_refusals(case, session.as_mut(), forced).await;
+    check_explain(case, session.as_mut(), guarded.as_mut()).await;
     for sql in case.setup {
         collect(session.as_mut(), sql, EXEC).await;
     }
@@ -3228,6 +3273,7 @@ async fn check_copy_rolls_back(dir: &std::path::Path) {
 
 #[tokio::test]
 async fn copies_tables_across_engines() {
+    let _alone = SHARED_DATABASES.write().await;
     let dir = tempfile::tempdir().unwrap();
     let engines = [
         Engine::Postgres,

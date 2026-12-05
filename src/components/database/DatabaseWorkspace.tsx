@@ -28,10 +28,10 @@ import { formatNumber } from "@/utils/localeFormat";
 import { primaryModifierLabel } from "@/utils/primaryModifier";
 import { SchemaExplorer } from "./SchemaExplorer";
 import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
-import { SqlEditor, runEditorSelection } from "./shared/SqlEditor";
+import { SqlEditor, formatBlock, runEditorSelection } from "./shared/SqlEditor";
 import { ResultsGrid, type GridCell, type GridEditor } from "./shared/ResultsGrid";
 import {
-  ChangesPreview, DiscardStagedPrompt, EditButton, HintPill, deleteToggle, useResultEditing, useTransientHint, type ResultEditing,
+  ChangesPreview, EditButton, GuardedButton, HeldRunPrompt, HintPill, deleteToggle, useResultEditing, useTransientHint, type ResultEditing,
 } from "./shared/useResultEditing";
 import { RowsSummary, searchPlaceholderKey, useTableScroll, useWholeRow } from "./shared/tableScroll";
 import { ResultsOutput, rowLimitLabel } from "./shared/ResultStates";
@@ -201,7 +201,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
           />
         )}
       </div>
-      <DiscardStagedPrompt sessionId={sessionId} session={session} />
+      <HeldRunPrompt sessionId={sessionId} session={session} connection={connection} />
       {tabClose.confirm}
       <DatabaseStatusStrip sessionId={sessionId} session={session} connection={connection} status={status} visible={statusBarVisible} />
     </div>
@@ -263,6 +263,7 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, pick
 }) {
   const { t } = useTranslation();
   const runAll = useDatabaseStore((s) => s.runAll);
+  const formatQuery = useDatabaseStore((s) => s.formatQuery);
   const save = useSaveAction(sessionId, session, connection, () => onForm({}));
   const tab = activeTab(session);
   const running = isRunning(tab);
@@ -286,8 +287,24 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, pick
         disabled={!idle}
         onClick={() => void runAll(sessionId)}
       />
+      <ToolbarButton
+        icon="lucide:list-tree"
+        label={t("database.workspace.toolbar.explain")}
+        title={t("database.workspace.toolbar.explainTip")}
+        disabled={!idle}
+        onClick={() => runEditorSelection(sessionId, viewRef.current, "explain")}
+      />
       <CancelButton sessionId={sessionId} running={running} />
       <div className="ml-auto flex items-center gap-2">
+        <GuardedButton
+          compact
+          icon="lucide:wand-sparkles"
+          iconSize={18}
+          label={t("database.workspace.toolbar.format")}
+          title={t("database.workspace.toolbar.formatTip")}
+          block={formatBlock(t, tab)}
+          onClick={() => void formatQuery(sessionId)}
+        />
         <ToolbarButton
           compact
           icon="lucide:bookmark-plus"
