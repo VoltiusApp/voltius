@@ -3359,8 +3359,16 @@ async fn check_role_guards(
     user: &PrincipalId,
     role: &PrincipalId,
 ) {
-    let into_user = refusal_of(admin, &membership(role, user, true)).await;
-    assert_eq!(into_user, "Only a role can have members");
+    let into_user = membership(role, user, true);
+    if matches!(engine, Engine::Mariadb | Engine::Mssql) {
+        let refused = refusal_of(admin, &into_user).await;
+        assert_eq!(refused, "Only a role can have members");
+    } else {
+        apply_principal(admin, &into_user).await;
+        assert!(principal_of(admin, role).await.member_of.contains(user));
+        apply_principal(admin, &membership(role, user, false)).await;
+        assert!(!principal_of(admin, role).await.member_of.contains(user));
+    }
     let expected = match engine {
         Engine::Postgres => return,
         Engine::Mssql => "This user has no login",

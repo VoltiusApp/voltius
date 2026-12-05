@@ -1374,7 +1374,12 @@ fn kind_rule(
         PrincipalChange::Password { id, .. } if mysql_family(server) => {
             Some((id, false, ROLE_PASSWORD))
         }
-        PrincipalChange::Membership { role, .. } => Some((role, true, ROLES_HAVE_MEMBERS)),
+        // PostgreSQL and MySQL grant any account as a role; MariaDB and SQL Server keep roles apart.
+        PrincipalChange::Membership { role, .. }
+            if matches!(server, Server::Mariadb | Server::Mssql) =>
+        {
+            Some((role, true, ROLES_HAVE_MEMBERS))
+        }
         _ => None,
     }
 }
@@ -2331,7 +2336,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_catalog_refuses_a_role_password_and_members_of_a_non_role() {
+    async fn the_catalog_refuses_a_role_password_and_on_some_engines_members_of_a_non_role() {
         let my = Engine::Mysql;
         let identity = ("SELECT CURRENT_USER()", "root@%");
         let listing = leaked(principals_sql(Server::Mysql));
@@ -2355,9 +2360,10 @@ mod tests {
         assert_eq!(role.log.last().unwrap(), "GRANT 'r'@'%' TO 'u'@'%'");
 
         let mut user = scripted(vec![identity, (listing, "v|%|user|1|")]);
-        let refused = apply(&mut user, my, &joining(account("v", "%"))).await;
-        assert_eq!(refused.unwrap_err().message, ROLES_HAVE_MEMBERS);
-        assert!(!ran(&user, "GRANT"), "{:?}", user.log);
+        apply(&mut user, my, &joining(account("v", "%")))
+            .await
+            .unwrap();
+        assert_eq!(user.log.last().unwrap(), "GRANT 'v'@'%' TO 'u'@'%'");
         apply(&mut user, my, &password(account("v", "%")))
             .await
             .unwrap();
@@ -2365,6 +2371,29 @@ mod tests {
             ran(&user, "ALTER USER 'v'@'%' IDENTIFIED BY"),
             "{:?}",
             user.log
+        );
+    }
+
+    #[tokio::test]
+    async fn sql_server_members_join_only_database_roles() {
+        let ms = Engine::Mssql;
+        let identity = ("SELECT USER_NAME(), SUSER_NAME()", "dbo|sa");
+        let listing = leaked(principals_sql(Server::Mssql));
+        let joining = |role: &str| PrincipalChange::Membership {
+            id: id("u"),
+            role: id(role),
+            add: true,
+        };
+        let mut user = scripted(vec![identity, (listing, "v|NULL|user|1|")]);
+        let refused = apply(&mut user, ms, &joining("v")).await;
+        assert_eq!(refused.unwrap_err().message, ROLES_HAVE_MEMBERS);
+        assert!(!ran(&user, "ALTER ROLE"), "{:?}", user.log);
+        let mut role = scripted(vec![identity, (listing, "r|NULL|role|0|")]);
+        apply(&mut role, ms, &joining("r")).await.unwrap();
+        assert!(
+            ran(&role, "ALTER ROLE [r] ADD MEMBER [u]"),
+            "{:?}",
+            role.log
         );
     }
 

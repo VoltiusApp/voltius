@@ -1845,7 +1845,7 @@ pub(crate) mod tests {
         /// Column-type lookups find no table.
         pub(crate) no_columns: bool,
         pub(crate) affected: u64,
-        /// One row per answered query; a bound query's cells are split at `|`.
+        /// One row per answered query; a bound query's cells split at `|`, `NULL` read as null.
         pub(crate) answers: Vec<(&'static str, &'static str)>,
         /// Statements that fail once each time they are listed.
         pub(crate) failing: Vec<&'static str>,
@@ -1887,7 +1887,11 @@ pub(crate) mod tests {
             _: &[Option<String>],
             out: &mut Out<'_>,
         ) -> Result<(), DbError> {
-            let answer = |cells: &[&str]| cells.iter().map(|c| Value::Text((*c).into())).collect();
+            let cell = |c: &&str| match *c {
+                "NULL" => Value::Null,
+                text => Value::Text(text.into()),
+            };
+            let answer = |cells: &[&str]| cells.iter().map(cell).collect();
             let types = [
                 "pragma_table_xinfo",
                 "pg_attribute",
