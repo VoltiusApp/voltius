@@ -2699,7 +2699,11 @@ async fn check_manual_transaction(case: &Case, session: &mut dyn Session) {
     collect(session, &format!("DROP TABLE {table}"), EXEC).await;
 }
 
+// The copy test creates and drops tables in every engine's database, so it runs alone.
+static SHARED_DATABASES: tokio::sync::RwLock<()> = tokio::sync::RwLock::const_new(());
+
 async fn suite(case: &Case) {
+    let _shared = SHARED_DATABASES.read().await;
     let dir = tempfile::tempdir().unwrap();
     let network = case.engine != Engine::Sqlite;
     let opts = if network {
@@ -3269,6 +3273,7 @@ async fn check_copy_rolls_back(dir: &std::path::Path) {
 
 #[tokio::test]
 async fn copies_tables_across_engines() {
+    let _alone = SHARED_DATABASES.write().await;
     let dir = tempfile::tempdir().unwrap();
     let engines = [
         Engine::Postgres,
