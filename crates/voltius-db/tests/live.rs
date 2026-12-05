@@ -2,15 +2,15 @@ use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
     compare, connect, copy_into, copy_source, copy_target, data_diff, data_diff_merge,
-    data_diff_source, data_diff_target, dump, export_table, import_table, plan_copy, quote_ident,
-    snapshot, sql_literal, Change, ChangeKind, Collected, Condition, ConnectOptions,
+    data_diff_source, data_diff_target, dump, export_table, import_table, incoming_keys, plan_copy,
+    quote_ident, snapshot, sql_literal, Change, ChangeKind, Collected, Condition, ConnectOptions,
     ConstraintKind, ConstraintTarget, CopyMode, CopyNote, CopyPlan, CopyRequest, CopySummary,
     CsvFormat, DataDiffRequest, DataDiffSummary, DbError, DbErrorKind, DiffEntry, DiffKind,
     DumpObject, DumpRequest, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp, ImportColumn,
-    ImportRequest, ObjectKind, ObjectRef, Origin, RestoreOptions, RestoreProgress, RestoreScript,
-    RestoreSummary, RoutineKind, RowChange, RowDiffKind, RowFilter, RowValues, RowsRequest,
-    SchemaDiff, SchemaNode, SchemaSnapshot, SchemaTree, Session, SortKey, TableKind, TableRef,
-    TlsMode, TlsOptions, Transport, TxState, Value, ValueKind,
+    ImportRequest, IncomingKey, ObjectKind, ObjectRef, Origin, RestoreOptions, RestoreProgress,
+    RestoreScript, RestoreSummary, RoutineKind, RowChange, RowDiffKind, RowFilter, RowValues,
+    RowsRequest, SchemaDiff, SchemaNode, SchemaSnapshot, SchemaTree, Session, SortKey, TableKind,
+    TableRef, TlsMode, TlsOptions, Transport, TxState, Value, ValueKind,
 };
 
 struct Case {
@@ -1547,6 +1547,7 @@ async fn check_describe(session: &mut dyn Session) {
         details.ddl
     );
     check_foreign_key_target(session, &table.schema).await;
+    check_incoming_keys(session, &table.schema).await;
     let missing = TableRef {
         table: "voltius_live_missing".into(),
         ..table
@@ -1572,6 +1573,7 @@ async fn check_foreign_key_target(session: &mut dyn Session, schema: &str) {
         schema: schema.into(),
         table: "voltius_live_t".into(),
         columns: vec!["id".into()],
+        ..ConstraintTarget::default()
     };
     assert_eq!(
         foreign.and_then(|c| c.references.clone()),
@@ -1579,6 +1581,98 @@ async fn check_foreign_key_target(session: &mut dyn Session, schema: &str) {
         "{details:?}"
     );
     collect(session, "DROP TABLE voltius_live_child", EXEC).await;
+}
+
+#[derive(Debug, PartialEq)]
+struct Edge {
+    schema: String,
+    from: String,
+    columns: Vec<String>,
+    to: String,
+    referenced: Vec<String>,
+    on_delete: Option<String>,
+}
+
+impl Edge {
+    fn new(
+        schema: &str,
+        from: &str,
+        columns: &[&str],
+        to: &str,
+        referenced: &[&str],
+        on_delete: Option<&str>,
+    ) -> Self {
+        let owned = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        Self {
+            schema: schema.into(),
+            from: from.into(),
+            columns: owned(columns),
+            to: to.into(),
+            referenced: owned(referenced),
+            on_delete: on_delete.map(Into::into),
+        }
+    }
+
+    fn of(key: &IncomingKey) -> Self {
+        let target = key.key.references.clone().unwrap_or_default();
+        Self {
+            schema: key.schema.clone(),
+            from: key.table.clone(),
+            columns: key.key.columns.clone(),
+            to: target.table,
+            referenced: target.columns,
+            on_delete: target.on_delete,
+        }
+    }
+}
+
+async fn incoming_edges(session: &mut dyn Session, schema: &str, table: &str) -> Vec<Edge> {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let table = TableRef {
+        schema: schema.into(),
+        table: table.into(),
+        qualify: true,
+    };
+    let keys = incoming_keys(session, &table, &cancel).await.unwrap();
+    keys.iter().map(Edge::of).collect()
+}
+
+async fn check_incoming_keys(session: &mut dyn Session, schema: &str) {
+    let engine = session.engine();
+    let create = [
+        "CREATE TABLE voltius_live_ref_parent (id INT NOT NULL, code INT NOT NULL, \
+            PRIMARY KEY (id), UNIQUE (id, code))",
+        "CREATE TABLE voltius_live_ref_child (id INT PRIMARY KEY, pid INT, pcode INT, \
+            CONSTRAINT voltius_live_ref_one FOREIGN KEY (pid) \
+                REFERENCES voltius_live_ref_parent (id) ON DELETE CASCADE, \
+            CONSTRAINT voltius_live_ref_two FOREIGN KEY (pid, pcode) \
+                REFERENCES voltius_live_ref_parent (id, code))",
+        "CREATE TABLE voltius_live_ref_self (id INT PRIMARY KEY, parent_id INT, \
+            FOREIGN KEY (parent_id) REFERENCES voltius_live_ref_self (id))",
+    ];
+    for sql in create {
+        collect(session, sql, EXEC).await;
+    }
+    let parent = incoming_edges(session, schema, "voltius_live_ref_parent").await;
+    let child = "voltius_live_ref_child";
+    let to = "voltius_live_ref_parent";
+    let single = Edge::new(schema, child, &["pid"], to, &["id"], Some("CASCADE"));
+    let composite = Edge::new(schema, child, &["pid", "pcode"], to, &["id", "code"], None);
+    assert_eq!(parent.len(), 2, "{engine:?}: {parent:?}");
+    assert!(parent.contains(&single), "{engine:?}: {parent:?}");
+    assert!(parent.contains(&composite), "{engine:?}: {parent:?}");
+    let own = "voltius_live_ref_self";
+    let itself = Edge::new(schema, own, &["parent_id"], own, &["id"], None);
+    let found = incoming_edges(session, schema, own).await;
+    assert_eq!(found, vec![itself], "{engine:?}");
+
+    for table in [
+        "voltius_live_ref_child",
+        "voltius_live_ref_parent",
+        "voltius_live_ref_self",
+    ] {
+        collect(session, &format!("DROP TABLE {table}"), EXEC).await;
+    }
 }
 
 const PLAIN_SEQUENCE: (&str, &str) = (

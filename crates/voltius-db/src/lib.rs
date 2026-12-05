@@ -14,6 +14,7 @@ mod mysql;
 mod net;
 mod objects;
 mod postgres;
+mod references;
 mod restore;
 mod session;
 mod sql;
@@ -56,6 +57,7 @@ pub use import::{
     ImportRequest, ImportSummary, NullMarker,
 };
 pub use objects::{ObjectKind, ObjectRef};
+pub use references::{incoming_keys, IncomingKey};
 pub use restore::{
     inspect_script, RestoreError, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
     RestoreSummary,

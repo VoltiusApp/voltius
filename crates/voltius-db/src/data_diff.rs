@@ -7,6 +7,7 @@ use crate::export::{
     is_money, read_column, string_literal, typed_literal, write_failed, ExportFormat, ExportWriter,
     EXPORT_BATCH_ROWS,
 };
+use crate::references::incoming_keys;
 use crate::sql::{is_mysql, quote_ident};
 use crate::{
     Canceller, Column, DbError, DbErrorKind, Engine, ExecOptions, ResultSink, Session, TableRef,
@@ -629,58 +630,28 @@ pub(crate) fn read_sql(
     )
 }
 
-fn cascades_sql(engine: Engine, table: &TableRef) -> String {
-    let literal = |text: &str| string_literal(engine, text);
-    match engine {
-        Engine::Postgres => format!(
-            "SELECT DISTINCT n.nspname, c.relname FROM pg_catalog.pg_constraint con \
-             JOIN pg_catalog.pg_class c ON c.oid = con.conrelid \
-             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
-             WHERE con.contype = 'f' AND con.confdeltype = 'c' \
-             AND con.confrelid = to_regclass({})",
-            literal(&table.quoted(engine))
-        ),
-        Engine::Mysql | Engine::Mariadb => format!(
-            "SELECT DISTINCT CONSTRAINT_SCHEMA, TABLE_NAME \
-             FROM information_schema.REFERENTIAL_CONSTRAINTS \
-             WHERE UNIQUE_CONSTRAINT_SCHEMA = {} AND REFERENCED_TABLE_NAME = {} \
-             AND DELETE_RULE = 'CASCADE'",
-            literal(&table.schema),
-            literal(&table.table)
-        ),
-        Engine::Mssql => format!(
-            "SELECT DISTINCT OBJECT_SCHEMA_NAME(fk.parent_object_id), \
-             OBJECT_NAME(fk.parent_object_id) FROM sys.foreign_keys fk \
-             WHERE fk.referenced_object_id = OBJECT_ID({}) AND fk.delete_referential_action = 1",
-            literal(&table.quoted(engine))
-        ),
-        Engine::Sqlite => format!(
-            "SELECT DISTINCT 'main', m.name FROM sqlite_master m \
-             JOIN pragma_foreign_key_list(m.name) f \
-             WHERE m.type = 'table' AND f.\"table\" = {} COLLATE NOCASE \
-             AND f.on_delete = 'CASCADE'",
-            literal(&table.table)
-        ),
-    }
-}
-
 pub(crate) async fn cascades(
     session: &mut dyn Session,
     table: &TableRef,
     cancel: &AtomicBool,
 ) -> Result<Vec<String>, DbError> {
-    let engine = session.engine();
-    let rows = catalog_rows(session, &cascades_sql(engine, table), cancel).await?;
-    let named = rows.into_iter().filter_map(|row| {
-        let [schema, name] = <[Value; 2]>::try_from(row).ok()?;
-        let table = TableRef {
-            schema: schema.text(),
-            table: name.text(),
-            qualify: engine != Engine::Sqlite,
-        };
-        Some(label(&table))
+    let qualify = session.engine() != Engine::Sqlite;
+    let keys = incoming_keys(session, table, cancel).await?;
+    let cascading = keys.into_iter().filter(|k| {
+        let target = k.key.references.as_ref();
+        target.and_then(|r| r.on_delete.as_deref()) == Some("CASCADE")
     });
-    Ok(named.collect())
+    let mut named: Vec<String> = cascading
+        .map(|k| {
+            label(&TableRef {
+                schema: k.schema,
+                table: k.table,
+                qualify,
+            })
+        })
+        .collect();
+    named.dedup();
+    Ok(named)
 }
 
 fn write_value(out: &mut impl Write, value: &Value) -> io::Result<()> {

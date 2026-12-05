@@ -1760,7 +1760,7 @@ pub(crate) mod tests {
             references: Some(ConstraintTarget {
                 schema: to.0.into(),
                 table: to.1.into(),
-                columns: Vec::new(),
+                ..ConstraintTarget::default()
             }),
             ..keyed(ConstraintKind::ForeignKey, name, columns, definition)
         }
