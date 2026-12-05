@@ -23,7 +23,8 @@
       "joinByInviteCode": "Připojit se pomocí kódu pozvánky",
       "importExport": "Import / export",
       "availablePlugins": "Dostupné pluginy",
-      "enrollmentToken": "Registrační token"
+      "enrollmentToken": "Registrační token",
+      "database": "Databáze"
     },
     "pluginSettingsDescription": "Nastavení pluginu",
     "pluginNotInstalled": "Nenainstalováno",
@@ -169,6 +170,17 @@
       "title": "Připojit se k {{team}} pomocí tohoto registračního tokenu",
       "titleUnknown": "Připojit se k firmě pomocí tohoto registračního tokenu",
       "detailApproval": "{{host}} · Každou žádost schvaluje správce"
+    },
+    "database": {
+      "searchMore_one": "Prohledat {{count}} další databázi",
+      "searchMore_few": "Prohledat {{count}} další databáze",
+      "searchMore_many": "Prohledat {{count}} další databáze",
+      "searchMore_other": "Prohledat {{count}} dalších databází",
+      "searching": "Prohledávání {{done}} z {{count}}…",
+      "failed_one": "{{count}} nešla prohledat",
+      "failed_few": "{{count}} nešly prohledat",
+      "failed_many": "{{count}} nešlo prohledat",
+      "failed_other": "{{count}} nešlo prohledat"
     }
   }
 }

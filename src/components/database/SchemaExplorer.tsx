@@ -16,19 +16,27 @@ import { toggled } from "@/utils/toggled";
 import { EnvironmentPill } from "@/components/shared/HostPill";
 import { ColumnTypeTag, CountTag, DATABASE_ICON, DefaultTag, DetailTag, SchemaTreeRow, columnIcon } from "./shared/SchemaTreeRow";
 import {
-  objectDetail, objectIcon, objectId, objectLabel, schemaFolders, tableFolders, tableIcon, tableTriggers, type SchemaObject,
+  objectDetail, objectIcon, objectId, objectLabel, objectMatches, schemaFolders, tableFolders, tableIcon, tableObjectKey, tableTriggers,
+  type SchemaObject,
 } from "@/lib/database/schemaObjects";
+import { objectPlace, savedObjectText, type SavedObject } from "@/lib/database/savedObjects";
+import { approxRows } from "@/lib/database/formatRows";
+import { formatNumber } from "@/utils/localeFormat";
 import { DatabaseListError, SchemaLoadState } from "./shared/SchemaLoadState";
 import { useLoadSchemas } from "./shared/useLoadSchemas";
 import { TableExportStrip, menuItems, useTableExportChoices } from "./shared/ExportControls";
 import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import type { TableRef } from "@/lib/database/sql";
 import { useObjectChoices } from "./shared/useObjectChoices";
+import { useSavedObjects } from "./shared/useSavedObjects";
 import { databaseEntries, type DbEntry } from "./shared/databaseEntries";
 
-type TableTarget = { table: TableRef; database: string | null };
+type TableAt = { table: TableRef; database: string | null };
+type TableTarget = TableAt & { kind: DbTableNode["kind"] };
 type ObjectTarget = { object: SchemaObject; database: string | null };
-type MenuTarget = TableTarget | ObjectTarget | { entry: DbEntry };
+type SavedTarget = { saved: SavedObject };
+type RowTarget = TableTarget | ObjectTarget | SavedTarget;
+type MenuTarget = RowTarget | { entry: DbEntry };
 type MenuContent = Pick<ComponentProps<typeof ContextMenu>, "header" | "items">;
 
 const detailTag = (text: string | null) => (text ? <DetailTag text={text} /> : undefined);
@@ -49,7 +57,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
   const menu = useContextMenu();
   const [menuTarget, setMenuTarget] = useState<MenuTarget | null>(null);
   const exportChoices = useTableExportChoices(sessionId, session, connected);
-  const { openTableChoice, objectChoices, showDefinition } = useObjectChoices(sessionId, connected);
+  const { openTableChoice, objectChoices, showDefinition, pinChoice, savedChoices, openSaved } = useObjectChoices(sessionId, connected);
+  const saved = useSavedObjects(sessionId);
   const entries = session ? databaseEntries(session.engine, session.databases) : null;
   const treeOf = (database: string | null) => (session ? schemaOf(session, database).tree : null);
   const loading = !!session && Object.values(session.schemas).some((schema) => schema.loading);
@@ -60,13 +69,14 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
   const expanded = (entry: DbEntry) => isOpen(`d:${entry.name}`, entry.isDefault);
   const openDatabases = entries?.filter(expanded).map((e) => e.database) ?? [];
   useLoadSchemas(sessionId, connected, openDatabases);
-  const unloaded: TableTarget[] = [];
+  const unloaded: TableAt[] = [];
 
-  const rowHandlers = (key: string, target: TableTarget | ObjectTarget) => ({
+  const rowHandlers = (key: string, target: RowTarget) => ({
     selected: selected === key,
     onClick: () => setSelected(key),
     onDoubleClick: () => {
-      if ("object" in target) showDefinition(target.object, target.database);
+      if ("saved" in target) openSaved(target.saved);
+      else if ("object" in target) showDefinition(target.object, target.database);
       else void openTable(sessionId, target.table, "data", target.database);
     },
     onContextMenu: (e: MouseEvent) => { setSelected(key); setMenuTarget(target); menu.open(e); },
@@ -117,8 +127,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         ...(open ? f.items.map((item) => {
           const itemKey = `${key}:${item.key}`;
           const label = item.label ?? t("database.table.unnamed");
-          const target: TableTarget | ObjectTarget | null = item.references
-            ? { table: item.references, database }
+          const target: RowTarget | null = item.references
+            ? { table: item.references, database, kind: "table" }
             : item.trigger ? { object: { kind: "trigger", schema: schema.name, node: item.trigger }, database } : null;
           return (
             <SchemaTreeRow
@@ -143,6 +153,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
     const key = `t:${dbKey(database)}/${schema.name}.${table.name}`;
     const open = isOpen(key, false);
     const ref = { schema: schema.name, table: table.name };
+    const estimate = approxRows(table.rows, t);
     return [
       <SchemaTreeRow
         key={key}
@@ -151,7 +162,9 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         icon={tableIcon(table)}
         iconColor={selected === key ? "var(--t-accent)" : undefined}
         label={table.name}
-        {...rowHandlers(key, { table: ref, database })}
+        title={table.rows === null ? undefined : rowTitle(table.name, t("database.workspace.explorer.rowsEstimate", { count: table.rows, n: formatNumber(table.rows) }))}
+        trailing={estimate ? <CountTag count={estimate} /> : undefined}
+        {...rowHandlers(key, { table: ref, database, kind: table.kind })}
         onClick={() => {
           setSelected(key);
           flip(key);
@@ -175,8 +188,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
     ];
   };
 
-  const objectRow = (database: string | null, object: SchemaObject, depth: number) => {
-    const key = `o:${dbKey(database)}/${objectId(object)}`;
+  const leafRow = (key: string, depth: number, object: SchemaObject, target: RowTarget, detail: string | null, tip: string | null, muted = false) => {
     const label = objectLabel(object);
     return (
       <SchemaTreeRow
@@ -185,12 +197,16 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         leaf="object"
         icon={objectIcon(object)}
         label={label}
-        title={rowTitle(label, objectDetail(object, true))}
-        trailing={detailTag(objectDetail(object))}
-        {...rowHandlers(key, { object, database })}
+        title={rowTitle(label, tip)}
+        muted={muted}
+        trailing={detailTag(detail)}
+        {...rowHandlers(key, target)}
       />
     );
   };
+
+  const objectRow = (database: string | null, object: SchemaObject, depth: number) =>
+    leafRow(`o:${dbKey(database)}/${objectId(object)}`, depth, object, { object, database }, objectDetail(object), objectDetail(object, true));
 
   const folderRows = (database: string | null, schema: DbSchemaNode, depth: number) => schemaFolders(schema, needle).flatMap((f) => {
     const key = `f:${dbKey(database)}/${schema.name}:${f.kind}`;
@@ -245,16 +261,30 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
     ];
   };
 
+  const savedRow = (folder: string, item: SavedObject) => {
+    const { note, place, line } = savedObjectText(session, item, t);
+    const key = `${folder}:${JSON.stringify(item.key)}`;
+    return leafRow(key, 1, item.object, { saved: item }, note ?? place, line, !!note);
+  };
+
+  const savedRows = (kind: "pinned" | "recent") => {
+    const items = saved[kind].filter((o) => !needle || objectMatches(o.object, needle));
+    if (items.length === 0) return [];
+    const key = `p:${kind}`;
+    const open = !!needle || isOpen(key, true);
+    return [folderRow(key, 0, open, t(`database.workspace.explorer.${kind}`), items.length), ...(open ? items.map((o) => savedRow(key, o)) : [])];
+  };
+
   const rows = entries ? entries.flatMap(databaseRows) : treeRows(null, treeOf(null), 0);
   const unloadedKey = JSON.stringify(unloaded);
   useEffect(() => {
-    for (const { table, database } of JSON.parse(unloadedKey) as TableTarget[]) void loadTableDetails(sessionId, database, table);
+    for (const { table, database } of JSON.parse(unloadedKey) as TableAt[]) void loadTableDetails(sessionId, database, table);
   }, [loadTableDetails, sessionId, unloadedKey]);
 
-  const tableMenu = ({ table, database }: TableTarget): MenuContent => ({
+  const tableMenu = ({ table, database, kind }: TableTarget): MenuContent => ({
     header: { title: table.table, subtitle: table.schema },
     items: [
-      ...menuItems([openTableChoice(table, database)]),
+      ...menuItems([openTableChoice(table, database, kind), pinChoice(tableObjectKey(table, kind, database))]),
       { label: t("database.table.showStructure"), icon: "lucide:list-tree", onClick: () => void openTable(sessionId, table, "structure", database) },
       { label: t("database.table.showDdl"), icon: "lucide:code", onClick: () => void openTable(sessionId, table, "ddl", database) },
       {
@@ -276,8 +306,15 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
     items: [{ label: t("database.workspace.explorer.newQuery"), icon: "lucide:file-code", onClick: () => { addTab(sessionId, { database: entry.database }); } }],
   });
 
+  const savedMenu = (item: SavedObject): MenuContent => ({
+    header: { title: objectLabel(item.object), subtitle: objectPlace(session, item.key) },
+    items: menuItems(savedChoices(item)),
+  });
+
   const menuContent = (target: MenuTarget): MenuContent =>
-    "entry" in target ? databaseMenu(target.entry) : "object" in target ? objectMenu(target) : tableMenu(target);
+    "entry" in target ? databaseMenu(target.entry)
+      : "saved" in target ? savedMenu(target.saved)
+        : "object" in target ? objectMenu(target) : tableMenu(target);
 
   return (
     <div className={`flex flex-col shrink-0 min-w-0 ${CARD_PANE}`} style={style}>
@@ -308,6 +345,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         <FilterInput full value={filter} onChange={setFilter} placeholder={t("database.workspace.explorer.filter")} />
       </div>
       <div role="tree" aria-label={t("database.workspace.explorer.label")} className="flex-1 overflow-y-auto py-1">
+        {savedRows("pinned")}
+        {savedRows("recent")}
         {entries ? rows : (
           <>
             {session && <DatabaseListError sessionId={sessionId} session={session} className="px-3 py-2 text-xs" />}

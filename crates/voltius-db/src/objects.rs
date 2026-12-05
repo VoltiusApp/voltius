@@ -1,12 +1,14 @@
+use crate::browse::all_estimates_sql;
 use crate::describe::{fetch, run_rows, Query};
-use crate::session::{mysql_scope, Driver, MSSQL_HIDDEN};
+use crate::session::{count_value, mssql_scope, mysql_scope, Driver};
 use crate::sql::quote_qualified;
 use crate::value::opt_text;
 use crate::{
     DbError, DbErrorKind, Engine, RoutineKind, RoutineNode, SchemaNode, SchemaTree, SequenceNode,
-    TriggerNode, Value,
+    TableKind, TriggerNode, Value,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -31,6 +33,7 @@ pub(crate) enum ObjectList {
     Routines,
     Triggers,
     Sequences,
+    Estimates,
 }
 
 const PG_SCOPE: &str = "n.nspname NOT IN ('pg_catalog', 'information_schema') \
@@ -142,9 +145,8 @@ fn mysql(engine: Engine) -> Vec<(ObjectList, String)> {
 }
 
 fn mssql() -> Vec<(ObjectList, String)> {
-    let scoped = |sql: &str, name: &str| {
-        format!("{sql} AND s.name NOT IN ({MSSQL_HIDDEN}) ORDER BY s.name, {name}")
-    };
+    let scope = mssql_scope("s.name");
+    let scoped = |sql: &str, name: &str| format!("{sql} AND {scope} ORDER BY s.name, {name}");
     vec![
         (ObjectList::Routines, scoped(MSSQL_ROUTINES, "o.name")),
         (ObjectList::Triggers, scoped(MSSQL_TRIGGERS, "t.name")),
@@ -153,12 +155,15 @@ fn mssql() -> Vec<(ObjectList, String)> {
 }
 
 pub(crate) fn list_sql(engine: Engine) -> Vec<(ObjectList, String)> {
-    match engine {
-        Engine::Postgres => postgres(),
-        Engine::Mysql | Engine::Mariadb => mysql(engine),
-        Engine::Mssql => mssql(),
-        Engine::Sqlite => vec![(ObjectList::Triggers, SQLITE_TRIGGERS.to_owned())],
-    }
+    let (mut lists, scope) = match engine {
+        Engine::Postgres => (postgres(), PG_SCOPE.to_owned()),
+        Engine::Mysql | Engine::Mariadb => (mysql(engine), mysql_scope("TABLE_SCHEMA")),
+        Engine::Mssql => (mssql(), mssql_scope("s.name")),
+        Engine::Sqlite => return vec![(ObjectList::Triggers, SQLITE_TRIGGERS.to_owned())],
+    };
+    let estimates = all_estimates_sql(engine, &scope);
+    lists.extend(estimates.map(|sql| (ObjectList::Estimates, sql)));
+    lists
 }
 
 pub(crate) fn skippable(e: &DbError) -> bool {
@@ -181,6 +186,7 @@ fn schema_node(tree: &mut SchemaTree, name: String) -> &mut SchemaNode {
 }
 
 pub(crate) fn attach(tree: &mut SchemaTree, list: ObjectList, rows: Vec<Vec<Value>>) {
+    let mut estimates: HashMap<String, HashMap<String, u64>> = HashMap::new();
     for row in rows {
         match list {
             ObjectList::Routines => {
@@ -220,6 +226,29 @@ pub(crate) fn attach(tree: &mut SchemaTree, list: ObjectList, rows: Vec<Vec<Valu
                         name: name.text(),
                         type_name: opt_text(&type_name),
                     });
+            }
+            ObjectList::Estimates => {
+                let Ok([schema, table, estimate]) = <[Value; 3]>::try_from(row) else {
+                    continue;
+                };
+                if let Some(estimate) = count_value(Some(estimate)) {
+                    let tables = estimates.entry(schema.text()).or_default();
+                    tables.insert(table.text(), estimate);
+                }
+            }
+        }
+    }
+    set_estimates(tree, &estimates);
+}
+
+fn set_estimates(tree: &mut SchemaTree, estimates: &HashMap<String, HashMap<String, u64>>) {
+    for schema in &mut tree.schemas {
+        let Some(found) = estimates.get(&schema.name) else {
+            continue;
+        };
+        for table in &mut schema.tables {
+            if table.kind == TableKind::Table {
+                table.rows = found.get(&table.name).copied();
             }
         }
     }
@@ -319,6 +348,7 @@ pub(crate) async fn definition<D: Driver>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::TableNode;
 
     fn row(cells: &[Option<&str>]) -> Vec<Value> {
         let cell = |c: &Option<&str>| c.map_or(Value::Null, |t| Value::Text(t.to_owned()));
@@ -395,9 +425,9 @@ mod tests {
             list_sql(engine).into_iter().map(|(list, _)| list).collect()
         };
         assert_eq!(lists(Engine::Sqlite), [Triggers]);
-        assert_eq!(lists(Engine::Mysql), [Routines, Triggers]);
+        assert_eq!(lists(Engine::Mysql), [Routines, Triggers, Estimates]);
         for engine in [Engine::Mariadb, Engine::Postgres, Engine::Mssql] {
-            assert_eq!(lists(engine), [Routines, Triggers, Sequences]);
+            assert_eq!(lists(engine), [Routines, Triggers, Sequences, Estimates]);
         }
         let pg = list_sql(Engine::Postgres).remove(0).1;
         assert!(
@@ -406,6 +436,80 @@ mod tests {
         );
         let mssql = list_sql(Engine::Mssql).remove(1).1;
         assert!(mssql.contains("NOT IN ('INFORMATION_SCHEMA', 'sys') ORDER BY s.name, t.name"));
+    }
+
+    fn table(name: &str, kind: TableKind) -> TableNode {
+        TableNode {
+            name: name.to_owned(),
+            kind,
+            columns: Vec::new(),
+            rows: None,
+        }
+    }
+
+    #[test]
+    fn attach_sets_table_estimates() {
+        let mut tree = tree_with("public");
+        tree.schemas[0].tables = vec![
+            table("orders", TableKind::Table),
+            table("fresh", TableKind::Table),
+            table("pending", TableKind::Table),
+            table("recent", TableKind::View),
+        ];
+        let rows = vec![
+            row(&[Some("public"), Some("orders"), Some("2300000")]),
+            row(&[Some("public"), Some("fresh"), Some("-1")]),
+            row(&[Some("public"), Some("pending"), None]),
+            row(&[Some("public"), Some("recent"), Some("7")]),
+            row(&[Some("public"), Some("ghost"), Some("5")]),
+            row(&[Some("audit"), Some("log"), Some("9")]),
+        ];
+        attach(&mut tree, ObjectList::Estimates, rows);
+        assert_eq!(tree.schemas.len(), 1);
+        let rows: Vec<_> = tree.schemas[0]
+            .tables
+            .iter()
+            .map(|t| (t.name.as_str(), t.rows))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                ("orders", Some(2_300_000)),
+                ("fresh", None),
+                ("pending", None),
+                ("recent", None),
+            ]
+        );
+    }
+
+    #[test]
+    fn list_sql_estimates_per_engine() {
+        let estimates = |engine| {
+            list_sql(engine)
+                .into_iter()
+                .find(|(list, _)| *list == ObjectList::Estimates)
+                .map(|(_, sql)| sql)
+        };
+        assert_eq!(estimates(Engine::Sqlite), None);
+        let pg = estimates(Engine::Postgres).unwrap();
+        assert!(
+            pg.contains("reltuples") && pg.contains("has_schema_privilege"),
+            "{pg}"
+        );
+        for engine in [Engine::Mysql, Engine::Mariadb] {
+            let sql = estimates(engine).unwrap();
+            assert!(
+                sql.contains("TABLE_ROWS") && sql.contains("DATABASE()"),
+                "{sql}"
+            );
+        }
+        let mssql = estimates(Engine::Mssql).unwrap();
+        assert!(mssql.contains("sys.partitions"), "{mssql}");
+        assert!(mssql.contains("index_id IN (0, 1)"), "{mssql}");
+        assert!(
+            mssql.contains("s.name NOT IN ('INFORMATION_SCHEMA', 'sys')"),
+            "{mssql}"
+        );
     }
 
     #[test]

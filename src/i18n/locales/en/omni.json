@@ -23,7 +23,8 @@
       "joinByInviteCode": "Join by invite code",
       "importExport": "Import / Export",
       "availablePlugins": "Available plugins",
-      "enrollmentToken": "Enrolment token"
+      "enrollmentToken": "Enrolment token",
+      "database": "Database"
     },
     "pluginSettingsDescription": "Plugin Settings",
     "pluginNotInstalled": "Not installed",
@@ -157,6 +158,13 @@
       "title": "Join {{team}} with this enrolment token",
       "titleUnknown": "Join a company with this enrolment token",
       "detailApproval": "{{host}} · An admin approves each request"
+    },
+    "database": {
+      "searchMore_one": "Search {{count}} more database",
+      "searchMore_other": "Search {{count}} more databases",
+      "searching": "Searching {{done}} of {{count}}…",
+      "failed_one": "{{count}} couldn't be searched",
+      "failed_other": "{{count}} couldn't be searched"
     }
   }
 }

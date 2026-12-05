@@ -2,20 +2,21 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import {
   dbApplyChanges, dbCancel, dbClose, dbDatabases, dbDescribeTable, dbEditSource, dbEndTransaction, dbExecute, dbExportTable, dbObjectDefinition,
-  dbPreviewChanges, dbSchema, dbTableCount, dbTableQueryText, dbTableRows, dbTableValues, dbTransactionState, type DbRowFilter, type DbRowsRequest,
-  type DbSort, type DbTableName, dbSplit, type DbColumn, type DbDatabases, type DbEditSource, type DbEvent, type DbExecSummary, type DbObjectRef,
-  type DbSchemaTree, type DbTableDetails, type DbTableExportFormat, type DbTxState, type DbValue,
+  dbObjectNames, dbPreviewChanges, dbSchema, dbTableCount, dbTableQueryText, dbTableRows, dbTableValues, dbTransactionState, type DbRowFilter,
+  type DbRowsRequest, type DbSort, type DbTableName, dbSplit, type DbColumn, type DbDatabases, type DbEditSource, type DbEvent, type DbExecSummary,
+  type DbObjectRef, type DbSchemaTree, type DbTableDetails, type DbTableExportFormat, type DbTableNode, type DbTxState, type DbValue,
 } from "@/services/database";
 import { qualifiesTable, statementAt, type TableRef } from "@/lib/database/sql";
-import { signature } from "@/lib/database/schemaObjects";
+import { refKey, signature, tableObjectKey, type DbObjectKey } from "@/lib/database/schemaObjects";
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { editInEditor } from "@/lib/database/sqlEditors";
 import { NO_FILTER, hasFilter } from "@/lib/database/filters";
 import { resultOutcome, withHistory } from "@/lib/database/history";
+import { savedQueryDatabase, savedQuerySql } from "@/lib/database/savedQueries";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
 import {
-  NO_EDITS, blockedKey, changeCount, editPlan, isPlan, primaryKeyOf, reduceEdits, requestedEdits, toChanges, valueText,
+  NO_EDITS, blockedKey, changeCount, editPlan, findTable, isPlan, primaryKeyOf, reduceEdits, requestedEdits, toChanges, valueText,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits, type StagedSummary,
 } from "@/lib/database/editing";
 import type { PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseTab } from "@/plugins/domains/databases";
@@ -27,7 +28,7 @@ import { pickDraft, useDatabaseWorkbenchStore, type DbHostDrafts, type DbTabDraf
 import { bestEffort } from "@/utils/bestEffort";
 import { formatList } from "@/utils/localeFormat";
 import i18n from "@/i18n";
-import type { DatabaseEngine, TerminalSession } from "@/types";
+import type { DatabaseEngine, Snippet, TerminalSession } from "@/types";
 
 export type DbConnectionStatus = TerminalSession["status"];
 
@@ -87,6 +88,10 @@ export interface DbSessionState {
   hostId: string | null;
   /** By `dbKey`. */
   schemas: Record<string, DbSchemaState>;
+  /** By `dbKey`: databases searched by name without loading their schema. */
+  objectNames: Record<string, DbSchemaState>;
+  /** What the name searches under way asked for, in load order; kept once done so their failures can be counted. */
+  nameSearch: (string | null)[];
   /** By `tableDetailsKey`. */
   tableDetails: Record<string, DbTableDetailsState>;
   databases: DbDatabases | null;
@@ -119,6 +124,7 @@ interface DatabaseStore {
   close: (sessionId: string) => Promise<void>;
   addTab: (sessionId: string, init?: DbTabInit) => string;
   selectTab: (sessionId: string, tabId: string) => void;
+  openSavedQuery: (sessionId: string, query: Pick<Snippet, "id" | "name" | "steps" | "database">) => void;
   updateTab: (sessionId: string, tabId: string, change: Pick<DbTabInit, "name" | "savedQueryId">) => void;
   /** Cancels the tab's query first; the last tab gives way to an empty one. */
   closeTab: (sessionId: string, tabId: string) => Promise<void>;
@@ -131,6 +137,8 @@ interface DatabaseStore {
   /** Skips the host's own schema on a MySQL or MariaDB host without a database: it would be the whole server's. */
   loadSchema: (sessionId: string, database: string | null, force?: boolean) => Promise<void>;
   loadTableDetails: (sessionId: string, database: string | null, ref: TableRef) => Promise<void>;
+  /** One database after another, skipping those whose schema or names are loaded or loading. */
+  loadObjectNames: (sessionId: string, databases: readonly (string | null)[]) => Promise<void>;
   /** A new query tab holding the definition; a failure lands in its `runError`. */
   openDefinition: (sessionId: string, database: string | null, object: DbObjectRef) => Promise<void>;
   /** The database list, then the host's own schema and the active tab's. */
@@ -143,7 +151,7 @@ interface DatabaseStore {
   runAll: (sessionId: string, sql?: string) => Promise<void>;
   runAtCursor: (sessionId: string, from: number, to?: number) => Promise<void>;
   /** Selects the table's own tab, or opens one, on `view`. */
-  openTable: (sessionId: string, ref: TableRef, view?: DbTableView, database?: string | null) => Promise<void>;
+  openTable: (sessionId: string, ref: TableRef, view?: DbTableView, database?: string | null, kind?: DbTableNode["kind"]) => Promise<void>;
   setTableView: (sessionId: string, view: DbTableView) => Promise<void>;
   /** The next chunk of a table tab's rows, when there are more and none is loading; `retry` after a failed one. */
   loadMoreRows: (sessionId: string, tabId: string, retry?: boolean) => Promise<void>;
@@ -220,6 +228,15 @@ export const schemaOf = (s: DbSessionState, database: string | null): DbSchemaSt
   s.schemas[dbKey(canonicalDatabase(s, database))] ?? NO_SCHEMA;
 
 export const activeSchema = (s: DbSessionState): DbSchemaState => schemaOf(s, activeDatabase(s));
+
+export const objectNamesOf = (s: DbSessionState, database: string | null): DbSchemaState | undefined =>
+  s.objectNames[dbKey(canonicalDatabase(s, database))];
+
+export const objectTree = (s: DbSessionState, database: string | null): DbSchemaTree | null =>
+  schemaOf(s, database).tree ?? objectNamesOf(s, database)?.tree ?? null;
+
+export const objectsLoading = (s: DbSessionState, database: string | null): boolean =>
+  schemaOf(s, database).loading || !!objectNamesOf(s, database)?.loading;
 
 export const SERVER_LEVEL: ReadonlySet<DatabaseEngine> = new Set(["mysql", "mariadb"]);
 
@@ -367,6 +384,8 @@ const freshSession = (engine: DatabaseEngine, hostId: string | null, saved: DbHo
     engine,
     hostId,
     schemas: {},
+    objectNames: {},
+    nameSearch: [],
     tableDetails: {},
     databases: null,
     databasesError: null,
@@ -757,6 +776,11 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     }
   };
 
+  const remember = (s: DbSessionState, key: DbObjectKey) => {
+    const { hostId } = s;
+    if (hostId) bestEffort(() => useDatabaseWorkbenchStore.getState().recordRecent(hostId, key));
+  };
+
   return {
     sessions: {},
 
@@ -788,6 +812,12 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
     addTab,
     selectTab,
+
+    openSavedQuery: (sessionId, query) => {
+      const linked = session(sessionId)?.tabs.find((t) => t.savedQueryId === query.id);
+      if (linked) selectTab(sessionId, linked.id);
+      else addTab(sessionId, { name: query.name, text: savedQuerySql(query), savedQueryId: query.id, database: savedQueryDatabase(query) });
+    },
 
     updateTab: (sessionId, tabId, { name, savedQueryId }) => {
       const trimmed = name?.trim();
@@ -872,8 +902,34 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
         cur.tableDetails[key] === pending ? { tableDetails: { ...cur.tableDetails, [key]: { ...outcome, loading: false } } } : {});
     },
 
+    loadObjectNames: async (sessionId, names) => {
+      const start = session(sessionId);
+      if (!start || !isConnected(sessionId)) return;
+      const kept = start.nameSearch.some((database) => objectsLoading(start, database)) ? start.nameSearch : [];
+      const wanted = names.map((name) => canonicalDatabase(start, name)).filter((database) => !kept.includes(database));
+      patchSession(sessionId, () => ({ nameSearch: [...kept, ...wanted] }));
+      for (const name of names) {
+        const s = session(sessionId);
+        if (!s || !isConnected(sessionId)) return;
+        const database = canonicalDatabase(s, name);
+        const key = dbKey(database);
+        if (objectTree(s, database) || objectsLoading(s, database) || (database === null && !hasOwnSchema(s))) continue;
+        const pending: DbSchemaState = { tree: null, loading: true, error: null };
+        patchSession(sessionId, (cur) => ({ objectNames: { ...cur.objectNames, [key]: pending } }));
+        let outcome: DbSchemaState;
+        try {
+          outcome = { tree: await dbObjectNames(sessionId, database), loading: false, error: null };
+        } catch (e) {
+          outcome = { tree: null, loading: false, error: failed(sessionId, database, e) };
+        }
+        patchSession(sessionId, (cur) => (cur.objectNames[key] === pending ? { objectNames: { ...cur.objectNames, [key]: outcome } } : {}));
+      }
+    },
+
     openDefinition: async (sessionId, database, object) => {
-      if (!session(sessionId)) return;
+      const s = session(sessionId);
+      if (!s) return;
+      remember(s, refKey(object, canonicalDatabase(s, database)));
       const name = signature(object);
       try {
         addTab(sessionId, { name, text: await dbObjectDefinition(sessionId, database, object), database });
@@ -895,7 +951,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       await get().loadDatabases(sessionId, true);
       const s = session(sessionId);
       if (!s) return;
-      patchSession(sessionId, () => ({ tableDetails: {} }));
+      patchSession(sessionId, () => ({ tableDetails: {}, objectNames: {}, nameSearch: [] }));
       const wanted = new Set([...Object.keys(s.schemas).map((key) => key || null), ...open.map((name) => canonicalDatabase(s, name))]);
       await Promise.all([...(wanted.size ? wanted : [null])].map((database) => get().loadSchema(sessionId, database, true)));
     },
@@ -928,9 +984,13 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (range) await runOne(sessionId, id, text.slice(range[0], range[1]));
     },
 
-    openTable: async (sessionId, ref, view = "data", database = null) => {
+    openTable: async (sessionId, ref, view = "data", database = null, known) => {
       const s = session(sessionId);
-      if (s) await showView(sessionId, tableTab(sessionId, s, ref, database), view);
+      if (!s) return;
+      const canonical = canonicalDatabase(s, database);
+      const kind = known ?? findTable(objectTree(s, canonical), ref.schema, ref.table)?.table.kind ?? "table";
+      remember(s, tableObjectKey(ref, kind, canonical));
+      await showView(sessionId, tableTab(sessionId, s, ref, database), view);
     },
 
     setTableView: async (sessionId, view) => {

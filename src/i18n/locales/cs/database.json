@@ -69,7 +69,18 @@
         "listFailed": "Databáze se nepodařilo vypsat.",
         "showDefinition": "Zobrazit definici",
         "copyName": "Kopírovat název",
-        "loadingDetails": "Načítání…"
+        "loadingDetails": "Načítání…",
+        "pinned": "Připnuté",
+        "recent": "Nedávné",
+        "pin": "Připnout",
+        "unpin": "Odepnout",
+        "notFound": "Nenalezeno",
+        "pinLimit": "Připnout lze nejvýše {{n}} objektů.",
+        "pinUnavailable": "Tato relace není spojena s uloženým připojením.",
+        "rowsEstimate_one": "{{n}} řádek (odhad)",
+        "rowsEstimate_few": "{{n}} řádky (odhad)",
+        "rowsEstimate_many": "{{n}} řádku (odhad)",
+        "rowsEstimate_other": "{{n}} řádků (odhad)"
       },
       "toolbar": {
         "run": "Spustit",
@@ -232,7 +243,10 @@
       "viewCount_one": "{{n}} pohled",
       "viewCount_few": "{{n}} pohledy",
       "viewCount_many": "{{n}} pohledu",
-      "viewCount_other": "{{n}} pohledů"
+      "viewCount_other": "{{n}} pohledů",
+      "searchObjects": "Hledat objekty…",
+      "searchResults": "Výsledky",
+      "noMatches": "Žádné odpovídající objekty."
     },
     "export": {
       "button": "Exportovat",
@@ -288,7 +302,7 @@
       "rows_other": "{{n}} řádků",
       "clear": "Vymazat historii",
       "clearTitle": "Vymazat historii dotazů tohoto hostitele?",
-      "clearMessage": "Všechny příkazy zaznamenané pro {{name}} a koncepty karet uložené pro tohoto hostitele budou z tohoto zařízení odstraněny. Otevřené karty zůstanou otevřené a po úpravě se znovu uloží."
+      "clearMessage": "Všechny příkazy zaznamenané pro {{name}}, nedávno otevřené objekty a koncepty karet uložené pro tohoto hostitele budou z tohoto zařízení odstraněny. Otevřené karty zůstanou otevřené a po úpravě se znovu uloží."
     },
     "saved": {
       "title": "Uložené",

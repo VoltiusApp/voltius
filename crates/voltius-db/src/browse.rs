@@ -507,36 +507,55 @@ pub(crate) fn query_text(
     Ok(select(engine, &first, types, Render::Display)?.sql)
 }
 
+// Schema, table and estimate expressions, then a source that ends in a WHERE clause.
+fn estimate_parts(engine: Engine) -> Option<[&'static str; 4]> {
+    match engine {
+        Engine::Postgres => Some([
+            "n.nspname",
+            "c.relname",
+            "c.reltuples::bigint",
+            "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
+             WHERE c.relkind IN ('r', 'm', 'p')",
+        ]),
+        Engine::Mysql | Engine::Mariadb => Some([
+            "TABLE_SCHEMA",
+            "TABLE_NAME",
+            "TABLE_ROWS",
+            "FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE'",
+        ]),
+        Engine::Mssql => Some([
+            "s.name",
+            "o.name",
+            "(SELECT SUM(p.rows) FROM sys.partitions p \
+             WHERE p.object_id = o.object_id AND p.index_id IN (0, 1))",
+            "FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id WHERE o.type = 'U'",
+        ]),
+        Engine::Sqlite => None,
+    }
+}
+
 pub(crate) fn estimate_sql(
     engine: Engine,
     table: &TableRef,
-) -> Option<(&'static str, Vec<Option<String>>)> {
-    let names = || vec![Some(table.schema.clone()), Some(table.table.clone())];
-    match engine {
-        Engine::Postgres => Some((
-            "SELECT c.reltuples::bigint FROM pg_catalog.pg_class c \
-             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
-             WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r', 'm', 'p')",
-            names(),
-        )),
-        Engine::Mysql | Engine::Mariadb => Some((
-            "SELECT TABLE_ROWS FROM INFORMATION_SCHEMA.TABLES \
-             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'",
-            names(),
-        )),
-        Engine::Mssql => {
-            let qualified = TableRef {
-                qualify: true,
-                ..table.clone()
-            };
-            Some((
-                "SELECT SUM(p.rows) FROM sys.partitions p \
-                 WHERE p.object_id = OBJECT_ID(@P1) AND p.index_id IN (0, 1)",
-                vec![Some(qualified.quoted(engine))],
-            ))
-        }
-        Engine::Sqlite => None,
-    }
+) -> Option<(String, Vec<Option<String>>)> {
+    let [schema, name, estimate, source] = estimate_parts(engine)?;
+    let (first, second) = match engine {
+        Engine::Postgres => ("$1", "$2"),
+        Engine::Mssql => ("@P1", "@P2"),
+        Engine::Mysql | Engine::Mariadb | Engine::Sqlite => ("?", "?"),
+    };
+    let sql = format!("SELECT {estimate} {source} AND {schema} = {first} AND {name} = {second}");
+    Some((
+        sql,
+        vec![Some(table.schema.clone()), Some(table.table.clone())],
+    ))
+}
+
+pub(crate) fn all_estimates_sql(engine: Engine, scope: &str) -> Option<String> {
+    let [schema, name, estimate, source] = estimate_parts(engine)?;
+    Some(format!(
+        "SELECT {schema}, {name}, {estimate} {source} AND {scope}"
+    ))
 }
 
 pub(crate) fn count_sql(
@@ -869,17 +888,16 @@ mod tests {
         assert_eq!(count(Mssql).sql, "SELECT COUNT_BIG(*) FROM [dbo].[t]");
         assert_eq!(count(Postgres).sql, "SELECT COUNT(*) FROM \"dbo\".\"t\"");
         assert!(count(Postgres).params.is_empty());
-        let (_, params) = estimate_sql(
-            Mssql,
-            &TableRef {
-                qualify: false,
-                ..t.clone()
-            },
-        )
-        .unwrap();
-        assert_eq!(params, vec![Some("[dbo].[t]".to_owned())]);
-        let (_, params) = estimate_sql(Postgres, &t).unwrap();
-        assert_eq!(params, vec![Some("dbo".to_owned()), Some("t".to_owned())]);
+        let names = vec![Some("dbo".to_owned()), Some("t".to_owned())];
+        let (sql, params) = estimate_sql(Mssql, &t).unwrap();
+        assert!(sql.ends_with("AND s.name = @P1 AND o.name = @P2"), "{sql}");
+        assert_eq!(params, names);
+        let (sql, params) = estimate_sql(Postgres, &t).unwrap();
+        assert!(
+            sql.ends_with("AND n.nspname = $1 AND c.relname = $2"),
+            "{sql}"
+        );
+        assert_eq!(params, names);
         assert!(estimate_sql(Sqlite, &t).is_none());
     }
 

@@ -10,7 +10,13 @@ export const sqlSteps = (sql: string): SnippetStep[] => [{ kind: "script", conte
 export const savedQuerySql = (s: Pick<Snippet, "steps">): string =>
   s.steps.flatMap((step) => (step.kind === "script" ? [step.content] : [])).join("\n");
 
+export const savedQuerySummary = (s: Pick<Snippet, "description" | "steps">): string => s.description || savedQuerySql(s);
+
+export const savedQueryFields = (s: Pick<Snippet, "name" | "description" | "steps">) => [s.name, s.description, savedQuerySql(s)];
+
 export const isGlobalQuery = (s: Pick<Snippet, "database">): boolean => !s.database?.connection_id;
+
+export const savedQueryIcon = (s: Pick<Snippet, "database">): string => (isGlobalQuery(s) ? "lucide:globe" : "lucide:bookmark");
 
 /** The host's saved queries and the global ones, live, by name. */
 export function savedQueriesFor(snippets: readonly Snippet[], hostId: string | null): Snippet[] {

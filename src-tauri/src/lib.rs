@@ -599,6 +599,7 @@ pub fn run() {
             database::db_databases,
             database::db_execute,
             database::db_schema,
+            database::db_object_names,
             database::db_export_table,
             database::db_cancel,
             database::db_close,

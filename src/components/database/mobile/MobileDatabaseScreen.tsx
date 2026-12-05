@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
@@ -47,8 +47,12 @@ import { RowsSummary, searchPlaceholderKey, useNearEnd, useTableScroll, useWhole
 import { ResultsOutput, RunErrorBanner, rowLimitLabel } from "../shared/ResultStates";
 import { DatabaseListError, SchemaLoadState, TabDatabaseError } from "../shared/SchemaLoadState";
 import { DATABASE_ICON } from "../shared/SchemaTreeRow";
-import { objectDetail, objectIcon, objectId, objectLabel, schemaFolders, tableIcon, type SchemaObject } from "@/lib/database/schemaObjects";
+import { objectDetail, objectIcon, objectId, objectLabel, schemaFolders, tableIcon, tableObjectKey, type SchemaObject } from "@/lib/database/schemaObjects";
+import { moreDatabases, moreDatabasesText, searchObjects, type MoreDatabases, type ObjectMatch } from "@/lib/database/objectSearch";
+import { foundObject, savedObjectText, type SavedObject } from "@/lib/database/savedObjects";
+import { estimatedRows } from "@/lib/database/formatRows";
 import { useObjectChoices } from "../shared/useObjectChoices";
+import { useSavedObjects } from "../shared/useSavedObjects";
 import { databaseEntries } from "../shared/databaseEntries";
 import { useLoadSchemas } from "../shared/useLoadSchemas";
 import { useConnectionBlock, useTabDatabase } from "../shared/useTabDatabase";
@@ -130,17 +134,57 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   );
 }
 
+function RowSection({ label, rows }: { label: string; rows: [string, ReactNode][] }) {
+  return (
+    <>
+      <MobileSectionHeading label={label} />
+      <div className={`mx-4 ${CARD_PANE}`}>
+        {rows.map(([key, row], i) => (
+          <Fragment key={key}>
+            {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}
+            {row}
+          </Fragment>
+        ))}
+      </div>
+    </>
+  );
+}
+
+const objectTile = (icon: string) => <AvatarTile icon={icon} iconSize={20} className="w-10 h-10 rounded-lg" />;
+
+function SearchMoreRow({ more, disabledReason, onSearch }: { more: MoreDatabases; disabledReason?: string; onSearch: () => void }) {
+  const { t } = useTranslation();
+  const { label, failed } = moreDatabasesText(more, t);
+  return (
+    <div className={`mx-4 mt-3 ${CARD_PANE}`}>
+      <MobileListRow
+        attr="mobile-db-search-more"
+        id="more"
+        leading={objectTile("lucide:search")}
+        title={label}
+        subtitle={failed}
+        disabled={!!disabledReason}
+        disabledReason={disabledReason}
+        onTap={onSearch}
+      />
+    </div>
+  );
+}
+
 export function TablesView({ sessionId, session, connected, onOpened }: {
   sessionId: string; session: DbSessionState; connected: boolean; onOpened: (view: "query" | "results") => void;
 }) {
   const { t } = useTranslation();
   const openTable = useDatabaseStore((s) => s.openTable);
   const exportChoices = useTableExportChoices(sessionId, session, connected);
-  const { openTableChoice, objectChoices } = useObjectChoices(sessionId, connected, onOpened);
+  const { openTableChoice, objectChoices, pinChoice, savedChoices, openChoice, searchMore } = useObjectChoices(sessionId, connected, onOpened);
+  const saved = useSavedObjects(sessionId);
+  const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [picking, setPicking] = useState<"database" | "schema" | null>(null);
   const [actionsFor, setActionsFor] = useState<DbTableNode | null>(null);
   const [objectActions, setObjectActions] = useState<SchemaObject | null>(null);
+  const [savedActions, setSavedActions] = useState<SavedObject | null>(null);
   const [browsing, setBrowsing] = useState(() => activeDatabase(session));
   const entries = databaseEntries(session.engine, session.databases);
   const entry = entries?.find((e) => e.database === browsing) ?? entries?.[0];
@@ -154,12 +198,72 @@ export function TablesView({ sessionId, session, connected, onOpened }: {
   const tableCount = (kind: "table" | "view") => groups.find((g) => g.kind === kind)?.items.length ?? 0;
   const tables = tableCount("table");
   const views = tableCount("view");
+  const searching = query.trim() !== "";
+  const { matches, more } = useMemo(
+    (): { matches: ObjectMatch[]; more: MoreDatabases | null } =>
+      (searching ? { matches: searchObjects(session, query), more: moreDatabases(session) } : { matches: [], more: null }),
+    [session.schemas, session.objectNames, session.nameSearch, session.databases, session.engine, session.hostId, searching, query],
+  );
+  const disconnected = connected ? undefined : t("database.workspace.status.disconnected");
 
   const refOf = (table: DbTableNode) => ({ schema: schema?.name ?? "", table: table.name });
   const open = (table: DbTableNode, view: DbTableView = "data") => {
     void openTable(sessionId, refOf(table), view, database);
     onOpened("results");
   };
+
+  const objectRow = (o: SchemaObject) => (o.kind === "table" || o.kind === "view" ? (
+    <MobileListRow
+      attr="mobile-db-table"
+      id={`${schema?.name}.${o.node.name}`}
+      leading={objectTile(tableIcon(o.node))}
+      title={o.node.name}
+      subtitle={[
+        t("database.mobile.columns", { count: o.node.columns.length, n: formatNumber(o.node.columns.length) }),
+        o.node.rows !== null && estimatedRows(o.node.rows, t),
+      ].filter(Boolean).join(" · ")}
+      onTap={() => open(o.node)}
+      onLong={() => setActionsFor(o.node)}
+      actionsLabel={t("database.export.tableActions")}
+      onActions={() => setActionsFor(o.node)}
+    />
+  ) : (
+    <MobileListRow
+      attr="mobile-db-object"
+      id={objectId(o)}
+      leading={objectTile(objectIcon(o))}
+      title={objectLabel(o)}
+      subtitle={objectDetail(o, true) ?? undefined}
+      onTap={() => setObjectActions(o)}
+      onLong={() => setObjectActions(o)}
+      actionsLabel={t("database.export.objectActions")}
+      onActions={() => setObjectActions(o)}
+    />
+  ));
+
+  const savedRows = (section: string, items: SavedObject[]): [string, ReactNode][] => items.map((item) => {
+    const id = [section, item.key.database, objectId(item.object)].filter((part) => part !== null).join(":");
+    const { note, line } = savedObjectText(session, item, t);
+    const label = objectLabel(item.object);
+    const opening = openChoice(item);
+    return [id, (
+      <MobileListRow
+        attr="mobile-db-saved"
+        id={id}
+        leading={objectTile(objectIcon(item.object))}
+        title={<span className={`truncate ${note ? "italic text-(--t-text-dim)" : ""}`}>{label}</span>}
+        name={label}
+        subtitle={line}
+        onTap={opening.disabledReason ? () => setSavedActions(item) : opening.run}
+        onLong={() => setSavedActions(item)}
+        actionsLabel={t("database.export.objectActions")}
+        onActions={() => setSavedActions(item)}
+      />
+    )];
+  });
+
+  const savedSection = (kind: "pinned" | "recent") =>
+    saved[kind].length > 0 && <RowSection label={t(`database.workspace.explorer.${kind}`)} rows={savedRows(kind, saved[kind])} />;
 
   return (
     <>
@@ -193,49 +297,33 @@ export function TablesView({ sessionId, session, connected, onOpened }: {
           )}
         </div>
       )}
+      <MobileFilterBar
+        attr="mobile-db-object-search"
+        value={query}
+        onChange={setQuery}
+        placeholder={t("database.mobile.searchObjects")}
+        inset="px-4 pb-2"
+      />
       <div data-mobile-db-tables className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-4" style={{ overscrollBehavior: "contain" }}>
-        <DatabaseListError sessionId={sessionId} session={session} className="px-4 py-3 text-sm" />
-        <SchemaLoadState sessionId={sessionId} session={session} database={database} className="px-4 py-3 text-sm" />
-        {schema && groups.length === 0 && (
-          <div className="px-6 py-10 text-sm text-center text-(--t-text-dim)">{t("database.mobile.noTables")}</div>
+        {searching ? (
+          <>
+            {matches.length > 0
+              ? <RowSection label={t("database.mobile.searchResults")} rows={savedRows("results", matches.map((m) => foundObject(m.key, m.object)))} />
+              : <div className="px-6 py-10 text-sm text-center text-(--t-text-dim)">{t("database.mobile.noMatches")}</div>}
+            {more && <SearchMoreRow more={more} disabledReason={disconnected} onSearch={() => searchMore(more)} />}
+          </>
+        ) : (
+          <>
+            {savedSection("pinned")}
+            {savedSection("recent")}
+            <DatabaseListError sessionId={sessionId} session={session} className="px-4 py-3 text-sm" />
+            <SchemaLoadState sessionId={sessionId} session={session} database={database} className="px-4 py-3 text-sm" />
+            {schema && groups.length === 0 && (
+              <div className="px-6 py-10 text-sm text-center text-(--t-text-dim)">{t("database.mobile.noTables")}</div>
+            )}
+            {groups.map((g) => <RowSection key={g.kind} label={t(g.labelKey)} rows={g.items.map((o) => [objectId(o), objectRow(o)])} />)}
+          </>
         )}
-        {groups.map((g) => (
-          <Fragment key={g.kind}>
-            <MobileSectionHeading label={t(g.labelKey)} />
-            <div className={`mx-4 ${CARD_PANE}`}>
-              {g.items.map((o, i) => (
-                <Fragment key={objectId(o)}>
-                  {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}
-                  {o.kind === "table" || o.kind === "view" ? (
-                    <MobileListRow
-                      attr="mobile-db-table"
-                      id={`${schema?.name}.${o.node.name}`}
-                      leading={<AvatarTile icon={tableIcon(o.node)} iconSize={20} className="w-10 h-10 rounded-lg" />}
-                      title={o.node.name}
-                      subtitle={t("database.mobile.columns", { count: o.node.columns.length, n: formatNumber(o.node.columns.length) })}
-                      onTap={() => open(o.node)}
-                      onLong={() => setActionsFor(o.node)}
-                      actionsLabel={t("database.export.tableActions")}
-                      onActions={() => setActionsFor(o.node)}
-                    />
-                  ) : (
-                    <MobileListRow
-                      attr="mobile-db-object"
-                      id={objectId(o)}
-                      leading={<AvatarTile icon={objectIcon(o)} iconSize={20} className="w-10 h-10 rounded-lg" />}
-                      title={objectLabel(o)}
-                      subtitle={objectDetail(o, true) ?? undefined}
-                      onTap={() => setObjectActions(o)}
-                      onLong={() => setObjectActions(o)}
-                      actionsLabel={t("database.export.objectActions")}
-                      onActions={() => setObjectActions(o)}
-                    />
-                  )}
-                </Fragment>
-              ))}
-            </div>
-          </Fragment>
-        ))}
       </div>
       <TableExportStrip sessionId={sessionId} session={session} className="px-4 py-3 border-t border-t-(--t-border) bg-(--t-bg-chrome)" />
       {actionsFor && (
@@ -243,7 +331,8 @@ export function TablesView({ sessionId, session, connected, onOpened }: {
           title={actionsFor.name}
           attr="mobile-db-table-action"
           choices={[
-            openTableChoice(refOf(actionsFor), database),
+            openTableChoice(refOf(actionsFor), database, actionsFor.kind),
+            pinChoice(tableObjectKey(refOf(actionsFor), actionsFor.kind, database)),
             { key: "structure", label: t("database.table.showStructure"), icon: "lucide:list-tree", run: () => open(actionsFor, "structure") },
             { key: "ddl", label: t("database.table.showDdl"), icon: "lucide:code", run: () => open(actionsFor, "ddl") },
             ...exportChoices(refOf(actionsFor), database),
@@ -257,6 +346,15 @@ export function TablesView({ sessionId, session, connected, onOpened }: {
           attr="mobile-db-object-action"
           choices={objectChoices(objectActions, database)}
           onClose={() => setObjectActions(null)}
+        />
+      )}
+      {savedActions && (
+        <ActionSheet
+          title={objectLabel(savedActions.object)}
+          note={savedObjectText(session, savedActions, t).line}
+          attr="mobile-db-object-action"
+          choices={savedChoices(savedActions)}
+          onClose={() => setSavedActions(null)}
         />
       )}
       {picking === "schema" && (

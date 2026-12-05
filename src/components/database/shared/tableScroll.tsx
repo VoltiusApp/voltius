@@ -7,6 +7,7 @@ import {
   TABLE_CHUNK_ROWS, TABLE_ROW_CAP, atRowCap, isRunning, nextSort, useDatabaseStore, type DbQueryTab,
 } from "@/stores/databaseStore";
 import { formatNumber } from "@/utils/localeFormat";
+import { approxRows, estimatedRows } from "@/lib/database/formatRows";
 import { ResultsSummary } from "./ResultsSummary";
 import { columnMarks, resultIndex, type ColumnMark, type RowKey } from "@/lib/database/editing";
 import { hasFilter } from "@/lib/database/filters";
@@ -112,8 +113,6 @@ export function TableRowsFooter({ sessionId, tab }: { sessionId: string; tab: Db
   return null;
 }
 
-const compact = (n: number) => (n >= 10_000 ? formatNumber(n, { notation: "compact", maximumFractionDigits: 1 }) : formatNumber(n));
-
 const shownEstimate = (tab: DbQueryTab): number | null => {
   const estimate = tab.browse?.estimate ?? null;
   return !hasFilter(tab.filter) && estimate !== null && estimate >= (tab.result?.rows.length ?? 0) ? estimate : null;
@@ -124,8 +123,7 @@ export function rowsTotal(tab: DbQueryTab, t: TFunction): string | null {
   if (!browse || !result) return null;
   if (!browse.more) return formatNumber(result.rows.length);
   if (browse.exact !== null) return formatNumber(browse.exact);
-  const estimate = shownEstimate(tab);
-  return estimate === null ? null : t("database.table.approx", { n: compact(estimate) });
+  return approxRows(shownEstimate(tab), t);
 }
 
 /** A table tab's loaded rows against the table's size (the catalog's estimate, or an exact count one click away),
@@ -161,7 +159,7 @@ export function RowsSummary({ sessionId, tab, shown, className }: {
       {browse.exact !== null
         ? t(filtered ? "database.table.rows.matches" : "database.table.rows.exact", { count: browse.exact, n: formatNumber(browse.exact) })
         : estimate !== null
-          ? count(t("database.table.rows.estimate", { count: estimate, n: compact(estimate) }))
+          ? count(estimatedRows(estimate, t))
           : count(t(filtered ? "database.table.rows.countMatches" : "database.table.rows.count"))}
     </span>
   );

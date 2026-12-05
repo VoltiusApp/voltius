@@ -69,7 +69,17 @@
         "listFailed": "Impossible de lister les bases de données.",
         "showDefinition": "Afficher la définition",
         "copyName": "Copier le nom",
-        "loadingDetails": "Chargement…"
+        "loadingDetails": "Chargement…",
+        "pinned": "Épinglés",
+        "recent": "Récents",
+        "pin": "Épingler",
+        "unpin": "Désépingler",
+        "notFound": "Introuvable",
+        "pinLimit": "Vous pouvez épingler {{n}} objets au maximum.",
+        "pinUnavailable": "Cette session n'est liée à aucune connexion enregistrée.",
+        "rowsEstimate_one": "{{n}} ligne (estimation)",
+        "rowsEstimate_many": "{{n}} lignes (estimation)",
+        "rowsEstimate_other": "{{n}} lignes (estimation)"
       },
       "toolbar": {
         "run": "Exécuter",
@@ -218,7 +228,10 @@
       "tableCount_other": "{{n}} tables",
       "viewCount_one": "{{n}} vue",
       "viewCount_many": "{{n}} vues",
-      "viewCount_other": "{{n}} vues"
+      "viewCount_other": "{{n}} vues",
+      "searchObjects": "Rechercher des objets…",
+      "searchResults": "Résultats",
+      "noMatches": "Aucun objet correspondant."
     },
     "export": {
       "button": "Exporter",
@@ -271,7 +284,7 @@
       "rows_other": "{{n}} lignes",
       "clear": "Effacer l'historique",
       "clearTitle": "Effacer l'historique des requêtes de cet hôte ?",
-      "clearMessage": "Toutes les instructions enregistrées pour {{name}} et les brouillons d'onglets conservés pour cet hôte sont supprimés de cet appareil. Les onglets ouverts restent ouverts et sont de nouveau enregistrés dès qu'ils sont modifiés."
+      "clearMessage": "Toutes les instructions enregistrées pour {{name}}, les objets ouverts récemment et les brouillons d'onglets conservés pour cet hôte sont supprimés de cet appareil. Les onglets ouverts restent ouverts et sont de nouveau enregistrés dès qu'ils sont modifiés."
     },
     "saved": {
       "title": "Enregistrées",

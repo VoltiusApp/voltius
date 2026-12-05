@@ -69,7 +69,17 @@
         "listFailed": "Não foi possível listar as bases de dados.",
         "showDefinition": "Mostrar definição",
         "copyName": "Copiar nome",
-        "loadingDetails": "A carregar…"
+        "loadingDetails": "A carregar…",
+        "pinned": "Fixados",
+        "recent": "Recentes",
+        "pin": "Fixar",
+        "unpin": "Desafixar",
+        "notFound": "Não encontrado",
+        "pinLimit": "Pode fixar no máximo {{n}} objetos.",
+        "pinUnavailable": "Esta sessão não está associada a uma conexão guardada.",
+        "rowsEstimate_one": "{{n}} linha (estimativa)",
+        "rowsEstimate_many": "{{n}} linhas (estimativa)",
+        "rowsEstimate_other": "{{n}} linhas (estimativa)"
       },
       "toolbar": {
         "run": "Executar",
@@ -218,7 +228,10 @@
       "tableCount_other": "{{n}} tabelas",
       "viewCount_one": "{{n}} vista",
       "viewCount_many": "{{n}} vistas",
-      "viewCount_other": "{{n}} vistas"
+      "viewCount_other": "{{n}} vistas",
+      "searchObjects": "Pesquisar objetos…",
+      "searchResults": "Resultados",
+      "noMatches": "Nenhum objeto corresponde."
     },
     "export": {
       "button": "Exportar",
@@ -271,7 +284,7 @@
       "rows_other": "{{n}} linhas",
       "clear": "Limpar histórico",
       "clearTitle": "Limpar o histórico de consultas deste anfitrião?",
-      "clearMessage": "Todas as instruções registadas para {{name}} e os rascunhos de separadores guardados para ele são removidos deste dispositivo. Os separadores abertos continuam abertos e voltam a ser guardados quando forem editados."
+      "clearMessage": "Todas as instruções registadas para {{name}}, os objetos abertos recentemente e os rascunhos de separadores guardados para ele são removidos deste dispositivo. Os separadores abertos continuam abertos e voltam a ser guardados quando forem editados."
     },
     "saved": {
       "title": "Guardadas",

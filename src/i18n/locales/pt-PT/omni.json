@@ -23,7 +23,8 @@
       "joinByInviteCode": "Participar por código de convite",
       "importExport": "Importar / Exportar",
       "availablePlugins": "Plugins disponíveis",
-      "enrollmentToken": "Token de inscrição"
+      "enrollmentToken": "Token de inscrição",
+      "database": "Base de dados"
     },
     "pluginSettingsDescription": "Configurações de Plugin",
     "pluginNotInstalled": "Não instalado",
@@ -163,6 +164,15 @@
       "title": "Entrar em {{team}} com este token de inscrição",
       "titleUnknown": "Entrar numa empresa com este token de inscrição",
       "detailApproval": "{{host}} · Um administrador aprova cada pedido"
+    },
+    "database": {
+      "searchMore_one": "Pesquisar em mais {{count}} base de dados",
+      "searchMore_many": "Pesquisar em mais {{count}} bases de dados",
+      "searchMore_other": "Pesquisar em mais {{count}} bases de dados",
+      "searching": "A pesquisar {{done}} de {{count}}…",
+      "failed_one": "{{count}} não pôde ser pesquisada",
+      "failed_many": "{{count}} não puderam ser pesquisadas",
+      "failed_other": "{{count}} não puderam ser pesquisadas"
     }
   }
 }

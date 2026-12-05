@@ -4,8 +4,8 @@ use voltius_db::{
     connect, export_table, quote_ident, ChangeKind, Collected, Condition, ConnectOptions,
     ConstraintKind, ConstraintTarget, DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat,
     FilterOp, ObjectKind, ObjectRef, Origin, RoutineKind, RowChange, RowFilter, RowValues,
-    RowsRequest, SchemaNode, Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport,
-    TxState, Value, ValueKind,
+    RowsRequest, SchemaNode, SchemaTree, Session, SortKey, TableKind, TableRef, TlsMode,
+    TlsOptions, Transport, TxState, Value, ValueKind,
 };
 
 struct Case {
@@ -771,7 +771,52 @@ async fn check_schema_objects(case: &Case, session: &mut dyn Session) {
         Engine::Mysql | Engine::Sqlite => assert!(sequences.is_empty(), "{node:?}"),
     }
     check_definitions(session, &schema, node).await;
+    check_estimates_and_names(case, session).await;
     drop_objects(session, &objects).await;
+}
+
+async fn check_estimates_and_names(case: &Case, session: &mut dyn Session) {
+    let analyse = match case.engine {
+        Engine::Postgres => Some("ANALYZE voltius_live_t"),
+        Engine::Mysql | Engine::Mariadb => Some("ANALYZE TABLE voltius_live_t"),
+        Engine::Mssql => Some("UPDATE STATISTICS voltius_live_t"),
+        Engine::Sqlite => None,
+    };
+    if let Some(sql) = analyse {
+        collect(session, sql, EXEC).await;
+    }
+    let tree = session.schema().await.unwrap();
+    let names = session.object_names().await.unwrap();
+    let live_table = |tree: &SchemaTree| {
+        let mut tables = tree.schemas.iter().flat_map(|s| &s.tables);
+        tables
+            .find(|t| t.name == "voltius_live_t")
+            .cloned()
+            .expect("table")
+    };
+    let (full, named) = (live_table(&tree), live_table(&names));
+    assert_eq!(
+        full.rows.is_some(),
+        case.engine != Engine::Sqlite,
+        "{full:?}"
+    );
+    assert_eq!(named.rows.is_some(), full.rows.is_some(), "{named:?}");
+    assert!(
+        !full.columns.is_empty() && named.columns.is_empty(),
+        "{named:?}"
+    );
+    assert_eq!(named.kind, TableKind::Table);
+    let objects = |tree: &SchemaTree| -> Vec<String> {
+        let schema = |s: &SchemaNode| {
+            let tables: Vec<_> = s.tables.iter().map(|t| (&t.name, t.kind)).collect();
+            format!(
+                "{} {tables:?} {:?} {:?} {:?}",
+                s.name, s.routines, s.triggers, s.sequences
+            )
+        };
+        tree.schemas.iter().map(schema).collect()
+    };
+    assert_eq!(objects(&names), objects(&tree));
 }
 
 fn object_in(schema: &str, name: &str, kind: ObjectKind) -> ObjectRef {

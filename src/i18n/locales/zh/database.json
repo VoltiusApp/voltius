@@ -69,7 +69,15 @@
         "listFailed": "无法列出数据库。",
         "showDefinition": "显示定义",
         "copyName": "复制名称",
-        "loadingDetails": "正在加载…"
+        "loadingDetails": "正在加载…",
+        "pinned": "已置顶",
+        "recent": "最近",
+        "pin": "置顶",
+        "unpin": "取消置顶",
+        "notFound": "未找到",
+        "pinLimit": "最多可置顶 {{n}} 个对象。",
+        "pinUnavailable": "此会话未关联已保存的连接。",
+        "rowsEstimate_other": "{{n}} 行（估计）"
       },
       "toolbar": {
         "run": "运行",
@@ -190,7 +198,10 @@
       "noTables": "此架构中没有表或视图。",
       "columns_other": "{{n}} 列",
       "tableCount_other": "{{n}} 个表",
-      "viewCount_other": "{{n}} 个视图"
+      "viewCount_other": "{{n}} 个视图",
+      "searchObjects": "搜索对象…",
+      "searchResults": "结果",
+      "noMatches": "没有匹配的对象。"
     },
     "export": {
       "button": "导出",
@@ -237,7 +248,7 @@
       "rows_other": "{{n}} 行",
       "clear": "清除历史",
       "clearTitle": "清除此主机的查询历史？",
-      "clearMessage": "为 {{name}} 记录的所有语句以及为其保存的标签页草稿都将从此设备中删除。已打开的标签页保持打开，编辑后会再次保存。"
+      "clearMessage": "为 {{name}} 记录的所有语句、最近打开的对象以及为其保存的标签页草稿都将从此设备中删除。已打开的标签页保持打开，编辑后会再次保存。"
     },
     "saved": {
       "title": "已保存",

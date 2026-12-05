@@ -18,6 +18,7 @@ const db = vi.hoisted(() => ({
   dbPreviewChanges: vi.fn(async () => []),
   dbDescribeTable: vi.fn(),
   dbObjectDefinition: vi.fn(),
+  dbObjectNames: vi.fn(),
   dbTableRows: vi.fn(),
   dbTableCount: vi.fn(async (): Promise<number | null> => null),
   dbTableQueryText: vi.fn(async (): Promise<string> => ""),
@@ -45,7 +46,7 @@ import { useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchS
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 import { NO_EDITS, changeCount } from "@/lib/database/editing";
 import { NO_FILTER } from "@/lib/database/filters";
-import { loadedSchemas, schemaNode } from "@/lib/database/schemaTestFixtures";
+import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import { useSessionStore } from "./sessionStore";
 import { BackendError } from "@/services/backendErrors";
 import { formatList } from "@/utils/localeFormat";
@@ -109,7 +110,7 @@ afterAll(() => stopWatching());
 beforeEach(() => {
   vi.clearAllMocks();
   useTransactionCloseStore.setState({ pending: null, quit: false, cancel: null });
-  useDatabaseWorkbenchStore.setState({ drafts: {}, history: [] });
+  useDatabaseWorkbenchStore.setState({ drafts: {}, history: [], objects: {} });
   useToggleSettingsStore.setState({ values: {} });
   useDatabaseStore.setState({ sessions: {} });
   tab("connected");
@@ -392,7 +393,7 @@ describe("databaseStore", () => {
     const node = (name: string, extra: Partial<DbColumnNode> = {}): DbColumnNode =>
       ({ name, type_name: "text", nullable: true, primary_key: false, generated: false, comparable: true, ...extra });
     const tableColumns = [node("id", { type_name: "int4", nullable: false, primary_key: true }), node("name"), node("made", { generated: true })];
-    const tree = (columns = tableColumns): DbSchemaTree => ({ schemas: [schemaNode({ tables: [{ name: "t", kind: "table", columns }] })] });
+    const tree = (columns = tableColumns): DbSchemaTree => ({ schemas: [schemaNode({ tables: [tableNode("t", { columns })] })] });
     const resultColumns = [{ name: "id", type_name: "int4" }, { name: "name", type_name: "text" }, { name: "made", type_name: "text" }];
     const loaded = ({ schema = tree(), ...over }: Partial<DbQueryTab> & { schema?: DbSchemaTree } = {}) => useDatabaseStore.setState((s) => ({
       sessions: {
@@ -631,6 +632,17 @@ describe("databaseStore", () => {
       store().setRowLimit(ID, 10000);
       store().addTab(ID, { rowLimit: 1000 });
       expect(tabs().map((t) => t.rowLimit)).toEqual([100, 10000, 1000]);
+    });
+
+    it("opens a saved query in its own tab once, then selects that tab", () => {
+      const saved = { id: "q1", name: "Totals", steps: [{ kind: "script" as const, content: "SELECT 1" }], database: { connection_id: "c1", database: "billing" } };
+      store().openSavedQuery(ID, saved);
+      expect(state()).toMatchObject({ name: "Totals", text: "SELECT 1", savedQueryId: "q1", database: "billing" });
+      const opened = state().id;
+      store().addTab(ID);
+      store().openSavedQuery(ID, saved);
+      expect(tabs()).toHaveLength(3);
+      expect(session().activeTabId).toBe(opened);
     });
 
     it("runs, filters, limits and stages on the active tab only", async () => {
@@ -926,7 +938,7 @@ describe("databaseStore", () => {
     const orders = { schema: "public", table: "orders" };
     const column = (name: string, primary_key: boolean): DbColumnNode =>
       ({ name, type_name: "int4", nullable: !primary_key, primary_key, generated: false, comparable: true });
-    const keyed = schemaNode({ tables: [{ name: "orders", kind: "table", columns: [column("id", true), column("name", false)] }] });
+    const keyed = schemaNode({ tables: [tableNode("orders", { columns: [column("id", true), column("name", false)] })] });
     const withSchema = () => setSession({ schemas: loadedSchemas([keyed]) });
     const sortBy = (column: string) => store().setTableBrowse(ID, { sort: nextSort(state().sort, column) });
     const filter: DbRowFilter = { conditions: [{ kind: "column", id: "c1", column: "n", op: "gt", values: ["5"] }], whereText: "" };
@@ -1441,6 +1453,96 @@ describe("databaseStore", () => {
       tab("connected");
       await store().reloadSchemas(ID, [null, "crm"]);
       expect(schemaOf(session(), "crm")).toEqual({ tree: { schemas: [] }, loading: false, error: null });
+    });
+
+    it("loads object names one database at a time, each landing as it finishes", async () => {
+      db.dbDatabases.mockResolvedValue({ default: "app", names: ["app", "billing", "crm"], complete: true });
+      await store().loadDatabases(ID);
+      const finish: Record<string, (tree: DbSchemaTree) => void> = {};
+      db.dbObjectNames.mockImplementation((_id: string, database: string) => new Promise((resolve) => { finish[database] = resolve; }));
+      const names: DbSchemaTree = { schemas: [schemaNode({ tables: [tableNode("orders")] })] };
+      const loading = store().loadObjectNames(ID, ["billing", "crm"]);
+      expect(db.dbObjectNames.mock.calls.map((c) => c[1])).toEqual(["billing"]);
+      expect(session().objectNames.billing).toEqual({ tree: null, loading: true, error: null });
+      finish.billing(names);
+      await vi.waitFor(() => expect(db.dbObjectNames).toHaveBeenCalledTimes(2));
+      expect(session().objectNames.billing).toEqual({ tree: names, loading: false, error: null });
+      expect(db.dbObjectNames).toHaveBeenLastCalledWith(ID, "crm");
+      finish.crm(names);
+      await loading;
+      expect(session().objectNames.crm.tree).toEqual(names);
+    });
+
+    it("records the databases a name search asked for, adding to one under way and starting over after it", async () => {
+      const finish: Record<string, (tree: DbSchemaTree) => void> = {};
+      db.dbObjectNames.mockImplementation((_id: string, database: string) => new Promise((resolve) => { finish[database] = resolve; }));
+      const first = store().loadObjectNames(ID, ["billing", "crm"]);
+      const second = store().loadObjectNames(ID, ["crm", "hr"]);
+      expect(session().nameSearch).toEqual(["billing", "crm", "hr"]);
+      finish.billing({ schemas: [] });
+      await vi.waitFor(() => expect(finish.crm).toBeDefined());
+      finish.crm({ schemas: [] });
+      await vi.waitFor(() => expect(finish.hr).toBeDefined());
+      finish.hr({ schemas: [] });
+      await Promise.all([first, second]);
+      void store().loadObjectNames(ID, ["sales"]);
+      expect(session().nameSearch).toEqual(["sales"]);
+    });
+
+    it("skips object names for databases whose schema or names are loaded", async () => {
+      db.dbDatabases.mockResolvedValue({ default: "app", names: ["app", "billing", "crm"], complete: true });
+      db.dbSchema.mockResolvedValue({ schemas: [] });
+      db.dbObjectNames.mockResolvedValue({ schemas: [] });
+      await store().loadWorkspace(ID);
+      await store().loadObjectNames(ID, ["billing"]);
+      await store().loadObjectNames(ID, [null, "app", "billing", "crm"]);
+      expect(db.dbObjectNames.mock.calls.map((c) => c[1])).toEqual(["billing", "crm"]);
+    });
+
+    it("keeps a failed database's names error and goes on to the next", async () => {
+      db.dbObjectNames.mockRejectedValueOnce(new Error("permission denied")).mockResolvedValueOnce({ schemas: [] });
+      await store().loadObjectNames(ID, ["billing", "crm"]);
+      expect(session().objectNames.billing).toMatchObject({ tree: null, loading: false, error: new Error("permission denied") });
+      expect(session().objectNames.crm).toEqual({ tree: { schemas: [] }, loading: false, error: null });
+    });
+
+    it("drops object names that finish after a refresh", async () => {
+      let finish: (tree: DbSchemaTree) => void = () => {};
+      db.dbObjectNames.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      db.dbDatabases.mockResolvedValue({ default: null, names: [], complete: true });
+      db.dbSchema.mockResolvedValue({ schemas: [] });
+      const load = store().loadObjectNames(ID, ["billing"]);
+      await store().reloadSchemas(ID);
+      finish({ schemas: [] });
+      await load;
+      expect(session().objectNames).toEqual({});
+    });
+
+    it("opening a table or a definition records it as the host's most recent object", async () => {
+      tables({ "public.orders": 1, "public.active": 1 });
+      db.dbSchema.mockResolvedValue({ schemas: [] });
+      db.dbObjectNames.mockResolvedValue({ schemas: [schemaNode({ tables: [tableNode("active", { kind: "view" })] })] });
+      db.dbObjectDefinition.mockResolvedValue("CREATE FUNCTION f(a integer) ...");
+      await store().loadObjectNames(ID, ["crm"]);
+      await store().openTable(ID, orders, "data", "billing");
+      await store().openTable(ID, { schema: "public", table: "active" }, "data", "crm");
+      await store().openDefinition(ID, null, { schema: "public", name: "f", kind: "function", arguments: "a integer", table: null });
+      const key = { arguments: null, table: null, schema: "public" };
+      expect(useDatabaseWorkbenchStore.getState().objects.c1.recent).toEqual([
+        { ...key, database: null, kind: "routine", name: "f", arguments: "a integer" },
+        { ...key, database: "crm", kind: "view", name: "active" },
+        { ...key, database: "billing", kind: "table", name: "orders" },
+      ]);
+    });
+
+    it("a view opened by its kind in a database whose names aren't loaded is recorded as a view", async () => {
+      tables({ "public.active": 1 });
+      db.dbSchema.mockResolvedValue({ schemas: [] });
+      await store().openTable(ID, { schema: "public", table: "active" }, "data", "crm", "view");
+      expect(db.dbObjectNames).not.toHaveBeenCalled();
+      expect(useDatabaseWorkbenchStore.getState().objects.c1.recent).toEqual([
+        { database: "crm", schema: "public", kind: "view", name: "active", arguments: null, table: null },
+      ]);
     });
 
     it("stored drafts without database read as the host's own", () => {

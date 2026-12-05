@@ -694,6 +694,19 @@ pub async fn db_schema(
 }
 
 #[tauri::command]
+pub async fn db_object_names(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+) -> Result<SchemaTree, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, |session| {
+        Box::pin(async move { Ok(session.object_names().await?) })
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn db_export_table(
     sessions: State<'_, DbSessions>,
     session_id: String,
