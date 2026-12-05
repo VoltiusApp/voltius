@@ -1,5 +1,8 @@
+use crate::copy::types::{kind, Kind};
+use crate::copy::values::split_zone;
 use crate::value::hex;
-use crate::Value;
+use crate::{Engine, Value};
+use chrono::{NaiveDate, NaiveTime, Timelike};
 use std::fmt::Write as _;
 use std::io::{self, Write};
 use zip::write::{SimpleFileOptions, StreamWriter};
@@ -52,6 +55,16 @@ pub(crate) enum CellKind {
     DateTime,
     Time,
     Decimal,
+}
+
+pub(crate) fn cell_kind(engine: Engine, type_name: &str) -> CellKind {
+    match kind(engine, type_name) {
+        Kind::Date => CellKind::Date,
+        Kind::Timestamp { .. } => CellKind::DateTime,
+        Kind::Time { .. } => CellKind::Time,
+        Kind::Decimal { .. } => CellKind::Decimal,
+        _ => CellKind::General,
+    }
 }
 
 pub(crate) struct XlsxDone<W> {
@@ -200,7 +213,7 @@ impl<W: Write> XlsxWriter<W> {
         let _ = write!(
             self.buf,
             "<worksheet xmlns=\"{MAIN_NS}\"><sheetViews><sheetView workbookViewId=\"0\">\
-             <pane ySplit=\"1\" topLeftCell=\"A2\" state=\"frozen\"/></sheetView></sheetViews>"
+             <pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>"
         );
         if let Some(widths) = self.widths.as_ref().filter(|w| !w.is_empty()) {
             self.buf.push_str("<cols>");
@@ -394,11 +407,99 @@ fn inline_cell(col: usize, row: u64, attrs: &str, text: &str, out: &mut String) 
     cut
 }
 
+fn number_cell(
+    col: usize,
+    row: u64,
+    attrs: &str,
+    number: impl std::fmt::Display,
+    out: &mut String,
+) {
+    open_cell(col, row, attrs, out);
+    let _ = write!(out, "<v>{number}</v></c>");
+}
+
+fn style_attrs(kind: CellKind) -> &'static str {
+    match kind {
+        CellKind::Date => r#" s="2""#,
+        CellKind::DateTime => r#" s="3""#,
+        CellKind::Time => r#" s="4""#,
+        CellKind::General | CellKind::Decimal => "",
+    }
+}
+
+pub(crate) fn excel_serial(text: &str, kind: CellKind) -> Option<f64> {
+    let text = text.trim();
+    let day = text
+        .get(..10)
+        .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
+    let (body, _) = split_zone(text, if day.is_some() { 10 } else { 0 });
+    let clock = match day {
+        Some(_) => body[10..].trim_start_matches(['T', 't', ' ']),
+        None => body,
+    };
+    let time = match clock {
+        "" => None,
+        clock => Some(NaiveTime::parse_from_str(clock, "%H:%M:%S%.f").ok()?),
+    };
+    let fraction = time.map_or(0.0, |t| {
+        (f64::from(t.num_seconds_from_midnight()) + f64::from(t.nanosecond()) / 1e9) / 86_400.0
+    });
+    match (kind, day, time) {
+        (CellKind::Time, None, Some(_)) => Some(fraction),
+        (CellKind::Date | CellKind::DateTime, Some(day), _) => {
+            let epoch = NaiveDate::from_ymd_opt(1899, 12, 30)?;
+            let first_valid = NaiveDate::from_ymd_opt(1900, 3, 1)?;
+            (day >= first_valid)
+                .then(|| day.signed_duration_since(epoch).num_days() as f64 + fraction)
+        }
+        _ => None,
+    }
+}
+
+pub(crate) fn excel_decimal(text: &str) -> Option<&str> {
+    let body = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let (int, frac) = match body.split_once('.') {
+        Some((int, frac)) if !frac.is_empty() => (int, frac),
+        Some(_) => return None,
+        None => (body, ""),
+    };
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if !digits(int) || !(frac.is_empty() || digits(frac)) {
+        return None;
+    }
+    let frac = frac.trim_end_matches('0');
+    let significant = int
+        .chars()
+        .chain(frac.chars())
+        .skip_while(|c| *c == '0')
+        .count();
+    (significant <= 15).then(|| text.strip_prefix('+').unwrap_or(text))
+}
+
+fn typed_cell(col: usize, row: u64, text: &str, kind: CellKind, out: &mut String) -> bool {
+    let number = match kind {
+        CellKind::General => return false,
+        CellKind::Decimal => {
+            let Some(decimal) = excel_decimal(text) else {
+                return false;
+            };
+            number_cell(col, row, "", decimal, out);
+            return true;
+        }
+        _ => excel_serial(text, kind),
+    };
+    let Some(serial) = number else {
+        return false;
+    };
+    number_cell(col, row, style_attrs(kind), serial, out);
+    true
+}
+
 pub(crate) fn cell_xml(
     col: usize,
     row: u64,
     value: &Value,
-    _kind: CellKind,
+    kind: CellKind,
     out: &mut String,
 ) -> bool {
     match value {
@@ -409,13 +510,11 @@ pub(crate) fn cell_xml(
             false
         }
         Value::Int(i) => {
-            open_cell(col, row, "", out);
-            let _ = write!(out, "<v>{i}</v></c>");
+            number_cell(col, row, "", i, out);
             false
         }
         Value::Float(f) if f.is_finite() => {
-            open_cell(col, row, "", out);
-            let _ = write!(out, "<v>{f}</v></c>");
+            number_cell(col, row, "", format_args!("{f:?}"), out);
             false
         }
         Value::Float(f) => {
@@ -428,9 +527,10 @@ pub(crate) fn cell_xml(
             };
             inline_cell(col, row, INLINE, name, out)
         }
-        Value::Text(text) | Value::TextPreview { text, .. } => {
-            inline_cell(col, row, INLINE, text, out)
+        Value::Text(text) => {
+            !typed_cell(col, row, text, kind, out) && inline_cell(col, row, INLINE, text, out)
         }
+        Value::TextPreview { text, .. } => inline_cell(col, row, INLINE, text, out),
         Value::Bytes { data, .. } => {
             inline_cell(col, row, INLINE, &format!("0x{}", hex(data)), out)
         }
@@ -581,5 +681,89 @@ mod tests {
         assert!(sheet.contains("<c r=\"A1\" s=\"1\""));
         assert!(sheet.contains("<c r=\"B1\" s=\"1\""));
         assert!(sheet.contains("<autoFilter ref=\"A1:B1\"/>"));
+    }
+
+    #[test]
+    fn serial_dates() {
+        use CellKind::*;
+        assert_eq!(excel_serial("1900-03-01", Date), Some(61.0));
+        assert_eq!(excel_serial("2024-02-29", Date), Some(45351.0));
+        assert_eq!(excel_serial("2024-02-29T12:00:00", DateTime), Some(45351.5));
+        assert_eq!(
+            excel_serial("2024-02-29 06:00:00+02:00", DateTime),
+            Some(45351.25)
+        );
+        assert_eq!(excel_serial("18:00:00", Time), Some(0.75));
+        assert_eq!(excel_serial("1899-12-31", Date), None);
+        assert_eq!(excel_serial("not a date", Date), None);
+        assert_eq!(excel_serial("2024-02-29", Time), None);
+    }
+
+    #[test]
+    fn decimals_within_fifteen_digits() {
+        assert_eq!(excel_decimal("123.4500"), Some("123.4500"));
+        assert_eq!(excel_decimal("+7"), Some("7"));
+        assert_eq!(excel_decimal("-0.5"), Some("-0.5"));
+        assert_eq!(
+            excel_decimal("0.000000000000001"),
+            Some("0.000000000000001")
+        );
+        assert_eq!(excel_decimal("1234567890123456"), None);
+        assert_eq!(excel_decimal("1e5"), None);
+        assert_eq!(excel_decimal("NaN"), None);
+        assert_eq!(excel_decimal("1."), None);
+    }
+
+    #[test]
+    fn typed_cells() {
+        let columns = vec!["d".to_string(), "n".to_string()];
+        let mut writer = XlsxWriter::new(Vec::new());
+        writer
+            .begin(&columns, vec![CellKind::Date, CellKind::Decimal])
+            .unwrap();
+        writer
+            .rows(&[vec![
+                Value::Text("2024-02-29".into()),
+                Value::Text("99999999999999999".into()),
+            ]])
+            .unwrap();
+        let mut archive = ZipArchive::new(Cursor::new(writer.finish().unwrap().out)).unwrap();
+        let sheet = read(&mut archive, "xl/worksheets/sheet1.xml");
+        assert!(sheet.contains("<c r=\"A2\" s=\"2\"><v>45351</v></c>"));
+        assert!(sheet.contains("<c r=\"B2\" t=\"inlineStr\"><is><t>99999999999999999</t></is></c>"));
+    }
+
+    #[test]
+    fn float_forms() {
+        let mut out = String::new();
+        cell_xml(0, 2, &Value::Float(1e300), CellKind::General, &mut out);
+        cell_xml(1, 2, &Value::Float(1.5), CellKind::General, &mut out);
+        assert!(out.contains("<v>1e300</v>"));
+        assert!(out.contains("<v>1.5</v>"));
+    }
+
+    #[test]
+    fn cell_kinds_follow_wire_names() {
+        use CellKind::*;
+        let cases = [
+            (Engine::Postgres, "date", Date),
+            (Engine::Postgres, "timestamptz", DateTime),
+            (Engine::Postgres, "timetz", Time),
+            (Engine::Postgres, "numeric", Decimal),
+            (Engine::Mysql, "newdecimal", Decimal),
+            (Engine::Mysql, "newdate", Date),
+            (Engine::Mariadb, "datetime2", DateTime),
+            (Engine::Mysql, "time2", Time),
+            (Engine::Mssql, "Daten", Date),
+            (Engine::Mssql, "Timen", Time),
+            (Engine::Mssql, "DatetimeOffsetn", DateTime),
+            (Engine::Mssql, "Numericn", Decimal),
+            (Engine::Sqlite, "DATETIME", DateTime),
+            (Engine::Sqlite, "DECIMAL(10,2)", Decimal),
+            (Engine::Sqlite, "INTEGER", General),
+        ];
+        for (engine, name, expected) in cases {
+            assert_eq!(cell_kind(engine, name), expected, "{engine:?} {name}");
+        }
     }
 }

@@ -107,7 +107,7 @@ fn copied_text(engine: Engine, kind: Kind, value: &Value) -> Option<String> {
 }
 
 /// The text before a trailing `Z` or `±hh[:mm[:ss]]` past byte `from`, and that offset east.
-fn split_zone(text: &str, from: usize) -> (&str, Option<i32>) {
+pub(crate) fn split_zone(text: &str, from: usize) -> (&str, Option<i32>) {
     if let Some(body) = text.strip_suffix(['Z', 'z']) {
         return (body, Some(0));
     }
