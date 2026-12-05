@@ -8,16 +8,20 @@ use crate::ssh::live_cells::{read_cell, Cell};
 use async_trait::async_trait;
 use russh::client::{Handle, Handler};
 use russh_sftp::client::error::Error as SftpError;
-use russh_sftp::client::SftpSession;
+use russh_sftp::client::{Config as SftpConfig, SftpSession};
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::Mutex;
 use tokio::time::{timeout, Instant};
 use tokio_util::sync::CancellationToken;
 
 pub const LINK_POLL: Duration = Duration::from_secs(1);
 pub const LINK_PROBE: Duration = Duration::from_secs(5);
+/// How long a browsing call (listing, stat, rename, open) may take before the link counts
+/// as dead. Transfers have the stall watchdog in `unless_lost` instead.
+pub const BROWSE_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub struct SftpLink<H: Handler = SshClient> {
     pub handle: Cell<Arc<Handle<H>>>,
@@ -32,7 +36,9 @@ pub(crate) fn is_transport_dead(e: &SftpError) -> bool {
         SftpError::Status(_) | SftpError::Limited(_) => false,
         SftpError::IO(_) | SftpError::Timeout | SftpError::UnexpectedPacket => true,
         SftpError::UnexpectedBehavior(msg) => {
+            // russh-sftp 4 reports a request cut off by the closing session as "sender dropped".
             msg.contains("session closed")
+                || msg.contains("sender dropped")
                 || msg.contains("SendError")
                 || msg.contains("RecvError")
                 || msg.contains("EOF")
@@ -59,9 +65,40 @@ pub async fn open_sftp<H: Handler>(
             .await
             .map_err(|e| format!("Exec error: {e}"))?,
     }
-    SftpSession::new(channel.into_stream())
+    start_session(channel.into_stream())
         .await
         .map_err(|e| format!("SFTP session error: {e}"))
+}
+
+/// Requests in flight per open file: about 2 MiB each way (reads up to 256 KiB, writes
+/// 32 KiB), like OpenSSH's `sftp -R 64 -B 32768`.
+const READS_IN_FLIGHT: usize = 8;
+const WRITES_IN_FLIGHT: usize = 64;
+/// russh-sftp starts a request's timer once it is written, so a reply queued behind 2 MiB
+/// of others needs this long on a slow link (60 s is ~35 KB/s). Browsing uses `bounded`.
+const REQUEST_TIMEOUT_SECS: u64 = 60;
+
+/// Starts the SFTP protocol on `stream` with pipelined reads and writes.
+pub(crate) async fn start_session<S>(stream: S) -> Result<SftpSession, SftpError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let config = SftpConfig {
+        max_concurrent_reads: READS_IN_FLIGHT,
+        max_concurrent_writes: WRITES_IN_FLIGHT,
+        request_timeout_secs: REQUEST_TIMEOUT_SECS,
+        ..SftpConfig::default()
+    };
+    SftpSession::new_with_config(stream, config).await
+}
+
+/// `call` within `BROWSE_TIMEOUT`, failing as `Timeout` (a dead transport) past it.
+pub(crate) async fn bounded<T>(
+    call: impl Future<Output = Result<T, SftpError>>,
+) -> Result<T, SftpError> {
+    timeout(BROWSE_TIMEOUT, call)
+        .await
+        .unwrap_or(Err(SftpError::Timeout))
 }
 
 /// The lock and the round trip both count against the caller's timeout.
@@ -319,10 +356,238 @@ mod transport_tests {
         assert!(is_transport_dead(&SftpError::UnexpectedBehavior(
             "session closed".into()
         )));
+        assert!(is_transport_dead(&SftpError::UnexpectedBehavior(
+            "sender dropped".into()
+        )));
         assert!(is_transport_dead(&SftpError::Timeout));
         assert!(is_transport_dead(&SftpError::IO("broken pipe".into())));
         assert!(is_transport_dead(&SftpError::UnexpectedBehavior(
             "SendError: channel closed".into()
         )));
+    }
+}
+
+#[cfg(test)]
+mod pipelining_tests {
+    use super::start_session;
+    use crate::commands::sftp::dir::tests::{handle_path, read_at};
+    use crate::commands::sftp::pump;
+    use crate::device_files::server::ok;
+    use russh_sftp::protocol::{
+        Data, FileAttributes, Handle, OpenFlags, SftpHandle, Status, StatusCode,
+    };
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream};
+    use tokio::sync::mpsc;
+    use tokio::time::{sleep_until, Duration, Instant};
+    use tokio_util::sync::CancellationToken;
+
+    /// One way; a request and its reply cost twice this.
+    const DELAY: Duration = Duration::from_millis(10);
+    const ROUND_TRIP: Duration = Duration::from_millis(20);
+    /// The most one READ returns, like servers that cap reads below what the client asks.
+    const READ_CAP: usize = 32 * 1024;
+    const FILE_LEN: usize = 32 * READ_CAP;
+    /// A slow link, bytes per second: 2 MiB in flight take ~21 s to drain, 8 MiB ~84 s.
+    const SLOW: u64 = 100_000;
+    /// Larger than 32 reads of 256 KiB, so too many reads in flight would show.
+    const SLOW_FILE_LEN: usize = 12 << 20;
+
+    type Files = Arc<Mutex<HashMap<String, Vec<u8>>>>;
+
+    /// In-memory files; handles are the file names. A READ returns at most `read_cap`.
+    struct MemServer {
+        files: Files,
+        read_cap: usize,
+    }
+
+    impl russh_sftp::server::Handler for MemServer {
+        type Error = StatusCode;
+
+        fn unimplemented(&self) -> StatusCode {
+            StatusCode::OpUnsupported
+        }
+
+        async fn open(
+            &mut self,
+            id: u32,
+            filename: String,
+            flags: OpenFlags,
+            _: FileAttributes,
+        ) -> Result<Handle, StatusCode> {
+            let mut files = self.files.lock().unwrap();
+            if flags.contains(OpenFlags::CREATE) {
+                files.insert(filename.clone(), Vec::new());
+            }
+            files.get(&filename).ok_or(StatusCode::NoSuchFile)?;
+            Ok(Handle {
+                id,
+                handle: filename.into(),
+            })
+        }
+
+        async fn read(
+            &mut self,
+            id: u32,
+            handle: SftpHandle,
+            offset: u64,
+            len: u32,
+        ) -> Result<Data, StatusCode> {
+            let files = self.files.lock().unwrap();
+            let content = files.get(handle_path(&handle)).ok_or(StatusCode::Failure)?;
+            read_at(id, content, offset, (len as usize).min(self.read_cap))
+        }
+
+        async fn write(
+            &mut self,
+            id: u32,
+            handle: SftpHandle,
+            offset: u64,
+            data: Vec<u8>,
+        ) -> Result<Status, StatusCode> {
+            let mut files = self.files.lock().unwrap();
+            let content = files
+                .get_mut(handle_path(&handle))
+                .ok_or(StatusCode::Failure)?;
+            let end = offset as usize + data.len();
+            if content.len() < end {
+                content.resize(end, 0);
+            }
+            content[offset as usize..end].copy_from_slice(&data);
+            Ok(ok(id))
+        }
+
+        async fn close(&mut self, id: u32, _: SftpHandle) -> Result<Status, StatusCode> {
+            Ok(ok(id))
+        }
+    }
+
+    /// Copies `from` into `to`, each chunk arriving `DELAY` after it was sent. With a `rate`
+    /// in bytes per second, a chunk is sent only once the ones before it have gone out.
+    /// Chunks still overlap in flight, as on a real link.
+    fn delay_one_way(
+        mut from: impl AsyncRead + Unpin + Send + 'static,
+        mut to: impl AsyncWrite + Unpin + Send + 'static,
+        rate: Option<u64>,
+    ) {
+        let (tx, mut rx) = mpsc::unbounded_channel::<(Instant, Vec<u8>)>();
+        tokio::spawn(async move {
+            let mut buf = vec![0u8; 1 << 16];
+            let mut free_at = Instant::now();
+            while let Ok(n @ 1..) = from.read(&mut buf).await {
+                let sent = match rate {
+                    Some(rate) => {
+                        free_at = free_at.max(Instant::now())
+                            + Duration::from_secs_f64(n as f64 / rate as f64);
+                        free_at
+                    }
+                    None => Instant::now(),
+                };
+                if tx.send((sent + DELAY, buf[..n].to_vec())).is_err() {
+                    return;
+                }
+            }
+        });
+        tokio::spawn(async move {
+            while let Some((due, chunk)) = rx.recv().await {
+                sleep_until(due).await;
+                if to.write_all(&chunk).await.is_err() {
+                    return;
+                }
+            }
+        });
+    }
+
+    /// A client stream reaching a `MemServer` over a link with `DELAY` and `rate` each way.
+    fn link_to(files: Files, rate: Option<u64>, read_cap: usize) -> DuplexStream {
+        let (client, near) = tokio::io::duplex(1 << 20);
+        let (far, server) = tokio::io::duplex(1 << 20);
+        let (near_read, near_write) = tokio::io::split(near);
+        let (far_read, far_write) = tokio::io::split(far);
+        delay_one_way(near_read, far_write, rate);
+        delay_one_way(far_read, near_write, rate);
+        tokio::spawn(russh_sftp::server::run(
+            server,
+            MemServer { files, read_cap },
+        ));
+        client
+    }
+
+    fn content(len: usize) -> Vec<u8> {
+        (0..len).map(|i| (i % 251) as u8).collect()
+    }
+
+    /// Downloads a file of `len` bytes through `pump` and returns how long it took.
+    async fn download(rate: Option<u64>, read_cap: usize, len: usize) -> Duration {
+        let files = Files::default();
+        files.lock().unwrap().insert("/f".into(), content(len));
+        let session = start_session(link_to(files, rate, read_cap)).await.unwrap();
+
+        let started = Instant::now();
+        let mut remote = session.open("/f").await.unwrap();
+        let mut local = Vec::new();
+        pump(&mut remote, &mut local, &CancellationToken::new(), |_| {})
+            .await
+            .unwrap();
+        let elapsed = started.elapsed();
+
+        assert!(local == content(len), "downloaded bytes differ");
+        elapsed
+    }
+
+    /// Uploads a file of `len` bytes through `pump` and returns how long it took.
+    async fn upload(rate: Option<u64>, len: usize) -> Duration {
+        let files = Files::default();
+        let session = start_session(link_to(files.clone(), rate, usize::MAX))
+            .await
+            .unwrap();
+
+        let started = Instant::now();
+        let mut remote = session.create("/f").await.unwrap();
+        let data = content(len);
+        pump(
+            &mut &data[..],
+            &mut remote,
+            &CancellationToken::new(),
+            |_| {},
+        )
+        .await
+        .unwrap();
+        remote.shutdown().await.unwrap();
+        let elapsed = started.elapsed();
+
+        assert!(files.lock().unwrap()["/f"] == data, "uploaded bytes differ");
+        elapsed
+    }
+
+    /// One request per round trip would take `FILE_LEN / READ_CAP` = 32 of them.
+    fn assert_pipelined(elapsed: Duration) {
+        assert!(
+            elapsed < ROUND_TRIP * 8,
+            "took {elapsed:?}, about {} round trips: requests are not pipelined",
+            elapsed.as_millis() / ROUND_TRIP.as_millis()
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_download_keeps_reads_in_flight() {
+        assert_pipelined(download(None, READ_CAP, FILE_LEN).await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_upload_keeps_writes_in_flight() {
+        assert_pipelined(upload(None, FILE_LEN).await);
+    }
+
+    /// Replies queued behind the ones in flight must not run into the request timeout.
+    #[tokio::test(start_paused = true)]
+    async fn a_download_finishes_on_a_slow_link() {
+        download(Some(SLOW), usize::MAX, SLOW_FILE_LEN).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_upload_finishes_on_a_slow_link() {
+        upload(Some(SLOW), SLOW_FILE_LEN).await;
     }
 }

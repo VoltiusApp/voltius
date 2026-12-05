@@ -9,7 +9,7 @@ use crate::commands::sftp::{sort_listing, RemoteFile, SftpFile, TarProbe};
 use crate::error::AppError;
 use crate::sftp::attrs::{apply_mode, apply_via_shell, AttrChange};
 use crate::sftp::backend::{FileBackend, NO_SHELL};
-use crate::sftp::link::{is_transport_dead, SftpLink, SftpReopen};
+use crate::sftp::link::{bounded, is_transport_dead, SftpLink, SftpReopen};
 use crate::ssh::exec::{run_captured, sh_c, Captured};
 use crate::ssh::live_cells::read_cell;
 use crate::ssh::session::SessionHandle;
@@ -47,7 +47,8 @@ impl SftpOpener {
 }
 
 /// Run an SFTP call, re-opening the channel once and retrying if the cached session is
-/// dead. The guard stays held so concurrent callers queue behind one reopen.
+/// dead. Each try is `bounded`, so a silent link counts as dead after `BROWSE_TIMEOUT`.
+/// The guard stays held so concurrent callers queue behind one reopen.
 ///
 /// A macro rather than a function taking a closure: the call borrows both the
 /// session guard and the operation's arguments, which no single closure
@@ -58,7 +59,7 @@ macro_rules! retry_sftp {
         let mut guard = this.session.lock().await;
         let first = {
             let $sftp = &*guard;
-            $call.await
+            bounded($call).await
         };
         match first {
             Ok(v) => Ok(v),
@@ -70,7 +71,7 @@ macro_rules! retry_sftp {
                 Ok(fresh) => {
                     *guard = fresh;
                     let $sftp = &*guard;
-                    $call
+                    bounded($call)
                         .await
                         .map_err(|e| AppError::caused(format_args!("{} failed", $what), &e))
                 }
@@ -319,13 +320,9 @@ fn remove_recursive(
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use crate::commands::sftp::dir::tests::TreeServer;
     use crate::port_forward::test_ssh::TestClient;
-    use crate::sftp::backend::test_tree::ROOT;
     use crate::ssh::live_cells::own_cell;
     use crate::ssh::test_proc_server::{proc_server, sftp_server_path, ProcLog, ProcOptions};
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use tokio::task::JoinHandle;
 
     struct Shared {
         session: Mutex<SftpSession>,
@@ -406,19 +403,40 @@ mod tests {
         }
         assert_eq!(log.lock().unwrap().ran.len(), 2);
     }
+}
+
+/// Reopening over an in-memory pipe, so these run without an SSH server on every platform.
+#[cfg(test)]
+mod piped_tests {
+    use super::*;
+    use crate::commands::sftp::dir::tests::TreeServer;
+    use crate::sftp::backend::test_tree::ROOT;
+    use crate::sftp::link::{start_session, BROWSE_TIMEOUT};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::task::JoinHandle;
+
+    /// The pipe's task and the token that silences it.
+    type Pipe = (JoinHandle<()>, CancellationToken);
 
     #[derive(Default)]
     struct Piped {
         opens: AtomicUsize,
-        pipe: std::sync::Mutex<Option<JoinHandle<()>>>,
+        pipe: std::sync::Mutex<Option<Pipe>>,
         closed: CancellationToken,
     }
 
     impl Piped {
         async fn cut(&self) {
-            let pipe = self.pipe.lock().unwrap().take().unwrap();
+            let (pipe, _) = self.pipe.lock().unwrap().take().unwrap();
             pipe.abort();
             let _ = pipe.await;
+        }
+
+        /// Stops forwarding but keeps both ends open, like a link that went silent.
+        fn silence(&self) {
+            if let Some((_, silent)) = &*self.pipe.lock().unwrap() {
+                silent.cancel();
+            }
         }
     }
 
@@ -429,11 +447,16 @@ mod tests {
             let (client, mut near) = tokio::io::duplex(1 << 16);
             let (mut far, server) = tokio::io::duplex(1 << 16);
             russh_sftp::server::run(server, TreeServer::default()).await;
+            let silent = CancellationToken::new();
+            let silenced = silent.clone();
             let pipe = tokio::spawn(async move {
-                let _ = tokio::io::copy_bidirectional(&mut near, &mut far).await;
+                tokio::select! {
+                    _ = tokio::io::copy_bidirectional(&mut near, &mut far) => {}
+                    _ = silenced.cancelled() => std::future::pending().await,
+                }
             });
-            *self.pipe.lock().unwrap() = Some(pipe);
-            SftpSession::new(client)
+            *self.pipe.lock().unwrap() = Some((pipe, silent));
+            start_session(client)
                 .await
                 .map_err(|e| e.to_string().into())
         }
@@ -463,6 +486,25 @@ mod tests {
         sftp.session.lock().await.set_timeout(1);
         link.cut().await;
         assert_eq!(names(sftp.list_dir(ROOT).await.unwrap()), listed);
+        assert_eq!(link.opens.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn browsing_a_silent_link_reopens_after_the_browse_timeout() {
+        let link = Arc::new(Piped::default());
+        let sftp = RealSftp::open_over(Arc::clone(&link) as Arc<dyn SftpReopen>)
+            .await
+            .unwrap();
+
+        link.silence();
+        let started = tokio::time::Instant::now();
+        assert!(!sftp.list_dir(ROOT).await.unwrap().is_empty());
+
+        let elapsed = started.elapsed();
+        assert!(
+            elapsed < BROWSE_TIMEOUT * 2,
+            "took {elapsed:?}: the listing waited for the request timeout"
+        );
         assert_eq!(link.opens.load(Ordering::SeqCst), 2);
     }
 }
