@@ -38,8 +38,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "
 uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "6"
-# `des` enables the 3des-cbc cipher for the optional legacy-algorithms toggle.
-russh = { version = "0.65.0", default-features = false, features = ["flate2", "rsa", "ring", "des"] }
+# russh's default algorithm set, on `ring` instead of its default aws-lc-rs;
+# `cipher-3des` is for the optional legacy-algorithms toggle.
+russh = { version = "0.66.1", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "kex-mlkem-nistp", "key-ecdsa", "key-mldsa", "key-rsa", "key-encryption", "hash-sha1", "cipher-3des"] }
 russh-sftp = "4.0"
 tokio-socks = "0.5"
 tokio-util = { version = "0.7", default-features = false, features = ["io", "io-util", "rt"] }
@@ -63,6 +64,7 @@ snow = "0.9"
 sha2 = "0.10"
 zeroize = "1"
 rand = "0.8"
+getrandom = { version = "0.4", features = ["sys_rng"] }
 mdns-sd = "0.21"
 if-addrs = "0.15"
 socket2 = { version = "0.6", features = ["all"] }
@@ -78,8 +80,6 @@ ruzstd = "0.9"
 tar = "0.4"
 flate2 = "1"
 portable-pty = "0.9"
-ssh-key = { version = "0.6", features = ["ed25519", "p256", "p384", "p521", "rsa", "encryption"] }
-rsa = { version = "0.9", features = ["getrandom"] }
 sysinfo = "0.39"
 # Pure-Rust font enumeration for the theme editor's font pickers. `fontdb` scans the
 # OS font directories itself, so it needs no fontconfig/CoreText/DirectWrite linkage
