@@ -4,8 +4,15 @@ import type {
 } from "@/services/database";
 import { searchMatcher } from "@/utils/search";
 
+const KIND_ORDER: Record<DbPrincipalKind, number> = { role: 0, user: 1, login: 2 };
+
+/** A listed row: SQL Server can list a login and a database principal under one name. */
+export interface PrincipalRef extends DbPrincipalId { kind: DbPrincipalKind }
+/** A selection saved before rows kept their kind matches the first row of its name. */
+export type PrincipalPick = DbPrincipalId & { kind?: DbPrincipalKind };
+
 export interface UsersPrefs {
-  selected: DbPrincipalId | null;
+  selected: PrincipalPick | null;
   filter: string;
 }
 
@@ -14,8 +21,9 @@ export const USERS_DEFAULTS: UsersPrefs = Object.freeze<UsersPrefs>({ selected: 
 export function usersPrefs(saved: Partial<UsersPrefs> | undefined): UsersPrefs {
   const id = saved?.selected;
   const valid = !!id && typeof id.name === "string" && (id.host === null || typeof id.host === "string");
+  const kind = valid && typeof id.kind === "string" && id.kind in KIND_ORDER ? { kind: id.kind } : {};
   return {
-    selected: valid ? { name: id.name, host: id.host } : null,
+    selected: valid ? { name: id.name, host: id.host, ...kind } : null,
     filter: typeof saved?.filter === "string" ? saved.filter : "",
   };
 }
@@ -26,15 +34,36 @@ export const principalKey = (id: DbPrincipalId): string => (id.host === null ? i
 
 export const sameId = (a: DbPrincipalId, b: DbPrincipalId) => a.name === b.name && a.host === b.host;
 
-export const changedId = (change: DbPrincipalChange): DbPrincipalId =>
-  (change.kind === "create" ? { name: change.name, host: change.host } : change.id);
+export const refOf = (p: DbPrincipal): PrincipalRef => ({ name: p.id.name, host: p.id.host, kind: p.kind });
+
+export const idOf = ({ name, host }: DbPrincipalId): DbPrincipalId => ({ name, host });
+
+export const isRef = (pick: PrincipalPick | null): pick is PrincipalRef => !!pick?.kind;
+
+export const samePick = (a: PrincipalPick, b: PrincipalPick) => sameId(a, b) && (!a.kind || !b.kind || a.kind === b.kind);
+
+export const isRow = (pick: PrincipalPick) => (p: DbPrincipal) => samePick(pick, refOf(p));
+
+export const rowKey = (ref: PrincipalRef) => `${ref.kind}:${principalKey(ref)}`;
+
+/** Every row key the pick can name: one when it has a kind, else one per kind. */
+export const rowKeys = (pick: PrincipalPick): string[] =>
+  (isRef(pick) ? [pick.kind] : (Object.keys(KIND_ORDER) as DbPrincipalKind[])).map((kind) => rowKey({ ...idOf(pick), kind }));
+
+/** Grants and memberships never act on a login row, so they name no kind. */
+export const changedPick = (change: DbPrincipalChange): PrincipalPick => {
+  switch (change.kind) {
+    case "create": return { name: change.name, host: change.host, kind: change.role ? "role" : "user" };
+    case "grant":
+    case "membership": return change.id;
+    default: return { ...change.id, kind: change.principal };
+  }
+};
 
 export function filterPrincipals(list: readonly DbPrincipal[], filter: string): DbPrincipal[] {
   const matches = searchMatcher(filter);
   return list.filter((p) => matches(p.id.name, p.id.host));
 }
-
-const KIND_ORDER: Record<DbPrincipalKind, number> = { role: 0, user: 1, login: 2 };
 
 export function sortPrincipals(list: readonly DbPrincipal[]): DbPrincipal[] {
   return [...list].sort((a, b) =>

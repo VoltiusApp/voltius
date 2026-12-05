@@ -61,7 +61,7 @@ export function PrincipalGrants({ engine, principal, grants, failed, revokeBlock
   if (!grants) return <Note text={t(`${U}.grants.loading`)} />;
   const groups = groupGrants(grants);
   const label = (g: GrantGroup) => objectLabel(engine, g.object, t(`${U}.object.server`));
-  const revoke = (g: GrantGroup, privileges: string[]) => onChange({ kind: "revoke", id: principal.id, object: g.object, privileges });
+  const revoke = (g: GrantGroup, privileges: string[]) => onChange({ kind: "revoke", id: principal.id, principal: principal.kind, object: g.object, privileges });
   const object = (g: GrantGroup) => (
     <span className="flex flex-col min-w-0">
       <span className="truncate font-mono text-xs text-(--t-text-primary)" title={label(g)}>{label(g)}</span>

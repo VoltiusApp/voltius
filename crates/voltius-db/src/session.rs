@@ -113,7 +113,7 @@ pub trait Session: Send {
     async fn principal_grants(
         &mut self,
         id: &PrincipalId,
-        kind: Option<PrincipalKind>,
+        kind: PrincipalKind,
     ) -> Result<Vec<Grant>, DbError>;
     /// What `change_principal` runs, with any password masked.
     async fn principal_statements(
@@ -1534,7 +1534,7 @@ impl<D: Driver> Session for Conn<D> {
     async fn principal_grants(
         &mut self,
         id: &PrincipalId,
-        kind: Option<PrincipalKind>,
+        kind: PrincipalKind,
     ) -> Result<Vec<Grant>, DbError> {
         principals::check_supported(self.engine)?;
         reading!(self, |driver, engine| principals::grants(
@@ -2272,7 +2272,8 @@ pub(crate) mod tests {
             name: "u".into(),
             host: None,
         };
-        let grants = conn.principal_grants(&id, None).await.unwrap_err();
+        let grants = conn.principal_grants(&id, PrincipalKind::User).await;
+        let grants = grants.unwrap_err();
         assert_eq!(grants.kind, DbErrorKind::Unsupported);
         let changed = conn.change_principal(&drop_principal("u", None)).await;
         assert_eq!(changed.unwrap_err().kind, DbErrorKind::Unsupported);
@@ -2290,6 +2291,7 @@ pub(crate) mod tests {
                 name: "root".into(),
                 host: Some("%".into()),
             },
+            principal: PrincipalKind::User,
             enabled: false,
         };
         assert!(mysql.change_principal(&lock).await.is_err());

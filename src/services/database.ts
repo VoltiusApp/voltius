@@ -639,10 +639,10 @@ export interface DbUsersOverview { principals: DbPrincipal[]; grantable: DbPrivi
 export type DbPrincipalChange =
   | { kind: "create"; name: string; host: string | null; role: boolean; login: boolean; password: string | null; forLogin: string | null }
   | { kind: "drop"; id: DbPrincipalId; principal: DbPrincipalKind }
-  | { kind: "password"; id: DbPrincipalId; password: string }
-  | { kind: "setLogin"; id: DbPrincipalId; enabled: boolean }
+  | { kind: "password"; id: DbPrincipalId; principal: DbPrincipalKind; password: string }
+  | { kind: "setLogin"; id: DbPrincipalId; principal: DbPrincipalKind; enabled: boolean }
   | { kind: "grant"; id: DbPrincipalId; object: DbGrantObject; privileges: string[]; grantOption: boolean }
-  | { kind: "revoke"; id: DbPrincipalId; object: DbGrantObject; privileges: string[] }
+  | { kind: "revoke"; id: DbPrincipalId; principal: DbPrincipalKind; object: DbGrantObject; privileges: string[] }
   | { kind: "membership"; id: DbPrincipalId; role: DbPrincipalId; add: boolean };
 
 export function dbUsers(sessionId: string, database: string | null): Promise<DbUsersOverview> {
@@ -650,7 +650,7 @@ export function dbUsers(sessionId: string, database: string | null): Promise<DbU
 }
 
 /** `kind` "login": a SQL Server login with no user in this database, so only its server grants. */
-export function dbUserGrants(sessionId: string, database: string | null, principal: DbPrincipalId, kind: DbPrincipalKind | null): Promise<DbGrant[]> {
+export function dbUserGrants(sessionId: string, database: string | null, principal: DbPrincipalId, kind: DbPrincipalKind): Promise<DbGrant[]> {
   return invoke("db_user_grants", { sessionId, database, principal, kind });
 }
 

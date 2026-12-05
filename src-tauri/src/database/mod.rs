@@ -1784,7 +1784,7 @@ pub async fn db_user_grants(
     session_id: String,
     database: Option<String>,
     principal: PrincipalId,
-    kind: Option<PrincipalKind>,
+    kind: PrincipalKind,
 ) -> Result<Vec<Grant>, AppError> {
     let host = sessions.get(&session_id)?;
     host.with_session(database, move |session| {

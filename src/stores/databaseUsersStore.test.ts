@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbGrant, DbPrincipal, DbPrincipalChange, DbPrincipalId, DbUsersOverview } from "@/services/database";
+import type { DbGrant, DbPrincipal, DbPrincipalChange, DbPrincipalId, DbPrincipalKind, DbUsersOverview } from "@/services/database";
 
 const db = vi.hoisted(() => ({
   dbUsers: vi.fn(),
@@ -25,6 +25,8 @@ import { held as heldCall } from "@/test/held";
 const SID = "s1";
 
 const id = (name: string): DbPrincipalId => ({ name, host: null });
+const ref = (name: string, kind: DbPrincipalKind = "user") => ({ ...id(name), kind });
+const key = (name: string, kind: DbPrincipalKind = "user") => `${kind}:${name}`;
 const principal = (name: string): DbPrincipal => ({ id: id(name), kind: "user", canLogin: true, flags: [], memberOf: [], current: false, fixed: false });
 const overview = (...who: string[]): DbUsersOverview => ({ principals: who.map(principal), grantable: [], notes: [] });
 const table = (privilege: string): DbGrant => ({ object: { kind: "table", schema: "public", name: "t", detail: null }, privilege, state: "granted" });
@@ -113,10 +115,11 @@ describe("databaseUsersStore loading", () => {
     expect(current().error).toBeNull();
   });
 
-  it("restores the saved selection's grants on open and drops a selection the server no longer lists", async () => {
+  it("restores a selection saved without a kind as the row of its name, and drops one the server no longer lists", async () => {
     useDatabaseStore.getState().setToolOptions(SID, tabId, { users: { selected: id("bob"), filter: "b" } });
     await watched();
-    await vi.waitFor(() => expect(current().grants.bob).toEqual([table("SELECT:bob")]));
+    await vi.waitFor(() => expect(current().grants[key("bob")]).toEqual([table("SELECT:bob")]));
+    expect(saved()?.selected).toEqual(ref("bob"));
     db.dbUsers.mockResolvedValueOnce(overview("ann"));
     await store().reload(tabId);
     expect(saved()).toEqual({ selected: null, filter: "b" });
@@ -139,8 +142,8 @@ describe("databaseUsersStore selection", () => {
   it("loads a principal's grants once and serves the second visit from the cache", async () => {
     await watched();
     await store().select(tabId, id("ann"));
-    expect(saved()?.selected).toEqual(id("ann"));
-    expect(current().grants.ann).toEqual([table("SELECT:ann")]);
+    expect(saved()?.selected).toEqual(ref("ann"));
+    expect(current().grants[key("ann")]).toEqual([table("SELECT:ann")]);
     await store().select(tabId, id("bob"));
     await store().select(tabId, id("ann"));
     expect(db.dbUserGrants).toHaveBeenCalledTimes(2);
@@ -149,25 +152,46 @@ describe("databaseUsersStore selection", () => {
   });
 
   it("keeps a principal with host apart from one without", async () => {
+    const at = (host: string): DbPrincipal => ({ ...principal("ann"), id: { name: "ann", host } });
+    db.dbUsers.mockResolvedValue({ principals: [at("%"), at("localhost")], grantable: [], notes: [] });
     await watched();
     await store().select(tabId, { name: "ann", host: "%" });
     await store().select(tabId, { name: "ann", host: "localhost" });
-    expect(Object.keys(current().grants)).toEqual(["ann@%", "ann@localhost"]);
+    expect(Object.keys(current().grants)).toEqual([key("ann@%"), key("ann@localhost")]);
+  });
+
+  it("keeps a SQL Server login apart from a same-named role, in the selection, the grants and a drop", async () => {
+    const role: DbPrincipal = { ...principal("rep"), kind: "role", canLogin: false };
+    db.dbUsers.mockResolvedValue({ principals: [role, { ...principal("rep"), kind: "login" }], grantable: [], notes: [] });
+    db.dbUserGrants.mockImplementation(async (_s: string, _d: string | null, who: DbPrincipalId, kind: DbPrincipalKind) => [table(`${kind}:${who.name}`)]);
+    await watched();
+    await store().select(tabId, ref("rep", "login"));
+    expect(saved()?.selected).toEqual(ref("rep", "login"));
+    await store().select(tabId, ref("rep", "role"));
+    expect(db.dbUserGrants).toHaveBeenNthCalledWith(1, SID, null, id("rep"), "login");
+    expect(db.dbUserGrants).toHaveBeenNthCalledWith(2, SID, null, id("rep"), "role");
+    expect(current().grants[key("rep", "login")]).toEqual([table("login:rep")]);
+    expect(current().grants[key("rep", "role")]).toEqual([table("role:rep")]);
+    db.dbUsers.mockResolvedValue({ principals: [role], grantable: [], notes: [] });
+    await store().apply(tabId, { kind: "drop", id: id("rep"), principal: "login" });
+    expect(saved()?.selected).toEqual(ref("rep", "role"));
+    expect(current().grants[key("rep", "login")]).toBeUndefined();
+    expect(current().grants[key("rep", "role")]).toEqual([table("role:rep")]);
   });
 
   it("ignores a response for a previous selection but caches it for later", async () => {
     await watched();
     const slow = grantsHeld();
     const first = store().select(tabId, id("ann"));
-    expect(current().pending).toBe("ann");
+    expect(current().pending).toBe(key("ann"));
     await store().select(tabId, id("bob"));
     expect(current().pending).toBeNull();
     slow.finish([table("SELECT:late")]);
     await first;
-    expect(saved()?.selected).toEqual(id("bob"));
+    expect(saved()?.selected).toEqual(ref("bob"));
     expect(current().pending).toBeNull();
-    expect(current().grants.bob).toEqual([table("SELECT:bob")]);
-    expect(current().grants.ann).toEqual([table("SELECT:late")]);
+    expect(current().grants[key("bob")]).toEqual([table("SELECT:bob")]);
+    expect(current().grants[key("ann")]).toEqual([table("SELECT:late")]);
   });
 
   it("a stale response doesn't clear the pending read of the newer selection", async () => {
@@ -178,7 +202,7 @@ describe("databaseUsersStore selection", () => {
     const second = store().select(tabId, id("bob"));
     slow.finish([table("a")]);
     await first;
-    expect(current().pending).toBe("bob");
+    expect(current().pending).toBe(key("bob"));
     newer.finish([table("b")]);
     await second;
     expect(current().pending).toBeNull();
@@ -206,20 +230,20 @@ describe("databaseUsersStore selection", () => {
     await watched();
     db.dbUserGrants.mockRejectedValueOnce(new Error("permission denied"));
     await store().select(tabId, id("ann"));
-    expect(current().grantsError).toEqual({ key: "ann", error: new Error("permission denied") });
+    expect(current().grantsError).toEqual({ key: key("ann"), error: new Error("permission denied") });
     expect(current().error).toBeNull();
     expect(current().overview).not.toBeNull();
     expect(current().pending).toBeNull();
     await store().select(tabId, id("ann"));
     expect(current().grantsError).toBeNull();
-    expect(current().grants.ann).toEqual([table("SELECT:ann")]);
+    expect(current().grants[key("ann")]).toEqual([table("SELECT:ann")]);
   });
 
   it("keeps the selection and the filter on the tab, so they are saved with it", async () => {
     await watched();
     await store().select(tabId, id("bob"));
     store().setFilter(tabId, "bo");
-    const prefs = { selected: id("bob"), filter: "bo" };
+    const prefs = { selected: ref("bob"), filter: "bo" };
     expect(tab().tool).toEqual({ kind: "users", table: null, users: prefs });
     expect(hostDrafts(session()).tabs.find((t) => t.id === tabId)?.tool?.users).toEqual(prefs);
   });
@@ -249,7 +273,7 @@ describe("databaseUsersStore changes", () => {
     await expect(store().apply(tabId, grant)).resolves.toBe("done");
     expect(db.dbUserChange).toHaveBeenCalledWith(SID, null, grant);
     expect(current().overview?.principals).toHaveLength(3);
-    expect(current().grants.ann).toEqual([table("SELECT:after")]);
+    expect(current().grants[key("ann")]).toEqual([table("SELECT:after")]);
   });
 
   it("drops only the changed principal's cached grants", async () => {
@@ -257,8 +281,8 @@ describe("databaseUsersStore changes", () => {
     await store().select(tabId, id("bob"));
     await store().select(tabId, id("ann"));
     await store().apply(tabId, { ...grant, id: id("bob") });
-    expect(current().grants.ann).toEqual([table("SELECT:ann")]);
-    expect(current().grants.bob).toBeUndefined();
+    expect(current().grants[key("ann")]).toEqual([table("SELECT:ann")]);
+    expect(current().grants[key("bob")]).toBeUndefined();
     expect(db.dbUserGrants).toHaveBeenCalledTimes(2);
   });
 
@@ -270,16 +294,16 @@ describe("databaseUsersStore changes", () => {
     await store().apply(tabId, create);
     expect(db.dbUserChange).toHaveBeenCalledWith(SID, null, create);
     expect(current().overview?.principals.map((p) => p.id.name)).toEqual(["ann", "bob", "cy"]);
-    expect(saved()?.selected).toEqual(id("cy"));
-    expect(current().grants.cy).toEqual([table("SELECT:cy")]);
-    expect(current().grants.ann).toEqual([table("SELECT:ann")]);
+    expect(saved()?.selected).toEqual(ref("cy"));
+    expect(current().grants[key("cy")]).toEqual([table("SELECT:cy")]);
+    expect(current().grants[key("ann")]).toEqual([table("SELECT:ann")]);
     expect(current().error).toBeNull();
   });
 
   it("says a revoke the server ran without removing the grant was kept", async () => {
     await watched();
     await store().select(tabId, id("ann"));
-    const revoke: DbPrincipalChange = { kind: "revoke", id: id("ann"), object: table("x").object, privileges: ["SELECT:ann"] };
+    const revoke: DbPrincipalChange = { kind: "revoke", id: id("ann"), principal: "user", object: table("x").object, privileges: ["SELECT:ann"] };
     await expect(store().apply(tabId, revoke)).resolves.toBe("kept");
     db.dbUserGrants.mockResolvedValueOnce([]);
     await expect(store().apply(tabId, revoke)).resolves.toBe("done");
@@ -291,7 +315,7 @@ describe("databaseUsersStore changes", () => {
     db.dbUsers.mockResolvedValueOnce(overview("bob"));
     await store().apply(tabId, { kind: "drop", id: id("ann"), principal: "user" });
     expect(saved()?.selected).toBeNull();
-    expect(current().grants.ann).toBeUndefined();
+    expect(current().grants[key("ann")]).toBeUndefined();
     expect(db.dbUserGrants).toHaveBeenCalledTimes(1);
   });
 
@@ -303,7 +327,7 @@ describe("databaseUsersStore changes", () => {
     await expect(store().apply(tabId, { kind: "drop", id: id("ann"), principal: "user" })).rejects.toThrow("role \"ann\" owns objects");
     expect(current().overview).toBe(before.overview);
     expect(current().grants).toBe(before.grants);
-    expect(saved()?.selected).toEqual(id("ann"));
+    expect(saved()?.selected).toEqual(ref("ann"));
     expect(db.dbUsers).toHaveBeenCalledTimes(1);
   });
 
@@ -314,7 +338,7 @@ describe("databaseUsersStore changes", () => {
     await store().apply(tabId, grant);
     slow.finish([table("before")]);
     await reading;
-    expect(current().grants.ann).toEqual([table("SELECT:ann")]);
+    expect(current().grants[key("ann")]).toEqual([table("SELECT:ann")]);
   });
 
   it("reload forgets every cached principal", async () => {
@@ -322,7 +346,7 @@ describe("databaseUsersStore changes", () => {
     await store().select(tabId, id("bob"));
     await store().select(tabId, id("ann"));
     await store().reload(tabId);
-    expect(Object.keys(current().grants)).toEqual(["ann"]);
+    expect(Object.keys(current().grants)).toEqual([key("ann")]);
   });
 });
 

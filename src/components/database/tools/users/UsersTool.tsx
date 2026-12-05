@@ -1,9 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import type { DbPrincipal, DbPrincipalChange, DbPrincipalId, DbUsersNote } from "@/services/database";
+import type { DbPrincipal, DbPrincipalChange, DbUsersNote } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
-import { changeBlocked, filterPrincipals, sameId, sortPrincipals } from "@/lib/database/usersModel";
+import { changeBlocked, filterPrincipals, isRow, refOf, sortPrincipals, type PrincipalRef } from "@/lib/database/usersModel";
 import { useUsers } from "@/stores/databaseUsersStore";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
@@ -43,7 +43,7 @@ export function UsersTool({ sessionId, session, tab, connection, connected, layo
   const all = useMemo(() => overview?.principals ?? [], [overview]);
   const rows = useMemo(() => sortPrincipals(filterPrincipals(all, prefs.filter)), [all, prefs.filter]);
   const chosen = prefs.selected;
-  const selected = chosen ? all.find((p) => sameId(p.id, chosen)) : undefined;
+  const selected = chosen ? all.find(isRow(chosen)) : undefined;
   const blocked = changeBlocked(ctx);
   const createBlocked = blocked && t(blocked);
   const refreshBlocked = connected ? null : t("database.tools.reason.disconnected");
@@ -52,8 +52,8 @@ export function UsersTool({ sessionId, session, tab, connection, connected, layo
   const close = () => setDialog(null);
   useBackInterceptor(showDetail, () => setDetailOpen(false));
 
-  const open = (id: DbPrincipalId) => {
-    void select(id);
+  const open = (ref: PrincipalRef) => {
+    void select(ref);
     if (mobile) setDetailOpen(true);
   };
   const doRefresh = () => {
@@ -87,8 +87,8 @@ export function UsersTool({ sessionId, session, tab, connection, connected, layo
       mobile={mobile}
       onChange={(change) => setDialog({ kind: "confirm", change })}
       onGrant={() => setDialog({ kind: "grant", principal: selected })}
-      onOpen={(id) => void select(id)}
-      onRetryGrants={() => void select(selected.id)}
+      onOpen={(ref) => void select(ref)}
+      onRetryGrants={() => void select(refOf(selected))}
     />
   );
 

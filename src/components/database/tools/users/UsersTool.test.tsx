@@ -232,14 +232,14 @@ describe("desktop", () => {
     await choose("app");
     fireEvent.click(await found('[data-users-grant-object="public.orders"] [data-users-grant="SELECT"] [data-users-chip-remove]'));
     await statementsShown();
-    statementsFor({ kind: "revoke", id: id("app"), object: ORDERS, privileges: ["SELECT"] });
+    statementsFor({ kind: "revoke", id: id("app"), principal: "user", object: ORDERS, privileges: ["SELECT"] });
     fireEvent.click(runButton());
-    await waitFor(() => expect(db.dbUserChange).toHaveBeenCalledWith(SID, null, { kind: "revoke", id: id("app"), object: ORDERS, privileges: ["SELECT"] }));
+    await waitFor(() => expect(db.dbUserChange).toHaveBeenCalledWith(SID, null, { kind: "revoke", id: id("app"), principal: "user", object: ORDERS, privileges: ["SELECT"] }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(appToast).toHaveBeenCalledWith("warning", `${U}.done.kept {"name":"app"}`);
     fireEvent.click(await found('[data-users-grant-object="public.orders"] [data-users-revoke-object]'));
     await statementsShown();
-    statementsFor({ kind: "revoke", id: id("app"), object: ORDERS, privileges: ["SELECT", "UPDATE"] });
+    statementsFor({ kind: "revoke", id: id("app"), principal: "user", object: ORDERS, privileges: ["SELECT", "UPDATE"] });
   });
 
   test("Grant offers the allow-listed privileges of the chosen kind and objects from the schema tree", async () => {
@@ -371,7 +371,7 @@ describe("desktop", () => {
     await choose("app");
     fireEvent.click(action("login"));
     await statementsShown();
-    statementsFor({ kind: "setLogin", id: id("app"), enabled: false });
+    statementsFor({ kind: "setLogin", id: id("app"), principal: "user", enabled: false });
     expect(dialog().querySelector("[data-production]")).toBeTruthy();
   });
 
@@ -397,6 +397,23 @@ describe("desktop", () => {
     fireEvent.click(document.querySelector("[data-users-submit]")!);
     await statementsShown();
     statementsFor({ kind: "create", name: "lg", host: null, role: false, login: true, password: null, forLogin: "lg" });
+  });
+
+  test("SQL Server keeps a login apart from a same-named role: each row opens itself and drops its own kind", async () => {
+    db.dbUsers.mockResolvedValue({ ...mssql(), principals: [principal("rep", { kind: "role", canLogin: false }), principal("rep", { kind: "login" })] });
+    await show({ engine: "mssql", first: "rep" });
+    const rowOf = (kind: string) => document.querySelector<HTMLElement>(`[data-users-principal="rep"][data-users-kind="${kind}"]`)!;
+    for (const [kind, other] of [["login", "role"], ["role", "login"]] as const) {
+      fireEvent.click(rowOf(kind));
+      await waitFor(() => expect(db.dbUserGrants).toHaveBeenLastCalledWith(SID, null, id("rep"), kind));
+      expect(rowOf(kind).getAttribute("data-selected")).toBe("true");
+      expect(rowOf(other).getAttribute("data-selected")).toBeNull();
+      fireEvent.click(action("drop"));
+      await statementsShown();
+      statementsFor({ kind: "drop", id: id("rep"), principal: kind });
+      fireEvent.click(within(dialog()).getByRole("button", { name: "common.action.cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
   });
 
   test("a SQL Server deny reads apart from a grant", async () => {

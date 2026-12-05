@@ -3120,14 +3120,16 @@ fn granting(
 fn revoking(id: &PrincipalId, object: &GrantObject, privilege: &str) -> PrincipalChange {
     PrincipalChange::Revoke {
         id: id.clone(),
+        principal: PrincipalKind::User,
         object: object.clone(),
         privileges: vec![privilege.into()],
     }
 }
 
-fn new_password(id: &PrincipalId, password: &str) -> PrincipalChange {
+fn new_password(id: &PrincipalId, principal: PrincipalKind, password: &str) -> PrincipalChange {
     PrincipalChange::Password {
         id: id.clone(),
+        principal,
         password: password.into(),
     }
 }
@@ -3140,9 +3142,10 @@ fn membership(id: &PrincipalId, role: &PrincipalId, add: bool) -> PrincipalChang
     }
 }
 
-fn login_state(id: &PrincipalId, enabled: bool) -> PrincipalChange {
+fn login_state(id: &PrincipalId, principal: PrincipalKind, enabled: bool) -> PrincipalChange {
     PrincipalChange::SetLogin {
         id: id.clone(),
+        principal,
         enabled,
     }
 }
@@ -3261,7 +3264,10 @@ async fn check_limited_view(engine: Engine, session: &mut dyn Session, user: &Pr
     if let Some(note) = note {
         assert!(overview.notes.contains(&note), "{:?}", overview.notes);
     }
-    session.principal_grants(user, None).await.unwrap();
+    session
+        .principal_grants(user, PrincipalKind::User)
+        .await
+        .unwrap();
 }
 
 const MSSQL_SERVER_GRANT: &str = "VIEW SERVER STATE";
@@ -3284,7 +3290,10 @@ async fn fixture_grants(
     fixtures: &UserFixtures,
     id: &PrincipalId,
 ) -> Vec<Grant> {
-    let grants = session.principal_grants(id, None).await.unwrap();
+    let grants = session
+        .principal_grants(id, PrincipalKind::User)
+        .await
+        .unwrap();
     let ours = grants
         .into_iter()
         .filter(|g| on_fixtures(engine, fixtures, g));
@@ -3386,10 +3395,14 @@ async fn check_role_guards(
         Engine::Mssql => "This user has no login",
         _ => "A role has no password",
     };
-    let password = refusal_of(admin, &new_password(role, SECOND_PASSWORD)).await;
+    let password = refusal_of(
+        admin,
+        &new_password(role, PrincipalKind::Role, SECOND_PASSWORD),
+    )
+    .await;
     assert_eq!(password, expected);
     if is_mysql(engine) {
-        let unlock = refusal_of(admin, &login_state(role, true)).await;
+        let unlock = refusal_of(admin, &login_state(role, PrincipalKind::Role, true)).await;
         assert_eq!(unlock, "A role can't log in");
         assert!(!principal_of(admin, role).await.can_login);
     }
@@ -3408,12 +3421,13 @@ async fn check_login_beside_role(admin: &mut dyn Session) {
     ] {
         collect(admin, &sql, EXEC).await;
     }
-    let login = Some(PrincipalKind::Login);
+    let login = PrincipalKind::Login;
     let grants = admin.principal_grants(&id, login).await.unwrap();
     let server_only = grants
         .iter()
         .all(|g| g.object.kind == GrantObjectKind::Server);
     assert!(server_only, "{grants:?}");
+    apply_principal(admin, &new_password(&id, login, SECOND_PASSWORD)).await;
     let drop = |principal| PrincipalChange::Drop {
         id: id.clone(),
         principal,
@@ -3439,12 +3453,16 @@ async fn check_mapped_login(opts: &ConnectOptions, admin: &mut dyn Session) {
     apply_principal(admin, &mapped_user).await;
     let mapped = user_id(engine, MAPPED);
     assert!(principal_of(admin, &mapped).await.can_login);
-    apply_principal(admin, &login_state(&mapped, false)).await;
+    apply_principal(admin, &login_state(&mapped, PrincipalKind::User, false)).await;
     assert!(!principal_of(admin, &mapped).await.can_login);
     let disabled = try_open(&as_user(opts, LOGIN, FIRST_PASSWORD)).await;
     assert!(disabled.is_err(), "a disabled mapped login connected");
-    apply_principal(admin, &login_state(&mapped, true)).await;
-    apply_principal(admin, &new_password(&mapped, SECOND_PASSWORD)).await;
+    apply_principal(admin, &login_state(&mapped, PrincipalKind::User, true)).await;
+    apply_principal(
+        admin,
+        &new_password(&mapped, PrincipalKind::User, SECOND_PASSWORD),
+    )
+    .await;
     let reopened = try_open(&as_user(opts, LOGIN, SECOND_PASSWORD)).await;
     reopened
         .expect("the mapped login's new password")
@@ -3509,7 +3527,11 @@ async fn users_round_trip(engine: Engine, opts: &ConnectOptions, admin: &mut dyn
     check_limited_view(engine, connected.as_mut(), &user).await;
     connected.close().await;
 
-    apply_principal(admin, &new_password(&user, SECOND_PASSWORD)).await;
+    apply_principal(
+        admin,
+        &new_password(&user, PrincipalKind::User, SECOND_PASSWORD),
+    )
+    .await;
     let reopened = try_open(&as_user(opts, USER, SECOND_PASSWORD)).await;
     reopened.expect("the new password").close().await;
     let stale = try_open(&as_user(opts, USER, FIRST_PASSWORD)).await;
@@ -3526,11 +3548,11 @@ async fn users_round_trip(engine: Engine, opts: &ConnectOptions, admin: &mut dyn
 
     check_grants(engine, admin, &fixtures, &user).await;
 
-    apply_principal(admin, &login_state(&user, false)).await;
+    apply_principal(admin, &login_state(&user, PrincipalKind::User, false)).await;
     assert!(!principal_of(admin, &user).await.can_login);
     let disabled = try_open(&as_user(opts, USER, SECOND_PASSWORD)).await;
     assert!(disabled.is_err(), "a disabled login connected");
-    apply_principal(admin, &login_state(&user, true)).await;
+    apply_principal(admin, &login_state(&user, PrincipalKind::User, true)).await;
     assert!(principal_of(admin, &user).await.can_login);
     let enabled = try_open(&as_user(opts, USER, SECOND_PASSWORD)).await;
     enabled.expect("an enabled login").close().await;

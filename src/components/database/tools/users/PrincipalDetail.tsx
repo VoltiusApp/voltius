@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { DbGrant, DbPrincipal, DbPrincipalChange, DbPrincipalId, DbPrivilegeSet } from "@/services/database";
-import { membersOf, principalKey, roleTargets, type UsersContext } from "@/lib/database/usersModel";
+import { membersOf, principalKey, refOf, roleTargets, sameId, type PrincipalRef, type UsersContext } from "@/lib/database/usersModel";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import type { ActionChoice } from "../../shared/ExportControls";
@@ -70,7 +70,7 @@ export interface DetailProps {
   mobile: boolean;
   onChange: (change: DbPrincipalChange) => void;
   onGrant: () => void;
-  onOpen: (id: DbPrincipalId) => void;
+  onOpen: (ref: PrincipalRef) => void;
   onRetryGrants: () => void;
 }
 
@@ -122,24 +122,27 @@ export function PrincipalSections({
         )}
       >
         <ChipRow empty={t(`${U}.memberOf.empty`)}>
-          {principal.memberOf.map((role) => (
-            <Chip
-              key={principalKey(role)}
-              data-users-role={principalKey(role)}
-              label={principalKey(role)}
-              onOpen={principals.some((p) => principalKey(p.id) === principalKey(role)) ? () => onOpen(role) : undefined}
-              removeLabel={t(`${U}.memberOf.remove`, { role: principalKey(role) })}
-              removeBlocked={memberBlocked}
-              mobile={mobile}
-              onRemove={() => membership(role, false)}
-            />
-          ))}
+          {principal.memberOf.map((role) => {
+            const row = principals.find((p) => p.kind !== "login" && sameId(p.id, role));
+            return (
+              <Chip
+                key={principalKey(role)}
+                data-users-role={principalKey(role)}
+                label={principalKey(role)}
+                onOpen={row ? () => onOpen(refOf(row)) : undefined}
+                removeLabel={t(`${U}.memberOf.remove`, { role: principalKey(role) })}
+                removeBlocked={memberBlocked}
+                mobile={mobile}
+                onRemove={() => membership(role, false)}
+              />
+            );
+          })}
         </ChipRow>
       </DetailSection>
       {(principal.kind === "role" || members.length > 0) && (
         <DetailSection data-users-members="" title={t(`${U}.members.title`)}>
           <ChipRow empty={t(`${U}.members.empty`)}>
-            {members.map((m) => <Chip key={principalKey(m.id)} data-users-member={principalKey(m.id)} label={nameOf(m)} mobile={mobile} onOpen={() => onOpen(m.id)} />)}
+            {members.map((m) => <Chip key={principalKey(m.id)} data-users-member={principalKey(m.id)} label={nameOf(m)} mobile={mobile} onOpen={() => onOpen(refOf(m))} />)}
           </ChipRow>
         </DetailSection>
       )}

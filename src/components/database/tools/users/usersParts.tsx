@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DbPrincipal, DbPrincipalChange, DbPrincipalFlag, DbPrincipalKind } from "@/services/database";
 import {
-  actionBlocked, changeBlocked, changedId, loginEnabled, loginOff, principalKey, type UsersAction, type UsersContext,
+  actionBlocked, changeBlocked, changedPick, loginEnabled, loginOff, principalKey, type UsersAction, type UsersContext,
 } from "@/lib/database/usersModel";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
@@ -82,7 +82,7 @@ export function principalChoices(t: TFunction, p: DbPrincipal, ctx: UsersContext
       icon: enabled ? "lucide:lock" : "lucide:lock-open",
       disabledReason: blockedText(t, "login", p, ctx),
       danger: enabled,
-      run: () => on.change({ kind: "setLogin", id: p.id, enabled: !enabled }),
+      run: () => on.change({ kind: "setLogin", id: p.id, principal: p.kind, enabled: !enabled }),
     },
     { key: "drop", label: t(`${U}.action.drop`), icon: "lucide:trash-2", danger: true, disabledReason: blockedText(t, "drop", p, ctx), run: () => on.change({ kind: "drop", id: p.id, principal: p.kind }) },
   ];
@@ -105,7 +105,7 @@ export function changeKey(change: DbPrincipalChange): string {
   }
 }
 
-export const changeName = (change: DbPrincipalChange) => principalKey(changedId(change));
+export const changeName = (change: DbPrincipalChange) => principalKey(changedPick(change));
 
 /** Touch shows no tooltip, so on mobile a greyed control says its reason when tapped. */
 export const greyed = (mobile: boolean, blocked: string | null | undefined, run: () => void) =>

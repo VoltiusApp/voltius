@@ -20,7 +20,7 @@ export function PasswordDialog({ principal, ...base }: DialogBase & { principal:
       icon="lucide:key-round"
       submitLabel={t(`${U}.review`)}
       problem={problem && t(problem)}
-      onSubmit={() => review({ kind: "password", id: principal.id, password })}
+      onSubmit={() => review({ kind: "password", id: principal.id, principal: principal.kind, password })}
       onClose={base.onClose}
     >
       <PasswordFields password={password} repeat={repeat} onPassword={setPassword} onRepeat={setRepeat} />

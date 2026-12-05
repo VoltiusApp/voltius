@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import type { DbPrincipal, DbPrincipalId } from "@/services/database";
-import { principalKey, sameId } from "@/lib/database/usersModel";
+import type { DbPrincipal } from "@/services/database";
+import { isRow, principalKey, refOf, rowKey, type PrincipalPick, type PrincipalRef } from "@/lib/database/usersModel";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import MobileListRow from "@/components/mobile/MobileListRow";
 import MobileFilterBar from "@/components/mobile/MobileFilterBar";
@@ -34,7 +34,7 @@ const GroupHeading = ({ group }: { group: string }) => {
 };
 
 export function PrincipalList({ rows, filter, empty, createBlocked, refreshBlocked, loading, selected, onFilter, onCreate, onRefresh, onSelect }: ListProps & {
-  selected: DbPrincipalId | null; onSelect: (id: DbPrincipalId) => void;
+  selected: PrincipalPick | null; onSelect: (ref: PrincipalRef) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -70,13 +70,14 @@ export function PrincipalList({ rows, filter, empty, createBlocked, refreshBlock
               <GroupHeading group={g.key} />
               {g.rows.map((p) => (
                 <button
-                  key={principalKey(p.id)}
+                  key={rowKey(refOf(p))}
                   type="button"
                   data-users-principal={principalKey(p.id)}
-                  data-selected={(selected && sameId(selected, p.id)) || undefined}
+                  data-users-kind={p.kind}
+                  data-selected={(selected && isRow(selected)(p)) || undefined}
                   className="flex items-center gap-2 w-full min-w-0 px-3 py-1.5 text-left text-sm text-(--t-text-primary) hover:bg-(--t-bg-card-hover) data-selected:bg-[color-mix(in_srgb,var(--t-accent)_14%,transparent)]"
                   title={principalSummary(t, p)}
-                  onClick={() => onSelect(p.id)}
+                  onClick={() => onSelect(refOf(p))}
                 >
                   <KindIcon kind={p.kind} />
                   <span className="min-w-0 truncate">{nameOf(p)}</span>
@@ -98,7 +99,7 @@ export const KindTile = ({ principal }: { principal: DbPrincipal }) => (
 );
 
 export function MobilePrincipalList({ rows, filter, empty, createBlocked, refreshBlocked, loading, onFilter, onCreate, onRefresh, onOpen }: ListProps & {
-  onOpen: (id: DbPrincipalId) => void;
+  onOpen: (ref: PrincipalRef) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -132,7 +133,7 @@ export function MobilePrincipalList({ rows, filter, empty, createBlocked, refres
               {g.key === "logins" && <div className="px-4"><GroupHeading group={g.key} /></div>}
               <RowCard
                 rows={g.rows}
-                rowKey={(p) => principalKey(p.id)}
+                rowKey={(p) => rowKey(refOf(p))}
                 render={(p) => (
                   <MobileListRow
                     attr="users-principal"
@@ -141,7 +142,7 @@ export function MobilePrincipalList({ rows, filter, empty, createBlocked, refres
                     title={<><span className="truncate">{nameOf(p)}</span><PrincipalBadges principal={p} /></>}
                     name={nameOf(p)}
                     subtitle={principalSummary(t, p, true)}
-                    onTap={() => onOpen(p.id)}
+                    onTap={() => onOpen(refOf(p))}
                   />
                 )}
               />

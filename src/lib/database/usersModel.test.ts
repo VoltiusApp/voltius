@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DbGrant, DbGrantObject, DbPrincipal, DbPrincipalId, DbSchemaTree } from "@/services/database";
 import {
-  actionBlocked, changeKept, filterPrincipals, grantTargets, groupGrants, loginEnabled, membersOf, nameProblem, objectLabel, passwordProblem, principalKey, roleTargets, sortPrincipals,
+  actionBlocked, changedPick, changeKept, filterPrincipals, isRow, rowKey, rowKeys, grantTargets, groupGrants, loginEnabled, membersOf, nameProblem, objectLabel, passwordProblem, principalKey, roleTargets, sortPrincipals,
   usersPrefs, USERS_DEFAULTS, type UsersContext,
 } from "./usersModel";
 
@@ -24,6 +24,30 @@ describe("usersPrefs", () => {
   it("keeps what the tab saved and drops what it can't be", () => {
     expect(usersPrefs({ selected: id("app", "%"), filter: "ap" })).toEqual({ selected: id("app", "%"), filter: "ap" });
     expect(usersPrefs({ selected: { name: 3, host: undefined }, filter: 4 } as never)).toEqual(USERS_DEFAULTS);
+    expect(usersPrefs({ selected: { ...id("lg"), kind: "login" }, filter: "" }).selected).toEqual({ ...id("lg"), kind: "login" });
+    expect(usersPrefs({ selected: { ...id("lg"), kind: "admin" }, filter: "" } as never).selected).toEqual(id("lg"));
+  });
+});
+
+describe("principal rows", () => {
+  const role = principal("rep", { kind: "role" });
+  const login = principal("rep", { kind: "login" });
+
+  it("tells a login from a same-named role, and lets a pick without a kind match either", () => {
+    expect([role, login].find(isRow({ ...id("rep"), kind: "login" }))).toBe(login);
+    expect([role, login].find(isRow(id("rep")))).toBe(role);
+    expect(rowKey({ ...id("rep"), kind: "login" })).not.toBe(rowKey({ ...id("rep"), kind: "role" }));
+    expect(rowKeys({ ...id("rep"), kind: "role" })).toEqual(["role:rep"]);
+    expect(rowKeys(id("rep"))).toHaveLength(3);
+  });
+
+  it("names the kind a change acts on, and the kind a create makes", () => {
+    expect(changedPick({ kind: "drop", id: id("rep"), principal: "login" })).toEqual({ ...id("rep"), kind: "login" });
+    expect(changedPick({ kind: "setLogin", id: id("rep"), principal: "user", enabled: false })).toEqual({ ...id("rep"), kind: "user" });
+    const create = { kind: "create" as const, name: "r", host: null, role: true, login: false, password: null, forLogin: null };
+    expect(changedPick(create)).toEqual({ ...id("r"), kind: "role" });
+    expect(changedPick({ ...create, role: false, login: true })).toEqual({ ...id("r"), kind: "user" });
+    expect(changedPick({ kind: "membership", id: id("u"), role: id("r"), add: true })).toEqual(id("u"));
   });
 });
 
@@ -230,7 +254,7 @@ describe("actionBlocked", () => {
 
 describe("changeKept", () => {
   const table = object("table", "app", "orders");
-  const revoke = { kind: "revoke" as const, id: id("u"), object: table, privileges: ["SELECT", "UPDATE"] };
+  const revoke = { kind: "revoke" as const, id: id("u"), principal: "user" as const, object: table, privileges: ["SELECT", "UPDATE"] };
 
   it("holds when a revoked privilege on that object is still listed", () => {
     expect(changeKept(revoke, [], [grant(table, "UPDATE")])).toBe(true);
