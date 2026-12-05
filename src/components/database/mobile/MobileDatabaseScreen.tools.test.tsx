@@ -168,3 +168,29 @@ test("tapping the greyed Relations pill of a database view shows why", () => {
   expect(screen.getByText("database.table.relations.viewHasNone")).toBeTruthy();
   expect(activeTab(store()).view).toBe("data");
 });
+
+test("tapping Show in ER diagram on a table's Relations says it is for desktop and opens nothing", () => {
+  useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "crm", status: "disconnected", type: "database" }] });
+  act(() => useDatabaseStore.getState().openTool(ID, "import"));
+  show();
+  act(() => {
+    useDatabaseStore.getState().addTab(ID, { name: "orders", table: { schema: "public", table: "orders" } });
+    useDatabaseStore.setState((s) => ({
+      sessions: {
+        ...s.sessions,
+        [ID]: {
+          ...s.sessions[ID],
+          tabs: s.sessions[ID].tabs.map((t) => (t.id === s.sessions[ID].activeTabId
+            ? { ...t, view: "relations" as const, details: { columns: [], indexes: [], constraints: [], comment: null, ddl: "" }, references: [] }
+            : t)),
+        },
+      },
+    }));
+  });
+  const bar = within(document.querySelector<HTMLElement>("[data-mobile-db-table-views]")!);
+  const er = bar.getByRole("button", { name: "database.tools.er.show" });
+  expect(er.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(er);
+  expect(screen.getByText("database.tools.reason.desktopOnly")).toBeTruthy();
+  expect(activeTab(store()).tool).toBeNull();
+});

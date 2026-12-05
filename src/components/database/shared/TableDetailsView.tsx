@@ -4,19 +4,21 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DbTableDetails, DbTriggerNode } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
-import { activeTab, schemaOf, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { activeTab, schemaOf, useDatabaseStore, useDbStatus, type DbSessionState } from "@/stores/databaseStore";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import { CONSTRAINT_ICON, TRIGGER_ICON, indexIcon, tableTriggers } from "@/lib/database/schemaObjects";
+import { DB_TOOLS, toolUnavailable } from "@/lib/database/tools";
 import { writeClipboard } from "@/utils/clipboard";
 import { formatNumber } from "@/utils/localeFormat";
 import { SqlPreview } from "./SqlEditor";
 import { columnIcon } from "./SchemaTreeRow";
 import { DetailSection, ReloadButton, detailsScroll, type Layout, type Section } from "./detailSections";
 import { RelationsView, relationsSummary } from "./RelationsView";
+import { tabShowsView } from "./tableViews";
 
 const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ") || null;
 
@@ -105,14 +107,29 @@ function Ddl({ ddl, engine, layout }: { ddl: string; engine: DbSessionState["eng
   );
 }
 
-export interface ViewAction { key: string; icon: string; label: string; title?: string; disabled: boolean; onClick: () => void }
+/** `reason` greys the action out and says why. */
+export interface ViewAction { key: string; icon: string; label: string; title?: string; disabled: boolean; reason?: string; onClick: () => void }
 
-export function useDdlActions(sessionId: string, session: DbSessionState): ViewAction[] {
+export function useViewActions(sessionId: string, session: DbSessionState, mobile: boolean): ViewAction[] {
   const { t } = useTranslation();
   const addTab = useDatabaseStore((s) => s.addTab);
+  const openTool = useDatabaseStore((s) => s.openTool);
+  const connected = useDbStatus(sessionId) === "connected";
   const { copied, flash } = useCopiedFlash(1500);
   const tab = activeTab(session);
   const ddl = tab.details?.ddl ?? null;
+  if (tab.view === "relations") {
+    const why = toolUnavailable("er-diagram", { engine: session.engine, readOnly: false, connected, mobile })
+      ?? (tabShowsView(session) ? "database.table.relations.viewHasNone" : null);
+    return [{
+      key: "er",
+      icon: DB_TOOLS["er-diagram"].icon,
+      label: t("database.tools.er.show"),
+      disabled: false,
+      reason: why ? t(why) : undefined,
+      onClick: () => { if (tab.table) openTool(sessionId, "er-diagram", { table: tab.table, database: tab.database }); },
+    }];
+  }
   if (tab.view !== "ddl") return [];
   return [
     {
@@ -134,13 +151,24 @@ export function useDdlActions(sessionId: string, session: DbSessionState): ViewA
 }
 
 function DetailsHeader({ sessionId, session, summary }: { sessionId: string; session: DbSessionState; summary: string }) {
-  const actions = useDdlActions(sessionId, session);
+  const actions = useViewActions(sessionId, session, false);
   return (
     <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
       <span className="text-xs text-(--t-text-secondary) tabular-nums whitespace-nowrap truncate">{summary}</span>
       {actions.length > 0 && (
         <span className="ml-auto flex items-center gap-2">
-          {actions.map(({ key, ...a }) => <ToolbarButton key={key} iconSize={14} className="h-7! px-2.5! text-xs!" {...a} />)}
+          {actions.map(({ key, reason, title, onClick, ...a }) => (
+            <ToolbarButton
+              key={key}
+              data-view-action={key}
+              iconSize={14}
+              className="h-7! px-2.5! text-xs!"
+              {...a}
+              title={reason ?? title}
+              aria-disabled={!!reason || undefined}
+              onClick={reason ? undefined : onClick}
+            />
+          ))}
         </span>
       )}
     </div>

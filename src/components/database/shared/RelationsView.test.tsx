@@ -15,11 +15,11 @@ vi.mock("@/services/database", async (importOriginal) => ({
 vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
 
 import type { DbConstraintDetail, DbIncomingKey, DbTableDetails } from "@/services/database";
-import { useDatabaseStore, type DbQueryTab } from "@/stores/databaseStore";
+import { activeTab, useDatabaseStore, type DbQueryTab } from "@/stores/databaseStore";
 import { Pills } from "@/components/shared/Pills";
 import { schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import type { DatabaseEngine } from "@/types";
-import { ID, seedSchemas } from "./filterTestFixtures";
+import { ID, connect, seedSchemas } from "./filterTestFixtures";
 import { RelationsView } from "./RelationsView";
 import { TableDetailsView } from "./TableDetailsView";
 import { useTableViewOptions } from "./tableViews";
@@ -175,4 +175,31 @@ test("a failed read of incoming keys shows above the outgoing ones", () => {
   expect(container.textContent).toContain("permission denied");
   expect(section(container, "references")).not.toBeNull();
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+const details = () => render(<TableDetailsView sessionId={ID} session={useDatabaseStore.getState().sessions[ID]} layout="table" />);
+const showInEr = () => screen.getByRole<HTMLButtonElement>("button", { name: "database.tools.er.show" });
+
+test("Show in ER diagram opens the diagram on the table", () => {
+  connect("connected");
+  seed({ details: withKeys([toCustomers]), references: [fromInvoices] });
+  details();
+  expect(showInEr().getAttribute("aria-disabled")).toBeNull();
+  fireEvent.click(showInEr());
+  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "er-diagram", table: orders });
+});
+
+test("Show in ER diagram is greyed with the reason while disconnected, and on a view", () => {
+  connect("disconnected");
+  seed({ details: withKeys([toCustomers]), references: [] });
+  details();
+  expect(showInEr().getAttribute("aria-disabled")).toBe("true");
+  expect(showInEr().title).toBe("database.tools.reason.disconnected");
+  fireEvent.click(showInEr());
+  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toBeNull();
+  cleanup();
+  connect("connected");
+  seed({}, "view");
+  details();
+  expect(showInEr().title).toBe("database.table.relations.viewHasNone");
 });

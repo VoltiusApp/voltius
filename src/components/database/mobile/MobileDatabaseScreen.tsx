@@ -31,7 +31,7 @@ import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
 import type { DbTableView } from "@/stores/databaseWorkbenchStore";
-import { TableDetailsView, useDdlActions } from "../shared/TableDetailsView";
+import { TableDetailsView, useViewActions } from "../shared/TableDetailsView";
 import { useTableViewOptions } from "../shared/tableViews";
 import MobileFilterBar from "@/components/mobile/MobileFilterBar";
 import MobileListRow from "@/components/mobile/MobileListRow";
@@ -868,7 +868,7 @@ function TableViewBar({ sessionId, session, onLocked }: { sessionId: string; ses
   const setTableView = useDatabaseStore((s) => s.setTableView);
   const tab = activeTab(session);
   const views = useTableViewOptions(session);
-  const actions = useDdlActions(sessionId, session);
+  const actions = useViewActions(sessionId, session, true);
   const running = isRunning(tab) && tab.view !== "data";
   return (
     <div data-mobile-db-table-views className="shrink-0 flex items-center gap-2 px-4 pt-1 pb-2">
@@ -880,7 +880,19 @@ function TableViewBar({ sessionId, session, onLocked }: { sessionId: string; ses
       />
       <span className="ml-auto" />
       {running && <RunButton sessionId={sessionId} session={session} className="h-10 px-4 rounded-full text-sm" />}
-      {actions.map((a) => <IconOnlyButton key={a.key} {...HEADER_BUTTON} icon={a.icon} label={a.label} disabled={a.disabled} onClick={a.onClick} />)}
+      {actions.map((a) => (
+        <IconOnlyButton
+          key={a.key}
+          data-view-action={a.key}
+          {...HEADER_BUTTON}
+          className={`${HEADER_BUTTON.className} aria-disabled:opacity-50`}
+          icon={a.icon}
+          label={a.label}
+          disabled={a.disabled}
+          aria-disabled={!!a.reason || undefined}
+          onClick={explainOr(a.reason, onLocked, a.onClick)}
+        />
+      ))}
     </div>
   );
 }
