@@ -35,6 +35,7 @@ use voltius_db::{
     ServerActivity, ServerLock, ServerSession, Session, SnapshotProgress, TableDetails, TableRef,
     TlsMode, TlsOptions, Transport, TxState, Value, WriteEffects,
 };
+use voltius_db::{Grant, PrincipalChange, PrincipalId, UsersOverview};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const BATCH_ROWS: usize = 500;
@@ -559,6 +560,18 @@ impl DbHost {
         };
         let activity = again_if_lost(read).await?;
         Ok(marked(activity, &self.workspace_ids()))
+    }
+
+    async fn change_principal(
+        &self,
+        database: Option<String>,
+        change: PrincipalChange,
+    ) -> Result<(), AppError> {
+        refuse_write(self.read_only, || true)?;
+        self.with_session(database, move |session| {
+            Box::pin(async move { Ok(session.change_principal(&change).await?) })
+        })
+        .await
     }
 
     // The stale-id guard turns a repeat after a lost monitor connection into AlreadyEnded.
@@ -1753,6 +1766,58 @@ pub async fn db_end_session(
 }
 
 #[tauri::command]
+pub async fn db_users(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+) -> Result<UsersOverview, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, |session| {
+        Box::pin(async move { Ok(session.principals().await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_user_grants(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    principal: PrincipalId,
+) -> Result<Vec<Grant>, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.principal_grants(&principal).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_user_statements(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    change: PrincipalChange,
+) -> Result<Vec<String>, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.principal_statements(&change)?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_user_change(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    change: PrincipalChange,
+) -> Result<(), AppError> {
+    let host = sessions.get(&session_id)?;
+    host.change_principal(database, change).await
+}
+
+#[tauri::command]
 pub async fn db_monitor_close(
     sessions: State<'_, DbSessions>,
     session_id: String,
@@ -2829,6 +2894,24 @@ mod tests {
             assert_eq!(refused.code(), Some(ErrorCode::DbReadOnly));
         }
         assert!(host.monitor_slot().is_none());
+        assert_eq!(opened.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_read_only_host_refuses_a_user_change_before_opening_a_connection() {
+        let (mut host, opened) = direct_host().await;
+        host.read_only = true;
+        let own = host.conn(None).await.unwrap();
+        let _busy = own.session.lock().await;
+
+        let change = PrincipalChange::Drop {
+            id: PrincipalId {
+                name: "app".into(),
+                host: None,
+            },
+        };
+        let refused = host.change_principal(None, change).await.unwrap_err();
+        assert_eq!(refused.code(), Some(ErrorCode::DbReadOnly));
         assert_eq!(opened.lock().unwrap().len(), 1);
     }
 

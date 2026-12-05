@@ -613,6 +613,54 @@ export function dbEndSession(sessionId: string, target: DbEndTarget, mode: DbEnd
   return invoke("db_end_session", { sessionId, target, mode });
 }
 
+export interface DbPrincipalId { name: string; host: string | null }
+export type DbPrincipalKind = "user" | "role" | "login";
+export type DbPrincipalFlag =
+  | "superuser" | "createDb" | "createRole" | "replication" | "bypassRls" | "locked" | "passwordExpired" | "disabled";
+export interface DbPrincipal {
+  id: DbPrincipalId;
+  kind: DbPrincipalKind;
+  canLogin: boolean;
+  flags: DbPrincipalFlag[];
+  memberOf: DbPrincipalId[];
+  current: boolean;
+  fixed: boolean;
+}
+export type DbGrantObjectKind = "server" | "database" | "schema" | "table" | "sequence" | "function" | "procedure" | "column";
+export interface DbGrantObject { kind: DbGrantObjectKind; schema: string | null; name: string | null; detail: string | null }
+export type DbGrantState = "granted" | "withGrantOption" | "denied";
+export interface DbGrant { object: DbGrantObject; privilege: string; state: DbGrantState }
+export interface DbPrivilegeSet { object: DbGrantObjectKind; names: string[] }
+export type DbUsersNote =
+  | { kind: "accountsFromGrants" }
+  | { kind: "loginsLimited" }
+  | { kind: "grantsUnavailable"; message: string };
+export interface DbUsersOverview { principals: DbPrincipal[]; grantable: DbPrivilegeSet[]; notes: DbUsersNote[] }
+export type DbPrincipalChange =
+  | { kind: "create"; name: string; host: string | null; role: boolean; login: boolean; password: string | null; forLogin: string | null }
+  | { kind: "drop"; id: DbPrincipalId }
+  | { kind: "password"; id: DbPrincipalId; password: string }
+  | { kind: "setLogin"; id: DbPrincipalId; enabled: boolean }
+  | { kind: "grant"; id: DbPrincipalId; object: DbGrantObject; privileges: string[]; grantOption: boolean }
+  | { kind: "revoke"; id: DbPrincipalId; object: DbGrantObject; privileges: string[] }
+  | { kind: "membership"; id: DbPrincipalId; role: DbPrincipalId; add: boolean };
+
+export function dbUsers(sessionId: string, database: string | null): Promise<DbUsersOverview> {
+  return invoke("db_users", { sessionId, database });
+}
+
+export function dbUserGrants(sessionId: string, database: string | null, principal: DbPrincipalId): Promise<DbGrant[]> {
+  return invoke("db_user_grants", { sessionId, database, principal });
+}
+
+export function dbUserStatements(sessionId: string, database: string | null, change: DbPrincipalChange): Promise<string[]> {
+  return invoke("db_user_statements", { sessionId, database, change });
+}
+
+export function dbUserChange(sessionId: string, database: string | null, change: DbPrincipalChange): Promise<void> {
+  return invoke("db_user_change", { sessionId, database, change });
+}
+
 export function dbMonitorClose(sessionId: string): Promise<void> {
   return invoke("db_monitor_close", { sessionId });
 }
