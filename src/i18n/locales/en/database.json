@@ -756,7 +756,8 @@
         "readOnly": "Unavailable: this connection is read-only",
         "disconnected": "Connect to the database first",
         "engine": "Not available for this database engine",
-        "noDatabaseTab": "Open a database tab first"
+        "noDatabaseTab": "Open a database tab first",
+        "desktopOnly": "Available on desktop"
       },
       "file": {
         "none": "No file chosen",
@@ -772,6 +773,10 @@
       "dataDiff": {
         "title": "Compare data",
         "description": "Compare a table's rows across two databases and get the SQL that makes one match the other"
+      },
+      "er": {
+        "title": "ER diagram",
+        "description": "The tables and their foreign keys as a diagram"
       },
       "copyTable": {
         "title": "Copy table",

@@ -807,7 +807,8 @@
         "readOnly": "Indisponible : cette connexion est en lecture seule",
         "disconnected": "Connectez-vous d'abord à la base de données",
         "engine": "Indisponible pour ce moteur de base de données",
-        "noDatabaseTab": "Ouvrez d'abord un onglet de base de données"
+        "noDatabaseTab": "Ouvrez d'abord un onglet de base de données",
+        "desktopOnly": "Disponible sur ordinateur"
       },
       "file": {
         "none": "Aucun fichier choisi",
@@ -823,6 +824,10 @@
       "dataDiff": {
         "title": "Comparer les données",
         "description": "Comparer les lignes d'une table entre deux bases de données et obtenir le SQL qui aligne l'une sur l'autre"
+      },
+      "er": {
+        "title": "Diagramme ER",
+        "description": "Les tables et leurs clés étrangères sous forme de diagramme"
       },
       "copyTable": {
         "title": "Copier la table",

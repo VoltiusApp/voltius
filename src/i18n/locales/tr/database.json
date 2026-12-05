@@ -756,7 +756,8 @@
         "readOnly": "Kullanılamaz: bu bağlantı salt okunur",
         "disconnected": "Önce veritabanına bağlanın",
         "engine": "Bu veritabanı motorunda kullanılamaz",
-        "noDatabaseTab": "Önce bir veritabanı sekmesi açın"
+        "noDatabaseTab": "Önce bir veritabanı sekmesi açın",
+        "desktopOnly": "Masaüstünde kullanılabilir"
       },
       "file": {
         "none": "Dosya seçilmedi",
@@ -772,6 +773,10 @@
       "dataDiff": {
         "title": "Verileri karşılaştır",
         "description": "Bir tablonun satırlarını iki veritabanı arasında karşılaştırın ve birini diğerine uyduran SQL'i alın"
+      },
+      "er": {
+        "title": "ER diyagramı",
+        "description": "Tablolar ve yabancı anahtarları bir diyagram olarak"
       },
       "copyTable": {
         "title": "Tabloyu kopyala",

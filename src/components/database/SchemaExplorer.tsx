@@ -149,7 +149,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
       ];
     });
   };
-  const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected);
+  const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected, false);
   const toolItems = (target?: TableAt | DatabaseTarget) => menuItems(toolChoices(target));
   const targetToolItems = (target: TableAt | DatabaseTarget) => toolItems(target).map((item, i) => ({ ...item, divider: i === 0 }));
 

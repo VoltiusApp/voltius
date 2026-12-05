@@ -85,7 +85,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   const [view, setView] = useState<View>("tables");
   const [toolsOpen, setToolsOpen] = useState(false);
   const [browsing, setBrowsing] = useState<string | null | undefined>(undefined);
-  const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected);
+  const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected, true);
   const { toolTab, leaveTool } = useToolScreen(sessionId, session, () => setView("results"));
   const drafted = !!session && activeTab(session).pendingDraft !== null;
   useEffect(() => {

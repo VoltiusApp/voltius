@@ -756,7 +756,8 @@
         "readOnly": "Nicht verfügbar: Diese Verbindung ist schreibgeschützt",
         "disconnected": "Verbinde dich zuerst mit der Datenbank",
         "engine": "Für diese Datenbank-Engine nicht verfügbar",
-        "noDatabaseTab": "Öffne zuerst einen Datenbank-Tab"
+        "noDatabaseTab": "Öffne zuerst einen Datenbank-Tab",
+        "desktopOnly": "Auf dem Desktop verfügbar"
       },
       "file": {
         "none": "Keine Datei gewählt",
@@ -772,6 +773,10 @@
       "dataDiff": {
         "title": "Daten vergleichen",
         "description": "Die Zeilen einer Tabelle in zwei Datenbanken vergleichen und das SQL erhalten, das die eine an die andere angleicht"
+      },
+      "er": {
+        "title": "ER-Diagramm",
+        "description": "Die Tabellen und ihre Fremdschlüssel als Diagramm"
       },
       "copyTable": {
         "title": "Tabelle kopieren",

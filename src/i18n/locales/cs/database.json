@@ -858,7 +858,8 @@
         "readOnly": "Nedostupné: toto připojení je jen pro čtení",
         "disconnected": "Nejprve se připojte k databázi",
         "engine": "Pro tento databázový stroj není k dispozici",
-        "noDatabaseTab": "Nejprve otevřete kartu databáze"
+        "noDatabaseTab": "Nejprve otevřete kartu databáze",
+        "desktopOnly": "Dostupné na počítači"
       },
       "file": {
         "none": "Není vybrán žádný soubor",
@@ -874,6 +875,10 @@
       "dataDiff": {
         "title": "Porovnat data",
         "description": "Porovnat řádky tabulky ve dvou databázích a získat SQL, které jednu sladí s druhou"
+      },
+      "er": {
+        "title": "ER diagram",
+        "description": "Tabulky a jejich cizí klíče znázorněné jako diagram"
       },
       "copyTable": {
         "title": "Kopírovat tabulku",

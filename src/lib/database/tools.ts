@@ -3,7 +3,7 @@ import type { DatabaseEngine } from "@/types";
 import type { ActionChoice } from "@/components/database/shared/ExportControls";
 import type { TableRef } from "./sql";
 
-export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table";
+export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table" | "er-diagram";
 
 /** Where a tool is offered besides the Tools menu: a table's menu opens it on that table. */
 export type DbToolTarget = "table" | "database";
@@ -21,6 +21,7 @@ export interface DbTool {
   targets: readonly DbToolTarget[];
   engines: readonly DatabaseEngine[] | "all";
   keywords: readonly string[];
+  desktopOnly?: true;
 }
 
 export const DB_TOOLS: Record<DbToolKind, DbTool> = {
@@ -78,15 +79,26 @@ export const DB_TOOLS: Record<DbToolKind, DbTool> = {
     engines: "all",
     keywords: ["copy", "table", "transfer", "migrate", "move", "clone", "rows"],
   },
+  "er-diagram": {
+    icon: "lucide:network",
+    labelKey: "database.tools.er.title",
+    descriptionKey: "database.tools.er.description",
+    writes: false,
+    targets: ["table", "database"],
+    engines: "all",
+    keywords: ["er", "erd", "diagram", "relations", "foreign", "keys", "schema", "model"],
+    desktopOnly: true,
+  },
 };
 
 export const DB_TOOL_KINDS = Object.keys(DB_TOOLS) as DbToolKind[];
 
-export interface DbToolContext { engine: DatabaseEngine; readOnly: boolean; connected: boolean }
+export interface DbToolContext { engine: DatabaseEngine; readOnly: boolean; connected: boolean; mobile: boolean }
 
 /** The i18n key of why the tool can't be used on this host now, or null. */
-export function toolUnavailable(kind: DbToolKind, { engine, readOnly, connected }: DbToolContext): string | null {
+export function toolUnavailable(kind: DbToolKind, { engine, readOnly, connected, mobile }: DbToolContext): string | null {
   const tool = DB_TOOLS[kind];
+  if (tool.desktopOnly && mobile) return "database.tools.reason.desktopOnly";
   if (tool.engines !== "all" && !tool.engines.includes(engine)) return "database.tools.reason.engine";
   if (tool.writes && readOnly) return "database.tools.reason.readOnly";
   return connected ? null : "database.tools.reason.disconnected";

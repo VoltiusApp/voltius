@@ -705,7 +705,8 @@
         "readOnly": "不可用：此连接为只读",
         "disconnected": "请先连接到数据库",
         "engine": "此数据库引擎不支持",
-        "noDatabaseTab": "请先打开一个数据库标签页"
+        "noDatabaseTab": "请先打开一个数据库标签页",
+        "desktopOnly": "仅在桌面端可用"
       },
       "file": {
         "none": "未选择文件",
@@ -721,6 +722,10 @@
       "dataDiff": {
         "title": "比较数据",
         "description": "比较一个表在两个数据库中的行，并获取使二者一致的 SQL"
+      },
+      "er": {
+        "title": "ER 图",
+        "description": "以图表形式显示表及其外键"
       },
       "copyTable": {
         "title": "复制表",
