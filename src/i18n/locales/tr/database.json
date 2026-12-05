@@ -800,7 +800,8 @@
         "cancelled": "Okuma iptal edildi.",
         "desktopOnly": "ER diyagramı masaüstünde kullanılabilir.",
         "show": "ER diyagramında göster",
-        "layoutFailed": "Diyagram yerleşimi yüklenemedi."
+        "layoutFailed": "Diyagram yerleşimi yüklenemedi.",
+        "addHidden": "{{name}} eklemek için Enter tuşuna basın"
       },
       "copyTable": {
         "title": "Tabloyu kopyala",

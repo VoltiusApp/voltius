@@ -852,7 +852,8 @@
         "cancelled": "Leitura cancelada.",
         "desktopOnly": "O diagrama ER está disponível no computador.",
         "show": "Mostrar no diagrama ER",
-        "layoutFailed": "Não foi possível carregar o layout do diagrama."
+        "layoutFailed": "Não foi possível carregar o layout do diagrama.",
+        "addHidden": "Pressione Enter para adicionar {{name}}"
       },
       "copyTable": {
         "title": "Copiar tabela",

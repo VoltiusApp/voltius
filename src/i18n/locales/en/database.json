@@ -800,7 +800,8 @@
         "cancelled": "Reading cancelled.",
         "desktopOnly": "The ER diagram is available on desktop.",
         "show": "Show in ER diagram",
-        "layoutFailed": "Couldn't load the diagram layout."
+        "layoutFailed": "Couldn't load the diagram layout.",
+        "addHidden": "Press Enter to add {{name}}"
       },
       "copyTable": {
         "title": "Copy table",

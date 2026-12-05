@@ -904,7 +904,8 @@
         "cancelled": "Načítání zrušeno.",
         "desktopOnly": "ER diagram je dostupný na počítači.",
         "show": "Zobrazit v ER diagramu",
-        "layoutFailed": "Rozvržení diagramu se nepodařilo načíst."
+        "layoutFailed": "Rozvržení diagramu se nepodařilo načíst.",
+        "addHidden": "Stiskněte Enter pro přidání {{name}}"
       },
       "copyTable": {
         "title": "Kopírovat tabulku",

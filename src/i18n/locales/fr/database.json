@@ -852,7 +852,8 @@
         "cancelled": "Lecture annulée.",
         "desktopOnly": "Le diagramme ER est disponible sur ordinateur.",
         "show": "Voir dans le diagramme ER",
-        "layoutFailed": "Impossible de charger la mise en page du diagramme."
+        "layoutFailed": "Impossible de charger la mise en page du diagramme.",
+        "addHidden": "Appuyez sur Entrée pour ajouter {{name}}"
       },
       "copyTable": {
         "title": "Copier la table",

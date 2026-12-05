@@ -122,21 +122,22 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
   }, [t, base]);
 
   const tables = useMemo(() => (state.summary ? erTables(state.summary) : []), [state.summary]);
+  const shownMatch = layout && findTable(layout.nodes, find);
+  const hiddenMatch = shownMatch ? null : findTable(tables, find);
+  const missing = !!find.trim() && !!state.summary && !shownMatch && !hiddenMatch;
   const onFind = (query: string) => {
     setFind(query);
     const shown = layout && findTable(layout.nodes, query);
-    if (shown) {
-      setFocused(shown.id);
-      centre(shown);
-      return;
-    }
-    const hidden = findTable(tables, query);
-    if (!hidden) return;
-    found.current = hidden.id;
-    setFocused(hidden.id);
-    store.select(tab.id, [hidden.id], true);
+    if (!shown) return;
+    setFocused(shown.id);
+    centre(shown);
   };
-  const missing = !!find.trim() && !!state.summary && !findTable(tables, find);
+  const addHidden = () => {
+    if (!hiddenMatch) return;
+    found.current = hiddenMatch.id;
+    setFocused(hiddenMatch.id);
+    store.select(tab.id, [hiddenMatch.id], true);
+  };
 
   const exportSvg = async () => {
     const element = viewport.ref.current;
@@ -178,8 +179,11 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
           related: () => store.selectRelated(tab.id),
         }}
       />
-      <FilterInput value={find} onChange={onFind} placeholder={t("database.tools.er.find")} width={168} shortcutId="filter" />
+      <div className="flex" onKeyDown={(e) => { if (e.key === "Enter") addHidden(); }}>
+        <FilterInput value={find} onChange={onFind} placeholder={t("database.tools.er.find")} width={168} shortcutId="filter" />
+      </div>
       {missing && <span data-er-not-found className="text-xs text-(--t-status-warning)">{t("database.tools.er.notFound")}</span>}
+      {hiddenMatch && <span data-er-add-hidden className="text-xs text-(--t-text-dim)">{t("database.tools.er.addHidden", { name: hiddenMatch.table })}</span>}
       <ToolbarButton
         data-er-action="keys"
         icon="lucide:key-round"

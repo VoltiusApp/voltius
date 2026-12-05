@@ -113,13 +113,22 @@ test("the find box moves the highlight to the matching table, and says when none
   expect(document.querySelector("[data-er-not-found]")).not.toBeNull();
 });
 
-test("find reaches a hidden table: it is drawn and highlighted", async () => {
+test("find offers a hidden table while typing and adds only that one on Enter", async () => {
   await drawn({ schema: "public", table: "orders" });
+  const selected = () => useDatabaseErStore.getState().diagrams[activeTab(useDatabaseStore.getState().sessions[ID]).id].selected;
+  const before = selected();
+  const find = screen.getByPlaceholderText("database.tools.er.find");
+  fireEvent.change(find, { target: { value: "not" } });
+  fireEvent.change(find, { target: { value: "notes" } });
+  expect(selected()).toBe(before);
   expect(nodes()).not.toContain("notes");
-  fireEvent.change(screen.getByPlaceholderText("database.tools.er.find"), { target: { value: "notes" } });
-  await waitFor(() => expect(nodes()).toContain("notes"));
-  expect(focusedNodes()).toEqual(["notes"]);
+  expect(document.querySelector("[data-er-add-hidden]")?.textContent).toBe("database.tools.er.addHidden");
   expect(document.querySelector("[data-er-not-found]")).toBeNull();
+  fireEvent.keyDown(find, { key: "Enter" });
+  await waitFor(() => expect(nodes()).toContain("notes"));
+  expect(nodes()).toHaveLength(4);
+  expect(focusedNodes()).toEqual(["notes"]);
+  expect(document.querySelector("[data-er-add-hidden]")).toBeNull();
 });
 
 test("a failed load of the layout library says so and loads it again on retry", async () => {
