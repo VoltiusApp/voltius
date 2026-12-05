@@ -225,6 +225,10 @@ pub struct SchemaDiff {
 
 impl SchemaDiff {
     pub fn script(&self, picked: &[usize]) -> String {
+        script(self.target_engine, self.statements(picked))
+    }
+
+    pub fn statements(&self, picked: &[usize]) -> Vec<String> {
         let chosen = self.entries.iter().enumerate();
         let chosen = chosen.filter(|(i, _)| picked.contains(i));
         let mut statements: Vec<&Statement> = chosen.flat_map(|(_, e)| &e.statements).collect();
@@ -243,7 +247,7 @@ impl SchemaDiff {
         };
         let sql = statements.into_iter().map(|s| s.sql.clone());
         let all = checks(false).chain(sql).chain(checks(true));
-        script(engine, all.collect())
+        all.collect()
     }
 }
 
@@ -2333,6 +2337,20 @@ pub(crate) mod tests {
             diff.script(&[2, 1]),
             "DROP VIEW IF EXISTS \"stage\".\"v\";\n\nDROP TABLE IF EXISTS \"stage\".\"parent\";\n"
         );
+    }
+
+    #[test]
+    fn statements_match_script() {
+        let target = snap(
+            Postgres,
+            "stage",
+            vec![("t", table(vec![column("id", "integer", false, None)]))],
+        );
+        let diff = compare(&snap(Postgres, "app", Vec::new()), &target);
+        let all: Vec<usize> = (0..diff.entries.len()).collect();
+        let statements = diff.statements(&all);
+        assert!(!statements.is_empty());
+        assert_eq!(script(Postgres, statements), diff.script(&all));
     }
 
     #[test]

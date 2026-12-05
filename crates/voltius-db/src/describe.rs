@@ -54,7 +54,7 @@ impl ObjectKind {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ColumnDetail {
     pub name: String,
     pub type_name: String,
@@ -68,7 +68,7 @@ pub struct ColumnDetail {
     pub collation: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IndexDetail {
     pub name: String,
     pub columns: Vec<String>,
@@ -90,7 +90,7 @@ pub enum ConstraintKind {
     Exclusion,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConstraintDetail {
     pub name: Option<String>,
     pub kind: ConstraintKind,
@@ -99,7 +99,7 @@ pub struct ConstraintDetail {
     pub references: Option<ConstraintTarget>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConstraintTarget {
     pub schema: String,
     pub table: String,
@@ -885,6 +885,19 @@ pub(crate) fn built_ddl(
     object: &str,
     suffix: &str,
 ) -> String {
+    script(
+        engine,
+        built_statements(engine, table, details, object, suffix),
+    )
+}
+
+pub(crate) fn built_statements(
+    engine: Engine,
+    table: &TableRef,
+    details: &TableDetails,
+    object: &str,
+    suffix: &str,
+) -> Vec<String> {
     let name = qualified(engine, table);
     let items: Vec<String> = details
         .columns
@@ -908,7 +921,7 @@ pub(crate) fn built_ddl(
         "TABLE"
     };
     statements.extend(comment_statements(engine, comment_object, &name, details));
-    script(engine, statements)
+    statements
 }
 
 fn view_ddl(
@@ -1349,6 +1362,49 @@ mod tests {
             table: name.into(),
             qualify: true,
         }
+    }
+
+    fn round_trip<T: Serialize + for<'de> Deserialize<'de>>(value: &T) {
+        let json = serde_json::to_value(value).unwrap();
+        let back: T = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&back).unwrap(), json);
+    }
+
+    #[test]
+    fn details_round_trip_through_json() {
+        let mut id = column(
+            "id",
+            "integer",
+            false,
+            None,
+            Some("GENERATED ALWAYS AS IDENTITY"),
+        );
+        id.primary_key = true;
+        id.comment = Some("key".into());
+        round_trip(&id);
+        let mut idx = index("t_name_idx", &["name"], Some("CREATE INDEX x"));
+        idx.included = vec!["id".into()];
+        idx.filter = Some("name IS NOT NULL".into());
+        round_trip(&idx);
+        let fk = ConstraintDetail {
+            name: Some("t_fk".into()),
+            kind: ConstraintKind::ForeignKey,
+            columns: vec!["a".into()],
+            definition: String::new(),
+            references: Some(ConstraintTarget {
+                schema: "s".into(),
+                table: "u".into(),
+                columns: vec!["id".into()],
+                on_delete: Some("CASCADE".into()),
+                on_update: None,
+            }),
+        };
+        let json = serde_json::to_value(&fk).unwrap();
+        assert_eq!(json["kind"], "foreign_key");
+        assert_eq!(
+            serde_json::from_value::<ConstraintDetail>(json).unwrap(),
+            fk
+        );
     }
 
     #[test]
