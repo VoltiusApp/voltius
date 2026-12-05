@@ -44,6 +44,7 @@ vi.mock("../shared/SqlEditor", () => ({
 
 import type { Connection } from "@/types";
 import { activeTab, useDatabaseStore } from "@/stores/databaseStore";
+import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import { useSessionStore } from "@/stores/sessionStore";
 import { MobileDatabaseScreen } from "./MobileDatabaseScreen";
 
@@ -147,4 +148,23 @@ test("a table the tool opens shows in Results", () => {
   act(() => { useDatabaseStore.getState().addTab(ID, { name: "orders", table: { schema: "public", table: "orders" } }); });
   expect(toolScreen()).toBeNull();
   expect(document.querySelector("[data-mobile-db-table-views]")).toBeTruthy();
+});
+
+test("tapping the greyed Relations pill of a database view shows why", () => {
+  useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "crm", status: "disconnected", type: "database" }] });
+  act(() => useDatabaseStore.getState().openTool(ID, "import"));
+  show();
+  act(() => {
+    useDatabaseStore.setState((s) => ({
+      sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: loadedSchemas([schemaNode({ tables: [tableNode("orders", { kind: "view" })] })]) } },
+    }));
+    useDatabaseStore.getState().addTab(ID, { name: "orders", table: { schema: "public", table: "orders" } });
+  });
+  const bar = within(document.querySelector<HTMLElement>("[data-mobile-db-table-views]")!);
+  const pill = bar.getByRole("button", { name: "database.table.views.relations" });
+  expect(pill.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.queryByText("database.table.relations.viewHasNone")).toBeNull();
+  fireEvent.click(pill);
+  expect(screen.getByText("database.table.relations.viewHasNone")).toBeTruthy();
+  expect(activeTab(store()).view).toBe("data");
 });

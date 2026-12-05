@@ -881,7 +881,11 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     const wantDetails = force || (!tab.details && !tab.detailsError);
     const wantReferences = needsReferences(tab) || (force && tab.view === "relations");
     if (!wantDetails && !wantReferences) return;
-    patch(sessionId, tabId, { detailsLoading: true, ...(wantDetails ? { detailsError: null } : {}), ...(wantReferences ? { referencesError: null } : {}) });
+    patch(sessionId, tabId, {
+      detailsLoading: true,
+      ...(wantDetails ? { detailsError: null } : {}),
+      ...(wantReferences ? { referencesError: null } : force ? { references: null, referencesError: null } : {}),
+    });
     const [details, references] = await Promise.all([
       wantDetails ? read(sessionId, database, () => dbDescribeTable(sessionId, database, table)) : null,
       wantReferences ? read(sessionId, database, () => dbTableReferences(sessionId, database, table)) : null,

@@ -745,7 +745,7 @@ function ResultsView({ sessionId, session, connection, connected }: {
     <div className="relative flex flex-col flex-1 min-h-0">
       {tab.table && (
         <>
-          <TableViewBar sessionId={sessionId} session={session} />
+          <TableViewBar sessionId={sessionId} session={session} onLocked={showHint} />
           <TabDatabaseError sessionId={sessionId} session={session} className={MOBILE_BANNER} />
         </>
       )}
@@ -864,7 +864,7 @@ function ResultsView({ sessionId, session, connection, connected }: {
   );
 }
 
-function TableViewBar({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
+function TableViewBar({ sessionId, session, onLocked }: { sessionId: string; session: DbSessionState; onLocked: (reason: string) => void }) {
   const setTableView = useDatabaseStore((s) => s.setTableView);
   const tab = activeTab(session);
   const views = useTableViewOptions(session);
@@ -872,7 +872,12 @@ function TableViewBar({ sessionId, session }: { sessionId: string; session: DbSe
   const running = isRunning(tab) && tab.view !== "data";
   return (
     <div data-mobile-db-table-views className="shrink-0 flex items-center gap-2 px-4 pt-1 pb-2">
-      <Pills value={tab.view} onChange={(view) => void setTableView(sessionId, view)} options={views.map(({ value, label, disabled, title }) => ({ value, label, disabled, title }))} />
+      <Pills
+        value={tab.view}
+        onChange={(view) => void setTableView(sessionId, view)}
+        onLocked={(option) => { if (option.title) onLocked(option.title); }}
+        options={views.map(({ value, label, disabled, title }) => ({ value, label, disabled, title }))}
+      />
       <span className="ml-auto" />
       {running && <RunButton sessionId={sessionId} session={session} className="h-10 px-4 rounded-full text-sm" />}
       {actions.map((a) => <IconOnlyButton key={a.key} {...HEADER_BUTTON} icon={a.icon} label={a.label} disabled={a.disabled} onClick={a.onClick} />)}

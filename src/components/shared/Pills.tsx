@@ -13,11 +13,14 @@ export function Pills<T extends string>({
   options,
   value,
   onChange,
+  onLocked,
   labelled = false,
 }: {
   options: PillOption<T>[];
   value: T;
   onChange: (v: T) => void;
+  /** Given, a disabled option stays tappable and reports the tap here instead of changing the value. */
+  onLocked?: (option: PillOption<T>) => void;
   labelled?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -66,9 +69,10 @@ export function Pills<T extends string>({
         <button
           key={opt.value}
           type="button"
-          disabled={opt.disabled}
+          disabled={opt.disabled && !onLocked}
+          aria-disabled={opt.disabled || undefined}
           title={opt.title}
-          onClick={() => !opt.disabled && onChange(opt.value)}
+          onClick={() => (opt.disabled ? onLocked?.(opt) : onChange(opt.value))}
           className="relative z-10 flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
           style={{
             color: value === opt.value

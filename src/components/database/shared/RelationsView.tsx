@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DbConstraintDetail, DbIncomingKey, DbTableDetails } from "@/services/database";
 import { SERVER_LEVEL, activeTab, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
-import { tableLabel, type TableRef } from "@/lib/database/sql";
+import type { TableRef } from "@/lib/database/sql";
 import { formatNumber } from "@/utils/localeFormat";
 import { DetailSection, ReloadButton, detailsScroll, type Item, type Layout, type Section } from "./detailSections";
 import { tabShowsView } from "./tableViews";
@@ -41,7 +41,7 @@ export function RelationsView({ sessionId, session, layout }: { sessionId: strin
   if (!details || !table) return null;
   if (tabShowsView(session)) return <Note text={t("database.table.relations.viewHasNone")} />;
 
-  const label = (other: TableRef) => (other.schema === table.schema ? other.table : tableLabel(session.engine, other));
+  const label = (other: TableRef) => (other.schema === table.schema ? other.table : `${other.schema}.${other.table}`);
   const databaseOf = (other: TableRef) => (SERVER_LEVEL.has(session.engine) && other.schema !== table.schema ? other.schema : tab.database);
   const items = (relations: Relation[], icon: string): Item[] => relations.map(({ other, key }, n) => ({
     key: `${other.schema}.${other.table}#${key.name ?? n}`,

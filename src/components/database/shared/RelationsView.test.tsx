@@ -71,6 +71,7 @@ test("lists outgoing and incoming keys", () => {
   expect(out?.textContent).toContain("database.table.relations.onDelete CASCADE");
   expect(out?.textContent).toContain("orders_customer_id_fkey");
   expect(out?.querySelectorAll("button")).toHaveLength(1);
+  expect(out?.querySelector(".select-text")).toBeNull();
   const incoming = section(container, "referencedBy");
   expect(incoming?.textContent).toContain("database.table.relations.referencedBy");
   expect(incoming?.textContent).toContain("public.invoices");
@@ -105,6 +106,14 @@ test("a self reference shows in both sections, named without its schema", () => 
     expect(s?.textContent).toContain("orders");
     expect(s?.textContent).not.toContain("sales.orders");
   }
+});
+
+test("on SQLite, a table in another attached schema is named with its schema", () => {
+  reset("sqlite");
+  const main = { schema: "main", table: "orders" };
+  seed({ table: main, references: [into("aux", "invoices", fk("fk_order", ["order_id"], { ...main, columns: ["id"] }))] });
+  const incoming = section(show(), "referencedBy");
+  expect(incoming?.textContent).toContain("aux.invoices");
 });
 
 test("a table without foreign keys says so", () => {

@@ -28,6 +28,8 @@ export interface Section {
   items: Item[];
 }
 
+const noteSelect = (item: Item) => (item.onOpen ? "" : " select-text");
+
 const TEMPLATE = "minmax(10rem, 1.2fr) minmax(8rem, 1fr) minmax(6rem, auto) minmax(12rem, 2fr)";
 
 function Flags({ flags }: { flags: string[] }) {
@@ -70,7 +72,7 @@ function SectionTable({ section, label }: { section: Section; label: string }) {
           <ItemName item={item} />
           <span className="truncate font-mono text-xs text-(--t-text-secondary)" title={item.detail}>{item.detail}</span>
           <Flags flags={item.flags} />
-          <span className="truncate font-mono text-xs text-(--t-text-dim) select-text" title={item.note ?? undefined}>{item.note}</span>
+          <span className={`truncate font-mono text-xs text-(--t-text-dim)${noteSelect(item)}`} title={item.note ?? undefined}>{item.note}</span>
         </Row>
       ))}
     </section>
@@ -91,7 +93,7 @@ function SectionList({ section, label }: { section: Section; label: string }) {
                 <Flags flags={item.flags} />
               </span>
               {item.detail && <span className="font-mono text-xs break-words text-(--t-text-secondary)">{item.detail}</span>}
-              {item.note && <span className="font-mono text-xs break-words text-(--t-text-dim) select-text">{item.note}</span>}
+              {item.note && <span className={`font-mono text-xs break-words text-(--t-text-dim)${noteSelect(item)}`}>{item.note}</span>}
             </Row>
           </Fragment>
         ))}

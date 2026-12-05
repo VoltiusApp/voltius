@@ -948,6 +948,20 @@ describe("databaseStore", () => {
         expect(db.dbTableReferences).toHaveBeenCalledTimes(2);
       });
 
+      it("a refresh on another view drops the incoming keys, read again when Relations shows", async () => {
+        await store().openTable(ID, ref, "relations");
+        await store().setTableView(ID, "structure");
+        expect(state().references).toEqual(references);
+        await store().loadTableView(ID, true);
+        expect(db.dbDescribeTable).toHaveBeenCalledTimes(2);
+        expect(db.dbTableReferences).toHaveBeenCalledTimes(1);
+        expect(state()).toMatchObject({ details, references: null, referencesError: null });
+        await store().setTableView(ID, "relations");
+        expect(db.dbTableReferences).toHaveBeenCalledTimes(2);
+        expect(db.dbDescribeTable).toHaveBeenCalledTimes(2);
+        expect(state().references).toEqual(references);
+      });
+
       it("opened on Relations, reads the details and incoming keys together", async () => {
         await store().openTable(ID, ref, "relations");
         expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
