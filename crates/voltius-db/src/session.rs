@@ -1761,6 +1761,8 @@ pub(crate) mod tests {
         pub(crate) fails: Option<DbErrorKind>,
         pub(crate) open: bool,
         pub(crate) failed: bool,
+        /// Column-type lookups find no table.
+        pub(crate) no_columns: bool,
         pub(crate) affected: u64,
         pub(crate) answers: Vec<(&'static str, &'static str)>,
         /// Statements that fail once each time they are listed.
@@ -1809,7 +1811,7 @@ pub(crate) mod tests {
                 "pg_attribute",
                 "INFORMATION_SCHEMA.COLUMNS",
             ];
-            if types.iter().any(|t| sql.contains(t)) {
+            if !self.no_columns && types.iter().any(|t| sql.contains(t)) {
                 out.begin(Vec::new());
                 out.push(|| answer(&["id", "INTEGER"]));
             } else if sql == "SELECT 'main'" {

@@ -601,12 +601,19 @@ mod tests {
         (driver, result)
     }
 
+    fn missing() -> Script {
+        Script {
+            no_columns: true,
+            ..Script::default()
+        }
+    }
+
     async fn scripted(
         engine: Engine,
         schema: &str,
         id: ColumnDetail,
     ) -> (Script, Result<CopySummary, DbError>) {
-        scripted_on(Script::default(), engine, schema, id).await
+        scripted_on(missing(), engine, schema, id).await
     }
 
     #[tokio::test]
@@ -632,7 +639,7 @@ mod tests {
     async fn a_table_the_cleanup_cannot_drop_is_named_in_the_error() {
         let failing = Script {
             failing: vec!["DROP TABLE `shop`.`t`"],
-            ..Script::default()
+            ..missing()
         };
         let id = column("id", "int", false, None);
         let (_, result) = scripted_on(failing, Engine::Mysql, "shop", id).await;
