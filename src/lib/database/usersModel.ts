@@ -20,6 +20,8 @@ export function usersPrefs(saved: Partial<UsersPrefs> | undefined): UsersPrefs {
   };
 }
 
+export const mysqlFamily = (engine: DatabaseEngine) => engine === "mysql" || engine === "mariadb";
+
 export const principalKey = (id: DbPrincipalId): string => (id.host === null ? id.name : `${id.name}@${id.host}`);
 
 export const sameId = (a: DbPrincipalId, b: DbPrincipalId) => a.name === b.name && a.host === b.host;
@@ -59,7 +61,7 @@ export function roleTargets(engine: DatabaseEngine, list: readonly DbPrincipal[]
 
 const OBJECT_ORDER: DbGrantObjectKind[] = ["server", "database", "schema", "table", "column", "sequence", "function", "procedure"];
 
-const objectKey = (o: DbGrantObject) => JSON.stringify([o.kind, o.schema, o.name, o.detail]);
+export const objectKey = (o: DbGrantObject) => JSON.stringify([o.kind, o.schema, o.name, o.detail]);
 
 export interface GrantGroup { object: DbGrantObject; grants: DbGrant[] }
 
@@ -79,7 +81,7 @@ export function groupGrants(grants: readonly DbGrant[]): GrantGroup[] {
 }
 
 export function objectLabel(engine: DatabaseEngine, { kind, schema, name, detail }: DbGrantObject, serverLabel: string): string {
-  const mysql = engine === "mysql" || engine === "mariadb";
+  const mysql = mysqlFamily(engine);
   if (kind === "server") return mysql ? "*.*" : serverLabel;
   if (kind === "database") return mysql ? `${name ?? "*"}.*` : name ?? "";
   if (kind === "schema") return schema ?? name ?? "";
@@ -129,7 +131,7 @@ export interface UsersContext { engine: DatabaseEngine; readOnly: boolean; conne
 
 const R = "database.tools.users.reason";
 
-const loginOff = (p: DbPrincipal) => p.flags.includes("disabled") || p.flags.includes("locked");
+export const loginOff = (p: DbPrincipal) => p.flags.includes("disabled") || p.flags.includes("locked");
 
 const lacksLogin = (engine: DatabaseEngine, p: DbPrincipal) =>
   p.kind === "role" ? engine !== "postgres" : engine === "mssql" && p.kind === "user" && !p.canLogin && !loginOff(p);
@@ -152,11 +154,25 @@ export function actionBlocked(action: UsersAction, principal: DbPrincipal, ctx: 
       if (principal.current) return `${R}.ownAccount`;
       return principal.fixed ? `${R}.builtIn` : null;
     case "password":
+      if (principal.flags.includes("contained")) return `${R}.contained`;
       return lacksLogin(engine, principal) ? `${R}.noPassword` : null;
     case "login":
       if (principal.current) return `${R}.ownAccount`;
+      if (principal.flags.includes("contained")) return `${R}.contained`;
       return lacksLogin(engine, principal) ? `${R}.noLogin` : null;
+    case "revoke":
+      return null;
     default:
       return principal.kind === "login" ? `${R}.loginOnly` : null;
   }
+}
+
+/** A revoke or a role removal the server accepted but didn't do, as PostgreSQL does for one another role granted. */
+export function changeKept(change: DbPrincipalChange, principals: readonly DbPrincipal[], grants: readonly DbGrant[] | undefined): boolean {
+  if (change.kind === "revoke") {
+    const object = objectKey(change.object);
+    return !!grants?.some((g) => objectKey(g.object) === object && change.privileges.includes(g.privilege));
+  }
+  if (change.kind !== "membership" || change.add) return false;
+  return principals.some((p) => sameId(p.id, change.id) && p.memberOf.some((m) => sameId(m, change.role)));
 }

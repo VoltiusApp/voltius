@@ -905,7 +905,8 @@
           "builtIn": "Os utilizadores e funções incorporados não podem ser eliminados",
           "noPassword": "Esta conta não pode ter palavra-passe",
           "noLogin": "Esta conta não pode iniciar sessão, por isso não há início de sessão para alternar",
-          "loginOnly": "Este é um início de sessão do servidor sem utilizador nesta base de dados; adicione-o primeiro à base de dados"
+          "loginOnly": "Este é um início de sessão do servidor sem utilizador nesta base de dados; adicione-o primeiro à base de dados",
+          "contained": "Um utilizador de base de dados autónoma não tem início de sessão do servidor para alterar"
         },
         "object": {
           "server": "Servidor"
@@ -923,7 +924,6 @@
         "loading": "A ler utilizadores e funções…",
         "refresh": "Atualizar",
         "refreshFailed": "Não foi possível atualizar: {{error}}",
-        "filter": "Filtrar utilizadores e funções",
         "choose": "Escolha um utilizador ou função para ver as suas associações e privilégios",
         "actions": "Ações",
         "review": "Rever instruções",
@@ -953,7 +953,8 @@
           "bypassRls": "Ignora a segurança de linhas",
           "locked": "Bloqueado",
           "passwordExpired": "Palavra-passe expirada",
-          "disabled": "Desativado"
+          "disabled": "Desativado",
+          "contained": "Autónomo"
         },
         "action": {
           "create": "Criar",
@@ -1051,7 +1052,10 @@
           "loadingObjects": "A ler os objetos da base de dados…",
           "withGrantOption": "Com opção de concessão",
           "withGrantOptionHint": "Poderá conceder estes privilégios a outros",
-          "nothing": "Este servidor não oferece privilégios para conceder aqui"
+          "nothing": "Este servidor não oferece privilégios para conceder aqui",
+          "find": "Procurar um objeto",
+          "noMatch": "Nenhum objeto corresponde",
+          "chooseDatabase": "Escolha uma base de dados"
         },
         "confirm": {
           "createUser": "Criar o utilizador {{name}}?",
@@ -1080,7 +1084,8 @@
           "grant": "Privilégios concedidos a {{name}}",
           "revoke": "Privilégios revogados de {{name}}",
           "addMember": "{{name}} adicionado à função",
-          "removeMember": "{{name}} removido da função"
+          "removeMember": "{{name}} removido da função",
+          "kept": "O servidor executou a alteração, mas {{name}} ainda a tem: pode ter sido concedida por outra pessoa"
         }
       },
       "writes": {

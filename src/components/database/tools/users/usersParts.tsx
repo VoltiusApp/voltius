@@ -2,8 +2,10 @@ import type { ComponentProps } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import type { DbPrincipal, DbPrincipalChange, DbPrincipalKind } from "@/services/database";
-import { actionBlocked, changeBlocked, changedId, loginEnabled, principalKey, type UsersAction, type UsersContext } from "@/lib/database/usersModel";
+import type { DbPrincipal, DbPrincipalChange, DbPrincipalFlag, DbPrincipalKind } from "@/services/database";
+import {
+  actionBlocked, changeBlocked, changedId, loginEnabled, loginOff, principalKey, type UsersAction, type UsersContext,
+} from "@/lib/database/usersModel";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import type { ActionChoice } from "../../shared/ExportControls";
@@ -21,7 +23,7 @@ export const blockedText = (t: TFunction, action: UsersAction, p: DbPrincipal, c
 type BadgeKey = "you" | "superuser" | "disabled" | "noLogin";
 
 export function badgeKeys(p: DbPrincipal): BadgeKey[] {
-  const off = p.flags.includes("disabled") || p.flags.includes("locked");
+  const off = loginOff(p);
   return [
     p.current && "you",
     p.flags.includes("superuser") && "superuser",
@@ -53,8 +55,11 @@ export const KindIcon = ({ kind, size = 14, className = "" }: { kind: DbPrincipa
   <Icon icon={KIND_ICON[kind]} width={size} className={`shrink-0 text-(--t-text-dim) ${className}`} />
 );
 
-export const principalSummary = (t: TFunction, p: DbPrincipal) =>
-  [t(`${U}.kind.${p.kind}`), ...p.flags.map((f) => t(`${U}.flag.${f}`))].join(" · ");
+const BADGED: readonly DbPrincipalFlag[] = ["superuser", "disabled"];
+
+/** `besideBadges`: leaves out the flags a badge already names. */
+export const principalSummary = (t: TFunction, p: DbPrincipal, besideBadges = false) =>
+  [t(`${U}.kind.${p.kind}`), ...p.flags.filter((f) => !besideBadges || !BADGED.includes(f)).map((f) => t(`${U}.flag.${f}`))].join(" · ");
 
 export const nameOf = (p: DbPrincipal) => principalKey(p.id);
 
@@ -79,7 +84,7 @@ export function principalChoices(t: TFunction, p: DbPrincipal, ctx: UsersContext
       danger: enabled,
       run: () => on.change({ kind: "setLogin", id: p.id, enabled: !enabled }),
     },
-    { key: "drop", label: t(`${U}.action.drop`), icon: "lucide:trash-2", danger: true, disabledReason: blockedText(t, "drop", p, ctx), run: () => on.change({ kind: "drop", id: p.id }) },
+    { key: "drop", label: t(`${U}.action.drop`), icon: "lucide:trash-2", danger: true, disabledReason: blockedText(t, "drop", p, ctx), run: () => on.change({ kind: "drop", id: p.id, principal: p.kind }) },
   ];
   if (p.kind !== "login") return choices;
   const blocked = changeBlocked(ctx);
@@ -114,9 +119,10 @@ export const actionClass = (mobile: boolean) => (mobile ? "h-10! px-3! text-sm!"
 
 export const iconActionClass = (mobile: boolean) => `shrink-0 px-0! justify-center ${mobile ? "h-10! w-10!" : "h-7! w-7!"}`;
 
-export function Chip({ label, title, onRemove, removeLabel, removeBlocked, onOpen, mobile = false, ...data }: {
+export function Chip({ label, title, warn = false, onRemove, removeLabel, removeBlocked, onOpen, mobile = false, ...data }: {
   label: string;
   title?: string;
+  warn?: boolean;
   onRemove?: () => void;
   removeLabel?: string;
   removeBlocked?: string;
@@ -127,7 +133,9 @@ export function Chip({ label, title, onRemove, removeLabel, removeBlocked, onOpe
     <span
       {...data}
       title={title}
-      className={`inline-flex items-center gap-1 max-w-full min-w-0 rounded bg-(--t-bg-input) text-(--t-text-primary) ${mobile ? "h-8 pl-3 text-sm" : "h-6 px-2 text-xs"} ${mobile && !onRemove ? "pr-3" : ""}`}
+      className={`inline-flex items-center gap-1 max-w-full min-w-0 rounded ${warn
+        ? "bg-[color-mix(in_srgb,var(--t-status-warning)_14%,transparent)] text-(--t-status-warning)"
+        : "bg-(--t-bg-input) text-(--t-text-primary)"} ${mobile ? "h-8 pl-3 text-sm" : "h-6 px-2 text-xs"} ${mobile && !onRemove ? "pr-3" : ""}`}
     >
       {onOpen
         ? <button type="button" className="min-w-0 truncate text-left underline-offset-2 hover:underline" onClick={onOpen}>{label}</button>

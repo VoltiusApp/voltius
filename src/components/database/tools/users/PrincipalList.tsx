@@ -40,7 +40,7 @@ export function PrincipalList({ rows, filter, empty, createBlocked, refreshBlock
   return (
     <div data-users-list="" className="flex flex-col min-h-0 h-full">
       <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
-        <FilterInput full value={filter} onChange={onFilter} placeholder={t(`${U}.filter`)} />
+        <FilterInput full value={filter} onChange={onFilter} />
         <BlockedButton
           data-users-refresh=""
           compact
@@ -107,7 +107,7 @@ export function MobilePrincipalList({ rows, filter, empty, createBlocked, refres
         attr="users-filter"
         value={filter}
         onChange={onFilter}
-        placeholder={t(`${U}.filter`)}
+        placeholder={t("common.placeholder.filter")}
         inset="px-4 pt-3 pb-2"
         trailing={[
           { key: "refresh", icon: "lucide:refresh-cw", label: t(`${U}.refresh`), blocked: refreshBlocked, run: onRefresh },
@@ -140,7 +140,7 @@ export function MobilePrincipalList({ rows, filter, empty, createBlocked, refres
                     leading={<KindTile principal={p} />}
                     title={<><span className="truncate">{nameOf(p)}</span><PrincipalBadges principal={p} /></>}
                     name={nameOf(p)}
-                    subtitle={principalSummary(t, p)}
+                    subtitle={principalSummary(t, p, true)}
                     onTap={() => onOpen(p.id)}
                   />
                 )}

@@ -905,7 +905,8 @@
           "builtIn": "Les utilisateurs et rôles intégrés ne peuvent pas être supprimés",
           "noPassword": "Ce compte ne peut pas avoir de mot de passe",
           "noLogin": "Ce compte ne peut pas se connecter, il n'y a donc pas de connexion à activer ou désactiver",
-          "loginOnly": "Ceci est une connexion du serveur sans utilisateur dans cette base ; ajoutez-la d'abord à la base"
+          "loginOnly": "Ceci est une connexion du serveur sans utilisateur dans cette base ; ajoutez-la d'abord à la base",
+          "contained": "Un utilisateur de base autonome n'a pas de connexion serveur à modifier"
         },
         "object": {
           "server": "Serveur"
@@ -923,7 +924,6 @@
         "loading": "Lecture des utilisateurs et des rôles…",
         "refresh": "Actualiser",
         "refreshFailed": "Échec de l'actualisation : {{error}}",
-        "filter": "Filtrer les utilisateurs et les rôles",
         "choose": "Choisissez un utilisateur ou un rôle pour voir ses appartenances et ses privilèges",
         "actions": "Actions",
         "review": "Vérifier les instructions",
@@ -953,7 +953,8 @@
           "bypassRls": "Contourne la sécurité des lignes",
           "locked": "Verrouillé",
           "passwordExpired": "Mot de passe expiré",
-          "disabled": "Désactivé"
+          "disabled": "Désactivé",
+          "contained": "Autonome"
         },
         "action": {
           "create": "Créer",
@@ -1051,7 +1052,10 @@
           "loadingObjects": "Lecture des objets de la base…",
           "withGrantOption": "Avec droit de transmission",
           "withGrantOptionHint": "Il pourra accorder ces privilèges à d'autres",
-          "nothing": "Ce serveur ne propose ici aucun privilège à accorder"
+          "nothing": "Ce serveur ne propose ici aucun privilège à accorder",
+          "find": "Rechercher un objet",
+          "noMatch": "Aucun objet ne correspond",
+          "chooseDatabase": "Choisissez une base"
         },
         "confirm": {
           "createUser": "Créer l'utilisateur {{name}} ?",
@@ -1080,7 +1084,8 @@
           "grant": "Privilèges accordés à {{name}}",
           "revoke": "Privilèges révoqués de {{name}}",
           "addMember": "{{name}} ajouté au rôle",
-          "removeMember": "{{name}} retiré du rôle"
+          "removeMember": "{{name}} retiré du rôle",
+          "kept": "Le serveur l'a exécuté, mais {{name}} l'a toujours : quelqu'un d'autre l'a peut-être accordé"
         }
       },
       "writes": {

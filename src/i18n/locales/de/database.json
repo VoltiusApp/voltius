@@ -850,7 +850,8 @@
           "builtIn": "Integrierte Benutzer und Rollen können nicht gelöscht werden",
           "noPassword": "Dieses Konto kann kein Passwort haben",
           "noLogin": "Dieses Konto kann sich nicht anmelden, es gibt also kein Login zum Umschalten",
-          "loginOnly": "Dies ist ein Server-Login ohne Benutzer in dieser Datenbank; fügen Sie es zuerst der Datenbank hinzu"
+          "loginOnly": "Dies ist ein Server-Login ohne Benutzer in dieser Datenbank; fügen Sie es zuerst der Datenbank hinzu",
+          "contained": "Ein eigenständiger Datenbankbenutzer hat kein Server-Login, das sich ändern ließe"
         },
         "object": {
           "server": "Server"
@@ -868,7 +869,6 @@
         "loading": "Benutzer und Rollen werden gelesen…",
         "refresh": "Aktualisieren",
         "refreshFailed": "Aktualisieren fehlgeschlagen: {{error}}",
-        "filter": "Benutzer und Rollen filtern",
         "choose": "Wählen Sie einen Benutzer oder eine Rolle, um Mitgliedschaften und Berechtigungen zu sehen",
         "actions": "Aktionen",
         "review": "Anweisungen prüfen",
@@ -898,7 +898,8 @@
           "bypassRls": "Umgeht Zeilensicherheit",
           "locked": "Gesperrt",
           "passwordExpired": "Passwort abgelaufen",
-          "disabled": "Deaktiviert"
+          "disabled": "Deaktiviert",
+          "contained": "Eigenständig"
         },
         "action": {
           "create": "Anlegen",
@@ -996,7 +997,10 @@
           "loadingObjects": "Objekte der Datenbank werden gelesen…",
           "withGrantOption": "Mit Weitergaberecht",
           "withGrantOptionHint": "Darf diese Berechtigungen an andere weitergeben",
-          "nothing": "Dieser Server bietet hier keine Berechtigungen zum Erteilen an"
+          "nothing": "Dieser Server bietet hier keine Berechtigungen zum Erteilen an",
+          "find": "Objekt suchen",
+          "noMatch": "Kein Objekt passt",
+          "chooseDatabase": "Datenbank wählen"
         },
         "confirm": {
           "createUser": "Benutzer {{name}} anlegen?",
@@ -1025,7 +1029,8 @@
           "grant": "Berechtigungen an {{name}} erteilt",
           "revoke": "Berechtigungen von {{name}} entzogen",
           "addMember": "{{name}} zur Rolle hinzugefügt",
-          "removeMember": "{{name}} aus der Rolle entfernt"
+          "removeMember": "{{name}} aus der Rolle entfernt",
+          "kept": "Der Server hat es ausgeführt, aber {{name}} hat es noch: Vielleicht hat es jemand anderes erteilt"
         }
       },
       "writes": {

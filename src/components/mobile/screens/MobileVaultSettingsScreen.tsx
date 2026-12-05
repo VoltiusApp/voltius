@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import { APPBAR_TONAL } from "../MobileHeader";
+import { APPBAR_TONAL } from "../appBar";
 import { NO_LARGE_TITLE, useCollapsingHeader } from "../useCollapsingHeader";
 import MobileSectionHeading from "../MobileSectionHeading";
 import { useMobileNavStore } from "@/stores/mobileNavStore";

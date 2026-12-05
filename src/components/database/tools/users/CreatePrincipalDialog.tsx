@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DatabaseEngine } from "@/types";
 import type { DbPrincipal, DbPrincipalChange } from "@/services/database";
-import { nameProblem, passwordProblem } from "@/lib/database/usersModel";
+import { mysqlFamily, nameProblem, passwordProblem } from "@/lib/database/usersModel";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { ToolChoice, ToolOption } from "../shared/ToolFrame";
@@ -14,8 +14,6 @@ export type CreateKind = "user" | "role" | "login" | "existing";
 const KINDS: Record<DatabaseEngine, CreateKind[]> = {
   postgres: [], mysql: ["user", "role"], mariadb: ["user", "role"], mssql: ["login", "existing", "role"], sqlite: [],
 };
-
-const mysqlFamily = (engine: DatabaseEngine) => engine === "mysql" || engine === "mariadb";
 
 export interface CreatePreset { kind: CreateKind; login: string | null }
 

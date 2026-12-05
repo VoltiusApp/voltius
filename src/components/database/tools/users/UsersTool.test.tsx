@@ -236,6 +236,7 @@ describe("desktop", () => {
     fireEvent.click(runButton());
     await waitFor(() => expect(db.dbUserChange).toHaveBeenCalledWith(SID, null, { kind: "revoke", id: id("app"), object: ORDERS, privileges: ["SELECT"] }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(appToast).toHaveBeenCalledWith("warning", `${U}.done.kept {"name":"app"}`);
     fireEvent.click(await found('[data-users-grant-object="public.orders"] [data-users-revoke-object]'));
     await statementsShown();
     statementsFor({ kind: "revoke", id: id("app"), object: ORDERS, privileges: ["SELECT", "UPDATE"] });
@@ -260,6 +261,41 @@ describe("desktop", () => {
     statementsFor({ kind: "grant", id: id("app"), object: ORDERS, privileges: ["SELECT"], grantOption: true });
     fireEvent.click(within(dialog()).getByRole("button", { name: "common.action.cancel" }));
     expect(document.querySelector('[data-users-privilege="SELECT"]')!.getAttribute("aria-checked")).toBe("true");
+  });
+
+  test("Grant finds an object among many", async () => {
+    const tables = Array.from({ length: 12 }, (_, i) => ({ name: `t${i}`, kind: "table", columns: [], rows: null }));
+    db.dbSchema.mockResolvedValue({ schemas: [{ name: "public", tables, routines: [], triggers: [], sequences: [] }] });
+    await show();
+    await choose("app");
+    fireEvent.click(document.querySelector("[data-users-grant-open]")!);
+    await found("[data-users-grant-find]");
+    type("data-users-grant-find", "t11");
+    fireEvent.click(screen.getByRole("button", { name: `${U}.grant.object` }));
+    expect(screen.queryByText("public.t10")).toBeNull();
+    expect(screen.getAllByText("public.t11").length).toBeGreaterThan(0);
+  });
+
+  test("a MySQL tab without a database picks the database to grant on", async () => {
+    db.dbUsers.mockResolvedValue({
+      principals: [{ ...principal("app"), id: id("app", "%") }],
+      grantable: [{ object: "database", names: ["SELECT"] }, { object: "table", names: ["SELECT"] }],
+      notes: [],
+    });
+    await show({ engine: "mysql", first: "app@%" });
+    useDatabaseStore.setState((s) => ({
+      sessions: { ...s.sessions, [SID]: { ...s.sessions[SID], databases: { default: null, names: ["shop"], complete: true } } },
+    }));
+    await choose("app@%");
+    fireEvent.click(document.querySelector("[data-users-grant-open]")!);
+    expect(document.querySelector<HTMLElement>("[data-users-submit]")!.title).toBe(`${U}.grant.chooseDatabase`);
+    pick(`${U}.objectKind.database`, "shop");
+    expect(document.querySelector("[data-users-grant-database]")!.textContent).toBe("shop.*");
+    fireEvent.click(document.querySelector('[data-users-privilege="SELECT"]')!);
+    fireEvent.click(document.querySelector("[data-users-submit]")!);
+    await statementsShown();
+    const database: DbGrantObject = { kind: "database", schema: null, name: "shop", detail: null };
+    statementsFor({ kind: "grant", id: id("app", "%"), object: database, privileges: ["SELECT"], grantOption: false });
   });
 
   test("a failed change stays in its dialog with the error, and says nothing else", async () => {
@@ -341,12 +377,17 @@ describe("desktop", () => {
 
   test("SQL Server lists logins without a user apart, and offers to add one to the database", async () => {
     db.dbUsers.mockResolvedValue(mssql());
+    const server: DbGrantObject = { kind: "server", schema: null, name: null, detail: null };
+    db.dbUserGrants.mockResolvedValue([{ object: server, privilege: "VIEW SERVER STATE", state: "granted" }]);
     await show({ engine: "mssql" });
     expect(document.querySelector('[data-users-note="loginsLimited"]')).toBeTruthy();
     const heading = document.querySelector("[data-users-group='logins']")!;
     expect(heading.compareDocumentPosition(row("lg")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(heading.compareDocumentPosition(row("app")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     await choose("lg");
+    expect(db.dbUserGrants).toHaveBeenLastCalledWith(SID, null, id("lg"), "login");
+    const revoke = await found<HTMLElement>('[data-users-grant="VIEW SERVER STATE"] [data-users-chip-remove]');
+    expect(revoke.getAttribute("aria-disabled")).toBeNull();
     expect(document.querySelector<HTMLElement>("[data-users-grant-open]")!.title).toBe(`${U}.reason.loginOnly`);
     expect(action("drop").getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(action("addToDatabase"));
@@ -356,6 +397,20 @@ describe("desktop", () => {
     fireEvent.click(document.querySelector("[data-users-submit]")!);
     await statementsShown();
     statementsFor({ kind: "create", name: "lg", host: null, role: false, login: true, password: null, forLogin: "lg" });
+  });
+
+  test("a SQL Server deny reads apart from a grant", async () => {
+    db.dbUsers.mockResolvedValue(mssql());
+    db.dbUserGrants.mockResolvedValue([
+      { object: ORDERS, privilege: "SELECT", state: "granted" },
+      { object: ORDERS, privilege: "DELETE", state: "denied" },
+    ]);
+    await show({ engine: "mssql" });
+    await choose("app");
+    const denied = await found<HTMLElement>('[data-users-grant="DELETE"]');
+    expect(denied.getAttribute("data-users-grant-state")).toBe("denied");
+    expect(denied.className).toContain("--t-status-warning");
+    expect(document.querySelector<HTMLElement>('[data-users-grant="SELECT"]')!.className).not.toContain("--t-status-warning");
   });
 
   test("a new SQL Server login needs a password; a built-in role can't be dropped", async () => {
@@ -375,6 +430,8 @@ describe("mobile", () => {
   test("principals are rows; a tap opens the detail screen, whose actions are in a sheet", async () => {
     await show({ layout: "mobile" });
     expect(row("app")!.textContent).toContain(`${U}.kind.user`);
+    expect(row("admin")!.querySelector('[data-users-badge="superuser"]')).toBeTruthy();
+    expect(row("admin")!.textContent).not.toContain(`${U}.flag.superuser`);
     tap("app");
     const detail = await found<HTMLElement>("[data-users-detail]");
     expect(detail.querySelector('[data-users-member-of] [data-users-role="readers"]')).toBeTruthy();
@@ -386,7 +443,7 @@ describe("mobile", () => {
     expect(screen.queryByRole("dialog", { name: "app" })).toBeNull();
     await statementsShown();
     fireEvent.click(runButton());
-    await waitFor(() => expect(db.dbUserChange).toHaveBeenCalledWith(SID, null, { kind: "drop", id: id("app") }));
+    await waitFor(() => expect(db.dbUserChange).toHaveBeenCalledWith(SID, null, { kind: "drop", id: id("app"), principal: "user" }));
   });
 
   test("the sheet greys the own account's actions out and says why", async () => {

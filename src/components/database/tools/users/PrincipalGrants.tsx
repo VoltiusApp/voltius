@@ -2,12 +2,12 @@ import { useTranslation } from "react-i18next";
 import type { DatabaseEngine } from "@/types";
 import type { DbGrant, DbPrincipal, DbPrincipalChange } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
-import { groupGrants, objectLabel, type GrantGroup } from "@/lib/database/usersModel";
+import { groupGrants, objectKey, objectLabel, type GrantGroup } from "@/lib/database/usersModel";
 import { EmptyNote } from "../../shared/ResultStates";
 import { MonitorTable, RowCard, type MonitorColumn } from "../monitor/monitorParts";
 import { BlockedButton, Chip, U, actionClass, iconActionClass } from "./usersParts";
 
-const groupKey = (g: GrantGroup) => JSON.stringify(g.object);
+const groupKey = (g: GrantGroup) => objectKey(g.object);
 
 const Note = ({ text }: { text: string }) => <div className="py-6"><EmptyNote>{text}</EmptyNote></div>;
 
@@ -19,6 +19,7 @@ function GrantChip({ grant, revokeBlocked, mobile, onRevoke }: { grant: DbGrant;
       data-users-grant={grant.privilege}
       data-users-grant-state={grant.state}
       label={`${grant.privilege}${state}`}
+      warn={grant.state === "denied"}
       title={grant.state === "granted" ? undefined : t(`${U}.grantStateTip.${grant.state}`)}
       removeLabel={t(`${U}.action.revokeOne`, { privilege: grant.privilege })}
       removeBlocked={revokeBlocked}
@@ -108,7 +109,7 @@ export function PrincipalGrants({ engine, principal, grants, failed, revokeBlock
   const columns: MonitorColumn<GrantGroup>[] = [
     { key: "object", label: t(`${U}.grants.object`), width: "w-56", cell: object },
     { key: "privileges", label: t(`${U}.grants.privileges`), wrap: true, cell: chips },
-    { key: "actions", label: t(`${U}.grants.actions`), width: "w-16", cell: revokeAll },
+    { key: "actions", label: t(`${U}.grants.actions`), hideLabel: true, width: "w-14", cell: revokeAll },
   ];
   return (
     <MonitorTable

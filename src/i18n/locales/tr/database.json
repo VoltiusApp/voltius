@@ -850,7 +850,8 @@
           "builtIn": "Yerleşik kullanıcılar ve roller silinemez",
           "noPassword": "Bu hesabın parolası olamaz",
           "noLogin": "Bu hesap oturum açamaz, bu yüzden değiştirilecek bir giriş yok",
-          "loginOnly": "Bu, bu veritabanında kullanıcısı olmayan bir sunucu girişidir; önce veritabanına ekleyin"
+          "loginOnly": "Bu, bu veritabanında kullanıcısı olmayan bir sunucu girişidir; önce veritabanına ekleyin",
+          "contained": "Kapsanan veritabanı kullanıcısının değiştirilecek bir sunucu girişi yok"
         },
         "object": {
           "server": "Sunucu"
@@ -868,7 +869,6 @@
         "loading": "Kullanıcılar ve roller okunuyor…",
         "refresh": "Yenile",
         "refreshFailed": "Yenilenemedi: {{error}}",
-        "filter": "Kullanıcıları ve rolleri filtrele",
         "choose": "Üyeliklerini ve ayrıcalıklarını görmek için bir kullanıcı veya rol seçin",
         "actions": "Eylemler",
         "review": "İfadeleri incele",
@@ -898,7 +898,8 @@
           "bypassRls": "Satır güvenliğini atlar",
           "locked": "Kilitli",
           "passwordExpired": "Parolanın süresi doldu",
-          "disabled": "Devre dışı"
+          "disabled": "Devre dışı",
+          "contained": "Kapsanan"
         },
         "action": {
           "create": "Oluştur",
@@ -996,7 +997,10 @@
           "loadingObjects": "Veritabanının nesneleri okunuyor…",
           "withGrantOption": "Verme yetkisiyle",
           "withGrantOptionHint": "Bu ayrıcalıkları başkalarına verebilir",
-          "nothing": "Bu sunucu burada verilecek ayrıcalık sunmuyor"
+          "nothing": "Bu sunucu burada verilecek ayrıcalık sunmuyor",
+          "find": "Nesne bul",
+          "noMatch": "Eşleşen nesne yok",
+          "chooseDatabase": "Bir veritabanı seçin"
         },
         "confirm": {
           "createUser": "{{name}} kullanıcısı oluşturulsun mu?",
@@ -1025,7 +1029,8 @@
           "grant": "{{name}} için ayrıcalıklar verildi",
           "revoke": "{{name}} ayrıcalıkları geri alındı",
           "addMember": "{{name}} role eklendi",
-          "removeMember": "{{name}} rolden çıkarıldı"
+          "removeMember": "{{name}} rolden çıkarıldı",
+          "kept": "Sunucu değişikliği çalıştırdı ama {{name}} hâlâ buna sahip: başka biri vermiş olabilir"
         }
       },
       "writes": {

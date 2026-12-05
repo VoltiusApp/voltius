@@ -905,7 +905,8 @@
           "builtIn": "Usuários e papéis internos não podem ser excluídos",
           "noPassword": "Esta conta não pode ter senha",
           "noLogin": "Esta conta não pode fazer login, então não há login para alternar",
-          "loginOnly": "Este é um login do servidor sem usuário neste banco de dados; adicione-o ao banco primeiro"
+          "loginOnly": "Este é um login do servidor sem usuário neste banco de dados; adicione-o ao banco primeiro",
+          "contained": "Um usuário de banco de dados independente não tem login do servidor para alterar"
         },
         "object": {
           "server": "Servidor"
@@ -923,7 +924,6 @@
         "loading": "Lendo usuários e papéis…",
         "refresh": "Atualizar",
         "refreshFailed": "Não foi possível atualizar: {{error}}",
-        "filter": "Filtrar usuários e papéis",
         "choose": "Escolha um usuário ou papel para ver suas associações e privilégios",
         "actions": "Ações",
         "review": "Revisar instruções",
@@ -953,7 +953,8 @@
           "bypassRls": "Ignora a segurança de linhas",
           "locked": "Bloqueado",
           "passwordExpired": "Senha expirada",
-          "disabled": "Desativado"
+          "disabled": "Desativado",
+          "contained": "Independente"
         },
         "action": {
           "create": "Criar",
@@ -1051,7 +1052,10 @@
           "loadingObjects": "Lendo os objetos do banco…",
           "withGrantOption": "Com opção de concessão",
           "withGrantOptionHint": "Poderá conceder esses privilégios a outros",
-          "nothing": "Este servidor não oferece privilégios para conceder aqui"
+          "nothing": "Este servidor não oferece privilégios para conceder aqui",
+          "find": "Procurar um objeto",
+          "noMatch": "Nenhum objeto corresponde",
+          "chooseDatabase": "Escolha um banco de dados"
         },
         "confirm": {
           "createUser": "Criar o usuário {{name}}?",
@@ -1080,7 +1084,8 @@
           "grant": "Privilégios concedidos a {{name}}",
           "revoke": "Privilégios revogados de {{name}}",
           "addMember": "{{name}} adicionado ao papel",
-          "removeMember": "{{name}} removido do papel"
+          "removeMember": "{{name}} removido do papel",
+          "kept": "O servidor executou a alteração, mas {{name}} ainda a tem: outra pessoa pode tê-la concedido"
         }
       },
       "writes": {

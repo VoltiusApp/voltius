@@ -1,6 +1,6 @@
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import { APPBAR_TONAL } from "./MobileHeader";
+import { APPBAR_TONAL } from "./appBar";
 
 export interface EditPrimaryAction {
   label: string;

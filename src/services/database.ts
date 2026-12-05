@@ -616,7 +616,7 @@ export function dbEndSession(sessionId: string, target: DbEndTarget, mode: DbEnd
 export interface DbPrincipalId { name: string; host: string | null }
 export type DbPrincipalKind = "user" | "role" | "login";
 export type DbPrincipalFlag =
-  | "superuser" | "createDb" | "createRole" | "replication" | "bypassRls" | "locked" | "passwordExpired" | "disabled";
+  | "superuser" | "createDb" | "createRole" | "replication" | "bypassRls" | "locked" | "passwordExpired" | "disabled" | "contained";
 export interface DbPrincipal {
   id: DbPrincipalId;
   kind: DbPrincipalKind;
@@ -638,7 +638,7 @@ export type DbUsersNote =
 export interface DbUsersOverview { principals: DbPrincipal[]; grantable: DbPrivilegeSet[]; notes: DbUsersNote[] }
 export type DbPrincipalChange =
   | { kind: "create"; name: string; host: string | null; role: boolean; login: boolean; password: string | null; forLogin: string | null }
-  | { kind: "drop"; id: DbPrincipalId }
+  | { kind: "drop"; id: DbPrincipalId; principal: DbPrincipalKind }
   | { kind: "password"; id: DbPrincipalId; password: string }
   | { kind: "setLogin"; id: DbPrincipalId; enabled: boolean }
   | { kind: "grant"; id: DbPrincipalId; object: DbGrantObject; privileges: string[]; grantOption: boolean }
@@ -649,8 +649,9 @@ export function dbUsers(sessionId: string, database: string | null): Promise<DbU
   return invoke("db_users", { sessionId, database });
 }
 
-export function dbUserGrants(sessionId: string, database: string | null, principal: DbPrincipalId): Promise<DbGrant[]> {
-  return invoke("db_user_grants", { sessionId, database, principal });
+/** `kind` "login": a SQL Server login with no user in this database, so only its server grants. */
+export function dbUserGrants(sessionId: string, database: string | null, principal: DbPrincipalId, kind: DbPrincipalKind | null): Promise<DbGrant[]> {
+  return invoke("db_user_grants", { sessionId, database, principal, kind });
 }
 
 export function dbUserStatements(sessionId: string, database: string | null, change: DbPrincipalChange): Promise<string[]> {

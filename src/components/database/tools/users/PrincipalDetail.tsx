@@ -40,7 +40,7 @@ export function DetailHeader({ principal, choices }: { principal: DbPrincipal; c
           <span className="truncate">{nameOf(principal)}</span>
           <PrincipalBadges principal={principal} />
         </h2>
-        <p className="text-xs text-(--t-text-dim)">{principalSummary(t, principal)}</p>
+        <p className="text-xs text-(--t-text-dim)">{principalSummary(t, principal, true)}</p>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {choices.map((c) => (

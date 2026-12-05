@@ -3,7 +3,7 @@ import { create } from "zustand";
 import {
   dbUserChange, dbUserGrants, dbUsers, dbUserStatements, type DbGrant, type DbPrincipalChange, type DbPrincipalId, type DbUsersOverview,
 } from "@/services/database";
-import { changedId, principalKey, sameId, usersPrefs } from "@/lib/database/usersModel";
+import { changeKept, changedId, principalKey, sameId, usersPrefs } from "@/lib/database/usersModel";
 import { toolDatabase } from "@/components/database/tools/shared/toolDatabase";
 import { registerToolDisposer } from "@/stores/databaseTools";
 import { tabRecords } from "@/stores/databaseToolRun";
@@ -32,9 +32,12 @@ interface DatabaseUsersStore {
   select: (tabId: string, id: DbPrincipalId | null) => Promise<void>;
   setFilter: (tabId: string, filter: string) => void;
   statements: (tabId: string, change: DbPrincipalChange) => Promise<string[]>;
-  apply: (tabId: string, change: DbPrincipalChange) => Promise<void>;
+  /** "kept": the server took the change, yet what it was to remove is still there. */
+  apply: (tabId: string, change: DbPrincipalChange) => Promise<ChangeOutcome>;
   dispose: (tabId: string) => Promise<void>;
 }
+
+export type ChangeOutcome = "done" | "kept";
 
 interface Run {
   sessionId: string;
@@ -63,9 +66,10 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
     const key = principalKey(id);
     if (!run || (!force && state(tabId)?.grants[key])) return;
     const epoch = run.epoch;
+    const kind = state(tabId)?.overview?.principals.find((p) => sameId(p.id, id))?.kind ?? null;
     put(tabId, { pending: key, grantsError: null });
     try {
-      const list = await dbUserGrants(run.sessionId, databaseOf(run.sessionId, tabId), id);
+      const list = await dbUserGrants(run.sessionId, databaseOf(run.sessionId, tabId), id, kind);
       if (runs.get(tabId)?.epoch !== epoch) return;
       put(tabId, { grants: { ...state(tabId)?.grants, [key]: list } });
     } catch (e) {
@@ -141,13 +145,18 @@ export const useDatabaseUsersStore = create<DatabaseUsersStore>()((set, get) => 
       await dbUserChange(run.sessionId, databaseOf(run.sessionId, tabId), change).catch((e: unknown) => {
         throw toError(e);
       });
-      if (runs.get(tabId) !== run) return;
+      if (runs.get(tabId) !== run) return "done";
       const { selected } = usersPrefsOf.read(run.sessionId, tabId);
-      if (change.kind === "drop" && selected && sameId(selected, change.id)) usersPrefsOf.set(run.sessionId, tabId, { selected: null });
+      const key = principalKey(changedId(change));
+      if (change.kind === "create") usersPrefsOf.set(run.sessionId, tabId, { selected: changedId(change) });
+      else if (change.kind === "drop" && selected && sameId(selected, change.id)) usersPrefsOf.set(run.sessionId, tabId, { selected: null });
       run.epoch++;
-      const { [principalKey(changedId(change))]: _, ...rest } = state(tabId)?.grants ?? {};
+      const { [key]: _, ...rest } = state(tabId)?.grants ?? {};
       put(tabId, { grants: rest, pending: null });
       await refresh(tabId, false);
+      const after = state(tabId);
+      if (!after?.overview || after.error) return "done";
+      return changeKept(change, after.overview.principals, after.grants[key]) ? "kept" : "done";
     },
 
     dispose: async (tabId) => {

@@ -62,6 +62,8 @@ export interface MonitorColumn<T> {
   width?: string;
   /** Wraps onto more lines instead of truncating. */
   wrap?: boolean;
+  /** For a column of icon buttons: the header names it to screen readers only. */
+  hideLabel?: boolean;
 }
 
 const CELL = "px-3 py-1.5 border-b border-b-(--t-border) text-left align-middle";
@@ -81,7 +83,9 @@ export function MonitorTable<T>({ columns, minWidth, rows, rowKey, rowProps, emp
         <thead className="sticky top-0 z-10 bg-(--t-bg-card)">
           <tr>
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={`${CELL} ${c.width ?? ""} text-xs font-semibold truncate text-(--t-text-secondary)`}>{c.label}</th>
+              <th key={c.key} scope="col" className={`${CELL} ${c.width ?? ""} text-xs font-semibold truncate text-(--t-text-secondary)`}>
+                {c.hideLabel ? <span className="sr-only">{c.label}</span> : c.label}
+              </th>
             ))}
           </tr>
         </thead>

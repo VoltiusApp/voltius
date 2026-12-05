@@ -960,7 +960,8 @@
           "builtIn": "Vestavěné uživatele a role nelze odstranit",
           "noPassword": "Tento účet nemůže mít heslo",
           "noLogin": "Tento účet se nemůže přihlásit, takže není co přepínat",
-          "loginOnly": "Toto je přihlášení k serveru bez uživatele v této databázi; nejprve ho do databáze přidejte"
+          "loginOnly": "Toto je přihlášení k serveru bez uživatele v této databázi; nejprve ho do databáze přidejte",
+          "contained": "Uživatel obsažené databáze nemá přihlášení k serveru, které by šlo změnit"
         },
         "object": {
           "server": "Server"
@@ -978,7 +979,6 @@
         "loading": "Načítání uživatelů a rolí…",
         "refresh": "Obnovit",
         "refreshFailed": "Obnovení se nezdařilo: {{error}}",
-        "filter": "Filtrovat uživatele a role",
         "choose": "Vyberte uživatele nebo roli a uvidíte jejich členství a oprávnění",
         "actions": "Akce",
         "review": "Zkontrolovat příkazy",
@@ -1008,7 +1008,8 @@
           "bypassRls": "Obchází zabezpečení řádků",
           "locked": "Uzamčeno",
           "passwordExpired": "Heslo vypršelo",
-          "disabled": "Zakázáno"
+          "disabled": "Zakázáno",
+          "contained": "Obsažený"
         },
         "action": {
           "create": "Vytvořit",
@@ -1106,7 +1107,10 @@
           "loadingObjects": "Načítání objektů databáze…",
           "withGrantOption": "S právem dalšího udělení",
           "withGrantOptionHint": "Bude moci tato oprávnění udělit dalším",
-          "nothing": "Tento server zde nenabízí žádná oprávnění k udělení"
+          "nothing": "Tento server zde nenabízí žádná oprávnění k udělení",
+          "find": "Najít objekt",
+          "noMatch": "Žádný objekt neodpovídá",
+          "chooseDatabase": "Vyberte databázi"
         },
         "confirm": {
           "createUser": "Vytvořit uživatele {{name}}?",
@@ -1135,7 +1139,8 @@
           "grant": "Oprávnění pro {{name}} udělena",
           "revoke": "Oprávnění pro {{name}} odebrána",
           "addMember": "{{name}} přidán do role",
-          "removeMember": "{{name}} odebrán z role"
+          "removeMember": "{{name}} odebrán z role",
+          "kept": "Server změnu provedl, ale {{name}} ji stále má: mohl ji udělit někdo jiný"
         }
       },
       "writes": {

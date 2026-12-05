@@ -19,6 +19,7 @@ import { useDatabaseUsersStore } from "./databaseUsersStore";
 import { activeTab, hostDrafts, useDatabaseStore } from "./databaseStore";
 import { disposeTool } from "./databaseTools";
 import { useSessionStore } from "./sessionStore";
+import { useDatabaseWorkbenchStore } from "./databaseWorkbenchStore";
 import { held as heldCall } from "@/test/held";
 
 const SID = "s1";
@@ -60,6 +61,7 @@ beforeEach(() => {
   db.dbUserGrants.mockImplementation(async (_s: string, _d: string | null, who: DbPrincipalId) => [table(`SELECT:${who.name}`)]);
   db.dbUserChange.mockResolvedValue(undefined);
   useDatabaseUsersStore.setState({ users: {} });
+  useDatabaseWorkbenchStore.setState({ drafts: {} });
   useSessionStore.setState({ sessions: [{ id: SID, connectionId: "c1", connectionName: "db", status: "connected", type: "database" }], activeSessionId: SID });
   useDatabaseStore.setState({ sessions: {} });
   useDatabaseStore.getState().ensure(SID, "postgres");
@@ -142,7 +144,7 @@ describe("databaseUsersStore selection", () => {
     await store().select(tabId, id("bob"));
     await store().select(tabId, id("ann"));
     expect(db.dbUserGrants).toHaveBeenCalledTimes(2);
-    expect(db.dbUserGrants).toHaveBeenNthCalledWith(1, SID, null, id("ann"));
+    expect(db.dbUserGrants).toHaveBeenNthCalledWith(1, SID, null, id("ann"), "user");
     expect(current().pending).toBeNull();
   });
 
@@ -244,7 +246,7 @@ describe("databaseUsersStore changes", () => {
     await store().select(tabId, id("ann"));
     db.dbUsers.mockResolvedValueOnce(overview("ann", "bob", "cy"));
     db.dbUserGrants.mockResolvedValueOnce([table("SELECT:after")]);
-    await store().apply(tabId, grant);
+    await expect(store().apply(tabId, grant)).resolves.toBe("done");
     expect(db.dbUserChange).toHaveBeenCalledWith(SID, null, grant);
     expect(current().overview?.principals).toHaveLength(3);
     expect(current().grants.ann).toEqual([table("SELECT:after")]);
@@ -268,15 +270,26 @@ describe("databaseUsersStore changes", () => {
     await store().apply(tabId, create);
     expect(db.dbUserChange).toHaveBeenCalledWith(SID, null, create);
     expect(current().overview?.principals.map((p) => p.id.name)).toEqual(["ann", "bob", "cy"]);
+    expect(saved()?.selected).toEqual(id("cy"));
+    expect(current().grants.cy).toEqual([table("SELECT:cy")]);
     expect(current().grants.ann).toEqual([table("SELECT:ann")]);
     expect(current().error).toBeNull();
+  });
+
+  it("says a revoke the server ran without removing the grant was kept", async () => {
+    await watched();
+    await store().select(tabId, id("ann"));
+    const revoke: DbPrincipalChange = { kind: "revoke", id: id("ann"), object: table("x").object, privileges: ["SELECT:ann"] };
+    await expect(store().apply(tabId, revoke)).resolves.toBe("kept");
+    db.dbUserGrants.mockResolvedValueOnce([]);
+    await expect(store().apply(tabId, revoke)).resolves.toBe("done");
   });
 
   it("clears the selection when its principal is dropped", async () => {
     await watched();
     await store().select(tabId, id("ann"));
     db.dbUsers.mockResolvedValueOnce(overview("bob"));
-    await store().apply(tabId, { kind: "drop", id: id("ann") });
+    await store().apply(tabId, { kind: "drop", id: id("ann"), principal: "user" });
     expect(saved()?.selected).toBeNull();
     expect(current().grants.ann).toBeUndefined();
     expect(db.dbUserGrants).toHaveBeenCalledTimes(1);
@@ -287,7 +300,7 @@ describe("databaseUsersStore changes", () => {
     await store().select(tabId, id("ann"));
     const before = current();
     db.dbUserChange.mockRejectedValueOnce("role \"ann\" owns objects");
-    await expect(store().apply(tabId, { kind: "drop", id: id("ann") })).rejects.toThrow("role \"ann\" owns objects");
+    await expect(store().apply(tabId, { kind: "drop", id: id("ann"), principal: "user" })).rejects.toThrow("role \"ann\" owns objects");
     expect(current().overview).toBe(before.overview);
     expect(current().grants).toBe(before.grants);
     expect(saved()?.selected).toEqual(id("ann"));
@@ -327,8 +340,8 @@ describe("databaseUsersStore disposal", () => {
   it("refuses a preview or a change for a tab that is gone", async () => {
     await watched();
     await store().dispose(tabId);
-    await expect(store().statements(tabId, { kind: "drop", id: id("ann") })).rejects.toThrow();
-    await expect(store().apply(tabId, { kind: "drop", id: id("ann") })).rejects.toThrow();
+    await expect(store().statements(tabId, { kind: "drop", id: id("ann"), principal: "user" })).rejects.toThrow();
+    await expect(store().apply(tabId, { kind: "drop", id: id("ann"), principal: "user" })).rejects.toThrow();
     expect(db.dbUserChange).not.toHaveBeenCalled();
   });
 

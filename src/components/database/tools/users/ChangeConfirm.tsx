@@ -6,6 +6,7 @@ import { describeError } from "@/services/backendErrors";
 import { appToast } from "@/services/appToast";
 import { isProduction } from "@/lib/database/engines";
 import { toError } from "@/stores/databaseStore";
+import type { ChangeOutcome } from "@/stores/databaseUsersStore";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { hostLine } from "../../shared/useProductionConfirm";
@@ -14,7 +15,7 @@ import { U, changeKey, changeName, destructive } from "./usersParts";
 
 export interface ChangeRunner {
   statements: (change: DbPrincipalChange) => Promise<string[]>;
-  apply: (change: DbPrincipalChange) => Promise<void>;
+  apply: (change: DbPrincipalChange) => Promise<ChangeOutcome>;
 }
 
 export function ChangeConfirm({ change, connection, runner, mobile, onCancel, onDone }: {
@@ -49,8 +50,8 @@ export function ChangeConfirm({ change, connection, runner, mobile, onCancel, on
     setBusy(true);
     setError(null);
     try {
-      await runner.apply(change);
-      appToast("success", t(`${U}.done.${key}`, { name: who }));
+      const kept = (await runner.apply(change)) === "kept";
+      appToast(kept ? "warning" : "success", t(`${U}.done.${kept ? "kept" : key}`, { name: who }));
       onDone();
     } catch (e) {
       setError(describeError(toError(e), t));

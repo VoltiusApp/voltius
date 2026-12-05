@@ -795,7 +795,8 @@
           "builtIn": "内置用户和角色不能删除",
           "noPassword": "此账户不能设置密码",
           "noLogin": "此账户无法登录，因此没有可切换的登录",
-          "loginOnly": "这是在此数据库中没有用户的服务器登录名；请先将其添加到数据库"
+          "loginOnly": "这是在此数据库中没有用户的服务器登录名；请先将其添加到数据库",
+          "contained": "包含数据库用户没有可更改的服务器登录名"
         },
         "object": {
           "server": "服务器"
@@ -813,7 +814,6 @@
         "loading": "正在读取用户和角色…",
         "refresh": "刷新",
         "refreshFailed": "刷新失败：{{error}}",
-        "filter": "筛选用户和角色",
         "choose": "选择一个用户或角色以查看其成员关系和权限",
         "actions": "操作",
         "review": "查看语句",
@@ -843,7 +843,8 @@
           "bypassRls": "绕过行级安全",
           "locked": "已锁定",
           "passwordExpired": "密码已过期",
-          "disabled": "已禁用"
+          "disabled": "已禁用",
+          "contained": "包含用户"
         },
         "action": {
           "create": "创建",
@@ -941,7 +942,10 @@
           "loadingObjects": "正在读取数据库对象…",
           "withGrantOption": "允许转授",
           "withGrantOptionHint": "它可以将这些权限授予他人",
-          "nothing": "此服务器在这里没有可授予的权限"
+          "nothing": "此服务器在这里没有可授予的权限",
+          "find": "查找对象",
+          "noMatch": "没有匹配的对象",
+          "chooseDatabase": "选择一个数据库"
         },
         "confirm": {
           "createUser": "创建用户 {{name}}？",
@@ -970,7 +974,8 @@
           "grant": "已向 {{name}} 授予权限",
           "revoke": "已撤销 {{name}} 的权限",
           "addMember": "已将 {{name}} 添加到角色",
-          "removeMember": "已将 {{name}} 从角色移除"
+          "removeMember": "已将 {{name}} 从角色移除",
+          "kept": "服务器已执行，但 {{name}} 仍然拥有它：可能是其他人授予的"
         }
       },
       "writes": {

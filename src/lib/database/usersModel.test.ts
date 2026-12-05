@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DbGrant, DbGrantObject, DbPrincipal, DbPrincipalId, DbSchemaTree } from "@/services/database";
 import {
-  actionBlocked, filterPrincipals, grantTargets, groupGrants, loginEnabled, membersOf, nameProblem, objectLabel, passwordProblem, principalKey, roleTargets, sortPrincipals,
+  actionBlocked, changeKept, filterPrincipals, grantTargets, groupGrants, loginEnabled, membersOf, nameProblem, objectLabel, passwordProblem, principalKey, roleTargets, sortPrincipals,
   usersPrefs, USERS_DEFAULTS, type UsersContext,
 } from "./usersModel";
 
@@ -214,10 +214,36 @@ describe("actionBlocked", () => {
     expect(actionBlocked("password", off, { ...ctx, engine: "mssql" })).toBeNull();
   });
 
-  it("keeps grants, revokes and memberships off a login with no user in this database", () => {
+  it("keeps grants and memberships off a login with no user in this database, but revokes its server grants", () => {
     const login = principal("lg", { kind: "login" });
-    for (const action of ["grant", "revoke", "member"] as const) expect(actionBlocked(action, login, { ...ctx, engine: "mssql" })).toBe(`${R}.loginOnly`);
+    for (const action of ["grant", "member"] as const) expect(actionBlocked(action, login, { ...ctx, engine: "mssql" })).toBe(`${R}.loginOnly`);
+    expect(actionBlocked("revoke", login, { ...ctx, engine: "mssql" })).toBeNull();
     expect(actionBlocked("drop", login, { ...ctx, engine: "mssql" })).toBeNull();
+  });
+
+  it("gives a SQL Server contained user no server login to change", () => {
+    const contained = principal("cu", { flags: ["contained"] });
+    for (const action of ["password", "login"] as const) expect(actionBlocked(action, contained, { ...ctx, engine: "mssql" })).toBe(`${R}.contained`);
+    expect(actionBlocked("grant", contained, { ...ctx, engine: "mssql" })).toBeNull();
+  });
+});
+
+describe("changeKept", () => {
+  const table = object("table", "app", "orders");
+  const revoke = { kind: "revoke" as const, id: id("u"), object: table, privileges: ["SELECT", "UPDATE"] };
+
+  it("holds when a revoked privilege on that object is still listed", () => {
+    expect(changeKept(revoke, [], [grant(table, "UPDATE")])).toBe(true);
+    expect(changeKept(revoke, [], [grant(table, "INSERT"), grant(object("table", "app", "other"), "SELECT")])).toBe(false);
+    expect(changeKept(revoke, [], undefined)).toBe(false);
+  });
+
+  it("holds when the member is still in the role it left, and never for other changes", () => {
+    const leave = { kind: "membership" as const, id: id("u"), role: id("staff"), add: false };
+    expect(changeKept(leave, [principal("u", { memberOf: [id("staff")] })], undefined)).toBe(true);
+    expect(changeKept(leave, [principal("u")], undefined)).toBe(false);
+    expect(changeKept({ ...leave, add: true }, [principal("u", { memberOf: [id("staff")] })], undefined)).toBe(false);
+    expect(changeKept({ kind: "drop", id: id("u"), principal: "user" }, [principal("u")], undefined)).toBe(false);
   });
 });
 

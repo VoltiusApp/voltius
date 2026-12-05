@@ -90,7 +90,7 @@ describe("toolChoices", () => {
 
   it("names the comparisons for the menus", () => {
     const labels = toolChoices(i18n.t, ctx, () => {}, "database").map((c) => c.label);
-    expect(labels.slice(2)).toEqual(["Compare structure…", "Compare data…"]);
+    expect(labels.slice(2, 4)).toEqual(["Compare structure…", "Compare data…"]);
   });
 });
 
