@@ -29,13 +29,13 @@ use voltius_db::{
     CopySummary, CopyTarget, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest,
     DataDiffSummary, DbError, DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource,
     EditTarget, EndMode, EndOutcome, EndTarget, Engine, ExecOptions, ExecSummary, ExportFormat,
-    ImportProgress, ImportRequest, ImportSummary, ObjectRef, Origin, RestoreOptions,
-    RestorePreview, RestoreProgress, RestoreScript, RestoreSummary, ResultSink, RowChange,
-    RowFilter, RowValues, RowsChunk, RowsRequest, SchemaDiff, SchemaSnapshot, SchemaTree,
-    ServerActivity, ServerLock, ServerSession, Session, SnapshotProgress, TableDetails, TableRef,
-    TlsMode, TlsOptions, Transport, TxState, Value, WriteEffects,
+    Grant, ImportProgress, ImportRequest, ImportSummary, ObjectRef, Origin, PrincipalChange,
+    PrincipalId, PrincipalKind, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
+    RestoreSummary, ResultSink, RowChange, RowFilter, RowValues, RowsChunk, RowsRequest,
+    SchemaDiff, SchemaSnapshot, SchemaTree, ServerActivity, ServerLock, ServerSession, Session,
+    SnapshotProgress, TableDetails, TableRef, TlsMode, TlsOptions, Transport, TxState,
+    UsersOverview, Value, WriteEffects,
 };
-use voltius_db::{Grant, PrincipalChange, PrincipalId, UsersOverview};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const BATCH_ROWS: usize = 500;
@@ -1784,10 +1784,11 @@ pub async fn db_user_grants(
     session_id: String,
     database: Option<String>,
     principal: PrincipalId,
+    kind: Option<PrincipalKind>,
 ) -> Result<Vec<Grant>, AppError> {
     let host = sessions.get(&session_id)?;
     host.with_session(database, move |session| {
-        Box::pin(async move { Ok(session.principal_grants(&principal).await?) })
+        Box::pin(async move { Ok(session.principal_grants(&principal, kind).await?) })
     })
     .await
 }
@@ -1801,7 +1802,7 @@ pub async fn db_user_statements(
 ) -> Result<Vec<String>, AppError> {
     let host = sessions.get(&session_id)?;
     host.with_session(database, move |session| {
-        Box::pin(async move { Ok(session.principal_statements(&change)?) })
+        Box::pin(async move { Ok(session.principal_statements(&change).await?) })
     })
     .await
 }
@@ -2909,6 +2910,7 @@ mod tests {
                 name: "app".into(),
                 host: None,
             },
+            principal: PrincipalKind::User,
         };
         let refused = host.change_principal(None, change).await.unwrap_err();
         assert_eq!(refused.code(), Some(ErrorCode::DbReadOnly));

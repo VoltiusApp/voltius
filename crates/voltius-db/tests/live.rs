@@ -2870,18 +2870,26 @@ async fn check_monitor_locks(case: &Case, opts: &ConnectOptions, monitor: &mut d
 
 const MONITOR_LIMITED: &str = "voltius_monitor_limited";
 
-async fn kept_trying(session: &mut dyn Session, sql: &str) -> bool {
-    for _ in 0..40 {
-        if session
-            .execute(sql, &EXEC, &mut Collected::default())
-            .await
-            .is_ok()
-        {
-            return true;
+// Whether `$attempt` came true within ten seconds of trying again.
+macro_rules! retrying {
+    ($attempt:expr) => {{
+        let mut done = false;
+        for _ in 0..40 {
+            if $attempt {
+                done = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
         }
-        tokio::time::sleep(Duration::from_millis(250)).await;
-    }
-    false
+        done
+    }};
+}
+
+async fn kept_trying(session: &mut dyn Session, sql: &str) -> bool {
+    retrying!(session
+        .execute(sql, &EXEC, &mut Collected::default())
+        .await
+        .is_ok())
 }
 
 async fn retried(session: &mut dyn Session, sql: &str) {
@@ -3141,18 +3149,15 @@ fn login_state(id: &PrincipalId, enabled: bool) -> PrincipalChange {
 
 async fn apply_principal(session: &mut dyn Session, change: &PrincipalChange) {
     if let Err(e) = session.change_principal(change).await {
-        panic!("{:?} failed: {e:?}", session.principal_statements(change));
+        let preview = session.principal_statements(change).await;
+        panic!("{preview:?} failed: {e:?}");
     }
 }
 
 async fn retried_change(session: &mut dyn Session, change: &PrincipalChange) {
-    for _ in 0..40 {
-        if session.change_principal(change).await.is_ok() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(250)).await;
+    if !retrying!(session.change_principal(change).await.is_ok()) {
+        apply_principal(session, change).await;
     }
-    apply_principal(session, change).await;
 }
 
 async fn find_principal(session: &mut dyn Session, id: &PrincipalId) -> Option<Principal> {
@@ -3181,11 +3186,16 @@ async fn try_open(opts: &ConnectOptions) -> Result<Box<dyn Session>, DbError> {
 
 // Dropping a SQL Server user keeps its login, listed on its own until dropped in turn.
 async fn drop_account(admin: &mut dyn Session, id: &PrincipalId, login: Option<&PrincipalId>) {
-    let drop = |id: &PrincipalId| PrincipalChange::Drop { id: id.clone() };
-    apply_principal(admin, &drop(id)).await;
+    let drop = |listed: Principal| PrincipalChange::Drop {
+        id: listed.id,
+        principal: listed.kind,
+    };
+    let account = principal_of(admin, id).await;
+    apply_principal(admin, &drop(account)).await;
     if let Some(login) = login {
-        assert_eq!(principal_of(admin, login).await.kind, PrincipalKind::Login);
-        retried_change(admin, &drop(login)).await;
+        let listed = principal_of(admin, login).await;
+        assert_eq!(listed.kind, PrincipalKind::Login);
+        retried_change(admin, &drop(listed)).await;
     }
     for gone in std::iter::once(id).chain(login) {
         let left = find_principal(admin, gone).await;
@@ -3216,7 +3226,9 @@ async fn drop_user_fixtures(engine: Engine, admin: &mut dyn Session) {
             for name in &quoted {
                 statements.push(format!("DROP USER IF EXISTS {name}"));
             }
-            statements.push(format!("DROP ROLE IF EXISTS {role}"));
+            for role in [role, &quote_ident(engine, LOGIN)] {
+                statements.push(format!("DROP ROLE IF EXISTS {role}"));
+            }
         }
     }
     for sql in statements {
@@ -3249,7 +3261,7 @@ async fn check_limited_view(engine: Engine, session: &mut dyn Session, user: &Pr
     if let Some(note) = note {
         assert!(overview.notes.contains(&note), "{:?}", overview.notes);
     }
-    session.principal_grants(user).await.unwrap();
+    session.principal_grants(user, None).await.unwrap();
 }
 
 const MSSQL_SERVER_GRANT: &str = "VIEW SERVER STATE";
@@ -3272,7 +3284,7 @@ async fn fixture_grants(
     fixtures: &UserFixtures,
     id: &PrincipalId,
 ) -> Vec<Grant> {
-    let grants = session.principal_grants(id).await.unwrap();
+    let grants = session.principal_grants(id, None).await.unwrap();
     let ours = grants
         .into_iter()
         .filter(|g| on_fixtures(engine, fixtures, g));
@@ -3376,6 +3388,42 @@ async fn check_role_guards(
     };
     let password = refusal_of(admin, &new_password(role, SECOND_PASSWORD)).await;
     assert_eq!(password, expected);
+    if is_mysql(engine) {
+        let unlock = refusal_of(admin, &login_state(role, true)).await;
+        assert_eq!(unlock, "A role can't log in");
+        assert!(!principal_of(admin, role).await.can_login);
+    }
+}
+
+// A login with no user here, beside a same-named role: its grants and its drop leave the role be.
+async fn check_login_beside_role(admin: &mut dyn Session) {
+    let engine = Engine::Mssql;
+    let id = user_id(engine, LOGIN);
+    let quoted = quote_ident(engine, LOGIN);
+    let password = sql_literal(engine, &Value::Text(FIRST_PASSWORD.into()));
+    for sql in [
+        format!("CREATE LOGIN {quoted} WITH PASSWORD = {password}"),
+        format!("CREATE ROLE {quoted}"),
+        format!("GRANT SELECT ON OBJECT::voltius_u_s.t TO {quoted}"),
+    ] {
+        collect(admin, &sql, EXEC).await;
+    }
+    let login = Some(PrincipalKind::Login);
+    let grants = admin.principal_grants(&id, login).await.unwrap();
+    let server_only = grants
+        .iter()
+        .all(|g| g.object.kind == GrantObjectKind::Server);
+    assert!(server_only, "{grants:?}");
+    let drop = |principal| PrincipalChange::Drop {
+        id: id.clone(),
+        principal,
+    };
+    retried_change(admin, &drop(PrincipalKind::Login)).await;
+    let name = sql_literal(engine, &Value::Text(LOGIN.into()));
+    let logins = format!("SELECT COUNT(*) FROM sys.server_principals WHERE name = {name}");
+    assert_eq!(first_cell(admin, &logins).await, Value::Int(0));
+    assert_eq!(principal_of(admin, &id).await.kind, PrincipalKind::Role);
+    apply_principal(admin, &drop(PrincipalKind::Role)).await;
 }
 
 async fn check_mapped_login(opts: &ConnectOptions, admin: &mut dyn Session) {
@@ -3414,7 +3462,7 @@ async fn check_failed_change_leaves_session_idle(engine: Engine, admin: &mut dyn
         }
         _ => membership(&atomic, &user_id(engine, "voltius_u_missing"), true),
     };
-    let statements = admin.principal_statements(&failing).unwrap();
+    let statements = admin.principal_statements(&failing).await.unwrap();
     assert!(
         admin.change_principal(&failing).await.is_err(),
         "{statements:?}"
@@ -3490,10 +3538,14 @@ async fn users_round_trip(engine: Engine, opts: &ConnectOptions, admin: &mut dyn
     let mut read_only = opts.clone();
     read_only.read_only = true;
     let mut guarded = open(&read_only, false).await;
-    let drop_user = PrincipalChange::Drop { id: user.clone() };
+    let drop_user = PrincipalChange::Drop {
+        id: user.clone(),
+        principal: PrincipalKind::User,
+    };
     let refused = guarded.change_principal(&drop_user).await.unwrap_err();
     assert_eq!(refused.kind, DbErrorKind::ReadOnly);
-    assert_eq!(guarded.principal_statements(&drop_user).unwrap().len(), 1);
+    let preview = guarded.principal_statements(&drop_user).await.unwrap();
+    assert_eq!(preview.len(), 1);
     assert!(find_principal(guarded.as_mut(), &user).await.is_some());
     guarded.close().await;
 
@@ -3528,6 +3580,7 @@ async fn users_round_trip(engine: Engine, opts: &ConnectOptions, admin: &mut dyn
     apply_principal(admin, &membership(&hostile, &role, false)).await;
     if engine == Engine::Mssql {
         check_mapped_login(opts, admin).await;
+        check_login_beside_role(admin).await;
     }
     let logins = engine == Engine::Mssql;
     drop_account(admin, &hostile, logins.then_some(&hostile)).await;
@@ -3665,8 +3718,12 @@ async fn mariadb() {
     suite(&MARIADB).await;
 }
 
+// Its DDL and statistics in master deadlock (1205) against the copy test's when both run at once.
+static SQL_SERVER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[tokio::test]
 async fn mssql() {
+    let _alone = SQL_SERVER.lock().await;
     suite(&MSSQL).await;
 }
 
@@ -4125,6 +4182,7 @@ async fn check_copy_rolls_back(dir: &std::path::Path) {
 
 #[tokio::test]
 async fn copies_tables_across_engines() {
+    let _alone = SQL_SERVER.lock().await;
     let dir = tempfile::tempdir().unwrap();
     let engines = [
         Engine::Postgres,

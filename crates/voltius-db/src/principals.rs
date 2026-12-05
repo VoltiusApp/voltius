@@ -33,6 +33,7 @@ pub enum PrincipalFlag {
     Locked,
     PasswordExpired,
     Disabled,
+    Contained,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -130,6 +131,7 @@ pub enum PrincipalChange {
     },
     Drop {
         id: PrincipalId,
+        principal: PrincipalKind,
     },
     Password {
         id: PrincipalId,
@@ -161,6 +163,8 @@ const MASK: &str = "********";
 const DISABLE_SELF: &str = "You can't disable the login you are connected as";
 const ROLE_PASSWORD: &str = "A role has no password";
 const ROLES_HAVE_MEMBERS: &str = "Only a role can have members";
+const ROLE_LOGIN: &str = "A role can't log in";
+const KIND_CHANGED: &str = "That principal changed on the server; refresh the list and try again";
 const NAME_LIMIT: usize = 128;
 
 fn server(engine: Engine) -> Result<Server, DbError> {
@@ -240,7 +244,8 @@ fn mssql_principals() -> String {
         "SELECT dp.name, NULL, CASE WHEN dp.type = 'R' THEN 'role' ELSE 'user' END, \
          CASE WHEN dp.type <> 'R' AND dp.authentication_type IN (1, 2, 3) \
          AND COALESCE(sp.is_disabled, 0) = 0 THEN 1 ELSE 0 END, \
-         CONCAT(CASE WHEN dp.name = 'dbo' THEN 'superuser,' END, {MSSQL_LOGIN_FLAGS}) \
+         CONCAT(CASE WHEN dp.name = 'dbo' THEN 'superuser,' END, \
+         CASE WHEN dp.authentication_type = 2 THEN 'contained,' END, {MSSQL_LOGIN_FLAGS}) \
          FROM sys.database_principals dp \
          LEFT JOIN sys.server_principals sp ON sp.sid = dp.sid AND dp.type <> 'R' \
          WHERE dp.type IN ('S', 'U', 'G', 'E', 'X', 'R') \
@@ -376,9 +381,21 @@ fn mssql_login_sql() -> String {
     )
 }
 
-fn mssql_grants() -> String {
+// A login row has no database principal here, so a same-named one's grants aren't its own.
+fn mssql_grants(login: bool) -> String {
     let state = "CASE pe.state WHEN 'D' THEN 'denied' WHEN 'W' THEN 'withGrantOption' \
         ELSE 'granted' END";
+    let server = |sid: &str| {
+        format!(
+            "SELECT 'server', NULL, NULL, NULL, pe.permission_name, {state} \
+             FROM sys.server_permissions pe \
+             JOIN sys.server_principals sp ON sp.principal_id = pe.grantee_principal_id \
+             WHERE sp.sid = {sid} AND pe.class = 100 ORDER BY 1, 2, 3, 4, 5"
+        )
+    };
+    if login {
+        return server("SUSER_SID(@P1)");
+    }
     format!(
         "SELECT CASE WHEN pe.class = 0 THEN 'database' WHEN pe.class = 3 THEN 'schema' \
          WHEN pe.minor_id <> 0 THEN 'column' \
@@ -392,12 +409,8 @@ fn mssql_grants() -> String {
          FROM sys.database_permissions pe \
          JOIN sys.database_principals pr ON pr.principal_id = pe.grantee_principal_id \
          LEFT JOIN sys.all_objects o ON pe.class = 1 AND o.object_id = pe.major_id \
-         WHERE pr.name = @P1 AND pe.class IN (0, 1, 3) \
-         UNION ALL SELECT 'server', NULL, NULL, NULL, pe.permission_name, {state} \
-         FROM sys.server_permissions pe \
-         JOIN sys.server_principals sp ON sp.principal_id = pe.grantee_principal_id \
-         WHERE sp.sid = {MSSQL_LOGIN_SID} AND pe.class = 100 \
-         ORDER BY 1, 2, 3, 4, 5"
+         WHERE pr.name = @P1 AND pe.class IN (0, 1, 3) UNION ALL {}",
+        server(MSSQL_LOGIN_SID)
     )
 }
 
@@ -407,7 +420,7 @@ struct GrantQuery {
     optional: bool,
 }
 
-fn grant_queries(server: Server, id: &PrincipalId) -> Vec<GrantQuery> {
+fn grant_queries(server: Server, id: &PrincipalId, kind: Option<PrincipalKind>) -> Vec<GrantQuery> {
     let name = Some(id.name.clone());
     let one = |sql| GrantQuery {
         sql,
@@ -416,7 +429,7 @@ fn grant_queries(server: Server, id: &PrincipalId) -> Vec<GrantQuery> {
     };
     match server {
         Server::Postgres => vec![one(pg_grants())],
-        Server::Mssql => vec![one(mssql_grants())],
+        Server::Mssql => vec![one(mssql_grants(kind == Some(PrincipalKind::Login)))],
         Server::Mysql | Server::Mariadb => {
             let host = id.host.clone().unwrap_or_default();
             // information_schema names a grantee 'user'@'host', a MariaDB role just 'role'.
@@ -670,9 +683,10 @@ pub(crate) async fn grants<D: Driver>(
     driver: &mut D,
     engine: Engine,
     id: &PrincipalId,
+    kind: Option<PrincipalKind>,
 ) -> Result<Vec<Grant>, DbError> {
     let mut grants = Vec::new();
-    for query in grant_queries(server(engine)?, id) {
+    for query in grant_queries(server(engine)?, id, kind) {
         let read = bound_rows(driver, &query.sql, &query.params).await;
         let rows = match settled(read)? {
             Ok((rows, _)) => rows,
@@ -830,11 +844,15 @@ fn grantable(server: Server) -> Vec<PrivilegeSet> {
     OFFERED.into_iter().filter_map(set).collect()
 }
 
-// Revoking takes any listed privilege, so it is checked by shape: a bare keyword phrase.
+const CLAUSE_WORDS: [&str; 10] = [
+    "ON", "TO", "FROM", "GRANT", "REVOKE", "DENY", "WITH", "EXEC", "AS", "CASCADE",
+];
+
+// Revoking takes any listed privilege, so it is checked by shape: keywords that start no clause.
 fn keyword(privilege: &str) -> bool {
-    let bytes = privilege.as_bytes();
-    let word = |b: &u8| b.is_ascii_uppercase() || b.is_ascii_digit() || matches!(b, b'_' | b' ');
-    (1..=64).contains(&bytes.len()) && privilege.trim() == privilege && bytes.iter().all(word)
+    let letter = |b: u8| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_';
+    let word = |w: &str| w.bytes().all(letter) && !w.is_empty() && !CLAUSE_WORDS.contains(&w);
+    (1..=64).contains(&privilege.len()) && privilege.split(' ').all(word)
 }
 
 // The list is written into the statement, so it must not be able to leave its parentheses.
@@ -914,7 +932,7 @@ fn names(change: &PrincipalChange) -> Vec<&str> {
             .chain(host.as_deref())
             .chain(for_login.as_deref())
             .collect(),
-        C::Drop { id } | C::Password { id, .. } | C::SetLogin { id, .. } => named(id).collect(),
+        C::Drop { id, .. } | C::Password { id, .. } | C::SetLogin { id, .. } => named(id).collect(),
         C::Grant { id, object, .. } | C::Revoke { id, object, .. } => named(id)
             .chain(object.schema.as_deref())
             .chain(object.name.as_deref())
@@ -988,8 +1006,10 @@ pub fn check_change(
             password.is_some(),
             for_login.is_some(),
         ),
-        C::Drop { id } if own(id) => Some("You can't drop the account you are connected as"),
-        C::Drop { id } if fixed(server, id) => Some("Built-in users and roles can't be dropped"),
+        C::Drop { id, .. } if own(id) => Some("You can't drop the account you are connected as"),
+        C::Drop { id, .. } if fixed(server, id) => {
+            Some("Built-in users and roles can't be dropped")
+        }
         C::SetLogin { id, enabled: false } if own(id) => Some(DISABLE_SELF),
         C::Password { id, .. } if mysql_family(server) && id.host.is_none() => Some(ROLE_PASSWORD),
         C::Grant { object, .. } if object.kind == GrantObjectKind::Server => {
@@ -1024,16 +1044,33 @@ struct Sql<'a> {
     engine: Engine,
     server: Server,
     mask: bool,
+    /// The SQL Server login the principal maps to, when it was read; else its own name.
     login: Option<&'a str>,
+    /// MySQL's NO_BACKSLASH_ESCAPES: only quotes are doubled, as in standard SQL.
+    standard_literals: bool,
 }
 
 impl Sql<'_> {
+    fn new(engine: Engine, mask: bool) -> Result<Self, DbError> {
+        Ok(Sql {
+            engine,
+            server: server(engine)?,
+            mask,
+            login: None,
+            standard_literals: false,
+        })
+    }
+
     fn quote(&self, name: &str) -> String {
         quote_ident(self.engine, name)
     }
 
     fn literal(&self, text: &str) -> String {
-        string_literal(self.engine, text)
+        if self.standard_literals {
+            string_literal(Engine::Postgres, text)
+        } else {
+            string_literal(self.engine, text)
+        }
     }
 
     fn principal(&self, id: &PrincipalId) -> String {
@@ -1114,21 +1151,15 @@ impl Sql<'_> {
         }
     }
 
-    fn drop_principal(&self, id: &PrincipalId) -> String {
+    fn drop_principal(&self, id: &PrincipalId, kind: PrincipalKind) -> String {
         let who = self.quote(&id.name);
-        match self.server {
-            Server::Postgres => format!("DROP ROLE {who}"),
-            Server::Mysql | Server::Mariadb if id.host.is_none() => format!("DROP ROLE {who}"),
-            Server::Mysql | Server::Mariadb => format!("DROP USER {}", self.principal(id)),
-            Server::Mssql => {
-                let name = self.literal(&id.name);
-                format!(
-                    "IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = {name} \
-                     AND type = 'R') DROP ROLE {who} \
-                     ELSE IF DATABASE_PRINCIPAL_ID({name}) IS NOT NULL DROP USER {who} \
-                     ELSE DROP LOGIN {who}"
-                )
-            }
+        match (self.server, kind) {
+            (Server::Postgres, _) => format!("DROP ROLE {who}"),
+            (Server::Mysql | Server::Mariadb, _) if id.host.is_none() => format!("DROP ROLE {who}"),
+            (Server::Mysql | Server::Mariadb, _) => format!("DROP USER {}", self.principal(id)),
+            (Server::Mssql, PrincipalKind::Role) => format!("DROP ROLE {who}"),
+            (Server::Mssql, PrincipalKind::User) => format!("DROP USER {who}"),
+            (Server::Mssql, PrincipalKind::Login) => format!("DROP LOGIN {who}"),
         }
     }
 
@@ -1289,30 +1320,9 @@ impl Sql<'_> {
     }
 }
 
-/// The statements a change runs, in order; `mask` replaces any password with asterisks.
-pub fn principal_statements(
-    engine: Engine,
-    change: &PrincipalChange,
-    mask: bool,
-) -> Result<Vec<String>, DbError> {
-    statements(engine, change, mask, None)
-}
-
-// `login`: the SQL Server login the principal maps to, when it was read; else its own name.
-fn statements(
-    engine: Engine,
-    change: &PrincipalChange,
-    mask: bool,
-    login: Option<&str>,
-) -> Result<Vec<String>, DbError> {
+fn statements(sql: &Sql, change: &PrincipalChange) -> Result<Vec<String>, DbError> {
     use PrincipalChange as C;
-    check_change(engine, change, None)?;
-    let sql = Sql {
-        engine,
-        server: server(engine)?,
-        mask,
-        login,
-    };
+    check_change(sql.engine, change, None)?;
     Ok(match change {
         C::Create {
             name,
@@ -1329,7 +1339,7 @@ fn statements(
             password.as_deref(),
             for_login.as_deref(),
         ),
-        C::Drop { id } => vec![sql.drop_principal(id)],
+        C::Drop { id, principal } => vec![sql.drop_principal(id, *principal)],
         C::Password { id, password } => vec![sql.password(id, password)],
         C::SetLogin { id, enabled } => vec![sql.set_login(id, *enabled)],
         C::Grant {
@@ -1358,7 +1368,8 @@ pub(crate) fn redacted(engine: Engine, change: &PrincipalChange, mut error: DbEr
         let literal = string_literal(engine, password);
         let start = literal.find('\'').map_or(0, |at| at + 1);
         let escaped = &literal[start..literal.len() - 1];
-        for text in [escaped, password] {
+        let standard = password.replace('\'', "''");
+        for text in [escaped, standard.as_str(), password] {
             error.message = error.message.replace(text, MASK);
         }
     }
@@ -1369,31 +1380,37 @@ pub(crate) fn redacted(engine: Engine, change: &PrincipalChange, mut error: DbEr
 fn kind_rule(
     server: Server,
     change: &PrincipalChange,
-) -> Option<(&PrincipalId, bool, &'static str)> {
+) -> Option<(&PrincipalId, &[PrincipalKind], &'static str)> {
+    use PrincipalChange as C;
+    const USER: &[PrincipalKind] = &[PrincipalKind::User];
+    const ROLE: &[PrincipalKind] = &[PrincipalKind::Role];
     match change {
-        PrincipalChange::Password { id, .. } if mysql_family(server) => {
-            Some((id, false, ROLE_PASSWORD))
-        }
+        C::Password { id, .. } if mysql_family(server) => Some((id, USER, ROLE_PASSWORD)),
+        C::SetLogin { id, enabled: true } if mysql_family(server) => Some((id, USER, ROLE_LOGIN)),
         // PostgreSQL and MySQL grant any account as a role; MariaDB and SQL Server keep roles apart.
-        PrincipalChange::Membership { role, .. }
-            if matches!(server, Server::Mariadb | Server::Mssql) =>
-        {
-            Some((role, true, ROLES_HAVE_MEMBERS))
+        C::Membership { role, .. } if matches!(server, Server::Mariadb | Server::Mssql) => {
+            Some((role, ROLE, ROLES_HAVE_MEMBERS))
+        }
+        C::Drop { id, principal } if server == Server::Mssql => {
+            Some((id, std::slice::from_ref(principal), KIND_CHANGED))
         }
         _ => None,
     }
 }
 
-async fn kind_of<D: Driver>(
+async fn kinds_of<D: Driver>(
     driver: &mut D,
     server: Server,
     id: &PrincipalId,
-) -> Result<Option<PrincipalKind>, DbError> {
+) -> Result<Vec<PrincipalKind>, DbError> {
     let Ok((rows, _)) = settled(bound_rows(driver, &principals_sql(server), &[]).await)? else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
-    let mut listed = rows.into_iter().filter_map(principal_row);
-    Ok(listed.find(|p| same(server, &p.id, id)).map(|p| p.kind))
+    let listed = rows.into_iter().filter_map(principal_row);
+    Ok(listed
+        .filter(|p| same(server, &p.id, id))
+        .map(|p| p.kind)
+        .collect())
 }
 
 fn login_subject(server: Server, change: &PrincipalChange) -> Option<&PrincipalId> {
@@ -1406,34 +1423,61 @@ fn login_subject(server: Server, change: &PrincipalChange) -> Option<&PrincipalI
     }
 }
 
+async fn first_text<D: Driver>(
+    driver: &mut D,
+    sql: &str,
+    params: &[Option<String>],
+) -> Result<Option<String>, DbError> {
+    let (rows, _) = bound_rows(driver, sql, params).await?;
+    Ok(rows.first().and_then(|row| row.first()).and_then(opt_text))
+}
+
 async fn login_of<D: Driver>(driver: &mut D, id: &PrincipalId) -> Result<String, DbError> {
-    let params = [Some(id.name.clone())];
-    let (rows, _) = bound_rows(driver, &mssql_login_sql(), &params).await?;
-    let login = rows.first().and_then(|row| row.first()).and_then(opt_text);
+    let login = first_text(driver, &mssql_login_sql(), &[Some(id.name.clone())]).await?;
     login.ok_or_else(|| refused("This user has no login"))
 }
 
-async fn run_all<D: Driver>(driver: &mut D, statements: &[String]) -> Result<(), DbError> {
-    for sql in statements {
-        driver.batch(sql).await?;
+const PG_VERSION: &str = "SELECT current_setting('server_version_num')";
+const MYSQL_MODE: &str = "SELECT @@SESSION.sql_mode";
+const SCRAM_VERSION: &str = "Setting a password here needs PostgreSQL 10 or later";
+
+// Before PostgreSQL 10 the server would store a SCRAM verifier as the password's plain text.
+async fn check_scram<D: Driver>(driver: &mut D) -> Result<(), DbError> {
+    let version = first_text(driver, PG_VERSION, &[]).await?;
+    match version.and_then(|v| v.parse::<u32>().ok()) {
+        Some(v) if v < 100_000 => Err(refused(SCRAM_VERSION)),
+        _ => Ok(()),
     }
-    Ok(())
 }
 
-// MySQL account statements commit implicitly, so each change there is one statement.
-pub(crate) async fn apply<D: Driver>(
+async fn standard_literals<D: Driver>(
+    driver: &mut D,
+    server: Server,
+    change: &PrincipalChange,
+) -> Result<bool, DbError> {
+    let mut texts = password(change).into_iter().chain(names(change));
+    if !mysql_family(server) || !texts.any(|t| t.contains('\\')) {
+        return Ok(false);
+    }
+    let mode = first_text(driver, MYSQL_MODE, &[]).await?;
+    Ok(mode.is_some_and(|m| m.contains("NO_BACKSLASH_ESCAPES")))
+}
+
+/// The statements a change runs, after every check; the preview and the run both come from here.
+pub(crate) async fn prepare<D: Driver>(
     driver: &mut D,
     engine: Engine,
     change: &PrincipalChange,
-) -> Result<(), DbError> {
+    mask: bool,
+) -> Result<Vec<String>, DbError> {
     let server = server(engine)?;
     let current = identities(driver, server).await?;
     for own in &current {
         check_change(engine, change, Some(own))?;
     }
-    if let Some((id, role_wanted, message)) = kind_rule(server, change) {
-        let kind = kind_of(driver, server, id).await?;
-        if kind.is_some_and(|k| (k == PrincipalKind::Role) != role_wanted) {
+    if let Some((id, kinds, message)) = kind_rule(server, change) {
+        let listed = kinds_of(driver, server, id).await?;
+        if !listed.is_empty() && !listed.iter().any(|k| kinds.contains(k)) {
             return Err(refused(message));
         }
     }
@@ -1442,18 +1486,46 @@ pub(crate) async fn apply<D: Driver>(
         None => None,
     };
     if let (Some(login), PrincipalChange::SetLogin { enabled: false, .. }) = (&login, change) {
-        if current.iter().any(|c| c.name.eq_ignore_ascii_case(login)) {
+        let mapped = PrincipalId {
+            name: login.clone(),
+            host: None,
+        };
+        if current.iter().any(|c| same(server, c, &mapped)) {
             return Err(refused(DISABLE_SELF));
         }
     }
-    let statements = statements(engine, change, false, login.as_deref())?;
-    let tx = if mysql_family(server) {
+    if server == Server::Postgres && password(change).is_some() {
+        check_scram(driver).await?;
+    }
+    let sql = Sql {
+        login: login.as_deref(),
+        standard_literals: standard_literals(driver, server, change).await?,
+        ..Sql::new(engine, mask)?
+    };
+    statements(&sql, change)
+}
+
+// MySQL account statements commit implicitly, so each change there is one statement.
+pub(crate) async fn apply<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    change: &PrincipalChange,
+) -> Result<(), DbError> {
+    let statements = prepare(driver, engine, change, false).await?;
+    let tx = if mysql_family(server(engine)?) {
         no_open_transaction(driver).await?;
         None
     } else {
         Some(Guard::Tx(Tx::new(engine, false, true)))
     };
     guarded!(driver, tx, run_all(driver, &statements))
+}
+
+async fn run_all<D: Driver>(driver: &mut D, statements: &[String]) -> Result<(), DbError> {
+    for sql in statements {
+        driver.batch(sql).await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1546,6 +1618,21 @@ mod tests {
         }
     }
 
+    fn principal_statements(
+        engine: Engine,
+        change: &PrincipalChange,
+        mask: bool,
+    ) -> Result<Vec<String>, DbError> {
+        statements(&Sql::new(engine, mask)?, change)
+    }
+
+    fn dropping(id: PrincipalId) -> PrincipalChange {
+        PrincipalChange::Drop {
+            id,
+            principal: PrincipalKind::User,
+        }
+    }
+
     fn sql(engine: Engine, change: &PrincipalChange) -> Vec<String> {
         principal_statements(engine, change, true).unwrap()
     }
@@ -1616,10 +1703,7 @@ mod tests {
             one(pg, &create("r", true, false, None)),
             "CREATE ROLE \"r\" WITH NOLOGIN"
         );
-        assert_eq!(
-            one(pg, &PrincipalChange::Drop { id: id("o'k") }),
-            "DROP ROLE \"o'k\""
-        );
+        assert_eq!(one(pg, &dropping(id("o'k"))), "DROP ROLE \"o'k\"");
         let disable = PrincipalChange::SetLogin {
             id: id("u"),
             enabled: false,
@@ -1696,9 +1780,7 @@ mod tests {
             one(my, &create("r", true, false, None)),
             "CREATE ROLE 'r'@'%'"
         );
-        let drop = PrincipalChange::Drop {
-            id: account("u@h", "%"),
-        };
+        let drop = dropping(account("u@h", "%"));
         assert_eq!(one(my, &drop), "DROP USER 'u@h'@'%'");
         let lock = PrincipalChange::SetLogin {
             id: account("u", "%"),
@@ -1718,10 +1800,7 @@ mod tests {
         let maria = Engine::Mariadb;
         let role = placed(create("b`t", true, false, None), "%");
         assert_eq!(one(maria, &role), "CREATE ROLE `b``t`");
-        assert_eq!(
-            one(maria, &PrincipalChange::Drop { id: id("b`t") }),
-            "DROP ROLE `b``t`"
-        );
+        assert_eq!(one(maria, &dropping(id("b`t"))), "DROP ROLE `b``t`");
         let member = PrincipalChange::Membership {
             id: account("u", "%"),
             role: id("b`t"),
@@ -1779,13 +1858,17 @@ mod tests {
             "CREATE USER [u] WITHOUT LOGIN"
         );
         assert_eq!(one(ms, &create("r", true, false, None)), "CREATE ROLE [r]");
-        assert_eq!(
-            one(ms, &PrincipalChange::Drop { id: id("o'k") }),
-            "IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'o''k' \
-             AND type = 'R') DROP ROLE [o'k] \
-             ELSE IF DATABASE_PRINCIPAL_ID(N'o''k') IS NOT NULL DROP USER [o'k] \
-             ELSE DROP LOGIN [o'k]"
-        );
+        for (principal, statement) in [
+            (PrincipalKind::User, "DROP USER [o'k]"),
+            (PrincipalKind::Role, "DROP ROLE [o'k]"),
+            (PrincipalKind::Login, "DROP LOGIN [o'k]"),
+        ] {
+            let drop = PrincipalChange::Drop {
+                id: id("o'k"),
+                principal,
+            };
+            assert_eq!(one(ms, &drop), statement);
+        }
         let enable = PrincipalChange::SetLogin {
             id: id("x]y"),
             enabled: true,
@@ -1815,7 +1898,15 @@ mod tests {
                 let change = grant(id("u"), table.clone(), &[privilege], false);
                 principal_statements(engine, &change, true).unwrap_err();
             }
-            for privilege in ["SELECT; DROP TABLE x", "select", " SELECT", "SELECT)"] {
+            for privilege in [
+                "SELECT; DROP TABLE x",
+                "select",
+                " SELECT",
+                "SELECT)",
+                "SELECT  INSERT",
+                "SELECT FROM A GRANT CONTROL TO B REVOKE SELECT",
+                "CONTROL AS DBO",
+            ] {
                 let change = revoke(id("u"), table.clone(), &[privilege]);
                 principal_statements(engine, &change, true).unwrap_err();
             }
@@ -1826,8 +1917,10 @@ mod tests {
         let schema = object(GrantObjectKind::Schema, Some("s"), None);
         let mysql_schema = revoke(account("u", "%"), schema, &["SELECT"]);
         principal_statements(Engine::Mysql, &mysql_schema, true).unwrap_err();
-        let listed = revoke(id("u"), table, &["MAINTAIN"]);
+        let listed = revoke(id("u"), table.clone(), &["MAINTAIN"]);
         principal_statements(Engine::Postgres, &listed, true).unwrap();
+        let phrase = revoke(id("u"), table, &["VIEW DEFINITION", "TAKE OWNERSHIP"]);
+        principal_statements(Engine::Mssql, &phrase, true).unwrap();
     }
 
     #[test]
@@ -1915,15 +2008,11 @@ mod tests {
         assert!(!error.message.contains("s3c"), "{}", error.message);
         assert_eq!(error.kind, DbErrorKind::Syntax);
         let unrelated = DbError::new(DbErrorKind::Syntax, "near 'DROP' at line 1");
-        let kept = redacted(
-            Engine::Mysql,
-            &PrincipalChange::Drop { id: id("u") },
-            unrelated,
-        );
+        let kept = redacted(Engine::Mysql, &dropping(id("u")), unrelated);
         assert_eq!(kept.message, "near 'DROP' at line 1");
         let other = redacted(
             Engine::Mysql,
-            &PrincipalChange::Drop { id: id("u") },
+            &dropping(id("u")),
             DbError::new(DbErrorKind::Other, "kept"),
         );
         assert_eq!(other.message, "kept");
@@ -1932,7 +2021,7 @@ mod tests {
     #[test]
     fn the_connected_account_cannot_drop_or_disable_itself() {
         let me = id("alice");
-        let drop = PrincipalChange::Drop { id: id("alice") };
+        let drop = dropping(id("alice"));
         refusal(Engine::Postgres, &drop, Some(&me));
         let disable = PrincipalChange::SetLogin {
             id: id("alice"),
@@ -1947,16 +2036,10 @@ mod tests {
         check_change(Engine::Postgres, &drop, Some(&id("bob"))).unwrap();
         check_change(Engine::Postgres, &drop, None).unwrap();
         let root = account("root", "%");
-        let same_user = PrincipalChange::Drop {
-            id: account("root", "localhost"),
-        };
+        let same_user = dropping(account("root", "localhost"));
         check_change(Engine::Mysql, &same_user, Some(&root)).unwrap();
-        refusal(
-            Engine::Mysql,
-            &PrincipalChange::Drop { id: root.clone() },
-            Some(&root),
-        );
-        let upper = PrincipalChange::Drop { id: id("ALICE") };
+        refusal(Engine::Mysql, &dropping(root.clone()), Some(&root));
+        let upper = dropping(id("ALICE"));
         refusal(Engine::Mssql, &upper, Some(&me));
         check_change(Engine::Postgres, &upper, Some(&me)).unwrap();
     }
@@ -1970,26 +2053,18 @@ mod tests {
             "##MS_PolicyEventProcessingLogin##",
             "sa",
         ] {
-            refusal(Engine::Mssql, &PrincipalChange::Drop { id: id(name) }, None);
+            refusal(Engine::Mssql, &dropping(id(name)), None);
         }
-        let system = PrincipalChange::Drop {
-            id: account("mysql.sys", "localhost"),
-        };
+        let system = dropping(account("mysql.sys", "localhost"));
         refusal(Engine::Mysql, &system, None);
-        refusal(
-            Engine::Postgres,
-            &PrincipalChange::Drop {
-                id: id("pg_monitor"),
-            },
-            None,
-        );
+        refusal(Engine::Postgres, &dropping(id("pg_monitor")), None);
         let member = PrincipalChange::Membership {
             id: id("u"),
             role: id("db_datareader"),
             add: true,
         };
         check_change(Engine::Mssql, &member, None).unwrap();
-        let public = PrincipalChange::Drop { id: id("PUBLIC") };
+        let public = dropping(id("PUBLIC"));
         refusal(Engine::Mariadb, &public, None);
         check_change(Engine::Mysql, &public, None).unwrap();
     }
@@ -2043,7 +2118,7 @@ mod tests {
 
     #[test]
     fn names_are_present_short_and_nul_free() {
-        let named = |name: &str| PrincipalChange::Drop { id: id(name) };
+        let named = |name: &str| dropping(id(name));
         for engine in ENGINES {
             refusal(engine, &named(""), None);
             refusal(engine, &named("  "), None);
@@ -2055,9 +2130,7 @@ mod tests {
             let nul = create("u", false, true, Some("a\0b"));
             refusal(engine, &nul, None);
         }
-        let empty_host = PrincipalChange::Drop {
-            id: account("u", ""),
-        };
+        let empty_host = dropping(account("u", ""));
         refusal(Engine::Mysql, &empty_host, None);
         let unsupported = check_change(Engine::Sqlite, &named("u"), None).unwrap_err();
         assert_eq!(unsupported.kind, DbErrorKind::Unsupported);
@@ -2226,16 +2299,19 @@ mod tests {
 
     #[test]
     fn grant_reads_bind_the_principal() {
-        let pg = grant_queries(Server::Postgres, &id("a\"b"));
+        let pg = grant_queries(Server::Postgres, &id("a\"b"), None);
         assert_eq!(pg.len(), 1);
         assert_eq!(pg[0].params, [Some("a\"b".to_owned())]);
         assert!(pg[0].sql.contains("aclexplode(o.acl)") && pg[0].sql.contains("t.attacl"));
-        let mssql = grant_queries(Server::Mssql, &id("x"));
+        let mssql = grant_queries(Server::Mssql, &id("x"), Some(PrincipalKind::User));
         assert!(
             mssql[0].sql.contains("sys.database_permissions")
                 && mssql[0].sql.contains("sys.server_permissions")
         );
-        let mysql = grant_queries(Server::Mariadb, &id("r"));
+        let login = grant_queries(Server::Mssql, &id("x"), Some(PrincipalKind::Login));
+        assert!(!login[0].sql.contains("sys.database_permissions"));
+        assert!(login[0].sql.contains("sp.sid = SUSER_SID(@P1)"));
+        let mysql = grant_queries(Server::Mariadb, &id("r"), None);
         assert_eq!(mysql[0].params.len(), 8);
         assert_eq!(
             mysql[0].params[..2],
@@ -2350,9 +2426,13 @@ mod tests {
             password: SECRET.into(),
         };
 
+        let unlock = |id: PrincipalId| PrincipalChange::SetLogin { id, enabled: true };
+
         let mut role = scripted(vec![identity, (listing, "r|%|role|0|")]);
         let refused = apply(&mut role, my, &password(account("r", "%"))).await;
         assert_eq!(refused.unwrap_err().message, ROLE_PASSWORD);
+        let refused = apply(&mut role, my, &unlock(account("r", "%"))).await;
+        assert_eq!(refused.unwrap_err().message, ROLE_LOGIN);
         assert!(!ran(&role, "ALTER"), "{:?}", role.log);
         apply(&mut role, my, &joining(account("r", "%")))
             .await
@@ -2372,6 +2452,76 @@ mod tests {
             "{:?}",
             user.log
         );
+        apply(&mut user, my, &unlock(account("v", "%")))
+            .await
+            .unwrap();
+        assert_eq!(
+            user.log.last().unwrap(),
+            "ALTER USER 'v'@'%' ACCOUNT UNLOCK"
+        );
+    }
+
+    #[tokio::test]
+    async fn mysql_keeps_backslashes_when_the_server_does_not_escape_with_them() {
+        let identity = ("SELECT CURRENT_USER()", "root@%");
+        let mode = (MYSQL_MODE, "STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES");
+        let mut driver = scripted(vec![identity, mode]);
+        let change = PrincipalChange::Password {
+            id: account("u", "%"),
+            password: SECRET.into(),
+        };
+        apply(&mut driver, Engine::Mysql, &change).await.unwrap();
+        let statement = "ALTER USER 'u'@'%' IDENTIFIED BY 's3cr''et\\pw'";
+        assert!(
+            driver.log.iter().any(|s| s == statement),
+            "{:?}",
+            driver.log
+        );
+        let echoed = DbError::new(DbErrorKind::Other, "rejected 's3cr''et\\pw'");
+        let error = redacted(Engine::Mysql, &change, echoed);
+        assert!(!error.message.contains("s3cr"), "{}", error.message);
+    }
+
+    #[tokio::test]
+    async fn postgres_before_10_sets_no_password() {
+        let identity = ("SELECT current_user::text", "alice");
+        let change = PrincipalChange::Password {
+            id: id("bob"),
+            password: SECRET.into(),
+        };
+        let mut old = scripted(vec![identity, (PG_VERSION, "90624")]);
+        let refused = apply(&mut old, Engine::Postgres, &change).await;
+        assert_eq!(refused.unwrap_err().message, SCRAM_VERSION);
+        assert!(!ran(&old, "ALTER"), "{:?}", old.log);
+        let mut current = scripted(vec![identity, (PG_VERSION, "160004")]);
+        apply(&mut current, Engine::Postgres, &change)
+            .await
+            .unwrap();
+        assert!(
+            ran(&current, "ALTER ROLE \"bob\" WITH PASSWORD 'SCRAM-SHA-256$"),
+            "{:?}",
+            current.log
+        );
+    }
+
+    #[tokio::test]
+    async fn sql_server_drops_only_the_kind_the_row_shows() {
+        let ms = Engine::Mssql;
+        let identity = ("SELECT USER_NAME(), SUSER_NAME()", "dbo|sa");
+        let listing = leaked(principals_sql(Server::Mssql));
+        let drop = |principal| PrincipalChange::Drop {
+            id: id("reporting"),
+            principal,
+        };
+        let mut role = scripted(vec![identity, (listing, "reporting|NULL|role|0|")]);
+        let refused = apply(&mut role, ms, &drop(PrincipalKind::Login)).await;
+        assert_eq!(refused.unwrap_err().message, KIND_CHANGED);
+        assert!(!ran(&role, "DROP"), "{:?}", role.log);
+        apply(&mut role, ms, &drop(PrincipalKind::Role))
+            .await
+            .unwrap();
+        assert!(ran(&role, "DROP ROLE [reporting]"), "{:?}", role.log);
+        assert!(!ran(&role, "DROP LOGIN"), "{:?}", role.log);
     }
 
     #[tokio::test]
@@ -2408,6 +2558,14 @@ mod tests {
         };
 
         let mut mapped = scripted(vec![identity, (login, "l]x")]);
+        let preview = prepare(&mut mapped, ms, &set_login("u", false), true).await;
+        assert_eq!(preview.unwrap(), ["ALTER LOGIN [l]]x] DISABLE"]);
+        let password = PrincipalChange::Password {
+            id: id("u"),
+            password: SECRET.into(),
+        };
+        let masked = prepare(&mut mapped, ms, &password, true).await.unwrap();
+        assert_eq!(masked, ["ALTER LOGIN [l]]x] WITH PASSWORD = N'********'"]);
         apply(&mut mapped, ms, &set_login("u", false))
             .await
             .unwrap();

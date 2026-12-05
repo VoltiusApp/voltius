@@ -63,9 +63,8 @@ pub use monitor::{
 };
 pub use objects::{ObjectKind, ObjectRef};
 pub use principals::{
-    check_change, principal_statements, Grant, GrantObject, GrantObjectKind, GrantState, Principal,
-    PrincipalChange, PrincipalFlag, PrincipalId, PrincipalKind, PrivilegeSet, UsersNote,
-    UsersOverview,
+    check_change, Grant, GrantObject, GrantObjectKind, GrantState, Principal, PrincipalChange,
+    PrincipalFlag, PrincipalId, PrincipalKind, PrivilegeSet, UsersNote, UsersOverview,
 };
 pub use restore::{
     inspect_script, RestoreError, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,

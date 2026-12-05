@@ -5,7 +5,7 @@ use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowVa
 use crate::import::{self, CsvRows, ImportProgress, ImportRequest, ImportSummary};
 use crate::monitor::{self, EndMode, EndOutcome, EndTarget, ServerActivity};
 use crate::objects;
-use crate::principals::{self, Grant, PrincipalChange, PrincipalId, UsersOverview};
+use crate::principals::{self, Grant, PrincipalChange, PrincipalId, PrincipalKind, UsersOverview};
 use crate::restore::{self, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary};
 use crate::sql::{controls_transaction, edit_source, is_read_only_statement, EditSource};
 use crate::value::{opt_text, TEXT_PREVIEW_BYTES};
@@ -109,9 +109,17 @@ pub trait Session: Send {
         mode: EndMode,
     ) -> Result<EndOutcome, DbError>;
     async fn principals(&mut self) -> Result<UsersOverview, DbError>;
-    async fn principal_grants(&mut self, id: &PrincipalId) -> Result<Vec<Grant>, DbError>;
+    /// `kind` `Login`: a SQL Server login with no user in this database.
+    async fn principal_grants(
+        &mut self,
+        id: &PrincipalId,
+        kind: Option<PrincipalKind>,
+    ) -> Result<Vec<Grant>, DbError>;
     /// What `change_principal` runs, with any password masked.
-    fn principal_statements(&self, change: &PrincipalChange) -> Result<Vec<String>, DbError>;
+    async fn principal_statements(
+        &mut self,
+        change: &PrincipalChange,
+    ) -> Result<Vec<String>, DbError>;
     async fn change_principal(&mut self, change: &PrincipalChange) -> Result<(), DbError>;
     /// The server's id for this connection, read once at connect.
     fn backend_id(&self) -> Option<i64>;
@@ -1523,15 +1531,26 @@ impl<D: Driver> Session for Conn<D> {
         reading!(self, |driver, engine| principals::overview(driver, engine))
     }
 
-    async fn principal_grants(&mut self, id: &PrincipalId) -> Result<Vec<Grant>, DbError> {
+    async fn principal_grants(
+        &mut self,
+        id: &PrincipalId,
+        kind: Option<PrincipalKind>,
+    ) -> Result<Vec<Grant>, DbError> {
         principals::check_supported(self.engine)?;
         reading!(self, |driver, engine| principals::grants(
-            driver, engine, id
+            driver, engine, id, kind
         ))
     }
 
-    fn principal_statements(&self, change: &PrincipalChange) -> Result<Vec<String>, DbError> {
-        principals::principal_statements(self.engine, change, true)
+    async fn principal_statements(
+        &mut self,
+        change: &PrincipalChange,
+    ) -> Result<Vec<String>, DbError> {
+        principals::check_supported(self.engine)?;
+        let prepared = reading!(self, |driver, engine| principals::prepare(
+            driver, engine, change, true
+        ));
+        prepared.map_err(|e| principals::redacted(self.engine, change, e))
     }
 
     async fn change_principal(&mut self, change: &PrincipalChange) -> Result<(), DbError> {
@@ -2216,7 +2235,10 @@ pub(crate) mod tests {
             name: name.into(),
             host: host.map(Into::into),
         };
-        PrincipalChange::Drop { id }
+        PrincipalChange::Drop {
+            id,
+            principal: PrincipalKind::User,
+        }
     }
 
     fn identified(engine: Engine, answer: (&'static str, &'static str)) -> Conn<Script> {
@@ -2237,7 +2259,7 @@ pub(crate) mod tests {
         let refused = conn.change_principal(&change).await.unwrap_err();
         assert_eq!(refused.kind, DbErrorKind::ReadOnly);
         assert!(conn.driver.as_ref().unwrap().log.is_empty());
-        let preview = conn.principal_statements(&change).unwrap();
+        let preview = conn.principal_statements(&change).await.unwrap();
         assert_eq!(preview, ["DROP ROLE \"bob\""]);
     }
 
@@ -2250,7 +2272,7 @@ pub(crate) mod tests {
             name: "u".into(),
             host: None,
         };
-        let grants = conn.principal_grants(&id).await.unwrap_err();
+        let grants = conn.principal_grants(&id, None).await.unwrap_err();
         assert_eq!(grants.kind, DbErrorKind::Unsupported);
         let changed = conn.change_principal(&drop_principal("u", None)).await;
         assert_eq!(changed.unwrap_err().kind, DbErrorKind::Unsupported);
