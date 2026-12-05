@@ -83,13 +83,25 @@ pub enum TlsMode {
     Disable,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TlsOptions {
     pub mode: TlsMode,
     pub ca_pem: Option<String>,
     pub client_cert_pem: Option<String>,
     pub client_key_pem: Option<String>,
+}
+
+impl std::fmt::Debug for TlsOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let key = self.client_key_pem.as_ref().map(|_| "<redacted>");
+        f.debug_struct("TlsOptions")
+            .field("mode", &self.mode)
+            .field("ca_pem", &self.ca_pem)
+            .field("client_cert_pem", &self.client_cert_pem)
+            .field("client_key_pem", &key)
+            .finish()
+    }
 }
 
 impl TlsOptions {

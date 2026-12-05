@@ -351,6 +351,7 @@ pub fn run() {
         .manage(commands::lan_sync::LanSyncState::default())
         .manage(device_files::link::DeviceLinks::default())
         .manage(database::DbSessions::default())
+        .manage(database::pgpass::PgpassListing::default())
         .invoke_handler(tauri::generate_handler![
             auth::auth_challenge,
             auth::auth_device,
@@ -629,6 +630,8 @@ pub fn run() {
             database::db_table_values,
             database::db_end_transaction,
             database::db_transaction_state,
+            database::pgpass::db_pgpass_entries,
+            database::pgpass::db_pgpass_password,
             commands::sftp::ftp_connect,
             commands::sftp::webdav_connect,
             commands::sftp::sftp_open,

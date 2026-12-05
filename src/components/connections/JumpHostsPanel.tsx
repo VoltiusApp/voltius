@@ -108,6 +108,7 @@ export default function JumpHostsPanel({ jumpHosts, onChange, onBack, vaultId, h
 
       <SlideOver open={showPicker}>
         <HostPickerPanel
+          sshOnly
           onPick={handlePick}
           onBack={() => setShowPicker(false)}
           showRecents={false}
