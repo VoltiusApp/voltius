@@ -2,9 +2,10 @@ use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
     connect, export_table, quote_ident, ChangeKind, Collected, Condition, ConnectOptions,
-    ConstraintKind, DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp, Origin,
-    RowChange, RowFilter, RowValues, RowsRequest, Session, SortKey, TableKind, TableRef, TlsMode,
-    TlsOptions, Transport, TxState, Value, ValueKind,
+    ConstraintKind, ConstraintTarget, DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat,
+    FilterOp, ObjectKind, ObjectRef, Origin, RoutineKind, RowChange, RowFilter, RowValues,
+    RowsRequest, SchemaNode, Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport,
+    TxState, Value, ValueKind,
 };
 
 struct Case {
@@ -268,6 +269,7 @@ async fn check_truncation(case: &Case, session: &mut dyn Session) {
 }
 
 async fn check_schema(case: &Case, session: &mut dyn Session) {
+    collect(session, "DROP TABLE IF EXISTS voltius_live_child", EXEC).await;
     collect(session, "DROP TABLE IF EXISTS voltius_live_t", EXEC).await;
     let create = format!(
         "CREATE TABLE voltius_live_t (id INT PRIMARY KEY, name VARCHAR(20), score {}, twice {})",
@@ -582,11 +584,250 @@ async fn check_describe(session: &mut dyn Session) {
         "{}",
         details.ddl
     );
+    check_foreign_key_target(session, &table.schema).await;
     let missing = TableRef {
         table: "voltius_live_missing".into(),
         ..table
     };
     assert!(session.describe_table(&missing).await.is_err());
+}
+
+async fn check_foreign_key_target(session: &mut dyn Session, schema: &str) {
+    let create = "CREATE TABLE voltius_live_child (id INT PRIMARY KEY, parent INT, \
+        FOREIGN KEY (parent) REFERENCES voltius_live_t (id))";
+    collect(session, create, EXEC).await;
+    let child = TableRef {
+        schema: schema.into(),
+        table: "voltius_live_child".into(),
+        qualify: true,
+    };
+    let details = session.describe_table(&child).await.unwrap();
+    let foreign = details
+        .constraints
+        .iter()
+        .find(|c| c.kind == ConstraintKind::ForeignKey);
+    let target = ConstraintTarget {
+        schema: schema.into(),
+        table: "voltius_live_t".into(),
+        columns: vec!["id".into()],
+    };
+    assert_eq!(
+        foreign.and_then(|c| c.references.clone()),
+        Some(target),
+        "{details:?}"
+    );
+    collect(session, "DROP TABLE voltius_live_child", EXEC).await;
+}
+
+const PLAIN_SEQUENCE: (&str, &str) = (
+    "CREATE SEQUENCE voltius_live_seq",
+    "DROP SEQUENCE IF EXISTS voltius_live_seq",
+);
+
+fn schema_objects(engine: Engine) -> Vec<(&'static str, &'static str)> {
+    let mut objects = match engine {
+        Engine::Postgres => vec![
+            (
+                "CREATE FUNCTION voltius_live_f(a int) RETURNS int LANGUAGE sql AS 'SELECT a'",
+                "DROP FUNCTION IF EXISTS voltius_live_f(int)",
+            ),
+            (
+                "CREATE FUNCTION voltius_live_f(a text) RETURNS text LANGUAGE sql AS 'SELECT a'",
+                "DROP FUNCTION IF EXISTS voltius_live_f(text)",
+            ),
+            (
+                "CREATE PROCEDURE voltius_live_p() LANGUAGE sql AS ''",
+                "DROP PROCEDURE IF EXISTS voltius_live_p()",
+            ),
+            (
+                "CREATE FUNCTION voltius_live_tf() RETURNS trigger LANGUAGE plpgsql \
+                 AS 'BEGIN RETURN NEW; END'",
+                "DROP FUNCTION IF EXISTS voltius_live_tf()",
+            ),
+            (
+                "CREATE TRIGGER voltius_live_trg BEFORE INSERT ON voltius_live_t \
+                 FOR EACH ROW EXECUTE FUNCTION voltius_live_tf()",
+                "DROP TRIGGER IF EXISTS voltius_live_trg ON voltius_live_t",
+            ),
+            PLAIN_SEQUENCE,
+            (
+                "CREATE EXTENSION IF NOT EXISTS pgcrypto",
+                "DROP EXTENSION IF EXISTS pgcrypto",
+            ),
+        ],
+        Engine::Mysql | Engine::Mariadb => vec![
+            (
+                "CREATE FUNCTION voltius_live_f(a INT) RETURNS INT DETERMINISTIC RETURN a",
+                "DROP FUNCTION IF EXISTS voltius_live_f",
+            ),
+            (
+                "CREATE PROCEDURE voltius_live_p() SELECT 1",
+                "DROP PROCEDURE IF EXISTS voltius_live_p",
+            ),
+            (
+                "CREATE TRIGGER voltius_live_trg BEFORE INSERT ON voltius_live_t \
+                 FOR EACH ROW SET NEW.name = NEW.name",
+                "DROP TRIGGER IF EXISTS voltius_live_trg",
+            ),
+        ],
+        Engine::Mssql => vec![
+            (
+                "CREATE FUNCTION voltius_live_f(@a INT) RETURNS INT AS BEGIN RETURN @a END",
+                "DROP FUNCTION IF EXISTS voltius_live_f",
+            ),
+            (
+                "CREATE PROCEDURE voltius_live_p AS SELECT 1",
+                "DROP PROCEDURE IF EXISTS voltius_live_p",
+            ),
+            (
+                "CREATE TRIGGER voltius_live_trg ON voltius_live_t AFTER INSERT AS SET NOCOUNT ON",
+                "DROP TRIGGER IF EXISTS voltius_live_trg",
+            ),
+            (
+                "CREATE SEQUENCE voltius_live_seq AS bigint",
+                "DROP SEQUENCE IF EXISTS voltius_live_seq",
+            ),
+        ],
+        Engine::Sqlite => vec![(
+            "CREATE TRIGGER voltius_live_trg AFTER INSERT ON voltius_live_t BEGIN SELECT 1; END",
+            "DROP TRIGGER IF EXISTS voltius_live_trg",
+        )],
+    };
+    if engine == Engine::Mariadb {
+        objects.push(PLAIN_SEQUENCE);
+    }
+    objects
+}
+
+async fn drop_objects(session: &mut dyn Session, objects: &[(&str, &str)]) {
+    for (_, sql) in objects.iter().rev() {
+        collect(session, sql, EXEC).await;
+    }
+}
+
+async fn check_schema_objects(case: &Case, session: &mut dyn Session) {
+    let engine = case.engine;
+    let objects = schema_objects(engine);
+    drop_objects(session, &objects).await;
+    for (create, _) in &objects {
+        collect(session, create, EXEC).await;
+    }
+    let schema = table_schema(session, "voltius_live_t").await;
+    let tree = session.schema().await.unwrap();
+    let node = tree
+        .schemas
+        .iter()
+        .find(|s| s.name == schema)
+        .expect("schema");
+    let trigger = node.triggers.iter().find(|t| t.name == "voltius_live_trg");
+    let timing = match engine {
+        Engine::Mssql => "AFTER INSERT",
+        Engine::Sqlite => "",
+        _ => "BEFORE INSERT",
+    };
+    assert_eq!(
+        trigger.map(|t| (t.table.as_str(), t.timing.as_str())),
+        Some(("voltius_live_t", timing)),
+        "{node:?}"
+    );
+    if engine != Engine::Sqlite {
+        let functions: Vec<_> = node
+            .routines
+            .iter()
+            .filter(|r| r.name == "voltius_live_f")
+            .collect();
+        assert!(
+            functions.iter().all(|r| r.kind == RoutineKind::Function),
+            "{node:?}"
+        );
+        let procedure = node.routines.iter().find(|r| r.name == "voltius_live_p");
+        assert_eq!(
+            procedure.map(|r| r.kind),
+            Some(RoutineKind::Procedure),
+            "{node:?}"
+        );
+        if engine == Engine::Postgres {
+            let mut arguments: Vec<_> = functions
+                .iter()
+                .filter_map(|r| r.arguments.as_deref())
+                .collect();
+            arguments.sort();
+            assert_eq!(arguments, ["a integer", "a text"], "{node:?}");
+            let mut routines = tree.schemas.iter().flat_map(|s| &s.routines);
+            assert!(routines.all(|r| r.name != "digest"), "{tree:?}");
+        } else {
+            assert_eq!(functions.len(), 1, "{node:?}");
+        }
+    }
+    let sequences = &node.sequences;
+    let sequence = sequences.iter().find(|s| s.name == "voltius_live_seq");
+    let type_name = sequence.and_then(|s| s.type_name.as_deref());
+    match engine {
+        Engine::Postgres | Engine::Mssql => assert_eq!(type_name, Some("bigint"), "{node:?}"),
+        Engine::Mariadb => {
+            assert!(sequence.is_some(), "{node:?}");
+            assert!(node.tables.iter().all(|t| t.name != "voltius_live_seq"));
+        }
+        Engine::Mysql | Engine::Sqlite => assert!(sequences.is_empty(), "{node:?}"),
+    }
+    check_definitions(session, &schema, node).await;
+    drop_objects(session, &objects).await;
+}
+
+fn object_in(schema: &str, name: &str, kind: ObjectKind) -> ObjectRef {
+    ObjectRef {
+        schema: schema.into(),
+        name: name.into(),
+        kind,
+        arguments: None,
+        table: None,
+    }
+}
+
+async fn check_definitions(session: &mut dyn Session, schema: &str, node: &SchemaNode) {
+    let routines = node.routines.iter().map(|r| {
+        let kind = match r.kind {
+            RoutineKind::Function => ObjectKind::Function,
+            RoutineKind::Procedure => ObjectKind::Procedure,
+        };
+        ObjectRef {
+            arguments: r.arguments.clone(),
+            ..object_in(schema, &r.name, kind)
+        }
+    });
+    let triggers = node.triggers.iter().map(|t| ObjectRef {
+        table: Some(t.table.clone()),
+        ..object_in(schema, &t.name, ObjectKind::Trigger)
+    });
+    let sequences = node
+        .sequences
+        .iter()
+        .map(|s| object_in(schema, &s.name, ObjectKind::Sequence));
+    let objects: Vec<ObjectRef> = routines
+        .chain(triggers)
+        .chain(sequences)
+        .filter(|o| o.name.starts_with("voltius_live_"))
+        .collect();
+    assert!(!objects.is_empty(), "{node:?}");
+    for object in &objects {
+        let definition = session.object_definition(object).await;
+        let definition = definition.unwrap_or_else(|e| panic!("{object:?}: {e:?}"));
+        assert!(
+            definition.to_lowercase().contains(&object.name),
+            "{object:?}: {definition}"
+        );
+        if object.arguments.as_deref() == Some("a text") {
+            assert!(
+                definition.contains("text") && !definition.contains("integer"),
+                "{definition}"
+            );
+        }
+    }
+    let missing = ObjectRef {
+        table: Some("voltius_live_t".into()),
+        ..object_in(schema, "voltius_live_missing", ObjectKind::Trigger)
+    };
+    assert!(session.object_definition(&missing).await.is_err());
 }
 
 fn target_in(schema: &str, table: &str, key: &str) -> EditTarget {
@@ -1477,6 +1718,7 @@ async fn suite(case: &Case) {
     let mut session = open(&opts, false).await;
     check_schema(case, session.as_mut()).await;
     check_describe(session.as_mut()).await;
+    check_schema_objects(case, session.as_mut()).await;
     if network {
         check_databases(case, session.as_mut()).await;
     }

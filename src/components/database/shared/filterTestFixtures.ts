@@ -1,8 +1,9 @@
 import { expect, vi } from "vitest";
 import { screen } from "@testing-library/react";
-import { useDatabaseStore, type DbBrowse, type DbQueryTab } from "@/stores/databaseStore";
+import { useDatabaseStore, type DbBrowse, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
-import type { DbColumn, DbCondition, DbRowFilter } from "@/services/database";
+import type { DbColumn, DbCondition, DbRowFilter, DbSchemaNode } from "@/services/database";
+import { loadedSchemas, schemaNode } from "@/lib/database/schemaTestFixtures";
 import type { DatabaseEngine, TerminalSession } from "@/types";
 
 export const ID = "s1";
@@ -38,12 +39,13 @@ export const button = (name: string | RegExp) => screen.getByRole("button", { na
 export const applied = (filter: DbRowFilter, also?: { resultsFilter: string }) =>
   expect(setTableBrowse).toHaveBeenLastCalledWith(ID, { filter, ...also });
 
+export const seedSchemas = (schemas: DbSchemaNode[], over: Partial<DbSessionState> = {}) => useDatabaseStore.setState((s) => ({
+  sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], ...over, schemas: loadedSchemas(schemas) } },
+}));
+
 export function withSchema(engine: DatabaseEngine, typed: DbColumn[]) {
   const nodes = typed.map((c) => ({ ...c, nullable: true, primary_key: false, generated: false, comparable: true }));
-  const tree = { schemas: [{ name: "public", tables: [{ name: "orders", kind: "table" as const, columns: nodes }] }] };
-  useDatabaseStore.setState((s) => ({
-    sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], engine, schemas: { "": { tree, loading: false, error: null } } } },
-  }));
+  seedSchemas([schemaNode({ tables: [{ name: "orders", kind: "table", columns: nodes }] })], { engine });
 }
 
 export function resetFilterStores() {

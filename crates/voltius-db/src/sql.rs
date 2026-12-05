@@ -609,6 +609,14 @@ pub fn quote_ident(engine: Engine, name: &str) -> String {
     format!("{open}{doubled}{close}")
 }
 
+pub(crate) fn quote_qualified(engine: Engine, schema: &str, name: &str) -> String {
+    format!(
+        "{}.{}",
+        quote_ident(engine, schema),
+        quote_ident(engine, name)
+    )
+}
+
 const MAX_CONDITION_BYTES: usize = 10_000;
 
 fn balanced(tokens: &[Token]) -> bool {

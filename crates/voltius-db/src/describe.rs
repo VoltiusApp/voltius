@@ -1,5 +1,6 @@
 use crate::session::{bound_rows, Driver, Out};
-use crate::sql::quote_ident;
+use crate::sql::{quote_ident, quote_qualified};
+use crate::value::opt_text;
 use crate::{Collected, DbError, DbErrorKind, Engine, ExecOptions, TableRef, Value};
 use serde::Serialize;
 use std::time::Instant;
@@ -53,11 +54,19 @@ pub struct ConstraintDetail {
     pub kind: ConstraintKind,
     pub columns: Vec<String>,
     pub definition: String,
+    pub references: Option<ConstraintTarget>,
 }
 
-struct Query {
-    sql: &'static str,
-    params: Vec<Option<String>>,
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct ConstraintTarget {
+    pub schema: String,
+    pub table: String,
+    pub columns: Vec<String>,
+}
+
+pub(crate) struct Query {
+    pub(crate) sql: &'static str,
+    pub(crate) params: Vec<Option<String>>,
 }
 
 struct Catalog {
@@ -319,18 +328,17 @@ fn catalog(engine: Engine, table: &TableRef) -> Catalog {
     }
 }
 
-fn opt_text(value: &Value) -> Option<String> {
-    match value {
-        Value::Null => None,
-        v => Some(v.text()),
-    }
-}
-
-async fn fetch<D: Driver>(driver: &mut D, query: &Query) -> Result<Vec<Vec<Value>>, DbError> {
+pub(crate) async fn fetch<D: Driver>(
+    driver: &mut D,
+    query: &Query,
+) -> Result<Vec<Vec<Value>>, DbError> {
     Ok(bound_rows(driver, query.sql, &query.params).await?.0)
 }
 
-async fn run_rows<D: Driver>(driver: &mut D, sql: &str) -> Result<Vec<Vec<Value>>, DbError> {
+pub(crate) async fn run_rows<D: Driver>(
+    driver: &mut D,
+    sql: &str,
+) -> Result<Vec<Vec<Value>>, DbError> {
     let mut collected = Collected::default();
     let mut out = Out::new(&mut collected, ExecOptions::rows(usize::MAX, 4096));
     driver.run(sql, &mut out).await?;
@@ -390,8 +398,6 @@ fn indexes(rows: Vec<Vec<Value>>) -> Vec<IndexDetail> {
 struct ConstraintRow {
     key: String,
     detail: ConstraintDetail,
-    reference: Option<(String, String)>,
-    ref_columns: Vec<String>,
     on_update: Option<String>,
     on_delete: Option<String>,
     method: Option<String>,
@@ -440,19 +446,15 @@ fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
         ConstraintKind::Check => "CHECK".to_owned(),
         ConstraintKind::Exclusion => "EXCLUDE".to_owned(),
         ConstraintKind::ForeignKey => {
-            let (schema, table) = row.reference.clone().unwrap_or_default();
+            let reference = row.detail.references.clone().unwrap_or_default();
             let target = if engine == Engine::Sqlite {
-                quote_ident(engine, &table)
+                quote_ident(engine, &reference.table)
             } else {
-                format!(
-                    "{}.{}",
-                    quote_ident(engine, &schema),
-                    quote_ident(engine, &table)
-                )
+                quote_qualified(engine, &reference.schema, &reference.table)
             };
             let mut sql = format!("FOREIGN KEY ({columns}) REFERENCES {target}");
-            if !row.ref_columns.is_empty() {
-                sql += &format!(" ({})", quoted_list(engine, &row.ref_columns));
+            if !reference.columns.is_empty() {
+                sql += &format!(" ({})", quoted_list(engine, &reference.columns));
             }
             if let Some(action) = referential(row.on_delete.as_deref()) {
                 sql += &format!(" ON DELETE {action}");
@@ -477,16 +479,23 @@ fn constraints(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<ConstraintDetail> {
         };
         let key = key.text();
         if grouped.last().is_none_or(|c| c.key != key) {
+            let kind = constraint_kind(&kind.text());
+            let references = opt_text(&ref_table)
+                .filter(|_| kind == ConstraintKind::ForeignKey)
+                .map(|table| ConstraintTarget {
+                    schema: ref_schema.text(),
+                    table,
+                    columns: Vec::new(),
+                });
             grouped.push(ConstraintRow {
                 key,
                 detail: ConstraintDetail {
                     name: opt_text(&name),
-                    kind: constraint_kind(&kind.text()),
+                    kind,
                     columns: Vec::new(),
                     definition: String::new(),
+                    references,
                 },
-                reference: opt_text(&ref_table).map(|t| (ref_schema.text(), t)),
-                ref_columns: Vec::new(),
                 on_update: opt_text(&on_update),
                 on_delete: opt_text(&on_delete),
                 method: opt_text(&method),
@@ -499,8 +508,10 @@ fn constraints(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<ConstraintDetail> {
         if let Some(column) = opt_text(&column) {
             current.detail.columns.push(column);
         }
-        if let Some(column) = opt_text(&ref_column) {
-            current.ref_columns.push(column);
+        if let (Some(target), Some(column)) =
+            (current.detail.references.as_mut(), opt_text(&ref_column))
+        {
+            target.columns.push(column);
         }
     }
     let mut out: Vec<ConstraintDetail> = grouped
@@ -557,11 +568,7 @@ fn not_found(table: &TableRef) -> DbError {
 }
 
 fn qualified(engine: Engine, table: &TableRef) -> String {
-    format!(
-        "{}.{}",
-        quote_ident(engine, &table.schema),
-        quote_ident(engine, &table.table)
-    )
+    quote_qualified(engine, &table.schema, &table.table)
 }
 
 fn script(engine: Engine, statements: Vec<String>) -> String {
@@ -938,6 +945,46 @@ mod tests {
     }
 
     #[test]
+    fn foreign_keys_carry_their_target() {
+        let fk = cells([
+            Some("fk"),
+            Some("fk"),
+            Some("f"),
+            Some("user_id"),
+            Some("public"),
+            Some("users"),
+            Some("id"),
+            None,
+            None,
+            None,
+            None,
+        ]);
+        let c = Some("c");
+        let check = cells([
+            c,
+            c,
+            c,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some("CHECK (n > 0)"),
+            None,
+        ]);
+        let out = constraints(Engine::Postgres, vec![fk, check]);
+        let target = ConstraintTarget {
+            schema: "public".into(),
+            table: "users".into(),
+            columns: vec!["id".into()],
+        };
+        assert_eq!(out[0].references, Some(target));
+        assert_eq!(out[1].kind, ConstraintKind::Check);
+        assert_eq!(out[1].references, None);
+    }
+
+    #[test]
     fn indexes_group_consecutive_columns_and_split_included_ones() {
         let row = |name: &str, col: &str, included: i64| {
             vec![
@@ -1046,6 +1093,7 @@ mod tests {
                 kind: ConstraintKind::PrimaryKey,
                 columns: vec!["id".into()],
                 definition: "PRIMARY KEY (id)".into(),
+                references: None,
             }],
             comment: None,
             ddl: String::new(),

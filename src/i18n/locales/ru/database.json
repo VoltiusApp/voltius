@@ -56,14 +56,20 @@
       "cancelledClosed": "Отменено. Подключение закрыто; переподключитесь, чтобы продолжить.",
       "explorer": {
         "label": "Схема",
-        "filter": "Фильтр таблиц…",
+        "filter": "Фильтр объектов…",
         "tables": "Таблицы",
         "views": "Представления",
+        "routines": "Подпрограммы",
+        "triggers": "Триггеры",
+        "sequences": "Последовательности",
         "nullable": "null",
         "refresh": "Обновить схему",
         "default": "по умолчанию",
         "newQuery": "Новый запрос",
-        "listFailed": "Не удалось получить список баз данных."
+        "listFailed": "Не удалось получить список баз данных.",
+        "showDefinition": "Показать определение",
+        "copyName": "Копировать имя",
+        "loadingDetails": "Загрузка…"
       },
       "toolbar": {
         "run": "Выполнить",
@@ -241,6 +247,7 @@
       "tableAs": "Экспорт в {{format}}",
       "openTable": "Открыть таблицу",
       "tableActions": "Действия с таблицей",
+      "objectActions": "Действия с объектом",
       "running_one": "Экспорт {{table}}: {{n}} строка",
       "running_few": "Экспорт {{table}}: {{n}} строки",
       "running_many": "Экспорт {{table}}: {{n}} строк",
@@ -375,6 +382,7 @@
       "columns": "Столбцы",
       "indexes": "Индексы",
       "constraints": "Ограничения",
+      "triggers": "Триггеры",
       "columnCount_one": "{{n}} столбец",
       "columnCount_few": "{{n}} столбца",
       "columnCount_many": "{{n}} столбцов",
@@ -387,6 +395,10 @@
       "constraintCount_few": "{{n}} ограничения",
       "constraintCount_many": "{{n}} ограничений",
       "constraintCount_other": "{{n}} ограничения",
+      "triggerCount_one": "{{n}} триггер",
+      "triggerCount_few": "{{n}} триггера",
+      "triggerCount_many": "{{n}} триггеров",
+      "triggerCount_other": "{{n}} триггера",
       "head": {
         "name": "Имя",
         "type": "Тип",
@@ -394,7 +406,8 @@
         "details": "Подробности",
         "columns": "Столбцы",
         "definition": "Определение",
-        "kind": "Вид"
+        "kind": "Вид",
+        "timing": "Срабатывание"
       },
       "flag": {
         "primaryKey": "PK",
@@ -410,6 +423,12 @@
         "exclusion": "Исключение"
       },
       "unnamed": "Без имени",
+      "folder": {
+        "keys": "Ключи",
+        "indexes": "Индексы",
+        "checks": "Проверки",
+        "triggers": "Триггеры"
+      },
       "openDdl": "Открыть во вкладке запроса",
       "openDdlTip": "Редактировать этот DDL в новой вкладке запроса",
       "ddlTab": "DDL {{table}}",

@@ -56,14 +56,20 @@
       "cancelledClosed": "Cancelada. A ligação foi fechada; volte a ligar para continuar.",
       "explorer": {
         "label": "Esquema",
-        "filter": "Filtrar tabelas…",
+        "filter": "Filtrar objetos…",
         "tables": "Tabelas",
         "views": "Vistas",
+        "routines": "Rotinas",
+        "triggers": "Gatilhos",
+        "sequences": "Sequências",
         "nullable": "nulo",
         "refresh": "Atualizar esquema",
         "default": "predefinida",
         "newQuery": "Nova consulta",
-        "listFailed": "Não foi possível listar as bases de dados."
+        "listFailed": "Não foi possível listar as bases de dados.",
+        "showDefinition": "Mostrar definição",
+        "copyName": "Copiar nome",
+        "loadingDetails": "A carregar…"
       },
       "toolbar": {
         "run": "Executar",
@@ -226,6 +232,7 @@
       "tableAs": "Exportar como {{format}}",
       "openTable": "Abrir tabela",
       "tableActions": "Ações da tabela",
+      "objectActions": "Ações do objeto",
       "running_one": "A exportar {{table}}: {{n}} linha",
       "running_many": "A exportar {{table}}: {{n}} linhas",
       "running_other": "A exportar {{table}}: {{n}} linhas"
@@ -358,6 +365,7 @@
       "columns": "Colunas",
       "indexes": "Índices",
       "constraints": "Restrições",
+      "triggers": "Gatilhos",
       "columnCount_one": "{{n}} coluna",
       "columnCount_many": "{{n}} colunas",
       "columnCount_other": "{{n}} colunas",
@@ -367,6 +375,9 @@
       "constraintCount_one": "{{n}} restrição",
       "constraintCount_many": "{{n}} restrições",
       "constraintCount_other": "{{n}} restrições",
+      "triggerCount_one": "{{n}} gatilho",
+      "triggerCount_many": "{{n}} gatilhos",
+      "triggerCount_other": "{{n}} gatilhos",
       "head": {
         "name": "Nome",
         "type": "Tipo",
@@ -374,7 +385,8 @@
         "details": "Detalhes",
         "columns": "Colunas",
         "definition": "Definição",
-        "kind": "Tipo"
+        "kind": "Tipo",
+        "timing": "Momento"
       },
       "flag": {
         "primaryKey": "PK",
@@ -390,6 +402,12 @@
         "exclusion": "Exclusão"
       },
       "unnamed": "Sem nome",
+      "folder": {
+        "keys": "Chaves",
+        "indexes": "Índices",
+        "checks": "Verificações",
+        "triggers": "Gatilhos"
+      },
       "openDdl": "Abrir num separador de consulta",
       "openDdlTip": "Editar este DDL num novo separador de consulta",
       "ddlTab": "DDL de {{table}}",

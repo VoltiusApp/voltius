@@ -17,6 +17,7 @@ const db = vi.hoisted(() => ({
   dbTransactionState: vi.fn(async (): Promise<DbTxState> => ({ open: false, statements: 0, failed: false })),
   dbPreviewChanges: vi.fn(async () => []),
   dbDescribeTable: vi.fn(),
+  dbObjectDefinition: vi.fn(),
   dbTableRows: vi.fn(),
   dbTableCount: vi.fn(async (): Promise<number | null> => null),
   dbTableQueryText: vi.fn(async (): Promise<string> => ""),
@@ -36,14 +37,15 @@ import { EditorView } from "@codemirror/view";
 import { history, undo } from "@codemirror/commands";
 import { registerSqlEditor } from "@/lib/database/sqlEditors";
 import {
-  activeTab, activeTransaction, activityOf, atRowCap, closeGuard, flushDrafts, isBusy, nextSort, openTransactionCount, schemaOf, tabSummaries,
-  transactionLocks, transactionNames, useDatabaseStore, watchSessionConnections, type DbQueryTab, type DbSessionState,
+  activeTab, activeTransaction, activityOf, atRowCap, closeGuard, flushDrafts, isBusy, nextSort, openTransactionCount, schemaOf, tableDetailsKey,
+  tabSummaries, transactionLocks, transactionNames, useDatabaseStore, watchSessionConnections, type DbQueryTab, type DbSessionState,
 } from "./databaseStore";
 import { useTransactionCloseStore } from "./transactionCloseStore";
 import { useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 import { NO_EDITS, changeCount } from "@/lib/database/editing";
 import { NO_FILTER } from "@/lib/database/filters";
+import { loadedSchemas, schemaNode } from "@/lib/database/schemaTestFixtures";
 import { useSessionStore } from "./sessionStore";
 import { BackendError } from "@/services/backendErrors";
 import { formatList } from "@/utils/localeFormat";
@@ -390,14 +392,14 @@ describe("databaseStore", () => {
     const node = (name: string, extra: Partial<DbColumnNode> = {}): DbColumnNode =>
       ({ name, type_name: "text", nullable: true, primary_key: false, generated: false, comparable: true, ...extra });
     const tableColumns = [node("id", { type_name: "int4", nullable: false, primary_key: true }), node("name"), node("made", { generated: true })];
-    const tree = (columns = tableColumns): DbSchemaTree => ({ schemas: [{ name: "public", tables: [{ name: "t", kind: "table", columns }] }] });
+    const tree = (columns = tableColumns): DbSchemaTree => ({ schemas: [schemaNode({ tables: [{ name: "t", kind: "table", columns }] })] });
     const resultColumns = [{ name: "id", type_name: "int4" }, { name: "name", type_name: "text" }, { name: "made", type_name: "text" }];
     const loaded = ({ schema = tree(), ...over }: Partial<DbQueryTab> & { schema?: DbSchemaTree } = {}) => useDatabaseStore.setState((s) => ({
       sessions: {
         ...s.sessions,
         [ID]: {
           ...s.sessions[ID],
-          schemas: { "": { tree: schema, loading: false, error: null } },
+          schemas: loadedSchemas(schema.schemas),
           tabs: s.sessions[ID].tabs.map((tab) => ({
             ...tab,
             editSource: { schema: "public", table: "t" },
@@ -725,14 +727,17 @@ describe("databaseStore", () => {
     it("loads a table's structure once per view and reloads it on demand", async () => {
       const details = { columns: [], indexes: [], constraints: [], comment: null, ddl: "CREATE TABLE t ();" };
       db.dbDescribeTable.mockResolvedValue(details);
+      db.dbSchema.mockResolvedValue({ schemas: [] });
       await store().openTable(ID, { schema: "public", table: "orders" }, "structure");
       expect(db.dbTableRows).not.toHaveBeenCalled();
+      expect(db.dbSchema).toHaveBeenCalledWith(ID, null);
       expect(db.dbDescribeTable).toHaveBeenCalledWith(ID, null, { schema: "public", table: "orders" });
       expect(state()).toMatchObject({ view: "structure", details, detailsLoading: false });
       await store().setTableView(ID, "ddl");
       expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
       await store().loadTableView(ID, true);
       expect(db.dbDescribeTable).toHaveBeenCalledTimes(2);
+      expect(db.dbSchema).toHaveBeenCalledTimes(1);
       db.dbDescribeTable.mockRejectedValueOnce(new Error("permission denied"));
       await store().loadTableView(ID, true);
       expect(state().detailsError?.message).toBe("permission denied");
@@ -921,8 +926,8 @@ describe("databaseStore", () => {
     const orders = { schema: "public", table: "orders" };
     const column = (name: string, primary_key: boolean): DbColumnNode =>
       ({ name, type_name: "int4", nullable: !primary_key, primary_key, generated: false, comparable: true });
-    const keyed: DbSchemaTree = { schemas: [{ name: "public", tables: [{ name: "orders", kind: "table", columns: [column("id", true), column("name", false)] }] }] };
-    const withSchema = () => setSession({ schemas: { "": { tree: keyed, loading: false, error: null } } });
+    const keyed = schemaNode({ tables: [{ name: "orders", kind: "table", columns: [column("id", true), column("name", false)] }] });
+    const withSchema = () => setSession({ schemas: loadedSchemas([keyed]) });
     const sortBy = (column: string) => store().setTableBrowse(ID, { sort: nextSort(state().sort, column) });
     const filter: DbRowFilter = { conditions: [{ kind: "column", id: "c1", column: "n", op: "gt", values: ["5"] }], whereText: "" };
     const numbers = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
@@ -1188,7 +1193,7 @@ describe("databaseStore", () => {
       const loading = store().loadSchema(ID, null);
       tables({ "public.orders": 1 });
       const opening = store().openTable(ID, orders);
-      done(keyed);
+      done({ schemas: [keyed] });
       await loading;
       await opening;
       expect(db.dbSchema).toHaveBeenCalledTimes(1);
@@ -1356,6 +1361,74 @@ describe("databaseStore", () => {
       expect(db.dbSchema).toHaveBeenCalledTimes(2);
       expect(db.dbSchema).toHaveBeenCalledWith(ID, null);
       expect(db.dbSchema).toHaveBeenCalledWith(ID, "billing");
+    });
+
+    it("loads a table's details once and keeps a failure", async () => {
+      const ref = { schema: "public", table: "orders" };
+      const details = { columns: [], indexes: [], constraints: [], comment: null, ddl: "" };
+      db.dbDescribeTable.mockResolvedValue(details);
+      await store().loadTableDetails(ID, null, ref);
+      await store().loadTableDetails(ID, null, ref);
+      expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
+      expect(session().tableDetails[tableDetailsKey(session(), null, ref)]).toEqual({ details, error: null, loading: false });
+      const other = { schema: "public", table: "users" };
+      db.dbDescribeTable.mockRejectedValueOnce(new Error("permission denied"));
+      await store().loadTableDetails(ID, null, other);
+      expect(session().tableDetails[tableDetailsKey(session(), null, other)]).toMatchObject({ details: null, error: new Error("permission denied"), loading: false });
+    });
+
+    it("a refresh empties the table details", async () => {
+      db.dbDatabases.mockResolvedValue({ default: null, names: [], complete: true });
+      db.dbSchema.mockResolvedValue({ schemas: [] });
+      db.dbDescribeTable.mockResolvedValue({ columns: [], indexes: [], constraints: [], comment: null, ddl: "" });
+      await store().loadTableDetails(ID, null, { schema: "public", table: "orders" });
+      await store().reloadSchemas(ID);
+      expect(session().tableDetails).toEqual({});
+    });
+
+    it("drops table details that finish after a refresh", async () => {
+      const ref = { schema: "public", table: "orders" };
+      let finish: (d: unknown) => void = () => {};
+      db.dbDescribeTable.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      db.dbDatabases.mockResolvedValue({ default: null, names: [], complete: true });
+      db.dbSchema.mockResolvedValue({ schemas: [] });
+      const load = store().loadTableDetails(ID, null, ref);
+      await store().reloadSchemas(ID);
+      finish({ columns: [], indexes: [], constraints: [], comment: null, ddl: "" });
+      await load;
+      expect(session().tableDetails).toEqual({});
+    });
+
+    it("opens a definition in a new active tab", async () => {
+      db.dbObjectDefinition.mockResolvedValue("CREATE FUNCTION f() ...");
+      const object = { schema: "public", name: "f", kind: "function", arguments: "", table: null } as const;
+      await store().openDefinition(ID, "crm", object);
+      expect(db.dbObjectDefinition).toHaveBeenCalledWith(ID, "crm", object);
+      expect(state()).toMatchObject({ name: "f()", text: "CREATE FUNCTION f() ...", database: "crm", runError: null });
+      expect(session().tabs).toHaveLength(2);
+    });
+
+    it("a table opened while a definition loads keeps its own tab", async () => {
+      let finish: (text: string) => void = () => {};
+      db.dbObjectDefinition.mockReturnValueOnce(new Promise<string>((resolve) => { finish = resolve; }));
+      tables({ "public.orders": 1 });
+      const opening = store().openDefinition(ID, null, { schema: "public", name: "f", kind: "function", arguments: "a integer", table: null });
+      await store().openTable(ID, { schema: "public", table: "orders" });
+      finish("CREATE FUNCTION f(a integer) ...");
+      await opening;
+      expect(session().tabs.map((t) => [t.name, t.table?.table ?? null, t.text])).toEqual([
+        ["orders", "orders", ""],
+        ["f(a integer)", null, "CREATE FUNCTION f(a integer) ..."],
+      ]);
+      expect(state().name).toBe("f(a integer)");
+    });
+
+    it("a failed definition leaves its error on the new tab", async () => {
+      db.dbObjectDefinition.mockRejectedValue(new Error("no such function"));
+      await store().openDefinition(ID, null, { schema: "public", name: "f", kind: "function", arguments: "", table: null });
+      expect(state()).toMatchObject({ name: "f()", text: "" });
+      expect(state().runError?.message).toBe("no such function");
+      expect(session().tabs).toHaveLength(2);
     });
 
     it("a refresh loads a database opened while the schema could not load", async () => {

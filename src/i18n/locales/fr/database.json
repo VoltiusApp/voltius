@@ -56,14 +56,20 @@
       "cancelledClosed": "Annulée. La connexion a été fermée ; reconnectez-vous pour continuer.",
       "explorer": {
         "label": "Schéma",
-        "filter": "Filtrer les tables…",
+        "filter": "Filtrer les objets…",
         "tables": "Tables",
         "views": "Vues",
+        "routines": "Routines",
+        "triggers": "Déclencheurs",
+        "sequences": "Séquences",
         "nullable": "null",
         "refresh": "Actualiser le schéma",
         "default": "par défaut",
         "newQuery": "Nouvelle requête",
-        "listFailed": "Impossible de lister les bases de données."
+        "listFailed": "Impossible de lister les bases de données.",
+        "showDefinition": "Afficher la définition",
+        "copyName": "Copier le nom",
+        "loadingDetails": "Chargement…"
       },
       "toolbar": {
         "run": "Exécuter",
@@ -226,6 +232,7 @@
       "tableAs": "Exporter en {{format}}",
       "openTable": "Ouvrir la table",
       "tableActions": "Actions sur la table",
+      "objectActions": "Actions de l'objet",
       "running_one": "Export de {{table}} : {{n}} ligne",
       "running_many": "Export de {{table}} : {{n}} lignes",
       "running_other": "Export de {{table}} : {{n}} lignes"
@@ -358,6 +365,7 @@
       "columns": "Colonnes",
       "indexes": "Index",
       "constraints": "Contraintes",
+      "triggers": "Déclencheurs",
       "columnCount_one": "{{n}} colonne",
       "columnCount_many": "{{n}} colonnes",
       "columnCount_other": "{{n}} colonnes",
@@ -367,6 +375,9 @@
       "constraintCount_one": "{{n}} contrainte",
       "constraintCount_many": "{{n}} contraintes",
       "constraintCount_other": "{{n}} contraintes",
+      "triggerCount_one": "{{n}} déclencheur",
+      "triggerCount_many": "{{n}} déclencheurs",
+      "triggerCount_other": "{{n}} déclencheurs",
       "head": {
         "name": "Nom",
         "type": "Type",
@@ -374,7 +385,8 @@
         "details": "Détails",
         "columns": "Colonnes",
         "definition": "Définition",
-        "kind": "Type"
+        "kind": "Type",
+        "timing": "Moment"
       },
       "flag": {
         "primaryKey": "PK",
@@ -390,6 +402,12 @@
         "exclusion": "Exclusion"
       },
       "unnamed": "Sans nom",
+      "folder": {
+        "keys": "Clés",
+        "indexes": "Index",
+        "checks": "Vérifications",
+        "triggers": "Déclencheurs"
+      },
       "openDdl": "Ouvrir dans un onglet de requête",
       "openDdlTip": "Modifier ce DDL dans un nouvel onglet de requête",
       "ddlTab": "DDL de {{table}}",

@@ -26,9 +26,9 @@ use tauri::{AppHandle, State};
 use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
     Canceller, Column, ConnectOptions, DbError, DbErrorKind, EditSource, EditTarget, Engine,
-    ExecOptions, ExecSummary, ExportFormat, Origin, ResultSink, RowChange, RowFilter, RowValues,
-    RowsChunk, RowsRequest, SchemaTree, Session, TableDetails, TableRef, TlsMode, TlsOptions,
-    Transport, TxState, Value,
+    ExecOptions, ExecSummary, ExportFormat, ObjectRef, Origin, ResultSink, RowChange, RowFilter,
+    RowValues, RowsChunk, RowsRequest, SchemaTree, Session, TableDetails, TableRef, TlsMode,
+    TlsOptions, Transport, TxState, Value,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -809,6 +809,20 @@ pub async fn db_describe_table(
     let host = sessions.get(&session_id)?;
     host.with_session(database, move |session| {
         Box::pin(async move { Ok(session.describe_table(&table).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_object_definition(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    object: ObjectRef,
+) -> Result<String, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.object_definition(&object).await?) })
     })
     .await
 }

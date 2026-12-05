@@ -56,14 +56,20 @@
       "cancelledClosed": "已取消。连接已关闭；请重新连接以继续。",
       "explorer": {
         "label": "架构",
-        "filter": "筛选表…",
+        "filter": "筛选对象…",
         "tables": "表",
         "views": "视图",
+        "routines": "例程",
+        "triggers": "触发器",
+        "sequences": "序列",
         "nullable": "可空",
         "refresh": "刷新架构",
         "default": "默认",
         "newQuery": "新建查询",
-        "listFailed": "无法列出数据库。"
+        "listFailed": "无法列出数据库。",
+        "showDefinition": "显示定义",
+        "copyName": "复制名称",
+        "loadingDetails": "正在加载…"
       },
       "toolbar": {
         "run": "运行",
@@ -196,6 +202,7 @@
       "tableAs": "导出为 {{format}}",
       "openTable": "打开表",
       "tableActions": "表操作",
+      "objectActions": "对象操作",
       "running_other": "正在导出 {{table}}：{{n}} 行"
     },
     "tabs": {
@@ -324,9 +331,11 @@
       "columns": "列",
       "indexes": "索引",
       "constraints": "约束",
+      "triggers": "触发器",
       "columnCount_other": "{{n}} 列",
       "indexCount_other": "{{n}} 个索引",
       "constraintCount_other": "{{n}} 个约束",
+      "triggerCount_other": "{{n}} 个触发器",
       "head": {
         "name": "名称",
         "type": "类型",
@@ -334,7 +343,8 @@
         "details": "详情",
         "columns": "列",
         "definition": "定义",
-        "kind": "类别"
+        "kind": "类别",
+        "timing": "时机"
       },
       "flag": {
         "primaryKey": "PK",
@@ -350,6 +360,12 @@
         "exclusion": "排除"
       },
       "unnamed": "未命名",
+      "folder": {
+        "keys": "键",
+        "indexes": "索引",
+        "checks": "检查",
+        "triggers": "触发器"
+      },
       "openDdl": "在查询标签页中打开",
       "openDdlTip": "在新的查询标签页中编辑此 DDL",
       "ddlTab": "{{table}} DDL",
