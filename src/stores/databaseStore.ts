@@ -279,6 +279,10 @@ export const objectsLoading = (s: DbSessionState, database: string | null): bool
 
 export const SERVER_LEVEL: ReadonlySet<DatabaseEngine> = new Set(["mysql", "mariadb"]);
 
+/** A MySQL or MariaDB key into another schema points into that database; elsewhere it stays in `database`. */
+export const relatedDatabase = (s: DbSessionState, database: string | null, home: string, schema: string) =>
+  (SERVER_LEVEL.has(s.engine) && schema !== home ? schema : database);
+
 export const hasOwnSchema = (s: DbSessionState) => !SERVER_LEVEL.has(s.engine) || (s.databases !== null && s.databases.default !== null);
 
 /** The i18n key of why the tab's staged edits can't change now: its apply or its run, the agent's included. */
@@ -1459,7 +1463,7 @@ export function useDbSession(sessionId: string): DbSessionState | undefined {
   return useDatabaseStore((s) => s.sessions[sessionId]);
 }
 
-const useDbStatus = (sessionId: string) => useSessionStore((s) => connectionStatus(s.sessions, sessionId));
+export const useDbStatus = (sessionId: string) => useSessionStore((s) => connectionStatus(s.sessions, sessionId));
 
 export const useDbConnected = (sessionId: string) => useDbStatus(sessionId) === "connected";
 

@@ -1,13 +1,10 @@
 import { Fragment, useMemo } from "react";
-import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { DumpEntry } from "@/lib/database/dumpModel";
-import { CheckboxBox } from "@/components/shared/Checkbox";
-import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { formatNumber } from "@/utils/localeFormat";
 import { tableIcon } from "@/lib/database/schemaObjects";
 import { EmptyNote } from "../../shared/ResultStates";
-import { SMALL_BUTTON } from "../shared/ToolFrame";
+import { SMALL_BUTTON, ToolCheckRow, ToolRunButton } from "../shared/ToolFrame";
 
 const bySchema = (entries: readonly DumpEntry[]) => {
   const groups = new Map<string, DumpEntry[]>();
@@ -18,28 +15,6 @@ const bySchema = (entries: readonly DumpEntry[]) => {
   }
   return [...groups];
 };
-
-function ObjectRow({ label, icon, checked, nested, busy, onToggle, ...data }: {
-  label: string; icon: string; checked: boolean | "mixed"; nested?: boolean; busy: string | undefined; onToggle: () => void;
-  "data-dump-object"?: string; "data-dump-schema"?: string;
-}) {
-  return (
-    <button
-      {...data}
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      aria-disabled={!!busy || undefined}
-      title={busy}
-      onClick={() => { if (!busy) onToggle(); }}
-      className={`flex items-center gap-2 w-full min-w-0 py-1.5 pr-3 text-left text-sm hover:bg-(--t-bg-hover) aria-disabled:opacity-50 ${nested ? "pl-9" : "pl-3"}`}
-    >
-      <CheckboxBox checked={checked} small />
-      <Icon icon={icon} width={14} className="shrink-0 text-(--t-text-dim)" />
-      <span className={`min-w-0 truncate ${nested ? "text-(--t-text-primary)" : "font-medium text-(--t-text-secondary)"}`}>{label}</span>
-    </button>
-  );
-}
 
 export function DumpObjects({ entries, chosen, loading, busy, onSet }: {
   entries: readonly DumpEntry[];
@@ -53,14 +28,15 @@ export function DumpObjects({ entries, chosen, loading, busy, onSet }: {
   if (!entries.length) return <EmptyNote>{t(loading ? "database.dump.loading" : "database.dump.empty")}</EmptyNote>;
   const all = entries.map((e) => e.key);
   const bulk = (label: string, on: boolean) => (
-    <ToolbarButton
+    <ToolRunButton
+      variant="neutral"
       icon={on ? "lucide:square-check" : "lucide:square"}
       iconSize={14}
       className={SMALL_BUTTON}
       label={label}
-      aria-disabled={!!busy || undefined}
-      title={busy}
-      onClick={() => { if (!busy) onSet(all, on); }}
+      blocked={busy ?? null}
+      mobile={false}
+      onRun={() => onSet(all, on)}
     />
   );
   return (
@@ -78,16 +54,17 @@ export function DumpObjects({ entries, chosen, loading, busy, onSet }: {
           const keys = items.map((e) => e.key);
           return (
             <Fragment key={schema}>
-              <ObjectRow
+              <ToolCheckRow
                 data-dump-schema={schema}
                 label={schema}
                 icon="lucide:layers"
+                group
                 checked={ticked === 0 ? false : ticked === items.length ? true : "mixed"}
                 busy={busy}
                 onToggle={() => onSet(keys, ticked !== items.length)}
               />
               {items.map((e) => (
-                <ObjectRow
+                <ToolCheckRow
                   key={e.key}
                   data-dump-object={e.key}
                   label={e.name}

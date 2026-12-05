@@ -1,0 +1,181 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (k: string) => k }),
+  initReactI18next: { type: "3rdParty", init: () => {} },
+}));
+vi.mock("@iconify/react", () => ({ Icon: () => null, getIcon: () => null, buildIcon: vi.fn() }));
+const db = vi.hoisted(() => ({
+  dbSchemaSnapshot: vi.fn(),
+  dbToolCancel: vi.fn(async () => {}),
+  dbCancel: vi.fn(async () => {}),
+  dbSchema: vi.fn(async () => ({ schemas: [] })),
+}));
+vi.mock("@/services/database", () => db);
+const files = vi.hoisted(() => ({ saveFileVia: vi.fn(), exportTextFile: vi.fn(async (_name: string, _content: string) => true) }));
+vi.mock("@/services/saveFile", () => files);
+
+import type { Connection } from "@/types";
+import type { DbConstraintDetail, DbSchemaSnapshot, DbSnapshotObject, DbSnapshotProgress } from "@/services/database";
+import type { TableRef } from "@/lib/database/sql";
+import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
+import { activeTab, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
+import { useDatabaseErStore } from "@/stores/databaseErStore";
+import { held } from "@/test/held";
+import { ErDiagramTool } from "./ErDiagramTool";
+
+const ID = "s1";
+const openTable = vi.fn(async (..._args: unknown[]) => {});
+
+const fk = (column: string, table: string): DbConstraintDetail => ({
+  name: `${column}_fkey`, kind: "foreign_key", columns: [column], definition: "",
+  references: { schema: "public", table, columns: ["id"], on_delete: "CASCADE", on_update: null },
+});
+const table = (name: string, constraints: DbConstraintDetail[] = []): DbSnapshotObject => ({
+  table: { schema: "public", table: name, qualify: true },
+  view: false,
+  details: {
+    columns: [
+      { name: "id", type_name: "integer", nullable: false, default: null, primary_key: true, extra: null, comment: null },
+      ...constraints.map((c) => ({ name: c.columns[0], type_name: "integer", nullable: true, default: null, primary_key: false, extra: null, comment: null })),
+      { name: "body", type_name: "text", nullable: true, default: null, primary_key: false, extra: null, comment: null },
+    ],
+    indexes: [], constraints, comment: null, ddl: "",
+  },
+});
+const snapshot: DbSchemaSnapshot = {
+  engine: "postgres",
+  schema: "public",
+  objects: [table("customers"), table("orders", [fk("customer_id", "customers")]), table("invoices", [fk("order_id", "orders")]), table("notes")],
+  types: [],
+};
+
+function Tool({ layout = "desktop" }: { layout?: "desktop" | "mobile" }) {
+  const session = useDbSession(ID);
+  if (!session) return null;
+  const connection = { id: "c1", name: "crm", host: "db", port: 5432, database: { engine: "postgres" } } as Connection;
+  return <ErDiagramTool sessionId={ID} session={session} tab={activeTab(session)} connection={connection} connected layout={layout} />;
+}
+
+const open = (focus: TableRef | null = null, layout: "desktop" | "mobile" = "desktop") => {
+  useDatabaseStore.getState().openTool(ID, "er-diagram", { table: focus });
+  render(<Tool layout={layout} />);
+};
+const drawn = async (focus: TableRef | null = null) => {
+  db.dbSchemaSnapshot.mockResolvedValueOnce(snapshot);
+  open(focus);
+  await waitFor(() => expect(document.querySelectorAll("[data-er-node]").length).toBeGreaterThan(0), LOADS);
+};
+const LOADS = { timeout: 5000 };
+const nodes = () => [...document.querySelectorAll("[data-er-node]")].map((n) => n.getAttribute("data-er-node"));
+const node = (name: string) => document.querySelector<SVGGElement>(`[data-er-node="${name}"]`)!;
+const focusedNodes = () => [...document.querySelectorAll("[data-er-focused]")].map((n) => n.getAttribute("data-er-node"));
+const action = (name: string) => document.querySelector<HTMLButtonElement>(`[data-er-action="${name}"]`)!;
+
+afterEach(cleanup);
+beforeEach(() => {
+  vi.clearAllMocks();
+  db.dbSchemaSnapshot.mockReset();
+  useDatabaseErStore.setState({ diagrams: {} });
+  useDatabaseStore.setState({ sessions: {}, openTable });
+  useDatabaseStore.getState().ensure(ID, "postgres");
+  useDatabaseStore.setState((s) => ({
+    sessions: {
+      ...s.sessions,
+      [ID]: {
+        ...s.sessions[ID],
+        databases: { default: "crm", names: ["crm"], complete: true },
+        schemas: loadedSchemas([schemaNode({ tables: snapshot.objects.map((o) => tableNode(o.table.table)) }), schemaNode({ name: "audit" })]),
+      },
+    },
+  }));
+});
+
+test("reads the schema with progress, then draws a box per table and a line per foreign key", async () => {
+  const settle = held<DbSchemaSnapshot>(db.dbSchemaSnapshot);
+  open();
+  await waitFor(() => expect(db.dbSchemaSnapshot).toHaveBeenCalledTimes(1));
+  const args = db.dbSchemaSnapshot.mock.calls[0][0] as { schema: string | null; database: string | null; onProgress: (p: DbSnapshotProgress) => void };
+  expect(args).toMatchObject({ sessionId: ID, database: null, schema: "public" });
+  act(() => args.onProgress({ objectsDone: 1, objects: 4, current: "orders" }));
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("25");
+  expect(screen.getByText("database.tools.er.reading")).toBeTruthy();
+  expect(document.querySelector("[data-er-canvas]")).toBeNull();
+  await act(async () => settle.finish(snapshot));
+  await waitFor(() => expect(nodes()).toHaveLength(4), LOADS);
+  expect(nodes()).toEqual(expect.arrayContaining(["customers", "orders", "invoices", "notes"]));
+  expect(document.querySelectorAll("[data-er-edge]")).toHaveLength(2);
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(document.querySelector("[data-er-showing]")).toBeNull();
+});
+
+test("opened from a table, draws it with its neighbours, highlighted, and says how many are hidden", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  expect(nodes()).toHaveLength(3);
+  expect(nodes()).not.toContain("notes");
+  expect(focusedNodes()).toEqual(["orders"]);
+  expect(document.querySelector("[data-er-showing]")?.textContent).toBe("database.tools.er.showing");
+});
+
+test("the find box moves the highlight to the matching table, and says when none matches", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  const find = screen.getByPlaceholderText("database.tools.er.find");
+  fireEvent.change(find, { target: { value: "cust" } });
+  expect(focusedNodes()).toEqual(["customers"]);
+  expect(document.querySelector("[data-er-not-found]")).toBeNull();
+  fireEvent.change(find, { target: { value: "nothing" } });
+  expect(document.querySelector("[data-er-not-found]")).not.toBeNull();
+});
+
+test("double-clicking a box, or its open button, opens that table's data", async () => {
+  await drawn();
+  fireEvent.doubleClick(node("customers"));
+  expect(openTable).toHaveBeenLastCalledWith(ID, { schema: "public", table: "customers" }, "data", null);
+  fireEvent.click(node("invoices").querySelector("[data-er-open]")!);
+  expect(openTable).toHaveBeenLastCalledWith(ID, { schema: "public", table: "invoices" }, "data", null);
+});
+
+test("Export SVG saves a standalone file with every table drawn", async () => {
+  await drawn();
+  fireEvent.click(action("export"));
+  await waitFor(() => expect(files.exportTextFile).toHaveBeenCalledTimes(1));
+  const [name, markup] = files.exportTextFile.mock.calls[0];
+  expect(name).toMatch(/^crm-public-er-.*\.svg$/);
+  expect(markup).toContain("<svg");
+  expect(markup).toContain('xmlns="http://www.w3.org/2000/svg"');
+  for (const table of ["customers", "orders", "invoices", "notes"]) expect(markup).toContain(`>${table}<`);
+  expect(markup).not.toContain("\u0000");
+});
+
+test("the table picker draws none, then only the tables with relations", async () => {
+  await drawn();
+  fireEvent.click(document.querySelector("[data-er-tables]")!);
+  await waitFor(() => expect(document.querySelector("[data-er-picker]")).not.toBeNull());
+  fireEvent.click(document.querySelector("[data-er-bulk='none']")!);
+  await waitFor(() => expect(nodes()).toHaveLength(0));
+  expect(screen.getByText("database.tools.er.empty")).toBeTruthy();
+  expect(action("export").getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(document.querySelector("[data-er-bulk='related']")!);
+  await waitFor(() => expect(nodes()).toHaveLength(3));
+  fireEvent.click(document.querySelector("[data-er-pick='notes']")!);
+  await waitFor(() => expect(nodes()).toHaveLength(4));
+});
+
+test("Keys only is a pressed toggle that leaves out the other columns", async () => {
+  await drawn();
+  const keys = action("keys");
+  expect(keys.getAttribute("aria-pressed")).toBe("false");
+  expect(node("notes").querySelectorAll("[data-er-row]")).toHaveLength(2);
+  fireEvent.click(keys);
+  expect(keys.getAttribute("aria-pressed")).toBe("true");
+  expect(node("notes").querySelectorAll("[data-er-row]")).toHaveLength(1);
+});
+
+test("on a phone the tab says the diagram is for desktop and reads nothing", () => {
+  open(null, "mobile");
+  expect(document.querySelector("[data-er-desktop-only]")?.textContent).toContain("database.tools.er.desktopOnly");
+  expect(document.querySelector("[data-er-canvas]")).toBeNull();
+  expect(db.dbSchemaSnapshot).not.toHaveBeenCalled();
+});

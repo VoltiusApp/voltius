@@ -33,16 +33,23 @@ function foreignKeys(object: DbSnapshotObject): ForeignKey[] {
   });
 }
 
+const snapshotTables = (snapshot: DbSchemaSnapshot) => snapshot.objects.filter((object) => !object.view);
+
+export const tableIds = (snapshot: DbSchemaSnapshot) => snapshotTables(snapshot).map(objectId);
+
+/** Tables with a foreign key going out or coming in; ids of referenced tables outside the snapshot included. */
+export const relatedIds = (snapshot: DbSchemaSnapshot) =>
+  new Set(snapshotTables(snapshot).flatMap(foreignKeys).flatMap((key) => [key.from, key.to]));
+
 export function defaultSelection(
   snapshot: DbSchemaSnapshot, focus?: { schema: string; table: string },
 ): { selected: Set<string>; hidden: number } {
-  const tables = snapshot.objects.filter((object) => !object.view);
-  const ids = tables.map(objectId);
-  const keys = tables.flatMap(foreignKeys);
+  const ids = tableIds(snapshot);
+  const keys = snapshotTables(snapshot).flatMap(foreignKeys);
   const focusId = focus && erId(focus.schema, focus.table);
   const picked = focusId
     ? new Set([focusId, ...keys.flatMap((key) => (key.from === focusId ? [key.to] : key.to === focusId ? [key.from] : []))])
-    : ids.length <= ALL_TABLES_LIMIT ? new Set(ids) : new Set(keys.flatMap((key) => [key.from, key.to]));
+    : ids.length <= ALL_TABLES_LIMIT ? new Set(ids) : relatedIds(snapshot);
   const selected = new Set(ids.filter((id) => picked.has(id)));
   return { selected, hidden: ids.length - selected.size };
 }

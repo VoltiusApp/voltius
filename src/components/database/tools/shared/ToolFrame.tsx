@@ -86,6 +86,28 @@ export function ToolOption({ checked, label, hint, reason, danger, className = "
   );
 }
 
+/** `group` heads the rows `nested` under it. */
+export function ToolCheckRow({ label, icon, checked, group, nested, busy, onToggle, ...data }: {
+  label: string; icon: string; checked: boolean | "mixed"; group?: boolean; nested?: boolean; busy: string | undefined; onToggle: () => void;
+} & DataAttributes) {
+  return (
+    <button
+      {...data}
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-disabled={!!busy || undefined}
+      title={busy}
+      onClick={() => { if (!busy) onToggle(); }}
+      className={`flex items-center gap-2 w-full min-w-0 py-1.5 pr-3 text-left text-sm hover:bg-(--t-bg-hover) aria-disabled:opacity-50 ${nested ? "pl-9" : "pl-3"}`}
+    >
+      <CheckboxBox checked={checked} small />
+      <Icon icon={icon} width={14} className="shrink-0 text-(--t-text-dim)" />
+      <span className={`min-w-0 truncate ${group ? "font-medium text-(--t-text-secondary)" : "text-(--t-text-primary)"}`}>{label}</span>
+    </button>
+  );
+}
+
 export function ToolChoice({ checked, label, detail, blocked, danger, onPick, ...data }: {
   checked: boolean; label: string; detail?: string | null; blocked?: string; danger?: boolean; onPick: () => void;
 } & DataAttributes) {
@@ -140,8 +162,10 @@ export function ToolNote({ children, warn, ...rest }: { children: ReactNode; war
   );
 }
 
-export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "accent", iconSize = 16, ...data }: {
+/** `compact` shows only the icon, the label then naming it. */
+export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "accent", iconSize = 16, compact, className, ...data }: {
   label: string; icon: string; blocked: string | null; mobile: boolean; onRun: () => void; variant?: ToolbarVariant; iconSize?: number;
+  compact?: boolean; className?: string;
 } & DataAttributes) {
   return (
     <ToolbarButton
@@ -150,7 +174,9 @@ export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "
       icon={icon}
       iconSize={iconSize}
       label={label}
-      className={mobile ? "w-full justify-center" : ""}
+      compact={compact}
+      className={[mobile && "w-full justify-center", className].filter(Boolean).join(" ")}
+      aria-label={compact ? label : undefined}
       aria-disabled={!!blocked || undefined}
       title={blocked ?? undefined}
       onClick={() => { if (!blocked) onRun(); }}

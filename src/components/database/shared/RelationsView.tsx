@@ -2,7 +2,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DbConstraintDetail, DbIncomingKey, DbTableDetails } from "@/services/database";
-import { SERVER_LEVEL, activeTab, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { activeTab, relatedDatabase, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import type { TableRef } from "@/lib/database/sql";
 import { formatNumber } from "@/utils/localeFormat";
 import { DetailSection, ReloadButton, detailsScroll, type Item, type Layout, type Section } from "./detailSections";
@@ -42,7 +42,6 @@ export function RelationsView({ sessionId, session, layout }: { sessionId: strin
   if (tabShowsView(session)) return <Note text={t("database.table.relations.viewHasNone")} />;
 
   const label = (other: TableRef) => (other.schema === table.schema ? other.table : `${other.schema}.${other.table}`);
-  const databaseOf = (other: TableRef) => (SERVER_LEVEL.has(session.engine) && other.schema !== table.schema ? other.schema : tab.database);
   const items = (relations: Relation[], icon: string): Item[] => relations.map(({ other, key }, n) => ({
     key: `${other.schema}.${other.table}#${key.name ?? n}`,
     icon,
@@ -50,7 +49,7 @@ export function RelationsView({ sessionId, session, layout }: { sessionId: strin
     detail: `${key.columns.join(", ")} → ${key.references?.columns.join(", ") ?? ""}`,
     flags: rules(t, key),
     note: key.name,
-    onOpen: () => void openTable(sessionId, other, "data", databaseOf(other)),
+    onOpen: () => void openTable(sessionId, other, "data", relatedDatabase(session, tab.database, table.schema, other.schema)),
   }));
   const head = (key: string) => t(`database.table.head.${key}`);
   const heads: Section["heads"] = [head("table"), head("columns"), head("rules"), head("constraint")];
