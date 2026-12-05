@@ -206,7 +206,7 @@ export const failed = (sessionId: string, database: string | null, e: unknown, c
   if (backendErrorCode(e) !== "db-closed") return toError(e);
   const error = cancelled ? new Error(i18n.t("database.workspace.cancelledClosed")) : toError(e);
   const s = useDatabaseStore.getState().sessions[sessionId];
-  if (s && canonicalDatabase(s, database) !== null) forgetTransactions(sessionId, [transactionKey(s, database)]);
+  if (s && canonicalDatabase(s, database) !== null) transactionLost(sessionId, database);
   else useSessionStore.getState().markError(sessionId, describeError(error, i18n.t), "db-closed");
   return error;
 };
@@ -534,6 +534,12 @@ const forgetTransactions = (sessionId: string, keys: readonly string[], announce
   patchSession(sessionId, (cur) => ({ transactions: Object.fromEntries(Object.entries(cur.transactions).filter(([key]) => !lost.includes(key))) }));
   if (!announce) return;
   appToast("warning", i18n.t("database.transaction.lost", { database: transactionDatabaseNames([s], lost) }));
+};
+
+/** The connection to `database` closed: its open transaction, if any, rolled back with it. */
+export const transactionLost = (sessionId: string, database: string | null): void => {
+  const s = useDatabaseStore.getState().sessions[sessionId];
+  if (s) forgetTransactions(sessionId, [transactionKey(s, database)]);
 };
 
 export const useDatabaseStore = create<DatabaseStore>()((set, get) => {

@@ -730,11 +730,14 @@
         "description": "Live-Sitzungen, laufende Abfragen und Sperren auf diesem Server, mit Abfrage abbrechen und Sitzung beenden",
         "reason": {
           "ownConnection": "Das ist die eigene Verbindung des Monitors",
-          "wholeSessionOnly": "SQL Server kann nur die ganze Sitzung beenden"
+          "wholeSessionOnly": "SQL Server kann nur die ganze Sitzung beenden",
+          "notRunning": "Es läuft keine Abfrage",
+          "serverThread": "Das ist ein Server-Thread"
         },
         "loading": "Sitzungen des Servers werden gelesen…",
         "filter": "Sitzungen und Sperren filtern",
         "hideIdle": "Inaktive ausblenden",
+        "hideIdleSessionsOnly": "Gilt nur für die Ansicht Sitzungen",
         "options": "Monitor-Optionen",
         "refresh": "Aktualisieren",
         "refreshTip": "Jetzt aktualisieren (F5)",
@@ -778,7 +781,7 @@
         "own": {
           "monitor": "Monitor",
           "workspace": "Voltius",
-          "workspaceTip": "Einer der Datenbank-Tabs dieses Fensters"
+          "workspaceTip": "Verbindung dieses Fensters zu {{database}}"
         },
         "column": {
           "id": "ID",
@@ -828,8 +831,8 @@
           "host": "Auf {{name}}",
           "busy": "Wird gesendet…",
           "workspace": {
-            "cancel": "Das ist einer der Datenbank-Tabs dieses Fensters: Seine laufende Abfrage bricht mit einem Fehler ab.",
-            "terminate": "Das ist einer der Datenbank-Tabs dieses Fensters: Dieser Tab zeigt seine Sitzung dann als geschlossen."
+            "cancel": "Die Tabs dieses Fensters nutzen diese Verbindung zu {{database}}: Die Abfrage, die darauf läuft, bricht mit einem Fehler ab.",
+            "terminate": "Die Tabs dieses Fensters nutzen diese Verbindung zu {{database}}: Ihre offene Transaktion wird zurückgerollt, und sie verbinden sich bei der nächsten Abfrage neu."
           }
         },
         "outcome": {

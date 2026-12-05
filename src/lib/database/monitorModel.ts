@@ -99,12 +99,17 @@ export function formatDuration(ms: number | null): string {
   return pair(Math.floor(h / 24), "day", h % 24, "hour");
 }
 
-export interface MonitorContext { engine: DatabaseEngine; readOnly: boolean }
+export interface MonitorContext { engine: DatabaseEngine; readOnly: boolean; connected: boolean }
 
-export function endBlocked(row: DbServerSession, mode: DbEndMode, { engine, readOnly }: MonitorContext): string | null {
+const NOT_RUNNING = new Set<DbSessionState>(["idle", "idleInTransaction"]);
+
+export function endBlocked(row: DbServerSession, mode: DbEndMode, { engine, readOnly, connected }: MonitorContext): string | null {
   if (row.own === "monitor") return "database.tools.monitor.reason.ownConnection";
+  if (!connected) return "database.tools.reason.disconnected";
   if (readOnly) return "database.tools.reason.readOnly";
   if (mode === "cancel" && engine === "mssql") return "database.tools.monitor.reason.wholeSessionOnly";
+  if (row.state === "background") return "database.tools.monitor.reason.serverThread";
+  if (mode === "cancel" && NOT_RUNNING.has(row.state)) return "database.tools.monitor.reason.notRunning";
   return null;
 }
 
@@ -114,8 +119,8 @@ export interface SessionActions {
   workspace: boolean;
 }
 
-export const sessionActions = (row: DbServerSession, ctx: MonitorContext): SessionActions => ({
-  cancel: endBlocked(row, "cancel", ctx),
-  terminate: endBlocked(row, "terminate", ctx),
-  workspace: row.own === "workspace",
-});
+/** `ended`: the row is the last one seen of a session the list no longer holds. */
+export const sessionActions = (row: DbServerSession, ctx: MonitorContext, ended = false): SessionActions => {
+  const reason = (mode: DbEndMode) => (ended ? "database.tools.monitor.outcome.alreadyEnded" : endBlocked(row, mode, ctx));
+  return { cancel: reason("cancel"), terminate: reason("terminate"), workspace: row.own === "workspace" };
+};

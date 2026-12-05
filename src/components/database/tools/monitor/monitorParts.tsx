@@ -1,15 +1,28 @@
 import { Fragment, type HTMLAttributes, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CARD_PANE } from "@/components/shared/paneFrame";
+import { StatusDot } from "@/components/shared/StatusDot";
+import type { StatusTone } from "@/utils/statusTone";
 import { EmptyNote } from "../../shared/ResultStates";
 
 export const M = "database.tools.monitor";
 
-type DataAttributes = { [key: `data-${string}`]: string | number | boolean | undefined };
+export type DataAttributes = { [key: `data-${string}`]: string | number | boolean | undefined };
 
 export const Dim = () => <span className="text-(--t-text-dim)">—</span>;
 
 export const textOrDim = (value: string | null) => (value ? <span title={value}>{value}</span> : <Dim />);
+
+export const StatusBadge = ({ tone, label, title, ...data }: { tone: StatusTone; label: string; title?: string } & DataAttributes) => (
+  <span
+    {...data}
+    title={title}
+    className="inline-flex items-center gap-1.5 max-w-full px-1.5 py-0.5 rounded bg-(--t-bg-input) text-xs whitespace-nowrap text-(--t-text-primary)"
+  >
+    <StatusDot tone={tone} size="sm" />
+    <span className="truncate">{label}</span>
+  </span>
+);
 
 export const IdTile = ({ id }: { id: number }) => (
   <span className="shrink-0 flex items-center justify-center min-w-10 h-10 px-1.5 rounded-lg bg-(--t-bg-input) font-mono text-xs tabular-nums text-(--t-text-secondary)">
@@ -46,13 +59,15 @@ export interface MonitorColumn<T> {
   key: string;
   label: string;
   cell: (row: T) => ReactNode;
-  className?: string;
+  /** A fixed width class; the one column without it takes the rest. */
+  width?: string;
 }
 
 const CELL = "px-3 py-1.5 border-b border-b-(--t-border) text-left align-middle";
 
-export function MonitorTable<T>({ columns, rows, rowKey, rowProps, empty, ...data }: {
+export function MonitorTable<T>({ columns, minWidth, rows, rowKey, rowProps, empty, ...data }: {
   columns: MonitorColumn<T>[];
+  minWidth: string;
   rows: T[];
   rowKey: (row: T) => string | number;
   rowProps?: (row: T) => HTMLAttributes<HTMLTableRowElement> & DataAttributes;
@@ -61,11 +76,11 @@ export function MonitorTable<T>({ columns, rows, rowKey, rowProps, empty, ...dat
   if (!rows.length) return <EmptyNote>{empty}</EmptyNote>;
   return (
     <div {...data} className="flex-1 min-h-0 overflow-auto">
-      <table className="min-w-full border-collapse text-sm text-(--t-text-primary)">
+      <table className={`w-full ${minWidth} table-fixed border-collapse text-sm text-(--t-text-primary)`}>
         <thead className="sticky top-0 z-10 bg-(--t-bg-card)">
           <tr>
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={`${CELL} text-xs font-semibold whitespace-nowrap text-(--t-text-secondary)`}>{c.label}</th>
+              <th key={c.key} scope="col" className={`${CELL} ${c.width ?? ""} text-xs font-semibold truncate text-(--t-text-secondary)`}>{c.label}</th>
             ))}
           </tr>
         </thead>
@@ -73,8 +88,8 @@ export function MonitorTable<T>({ columns, rows, rowKey, rowProps, empty, ...dat
           {rows.map((row) => (
             <tr key={rowKey(row)} {...rowProps?.(row)}>
               {columns.map((c) => (
-                <td key={c.key} className={`${CELL} ${c.className ?? "max-w-48 whitespace-nowrap"}`}>
-                  <div className="min-w-0 truncate">{c.cell(row)}</div>
+                <td key={c.key} className={`${CELL} whitespace-nowrap`}>
+                  <div className="truncate">{c.cell(row)}</div>
                 </td>
               ))}
             </tr>

@@ -5,15 +5,14 @@ import type { DbEndMode, DbServerSession, DbSessionState } from "@/services/data
 import {
   formatDuration, isLongRunning, sessionActions, sessionDuration, type MonitorContext, type StateLabel,
 } from "@/lib/database/monitorModel";
-import { StatusDot } from "@/components/shared/StatusDot";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import MobileListRow from "@/components/mobile/MobileListRow";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
 import type { StatusTone } from "@/utils/statusTone";
 import { formatDateTime } from "@/utils/localeFormat";
-import { CODE_BLOCK } from "../shared/ToolFrame";
-import { Dim, IdTile, M, MobileRows, MonitorTable, SessionLinks, textOrDim, type MonitorColumn } from "./monitorParts";
+import { CODE_BLOCK, WarnLine } from "../shared/ToolFrame";
+import { Dim, IdTile, M, MobileRows, MonitorTable, SessionLinks, StatusBadge, textOrDim, type MonitorColumn } from "./monitorParts";
 
 export const stateLabel = (t: TFunction): StateLabel => (state) => t(`${M}.state.${state}`);
 
@@ -24,24 +23,25 @@ const STATE_TONE: Record<DbSessionState, StatusTone> = {
 export function StateBadge({ row }: { row: DbServerSession }) {
   const { t } = useTranslation();
   return (
-    <span
+    <StatusBadge
       data-monitor-state={row.state}
       title={row.stateDetail ?? undefined}
-      className="inline-flex items-center gap-1.5 max-w-full px-1.5 py-0.5 rounded bg-(--t-bg-input) text-xs whitespace-nowrap text-(--t-text-primary)"
-    >
-      <StatusDot tone={row.blockedBy.length ? "error" : STATE_TONE[row.state]} size="sm" />
-      <span className="truncate">{t(`${M}.state.${row.state}`)}</span>
-    </span>
+      tone={row.blockedBy.length ? "error" : STATE_TONE[row.state]}
+      label={t(`${M}.state.${row.state}`)}
+    />
   );
 }
 
-function OwnBadge({ own }: { own: DbServerSession["own"] }) {
+export const workspaceDatabase = (t: TFunction, row: DbServerSession) => row.database ?? t("database.transaction.defaultDatabase");
+
+function OwnBadge({ row }: { row: DbServerSession }) {
   const { t } = useTranslation();
+  const { own } = row;
   if (!own) return null;
   return (
     <span
       data-monitor-own={own}
-      title={t(own === "monitor" ? `${M}.reason.ownConnection` : `${M}.own.workspaceTip`)}
+      title={own === "monitor" ? t(`${M}.reason.ownConnection`) : t(`${M}.own.workspaceTip`, { database: workspaceDatabase(t, row) })}
       className="shrink-0 px-1 rounded text-[0.6875rem] font-semibold text-(--t-accent) bg-[color-mix(in_srgb,var(--t-accent)_14%,transparent)]"
     >
       {t(`${M}.own.${own}`)}
@@ -59,7 +59,7 @@ function Running({ row }: { row: DbServerSession }) {
     ? t(`${M}.transactionAge`, { duration })
     : long ? t(`${M}.longRunning`) : undefined;
   return (
-    <span data-monitor-long={long || undefined} title={title} className={`tabular-nums whitespace-nowrap ${long ? "font-semibold text-(--t-status-warning)" : ""}`}>
+    <span data-monitor-long={long || undefined} title={title} className={`tabular-nums whitespace-nowrap ${long ? "font-semibold text-(--t-status-warning)" : "text-(--t-text-secondary)"}`}>
       {duration}
     </span>
   );
@@ -102,7 +102,7 @@ export function SessionSummary({ row }: { row: DbServerSession }) {
   return (
     <p data-monitor-confirm-session className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-(--t-text-primary)">
       <span className="font-semibold">{t(`${M}.sessionTitle`, { id: row.id })}</span>
-      <OwnBadge own={row.own} />
+      <OwnBadge row={row} />
       {[row.user, row.database].filter(Boolean).map((part) => <span key={part} className="text-(--t-text-secondary)">· {part}</span>)}
     </p>
   );
@@ -117,24 +117,25 @@ function sessionFields(t: TFunction, listed: ReadonlySet<number>, onJump: (id: n
     {
       key: "id",
       label: label("id"),
-      cell: (r) => <span className="inline-flex items-center gap-1.5"><span className="font-mono tabular-nums">{r.id}</span><OwnBadge own={r.own} /></span>,
+      width: "w-[7.5rem]",
+      cell: (r) => <span className="inline-flex items-center gap-1.5"><span className="font-mono tabular-nums">{r.id}</span><OwnBadge row={r} /></span>,
     },
-    { key: "user", label: label("user"), cell: (r) => textOrDim(r.user) },
-    { key: "database", label: label("database"), cell: (r) => textOrDim(r.database) },
-    { key: "client", label: label("client"), cell: (r) => textOrDim(r.client) },
+    { key: "user", label: label("user"), width: "w-24", cell: (r) => textOrDim(r.user) },
+    { key: "database", label: label("database"), width: "w-24", cell: (r) => textOrDim(r.database) },
+    { key: "client", label: label("client"), width: "w-32", cell: (r) => textOrDim(r.client) },
     { key: "application", label: label("application"), detail: true, cell: (r) => textOrDim(r.application) },
-    { key: "state", label: label("state"), cell: (r) => <StateBadge row={r} /> },
+    { key: "state", label: label("state"), width: "w-[8.5rem]", cell: (r) => <StateBadge row={r} /> },
     { key: "stateDetail", label: label("stateDetail"), detail: true, cell: (r) => textOrDim(r.stateDetail) },
-    { key: "running", label: label("running"), cell: (r) => <Running row={r} /> },
-    { key: "waiting", label: label("waiting"), cell: (r) => <Waiting row={r} listed={listed} onJump={onJump} /> },
+    { key: "running", label: label("running"), width: "w-24", cell: (r) => <Running row={r} /> },
+    { key: "waiting", label: label("waiting"), width: "w-32", cell: (r) => <Waiting row={r} listed={listed} onJump={onJump} /> },
     { key: "started", label: label("started"), detail: true, cell: (r) => textOrDim(startedText(r.started)) },
   ];
 }
 
-export const END_ICON: Record<DbEndMode, string> = { cancel: "lucide:square", terminate: "lucide:unplug" };
+export const END_ICON: Record<DbEndMode, string> = { cancel: "lucide:circle-stop", terminate: "lucide:unplug" };
 
-function endChoices(t: TFunction, row: DbServerSession, ctx: MonitorContext) {
-  const actions = sessionActions(row, ctx);
+function endChoices(t: TFunction, row: DbServerSession, ctx: MonitorContext, ended = false) {
+  const actions = sessionActions(row, ctx, ended);
   return (["cancel", "terminate"] as const).map((mode) => {
     const reason = actions[mode];
     return { mode, label: t(`${M}.action.${mode}`), icon: END_ICON[mode], reason: reason && t(reason) };
@@ -186,13 +187,14 @@ export function SessionsTable({ selected, onSelect, ...p }: SessionsProps & { se
   }, [selected]);
   const columns: MonitorColumn<DbServerSession>[] = [
     ...sessionFields(t, p.listed, p.onJump).filter((f) => !f.detail),
-    { key: "query", label: t(`${M}.column.query`), className: "w-full max-w-[32rem] whitespace-nowrap", cell: (r) => <QueryLine row={r} hidden={p.queryHidden} /> },
-    { key: "actions", label: t(`${M}.column.actions`), className: "whitespace-nowrap", cell: (r) => <RowActions row={r} ctx={p.ctx} onEnd={p.onEnd} /> },
+    { key: "query", label: t(`${M}.column.query`), cell: (r) => <QueryLine row={r} hidden={p.queryHidden} /> },
+    { key: "actions", label: t(`${M}.column.actions`), width: "w-24", cell: (r) => <RowActions row={r} ctx={p.ctx} onEnd={p.onEnd} /> },
   ];
   return (
     <MonitorTable
       data-monitor-sessions=""
       columns={columns}
+      minWidth="min-w-[64rem]"
       rows={p.rows}
       rowKey={(r) => r.id}
       empty={p.empty}
@@ -222,7 +224,7 @@ export function SessionList({ rows, queryHidden, empty, onOpen }: Pick<SessionsP
           title={(
             <>
               <span className="truncate">{[r.user, r.database].filter(Boolean).join(" · ") || t(`${M}.sessionTitle`, { id: r.id })}</span>
-              <OwnBadge own={r.own} />
+              <OwnBadge row={r} />
             </>
           )}
           name={t(`${M}.sessionTitle`, { id: r.id })}
@@ -240,8 +242,8 @@ export function SessionList({ rows, queryHidden, empty, onOpen }: Pick<SessionsP
   );
 }
 
-export function SessionSheet({ row, listed, ctx, queryHidden, onJump, onEnd, onClose }: Omit<SessionsProps, "rows" | "empty"> & {
-  row: DbServerSession; onClose: () => void;
+export function SessionSheet({ row, ended, listed, ctx, queryHidden, onJump, onEnd, onClose }: Omit<SessionsProps, "rows" | "empty"> & {
+  row: DbServerSession; ended: boolean; onClose: () => void;
 }) {
   const { t } = useTranslation();
   const fields: ReactNode[] = sessionFields(t, listed, onJump).map((f) => (
@@ -252,11 +254,12 @@ export function SessionSheet({ row, listed, ctx, queryHidden, onJump, onEnd, onC
   ));
   return (
     <BottomSheet title={t(`${M}.sessionTitle`, { id: row.id })} onClose={onClose}>
-      <div data-monitor-sheet={row.id} className="flex flex-col gap-3">
+      <div data-monitor-sheet={row.id} data-monitor-sheet-ended={ended || undefined} className="flex flex-col gap-3">
+        {ended && <WarnLine className="px-3">{t(`${M}.outcome.alreadyEnded`)}</WarnLine>}
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-3 text-sm">{fields}</dl>
         <div className="px-3"><QueryBlock row={row} hidden={queryHidden} /></div>
         <div>
-          {endChoices(t, row, ctx).map((c) => (
+          {endChoices(t, row, ctx, ended).map((c) => (
             <SheetActionRow
               key={c.mode}
               attr="monitor-sheet-action"

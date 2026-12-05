@@ -47,7 +47,7 @@ const SUMMARY: { key: keyof Omit<MonitorSummary, "total">; tone: StatusTone }[] 
   { key: "blocked", tone: "error" },
 ];
 
-function Summary({ summary, updatedAt }: { summary: MonitorSummary; updatedAt: number | null }) {
+function Summary({ summary }: { summary: MonitorSummary }) {
   const { t } = useTranslation();
   return (
     <>
@@ -61,19 +61,27 @@ function Summary({ summary, updatedAt }: { summary: MonitorSummary; updatedAt: n
           {t(`${M}.summary.${key}`, { count: summary[key], n: formatNumber(summary[key]) })}
         </span>
       ))}
-      {updatedAt !== null && (
-        <span data-monitor-updated className="ml-auto text-xs tabular-nums whitespace-nowrap text-(--t-text-dim)">{updatedText(t, updatedAt)}</span>
-      )}
     </>
   );
 }
 
-function HideIdle({ prefs, onChange, className }: Pick<ToolbarProps, "prefs" | "onChange"> & { className: string }) {
+function Updated({ at, className = "" }: { at: number | null; className?: string }) {
   const { t } = useTranslation();
+  if (at === null) return null;
+  return <span data-monitor-updated className={`text-xs tabular-nums whitespace-nowrap text-(--t-text-dim) ${className}`}>{updatedText(t, at)}</span>;
+}
+
+/** `showReason` writes why it is greyed under the label, for touch where a tooltip never shows. */
+function HideIdle({ prefs, onChange, className, showReason }: Pick<ToolbarProps, "prefs" | "onChange"> & { className: string; showReason?: boolean }) {
+  const { t } = useTranslation();
+  const reason = prefs.view === "locks" ? t(`${M}.hideIdleSessionsOnly`) : null;
   return (
-    <label data-monitor-hide-idle className={`flex items-center gap-2 ${className}`}>
-      <Toggle checked={prefs.hideIdle} aria-label={t(`${M}.hideIdle`)} onChange={(hideIdle) => onChange({ hideIdle })} />
-      {t(`${M}.hideIdle`)}
+    <label data-monitor-hide-idle aria-disabled={!!reason || undefined} title={reason ?? undefined} className={`flex items-center gap-2 ${className}`}>
+      <Toggle checked={prefs.hideIdle} disabled={!!reason} aria-label={t(`${M}.hideIdle`)} onChange={(hideIdle) => onChange({ hideIdle })} />
+      <span className={`min-w-0 ${reason ? "opacity-50" : ""}`}>
+        {t(`${M}.hideIdle`)}
+        {showReason && reason && <span className="block text-xs font-normal text-(--t-text-dim)">{reason}</span>}
+      </span>
     </label>
   );
 }
@@ -86,28 +94,32 @@ export function DesktopToolbar(p: ToolbarProps) {
       <Pills labelled value={prefs.view} onChange={(view) => onChange({ view })} options={viewOptions(t, p.counts)} />
       <FilterInput value={prefs.filter} onChange={(filter) => onChange({ filter })} placeholder={t(`${M}.filter`)} width={200} />
       <HideIdle prefs={prefs} onChange={onChange} className="shrink-0 text-xs text-(--t-text-secondary)" />
-      <div className="flex flex-1 items-center gap-3 min-w-0">
-        <Summary summary={p.summary} updatedAt={p.updatedAt} />
+      <div className="flex items-center gap-2 ml-auto shrink-0">
+        <Updated at={p.updatedAt} />
+        <FormSelect
+          compact
+          className="shrink-0 w-32"
+          ariaLabel={t(`${M}.interval.label`)}
+          title={t(`${M}.interval.label`)}
+          value={String(prefs.interval)}
+          options={MONITOR_INTERVALS.map((n) => ({ value: String(n), label: intervalLabel(t, n) }))}
+          onChange={(v) => onChange({ interval: Number(v) as MonitorInterval })}
+        />
+        <ToolbarButton
+          data-monitor-refresh
+          icon="lucide:refresh-cw"
+          iconSize={14}
+          label={t(`${M}.refresh`)}
+          title={p.refreshBlocked ?? t(`${M}.refreshTip`)}
+          aria-disabled={!!p.refreshBlocked || undefined}
+          aria-busy={p.loading || undefined}
+          className={SMALL_BUTTON}
+          onClick={p.onRefresh}
+        />
       </div>
-      <FormSelect
-        className="shrink-0 w-32"
-        ariaLabel={t(`${M}.interval.label`)}
-        title={t(`${M}.interval.label`)}
-        value={String(prefs.interval)}
-        options={MONITOR_INTERVALS.map((n) => ({ value: String(n), label: intervalLabel(t, n) }))}
-        onChange={(v) => onChange({ interval: Number(v) as MonitorInterval })}
-      />
-      <ToolbarButton
-        data-monitor-refresh
-        icon="lucide:refresh-cw"
-        iconSize={14}
-        label={t(`${M}.refresh`)}
-        title={p.refreshBlocked ?? t(`${M}.refreshTip`)}
-        aria-disabled={!!p.refreshBlocked || undefined}
-        aria-busy={p.loading || undefined}
-        className={SMALL_BUTTON}
-        onClick={p.onRefresh}
-      />
+      <div data-monitor-status className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+        <Summary summary={p.summary} />
+      </div>
     </div>
   );
 }
@@ -145,7 +157,8 @@ export function MobileToolbar({ onOptions, ...p }: ToolbarProps & { onOptions: (
         )}
       />
       <div data-monitor-status className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2">
-        <Summary summary={p.summary} updatedAt={p.updatedAt} />
+        <Summary summary={p.summary} />
+        <Updated at={p.updatedAt} className="ml-auto" />
       </div>
     </div>
   );
@@ -166,7 +179,7 @@ export function MonitorOptionsSheet({ prefs, updatedAt, refreshBlocked, onChange
             it={{ icon: n === prefs.interval ? "lucide:circle-check" : "lucide:circle", label: intervalLabel(t, n), slug: String(n), onTap: () => onChange({ interval: n }) }}
           />
         ))}
-        <HideIdle prefs={prefs} onChange={onChange} className="flex-row-reverse justify-between px-3 py-3.5 text-sm font-medium text-(--t-text-primary)" />
+        <HideIdle showReason prefs={prefs} onChange={onChange} className="flex-row-reverse justify-between px-3 py-3.5 text-sm font-medium text-(--t-text-primary)" />
         <SheetActionRow
           attr="monitor-refresh"
           it={{

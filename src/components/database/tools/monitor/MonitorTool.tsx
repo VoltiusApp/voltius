@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import type { DbActivityNote } from "@/services/database";
+import type { DbActivityNote, DbServerSession } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
 import { filterLocks, filterSessions, sortSessions, summarize, type MonitorPrefs, type MonitorView } from "@/lib/database/monitorModel";
 import { useDatabaseMonitorStore, useMonitor } from "@/stores/databaseMonitorStore";
@@ -32,7 +32,8 @@ export function MonitorTool({ sessionId, session, tab, connection, connected, la
   const [ending, setEnding] = useState<EndRequest | null>(null);
   const [options, setOptions] = useState(false);
   const mobile = layout === "mobile";
-  const ctx = useMemo(() => ({ engine: session.engine, readOnly: !!connection.database?.read_only }), [session.engine, connection.database?.read_only]);
+  const readOnly = !!connection.database?.read_only;
+  const ctx = useMemo(() => ({ engine: session.engine, readOnly, connected }), [session.engine, readOnly, connected]);
   const { activity } = state;
   const label = useMemo(() => stateLabel(t), [t]);
   const all = useMemo(() => activity?.sessions ?? [], [activity]);
@@ -90,7 +91,10 @@ export function MonitorTool({ sessionId, session, tab, connection, connected, la
     onChange: change,
     onRefresh: doRefresh,
   };
-  const sheetRow = mobile && selected !== null ? all.find((r) => r.id === selected) : undefined;
+  const live = mobile && selected !== null ? all.find((r) => r.id === selected) : undefined;
+  const [seen, setSeen] = useState<DbServerSession | null>(null);
+  if (live && live !== seen) setSeen(live);
+  const sheetRow = live ?? (mobile && seen?.id === selected ? seen : undefined);
 
   return (
     <div
@@ -115,7 +119,7 @@ export function MonitorTool({ sessionId, session, tab, connection, connected, la
       ))}
       <div className="flex flex-col flex-1 min-h-0">{body}</div>
       {sheetRow && (
-        <SessionSheet row={sheetRow} listed={listed} ctx={ctx} queryHidden={queryHidden} onJump={setSelected} onEnd={onEnd} onClose={() => setSelected(null)} />
+        <SessionSheet row={sheetRow} ended={!live} listed={listed} ctx={ctx} queryHidden={queryHidden} onJump={setSelected} onEnd={onEnd} onClose={() => setSelected(null)} />
       )}
       {options && (
         <MonitorOptionsSheet

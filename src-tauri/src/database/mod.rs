@@ -561,12 +561,31 @@ impl DbHost {
         Ok(marked(activity, &self.workspace_ids()))
     }
 
-    async fn end_session(&self, target: EndTarget, mode: EndMode) -> Result<EndOutcome, AppError> {
+    // The stale-id guard turns a repeat after a lost monitor connection into AlreadyEnded.
+    async fn end_session(&self, target: EndTarget, mode: EndMode) -> Result<DbEnded, AppError> {
         refuse_write(self.read_only, || true)?;
-        self.with_monitor(move |session| {
-            Box::pin(async move { Ok(session.end_session(&target, mode).await?) })
-        })
-        .await
+        let end = || {
+            let target = target.clone();
+            self.with_monitor(move |session| {
+                Box::pin(async move { Ok(session.end_session(&target, mode).await?) })
+            })
+        };
+        let outcome = again_if_lost(end).await?;
+        let workspace = match (outcome, mode) {
+            (EndOutcome::Done, EndMode::Terminate) => self.forget_backend(target.id).await,
+            _ => None,
+        };
+        Ok(DbEnded { outcome, workspace })
+    }
+
+    async fn forget_backend(&self, id: i64) -> Option<EndedWorkspace> {
+        let found = self.conns().as_ref()?.iter().find_map(|(key, cell)| {
+            let conn = cell.get().filter(|conn| conn.backend_id == Some(id))?;
+            Some((key.clone(), Arc::clone(conn)))
+        });
+        let (database, conn) = found?;
+        self.forget(&conn).await;
+        Some(EndedWorkspace { database })
     }
 
     async fn close_monitor(&self) {
@@ -606,6 +625,18 @@ pub struct DbServerActivity {
     sessions: Vec<DbServerSession>,
     locks: Vec<ServerLock>,
     notes: Vec<ActivityNote>,
+}
+
+/// `database` is the pool key of the query tabs' connection that ended: None is the host's own.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct EndedWorkspace {
+    database: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct DbEnded {
+    outcome: EndOutcome,
+    workspace: Option<EndedWorkspace>,
 }
 
 fn marked(activity: ServerActivity, workspace: &[i64]) -> DbServerActivity {
@@ -1716,7 +1747,7 @@ pub async fn db_end_session(
     session_id: String,
     target: EndTarget,
     mode: EndMode,
-) -> Result<EndOutcome, AppError> {
+) -> Result<DbEnded, AppError> {
     let host = sessions.get(&session_id)?;
     host.end_session(target, mode).await
 }
@@ -2799,6 +2830,57 @@ mod tests {
         }
         assert!(host.monitor_slot().is_none());
         assert_eq!(opened.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_ended_query_tab_connection_is_dropped_and_reopens_on_next_use() {
+        let (host, opened) = direct_host().await;
+        let (own, other) = (conn_with_id(5).await, conn_with_id(6).await);
+        if let Some(conns) = host.conns().as_mut() {
+            conns.insert(None, own);
+            conns.insert(Some("x".into()), Arc::clone(&other));
+        }
+
+        assert_eq!(host.forget_backend(99).await, None);
+        let ended = host.forget_backend(5).await;
+
+        assert_eq!(ended, Some(EndedWorkspace { database: None }));
+        assert_eq!(host.workspace_ids(), [6]);
+        let reopened = host.conn(None).await.unwrap();
+        assert!(reopened.session.lock().await.is_some());
+        assert_eq!(
+            *opened.lock().unwrap(),
+            [Some("shop".to_owned()), Some("shop".to_owned())]
+        );
+        let named = host.forget_backend(6).await;
+        assert_eq!(
+            named,
+            Some(EndedWorkspace {
+                database: Some("x".into())
+            })
+        );
+        assert!(other.get().unwrap().session.lock().await.is_none());
+    }
+
+    #[test]
+    fn an_end_says_which_query_tab_connection_it_closed() {
+        let json = |ended: DbEnded| serde_json::to_value(ended).unwrap();
+        let own = DbEnded {
+            outcome: EndOutcome::Done,
+            workspace: Some(EndedWorkspace { database: None }),
+        };
+        assert_eq!(
+            json(own),
+            serde_json::json!({ "outcome": "done", "workspace": { "database": null } })
+        );
+        let other = DbEnded {
+            outcome: EndOutcome::AlreadyEnded,
+            workspace: None,
+        };
+        assert_eq!(
+            json(other),
+            serde_json::json!({ "outcome": "alreadyEnded", "workspace": null })
+        );
     }
 
     #[test]

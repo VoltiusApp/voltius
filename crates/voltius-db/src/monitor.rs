@@ -545,12 +545,14 @@ fn end_plan(server: Server, target: &EndTarget, mode: EndMode) -> Option<EndPlan
                 EndMode::Cancel => "pg_cancel_backend",
                 EndMode::Terminate => "pg_terminate_backend",
             };
+            // A hidden row has no start, so its user is what still guards against a reused pid.
             EndPlan {
                 check: format!(
                     "SELECT pg_catalog.{call}(a.pid) FROM pg_catalog.pg_stat_activity a \
-                     WHERE a.pid = $1::int4 AND ($2::text IS NULL OR {PG_STARTED} = $2)"
+                     WHERE a.pid = $1::int4 AND ($2::text IS NULL OR {PG_STARTED} = $2) \
+                     AND ($3::text IS NULL OR a.usename = $3)"
                 ),
-                params: started(),
+                params: [started(), vec![target.user.clone()]].concat(),
                 kill: None,
             }
         }
@@ -960,13 +962,30 @@ mod tests {
         let cancel = end_plan(Server::Postgres, &target(), EndMode::Cancel).unwrap();
         assert!(cancel.check.contains("pg_catalog.pg_cancel_backend(a.pid)"));
         assert!(cancel.check.contains(PG_STARTED));
-        let started = target().started;
-        assert_eq!(cancel.params, [Some("42".to_owned()), started]);
+        assert!(cancel
+            .check
+            .contains("($3::text IS NULL OR a.usename = $3)"));
+        let t = target();
+        assert_eq!(cancel.params, [Some("42".to_owned()), t.started, t.user]);
         assert_eq!(cancel.kill, None);
         let terminate = end_plan(Server::Postgres, &target(), EndMode::Terminate).unwrap();
         assert!(terminate
             .check
             .contains("pg_catalog.pg_terminate_backend(a.pid)"));
+    }
+
+    #[test]
+    fn a_hidden_postgres_row_is_still_guarded_by_its_user() {
+        let hidden = EndTarget {
+            started: None,
+            ..target()
+        };
+        let plan = end_plan(Server::Postgres, &hidden, EndMode::Terminate).unwrap();
+        assert_eq!(
+            plan.params,
+            [Some("42".to_owned()), None, Some("app".to_owned())]
+        );
+        assert!(plan.check.contains("a.usename = $3"));
     }
 
     #[test]

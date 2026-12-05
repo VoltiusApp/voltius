@@ -126,7 +126,8 @@ describe("summarize", () => {
 });
 
 describe("session actions", () => {
-  const pg = { engine: "postgres" as const, readOnly: false };
+  const pg = { engine: "postgres" as const, readOnly: false, connected: true };
+  const R = "database.tools.monitor.reason";
 
   it("allows Cancel and End on another client's session", () => {
     expect(sessionActions(row(1), pg)).toEqual({ cancel: null, terminate: null, workspace: false });
@@ -138,19 +139,43 @@ describe("session actions", () => {
     });
   });
 
+  it("greys both out while the host is disconnected", () => {
+    expect(sessionActions(row(1), { ...pg, connected: false })).toEqual({
+      cancel: "database.tools.reason.disconnected", terminate: "database.tools.reason.disconnected", workspace: false,
+    });
+  });
+
   it("never offers either on the monitor's own connection", () => {
-    for (const ctx of [pg, { ...pg, readOnly: true }, { engine: "mssql" as const, readOnly: false }]) {
+    for (const ctx of [pg, { ...pg, readOnly: true }, { ...pg, connected: false }, { ...pg, engine: "mssql" as const }]) {
       expect(sessionActions(row(1, { own: "monitor", current: true }), ctx)).toMatchObject({
-        cancel: "database.tools.monitor.reason.ownConnection", terminate: "database.tools.monitor.reason.ownConnection",
+        cancel: `${R}.ownConnection`, terminate: `${R}.ownConnection`,
       });
     }
   });
 
   it("greys Cancel out on SQL Server, which can only end the whole session", () => {
-    expect(sessionActions(row(1), { engine: "mssql", readOnly: false })).toEqual({
-      cancel: "database.tools.monitor.reason.wholeSessionOnly", terminate: null, workspace: false,
+    expect(sessionActions(row(1), { ...pg, engine: "mssql" })).toEqual({
+      cancel: `${R}.wholeSessionOnly`, terminate: null, workspace: false,
     });
-    for (const engine of ["mysql", "mariadb"] as const) expect(endBlocked(row(1), "cancel", { engine, readOnly: false })).toBeNull();
+    for (const engine of ["mysql", "mariadb"] as const) expect(endBlocked(row(1), "cancel", { ...pg, engine })).toBeNull();
+  });
+
+  it("greys Cancel out with nothing running, and both on a server thread", () => {
+    for (const state of ["idle", "idleInTransaction"] as const) {
+      expect(sessionActions(row(1, { state }), pg)).toEqual({ cancel: `${R}.notRunning`, terminate: null, workspace: false });
+    }
+    expect(sessionActions(row(1, { state: "background" }), pg)).toEqual({
+      cancel: `${R}.serverThread`, terminate: `${R}.serverThread`, workspace: false,
+    });
+    for (const state of ["waiting", "other"] as const) {
+      expect(sessionActions(row(1, { state }), pg)).toEqual({ cancel: null, terminate: null, workspace: false });
+    }
+  });
+
+  it("greys both out on a session that already ended", () => {
+    expect(sessionActions(row(1), pg, true)).toEqual({
+      cancel: "database.tools.monitor.outcome.alreadyEnded", terminate: "database.tools.monitor.outcome.alreadyEnded", workspace: false,
+    });
   });
 
   it("allows both on one of this window's query tabs, flagged for the confirmation", () => {

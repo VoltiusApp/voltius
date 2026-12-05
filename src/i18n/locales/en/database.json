@@ -730,11 +730,14 @@
         "description": "Live sessions, running queries and locks on this server, with Cancel query and End session",
         "reason": {
           "ownConnection": "This is the monitor's own connection",
-          "wholeSessionOnly": "SQL Server can only end the whole session"
+          "wholeSessionOnly": "SQL Server can only end the whole session",
+          "notRunning": "No query is running",
+          "serverThread": "This is a server thread"
         },
         "loading": "Reading the server's sessions…",
         "filter": "Filter sessions and locks",
         "hideIdle": "Hide idle",
+        "hideIdleSessionsOnly": "Applies to the Sessions view only",
         "options": "Monitor options",
         "refresh": "Refresh",
         "refreshTip": "Refresh now (F5)",
@@ -778,7 +781,7 @@
         "own": {
           "monitor": "Monitor",
           "workspace": "Voltius",
-          "workspaceTip": "One of this window's database tabs"
+          "workspaceTip": "This window's connection to {{database}}"
         },
         "column": {
           "id": "ID",
@@ -828,8 +831,8 @@
           "host": "On {{name}}",
           "busy": "Sending…",
           "workspace": {
-            "cancel": "This is one of this window's database tabs: its running query stops with an error.",
-            "terminate": "This is one of this window's database tabs: that tab will show its session closed."
+            "cancel": "This window's tabs use this connection to {{database}}: the query running on it stops with an error.",
+            "terminate": "This window's tabs use this connection to {{database}}: their open transaction rolls back and they reconnect on their next query."
           }
         },
         "outcome": {

@@ -781,11 +781,14 @@
         "description": "Sessions en direct, requêtes en cours et verrous sur ce serveur, avec Annuler la requête et Terminer la session",
         "reason": {
           "ownConnection": "C'est la connexion du moniteur lui-même",
-          "wholeSessionOnly": "SQL Server ne peut terminer que la session entière"
+          "wholeSessionOnly": "SQL Server ne peut terminer que la session entière",
+          "notRunning": "Aucune requête en cours",
+          "serverThread": "C'est un thread du serveur"
         },
         "loading": "Lecture des sessions du serveur…",
         "filter": "Filtrer les sessions et les verrous",
         "hideIdle": "Masquer les inactives",
+        "hideIdleSessionsOnly": "S'applique uniquement à la vue Sessions",
         "options": "Options du moniteur",
         "refresh": "Actualiser",
         "refreshTip": "Actualiser maintenant (F5)",
@@ -833,7 +836,7 @@
         "own": {
           "monitor": "Moniteur",
           "workspace": "Voltius",
-          "workspaceTip": "Un des onglets de base de données de cette fenêtre"
+          "workspaceTip": "Connexion de cette fenêtre à {{database}}"
         },
         "column": {
           "id": "ID",
@@ -883,8 +886,8 @@
           "host": "Sur {{name}}",
           "busy": "Envoi…",
           "workspace": {
-            "cancel": "C'est un des onglets de base de données de cette fenêtre : sa requête en cours s'arrête avec une erreur.",
-            "terminate": "C'est un des onglets de base de données de cette fenêtre : cet onglet affichera sa session fermée."
+            "cancel": "Les onglets de cette fenêtre utilisent cette connexion à {{database}} : la requête qui y tourne s'arrête avec une erreur.",
+            "terminate": "Les onglets de cette fenêtre utilisent cette connexion à {{database}} : leur transaction ouverte est annulée et ils se reconnectent à leur prochaine requête."
           }
         },
         "outcome": {

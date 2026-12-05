@@ -730,11 +730,14 @@
         "description": "Bu sunucudaki canlı oturumlar, çalışan sorgular ve kilitler; Sorguyu iptal et ve Oturumu sonlandır ile",
         "reason": {
           "ownConnection": "Bu, izleyicinin kendi bağlantısı",
-          "wholeSessionOnly": "SQL Server yalnızca oturumun tamamını sonlandırabilir"
+          "wholeSessionOnly": "SQL Server yalnızca oturumun tamamını sonlandırabilir",
+          "notRunning": "Çalışan sorgu yok",
+          "serverThread": "Bu bir sunucu iş parçacığı"
         },
         "loading": "Sunucunun oturumları okunuyor…",
         "filter": "Oturumları ve kilitleri filtrele",
         "hideIdle": "Boştakileri gizle",
+        "hideIdleSessionsOnly": "Yalnızca Oturumlar görünümünde geçerli",
         "options": "İzleyici seçenekleri",
         "refresh": "Yenile",
         "refreshTip": "Şimdi yenile (F5)",
@@ -778,7 +781,7 @@
         "own": {
           "monitor": "İzleyici",
           "workspace": "Voltius",
-          "workspaceTip": "Bu penceredeki veritabanı sekmelerinden biri"
+          "workspaceTip": "Bu pencerenin {{database}} bağlantısı"
         },
         "column": {
           "id": "Kimlik",
@@ -828,8 +831,8 @@
           "host": "{{name}} üzerinde",
           "busy": "Gönderiliyor…",
           "workspace": {
-            "cancel": "Bu, bu penceredeki veritabanı sekmelerinden biri: çalışan sorgusu bir hatayla durur.",
-            "terminate": "Bu, bu penceredeki veritabanı sekmelerinden biri: o sekme oturumunu kapalı gösterecek."
+            "cancel": "Bu pencerenin sekmeleri bu {{database}} bağlantısını kullanıyor: üzerinde çalışan sorgu bir hatayla durur.",
+            "terminate": "Bu pencerenin sekmeleri bu {{database}} bağlantısını kullanıyor: açık işlemleri geri alınır ve bir sonraki sorguda yeniden bağlanırlar."
           }
         },
         "outcome": {

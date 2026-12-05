@@ -679,11 +679,14 @@
         "description": "此服务器上的实时会话、正在运行的查询和锁，可取消查询和结束会话",
         "reason": {
           "ownConnection": "这是监视器自己的连接",
-          "wholeSessionOnly": "SQL Server 只能结束整个会话"
+          "wholeSessionOnly": "SQL Server 只能结束整个会话",
+          "notRunning": "没有正在运行的查询",
+          "serverThread": "这是服务器线程"
         },
         "loading": "正在读取服务器会话…",
         "filter": "筛选会话和锁",
         "hideIdle": "隐藏空闲",
+        "hideIdleSessionsOnly": "仅适用于会话视图",
         "options": "监视器选项",
         "refresh": "刷新",
         "refreshTip": "立即刷新 (F5)",
@@ -723,7 +726,7 @@
         "own": {
           "monitor": "监视器",
           "workspace": "Voltius",
-          "workspaceTip": "此窗口的数据库标签页之一"
+          "workspaceTip": "此窗口到 {{database}} 的连接"
         },
         "column": {
           "id": "ID",
@@ -773,8 +776,8 @@
           "host": "在 {{name}} 上",
           "busy": "正在发送…",
           "workspace": {
-            "cancel": "这是此窗口的数据库标签页之一：其正在运行的查询将以错误停止。",
-            "terminate": "这是此窗口的数据库标签页之一：该标签页将显示其会话已关闭。"
+            "cancel": "此窗口的标签页使用这个到 {{database}} 的连接：其上正在运行的查询将以错误停止。",
+            "terminate": "此窗口的标签页使用这个到 {{database}} 的连接：它们打开的事务将回滚，并在下次查询时重新连接。"
           }
         },
         "outcome": {

@@ -6,7 +6,7 @@ import {
 import { endBlocked, monitorPrefs, type MonitorContext, type MonitorPrefs } from "@/lib/database/monitorModel";
 import { registerToolDisposer } from "@/stores/databaseTools";
 import { tabRecords } from "@/stores/databaseToolRun";
-import { toError, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { toError, transactionLost, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
 
 export interface MonitorState {
@@ -141,9 +141,10 @@ export const useDatabaseMonitorStore = create<DatabaseMonitorStore>()((set, get)
     end: async (tabId, row, mode, ctx) => {
       const p = pollers.get(tabId);
       if (!p || endBlocked(row, mode, ctx)) return null;
-      const outcome = await dbEndSession(p.sessionId, endTarget(row), mode).catch((e: unknown) => {
+      const { outcome, workspace } = await dbEndSession(p.sessionId, endTarget(row), mode).catch((e: unknown) => {
         throw toError(e);
       });
+      if (workspace) transactionLost(p.sessionId, workspace.database);
       if (outcome !== "notSupported") void load(tabId, p);
       return outcome;
     },

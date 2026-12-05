@@ -1,19 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbServerActivity, DbServerSession } from "@/services/database";
+import type { DbEndOutcome, DbServerActivity } from "@/services/database";
 
 const db = vi.hoisted(() => ({
   dbServerActivity: vi.fn(),
   dbEndSession: vi.fn(),
   dbMonitorClose: vi.fn(async () => {}),
-  endTarget: (row: { id: number; started: string | null; user: string | null; client: string | null }) =>
-    ({ id: row.id, started: row.started, user: row.user, host: row.client }),
   dbToolCancel: vi.fn(async () => {}),
   dbCancel: vi.fn(async () => {}),
   dbClose: vi.fn(async () => {}),
   dbSchema: vi.fn(async () => ({ schemas: [] })),
 }));
-vi.mock("@/services/database", () => db);
+vi.mock("@/services/database", async (importOriginal) => ({
+  ...db,
+  endTarget: (await importOriginal<typeof import("@/services/database")>()).endTarget,
+}));
+const appToast = vi.hoisted(() => vi.fn());
+vi.mock("@/services/appToast", () => ({ appToast }));
 
 import { useDatabaseMonitorStore } from "./databaseMonitorStore";
 import { activeTab, hostDrafts, useDatabaseStore } from "./databaseStore";
@@ -22,7 +25,7 @@ import { held as heldCall } from "@/test/held";
 import { serverSession } from "@/test/serverSession";
 
 const SID = "s1";
-const PG = { engine: "postgres" as const, readOnly: false };
+const PG = { engine: "postgres" as const, readOnly: false, connected: true };
 
 let visibility: DocumentVisibilityState = "visible";
 Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
@@ -279,21 +282,32 @@ describe("databaseMonitorStore tabs", () => {
 });
 
 describe("databaseMonitorStore end", () => {
-  const ended = (row: DbServerSession) => ({ id: row.id, started: row.started, user: row.user, host: row.client });
+  const ended = (outcome: DbEndOutcome, workspace: { database: string | null } | null = null) => ({ outcome, workspace });
+  const transactions = () => session().transactions;
+  const openTransactions = () => useDatabaseStore.setState((s) => ({
+    sessions: { ...s.sessions, [SID]: { ...s.sessions[SID], transactions: { "": { statements: 2, failed: false }, archive: { statements: 1, failed: false } } } },
+  }));
 
   it("ends the listed session by its id and start, and refreshes when it was already gone", async () => {
     await watched();
-    const row = serverSession(41);
-    db.dbEndSession.mockResolvedValueOnce("alreadyEnded");
-    expect(await store().end(tabId, row, "terminate", PG)).toBe("alreadyEnded");
-    expect(db.dbEndSession).toHaveBeenCalledWith(SID, ended(row), "terminate");
+    db.dbEndSession.mockResolvedValueOnce(ended("alreadyEnded"));
+    expect(await store().end(tabId, serverSession(41), "terminate", PG)).toBe("alreadyEnded");
+    expect(db.dbEndSession).toHaveBeenCalledWith(SID, { id: 41, started: "2026-12-05T10:00:00Z", user: "app", host: "10.0.0.4" }, "terminate");
     await flush();
     expect(loads()).toBe(2);
   });
 
+  it("a MySQL session is matched by the user and the client host:port it was listed with", async () => {
+    await watched();
+    db.dbEndSession.mockResolvedValueOnce(ended("done"));
+    const row = serverSession(12, { started: null, user: "shop", client: "10.0.0.9:51234" });
+    await store().end(tabId, row, "cancel", { ...PG, engine: "mysql" });
+    expect(db.dbEndSession).toHaveBeenCalledWith(SID, { id: 12, started: null, user: "shop", host: "10.0.0.9:51234" }, "cancel");
+  });
+
   it("refreshes after a done end, not after one the engine can't do", async () => {
     await watched();
-    db.dbEndSession.mockResolvedValueOnce("done").mockResolvedValueOnce("notSupported");
+    db.dbEndSession.mockResolvedValueOnce(ended("done")).mockResolvedValueOnce(ended("notSupported"));
     expect(await store().end(tabId, serverSession(41), "cancel", PG)).toBe("done");
     await flush();
     expect(loads()).toBe(2);
@@ -302,11 +316,36 @@ describe("databaseMonitorStore end", () => {
     expect(loads()).toBe(2);
   });
 
+  it("ending this window's own connection drops the transaction it rolled back, and says so at once", async () => {
+    await watched();
+    openTransactions();
+    db.dbEndSession.mockResolvedValueOnce(ended("done", { database: null }));
+    await store().end(tabId, serverSession(41, { own: "workspace" }), "terminate", PG);
+    expect(transactions()).toEqual({ archive: { statements: 1, failed: false } });
+    expect(appToast).toHaveBeenCalledTimes(1);
+    expect(appToast).toHaveBeenCalledWith("warning", expect.any(String));
+
+    db.dbEndSession.mockResolvedValueOnce(ended("done", { database: "archive" }));
+    await store().end(tabId, serverSession(42, { own: "workspace" }), "terminate", PG);
+    expect(transactions()).toEqual({});
+  });
+
+  it("leaves the transactions alone when no connection of this window ended", async () => {
+    await watched();
+    openTransactions();
+    db.dbEndSession.mockResolvedValueOnce(ended("done"));
+    await store().end(tabId, serverSession(41), "terminate", PG);
+    expect(Object.keys(transactions())).toEqual(["", "archive"]);
+    expect(appToast).not.toHaveBeenCalled();
+  });
+
   it("sends nothing for a greyed-out action", async () => {
     await watched();
     expect(await store().end(tabId, serverSession(41, { own: "monitor", current: true }), "terminate", PG)).toBeNull();
     expect(await store().end(tabId, serverSession(41), "terminate", { ...PG, readOnly: true })).toBeNull();
-    expect(await store().end(tabId, serverSession(41), "cancel", { engine: "mssql", readOnly: false })).toBeNull();
+    expect(await store().end(tabId, serverSession(41), "terminate", { ...PG, connected: false })).toBeNull();
+    expect(await store().end(tabId, serverSession(41), "cancel", { ...PG, engine: "mssql" })).toBeNull();
+    expect(await store().end(tabId, serverSession(41, { state: "idle" }), "cancel", PG)).toBeNull();
     expect(db.dbEndSession).not.toHaveBeenCalled();
   });
 

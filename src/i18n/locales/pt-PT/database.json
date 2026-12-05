@@ -781,11 +781,14 @@
         "description": "Sessões em tempo real, consultas em execução e bloqueios neste servidor, com Cancelar consulta e Terminar sessão",
         "reason": {
           "ownConnection": "Esta é a ligação do próprio monitor",
-          "wholeSessionOnly": "O SQL Server só consegue terminar a sessão inteira"
+          "wholeSessionOnly": "O SQL Server só consegue terminar a sessão inteira",
+          "notRunning": "Nenhuma consulta em execução",
+          "serverThread": "Esta é uma thread do servidor"
         },
         "loading": "A ler as sessões do servidor…",
         "filter": "Filtrar sessões e bloqueios",
         "hideIdle": "Ocultar inativas",
+        "hideIdleSessionsOnly": "Só se aplica à vista Sessões",
         "options": "Opções do monitor",
         "refresh": "Atualizar",
         "refreshTip": "Atualizar agora (F5)",
@@ -833,7 +836,7 @@
         "own": {
           "monitor": "Monitor",
           "workspace": "Voltius",
-          "workspaceTip": "Um dos separadores de base de dados desta janela"
+          "workspaceTip": "Ligação desta janela ({{database}})"
         },
         "column": {
           "id": "ID",
@@ -883,8 +886,8 @@
           "host": "Em {{name}}",
           "busy": "A enviar…",
           "workspace": {
-            "cancel": "Este é um dos separadores de base de dados desta janela: a sua consulta em execução para com um erro.",
-            "terminate": "Este é um dos separadores de base de dados desta janela: esse separador vai mostrar a sessão como fechada."
+            "cancel": "Os separadores desta janela usam esta ligação ({{database}}): a consulta em execução nela para com um erro.",
+            "terminate": "Os separadores desta janela usam esta ligação ({{database}}): a transação aberta é revertida e voltam a ligar-se na próxima consulta."
           }
         },
         "outcome": {

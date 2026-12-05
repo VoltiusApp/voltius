@@ -606,7 +606,10 @@ export function dbServerActivity(sessionId: string): Promise<DbServerActivity> {
   return invoke("db_server_activity", { sessionId });
 }
 
-export function dbEndSession(sessionId: string, target: DbEndTarget, mode: DbEndMode): Promise<DbEndOutcome> {
+/** `workspace` names the pool connection of this window's tabs that ended with it; null database is the host's own. */
+export interface DbEnded { outcome: DbEndOutcome; workspace: { database: string | null } | null }
+
+export function dbEndSession(sessionId: string, target: DbEndTarget, mode: DbEndMode): Promise<DbEnded> {
   return invoke("db_end_session", { sessionId, target, mode });
 }
 

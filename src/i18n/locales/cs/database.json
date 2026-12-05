@@ -832,11 +832,14 @@
         "description": "Živé relace, běžící dotazy a zámky na tomto serveru, s možností Zrušit dotaz a Ukončit relaci",
         "reason": {
           "ownConnection": "Toto je vlastní připojení monitoru",
-          "wholeSessionOnly": "SQL Server umí ukončit jen celou relaci"
+          "wholeSessionOnly": "SQL Server umí ukončit jen celou relaci",
+          "notRunning": "Neběží žádný dotaz",
+          "serverThread": "Toto je vlákno serveru"
         },
         "loading": "Načítání relací serveru…",
         "filter": "Filtrovat relace a zámky",
         "hideIdle": "Skrýt nečinné",
+        "hideIdleSessionsOnly": "Platí jen pro zobrazení Relace",
         "options": "Možnosti monitoru",
         "refresh": "Obnovit",
         "refreshTip": "Obnovit teď (F5)",
@@ -888,7 +891,7 @@
         "own": {
           "monitor": "Monitor",
           "workspace": "Voltius",
-          "workspaceTip": "Jedna z databázových karet tohoto okna"
+          "workspaceTip": "Připojení tohoto okna ({{database}})"
         },
         "column": {
           "id": "ID",
@@ -938,8 +941,8 @@
           "host": "Na {{name}}",
           "busy": "Odesílání…",
           "workspace": {
-            "cancel": "Toto je jedna z databázových karet tohoto okna: její běžící dotaz skončí chybou.",
-            "terminate": "Toto je jedna z databázových karet tohoto okna: tato karta ukáže svou relaci jako zavřenou."
+            "cancel": "Karty tohoto okna používají toto připojení ({{database}}): dotaz, který na něm běží, skončí chybou.",
+            "terminate": "Karty tohoto okna používají toto připojení ({{database}}): jejich otevřená transakce se vrátí zpět a při dalším dotazu se znovu připojí."
           }
         },
         "outcome": {

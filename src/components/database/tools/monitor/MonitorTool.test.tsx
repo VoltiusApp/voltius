@@ -13,14 +13,15 @@ const db = vi.hoisted(() => ({
   dbServerActivity: vi.fn(),
   dbEndSession: vi.fn(),
   dbMonitorClose: vi.fn(async () => {}),
-  endTarget: (row: { id: number; started: string | null; user: string | null; client: string | null }) =>
-    ({ id: row.id, started: row.started, user: row.user, host: row.client }),
   dbToolCancel: vi.fn(async () => {}),
   dbCancel: vi.fn(async () => {}),
   dbClose: vi.fn(async () => {}),
   dbSchema: vi.fn(async () => ({ schemas: [] })),
 }));
-vi.mock("@/services/database", () => db);
+vi.mock("@/services/database", async (importOriginal) => ({
+  ...db,
+  endTarget: (await importOriginal<typeof import("@/services/database")>()).endTarget,
+}));
 const appToast = vi.hoisted(() => vi.fn());
 vi.mock("@/services/appToast", () => ({ appToast }));
 vi.mock("@/components/mobile/sheets/BottomSheet", () => ({
@@ -29,7 +30,7 @@ vi.mock("@/components/mobile/sheets/BottomSheet", () => ({
 vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
 
 import type { Connection, DatabaseEngine, DatabaseSettings } from "@/types";
-import type { DbServerActivity } from "@/services/database";
+import type { DbEndOutcome, DbServerActivity } from "@/services/database";
 import { activeTab, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { useDatabaseMonitorStore } from "@/stores/databaseMonitorStore";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -41,6 +42,8 @@ const SID = "s1";
 const M = "database.tools.monitor";
 
 Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+
+const ended = (outcome: DbEndOutcome) => ({ outcome, workspace: null });
 
 const activity = (): DbServerActivity => ({
   sessions: [
@@ -104,7 +107,7 @@ beforeEach(() => {
   db.dbServerActivity.mockReset();
   db.dbServerActivity.mockResolvedValue(activity());
   db.dbEndSession.mockReset();
-  db.dbEndSession.mockResolvedValue("done");
+  db.dbEndSession.mockResolvedValue(ended("done"));
   useDatabaseMonitorStore.setState({ monitors: {} });
   useDatabaseStore.setState({ sessions: {} });
   useSessionStore.setState({ sessions: [{ id: SID, connectionId: "c1", connectionName: "crm", status: "connected", type: "database" }], activeSessionId: SID });
@@ -183,7 +186,7 @@ describe("desktop", () => {
   });
 
   test("a session that already ended says so and the list refreshes", async () => {
-    db.dbEndSession.mockResolvedValueOnce("alreadyEnded");
+    db.dbEndSession.mockResolvedValueOnce(ended("alreadyEnded"));
     await show();
     const loads = db.dbServerActivity.mock.calls.length;
     fireEvent.click(action(7, "terminate"));
@@ -202,10 +205,38 @@ describe("desktop", () => {
     expect(appToast).not.toHaveBeenCalled();
   });
 
-  test("ending one of this window's own tabs says that tab will show its session closed", async () => {
+  test("ending this window's own connection names its database and what its tabs lose", async () => {
     await show();
     fireEvent.click(action(11, "terminate"));
-    expect(dialog().querySelector("[data-monitor-confirm-workspace]")!.textContent).toBe(`${M}.confirm.workspace.terminate`);
+    expect(dialog().querySelector("[data-monitor-confirm-workspace]")!.textContent).toBe(`${M}.confirm.workspace.terminate {"database":"crm"}`);
+    expect(dialog().querySelector('[data-monitor-own="workspace"]')!.getAttribute("title")).toBe(`${M}.own.workspaceTip {"database":"crm"}`);
+  });
+
+  test("disconnected, every action is greyed out with the reason", async () => {
+    await show({ connected: false });
+    for (const mode of ["cancel", "terminate"]) {
+      expect(action(7, mode).getAttribute("aria-disabled")).toBe("true");
+      expect(action(7, mode).title).toBe("database.tools.reason.disconnected");
+    }
+    fireEvent.click(action(7, "terminate"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("Cancel is greyed out with nothing running, and both on a server thread", async () => {
+    db.dbServerActivity.mockResolvedValue({ ...activity(), sessions: [...activity().sessions, serverSession(12, { state: "background", user: "event_scheduler" })] });
+    await show();
+    expect(action(8, "cancel").title).toBe(`${M}.reason.notRunning`);
+    expect(action(8, "terminate").getAttribute("aria-disabled")).toBeNull();
+    for (const mode of ["cancel", "terminate"]) expect(action(12, mode).title).toBe(`${M}.reason.serverThread`);
+  });
+
+  test("Hide idle is greyed out in Locks, which it doesn't filter", async () => {
+    await show();
+    const hideIdle = () => screen.getByRole("switch", { name: `${M}.hideIdle` }) as HTMLButtonElement;
+    expect(hideIdle().disabled).toBe(false);
+    fireEvent.click(button(`${M}.view.locks`));
+    expect(hideIdle().disabled).toBe(true);
+    expect(document.querySelector("[data-monitor-hide-idle]")!.getAttribute("title")).toBe(`${M}.hideIdleSessionsOnly`);
   });
 
   test("Locks lists each lock with its notes, and a lock's session jumps to it in Sessions", async () => {
@@ -286,6 +317,31 @@ describe("mobile", () => {
     expect(document.querySelector("[data-monitor-sheet]")).toBeNull();
     fireEvent.click(confirmIn("cancel"));
     await waitFor(() => expect(db.dbEndSession).toHaveBeenCalledWith(SID, expect.objectContaining({ id: 7 }), "cancel"));
+  });
+
+  test("a sheet whose session ends meanwhile stays open, says so and greys both actions out", async () => {
+    await show({ layout: "mobile" });
+    tapRow(session(7));
+    db.dbServerActivity.mockResolvedValue({ ...activity(), sessions: activity().sessions.filter((r) => r.id !== 7) });
+    await act(() => useDatabaseMonitorStore.getState().refresh(tabId));
+    expect(session(7)).toBeNull();
+    const sheet = document.querySelector<HTMLElement>('[data-monitor-sheet="7"]')!;
+    expect(sheet.getAttribute("data-monitor-sheet-ended")).toBe("true");
+    expect(sheet.querySelector("[data-monitor-query]")!.textContent).toBe("UPDATE orders\n  SET paid = true");
+    for (const mode of ["cancel", "terminate"]) {
+      const row = sheet.querySelector<HTMLButtonElement>(`[data-monitor-sheet-action="${mode}"]`)!;
+      expect(row.disabled).toBe(true);
+      expect(row.textContent).toContain(`${M}.outcome.alreadyEnded`);
+    }
+  });
+
+  test("the options sheet greys Hide idle out in Locks and says why", async () => {
+    await show({ layout: "mobile" });
+    fireEvent.click(document.querySelector('[data-monitor-view="locks"]')!);
+    fireEvent.click(document.querySelector("[data-monitor-options]")!);
+    const options = document.querySelector<HTMLElement>("[data-monitor-options-sheet]")!;
+    expect((within(options).getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
+    expect(options.querySelector("[data-monitor-hide-idle]")!.textContent).toContain(`${M}.hideIdleSessionsOnly`);
   });
 
   test("the monitor's own row sheet greys both actions out and says why", async () => {

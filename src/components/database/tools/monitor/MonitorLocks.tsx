@@ -3,7 +3,7 @@ import type { DbServerLock } from "@/services/database";
 import { StatusDot } from "@/components/shared/StatusDot";
 import MobileListRow from "@/components/mobile/MobileListRow";
 import type { StatusTone } from "@/utils/statusTone";
-import { Dim, IdTile, M, MobileRows, MonitorTable, SessionLinks, textOrDim, type MonitorColumn } from "./monitorParts";
+import { Dim, IdTile, M, MobileRows, MonitorTable, SessionLinks, StatusBadge, textOrDim, type MonitorColumn } from "./monitorParts";
 
 interface LocksProps {
   locks: DbServerLock[];
@@ -17,16 +17,6 @@ const lockKey = (lock: DbServerLock, i: number) => `${lock.session}:${lock.objec
 const lockStatus = (lock: DbServerLock) => (lock.granted ? "granted" : "waiting");
 const lockTone = (lock: DbServerLock): StatusTone => (lock.granted ? "connected" : "warning");
 
-function LockStatus({ lock }: { lock: DbServerLock }) {
-  const { t } = useTranslation();
-  return (
-    <span data-monitor-lock-status={lockStatus(lock)} className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <StatusDot tone={lockTone(lock)} size="sm" />
-      {t(`${M}.lock.${lockStatus(lock)}`)}
-    </span>
-  );
-}
-
 interface KeyedLock { lock: DbServerLock; key: string }
 
 const keyed = (locks: DbServerLock[]): KeyedLock[] => locks.map((lock, i) => ({ lock, key: lockKey(lock, i) }));
@@ -35,14 +25,19 @@ export function LocksTable({ locks, listed, empty, onJump }: LocksProps) {
   const { t } = useTranslation();
   const label = (key: string) => t(`${M}.column.${key}`);
   const columns: MonitorColumn<KeyedLock>[] = [
-    { key: "session", label: label("session"), cell: ({ lock }) => <SessionLinks ids={[lock.session]} listed={listed} onJump={onJump} /> },
-    { key: "object", label: label("object"), className: "max-w-96 whitespace-nowrap", cell: ({ lock }) => textOrDim(lock.object) },
-    { key: "mode", label: label("mode"), cell: ({ lock }) => textOrDim(lock.mode) },
-    { key: "status", label: label("status"), cell: ({ lock }) => <LockStatus lock={lock} /> },
+    { key: "session", label: label("session"), width: "w-24", cell: ({ lock }) => <SessionLinks ids={[lock.session]} listed={listed} onJump={onJump} /> },
+    { key: "object", label: label("object"), cell: ({ lock }) => textOrDim(lock.object) },
+    { key: "mode", label: label("mode"), width: "w-48", cell: ({ lock }) => textOrDim(lock.mode) },
+    {
+      key: "status",
+      label: label("status"),
+      width: "w-32",
+      cell: ({ lock }) => <StatusBadge data-monitor-lock-status={lockStatus(lock)} tone={lockTone(lock)} label={t(`${M}.lock.${lockStatus(lock)}`)} />,
+    },
     {
       key: "blockedBy",
       label: label("blockedBy"),
-      className: "w-full whitespace-nowrap",
+      width: "w-48",
       cell: ({ lock }) => (lock.blockedBy.length ? <SessionLinks ids={lock.blockedBy} listed={listed} onJump={onJump} /> : <Dim />),
     },
   ];
@@ -50,6 +45,7 @@ export function LocksTable({ locks, listed, empty, onJump }: LocksProps) {
     <MonitorTable
       data-monitor-locks=""
       columns={columns}
+      minWidth="min-w-[48rem]"
       rows={keyed(locks)}
       rowKey={(r) => r.key}
       rowProps={({ lock }) => ({ "data-monitor-lock": lock.session })}
