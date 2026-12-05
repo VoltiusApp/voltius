@@ -4,10 +4,9 @@ import { CARD_PANE } from "@/components/shared/paneFrame";
 import { StatusDot } from "@/components/shared/StatusDot";
 import type { StatusTone } from "@/utils/statusTone";
 import { EmptyNote } from "../../shared/ResultStates";
+import type { DataAttributes } from "../shared/ToolFrame";
 
 export const M = "database.tools.monitor";
-
-export type DataAttributes = { [key: `data-${string}`]: string | number | boolean | undefined };
 
 export const Dim = () => <span className="text-(--t-text-dim)">—</span>;
 

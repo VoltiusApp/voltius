@@ -22,12 +22,13 @@ const STATE_TONE: Record<DbSessionState, StatusTone> = {
 
 export function StateBadge({ row }: { row: DbServerSession }) {
   const { t } = useTranslation();
+  const label = t(`${M}.state.${row.state}`);
   return (
     <StatusBadge
       data-monitor-state={row.state}
-      title={row.stateDetail ?? undefined}
+      title={row.stateDetail ?? label}
       tone={row.blockedBy.length ? "error" : STATE_TONE[row.state]}
-      label={t(`${M}.state.${row.state}`)}
+      label={label}
     />
   );
 }

@@ -8,7 +8,7 @@ export const SMALL_BUTTON = "h-7! px-2.5! text-xs!";
 
 export const CODE_BLOCK = "mx-3 p-2 overflow-x-auto rounded bg-(--t-bg-input) text-xs font-mono text-(--t-text-primary)";
 
-type DataAttributes = { [key: `data-${string}`]: string | boolean | undefined };
+export type DataAttributes = { [key: `data-${string}`]: string | number | boolean | undefined };
 
 export function ToolSection({ title, className = "shrink-0", children }: { title: string; className?: string; children: ReactNode }) {
   return (
