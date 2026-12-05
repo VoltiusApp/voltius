@@ -1,5 +1,7 @@
 mod browse;
+mod data_diff;
 mod describe;
+mod diff;
 mod dump;
 mod edit;
 mod error;
@@ -25,8 +27,17 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 pub use browse::{Condition, FilterOp, RowFilter, RowsChunk, RowsRequest, SortKey};
+pub use data_diff::{
+    data_diff, data_diff_merge, data_diff_source, data_diff_target, DataDiffProgress,
+    DataDiffRequest, DataDiffSummary, DiffTarget, RowDiffKind, RowDifference, SpooledSource,
+};
 pub use describe::{
     ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail, TableDetails,
+};
+pub use diff::{
+    compare, default_schema, no_sql_reason, normalise_type, snapshot, Change, ConstraintChange,
+    DiffEntry, DiffKind, NoSqlReason, Note, Phase, SchemaDiff, SchemaSnapshot, SnapshotObject,
+    SnapshotProgress, Statement,
 };
 pub use dump::{dump, DumpObject, DumpProgress, DumpRequest, DumpSummary};
 pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
@@ -253,6 +264,8 @@ pub struct ColumnNode {
 }
 
 static SCRATCH_DIR: OnceLock<PathBuf> = OnceLock::new();
+/// The scratch subdirectory data comparisons spool to; anything left there at startup is stale.
+pub const SCRATCH_AREA: &str = "voltius-data-diff";
 
 // Android's std temp dir is not app-writable; the app passes its cache dir here.
 pub fn set_scratch_dir(dir: PathBuf) {
@@ -321,5 +334,27 @@ mod send_bounds {
         cancel: &std::sync::atomic::AtomicBool,
     ) {
         is_send(&dump(session, req, Vec::new(), cancel, |_| {}));
+    }
+
+    #[allow(dead_code)]
+    fn data_diff_is_send(
+        source: &mut dyn Session,
+        target: &mut dyn Session,
+        req: &DataDiffRequest,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) {
+        is_send(&data_diff(
+            source,
+            target,
+            req,
+            Some(Vec::<u8>::new()),
+            cancel,
+            |_| {},
+        ));
+    }
+
+    #[allow(dead_code)]
+    fn snapshot_is_send(session: &mut dyn Session, cancel: &std::sync::atomic::AtomicBool) {
+        is_send(&snapshot(session, Some("public"), cancel, |_| {}));
     }
 }

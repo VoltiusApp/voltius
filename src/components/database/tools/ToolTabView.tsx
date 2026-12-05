@@ -10,6 +10,8 @@ import { CARD_PANE } from "@/components/shared/paneFrame";
 import { ImportTool } from "./import/ImportTool";
 import { DumpTool } from "./dump/DumpTool";
 import { RestoreTool } from "./restore/RestoreTool";
+import { DataDiffTool } from "./diff/DataDiffTool";
+import { SchemaDiffTool } from "./diff/SchemaDiffTool";
 import { toolDatabase } from "./shared/toolDatabase";
 
 export interface ToolViewProps {
@@ -21,7 +23,9 @@ export interface ToolViewProps {
   layout: "desktop" | "mobile";
 }
 
-export const TOOL_VIEWS: Record<DbToolKind, ComponentType<ToolViewProps>> = { import: ImportTool, dump: DumpTool, restore: RestoreTool };
+export const TOOL_VIEWS: Record<DbToolKind, ComponentType<ToolViewProps>> = {
+  import: ImportTool, dump: DumpTool, restore: RestoreTool, "schema-diff": SchemaDiffTool, "data-diff": DataDiffTool,
+};
 
 export function toolTabHeading(t: TFunction, session: DbSessionState, tab: DbQueryTab) {
   if (!tab.tool) return null;

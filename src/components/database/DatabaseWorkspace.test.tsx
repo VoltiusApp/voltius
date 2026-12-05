@@ -56,16 +56,16 @@ test("a tool tab shows its tool instead of the SQL editor and results", () => {
   expect(document.querySelector("[data-db-results]")).toBeNull();
 });
 
-test("the explorer's Tools menu greys the writing tools out on a read-only host, with the reason, and keeps the dump", () => {
+test("the explorer's Tools menu greys the writing tools out on a read-only host, with the reason, and keeps the dump and the comparisons", () => {
   connect();
   render(<DatabaseWorkspace sessionId={ID} connection={host(true)} statusBarVisible={false} />);
   fireEvent.click(screen.getByTitle("database.tools.menu"));
-  const [importItem, dumpItem, restoreItem] = toolItems();
+  const [importItem, dumpItem, restoreItem, schemaDiffItem, dataDiffItem] = toolItems();
   for (const item of [importItem, restoreItem]) {
     expect(item.disabled).toBe(true);
     expect(item.title).toBe("database.tools.reason.readOnly");
   }
-  expect(dumpItem.disabled).toBe(false);
+  for (const item of [dumpItem, schemaDiffItem, dataDiffItem]) expect(item.disabled).toBe(false);
 });
 
 test("the Tools menu opens the tool in a tab of its own", () => {
@@ -88,13 +88,13 @@ test("a table's menu sets its tools apart with a divider", () => {
   render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
   fireEvent.contextMenu(screen.getByText("orders"));
   const items = toolItems();
-  expect(items).toHaveLength(2);
+  expect(items).toHaveLength(3);
   expect(items[0].previousElementSibling?.className).toContain("h-px");
   fireEvent.click(items[1]);
   expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "dump", table: { schema: "public", table: "orders" } });
 });
 
-test("a database's menu offers the dump and the restore on that database", () => {
+test("a database's menu offers the dump, the restore and the comparisons on that database", () => {
   connect();
   useDatabaseStore.setState((s) => ({
     sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], databases: { default: "crm", names: ["crm", "archive"], complete: true } } },
@@ -102,7 +102,7 @@ test("a database's menu offers the dump and the restore on that database", () =>
   render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
   fireEvent.contextMenu(screen.getByText("archive"));
   const items = toolItems();
-  expect(items).toHaveLength(2);
+  expect(items).toHaveLength(4);
   expect(items[0].previousElementSibling?.className).toContain("h-px");
   fireEvent.click(items[1]);
   const tab = activeTab(useDatabaseStore.getState().sessions[ID]);

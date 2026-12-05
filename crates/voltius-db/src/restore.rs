@@ -236,7 +236,7 @@ fn use_database(engine: Engine, name: &str) -> String {
     format!("USE {}", quote_ident(engine, name))
 }
 
-fn search_path(engine: Engine, path: &str) -> String {
+pub(crate) fn search_path(engine: Engine, path: &str) -> String {
     let path = string_literal(engine, path);
     format!("SELECT pg_catalog.set_config('search_path', {path}, false)")
 }

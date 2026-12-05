@@ -1,5 +1,5 @@
 use crate::browse::{self, RowFilter, RowsChunk, RowsRequest};
-use crate::describe::{describe_table, TableDetails};
+use crate::describe::{describe_schema, describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
 use crate::import::{self, CsvRows, ImportProgress, ImportRequest, ImportSummary};
 use crate::objects;
@@ -47,6 +47,14 @@ pub trait Session: Send {
     async fn edit_source(&mut self, sql: &str) -> Result<Option<EditSource>, DbError>;
     async fn describe_table(&mut self, table: &TableRef) -> Result<TableDetails, DbError>;
     async fn object_definition(&mut self, object: &ObjectRef) -> Result<String, DbError>;
+    /// Describes `tables` of `schema`, which must exist; PostgreSQL names come back qualified.
+    async fn describe_schema(
+        &mut self,
+        schema: &str,
+        tables: &[TableRef],
+        cancel: &AtomicBool,
+        progress: &mut (dyn FnMut(usize) + Send),
+    ) -> Result<Vec<TableDetails>, DbError>;
     async fn table_rows(&mut self, req: &RowsRequest) -> Result<RowsChunk, DbError>;
     /// `exact` false: the catalog's estimate; `None` when there is none or a filter is set.
     async fn table_count(
@@ -1261,6 +1269,18 @@ impl<D: Driver> Session for Conn<D> {
         })
     }
 
+    async fn describe_schema(
+        &mut self,
+        schema: &str,
+        tables: &[TableRef],
+        cancel: &AtomicBool,
+        progress: &mut (dyn FnMut(usize) + Send),
+    ) -> Result<Vec<TableDetails>, DbError> {
+        reading!(self, self.step(), |driver, engine| {
+            describe_schema(driver, engine, schema, tables, cancel, progress)
+        })
+    }
+
     async fn table_rows(&mut self, req: &RowsRequest) -> Result<RowsChunk, DbError> {
         let first = req.offset == 0 && req.after.is_none();
         let read_only = self.read_only;
@@ -1665,6 +1685,8 @@ pub(crate) mod tests {
         pub(crate) failed: bool,
         pub(crate) affected: u64,
         pub(crate) answers: Vec<(&'static str, &'static str)>,
+        /// Statements that fail once each time they are listed.
+        pub(crate) failing: Vec<&'static str>,
     }
 
     #[async_trait::async_trait]
@@ -1677,6 +1699,10 @@ pub(crate) mod tests {
             if let Some(&(_, answer)) = self.answers.iter().find(|(q, _)| *q == sql) {
                 out.begin(Vec::new());
                 out.push(|| vec![Value::Text(answer.into())]);
+            }
+            if let Some(at) = self.failing.iter().position(|f| *f == sql) {
+                self.failing.remove(at);
+                return Err(DbError::cancelled());
             }
             match self.fails.filter(|_| sql.ends_with('q')) {
                 Some(kind) => Err(DbError::new(kind, "boom")),
@@ -1711,6 +1737,9 @@ pub(crate) mod tests {
             } else if sql == "SELECT 'main'" {
                 out.begin(Vec::new());
                 out.push(|| answer(&["main"]));
+            } else if let Some(&(_, given)) = self.answers.iter().find(|(q, _)| *q == sql) {
+                out.begin(Vec::new());
+                out.push(|| answer(&[given]));
             } else {
                 self.log.push(sql.to_owned());
                 out.affected(self.affected);
@@ -1895,6 +1924,56 @@ pub(crate) mod tests {
         conn.table_rows(&req).await.unwrap();
         let log = &conn.driver.as_ref().unwrap().log;
         assert!(log.iter().any(|sql| sql.contains("(id > 0)")), "{log:?}");
+    }
+
+    const NAMESPACE: &str = "SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = $1";
+    const PATH: &str = "\"$user\", public";
+    const PUT_BACK: &str =
+        "SELECT pg_catalog.set_config('search_path', '\"$user\", public', false)";
+
+    async fn described_with(failing: Vec<&'static str>) -> (Conn<Script>, Result<(), DbError>) {
+        let mut opts = crate::sqlite::test_options(None, false);
+        opts.engine = Engine::Postgres;
+        let driver = Script {
+            answers: vec![(NAMESPACE, "1"), ("SHOW search_path", PATH)],
+            failing,
+            ..Script::default()
+        };
+        let gate = Gate::default();
+        let mut conn = Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate));
+        let cancel = AtomicBool::new(false);
+        let mut ignore = |_: usize| {};
+        let described = conn.describe_schema("public", &[], &cancel, &mut ignore);
+        let result = described.await.map(drop);
+        (conn, result)
+    }
+
+    #[tokio::test]
+    async fn the_search_path_is_put_back_after_a_cancelled_attempt() {
+        let (conn, result) = described_with(vec![PUT_BACK]).await;
+        result.unwrap();
+        let log = &conn.driver.as_ref().unwrap().log;
+        let pinned = "SELECT pg_catalog.set_config('search_path', 'pg_catalog', false)";
+        assert_eq!(
+            log.iter().filter(|s| s.as_str() == pinned).count(),
+            1,
+            "{log:?}"
+        );
+        assert_eq!(
+            log.iter().filter(|s| s.as_str() == PUT_BACK).count(),
+            2,
+            "{log:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_search_path_that_cannot_be_put_back_closes_the_session() {
+        let (mut conn, result) = described_with(vec![PUT_BACK, PUT_BACK]).await;
+        assert_eq!(result.unwrap_err().kind, DbErrorKind::Closed);
+        assert!(conn.driver.is_none());
+        let mut sink = Collected::default();
+        let after = conn.execute("SELECT 1", &EXEC, &mut sink).await;
+        assert_eq!(after.unwrap_err().kind, DbErrorKind::Closed);
     }
 
     #[tokio::test]

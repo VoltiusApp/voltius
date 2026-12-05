@@ -142,7 +142,7 @@ fn text_expr(engine: Engine, col: &str, ty: &str) -> String {
     }
 }
 
-fn searchable(engine: Engine, ty: &str) -> bool {
+pub(crate) fn searchable(engine: Engine, ty: &str) -> bool {
     let binary = matches!(ty, "bytea" | "binary" | "varbinary" | "image") || ty.ends_with("blob");
     let opaque = engine == Engine::Mssql
         && matches!(

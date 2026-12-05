@@ -814,7 +814,167 @@
         "chooseAnother": "Vybrat jiný…",
         "reading": "Čtení souboru…"
       },
-      "tryAgain": "Zkusit znovu"
+      "tryAgain": "Zkusit znovu",
+      "schemaDiff": {
+        "title": "Porovnat strukturu",
+        "description": "Porovnat tabulky a pohledy dvou databází a získat SQL, které jednu sladí s druhou"
+      },
+      "dataDiff": {
+        "title": "Porovnat data",
+        "description": "Porovnat řádky tabulky ve dvou databázích a získat SQL, které jednu sladí s druhou"
+      }
+    },
+    "diff": {
+      "sides": "Porovnání",
+      "source": "Zdroj",
+      "sourceHint": "požadovaný stav",
+      "target": "Cíl",
+      "targetHint": "co SQL změní",
+      "swap": "Prohodit",
+      "compareWith": "Porovnat s",
+      "chooseOther": "Vyberte databázi…",
+      "noOthers": "Není s čím porovnat: připojte se k jiné databázi nebo v tomto připojení zobrazte více databází",
+      "onHost": "{{database}} na {{host}}",
+      "schema": "Schéma",
+      "direction": "Sladit {{target}} s {{source}}",
+      "compare": "Porovnat",
+      "compareAgain": "Porovnat znovu",
+      "comparing": "Porovnávání…",
+      "openSql": "Otevřít SQL na nové kartě dotazu v {{target}}",
+      "saveSql": "Uložit SQL…",
+      "scriptTab": "Sladit {{target}}",
+      "cancelled": "Porovnání zrušeno.",
+      "none": "žádná",
+      "notScriptable": "Pro tento rozdíl není SQL: viz jeho poznámky",
+      "targetGone": "Karta cílové databáze je zavřená: znovu ji otevřete a zkuste to znovu",
+      "blocked": {
+        "disconnected": "Pro porovnání se připojte k databázi",
+        "noDatabase": "Nejprve vyberte databázi",
+        "noOther": "Vyberte databázi k porovnání",
+        "busy": "Počkejte na dokončení běžícího dotazu, exportu nebo nástroje",
+        "otherBusy": "Počkejte, až {{name}} dokončí běžící dotaz",
+        "loading": "Počkejte na načtení tabulek",
+        "noTable": "Vyberte tabulku, kterou mají obě databáze se stejným primárním klíčem",
+        "running": "Počkejte na dokončení porovnání",
+        "nothing": "Není co měnit: už se shodují",
+        "nothingPicked": "Zaškrtněte alespoň jeden rozdíl",
+        "noScript": "SQL nebylo zapsáno: porovnejte znovu",
+        "tooLarge": "SQL má {{size}}, na kartu dotazu je příliš velké (přes 1 MB): raději ho uložte",
+        "noSchema": "{{name}} nemá žádné schéma k porovnání",
+        "sameSchema": "Vyberte jiné schéma: obě strany jsou totéž",
+        "scriptTooLarge": "SQL přesáhlo 200 MB a nebylo uchováno, proto ho nelze otevřít ani uložit"
+      },
+      "noSql": {
+        "differentEngines": "{{source}} a {{target}} jsou různé databázové stroje: rozdíly jsou vypsané, ale žádné SQL se nezapíše"
+      },
+      "waiting": "Čeká se, až {{name}} dokončí, co právě běží…"
+    },
+    "schemaDiff": {
+      "results": "Rozdíly",
+      "notYet": "Vyberte databázi k porovnání a pak Porovnat",
+      "identical": "Struktury se shodují",
+      "onlyIn": "Jen v {{name}}",
+      "reading": "Čtení {{name}}: {{done}} z {{total}}",
+      "found_one": "{{n}} rozdíl",
+      "found_few": "{{n}} rozdíly",
+      "found_many": "{{n}} rozdílu",
+      "found_other": "{{n}} rozdílů",
+      "picked_one": "Zaškrtnuto {{n}} z {{total}}",
+      "picked_few": "Zaškrtnuto {{n}} z {{total}}",
+      "picked_many": "Zaškrtnuto {{n}} z {{total}}",
+      "picked_other": "Zaškrtnuto {{n}} z {{total}}",
+      "group": {
+        "create": "Vytvořit",
+        "alter": "Změnit",
+        "drop": "Odstranit"
+      },
+      "groupHint": {
+        "alter": "V obou, ale odlišné"
+      },
+      "change": {
+        "columnAdded": "Sloupec {{column}} přidán ({{type}})",
+        "columnRemoved": "Sloupec {{column}} odebrán",
+        "columnType": "Sloupec {{column}}: typ {{from}} → {{to}}",
+        "columnNullable": "Sloupec {{column}} povoluje NULL",
+        "columnNotNull": "Sloupec {{column}} bude NOT NULL",
+        "columnDefault": "Sloupec {{column}}: výchozí hodnota {{from}} → {{to}}",
+        "columnGenerated": "Sloupec {{column}}: generovaný {{from}} → {{to}}",
+        "constraintAdded": "Přidáno: {{constraint}}",
+        "constraintRemoved": "Odebráno: {{constraint}}",
+        "indexAdded": "Index {{name}} přidán",
+        "indexRemoved": "Index {{name}} odebrán",
+        "indexChanged": "Index {{name}} změněn",
+        "rebuilt": "{{name}} v {{table}} se kvůli jiné změně odstraní a znovu přidá",
+        "viewDefinition": "Definice změněna",
+        "viewRebuilt": "Znovu vytvořen, protože čte {{reads}}, který se mění",
+        "columnCollation": "Sloupec {{column}}: řazení {{from}} → {{to}}"
+      },
+      "constraint": {
+        "primary_key": "Primární klíč",
+        "unique": "Omezení jedinečnosti",
+        "foreign_key": "Cizí klíč",
+        "check": "Kontrolní omezení",
+        "exclusion": "Vylučovací omezení"
+      },
+      "note": {
+        "sqliteRebuild": "SQLite tuto změnu nedokáže provést na místě: tabulku je nutné přestavět ručně, proto se pro ni nezapíše žádné SQL",
+        "generatedColumn": "Změny generovaných sloupců a sloupců identity se neskriptují: proveďte je ručně",
+        "unnamedConstraint": "Nepojmenované omezení nelze odstranit podle názvu: nezapíše se pro něj žádné SQL",
+        "indexNotRebuilt": "Index {{name}} používá {{method}} a SQL ho znovu nevytvoří",
+        "notNullOnExistingRows": "Nastavení {{column}} na NOT NULL selže, pokud tam řádky už obsahují NULL",
+        "addNotNullWithoutDefault": "Přidání sloupce NOT NULL {{column}} bez výchozí hodnoty selže, pokud tabulka obsahuje řádky",
+        "dropsColumnData": "Smaže sloupec {{column}} i s daty, proto tato změna začíná nezaškrtnutá",
+        "typeMissing": "Používá typ {{name}}, který cíl nemá: nejdřív tam vytvořte typ {{name}}"
+      },
+      "dropsTitle": "Smazat data?",
+      "dropsTables_one": "SQL smaže {{n}} tabulku i s daty.",
+      "dropsTables_few": "SQL smaže {{n}} tabulky i s daty.",
+      "dropsTables_many": "SQL smaže {{n}} tabulky i s daty.",
+      "dropsTables_other": "SQL smaže {{n}} tabulek i s daty.",
+      "dropsColumns_one": "SQL smaže {{n}} sloupec i s daty.",
+      "dropsColumns_few": "SQL smaže {{n}} sloupce i s daty.",
+      "dropsColumns_many": "SQL smaže {{n}} sloupce i s daty.",
+      "dropsColumns_other": "SQL smaže {{n}} sloupců i s daty."
+    },
+    "dataDiff": {
+      "table": "Tabulka",
+      "tablesLoading": "Načítání tabulek…",
+      "noTables": "Žádné tabulky k porovnání",
+      "reason": {
+        "missing": "Jen v {{name}}",
+        "noKey": "Bez primárního klíče: řádky nelze spárovat",
+        "keyDiffers": "Primární klíče se liší"
+      },
+      "results": "Rozdíly",
+      "notYet": "Vyberte tabulku a pak Porovnat",
+      "identical": "Řádky se shodují",
+      "compared_one": "Porovnán {{n}} řádek",
+      "compared_few": "Porovnány {{n}} řádky",
+      "compared_many": "Porovnáno {{n}} řádku",
+      "compared_other": "Porovnáno {{n}} řádků",
+      "done_one": "Porovnán {{n}} řádek za {{seconds}} s",
+      "done_few": "Porovnány {{n}} řádky za {{seconds}} s",
+      "done_many": "Porovnáno {{n}} řádku za {{seconds}} s",
+      "done_other": "Porovnáno {{n}} řádků za {{seconds}} s",
+      "kind": {
+        "insert": "Vložit",
+        "update": "Aktualizovat",
+        "delete": "Smazat"
+      },
+      "column": "Sloupec",
+      "noRow": "žádný řádek",
+      "skipped": "Neporovnáno, jejich typ nelze porovnat jako text: {{columns}}",
+      "notUpdatable": "Porovnáno, ale SQL je nikdy nenastavuje (sloupce identity): {{columns}}",
+      "unmatched": "Jen na jedné straně, proto ponecháno beze změny: {{columns}}",
+      "sampleShown_one": "Zobrazeno prvních {{n}} z {{total}} rozdílu",
+      "sampleShown_few": "Zobrazeno prvních {{n}} z {{total}} rozdílů",
+      "sampleShown_many": "Zobrazeno prvních {{n}} z {{total}} rozdílu",
+      "sampleShown_other": "Zobrazeno prvních {{n}} z {{total}} rozdílů",
+      "generated": "Neporovnáno, jde o generované sloupce: {{columns}}",
+      "skipDeletes": "Vynechat mazání",
+      "skipDeletesHint": "SQL nechá beze změny řádky, které jsou jen v cíli",
+      "deletesSkipped": "SQL nechá beze změny řádky, které jsou jen v {{name}}",
+      "cascades": "Smazání řádků zde smaže i řádky v {{tables}} (ON DELETE CASCADE): zaškrtněte Vynechat mazání a porovnejte znovu, abyste je zachovali"
     }
   }
 }

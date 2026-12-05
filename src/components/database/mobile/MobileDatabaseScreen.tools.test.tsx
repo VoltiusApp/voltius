@@ -64,7 +64,7 @@ test("Tools opens Import CSV full screen, and back returns to Tables keeping the
   show();
   fireEvent.click(screen.getByRole("button", { name: "database.tools.menu" }));
   const sheet = screen.getByRole("dialog", { name: "database.tools.menu" });
-  expect([...sheet.querySelectorAll("[data-mobile-db-tool-choice]")].map((row) => row.getAttribute("data-mobile-db-tool-choice"))).toEqual(["import", "dump", "restore"]);
+  expect([...sheet.querySelectorAll("[data-mobile-db-tool-choice]")].map((row) => row.getAttribute("data-mobile-db-tool-choice"))).toEqual(["import", "dump", "restore", "schema-diff", "data-diff"]);
   fireEvent.click(sheet.querySelector('[data-mobile-db-tool-choice="import"]')!);
 
   const tool = toolScreen()!;
@@ -115,7 +115,7 @@ test("Tools targets the database the Tables view browses, every tool listed", ()
   fireEvent.click(document.querySelector('[data-mobile-db-database="archive"]')!);
   fireEvent.click(screen.getByRole("button", { name: "database.tools.menu" }));
   const sheet = screen.getByRole("dialog", { name: "database.tools.menu" });
-  expect([...sheet.querySelectorAll("[data-mobile-db-tool-choice]")].map((row) => row.getAttribute("data-mobile-db-tool-choice"))).toEqual(["import", "dump", "restore"]);
+  expect([...sheet.querySelectorAll("[data-mobile-db-tool-choice]")].map((row) => row.getAttribute("data-mobile-db-tool-choice"))).toEqual(["import", "dump", "restore", "schema-diff", "data-diff"]);
   fireEvent.click(sheet.querySelector('[data-mobile-db-tool-choice="restore"]')!);
   expect(activeTab(store()).tool).toEqual({ kind: "restore", table: null });
   expect(activeTab(store()).database).toBe("archive");

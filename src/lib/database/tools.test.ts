@@ -46,16 +46,23 @@ describe("toolChoices", () => {
 
   it("lists every tool in the Tools menu, table tools in a table's menu and database tools in a database's", () => {
     const keys = (target?: "table" | "database") => toolChoices(i18n.t, ctx, () => {}, target).map((c) => c.key);
-    expect(keys()).toEqual(["import", "dump", "restore"]);
-    expect(keys("table")).toEqual(["import", "dump"]);
-    expect(keys("database")).toEqual(["dump", "restore"]);
+    expect(keys()).toEqual(["import", "dump", "restore", "schema-diff", "data-diff"]);
+    expect(keys("table")).toEqual(["import", "dump", "data-diff"]);
+    expect(keys("database")).toEqual(["dump", "restore", "schema-diff", "data-diff"]);
   });
 
-  it("keeps the dump on a read-only host and greys the restore out", () => {
+  it("keeps the dump and the comparisons on a read-only host and greys the restore out", () => {
     const choices = toolChoices(i18n.t, { ...ctx, readOnly: true }, () => {}, "database");
     expect(choices.map((c) => [c.key, c.disabledReason])).toEqual([
       ["dump", undefined],
       ["restore", i18n.t("database.tools.reason.readOnly")],
+      ["schema-diff", undefined],
+      ["data-diff", undefined],
     ]);
+  });
+
+  it("names the comparisons for the menus", () => {
+    const labels = toolChoices(i18n.t, ctx, () => {}, "database").map((c) => c.label);
+    expect(labels.slice(2)).toEqual(["Compare structure…", "Compare data…"]);
   });
 });

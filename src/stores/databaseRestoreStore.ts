@@ -7,7 +7,7 @@ import { restoreOptions } from "@/lib/database/restoreModel";
 import { SERVER_LEVEL, useDatabaseStore } from "@/stores/databaseStore";
 import { registerToolDisposer } from "@/stores/databaseTools";
 import {
-  RUN_SETTLED, pickedFiles, readPicked, runTool, tabStates, toolLocked, type ToolFile, type ToolRunState,
+  NO_RUN, RUN_SETTLED, pickedFiles, readPicked, runTool, tabStates, toolLocked, type ToolFile, type ToolRunState,
 } from "@/stores/databaseToolRun";
 
 export interface RestoreState extends ToolRunState<DbRestoreProgress, DbRestoreSummary> {
@@ -21,7 +21,7 @@ export type RestoreSettings = Pick<RestoreState, "transaction" | "stopOnError">;
 
 export const NO_RESTORE: RestoreState = Object.freeze({
   file: null, preview: null, transaction: true, stopOnError: true,
-  phase: "idle", progress: null, summary: null, error: null, runId: null,
+  ...NO_RUN,
 }) as RestoreState;
 
 const SQL_FILES = { extensions: ["sql"] };

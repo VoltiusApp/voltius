@@ -121,6 +121,12 @@ export function dbExportTable(
   return invoke("db_export_table", { sessionId, database, table, format, path, onProgress: new Channel<number>(onProgress) });
 }
 
+function invokeWithProgress<R, P>(
+  cmd: string, { onProgress, ...rest }: { onProgress: (progress: P) => void } & Record<string, unknown>,
+): Promise<R> {
+  return invoke(cmd, { ...rest, onProgress: new Channel<P>(onProgress) });
+}
+
 export type DbCsvDelimiter = "auto" | "comma" | "semicolon" | "tab" | "pipe";
 export type DbCsvNull = "empty" | "backslash_n" | "null_word" | "none";
 export interface DbCsvFormat { delimiter: DbCsvDelimiter; header: boolean; null: DbCsvNull }
@@ -144,11 +150,10 @@ export function dbImportTable(args: {
   sessionId: string; database: string | null; request: DbImportRequest; path: string; format: DbCsvFormat;
   runId: string; onProgress: (progress: DbImportProgress) => void;
 }): Promise<DbImportSummary> {
-  const { onProgress, ...rest } = args;
-  return invoke("db_import_table", { ...rest, onProgress: new Channel<DbImportProgress>(onProgress) });
+  return invokeWithProgress("db_import_table", args);
 }
 
-/** Stops an import, dump or restore by its run id; a late cancel of the session would fail a committed write. */
+/** Stops an import, dump, restore or comparison by its run id; a late cancel of the session would fail a committed write. */
 export function dbToolCancel(runId: string): Promise<void> {
   return invoke("db_tool_cancel", { runId });
 }
@@ -162,8 +167,7 @@ export function dbDump(args: {
   sessionId: string; database: string | null; request: DbDumpRequest; path: string; runId: string;
   onProgress: (progress: DbDumpProgress) => void;
 }): Promise<DbDumpSummary> {
-  const { onProgress, ...rest } = args;
-  return invoke("db_dump", { ...rest, onProgress: new Channel<DbDumpProgress>(onProgress) });
+  return invokeWithProgress("db_dump", args);
 }
 
 export interface DbRestoreOptions { transaction: boolean; stopOnError: boolean }
@@ -191,8 +195,143 @@ export function dbRestore(args: {
   sessionId: string; database: string | null; path: string; options: DbRestoreOptions; runId: string;
   onProgress: (progress: DbRestoreProgress) => void;
 }): Promise<DbRestoreSummary> {
-  const { onProgress, ...rest } = args;
-  return invoke("db_restore", { ...rest, onProgress: new Channel<DbRestoreProgress>(onProgress) });
+  return invokeWithProgress("db_restore", args);
+}
+
+/** One side of a comparison: a database of an open session; null is the session's own. */
+export interface DbEndpoint { sessionId: string; database: string | null }
+
+export type DbDiffKind = "create" | "drop" | "alter";
+export type DbDiffPhase =
+  | "dropViews" | "dropForeignKeys" | "dropTables" | "dropKeys" | "createTables"
+  | "columns" | "adds" | "foreignKeys" | "createViews";
+/** `shared`: several entries carry it; the script runs it once. */
+export interface DbDiffStatement { phase: DbDiffPhase; rank: number; sql: string; shared: boolean }
+export interface DbConstraintChange {
+  constraint: DbConstraintKind;
+  columns: string[];
+  references: string | null;
+  definition: string | null;
+}
+export type DbSchemaChange =
+  | { kind: "columnAdded"; column: string; typeName: string }
+  | { kind: "columnRemoved"; column: string }
+  | { kind: "columnType"; column: string; from: string; to: string }
+  | { kind: "columnNullable"; column: string; nullable: boolean }
+  | { kind: "columnDefault"; column: string; from: string | null; to: string | null }
+  | { kind: "columnGenerated"; column: string; from: string | null; to: string | null }
+  | { kind: "columnCollation"; column: string; from: string | null; to: string | null }
+  | ({ kind: "constraintAdded" } & DbConstraintChange)
+  | ({ kind: "constraintRemoved" } & DbConstraintChange)
+  | { kind: "indexAdded"; name: string }
+  | { kind: "indexRemoved"; name: string }
+  | { kind: "indexChanged"; name: string }
+  | { kind: "rebuilt"; table: string; name: string }
+  | { kind: "viewDefinition" }
+  | { kind: "viewRebuilt"; reads: string };
+export type DbDiffNote =
+  | { kind: "sqliteRebuild" }
+  | { kind: "generatedColumn" }
+  | { kind: "unnamedConstraint" }
+  | { kind: "indexNotRebuilt"; name: string; method: string }
+  | { kind: "notNullOnExistingRows"; column: string }
+  | { kind: "addNotNullWithoutDefault"; column: string }
+  | { kind: "dropsColumnData"; column: string }
+  | { kind: "typeMissing"; name: string };
+export type DbNoSqlReason = { kind: "differentEngines"; source: DatabaseEngine; target: DatabaseEngine };
+export interface DbDiffEntry {
+  kind: DbDiffKind;
+  /** As the target names it. */
+  object: DbTableName;
+  view: boolean;
+  changes: DbSchemaChange[];
+  notes: DbDiffNote[];
+  statements: DbDiffStatement[];
+}
+export interface DbSchemaDiff {
+  sourceEngine: DatabaseEngine;
+  /** The statements are written for this engine. */
+  targetEngine: DatabaseEngine;
+  entries: DbDiffEntry[];
+  sqlAvailable: boolean;
+  reason: DbNoSqlReason | null;
+}
+/** `waiting`: that side's connection is busy with something else, and the run waits for it. */
+export type DbDiffProgress<P> = { side: "source" | "target"; waiting: boolean } & Partial<P>;
+export type DbSchemaDiffProgress = DbDiffProgress<{ objectsDone: number; objects: number; current: string | null }>;
+
+/** Reads the source (the wanted state), then the target; a null schema is the engine's default. */
+export function dbSchemaDiff(args: {
+  source: DbEndpoint; target: DbEndpoint; sourceSchema: string | null; targetSchema: string | null; runId: string;
+  onProgress: (progress: DbSchemaDiffProgress) => void;
+}): Promise<DbSchemaDiff> {
+  return invokeWithProgress("db_schema_diff", args);
+}
+
+/** The statements of the picked entries (indexes into `diff.entries`), in the order they must run. */
+export function dbSchemaDiffScript(diff: DbSchemaDiff, picked: number[]): Promise<string> {
+  return invoke("db_schema_diff_script", { diff, picked });
+}
+
+export interface DbDataDiffRequest {
+  source: DbTableName;
+  target: DbTableName;
+  /** Source column names to compare; null compares every column on both sides. */
+  columns: string[] | null;
+  /** The SQL leaves rows only in the target alone. */
+  skipDeletes: boolean;
+}
+export type DbDataDiffProgress = DbDiffProgress<{ compared: number; inserts: number; updates: number; deletes: number }>;
+export interface DbRowDifference {
+  kind: "insert" | "update" | "delete";
+  key: (string | null)[];
+  /** The changed columns of an update; every compared column of an insert or a delete. */
+  columns: string[];
+  /** Values of `columns`, empty on the side without the row. */
+  source: (string | null)[];
+  target: (string | null)[];
+}
+export interface DbDataDiffSummary {
+  key: string[];
+  columns: string[];
+  skippedColumns: string[];
+  /** Generated on either side, so neither compared nor set. */
+  generatedColumns: string[];
+  /** Compared, but the script never sets them: the target's identity columns. */
+  notUpdatableColumns: string[];
+  /** On one side only; the comparison and the script leave them alone. */
+  unmatchedColumns: string[];
+  compared: number;
+  inserts: number;
+  updates: number;
+  deletes: number;
+  sample: DbRowDifference[];
+  sqlAvailable: boolean;
+  reason: DbNoSqlReason | null;
+  scriptBytes: number | null;
+  /** The SQL passed its size cap and was dropped; counts and sample still hold. */
+  scriptTooLarge: boolean;
+  /** Tables a DELETE on the target also deletes from (ON DELETE CASCADE). */
+  cascades: string[];
+  deletesSkipped: boolean;
+  elapsedMs: number;
+}
+
+/** A run's alignment script path, in a scratch area the app empties at startup. */
+export function dbDiffScriptPath(runId: string): Promise<string> {
+  return invoke("db_diff_script_path", { runId });
+}
+
+export function dbDiffScriptClear(runId: string): Promise<void> {
+  return invoke("db_diff_script_clear", { runId });
+}
+
+/** `path` gets the SQL that makes the target's rows match the source's; nothing is written when `sqlAvailable` is false. */
+export function dbDataDiff(args: {
+  source: DbEndpoint; target: DbEndpoint; request: DbDataDiffRequest; path: string | null; runId: string;
+  onProgress: (progress: DbDataDiffProgress) => void;
+}): Promise<DbDataDiffSummary> {
+  return invokeWithProgress("db_data_diff", args);
 }
 
 export function dbSchema(sessionId: string, database: string | null): Promise<DbSchemaTree> {

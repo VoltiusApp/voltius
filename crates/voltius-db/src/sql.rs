@@ -27,7 +27,7 @@ struct Lexer<'a> {
     unterminated: bool,
 }
 
-fn is_mysql(engine: Engine) -> bool {
+pub(crate) fn is_mysql(engine: Engine) -> bool {
     matches!(engine, Engine::Mysql | Engine::Mariadb)
 }
 
@@ -799,14 +799,63 @@ pub(crate) fn without_definer(engine: Engine, ddl: &str) -> String {
 /// Whether the SQL names `name`: as a bare word in any case, or quoted exactly.
 pub(crate) fn mentions(engine: Engine, sql: &str, name: &str) -> bool {
     let mut lexer = Lexer::new(engine, sql, is_mysql(engine));
-    std::iter::from_fn(|| lexer.next_token()).any(|t| {
-        let text = &sql[t.start..t.end];
-        match t.kind {
-            Kind::Word => text.eq_ignore_ascii_case(name),
-            Kind::Quoted => unquote(engine, text).is_some_and(|n| n == name),
-            Kind::Punct(_) => false,
-        }
-    })
+    std::iter::from_fn(|| lexer.next_token()).any(|t| names(engine, sql, &t, name))
+}
+
+fn names(engine: Engine, sql: &str, token: &Token, name: &str) -> bool {
+    let text = &sql[token.start..token.end];
+    match token.kind {
+        Kind::Word => text.eq_ignore_ascii_case(name),
+        Kind::Quoted => unquote(engine, text).is_some_and(|n| n == name),
+        Kind::Punct(_) => false,
+    }
+}
+
+fn is_dot(token: Option<&Token>) -> Option<&Token> {
+    token.filter(|t| t.kind == Kind::Punct(b'.'))
+}
+
+fn regclass(sql: &str, tokens: &[Token]) -> bool {
+    let [literal, a, b, cast, ..] = tokens else {
+        return false;
+    };
+    let text = &sql[literal.start..literal.end];
+    let quoted = text.len() >= 2 && text.starts_with('\'') && text.ends_with('\'');
+    let colons = a.kind == Kind::Punct(b':') && b.kind == Kind::Punct(b':');
+    literal.kind == Kind::Quoted && quoted && colons && is_word(sql, cast, "regclass")
+}
+
+/// The SQL with names qualified by schema `from` moved to `to`, or left unqualified without one.
+pub(crate) fn requalify(engine: Engine, sql: &str, from: &str, to: Option<&str>) -> String {
+    if from.is_empty() {
+        return sql.to_owned();
+    }
+    let mut lexer = Lexer::new(engine, sql, is_mysql(engine));
+    let tokens: Vec<Token> = std::iter::from_fn(|| lexer.next_token()).collect();
+    let mut out = String::with_capacity(sql.len());
+    let mut copied = 0;
+    for (i, token) in tokens.iter().enumerate() {
+        let before = i.checked_sub(1).and_then(|p| tokens.get(p));
+        let after_dot = is_dot(before).is_some_and(|d| d.end == token.start);
+        let before_dot = is_dot(tokens.get(i + 1)).is_some_and(|d| d.start == token.end);
+        let (end, text) = if !after_dot && before_dot && names(engine, sql, token, from) {
+            match to {
+                Some(to) => (token.end, quote_ident(engine, to)),
+                None => (token.end + 1, String::new()),
+            }
+        } else if engine == Engine::Postgres && regclass(sql, &tokens[i..]) {
+            let inner = sql[token.start + 1..token.end - 1].replace("''", "'");
+            let moved = requalify(engine, &inner, from, to);
+            (token.end, format!("'{}'", moved.replace('\'', "''")))
+        } else {
+            continue;
+        };
+        out.push_str(&sql[copied..token.start]);
+        out.push_str(&text);
+        copied = end;
+    }
+    out.push_str(&sql[copied..]);
+    out
 }
 
 pub fn quote_ident(engine: Engine, name: &str) -> String {
@@ -1082,6 +1131,34 @@ mod tests {
         assert!(!mentions(Postgres, ddl, "odd"));
         assert!(!mentions(Postgres, ddl, "other_view"));
         assert!(!mentions(Postgres, "SELECT 'base_view'", "base_view"));
+    }
+
+    #[test]
+    fn requalify_moves_schema_qualified_names_only() {
+        let ddl = "CREATE VIEW \"src\".v AS SELECT src.t.id, x.src FROM src.t JOIN src2.u ON 'src.t' = src -- src.t";
+        assert_eq!(
+            requalify(Postgres, ddl, "src", Some("tgt")),
+            "CREATE VIEW \"tgt\".v AS SELECT \"tgt\".t.id, x.src FROM \"tgt\".t JOIN src2.u ON 'src.t' = src -- src.t"
+        );
+        assert_eq!(
+            requalify(Postgres, ddl, "src", None),
+            "CREATE VIEW v AS SELECT t.id, x.src FROM t JOIN src2.u ON 'src.t' = src -- src.t"
+        );
+        let sequence = "nextval('src.\"it''s_seq\"'::regclass)";
+        assert_eq!(
+            requalify(Postgres, sequence, "src", Some("tgt")),
+            "nextval('\"tgt\".\"it''s_seq\"'::regclass)"
+        );
+        let mssql = "FOREIGN KEY ([a]) REFERENCES [Src].[p] ([id]), SRC.q";
+        assert_eq!(
+            requalify(Mssql, mssql, "Src", Some("tgt")),
+            "FOREIGN KEY ([a]) REFERENCES [tgt].[p] ([id]), [tgt].q"
+        );
+        let mysql = "select `db1`.`t`.`id` AS `id` from `db1`.`t`";
+        assert_eq!(
+            requalify(Mysql, mysql, "db1", None),
+            "select `t`.`id` AS `id` from `t`"
+        );
     }
 
     #[test]

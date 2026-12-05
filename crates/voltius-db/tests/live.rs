@@ -1,11 +1,13 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    connect, dump, export_table, import_table, quote_ident, sql_literal, ChangeKind, Collected,
-    Condition, ConnectOptions, ConstraintKind, ConstraintTarget, CsvFormat, DbErrorKind,
-    DumpObject, DumpRequest, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp, ImportColumn,
-    ImportRequest, ObjectKind, ObjectRef, Origin, RestoreOptions, RestoreProgress, RestoreScript,
-    RestoreSummary, RoutineKind, RowChange, RowFilter, RowValues, RowsRequest, SchemaNode,
+    compare, connect, data_diff, data_diff_merge, data_diff_source, data_diff_target, dump,
+    export_table, import_table, quote_ident, snapshot, sql_literal, Change, ChangeKind, Collected,
+    Condition, ConnectOptions, ConstraintKind, ConstraintTarget, CsvFormat, DataDiffRequest,
+    DataDiffSummary, DbErrorKind, DiffEntry, DiffKind, DumpObject, DumpRequest, EditTarget, Engine,
+    ExecOptions, ExportFormat, FilterOp, ImportColumn, ImportRequest, ObjectKind, ObjectRef,
+    Origin, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary, RoutineKind, RowChange,
+    RowDiffKind, RowFilter, RowValues, RowsRequest, SchemaDiff, SchemaNode, SchemaSnapshot,
     SchemaTree, Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport, TxState,
     Value, ValueKind,
 };
@@ -538,6 +540,25 @@ async fn drop_dumped(case: &Case, session: &mut dyn Session) {
     }
 }
 
+// A locale writing money with a decimal comma, if the server has one: there '12.34' reads as 1234.
+async fn comma_money(session: &mut dyn Session) -> bool {
+    let found = rows(
+        session,
+        "SELECT collcollate FROM pg_catalog.pg_collation WHERE collprovider = 'c' \
+         AND collcollate ~ '^(de_DE|fr_FR|es_ES|it_IT|nl_NL)' ORDER BY 1 LIMIT 1",
+    )
+    .await;
+    let Some(Value::Text(locale)) = found.into_iter().flatten().next() else {
+        return false;
+    };
+    let set = format!(
+        "SET lc_monetary = {}",
+        sql_literal(Engine::Postgres, &Value::Text(locale))
+    );
+    collect(session, &set, EXEC).await;
+    true
+}
+
 async fn dumped_rows(session: &mut dyn Session) -> Vec<Vec<Vec<Value>>> {
     let mut all = Vec::new();
     for table in DUMPED {
@@ -552,8 +573,9 @@ async fn check_dump(case: &Case, session: &mut dyn Session, reader: &mut dyn Ses
     let [top, base] = VIEWS;
     let (key, parent_rows) = match engine {
         Engine::Postgres => (
-            "id serial primary key, note varchar(50), seq int GENERATED ALWAYS AS IDENTITY",
-            "(id, note) VALUES (1, 'it''s\nhere'), (2, NULL)",
+            "id serial primary key, note varchar(50), seq int GENERATED ALWAYS AS IDENTITY, \
+             cost money",
+            "(id, note, cost) VALUES (1, 'it''s\nhere', 1234.5), (2, NULL, NULL)",
         ),
         Engine::Mssql => (
             "id int IDENTITY primary key, note varchar(50)",
@@ -656,9 +678,18 @@ async fn check_dump(case: &Case, session: &mut dyn Session, reader: &mut dyn Ses
         }
     }
 
+    if engine == Engine::Postgres {
+        let cost = "CAST(CAST('1234.50' AS numeric) AS money)";
+        assert!(script.contains(cost), "{script}");
+    }
+
     drop_dumped(case, session).await;
+    let comma = engine == Engine::Postgres && comma_money(session).await;
     let restored = restore(session, &script, true).await;
     assert!(restored.errors.is_empty(), "{engine:?}: {restored:?}");
+    if comma {
+        collect(session, "RESET lc_monetary", EXEC).await;
+    }
     assert_eq!(dumped_rows(session).await, before, "{engine:?}: {script}");
     let through_views = first_cell(session, &format!("SELECT COUNT(*) FROM {top}")).await;
     assert_eq!(through_views, Value::Int(2), "{engine:?}: {script}");
@@ -673,6 +704,581 @@ async fn check_dump(case: &Case, session: &mut dyn Session, reader: &mut dyn Ses
         assert_eq!(first_cell(session, &next).await, Value::Int(3), "{script}");
     }
     drop_dumped(case, session).await;
+}
+
+const DIFF_SIDES: [&str; 2] = ["voltius_diff_src", "voltius_diff_tgt"];
+
+// The target differs by new, dropped and changed tables and views. `qty` and the user-typed
+// column are spelled differently on each side for the same type.
+fn diff_objects(engine: Engine, prefix: &str, source: bool) -> Vec<String> {
+    let (alias, plain) = match engine {
+        Engine::Postgres => ("int4", "integer"),
+        Engine::Mysql | Engine::Mariadb => ("int(11)", "int"),
+        Engine::Mssql => ("integer", "int"),
+        Engine::Sqlite => ("INTEGER", "integer"),
+    };
+    let p = prefix;
+    let (mut all, typed) = match engine {
+        Engine::Postgres => (
+            vec![format!("CREATE TYPE {p}mood AS ENUM ('a', 'b')")],
+            format!(", mood {p}mood"),
+        ),
+        Engine::Mssql => (
+            vec![format!("CREATE TYPE {p}code FROM varchar(8)")],
+            format!(", code {p}code"),
+        ),
+        Engine::Mysql | Engine::Mariadb => {
+            let (width, collation) = if source {
+                (30, "bin")
+            } else {
+                (10, "general_ci")
+            };
+            let typed = format!(
+                ", label VARCHAR({width}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin \
+                 COMMENT 'shown', tagged VARCHAR(20) CHARACTER SET utf8mb4 \
+                 COLLATE utf8mb4_{collation}"
+            );
+            (Vec::new(), typed)
+        }
+        Engine::Sqlite => (Vec::new(), String::new()),
+    };
+    let (qty, wide, name, last) = if source {
+        (
+            alias,
+            "BIGINT",
+            "VARCHAR(50) NOT NULL",
+            "score INT DEFAULT 0 UNIQUE",
+        )
+    } else {
+        (plain, "INT", "VARCHAR(20)", "extra INT")
+    };
+    all.extend([
+        format!("CREATE TABLE {p}acct (id {wide} PRIMARY KEY)"),
+        format!(
+            "CREATE TABLE {p}entry (id INT PRIMARY KEY, acct_id {wide}, \
+             FOREIGN KEY (acct_id) REFERENCES {p}acct (id))"
+        ),
+        format!(
+            "CREATE TABLE {p}parent (id INT PRIMARY KEY, name {name}, qty {qty}, \
+             amount {wide} DEFAULT 5{typed}, {last})"
+        ),
+        format!("CREATE VIEW {p}v_amount AS SELECT id, amount FROM {p}parent"),
+    ]);
+    let tagged = if source {
+        String::new()
+    } else {
+        format!(", FOREIGN KEY (acct_ref) REFERENCES {p}acct (id)")
+    };
+    all.push(format!(
+        "CREATE TABLE {p}tag (id INT PRIMARY KEY, acct_ref INT{tagged})"
+    ));
+    if source {
+        all.extend([
+            format!(
+                "CREATE TABLE {p}link (id INT PRIMARY KEY, parent_score INT, \
+                 FOREIGN KEY (parent_score) REFERENCES {p}parent (score))"
+            ),
+            format!(
+                "CREATE TABLE {p}child (id INT PRIMARY KEY, parent_id INT, \
+                 FOREIGN KEY (parent_id) REFERENCES {p}parent (id))"
+            ),
+            format!("CREATE INDEX ix_parent_name ON {p}parent (name)"),
+            format!("CREATE VIEW {p}v_names AS SELECT id, name FROM {p}parent"),
+        ]);
+    } else {
+        all.extend([
+            format!("CREATE TABLE {p}legacy (id INT PRIMARY KEY)"),
+            format!("CREATE VIEW {p}v_names AS SELECT id FROM {p}parent"),
+        ]);
+    }
+    all
+}
+
+async fn drop_diff_side(engine: Engine, admin: &mut dyn Session, side: &str) {
+    let dropped = match engine {
+        Engine::Postgres => vec![format!("DROP SCHEMA IF EXISTS {side} CASCADE")],
+        Engine::Mssql => {
+            let objects = [
+                "VIEW v_names",
+                "VIEW v_amount",
+                "TABLE child",
+                "TABLE link",
+                "TABLE entry",
+                "TABLE tag",
+                "TABLE acct",
+                "TABLE legacy",
+                "TABLE parent",
+                "TABLE item",
+                "TYPE code",
+                "SCHEMA",
+            ];
+            let drop = |o: &&str| match o.split_once(' ') {
+                Some((kind, name)) => format!("DROP {kind} IF EXISTS {side}.{name}"),
+                None => format!("DROP {o} IF EXISTS {side}"),
+            };
+            objects.iter().map(drop).collect()
+        }
+        Engine::Mysql | Engine::Mariadb => vec![format!("DROP DATABASE IF EXISTS {side}")],
+        Engine::Sqlite => Vec::new(),
+    };
+    for sql in dropped {
+        collect(admin, &sql, EXEC).await;
+    }
+}
+
+// Each side is a schema (PostgreSQL, SQL Server), a database (MySQL, MariaDB) or a file (SQLite).
+async fn diff_side(
+    case: &Case,
+    opts: &ConnectOptions,
+    admin: &mut dyn Session,
+    dir: &std::path::Path,
+    side: &'static str,
+    objects: impl Fn(&str) -> Vec<String>,
+) -> (Box<dyn Session>, Option<&'static str>) {
+    let engine = case.engine;
+    drop_diff_side(engine, admin, side).await;
+    let (mut session, schema, prefix) = match engine {
+        Engine::Postgres | Engine::Mssql => {
+            collect(admin, &format!("CREATE SCHEMA {side}"), EXEC).await;
+            (open(opts, false).await, Some(side), format!("{side}."))
+        }
+        Engine::Mysql | Engine::Mariadb => {
+            collect(admin, &format!("CREATE DATABASE {side}"), EXEC).await;
+            (open_with(case, None, Some(side)).await, None, String::new())
+        }
+        Engine::Sqlite => {
+            let mut file = opts.clone();
+            file.sqlite_path = Some(dir.join(format!("{side}.db")));
+            (open(&file, false).await, None, String::new())
+        }
+    };
+    for sql in objects(&prefix) {
+        collect(session.as_mut(), &sql, EXEC).await;
+    }
+    (session, schema)
+}
+
+async fn snapshot_of(session: &mut dyn Session, schema: Option<&str>) -> SchemaSnapshot {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    snapshot(session, schema, &cancel, |_| {}).await.unwrap()
+}
+
+fn is_mysql(engine: Engine) -> bool {
+    matches!(engine, Engine::Mysql | Engine::Mariadb)
+}
+
+// Both sides are schemas of one database there, so one connection reads them in turn.
+fn one_database(engine: Engine) -> bool {
+    matches!(engine, Engine::Postgres | Engine::Mssql)
+}
+
+fn entry_kinds(diff: &SchemaDiff) -> Vec<(DiffKind, &str)> {
+    let entries = diff.entries.iter();
+    entries.map(|e| (e.kind, e.object.table.as_str())).collect()
+}
+
+fn type_changed(changes: &[Change], name: &str) -> bool {
+    let typed = |c: &Change| matches!(c, Change::ColumnType { column, .. } if column == name);
+    changes.iter().any(typed)
+}
+
+async fn check_diff(
+    case: &Case,
+    opts: &ConnectOptions,
+    admin: &mut dyn Session,
+    dir: &std::path::Path,
+) {
+    let engine = case.engine;
+    let [from, to] = DIFF_SIDES;
+    let objects = |source: bool| move |prefix: &str| diff_objects(engine, prefix, source);
+    let (mut source, source_schema) = diff_side(case, opts, admin, dir, from, objects(true)).await;
+    let (mut target, target_schema) = diff_side(case, opts, admin, dir, to, objects(false)).await;
+    let one = one_database(engine);
+    let reader = if one {
+        target.as_mut()
+    } else {
+        source.as_mut()
+    };
+    let wanted = snapshot_of(reader, source_schema).await;
+    let diff = compare(&wanted, &snapshot_of(target.as_mut(), target_schema).await);
+    assert!(diff.sql_available, "{engine:?}: {diff:#?}");
+    let mut expected = vec![
+        (DiffKind::Create, "child"),
+        (DiffKind::Create, "link"),
+        (DiffKind::Alter, "acct"),
+        (DiffKind::Alter, "entry"),
+        (DiffKind::Alter, "parent"),
+        (DiffKind::Alter, "tag"),
+        (DiffKind::Drop, "legacy"),
+        (DiffKind::Alter, "v_amount"),
+        (DiffKind::Alter, "v_names"),
+    ];
+    if engine == Engine::Sqlite {
+        expected.retain(|(_, name)| *name != "v_amount");
+    }
+    assert_eq!(entry_kinds(&diff), expected, "{engine:?}: {diff:#?}");
+    let parent = &diff.entries[4].changes;
+    for same in ["qty", "mood", "code"] {
+        assert!(!type_changed(parent, same), "{engine:?}: {parent:?}");
+    }
+    assert!(type_changed(parent, "amount"), "{engine:?}: {parent:?}");
+    let added = |c: &Change| matches!(c, Change::ColumnAdded { column, .. } if column == "score");
+    assert!(parent.iter().any(added), "{engine:?}: {parent:?}");
+
+    let all: Vec<usize> = (0..diff.entries.len()).collect();
+    let script = diff.script(&all);
+    let restored = restore(target.as_mut(), &script, true).await;
+    assert!(
+        restored.errors.is_empty(),
+        "{engine:?}: {restored:?}\n{script}"
+    );
+    let left = compare(&wanted, &snapshot_of(target.as_mut(), target_schema).await);
+    if engine == Engine::Sqlite {
+        let rebuilds = |e: &DiffEntry| e.statements.is_empty() && !e.notes.is_empty();
+        assert!(left.entries.iter().all(rebuilds), "{left:#?}\n{script}");
+    } else {
+        assert!(left.entries.is_empty(), "{engine:?}: {left:#?}\n{script}");
+    }
+    if is_mysql(engine) {
+        let label = "SELECT COLUMN_COMMENT, COLLATION_NAME FROM information_schema.COLUMNS \
+            WHERE TABLE_SCHEMA = 'voltius_diff_tgt' AND TABLE_NAME = 'parent' \
+            AND COLUMN_NAME = 'label'";
+        let kept = [
+            Value::Text("shown".into()),
+            Value::Text("utf8mb4_bin".into()),
+        ];
+        assert_eq!(rows(target.as_mut(), label).await, [kept], "{script}");
+    }
+    source.close().await;
+    target.close().await;
+    for side in DIFF_SIDES {
+        drop_diff_side(engine, admin, side).await;
+    }
+    if engine == Engine::Postgres {
+        check_diff_from_search_path(admin).await;
+    }
+}
+
+const ON_PATH: [&str; 3] = [
+    "voltius_diffp_v",
+    "voltius_diffp_child",
+    "voltius_diffp_parent",
+];
+
+async fn drop_on_path(session: &mut dyn Session) {
+    let [view, child, parent] = ON_PATH;
+    for sql in [
+        format!("DROP VIEW IF EXISTS {view}"),
+        format!("DROP TABLE IF EXISTS {child}"),
+        format!("DROP TABLE IF EXISTS {parent}"),
+        "DROP SCHEMA IF EXISTS voltius_diff_pub CASCADE".to_owned(),
+    ] {
+        collect(session, &sql, EXEC).await;
+    }
+}
+
+// `public` is on the search path, where PostgreSQL writes names unqualified.
+async fn check_diff_from_search_path(session: &mut dyn Session) {
+    let [view, child, parent] = ON_PATH;
+    drop_on_path(session).await;
+    for sql in [
+        format!("CREATE TABLE {parent} (id INT PRIMARY KEY)"),
+        format!(
+            "CREATE TABLE {child} (id INT PRIMARY KEY, parent_id INT REFERENCES {parent} (id))"
+        ),
+        format!(
+            "CREATE VIEW {view} AS SELECT c.id FROM {child} c JOIN {parent} p ON p.id = c.parent_id"
+        ),
+        "CREATE SCHEMA voltius_diff_pub".to_owned(),
+    ] {
+        collect(session, &sql, EXEC).await;
+    }
+    let path = first_cell(session, "SHOW search_path").await;
+    let wanted = snapshot_of(session, Some("public")).await;
+    assert_eq!(first_cell(session, "SHOW search_path").await, path);
+    let ours = |diff: &SchemaDiff| -> Vec<usize> {
+        let entries = diff.entries.iter().enumerate();
+        let picked = entries.filter(|(_, e)| ON_PATH.contains(&e.object.table.as_str()));
+        picked.map(|(i, _)| i).collect()
+    };
+    let diff = compare(
+        &wanted,
+        &snapshot_of(session, Some("voltius_diff_pub")).await,
+    );
+    let picked = ours(&diff);
+    let kinds: Vec<(DiffKind, &str)> = picked
+        .iter()
+        .map(|&i| (diff.entries[i].kind, diff.entries[i].object.table.as_str()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            (DiffKind::Create, parent),
+            (DiffKind::Create, child),
+            (DiffKind::Create, view)
+        ],
+        "{diff:#?}"
+    );
+    let script = diff.script(&picked);
+    let restored = restore(session, &script, true).await;
+    assert!(restored.errors.is_empty(), "{restored:?}\n{script}");
+    let referenced = "SELECT n.nspname FROM pg_constraint c \
+        JOIN pg_class r ON r.oid = c.confrelid JOIN pg_namespace n ON n.oid = r.relnamespace \
+        WHERE c.conrelid = 'voltius_diff_pub.voltius_diffp_child'::regclass AND c.contype = 'f'";
+    let schema = first_cell(session, referenced).await;
+    assert_eq!(schema, Value::Text("voltius_diff_pub".into()), "{script}");
+    let reads = "SELECT pg_get_viewdef('voltius_diff_pub.voltius_diffp_v'::regclass)";
+    let Value::Text(text) = first_cell(session, reads).await else {
+        panic!("no view definition");
+    };
+    assert!(
+        text.contains("voltius_diff_pub.voltius_diffp_child"),
+        "{text}\n{script}"
+    );
+    let left = compare(
+        &wanted,
+        &snapshot_of(session, Some("voltius_diff_pub")).await,
+    );
+    assert!(ours(&left).is_empty(), "{left:#?}\n{script}");
+    drop_on_path(session).await;
+}
+
+const DATA_SIDES: [&str; 2] = ["voltius_ddiff_src", "voltius_ddiff_tgt"];
+const STAMP: &str = "2026-01-02 03:04:05.123456";
+
+struct Item {
+    id: i64,
+    code: &'static str,
+    note: Option<String>,
+    price: String,
+    stamp: Option<&'static str>,
+    raw: Option<u8>,
+}
+
+fn item(id: i64, code: &'static str, note: Option<&str>, price: &str) -> Item {
+    Item {
+        id,
+        code,
+        note: note.map(Into::into),
+        price: price.into(),
+        stamp: None,
+        raw: None,
+    }
+}
+
+fn pick<T>(source: bool, wanted: T, found: T) -> T {
+    if source {
+        wanted
+    } else {
+        found
+    }
+}
+
+// Mixed-case and accented keys sort apart from the engines' own collations; the bulk rows put
+// one-sided keys on both sides of the 2,000-row page boundary.
+fn items(source: bool) -> Vec<Item> {
+    let mut all = vec![
+        Item {
+            stamp: Some(STAMP),
+            raw: Some(1),
+            ..item(1, "a", Some("x"), "1.500")
+        },
+        item(2, "a", pick(source, None, Some("")), "1.000"),
+        item(3, "a", Some(pick(source, "y", "y ")), "1.000"),
+        item(4, "a", None, pick(source, "2.500", "2.050")),
+        Item {
+            stamp: Some(pick(source, STAMP, "2026-01-02 03:04:05.123457")),
+            ..item(5, "a", None, "1.000")
+        },
+        Item {
+            raw: Some(pick(source, 1, 2)),
+            ..item(7, "a", None, "1.000")
+        },
+        pick(
+            source,
+            Item {
+                stamp: Some(STAMP),
+                raw: Some(3),
+                ..item(1, "B", Some("new"), "9.000")
+            },
+            item(6, "é", None, "1.000"),
+        ),
+    ];
+    let missing = pick(source, 2092, 2093);
+    for id in (100..=2600).filter(|&id| id != missing) {
+        let changed = !source && id == 1500;
+        let note = format!("n{id}{}", if changed { "!" } else { "" });
+        all.push(item(id, "k", Some(&note), &format!("{id}.500")));
+    }
+    all
+}
+
+fn data_objects(engine: Engine, prefix: &str, source: bool) -> Vec<String> {
+    let [code, note, price, stamp, raw] = match engine {
+        Engine::Postgres => ["VARCHAR(20)", "VARCHAR(50)", "MONEY", "TIMESTAMP", "BYTEA"],
+        Engine::Mysql | Engine::Mariadb => [
+            "VARCHAR(20)",
+            "VARCHAR(50)",
+            "DECIMAL(10,3)",
+            "DATETIME(6)",
+            "VARBINARY(16)",
+        ],
+        Engine::Mssql => [
+            "NVARCHAR(20)",
+            "NVARCHAR(50)",
+            "DECIMAL(10,3)",
+            "DATETIME2",
+            "VARBINARY(16)",
+        ],
+        Engine::Sqlite => ["TEXT", "TEXT", "NUMERIC", "TEXT", "BLOB"],
+    };
+    let table = format!("{prefix}item");
+    let text = |value: Option<&str>| {
+        value.map_or("NULL".to_owned(), |v| {
+            sql_literal(engine, &Value::Text(v.into()))
+        })
+    };
+    let row = |i: &Item| {
+        let raw = i.raw.map_or("NULL".to_owned(), |b| {
+            sql_literal(engine, &Value::bytes(&[b]))
+        });
+        format!(
+            "({}, {}, {}, {}, {}, {raw})",
+            i.id,
+            text(Some(i.code)),
+            text(i.note.as_deref()),
+            i.price,
+            text(i.stamp)
+        )
+    };
+    let rows: Vec<String> = items(source).iter().map(row).collect();
+    let mut all = vec![format!(
+        "CREATE TABLE {table} (id INT NOT NULL, code {code} NOT NULL, note {note}, \
+         price {price}, stamp {stamp}, raw {raw}, PRIMARY KEY (id, code))"
+    )];
+    all.extend(rows.chunks(500).map(|chunk| {
+        format!(
+            "INSERT INTO {table} (id, code, note, price, stamp, raw) VALUES {}",
+            chunk.join(", ")
+        )
+    }));
+    all
+}
+
+fn data_table(engine: Engine, side: &str) -> TableRef {
+    let sqlite = engine == Engine::Sqlite;
+    TableRef {
+        schema: (if sqlite { "main" } else { side }).to_owned(),
+        table: "item".into(),
+        qualify: !sqlite,
+    }
+}
+
+async fn data_diffed(
+    one: bool,
+    source: &mut dyn Session,
+    target: &mut dyn Session,
+    req: &DataDiffRequest,
+) -> (DataDiffSummary, String) {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut out = Vec::<u8>::new();
+    let engine = target.engine();
+    let summary = if one {
+        let found = data_diff_target(target, req, &cancel).await;
+        let found = found.unwrap_or_else(|e| panic!("{engine:?}: {e:?}"));
+        let spooled = data_diff_source(target, req, found, &cancel).await;
+        let spooled = spooled.unwrap_or_else(|e| panic!("{engine:?}: {e:?}"));
+        data_diff_merge(target, spooled, Some(&mut out), &cancel, |_| {}).await
+    } else {
+        data_diff(source, target, req, Some(&mut out), &cancel, |_| {}).await
+    };
+    let summary = summary.unwrap_or_else(|e| panic!("{engine:?}: {e:?}"));
+    (summary, String::from_utf8(out).unwrap())
+}
+
+async fn check_data_diff(
+    case: &Case,
+    opts: &ConnectOptions,
+    admin: &mut dyn Session,
+    dir: &std::path::Path,
+) {
+    let engine = case.engine;
+    let [from, to] = DATA_SIDES;
+    let objects = |source: bool| move |prefix: &str| data_objects(engine, prefix, source);
+    let (mut source, _) = diff_side(case, opts, admin, dir, from, objects(true)).await;
+    let (mut target, _) = diff_side(case, opts, admin, dir, to, objects(false)).await;
+    let req = DataDiffRequest {
+        source: data_table(engine, from),
+        target: data_table(engine, to),
+        columns: None,
+        skip_deletes: false,
+    };
+    let one = one_database(engine);
+    let (summary, script) = data_diffed(one, source.as_mut(), target.as_mut(), &req).await;
+    let counts = |s: &DataDiffSummary| (s.compared, s.inserts, s.updates, s.deletes);
+    assert_eq!(
+        counts(&summary),
+        (2509, 2, 5, 2),
+        "{engine:?}: {summary:#?}"
+    );
+    assert_eq!(summary.key, ["id", "code"], "{engine:?}");
+    assert_eq!(summary.columns, ["note", "price", "stamp"], "{engine:?}");
+    assert_eq!(summary.skipped_columns, ["raw"], "{engine:?}");
+    let some = |values: &[&str]| -> Vec<Option<String>> {
+        values.iter().map(|v| Some((*v).to_owned())).collect()
+    };
+    let found: Vec<(RowDiffKind, Vec<Option<String>>)> = summary
+        .sample
+        .iter()
+        .map(|d| (d.kind, d.key.clone()))
+        .collect();
+    let expected = [
+        (RowDiffKind::Insert, some(&["1", "B"])),
+        (RowDiffKind::Update, some(&["2", "a"])),
+        (RowDiffKind::Update, some(&["3", "a"])),
+        (RowDiffKind::Update, some(&["4", "a"])),
+        (RowDiffKind::Update, some(&["5", "a"])),
+        (RowDiffKind::Delete, some(&["6", "é"])),
+        (RowDiffKind::Update, some(&["1500", "k"])),
+        (RowDiffKind::Delete, some(&["2092", "k"])),
+        (RowDiffKind::Insert, some(&["2093", "k"])),
+    ];
+    assert_eq!(found, expected, "{engine:?}: {summary:#?}");
+    let (nulls, spaces) = (&summary.sample[1], &summary.sample[2]);
+    assert_eq!(nulls.source, [None], "{engine:?}");
+    assert_eq!(nulls.target, some(&[""]), "{engine:?}");
+    assert_eq!(spaces.source, some(&["y"]), "{engine:?}");
+    assert_eq!(spaces.target, some(&["y "]), "{engine:?}");
+    assert_eq!(summary.sample[4].columns, ["stamp"], "{engine:?}");
+
+    let postgres = engine == Engine::Postgres;
+    if postgres {
+        assert!(
+            script.contains("CAST(CAST('2.50' AS numeric) AS money)"),
+            "{script}"
+        );
+    }
+    let comma = postgres && comma_money(target.as_mut()).await;
+    let restored = restore(target.as_mut(), &script, true).await;
+    assert!(
+        restored.errors.is_empty(),
+        "{engine:?}: {restored:?}\n{script}"
+    );
+    let (left, rest) = data_diffed(one, source.as_mut(), target.as_mut(), &req).await;
+    assert_eq!(
+        counts(&left),
+        (2507, 0, 0, 0),
+        "{engine:?}: {left:#?}\n{script}"
+    );
+    assert!(rest.is_empty(), "{engine:?}: {rest}");
+    if comma {
+        collect(target.as_mut(), "RESET lc_monetary", EXEC).await;
+    }
+    source.close().await;
+    target.close().await;
+    for side in DATA_SIDES {
+        drop_diff_side(engine, admin, side).await;
+    }
 }
 
 async fn try_restore(
@@ -2110,6 +2716,8 @@ async fn suite(case: &Case) {
     collect(session.as_mut(), more, EXEC).await;
     check_export(guarded.as_mut()).await;
     check_dump(case, session.as_mut(), guarded.as_mut()).await;
+    check_diff(case, &opts, session.as_mut(), dir.path()).await;
+    check_data_diff(case, &opts, session.as_mut(), dir.path()).await;
     check_restore_continues(case, session.as_mut()).await;
     check_import(case, session.as_mut()).await;
     collect(

@@ -23,7 +23,17 @@ describe("database tool commands", () => {
 
   test("one command per tool, named after it", () => {
     expect(label()).toBe("Database: Import CSV…");
-    expect(commands.map((c) => c.id)).toEqual(["database.tool.import", "database.tool.dump", "database.tool.restore"]);
+    expect(commands.map((c) => c.id)).toEqual([
+      "database.tool.import", "database.tool.dump", "database.tool.restore", "database.tool.schema-diff", "database.tool.data-diff",
+    ]);
+  });
+
+  test("the comparisons only read, so a read-only host keeps them", () => {
+    useConnectionStore.setState({ connections: [host(true)], teamConnections: {} });
+    useSessionStore.setState({ sessions: [session("database")], activeSessionId: "s1" });
+    for (const id of ["database.tool.schema-diff", "database.tool.data-diff"]) {
+      expect(commandGuard(commands.find((c) => c.id === id)!)?.()).toBeUndefined();
+    }
   });
 
   test("with a terminal active the guard says a database tab is needed and does not proceed", () => {
