@@ -80,7 +80,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
         title={tooltip}
         onClick={toggle}
         data-form-select
-        className={`form-input w-full flex items-center justify-between rounded-lg disabled:opacity-50 ${compact ? "h-7 px-2.5 gap-1.5 text-xs" : "px-3 py-2 text-sm"}`}
+        className={`form-input w-full flex items-center justify-between ${compact ? "h-7 px-2.5 gap-1.5" : "px-3 py-2"} rounded-lg ${compact ? "text-xs" : "text-sm"} disabled:opacity-50`}
         style={formInputStyle}
       >
         {warning ? (
