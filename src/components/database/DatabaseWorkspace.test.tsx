@@ -108,17 +108,21 @@ test("a table's menu offers Copy table on that table, even on a read-only host",
   expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "copy-table", table: { schema: "public", table: "orders" } });
 });
 
-test("a database's menu offers the dump, the restore and the comparisons on that database", () => {
+test("a database's menu offers the dump, the restore, the comparisons and its users on that database", () => {
   connect();
   useDatabaseStore.setState((s) => ({
     sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], databases: { default: "crm", names: ["crm", "archive"], complete: true } } },
   }));
   render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
-  fireEvent.contextMenu(screen.getByText("archive"));
+  const archive = screen.getByText("archive");
+  fireEvent.contextMenu(archive);
   const items = toolItems();
-  expect(items).toHaveLength(4);
+  expect(items).toHaveLength(5);
   expect(items[0].previousElementSibling?.className).toContain("h-px");
   fireEvent.click(items[1]);
-  const tab = activeTab(useDatabaseStore.getState().sessions[ID]);
-  expect(tab).toMatchObject({ database: "archive", tool: { kind: "restore", table: null } });
+  const tab = () => activeTab(useDatabaseStore.getState().sessions[ID]);
+  expect(tab()).toMatchObject({ database: "archive", tool: { kind: "restore", table: null } });
+  fireEvent.contextMenu(archive);
+  fireEvent.click(toolItems()[4]);
+  expect(tab()).toMatchObject({ database: "archive", tool: { kind: "users", table: null } });
 });
