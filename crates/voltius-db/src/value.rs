@@ -92,14 +92,13 @@ fn float_from_wire<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
 fn bytes_from_hex<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
     let text = String::deserialize(d)?;
     let invalid = || <D::Error as de::Error>::invalid_value(Unexpected::Str(&text), &"hex");
-    if text.len() % 2 != 0 {
-        return Err(invalid());
-    }
     (0..text.len())
         .step_by(2)
         .map(|i| {
-            let pair = text.get(i..i + 2).ok_or_else(invalid)?;
-            u8::from_str_radix(pair, 16).map_err(|_| invalid())
+            let pair = text
+                .get(i..i + 2)
+                .filter(|p| p.bytes().all(|b| b.is_ascii_hexdigit()));
+            u8::from_str_radix(pair.ok_or_else(invalid)?, 16).map_err(|_| invalid())
         })
         .collect()
 }
@@ -333,8 +332,10 @@ mod tests {
             panic!("not a float");
         };
         assert!(nan.is_nan());
-        let bad = serde_json::json!({"t": "bytes", "v": {"len": 1, "hex": "zz"}});
-        assert!(serde_json::from_value::<Value>(bad).is_err());
+        for hex in ["zz", "+f", "abc"] {
+            let bad = serde_json::json!({"t": "bytes", "v": {"len": 1, "hex": hex}});
+            assert!(serde_json::from_value::<Value>(bad).is_err());
+        }
         let word = serde_json::json!({"t": "float", "v": "lots"});
         assert!(serde_json::from_value::<Value>(word).is_err());
     }
