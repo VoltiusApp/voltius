@@ -787,6 +787,26 @@
           "notSupported": "此服务器无法对该会话执行此操作"
         }
       },
+      "users": {
+        "title": "用户和权限",
+        "description": "此数据库中的账户、角色和登录名，及其授权与成员关系",
+        "reason": {
+          "ownAccount": "不能对当前连接所用的账户执行此操作",
+          "builtIn": "内置用户和角色不能删除",
+          "noPassword": "此账户不能设置密码",
+          "noLogin": "此账户无法登录，因此没有可切换的登录",
+          "loginOnly": "这是在此数据库中没有用户的服务器登录名；请先将其添加到数据库"
+        },
+        "problem": {
+          "nameEmpty": "请输入名称",
+          "nameLong": "名称最多 128 个字符",
+          "nameNul": "名称不能包含 NUL 字符",
+          "nameTaken": "该名称已存在",
+          "passwordRequired": "请输入密码",
+          "passwordNul": "密码不能包含 NUL 字符",
+          "passwordMismatch": "两次输入的密码不一致"
+        }
+      },
       "writes": {
         "cascades": "删除 {{table}} 的行也会删除 {{tables}} 中引用它们的行（ON DELETE CASCADE）。",
         "noRollback": "{{engine}} 表不会回滚：失败或取消之前已删除或写入的内容会保留。",

@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import type { DbGrant, DbGrantObject, DbPrincipal, DbPrincipalId } from "@/services/database";
+import {
+  actionBlocked, filterPrincipals, groupGrants, membersOf, nameProblem, objectLabel, passwordProblem, principalKey, roleTargets, sortPrincipals,
+  usersPrefs, USERS_DEFAULTS, type UsersContext,
+} from "./usersModel";
+
+const id = (name: string, host: string | null = null): DbPrincipalId => ({ name, host });
+const principal = (name: string, change: Partial<DbPrincipal> = {}, host: string | null = null): DbPrincipal => ({
+  id: id(name, host), kind: "user", canLogin: true, flags: [], memberOf: [], current: false, fixed: false, ...change,
+});
+const names = (list: DbPrincipal[]) => list.map((p) => principalKey(p.id));
+
+const ctx: UsersContext = { engine: "postgres", readOnly: false, connected: true };
+const object = (kind: DbGrantObject["kind"], schema: string | null, name: string | null, detail: string | null = null): DbGrantObject => ({ kind, schema, name, detail });
+const grant = (o: DbGrantObject, privilege: string): DbGrant => ({ object: o, privilege, state: "granted" });
+
+describe("usersPrefs", () => {
+  it("defaults to nothing selected and no filter", () => {
+    expect(usersPrefs(undefined)).toEqual({ selected: null, filter: "" });
+    expect(USERS_DEFAULTS).toEqual({ selected: null, filter: "" });
+  });
+
+  it("keeps what the tab saved and drops what it can't be", () => {
+    expect(usersPrefs({ selected: id("app", "%"), filter: "ap" })).toEqual({ selected: id("app", "%"), filter: "ap" });
+    expect(usersPrefs({ selected: { name: 3, host: undefined }, filter: 4 } as never)).toEqual(USERS_DEFAULTS);
+  });
+});
+
+describe("principalKey", () => {
+  it("is name@host for an account with a host and the bare name otherwise", () => {
+    expect(principalKey(id("app", "%"))).toBe("app@%");
+    expect(principalKey(id("app"))).toBe("app");
+  });
+});
+
+describe("filterPrincipals", () => {
+  const list = [principal("Alice"), principal("bob", {}, "10.0.0.%"), principal("éric")];
+
+  it("matches the name or the host, ignoring case and accents", () => {
+    expect(names(filterPrincipals(list, "ALI"))).toEqual(["Alice"]);
+    expect(names(filterPrincipals(list, "10.0"))).toEqual(["bob@10.0.0.%"]);
+    expect(names(filterPrincipals(list, "eric"))).toEqual(["éric"]);
+  });
+
+  it("keeps everything for a blank filter", () => {
+    expect(filterPrincipals(list, "  ")).toHaveLength(3);
+  });
+});
+
+describe("sortPrincipals", () => {
+  it("puts the current account first, then roles, users and logins, each by name", () => {
+    const list = [
+      principal("zed", { kind: "login" }), principal("bob"), principal("staff", { kind: "role" }), principal("me", { current: true }),
+      principal("ann"), principal("admin", { kind: "role" }), principal("bob", {}, "%"),
+    ];
+    expect(names(sortPrincipals(list))).toEqual(["me", "admin", "staff", "ann", "bob", "bob@%", "zed"]);
+  });
+
+  it("leaves its input alone", () => {
+    const list = [principal("b"), principal("a")];
+    sortPrincipals(list);
+    expect(names(list)).toEqual(["b", "a"]);
+  });
+});
+
+describe("membersOf", () => {
+  it("lists the principals that are members of the role", () => {
+    const staff = id("staff");
+    const list = [principal("ann", { memberOf: [staff] }), principal("bob"), principal("cy", { memberOf: [id("other"), staff] })];
+    expect(names(membersOf(list, staff))).toEqual(["ann", "cy"]);
+    expect(membersOf(list, id("staff", "%"))).toEqual([]);
+  });
+});
+
+describe("roleTargets", () => {
+  const staff = principal("staff", { kind: "role" });
+  const ann = principal("ann", { memberOf: [staff.id] });
+  const list = [staff, ann, principal("bob"), principal("ops", { kind: "role" }), principal("lg", { kind: "login" })];
+
+  it("offers any principal but the member itself, its roles and bare logins on PostgreSQL and MySQL", () => {
+    for (const engine of ["postgres", "mysql"] as const) expect(names(roleTargets(engine, list, ann))).toEqual(["bob", "ops"]);
+  });
+
+  it("offers roles only on MariaDB and SQL Server", () => {
+    for (const engine of ["mariadb", "mssql"] as const) expect(names(roleTargets(engine, list, principal("bob")))).toEqual(["staff", "ops"]);
+  });
+});
+
+describe("groupGrants", () => {
+  it("groups a table's privileges, with the server and database first and a column apart from its table", () => {
+    const orders = object("table", "public", "orders");
+    const column = object("column", "public", "orders", "total");
+    const db = object("database", null, "crm");
+    const server = object("server", null, null);
+    const groups = groupGrants([grant(orders, "SELECT"), grant(column, "UPDATE"), grant(db, "CONNECT"), grant(orders, "INSERT"), grant(server, "SELECT")]);
+    expect(groups.map((g) => [g.object.kind, g.grants.map((x) => x.privilege)])).toEqual([
+      ["server", ["SELECT"]], ["database", ["CONNECT"]], ["table", ["SELECT", "INSERT"]], ["column", ["UPDATE"]],
+    ]);
+  });
+
+  it("tells two routines of one name apart by their arguments", () => {
+    const groups = groupGrants([grant(object("function", "s", "f", "integer"), "EXECUTE"), grant(object("function", "s", "f", "text"), "EXECUTE")]);
+    expect(groups).toHaveLength(2);
+  });
+
+  it("is empty for no grants", () => {
+    expect(groupGrants([])).toEqual([]);
+  });
+});
+
+describe("objectLabel", () => {
+  it("names each kind the way its engine writes it", () => {
+    expect(objectLabel("postgres", object("table", "public", "orders"))).toBe("public.orders");
+    expect(objectLabel("postgres", object("column", "public", "orders", "total"))).toBe("public.orders.total");
+    expect(objectLabel("postgres", object("function", "s", "f", "integer, text"))).toBe("s.f(integer, text)");
+    expect(objectLabel("postgres", object("schema", "s", null))).toBe("s");
+    expect(objectLabel("postgres", object("database", null, "crm"))).toBe("crm");
+    expect(objectLabel("postgres", object("sequence", "s", "q"))).toBe("s.q");
+    expect(objectLabel("mysql", object("server", null, null))).toBe("*.*");
+    expect(objectLabel("mariadb", object("database", null, "crm"))).toBe("crm.*");
+    expect(objectLabel("mysql", object("procedure", "crm", "p"))).toBe("crm.p");
+    expect(objectLabel("mssql", object("server", null, null))).toBe("SERVER");
+    expect(objectLabel("mssql", object("table", "dbo", "t"))).toBe("dbo.t");
+    expect(objectLabel("mssql", object("database", null, "crm"))).toBe("crm");
+  });
+});
+
+describe("nameProblem", () => {
+  it("accepts a name, hostile characters included", () => {
+    expect(nameProblem(`a"b'c]d\`é`, ["x"])).toBeNull();
+    expect(nameProblem("x".repeat(128), [])).toBeNull();
+  });
+
+  it("refuses an empty, over-long, NUL or taken name", () => {
+    expect(nameProblem("  ", [])).toBe("database.tools.users.problem.nameEmpty");
+    expect(nameProblem("x".repeat(129), [])).toBe("database.tools.users.problem.nameLong");
+    expect(nameProblem("a\0b", [])).toBe("database.tools.users.problem.nameNul");
+    expect(nameProblem("app", ["app"])).toBe("database.tools.users.problem.nameTaken");
+  });
+
+  it("compares case only where the engine does", () => {
+    expect(nameProblem("APP", ["app"])).toBeNull();
+    expect(nameProblem("APP", ["app"], true)).toBe("database.tools.users.problem.nameTaken");
+  });
+});
+
+describe("passwordProblem", () => {
+  it("wants a password when required, and two equal ones", () => {
+    expect(passwordProblem("", "", true)).toBe("database.tools.users.problem.passwordRequired");
+    expect(passwordProblem("a", "b", true)).toBe("database.tools.users.problem.passwordMismatch");
+    expect(passwordProblem("a\0", "a\0", false)).toBe("database.tools.users.problem.passwordNul");
+    expect(passwordProblem("s3cret'", "s3cret'", true)).toBeNull();
+  });
+
+  it("lets an optional password stay empty", () => {
+    expect(passwordProblem("", "", false)).toBeNull();
+    expect(passwordProblem("", "x", false)).toBe("database.tools.users.problem.passwordMismatch");
+  });
+});
+
+describe("actionBlocked", () => {
+  const R = "database.tools.users.reason";
+  const user = principal("app");
+  const role = principal("staff", { kind: "role", canLogin: false });
+  const actions = ["drop", "password", "login", "grant", "revoke", "member"] as const;
+
+  it("allows every action on an ordinary user", () => {
+    for (const action of actions) expect(actionBlocked(action, user, ctx)).toBeNull();
+  });
+
+  it("blocks every action while disconnected, ahead of any other reason", () => {
+    for (const action of actions) {
+      expect(actionBlocked(action, principal("me", { current: true }), { ...ctx, connected: false })).toBe("database.tools.reason.disconnected");
+    }
+  });
+
+  it("blocks every action on a read-only host", () => {
+    for (const action of actions) expect(actionBlocked(action, user, { ...ctx, readOnly: true })).toBe("database.tools.reason.readOnly");
+  });
+
+  it("won't drop or disable the account you are connected as", () => {
+    const me = principal("me", { current: true });
+    expect(actionBlocked("drop", me, ctx)).toBe(`${R}.ownAccount`);
+    expect(actionBlocked("login", me, ctx)).toBe(`${R}.ownAccount`);
+    expect(actionBlocked("password", me, ctx)).toBeNull();
+    expect(actionBlocked("grant", me, ctx)).toBeNull();
+  });
+
+  it("won't drop a built-in principal but grants and revokes on it", () => {
+    const fixed = principal("db_owner", { kind: "role", fixed: true });
+    expect(actionBlocked("drop", fixed, { ...ctx, engine: "mssql" })).toBe(`${R}.builtIn`);
+    expect(actionBlocked("revoke", fixed, { ...ctx, engine: "mssql" })).toBeNull();
+  });
+
+  it("gives a role that can't log in no password and no login switch on MySQL, MariaDB and SQL Server, but does on PostgreSQL", () => {
+    for (const engine of ["mysql", "mariadb", "mssql"] as const) {
+      expect(actionBlocked("password", role, { ...ctx, engine })).toBe(`${R}.noPassword`);
+      expect(actionBlocked("login", role, { ...ctx, engine })).toBe(`${R}.noLogin`);
+    }
+    expect(actionBlocked("password", role, ctx)).toBeNull();
+    expect(actionBlocked("login", role, ctx)).toBeNull();
+  });
+
+  it("gives a SQL Server user without a login no password, and a login-only row one", () => {
+    const ctxMssql = { ...ctx, engine: "mssql" as const };
+    expect(actionBlocked("password", principal("orphan", { canLogin: false }), ctxMssql)).toBe(`${R}.noPassword`);
+    expect(actionBlocked("password", principal("lg", { kind: "login" }), ctxMssql)).toBeNull();
+  });
+
+  it("keeps grants, revokes and memberships off a login with no user in this database", () => {
+    const login = principal("lg", { kind: "login" });
+    for (const action of ["grant", "revoke", "member"] as const) expect(actionBlocked(action, login, { ...ctx, engine: "mssql" })).toBe(`${R}.loginOnly`);
+    expect(actionBlocked("drop", login, { ...ctx, engine: "mssql" })).toBeNull();
+  });
+});

@@ -897,6 +897,26 @@
           "notSupported": "Ce serveur ne peut pas faire cela pour cette session"
         }
       },
+      "users": {
+        "title": "Utilisateurs et privilèges",
+        "description": "Comptes, rôles et connexions de cette base, avec leurs privilèges et appartenances",
+        "reason": {
+          "ownAccount": "Impossible avec le compte auquel vous êtes connecté",
+          "builtIn": "Les utilisateurs et rôles intégrés ne peuvent pas être supprimés",
+          "noPassword": "Ce compte ne peut pas avoir de mot de passe",
+          "noLogin": "Ce compte ne peut pas se connecter, il n'y a donc pas de connexion à activer ou désactiver",
+          "loginOnly": "Ceci est une connexion du serveur sans utilisateur dans cette base ; ajoutez-la d'abord à la base"
+        },
+        "problem": {
+          "nameEmpty": "Saisissez un nom",
+          "nameLong": "Un nom compte au plus 128 caractères",
+          "nameNul": "Un nom ne peut pas contenir le caractère NUL",
+          "nameTaken": "Ce nom existe déjà",
+          "passwordRequired": "Saisissez un mot de passe",
+          "passwordNul": "Un mot de passe ne peut pas contenir le caractère NUL",
+          "passwordMismatch": "Les mots de passe ne correspondent pas"
+        }
+      },
       "writes": {
         "cascades": "Supprimer les lignes de {{table}} supprime aussi les lignes qui y font référence dans {{tables}} (ON DELETE CASCADE).",
         "noRollback": "Les tables {{engine}} ne sont pas annulées : ce qui a été supprimé ou écrit avant un échec ou une annulation reste.",

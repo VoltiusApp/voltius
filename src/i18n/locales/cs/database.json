@@ -952,6 +952,26 @@
           "notSupported": "Tento server to pro tuto relaci neumí"
         }
       },
+      "users": {
+        "title": "Uživatelé a oprávnění",
+        "description": "Účty, role a přihlášení v této databázi, jejich oprávnění a členství",
+        "reason": {
+          "ownAccount": "Tohle nelze provést s účtem, pod kterým jste připojeni",
+          "builtIn": "Vestavěné uživatele a role nelze odstranit",
+          "noPassword": "Tento účet nemůže mít heslo",
+          "noLogin": "Tento účet se nemůže přihlásit, takže není co přepínat",
+          "loginOnly": "Toto je přihlášení k serveru bez uživatele v této databázi; nejprve ho do databáze přidejte"
+        },
+        "problem": {
+          "nameEmpty": "Zadejte název",
+          "nameLong": "Název má nejvýše 128 znaků",
+          "nameNul": "Název nesmí obsahovat znak NUL",
+          "nameTaken": "Tento název už existuje",
+          "passwordRequired": "Zadejte heslo",
+          "passwordNul": "Heslo nesmí obsahovat znak NUL",
+          "passwordMismatch": "Hesla se neshodují"
+        }
+      },
       "writes": {
         "cascades": "Smazání řádků {{table}} smaže i řádky, které na ně odkazují, v {{tables}} (ON DELETE CASCADE).",
         "noRollback": "Tabulky {{engine}} se nevracejí zpět: co se smazalo nebo zapsalo před selháním nebo zrušením, zůstane.",

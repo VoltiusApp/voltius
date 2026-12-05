@@ -897,6 +897,26 @@
           "notSupported": "Este servidor não consegue fazer isso para esta sessão"
         }
       },
+      "users": {
+        "title": "Utilizadores e privilégios",
+        "description": "Contas, funções e inícios de sessão desta base de dados, com as suas permissões e associações",
+        "reason": {
+          "ownAccount": "Isto não pode ser feito com a conta em que está ligado",
+          "builtIn": "Os utilizadores e funções incorporados não podem ser eliminados",
+          "noPassword": "Esta conta não pode ter palavra-passe",
+          "noLogin": "Esta conta não pode iniciar sessão, por isso não há início de sessão para alternar",
+          "loginOnly": "Este é um início de sessão do servidor sem utilizador nesta base de dados; adicione-o primeiro à base de dados"
+        },
+        "problem": {
+          "nameEmpty": "Introduza um nome",
+          "nameLong": "Um nome tem no máximo 128 carateres",
+          "nameNul": "Um nome não pode conter o caráter NUL",
+          "nameTaken": "Esse nome já existe",
+          "passwordRequired": "Introduza uma palavra-passe",
+          "passwordNul": "Uma palavra-passe não pode conter o caráter NUL",
+          "passwordMismatch": "As palavras-passe não coincidem"
+        }
+      },
       "writes": {
         "cascades": "Eliminar as linhas de {{table}} elimina também as linhas que as referenciam em {{tables}} (ON DELETE CASCADE).",
         "noRollback": "As tabelas {{engine}} não revertem: o que foi eliminado ou escrito antes de uma falha ou cancelamento fica.",

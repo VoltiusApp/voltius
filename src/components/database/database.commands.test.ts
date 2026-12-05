@@ -25,7 +25,7 @@ describe("database tool commands", () => {
     expect(label()).toBe("Database: Import CSV…");
     expect(commands.map((c) => c.id)).toEqual([
       "database.tool.import", "database.tool.dump", "database.tool.restore", "database.tool.schema-diff", "database.tool.data-diff",
-      "database.tool.copy-table", "database.tool.monitor",
+      "database.tool.copy-table", "database.tool.monitor", "database.tool.users",
     ]);
   });
 

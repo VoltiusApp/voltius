@@ -842,6 +842,26 @@
           "notSupported": "Dieser Server kann das für diese Sitzung nicht"
         }
       },
+      "users": {
+        "title": "Benutzer und Berechtigungen",
+        "description": "Konten, Rollen und Logins dieser Datenbank mit ihren Berechtigungen und Mitgliedschaften",
+        "reason": {
+          "ownAccount": "Das ist mit dem Konto, mit dem Sie verbunden sind, nicht möglich",
+          "builtIn": "Integrierte Benutzer und Rollen können nicht gelöscht werden",
+          "noPassword": "Dieses Konto kann kein Passwort haben",
+          "noLogin": "Dieses Konto kann sich nicht anmelden, es gibt also kein Login zum Umschalten",
+          "loginOnly": "Dies ist ein Server-Login ohne Benutzer in dieser Datenbank; fügen Sie es zuerst der Datenbank hinzu"
+        },
+        "problem": {
+          "nameEmpty": "Geben Sie einen Namen ein",
+          "nameLong": "Ein Name hat höchstens 128 Zeichen",
+          "nameNul": "Ein Name darf kein NUL-Zeichen enthalten",
+          "nameTaken": "Dieser Name existiert bereits",
+          "passwordRequired": "Geben Sie ein Passwort ein",
+          "passwordNul": "Ein Passwort darf kein NUL-Zeichen enthalten",
+          "passwordMismatch": "Die Passwörter stimmen nicht überein"
+        }
+      },
       "writes": {
         "cascades": "Das Löschen der Zeilen von {{table}} löscht auch die Zeilen, die auf sie verweisen, in {{tables}} (ON DELETE CASCADE).",
         "noRollback": "{{engine}}-Tabellen werden nicht zurückgerollt: Was vor einem Fehler oder Abbruch gelöscht oder geschrieben wurde, bleibt.",

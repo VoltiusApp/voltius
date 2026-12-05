@@ -842,6 +842,26 @@
           "notSupported": "This server can't do that for this session"
         }
       },
+      "users": {
+        "title": "Users and privileges",
+        "description": "Accounts, roles and logins on this database, with their grants and memberships",
+        "reason": {
+          "ownAccount": "You can't do this to the account you are connected as",
+          "builtIn": "Built-in users and roles can't be dropped",
+          "noPassword": "This account can't have a password",
+          "noLogin": "This account can't log in, so there is no login to switch",
+          "loginOnly": "This is a server login with no user in this database; add it to the database first"
+        },
+        "problem": {
+          "nameEmpty": "Enter a name",
+          "nameLong": "A name is at most 128 characters",
+          "nameNul": "A name can't contain a NUL character",
+          "nameTaken": "That name already exists",
+          "passwordRequired": "Enter a password",
+          "passwordNul": "A password can't contain a NUL character",
+          "passwordMismatch": "The passwords don't match"
+        }
+      },
       "writes": {
         "cascades": "Deleting the rows of {{table}} also deletes the rows that refer to them in {{tables}} (ON DELETE CASCADE).",
         "noRollback": "{{engine}} tables don't roll back: what was deleted or written before a failure or Cancel stays.",

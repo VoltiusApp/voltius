@@ -897,6 +897,26 @@
           "notSupported": "Este servidor não consegue fazer isso para esta sessão"
         }
       },
+      "users": {
+        "title": "Usuários e privilégios",
+        "description": "Contas, papéis e logins deste banco de dados, com suas permissões e associações",
+        "reason": {
+          "ownAccount": "Isso não pode ser feito com a conta em que você está conectado",
+          "builtIn": "Usuários e papéis internos não podem ser excluídos",
+          "noPassword": "Esta conta não pode ter senha",
+          "noLogin": "Esta conta não pode fazer login, então não há login para alternar",
+          "loginOnly": "Este é um login do servidor sem usuário neste banco de dados; adicione-o ao banco primeiro"
+        },
+        "problem": {
+          "nameEmpty": "Informe um nome",
+          "nameLong": "Um nome tem no máximo 128 caracteres",
+          "nameNul": "Um nome não pode conter o caractere NUL",
+          "nameTaken": "Esse nome já existe",
+          "passwordRequired": "Informe uma senha",
+          "passwordNul": "Uma senha não pode conter o caractere NUL",
+          "passwordMismatch": "As senhas não coincidem"
+        }
+      },
       "writes": {
         "cascades": "Excluir as linhas de {{table}} também exclui as linhas que as referenciam em {{tables}} (ON DELETE CASCADE).",
         "noRollback": "Tabelas {{engine}} não são revertidas: o que foi excluído ou escrito antes de uma falha ou cancelamento permanece.",

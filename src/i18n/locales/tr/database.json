@@ -842,6 +842,26 @@
           "notSupported": "Bu sunucu bunu bu oturum için yapamaz"
         }
       },
+      "users": {
+        "title": "Kullanıcılar ve ayrıcalıklar",
+        "description": "Bu veritabanındaki hesaplar, roller ve girişler; izinleri ve üyelikleriyle birlikte",
+        "reason": {
+          "ownAccount": "Bu işlem bağlı olduğunuz hesapta yapılamaz",
+          "builtIn": "Yerleşik kullanıcılar ve roller silinemez",
+          "noPassword": "Bu hesabın parolası olamaz",
+          "noLogin": "Bu hesap oturum açamaz, bu yüzden değiştirilecek bir giriş yok",
+          "loginOnly": "Bu, bu veritabanında kullanıcısı olmayan bir sunucu girişidir; önce veritabanına ekleyin"
+        },
+        "problem": {
+          "nameEmpty": "Bir ad girin",
+          "nameLong": "Bir ad en fazla 128 karakter olabilir",
+          "nameNul": "Bir ad NUL karakteri içeremez",
+          "nameTaken": "Bu ad zaten var",
+          "passwordRequired": "Bir parola girin",
+          "passwordNul": "Bir parola NUL karakteri içeremez",
+          "passwordMismatch": "Parolalar eşleşmiyor"
+        }
+      },
       "writes": {
         "cascades": "{{table}} tablosunun satırlarını silmek, {{tables}} içinde onlara başvuran satırları da siler (ON DELETE CASCADE).",
         "noRollback": "{{engine}} tabloları geri alınmaz: bir hata veya iptalden önce silinen ya da yazılanlar kalır.",
