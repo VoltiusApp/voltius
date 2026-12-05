@@ -43,9 +43,16 @@ export function Pills<T extends string>({
     updateIndicator();
     const container = containerRef.current;
     if (!container) return;
+    // Buttons are flex-1: late icons or fonts move them inside a container whose size stays put.
     const ro = new ResizeObserver(updateIndicator);
     ro.observe(container);
-    return () => ro.disconnect();
+    container.querySelectorAll("button").forEach((button) => ro.observe(button));
+    let live = true;
+    void document.fonts?.ready.then(() => { if (live) updateIndicator(); });
+    return () => {
+      live = false;
+      ro.disconnect();
+    };
   }, [updateIndicator]);
 
   return (

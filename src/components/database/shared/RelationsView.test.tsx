@@ -82,6 +82,8 @@ test("lists outgoing and incoming keys", () => {
   expect(container.textContent).toContain("database.table.head.rules");
   const head = [...out!.querySelectorAll("span")].find((span) => span.textContent === "database.table.head.table")!;
   expect(out!.querySelector("button")!.parentElement).toBe(head.parentElement!.parentElement);
+  expect(out!.parentElement).toBe(incoming!.parentElement);
+  expect(out!.parentElement!.hasAttribute("data-db-sections")).toBe(true);
 });
 
 test("opens the other table in the tab's database", () => {
@@ -142,6 +144,10 @@ test("list layout renders cards without column heads", () => {
   expect(section(container, "references")?.querySelector("button")?.textContent).toContain("public.customers");
   expect(section(container, "referencedBy")?.querySelector("button")?.textContent).toContain("public.invoices");
   expect(container.textContent).not.toContain("database.table.head.table");
+  const card = section(container, "references")!.querySelector("button")!;
+  expect([...card.children].map((child) => child.textContent)).toEqual([
+    "public.customers", "customer_id → id", "database.table.relations.onDelete CASCADE", "orders_customer_id_fkey",
+  ]);
 });
 
 test("outgoing keys show while incoming ones load", () => {

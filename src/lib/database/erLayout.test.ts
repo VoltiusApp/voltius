@@ -108,6 +108,16 @@ describe("layoutEr", () => {
     expect(l.width).toBeGreaterThanOrEqual(box.x + box.width + ER_GEOMETRY.loop + ER_GEOMETRY.margin);
   });
 
+  it("a self-reference with both ends on one row still draws an open loop", () => {
+    const filler = Array.from({ length: ER_GEOMETRY.maxRows }, (_, i) => column(`c${i}`));
+    const nodes = table("nodes", [...filler, pk("id"), column("parent_id", { nullable: true })], [foreignKey(["parent_id"], "nodes", ["id"])]);
+    const l = layout(snapshot([nodes]));
+    const [, y1, , c1y, , c2y, , y2] = points(edgePath(l, l.edges[0]));
+    expect(y1).toBe(y2);
+    expect(c1y - y1).toBe(ER_GEOMETRY.row);
+    expect(c2y - y1).toBe(-ER_GEOMETRY.row);
+  });
+
   it("edgePath runs from the key row to the referenced row", () => {
     const l = layout(shop);
     const from = node(l, "orders");
@@ -162,6 +172,21 @@ describe("layoutEr", () => {
       expect(xy.slice(0, 2)).toEqual([a.x + a.width, a.y + ER_GEOMETRY.header + ER_GEOMETRY.row * 2.5]);
       expect(xy[xy.length - 2]).toBe(d.x);
       for (const point of edge.via) expect(edgePath(l, edge)).toContain(`${point.x} ${point.y}`);
+    });
+
+    it("two keys between the same tables keep their own routes and arrivals", () => {
+      const twice = snapshot([
+        table("a", [pk("id"), column("b_id"), column("first_d"), column("second_d")], [
+          foreignKey(["b_id"], "b", ["id"]), foreignKey(["first_d"], "d", ["id"]), foreignKey(["second_d"], "d", ["id"]),
+        ]),
+        ...chain.objects.slice(1),
+      ]);
+      const l = layout(twice);
+      const [first, second] = l.edges.filter((e) => e.from === id("a") && e.to === id("d"));
+      expect(first.via.length).toBeGreaterThan(1);
+      expect(second.via.length).toBeGreaterThan(1);
+      expect(second.via).not.toEqual(first.via);
+      expect(second.arrive).not.toBe(first.arrive);
     });
 
     it("drops the route of the keys of a dragged box, so the line follows the box", () => {

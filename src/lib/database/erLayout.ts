@@ -85,10 +85,14 @@ function box(id: string, schema: string, table: string, stub: boolean, columns: 
 
 const looped = (edges: ErEdge[]) => new Set(edges.filter((edge) => edge.from === edge.to).map((edge) => edge.from));
 
+const span = (node: ErNode, loops: ReadonlySet<string>) => node.width + (loops.has(node.id) ? G.loop : 0);
+
+const heading = (points: readonly ErPoint[]) => Math.sign(points[points.length - 1].x - points[0].x) || 1;
+
 function routed(points: ErPoint[], columns: ReadonlyMap<number, number>): ErPoint[] {
   const inner = points.slice(1, -1);
   if (inner.length < 2) return [];
-  const dir = Math.sign(inner[inner.length - 1].x - inner[0].x) || 1;
+  const dir = heading(inner);
   return inner.flatMap(({ x, y }) => {
     const half = columns.get(Math.round(x)) ?? 0;
     return half > 0 ? [{ x: x - dir * half, y }, { x: x + dir * half, y }] : [{ x, y }];
@@ -96,23 +100,22 @@ function routed(points: ErPoint[], columns: ReadonlyMap<number, number>): ErPoin
 }
 
 function placeConnected(dagre: Dagre, nodes: ErNode[], edges: ErEdge[], loops: ReadonlySet<string>) {
-  const graph = new dagre.graphlib.Graph<GraphLabel, NodeLabel, EdgeLabel>();
+  const graph = new dagre.graphlib.Graph<GraphLabel, NodeLabel, EdgeLabel>({ multigraph: true });
   graph.setGraph({ rankdir: "LR", ranksep: G.rankSep, nodesep: G.nodeSep, marginx: 0, marginy: 0 });
-  const span = (node: ErNode) => node.width + (loops.has(node.id) ? G.loop : 0);
-  for (const node of nodes) graph.setNode(node.id, { width: span(node), height: node.height });
-  for (const edge of edges) if (edge.from !== edge.to) graph.setEdge(edge.from, edge.to, {});
+  for (const node of nodes) graph.setNode(node.id, { width: span(node, loops), height: node.height });
+  edges.forEach((edge, i) => { if (edge.from !== edge.to) graph.setEdge(edge.from, edge.to, {}, String(i)); });
   dagre.layout(graph);
   const columns = new Map<number, number>();
   for (const node of nodes) {
     const placed = graph.node(node.id);
     const column = Math.round(placed.x ?? 0);
-    columns.set(column, Math.max(columns.get(column) ?? 0, span(node) / 2));
-    node.x = (placed.x ?? 0) - span(node) / 2;
+    columns.set(column, Math.max(columns.get(column) ?? 0, span(node, loops) / 2));
+    node.x = (placed.x ?? 0) - span(node, loops) / 2;
     node.y = (placed.y ?? 0) - node.height / 2;
   }
-  for (const edge of edges) {
-    if (edge.from !== edge.to) edge.via = routed(graph.edge(edge.from, edge.to)?.points ?? [], columns);
-  }
+  edges.forEach((edge, i) => {
+    if (edge.from !== edge.to) edge.via = routed(graph.edge(edge.from, edge.to, String(i))?.points ?? [], columns);
+  });
   const via = edges.flatMap((edge) => edge.via);
   const left = Math.min(...nodes.map((node) => node.x), ...via.map((point) => point.x));
   const top = Math.min(...nodes.map((node) => node.y), ...via.map((point) => point.y));
@@ -147,7 +150,7 @@ function placeGrid(nodes: ErNode[], top: number, loops: ReadonlySet<string>) {
     for (const node of row) {
       node.x = x;
       node.y = y;
-      x += node.width + G.nodeSep + (loops.has(node.id) ? G.loop : 0);
+      x += span(node, loops) + G.nodeSep;
     }
     y += Math.max(...row.map((node) => node.height)) + G.nodeSep;
   }
@@ -217,7 +220,7 @@ export function layoutEr(dagre: Dagre, snapshot: DbSchemaSnapshot, options: ErOp
   return {
     nodes: all,
     edges,
-    width: Math.max(G.margin, ...all.map((node) => node.x + node.width + (loops.has(node.id) ? G.loop : 0)), ...via.map((point) => point.x)) + G.margin,
+    width: Math.max(G.margin, ...all.map((node) => node.x + span(node, loops)), ...via.map((point) => point.x)) + G.margin,
     height: Math.max(G.margin, ...all.map((node) => node.y + node.height), ...via.map((point) => point.y)) + G.margin,
   };
 }
@@ -267,11 +270,11 @@ export function edgePath(layout: ErLayout, edge: ErEdge): string {
   if (edge.from === edge.to) {
     const right = from.x + from.width;
     const reach = right + LOOP_REACH;
-    const bulge = (y1 >= y2 ? 1 : -1) * (G.row / 2);
+    const bulge = (y1 >= y2 ? 1 : -1) * (Math.abs(y1 - y2) < G.row ? G.row : G.row / 2);
     return `M ${right} ${y1} C ${reach} ${y1 + bulge}, ${reach} ${y2 - bulge}, ${right} ${y2}`;
   }
   if (edge.via.length > 0) {
-    const forward = edge.via[edge.via.length - 1].x >= edge.via[0].x;
+    const forward = heading(edge.via) > 0;
     const start = { x: forward ? from.x + from.width : from.x, y: y1 };
     const points = [...edge.via, { x: forward ? to.x : to.x + to.width, y: y2 }];
     return `M ${start.x} ${start.y} ${points.map((point, i) => curve(i === 0 ? start : points[i - 1], point)).join(" ")}`;

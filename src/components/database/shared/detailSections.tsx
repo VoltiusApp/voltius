@@ -63,21 +63,19 @@ function Row({ item, className, children }: { item: Item; className: string; chi
 
 function SectionTable({ section, label }: { section: Section; label: string }) {
   return (
-    <section data-db-structure={section.key} className="flex flex-col">
-      <h3 className="px-4 pt-4 pb-2 text-xs font-semibold text-(--t-text-secondary)">{label}</h3>
-      <div className="grid gap-x-3" style={{ gridTemplateColumns: TEMPLATE }}>
-        <div className={`${SUBGRID_ROW} h-7 text-(--t-text-dim)`}>
-          {section.heads.map((h, i) => <span key={i} className="truncate" style={COLUMN_LABEL_STYLE}>{h}</span>)}
-        </div>
-        {section.items.map((item) => (
-          <Row key={item.key} item={item} className={`${SUBGRID_ROW} py-1.5`}>
-            <ItemName item={item} />
-            <span className="truncate font-mono text-xs text-(--t-text-secondary)" title={item.detail}>{item.detail}</span>
-            <Flags flags={item.flags} />
-            <span className={`truncate font-mono text-xs text-(--t-text-dim)${noteSelect(item)}`} title={item.note ?? undefined}>{item.note}</span>
-          </Row>
-        ))}
+    <section data-db-structure={section.key} className="col-span-full grid grid-cols-subgrid">
+      <h3 className="col-span-full px-4 pt-4 pb-2 text-xs font-semibold text-(--t-text-secondary)">{label}</h3>
+      <div className={`${SUBGRID_ROW} h-7 text-(--t-text-dim)`}>
+        {section.heads.map((h, i) => <span key={i} className="truncate" style={COLUMN_LABEL_STYLE}>{h}</span>)}
       </div>
+      {section.items.map((item) => (
+        <Row key={item.key} item={item} className={`${SUBGRID_ROW} py-1.5`}>
+          <ItemName item={item} />
+          <span className="truncate font-mono text-xs text-(--t-text-secondary)" title={item.detail}>{item.detail}</span>
+          <Flags flags={item.flags} />
+          <span className={`truncate font-mono text-xs text-(--t-text-dim)${noteSelect(item)}`} title={item.note ?? undefined}>{item.note}</span>
+        </Row>
+      ))}
     </section>
   );
 }
@@ -91,11 +89,9 @@ function SectionList({ section, label }: { section: Section; label: string }) {
           <Fragment key={item.key}>
             {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}
             <Row item={item} className="flex flex-col gap-1 px-4 py-3 min-w-0">
-              <span className="flex items-center gap-2 min-w-0">
-                <span className="flex-1 min-w-0"><ItemName item={item} /></span>
-                <Flags flags={item.flags} />
-              </span>
+              <ItemName item={item} />
               {item.detail && <span className="font-mono text-xs break-words text-(--t-text-secondary)">{item.detail}</span>}
+              {item.flags.length > 0 && <Flags flags={item.flags} />}
               {item.note && <span className={`font-mono text-xs break-words text-(--t-text-dim)${noteSelect(item)}`}>{item.note}</span>}
             </Row>
           </Fragment>
@@ -105,8 +101,13 @@ function SectionList({ section, label }: { section: Section; label: string }) {
   );
 }
 
-export function DetailSection({ layout, section, label }: { layout: Layout; section: Section; label: string }) {
-  return layout === "table" ? <SectionTable section={section} label={label} /> : <SectionList section={section} label={label} />;
+export function DetailSections({ layout, sections, label }: { layout: Layout; sections: Section[]; label: (key: string) => string }) {
+  if (layout === "list") return <>{sections.map((s) => <SectionList key={s.key} section={s} label={label(s.key)} />)}</>;
+  return (
+    <div data-db-sections className="grid gap-x-3" style={{ gridTemplateColumns: TEMPLATE }}>
+      {sections.map((s) => <SectionTable key={s.key} section={s} label={label(s.key)} />)}
+    </div>
+  );
 }
 
 export function ReloadButton({ sessionId }: { sessionId: string }) {

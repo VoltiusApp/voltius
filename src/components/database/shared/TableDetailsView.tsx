@@ -16,7 +16,7 @@ import { writeClipboard } from "@/utils/clipboard";
 import { formatNumber } from "@/utils/localeFormat";
 import { SqlPreview } from "./SqlEditor";
 import { columnIcon } from "./SchemaTreeRow";
-import { DetailSection, ReloadButton, detailsScroll, type Layout, type Section } from "./detailSections";
+import { DetailSections, ReloadButton, detailsScroll, type Layout, type Section } from "./detailSections";
 import { RelationsView, relationsSummary } from "./RelationsView";
 import { tabShowsView } from "./tableViews";
 
@@ -92,9 +92,11 @@ function Structure({ details, triggers, layout }: { details: DbTableDetails; tri
   return (
     <div data-db-structure-view className={detailsScroll(layout)}>
       {details.comment && <p className="px-4 pt-3 text-sm text-(--t-text-secondary)">{details.comment}</p>}
-      {sections(t, details, triggers).filter((s) => s.items.length > 0).map((s) => (
-        <DetailSection key={s.key} layout={layout} section={s} label={t(`database.table.${s.key}`)} />
-      ))}
+      <DetailSections
+        layout={layout}
+        sections={sections(t, details, triggers).filter((s) => s.items.length > 0)}
+        label={(key) => t(`database.table.${key}`)}
+      />
     </div>
   );
 }

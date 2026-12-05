@@ -6,7 +6,7 @@ import { activeTab, relatedDatabase, useDatabaseStore, type DbSessionState } fro
 import type { TableRef } from "@/lib/database/sql";
 import { ruleLabels } from "@/lib/database/schemaObjects";
 import { formatNumber } from "@/utils/localeFormat";
-import { DetailSection, ReloadButton, detailsScroll, type Item, type Layout, type Section } from "./detailSections";
+import { DetailSections, ReloadButton, detailsScroll, type Item, type Layout, type Section } from "./detailSections";
 import { tabShowsView } from "./tableViews";
 
 /** `key.columns` reference `key.references.columns`, whichever side this table is on. */
@@ -58,7 +58,7 @@ export function RelationsView({ sessionId, session, layout }: { sessionId: strin
 
   return (
     <div data-db-relations-view className={detailsScroll(layout)}>
-      {shown.map((s) => <DetailSection key={s.key} layout={layout} section={s} label={t(`database.table.relations.${s.key}`)} />)}
+      <DetailSections layout={layout} sections={shown} label={(key) => t(`database.table.relations.${key}`)} />
       {!references && detailsLoading && (
         <div role="status" className="flex items-center gap-2 px-4 pt-4 text-sm text-(--t-text-secondary)">
           <Icon icon="lucide:loader-circle" width={16} className="animate-spin text-(--t-accent)" />
