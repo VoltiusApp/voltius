@@ -598,26 +598,34 @@ async fn ordering(
     Ok(key.iter().map(order).collect())
 }
 
-fn read_sql(
+fn money_in(engine: Engine, details: &TableDetails) -> impl Fn(&str) -> bool + '_ {
+    move |name| {
+        let mut columns = details.columns.iter();
+        columns.any(|c| c.name == name && is_money(engine, &c.type_name))
+    }
+}
+
+/// Reads `names`, money as numeric, in `order`; no order reads them as the table keeps them.
+pub(crate) fn read_sql(
     engine: Engine,
     table: &TableRef,
-    details: &TableDetails,
     names: &[String],
+    money: impl Fn(&str) -> bool,
     order: &[String],
 ) -> String {
-    let money = |name: &String| {
-        let mut columns = details.columns.iter();
-        columns.any(|c| c.name == *name && is_money(engine, &c.type_name))
-    };
     let read: Vec<String> = names
         .iter()
         .map(|n| read_column(engine, n, money(n)))
         .collect();
+    let ordered = if order.is_empty() {
+        String::new()
+    } else {
+        format!(" ORDER BY {}", order.join(", "))
+    };
     format!(
-        "SELECT {} FROM {} ORDER BY {}",
+        "SELECT {} FROM {}{ordered}",
         read.join(", "),
-        table.quoted(engine),
-        order.join(", ")
+        table.quoted(engine)
     )
 }
 
@@ -656,7 +664,7 @@ fn cascades_sql(engine: Engine, table: &TableRef) -> String {
     }
 }
 
-async fn cascades(
+pub(crate) async fn cascades(
     session: &mut dyn Session,
     table: &TableRef,
     cancel: &AtomicBool,
@@ -710,11 +718,11 @@ fn read_value(input: &mut impl Read) -> io::Result<Value> {
     })
 }
 
-fn write_row(out: &mut impl Write, row: &[Value]) -> io::Result<()> {
+pub(crate) fn write_row(out: &mut impl Write, row: &[Value]) -> io::Result<()> {
     row.iter().try_for_each(|value| write_value(out, value))
 }
 
-fn read_row(input: &mut impl Read, width: usize) -> io::Result<Option<Vec<Value>>> {
+pub(crate) fn read_row(input: &mut impl Read, width: usize) -> io::Result<Option<Vec<Value>>> {
     let mut row = Vec::with_capacity(width);
     for i in 0..width {
         match read_value(input) {
@@ -725,22 +733,24 @@ fn read_row(input: &mut impl Read, width: usize) -> io::Result<Option<Vec<Value>
     Ok(Some(row))
 }
 
-fn spool_failed(e: io::Error) -> DbError {
-    let message = format!("Cannot read the comparison's scratch file: {e}");
+pub(crate) fn spool_failed(e: io::Error) -> DbError {
+    let message = format!("Cannot read back the scratch file: {e}");
     DbError::new(DbErrorKind::Other, message)
 }
 
 /// Stops a read from inside its sink: the first failure wins and interrupts the query.
 struct Halt<'c> {
     cancel: &'c AtomicBool,
+    what: &'static str,
     stop: Option<Canceller>,
     failed: Option<DbError>,
 }
 
 impl<'c> Halt<'c> {
-    fn new(cancel: &'c AtomicBool, stop: Canceller) -> Self {
+    fn new(cancel: &'c AtomicBool, what: &'static str, stop: Canceller) -> Self {
         Self {
             cancel,
+            what,
             stop: Some(stop),
             failed: None,
         }
@@ -756,7 +766,7 @@ impl<'c> Halt<'c> {
     }
 
     fn going(&mut self) -> bool {
-        if let Err(e) = check(self.cancel, WHAT) {
+        if let Err(e) = check(self.cancel, self.what) {
             self.fail(e);
         }
         self.failed.is_none()
@@ -766,7 +776,8 @@ impl<'c> Halt<'c> {
         if let Some(e) = self.failed.take() {
             return Err(e);
         }
-        ran.map(|_| ()).map_err(|e| stopped(self.cancel, WHAT, e))
+        ran.map(|_| ())
+            .map_err(|e| stopped(self.cancel, self.what, e))
     }
 }
 
@@ -792,16 +803,14 @@ impl<'p> Ascending<'p> {
     }
 }
 
-/// Writes the source's rows, in key order, to a scratch file the target's read merges against.
-struct Spooling<'p> {
-    key: &'p [usize],
-    order: Ascending<'p>,
-    out: BufWriter<File>,
+/// Writes rows as they are read to a scratch file, each once `admit` lets it through.
+struct Spooling<'p, A> {
+    admit: A,
+    out: Counted<BufWriter<File>>,
     halt: Halt<'p>,
-    table: &'p TableRef,
 }
 
-impl ResultSink for Spooling<'_> {
+impl<A: FnMut(&[Value], u64) -> Result<(), DbError> + Send> ResultSink for Spooling<'_, A> {
     fn begin_result(&mut self, _: Vec<Column>) {}
 
     fn rows(&mut self, rows: Vec<Vec<Value>>) {
@@ -809,16 +818,36 @@ impl ResultSink for Spooling<'_> {
             if !self.halt.going() {
                 return;
             }
-            if !self.order.admit(cells(&row, self.key)) {
-                self.halt.fail(out_of_order(self.table));
-                return;
-            }
-            if let Err(e) = write_row(&mut self.out, &row) {
-                self.halt.fail(write_failed(e));
+            let admitted = (self.admit)(&row, self.out.bytes);
+            let written =
+                admitted.and_then(|()| write_row(&mut self.out, &row).map_err(write_failed));
+            if let Err(e) = written {
+                self.halt.fail(e);
                 return;
             }
         }
     }
+}
+
+/// Spools the rows `sql` reads; `admit` sees each row and the bytes spooled before it.
+/// Returns the spool and its size in bytes.
+pub(crate) async fn spool_rows(
+    session: &mut dyn Session,
+    sql: &str,
+    what: &'static str,
+    cancel: &AtomicBool,
+    admit: impl FnMut(&[Value], u64) -> Result<(), DbError> + Send,
+) -> Result<(Spool, u64), DbError> {
+    let spool = Spool::new()?;
+    let mut spooling = Spooling {
+        admit,
+        out: Counted::new(spool.writer()?),
+        halt: Halt::new(cancel, what, session.canceller()),
+    };
+    let ran = session.execute(sql, &read_options(), &mut spooling).await;
+    spooling.halt.settle(ran)?;
+    spooling.out.flush().map_err(write_failed)?;
+    Ok((spool, spooling.out.bytes))
 }
 
 #[derive(Default)]
@@ -842,13 +871,13 @@ impl Tally {
 }
 
 /// A file in the scratch directory holding rows or a part of the script until the end.
-struct Spool {
+pub(crate) struct Spool {
     path: PathBuf,
     file: File,
 }
 
 impl Spool {
-    fn new() -> Result<Self, DbError> {
+    pub(crate) fn new() -> Result<Self, DbError> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let n = NEXT.fetch_add(1, atomic::Ordering::Relaxed);
         let dir = crate::scratch_dir().join(crate::SCRATCH_AREA);
@@ -861,12 +890,12 @@ impl Spool {
     }
 
     // The clones share the file position, so reading back starts where `rewind` put it.
-    fn writer(&self) -> Result<BufWriter<File>, DbError> {
+    pub(crate) fn writer(&self) -> Result<BufWriter<File>, DbError> {
         let file = self.file.try_clone().map_err(write_failed)?;
         Ok(BufWriter::new(file))
     }
 
-    fn reader(&mut self) -> Result<BufReader<File>, DbError> {
+    pub(crate) fn reader(&mut self) -> Result<BufReader<File>, DbError> {
         self.file.seek(SeekFrom::Start(0)).map_err(spool_failed)?;
         let file = self.file.try_clone().map_err(spool_failed)?;
         Ok(BufReader::new(file))
@@ -1299,19 +1328,16 @@ pub async fn data_diff_source(
 
     check(cancel, WHAT)?;
     let order = ordering(session, &req.source, &plan.key_of(true), cancel).await?;
-    let spool = Spool::new()?;
-    let mut spooling = Spooling {
-        key: &from.key,
-        order: Ascending::new(&plan.orders),
-        out: spool.writer()?,
-        halt: Halt::new(cancel, session.canceller()),
-        table: &req.source,
+    let mut ascending = Ascending::new(&plan.orders);
+    let admit = |row: &[Value], _: u64| {
+        if ascending.admit(cells(row, &from.key)) {
+            Ok(())
+        } else {
+            Err(out_of_order(&req.source))
+        }
     };
-    let sql = read_sql(se, &req.source, &wanted, &from.names, &order);
-    let ran = session.execute(&sql, &read_options(), &mut spooling).await;
-    spooling.halt.settle(ran)?;
-    spooling.out.flush().map_err(write_failed)?;
-    drop(spooling);
+    let sql = read_sql(se, &req.source, &from.names, money_in(se, &wanted), &order);
+    let (spool, _) = spool_rows(session, &sql, WHAT, cancel, admit).await?;
     Ok(SpooledSource {
         req: req.clone(),
         source_engine: se,
@@ -1381,13 +1407,13 @@ async fn merge_rows<W: Write + Send>(
         order: Ascending::new(&plan.orders),
         tally: Tally::default(),
         script,
-        halt: Halt::new(cancel, session.canceller()),
+        halt: Halt::new(cancel, WHAT, session.canceller()),
         table,
         progress,
         every: limits.every,
     };
     merging.advance()?;
-    let sql = read_sql(te, table, details, &to.names, &order);
+    let sql = read_sql(te, table, &to.names, money_in(te, details), &order);
     let ran = session.execute(&sql, &read_options(), &mut merging).await;
     merging.halt.settle(ran)?;
     let (tally, script) = merging.finish()?;
@@ -1941,11 +1967,15 @@ mod tests {
             read_sql(
                 Engine::Mssql,
                 &table,
-                &TableDetails::default(),
                 &names,
+                |_| false,
                 &[order(Engine::Mssql, "int", false)]
             ),
             "SELECT [k], [v] FROM [app].[t] ORDER BY [k]"
+        );
+        assert_eq!(
+            read_sql(Engine::Mssql, &table, &names, |_| false, &[]),
+            "SELECT [k], [v] FROM [app].[t]"
         );
     }
 
@@ -2217,7 +2247,13 @@ mod tests {
         ]);
         let names = ["id".to_owned(), "cost".to_owned()];
         assert_eq!(
-            read_sql(Engine::Postgres, &table, &columns, &names, &["\"id\"".to_owned()]),
+            read_sql(
+                Engine::Postgres,
+                &table,
+                &names,
+                money_in(Engine::Postgres, &columns),
+                &["\"id\"".to_owned()]
+            ),
             "SELECT \"id\", CAST(\"cost\" AS numeric) AS \"cost\" FROM \"public\".\"t\" ORDER BY \"id\""
         );
         let engines = (Engine::Postgres, Engine::Postgres);

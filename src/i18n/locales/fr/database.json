@@ -606,7 +606,7 @@
       "productionMessage": "Les lignes du fichier seront écrites dans {{table}} sur {{name}} ({{environment}}).",
       "productionTitle": "Importer en production ?",
       "replaceTitle": "Remplacer toutes les lignes de {{table}} ?",
-      "replaceMessage": "Toutes les lignes existantes de {{table}} sont d'abord supprimées, puis les lignes du fichier sont ajoutées. Si l'import échoue ou est annulé, rien ne change.",
+      "replaceMessage": "Toutes les lignes existantes de {{table}} sont d'abord supprimées, puis les lignes du fichier sont ajoutées.",
       "blocked": {
         "readOnly": "Import désactivé : cette connexion est en lecture seule",
         "disconnected": "Connectez-vous à la base de données pour importer",
@@ -771,6 +771,15 @@
       "dataDiff": {
         "title": "Comparer les données",
         "description": "Comparer les lignes d'une table entre deux bases de données et obtenir le SQL qui aligne l'une sur l'autre"
+      },
+      "copyTable": {
+        "title": "Copier la table",
+        "description": "Copier la structure et les lignes d'une table dans une autre base ou un autre schéma, sur cette connexion ou une autre"
+      },
+      "writes": {
+        "cascades": "Supprimer les lignes de {{table}} supprime aussi les lignes qui y font référence dans {{tables}} (ON DELETE CASCADE).",
+        "noRollback": "Les tables {{engine}} ne sont pas annulées : ce qui a été supprimé ou écrit avant un échec ou une annulation reste.",
+        "rollsBack": "En cas d'échec ou d'annulation, rien ne change."
       }
     },
     "diff": {
@@ -917,6 +926,118 @@
       "skipDeletesHint": "Le SQL laisse intactes les lignes présentes uniquement dans la cible",
       "deletesSkipped": "Le SQL laisse intactes les lignes présentes uniquement dans {{name}}",
       "cascades": "Supprimer des lignes ici supprime aussi des lignes dans {{tables}} (ON DELETE CASCADE) : cochez « Ignorer les suppressions » et comparez à nouveau pour les garder"
+    },
+    "copy": {
+      "sides": "Copier",
+      "sourceHint": "les lignes sont lues ici",
+      "targetHint": "les lignes sont écrites ici",
+      "copyTo": "Copier vers",
+      "direction": "Copier de {{source}} vers {{target}}",
+      "table": "Table",
+      "chooseTable": "Choisir une table…",
+      "tablesLoading": "Chargement des tables…",
+      "noTables": "Aucune table à copier",
+      "targetName": "Nom de la table cible",
+      "modeTitle": "Mode",
+      "mode": {
+        "create": "Créer",
+        "append": "Ajouter",
+        "replace": "Remplacer"
+      },
+      "modeHint": {
+        "create": "Créer la table sur la cible, puis y copier les lignes",
+        "append": "Ajouter les lignes à la table existante",
+        "replace": "Supprimer les lignes de la table existante, puis copier, dans une seule transaction"
+      },
+      "plan": "Plan",
+      "notYet": "Choisissez une table et une cible pour voir ce que fait la copie",
+      "planning": "Préparation de la copie…",
+      "createScript": "La table est créée avec",
+      "skipped_one": "Non copiée, car la table cible n'a pas de colonne de ce nom : {{columns}}",
+      "skipped_many": "Non copiées, car la table cible n'a pas de colonnes de ces noms : {{columns}}",
+      "skipped_other": "Non copiées, car la table cible n'a pas de colonnes de ces noms : {{columns}}",
+      "note": {
+        "storedAsText": "Stocké en texte : la cible n'a pas de type correspondant",
+        "losesTimeZone": "Perd le fuseau horaire",
+        "losesPrecision": "Peut perdre en précision",
+        "losesTime": "Perd l'heure",
+        "losesDate": "Perd la date",
+        "limitsLength": "Limité à {{length}} caractères",
+        "limitsBytes": "Limité à {{length}} octets",
+        "outOfRow": "Stocké en LONGTEXT ou LONGBLOB, car une ligne MySQL contient au plus 65 535 octets",
+        "identityAsPlain": "{{column}} devient un entier simple : son identité n'est pas copiée vers un autre moteur",
+        "computedAsValues": "{{column}} est calculée sur la source : ses valeurs sont copiées dans une colonne simple",
+        "computedByTarget": "{{column}} est calculée par la cible, elle n'est donc pas copiée",
+        "defaultDropped": "La valeur par défaut de {{column}} ({{default}}) n'est pas copiée",
+        "foreignKeyNotCopied": "La clé étrangère ({{columns}}) vers {{references}} n'est pas copiée",
+        "constraintNotCopied": "{{constraint}} ({{columns}}) n'est pas copiée",
+        "constraintNotCopiedBare": "{{constraint}} n'est pas copiée",
+        "indexNotCopied": "L'index {{name}} n'est pas copié",
+        "targetDefaults": "Laissées aux valeurs par défaut de la cible, car la source n'a pas ces colonnes : {{columns}}",
+        "createNotTransactional": "Le CREATE TABLE est validé immédiatement : si la copie échoue, la table est supprimée à nouveau, mais une connexion perdue peut la laisser en place",
+        "deleteCascades": "Remplacer supprime les lignes de la cible, et avec elles les lignes qui y font référence dans {{tables}} (ON DELETE CASCADE)",
+        "notTransactional": "Les tables {{engine}} ne sont pas annulées : si la copie échoue ou est annulée, ce qu'elle a déjà supprimé ou écrit reste",
+        "checksNotCopied": "Les contraintes CHECK ne sont pas copiées : SQLite ne les décrit pas",
+        "autoincrementNotCopied": "AUTOINCREMENT n'est pas copié : SQLite ne le décrit pas"
+      },
+      "refused": {
+        "sameTable": "C'est la table copiée : choisissez une autre cible ou un autre nom",
+        "tableExists": "La table cible existe déjà : ajoutez-y les lignes ou remplacez les siennes",
+        "tableMissing": "La table cible n'existe pas encore : créez-la",
+        "notATable": "La cible est une vue, pas une table",
+        "missingValues": "La table cible exige des valeurs pour {{columns}}, que la source n'a pas et qui n'ont pas de valeur par défaut",
+        "noColumns": "Aucune colonne de la source n'a de colonne du même nom dans la table cible"
+      },
+      "blocked": {
+        "noTable": "Choisissez la table à copier",
+        "targetHost": "L'onglet de la base cible est fermé : rouvrez-le, puis réessayez",
+        "readOnly": "{{name}} est en lecture seule : rien ne peut y être copié",
+        "noName": "Nommez la table cible",
+        "planning": "Attendez que la copie soit préparée",
+        "planFailed": "La copie n'a pas pu être préparée : voir l'erreur",
+        "noPlan": "Disponible une fois la copie préparée",
+        "disconnected": "Connectez-vous à la base pour en copier",
+        "noDatabase": "Choisissez d'abord une base",
+        "noOther": "Choisissez la base où copier",
+        "noSchema": "{{name}} n'a pas de schéma où copier",
+        "busy": "Attendez la fin de la requête, de l'export ou de l'outil en cours",
+        "otherBusy": "Attendez que {{name}} termine sa requête en cours",
+        "loading": "Attendez le chargement des tables",
+        "running": "Attendez la fin de la copie"
+      },
+      "run": {
+        "create": "Créer {{table}} et copier",
+        "append": "Copier dans {{table}}",
+        "replace": "Remplacer les lignes de {{table}}"
+      },
+      "copying": "Copie…",
+      "reading_one": "{{n}} ligne lue dans {{name}} ({{size}})",
+      "reading_many": "{{n}} lignes lues dans {{name}} ({{size}})",
+      "reading_other": "{{n}} lignes lues dans {{name}} ({{size}})",
+      "writing_one": "{{n}} sur {{total}} ligne écrite dans {{name}}",
+      "writing_many": "{{n}} sur {{total}} lignes écrites dans {{name}}",
+      "writing_other": "{{n}} sur {{total}} lignes écrites dans {{name}}",
+      "done_one": "{{n}} ligne copiée dans {{table}} en {{seconds}} s",
+      "done_many": "{{n}} lignes copiées dans {{table}} en {{seconds}} s",
+      "done_other": "{{n}} lignes copiées dans {{table}} en {{seconds}} s",
+      "doneCreated_one": "{{table}} créée et {{n}} ligne copiée en {{seconds}} s",
+      "doneCreated_many": "{{table}} créée et {{n}} lignes copiées en {{seconds}} s",
+      "doneCreated_other": "{{table}} créée et {{n}} lignes copiées en {{seconds}} s",
+      "doneReplaced_one": "{{n}} ligne copiée dans {{table}} en {{seconds}} s, lignes remplacées : {{replaced}}",
+      "doneReplaced_many": "{{n}} lignes copiées dans {{table}} en {{seconds}} s, lignes remplacées : {{replaced}}",
+      "doneReplaced_other": "{{n}} lignes copiées dans {{table}} en {{seconds}} s, lignes remplacées : {{replaced}}",
+      "doneReplacedAll_one": "Lignes de {{table}} remplacées par {{n}} ligne copiée en {{seconds}} s",
+      "doneReplacedAll_many": "Lignes de {{table}} remplacées par {{n}} lignes copiées en {{seconds}} s",
+      "doneReplacedAll_other": "Lignes de {{table}} remplacées par {{n}} lignes copiées en {{seconds}} s",
+      "openTarget": "Ouvrir la table cible",
+      "cancelled": "Copie annulée.",
+      "unchanged": "Rien n'a été écrit sur la cible.",
+      "productionTitle": "Copier en production ?",
+      "productionMessage": "Les lignes seront écrites dans {{table}} sur {{name}} ({{environment}}).",
+      "replaceTitle": "Remplacer toutes les lignes de {{table}} ?",
+      "replaceMessage": "Toutes les lignes existantes de {{table}} sont d'abord supprimées, puis les lignes de la source sont copiées.",
+      "noOthers": "Aucune base où copier : connectez-vous à une autre base, ou affichez plus de bases sur cette connexion",
+      "planAgain": "Préparer à nouveau"
     }
   }
 }

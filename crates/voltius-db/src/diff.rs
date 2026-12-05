@@ -482,6 +482,19 @@ pub fn normalise_type(engine: Engine, type_name: &str) -> String {
         rest = next;
         array.push_str("[]");
     }
+    let (name, args) = type_parts(&rest);
+    let typed = match engine {
+        Engine::Postgres => postgres_type(&name, args),
+        Engine::Mysql | Engine::Mariadb => mysql_type(&name, args),
+        Engine::Mssql => mssql_type(&name, args),
+        Engine::Sqlite => with_args(&name, args),
+    };
+    typed + &array
+}
+
+/// A type's lowercased name with its arguments taken out (`timestamp with time zone`), and those.
+pub(crate) fn type_parts(type_name: &str) -> (String, Option<String>) {
+    let rest = squash_spaces(type_name);
     let (name, args) = match (rest.find('('), rest.rfind(')')) {
         (Some(open), Some(close)) if open < close => {
             let inside = &rest[open + 1..close];
@@ -494,16 +507,9 @@ pub fn normalise_type(engine: Engine, type_name: &str) -> String {
             let outside = format!("{} {}", &rest[..open], &rest[close + 1..]);
             (squash_spaces(&outside), Some(args))
         }
-        _ => (rest.clone(), None),
+        _ => (rest, None),
     };
-    let name = name.to_ascii_lowercase();
-    let typed = match engine {
-        Engine::Postgres => postgres_type(&name, args),
-        Engine::Mysql | Engine::Mariadb => mysql_type(&name, args),
-        Engine::Mssql => mssql_type(&name, args),
-        Engine::Sqlite => with_args(&name, args),
-    };
-    typed + &array
+    (name.to_ascii_lowercase(), args)
 }
 
 fn squash_spaces(text: &str) -> String {
@@ -532,7 +538,7 @@ fn mysql_default(value: &str, extra: &str) -> String {
     }
 }
 
-fn default_sql(engine: Engine, column: &ColumnDetail) -> Option<String> {
+pub(crate) fn default_sql(engine: Engine, column: &ColumnDetail) -> Option<String> {
     let value = column.default.as_deref()?;
     match engine {
         Engine::Mariadb if value.eq_ignore_ascii_case("NULL") => None,
@@ -557,7 +563,7 @@ fn split(engine: Engine, script: &str) -> Vec<String> {
     }
 }
 
-fn kept_extra(engine: Engine, column: &ColumnDetail) -> Option<String> {
+pub(crate) fn kept_extra(engine: Engine, column: &ColumnDetail) -> Option<String> {
     if is_mysql(engine) {
         mysql_extra(column.extra.as_deref())
     } else {
@@ -565,8 +571,16 @@ fn kept_extra(engine: Engine, column: &ColumnDetail) -> Option<String> {
     }
 }
 
-fn unfilled(column: &ColumnDetail) -> bool {
-    !column.nullable && column.default.is_none() && column.extra.is_none()
+// MySQL's `on update CURRENT_TIMESTAMP` fills a column on UPDATE only, never on INSERT.
+fn fills_on_insert(extra: &str) -> bool {
+    let lower = extra.to_ascii_lowercase();
+    let before = lower.split("on update").next().unwrap_or_default();
+    !before.replace("default_generated", "").trim().is_empty()
+}
+
+pub(crate) fn unfilled(column: &ColumnDetail) -> bool {
+    let filled = column.extra.as_deref().is_some_and(fills_on_insert);
+    !column.nullable && column.default.is_none() && !filled
 }
 
 fn constraint_change(constraint: &ConstraintDetail) -> ConstraintChange {
@@ -632,6 +646,25 @@ fn without_foreign_keys(ddl: &str) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
+/// An index without its own definition, as `index_sql` can create it again.
+pub(crate) fn rebuilt_index(engine: Engine, index: &IndexDetail) -> Result<IndexDetail, Note> {
+    if engine == Engine::Sqlite {
+        return Err(Note::SqliteRebuild);
+    }
+    let plain = |m: &&String| !(is_mysql(engine) && matches!(m.as_str(), "BTREE" | "HASH"));
+    let method = index.method.as_ref().filter(plain).cloned();
+    if let Some(method) = method.as_deref().filter(|m| !rebuilt_method(m)) {
+        return Err(Note::IndexNotRebuilt {
+            name: index.name.clone(),
+            method: method.to_owned(),
+        });
+    }
+    Ok(IndexDetail {
+        method,
+        ..index.clone()
+    })
+}
+
 fn drop_index_if_present(engine: Engine, table: &str, name: &str, index: &str) -> Vec<String> {
     let quoted = quote_ident(engine, index);
     if engine == Engine::Mariadb {
@@ -678,7 +711,7 @@ impl SchemaSnapshot {
     }
 }
 
-fn family(engine: Engine) -> Engine {
+pub(crate) fn family(engine: Engine) -> Engine {
     match engine {
         Engine::Mariadb => Engine::Mysql,
         other => other,
@@ -886,26 +919,11 @@ impl Ctx<'_> {
     }
 
     fn create_index(&self, table: &str, index: &IndexDetail) -> Result<Vec<String>, Note> {
-        let engine = self.engine;
         if let Some(definition) = &index.definition {
             return Ok(vec![self.moved(definition)]);
         }
-        if engine == Engine::Sqlite {
-            return Err(Note::SqliteRebuild);
-        }
-        let plain = |m: &&String| !(is_mysql(engine) && matches!(m.as_str(), "BTREE" | "HASH"));
-        let method = index.method.as_ref().filter(plain).cloned();
-        if let Some(method) = method.as_deref().filter(|m| !rebuilt_method(m)) {
-            return Err(Note::IndexNotRebuilt {
-                name: index.name.clone(),
-                method: method.to_owned(),
-            });
-        }
-        let built = IndexDetail {
-            method,
-            ..index.clone()
-        };
-        Ok(vec![self.moved(&index_sql(engine, table, &built))])
+        let built = rebuilt_index(self.engine, index)?;
+        Ok(vec![self.moved(&index_sql(self.engine, table, &built))])
     }
 
     fn missing_types<'c>(&self, columns: impl Iterator<Item = &'c ColumnDetail>) -> Vec<Note> {
@@ -1685,14 +1703,19 @@ pub fn compare(source: &SchemaSnapshot, target: &SchemaSnapshot) -> SchemaDiff {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::describe::ObjectKind;
     use crate::import::tests::{restored, seeded};
     use crate::DbErrorKind;
     use Engine::*;
 
-    fn column(name: &str, ty: &str, nullable: bool, default: Option<&str>) -> ColumnDetail {
+    pub(crate) fn column(
+        name: &str,
+        ty: &str,
+        nullable: bool,
+        default: Option<&str>,
+    ) -> ColumnDetail {
         ColumnDetail {
             name: name.into(),
             type_name: ty.into(),
@@ -1705,14 +1728,14 @@ mod tests {
         }
     }
 
-    fn extra(column: ColumnDetail, extra: &str) -> ColumnDetail {
+    pub(crate) fn extra(column: ColumnDetail, extra: &str) -> ColumnDetail {
         ColumnDetail {
             extra: Some(extra.into()),
             ..column
         }
     }
 
-    fn keyed(
+    pub(crate) fn keyed(
         kind: ConstraintKind,
         name: Option<&str>,
         columns: &[&str],
@@ -1727,7 +1750,7 @@ mod tests {
         }
     }
 
-    fn foreign(
+    pub(crate) fn foreign(
         name: Option<&str>,
         columns: &[&str],
         definition: &str,
@@ -1743,7 +1766,7 @@ mod tests {
         }
     }
 
-    fn index(name: &str, columns: &[&str], definition: Option<&str>) -> IndexDetail {
+    pub(crate) fn index(name: &str, columns: &[&str], definition: Option<&str>) -> IndexDetail {
         IndexDetail {
             name: name.into(),
             columns: columns.iter().map(|c| (*c).to_owned()).collect(),
@@ -1756,7 +1779,7 @@ mod tests {
         }
     }
 
-    fn table(columns: Vec<ColumnDetail>) -> TableDetails {
+    pub(crate) fn table(columns: Vec<ColumnDetail>) -> TableDetails {
         TableDetails {
             columns,
             ..TableDetails::default()

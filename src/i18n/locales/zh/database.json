@@ -532,7 +532,7 @@
       "productionMessage": "文件中的行将写入 {{name}}（{{environment}}）上的 {{table}}。",
       "productionTitle": "要导入到生产环境吗？",
       "replaceTitle": "要替换 {{table}} 的所有行吗？",
-      "replaceMessage": "先删除 {{table}} 中的所有现有行，再添加文件中的行。如果导入失败或被取消，则不会有任何更改。",
+      "replaceMessage": "先删除 {{table}} 中的所有现有行，再添加文件中的行。",
       "blocked": {
         "readOnly": "无法导入：此连接为只读",
         "disconnected": "连接到数据库后才能导入",
@@ -669,6 +669,15 @@
       "dataDiff": {
         "title": "比较数据",
         "description": "比较一个表在两个数据库中的行，并获取使二者一致的 SQL"
+      },
+      "copyTable": {
+        "title": "复制表",
+        "description": "将表的结构和行复制到另一个数据库或模式，可以在此连接或其他连接上"
+      },
+      "writes": {
+        "cascades": "删除 {{table}} 的行也会删除 {{tables}} 中引用它们的行（ON DELETE CASCADE）。",
+        "noRollback": "{{engine}} 表不会回滚：失败或取消之前已删除或写入的内容会保留。",
+        "rollsBack": "如果失败或被取消，不会有任何改变。"
       }
     },
     "diff": {
@@ -801,6 +810,104 @@
       "skipDeletesHint": "SQL 不会改动仅存在于目标中的行",
       "deletesSkipped": "SQL 不会改动仅存在于 {{name}} 中的行",
       "cascades": "在此删除行也会删除 {{tables}} 中的行（ON DELETE CASCADE）：勾选“跳过删除”并重新比较以保留它们"
+    },
+    "copy": {
+      "sides": "复制",
+      "sourceHint": "从这里读取行",
+      "targetHint": "将行写入这里",
+      "copyTo": "复制到",
+      "direction": "从 {{source}} 复制到 {{target}}",
+      "table": "表",
+      "chooseTable": "选择一个表…",
+      "tablesLoading": "正在加载表…",
+      "noTables": "没有可复制的表",
+      "targetName": "目标表名",
+      "modeTitle": "模式",
+      "mode": {
+        "create": "创建",
+        "append": "追加",
+        "replace": "替换"
+      },
+      "modeHint": {
+        "create": "在目标上创建表，然后把行复制进去",
+        "append": "把行追加到现有表",
+        "replace": "删除现有表的行，然后复制，在同一个事务中完成"
+      },
+      "plan": "计划",
+      "notYet": "选择一个表和目标，查看复制会做什么",
+      "planning": "正在规划复制…",
+      "createScript": "用以下语句创建表",
+      "skipped_other": "未复制，因为目标表没有同名的列：{{columns}}",
+      "note": {
+        "storedAsText": "以文本存储：目标没有匹配的类型",
+        "losesTimeZone": "丢失时区",
+        "losesPrecision": "可能丢失精度",
+        "losesTime": "丢失时间部分",
+        "losesDate": "丢失日期",
+        "limitsLength": "限制为 {{length}} 个字符",
+        "limitsBytes": "限制为 {{length}} 字节",
+        "outOfRow": "以 LONGTEXT 或 LONGBLOB 存储，因为一行 MySQL 数据最多 65,535 字节",
+        "identityAsPlain": "{{column}} 变为普通整数：标识列不会复制到其他引擎",
+        "computedAsValues": "{{column}} 在源上是计算列：其值会复制到普通列",
+        "computedByTarget": "{{column}} 由目标计算，因此不会复制",
+        "defaultDropped": "{{column}} 的默认值（{{default}}）不会复制",
+        "foreignKeyNotCopied": "指向 {{references}} 的外键（{{columns}}）不会复制",
+        "constraintNotCopied": "{{constraint}}（{{columns}}）不会复制",
+        "constraintNotCopiedBare": "{{constraint}} 不会复制",
+        "indexNotCopied": "索引 {{name}} 不会复制",
+        "targetDefaults": "使用目标的默认值，因为源没有这些列：{{columns}}",
+        "createNotTransactional": "CREATE TABLE 会立即提交：如果复制失败，会再次删除该表，但连接中断可能会使其留下",
+        "deleteCascades": "替换会删除目标中的行，并随之删除 {{tables}} 中引用它们的行（ON DELETE CASCADE）",
+        "notTransactional": "{{engine}} 表不会回滚：如果复制失败或被取消，已删除或写入的内容会保留",
+        "checksNotCopied": "CHECK 约束不会复制：SQLite 不报告它们",
+        "autoincrementNotCopied": "AUTOINCREMENT 不会复制：SQLite 不报告它"
+      },
+      "refused": {
+        "sameTable": "这就是正在复制的表：请选择其他目标或名称",
+        "tableExists": "目标表已存在：请追加行或替换其中的行",
+        "tableMissing": "目标表尚不存在：请创建它",
+        "notATable": "目标是视图，而不是表",
+        "missingValues": "目标表需要 {{columns}} 的值，而源中没有这些列，它们也没有默认值",
+        "noColumns": "源中没有任何列在目标表中有同名列"
+      },
+      "blocked": {
+        "noTable": "选择要复制的表",
+        "targetHost": "目标数据库的标签页已关闭：请重新打开后重试",
+        "readOnly": "{{name}} 是只读的：无法向其中复制任何内容",
+        "noName": "请为目标表命名",
+        "planning": "请等待复制规划完成",
+        "planFailed": "无法规划复制：请查看错误",
+        "noPlan": "复制规划完成后可用",
+        "disconnected": "连接到数据库后才能从中复制",
+        "noDatabase": "请先选择一个数据库",
+        "noOther": "选择要复制到的数据库",
+        "noSchema": "{{name}} 没有可复制到的模式",
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "otherBusy": "请等待 {{name}} 完成正在运行的查询",
+        "loading": "请等待表加载完成",
+        "running": "请等待复制完成"
+      },
+      "run": {
+        "create": "创建 {{table}} 并复制",
+        "append": "复制到 {{table}}",
+        "replace": "替换 {{table}} 的行"
+      },
+      "copying": "正在复制…",
+      "reading_other": "已从 {{name}} 读取 {{n}} 行（{{size}}）",
+      "writing_other": "已向 {{name}} 写入 {{n}} / {{total}} 行",
+      "done_other": "已在 {{seconds}} 秒内将 {{n}} 行复制到 {{table}}",
+      "doneCreated_other": "已创建 {{table}}，并在 {{seconds}} 秒内复制 {{n}} 行",
+      "doneReplaced_other": "已在 {{seconds}} 秒内将 {{n}} 行复制到 {{table}}，替换了 {{replaced}} 行",
+      "doneReplacedAll_other": "已在 {{seconds}} 秒内用复制的 {{n}} 行替换了 {{table}} 的行",
+      "openTarget": "打开目标表",
+      "cancelled": "复制已取消。",
+      "unchanged": "目标上没有写入任何内容。",
+      "productionTitle": "复制到生产环境？",
+      "productionMessage": "这些行将写入 {{name}}（{{environment}}）上的 {{table}}。",
+      "replaceTitle": "替换 {{table}} 的所有行？",
+      "replaceMessage": "会先删除 {{table}} 的所有现有行，然后复制源中的行。",
+      "noOthers": "没有可复制到的数据库：请连接到其他数据库，或在此连接上显示更多数据库",
+      "planAgain": "重新规划"
     }
   }
 }

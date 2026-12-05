@@ -1,4 +1,5 @@
 use crate::browse::{self, RowFilter, RowsChunk, RowsRequest};
+use crate::copy::{self, CopyProgress, CopyRows, CopySummary};
 use crate::describe::{describe_schema, describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
 use crate::import::{self, CsvRows, ImportProgress, ImportRequest, ImportSummary};
@@ -83,6 +84,13 @@ pub trait Session: Send {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(ImportProgress) + Send),
     ) -> Result<ImportSummary, DbError>;
+    /// Writes a copy's spooled rows in one transaction, creating its table first when planned.
+    async fn copy_rows(
+        &mut self,
+        rows: &mut CopyRows,
+        cancel: &AtomicBool,
+        progress: &mut (dyn FnMut(CopyProgress) + Send),
+    ) -> Result<CopySummary, DbError>;
     /// Runs a script statement by statement (SQL Server: batch by batch between `GO` lines).
     async fn restore_script(
         &mut self,
@@ -219,7 +227,7 @@ fn read_only_session() -> DbError {
 
 const EVERY_ROW: ExecOptions = ExecOptions::rows(usize::MAX, 4096);
 
-const MSSQL_ROLLBACK: &str = "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION";
+pub(crate) const MSSQL_ROLLBACK: &str = "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION";
 
 fn failed_commit() -> DbError {
     let message = "The transaction had failed, so it was rolled back: nothing was committed";
@@ -231,7 +239,7 @@ fn open_transaction() -> DbError {
     DbError::new(DbErrorKind::Other, message)
 }
 
-const MSSQL_BEGIN: &str = "SELECT CASE WHEN @@OPTIONS & 16384 = 0 THEN 1 ELSE 0 END; \
+pub(crate) const MSSQL_BEGIN: &str = "SELECT CASE WHEN @@OPTIONS & 16384 = 0 THEN 1 ELSE 0 END; \
     SET XACT_ABORT ON; BEGIN TRANSACTION";
 
 // Without XACT_ABORT a failed batch leaves the transaction open, so a savepoint can undo just it.
@@ -468,7 +476,7 @@ pub(crate) async fn bound_rows<D: Driver>(
 }
 
 // SQL Server reports a statement's own count as a row; the others as the affected count.
-async fn counted_rows<D: Driver>(
+pub(crate) async fn counted_rows<D: Driver>(
     driver: &mut D,
     sql: &str,
     params: &[Option<String>],
@@ -488,7 +496,7 @@ async fn column_types<D: Driver>(
     table_types(driver, engine, &target.schema, &target.table).await
 }
 
-async fn table_types<D: Driver>(
+pub(crate) async fn table_types<D: Driver>(
     driver: &mut D,
     engine: Engine,
     schema: &str,
@@ -558,6 +566,78 @@ fn import_targets(
     req.columns.iter().map(check).collect()
 }
 
+/// Rows an insert run takes batch by batch: a CSV file's, a copy's spool.
+pub(crate) trait Batches: Send {
+    /// Names the run in its errors.
+    const WHAT: &'static str;
+
+    /// The next batch's INSERT and the numbers of its first and last rows.
+    fn next_batch(&mut self) -> Result<Option<(Built, u64, u64)>, DbError>;
+
+    fn inserted(&mut self, rows: u64);
+}
+
+/// Inserts every batch; a failure names its rows, and `cancel` stops before the next batch.
+pub(crate) async fn insert_all<D: Driver, B: Batches>(
+    driver: &mut D,
+    batches: &mut B,
+    cancel: &AtomicBool,
+) -> Result<u64, DbError> {
+    let mut total = 0;
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            return Err(import::cancelled(B::WHAT));
+        }
+        let Some((built, first, last)) = batches.next_batch()? else {
+            return Ok(total);
+        };
+        let inserted = bound_rows(driver, &built.sql, &built.params).await;
+        inserted.map_err(|e| import::failed_rows(e, B::WHAT, first, last))?;
+        total += last + 1 - first;
+        batches.inserted(total);
+    }
+}
+
+struct CsvBatches<'a, 'p> {
+    engine: Engine,
+    req: &'a ImportRequest,
+    targets: Vec<String>,
+    types: &'a ColumnTypes,
+    rows: &'a mut CsvRows,
+    size: usize,
+    progress: &'a mut (dyn FnMut(ImportProgress) + Send + 'p),
+}
+
+impl Batches for CsvBatches<'_, '_> {
+    const WHAT: &'static str = "Import";
+
+    fn next_batch(&mut self) -> Result<Option<(Built, u64, u64)>, DbError> {
+        let first = self.rows.row();
+        let Some(batch) = self.rows.next_batch(self.size)? else {
+            return Ok(None);
+        };
+        let columns = &self.req.columns;
+        let picked: Vec<Vec<Option<String>>> = batch
+            .iter()
+            .map(|row| {
+                let cell = |c: &import::ImportColumn| row.get(c.source).cloned().flatten();
+                columns.iter().map(cell).collect()
+            })
+            .collect();
+        let (engine, table) = (self.engine, &self.req.table);
+        let built = edit::insert_rows(engine, table, &self.targets, &picked, self.types)?;
+        Ok(Some((built, first, self.rows.row() - 1)))
+    }
+
+    fn inserted(&mut self, rows: u64) {
+        (self.progress)(ImportProgress {
+            rows,
+            bytes: self.rows.bytes_read(),
+            size: self.rows.size(),
+        });
+    }
+}
+
 async fn insert_batches<D: Driver>(
     driver: &mut D,
     engine: Engine,
@@ -574,32 +654,16 @@ async fn insert_batches<D: Driver>(
         None
     };
     let size = import::batch_rows(engine, targets.len());
-    let mut total = 0;
-    loop {
-        if cancel.load(Ordering::SeqCst) {
-            return Err(import::cancelled());
-        }
-        let first = rows.row();
-        let Some(batch) = rows.next_batch(size)? else {
-            break;
-        };
-        let picked: Vec<Vec<Option<String>>> = batch
-            .iter()
-            .map(|row| {
-                let cell = |c: &import::ImportColumn| row.get(c.source).cloned().flatten();
-                req.columns.iter().map(cell).collect()
-            })
-            .collect();
-        let built = edit::insert_rows(engine, &req.table, &targets, &picked, types)?;
-        let inserted = bound_rows(driver, &built.sql, &built.params).await;
-        inserted.map_err(|e| import::failed_rows(e, first, rows.row() - 1))?;
-        total += batch.len() as u64;
-        progress(ImportProgress {
-            rows: total,
-            bytes: rows.bytes_read(),
-            size: rows.size(),
-        });
-    }
+    let mut batches = CsvBatches {
+        engine,
+        req,
+        targets,
+        types,
+        rows,
+        size,
+        progress,
+    };
+    let total = insert_all(driver, &mut batches, cancel).await?;
     if req.replace && total == 0 {
         let message = "The file has no rows: nothing was replaced".to_owned();
         return Err(edit::invalid(message));
@@ -1375,6 +1439,20 @@ impl<D: Driver> Session for Conn<D> {
         ))
     }
 
+    async fn copy_rows(
+        &mut self,
+        rows: &mut CopyRows,
+        cancel: &AtomicBool,
+        progress: &mut (dyn FnMut(CopyProgress) + Send),
+    ) -> Result<CopySummary, DbError> {
+        if self.read_only {
+            return Err(read_only_session());
+        }
+        gated!(self, |driver, engine| copy::write_rows(
+            driver, engine, rows, cancel, progress
+        ))
+    }
+
     async fn restore_script(
         &mut self,
         script: &RestoreScript,
@@ -1683,6 +1761,8 @@ pub(crate) mod tests {
         pub(crate) fails: Option<DbErrorKind>,
         pub(crate) open: bool,
         pub(crate) failed: bool,
+        /// Column-type lookups find no table.
+        pub(crate) no_columns: bool,
         pub(crate) affected: u64,
         pub(crate) answers: Vec<(&'static str, &'static str)>,
         /// Statements that fail once each time they are listed.
@@ -1731,7 +1811,7 @@ pub(crate) mod tests {
                 "pg_attribute",
                 "INFORMATION_SCHEMA.COLUMNS",
             ];
-            if types.iter().any(|t| sql.contains(t)) {
+            if !self.no_columns && types.iter().any(|t| sql.contains(t)) {
                 out.begin(Vec::new());
                 out.push(|| answer(&["id", "INTEGER"]));
             } else if sql == "SELECT 'main'" {

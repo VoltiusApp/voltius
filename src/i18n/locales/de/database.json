@@ -569,7 +569,7 @@
       "productionMessage": "Die Zeilen der Datei werden in {{table}} auf {{name}} ({{environment}}) geschrieben.",
       "productionTitle": "In Produktion importieren?",
       "replaceTitle": "Alle Zeilen von {{table}} ersetzen?",
-      "replaceMessage": "Alle vorhandenen Zeilen von {{table}} werden zuerst gelöscht, dann werden die Zeilen der Datei hinzugefügt. Schlägt der Import fehl oder wird er abgebrochen, ändert sich nichts.",
+      "replaceMessage": "Alle vorhandenen Zeilen von {{table}} werden zuerst gelöscht, dann werden die Zeilen der Datei hinzugefügt.",
       "blocked": {
         "readOnly": "Import ist aus: Diese Verbindung ist schreibgeschützt",
         "disconnected": "Verbinde dich mit der Datenbank, um zu importieren",
@@ -720,6 +720,15 @@
       "dataDiff": {
         "title": "Daten vergleichen",
         "description": "Die Zeilen einer Tabelle in zwei Datenbanken vergleichen und das SQL erhalten, das die eine an die andere angleicht"
+      },
+      "copyTable": {
+        "title": "Tabelle kopieren",
+        "description": "Struktur und Zeilen einer Tabelle in eine andere Datenbank oder ein anderes Schema kopieren, auf dieser oder einer anderen Verbindung"
+      },
+      "writes": {
+        "cascades": "Das Löschen der Zeilen von {{table}} löscht auch die Zeilen, die auf sie verweisen, in {{tables}} (ON DELETE CASCADE).",
+        "noRollback": "{{engine}}-Tabellen werden nicht zurückgerollt: Was vor einem Fehler oder Abbruch gelöscht oder geschrieben wurde, bleibt.",
+        "rollsBack": "Schlägt es fehl oder wird es abgebrochen, ändert sich nichts."
       }
     },
     "diff": {
@@ -859,6 +868,111 @@
       "skipDeletesHint": "Das SQL lässt Zeilen, die nur im Ziel stehen, unverändert",
       "deletesSkipped": "Das SQL lässt die Zeilen, die nur in {{name}} stehen, unverändert",
       "cascades": "Zeilen hier zu löschen löscht auch Zeilen in {{tables}} (ON DELETE CASCADE): hake „Löschungen auslassen“ an und vergleiche erneut, um sie zu behalten"
+    },
+    "copy": {
+      "sides": "Kopieren",
+      "sourceHint": "die Zeilen werden hier gelesen",
+      "targetHint": "die Zeilen werden hier geschrieben",
+      "copyTo": "Kopieren nach",
+      "direction": "Von {{source}} nach {{target}} kopieren",
+      "table": "Tabelle",
+      "chooseTable": "Tabelle wählen…",
+      "tablesLoading": "Tabellen werden geladen…",
+      "noTables": "Keine Tabellen zum Kopieren",
+      "targetName": "Name der Zieltabelle",
+      "modeTitle": "Modus",
+      "mode": {
+        "create": "Erstellen",
+        "append": "Anhängen",
+        "replace": "Ersetzen"
+      },
+      "modeHint": {
+        "create": "Die Tabelle im Ziel erstellen und dann die Zeilen hineinkopieren",
+        "append": "Die Zeilen an die bestehende Tabelle anhängen",
+        "replace": "Die Zeilen der bestehenden Tabelle löschen und dann kopieren, in einer Transaktion"
+      },
+      "plan": "Plan",
+      "notYet": "Wähle eine Tabelle und ein Ziel, um zu sehen, was die Kopie tut",
+      "planning": "Kopie wird geplant…",
+      "createScript": "Die Tabelle wird erstellt mit",
+      "skipped_one": "Nicht kopiert, da die Zieltabelle keine Spalte dieses Namens hat: {{columns}}",
+      "skipped_other": "Nicht kopiert, da die Zieltabelle keine Spalten dieser Namen hat: {{columns}}",
+      "note": {
+        "storedAsText": "Als Text gespeichert: Das Ziel hat keinen passenden Typ",
+        "losesTimeZone": "Verliert die Zeitzone",
+        "losesPrecision": "Kann an Genauigkeit verlieren",
+        "losesTime": "Verliert die Uhrzeit",
+        "losesDate": "Verliert das Datum",
+        "limitsLength": "Auf {{length}} Zeichen begrenzt",
+        "limitsBytes": "Auf {{length}} Bytes begrenzt",
+        "outOfRow": "Als LONGTEXT oder LONGBLOB gespeichert, da eine MySQL-Zeile höchstens 65.535 Bytes fasst",
+        "identityAsPlain": "{{column}} wird eine einfache Ganzzahl: Die Identity wird nicht in eine andere Engine kopiert",
+        "computedAsValues": "{{column}} wird in der Quelle berechnet: Ihre Werte werden in eine einfache Spalte kopiert",
+        "computedByTarget": "{{column}} wird vom Ziel berechnet und daher nicht kopiert",
+        "defaultDropped": "Der Standardwert von {{column}} ({{default}}) wird nicht kopiert",
+        "foreignKeyNotCopied": "Der Fremdschlüssel ({{columns}}) auf {{references}} wird nicht kopiert",
+        "constraintNotCopied": "{{constraint}} ({{columns}}) wird nicht kopiert",
+        "constraintNotCopiedBare": "{{constraint}} wird nicht kopiert",
+        "indexNotCopied": "Index {{name}} wird nicht kopiert",
+        "targetDefaults": "Bleiben bei den Standardwerten des Ziels, da die Quelle diese Spalten nicht hat: {{columns}}",
+        "createNotTransactional": "CREATE TABLE wird sofort festgeschrieben: Schlägt die Kopie fehl, wird die Tabelle wieder gelöscht, aber eine abgebrochene Verbindung kann sie zurücklassen",
+        "deleteCascades": "Ersetzen löscht die Zeilen des Ziels und mit ihnen die Zeilen, die auf sie verweisen, in {{tables}} (ON DELETE CASCADE)",
+        "notTransactional": "{{engine}}-Tabellen werden nicht zurückgerollt: Schlägt die Kopie fehl oder wird sie abgebrochen, bleibt, was sie schon gelöscht oder geschrieben hat",
+        "checksNotCopied": "CHECK-Constraints werden nicht kopiert: SQLite meldet sie nicht",
+        "autoincrementNotCopied": "AUTOINCREMENT wird nicht kopiert: SQLite meldet es nicht"
+      },
+      "refused": {
+        "sameTable": "Das ist die Tabelle, die kopiert wird: Wähle ein anderes Ziel oder einen anderen Namen",
+        "tableExists": "Die Zieltabelle existiert bereits: Hänge die Zeilen an oder ersetze ihre Zeilen",
+        "tableMissing": "Die Zieltabelle existiert noch nicht: Erstelle sie",
+        "notATable": "Das Ziel ist eine Ansicht, keine Tabelle",
+        "missingValues": "Die Zieltabelle braucht Werte für {{columns}}, die die Quelle nicht hat und die keinen Standardwert haben",
+        "noColumns": "Keine Spalte der Quelle hat eine gleichnamige Spalte in der Zieltabelle"
+      },
+      "blocked": {
+        "noTable": "Wähle die zu kopierende Tabelle",
+        "targetHost": "Der Tab der Zieldatenbank ist geschlossen: Öffne ihn erneut und versuche es dann noch einmal",
+        "readOnly": "{{name}} ist schreibgeschützt: Es kann nichts hineinkopiert werden",
+        "noName": "Gib der Zieltabelle einen Namen",
+        "planning": "Warte, bis die Kopie geplant ist",
+        "planFailed": "Die Kopie konnte nicht geplant werden: siehe Fehler",
+        "noPlan": "Verfügbar, sobald die Kopie geplant ist",
+        "disconnected": "Verbinde dich mit der Datenbank, um daraus zu kopieren",
+        "noDatabase": "Wähle zuerst eine Datenbank",
+        "noOther": "Wähle die Datenbank, in die kopiert wird",
+        "noSchema": "{{name}} hat kein Schema, in das kopiert werden kann",
+        "busy": "Warte, bis die laufende Abfrage, der Export oder das Werkzeug fertig ist",
+        "otherBusy": "Warte, bis {{name}} die laufende Abfrage beendet",
+        "loading": "Warte, bis die Tabellen geladen sind",
+        "running": "Warte, bis die Kopie fertig ist"
+      },
+      "run": {
+        "create": "{{table}} erstellen und kopieren",
+        "append": "In {{table}} kopieren",
+        "replace": "Zeilen von {{table}} ersetzen"
+      },
+      "copying": "Wird kopiert…",
+      "reading_one": "{{n}} Zeile aus {{name}} gelesen ({{size}})",
+      "reading_other": "{{n}} Zeilen aus {{name}} gelesen ({{size}})",
+      "writing_one": "{{n}} von {{total}} Zeile in {{name}} geschrieben",
+      "writing_other": "{{n}} von {{total}} Zeilen in {{name}} geschrieben",
+      "done_one": "{{n}} Zeile in {{seconds}} s nach {{table}} kopiert",
+      "done_other": "{{n}} Zeilen in {{seconds}} s nach {{table}} kopiert",
+      "doneCreated_one": "{{table}} erstellt und {{n}} Zeile in {{seconds}} s hineinkopiert",
+      "doneCreated_other": "{{table}} erstellt und {{n}} Zeilen in {{seconds}} s hineinkopiert",
+      "doneReplaced_one": "{{n}} Zeile in {{seconds}} s nach {{table}} kopiert, {{replaced}} ersetzt",
+      "doneReplaced_other": "{{n}} Zeilen in {{seconds}} s nach {{table}} kopiert, {{replaced}} ersetzt",
+      "doneReplacedAll_one": "Zeilen von {{table}} in {{seconds}} s durch {{n}} kopierte Zeile ersetzt",
+      "doneReplacedAll_other": "Zeilen von {{table}} in {{seconds}} s durch {{n}} kopierte Zeilen ersetzt",
+      "openTarget": "Zieltabelle öffnen",
+      "cancelled": "Kopie abgebrochen.",
+      "unchanged": "Im Ziel wurde nichts geschrieben.",
+      "productionTitle": "In Produktion kopieren?",
+      "productionMessage": "Die Zeilen werden in {{table}} auf {{name}} ({{environment}}) geschrieben.",
+      "replaceTitle": "Alle Zeilen von {{table}} ersetzen?",
+      "replaceMessage": "Alle bestehenden Zeilen von {{table}} werden zuerst gelöscht, dann werden die Zeilen der Quelle kopiert.",
+      "noOthers": "Keine Datenbank zum Hineinkopieren: Verbinde dich mit einer anderen Datenbank oder zeige mehr Datenbanken dieser Verbindung an",
+      "planAgain": "Erneut planen"
     }
   }
 }

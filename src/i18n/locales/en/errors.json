@@ -84,6 +84,8 @@
     "db-cancelled": "The query was cancelled.",
     "db-closed": "The connection to the database was closed. Reconnect to continue.",
     "db-conflict": "The row where {{row}} changed or was deleted since the results were loaded. Nothing was saved.",
+    "db-copy-table-kept": "The copy failed, and the table {{table}} it had created could not be removed: it is still on the target. {{details}}",
+    "db-copy-refused": "The copy can't run any more: the target changed since it was planned.",
     "pair": {
       "ended": {
         "accountDevice": "The other device is signed in to a Voltius account. Sign in here with the same account instead.",

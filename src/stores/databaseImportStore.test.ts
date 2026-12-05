@@ -9,13 +9,14 @@ const db = vi.hoisted(() => ({
   dbCancel: vi.fn(async () => {}),
   dbClose: vi.fn(async () => {}),
   dbSchema: vi.fn(async () => ({ schemas: [] })),
+  dbWriteEffects: vi.fn(),
 }));
 vi.mock("@/services/database", () => db);
 const files = vi.hoisted(() => ({ pickImportFile: vi.fn(), release: vi.fn(async () => {}) }));
 vi.mock("@/services/importFile", () => ({ pickImportFile: files.pickImportFile }));
 
 import { BackendError } from "@/services/backendErrors";
-import { useDatabaseImportStore } from "./databaseImportStore";
+import { effectsKey, useDatabaseImportStore } from "./databaseImportStore";
 import { activeTab, isRunning, useDatabaseStore } from "./databaseStore";
 import { useSessionStore } from "./sessionStore";
 import { held as heldCall } from "@/test/held";
@@ -268,5 +269,18 @@ describe("databaseImportStore", () => {
     await running;
     expect(files.release).toHaveBeenCalledTimes(1);
     expect(current()).toBeUndefined();
+  });
+
+  it("looks up once per table what writing to it reaches, and takes nothing when it can't", async () => {
+    const effects = { cascades: ["public.lines"], noRollback: null };
+    db.dbWriteEffects.mockResolvedValueOnce(effects);
+    await store().loadEffects(SID, tabId, null, ORDERS);
+    await store().loadEffects(SID, tabId, null, ORDERS);
+    expect(db.dbWriteEffects).toHaveBeenCalledTimes(1);
+    expect(db.dbWriteEffects).toHaveBeenCalledWith(SID, null, { ...ORDERS, qualify: true });
+    expect(current().effects).toEqual({ key: effectsKey(null, ORDERS), effects });
+    db.dbWriteEffects.mockRejectedValueOnce(new Error("connection lost"));
+    await store().loadEffects(SID, tabId, "crm", ORDERS);
+    expect(current().effects).toEqual({ key: effectsKey("crm", ORDERS), effects: { cascades: [], noRollback: null } });
   });
 });

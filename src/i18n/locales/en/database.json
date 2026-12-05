@@ -569,7 +569,7 @@
       "productionMessage": "The file's rows will be written to {{table}} on {{name}} ({{environment}}).",
       "productionTitle": "Import into production?",
       "replaceTitle": "Replace every row of {{table}}?",
-      "replaceMessage": "Every existing row of {{table}} is deleted first, then the file's rows are added. If the import fails or is cancelled, nothing changes.",
+      "replaceMessage": "Every existing row of {{table}} is deleted first, then the file's rows are added.",
       "blocked": {
         "readOnly": "Importing is off: this connection is read-only",
         "disconnected": "Connect to the database to import",
@@ -720,6 +720,15 @@
       "dataDiff": {
         "title": "Compare data",
         "description": "Compare a table's rows across two databases and get the SQL that makes one match the other"
+      },
+      "copyTable": {
+        "title": "Copy table",
+        "description": "Copy a table's structure and rows into another database or schema, on this connection or another"
+      },
+      "writes": {
+        "cascades": "Deleting the rows of {{table}} also deletes the rows that refer to them in {{tables}} (ON DELETE CASCADE).",
+        "noRollback": "{{engine}} tables don't roll back: what was deleted or written before a failure or Cancel stays.",
+        "rollsBack": "If it fails or is cancelled, nothing changes."
       }
     },
     "diff": {
@@ -859,6 +868,111 @@
       "skipDeletesHint": "The SQL leaves rows that are only in the target alone",
       "deletesSkipped": "The SQL leaves the rows only in {{name}} alone",
       "cascades": "Deleting rows here also deletes rows in {{tables}} (ON DELETE CASCADE): tick Skip deletes and compare again to keep them"
+    },
+    "copy": {
+      "sides": "Copy",
+      "sourceHint": "the rows are read from here",
+      "targetHint": "the rows are written here",
+      "copyTo": "Copy to",
+      "direction": "Copy from {{source}} into {{target}}",
+      "table": "Table",
+      "chooseTable": "Choose a table…",
+      "tablesLoading": "Loading tables…",
+      "noTables": "No tables to copy",
+      "targetName": "Target table name",
+      "modeTitle": "Mode",
+      "mode": {
+        "create": "Create",
+        "append": "Append",
+        "replace": "Replace"
+      },
+      "modeHint": {
+        "create": "Create the table on the target, then copy the rows into it",
+        "append": "Add the rows to the existing table",
+        "replace": "Delete the existing table's rows, then copy, in one transaction"
+      },
+      "plan": "Plan",
+      "notYet": "Choose a table and a target to see what the copy does",
+      "planning": "Planning the copy…",
+      "createScript": "The table is created with",
+      "skipped_one": "Not copied, as the target table has no column of that name: {{columns}}",
+      "skipped_other": "Not copied, as the target table has no columns of those names: {{columns}}",
+      "note": {
+        "storedAsText": "Stored as text: the target has no matching type",
+        "losesTimeZone": "Loses the time zone",
+        "losesPrecision": "May lose precision",
+        "losesTime": "Loses the time of day",
+        "losesDate": "Loses the date",
+        "limitsLength": "Limited to {{length}} characters",
+        "limitsBytes": "Limited to {{length}} bytes",
+        "outOfRow": "Stored as LONGTEXT or LONGBLOB, as a MySQL row holds 65,535 bytes at most",
+        "identityAsPlain": "{{column}} becomes a plain integer: its identity isn't copied to another engine",
+        "computedAsValues": "{{column}} is computed on the source: its values are copied into a plain column",
+        "computedByTarget": "{{column}} is computed by the target, so it isn't copied",
+        "defaultDropped": "The default of {{column}} ({{default}}) isn't copied",
+        "foreignKeyNotCopied": "The foreign key ({{columns}}) to {{references}} isn't copied",
+        "constraintNotCopied": "{{constraint}} ({{columns}}) isn't copied",
+        "constraintNotCopiedBare": "{{constraint}} isn't copied",
+        "indexNotCopied": "Index {{name}} isn't copied",
+        "targetDefaults": "Left to the target's defaults, as the source has no such columns: {{columns}}",
+        "createNotTransactional": "The CREATE TABLE is committed at once: if the copy fails, the table is dropped again, but a lost connection can leave it behind",
+        "deleteCascades": "Replace deletes the target's rows, and with them the rows that refer to them in {{tables}} (ON DELETE CASCADE)",
+        "notTransactional": "{{engine}} tables don't roll back: if the copy fails or is cancelled, what it already deleted or wrote stays",
+        "checksNotCopied": "CHECK constraints aren't copied: SQLite doesn't report them",
+        "autoincrementNotCopied": "AUTOINCREMENT isn't copied: SQLite doesn't report it"
+      },
+      "refused": {
+        "sameTable": "This is the table being copied: pick another target or name",
+        "tableExists": "The target table already exists: append to it or replace its rows",
+        "tableMissing": "The target table doesn't exist yet: create it",
+        "notATable": "The target is a view, not a table",
+        "missingValues": "The target table needs values for {{columns}}, which the source doesn't have and which have no default",
+        "noColumns": "No source column has a column of the same name in the target table"
+      },
+      "blocked": {
+        "noTable": "Choose the table to copy",
+        "targetHost": "The target database's tab is closed: open it again, then retry",
+        "readOnly": "{{name}} is read-only: nothing can be copied into it",
+        "noName": "Name the target table",
+        "planning": "Wait for the copy to be planned",
+        "planFailed": "The copy couldn't be planned: see the error",
+        "noPlan": "Available once the copy is planned",
+        "disconnected": "Connect to the database to copy from it",
+        "noDatabase": "Choose a database first",
+        "noOther": "Choose the database to copy into",
+        "noSchema": "{{name}} has no schema to copy into",
+        "busy": "Wait for the running query, export or tool to finish",
+        "otherBusy": "Wait for {{name}} to finish its running query",
+        "loading": "Wait for the tables to load",
+        "running": "Wait for the copy to finish"
+      },
+      "run": {
+        "create": "Create {{table}} and copy",
+        "append": "Copy into {{table}}",
+        "replace": "Replace the rows of {{table}}"
+      },
+      "copying": "Copying…",
+      "reading_one": "Read {{n}} row from {{name}} ({{size}})",
+      "reading_other": "Read {{n}} rows from {{name}} ({{size}})",
+      "writing_one": "Wrote {{n}} of {{total}} row into {{name}}",
+      "writing_other": "Wrote {{n}} of {{total}} rows into {{name}}",
+      "done_one": "Copied {{n}} row into {{table}} in {{seconds}} s",
+      "done_other": "Copied {{n}} rows into {{table}} in {{seconds}} s",
+      "doneCreated_one": "Created {{table}} and copied {{n}} row into it in {{seconds}} s",
+      "doneCreated_other": "Created {{table}} and copied {{n}} rows into it in {{seconds}} s",
+      "doneReplaced_one": "Copied {{n}} row into {{table}} in {{seconds}} s, replacing {{replaced}}",
+      "doneReplaced_other": "Copied {{n}} rows into {{table}} in {{seconds}} s, replacing {{replaced}}",
+      "doneReplacedAll_one": "Replaced the rows of {{table}} with {{n}} copied row in {{seconds}} s",
+      "doneReplacedAll_other": "Replaced the rows of {{table}} with {{n}} copied rows in {{seconds}} s",
+      "openTarget": "Open target table",
+      "cancelled": "Copy cancelled.",
+      "unchanged": "Nothing was written to the target.",
+      "productionTitle": "Copy into production?",
+      "productionMessage": "The rows will be written to {{table}} on {{name}} ({{environment}}).",
+      "replaceTitle": "Replace every row of {{table}}?",
+      "replaceMessage": "Every existing row of {{table}} is deleted first, then the source's rows are copied.",
+      "noOthers": "No database to copy into: connect to another database, or show more databases on this connection",
+      "planAgain": "Plan again"
     }
   }
 }

@@ -8,7 +8,7 @@ use crate::sql::{mentions, quote_ident, without_definer};
 use crate::{DbError, DbErrorKind, Engine, Session, TableRef};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -73,6 +73,14 @@ pub(crate) struct Counted<W> {
 impl<W> Counted<W> {
     pub(crate) fn new(inner: W) -> Self {
         Self { inner, bytes: 0 }
+    }
+}
+
+impl<R: Read> Read for Counted<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        self.bytes += n as u64;
+        Ok(n)
     }
 }
 
@@ -260,6 +268,23 @@ pub(crate) fn sequences(engine: Engine, columns: &[ColumnDetail]) -> Vec<String>
         .collect()
 }
 
+/// What fills a PostgreSQL column from a sequence: a serial's own, or an identity's.
+pub(crate) enum PgSequence {
+    Serial(String),
+    Identity,
+}
+
+pub(crate) fn pg_identity(column: &ColumnDetail) -> Option<PgSequence> {
+    let identity = column
+        .extra
+        .as_deref()
+        .is_some_and(|e| e.ends_with("AS IDENTITY"));
+    match sequence(column) {
+        Some(name) => Some(PgSequence::Serial(name)),
+        None => identity.then_some(PgSequence::Identity),
+    }
+}
+
 // Rows written with explicit ids leave a PostgreSQL sequence behind them.
 fn sequence_resets(engine: Engine, target: &str, columns: &[&ColumnDetail]) -> Vec<String> {
     if engine != Engine::Postgres {
@@ -267,18 +292,13 @@ fn sequence_resets(engine: Engine, target: &str, columns: &[&ColumnDetail]) -> V
     }
     let literal = |s: &str| string_literal(engine, s);
     let reset = |c: &&ColumnDetail| {
-        let identity = c
-            .extra
-            .as_deref()
-            .is_some_and(|e| e.ends_with("AS IDENTITY"));
-        let name = match sequence(c) {
-            Some(s) => literal(&s),
-            None if identity => format!(
+        let name = match pg_identity(c)? {
+            PgSequence::Serial(s) => literal(&s),
+            PgSequence::Identity => format!(
                 "pg_get_serial_sequence({}, {})",
                 literal(target),
                 literal(&c.name)
             ),
-            None => return None,
         };
         let column = quote_ident(engine, &c.name);
         Some(format!(
@@ -422,28 +442,29 @@ impl<'d> RowsScript<'d> {
         }
     }
 
-    fn switch(&self, state: &str) -> String {
-        format!("SET IDENTITY_INSERT {} {state};\n", self.target)
+    /// SQL Server's switch that lets the rows carry their identity values.
+    pub(crate) fn identity_insert(&self, on: bool) -> Option<String> {
+        let state = if on { "ON" } else { "OFF" };
+        let target = &self.target;
+        self.identity
+            .then(|| format!("SET IDENTITY_INSERT {target} {state}"))
+    }
+
+    /// Moves PostgreSQL sequences past the ids the rows wrote.
+    pub(crate) fn resets(&self) -> Vec<String> {
+        sequence_resets(self.engine, &self.target, &self.columns)
     }
 
     // Its own batch, so a failed row batch leaves it on for the table's later batches.
     pub(crate) fn head(&self) -> String {
-        if self.identity {
-            format!("{}GO\n", self.switch("ON"))
-        } else {
-            String::new()
-        }
+        let on = self.identity_insert(true);
+        on.map(|sql| format!("{sql};\nGO\n")).unwrap_or_default()
     }
 
     pub(crate) fn tail(&self) -> String {
-        let mut tail = String::new();
-        if self.identity {
-            tail += &self.switch("OFF");
-        }
-        tail += &script(
-            self.engine,
-            sequence_resets(self.engine, &self.target, &self.columns),
-        );
+        let off = self.identity_insert(false);
+        let mut tail = off.map(|sql| format!("{sql};\n")).unwrap_or_default();
+        tail += &script(self.engine, self.resets());
         if self.engine == Engine::Mssql && !tail.is_empty() {
             tail += "GO\n";
         }

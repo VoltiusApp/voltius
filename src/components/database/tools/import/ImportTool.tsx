@@ -2,9 +2,10 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { DbColumnNode } from "@/services/database";
 import { schemaOf, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
-import { useDatabaseImportStore, useImportState } from "@/stores/databaseImportStore";
+import { effectsKey, useDatabaseImportStore, useImportState } from "@/stores/databaseImportStore";
 import { busyElsewhere, readingFile } from "@/stores/databaseToolRun";
 import { importBlocker } from "@/lib/database/importModel";
+import { NO_WRITE_EFFECTS, writeWarning } from "@/lib/database/writeEffects";
 import { tableLabel as labelOf, type TableRef } from "@/lib/database/sql";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { CARD_PANE } from "@/components/shared/paneFrame";
@@ -22,6 +23,11 @@ const NO_COLUMNS: DbColumnNode[] = [];
 
 const tableValue = (ref: TableRef) => JSON.stringify([ref.schema, ref.table]);
 
+const tableOf = (value: string): TableRef => {
+  const [schema, table] = JSON.parse(value) as [string, string];
+  return { schema, table };
+};
+
 function useTargetTables(session: DbSessionState, database: string | null) {
   const { tree } = schemaOf(session, database);
   return useMemo(
@@ -36,6 +42,7 @@ export function ImportTool({ sessionId, session, tab, connection, connected, lay
   const setTarget = useDatabaseImportStore((s) => s.setTarget);
   const setReplace = useDatabaseImportStore((s) => s.setReplace);
   const setTargets = useDatabaseImportStore((s) => s.setTargets);
+  const loadEffects = useDatabaseImportStore((s) => s.loadEffects);
   const run = useDatabaseImportStore((s) => s.run);
   const cancel = useDatabaseImportStore((s) => s.cancel);
   const setToolTable = useDatabaseStore((s) => s.setToolTable);
@@ -48,6 +55,9 @@ export function ImportTool({ sessionId, session, tab, connection, connected, lay
   const targets = target?.table.columns ?? NO_COLUMNS;
   const targetKey = ref && target ? tableValue(ref) : null;
   useEffect(() => setTargets(tab.id, targetKey, targets), [setTargets, tab.id, targetKey, targets]);
+  useEffect(() => {
+    if (connected && targetKey) void loadEffects(sessionId, tab.id, tab.database, tableOf(targetKey));
+  }, [loadEffects, sessionId, tab.id, tab.database, connected, targetKey]);
 
   const nameOf = (schema: string, table: string) => labelOf(session.engine, { schema, table });
   const tableLabel = ref && nameOf(ref.schema, ref.table);
@@ -68,18 +78,16 @@ export function ImportTool({ sessionId, session, tab, connection, connected, lay
   const blocked = blockedKey && t(blockedKey);
 
   const environment = settings?.environment;
-  const message = confirmMessage(t, connection, "database.import.productionMessage", { table: tableLabel },
-    state.replace && t("database.import.replaceMessage", { table: tableLabel }));
+  const effects = ref && state.effects?.key === effectsKey(tab.database, ref) ? state.effects.effects : NO_WRITE_EFFECTS;
+  const warning = writeWarning(t, effects, state.replace && tableLabel ? { message: t("database.import.replaceMessage", { table: tableLabel }), table: tableLabel } : null);
+  const message = confirmMessage(t, connection, "database.import.productionMessage", { table: tableLabel }, warning);
   const confirm = useProductionConfirm(environment, () => { if (ref) void run(sessionId, tab.id, ref, tab.database); }, message, {
     confirmLabel: t("database.import.button"),
     productionTitle: t("database.import.productionTitle"),
     ask: state.replace ? t("database.import.replaceTitle", { table: tableLabel }) : undefined,
   });
 
-  const pickTable = (value: string) => {
-    const [schema, table] = JSON.parse(value) as [string, string];
-    setToolTable(sessionId, tab.id, { schema, table });
-  };
+  const pickTable = (value: string) => setToolTable(sessionId, tab.id, tableOf(value));
   const runLabel = tableLabel
     ? t("database.import.run", { count: mapping.length, n: formatNumber(mapping.length), table: tableLabel })
     : t("database.import.button");
@@ -139,6 +147,7 @@ export function ImportTool({ sessionId, session, tab, connection, connected, lay
     footer = (
       <ImportOutcome
         state={state}
+        effects={effects}
         onOpen={() => { if (ref) void openTable(sessionId, ref, "data", tab.database); }}
         retry={importButton(t("database.tools.tryAgain"), "lucide:rotate-ccw")}
       />

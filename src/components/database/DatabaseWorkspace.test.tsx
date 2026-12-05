@@ -60,12 +60,12 @@ test("the explorer's Tools menu greys the writing tools out on a read-only host,
   connect();
   render(<DatabaseWorkspace sessionId={ID} connection={host(true)} statusBarVisible={false} />);
   fireEvent.click(screen.getByTitle("database.tools.menu"));
-  const [importItem, dumpItem, restoreItem, schemaDiffItem, dataDiffItem] = toolItems();
+  const [importItem, dumpItem, restoreItem, schemaDiffItem, dataDiffItem, copyItem] = toolItems();
   for (const item of [importItem, restoreItem]) {
     expect(item.disabled).toBe(true);
     expect(item.title).toBe("database.tools.reason.readOnly");
   }
-  for (const item of [dumpItem, schemaDiffItem, dataDiffItem]) expect(item.disabled).toBe(false);
+  for (const item of [dumpItem, schemaDiffItem, dataDiffItem, copyItem]) expect(item.disabled).toBe(false);
 });
 
 test("the Tools menu opens the tool in a tab of its own", () => {
@@ -80,18 +80,32 @@ test("the Tools menu opens the tool in a tab of its own", () => {
   expect(s.activeTabId).toBe(s.tabs[1].id);
 });
 
-test("a table's menu sets its tools apart with a divider", () => {
+const seedOrders = () => {
   const column = { name: "id", type_name: "int4", nullable: false, primary_key: true, generated: false, comparable: true };
   const schema = schemaNode({ tables: [tableNode("orders", { columns: [column] })] });
   useDatabaseStore.setState((s) => ({ sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: loadedSchemas([schema]) } } }));
   connect();
+};
+
+test("a table's menu sets its tools apart with a divider", () => {
+  seedOrders();
   render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
   fireEvent.contextMenu(screen.getByText("orders"));
   const items = toolItems();
-  expect(items).toHaveLength(3);
+  expect(items).toHaveLength(4);
   expect(items[0].previousElementSibling?.className).toContain("h-px");
   fireEvent.click(items[1]);
   expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "dump", table: { schema: "public", table: "orders" } });
+});
+
+test("a table's menu offers Copy table on that table, even on a read-only host", () => {
+  seedOrders();
+  render(<DatabaseWorkspace sessionId={ID} connection={host(true)} statusBarVisible={false} />);
+  fireEvent.contextMenu(screen.getByText("orders"));
+  const copy = toolItems()[3];
+  expect(copy.disabled).toBe(false);
+  fireEvent.click(copy);
+  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "copy-table", table: { schema: "public", table: "orders" } });
 });
 
 test("a database's menu offers the dump, the restore and the comparisons on that database", () => {

@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import {
-  dbImportInspect, dbImportTable, type DbColumnNode, type DbCsvFormat, type DbCsvPreview, type DbImportColumn,
-  type DbImportProgress, type DbImportSummary,
+  dbImportInspect, dbImportTable, dbWriteEffects, type DbColumnNode, type DbCsvFormat, type DbCsvPreview, type DbImportColumn,
+  type DbImportProgress, type DbImportSummary, type DbWriteEffects,
 } from "@/services/database";
 import { pickImportFile } from "@/services/importFile";
 import { autoMap, setTarget } from "@/lib/database/importModel";
+import { NO_WRITE_EFFECTS } from "@/lib/database/writeEffects";
 import type { TableRef } from "@/lib/database/sql";
 import { tableTarget, useDatabaseStore } from "@/stores/databaseStore";
 import { registerToolDisposer } from "@/stores/databaseTools";
@@ -20,12 +21,14 @@ export interface ImportState extends ToolRunState<DbImportProgress, DbImportSumm
   /** The target table's key the mapping was made for. */
   mappedFor: string | null;
   replace: boolean;
+  /** What writing to the table `key` names reaches beyond its rows. */
+  effects: { key: string; effects: DbWriteEffects } | null;
 }
 
 export const DEFAULT_CSV_FORMAT: DbCsvFormat = Object.freeze({ delimiter: "auto", header: true, null: "empty" });
 
 export const NO_IMPORT: ImportState = Object.freeze({
-  file: null, preview: null, format: DEFAULT_CSV_FORMAT, mapping: [], mappedFor: null, replace: false,
+  file: null, preview: null, format: DEFAULT_CSV_FORMAT, mapping: [], mappedFor: null, replace: false, effects: null,
   ...NO_RUN,
 }) as ImportState;
 
@@ -38,6 +41,8 @@ interface DatabaseImportStore {
   setReplace: (tabId: string, on: boolean) => void;
   /** The target table's columns as last known; a different `key` maps the file afresh. */
   setTargets: (tabId: string, key: string | null, columns: DbColumnNode[]) => void;
+  /** Looks up once per table what writing to it reaches, for the confirmation and the outcome. */
+  loadEffects: (sessionId: string, tabId: string, database: string | null, ref: TableRef) => Promise<void>;
   run: (sessionId: string, tabId: string, ref: TableRef, database: string | null) => Promise<void>;
   cancel: (tabId: string) => Promise<void>;
   dispose: (tabId: string) => Promise<void>;
@@ -55,6 +60,8 @@ const mapFor = (tabId: string, preview: DbCsvPreview | null, format: DbCsvFormat
   const { key, columns } = targetsOf.get(tabId) ?? NO_TARGETS;
   return { mapping: preview ? autoMap(preview.columns, columns, format.header) : [], mappedFor: key };
 };
+
+export const effectsKey = (database: string | null, ref: TableRef) => JSON.stringify([database, ref.schema, ref.table]);
 
 export const useDatabaseImportStore = create<DatabaseImportStore>()((set, get) => {
   const tabs = tabStates<ImportState>(() => get().imports, (imports) => set({ imports }), NO_IMPORT);
@@ -97,6 +104,14 @@ export const useDatabaseImportStore = create<DatabaseImportStore>()((set, get) =
       targetsOf.set(tabId, { key, columns });
       const current = state(tabId);
       if (current && current.mappedFor !== key) edit(tabId, ({ preview, format }) => mapFor(tabId, preview, format));
+    },
+
+    loadEffects: async (sessionId, tabId, database, ref) => {
+      const session = useDatabaseStore.getState().sessions[sessionId];
+      const key = effectsKey(database, ref);
+      if (!session || state(tabId)?.effects?.key === key) return;
+      const effects = await dbWriteEffects(sessionId, database, tableTarget(session.engine, ref)).catch(() => NO_WRITE_EFFECTS);
+      put(tabId, { effects: { key, effects } });
     },
 
     run: async (sessionId, tabId, ref, database) => {

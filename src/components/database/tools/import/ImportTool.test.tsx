@@ -13,13 +13,14 @@ const db = vi.hoisted(() => ({
   dbToolCancel: vi.fn(async () => {}),
   dbCancel: vi.fn(async () => {}),
   dbSchema: vi.fn(async () => ({ schemas: [] })),
+  dbWriteEffects: vi.fn(async (): Promise<DbWriteEffects> => ({ cascades: [], noRollback: null })),
 }));
 vi.mock("@/services/database", () => db);
 const files = vi.hoisted(() => ({ pickImportFile: vi.fn() }));
 vi.mock("@/services/importFile", () => files);
 
 import type { Connection, DatabaseSettings } from "@/types";
-import type { DbCsvPreview, DbImportSummary } from "@/services/database";
+import type { DbCsvPreview, DbImportSummary, DbWriteEffects } from "@/services/database";
 import { activeTab, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { useDatabaseImportStore } from "@/stores/databaseImportStore";
 import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
@@ -55,6 +56,7 @@ afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
   db.dbImportTable.mockReset();
+  db.dbWriteEffects.mockResolvedValue({ cascades: [], noRollback: null });
   useDatabaseImportStore.setState({ imports: {} });
   useDatabaseStore.setState({ sessions: {} });
   const store = useDatabaseStore.getState();
@@ -100,8 +102,22 @@ test("replacing rows always asks, and says every row is deleted first", async ()
   fireEvent.click(screen.getByRole("checkbox", { name: /database.import.replace/ }));
   fireEvent.click(runButton());
   expect(screen.getByText("database.import.replaceTitle")).toBeTruthy();
-  expect(screen.getByText("database.import.replaceMessage")).toBeTruthy();
+  expect(screen.getByText("database.import.replaceMessage database.tools.writes.rollsBack")).toBeTruthy();
   expect(db.dbImportTable).not.toHaveBeenCalled();
+});
+
+test("replacing rows of a table whose deletes cascade, on an engine that never rolls back, says both, and a failure says what stays", async () => {
+  db.dbWriteEffects.mockResolvedValue({ cascades: ["public.lines"], noRollback: "MyISAM" });
+  db.dbImportTable.mockRejectedValueOnce(new Error("disk full"));
+  render(<Tool settings={{}} />);
+  await choose();
+  expect(db.dbWriteEffects).toHaveBeenCalledWith(ID, null, { ...ORDERS, qualify: true });
+  fireEvent.click(screen.getByRole("checkbox", { name: /database.import.replace/ }));
+  fireEvent.click(runButton());
+  expect(screen.getByText("database.import.replaceMessage database.tools.writes.cascades database.tools.writes.noRollback")).toBeTruthy();
+  fireEvent.click(screen.getAllByRole("button", { name: "database.import.button" }).slice(-1)[0]);
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("database.tools.writes.noRollback"));
+  expect(screen.getByRole("alert").textContent).not.toContain("database.import.unchanged");
 });
 
 test("a read-only connection greys Import out with the read-only reason", () => {

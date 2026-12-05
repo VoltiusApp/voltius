@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { DbImportProgress } from "@/services/database";
+import type { DbImportProgress, DbWriteEffects } from "@/services/database";
 import type { ImportState } from "@/stores/databaseImportStore";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { formatNumber } from "@/utils/localeFormat";
+import { afterStop } from "@/lib/database/writeEffects";
 import { SMALL_BUTTON } from "../shared/ToolFrame";
 import { ToolDone, ToolFailed, ToolProgress, elapsedSeconds, percentOf } from "../shared/ToolOutcome";
 
@@ -19,7 +20,9 @@ export function ImportProgress({ progress, onCancel }: { progress: DbImportProgr
   );
 }
 
-export function ImportOutcome({ state, onOpen, retry }: { state: ImportState; onOpen: () => void; retry: ReactNode }) {
+export function ImportOutcome({ state, effects, onOpen, retry }: {
+  state: ImportState; effects: DbWriteEffects; onOpen: () => void; retry: ReactNode;
+}) {
   const { t } = useTranslation();
   const { summary, error } = state;
   if (state.phase === "done" && summary) {
@@ -36,5 +39,5 @@ export function ImportOutcome({ state, onOpen, retry }: { state: ImportState; on
     );
   }
   if (state.phase !== "failed" || !error) return null;
-  return <ToolFailed error={error} cancelled={t("database.import.cancelled")} note={t("database.import.unchanged")} retry={retry} />;
+  return <ToolFailed error={error} cancelled={t("database.import.cancelled")} note={afterStop(t, effects, t("database.import.unchanged"))} retry={retry} />;
 }

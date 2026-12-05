@@ -643,7 +643,7 @@
       "productionMessage": "Řádky ze souboru se zapíšou do {{table}} na {{name}} ({{environment}}).",
       "productionTitle": "Importovat do produkce?",
       "replaceTitle": "Nahradit všechny řádky {{table}}?",
-      "replaceMessage": "Nejdřív se smažou všechny existující řádky {{table}}, potom se přidají řádky ze souboru. Pokud import selže nebo ho zrušíte, nic se nezmění.",
+      "replaceMessage": "Nejdřív se smažou všechny existující řádky {{table}}, potom se přidají řádky ze souboru.",
       "blocked": {
         "readOnly": "Import je vypnutý: toto připojení je jen pro čtení",
         "disconnected": "Pro import se připojte k databázi",
@@ -822,6 +822,15 @@
       "dataDiff": {
         "title": "Porovnat data",
         "description": "Porovnat řádky tabulky ve dvou databázích a získat SQL, které jednu sladí s druhou"
+      },
+      "copyTable": {
+        "title": "Kopírovat tabulku",
+        "description": "Zkopírovat strukturu a řádky tabulky do jiné databáze nebo schématu, na tomto nebo jiném připojení"
+      },
+      "writes": {
+        "cascades": "Smazání řádků {{table}} smaže i řádky, které na ně odkazují, v {{tables}} (ON DELETE CASCADE).",
+        "noRollback": "Tabulky {{engine}} se nevracejí zpět: co se smazalo nebo zapsalo před selháním nebo zrušením, zůstane.",
+        "rollsBack": "Pokud selže nebo bude zrušeno, nic se nezmění."
       }
     },
     "diff": {
@@ -975,6 +984,125 @@
       "skipDeletesHint": "SQL nechá beze změny řádky, které jsou jen v cíli",
       "deletesSkipped": "SQL nechá beze změny řádky, které jsou jen v {{name}}",
       "cascades": "Smazání řádků zde smaže i řádky v {{tables}} (ON DELETE CASCADE): zaškrtněte Vynechat mazání a porovnejte znovu, abyste je zachovali"
+    },
+    "copy": {
+      "sides": "Kopírovat",
+      "sourceHint": "odsud se řádky čtou",
+      "targetHint": "sem se řádky zapisují",
+      "copyTo": "Kopírovat do",
+      "direction": "Kopírovat z {{source}} do {{target}}",
+      "table": "Tabulka",
+      "chooseTable": "Vyberte tabulku…",
+      "tablesLoading": "Načítání tabulek…",
+      "noTables": "Žádné tabulky ke kopírování",
+      "targetName": "Název cílové tabulky",
+      "modeTitle": "Režim",
+      "mode": {
+        "create": "Vytvořit",
+        "append": "Připojit",
+        "replace": "Nahradit"
+      },
+      "modeHint": {
+        "create": "Vytvořit tabulku v cíli a pak do ní zkopírovat řádky",
+        "append": "Přidat řádky do existující tabulky",
+        "replace": "Smazat řádky existující tabulky a pak kopírovat, v jedné transakci"
+      },
+      "plan": "Plán",
+      "notYet": "Vyberte tabulku a cíl a uvidíte, co kopírování udělá",
+      "planning": "Plánování kopírování…",
+      "createScript": "Tabulka se vytvoří pomocí",
+      "skipped_one": "Nezkopírováno, protože cílová tabulka nemá sloupec tohoto názvu: {{columns}}",
+      "skipped_few": "Nezkopírovány, protože cílová tabulka nemá sloupce těchto názvů: {{columns}}",
+      "skipped_many": "Nezkopírováno, protože cílová tabulka nemá sloupce těchto názvů: {{columns}}",
+      "skipped_other": "Nezkopírovány, protože cílová tabulka nemá sloupce těchto názvů: {{columns}}",
+      "note": {
+        "storedAsText": "Uloženo jako text: cíl nemá odpovídající typ",
+        "losesTimeZone": "Ztrácí časové pásmo",
+        "losesPrecision": "Může ztratit přesnost",
+        "losesTime": "Ztrácí denní čas",
+        "losesDate": "Ztrácí datum",
+        "limitsLength": "Omezeno na {{length}} znaků",
+        "limitsBytes": "Omezeno na {{length}} bajtů",
+        "outOfRow": "Uloženo jako LONGTEXT nebo LONGBLOB, protože řádek MySQL pojme nejvýše 65 535 bajtů",
+        "identityAsPlain": "{{column}} se stane prostým celým číslem: identita se do jiného enginu nekopíruje",
+        "computedAsValues": "{{column}} se ve zdroji počítá: její hodnoty se zkopírují do prostého sloupce",
+        "computedByTarget": "{{column}} počítá cíl, proto se nekopíruje",
+        "defaultDropped": "Výchozí hodnota {{column}} ({{default}}) se nekopíruje",
+        "foreignKeyNotCopied": "Cizí klíč ({{columns}}) na {{references}} se nekopíruje",
+        "constraintNotCopied": "{{constraint}} ({{columns}}) se nekopíruje",
+        "constraintNotCopiedBare": "{{constraint}} se nekopíruje",
+        "indexNotCopied": "Index {{name}} se nekopíruje",
+        "targetDefaults": "Ponechány na výchozích hodnotách cíle, protože zdroj tyto sloupce nemá: {{columns}}",
+        "createNotTransactional": "CREATE TABLE se potvrdí okamžitě: pokud kopírování selže, tabulka se znovu smaže, ale při ztrátě spojení může zůstat",
+        "deleteCascades": "Nahrazení smaže řádky cíle a s nimi i řádky, které na ně odkazují, v {{tables}} (ON DELETE CASCADE)",
+        "notTransactional": "Tabulky {{engine}} se nevracejí zpět: pokud kopírování selže nebo bude zrušeno, co už smazalo nebo zapsalo, zůstane",
+        "checksNotCopied": "Omezení CHECK se nekopírují: SQLite je nehlásí",
+        "autoincrementNotCopied": "AUTOINCREMENT se nekopíruje: SQLite ho nehlásí"
+      },
+      "refused": {
+        "sameTable": "Toto je kopírovaná tabulka: vyberte jiný cíl nebo název",
+        "tableExists": "Cílová tabulka už existuje: připojte k ní řádky, nebo nahraďte její řádky",
+        "tableMissing": "Cílová tabulka zatím neexistuje: vytvořte ji",
+        "notATable": "Cíl je pohled, ne tabulka",
+        "missingValues": "Cílová tabulka potřebuje hodnoty pro {{columns}}, které zdroj nemá a které nemají výchozí hodnotu",
+        "noColumns": "Žádný sloupec zdroje nemá v cílové tabulce sloupec stejného názvu"
+      },
+      "blocked": {
+        "noTable": "Vyberte tabulku ke kopírování",
+        "targetHost": "Karta cílové databáze je zavřená: znovu ji otevřete a zkuste to znovu",
+        "readOnly": "{{name}} je jen pro čtení: nelze do ní nic kopírovat",
+        "noName": "Pojmenujte cílovou tabulku",
+        "planning": "Počkejte, až bude kopírování naplánováno",
+        "planFailed": "Kopírování nešlo naplánovat: viz chyba",
+        "noPlan": "Dostupné, jakmile bude kopírování naplánováno",
+        "disconnected": "Připojte se k databázi, abyste z ní mohli kopírovat",
+        "noDatabase": "Nejprve vyberte databázi",
+        "noOther": "Vyberte databázi, do které se kopíruje",
+        "noSchema": "{{name}} nemá schéma, do kterého by šlo kopírovat",
+        "busy": "Počkejte, až doběhne spuštěný dotaz, export nebo nástroj",
+        "otherBusy": "Počkejte, až {{name}} dokončí spuštěný dotaz",
+        "loading": "Počkejte, až se načtou tabulky",
+        "running": "Počkejte, až kopírování skončí"
+      },
+      "run": {
+        "create": "Vytvořit {{table}} a kopírovat",
+        "append": "Kopírovat do {{table}}",
+        "replace": "Nahradit řádky {{table}}"
+      },
+      "copying": "Kopírování…",
+      "reading_one": "Přečten {{n}} řádek z {{name}} ({{size}})",
+      "reading_few": "Přečteny {{n}} řádky z {{name}} ({{size}})",
+      "reading_many": "Přečteno {{n}} řádku z {{name}} ({{size}})",
+      "reading_other": "Přečteno {{n}} řádků z {{name}} ({{size}})",
+      "writing_one": "Zapsáno {{n}} z {{total}} řádku do {{name}}",
+      "writing_few": "Zapsáno {{n}} z {{total}} řádků do {{name}}",
+      "writing_many": "Zapsáno {{n}} z {{total}} řádku do {{name}}",
+      "writing_other": "Zapsáno {{n}} z {{total}} řádků do {{name}}",
+      "done_one": "Zkopírován {{n}} řádek do {{table}} za {{seconds}} s",
+      "done_few": "Zkopírovány {{n}} řádky do {{table}} za {{seconds}} s",
+      "done_many": "Zkopírováno {{n}} řádku do {{table}} za {{seconds}} s",
+      "done_other": "Zkopírováno {{n}} řádků do {{table}} za {{seconds}} s",
+      "doneCreated_one": "Vytvořena {{table}} a zkopírován {{n}} řádek za {{seconds}} s",
+      "doneCreated_few": "Vytvořena {{table}} a zkopírovány {{n}} řádky za {{seconds}} s",
+      "doneCreated_many": "Vytvořena {{table}} a zkopírováno {{n}} řádku za {{seconds}} s",
+      "doneCreated_other": "Vytvořena {{table}} a zkopírováno {{n}} řádků za {{seconds}} s",
+      "doneReplaced_one": "Zkopírován {{n}} řádek do {{table}} za {{seconds}} s, nahrazeno: {{replaced}}",
+      "doneReplaced_few": "Zkopírovány {{n}} řádky do {{table}} za {{seconds}} s, nahrazeno: {{replaced}}",
+      "doneReplaced_many": "Zkopírováno {{n}} řádku do {{table}} za {{seconds}} s, nahrazeno: {{replaced}}",
+      "doneReplaced_other": "Zkopírováno {{n}} řádků do {{table}} za {{seconds}} s, nahrazeno: {{replaced}}",
+      "doneReplacedAll_one": "Řádky {{table}} nahrazeny {{n}} zkopírovaným řádkem za {{seconds}} s",
+      "doneReplacedAll_few": "Řádky {{table}} nahrazeny {{n}} zkopírovanými řádky za {{seconds}} s",
+      "doneReplacedAll_many": "Řádky {{table}} nahrazeny {{n}} zkopírovaného řádku za {{seconds}} s",
+      "doneReplacedAll_other": "Řádky {{table}} nahrazeny {{n}} zkopírovanými řádky za {{seconds}} s",
+      "openTarget": "Otevřít cílovou tabulku",
+      "cancelled": "Kopírování zrušeno.",
+      "unchanged": "Do cíle se nic nezapsalo.",
+      "productionTitle": "Kopírovat do produkce?",
+      "productionMessage": "Řádky se zapíší do {{table}} na {{name}} ({{environment}}).",
+      "replaceTitle": "Nahradit všechny řádky {{table}}?",
+      "replaceMessage": "Všechny existující řádky {{table}} se nejprve smažou, pak se zkopírují řádky zdroje.",
+      "noOthers": "Žádná databáze ke kopírování: připojte se k jiné databázi nebo zobrazte víc databází tohoto připojení",
+      "planAgain": "Naplánovat znovu"
     }
   }
 }

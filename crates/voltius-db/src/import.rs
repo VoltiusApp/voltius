@@ -344,11 +344,10 @@ pub(crate) fn batch_rows(engine: Engine, columns: usize) -> usize {
     (params / columns.max(1)).clamp(1, MAX_BATCH_ROWS)
 }
 
-pub(crate) fn cancelled() -> DbError {
-    DbError::new(
-        DbErrorKind::Cancelled,
-        "Import cancelled; nothing was written",
-    )
+/// `what` names the run: "Import", "Copy".
+pub(crate) fn cancelled(what: &str) -> DbError {
+    let message = format!("{what} cancelled; nothing was written");
+    DbError::new(DbErrorKind::Cancelled, message)
 }
 
 pub(crate) fn grouped(n: u64) -> String {
@@ -363,14 +362,14 @@ pub(crate) fn grouped(n: u64) -> String {
     out
 }
 
-pub(crate) fn failed_rows(e: DbError, first: u64, last: u64) -> DbError {
+pub(crate) fn failed_rows(e: DbError, what: &str, first: u64, last: u64) -> DbError {
     let rows = if first == last {
         format!("row {}", grouped(first))
     } else {
         format!("rows {}–{}", grouped(first), grouped(last))
     };
     DbError {
-        message: format!("Import failed on {rows}: {}", e.message),
+        message: format!("{what} failed on {rows}: {}", e.message),
         ..e
     }
 }
@@ -685,10 +684,11 @@ pub(crate) mod tests {
     #[test]
     fn row_ranges_use_thousands_separators() {
         let e = DbError::new(DbErrorKind::Syntax, "boom");
-        let named = failed_rows(e.clone(), 1_001, 1_500);
+        let named = failed_rows(e.clone(), "Import", 1_001, 1_500);
         assert_eq!(named.message, "Import failed on rows 1,001–1,500: boom");
         assert_eq!(named.kind, DbErrorKind::Syntax);
-        assert_eq!(failed_rows(e, 7, 7).message, "Import failed on row 7: boom");
+        let one = failed_rows(e, "Copy", 7, 7);
+        assert_eq!(one.message, "Copy failed on row 7: boom");
         assert_eq!(grouped(1_234_567), "1,234,567");
         assert_eq!(grouped(999), "999");
     }

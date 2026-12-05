@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { endpointKey } from "@/lib/database/diffModel";
@@ -28,17 +29,23 @@ function SchemaSelect({ end, busy, onSchema }: { end: DiffEnd; busy: string | un
   );
 }
 
-export function DiffSidesSection({ view, tabId, actions }: { view: DiffSidesView; tabId: string; actions: DiffSideActions }) {
+export function DiffSidesSection({ view, tabId, actions, swap = true, extra = {} }: {
+  view: DiffSidesView;
+  tabId: string;
+  actions: DiffSideActions;
+  swap?: boolean;
+  extra?: Partial<Record<"source" | "target", ReactNode>>;
+}) {
   const { t } = useTranslation();
-  const { options, other, tabEnd, source, target, busy } = view;
+  const { options, other, tabEnd, source, target, busy, texts } = view;
   const none = options.length === 0;
   const picker = (
     <FormSelect
       className="w-full"
-      title={t("database.diff.compareWith")}
-      ariaLabel={t("database.diff.compareWith")}
+      title={t(texts.pick)}
+      ariaLabel={t(texts.pick)}
       disabled={!!busy || none}
-      tooltip={busy ?? (none ? t("database.diff.noOthers") : undefined)}
+      tooltip={busy ?? (none ? t(texts.noOthers) : undefined)}
       value={other ? endpointKey(other.endpoint) : ""}
       options={[
         { value: "", label: t("database.diff.chooseOther"), disabled: true },
@@ -54,33 +61,36 @@ export function DiffSidesSection({ view, tabId, actions }: { view: DiffSidesView
     <div data-diff-side={role} className={`flex flex-col gap-1.5 px-3 py-2.5 ${role === "target" ? DIVIDED : ""}`}>
       <span className="text-xs text-(--t-text-secondary)">
         <span className="font-semibold">{t(`database.diff.${role}`)}</span>
-        <span className="text-(--t-text-dim)"> · {t(`database.diff.${role}Hint`)}</span>
+        <span className="text-(--t-text-dim)"> · {t(role === "source" ? texts.sourceHint : texts.targetHint)}</span>
       </span>
       {end?.side === "tab"
         ? <span className="truncate text-sm font-medium text-(--t-text-primary)" title={tabEnd.name}>{tabEnd.name}</span>
         : picker}
       {end && <SchemaSelect end={end} busy={busy} onSchema={(schema) => actions.setSchema(tabId, end.side, schema)} />}
+      {extra[role]}
     </div>
   );
   return (
-    <ToolSection title={t("database.diff.sides")}>
+    <ToolSection title={t(texts.title)}>
       {row("source", source)}
-      <div className={`flex items-center px-3 py-1.5 ${DIVIDED}`}>
-        <ToolbarButton
-          data-diff-swap
-          icon="lucide:arrow-up-down"
-          iconSize={14}
-          className={SMALL_BUTTON}
-          label={t("database.diff.swap")}
-          aria-disabled={!!busy || undefined}
-          title={busy}
-          onClick={() => { if (!busy) actions.swap(tabId); }}
-        />
-      </div>
+      {swap && (
+        <div className={`flex items-center px-3 py-1.5 ${DIVIDED}`}>
+          <ToolbarButton
+            data-diff-swap
+            icon="lucide:arrow-up-down"
+            iconSize={14}
+            className={SMALL_BUTTON}
+            label={t("database.diff.swap")}
+            aria-disabled={!!busy || undefined}
+            title={busy}
+            onClick={() => { if (!busy) actions.swap(tabId); }}
+          />
+        </div>
+      )}
       {row("target", target)}
-      {none && <ToolNote data-diff-note="no-others">{t("database.diff.noOthers")}</ToolNote>}
+      {none && <ToolNote data-diff-note="no-others">{t(texts.noOthers)}</ToolNote>}
       {source && target && (
-        <ToolNote data-diff-direction>{t("database.diff.direction", { source: source.name, target: target.name })}</ToolNote>
+        <ToolNote data-diff-direction>{t(texts.direction, { source: source.name, target: target.name })}</ToolNote>
       )}
     </ToolSection>
   );
