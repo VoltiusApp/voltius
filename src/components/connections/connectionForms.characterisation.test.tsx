@@ -898,7 +898,7 @@ test("back_to_tcp_clears_the_socket_path", () => {
   renderSsh({ initial: conn({ connection_type: "database", host: "/run/mysqld/mysqld.sock", port: 3306, database: { engine: "mariadb" } }) });
   fireEvent.click(screen.getByText("database.form.routeTcp"));
   expect(document.querySelector("[data-database-socket]")).toBeNull();
-  expect((screen.getByPlaceholderText("connections.form.hostPlaceholder") as HTMLInputElement).value).toBe("");
+  expect((screen.getByPlaceholderText("database.form.hostPlaceholder") as HTMLInputElement).value).toBe("");
   expect(screen.getByText("database.form.sectionTls")).toBeTruthy();
 });
 
@@ -909,7 +909,7 @@ const socketInput = () => document.querySelector("[data-database-socket]") as HT
 test("clicking the selected route keeps the host", () => {
   renderSsh({ initial: conn({ connection_type: "database", host: "db.internal", port: 3306, database: { engine: "mariadb" } }) });
   fireEvent.click(screen.getByText("database.form.routeTcp"));
-  expect((screen.getByPlaceholderText("connections.form.hostPlaceholder") as HTMLInputElement).value).toBe("db.internal");
+  expect((screen.getByPlaceholderText("database.form.hostPlaceholder") as HTMLInputElement).value).toBe("db.internal");
   cleanup();
   renderSsh({ initial: socketHost("/srv/db.sock") });
   fireEvent.click(screen.getByText("database.form.routeSocket"));
