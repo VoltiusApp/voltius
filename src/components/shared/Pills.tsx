@@ -6,6 +6,7 @@ export interface PillOption<T extends string> {
   label: string;
   icon?: string;
   disabled?: boolean;
+  title?: string;
 }
 
 export function Pills<T extends string>({
@@ -66,6 +67,7 @@ export function Pills<T extends string>({
           key={opt.value}
           type="button"
           disabled={opt.disabled}
+          title={opt.title}
           onClick={() => !opt.disabled && onChange(opt.value)}
           className="relative z-10 flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
           style={{

@@ -379,7 +379,8 @@
       "views": {
         "data": "Data",
         "structure": "Structure",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Relations"
       },
       "refresh": "Refresh",
       "refreshTip": "Reload this view",
@@ -417,7 +418,10 @@
         "columns": "Columns",
         "definition": "Definition",
         "kind": "Kind",
-        "timing": "Timing"
+        "timing": "Timing",
+        "table": "Table",
+        "rules": "Rules",
+        "constraint": "Constraint"
       },
       "flag": {
         "primaryKey": "PK",
@@ -465,7 +469,17 @@
       "searchAll": "Search all {{n}} rows for “{{text}}”",
       "searchAllNoCount": "Search all rows for “{{text}}”",
       "approx": "~{{n}}",
-      "needsConnection": "Connect to the database first."
+      "needsConnection": "Connect to the database first.",
+      "relations": {
+        "references": "References",
+        "referencedBy": "Referenced by",
+        "none": "No foreign keys go out of or into this table.",
+        "viewHasNone": "Views have no foreign keys.",
+        "summary": "References: {{references}} · Referenced by: {{referencedBy}}",
+        "loading": "Reading the foreign keys that point at this table…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {

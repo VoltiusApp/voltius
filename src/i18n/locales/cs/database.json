@@ -415,7 +415,8 @@
       "views": {
         "data": "Data",
         "structure": "Struktura",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Vazby"
       },
       "refresh": "Obnovit",
       "refreshTip": "Znovu načíst toto zobrazení",
@@ -461,7 +462,10 @@
         "columns": "Sloupce",
         "definition": "Definice",
         "kind": "Druh",
-        "timing": "Časování"
+        "timing": "Časování",
+        "table": "Tabulka",
+        "rules": "Pravidla",
+        "constraint": "Omezení"
       },
       "flag": {
         "primaryKey": "PK",
@@ -519,7 +523,17 @@
       "searchAll": "Hledat „{{text}}“ ve všech řádcích ({{n}})",
       "searchAllNoCount": "Hledat „{{text}}“ ve všech řádcích",
       "approx": "~{{n}}",
-      "needsConnection": "Nejprve se připojte k databázi."
+      "needsConnection": "Nejprve se připojte k databázi.",
+      "relations": {
+        "references": "Odkazuje na",
+        "referencedBy": "Odkazují sem",
+        "none": "Z této tabulky ani do ní nevedou žádné cizí klíče.",
+        "viewHasNone": "Pohledy nemají cizí klíče.",
+        "summary": "Odkazuje na: {{references}} · Odkazují sem: {{referencedBy}}",
+        "loading": "Načítání cizích klíčů, které odkazují na tuto tabulku…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {

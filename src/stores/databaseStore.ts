@@ -2,9 +2,10 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import {
   dbApplyChanges, dbCancel, dbClose, dbDatabases, dbDescribeTable, dbEditSource, dbEndTransaction, dbExecute, dbExportTable, dbObjectDefinition,
-  dbObjectNames, dbPreviewChanges, dbSchema, dbStatements, dbTableCount, dbTableQueryText, dbTableRows, dbTableValues, dbTransactionState,
+  dbObjectNames, dbPreviewChanges, dbSchema, dbStatements, dbTableCount, dbTableQueryText, dbTableReferences, dbTableRows, dbTableValues,
+  dbTransactionState,
   type DbRisk, type DbRowFilter, type DbRowsRequest, type DbSort, type DbStatement, type DbTableName, type DbColumn, type DbDatabases,
-  type DbEditSource, type DbEvent, type DbExecSummary, type DbObjectRef, type DbSchemaTree, type DbTableDetails, type DbTableExportFormat,
+  type DbEditSource, type DbEvent, type DbExecSummary, type DbIncomingKey, type DbObjectRef, type DbSchemaTree, type DbTableDetails, type DbTableExportFormat,
   type DbTableNode, type DbTxState, type DbValue,
 } from "@/services/database";
 import { qualifiesTable, statementAt, type TableRef } from "@/lib/database/sql";
@@ -73,7 +74,10 @@ export interface DbQueryTab extends DbTabDraft {
   resultTable: TableRef | null;
   details: DbTableDetails | null;
   detailsError: Error | null;
+  /** Also covers `references` while they load. */
   detailsLoading: boolean;
+  references: DbIncomingKey[] | null;
+  referencesError: Error | null;
   /** Drafted text waiting for this tab's editor to mount; it lands there as one undo step. */
   pendingDraft: string | null;
   /** The statement that produced `result`, re-run after its edits are applied. */
@@ -267,6 +271,9 @@ export const objectNamesOf = (s: DbSessionState, database: string | null): DbSch
 export const objectTree = (s: DbSessionState, database: string | null): DbSchemaTree | null =>
   schemaOf(s, database).tree ?? objectNamesOf(s, database)?.tree ?? null;
 
+export const tableKind = (s: DbSessionState, database: string | null, ref: TableRef): DbTableNode["kind"] | undefined =>
+  findTable(objectTree(s, database), ref.schema, ref.table)?.table.kind;
+
 export const objectsLoading = (s: DbSessionState, database: string | null): boolean =>
   schemaOf(s, database).loading || !!objectNamesOf(s, database)?.loading;
 
@@ -410,6 +417,8 @@ const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab =
   details: null,
   detailsError: null,
   detailsLoading: false,
+  references: null,
+  referencesError: null,
   table: null,
   view: "data",
   pendingDraft: null,
@@ -852,22 +861,38 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     await fetchChunk(sessionId, tabId, walk, keep);
   };
 
-  const describe = async (sessionId: string, database: string | null, ref: TableRef) => {
+  const read = async <T>(sessionId: string, database: string | null, call: () => Promise<T>) => {
     try {
-      return { details: await dbDescribeTable(sessionId, database, ref), error: null };
+      return { value: await call(), error: null };
     } catch (e) {
       const error = failed(sessionId, database, e);
       await resyncTransaction(sessionId, database, false);
-      return { details: null, error };
+      return { value: null, error };
     }
   };
 
-  const loadDetails = async (sessionId: string, tabId: string) => {
+  const needsReferences = (tab: DbQueryTab) => tab.view === "relations" && !tab.references && !tab.referencesError;
+
+  const loadDetails = async (sessionId: string, tabId: string, force: boolean): Promise<void> => {
     const tab = tabIn(sessionId, tabId);
     if (!tab?.table || tab.detailsLoading || !isConnected(sessionId)) return;
-    patch(sessionId, tabId, { detailsLoading: true, detailsError: null });
-    const { details, error } = await describe(sessionId, tab.database, tab.table);
-    patch(sessionId, tabId, error ? { detailsError: error, detailsLoading: false } : { details, detailsLoading: false });
+    const { database } = tab;
+    const table = tab.table;
+    const wantDetails = force || (!tab.details && !tab.detailsError);
+    const wantReferences = needsReferences(tab) || (force && tab.view === "relations");
+    if (!wantDetails && !wantReferences) return;
+    patch(sessionId, tabId, { detailsLoading: true, ...(wantDetails ? { detailsError: null } : {}), ...(wantReferences ? { referencesError: null } : {}) });
+    const [details, references] = await Promise.all([
+      wantDetails ? read(sessionId, database, () => dbDescribeTable(sessionId, database, table)) : null,
+      wantReferences ? read(sessionId, database, () => dbTableReferences(sessionId, database, table)) : null,
+    ]);
+    patch(sessionId, tabId, {
+      detailsLoading: false,
+      ...(details && (details.error ? { detailsError: details.error } : { details: details.value })),
+      ...(references && (references.error ? { referencesError: references.error } : { references: references.value })),
+    });
+    const now = tabIn(sessionId, tabId);
+    if (now && needsReferences(now)) await loadDetails(sessionId, tabId, false);
   };
 
   const showView = async (sessionId: string, tabId: string, view: DbTableView) => {
@@ -879,14 +904,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     const tab = tabIn(sessionId, tabId);
     if (!tab?.table) return;
     if (tab.view !== "data") {
-      await Promise.all([
-        force || (!tab.details && !tab.detailsError) ? loadDetails(sessionId, tabId) : undefined,
-        get().loadSchema(sessionId, tab.database),
-      ]);
+      await Promise.all([loadDetails(sessionId, tabId, force), get().loadSchema(sessionId, tab.database)]);
     } else {
       if (force || (!tab.result && !tab.runError && !tab.browse)) await loadTableData(sessionId, tabId);
-      const now = tabIn(sessionId, tabId);
-      if (now && !now.details && !now.detailsError) await loadDetails(sessionId, tabId);
+      await loadDetails(sessionId, tabId, false);
     }
   };
 
@@ -963,7 +984,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     setRowLimit: (sessionId, rowLimit) => patchActive(sessionId, { rowLimit }),
     setResultsFilter: (sessionId, resultsFilter) => patchActive(sessionId, { resultsFilter }),
     dismissRunError: (sessionId) => patchActive(sessionId, { runError: null }),
-    dismissDetailsError: (sessionId) => patchActive(sessionId, { detailsError: null }),
+    dismissDetailsError: (sessionId) => patchActive(sessionId, { detailsError: null, referencesError: null }),
 
     loadDatabases: (sessionId, force = false) => {
       const s = session(sessionId);
@@ -1013,9 +1034,9 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (known?.loading || known?.details) return;
       const pending: DbTableDetailsState = { details: null, error: null, loading: true };
       patchSession(sessionId, (cur) => ({ tableDetails: { ...cur.tableDetails, [key]: pending } }));
-      const outcome = await describe(sessionId, database, ref);
+      const { value: details, error } = await read(sessionId, database, () => dbDescribeTable(sessionId, database, ref));
       patchSession(sessionId, (cur) =>
-        cur.tableDetails[key] === pending ? { tableDetails: { ...cur.tableDetails, [key]: { ...outcome, loading: false } } } : {});
+        cur.tableDetails[key] === pending ? { tableDetails: { ...cur.tableDetails, [key]: { details, error, loading: false } } } : {});
     },
 
     loadObjectNames: async (sessionId, names) => {
@@ -1077,7 +1098,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const tab = tabIn(sessionId, tabId);
       if (!s || !tab || tab.table || tab.tool || closeGuard(tab)) return false;
       const database = canonicalDatabase(s, name);
-      if (tab.database !== database) patch(sessionId, tabId, { ...NO_RESULT, details: null, detailsError: null, database });
+      if (tab.database !== database) patch(sessionId, tabId, { ...NO_RESULT, details: null, detailsError: null, references: null, referencesError: null, database });
       return true;
     },
 
@@ -1131,7 +1152,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const s = session(sessionId);
       if (!s) return;
       const canonical = canonicalDatabase(s, database);
-      const kind = known ?? findTable(objectTree(s, canonical), ref.schema, ref.table)?.table.kind ?? "table";
+      const kind = known ?? tableKind(s, canonical, ref) ?? "table";
       remember(s, tableObjectKey(ref, kind, canonical));
       await showView(sessionId, tableTab(sessionId, s, ref, database), view);
     },

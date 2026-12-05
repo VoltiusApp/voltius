@@ -397,7 +397,8 @@
       "views": {
         "data": "Données",
         "structure": "Structure",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Relations"
       },
       "refresh": "Actualiser",
       "refreshTip": "Recharger cette vue",
@@ -439,7 +440,10 @@
         "columns": "Colonnes",
         "definition": "Définition",
         "kind": "Type",
-        "timing": "Moment"
+        "timing": "Moment",
+        "table": "Table",
+        "rules": "Règles",
+        "constraint": "Contrainte"
       },
       "flag": {
         "primaryKey": "PK",
@@ -492,7 +496,17 @@
       "searchAll": "Rechercher « {{text}} » dans les {{n}} lignes",
       "searchAllNoCount": "Rechercher « {{text}} » dans toutes les lignes",
       "approx": "~{{n}}",
-      "needsConnection": "Connectez-vous d’abord à la base de données."
+      "needsConnection": "Connectez-vous d’abord à la base de données.",
+      "relations": {
+        "references": "Référence",
+        "referencedBy": "Référencée par",
+        "none": "Aucune clé étrangère ne part de cette table ni n'y mène.",
+        "viewHasNone": "Les vues n'ont pas de clés étrangères.",
+        "summary": "Référence : {{references}} · Référencée par : {{referencedBy}}",
+        "loading": "Lecture des clés étrangères qui pointent vers cette table…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {

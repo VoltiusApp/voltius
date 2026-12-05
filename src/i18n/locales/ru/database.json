@@ -415,7 +415,8 @@
       "views": {
         "data": "Данные",
         "structure": "Структура",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Связи"
       },
       "refresh": "Обновить",
       "refreshTip": "Перезагрузить это представление",
@@ -461,7 +462,10 @@
         "columns": "Столбцы",
         "definition": "Определение",
         "kind": "Вид",
-        "timing": "Срабатывание"
+        "timing": "Срабатывание",
+        "table": "Таблица",
+        "rules": "Правила",
+        "constraint": "Ограничение"
       },
       "flag": {
         "primaryKey": "PK",
@@ -519,7 +523,17 @@
       "searchAll": "Искать «{{text}}» во всех строках ({{n}})",
       "searchAllNoCount": "Искать «{{text}}» во всех строках",
       "approx": "~{{n}}",
-      "needsConnection": "Сначала подключитесь к базе данных."
+      "needsConnection": "Сначала подключитесь к базе данных.",
+      "relations": {
+        "references": "Ссылается на",
+        "referencedBy": "На неё ссылаются",
+        "none": "У этой таблицы нет ни исходящих, ни входящих внешних ключей.",
+        "viewHasNone": "У представлений нет внешних ключей.",
+        "summary": "Ссылается на: {{references}} · На неё ссылаются: {{referencedBy}}",
+        "loading": "Чтение внешних ключей, ссылающихся на эту таблицу…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {

@@ -379,7 +379,8 @@
       "views": {
         "data": "Veri",
         "structure": "Yapı",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "İlişkiler"
       },
       "refresh": "Yenile",
       "refreshTip": "Bu görünümü yeniden yükle",
@@ -417,7 +418,10 @@
         "columns": "Sütunlar",
         "definition": "Tanım",
         "kind": "Çeşit",
-        "timing": "Zamanlama"
+        "timing": "Zamanlama",
+        "table": "Tablo",
+        "rules": "Kurallar",
+        "constraint": "Kısıtlama"
       },
       "flag": {
         "primaryKey": "PK",
@@ -465,7 +469,17 @@
       "searchAll": "Tüm {{n}} satırda “{{text}}” ara",
       "searchAllNoCount": "Tüm satırlarda “{{text}}” ara",
       "approx": "~{{n}}",
-      "needsConnection": "Önce veritabanına bağlanın."
+      "needsConnection": "Önce veritabanına bağlanın.",
+      "relations": {
+        "references": "Başvurduğu tablolar",
+        "referencedBy": "Başvuran tablolar",
+        "none": "Bu tablodan çıkan ya da bu tabloya gelen yabancı anahtar yok.",
+        "viewHasNone": "Görünümlerin yabancı anahtarı olmaz.",
+        "summary": "Başvurduğu: {{references}} · Başvuran: {{referencedBy}}",
+        "loading": "Bu tabloyu gösteren yabancı anahtarlar okunuyor…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {

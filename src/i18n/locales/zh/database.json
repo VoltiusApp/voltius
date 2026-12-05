@@ -361,7 +361,8 @@
       "views": {
         "data": "数据",
         "structure": "结构",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "关系"
       },
       "refresh": "刷新",
       "refreshTip": "重新加载此视图",
@@ -395,7 +396,10 @@
         "columns": "列",
         "definition": "定义",
         "kind": "类别",
-        "timing": "时机"
+        "timing": "时机",
+        "table": "表",
+        "rules": "规则",
+        "constraint": "约束"
       },
       "flag": {
         "primaryKey": "PK",
@@ -438,7 +442,17 @@
       "searchAll": "在全部 {{n}} 行中搜索“{{text}}”",
       "searchAllNoCount": "在所有行中搜索“{{text}}”",
       "approx": "约 {{n}}",
-      "needsConnection": "请先连接数据库。"
+      "needsConnection": "请先连接数据库。",
+      "relations": {
+        "references": "引用",
+        "referencedBy": "被引用",
+        "none": "没有从此表引出或指向此表的外键。",
+        "viewHasNone": "视图没有外键。",
+        "summary": "引用：{{references}} · 被引用：{{referencedBy}}",
+        "loading": "正在读取指向此表的外键…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {

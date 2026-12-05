@@ -379,7 +379,8 @@
       "views": {
         "data": "Daten",
         "structure": "Struktur",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Beziehungen"
       },
       "refresh": "Aktualisieren",
       "refreshTip": "Diese Ansicht neu laden",
@@ -417,7 +418,10 @@
         "columns": "Spalten",
         "definition": "Definition",
         "kind": "Art",
-        "timing": "Zeitpunkt"
+        "timing": "Zeitpunkt",
+        "table": "Tabelle",
+        "rules": "Regeln",
+        "constraint": "Constraint"
       },
       "flag": {
         "primaryKey": "PK",
@@ -465,7 +469,17 @@
       "searchAll": "Alle {{n}} Zeilen nach „{{text}}“ durchsuchen",
       "searchAllNoCount": "Alle Zeilen nach „{{text}}“ durchsuchen",
       "approx": "~{{n}}",
-      "needsConnection": "Zuerst mit der Datenbank verbinden."
+      "needsConnection": "Zuerst mit der Datenbank verbinden.",
+      "relations": {
+        "references": "Verweist auf",
+        "referencedBy": "Referenziert von",
+        "none": "Keine Fremdschlüssel führen aus dieser Tabelle heraus oder in sie hinein.",
+        "viewHasNone": "Ansichten haben keine Fremdschlüssel.",
+        "summary": "Verweist auf: {{references}} · Referenziert von: {{referencedBy}}",
+        "loading": "Fremdschlüssel, die auf diese Tabelle zeigen, werden gelesen…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {
