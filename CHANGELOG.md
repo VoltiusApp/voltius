@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compare the structure of two databases, or one table's rows across them, and get the SQL that makes one match the other, on desktop and mobile. The databases can be on the same server or on two open database hosts. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Copy a table, structure and rows, to another database, schema or open database host, across PostgreSQL, MySQL, MariaDB, SQL Server and SQLite where the column types map, with a preview of the table it will create and notes for anything that changes on the way, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Server monitor for PostgreSQL, MySQL, MariaDB and SQL Server: live sessions and running queries, locks and who blocks whom, with Cancel query and End session behind a confirmation, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Users and privileges for PostgreSQL, MySQL, MariaDB and SQL Server: users, roles and logins with their memberships and grants; create, drop, change password, enable or disable login, grant and revoke, each confirmed with the SQL it runs, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 
 ## [0.90.1] - 2026-12-03
 
