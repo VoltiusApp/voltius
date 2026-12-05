@@ -855,7 +855,11 @@
         "notNullOnExistingRows": "如果已有行在 {{column}} 中为 NULL，将其设为 NOT NULL 会失败",
         "addNotNullWithoutDefault": "如果表中已有行，添加没有默认值的 NOT NULL 列 {{column}} 会失败",
         "dropsColumnData": "会删除列 {{column}} 及其数据，因此此更改默认不勾选",
-        "typeMissing": "使用了目标中没有的类型 {{name}}：请先在那里创建类型 {{name}}"
+        "typeMissing": "使用了目标中没有的类型 {{name}}：请先在那里创建类型 {{name}}",
+        "implicitCommit": "MySQL 和 MariaDB 会单独提交每条语句：如果其中一条失败，之前的语句仍保持已应用。",
+        "dependentViews": "读取此表的视图可能失效或阻止此更改：{{views}}。",
+        "renameThenChange": "{{column}} 被重命名并有其他更改，而其他对象仍在使用它。请先应用重命名，再应用其他更改。",
+        "referencedFromOtherSchemas": "其他模式中的外键指向此表，且不会被调整：{{tables}}。"
       },
       "dropsTitle": "删除数据？",
       "dropsTables_other": "SQL 会删除 {{n}} 个表及其数据。",

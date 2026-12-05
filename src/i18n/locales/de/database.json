@@ -909,7 +909,11 @@
         "notNullOnExistingRows": "{{column}} auf NOT NULL zu setzen schlägt fehl, wenn Zeilen dort bereits NULL enthalten",
         "addNotNullWithoutDefault": "Die NOT-NULL-Spalte {{column}} ohne Standardwert hinzuzufügen schlägt fehl, wenn die Tabelle Zeilen hat",
         "dropsColumnData": "Löscht die Spalte {{column}} samt Daten, daher ist diese Änderung zunächst nicht angehakt",
-        "typeMissing": "Verwendet den Typ {{name}}, den das Ziel nicht hat: lege den Typ {{name}} dort zuerst an"
+        "typeMissing": "Verwendet den Typ {{name}}, den das Ziel nicht hat: lege den Typ {{name}} dort zuerst an",
+        "implicitCommit": "MySQL und MariaDB schreiben jede Anweisung einzeln fest: Schlägt eine fehl, bleiben die vorherigen angewendet.",
+        "dependentViews": "Ansichten, die diese Tabelle lesen, funktionieren danach eventuell nicht mehr oder blockieren die Änderung: {{views}}.",
+        "renameThenChange": "{{column}} wird umbenannt und zusätzlich geändert, während etwas anderes die Spalte noch verwendet. Wende zuerst die Umbenennung an, dann die übrigen Änderungen.",
+        "referencedFromOtherSchemas": "Fremdschlüssel in anderen Schemas verweisen auf diese Tabelle und werden nicht angepasst: {{tables}}."
       },
       "dropsTitle": "Daten löschen?",
       "dropsTables_one": "Das SQL löscht {{n}} Tabelle samt Daten.",

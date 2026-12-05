@@ -909,7 +909,11 @@
         "notNullOnExistingRows": "Making {{column}} NOT NULL fails if rows already hold NULL there",
         "addNotNullWithoutDefault": "Adding NOT NULL column {{column}} without a default fails if the table has rows",
         "dropsColumnData": "Drops column {{column}} and its data, so this change starts unticked",
-        "typeMissing": "Uses type {{name}}, which the target doesn't have: create type {{name}} there first"
+        "typeMissing": "Uses type {{name}}, which the target doesn't have: create type {{name}} there first",
+        "implicitCommit": "MySQL and MariaDB commit each statement on its own: if one fails, the ones before it stay applied.",
+        "dependentViews": "Views that read this table may stop working or block the change: {{views}}.",
+        "renameThenChange": "{{column}} is renamed and changed in other ways while something else still uses it. Apply the rename first, then the other changes.",
+        "referencedFromOtherSchemas": "Foreign keys in other schemas point at this table and are not adjusted: {{tables}}."
       },
       "dropsTitle": "Drop data?",
       "dropsTables_one": "The SQL drops {{n}} table and its data.",

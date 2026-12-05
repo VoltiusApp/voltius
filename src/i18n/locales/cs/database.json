@@ -1017,7 +1017,11 @@
         "notNullOnExistingRows": "Nastavení {{column}} na NOT NULL selže, pokud tam řádky už obsahují NULL",
         "addNotNullWithoutDefault": "Přidání sloupce NOT NULL {{column}} bez výchozí hodnoty selže, pokud tabulka obsahuje řádky",
         "dropsColumnData": "Smaže sloupec {{column}} i s daty, proto tato změna začíná nezaškrtnutá",
-        "typeMissing": "Používá typ {{name}}, který cíl nemá: nejdřív tam vytvořte typ {{name}}"
+        "typeMissing": "Používá typ {{name}}, který cíl nemá: nejdřív tam vytvořte typ {{name}}",
+        "implicitCommit": "MySQL a MariaDB potvrzují každý příkaz zvlášť: když jeden selže, ty před ním zůstanou provedené.",
+        "dependentViews": "Pohledy, které čtou tuto tabulku, mohou přestat fungovat nebo změnu zablokovat: {{views}}.",
+        "renameThenChange": "{{column}} se přejmenovává a zároveň jinak mění, zatímco ho ještě něco jiného používá. Nejdřív proveďte přejmenování, pak ostatní změny.",
+        "referencedFromOtherSchemas": "Na tuto tabulku odkazují cizí klíče z jiných schémat a nejsou upraveny: {{tables}}."
       },
       "dropsTitle": "Smazat data?",
       "dropsTables_one": "SQL smaže {{n}} tabulku i s daty.",

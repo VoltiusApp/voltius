@@ -2,6 +2,7 @@ mod browse;
 mod copy;
 mod data_diff;
 mod describe;
+mod design;
 mod diff;
 mod dump;
 mod edit;
@@ -41,6 +42,10 @@ pub use data_diff::{
 };
 pub use describe::{
     ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail, TableDetails,
+};
+pub use design::{
+    create_plan, DesignColumn, DesignConstraint, DesignIndex, DesignPlan, Rename, RenameKind,
+    TableDesign,
 };
 pub use diff::{
     compare, default_schema, no_sql_reason, normalise_type, snapshot, Change, ConstraintChange,

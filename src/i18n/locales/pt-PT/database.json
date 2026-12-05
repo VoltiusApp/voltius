@@ -963,7 +963,11 @@
         "notNullOnExistingRows": "Tornar {{column}} NOT NULL falha se alguma linha já tiver NULL nela",
         "addNotNullWithoutDefault": "Adicionar a coluna NOT NULL {{column}} sem predefinição falha se a tabela tiver linhas",
         "dropsColumnData": "Elimina a coluna {{column}} e os seus dados, por isso esta alteração começa desmarcada",
-        "typeMissing": "Usa o tipo {{name}}, que o destino não tem: crie primeiro o tipo {{name}} lá"
+        "typeMissing": "Usa o tipo {{name}}, que o destino não tem: crie primeiro o tipo {{name}} lá",
+        "implicitCommit": "O MySQL e o MariaDB confirmam cada instrução separadamente: se uma falhar, as anteriores continuam aplicadas.",
+        "dependentViews": "Vistas que leem esta tabela podem deixar de funcionar ou bloquear a alteração: {{views}}.",
+        "renameThenChange": "{{column}} é renomeada e alterada de outras formas enquanto outro objeto ainda a usa. Aplique primeiro a mudança de nome e depois as outras alterações.",
+        "referencedFromOtherSchemas": "Chaves estrangeiras de outros esquemas apontam para esta tabela e não são ajustadas: {{tables}}."
       },
       "dropsTitle": "Eliminar dados?",
       "dropsTables_one": "O SQL elimina {{n}} tabela e os seus dados.",

@@ -963,7 +963,11 @@
         "notNullOnExistingRows": "Rendre {{column}} NOT NULL échoue si des lignes y contiennent déjà NULL",
         "addNotNullWithoutDefault": "Ajouter la colonne NOT NULL {{column}} sans valeur par défaut échoue si la table contient des lignes",
         "dropsColumnData": "Supprime la colonne {{column}} et ses données : ce changement n'est donc pas coché d'office",
-        "typeMissing": "Utilise le type {{name}}, absent de la cible : créez d'abord le type {{name}} là-bas"
+        "typeMissing": "Utilise le type {{name}}, absent de la cible : créez d'abord le type {{name}} là-bas",
+        "implicitCommit": "MySQL et MariaDB valident chaque instruction séparément : si l'une échoue, les précédentes restent appliquées.",
+        "dependentViews": "Des vues qui lisent cette table peuvent cesser de fonctionner ou bloquer la modification : {{views}}.",
+        "renameThenChange": "{{column}} est renommée et modifiée autrement alors qu'un autre objet l'utilise encore. Appliquez d'abord le renommage, puis les autres modifications.",
+        "referencedFromOtherSchemas": "Des clés étrangères d'autres schémas pointent vers cette table et ne sont pas ajustées : {{tables}}."
       },
       "dropsTitle": "Supprimer des données ?",
       "dropsTables_one": "Le SQL supprime {{n}} table et ses données.",

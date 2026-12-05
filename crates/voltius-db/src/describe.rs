@@ -526,6 +526,29 @@ fn referential(engine: Engine, action: Option<&str>) -> Option<&str> {
     action.map(|a| spelled(engine, a)).filter(|a| !default(a))
 }
 
+pub(crate) fn rule(engine: Engine, action: Option<&str>) -> Option<String> {
+    referential(engine, action).map(str::to_ascii_uppercase)
+}
+
+pub(crate) fn foreign_key_sql(
+    engine: Engine,
+    columns: &str,
+    target: &str,
+    reference: &ConstraintTarget,
+) -> String {
+    let mut sql = format!("FOREIGN KEY ({columns}) REFERENCES {target}");
+    if !reference.columns.is_empty() {
+        sql += &format!(" ({})", quoted_list(engine, &reference.columns));
+    }
+    if let Some(action) = &reference.on_delete {
+        sql += &format!(" ON DELETE {action}");
+    }
+    if let Some(action) = &reference.on_update {
+        sql += &format!(" ON UPDATE {action}");
+    }
+    sql
+}
+
 fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
     let columns = quoted_list(engine, &row.detail.columns);
     let method = row
@@ -546,17 +569,7 @@ fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
             } else {
                 quote_qualified(engine, &reference.schema, &reference.table)
             };
-            let mut sql = format!("FOREIGN KEY ({columns}) REFERENCES {target}");
-            if !reference.columns.is_empty() {
-                sql += &format!(" ({})", quoted_list(engine, &reference.columns));
-            }
-            if let Some(action) = &reference.on_delete {
-                sql += &format!(" ON DELETE {action}");
-            }
-            if let Some(action) = &reference.on_update {
-                sql += &format!(" ON UPDATE {action}");
-            }
-            sql
+            foreign_key_sql(engine, &columns, &target, &reference)
         }
     }
 }
@@ -574,17 +587,15 @@ pub(crate) fn constraints(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<Constrai
         let key = key.text();
         if grouped.last().is_none_or(|c| c.key != key) {
             let kind = constraint_kind(&kind.text());
-            let rule = |action: &Value| {
-                referential(engine, opt_text(action).as_deref()).map(str::to_ascii_uppercase)
-            };
+            let action = |value: &Value| rule(engine, opt_text(value).as_deref());
             let references = opt_text(&ref_table)
                 .filter(|_| kind == ConstraintKind::ForeignKey)
                 .map(|table| ConstraintTarget {
                     schema: ref_schema.text(),
                     table,
                     columns: Vec::new(),
-                    on_delete: rule(&on_delete),
-                    on_update: rule(&on_update),
+                    on_delete: action(&on_delete),
+                    on_update: action(&on_update),
                 });
             grouped.push(ConstraintRow {
                 key,
@@ -842,6 +853,22 @@ fn index_statements(engine: Engine, table: &str, details: &TableDetails) -> Vec<
     built.collect()
 }
 
+pub(crate) fn comment_on(
+    object: &str,
+    name: &str,
+    column: Option<&str>,
+    comment: Option<&str>,
+) -> String {
+    let value = comment.map_or_else(|| "NULL".to_owned(), string_literal);
+    match column {
+        Some(column) => {
+            let column = quote_ident(Engine::Postgres, column);
+            format!("COMMENT ON COLUMN {name}.{column} IS {value}")
+        }
+        None => format!("COMMENT ON {object} {name} IS {value}"),
+    }
+}
+
 fn comment_statements(
     engine: Engine,
     object: &str,
@@ -851,19 +878,13 @@ fn comment_statements(
     if engine != Engine::Postgres {
         return Vec::new();
     }
-    let table = details
-        .comment
-        .iter()
-        .map(|c| format!("COMMENT ON {object} {name} IS {}", string_literal(c)));
+    let table = details.comment.as_deref();
+    let table = table.map(|c| comment_on(object, name, None, Some(c)));
     let columns = details.columns.iter().filter_map(|column| {
-        let comment = column.comment.as_ref()?;
-        let target = format!("{name}.{}", quote_ident(engine, &column.name));
-        Some(format!(
-            "COMMENT ON COLUMN {target} IS {}",
-            string_literal(comment)
-        ))
+        let comment = column.comment.as_deref()?;
+        Some(comment_on(object, name, Some(&column.name), Some(comment)))
     });
-    table.chain(columns).collect()
+    table.into_iter().chain(columns).collect()
 }
 
 pub(crate) fn constraint_sql(engine: Engine, constraint: &ConstraintDetail) -> String {
@@ -899,6 +920,24 @@ pub(crate) fn built_statements(
     suffix: &str,
 ) -> Vec<String> {
     let name = qualified(engine, table);
+    let mut statements = create_statements(engine, table, details, object, suffix);
+    let comment_object = if object == "FOREIGN TABLE" {
+        "FOREIGN TABLE"
+    } else {
+        "TABLE"
+    };
+    statements.extend(comment_statements(engine, comment_object, &name, details));
+    statements
+}
+
+pub(crate) fn create_statements(
+    engine: Engine,
+    table: &TableRef,
+    details: &TableDetails,
+    object: &str,
+    suffix: &str,
+) -> Vec<String> {
+    let name = qualified(engine, table);
     let items: Vec<String> = details
         .columns
         .iter()
@@ -915,12 +954,6 @@ pub(crate) fn built_statements(
         items.join(",\n  ")
     )];
     statements.extend(index_statements(engine, &name, details));
-    let comment_object = if object == "FOREIGN TABLE" {
-        "FOREIGN TABLE"
-    } else {
-        "TABLE"
-    };
-    statements.extend(comment_statements(engine, comment_object, &name, details));
     statements
 }
 

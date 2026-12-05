@@ -187,6 +187,16 @@ pub enum Note {
     TypeMissing {
         name: String,
     },
+    ImplicitCommit,
+    DependentViews {
+        views: Vec<String>,
+    },
+    RenameThenChange {
+        column: String,
+    },
+    ReferencedFromOtherSchemas {
+        tables: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -574,6 +584,21 @@ pub(crate) fn kept_extra(engine: Engine, column: &ColumnDetail) -> Option<String
     } else {
         column.extra.clone()
     }
+}
+
+pub(crate) fn column_definition(
+    source: Engine,
+    engine: Engine,
+    collations: bool,
+    column: &ColumnDetail,
+) -> String {
+    let column = ColumnDetail {
+        default: default_sql(source, column),
+        extra: kept_extra(engine, column),
+        collation: column.collation.clone().filter(|_| collations),
+        ..column.clone()
+    };
+    column_sql(engine, &column)
 }
 
 // MySQL's `on update CURRENT_TIMESTAMP` fills a column on UPDATE only, never on INSERT.
@@ -1432,13 +1457,8 @@ impl<'a> Alter<'a> {
 
     fn definition(&self, column: &ColumnDetail) -> String {
         let ctx = self.ctx;
-        let column = ColumnDetail {
-            default: default_sql(ctx.source.engine, column),
-            extra: kept_extra(ctx.engine, column),
-            collation: column.collation.clone().filter(|_| ctx.collations()),
-            ..column.clone()
-        };
-        ctx.moved(&column_sql(ctx.engine, &column))
+        let definition = column_definition(ctx.source.engine, ctx.engine, ctx.collations(), column);
+        ctx.moved(&definition)
     }
 
     fn sequences_for(&self, column: &ColumnDetail) -> Vec<String> {

@@ -254,7 +254,11 @@ export type DbDiffNote =
   | { kind: "notNullOnExistingRows"; column: string }
   | { kind: "addNotNullWithoutDefault"; column: string }
   | { kind: "dropsColumnData"; column: string }
-  | { kind: "typeMissing"; name: string };
+  | { kind: "typeMissing"; name: string }
+  | { kind: "implicitCommit" }
+  | { kind: "dependentViews"; views: string[] }
+  | { kind: "renameThenChange"; column: string }
+  | { kind: "referencedFromOtherSchemas"; tables: string[] };
 export type DbNoSqlReason = { kind: "differentEngines"; source: DatabaseEngine; target: DatabaseEngine };
 export interface DbDiffEntry {
   kind: DbDiffKind;

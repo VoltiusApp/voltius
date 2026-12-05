@@ -909,7 +909,11 @@
         "notNullOnExistingRows": "Satırlarda zaten NULL varsa {{column}} sütununu NOT NULL yapmak başarısız olur",
         "addNotNullWithoutDefault": "Tabloda satır varsa varsayılanı olmayan NOT NULL {{column}} sütununu eklemek başarısız olur",
         "dropsColumnData": "{{column}} sütununu verileriyle birlikte siler, bu yüzden bu değişiklik işaretsiz başlar",
-        "typeMissing": "Hedefte olmayan {{name}} türünü kullanır: önce orada {{name}} türünü oluşturun"
+        "typeMissing": "Hedefte olmayan {{name}} türünü kullanır: önce orada {{name}} türünü oluşturun",
+        "implicitCommit": "MySQL ve MariaDB her ifadeyi ayrı ayrı işler: biri başarısız olursa öncekiler uygulanmış olarak kalır.",
+        "dependentViews": "Bu tabloyu okuyan görünümler çalışmayı bırakabilir veya değişikliği engelleyebilir: {{views}}.",
+        "renameThenChange": "{{column}} yeniden adlandırılıyor ve başka bir nesne onu hâlâ kullanırken başka yönlerden de değiştiriliyor. Önce yeniden adlandırmayı, ardından diğer değişiklikleri uygulayın.",
+        "referencedFromOtherSchemas": "Diğer şemalardaki yabancı anahtarlar bu tabloyu gösteriyor ve ayarlanmıyor: {{tables}}."
       },
       "dropsTitle": "Veriler silinsin mi?",
       "dropsTables_one": "SQL {{n}} tabloyu verileriyle birlikte siler.",
