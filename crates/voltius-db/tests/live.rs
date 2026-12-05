@@ -4,8 +4,8 @@ use voltius_db::{
     connect, export_table, quote_ident, ChangeKind, Collected, Condition, ConnectOptions,
     ConstraintKind, ConstraintTarget, DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat,
     FilterOp, ObjectKind, ObjectRef, Origin, RoutineKind, RowChange, RowFilter, RowValues,
-    RowsRequest, SchemaNode, SchemaTree, Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions,
-    Transport, TxState, Value, ValueKind,
+    RowsRequest, SchemaNode, SchemaTree, Session, SortKey, TableKind, TableRef, TlsMode,
+    TlsOptions, Transport, TxState, Value, ValueKind,
 };
 
 struct Case {
