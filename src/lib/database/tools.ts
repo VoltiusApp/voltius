@@ -22,6 +22,7 @@ export interface DbTool {
   engines: readonly DatabaseEngine[] | "all";
   keywords: readonly string[];
   desktopOnly?: true;
+  viewOnly?: true;
 }
 
 export const DB_TOOLS: Record<DbToolKind, DbTool> = {
@@ -88,6 +89,7 @@ export const DB_TOOLS: Record<DbToolKind, DbTool> = {
     engines: "all",
     keywords: ["er", "erd", "diagram", "relations", "foreign", "keys", "schema", "model"],
     desktopOnly: true,
+    viewOnly: true,
   },
 };
 
@@ -112,12 +114,14 @@ export const firstReason = (prefix: string, reasons: Record<string, boolean>): s
 export const toolChoiceLabel = (t: TFunction, kind: DbToolKind) => t("database.tools.choice", { tool: t(DB_TOOLS[kind].labelKey) });
 
 export function toolChoices(t: TFunction, ctx: DbToolContext, open: (kind: DbToolKind) => void, target?: DbToolTarget): ActionChoice[] {
-  return DB_TOOL_KINDS.filter((kind) => !target || DB_TOOLS[kind].targets.includes(target)).map((kind) => {
+  const kinds = DB_TOOL_KINDS.filter((kind) => !target || DB_TOOLS[kind].targets.includes(target));
+  return kinds.map((kind, i) => {
     const reason = toolUnavailable(kind, ctx);
     return {
       key: kind,
       label: toolChoiceLabel(t, kind),
       icon: DB_TOOLS[kind].icon,
+      divider: i > 0 && !!DB_TOOLS[kind].viewOnly && !DB_TOOLS[kinds[i - 1]].viewOnly,
       disabledReason: reason ? t(reason) : undefined,
       run: () => open(kind),
     };

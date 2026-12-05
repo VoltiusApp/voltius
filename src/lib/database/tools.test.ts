@@ -31,6 +31,13 @@ describe("er-diagram", () => {
     expect(toolUnavailable("er-diagram", ctx)).toBeNull();
     expect(toolChoices(i18n.t, ctx, () => {}, "table").map((c) => c.key)).toContain("er-diagram");
   });
+
+  it("sits apart from the tools that produce something, behind a divider", () => {
+    for (const target of [undefined, "table", "database"] as const) {
+      const choices = toolChoices(i18n.t, ctx, () => {}, target);
+      expect(choices.filter((c) => c.divider).map((c) => c.key)).toEqual(["er-diagram"]);
+    }
+  });
 });
 
 describe("toolChoices", () => {
