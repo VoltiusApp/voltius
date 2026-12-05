@@ -1,9 +1,10 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    connect, export_table, quote_ident, ChangeKind, Collected, ConnectOptions, ConstraintKind,
-    DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, RowChange, RowValues, RowsRequest,
-    Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport, Value, ValueKind,
+    connect, export_table, quote_ident, ChangeKind, Collected, Condition, ConnectOptions,
+    ConstraintKind, DbErrorKind, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp,
+    RowChange, RowFilter, RowValues, RowsRequest, Session, SortKey, TableKind, TableRef, TlsMode,
+    TlsOptions, Transport, Value, ValueKind,
 };
 
 struct Case {
@@ -31,6 +32,18 @@ struct Lasting {
 const NEXT_VALUE: Lasting = Lasting {
     effect: "SELECT NEXT VALUE FOR voltius_live_s",
     probe: "SELECT PREVIOUS VALUE FOR voltius_live_s",
+};
+const NAMED_LOCK: Lasting = Lasting {
+    effect: "SELECT GET_LOCK('voltius_live_lock', 0)",
+    probe: "SELECT IS_USED_LOCK('voltius_live_lock') IS NOT NULL",
+};
+const QUOTED_LOCK: Lasting = Lasting {
+    effect: "SELECT `GET_LOCK`('voltius_live_lock', 0)",
+    probe: "SELECT IS_USED_LOCK('voltius_live_lock') IS NOT NULL",
+};
+const USER_VARIABLE: Lasting = Lasting {
+    effect: "SELECT @voltius_live_v := 1",
+    probe: "SELECT @voltius_live_v",
 };
 const SEQUENCE: &[&str] = &[
     "DROP SEQUENCE IF EXISTS voltius_live_s",
@@ -101,7 +114,7 @@ const MYSQL: Case = Case {
     generated: "INT AS (id * 2)",
     bypasses: &["SELECT 1 /*! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */"],
     setup: &[],
-    lasting: &[],
+    lasting: &[NAMED_LOCK, QUOTED_LOCK, USER_VARIABLE],
     teardown: &[],
 };
 
@@ -112,7 +125,7 @@ const MARIADB: Case = Case {
         "SELECT 1 /*M! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */",
     ],
     setup: SEQUENCE,
-    lasting: &[NEXT_VALUE],
+    lasting: &[NEXT_VALUE, NAMED_LOCK, QUOTED_LOCK, USER_VARIABLE],
     teardown: DROP_SEQUENCE,
     ..MYSQL
 };
@@ -587,13 +600,16 @@ async fn first_cell(session: &mut dyn Session, sql: &str) -> Value {
     rows(session, sql).await.remove(0).remove(0)
 }
 
+async fn table_schema(session: &mut dyn Session, quoted: &str) -> String {
+    let source = session
+        .edit_source(&format!("SELECT * FROM {quoted}"))
+        .await;
+    let source = source.unwrap().expect("source");
+    source.schema.expect("resolved schema")
+}
+
 async fn edit_target(session: &mut dyn Session) -> EditTarget {
-    let source = session.edit_source("SELECT * FROM voltius_live_t").await;
-    let schema = source
-        .unwrap()
-        .expect("source")
-        .schema
-        .expect("resolved schema");
+    let schema = table_schema(session, "voltius_live_t").await;
     target_in(&schema, "voltius_live_t", "id")
 }
 
@@ -881,6 +897,26 @@ fn browsed(schema: &str, table: &str) -> TableRef {
     }
 }
 
+fn rows_request(table: TableRef, key: &[&str], sort: Option<SortKey>, limit: usize) -> RowsRequest {
+    RowsRequest {
+        table,
+        primary_key: key.iter().map(|k| (*k).to_owned()).collect(),
+        sort,
+        after: None,
+        offset: 0,
+        limit,
+        filter: RowFilter::default(),
+    }
+}
+
+fn text_types(engine: Engine) -> (&'static str, &'static str) {
+    match engine {
+        Engine::Mssql => ("NVARCHAR(20)", "NVARCHAR(MAX)"),
+        Engine::Mysql | Engine::Mariadb => ("VARCHAR(20)", "LONGTEXT"),
+        _ => ("VARCHAR(20)", "TEXT"),
+    }
+}
+
 fn key_text(value: &Value) -> String {
     match value {
         Value::Int(n) => format!("{n:08}"),
@@ -945,37 +981,41 @@ async fn check_browse_wide_keys(case: &Case, session: &mut dyn Session, guarded:
         let sql = format!("INSERT INTO {table} (big, at) VALUES {}", batch.join(", "));
         collect(session, &sql, EXEC).await;
     }
-    let source = session
-        .edit_source(&format!("SELECT * FROM {table}"))
-        .await
-        .unwrap();
-    let schema = source.and_then(|s| s.schema).expect("resolved schema");
-    let req = RowsRequest {
-        table: browsed(&schema, "voltius_live_wide"),
-        primary_key: vec!["big".into(), "at".into()],
-        sort: None,
-        after: None,
-        offset: 0,
-        limit: 500,
-    };
-    let (keys, chunks, keyed) = walk(guarded, ["big", "at"], req).await;
+    let schema = table_schema(session, &table).await;
+    let req = rows_request(
+        browsed(&schema, "voltius_live_wide"),
+        &["big", "at"],
+        None,
+        500,
+    );
+    let (keys, chunks, keyed) = walk(guarded, ["big", "at"], req.clone()).await;
     assert_eq!((chunks, keyed), (3, true), "{engine:?} wide keyset");
     let mut sorted = keys.clone();
     sorted.sort();
     sorted.dedup();
     assert_eq!(sorted.len(), BROWSED_ROWS, "{engine:?} every wide key once");
     assert_eq!(keys, sorted, "{engine:?} wide key order");
+    // As doubles, ...995 and ...997 would equal ...996 too.
+    let exact = RowsRequest {
+        filter: RowFilter {
+            conditions: vec![Condition::Column {
+                column: "big".into(),
+                op: FilterOp::Eq,
+                values: vec!["9007199254740996".into()],
+            }],
+            where_text: String::new(),
+        },
+        ..req
+    };
+    let chunk = guarded.table_rows(&exact).await.unwrap();
+    assert_eq!(chunk.rows.len(), 2, "{engine:?} filter on a key past 2^53");
     collect(session, &format!("DROP TABLE {table}"), EXEC).await;
 }
 
 async fn check_browse(case: &Case, session: &mut dyn Session) {
     let engine = case.engine;
     let q = |name: &str| quote_ident(engine, name);
-    let (text, long) = match engine {
-        Engine::Mssql => ("NVARCHAR(20)", "NVARCHAR(MAX)"),
-        Engine::Mysql | Engine::Mariadb => ("VARCHAR(20)", "LONGTEXT"),
-        _ => ("VARCHAR(20)", "TEXT"),
-    };
+    let (text, long) = text_types(engine);
     let (table, keyless, view) = (q(BROWSED), q("voltius_live_keyless"), q("voltius_live_v"));
     let id = q("Order Id");
     for sql in [
@@ -1018,18 +1058,9 @@ async fn check_browse(case: &Case, session: &mut dyn Session) {
     )
     .await;
 
-    let source = session
-        .edit_source(&format!("SELECT * FROM {table}"))
-        .await
-        .unwrap();
-    let schema = source.and_then(|s| s.schema).expect("resolved schema");
-    let request = |name: &str, key: &[&str], sort: Option<SortKey>| RowsRequest {
-        table: browsed(&schema, name),
-        primary_key: key.iter().map(|k| (*k).to_owned()).collect(),
-        sort,
-        after: None,
-        offset: 0,
-        limit: 500,
+    let schema = table_schema(session, &table).await;
+    let request = |name: &str, key: &[&str], sort: Option<SortKey>| {
+        rows_request(browsed(&schema, name), key, sort, 500)
     };
     let mut expected: Vec<String> = (1..=BROWSED_ROWS / 2)
         .flat_map(|n| ["a", "b"].map(|line| format!("{n:08}/{line}")))
@@ -1089,8 +1120,9 @@ async fn check_browse(case: &Case, session: &mut dyn Session) {
         "{engine:?} short value"
     );
 
+    let none = RowFilter::default();
     let counted = session
-        .table_count(&browsed(&schema, BROWSED), true)
+        .table_count(&browsed(&schema, BROWSED), &none, true)
         .await
         .unwrap();
     assert_eq!(counted, Some(BROWSED_ROWS as u64), "{engine:?} exact count");
@@ -1103,7 +1135,7 @@ async fn check_browse(case: &Case, session: &mut dyn Session) {
         collect(session, &sql, EXEC).await;
     }
     let estimate = session
-        .table_count(&browsed(&schema, BROWSED), false)
+        .table_count(&browsed(&schema, BROWSED), &none, false)
         .await
         .unwrap();
     match engine {
@@ -1115,7 +1147,7 @@ async fn check_browse(case: &Case, session: &mut dyn Session) {
         ),
     }
     let view_estimate = session
-        .table_count(&browsed(&schema, "voltius_live_v"), false)
+        .table_count(&browsed(&schema, "voltius_live_v"), &none, false)
         .await
         .unwrap();
     assert_eq!(view_estimate, None, "{engine:?} view estimate");
@@ -1126,6 +1158,167 @@ async fn check_browse(case: &Case, session: &mut dyn Session) {
         format!("DROP TABLE {keyless}"),
     ] {
         collect(session, &sql, EXEC).await;
+    }
+}
+
+async fn check_filters_walk_each_matching_row_once(
+    case: &Case,
+    session: &mut dyn Session,
+    guarded: &mut dyn Session,
+) {
+    let engine = case.engine;
+    let (text, _) = text_types(engine);
+    let (table, id) = (
+        quote_ident(engine, "voltius_live_filtered"),
+        quote_ident(engine, "Order Id"),
+    );
+    collect(session, &format!("DROP TABLE IF EXISTS {table}"), EXEC).await;
+    let create = format!(
+        "CREATE TABLE {table} (a INT NOT NULL, {id} {text} NOT NULL, PRIMARY KEY (a, {id}))"
+    );
+    collect(session, &create, EXEC).await;
+    let rows: Vec<String> = (1..=6)
+        .flat_map(|a| ["x", "y", "z"].map(|line| format!("({a}, '{line}')")))
+        .collect();
+    let insert = format!("INSERT INTO {table} (a, {id}) VALUES {}", rows.join(", "));
+    collect(session, &insert, EXEC).await;
+    let schema = table_schema(session, &table).await;
+    let key = ["a", "Order Id"];
+    let filter = RowFilter {
+        conditions: vec![Condition::Column {
+            column: "a".into(),
+            op: FilterOp::Ge,
+            values: vec!["2".into()],
+        }],
+        where_text: format!("{id} <> 'y'"),
+    };
+    let req = RowsRequest {
+        filter: filter.clone(),
+        ..rows_request(browsed(&schema, "voltius_live_filtered"), &key, None, 3)
+    };
+    let (keys, chunks, keyed) = walk(guarded, key, req.clone()).await;
+    let expected: Vec<String> = (2..=6)
+        .flat_map(|a| ["x", "z"].map(|line| format!("{a:08}/{line}")))
+        .collect();
+    assert_eq!(
+        keys, expected,
+        "{engine:?} filtered rows once, in key order"
+    );
+    assert_eq!((chunks, keyed), (4, true), "{engine:?} filtered keyset");
+    let counted = guarded
+        .table_count(&req.table, &filter, true)
+        .await
+        .unwrap();
+    assert_eq!(
+        counted,
+        Some(expected.len() as u64),
+        "{engine:?} filtered count"
+    );
+    let estimate = guarded
+        .table_count(&req.table, &filter, false)
+        .await
+        .unwrap();
+    assert_eq!(estimate, None, "{engine:?} filtered estimate");
+    collect(session, &format!("DROP TABLE {table}"), EXEC).await;
+}
+
+async fn ids_of(session: &mut dyn Session, req: &RowsRequest) -> Vec<Value> {
+    let chunk = session.table_rows(req).await.unwrap();
+    let at = chunk.columns.iter().position(|c| c.name == "id").unwrap();
+    chunk.rows.iter().map(|r| r[at].clone()).collect()
+}
+
+async fn check_mysql_bit_filter(session: &mut dyn Session) {
+    let table = "voltius_live_bits";
+    collect(session, &format!("DROP TABLE IF EXISTS {table}"), EXEC).await;
+    let create = format!("CREATE TABLE {table} (id INT NOT NULL PRIMARY KEY, flag BIT(1))");
+    collect(session, &create, EXEC).await;
+    let insert = format!("INSERT INTO {table} (id, flag) VALUES (1, b'1'), (2, b'0'), (3, b'1')");
+    collect(session, &insert, EXEC).await;
+    let schema = table_schema(session, table).await;
+    let req = RowsRequest {
+        filter: RowFilter {
+            conditions: vec![Condition::Column {
+                column: "flag".into(),
+                op: FilterOp::Eq,
+                values: vec!["1".into()],
+            }],
+            where_text: String::new(),
+        },
+        ..rows_request(browsed(&schema, table), &["id"], None, 10)
+    };
+    assert_eq!(ids_of(session, &req).await, [Value::Int(1), Value::Int(3)]);
+    collect(session, &format!("DROP TABLE {table}"), EXEC).await;
+}
+
+async fn check_search_skips_binary_columns(case: &Case, session: &mut dyn Session) {
+    let engine = case.engine;
+    let (text, _) = text_types(engine);
+    let (binary, world) = match engine {
+        Engine::Postgres => ("BYTEA", "decode('776f726c64', 'hex')"),
+        Engine::Mssql => ("VARBINARY(20)", "0x776f726c64"),
+        Engine::Mysql | Engine::Mariadb => ("VARBINARY(20)", "X'776f726c64'"),
+        Engine::Sqlite => ("BLOB", "X'776f726c64'"),
+    };
+    let table = quote_ident(engine, "voltius_live_search");
+    collect(session, &format!("DROP TABLE IF EXISTS {table}"), EXEC).await;
+    let create =
+        format!("CREATE TABLE {table} (id INT NOT NULL PRIMARY KEY, label {text}, data {binary})");
+    collect(session, &create, EXEC).await;
+    let insert = format!(
+        "INSERT INTO {table} (id, label, data) VALUES (1, 'Hello World', NULL), (2, 'other', {world})"
+    );
+    collect(session, &insert, EXEC).await;
+    let schema = table_schema(session, &table).await;
+    let filter = RowFilter {
+        conditions: vec![Condition::Search {
+            text: "wORLD".into(),
+        }],
+        where_text: String::new(),
+    };
+    let req = RowsRequest {
+        filter: filter.clone(),
+        ..rows_request(browsed(&schema, "voltius_live_search"), &["id"], None, 10)
+    };
+    assert_eq!(
+        ids_of(session, &req).await,
+        [Value::Int(1)],
+        "{engine:?} search"
+    );
+    let counted = session
+        .table_count(&req.table, &filter, true)
+        .await
+        .unwrap();
+    assert_eq!(counted, Some(1), "{engine:?} search count");
+    collect(session, &format!("DROP TABLE {table}"), EXEC).await;
+}
+
+async fn check_read_only_refuses_pg_terminate_backend_in_where(
+    session: &mut dyn Session,
+    guarded: &mut dyn Session,
+) {
+    let schema = table_schema(session, "voltius_live_t").await;
+    let base = rows_request(browsed(&schema, "voltius_live_t"), &["id"], None, 10);
+    for where_text in [
+        "pg_terminate_backend(1) IS NOT NULL",
+        "set_config('voltius.x', 'b', false) = 'b'",
+    ] {
+        let filter = RowFilter {
+            conditions: Vec::new(),
+            where_text: where_text.into(),
+        };
+        let req = RowsRequest {
+            filter: filter.clone(),
+            ..base.clone()
+        };
+        let rows = guarded.table_rows(&req).await.unwrap_err();
+        assert_eq!(rows.kind, DbErrorKind::ReadOnly, "{where_text}");
+        let count = guarded.table_count(&req.table, &filter, true).await;
+        assert_eq!(
+            count.unwrap_err().kind,
+            DbErrorKind::ReadOnly,
+            "{where_text}"
+        );
     }
 }
 
@@ -1195,10 +1388,19 @@ async fn suite(case: &Case) {
     check_schemas_resolve(case, session.as_mut()).await;
     check_browse(case, session.as_mut()).await;
     check_browse_wide_keys(case, session.as_mut(), guarded.as_mut()).await;
+    check_filters_walk_each_matching_row_once(case, session.as_mut(), guarded.as_mut()).await;
+    check_search_skips_binary_columns(case, session.as_mut()).await;
     match case.engine {
+        Engine::Postgres => {
+            check_read_only_refuses_pg_terminate_backend_in_where(
+                session.as_mut(),
+                guarded.as_mut(),
+            )
+            .await
+        }
         Engine::Mssql => check_mssql_counts_and_times(session.as_mut()).await,
         Engine::Sqlite => check_sqlite_untyped(session.as_mut()).await,
-        _ => {}
+        Engine::Mysql | Engine::Mariadb => check_mysql_bit_filter(session.as_mut()).await,
     }
     guarded.close().await;
     collect(session.as_mut(), "DROP TABLE voltius_live_t", EXEC).await;

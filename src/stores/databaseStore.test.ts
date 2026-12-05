@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbColumnNode, DbEvent, DbRowsChunk, DbRowsRequest, DbSchemaTree, DbValue } from "@/services/database";
+import type { DbColumnNode, DbEvent, DbRowFilter, DbRowsChunk, DbRowsRequest, DbSchemaTree, DbValue } from "@/services/database";
 import type { TerminalSession } from "@/types";
 
 const db = vi.hoisted(() => ({
@@ -17,6 +17,7 @@ const db = vi.hoisted(() => ({
   dbDescribeTable: vi.fn(),
   dbTableRows: vi.fn(),
   dbTableCount: vi.fn(async (): Promise<number | null> => null),
+  dbTableQueryText: vi.fn(async (): Promise<string> => ""),
   dbTableValues: vi.fn(),
 }));
 vi.mock("@/services/database", () => db);
@@ -34,6 +35,7 @@ import { activeTab, atRowCap, closeGuard, flushDrafts, nextSort, schemaOf, tabSu
 import { useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 import { NO_EDITS } from "@/lib/database/editing";
+import { NO_FILTER } from "@/lib/database/filters";
 import { useSessionStore } from "./sessionStore";
 import { BackendError } from "@/services/backendErrors";
 import i18n from "@/i18n";
@@ -155,7 +157,7 @@ describe("databaseStore", () => {
     expect(db.dbEditSource).not.toHaveBeenCalled();
     expect(db.dbExecute).not.toHaveBeenCalled();
     expect(rowsRequest(0)).toEqual({
-      table: { schema: "public", table: "orders", qualify: true }, primaryKey: [], sort: null, after: null, offset: 0, limit: 500,
+      table: { schema: "public", table: "orders", qualify: true }, primaryKey: [], sort: null, filter: NO_FILTER, after: null, offset: 0, limit: 500,
     });
     expect(useDatabaseWorkbenchStore.getState().history).toEqual([]);
   });
@@ -700,9 +702,9 @@ describe("databaseStore", () => {
       tables({ "public.orders": 1 });
       await store().openTable(ID, { schema: "public", table: "orders" });
       const table = state().id;
-      await store().setTableSort(ID, { column: "n", descending: false });
-      store().openTableAsQuery(ID);
-      expect(state()).toMatchObject({ name: "orders", table: null, text: 'SELECT * FROM "public"."orders" ORDER BY "n" LIMIT 1000;' });
+      db.dbTableQueryText.mockResolvedValueOnce('SELECT * FROM "public"."orders" LIMIT 1000;');
+      await store().openTableAsQuery(ID);
+      expect(state()).toMatchObject({ name: "orders", table: null, text: 'SELECT * FROM "public"."orders" LIMIT 1000;' });
       store().selectTab(ID, table);
       const { tabId } = store().draft(ID, "postgres", "SELECT 2", "replace");
       expect(tabId).not.toBe(table);
@@ -867,7 +869,8 @@ describe("databaseStore", () => {
     const withSchema = () => useDatabaseStore.setState((s) => ({
       sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: { "": { tree: keyed, loading: false, error: null } } } },
     }));
-    const sortBy = (column: string) => store().setTableSort(ID, nextSort(state().sort, column));
+    const sortBy = (column: string) => store().setTableBrowse(ID, { sort: nextSort(state().sort, column) });
+    const filter: DbRowFilter = { conditions: [{ kind: "column", id: "c1", column: "n", op: "gt", values: ["5"] }], whereText: "" };
     const numbers = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
     const pending = () => {
       let release = (_: DbRowsChunk) => {};
@@ -882,7 +885,7 @@ describe("databaseStore", () => {
       await store().openTable(ID, orders);
       expect(rowsRequest(0)).toMatchObject({ primaryKey: ["id"], after: null, offset: 0, limit: 500 });
       await vi.waitFor(() => expect(state().browse?.estimate).toBe(2_300_000));
-      expect(db.dbTableCount).toHaveBeenCalledWith(ID, null, { ...orders, qualify: true }, false);
+      expect(db.dbTableCount).toHaveBeenCalledWith(ID, null, { ...orders, qualify: true }, NO_FILTER, false);
       await store().loadMoreRows(ID, state().id);
       expect(rowsRequest(1)).toMatchObject({ primaryKey: ["id"], after: ["500"], offset: 500 });
       expect(state().result?.rows).toHaveLength(502);
@@ -952,6 +955,104 @@ describe("databaseStore", () => {
       expect(state().sort).toBeNull();
     });
 
+    it("restores a tab's saved filter, and reads one saved before filters existed as none", () => {
+      useDatabaseStore.setState({ sessions: {} });
+      const saved: DbTabDraft = { id: "t1", name: "orders", text: "", rowLimit: 1000, savedQueryId: null, table: orders, view: "data", database: null, sort: null, filter };
+      const { filter: _, ...old } = { ...saved, id: "t2" };
+      useDatabaseWorkbenchStore.setState({ drafts: { c1: { tabs: [saved, old as DbTabDraft], activeTabId: "t1" } } });
+      store().ensure(ID, "postgres");
+      expect(session().tabs.map((t) => t.filter)).toEqual([filter, NO_FILTER]);
+    });
+
+    it("sends the filter with every chunk and count, keeps it with the tab, and asks no estimate for it", async () => {
+      db.dbTableRows.mockResolvedValueOnce(chunk([1], true)).mockResolvedValueOnce(chunk([2], true)).mockResolvedValueOnce(chunk([3]));
+      await store().openTable(ID, orders);
+      expect(rowsRequest(0).filter).toBe(NO_FILTER);
+      expect(db.dbTableCount).toHaveBeenCalledTimes(1);
+      await store().setTableBrowse(ID, { filter });
+      await store().loadMoreRows(ID, state().id);
+      expect(rowsRequest(1)).toMatchObject({ filter, offset: 0 });
+      expect(rowsRequest(2)).toMatchObject({ filter, offset: 1 });
+      expect(state().result?.rows).toHaveLength(2);
+      expect(db.dbTableCount).toHaveBeenCalledTimes(1);
+      db.dbTableCount.mockResolvedValueOnce(42);
+      await store().countRows(ID);
+      expect(db.dbTableCount).toHaveBeenLastCalledWith(ID, null, { ...orders, qualify: true }, filter, true);
+      expect(state().browse?.exact).toBe(42);
+      flushDrafts();
+      expect(useDatabaseWorkbenchStore.getState().drafts.c1.tabs[0].filter).toEqual(filter);
+    });
+
+    it("drops a chunk and an estimate that finish after a filter change", async () => {
+      db.dbTableRows.mockResolvedValueOnce(chunk([1], true));
+      let estimate = (_: number | null) => {};
+      db.dbTableCount.mockImplementationOnce(() => new Promise<number | null>((done) => { estimate = done; }));
+      await store().openTable(ID, orders);
+      const release = pending();
+      const more = store().loadMoreRows(ID, state().id);
+      db.dbTableRows.mockResolvedValueOnce(chunk([9], true));
+      await store().setTableBrowse(ID, { filter });
+      release(chunk([2]));
+      estimate(2_300_000);
+      await more;
+      await new Promise((r) => setTimeout(r));
+      expect(state().result?.rows).toEqual([[{ t: "int", v: 9 }]]);
+      expect(state().browse).toMatchObject({ estimate: null, more: true, loadingSince: null });
+      expect(rowsRequest(2)).toMatchObject({ filter, offset: 0, after: null });
+      expect(db.dbTableCount).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops an exact count that finishes after a filter change", async () => {
+      tables({ "public.orders": 1 });
+      await store().openTable(ID, orders);
+      let finish = (_: number | null) => {};
+      db.dbTableCount.mockImplementationOnce(() => new Promise<number | null>((done) => { finish = done; }));
+      const counting = store().countRows(ID);
+      await store().setTableBrowse(ID, { filter });
+      finish(1234);
+      await counting;
+      expect(state().browse?.exact).toBeNull();
+    });
+
+    it("asks before a filter drops staged edits, and keeps the search box's text until the filter applies", async () => {
+      tables({ "public.orders": 1 });
+      await store().openTable(ID, orders);
+      store().setResultsFilter(ID, "door");
+      store().stage(ID, { type: "add" });
+      await store().setTableBrowse(ID, { filter, resultsFilter: "" });
+      expect(state().discardPrompt).toBe(1);
+      expect(state()).toMatchObject({ filter: NO_FILTER, resultsFilter: "door" });
+      store().cancelDiscard(ID);
+      expect(state()).toMatchObject({ filter: NO_FILTER, resultsFilter: "door" });
+      await store().setTableBrowse(ID, { filter, resultsFilter: "" });
+      expect(db.dbTableRows).toHaveBeenCalledTimes(1);
+      await store().confirmDiscard(ID);
+      expect(state()).toMatchObject({ filter, resultsFilter: "" });
+      expect(db.dbTableRows).toHaveBeenCalledTimes(2);
+    });
+
+    it("opens the table's rendered SELECT, order and filter included, as a query tab, or says why it can't", async () => {
+      withSchema();
+      tables({ "public.orders": 1 });
+      await store().openTable(ID, orders);
+      const sort = { column: "name", descending: true };
+      await store().setTableBrowse(ID, { sort, filter });
+      const table = state().id;
+      const text = 'SELECT * FROM "public"."orders" WHERE "n" > $1 ORDER BY "name" DESC LIMIT 1000;';
+      db.dbTableQueryText.mockResolvedValueOnce(text);
+      await store().openTableAsQuery(ID);
+      expect(db.dbTableQueryText).toHaveBeenCalledWith(ID, null, {
+        table: { ...orders, qualify: true }, primaryKey: ["id"], sort, filter, after: null, offset: 0, limit: 1000,
+      });
+      expect(state()).toMatchObject({ name: "orders", table: null, text, database: null });
+      store().selectTab(ID, table);
+      db.dbTableQueryText.mockRejectedValueOnce(new Error("the WHERE text ends the statement"));
+      await store().openTableAsQuery(ID);
+      expect(session().tabs).toHaveLength(2);
+      expect(state().id).toBe(table);
+      expect(state().runError?.message).toBe("the WHERE text ends the statement");
+    });
+
     it("asks before a sort drops staged edits", async () => {
       tables({ "public.orders": 1 });
       await store().openTable(ID, orders);
@@ -971,7 +1072,7 @@ describe("databaseStore", () => {
       db.dbTableCount.mockImplementationOnce(() => new Promise<number | null>((done) => { finish = done; }));
       const counting = store().countRows(ID);
       expect(state().runStartedAt).not.toBeNull();
-      expect(db.dbTableCount).toHaveBeenLastCalledWith(ID, null, { ...orders, qualify: true }, true);
+      expect(db.dbTableCount).toHaveBeenLastCalledWith(ID, null, { ...orders, qualify: true }, NO_FILTER, true);
       await store().cancel(ID);
       expect(db.dbCancel).toHaveBeenCalledWith(ID, null);
       finish(1234);
@@ -1044,7 +1145,7 @@ describe("databaseStore", () => {
       tables({ "public.orders": 1 });
       await store().openTable(ID, orders);
       db.dbTableRows.mockRejectedValueOnce(new Error("could not identify an ordering operator for type json"));
-      await store().setTableSort(ID, { column: "n", descending: false });
+      await store().setTableBrowse(ID, { sort: { column: "n", descending: false } });
       expect(state().runError?.message).toContain("ordering operator");
       expect(state().result).toEqual({ columns: [{ name: "n", type_name: "int4" }], rows: [], summary: null });
     });
@@ -1057,7 +1158,7 @@ describe("databaseStore", () => {
       db.dbTableValues.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
       const completing = store().completeRows(ID, state().id, [0]);
       db.dbTableRows.mockResolvedValueOnce(previewed());
-      await store().setTableSort(ID, { column: "name", descending: false });
+      await store().setTableBrowse(ID, { sort: { column: "name", descending: false } });
       answer([whole]);
       const done = await completing;
       expect(done.stale).toBe(true);
@@ -1094,7 +1195,7 @@ describe("databaseStore", () => {
   describe("databases", () => {
     const orders = { schema: "public", table: "orders" };
     const draft = (id: string, database: string | null): DbTabDraft =>
-      ({ id, name: id, text: "", rowLimit: 1000, savedQueryId: null, table: null, view: "data", database, sort: null });
+      ({ id, name: id, text: "", rowLimit: 1000, savedQueryId: null, table: null, view: "data", database, sort: null, filter: NO_FILTER });
     const reopen = (engine: "postgres" | "mysql", tabs: DbTabDraft[] = [], activeTabId = tabs[0]?.id ?? "") => {
       useDatabaseStore.setState({ sessions: {} });
       useDatabaseWorkbenchStore.setState({ drafts: tabs.length ? { c1: { tabs, activeTabId } } : {} });

@@ -344,8 +344,52 @@
         "exact_other": "共 {{n}} 行",
         "estimate_other": "约 {{n}} 行",
         "count": "统计行数",
-        "countTip": "统计表中的所有行"
-      }
+        "countTip": "统计表中的所有行",
+        "countMatches": "统计匹配行数",
+        "countMatchesTip": "统计符合筛选条件的所有行",
+        "matches_other": "共 {{n}} 行匹配"
+      },
+      "searchAll": "在全部 {{n}} 行中搜索“{{text}}”",
+      "searchAllNoCount": "在所有行中搜索“{{text}}”",
+      "approx": "约 {{n}}",
+      "needsConnection": "请先连接数据库。"
+    },
+    "filter": {
+      "op": {
+        "contains": "包含",
+        "notContains": "不包含",
+        "startsWith": "开头为",
+        "endsWith": "结尾为",
+        "isNull": "为空",
+        "isNotNull": "不为空",
+        "in": "在",
+        "notIn": "不在",
+        "between": "介于 {{a}} 和 {{b}} 之间"
+      },
+      "anyColumn": "任一列包含 \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "请输入整数。",
+        "number": "请输入数字。"
+      },
+      "add": "添加筛选",
+      "edit": "编辑筛选",
+      "remove": "移除筛选",
+      "clear": "清除",
+      "clearTip": "移除所有筛选",
+      "whereTip": "用 SQL 条件筛选。按 Enter 应用，按 Esc 还原。",
+      "wherePlaceholder": "SQL 条件，例如 total > 50",
+      "columnsLoading": "请等待表的列加载完成。",
+      "searchColumns": "搜索列",
+      "noColumns": "没有匹配的列",
+      "back": "返回列列表",
+      "operator": "运算符",
+      "between": "介于",
+      "and": "和",
+      "value": "值",
+      "list": "多个值，用逗号分隔",
+      "searchText": "文本",
+      "anyColumnName": "任一列",
+      "apply": "应用筛选"
     }
   }
 }

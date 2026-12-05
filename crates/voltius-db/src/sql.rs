@@ -1,4 +1,5 @@
-use crate::Engine;
+use crate::edit::invalid;
+use crate::{DbError, Engine};
 use serde::Serialize;
 use std::ops::Range;
 
@@ -23,14 +24,17 @@ struct Lexer<'a> {
     pos: usize,
     exec_comments: usize,
     backslash: bool,
+    unterminated: bool,
 }
 
 fn is_mysql(engine: Engine) -> bool {
     matches!(engine, Engine::Mysql | Engine::Mariadb)
 }
 
-fn word_byte(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_' || b == b'$' || b == b'@' || b >= 0x80
+// On PostgreSQL `@` is an operator character, so `@$1` is `@ $1`.
+fn word_byte(engine: Engine, b: u8) -> bool {
+    let at = b == b'@' && engine != Engine::Postgres;
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'$' || at || b >= 0x80
 }
 
 fn blank(b: u8) -> bool {
@@ -77,6 +81,9 @@ const SQLITE_VALUE_PRAGMAS: &[&str] = &[
 // Sequences advance outside the transaction.
 const NEXT_VALUE_FOR: &[&str] = &["NEXT", "VALUE", "FOR"];
 
+// Named locks belong to the session, not the transaction.
+const MYSQL_DENIED_CALLS: &[&str] = &["get_lock", "release_lock", "release_all_locks"];
+
 fn postgres_denied_call(name: &str) -> bool {
     is_any(name, POSTGRES_DENIED_CALLS)
         || name
@@ -96,7 +103,19 @@ fn row_lock(pair: &[&str]) -> bool {
     is_any(pair[0], &["FOR"]) && is_any(pair[1], &["UPDATE", "SHARE", "KEY", "NO"])
 }
 
-impl Lexer<'_> {
+impl<'a> Lexer<'a> {
+    fn new(engine: Engine, sql: &'a str, backslash: bool) -> Self {
+        Self {
+            engine,
+            sql,
+            bytes: sql.as_bytes(),
+            pos: 0,
+            exec_comments: 0,
+            backslash,
+            unterminated: false,
+        }
+    }
+
     fn peek(&self, offset: usize) -> Option<u8> {
         self.bytes.get(self.pos + offset).copied()
     }
@@ -141,12 +160,13 @@ impl Lexer<'_> {
             }
         }
         self.pos = self.pos.min(self.bytes.len());
+        self.unterminated = true;
     }
 
     fn skip_dollar_quote(&mut self) -> bool {
         let tag_len = self.bytes[self.pos + 1..]
             .iter()
-            .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_')
+            .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_' || **b >= 0x80)
             .count();
         let tag_end = self.pos + 1 + tag_len;
         let starts_with_digit = self.peek(1).is_some_and(|b| b.is_ascii_digit());
@@ -156,7 +176,10 @@ impl Lexer<'_> {
         let tag = &self.sql[self.pos..=tag_end];
         self.pos = match self.sql[tag_end + 1..].find(tag) {
             Some(at) => tag_end + 1 + at + tag.len(),
-            None => self.bytes.len(),
+            None => {
+                self.unterminated = true;
+                self.bytes.len()
+            }
         };
         true
     }
@@ -222,7 +245,7 @@ impl Lexer<'_> {
                     self.skip_word();
                     Kind::Word
                 }
-                _ if word_byte(b) => {
+                _ if word_byte(self.engine, b) => {
                     self.skip_word();
                     let escaped = self.pos - start == 1 && matches!(b, b'e' | b'E');
                     if self.engine == Engine::Postgres && escaped && self.peek(0) == Some(b'\'') {
@@ -247,7 +270,8 @@ impl Lexer<'_> {
     }
 
     fn skip_word(&mut self) {
-        while self.peek(0).is_some_and(word_byte) {
+        let engine = self.engine;
+        while self.peek(0).is_some_and(|b| word_byte(engine, b)) {
             self.pos += 1;
         }
     }
@@ -280,17 +304,21 @@ impl Statement<'_> {
         self.words().any(|w| is_any(w, keywords))
     }
 
-    fn calls(&self, denied: impl Fn(&str) -> bool) -> bool {
-        self.tokens.iter().any(|t| {
-            let text = &self.sql[t.start..t.end];
-            let quoted = text.strip_prefix('"').and_then(|q| q.strip_suffix('"'));
-            let name = if t.kind == Kind::Word {
-                Some(text)
-            } else {
-                quoted
-            };
-            name.is_some_and(&denied)
-        })
+    fn call_name(&self, engine: Engine, t: &Token) -> Option<&str> {
+        let text = &self.sql[t.start..t.end];
+        let quoted = |q: char| text.strip_prefix(q).and_then(|n| n.strip_suffix(q));
+        let backtick = is_mysql(engine) || engine == Engine::Sqlite;
+        match t.kind {
+            Kind::Word => Some(text),
+            Kind::Quoted => quoted('"').or_else(|| quoted('`').filter(|_| backtick)),
+            Kind::Punct(_) => None,
+        }
+    }
+
+    fn calls(&self, engine: Engine, denied: impl Fn(&str) -> bool) -> bool {
+        self.tokens
+            .iter()
+            .any(|t| self.call_name(engine, t).is_some_and(&denied))
     }
 
     fn has_phrase(&self, phrase: &[&str]) -> bool {
@@ -313,6 +341,20 @@ impl Statement<'_> {
         is_any(name, SQLITE_READ_PRAGMAS) || (args.is_empty() && is_any(name, SQLITE_VALUE_PRAGMAS))
     }
 
+    fn mysql_session_effect(&self, engine: Engine) -> bool {
+        let assigns = self
+            .tokens
+            .windows(2)
+            .any(|pair| pair[0].kind == Kind::Punct(b':') && pair[1].kind == Kind::Punct(b'='));
+        let sets_insert_id = self.tokens.windows(3).any(|w| {
+            let name = self.call_name(engine, &w[0]);
+            name.is_some_and(|n| is_any(n, &["last_insert_id"]))
+                && w[1].kind == Kind::Punct(b'(')
+                && w[2].kind != Kind::Punct(b')')
+        });
+        assigns || sets_insert_id || self.calls(engine, |n| is_any(n, MYSQL_DENIED_CALLS))
+    }
+
     fn locks_rows(&self) -> bool {
         let words: Vec<&str> = self.words().collect();
         words.windows(2).any(row_lock)
@@ -328,11 +370,14 @@ impl Statement<'_> {
         };
         let denied = match engine {
             Engine::Mssql => self.has_word(MSSQL_DENIED) || self.has_phrase(NEXT_VALUE_FOR),
+            Engine::Mysql => self.mysql_session_effect(engine),
             Engine::Mariadb => {
-                self.has_phrase(NEXT_VALUE_FOR) || self.calls(|n| is_any(n, &["nextval", "setval"]))
+                self.mysql_session_effect(engine)
+                    || self.has_phrase(NEXT_VALUE_FOR)
+                    || self.calls(engine, |n| is_any(n, &["nextval", "setval"]))
             }
-            Engine::Postgres => self.calls(postgres_denied_call),
-            _ => false,
+            Engine::Postgres => self.calls(engine, postgres_denied_call),
+            Engine::Sqlite => false,
         };
         if denied {
             return false;
@@ -515,14 +560,7 @@ fn with_statements<T>(
     sql: &str,
     f: impl FnOnce(Vec<Statement<'_>>) -> T,
 ) -> T {
-    let mut lexer = Lexer {
-        engine,
-        sql,
-        bytes: sql.as_bytes(),
-        pos: 0,
-        exec_comments: 0,
-        backslash,
-    };
+    let mut lexer = Lexer::new(engine, sql, backslash);
     let tokens: Vec<Token> = std::iter::from_fn(|| lexer.next_token()).collect();
     let word = |i: usize| {
         let token = tokens.get(i).filter(|t| t.kind == Kind::Word)?;
@@ -569,6 +607,84 @@ pub fn quote_ident(engine: Engine, name: &str) -> String {
     };
     let doubled = name.replace(close, &format!("{close}{close}"));
     format!("{open}{doubled}{close}")
+}
+
+const MAX_CONDITION_BYTES: usize = 10_000;
+
+fn balanced(tokens: &[Token]) -> bool {
+    let depth = tokens.iter().try_fold(0usize, |depth, t| match t.kind {
+        Kind::Punct(b'(') => Some(depth + 1),
+        Kind::Punct(b')') => depth.checked_sub(1),
+        _ => Some(depth),
+    });
+    depth == Some(0)
+}
+
+fn bind_param(engine: Engine, sql: &str, token: &Token, next: Option<&Token>) -> bool {
+    let text = &sql[token.start..token.end];
+    let first = text.as_bytes().first().copied();
+    match (token.kind, engine) {
+        (Kind::Punct(b'?'), Engine::Mysql | Engine::Mariadb | Engine::Sqlite) => true,
+        (Kind::Punct(b':' | b'#'), Engine::Sqlite) => {
+            next.is_some_and(|n| n.kind == Kind::Word && n.start == token.end)
+        }
+        (Kind::Word, Engine::Postgres) => {
+            let ident = first.is_some_and(|b| b.is_ascii_alphabetic() || b == b'_' || b >= 0x80);
+            let slot = |w: &[u8]| w[0] == b'$' && w[1].is_ascii_digit();
+            // PostgreSQL may lex `1$a$` as `1` then a dollar quote, which this lexer reads as one word.
+            let numbered = first.is_some_and(|b| b.is_ascii_digit()) && text.contains('$');
+            numbered || (!ident && text.as_bytes().windows(2).any(slot))
+        }
+        (Kind::Word, Engine::Mssql) => first == Some(b'@') && !text.starts_with("@@"),
+        (Kind::Word, Engine::Sqlite) => matches!(first, Some(b'@' | b'$')),
+        _ => false,
+    }
+}
+
+fn condition_problem(engine: Engine, text: &str) -> Option<&'static str> {
+    if text.len() > MAX_CONDITION_BYTES {
+        return Some("is too long");
+    }
+    // With no backslash before a quote, both escaping modes end each quote at the same byte.
+    let escapes = backslash_modes(engine).contains(&true);
+    if escapes && (text.contains("\\'") || text.contains("\\\"")) {
+        return Some("must not contain backslash-escaped quotes");
+    }
+    let mut lexer = Lexer::new(engine, text, false);
+    let mut tokens = Vec::new();
+    let mut covered = 0;
+    let mut commented = false;
+    let whitespace = |gap: &[u8]| gap.iter().all(u8::is_ascii_whitespace);
+    while let Some(token) = lexer.next_token() {
+        commented |= !whitespace(&lexer.bytes[covered..token.start]);
+        covered = token.end;
+        tokens.push(token);
+    }
+    commented |= !whitespace(&lexer.bytes[covered..]);
+    let dollar = |t: &Token| t.kind == Kind::Quoted && lexer.bytes[t.start] == b'$';
+    let problem = if lexer.unterminated {
+        "has an unterminated quote"
+    } else if commented {
+        "must not contain comments"
+    } else if tokens.iter().any(|t| t.kind == Kind::Punct(b';')) {
+        "must not contain ';'"
+    } else if engine == Engine::Postgres && tokens.iter().any(dollar) {
+        "must not contain dollar-quoted strings"
+    } else if !balanced(&tokens) {
+        "has unbalanced parentheses"
+    } else if (0..tokens.len()).any(|i| bind_param(engine, text, &tokens[i], tokens.get(i + 1))) {
+        "must not contain bind parameters"
+    } else {
+        return None;
+    };
+    Some(problem)
+}
+
+pub(crate) fn check_condition(engine: Engine, text: &str) -> Result<(), DbError> {
+    match condition_problem(engine, text) {
+        Some(problem) => Err(invalid(format!("The condition {problem}"))),
+        None => Ok(()),
+    }
 }
 
 pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
@@ -799,6 +915,20 @@ mod tests {
         writes(Mssql, "SELECT next  value\nfor s");
         writes(Mariadb, "SELECT NEXT VALUE FOR s");
         writes(Mariadb, "SELECT nextval(s), setval(s, 9)");
+        writes(Mariadb, "SELECT `nextval`(s)");
+        writes(Mariadb, "SELECT `setval`(s, 9)");
+        writes(Postgres, "SELECT $é$'$é$, pg_terminate_backend(1), $é$'$é$");
+        for engine in [Mysql, Mariadb] {
+            writes(engine, "SELECT GET_LOCK('a', 0)");
+            writes(engine, "SELECT release_lock('a'), RELEASE_ALL_LOCKS()");
+            writes(engine, "SELECT @v := 1");
+            writes(engine, "SELECT `GET_LOCK`('a', 0)");
+            writes(engine, "SELECT `release_lock`('a'), `RELEASE_ALL_LOCKS`()");
+            writes(engine, "SELECT LAST_INSERT_ID(5)");
+            writes(engine, "SELECT `last_insert_id`(id + 1) FROM t");
+            assert!(is_read_only_statement(engine, "SELECT @v"));
+            assert!(is_read_only_statement(engine, "SELECT LAST_INSERT_ID()"));
+        }
         assert!(is_read_only_statement(
             Mariadb,
             "SELECT PREVIOUS VALUE FOR s"
@@ -849,6 +979,106 @@ mod tests {
             writes(engine, "DESCRIBE ANALYZE DELETE FROM t");
         }
         assert!(is_read_only_statement(Mariadb, "DESCRIBE t"));
+    }
+
+    const ALL: [Engine; 5] = [Postgres, Mysql, Mariadb, Mssql, Sqlite];
+
+    fn refused(engine: Engine, text: &str, problem: &str) {
+        let err = check_condition(engine, text).expect_err(text);
+        let expected = format!("The condition {problem}");
+        assert_eq!(err.message, expected, "{engine:?}: {text}");
+    }
+
+    #[test]
+    fn check_condition_refuses_escapes() {
+        let long = "a = 1 AND ".repeat(1001);
+        for engine in ALL {
+            refused(engine, "1=1) OR (1=1", "has unbalanced parentheses");
+            refused(engine, "(1=1", "has unbalanced parentheses");
+            refused(engine, "1=1; DROP TABLE t", "must not contain ';'");
+            refused(engine, "1=1 -- x", "must not contain comments");
+            refused(engine, "1=1 /* x */", "must not contain comments");
+            refused(engine, "name = 'x", "has an unterminated quote");
+            refused(engine, &long, "is too long");
+        }
+        for engine in [Mysql, Mariadb] {
+            refused(engine, "1=1 # x", "must not contain comments");
+            refused(engine, "1=1 /*! OR 1=1 */", "must not contain comments");
+            refused(
+                engine,
+                "1=1 /*M! ; DELETE FROM t */",
+                "must not contain comments",
+            );
+            let escaped = "name = 'it\\'s' OR 1=1";
+            refused(engine, escaped, "must not contain backslash-escaped quotes");
+            refused(
+                engine,
+                "note = \"a\\\" OR 1=1",
+                "must not contain backslash-escaped quotes",
+            );
+            refused(engine, "id = ?", "must not contain bind parameters");
+        }
+        refused(
+            Postgres,
+            "x = $$;$$",
+            "must not contain dollar-quoted strings",
+        );
+        refused(
+            Postgres,
+            "x = $t$a$t$",
+            "must not contain dollar-quoted strings",
+        );
+        refused(
+            Postgres,
+            "x = E'\\''",
+            "must not contain backslash-escaped quotes",
+        );
+        let hidden = "x = $é$'$é$ OR pg_terminate_backend(1) IS NOT NULL OR x = $é$'$é$";
+        refused(Postgres, hidden, "must not contain dollar-quoted strings");
+        for text in [
+            "id = $1",
+            "x = @$1",
+            "x = $1and y = 1",
+            "x = 1$1",
+            "x = 1$a$",
+            "x IN (1$a$, 2$a$)",
+        ] {
+            refused(Postgres, text, "must not contain bind parameters");
+        }
+        for text in [
+            "id = ?", "id = ?1", "id = :id", "id = @id", "id = $id", "id = #id",
+        ] {
+            refused(Sqlite, text, "must not contain bind parameters");
+        }
+        refused(Mssql, "id = @P1", "must not contain bind parameters");
+        refused(Mssql, "id = @id", "must not contain bind parameters");
+        refused(Mssql, "[a = 1", "has an unterminated quote");
+    }
+
+    #[test]
+    fn check_condition_accepts_ordinary_conditions() {
+        for engine in ALL {
+            for text in [
+                "name = 'a;b'",
+                "note = ')'",
+                "name = 'O''Brien'",
+                "(a = 1 OR b IN (1, 2))",
+                "note = '-- x /* y'",
+            ] {
+                assert!(check_condition(engine, text).is_ok(), "{engine:?}: {text}");
+            }
+        }
+        for (engine, text) in [
+            (Mssql, "[weird name] = 1"),
+            (Mssql, "path = 'C:\\'"),
+            (Mssql, "@@ROWCOUNT >= 0"),
+            (Postgres, "data ? 'key' AND n::int = 1"),
+            (Postgres, "a$1 = 1 AND @ x > 0"),
+            (Mysql, "a--1 = 2"),
+            (Sqlite, "[weird name] = 1"),
+        ] {
+            assert!(check_condition(engine, text).is_ok(), "{engine:?}: {text}");
+        }
     }
 
     #[test]

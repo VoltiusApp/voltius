@@ -1,14 +1,17 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import type { DbSort, DbValue } from "@/services/database";
 import {
-  TABLE_CHUNK_ROWS, TABLE_ROW_CAP, atRowCap, isRunning, nextSort, schemaOf, useDatabaseStore, type DbQueryTab,
+  TABLE_CHUNK_ROWS, TABLE_ROW_CAP, atRowCap, isRunning, nextSort, useDatabaseStore, type DbQueryTab,
 } from "@/stores/databaseStore";
 import { formatNumber } from "@/utils/localeFormat";
 import { ResultsSummary } from "./ResultsSummary";
 import { columnMarks, resultIndex, type ColumnMark, type RowKey } from "@/lib/database/editing";
+import { hasFilter } from "@/lib/database/filters";
 import { describeError } from "@/services/backendErrors";
+import { useSchemaTree } from "./useTabDatabase";
 
 export interface GridSort { value: DbSort | null; onSort: (column: string) => void }
 
@@ -35,12 +38,9 @@ export const searchPlaceholderKey = (tab: DbQueryTab) => (tab.browse ? "database
 
 /** A table tab's sort, paging and footer for its grid; null on a query tab. */
 export function useTableScroll(sessionId: string, tab: DbQueryTab): TableScroll | null {
-  const setTableSort = useDatabaseStore((s) => s.setTableSort);
+  const setTableBrowse = useDatabaseStore((s) => s.setTableBrowse);
   const loadMoreRows = useDatabaseStore((s) => s.loadMoreRows);
-  const tree = useDatabaseStore((s) => {
-    const session = s.sessions[sessionId];
-    return session ? schemaOf(session, tab.database).tree : null;
-  });
+  const tree = useSchemaTree(sessionId, tab.database);
   const columns = tab.result?.columns;
   const marks = useMemo(
     () => (tab.table && columns ? columnMarks(tree, tab.table, columns, tab.details) : []),
@@ -49,7 +49,7 @@ export function useTableScroll(sessionId: string, tab: DbQueryTab): TableScroll 
   if (!tab.table || !tab.browse) return null;
   return {
     grid: {
-      sort: { value: tab.sort, onSort: (column) => void setTableSort(sessionId, nextSort(tab.sort, column)) },
+      sort: { value: tab.sort, onSort: (column) => void setTableBrowse(sessionId, { sort: nextSort(tab.sort, column) }) },
       marks,
       // While searching, the shown rows are few and always near their end: loading on that would never stop.
       onNearEnd: tab.resultsFilter ? undefined : () => void loadMoreRows(sessionId, tab.id),
@@ -114,8 +114,22 @@ export function TableRowsFooter({ sessionId, tab }: { sessionId: string; tab: Db
 
 const compact = (n: number) => (n >= 10_000 ? formatNumber(n, { notation: "compact", maximumFractionDigits: 1 }) : formatNumber(n));
 
-/** A table tab's loaded rows against the table's size (the catalog's estimate, or an exact count one click away);
- *  a query tab's result summary. */
+const shownEstimate = (tab: DbQueryTab): number | null => {
+  const estimate = tab.browse?.estimate ?? null;
+  return !hasFilter(tab.filter) && estimate !== null && estimate >= (tab.result?.rows.length ?? 0) ? estimate : null;
+};
+
+export function rowsTotal(tab: DbQueryTab, t: TFunction): string | null {
+  const { browse, result } = tab;
+  if (!browse || !result) return null;
+  if (!browse.more) return formatNumber(result.rows.length);
+  if (browse.exact !== null) return formatNumber(browse.exact);
+  const estimate = shownEstimate(tab);
+  return estimate === null ? null : t("database.table.approx", { n: compact(estimate) });
+}
+
+/** A table tab's loaded rows against the table's size (the catalog's estimate, or an exact count one click away),
+ *  or against its matching rows when filtered; a query tab's result summary. */
 export function RowsSummary({ sessionId, tab, shown, className }: {
   sessionId: string; tab: DbQueryTab; shown: number; className: string;
 }) {
@@ -125,13 +139,14 @@ export function RowsSummary({ sessionId, tab, shown, className }: {
   if (!result) return null;
   if (!browse?.more) return <ResultsSummary result={result} shown={shown} className={className} />;
   const loaded = result.rows.length;
-  const estimate = browse.estimate !== null && browse.estimate >= loaded ? browse.estimate : null;
-  const count = (label: string, title: string) => (
+  const filtered = hasFilter(tab.filter);
+  const estimate = shownEstimate(tab);
+  const count = (label: string) => (
     <button
       type="button"
       data-db-count-rows
       className="underline decoration-dotted underline-offset-2 hover:text-(--t-text-primary) disabled:no-underline"
-      title={title}
+      title={t(filtered ? "database.table.rows.countMatchesTip" : "database.table.rows.countTip")}
       disabled={isRunning(tab)}
       onClick={() => void countRows(sessionId)}
     >
@@ -144,10 +159,10 @@ export function RowsSummary({ sessionId, tab, shown, className }: {
       {shown !== loaded && ` · ${t("database.table.rows.matching", { count: shown, n: formatNumber(shown) })}`}
       {" · "}
       {browse.exact !== null
-        ? t("database.table.rows.exact", { count: browse.exact, n: formatNumber(browse.exact) })
+        ? t(filtered ? "database.table.rows.matches" : "database.table.rows.exact", { count: browse.exact, n: formatNumber(browse.exact) })
         : estimate !== null
-          ? count(t("database.table.rows.estimate", { count: estimate, n: compact(estimate) }), t("database.table.rows.countTip"))
-          : count(t("database.table.rows.count"), t("database.table.rows.countTip"))}
+          ? count(t("database.table.rows.estimate", { count: estimate, n: compact(estimate) }))
+          : count(t(filtered ? "database.table.rows.countMatches" : "database.table.rows.count"))}
     </span>
   );
 }

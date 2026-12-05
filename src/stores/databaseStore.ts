@@ -2,14 +2,15 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import {
   dbApplyChanges, dbCancel, dbClose, dbDatabases, dbDescribeTable, dbEditSource, dbExecute, dbExportTable, dbPreviewChanges, dbSchema,
-  dbTableCount, dbTableRows, dbTableValues, type DbSort, type DbTableName,
+  dbTableCount, dbTableQueryText, dbTableRows, dbTableValues, type DbRowFilter, type DbRowsRequest, type DbSort, type DbTableName,
   dbSplit, type DbColumn, type DbDatabases, type DbEditSource, type DbEvent, type DbExecSummary, type DbSchemaTree, type DbTableDetails,
   type DbTableExportFormat, type DbValue,
 } from "@/services/database";
-import { qualifiesTable, statementAt, tableSelectSql, type TableRef } from "@/lib/database/sql";
+import { qualifiesTable, statementAt, type TableRef } from "@/lib/database/sql";
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { editInEditor } from "@/lib/database/sqlEditors";
+import { NO_FILTER, hasFilter } from "@/lib/database/filters";
 import { resultOutcome, withHistory } from "@/lib/database/history";
 import { exportTextFile, saveFileVia } from "@/services/saveFile";
 import {
@@ -128,14 +129,14 @@ interface DatabaseStore {
   setTableView: (sessionId: string, view: DbTableView) => Promise<void>;
   /** The next chunk of a table tab's rows, when there are more and none is loading; `retry` after a failed one. */
   loadMoreRows: (sessionId: string, tabId: string, retry?: boolean) => Promise<void>;
-  /** Reloads the active table tab in this order; asks first when edits are staged. */
-  setTableSort: (sessionId: string, sort: DbSort | null) => Promise<void>;
-  /** An exact row count of the active table tab, run like a query so Cancel stops it. */
+  /** Reloads the active table tab with this order or filter; asks first when edits are staged. */
+  setTableBrowse: (sessionId: string, change: { sort?: DbSort | null; filter?: DbRowFilter; resultsFilter?: string }) => Promise<void>;
+  /** An exact count of the active table tab's matching rows, run like a query so Cancel stops it. */
   countRows: (sessionId: string) => Promise<void>;
   /** Loads what the active table tab's view shows when it has nothing yet; `force` reloads it. */
   loadTableView: (sessionId: string, force?: boolean) => Promise<void>;
-  /** A query tab holding the active table tab's SELECT. */
-  openTableAsQuery: (sessionId: string) => void;
+  /** A query tab holding the active table tab's SELECT with its order and filter; a failure lands in its `runError`. */
+  openTableAsQuery: (sessionId: string) => Promise<void>;
   cancel: (sessionId: string) => Promise<void>;
   /** One read-only statement for the agent, tracked as the active tab's run; rejects while the connection is busy. */
   runAgent: (sessionId: string, engine: DatabaseEngine, sql: string, rowLimit: number, database: string | null) => Promise<DbResult>;
@@ -265,12 +266,13 @@ const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab =
   savedQueryId: null,
   database: null,
   sort: null,
+  filter: NO_FILTER,
   ...init,
 });
 
 /** Saved tabs another live session of the host holds stay with it: each stored tab is open in one session at most. */
 const freshSession = (engine: DatabaseEngine, hostId: string | null, saved: DbHostDrafts | undefined, taken: ReadonlySet<string>): DbSessionState => {
-  const restored = saved?.tabs.filter((t) => !taken.has(t.id)).map((draft) => freshTab({ ...draft, database: draft.database ?? null, sort: draft.sort ?? null })) ?? [];
+  const restored = saved?.tabs.filter((t) => !taken.has(t.id)).map((draft) => freshTab({ ...draft, database: draft.database ?? null, sort: draft.sort ?? null, filter: draft.filter ?? NO_FILTER })) ?? [];
   const tabs = restored.length ? restored : [freshTab({ name: untitledName([]) })];
   const active = tabs.findIndex((t) => t.id === saved?.activeTabId);
   return {
@@ -497,6 +499,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
 
   const tableTarget = (engine: DatabaseEngine, ref: TableRef): DbTableName => ({ ...ref, qualify: qualifiesTable(engine) });
 
+  const rowsRequest = (
+    engine: DatabaseEngine, tab: DbQueryTab, table: TableRef, page: Pick<DbRowsRequest, "primaryKey" | "after" | "offset" | "limit">,
+  ): DbRowsRequest => ({ table: tableTarget(engine, table), sort: tab.sort, filter: tab.filter, ...page });
+
   /** `keep`: the previous walk's columns, kept on a failed first chunk so its headers can still change the sort. */
   const fetchChunk = async (sessionId: string, tabId: string, walk: object, keep: DbColumn[] | null = null) => {
     const s = session(sessionId);
@@ -505,12 +511,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     if (!s || !tab?.table || !browse) return;
     const live = () => walks.get(tabId) === walk;
     const loaded = tab.result?.rows ?? [];
-    const name = tableTarget(s.engine, tab.table);
+    const request = rowsRequest(s.engine, tab, tab.table, { primaryKey: browse.key, after: browse.after, offset: loaded.length, limit: TABLE_CHUNK_ROWS });
     patchBrowse(sessionId, tabId, { loadingSince: Date.now(), error: null });
     try {
-      const chunk = await dbTableRows(sessionId, tab.database, {
-        table: name, primaryKey: browse.key, sort: tab.sort, after: browse.after, offset: loaded.length, limit: TABLE_CHUNK_ROWS,
-      });
+      const chunk = await dbTableRows(sessionId, tab.database, request);
       const now = tabIn(sessionId, tabId);
       if (!live() || !now?.browse) return;
       const columns = loaded.length ? now.result?.columns ?? chunk.columns : chunk.columns;
@@ -518,8 +522,8 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
         result: { columns, rows: loaded.length ? (now.result?.rows ?? loaded).concat(chunk.rows) : chunk.rows, summary: null },
         browse: { ...now.browse, more: chunk.more, after: chunk.after, loadingSince: null },
       });
-      if (loaded.length === 0) {
-        dbTableCount(sessionId, tab.database, name, false).then(
+      if (loaded.length === 0 && !hasFilter(tab.filter)) {
+        dbTableCount(sessionId, tab.database, request.table, NO_FILTER, false).then(
           (estimate) => live() && patchBrowse(sessionId, tabId, { estimate }),
           () => {},
         );
@@ -746,10 +750,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       await fetchChunk(sessionId, tabId, walk);
     },
 
-    setTableSort: async (sessionId, sort) => {
+    setTableBrowse: async (sessionId, change) => {
       const tab = current(sessionId);
-      if (!tab?.table || !isConnected(sessionId) || asksFirst(sessionId, tab.id, () => get().setTableSort(sessionId, sort))) return;
-      patch(sessionId, tab.id, { sort });
+      if (!tab?.table || !isConnected(sessionId) || asksFirst(sessionId, tab.id, () => get().setTableBrowse(sessionId, change))) return;
+      patch(sessionId, tab.id, change);
       await loadTableData(sessionId, tab.id);
     },
 
@@ -758,17 +762,25 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       const tab = s && activeTab(s);
       if (!s || !tab?.table || !tab.browse) return;
       const name = tableTarget(s.engine, tab.table);
+      const walk = walks.get(tab.id);
       await tracked(sessionId, tab.id, tab.database, "user", {}, async (live) => {
-        const exact = await dbTableCount(sessionId, tab.database, name, true);
-        if (live()) patchBrowse(sessionId, tab.id, { exact });
+        const exact = await dbTableCount(sessionId, tab.database, name, tab.filter, true);
+        if (live() && walks.get(tab.id) === walk) patchBrowse(sessionId, tab.id, { exact });
       }).catch((runError: Error) => patch(sessionId, tab.id, { runError }));
     },
 
-    openTableAsQuery: (sessionId) => {
+    openTableAsQuery: async (sessionId) => {
       const s = session(sessionId);
       const tab = s && activeTab(s);
-      if (!s || !tab?.table) return;
-      addTab(sessionId, { name: tab.table.table, text: tableSelectSql(s.engine, tab.table, tab.rowLimit, tab.sort), rowLimit: tab.rowLimit });
+      const table = tab?.table;
+      if (!s || !tab || !table) return;
+      const { database, rowLimit } = tab;
+      try {
+        const text = await dbTableQueryText(sessionId, database, rowsRequest(s.engine, tab, table, { primaryKey: tab.browse?.key ?? [], after: null, offset: 0, limit: rowLimit }));
+        addTab(sessionId, { name: table.table, text, rowLimit, database });
+      } catch (e) {
+        patch(sessionId, tab.id, { runError: failed(sessionId, database, e) });
+      }
     },
 
     cancel: stopping(runs),
@@ -978,11 +990,15 @@ export function useDbSession(sessionId: string): DbSessionState | undefined {
   return useDatabaseStore((s) => s.sessions[sessionId]);
 }
 
+const useDbStatus = (sessionId: string) => useSessionStore((s) => connectionStatus(s.sessions, sessionId));
+
+export const useDbConnected = (sessionId: string) => useDbStatus(sessionId) === "connected";
+
 export function useWorkspaceSession(sessionId: string, engine: DatabaseEngine) {
   const ensure = useDatabaseStore((s) => s.ensure);
   const loadWorkspace = useDatabaseStore((s) => s.loadWorkspace);
   const session = useDbSession(sessionId);
-  const status = useSessionStore((s) => connectionStatus(s.sessions, sessionId));
+  const status = useDbStatus(sessionId);
   const connected = status === "connected";
   const exists = !!session;
   const tab = session && activeTab(session);

@@ -1,4 +1,4 @@
-use crate::browse::{self, RowsChunk, RowsRequest};
+use crate::browse::{self, RowFilter, RowsChunk, RowsRequest};
 use crate::describe::{describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
 use crate::sql::{edit_source, is_read_only_statement, EditSource};
@@ -42,8 +42,15 @@ pub trait Session: Send {
     async fn edit_source(&mut self, sql: &str) -> Result<Option<EditSource>, DbError>;
     async fn describe_table(&mut self, table: &TableRef) -> Result<TableDetails, DbError>;
     async fn table_rows(&mut self, req: &RowsRequest) -> Result<RowsChunk, DbError>;
-    /// `exact` false: the catalog's estimate, `None` when the engine or object has none.
-    async fn table_count(&mut self, table: &TableRef, exact: bool) -> Result<Option<u64>, DbError>;
+    /// `exact` false: the catalog's estimate; `None` when there is none or a filter is set.
+    async fn table_count(
+        &mut self,
+        table: &TableRef,
+        filter: &RowFilter,
+        exact: bool,
+    ) -> Result<Option<u64>, DbError>;
+    /// The first chunk's SELECT with its values written inline.
+    async fn table_query_text(&mut self, req: &RowsRequest) -> Result<String, DbError>;
     /// Whole values of `column` for each key, `None` where no row matches any more.
     async fn table_values(
         &mut self,
@@ -388,15 +395,51 @@ macro_rules! guarded {
     };
 }
 
+/// Runs `$work` like `guarded!` on `$conn`'s driver, behind its gate, and settles the result.
+macro_rules! reading {
+    ($conn:ident, |$driver:ident, $engine:ident| $work:expr) => {{
+        let ($engine, gate, tx) = ($conn.engine, $conn.gate.clone(), $conn.read_tx());
+        let $driver = $conn.driver()?;
+        let result = gate.run(async move { guarded!($driver, tx, $work) }).await;
+        $conn.settle(result)
+    }};
+}
+
+/// Runs `reading!` with the table's cached column types (none when `$fresh`) and caches the types `$work` returns.
+macro_rules! typed_reading {
+    ($conn:ident, $table:expr, $fresh:expr, |$driver:ident, $engine:ident, $cached:ident| $work:expr) => {{
+        let key: TypesKey = ($table.schema.clone(), $table.table.clone());
+        let $cached = if $fresh {
+            None
+        } else {
+            $conn.types.get(&key).cloned()
+        };
+        let (types, out) = reading!($conn, |$driver, $engine| $work)?;
+        keep_types(&mut $conn.types, key, types);
+        out
+    }};
+}
+
+fn keep_types(
+    cache: &mut std::collections::HashMap<TypesKey, ColumnTypes>,
+    key: TypesKey,
+    found: impl Into<Option<ColumnTypes>>,
+) {
+    if let Some(types) = found.into() {
+        cache.insert(key, types);
+    }
+}
+
 async fn cached_types<D: Driver>(
     driver: &mut D,
     engine: Engine,
-    key: &TypesKey,
+    schema: &str,
+    table: &str,
     cached: Option<ColumnTypes>,
 ) -> Result<ColumnTypes, DbError> {
     match cached {
         Some(types) => Ok(types),
-        None => table_types(driver, engine, &key.0, &key.1).await,
+        None => table_types(driver, engine, schema, table).await,
     }
 }
 
@@ -412,15 +455,31 @@ fn last_key(columns: &[Column], row: &[Value], key: &[String]) -> Option<Vec<Opt
         .collect()
 }
 
+// A rolled-back transaction would not undo what a free condition can call.
+fn refuse_writes(
+    engine: Engine,
+    read_only: bool,
+    filter: &RowFilter,
+    sql: &str,
+) -> Result<(), DbError> {
+    let free = !filter.where_text.trim().is_empty();
+    if read_only && free && !is_read_only_statement(engine, sql) {
+        let message = "The condition calls something a read-only host doesn't allow";
+        return Err(DbError::new(DbErrorKind::ReadOnly, message));
+    }
+    Ok(())
+}
+
 async fn browse_rows<D: Driver>(
     driver: &mut D,
     engine: Engine,
     req: &RowsRequest,
     cached: Option<ColumnTypes>,
+    read_only: bool,
 ) -> Result<(ColumnTypes, RowsChunk), DbError> {
-    let key = (req.table.schema.clone(), req.table.table.clone());
-    let types = cached_types(driver, engine, &key, cached).await?;
+    let types = cached_types(driver, engine, &req.table.schema, &req.table.table, cached).await?;
     let built = browse::rows_sql(engine, req, &types)?;
+    refuse_writes(engine, read_only, &req.filter, &built.sql)?;
     let opts = ExecOptions {
         text_preview: Some(TEXT_PREVIEW_BYTES),
         ..ExecOptions::rows(req.limit, req.limit)
@@ -459,20 +518,30 @@ async fn count_rows<D: Driver>(
     driver: &mut D,
     engine: Engine,
     table: &TableRef,
+    filter: &RowFilter,
     exact: bool,
-) -> Result<Option<u64>, DbError> {
-    let (sql, params) = if exact {
-        (browse::count_sql(engine, table), Vec::new())
+    cached: Option<ColumnTypes>,
+    read_only: bool,
+) -> Result<(Option<ColumnTypes>, Option<u64>), DbError> {
+    let (sql, params, types) = if exact {
+        let types = if filter.is_empty() {
+            None
+        } else {
+            Some(cached_types(driver, engine, &table.schema, &table.table, cached).await?)
+        };
+        let none = ColumnTypes::new();
+        let built = browse::count_sql(engine, table, filter, types.as_ref().unwrap_or(&none))?;
+        refuse_writes(engine, read_only, filter, &built.sql)?;
+        (built.sql, built.params, types)
     } else {
         match browse::estimate_sql(engine, table) {
-            Some((sql, params)) => (sql.to_owned(), params),
-            None => return Ok(None),
+            Some((sql, params)) => (sql.to_owned(), params, None),
+            None => return Ok((None, None)),
         }
     };
     let (rows, _) = bound_rows(driver, &sql, &params).await?;
-    Ok(count_value(
-        rows.into_iter().next().and_then(|r| r.into_iter().next()),
-    ))
+    let count = count_value(rows.into_iter().next().and_then(|r| r.into_iter().next()));
+    Ok((types, count))
 }
 
 const VALUE_KEYS_PER_QUERY: usize = 100;
@@ -783,28 +852,43 @@ impl<D: Driver> Session for Conn<D> {
     }
 
     async fn table_rows(&mut self, req: &RowsRequest) -> Result<RowsChunk, DbError> {
-        let key = (req.table.schema.clone(), req.table.table.clone());
         let first = req.offset == 0 && req.after.is_none();
-        let cached = if first {
-            None
-        } else {
-            self.types.get(&key).cloned()
-        };
-        let (engine, gate, tx) = (self.engine, self.gate.clone(), self.read_tx());
-        let driver = self.driver()?;
-        let work = async move { guarded!(driver, tx, browse_rows(driver, engine, req, cached)) };
-        let result = gate.run(work).await;
-        let (types, chunk) = self.settle(result)?;
-        self.types.insert(key, types);
-        Ok(chunk)
+        let read_only = self.read_only;
+        Ok(typed_reading!(
+            self,
+            req.table,
+            first,
+            |driver, engine, cached| { browse_rows(driver, engine, req, cached, read_only) }
+        ))
     }
 
-    async fn table_count(&mut self, table: &TableRef, exact: bool) -> Result<Option<u64>, DbError> {
-        let (engine, gate, tx) = (self.engine, self.gate.clone(), self.read_tx());
-        let driver = self.driver()?;
-        let work = async move { guarded!(driver, tx, count_rows(driver, engine, table, exact)) };
-        let result = gate.run(work).await;
-        self.settle(result)
+    async fn table_count(
+        &mut self,
+        table: &TableRef,
+        filter: &RowFilter,
+        exact: bool,
+    ) -> Result<Option<u64>, DbError> {
+        if !exact && !filter.is_empty() {
+            return Ok(None);
+        }
+        let read_only = self.read_only;
+        Ok(typed_reading!(
+            self,
+            table,
+            false,
+            |driver, engine, cached| {
+                count_rows(driver, engine, table, filter, exact, cached, read_only)
+            }
+        ))
+    }
+
+    async fn table_query_text(&mut self, req: &RowsRequest) -> Result<String, DbError> {
+        typed_reading!(self, req.table, false, |driver, engine, cached| async {
+            let (schema, table) = (&req.table.schema, &req.table.table);
+            let types = cached_types(driver, engine, schema, table, cached).await?;
+            let text = browse::query_text(engine, req, &types);
+            Ok((types, text))
+        })
     }
 
     async fn table_values(
@@ -813,22 +897,17 @@ impl<D: Driver> Session for Conn<D> {
         column: &str,
         keys: &[RowValues],
     ) -> Result<Vec<Option<Value>>, DbError> {
-        let key = (target.schema.clone(), target.table.clone());
-        let cached = self.types.get(&key).cloned();
-        let (engine, gate, tx) = (self.engine, self.gate.clone(), self.read_tx());
-        let driver = self.driver()?;
-        let work = async move {
-            let looked_up = guarded!(driver, tx, async {
-                let types = cached_types(driver, engine, &key, cached).await?;
+        Ok(typed_reading!(
+            self,
+            target,
+            false,
+            |driver, engine, cached| async {
+                let (schema, table) = (&target.schema, &target.table);
+                let types = cached_types(driver, engine, schema, table, cached).await?;
                 let values = whole_values(driver, engine, target, column, keys, &types).await?;
                 Ok((types, values))
-            });
-            looked_up.map(|(types, values)| (key, types, values))
-        };
-        let result = gate.run(work).await;
-        let (key, types, values) = self.settle(result)?;
-        self.types.insert(key, types);
-        Ok(values)
+            }
+        ))
     }
 
     fn canceller(&self) -> Canceller {
@@ -1259,6 +1338,43 @@ mod tests {
         let preview = conn.preview_changes(&target, &changes).await.unwrap();
         assert_eq!(preview, ["DELETE FROM \"main\".\"t\" WHERE \"id\" = '1'"]);
         assert!(conn.driver.as_ref().unwrap().log.is_empty());
+    }
+
+    #[tokio::test]
+    async fn read_only_refuses_a_filter_that_writes() {
+        let gate = Gate::default();
+        let opts = sqlite_opts(true);
+        let driver = Script::default();
+        let mut conn = Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate));
+        let mut req = RowsRequest {
+            table: TableRef {
+                schema: "main".into(),
+                table: "t".into(),
+                qualify: true,
+            },
+            primary_key: vec!["id".into()],
+            sort: None,
+            after: None,
+            offset: 0,
+            limit: 10,
+            filter: RowFilter {
+                conditions: Vec::new(),
+                where_text: "id IN (DELETE FROM t RETURNING id)".into(),
+            },
+        };
+        let rows = conn.table_rows(&req).await.unwrap_err();
+        assert_eq!(rows.kind, DbErrorKind::ReadOnly);
+        let count = conn.table_count(&req.table, &req.filter, true).await;
+        assert_eq!(count.unwrap_err().kind, DbErrorKind::ReadOnly);
+        let estimate = conn.table_count(&req.table, &req.filter, false).await;
+        assert_eq!(estimate.unwrap(), None);
+        let log = &conn.driver.as_ref().unwrap().log;
+        assert!(log.iter().all(|sql| !sql.contains("DELETE")), "{log:?}");
+
+        req.filter.where_text = "id > 0".into();
+        conn.table_rows(&req).await.unwrap();
+        let log = &conn.driver.as_ref().unwrap().log;
+        assert!(log.iter().any(|sql| sql.contains("(id > 0)")), "{log:?}");
     }
 
     #[tokio::test]

@@ -28,6 +28,7 @@ import { CARD_PANE } from "@/components/shared/paneFrame";
 import { tint as tintOf } from "@/components/shared/ListGrid";
 import { formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
+import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
 import type { DbTableView } from "@/stores/databaseWorkbenchStore";
@@ -49,10 +50,11 @@ import { DatabaseListError, SchemaLoadState, TabDatabaseError } from "../shared/
 import { DATABASE_ICON, tableGroups, tableIcon } from "../shared/SchemaTreeRow";
 import { databaseEntries } from "../shared/databaseEntries";
 import { useLoadSchemas } from "../shared/useLoadSchemas";
-import { useTabDatabase } from "../shared/useTabDatabase";
+import { useConnectionBlock, useTabDatabase } from "../shared/useTabDatabase";
 import { useResultsView } from "../shared/useResultsView";
 import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices } from "../shared/ExportControls";
 import { ActionSheet } from "./ActionSheet";
+import { MobileFilterChips } from "./MobileFilterChips";
 import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } from "../shared/QueryLibrary";
 import { SavedQueryForm, savedQueryFormTitle } from "../shared/SavedQueryForm";
 import { queryTabIcon, queryTabIconClass } from "../shared/queryTabIcon";
@@ -312,12 +314,18 @@ type QuerySheet = "tabs" | "history" | "saved" | "limit" | "database" | "form";
 function TableTabNote({ sessionId, table, onShow }: { sessionId: string; table: string; onShow: () => void }) {
   const { t } = useTranslation();
   const openTableAsQuery = useDatabaseStore((s) => s.openTableAsQuery);
+  const blocked = useConnectionBlock(sessionId);
   return (
     <div data-mobile-db-table-note className={`flex flex-col items-center gap-4 mx-4 mb-4 px-6 py-8 text-center ${CARD_PANE}`}>
       <AvatarTile icon="lucide:table-2" iconSize={22} className="w-12 h-12 rounded-xl" />
       <p className="text-sm text-(--t-text-secondary)">{t("database.table.openAsTable", { table })}</p>
       <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" className="btn btn-secondary h-11 px-4 rounded-full text-sm flex items-center gap-2" onClick={() => openTableAsQuery(sessionId)}>
+        <button
+          type="button"
+          data-mobile-db-open-as-query
+          {...greyedTapProps(blocked, () => void openTableAsQuery(sessionId))}
+          className="btn btn-secondary h-11 px-4 rounded-full text-sm flex items-center gap-2 aria-disabled:opacity-50"
+        >
           <Icon icon="lucide:file-code" width={18} />
           {t("database.table.openAsQuery")}
         </button>
@@ -538,7 +546,7 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
 function ResultsView({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
-  const setTableSort = useDatabaseStore((s) => s.setTableSort);
+  const setTableBrowse = useDatabaseStore((s) => s.setTableBrowse);
   const layout = useUIStore((s) => s.mobileDbResultsLayout);
   const setLayout = useUIStore((s) => s.setMobileDbResultsLayout);
   const exportChoices = useResultsExportChoices(sessionId);
@@ -563,6 +571,15 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
     else setOpened(editing.addRow());
   };
   const details = tab.table && tab.view !== "data";
+  const search = columns && (
+    <MobileFilterBar
+      attr="mobile-db-results-search"
+      value={resultsFilter}
+      onChange={(v) => setResultsFilter(sessionId, v)}
+      placeholder={t(searchPlaceholderKey(tab))}
+      inset="px-4 pt-1 pb-1"
+    />
+  );
 
   return (
     <div className="relative flex flex-col flex-1 min-h-0">
@@ -573,15 +590,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
         </>
       )}
       {details && <TableDetailsView sessionId={sessionId} session={session} layout="list" header={false} />}
-      {!details && columns && (
-        <MobileFilterBar
-          attr="mobile-db-results-search"
-          value={resultsFilter}
-          onChange={(v) => setResultsFilter(sessionId, v)}
-          placeholder={t(searchPlaceholderKey(tab))}
-          inset="px-4 pt-1 pb-1"
-        />
-      )}
+      {!details && (scroll ? <MobileFilterChips key={tab.id} sessionId={sessionId} tab={tab} search={search} /> : search)}
       {!details && result && (
         <div className="shrink-0 flex items-center gap-3 px-4 py-2 min-h-12">
           <RowsSummary sessionId={sessionId} tab={tab} shown={indices.length} className="text-sm text-(--t-text-secondary) tabular-nums" />
@@ -671,7 +680,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
           attr="mobile-db-sort"
           options={sortChoices(t, columns)}
           value={sortValue(tab.sort)}
-          onPick={(v) => void setTableSort(sessionId, parseSort(v))}
+          onPick={(v) => void setTableBrowse(sessionId, { sort: parseSort(v) })}
           onClose={() => setSorting(false)}
         />
       )}

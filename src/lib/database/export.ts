@@ -2,7 +2,7 @@ import type { DbColumn, DbTableExportFormat, DbValue } from "@/services/database
 import type { DatabaseEngine } from "@/types";
 import { toTsv } from "./results";
 import { quoteIdent, tableName, type TableRef } from "./sql";
-import { cellText } from "./values";
+import { cellText, quoteField } from "./values";
 
 export type ResultExportFormat = DbTableExportFormat | "tsv" | "json" | "markdown";
 
@@ -37,7 +37,7 @@ export interface ExportSource {
 }
 
 // Cells stay exact, formula-looking text included, so exports round-trip into databases.
-const csvField = (s: string) => (s === "" || /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+const csvField = (s: string) => quoteField(s, /^$|[",\r\n]/);
 const csvCell = (v: DbValue) => (v.t === "null" ? "" : csvField(cellText(v)));
 
 function sqlString(engine: DatabaseEngine, s: string): string {

@@ -410,8 +410,55 @@
         "estimate_many": "~{{n}} строк",
         "estimate_other": "~{{n}} строки",
         "count": "Посчитать строки",
-        "countTip": "Посчитать все строки таблицы"
-      }
+        "countTip": "Посчитать все строки таблицы",
+        "countMatches": "Посчитать совпадения",
+        "countMatchesTip": "Посчитать все строки, подходящие под фильтры",
+        "matches_one": "{{n}} совпадение",
+        "matches_few": "{{n}} совпадения",
+        "matches_many": "{{n}} совпадений",
+        "matches_other": "{{n}} совпадения"
+      },
+      "searchAll": "Искать «{{text}}» во всех строках ({{n}})",
+      "searchAllNoCount": "Искать «{{text}}» во всех строках",
+      "approx": "~{{n}}",
+      "needsConnection": "Сначала подключитесь к базе данных."
+    },
+    "filter": {
+      "op": {
+        "contains": "содержит",
+        "notContains": "не содержит",
+        "startsWith": "начинается с",
+        "endsWith": "заканчивается на",
+        "isNull": "равно null",
+        "isNotNull": "не равно null",
+        "in": "в",
+        "notIn": "не в",
+        "between": "между {{a}} и {{b}}"
+      },
+      "anyColumn": "любой столбец содержит \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "Введите целое число.",
+        "number": "Введите число."
+      },
+      "add": "Добавить фильтр",
+      "edit": "Изменить фильтр",
+      "remove": "Убрать фильтр",
+      "clear": "Сбросить",
+      "clearTip": "Убрать все фильтры",
+      "whereTip": "Фильтр по условию SQL. Enter применяет его, Esc возвращает прежнее.",
+      "wherePlaceholder": "Условие SQL, например total > 50",
+      "columnsLoading": "Дождитесь загрузки столбцов таблицы.",
+      "searchColumns": "Поиск столбцов",
+      "noColumns": "Нет подходящих столбцов",
+      "back": "Назад к столбцам",
+      "operator": "Оператор",
+      "between": "между",
+      "and": "и",
+      "value": "Значение",
+      "list": "Значения через запятую",
+      "searchText": "Текст",
+      "anyColumnName": "Любой столбец",
+      "apply": "Применить фильтр"
     }
   }
 }

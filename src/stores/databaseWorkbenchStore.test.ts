@@ -5,11 +5,12 @@ const h = vi.hoisted(() => ({ teamIds: new Set<string>() }));
 vi.mock("@/services/teamConnectionIds", () => ({ isTeamConnection: (id: string) => h.teamIds.has(id) }));
 
 import { MAX_STORED_TEXT, TRUNCATED_MARK } from "@/lib/database/history";
+import { NO_FILTER } from "@/lib/database/filters";
 import { mergeDrafts, useDatabaseWorkbenchStore, type DbHostDrafts, type DbTabDraft } from "./databaseWorkbenchStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
 
 const draft = (id: string, text = `SELECT ${id}`, savedQueryId: string | null = null): DbTabDraft =>
-  ({ id, name: id, text, rowLimit: 1000, savedQueryId, table: null, view: "data", database: null, sort: null });
+  ({ id, name: id, text, rowLimit: 1000, savedQueryId, table: null, view: "data", database: null, sort: null, filter: NO_FILTER });
 const drafts = (...tabs: DbTabDraft[]): DbHostDrafts => ({ tabs, activeTabId: tabs[0]?.id ?? "" });
 const onDisk = () => JSON.parse(localStorage.getItem("voltius-database-workbench") ?? "{}").state ?? {};
 const store = () => useDatabaseWorkbenchStore.getState();

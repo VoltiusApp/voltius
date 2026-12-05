@@ -19,6 +19,8 @@ export function typeFamily(typeName: string): TypeFamily {
   return FAMILIES.find(([, re]) => re.test(typeName))?.[0] ?? "text";
 }
 
+export const quoteField = (s: string, needs: RegExp) => (needs.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+
 export function cellText(v: DbValue): string {
   switch (v.t) {
     case "null": return "";

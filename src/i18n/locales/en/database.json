@@ -366,8 +366,53 @@
         "estimate_one": "~{{n}} row",
         "estimate_other": "~{{n}} rows",
         "count": "Count rows",
-        "countTip": "Count every row in the table"
-      }
+        "countTip": "Count every row in the table",
+        "countMatches": "Count matches",
+        "countMatchesTip": "Count every row that matches the filters",
+        "matches_one": "{{n}} match",
+        "matches_other": "{{n}} matches"
+      },
+      "searchAll": "Search all {{n}} rows for “{{text}}”",
+      "searchAllNoCount": "Search all rows for “{{text}}”",
+      "approx": "~{{n}}",
+      "needsConnection": "Connect to the database first."
+    },
+    "filter": {
+      "op": {
+        "contains": "contains",
+        "notContains": "does not contain",
+        "startsWith": "starts with",
+        "endsWith": "ends with",
+        "isNull": "is null",
+        "isNotNull": "is not null",
+        "in": "in",
+        "notIn": "not in",
+        "between": "between {{a}} and {{b}}"
+      },
+      "anyColumn": "any column contains \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "Enter a whole number.",
+        "number": "Enter a number."
+      },
+      "add": "Add filter",
+      "edit": "Edit filter",
+      "remove": "Remove filter",
+      "clear": "Clear",
+      "clearTip": "Remove every filter",
+      "whereTip": "Filter with an SQL condition. Enter applies it, Esc restores it.",
+      "wherePlaceholder": "SQL condition, e.g. total > 50",
+      "columnsLoading": "Wait for the table's columns to load.",
+      "searchColumns": "Search columns",
+      "noColumns": "No matching columns",
+      "back": "Back to columns",
+      "operator": "Operator",
+      "between": "between",
+      "and": "and",
+      "value": "Value",
+      "list": "Values, separated by commas",
+      "searchText": "Text",
+      "anyColumnName": "Any column",
+      "apply": "Apply filter"
     }
   }
 }

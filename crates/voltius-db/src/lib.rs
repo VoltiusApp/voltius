@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-pub use browse::{RowsChunk, RowsRequest, SortKey};
+pub use browse::{Condition, FilterOp, RowFilter, RowsChunk, RowsRequest, SortKey};
 pub use describe::{ColumnDetail, ConstraintDetail, ConstraintKind, IndexDetail, TableDetails};
 pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
 pub use error::{DbError, DbErrorKind};

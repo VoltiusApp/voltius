@@ -388,8 +388,54 @@
         "estimate_many": "~{{n}} linhas",
         "estimate_other": "~{{n}} linhas",
         "count": "Contar linhas",
-        "countTip": "Contar todas as linhas da tabela"
-      }
+        "countTip": "Contar todas as linhas da tabela",
+        "countMatches": "Contar resultados",
+        "countMatchesTip": "Contar todas as linhas que correspondem aos filtros",
+        "matches_one": "{{n}} resultado",
+        "matches_many": "{{n}} resultados",
+        "matches_other": "{{n}} resultados"
+      },
+      "searchAll": "Pesquisar “{{text}}” em todas as {{n}} linhas",
+      "searchAllNoCount": "Pesquisar “{{text}}” em todas as linhas",
+      "approx": "~{{n}}",
+      "needsConnection": "Ligue-se primeiro à base de dados."
+    },
+    "filter": {
+      "op": {
+        "contains": "contém",
+        "notContains": "não contém",
+        "startsWith": "começa com",
+        "endsWith": "termina com",
+        "isNull": "é nulo",
+        "isNotNull": "não é nulo",
+        "in": "em",
+        "notIn": "não em",
+        "between": "entre {{a}} e {{b}}"
+      },
+      "anyColumn": "qualquer coluna contém \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "Introduza um número inteiro.",
+        "number": "Introduza um número."
+      },
+      "add": "Adicionar filtro",
+      "edit": "Editar filtro",
+      "remove": "Remover filtro",
+      "clear": "Limpar",
+      "clearTip": "Remover todos os filtros",
+      "whereTip": "Filtrar com uma condição SQL. Enter aplica-a, Esc repõe-a.",
+      "wherePlaceholder": "Condição SQL, p. ex. total > 50",
+      "columnsLoading": "Aguarde que as colunas da tabela carreguem.",
+      "searchColumns": "Pesquisar colunas",
+      "noColumns": "Nenhuma coluna corresponde",
+      "back": "Voltar às colunas",
+      "operator": "Operador",
+      "between": "entre",
+      "and": "e",
+      "value": "Valor",
+      "list": "Valores, separados por vírgulas",
+      "searchText": "Texto",
+      "anyColumnName": "Qualquer coluna",
+      "apply": "Aplicar filtro"
     }
   }
 }

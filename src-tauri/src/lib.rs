@@ -609,6 +609,7 @@ pub fn run() {
             database::db_describe_table,
             database::db_table_rows,
             database::db_table_count,
+            database::db_table_query_text,
             database::db_table_values,
             commands::sftp::ftp_connect,
             commands::sftp::webdav_connect,

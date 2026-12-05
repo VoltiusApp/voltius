@@ -366,8 +366,53 @@
         "estimate_one": "~{{n}} satır",
         "estimate_other": "~{{n}} satır",
         "count": "Satırları say",
-        "countTip": "Tablodaki tüm satırları say"
-      }
+        "countTip": "Tablodaki tüm satırları say",
+        "countMatches": "Eşleşenleri say",
+        "countMatchesTip": "Filtrelere uyan tüm satırları say",
+        "matches_one": "{{n}} eşleşme",
+        "matches_other": "{{n}} eşleşme"
+      },
+      "searchAll": "Tüm {{n}} satırda “{{text}}” ara",
+      "searchAllNoCount": "Tüm satırlarda “{{text}}” ara",
+      "approx": "~{{n}}",
+      "needsConnection": "Önce veritabanına bağlanın."
+    },
+    "filter": {
+      "op": {
+        "contains": "içerir",
+        "notContains": "içermez",
+        "startsWith": "ile başlar",
+        "endsWith": "ile biter",
+        "isNull": "null",
+        "isNotNull": "null değil",
+        "in": "içinde",
+        "notIn": "içinde değil",
+        "between": "{{a}} ile {{b}} arasında"
+      },
+      "anyColumn": "herhangi bir sütun \"{{text}}\" içerir",
+      "problem": {
+        "wholeNumber": "Bir tam sayı girin.",
+        "number": "Bir sayı girin."
+      },
+      "add": "Filtre ekle",
+      "edit": "Filtreyi düzenle",
+      "remove": "Filtreyi kaldır",
+      "clear": "Temizle",
+      "clearTip": "Tüm filtreleri kaldır",
+      "whereTip": "SQL koşuluyla filtrele. Enter uygular, Esc geri alır.",
+      "wherePlaceholder": "SQL koşulu, ör. total > 50",
+      "columnsLoading": "Tablonun sütunlarının yüklenmesini bekleyin.",
+      "searchColumns": "Sütun ara",
+      "noColumns": "Eşleşen sütun yok",
+      "back": "Sütunlara dön",
+      "operator": "İşleç",
+      "between": "arasında",
+      "and": "ve",
+      "value": "Değer",
+      "list": "Virgülle ayrılmış değerler",
+      "searchText": "Metin",
+      "anyColumnName": "Herhangi bir sütun",
+      "apply": "Filtreyi uygula"
     }
   }
 }

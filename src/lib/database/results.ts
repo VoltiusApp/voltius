@@ -1,5 +1,5 @@
 import type { DbColumn, DbValue } from "@/services/database";
-import { cellText } from "./values";
+import { cellText, quoteField } from "./values";
 
 export function filterRows(rows: readonly DbValue[][], query: string): number[] {
   const needle = query.trim().toLowerCase();
@@ -19,7 +19,7 @@ export function matchRanges(text: string, query: string): [number, number][] {
   return ranges;
 }
 
-const tsvField = (s: string) => (/[\t\n\r"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+const tsvField = (s: string) => quoteField(s, /[\t\n\r"]/);
 
 export function toTsv(columns: readonly DbColumn[], rows: readonly (readonly DbValue[])[]): string {
   const lines = [columns.map((c) => tsvField(c.name)), ...rows.map((r) => r.map((v) => tsvField(cellText(v))))];

@@ -37,6 +37,7 @@ import { QueryTabStrip } from "./QueryTabStrip";
 import { TableDetailsView } from "./shared/TableDetailsView";
 import { CopyButton } from "./shared/CopyButton";
 import { useTableViewOptions } from "./shared/tableViews";
+import { FilterBar, SearchAllOffer } from "./shared/FilterBar";
 import { useTabDatabase } from "./shared/useTabDatabase";
 import { TabDatabaseError } from "./shared/SchemaLoadState";
 
@@ -378,8 +379,9 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
           icon="lucide:file-code"
           iconSize={18}
           label={t("database.table.openAsQuery")}
-          title={t("database.table.openAsQueryTip")}
-          onClick={() => openTableAsQuery(sessionId)}
+          title={t(connected ? "database.table.openAsQueryTip" : "database.table.needsConnection")}
+          disabled={!connected}
+          onClick={() => void openTableAsQuery(sessionId)}
         />
       </div>
     </div>
@@ -517,14 +519,16 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
               <div className="ml-auto">
                 <EditControls editing={editing} selection={selection} applying={tab.applying} onReview={() => setReviewing(true)} />
               </div>
-              <FilterInput
-                value={resultsFilter}
-                onChange={(v) => setResultsFilter(sessionId, v)}
-                placeholder={t(searchPlaceholderKey(tab))}
-                width={scroll ? 230 : 200}
-                hint={filterHint}
-                inputRef={searchRef}
-              />
+              <SearchAllOffer sessionId={sessionId} tab={tab}>
+                <FilterInput
+                  value={resultsFilter}
+                  onChange={(v) => setResultsFilter(sessionId, v)}
+                  placeholder={t(searchPlaceholderKey(tab))}
+                  width={scroll ? 230 : 200}
+                  hint={filterHint}
+                  inputRef={searchRef}
+                />
+              </SearchAllOffer>
               <CopyButton copied={copied} title={t("database.workspace.results.copyTip")} disabled={indices.length === 0} onClick={() => void copy()} />
               <ToolbarButton
                 icon="lucide:download"
@@ -546,6 +550,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
           )}
         </div>
       )}
+      {scroll && tab.view === "data" && <FilterBar key={tab.id} sessionId={sessionId} tab={tab} />}
       <ResultsOutput
         sessionId={sessionId}
         session={session}

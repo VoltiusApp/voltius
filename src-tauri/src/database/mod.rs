@@ -26,7 +26,7 @@ use tauri::{AppHandle, State};
 use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
     Canceller, Column, ConnectOptions, DbError, DbErrorKind, EditSource, EditTarget, Engine,
-    ExecOptions, ExecSummary, ExportFormat, ResultSink, RowChange, RowValues, RowsChunk,
+    ExecOptions, ExecSummary, ExportFormat, ResultSink, RowChange, RowFilter, RowValues, RowsChunk,
     RowsRequest, SchemaTree, Session, TableDetails, TableRef, TlsMode, TlsOptions, Transport,
     Value,
 };
@@ -759,11 +759,27 @@ pub async fn db_table_count(
     session_id: String,
     database: Option<String>,
     table: TableRef,
+    filter: Option<RowFilter>,
     exact: bool,
 ) -> Result<Option<u64>, AppError> {
     let host = sessions.get(&session_id)?;
+    let filter = filter.unwrap_or_default();
     host.with_session(database, move |session| {
-        Box::pin(async move { Ok(session.table_count(&table, exact).await?) })
+        Box::pin(async move { Ok(session.table_count(&table, &filter, exact).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_table_query_text(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    request: RowsRequest,
+) -> Result<String, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.table_query_text(&request).await?) })
     })
     .await
 }

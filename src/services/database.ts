@@ -180,6 +180,13 @@ export function dbPreviewChanges(
 }
 
 export interface DbSort { column: string; descending: boolean }
+export type DbFilterOp =
+  | "eq" | "ne" | "lt" | "le" | "gt" | "ge" | "between" | "in" | "notIn"
+  | "contains" | "notContains" | "startsWith" | "endsWith" | "isNull" | "isNotNull";
+export type DbCondition =
+  | { kind: "column"; id: string; column: string; op: DbFilterOp; values: string[] }
+  | { kind: "search"; id: string; text: string };
+export interface DbRowFilter { conditions: DbCondition[]; whereText: string }
 export interface DbRowsRequest {
   table: DbTableName;
   primaryKey: string[];
@@ -188,6 +195,7 @@ export interface DbRowsRequest {
   after: (string | null)[] | null;
   offset: number;
   limit: number;
+  filter: DbRowFilter;
 }
 export interface DbRowsChunk { columns: DbColumn[]; rows: DbValue[][]; more: boolean; after: (string | null)[] | null }
 
@@ -198,8 +206,14 @@ export async function dbTableRows(sessionId: string, database: string | null, re
 }
 
 /** `exact` false: the catalog's estimate, null when there is none. */
-export function dbTableCount(sessionId: string, database: string | null, table: DbTableName, exact: boolean): Promise<number | null> {
-  return invoke("db_table_count", { sessionId, database, table, exact });
+export function dbTableCount(
+  sessionId: string, database: string | null, table: DbTableName, filter: DbRowFilter, exact: boolean,
+): Promise<number | null> {
+  return invoke("db_table_count", { sessionId, database, table, filter, exact });
+}
+
+export function dbTableQueryText(sessionId: string, database: string | null, request: DbRowsRequest): Promise<string> {
+  return invoke("db_table_query_text", { sessionId, database, request });
 }
 
 /** Whole values of `column` for each key; null where no row matches any more. */
