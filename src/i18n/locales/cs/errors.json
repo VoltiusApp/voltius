@@ -86,6 +86,7 @@
     "db-conflict": "Řádek, kde {{row}}, se od načtení výsledků změnil nebo byl smazán. Nic nebylo uloženo.",
     "db-copy-table-kept": "Kopírování selhalo a tabulku {{table}}, kterou vytvořilo, se nepodařilo odstranit: na cíli stále je. {{details}}",
     "db-copy-refused": "Kopírování už nelze spustit: cíl se od naplánování změnil.",
+    "db-not-explainable": "Plán má jen jediný příkaz SELECT, INSERT, UPDATE, DELETE nebo MERGE. Umístěte kurzor do jednoho z nich, nebo vyberte jen jeden.",
     "pair": {
       "ended": {
         "accountDevice": "Druhé zařízení je přihlášené k účtu Voltius. Přihlaste se tady raději stejným účtem.",

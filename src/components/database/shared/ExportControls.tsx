@@ -41,14 +41,18 @@ export function useResultsExportChoices(sessionId: string): ActionChoice[] {
   }));
 }
 
+/** Why the connection can't take on a query or export now. */
+export function busyReason(t: TFunction, session: DbSessionState | undefined, connected: boolean): string | undefined {
+  if (!connected) return t("database.workspace.status.disconnected");
+  return !session || isBusy(session) ? t("database.export.busy") : undefined;
+}
+
 export function useTableExportChoices(
   sessionId: string, session: DbSessionState | undefined, connected: boolean,
 ): (ref: TableRef, database: string | null) => ActionChoice[] {
   const { t } = useTranslation();
   const exportTable = useDatabaseStore((s) => s.exportTable);
-  const disabledReason = !connected
-    ? t("database.workspace.status.disconnected")
-    : !session || isBusy(session) ? t("database.export.busy") : undefined;
+  const disabledReason = busyReason(t, session, connected);
   return (ref, database) => TABLE_EXPORT_FORMATS.map((format: DbTableExportFormat) => ({
     key: format,
     label: t("database.export.tableAs", { format: EXPORT_FORMAT[format].label }),

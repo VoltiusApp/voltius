@@ -32,7 +32,7 @@ use voltius_db::{
     DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource, EditTarget, Engine,
     ExecOptions, ExecSummary, ExportFormat, ImportProgress, ImportRequest, ImportSummary,
     ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
-    RestoreSummary, ResultSink, RowChange, RowFilter, RowValues, RowsChunk, RowsRequest,
+    RestoreSummary, ResultSink, Risk, RowChange, RowFilter, RowValues, RowsChunk, RowsRequest,
     SchemaDiff, SchemaSnapshot, SchemaTree, Session, SnapshotProgress, TableDetails, TableRef,
     TlsMode, TlsOptions, Transport, TxState, Value, WriteEffects,
 };
@@ -817,12 +817,14 @@ pub async fn db_execute(
     read_only: Option<bool>,
     manual: Option<bool>,
     generated: Option<bool>,
+    explain: Option<bool>,
     on_event: Channel<DbEvent>,
 ) -> Result<TxState, AppError> {
     let host = sessions.get(&session_id)?;
     let read_only = read_only.unwrap_or(false);
+    let explain = explain.unwrap_or(false);
     let forced = host.read_only || read_only;
-    refuse_write(forced, || {
+    refuse_write(!explain && forced, || {
         !voltius_db::is_read_only_statement(host.engine, &sql)
     })?;
     let origin = run_origin(
@@ -832,6 +834,7 @@ pub async fn db_execute(
     let opts = ExecOptions {
         read_only,
         origin,
+        explain,
         ..ExecOptions::rows(row_limit, BATCH_ROWS)
     };
     host.with_session(database, move |session| {
@@ -1600,9 +1603,22 @@ fn utf16_ranges(sql: &str, ranges: &[Range<usize>]) -> Vec<[usize; 2]> {
     ranges.iter().map(|r| [at(r.start), at(r.end)]).collect()
 }
 
+#[derive(Serialize)]
+pub struct DbStatement {
+    range: [usize; 2],
+    risks: Vec<Risk>,
+}
+
 #[tauri::command]
-pub async fn db_split(engine: Engine, sql: String) -> Vec<[usize; 2]> {
-    utf16_ranges(&sql, &voltius_db::split_statements(engine, &sql))
+pub async fn db_split(engine: Engine, sql: String) -> Vec<DbStatement> {
+    let (ranges, risks): (Vec<_>, Vec<_>) = voltius_db::split_with_risks(engine, &sql)
+        .into_iter()
+        .unzip();
+    utf16_ranges(&sql, &ranges)
+        .into_iter()
+        .zip(risks)
+        .map(|(range, risks)| DbStatement { range, risks })
+        .collect()
 }
 
 #[cfg(test)]
@@ -2524,6 +2540,18 @@ mod tests {
             .map(|[s, e]| String::from_utf16(&units[s..e]).unwrap())
             .collect();
         assert_eq!(pieces, ["SELECT 'é😀'", "SELECT 2"]);
+    }
+
+    #[tokio::test]
+    async fn split_names_each_statements_risks_for_the_ui() {
+        let split = db_split(Engine::Postgres, "SELECT 1; DELETE FROM t".into()).await;
+        assert_eq!(
+            serde_json::to_value(split).unwrap(),
+            serde_json::json!([
+                { "range": [0, 8], "risks": [] },
+                { "range": [10, 23], "risks": ["delete_all"] },
+            ])
+        );
     }
 
     #[test]

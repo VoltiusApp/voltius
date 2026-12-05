@@ -5,7 +5,9 @@ use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowVa
 use crate::import::{self, CsvRows, ImportProgress, ImportRequest, ImportSummary};
 use crate::objects;
 use crate::restore::{self, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary};
-use crate::sql::{controls_transaction, edit_source, is_read_only_statement, EditSource};
+use crate::sql::{
+    controls_transaction, edit_source, explain_sql, is_read_only_statement, EditSource,
+};
 use crate::value::{opt_text, TEXT_PREVIEW_BYTES};
 use crate::{
     Collected, Column, ColumnNode, ConnectOptions, DatabaseList, DbError, DbErrorKind, Engine,
@@ -233,6 +235,24 @@ fn failed_commit() -> DbError {
     let message = "The transaction had failed, so it was rolled back: nothing was committed";
     DbError::new(DbErrorKind::Other, message)
 }
+
+// The server plans each statement and runs none until it is switched off again.
+const SHOWPLAN: Tx = Tx {
+    begin: "SET SHOWPLAN_TEXT ON",
+    commit: "SET SHOWPLAN_TEXT OFF",
+    rollback: "SET SHOWPLAN_TEXT OFF",
+    restore: None,
+    refuse_open: false,
+};
+
+// EXPLAIN UPDATE opens its table for writing, which a read-only transaction refuses.
+const MYSQL_EXPLAIN_WRITE: Tx = Tx {
+    begin: "START TRANSACTION",
+    commit: "ROLLBACK",
+    rollback: "ROLLBACK",
+    restore: None,
+    refuse_open: true,
+};
 
 fn open_transaction() -> DbError {
     let message = "The session has an open transaction; commit or roll it back first";
@@ -1092,6 +1112,36 @@ impl<D: Driver> Conn<D> {
         self.driver.as_mut().ok_or_else(session_closed)
     }
 
+    fn read_only_tx(&self) -> Option<Guard> {
+        Some(Guard::Tx(Tx::new(self.engine, true, !self.read_only)))
+    }
+
+    async fn explain(
+        &mut self,
+        sql: &str,
+        opts: ExecOptions,
+        sink: &mut dyn ResultSink,
+    ) -> Result<ExecSummary, DbError> {
+        let Some(plan) = explain_sql(self.engine, sql) else {
+            let message = "Only one SELECT, INSERT, UPDATE, DELETE or MERGE statement has a plan";
+            return Err(DbError::new(DbErrorKind::NotExplainable, message));
+        };
+        let read_only = self.read_only || opts.read_only;
+        let mysql = matches!(self.engine, Engine::Mysql | Engine::Mariadb);
+        if mysql && plan.writes && read_only {
+            return Err(read_only_session());
+        }
+        // Inside the user's open transaction a plan runs like any generated read.
+        let guard = match self.engine {
+            Engine::Mssql => Some(Guard::Tx(SHOWPLAN)),
+            _ if self.tx.open => self.step(),
+            _ if mysql && plan.writes => Some(Guard::Tx(MYSQL_EXPLAIN_WRITE)),
+            _ => self.read_only_tx(),
+        };
+        let result = self.run(&plan.sql, opts, sink, guard).await;
+        self.checked(result).await
+    }
+
     fn settle<T>(&mut self, result: Result<T, DbError>) -> Result<T, DbError> {
         let result = result.map_err(|e| self.lost(e));
         if self.gate.is_closed() {
@@ -1243,12 +1293,15 @@ impl<D: Driver> Session for Conn<D> {
         opts: &ExecOptions,
         sink: &mut dyn ResultSink,
     ) -> Result<ExecSummary, DbError> {
+        if opts.explain {
+            return self.explain(sql, *opts, sink).await;
+        }
         let read_only = self.read_only || opts.read_only;
         if read_only && !is_read_only_statement(self.engine, sql) {
             return Err(read_only_session());
         }
         let guard = match opts.origin {
-            _ if read_only => Some(Guard::Tx(Tx::new(self.engine, true, !self.read_only))),
+            _ if read_only => self.read_only_tx(),
             Origin::Generated => self.step(),
             Origin::User { manual } => return self.user_run(sql, *opts, sink, manual).await,
         };
@@ -1970,6 +2023,70 @@ pub(crate) mod tests {
         let preview = conn.preview_changes(&target, &changes).await.unwrap();
         assert_eq!(preview, ["DELETE FROM \"main\".\"t\" WHERE \"id\" = '1'"]);
         assert!(conn.driver.as_ref().unwrap().log.is_empty());
+    }
+
+    #[tokio::test]
+    async fn mysql_plans_a_read_read_only_and_a_write_only_where_it_may_roll_back() {
+        let explain = ExecOptions {
+            explain: true,
+            ..EXEC
+        };
+        let open = |read_only| {
+            let opts = ConnectOptions {
+                engine: Engine::Mysql,
+                ..crate::sqlite::test_options(None, read_only)
+            };
+            scripted(opts, Script::default())
+        };
+        let mut sink = Collected::default();
+        let mut conn = open(false);
+        for sql in ["SELECT 1", "DELETE FROM t"] {
+            conn.execute(sql, &explain, &mut sink).await.unwrap();
+        }
+        let expected = [
+            "probe",
+            "START TRANSACTION READ ONLY",
+            "EXPLAIN SELECT 1",
+            "ROLLBACK",
+            "probe",
+            "START TRANSACTION",
+            "EXPLAIN DELETE FROM t",
+            "ROLLBACK",
+        ];
+        assert_eq!(conn.driver.as_ref().unwrap().log, expected);
+        let forced = ExecOptions {
+            read_only: true,
+            ..explain
+        };
+        let mut guarded = open(true);
+        for (target, opts) in [(&mut conn, forced), (&mut guarded, explain)] {
+            let refused = target.execute("DELETE FROM t", &opts, &mut sink).await;
+            assert_eq!(refused.unwrap_err().kind, DbErrorKind::ReadOnly);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_plan_inside_an_open_transaction_runs_in_a_step() {
+        let explain = ExecOptions {
+            explain: true,
+            ..EXEC
+        };
+        let driver = Script {
+            open: true,
+            ..Script::default()
+        };
+        let mut conn = scripted_on(Engine::Postgres, driver);
+        conn.tx.open = true;
+        let mut sink = Collected::default();
+        conn.execute("DELETE FROM t", &explain, &mut sink)
+            .await
+            .unwrap();
+        let expected = [
+            "SAVEPOINT voltius_step",
+            "EXPLAIN DELETE FROM t",
+            "RELEASE SAVEPOINT voltius_step",
+        ];
+        assert_eq!(conn.driver.as_ref().unwrap().log, expected);
     }
 
     #[tokio::test]

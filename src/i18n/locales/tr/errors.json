@@ -86,6 +86,7 @@
     "db-conflict": "{{row}} olan satır, sonuçlar yüklendikten sonra değiştirildi veya silindi. Hiçbir şey kaydedilmedi.",
     "db-copy-table-kept": "Kopyalama başarısız oldu ve oluşturduğu {{table}} tablosu kaldırılamadı: tablo hâlâ hedefte. {{details}}",
     "db-copy-refused": "Kopyalama artık çalışamaz: hedef, planlandığından beri değişti.",
+    "db-not-explainable": "Yalnızca tek bir SELECT, INSERT, UPDATE, DELETE veya MERGE ifadesinin planı vardır. İmleci bunlardan birine koyun veya yalnızca birini seçin.",
     "pair": {
       "ended": {
         "accountDevice": "Diğer cihaz bir Voltius hesabına giriş yapmış. Burada aynı hesapla giriş yapın.",

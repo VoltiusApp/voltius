@@ -37,7 +37,7 @@ import MobileFilterBar from "@/components/mobile/MobileFilterBar";
 import MobileListRow from "@/components/mobile/MobileListRow";
 import MobileSectionHeading from "@/components/mobile/MobileSectionHeading";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
-import { SqlEditor, runEditorSelection } from "../shared/SqlEditor";
+import { SqlEditor, formatBlock, runEditorSelection } from "../shared/SqlEditor";
 import { IconOnlyButton } from "../shared/IconOnlyButton";
 import { TabNameEditor } from "../shared/TabNameEditor";
 import { ResultsGrid } from "../shared/ResultsGrid";
@@ -57,7 +57,7 @@ import { databaseEntries } from "../shared/databaseEntries";
 import { useLoadSchemas } from "../shared/useLoadSchemas";
 import { useConnectionBlock, useTabDatabase } from "../shared/useTabDatabase";
 import { useResultsView } from "../shared/useResultsView";
-import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices, type ActionChoice } from "../shared/ExportControls";
+import { TableExportStrip, busyReason, resultsExportHeader, useResultsExportChoices, useTableExportChoices, type ActionChoice } from "../shared/ExportControls";
 import { useToolChoices, type TableTarget } from "../tools/useToolChoices";
 import { ActionSheet } from "./ActionSheet";
 import { BAR_BUTTON, BottomBar, ChipButton, ChoiceSheet, explainOr } from "./MobileControls";
@@ -67,7 +67,7 @@ import { MobileFilterChips } from "./MobileFilterChips";
 import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } from "../shared/QueryLibrary";
 import { SavedQueryForm, savedQueryFormTitle } from "../shared/SavedQueryForm";
 import { queryTabIcon, queryTabIconClass } from "../shared/queryTabIcon";
-import { ChangesPreview, DiscardStagedPrompt, HintPill, deleteToggle, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
+import { ChangesPreview, HeldRunPrompt, HintPill, deleteToggle, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
 
 type View = "tables" | "query" | "results";
 
@@ -153,7 +153,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
               <QueryView sessionId={sessionId} session={session} connection={connection} viewRef={viewRef} connected={connected} onShowTable={() => setView("results")} />
             )}
             {view === "results" && !toolTab && <ResultsView sessionId={sessionId} session={session} connection={connection} connected={connected} />}
-            <DiscardStagedPrompt sessionId={sessionId} session={session} />
+            <HeldRunPrompt sessionId={sessionId} session={session} connection={connection} />
           </>
         )}
       </div>
@@ -426,7 +426,7 @@ export function TablesView({ sessionId, session, browsing, onBrowse, connected, 
   );
 }
 
-type QuerySheet = "tabs" | "history" | "saved" | "limit" | "database" | "form";
+type QuerySheet = "tabs" | "history" | "saved" | "limit" | "database" | "form" | "actions";
 
 function TableTabNote({ sessionId, table, onShow }: { sessionId: string; table: string; onShow: () => void }) {
   const { t } = useTranslation();
@@ -466,6 +466,7 @@ export function QueryView({ sessionId, session, connection, viewRef, connected, 
   const { t } = useTranslation();
   const setRowLimit = useDatabaseStore((s) => s.setRowLimit);
   const addTab = useDatabaseStore((s) => s.addTab);
+  const formatQuery = useDatabaseStore((s) => s.formatQuery);
   const tabClose = useTabClose(sessionId);
   const [sheet, setSheet] = useState<QuerySheet | null>(null);
   const [form, setForm] = useState<QueryFormTarget>({});
@@ -536,7 +537,40 @@ export function QueryView({ sessionId, session, connection, viewRef, connected, 
             disabled={!connected || isBusy(session)}
             onRun={() => runEditorSelection(sessionId, viewRef.current)}
           />
+          <IconOnlyButton
+            size={20}
+            className="w-12 h-12 rounded-full text-(--t-text-primary)"
+            style={HEADER_BUTTON.style}
+            icon="lucide:ellipsis-vertical"
+            label={t("common.action.moreOptions")}
+            aria-haspopup="menu"
+            data-mobile-db-query-more=""
+            onClick={() => setSheet("actions")}
+          />
         </BottomBar>
+      )}
+      {sheet === "actions" && (
+        <ActionSheet
+          title={tab.name}
+          attr="mobile-db-query-action"
+          choices={[
+            {
+              key: "explain",
+              label: t("database.workspace.toolbar.explain"),
+              icon: "lucide:list-tree",
+              disabledReason: busyReason(t, session, connected),
+              run: () => runEditorSelection(sessionId, viewRef.current, "explain"),
+            },
+            {
+              key: "format",
+              label: t("database.workspace.toolbar.format"),
+              icon: "lucide:wand-sparkles",
+              disabledReason: formatBlock(t, tab) ?? undefined,
+              run: () => void formatQuery(sessionId),
+            },
+          ]}
+          onClose={close}
+        />
       )}
       {sheet === "limit" && (
         <ChoiceSheet
@@ -773,6 +807,7 @@ function ResultsView({ sessionId, session, connection, connected }: {
           session={session}
           bannerClassName="mx-4 mb-2"
           runningAction={<RunButton sessionId={sessionId} session={session} className="h-12 px-6 rounded-full text-sm" />}
+          touch
           renderRows={(columns, rows) => (layout === "cards"
             ? (
               <ResultCards

@@ -2,15 +2,18 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import {
   dbApplyChanges, dbCancel, dbClose, dbDatabases, dbDescribeTable, dbEditSource, dbEndTransaction, dbExecute, dbExportTable, dbObjectDefinition,
-  dbObjectNames, dbPreviewChanges, dbSchema, dbTableCount, dbTableQueryText, dbTableRows, dbTableValues, dbTransactionState, type DbRowFilter,
-  type DbRowsRequest, type DbSort, type DbTableName, dbSplit, type DbColumn, type DbDatabases, type DbEditSource, type DbEvent, type DbExecSummary,
-  type DbObjectRef, type DbSchemaTree, type DbTableDetails, type DbTableExportFormat, type DbTableNode, type DbTxState, type DbValue,
+  dbObjectNames, dbPreviewChanges, dbSchema, dbStatements, dbTableCount, dbTableQueryText, dbTableRows, dbTableValues, dbTransactionState,
+  type DbRisk, type DbRowFilter, type DbRowsRequest, type DbSort, type DbStatement, type DbTableName, type DbColumn, type DbDatabases,
+  type DbEditSource, type DbEvent, type DbExecSummary, type DbObjectRef, type DbSchemaTree, type DbTableDetails, type DbTableExportFormat,
+  type DbTableNode, type DbTxState, type DbValue,
 } from "@/services/database";
 import { qualifiesTable, statementAt, type TableRef } from "@/lib/database/sql";
 import { refKey, signature, tableObjectKey, type DbObjectKey } from "@/lib/database/schemaObjects";
 import { DB_TOOLS, type DbToolKind } from "@/lib/database/tools";
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
+import { planReader, type DbPlan } from "@/lib/database/plan";
+import { sqlFormatter } from "@/lib/database/format";
 import { editInEditor } from "@/lib/database/sqlEditors";
 import { NO_FILTER, hasFilter } from "@/lib/database/filters";
 import { resultOutcome, withHistory } from "@/lib/database/history";
@@ -38,6 +41,7 @@ export const ROW_LIMITS = [100, 1000, 10000] as const;
 export const DEFAULT_ROW_LIMIT = 1000;
 export const TABLE_CHUNK_ROWS = 500;
 export const TABLE_ROW_CAP = 50_000;
+const PLAN_ROW_LIMIT = 10000;
 
 /** One result set, or a statement's outcome when it returned none (`columns` null). */
 export interface DbResult {
@@ -80,7 +84,15 @@ export interface DbQueryTab extends DbTabDraft {
   /** Staged changes a run waits to discard, until the user confirms or cancels. */
   discardPrompt: number | null;
   browse: DbBrowse | null;
+  /** The plan EXPLAIN showed in place of a result. */
+  plan: DbPlan | null;
+  /** Statements a run waits to confirm, and why they ask. */
+  riskPrompt: RiskPrompt | null;
 }
+
+export interface RiskPrompt { risks: DbRisk[]; statements: string[] }
+
+type CursorTarget = { tabId: string; selection: string } | { tabId: string; text: string; statement: DbStatement };
 
 export type DbTabInit = Partial<Omit<DbTabDraft, "id">>;
 
@@ -149,9 +161,14 @@ interface DatabaseStore {
   reloadSchemas: (sessionId: string, open?: readonly (string | null)[]) => Promise<void>;
   /** False, and nothing changes, on a table's tab or while the tab runs or holds staged edits. */
   setTabDatabase: (sessionId: string, tabId: string, database: string | null) => boolean;
+  /** Splits `statementSql` and asks first about destructive statements, like Run all. */
   run: (sessionId: string, statementSql: string) => Promise<void>;
   runAll: (sessionId: string, sql?: string) => Promise<void>;
   runAtCursor: (sessionId: string, from: number, to?: number) => Promise<void>;
+  /** Shows the plan of the statement at the cursor, or of the one selected, without running it. */
+  explainAtCursor: (sessionId: string, from: number, to?: number) => Promise<void>;
+  /** Formats the active tab's selection, or its whole query, as one undo step. */
+  formatQuery: (sessionId: string) => Promise<void>;
   /** Selects the tool's tab on the same table and database, or opens one; the database defaults to the active tab's. */
   openTool: (sessionId: string, kind: DbToolKind, init?: { table?: TableRef | null; database?: string | null }) => void;
   /** Selects the table's own tab, or opens one, on `view`. */
@@ -186,8 +203,9 @@ interface DatabaseStore {
   previewChanges: (sessionId: string, plan: EditPlan) => Promise<string[]>;
   /** Resolves true once applied and the result re-run; a failure lands in `runError`, edits kept. */
   applyChanges: (sessionId: string, plan: EditPlan) => Promise<boolean>;
-  confirmDiscard: (sessionId: string) => Promise<void>;
-  cancelDiscard: (sessionId: string) => void;
+  /** Settles the prompt holding back `tabId`'s run: confirmed, the run goes ahead. */
+  confirmHeld: (sessionId: string, tabId: string) => Promise<void>;
+  cancelHeld: (sessionId: string, tabId: string) => void;
   /** Turning it off does nothing while any transaction is open. */
   setManualCommit: (sessionId: string, on: boolean) => void;
   /** Commits or rolls back the active tab's database; a failure lands in its `runError`. */
@@ -372,10 +390,10 @@ const showsTable = (s: DbSessionState, ref: TableRef, database: string | null) =
 const isQueryTab = (t: DbQueryTab) => !t.table && !t.tool;
 
 const isBlank = (t: DbQueryTab) =>
-  !t.table && !t.tool && !t.text.trim() && t.pendingDraft === null && !t.result && !isRunning(t) && !t.runError && !t.savedQueryId;
+  !t.table && !t.tool && !t.text.trim() && t.pendingDraft === null && !t.result && !t.plan && !isRunning(t) && !t.runError && !t.savedQueryId;
 
 const NO_RESULT = {
-  runError: null, result: null, resultsFilter: "", resultTable: null, resultSql: null, editSource: null, edits: NO_EDITS,
+  runError: null, result: null, plan: null, resultsFilter: "", resultTable: null, resultSql: null, editSource: null, edits: NO_EDITS,
 } satisfies Partial<DbQueryTab>;
 
 const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab => ({
@@ -401,6 +419,8 @@ const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab =
   applying: false,
   discardPrompt: null,
   browse: null,
+  plan: null,
+  riskPrompt: null,
   savedQueryId: null,
   database: null,
   sort: null,
@@ -466,8 +486,8 @@ export function flushDrafts(sessionId?: string): void {
 interface Running { database: string | null }
 
 const runs = new Map<string, Running>();
-/** By tab id. */
-const awaitingDiscard = new Map<string, () => Promise<void>>();
+/** By tab id: the run a prompt holds back. */
+const heldRuns = new Map<string, { retry: () => Promise<void>; confirmed: Partial<DbQueryTab> }>();
 const tableExports = new Map<string, Running>();
 /** By tab id: the latest walk through a table tab's rows; a chunk from an older one is dropped. */
 const walks = new Map<string, object>();
@@ -620,22 +640,26 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     }
   };
 
+  /** A tab holds one run at a time: a run asked for while one waits is dropped. */
+  const hold = (sessionId: string, tabId: string, retry: () => Promise<void>, prompt: Partial<DbQueryTab>, confirmed: Partial<DbQueryTab> = {}) => {
+    if (heldRuns.has(tabId)) return;
+    heldRuns.set(tabId, { retry, confirmed });
+    patch(sessionId, tabId, prompt);
+  };
+
   /** Holds `retry` behind the discard prompt when changes are staged; true when it did. */
   const asksFirst = (sessionId: string, tabId: string, retry: () => Promise<void>) => {
     const count = changeCount(tabIn(sessionId, tabId)?.edits.current ?? NO_EDITS.current);
     if (count === 0) return false;
-    awaitingDiscard.set(tabId, retry);
-    patch(sessionId, tabId, { discardPrompt: count });
+    hold(sessionId, tabId, retry, { discardPrompt: count }, { edits: NO_EDITS });
     return true;
   };
 
-  const settleDiscard = (sessionId: string, change: Partial<DbQueryTab>) => {
-    const tab = current(sessionId);
-    if (!tab) return undefined;
-    const retry = awaitingDiscard.get(tab.id);
-    awaitingDiscard.delete(tab.id);
-    patch(sessionId, tab.id, { ...change, discardPrompt: null });
-    return retry;
+  const settle = (sessionId: string, tabId: string, confirm: boolean) => {
+    const held = heldRuns.get(tabId);
+    heldRuns.delete(tabId);
+    patch(sessionId, tabId, { ...(confirm ? held?.confirmed : {}), discardPrompt: null, riskPrompt: null });
+    return confirm ? held?.retry : undefined;
   };
 
   /** `generated`: the app re-runs the result's query; it neither opens nor counts in a transaction. */
@@ -659,22 +683,58 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     });
   };
 
-  const runOne = (sessionId: string, tabId: string, sql: string) => runStatements(sessionId, tabId, sql.trim() ? [sql] : []);
-
-  const split = async (sessionId: string, tabId: string, sql: string) => {
+  const split = async (sessionId: string, tabId: string, sql: string): Promise<DbStatement[]> => {
     const s = session(sessionId);
     if (!s || !sql.trim()) return [];
     try {
-      return await dbSplit(s.engine, sql);
+      return await dbStatements(s.engine, sql);
     } catch (e) {
       patch(sessionId, tabId, { runError: toError(e) });
       return [];
     }
   };
 
+  /** Typed statements that drop, empty or rewrite data wait behind the risk prompt. */
+  const runTyped = async (sessionId: string, tabId: string, text: string, statements: DbStatement[]) => {
+    const sql = statements.map(({ range: [a, b] }) => text.slice(a, b));
+    const run = () => runStatements(sessionId, tabId, sql);
+    const risky = sql.filter((_, i) => statements[i].risks.length > 0);
+    if (!risky.length) return run();
+    if (!runnable(sessionId)) return;
+    const risks = [...new Set(statements.flatMap((st) => st.risks))];
+    hold(sessionId, tabId, run, { riskPrompt: { risks, statements: risky } });
+  };
+
   const runScript = async (sessionId: string, tabId: string, text: string) => {
-    const ranges = await split(sessionId, tabId, text);
-    await runStatements(sessionId, tabId, ranges.map(([a, b]) => text.slice(a, b)));
+    await runTyped(sessionId, tabId, text, await split(sessionId, tabId, text));
+  };
+
+  /** The active tab's selection, or the statement under its cursor. */
+  const cursorTarget = async (sessionId: string, from: number, to: number): Promise<CursorTarget | null> => {
+    const tab = current(sessionId);
+    if (!tab) return null;
+    const { id: tabId, text } = tab;
+    if (from !== to) return { tabId, selection: text.slice(Math.min(from, to), Math.max(from, to)) };
+    const statements = await split(sessionId, tabId, text);
+    const range = statementAt(statements.map((st) => st.range), from);
+    const statement = statements.find((st) => st.range === range);
+    return statement ? { tabId, text, statement } : null;
+  };
+
+  /** A plan is a generated read: it never opens a transaction, and a failure only resyncs one. */
+  const explain = async (sessionId: string, tabId: string, sql: string): Promise<void> => {
+    const s = runnable(sessionId);
+    const tab = tabIn(sessionId, tabId);
+    if (!s || !tab || !sql.trim() || asksFirst(sessionId, tabId, () => explain(sessionId, tabId, sql))) return;
+    await tracked(sessionId, tabId, tab.database, "user", NO_RESULT, async (live) => {
+      const reader = planReader(s.engine);
+      const tx = await dbExecute(sessionId, tab.database, sql, PLAN_ROW_LIMIT, reader.onEvent, false, false, true, true);
+      recordTransaction(sessionId, tab.database, tx);
+      if (live()) patch(sessionId, tabId, { plan: reader.plan() });
+    }).catch(async (runError: Error) => {
+      patch(sessionId, tabId, { runError });
+      await resyncTransaction(sessionId, tab.database, false);
+    });
   };
 
   const addTab = (sessionId: string, init: DbTabInit = {}) => {
@@ -854,7 +914,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       listings.delete(sessionId);
       for (const k of schemaLoads.keys()) if (k.startsWith(schemaLoadKey(sessionId, ""))) schemaLoads.delete(k);
       for (const tab of session(sessionId)?.tabs ?? []) {
-        awaitingDiscard.delete(tab.id);
+        heldRuns.delete(tab.id);
         walks.delete(tab.id);
         void disposeTool(tab);
       }
@@ -884,7 +944,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
         const s = session(sessionId);
         const tab = tabIn(sessionId, tabId);
         if (!s || !tab) return;
-        awaitingDiscard.delete(tabId);
+        heldRuns.delete(tabId);
         walks.delete(tabId);
         const index = s.tabs.indexOf(tab);
         const rest = s.tabs.filter((t) => t.id !== tabId);
@@ -1021,10 +1081,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       return true;
     },
 
-    run: async (sessionId, statementSql) => {
-      const tab = current(sessionId);
-      if (tab) await runOne(sessionId, tab.id, statementSql);
-    },
+    run: (sessionId, statementSql) => get().runAll(sessionId, statementSql),
 
     runAll: async (sessionId, sql) => {
       const tab = current(sessionId);
@@ -1032,12 +1089,32 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     },
 
     runAtCursor: async (sessionId, from, to = from) => {
-      const tab = current(sessionId);
-      if (!tab) return;
-      const { id, text } = tab;
-      if (from !== to) return runScript(sessionId, id, text.slice(Math.min(from, to), Math.max(from, to)));
-      const range = statementAt(await split(sessionId, id, text), from);
-      if (range) await runOne(sessionId, id, text.slice(range[0], range[1]));
+      const target = await cursorTarget(sessionId, from, to);
+      if (!target) return;
+      if ("selection" in target) await runScript(sessionId, target.tabId, target.selection);
+      else await runTyped(sessionId, target.tabId, target.text, [target.statement]);
+    },
+
+    explainAtCursor: async (sessionId, from, to = from) => {
+      const target = await cursorTarget(sessionId, from, to);
+      if (!target) return;
+      await explain(sessionId, target.tabId, "selection" in target ? target.selection : target.text.slice(...target.statement.range));
+    },
+
+    formatQuery: async (sessionId) => {
+      const s = session(sessionId);
+      const tab = s && activeTab(s);
+      if (!s || !tab) return;
+      try {
+        const format = await sqlFormatter(s.engine);
+        editInEditor(tab.id, (doc, { from, to }) => {
+          const [start, end] = from === to ? [0, doc.length] : [Math.min(from, to), Math.max(from, to)];
+          return { from: start, to: end, insert: format(doc.slice(start, end)) };
+        });
+      } catch (e) {
+        const error = toError(e).message;
+        patch(sessionId, tab.id, { runError: new Error(i18n.t("database.workspace.toolbar.formatFailed", { error })) });
+      }
     },
 
     openTool: (sessionId, kind, init = {}) => {
@@ -1283,13 +1360,12 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       return true;
     },
 
-    confirmDiscard: async (sessionId) => {
-      if (!runnable(sessionId)) return;
-      await settleDiscard(sessionId, { edits: NO_EDITS })?.();
+    confirmHeld: async (sessionId, tabId) => {
+      if (runnable(sessionId)) await settle(sessionId, tabId, true)?.();
     },
 
-    cancelDiscard: (sessionId) => {
-      settleDiscard(sessionId, {});
+    cancelHeld: (sessionId, tabId) => {
+      settle(sessionId, tabId, false);
     },
 
     setManualCommit: (sessionId, on) => patchSession(sessionId, (s) => (on || !openTransactionCount(s) ? { manualCommit: on } : {})),

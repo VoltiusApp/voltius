@@ -113,7 +113,13 @@
         "databaseLocked": {
           "running": "Před změnou databáze počkejte, až dotaz doběhne.",
           "staged": "Před změnou databáze připravené změny použijte, nebo je zahoďte."
-        }
+        },
+        "explain": "Prováděcí plán",
+        "explainTip": "Zobrazit plán příkazu pod kurzorem, aniž by se spustil",
+        "format": "Formátovat SQL",
+        "formatTip": "Naformátovat výběr, nebo celý dotaz",
+        "nothingToFormat": "Nejprve napište dotaz.",
+        "formatFailed": "Toto SQL nelze naformátovat: {{error}}"
       },
       "hint": {
         "run": "spustit",
@@ -151,6 +157,10 @@
         "preview_few": "Náhled hodnoty o {{n}} bajtech. Otevřete buňku a načtěte ji celou.",
         "preview_many": "Náhled hodnoty o {{n}} bajtu. Otevřete buňku a načtěte ji celou.",
         "preview_other": "Náhled hodnoty o {{n}} bajtech. Otevřete buňku a načtěte ji celou."
+      },
+      "plan": {
+        "title": "Prováděcí plán",
+        "copyTip": "Zkopírovat plán jako text"
       },
       "status": {
         "connecting": "Připojování…",
@@ -240,6 +250,18 @@
         "toggle": "Inspektor řádku",
         "edited": "Upraveno",
         "deleted": "Smazáno"
+      }
+    },
+    "risk": {
+      "title": "Spustit destruktivní příkaz?",
+      "message": "Spustí se na {{name}} a nelze ho vrátit zpět:",
+      "confirm": "Přesto spustit",
+      "reason": {
+        "drop": "Odstraní objekt (DROP)",
+        "truncate": "Vyprázdní tabulku (TRUNCATE)",
+        "alter": "Změní definici objektu (ALTER)",
+        "delete_all": "Smaže všechny řádky (DELETE bez WHERE)",
+        "update_all": "Změní všechny řádky (UPDATE bez WHERE)"
       }
     },
     "mobile": {

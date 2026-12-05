@@ -96,13 +96,13 @@ function decodeFloats(event: DbEvent): DbEvent {
 export interface DbTxState { open: boolean; statements: number; failed: boolean }
 
 /** `readOnly` runs the statement as on a read-only connection whatever the connection's setting; `manual` begins a transaction when none is open;
- *  `generated` runs it like the app's own reads: it neither opens nor counts in a transaction. */
+ *  `generated` runs it like the app's own reads: it neither opens nor counts in a transaction; `explain` streams one statement's plan instead. */
 export function dbExecute(
   sessionId: string, database: string | null, sql: string, rowLimit: number, onEvent: (event: DbEvent) => void, readOnly = false,
-  manual?: boolean, generated = false,
+  manual?: boolean, generated = false, explain = false,
 ): Promise<DbTxState> {
   return invoke("db_execute", {
-    sessionId, database, sql, rowLimit, readOnly, manual, generated, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))),
+    sessionId, database, sql, rowLimit, readOnly, manual, generated, explain, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))),
   });
 }
 
@@ -431,9 +431,17 @@ export function dbDatabases(sessionId: string): Promise<DbDatabases> {
   return invoke("db_databases", { sessionId });
 }
 
-/** Statement ranges as JS string offsets, comments and separators excluded. */
-export function dbSplit(engine: DatabaseEngine, sql: string): Promise<[number, number][]> {
+export type DbRisk = "drop" | "truncate" | "alter" | "delete_all" | "update_all";
+/** `range` in JS string offsets, comments and separators excluded; `risks` why running it asks first. */
+export interface DbStatement { range: [number, number]; risks: DbRisk[] }
+
+export function dbStatements(engine: DatabaseEngine, sql: string): Promise<DbStatement[]> {
   return invoke("db_split", { engine, sql });
+}
+
+/** Statement ranges as JS string offsets, comments and separators excluded. */
+export async function dbSplit(engine: DatabaseEngine, sql: string): Promise<[number, number][]> {
+  return (await dbStatements(engine, sql)).map((s) => s.range);
 }
 
 export type DbValueKind = "int" | "float" | "text";

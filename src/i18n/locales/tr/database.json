@@ -111,7 +111,13 @@
         "databaseLocked": {
           "running": "Veritabanını değiştirmeden önce sorgunun bitmesini bekleyin.",
           "staged": "Veritabanını değiştirmeden önce bekleyen değişiklikleri uygulayın veya atın."
-        }
+        },
+        "explain": "Sorgu planı",
+        "explainTip": "İmleçteki ifadenin planını çalıştırmadan göster",
+        "format": "SQL'i biçimlendir",
+        "formatTip": "Seçimi veya tüm sorguyu biçimlendir",
+        "nothingToFormat": "Önce bir sorgu yazın.",
+        "formatFailed": "Bu SQL biçimlendirilemedi: {{error}}"
       },
       "hint": {
         "run": "çalıştır",
@@ -139,6 +145,10 @@
         "bytes_other": "{{count}} bayt",
         "preview_one": "{{n}} baytlık bir değerin önizlemesi. Tamamını yüklemek için hücreyi açın.",
         "preview_other": "{{n}} baytlık bir değerin önizlemesi. Tamamını yüklemek için hücreyi açın."
+      },
+      "plan": {
+        "title": "Sorgu planı",
+        "copyTip": "Planı metin olarak kopyala"
       },
       "status": {
         "connecting": "Bağlanıyor…",
@@ -216,6 +226,18 @@
         "toggle": "Satır denetçisi",
         "edited": "Düzenlendi",
         "deleted": "Silindi"
+      }
+    },
+    "risk": {
+      "title": "Yıkıcı bir ifade çalıştırılsın mı?",
+      "message": "{{name}} üzerinde çalışır ve geri alınamaz:",
+      "confirm": "Yine de çalıştır",
+      "reason": {
+        "drop": "Bir nesneyi siler (DROP)",
+        "truncate": "Bir tabloyu boşaltır (TRUNCATE)",
+        "alter": "Bir nesnenin tanımını değiştirir (ALTER)",
+        "delete_all": "Tüm satırları siler (WHERE olmadan DELETE)",
+        "update_all": "Tüm satırları günceller (WHERE olmadan UPDATE)"
       }
     },
     "mobile": {

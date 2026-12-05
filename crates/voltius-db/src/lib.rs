@@ -61,7 +61,9 @@ pub use restore::{
     RestoreSummary,
 };
 pub use session::{Canceller, Session};
-pub use sql::{is_read_only_statement, quote_ident, split_statements, EditSource};
+pub use sql::{
+    is_read_only_statement, quote_ident, split_statements, split_with_risks, EditSource, Risk,
+};
 pub use value::{Collected, Value};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -161,6 +163,8 @@ pub struct ExecOptions {
     /// Text longer than this many bytes arrives as a `Value::TextPreview`.
     pub text_preview: Option<usize>,
     pub origin: Origin,
+    /// Shows the statement's plan instead of running it.
+    pub explain: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -188,6 +192,7 @@ impl ExecOptions {
             whole_values: false,
             text_preview: None,
             origin: Origin::Generated,
+            explain: false,
         }
     }
 }

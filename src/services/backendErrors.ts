@@ -92,6 +92,7 @@ export const BACKEND_ERROR_CODES = [
   "db-conflict",
   "db-copy-table-kept",
   "db-copy-refused",
+  "db-not-explainable",
 ] as const;
 
 export type BackendErrorCode = (typeof BACKEND_ERROR_CODES)[number];

@@ -112,7 +112,13 @@
         "databaseLocked": {
           "running": "Aguarde que a consulta termine antes de mudar de base de dados.",
           "staged": "Aplique ou descarte as alterações pendentes antes de mudar de base de dados."
-        }
+        },
+        "explain": "Plano de execução",
+        "explainTip": "Mostrar o plano da instrução no cursor, sem a executar",
+        "format": "Formatar SQL",
+        "formatTip": "Formatar a seleção ou toda a consulta",
+        "nothingToFormat": "Escreva primeiro uma consulta.",
+        "formatFailed": "Não foi possível formatar este SQL: {{error}}"
       },
       "hint": {
         "run": "executar",
@@ -145,6 +151,10 @@
         "preview_one": "Pré-visualização de um valor de {{n}} byte. Abra a célula para o carregar por inteiro.",
         "preview_many": "Pré-visualização de um valor de {{n}} bytes. Abra a célula para o carregar por inteiro.",
         "preview_other": "Pré-visualização de um valor de {{n}} bytes. Abra a célula para o carregar por inteiro."
+      },
+      "plan": {
+        "title": "Plano de execução",
+        "copyTip": "Copiar o plano como texto"
       },
       "status": {
         "connecting": "A ligar…",
@@ -228,6 +238,18 @@
         "toggle": "Inspetor de linha",
         "edited": "Editada",
         "deleted": "Eliminada"
+      }
+    },
+    "risk": {
+      "title": "Executar uma instrução destrutiva?",
+      "message": "É executada em {{name}} e não pode ser anulada:",
+      "confirm": "Executar mesmo assim",
+      "reason": {
+        "drop": "Elimina um objeto (DROP)",
+        "truncate": "Esvazia uma tabela (TRUNCATE)",
+        "alter": "Altera a definição de um objeto (ALTER)",
+        "delete_all": "Elimina todas as linhas (DELETE sem WHERE)",
+        "update_all": "Atualiza todas as linhas (UPDATE sem WHERE)"
       }
     },
     "mobile": {
