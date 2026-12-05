@@ -565,6 +565,55 @@ export function dbCancel(sessionId: string, database: string | null): Promise<vo
   return invoke("db_cancel", { sessionId, database });
 }
 
+export type DbSessionState = "active" | "idle" | "idleInTransaction" | "waiting" | "background" | "other";
+export type DbOwnSession = "monitor" | "workspace";
+export interface DbServerSession {
+  id: number;
+  started: string | null;
+  user: string | null;
+  database: string | null;
+  client: string | null;
+  application: string | null;
+  state: DbSessionState;
+  stateDetail: string | null;
+  runningMs: number | null;
+  transactionMs: number | null;
+  query: string | null;
+  wait: string | null;
+  blockedBy: number[];
+  current: boolean;
+  own: DbOwnSession | null;
+}
+export interface DbServerLock { session: number; object: string; mode: string; granted: boolean; blockedBy: number[] }
+export type DbActivityNote =
+  | { kind: "onlyOwnSessions"; privilege: string }
+  | { kind: "queryTextHidden" }
+  | { kind: "locksUnavailable"; message: string }
+  | { kind: "locksSummaryOnly" }
+  | { kind: "lockNamesCurrentDatabase" };
+export interface DbServerActivity { sessions: DbServerSession[]; locks: DbServerLock[]; notes: DbActivityNote[] }
+
+export type DbEndMode = "cancel" | "terminate";
+export type DbEndOutcome = "done" | "alreadyEnded" | "notSupported";
+/** The listed row the end must still match: PostgreSQL and SQL Server compare `started`, MySQL `user` and `host`. */
+export interface DbEndTarget { id: number; started: string | null; user: string | null; host: string | null }
+
+export function endTarget(row: DbServerSession): DbEndTarget {
+  return { id: row.id, started: row.started, user: row.user, host: row.client };
+}
+
+export function dbServerActivity(sessionId: string): Promise<DbServerActivity> {
+  return invoke("db_server_activity", { sessionId });
+}
+
+export function dbEndSession(sessionId: string, target: DbEndTarget, mode: DbEndMode): Promise<DbEndOutcome> {
+  return invoke("db_end_session", { sessionId, target, mode });
+}
+
+export function dbMonitorClose(sessionId: string): Promise<void> {
+  return invoke("db_monitor_close", { sessionId });
+}
+
 export function dbClose(sessionId: string): Promise<void> {
   return invoke("db_close", { sessionId });
 }

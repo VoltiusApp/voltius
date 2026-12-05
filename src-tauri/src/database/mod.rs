@@ -25,13 +25,14 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
-    Canceller, Column, ConnectOptions, CopyPlan, CopyProgress, CopyRequest, CopySummary,
-    CopyTarget, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest, DataDiffSummary, DbError,
-    DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource, EditTarget, Engine,
-    ExecOptions, ExecSummary, ExportFormat, ImportProgress, ImportRequest, ImportSummary,
-    ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
-    RestoreSummary, ResultSink, RowChange, RowFilter, RowValues, RowsChunk, RowsRequest,
-    SchemaDiff, SchemaSnapshot, SchemaTree, Session, SnapshotProgress, TableDetails, TableRef,
+    ActivityNote, Canceller, Column, ConnectOptions, CopyPlan, CopyProgress, CopyRequest,
+    CopySummary, CopyTarget, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest,
+    DataDiffSummary, DbError, DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource,
+    EditTarget, EndMode, EndOutcome, EndTarget, Engine, ExecOptions, ExecSummary, ExportFormat,
+    ImportProgress, ImportRequest, ImportSummary, ObjectRef, Origin, RestoreOptions,
+    RestorePreview, RestoreProgress, RestoreScript, RestoreSummary, ResultSink, RowChange,
+    RowFilter, RowValues, RowsChunk, RowsRequest, SchemaDiff, SchemaSnapshot, SchemaTree,
+    ServerActivity, ServerLock, ServerSession, Session, SnapshotProgress, TableDetails, TableRef,
     TlsMode, TlsOptions, Transport, TxState, Value, WriteEffects,
 };
 
@@ -123,6 +124,7 @@ impl ResultSink for ChannelSink {
 struct DbConn {
     session: Mutex<Option<Box<dyn Session>>>,
     canceller: Canceller,
+    backend_id: Option<i64>,
     used: AtomicU64,
     tx: std::sync::Mutex<TxState>,
 }
@@ -131,6 +133,7 @@ impl DbConn {
     fn new(session: Box<dyn Session>) -> Arc<Self> {
         Arc::new(Self {
             canceller: session.canceller(),
+            backend_id: session.backend_id(),
             session: Mutex::new(Some(session)),
             used: AtomicU64::new(0),
             tx: std::sync::Mutex::new(TxState::default()),
@@ -139,6 +142,30 @@ impl DbConn {
 
     fn tx(&self) -> TxState {
         *self.tx.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    async fn run<T>(
+        &self,
+        mut waiting: impl FnMut(bool),
+        f: impl for<'s> FnOnce(&'s mut Box<dyn Session>) -> BoxFuture<'s, Result<T, AppError>>,
+    ) -> Result<T, AppError> {
+        let mut slot = match self.session.try_lock() {
+            Ok(slot) => slot,
+            Err(_) => {
+                waiting(true);
+                let slot = self.session.lock().await;
+                waiting(false);
+                slot
+            }
+        };
+        let result = match live(&mut slot) {
+            Ok(session) => f(session).await,
+            Err(e) => Err(e),
+        };
+        if let Some(session) = slot.as_ref() {
+            *self.tx.lock().unwrap_or_else(|e| e.into_inner()) = session.transaction();
+        }
+        result
     }
 
     async fn close(&self) {
@@ -161,6 +188,16 @@ fn session_closed() -> AppError {
 
 fn lost<T>(result: &Result<T, AppError>) -> bool {
     matches!(result, Err(e) if e.code() == Some(ErrorCode::DbClosed))
+}
+
+async fn again_if_lost<T, F: Future<Output = Result<T, AppError>>>(
+    mut run: impl FnMut() -> F,
+) -> Result<T, AppError> {
+    let first = run().await;
+    if lost(&first) {
+        return run().await;
+    }
+    first
 }
 
 // A mapped guard held across an await makes the command futures fail their Send proof.
@@ -259,6 +296,8 @@ struct DbHost {
     cancel_closes: bool,
     // None once the host is closed, so a connection opening meanwhile is closed, not kept.
     conns: std::sync::Mutex<Option<Conns>>,
+    // Outside `conns`: never evicted nor counted, and never behind a query tab's lock.
+    monitor: std::sync::Mutex<Option<ConnCell>>,
     uses: AtomicU64,
     open: Opener,
     // The direct-tcpip channels live only as long as the SSH connections under them.
@@ -286,6 +325,7 @@ impl DbHost {
             allowed,
             cancel_closes,
             conns: std::sync::Mutex::new(Some(HashMap::from([(None, own)]))),
+            monitor: std::sync::Mutex::default(),
             uses: AtomicU64::new(0),
             template,
             redial,
@@ -296,6 +336,10 @@ impl DbHost {
 
     fn conns(&self) -> std::sync::MutexGuard<'_, Option<Conns>> {
         self.conns.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn monitor_slot(&self) -> std::sync::MutexGuard<'_, Option<ConnCell>> {
+        self.monitor.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn key(&self, database: Option<&str>) -> Result<Option<String>, AppError> {
@@ -368,9 +412,11 @@ impl DbHost {
     }
 
     async fn forget(&self, conn: &Arc<DbConn>) {
+        let opened = |cell: &ConnCell| cell.get().is_some_and(|c| Arc::ptr_eq(c, conn));
         if let Some(conns) = self.conns().as_mut() {
-            conns.retain(|_, cell| !cell.get().is_some_and(|c| Arc::ptr_eq(c, conn)));
+            conns.retain(|_, cell| !opened(cell));
         }
+        self.monitor_slot().take_if(|cell| opened(cell));
         conn.close().await;
     }
 
@@ -411,29 +457,21 @@ impl DbHost {
         &self,
         database: Option<String>,
         probe: bool,
-        mut waiting: impl FnMut(bool),
+        waiting: impl FnMut(bool),
         f: impl for<'s> FnOnce(&'s mut Box<dyn Session>) -> BoxFuture<'s, Result<T, AppError>>,
     ) -> Result<T, AppError> {
         let conn = self.conn(database.as_deref()).await?;
-        let result = {
-            let mut slot = match conn.session.try_lock() {
-                Ok(slot) => slot,
-                Err(_) => {
-                    waiting(true);
-                    let slot = conn.session.lock().await;
-                    waiting(false);
-                    slot
-                }
-            };
-            let result = match live(&mut slot) {
-                Ok(session) => f(session).await,
-                Err(e) => Err(e),
-            };
-            if let Some(session) = slot.as_ref() {
-                *conn.tx.lock().unwrap_or_else(|e| e.into_inner()) = session.transaction();
-            }
-            result
-        };
+        self.on_conn(conn, probe, waiting, f).await
+    }
+
+    async fn on_conn<T>(
+        &self,
+        conn: Arc<DbConn>,
+        probe: bool,
+        waiting: impl FnMut(bool),
+        f: impl for<'s> FnOnce(&'s mut Box<dyn Session>) -> BoxFuture<'s, Result<T, AppError>>,
+    ) -> Result<T, AppError> {
+        let result = conn.run(waiting, f).await;
         if probe && result.is_err() {
             self.forget_if_closed(&conn).await;
         } else if lost(&result) {
@@ -448,11 +486,7 @@ impl DbHost {
                 Box::pin(async move { Ok(session.databases().await?) })
             })
         };
-        let mut listed = list().await;
-        if lost(&listed) {
-            listed = list().await;
-        }
-        let (names, complete) = match listed {
+        let (names, complete) = match again_if_lost(list).await {
             Ok(list) => (list.names, true),
             Err(_) => (Vec::new(), false),
         };
@@ -488,6 +522,60 @@ impl DbHost {
             .unwrap_or_default())
     }
 
+    async fn monitor(&self) -> Result<Arc<DbConn>, AppError> {
+        if self.conns().is_none() {
+            return Err(session_closed());
+        }
+        let cell = Arc::clone(self.monitor_slot().get_or_insert_with(ConnCell::default));
+        let opened = cell.get_or_try_init(|| Box::pin(self.open_conn(None)));
+        let conn = Arc::clone(opened.await?);
+        let held = matches!(&*self.monitor_slot(), Some(c) if Arc::ptr_eq(c, &cell));
+        if held && self.conns().is_some() {
+            return Ok(conn);
+        }
+        conn.close().await;
+        Err(session_closed())
+    }
+
+    async fn with_monitor<T>(
+        &self,
+        f: impl for<'s> FnOnce(&'s mut Box<dyn Session>) -> BoxFuture<'s, Result<T, AppError>>,
+    ) -> Result<T, AppError> {
+        let conn = self.monitor().await?;
+        self.on_conn(conn, false, |_| {}, f).await
+    }
+
+    fn workspace_ids(&self) -> Vec<i64> {
+        let conns = self.conns();
+        let cells = conns.iter().flat_map(|conns| conns.values());
+        cells.filter_map(|cell| cell.get()?.backend_id).collect()
+    }
+
+    async fn server_activity(&self) -> Result<DbServerActivity, AppError> {
+        let read = || {
+            self.with_monitor(|session| {
+                Box::pin(async move { Ok(session.server_activity().await?) })
+            })
+        };
+        let activity = again_if_lost(read).await?;
+        Ok(marked(activity, &self.workspace_ids()))
+    }
+
+    async fn end_session(&self, target: EndTarget, mode: EndMode) -> Result<EndOutcome, AppError> {
+        refuse_write(self.read_only, || true)?;
+        self.with_monitor(move |session| {
+            Box::pin(async move { Ok(session.end_session(&target, mode).await?) })
+        })
+        .await
+    }
+
+    async fn close_monitor(&self) {
+        let cell = self.monitor_slot().take();
+        if let Some(conn) = cell.as_ref().and_then(|cell| cell.get()) {
+            conn.close().await;
+        }
+    }
+
     async fn close(&self) {
         let conns = self.conns().take();
         for (_, cell) in conns.into_iter().flatten() {
@@ -495,6 +583,51 @@ impl DbHost {
                 conn.close().await;
             }
         }
+        self.close_monitor().await;
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OwnSession {
+    Monitor,
+    Workspace,
+}
+
+#[derive(Serialize)]
+pub struct DbServerSession {
+    #[serde(flatten)]
+    session: ServerSession,
+    own: Option<OwnSession>,
+}
+
+#[derive(Serialize)]
+pub struct DbServerActivity {
+    sessions: Vec<DbServerSession>,
+    locks: Vec<ServerLock>,
+    notes: Vec<ActivityNote>,
+}
+
+fn marked(activity: ServerActivity, workspace: &[i64]) -> DbServerActivity {
+    let own = |session: &ServerSession| {
+        if session.current {
+            Some(OwnSession::Monitor)
+        } else if workspace.contains(&session.id) {
+            Some(OwnSession::Workspace)
+        } else {
+            None
+        }
+    };
+    let sessions = activity.sessions.into_iter();
+    DbServerActivity {
+        sessions: sessions
+            .map(|session| DbServerSession {
+                own: own(&session),
+                session,
+            })
+            .collect(),
+        locks: activity.locks,
+        notes: activity.notes,
     }
 }
 
@@ -1569,6 +1702,37 @@ pub async fn db_cancel(
 }
 
 #[tauri::command]
+pub async fn db_server_activity(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+) -> Result<DbServerActivity, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.server_activity().await
+}
+
+#[tauri::command]
+pub async fn db_end_session(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    target: EndTarget,
+    mode: EndMode,
+) -> Result<EndOutcome, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.end_session(target, mode).await
+}
+
+#[tauri::command]
+pub async fn db_monitor_close(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+) -> Result<(), AppError> {
+    if let Ok(host) = sessions.get(&session_id) {
+        host.close_monitor().await;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn db_close(
     sessions: State<'_, DbSessions>,
     cancels: State<'_, ConnectCancels>,
@@ -2443,6 +2607,198 @@ mod tests {
         assert!(held());
         failing(true).await.unwrap_err();
         assert!(!held());
+    }
+
+    async fn conn_with_id(id: i64) -> ConnCell {
+        let options = ConnectOptions {
+            engine: Engine::Sqlite,
+            sqlite_path: Some(":memory:".into()),
+            ..postgres_options(0).into_connect()
+        };
+        let session = voltius_db::connect(options, Transport::Tcp).await.unwrap();
+        let mut conn = DbConn::new(session);
+        Arc::get_mut(&mut conn).unwrap().backend_id = Some(id);
+        Arc::new(OnceCell::new_with(Some(conn)))
+    }
+
+    fn end_target(id: i64) -> EndTarget {
+        EndTarget {
+            id,
+            started: None,
+            user: None,
+            host: None,
+        }
+    }
+
+    #[test]
+    fn activity_rows_say_which_are_the_monitor_and_the_query_tabs() {
+        let row = |id: i64, current: bool| {
+            serde_json::json!({
+                "id": id, "state": "idle", "blockedBy": [], "current": current,
+            })
+        };
+        let activity = serde_json::from_value(serde_json::json!({
+            "sessions": [row(7, true), row(9, false), row(11, false), row(5, true)],
+            "locks": [{ "session": 9, "object": "public.t", "mode": "RowExclusiveLock",
+                        "granted": false, "blockedBy": [11] }],
+            "notes": [{ "kind": "queryTextHidden" }],
+        }))
+        .unwrap();
+
+        let json = serde_json::to_value(marked(activity, &[9, 5])).unwrap();
+
+        let own: Vec<_> = json["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| (row["id"].as_i64().unwrap(), row["own"].clone()))
+            .collect();
+        let (monitor, workspace) = (serde_json::json!("monitor"), serde_json::json!("workspace"));
+        assert_eq!(
+            own,
+            [
+                (7, monitor.clone()),
+                (9, workspace),
+                (11, serde_json::Value::Null),
+                (5, monitor),
+            ]
+        );
+        assert_eq!(json["sessions"][1]["blockedBy"], serde_json::json!([]));
+        assert_eq!(json["sessions"][1]["current"], false);
+        assert_eq!(json["locks"][0]["blockedBy"], serde_json::json!([11]));
+        assert_eq!(json["notes"][0]["kind"], "queryTextHidden");
+    }
+
+    #[test]
+    fn end_requests_read_the_frontend_shape() {
+        let target: EndTarget = serde_json::from_value(serde_json::json!({
+            "id": 42, "started": "2026-12-05T10:00:00.000000Z",
+            "user": "app", "host": "10.0.0.2:5000",
+        }))
+        .unwrap();
+        assert_eq!(target.id, 42);
+        assert_eq!(target.host.as_deref(), Some("10.0.0.2:5000"));
+        let modes: [EndMode; 2] = serde_json::from_str(r#"["cancel", "terminate"]"#).unwrap();
+        assert_eq!(modes, [EndMode::Cancel, EndMode::Terminate]);
+        assert_eq!(
+            serde_json::to_value(EndOutcome::AlreadyEnded).unwrap(),
+            "alreadyEnded"
+        );
+    }
+
+    #[tokio::test]
+    async fn query_tabs_lend_their_backend_ids_and_the_monitor_does_not() {
+        let (host, _) = direct_host().await;
+        let (tab, monitor) = (conn_with_id(5).await, conn_with_id(6).await);
+        if let Some(conns) = host.conns().as_mut() {
+            conns.insert(Some("x".into()), tab);
+        }
+        *host.monitor_slot() = Some(monitor);
+        assert_eq!(host.workspace_ids(), [5]);
+    }
+
+    #[tokio::test]
+    async fn the_monitor_answers_while_a_query_tab_holds_its_connection() {
+        let (host, opened) = direct_host().await;
+        let own = host.conn(None).await.unwrap();
+        let _busy = own.session.lock().await;
+
+        let read = tokio::time::timeout(Duration::from_secs(10), host.server_activity());
+        let unsupported = read.await.expect("the monitor never waits for a query tab");
+
+        assert!(unsupported.is_err_and(|e| e.to_string().contains("SQLite")));
+        assert_eq!(
+            *opened.lock().unwrap(),
+            [Some("shop".to_owned()), Some("shop".to_owned())]
+        );
+    }
+
+    #[tokio::test]
+    async fn the_monitor_is_neither_counted_nor_evicted_by_the_pool() {
+        let (host, opened) = direct_host().await;
+        let monitor = host.monitor().await.unwrap();
+        for i in 0..MAX_DATABASE_CONNS {
+            host.conn(Some(format!("db{i}").as_str())).await.unwrap();
+        }
+        let held = |name: &str| {
+            host.conns()
+                .as_ref()
+                .unwrap()
+                .contains_key(&Some(name.to_owned()))
+        };
+        assert!((0..MAX_DATABASE_CONNS).all(|i| held(&format!("db{i}"))));
+
+        host.conn(Some("extra")).await.unwrap();
+        host.conn(Some("more")).await.unwrap();
+
+        assert!(monitor.session.lock().await.is_some());
+        assert!(Arc::ptr_eq(&monitor, &host.monitor().await.unwrap()));
+        assert_eq!(opened.lock().unwrap().len(), 2 + MAX_DATABASE_CONNS + 2);
+        let conns = host.conns();
+        let cells = conns.as_ref().unwrap().values();
+        let mut pooled = cells.filter_map(|cell| cell.get());
+        assert!(!pooled.any(|conn| Arc::ptr_eq(conn, &monitor)));
+    }
+
+    #[tokio::test]
+    async fn the_monitor_closes_alone_or_with_its_host() {
+        let (host, opened) = direct_host().await;
+        let first = host.monitor().await.unwrap();
+
+        host.close_monitor().await;
+
+        assert!(first.session.lock().await.is_none());
+        let own = host.conn(None).await.unwrap();
+        assert!(own.session.lock().await.is_some());
+        let second = host.monitor().await.unwrap();
+        assert!(!Arc::ptr_eq(&first, &second));
+
+        host.close().await;
+
+        assert!(second.session.lock().await.is_none());
+        assert!(host.monitor_slot().is_none());
+        assert!(host.monitor().await.is_err());
+        assert_eq!(opened.lock().unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn a_lost_monitor_connection_is_reopened_once() {
+        let (host, opened) = direct_host().await;
+        let first = host.monitor().await.unwrap();
+        let tries = AtomicU64::new(0);
+        let read = || {
+            tries.fetch_add(1, Ordering::Relaxed);
+            host.with_monitor(|_| {
+                Box::pin(async { Err::<(), _>(AppError::coded(ErrorCode::DbClosed, "lost")) })
+            })
+        };
+
+        assert!(lost(&again_if_lost(read).await));
+
+        assert_eq!(tries.load(Ordering::Relaxed), 2);
+        assert!(first.session.lock().await.is_none());
+        assert!(host.monitor_slot().is_none());
+        assert_eq!(opened.lock().unwrap().len(), 1 + 2);
+
+        let failing =
+            || host.with_monitor(|_| Box::pin(async { Err::<(), _>(AppError::from("failed")) }));
+        again_if_lost(failing).await.unwrap_err();
+        assert_eq!(opened.lock().unwrap().len(), 1 + 3);
+    }
+
+    #[tokio::test]
+    async fn a_read_only_host_refuses_to_end_a_session_before_opening_the_monitor() {
+        let (mut host, opened) = direct_host().await;
+        host.read_only = true;
+        let own = host.conn(None).await.unwrap();
+        let _busy = own.session.lock().await;
+
+        for mode in [EndMode::Cancel, EndMode::Terminate] {
+            let refused = host.end_session(end_target(42), mode).await.unwrap_err();
+            assert_eq!(refused.code(), Some(ErrorCode::DbReadOnly));
+        }
+        assert!(host.monitor_slot().is_none());
+        assert_eq!(opened.lock().unwrap().len(), 1);
     }
 
     #[test]
