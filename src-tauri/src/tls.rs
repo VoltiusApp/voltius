@@ -18,9 +18,8 @@ pub fn install_ring_provider() {
     let _ = ring_provider().install_default();
 }
 
-// rustls 0.23.48 deprecates its ring provider because ring has no post-quantum key
-// exchange. Voltius stays on ring: aws-lc-rs hangs the TLS handshake on Android (see
-// src-tauri/Cargo.toml). Move to the rustls-ring crate once rustls 0.24 is released.
+// Deprecated in rustls 0.23.48 (no post-quantum key exchange), but aws-lc-rs hangs TLS on Android.
+// Move to the rustls-ring crate once rustls 0.24 is released.
 #[allow(deprecated)]
 fn ring_provider() -> CryptoProvider {
     ring::default_provider()
