@@ -117,7 +117,6 @@
       "status": {
         "connecting": "A ligar…",
         "connected": "Ligado",
-        "running": "A executar",
         "error": "Erro de ligação",
         "disconnected": "Desligado",
         "via": "via {{name}}",
@@ -460,6 +459,60 @@
       "searchText": "Texto",
       "anyColumnName": "Qualquer coluna",
       "apply": "Aplicar filtro"
+    },
+    "transaction": {
+      "lost": "A transação aberta ({{database}}) foi revertida: a ligação foi fechada",
+      "defaultDatabase": "base de dados predefinida",
+      "lock": {
+        "readOnly": "Uma ligação só de leitura nunca escreve",
+        "endFirst": "Confirme ou reverta primeiro",
+        "offline": "Volte a ligar primeiro",
+        "busy": "Aguarde que a consulta em curso termine",
+        "failed": "A transação falhou: reverta-a"
+      },
+      "mode": {
+        "auto": "Confirmação automática",
+        "manual": "Confirmação manual",
+        "autoHint": "Cada instrução é confirmada sozinha",
+        "manualHint": "As alterações aguardam Confirmar ou Reverter",
+        "label": "Modo de confirmação"
+      },
+      "open_one": "Transação aberta · {{count}} instrução",
+      "open_many": "Transação aberta · {{count}} instruções",
+      "open_other": "Transação aberta · {{count}} instruções",
+      "failed": "Transação falhada",
+      "others_one": "+{{count}} outra base de dados",
+      "others_many": "+{{count}} outras bases de dados",
+      "others_other": "+{{count}} outras bases de dados",
+      "commit": "Confirmar",
+      "rollback": "Reverter",
+      "close": {
+        "title": "Fechar com uma transação aberta?",
+        "message_one": "Fechar reverte {{count}} transação aberta ({{database}}); as respetivas alterações serão perdidas.",
+        "message_many": "Fechar reverte {{count}} transações abertas ({{database}}); as respetivas alterações serão perdidas.",
+        "message_other": "Fechar reverte {{count}} transações abertas ({{database}}); as respetivas alterações serão perdidas.",
+        "confirm": "Reverter e fechar",
+        "quit": "Reverter e sair"
+      },
+      "cancel": {
+        "title": "Cancelar e reverter?",
+        "message_one": "Cancelar fecha a ligação e reverte a transação aberta ({{database}}).",
+        "message_many": "Cancelar fecha a ligação e reverte {{count}} transações abertas ({{database}}).",
+        "message_other": "Cancelar fecha a ligação e reverte {{count}} transações abertas ({{database}}).",
+        "confirm": "Cancelar e reverter"
+      }
+    },
+    "activity": {
+      "running": "A executar consulta…",
+      "agent": "O agente está a executar uma consulta…",
+      "counting": "A contar linhas…",
+      "loading": "A carregar linhas…",
+      "applying": "A aplicar alterações…",
+      "committing": "A confirmar…",
+      "rollingBack": "A reverter…",
+      "exporting_one": "A exportar {{table}} · {{rows}} linha",
+      "exporting_many": "A exportar {{table}} · {{rows}} linhas",
+      "exporting_other": "A exportar {{table}} · {{rows}} linhas"
     }
   }
 }

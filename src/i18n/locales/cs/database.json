@@ -122,7 +122,6 @@
       "status": {
         "connecting": "Připojování…",
         "connected": "Připojeno",
-        "running": "Probíhá",
         "error": "Chyba připojení",
         "disconnected": "Odpojeno",
         "via": "přes {{name}}",
@@ -485,6 +484,65 @@
       "searchText": "Text",
       "anyColumnName": "Libovolný sloupec",
       "apply": "Použít filtr"
+    },
+    "transaction": {
+      "lost": "Otevřená transakce ({{database}}) byla vrácena zpět: připojení bylo ukončeno",
+      "defaultDatabase": "výchozí databáze",
+      "lock": {
+        "readOnly": "Připojení jen pro čtení nikdy nezapisuje",
+        "endFirst": "Nejprve potvrďte nebo vraťte zpět",
+        "offline": "Nejprve se znovu připojte",
+        "busy": "Počkejte, až doběhne spuštěný dotaz",
+        "failed": "Transakce selhala: vraťte ji zpět"
+      },
+      "mode": {
+        "auto": "Automatické potvrzování",
+        "manual": "Ruční potvrzování",
+        "autoHint": "Každý příkaz se potvrdí samostatně",
+        "manualHint": "Změny čekají na Potvrdit nebo Vrátit zpět",
+        "label": "Režim potvrzování"
+      },
+      "open_one": "Otevřená transakce · {{count}} příkaz",
+      "open_few": "Otevřená transakce · {{count}} příkazy",
+      "open_many": "Otevřená transakce · {{count}} příkazu",
+      "open_other": "Otevřená transakce · {{count}} příkazů",
+      "failed": "Transakce selhala",
+      "others_one": "+{{count}} další databáze",
+      "others_few": "+{{count}} další databáze",
+      "others_many": "+{{count}} další databáze",
+      "others_other": "+{{count}} dalších databází",
+      "commit": "Potvrdit",
+      "rollback": "Vrátit zpět",
+      "close": {
+        "title": "Zavřít s otevřenou transakcí?",
+        "message_one": "Zavřením se vrátí zpět {{count}} otevřená transakce ({{database}}); její změny budou ztraceny.",
+        "message_few": "Zavřením se vrátí zpět {{count}} otevřené transakce ({{database}}); jejich změny budou ztraceny.",
+        "message_many": "Zavřením se vrátí zpět {{count}} otevřené transakce ({{database}}); jejich změny budou ztraceny.",
+        "message_other": "Zavřením se vrátí zpět {{count}} otevřených transakcí ({{database}}); jejich změny budou ztraceny.",
+        "confirm": "Vrátit zpět a zavřít",
+        "quit": "Vrátit zpět a ukončit"
+      },
+      "cancel": {
+        "title": "Zrušit a vrátit zpět?",
+        "message_one": "Zrušení zavře připojení a vrátí zpět otevřenou transakci ({{database}}).",
+        "message_few": "Zrušení zavře připojení a vrátí zpět {{count}} otevřené transakce ({{database}}).",
+        "message_many": "Zrušení zavře připojení a vrátí zpět {{count}} otevřené transakce ({{database}}).",
+        "message_other": "Zrušení zavře připojení a vrátí zpět {{count}} otevřených transakcí ({{database}}).",
+        "confirm": "Zrušit a vrátit zpět"
+      }
+    },
+    "activity": {
+      "running": "Probíhá dotaz…",
+      "agent": "Agent spouští dotaz…",
+      "counting": "Počítání řádků…",
+      "loading": "Načítání řádků…",
+      "applying": "Používání změn…",
+      "committing": "Potvrzování…",
+      "rollingBack": "Vracení zpět…",
+      "exporting_one": "Export {{table}} · {{rows}} řádek",
+      "exporting_few": "Export {{table}} · {{rows}} řádky",
+      "exporting_many": "Export {{table}} · {{rows}} řádku",
+      "exporting_other": "Export {{table}} · {{rows}} řádků"
     }
   }
 }

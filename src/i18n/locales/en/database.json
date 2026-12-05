@@ -112,7 +112,6 @@
       "status": {
         "connecting": "Connecting…",
         "connected": "Connected",
-        "running": "Running",
         "error": "Connection error",
         "disconnected": "Disconnected",
         "via": "via {{name}}",
@@ -435,6 +434,55 @@
       "searchText": "Text",
       "anyColumnName": "Any column",
       "apply": "Apply filter"
+    },
+    "transaction": {
+      "lost": "The open transaction on {{database}} was rolled back: the connection closed",
+      "defaultDatabase": "the default database",
+      "lock": {
+        "readOnly": "Read-only hosts never write",
+        "endFirst": "Commit or roll back first",
+        "offline": "Reconnect first",
+        "busy": "Wait for the running query",
+        "failed": "The transaction failed: roll it back"
+      },
+      "mode": {
+        "auto": "Auto-commit",
+        "manual": "Manual commit",
+        "autoHint": "Each statement commits on its own",
+        "manualHint": "Changes wait for Commit or Rollback",
+        "label": "Commit mode"
+      },
+      "open_one": "Transaction open · {{count}} statement",
+      "open_other": "Transaction open · {{count}} statements",
+      "failed": "Transaction failed",
+      "others_one": "+{{count}} other database",
+      "others_other": "+{{count}} other databases",
+      "commit": "Commit",
+      "rollback": "Rollback",
+      "close": {
+        "title": "Close with an open transaction?",
+        "message_one": "Closing rolls back {{count}} open transaction on {{database}}; its changes are lost.",
+        "message_other": "Closing rolls back {{count}} open transactions on {{database}}; their changes are lost.",
+        "confirm": "Roll back and close",
+        "quit": "Roll back and quit"
+      },
+      "cancel": {
+        "title": "Cancel and roll back?",
+        "message_one": "Cancelling closes the connection and rolls back the open transaction on {{database}}.",
+        "message_other": "Cancelling closes the connection and rolls back the {{count}} open transactions on {{database}}.",
+        "confirm": "Cancel and roll back"
+      }
+    },
+    "activity": {
+      "running": "Running query…",
+      "agent": "Agent running a query…",
+      "counting": "Counting rows…",
+      "loading": "Loading rows…",
+      "applying": "Applying changes…",
+      "committing": "Committing…",
+      "rollingBack": "Rolling back…",
+      "exporting_one": "Exporting {{table}} · {{rows}} row",
+      "exporting_other": "Exporting {{table}} · {{rows}} rows"
     }
   }
 }

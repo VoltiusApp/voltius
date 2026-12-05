@@ -112,7 +112,6 @@
       "status": {
         "connecting": "Bağlanıyor…",
         "connected": "Bağlandı",
-        "running": "Çalışıyor",
         "error": "Bağlantı hatası",
         "disconnected": "Bağlantı kesildi",
         "via": "{{name}} üzerinden",
@@ -435,6 +434,55 @@
       "searchText": "Metin",
       "anyColumnName": "Herhangi bir sütun",
       "apply": "Filtreyi uygula"
+    },
+    "transaction": {
+      "lost": "{{database}} üzerindeki açık işlem geri alındı: bağlantı kapandı",
+      "defaultDatabase": "varsayılan veritabanı",
+      "lock": {
+        "readOnly": "Salt okunur bağlantı asla yazmaz",
+        "endFirst": "Önce commit edin veya geri alın",
+        "offline": "Önce yeniden bağlanın",
+        "busy": "Çalışan sorgunun bitmesini bekleyin",
+        "failed": "İşlem başarısız oldu: geri alın"
+      },
+      "mode": {
+        "auto": "Otomatik commit",
+        "manual": "Manuel commit",
+        "autoHint": "Her ifade kendi başına commit edilir",
+        "manualHint": "Değişiklikler Commit veya Geri al bekler",
+        "label": "Commit modu"
+      },
+      "open_one": "İşlem açık · {{count}} ifade",
+      "open_other": "İşlem açık · {{count}} ifade",
+      "failed": "İşlem başarısız oldu",
+      "others_one": "+{{count}} diğer veritabanı",
+      "others_other": "+{{count}} diğer veritabanı",
+      "commit": "Commit",
+      "rollback": "Geri al",
+      "close": {
+        "title": "Açık bir işlemle kapatılsın mı?",
+        "message_one": "Kapatmak, {{database}} üzerindeki {{count}} açık işlemi geri alır; değişiklikleri kaybolur.",
+        "message_other": "Kapatmak, {{database}} üzerindeki {{count}} açık işlemi geri alır; değişiklikleri kaybolur.",
+        "confirm": "Geri al ve kapat",
+        "quit": "Geri al ve çık"
+      },
+      "cancel": {
+        "title": "İptal edilip geri alınsın mı?",
+        "message_one": "İptal etmek bağlantıyı kapatır ve {{database}} üzerindeki {{count}} açık işlemi geri alır.",
+        "message_other": "İptal etmek bağlantıyı kapatır ve {{database}} üzerindeki {{count}} açık işlemi geri alır.",
+        "confirm": "İptal et ve geri al"
+      }
+    },
+    "activity": {
+      "running": "Sorgu çalışıyor…",
+      "agent": "Ajan bir sorgu çalıştırıyor…",
+      "counting": "Satırlar sayılıyor…",
+      "loading": "Satırlar yükleniyor…",
+      "applying": "Değişiklikler uygulanıyor…",
+      "committing": "Commit ediliyor…",
+      "rollingBack": "Geri alınıyor…",
+      "exporting_one": "{{table}} dışa aktarılıyor · {{rows}} satır",
+      "exporting_other": "{{table}} dışa aktarılıyor · {{rows}} satır"
     }
   }
 }

@@ -1,5 +1,5 @@
 use crate::net::dial;
-use crate::session::{Canceller, Driver, Gate, Out};
+use crate::session::{Canceller, Driver, Gate, Out, TxStatus};
 use crate::value::rounded;
 use crate::{
     scratch_dir, BoxedStream, Column, ConnectOptions, DbError, DbErrorKind, TlsMode, Transport,
@@ -81,8 +81,8 @@ impl Driver for Mssql {
         drain(self.client.simple_query(sql).await?, out).await
     }
 
-    async fn in_transaction(&mut self) -> Result<bool, DbError> {
-        Ok(self.scalar("SELECT @@TRANCOUNT").await?.truthy())
+    async fn in_transaction(&mut self) -> Result<TxStatus, DbError> {
+        Ok(self.scalar("SELECT @@TRANCOUNT").await?.truthy().into())
     }
 
     async fn bound(

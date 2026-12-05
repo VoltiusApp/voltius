@@ -1,4 +1,4 @@
-use crate::session::{Canceller, Driver, Gate, Out};
+use crate::session::{Canceller, Driver, Gate, Out, TxStatus};
 use crate::{Column, ConnectOptions, DbError, DbErrorKind, ResultSink, Value};
 use futures_util::FutureExt;
 use rusqlite::fallible_iterator::FallibleIterator;
@@ -115,9 +115,9 @@ impl Driver for Sqlite {
         .await
     }
 
-    async fn in_transaction(&mut self) -> Result<bool, DbError> {
+    async fn in_transaction(&mut self) -> Result<TxStatus, DbError> {
         let conn = self.conn.lock().map_err(DbError::other)?;
-        Ok(!conn.is_autocommit())
+        Ok((!conn.is_autocommit()).into())
     }
 
     async fn close(self) {}

@@ -1308,7 +1308,8 @@ export interface PluginAPI {
     /** Open (connect) a saved connection by id. Resolves to the new sessionId. Requires sessions:write.
      *  `background: true` opens the tab without stealing the user's active one. */
     open(connectionId: string, options?: { background?: boolean }): Promise<string>;
-    /** Close (disconnect) a session by id. Requires sessions:write. */
+    /** Close (disconnect) a session by id. Requires sessions:write. Rejects with `tab_locked`, or with
+     *  `transaction_open` while the user is asked to roll back a database session's open transaction. */
     close(sessionId: string): Promise<void>;
   };
 

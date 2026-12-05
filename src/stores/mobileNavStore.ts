@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import {
-  handleBack, initialMobileNavState,
+  droppedDatabaseSessions, handleBack, initialMobileNavState,
   type MobileNavState, type MobileScreen, type MobileSheet, type MobileTab,
 } from "./mobileNavCore";
 
@@ -28,22 +28,40 @@ export const tabState = (s: Pick<MobileNavStore, "lastNonTerminalTab">, tab: Mob
   lastNonTerminalTab: tab === "terminal" ? s.lastNonTerminalTab : tab,
 });
 
-export const useMobileNavStore = create<MobileNavStore>()((set, get) => ({
-  ...initialMobileNavState,
-  lastNonTerminalTab: "hosts",
-  hostSearch: "",
-  setHostSearch: (q) => set({ hostSearch: q }),
-  previewReturn: null,
-  setPreviewReturn: (v) => set({ previewReturn: v }),
-  setTab: (tab) => set((s) => tabState(s, tab)),
-  push: (screen) => set((s) => ({ stack: [...s.stack, screen], sheet: null })),
-  pop: () => set((s) => ({ stack: s.stack.slice(0, -1) })),
-  openSheet: (sheet) => set({ sheet }),
-  closeSheet: () => set({ sheet: null }),
-  back: () => {
-    const { tab, stack, sheet } = get();
-    const r = handleBack({ tab, stack, sheet });
-    if (r.handled) set(r.state);
-    return r.handled;
-  },
-}));
+let databaseCloseGuard: (sessionIds: string[]) => boolean = () => false;
+
+/** `guard` returns true to keep the database screens it was given (it asks the user instead). */
+export const setDatabaseCloseGuard = (guard: (sessionIds: string[]) => boolean): void => {
+  databaseCloseGuard = guard;
+};
+
+export const useMobileNavStore = create<MobileNavStore>()((set, get) => {
+  const held = (stack: MobileScreen[]): boolean => {
+    const dropped = droppedDatabaseSessions(get().stack, stack);
+    return dropped.length > 0 && databaseCloseGuard(dropped);
+  };
+  return {
+    ...initialMobileNavState,
+    lastNonTerminalTab: "hosts",
+    hostSearch: "",
+    setHostSearch: (q) => set({ hostSearch: q }),
+    previewReturn: null,
+    setPreviewReturn: (v) => set({ previewReturn: v }),
+    setTab: (tab) => {
+      if (!held([])) set((s) => tabState(s, tab));
+    },
+    push: (screen) => set((s) => ({ stack: [...s.stack, screen], sheet: null })),
+    pop: () => {
+      const stack = get().stack.slice(0, -1);
+      if (!held(stack)) set({ stack });
+    },
+    openSheet: (sheet) => set({ sheet }),
+    closeSheet: () => set({ sheet: null }),
+    back: () => {
+      const { tab, stack, sheet } = get();
+      const r = handleBack({ tab, stack, sheet });
+      if (r.handled && !held(r.state.stack)) set(r.state);
+      return r.handled;
+    },
+  };
+});

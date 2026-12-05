@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { EditorView } from "@codemirror/view";
 import type { Connection } from "@/types";
 import {
-  ROW_LIMITS, activeDatabase, activeTab, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState,
+  ROW_LIMITS, activeTab, isBusy, isRunning, useDatabaseStore, useWorkspaceSession, type DbSessionState,
 } from "@/stores/databaseStore";
 import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { matchShortcut, useShortcutHint } from "@/stores/shortcutStore";
@@ -200,13 +200,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
       </div>
       <DiscardStagedPrompt sessionId={sessionId} session={session} />
       {tabClose.confirm}
-      <DatabaseStatusStrip
-        connection={connection}
-        database={activeDatabase(session) ?? session.databases?.default ?? null}
-        status={status}
-        running={session.tabs.some(isRunning)}
-        visible={statusBarVisible}
-      />
+      <DatabaseStatusStrip sessionId={sessionId} session={session} connection={connection} status={status} visible={statusBarVisible} />
     </div>
   );
 }

@@ -699,6 +699,37 @@ pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
     )
 }
 
+// Only Postgres (step savepoints) and SQLite (a nested BEGIN fails) act on this.
+fn transaction_control(engine: Engine, word: &str, next: Option<&str>) -> bool {
+    let is = |keywords: &[&str]| is_any(word, keywords);
+    match engine {
+        Engine::Postgres => {
+            let followed_by = |keywords: &[&str]| next.is_some_and(|n| is_any(n, keywords));
+            is(&[
+                "BEGIN",
+                "COMMIT",
+                "END",
+                "ROLLBACK",
+                "ABORT",
+                "SAVEPOINT",
+                "RELEASE",
+            ]) || (is(&["START", "PREPARE"]) && followed_by(&["TRANSACTION"]))
+        }
+        Engine::Sqlite => is(&["BEGIN", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE"]),
+        Engine::Mysql | Engine::Mariadb | Engine::Mssql => false,
+    }
+}
+
+pub(crate) fn controls_transaction(engine: Engine, sql: &str) -> bool {
+    with_statements(engine, is_mysql(engine), sql, |statements| {
+        statements.iter().any(|s| {
+            let mut words = s.words();
+            let first = words.next();
+            first.is_some_and(|word| transaction_control(engine, word, words.next()))
+        })
+    })
+}
+
 pub fn is_read_only_statement(engine: Engine, sql: &str) -> bool {
     backslash_modes(engine).iter().all(|&backslash| {
         with_statements(engine, backslash, sql, |statements| {
@@ -1089,6 +1120,43 @@ mod tests {
         for sql in control.split('|') {
             for engine in [Postgres, Mysql, Mariadb, Mssql, Sqlite] {
                 writes(engine, sql);
+            }
+        }
+    }
+
+    #[test]
+    fn detects_transaction_control() {
+        let control = [
+            (
+                Postgres,
+                "begin|SELECT 1; COMMIT|start transaction|END|rollback to savepoint a",
+            ),
+            (
+                Postgres,
+                "ABORT|RELEASE SAVEPOINT a|PREPARE TRANSACTION 'x'|COMMIT PREPARED 'x'",
+            ),
+            (
+                Sqlite,
+                "BEGIN IMMEDIATE|END|COMMIT|SAVEPOINT a|RELEASE a|ROLLBACK",
+            ),
+        ];
+        let plain = [
+            (
+                Postgres,
+                "SELECT 'commit'|UPDATE t SET begin = 1|-- commit\nSELECT 1",
+            ),
+            (Postgres, "PREPARE s AS SELECT 1|START REPLICA"),
+            (
+                Sqlite,
+                "SELECT 'begin'|ABORT|CREATE TRIGGER g AFTER INSERT ON t BEGIN SELECT 1; END",
+            ),
+        ];
+        for (expected, cases) in [(true, &control[..]), (false, &plain[..])] {
+            for &(engine, list) in cases {
+                for sql in list.split('|') {
+                    let got = controls_transaction(engine, sql);
+                    assert_eq!(got, expected, "{engine:?}: {sql}");
+                }
             }
         }
     }

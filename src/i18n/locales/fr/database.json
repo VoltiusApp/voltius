@@ -117,7 +117,6 @@
       "status": {
         "connecting": "Connexion…",
         "connected": "Connecté",
-        "running": "Exécution",
         "error": "Erreur de connexion",
         "disconnected": "Déconnecté",
         "via": "via {{name}}",
@@ -460,6 +459,60 @@
       "searchText": "Texte",
       "anyColumnName": "N’importe quelle colonne",
       "apply": "Appliquer le filtre"
+    },
+    "transaction": {
+      "lost": "La transaction ouverte sur {{database}} a été annulée : la connexion s'est fermée",
+      "defaultDatabase": "la base par défaut",
+      "lock": {
+        "readOnly": "Une connexion en lecture seule n'écrit jamais",
+        "endFirst": "Validez ou annulez d'abord",
+        "offline": "Reconnectez-vous d'abord",
+        "busy": "Attendez la fin de la requête en cours",
+        "failed": "La transaction a échoué : annulez-la"
+      },
+      "mode": {
+        "auto": "Validation automatique",
+        "manual": "Validation manuelle",
+        "autoHint": "Chaque instruction est validée seule",
+        "manualHint": "Les modifications attendent « Valider » ou « Annuler la transaction »",
+        "label": "Mode de validation"
+      },
+      "open_one": "Transaction ouverte · {{count}} instruction",
+      "open_many": "Transaction ouverte · {{count}} instructions",
+      "open_other": "Transaction ouverte · {{count}} instructions",
+      "failed": "Transaction en échec",
+      "others_one": "+{{count}} autre base",
+      "others_many": "+{{count}} autres bases",
+      "others_other": "+{{count}} autres bases",
+      "commit": "Valider",
+      "rollback": "Annuler la transaction",
+      "close": {
+        "title": "Fermer avec une transaction ouverte ?",
+        "message_one": "La fermeture annule {{count}} transaction ouverte sur {{database}} ; ses modifications seront perdues.",
+        "message_many": "La fermeture annule {{count}} transactions ouvertes sur {{database}} ; leurs modifications seront perdues.",
+        "message_other": "La fermeture annule {{count}} transactions ouvertes sur {{database}} ; leurs modifications seront perdues.",
+        "confirm": "Annuler la transaction et fermer",
+        "quit": "Annuler la transaction et quitter"
+      },
+      "cancel": {
+        "title": "Interrompre et annuler la transaction ?",
+        "message_one": "Interrompre la requête ferme la connexion et annule la transaction ouverte sur {{database}}.",
+        "message_many": "Interrompre la requête ferme la connexion et annule les {{count}} transactions ouvertes sur {{database}}.",
+        "message_other": "Interrompre la requête ferme la connexion et annule les {{count}} transactions ouvertes sur {{database}}.",
+        "confirm": "Interrompre et annuler la transaction"
+      }
+    },
+    "activity": {
+      "running": "Exécution de la requête…",
+      "agent": "L'agent exécute une requête…",
+      "counting": "Comptage des lignes…",
+      "loading": "Chargement des lignes…",
+      "applying": "Application des modifications…",
+      "committing": "Validation…",
+      "rollingBack": "Annulation…",
+      "exporting_one": "Export de {{table}} · {{rows}} ligne",
+      "exporting_many": "Export de {{table}} · {{rows}} lignes",
+      "exporting_other": "Export de {{table}} · {{rows}} lignes"
     }
   }
 }

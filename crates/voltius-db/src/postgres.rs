@@ -1,5 +1,5 @@
 use crate::net::dial;
-use crate::session::{Canceller, Driver, Gate, Out};
+use crate::session::{Canceller, Driver, Gate, Out, TxStatus};
 use crate::sql::split_statements;
 use crate::value::iso_datetime;
 use crate::{
@@ -121,15 +121,17 @@ impl Driver for Postgres {
 
     // tokio-postgres hides ReadyForQuery's status; a transaction-local setting
     // outlives its statement only inside a transaction block.
-    async fn in_transaction(&mut self) -> Result<bool, DbError> {
+    async fn in_transaction(&mut self) -> Result<TxStatus, DbError> {
         let mark = "SELECT set_config('voltius.in_transaction', 'on', true)";
         match self.client.batch_execute(mark).await {
-            Err(e) if e.code() == Some(&SqlState::IN_FAILED_SQL_TRANSACTION) => return Ok(true),
+            Err(e) if e.code() == Some(&SqlState::IN_FAILED_SQL_TRANSACTION) => {
+                return Ok(TxStatus::Failed)
+            }
             marked => marked?,
         }
         let read = "SELECT current_setting('voltius.in_transaction', true) = 'on'";
         let row = self.client.query_one(read, &[]).await?;
-        Ok(row.get::<_, Option<bool>>(0) == Some(true))
+        Ok((row.get::<_, Option<bool>>(0) == Some(true)).into())
     }
 
     async fn bound(

@@ -37,7 +37,6 @@ import MobileFilterBar from "@/components/mobile/MobileFilterBar";
 import MobileListRow from "@/components/mobile/MobileListRow";
 import MobileSectionHeading from "@/components/mobile/MobileSectionHeading";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
-import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
 import { SqlEditor, runEditorSelection } from "../shared/SqlEditor";
 import { IconOnlyButton } from "../shared/IconOnlyButton";
 import { TabNameEditor } from "../shared/TabNameEditor";
@@ -54,6 +53,8 @@ import { useConnectionBlock, useTabDatabase } from "../shared/useTabDatabase";
 import { useResultsView } from "../shared/useResultsView";
 import { TableExportStrip, resultsExportHeader, useResultsExportChoices, useTableExportChoices } from "../shared/ExportControls";
 import { ActionSheet } from "./ActionSheet";
+import { BAR_BUTTON, BottomBar, ChipButton, ChoiceSheet, explainOr } from "./MobileControls";
+import { TransactionBar, TransactionModeChip } from "./MobileTransaction";
 import { MobileFilterChips } from "./MobileFilterChips";
 import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } from "../shared/QueryLibrary";
 import { SavedQueryForm, savedQueryFormTitle } from "../shared/SavedQueryForm";
@@ -118,67 +119,12 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
             {view === "query" && (
               <QueryView sessionId={sessionId} session={session} connection={connection} viewRef={viewRef} connected={connected} onShowTable={() => setView("results")} />
             )}
-            {view === "results" && <ResultsView sessionId={sessionId} session={session} connection={connection} />}
+            {view === "results" && <ResultsView sessionId={sessionId} session={session} connection={connection} connected={connected} />}
             <DiscardStagedPrompt sessionId={sessionId} session={session} />
           </>
         )}
       </div>
     </div>
-  );
-}
-
-/** `shrinks` lets the chip give way to its neighbours; `narrowLabel` replaces `label` on phones under 400px wide. */
-function ChipButton({ icon, iconClassName, label, narrowLabel, ariaLabel, className, shrinks, disabled, onClick }: {
-  icon?: string; iconClassName?: string; label: string; narrowLabel?: string; ariaLabel: string; className: string; shrinks?: boolean; disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-haspopup="listbox"
-      aria-label={ariaLabel}
-      aria-disabled={disabled || undefined}
-      className={`${shrinks ? "min-w-0" : "shrink-0"} flex items-center gap-1.5 text-sm aria-disabled:opacity-50 ${className}`}
-      style={selectableChipStyle(false)}
-      onClick={onClick}
-    >
-      {icon && <Icon icon={icon} width={16} className={`shrink-0 ${iconClassName ?? ""}`} />}
-      {narrowLabel ? (
-        <>
-          <span className="truncate max-[399px]:hidden">{label}</span>
-          <span className="truncate min-[400px]:hidden">{narrowLabel}</span>
-        </>
-      ) : <span className="truncate">{label}</span>}
-      <Icon icon="lucide:chevron-down" width={16} className="shrink-0" />
-    </button>
-  );
-}
-
-function ChoiceSheet<T extends string | number>({ title, attr, options, value, onPick, onClose }: {
-  title: string;
-  attr: string;
-  options: { value: T; label: string; sublabel?: string; disabled?: boolean }[];
-  value: T;
-  onPick: (v: T) => void;
-  onClose: () => void;
-}) {
-  return (
-    <BottomSheet title={title} onClose={onClose}>
-      {options.map((o) => (
-        <SheetActionRow
-          key={o.value}
-          attr={attr}
-          it={{
-            icon: o.value === value ? "lucide:circle-check" : "lucide:circle",
-            label: o.label,
-            hint: o.sublabel,
-            disabled: o.disabled,
-            slug: String(o.value),
-            onTap: () => { onPick(o.value); onClose(); },
-          }}
-        />
-      ))}
-    </BottomSheet>
   );
 }
 
@@ -354,7 +300,7 @@ function QueryView({ sessionId, session, connection, viewRef, connected, onShowT
   const [form, setForm] = useState<QueryFormTarget>({});
   const [hint, showHint] = useTransientHint();
   const picker = useTabDatabase(sessionId, session);
-  const openPicker = () => (picker.locked ? showHint(picker.locked) : setSheet("database"));
+  const openPicker = explainOr(picker.locked, showHint, () => setSheet("database"));
   const openForm = (target: QueryFormTarget) => { setForm(target); setSheet("form"); };
   const tab = activeTab(session);
   const close = () => setSheet(null);
@@ -368,48 +314,57 @@ function QueryView({ sessionId, session, connection, viewRef, connected, onShowT
           iconClassName={queryTabIconClass(tab, "")}
           label={tab.name}
           ariaLabel={t("database.tabs.label")}
-          className="h-10 px-3 rounded-full min-w-0 max-w-[55%]"
+          className="h-10 px-3 rounded-full max-w-[55%]"
+          shrinks
           onClick={() => setSheet("tabs")}
         />
         <IconOnlyButton {...HEADER_BUTTON} icon="lucide:plus" label={t("database.tabs.new")} data-mobile-db-new-tab="" onClick={() => addTab(sessionId)} />
         <span className="ml-auto" />
+        <TransactionModeChip
+          sessionId={sessionId}
+          session={session}
+          readOnly={connection.database?.read_only ?? false}
+          connected={connected}
+          onLocked={showHint}
+        />
         <IconOnlyButton {...HEADER_BUTTON} icon="lucide:history" label={t("database.history.toggle")} data-mobile-db-history="" onClick={() => setSheet("history")} />
         <IconOnlyButton {...HEADER_BUTTON} icon="lucide:bookmark" label={t("database.saved.toggle")} data-mobile-db-saved="" onClick={() => setSheet("saved")} />
       </div>
       <TabDatabaseError sessionId={sessionId} session={session} className={MOBILE_BANNER} onPick={openPicker} />
       {tab.table ? <TableTabNote sessionId={sessionId} table={tab.table.table} onShow={onShowTable} /> : (
-        <>
-          <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
-            <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />
-          </div>
-          <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
-            {picker.options && (
-              <ChipButton
-                icon={picker.unavailable ? "lucide:triangle-alert" : DATABASE_ICON}
-                iconClassName={picker.unavailable ? "text-(--t-status-warning)" : undefined}
-                label={picker.options.find((o) => o.value === picker.value)?.label ?? ""}
-                ariaLabel={t("database.workspace.toolbar.database")}
-                className="h-12 px-4 rounded-full max-w-[40%]"
-                shrinks
-                disabled={!!picker.locked}
-                onClick={openPicker}
-              />
-            )}
+        <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
+          <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />
+        </div>
+      )}
+      <TransactionBar sessionId={sessionId} session={session} connected={connected} onLocked={showHint} />
+      {!tab.table && (
+        <BottomBar gap="gap-3">
+          {picker.options && (
             <ChipButton
-              label={rowLimitLabel(t, tab.rowLimit)}
-              narrowLabel={formatNumber(tab.rowLimit)}
-              ariaLabel={t("database.workspace.toolbar.rowLimit")}
-              className="h-12 px-4 rounded-full"
-              onClick={() => setSheet("limit")}
+              icon={picker.unavailable ? "lucide:triangle-alert" : DATABASE_ICON}
+              iconClassName={picker.unavailable ? "text-(--t-status-warning)" : undefined}
+              label={picker.options.find((o) => o.value === picker.value)?.label ?? ""}
+              ariaLabel={t("database.workspace.toolbar.database")}
+              className="h-12 px-4 rounded-full max-w-[40%]"
+              shrinks
+              disabled={!!picker.locked}
+              onClick={openPicker}
             />
-            <RunButton
-              sessionId={sessionId}
-              session={session}
-              disabled={!connected || isBusy(session)}
-              onRun={() => runEditorSelection(sessionId, viewRef.current)}
-            />
-          </div>
-        </>
+          )}
+          <ChipButton
+            label={rowLimitLabel(t, tab.rowLimit)}
+            narrowLabel={formatNumber(tab.rowLimit)}
+            ariaLabel={t("database.workspace.toolbar.rowLimit")}
+            className="h-12 px-4 rounded-full"
+            onClick={() => setSheet("limit")}
+          />
+          <RunButton
+            sessionId={sessionId}
+            session={session}
+            disabled={!connected || isBusy(session)}
+            onRun={() => runEditorSelection(sessionId, viewRef.current)}
+          />
+        </BottomBar>
       )}
       {sheet === "limit" && (
         <ChoiceSheet
@@ -543,7 +498,9 @@ function RunButton({ sessionId, session, disabled = false, onRun, className = "f
   );
 }
 
-function ResultsView({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
+function ResultsView({ sessionId, session, connection, connected }: {
+  sessionId: string; session: DbSessionState; connection: Connection; connected: boolean;
+}) {
   const { t } = useTranslation();
   const setResultsFilter = useDatabaseStore((s) => s.setResultsFilter);
   const setTableBrowse = useDatabaseStore((s) => s.setTableBrowse);
@@ -566,10 +523,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
     setOpened(key);
     void wholeRow(key).then((why) => why && showHint(why));
   };
-  const addRow = () => {
-    if (editing.blocked) showHint(editing.blocked);
-    else setOpened(editing.addRow());
-  };
+  const addRow = explainOr(editing.blocked, showHint, () => setOpened(editing.addRow()));
   const details = tab.table && tab.view !== "data";
   const search = columns && (
     <MobileFilterBar
@@ -692,6 +646,7 @@ function ResultsView({ sessionId, session, connection }: { sessionId: string; se
           onClose={() => setExporting(false)}
         />
       )}
+      <TransactionBar sessionId={sessionId} session={session} connected={connected} onLocked={showHint} />
       {(editing.count > 0 || editing.canUndo) && <StagedBar sessionId={sessionId} session={session} editing={editing} />}
       <HintPill hint={hint} className="top-16" />
       {openRow && columns && (
@@ -718,8 +673,6 @@ function TableViewBar({ sessionId, session }: { sessionId: string; session: DbSe
   );
 }
 
-const STAGED_BUTTON = "btn btn-secondary h-12 px-4 rounded-full text-sm";
-
 function StagedBar({ sessionId, session, editing }: { sessionId: string; session: DbSessionState; editing: ResultEditing }) {
   const { t } = useTranslation();
   const [reviewing, setReviewing] = useState(false);
@@ -727,16 +680,13 @@ function StagedBar({ sessionId, session, editing }: { sessionId: string; session
   const { applying } = activeTab(session);
   const idle = count > 0 && !editing.locked;
   return (
-    <div data-mobile-db-staged className="shrink-0 flex items-center gap-2 px-4 py-3 border-t" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
-      <span className="mr-auto text-sm font-semibold tabular-nums whitespace-nowrap text-(--t-status-warning)" role="status">
-        {editing.countLabel}
-      </span>
+    <BottomBar attr="mobile-db-staged" status={editing.countLabel}>
       <IconOnlyButton {...STAGED_ICON_BUTTON} icon="lucide:undo-2" label={t("database.workspace.edit.undo")} disabled={!canUndo || !!editing.locked} onClick={() => dispatch({ type: "undo" })} />
       <IconOnlyButton {...STAGED_ICON_BUTTON} icon="lucide:x" label={t("database.workspace.edit.discard")} disabled={!idle} onClick={() => dispatch({ type: "discard" })} />
-      <button type="button" disabled={!idle} className={STAGED_BUTTON} onClick={() => setReviewing(true)}>
+      <button type="button" disabled={!idle} className={BAR_BUTTON.secondary} onClick={() => setReviewing(true)}>
         {t("database.workspace.edit.review")}
       </button>
-      <button type="button" data-mobile-db-apply disabled={!idle} className="btn btn-primary h-12 px-5 rounded-full text-sm font-medium" onClick={editing.apply}>
+      <button type="button" data-mobile-db-apply disabled={!idle} className={BAR_BUTTON.primary} onClick={editing.apply}>
         {t(applying ? "database.workspace.edit.applying" : "database.workspace.edit.apply")}
       </button>
       {reviewing && plan && count > 0 && (
@@ -746,7 +696,7 @@ function StagedBar({ sessionId, session, editing }: { sessionId: string; session
           </div>
         </BottomSheet>
       )}
-    </div>
+    </BottomBar>
   );
 }
 

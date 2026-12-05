@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { useLayoutStore, type SplitTab } from "@/stores/layoutStore";
+import { useLayoutStore } from "@/stores/layoutStore";
+import { twoPaneSplit } from "@/test/splitTab";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useLockNudgeStore } from "@/stores/lockNudgeStore";
@@ -11,18 +12,6 @@ import { closeSessionTabs, closeSplitTabSessions } from "./closeSession";
 const session = (id: string, locked = false): TerminalSession => ({
   id, connectionId: "local", connectionName: id, status: "disconnected", type: "local", locked,
 });
-
-const split: SplitTab = {
-  id: "T",
-  root: {
-    type: "split", id: "sp", direction: "h", ratio: 0.5,
-    first: { type: "leaf", id: "p1", sessionId: "p1s" },
-    second: { type: "leaf", id: "p2", sessionId: "p2s" },
-  },
-  activePaneId: "p2",
-  maximizedPaneId: null,
-  broadcastActive: false,
-};
 
 const ids = () => useSessionStore.getState().sessions.map((s) => s.id);
 
@@ -82,7 +71,7 @@ describe("closeSessionTabs with locked sessions", () => {
 
 describe("closeSplitTabSessions", () => {
   beforeEach(() => {
-    useLayoutStore.getState().hydrate({ splitTabs: [split], activeSplitTabId: "T", splitTabActive: true, titlebarOrder: ["session:x", "split:T"], pinnedKeys: [] });
+    useLayoutStore.getState().hydrate({ splitTabs: [twoPaneSplit], activeSplitTabId: "T", splitTabActive: true, titlebarOrder: ["session:x", "split:T"], pinnedKeys: [] });
     useNotificationStore.setState({ toasts: [] });
   });
 

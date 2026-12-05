@@ -107,7 +107,6 @@
       "status": {
         "connecting": "正在连接…",
         "connected": "已连接",
-        "running": "运行中",
         "error": "连接错误",
         "disconnected": "已断开",
         "via": "经由 {{name}}",
@@ -410,6 +409,50 @@
       "searchText": "文本",
       "anyColumnName": "任一列",
       "apply": "应用筛选"
+    },
+    "transaction": {
+      "lost": "{{database}} 上打开的事务已回滚：连接已关闭",
+      "defaultDatabase": "默认数据库",
+      "lock": {
+        "readOnly": "只读连接从不写入",
+        "endFirst": "请先提交或回滚",
+        "offline": "请先重新连接",
+        "busy": "请等待正在运行的查询完成",
+        "failed": "事务已失败：请回滚"
+      },
+      "mode": {
+        "auto": "自动提交",
+        "manual": "手动提交",
+        "autoHint": "每条语句单独提交",
+        "manualHint": "更改等待提交或回滚",
+        "label": "提交模式"
+      },
+      "open_other": "事务已打开 · {{count}} 条语句",
+      "failed": "事务已失败",
+      "others_other": "+{{count}} 个其他数据库",
+      "commit": "提交",
+      "rollback": "回滚",
+      "close": {
+        "title": "在事务未结束时关闭？",
+        "message_other": "关闭将回滚 {{database}} 上的 {{count}} 个打开的事务；其更改将丢失。",
+        "confirm": "回滚并关闭",
+        "quit": "回滚并退出"
+      },
+      "cancel": {
+        "title": "取消并回滚？",
+        "message_other": "取消将关闭连接，并回滚 {{database}} 上的 {{count}} 个打开的事务。",
+        "confirm": "取消并回滚"
+      }
+    },
+    "activity": {
+      "running": "正在运行查询…",
+      "agent": "智能体正在运行查询…",
+      "counting": "正在统计行数…",
+      "loading": "正在加载行…",
+      "applying": "正在应用更改…",
+      "committing": "正在提交…",
+      "rollingBack": "正在回滚…",
+      "exporting_other": "正在导出 {{table}} · {{rows}} 行"
     }
   }
 }

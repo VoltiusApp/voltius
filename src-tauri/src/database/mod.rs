@@ -26,9 +26,9 @@ use tauri::{AppHandle, State};
 use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
     Canceller, Column, ConnectOptions, DbError, DbErrorKind, EditSource, EditTarget, Engine,
-    ExecOptions, ExecSummary, ExportFormat, ResultSink, RowChange, RowFilter, RowValues, RowsChunk,
-    RowsRequest, SchemaTree, Session, TableDetails, TableRef, TlsMode, TlsOptions, Transport,
-    Value,
+    ExecOptions, ExecSummary, ExportFormat, Origin, ResultSink, RowChange, RowFilter, RowValues,
+    RowsChunk, RowsRequest, SchemaTree, Session, TableDetails, TableRef, TlsMode, TlsOptions,
+    Transport, TxState, Value,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -119,6 +119,7 @@ struct DbConn {
     session: Mutex<Option<Box<dyn Session>>>,
     canceller: Canceller,
     used: AtomicU64,
+    tx: std::sync::Mutex<TxState>,
 }
 
 impl DbConn {
@@ -127,7 +128,12 @@ impl DbConn {
             canceller: session.canceller(),
             session: Mutex::new(Some(session)),
             used: AtomicU64::new(0),
+            tx: std::sync::Mutex::new(TxState::default()),
         })
+    }
+
+    fn tx(&self) -> TxState {
+        *self.tx.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     async fn close(&self) {
@@ -201,10 +207,12 @@ impl Redial {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DbDatabases {
     default: Option<String>,
     names: Vec<String>,
     complete: bool,
+    cancel_closes: bool,
 }
 
 fn resolve_database(
@@ -243,6 +251,7 @@ struct DbHost {
     redial: Redial,
     default: Option<String>,
     allowed: Option<Vec<String>>,
+    cancel_closes: bool,
     // None once the host is closed, so a connection opening meanwhile is closed, not kept.
     conns: std::sync::Mutex<Option<Conns>>,
     uses: AtomicU64,
@@ -263,12 +272,14 @@ impl DbHost {
         let template = options.into_connect();
         let mut session = open(template.clone(), transport).await?;
         let current = session.databases().await.ok().and_then(|list| list.current);
+        let cancel_closes = session.canceller().closes();
         let own = Arc::new(OnceCell::new_with(Some(DbConn::new(session))));
         Ok(Self {
             engine: template.engine,
             read_only: template.read_only,
             default: current.or_else(|| template.database.clone()),
             allowed,
+            cancel_closes,
             conns: std::sync::Mutex::new(Some(HashMap::from([(None, own)]))),
             uses: AtomicU64::new(0),
             template,
@@ -300,7 +311,7 @@ impl DbHost {
             return None;
         }
         let key = open
-            .filter(|(_, conn)| Arc::strong_count(conn) == 1)
+            .filter(|(_, conn)| Arc::strong_count(conn) == 1 && !conn.tx().open)
             .min_by_key(|(_, conn)| conn.used.load(Ordering::Relaxed))
             .map(|(key, _)| Some(key.clone()))?;
         let session = conns.get(&key)?.get()?.session.try_lock().ok()?.take();
@@ -366,7 +377,11 @@ impl DbHost {
         let conn = self.conn(database.as_deref()).await?;
         let result = {
             let mut slot = conn.session.lock().await;
-            f(live(&mut slot)?).await
+            let result = f(live(&mut slot)?).await;
+            if let Some(session) = slot.as_ref() {
+                *conn.tx.lock().unwrap_or_else(|e| e.into_inner()) = session.transaction();
+            }
+            result
         };
         if lost(&result) {
             self.forget(&conn).await;
@@ -393,20 +408,31 @@ impl DbHost {
             names: visible_databases(names, default, allowed),
             default: self.default.clone(),
             complete,
+            cancel_closes: self.cancel_closes,
         }
     }
 
-    async fn cancel(&self, database: Option<&str>) -> Result<(), AppError> {
+    fn existing(&self, database: Option<&str>) -> Result<Option<Arc<DbConn>>, AppError> {
         let key = self.key(database)?;
-        let conn = self
+        Ok(self
             .conns()
             .as_ref()
             .and_then(|conns| conns.get(&key))
-            .and_then(|cell| cell.get().cloned());
-        if let Some(conn) = conn {
+            .and_then(|cell| cell.get().cloned()))
+    }
+
+    async fn cancel(&self, database: Option<&str>) -> Result<(), AppError> {
+        if let Some(conn) = self.existing(database)? {
             conn.canceller.cancel().await;
         }
         Ok(())
+    }
+
+    async fn transaction_state(&self, database: Option<&str>) -> Result<TxState, AppError> {
+        Ok(self
+            .existing(database)?
+            .map(|conn| conn.tx())
+            .unwrap_or_default())
     }
 
     async fn close(&self) {
@@ -608,6 +634,14 @@ pub async fn db_databases(
     Ok(sessions.get(&session_id)?.databases().await)
 }
 
+fn run_origin(generated: bool, manual: bool) -> Origin {
+    if generated {
+        Origin::Generated
+    } else {
+        Origin::User { manual }
+    }
+}
+
 #[tauri::command]
 pub async fn db_execute(
     sessions: State<'_, DbSessions>,
@@ -616,15 +650,23 @@ pub async fn db_execute(
     sql: String,
     row_limit: usize,
     read_only: Option<bool>,
+    manual: Option<bool>,
+    generated: Option<bool>,
     on_event: Channel<DbEvent>,
-) -> Result<(), AppError> {
+) -> Result<TxState, AppError> {
     let host = sessions.get(&session_id)?;
     let read_only = read_only.unwrap_or(false);
-    refuse_write(host.read_only || read_only, || {
+    let forced = host.read_only || read_only;
+    refuse_write(forced, || {
         !voltius_db::is_read_only_statement(host.engine, &sql)
     })?;
+    let origin = run_origin(
+        forced || generated.unwrap_or(false),
+        manual.unwrap_or(false),
+    );
     let opts = ExecOptions {
         read_only,
+        origin,
         ..ExecOptions::rows(row_limit, BATCH_ROWS)
     };
     host.with_session(database, move |session| {
@@ -632,7 +674,7 @@ pub async fn db_execute(
             let mut sink = ChannelSink(on_event.clone());
             let summary = session.execute(&sql, &opts, &mut sink).await?;
             let _ = on_event.send(DbEvent::Done { summary });
-            Ok(())
+            Ok(session.transaction())
         })
     })
     .await
@@ -686,13 +728,45 @@ pub async fn db_apply_changes(
     database: Option<String>,
     target: EditTarget,
     changes: Vec<RowChange>,
-) -> Result<usize, AppError> {
+    manual: Option<bool>,
+) -> Result<TxState, AppError> {
     let host = sessions.get(&session_id)?;
     refuse_write(host.read_only, || true)?;
+    let manual = manual.unwrap_or(false);
     host.with_session(database, move |session| {
-        Box::pin(async move { Ok(session.apply_changes(&target, &changes).await?) })
+        Box::pin(async move {
+            session.apply_changes(&target, &changes, manual).await?;
+            Ok(session.transaction())
+        })
     })
     .await
+}
+
+#[tauri::command]
+pub async fn db_end_transaction(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    commit: bool,
+) -> Result<TxState, AppError> {
+    let host = sessions.get(&session_id)?;
+    refuse_write(host.read_only && commit, || true)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.end_transaction(commit).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_transaction_state(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+) -> Result<TxState, AppError> {
+    sessions
+        .get(&session_id)?
+        .transaction_state(database.as_deref())
+        .await
 }
 
 /// The statements `db_apply_changes` would run, values shown as literals.
@@ -1034,6 +1108,72 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn open_transactions_are_never_evicted() {
+        let (host, opened) = direct_host().await;
+        let begin = ExecOptions {
+            origin: Origin::User { manual: false },
+            ..ExecOptions::rows(10, 10)
+        };
+        for i in 0..MAX_DATABASE_CONNS {
+            host.with_session(Some(format!("db{i}")), |session| {
+                Box::pin(async move {
+                    session
+                        .execute("BEGIN", &begin, &mut voltius_db::Collected::default())
+                        .await?;
+                    Ok(())
+                })
+            })
+            .await
+            .unwrap();
+        }
+
+        host.conn(Some("extra")).await.unwrap();
+
+        let conns = host.conns();
+        let conns = conns.as_ref().unwrap();
+        assert_eq!(conns.len(), 1 + MAX_DATABASE_CONNS + 1);
+        for cell in conns.values() {
+            assert!(cell.get().unwrap().session.try_lock().unwrap().is_some());
+        }
+        assert_eq!(opened.lock().unwrap().len(), 1 + MAX_DATABASE_CONNS + 1);
+    }
+
+    #[tokio::test]
+    async fn state_is_read_from_the_cache_while_a_query_holds_the_session() {
+        let (host, _) = direct_host().await;
+        let begin = ExecOptions {
+            origin: Origin::User { manual: false },
+            ..ExecOptions::rows(10, 10)
+        };
+        host.with_session(Some("busy".into()), |session| {
+            Box::pin(async move {
+                session
+                    .execute("BEGIN", &begin, &mut voltius_db::Collected::default())
+                    .await?;
+                Ok(())
+            })
+        })
+        .await
+        .unwrap();
+        let conn = host.conn(Some("busy")).await.unwrap();
+        let _running = conn.session.try_lock().unwrap();
+
+        let state = host.transaction_state(Some("busy")).await.unwrap();
+
+        assert!(state.open);
+    }
+
+    #[tokio::test]
+    async fn state_of_an_unopened_database_opens_nothing() {
+        let (host, opened) = direct_host().await;
+
+        let state = host.transaction_state(Some("never")).await.unwrap();
+
+        assert_eq!(state, TxState::default());
+        assert_eq!(opened.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
     async fn closing_the_host_closes_every_database_connection() {
         let (host, opened) = direct_host().await;
         let own = host.conn(None).await.unwrap();
@@ -1073,6 +1213,23 @@ mod tests {
         let opened = opened.lock().unwrap();
         assert_eq!(opened.len(), 1 + MAX_DATABASE_CONNS + 2);
         assert_eq!(opened.last().unwrap().as_deref(), Some("db2"));
+    }
+
+    #[tokio::test]
+    async fn the_database_list_says_whether_cancel_closes_the_connection() {
+        let (host, _) = direct_host().await;
+
+        let listed = serde_json::to_value(host.databases().await).unwrap();
+
+        assert_eq!(listed["cancelCloses"], false);
+        assert_eq!(listed["complete"], true);
+    }
+
+    #[test]
+    fn a_rerun_or_a_read_only_run_is_generated() {
+        assert_eq!(run_origin(true, true), Origin::Generated);
+        assert_eq!(run_origin(false, true), Origin::User { manual: true });
+        assert_eq!(run_origin(false, false), Origin::User { manual: false });
     }
 
     #[test]
