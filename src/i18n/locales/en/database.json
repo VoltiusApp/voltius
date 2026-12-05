@@ -164,6 +164,28 @@
         "row": "Row",
         "newRow": "New row",
         "done": "Done"
+      },
+      "paste": {
+        "pickCell": "Click a cell to paste into",
+        "tooLarge": "Too many cells to paste at once (more than {{max}})",
+        "done_one": "Pasted {{pasted}} cell",
+        "done_other": "Pasted {{pasted}} cells",
+        "doneSkipped_one": "Pasted {{pasted}} cell, skipped {{skipped}}",
+        "doneSkipped_other": "Pasted {{pasted}} cells, skipped {{skipped}}"
+      },
+      "rowMenu": {
+        "inspect": "Inspect row",
+        "copy": "Copy rows",
+        "copyValue": "Copy value",
+        "copyRow": "Copy row",
+        "paste": "Paste"
+      },
+      "inspector": {
+        "title": "Row {{n}}",
+        "empty": "Select a row to see it here",
+        "toggle": "Row inspector",
+        "edited": "Edited",
+        "deleted": "Deleted"
       }
     },
     "mobile": {

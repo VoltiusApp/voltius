@@ -164,6 +164,28 @@
         "row": "Zeile",
         "newRow": "Neue Zeile",
         "done": "Fertig"
+      },
+      "paste": {
+        "pickCell": "Klicke auf eine Zelle, in die eingefügt werden soll",
+        "tooLarge": "Zu viele Zellen auf einmal (mehr als {{max}})",
+        "done_one": "{{pasted}} Zelle eingefügt",
+        "done_other": "{{pasted}} Zellen eingefügt",
+        "doneSkipped_one": "{{pasted}} Zelle eingefügt, {{skipped}} übersprungen",
+        "doneSkipped_other": "{{pasted}} Zellen eingefügt, {{skipped}} übersprungen"
+      },
+      "rowMenu": {
+        "inspect": "Zeile ansehen",
+        "copy": "Zeilen kopieren",
+        "copyValue": "Wert kopieren",
+        "copyRow": "Zeile kopieren",
+        "paste": "Einfügen"
+      },
+      "inspector": {
+        "title": "Zeile {{n}}",
+        "empty": "Wähle eine Zeile, um sie hier zu sehen",
+        "toggle": "Zeileninspektor",
+        "edited": "Bearbeitet",
+        "deleted": "Gelöscht"
       }
     },
     "mobile": {

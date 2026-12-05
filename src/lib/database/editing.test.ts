@@ -64,6 +64,37 @@ describe("reduceEdits", () => {
     expect(changeCount(s)).toBe(1);
   });
 
+  it("stages a batch as one undo step", () => {
+    const s = run({ type: "batch", actions: [set(0, 1, "Anna"), { type: "add", cells: { 0: "x" } }, { type: "toggleDelete", rows: ["r2"] }] });
+    expect(changeCount(s.current)).toBe(3);
+    expect(s.past).toHaveLength(1);
+    expect(reduceEdits(s, { type: "undo" }).current).toEqual(NO_EDITS.current);
+  });
+
+  it("records no step for a batch that changes nothing", () => {
+    const s = run(set(0, 1, "Anna"));
+    expect(reduceEdits(s, { type: "batch", actions: [set(0, 1, "Anna")] })).toBe(s);
+    expect(reduceEdits(NO_EDITS, { type: "batch", actions: [set(0, 1, "Ann")] })).toBe(NO_EDITS);
+  });
+
+  it("records no step for a batch whose every action is a no-op, and leaves the snapshot before a batch untouched", () => {
+    const s = run(set(0, 1, "Anna"), { type: "add", cells: { 0: "x" } });
+    const noop: EditAction = { type: "batch", actions: [set(0, 1, "Anna"), { type: "set", row: "n1", cells: { 0: "x" } }, { type: "toggleDelete", rows: [] }] };
+    expect(reduceEdits(s, noop)).toBe(s);
+    const before = structuredClone(s.current);
+    const next = reduceEdits(s, { type: "batch", actions: [set(0, 1, "Ann"), { type: "set", row: "n1", cells: { 0: "y" } }, { type: "add" }] });
+    expect(s.current).toEqual(before);
+    expect(next.current.cells).toEqual({});
+    expect(next.current.added).toEqual([{ id: 1, values: { 0: "y" } }, { id: 2, values: {} }]);
+  });
+
+  it("stages a batch of many rows as one step", () => {
+    const many = Array.from({ length: 20_000 }, (_, i): EditAction => ({ type: "set", row: resultRowKey(i), cells: { 0: "v" }, original: [int(i)] }));
+    const s = run({ type: "batch", actions: many });
+    expect(Object.keys(s.current.cells)).toHaveLength(20_000);
+    expect(s.past).toHaveLength(1);
+  });
+
   it("undoes one step at a time and records no step for a no-op", () => {
     const s = run(set(0, 1, "Anna"), { type: "add" }, set(0, 1, "Anna"));
     expect(s.past).toHaveLength(2);

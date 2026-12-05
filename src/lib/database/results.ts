@@ -21,8 +21,10 @@ export function matchRanges(text: string, query: string): [number, number][] {
 
 const tsvField = (s: string) => quoteField(s, /[\t\n\r"]/);
 
-export function toTsv(columns: readonly DbColumn[], rows: readonly (readonly DbValue[])[]): string {
-  const lines = [columns.map((c) => tsvField(c.name)), ...rows.map((r) => r.map((v) => tsvField(cellText(v))))];
+/** `columns` null leaves out the header line. */
+export function toTsv(columns: readonly DbColumn[] | null, rows: readonly (readonly DbValue[])[]): string {
+  const body = rows.map((r) => r.map((v) => tsvField(cellText(v))));
+  const lines = columns ? [columns.map((c) => tsvField(c.name)), ...body] : body;
   return lines.map((cells) => cells.join("\t")).join("\n");
 }
 

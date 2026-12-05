@@ -164,6 +164,28 @@
         "row": "Satır",
         "newRow": "Yeni satır",
         "done": "Bitti"
+      },
+      "paste": {
+        "pickCell": "Yapıştırmak için bir hücreye tıklayın",
+        "tooLarge": "Tek seferde yapıştırmak için çok fazla hücre ({{max}} üzeri)",
+        "done_one": "{{pasted}} hücre yapıştırıldı",
+        "done_other": "{{pasted}} hücre yapıştırıldı",
+        "doneSkipped_one": "{{pasted}} hücre yapıştırıldı, {{skipped}} atlandı",
+        "doneSkipped_other": "{{pasted}} hücre yapıştırıldı, {{skipped}} atlandı"
+      },
+      "rowMenu": {
+        "inspect": "Satırı incele",
+        "copy": "Satırları kopyala",
+        "copyValue": "Değeri kopyala",
+        "copyRow": "Satırı kopyala",
+        "paste": "Yapıştır"
+      },
+      "inspector": {
+        "title": "Satır {{n}}",
+        "empty": "Burada görmek için bir satır seçin",
+        "toggle": "Satır denetçisi",
+        "edited": "Düzenlendi",
+        "deleted": "Silindi"
       }
     },
     "mobile": {

@@ -34,7 +34,7 @@ import { registerSqlEditor } from "@/lib/database/sqlEditors";
 import { activeTab, atRowCap, closeGuard, flushDrafts, nextSort, schemaOf, tabSummaries, useDatabaseStore, type DbQueryTab } from "./databaseStore";
 import { useDatabaseWorkbenchStore, type DbTabDraft } from "./databaseWorkbenchStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
-import { NO_EDITS } from "@/lib/database/editing";
+import { NO_EDITS, changeCount } from "@/lib/database/editing";
 import { NO_FILTER } from "@/lib/database/filters";
 import { useSessionStore } from "./sessionStore";
 import { BackendError } from "@/services/backendErrors";
@@ -384,13 +384,26 @@ describe("databaseStore", () => {
         statements: ["DELETE …", "UPDATE …", "INSERT …"],
       });
       expect(state().edits.current).toEqual({ cells: { 1: { 1: null } }, added: [{ id: 1, values: { 0: "3", 1: "Cy" } }], deleted: [0], nextId: 2 });
-      expect(state().edits.past).toHaveLength(3);
+      expect(state().edits.past).toHaveLength(1);
       const [, database, target, changes] = db.dbPreviewChanges.mock.calls[0] as unknown as [string, string | null, unknown, { kind: string }[]];
       expect(database).toBeNull();
       expect(target).toEqual({ schema: "public", table: "t", primaryKey: ["id"] });
       expect(changes.map((c) => c.kind)).toEqual(["delete", "update", "insert"]);
       expect(db.dbApplyChanges).not.toHaveBeenCalled();
       expect(db.dbExecute).not.toHaveBeenCalled();
+    });
+
+    it("stages requested changes as one undo step", async () => {
+      loaded();
+      db.dbPreviewChanges.mockResolvedValueOnce([] as never);
+      await store().stageRequested(ID, [
+        { kind: "update", key: { id: 1 }, values: { name: "A" } },
+        { kind: "update", key: { id: 2 }, values: { name: "B" } },
+        { kind: "insert", values: { id: 3, name: "Cy" } },
+      ], false);
+      expect(changeCount(state().edits.current)).toBe(3);
+      store().stage(ID, { type: "undo" });
+      expect(changeCount(state().edits.current)).toBe(0);
     });
 
     it("keeps the changes staged and reports a failed preview instead of throwing", async () => {

@@ -155,6 +155,26 @@
         "row": "行",
         "newRow": "新行",
         "done": "完成"
+      },
+      "paste": {
+        "pickCell": "先点击要粘贴到的单元格",
+        "tooLarge": "一次粘贴的单元格过多（超过 {{max}} 个）",
+        "done_other": "已粘贴 {{pasted}} 个单元格",
+        "doneSkipped_other": "已粘贴 {{pasted}} 个单元格，跳过 {{skipped}} 个"
+      },
+      "rowMenu": {
+        "inspect": "查看行",
+        "copy": "复制行",
+        "copyValue": "复制值",
+        "copyRow": "复制此行",
+        "paste": "粘贴"
+      },
+      "inspector": {
+        "title": "第 {{n}} 行",
+        "empty": "选择一行以在此查看",
+        "toggle": "行检查器",
+        "edited": "已编辑",
+        "deleted": "已删除"
       }
     },
     "mobile": {

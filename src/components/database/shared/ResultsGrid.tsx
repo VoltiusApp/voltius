@@ -5,9 +5,11 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { DbColumn, DbValue } from "@/services/database";
 import { columnWidths, gridTemplate, type ColumnKind, type MeasureText, type TextFont } from "@/lib/database/values";
 import { resultIndex, type ColumnMark, type GridRow, type RowKey } from "@/lib/database/editing";
+import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import { COLUMN_LABEL_STYLE, ColumnHeaderBar, LIST_ROW_CLASS, listRowSurface, useListViewport, useRowHover } from "@/components/shared/ListGrid";
 import { fadeMask } from "@/hooks/useTabStripScroll";
 import { primaryOnly } from "@/utils/primaryModifier";
+import { matchShortcut } from "@/stores/shortcutStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { KIND_CLASS, StagedCell, cellBlock, rowSurface, stateColor, type CellEditing } from "./ResultCell";
 import { HintPill, useTransientHint } from "./useResultEditing";
@@ -59,6 +61,18 @@ export interface GridEditor extends CellEditing {
   onUndo: () => void;
   /** Loads the whole values behind the row's previews: null when done, else why not ("" to say nothing). */
   wholeValue?: (row: GridRow) => Promise<string | null>;
+  /** Pastes the clipboard at this cell. */
+  onPaste?: (anchor: GridCell) => void;
+  /** The chosen rows in grid order: the selection, else the active row. */
+  onCopy?: (keys: readonly RowKey[]) => void;
+  onInspect?: () => void;
+  onActiveRow?: (key: RowKey | null) => void;
+  rowMenu?: (keys: readonly RowKey[], cell: GridCell) => ContextMenuItem[];
+  /** Shows the grid's hints in the caller's pill instead of its own. */
+  onHint?: (hint: string) => void;
+  /** A row Add row just staged: the grid makes it active, selects it and scrolls to it, then calls `onRevealed`. */
+  reveal?: RowKey | null;
+  onRevealed?: () => void;
 }
 
 interface Props {
@@ -82,7 +96,7 @@ interface Props {
 export const widestRowNumber = (rows: readonly GridRow[]): number =>
   rows.reduce((max, r) => Math.max(max, (resultIndex(r.key) ?? 0) + 1), 9999);
 
-type Cell = { row: RowKey; col: number };
+export type GridCell = { row: RowKey; col: number };
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
 export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges = false, editor, sort, marks, onNearEnd, footer }: Props) {
@@ -90,11 +104,14 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewport, reportViewport] = useListViewport();
   const [ownSelection, setOwnSelection] = useState<ReadonlySet<RowKey>>(new Set());
-  const [active, setActive] = useState<Cell | null>(null);
-  const [editing, setEditing] = useState<Cell | null>(null);
-  const [pending, setPending] = useState<Cell | null>(null);
-  const [hint, setHint] = useTransientHint();
+  const [active, setActive] = useState<GridCell | null>(null);
+  const [editing, setEditing] = useState<GridCell | null>(null);
+  const [pending, setPending] = useState<GridCell | null>(null);
+  const [ownHint, setOwnHint] = useTransientHint();
+  const setHint = editor?.onHint ?? setOwnHint;
   const anchor = useRef<RowKey | null>(null);
+  const menu = useContextMenu();
+  const [menuAt, setMenuAt] = useState<{ keys: readonly RowKey[]; cell: GridCell } | null>(null);
   const selected = editor?.selected ?? ownSelection;
   const select = editor?.onSelect ?? setOwnSelection;
   const [compact] = useToggle("database-compact-rows");
@@ -129,18 +146,25 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     if (scrollRef.current) reportViewport(scrollRef.current);
   });
 
+  useEffect(() => editor?.onActiveRow?.(active?.row ?? null), [active?.row]);
+
   const indexOf = (key: RowKey) => rows.findIndex((r) => r.key === key);
-  const last = rows[rows.length - 1];
-  const addedKey = last?.state === "added" ? last.key : null;
+  const inGridOrder = (keys: ReadonlySet<RowKey>) => rows.filter((r) => keys.has(r.key)).map((r) => r.key);
+  const revealed = useRef<RowKey | null>(null);
 
   useEffect(() => {
-    if (!addedKey || !editor) return;
-    const col = Math.max(0, editor.columnEditable.indexOf(true));
-    setActive({ row: addedKey, col });
-    editor.onSelect(new Set([addedKey]));
-    virtualizer.scrollToIndex(rows.length - 1);
+    const key = editor?.reveal ?? null;
+    if (!key) revealed.current = null;
+    if (!editor || !key || revealed.current === key) return;
+    const at = indexOf(key);
+    if (at < 0) return;
+    revealed.current = key;
+    editor.onRevealed?.();
+    setActive({ row: key, col: Math.max(0, editor.columnEditable.indexOf(true)) });
+    editor.onSelect(new Set([key]));
+    virtualizer.scrollToIndex(at);
     scrollRef.current?.focus();
-  }, [addedKey]);
+  });
 
   const pick = (e: MouseEvent, row: GridRow, col: number) => {
     setActive({ row: row.key, col });
@@ -155,7 +179,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     select(next);
   };
 
-  const startEdit = async (cell: Cell) => {
+  const startEdit = async (cell: GridCell) => {
     const row = rows[indexOf(cell.row)];
     if (!editor || !row) return;
     if (row.original[cell.col]?.t === "text_preview" && editor.wholeValue) {
@@ -183,11 +207,45 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     scrollRef.current?.focus();
   };
 
+  const openMenu = (e: MouseEvent, row: GridRow, col: number) => {
+    if (!editor?.rowMenu || editing) return;
+    menu.open(e);
+    const cell = { row: row.key, col };
+    const kept = selected.has(row.key);
+    setActive(cell);
+    if (!kept) {
+      anchor.current = row.key;
+      select(new Set([row.key]));
+    }
+    setMenuAt({ keys: kept ? inGridOrder(selected) : [row.key], cell });
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!editor || editing) return;
     if (primaryOnly(e.nativeEvent) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
       e.preventDefault();
       editor.onUndo();
+      return;
+    }
+    // Keys from the footer's buttons bubble here too; those keep their own meaning.
+    if (e.target !== e.currentTarget) return;
+    if (editor.onPaste && matchShortcut("paste", e.nativeEvent)) {
+      e.preventDefault();
+      if (active) editor.onPaste(active);
+      else setHint(t("database.workspace.paste.pickCell"));
+      return;
+    }
+    if (editor.onCopy && matchShortcut("copy", e.nativeEvent) && (window.getSelection()?.isCollapsed ?? true)) {
+      const keys = inGridOrder(selected);
+      if (!keys.length && active) keys.push(active.row);
+      if (!keys.length) return;
+      e.preventDefault();
+      editor.onCopy(keys);
+      return;
+    }
+    if (e.key === " " && editor.onInspect && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      editor.onInspect();
       return;
     }
     if (!active) return;
@@ -204,6 +262,7 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
     const col = Math.min(columns.length - 1, Math.max(0, active.col + step[1]));
     setActive({ row: rows[index].key, col });
     if (step[0]) select(new Set([rows[index].key]));
+    window.getSelection()?.removeAllRanges();
     virtualizer.scrollToIndex(index);
   };
 
@@ -247,22 +306,32 @@ export function ResultsGrid({ columns, measured, rows, kinds, query, fadeEdges =
                 onPick={(e, col) => pick(e, row, col)}
                 onEdit={(col) => void startEdit({ row: row.key, col })}
                 onFinish={(col, value) => finishEdit(row, col, value)}
+                onMenu={(e, col) => openMenu(e, row, col)}
               />
             );
           })}
         </div>
         {footer}
       </div>
-      <HintPill hint={hint} />
+      <HintPill hint={ownHint} />
+      {menu.pos && menuAt && editor?.rowMenu && (
+        <ContextMenu pos={menu.pos} onClose={menu.close} items={editor.rowMenu(menuAt.keys, menuAt.cell)} />
+      )}
     </div>
   );
 }
 
 const SORT_ICON = { ascending: "lucide:arrow-up", descending: "lucide:arrow-down" } as const;
-const MARK = {
+export const MARK = {
   primary: { icon: "lucide:key-round", color: "var(--t-status-warning)", label: "database.table.kind.primary_key" },
   foreign: { icon: "lucide:link", color: "var(--t-text-muted)", label: "database.table.kind.foreign_key" },
 } as const;
+
+export function ColumnMarkIcon({ mark }: { mark: ColumnMark }) {
+  const { t } = useTranslation();
+  if (!mark) return null;
+  return <Icon icon={MARK[mark].icon} width={12} className="shrink-0" style={{ color: MARK[mark].color }} role="img" aria-label={t(MARK[mark].label)} />;
+}
 
 function ColumnHeader({ column, kind, mark, sort }: { column: DbColumn; kind: ColumnKind; mark: ColumnMark; sort?: GridSort }) {
   const { t } = useTranslation();
@@ -270,9 +339,7 @@ function ColumnHeader({ column, kind, mark, sort }: { column: DbColumn; kind: Co
   const className = `relative min-w-0 flex h-full items-center gap-1 px-2 ${kind === "number" ? "justify-end" : "justify-start"} ${order ? "text-(--t-text-primary)" : "text-(--t-text-dim)"}`;
   const label = (
     <>
-      {mark && (
-        <Icon icon={MARK[mark].icon} width={12} className="shrink-0" style={{ color: MARK[mark].color }} role="img" aria-label={t(MARK[mark].label)} />
-      )}
+      <ColumnMarkIcon mark={mark} />
       <span className="truncate" style={COLUMN_LABEL_STYLE}>{column.name}</span>
       <span className={`truncate ${TYPE_CLASS} text-(--t-text-muted) opacity-75`}>{column.type_name}</span>
       {order && <Icon icon={SORT_ICON[order]} width={12} className="shrink-0" />}
@@ -293,7 +360,7 @@ function ColumnHeader({ column, kind, mark, sort }: { column: DbColumn; kind: Co
   );
 }
 
-function ResultRow({ top, row, striped, compact, kinds, query, template, minWidth, selected, activeCol, editingCol, editor, onPick, onEdit, onFinish }: {
+function ResultRow({ top, row, striped, compact, kinds, query, template, minWidth, selected, activeCol, editingCol, editor, onPick, onEdit, onFinish, onMenu }: {
   top: number;
   row: GridRow;
   striped: boolean;
@@ -309,6 +376,7 @@ function ResultRow({ top, row, striped, compact, kinds, query, template, minWidt
   onPick: (e: MouseEvent, col: number) => void;
   onEdit: (col: number) => void;
   onFinish: (col: number, value?: string | null) => void;
+  onMenu: (e: MouseEvent, col: number) => void;
 }) {
   const { hovered, hoverHandlers } = useRowHover();
   const index = resultIndex(row.key);
@@ -327,6 +395,7 @@ function ResultRow({ top, row, striped, compact, kinds, query, template, minWidt
           ...(compact ? { paddingTop: COMPACT_PAD_PX, paddingBottom: COMPACT_PAD_PX } : {}),
         }}
         onClick={(e) => onPick(e, activeCol ?? 0)}
+        onContextMenu={(e) => onMenu(e, activeCol ?? 0)}
         {...hoverHandlers}
       >
         <span aria-hidden className={GUTTER_CLASS}>{index === null ? "" : index + 1}</span>
@@ -344,6 +413,7 @@ function ResultRow({ top, row, striped, compact, kinds, query, template, minWidt
             nullable={editor?.nullable[i] ?? false}
             className="px-2"
             onClick={(e) => { e.stopPropagation(); onPick(e, i); }}
+            onContextMenu={(e) => { e.stopPropagation(); onMenu(e, i); }}
             onDoubleClick={() => onEdit(i)}
             onFinish={(v) => onFinish(i, v)}
           />

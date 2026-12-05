@@ -41,6 +41,7 @@ export type EditAction =
   | { type: "set"; row: RowKey; cells: CellEdits; original?: readonly DbValue[] }
   | { type: "add"; cells?: CellEdits }
   | { type: "toggleDelete"; rows: readonly RowKey[] }
+  | { type: "batch"; actions: readonly EditAction[] }
   | { type: "undo" }
   | { type: "discard" };
 
@@ -54,14 +55,20 @@ const sameEdits = (a: CellEdits, b: CellEdits) => {
   return keys.length === Object.keys(b).length && keys.every((k) => k in b && b[+k] === a[+k]);
 };
 
-function setCells(s: StagedSnapshot, row: RowKey, cells: CellEdits, original?: readonly DbValue[]): StagedSnapshot {
+interface Working { cells: Record<number, CellEdits>; added: { id: number; values: CellEdits }[]; deleted: number[]; nextId: number }
+
+function setCells(w: Working, row: RowKey, cells: CellEdits, original?: readonly DbValue[]): boolean {
   const { added, n } = parseKey(row);
   if (added) {
-    const target = s.added.find((r) => r.id === n);
-    if (!target || sameEdits({ ...target.values, ...cells }, target.values)) return s;
-    return { ...s, added: s.added.map((r) => (r.id === n ? { ...r, values: { ...r.values, ...cells } } : r)) };
+    const at = w.added.findIndex((r) => r.id === n);
+    const target = w.added[at];
+    if (!target) return false;
+    const values = { ...target.values, ...cells };
+    if (sameEdits(values, target.values)) return false;
+    w.added[at] = { ...target, values };
+    return true;
   }
-  const before = s.cells[n] ?? {};
+  const before = w.cells[n] ?? {};
   const merged: Record<number, string | null> = { ...before, ...cells };
   for (const col of Object.keys(cells).map(Number)) {
     // An edit made over a preview would write back only its loaded part.
@@ -70,20 +77,36 @@ function setCells(s: StagedSnapshot, row: RowKey, cells: CellEdits, original?: r
       else delete merged[col];
     } else if (sameValue(original?.[col], merged[col])) delete merged[col];
   }
-  if (sameEdits(merged, before)) return s;
-  const { [n]: _, ...rest } = s.cells;
-  return { ...s, cells: Object.keys(merged).length ? { ...rest, [n]: merged } : rest };
+  if (sameEdits(merged, before)) return false;
+  if (Object.keys(merged).length) w.cells[n] = merged;
+  else delete w.cells[n];
+  return true;
 }
 
-function toggleDelete(s: StagedSnapshot, rows: readonly RowKey[]): StagedSnapshot {
+function toggleDelete(w: Working, rows: readonly RowKey[]): boolean {
   const keys = rows.map(parseKey);
   const existing = keys.filter((k) => !k.added).map((k) => k.n);
   const dropped = new Set(keys.filter((k) => k.added).map((k) => k.n));
-  const restore = existing.length > 0 && dropped.size === 0 && existing.every((i) => s.deleted.includes(i));
-  const deleted = restore ? s.deleted.filter((i) => !existing.includes(i)) : [...new Set([...s.deleted, ...existing])];
-  const added = s.added.filter((r) => !dropped.has(r.id));
-  if (deleted.length === s.deleted.length && added.length === s.added.length) return s;
-  return { ...s, deleted, added };
+  const restore = existing.length > 0 && dropped.size === 0 && existing.every((i) => w.deleted.includes(i));
+  const deleted = restore ? w.deleted.filter((i) => !existing.includes(i)) : [...new Set([...w.deleted, ...existing])];
+  const added = w.added.filter((r) => !dropped.has(r.id));
+  if (deleted.length === w.deleted.length && added.length === w.added.length) return false;
+  w.deleted = deleted;
+  w.added = added;
+  return true;
+}
+
+function applyEdit(w: Working, action: EditAction): boolean {
+  switch (action.type) {
+    case "add":
+      w.added.push({ id: w.nextId, values: action.cells ?? {} });
+      w.nextId += 1;
+      return true;
+    case "set": return setCells(w, action.row, action.cells, action.original);
+    case "toggleDelete": return toggleDelete(w, action.rows);
+    case "batch": return action.actions.reduce((changed, a) => applyEdit(w, a) || changed, false);
+    default: return false;
+  }
 }
 
 export function reduceEdits(state: StagedEdits, action: EditAction): StagedEdits {
@@ -93,10 +116,8 @@ export function reduceEdits(state: StagedEdits, action: EditAction): StagedEdits
     return last ? { current: last, past: state.past.slice(0, -1) } : state;
   }
   const s = state.current;
-  const next = action.type === "add"
-    ? { ...s, added: [...s.added, { id: s.nextId, values: action.cells ?? {} }], nextId: s.nextId + 1 }
-    : action.type === "set" ? setCells(s, action.row, action.cells, action.original) : toggleDelete(s, action.rows);
-  return next === s ? state : { current: next, past: [...state.past, s] };
+  const next: Working = { cells: { ...s.cells }, added: [...s.added], deleted: [...s.deleted], nextId: s.nextId };
+  return applyEdit(next, action) ? { current: next, past: [...state.past, s] } : state;
 }
 
 const editedRows = (s: StagedSnapshot) => Object.keys(s.cells).map(Number).filter((i) => !s.deleted.includes(i));
@@ -122,6 +143,16 @@ export interface GridRow {
   edited: ReadonlySet<number>;
   /** A new row's columns left to their default. */
   unset: ReadonlySet<number>;
+}
+
+export type CellRefusal = "deleted" | "readOnly" | "preview";
+
+/** Why a cell of a row can't take a value, null when it can. */
+export function cellRefusal(writable: boolean, row: GridRow, col: number): CellRefusal | null {
+  if (row.state === "deleted") return "deleted";
+  if (!writable || row.original[col]?.t === "bytes") return "readOnly";
+  if (row.original[col]?.t === "text_preview") return "preview";
+  return null;
 }
 
 const NONE: ReadonlySet<number> = new Set();
