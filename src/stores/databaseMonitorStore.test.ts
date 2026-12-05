@@ -75,6 +75,9 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const id of opened.splice(0)) await store().dispose(id);
+  // Dropping a database session closes it asynchronously; left to run late, it closes the next test's session.
+  useSessionStore.setState({ sessions: [], activeSessionId: null });
+  await vi.waitFor(() => expect(session()).toBeUndefined());
   vi.useRealTimers();
 });
 
