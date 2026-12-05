@@ -161,6 +161,8 @@ export interface DatabaseSettings {
   database?: string;
   tls_mode?: DatabaseTlsMode;
   ca_pem?: string;
+  /** Its private key is a secret of the host (`key:<id>`), never stored here. */
+  client_cert_pem?: string;
   read_only?: boolean;
   environment?: DatabaseEnvironment;
   sqlite_path?: string;

@@ -214,6 +214,7 @@ export function KeyExportPanel({ sshKey, onClose }: { sshKey: SshKey; onClose: (
 
       <SlideOver open={showHostSelect} className="border-l border-l-(--t-bg-terminal) border-t border-t-(--t-bg-card-hover)">
         <HostPickerPanel
+          sshOnly
           selectedHostId={selectedHostId}
           onPick={(h) => { if (h.kind === "remote") setSelectedHostId(h.connection.id); setShowHostSelect(false); }}
           onBack={() => setShowHostSelect(false)}

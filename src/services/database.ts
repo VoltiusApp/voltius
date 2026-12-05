@@ -2,6 +2,9 @@ import { Channel, invoke } from "@/lib/invoke";
 import { prepareSshDial } from "@/services/sftpTarget";
 import { withConnectPrompts } from "@/services/authPrompt";
 import { reportWakeStep } from "@/services/wakeOnLan";
+import { getSecret } from "@/services/vault";
+import { CONNECTION_SECRET_KEYS } from "@/services/teamVaultSecretKeys";
+import { DATABASE_ENGINE } from "@/lib/database/engines";
 import type { ResolvedJumpHost } from "@/services/credentials";
 import type { ProxySpec } from "@/services/proxy";
 import type { KnockSpec } from "@/services/portKnock";
@@ -59,6 +62,8 @@ export interface DbOpenOptions {
   password?: string;
   tlsMode?: DatabaseTlsMode;
   caPem?: string;
+  clientCertPem?: string;
+  clientKeyPem?: string;
   readOnly?: boolean;
   sqlitePath?: string;
   container?: DatabaseContainer;
@@ -569,6 +574,15 @@ export function dbClose(sessionId: string): Promise<void> {
   return invoke("db_close", { sessionId });
 }
 
+export interface UnsavedDatabaseSecrets { password?: string; clientKey?: string }
+
+export async function clientIdentity(conn: Connection, settings: DatabaseSettings, unsavedKey?: string) {
+  const cert = DATABASE_ENGINE[settings.engine].clientCertificates && settings.tls_mode !== "disable" ? settings.client_cert_pem : undefined;
+  if (!cert) return {};
+  const key = unsavedKey ?? (await getSecret(CONNECTION_SECRET_KEYS.private_key(conn.id)));
+  return { clientCertPem: cert, clientKeyPem: key || undefined };
+}
+
 async function dialPlan(
   conn: Connection,
   settings: DatabaseSettings,
@@ -580,15 +594,15 @@ async function dialPlan(
   return { username: creds.username, password: password ?? creds.password, route: { jumpHosts, proxy, knock } };
 }
 
-/** `password`: one typed but not saved yet, as the host editor's Test sends.
- *  `interactive`: the caller shows `sessionId`'s connection overlay (steps and jump hosts' questions). */
+/** `interactive`: the caller shows `sessionId`'s connection overlay (steps and jump hosts' questions). */
 export async function openDatabase(
   conn: Connection,
-  { sessionId = crypto.randomUUID(), password, interactive = false }: { sessionId?: string; password?: string; interactive?: boolean } = {},
+  { sessionId = crypto.randomUUID(), unsaved = {}, interactive = false }: { sessionId?: string; unsaved?: UnsavedDatabaseSecrets; interactive?: boolean } = {},
 ): Promise<string> {
   const settings = conn.database;
   if (!settings) throw new Error("This host has no database settings");
-  const plan = await dialPlan(conn, settings, sessionId, password);
+  const plan = await dialPlan(conn, settings, sessionId, unsaved.password);
+  const identity = await clientIdentity(conn, settings, unsaved.clientKey);
   await withConnectPrompts("ssh-auth-prompt", sessionId, conn, interactive, () => dbOpen(sessionId, {
     engine: settings.engine,
     host: conn.host,
@@ -598,6 +612,7 @@ export async function openDatabase(
     password: plan.password,
     tlsMode: settings.tls_mode,
     caPem: settings.ca_pem,
+    ...identity,
     readOnly: settings.read_only,
     sqlitePath: settings.sqlite_path,
     container: settings.container,

@@ -165,6 +165,17 @@ mod tests {
     }
 
     #[test]
+    fn debug_never_prints_the_client_key() {
+        let opts = TlsOptions {
+            client_key_pem: Some("-----BEGIN PRIVATE KEY-----SECRET".into()),
+            ..TlsOptions::default()
+        };
+        let shown = format!("{opts:?}");
+        assert!(!shown.contains("SECRET"));
+        assert!(shown.contains("<redacted>"));
+    }
+
+    #[test]
     fn accepts_a_client_identity() {
         let names = vec!["client".to_string()];
         let ck = rcgen::generate_simple_self_signed(names).unwrap();

@@ -817,3 +817,72 @@ test("host editor keepalive shows inherit when the stored preset is outside the 
   renderSsh({ initial: conn({ keepalive_preset: "off" }) });
   expect(keepaliveRow().querySelector("[data-form-select]")!.textContent).toBe("connections.form.inheritKeepalive");
 });
+
+const databaseHost = (over: Partial<Connection> = {}) =>
+  conn({ connection_type: "database", host: "", port: 5432, username: "", database: { engine: "postgres", tls_mode: "verify" }, ...over });
+const lastSubmit = (onSubmit: ReturnType<typeof vi.fn>) => onSubmit.mock.calls[onSubmit.mock.calls.length - 1];
+
+test("a database URL pasted into the host field fills the form and its password goes to the secrets only", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: databaseHost() });
+  const host = screen.getByPlaceholderText("database.form.hostPlaceholder") as HTMLInputElement;
+  fireEvent.change(host, { target: { value: "mysql://app:s3cret@db.internal:3307/shop?ssl-mode=DISABLED" } });
+  expect(host.value).toBe("db.internal");
+  await act(async () => { ref.current!.flush(); });
+  const [data, secrets] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({ host: "db.internal", port: 3307, username: "app", database: { engine: "mysql", database: "shop", tls_mode: "disable" } });
+  expect(JSON.stringify(data)).not.toContain("s3cret");
+  expect(secrets.password).toBe("s3cret");
+});
+
+test("a URL without a password clears the one typed before and keeps the username when it names none", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: databaseHost({ username: "kept" }) });
+  fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "old-host-pw" } });
+  fireEvent.change(screen.getByPlaceholderText("database.form.hostPlaceholder"), { target: { value: "postgres://db.internal/orders" } });
+  await act(async () => { ref.current!.flush(); });
+  const [data, secrets] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({ host: "db.internal", username: "kept", database: { database: "orders" } });
+  expect(secrets.password).toBe("");
+});
+
+test("a host field paste that is not a readable URL is refused with a message", () => {
+  renderSsh({ initial: databaseHost({ host: "db.internal" }) });
+  const host = screen.getByPlaceholderText("database.form.hostPlaceholder") as HTMLInputElement;
+  fireEvent.change(host, { target: { value: "postgres://u:pw@h:99999/db" } });
+  expect(host.value).toBe("db.internal");
+  expect(screen.getByText("database.form.urlInvalid")).toBeTruthy();
+  fireEvent.change(host, { target: { value: "db.internal2" } });
+  expect(screen.queryByText("database.form.urlInvalid")).toBeNull();
+});
+
+test("a database client key is saved as the host's secret and its certificate with the settings", async () => {
+  const cert = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----";
+  const key = "-----BEGIN PRIVATE KEY-----\nBBBB\n-----END PRIVATE KEY-----";
+  const { onSubmit, ref } = renderSsh({ initial: databaseHost({ host: "db.internal" }) });
+  fireEvent.change(screen.getByLabelText("database.form.clientCertField"), { target: { value: cert } });
+  fireEvent.change(screen.getByLabelText("database.form.clientKey"), { target: { value: key } });
+  await act(async () => { ref.current!.flush(); });
+  const [data, secrets] = lastSubmit(onSubmit);
+  expect(data.database.client_cert_pem).toBe(cert);
+  expect(JSON.stringify(data)).not.toContain("PRIVATE KEY");
+  expect(secrets.private_key).toBe(key);
+});
+
+test("a database host without a client certificate drops a key left from another host type", async () => {
+  const { getSecret } = await import("@/services/vault");
+  (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) => (k === "key:c1" ? "-----BEGIN OPENSSH PRIVATE KEY-----" : null));
+  try {
+    const { onSubmit, ref } = renderSsh({ initial: databaseHost({ host: "db.internal" }) });
+    await act(async () => { await Promise.resolve(); });
+    expect((screen.getByLabelText("database.form.clientKey") as HTMLTextAreaElement).value).toBe("");
+    fireEvent.change(screen.getByPlaceholderText("database.form.hostPlaceholder"), { target: { value: "db2" } });
+    await act(async () => { ref.current!.flush(); });
+    expect(lastSubmit(onSubmit)[1].private_key).toBe("");
+  } finally {
+    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async () => null);
+  }
+});
+
+test("the client certificate row is greyed out for SQL Server", () => {
+  renderSsh({ initial: databaseHost({ host: "sql", port: 1433, database: { engine: "mssql" } }) });
+  expect(screen.getByText("database.form.clientCertUnsupported")).toBeTruthy();
+});

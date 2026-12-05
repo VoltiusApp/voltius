@@ -1,3 +1,5 @@
+pub mod pgpass;
+
 use crate::connect_cancel::ConnectCancels;
 use crate::docker::discover::{container_address, ContainerRef};
 use crate::error::{AppError, ErrorCode};
@@ -70,6 +72,10 @@ pub struct DbOpenOptions {
     #[serde(default)]
     pub ca_pem: Option<String>,
     #[serde(default)]
+    pub client_cert_pem: Option<String>,
+    #[serde(default)]
+    pub client_key_pem: Option<String>,
+    #[serde(default)]
     pub read_only: bool,
     #[serde(default)]
     pub sqlite_path: Option<String>,
@@ -91,7 +97,8 @@ impl DbOpenOptions {
             tls: TlsOptions {
                 mode: self.tls_mode,
                 ca_pem: self.ca_pem,
-                ..TlsOptions::default()
+                client_cert_pem: self.client_cert_pem,
+                client_key_pem: self.client_key_pem,
             },
             read_only: self.read_only,
             sqlite_path: self.sqlite_path.map(PathBuf::from),
@@ -2555,6 +2562,8 @@ mod tests {
             "port": 5432,
             "username": "app",
             "tlsMode": "no_verify",
+            "clientCertPem": "CERT",
+            "clientKeyPem": "KEY",
             "readOnly": true,
         }))
         .unwrap();
@@ -2564,5 +2573,7 @@ mod tests {
         let connect = options.into_connect();
         assert_eq!(connect.port, 5432);
         assert_eq!(connect.connect_timeout, CONNECT_TIMEOUT);
+        assert_eq!(connect.tls.client_cert_pem.as_deref(), Some("CERT"));
+        assert_eq!(connect.tls.client_key_pem.as_deref(), Some("KEY"));
     }
 }
