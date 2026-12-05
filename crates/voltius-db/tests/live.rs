@@ -1,12 +1,13 @@
 use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
-    connect, export_table, import_table, quote_ident, ChangeKind, Collected, Condition,
-    ConnectOptions, ConstraintKind, ConstraintTarget, CsvFormat, DbErrorKind, EditTarget, Engine,
-    ExecOptions, ExportFormat, FilterOp, ImportColumn, ImportRequest, ObjectKind, ObjectRef,
-    Origin, RoutineKind, RowChange, RowFilter, RowValues, RowsRequest, SchemaNode, SchemaTree,
-    Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport, TxState, Value,
-    ValueKind,
+    connect, dump, export_table, import_table, quote_ident, sql_literal, ChangeKind, Collected,
+    Condition, ConnectOptions, ConstraintKind, ConstraintTarget, CsvFormat, DbErrorKind,
+    DumpObject, DumpRequest, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp, ImportColumn,
+    ImportRequest, ObjectKind, ObjectRef, Origin, RestoreOptions, RestoreProgress, RestoreScript,
+    RestoreSummary, RoutineKind, RowChange, RowFilter, RowValues, RowsRequest, SchemaNode,
+    SchemaTree, Session, SortKey, TableKind, TableRef, TlsMode, TlsOptions, Transport, TxState,
+    Value, ValueKind,
 };
 
 struct Case {
@@ -514,6 +515,255 @@ async fn check_export(reader: &mut dyn Session) {
         let lines = String::from_utf8(out).unwrap().lines().count();
         assert_eq!(lines, 5 + header, "{format:?}");
     }
+}
+
+const DUMPED: [&str; 3] = [
+    "voltius_dump_child",
+    "voltius_dump_node",
+    "voltius_dump_parent",
+];
+
+const VIEWS: [&str; 2] = ["voltius_dump_a_top", "voltius_dump_z_base"];
+
+async fn drop_dumped(case: &Case, session: &mut dyn Session) {
+    for view in VIEWS {
+        collect(session, &format!("DROP VIEW IF EXISTS {view}"), EXEC).await;
+    }
+    for table in DUMPED {
+        collect(session, &format!("DROP TABLE IF EXISTS {table}"), EXEC).await;
+    }
+    if case.engine == Engine::Postgres {
+        let sequence = "DROP SEQUENCE IF EXISTS voltius_dump_parent_id_seq";
+        collect(session, sequence, EXEC).await;
+    }
+}
+
+async fn dumped_rows(session: &mut dyn Session) -> Vec<Vec<Vec<Value>>> {
+    let mut all = Vec::new();
+    for table in DUMPED {
+        all.push(rows(session, &format!("SELECT * FROM {table} ORDER BY id")).await);
+    }
+    all
+}
+
+async fn check_dump(case: &Case, session: &mut dyn Session, reader: &mut dyn Session) {
+    let engine = case.engine;
+    let [child, node, parent] = DUMPED;
+    let [top, base] = VIEWS;
+    let (key, parent_rows) = match engine {
+        Engine::Postgres => (
+            "id serial primary key, note varchar(50), seq int GENERATED ALWAYS AS IDENTITY",
+            "(id, note) VALUES (1, 'it''s\nhere'), (2, NULL)",
+        ),
+        Engine::Mssql => (
+            "id int IDENTITY primary key, note varchar(50)",
+            "(note) VALUES ('it''s\nhere'), (NULL)",
+        ),
+        _ => (
+            "id int primary key, note varchar(50)",
+            "(id, note) VALUES (1, 'it''s\nhere'), (2, NULL)",
+        ),
+    };
+    drop_dumped(case, session).await;
+    let setup = [
+        format!("CREATE TABLE {parent} ({key})"),
+        format!(
+            "CREATE TABLE {child} (id int primary key, parent_id int, \
+             FOREIGN KEY (parent_id) REFERENCES {parent} (id))"
+        ),
+        format!(
+            "CREATE TABLE {node} (id int primary key, up int, \
+             FOREIGN KEY (up) REFERENCES {node} (id))"
+        ),
+        format!("INSERT INTO {parent} {parent_rows}"),
+        format!("INSERT INTO {child} (id, parent_id) VALUES (10, 1)"),
+        format!("INSERT INTO {node} (id, up) VALUES (1, NULL), (2, NULL)"),
+        format!("UPDATE {node} SET up = 2 WHERE id = 1"),
+        format!("UPDATE {node} SET up = NULL WHERE id = 2"),
+        format!("CREATE VIEW {base} AS SELECT id, note FROM {parent}"),
+        format!("CREATE VIEW {top} AS SELECT id FROM {base}"),
+    ];
+    for sql in &setup {
+        collect(session, sql, EXEC).await;
+    }
+    if engine == Engine::Sqlite {
+        let trigger = format!(
+            "CREATE TRIGGER voltius_dump_touch AFTER INSERT ON {child} \
+             BEGIN UPDATE {parent} SET note = note || '!' WHERE id = NEW.parent_id; END"
+        );
+        collect(session, &trigger, EXEC).await;
+    }
+    let before = dumped_rows(session).await;
+    let schema = table_schema(session, parent).await;
+    let object = |table: &str, view: bool| DumpObject {
+        table: TableRef {
+            schema: schema.clone(),
+            table: table.into(),
+            qualify: true,
+        },
+        view,
+    };
+    let tables = DUMPED.map(|t| object(t, false));
+    let req = DumpRequest {
+        objects: tables
+            .into_iter()
+            .chain(VIEWS.map(|v| object(v, true)))
+            .collect(),
+        structure: true,
+        data: true,
+        drop_existing: true,
+    };
+    let mut out = Vec::new();
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let summary = dump(reader, &req, &mut out, &cancel, |_| {}).await.unwrap();
+    let script = String::from_utf8(out).unwrap();
+    assert_eq!((summary.objects, summary.rows), (5, 5), "{script}");
+    let creates: Vec<&str> = script
+        .lines()
+        .filter(|l| l.starts_with("CREATE TABLE"))
+        .collect();
+    let created = |table: &str| creates.iter().position(|l| l.contains(table)).expect(table);
+    assert!(created(parent) < created(child), "{engine:?}: {script}");
+    let at = |needle: &str| script.find(needle).expect(needle);
+    assert!(at("DROP TABLE IF EXISTS") < at("CREATE TABLE"), "{script}");
+    assert!(at("CREATE TABLE") < at("INSERT INTO"), "{script}");
+    let view_at = |view: &str| {
+        let created = script
+            .lines()
+            .position(|l| l.starts_with("CREATE") && l.contains("VIEW") && l.contains(view));
+        created.expect(view)
+    };
+    assert!(view_at(base) < view_at(top), "{engine:?}: {script}");
+    assert!(!script.contains("DEFINER="), "{engine:?}: {script}");
+    if engine == Engine::Mssql {
+        assert!(script.contains(" ON;\nGO\n"), "{script}");
+        assert!(script.contains("VALUES\n(10, 1);\nGO\n"), "{script}");
+    }
+    if engine == Engine::Sqlite {
+        let last_insert = script.rfind("INSERT INTO").unwrap();
+        assert!(at("CREATE TRIGGER") > last_insert, "{script}");
+    }
+    let note = sql_literal(engine, &Value::Text("it's\nhere".into()));
+    assert!(script.contains(&note), "{script}");
+    match engine {
+        Engine::Postgres | Engine::Mssql => {
+            let last_insert = script.rfind("INSERT INTO").unwrap();
+            assert!(at("ADD CONSTRAINT") > last_insert, "{script}");
+        }
+        Engine::Mysql | Engine::Mariadb | Engine::Sqlite => {
+            let source = format!("{}.", quote_ident(engine, &schema));
+            assert!(!script.contains(&source), "{engine:?}: {script}");
+        }
+    }
+
+    drop_dumped(case, session).await;
+    let restored = restore(session, &script, true).await;
+    assert!(restored.errors.is_empty(), "{engine:?}: {restored:?}");
+    assert_eq!(dumped_rows(session).await, before, "{engine:?}: {script}");
+    let through_views = first_cell(session, &format!("SELECT COUNT(*) FROM {top}")).await;
+    assert_eq!(through_views, Value::Int(2), "{engine:?}: {script}");
+    if matches!(engine, Engine::Postgres | Engine::Mssql) {
+        collect(
+            session,
+            &format!("INSERT INTO {parent} (note) VALUES ('next')"),
+            EXEC,
+        )
+        .await;
+        let next = format!("SELECT MAX(id) FROM {parent}");
+        assert_eq!(first_cell(session, &next).await, Value::Int(3), "{script}");
+    }
+    drop_dumped(case, session).await;
+}
+
+async fn try_restore(
+    session: &mut dyn Session,
+    script: &str,
+    stop_on_error: bool,
+) -> Result<RestoreSummary, voltius_db::DbError> {
+    let opts = RestoreOptions {
+        transaction: true,
+        stop_on_error,
+    };
+    let script = RestoreScript::new(session.engine(), script.to_owned())?;
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut ignore = |_: RestoreProgress| {};
+    session
+        .restore_script(&script, &opts, &cancel, &mut ignore)
+        .await
+}
+
+async fn check_restore_puts_the_session_back(engine: Engine, session: &mut dyn Session) {
+    let (read, script) = match engine {
+        Engine::Postgres => (
+            "SHOW search_path",
+            "SELECT pg_catalog.set_config('search_path', '', false)",
+        ),
+        Engine::Mysql | Engine::Mariadb => ("SELECT DATABASE()", "USE information_schema"),
+        Engine::Mssql => ("SELECT DB_NAME()", "USE tempdb\nGO\nSELECT 1"),
+        Engine::Sqlite => return,
+    };
+    let before = first_cell(session, read).await;
+    let restored = restore(session, script, true).await;
+    assert!(restored.errors.is_empty(), "{engine:?}: {restored:?}");
+    assert_eq!(first_cell(session, read).await, before, "{engine:?}");
+}
+
+async fn restore(session: &mut dyn Session, script: &str, stop_on_error: bool) -> RestoreSummary {
+    let restored = try_restore(session, script, stop_on_error).await;
+    restored.unwrap_or_else(|e| panic!("{:?}: {e:?}\n{script}", session.engine()))
+}
+
+async fn check_restore_continues(case: &Case, session: &mut dyn Session) {
+    let engine = case.engine;
+    collect(session, "DROP TABLE IF EXISTS voltius_restore", EXEC).await;
+    let separator = if engine == Engine::Mssql {
+        "\nGO\n"
+    } else {
+        ";\n"
+    };
+    let script = [
+        "CREATE TABLE voltius_restore (id int primary key)",
+        "INSERT INTO voltius_restore (id) VALUES (1)",
+        "INSERT INTO voltius_restore (id) VALUES (1)",
+        "INSERT INTO voltius_restore (id) VALUES (2)",
+    ]
+    .join(separator);
+    let xact_abort = "SELECT @@OPTIONS & 16384";
+    if engine == Engine::Mssql {
+        collect(session, "SET XACT_ABORT ON", EXEC).await;
+    }
+    let summary = restore(session, &script, false).await;
+    assert_eq!(
+        (summary.done, summary.failed),
+        (3, 1),
+        "{engine:?}: {summary:?}"
+    );
+    assert_eq!(summary.errors[0].statement, 3, "{engine:?}: {summary:?}");
+    let count = "SELECT COUNT(*) FROM voltius_restore";
+    assert_eq!(
+        first_cell(session, count).await,
+        Value::Int(2),
+        "{engine:?}"
+    );
+    if engine == Engine::Mssql {
+        assert_eq!(first_cell(session, xact_abort).await, Value::Int(16384));
+        let batch = "INSERT INTO voltius_restore (id) VALUES (10);\n\
+                     INSERT INTO voltius_restore (id) VALUES (1);\n\
+                     INSERT INTO voltius_restore (id) VALUES (11)";
+        let summary = restore(session, batch, false).await;
+        assert_eq!((summary.done, summary.failed), (0, 1), "{summary:?}");
+        let kept = first_cell(session, count).await;
+        assert_eq!(kept, Value::Int(2), "a failed batch left some of its rows");
+        collect(session, "SET XACT_ABORT OFF", EXEC).await;
+    }
+    if matches!(engine, Engine::Mysql | Engine::Mariadb) {
+        let unchecked = "SET FOREIGN_KEY_CHECKS=0;\nINSERT INTO voltius_restore (id) VALUES (1)";
+        assert!(try_restore(session, unchecked, true).await.is_err());
+        let checks = first_cell(session, "SELECT @@FOREIGN_KEY_CHECKS").await;
+        assert_eq!(checks, Value::Int(1), "{engine:?}");
+    }
+    collect(session, "DROP TABLE voltius_restore", EXEC).await;
+    check_restore_puts_the_session_back(engine, session).await;
 }
 
 fn import_csv(ids: std::ops::RangeInclusive<i64>, bad: i64) -> String {
@@ -1859,6 +2109,8 @@ async fn suite(case: &Case) {
         "INSERT INTO voltius_live_t (id, name) VALUES (2, 'b'), (3, 'c'), (4, 'd'), (5, 'e')";
     collect(session.as_mut(), more, EXEC).await;
     check_export(guarded.as_mut()).await;
+    check_dump(case, session.as_mut(), guarded.as_mut()).await;
+    check_restore_continues(case, session.as_mut()).await;
     check_import(case, session.as_mut()).await;
     collect(
         session.as_mut(),

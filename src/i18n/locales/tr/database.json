@@ -521,10 +521,6 @@
       "tablesLoading": "Tablolar yükleniyor…",
       "noTables": "Bu veritabanında içe aktarılacak tablo yok",
       "file": "Dosya",
-      "noFile": "Dosya seçilmedi",
-      "choose": "Dosya seç…",
-      "chooseAnother": "Başka birini seç…",
-      "reading": "Dosya okunuyor…",
       "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
       "delimiter": "Ayırıcı",
       "delimiters": {
@@ -570,7 +566,6 @@
       "doneReplaced_other": "{{n}} satır {{seconds}} sn'de içe aktarıldı, değiştirilen: {{replaced}}",
       "cancelled": "İçe aktarma iptal edildi.",
       "unchanged": "Hiçbir şey içe aktarılmadı: tablo değişmedi.",
-      "tryAgain": "Tekrar dene",
       "productionMessage": "Dosyanın satırları {{name}} ({{environment}}) üzerindeki {{table}} tablosuna yazılacak.",
       "productionTitle": "Üretime içe aktarılsın mı?",
       "replaceTitle": "{{table}} tablosunun tüm satırları değiştirilsin mi?",
@@ -585,6 +580,111 @@
         "noColumns": "En az bir dosya sütununu bir tablo sütunuyla eşleyin"
       }
     },
+    "dump": {
+      "contents": "İçerik",
+      "structure": "Yapı",
+      "structureHint": "Tablolar ve görünümler için CREATE ifadeleri",
+      "data": "Veri",
+      "dataHint": "Tabloların her satırı için INSERT ifadeleri",
+      "drop": "Önce mevcut nesneleri sil",
+      "dropHint": "Her CREATE'ten önce DROP … IF EXISTS ekler, böylece geri yükleme onları değiştirir",
+      "dropNeedsStructure": "Yapı gerekir: DROP yalnızca bir CREATE'ten önce gelir",
+      "notIncluded": {
+        "postgres": "Tetikleyiciler, rutinler, yetkiler, şemalar, tipler ve enum'lar, eklentiler ve bağımsız diziler dahil değildir; sütunlara ait diziler dahildir. Bölümlenmiş tablolar düz tablo olarak yeniden oluşturulur.",
+        "mssql": "Tetikleyiciler, rutinler, yetkiler, şemalar, kullanıcı tanımlı tipler ve diziler dahil değildir.",
+        "mysql": "Tetikleyiciler, rutinler, olaylar ve yetkiler dahil değildir.",
+        "mariadb": "Tetikleyiciler, rutinler, olaylar, yetkiler ve diziler dahil değildir."
+      },
+      "objects": "Tablolar ve görünümler",
+      "loading": "Tablolar yükleniyor…",
+      "empty": "Bu veritabanında tablo veya görünüm yok",
+      "chosen_one": "{{total}} içinden {{n}} seçildi",
+      "chosen_other": "{{total}} içinden {{n}} seçildi",
+      "all": "Tümü",
+      "none": "Hiçbiri",
+      "save": "Farklı kaydet…",
+      "saveAgain": "Yeniden kaydet…",
+      "rows_one": "{{n}} satır",
+      "rows_other": "{{n}} satır",
+      "progress": "{{total}} nesneden {{done}} · {{rows}}",
+      "done_one": "{{n}} nesne, {{rows}} ({{size}}) {{seconds}} sn'de döküldü",
+      "done_other": "{{n}} nesne, {{rows}} ({{size}}) {{seconds}} sn'de döküldü",
+      "cancelled": "Döküm iptal edildi.",
+      "noFile": "Hiçbir dosya kaydedilmedi.",
+      "blocked": {
+        "disconnected": "Döküm almak için veritabanına bağlanın",
+        "noDatabase": "Önce bir veritabanı seçin",
+        "busy": "Çalışan sorgunun, dışa aktarmanın veya aracın bitmesini bekleyin",
+        "loading": "Tabloların yüklenmesini bekleyin",
+        "noObjects": "En az bir tablo veya görünüm seçin",
+        "nothing": "Yapı, Veri veya ikisini seçin",
+        "running": "Dökümün bitmesini bekleyin"
+      }
+    },
+    "restore": {
+      "file": "Dosya",
+      "fileDetails_one": "{{n}} ifade · {{size}} · {{encoding}}",
+      "fileDetails_other": "{{n}} ifade · {{size}} · {{encoding}}",
+      "options": "Seçenekler",
+      "target": "Hedef",
+      "into": "{{host}} üzerindeki {{database}} veritabanına",
+      "intoHost": "{{host}} üzerine",
+      "otherEngine": "Bu döküm {{engine}} üzerinden alındı; bu bağlantı {{target}}.",
+      "otherDatabase": "Bu döküm {{target}} değil, {{database}} veritabanından alındı.",
+      "usesDatabase": "{{n}}. ifade USE ile veritabanını değiştiriyor; sonraki ifadeler orada çalışır.",
+      "transaction": "Tek bir işlemde çalıştır",
+      "transactionHint": "Bir ifade başarısız olursa veya iptal ederseniz her şey geri alınır",
+      "managesTransactions": "{{n}}. ifade işlemleri kendisi yönetiyor, bu yüzden betik tek bir işlem içinde çalışamaz",
+      "implicitCommit": "MySQL ve MariaDB'de her CREATE, ALTER veya DROP kendinden önce çalışanı onaylar; bu yüzden tek işlem yalnızca son yapı değişikliğinden sonraki ifadeleri korur.",
+      "onError": "Hata olursa",
+      "stop": "İlk hatada dur",
+      "continue": "Devam et ve hataları listele",
+      "savepoint": "Bir hata diğerlerini geri almasın diye her ifade bir kayıt noktası altında çalışır; bu daha yavaştır.",
+      "statementsTitle": "İfadeler",
+      "statements_one": "Dosyada {{n}} ifade",
+      "statements_other": "Dosyada {{n}} ifade",
+      "drops_one": "{{n}} ifade nesne siliyor",
+      "drops_other": "{{n}} ifade nesne siliyor",
+      "more_one": "… ve {{n}} tane daha",
+      "more_other": "… ve {{n}} tane daha",
+      "previewEmpty": "İfadelerini görmek için bir .sql dosyası seçin.",
+      "errors_one": "{{n}} ifade başarısız oldu",
+      "errors_other": "{{n}} ifade başarısız oldu",
+      "errorsShown": "ilk {{n}} gösteriliyor",
+      "button": "Geri yükle",
+      "run_one": "{{database}} üzerinde {{n}} ifadeyi çalıştır",
+      "run_other": "{{database}} üzerinde {{n}} ifadeyi çalıştır",
+      "progress": "{{total}} ifadeden {{done}}",
+      "progressErrors_one": "{{total}} ifadeden {{done}} · {{n}} başarısız",
+      "progressErrors_other": "{{total}} ifadeden {{done}} · {{n}} başarısız",
+      "done_one": "{{n}} ifade {{seconds}} sn'de çalıştırıldı",
+      "done_other": "{{n}} ifade {{seconds}} sn'de çalıştırıldı",
+      "doneErrors_one": "{{seconds}} sn'de bitti: {{done}} çalıştı, {{n}} başarısız",
+      "doneErrors_other": "{{seconds}} sn'de bitti: {{done}} çalıştı, {{n}} başarısız",
+      "cancelled": "Geri yükleme iptal edildi.",
+      "cancelledBefore": "Geri yükleme {{n}}. ifadeden önce iptal edildi.",
+      "rolledBack": "İşlem geri alındı: hiçbir şey değişmedi.",
+      "kept": "Ondan önce çalışan ifadeler uygulanmış olarak kalır.",
+      "keptBeforeStructure": "Ondan önceki son CREATE, ALTER veya DROP'a kadarki ifadeler uygulanmış kalır; gerisi geri alındı.",
+      "productionTitle": "Üretimde geri yüklensin mi?",
+      "productionMessage_one": "Betiğin {{n}} ifadesi {{name}} ({{environment}}) üzerindeki {{database}} veritabanında çalışacak.",
+      "productionMessage_other": "Betiğin {{n}} ifadesi {{name}} ({{environment}}) üzerindeki {{database}} veritabanında çalışacak.",
+      "noTransactionTitle": "İşlem olmadan çalıştırılsın mı?",
+      "noTransactionMessage": "Her ifade çalıştığı anda kalıcı olur: biri başarısız olursa veya iptal ederseniz öncekiler uygulanmış kalır.",
+      "dropsTitle": "Nesne silen bir betik çalıştırılsın mı?",
+      "dropsMessage_one": "Betikteki {{n}} ifade {{database}} içindeki nesneleri siliyor.",
+      "dropsMessage_other": "Betikteki {{n}} ifade {{database}} içindeki nesneleri siliyor.",
+      "blocked": {
+        "readOnly": "Geri yükleme kapalı: bu bağlantı salt okunur",
+        "disconnected": "Geri yüklemek için veritabanına bağlanın",
+        "noDatabase": "Önce bir veritabanı seçin",
+        "busy": "Çalışan sorgunun, dışa aktarmanın veya aracın bitmesini bekleyin",
+        "inspecting": "Dosyanın okunmasını bekleyin",
+        "noFile": "Geri yüklenecek bir .sql dosyası seçin",
+        "empty": "Dosyada çalıştırılacak ifade yok",
+        "running": "Geri yüklemenin bitmesini bekleyin"
+      }
+    },
     "tools": {
       "menu": "Araçlar",
       "choice": "{{tool}}…",
@@ -592,12 +692,27 @@
         "title": "CSV içe aktar",
         "description": "Bir CSV dosyasındaki satırları bir tabloya yükle"
       },
+      "dump": {
+        "title": "SQL dökümü",
+        "description": "Tabloları ve görünümleri SQL betiği olarak kaydet: yapı, veri veya ikisi"
+      },
+      "restore": {
+        "title": "SQL'den geri yükle",
+        "description": "Bir SQL betik dosyasını, örneğin bir dökümü, bu veritabanında çalıştır"
+      },
       "reason": {
         "readOnly": "Kullanılamaz: bu bağlantı salt okunur",
         "disconnected": "Önce veritabanına bağlanın",
         "engine": "Bu veritabanı motorunda kullanılamaz",
         "noDatabaseTab": "Önce bir veritabanı sekmesi açın"
-      }
+      },
+      "file": {
+        "none": "Dosya seçilmedi",
+        "choose": "Dosya seç…",
+        "chooseAnother": "Başka birini seç…",
+        "reading": "Dosya okunuyor…"
+      },
+      "tryAgain": "Tekrar dene"
     }
   }
 }

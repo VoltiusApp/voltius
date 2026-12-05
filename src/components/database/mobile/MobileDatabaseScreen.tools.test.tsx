@@ -26,7 +26,7 @@ vi.mock("@/services/database", () => ({
     }],
   })),
   dbDatabases: vi.fn(async () => ({ names: [], default: null, complete: true })),
-  dbImportCancel: vi.fn(async () => {}),
+  dbToolCancel: vi.fn(async () => {}),
 }));
 vi.mock("@/services/importFile", () => ({ pickImportFile: vi.fn() }));
 vi.mock("@/components/terminal/SessionView", () => ({ SessionConnectionOverlay: () => null }));
@@ -63,7 +63,9 @@ beforeEach(() => {
 test("Tools opens Import CSV full screen, and back returns to Tables keeping the tool's tab", () => {
   show();
   fireEvent.click(screen.getByRole("button", { name: "database.tools.menu" }));
-  fireEvent.click(within(screen.getByRole("dialog", { name: "database.tools.menu" })).getByText("database.tools.choice"));
+  const sheet = screen.getByRole("dialog", { name: "database.tools.menu" });
+  expect([...sheet.querySelectorAll("[data-mobile-db-tool-choice]")].map((row) => row.getAttribute("data-mobile-db-tool-choice"))).toEqual(["import", "dump", "restore"]);
+  fireEvent.click(sheet.querySelector('[data-mobile-db-tool-choice="import"]')!);
 
   const tool = toolScreen()!;
   expect(tool.querySelector("[data-db-import]")).toBeTruthy();
@@ -91,6 +93,32 @@ test("a table's action sheet opens Import CSV preset to that table", async () =>
 
   expect(toolHeader().getByText("public.orders")).toBeTruthy();
   expect(activeTab(store()).tool).toEqual({ kind: "import", table: { schema: "public", table: "orders" } });
+});
+
+test("a table's action sheet offers the dump preset to that table, and never the restore", async () => {
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "database.export.tableActions: orders" }));
+  expect(document.querySelector('[data-mobile-db-table-action="restore"]')).toBeNull();
+  fireEvent.click(document.querySelector('[data-mobile-db-table-action="dump"]')!);
+
+  const dump = document.querySelector<HTMLElement>('[data-mobile-db-tool="dump"]')!;
+  expect(dump.querySelector("[data-db-dump]")).toBeTruthy();
+  expect(activeTab(store()).tool).toEqual({ kind: "dump", table: { schema: "public", table: "orders" } });
+});
+
+test("Tools targets the database the Tables view browses, every tool listed", () => {
+  useDatabaseStore.setState((s) => ({
+    sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], databases: { default: "crm", names: ["crm", "archive"], complete: true } } },
+  }));
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "database.workspace.toolbar.database" }));
+  fireEvent.click(document.querySelector('[data-mobile-db-database="archive"]')!);
+  fireEvent.click(screen.getByRole("button", { name: "database.tools.menu" }));
+  const sheet = screen.getByRole("dialog", { name: "database.tools.menu" });
+  expect([...sheet.querySelectorAll("[data-mobile-db-tool-choice]")].map((row) => row.getAttribute("data-mobile-db-tool-choice"))).toEqual(["import", "dump", "restore"]);
+  fireEvent.click(sheet.querySelector('[data-mobile-db-tool-choice="restore"]')!);
+  expect(activeTab(store()).tool).toEqual({ kind: "restore", table: null });
+  expect(activeTab(store()).database).toBe("archive");
 });
 
 test("an active tool tab never gets the SQL editor or the Run button, and the tabs sheet reopens it", () => {

@@ -12,7 +12,7 @@ vi.mock("@/services/database", () => ({
   dbClose: vi.fn(async () => {}),
   dbSchema: vi.fn(async () => ({ schemas: [] })),
   dbDatabases: vi.fn(async () => ({ names: [], default: null, complete: true })),
-  dbImportCancel: vi.fn(async () => {}),
+  dbToolCancel: vi.fn(async () => {}),
 }));
 vi.mock("@/services/importFile", () => ({ pickImportFile: vi.fn() }));
 vi.mock("./DatabaseStatusStrip", () => ({ DatabaseStatusStrip: () => null }));
@@ -23,12 +23,17 @@ vi.mock("./shared/SqlEditor", () => ({
 }));
 
 import type { Connection } from "@/types";
-import { useDatabaseStore } from "@/stores/databaseStore";
+import { activeTab, useDatabaseStore } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import { DatabaseWorkspace } from "./DatabaseWorkspace";
 
 const ID = "s1";
+const connect = () => useSessionStore.setState({
+  sessions: [{ id: ID, connectionId: "c1", connectionName: "crm", status: "connected", type: "database" }],
+  activeSessionId: ID,
+});
+const toolItems = () => screen.getAllByText("database.tools.choice").map((item) => item.closest("button")!);
 const host = (readOnly: boolean) =>
   ({ id: "c1", name: "crm", host: "db", port: 5432, connection_type: "database", database: { engine: "postgres", read_only: readOnly } }) as unknown as Connection;
 
@@ -51,20 +56,24 @@ test("a tool tab shows its tool instead of the SQL editor and results", () => {
   expect(document.querySelector("[data-db-results]")).toBeNull();
 });
 
-test("the explorer's Tools menu greys a writing tool out on a read-only host, with the reason", () => {
+test("the explorer's Tools menu greys the writing tools out on a read-only host, with the reason, and keeps the dump", () => {
+  connect();
   render(<DatabaseWorkspace sessionId={ID} connection={host(true)} statusBarVisible={false} />);
   fireEvent.click(screen.getByTitle("database.tools.menu"));
-  const item = screen.getByText("database.tools.choice").closest("button")!;
-  expect(item.disabled).toBe(true);
-  expect(item.title).toBe("database.tools.reason.readOnly");
+  const [importItem, dumpItem, restoreItem] = toolItems();
+  for (const item of [importItem, restoreItem]) {
+    expect(item.disabled).toBe(true);
+    expect(item.title).toBe("database.tools.reason.readOnly");
+  }
+  expect(dumpItem.disabled).toBe(false);
 });
 
 test("the Tools menu opens the tool in a tab of its own", () => {
-  useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "crm", status: "connected", type: "database" }], activeSessionId: ID });
+  connect();
   useDatabaseStore.getState().setText(ID, "SELECT 1");
   render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
   fireEvent.click(screen.getByTitle("database.tools.menu"));
-  fireEvent.click(screen.getByText("database.tools.choice").closest("button")!);
+  fireEvent.click(toolItems()[0]);
   const s = useDatabaseStore.getState().sessions[ID];
   expect(s.tabs).toHaveLength(2);
   expect(s.tabs[1]).toMatchObject({ name: "Import CSV", tool: { kind: "import", table: null } });
@@ -75,8 +84,27 @@ test("a table's menu sets its tools apart with a divider", () => {
   const column = { name: "id", type_name: "int4", nullable: false, primary_key: true, generated: false, comparable: true };
   const schema = schemaNode({ tables: [tableNode("orders", { columns: [column] })] });
   useDatabaseStore.setState((s) => ({ sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: loadedSchemas([schema]) } } }));
+  connect();
   render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
   fireEvent.contextMenu(screen.getByText("orders"));
-  const item = screen.getByText("database.tools.choice").closest("button")!;
-  expect(item.previousElementSibling?.className).toContain("h-px");
+  const items = toolItems();
+  expect(items).toHaveLength(2);
+  expect(items[0].previousElementSibling?.className).toContain("h-px");
+  fireEvent.click(items[1]);
+  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "dump", table: { schema: "public", table: "orders" } });
+});
+
+test("a database's menu offers the dump and the restore on that database", () => {
+  connect();
+  useDatabaseStore.setState((s) => ({
+    sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], databases: { default: "crm", names: ["crm", "archive"], complete: true } } },
+  }));
+  render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
+  fireEvent.contextMenu(screen.getByText("archive"));
+  const items = toolItems();
+  expect(items).toHaveLength(2);
+  expect(items[0].previousElementSibling?.className).toContain("h-px");
+  fireEvent.click(items[1]);
+  const tab = activeTab(useDatabaseStore.getState().sessions[ID]);
+  expect(tab).toMatchObject({ database: "archive", tool: { kind: "restore", table: null } });
 });

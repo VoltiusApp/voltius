@@ -29,7 +29,7 @@ import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import type { TableRef } from "@/lib/database/sql";
 import { useObjectChoices } from "./shared/useObjectChoices";
 import { useSavedObjects } from "./shared/useSavedObjects";
-import { useToolChoices, type TableTarget as TableAt } from "./tools/useToolChoices";
+import { useToolChoices, type DatabaseTarget, type TableTarget as TableAt } from "./tools/useToolChoices";
 import { databaseEntries, type DbEntry } from "./shared/databaseEntries";
 
 type TableTarget = TableAt & { kind: DbTableNode["kind"] };
@@ -150,7 +150,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
     });
   };
   const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected);
-  const toolItems = (target?: TableAt) => menuItems(toolChoices(target));
+  const toolItems = (target?: TableAt | DatabaseTarget) => menuItems(toolChoices(target));
+  const targetToolItems = (target: TableAt | DatabaseTarget) => toolItems(target).map((item, i) => ({ ...item, divider: i === 0 }));
 
   const tableRows = (database: string | null, schema: DbSchemaNode, table: DbTableNode, depth: number) => {
     const key = `t:${dbKey(database)}/${schema.name}.${table.name}`;
@@ -296,7 +297,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         divider: true,
         children: menuItems(exportChoices(table, database)),
       },
-      ...toolItems({ table, database }).map((item, i) => ({ ...item, divider: i === 0 })),
+      ...targetToolItems({ table, database }),
     ],
   });
 
@@ -307,7 +308,10 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
 
   const databaseMenu = (entry: DbEntry): MenuContent => ({
     header: { title: entry.name },
-    items: [{ label: t("database.workspace.explorer.newQuery"), icon: "lucide:file-code", onClick: () => { addTab(sessionId, { database: entry.database }); } }],
+    items: [
+      { label: t("database.workspace.explorer.newQuery"), icon: "lucide:file-code", onClick: () => { addTab(sessionId, { database: entry.database }); } },
+      ...targetToolItems({ database: entry.database }),
+    ],
   });
 
   const savedMenu = (item: SavedObject): MenuContent => ({

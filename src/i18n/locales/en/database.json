@@ -521,10 +521,6 @@
       "tablesLoading": "Loading tables…",
       "noTables": "This database has no tables to import into",
       "file": "File",
-      "noFile": "No file chosen",
-      "choose": "Choose file…",
-      "chooseAnother": "Choose another…",
-      "reading": "Reading the file…",
       "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
       "delimiter": "Delimiter",
       "delimiters": {
@@ -570,7 +566,6 @@
       "doneReplaced_other": "Imported {{n}} rows in {{seconds}} s, replaced {{replaced}}",
       "cancelled": "Import cancelled.",
       "unchanged": "Nothing was imported: the table is unchanged.",
-      "tryAgain": "Try again",
       "productionMessage": "The file's rows will be written to {{table}} on {{name}} ({{environment}}).",
       "productionTitle": "Import into production?",
       "replaceTitle": "Replace every row of {{table}}?",
@@ -585,6 +580,111 @@
         "noColumns": "Map at least one file column to a table column"
       }
     },
+    "dump": {
+      "contents": "Contents",
+      "structure": "Structure",
+      "structureHint": "CREATE statements for the tables and views",
+      "data": "Data",
+      "dataHint": "INSERT statements for every row of the tables",
+      "drop": "Drop existing objects first",
+      "dropHint": "Adds DROP … IF EXISTS before each CREATE, so a restore replaces them",
+      "dropNeedsStructure": "Needs Structure: a DROP only comes before a CREATE",
+      "notIncluded": {
+        "postgres": "Triggers, routines, grants, schemas, types and enums, extensions and standalone sequences are not included; sequences owned by columns are. Partitioned tables are rebuilt as plain tables.",
+        "mssql": "Triggers, routines, grants, schemas, user-defined types and sequences are not included.",
+        "mysql": "Triggers, routines, events and grants are not included.",
+        "mariadb": "Triggers, routines, events, grants and sequences are not included."
+      },
+      "objects": "Tables and views",
+      "loading": "Loading tables…",
+      "empty": "This database has no tables or views",
+      "chosen_one": "{{n}} of {{total}} chosen",
+      "chosen_other": "{{n}} of {{total}} chosen",
+      "all": "All",
+      "none": "None",
+      "save": "Save as…",
+      "saveAgain": "Save again…",
+      "rows_one": "{{n}} row",
+      "rows_other": "{{n}} rows",
+      "progress": "{{done}} of {{total}} objects · {{rows}}",
+      "done_one": "Dumped {{n}} object with {{rows}} ({{size}}) in {{seconds}} s",
+      "done_other": "Dumped {{n}} objects with {{rows}} ({{size}}) in {{seconds}} s",
+      "cancelled": "Dump cancelled.",
+      "noFile": "No file was saved.",
+      "blocked": {
+        "disconnected": "Connect to the database to dump it",
+        "noDatabase": "Choose a database first",
+        "busy": "Wait for the running query, export or tool to finish",
+        "loading": "Wait for the tables to load",
+        "noObjects": "Choose at least one table or view",
+        "nothing": "Choose Structure, Data or both",
+        "running": "Wait for the dump to finish"
+      }
+    },
+    "restore": {
+      "file": "File",
+      "fileDetails_one": "{{n}} statement · {{size}} · {{encoding}}",
+      "fileDetails_other": "{{n}} statements · {{size}} · {{encoding}}",
+      "options": "Options",
+      "target": "Target",
+      "into": "Into {{database}} on {{host}}",
+      "intoHost": "Into {{host}}",
+      "otherEngine": "This dump was made from {{engine}}; this connection is {{target}}.",
+      "otherDatabase": "This dump was made from {{database}}, not {{target}}.",
+      "usesDatabase": "Statement {{n}} switches database with USE, so the statements after it run there.",
+      "transaction": "Run in one transaction",
+      "transactionHint": "If a statement fails or you cancel, everything rolls back",
+      "managesTransactions": "Statement {{n}} manages transactions itself, so the script can't run inside one",
+      "implicitCommit": "On MySQL and MariaDB each CREATE, ALTER or DROP commits what ran before it, so one transaction only protects the statements after the last structure change.",
+      "onError": "On error",
+      "stop": "Stop at the first error",
+      "continue": "Continue and list the errors",
+      "savepoint": "Each statement runs under a savepoint so a failure doesn't undo the others, which is slower.",
+      "statementsTitle": "Statements",
+      "statements_one": "{{n}} statement in the file",
+      "statements_other": "{{n}} statements in the file",
+      "drops_one": "{{n}} statement drops objects",
+      "drops_other": "{{n}} statements drop objects",
+      "more_one": "… and {{n}} more",
+      "more_other": "… and {{n}} more",
+      "previewEmpty": "Choose a .sql file to see its statements.",
+      "errors_one": "{{n}} statement failed",
+      "errors_other": "{{n}} statements failed",
+      "errorsShown": "first {{n}} shown",
+      "button": "Restore",
+      "run_one": "Run {{n}} statement on {{database}}",
+      "run_other": "Run {{n}} statements on {{database}}",
+      "progress": "{{done}} of {{total}} statements",
+      "progressErrors_one": "{{done}} of {{total}} statements · {{n}} failed",
+      "progressErrors_other": "{{done}} of {{total}} statements · {{n}} failed",
+      "done_one": "Ran {{n}} statement in {{seconds}} s",
+      "done_other": "Ran {{n}} statements in {{seconds}} s",
+      "doneErrors_one": "Finished in {{seconds}} s: {{done}} ran, {{n}} failed",
+      "doneErrors_other": "Finished in {{seconds}} s: {{done}} ran, {{n}} failed",
+      "cancelled": "Restore cancelled.",
+      "cancelledBefore": "Restore cancelled before statement {{n}}.",
+      "rolledBack": "The transaction was rolled back: nothing changed.",
+      "kept": "The statements that ran before it stay applied.",
+      "keptBeforeStructure": "Statements up to the last CREATE, ALTER or DROP before it stay applied; the rest was rolled back.",
+      "productionTitle": "Restore on production?",
+      "productionMessage_one": "The script's {{n}} statement will run on {{database}} on {{name}} ({{environment}}).",
+      "productionMessage_other": "The script's {{n}} statements will run on {{database}} on {{name}} ({{environment}}).",
+      "noTransactionTitle": "Run without a transaction?",
+      "noTransactionMessage": "Each statement is kept as it runs: if one fails or you cancel, the ones before it stay applied.",
+      "dropsTitle": "Run a script that drops objects?",
+      "dropsMessage_one": "{{n}} statement in the script drops objects in {{database}}.",
+      "dropsMessage_other": "{{n}} statements in the script drop objects in {{database}}.",
+      "blocked": {
+        "readOnly": "Restoring is off: this connection is read-only",
+        "disconnected": "Connect to the database to restore",
+        "noDatabase": "Choose a database first",
+        "busy": "Wait for the running query, export or tool to finish",
+        "inspecting": "Wait for the file to be read",
+        "noFile": "Choose a .sql file to restore",
+        "empty": "The file has no statements to run",
+        "running": "Wait for the restore to finish"
+      }
+    },
     "tools": {
       "menu": "Tools",
       "choice": "{{tool}}…",
@@ -592,12 +692,27 @@
         "title": "Import CSV",
         "description": "Load rows from a CSV file into a table"
       },
+      "dump": {
+        "title": "Dump to SQL",
+        "description": "Save tables and views as a SQL script: structure, data or both"
+      },
+      "restore": {
+        "title": "Restore from SQL",
+        "description": "Run a SQL script file, such as a dump, on this database"
+      },
       "reason": {
         "readOnly": "Unavailable: this connection is read-only",
         "disconnected": "Connect to the database first",
         "engine": "Not available for this database engine",
         "noDatabaseTab": "Open a database tab first"
-      }
+      },
+      "file": {
+        "none": "No file chosen",
+        "choose": "Choose file…",
+        "chooseAnother": "Choose another…",
+        "reading": "Reading the file…"
+      },
+      "tryAgain": "Try again"
     }
   }
 }

@@ -142,15 +142,57 @@ export function dbImportInspect(path: string, format: DbCsvFormat): Promise<DbCs
 
 export function dbImportTable(args: {
   sessionId: string; database: string | null; request: DbImportRequest; path: string; format: DbCsvFormat;
-  importId: string; onProgress: (progress: DbImportProgress) => void;
+  runId: string; onProgress: (progress: DbImportProgress) => void;
 }): Promise<DbImportSummary> {
   const { onProgress, ...rest } = args;
   return invoke("db_import_table", { ...rest, onProgress: new Channel<DbImportProgress>(onProgress) });
 }
 
-/** The only way to stop an import: it is all-or-nothing, and a late cancel of the session would fail a committed one. */
-export function dbImportCancel(importId: string): Promise<void> {
-  return invoke("db_import_cancel", { importId });
+/** Stops an import, dump or restore by its run id; a late cancel of the session would fail a committed write. */
+export function dbToolCancel(runId: string): Promise<void> {
+  return invoke("db_tool_cancel", { runId });
+}
+
+export interface DbDumpObject { table: DbTableName; view: boolean }
+export interface DbDumpRequest { objects: DbDumpObject[]; structure: boolean; data: boolean; dropExisting: boolean }
+export interface DbDumpProgress { objectsDone: number; objects: number; rows: number; current: string | null }
+export interface DbDumpSummary { objects: number; rows: number; bytes: number; elapsedMs: number }
+
+export function dbDump(args: {
+  sessionId: string; database: string | null; request: DbDumpRequest; path: string; runId: string;
+  onProgress: (progress: DbDumpProgress) => void;
+}): Promise<DbDumpSummary> {
+  const { onProgress, ...rest } = args;
+  return invoke("db_dump", { ...rest, onProgress: new Channel<DbDumpProgress>(onProgress) });
+}
+
+export interface DbRestoreOptions { transaction: boolean; stopOnError: boolean }
+export interface DbRestorePreview {
+  statements: number;
+  first: string[];
+  managesTransactions: number | null;
+  usesDatabase: number | null;
+  drops: number;
+  /** From a Voltius dump's header. */
+  dumpEngine: DatabaseEngine | null;
+  dumpDatabase: string | null;
+  encoding: string;
+  size: number;
+}
+export interface DbRestoreProgress { done: number; total: number; errors: number; bytes: number; size: number }
+export interface DbRestoreError { statement: number; firstLine: string; message: string }
+export interface DbRestoreSummary { done: number; failed: number; errors: DbRestoreError[]; elapsedMs: number }
+
+export function dbRestoreInspect(sessionId: string, path: string): Promise<DbRestorePreview> {
+  return invoke("db_restore_inspect", { sessionId, path });
+}
+
+export function dbRestore(args: {
+  sessionId: string; database: string | null; path: string; options: DbRestoreOptions; runId: string;
+  onProgress: (progress: DbRestoreProgress) => void;
+}): Promise<DbRestoreSummary> {
+  const { onProgress, ...rest } = args;
+  return invoke("db_restore", { ...rest, onProgress: new Channel<DbRestoreProgress>(onProgress) });
 }
 
 export function dbSchema(sessionId: string, database: string | null): Promise<DbSchemaTree> {

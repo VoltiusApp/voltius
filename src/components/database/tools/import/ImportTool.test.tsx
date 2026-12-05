@@ -10,7 +10,7 @@ vi.mock("@iconify/react", () => ({ Icon: () => null }));
 const db = vi.hoisted(() => ({
   dbImportInspect: vi.fn(),
   dbImportTable: vi.fn(),
-  dbImportCancel: vi.fn(async () => {}),
+  dbToolCancel: vi.fn(async () => {}),
   dbCancel: vi.fn(async () => {}),
   dbSchema: vi.fn(async () => ({ schemas: [] })),
 }));
@@ -46,7 +46,7 @@ function Tool({ settings, connected = true }: { settings: Partial<DatabaseSettin
 
 const runButton = () => document.querySelector<HTMLButtonElement>("[data-import-run]")!;
 const choose = async () => {
-  fireEvent.click(screen.getByRole("button", { name: "database.import.choose" }));
+  fireEvent.click(screen.getByRole("button", { name: "database.tools.file.choose" }));
   await waitFor(() => expect(document.querySelector("[data-import-preview]")).toBeTruthy());
 };
 const targetOf = (column: string) => document.querySelector(`[data-import-column="${column}"] [data-form-select]`)?.textContent;
@@ -120,8 +120,8 @@ test("a running import shows its progress, greys out its settings with the reaso
   expect(document.querySelector('[data-import-column="id"] [data-form-select]')?.getAttribute("title")).toBe(busy);
   expect(screen.getByRole("switch").parentElement?.getAttribute("title")).toBe(busy);
   fireEvent.click(screen.getByRole("button", { name: "common.action.cancel" }));
-  const importId = useDatabaseImportStore.getState().imports[activeTab(useDatabaseStore.getState().sessions[ID]).id].importId;
-  await waitFor(() => expect(db.dbImportCancel).toHaveBeenCalledWith(importId));
+  const runId = useDatabaseImportStore.getState().imports[activeTab(useDatabaseStore.getState().sessions[ID]).id].runId;
+  await waitFor(() => expect(db.dbToolCancel).toHaveBeenCalledWith(runId));
   expect(db.dbCancel).not.toHaveBeenCalled();
 });
 
@@ -131,10 +131,10 @@ test("while a picked file is staged, the tool says it is reading it and greys Ch
     return new Promise(() => {});
   });
   render(<Tool settings={{}} />);
-  fireEvent.click(screen.getByRole("button", { name: "database.import.choose" }));
-  await waitFor(() => expect(screen.getByText("database.import.reading")).toBeTruthy());
+  fireEvent.click(screen.getByRole("button", { name: "database.tools.file.choose" }));
+  await waitFor(() => expect(screen.getByText("database.tools.file.reading")).toBeTruthy());
   const reason = "database.import.blocked.inspecting";
-  const choose = screen.getByRole("button", { name: "database.import.choose" });
+  const choose = screen.getByRole("button", { name: "database.tools.file.choose" });
   expect(choose.getAttribute("aria-disabled")).toBe("true");
   expect(choose.title).toBe(reason);
   expect(runButton().title).toBe(reason);

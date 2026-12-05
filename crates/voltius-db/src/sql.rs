@@ -287,12 +287,6 @@ struct Statement<'a> {
 }
 
 impl Statement<'_> {
-    fn range(&self) -> Range<usize> {
-        let first = self.tokens.first().map_or(0, |t| t.start);
-        let last = self.tokens.last().map_or(0, |t| t.end);
-        first..last
-    }
-
     fn words(&self) -> impl Iterator<Item = &str> + '_ {
         self.tokens
             .iter()
@@ -554,48 +548,264 @@ fn block_step(prev: Option<&str>, word: &str, next: Option<&str>) -> isize {
     }
 }
 
-fn with_statements<T>(
+struct Splitter<'a> {
+    lexer: Lexer<'a>,
+    ahead: Option<Token>,
+    prev: Option<Token>,
+    depth: isize,
+}
+
+impl<'a> Splitter<'a> {
+    fn new(engine: Engine, backslash: bool, sql: &'a str) -> Self {
+        let mut lexer = Lexer::new(engine, sql, backslash);
+        let ahead = lexer.next_token();
+        Self {
+            lexer,
+            ahead,
+            prev: None,
+            depth: 0,
+        }
+    }
+
+    fn word(&self, token: Option<Token>) -> Option<&'a str> {
+        let sql: &'a str = self.lexer.sql;
+        let token = token.filter(|t| t.kind == Kind::Word)?;
+        Some(&sql[token.start..token.end])
+    }
+
+    fn next_statement(&mut self, mut each: impl FnMut(Token)) -> Option<Range<usize>> {
+        let mut span: Option<Range<usize>> = None;
+        let mut in_create = false;
+        while let Some(token) = self.ahead {
+            self.ahead = self.lexer.next_token();
+            let prev = self.prev.replace(token);
+            if token.kind == Kind::Punct(b';') && self.depth == 0 {
+                if span.is_some() {
+                    return span;
+                }
+                continue;
+            }
+            let word = self.word(Some(token));
+            if span.is_none() {
+                in_create = word.is_some_and(|w| is_any(w, &["CREATE"]));
+            }
+            if let Some(current) = word.filter(|_| in_create) {
+                let step = block_step(self.word(prev), current, self.word(self.ahead));
+                self.depth = (self.depth + step).max(0);
+            }
+            let start = span.as_ref().map_or(token.start, |s| s.start);
+            span = Some(start..token.end);
+            each(token);
+        }
+        span
+    }
+}
+
+fn all_statements(
     engine: Engine,
     backslash: bool,
     sql: &str,
-    f: impl FnOnce(Vec<Statement<'_>>) -> T,
-) -> T {
-    let mut lexer = Lexer::new(engine, sql, backslash);
-    let tokens: Vec<Token> = std::iter::from_fn(|| lexer.next_token()).collect();
-    let word = |i: usize| {
-        let token = tokens.get(i).filter(|t| t.kind == Kind::Word)?;
-        Some(&sql[token.start..token.end])
-    };
-    let mut statements = Vec::new();
-    let (mut start, mut depth) = (0, 0isize);
-    for (i, token) in tokens.iter().enumerate() {
-        let in_create = word(start).is_some_and(|w| is_any(w, &["CREATE"]));
-        if let Some(current) = word(i).filter(|_| in_create) {
-            let prev = i.checked_sub(1).and_then(word);
-            depth = (depth + block_step(prev, current, word(i + 1))).max(0);
-        }
-        if token.kind == Kind::Punct(b';') && depth == 0 {
-            if i > start {
-                statements.push(Statement {
-                    sql,
-                    tokens: &tokens[start..i],
-                });
-            }
-            start = i + 1;
-        }
-    }
-    if start < tokens.len() {
-        statements.push(Statement {
+    mut holds: impl FnMut(&Statement<'_>) -> bool,
+) -> bool {
+    let mut splitter = Splitter::new(engine, backslash, sql);
+    let mut tokens = Vec::new();
+    while splitter.next_statement(|t| tokens.push(t)).is_some() {
+        if !holds(&Statement {
             sql,
-            tokens: &tokens[start..],
-        });
+            tokens: &tokens,
+        }) {
+            return false;
+        }
+        tokens.clear();
     }
-    f(statements)
+    true
 }
 
 pub fn split_statements(engine: Engine, sql: &str) -> Vec<Range<usize>> {
-    with_statements(engine, is_mysql(engine), sql, |statements| {
-        statements.iter().map(Statement::range).collect()
+    let mut splitter = Splitter::new(engine, is_mysql(engine), sql);
+    std::iter::from_fn(|| splitter.next_statement(|_| {})).collect()
+}
+
+fn is_word(sql: &str, token: &Token, word: &str) -> bool {
+    token.kind == Kind::Word && sql[token.start..token.end].eq_ignore_ascii_case(word)
+}
+
+fn go_line(sql: &str, token: &Token) -> Result<bool, DbError> {
+    if !is_word(sql, token, "GO") {
+        return Ok(false);
+    }
+    let before = sql[..token.start].rsplit('\n').next().unwrap_or_default();
+    if !before.trim().is_empty() {
+        return Ok(false);
+    }
+    let after = sql[token.end..]
+        .split('\n')
+        .next()
+        .unwrap_or_default()
+        .trim();
+    if after.is_empty() || after.starts_with("--") {
+        return Ok(true);
+    }
+    let count = after.split_whitespace().next().unwrap_or_default();
+    if !count.bytes().all(|b| b.is_ascii_digit()) {
+        return Ok(false);
+    }
+    let line = sql[..token.start].matches('\n').count() + 1;
+    let message =
+        format!("Line {line} repeats a batch with \"GO {count}\", which restore does not run");
+    Err(invalid(message))
+}
+
+/// SQL Server scripts run batch by batch between `GO` lines; other engines statement by statement.
+pub fn split_batches(engine: Engine, sql: &str) -> Result<Vec<Range<usize>>, DbError> {
+    if engine != Engine::Mssql {
+        return Ok(split_statements(engine, sql));
+    }
+    let mut lexer = Lexer::new(engine, sql, false);
+    let mut batches = Vec::new();
+    let mut batch: Option<Range<usize>> = None;
+    while let Some(token) = lexer.next_token() {
+        if go_line(sql, &token)? {
+            batches.extend(batch.take());
+            continue;
+        }
+        let start = batch.as_ref().map_or(token.start, |b| b.start);
+        batch = Some(start..token.end);
+    }
+    batches.extend(batch);
+    Ok(batches)
+}
+
+const TRANSACTION_CONTROL: &[&str] = &[
+    "BEGIN",
+    "START",
+    "COMMIT",
+    "END",
+    "ROLLBACK",
+    "ABORT",
+    "SAVEPOINT",
+    "RELEASE",
+];
+// These commit the open transaction implicitly.
+const MYSQL_TRANSACTION_ENDS: &[&str] = &["LOCK", "UNLOCK", "XA"];
+const MSSQL_MODULES: &[&str] = &["PROC", "PROCEDURE", "FUNCTION", "TRIGGER"];
+
+fn mssql_transaction(word: &str, next: Option<&str>) -> bool {
+    let named = next.is_some_and(|n| is_any(n, &["TRAN", "TRANSACTION", "DISTRIBUTED"]));
+    is_any(word, &["COMMIT", "ROLLBACK"]) || (is_any(word, &["BEGIN", "SAVE"]) && named)
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct UnitFacts {
+    pub(crate) transaction: bool,
+    pub(crate) uses_database: bool,
+    pub(crate) drops: bool,
+    pub(crate) copy_from_stdin: bool,
+}
+
+/// What a restore unit does that the preview warns about (SQL Server: anywhere in a batch that
+/// is not a module body; other engines: by its first word).
+pub(crate) fn unit_facts(engine: Engine, unit: &str) -> UnitFacts {
+    let mut lexer = Lexer::new(engine, unit, is_mysql(engine));
+    let Some(first) = lexer.next_token().filter(|t| t.kind == Kind::Word) else {
+        return UnitFacts::default();
+    };
+    let first = &unit[first.start..first.end];
+    let words = std::iter::from_fn(move || lexer.next_token())
+        .filter(|t| t.kind == Kind::Word)
+        .map(|t| &unit[t.start..t.end]);
+    if engine != Engine::Mssql {
+        let copies = engine == Engine::Postgres && is_any(first, &["COPY"]);
+        let mut source = words.skip_while(|w| !is_any(w, &["FROM"])).skip(1);
+        return UnitFacts {
+            transaction: is_any(first, TRANSACTION_CONTROL)
+                || (is_mysql(engine) && is_any(first, MYSQL_TRANSACTION_ENDS)),
+            uses_database: is_any(first, &["USE"]),
+            drops: is_any(first, &["DROP"]),
+            copy_from_stdin: copies && source.next().is_some_and(|w| is_any(w, &["STDIN"])),
+        };
+    }
+    let defines = is_any(first, &["CREATE", "ALTER"]);
+    let mut facts = UnitFacts::default();
+    let note = |facts: &mut UnitFacts, word: &str, next: Option<&str>| {
+        facts.transaction |= mssql_transaction(word, next);
+        facts.uses_database |= is_any(word, &["USE"]);
+        facts.drops |= is_any(word, &["DROP"]);
+    };
+    let mut prev = first;
+    for (seen, word) in (1..).zip(words) {
+        if defines && seen < 4 && is_any(word, MSSQL_MODULES) {
+            return UnitFacts::default();
+        }
+        note(&mut facts, prev, Some(word));
+        prev = word;
+    }
+    note(&mut facts, prev, None);
+    facts
+}
+
+/// Tables a SQL Server script turns `IDENTITY_INSERT` on for, as written.
+pub(crate) fn identity_inserts(sql: &str) -> Vec<&str> {
+    let mut lexer = Lexer::new(Engine::Mssql, sql, false);
+    let mut found = Vec::new();
+    let mut prev: Option<Token> = None;
+    let mut name: Option<Option<Range<usize>>> = None;
+    while let Some(token) = lexer.next_token() {
+        let set = prev.is_some_and(|p| is_word(sql, &p, "SET"));
+        prev = Some(token);
+        if set && is_word(sql, &token, "IDENTITY_INSERT") {
+            name = Some(None);
+            continue;
+        }
+        let on = is_word(sql, &token, "ON");
+        if on || is_word(sql, &token, "OFF") {
+            if let Some(span) = name.take().flatten().filter(|_| on) {
+                found.push(&sql[span]);
+            }
+        } else if let Some(span) = name.as_mut() {
+            *span = Some(span.as_ref().map_or(token.start, |s| s.start)..token.end);
+        }
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// MySQL view DDL without its `DEFINER=user@host` clause, which only a privileged user may restore.
+pub(crate) fn without_definer(engine: Engine, ddl: &str) -> String {
+    let mut lexer = Lexer::new(engine, ddl, is_mysql(engine));
+    let mut prev: Option<Token> = None;
+    let mut clause: Option<Range<usize>> = None;
+    while let Some(token) = lexer.next_token() {
+        if let Some(range) = clause.as_mut() {
+            if token.start != range.end {
+                break;
+            }
+            range.end = token.end;
+        } else if is_word(ddl, &token, "VIEW") {
+            break;
+        } else if token.kind == Kind::Punct(b'=') {
+            let definer = prev.filter(|p| is_word(ddl, p, "DEFINER"));
+            clause = definer.map(|p| p.start..token.end);
+        }
+        prev = Some(token);
+    }
+    match clause {
+        Some(range) => format!("{}{}", &ddl[..range.start], ddl[range.end..].trim_start()),
+        None => ddl.to_owned(),
+    }
+}
+
+/// Whether the SQL names `name`: as a bare word in any case, or quoted exactly.
+pub(crate) fn mentions(engine: Engine, sql: &str, name: &str) -> bool {
+    let mut lexer = Lexer::new(engine, sql, is_mysql(engine));
+    std::iter::from_fn(|| lexer.next_token()).any(|t| {
+        let text = &sql[t.start..t.end];
+        match t.kind {
+            Kind::Word => text.eq_ignore_ascii_case(name),
+            Kind::Quoted => unquote(engine, text).is_some_and(|n| n == name),
+            Kind::Punct(_) => false,
+        }
     })
 }
 
@@ -696,15 +906,17 @@ pub(crate) fn check_condition(engine: Engine, text: &str) -> Result<(), DbError>
 }
 
 pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
-    with_statements(
-        engine,
-        is_mysql(engine),
+    let mut splitter = Splitter::new(engine, is_mysql(engine), sql);
+    let mut tokens = Vec::new();
+    splitter.next_statement(|t| tokens.push(t))?;
+    if splitter.next_statement(|_| {}).is_some() {
+        return None;
+    }
+    Statement {
         sql,
-        |statements| match statements[..] {
-            [ref only] => only.edit_source(engine),
-            _ => None,
-        },
-    )
+        tokens: &tokens,
+    }
+    .edit_source(engine)
 }
 
 // Only Postgres (step savepoints) and SQLite (a nested BEGIN fails) act on this.
@@ -729,21 +941,17 @@ fn transaction_control(engine: Engine, word: &str, next: Option<&str>) -> bool {
 }
 
 pub(crate) fn controls_transaction(engine: Engine, sql: &str) -> bool {
-    with_statements(engine, is_mysql(engine), sql, |statements| {
-        statements.iter().any(|s| {
-            let mut words = s.words();
-            let first = words.next();
-            first.is_some_and(|word| transaction_control(engine, word, words.next()))
-        })
+    !all_statements(engine, is_mysql(engine), sql, |s| {
+        let mut words = s.words();
+        let first = words.next();
+        !first.is_some_and(|word| transaction_control(engine, word, words.next()))
     })
 }
 
 pub fn is_read_only_statement(engine: Engine, sql: &str) -> bool {
-    backslash_modes(engine).iter().all(|&backslash| {
-        with_statements(engine, backslash, sql, |statements| {
-            statements.iter().all(|s| s.read_only(engine))
-        })
-    })
+    backslash_modes(engine)
+        .iter()
+        .all(|&backslash| all_statements(engine, backslash, sql, |s| s.read_only(engine)))
 }
 
 #[cfg(test)]
@@ -754,6 +962,145 @@ mod tests {
     fn pieces(engine: Engine, sql: &str) -> Vec<&str> {
         let ranges = split_statements(engine, sql);
         ranges.into_iter().map(|r| &sql[r]).collect()
+    }
+
+    fn batches(engine: Engine, sql: &str) -> Vec<&str> {
+        let ranges = split_batches(engine, sql).unwrap();
+        ranges.into_iter().map(|r| &sql[r]).collect()
+    }
+
+    #[test]
+    fn sql_server_batches_end_at_go_lines_outside_strings_and_comments() {
+        let sql = "-- head\nCREATE TABLE t (a int)\nGO\n\nINSERT INTO t VALUES (N'x\nGO\ny'); \
+                   SELECT go FROM t\n  go  \n-- GO\nSELECT 'GO'\r\nGo -- next\r\n/*\nGO\n*/ SELECT 3";
+        assert_eq!(
+            batches(Mssql, sql),
+            [
+                "CREATE TABLE t (a int)",
+                "INSERT INTO t VALUES (N'x\nGO\ny'); SELECT go FROM t",
+                "SELECT 'GO'",
+                "SELECT 3",
+            ]
+        );
+        assert_eq!(
+            batches(Postgres, "SELECT 1; GO"),
+            pieces(Postgres, "SELECT 1; GO")
+        );
+    }
+
+    #[test]
+    fn sql_server_batch_repeats_are_refused_with_their_line() {
+        let err = split_batches(
+            Mssql,
+            "SELECT 1\nGO\nINSERT INTO t DEFAULT VALUES\n GO 2 -- twice\n",
+        );
+        assert_eq!(
+            err.unwrap_err().message,
+            "Line 4 repeats a batch with \"GO 2\", which restore does not run"
+        );
+        assert_eq!(batches(Mssql, "SELECT 1\nGO x\n"), ["SELECT 1\nGO x"]);
+    }
+
+    #[test]
+    fn transaction_control_is_found_where_it_would_run() {
+        for (engine, unit) in [
+            (Sqlite, "BEGIN TRANSACTION"),
+            (Sqlite, "commit"),
+            (Postgres, "START TRANSACTION ISOLATION LEVEL SERIALIZABLE"),
+            (Postgres, "END"),
+            (Postgres, "ROLLBACK TO SAVEPOINT a"),
+            (Mysql, "LOCK TABLES `t` WRITE"),
+            (Mariadb, "/*!40000 UNLOCK TABLES */"),
+            (
+                Mssql,
+                "SET NOCOUNT ON;\nBEGIN TRAN\nINSERT INTO t VALUES (1)\nCOMMIT",
+            ),
+            (Mssql, "IF @@TRANCOUNT > 0 ROLLBACK"),
+            (Mssql, "begin distributed transaction"),
+        ] {
+            assert!(unit_facts(engine, unit).transaction, "{engine:?}: {unit}");
+        }
+        for (engine, unit) in [
+            (
+                Postgres,
+                "CREATE FUNCTION f() RETURNS void AS $$ BEGIN COMMIT; END $$ LANGUAGE plpgsql",
+            ),
+            (Postgres, "DO $$ BEGIN PERFORM 1; END $$"),
+            (Postgres, "LOCK TABLE t"),
+            (
+                Sqlite,
+                "CREATE TRIGGER g AFTER INSERT ON t BEGIN DELETE FROM u; END",
+            ),
+            (Mysql, "SET FOREIGN_KEY_CHECKS=0"),
+            (Mssql, "IF 1 = 1 BEGIN INSERT INTO t VALUES ('COMMIT') END"),
+            (Mssql, "CREATE OR ALTER PROCEDURE p AS BEGIN TRAN; COMMIT"),
+            (Mssql, "SELECT [commit] FROM t -- ROLLBACK"),
+        ] {
+            assert!(!unit_facts(engine, unit).transaction, "{engine:?}: {unit}");
+        }
+    }
+
+    #[test]
+    fn units_that_switch_database_drop_objects_or_read_stdin_are_flagged() {
+        assert!(unit_facts(Mysql, "USE `other`").uses_database);
+        assert!(unit_facts(Mssql, "SET NOCOUNT ON;\nUSE [other];\nSELECT 1").uses_database);
+        assert!(!unit_facts(Mssql, "SELECT [use] FROM t").uses_database);
+        assert!(unit_facts(Postgres, "DROP TABLE IF EXISTS t").drops);
+        assert!(!unit_facts(Postgres, "SELECT 'DROP TABLE t'").drops);
+        let mssql_drop = "IF OBJECT_ID(N'[dbo].[t]', N'U') IS NOT NULL DROP TABLE [dbo].[t]";
+        assert!(unit_facts(Mssql, mssql_drop).drops);
+        assert!(!unit_facts(Mssql, "CREATE PROCEDURE p AS DROP TABLE t").drops);
+        assert!(unit_facts(Postgres, "COPY public.t (a, b) FROM stdin").copy_from_stdin);
+        assert!(!unit_facts(Postgres, "COPY t TO STDOUT").copy_from_stdin);
+        assert!(!unit_facts(Postgres, "COPY t FROM '/tmp/t.csv'").copy_from_stdin);
+        assert!(!unit_facts(Mysql, "COPY t FROM stdin").copy_from_stdin);
+    }
+
+    #[test]
+    fn definer_clauses_are_cut_from_view_ddl() {
+        let ddl =
+            "CREATE ALGORITHM=UNDEFINED DEFINER=`ro ot`@`%` SQL SECURITY DEFINER VIEW `v` AS \
+                   select 'DEFINER=x' AS `a`";
+        assert_eq!(
+            without_definer(Mysql, ddl),
+            "CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `v` AS select 'DEFINER=x' AS `a`"
+        );
+        let plain = "CREATE VIEW v AS SELECT 1 AS definer";
+        assert_eq!(without_definer(Mariadb, plain), plain);
+        assert_eq!(
+            without_definer(Mariadb, "CREATE DEFINER=root@localhost VIEW v AS SELECT 1"),
+            "CREATE VIEW v AS SELECT 1"
+        );
+    }
+
+    #[test]
+    fn mentions_match_bare_words_in_any_case_and_quoted_names_exactly() {
+        let ddl =
+            "CREATE VIEW \"Top\" AS SELECT * FROM base_view JOIN \"Odd\" USING (id) -- other_view";
+        assert!(mentions(Postgres, ddl, "BASE_VIEW"));
+        assert!(mentions(Postgres, ddl, "Odd"));
+        assert!(!mentions(Postgres, ddl, "odd"));
+        assert!(!mentions(Postgres, ddl, "other_view"));
+        assert!(!mentions(Postgres, "SELECT 'base_view'", "base_view"));
+    }
+
+    #[test]
+    fn splitting_a_large_script_streams_its_statements() {
+        let script = "INSERT INTO t VALUES (1, 'a;b');\n".repeat(20_000);
+        let ranges = split_statements(Sqlite, &script);
+        assert_eq!(ranges.len(), 20_000);
+        assert_eq!(
+            &script[ranges[19_999].clone()],
+            "INSERT INTO t VALUES (1, 'a;b')"
+        );
+    }
+
+    #[test]
+    fn identity_inserts_turned_on_are_listed_once() {
+        let sql = "SET IDENTITY_INSERT [dbo].[a b] ON;\nINSERT INTO x VALUES ('SET IDENTITY_INSERT y ON');\n\
+                   SET IDENTITY_INSERT [dbo].[a b] OFF;\nset identity_insert c on\n\
+                   -- SET IDENTITY_INSERT d ON\nSET IDENTITY_INSERT [dbo].[a b] ON";
+        assert_eq!(identity_inserts(sql), ["[dbo].[a b]", "c"]);
     }
 
     #[test]

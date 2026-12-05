@@ -1,36 +1,26 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { Connection } from "@/types";
 import type { DbColumnNode } from "@/services/database";
-import { isBusy, schemaOf, useDatabaseStore, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
-import { readingFile, useDatabaseImportStore, useImportState } from "@/stores/databaseImportStore";
+import { schemaOf, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { useDatabaseImportStore, useImportState } from "@/stores/databaseImportStore";
+import { busyElsewhere, readingFile } from "@/stores/databaseToolRun";
 import { importBlocker } from "@/lib/database/importModel";
 import { tableLabel as labelOf, type TableRef } from "@/lib/database/sql";
 import { FormSelect } from "@/components/shared/FormSelect";
-import { CheckboxBox } from "@/components/shared/Checkbox";
-import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { CARD_PANE } from "@/components/shared/paneFrame";
-import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber } from "@/utils/localeFormat";
 import { useLoadSchemas } from "../../shared/useLoadSchemas";
-import { useProductionConfirm } from "../../shared/useProductionConfirm";
+import { confirmMessage, useProductionConfirm } from "../../shared/useProductionConfirm";
 import { ImportFile } from "./ImportFile";
 import { ImportMapping } from "./ImportMapping";
 import { ImportOutcome, ImportProgress } from "./ImportOutcome";
 import { ImportPreview } from "./ImportPreview";
+import { ToolIdleFooter, ToolLayout, ToolOption, ToolRunButton, ToolSection as Section } from "../shared/ToolFrame";
+import type { ToolViewProps } from "../ToolTabView";
 
 const NO_COLUMNS: DbColumnNode[] = [];
 
 const tableValue = (ref: TableRef) => JSON.stringify([ref.schema, ref.table]);
-
-function Section({ title, className = "shrink-0", children }: { title: string; className?: string; children: ReactNode }) {
-  return (
-    <section className={`flex flex-col ${className}`}>
-      <h3 className="px-1 pb-1.5 text-xs font-semibold text-(--t-text-secondary)">{title}</h3>
-      <div className={`flex flex-col flex-1 min-h-0 ${CARD_PANE}`}>{children}</div>
-    </section>
-  );
-}
 
 function useTargetTables(session: DbSessionState, database: string | null) {
   const { tree } = schemaOf(session, database);
@@ -40,14 +30,7 @@ function useTargetTables(session: DbSessionState, database: string | null) {
   );
 }
 
-export function ImportTool({ sessionId, session, tab, connection, connected, layout }: {
-  sessionId: string;
-  session: DbSessionState;
-  tab: DbQueryTab;
-  connection: Connection;
-  connected: boolean;
-  layout: "desktop" | "mobile";
-}) {
+export function ImportTool({ sessionId, session, tab, connection, connected, layout }: ToolViewProps) {
   const { t } = useTranslation();
   const state = useImportState(tab.id);
   const setTarget = useDatabaseImportStore((s) => s.setTarget);
@@ -79,26 +62,19 @@ export function ImportTool({ sessionId, session, tab, connection, connected, lay
     mapped: mapping.length,
     readOnly: !!settings?.read_only,
     connected,
-    busy: isBusy(session) && !running,
+    busy: busyElsewhere(session, phase),
     inspecting: readingFile(phase),
   });
   const blocked = blockedKey && t(blockedKey);
 
   const environment = settings?.environment;
-  const message = [
-    environment === "production" && t("database.import.productionMessage", {
-      table: tableLabel,
-      name: connectionDisplayName(connection),
-      environment: t(`database.form.environment.${environment}`),
-    }),
-    state.replace && t("database.import.replaceMessage", { table: tableLabel }),
-  ].filter(Boolean).join(" ");
+  const message = confirmMessage(t, connection, "database.import.productionMessage", { table: tableLabel },
+    state.replace && t("database.import.replaceMessage", { table: tableLabel }));
   const confirm = useProductionConfirm(environment, () => { if (ref) void run(sessionId, tab.id, ref, tab.database); }, message, {
     confirmLabel: t("database.import.button"),
     productionTitle: t("database.import.productionTitle"),
     ask: state.replace ? t("database.import.replaceTitle", { table: tableLabel }) : undefined,
   });
-  const request = () => { if (!blocked) confirm.request(); };
 
   const pickTable = (value: string) => {
     const [schema, table] = JSON.parse(value) as [string, string];
@@ -140,42 +116,20 @@ export function ImportTool({ sessionId, session, tab, connection, connected, lay
     </Section>
   );
 
-  const previewSection = (
-    <Section title={t("database.import.preview")} className={mobile ? "h-80 shrink-0" : "flex-1 min-w-0 min-h-0"}>
-      <ImportPreview engine={session.engine} preview={preview} mapping={mapping} targets={targets} />
-    </Section>
-  );
-
   const replaceOption = (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={state.replace}
-      aria-disabled={!!busy || undefined}
-      title={busy}
-      onClick={() => setReplace(tab.id, !state.replace)}
-      className={`flex items-start gap-2.5 shrink-0 px-3 py-2.5 text-left ${CARD_PANE} aria-disabled:opacity-50`}
-    >
-      <span className="mt-0.5"><CheckboxBox checked={state.replace} /></span>
-      <span className="min-w-0">
-        <span className="block text-sm font-medium text-(--t-status-error)">{t("database.import.replace")}</span>
-        <span className="block text-xs text-(--t-text-dim)">{t("database.import.replaceHint")}</span>
-      </span>
-    </button>
+    <ToolOption
+      checked={state.replace}
+      label={t("database.import.replace")}
+      hint={t("database.import.replaceHint")}
+      reason={busy}
+      danger
+      className={CARD_PANE}
+      onChange={(on) => setReplace(tab.id, on)}
+    />
   );
 
   const importButton = (label: string, icon: string) => (
-    <ToolbarButton
-      data-import-run
-      variant="accent"
-      icon={icon}
-      iconSize={16}
-      label={label}
-      className={mobile ? "w-full justify-center" : ""}
-      aria-disabled={!!blocked || undefined}
-      title={blocked ?? undefined}
-      onClick={request}
-    />
+    <ToolRunButton data-import-run label={label} icon={icon} blocked={blocked} mobile={mobile} onRun={confirm.request} />
   );
 
   let footer: ReactNode;
@@ -186,39 +140,23 @@ export function ImportTool({ sessionId, session, tab, connection, connected, lay
       <ImportOutcome
         state={state}
         onOpen={() => { if (ref) void openTable(sessionId, ref, "data", tab.database); }}
-        retry={importButton(t("database.import.tryAgain"), "lucide:rotate-ccw")}
+        retry={importButton(t("database.tools.tryAgain"), "lucide:rotate-ccw")}
       />
     );
   } else {
-    footer = (
-      <div className={`flex gap-3 ${mobile ? "flex-col-reverse items-stretch" : "items-center justify-end"}`}>
-        {blocked && <span className="min-w-0 text-xs text-(--t-text-dim)">{blocked}</span>}
-        {importButton(runLabel, "lucide:file-up")}
-      </div>
-    );
+    footer = <ToolIdleFooter blocked={blocked} mobile={mobile}>{importButton(runLabel, "lucide:file-up")}</ToolIdleFooter>;
   }
 
   return (
-    <div data-db-import role="region" aria-label={t("database.tools.import.title")} className="flex flex-col flex-1 min-h-0">
-      {mobile ? (
-        <div className="flex flex-col flex-1 min-h-0 gap-4 p-4 overflow-y-auto">
-          {targetSection}{fileSection}{columnsSection}{previewSection}{replaceOption}
-        </div>
-      ) : (
-        <div className="flex flex-1 min-h-0 gap-3 p-3">
-          <div className="flex flex-col gap-3 w-[420px] max-w-[45%] shrink-0 min-h-0 overflow-y-auto">
-            {targetSection}{fileSection}{columnsSection}{replaceOption}
-          </div>
-          {previewSection}
-        </div>
-      )}
-      <footer
-        className={`shrink-0 border-t border-t-(--t-border) ${mobile ? "px-4 pt-3" : "px-3 py-2.5"}`}
-        style={mobile ? { paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" } : undefined}
-      >
-        {footer}
-      </footer>
-      {confirm.dialog}
-    </div>
+    <ToolLayout
+      data-db-import
+      label={t("database.tools.import.title")}
+      mobile={mobile}
+      side={<>{targetSection}{fileSection}{columnsSection}</>}
+      main={{ title: t("database.import.preview"), body: <ImportPreview engine={session.engine} preview={preview} mapping={mapping} targets={targets} /> }}
+      trailing={replaceOption}
+      footer={footer}
+      dialog={confirm.dialog}
+    />
   );
 }

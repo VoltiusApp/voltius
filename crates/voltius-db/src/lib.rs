@@ -1,5 +1,6 @@
 mod browse;
 mod describe;
+mod dump;
 mod edit;
 mod error;
 mod export;
@@ -9,6 +10,7 @@ mod mysql;
 mod net;
 mod objects;
 mod postgres;
+mod restore;
 mod session;
 mod sql;
 mod sqlite;
@@ -26,6 +28,7 @@ pub use browse::{Condition, FilterOp, RowFilter, RowsChunk, RowsRequest, SortKey
 pub use describe::{
     ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail, TableDetails,
 };
+pub use dump::{dump, DumpObject, DumpProgress, DumpRequest, DumpSummary};
 pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
 pub use error::{DbError, DbErrorKind};
 pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef};
@@ -34,6 +37,10 @@ pub use import::{
     ImportRequest, ImportSummary, NullMarker,
 };
 pub use objects::{ObjectKind, ObjectRef};
+pub use restore::{
+    inspect_script, RestoreError, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
+    RestoreSummary,
+};
 pub use session::{Canceller, Session};
 pub use sql::{is_read_only_statement, quote_ident, split_statements, EditSource};
 pub use value::{Collected, Value};
@@ -305,5 +312,14 @@ mod send_bounds {
         cancel: &std::sync::atomic::AtomicBool,
     ) {
         is_send(&import_table(session, req, path, format, cancel, |_| {}));
+    }
+
+    #[allow(dead_code)]
+    fn dump_is_send(
+        session: &mut dyn Session,
+        req: &DumpRequest,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) {
+        is_send(&dump(session, req, Vec::new(), cancel, |_| {}));
     }
 }

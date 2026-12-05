@@ -84,6 +84,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   const viewRef = useRef<EditorView | null>(null);
   const [view, setView] = useState<View>("tables");
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [browsing, setBrowsing] = useState<string | null | undefined>(undefined);
   const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected);
   const { toolTab, leaveTool } = useToolScreen(sessionId, session, () => setView("results"));
   const drafted = !!session && activeTab(session).pendingDraft !== null;
@@ -137,7 +138,15 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
               />
             </div>
             {view === "tables" && (
-              <TablesView sessionId={sessionId} session={session} connected={connected} toolChoices={toolChoices} onOpened={setView} />
+              <TablesView
+                sessionId={sessionId}
+                session={session}
+                browsing={browsing}
+                onBrowse={setBrowsing}
+                connected={connected}
+                toolChoices={toolChoices}
+                onOpened={setView}
+              />
             )}
             {/* Query and Results act on query tabs only; a tool tab is covered by its own screen. */}
             {view === "query" && !toolTab && (
@@ -152,7 +161,12 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
         <MobileToolScreen sessionId={sessionId} session={session} tab={toolTab} connection={connection} connected={connected} onBack={leaveTool} />
       )}
       {toolsOpen && (
-        <ActionSheet title={t("database.tools.menu")} attr="mobile-db-tool-choice" choices={toolChoices()} onClose={() => setToolsOpen(false)} />
+        <ActionSheet
+          title={t("database.tools.menu")}
+          attr="mobile-db-tool-choice"
+          choices={session ? toolChoices({ database: browsedDatabase(session, browsing).database }, "any") : []}
+          onClose={() => setToolsOpen(false)}
+        />
       )}
     </div>
   );
@@ -195,9 +209,17 @@ function SearchMoreRow({ more, disabledReason, onSearch }: { more: MoreDatabases
   );
 }
 
-export function TablesView({ sessionId, session, connected, toolChoices, onOpened }: {
-  sessionId: string; session: DbSessionState; connected: boolean; toolChoices: (target?: TableTarget) => ActionChoice[];
-  onOpened: (view: "query" | "results") => void;
+/** The database the Tables view browses: the one picked there, else the active tab's. */
+function browsedDatabase(session: DbSessionState, browsing: string | null | undefined) {
+  const entries = databaseEntries(session.engine, session.databases);
+  const wanted = browsing === undefined ? activeDatabase(session) : browsing;
+  const entry = entries?.find((e) => e.database === wanted) ?? entries?.[0];
+  return { entries, entry, database: entry?.database ?? null };
+}
+
+export function TablesView({ sessionId, session, browsing, onBrowse, connected, toolChoices, onOpened }: {
+  sessionId: string; session: DbSessionState; browsing: string | null | undefined; onBrowse: (database: string | null) => void;
+  connected: boolean; toolChoices: (target?: TableTarget) => ActionChoice[]; onOpened: (view: "query" | "results") => void;
 }) {
   const { t } = useTranslation();
   const openTable = useDatabaseStore((s) => s.openTable);
@@ -210,10 +232,7 @@ export function TablesView({ sessionId, session, connected, toolChoices, onOpene
   const [actionsFor, setActionsFor] = useState<DbTableNode | null>(null);
   const [objectActions, setObjectActions] = useState<SchemaObject | null>(null);
   const [savedActions, setSavedActions] = useState<SavedObject | null>(null);
-  const [browsing, setBrowsing] = useState(() => activeDatabase(session));
-  const entries = databaseEntries(session.engine, session.databases);
-  const entry = entries?.find((e) => e.database === browsing) ?? entries?.[0];
-  const database = entry?.database ?? null;
+  const { entries, entry, database } = browsedDatabase(session, browsing);
   useLoadSchemas(sessionId, connected, [database]);
   const { tree } = schemaOf(session, database);
   const schemas = tree?.schemas ?? [];
@@ -399,7 +418,7 @@ export function TablesView({ sessionId, session, connected, toolChoices, onOpene
           attr="mobile-db-database"
           options={entries.map((e) => ({ value: dbKey(e.database), label: e.name, sublabel: e.isDefault ? t("database.workspace.explorer.default") : undefined }))}
           value={dbKey(entry.database)}
-          onPick={(key) => { setBrowsing(entries.find((e) => dbKey(e.database) === key)?.database ?? null); setPicked(null); }}
+          onPick={(key) => { onBrowse(entries.find((e) => dbKey(e.database) === key)?.database ?? null); setPicked(null); }}
           onClose={() => setPicking(null)}
         />
       )}

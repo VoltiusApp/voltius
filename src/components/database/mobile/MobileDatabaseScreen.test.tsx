@@ -33,7 +33,7 @@ const actions = { openDefinition: vi.fn(), openTable: vi.fn(), loadSchema: vi.fn
 const onOpened = vi.fn();
 
 const view = (connected = true) =>
-  <TablesView sessionId={ID} session={useDatabaseStore.getState().sessions[ID]} connected={connected} toolChoices={() => []} onOpened={onOpened} />;
+  <TablesView sessionId={ID} session={useDatabaseStore.getState().sessions[ID]} browsing={undefined} onBrowse={() => {}} connected={connected} toolChoices={() => []} onOpened={onOpened} />;
 const show = (connected = true) => render(view(connected));
 const tap = (id: string) => fireEvent.click(document.querySelector(`[data-mobile-db-object-actions="${id}"]`) as HTMLElement);
 const choice = (slug: string) => document.querySelector(`[data-mobile-db-object-action="${slug}"]`) as HTMLButtonElement | null;

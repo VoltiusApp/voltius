@@ -3,6 +3,7 @@ use crate::describe::{describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
 use crate::import::{self, CsvRows, ImportProgress, ImportRequest, ImportSummary};
 use crate::objects;
+use crate::restore::{self, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary};
 use crate::sql::{controls_transaction, edit_source, is_read_only_statement, EditSource};
 use crate::value::{opt_text, TEXT_PREVIEW_BYTES};
 use crate::{
@@ -74,6 +75,14 @@ pub trait Session: Send {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(ImportProgress) + Send),
     ) -> Result<ImportSummary, DbError>;
+    /// Runs a script statement by statement (SQL Server: batch by batch between `GO` lines).
+    async fn restore_script(
+        &mut self,
+        script: &RestoreScript,
+        opts: &RestoreOptions,
+        cancel: &AtomicBool,
+        progress: &mut (dyn FnMut(RestoreProgress) + Send),
+    ) -> Result<RestoreSummary, DbError>;
     fn canceller(&self) -> Canceller;
     async fn close(self: Box<Self>);
 }
@@ -214,8 +223,23 @@ fn open_transaction() -> DbError {
     DbError::new(DbErrorKind::Other, message)
 }
 
+const MSSQL_BEGIN: &str = "SELECT CASE WHEN @@OPTIONS & 16384 = 0 THEN 1 ELSE 0 END; \
+    SET XACT_ABORT ON; BEGIN TRANSACTION";
+
+// Without XACT_ABORT a failed batch leaves the transaction open, so a savepoint can undo just it.
+pub(crate) const MSSQL_BEGIN_LENIENT: &str =
+    "SELECT CASE WHEN @@OPTIONS & 16384 = 0 THEN 0 ELSE 1 END; \
+    SET XACT_ABORT OFF; BEGIN TRANSACTION";
+
+pub(crate) async fn no_open_transaction<D: Driver>(driver: &mut D) -> Result<(), DbError> {
+    if driver.in_transaction().await? != TxStatus::Idle {
+        return Err(open_transaction());
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy)]
-struct Tx {
+pub(crate) struct Tx {
     begin: &'static str,
     commit: &'static str,
     rollback: &'static str,
@@ -226,7 +250,7 @@ struct Tx {
 
 impl Tx {
     // A read-only run commits nothing: both of its endings roll back.
-    fn new(engine: Engine, read_only: bool, refuse_open: bool) -> Self {
+    pub(crate) fn new(engine: Engine, read_only: bool, refuse_open: bool) -> Self {
         let pick = |read: &'static str, write: &'static str| if read_only { read } else { write };
         let (begin, commit, rollback, restore) = match engine {
             Engine::Postgres => (
@@ -242,8 +266,7 @@ impl Tx {
                 None,
             ),
             Engine::Mssql => (
-                "SELECT CASE WHEN @@OPTIONS & 16384 = 0 THEN 1 ELSE 0 END; \
-                 SET XACT_ABORT ON; BEGIN TRANSACTION",
+                MSSQL_BEGIN,
                 "COMMIT TRANSACTION",
                 MSSQL_ROLLBACK,
                 Some("SET XACT_ABORT OFF"),
@@ -265,9 +288,23 @@ impl Tx {
         }
     }
 
-    async fn begin<D: Driver>(self, driver: &mut D) -> Result<Option<&'static str>, DbError> {
-        if self.refuse_open && driver.in_transaction().await? != TxStatus::Idle {
-            return Err(open_transaction());
+    pub(crate) fn lenient(self, engine: Engine) -> Self {
+        match engine {
+            Engine::Mssql => Self {
+                begin: MSSQL_BEGIN_LENIENT,
+                restore: Some("SET XACT_ABORT ON"),
+                ..self
+            },
+            _ => self,
+        }
+    }
+
+    pub(crate) async fn begin<D: Driver>(
+        self,
+        driver: &mut D,
+    ) -> Result<Option<&'static str>, DbError> {
+        if self.refuse_open {
+            no_open_transaction(driver).await?;
         }
         match self.restore {
             Some(restore) => Ok(driver.scalar(self.begin).await?.truthy().then_some(restore)),
@@ -275,7 +312,7 @@ impl Tx {
         }
     }
 
-    async fn end<D: Driver, T>(
+    pub(crate) async fn end<D: Driver, T>(
         self,
         driver: &mut D,
         restore: Option<&'static str>,
@@ -287,6 +324,10 @@ impl Tx {
             self.rollback
         };
         let mut ended = driver.batch(finish).await;
+        // SQLite keeps the transaction open when COMMIT fails on a deferred foreign key.
+        if ended.is_err() && finish != self.rollback {
+            let _ = driver.batch(self.rollback).await;
+        }
         if let (Some(restore), Ok(())) = (restore, &ended) {
             ended = driver.batch(restore).await;
         }
@@ -304,7 +345,7 @@ fn transaction_end(engine: Engine, commit: bool) -> &'static str {
 }
 
 #[derive(Clone, Copy)]
-struct Step {
+pub(crate) struct Step {
     begin: &'static str,
     undo: &'static str,
     release: Option<&'static str>,
@@ -360,7 +401,7 @@ impl Step {
 }
 
 #[derive(Clone, Copy)]
-enum Guard {
+pub(crate) enum Guard {
     Tx(Tx),
     Step(Step),
 }
@@ -368,14 +409,17 @@ enum Guard {
 const UNGUARDED: Option<Guard> = None;
 
 impl Guard {
-    async fn begin<D: Driver>(self, driver: &mut D) -> Result<Option<&'static str>, DbError> {
+    pub(crate) async fn begin<D: Driver>(
+        self,
+        driver: &mut D,
+    ) -> Result<Option<&'static str>, DbError> {
         match self {
             Self::Tx(tx) => tx.begin(driver).await,
             Self::Step(step) => step.begin(driver).await.map(|()| None),
         }
     }
 
-    async fn end<D: Driver, T>(
+    pub(crate) async fn end<D: Driver, T>(
         self,
         driver: &mut D,
         restore: Option<&'static str>,
@@ -400,6 +444,7 @@ macro_rules! guarded {
         }
     };
 }
+pub(crate) use guarded;
 
 pub(crate) async fn bound_rows<D: Driver>(
     driver: &mut D,
@@ -564,10 +609,12 @@ async fn import_into<D: Driver>(
 ) -> Result<ImportSummary, DbError> {
     let started = Instant::now();
     let types = table_types(driver, engine, &req.table.schema, &req.table.table).await?;
-    let tx = Tx::new(engine, false, true);
-    let restore = tx.begin(driver).await?;
-    let result = insert_batches(driver, engine, req, &types, rows, cancel, progress).await;
-    let (inserted, replaced) = tx.end(driver, restore, result).await?;
+    let tx = Some(Guard::Tx(Tx::new(engine, false, true)));
+    let (inserted, replaced) = guarded!(
+        driver,
+        tx,
+        insert_batches(driver, engine, req, &types, rows, cancel, progress)
+    )?;
     Ok(ImportSummary {
         rows: inserted,
         replaced,
@@ -591,15 +638,23 @@ async fn lookup_schema<D: Driver>(
 
 type TypesKey = (String, String);
 
+/// Runs `$work` on `$conn`'s driver behind its gate and settles the result.
+macro_rules! gated {
+    ($conn:ident, |$driver:ident, $engine:ident| $work:expr) => {{
+        let ($engine, gate) = ($conn.engine, $conn.gate.clone());
+        let $driver = $conn.driver()?;
+        let result = gate.run($work).await;
+        $conn.settle(result)
+    }};
+}
+
 /// Runs `$work` like `guarded!` on `$conn`'s driver, behind its gate, and settles the result.
 macro_rules! driving {
     ($conn:ident, $guard:expr, |$driver:ident, $engine:ident| $work:expr) => {{
-        let ($engine, gate, guard) = ($conn.engine, $conn.gate.clone(), $guard);
-        let $driver = $conn.driver()?;
-        let result = gate
-            .run(async move { guarded!($driver, guard, $work) })
-            .await;
-        $conn.settle(result)
+        let guard = $guard;
+        gated!($conn, |$driver, $engine| async move {
+            guarded!($driver, guard, $work)
+        })
     }};
 }
 
@@ -1295,10 +1350,24 @@ impl<D: Driver> Session for Conn<D> {
         if self.read_only {
             return Err(read_only_session());
         }
-        let (engine, gate) = (self.engine, self.gate.clone());
-        let work = import_into(self.driver()?, engine, req, rows, cancel, progress);
-        let result = gate.run(work).await;
-        self.settle(result)
+        gated!(self, |driver, engine| import_into(
+            driver, engine, req, rows, cancel, progress
+        ))
+    }
+
+    async fn restore_script(
+        &mut self,
+        script: &RestoreScript,
+        opts: &RestoreOptions,
+        cancel: &AtomicBool,
+        progress: &mut (dyn FnMut(RestoreProgress) + Send),
+    ) -> Result<RestoreSummary, DbError> {
+        if self.read_only {
+            return Err(read_only_session());
+        }
+        gated!(self, |driver, engine| restore::run_script(
+            driver, engine, script, opts, cancel, progress
+        ))
     }
 
     fn canceller(&self) -> Canceller {
@@ -1475,7 +1544,7 @@ fn build_tree(engine: Engine, collected: Collected) -> SchemaTree {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn row(cells: [&str; 8]) -> Vec<Value> {
@@ -1589,22 +1658,27 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct Script {
-        log: Vec<String>,
-        fails: Option<DbErrorKind>,
-        open: bool,
-        failed: bool,
-        affected: u64,
+    pub(crate) struct Script {
+        pub(crate) log: Vec<String>,
+        pub(crate) fails: Option<DbErrorKind>,
+        pub(crate) open: bool,
+        pub(crate) failed: bool,
+        pub(crate) affected: u64,
+        pub(crate) answers: Vec<(&'static str, &'static str)>,
     }
 
     #[async_trait::async_trait]
     impl Driver for Script {
-        async fn run(&mut self, sql: &str, _: &mut Out<'_>) -> Result<(), DbError> {
+        async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
             self.log.push(sql.to_owned());
             if matches!(sql, "COMMIT" | "ROLLBACK") {
                 (self.open, self.failed) = (false, false);
             }
-            match self.fails.filter(|_| sql == "q") {
+            if let Some(&(_, answer)) = self.answers.iter().find(|(q, _)| *q == sql) {
+                out.begin(Vec::new());
+                out.push(|| vec![Value::Text(answer.into())]);
+            }
+            match self.fails.filter(|_| sql.ends_with('q')) {
                 Some(kind) => Err(DbError::new(kind, "boom")),
                 None => Ok(()),
             }

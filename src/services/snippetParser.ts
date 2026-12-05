@@ -1,3 +1,5 @@
+import { isoDate, isoTime } from "@/utils/isoDate";
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export type VarType = "text" | "number" | "password" | "boolean" | "choice";
@@ -105,16 +107,10 @@ function resolveDynamicVar(name: string, ctx: DynamicContext): string {
     case "connection.host": return ctx.connectionHost;
     case "connection.username": return ctx.connectionUsername;
     case "connection.name": return ctx.connectionName;
-    case "date": {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    }
+    case "date": return isoDate(new Date());
     case "datetime": {
       const d = new Date();
-      return [
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
-        `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`,
-      ].join(" ");
+      return `${isoDate(d)} ${isoTime(d)}`;
     }
     case "timestamp": return String(Math.floor(Date.now() / 1000));
     case "clipboard": return ctx.clipboard ?? "";

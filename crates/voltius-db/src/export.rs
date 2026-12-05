@@ -1,3 +1,4 @@
+use crate::describe::quoted_list;
 use crate::sql::{quote_ident, quote_qualified};
 use crate::value::hex;
 use crate::{
@@ -8,6 +9,9 @@ use std::fmt::Write as _;
 use std::io::{self, Write};
 
 const EXPORT_BATCH_ROWS: usize = 1000;
+// SQL Server takes at most 1000 rows per VALUES list.
+const INSERT_ROWS: usize = 500;
+const INSERT_BYTES: usize = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -97,6 +101,10 @@ pub struct ExportWriter<W, P> {
     failed: Option<io::Error>,
     progress: P,
     stop: Option<Canceller>,
+    overriding: bool,
+    grouped: bool,
+    open_rows: usize,
+    open_bytes: usize,
 }
 
 impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
@@ -112,6 +120,44 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
             failed: None,
             progress,
             stop: None,
+            overriding: false,
+            grouped: false,
+            open_rows: 0,
+            open_bytes: 0,
+        }
+    }
+
+    fn values(&self, row: &[Value]) -> String {
+        let values: Vec<String> = row.iter().map(|v| sql_literal(self.engine, v)).collect();
+        values.join(", ")
+    }
+
+    fn grouped_row(&mut self, row: &[Value]) {
+        let lead = if self.open_rows == 0 {
+            format!("{}\n", self.insert)
+        } else {
+            ",\n".to_owned()
+        };
+        let text = format!("{lead}({})", self.values(row));
+        self.open_rows += 1;
+        self.open_bytes += text.len();
+        self.write(&text);
+        if self.open_rows >= INSERT_ROWS || self.open_bytes >= INSERT_BYTES {
+            self.close_insert();
+        }
+    }
+
+    // SQL Server restores batch by batch, so each grouped INSERT is its own cancellable batch.
+    fn close_insert(&mut self) {
+        if self.open_rows > 0 {
+            let end = if self.engine == Engine::Mssql {
+                ";\nGO\n"
+            } else {
+                ";\n"
+            };
+            self.write(end);
+            self.open_rows = 0;
+            self.open_bytes = 0;
         }
     }
 
@@ -137,10 +183,7 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
                 line.push_str("}\n");
                 line
             }
-            ExportFormat::Sql => {
-                let values: Vec<String> = row.iter().map(|v| sql_literal(self.engine, v)).collect();
-                format!("{}{});\n", self.insert, values.join(", "))
-            }
+            ExportFormat::Sql => format!("{} ({});\n", self.insert, self.values(row)),
         }
     }
 
@@ -157,6 +200,7 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
     }
 
     pub fn finish(mut self) -> io::Result<u64> {
+        self.close_insert();
         match self.failed.take() {
             Some(e) => Err(e),
             None => self.out.flush().map(|()| self.rows),
@@ -166,6 +210,7 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
 
 impl<W: Write + Send, P: FnMut(u64) + Send> ResultSink for ExportWriter<W, P> {
     fn begin_result(&mut self, columns: Vec<Column>) {
+        self.close_insert();
         self.columns = columns.into_iter().map(|c| c.name).collect();
         match self.format {
             ExportFormat::Csv => {
@@ -178,8 +223,13 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ResultSink for ExportWriter<W, P> {
                     .iter()
                     .map(|c| quote_ident(self.engine, c))
                     .collect();
+                let values = if self.overriding {
+                    "OVERRIDING SYSTEM VALUE VALUES"
+                } else {
+                    "VALUES"
+                };
                 self.insert = format!(
-                    "INSERT INTO {} ({}) VALUES (",
+                    "INSERT INTO {} ({}) {values}",
                     self.target,
                     names.join(", ")
                 );
@@ -190,12 +240,28 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ResultSink for ExportWriter<W, P> {
 
     fn rows(&mut self, rows: Vec<Vec<Value>>) {
         for row in &rows {
-            let line = self.line(row);
-            self.write(&line);
+            if self.grouped && self.format == ExportFormat::Sql {
+                self.grouped_row(row);
+            } else {
+                let line = self.line(row);
+                self.write(&line);
+            }
         }
         self.rows += rows.len() as u64;
         (self.progress)(self.rows);
     }
+}
+
+pub(crate) fn write_failed(e: io::Error) -> DbError {
+    DbError::new(DbErrorKind::Other, format!("Cannot write the file: {e}"))
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Selection {
+    pub columns: Vec<String>,
+    pub overriding: bool,
+    pub target: Option<String>,
+    pub grouped: bool,
 }
 
 pub async fn export_table<W: Write + Send, P: FnMut(u64) + Send>(
@@ -205,22 +271,37 @@ pub async fn export_table<W: Write + Send, P: FnMut(u64) + Send>(
     out: W,
     progress: P,
 ) -> Result<u64, DbError> {
+    let all = Selection::default();
+    export_rows(session, table, &all, format, out, progress).await
+}
+
+pub(crate) async fn export_rows<W: Write + Send, P: FnMut(u64) + Send>(
+    session: &mut dyn Session,
+    table: &TableRef,
+    selection: &Selection,
+    format: ExportFormat,
+    out: W,
+    progress: P,
+) -> Result<u64, DbError> {
     let engine = session.engine();
-    let target = table.quoted(engine);
-    let sql = format!("SELECT * FROM {target}");
+    let source = table.quoted(engine);
+    let columns = if selection.columns.is_empty() {
+        "*".to_owned()
+    } else {
+        quoted_list(engine, &selection.columns)
+    };
+    let sql = format!("SELECT {columns} FROM {source}");
+    let target = selection.target.clone().unwrap_or(source);
     let mut writer = ExportWriter::new(out, format, engine, target, progress);
     writer.stop = Some(session.canceller());
+    writer.overriding = selection.overriding;
+    writer.grouped = selection.grouped;
     let opts = ExecOptions {
         whole_values: true,
         ..ExecOptions::rows(usize::MAX, EXPORT_BATCH_ROWS)
     };
     let ran = session.execute(&sql, &opts, &mut writer).await;
-    let written = writer.finish().map_err(|e| {
-        DbError::new(
-            DbErrorKind::Other,
-            format!("writing the export failed: {e}"),
-        )
-    })?;
+    let written = writer.finish().map_err(write_failed)?;
     ran.map(|_| written)
 }
 
@@ -313,6 +394,63 @@ mod tests {
         let (mssql, _) = export(ExportFormat::Sql, Engine::Mssql, sample());
         assert!(mssql.contains("VALUES (NULL, N'', NULL);"));
         assert!(mssql.ends_with("VALUES (1.5, N'it''s é\\', 1);\n"));
+    }
+
+    #[test]
+    fn sql_can_override_generated_identity_values() {
+        let mut out = Vec::new();
+        let target = "\"t\"".to_owned();
+        let mut writer = ExportWriter::new(
+            &mut out,
+            ExportFormat::Sql,
+            Engine::Postgres,
+            target,
+            |_| {},
+        );
+        writer.overriding = true;
+        writer.begin_result(vec![Column {
+            name: "id".into(),
+            type_name: String::new(),
+        }]);
+        writer.rows(vec![vec![Value::Int(1)]]);
+        writer.finish().unwrap();
+        let expected = "INSERT INTO \"t\" (\"id\") OVERRIDING SYSTEM VALUE VALUES (1);\n";
+        assert_eq!(String::from_utf8(out).unwrap(), expected);
+    }
+
+    fn grouped(engine: Engine, rows: Vec<Vec<Value>>) -> String {
+        let mut out = Vec::new();
+        let mut writer = ExportWriter::new(&mut out, ExportFormat::Sql, engine, "t".into(), |_| {});
+        writer.grouped = true;
+        writer.begin_result(vec![Column {
+            name: "v".into(),
+            type_name: String::new(),
+        }]);
+        for chunk in rows.chunks(7) {
+            writer.rows(chunk.to_vec());
+        }
+        writer.finish().unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn grouped_inserts_put_one_row_per_line_up_to_500_rows_or_1_mb() {
+        let text = |s: &str| vec![Value::Text(s.into())];
+        let sql = grouped(Engine::Postgres, vec![text("a\nb"), vec![Value::Null]]);
+        assert_eq!(sql, "INSERT INTO t (\"v\") VALUES\n('a\nb'),\n(NULL);\n");
+        let many: Vec<Vec<Value>> = (0..1001).map(|i| vec![Value::Int(i)]).collect();
+        let sql = grouped(Engine::Mssql, many);
+        let statements: Vec<&str> = sql.split_inclusive(";\nGO\n").collect();
+        let rows = |s: &str| s.lines().count() - 2;
+        assert_eq!(
+            statements.iter().map(|s| rows(s)).collect::<Vec<_>>(),
+            [500, 500, 1]
+        );
+        assert!(statements[1].starts_with("INSERT INTO t ([v]) VALUES\n(500),\n"));
+        let wide = "x".repeat(600_000);
+        let sql = grouped(Engine::Sqlite, vec![text(&wide), text(&wide), text("y")]);
+        assert_eq!(sql.matches("INSERT INTO").count(), 2);
+        assert!(sql.ends_with("VALUES\n('y');\n"));
     }
 
     #[test]

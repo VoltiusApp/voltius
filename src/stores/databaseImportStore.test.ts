@@ -5,7 +5,7 @@ import type { DbColumnNode, DbCsvPreview, DbImportProgress, DbImportSummary } fr
 const db = vi.hoisted(() => ({
   dbImportInspect: vi.fn(),
   dbImportTable: vi.fn(),
-  dbImportCancel: vi.fn(async () => {}),
+  dbToolCancel: vi.fn(async () => {}),
   dbCancel: vi.fn(async () => {}),
   dbClose: vi.fn(async () => {}),
   dbSchema: vi.fn(async () => ({ schemas: [] })),
@@ -18,13 +18,14 @@ import { BackendError } from "@/services/backendErrors";
 import { useDatabaseImportStore } from "./databaseImportStore";
 import { activeTab, isRunning, useDatabaseStore } from "./databaseStore";
 import { useSessionStore } from "./sessionStore";
+import { held as heldCall } from "@/test/held";
 
 interface ImportArgs {
   sessionId: string;
   database: string | null;
   request: unknown;
   path: string;
-  importId: string;
+  runId: string;
   onProgress: (progress: DbImportProgress) => void;
 }
 
@@ -43,14 +44,7 @@ const current = () => store().imports[tabId];
 const tab = () => activeTab(useDatabaseStore.getState().sessions[SID]);
 const importArgs = (call = 0) => db.dbImportTable.mock.calls[call][0] as ImportArgs;
 
-const held = () => {
-  const settle: { finish: (s: DbImportSummary) => void; fail: (e: Error) => void } = { finish: () => {}, fail: () => {} };
-  db.dbImportTable.mockImplementationOnce(() => new Promise<DbImportSummary>((resolve, reject) => {
-    settle.finish = resolve;
-    settle.fail = reject;
-  }));
-  return settle;
-};
+const held = () => heldCall<DbImportSummary>(db.dbImportTable);
 
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -191,7 +185,7 @@ describe("databaseImportStore", () => {
       path: "/tmp/orders.csv",
       request: { table: { ...ORDERS, qualify: true }, columns: [{ source: 0, target: "id" }], replace: true },
     });
-    expect(args.importId).toBe(current().importId);
+    expect(args.runId).toBe(current().runId);
     expect(current().phase).toBe("running");
     expect(isRunning(tab())).toBe(true);
     args.onProgress({ rows: 5, bytes: 4, size: 10 });
@@ -228,16 +222,16 @@ describe("databaseImportStore", () => {
     db.dbImportTable.mockResolvedValue(summary);
     await store().run(SID, tabId, ORDERS, null);
     await store().run(SID, tabId, ORDERS, null);
-    expect(importArgs(0).importId).not.toBe(importArgs(1).importId);
+    expect(importArgs(0).runId).not.toBe(importArgs(1).runId);
   });
 
   it("cancel stops the import by its id, never the session's query", async () => {
     await picked();
     const settle = held();
     const running = store().run(SID, tabId, ORDERS, null);
-    const id = current().importId;
+    const id = current().runId;
     await store().cancel(tabId);
-    expect(db.dbImportCancel).toHaveBeenCalledWith(id);
+    expect(db.dbToolCancel).toHaveBeenCalledWith(id);
     expect(db.dbCancel).not.toHaveBeenCalled();
     settle.fail(new Error("cancelled"));
     await running;
@@ -268,7 +262,7 @@ describe("databaseImportStore", () => {
     const settle = held();
     const running = store().run(SID, tabId, ORDERS, null);
     await store().dispose(tabId);
-    expect(db.dbImportCancel).toHaveBeenCalledTimes(1);
+    expect(db.dbToolCancel).toHaveBeenCalledTimes(1);
     expect(files.release).not.toHaveBeenCalled();
     settle.fail(new Error("cancelled"));
     await running;

@@ -9,7 +9,7 @@ vi.mock("@/services/sftp", () => ({ sftpExists: vi.fn(), sftpUpload: vi.fn() }))
 vi.mock("@/stores/transferQueueStore", () => ({ useTransferQueueStore: { getState: () => ({}) } }));
 vi.mock("@/components/filetransfer/osDropPipeline", () => ({ queueAfterConflicts: vi.fn() }));
 
-import { pickImportFile } from "./importFile";
+import { pickImportFile, pickLocalFile } from "./importFile";
 
 describe("pickImportFile", () => {
   beforeEach(() => {
@@ -28,6 +28,25 @@ describe("pickImportFile", () => {
     expect(h.open).toHaveBeenCalledWith(expect.objectContaining({ multiple: false }));
     await picked?.release();
     expect(h.invoke).not.toHaveBeenCalled();
+  });
+
+  it("filters the desktop dialog by the requested extensions", async () => {
+    h.open.mockResolvedValue("/home/u/dump.sql");
+
+    const picked = await pickLocalFile({ extensions: ["sql"] });
+
+    expect(picked?.name).toBe("dump.sql");
+    expect(h.open).toHaveBeenCalledWith(expect.objectContaining({ filters: [{ name: "sql", extensions: ["sql"] }] }));
+  });
+
+  it("offers csv, tsv and txt to the import", async () => {
+    h.open.mockResolvedValue(null);
+
+    await pickImportFile();
+
+    expect(h.open).toHaveBeenCalledWith(
+      expect.objectContaining({ filters: [expect.objectContaining({ extensions: ["csv", "tsv", "txt"] })] }),
+    );
   });
 
   it("returns null when the dialog is cancelled", async () => {

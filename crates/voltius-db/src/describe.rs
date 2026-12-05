@@ -1,3 +1,4 @@
+use crate::export::string_literal as engine_literal;
 use crate::session::{bound_rows, Driver, Out};
 use crate::sql::{quote_ident, quote_qualified};
 use crate::value::opt_text;
@@ -12,6 +13,43 @@ pub struct TableDetails {
     pub constraints: Vec<ConstraintDetail>,
     pub comment: Option<String>,
     pub ddl: String,
+    #[serde(skip)]
+    pub(crate) kind: ObjectKind,
+    /// What a dump creates before the data when it differs from `ddl`: built DDL without its
+    /// foreign keys, SQLite's without its triggers. `after_data` holds what follows the data.
+    #[serde(skip)]
+    pub(crate) ddl_before_data: Option<String>,
+    #[serde(skip)]
+    pub(crate) after_data: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum ObjectKind {
+    #[default]
+    Table,
+    View,
+    MaterializedView,
+    ForeignTable,
+}
+
+impl ObjectKind {
+    fn of(kind: &str, object: &str) -> Self {
+        match kind.trim().to_ascii_lowercase().as_str() {
+            "v" | "view" | "system view" => Self::View,
+            "m" => Self::MaterializedView,
+            _ if object == "FOREIGN TABLE" => Self::ForeignTable,
+            _ => Self::Table,
+        }
+    }
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::Table => "TABLE",
+            Self::View => "VIEW",
+            Self::MaterializedView => "MATERIALIZED VIEW",
+            Self::ForeignTable => "FOREIGN TABLE",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -287,7 +325,7 @@ const SQLITE_FOREIGN_KEYS: &str = "SELECT 'fk' || id, NULL, 'f', \"from\", ?1, \
     on_update, on_delete, NULL, NULL \
     FROM pragma_foreign_key_list(?2, ?1) ORDER BY id, seq";
 
-const SQLITE_DDL: &str = "SELECT sql FROM sqlite_master \
+const SQLITE_DDL: &str = "SELECT sql, type = 'trigger' FROM sqlite_master \
     WHERE ?1 = 'main' AND tbl_name = ?2 AND sql IS NOT NULL \
     ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'view' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, name";
 
@@ -423,7 +461,7 @@ fn rank(kind: ConstraintKind) -> u8 {
     }
 }
 
-fn quoted_list(engine: Engine, names: &[String]) -> String {
+pub(crate) fn quoted_list(engine: Engine, names: &[String]) -> String {
     let quoted: Vec<String> = names.iter().map(|n| quote_ident(engine, n)).collect();
     quoted.join(", ")
 }
@@ -571,17 +609,65 @@ fn qualified(engine: Engine, table: &TableRef) -> String {
     quote_qualified(engine, &table.schema, &table.table)
 }
 
-fn script(engine: Engine, statements: Vec<String>) -> String {
-    let clean = statements
+pub(crate) fn script(engine: Engine, statements: Vec<String>) -> String {
+    let clean: Vec<String> = statements
         .into_iter()
         .map(|s| s.trim().trim_end_matches(';').trim_end().to_owned())
-        .filter(|s| !s.is_empty());
-    if engine == Engine::Mssql {
-        let parts: Vec<String> = clean.collect();
-        return format!("{}\nGO\n", parts.join("\nGO\n\n"));
+        .filter(|s| !s.is_empty())
+        .collect();
+    if clean.is_empty() {
+        return String::new();
     }
-    let parts: Vec<String> = clean.map(|s| format!("{s};")).collect();
+    if engine == Engine::Mssql {
+        return format!("{}\nGO\n", clean.join("\nGO\n\n"));
+    }
+    let parts: Vec<String> = clean.into_iter().map(|s| format!("{s};")).collect();
     format!("{}\n", parts.join("\n\n"))
+}
+
+/// How a script names the table: as its DDL does, so a restore lands in the session's database.
+pub(crate) fn ddl_name(engine: Engine, table: &TableRef) -> String {
+    match engine {
+        Engine::Postgres | Engine::Mssql => qualified(engine, table),
+        Engine::Mysql | Engine::Mariadb | Engine::Sqlite => quote_ident(engine, &table.table),
+    }
+}
+
+pub(crate) fn drop_statement(engine: Engine, table: &TableRef, kind: ObjectKind) -> String {
+    format!("DROP {} IF EXISTS {}", kind.word(), ddl_name(engine, table))
+}
+
+fn foreign_keys(details: &TableDetails) -> impl Iterator<Item = &ConstraintDetail> {
+    let found = details.constraints.iter();
+    found.filter(|c| c.kind == ConstraintKind::ForeignKey)
+}
+
+fn add_foreign_keys(engine: Engine, table: &TableRef, details: &TableDetails) -> Vec<String> {
+    let name = ddl_name(engine, table);
+    let add =
+        |c: &ConstraintDetail| format!("ALTER TABLE {name} ADD {}", constraint_sql(engine, c));
+    foreign_keys(details).map(add).collect()
+}
+
+pub(crate) fn drop_foreign_keys(
+    engine: Engine,
+    table: &TableRef,
+    details: &TableDetails,
+) -> Vec<String> {
+    let name = ddl_name(engine, table);
+    let alter = match engine {
+        Engine::Mssql => format!(
+            "IF OBJECT_ID({}, N'U') IS NOT NULL ALTER TABLE {name}",
+            engine_literal(engine, &name)
+        ),
+        _ => format!("ALTER TABLE IF EXISTS {name}"),
+    };
+    let named = foreign_keys(details).filter_map(|c| c.name.as_deref());
+    let dropped = |n: &str| {
+        let constraint = quote_ident(engine, n);
+        format!("{alter} DROP CONSTRAINT IF EXISTS {constraint}")
+    };
+    named.map(dropped).collect()
 }
 
 fn string_literal(value: &str) -> String {
@@ -701,6 +787,17 @@ fn comment_statements(
     table.chain(columns).collect()
 }
 
+fn constraint_sql(engine: Engine, constraint: &ConstraintDetail) -> String {
+    match &constraint.name {
+        Some(n) => format!(
+            "CONSTRAINT {} {}",
+            quote_ident(engine, n),
+            constraint.definition
+        ),
+        None => constraint.definition.clone(),
+    }
+}
+
 /// PostgreSQL and SQL Server keep no CREATE TABLE text, so it is rebuilt from the catalog.
 fn built_ddl(
     engine: Engine,
@@ -714,10 +811,12 @@ fn built_ddl(
         .columns
         .iter()
         .map(|c| column_sql(engine, c))
-        .chain(details.constraints.iter().map(|c| match &c.name {
-            Some(n) => format!("CONSTRAINT {} {}", quote_ident(engine, n), c.definition),
-            None => c.definition.clone(),
-        }))
+        .chain(
+            details
+                .constraints
+                .iter()
+                .map(|c| constraint_sql(engine, c)),
+        )
         .collect();
     let mut statements = vec![format!(
         "CREATE {object} {name} (\n  {}\n){suffix}",
@@ -778,6 +877,7 @@ pub(crate) async fn describe_table<D: Driver>(
         columns: columns(fetch(driver, &catalog.columns).await?),
         indexes: indexes(fetch(driver, &catalog.indexes).await?),
         comment: opt_text(&comment),
+        kind: ObjectKind::of(&kind.text(), &object.text()),
         ..TableDetails::default()
     };
     let mut constraint_rows = Vec::new();
@@ -791,6 +891,7 @@ pub(crate) async fn describe_table<D: Driver>(
             fill_checks(&mut details.constraints, rows);
         }
     }
+    let (mut before_data, mut after_data) = (None, Vec::new());
     details.ddl = match engine {
         Engine::Mysql | Engine::Mariadb => {
             let sql = format!("SHOW CREATE TABLE {}", qualified(engine, table));
@@ -804,27 +905,51 @@ pub(crate) async fn describe_table<D: Driver>(
                 params: catalog.source.params.clone(),
             };
             let rows = fetch(driver, &ddl).await?;
-            script(
-                engine,
-                rows.iter()
-                    .filter_map(|r| r.first().map(Value::text))
-                    .collect(),
-            )
+            let mut objects = Vec::new();
+            for row in &rows {
+                let Some(sql) = row.first().map(Value::text) else {
+                    continue;
+                };
+                if row.get(1).is_some_and(Value::truthy) {
+                    after_data.push(sql);
+                } else {
+                    objects.push(sql);
+                }
+            }
+            let all = script(engine, objects.iter().chain(&after_data).cloned().collect());
+            if !after_data.is_empty() {
+                before_data = Some(script(engine, objects));
+            }
+            all
         }
         Engine::Postgres | Engine::Mssql => match opt_text(&view_definition) {
             Some(definition) => {
-                let materialized = kind.text() == "m";
+                let materialized = details.kind == ObjectKind::MaterializedView;
                 view_ddl(engine, table, &definition, materialized, &details)
             }
-            None if matches!(kind.text().trim(), "V" | "v" | "m") => {
+            None if matches!(
+                details.kind,
+                ObjectKind::View | ObjectKind::MaterializedView
+            ) =>
+            {
                 format!(
                     "-- {} has no visible definition\n",
                     qualified(engine, table)
                 )
             }
-            None => built_ddl(engine, table, &details, &object.text(), &suffix.text()),
+            None => {
+                let (object, suffix) = (object.text(), suffix.text());
+                let mut bare = details.clone();
+                bare.constraints
+                    .retain(|c| c.kind != ConstraintKind::ForeignKey);
+                before_data = Some(built_ddl(engine, table, &bare, &object, &suffix));
+                after_data = add_foreign_keys(engine, table, &details);
+                built_ddl(engine, table, &details, &object, &suffix)
+            }
         },
     };
+    details.ddl_before_data = before_data;
+    details.after_data = after_data;
     Ok(details)
 }
 
@@ -1096,7 +1221,7 @@ mod tests {
                 references: None,
             }],
             comment: None,
-            ddl: String::new(),
+            ..TableDetails::default()
         };
         let ddl = built_ddl(
             Engine::Postgres,
@@ -1148,6 +1273,56 @@ mod tests {
             view,
             "CREATE MATERIALIZED VIEW \"public\".\"mv\" AS\nSELECT 1 AS at;\n\n\
              CREATE INDEX mv_at ON public.mv USING btree (at);\n"
+        );
+    }
+
+    #[test]
+    fn object_kinds_come_from_each_catalog() {
+        let kinds = [
+            ObjectKind::of("V ", "TABLE"),
+            ObjectKind::of("view", "TABLE"),
+            ObjectKind::of("m", "TABLE"),
+            ObjectKind::of("f", "FOREIGN TABLE"),
+            ObjectKind::of("BASE TABLE", "TABLE"),
+        ];
+        use ObjectKind::*;
+        assert_eq!(kinds, [View, View, MaterializedView, ForeignTable, Table]);
+    }
+
+    #[test]
+    fn dump_names_follow_the_ddl_and_foreign_keys_go_by_name() {
+        let fk = ConstraintDetail {
+            name: Some("fk".into()),
+            kind: ConstraintKind::ForeignKey,
+            columns: vec!["a".into()],
+            definition: "FOREIGN KEY ([a]) REFERENCES [dbo].[p] ([id])".into(),
+            references: None,
+        };
+        let details = TableDetails {
+            constraints: vec![fk],
+            ..TableDetails::default()
+        };
+        let t = table("dbo", "c");
+        assert_eq!(
+            add_foreign_keys(Engine::Mssql, &t, &details),
+            ["ALTER TABLE [dbo].[c] ADD CONSTRAINT [fk] FOREIGN KEY ([a]) REFERENCES [dbo].[p] ([id])"]
+        );
+        assert_eq!(
+            drop_foreign_keys(Engine::Mssql, &t, &details),
+            ["IF OBJECT_ID(N'[dbo].[c]', N'U') IS NOT NULL ALTER TABLE [dbo].[c] DROP CONSTRAINT IF EXISTS [fk]"]
+        );
+        assert_eq!(
+            drop_foreign_keys(Engine::Postgres, &t, &details),
+            ["ALTER TABLE IF EXISTS \"dbo\".\"c\" DROP CONSTRAINT IF EXISTS \"fk\""]
+        );
+        assert_eq!(ddl_name(Engine::Mariadb, &t), "`c`");
+        assert_eq!(
+            drop_statement(Engine::Postgres, &t, ObjectKind::MaterializedView),
+            "DROP MATERIALIZED VIEW IF EXISTS \"dbo\".\"c\""
+        );
+        assert_eq!(
+            drop_statement(Engine::Sqlite, &t, ObjectKind::Table),
+            "DROP TABLE IF EXISTS \"c\""
         );
     }
 

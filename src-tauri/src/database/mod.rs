@@ -25,11 +25,12 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
-    Canceller, Column, ConnectOptions, CsvFormat, CsvPreview, DbError, DbErrorKind, EditSource,
-    EditTarget, Engine, ExecOptions, ExecSummary, ExportFormat, ImportProgress, ImportRequest,
-    ImportSummary, ObjectRef, Origin, ResultSink, RowChange, RowFilter, RowValues, RowsChunk,
-    RowsRequest, SchemaTree, Session, TableDetails, TableRef, TlsMode, TlsOptions, Transport,
-    TxState, Value,
+    Canceller, Column, ConnectOptions, CsvFormat, CsvPreview, DbError, DbErrorKind, DumpProgress,
+    DumpRequest, DumpSummary, EditSource, EditTarget, Engine, ExecOptions, ExecSummary,
+    ExportFormat, ImportProgress, ImportRequest, ImportSummary, ObjectRef, Origin, RestoreOptions,
+    RestorePreview, RestoreProgress, RestoreScript, RestoreSummary, ResultSink, RowChange,
+    RowFilter, RowValues, RowsChunk, RowsRequest, SchemaTree, Session, TableDetails, TableRef,
+    TlsMode, TlsOptions, Transport, TxState, Value,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -449,17 +450,38 @@ impl DbHost {
 #[derive(Default)]
 pub struct DbSessions {
     entries: std::sync::Mutex<HashMap<String, Arc<DbHost>>>,
-    imports: std::sync::Mutex<HashMap<String, Arc<AtomicBool>>>,
+    tool_runs: std::sync::Mutex<HashMap<String, ToolRun>>,
 }
 
-struct ImportRegistration<'a> {
+struct ToolRun {
+    flag: Arc<AtomicBool>,
+    kill_query: Option<(Arc<DbHost>, Option<String>)>,
+    armed: Arc<AtomicBool>,
+}
+
+struct Armed(Arc<AtomicBool>);
+
+impl Armed {
+    fn new(flag: Arc<AtomicBool>) -> Self {
+        flag.store(true, Ordering::SeqCst);
+        Self(flag)
+    }
+}
+
+impl Drop for Armed {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+struct ToolRunRegistration<'a> {
     sessions: &'a DbSessions,
     id: String,
 }
 
-impl Drop for ImportRegistration<'_> {
+impl Drop for ToolRunRegistration<'_> {
     fn drop(&mut self) {
-        self.sessions.imports().remove(&self.id);
+        self.sessions.tool_runs().remove(&self.id);
     }
 }
 
@@ -468,20 +490,35 @@ impl DbSessions {
         self.entries.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn imports(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<AtomicBool>>> {
-        self.imports.lock().unwrap_or_else(|e| e.into_inner())
+    fn tool_runs(&self) -> std::sync::MutexGuard<'_, HashMap<String, ToolRun>> {
+        self.tool_runs.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn register_import(&self, id: String) -> (Arc<AtomicBool>, ImportRegistration<'_>) {
+    fn register_tool_run(
+        &self,
+        id: String,
+        kill_query: Option<(Arc<DbHost>, Option<String>)>,
+    ) -> (Arc<AtomicBool>, Arc<AtomicBool>, ToolRunRegistration<'_>) {
         let flag = Arc::new(AtomicBool::new(false));
-        self.imports().insert(id.clone(), Arc::clone(&flag));
-        (flag, ImportRegistration { sessions: self, id })
+        let armed = Arc::new(AtomicBool::new(false));
+        let run = ToolRun {
+            flag: Arc::clone(&flag),
+            kill_query,
+            armed: Arc::clone(&armed),
+        };
+        self.tool_runs().insert(id.clone(), run);
+        (flag, armed, ToolRunRegistration { sessions: self, id })
     }
 
-    fn cancel_import(&self, id: &str) {
-        if let Some(flag) = self.imports().get(id) {
-            flag.store(true, Ordering::SeqCst);
-        }
+    // Only while armed (the run holds its session); a cancel racing the run's end can still hit the next query.
+    fn cancel_tool_run(&self, id: &str) -> Option<(Arc<DbHost>, Option<String>)> {
+        let runs = self.tool_runs();
+        let run = runs.get(id)?;
+        run.flag.store(true, Ordering::SeqCst);
+        run.armed
+            .load(Ordering::SeqCst)
+            .then(|| run.kill_query.clone())
+            .flatten()
     }
 
     fn get(&self, id: &str) -> Result<Arc<DbHost>, AppError> {
@@ -749,9 +786,7 @@ pub async fn db_export_table(
     host.with_session(database, move |session| {
         Box::pin(async move {
             let out = BufWriter::new(File::create(&path)?);
-            let progress = move |rows| {
-                let _ = on_progress.send(rows);
-            };
+            let progress = sender(on_progress);
             let exported =
                 voltius_db::export_table(&mut **session, &table, format, out, progress).await;
             if exported.is_err() {
@@ -763,17 +798,25 @@ pub async fn db_export_table(
     .await
 }
 
-#[tauri::command]
-pub async fn db_import_inspect(path: String, format: CsvFormat) -> Result<CsvPreview, AppError> {
-    let preview = tauri::async_runtime::spawn_blocking(move || {
-        voltius_db::inspect(std::path::Path::new(&path), &format)
-    })
-    .await
-    .map_err(|e| AppError::from(e.to_string()))??;
-    Ok(preview)
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, DbError> + Send + 'static,
+) -> Result<T, AppError> {
+    let done = tauri::async_runtime::spawn_blocking(work).await;
+    Ok(done.map_err(|e| AppError::from(e.to_string()))??)
 }
 
-// Cancels go through `db_import_cancel` only: the session gate would turn a late `db_cancel` into an error after COMMIT.
+fn sender<T: tauri::ipc::IpcResponse + Send>(channel: Channel<T>) -> impl FnMut(T) + Send {
+    move |value| {
+        let _ = channel.send(value);
+    }
+}
+
+#[tauri::command]
+pub async fn db_import_inspect(path: String, format: CsvFormat) -> Result<CsvPreview, AppError> {
+    blocking(move || voltius_db::inspect(std::path::Path::new(&path), &format)).await
+}
+
+// Cancels go through `db_tool_cancel` only: the session gate would turn a late `db_cancel` into an error after COMMIT.
 #[tauri::command]
 pub async fn db_import_table(
     sessions: State<'_, DbSessions>,
@@ -782,17 +825,15 @@ pub async fn db_import_table(
     request: ImportRequest,
     path: String,
     format: CsvFormat,
-    import_id: String,
+    run_id: String,
     on_progress: Channel<ImportProgress>,
 ) -> Result<ImportSummary, AppError> {
     let host = sessions.get(&session_id)?;
     refuse_write(host.read_only, || true)?;
-    let (cancel, _registration) = sessions.register_import(import_id);
+    let (cancel, _armed, _registration) = sessions.register_tool_run(run_id, None);
     host.with_session(database, move |session| {
         Box::pin(async move {
-            let progress = move |p| {
-                let _ = on_progress.send(p);
-            };
+            let progress = sender(on_progress);
             let summary = voltius_db::import_table(
                 &mut **session,
                 &request,
@@ -809,8 +850,80 @@ pub async fn db_import_table(
 }
 
 #[tauri::command]
-pub fn db_import_cancel(sessions: State<'_, DbSessions>, import_id: String) {
-    sessions.cancel_import(&import_id);
+pub async fn db_tool_cancel(
+    sessions: State<'_, DbSessions>,
+    run_id: String,
+) -> Result<(), AppError> {
+    if let Some((host, database)) = sessions.cancel_tool_run(&run_id) {
+        host.cancel(database.as_deref()).await?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn db_dump(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    request: DumpRequest,
+    path: String,
+    run_id: String,
+    on_progress: Channel<DumpProgress>,
+) -> Result<DumpSummary, AppError> {
+    let host = sessions.get(&session_id)?;
+    let (cancel, armed, _registration) =
+        sessions.register_tool_run(run_id, Some((Arc::clone(&host), database.clone())));
+    host.with_session(database, move |session| {
+        Box::pin(async move {
+            let _armed = Armed::new(armed);
+            let out = BufWriter::new(File::create(&path)?);
+            let progress = sender(on_progress);
+            let dumped = voltius_db::dump(&mut **session, &request, out, &cancel, progress).await;
+            if dumped.is_err() {
+                let _ = std::fs::remove_file(&path);
+            }
+            Ok(dumped?)
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_restore_inspect(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    path: String,
+) -> Result<RestorePreview, AppError> {
+    let engine = sessions.get(&session_id)?.engine;
+    blocking(move || voltius_db::inspect_script(engine, std::path::Path::new(&path))).await
+}
+
+// Cancel only sets the flag: a late session cancel around COMMIT would misreport the outcome.
+#[tauri::command]
+pub async fn db_restore(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    path: String,
+    options: RestoreOptions,
+    run_id: String,
+    on_progress: Channel<RestoreProgress>,
+) -> Result<RestoreSummary, AppError> {
+    let host = sessions.get(&session_id)?;
+    refuse_write(host.read_only, || true)?;
+    let (cancel, _armed, _registration) = sessions.register_tool_run(run_id, None);
+    let engine = host.engine;
+    let script = blocking(move || RestoreScript::load(engine, std::path::Path::new(&path))).await?;
+    host.with_session(database, move |session| {
+        Box::pin(async move {
+            let mut progress = sender(on_progress);
+            let summary = session
+                .restore_script(&script, &options, &cancel, &mut progress)
+                .await?;
+            Ok(summary)
+        })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -1389,17 +1502,33 @@ mod tests {
     }
 
     #[test]
-    fn an_import_flag_is_cancelled_by_id_and_dropped_with_its_registration() {
+    fn a_tool_run_flag_is_cancelled_by_id_and_dropped_with_its_registration() {
         let sessions = DbSessions::default();
-        let (flag, registration) = sessions.register_import("a".into());
-        let (other, _other_registration) = sessions.register_import("b".into());
-        sessions.cancel_import("a");
-        sessions.cancel_import("missing");
+        let (flag, _, registration) = sessions.register_tool_run("a".into(), None);
+        let (other, _, _other_registration) = sessions.register_tool_run("b".into(), None);
+        assert!(sessions.cancel_tool_run("a").is_none());
+        assert!(sessions.cancel_tool_run("missing").is_none());
         assert!(flag.load(Ordering::SeqCst));
         assert!(!other.load(Ordering::SeqCst));
         drop(registration);
-        assert!(!sessions.imports().contains_key("a"));
-        assert!(sessions.imports().contains_key("b"));
+        assert!(!sessions.tool_runs().contains_key("a"));
+        assert!(sessions.tool_runs().contains_key("b"));
+    }
+
+    #[tokio::test]
+    async fn a_cancel_interrupts_the_connection_only_while_the_run_holds_it() {
+        let (host, _) = direct_host().await;
+        let sessions = DbSessions::default();
+        let target = Some((Arc::new(host), None));
+        let (flag, armed, _registration) = sessions.register_tool_run("d".into(), target);
+
+        assert!(sessions.cancel_tool_run("d").is_none());
+        assert!(flag.load(Ordering::SeqCst));
+
+        let held = Armed::new(armed);
+        assert!(sessions.cancel_tool_run("d").is_some());
+        drop(held);
+        assert!(sessions.cancel_tool_run("d").is_none());
     }
 
     #[test]
