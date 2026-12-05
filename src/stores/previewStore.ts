@@ -69,7 +69,7 @@ let sentSeq = 0;
 let appliedSeq = 0;
 
 const MOBILE_OUTSIDE_TABS = new Set<MobileNavState["tab"]>(["terminal", "sftp"]);
-const MOBILE_OUTSIDE_SCREENS = new Set(["panel-sftp", "panel", "panel-docker-logs", "account"]);
+const MOBILE_OUTSIDE_SCREENS = new Set(["panel-sftp", "panel", "panel-docker-logs", "panel-kubernetes-logs", "account"]);
 
 export const mobileLeftContent = ({ tab, stack }: Pick<MobileNavState, "tab" | "stack">, settingsOpen: boolean): boolean =>
   settingsOpen || MOBILE_OUTSIDE_TABS.has(tab) || stack.some((s) => MOBILE_OUTSIDE_SCREENS.has(s.kind));

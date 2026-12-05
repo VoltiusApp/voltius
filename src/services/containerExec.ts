@@ -1,6 +1,6 @@
 import { invoke } from "@/lib/invoke";
 import { dockerEngineFor } from "@/services/dockerEngine";
-import type { ContainerExec, ContainerTarget, TerminalSession } from "@/types";
+import type { ContainerExec, ContainerTarget, KubernetesPodRef, TerminalSession } from "@/types";
 
 type DockerContainerTarget = Extract<ContainerTarget, { kind: "docker" }>;
 
@@ -14,18 +14,34 @@ export function containerExecOpen(sessionId: string, viaSessionId: string, targe
 }
 
 export function containerTargetOf(exec: ContainerExec, connectionId?: string): ContainerTarget {
-  return exec.kind === "lxc"
-    ? { kind: "lxc", vmid: exec.vmid }
-    : dockerTarget(exec.containerId, exec.lxcVmid, connectionId);
+  switch (exec.kind) {
+    case "lxc":
+      return { kind: "lxc", vmid: exec.vmid };
+    case "docker":
+      return dockerTarget(exec.containerId, exec.lxcVmid, connectionId);
+    case "kubernetes":
+      return { kind: "kubernetes", namespace: exec.namespace, pod: exec.pod, container: exec.container, lxcVmid: exec.lxcVmid };
+  }
 }
 
-/** A docker exec opened from a container tab reaches the daemon that tab's LXC runs. */
+/** A docker or kubectl exec opened from a container tab runs in the LXC that tab is in. */
+function lxcOf(via: TerminalSession | undefined): number | undefined {
+  const exec = via?.containerExec;
+  return exec?.kind === "lxc" ? exec.vmid : exec?.lxcVmid;
+}
+
 export function dockerTargetFrom(
   via: TerminalSession | undefined,
   containerId: string,
 ): DockerContainerTarget {
-  const exec = via?.containerExec;
-  return dockerTarget(containerId, exec?.kind === "lxc" ? exec.vmid : exec?.lxcVmid, via?.connectionId);
+  return dockerTarget(containerId, lxcOf(via), via?.connectionId);
+}
+
+export function kubernetesTargetFrom(
+  via: TerminalSession | undefined,
+  pod: KubernetesPodRef,
+): Extract<ContainerTarget, { kind: "kubernetes" }> {
+  return { kind: "kubernetes", ...pod, lxcVmid: lxcOf(via) };
 }
 
 /** Tabs on `session`'s host whose connection may carry its container shell, parent first. A tab
@@ -41,4 +57,8 @@ export function carriersOf(session: TerminalSession, sessions: TerminalSession[]
 
 export function dockerExecLabel(containerId: string, containerName?: string): string {
   return `exec: ${containerName || containerId.slice(0, 12)}`;
+}
+
+export function kubernetesExecLabel(pod: KubernetesPodRef): string {
+  return `exec: ${pod.pod}/${pod.container}`;
 }

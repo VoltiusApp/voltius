@@ -1,6 +1,6 @@
 import { test, expect, vi } from "vitest";
 import type { TerminalSession } from "@/types";
-import { carriersOf, containerTargetOf, dockerTargetFrom } from "./containerExec";
+import { carriersOf, containerTargetOf, dockerTargetFrom, kubernetesTargetFrom } from "./containerExec";
 
 vi.mock("@/services/dockerEngine", () => ({
   dockerEngineFor: (host?: string) => (host === "podman-host" ? "podman" : undefined),
@@ -35,6 +35,17 @@ test("the backend target drops the parent id", () => {
     kind: "docker",
     containerId: "c",
     lxcVmid: 7,
+  });
+});
+
+test("a pod shell keeps its names and runs inside the LXC of the tab it is opened from", () => {
+  const pod = { namespace: "ns", pod: "web-0", container: "app" };
+  expect(kubernetesTargetFrom(tab("host"), pod)).toEqual({ kind: "kubernetes", ...pod, lxcVmid: undefined });
+  expect(kubernetesTargetFrom(lxc, pod).lxcVmid).toBe(101);
+  expect(containerTargetOf({ kind: "kubernetes", ...pod, lxcVmid: 101, parentSessionId: "p" })).toEqual({
+    kind: "kubernetes",
+    ...pod,
+    lxcVmid: 101,
   });
 });
 

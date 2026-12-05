@@ -18,6 +18,7 @@ export const FIRST_PARTY_PLUGIN_IDS = [
   "gist-sync",
   "monitoring",
   "docker",
+  "kubernetes",
   "process-manager",
   "proxmox",
 ];
@@ -31,6 +32,7 @@ const PLUGIN_TAGS = {
   "gist-sync": ["sync", "github"],
   monitoring: ["monitoring", "metrics"],
   docker: ["docker", "containers"],
+  kubernetes: ["kubernetes", "containers"],
   "process-manager": ["system", "processes"],
   proxmox: ["proxmox", "virtualization"],
 };
@@ -48,11 +50,11 @@ function sha256(text) {
  *
  * A FULL build prunes the whole resources dir: nothing else prunes it (it's
  * gitignored), so a folder from a stale branch survives across checkouts and trips
- * build.rs's "exactly five ids" assertion.
+ * build.rs's "exactly six ids" assertion.
  *
  * A PARTIAL build must prune only its own targets. Wiping the parent would delete the
- * plugins it isn't rebuilding, leaving fewer than five on disk — which breaks
- * `cargo test --lib` (its embedding tests assert the five unconditionally) and, in a
+ * plugins it isn't rebuilding, leaving fewer than six on disk — which breaks
+ * `cargo test --lib` (its embedding tests assert the six unconditionally) and, in a
  * release build, fails build.rs outright.
  */
 export function pruneTargets(ids, resourcesDir = RESOURCES_DIR) {

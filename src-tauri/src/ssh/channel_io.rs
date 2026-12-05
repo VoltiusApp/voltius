@@ -224,6 +224,13 @@ pub enum ContainerTarget {
         #[serde(default)]
         engine: Option<crate::docker::engine::Engine>,
     },
+    /// The current kubectl context's pod, reached from the host or from `lxc_vmid`.
+    Kubernetes {
+        namespace: String,
+        pod: String,
+        container: String,
+        lxc_vmid: Option<u32>,
+    },
 }
 
 impl ContainerTarget {
@@ -250,6 +257,22 @@ impl ContainerTarget {
                         &container_shell(&exec),
                     ),
                 );
+                (host, cmd)
+            }
+            Self::Kubernetes {
+                namespace,
+                pod,
+                container,
+                lxc_vmid,
+            } => {
+                let host = lxc_vmid.map(pct_exec);
+                let exec = format!(
+                    "kubectl exec -it --namespace={} {} --container={} --",
+                    shell_quote(namespace),
+                    shell_quote(pod),
+                    shell_quote(container)
+                );
+                let cmd = run_in(host.as_deref(), &container_shell(&exec));
                 (host, cmd)
             }
         }
@@ -386,6 +409,30 @@ mod tests {
         let (_, cmd) =
             target(r#"{"kind":"docker","containerId":"web","engine":"podman"}"#).shell(None);
         assert!(cmd.starts_with("sh -c 'docker() { podman"), "{cmd}");
+    }
+
+    #[test]
+    fn a_kubernetes_shell_quotes_every_name() {
+        let (machine, cmd) =
+            target(r#"{"kind":"kubernetes","namespace":"prod","pod":"web-0","container":"app"}"#)
+                .shell(None);
+        assert_eq!(machine, None);
+        assert!(
+            cmd.starts_with(
+                "kubectl exec -it --namespace='prod' 'web-0' --container='app' -- sh -c '"
+            ),
+            "{cmd}"
+        );
+
+        let (machine, cmd) = target(
+            r#"{"kind":"kubernetes","namespace":"a b","pod":"p","container":"c","lxcVmid":101}"#,
+        )
+        .shell(None);
+        assert_eq!(machine.as_deref(), Some("pct exec 101 --"));
+        assert!(
+            cmd.starts_with("pct exec 101 -- kubectl exec -it --namespace='a b' "),
+            "{cmd}"
+        );
     }
 
     #[test]
