@@ -133,8 +133,8 @@ linux-keyutils-keyring-store = "1"
 # system libsecret (already loaded via webkit2gtk) rather than a bundled pure-Rust
 # D-Bus client (zbus), which roughly doubled the Linux binary. glib/gio are pinned
 # to 0.18 to match the versions Tauri already compiles, so nothing is duplicated.
-libsecret = "0.4"
-gio = "0.18"
+libsecret = "0.9"
+gio = "0.22"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1", features = ["keychain"] }
@@ -163,7 +163,7 @@ objc2-foundation = { version = "0.3", features = [
 apple-native-keyring-store = { version = "1", features = ["protected"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-jni = "0.21"
+jni = "0.22"
 # reqwest's default rustls path uses aws-lc-rs + rustls-platform-verifier, which hangs
 # the TLS handshake on Android (aws-lc-rs / uninitialised platform trust store). We hand
 # reqwest a preconfigured ring + bundled-webpki-roots ClientConfig instead (see commands/http.rs).

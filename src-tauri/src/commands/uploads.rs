@@ -34,7 +34,7 @@ struct DroppedFiles {
 mod android {
     use crate::android_ctx::{call_static_bool, load_class, with_env, PickSlot};
     use jni::objects::{JClass, JString, JValue};
-    use jni::JNIEnv;
+    use jni::EnvUnowned;
 
     const CLASS: &str = "com.voltius.app.VoltiusUploads";
     static PICK: PickSlot = PickSlot::new();
@@ -55,8 +55,8 @@ mod android {
             let jid = env.new_string(transfer_id)?;
             env.call_static_method(
                 &cls,
-                "copyToCache",
-                "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+                jni::jni_str!("copyToCache"),
+                jni::jni_sig!("(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"),
                 &[
                     JValue::Object(ctx),
                     JValue::Object(&juri),
@@ -70,41 +70,44 @@ mod android {
 
     #[no_mangle]
     pub extern "system" fn Java_com_voltius_app_VoltiusUploads_nativeCopyCancelled<'local>(
-        mut env: JNIEnv<'local>,
+        mut env: EnvUnowned<'local>,
         _class: JClass<'local>,
         transfer_id: JString<'local>,
     ) -> jni::sys::jboolean {
         use tauri::Manager;
-        let Ok(id) = env.get_string(&transfer_id).map(String::from) else {
-            return jni::sys::JNI_FALSE;
-        };
-        let cancelled = crate::android_ctx::app()
-            .is_some_and(|app| app.state::<crate::sftp::SftpManager>().is_cancelled(&id));
-        u8::from(cancelled)
+        // An unreadable id reports "not cancelled" (the default).
+        crate::android_ctx::native(&mut env, |env| {
+            let id = transfer_id.try_to_string(env)?;
+            Ok(crate::android_ctx::app()
+                .is_some_and(|app| app.state::<crate::sftp::SftpManager>().is_cancelled(&id)))
+        })
     }
 
     #[no_mangle]
     pub extern "system" fn Java_com_voltius_app_VoltiusUploads_nativeFilesPicked<'local>(
-        mut env: JNIEnv<'local>,
+        mut env: EnvUnowned<'local>,
         _class: JClass<'local>,
         json: JString<'local>,
     ) {
-        PICK.fulfil(&mut env, &json);
+        crate::android_ctx::native(&mut env, |env| {
+            PICK.fulfil(env, &json);
+            Ok(())
+        })
     }
 
     #[no_mangle]
     pub extern "system" fn Java_com_voltius_app_VoltiusUploads_nativeFilesDropped<'local>(
-        mut env: JNIEnv<'local>,
+        mut env: EnvUnowned<'local>,
         _class: JClass<'local>,
         x: jni::sys::jfloat,
         y: jni::sys::jfloat,
         json: JString<'local>,
     ) {
-        let json: String = match env.get_string(&json) {
-            Ok(s) => s.into(),
-            Err(_) => return,
-        };
-        super::emit_dropped(x, y, &json);
+        crate::android_ctx::native(&mut env, |env| {
+            let json = json.try_to_string(env)?;
+            super::emit_dropped(x, y, &json);
+            Ok(())
+        })
     }
 }
 

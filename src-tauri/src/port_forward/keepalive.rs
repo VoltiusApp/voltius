@@ -63,8 +63,8 @@ fn notify_tunnels(lines: &[String]) {
         let text = env.new_string(&joined)?;
         env.call_static_method(
             &cls,
-            "updateTunnels",
-            "(Landroid/content/Context;Ljava/lang/String;)V",
+            jni::jni_str!("updateTunnels"),
+            jni::jni_sig!("(Landroid/content/Context;Ljava/lang/String;)V"),
             &[JValue::Object(ctx), JValue::Object(&text)],
         )?;
         Ok(())
@@ -81,8 +81,8 @@ fn notify_sessions(count: usize) {
         let cls = crate::android_ctx::load_class(env, "com.voltius.app.VoltiusTunnelService")?;
         env.call_static_method(
             &cls,
-            "updateSessions",
-            "(Landroid/content/Context;I)V",
+            jni::jni_str!("updateSessions"),
+            jni::jni_sig!("(Landroid/content/Context;I)V"),
             &[JValue::Object(ctx), JValue::Int(count as i32)],
         )?;
         Ok(())
@@ -116,7 +116,7 @@ pub(crate) async fn stop_all_tunnels() -> usize {
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_com_voltius_app_VoltiusTunnelService_nativeStopTunnels<'local>(
-    _env: jni::JNIEnv<'local>,
+    _env: jni::EnvUnowned<'local>,
     _class: jni::objects::JClass<'local>,
 ) {
     tauri::async_runtime::spawn(async {

@@ -13,22 +13,14 @@ pub struct DownloadDirInfo {
 
 #[cfg(target_os = "android")]
 mod android {
-    use crate::android_ctx::{load_class, with_env, PickSlot};
-    use jni::objects::{JClass, JObject, JString, JValue};
-    use jni::JNIEnv;
+    use crate::android_ctx::{load_class, native, opt_string, with_env, PickSlot};
+    use jni::objects::{JClass, JString, JValue};
+    use jni::EnvUnowned;
 
     // Dotted name for the app class loader (see `android_ctx::load_class`): these commands are
     // `async`, so they run on tokio threads whose default `FindClass` can't see app classes.
     const CLASS: &str = "com.voltius.app.VoltiusDownloads";
     static PICK: PickSlot = PickSlot::new();
-
-    fn opt_string(env: &mut JNIEnv, v: JObject) -> Result<Option<String>, jni::errors::Error> {
-        if v.is_null() {
-            Ok(None)
-        } else {
-            Ok(Some(env.get_string(&JString::from(v))?.into()))
-        }
-    }
 
     pub fn get_dir() -> Result<Option<String>, String> {
         with_env("download dir get", |env, ctx| {
@@ -36,8 +28,8 @@ mod android {
             let v = env
                 .call_static_method(
                     &cls,
-                    "getDir",
-                    "(Landroid/content/Context;)Ljava/lang/String;",
+                    jni::jni_str!("getDir"),
+                    jni::jni_sig!("(Landroid/content/Context;)Ljava/lang/String;"),
                     &[JValue::Object(ctx)],
                 )?
                 .l()?;
@@ -51,8 +43,8 @@ mod android {
             let v = env
                 .call_static_method(
                     &cls,
-                    "displayName",
-                    "(Landroid/content/Context;)Ljava/lang/String;",
+                    jni::jni_str!("displayName"),
+                    jni::jni_sig!("(Landroid/content/Context;)Ljava/lang/String;"),
                     &[JValue::Object(ctx)],
                 )?
                 .l()?;
@@ -65,8 +57,8 @@ mod android {
             let cls = load_class(env, CLASS)?;
             env.call_static_method(
                 &cls,
-                "clearDir",
-                "(Landroid/content/Context;)V",
+                jni::jni_str!("clearDir"),
+                jni::jni_sig!("(Landroid/content/Context;)V"),
                 &[JValue::Object(ctx)],
             )?
             .v()
@@ -78,8 +70,8 @@ mod android {
             let cls = load_class(env, CLASS)?;
             env.call_static_method(
                 &cls,
-                "isWritable",
-                "(Landroid/content/Context;)Z",
+                jni::jni_str!("isWritable"),
+                jni::jni_sig!("(Landroid/content/Context;)Z"),
                 &[JValue::Object(ctx)],
             )?
             .z()
@@ -93,8 +85,8 @@ mod android {
             let jsrc = env.new_string(src)?;
             env.call_static_method(
                 &cls,
-                "publishFile",
-                "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Z",
+                jni::jni_str!("publishFile"),
+                jni::jni_sig!("(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Z"),
                 &[
                     JValue::Object(ctx),
                     JValue::Object(&jrel),
@@ -112,11 +104,14 @@ mod android {
     /// JNI entry for `VoltiusDownloads.nativeDirPicked(uri)`. Fulfils the pending picker.
     #[no_mangle]
     pub extern "system" fn Java_com_voltius_app_VoltiusDownloads_nativeDirPicked<'local>(
-        mut env: JNIEnv<'local>,
+        mut env: EnvUnowned<'local>,
         _class: JClass<'local>,
         uri: JString<'local>,
     ) {
-        PICK.fulfil(&mut env, &uri);
+        native(&mut env, |env| {
+            PICK.fulfil(env, &uri);
+            Ok(())
+        })
     }
 }
 

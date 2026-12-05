@@ -1,7 +1,7 @@
 use super::managed_config::load_managed;
 use super::LoadedPolicy;
 use crate::android_ctx::{load_class, with_env};
-use jni::objects::{JString, JValue};
+use jni::objects::JValue;
 use serde_json::Value;
 use std::sync::Mutex;
 
@@ -15,13 +15,13 @@ fn read() -> Result<Value, String> {
         let out = env
             .call_static_method(
                 &cls,
-                "read",
-                "(Landroid/content/Context;)Ljava/lang/String;",
+                jni::jni_str!("read"),
+                jni::jni_sig!("(Landroid/content/Context;)Ljava/lang/String;"),
                 &[JValue::Object(ctx)],
             )?
             .l()?;
-        let text: String = env.get_string(&JString::from(out))?.into();
-        Ok(text)
+        crate::android_ctx::opt_string(env, out)?
+            .ok_or(jni::errors::Error::NullPtr("managed configuration"))
     })?;
     serde_json::from_str(&text)
         .map_err(|e| format!("cannot read managed configuration: invalid JSON from the app: {e}"))
@@ -33,8 +33,8 @@ fn report(json: &str) -> Result<(), String> {
         let jjson = env.new_string(json)?;
         env.call_static_method(
             &cls,
-            "report",
-            "(Landroid/content/Context;Ljava/lang/String;)V",
+            jni::jni_str!("report"),
+            jni::jni_sig!("(Landroid/content/Context;Ljava/lang/String;)V"),
             &[JValue::Object(ctx), JValue::Object(&jjson)],
         )?
         .v()
