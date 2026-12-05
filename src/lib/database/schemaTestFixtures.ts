@@ -23,5 +23,8 @@ export const dbSession = (over: Partial<DbSessionState> = {}): DbSessionState =>
   tableExport: null,
   tabs: [],
   activeTabId: "",
+  manualCommit: false,
+  transactions: {},
+  ending: null,
   ...over,
 });
