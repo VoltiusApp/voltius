@@ -69,10 +69,10 @@ function Waiting({ row, listed, onJump }: { row: DbServerSession; listed: Readon
   const { t } = useTranslation();
   if (!row.wait && !row.blockedBy.length) return <Dim />;
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 min-w-0">
-      {row.wait && <span className="text-(--t-text-secondary)" title={row.wait}>{row.wait}</span>}
+    <span className="flex flex-col gap-0.5 min-w-0">
+      {row.wait && <span className="truncate text-(--t-text-secondary)" title={row.wait}>{row.wait}</span>}
       {row.blockedBy.length > 0 && (
-        <span data-monitor-blocked-by className="inline-flex items-center gap-1.5 text-(--t-status-error)">
+        <span data-monitor-blocked-by className="inline-flex flex-wrap items-center gap-x-1.5 whitespace-nowrap text-(--t-status-error)">
           {t(`${M}.column.blockedBy`)}
           <SessionLinks ids={row.blockedBy} listed={listed} onJump={onJump} />
         </span>
@@ -122,12 +122,12 @@ function sessionFields(t: TFunction, listed: ReadonlySet<number>, onJump: (id: n
     },
     { key: "user", label: label("user"), width: "w-24", cell: (r) => textOrDim(r.user) },
     { key: "database", label: label("database"), width: "w-24", cell: (r) => textOrDim(r.database) },
-    { key: "client", label: label("client"), width: "w-32", cell: (r) => textOrDim(r.client) },
+    { key: "client", label: label("client"), width: "w-28", cell: (r) => textOrDim(r.client) },
     { key: "application", label: label("application"), detail: true, cell: (r) => textOrDim(r.application) },
     { key: "state", label: label("state"), width: "w-[8.5rem]", cell: (r) => <StateBadge row={r} /> },
     { key: "stateDetail", label: label("stateDetail"), detail: true, cell: (r) => textOrDim(r.stateDetail) },
     { key: "running", label: label("running"), width: "w-24", cell: (r) => <Running row={r} /> },
-    { key: "waiting", label: label("waiting"), width: "w-32", cell: (r) => <Waiting row={r} listed={listed} onJump={onJump} /> },
+    { key: "waiting", label: label("waiting"), width: "w-40", wrap: true, cell: (r) => <Waiting row={r} listed={listed} onJump={onJump} /> },
     { key: "started", label: label("started"), detail: true, cell: (r) => textOrDim(startedText(r.started)) },
   ];
 }

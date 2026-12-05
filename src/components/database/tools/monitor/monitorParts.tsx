@@ -61,6 +61,8 @@ export interface MonitorColumn<T> {
   cell: (row: T) => ReactNode;
   /** A fixed width class; the one column without it takes the rest. */
   width?: string;
+  /** Wraps onto more lines instead of truncating. */
+  wrap?: boolean;
 }
 
 const CELL = "px-3 py-1.5 border-b border-b-(--t-border) text-left align-middle";
@@ -88,8 +90,8 @@ export function MonitorTable<T>({ columns, minWidth, rows, rowKey, rowProps, emp
           {rows.map((row) => (
             <tr key={rowKey(row)} {...rowProps?.(row)}>
               {columns.map((c) => (
-                <td key={c.key} className={`${CELL} whitespace-nowrap`}>
-                  <div className="truncate">{c.cell(row)}</div>
+                <td key={c.key} className={`${CELL} ${c.wrap ? "" : "whitespace-nowrap"}`}>
+                  <div className={c.wrap ? "min-w-0" : "truncate"}>{c.cell(row)}</div>
                 </td>
               ))}
             </tr>
