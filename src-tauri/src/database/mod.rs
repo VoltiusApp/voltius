@@ -633,7 +633,7 @@ pub struct EndedWorkspace {
     database: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct DbEnded {
     outcome: EndOutcome,
     workspace: Option<EndedWorkspace>,
