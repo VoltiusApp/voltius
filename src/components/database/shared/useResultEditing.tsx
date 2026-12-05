@@ -65,9 +65,8 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
   }), [plan, blocked]);
   const count = changeCount(edits.current);
   const dispatch = (action: EditAction) => stage(sessionId, action);
-  const environment = settings?.environment;
   const production = useProductionConfirm(
-    environment,
+    connection,
     () => { if (plan) void applyChanges(sessionId, plan); },
     t("database.workspace.edit.productionMessage", { count, n: formatNumber(count), ...hostLabels(t, connection) }),
   );

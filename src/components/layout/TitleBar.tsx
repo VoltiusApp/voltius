@@ -36,6 +36,7 @@ import { activateSessionTab, activateSplitTabPane } from "@/services/tabActivati
 import { pinHostList } from "@/services/hostStack";
 import { sessionMenuItems, pinListExtra } from "@/utils/sessionMenuItems";
 import { StatusDot } from "@/components/shared/StatusDot";
+import { isProduction } from "@/lib/database/engines";
 import { GREYED_CLASS } from "@/components/shared/greyed";
 import { EffectiveSyncIcon, effectiveSyncColor, useSyncMotion } from "@/components/shared/SyncStatusIcon";
 import { sessionStatusTone } from "@/utils/statusTone";
@@ -427,7 +428,7 @@ export default function TitleBar() {
                 title={mcpTooltip([session.id])}
                 mcpBar={renderMcpBar(session.id, [session.id])}
                 compact={isPinned(item.key)}
-                trailing={connection?.database?.environment === "production" ? <StatusDot tone="error" size="sm" label={t("database.session.production")} /> : undefined}
+                trailing={isProduction(connection) ? <StatusDot tone="error" size="sm" label={t("database.session.production")} /> : undefined}
                 {...sessionTabHandlers(session, item.key, isActive, [pinListExtra(t, panelShowsThisSession, () => (panelShowsThisSession ? setHostPanelPinned(false) : pinHostList(session.id)))])}
               />
               {renderTitlebarDropCue(item.key, "after")}
