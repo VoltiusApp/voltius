@@ -1845,6 +1845,7 @@ pub(crate) mod tests {
         /// Column-type lookups find no table.
         pub(crate) no_columns: bool,
         pub(crate) affected: u64,
+        /// One row per answered query; a bound query's cells are split at `|`.
         pub(crate) answers: Vec<(&'static str, &'static str)>,
         /// Statements that fail once each time they are listed.
         pub(crate) failing: Vec<&'static str>,
@@ -1900,7 +1901,7 @@ pub(crate) mod tests {
                 out.push(|| answer(&["main"]));
             } else if let Some(&(_, given)) = self.answers.iter().find(|(q, _)| *q == sql) {
                 out.begin(Vec::new());
-                out.push(|| answer(&[given]));
+                out.push(|| answer(&given.split('|').collect::<Vec<_>>()));
             } else {
                 self.log.push(sql.to_owned());
                 out.affected(self.affected);
