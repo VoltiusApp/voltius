@@ -1,9 +1,11 @@
 use crate::export::string_literal as engine_literal;
+use crate::restore::search_path;
 use crate::session::{bound_rows, Driver, Out};
 use crate::sql::{quote_ident, quote_qualified};
 use crate::value::opt_text;
 use crate::{Collected, DbError, DbErrorKind, Engine, ExecOptions, TableRef, Value};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -62,6 +64,8 @@ pub struct ColumnDetail {
     /// Identity, auto-increment or computed clause, as the engine spells it.
     pub extra: Option<String>,
     pub comment: Option<String>,
+    /// MySQL and MariaDB only: its `CHARACTER SET … COLLATE …` clause, when not its table's default.
+    pub collation: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -76,7 +80,7 @@ pub struct IndexDetail {
     pub filter: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConstraintKind {
     PrimaryKey,
@@ -110,7 +114,7 @@ pub(crate) struct Query {
 struct Catalog {
     /// One row: kind, view definition (views only), table comment, CREATE object word, suffix.
     source: Query,
-    /// name, type, nullable, default, primary key, extra, comment.
+    /// name, type, nullable, default, primary key, extra, comment, collation.
     columns: Query,
     /// name, unique, primary, method, definition, column, included, filter.
     indexes: Query,
@@ -144,7 +148,7 @@ const PG_COLUMNS: &str = "SELECT a.attname, pg_catalog.format_type(a.atttypid, a
         WHEN a.attgenerated <> '' THEN 'GENERATED ALWAYS AS (' \
             || pg_catalog.pg_get_expr(d.adbin, d.adrelid) || ')' \
             || CASE WHEN a.attgenerated = 's' THEN ' STORED' ELSE '' END END, \
-    pg_catalog.col_description(c.oid, a.attnum) \
+    pg_catalog.col_description(c.oid, a.attnum), NULL \
     FROM pg_catalog.pg_attribute a \
     JOIN pg_catalog.pg_class c ON c.oid = a.attrelid \
     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
@@ -181,10 +185,16 @@ const PG_CONSTRAINTS: &str = "SELECT con.conname, con.conname, con.contype::text
 const MYSQL_SOURCE: &str = "SELECT TABLE_TYPE, NULL, NULLIF(TABLE_COMMENT, ''), 'TABLE', NULL \
     FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?";
 
-const MYSQL_COLUMNS: &str = "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, \
-    CASE WHEN COLUMN_KEY = 'PRI' THEN 1 ELSE 0 END, NULLIF(EXTRA, ''), NULLIF(COLUMN_COMMENT, '') \
-    FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? \
-    ORDER BY ORDINAL_POSITION";
+// A column on its table's default collation reads none, so servers with other defaults still match.
+const MYSQL_COLUMNS: &str = "SELECT c.COLUMN_NAME, c.COLUMN_TYPE, c.IS_NULLABLE, c.COLUMN_DEFAULT, \
+    CASE WHEN c.COLUMN_KEY = 'PRI' THEN 1 ELSE 0 END, NULLIF(c.EXTRA, ''), \
+    NULLIF(c.COLUMN_COMMENT, ''), \
+    CASE WHEN c.COLLATION_NAME IS NOT NULL AND c.COLLATION_NAME <> t.TABLE_COLLATION \
+        THEN CONCAT('CHARACTER SET ', c.CHARACTER_SET_NAME, ' COLLATE ', c.COLLATION_NAME) END \
+    FROM INFORMATION_SCHEMA.COLUMNS c \
+    JOIN INFORMATION_SCHEMA.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME \
+    WHERE c.TABLE_SCHEMA = ? AND c.TABLE_NAME = ? \
+    ORDER BY c.ORDINAL_POSITION";
 
 const MYSQL_INDEXES: &str = "SELECT INDEX_NAME, CASE WHEN NON_UNIQUE = 0 THEN 1 ELSE 0 END, \
     CASE WHEN INDEX_NAME = 'PRIMARY' THEN 1 ELSE 0 END, INDEX_TYPE, NULL, COLUMN_NAME, 0, NULL \
@@ -241,7 +251,7 @@ const MSSQL_COLUMNS: &str = "SELECT c.name, \
             + CAST(idc.increment_value AS nvarchar(40)) + ')' \
         WHEN cc.definition IS NOT NULL THEN 'AS ' + cc.definition \
             + CASE WHEN cc.is_persisted = 1 THEN ' PERSISTED' ELSE '' END END, \
-    CAST(ep.value AS nvarchar(4000)) \
+    CAST(ep.value AS nvarchar(4000)), NULL \
     FROM sys.columns c \
     JOIN sys.objects o ON o.object_id = c.object_id \
     JOIN sys.schemas s ON s.schema_id = o.schema_id \
@@ -307,7 +317,7 @@ const SQLITE_SOURCE: &str = "SELECT type, NULL, NULL, 'TABLE', NULL FROM sqlite_
 
 const SQLITE_COLUMNS: &str = "SELECT name, type, \"notnull\" = 0, dflt_value, pk > 0, \
     CASE hidden WHEN 2 THEN 'GENERATED ALWAYS (VIRTUAL)' WHEN 3 THEN 'GENERATED ALWAYS (STORED)' END, \
-    NULL \
+    NULL, NULL \
     FROM pragma_table_xinfo(?2, ?1) WHERE hidden <> 1 ORDER BY cid";
 
 const SQLITE_INDEXES: &str =
@@ -386,9 +396,9 @@ pub(crate) async fn run_rows<D: Driver>(
 
 fn columns(rows: Vec<Vec<Value>>) -> Vec<ColumnDetail> {
     rows.into_iter()
-        .filter_map(|row| <[Value; 7]>::try_from(row).ok())
+        .filter_map(|row| <[Value; 8]>::try_from(row).ok())
         .map(
-            |[name, ty, null, default, pk, extra, comment]| ColumnDetail {
+            |[name, ty, null, default, pk, extra, comment, collation]| ColumnDetail {
                 name: name.text(),
                 type_name: ty.text(),
                 nullable: null.truthy(),
@@ -396,6 +406,7 @@ fn columns(rows: Vec<Vec<Value>>) -> Vec<ColumnDetail> {
                 primary_key: pk.truthy(),
                 extra: opt_text(&extra),
                 comment: opt_text(&comment),
+                collation: opt_text(&collation),
             },
         )
         .collect()
@@ -466,8 +477,13 @@ pub(crate) fn quoted_list(engine: Engine, names: &[String]) -> String {
     quoted.join(", ")
 }
 
-fn referential(action: Option<&str>) -> Option<&str> {
-    action.filter(|a| !a.eq_ignore_ascii_case("NO ACTION"))
+// InnoDB treats RESTRICT as NO ACTION, and MariaDB reports either for the same key.
+fn referential(engine: Engine, action: Option<&str>) -> Option<&str> {
+    let innodb = matches!(engine, Engine::Mysql | Engine::Mariadb);
+    let default = |a: &&str| {
+        a.eq_ignore_ascii_case("NO ACTION") || (innodb && a.eq_ignore_ascii_case("RESTRICT"))
+    };
+    action.filter(|a| !default(a))
 }
 
 fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
@@ -494,10 +510,10 @@ fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
             if !reference.columns.is_empty() {
                 sql += &format!(" ({})", quoted_list(engine, &reference.columns));
             }
-            if let Some(action) = referential(row.on_delete.as_deref()) {
+            if let Some(action) = referential(engine, row.on_delete.as_deref()) {
                 sql += &format!(" ON DELETE {action}");
             }
-            if let Some(action) = referential(row.on_update.as_deref()) {
+            if let Some(action) = referential(engine, row.on_update.as_deref()) {
                 sql += &format!(" ON UPDATE {action}");
             }
             sql
@@ -654,6 +670,9 @@ pub(crate) fn drop_foreign_keys(
     table: &TableRef,
     details: &TableDetails,
 ) -> Vec<String> {
+    if !matches!(engine, Engine::Postgres | Engine::Mssql) {
+        return Vec::new();
+    }
     let name = ddl_name(engine, table);
     let alter = match engine {
         Engine::Mssql => format!(
@@ -674,7 +693,7 @@ fn string_literal(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
 }
 
-fn column_sql(engine: Engine, column: &ColumnDetail) -> String {
+pub(crate) fn column_sql(engine: Engine, column: &ColumnDetail) -> String {
     let name = quote_ident(engine, &column.name);
     if engine == Engine::Mssql {
         if let Some(computed) = column.extra.as_deref().filter(|e| e.starts_with("AS ")) {
@@ -682,6 +701,10 @@ fn column_sql(engine: Engine, column: &ColumnDetail) -> String {
         }
     }
     let mut parts = vec![name, column.type_name.clone()];
+    let mysql = matches!(engine, Engine::Mysql | Engine::Mariadb);
+    if let Some(collation) = column.collation.as_ref().filter(|_| mysql) {
+        parts.push(collation.clone());
+    }
     let generated = column
         .extra
         .as_deref()
@@ -704,10 +727,24 @@ fn column_sql(engine: Engine, column: &ColumnDetail) -> String {
     if let Some(generated) = generated {
         parts.push(generated.to_owned());
     }
+    if let Some(comment) = column.comment.as_deref().filter(|_| mysql) {
+        parts.push(format!("COMMENT {}", engine_literal(engine, comment)));
+    }
     parts.join(" ")
 }
 
-fn index_sql(engine: Engine, table: &str, index: &IndexDetail) -> String {
+pub(crate) fn rebuilt_method(method: &str) -> bool {
+    matches!(
+        method,
+        "" | "CLUSTERED"
+            | "NONCLUSTERED"
+            | "CLUSTERED COLUMNSTORE"
+            | "NONCLUSTERED COLUMNSTORE"
+            | "FULLTEXT"
+    )
+}
+
+pub(crate) fn index_sql(engine: Engine, table: &str, index: &IndexDetail) -> String {
     if let Some(definition) = &index.definition {
         return definition.clone();
     }
@@ -716,10 +753,7 @@ fn index_sql(engine: Engine, table: &str, index: &IndexDetail) -> String {
     if method == "CLUSTERED COLUMNSTORE" {
         return format!("CREATE CLUSTERED COLUMNSTORE INDEX {target}");
     }
-    if !matches!(
-        method,
-        "" | "CLUSTERED" | "NONCLUSTERED" | "NONCLUSTERED COLUMNSTORE"
-    ) {
+    if !rebuilt_method(method) {
         return format!("-- {method} index {} is not rebuilt here", index.name);
     }
     let (keys, included) = if method.contains("COLUMNSTORE") {
@@ -749,18 +783,20 @@ fn index_sql(engine: Engine, table: &str, index: &IndexDetail) -> String {
     sql
 }
 
-fn index_statements(engine: Engine, table: &str, details: &TableDetails) -> Vec<String> {
+/// Indexes created on their own, not by the table's keys and constraints.
+pub(crate) fn own_indexes(details: &TableDetails) -> impl Iterator<Item = &IndexDetail> {
     let constraint_names: Vec<&str> = details
         .constraints
         .iter()
         .filter_map(|c| c.name.as_deref())
         .collect();
-    details
-        .indexes
-        .iter()
-        .filter(|i| !i.primary && !constraint_names.contains(&i.name.as_str()))
-        .map(|i| index_sql(engine, table, i))
-        .collect()
+    let own = move |i: &&IndexDetail| !i.primary && !constraint_names.contains(&i.name.as_str());
+    details.indexes.iter().filter(own)
+}
+
+fn index_statements(engine: Engine, table: &str, details: &TableDetails) -> Vec<String> {
+    let built = own_indexes(details).map(|i| index_sql(engine, table, i));
+    built.collect()
 }
 
 fn comment_statements(
@@ -787,7 +823,7 @@ fn comment_statements(
     table.chain(columns).collect()
 }
 
-fn constraint_sql(engine: Engine, constraint: &ConstraintDetail) -> String {
+pub(crate) fn constraint_sql(engine: Engine, constraint: &ConstraintDetail) -> String {
     match &constraint.name {
         Some(n) => format!(
             "CONSTRAINT {} {}",
@@ -953,6 +989,73 @@ pub(crate) async fn describe_table<D: Driver>(
     Ok(details)
 }
 
+fn schema_exists(engine: Engine, schema: &str) -> Query {
+    let sql = match engine {
+        Engine::Postgres => "SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = $1",
+        Engine::Mysql | Engine::Mariadb => {
+            "SELECT 1 FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = ?"
+        }
+        Engine::Mssql => "SELECT 1 FROM sys.schemas WHERE name = @P1",
+        Engine::Sqlite => "SELECT 1 FROM pragma_database_list WHERE name = ?1",
+    };
+    Query {
+        sql,
+        params: vec![Some(schema.to_owned())],
+    }
+}
+
+async fn describe_each<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    tables: &[TableRef],
+    cancel: &AtomicBool,
+    progress: &mut (dyn FnMut(usize) + Send),
+) -> Result<Vec<TableDetails>, DbError> {
+    let mut all = Vec::with_capacity(tables.len());
+    for (i, table) in tables.iter().enumerate() {
+        if cancel.load(Ordering::SeqCst) {
+            return Err(DbError::cancelled());
+        }
+        progress(i);
+        all.push(describe_table(driver, engine, table).await?);
+    }
+    progress(tables.len());
+    Ok(all)
+}
+
+// PostgreSQL leaves names on the search path unqualified, so it is pinned to pg_catalog meanwhile.
+pub(crate) async fn describe_schema<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    schema: &str,
+    tables: &[TableRef],
+    cancel: &AtomicBool,
+    progress: &mut (dyn FnMut(usize) + Send),
+) -> Result<Vec<TableDetails>, DbError> {
+    if fetch(driver, &schema_exists(engine, schema))
+        .await?
+        .is_empty()
+    {
+        let message = format!("Schema {schema} not found");
+        return Err(DbError::new(DbErrorKind::Other, message));
+    }
+    if engine != Engine::Postgres {
+        return describe_each(driver, engine, tables, cancel, progress).await;
+    }
+    let path = driver.scalar("SHOW search_path").await?.text();
+    driver.batch(&search_path(engine, "pg_catalog")).await?;
+    let described = describe_each(driver, engine, tables, cancel, progress).await;
+    let restore = search_path(engine, &path);
+    // A cancel can land on the first attempt; a connection left on pg_catalog must not be reused.
+    if driver.batch(&restore).await.is_err() {
+        if let Err(e) = driver.batch(&restore).await {
+            let message = format!("The search path could not be put back: {}", e.message);
+            return Err(DbError::new(DbErrorKind::Network, message));
+        }
+    }
+    described
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1014,6 +1117,34 @@ mod tests {
         assert_eq!(
             out[1].definition,
             "FOREIGN KEY (`a`, `b`) REFERENCES `s`.`t` (`x`, `y`) ON UPDATE CASCADE"
+        );
+    }
+
+    #[test]
+    fn innodb_restrict_reads_as_the_default_but_sqlite_keeps_it() {
+        let row = |engine: Engine| {
+            let n = Some("fk");
+            let cells = cells([
+                n,
+                n,
+                Some("f"),
+                Some("a"),
+                Some("s"),
+                Some("t"),
+                Some("id"),
+                Some("RESTRICT"),
+                Some("RESTRICT"),
+                None,
+                None,
+            ]);
+            constraints(engine, vec![cells]).remove(0).definition
+        };
+        let plain = "FOREIGN KEY (`a`) REFERENCES `s`.`t` (`id`)";
+        assert_eq!(row(Engine::Mariadb), plain);
+        assert_eq!(row(Engine::Mysql), plain);
+        assert_eq!(
+            row(Engine::Sqlite),
+            "FOREIGN KEY (\"a\") REFERENCES \"t\" (\"id\") ON DELETE RESTRICT ON UPDATE RESTRICT"
         );
     }
 
@@ -1150,6 +1281,7 @@ mod tests {
             primary_key: false,
             extra: extra.map(Into::into),
             comment: None,
+            collation: None,
         }
     }
 

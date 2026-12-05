@@ -10,13 +10,18 @@ export const percentOf = (done: number, total: number) => (total > 0 ? Math.min(
 
 export const elapsedSeconds = (elapsedMs: number) => formatNumber(elapsedMs / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-/** `detail` (what is being worked on) gives way first when the footer is narrow. */
-export function ToolProgress({ percent, label, detail, onCancel }: { percent: number; label: string; detail?: string | null; onCancel: () => void }) {
+/** `detail` (what is being worked on) gives way first when the footer is narrow; a null `percent` has no known end. */
+export function ToolProgress({ percent, label, detail, onCancel }: {
+  percent: number | null; label: string; detail?: string | null; onCancel: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <div role="status" className="flex items-center gap-3">
-      <div className="flex-1 h-1.5 rounded-full overflow-hidden bg-(--t-bg-input)" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-        <div className="h-full bg-(--t-accent) transition-[width]" style={{ width: `${percent}%` }} />
+      <div className="flex-1 h-1.5 rounded-full overflow-hidden bg-(--t-bg-input)" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}>
+        <div
+          className={`h-full bg-(--t-accent) ${percent === null ? "w-full animate-pulse opacity-60" : "transition-[width]"}`}
+          style={percent === null ? undefined : { width: `${percent}%` }}
+        />
       </div>
       {detail && <span data-tool-progress-detail className="min-w-0 max-w-[40%] truncate text-xs text-(--t-text-dim)" title={detail}>{detail}</span>}
       <span className="shrink-0 text-xs tabular-nums text-(--t-text-secondary)">{label}</span>

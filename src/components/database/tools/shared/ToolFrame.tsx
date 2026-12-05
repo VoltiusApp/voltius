@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { CheckboxBox } from "@/components/shared/Checkbox";
-import { ToolbarButton } from "@/components/shared/ToolbarButton";
+import { ToolbarButton, type ToolbarVariant } from "@/components/shared/ToolbarButton";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 
 export const SMALL_BUTTON = "h-7! px-2.5! text-xs!";
@@ -102,15 +102,15 @@ export function ToolNote({ children, warn, ...rest }: { children: ReactNode; war
   );
 }
 
-export function ToolRunButton({ label, icon, blocked, mobile, onRun, ...data }: {
-  label: string; icon: string; blocked: string | null; mobile: boolean; onRun: () => void;
+export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "accent", iconSize = 16, ...data }: {
+  label: string; icon: string; blocked: string | null; mobile: boolean; onRun: () => void; variant?: ToolbarVariant; iconSize?: number;
 } & DataAttributes) {
   return (
     <ToolbarButton
       {...data}
-      variant="accent"
+      variant={variant}
       icon={icon}
-      iconSize={16}
+      iconSize={iconSize}
       label={label}
       className={mobile ? "w-full justify-center" : ""}
       aria-disabled={!!blocked || undefined}

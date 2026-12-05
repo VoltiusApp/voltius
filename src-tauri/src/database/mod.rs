@@ -25,12 +25,13 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
-    Canceller, Column, ConnectOptions, CsvFormat, CsvPreview, DbError, DbErrorKind, DumpProgress,
-    DumpRequest, DumpSummary, EditSource, EditTarget, Engine, ExecOptions, ExecSummary,
-    ExportFormat, ImportProgress, ImportRequest, ImportSummary, ObjectRef, Origin, RestoreOptions,
-    RestorePreview, RestoreProgress, RestoreScript, RestoreSummary, ResultSink, RowChange,
-    RowFilter, RowValues, RowsChunk, RowsRequest, SchemaTree, Session, TableDetails, TableRef,
-    TlsMode, TlsOptions, Transport, TxState, Value,
+    Canceller, Column, ConnectOptions, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest,
+    DataDiffSummary, DbError, DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource,
+    EditTarget, Engine, ExecOptions, ExecSummary, ExportFormat, ImportProgress, ImportRequest,
+    ImportSummary, ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress,
+    RestoreScript, RestoreSummary, ResultSink, RowChange, RowFilter, RowValues, RowsChunk,
+    RowsRequest, SchemaDiff, SchemaSnapshot, SchemaTree, Session, SnapshotProgress, TableDetails,
+    TableRef, TlsMode, TlsOptions, Transport, TxState, Value,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -47,6 +48,7 @@ type Opener = Arc<
 >;
 type ConnCell = Arc<OnceCell<Arc<DbConn>>>;
 type Conns = HashMap<Option<String>, ConnCell>;
+type DbTarget = (Arc<DbHost>, Option<String>);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -371,21 +373,69 @@ impl DbHost {
         conn.close().await;
     }
 
+    // A lost transport or a closing cancel shuts the session's gate, so only a dead one fails the probe at once.
+    async fn forget_if_closed(&self, conn: &Arc<DbConn>) {
+        let closed = match conn.session.lock().await.as_mut() {
+            Some(session) => session
+                .databases()
+                .await
+                .is_err_and(|e| e.kind == DbErrorKind::Closed),
+            None => true,
+        };
+        if closed {
+            self.forget(conn).await;
+        }
+    }
+
     async fn with_session<T>(
         &self,
         database: Option<String>,
         f: impl for<'s> FnOnce(&'s mut Box<dyn Session>) -> BoxFuture<'s, Result<T, AppError>>,
     ) -> Result<T, AppError> {
+        self.with_session_probing(database, false, f).await
+    }
+
+    // An armed cancel can close the gate under a Cancelled error, so a tool run probes any failure.
+    async fn with_session_probing<T>(
+        &self,
+        database: Option<String>,
+        probe: bool,
+        f: impl for<'s> FnOnce(&'s mut Box<dyn Session>) -> BoxFuture<'s, Result<T, AppError>>,
+    ) -> Result<T, AppError> {
+        self.with_session_waiting(database, probe, |_| {}, f).await
+    }
+
+    /// `waiting` hears true while something else holds the connection, then false once it is ours.
+    async fn with_session_waiting<T>(
+        &self,
+        database: Option<String>,
+        probe: bool,
+        mut waiting: impl FnMut(bool),
+        f: impl for<'s> FnOnce(&'s mut Box<dyn Session>) -> BoxFuture<'s, Result<T, AppError>>,
+    ) -> Result<T, AppError> {
         let conn = self.conn(database.as_deref()).await?;
         let result = {
-            let mut slot = conn.session.lock().await;
-            let result = f(live(&mut slot)?).await;
+            let mut slot = match conn.session.try_lock() {
+                Ok(slot) => slot,
+                Err(_) => {
+                    waiting(true);
+                    let slot = conn.session.lock().await;
+                    waiting(false);
+                    slot
+                }
+            };
+            let result = match live(&mut slot) {
+                Ok(session) => f(session).await,
+                Err(e) => Err(e),
+            };
             if let Some(session) = slot.as_ref() {
                 *conn.tx.lock().unwrap_or_else(|e| e.into_inner()) = session.transaction();
             }
             result
         };
-        if lost(&result) {
+        if probe && result.is_err() {
+            self.forget_if_closed(&conn).await;
+        } else if lost(&result) {
             self.forget(&conn).await;
         }
         result
@@ -455,7 +505,13 @@ pub struct DbSessions {
 
 struct ToolRun {
     flag: Arc<AtomicBool>,
-    kill_query: Option<(Arc<DbHost>, Option<String>)>,
+    targets: Vec<RunTarget>,
+}
+
+/// A connection a run's cancel interrupts while `armed`, which an `Armed` sets only while the run holds it.
+#[derive(Clone)]
+struct RunTarget {
+    target: DbTarget,
     armed: Arc<AtomicBool>,
 }
 
@@ -494,31 +550,60 @@ impl DbSessions {
         self.tool_runs.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn register_tool_run(
+    fn register_tool_run<const N: usize>(
         &self,
         id: String,
-        kill_query: Option<(Arc<DbHost>, Option<String>)>,
-    ) -> (Arc<AtomicBool>, Arc<AtomicBool>, ToolRunRegistration<'_>) {
+        targets: [DbTarget; N],
+    ) -> (Arc<AtomicBool>, [RunTarget; N], ToolRunRegistration<'_>) {
         let flag = Arc::new(AtomicBool::new(false));
-        let armed = Arc::new(AtomicBool::new(false));
+        let targets = targets.map(|target| RunTarget {
+            target,
+            armed: Arc::new(AtomicBool::new(false)),
+        });
         let run = ToolRun {
             flag: Arc::clone(&flag),
-            kill_query,
-            armed: Arc::clone(&armed),
+            targets: Vec::from(targets.clone()),
         };
         self.tool_runs().insert(id.clone(), run);
-        (flag, armed, ToolRunRegistration { sessions: self, id })
+        (flag, targets, ToolRunRegistration { sessions: self, id })
     }
 
-    // Only while armed (the run holds its session); a cancel racing the run's end can still hit the next query.
-    fn cancel_tool_run(&self, id: &str) -> Option<(Arc<DbHost>, Option<String>)> {
+    // A cancel racing the run's end can still hit the next query.
+    fn cancel_tool_run(&self, id: &str) -> Vec<DbTarget> {
         let runs = self.tool_runs();
-        let run = runs.get(id)?;
+        let Some(run) = runs.get(id) else {
+            return Vec::new();
+        };
         run.flag.store(true, Ordering::SeqCst);
-        run.armed
-            .load(Ordering::SeqCst)
-            .then(|| run.kill_query.clone())
-            .flatten()
+        let armed = run.targets.iter();
+        let armed = armed.filter(|held| held.armed.load(Ordering::SeqCst));
+        armed.map(|held| held.target.clone()).collect()
+    }
+
+    /// `same_scope`: both sides read the same schema, so one database can't be both.
+    fn endpoints(
+        &self,
+        source: &Endpoint,
+        target: &Endpoint,
+        same_scope: bool,
+    ) -> Result<[DbTarget; 2], AppError> {
+        let resolve = |endpoint: &Endpoint| -> Result<DbTarget, AppError> {
+            let host = self.get(&endpoint.session_id)?;
+            let database = host.key(endpoint.database.as_deref())?;
+            Ok((host, database))
+        };
+        let (source, target) = (resolve(source)?, resolve(target)?);
+        if same_scope && Arc::ptr_eq(&source.0, &target.0) && source.1 == target.1 {
+            return Err(same_database());
+        }
+        Ok([source, target])
+    }
+
+    /// The schema a comparison reads on this endpoint: the picked one, else the engine's default.
+    fn scope(&self, endpoint: &Endpoint, schema: &Option<String>) -> Option<String> {
+        let engine = self.get(&endpoint.session_id).ok().map(|host| host.engine);
+        let fallback = engine.and_then(voltius_db::default_schema);
+        schema.as_deref().or(fallback).map(str::to_owned)
     }
 
     fn get(&self, id: &str) -> Result<Arc<DbHost>, AppError> {
@@ -789,10 +874,7 @@ pub async fn db_export_table(
             let progress = sender(on_progress);
             let exported =
                 voltius_db::export_table(&mut **session, &table, format, out, progress).await;
-            if exported.is_err() {
-                let _ = std::fs::remove_file(&path);
-            }
-            Ok(exported?)
+            removed_if_failed(Some(path.as_str()), exported)
         })
     })
     .await
@@ -809,6 +891,13 @@ fn sender<T: tauri::ipc::IpcResponse + Send>(channel: Channel<T>) -> impl FnMut(
     move |value| {
         let _ = channel.send(value);
     }
+}
+
+fn removed_if_failed<T>(path: Option<&str>, result: Result<T, DbError>) -> Result<T, AppError> {
+    if let (Err(_), Some(path)) = (&result, path) {
+        let _ = std::fs::remove_file(path);
+    }
+    Ok(result?)
 }
 
 #[tauri::command]
@@ -830,7 +919,7 @@ pub async fn db_import_table(
 ) -> Result<ImportSummary, AppError> {
     let host = sessions.get(&session_id)?;
     refuse_write(host.read_only, || true)?;
-    let (cancel, _armed, _registration) = sessions.register_tool_run(run_id, None);
+    let (cancel, [], _registration) = sessions.register_tool_run(run_id, []);
     host.with_session(database, move |session| {
         Box::pin(async move {
             let progress = sender(on_progress);
@@ -854,7 +943,7 @@ pub async fn db_tool_cancel(
     sessions: State<'_, DbSessions>,
     run_id: String,
 ) -> Result<(), AppError> {
-    if let Some((host, database)) = sessions.cancel_tool_run(&run_id) {
+    for (host, database) in sessions.cancel_tool_run(&run_id) {
         host.cancel(database.as_deref()).await?;
     }
     Ok(())
@@ -871,18 +960,15 @@ pub async fn db_dump(
     on_progress: Channel<DumpProgress>,
 ) -> Result<DumpSummary, AppError> {
     let host = sessions.get(&session_id)?;
-    let (cancel, armed, _registration) =
-        sessions.register_tool_run(run_id, Some((Arc::clone(&host), database.clone())));
-    host.with_session(database, move |session| {
+    let (cancel, [run], _registration) =
+        sessions.register_tool_run(run_id, [(Arc::clone(&host), database.clone())]);
+    host.with_session_probing(database, true, move |session| {
         Box::pin(async move {
-            let _armed = Armed::new(armed);
+            let _armed = Armed::new(run.armed);
             let out = BufWriter::new(File::create(&path)?);
             let progress = sender(on_progress);
             let dumped = voltius_db::dump(&mut **session, &request, out, &cancel, progress).await;
-            if dumped.is_err() {
-                let _ = std::fs::remove_file(&path);
-            }
-            Ok(dumped?)
+            removed_if_failed(Some(path.as_str()), dumped)
         })
     })
     .await
@@ -911,7 +997,7 @@ pub async fn db_restore(
 ) -> Result<RestoreSummary, AppError> {
     let host = sessions.get(&session_id)?;
     refuse_write(host.read_only, || true)?;
-    let (cancel, _armed, _registration) = sessions.register_tool_run(run_id, None);
+    let (cancel, [], _registration) = sessions.register_tool_run(run_id, []);
     let engine = host.engine;
     let script = blocking(move || RestoreScript::load(engine, std::path::Path::new(&path))).await?;
     host.with_session(database, move |session| {
@@ -920,6 +1006,193 @@ pub async fn db_restore(
             let summary = session
                 .restore_script(&script, &options, &cancel, &mut progress)
                 .await?;
+            Ok(summary)
+        })
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Endpoint {
+    session_id: String,
+    #[serde(default)]
+    database: Option<String>,
+}
+
+fn same_database() -> AppError {
+    "Choose a different database to compare with".into()
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DiffSide {
+    Source,
+    Target,
+}
+
+impl DiffSide {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Source => "source",
+            Self::Target => "target",
+        }
+    }
+}
+
+/// `waiting`: the side's connection is busy with something else, so the run waits for it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffProgress<P> {
+    side: DiffSide,
+    waiting: bool,
+    #[serde(flatten)]
+    progress: Option<P>,
+}
+
+fn emitter<P: Serialize + Send + 'static>(
+    channel: &Channel<DiffProgress<P>>,
+    side: DiffSide,
+) -> impl FnMut(bool, Option<P>) + Send + 'static {
+    let mut send = sender(channel.clone());
+    move |waiting, progress| {
+        send(DiffProgress {
+            side,
+            waiting,
+            progress,
+        })
+    }
+}
+
+/// One side's turn: only its connection is held and armed, and its failures name the side.
+async fn on_side<T: 'static, P: Serialize + Send + 'static>(
+    run: &RunTarget,
+    side: DiffSide,
+    channel: &Channel<DiffProgress<P>>,
+    f: impl for<'s> FnOnce(&'s mut Box<dyn Session>) -> BoxFuture<'s, Result<T, AppError>>,
+) -> Result<T, AppError> {
+    let (host, database) = &run.target;
+    let armed = Arc::clone(&run.armed);
+    let mut emit = emitter(channel, side);
+    let waiting = move |waiting| emit(waiting, None);
+    let held = host.with_session_waiting(database.clone(), true, waiting, move |session| {
+        let armed = Armed::new(armed);
+        let ran = f(session);
+        Box::pin(async move {
+            let _armed = armed;
+            ran.await
+        })
+    });
+    held.await.map_err(|e| e.with_param("side", side.name()))
+}
+
+async fn snapshot_side(
+    run: &RunTarget,
+    side: DiffSide,
+    schema: Option<String>,
+    cancel: &Arc<AtomicBool>,
+    channel: &Channel<DiffProgress<SnapshotProgress>>,
+) -> Result<SchemaSnapshot, AppError> {
+    let cancel = Arc::clone(cancel);
+    let mut emit = emitter(channel, side);
+    on_side(run, side, channel, move |session| {
+        Box::pin(async move {
+            let progress = move |snapshot| emit(false, Some(snapshot));
+            let snapshot =
+                voltius_db::snapshot(&mut **session, schema.as_deref(), &cancel, progress);
+            Ok(snapshot.await?)
+        })
+    })
+    .await
+}
+
+/// The source is the wanted state; one side is read, then the other, never both locked at once.
+#[tauri::command]
+pub async fn db_schema_diff(
+    sessions: State<'_, DbSessions>,
+    source: Endpoint,
+    target: Endpoint,
+    source_schema: Option<String>,
+    target_schema: Option<String>,
+    run_id: String,
+    on_progress: Channel<DiffProgress<SnapshotProgress>>,
+) -> Result<SchemaDiff, AppError> {
+    let same = sessions.scope(&source, &source_schema) == sessions.scope(&target, &target_schema);
+    let sides = sessions.endpoints(&source, &target, same)?;
+    let (cancel, [source, target], _registration) = sessions.register_tool_run(run_id, sides);
+    let progress = &on_progress;
+    let wanted = snapshot_side(&source, DiffSide::Source, source_schema, &cancel, progress).await?;
+    let current =
+        snapshot_side(&target, DiffSide::Target, target_schema, &cancel, progress).await?;
+    blocking(move || Ok(voltius_db::compare(&wanted, &current))).await
+}
+
+#[tauri::command]
+pub async fn db_schema_diff_script(diff: SchemaDiff, picked: Vec<usize>) -> String {
+    diff.script(&picked)
+}
+
+/// Where a data comparison's alignment script waits for Save or Open; swept at startup.
+pub const DIFF_SCRIPTS: &str = "voltius-diff";
+const DIFF_SCRIPT_NAME: &str = "data-diff.sql";
+
+#[tauri::command]
+pub fn db_diff_script_path(app: AppHandle, run_id: String) -> Result<String, String> {
+    let path = crate::scratch::transfer_file(&app, DIFF_SCRIPTS, &run_id, DIFF_SCRIPT_NAME)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn db_diff_script_clear(app: AppHandle, run_id: String) -> Result<(), String> {
+    crate::scratch::remove_transfer_dir(&app, DIFF_SCRIPTS, &run_id)
+}
+
+/// `path` gets the statements that make the target's rows match the source's, when the engines
+/// allow them. The target is described, the source spooled, then the target merged against it.
+#[tauri::command]
+pub async fn db_data_diff(
+    sessions: State<'_, DbSessions>,
+    source: Endpoint,
+    target: Endpoint,
+    request: DataDiffRequest,
+    path: Option<String>,
+    run_id: String,
+    on_progress: Channel<DiffProgress<DataDiffProgress>>,
+) -> Result<DataDiffSummary, AppError> {
+    let same = request.source.schema == request.target.schema;
+    let sides = sessions.endpoints(&source, &target, same)?;
+    let (cancel, [source, target], _registration) = sessions.register_tool_run(run_id, sides);
+    let engines = (source.target.0.engine, target.target.0.engine);
+    let path = path.filter(|_| voltius_db::no_sql_reason(engines.0, engines.1).is_none());
+    let progress = &on_progress;
+    let (req, flag) = (request.clone(), Arc::clone(&cancel));
+    let found = on_side(&target, DiffSide::Target, progress, move |session| {
+        Box::pin(async move {
+            let found = voltius_db::data_diff_target(&mut **session, &req, &flag).await;
+            Ok(found?)
+        })
+    })
+    .await?;
+    let (req, flag) = (request, Arc::clone(&cancel));
+    let spooled = on_side(&source, DiffSide::Source, progress, move |session| {
+        Box::pin(async move {
+            let spooled = voltius_db::data_diff_source(&mut **session, &req, found, &flag).await;
+            Ok(spooled?)
+        })
+    })
+    .await?;
+    let mut emit = emitter(progress, DiffSide::Target);
+    on_side(&target, DiffSide::Target, progress, move |session| {
+        Box::pin(async move {
+            let out = path.as_ref().map(File::create).transpose()?;
+            let out = out.map(BufWriter::new);
+            let report = move |counts| emit(false, Some(counts));
+            let compared =
+                voltius_db::data_diff_merge(&mut **session, spooled, out, &cancel, report).await;
+            let summary = removed_if_failed(path.as_deref(), compared)?;
+            if let (None, Some(path)) = (summary.script_bytes, &path) {
+                let _ = std::fs::remove_file(path);
+            }
             Ok(summary)
         })
     })
@@ -1504,10 +1777,10 @@ mod tests {
     #[test]
     fn a_tool_run_flag_is_cancelled_by_id_and_dropped_with_its_registration() {
         let sessions = DbSessions::default();
-        let (flag, _, registration) = sessions.register_tool_run("a".into(), None);
-        let (other, _, _other_registration) = sessions.register_tool_run("b".into(), None);
-        assert!(sessions.cancel_tool_run("a").is_none());
-        assert!(sessions.cancel_tool_run("missing").is_none());
+        let (flag, [], registration) = sessions.register_tool_run("a".into(), []);
+        let (other, [], _other_registration) = sessions.register_tool_run("b".into(), []);
+        assert!(sessions.cancel_tool_run("a").is_empty());
+        assert!(sessions.cancel_tool_run("missing").is_empty());
         assert!(flag.load(Ordering::SeqCst));
         assert!(!other.load(Ordering::SeqCst));
         drop(registration);
@@ -1516,19 +1789,202 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_cancel_interrupts_the_connection_only_while_the_run_holds_it() {
-        let (host, _) = direct_host().await;
+    async fn a_cancel_interrupts_each_connection_only_while_the_run_holds_it() {
+        let host = Arc::new(direct_host().await.0);
         let sessions = DbSessions::default();
-        let target = Some((Arc::new(host), None));
-        let (flag, armed, _registration) = sessions.register_tool_run("d".into(), target);
+        let targets = [(Arc::clone(&host), None), (host, Some("other".to_owned()))];
+        let (flag, [source, target], _registration) =
+            sessions.register_tool_run("d".into(), targets);
+        let interrupted = || -> Vec<String> {
+            let killed = sessions.cancel_tool_run("d").into_iter();
+            killed
+                .map(|(_, database)| database.unwrap_or_default())
+                .collect()
+        };
 
-        assert!(sessions.cancel_tool_run("d").is_none());
+        assert!(interrupted().is_empty());
         assert!(flag.load(Ordering::SeqCst));
 
-        let held = Armed::new(armed);
-        assert!(sessions.cancel_tool_run("d").is_some());
-        drop(held);
-        assert!(sessions.cancel_tool_run("d").is_none());
+        let source = Armed::new(source.armed);
+        assert_eq!(interrupted(), [""]);
+        let target = Armed::new(target.armed);
+        assert_eq!(interrupted(), ["", "other"]);
+        drop(source);
+        assert_eq!(interrupted(), ["other"]);
+        drop(target);
+        assert!(interrupted().is_empty());
+    }
+
+    async fn sessions_with_one_host() -> (DbSessions, Arc<DbHost>) {
+        let host = Arc::new(direct_host().await.0);
+        let sessions = DbSessions::default();
+        sessions.entries().insert("s".into(), Arc::clone(&host));
+        (sessions, host)
+    }
+
+    fn endpoint(session_id: &str, database: Option<&str>) -> Endpoint {
+        serde_json::from_value(serde_json::json!({
+            "sessionId": session_id, "database": database,
+        }))
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn one_database_is_compared_with_itself_only_across_schemas() {
+        let (sessions, host) = sessions_with_one_host().await;
+        let default = host.default.clone().unwrap();
+        let same = |a: Option<&str>, b: Option<&str>, scope: bool| {
+            let compared = sessions.endpoints(&endpoint("s", a), &endpoint("s", b), scope);
+            compared.err().map(|e| e.to_string())
+        };
+        let refused = Some("Choose a different database to compare with".to_owned());
+        assert_eq!(same(None, None, true), refused);
+        assert_eq!(same(None, Some(default.as_str()), true), refused);
+        assert_eq!(same(Some("other"), Some("other"), true), refused);
+        assert_eq!(same(None, Some("other"), true), None);
+        assert_eq!(same(None, None, false), None);
+
+        let [source, target] = sessions
+            .endpoints(
+                &endpoint("s", Some(default.as_str())),
+                &endpoint("s", Some("other")),
+                true,
+            )
+            .unwrap();
+        assert_eq!((source.1, target.1), (None, Some("other".to_owned())));
+        let missing = sessions.endpoints(&endpoint("s", None), &endpoint("gone", None), false);
+        assert!(missing.is_err());
+
+        let scope = |schema: Option<&str>| {
+            let schema = schema.map(str::to_owned);
+            sessions.scope(&endpoint("s", None), &schema)
+        };
+        assert_eq!(scope(None).as_deref(), Some("public"));
+        assert_eq!(scope(None), scope(Some("public")));
+        assert_ne!(scope(None), scope(Some("app")));
+    }
+
+    fn recording_progress() -> (
+        Channel<DiffProgress<SnapshotProgress>>,
+        tokio::sync::mpsc::UnboundedReceiver<serde_json::Value>,
+    ) {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let channel = Channel::new(move |body| {
+            if let tauri::ipc::InvokeResponseBody::Json(json) = body {
+                let _ = tx.send(serde_json::from_str(&json).unwrap());
+            }
+            Ok(())
+        });
+        (channel, rx)
+    }
+
+    #[tokio::test]
+    async fn each_side_is_held_and_armed_alone_and_a_busy_one_is_waited_for() {
+        let (sessions, host) = sessions_with_one_host().await;
+        let sides = sessions.endpoints(&endpoint("s", None), &endpoint("s", Some("x")), true);
+        let (_, [source, target], _registration) =
+            sessions.register_tool_run("d".into(), sides.unwrap());
+        let (channel, mut events) = recording_progress();
+        let other = host.conn(Some("x")).await.unwrap();
+
+        let (watched, flags) = (
+            Arc::clone(&other),
+            [&source, &target].map(|r| Arc::clone(&r.armed)),
+        );
+        let during = on_side(&source, DiffSide::Source, &channel, move |_| {
+            Box::pin(async move {
+                let armed = flags.map(|flag| flag.load(Ordering::SeqCst));
+                Ok((watched.session.try_lock().is_ok(), armed))
+            })
+        });
+        assert_eq!(during.await.unwrap(), (true, [true, false]));
+        assert!(!source.armed.load(Ordering::SeqCst));
+
+        let held = other.session.lock().await;
+        let run = on_side(&target, DiffSide::Target, &channel, |_| {
+            Box::pin(async { Ok(()) })
+        });
+        let release = async {
+            let first = events.recv().await.unwrap();
+            drop(held);
+            first
+        };
+        let (ran, first) = tokio::time::timeout(Duration::from_secs(10), async {
+            tokio::join!(run, release)
+        })
+        .await
+        .expect("the run waits for the busy side, then takes it");
+        ran.unwrap();
+        let waiting = |on: bool| serde_json::json!({ "side": "target", "waiting": on });
+        assert_eq!(first, waiting(true));
+        assert_eq!(events.recv().await.unwrap(), waiting(false));
+
+        let failed = on_side(&source, DiffSide::Source, &channel, |_| {
+            Box::pin(async { Err::<(), _>(AppError::coded(ErrorCode::DbClosed, "closed")) })
+        });
+        let failed = serde_json::to_value(failed.await.unwrap_err()).unwrap();
+        assert_eq!(failed["params"]["side"], "source");
+    }
+
+    #[tokio::test]
+    async fn a_failed_tool_run_drops_its_connection_only_when_dead() {
+        let (host, _) = direct_host().await;
+        let failing = |probe| {
+            host.with_session_probing(Some("x".into()), probe, |_| {
+                Box::pin(async { Err::<(), _>(AppError::from("failed")) })
+            })
+        };
+        let held = || {
+            host.conns()
+                .as_ref()
+                .unwrap()
+                .contains_key(&Some("x".to_owned()))
+        };
+
+        failing(true).await.unwrap_err();
+        assert!(held());
+
+        let conn = host.conn(Some("x")).await.unwrap();
+        let session = conn.session.lock().await.take().unwrap();
+        session.close().await;
+        failing(false).await.unwrap_err();
+        assert!(held());
+        failing(true).await.unwrap_err();
+        assert!(!held());
+    }
+
+    #[test]
+    fn diff_endpoints_and_progress_keep_the_ui_shape() {
+        let endpoint = endpoint("s", None);
+        assert_eq!(
+            (endpoint.session_id.as_str(), endpoint.database),
+            ("s", None)
+        );
+        let progress = DiffProgress {
+            side: DiffSide::Target,
+            waiting: false,
+            progress: Some(SnapshotProgress {
+                objects_done: 1,
+                objects: 3,
+                current: Some("users".into()),
+            }),
+        };
+        assert_eq!(
+            serde_json::to_value(progress).unwrap(),
+            serde_json::json!({
+                "side": "target", "waiting": false, "objectsDone": 1, "objects": 3,
+                "current": "users",
+            })
+        );
+        let waiting = DiffProgress::<DataDiffProgress> {
+            side: DiffSide::Source,
+            waiting: true,
+            progress: None,
+        };
+        assert_eq!(
+            serde_json::to_value(waiting).unwrap(),
+            serde_json::json!({ "side": "source", "waiting": true })
+        );
     }
 
     #[test]

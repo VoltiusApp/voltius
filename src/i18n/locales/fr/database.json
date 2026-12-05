@@ -763,7 +763,160 @@
         "chooseAnother": "Choisir un autre…",
         "reading": "Lecture du fichier…"
       },
-      "tryAgain": "Réessayer"
+      "tryAgain": "Réessayer",
+      "schemaDiff": {
+        "title": "Comparer la structure",
+        "description": "Comparer les tables et les vues de deux bases de données et obtenir le SQL qui aligne l'une sur l'autre"
+      },
+      "dataDiff": {
+        "title": "Comparer les données",
+        "description": "Comparer les lignes d'une table entre deux bases de données et obtenir le SQL qui aligne l'une sur l'autre"
+      }
+    },
+    "diff": {
+      "sides": "Comparer",
+      "source": "Source",
+      "sourceHint": "l'état voulu",
+      "target": "Cible",
+      "targetHint": "ce que le SQL modifie",
+      "swap": "Inverser",
+      "compareWith": "Comparer avec",
+      "chooseOther": "Choisir une base de données…",
+      "noOthers": "Aucune autre base de données à comparer : connectez-vous à une autre base, ou affichez plus de bases sur cette connexion",
+      "onHost": "{{database}} sur {{host}}",
+      "schema": "Schéma",
+      "direction": "Aligner {{target}} sur {{source}}",
+      "compare": "Comparer",
+      "compareAgain": "Comparer à nouveau",
+      "comparing": "Comparaison…",
+      "openSql": "Ouvrir le SQL dans un nouvel onglet de requête sur {{target}}",
+      "saveSql": "Enregistrer le SQL…",
+      "scriptTab": "Aligner {{target}}",
+      "cancelled": "Comparaison annulée.",
+      "none": "aucune",
+      "notScriptable": "Pas de SQL pour cette différence : voir ses notes",
+      "targetGone": "L'onglet de la base cible est fermé : rouvrez-le, puis réessayez",
+      "blocked": {
+        "disconnected": "Connectez-vous à la base de données pour la comparer",
+        "noDatabase": "Choisissez d'abord une base de données",
+        "noOther": "Choisissez une base de données à comparer",
+        "busy": "Attendez la fin de la requête, de l'export ou de l'outil en cours",
+        "otherBusy": "Attendez que {{name}} termine sa requête en cours",
+        "loading": "Attendez le chargement des tables",
+        "noTable": "Choisissez une table présente dans les deux bases, avec la même clé primaire",
+        "running": "Attendez la fin de la comparaison",
+        "nothing": "Rien à modifier : elles correspondent déjà",
+        "nothingPicked": "Cochez au moins une différence",
+        "noScript": "Le SQL n'a pas été écrit : comparez à nouveau",
+        "tooLarge": "Le SQL fait {{size}}, trop pour un onglet de requête (plus de 1 Mo) : enregistrez-le plutôt",
+        "noSchema": "{{name}} n'a aucun schéma à comparer",
+        "sameSchema": "Choisissez un autre schéma : les deux côtés sont le même",
+        "scriptTooLarge": "Le SQL a dépassé 200 Mo et n'a pas été conservé : il ne peut être ni ouvert ni enregistré"
+      },
+      "noSql": {
+        "differentEngines": "{{source}} et {{target}} sont des moteurs différents : les différences sont listées, mais aucun SQL n'est écrit"
+      },
+      "waiting": "En attente de la fin de ce que {{name}} exécute…"
+    },
+    "schemaDiff": {
+      "results": "Différences",
+      "notYet": "Choisissez une base de données à comparer, puis Comparer",
+      "identical": "Les structures correspondent",
+      "onlyIn": "Uniquement dans {{name}}",
+      "reading": "Lecture de {{name}} : {{done}} sur {{total}}",
+      "found_one": "{{n}} différence",
+      "found_many": "{{n}} différences",
+      "found_other": "{{n}} différences",
+      "picked_one": "{{n}} cochée sur {{total}}",
+      "picked_many": "{{n}} cochées sur {{total}}",
+      "picked_other": "{{n}} cochées sur {{total}}",
+      "group": {
+        "create": "À créer",
+        "alter": "À modifier",
+        "drop": "À supprimer"
+      },
+      "groupHint": {
+        "alter": "Dans les deux, mais différents"
+      },
+      "change": {
+        "columnAdded": "Colonne {{column}} ajoutée ({{type}})",
+        "columnRemoved": "Colonne {{column}} supprimée",
+        "columnType": "Colonne {{column}} : type {{from}} → {{to}}",
+        "columnNullable": "La colonne {{column}} accepte NULL",
+        "columnNotNull": "La colonne {{column}} devient NOT NULL",
+        "columnDefault": "Colonne {{column}} : valeur par défaut {{from}} → {{to}}",
+        "columnGenerated": "Colonne {{column}} : générée {{from}} → {{to}}",
+        "constraintAdded": "{{constraint}} ajoutée",
+        "constraintRemoved": "{{constraint}} supprimée",
+        "indexAdded": "Index {{name}} ajouté",
+        "indexRemoved": "Index {{name}} supprimé",
+        "indexChanged": "Index {{name}} modifié",
+        "rebuilt": "{{name}} sur {{table}} est supprimé puis recréé autour d'une autre modification",
+        "viewDefinition": "Définition modifiée",
+        "viewRebuilt": "Recréée car elle lit {{reads}}, qui change",
+        "columnCollation": "Colonne {{column}} : collation {{from}} → {{to}}"
+      },
+      "constraint": {
+        "primary_key": "Clé primaire",
+        "unique": "Contrainte d'unicité",
+        "foreign_key": "Clé étrangère",
+        "check": "Contrainte de vérification",
+        "exclusion": "Contrainte d'exclusion"
+      },
+      "note": {
+        "sqliteRebuild": "SQLite ne peut pas faire cette modification en place : la table doit être reconstruite à la main, donc aucun SQL n'est écrit pour elle",
+        "generatedColumn": "Les modifications de colonnes générées ou d'identité ne sont pas scriptées : faites-les à la main",
+        "unnamedConstraint": "Une contrainte sans nom ne peut pas être supprimée par son nom : aucun SQL n'est écrit pour elle",
+        "indexNotRebuilt": "L'index {{name}} utilise {{method}} et n'est pas reconstruit par le SQL",
+        "notNullOnExistingRows": "Rendre {{column}} NOT NULL échoue si des lignes y contiennent déjà NULL",
+        "addNotNullWithoutDefault": "Ajouter la colonne NOT NULL {{column}} sans valeur par défaut échoue si la table contient des lignes",
+        "dropsColumnData": "Supprime la colonne {{column}} et ses données : ce changement n'est donc pas coché d'office",
+        "typeMissing": "Utilise le type {{name}}, absent de la cible : créez d'abord le type {{name}} là-bas"
+      },
+      "dropsTitle": "Supprimer des données ?",
+      "dropsTables_one": "Le SQL supprime {{n}} table et ses données.",
+      "dropsTables_many": "Le SQL supprime {{n}} tables et leurs données.",
+      "dropsTables_other": "Le SQL supprime {{n}} tables et leurs données.",
+      "dropsColumns_one": "Le SQL supprime {{n}} colonne et ses données.",
+      "dropsColumns_many": "Le SQL supprime {{n}} colonnes et leurs données.",
+      "dropsColumns_other": "Le SQL supprime {{n}} colonnes et leurs données."
+    },
+    "dataDiff": {
+      "table": "Table",
+      "tablesLoading": "Chargement des tables…",
+      "noTables": "Aucune table à comparer",
+      "reason": {
+        "missing": "Uniquement dans {{name}}",
+        "noKey": "Pas de clé primaire : les lignes ne peuvent pas être appariées",
+        "keyDiffers": "Les clés primaires diffèrent"
+      },
+      "results": "Différences",
+      "notYet": "Choisissez une table, puis Comparer",
+      "identical": "Les lignes correspondent",
+      "compared_one": "{{n}} ligne comparée",
+      "compared_many": "{{n}} lignes comparées",
+      "compared_other": "{{n}} lignes comparées",
+      "done_one": "{{n}} ligne comparée en {{seconds}} s",
+      "done_many": "{{n}} lignes comparées en {{seconds}} s",
+      "done_other": "{{n}} lignes comparées en {{seconds}} s",
+      "kind": {
+        "insert": "Insérer",
+        "update": "Mettre à jour",
+        "delete": "Supprimer"
+      },
+      "column": "Colonne",
+      "noRow": "aucune ligne",
+      "skipped": "Non comparées, leur type ne se compare pas en texte : {{columns}}",
+      "notUpdatable": "Comparées, mais jamais modifiées par le SQL (colonnes d'identité) : {{columns}}",
+      "unmatched": "D'un seul côté, donc laissées telles quelles : {{columns}}",
+      "sampleShown_one": "Les {{n}} premières sur {{total}} différence",
+      "sampleShown_many": "Les {{n}} premières sur {{total}} différences",
+      "sampleShown_other": "Les {{n}} premières sur {{total}} différences",
+      "generated": "Non comparées, car ce sont des colonnes générées : {{columns}}",
+      "skipDeletes": "Ignorer les suppressions",
+      "skipDeletesHint": "Le SQL laisse intactes les lignes présentes uniquement dans la cible",
+      "deletesSkipped": "Le SQL laisse intactes les lignes présentes uniquement dans {{name}}",
+      "cascades": "Supprimer des lignes ici supprime aussi des lignes dans {{tables}} (ON DELETE CASCADE) : cochez « Ignorer les suppressions » et comparez à nouveau pour les garder"
     }
   }
 }

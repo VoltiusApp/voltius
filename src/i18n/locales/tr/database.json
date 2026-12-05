@@ -712,7 +712,153 @@
         "chooseAnother": "Başka birini seç…",
         "reading": "Dosya okunuyor…"
       },
-      "tryAgain": "Tekrar dene"
+      "tryAgain": "Tekrar dene",
+      "schemaDiff": {
+        "title": "Yapıyı karşılaştır",
+        "description": "İki veritabanının tablolarını ve görünümlerini karşılaştırın ve birini diğerine uyduran SQL'i alın"
+      },
+      "dataDiff": {
+        "title": "Verileri karşılaştır",
+        "description": "Bir tablonun satırlarını iki veritabanı arasında karşılaştırın ve birini diğerine uyduran SQL'i alın"
+      }
+    },
+    "diff": {
+      "sides": "Karşılaştırma",
+      "source": "Kaynak",
+      "sourceHint": "istenen durum",
+      "target": "Hedef",
+      "targetHint": "SQL'in değiştirdiği",
+      "swap": "Yer değiştir",
+      "compareWith": "Karşılaştırılacak",
+      "chooseOther": "Bir veritabanı seçin…",
+      "noOthers": "Karşılaştırılacak başka veritabanı yok: başka bir veritabanına bağlanın veya bu bağlantıda daha fazla veritabanı gösterin",
+      "onHost": "{{host}} üzerinde {{database}}",
+      "schema": "Şema",
+      "direction": "{{target}} veritabanını {{source}} ile eşleştir",
+      "compare": "Karşılaştır",
+      "compareAgain": "Yeniden karşılaştır",
+      "comparing": "Karşılaştırılıyor…",
+      "openSql": "SQL'i {{target}} üzerinde yeni bir sorgu sekmesinde aç",
+      "saveSql": "SQL'i kaydet…",
+      "scriptTab": "{{target}} hizala",
+      "cancelled": "Karşılaştırma iptal edildi.",
+      "none": "yok",
+      "notScriptable": "Bu fark için SQL yok: notlarına bakın",
+      "targetGone": "Hedef veritabanının sekmesi kapalı: yeniden açın ve tekrar deneyin",
+      "blocked": {
+        "disconnected": "Karşılaştırmak için veritabanına bağlanın",
+        "noDatabase": "Önce bir veritabanı seçin",
+        "noOther": "Karşılaştırılacak bir veritabanı seçin",
+        "busy": "Çalışan sorgunun, dışa aktarmanın veya aracın bitmesini bekleyin",
+        "otherBusy": "{{name}} çalışan sorgusunu bitirene kadar bekleyin",
+        "loading": "Tabloların yüklenmesini bekleyin",
+        "noTable": "İki veritabanında da aynı birincil anahtarla bulunan bir tablo seçin",
+        "running": "Karşılaştırmanın bitmesini bekleyin",
+        "nothing": "Değiştirilecek bir şey yok: zaten eşleşiyorlar",
+        "nothingPicked": "En az bir farkı işaretleyin",
+        "noScript": "SQL yazılmadı: yeniden karşılaştırın",
+        "tooLarge": "SQL {{size}} boyutunda, bir sorgu sekmesi için çok büyük (1 MB üzeri): bunun yerine kaydedin",
+        "noSchema": "{{name}} karşılaştırılacak şemaya sahip değil",
+        "sameSchema": "Başka bir şema seçin: iki taraf da aynı şema",
+        "scriptTooLarge": "SQL 200 MB'ı aştı ve saklanmadı, bu yüzden açılamaz ya da kaydedilemez"
+      },
+      "noSql": {
+        "differentEngines": "{{source}} ve {{target}} farklı motorlar: farklar listelenir ama SQL yazılmaz"
+      },
+      "waiting": "{{name}} çalıştırdığı işi bitirene kadar bekleniyor…"
+    },
+    "schemaDiff": {
+      "results": "Farklar",
+      "notYet": "Karşılaştırılacak bir veritabanı seçin, sonra Karşılaştır",
+      "identical": "Yapılar eşleşiyor",
+      "onlyIn": "Yalnızca {{name}} içinde",
+      "reading": "{{name}} okunuyor: {{done}} / {{total}}",
+      "found_one": "{{n}} fark",
+      "found_other": "{{n}} fark",
+      "picked_one": "{{n}} / {{total}} işaretli",
+      "picked_other": "{{n}} / {{total}} işaretli",
+      "group": {
+        "create": "Oluşturulacak",
+        "alter": "Değiştirilecek",
+        "drop": "Silinecek"
+      },
+      "groupHint": {
+        "alter": "İkisinde de var ama farklı"
+      },
+      "change": {
+        "columnAdded": "{{column}} sütunu eklendi ({{type}})",
+        "columnRemoved": "{{column}} sütunu kaldırıldı",
+        "columnType": "{{column}} sütunu: tür {{from}} → {{to}}",
+        "columnNullable": "{{column}} sütunu NULL kabul ediyor",
+        "columnNotNull": "{{column}} sütunu NOT NULL oluyor",
+        "columnDefault": "{{column}} sütunu: varsayılan {{from}} → {{to}}",
+        "columnGenerated": "{{column}} sütunu: üretilen {{from}} → {{to}}",
+        "constraintAdded": "{{constraint}} eklendi",
+        "constraintRemoved": "{{constraint}} kaldırıldı",
+        "indexAdded": "{{name}} dizini eklendi",
+        "indexRemoved": "{{name}} dizini kaldırıldı",
+        "indexChanged": "{{name}} dizini değişti",
+        "rebuilt": "{{table}} üzerindeki {{name}}, başka bir değişiklik için silinip yeniden ekleniyor",
+        "viewDefinition": "Tanım değişti",
+        "viewRebuilt": "Değişen {{reads}} nesnesini okuduğu için yeniden oluşturuluyor",
+        "columnCollation": "{{column}} sütunu: harmanlama {{from}} → {{to}}"
+      },
+      "constraint": {
+        "primary_key": "Birincil anahtar",
+        "unique": "Benzersizlik kısıtı",
+        "foreign_key": "Yabancı anahtar",
+        "check": "Denetim kısıtı",
+        "exclusion": "Dışlama kısıtı"
+      },
+      "note": {
+        "sqliteRebuild": "SQLite bu değişikliği yerinde yapamaz: tablonun elle yeniden oluşturulması gerekir, bu yüzden bunun için SQL yazılmaz",
+        "generatedColumn": "Üretilen ve kimlik sütunlarındaki değişiklikler betiğe eklenmez: bunları elle yapın",
+        "unnamedConstraint": "Adsız bir kısıt adıyla silinemez: bunun için SQL yazılmaz",
+        "indexNotRebuilt": "{{name}} dizini {{method}} kullanıyor ve SQL tarafından yeniden oluşturulmaz",
+        "notNullOnExistingRows": "Satırlarda zaten NULL varsa {{column}} sütununu NOT NULL yapmak başarısız olur",
+        "addNotNullWithoutDefault": "Tabloda satır varsa varsayılanı olmayan NOT NULL {{column}} sütununu eklemek başarısız olur",
+        "dropsColumnData": "{{column}} sütununu verileriyle birlikte siler, bu yüzden bu değişiklik işaretsiz başlar",
+        "typeMissing": "Hedefte olmayan {{name}} türünü kullanır: önce orada {{name}} türünü oluşturun"
+      },
+      "dropsTitle": "Veriler silinsin mi?",
+      "dropsTables_one": "SQL {{n}} tabloyu verileriyle birlikte siler.",
+      "dropsTables_other": "SQL {{n}} tabloyu verileriyle birlikte siler.",
+      "dropsColumns_one": "SQL {{n}} sütunu verileriyle birlikte siler.",
+      "dropsColumns_other": "SQL {{n}} sütunu verileriyle birlikte siler."
+    },
+    "dataDiff": {
+      "table": "Tablo",
+      "tablesLoading": "Tablolar yükleniyor…",
+      "noTables": "Karşılaştırılacak tablo yok",
+      "reason": {
+        "missing": "Yalnızca {{name}} içinde",
+        "noKey": "Birincil anahtar yok: satırlar eşleştirilemez",
+        "keyDiffers": "Birincil anahtarlar farklı"
+      },
+      "results": "Farklar",
+      "notYet": "Bir tablo seçin, sonra Karşılaştır",
+      "identical": "Satırlar eşleşiyor",
+      "compared_one": "{{n}} satır karşılaştırıldı",
+      "compared_other": "{{n}} satır karşılaştırıldı",
+      "done_one": "{{n}} satır {{seconds}} sn'de karşılaştırıldı",
+      "done_other": "{{n}} satır {{seconds}} sn'de karşılaştırıldı",
+      "kind": {
+        "insert": "Ekle",
+        "update": "Güncelle",
+        "delete": "Sil"
+      },
+      "column": "Sütun",
+      "noRow": "satır yok",
+      "skipped": "Karşılaştırılmadı, türleri metin olarak karşılaştırılamıyor: {{columns}}",
+      "notUpdatable": "Karşılaştırıldı ama SQL bunları hiç ayarlamaz (kimlik sütunları): {{columns}}",
+      "unmatched": "Yalnızca bir tarafta, bu yüzden dokunulmadı: {{columns}}",
+      "sampleShown_one": "{{total}} farkın ilk {{n}} tanesi gösteriliyor",
+      "sampleShown_other": "{{total}} farkın ilk {{n}} tanesi gösteriliyor",
+      "generated": "Üretilen sütunlar olduğu için karşılaştırılmadı: {{columns}}",
+      "skipDeletes": "Silmeleri atla",
+      "skipDeletesHint": "SQL yalnızca hedefte olan satırlara dokunmaz",
+      "deletesSkipped": "SQL yalnızca {{name}} içinde olan satırlara dokunmaz",
+      "cascades": "Buradaki satırları silmek {{tables}} içindeki satırları da siler (ON DELETE CASCADE): onları korumak için Silmeleri atla'yı işaretleyip yeniden karşılaştırın"
     }
   }
 }

@@ -661,7 +661,146 @@
         "chooseAnother": "选择其他文件…",
         "reading": "正在读取文件…"
       },
-      "tryAgain": "重试"
+      "tryAgain": "重试",
+      "schemaDiff": {
+        "title": "比较结构",
+        "description": "比较两个数据库的表和视图，并获取使二者一致的 SQL"
+      },
+      "dataDiff": {
+        "title": "比较数据",
+        "description": "比较一个表在两个数据库中的行，并获取使二者一致的 SQL"
+      }
+    },
+    "diff": {
+      "sides": "比较",
+      "source": "源",
+      "sourceHint": "期望的状态",
+      "target": "目标",
+      "targetHint": "SQL 修改的一方",
+      "swap": "交换",
+      "compareWith": "比较对象",
+      "chooseOther": "选择数据库…",
+      "noOthers": "没有可比较的其他数据库：请连接另一个数据库，或在此连接中显示更多数据库",
+      "onHost": "{{host}} 上的 {{database}}",
+      "schema": "模式",
+      "direction": "使 {{target}} 与 {{source}} 一致",
+      "compare": "比较",
+      "compareAgain": "重新比较",
+      "comparing": "正在比较…",
+      "openSql": "在 {{target}} 的新查询标签页中打开 SQL",
+      "saveSql": "保存 SQL…",
+      "scriptTab": "对齐 {{target}}",
+      "cancelled": "比较已取消。",
+      "none": "无",
+      "notScriptable": "此差异没有 SQL：请查看其说明",
+      "targetGone": "目标数据库的标签页已关闭：请重新打开后重试",
+      "blocked": {
+        "disconnected": "请连接数据库后再比较",
+        "noDatabase": "请先选择数据库",
+        "noOther": "请选择要比较的数据库",
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "otherBusy": "请等待 {{name}} 完成正在运行的查询",
+        "loading": "请等待表加载完成",
+        "noTable": "请选择两个数据库中都存在且主键相同的表",
+        "running": "请等待比较完成",
+        "nothing": "无需更改：二者已经一致",
+        "nothingPicked": "请至少勾选一处差异",
+        "noScript": "SQL 未写入：请重新比较",
+        "tooLarge": "SQL 大小为 {{size}}，超出查询标签页的上限（1 MB）：请改为保存",
+        "noSchema": "{{name}} 没有可比较的模式",
+        "sameSchema": "请选择另一个模式：两侧是同一个模式",
+        "scriptTooLarge": "SQL 超过 200 MB，未予保留，因此无法打开或保存"
+      },
+      "noSql": {
+        "differentEngines": "{{source}} 和 {{target}} 是不同的引擎：会列出差异，但不会生成 SQL"
+      },
+      "waiting": "正在等待 {{name}} 完成正在运行的操作…"
+    },
+    "schemaDiff": {
+      "results": "差异",
+      "notYet": "请选择要比较的数据库，然后点击“比较”",
+      "identical": "结构一致",
+      "onlyIn": "仅在 {{name}} 中",
+      "reading": "正在读取 {{name}}：{{done}}/{{total}}",
+      "found_other": "{{n}} 处差异",
+      "picked_other": "已勾选 {{n}}/{{total}}",
+      "group": {
+        "create": "待创建",
+        "alter": "待修改",
+        "drop": "待删除"
+      },
+      "groupHint": {
+        "alter": "两边都有，但不同"
+      },
+      "change": {
+        "columnAdded": "已添加列 {{column}}（{{type}}）",
+        "columnRemoved": "已删除列 {{column}}",
+        "columnType": "列 {{column}}：类型 {{from}} → {{to}}",
+        "columnNullable": "列 {{column}} 允许 NULL",
+        "columnNotNull": "列 {{column}} 变为 NOT NULL",
+        "columnDefault": "列 {{column}}：默认值 {{from}} → {{to}}",
+        "columnGenerated": "列 {{column}}：生成表达式 {{from}} → {{to}}",
+        "constraintAdded": "已添加{{constraint}}",
+        "constraintRemoved": "已删除{{constraint}}",
+        "indexAdded": "已添加索引 {{name}}",
+        "indexRemoved": "已删除索引 {{name}}",
+        "indexChanged": "索引 {{name}} 已更改",
+        "rebuilt": "{{table}} 上的 {{name}} 因另一处更改而先删除再重新添加",
+        "viewDefinition": "定义已更改",
+        "viewRebuilt": "因其读取的 {{reads}} 发生变化而重新创建",
+        "columnCollation": "列 {{column}}：排序规则 {{from}} → {{to}}"
+      },
+      "constraint": {
+        "primary_key": "主键",
+        "unique": "唯一约束",
+        "foreign_key": "外键",
+        "check": "检查约束",
+        "exclusion": "排他约束"
+      },
+      "note": {
+        "sqliteRebuild": "SQLite 无法就地完成此更改：需要手动重建该表，因此不会为其生成 SQL",
+        "generatedColumn": "生成列和标识列的更改不会写入脚本：请手动完成",
+        "unnamedConstraint": "未命名的约束无法按名称删除：不会为其生成 SQL",
+        "indexNotRebuilt": "索引 {{name}} 使用 {{method}}，SQL 不会重建它",
+        "notNullOnExistingRows": "如果已有行在 {{column}} 中为 NULL，将其设为 NOT NULL 会失败",
+        "addNotNullWithoutDefault": "如果表中已有行，添加没有默认值的 NOT NULL 列 {{column}} 会失败",
+        "dropsColumnData": "会删除列 {{column}} 及其数据，因此此更改默认不勾选",
+        "typeMissing": "使用了目标中没有的类型 {{name}}：请先在那里创建类型 {{name}}"
+      },
+      "dropsTitle": "删除数据？",
+      "dropsTables_other": "SQL 会删除 {{n}} 个表及其数据。",
+      "dropsColumns_other": "SQL 会删除 {{n}} 个列及其数据。"
+    },
+    "dataDiff": {
+      "table": "表",
+      "tablesLoading": "正在加载表…",
+      "noTables": "没有可比较的表",
+      "reason": {
+        "missing": "仅在 {{name}} 中",
+        "noKey": "没有主键：无法匹配行",
+        "keyDiffers": "主键不同"
+      },
+      "results": "差异",
+      "notYet": "请选择一个表，然后点击“比较”",
+      "identical": "行一致",
+      "compared_other": "已比较 {{n}} 行",
+      "done_other": "已在 {{seconds}} 秒内比较 {{n}} 行",
+      "kind": {
+        "insert": "插入",
+        "update": "更新",
+        "delete": "删除"
+      },
+      "column": "列",
+      "noRow": "无此行",
+      "skipped": "未比较，其类型无法按文本比较：{{columns}}",
+      "notUpdatable": "已比较，但 SQL 不会设置它们（标识列）：{{columns}}",
+      "unmatched": "仅存在于一侧，因此不作改动：{{columns}}",
+      "sampleShown_other": "显示 {{total}} 处差异中的前 {{n}} 处",
+      "generated": "未比较，因为它们是生成列：{{columns}}",
+      "skipDeletes": "跳过删除",
+      "skipDeletesHint": "SQL 不会改动仅存在于目标中的行",
+      "deletesSkipped": "SQL 不会改动仅存在于 {{name}} 中的行",
+      "cascades": "在此删除行也会删除 {{tables}} 中的行（ON DELETE CASCADE）：勾选“跳过删除”并重新比较以保留它们"
     }
   }
 }

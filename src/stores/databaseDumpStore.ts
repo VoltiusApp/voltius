@@ -3,7 +3,7 @@ import { dbDump, type DbDumpProgress, type DbDumpRequest, type DbDumpSummary } f
 import { saveFileVia } from "@/services/saveFile";
 import type { DumpChoice } from "@/lib/database/dumpModel";
 import { registerToolDisposer } from "@/stores/databaseTools";
-import { runTool, tabStates, toolLocked, type ToolRunState } from "@/stores/databaseToolRun";
+import { NO_RUN, onePerTab, runTool, tabStates, toolLocked, type ToolRunState } from "@/stores/databaseToolRun";
 
 export interface DumpState extends ToolRunState<DbDumpProgress, DbDumpSummary> {
   /** Null until changed: the tab's preset. */
@@ -17,7 +17,7 @@ export type DumpOptions = Pick<DumpState, "structure" | "data" | "dropExisting">
 
 export const NO_DUMP: DumpState = Object.freeze({
   choice: null, structure: true, data: true, dropExisting: false,
-  phase: "idle", progress: null, summary: null, error: null, runId: null,
+  ...NO_RUN,
 }) as DumpState;
 
 interface DatabaseDumpStore {
@@ -32,8 +32,7 @@ interface DatabaseDumpStore {
 export const useDatabaseDumpStore = create<DatabaseDumpStore>()((set, get) => {
   const tabs = tabStates<DumpState>(() => get().dumps, (dumps) => set({ dumps }), NO_DUMP);
   const { state, put, edit } = tabs;
-  /** Tabs whose save dialog is open: a second Save then would open another. */
-  const saving = new Set<string>();
+  const saving = onePerTab();
 
   return {
     dumps: {},
@@ -47,19 +46,16 @@ export const useDatabaseDumpStore = create<DatabaseDumpStore>()((set, get) => {
     },
 
     save: async (sessionId, tabId, database, request, fileName) => {
-      if (toolLocked(state(tabId)) || saving.has(tabId)) return;
-      saving.add(tabId);
-      put(tabId, {});
-      try {
+      if (toolLocked(state(tabId))) return;
+      await saving.run(tabId, async () => {
+        put(tabId, {});
         await saveFileVia(fileName, async (path) => {
           if (!state(tabId)) return false;
           const outcome = await runTool<DbDumpProgress, DbDumpSummary>(sessionId, tabId, database, tabs, (runId, onProgress) =>
             dbDump({ sessionId, database, request, path, runId, onProgress }));
           return outcome === "done";
         });
-      } finally {
-        saving.delete(tabId);
-      }
+      });
     },
 
     cancel: tabs.cancel,

@@ -3,7 +3,7 @@ use crate::describe::{
     TableDetails,
 };
 use crate::edit::invalid;
-use crate::export::{export_rows, string_literal, write_failed, ExportFormat, Selection};
+use crate::export::{export_rows, is_money, string_literal, write_failed, ExportFormat, Selection};
 use crate::sql::{mentions, quote_ident, without_definer};
 use crate::{DbError, DbErrorKind, Engine, Session, TableRef};
 use chrono::{DateTime, Utc};
@@ -53,6 +53,7 @@ struct Described<'a> {
 }
 
 pub(crate) const TITLE: &str = "Voltius SQL dump";
+const WHAT: &str = "Dump";
 pub(crate) const ENGINE_LINE: &str = "Engine: ";
 pub(crate) const DATABASE_LINE: &str = "Database: ";
 
@@ -64,9 +65,15 @@ const ENGINES: [Engine; 5] = [
     Engine::Sqlite,
 ];
 
-struct Counted<W> {
-    inner: W,
-    bytes: u64,
+pub(crate) struct Counted<W> {
+    pub(crate) inner: W,
+    pub(crate) bytes: u64,
+}
+
+impl<W> Counted<W> {
+    pub(crate) fn new(inner: W) -> Self {
+        Self { inner, bytes: 0 }
+    }
 }
 
 impl<W: Write> Write for Counted<W> {
@@ -81,7 +88,7 @@ impl<W: Write> Write for Counted<W> {
     }
 }
 
-fn put(out: &mut impl Write, text: &str) -> Result<(), DbError> {
+pub(crate) fn put(out: &mut impl Write, text: &str) -> Result<(), DbError> {
     out.write_all(text.as_bytes()).map_err(write_failed)
 }
 
@@ -92,20 +99,17 @@ fn section(out: &mut impl Write, statements: String) -> Result<(), DbError> {
     put(out, &format!("{statements}\n"))
 }
 
-fn cancelled() -> DbError {
-    DbError::new(DbErrorKind::Cancelled, "Dump cancelled")
-}
-
-fn check(cancel: &AtomicBool) -> Result<(), DbError> {
+pub(crate) fn check(cancel: &AtomicBool, what: &str) -> Result<(), DbError> {
     if cancel.load(Ordering::SeqCst) {
-        Err(cancelled())
+        let message = format!("{what} cancelled");
+        Err(DbError::new(DbErrorKind::Cancelled, message))
     } else {
         Ok(())
     }
 }
 
-fn stopped(cancel: &AtomicBool, e: DbError) -> DbError {
-    check(cancel).err().unwrap_or(e)
+pub(crate) fn stopped(cancel: &AtomicBool, what: &str, e: DbError) -> DbError {
+    check(cancel, what).err().unwrap_or(e)
 }
 
 fn same(engine: Engine, a: &TableRef, b: &TableRef) -> bool {
@@ -117,7 +121,7 @@ fn same(engine: Engine, a: &TableRef, b: &TableRef) -> bool {
     a.schema == b.schema && table
 }
 
-fn label(table: &TableRef) -> String {
+pub(crate) fn label(table: &TableRef) -> String {
     if table.qualify && !table.schema.is_empty() {
         format!("{}.{}", table.schema, table.table)
     } else {
@@ -180,20 +184,28 @@ pub(crate) fn fk_order(
 }
 
 // Objects in dependency order; the ones in cycles are returned.
-fn order_by(
+pub(crate) fn order_by<T>(
     engine: Engine,
-    objects: &mut [Described<'_>],
-    refs: impl Fn(usize, &Described<'_>) -> Vec<TableRef>,
+    objects: &mut [T],
+    table: impl Fn(&T) -> &TableRef,
+    refs: impl Fn(usize, &T) -> Vec<TableRef>,
 ) -> Vec<TableRef> {
     let graph: Vec<(TableRef, Vec<TableRef>)> = (0..objects.len())
-        .map(|i| (objects[i].table.clone(), refs(i, &objects[i])))
+        .map(|i| (table(&objects[i]).clone(), refs(i, &objects[i])))
         .collect();
     let (sorted, cycles) = fk_order(engine, &graph);
-    objects.sort_by_key(|o| sorted.iter().position(|s| same(engine, s, o.table)));
+    objects.sort_by_key(|o| sorted.iter().position(|s| same(engine, s, table(o))));
     cycles
 }
 
-fn references(details: &TableDetails) -> Vec<TableRef> {
+/// The other views of `names` that view `i`'s DDL reads.
+pub(crate) fn view_reads(engine: Engine, names: &[TableRef], i: usize, ddl: &str) -> Vec<TableRef> {
+    let others = names.iter().enumerate().filter(|&(j, _)| j != i);
+    let used = others.filter(|(_, n)| mentions(engine, ddl, &n.table));
+    used.map(|(_, n)| n.clone()).collect()
+}
+
+pub(crate) fn references(details: &TableDetails) -> Vec<TableRef> {
     details
         .constraints
         .iter()
@@ -207,7 +219,7 @@ fn references(details: &TableDetails) -> Vec<TableRef> {
         .collect()
 }
 
-fn computed(engine: Engine, column: &ColumnDetail) -> bool {
+pub(crate) fn computed(engine: Engine, column: &ColumnDetail) -> bool {
     let extra = column.extra.as_deref().unwrap_or_default();
     match engine {
         Engine::Postgres => extra.starts_with("GENERATED ALWAYS AS ("),
@@ -220,6 +232,16 @@ fn computed(engine: Engine, column: &ColumnDetail) -> bool {
     }
 }
 
+/// An identity column the database fills itself: it takes an explicit value only by override.
+pub(crate) fn always_identity(engine: Engine, column: &ColumnDetail) -> bool {
+    let extra = column.extra.as_deref().unwrap_or_default();
+    match engine {
+        Engine::Postgres => extra == "GENERATED ALWAYS AS IDENTITY",
+        Engine::Mssql => extra.starts_with("IDENTITY("),
+        Engine::Mysql | Engine::Mariadb | Engine::Sqlite => false,
+    }
+}
+
 fn sequence(column: &ColumnDetail) -> Option<String> {
     let default = column.default.as_deref()?;
     let quoted = default
@@ -228,7 +250,7 @@ fn sequence(column: &ColumnDetail) -> Option<String> {
     Some(quoted.replace("''", "'"))
 }
 
-fn sequences(engine: Engine, columns: &[ColumnDetail]) -> Vec<String> {
+pub(crate) fn sequences(engine: Engine, columns: &[ColumnDetail]) -> Vec<String> {
     if engine != Engine::Postgres {
         return Vec::new();
     }
@@ -267,7 +289,7 @@ fn sequence_resets(engine: Engine, target: &str, columns: &[&ColumnDetail]) -> V
 }
 
 // SQLite ignores `foreign_keys` inside a transaction; deferring still holds checks until COMMIT.
-fn foreign_key_checks(engine: Engine, on: bool) -> Vec<String> {
+pub(crate) fn foreign_key_checks(engine: Engine, on: bool) -> Vec<String> {
     let statements: &[&str] = match (engine, on) {
         (Engine::Mysql | Engine::Mariadb, false) => &["SET FOREIGN_KEY_CHECKS=0"],
         (Engine::Mysql | Engine::Mariadb, true) => &["SET FOREIGN_KEY_CHECKS=1"],
@@ -359,6 +381,76 @@ fn header(
     comments + "\n"
 }
 
+/// How a script writes a table's rows: the columns it can insert and the statements around them.
+pub(crate) struct RowsScript<'d> {
+    pub(crate) selection: Selection,
+    pub(crate) target: String,
+    engine: Engine,
+    columns: Vec<&'d ColumnDetail>,
+    identity: bool,
+}
+
+impl<'d> RowsScript<'d> {
+    pub(crate) fn new(
+        engine: Engine,
+        table: &TableRef,
+        details: &'d TableDetails,
+        keep: impl Fn(&ColumnDetail) -> bool,
+    ) -> Self {
+        let target = ddl_name(engine, table);
+        let columns: Vec<&ColumnDetail> = details
+            .columns
+            .iter()
+            .filter(|&c| !computed(engine, c) && keep(c))
+            .collect();
+        let identity = columns.iter().any(|c| always_identity(engine, c));
+        let money = columns.iter().filter(|c| is_money(engine, &c.type_name));
+        let selection = Selection {
+            columns: columns.iter().map(|c| c.name.clone()).collect(),
+            overriding: engine == Engine::Postgres && identity,
+            target: Some(target.clone()),
+            grouped: true,
+            money: money.map(|c| c.name.clone()).collect(),
+        };
+        let identity = engine == Engine::Mssql && identity;
+        Self {
+            selection,
+            target,
+            engine,
+            columns,
+            identity,
+        }
+    }
+
+    fn switch(&self, state: &str) -> String {
+        format!("SET IDENTITY_INSERT {} {state};\n", self.target)
+    }
+
+    // Its own batch, so a failed row batch leaves it on for the table's later batches.
+    pub(crate) fn head(&self) -> String {
+        if self.identity {
+            format!("{}GO\n", self.switch("ON"))
+        } else {
+            String::new()
+        }
+    }
+
+    pub(crate) fn tail(&self) -> String {
+        let mut tail = String::new();
+        if self.identity {
+            tail += &self.switch("OFF");
+        }
+        tail += &script(
+            self.engine,
+            sequence_resets(self.engine, &self.target, &self.columns),
+        );
+        if self.engine == Engine::Mssql && !tail.is_empty() {
+            tail += "GO\n";
+        }
+        tail
+    }
+}
+
 async fn table_data<W: Write + Send>(
     session: &mut dyn Session,
     table: &Described<'_>,
@@ -366,49 +458,12 @@ async fn table_data<W: Write + Send>(
     progress: impl FnMut(u64) + Send,
 ) -> Result<u64, DbError> {
     let engine = session.engine();
-    let target = ddl_name(engine, table.table);
-    let columns: Vec<&ColumnDetail> = table
-        .details
-        .columns
-        .iter()
-        .filter(|c| !computed(engine, c))
-        .collect();
-    let has = |extra: fn(&str) -> bool| {
-        let mut extras = columns.iter().filter_map(|c| c.extra.as_deref());
-        extras.any(extra)
-    };
-    let selection = Selection {
-        columns: columns.iter().map(|c| c.name.clone()).collect(),
-        overriding: engine == Engine::Postgres && has(|e| e == "GENERATED ALWAYS AS IDENTITY"),
-        target: Some(target.clone()),
-        grouped: true,
-    };
-    let identity = engine == Engine::Mssql && has(|e| e.starts_with("IDENTITY("));
-    let switch = |state: &str| format!("SET IDENTITY_INSERT {target} {state};\n");
-    // Its own batch, so a failed row batch leaves it on for the table's later batches.
-    if identity {
-        put(out, &format!("{}GO\n", switch("ON")))?;
-    }
+    let rows_script = RowsScript::new(engine, table.table, &table.details, |_| true);
+    put(out, &rows_script.head())?;
     let format = ExportFormat::Sql;
-    let rows = export_rows(
-        session,
-        table.table,
-        &selection,
-        format,
-        &mut *out,
-        progress,
-    )
-    .await?;
-    let mut tail = String::new();
-    if identity {
-        tail += &switch("OFF");
-    }
-    tail += &script(engine, sequence_resets(engine, &target, &columns));
-    if engine == Engine::Mssql && !tail.is_empty() {
-        tail += "GO\n";
-    }
-    tail.push('\n');
-    put(out, &tail)?;
+    let selection = &rows_script.selection;
+    let rows = export_rows(session, table.table, selection, format, &mut *out, progress).await?;
+    put(out, &format!("{}\n", rows_script.tail()))?;
     Ok(rows)
 }
 
@@ -443,10 +498,10 @@ pub async fn dump(
     let database = session.databases().await.ok().and_then(|d| d.current);
     let (mut tables, mut views) = (Vec::new(), Vec::new());
     for object in picked {
-        check(cancel)?;
+        check(cancel, WHAT)?;
         report(done, rows, Some(&object.table));
         let described = session.describe_table(&object.table).await;
-        let details = described.map_err(|e| stopped(cancel, e))?;
+        let details = described.map_err(|e| stopped(cancel, WHAT, e))?;
         let data = req.data && !object.view && details.kind == ObjectKind::Table;
         if !data {
             done += 1;
@@ -462,18 +517,21 @@ pub async fn dump(
             tables.push(described);
         }
     }
-    let cycles = order_by(engine, &mut tables, |_, t| references(&t.details));
+    let cycles = order_by(
+        engine,
+        &mut tables,
+        |t| t.table,
+        |_, t| references(&t.details),
+    );
     let names: Vec<TableRef> = views.iter().map(|v| v.table.clone()).collect();
-    order_by(engine, &mut views, |i, v| {
-        let others = names.iter().enumerate().filter(|&(j, _)| j != i);
-        let used = others.filter(|(_, n)| mentions(engine, &v.details.ddl, &n.table));
-        used.map(|(_, n)| n.clone()).collect()
-    });
+    order_by(
+        engine,
+        &mut views,
+        |v| v.table,
+        |i, v| view_reads(engine, &names, i, &v.details.ddl),
+    );
 
-    let mut out = Counted {
-        inner: out,
-        bytes: 0,
-    };
+    let mut out = Counted::new(out);
     let created = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64);
@@ -520,12 +578,12 @@ pub async fn dump(
         }
     }
     for table in tables.iter().filter(|t| t.data) {
-        check(cancel)?;
+        check(cancel, WHAT)?;
         report(done, rows, Some(table.table));
         let before = rows;
         let table_progress = |n: u64| report(done, before + n, Some(table.table));
         let written = table_data(session, table, &mut out, table_progress).await;
-        rows += written.map_err(|e| stopped(cancel, e))?;
+        rows += written.map_err(|e| stopped(cancel, WHAT, e))?;
         done += 1;
     }
     if req.structure {
@@ -625,6 +683,7 @@ mod tests {
             primary_key: false,
             extra: extra.map(Into::into),
             comment: None,
+            collation: None,
         }
     }
 
@@ -757,12 +816,12 @@ mod tests {
     #[tokio::test]
     async fn sqlite_triggers_follow_the_data_and_views_follow_the_views_they_read() {
         let seed = [
-            "CREATE TABLE item (id INTEGER PRIMARY KEY)",
+            "CREATE TABLE item (id INTEGER PRIMARY KEY, up INTEGER REFERENCES item (id))",
             "CREATE TABLE audit (id INTEGER)",
             "CREATE TRIGGER item_audit AFTER INSERT ON item BEGIN INSERT INTO audit VALUES (new.id); END",
             "CREATE VIEW z_base AS SELECT id FROM item",
             "CREATE VIEW a_top AS SELECT id FROM \"z_base\"",
-            "INSERT INTO item VALUES (1)",
+            "INSERT INTO item (id) VALUES (1)",
         ];
         let dir = tempfile::tempdir().unwrap();
         let mut session = seeded_with(&dir, &seed).await;
@@ -788,6 +847,7 @@ mod tests {
             .unwrap();
         let sql = String::from_utf8(out).unwrap();
         assert!(!sql.contains("Not included"), "{sql}");
+        assert!(!sql.contains("ALTER TABLE"), "{sql}");
         let order = [
             "DROP VIEW IF EXISTS \"a_top\"",
             "DROP VIEW IF EXISTS \"z_base\"",

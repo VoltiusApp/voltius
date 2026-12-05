@@ -573,6 +573,27 @@ pub(crate) mod tests {
         crate::connect(opts, Transport::Tcp).await.unwrap()
     }
 
+    pub(crate) async fn seeded(seed: &[&str]) -> (TempDir, Box<dyn Session>) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut session = database(&dir, false).await;
+        for sql in seed {
+            run(session.as_mut(), sql).await;
+        }
+        (dir, session)
+    }
+
+    pub(crate) async fn restored(session: &mut dyn Session, script: String) {
+        let script = crate::RestoreScript::new(session.engine(), script).unwrap();
+        let opts = crate::RestoreOptions {
+            transaction: true,
+            stop_on_error: true,
+        };
+        let cancel = AtomicBool::new(false);
+        let mut ignore = |_: crate::RestoreProgress| {};
+        let done = session.restore_script(&script, &opts, &cancel, &mut ignore);
+        done.await.unwrap();
+    }
+
     pub(crate) async fn table(dir: &TempDir, seed: &[i64]) -> Box<dyn Session> {
         let mut session = database(dir, false).await;
         run(session.as_mut(), TABLE).await;

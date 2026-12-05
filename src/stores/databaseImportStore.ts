@@ -9,7 +9,7 @@ import type { TableRef } from "@/lib/database/sql";
 import { tableTarget, useDatabaseStore } from "@/stores/databaseStore";
 import { registerToolDisposer } from "@/stores/databaseTools";
 import {
-  RUN_SETTLED, pickedFiles, readPicked, runTool, tabStates, toolLocked, type ToolFile, type ToolRunState,
+  NO_RUN, RUN_SETTLED, pickedFiles, readPicked, runTool, tabStates, toolLocked, type ToolFile, type ToolRunState,
 } from "@/stores/databaseToolRun";
 
 export interface ImportState extends ToolRunState<DbImportProgress, DbImportSummary> {
@@ -26,7 +26,7 @@ export const DEFAULT_CSV_FORMAT: DbCsvFormat = Object.freeze({ delimiter: "auto"
 
 export const NO_IMPORT: ImportState = Object.freeze({
   file: null, preview: null, format: DEFAULT_CSV_FORMAT, mapping: [], mappedFor: null, replace: false,
-  phase: "idle", progress: null, summary: null, error: null, runId: null,
+  ...NO_RUN,
 }) as ImportState;
 
 interface DatabaseImportStore {

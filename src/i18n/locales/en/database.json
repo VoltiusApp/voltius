@@ -712,7 +712,153 @@
         "chooseAnother": "Choose another…",
         "reading": "Reading the file…"
       },
-      "tryAgain": "Try again"
+      "tryAgain": "Try again",
+      "schemaDiff": {
+        "title": "Compare structure",
+        "description": "Compare the tables and views of two databases and get the SQL that makes one match the other"
+      },
+      "dataDiff": {
+        "title": "Compare data",
+        "description": "Compare a table's rows across two databases and get the SQL that makes one match the other"
+      }
+    },
+    "diff": {
+      "sides": "Compare",
+      "source": "Source",
+      "sourceHint": "the wanted state",
+      "target": "Target",
+      "targetHint": "what the SQL changes",
+      "swap": "Swap",
+      "compareWith": "Compare with",
+      "chooseOther": "Choose a database…",
+      "noOthers": "No other database to compare with: connect to another database, or show more databases on this connection",
+      "onHost": "{{database}} on {{host}}",
+      "schema": "Schema",
+      "direction": "Make {{target}} match {{source}}",
+      "compare": "Compare",
+      "compareAgain": "Compare again",
+      "comparing": "Comparing…",
+      "openSql": "Open SQL in a new query tab on {{target}}",
+      "saveSql": "Save SQL…",
+      "scriptTab": "Align {{target}}",
+      "cancelled": "Comparison cancelled.",
+      "none": "none",
+      "notScriptable": "No SQL for this difference: see its notes",
+      "targetGone": "The target database's tab is closed: open it again, then retry",
+      "blocked": {
+        "disconnected": "Connect to the database to compare it",
+        "noDatabase": "Choose a database first",
+        "noOther": "Choose a database to compare with",
+        "busy": "Wait for the running query, export or tool to finish",
+        "otherBusy": "Wait for {{name}} to finish its running query",
+        "loading": "Wait for the tables to load",
+        "noTable": "Choose a table both databases have, with the same primary key",
+        "running": "Wait for the comparison to finish",
+        "nothing": "Nothing to change: they already match",
+        "nothingPicked": "Tick at least one difference",
+        "noScript": "The SQL wasn't written: compare again",
+        "tooLarge": "The SQL is {{size}}, too large for a query tab (over 1 MB): save it instead",
+        "noSchema": "{{name}} has no schema to compare",
+        "sameSchema": "Pick another schema: both sides are the same one",
+        "scriptTooLarge": "The SQL grew past 200 MB and wasn't kept, so it can't be opened or saved"
+      },
+      "noSql": {
+        "differentEngines": "{{source}} and {{target}} are different engines: the differences are listed, but no SQL is written"
+      },
+      "waiting": "Waiting for {{name}} to finish what it is running…"
+    },
+    "schemaDiff": {
+      "results": "Differences",
+      "notYet": "Choose a database to compare with, then Compare",
+      "identical": "The structures match",
+      "onlyIn": "Only in {{name}}",
+      "reading": "Reading {{name}}: {{done}} of {{total}}",
+      "found_one": "{{n}} difference",
+      "found_other": "{{n}} differences",
+      "picked_one": "{{n}} of {{total}} ticked",
+      "picked_other": "{{n}} of {{total}} ticked",
+      "group": {
+        "create": "To create",
+        "alter": "To change",
+        "drop": "To drop"
+      },
+      "groupHint": {
+        "alter": "In both, but different"
+      },
+      "change": {
+        "columnAdded": "Column {{column}} added ({{type}})",
+        "columnRemoved": "Column {{column}} removed",
+        "columnType": "Column {{column}}: type {{from}} → {{to}}",
+        "columnNullable": "Column {{column}} allows NULL",
+        "columnNotNull": "Column {{column}} becomes NOT NULL",
+        "columnDefault": "Column {{column}}: default {{from}} → {{to}}",
+        "columnGenerated": "Column {{column}}: generated {{from}} → {{to}}",
+        "constraintAdded": "{{constraint}} added",
+        "constraintRemoved": "{{constraint}} removed",
+        "indexAdded": "Index {{name}} added",
+        "indexRemoved": "Index {{name}} removed",
+        "indexChanged": "Index {{name}} changed",
+        "rebuilt": "{{name}} on {{table}} is dropped and added again around another change",
+        "viewDefinition": "Definition changed",
+        "viewRebuilt": "Recreated because it reads {{reads}}, which changes",
+        "columnCollation": "Column {{column}}: collation {{from}} → {{to}}"
+      },
+      "constraint": {
+        "primary_key": "Primary key",
+        "unique": "Unique constraint",
+        "foreign_key": "Foreign key",
+        "check": "Check constraint",
+        "exclusion": "Exclusion constraint"
+      },
+      "note": {
+        "sqliteRebuild": "SQLite can't make this change in place: the table needs rebuilding by hand, so no SQL is written for it",
+        "generatedColumn": "Generated and identity column changes aren't scripted: make them by hand",
+        "unnamedConstraint": "An unnamed constraint can't be dropped by name: no SQL is written for it",
+        "indexNotRebuilt": "Index {{name}} uses {{method}} and isn't rebuilt by the SQL",
+        "notNullOnExistingRows": "Making {{column}} NOT NULL fails if rows already hold NULL there",
+        "addNotNullWithoutDefault": "Adding NOT NULL column {{column}} without a default fails if the table has rows",
+        "dropsColumnData": "Drops column {{column}} and its data, so this change starts unticked",
+        "typeMissing": "Uses type {{name}}, which the target doesn't have: create type {{name}} there first"
+      },
+      "dropsTitle": "Drop data?",
+      "dropsTables_one": "The SQL drops {{n}} table and its data.",
+      "dropsTables_other": "The SQL drops {{n}} tables and their data.",
+      "dropsColumns_one": "The SQL drops {{n}} column and its data.",
+      "dropsColumns_other": "The SQL drops {{n}} columns and their data."
+    },
+    "dataDiff": {
+      "table": "Table",
+      "tablesLoading": "Loading tables…",
+      "noTables": "No tables to compare",
+      "reason": {
+        "missing": "Only in {{name}}",
+        "noKey": "No primary key: rows can't be matched",
+        "keyDiffers": "The primary keys differ"
+      },
+      "results": "Differences",
+      "notYet": "Choose a table, then Compare",
+      "identical": "The rows match",
+      "compared_one": "{{n}} row compared",
+      "compared_other": "{{n}} rows compared",
+      "done_one": "Compared {{n}} row in {{seconds}} s",
+      "done_other": "Compared {{n}} rows in {{seconds}} s",
+      "kind": {
+        "insert": "Insert",
+        "update": "Update",
+        "delete": "Delete"
+      },
+      "column": "Column",
+      "noRow": "no row",
+      "skipped": "Not compared, as their type can't be compared as text: {{columns}}",
+      "notUpdatable": "Compared, but the SQL never sets them (identity columns): {{columns}}",
+      "unmatched": "On one side only, so left alone: {{columns}}",
+      "sampleShown_one": "Showing the first {{n}} of {{total}} difference",
+      "sampleShown_other": "Showing the first {{n}} of {{total}} differences",
+      "generated": "Not compared, as they are generated columns: {{columns}}",
+      "skipDeletes": "Skip deletes",
+      "skipDeletesHint": "The SQL leaves rows that are only in the target alone",
+      "deletesSkipped": "The SQL leaves the rows only in {{name}} alone",
+      "cascades": "Deleting rows here also deletes rows in {{tables}} (ON DELETE CASCADE): tick Skip deletes and compare again to keep them"
     }
   }
 }

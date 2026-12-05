@@ -712,7 +712,153 @@
         "chooseAnother": "Andere wählen…",
         "reading": "Datei wird gelesen…"
       },
-      "tryAgain": "Erneut versuchen"
+      "tryAgain": "Erneut versuchen",
+      "schemaDiff": {
+        "title": "Struktur vergleichen",
+        "description": "Tabellen und Sichten zweier Datenbanken vergleichen und das SQL erhalten, das die eine an die andere angleicht"
+      },
+      "dataDiff": {
+        "title": "Daten vergleichen",
+        "description": "Die Zeilen einer Tabelle in zwei Datenbanken vergleichen und das SQL erhalten, das die eine an die andere angleicht"
+      }
+    },
+    "diff": {
+      "sides": "Vergleich",
+      "source": "Quelle",
+      "sourceHint": "der gewünschte Stand",
+      "target": "Ziel",
+      "targetHint": "was das SQL ändert",
+      "swap": "Tauschen",
+      "compareWith": "Vergleichen mit",
+      "chooseOther": "Datenbank wählen…",
+      "noOthers": "Keine andere Datenbank zum Vergleichen: Verbinde dich mit einer anderen Datenbank oder zeige mehr Datenbanken dieser Verbindung an",
+      "onHost": "{{database}} auf {{host}}",
+      "schema": "Schema",
+      "direction": "{{target}} an {{source}} angleichen",
+      "compare": "Vergleichen",
+      "compareAgain": "Erneut vergleichen",
+      "comparing": "Wird verglichen…",
+      "openSql": "SQL in einem neuen Abfrage-Tab auf {{target}} öffnen",
+      "saveSql": "SQL speichern…",
+      "scriptTab": "{{target}} angleichen",
+      "cancelled": "Vergleich abgebrochen.",
+      "none": "keiner",
+      "notScriptable": "Kein SQL für diesen Unterschied: siehe seine Hinweise",
+      "targetGone": "Der Tab der Zieldatenbank ist geschlossen: Öffne ihn erneut und versuche es dann noch einmal",
+      "blocked": {
+        "disconnected": "Verbinde dich mit der Datenbank, um sie zu vergleichen",
+        "noDatabase": "Wähle zuerst eine Datenbank",
+        "noOther": "Wähle eine Datenbank zum Vergleichen",
+        "busy": "Warte, bis die laufende Abfrage, der Export oder das Werkzeug fertig ist",
+        "otherBusy": "Warte, bis {{name}} die laufende Abfrage beendet hat",
+        "loading": "Warte, bis die Tabellen geladen sind",
+        "noTable": "Wähle eine Tabelle, die beide Datenbanken mit demselben Primärschlüssel haben",
+        "running": "Warte, bis der Vergleich fertig ist",
+        "nothing": "Nichts zu ändern: Sie stimmen bereits überein",
+        "nothingPicked": "Hake mindestens einen Unterschied an",
+        "noScript": "Das SQL wurde nicht geschrieben: Vergleiche erneut",
+        "tooLarge": "Das SQL ist {{size}} groß, zu groß für einen Abfrage-Tab (über 1 MB): Speichere es stattdessen",
+        "noSchema": "{{name}} hat kein Schema zum Vergleichen",
+        "sameSchema": "Wähle ein anderes Schema: beide Seiten sind dasselbe",
+        "scriptTooLarge": "Das SQL wurde größer als 200 MB und nicht behalten, daher kann es weder geöffnet noch gespeichert werden"
+      },
+      "noSql": {
+        "differentEngines": "{{source}} und {{target}} sind verschiedene Engines: Die Unterschiede werden aufgelistet, aber es wird kein SQL geschrieben"
+      },
+      "waiting": "Warte, bis {{name}} die laufende Arbeit beendet hat…"
+    },
+    "schemaDiff": {
+      "results": "Unterschiede",
+      "notYet": "Wähle eine Datenbank zum Vergleichen, dann Vergleichen",
+      "identical": "Die Strukturen stimmen überein",
+      "onlyIn": "Nur in {{name}}",
+      "reading": "Lese {{name}}: {{done}} von {{total}}",
+      "found_one": "{{n}} Unterschied",
+      "found_other": "{{n}} Unterschiede",
+      "picked_one": "{{n}} von {{total}} angehakt",
+      "picked_other": "{{n}} von {{total}} angehakt",
+      "group": {
+        "create": "Anzulegen",
+        "alter": "Zu ändern",
+        "drop": "Zu löschen"
+      },
+      "groupHint": {
+        "alter": "In beiden, aber verschieden"
+      },
+      "change": {
+        "columnAdded": "Spalte {{column}} hinzugefügt ({{type}})",
+        "columnRemoved": "Spalte {{column}} entfernt",
+        "columnType": "Spalte {{column}}: Typ {{from}} → {{to}}",
+        "columnNullable": "Spalte {{column}} erlaubt NULL",
+        "columnNotNull": "Spalte {{column}} wird NOT NULL",
+        "columnDefault": "Spalte {{column}}: Standardwert {{from}} → {{to}}",
+        "columnGenerated": "Spalte {{column}}: generiert {{from}} → {{to}}",
+        "constraintAdded": "{{constraint}} hinzugefügt",
+        "constraintRemoved": "{{constraint}} entfernt",
+        "indexAdded": "Index {{name}} hinzugefügt",
+        "indexRemoved": "Index {{name}} entfernt",
+        "indexChanged": "Index {{name}} geändert",
+        "rebuilt": "{{name}} auf {{table}} wird um eine andere Änderung herum gelöscht und neu angelegt",
+        "viewDefinition": "Definition geändert",
+        "viewRebuilt": "Neu angelegt, weil sie {{reads}} liest, das sich ändert",
+        "columnCollation": "Spalte {{column}}: Sortierung {{from}} → {{to}}"
+      },
+      "constraint": {
+        "primary_key": "Primärschlüssel",
+        "unique": "Unique-Constraint",
+        "foreign_key": "Fremdschlüssel",
+        "check": "Check-Constraint",
+        "exclusion": "Exclusion-Constraint"
+      },
+      "note": {
+        "sqliteRebuild": "SQLite kann diese Änderung nicht direkt vornehmen: Die Tabelle muss von Hand neu aufgebaut werden, daher wird kein SQL dafür geschrieben",
+        "generatedColumn": "Änderungen an generierten und Identitätsspalten werden nicht geskriptet: Nimm sie von Hand vor",
+        "unnamedConstraint": "Ein unbenannter Constraint kann nicht per Name gelöscht werden: Es wird kein SQL dafür geschrieben",
+        "indexNotRebuilt": "Index {{name}} verwendet {{method}} und wird vom SQL nicht neu angelegt",
+        "notNullOnExistingRows": "{{column}} auf NOT NULL zu setzen schlägt fehl, wenn Zeilen dort bereits NULL enthalten",
+        "addNotNullWithoutDefault": "Die NOT-NULL-Spalte {{column}} ohne Standardwert hinzuzufügen schlägt fehl, wenn die Tabelle Zeilen hat",
+        "dropsColumnData": "Löscht die Spalte {{column}} samt Daten, daher ist diese Änderung zunächst nicht angehakt",
+        "typeMissing": "Verwendet den Typ {{name}}, den das Ziel nicht hat: lege den Typ {{name}} dort zuerst an"
+      },
+      "dropsTitle": "Daten löschen?",
+      "dropsTables_one": "Das SQL löscht {{n}} Tabelle samt Daten.",
+      "dropsTables_other": "Das SQL löscht {{n}} Tabellen samt Daten.",
+      "dropsColumns_one": "Das SQL löscht {{n}} Spalte samt Daten.",
+      "dropsColumns_other": "Das SQL löscht {{n}} Spalten samt Daten."
+    },
+    "dataDiff": {
+      "table": "Tabelle",
+      "tablesLoading": "Tabellen werden geladen…",
+      "noTables": "Keine Tabellen zum Vergleichen",
+      "reason": {
+        "missing": "Nur in {{name}}",
+        "noKey": "Kein Primärschlüssel: Zeilen können nicht zugeordnet werden",
+        "keyDiffers": "Die Primärschlüssel unterscheiden sich"
+      },
+      "results": "Unterschiede",
+      "notYet": "Wähle eine Tabelle, dann Vergleichen",
+      "identical": "Die Zeilen stimmen überein",
+      "compared_one": "{{n}} Zeile verglichen",
+      "compared_other": "{{n}} Zeilen verglichen",
+      "done_one": "{{n}} Zeile in {{seconds}} s verglichen",
+      "done_other": "{{n}} Zeilen in {{seconds}} s verglichen",
+      "kind": {
+        "insert": "Einfügen",
+        "update": "Aktualisieren",
+        "delete": "Löschen"
+      },
+      "column": "Spalte",
+      "noRow": "keine Zeile",
+      "skipped": "Nicht verglichen, da ihr Typ nicht als Text vergleichbar ist: {{columns}}",
+      "notUpdatable": "Verglichen, aber vom SQL nie gesetzt (Identitätsspalten): {{columns}}",
+      "unmatched": "Nur auf einer Seite, daher unverändert: {{columns}}",
+      "sampleShown_one": "Die ersten {{n}} von {{total}} Unterschied",
+      "sampleShown_other": "Die ersten {{n}} von {{total}} Unterschieden",
+      "generated": "Nicht verglichen, da es generierte Spalten sind: {{columns}}",
+      "skipDeletes": "Löschungen auslassen",
+      "skipDeletesHint": "Das SQL lässt Zeilen, die nur im Ziel stehen, unverändert",
+      "deletesSkipped": "Das SQL lässt die Zeilen, die nur in {{name}} stehen, unverändert",
+      "cascades": "Zeilen hier zu löschen löscht auch Zeilen in {{tables}} (ON DELETE CASCADE): hake „Löschungen auslassen“ an und vergleiche erneut, um sie zu behalten"
     }
   }
 }

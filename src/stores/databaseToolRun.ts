@@ -19,6 +19,8 @@ export interface FileToolState { file: ToolFile | null; phase: ToolPhase; error:
 
 export const RUN_SETTLED = { phase: "idle" as ToolPhase, summary: null, error: null, progress: null };
 
+export const NO_RUN = { ...RUN_SETTLED, runId: null };
+
 export const readingFile = (phase: ToolPhase) => phase === "staging" || phase === "inspecting";
 
 /** Nothing else may change a tool while it runs or while its file is being staged. */
@@ -64,6 +66,26 @@ export const stopToolRun = async (state: { phase: ToolPhase; runId: string | nul
   return true;
 };
 
+/** Runs `work` for a tab unless one is still going there, e.g. while its save dialog is open. */
+export function onePerTab() {
+  const busy = new Map<string, Promise<void>>();
+  return {
+    going: (tabId: string) => busy.has(tabId),
+    settled: (tabId: string): Promise<void> => busy.get(tabId) ?? Promise.resolve(),
+    run: async (tabId: string, work: () => Promise<unknown>) => {
+      if (busy.has(tabId)) return;
+      let done = () => {};
+      busy.set(tabId, new Promise<void>((resolve) => { done = () => resolve(); }));
+      try {
+        await work();
+      } finally {
+        busy.delete(tabId);
+        done();
+      }
+    },
+  };
+}
+
 export interface TabStates<T> {
   state: (tabId: string) => T | undefined;
   put: (tabId: string, change: Partial<T>) => void;
@@ -105,10 +127,14 @@ interface RunTabs<P, S> {
   put(tabId: string, change: Partial<ToolRunState<P, S>>): void;
 }
 
-/** Progress and outcome land only while the run id is still the tab's; null when the connection was busy. */
+/**
+ * Progress and outcome land only while the run id is still the tab's; null when the connection was busy.
+ * `failure` turns an error into the one shown; by default it is the tab's own connection's.
+ */
 export async function runTool<P, S>(
   sessionId: string, tabId: string, database: string | null, tabs: RunTabs<P, S>,
   work: (runId: string, onProgress: (progress: P) => void) => Promise<S>,
+  failure: (e: unknown) => Error = (e) => failed(sessionId, database, e),
 ): Promise<"done" | "failed" | null> {
   const session = useDatabaseStore.getState().sessions[sessionId];
   if (!session || isBusy(session)) return null;
@@ -122,7 +148,7 @@ export async function runTool<P, S>(
     if (live()) tabs.put(tabId, { phase: "done", summary });
     return "done";
   } catch (e) {
-    const error = failed(sessionId, database, e);
+    const error = failure(e);
     if (live()) tabs.put(tabId, { phase: "failed", error });
     return "failed";
   } finally {

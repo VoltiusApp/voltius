@@ -1,4 +1,4 @@
-use crate::export::string_literal;
+use crate::export::{is_money, string_literal};
 use crate::sql::{quote_ident, quote_qualified};
 use crate::{DbError, DbErrorKind, Engine, TableRef};
 use serde::Deserialize;
@@ -242,15 +242,22 @@ impl<'a> Builder<'a> {
     pub(crate) fn value(&mut self, column: &str, value: Option<&str>) -> Result<String, DbError> {
         let ty = self.type_of(column)?.to_owned();
         let slot = self.slot(value);
+        let money = is_money(self.engine, &ty);
         let cast = match self.engine {
+            Engine::Postgres if money => Some("numeric"),
             Engine::Postgres => Some(ty.as_str()),
             Engine::Mysql | Engine::Mariadb if ty.eq_ignore_ascii_case("json") => Some("JSON"),
             Engine::Sqlite if ty.trim().is_empty() => self.sqlite_cast(column, value),
             _ => None,
         };
-        Ok(match cast {
+        let cast = match cast {
             Some(cast) => format!("CAST({slot} AS {cast})"),
             None => slot,
+        };
+        Ok(if money {
+            format!("CAST({cast} AS money)")
+        } else {
+            cast
         })
     }
 
@@ -535,6 +542,27 @@ mod tests {
         );
         let expected = [Some("O'Brien"), None, Some("3"), Some("Ann"), Some("x")];
         assert_eq!(got.params, expected.map(|v| v.map(str::to_owned)));
+    }
+
+    #[test]
+    fn postgres_money_goes_through_numeric_whatever_lc_monetary_says() {
+        let money = types(&[("id", "integer"), ("name", "money"), ("note", "jsonb")]);
+        let got = built(Postgres, update(), &money);
+        assert!(
+            got.sql.starts_with(
+                "UPDATE \"app\".\"users\" SET \"name\" = CAST(CAST($1 AS numeric) AS money), "
+            ),
+            "{}",
+            got.sql
+        );
+        assert!(got
+            .sql
+            .contains("CAST(\"name\" AS text) IS NOT DISTINCT FROM CAST(CAST(CAST($4 AS numeric) AS money) AS text)"));
+        let shown = shown(Postgres, update(), &money);
+        assert!(
+            shown.contains("\"name\" = CAST(CAST('O''Brien' AS numeric) AS money)"),
+            "{shown}"
+        );
     }
 
     #[test]

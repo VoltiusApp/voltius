@@ -1,14 +1,14 @@
-use crate::describe::quoted_list;
+use crate::describe::TableDetails;
 use crate::sql::{quote_ident, quote_qualified};
 use crate::value::hex;
 use crate::{
     Canceller, Column, DbError, DbErrorKind, Engine, ExecOptions, ResultSink, Session, Value,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 use std::io::{self, Write};
 
-const EXPORT_BATCH_ROWS: usize = 1000;
+pub(crate) const EXPORT_BATCH_ROWS: usize = 1000;
 // SQL Server takes at most 1000 rows per VALUES list.
 const INSERT_ROWS: usize = 500;
 const INSERT_BYTES: usize = 1024 * 1024;
@@ -21,7 +21,7 @@ pub enum ExportFormat {
     Sql,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TableRef {
     pub schema: String,
     pub table: String,
@@ -55,6 +55,29 @@ pub fn sql_literal(engine: Engine, value: &Value) -> String {
             Engine::Mssql => format!("0x{}", hex(data)),
             Engine::Mysql | Engine::Mariadb | Engine::Sqlite => format!("X'{}'", hex(data)),
         },
+    }
+}
+
+pub(crate) fn is_money(engine: Engine, type_name: &str) -> bool {
+    engine == Engine::Postgres && type_name.trim().eq_ignore_ascii_case("money")
+}
+
+// PostgreSQL writes and parses money in lc_monetary's format, so it travels as numeric.
+pub(crate) fn read_column(engine: Engine, name: &str, money: bool) -> String {
+    let quoted = quote_ident(engine, name);
+    if money {
+        format!("CAST({quoted} AS numeric) AS {quoted}")
+    } else {
+        quoted
+    }
+}
+
+pub(crate) fn typed_literal(engine: Engine, value: &Value, money: bool) -> String {
+    let literal = sql_literal(engine, value);
+    if money && !matches!(value, Value::Null) {
+        format!("CAST(CAST({literal} AS numeric) AS money)")
+    } else {
+        literal
     }
 }
 
@@ -103,6 +126,8 @@ pub struct ExportWriter<W, P> {
     stop: Option<Canceller>,
     overriding: bool,
     grouped: bool,
+    money: Vec<String>,
+    cast: Vec<bool>,
     open_rows: usize,
     open_bytes: usize,
 }
@@ -122,13 +147,38 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ExportWriter<W, P> {
             stop: None,
             overriding: false,
             grouped: false,
+            money: Vec::new(),
+            cast: Vec::new(),
             open_rows: 0,
             open_bytes: 0,
         }
     }
 
+    pub(crate) fn selected(
+        out: W,
+        format: ExportFormat,
+        engine: Engine,
+        target: String,
+        selection: &Selection,
+        progress: P,
+    ) -> Self {
+        let mut writer = Self::new(out, format, engine, target, progress);
+        writer.overriding = selection.overriding;
+        writer.grouped = selection.grouped;
+        writer.money = selection.money.clone();
+        writer
+    }
+
+    pub(crate) fn out(&self) -> &W {
+        &self.out
+    }
+
     fn values(&self, row: &[Value]) -> String {
-        let values: Vec<String> = row.iter().map(|v| sql_literal(self.engine, v)).collect();
+        let cast = |i: usize| self.cast.get(i).copied().unwrap_or(false);
+        let values = row.iter().enumerate();
+        let values: Vec<String> = values
+            .map(|(i, v)| typed_literal(self.engine, v, cast(i)))
+            .collect();
         values.join(", ")
     }
 
@@ -212,6 +262,11 @@ impl<W: Write + Send, P: FnMut(u64) + Send> ResultSink for ExportWriter<W, P> {
     fn begin_result(&mut self, columns: Vec<Column>) {
         self.close_insert();
         self.columns = columns.into_iter().map(|c| c.name).collect();
+        self.cast = self
+            .columns
+            .iter()
+            .map(|c| self.money.contains(c))
+            .collect();
         match self.format {
             ExportFormat::Csv => {
                 let header: Vec<String> = self.columns.iter().map(|c| csv_field(c)).collect();
@@ -262,6 +317,8 @@ pub(crate) struct Selection {
     pub overriding: bool,
     pub target: Option<String>,
     pub grouped: bool,
+    /// PostgreSQL money columns, read and written as numeric.
+    pub money: Vec<String>,
 }
 
 pub async fn export_table<W: Write + Send, P: FnMut(u64) + Send>(
@@ -271,8 +328,28 @@ pub async fn export_table<W: Write + Send, P: FnMut(u64) + Send>(
     out: W,
     progress: P,
 ) -> Result<u64, DbError> {
-    let all = Selection::default();
+    let mut all = Selection::default();
+    if session.engine() == Engine::Postgres {
+        if let Ok(details) = session.describe_table(table).await {
+            all = money_selection(&details).unwrap_or_default();
+        }
+    }
     export_rows(session, table, &all, format, out, progress).await
+}
+
+/// Every column by name, money ones read as numeric, when the table has any.
+fn money_selection(details: &TableDetails) -> Option<Selection> {
+    let names = |money: bool| {
+        let columns = details.columns.iter();
+        let columns = columns.filter(|c| !money || is_money(Engine::Postgres, &c.type_name));
+        columns.map(|c| c.name.clone()).collect::<Vec<_>>()
+    };
+    let money = names(true);
+    (!money.is_empty()).then(|| Selection {
+        columns: names(false),
+        money,
+        ..Selection::default()
+    })
 }
 
 pub(crate) async fn export_rows<W: Write + Send, P: FnMut(u64) + Send>(
@@ -288,14 +365,15 @@ pub(crate) async fn export_rows<W: Write + Send, P: FnMut(u64) + Send>(
     let columns = if selection.columns.is_empty() {
         "*".to_owned()
     } else {
-        quoted_list(engine, &selection.columns)
+        let money = |c: &String| selection.money.contains(c);
+        let read = selection.columns.iter();
+        let read: Vec<String> = read.map(|c| read_column(engine, c, money(c))).collect();
+        read.join(", ")
     };
     let sql = format!("SELECT {columns} FROM {source}");
     let target = selection.target.clone().unwrap_or(source);
-    let mut writer = ExportWriter::new(out, format, engine, target, progress);
+    let mut writer = ExportWriter::selected(out, format, engine, target, selection, progress);
     writer.stop = Some(session.canceller());
-    writer.overriding = selection.overriding;
-    writer.grouped = selection.grouped;
     let opts = ExecOptions {
         whole_values: true,
         ..ExecOptions::rows(usize::MAX, EXPORT_BATCH_ROWS)
@@ -486,5 +564,64 @@ mod tests {
         assert_eq!(table.quoted(Engine::Mssql), "[log]");
         table.qualify = true;
         assert_eq!(table.quoted(Engine::Postgres), "\"audit\".\"log\"");
+    }
+
+    #[test]
+    fn postgres_money_is_read_and_written_as_numeric() {
+        let selection = Selection {
+            columns: vec!["id".into(), "cost".into()],
+            money: vec!["cost".into()],
+            ..Selection::default()
+        };
+        let mut out = Vec::new();
+        let target = "\"t\"".to_owned();
+        let (engine, format) = (Engine::Postgres, ExportFormat::Sql);
+        let mut writer =
+            ExportWriter::selected(&mut out, format, engine, target, &selection, |_| {});
+        let column = |name: &str| Column {
+            name: name.into(),
+            type_name: String::new(),
+        };
+        writer.begin_result(vec![column("id"), column("cost")]);
+        let cost = Value::Text("12.34".into());
+        writer.rows(vec![
+            vec![Value::Int(1), cost],
+            vec![Value::Int(2), Value::Null],
+        ]);
+        writer.finish().unwrap();
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "INSERT INTO \"t\" (\"id\", \"cost\") VALUES (1, CAST(CAST('12.34' AS numeric) AS money));\n\
+             INSERT INTO \"t\" (\"id\", \"cost\") VALUES (2, NULL);\n"
+        );
+        assert_eq!(
+            read_column(engine, "cost", true),
+            "CAST(\"cost\" AS numeric) AS \"cost\""
+        );
+        assert!(is_money(engine, " MONEY") && !is_money(Engine::Mssql, "money"));
+    }
+
+    #[test]
+    fn a_postgres_table_export_reads_money_as_numeric_only_when_it_has_some() {
+        let column = |name: &str, ty: &str| crate::ColumnDetail {
+            name: name.into(),
+            type_name: ty.into(),
+            nullable: true,
+            default: None,
+            primary_key: false,
+            extra: None,
+            comment: None,
+            collation: None,
+        };
+        let details = |columns| TableDetails {
+            columns,
+            ..TableDetails::default()
+        };
+        let plain = details(vec![column("id", "integer")]);
+        assert!(money_selection(&plain).is_none());
+        let priced = details(vec![column("id", "integer"), column("cost", "money")]);
+        let selection = money_selection(&priced).unwrap();
+        assert_eq!(selection.columns, ["id", "cost"]);
+        assert_eq!(selection.money, ["cost"]);
     }
 }
