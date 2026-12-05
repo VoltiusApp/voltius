@@ -56,14 +56,20 @@
       "cancelledClosed": "Abgebrochen. Die Verbindung wurde geschlossen; verbinde dich neu, um fortzufahren.",
       "explorer": {
         "label": "Schema",
-        "filter": "Tabellen filtern…",
+        "filter": "Objekte filtern…",
         "tables": "Tabellen",
         "views": "Ansichten",
+        "routines": "Routinen",
+        "triggers": "Trigger",
+        "sequences": "Sequenzen",
         "nullable": "null",
         "refresh": "Schema aktualisieren",
         "default": "Standard",
         "newQuery": "Neue Abfrage",
-        "listFailed": "Die Datenbanken konnten nicht aufgelistet werden."
+        "listFailed": "Die Datenbanken konnten nicht aufgelistet werden.",
+        "showDefinition": "Definition anzeigen",
+        "copyName": "Namen kopieren",
+        "loadingDetails": "Wird geladen…"
       },
       "toolbar": {
         "run": "Ausführen",
@@ -211,6 +217,7 @@
       "tableAs": "Als {{format}} exportieren",
       "openTable": "Tabelle öffnen",
       "tableActions": "Tabellenaktionen",
+      "objectActions": "Objektaktionen",
       "running_one": "{{table}} wird exportiert: {{n}} Zeile",
       "running_other": "{{table}} wird exportiert: {{n}} Zeilen"
     },
@@ -341,12 +348,15 @@
       "columns": "Spalten",
       "indexes": "Indizes",
       "constraints": "Constraints",
+      "triggers": "Trigger",
       "columnCount_one": "{{n}} Spalte",
       "columnCount_other": "{{n}} Spalten",
       "indexCount_one": "{{n}} Index",
       "indexCount_other": "{{n}} Indizes",
       "constraintCount_one": "{{n}} Constraint",
       "constraintCount_other": "{{n}} Constraints",
+      "triggerCount_one": "{{n}} Trigger",
+      "triggerCount_other": "{{n}} Trigger",
       "head": {
         "name": "Name",
         "type": "Typ",
@@ -354,7 +364,8 @@
         "details": "Details",
         "columns": "Spalten",
         "definition": "Definition",
-        "kind": "Art"
+        "kind": "Art",
+        "timing": "Zeitpunkt"
       },
       "flag": {
         "primaryKey": "PK",
@@ -370,6 +381,12 @@
         "exclusion": "Ausschluss"
       },
       "unnamed": "Ohne Namen",
+      "folder": {
+        "keys": "Schlüssel",
+        "indexes": "Indizes",
+        "checks": "Checks",
+        "triggers": "Trigger"
+      },
       "openDdl": "In Abfrage-Tab öffnen",
       "openDdlTip": "Diese DDL in einem neuen Abfrage-Tab bearbeiten",
       "ddlTab": "DDL von {{table}}",

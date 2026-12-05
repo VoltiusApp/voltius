@@ -4,6 +4,7 @@ import {
   NO_EDITS, changeCount, columnMarks, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultIndex, resultRowKey, toChanges,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits,
 } from "./editing";
+import { schemaNode } from "./schemaTestFixtures";
 
 const text = (v: string): DbValue => ({ t: "text", v });
 const int = (v: number): DbValue => ({ t: "int", v });
@@ -22,16 +23,15 @@ const counters = [node("id", "integer", true, { generated: true }), node("total"
 const floats = [node("x", "double precision", true, { comparable: false }), node("name")];
 const tree: DbSchemaTree = {
   schemas: [
-    {
-      name: "public",
+    schemaNode({
       tables: [
         { name: "users", kind: "table", columns: users },
         { name: "v", kind: "view", columns: users },
         { name: "counters", kind: "table", columns: counters },
         { name: "points", kind: "table", columns: floats },
       ],
-    },
-    { name: "audit", tables: [{ name: "users", kind: "table", columns: users }] },
+    }),
+    schemaNode({ name: "audit", tables: [{ name: "users", kind: "table", columns: users }] }),
   ],
 };
 const columns = [col("id", "int4"), col("name"), col("note")];
@@ -278,11 +278,11 @@ describe("requestedEdits", () => {
 describe("columnMarks", () => {
   it("marks primary and foreign key columns by name", () => {
     const orders = [node("id", "integer", true), node("user_id", "integer"), node("note")];
-    const withOrders: DbSchemaTree = { schemas: [{ name: "public", tables: [{ name: "orders", kind: "table", columns: orders }] }] };
+    const withOrders: DbSchemaTree = { schemas: [schemaNode({ tables: [{ name: "orders", kind: "table", columns: orders }] })] };
     const ref = { schema: "public", table: "orders" };
     const details: DbTableDetails = {
       columns: [], indexes: [], comment: null, ddl: "",
-      constraints: [{ name: "orders_user_fk", kind: "foreign_key", columns: ["user_id"], definition: "" }],
+      constraints: [{ name: "orders_user_fk", kind: "foreign_key", columns: ["user_id"], definition: "", references: null }],
     };
     const shown = [col("note"), col("user_id"), col("id"), col("extra")];
     expect(columnMarks(withOrders, ref, shown, details)).toEqual([null, "foreign", "primary", null]);

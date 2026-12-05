@@ -37,6 +37,13 @@ pub(crate) fn hex(data: &[u8]) -> String {
     out
 }
 
+pub(crate) fn opt_text(value: &Value) -> Option<String> {
+    match value {
+        Value::Null => None,
+        v => Some(v.text()),
+    }
+}
+
 // JSON has no NaN or Infinity; null would lose the value.
 fn float_name(f: f64) -> Option<&'static str> {
     if f.is_nan() {

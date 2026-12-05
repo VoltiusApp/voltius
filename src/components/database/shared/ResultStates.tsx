@@ -45,6 +45,12 @@ export function EmptyNote({ children }: { children: ReactNode }) {
   return <div className="flex flex-1 items-center justify-center px-6 text-sm text-center text-(--t-text-dim)">{children}</div>;
 }
 
+export function RunErrorBanner({ sessionId, error, className }: { sessionId: string; error: Error; className: string }) {
+  const { t } = useTranslation();
+  const dismissRunError = useDatabaseStore((s) => s.dismissRunError);
+  return <ErrorBanner className={className} error={describeError(error, t)} onDismiss={() => dismissRunError(sessionId)} />;
+}
+
 export function ResultsOutput({ sessionId, session, bannerClassName, runningAction, renderRows }: {
   sessionId: string;
   session: DbSessionState;
@@ -53,7 +59,6 @@ export function ResultsOutput({ sessionId, session, bannerClassName, runningActi
   renderRows: (columns: DbColumn[], rows: DbValue[][]) => ReactNode;
 }) {
   const { t } = useTranslation();
-  const dismissRunError = useDatabaseStore((s) => s.dismissRunError);
   const { result, runError, runStartedAt, browse } = activeTab(session);
   const loadingSince = browse?.loadingSince ?? null;
   let body: ReactNode = null;
@@ -65,7 +70,7 @@ export function ResultsOutput({ sessionId, session, bannerClassName, runningActi
   }
   return (
     <>
-      {runError && <ErrorBanner className={bannerClassName} error={describeError(runError, t)} onDismiss={() => dismissRunError(sessionId)} />}
+      {runError && <RunErrorBanner sessionId={sessionId} error={runError} className={bannerClassName} />}
       {body}
       {result?.summary?.truncated && <TruncatedNote count={result.rows.length} />}
     </>

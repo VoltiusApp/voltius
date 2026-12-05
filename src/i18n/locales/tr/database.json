@@ -56,14 +56,20 @@
       "cancelledClosed": "İptal edildi. Bağlantı kapatıldı; devam etmek için yeniden bağlanın.",
       "explorer": {
         "label": "Şema",
-        "filter": "Tabloları filtrele…",
+        "filter": "Nesneleri filtrele…",
         "tables": "Tablolar",
         "views": "Görünümler",
+        "routines": "Rutinler",
+        "triggers": "Tetikleyiciler",
+        "sequences": "Diziler",
         "nullable": "null",
         "refresh": "Şemayı yenile",
         "default": "varsayılan",
         "newQuery": "Yeni sorgu",
-        "listFailed": "Veritabanları listelenemedi."
+        "listFailed": "Veritabanları listelenemedi.",
+        "showDefinition": "Tanımı göster",
+        "copyName": "Adı kopyala",
+        "loadingDetails": "Yükleniyor…"
       },
       "toolbar": {
         "run": "Çalıştır",
@@ -211,6 +217,7 @@
       "tableAs": "{{format}} olarak dışa aktar",
       "openTable": "Tabloyu aç",
       "tableActions": "Tablo işlemleri",
+      "objectActions": "Nesne eylemleri",
       "running_one": "{{table}} dışa aktarılıyor: {{n}} satır",
       "running_other": "{{table}} dışa aktarılıyor: {{n}} satır"
     },
@@ -341,12 +348,15 @@
       "columns": "Sütunlar",
       "indexes": "Dizinler",
       "constraints": "Kısıtlamalar",
+      "triggers": "Tetikleyiciler",
       "columnCount_one": "{{n}} sütun",
       "columnCount_other": "{{n}} sütun",
       "indexCount_one": "{{n}} dizin",
       "indexCount_other": "{{n}} dizin",
       "constraintCount_one": "{{n}} kısıtlama",
       "constraintCount_other": "{{n}} kısıtlama",
+      "triggerCount_one": "{{n}} tetikleyici",
+      "triggerCount_other": "{{n}} tetikleyici",
       "head": {
         "name": "Ad",
         "type": "Tür",
@@ -354,7 +364,8 @@
         "details": "Ayrıntılar",
         "columns": "Sütunlar",
         "definition": "Tanım",
-        "kind": "Çeşit"
+        "kind": "Çeşit",
+        "timing": "Zamanlama"
       },
       "flag": {
         "primaryKey": "PK",
@@ -370,6 +381,12 @@
         "exclusion": "Dışlama"
       },
       "unnamed": "Adsız",
+      "folder": {
+        "keys": "Anahtarlar",
+        "indexes": "Dizinler",
+        "checks": "Denetimler",
+        "triggers": "Tetikleyiciler"
+      },
       "openDdl": "Sorgu sekmesinde aç",
       "openDdlTip": "Bu DDL'i yeni bir sorgu sekmesinde düzenle",
       "ddlTab": "{{table}} DDL",

@@ -1,5 +1,5 @@
 use crate::export::string_literal;
-use crate::sql::quote_ident;
+use crate::sql::{quote_ident, quote_qualified};
 use crate::{DbError, DbErrorKind, Engine};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
@@ -183,11 +183,7 @@ impl<'a> Builder<'a> {
     }
 
     pub(crate) fn table(&self, target: &EditTarget) -> String {
-        format!(
-            "{}.{}",
-            self.ident(&target.schema),
-            self.ident(&target.table)
-        )
+        quote_qualified(self.engine, &target.schema, &target.table)
     }
 
     pub(crate) fn type_of(&self, column: &str) -> Result<&str, DbError> {

@@ -56,14 +56,20 @@
       "cancelledClosed": "Zrušeno. Připojení bylo ukončeno; pro pokračování se znovu připojte.",
       "explorer": {
         "label": "Schéma",
-        "filter": "Filtrovat tabulky…",
+        "filter": "Filtrovat objekty…",
         "tables": "Tabulky",
         "views": "Pohledy",
+        "routines": "Rutiny",
+        "triggers": "Triggery",
+        "sequences": "Sekvence",
         "nullable": "null",
         "refresh": "Obnovit schéma",
         "default": "výchozí",
         "newQuery": "Nový dotaz",
-        "listFailed": "Databáze se nepodařilo vypsat."
+        "listFailed": "Databáze se nepodařilo vypsat.",
+        "showDefinition": "Zobrazit definici",
+        "copyName": "Kopírovat název",
+        "loadingDetails": "Načítání…"
       },
       "toolbar": {
         "run": "Spustit",
@@ -241,6 +247,7 @@
       "tableAs": "Exportovat jako {{format}}",
       "openTable": "Otevřít tabulku",
       "tableActions": "Akce tabulky",
+      "objectActions": "Akce objektu",
       "running_one": "Export {{table}}: {{n}} řádek",
       "running_few": "Export {{table}}: {{n}} řádky",
       "running_many": "Export {{table}}: {{n}} řádku",
@@ -375,6 +382,7 @@
       "columns": "Sloupce",
       "indexes": "Indexy",
       "constraints": "Omezení",
+      "triggers": "Triggery",
       "columnCount_one": "{{n}} sloupec",
       "columnCount_few": "{{n}} sloupce",
       "columnCount_many": "{{n}} sloupců",
@@ -387,6 +395,10 @@
       "constraintCount_few": "{{n}} omezení",
       "constraintCount_many": "{{n}} omezení",
       "constraintCount_other": "{{n}} omezení",
+      "triggerCount_one": "{{n}} trigger",
+      "triggerCount_few": "{{n}} triggery",
+      "triggerCount_many": "{{n}} triggeru",
+      "triggerCount_other": "{{n}} triggerů",
       "head": {
         "name": "Název",
         "type": "Typ",
@@ -394,7 +406,8 @@
         "details": "Podrobnosti",
         "columns": "Sloupce",
         "definition": "Definice",
-        "kind": "Druh"
+        "kind": "Druh",
+        "timing": "Časování"
       },
       "flag": {
         "primaryKey": "PK",
@@ -410,6 +423,12 @@
         "exclusion": "Vyloučení"
       },
       "unnamed": "Bez názvu",
+      "folder": {
+        "keys": "Klíče",
+        "indexes": "Indexy",
+        "checks": "Kontroly",
+        "triggers": "Triggery"
+      },
       "openDdl": "Otevřít v kartě dotazu",
       "openDdlTip": "Upravit toto DDL v nové kartě dotazu",
       "ddlTab": "DDL {{table}}",

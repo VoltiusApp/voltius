@@ -56,14 +56,20 @@
       "cancelledClosed": "Cancelled. The connection was closed; reconnect to continue.",
       "explorer": {
         "label": "Schema",
-        "filter": "Filter tables…",
+        "filter": "Filter objects…",
         "tables": "Tables",
         "views": "Views",
+        "routines": "Routines",
+        "triggers": "Triggers",
+        "sequences": "Sequences",
         "nullable": "null",
         "refresh": "Refresh schema",
         "default": "default",
         "newQuery": "New query",
-        "listFailed": "Couldn't list the databases."
+        "listFailed": "Couldn't list the databases.",
+        "showDefinition": "Show definition",
+        "copyName": "Copy name",
+        "loadingDetails": "Loading…"
       },
       "toolbar": {
         "run": "Run",
@@ -211,6 +217,7 @@
       "tableAs": "Export as {{format}}",
       "openTable": "Open table",
       "tableActions": "Table actions",
+      "objectActions": "Object actions",
       "running_one": "Exporting {{table}}: {{n}} row",
       "running_other": "Exporting {{table}}: {{n}} rows"
     },
@@ -341,12 +348,15 @@
       "columns": "Columns",
       "indexes": "Indexes",
       "constraints": "Constraints",
+      "triggers": "Triggers",
       "columnCount_one": "{{n}} column",
       "columnCount_other": "{{n}} columns",
       "indexCount_one": "{{n}} index",
       "indexCount_other": "{{n}} indexes",
       "constraintCount_one": "{{n}} constraint",
       "constraintCount_other": "{{n}} constraints",
+      "triggerCount_one": "{{n}} trigger",
+      "triggerCount_other": "{{n}} triggers",
       "head": {
         "name": "Name",
         "type": "Type",
@@ -354,7 +364,8 @@
         "details": "Details",
         "columns": "Columns",
         "definition": "Definition",
-        "kind": "Kind"
+        "kind": "Kind",
+        "timing": "Timing"
       },
       "flag": {
         "primaryKey": "PK",
@@ -370,6 +381,12 @@
         "exclusion": "Exclusion"
       },
       "unnamed": "Unnamed",
+      "folder": {
+        "keys": "Keys",
+        "indexes": "Indexes",
+        "checks": "Checks",
+        "triggers": "Triggers"
+      },
       "openDdl": "Open in query tab",
       "openDdlTip": "Edit this DDL in a new query tab",
       "ddlTab": "{{table}} DDL",

@@ -37,7 +37,16 @@ export interface DbColumnNode {
   comparable: boolean;
 }
 export interface DbTableNode { name: string; kind: "table" | "view"; columns: DbColumnNode[] }
-export interface DbSchemaNode { name: string; tables: DbTableNode[] }
+export interface DbRoutineNode { name: string; kind: "function" | "procedure"; arguments: string | null; returns: string | null }
+export interface DbTriggerNode { name: string; table: string; timing: string }
+export interface DbSequenceNode { name: string; type_name: string | null }
+export interface DbSchemaNode {
+  name: string;
+  tables: DbTableNode[];
+  routines: DbRoutineNode[];
+  triggers: DbTriggerNode[];
+  sequences: DbSequenceNode[];
+}
 export interface DbSchemaTree { schemas: DbSchemaNode[] }
 
 export interface DbOpenOptions {
@@ -163,7 +172,13 @@ export interface DbIndexDetail {
   filter: string | null;
 }
 export type DbConstraintKind = "primary_key" | "unique" | "foreign_key" | "check" | "exclusion";
-export interface DbConstraintDetail { name: string | null; kind: DbConstraintKind; columns: string[]; definition: string }
+export interface DbConstraintDetail {
+  name: string | null;
+  kind: DbConstraintKind;
+  columns: string[];
+  definition: string;
+  references: { schema: string; table: string; columns: string[] } | null;
+}
 export interface DbTableDetails {
   columns: DbColumnDetail[];
   indexes: DbIndexDetail[];
@@ -176,6 +191,18 @@ export function dbDescribeTable(
   sessionId: string, database: string | null, table: { schema: string; table: string },
 ): Promise<DbTableDetails> {
   return invoke("db_describe_table", { sessionId, database, table });
+}
+
+export interface DbObjectRef {
+  schema: string;
+  name: string;
+  kind: "function" | "procedure" | "trigger" | "sequence";
+  arguments: string | null;
+  table: string | null;
+}
+
+export function dbObjectDefinition(sessionId: string, database: string | null, object: DbObjectRef): Promise<string> {
+  return invoke("db_object_definition", { sessionId, database, object });
 }
 
 /** The single table a plain `SELECT` reads, its schema as the session resolves it (null when it can't), or null. */

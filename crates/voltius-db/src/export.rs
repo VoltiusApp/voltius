@@ -1,4 +1,4 @@
-use crate::sql::quote_ident;
+use crate::sql::{quote_ident, quote_qualified};
 use crate::value::hex;
 use crate::{
     Canceller, Column, DbError, DbErrorKind, Engine, ExecOptions, ResultSink, Session, Value,
@@ -27,11 +27,10 @@ pub struct TableRef {
 
 impl TableRef {
     pub fn quoted(&self, engine: Engine) -> String {
-        let table = quote_ident(engine, &self.table);
         if self.qualify {
-            format!("{}.{table}", quote_ident(engine, &self.schema))
+            quote_qualified(engine, &self.schema, &self.table)
         } else {
-            table
+            quote_ident(engine, &self.table)
         }
     }
 }

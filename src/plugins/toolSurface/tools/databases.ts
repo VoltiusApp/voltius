@@ -135,8 +135,8 @@ export function buildDatabaseTools(ports: ToolSurfacePorts): Tool[] {
     {
       name: "database_schema",
       description:
-        "Read the schema of an open database tab: its schemas, their tables and views, and each "
-        + "column's type, nullability and primary key. `sessionId` is an id from database_list_sessions."
+        "Read the schema of an open database tab: its schemas, their tables and views (each "
+        + "column's type, nullability and primary key), and their routines, triggers and sequences. `sessionId` is an id from database_list_sessions."
         + DATABASE_NOTE,
       risk: "auto",
       schema: z.object({ sessionId: z.string(), ...DATABASE_FIELD }),

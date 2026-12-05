@@ -6,6 +6,7 @@ mod export;
 mod mssql;
 mod mysql;
 mod net;
+mod objects;
 mod postgres;
 mod session;
 mod sql;
@@ -21,10 +22,13 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 pub use browse::{Condition, FilterOp, RowFilter, RowsChunk, RowsRequest, SortKey};
-pub use describe::{ColumnDetail, ConstraintDetail, ConstraintKind, IndexDetail, TableDetails};
+pub use describe::{
+    ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail, TableDetails,
+};
 pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
 pub use error::{DbError, DbErrorKind};
 pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef};
+pub use objects::{ObjectKind, ObjectRef};
 pub use session::{Canceller, Session};
 pub use sql::{is_read_only_statement, quote_ident, split_statements, EditSource};
 pub use value::{Collected, Value};
@@ -163,10 +167,50 @@ pub struct DatabaseList {
     pub names: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct SchemaNode {
     pub name: String,
     pub tables: Vec<TableNode>,
+    pub routines: Vec<RoutineNode>,
+    pub triggers: Vec<TriggerNode>,
+    pub sequences: Vec<SequenceNode>,
+}
+
+impl SchemaNode {
+    fn named(name: String) -> Self {
+        Self {
+            name,
+            ..Self::default()
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RoutineNode {
+    pub name: String,
+    pub kind: RoutineKind,
+    pub arguments: Option<String>,
+    pub returns: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoutineKind {
+    Function,
+    Procedure,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TriggerNode {
+    pub name: String,
+    pub table: String,
+    pub timing: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SequenceNode {
+    pub name: String,
+    pub type_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

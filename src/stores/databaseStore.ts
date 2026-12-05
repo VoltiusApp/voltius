@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import {
-  dbApplyChanges, dbCancel, dbClose, dbDatabases, dbDescribeTable, dbEditSource, dbEndTransaction, dbExecute, dbExportTable, dbPreviewChanges,
-  dbSchema, dbTableCount, dbTableQueryText, dbTableRows, dbTableValues, dbTransactionState, type DbRowFilter, type DbRowsRequest, type DbSort,
-  type DbTableName, dbSplit, type DbColumn, type DbDatabases, type DbEditSource, type DbEvent, type DbExecSummary, type DbSchemaTree,
-  type DbTableDetails, type DbTableExportFormat, type DbTxState, type DbValue,
+  dbApplyChanges, dbCancel, dbClose, dbDatabases, dbDescribeTable, dbEditSource, dbEndTransaction, dbExecute, dbExportTable, dbObjectDefinition,
+  dbPreviewChanges, dbSchema, dbTableCount, dbTableQueryText, dbTableRows, dbTableValues, dbTransactionState, type DbRowFilter, type DbRowsRequest,
+  type DbSort, type DbTableName, dbSplit, type DbColumn, type DbDatabases, type DbEditSource, type DbEvent, type DbExecSummary, type DbObjectRef,
+  type DbSchemaTree, type DbTableDetails, type DbTableExportFormat, type DbTxState, type DbValue,
 } from "@/services/database";
 import { qualifiesTable, statementAt, type TableRef } from "@/lib/database/sql";
+import { signature } from "@/lib/database/schemaObjects";
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { editInEditor } from "@/lib/database/sqlEditors";
@@ -86,6 +87,8 @@ export interface DbSessionState {
   hostId: string | null;
   /** By `dbKey`. */
   schemas: Record<string, DbSchemaState>;
+  /** By `tableDetailsKey`. */
+  tableDetails: Record<string, DbTableDetailsState>;
   databases: DbDatabases | null;
   databasesError: Error | null;
   tableExport: DbTableExport | null;
@@ -98,6 +101,8 @@ export interface DbSessionState {
 }
 
 export interface DbTransaction { statements: number; failed: boolean }
+
+export interface DbTableDetailsState { details: DbTableDetails | null; error: Error | null; loading: boolean }
 
 export interface DbSchemaState { tree: DbSchemaTree | null; loading: boolean; error: Error | null }
 
@@ -125,6 +130,9 @@ interface DatabaseStore {
   loadDatabases: (sessionId: string, force?: boolean) => Promise<void>;
   /** Skips the host's own schema on a MySQL or MariaDB host without a database: it would be the whole server's. */
   loadSchema: (sessionId: string, database: string | null, force?: boolean) => Promise<void>;
+  loadTableDetails: (sessionId: string, database: string | null, ref: TableRef) => Promise<void>;
+  /** A new query tab holding the definition; a failure lands in its `runError`. */
+  openDefinition: (sessionId: string, database: string | null, object: DbObjectRef) => Promise<void>;
   /** The database list, then the host's own schema and the active tab's. */
   loadWorkspace: (sessionId: string) => Promise<void>;
   /** The database list, then every schema loaded so far and every one in `open`, the host's own when none is. */
@@ -310,6 +318,9 @@ const untitledName = (tabs: readonly { name: string }[]) => {
 
 const tableKey = (database: string | null, ref: TableRef) => JSON.stringify([database, ref.schema, ref.table]);
 
+export const tableDetailsKey = (s: DbSessionState, database: string | null, ref: TableRef) =>
+  `${dbKey(canonicalDatabase(s, database))}\u0000${tableKey(null, ref)}`;
+
 const isBlank = (t: DbQueryTab) =>
   !t.table && !t.text.trim() && t.pendingDraft === null && !t.result && !isRunning(t) && !t.runError && !t.savedQueryId;
 
@@ -356,6 +367,7 @@ const freshSession = (engine: DatabaseEngine, hostId: string | null, saved: DbHo
     engine,
     hostId,
     schemas: {},
+    tableDetails: {},
     databases: null,
     databasesError: null,
     tableExport: null,
@@ -707,17 +719,22 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     await fetchChunk(sessionId, tabId, walk, keep);
   };
 
+  const describe = async (sessionId: string, database: string | null, ref: TableRef) => {
+    try {
+      return { details: await dbDescribeTable(sessionId, database, ref), error: null };
+    } catch (e) {
+      const error = failed(sessionId, database, e);
+      await resyncTransaction(sessionId, database, false);
+      return { details: null, error };
+    }
+  };
+
   const loadDetails = async (sessionId: string, tabId: string) => {
     const tab = tabIn(sessionId, tabId);
     if (!tab?.table || tab.detailsLoading || !isConnected(sessionId)) return;
     patch(sessionId, tabId, { detailsLoading: true, detailsError: null });
-    try {
-      const details = await dbDescribeTable(sessionId, tab.database, tab.table);
-      patch(sessionId, tabId, { details, detailsLoading: false });
-    } catch (e) {
-      patch(sessionId, tabId, { detailsError: failed(sessionId, tab.database, e), detailsLoading: false });
-      await resyncTransaction(sessionId, tab.database, false);
-    }
+    const { details, error } = await describe(sessionId, tab.database, tab.table);
+    patch(sessionId, tabId, error ? { detailsError: error, detailsLoading: false } : { details, detailsLoading: false });
   };
 
   const showView = async (sessionId: string, tabId: string, view: DbTableView) => {
@@ -729,7 +746,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     const tab = tabIn(sessionId, tabId);
     if (!tab?.table) return;
     if (tab.view !== "data") {
-      if (force || (!tab.details && !tab.detailsError)) await loadDetails(sessionId, tabId);
+      await Promise.all([
+        force || (!tab.details && !tab.detailsError) ? loadDetails(sessionId, tabId) : undefined,
+        get().loadSchema(sessionId, tab.database),
+      ]);
     } else {
       if (force || (!tab.result && !tab.runError && !tab.browse)) await loadTableData(sessionId, tabId);
       const now = tabIn(sessionId, tabId);
@@ -839,6 +859,30 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       await load;
     },
 
+    loadTableDetails: async (sessionId, database, ref) => {
+      const s = session(sessionId);
+      if (!s || !isConnected(sessionId)) return;
+      const key = tableDetailsKey(s, database, ref);
+      const known = s.tableDetails[key];
+      if (known?.loading || known?.details) return;
+      const pending: DbTableDetailsState = { details: null, error: null, loading: true };
+      patchSession(sessionId, (cur) => ({ tableDetails: { ...cur.tableDetails, [key]: pending } }));
+      const outcome = await describe(sessionId, database, ref);
+      patchSession(sessionId, (cur) =>
+        cur.tableDetails[key] === pending ? { tableDetails: { ...cur.tableDetails, [key]: { ...outcome, loading: false } } } : {});
+    },
+
+    openDefinition: async (sessionId, database, object) => {
+      if (!session(sessionId)) return;
+      const name = signature(object);
+      try {
+        addTab(sessionId, { name, text: await dbObjectDefinition(sessionId, database, object), database });
+      } catch (e) {
+        patch(sessionId, addTab(sessionId, { name, database }), { runError: failed(sessionId, database, e) });
+        await resyncTransaction(sessionId, database, false);
+      }
+    },
+
     loadWorkspace: async (sessionId) => {
       await get().loadDatabases(sessionId);
       const s = session(sessionId);
@@ -851,6 +895,7 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       await get().loadDatabases(sessionId, true);
       const s = session(sessionId);
       if (!s) return;
+      patchSession(sessionId, () => ({ tableDetails: {} }));
       const wanted = new Set([...Object.keys(s.schemas).map((key) => key || null), ...open.map((name) => canonicalDatabase(s, name))]);
       await Promise.all([...(wanted.size ? wanted : [null])].map((database) => get().loadSchema(sessionId, database, true)));
     },

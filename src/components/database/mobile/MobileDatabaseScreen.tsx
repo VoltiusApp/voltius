@@ -44,9 +44,11 @@ import { ResultsGrid } from "../shared/ResultsGrid";
 import { Highlight, StagedCell, stateColor } from "../shared/ResultCell";
 import { RowFields } from "../shared/RowFields";
 import { RowsSummary, searchPlaceholderKey, useNearEnd, useTableScroll, useWholeRow } from "../shared/tableScroll";
-import { ResultsOutput, rowLimitLabel } from "../shared/ResultStates";
+import { ResultsOutput, RunErrorBanner, rowLimitLabel } from "../shared/ResultStates";
 import { DatabaseListError, SchemaLoadState, TabDatabaseError } from "../shared/SchemaLoadState";
-import { DATABASE_ICON, tableGroups, tableIcon } from "../shared/SchemaTreeRow";
+import { DATABASE_ICON } from "../shared/SchemaTreeRow";
+import { objectDetail, objectIcon, objectId, objectLabel, schemaFolders, tableIcon, type SchemaObject } from "@/lib/database/schemaObjects";
+import { useObjectChoices } from "../shared/useObjectChoices";
 import { databaseEntries } from "../shared/databaseEntries";
 import { useLoadSchemas } from "../shared/useLoadSchemas";
 import { useConnectionBlock, useTabDatabase } from "../shared/useTabDatabase";
@@ -115,7 +117,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
                 ]}
               />
             </div>
-            {view === "tables" && <TablesView sessionId={sessionId} session={session} connected={connected} onOpened={() => setView("results")} />}
+            {view === "tables" && <TablesView sessionId={sessionId} session={session} connected={connected} onOpened={setView} />}
             {view === "query" && (
               <QueryView sessionId={sessionId} session={session} connection={connection} viewRef={viewRef} connected={connected} onShowTable={() => setView("results")} />
             )}
@@ -128,15 +130,17 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
   );
 }
 
-function TablesView({ sessionId, session, connected, onOpened }: {
-  sessionId: string; session: DbSessionState; connected: boolean; onOpened: () => void;
+export function TablesView({ sessionId, session, connected, onOpened }: {
+  sessionId: string; session: DbSessionState; connected: boolean; onOpened: (view: "query" | "results") => void;
 }) {
   const { t } = useTranslation();
   const openTable = useDatabaseStore((s) => s.openTable);
   const exportChoices = useTableExportChoices(sessionId, session, connected);
+  const { openTableChoice, objectChoices } = useObjectChoices(sessionId, connected, onOpened);
   const [picked, setPicked] = useState<string | null>(null);
   const [picking, setPicking] = useState<"database" | "schema" | null>(null);
   const [actionsFor, setActionsFor] = useState<DbTableNode | null>(null);
+  const [objectActions, setObjectActions] = useState<SchemaObject | null>(null);
   const [browsing, setBrowsing] = useState(() => activeDatabase(session));
   const entries = databaseEntries(session.engine, session.databases);
   const entry = entries?.find((e) => e.database === browsing) ?? entries?.[0];
@@ -146,13 +150,15 @@ function TablesView({ sessionId, session, connected, onOpened }: {
   const schemas = tree?.schemas ?? [];
   const schemaName = picked && schemas.some((s) => s.name === picked) ? picked : defaultSchemaOf(session.engine, tree);
   const schema = schemas.find((s) => s.name === schemaName);
-  const groups = tableGroups(schema);
-  const [tables, views] = groups.map((g) => g.tables.length);
+  const groups = schemaFolders(schema).filter((f) => f.items.length > 0);
+  const tableCount = (kind: "table" | "view") => groups.find((g) => g.kind === kind)?.items.length ?? 0;
+  const tables = tableCount("table");
+  const views = tableCount("view");
 
   const refOf = (table: DbTableNode) => ({ schema: schema?.name ?? "", table: table.name });
   const open = (table: DbTableNode, view: DbTableView = "data") => {
     void openTable(sessionId, refOf(table), view, database);
-    onOpened();
+    onOpened("results");
   };
 
   return (
@@ -190,27 +196,41 @@ function TablesView({ sessionId, session, connected, onOpened }: {
       <div data-mobile-db-tables className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-4" style={{ overscrollBehavior: "contain" }}>
         <DatabaseListError sessionId={sessionId} session={session} className="px-4 py-3 text-sm" />
         <SchemaLoadState sessionId={sessionId} session={session} database={database} className="px-4 py-3 text-sm" />
-        {schema && tables + views === 0 && (
+        {schema && groups.length === 0 && (
           <div className="px-6 py-10 text-sm text-center text-(--t-text-dim)">{t("database.mobile.noTables")}</div>
         )}
-        {groups.filter((g) => g.tables.length > 0).map((g) => (
+        {groups.map((g) => (
           <Fragment key={g.kind}>
             <MobileSectionHeading label={t(g.labelKey)} />
             <div className={`mx-4 ${CARD_PANE}`}>
-              {g.tables.map((tb, i) => (
-                <Fragment key={tb.name}>
+              {g.items.map((o, i) => (
+                <Fragment key={objectId(o)}>
                   {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}
-                  <MobileListRow
-                    attr="mobile-db-table"
-                    id={`${schema?.name}.${tb.name}`}
-                    leading={<AvatarTile icon={tableIcon(tb)} iconSize={20} className="w-10 h-10 rounded-lg" />}
-                    title={tb.name}
-                    subtitle={t("database.mobile.columns", { count: tb.columns.length, n: formatNumber(tb.columns.length) })}
-                    onTap={() => open(tb)}
-                    onLong={() => setActionsFor(tb)}
-                    actionsLabel={t("database.export.tableActions")}
-                    onActions={() => setActionsFor(tb)}
-                  />
+                  {o.kind === "table" || o.kind === "view" ? (
+                    <MobileListRow
+                      attr="mobile-db-table"
+                      id={`${schema?.name}.${o.node.name}`}
+                      leading={<AvatarTile icon={tableIcon(o.node)} iconSize={20} className="w-10 h-10 rounded-lg" />}
+                      title={o.node.name}
+                      subtitle={t("database.mobile.columns", { count: o.node.columns.length, n: formatNumber(o.node.columns.length) })}
+                      onTap={() => open(o.node)}
+                      onLong={() => setActionsFor(o.node)}
+                      actionsLabel={t("database.export.tableActions")}
+                      onActions={() => setActionsFor(o.node)}
+                    />
+                  ) : (
+                    <MobileListRow
+                      attr="mobile-db-object"
+                      id={objectId(o)}
+                      leading={<AvatarTile icon={objectIcon(o)} iconSize={20} className="w-10 h-10 rounded-lg" />}
+                      title={objectLabel(o)}
+                      subtitle={objectDetail(o, true) ?? undefined}
+                      onTap={() => setObjectActions(o)}
+                      onLong={() => setObjectActions(o)}
+                      actionsLabel={t("database.export.objectActions")}
+                      onActions={() => setObjectActions(o)}
+                    />
+                  )}
                 </Fragment>
               ))}
             </div>
@@ -223,12 +243,20 @@ function TablesView({ sessionId, session, connected, onOpened }: {
           title={actionsFor.name}
           attr="mobile-db-table-action"
           choices={[
-            { key: "open", label: t("database.export.openTable"), icon: "lucide:play", run: () => open(actionsFor) },
+            openTableChoice(refOf(actionsFor), database),
             { key: "structure", label: t("database.table.showStructure"), icon: "lucide:list-tree", run: () => open(actionsFor, "structure") },
             { key: "ddl", label: t("database.table.showDdl"), icon: "lucide:code", run: () => open(actionsFor, "ddl") },
             ...exportChoices(refOf(actionsFor), database),
           ]}
           onClose={() => setActionsFor(null)}
+        />
+      )}
+      {objectActions && (
+        <ActionSheet
+          title={objectLabel(objectActions)}
+          attr="mobile-db-object-action"
+          choices={objectChoices(objectActions, database)}
+          onClose={() => setObjectActions(null)}
         />
       )}
       {picking === "schema" && (
@@ -284,7 +312,7 @@ function TableTabNote({ sessionId, table, onShow }: { sessionId: string; table: 
   );
 }
 
-function QueryView({ sessionId, session, connection, viewRef, connected, onShowTable }: {
+export function QueryView({ sessionId, session, connection, viewRef, connected, onShowTable }: {
   sessionId: string;
   session: DbSessionState;
   connection: Connection;
@@ -331,6 +359,7 @@ function QueryView({ sessionId, session, connection, viewRef, connected, onShowT
         <IconOnlyButton {...HEADER_BUTTON} icon="lucide:bookmark" label={t("database.saved.toggle")} data-mobile-db-saved="" onClick={() => setSheet("saved")} />
       </div>
       <TabDatabaseError sessionId={sessionId} session={session} className={MOBILE_BANNER} onPick={openPicker} />
+      {tab.runError && !tab.result && <RunErrorBanner sessionId={sessionId} error={tab.runError} className={MOBILE_BANNER} />}
       {tab.table ? <TableTabNote sessionId={sessionId} table={tab.table.table} onShow={onShowTable} /> : (
         <div className={`flex flex-col flex-1 min-h-0 mx-4 mb-4 ${CARD_PANE}`}>
           <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />

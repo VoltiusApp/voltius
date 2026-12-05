@@ -3,6 +3,7 @@ import type { DbColumn, DbValue } from "@/services/database";
 import { cellText, columnKind, columnWidths, typeFamily } from "./values";
 import { cardTitle, filterRows, matchRanges, toTsv } from "./results";
 import { defaultSchemaOf, quoteIdent, sqlNamespace, statementAt, tableSelectSql } from "./sql";
+import { schemaNode } from "./schemaTestFixtures";
 
 const text = (v: string): DbValue => ({ t: "text", v });
 const int = (v: number): DbValue => ({ t: "int", v });
@@ -158,8 +159,8 @@ describe("statementAt", () => {
 describe("schema completion", () => {
   const tree = {
     schemas: [
-      { name: "audit", tables: [] },
-      { name: "public", tables: [{ name: "orders", kind: "table" as const, columns: [{ name: "id", type_name: "bigint", nullable: false, primary_key: true, generated: false, comparable: true }] }] },
+      schemaNode({ name: "audit" }),
+      schemaNode({ tables: [{ name: "orders", kind: "table", columns: [{ name: "id", type_name: "bigint", nullable: false, primary_key: true, generated: false, comparable: true }] }] }),
     ],
   };
 
@@ -170,7 +171,11 @@ describe("schema completion", () => {
 
   it("prefers the engine's default schema", () => {
     expect(defaultSchemaOf("postgres", tree)).toBe("public");
-    expect(defaultSchemaOf("mysql", tree)).toBe("audit");
     expect(defaultSchemaOf("postgres", null)).toBeUndefined();
+  });
+
+  it("falls back to the first schema holding tables, else the first one", () => {
+    expect(defaultSchemaOf("mysql", tree)).toBe("public");
+    expect(defaultSchemaOf("mysql", { schemas: [tree.schemas[0]] })).toBe("audit");
   });
 });

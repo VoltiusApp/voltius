@@ -1,12 +1,13 @@
 use crate::browse::{self, RowFilter, RowsChunk, RowsRequest};
 use crate::describe::{describe_table, TableDetails};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
+use crate::objects;
 use crate::sql::{controls_transaction, edit_source, is_read_only_statement, EditSource};
-use crate::value::TEXT_PREVIEW_BYTES;
+use crate::value::{opt_text, TEXT_PREVIEW_BYTES};
 use crate::{
     Collected, Column, ColumnNode, ConnectOptions, DatabaseList, DbError, DbErrorKind, Engine,
-    ExecOptions, ExecSummary, Origin, ResultSink, SchemaNode, SchemaTree, TableKind, TableNode,
-    TableRef, TxState, Value,
+    ExecOptions, ExecSummary, ObjectRef, Origin, ResultSink, SchemaNode, SchemaTree, TableKind,
+    TableNode, TableRef, TxState, Value,
 };
 use futures_util::future::BoxFuture;
 use std::future::Future;
@@ -42,6 +43,7 @@ pub trait Session: Send {
     /// The one table a plain `SELECT` reads; an unqualified name gets the schema it resolves to here.
     async fn edit_source(&mut self, sql: &str) -> Result<Option<EditSource>, DbError>;
     async fn describe_table(&mut self, table: &TableRef) -> Result<TableDetails, DbError>;
+    async fn object_definition(&mut self, object: &ObjectRef) -> Result<String, DbError>;
     async fn table_rows(&mut self, req: &RowsRequest) -> Result<RowsChunk, DbError>;
     /// `exact` false: the catalog's estimate; `None` when there is none or a filter is set.
     async fn table_count(
@@ -472,7 +474,7 @@ async fn lookup_schema<D: Driver>(
         .into_iter()
         .next()
         .and_then(|row| row.into_iter().next());
-    Ok(found.filter(|v| *v != Value::Null).map(|v| v.text()))
+    Ok(found.as_ref().and_then(opt_text))
 }
 
 type TypesKey = (String, String);
@@ -666,10 +668,7 @@ async fn whole_values<D: Driver>(
                 continue;
             }
             let value = row.pop();
-            let texts: Vec<Option<String>> = row
-                .iter()
-                .map(|v| (*v != Value::Null).then(|| v.text()))
-                .collect();
+            let texts: Vec<Option<String>> = row.iter().map(opt_text).collect();
             for (i, key) in chunk.iter().enumerate() {
                 let wanted = target
                     .primary_key
@@ -1007,7 +1006,15 @@ impl<D: Driver> Session for Conn<D> {
 
     async fn schema(&mut self) -> Result<SchemaTree, DbError> {
         let collected = self.listing(&schema_sql(self.engine)).await?;
-        Ok(build_tree(self.engine, collected))
+        let mut tree = build_tree(self.engine, collected);
+        for (list, sql) in objects::list_sql(self.engine) {
+            match self.listing(&sql).await {
+                Ok(found) => objects::attach(&mut tree, list, found.into_first_rows()),
+                Err(e) if objects::skippable(&e) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(tree)
     }
 
     async fn databases(&mut self) -> Result<DatabaseList, DbError> {
@@ -1070,6 +1077,12 @@ impl<D: Driver> Session for Conn<D> {
     async fn describe_table(&mut self, table: &TableRef) -> Result<TableDetails, DbError> {
         reading!(self, self.step(), |driver, engine| {
             describe_table(driver, engine, table)
+        })
+    }
+
+    async fn object_definition(&mut self, object: &ObjectRef) -> Result<String, DbError> {
+        reading!(self, self.step(), |driver, engine| {
+            objects::definition(driver, engine, object)
         })
     }
 
@@ -1172,26 +1185,31 @@ const SQLITE_SCHEMA: &str = "SELECT 'main', m.name, m.type, p.name, p.type, \
     ORDER BY m.name, p.cid";
 
 const MYSQL_HIDDEN: &str = "'mysql', 'information_schema', 'performance_schema', 'sys'";
+pub(crate) const MSSQL_HIDDEN: &str = "'INFORMATION_SCHEMA', 'sys'";
+
+pub(crate) fn mysql_scope(schema: &str) -> String {
+    format!("{schema} NOT IN ({MYSQL_HIDDEN}) AND (DATABASE() IS NULL OR {schema} = DATABASE())")
+}
 
 fn schema_sql(engine: Engine) -> String {
-    let (hidden, generated, scope) = match engine {
+    let (generated, scope) = match engine {
         Engine::Sqlite => return SQLITE_SCHEMA.to_owned(),
         Engine::Postgres => (
-            "'pg_catalog', 'information_schema'",
             "C.IS_GENERATED = 'ALWAYS' OR C.IDENTITY_GENERATION = 'ALWAYS'",
-            "",
+            "C.TABLE_SCHEMA NOT IN ('pg_catalog', 'information_schema')".to_owned(),
         ),
         Engine::Mysql | Engine::Mariadb => (
-            MYSQL_HIDDEN,
             "COALESCE(C.GENERATION_EXPRESSION, '') <> ''",
-            " AND (DATABASE() IS NULL OR C.TABLE_SCHEMA = DATABASE())",
+            format!(
+                "{} AND T.TABLE_TYPE <> 'SEQUENCE'",
+                mysql_scope("C.TABLE_SCHEMA")
+            ),
         ),
         Engine::Mssql => (
-            "'INFORMATION_SCHEMA', 'sys'",
             "C.DATA_TYPE = 'timestamp' OR EXISTS (SELECT 1 FROM sys.columns S \
              WHERE S.object_id = OBJECT_ID(QUOTENAME(C.TABLE_SCHEMA) + '.' + QUOTENAME(C.TABLE_NAME)) \
              AND S.name = C.COLUMN_NAME AND (S.is_computed = 1 OR S.is_identity = 1))",
-            "",
+            format!("C.TABLE_SCHEMA NOT IN ({MSSQL_HIDDEN})"),
         ),
     };
     format!(
@@ -1204,7 +1222,7 @@ fn schema_sql(engine: Engine) -> String {
          CASE WHEN {generated} THEN 1 ELSE 0 END \
          FROM INFORMATION_SCHEMA.COLUMNS C JOIN INFORMATION_SCHEMA.TABLES T \
          ON T.TABLE_SCHEMA = C.TABLE_SCHEMA AND T.TABLE_NAME = C.TABLE_NAME \
-         WHERE C.TABLE_SCHEMA NOT IN ({hidden}){scope} \
+         WHERE {scope} \
          ORDER BY C.TABLE_SCHEMA, C.TABLE_NAME, C.ORDINAL_POSITION"
     )
 }
@@ -1258,10 +1276,7 @@ fn build_tree(engine: Engine, collected: Collected) -> SchemaTree {
         };
         let (schema, table) = (schema.text(), table.text());
         if tree.schemas.last().is_none_or(|s| s.name != schema) {
-            tree.schemas.push(SchemaNode {
-                name: schema,
-                tables: Vec::new(),
-            });
+            tree.schemas.push(SchemaNode::named(schema));
         }
         let Some(node) = tree.schemas.last_mut() else {
             continue;
@@ -1344,6 +1359,12 @@ mod tests {
         assert!(users.columns[1].comparable && !users.columns[2].comparable);
         assert_eq!(tree.schemas[0].tables[1].kind, TableKind::View);
         assert_eq!(tree.schemas[1].tables[0].columns[0].name, "at");
+    }
+
+    #[test]
+    fn mariadb_sequences_stay_out_of_the_tables() {
+        assert!(schema_sql(Engine::Mariadb).contains("TABLE_TYPE <> 'SEQUENCE'"));
+        assert!(schema_sql(Engine::Mysql).contains("C.TABLE_SCHEMA = DATABASE()"));
     }
 
     #[test]

@@ -2,15 +2,16 @@ import { Fragment, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import type { DbConstraintDetail, DbTableDetails } from "@/services/database";
+import type { DbTableDetails, DbTriggerNode } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
-import { activeTab, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { activeTab, schemaOf, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { COLUMN_LABEL_STYLE } from "@/components/shared/ListGrid";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
+import { CONSTRAINT_ICON, TRIGGER_ICON, indexIcon, tableTriggers } from "@/lib/database/schemaObjects";
 import { writeClipboard } from "@/utils/clipboard";
 import { formatNumber } from "@/utils/localeFormat";
 import { SqlPreview } from "./SqlEditor";
@@ -32,22 +33,14 @@ interface Item {
 }
 
 interface Section {
-  key: "columns" | "indexes" | "constraints";
+  key: "columns" | "indexes" | "constraints" | "triggers";
   heads: [string, string, string, string];
   items: Item[];
 }
 
-const CONSTRAINT_ICON: Record<DbConstraintDetail["kind"], string> = {
-  primary_key: "lucide:key-round",
-  unique: "lucide:fingerprint",
-  foreign_key: "lucide:link",
-  check: "lucide:shield-check",
-  exclusion: "lucide:split",
-};
-
 const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ") || null;
 
-function sections(t: TFunction, details: DbTableDetails): Section[] {
+function sections(t: TFunction, details: DbTableDetails, triggers: DbTriggerNode[]): Section[] {
   const head = (key: string) => t(`database.table.head.${key}`);
   return [
     {
@@ -68,7 +61,7 @@ function sections(t: TFunction, details: DbTableDetails): Section[] {
       heads: [head("name"), head("columns"), head("flags"), head("definition")],
       items: details.indexes.map((i) => ({
         key: i.name,
-        icon: i.primary ? "lucide:key-round" : "lucide:list-tree",
+        icon: indexIcon(i),
         iconColor: i.primary ? FOLDER_ICON_COLOR : undefined,
         name: i.name,
         detail: i.columns.join(", "),
@@ -93,6 +86,11 @@ function sections(t: TFunction, details: DbTableDetails): Section[] {
         flags: [t(`database.table.kind.${c.kind}`)],
         note: c.definition,
       })),
+    },
+    {
+      key: "triggers",
+      heads: [head("name"), head("timing"), "", ""],
+      items: triggers.map((tr) => ({ key: tr.name, icon: TRIGGER_ICON, name: tr.name, detail: tr.timing, flags: [], note: null })),
     },
   ];
 }
@@ -123,7 +121,7 @@ function SectionTable({ section, label }: { section: Section; label: string }) {
     <section data-db-structure={section.key} className="flex flex-col">
       <h3 className="px-4 pt-4 pb-2 text-xs font-semibold text-(--t-text-secondary)">{label}</h3>
       <div className="grid items-center gap-x-3 px-4 h-7 border-b border-b-(--t-border) text-(--t-text-dim)" style={{ gridTemplateColumns: TEMPLATE }}>
-        {section.heads.map((h) => <span key={h} className="truncate" style={COLUMN_LABEL_STYLE}>{h}</span>)}
+        {section.heads.map((h, i) => <span key={i} className="truncate" style={COLUMN_LABEL_STYLE}>{h}</span>)}
       </div>
       {section.items.map((item) => (
         <div key={item.key} className="grid items-center gap-x-3 px-4 py-1.5 border-b border-b-(--t-border)" style={{ gridTemplateColumns: TEMPLATE }}>
@@ -160,22 +158,23 @@ function SectionList({ section, label }: { section: Section; label: string }) {
   );
 }
 
-function detailsSummary(t: TFunction, details: DbTableDetails): string {
+function detailsSummary(t: TFunction, details: DbTableDetails, triggers: DbTriggerNode[]): string {
   const count = (key: string, n: number) => t(`database.table.${key}`, { count: n, n: formatNumber(n) });
   return [
     count("columnCount", details.columns.length),
     count("indexCount", details.indexes.length),
     count("constraintCount", details.constraints.length),
+    ...(triggers.length ? [count("triggerCount", triggers.length)] : []),
   ].join(" · ");
 }
 
-function Structure({ details, layout }: { details: DbTableDetails; layout: Layout }) {
+function Structure({ details, triggers, layout }: { details: DbTableDetails; triggers: DbTriggerNode[]; layout: Layout }) {
   const { t } = useTranslation();
   const Body = layout === "table" ? SectionTable : SectionList;
   return (
     <div data-db-structure-view className={`flex-1 min-h-0 overflow-auto ${layout === "list" ? "pb-4" : "pb-2"}`}>
       {details.comment && <p className="px-4 pt-3 text-sm text-(--t-text-secondary)">{details.comment}</p>}
-      {sections(t, details).filter((s) => s.items.length > 0).map((s) => (
+      {sections(t, details, triggers).filter((s) => s.items.length > 0).map((s) => (
         <Body key={s.key} section={s} label={t(`database.table.${s.key}`)} />
       ))}
     </div>
@@ -218,12 +217,14 @@ export function useDdlActions(sessionId: string, session: DbSessionState): ViewA
   ];
 }
 
-function DetailsHeader({ sessionId, session, details }: { sessionId: string; session: DbSessionState; details: DbTableDetails }) {
+function DetailsHeader({ sessionId, session, details, triggers }: {
+  sessionId: string; session: DbSessionState; details: DbTableDetails; triggers: DbTriggerNode[];
+}) {
   const { t } = useTranslation();
   const actions = useDdlActions(sessionId, session);
   return (
     <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
-      <span className="text-xs text-(--t-text-secondary) tabular-nums whitespace-nowrap truncate">{detailsSummary(t, details)}</span>
+      <span className="text-xs text-(--t-text-secondary) tabular-nums whitespace-nowrap truncate">{detailsSummary(t, details, triggers)}</span>
       {actions.length > 0 && (
         <span className="ml-auto flex items-center gap-2">
           {actions.map(({ key, ...a }) => <ToolbarButton key={key} iconSize={14} className="h-7! px-2.5! text-xs!" {...a} />)}
@@ -241,9 +242,10 @@ export function TableDetailsView({ sessionId, session, layout, header = true }: 
   const loadTableView = useDatabaseStore((s) => s.loadTableView);
   const dismissDetailsError = useDatabaseStore((s) => s.dismissDetailsError);
   const tab = activeTab(session);
-  const { details, detailsError, detailsLoading, view } = tab;
+  const { details, detailsError, detailsLoading, view, table } = tab;
+  const triggers = table ? tableTriggers(schemaOf(session, tab.database).tree?.schemas.find((s) => s.name === table.schema), table.table) : [];
   let body: ReactNode = null;
-  if (details) body = view === "ddl" ? <Ddl ddl={details.ddl} engine={session.engine} layout={layout} /> : <Structure details={details} layout={layout} />;
+  if (details) body = view === "ddl" ? <Ddl ddl={details.ddl} engine={session.engine} layout={layout} /> : <Structure details={details} triggers={triggers} layout={layout} />;
   else if (detailsLoading) {
     body = (
       <div className="flex flex-1 flex-col items-center justify-center gap-3" role="status">
@@ -260,7 +262,7 @@ export function TableDetailsView({ sessionId, session, layout, header = true }: 
   }
   return (
     <>
-      {header && details && <DetailsHeader sessionId={sessionId} session={session} details={details} />}
+      {header && details && <DetailsHeader sessionId={sessionId} session={session} details={details} triggers={triggers} />}
       {detailsError && (
         <ErrorBanner
           className={layout === "list" ? "mx-4 mb-2" : "mx-3 mt-3"}
