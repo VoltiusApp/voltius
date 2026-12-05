@@ -1,3 +1,4 @@
+mod describe;
 mod edit;
 mod error;
 mod export;
@@ -18,6 +19,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 
+pub use describe::{ColumnDetail, ConstraintDetail, ConstraintKind, IndexDetail, TableDetails};
 pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
 pub use error::{DbError, DbErrorKind};
 pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef};

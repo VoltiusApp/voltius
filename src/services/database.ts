@@ -113,6 +113,40 @@ export interface DbRowChange {
   kinds?: Record<string, DbValueKind>;
 }
 
+export interface DbColumnDetail {
+  name: string;
+  type_name: string;
+  nullable: boolean;
+  default: string | null;
+  primary_key: boolean;
+  /** Identity, auto-increment or computed clause, as the engine spells it. */
+  extra: string | null;
+  comment: string | null;
+}
+export interface DbIndexDetail {
+  name: string;
+  columns: string[];
+  unique: boolean;
+  primary: boolean;
+  method: string | null;
+  definition: string | null;
+  included: string[];
+  filter: string | null;
+}
+export type DbConstraintKind = "primary_key" | "unique" | "foreign_key" | "check" | "exclusion";
+export interface DbConstraintDetail { name: string | null; kind: DbConstraintKind; columns: string[]; definition: string }
+export interface DbTableDetails {
+  columns: DbColumnDetail[];
+  indexes: DbIndexDetail[];
+  constraints: DbConstraintDetail[];
+  comment: string | null;
+  ddl: string;
+}
+
+export function dbDescribeTable(sessionId: string, table: { schema: string; table: string }): Promise<DbTableDetails> {
+  return invoke("db_describe_table", { sessionId, table });
+}
+
 /** The single table a plain `SELECT` reads, its schema as the session resolves it (null when it can't), or null. */
 export function dbEditSource(sessionId: string, sql: string): Promise<DbEditSource | null> {
   return invoke("db_edit_source", { sessionId, sql });

@@ -300,6 +300,63 @@
         "docker_timeout": "Контейнерный движок не ответил вовремя.",
         "docker_failed": "Ошибка контейнерного движка: {{detail}}"
       }
+    },
+    "table": {
+      "views": {
+        "data": "Данные",
+        "structure": "Структура",
+        "ddl": "DDL"
+      },
+      "refresh": "Обновить",
+      "refreshTip": "Перезагрузить это представление",
+      "openAsQuery": "Открыть как запрос",
+      "openAsQueryTip": "Открыть SELECT этой таблицы в новой вкладке запроса",
+      "loading": "Чтение структуры таблицы…",
+      "columns": "Столбцы",
+      "indexes": "Индексы",
+      "constraints": "Ограничения",
+      "columnCount_one": "{{n}} столбец",
+      "columnCount_few": "{{n}} столбца",
+      "columnCount_many": "{{n}} столбцов",
+      "columnCount_other": "{{n}} столбца",
+      "indexCount_one": "{{n}} индекс",
+      "indexCount_few": "{{n}} индекса",
+      "indexCount_many": "{{n}} индексов",
+      "indexCount_other": "{{n}} индекса",
+      "constraintCount_one": "{{n}} ограничение",
+      "constraintCount_few": "{{n}} ограничения",
+      "constraintCount_many": "{{n}} ограничений",
+      "constraintCount_other": "{{n}} ограничения",
+      "head": {
+        "name": "Имя",
+        "type": "Тип",
+        "flags": "Признаки",
+        "details": "Подробности",
+        "columns": "Столбцы",
+        "definition": "Определение",
+        "kind": "Вид"
+      },
+      "flag": {
+        "primaryKey": "PK",
+        "notNull": "Not null",
+        "unique": "Уникальный",
+        "primary": "Первичный"
+      },
+      "kind": {
+        "primary_key": "Первичный ключ",
+        "unique": "Уникальность",
+        "foreign_key": "Внешний ключ",
+        "check": "Проверка",
+        "exclusion": "Исключение"
+      },
+      "unnamed": "Без имени",
+      "openDdl": "Открыть во вкладке запроса",
+      "openDdlTip": "Редактировать этот DDL в новой вкладке запроса",
+      "ddlTab": "DDL {{table}}",
+      "showStructure": "Показать структуру",
+      "showDdl": "Показать DDL",
+      "openAsTable": "{{table}} открыта как таблица.",
+      "showTable": "Показать таблицу"
     }
   }
 }

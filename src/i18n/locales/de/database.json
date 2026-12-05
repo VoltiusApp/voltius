@@ -272,6 +272,57 @@
         "docker_timeout": "Die Container-Engine hat nicht rechtzeitig geantwortet.",
         "docker_failed": "Die Container-Engine ist fehlgeschlagen: {{detail}}"
       }
+    },
+    "table": {
+      "views": {
+        "data": "Daten",
+        "structure": "Struktur",
+        "ddl": "DDL"
+      },
+      "refresh": "Aktualisieren",
+      "refreshTip": "Diese Ansicht neu laden",
+      "openAsQuery": "Als Abfrage öffnen",
+      "openAsQueryTip": "Das SELECT dieser Tabelle in einem neuen Abfrage-Tab öffnen",
+      "loading": "Tabellenstruktur wird gelesen…",
+      "columns": "Spalten",
+      "indexes": "Indizes",
+      "constraints": "Constraints",
+      "columnCount_one": "{{n}} Spalte",
+      "columnCount_other": "{{n}} Spalten",
+      "indexCount_one": "{{n}} Index",
+      "indexCount_other": "{{n}} Indizes",
+      "constraintCount_one": "{{n}} Constraint",
+      "constraintCount_other": "{{n}} Constraints",
+      "head": {
+        "name": "Name",
+        "type": "Typ",
+        "flags": "Merkmale",
+        "details": "Details",
+        "columns": "Spalten",
+        "definition": "Definition",
+        "kind": "Art"
+      },
+      "flag": {
+        "primaryKey": "PK",
+        "notNull": "Nicht null",
+        "unique": "Eindeutig",
+        "primary": "Primär"
+      },
+      "kind": {
+        "primary_key": "Primärschlüssel",
+        "unique": "Eindeutig",
+        "foreign_key": "Fremdschlüssel",
+        "check": "Check",
+        "exclusion": "Ausschluss"
+      },
+      "unnamed": "Ohne Namen",
+      "openDdl": "In Abfrage-Tab öffnen",
+      "openDdlTip": "Diese DDL in einem neuen Abfrage-Tab bearbeiten",
+      "ddlTab": "DDL von {{table}}",
+      "showStructure": "Struktur anzeigen",
+      "showDdl": "DDL anzeigen",
+      "openAsTable": "{{table}} ist als Tabelle geöffnet.",
+      "showTable": "Tabelle anzeigen"
     }
   }
 }

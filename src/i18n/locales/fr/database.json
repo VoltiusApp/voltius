@@ -286,6 +286,60 @@
         "docker_timeout": "Le moteur de conteneurs n'a pas répondu à temps.",
         "docker_failed": "Le moteur de conteneurs a échoué : {{detail}}"
       }
+    },
+    "table": {
+      "views": {
+        "data": "Données",
+        "structure": "Structure",
+        "ddl": "DDL"
+      },
+      "refresh": "Actualiser",
+      "refreshTip": "Recharger cette vue",
+      "openAsQuery": "Ouvrir en requête",
+      "openAsQueryTip": "Ouvrir le SELECT de cette table dans un nouvel onglet de requête",
+      "loading": "Lecture de la structure de la table…",
+      "columns": "Colonnes",
+      "indexes": "Index",
+      "constraints": "Contraintes",
+      "columnCount_one": "{{n}} colonne",
+      "columnCount_many": "{{n}} colonnes",
+      "columnCount_other": "{{n}} colonnes",
+      "indexCount_one": "{{n}} index",
+      "indexCount_many": "{{n}} index",
+      "indexCount_other": "{{n}} index",
+      "constraintCount_one": "{{n}} contrainte",
+      "constraintCount_many": "{{n}} contraintes",
+      "constraintCount_other": "{{n}} contraintes",
+      "head": {
+        "name": "Nom",
+        "type": "Type",
+        "flags": "Attributs",
+        "details": "Détails",
+        "columns": "Colonnes",
+        "definition": "Définition",
+        "kind": "Type"
+      },
+      "flag": {
+        "primaryKey": "PK",
+        "notNull": "Non nul",
+        "unique": "Unique",
+        "primary": "Primaire"
+      },
+      "kind": {
+        "primary_key": "Clé primaire",
+        "unique": "Unique",
+        "foreign_key": "Clé étrangère",
+        "check": "Vérification",
+        "exclusion": "Exclusion"
+      },
+      "unnamed": "Sans nom",
+      "openDdl": "Ouvrir dans un onglet de requête",
+      "openDdlTip": "Modifier ce DDL dans un nouvel onglet de requête",
+      "ddlTab": "DDL de {{table}}",
+      "showStructure": "Afficher la structure",
+      "showDdl": "Afficher le DDL",
+      "openAsTable": "{{table}} est ouverte comme table.",
+      "showTable": "Afficher la table"
     }
   }
 }

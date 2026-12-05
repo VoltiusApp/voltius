@@ -272,6 +272,57 @@
         "docker_timeout": "Kapsayıcı motoru zamanında yanıt vermedi.",
         "docker_failed": "Kapsayıcı motoru başarısız oldu: {{detail}}"
       }
+    },
+    "table": {
+      "views": {
+        "data": "Veri",
+        "structure": "Yapı",
+        "ddl": "DDL"
+      },
+      "refresh": "Yenile",
+      "refreshTip": "Bu görünümü yeniden yükle",
+      "openAsQuery": "Sorgu olarak aç",
+      "openAsQueryTip": "Bu tablonun SELECT sorgusunu yeni bir sorgu sekmesinde aç",
+      "loading": "Tablo yapısı okunuyor…",
+      "columns": "Sütunlar",
+      "indexes": "Dizinler",
+      "constraints": "Kısıtlamalar",
+      "columnCount_one": "{{n}} sütun",
+      "columnCount_other": "{{n}} sütun",
+      "indexCount_one": "{{n}} dizin",
+      "indexCount_other": "{{n}} dizin",
+      "constraintCount_one": "{{n}} kısıtlama",
+      "constraintCount_other": "{{n}} kısıtlama",
+      "head": {
+        "name": "Ad",
+        "type": "Tür",
+        "flags": "İşaretler",
+        "details": "Ayrıntılar",
+        "columns": "Sütunlar",
+        "definition": "Tanım",
+        "kind": "Çeşit"
+      },
+      "flag": {
+        "primaryKey": "PK",
+        "notNull": "Boş olamaz",
+        "unique": "Benzersiz",
+        "primary": "Birincil"
+      },
+      "kind": {
+        "primary_key": "Birincil anahtar",
+        "unique": "Benzersiz",
+        "foreign_key": "Yabancı anahtar",
+        "check": "Denetim",
+        "exclusion": "Dışlama"
+      },
+      "unnamed": "Adsız",
+      "openDdl": "Sorgu sekmesinde aç",
+      "openDdlTip": "Bu DDL'i yeni bir sorgu sekmesinde düzenle",
+      "ddlTab": "{{table}} DDL",
+      "showStructure": "Yapıyı göster",
+      "showDdl": "DDL'i göster",
+      "openAsTable": "{{table}} tablo olarak açık.",
+      "showTable": "Tabloyu göster"
     }
   }
 }

@@ -300,6 +300,63 @@
         "docker_timeout": "Kontejnerový engine neodpověděl včas.",
         "docker_failed": "Kontejnerový engine selhal: {{detail}}"
       }
+    },
+    "table": {
+      "views": {
+        "data": "Data",
+        "structure": "Struktura",
+        "ddl": "DDL"
+      },
+      "refresh": "Obnovit",
+      "refreshTip": "Znovu načíst toto zobrazení",
+      "openAsQuery": "Otevřít jako dotaz",
+      "openAsQueryTip": "Otevřít SELECT této tabulky v nové kartě dotazu",
+      "loading": "Načítání struktury tabulky…",
+      "columns": "Sloupce",
+      "indexes": "Indexy",
+      "constraints": "Omezení",
+      "columnCount_one": "{{n}} sloupec",
+      "columnCount_few": "{{n}} sloupce",
+      "columnCount_many": "{{n}} sloupců",
+      "columnCount_other": "{{n}} sloupců",
+      "indexCount_one": "{{n}} index",
+      "indexCount_few": "{{n}} indexy",
+      "indexCount_many": "{{n}} indexů",
+      "indexCount_other": "{{n}} indexů",
+      "constraintCount_one": "{{n}} omezení",
+      "constraintCount_few": "{{n}} omezení",
+      "constraintCount_many": "{{n}} omezení",
+      "constraintCount_other": "{{n}} omezení",
+      "head": {
+        "name": "Název",
+        "type": "Typ",
+        "flags": "Příznaky",
+        "details": "Podrobnosti",
+        "columns": "Sloupce",
+        "definition": "Definice",
+        "kind": "Druh"
+      },
+      "flag": {
+        "primaryKey": "PK",
+        "notNull": "Not null",
+        "unique": "Unikátní",
+        "primary": "Primární"
+      },
+      "kind": {
+        "primary_key": "Primární klíč",
+        "unique": "Unikátní",
+        "foreign_key": "Cizí klíč",
+        "check": "Kontrola",
+        "exclusion": "Vyloučení"
+      },
+      "unnamed": "Bez názvu",
+      "openDdl": "Otevřít v kartě dotazu",
+      "openDdlTip": "Upravit toto DDL v nové kartě dotazu",
+      "ddlTab": "DDL {{table}}",
+      "showStructure": "Zobrazit strukturu",
+      "showDdl": "Zobrazit DDL",
+      "openAsTable": "{{table}} je otevřena jako tabulka.",
+      "showTable": "Zobrazit tabulku"
     }
   }
 }

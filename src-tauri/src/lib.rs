@@ -605,6 +605,7 @@ pub fn run() {
             database::db_apply_changes,
             database::db_preview_changes,
             database::db_edit_source,
+            database::db_describe_table,
             commands::sftp::ftp_connect,
             commands::sftp::webdav_connect,
             commands::sftp::sftp_open,
