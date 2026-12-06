@@ -105,6 +105,15 @@ describe("installed databases", () => {
     expect(document.querySelector('[data-discovery-row="native:mariadb:127.0.0.1:3306"]')).not.toBeNull();
   });
 
+  test("the engine is named once: a row called after its engine shows no engine badge", async () => {
+    discovered([nativeRow(), nativeRow({ id: "c1", kind: "container", container: "shop-db", image: "mariadb:11", runtime: "docker", process: null })]);
+    render(<DatabaseDiscoveryDialog />);
+    await screen.findByText("shop-db");
+    const badge = (id: string) => document.querySelector(`[data-discovery-row="${id}"] [data-discovery-engine]`)?.textContent ?? null;
+    expect(badge("native:mariadb:127.0.0.1:3306")).toBeNull();
+    expect(badge("c1")).toBe("MariaDB");
+  });
+
   test("a container error next to installed rows is shown, not dropped", async () => {
     discovered([nativeRow()], "docker_permission_denied");
     render(<DatabaseDiscoveryDialog />);

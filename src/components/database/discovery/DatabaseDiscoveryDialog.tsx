@@ -202,6 +202,7 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
   const blocked = inVault || !target;
   const blockedReason = saved ? t("database.discover.saved") : duplicate ? t("database.discover.duplicate") : target ? undefined : t("database.discover.noAddress");
   const title = choice.name || foundName(found);
+  const engineLabel = DATABASE_ENGINE[found.engine].label;
   const publishPort = DATABASE_ENGINE[found.engine].port;
   const settings: DatabaseSettings = { engine: found.engine, environment: choice.environment, read_only: choice.read_only };
   const detail = (icon: string, text: ReactNode, textClass = "truncate") => (
@@ -228,9 +229,9 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
         </button>
         <ConnectionAvatar connection={{ connection_type: "database", database: { engine: found.engine } }} size={32} />
         <div className="flex-1 min-w-0 space-y-1">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
             <span className="text-sm font-medium text-(--t-text-primary) truncate">{title}</span>
-            <span className="text-xs text-(--t-text-dim) shrink-0">{DATABASE_ENGINE[found.engine].label}</span>
+            {!title.startsWith(engineLabel) && <span className="text-xs text-(--t-text-dim) shrink-0" data-discovery-engine>{engineLabel}</span>}
             <EnvironmentPill environment={choice.environment} />
             {choice.read_only && <Icon icon="lucide:lock" width={12} className="shrink-0 text-(--t-text-dim)" aria-label={t("database.form.readOnly")} />}
           </div>
