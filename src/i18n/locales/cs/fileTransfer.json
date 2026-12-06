@@ -169,7 +169,8 @@
       "replace": "Nahradit aktuálními panely",
       "alreadySaved": "Tyto složky jsou již uloženy jako pár",
       "updateNeedsSameHosts": "Nejprve otevřete hosty tohoto páru v obou panelech",
-      "noLocalPane": "Tento pár používá místní složku, která na tomto zařízení není k dispozici"
+      "noLocalPane": "Tento pár používá místní složku, která na tomto zařízení není k dispozici",
+      "otherOs": "Místní složka tohoto páru byla uložena v jiném operačním systému"
     },
     "queue": {
       "queued": "Ve frontě",

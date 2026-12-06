@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Server monitor for PostgreSQL, MySQL, MariaDB and SQL Server: live sessions and running queries, locks and who blocks whom, with Cancel query and End session behind a confirmation, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Users and privileges for PostgreSQL, MySQL, MariaDB and SQL Server: users, roles and logins with their memberships and grants; create, drop, change password, enable or disable login, grant and revoke, each confirmed with the SQL it runs, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - "Find databases…" also finds PostgreSQL, MySQL and MariaDB installed directly on the host, one host per server, and works on hosts without Docker. When `~/.my.cnf` or `~/.pgpass` holds a login that works over TCP, the host comes with it.
+- Saved SFTP pairs: the bookmark button between the panes saves both sides' hosts and folders, and a click on a saved pair above the panes reopens them, on desktop and mobile. Pairs sync across your devices under their own switch in Settings > Sync. A pair whose host this device lacks, or whose local folder was saved on another operating system (Windows against macOS or Linux), is greyed out with the reason. On desktop, the Menu key or Shift+F10 opens a focused pair's menu, and the arrow keys move through it.
 
 ### Fixed
 
