@@ -71,7 +71,8 @@ function EnrollModalBody({ target }: { target: EnrollTarget }) {
     );
 
   const leave = async () => {
-    if (leaving.current || busy.current) return;
+    // The form clears busy in an effect cleanup that can run after the outcome is on screen.
+    if (leaving.current || (busy.current && !done)) return;
     leaving.current = true;
     const account = done?.account;
     if (account && account.account_id !== session.accountId) {
