@@ -378,8 +378,8 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
   const setTableView = useDatabaseStore((s) => s.setTableView);
   const loadTableView = useDatabaseStore((s) => s.loadTableView);
   const openTableAsQuery = useDatabaseStore((s) => s.openTableAsQuery);
-  const views = useTableViewOptions();
   const tab = activeTab(session);
+  const views = useTableViewOptions(session);
   const running = isRunning(tab);
   const loading = tab.view === "data" ? !tab.result && tab.browse?.loadingSince != null : tab.detailsLoading;
   return (

@@ -9,6 +9,7 @@ import { tableLabel } from "@/lib/database/sql";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { ImportTool } from "./import/ImportTool";
 import { DumpTool } from "./dump/DumpTool";
+import { ErDiagramTool } from "./er/ErDiagramTool";
 import { RestoreTool } from "./restore/RestoreTool";
 import { DataDiffTool } from "./diff/DataDiffTool";
 import { SchemaDiffTool } from "./diff/SchemaDiffTool";
@@ -25,7 +26,7 @@ export interface ToolViewProps {
 }
 
 export const TOOL_VIEWS: Record<DbToolKind, ComponentType<ToolViewProps>> = {
-  import: ImportTool, dump: DumpTool, restore: RestoreTool, "schema-diff": SchemaDiffTool, "data-diff": DataDiffTool, "copy-table": CopyTool,
+  import: ImportTool, dump: DumpTool, restore: RestoreTool, "schema-diff": SchemaDiffTool, "data-diff": DataDiffTool, "copy-table": CopyTool, "er-diagram": ErDiagramTool,
 };
 
 export function toolTabHeading(t: TFunction, session: DbSessionState, tab: DbQueryTab) {

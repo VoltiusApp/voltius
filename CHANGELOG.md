@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compare the structure of two databases, or one table's rows across them, and get the SQL that makes one match the other, on desktop and mobile. The databases can be on the same server or on two open database hosts. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Copy a table, structure and rows, to another database, schema or open database host, across PostgreSQL, MySQL, MariaDB, SQL Server and SQLite where the column types map, with a preview of the table it will create and notes for anything that changes on the way, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Explain shows the plan of the statement at the cursor without running it, Format SQL tidies the selection or the whole query, and statements that drop, truncate or alter objects, or delete or update every row, ask before they run, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- A table's new Relations view lists the foreign keys going out of it and coming into it, from other schemas and databases too, each opening the other table, on desktop and mobile. On desktop, the ER diagram tool draws a schema or the tables you pick as boxes and arrows, laid out automatically, with find, Keys only, zoom, drag and SVG export; "Show in ER diagram" opens it on a table and its neighbours. Thanks to @KyuubiDDragon, whose #996 was the reference.
 
 ### Fixed
 

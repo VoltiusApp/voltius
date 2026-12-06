@@ -623,6 +623,8 @@ pub fn run() {
             database::db_preview_changes,
             database::db_edit_source,
             database::db_describe_table,
+            database::db_table_references,
+            database::db_schema_snapshot,
             database::db_object_definition,
             database::db_table_rows,
             database::db_table_count,

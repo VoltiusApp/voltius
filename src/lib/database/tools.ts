@@ -3,7 +3,7 @@ import type { DatabaseEngine } from "@/types";
 import type { ActionChoice } from "@/components/database/shared/ExportControls";
 import type { TableRef } from "./sql";
 
-export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table";
+export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table" | "er-diagram";
 
 /** Where a tool is offered besides the Tools menu: a table's menu opens it on that table. */
 export type DbToolTarget = "table" | "database";
@@ -21,6 +21,8 @@ export interface DbTool {
   targets: readonly DbToolTarget[];
   engines: readonly DatabaseEngine[] | "all";
   keywords: readonly string[];
+  desktopOnly?: true;
+  viewOnly?: true;
 }
 
 export const DB_TOOLS: Record<DbToolKind, DbTool> = {
@@ -78,15 +80,27 @@ export const DB_TOOLS: Record<DbToolKind, DbTool> = {
     engines: "all",
     keywords: ["copy", "table", "transfer", "migrate", "move", "clone", "rows"],
   },
+  "er-diagram": {
+    icon: "lucide:network",
+    labelKey: "database.tools.er.title",
+    descriptionKey: "database.tools.er.description",
+    writes: false,
+    targets: ["table", "database"],
+    engines: "all",
+    keywords: ["er", "erd", "diagram", "relations", "foreign", "keys", "schema", "model"],
+    desktopOnly: true,
+    viewOnly: true,
+  },
 };
 
 export const DB_TOOL_KINDS = Object.keys(DB_TOOLS) as DbToolKind[];
 
-export interface DbToolContext { engine: DatabaseEngine; readOnly: boolean; connected: boolean }
+export interface DbToolContext { engine: DatabaseEngine; readOnly: boolean; connected: boolean; mobile: boolean }
 
 /** The i18n key of why the tool can't be used on this host now, or null. */
-export function toolUnavailable(kind: DbToolKind, { engine, readOnly, connected }: DbToolContext): string | null {
+export function toolUnavailable(kind: DbToolKind, { engine, readOnly, connected, mobile }: DbToolContext): string | null {
   const tool = DB_TOOLS[kind];
+  if (tool.desktopOnly && mobile) return "database.tools.reason.desktopOnly";
   if (tool.engines !== "all" && !tool.engines.includes(engine)) return "database.tools.reason.engine";
   if (tool.writes && readOnly) return "database.tools.reason.readOnly";
   return connected ? null : "database.tools.reason.disconnected";
@@ -100,12 +114,14 @@ export const firstReason = (prefix: string, reasons: Record<string, boolean>): s
 export const toolChoiceLabel = (t: TFunction, kind: DbToolKind) => t("database.tools.choice", { tool: t(DB_TOOLS[kind].labelKey) });
 
 export function toolChoices(t: TFunction, ctx: DbToolContext, open: (kind: DbToolKind) => void, target?: DbToolTarget): ActionChoice[] {
-  return DB_TOOL_KINDS.filter((kind) => !target || DB_TOOLS[kind].targets.includes(target)).map((kind) => {
+  const kinds = DB_TOOL_KINDS.filter((kind) => !target || DB_TOOLS[kind].targets.includes(target));
+  return kinds.map((kind, i) => {
     const reason = toolUnavailable(kind, ctx);
     return {
       key: kind,
       label: toolChoiceLabel(t, kind),
       icon: DB_TOOLS[kind].icon,
+      divider: i > 0 && !!DB_TOOLS[kind].viewOnly && !DB_TOOLS[kinds[i - 1]].viewOnly,
       disabledReason: reason ? t(reason) : undefined,
       run: () => open(kind),
     };
