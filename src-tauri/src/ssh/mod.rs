@@ -6,6 +6,8 @@ pub mod control_mode;
 mod detached_ttl_harness;
 pub mod env_handoff;
 pub mod exec;
+#[cfg(test)]
+mod interop;
 pub mod live_cells;
 pub(crate) mod netbird;
 pub mod session;

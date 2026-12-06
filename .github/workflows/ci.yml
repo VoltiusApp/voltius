@@ -166,6 +166,21 @@ jobs:
       - name: Live database tests
         run: cargo test -p voltius-db
 
+  # The app's own SSH client against real OpenSSH and dropbear servers in Docker, so an
+  # SSH dependency bump that breaks interop fails here instead of in users' hands.
+  ssh-interop:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/linux-rust-env
+
+      # The Tauri build script only needs `dist/` to exist; these tests load no frontend.
+      - run: mkdir -p dist
+
+      - name: SSH interop
+        run: cargo test -p voltius --lib ssh::interop -- --ignored --nocapture
+
   build:
     runs-on: ubuntu-24.04
     steps:
@@ -183,17 +198,7 @@ jobs:
           node-version: lts/*
           cache: 'pnpm'
 
-      # Installs the toolchain + components pinned in rust-toolchain.toml.
-      - name: Install Rust (pinned by rust-toolchain.toml)
-        run: rustup show
-
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: '. -> target'
-
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsoup-3.0-dev libsecret-1-dev openssh-sftp-server
+      - uses: ./.github/actions/linux-rust-env
 
       - run: pnpm install
 
