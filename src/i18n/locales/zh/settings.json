@@ -1502,6 +1502,7 @@
       "bindingRecordingTitle": "按组合键或 Esc 取消",
       "bindingIdleTitle": "点击以重新绑定",
       "pressKey": "按键…",
+      "unbound": "未设置",
       "conflict": "冲突",
       "aliasTitle": "固定快捷键——始终活跃",
       "group": {

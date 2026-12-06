@@ -28,7 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Server monitor for PostgreSQL, MySQL, MariaDB and SQL Server: live sessions and running queries, locks and who blocks whom, with Cancel query and End session behind a confirmation, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Users and privileges for PostgreSQL, MySQL, MariaDB and SQL Server: users, roles and logins with their memberships and grants; create, drop, change password, enable or disable login, grant and revoke, each confirmed with the SQL it runs, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - "Find databases…" also finds PostgreSQL, MySQL and MariaDB installed directly on the host, one host per server, and works on hosts without Docker. When `~/.my.cnf` or `~/.pgpass` holds a login that works over TCP, the host comes with it.
-- A New window shortcut, Ctrl+Alt+N (Cmd+Option+N on macOS), shown in the + menu and customisable in Settings > Shortcuts. On macOS the Window menu has New Window too.
+- A New window shortcut, Ctrl+Shift+N (Cmd+Shift+N on macOS), shown in the + menu and customisable in Settings > Shortcuts. On macOS the Window menu has New Window too.
+
+### Changed
+
+- Toggle Notes panel moves to Ctrl+Shift+M (Cmd+Shift+M on macOS) to free Ctrl+Shift+N for New window. A Notes binding you changed yourself is kept, and if you had given Ctrl+Shift+N to another shortcut, New window starts unbound instead of taking it.
 
 ### Fixed
 

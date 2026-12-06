@@ -283,7 +283,7 @@ export default function ShortcutsSection() {
                           }}
                           title={isRecording ? t("settings.shortcuts.bindingRecordingTitle") : t("settings.shortcuts.bindingIdleTitle")}
                         >
-                          {isRecording ? t("settings.shortcuts.pressKey") : isConflict ? t("settings.shortcuts.conflict") : formatShortcut(sc)}
+                          {isRecording ? t("settings.shortcuts.pressKey") : isConflict ? t("settings.shortcuts.conflict") : formatShortcut(sc) || t("settings.shortcuts.unbound")}
                         </button>
 
                         {aliases.map((alias) => (

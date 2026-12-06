@@ -2,7 +2,7 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { goToTerminal } from "@/stores/uiStore";
 import { buildQuickConnectConnection, buildWebQuickConnectConnection, type QuickConnectTarget } from "@/services/quickConnect";
 import { connectionTarget, refuseWhilePreviewing } from "@/services/previewGuard";
-import { desktopShortcut } from "@/stores/shortcutStore";
+import { runDesktopShortcut } from "@/stores/shortcutStore";
 
 export { goToTerminal };
 
@@ -38,7 +38,9 @@ export function launchLocal(): void {
 }
 
 /** Shared by the window handler and xterm's key handler. Returns true when the event was the shortcut. */
-export const handleLocalTerminalShortcut = desktopShortcut("open-local-terminal", launchLocal);
+export function handleLocalTerminalShortcut(e: KeyboardEvent): boolean {
+  return runDesktopShortcut("open-local-terminal", e, launchLocal);
+}
 
 /**
  * Open a local terminal for a specific shell path (e.g. /bin/zsh). Falls back

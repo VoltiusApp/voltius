@@ -1773,6 +1773,7 @@
       "bindingRecordingTitle": "Stiskněte kombinaci kláves nebo Esc pro zrušení",
       "bindingIdleTitle": "Kliknutím změníte",
       "pressKey": "Stiskněte klávesu…",
+      "unbound": "Nenastaveno",
       "conflict": "Konflikt",
       "aliasTitle": "Pevná zkratka — vždy aktivní",
       "group": {

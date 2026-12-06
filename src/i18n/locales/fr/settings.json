@@ -1528,6 +1528,7 @@
       "bindingRecordingTitle": "Appuyez sur une combinaison ou Échap pour annuler",
       "bindingIdleTitle": "Cliquer pour modifier",
       "pressKey": "Appuyez sur une touche…",
+      "unbound": "Non défini",
       "conflict": "Conflit",
       "aliasTitle": "Raccourci fixe — toujours actif",
       "group": {

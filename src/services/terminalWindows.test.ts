@@ -160,11 +160,11 @@ describe("desktop workspace windows", () => {
   });
 
   it("opens one window per press of its shortcut and leaves other chords alone", async () => {
-    const chord = (init: KeyboardEventInit = {}) => new KeyboardEvent("keydown", { key: "n", ctrlKey: true, altKey: true, ...init });
+    const chord = (init: KeyboardEventInit = {}) => new KeyboardEvent("keydown", { key: "N", ctrlKey: true, shiftKey: true, ...init });
     expect(handleNewWindowShortcut(chord())).toBe(true);
     expect(handleNewWindowShortcut(chord({ repeat: true }))).toBe(true);
-    expect(handleNewWindowShortcut(new KeyboardEvent("keyup", { key: "n", ctrlKey: true, altKey: true }))).toBe(true);
-    expect(handleNewWindowShortcut(chord({ altKey: false, shiftKey: true }))).toBe(false);
+    expect(handleNewWindowShortcut(new KeyboardEvent("keyup", { key: "N", ctrlKey: true, shiftKey: true }))).toBe(true);
+    expect(handleNewWindowShortcut(chord({ shiftKey: false, altKey: true, key: "n" }))).toBe(false);
     await vi.waitFor(() => expect(windows()).toHaveLength(1));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(windows()).toHaveLength(1);

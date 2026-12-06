@@ -1759,6 +1759,7 @@
       "bindingRecordingTitle": "Pressione uma combinação de teclas ou Esc para cancelar",
       "bindingIdleTitle": "Clique para remarcar",
       "pressKey": "Pressione a tecla…",
+      "unbound": "Não definido",
       "conflict": "Conflito",
       "aliasTitle": "Atalho fixo — sempre ativo",
       "group": {
