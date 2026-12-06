@@ -639,6 +639,7 @@
         "buyAndInvite_other": "Buy {{count}} seats & Invite",
         "errorNotConnected": "Not connected to server",
         "errorNoSubscription": "No active subscription found",
+        "errorSeatsBelowMembers": "You have {{used}} members. Remove members before going below {{used}} seats.",
         "errorUpdateSeats": "Failed to update seats: {{status}}"
       }
     },

@@ -644,6 +644,7 @@
         "buyAndInvite_other": "Comprar {{count}} assentos e convidar",
         "errorNotConnected": "Não conectado ao servidor",
         "errorNoSubscription": "Nenhuma assinatura ativa encontrada",
+        "errorSeatsBelowMembers": "Você tem {{used}} membros. Remova membros antes de ficar abaixo de {{used}} assentos.",
         "errorUpdateSeats": "Falha ao atualizar os assentos: {{status}}"
       }
     },

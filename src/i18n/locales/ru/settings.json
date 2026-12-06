@@ -649,6 +649,7 @@
         "buyAndInvite_other": "Купить {{count}} мест и пригласить",
         "errorNotConnected": "Нет подключения к серверу",
         "errorNoSubscription": "Активная подписка не найдена",
+        "errorSeatsBelowMembers": "У вас {{used}} участников. Удалите участников, прежде чем уменьшать число мест ниже {{used}}.",
         "errorUpdateSeats": "Не удалось обновить количество мест: {{status}}"
       }
     },

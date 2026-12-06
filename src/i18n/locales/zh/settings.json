@@ -506,6 +506,7 @@
         "buyAndInvite_other": "购买 {{count}} 个座位并邀请",
         "errorNotConnected": "未连接到服务器",
         "errorNoSubscription": "未找到有效订阅",
+        "errorSeatsBelowMembers": "您有 {{used}} 位成员。请先移除成员，再将座位减少到 {{used}} 以下。",
         "errorUpdateSeats": "更新座位数失败：{{status}}"
       }
     },
