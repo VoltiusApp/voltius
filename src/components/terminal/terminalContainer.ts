@@ -7,6 +7,7 @@ import {
   type TerminalClipboardOptions,
 } from "@/components/terminal/terminalClipboard";
 import { claimWebglRenderer } from "@/utils/webglAddon";
+import { windowOf } from "@/stores/workspaceWindowScope";
 import { installTerminalMouseScale } from "@/components/terminal/terminalMouseScale";
 
 /** A terminal that outlives the views it is mounted in. */
@@ -80,7 +81,7 @@ function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement,
   entry.clip = clip;
 
   const handleWindowResize = () => fitOrDefer(entry);
-  const view = container.ownerDocument.defaultView ?? window;
+  const view = windowOf(container);
   view.addEventListener("resize", handleWindowResize);
 
   let fitTimer: ReturnType<typeof setTimeout> | null = null;

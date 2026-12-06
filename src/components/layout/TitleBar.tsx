@@ -1,4 +1,3 @@
-import { getCurrentWindow, Window as NativeWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -28,6 +27,7 @@ import { shouldSuppressDragClick } from "@/components/panes/usePaneDragControlle
 import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useWindowSessions } from "@/stores/terminalWindowStore";
 import { terminalWindowMenu } from "@/services/terminalWindows";
+import { nativeWindowOf } from "@/services/focusWorkspaceWindow";
 import { mergeTitlebarItems } from "@/utils/titlebarOrder";
 import { orderPinnedFirst } from "@/utils/pinnedOrder";
 import { useAllConnections } from "@/hooks/useAllConnections";
@@ -52,8 +52,6 @@ import { useToggle } from "@/stores/toggleSettingsStore";
 import { useLastActiveByHost, useSessionTabHandlers } from "@/hooks/useTitlebarTabState";
 import { SFTP_TAB_ICON } from "@/lib/conceptIcons";
 
-
-
 /** A split tab's title, noting how many more sessions it holds. */
 function splitTitle(t: TFunction, label: string, more: number): string {
   return more > 0 ? t("layout.titleBar.splitLabelMore", { label, count: more }) : label;
@@ -61,7 +59,6 @@ function splitTitle(t: TFunction, label: string, more: number): string {
 
 export default function TitleBar() {
   const scope = useWorkspaceWindow();
-  const nativeWindow = () => scope ? NativeWindow.getByLabel(`terminal-${scope.id}`) : Promise.resolve(getCurrentWindow());
   const { t } = useTranslation();
   const setActiveNav = useUIStore((s) => s.setActiveNav);
   const leaveTerminal = useUIStore((s) => s.leaveTerminal);
@@ -604,13 +601,13 @@ export default function TitleBar() {
 
       {/* Window controls */}
       <div className="flex items-center gap-0.5 px-2 shrink-0">
-        <TitleBarBtn onClick={() => void nativeWindow().then((w) => w?.minimize())} title={t("layout.titleBar.minimize")}>
+        <TitleBarBtn onClick={() => void nativeWindowOf(scope).then((w) => w?.minimize())} title={t("layout.titleBar.minimize")}>
           <Icon icon="lucide:minus" width={20} />
         </TitleBarBtn>
-        <TitleBarBtn onClick={() => void nativeWindow().then((w) => w?.toggleMaximize())} title={t("layout.titleBar.maximize")}>
+        <TitleBarBtn onClick={() => void nativeWindowOf(scope).then((w) => w?.toggleMaximize())} title={t("layout.titleBar.maximize")}>
           <Icon icon="lucide:square" width={15} />
         </TitleBarBtn>
-        <TitleBarBtn onClick={() => void nativeWindow().then((w) => w?.close())} title={t("layout.titleBar.close")}>
+        <TitleBarBtn onClick={() => void nativeWindowOf(scope).then((w) => w?.close())} title={t("layout.titleBar.close")}>
           <Icon icon="lucide:x" width={20} />
         </TitleBarBtn>
       </div>

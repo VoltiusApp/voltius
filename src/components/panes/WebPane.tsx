@@ -1,4 +1,4 @@
-import { useWorkspaceWindow, useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWorkspaceWindow, useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef, useState } from "react";
 import type { TerminalSession } from "@/types";
 import { fetchWebFavicon, syncWebPane } from "@/services/webHost";
@@ -90,7 +90,7 @@ export function WebPane({ session, visible: tabShown }: { session: TerminalSessi
   useEffect(() => {
     const el = ref.current;
     if (!el || !webUrl) return;
-    const view = el.ownerDocument.defaultView ?? window;
+    const view = windowOf(el);
     const push = () => {
       const r = el.getBoundingClientRect();
       const shown = visible && r.width > 0 && r.height > 0;

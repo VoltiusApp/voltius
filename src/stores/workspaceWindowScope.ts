@@ -11,7 +11,13 @@ export interface WindowScope {
 export const WorkspaceWindowContext = createContext<WindowScope | null>(null);
 export const useWorkspaceWindow = () => useContext(WorkspaceWindowContext);
 export const useWindowDocument = () => useWorkspaceWindow()?.document ?? document;
-export const useWindowView = () => useWindowDocument().defaultView ?? window;
+export const useWindowView = () => windowOf(useWindowDocument());
+
+/** The window a node is shown in; a missing node belongs to the main window. */
+export function windowOf(node?: Node | null): typeof window {
+  const doc = node && "defaultView" in node ? node as Document : node?.ownerDocument;
+  return doc?.defaultView ?? window;
+}
 const scopes = new Map<string, WindowScope>();
 export const windowScope = (id: string) => scopes.get(id);
 let interaction: { scope: WindowScope; event: Event } | undefined;

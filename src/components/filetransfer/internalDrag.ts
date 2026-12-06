@@ -9,7 +9,7 @@
 //   - `semantic` — { side, files, hoverSide, hoverFolder }, changes only when
 //                  crossing into a different drop target
 
-import { interactionWindow } from "@/stores/workspaceWindowScope";
+import { interactionWindow, windowOf } from "@/stores/workspaceWindowScope";
 import { useSyncExternalStore } from "react";
 import type { FileEntry } from "./SFTPTypes";
 import { isValidMoveTarget } from "./moveTargetCore";
@@ -120,7 +120,7 @@ export function clearExternalDragHover() {
 
 export function startInternalDragGesture(opts: StartOpts) {
   const doc = interactionWindow()?.document ?? document;
-  const view = doc.defaultView ?? window;
+  const view = windowOf(doc);
   let armed = true;            // potential-drag phase, before threshold
   let active = false;          // true once we've activated and emitted semantic state
   let movedFar = false;        // tracks if drag actually occurred — used to suppress click

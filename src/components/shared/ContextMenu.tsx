@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@iconify/react";
-import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { useUIStore } from "@/stores/uiStore";
 import { useMountFade } from "@/hooks/useDelayedUnmount";
 
@@ -172,7 +172,7 @@ function useFittedStart(
   const size = useMeasuredSize(ref, axis, deps);
   if (size === null) return anchor;
   const start = endsAtAnchor ? Math.max(VIEWPORT_MARGIN, anchor - size) : anchor;
-  const view = ref.current?.ownerDocument.defaultView ?? window;
+  const view = windowOf(ref.current);
   return fitWithin(start, size, axis === "width" ? view.innerWidth : view.innerHeight);
 }
 
@@ -195,7 +195,7 @@ function SubmenuPanel({ row, onMouseEnter, onMouseLeave, children }: {
   const ref = useRef<HTMLDivElement>(null);
   const top = useFittedStart(ref, row.top, "height", []);
   const width = useMeasuredSize(ref, "width", []);
-  const view = ref.current?.ownerDocument.defaultView ?? window;
+  const view = windowOf(ref.current);
   const left = width === null ? row.right + SUBMENU_GAP : submenuLeft(row, width, view.innerWidth);
   const fade = useMountFade(ref);
   return (
@@ -227,7 +227,7 @@ export function ContextMenu({ items, pos, onClose, direction = "down", header, o
   const windowDocument = useWindowDocument();
   const ownerDocument = requestedDocument ?? windowDocument;
   const uiScale = useUIStore((s) => s.uiScale);
-  const view = ownerDocument.defaultView ?? window;
+  const view = windowOf(ownerDocument);
   const menuRef = useRef<HTMLDivElement>(null);
   const left = useFittedStart(menuRef, pos.x, "width", [uiScale, items]);
   const top = useFittedStart(menuRef, pos.y, "height", [uiScale, items], direction === "up");

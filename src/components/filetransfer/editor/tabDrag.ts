@@ -1,4 +1,4 @@
-import { interactionWindow } from "@/stores/workspaceWindowScope";
+import { interactionWindow, windowOf } from "@/stores/workspaceWindowScope";
 // Pointer-event tab drag (modeled on internalDrag.ts). Two external-store
 // slices: high-frequency cursor `move` and low-frequency `semantic` (drop target).
 import { useSyncExternalStore } from "react";
@@ -99,7 +99,7 @@ export function startTabDragGesture(opts: {
   id: string; label: string; canDiff: boolean; startX: number; startY: number;
 }): void {
   const doc = interactionWindow()?.document ?? document;
-  const view = doc.defaultView ?? window;
+  const view = windowOf(doc);
   let armed = true, active = false, moved = false;
 
   const onMove = (ev: PointerEvent) => {

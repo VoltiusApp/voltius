@@ -4,6 +4,7 @@ import { writeClipboard, readClipboard } from "@/utils/clipboard";
 import { getToggle } from "@/stores/toggleSettingsStore";
 import { logFailure } from "@/lib/logger";
 import { primaryOnly } from "@/utils/primaryModifier";
+import { windowOf } from "@/stores/workspaceWindowScope";
 import { findPane } from "./tmuxPanes";
 import { createPaneSelection, type Cell } from "./paneSelection";
 
@@ -40,7 +41,7 @@ export function attachTerminalClipboard(
   opts: TerminalClipboardOptions = {},
 ): TerminalClipboardHandle {
   const doc = container.ownerDocument;
-  const view = doc.defaultView ?? window;
+  const view = windowOf(doc);
   // ── copy-on-select feedback badge ────────────────────────────────────────
   let badgeEl: HTMLDivElement | null = null;
   let badgeTimer: ReturnType<typeof setTimeout> | null = null;
