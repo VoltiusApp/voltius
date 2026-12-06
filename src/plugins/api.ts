@@ -91,6 +91,9 @@ export interface PluginConnectionInput {
   tags?: string[];
   identity_id?: string;
   jump_hosts?: import("@/types").JumpHost[];
+  /** Omitted, an SSH host. */
+  connection_type?: "ssh" | "database";
+  database?: import("@/types").DatabaseSettings;
 }
 
 export interface PluginKey extends PluginObjectPlacement {

@@ -197,6 +197,21 @@ interface SessionSnapshot {
   localShell?: string;
 }
 
+function connectionInputToFormData(data: PluginConnectionInput): ConnectionFormData {
+  const database = data.connection_type === "database" ? data.database : undefined;
+  return {
+    name: data.name,
+    host: data.host,
+    port: data.port,
+    username: data.username,
+    auth_type: data.auth_type,
+    tags: data.tags ?? [],
+    identity_id: data.identity_id,
+    jump_hosts: data.jump_hosts,
+    ...(database ? { connection_type: "database", database } : {}),
+  };
+}
+
 /** In-memory team connections, keyed off the teams the user is actually in so a
  * stale cache for a team they left cannot resurface. Mirrors `useAllConnections`. */
 function teamConnectionList() {
@@ -1040,16 +1055,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       async create(data: PluginConnectionInput) {
         requirePerm(manifest, "connections:write");
-        const conn = await connectionService.saveConnection({
-          name: data.name,
-          host: data.host,
-          port: data.port,
-          username: data.username,
-          auth_type: data.auth_type,
-          tags: data.tags ?? [],
-          identity_id: data.identity_id,
-          jump_hosts: data.jump_hosts,
-        });
+        const conn = await connectionService.saveConnection(connectionInputToFormData(data));
         await useConnectionStore.getState().loadConnections();
         return conn as PluginConnection;
       },
@@ -1075,6 +1081,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
           tags: data.tags ?? base.tags,
           identity_id: data.identity_id ?? base.identity_id,
           jump_hosts: data.jump_hosts ?? base.jump_hosts,
+          database: base.connection_type === "database" ? data.database ?? base.database : base.database,
         });
         await useConnectionStore.getState().loadConnections();
       },
@@ -1088,16 +1095,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requirePerm(manifest, "connections:write");
         const results: PluginConnection[] = [];
         for (const item of items) {
-          const conn = await connectionService.saveConnection({
-            name: item.name,
-            host: item.host,
-            port: item.port,
-            username: item.username,
-            auth_type: item.auth_type,
-            tags: item.tags ?? [],
-            identity_id: item.identity_id,
-            jump_hosts: item.jump_hosts,
-          });
+          const conn = await connectionService.saveConnection(connectionInputToFormData(item));
           results.push(conn as PluginConnection);
         }
         await useConnectionStore.getState().loadConnections();

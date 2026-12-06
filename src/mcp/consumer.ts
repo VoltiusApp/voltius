@@ -77,10 +77,13 @@ export const MCP_TEXT = {
       "Delete a saved identity by id. Runs immediately; connections referencing it will fall back "
       + "to their own username. Your own client is responsible for approval.",
     connection_create:
-      "Save a new connection. Runs immediately; your own client is responsible for approval.",
+      "Save a new connection: an SSH host, or a database host with `database`. Runs immediately; "
+      + "your own client is responsible for approval.",
     connection_update:
-      "Change fields on a saved connection. Runs immediately; your own client is responsible for "
-      + "approval. A connection owned by a team vault cannot be changed.",
+      "Change fields on a saved connection, a database host's `database` settings (read-only "
+      + "included) and its jump hosts among them; only the fields given are altered. Runs "
+      + "immediately; your own client is responsible for approval. A connection owned by a team "
+      + "vault cannot be changed.",
     connection_delete:
       "Delete a saved connection by id. Runs immediately and cannot be undone; your own client is "
       + "responsible for approval. A connection owned by a team vault cannot be deleted.",
