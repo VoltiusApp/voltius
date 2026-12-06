@@ -3,8 +3,8 @@ use chacha20poly1305::{
     aead::{Aead, Generate, KeyInit},
     Key, XChaCha20Poly1305, XNonce,
 };
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use hkdf::Hkdf;
-use rand::{rand_core::UnwrapErr, rngs::SysRng, Rng};
 use sha2::Sha256;
 
 /// Bumping this requires a vault migration — existing blobs will fail to decrypt.
@@ -58,40 +58,67 @@ pub fn os_rng() -> UnwrapErr<SysRng> {
 
 pub fn random_bytes(n: usize) -> Vec<u8> {
     let mut buf = vec![0u8; n];
-    os_rng().fill_bytes(&mut buf);
+    getrandom::fill(&mut buf).expect("the OS RNG failed");
     buf
 }
 
-const XCHACHA20POLY1305_NONCE_LEN: usize = 24;
+/// Length of the XChaCha20-Poly1305 nonce that starts every sealed message.
+pub const NONCE_LEN: usize = 24;
+
+/// Encrypt `plaintext` with XChaCha20-Poly1305 under a fresh random nonce.
+/// Returns `nonce(24) || ciphertext+tag`, the layout every Voltius format stores.
+pub fn seal(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
+    let nonce = XNonce::generate();
+    let ciphertext = XChaCha20Poly1305::new(&Key::from(*key))
+        .encrypt(&nonce, plaintext)
+        .map_err(|e| format!("XChaCha20-Poly1305 encrypt failed: {e}"))?;
+    let mut sealed = Vec::with_capacity(NONCE_LEN + ciphertext.len());
+    sealed.extend_from_slice(&nonce);
+    sealed.extend_from_slice(&ciphertext);
+    Ok(sealed)
+}
+
+/// Why [`open`] returned no plaintext. Callers word it for their own format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenError {
+    /// Shorter than a nonce.
+    TooShort,
+    /// Wrong key, or the data was changed.
+    Rejected,
+}
+
+/// Decrypt what [`seal`] produced.
+pub fn open(key: &[u8; 32], sealed: &[u8]) -> Result<Vec<u8>, OpenError> {
+    let (nonce, ciphertext) = sealed
+        .split_first_chunk::<NONCE_LEN>()
+        .ok_or(OpenError::TooShort)?;
+    XChaCha20Poly1305::new(&Key::from(*key))
+        .decrypt(&XNonce::from(*nonce), ciphertext)
+        .map_err(|_| OpenError::Rejected)
+}
 
 // Wire format: version(1) || nonce(24) || XChaCha20-Poly1305 ciphertext+tag
 pub fn xchacha20poly1305_encrypt(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    let cipher = XChaCha20Poly1305::new(&Key::from(*key));
-    let nonce = XNonce::generate();
-    let ciphertext = cipher
-        .encrypt(&nonce, plaintext)
-        .map_err(|e| format!("XChaCha20-Poly1305 encrypt failed: {e}"))?;
-    let mut out = Vec::with_capacity(1 + XCHACHA20POLY1305_NONCE_LEN + ciphertext.len());
+    let sealed = seal(key, plaintext)?;
+    let mut out = Vec::with_capacity(1 + sealed.len());
     out.push(CIPHERTEXT_VERSION);
-    out.extend_from_slice(&nonce);
-    out.extend_from_slice(&ciphertext);
+    out.extend_from_slice(&sealed);
     Ok(out)
 }
 
 pub fn xchacha20poly1305_decrypt(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
-    if data.len() < 1 + XCHACHA20POLY1305_NONCE_LEN {
+    let Some((&version, sealed)) = data.split_first() else {
         return Err("Ciphertext too short".to_string());
-    }
-    let version = data[0];
+    };
     if version != CIPHERTEXT_VERSION {
         return Err(format!("Unsupported ciphertext version: {version}"));
     }
-    let nonce = XNonce::try_from(&data[1..1 + XCHACHA20POLY1305_NONCE_LEN])
-        .map_err(|_| "Ciphertext too short".to_string())?;
-    let cipher = XChaCha20Poly1305::new(&Key::from(*key));
-    cipher
-        .decrypt(&nonce, &data[1 + XCHACHA20POLY1305_NONCE_LEN..])
-        .map_err(|_| "XChaCha20-Poly1305 decrypt failed — wrong key or corrupted data".to_string())
+    open(key, sealed).map_err(|e| match e {
+        OpenError::TooShort => "Ciphertext too short".to_string(),
+        OpenError::Rejected => {
+            "XChaCha20-Poly1305 decrypt failed — wrong key or corrupted data".to_string()
+        }
+    })
 }
 
 /// Serialize and encrypt `{dek, x25519_private}` with `kek`.

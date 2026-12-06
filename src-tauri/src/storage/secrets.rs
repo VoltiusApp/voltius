@@ -1,8 +1,4 @@
 use crate::error::{AppError, ErrorCode};
-use chacha20poly1305::{
-    aead::{Aead, Generate, KeyInit},
-    Key, XChaCha20Poly1305, XNonce,
-};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -21,8 +17,6 @@ struct StoreInner {
     clocks: HashMap<String, String>,
     path: PathBuf,
 }
-
-const NONCE_LEN: usize = 24;
 
 const LOCKED_ERR: &str = "Secrets store is locked";
 
@@ -280,32 +274,18 @@ fn open_staged(tmp: &std::path::Path, _like: &std::path::Path) -> std::io::Resul
 }
 
 fn encrypt(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, AppError> {
-    let cipher = XChaCha20Poly1305::new(&Key::from(*key));
-    let nonce = XNonce::generate();
-    let ciphertext = cipher
-        .encrypt(&nonce, plaintext)
-        .map_err(|e| format!("Encryption failed: {e}"))?;
-    let mut out = Vec::with_capacity(NONCE_LEN + ciphertext.len());
-    out.extend_from_slice(&nonce);
-    out.extend_from_slice(&ciphertext);
-    Ok(out)
+    Ok(voltius_crypto::seal(key, plaintext)?)
 }
 
 fn decrypt(key: &[u8; 32], data: &[u8]) -> Result<SecretsData, AppError> {
-    if data.len() < NONCE_LEN {
-        return Err("Secrets file too short".into());
-    }
-    let nonce = XNonce::try_from(&data[..NONCE_LEN]).map_err(|_| "Secrets file too short")?;
-    let cipher = XChaCha20Poly1305::new(&Key::from(*key));
-    let plaintext = cipher
-        .decrypt(&nonce, &data[NONCE_LEN..])
+    let plaintext = voltius_crypto::open(key, data).map_err(|e| match e {
+        voltius_crypto::OpenError::TooShort => AppError::from("Secrets file too short"),
         // Possibly readable with another key: the frontend must not discard it on this.
-        .map_err(|_| {
-            AppError::coded(
-                ErrorCode::VaultUnreadable,
-                "Decryption failed — wrong key or corrupted file",
-            )
-        })?;
+        voltius_crypto::OpenError::Rejected => AppError::coded(
+            ErrorCode::VaultUnreadable,
+            "Decryption failed — wrong key or corrupted file",
+        ),
+    })?;
     parse_secrets(&plaintext)
 }
 

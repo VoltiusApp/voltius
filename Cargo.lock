@@ -1286,7 +1286,7 @@ dependencies = [
 
 [[package]]
 name = "crypto-wasm"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",
@@ -7989,7 +7989,6 @@ dependencies = [
  "bytes",
  "cbc 0.2.1",
  "cfb8",
- "chacha20poly1305",
  "chrono",
  "clap",
  "clap_complete",
@@ -8094,8 +8093,8 @@ dependencies = [
  "argon2",
  "base64 0.22.1",
  "chacha20poly1305",
+ "getrandom 0.4.3",
  "hkdf 0.13.0",
- "rand 0.10.4",
  "sha2 0.11.3",
  "x25519-dalek",
 ]

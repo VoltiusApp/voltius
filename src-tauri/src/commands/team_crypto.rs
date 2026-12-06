@@ -1,8 +1,4 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
-use chacha20poly1305::{
-    aead::{Aead, Generate, KeyInit},
-    Key, XChaCha20Poly1305, XNonce,
-};
 use hkdf::Hkdf;
 use serde::Serialize;
 use sha2::Sha256;
@@ -46,8 +42,6 @@ pub fn x25519_public_from_private(private_key: Vec<u8>) -> Result<String, String
 
 // ─── Session key generation ───────────────────────────────────────────────────
 
-const NONCE_LEN: usize = 24;
-
 /// Generate a random 32-byte XChaCha20-Poly1305 session key.
 #[tauri::command]
 pub fn generate_session_key() -> Vec<u8> {
@@ -84,17 +78,8 @@ pub fn x25519_wrap_key(
     let recipient_public = PublicKey::from(recipient_public_bytes);
     let shared = my_secret.diffie_hellman(&recipient_public);
 
-    let key = &Key::from(*shared.as_bytes());
-    let cipher = XChaCha20Poly1305::new(key);
-    let nonce = XNonce::generate();
-
-    let ciphertext = cipher
-        .encrypt(&nonce, plaintext.as_ref())
-        .map_err(|e| e.to_string())?;
-
-    let mut out = nonce.to_vec();
-    out.extend_from_slice(&ciphertext);
-    Ok(STANDARD.encode(&out))
+    let wrapped = voltius_crypto::seal(shared.as_bytes(), &plaintext)?;
+    Ok(STANDARD.encode(&wrapped))
 }
 
 /// Unwrap (decrypt) a session key using X25519 ECDH + XChaCha20-Poly1305.
@@ -126,20 +111,11 @@ pub fn x25519_unwrap_key(
     let shared = my_secret.diffie_hellman(&sender_public);
 
     let wrapped = STANDARD.decode(&wrapped_b64).map_err(|e| e.to_string())?;
-    if wrapped.len() < NONCE_LEN {
-        return Err("Wrapped key too short".to_string());
-    }
-
-    let nonce =
-        XNonce::try_from(&wrapped[..NONCE_LEN]).map_err(|_| "Wrapped key too short".to_string())?;
-    let ciphertext = &wrapped[NONCE_LEN..];
-
-    let key = &Key::from(*shared.as_bytes());
-    let cipher = XChaCha20Poly1305::new(key);
-
-    cipher
-        .decrypt(&nonce, ciphertext)
-        .map_err(|e| e.to_string())
+    voltius_crypto::open(shared.as_bytes(), &wrapped).map_err(|e| match e {
+        voltius_crypto::OpenError::TooShort => "Wrapped key too short".to_string(),
+        // The wording the frontend has always seen for a key wrapped to someone else (#66).
+        voltius_crypto::OpenError::Rejected => "aead::Error".to_string(),
+    })
 }
 
 #[cfg(test)]
@@ -196,7 +172,7 @@ mod tests {
     #[test]
     fn unwrap_rejects_truncated_blob() {
         let (b_priv, a_pub) = keypair(b"bob");
-        let too_short = STANDARD.encode([0u8; NONCE_LEN - 1]);
+        let too_short = STANDARD.encode([0u8; voltius_crypto::NONCE_LEN - 1]);
         let err = x25519_unwrap_key(b_priv, a_pub, too_short).unwrap_err();
         assert!(err.contains("too short"));
     }
