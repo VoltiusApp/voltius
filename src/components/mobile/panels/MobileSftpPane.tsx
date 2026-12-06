@@ -24,6 +24,7 @@ import { DEVICE_TILE_BASE, deviceIcon } from "@/utils/icons";
 import type { MyDevice } from "@/services/myDevices";
 import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import BottomSheet from "../sheets/BottomSheet";
+import RenameSheet from "../sheets/RenameSheet";
 import { compareStrings } from "@/utils/localeFormat";
 import { refuseReadOnly, useReadOnlyTip } from "@/services/deviceReadOnly";
 import { PaneDropOverlay } from "@/components/filetransfer/PaneDropOverlay";
@@ -84,7 +85,6 @@ export default function MobileSftpPane({
   const [showHidden, setShowHidden] = useState(false);
   const [sheetFor, setSheetFor] = useState<FileEntry | null>(null);
   const [renaming, setRenaming] = useState<FileEntry | null>(null);
-  const [renameVal, setRenameVal] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<FileEntry | null>(null);
   const [newFolder, setNewFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
@@ -100,7 +100,7 @@ export default function MobileSftpPane({
   const crumbsRef = useRef<HTMLDivElement | null>(null);
 
   const selecting = selected.length > 0;
-  const startRename = (f: FileEntry) => { setRenaming(f); setRenameVal(f.name); };
+  const startRename = (f: FileEntry) => setRenaming(f);
   const clearSelection = () => onSelectionChange([]);
 
   // A failed operation: error snackbar whose Retry runs it again (and reports again if it fails again).
@@ -357,13 +357,8 @@ export default function MobileSftpPane({
         </BottomSheet>
       )}
       {renaming && (
-        <BottomSheet title={t("mobile.sftp.renameTitle", { name: renaming.name })} onClose={() => setRenaming(null)}>
-          <input autoFocus value={renameVal} onChange={(e) => setRenameVal(e.target.value)}
-            className="w-full rounded-xl px-3 h-11 text-sm outline-none text-(--t-text-primary) mb-2"
-            style={{ background: "var(--t-bg-card)", border: "1px solid var(--t-border)" }} />
-          <button data-sftp-rename-go className="w-full px-3 py-3 rounded-xl text-sm font-medium" style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}
-            onClick={async () => { const f = renaming; const v = renameVal.trim(); setRenaming(null); if (v && v !== f.name) await attempt(() => rename(f, v)); }}>{t("common.action.rename")}</button>
-        </BottomSheet>
+        <RenameSheet title={t("mobile.sftp.renameTitle", { name: renaming.name })} initial={renaming.name} attr="sftp-rename"
+          onClose={() => setRenaming(null)} onSubmit={(v) => void attempt(() => rename(renaming, v))} />
       )}
       {confirmDelete && (
         <BottomSheet title={t("mobile.sftp.deleteConfirmTitle", { name: confirmDelete.name })} onClose={() => setConfirmDelete(null)}>
