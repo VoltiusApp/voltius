@@ -4,9 +4,10 @@ use std::path::Path;
 
 /// Folders that must be embedded in a release build. A mismatch fails the build
 /// rather than silently shipping a binary with missing built-ins.
-const SEEDED_IDS: [&str; 5] = [
+const SEEDED_IDS: [&str; 6] = [
     "docker",
     "gist-sync",
+    "kubernetes",
     "monitoring",
     "process-manager",
     "proxmox",

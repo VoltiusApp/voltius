@@ -45,6 +45,14 @@ describe("databaseSettingsForSave", () => {
     })).toEqual({ engine: "postgres", database: "orders", tls_mode: "verify", ca_pem: "-----BEGIN CERTIFICATE-----", read_only: true, environment: "production" });
   });
 
+  it("keeps the client certificate only for an engine that can use it", () => {
+    const cert = "-----BEGIN CERTIFICATE-----";
+    expect(databaseSettingsForSave({ engine: "mysql", client_cert_pem: ` ${cert}\n` }).client_cert_pem).toBe(cert);
+    expect(databaseSettingsForSave({ engine: "mssql", client_cert_pem: cert }).client_cert_pem).toBeUndefined();
+    expect(databaseSettingsForSave({ engine: "sqlite", client_cert_pem: cert }).client_cert_pem).toBeUndefined();
+    expect(databaseSettingsForSave({ engine: "postgres", client_cert_pem: "  " }).client_cert_pem).toBeUndefined();
+  });
+
   it("keeps only the file for SQLite and drops blanks", () => {
     expect(databaseSettingsForSave({
       engine: "sqlite", database: "orders", tls_mode: "verify", ca_pem: "-----BEGIN CERTIFICATE-----", read_only: false, sqlite_path: " ~/cache.db ",

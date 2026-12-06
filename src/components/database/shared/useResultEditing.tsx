@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ComponentProps, type MouseEvent, typ
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
-import { activeSchema, activeTab, editLock, isBusy, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { activeSchema, activeTab, editLock, isBusy, useDatabaseStore, type DbSessionState, type RiskPrompt } from "@/stores/databaseStore";
 import { describeError } from "@/services/backendErrors";
 import {
   blockedKey, changeCount, editPlan, gridRows, isPlan, lastAddedKey, type CellEdits, type EditAction, type EditPlan, type GridRow, type RowKey,
@@ -11,6 +11,7 @@ import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { formatNumber } from "@/utils/localeFormat";
+import { sqlScript } from "@/lib/database/sql";
 import { SqlPreview } from "./SqlEditor";
 import { hostLabels, useProductionConfirm } from "./useProductionConfirm";
 import type { CellEditing } from "./ResultCell";
@@ -92,22 +93,62 @@ export function useResultEditing(sessionId: string, session: DbSessionState, con
   };
 }
 
-export function DiscardStagedPrompt({ sessionId, session }: { sessionId: string; session: DbSessionState }) {
+const RISK_PREVIEW_CHARS = 400;
+
+function RiskDetails({ prompt }: { prompt: RiskPrompt }) {
   const { t } = useTranslation();
-  const confirmDiscard = useDatabaseStore((s) => s.confirmDiscard);
-  const cancelDiscard = useDatabaseStore((s) => s.cancelDiscard);
-  const count = activeTab(session).discardPrompt;
-  if (count === null) return null;
+  const preview = prompt.statements.map((sql) => (sql.length > RISK_PREVIEW_CHARS ? `${sql.slice(0, RISK_PREVIEW_CHARS)} …` : sql));
+  return (
+    <>
+      <ul className="flex flex-col gap-1 text-xs text-(--t-status-error)">
+        {prompt.risks.map((risk) => (
+          <li key={risk} className="flex items-center gap-2">
+            <span aria-hidden className="w-1.5 h-1.5 shrink-0 rounded-full bg-(--t-status-error)" />
+            {t(`database.risk.reason.${risk}`)}
+          </li>
+        ))}
+      </ul>
+      <pre
+        data-db-risky-sql
+        className="max-h-40 overflow-auto m-0 p-2 rounded-md font-mono text-[11px] leading-4 whitespace-pre-wrap wrap-break-word text-(--t-text-secondary) bg-(--t-bg-input)"
+        style={{ boxShadow: "var(--t-ring)" }}
+      >
+        {preview.join(";\n\n")}
+      </pre>
+    </>
+  );
+}
+
+/** What the active tab's held run waits on: staged changes to discard, or statements to confirm. */
+export function HeldRunPrompt({ sessionId, session, connection }: { sessionId: string; session: DbSessionState; connection: Connection }) {
+  const { t } = useTranslation();
+  const confirmHeld = useDatabaseStore((s) => s.confirmHeld);
+  const cancelHeld = useDatabaseStore((s) => s.cancelHeld);
+  const { id, discardPrompt: count, riskPrompt } = activeTab(session);
+  if (count === null && !riskPrompt) return null;
+  const staged = count ?? 0;
+  const prompt = riskPrompt
+    ? {
+      tone: "danger" as const,
+      icon: "lucide:shield-alert",
+      title: t("database.risk.title"),
+      message: t("database.risk.message", hostLabels(t, connection)),
+      confirmLabel: t("database.risk.confirm"),
+      children: <RiskDetails prompt={riskPrompt} />,
+    }
+    : {
+      tone: "warning" as const,
+      icon: "lucide:undo-2",
+      title: t("database.workspace.edit.discardTitle", { count: staged, n: formatNumber(staged) }),
+      message: t("database.workspace.edit.discardMessage"),
+      confirmLabel: t("database.workspace.edit.discard"),
+    };
   return (
     <ConfirmModal
-      tone="warning"
-      icon="lucide:undo-2"
-      title={t("database.workspace.edit.discardTitle", { count, n: formatNumber(count) })}
-      message={t("database.workspace.edit.discardMessage")}
-      confirmLabel={t("database.workspace.edit.discard")}
+      {...prompt}
       busy={isBusy(session)}
-      onConfirm={() => void confirmDiscard(sessionId)}
-      onCancel={() => cancelDiscard(sessionId)}
+      onConfirm={() => void confirmHeld(sessionId, id)}
+      onCancel={() => cancelHeld(sessionId, id)}
     />
   );
 }
@@ -125,7 +166,7 @@ export function ChangesPreview({ sessionId, session, plan, fontSize, bannerClass
     let live = true;
     setShown(null);
     previewChanges(sessionId, plan).then(
-      (statements) => live && setShown({ text: statements.map((s) => `${s};`).join("\n\n") }),
+      (statements) => live && setShown({ text: sqlScript(statements) }),
       (e) => live && setShown({ error: describeError(e, t) }),
     );
     return () => { live = false; };
@@ -169,23 +210,26 @@ export function HintPill({ hint, className = "bottom-3" }: { hint: string | null
   );
 }
 
-type EditButtonProps = Omit<ComponentProps<typeof ToolbarButton>, "onClick"> & {
+type GuardedButtonProps = Omit<ComponentProps<typeof ToolbarButton>, "onClick"> & {
   block?: string | null;
   onClick: (e: MouseEvent<HTMLButtonElement>) => void;
 };
 
-/** A results toolbar button, greyed out with `block` as its reason. */
-export function EditButton({ block = null, onClick, title, ...rest }: EditButtonProps) {
+/** Greyed out with `block` as its tooltip, which a disabled button would not show. */
+export function GuardedButton({ block = null, onClick, title, ...rest }: GuardedButtonProps) {
   return (
     <ToolbarButton
-      iconSize={14}
-      className="h-7! px-2.5! text-xs!"
       aria-disabled={!!block || undefined}
       title={block ?? title}
       onClick={(e) => { if (!block) onClick(e); }}
       {...rest}
     />
   );
+}
+
+/** A results toolbar button. */
+export function EditButton(props: GuardedButtonProps) {
+  return <GuardedButton iconSize={14} className="h-7! px-2.5! text-xs!" {...props} />;
 }
 
 export function deleteToggle(restore: boolean, many: boolean) {

@@ -110,7 +110,7 @@ pub fn read_openssh(
 // Only key material leaves this function, so a keyPath cannot read an arbitrary file.
 fn read_key(full: &Path, mode: PrivateKeys) -> KeyFiles {
     let pub_file = read_small(&PathBuf::from(format!("{}.pub", full.display())))
-        .filter(|t| ssh_key::PublicKey::from_openssh(t.trim()).is_ok());
+        .filter(|t| russh::keys::PublicKey::from_openssh(t.trim()).is_ok());
     let certificate = read_small(&PathBuf::from(format!("{}-cert.pub", full.display())))
         .map(|t| t.trim().to_string())
         .filter(|t| russh::keys::Certificate::from_openssh(t).is_ok());
@@ -158,13 +158,13 @@ fn looks_private(text: &str) -> bool {
 // The OpenSSH format stores the public half in clear, so an encrypted key needs no passphrase.
 fn public_half(text: &str) -> Option<String> {
     let text = text.trim();
-    if let Ok(key) = ssh_key::PublicKey::from_openssh(text) {
+    if let Ok(key) = russh::keys::PublicKey::from_openssh(text) {
         return key.to_openssh().ok();
     }
     if !looks_private(text) {
         return None;
     }
-    match ssh_key::PrivateKey::from_openssh(text) {
+    match russh::keys::PrivateKey::from_openssh(text) {
         Ok(key) => key.public_key().to_openssh().ok(),
         Err(_) => russh::keys::decode_secret_key(text, None)
             .ok()?

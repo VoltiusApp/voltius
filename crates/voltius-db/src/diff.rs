@@ -168,6 +168,9 @@ pub enum Change {
 )]
 pub enum Note {
     SqliteRebuild,
+    SqliteRebuildLoses {
+        features: Vec<String>,
+    },
     GeneratedColumn,
     UnnamedConstraint,
     IndexNotRebuilt {
@@ -186,6 +189,20 @@ pub enum Note {
     /// A user-defined type of the source's schema that the target's lacks.
     TypeMissing {
         name: String,
+    },
+    ImplicitCommit,
+    DependentViews {
+        views: Vec<String>,
+    },
+    RenameThenChange {
+        column: String,
+    },
+    ReferencingTypeMismatch {
+        table: String,
+        column: String,
+    },
+    ReferencedFromOtherSchemas {
+        tables: Vec<String>,
     },
 }
 
@@ -225,6 +242,10 @@ pub struct SchemaDiff {
 
 impl SchemaDiff {
     pub fn script(&self, picked: &[usize]) -> String {
+        script(self.target_engine, self.statements(picked))
+    }
+
+    pub fn statements(&self, picked: &[usize]) -> Vec<String> {
         let chosen = self.entries.iter().enumerate();
         let chosen = chosen.filter(|(i, _)| picked.contains(i));
         let mut statements: Vec<&Statement> = chosen.flat_map(|(_, e)| &e.statements).collect();
@@ -243,7 +264,7 @@ impl SchemaDiff {
         };
         let sql = statements.into_iter().map(|s| s.sql.clone());
         let all = checks(false).chain(sql).chain(checks(true));
-        script(engine, all.collect())
+        all.collect()
     }
 }
 
@@ -337,16 +358,25 @@ fn types_sql(engine: Engine, schema: &str) -> Option<String> {
     })
 }
 
-// Wrapping is always correct, so only a cancel stops the run when the catalog can't be read.
-pub(crate) fn lookup_read<T>(
+// A catalog read that only refines the result: on failure only a cancel stops the run.
+pub(crate) fn tolerated<T: Default>(
     ran: Result<T, DbError>,
     cancel: &AtomicBool,
-) -> Result<bool, DbError> {
+) -> Result<T, DbError> {
     match ran {
-        Ok(_) => Ok(true),
-        Err(e) if e.kind == DbErrorKind::Cancelled => Err(e),
-        Err(_) => check(cancel, WHAT).map(|()| false),
+        Err(e) if e.kind != DbErrorKind::Cancelled => check(cancel, WHAT).map(|()| T::default()),
+        ran => ran,
     }
+}
+
+pub(crate) async fn catalog_query(
+    session: &mut dyn Session,
+    sql: &str,
+) -> Result<Vec<Vec<Value>>, DbError> {
+    let mut found = Collected::default();
+    let opts = ExecOptions::rows(10_000, 10_000);
+    session.execute(sql, &opts, &mut found).await?;
+    Ok(found.into_first_rows())
 }
 
 /// A catalog query whose rows only refine the result: none when it can't be read.
@@ -355,15 +385,7 @@ pub(crate) async fn catalog_rows(
     sql: &str,
     cancel: &AtomicBool,
 ) -> Result<Vec<Vec<Value>>, DbError> {
-    let mut found = Collected::default();
-    let opts = ExecOptions::rows(10_000, 10_000);
-    let ran = session.execute(sql, &opts, &mut found).await;
-    let read = lookup_read(ran, cancel)?;
-    Ok(if read {
-        found.into_first_rows()
-    } else {
-        Vec::new()
-    })
+    tolerated(catalog_query(session, sql).await, cancel)
 }
 
 fn with_args(base: &str, args: Option<String>) -> String {
@@ -538,6 +560,27 @@ fn mysql_default(value: &str, extra: &str) -> String {
     }
 }
 
+pub(crate) fn mysql_raw_default(sql: &str) -> (String, bool) {
+    let sql = sql.trim();
+    let lower = sql.to_ascii_lowercase();
+    if lower.starts_with("current_timestamp") {
+        return (sql.to_owned(), true);
+    }
+    if let Some(inner) = sql.strip_prefix('(').and_then(|s| s.strip_suffix(')')) {
+        return (inner.to_owned(), true);
+    }
+    let number = sql.parse::<f64>().is_ok() && sql.chars().all(|c| "0123456789+-.eE".contains(c));
+    let literal = number || sql.eq_ignore_ascii_case("NULL");
+    let literal = literal
+        || ["b'", "x'", "0x", "0b"]
+            .iter()
+            .any(|p| lower.starts_with(p));
+    match sql.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')) {
+        Some(inner) => (inner.replace("''", "'").replace("\\\\", "\\"), false),
+        None => (sql.to_owned(), !literal),
+    }
+}
+
 pub(crate) fn default_sql(engine: Engine, column: &ColumnDetail) -> Option<String> {
     let value = column.default.as_deref()?;
     match engine {
@@ -569,6 +612,21 @@ pub(crate) fn kept_extra(engine: Engine, column: &ColumnDetail) -> Option<String
     } else {
         column.extra.clone()
     }
+}
+
+pub(crate) fn column_definition(
+    source: Engine,
+    engine: Engine,
+    collations: bool,
+    column: &ColumnDetail,
+) -> String {
+    let column = ColumnDetail {
+        default: default_sql(source, column),
+        extra: kept_extra(engine, column),
+        collation: column.collation.clone().filter(|_| collations),
+        ..column.clone()
+    };
+    column_sql(engine, &column)
 }
 
 // MySQL's `on update CURRENT_TIMESTAMP` fills a column on UPDATE only, never on INSERT.
@@ -795,6 +853,8 @@ struct Ctx<'a> {
     engine: Engine,
     fold: bool,
     sql: bool,
+    // Designer only: constraints match by name too, and SQLite drops a column in place if it can.
+    designer: bool,
 }
 
 impl Ctx<'_> {
@@ -833,6 +893,14 @@ impl Ctx<'_> {
     }
 
     fn constraint_key(&self, snapshot: &SchemaSnapshot, c: &ConstraintDetail) -> String {
+        let shape = self.constraint_shape(snapshot, c);
+        match c.name.as_deref().filter(|_| self.designer) {
+            Some(name) => format!("{shape} {name:?}"),
+            None => shape,
+        }
+    }
+
+    fn constraint_shape(&self, snapshot: &SchemaSnapshot, c: &ConstraintDetail) -> String {
         let structural = matches!(
             c.kind,
             ConstraintKind::PrimaryKey | ConstraintKind::Unique | ConstraintKind::ForeignKey
@@ -1427,13 +1495,8 @@ impl<'a> Alter<'a> {
 
     fn definition(&self, column: &ColumnDetail) -> String {
         let ctx = self.ctx;
-        let column = ColumnDetail {
-            default: default_sql(ctx.source.engine, column),
-            extra: kept_extra(ctx.engine, column),
-            collation: column.collation.clone().filter(|_| ctx.collations()),
-            ..column.clone()
-        };
-        ctx.moved(&column_sql(ctx.engine, &column))
+        let definition = column_definition(ctx.source.engine, ctx.engine, ctx.collations(), column);
+        ctx.moved(&definition)
     }
 
     fn sequences_for(&self, column: &ColumnDetail) -> Vec<String> {
@@ -1462,7 +1525,7 @@ impl<'a> Alter<'a> {
         let engine = self.ctx.engine;
         let mut list = Vec::new();
         match engine {
-            Engine::Sqlite => return Err(Note::SqliteRebuild),
+            Engine::Sqlite if !self.drops_in_place(column) => return Err(Note::SqliteRebuild),
             Engine::Mssql if column.default.is_some() => {
                 list.push(self.mssql_drop_default(&column.name))
             }
@@ -1471,6 +1534,36 @@ impl<'a> Alter<'a> {
         let name = quote_ident(engine, &column.name);
         list.push(altered(&self.name, &format!("DROP COLUMN {name}")));
         Ok(list)
+    }
+
+    // SQLite refuses to drop a column a key or index still uses, but not one another table's key
+    // references: those go through the rebuild, whose key check rolls back.
+    fn drops_in_place(&self, column: &ColumnDetail) -> bool {
+        let ctx = self.ctx;
+        let details = &self.new.details;
+        let named = |names: &[String]| names.iter().any(|n| ctx.same(n, &column.name));
+        let keyed = details
+            .constraints
+            .iter()
+            .any(|c| c.kind != ConstraintKind::Check && named(&c.columns));
+        let indexed = details.indexes.iter().any(|i| {
+            let written = i.definition.as_deref();
+            named(&i.columns) || written.is_some_and(|d| mentions(ctx.engine, d, &column.name))
+        });
+        let ours = |table: &str| {
+            [&self.new.table, &self.old.table]
+                .iter()
+                .any(|t| ctx.same(&t.table, table))
+        };
+        let keys = ctx
+            .source
+            .objects
+            .iter()
+            .flat_map(|o| &o.details.constraints);
+        let referenced = keys
+            .filter_map(|c| c.references.as_ref())
+            .any(|r| ours(&r.table) && named(&r.columns));
+        ctx.designer && !column.primary_key && !keyed && !indexed && !referenced
     }
 
     fn alter_column(
@@ -1685,6 +1778,14 @@ impl<'a> Alter<'a> {
 
 /// What makes `target` match `source`; SQL only when both are on the same engine.
 pub fn compare(source: &SchemaSnapshot, target: &SchemaSnapshot) -> SchemaDiff {
+    compared(source, target, false)
+}
+
+pub(crate) fn compared(
+    source: &SchemaSnapshot,
+    target: &SchemaSnapshot,
+    designer: bool,
+) -> SchemaDiff {
     let reason = no_sql_reason(source.engine, target.engine);
     let ctx = Ctx {
         source,
@@ -1692,6 +1793,7 @@ pub fn compare(source: &SchemaSnapshot, target: &SchemaSnapshot) -> SchemaDiff {
         engine: target.engine,
         fold: folds(source.engine, target.engine),
         sql: reason.is_none(),
+        designer,
     };
     SchemaDiff {
         source_engine: source.engine,
@@ -1725,6 +1827,7 @@ pub(crate) mod tests {
             extra: None,
             comment: None,
             collation: None,
+            default_expression: None,
         }
     }
 
@@ -1760,7 +1863,7 @@ pub(crate) mod tests {
             references: Some(ConstraintTarget {
                 schema: to.0.into(),
                 table: to.1.into(),
-                columns: Vec::new(),
+                ..ConstraintTarget::default()
             }),
             ..keyed(ConstraintKind::ForeignKey, name, columns, definition)
         }
@@ -1861,16 +1964,16 @@ pub(crate) mod tests {
     #[test]
     fn a_failed_key_lookup_falls_back_to_wrapping_unless_cancelled() {
         let (go, stop) = (AtomicBool::new(false), AtomicBool::new(true));
-        let denied = || Err::<(), _>(DbError::new(DbErrorKind::Other, "permission denied"));
-        assert!(lookup_read(Ok(()), &go).unwrap());
-        assert!(!lookup_read(denied(), &go).unwrap());
+        let denied = || Err::<bool, _>(DbError::new(DbErrorKind::Other, "permission denied"));
+        assert!(tolerated(Ok(true), &go).unwrap());
+        assert!(!tolerated(denied(), &go).unwrap());
         assert_eq!(
-            lookup_read(denied(), &stop).unwrap_err().kind,
+            tolerated(denied(), &stop).unwrap_err().kind,
             DbErrorKind::Cancelled
         );
-        let cancelled = Err::<(), _>(DbError::cancelled());
+        let cancelled = Err::<bool, _>(DbError::cancelled());
         assert_eq!(
-            lookup_read(cancelled, &go).unwrap_err().kind,
+            tolerated(cancelled, &go).unwrap_err().kind,
             DbErrorKind::Cancelled
         );
     }
@@ -1958,6 +2061,30 @@ pub(crate) mod tests {
         assert_eq!(with(Mysql, "b'1'", None).as_deref(), Some("b'1'"));
         assert_eq!(with(Mariadb, "NULL", None), None);
         assert_eq!(with(Mariadb, "'x'", None).as_deref(), Some("'x'"));
+    }
+
+    #[test]
+    fn mysql_raw_defaults_turn_back_into_the_same_sql() {
+        let cases = [
+            ("'it''s'", "it's", false),
+            ("'a\\\\b'", "a\\b", false),
+            ("(uuid())", "uuid()", true),
+            ("CURRENT_TIMESTAMP", "CURRENT_TIMESTAMP", true),
+            ("current_timestamp(3)", "current_timestamp(3)", true),
+            ("b'1'", "b'1'", false),
+            ("0x1F", "0x1F", false),
+        ];
+        for (sql, raw, generated) in cases {
+            assert_eq!(mysql_raw_default(sql), (raw.to_owned(), generated), "{sql}");
+            let extra = if generated { "DEFAULT_GENERATED" } else { "" };
+            assert_eq!(mysql_default(raw, extra), sql);
+        }
+        for literal in ["42", "-1.5", "NULL", "x'1F'"] {
+            assert_eq!(mysql_raw_default(literal), (literal.to_owned(), false));
+        }
+        for expression in ["NOW()", "TRUE", "uuid()"] {
+            assert_eq!(mysql_raw_default(expression), (expression.to_owned(), true));
+        }
     }
 
     #[test]
@@ -2332,6 +2459,20 @@ pub(crate) mod tests {
             diff.script(&[2, 1]),
             "DROP VIEW IF EXISTS \"stage\".\"v\";\n\nDROP TABLE IF EXISTS \"stage\".\"parent\";\n"
         );
+    }
+
+    #[test]
+    fn statements_match_script() {
+        let target = snap(
+            Postgres,
+            "stage",
+            vec![("t", table(vec![column("id", "integer", false, None)]))],
+        );
+        let diff = compare(&snap(Postgres, "app", Vec::new()), &target);
+        let all: Vec<usize> = (0..diff.entries.len()).collect();
+        let statements = diff.statements(&all);
+        assert!(!statements.is_empty());
+        assert_eq!(script(Postgres, statements), diff.script(&all));
     }
 
     #[test]

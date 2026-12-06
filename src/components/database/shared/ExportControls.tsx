@@ -10,10 +10,10 @@ import type { TableRef } from "@/lib/database/sql";
 import { formatNumber } from "@/utils/localeFormat";
 import type { ContextMenuItem } from "@/components/shared/ContextMenu";
 
-export interface ActionChoice { key: string; label: string; icon: string; disabledReason?: string; danger?: boolean; run: () => void }
+export interface ActionChoice { key: string; label: string; icon: string; disabledReason?: string; danger?: boolean; divider?: boolean; run: () => void }
 
 export const menuItems = (choices: ActionChoice[]): ContextMenuItem[] =>
-  choices.map((c) => ({ label: c.label, icon: c.icon, disabledReason: c.disabledReason, danger: c.danger, onClick: c.run }));
+  choices.map((c) => ({ label: c.label, icon: c.icon, disabledReason: c.disabledReason, danger: c.danger, divider: c.divider, onClick: c.run }));
 
 /** Text previews can't be completed without a primary key to find their rows by. */
 export const keepsPreviews = (tab: DbQueryTab, rows: readonly DbValue[][]) => !tab.browse?.key.length && hasTextPreviews(rows);
@@ -41,14 +41,18 @@ export function useResultsExportChoices(sessionId: string): ActionChoice[] {
   }));
 }
 
+/** Why the connection can't take on a query or export now. */
+export function busyReason(t: TFunction, session: DbSessionState | undefined, connected: boolean): string | undefined {
+  if (!connected) return t("database.workspace.status.disconnected");
+  return !session || isBusy(session) ? t("database.export.busy") : undefined;
+}
+
 export function useTableExportChoices(
   sessionId: string, session: DbSessionState | undefined, connected: boolean,
 ): (ref: TableRef, database: string | null) => ActionChoice[] {
   const { t } = useTranslation();
   const exportTable = useDatabaseStore((s) => s.exportTable);
-  const disabledReason = !connected
-    ? t("database.workspace.status.disconnected")
-    : !session || isBusy(session) ? t("database.export.busy") : undefined;
+  const disabledReason = busyReason(t, session, connected);
   return (ref, database) => TABLE_EXPORT_FORMATS.map((format: DbTableExportFormat) => ({
     key: format,
     label: t("database.export.tableAs", { format: EXPORT_FORMAT[format].label }),

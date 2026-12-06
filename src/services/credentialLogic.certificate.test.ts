@@ -24,6 +24,15 @@ describe("key material with a certificate", () => {
     expect(identity.privateKey).toContain(CERT);
   });
 
+  it("never hands a database host's TLS client key out as an SSH key", async () => {
+    const stored: Record<string, string> = { "password:db1": "pw", "key:db1": "-----BEGIN PRIVATE KEY-----", "passphrase:db1": "pp" };
+    const fetch = async (k: string) => stored[k] ?? null;
+    const db = await resolveCredentials({ id: "db1", username: "app", connection_type: "database" }, async () => undefined, fetch);
+    expect(db).toEqual({ username: "app", password: "pw" });
+    const ssh = await resolveCredentials({ id: "db1", username: "app" }, async () => undefined, fetch);
+    expect(ssh.privateKey).toBe("-----BEGIN PRIVATE KEY-----");
+  });
+
   it("recognises certificate text", () => {
     expect(isCertificateText(CERT)).toBe(true);
     expect(isCertificateText("ssh-ed25519 AAAAC3 me@host")).toBe(false);

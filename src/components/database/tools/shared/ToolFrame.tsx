@@ -10,6 +10,15 @@ export const CODE_BLOCK = "mx-3 p-2 overflow-x-auto rounded bg-(--t-bg-input) te
 
 export type DataAttributes = { [key: `data-${string}`]: string | number | boolean | undefined };
 
+export function DesktopOnlyNote({ text, ...data }: { text: string } & DataAttributes) {
+  return (
+    <div {...data} className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+      <Icon icon="lucide:monitor" width={28} className="text-(--t-text-dim)" />
+      <p className="text-sm text-(--t-text-secondary)">{text}</p>
+    </div>
+  );
+}
+
 export function ToolSection({ title, className = "shrink-0", children }: { title: string; className?: string; children: ReactNode }) {
   return (
     <section className={`flex flex-col ${className}`}>
@@ -86,6 +95,28 @@ export function ToolOption({ checked, label, hint, reason, danger, className = "
   );
 }
 
+/** `group` heads the rows `nested` under it. */
+export function ToolCheckRow({ label, icon, checked, group, nested, busy, onToggle, ...data }: {
+  label: string; icon: string; checked: boolean | "mixed"; group?: boolean; nested?: boolean; busy: string | undefined; onToggle: () => void;
+} & DataAttributes) {
+  return (
+    <button
+      {...data}
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-disabled={!!busy || undefined}
+      title={busy}
+      onClick={() => { if (!busy) onToggle(); }}
+      className={`flex items-center gap-2 w-full min-w-0 py-1.5 pr-3 text-left text-sm hover:bg-(--t-bg-hover) aria-disabled:opacity-50 ${nested ? "pl-9" : "pl-3"}`}
+    >
+      <CheckboxBox checked={checked} small />
+      <Icon icon={icon} width={14} className="shrink-0 text-(--t-text-dim)" />
+      <span className={`min-w-0 truncate ${group ? "font-medium text-(--t-text-secondary)" : "text-(--t-text-primary)"}`}>{label}</span>
+    </button>
+  );
+}
+
 export function ToolChoice({ checked, label, detail, blocked, danger, onPick, ...data }: {
   checked: boolean; label: string; detail?: string | null; blocked?: string; danger?: boolean; onPick: () => void;
 } & DataAttributes) {
@@ -113,9 +144,9 @@ export function ToolChoice({ checked, label, detail, blocked, danger, onPick, ..
   );
 }
 
-export function WarnLine({ children, className = "", ...data }: { children: ReactNode; className?: string } & DataAttributes) {
+export function WarnLine({ children, className = "", danger, ...data }: { children: ReactNode; className?: string; danger?: boolean } & DataAttributes) {
   return (
-    <p {...data} className={`flex items-start gap-1.5 text-xs text-(--t-status-warning) ${className}`}>
+    <p {...data} className={`flex items-start gap-1.5 text-xs ${danger ? "text-(--t-status-error)" : "text-(--t-status-warning)"} ${className}`}>
       <Icon icon="lucide:triangle-alert" width={12} className="shrink-0 mt-0.5" />
       <span className="min-w-0 wrap-break-word">{children}</span>
     </p>
@@ -140,8 +171,10 @@ export function ToolNote({ children, warn, ...rest }: { children: ReactNode; war
   );
 }
 
-export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "accent", iconSize = 16, ...data }: {
+/** `compact` shows only the icon, the label then naming it. */
+export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "accent", iconSize = 16, compact, className, ...data }: {
   label: string; icon: string; blocked: string | null; mobile: boolean; onRun: () => void; variant?: ToolbarVariant; iconSize?: number;
+  compact?: boolean; className?: string;
 } & DataAttributes) {
   return (
     <ToolbarButton
@@ -150,12 +183,18 @@ export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "
       icon={icon}
       iconSize={iconSize}
       label={label}
-      className={mobile ? "w-full justify-center" : ""}
+      compact={compact}
+      className={[mobile && "w-full justify-center", className].filter(Boolean).join(" ")}
+      aria-label={compact ? label : undefined}
       aria-disabled={!!blocked || undefined}
       title={blocked ?? undefined}
       onClick={() => { if (!blocked) onRun(); }}
     />
   );
+}
+
+export function ToolSmallButton(props: { label: string; icon: string; blocked: string | null; onRun: () => void; compact?: boolean } & DataAttributes) {
+  return <ToolRunButton {...props} variant="neutral" iconSize={14} className={SMALL_BUTTON} mobile={false} />;
 }
 
 export function ToolIdleFooter({ blocked, mobile, children }: { blocked: string | null; mobile: boolean; children: ReactNode }) {

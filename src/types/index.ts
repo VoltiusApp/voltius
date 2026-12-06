@@ -161,6 +161,8 @@ export interface DatabaseSettings {
   database?: string;
   tls_mode?: DatabaseTlsMode;
   ca_pem?: string;
+  /** Its private key is a secret of the host (`key:<id>`), never stored here. */
+  client_cert_pem?: string;
   read_only?: boolean;
   environment?: DatabaseEnvironment;
   sqlite_path?: string;
@@ -382,9 +384,16 @@ export type ContainerEngine = "docker" | "podman";
 
 export type ContainerTarget =
   | { kind: "docker"; containerId: string; lxcVmid?: number; engine?: ContainerEngine }
-  | { kind: "lxc"; vmid: number };
+  | { kind: "lxc"; vmid: number }
+  | { kind: "kubernetes"; namespace: string; pod: string; container: string; lxcVmid?: number };
 
 export type ContainerExec = ContainerTarget & { parentSessionId: string };
+
+export interface KubernetesPodRef {
+  namespace: string;
+  pod: string;
+  container: string;
+}
 
 /** A vault option for context menu move/copy actions. id is the stored team ID or "personal". */
 export interface VaultOption {

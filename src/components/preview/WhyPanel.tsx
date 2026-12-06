@@ -20,6 +20,7 @@ import { usePreviewStore } from "@/stores/previewStore";
 import { useTeamObjectAccessStore } from "@/stores/teamObjectAccessStore";
 import { useTeamStore } from "@/stores/teamStore";
 import type { Connection } from "@/types";
+import { translateWith } from "@/i18n/translate";
 
 interface Sentence { key: string; params?: Record<string, string | number> }
 interface SentenceContext { name: string; folder: string; roles: (ids?: string[]) => string }
@@ -151,7 +152,7 @@ export function WhyPanel() {
                 <Icon icon={allowed ? "lucide:check" : "lucide:x"} width={11} />
                 {permissionLabel(t, permission)}
               </p>
-              <p className="pl-[17px] text-[11px] text-(--t-text-dim)">{t(sentence.key, sentence.params)}</p>
+              <p className="pl-[17px] text-[11px] text-(--t-text-dim)">{translateWith(t, sentence.key, sentence.params)}</p>
             </div>
           ))}
         </div>
@@ -161,7 +162,7 @@ export function WhyPanel() {
         <ol data-testid="why-steps" className="space-y-1 text-[11px] text-(--t-text-secondary)">
           {lines.map(([id, { sentence, permissions }]) => (
             <li key={id}>
-              <span>{t(sentence.key, sentence.params)}</span>
+              <span>{translateWith(t, sentence.key, sentence.params)}</span>
               <span className="text-(--t-text-dim)"> · {permissions.map((p) => permissionLabel(t, p)).join(", ")}</span>
             </li>
           ))}

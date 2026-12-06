@@ -10,6 +10,7 @@ import {
   type JoinRequestReason,
 } from "./enrollmentApi";
 import type { EnrollmentTokenParts } from "./enrollmentToken";
+import type { Translate } from "@/i18n/translate";
 
 export interface ResolvedEnrollment {
   teamId: string;
@@ -140,7 +141,6 @@ export function resolveFailure(e: unknown): ResolveFailure {
 }
 
 export type EnrollFailure = ResolveFailure | "domainMismatch";
-type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /** The server a token names, as shown to people; a cleartext server keeps its `http://`. */
 export function tokenHost(serverUrl: string): string {

@@ -64,7 +64,9 @@ import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, norm
 import { connectionIconKey } from "@/utils/iconOptions";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { type Protocol, DEFAULT_PORT, NEW_DATABASE, databaseSettingsForSave, defaultPortOf, followDefaultPort, initialProtocol } from "./hostFormDefaults";
-import { DatabaseCaPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseSafetySection, DatabaseShownField, DatabaseTlsSection, SqlitePathField } from "./DatabaseFields";
+import { ConnectionUrlError, DatabaseCaPanel, DatabaseClientCertPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseSafetySection, DatabaseShownField, DatabaseTlsSection, SqlitePathField, useConnectionUrlPaste } from "./DatabaseFields";
+import { PgpassPanel } from "./PgpassPanel";
+import { databasePatchOf, type ParsedConnection } from "@/lib/database/connectionUrl";
 import { DistroIconPicker } from "./DistroIconPicker";
 import { IconTileButton } from "@/components/shared/IconTileButton";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
@@ -110,6 +112,8 @@ type Props = ConnectionFormProps & MobileEditFormProps & {
 
 const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "" };
 
+const keyFamily = (p: Protocol) => (p === "database" ? "database" : "ssh");
+
 const USER_HOST_RE = /^([^\s@]+)@([^\s@:]+)(?::(\d{1,5}))?$/;
 const FOOTER_BUTTON = "h-9 rounded-lg text-sm font-medium flex items-center justify-center gap-2";
 
@@ -134,6 +138,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [webSecure, setWebSecure] = useState(initial?.web_secure ?? true);
   const [db, setDb] = useState<DatabaseSettings>(initial?.database ?? NEW_DATABASE);
   const [showCa, setShowCa] = useState(false);
+  const [showClientCert, setShowClientCert] = useState(false);
+  const [showPgpass, setShowPgpass] = useState(false);
   const isFtp = protocol === "ftp";
   const isWebdav = protocol === "webdav";
   const isWeb = protocol === "web";
@@ -236,6 +242,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // Load existing secrets when editing
+  const storedKeyFits = initial?.connection_type !== "database" || !!initial.database?.client_cert_pem;
   const storedSecrets = useStoredSecrets(
     initial?.id,
     vaultId,
@@ -248,7 +255,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     },
     (v) => {
       if (v.password && !passwordDirty.current) setPassword(v.password);
-      if (v.privateKey && !privateKeyDirty.current) setPrivateKey(v.privateKey);
+      if (v.privateKey && !privateKeyDirty.current) {
+        if (storedKeyFits) setPrivateKey(v.privateKey);
+        else privateKeyDirty.current = true;
+      }
       if (v.passphrase && !passphraseDirty.current) setPassphrase(v.passphrase);
       totp.load(v.totp);
       if (v.knockSequence && !knockDirty.current) {
@@ -302,7 +312,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           connection_type: protocol,
           database: databaseSettingsForSave(db),
         } as ConnectionFormData,
-        secrets: { ...emptyHostSecrets(), password: passwordDirty.current ? password : null },
+        secrets: {
+          ...emptyHostSecrets(),
+          password: passwordDirty.current ? password : null,
+          private_key: privateKeyDirty.current ? privateKey : null,
+        },
       };
     }
     if (fileOnly) {
@@ -417,8 +431,20 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const testConnection = () => {
     const { data, secrets } = buildSubmit();
     const conn = connectionFromForm(data, { id: initial?.id ?? crypto.randomUUID(), now: new Date().toISOString(), prev: initial });
-    void test(conn, identityId ? undefined : (secrets.password ?? undefined));
+    void test(conn, { password: identityId ? undefined : (secrets.password ?? undefined), clientKey: secrets.private_key ?? undefined });
   };
+
+  const applyConnection = (c: ParsedConnection) => {
+    patchDb(databasePatchOf(c));
+    if (c.engine === "sqlite") return;
+    setHost(c.host);
+    setPort(c.port ?? defaultPortOf("database", c.engine));
+    if (c.user || c.password) setIdentityId(null);
+    if (c.user) setUsername(c.user);
+    passwordDirty.current = true;
+    setPassword(c.password ?? "");
+  };
+  const urlPaste = useConnectionUrlPaste(applyConnection);
 
   const applyHostInput = (value: string) => {
     const target = protocol === "ssh" ? splitUserHost(value) : null;
@@ -656,6 +682,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   markDirty();
                   const next = v as Protocol;
                   setProtocol(next);
+                  if (keyFamily(next) !== keyFamily(protocol)) {
+                    privateKeyDirty.current = true;
+                    setPrivateKey("");
+                  }
                   setUsername((u) => (u === DEFAULT_USERNAME[protocol] ? DEFAULT_USERNAME[next] : u));
                   if (next !== "webdav") {
                     const nextPort = defaultPortOf(next, db.engine);
@@ -668,8 +698,17 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             {isDb && !isSqlite && !initial && (
               <DrillInRow icon="lucide:database-search" label={t("database.discover.importFromHost")} count={0} onClick={() => setShowImportHost(true)} />
             )}
+            {isDb && db.engine === "postgres" && !db.container && (
+              <DrillInRow
+                icon="lucide:file-key"
+                label={t("database.form.pgpassImport")}
+                count={0}
+                onClick={() => setShowPgpass(true)}
+                disabledReason={isMobile ? t("database.form.pgpassDesktopOnly") : undefined}
+              />
+            )}
             {isSqlite ? (
-              <SqlitePathField path={db.sqlite_path ?? ""} onChange={(path) => patchDb({ sqlite_path: path })} field={sqliteField} />
+              <SqlitePathField path={db.sqlite_path ?? ""} onChange={(path) => patchDb({ sqlite_path: path })} field={sqliteField} url={urlPaste} />
             ) : isWebdav ? (
               <div>
                 <label className={formLabelClass} style={formLabelStyle}>{t("connections.form.webdavUrl")} <span className="text-(--t-accent)">*</span></label>
@@ -700,14 +739,20 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     className={formInputClass}
                     style={formInputStyle}
                     value={host}
-                    onChange={(e) => { markDirty(); applyHostInput(e.target.value); }}
-                    placeholder={t("connections.form.hostPlaceholder")}
+                    onChange={(e) => {
+                      if (isDb && urlPaste.tookChange(host, e.target.value)) return;
+                      markDirty();
+                      applyHostInput(e.target.value);
+                    }}
+                    onPaste={isDb ? urlPaste.onPaste : undefined}
+                    placeholder={isDb ? t("database.form.hostPlaceholder") : t("connections.form.hostPlaceholder")}
                     autoFocus={!initial && !hideChrome}
                     inputMode="url"
                     {...formIdentifierProps}
                     {...hostField.fieldProps}
                   />
                   <FieldError show={hostField.invalid} />
+                  {isDb && <ConnectionUrlError url={urlPaste} />}
                 </LockedField>
                 <LockedField className="w-20" label={<>{t("connections.common.port")} <span className="text-(--t-accent)">*</span></>} locked={locks("port")}>
                   <input
@@ -819,6 +864,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               settings={db}
               onChange={patchDb}
               onOpenCa={() => setShowCa(true)}
+              onOpenClientCert={() => setShowClientCert(true)}
             />
           )}
 
@@ -1046,6 +1092,25 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           onChange={(ca_pem) => patchDb({ ca_pem })}
           onBack={() => setShowCa(false)}
         />
+      </SlideOver>
+
+      <SlideOver open={showClientCert}>
+        <DatabaseClientCertPanel
+          cert={db.client_cert_pem}
+          onCertChange={(client_cert_pem) => patchDb({ client_cert_pem })}
+          privateKey={secretsHidden ? undefined : privateKey}
+          onKeyChange={(key) => { markDirty(); privateKeyDirty.current = true; setPrivateKey(key ?? ""); }}
+          onBack={() => setShowClientCert(false)}
+        />
+      </SlideOver>
+
+      <SlideOver open={showPgpass}>
+        {showPgpass && (
+          <PgpassPanel
+            onBack={() => setShowPgpass(false)}
+            onPick={(c) => { setShowPgpass(false); applyConnection(c); }}
+          />
+        )}
       </SlideOver>
 
       <SlideOver open={showKnock}>

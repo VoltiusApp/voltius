@@ -7,7 +7,7 @@ describe("disposeTool", () => {
     registerToolDisposer("import", dispose);
     await disposeTool({ id: "q", tool: null });
     expect(dispose).not.toHaveBeenCalled();
-    await disposeTool({ id: "t", tool: { kind: "import", table: null } });
+    await disposeTool({ id: "t", tool: { kind: "import", table: null, schema: null } });
     expect(dispose).toHaveBeenCalledWith("t");
   });
 });

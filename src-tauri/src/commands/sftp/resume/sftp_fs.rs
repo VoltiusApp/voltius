@@ -1,13 +1,12 @@
 use super::endpoint::{Endpoint, Listed, Reader, Stat, Writer};
 use crate::commands::sftp::{SftpFile, TarProbe};
 use crate::error::AppError;
-use crate::sftp::link::SftpReopen;
+use crate::sftp::link::{Sftp, SftpReopen};
 use crate::ssh::client::SshClient;
 use async_trait::async_trait;
 use russh::client::Handler;
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::fs::Metadata;
-use russh_sftp::client::SftpSession;
 use russh_sftp::protocol::{FileAttributes, OpenFlags, StatusCode};
 use std::io::SeekFrom;
 use std::sync::Arc;
@@ -17,7 +16,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 pub(crate) struct SftpFs<H: Handler = SshClient> {
-    session: Arc<Mutex<SftpSession>>,
+    session: Arc<Mutex<Sftp>>,
     link: Option<Arc<dyn SftpReopen>>,
     tar: Option<Arc<TarProbe<H>>>,
 }
@@ -34,7 +33,7 @@ impl<H: Handler> Clone for SftpFs<H> {
 
 impl<H: Handler> SftpFs<H> {
     pub(crate) fn new(
-        session: Arc<Mutex<SftpSession>>,
+        session: Arc<Mutex<Sftp>>,
         link: Arc<dyn SftpReopen>,
         tar: Option<Arc<TarProbe<H>>>,
     ) -> Self {
@@ -53,7 +52,7 @@ impl<H: Handler> SftpFs<H> {
 #[cfg(test)]
 impl SftpFs {
     /// A session with no SSH link behind it: never dead, never hashed.
-    pub(crate) fn detached(session: Arc<Mutex<SftpSession>>) -> Self {
+    pub(crate) fn detached(session: Arc<Mutex<Sftp>>) -> Self {
         Self {
             session,
             link: None,
@@ -628,8 +627,7 @@ mod live {
     }
 
     async fn ssh(c: &Container) -> Handle<SshClient> {
-        let mapped = String::from_utf8(docker(&["port", &c.0, "2222"]).stdout).unwrap();
-        let port: u16 = mapped.trim().rsplit(':').next().unwrap().parse().unwrap();
+        let port = c.host_port("2222");
         let deadline = Instant::now() + Duration::from_secs(60);
         loop {
             let known_hosts = Arc::new(KnownHostsStore::new());

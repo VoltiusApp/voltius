@@ -1,3 +1,5 @@
+pub mod pgpass;
+
 use crate::connect_cancel::ConnectCancels;
 use crate::docker::discover::{container_address, ContainerRef};
 use crate::error::{AppError, ErrorCode};
@@ -27,13 +29,14 @@ use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
     ActivityNote, Canceller, Column, ConnectOptions, CopyPlan, CopyProgress, CopyRequest,
     CopySummary, CopyTarget, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest,
-    DataDiffSummary, DbError, DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource,
-    EditTarget, EndMode, EndOutcome, EndTarget, Engine, ExecOptions, ExecSummary, ExportFormat,
-    ImportProgress, ImportRequest, ImportSummary, ObjectRef, Origin, RestoreOptions,
-    RestorePreview, RestoreProgress, RestoreScript, RestoreSummary, ResultSink, RowChange,
-    RowFilter, RowValues, RowsChunk, RowsRequest, SchemaDiff, SchemaSnapshot, SchemaTree,
-    ServerActivity, ServerLock, ServerSession, Session, SnapshotProgress, TableDetails, TableRef,
-    TlsMode, TlsOptions, Transport, TxState, Value, WriteEffects,
+    DataDiffSummary, DbError, DbErrorKind, DesignOutcome, DesignPlan, DumpProgress, DumpRequest,
+    DumpSummary, EditSource, EditTarget, EndMode, EndOutcome, EndTarget, Engine, ExecOptions,
+    ExecSummary, ExportFormat, ImportProgress, ImportRequest, ImportSummary, IncomingKey,
+    ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
+    RestoreSummary, ResultSink, Risk, RowChange, RowFilter, RowValues, RowsChunk, RowsRequest,
+    SchemaDiff, SchemaSnapshot, SchemaTree, ServerActivity, ServerLock, ServerSession, Session,
+    SnapshotProgress, TableDesign, TableDetails, TableRef, TlsMode, TlsOptions, Transport, TxState,
+    Value, WriteEffects,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -71,6 +74,10 @@ pub struct DbOpenOptions {
     #[serde(default)]
     pub ca_pem: Option<String>,
     #[serde(default)]
+    pub client_cert_pem: Option<String>,
+    #[serde(default)]
+    pub client_key_pem: Option<String>,
+    #[serde(default)]
     pub read_only: bool,
     #[serde(default)]
     pub sqlite_path: Option<String>,
@@ -92,7 +99,8 @@ impl DbOpenOptions {
             tls: TlsOptions {
                 mode: self.tls_mode,
                 ca_pem: self.ca_pem,
-                ..TlsOptions::default()
+                client_cert_pem: self.client_cert_pem,
+                client_key_pem: self.client_key_pem,
             },
             read_only: self.read_only,
             sqlite_path: self.sqlite_path.map(PathBuf::from),
@@ -739,6 +747,18 @@ impl DbSessions {
         (flag, targets, ToolRunRegistration { sessions: self, id })
     }
 
+    // Cancels only set the flag: a late session cancel around COMMIT would misreport the outcome.
+    fn write_run(
+        &self,
+        session_id: &str,
+        run_id: String,
+    ) -> Result<(Arc<DbHost>, Arc<AtomicBool>, ToolRunRegistration<'_>), AppError> {
+        let host = self.get(session_id)?;
+        refuse_write(host.read_only, || true)?;
+        let (cancel, [], registration) = self.register_tool_run(run_id, []);
+        Ok((host, cancel, registration))
+    }
+
     // A cancel racing the run's end can still hit the next query.
     fn cancel_tool_run(&self, id: &str) -> Vec<DbTarget> {
         let runs = self.tool_runs();
@@ -974,12 +994,14 @@ pub async fn db_execute(
     read_only: Option<bool>,
     manual: Option<bool>,
     generated: Option<bool>,
+    explain: Option<bool>,
     on_event: Channel<DbEvent>,
 ) -> Result<TxState, AppError> {
     let host = sessions.get(&session_id)?;
     let read_only = read_only.unwrap_or(false);
+    let explain = explain.unwrap_or(false);
     let forced = host.read_only || read_only;
-    refuse_write(forced, || {
+    refuse_write(!explain && forced, || {
         !voltius_db::is_read_only_statement(host.engine, &sql)
     })?;
     let origin = run_origin(
@@ -989,6 +1011,7 @@ pub async fn db_execute(
     let opts = ExecOptions {
         read_only,
         origin,
+        explain,
         ..ExecOptions::rows(row_limit, BATCH_ROWS)
     };
     host.with_session(database, move |session| {
@@ -1076,7 +1099,6 @@ pub async fn db_import_inspect(path: String, format: CsvFormat) -> Result<CsvPre
     blocking(move || voltius_db::inspect(std::path::Path::new(&path), &format)).await
 }
 
-// Cancels go through `db_tool_cancel` only: the session gate would turn a late `db_cancel` into an error after COMMIT.
 #[tauri::command]
 pub async fn db_import_table(
     sessions: State<'_, DbSessions>,
@@ -1088,9 +1110,7 @@ pub async fn db_import_table(
     run_id: String,
     on_progress: Channel<ImportProgress>,
 ) -> Result<ImportSummary, AppError> {
-    let host = sessions.get(&session_id)?;
-    refuse_write(host.read_only, || true)?;
-    let (cancel, [], _registration) = sessions.register_tool_run(run_id, []);
+    let (host, cancel, _registration) = sessions.write_run(&session_id, run_id)?;
     host.with_session(database, move |session| {
         Box::pin(async move {
             let progress = sender(on_progress);
@@ -1155,7 +1175,6 @@ pub async fn db_restore_inspect(
     blocking(move || voltius_db::inspect_script(engine, std::path::Path::new(&path))).await
 }
 
-// Cancel only sets the flag: a late session cancel around COMMIT would misreport the outcome.
 #[tauri::command]
 pub async fn db_restore(
     sessions: State<'_, DbSessions>,
@@ -1166,9 +1185,7 @@ pub async fn db_restore(
     run_id: String,
     on_progress: Channel<RestoreProgress>,
 ) -> Result<RestoreSummary, AppError> {
-    let host = sessions.get(&session_id)?;
-    refuse_write(host.read_only, || true)?;
-    let (cancel, [], _registration) = sessions.register_tool_run(run_id, []);
+    let (host, cancel, _registration) = sessions.write_run(&session_id, run_id)?;
     let engine = host.engine;
     let script = blocking(move || RestoreScript::load(engine, std::path::Path::new(&path))).await?;
     host.with_session(database, move |session| {
@@ -1270,6 +1287,18 @@ async fn on_side<T: 'static, P: Serialize + Send + 'static>(
     held.await.map_err(|e| side.tagged(e))
 }
 
+fn read_snapshot<'s>(
+    session: &'s mut Box<dyn Session>,
+    schema: Option<String>,
+    cancel: Arc<AtomicBool>,
+    progress: impl FnMut(SnapshotProgress) + Send + 's,
+) -> BoxFuture<'s, Result<SchemaSnapshot, AppError>> {
+    Box::pin(async move {
+        let snapshot = voltius_db::snapshot(&mut **session, schema.as_deref(), &cancel, progress);
+        Ok(snapshot.await?)
+    })
+}
+
 async fn snapshot_side(
     run: &RunTarget,
     side: DiffSide,
@@ -1280,10 +1309,29 @@ async fn snapshot_side(
     let cancel = Arc::clone(cancel);
     let progress = reporter(channel, side);
     on_side(run, side, channel, move |session| {
+        read_snapshot(session, schema, cancel, progress)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_schema_snapshot(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    schema: Option<String>,
+    run_id: String,
+    on_progress: Channel<SnapshotProgress>,
+) -> Result<SchemaSnapshot, AppError> {
+    let host = sessions.get(&session_id)?;
+    let (cancel, [run], _registration) =
+        sessions.register_tool_run(run_id, [(Arc::clone(&host), database.clone())]);
+    host.with_session_probing(database, true, move |session| {
+        let armed = Armed::new(run.armed);
+        let read = read_snapshot(session, schema, cancel, sender(on_progress));
         Box::pin(async move {
-            let snapshot =
-                voltius_db::snapshot(&mut **session, schema.as_deref(), &cancel, progress);
-            Ok(snapshot.await?)
+            let _armed = armed;
+            read.await
         })
     })
     .await
@@ -1648,6 +1696,59 @@ pub async fn db_describe_table(
 }
 
 #[tauri::command]
+pub async fn db_table_references(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    table: TableRef,
+) -> Result<Vec<IncomingKey>, AppError> {
+    let host = sessions.get(&session_id)?;
+    let cancel = AtomicBool::new(false);
+    host.with_session(database, move |session| {
+        Box::pin(
+            async move { Ok(voltius_db::incoming_keys(&mut **session, &table, &cancel).await?) },
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_design_plan(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    design: TableDesign,
+) -> Result<DesignPlan, AppError> {
+    let host = sessions.get(&session_id)?;
+    let cancel = AtomicBool::new(false);
+    host.with_session(database, move |session| {
+        Box::pin(
+            async move { Ok(voltius_db::design_plan(&mut **session, &design, &cancel).await?) },
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_design_apply(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    design: TableDesign,
+    statements: Vec<String>,
+    run_id: String,
+) -> Result<DesignOutcome, AppError> {
+    let (host, cancel, _registration) = sessions.write_run(&session_id, run_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move {
+            let outcome = voltius_db::design_apply(&mut **session, &design, &statements, &cancel);
+            Ok(outcome.await?)
+        })
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn db_object_definition(
     sessions: State<'_, DbSessions>,
     session_id: String,
@@ -1788,9 +1889,22 @@ fn utf16_ranges(sql: &str, ranges: &[Range<usize>]) -> Vec<[usize; 2]> {
     ranges.iter().map(|r| [at(r.start), at(r.end)]).collect()
 }
 
+#[derive(Serialize)]
+pub struct DbStatement {
+    range: [usize; 2],
+    risks: Vec<Risk>,
+}
+
 #[tauri::command]
-pub async fn db_split(engine: Engine, sql: String) -> Vec<[usize; 2]> {
-    utf16_ranges(&sql, &voltius_db::split_statements(engine, &sql))
+pub async fn db_split(engine: Engine, sql: String) -> Vec<DbStatement> {
+    let (ranges, risks): (Vec<_>, Vec<_>) = voltius_db::split_with_risks(engine, &sql)
+        .into_iter()
+        .unzip();
+    utf16_ranges(&sql, &ranges)
+        .into_iter()
+        .zip(risks)
+        .map(|(range, risks)| DbStatement { range, risks })
+        .collect()
 }
 
 #[cfg(test)]
@@ -2957,6 +3071,18 @@ mod tests {
         assert_eq!(pieces, ["SELECT 'é😀'", "SELECT 2"]);
     }
 
+    #[tokio::test]
+    async fn split_names_each_statements_risks_for_the_ui() {
+        let split = db_split(Engine::Postgres, "SELECT 1; DELETE FROM t".into()).await;
+        assert_eq!(
+            serde_json::to_value(split).unwrap(),
+            serde_json::json!([
+                { "range": [0, 8], "risks": [] },
+                { "range": [10, 23], "risks": ["delete_all"] },
+            ])
+        );
+    }
+
     #[test]
     fn events_keep_the_shape_the_ui_reads() {
         let rows = DbEvent::Rows {
@@ -2993,6 +3119,8 @@ mod tests {
             "port": 5432,
             "username": "app",
             "tlsMode": "no_verify",
+            "clientCertPem": "CERT",
+            "clientKeyPem": "KEY",
             "readOnly": true,
         }))
         .unwrap();
@@ -3002,5 +3130,7 @@ mod tests {
         let connect = options.into_connect();
         assert_eq!(connect.port, 5432);
         assert_eq!(connect.connect_timeout, CONNECT_TIMEOUT);
+        assert_eq!(connect.tls.client_cert_pem.as_deref(), Some("CERT"));
+        assert_eq!(connect.tls.client_key_pem.as_deref(), Some("KEY"));
     }
 }

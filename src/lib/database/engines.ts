@@ -8,12 +8,13 @@ interface EngineInfo {
   icon: ConnectionIconId;
   quotes: [string, string];
   defaultSchema?: string;
+  clientCertificates?: boolean;
 }
 
 export const DATABASE_ENGINE: Record<DatabaseEngine, EngineInfo> = {
-  postgres: { label: "PostgreSQL", short: "PG", port: 5432, icon: "postgresql", quotes: ['"', '"'], defaultSchema: "public" },
-  mysql: { label: "MySQL", short: "MySQL", port: 3306, icon: "mysql", quotes: ["`", "`"] },
-  mariadb: { label: "MariaDB", short: "MariaDB", port: 3306, icon: "mariadb", quotes: ["`", "`"] },
+  postgres: { label: "PostgreSQL", short: "PG", port: 5432, icon: "postgresql", quotes: ['"', '"'], defaultSchema: "public", clientCertificates: true },
+  mysql: { label: "MySQL", short: "MySQL", port: 3306, icon: "mysql", quotes: ["`", "`"], clientCertificates: true },
+  mariadb: { label: "MariaDB", short: "MariaDB", port: 3306, icon: "mariadb", quotes: ["`", "`"], clientCertificates: true },
   mssql: { label: "SQL Server", short: "MSSQL", port: 1433, icon: "mssql", quotes: ["[", "]"], defaultSchema: "dbo" },
   sqlite: { label: "SQLite", short: "SQLite", icon: "sqlite", quotes: ['"', '"'], defaultSchema: "main" },
 };

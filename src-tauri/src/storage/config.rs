@@ -56,6 +56,8 @@ pub struct DatabaseSettings {
     pub tls_mode: voltius_db::TlsMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ca_pem: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_cert_pem: Option<String>,
     #[serde(default)]
     pub read_only: bool,
     /// development, staging or production.
@@ -1372,6 +1374,7 @@ mod tests {
         assert_eq!(out["database"]["tls_mode"], "verify");
         assert!(out["database"].get("sqlite_path").is_none());
         assert!(out["database"].get("container").is_none());
+        assert!(out["database"].get("client_cert_pem").is_none());
         let again: Connection = serde_json::from_value(out).unwrap();
         assert_eq!(again.database, loaded.database);
     }

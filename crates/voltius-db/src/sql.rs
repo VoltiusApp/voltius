@@ -15,8 +15,11 @@ struct Token {
     kind: Kind,
     start: usize,
     end: usize,
+    // First after a MySQL executable comment opens or closes: a statement may start here.
+    edge: bool,
 }
 
+#[derive(Clone)]
 struct Lexer<'a> {
     engine: Engine,
     sql: &'a str,
@@ -25,6 +28,7 @@ struct Lexer<'a> {
     exec_comments: usize,
     backslash: bool,
     unterminated: bool,
+    edge: bool,
 }
 
 pub(crate) fn is_mysql(engine: Engine) -> bool {
@@ -84,6 +88,46 @@ const NEXT_VALUE_FOR: &[&str] = &["NEXT", "VALUE", "FOR"];
 // Named locks belong to the session, not the transaction.
 const MYSQL_DENIED_CALLS: &[&str] = &["get_lock", "release_lock", "release_all_locks"];
 
+#[rustfmt::skip]
+const EXPLAINABLE: &[&str] = &[
+    "SELECT", "WITH", "VALUES", "TABLE", "INSERT", "UPDATE", "DELETE", "MERGE", "REPLACE",
+];
+
+// SHOWPLAN plans these without running them; any other MSSQL_DENIED word refuses the plan.
+const MSSQL_PLANNED: &[&str] = &["INSERT", "UPDATE", "DELETE", "MERGE", "INTO"];
+
+// Before UPDATE or DELETE these make a clause (FOR UPDATE, ON DELETE), not a statement.
+#[rustfmt::skip]
+const CLAUSE_LEADS: &[&str] = &[
+    "ON", "FOR", "KEY", "DO", "OF", "OR", "BEFORE", "AFTER", "INSTEAD", "GRANT", "DENY", "REVOKE",
+];
+
+// Only these CREATE statements hold BEGIN ... END bodies with `;` inside.
+const ROUTINE_KINDS: &[&str] = &["PROCEDURE", "PROC", "FUNCTION", "TRIGGER", "EVENT"];
+
+#[rustfmt::skip]
+const STATEMENT_VERBS: &[&str] = &[
+    "SELECT", "INSERT", "UPDATE", "DELETE", "MERGE", "DROP", "TRUNCATE", "ALTER", "CREATE", "EXEC",
+    "EXECUTE",
+];
+
+#[rustfmt::skip]
+const OBJECT_KINDS: &[&str] = &[
+    "TABLE", "VIEW", "INDEX", "DATABASE", "SCHEMA", "PROCEDURE", "PROC", "FUNCTION", "TRIGGER",
+    "SEQUENCE", "TYPE", "USER", "LOGIN", "ROLE", "SYNONYM",
+];
+
+/// Why a typed statement asks before it runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Risk {
+    Drop,
+    Truncate,
+    Alter,
+    DeleteAll,
+    UpdateAll,
+}
+
 fn postgres_denied_call(name: &str) -> bool {
     is_any(name, POSTGRES_DENIED_CALLS)
         || name
@@ -113,6 +157,7 @@ impl<'a> Lexer<'a> {
             exec_comments: 0,
             backslash,
             unterminated: false,
+            edge: false,
         }
     }
 
@@ -210,6 +255,7 @@ impl<'a> Lexer<'a> {
                     if mysql && marker > 0 {
                         self.pos += marker;
                         self.exec_comments += 1;
+                        self.edge = true;
                         while self.peek(0).is_some_and(|b| b.is_ascii_digit()) {
                             self.pos += 1;
                         }
@@ -221,6 +267,7 @@ impl<'a> Lexer<'a> {
                 b'*' if self.exec_comments > 0 && self.peek(1) == Some(b'/') => {
                     self.exec_comments -= 1;
                     self.pos += 2;
+                    self.edge = true;
                     continue;
                 }
                 b'\'' => {
@@ -264,6 +311,7 @@ impl<'a> Lexer<'a> {
                 kind,
                 start,
                 end: self.pos,
+                edge: std::mem::take(&mut self.edge),
             });
         }
         None
@@ -287,6 +335,11 @@ struct Statement<'a> {
 }
 
 impl Statement<'_> {
+    fn range(&self) -> Range<usize> {
+        let start = self.tokens.first().map_or(0, |t| t.start);
+        start..self.tokens.last().map_or(start, |t| t.end)
+    }
+
     fn words(&self) -> impl Iterator<Item = &str> + '_ {
         self.tokens
             .iter()
@@ -380,12 +433,120 @@ impl Statement<'_> {
             "SELECT" | "WITH" | "VALUES" => !self.writes(),
             "TABLE" => engine == Engine::Postgres,
             "SHOW" => true,
-            "EXPLAIN" | "DESCRIBE" | "DESC" => {
-                !(self.has_word(&["ANALYZE", "ANALYSE"]) && self.writes())
-            }
+            "EXPLAIN" | "DESCRIBE" | "DESC" => self.plans_only() || !self.writes(),
             "PRAGMA" => engine == Engine::Sqlite && self.read_only_pragma(),
             _ => false,
         }
+    }
+
+    fn word_at(&self, i: usize) -> Option<&str> {
+        word_at(self.sql, self.tokens, i)
+    }
+
+    fn starts_with(&self, keywords: &[&str]) -> bool {
+        self.word_at(0).is_some_and(|w| is_any(w, keywords))
+    }
+
+    fn plans_only(&self) -> bool {
+        self.starts_with(&["EXPLAIN", "DESCRIBE", "DESC"])
+            && !self.has_word(&["ANALYZE", "ANALYSE"])
+    }
+
+    fn explainable(&self, engine: Engine) -> bool {
+        self.starts_with(EXPLAINABLE) && (engine != Engine::Mssql || self.mssql_plannable())
+    }
+
+    // SET may only be an UPDATE's or a MERGE's SET clause, never a session option.
+    fn mssql_plannable(&self) -> bool {
+        let update = self.starts_with(&["UPDATE"]);
+        let mut sets = 0;
+        (0..self.tokens.len()).all(|i| match self.word_at(i) {
+            Some(w) if is_any(w, &["SET"]) => {
+                sets += 1;
+                let prev = i.checked_sub(1).and_then(|p| self.word_at(p));
+                let merged = prev.is_some_and(|p| is_any(p, &["UPDATE"]));
+                ((update && sets == 1) || merged) && self.assigns(i + 1)
+            }
+            Some(w) => !is_any(w, MSSQL_DENIED) || is_any(w, MSSQL_PLANNED),
+            None => true,
+        })
+    }
+
+    // `name =`, `a.b +=` and the like, from token `from`.
+    fn assigns(&self, from: usize) -> bool {
+        let kind = |i: usize| self.tokens.get(i).map(|t| t.kind);
+        let mut i = from;
+        while matches!(kind(i), Some(Kind::Word | Kind::Quoted)) {
+            i += 1;
+            if kind(i) != Some(Kind::Punct(b'.')) {
+                break;
+            }
+            i += 1;
+        }
+        let compound = matches!(kind(i), Some(Kind::Punct(op)) if b"+-*/%&^|".contains(&op));
+        let equals = if compound { i + 1 } else { i };
+        i > from && kind(equals) == Some(Kind::Punct(b'='))
+    }
+
+    fn risks(&self, engine: Engine) -> Vec<Risk> {
+        let skipped = self.plans_only() || self.starts_with(&["CREATE"]);
+        if skipped && !self.tokens.iter().any(|t| t.edge) {
+            return Vec::new();
+        }
+        (0..self.tokens.len())
+            .filter_map(|i| self.risk_at(engine, i))
+            .collect()
+    }
+
+    fn risk_at(&self, engine: Engine, i: usize) -> Option<Risk> {
+        let word = self.word_at(i)?.to_ascii_uppercase();
+        let next = self.word_at(i + 1);
+        let leads = i == 0 || self.tokens[i].edge;
+        let defines =
+            leads || (engine == Engine::Mssql && next.is_some_and(|n| is_any(n, OBJECT_KINDS)));
+        let risk = match word.as_str() {
+            "DROP" if defines => Risk::Drop,
+            "TRUNCATE" if defines => Risk::Truncate,
+            "ALTER" if defines => Risk::Alter,
+            "DELETE" => Risk::DeleteAll,
+            "UPDATE" if !next.is_some_and(|n| is_any(n, &["STATISTICS"])) => Risk::UpdateAll,
+            _ => return None,
+        };
+        let row_verb = matches!(risk, Risk::DeleteAll | Risk::UpdateAll);
+        if row_verb && (self.is_clause(i) || self.filtered(i)) {
+            return None;
+        }
+        Some(risk)
+    }
+
+    fn is_clause(&self, i: usize) -> bool {
+        let Some(prev) = i.checked_sub(1).and_then(|p| self.tokens.get(p)) else {
+            return false;
+        };
+        match prev.kind {
+            Kind::Punct(b',') => true,
+            Kind::Word => is_any(&self.sql[prev.start..prev.end], CLAUSE_LEADS),
+            _ => false,
+        }
+    }
+
+    // A WHERE at the verb's own level, before its parenthesis or the next statement closes it.
+    fn filtered(&self, verb: usize) -> bool {
+        let mut depth = 0usize;
+        for (i, token) in self.tokens.iter().enumerate().skip(verb + 1) {
+            match token.kind {
+                Kind::Punct(b'(') => depth += 1,
+                Kind::Punct(b')') if depth == 0 => return false,
+                Kind::Punct(b')') => depth -= 1,
+                Kind::Word if depth == 0 => match self.word_at(i) {
+                    Some(w) if is_any(w, &["WHERE"]) => return true,
+                    Some(w) if is_any(w, STATEMENT_VERBS) => return false,
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        false
     }
 }
 
@@ -553,6 +714,8 @@ struct Splitter<'a> {
     ahead: Option<Token>,
     prev: Option<Token>,
     depth: isize,
+    // Once a CREATE body runs unclosed to the end, every later `;` splits.
+    flat: bool,
 }
 
 impl<'a> Splitter<'a> {
@@ -564,6 +727,7 @@ impl<'a> Splitter<'a> {
             ahead,
             prev: None,
             depth: 0,
+            flat: false,
         }
     }
 
@@ -573,10 +737,29 @@ impl<'a> Splitter<'a> {
         Some(&sql[token.start..token.end])
     }
 
-    fn next_statement(&mut self, mut each: impl FnMut(Token)) -> Option<Range<usize>> {
+    fn next_statement(&mut self, tokens: &mut Vec<Token>) -> Option<Range<usize>> {
+        tokens.clear();
         let mut span: Option<Range<usize>> = None;
-        let mut in_create = false;
-        while let Some(token) = self.ahead {
+        let (mut in_create, mut routine, mut parens) = (false, false, 0usize);
+        let mut rewind = None;
+        loop {
+            let Some(token) = self.ahead else {
+                // An unclosed body would hide every later statement, so its `;` still split it.
+                match rewind.take().filter(|_| self.depth > 0) {
+                    Some((lexer, ahead, prev)) => {
+                        (self.lexer, self.ahead, self.prev) = (lexer, ahead, prev);
+                        (self.depth, self.flat) = (0, true);
+                        (routine, parens) = (false, 0);
+                        tokens.clear();
+                        span = None;
+                        continue;
+                    }
+                    None => return span,
+                }
+            };
+            if span.is_none() && !self.flat {
+                rewind = Some((self.lexer.clone(), self.ahead, self.prev));
+            }
             self.ahead = self.lexer.next_token();
             let prev = self.prev.replace(token);
             if token.kind == Kind::Punct(b';') && self.depth == 0 {
@@ -585,19 +768,27 @@ impl<'a> Splitter<'a> {
                 }
                 continue;
             }
+            match token.kind {
+                Kind::Punct(b'(') => parens += 1,
+                Kind::Punct(b')') => parens = parens.saturating_sub(1),
+                _ => {}
+            }
             let word = self.word(Some(token));
             if span.is_none() {
                 in_create = word.is_some_and(|w| is_any(w, &["CREATE"]));
             }
-            if let Some(current) = word.filter(|_| in_create) {
-                let step = block_step(self.word(prev), current, self.word(self.ahead));
-                self.depth = (self.depth + step).max(0);
+            let counted = in_create && parens == 0 && !self.flat;
+            if let Some(current) = word.filter(|_| counted) {
+                routine |= is_any(current, ROUTINE_KINDS);
+                if routine {
+                    let step = block_step(self.word(prev), current, self.word(self.ahead));
+                    self.depth = (self.depth + step).max(0);
+                }
             }
             let start = span.as_ref().map_or(token.start, |s| s.start);
             span = Some(start..token.end);
-            each(token);
+            tokens.push(token);
         }
-        span
     }
 }
 
@@ -609,21 +800,21 @@ fn all_statements(
 ) -> bool {
     let mut splitter = Splitter::new(engine, backslash, sql);
     let mut tokens = Vec::new();
-    while splitter.next_statement(|t| tokens.push(t)).is_some() {
+    while splitter.next_statement(&mut tokens).is_some() {
         if !holds(&Statement {
             sql,
             tokens: &tokens,
         }) {
             return false;
         }
-        tokens.clear();
     }
     true
 }
 
 pub fn split_statements(engine: Engine, sql: &str) -> Vec<Range<usize>> {
     let mut splitter = Splitter::new(engine, is_mysql(engine), sql);
-    std::iter::from_fn(|| splitter.next_statement(|_| {})).collect()
+    let mut tokens = Vec::new();
+    std::iter::from_fn(|| splitter.next_statement(&mut tokens)).collect()
 }
 
 fn is_word(sql: &str, token: &Token, word: &str) -> bool {
@@ -796,10 +987,30 @@ pub(crate) fn without_definer(engine: Engine, ddl: &str) -> String {
     }
 }
 
+pub(crate) fn bare_tokens(engine: Engine, sql: &str) -> Vec<String> {
+    let mut lexer = Lexer::new(engine, sql, is_mysql(engine));
+    let tokens = std::iter::from_fn(|| lexer.next_token());
+    let text = |t: Token| match t.kind {
+        Kind::Word => sql[t.start..t.end].to_ascii_uppercase(),
+        Kind::Quoted => String::new(),
+        Kind::Punct(b) => char::from(b).to_string(),
+    };
+    tokens.map(text).collect()
+}
+
 /// Whether the SQL names `name`: as a bare word in any case, or quoted exactly.
 pub(crate) fn mentions(engine: Engine, sql: &str, name: &str) -> bool {
+    named_in(engine, sql, name, true)
+}
+
+pub(crate) fn quotes(engine: Engine, sql: &str, name: &str) -> bool {
+    named_in(engine, sql, name, false)
+}
+
+fn named_in(engine: Engine, sql: &str, name: &str, bare: bool) -> bool {
     let mut lexer = Lexer::new(engine, sql, is_mysql(engine));
-    std::iter::from_fn(|| lexer.next_token()).any(|t| names(engine, sql, &t, name))
+    let mut tokens = std::iter::from_fn(|| lexer.next_token());
+    tokens.any(|t| (bare || !matches!(t.kind, Kind::Word)) && names(engine, sql, &t, name))
 }
 
 fn names(engine: Engine, sql: &str, token: &Token, name: &str) -> bool {
@@ -894,6 +1105,11 @@ pub(crate) fn retarget_index(engine: Engine, sql: &str, name: &str, table: &str)
     let between = &sql[index.end..target.start];
     let (head, tail) = (&sql[..index.start], &sql[target.end..]);
     Some(format!("{head}{name}{between}{table}{tail}"))
+}
+
+fn word_at<'a>(sql: &'a str, tokens: &[Token], i: usize) -> Option<&'a str> {
+    let token = tokens.get(i).filter(|t| t.kind == Kind::Word)?;
+    Some(&sql[token.start..token.end])
 }
 
 pub fn quote_ident(engine: Engine, name: &str) -> String {
@@ -995,8 +1211,8 @@ pub(crate) fn check_condition(engine: Engine, text: &str) -> Result<(), DbError>
 pub(crate) fn edit_source(engine: Engine, sql: &str) -> Option<EditSource> {
     let mut splitter = Splitter::new(engine, is_mysql(engine), sql);
     let mut tokens = Vec::new();
-    splitter.next_statement(|t| tokens.push(t))?;
-    if splitter.next_statement(|_| {}).is_some() {
+    splitter.next_statement(&mut tokens)?;
+    if splitter.next_statement(&mut Vec::new()).is_some() {
         return None;
     }
     Statement {
@@ -1039,6 +1255,70 @@ pub fn is_read_only_statement(engine: Engine, sql: &str) -> bool {
     backslash_modes(engine)
         .iter()
         .all(|&backslash| all_statements(engine, backslash, sql, |s| s.read_only(engine)))
+}
+
+fn sorted_unique(risks: impl Iterator<Item = Risk>) -> Vec<Risk> {
+    let mut risks: Vec<Risk> = risks.collect();
+    risks.sort();
+    risks.dedup();
+    risks
+}
+
+/// Each statement's range, with what makes it drop, empty or rewrite data wholesale under any
+/// escaping mode the server may use: a statement another mode splits differently asks too.
+pub fn split_with_risks(engine: Engine, sql: &str) -> Vec<(Range<usize>, Vec<Risk>)> {
+    let mut found: Vec<(Range<usize>, Vec<Risk>)> = Vec::new();
+    for &backslash in backslash_modes(engine) {
+        all_statements(engine, backslash, sql, |s| {
+            found.push((s.range(), s.risks(engine)));
+            true
+        });
+    }
+    let with_risks = |range: Range<usize>| {
+        let near = found
+            .iter()
+            .filter(|(r, _)| r.start < range.end && range.start < r.end);
+        let risks = sorted_unique(near.flat_map(|(_, risks)| risks.iter().copied()));
+        (range, risks)
+    };
+    split_statements(engine, sql)
+        .into_iter()
+        .map(with_risks)
+        .collect()
+}
+
+/// The statement that shows a plan, and whether the planned statement writes.
+pub(crate) struct Explain {
+    pub(crate) sql: String,
+    pub(crate) writes: bool,
+}
+
+fn plannable(engine: Engine, backslash: bool, sql: &str) -> Option<(Range<usize>, bool)> {
+    let mut plan = None;
+    let single = all_statements(engine, backslash, sql, |s| {
+        let first = plan.is_none();
+        plan = Some(s.explainable(engine).then(|| (s.range(), s.writes())));
+        first
+    });
+    plan.flatten().filter(|_| single)
+}
+
+/// `None` unless `sql` is one plannable statement, the same under every escaping mode.
+pub(crate) fn explain_sql(engine: Engine, sql: &str) -> Option<Explain> {
+    let mut planned = backslash_modes(engine)
+        .iter()
+        .map(|&b| plannable(engine, b, sql));
+    let (range, writes) = planned.next()??;
+    if !planned.all(|p| p.as_ref() == Some(&(range.clone(), writes))) {
+        return None;
+    }
+    let prefix = match engine {
+        Engine::Postgres | Engine::Mysql | Engine::Mariadb => "EXPLAIN ",
+        Engine::Sqlite => "EXPLAIN QUERY PLAN ",
+        Engine::Mssql => "",
+    };
+    let sql = format!("{prefix}{}", &sql[range]);
+    Some(Explain { sql, writes })
 }
 
 #[cfg(test)]
@@ -1658,6 +1938,169 @@ mod tests {
                     assert_eq!(got, expected, "{engine:?}: {sql}");
                 }
             }
+        }
+    }
+
+    fn statement_risks(engine: Engine, sql: &str) -> Vec<Risk> {
+        let split = split_with_risks(engine, sql);
+        sorted_unique(split.into_iter().flat_map(|(_, risks)| risks))
+    }
+
+    #[test]
+    fn risks_name_what_drops_empties_or_rewrites_every_row() {
+        use Risk::*;
+        for (sql, expected) in [
+            ("DROP TABLE t", vec![Drop]),
+            ("truncate t", vec![Truncate]),
+            ("ALTER TABLE t DROP COLUMN c", vec![Alter]),
+            ("DELETE FROM t", vec![DeleteAll]),
+            ("UPDATE t SET a = 1", vec![UpdateAll]),
+            (
+                "UPDATE t SET a = (SELECT b FROM u WHERE u.id = 1)",
+                vec![UpdateAll],
+            ),
+            (
+                "WITH d AS (DELETE FROM t) SELECT 1 WHERE 1 = 1",
+                vec![DeleteAll],
+            ),
+            ("EXPLAIN ANALYZE DELETE FROM t", vec![DeleteAll]),
+            (
+                "DELETE FROM b; DROP TABLE a; DROP TABLE c",
+                vec![Drop, DeleteAll],
+            ),
+        ] {
+            assert_eq!(statement_risks(Postgres, sql), expected, "{sql}");
+        }
+    }
+
+    #[test]
+    fn risks_pass_filtered_writes_and_clauses() {
+        for sql in [
+            "DELETE FROM t WHERE id = 1",
+            "UPDATE t SET a = 1 WHERE id IN (SELECT id FROM u)",
+            "WITH c AS (SELECT 1) DELETE FROM t WHERE id IN (SELECT * FROM c)",
+            "SELECT * FROM t FOR UPDATE",
+            "SELECT * FROM t FOR NO KEY UPDATE",
+            "INSERT INTO t VALUES (1) ON CONFLICT (id) DO UPDATE SET a = 1",
+            "GRANT SELECT, UPDATE, DELETE ON t TO r",
+            "EXPLAIN DELETE FROM t",
+            "SELECT 'DROP TABLE t', \"delete\" FROM t",
+            "",
+        ] {
+            assert!(statement_risks(Postgres, sql).is_empty(), "{sql}");
+        }
+        let trigger = "CREATE TRIGGER g AFTER UPDATE ON t BEGIN DELETE FROM u; END";
+        assert!(statement_risks(Sqlite, trigger).is_empty());
+        let upsert = "INSERT INTO t VALUES (1) ON DUPLICATE KEY UPDATE a = 1";
+        assert!(statement_risks(Mysql, upsert).is_empty());
+        assert!(statement_risks(Mysql, "SELECT TRUNCATE(1.5, 0)").is_empty());
+    }
+
+    #[test]
+    fn risks_find_mssql_statements_without_separators() {
+        use Risk::*;
+        for (sql, expected) in [
+            ("SELECT 1 DROP TABLE t", vec![Drop]),
+            ("SELECT 1 DELETE FROM t", vec![DeleteAll]),
+            ("DELETE FROM t SELECT * FROM u WHERE a = 1", vec![DeleteAll]),
+            ("ALTER TABLE t DROP COLUMN c", vec![Alter]),
+            ("UPDATE STATISTICS t", vec![]),
+            (
+                "MERGE t USING u ON t.id = u.id WHEN MATCHED THEN DELETE",
+                vec![DeleteAll],
+            ),
+            ("GRANT ALTER ON SCHEMA::dbo TO r", vec![]),
+        ] {
+            assert_eq!(statement_risks(Mssql, sql), expected, "{sql}");
+        }
+    }
+
+    #[test]
+    fn explain_wraps_one_plannable_statement() {
+        let into = "UPDATE t SET a = 1 OUTPUT inserted.a INTO #x";
+        for (engine, sql, expected) in [
+            (Postgres, " -- c\nSELECT 1; ", Some("EXPLAIN SELECT 1")),
+            (
+                Sqlite,
+                "DELETE FROM t",
+                Some("EXPLAIN QUERY PLAN DELETE FROM t"),
+            ),
+            (
+                Mariadb,
+                "UPDATE t SET a = 1",
+                Some("EXPLAIN UPDATE t SET a = 1"),
+            ),
+            (Mssql, into, Some(into)),
+            (Postgres, "SELECT 1; SELECT 2", None),
+            (Postgres, "(ANALYZE) DELETE FROM t", None),
+            (Postgres, "ANALYZE t", None),
+            (Postgres, "EXPLAIN SELECT 1", None),
+            (Postgres, "DROP TABLE t", None),
+            (Postgres, "", None),
+            (Mysql, "SELECT 'a\\'; DELETE FROM t; -- '", None),
+            (Mssql, "SELECT 1 EXEC('DELETE FROM t')", None),
+            (Mssql, "SELECT 1 DROP TABLE t", None),
+        ] {
+            let got = explain_sql(engine, sql).map(|e| e.sql);
+            assert_eq!(got.as_deref(), expected, "{engine:?}: {sql}");
+        }
+        let writes = |engine: Engine, sql: &str| explain_sql(engine, sql).map(|e| e.writes);
+        assert_eq!(writes(Mysql, "WITH c AS (SELECT 1) SELECT 2"), Some(false));
+        assert_eq!(writes(Mysql, "DELETE FROM t"), Some(true));
+    }
+
+    #[test]
+    fn explain_on_mssql_takes_set_only_as_an_update_clause() {
+        let merge = "MERGE t USING u ON t.id = u.id WHEN MATCHED THEN UPDATE SET t.a = u.a";
+        for sql in ["UPDATE t SET a += 1, b = 2 WHERE id = 1", merge] {
+            assert!(explain_sql(Mssql, sql).is_some(), "{sql}");
+        }
+        for sql in [
+            "UPDATE t SET a = 1 SET SHOWPLAN_TEXT OFF DELETE FROM t",
+            "UPDATE t SET SHOWPLAN_TEXT OFF",
+            "UPDATE t SET a = 1 SET NOEXEC OFF",
+            "SELECT 1 SET PARSEONLY OFF",
+            "SELECT 1 SET FMTONLY OFF",
+            "SELECT 1 SET STATISTICS IO ON",
+            "SELECT 1 SET XACT_ABORT ON",
+        ] {
+            assert!(explain_sql(Mssql, sql).is_none(), "{sql}");
+        }
+    }
+
+    #[test]
+    fn risks_hold_under_either_mysql_string_escaping() {
+        let hidden = "SELECT 'a\\'; DROP TABLE t; -- '";
+        for engine in [Mysql, Mariadb] {
+            let split = split_with_risks(engine, hidden);
+            assert_eq!(split, [(0..hidden.len(), vec![Risk::Drop])], "{engine:?}");
+        }
+    }
+
+    #[test]
+    fn a_begin_outside_a_routine_body_never_hides_later_statements() {
+        let column = "CREATE TABLE t (begin int); DROP TABLE x;";
+        assert_eq!(pieces(Postgres, column).len(), 2);
+        assert_eq!(statement_risks(Postgres, column), [Risk::Drop]);
+        let named = "CREATE TABLE begin (a int); DROP TABLE x; END;";
+        assert_eq!(statement_risks(Mysql, named), [Risk::Drop]);
+        let open = "CREATE PROCEDURE p() BEGIN SELECT 1; DROP TABLE x;";
+        assert_eq!(statement_risks(Mysql, open), [Risk::Drop]);
+        let created = "CREATE TABLE t (begin int); SELECT 1";
+        assert!(!is_read_only_statement(Postgres, created));
+        assert!(!is_read_only_statement(Mysql, open));
+    }
+
+    #[test]
+    fn risks_see_statements_behind_executable_comments() {
+        use Risk::*;
+        for (engine, sql, expected) in [
+            (Mysql, "/*!40101 SET x=1 */ TRUNCATE t", vec![Truncate]),
+            (Mariadb, "/*M!100100 SET x=1 */ DROP TABLE t", vec![Drop]),
+            (Mysql, "/*!99999 EXPLAIN */ DELETE FROM t", vec![DeleteAll]),
+            (Mysql, "/*!99999 CREATE */ DROP TABLE t", vec![Drop]),
+        ] {
+            assert_eq!(statement_risks(engine, sql), expected, "{sql}");
         }
     }
 }

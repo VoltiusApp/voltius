@@ -39,10 +39,12 @@ vi.mock("../shared/SqlEditor", () => ({
   SqlEditor: () => <div data-testid="sql-editor" />,
   SqlPreview: () => null,
   runEditorSelection: vi.fn(),
+  formatBlock: () => null,
 }));
 
 import type { Connection } from "@/types";
 import { activeTab, useDatabaseStore } from "@/stores/databaseStore";
+import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import { useSessionStore } from "@/stores/sessionStore";
 import { MobileDatabaseScreen } from "./MobileDatabaseScreen";
 
@@ -65,7 +67,7 @@ test("Tools opens Import CSV full screen, and back returns to Tables keeping the
   show();
   fireEvent.click(screen.getByRole("button", { name: "database.tools.menu" }));
   const sheet = screen.getByRole("dialog", { name: "database.tools.menu" });
-  expect([...sheet.querySelectorAll("[data-mobile-db-tool-choice]")].map((row) => row.getAttribute("data-mobile-db-tool-choice"))).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table", "monitor"]);
+  expect([...sheet.querySelectorAll("[data-mobile-db-tool-choice]")].map((row) => row.getAttribute("data-mobile-db-tool-choice"))).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table", "new-table", "er-diagram", "monitor"]);
   fireEvent.click(sheet.querySelector('[data-mobile-db-tool-choice="import"]')!);
 
   const tool = toolScreen()!;
@@ -93,7 +95,7 @@ test("a table's action sheet opens Import CSV preset to that table", async () =>
   fireEvent.click(document.querySelector('[data-mobile-db-table-action="import"]')!);
 
   expect(toolHeader().getByText("public.orders")).toBeTruthy();
-  expect(activeTab(store()).tool).toEqual({ kind: "import", table: { schema: "public", table: "orders" } });
+  expect(activeTab(store()).tool).toEqual({ kind: "import", table: { schema: "public", table: "orders" }, schema: null });
 });
 
 test("a table's action sheet offers the dump preset to that table, and never the restore", async () => {
@@ -104,7 +106,7 @@ test("a table's action sheet offers the dump preset to that table, and never the
 
   const dump = document.querySelector<HTMLElement>('[data-mobile-db-tool="dump"]')!;
   expect(dump.querySelector("[data-db-dump]")).toBeTruthy();
-  expect(activeTab(store()).tool).toEqual({ kind: "dump", table: { schema: "public", table: "orders" } });
+  expect(activeTab(store()).tool).toEqual({ kind: "dump", table: { schema: "public", table: "orders" }, schema: null });
 });
 
 test("Tools targets the database the Tables view browses, every tool listed", () => {
@@ -116,9 +118,9 @@ test("Tools targets the database the Tables view browses, every tool listed", ()
   fireEvent.click(document.querySelector('[data-mobile-db-database="archive"]')!);
   fireEvent.click(screen.getByRole("button", { name: "database.tools.menu" }));
   const sheet = screen.getByRole("dialog", { name: "database.tools.menu" });
-  expect([...sheet.querySelectorAll("[data-mobile-db-tool-choice]")].map((row) => row.getAttribute("data-mobile-db-tool-choice"))).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table", "monitor"]);
+  expect([...sheet.querySelectorAll("[data-mobile-db-tool-choice]")].map((row) => row.getAttribute("data-mobile-db-tool-choice"))).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table", "new-table", "er-diagram", "monitor"]);
   fireEvent.click(sheet.querySelector('[data-mobile-db-tool-choice="restore"]')!);
-  expect(activeTab(store()).tool).toEqual({ kind: "restore", table: null });
+  expect(activeTab(store()).tool).toEqual({ kind: "restore", table: null, schema: null });
   expect(activeTab(store()).database).toBe("archive");
 });
 
@@ -146,4 +148,50 @@ test("a table the tool opens shows in Results", () => {
   act(() => { useDatabaseStore.getState().addTab(ID, { name: "orders", table: { schema: "public", table: "orders" } }); });
   expect(toolScreen()).toBeNull();
   expect(document.querySelector("[data-mobile-db-table-views]")).toBeTruthy();
+});
+
+test("tapping the greyed Relations pill of a database view shows why", () => {
+  useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "crm", status: "disconnected", type: "database" }] });
+  act(() => useDatabaseStore.getState().openTool(ID, "import"));
+  show();
+  act(() => {
+    useDatabaseStore.setState((s) => ({
+      sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: loadedSchemas([schemaNode({ tables: [tableNode("orders", { kind: "view" })] })]) } },
+    }));
+    useDatabaseStore.getState().addTab(ID, { name: "orders", table: { schema: "public", table: "orders" } });
+  });
+  const bar = within(document.querySelector<HTMLElement>("[data-mobile-db-table-views]")!);
+  const pill = bar.getByRole("button", { name: "database.table.views.relations" });
+  expect(pill.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.queryByText("database.table.relations.viewHasNone")).toBeNull();
+  fireEvent.click(pill);
+  expect(screen.getByText("database.table.relations.viewHasNone")).toBeTruthy();
+  expect(activeTab(store()).view).toBe("data");
+});
+
+test("tapping Show in ER diagram on a table's Relations says it is for desktop and opens nothing", () => {
+  useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "crm", status: "disconnected", type: "database" }] });
+  act(() => useDatabaseStore.getState().openTool(ID, "import"));
+  show();
+  act(() => {
+    useDatabaseStore.getState().addTab(ID, { name: "orders", table: { schema: "public", table: "orders" } });
+    useDatabaseStore.setState((s) => ({
+      sessions: {
+        ...s.sessions,
+        [ID]: {
+          ...s.sessions[ID],
+          tabs: s.sessions[ID].tabs.map((t) => (t.id === s.sessions[ID].activeTabId
+            ? { ...t, view: "relations" as const, details: { columns: [], indexes: [], constraints: [], comment: null, ddl: "" }, references: [] }
+            : t)),
+        },
+      },
+    }));
+  });
+  const bar = within(document.querySelector<HTMLElement>("[data-mobile-db-table-views]")!);
+  expect(document.querySelector("[data-db-relations-summary]")?.textContent).toBe("database.table.relations.summary");
+  const er = bar.getByRole("button", { name: "database.tools.er.show" });
+  expect(er.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(er);
+  expect(screen.getByText("database.tools.reason.desktopOnly")).toBeTruthy();
+  expect(activeTab(store()).tool).toBeNull();
 });

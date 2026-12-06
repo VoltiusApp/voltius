@@ -81,7 +81,7 @@ describe("plugin catalogue publish pipeline", () => {
     }
     expect(ids).not.toContain("docker");
     expect(ids.sort()).toEqual(
-      ["plugin-docker", "plugin-gist-sync", "plugin-monitoring", "plugin-process-manager", "plugin-proxmox"].sort(),
+      ["plugin-docker", "plugin-gist-sync", "plugin-kubernetes", "plugin-monitoring", "plugin-process-manager", "plugin-proxmox"].sort(),
     );
   });
 
