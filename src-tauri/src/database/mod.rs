@@ -671,7 +671,7 @@ fn refuse_write(read_only: bool, writes: impl FnOnce() -> bool) -> Result<(), Ap
 }
 
 /// libpq names the socket's directory; the server listens on `.s.PGSQL.<port>` inside it.
-fn socket_file(engine: Engine, path: &str, port: u16) -> String {
+pub(crate) fn socket_file(engine: Engine, path: &str, port: u16) -> String {
     let file = path.rsplit('/').next().unwrap_or_default();
     if matches!(engine, Engine::Postgres) && !file.starts_with(".s.PGSQL.") {
         format!("{}/.s.PGSQL.{port}", path.trim_end_matches('/'))
