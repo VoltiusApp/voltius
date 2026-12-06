@@ -252,7 +252,8 @@
       "openTable": "打开表",
       "tableActions": "表操作",
       "objectActions": "对象操作",
-      "running_other": "正在导出 {{table}}：{{n}} 行"
+      "running_other": "正在导出 {{table}}：{{n}} 行",
+      "cellsCut_other": "{{n}} 个值超过了 Excel 的 32,767 个字符上限，已被截断。"
     },
     "tabs": {
       "untitled": "查询 {{n}}",

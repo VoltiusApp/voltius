@@ -550,16 +550,90 @@ async fn check_export(reader: &mut dyn Session) {
         (ExportFormat::Csv, 1),
         (ExportFormat::Ndjson, 0),
         (ExportFormat::Sql, 0),
+        (ExportFormat::Html, 2),
+        (ExportFormat::Xlsx, 1),
     ] {
         let mut out = Vec::new();
         let mut reported = 0;
-        let written = export_table(reader, &table, format, &mut out, |n| reported = n)
+        let done = export_table(reader, &table, format, &mut out, |n| reported = n)
             .await
             .unwrap();
-        assert_eq!((written, reported), (5, 5), "{format:?}");
-        let lines = String::from_utf8(out).unwrap().lines().count();
+        assert_eq!((done.rows, reported), (5, 5), "{format:?}");
+        let lines = match format {
+            ExportFormat::Xlsx => first_sheet(out).matches("<row ").count(),
+            _ => String::from_utf8(out).unwrap().lines().count(),
+        };
         assert_eq!(lines, 5 + header, "{format:?}");
     }
+}
+
+fn first_sheet(xlsx: Vec<u8>) -> String {
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(xlsx)).unwrap();
+    let mut sheet = String::new();
+    let mut part = archive.by_name("xl/worksheets/sheet1.xml").unwrap();
+    part.read_to_string(&mut sheet).unwrap();
+    sheet
+}
+
+async fn check_typed_xlsx(case: &Case, session: &mut dyn Session) {
+    let (stamp, zoned) = match case.engine {
+        Engine::Postgres => (
+            "TIMESTAMP",
+            Some(("TIMESTAMPTZ", "'2024-02-29 12:00:00+00'")),
+        ),
+        Engine::Mysql | Engine::Mariadb => {
+            ("DATETIME", Some(("TIMESTAMP", "'2024-02-29 12:00:00'")))
+        }
+        Engine::Mssql => (
+            "DATETIME2",
+            Some(("DATETIMEOFFSET", "'2024-02-29 12:00:00 +02:00'")),
+        ),
+        Engine::Sqlite => ("DATETIME", None),
+    };
+    let day = r#" s="2"><v>45351</v></c>"#;
+    let noon = r#" s="3"><v>45351.5</v></c>"#;
+    let big = "123456789012345678901234567890";
+    let inline = format!(r#" t="inlineStr"><is><t>{big}</t></is></c>"#);
+    let mut columns = vec![
+        ("DATE", "'2024-02-29'", day.to_owned()),
+        (stamp, "'2024-02-29 12:00:00'", noon.to_owned()),
+    ];
+    if let Some((zoned, at)) = zoned {
+        columns.push((zoned, at, noon.to_owned()));
+    }
+    columns.push(("TIME", "'18:00:00'", r#" s="4"><v>0.75</v></c>"#.to_owned()));
+    columns.push(("DECIMAL(10,2)", "12.34", "><v>12.34</v></c>".to_owned()));
+    if case.engine != Engine::Sqlite {
+        columns.push(("DECIMAL(30,0)", big, inline));
+    }
+    let defs: Vec<String> = columns
+        .iter()
+        .enumerate()
+        .map(|(i, (ty, _, _))| format!("c{i} {ty}"))
+        .collect();
+    let values: Vec<&str> = columns.iter().map(|(_, value, _)| *value).collect();
+    collect(session, "DROP TABLE IF EXISTS voltius_live_x", EXEC).await;
+    let create = format!("CREATE TABLE voltius_live_x ({})", defs.join(", "));
+    collect(session, &create, EXEC).await;
+    let insert = format!("INSERT INTO voltius_live_x VALUES ({})", values.join(", "));
+    collect(session, &insert, EXEC).await;
+    let table = TableRef {
+        schema: String::new(),
+        table: "voltius_live_x".into(),
+        qualify: false,
+    };
+    let mut out = Vec::new();
+    export_table(session, &table, ExportFormat::Xlsx, &mut out, |_| {})
+        .await
+        .unwrap();
+    let sheet = first_sheet(out);
+    for (i, (ty, _, cell)) in columns.iter().enumerate() {
+        let letter = char::from(b'A' + i as u8);
+        let expected = format!("<c r=\"{letter}2\"{cell}");
+        assert!(sheet.contains(&expected), "{:?} {ty}: {sheet}", case.engine);
+    }
+    collect(session, "DROP TABLE voltius_live_x", EXEC).await;
 }
 
 const DUMPED: [&str; 3] = [
@@ -3193,6 +3267,7 @@ async fn suite(case: &Case) {
         "INSERT INTO voltius_live_t (id, name) VALUES (2, 'b'), (3, 'c'), (4, 'd'), (5, 'e')";
     collect(session.as_mut(), more, EXEC).await;
     check_export(guarded.as_mut()).await;
+    check_typed_xlsx(case, session.as_mut()).await;
     check_dump(case, session.as_mut(), guarded.as_mut()).await;
     check_diff(case, &opts, session.as_mut(), dir.path()).await;
     check_data_diff(case, &opts, session.as_mut(), dir.path()).await;

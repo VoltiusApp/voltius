@@ -269,7 +269,9 @@
       "tableActions": "Tablo işlemleri",
       "objectActions": "Nesne eylemleri",
       "running_one": "{{table}} dışa aktarılıyor: {{n}} satır",
-      "running_other": "{{table}} dışa aktarılıyor: {{n}} satır"
+      "running_other": "{{table}} dışa aktarılıyor: {{n}} satır",
+      "cellsCut_one": "{{n}} değer Excel'in 32.767 karakter sınırını aştığı için kısaltıldı.",
+      "cellsCut_other": "{{n}} değer Excel'in 32.767 karakter sınırını aştığı için kısaltıldı."
     },
     "tabs": {
       "untitled": "Sorgu {{n}}",

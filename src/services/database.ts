@@ -5,6 +5,7 @@ import { reportWakeStep } from "@/services/wakeOnLan";
 import { getSecret } from "@/services/vault";
 import { CONNECTION_SECRET_KEYS } from "@/services/teamVaultSecretKeys";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
+import type { BackendResultFormat } from "@/lib/database/export";
 import type { ResolvedJumpHost } from "@/services/credentials";
 import type { ProxySpec } from "@/services/proxy";
 import type { KnockSpec } from "@/services/portKnock";
@@ -115,15 +116,23 @@ export function dbTransactionState(sessionId: string, database: string | null): 
   return invoke("db_transaction_state", { sessionId, database });
 }
 
-export type DbTableExportFormat = "csv" | "ndjson" | "sql";
+export type DbTableExportFormat = "csv" | "ndjson" | "sql" | "xlsx" | "html";
 export interface DbTableName { schema: string; table: string; qualify: boolean }
+/** `cutCells` counts values longer than an Excel cell holds. */
+export interface DbExportDone { rows: number; cutCells: number }
 
-/** Streams the whole table to `path` in the backend; resolves to the row count. */
+/** Streams the whole table to `path` in the backend. */
 export function dbExportTable(
   sessionId: string, database: string | null, table: DbTableName, format: DbTableExportFormat, path: string,
   onProgress: (rows: number) => void,
-): Promise<number> {
+): Promise<DbExportDone> {
   return invoke("db_export_table", { sessionId, database, table, format, path, onProgress: new Channel<number>(onProgress) });
+}
+
+export function dbExportResults(
+  engine: DatabaseEngine, title: string, columns: readonly DbColumn[], rows: readonly DbValue[][], format: BackendResultFormat, path: string,
+): Promise<DbExportDone> {
+  return invoke("db_export_results", { engine, title, columns, rows, format, path });
 }
 
 function invokeWithProgress<R, P>(

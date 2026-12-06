@@ -269,7 +269,9 @@
       "tableActions": "Tabellenaktionen",
       "objectActions": "Objektaktionen",
       "running_one": "{{table}} wird exportiert: {{n}} Zeile",
-      "running_other": "{{table}} wird exportiert: {{n}} Zeilen"
+      "running_other": "{{table}} wird exportiert: {{n}} Zeilen",
+      "cellsCut_one": "{{n}} Wert war länger als die 32.767 Zeichen, die Excel fasst, und wurde gekürzt.",
+      "cellsCut_other": "{{n}} Werte waren länger als die 32.767 Zeichen, die Excel fasst, und wurden gekürzt."
     },
     "tabs": {
       "untitled": "Abfrage {{n}}",

@@ -303,7 +303,11 @@
       "running_one": "Export {{table}}: {{n}} řádek",
       "running_few": "Export {{table}}: {{n}} řádky",
       "running_many": "Export {{table}}: {{n}} řádku",
-      "running_other": "Export {{table}}: {{n}} řádků"
+      "running_other": "Export {{table}}: {{n}} řádků",
+      "cellsCut_one": "{{n}} hodnota byla delší než 32 767 znaků, které pojme Excel, a byla zkrácena.",
+      "cellsCut_few": "{{n}} hodnoty byly delší než 32 767 znaků, které pojme Excel, a byly zkráceny.",
+      "cellsCut_many": "{{n}} hodnoty byly delší než 32 767 znaků, které pojme Excel, a byly zkráceny.",
+      "cellsCut_other": "{{n}} hodnot bylo delších než 32 767 znaků, které pojme Excel, a bylo zkráceno."
     },
     "tabs": {
       "untitled": "Dotaz {{n}}",

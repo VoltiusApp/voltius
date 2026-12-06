@@ -8140,6 +8140,7 @@ dependencies = [
  "url",
  "uuid",
  "webpki-roots",
+ "zip",
 ]
 
 [[package]]
