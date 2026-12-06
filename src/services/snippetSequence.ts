@@ -1,4 +1,5 @@
-import { focusedWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { focusedWorkspaceWindow, runInWindow } from "@/stores/workspaceWindowScope";
+import { surfaceSessions } from "./tabActivation";
 import {
   sftpClose, fsExists, sftpExists, fsRename, sftpRename, fsDelete, sftpDelete,
 } from "@/services/sftp";
@@ -16,8 +17,6 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { allConnections } from "@/stores/connectionStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { ToastSeverity } from "@/plugins/api";
-import { useUIStore } from "@/stores/uiStore";
-import { useLayoutStore } from "@/stores/layoutStore";
 import { waitForConnectedSessionIds } from "@/components/shared/sessionPickerTargets";
 import i18n from "@/i18n";
 import type { Snippet, Connection, TerminalSession } from "@/types";
@@ -256,13 +255,6 @@ export async function resolveTerminalTargets(
   return { resolutions, openedSessionIds };
 }
 
-/** Surface freshly-connected saved-host sessions, mirroring the target picker. */
-function surfaceSessions(sessionIds: string[]): void {
-  useUIStore.getState().setActiveNav("terminal");
-  if (sessionIds.length > 1) useLayoutStore.getState().openSessions(sessionIds);
-  useSessionStore.getState().setActive(sessionIds[0]);
-}
-
 /** Build the dynamic-variable context for a single target. Resolved per target
  *  so `{{connection.*}}` vars differ across a fan-out (host, username, name).
  *  `clipboard` is shared across targets (read once per run). */
@@ -397,7 +389,8 @@ export async function runSnippetSequence(
   onPrompt: (p: SequencePrompt) => void,
   initialValues?: Record<string, string>,
 ): Promise<SequenceRunResult | "prompting"> {
-  const windowId = focusedWorkspaceWindow()?.id ?? null;
+  const origin = focusedWorkspaceWindow();
+  const windowId = origin?.id ?? null;
   const flat = flattenFromStore(snippet);
 
   // User-variable pass is one-shot (which vars prompt, modal preview): dynamic
@@ -425,11 +418,11 @@ export async function runSnippetSequence(
     const preFailures: TargetRunResult[] = [];
     if (needsTerminal(flat.steps)) {
       const { resolutions, openedSessionIds } = await resolveTerminalTargets(targets, {
-        connectMany: (ids) => useSessionStore.getState().connectMany(ids),
+        connectMany: (ids) => runInWindow(origin, () => useSessionStore.getState().connectMany(ids)),
         getSessions: () => useSessionStore.getState().sessions,
         subscribe: (listener) => useSessionStore.subscribe(listener),
       });
-      if (openedSessionIds.length > 0) surfaceSessions(openedSessionIds);
+      surfaceSessions(openedSessionIds, origin);
       opened = openedSessionIds;
       effectiveTargets = [];
       for (const r of resolutions) {

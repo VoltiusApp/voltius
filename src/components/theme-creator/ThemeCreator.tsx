@@ -28,6 +28,8 @@ import {
 import { formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { choiceHover } from "@/components/shared/selectableChip";
 import { searchMatcher } from "@/utils/search";
+import { matchShortcut } from "@/stores/shortcutStore";
+import { useWindowView, windowOf } from "@/stores/workspaceWindowScope";
 
 // ── CSS variable inspector ────────────────────────────────────────────────────
 
@@ -41,10 +43,10 @@ function scanElement(el: Element): Set<string> {
   for (const m of inline.matchAll(VAR_RE)) vars.add(m[1]);
 
   // Matched stylesheet rules
-  for (const sheet of document.styleSheets) {
+  for (const sheet of el.ownerDocument.styleSheets) {
     try {
       for (const rule of sheet.cssRules) {
-        if (!(rule instanceof CSSStyleRule)) continue;
+        if (!(rule instanceof windowOf(el).CSSStyleRule)) continue;
         try {
           if (!el.matches(rule.selectorText)) continue;
         } catch {
@@ -72,21 +74,21 @@ function fieldToVar(field: string): string {
   return "--t-" + field.replace(/([A-Z])/g, (_, c: string) => "-" + c.toLowerCase());
 }
 
-function findElementsUsingVar(varName: string): Element[] {
+function findElementsUsingVar(doc: Document, varName: string): Element[] {
   const selectors: string[] = [];
-  for (const sheet of document.styleSheets) {
+  for (const sheet of doc.styleSheets) {
     try {
       for (const rule of sheet.cssRules) {
-        if (!(rule instanceof CSSStyleRule)) continue;
+        if (!(rule instanceof windowOf(doc).CSSStyleRule)) continue;
         if (rule.cssText.includes(varName)) selectors.push(rule.selectorText);
       }
     } catch { /* cross-origin */ }
   }
   const matched = new Set<Element>();
   for (const sel of selectors) {
-    try { document.querySelectorAll(sel).forEach((el) => matched.add(el)); } catch { /* invalid */ }
+    try { doc.querySelectorAll(sel).forEach((el) => matched.add(el)); } catch { /* invalid */ }
   }
-  document.querySelectorAll("[style]").forEach((el) => {
+  doc.querySelectorAll("[style]").forEach((el) => {
     if ((el as HTMLElement).style.cssText.includes(varName)) matched.add(el);
   });
   return [...matched];
@@ -96,7 +98,7 @@ function findFields(el: Element): string[] {
   const found = new Set<string>();
   let node: Element | null = el;
   let depth = 0;
-  while (node && node !== document.body && depth < 5) {
+  while (node && node !== node.ownerDocument.body && depth < 5) {
     for (const v of scanElement(node)) found.add(varToField(v));
     node = node.parentElement;
     depth++;
@@ -268,17 +270,18 @@ const ESC_KBD = <kbd style={{ color: "var(--t-text-primary)" }} />;
 
 function VarSearchOverlay({ varName, onClose }: { varName: string; onClose: () => void }) {
   const [rects, setRects] = useState<DOMRect[]>([]);
+  const view = useWindowView();
 
   useEffect(() => {
-    const els = findElementsUsingVar(varName);
+    const els = findElementsUsingVar(view.document, varName);
     setRects(els.map((el) => el.getBoundingClientRect()));
-  }, [varName]);
+  }, [varName, view]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+    view.addEventListener("keydown", onKey, true);
+    return () => view.removeEventListener("keydown", onKey, true);
+  }, [onClose, view]);
 
   return createWindowPortal(
     <>
@@ -596,6 +599,7 @@ export default function ThemeCreator() {
   const { t } = useTranslation();
   const { themeCreatorOpen, themeCreatorEditId, closeThemeCreator } = useUIStore();
   const { getActiveTheme, saveCustomTheme, setTheme, customThemes } = useThemeStore();
+  const view = useWindowView();
 
   const panelRef = useRef<HTMLDivElement>(null);
   const [restoreThemeId, setRestoreThemeId] = useState<string | null>(null);
@@ -676,7 +680,8 @@ export default function ThemeCreator() {
   // Pick mode: intercept hover + click on document
   useEffect(() => {
     if (!pickMode) return;
-    document.body.style.cursor = "crosshair";
+    const doc = view.document;
+    doc.body.style.cursor = "crosshair";
 
     const onOver = (e: MouseEvent) => {
       setHoverRect((e.target as Element).getBoundingClientRect());
@@ -701,18 +706,18 @@ export default function ThemeCreator() {
       if (e.key === "Escape") { setPickMode(false); setHoverRect(null); }
     };
 
-    document.addEventListener("mouseover", onOver, true);
-    document.addEventListener("mousedown", onMouseDown, true);
-    document.addEventListener("click", onClick, true);
-    document.addEventListener("keydown", onKey, true);
+    doc.addEventListener("mouseover", onOver, true);
+    doc.addEventListener("mousedown", onMouseDown, true);
+    doc.addEventListener("click", onClick, true);
+    doc.addEventListener("keydown", onKey, true);
     return () => {
-      document.body.style.cursor = "";
-      document.removeEventListener("mouseover", onOver, true);
-      document.removeEventListener("mousedown", onMouseDown, true);
-      document.removeEventListener("click", onClick, true);
-      document.removeEventListener("keydown", onKey, true);
+      doc.body.style.cursor = "";
+      doc.removeEventListener("mouseover", onOver, true);
+      doc.removeEventListener("mousedown", onMouseDown, true);
+      doc.removeEventListener("click", onClick, true);
+      doc.removeEventListener("keydown", onKey, true);
     };
-  }, [pickMode]);
+  }, [pickMode, view]);
 
   const handleSave = useCallback(() => {
     const themed = draft.name.trim() ? draft : { ...draft, name: defaultThemeName() };
@@ -734,12 +739,12 @@ export default function ThemeCreator() {
     if (!themeCreatorOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !pickMode) { handleCancel(); return; }
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === "z") { e.preventDefault(); undo(); return; }
-      if ((e.ctrlKey || e.metaKey) && (e.key === "y" || (e.shiftKey && e.key === "z"))) { e.preventDefault(); redo(); }
+      if (matchShortcut("undo", e)) { e.preventDefault(); undo(); return; }
+      if (matchShortcut("redo", e)) { e.preventDefault(); redo(); }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [themeCreatorOpen, handleCancel, pickMode, undo, redo]);
+    view.addEventListener("keydown", onKeyDown);
+    return () => view.removeEventListener("keydown", onKeyDown);
+  }, [themeCreatorOpen, handleCancel, pickMode, undo, redo, view]);
 
   if (!themeCreatorOpen) return null;
 

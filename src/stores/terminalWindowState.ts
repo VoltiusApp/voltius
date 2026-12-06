@@ -1,4 +1,5 @@
-import type { NavItem, PageNavItem, RightPanelSection } from "./uiStore";
+import { isPageNav, type NavItem, type PageNavItem } from "./navItems.ts";
+import type { RightPanelSection } from "./uiStore";
 
 // Window membership is keyed by live session IDs. Split trees and tab ordering
 // stay in the existing layout store, so moving a split never copies its panes.
@@ -25,11 +26,10 @@ export interface WindowView {
   hostPanelPinned?: boolean;
 }
 
-const pageNames = ["hosts", "keychain", "port-forwarding", "snippets", "known-hosts", "members", "logs"];
 export function readWindowView(raw: unknown): WindowView | undefined {
   if (!raw || typeof raw !== "object") return;
   const v = raw as WindowView;
-  if (!pageNames.includes(v.lastPageNav) || (v.activeNav !== "terminal" && !pageNames.includes(v.activeNav))) return;
+  if (!isPageNav(v.lastPageNav) || (v.activeNav !== "terminal" && !isPageNav(v.activeNav))) return;
   return { activeNav: v.activeNav, lastPageNav: v.lastPageNav, homeView: v.homeView === true,
     sftpPanelOpen: v.sftpPanelOpen === true, selectedVaultIds: Array.isArray(v.selectedVaultIds)
       ? v.selectedVaultIds.filter((id) => typeof id === "string") : ["personal"],

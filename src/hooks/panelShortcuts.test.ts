@@ -11,13 +11,14 @@ describe("matchPanelShortcut", () => {
     ["h", "history"],
     ["s", "snippets"],
     ["t", "themes"],
-    ["n", "notes"],
+    ["m", "notes"],
   ])("Ctrl+Shift+%s opens %s", (k, section) => {
     expect(matchPanelShortcut(key(k))).toBe(section);
   });
 
   test("returns null for unrelated chords", () => {
-    expect(matchPanelShortcut(key("n", { shiftKey: false }))).toBeNull();
+    expect(matchPanelShortcut(key("m", { shiftKey: false }))).toBeNull();
+    expect(matchPanelShortcut(key("n"))).toBeNull();
     expect(matchPanelShortcut(key("q"))).toBeNull();
   });
 });

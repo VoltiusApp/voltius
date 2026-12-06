@@ -1528,6 +1528,7 @@
       "bindingRecordingTitle": "Pressione uma combinação de teclas ou Esc para cancelar",
       "bindingIdleTitle": "Clique para remarcar",
       "pressKey": "Pressione a tecla…",
+      "unbound": "Não definido",
       "conflict": "Conflito",
       "aliasTitle": "Atalho fixo — sempre ativo",
       "group": {
@@ -1553,6 +1554,10 @@
         "newTab": {
           "label": "Nova aba",
           "desc": "Ir para a visualização de hosts"
+        },
+        "newWindow": {
+          "label": "Nova janela",
+          "desc": "Abrir outra janela de espaço de trabalho"
         },
         "openLocalTerminal": {
           "label": "Abrir terminal local",

@@ -1773,6 +1773,7 @@
       "bindingRecordingTitle": "Stiskněte kombinaci kláves nebo Esc pro zrušení",
       "bindingIdleTitle": "Kliknutím změníte",
       "pressKey": "Stiskněte klávesu…",
+      "unbound": "Nenastaveno",
       "conflict": "Konflikt",
       "aliasTitle": "Pevná zkratka — vždy aktivní",
       "group": {
@@ -1798,6 +1799,10 @@
         "newTab": {
           "label": "Nová karta",
           "desc": "Přejít na zobrazení hostů"
+        },
+        "newWindow": {
+          "label": "Nové okno",
+          "desc": "Otevřít další okno pracovního prostoru"
         },
         "openLocalTerminal": {
           "label": "Otevřít místní terminál",

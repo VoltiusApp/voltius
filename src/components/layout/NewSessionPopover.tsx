@@ -23,6 +23,8 @@ import { useLocalShells } from "@/hooks/useLocalShells";
 import { useHostPingStore } from "@/stores/hostPingStore";
 import { useIsMobile } from "@/utils/platform";
 import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
+import { useShortcutHint } from "@/stores/shortcutStore";
+import { MenuShortcut } from "@/components/shared/ContextMenu";
 import type { Connection } from "@/types";
 
 interface NewSessionPopoverProps {
@@ -60,6 +62,7 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
   const shells = useLocalShells();
   // Android sandbox can't spawn a local PTY — hide local-shell launchers there.
   const isMobile = useIsMobile();
+  const newWindowHint = useShortcutHint("new-window");
 
   // One launcher per detected shell; fall back to a single default shell.
   const localShells: (ShellOption | null)[] = useMemo(
@@ -253,7 +256,8 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
       {!isMobile && <button className="flex items-center gap-2 w-full border-t border-(--t-border) px-3 py-2 text-sm text-(--t-text-secondary)"
         style={{ background: selected === rows.length - 1 ? "var(--t-border-hover)" : undefined }}
         onMouseEnter={() => setSelected(rows.length - 1)} onClick={() => activate({ kind: "new-window" })}>
-        <Icon icon="lucide:app-window" width={15} />{t("layout.terminalWindows.newWindow")}
+        <Icon icon="lucide:app-window" width={15} /><span className="flex-1 text-left">{t("layout.terminalWindows.newWindow")}</span>
+        {newWindowHint && <MenuShortcut>{newWindowHint}</MenuShortcut>}
       </button>}
     </div>,
     doc.body,

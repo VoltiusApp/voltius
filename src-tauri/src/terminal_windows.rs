@@ -17,6 +17,31 @@ pub fn request_window(app: &tauri::AppHandle) {
     let _ = app.emit_to("main", "workspace-window-requested", ());
 }
 
+#[cfg(target_os = "macos")]
+const NEW_WINDOW_MENU_ID: &str = "new-workspace-window";
+
+/// Tauri's default macOS menu, with New Window at the top of its Window menu.
+#[cfg(target_os = "macos")]
+pub fn with_new_window_menu(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem, WINDOW_SUBMENU_ID};
+    builder
+        .menu(|app| {
+            let menu = Menu::default(app)?;
+            if let Some(MenuItemKind::Submenu(window)) = menu.get(WINDOW_SUBMENU_ID) {
+                window.prepend_items(&[
+                    &MenuItem::with_id(app, NEW_WINDOW_MENU_ID, "New Window", true, None::<&str>)?,
+                    &PredefinedMenuItem::separator(app)?,
+                ])?;
+            }
+            Ok(menu)
+        })
+        .on_menu_event(|app, event| {
+            if event.id() == NEW_WINDOW_MENU_ID {
+                request_window(app);
+            }
+        })
+}
+
 #[tauri::command]
 pub fn take_window_requests(window: WebviewWindow) -> usize {
     if window.label() != "main" {

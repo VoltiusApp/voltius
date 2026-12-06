@@ -250,6 +250,11 @@ pub fn run() {
             .plugin(main_window::state_plugin());
     }
 
+    #[cfg(target_os = "macos")]
+    {
+        builder = terminal_windows::with_new_window_menu(builder);
+    }
+
     builder
         // A reload destroys the listener that would answer bridge requests.
         // Without this every in-flight request hangs until its timeout.
