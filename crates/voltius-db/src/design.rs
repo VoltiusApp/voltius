@@ -5,7 +5,7 @@ use crate::describe::{
 };
 use crate::diff::{
     catalog_rows, column_definition, compared, kept_extra, mysql_raw_default, normalise_type,
-    Change, Note, SchemaSnapshot, SnapshotObject,
+    type_parts, Change, DiffEntry, Note, SchemaSnapshot, SnapshotObject,
 };
 use crate::dump::check;
 use crate::export::string_literal as engine_literal;
@@ -15,7 +15,8 @@ use crate::session::{
     bound_rows, guarded, no_open_transaction, run_all, switches_now, Driver, Guard, Switch, Tx,
 };
 use crate::sql::{
-    bare_tokens, is_mysql, mentions, quote_ident, quote_qualified, requalify, split_statements,
+    bare_tokens, is_mysql, mentions, quote_ident, quote_qualified, quotes, requalify,
+    split_statements,
 };
 use crate::{DbError, DbErrorKind, Engine, Session, TableRef, Value};
 use serde::{Deserialize, Serialize};
@@ -72,6 +73,7 @@ pub struct DesignIndex {
 #[serde(rename_all = "camelCase")]
 pub struct DesignPlan {
     pub statements: Vec<String>,
+    pub script: Vec<String>,
     pub renames: Vec<Rename>,
     pub changes: Vec<Change>,
     pub notes: Vec<Note>,
@@ -90,6 +92,7 @@ impl DesignPlan {
             Vec::new()
         };
         Self {
+            script: statements.clone(),
             statements,
             notes,
             transactional: !mysql,
@@ -104,6 +107,12 @@ pub struct Rename {
     pub what: RenameKind,
     pub from: String,
     pub to: String,
+}
+
+impl Rename {
+    fn of_table_or_column(&self) -> bool {
+        matches!(self.what, RenameKind::Table | RenameKind::Column)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -263,13 +272,10 @@ fn dependent_views_sql(engine: Engine, table: &TableRef) -> Option<String> {
     }
 }
 
-/// What outside the table depends on it.
 #[derive(Default)]
 pub struct Dependents<'a> {
-    /// Same-schema tables whose foreign keys point at it.
     pub tables: &'a [SnapshotObject],
     pub views: Vec<String>,
-    /// SQLite views and other tables' triggers that read it, as SQL.
     pub readers: Vec<String>,
     pub other_schemas: Vec<String>,
 }
@@ -304,14 +310,16 @@ pub fn alter_plan(
         }
     };
     let diff = compared(&snapshot(&new), &snapshot(&after), true);
-    let changes: Vec<Change> = diff
+    let (own, others): (Vec<&DiffEntry>, Vec<&DiffEntry>) = diff
         .entries
         .iter()
-        .flat_map(|e| e.changes.clone())
-        .collect();
+        .partition(|e| e.object.table == table.table);
+    let changes: Vec<Change> = own.iter().flat_map(|e| e.changes.clone()).collect();
+    let also_changes: Vec<TableRef> = others.iter().map(|e| e.object.clone()).collect();
     let notes = || diff.entries.iter().flat_map(|e| &e.notes);
     let rebuild = notes().any(|n| *n == Note::SqliteRebuild);
-    let (statements, blocked, also_changes) = if rebuild {
+    let texts = described_texts(old, &new, &dependents, &found.readers);
+    let (statements, blocked) = if rebuild {
         let kept = design.columns.iter().zip(&pairs.columns);
         let kept =
             kept.filter_map(|(c, at)| at.map(|i| (old.columns[i].name.clone(), c.name.clone())));
@@ -329,11 +337,11 @@ pub fn alter_plan(
         let shape: Vec<String> = shape.chain(&found.readers).cloned().collect();
         let lost = lost_features(old);
         let blocked = if lost.is_empty() {
-            stale_rename(engine, &renames, &shape)
+            stale_rename(engine, &renames, &shape, &texts)
         } else {
             Some(Note::SqliteRebuildLoses { features: lost })
         };
-        (statements, blocked, Vec::new())
+        (statements, blocked)
     } else {
         let picked: Vec<usize> = (0..diff.entries.len()).collect();
         let mut later = diff.statements(&picked);
@@ -343,19 +351,19 @@ pub fn alter_plan(
             .filter(|c| !later.contains(c))
             .collect();
         later.extend(comments);
-        let blocked = stale_rename(engine, &renames, &later);
-        let rebuilt = |name: &str| {
-            let rebuilt = |c: &Change| matches!(c, Change::Rebuilt { table, .. } if table == name);
-            changes.iter().any(rebuilt)
-        };
-        let also_changes = dependents.iter().filter(|d| rebuilt(&d.table.table));
-        let also_changes = also_changes.map(|d| d.table.clone()).collect();
+        let blocked = referencing_mismatch(engine, table, &after, &new, &dependents)
+            .or_else(|| stale_rename(engine, &renames, &later, &texts));
         let mut statements: Vec<String> = renames
             .iter()
             .map(|r| rename_sql(engine, table, &after, r))
             .collect();
         statements.extend(later);
-        (statements, blocked, also_changes)
+        (statements, blocked)
+    };
+    let script = if rebuild {
+        rebuild_script(table, &statements)
+    } else {
+        statements.clone()
     };
 
     let mut plan = DesignPlan::new(engine, statements);
@@ -364,7 +372,10 @@ pub fn alter_plan(
             plan.notes.push(note.clone());
         }
     }
-    if !found.views.is_empty() {
+    let reshaped =
+        |c: &Change| matches!(c, Change::ColumnType { .. } | Change::ColumnRemoved { .. });
+    let reshaped = changes.iter().any(reshaped) || renames.iter().any(Rename::of_table_or_column);
+    if reshaped && !found.views.is_empty() {
         let views = Note::DependentViews { views: found.views };
         plan.notes.push(views);
     }
@@ -375,12 +386,65 @@ pub fn alter_plan(
         plan.notes.push(tables);
     }
     Ok(DesignPlan {
+        script,
         renames,
         changes,
         also_changes,
         rebuild,
         blocked,
         ..plan
+    })
+}
+
+fn described_texts<'a>(
+    old: &'a TableDetails,
+    new: &'a TableDetails,
+    dependents: &'a [SnapshotObject],
+    readers: &'a [String],
+) -> Vec<&'a str> {
+    let columns = new.columns.iter().flat_map(|c| [&c.default, &c.extra]);
+    let indexes = new.indexes.iter().map(|i| &i.definition);
+    let theirs = dependents.iter().flat_map(|d| &d.details.constraints);
+    let keys = new.constraints.iter().chain(theirs).map(|c| &c.definition);
+    let all = columns.chain(indexes).flatten().chain(keys);
+    let all = all.chain(&old.after_data).chain(readers);
+    all.map(String::as_str)
+        .filter(|t| !t.trim().is_empty())
+        .collect()
+}
+
+// MySQL re-adds a lifted key only if both ends share a type (string lengths aside), and nothing
+// rolls the drop back.
+fn referencing_mismatch(
+    engine: Engine,
+    table: &TableRef,
+    after: &TableDetails,
+    new: &TableDetails,
+    dependents: &[SnapshotObject],
+) -> Option<Note> {
+    if !is_mysql(engine) {
+        return None;
+    }
+    let ty = |details: &TableDetails, name: &str| {
+        let column = details.columns.iter().find(|c| c.name == name)?;
+        let ty = normalise_type(engine, &column.type_name);
+        let (base, _) = type_parts(&ty);
+        let sized = matches!(base.as_str(), "char" | "varchar" | "binary" | "varbinary");
+        Some(if sized { base } else { ty })
+    };
+    dependents.iter().find_map(|d| {
+        let keys = d.details.constraints.iter();
+        let keys = keys.filter_map(|c| Some((c, c.references.as_ref()?)));
+        let keys = keys.filter(|(_, r)| r.schema == table.schema && r.table == table.table);
+        let mut pairs = keys.flat_map(|(c, r)| c.columns.iter().zip(&r.columns));
+        let mismatch = pairs.find(|&(child, parent)| {
+            let now = ty(new, parent);
+            now.is_some() && now != ty(after, parent) && now != ty(&d.details, child)
+        })?;
+        Some(Note::ReferencingTypeMismatch {
+            table: d.table.table.clone(),
+            column: mismatch.0.clone(),
+        })
     })
 }
 
@@ -436,7 +500,6 @@ fn rowid_alias(details: &TableDetails) -> bool {
         .any(|c| c.name == *column)
 }
 
-/// What the table's CREATE says that a rebuild from its described details would drop.
 fn lost_features(old: &TableDetails) -> Vec<String> {
     let engine = Engine::Sqlite;
     let create = split_statements(engine, &old.ddl).into_iter().next();
@@ -463,7 +526,6 @@ fn lost_features(old: &TableDetails) -> Vec<String> {
     found
 }
 
-/// `kept` pairs each carried column's old name with its new one.
 pub(crate) fn sqlite_rebuild(
     table: &TableRef,
     from: &str,
@@ -542,10 +604,31 @@ pub async fn apply(
     session.run_design(&run, cancel).await
 }
 
-const BROKEN_KEYS: &str = "SELECT 1 FROM sqlite_master m, pragma_foreign_key_check(m.name) \
-    WHERE m.type = 'table' AND (m.name = ?1 COLLATE NOCASE OR EXISTS (\
-    SELECT 1 FROM pragma_foreign_key_list(m.name) f WHERE f.\"table\" = ?1 COLLATE NOCASE)) \
-    LIMIT 1";
+fn broken_keys(table: &str) -> String {
+    format!(
+        "SELECT 1 FROM sqlite_master m, pragma_foreign_key_check(m.name) \
+         WHERE m.type = 'table' AND (m.name = {table} COLLATE NOCASE OR EXISTS (\
+         SELECT 1 FROM pragma_foreign_key_list(m.name) f WHERE f.\"table\" = {table} COLLATE NOCASE)) \
+         LIMIT 1"
+    )
+}
+
+// legacy_alter_table: the copy's rename must not re-parse views reading the old table.
+fn rebuild_switches(during: bool) -> Vec<String> {
+    let legacy = Switch::LEGACY_ALTER_TABLE.to(during);
+    vec![Switch::SQLITE_FOREIGN_KEYS.to(!during), legacy]
+}
+
+fn rebuild_script(table: &TableRef, statements: &[String]) -> Vec<String> {
+    let (begin, commit) = Tx::new(Engine::Sqlite, false, false).ends();
+    let check = broken_keys(&engine_literal(Engine::Sqlite, &table.table));
+    let mut script = rebuild_switches(true);
+    script.push(begin.to_owned());
+    script.extend(statements.iter().cloned());
+    script.extend([check, commit.to_owned()]);
+    script.extend(rebuild_switches(false));
+    script
+}
 
 pub(crate) async fn run<D: Driver>(
     driver: &mut D,
@@ -556,8 +639,7 @@ pub(crate) async fn run<D: Driver>(
     no_open_transaction(driver).await?;
     let legacy = Switch::LEGACY_ALTER_TABLE;
     let (saved, switched) = match Switch::foreign_keys(engine) {
-        // legacy_alter_table: the copy's rename must not re-parse views reading the old table.
-        Some(keys) if run.rebuild => (vec![keys, legacy], vec![keys.to(false), legacy.to(true)]),
+        Some(keys) if run.rebuild => (vec![keys, legacy], rebuild_switches(true)),
         Some(keys) if !run.transactional => (vec![keys], Vec::new()),
         _ => (Vec::new(), Vec::new()),
     };
@@ -603,7 +685,7 @@ async fn every_statement<D: Driver>(
     result?;
     if run.rebuild {
         let table = Some(run.table.table.clone());
-        let (broken, _) = bound_rows(driver, BROKEN_KEYS, &[table]).await?;
+        let (broken, _) = bound_rows(driver, &broken_keys("?1"), &[table]).await?;
         if !broken.is_empty() {
             let message = format!(
                 "Rebuilding {} would leave rows that break a foreign key, so nothing was changed",
@@ -634,7 +716,6 @@ async fn each<D: Driver>(
     (statements.len() as u32, Ok(()))
 }
 
-/// For each designed item, the position of the described item it came from.
 struct Pairs {
     columns: Vec<Option<usize>>,
     constraints: Vec<Option<usize>>,
@@ -796,7 +877,7 @@ fn wanted(
         .map(|(c, at)| {
             let built = constraint_detail(engine, &retargeted(c));
             match at.map(|i| &after.constraints[i]) {
-                Some(d) if kept_constraint(engine, &built, d) => d.clone(),
+                Some(d) if kept_constraint(engine, c, &built, d) => d.clone(),
                 _ => built,
             }
         })
@@ -829,11 +910,19 @@ fn wanted(
     }
 }
 
-fn stale_rename(engine: Engine, renames: &[Rename], statements: &[String]) -> Option<Note> {
-    let stale = |r: &&Rename| {
-        let named = matches!(r.what, RenameKind::Table | RenameKind::Column);
-        named && statements.iter().any(|s| mentions(engine, s, &r.from))
+// Generated SQL quotes every name, so only described text can name the old one bare.
+fn stale_rename(
+    engine: Engine,
+    renames: &[Rename],
+    statements: &[String],
+    texts: &[&str],
+) -> Option<Note> {
+    let reads = |sql: &str, name: &str| {
+        let described = |t: &&str| sql.contains(*t) && mentions(engine, t, name);
+        quotes(engine, sql, name) || texts.iter().any(described)
     };
+    let stale =
+        |r: &&Rename| r.of_table_or_column() && statements.iter().any(|s| reads(s, &r.from));
     let found = renames.iter().find(stale)?;
     Some(Note::RenameThenChange {
         column: found.from.clone(),
@@ -852,7 +941,6 @@ fn renamed(renames: &mut Vec<Rename>, what: RenameKind, from: &str, to: &str) ->
     differs
 }
 
-/// Whether the engine renames a constraint of `kind`, or an index when `None`, in place.
 fn renames_in_place(engine: Engine, kind: Option<ConstraintKind>) -> bool {
     match engine {
         Engine::Sqlite => false,
@@ -878,18 +966,32 @@ fn kept_index(design: &DesignIndex, described: &IndexDetail) -> bool {
 }
 
 // MySQL names every primary key PRIMARY, whatever it is given.
-fn kept_constraint(engine: Engine, built: &ConstraintDetail, described: &ConstraintDetail) -> bool {
+fn kept_constraint(
+    engine: Engine,
+    design: &DesignConstraint,
+    built: &ConstraintDetail,
+    described: &ConstraintDetail,
+) -> bool {
     let primary = built.kind == ConstraintKind::PrimaryKey;
     let named = built.name == described.name || (is_mysql(engine) && primary);
-    let textual = matches!(
-        built.kind,
-        ConstraintKind::Check | ConstraintKind::Exclusion
-    );
+    let written = match described.kind {
+        ConstraintKind::Check => Some(check_body(&described.definition)),
+        ConstraintKind::Exclusion => Some(described.definition.trim()),
+        _ => None,
+    };
+    let expression = design.expression.as_deref().map(str::trim);
     built.kind == described.kind
         && named
         && built.columns == described.columns
         && built.references == described.references
-        && (!textual || built.definition == described.definition)
+        && written.is_none_or(|w| expression == Some(w))
+}
+
+// The designer edits what is inside CHECK ( ); a definition with more around it stays whole.
+pub(crate) fn check_body(definition: &str) -> &str {
+    let inner = definition.strip_prefix("CHECK (");
+    let inner = inner.and_then(|d| d.strip_suffix(')'));
+    inner.unwrap_or(definition).trim()
 }
 
 fn rename_sql(engine: Engine, table: &TableRef, after: &TableDetails, rename: &Rename) -> String {
@@ -962,7 +1064,8 @@ pub(crate) fn identity_extra(engine: Engine) -> Option<&'static str> {
 
 fn is_identity(extra: Option<&str>) -> bool {
     let extra = extra.unwrap_or_default().to_ascii_uppercase();
-    extra.contains("IDENTITY") || extra.contains("AUTO_INCREMENT")
+    let identity = extra.contains("AS IDENTITY") || extra.starts_with("IDENTITY(");
+    identity || extra.contains("AUTO_INCREMENT")
 }
 
 pub(crate) fn column_detail(
@@ -1467,10 +1570,7 @@ mod tests {
             comment: c.comment.clone(),
         });
         let expression = |c: &ConstraintDetail| match c.kind {
-            Check => {
-                let inner = c.definition.strip_prefix("CHECK (");
-                inner.and_then(|d| d.strip_suffix(')')).map(str::to_owned)
-            }
+            Check => Some(check_body(&c.definition).to_owned()),
             Exclusion => Some(c.definition.clone()),
             _ => None,
         };
@@ -1608,6 +1708,7 @@ mod tests {
         assert_eq!(plan.renames, [rename]);
         assert!(plan.changes.is_empty() && plan.blocked.is_none());
         assert!(plan.transactional);
+        assert_eq!(plan.script, plan.statements);
     }
 
     #[test]
@@ -1772,7 +1873,35 @@ mod tests {
         );
         let also: Vec<&str> = plan.also_changes.iter().map(|t| t.table.as_str()).collect();
         assert_eq!(also, ["child"]);
+        let retyped = Change::ColumnType {
+            column: "id".into(),
+            from: "integer".into(),
+            to: "bigint".into(),
+        };
+        assert_eq!(plan.changes, [retyped]);
         assert_eq!(plan.blocked, None);
+    }
+
+    #[test]
+    fn mysql_retype_of_a_referenced_column_is_blocked() {
+        let (old, child) = parent_and_child();
+        let mut design = draft(on("public", "parent"), &old);
+        design.columns[0].type_name = "bigint".into();
+        let planned = |child: &SnapshotObject| {
+            let found = Dependents {
+                tables: std::slice::from_ref(child),
+                ..Dependents::default()
+            };
+            alter_plan(Mysql, &old, &design, found).unwrap()
+        };
+        let mismatch = Note::ReferencingTypeMismatch {
+            table: "child".into(),
+            column: "parent_id".into(),
+        };
+        assert_eq!(planned(&child).blocked, Some(mismatch));
+        let mut wide = child.clone();
+        wide.details.columns[0].type_name = "bigint".into();
+        assert_eq!(planned(&wide).blocked, None);
     }
 
     #[test]
@@ -1960,13 +2089,18 @@ mod tests {
             default: Some("CURRENT_TIMESTAMP".into()),
             ..column("at", "timestamp")
         };
-        design.columns.extend([quoted, now]);
+        let called = DesignColumn {
+            default: Some("NOW()".into()),
+            ..column("seen", "datetime")
+        };
+        design.columns.extend([quoted, now, called]);
         assert_eq!(
             altered(Mysql, &old, &design).statements,
             [
                 "SET FOREIGN_KEY_CHECKS=0",
                 "ALTER TABLE `t` ADD COLUMN `c` varchar(10) NOT NULL DEFAULT 'it''s'",
                 "ALTER TABLE `t` ADD COLUMN `at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP",
+                "ALTER TABLE `t` ADD COLUMN `seen` datetime NOT NULL DEFAULT (NOW())",
                 "SET FOREIGN_KEY_CHECKS=1",
             ]
         );
@@ -2022,6 +2156,17 @@ mod tests {
         );
         assert!(plan.rebuild && plan.notes.is_empty() && plan.blocked.is_none());
         assert_eq!(plan.renames.len(), 1);
+        let opening = [
+            "PRAGMA foreign_keys=0",
+            "PRAGMA legacy_alter_table=1",
+            "BEGIN",
+        ];
+        assert_eq!(plan.script[..3], opening);
+        assert_eq!(plan.script[3..8], plan.statements[..]);
+        let closing = [broken_keys("'t'"), "COMMIT".into()];
+        assert_eq!(plan.script[8..10], closing);
+        let after = ["PRAGMA foreign_keys=1", "PRAGMA legacy_alter_table=0"];
+        assert_eq!(plan.script[10..], after);
 
         old.after_data =
             vec!["CREATE TRIGGER t_added AFTER INSERT ON t BEGIN SELECT new.a; END".into()];
@@ -2311,5 +2456,157 @@ mod tests {
             column: "name".into(),
         };
         assert_eq!(rebuilt.blocked, Some(stale));
+    }
+
+    #[test]
+    fn check_written_beyond_its_body_is_kept_as_is() {
+        let written = "CHECK ((a > 0)) NOT VALID";
+        let old = TableDetails {
+            constraints: vec![keyed(Check, Some("t_a_check"), &["a"], written)],
+            ..one(Postgres, "a", "integer")
+        };
+        let design = draft(on("public", "t"), &old);
+        assert_eq!(design.constraints[0].expression.as_deref(), Some(written));
+        let plan = altered(Postgres, &old, &design);
+        assert!(plan.statements.is_empty(), "{plan:?}");
+        assert_eq!(check_body("CHECK ((a > 0))"), "(a > 0)");
+    }
+
+    #[test]
+    fn renamed_keyword_columns_are_not_read_in_generated_sql() {
+        let two = |engine, name: &str, ty: &str| {
+            let columns = vec![
+                catalog_column(name, ty, false, None),
+                catalog_column("x", ty, false, None),
+            ];
+            catalogued(engine, plain(columns))
+        };
+        let old = two(Postgres, "type", "integer");
+        let mut design = draft(on("public", "t"), &old);
+        design.columns[0].name = "kind".into();
+        design.columns[1].type_name = "bigint".into();
+        let plan = altered(Postgres, &old, &design);
+        assert_eq!(
+            plan.statements,
+            [
+                "ALTER TABLE \"public\".\"t\" RENAME COLUMN \"type\" TO \"kind\"",
+                "ALTER TABLE \"public\".\"t\" ALTER COLUMN \"x\" TYPE bigint USING \"x\"::bigint",
+            ]
+        );
+        assert_eq!(plan.blocked, None);
+
+        let old = two(Mssql, "name", "int");
+        let mut design = draft(on("dbo", "t"), &old);
+        design.columns[0].name = "label".into();
+        design.columns[1].comment = Some("note".into());
+        let plan = altered(Mssql, &old, &design);
+        assert_eq!(plan.statements.len(), 2, "{plan:?}");
+        assert_eq!(plan.blocked, None);
+    }
+
+    #[test]
+    fn dependent_views_are_noted_only_for_reshaping_changes() {
+        let old = one(Postgres, "a", "integer");
+        let views = || Dependents {
+            views: vec!["v".into()],
+            ..Dependents::default()
+        };
+        let note = Note::DependentViews {
+            views: vec!["v".into()],
+        };
+        let mut design = draft(on("public", "t"), &old);
+        design.comment = Some("People".into());
+        let plan = alter_plan(Postgres, &old, &design, views()).unwrap();
+        assert!(!plan.notes.contains(&note), "{plan:?}");
+        design.columns[0].type_name = "bigint".into();
+        let plan = alter_plan(Postgres, &old, &design, views()).unwrap();
+        assert!(plan.notes.contains(&note), "{plan:?}");
+    }
+
+    #[test]
+    fn identity_is_read_from_its_own_spellings_only() {
+        for extra in [
+            "GENERATED BY DEFAULT AS IDENTITY",
+            "auto_increment",
+            "IDENTITY(1,1)",
+        ] {
+            assert!(is_identity(Some(extra)), "{extra}");
+        }
+        for extra in [
+            "GENERATED ALWAYS AS (identity_no * 2) STORED",
+            "DEFAULT_GENERATED",
+        ] {
+            assert!(!is_identity(Some(extra)), "{extra}");
+        }
+    }
+
+    #[tokio::test]
+    async fn sqlite_drops_a_plain_column_in_place() {
+        let (_dir, mut session) = seeded(&[
+            "CREATE TABLE t (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+             a TEXT CHECK (a <> ''), b TEXT, c TEXT UNIQUE)",
+            "CREATE INDEX t_b ON t (b)",
+            "INSERT INTO t (a, b, c) VALUES ('x', 'y', 'z')",
+        ])
+        .await;
+        let (_, mut design) = designed_on(session.as_mut(), "t").await;
+        design.columns.retain(|c| c.name != "b");
+        design.indexes.retain(|i| i.name != "t_b");
+        let cancel = AtomicBool::new(false);
+        let planned = plan(session.as_mut(), &design, &cancel).await.unwrap();
+        assert!(!planned.rebuild && planned.blocked.is_none(), "{planned:?}");
+        assert_eq!(
+            planned.statements,
+            [
+                "DROP INDEX IF EXISTS \"t_b\"",
+                "ALTER TABLE \"t\" DROP COLUMN \"b\"",
+            ]
+        );
+        let drops = Note::DropsColumnData { column: "b".into() };
+        assert!(planned.notes.contains(&drops), "{planned:?}");
+        let outcome = apply(session.as_mut(), &design, &planned.statements, &cancel);
+        assert_eq!(outcome.await.unwrap().done, 2);
+        let rows = query(session.as_mut(), "SELECT id, a, c FROM t").await;
+        let text = |v: &str| Value::Text(v.into());
+        assert_eq!(rows, [[Value::Int(1), text("x"), text("z")]]);
+
+        let (_, mut design) = designed_on(session.as_mut(), "t").await;
+        design.columns.retain(|c| c.name != "c");
+        design
+            .indexes
+            .retain(|i| !i.columns.contains(&"c".to_owned()));
+        let unique = plan(session.as_mut(), &design, &cancel).await.unwrap();
+        assert!(unique.rebuild, "{unique:?}");
+    }
+
+    #[tokio::test]
+    async fn sqlite_rebuild_script_runs_by_hand() {
+        let (_dir, mut session) = seeded(&[
+            "CREATE TABLE parent (id INTEGER PRIMARY KEY, name TEXT)",
+            "CREATE TABLE child (id INTEGER PRIMARY KEY, \
+             parent_id INTEGER REFERENCES parent (id) ON DELETE CASCADE)",
+            "CREATE VIEW parent_names AS SELECT name FROM parent",
+            "INSERT INTO parent VALUES (1, 'a'), (2, 'b')",
+            "INSERT INTO child VALUES (1, 1), (2, 2)",
+            "PRAGMA foreign_keys=1",
+        ])
+        .await;
+        let (_, mut design) = designed_on(session.as_mut(), "parent").await;
+        design.columns[1].type_name = "VARCHAR(20)".into();
+        let cancel = AtomicBool::new(false);
+        let planned = plan(session.as_mut(), &design, &cancel).await.unwrap();
+        assert!(planned.rebuild, "{planned:?}");
+        for sql in &planned.script {
+            assert!(query(session.as_mut(), sql).await.is_empty(), "{sql}");
+        }
+        let counts = "SELECT (SELECT count(*) FROM child), (SELECT count(*) FROM parent_names)";
+        assert_eq!(
+            query(session.as_mut(), counts).await,
+            [vec![Value::Int(2); 2]]
+        );
+        let keys = query(session.as_mut(), "PRAGMA foreign_keys").await;
+        assert_eq!(keys, [[Value::Int(1)]]);
+        let (details, _) = designed_on(session.as_mut(), "parent").await;
+        assert_eq!(details.columns[1].type_name, "VARCHAR(20)");
     }
 }

@@ -8,9 +8,9 @@ use voltius_db::{
     CopyMode, CopyNote, CopyPlan, CopyRequest, CopySummary, CsvFormat, DataDiffRequest,
     DataDiffSummary, DbError, DbErrorKind, DesignColumn, DesignConstraint, DesignIndex,
     DesignOutcome, DesignPlan, DiffEntry, DiffKind, DumpObject, DumpRequest, EditTarget, Engine,
-    ExecOptions, ExportFormat, FilterOp, ImportColumn, ImportRequest, IncomingKey, ObjectKind,
-    ObjectRef, Origin, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary, RoutineKind,
-    RowChange, RowDiffKind, RowFilter, RowValues, RowsRequest, SchemaDiff, SchemaNode,
+    ExecOptions, ExportFormat, FilterOp, ImportColumn, ImportRequest, IncomingKey, Note,
+    ObjectKind, ObjectRef, Origin, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary,
+    RoutineKind, RowChange, RowDiffKind, RowFilter, RowValues, RowsRequest, SchemaDiff, SchemaNode,
     SchemaSnapshot, SchemaTree, Session, SortKey, TableDesign, TableDetails, TableKind, TableRef,
     TlsMode, TlsOptions, Transport, TxState, Value, ValueKind,
 };
@@ -1996,8 +1996,20 @@ async fn check_design(session: &mut dyn Session, schema: &str) {
     let code = |c: &str| vec![Value::Text(c.into())];
     assert_eq!(children, [code("a"), code("b")], "{engine:?}");
 
-    let again = planned(session, &anchored(altered, &after)).await;
+    let current = anchored(altered, &after);
+    let again = planned(session, &current).await;
     assert!(again.statements.is_empty(), "{engine:?}: {again:#?}");
+    if matches!(engine, Engine::Mysql | Engine::Mariadb) {
+        let mut widened = current;
+        let code = widened.columns.iter_mut().filter(|c| c.name == "code");
+        code.for_each(|c| c.type_name = "INT".into());
+        let mismatch = Note::ReferencingTypeMismatch {
+            table: child.into(),
+            column: "parent_code".into(),
+        };
+        let plan = planned(session, &widened).await;
+        assert_eq!(plan.blocked, Some(mismatch), "{engine:?}: {plan:#?}");
+    }
     drop_designed(session).await;
 }
 

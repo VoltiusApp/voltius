@@ -20,11 +20,8 @@ pub enum DbErrorKind {
     NotFound,
     NotExplainable,
     Unsupported,
-    /// The table changed since it was read.
     Stale,
-    /// A plan made again no longer matches the one previewed.
     Changed,
-    /// The plan's notes forbid running it.
     Blocked,
     Other,
 }

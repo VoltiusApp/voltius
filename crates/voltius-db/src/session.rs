@@ -102,7 +102,6 @@ pub trait Session: Send {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(RestoreProgress) + Send),
     ) -> Result<RestoreSummary, DbError>;
-    /// Runs a table design's statements: in one transaction unless the engine commits each DDL.
     async fn run_design(
         &mut self,
         run: &DesignRun,
@@ -281,7 +280,6 @@ pub(crate) async fn no_open_transaction<D: Driver>(driver: &mut D) -> Result<(),
     Ok(())
 }
 
-/// A session-wide on/off setting: the query that reads it and the statement that sets it.
 #[derive(Clone, Copy)]
 pub(crate) struct Switch {
     read: &'static str,
@@ -294,16 +292,18 @@ impl Switch {
         set: "PRAGMA legacy_alter_table",
     };
 
+    pub(crate) const SQLITE_FOREIGN_KEYS: Self = Self {
+        read: "PRAGMA foreign_keys",
+        set: "PRAGMA foreign_keys",
+    };
+
     pub(crate) fn foreign_keys(engine: Engine) -> Option<Self> {
         match engine {
             Engine::Mysql | Engine::Mariadb => Some(Self {
                 read: "SELECT @@FOREIGN_KEY_CHECKS",
                 set: "SET FOREIGN_KEY_CHECKS",
             }),
-            Engine::Sqlite => Some(Self {
-                read: "PRAGMA foreign_keys",
-                set: "PRAGMA foreign_keys",
-            }),
+            Engine::Sqlite => Some(Self::SQLITE_FOREIGN_KEYS),
             Engine::Postgres | Engine::Mssql => None,
         }
     }
@@ -313,7 +313,6 @@ impl Switch {
     }
 }
 
-/// The statements that put each switch back as it is now.
 pub(crate) async fn switches_now<D: Driver>(
     driver: &mut D,
     switches: &[Switch],
@@ -326,7 +325,6 @@ pub(crate) async fn switches_now<D: Driver>(
     Ok(resets)
 }
 
-/// Runs every statement even after one fails, and returns the first failure.
 pub(crate) async fn run_all<D: Driver>(
     driver: &mut D,
     statements: &[String],
@@ -387,6 +385,10 @@ impl Tx {
             restore,
             refuse_open,
         }
+    }
+
+    pub(crate) fn ends(self) -> (&'static str, &'static str) {
+        (self.begin, self.commit)
     }
 
     pub(crate) fn lenient(self, engine: Engine) -> Self {
