@@ -1060,6 +1060,12 @@
       "replaceMessage": "Every existing row of {{table}} is deleted first, then the source's rows are copied.",
       "noOthers": "No database to copy into: connect to another database, or show more databases on this connection",
       "planAgain": "Plan again"
+    },
+    "design": {
+      "reason": {
+        "identitySqlite": "SQLite numbers a column itself only when it is an INTEGER PRIMARY KEY",
+        "identityMssql": "SQL Server can't add or remove identity on an existing column"
+      }
     }
   }
 }

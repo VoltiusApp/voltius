@@ -1192,6 +1192,12 @@
       "replaceMessage": "Všechny existující řádky {{table}} se nejprve smažou, pak se zkopírují řádky zdroje.",
       "noOthers": "Žádná databáze ke kopírování: připojte se k jiné databázi nebo zobrazte víc databází tohoto připojení",
       "planAgain": "Naplánovat znovu"
+    },
+    "design": {
+      "reason": {
+        "identitySqlite": "SQLite čísluje sloupec sám, jen když je to INTEGER PRIMARY KEY",
+        "identityMssql": "SQL Server nemůže přidat ani odebrat identitu u existujícího sloupce"
+      }
     }
   }
 }

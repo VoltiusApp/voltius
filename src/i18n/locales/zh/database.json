@@ -994,6 +994,12 @@
       "replaceMessage": "会先删除 {{table}} 的所有现有行，然后复制源中的行。",
       "noOthers": "没有可复制到的数据库：请连接到其他数据库，或在此连接上显示更多数据库",
       "planAgain": "重新规划"
+    },
+    "design": {
+      "reason": {
+        "identitySqlite": "SQLite 仅在列为 INTEGER PRIMARY KEY 时才自动编号",
+        "identityMssql": "SQL Server 无法为现有列添加或移除标识（IDENTITY）"
+      }
     }
   }
 }

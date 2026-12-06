@@ -1060,6 +1060,12 @@
       "replaceMessage": "Önce {{table}} tablosunun tüm mevcut satırları silinir, ardından kaynağın satırları kopyalanır.",
       "noOthers": "Kopyalanacak veritabanı yok: başka bir veritabanına bağlanın ya da bu bağlantıda daha fazla veritabanı gösterin",
       "planAgain": "Yeniden planla"
+    },
+    "design": {
+      "reason": {
+        "identitySqlite": "SQLite bir sütunu yalnızca INTEGER PRIMARY KEY olduğunda kendisi numaralandırır",
+        "identityMssql": "SQL Server mevcut bir sütuna kimlik (IDENTITY) ekleyemez veya kaldıramaz"
+      }
     }
   }
 }

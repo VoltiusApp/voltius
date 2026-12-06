@@ -1126,6 +1126,12 @@
       "replaceMessage": "Todas as linhas existentes de {{table}} são excluídas primeiro e depois as linhas da origem são copiadas.",
       "noOthers": "Nenhum banco de dados para onde copiar: conecte-se a outro banco de dados ou mostre mais bancos de dados nesta conexão",
       "planAgain": "Planejar de novo"
+    },
+    "design": {
+      "reason": {
+        "identitySqlite": "O SQLite só numera uma coluna sozinho quando ela é uma INTEGER PRIMARY KEY",
+        "identityMssql": "O SQL Server não pode adicionar nem remover a identidade de uma coluna existente"
+      }
     }
   }
 }

@@ -1060,6 +1060,12 @@
       "replaceMessage": "Alle bestehenden Zeilen von {{table}} werden zuerst gelöscht, dann werden die Zeilen der Quelle kopiert.",
       "noOthers": "Keine Datenbank zum Hineinkopieren: Verbinde dich mit einer anderen Datenbank oder zeige mehr Datenbanken dieser Verbindung an",
       "planAgain": "Erneut planen"
+    },
+    "design": {
+      "reason": {
+        "identitySqlite": "SQLite nummeriert eine Spalte nur selbst, wenn sie ein INTEGER PRIMARY KEY ist",
+        "identityMssql": "SQL Server kann IDENTITY bei einer bestehenden Spalte weder hinzufügen noch entfernen"
+      }
     }
   }
 }
