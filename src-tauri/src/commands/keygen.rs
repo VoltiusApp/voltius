@@ -1,6 +1,8 @@
-use rand::RngCore;
+use getrandom::rand_core::{Rng, UnwrapErr};
+use getrandom::SysRng;
+use russh::keys::ssh_key::private::{KeypairData, RsaKeypair};
+use russh::keys::ssh_key::{Algorithm, Cipher, EcdsaCurve, Kdf, LineEnding, PrivateKey};
 use serde::Serialize;
-use ssh_key::{Algorithm, Cipher, EcdsaCurve, Kdf, LineEnding, PrivateKey};
 use tokio::task::spawn_blocking;
 
 #[derive(Serialize)]
@@ -36,7 +38,6 @@ fn derive_public_key(private_key: &str, passphrase: Option<&str>) -> Result<Stri
         .map_err(|_| ERR_INVALID.to_string())
 }
 
-// ssh-key 0.6 has no PPK reader; the one russh authenticates with does.
 fn ppk_public_key(ppk: &str, passphrase: Option<&str>) -> Result<String, String> {
     let encrypted = ppk
         .lines()
@@ -51,7 +52,7 @@ fn ppk_public_key(ppk: &str, passphrase: Option<&str>) -> Result<String, String>
     } else {
         ERR_INVALID
     };
-    russh::keys::PrivateKey::from_ppk(ppk, passphrase)
+    PrivateKey::from_ppk(ppk, passphrase)
         .map_err(|_| failed.to_string())?
         .public_key()
         .to_openssh()
@@ -79,7 +80,6 @@ pub struct CertificateInfo {
     pub matches_key: Option<bool>,
 }
 
-// russh's ssh-key, not 0.6: 0.6 refuses valid_before = u64::MAX, OpenSSH's "forever".
 fn certificate_info(
     certificate: &str,
     public_key: Option<&str>,
@@ -122,7 +122,7 @@ pub async fn generate_ssh_keypair(
     rounds: Option<u32>,
 ) -> Result<GeneratedKeyPair, String> {
     spawn_blocking(move || {
-        let mut rng = rand::thread_rng();
+        let mut rng = UnwrapErr(SysRng);
 
         let (private_key, key_type_label) = match key_type.as_str() {
             "ed25519" => {
@@ -147,12 +147,9 @@ pub async fn generate_ssh_keypair(
             "rsa" => {
                 let key_bits = bits.unwrap_or(4096) as usize;
                 let label = format!("RSA {key_bits}");
-                let rsa_priv =
-                    rsa::RsaPrivateKey::new(&mut rng, key_bits).map_err(|e| e.to_string())?;
-                let keypair =
-                    ssh_key::private::RsaKeypair::try_from(rsa_priv).map_err(|e| e.to_string())?;
-                let key = PrivateKey::new(ssh_key::private::KeypairData::Rsa(keypair), "")
-                    .map_err(|e| e.to_string())?;
+                let keypair = RsaKeypair::random(&mut rng, key_bits).map_err(|e| e.to_string())?;
+                let key =
+                    PrivateKey::new(KeypairData::Rsa(keypair), "").map_err(|e| e.to_string())?;
                 (key, label)
             }
 
@@ -169,7 +166,7 @@ pub async fn generate_ssh_keypair(
                 let ssh_cipher = match cipher.as_deref().unwrap_or("aes256-ctr") {
                     "aes256-gcm" => Cipher::Aes256Gcm,
                     "aes128-ctr" => Cipher::Aes128Ctr,
-                    "3des-cbc" => Cipher::TDesCbc,
+                    "3des-cbc" => Cipher::TdesCbc,
                     _ => Cipher::Aes256Ctr,
                 };
                 let kdf_rounds = rounds.unwrap_or(16);
@@ -203,7 +200,7 @@ pub async fn generate_ssh_keypair(
 
 #[cfg(test)]
 pub(crate) fn ed25519_pem(passphrase: Option<&str>) -> (String, String) {
-    let mut rng = rand::thread_rng();
+    let mut rng = UnwrapErr(SysRng);
     let key = PrivateKey::random(&mut rng, Algorithm::Ed25519).unwrap();
     let public = key.public_key().to_openssh().unwrap();
     let pem = match passphrase {
