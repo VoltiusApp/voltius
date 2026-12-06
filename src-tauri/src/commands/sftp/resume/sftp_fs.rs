@@ -627,8 +627,7 @@ mod live {
     }
 
     async fn ssh(c: &Container) -> Handle<SshClient> {
-        let mapped = String::from_utf8(docker(&["port", &c.0, "2222"]).stdout).unwrap();
-        let port: u16 = mapped.trim().rsplit(':').next().unwrap().parse().unwrap();
+        let port = c.host_port("2222");
         let deadline = Instant::now() + Duration::from_secs(60);
         loop {
             let known_hosts = Arc::new(KnownHostsStore::new());
