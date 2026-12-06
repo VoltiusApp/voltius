@@ -365,16 +365,19 @@
       "menu": "Trouver des bases de données…",
       "importFromHost": "Importer depuis un hôte…",
       "title": "Bases de données sur {{host}}",
-      "searching": "Recherche de conteneurs de bases de données sur {{host}}…",
-      "emptyTitle": "Aucun conteneur de base de données en cours d'exécution",
-      "emptyBody": "Recherche les conteneurs PostgreSQL, MySQL, MariaDB et SQL Server avec Docker ou Podman.",
+      "searching": "Recherche de bases de données sur {{host}}…",
+      "emptyTitle": "Aucune base de données trouvée",
+      "emptyBody": "Recherche les conteneurs PostgreSQL, MySQL, MariaDB et SQL Server avec Docker ou Podman, ainsi que PostgreSQL, MySQL et MariaDB installés sur l'hôte.",
       "retry": "Réessayer",
       "via": {
         "published": "port publié, via {{host}}",
         "container": "adresse du conteneur sur {{network}}, recherchée sur {{host}} à chaque connexion",
-        "hostNetwork": "réseau de l'hôte, via {{host}}"
+        "hostNetwork": "réseau de l'hôte, via {{host}}",
+        "native": "via {{host}}"
       },
       "noAddress": "Aucune adresse joignable depuis l'hôte",
+      "native": "Installée sur l'hôte",
+      "containersSkipped": "Les conteneurs n'ont pas été recherchés : {{reason}}",
       "rootless": "Podman sans root : l'hôte ne peut pas joindre les adresses des conteneurs. Publiez le port pour l'importer, par exemple :",
       "duplicate": "Déjà importée",
       "saved": "Importée",

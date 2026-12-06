@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Export query results and whole tables to Excel (.xlsx) and HTML, on desktop and mobile; dates and decimals arrive in Excel as real values. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Server monitor for PostgreSQL, MySQL, MariaDB and SQL Server: live sessions and running queries, locks and who blocks whom, with Cancel query and End session behind a confirmation, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Users and privileges for PostgreSQL, MySQL, MariaDB and SQL Server: users, roles and logins with their memberships and grants; create, drop, change password, enable or disable login, grant and revoke, each confirmed with the SQL it runs, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- "Find databases…" also finds PostgreSQL, MySQL and MariaDB installed directly on the host, one host per server, and works on hosts without Docker. When `~/.my.cnf` or `~/.pgpass` holds a login that works over TCP, the host comes with it.
 
 ### Fixed
 

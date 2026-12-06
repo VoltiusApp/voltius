@@ -8,7 +8,7 @@ import { prepareSshDial } from "@/services/sftpTarget";
 import { cancelAuthPrompt, withConnectPrompts } from "@/services/authPrompt";
 import { reportWakeStep } from "@/services/wakeOnLan";
 import { allConnections } from "@/stores/connectionStore";
-import { importRows, type DiscoveredDatabase, type DiscoveredHost, type DiscoveryRow } from "@/components/database/discovery/discovery";
+import { importRows, type DiscoveredHost, type DiscoveryResult, type DiscoveryRow } from "@/components/database/discovery/discovery";
 import type { Connection } from "@/types";
 
 const ERROR_CODES = ["docker_permission_denied", "docker_not_found", "docker_daemon_down", "docker_timeout"];
@@ -16,11 +16,11 @@ const FAILED = "docker_failed: ";
 
 /** Runs on `sessionId`, an open terminal's connection to `source`, when given. Else signs in on a connection of its
  *  own that closes when done, reporting `ssh-step-{discoveryId}` and asking its questions under `discoveryId`. */
-export async function discoverDatabases(source: Connection, discoveryId: string, sessionId: string | undefined): Promise<DiscoveredDatabase[]> {
+export async function discoverDatabases(source: Connection, discoveryId: string, sessionId: string | undefined): Promise<DiscoveryResult> {
   const engine = dockerEngineFor(source.id) ?? null;
-  if (sessionId) return invoke<DiscoveredDatabase[]>("docker_discover_databases", { discoveryId, sessionId, engine });
+  if (sessionId) return invoke<DiscoveryResult>("docker_discover_databases", { discoveryId, sessionId, engine });
   const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(source, reportWakeStep(`ssh-step-${discoveryId}`, source.host));
-  return withConnectPrompts("ssh-auth-prompt", discoveryId, source, true, () => invoke<DiscoveredDatabase[]>("docker_discover_databases", {
+  return withConnectPrompts("ssh-auth-prompt", discoveryId, source, true, () => invoke<DiscoveryResult>("docker_discover_databases", {
     discoveryId,
     jumpHosts: [...jumpHosts, toJumpHost(source.host, source.port, creds, source.username)],
     proxy: proxy ?? null,
