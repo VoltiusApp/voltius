@@ -376,7 +376,7 @@
       "title": "Bases de dados em {{host}}",
       "searching": "A procurar bases de dados em {{host}}…",
       "emptyTitle": "Nenhuma base de dados encontrada",
-      "emptyBody": "Procura contentores PostgreSQL, MySQL, MariaDB e SQL Server com Docker ou Podman, e PostgreSQL, MySQL e MariaDB instalados no anfitrião.",
+      "emptyBody": "Procura PostgreSQL, MySQL, MariaDB e SQL Server, em contentores Docker ou Podman e instalados no anfitrião.",
       "retry": "Tentar novamente",
       "via": {
         "published": "porta publicada, através de {{host}}",
@@ -386,6 +386,7 @@
       },
       "noAddress": "Nenhum endereço alcançável a partir do anfitrião",
       "native": "Instalada no anfitrião",
+      "nativeUncertain": "Instalada no anfitrião, ou porta publicada de um contentor",
       "containersSkipped": "Os contentores não foram procurados: {{reason}}",
       "rootless": "Podman sem root: o anfitrião não alcança os endereços dos contentores. Publique a porta para a importar, por exemplo:",
       "duplicate": "Já importada",

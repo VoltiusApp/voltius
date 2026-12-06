@@ -395,7 +395,7 @@
       "title": "Databáze na {{host}}",
       "searching": "Hledám databáze na {{host}}…",
       "emptyTitle": "Nenalezeny žádné databáze",
-      "emptyBody": "Hledá kontejnery PostgreSQL, MySQL, MariaDB a SQL Server v Dockeru nebo Podmanu a také PostgreSQL, MySQL a MariaDB nainstalované přímo na hostiteli.",
+      "emptyBody": "Hledá PostgreSQL, MySQL, MariaDB a SQL Server v kontejnerech Dockeru nebo Podmanu i nainstalované přímo na hostiteli.",
       "retry": "Zkusit znovu",
       "via": {
         "published": "publikovaný port, přes {{host}}",
@@ -405,6 +405,7 @@
       },
       "noAddress": "Žádná adresa dostupná z hostitele",
       "native": "Nainstalováno na hostiteli",
+      "nativeUncertain": "Nainstalováno na hostiteli, nebo publikovaný port kontejneru",
       "containersSkipped": "Kontejnery nebyly prohledány: {{reason}}",
       "rootless": "Podman bez roota: hostitel nedosáhne na adresy kontejnerů. Pro import publikujte port, například:",
       "duplicate": "Již importováno",

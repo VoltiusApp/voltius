@@ -357,7 +357,7 @@
       "title": "Databases on {{host}}",
       "searching": "Looking for databases on {{host}}…",
       "emptyTitle": "No databases found",
-      "emptyBody": "Looks for PostgreSQL, MySQL, MariaDB and SQL Server containers with Docker or Podman, and for PostgreSQL, MySQL and MariaDB installed on the host.",
+      "emptyBody": "Looks for PostgreSQL, MySQL, MariaDB and SQL Server, in Docker or Podman containers and installed on the host.",
       "retry": "Try again",
       "via": {
         "published": "published port, through {{host}}",
@@ -367,6 +367,7 @@
       },
       "noAddress": "No address the host can reach",
       "native": "Installed on the host",
+      "nativeUncertain": "Installed on the host, or a container's published port",
       "containersSkipped": "Containers weren't searched: {{reason}}",
       "rootless": "Rootless Podman: the host can't reach container addresses. Publish the port to import it, for example:",
       "duplicate": "Already imported",
