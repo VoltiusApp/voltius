@@ -16,6 +16,7 @@ import { useTerminalCwdStore } from "./terminalCwdStore";
 import { getToggle } from "./toggleSettingsStore";
 import { getScrollOffset, subscribeTerminalScroll } from "@/hooks/useTerminal";
 import { isTeamConnection } from "@/services/teamConnectionIds";
+import { addQuitHook } from "@/services/appQuit";
 
 interface WorkspaceSnapshotState {
   snapshot: WorkspaceSnapshot | null;
@@ -119,7 +120,7 @@ export function startWorkspaceSnapshotSync(): void {
   ));
   const flushPending = () => { if (timer !== null) writeNow(); };
   window.addEventListener("pagehide", flushPending);
-  window.addEventListener("voltius:before-quit", flushPending);
+  addQuitHook(flushPending);
   useUIStore.subscribe((s, prev) => {
     if (s.activeNav !== prev.activeNav || s.homeView !== prev.homeView || s.sftpPanelOpen !== prev.sftpPanelOpen
       || s.rightPanelOpen !== prev.rightPanelOpen || s.rightPanelSection !== prev.rightPanelSection

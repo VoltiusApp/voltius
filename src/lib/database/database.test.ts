@@ -3,6 +3,7 @@ import type { DbColumn, DbValue } from "@/services/database";
 import { cellText, columnKind, columnWidths, typeFamily } from "./values";
 import { cardTitle, filterRows, matchRanges, toTsv } from "./results";
 import { defaultSchemaOf, quoteIdent, sqlNamespace, statementAt, tableSelectSql } from "./sql";
+import { schemaNode, tableNode } from "./schemaTestFixtures";
 
 const text = (v: string): DbValue => ({ t: "text", v });
 const int = (v: number): DbValue => ({ t: "int", v });
@@ -41,6 +42,11 @@ describe("columnKind", () => {
     expect(columnKind(col("n", "BIGINT UNSIGNED"), [], 0)).toBe("number");
   });
 
+  it("shows booleans monospaced, but not integers stored in a boolean column", () => {
+    expect(columnKind(col("paid", "bool"), [[{ t: "bool", v: true }]], 0)).toBe("mono");
+    expect(columnKind(col("paid", "BOOLEAN"), [[int(1)]], 0)).toBe("number");
+  });
+
   it("keeps timestamps and bytes monospaced and the rest as text", () => {
     expect(columnKind(col("at", "timestamptz"), [[text("2026-12-01")]], 0)).toBe("mono");
     expect(columnKind(col("span", "interval"), [], 0)).toBe("mono");
@@ -61,6 +67,12 @@ describe("columnWidths", () => {
     const measure = (s: string) => s.length * 10;
     const [, status] = columnWidths([col("id"), col("status_code", "timestamptz")], [[int(1), NULL]], ["number", "mono"], measure);
     expect(status).toBe(110 + 4 + 110 + 16 + 4);
+  });
+
+  it("leaves room for the dot before a boolean", () => {
+    const measure = (s: string) => s.length * 20;
+    const [paid] = columnWidths([col("p", "b")], [[{ t: "bool", v: false }]], ["mono"], measure);
+    expect(paid).toBe(100 + 10 + 16 + 4);
   });
 });
 
@@ -90,6 +102,10 @@ describe("toTsv", () => {
   it("writes a header and quotes fields holding tabs, newlines or quotes", () => {
     const tsv = toTsv([col("id"), col("note")], [[int(1), text('a\tb')], [NULL, text('say "hi"')]]);
     expect(tsv).toBe('id\tnote\n1\t"a\tb"\n\t"say ""hi"""');
+  });
+
+  it("leaves the header out without columns", () => {
+    expect(toTsv(null, [[int(1), text("a")], [NULL, text("b")]])).toBe("1\ta\n\tb");
   });
 });
 
@@ -143,8 +159,8 @@ describe("statementAt", () => {
 describe("schema completion", () => {
   const tree = {
     schemas: [
-      { name: "audit", tables: [] },
-      { name: "public", tables: [{ name: "orders", kind: "table" as const, columns: [{ name: "id", type_name: "bigint", nullable: false, primary_key: true, generated: false, comparable: true }] }] },
+      schemaNode({ name: "audit" }),
+      schemaNode({ tables: [tableNode("orders", { columns: [{ name: "id", type_name: "bigint", nullable: false, primary_key: true, generated: false, comparable: true }] })] }),
     ],
   };
 
@@ -155,7 +171,11 @@ describe("schema completion", () => {
 
   it("prefers the engine's default schema", () => {
     expect(defaultSchemaOf("postgres", tree)).toBe("public");
-    expect(defaultSchemaOf("mysql", tree)).toBe("audit");
     expect(defaultSchemaOf("postgres", null)).toBeUndefined();
+  });
+
+  it("falls back to the first schema holding tables, else the first one", () => {
+    expect(defaultSchemaOf("mysql", tree)).toBe("public");
+    expect(defaultSchemaOf("mysql", { schemas: [tree.schemas[0]] })).toBe("audit");
   });
 });

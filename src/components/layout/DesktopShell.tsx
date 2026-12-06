@@ -1,6 +1,4 @@
 import { useHostPingPolling } from "@/hooks/useHostPingPolling";
-import { useEffect } from "react";
-import { ensureQuitHandler } from "@/plugins/runtime";
 import { usePfToastBridge } from "@/hooks/usePfToastBridge";
 import { TerminalWindowHost } from "./TerminalWindowHost";
 import TitleBar from "@/components/layout/TitleBar";
@@ -24,7 +22,6 @@ import { PasswordManagerChangesHost } from "@/components/password-managers/Passw
 import { usePasswordManagerChecks } from "@/components/password-managers/usePasswordManagerChecks";
 
 export default function DesktopShell() {
-  useEffect(() => { void ensureQuitHandler().catch(() => {}); }, []);
   usePfToastBridge();
   usePasswordManagerChecks();
   useHostPingPolling();

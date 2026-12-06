@@ -34,6 +34,7 @@ function makePorts(over: Partial<DatabasePorts> = {}) {
     ],
     connection: (id) => CONNECTIONS[id] as Connection | undefined,
     schema: vi.fn(async () => ({ schemas: [] })),
+    databases: vi.fn(async () => ({ default: "shop", names: ["shop", "billing"], complete: true })),
     split: vi.fn(async (_engine: string, sql: string) => sql.split(";").filter((s) => s.trim()).map((): [number, number] => [0, 1])),
     run: vi.fn(async () => RESULT),
     subscribe: () => () => {},
@@ -66,7 +67,7 @@ describe("databases domain", () => {
   it("runs a query as the tab's agent run, whatever the connection allows", async () => {
     const { ports, api } = makePorts();
     const result = await api.query("db1", "SELECT * FROM orders", 50);
-    expect(ports.run).toHaveBeenCalledWith("db1", "postgres", "SELECT * FROM orders", 50);
+    expect(ports.run).toHaveBeenCalledWith("db1", "postgres", "SELECT * FROM orders", 50, null);
     expect(result).toEqual({
       columns: [{ name: "id", type_name: "int4" }, { name: "raw", type_name: "bytea" }],
       rows: [[1, "0xbeef"], [null, null]],
@@ -97,12 +98,41 @@ describe("databases domain", () => {
     await expect(api.query("missing", "SELECT 1")).rejects.toThrow(/no open database tab/);
     expect(ports.schema).not.toHaveBeenCalled();
     expect(await api.schema("db1")).toEqual({ schemas: [] });
+    expect(ports.schema).toHaveBeenLastCalledWith("db1", null);
+  });
+
+  it("runs on the named database, and on the host's own when omitted", async () => {
+    const { ports, api } = makePorts();
+    await api.query("db1", "SELECT 1", 5, "billing");
+    expect(ports.run).toHaveBeenLastCalledWith("db1", "postgres", "SELECT 1", 5, "billing");
+    await api.query("db1", "SELECT 1", 5);
+    expect(ports.run).toHaveBeenLastCalledWith("db1", "postgres", "SELECT 1", 5, null);
+    await api.schema("db1", "billing");
+    expect(ports.schema).toHaveBeenLastCalledWith("db1", "billing");
+  });
+
+  it("exports a table from the named database", async () => {
+    const { ports, api } = makePorts();
+    await api.export("db1", { table: { schema: "public", name: "invoices", limit: 2 } }, "csv", "billing");
+    expect(ports.run).toHaveBeenCalledWith("db1", "postgres", 'SELECT * FROM "public"."invoices" LIMIT 3;', 2, "billing");
+  });
+
+  it("lists the databases of a connected tab", async () => {
+    const { ports, api } = makePorts();
+    expect(await api.databases("db1")).toEqual({ default: "shop", names: ["shop", "billing"], complete: true });
+    await expect(api.databases("db2")).rejects.toThrow(/connecting, not connected/);
+    expect(ports.databases).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands back a port's refusal of a database the host doesn't show", async () => {
+    const { api } = makePorts({ run: vi.fn(async () => { throw new Error("not shown; see Databases in the host's settings"); }) });
+    await expect(api.query("db1", "SELECT 1", 5, "secret")).rejects.toThrow(/Databases/);
   });
 
   it("exports a table through the read-only path, one row past the limit to tell truncation", async () => {
     const { ports, api } = makePorts();
     const result = await api.export("db1", { table: { schema: "sales", name: "orders", limit: 2 } }, "csv");
-    expect(ports.run).toHaveBeenCalledWith("db1", "postgres", 'SELECT * FROM "sales"."orders" LIMIT 3;', 2);
+    expect(ports.run).toHaveBeenCalledWith("db1", "postgres", 'SELECT * FROM "sales"."orders" LIMIT 3;', 2, null);
     expect(result).toEqual({ format: "csv", rows: 2, truncated: true, binaryPreviews: false, content: "id,raw\r\n1,0xbeef\r\n,\r\n" });
   });
 

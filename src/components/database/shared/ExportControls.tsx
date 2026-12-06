@@ -1,23 +1,29 @@
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import type { DbTableExportFormat } from "@/services/database";
-import { isBusy, useDatabaseStore, type DbResult, type DbSessionState } from "@/stores/databaseStore";
-import { EXPORT_FORMAT, RESULT_EXPORT_FORMATS, TABLE_EXPORT_FORMATS, hasBytePreviews, type ResultExportFormat } from "@/lib/database/export";
+import type { DbTableExportFormat, DbValue } from "@/services/database";
+import { isBusy, useDatabaseStore, type DbQueryTab, type DbResult, type DbSessionState } from "@/stores/databaseStore";
+import {
+  EXPORT_FORMAT, RESULT_EXPORT_FORMATS, TABLE_EXPORT_FORMATS, hasBytePreviews, hasTextPreviews, type ResultExportFormat,
+} from "@/lib/database/export";
 import type { TableRef } from "@/lib/database/sql";
 import { formatNumber } from "@/utils/localeFormat";
 import type { ContextMenuItem } from "@/components/shared/ContextMenu";
 
-export interface ActionChoice { key: string; label: string; icon: string; disabledReason?: string; danger?: boolean; run: () => void }
+export interface ActionChoice { key: string; label: string; icon: string; disabledReason?: string; danger?: boolean; divider?: boolean; run: () => void }
 
 export const menuItems = (choices: ActionChoice[]): ContextMenuItem[] =>
-  choices.map((c) => ({ label: c.label, icon: c.icon, disabledReason: c.disabledReason, danger: c.danger, onClick: c.run }));
+  choices.map((c) => ({ label: c.label, icon: c.icon, disabledReason: c.disabledReason, danger: c.danger, divider: c.divider, onClick: c.run }));
 
-export function resultsExportHeader(t: TFunction, result: DbResult) {
+/** Text previews can't be completed without a primary key to find their rows by. */
+export const keepsPreviews = (tab: DbQueryTab, rows: readonly DbValue[][]) => !tab.browse?.key.length && hasTextPreviews(rows);
+
+export function resultsExportHeader(t: TFunction, tab: DbQueryTab, result: DbResult) {
   const n = result.rows.length;
   const notes = [
     result.summary?.truncated && t("database.export.truncated"),
     hasBytePreviews(result.rows) && t("database.export.bytePreview"),
+    keepsPreviews(tab, result.rows) && t("database.table.previewsKept"),
   ];
   return {
     title: t("database.export.resultsTitle", { count: n, n: formatNumber(n) }),
@@ -35,20 +41,24 @@ export function useResultsExportChoices(sessionId: string): ActionChoice[] {
   }));
 }
 
+/** Why the connection can't take on a query or export now. */
+export function busyReason(t: TFunction, session: DbSessionState | undefined, connected: boolean): string | undefined {
+  if (!connected) return t("database.workspace.status.disconnected");
+  return !session || isBusy(session) ? t("database.export.busy") : undefined;
+}
+
 export function useTableExportChoices(
   sessionId: string, session: DbSessionState | undefined, connected: boolean,
-): (ref: TableRef) => ActionChoice[] {
+): (ref: TableRef, database: string | null) => ActionChoice[] {
   const { t } = useTranslation();
   const exportTable = useDatabaseStore((s) => s.exportTable);
-  const disabledReason = !connected
-    ? t("database.workspace.status.disconnected")
-    : !session || isBusy(session) ? t("database.export.busy") : undefined;
-  return (ref) => TABLE_EXPORT_FORMATS.map((format: DbTableExportFormat) => ({
+  const disabledReason = busyReason(t, session, connected);
+  return (ref, database) => TABLE_EXPORT_FORMATS.map((format: DbTableExportFormat) => ({
     key: format,
     label: t("database.export.tableAs", { format: EXPORT_FORMAT[format].label }),
     icon: "lucide:file-down",
     disabledReason,
-    run: () => void exportTable(sessionId, ref, format),
+    run: () => void exportTable(sessionId, ref, format, database),
   }));
 }
 

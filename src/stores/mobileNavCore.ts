@@ -1,5 +1,5 @@
 /** Pure mobile navigation state machine — no React/zustand so it's node-testable. */
-import type { NewObjectPlacement } from "@/types";
+import type { KubernetesPodRef, NewObjectPlacement } from "@/types";
 import type { SnippetDraft } from "@/stores/snippetStore";
 
 export type MobileTab = "hosts" | "terminal" | "snippets" | "sftp" | "more";
@@ -23,7 +23,8 @@ export type MobileScreen =
   | { kind: "database"; sessionId: string; connectionId: string }
   /** A terminal side panel (`useTerminalPanels` id), for the session it was opened from. */
   | { kind: "panel"; section: string; sessionId: string }
-  | { kind: "panel-docker-logs"; sessionId: string; containerId: string; containerName: string };
+  | { kind: "panel-docker-logs"; sessionId: string; containerId: string; containerName: string }
+  | { kind: "panel-kubernetes-logs"; sessionId: string; pod: KubernetesPodRef; previous: boolean };
 
 export type MobileSheet =
   | { kind: "vault-switcher" }
@@ -42,6 +43,10 @@ export interface MobileNavState {
 }
 
 export const initialMobileNavState: MobileNavState = { tab: "hosts", stack: [], sheet: null };
+
+/** The database sessions whose screen is on `from` but not on `to`: leaving it closes them. */
+export const droppedDatabaseSessions = (from: readonly MobileScreen[], to: readonly MobileScreen[]): string[] =>
+  from.flatMap((s) => (s.kind === "database" && !to.some((x) => x.kind === "database" && x.sessionId === s.sessionId) ? [s.sessionId] : []));
 
 /**
  * Hardware back: close sheet → pop stack → return to hosts tab → unhandled

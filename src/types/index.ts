@@ -161,11 +161,16 @@ export interface DatabaseSettings {
   database?: string;
   tls_mode?: DatabaseTlsMode;
   ca_pem?: string;
+  /** Its private key is a secret of the host (`key:<id>`), never stored here. */
+  client_cert_pem?: string;
   read_only?: boolean;
   environment?: DatabaseEnvironment;
   sqlite_path?: string;
   /** Reached on the container's current address, looked up on the last jump host at connect time. */
   container?: DatabaseContainer;
+  /** Absent on a host saved before the setting: only its own database. */
+  show_all_databases?: boolean;
+  shown_databases?: string[];
 }
 
 export interface DatabaseContainer {
@@ -379,9 +384,16 @@ export type ContainerEngine = "docker" | "podman";
 
 export type ContainerTarget =
   | { kind: "docker"; containerId: string; lxcVmid?: number; engine?: ContainerEngine }
-  | { kind: "lxc"; vmid: number };
+  | { kind: "lxc"; vmid: number }
+  | { kind: "kubernetes"; namespace: string; pod: string; container: string; lxcVmid?: number };
 
 export type ContainerExec = ContainerTarget & { parentSessionId: string };
+
+export interface KubernetesPodRef {
+  namespace: string;
+  pod: string;
+  container: string;
+}
 
 /** A vault option for context menu move/copy actions. id is the stored team ID or "personal". */
 export interface VaultOption {
@@ -410,6 +422,7 @@ export type SnippetStep =
 /** Marks a snippet as a saved database query; `connection_id` absent means every database host. */
 export interface SnippetDatabaseScope {
   connection_id?: string;
+  database?: string;
 }
 
 export interface Snippet {

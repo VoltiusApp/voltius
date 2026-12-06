@@ -24,6 +24,11 @@ export function resolvePanelScreen(top: NavScreen | undefined): ResolvedMobilePa
         screenKind: "docker-logs",
         props: { sessionId: top.sessionId, containerId: top.containerId, containerName: top.containerName },
       };
+    case "panel-kubernetes-logs":
+      return {
+        screenKind: "kubernetes-logs",
+        props: { sessionId: top.sessionId, pod: top.pod, previous: top.previous },
+      };
     default:
       return null;
   }

@@ -1,8 +1,4 @@
 use crate::error::{AppError, ErrorCode};
-use chacha20poly1305::{
-    aead::{Aead, AeadCore, KeyInit, OsRng},
-    Key, XChaCha20Poly1305, XNonce,
-};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -21,8 +17,6 @@ struct StoreInner {
     clocks: HashMap<String, String>,
     path: PathBuf,
 }
-
-const NONCE_LEN: usize = 24;
 
 const LOCKED_ERR: &str = "Secrets store is locked";
 
@@ -181,7 +175,7 @@ fn save(inner: &StoreInner) -> Result<(), AppError> {
         clocks: inner.clocks.clone(),
     };
     let json = serde_json::to_vec(&data)?;
-    let encrypted = encrypt(&inner.enc_key, &json)?;
+    let encrypted = voltius_crypto::seal(&inner.enc_key, &json)?;
     write_atomic(&inner.path, &encrypted)
 }
 
@@ -279,33 +273,15 @@ fn open_staged(tmp: &std::path::Path, _like: &std::path::Path) -> std::io::Resul
     std::fs::File::create(tmp)
 }
 
-fn encrypt(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, AppError> {
-    let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
-    let ciphertext = cipher
-        .encrypt(&nonce, plaintext)
-        .map_err(|e| format!("Encryption failed: {e}"))?;
-    let mut out = Vec::with_capacity(NONCE_LEN + ciphertext.len());
-    out.extend_from_slice(&nonce);
-    out.extend_from_slice(&ciphertext);
-    Ok(out)
-}
-
 fn decrypt(key: &[u8; 32], data: &[u8]) -> Result<SecretsData, AppError> {
-    if data.len() < NONCE_LEN {
-        return Err("Secrets file too short".into());
-    }
-    let nonce = XNonce::from_slice(&data[..NONCE_LEN]);
-    let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
-    let plaintext = cipher
-        .decrypt(nonce, &data[NONCE_LEN..])
+    let plaintext = voltius_crypto::open(key, data).map_err(|e| match e {
+        voltius_crypto::OpenError::TooShort => AppError::from("Secrets file too short"),
         // Possibly readable with another key: the frontend must not discard it on this.
-        .map_err(|_| {
-            AppError::coded(
-                ErrorCode::VaultUnreadable,
-                "Decryption failed — wrong key or corrupted file",
-            )
-        })?;
+        voltius_crypto::OpenError::Rejected => AppError::coded(
+            ErrorCode::VaultUnreadable,
+            "Decryption failed — wrong key or corrupted file",
+        ),
+    })?;
     parse_secrets(&plaintext)
 }
 
@@ -1116,7 +1092,7 @@ mod tests {
 
     #[test]
     fn a_wrong_key_sends_the_vault_unreadable_code() {
-        let sealed = encrypt(&[1; 32], b"{}").unwrap();
+        let sealed = voltius_crypto::seal(&[1; 32], b"{}").unwrap();
         let err = decrypt(&[2; 32], &sealed).err().unwrap();
         assert_eq!(
             serde_json::to_value(&err).unwrap(),
@@ -1217,5 +1193,17 @@ mod tests {
         store.lock();
         store.unlock(path, [7u8; 32]).unwrap();
         assert_eq!(store.get("password:a").unwrap(), None);
+    }
+}
+
+/// Pinned bytes: a crate upgrade that changes data on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+
+    #[test]
+    fn an_existing_secrets_file_still_decrypts() {
+        let blob = crate::commands::crypto::decode_hex("18c19fc5066819af8853bff7777c58613f016669c17dae4ae07a6e23925522212e60fb44b458334d6a7e889416a30feda69daafa5444a95511e22b3bc1").unwrap();
+        assert_eq!(decrypt(&[4; 32], &blob).unwrap().secrets["k"], "v");
     }
 }

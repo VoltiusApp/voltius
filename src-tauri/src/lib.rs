@@ -53,6 +53,7 @@ mod sftp;
 mod shell_integration;
 mod ssh;
 mod storage;
+mod sysinfo_support;
 mod system_auth;
 mod system_bars;
 mod terminal_kbd;
@@ -362,6 +363,7 @@ pub fn run() {
         .manage(commands::lan_sync::LanSyncState::default())
         .manage(device_files::link::DeviceLinks::default())
         .manage(database::DbSessions::default())
+        .manage(database::pgpass::PgpassListing::default())
         .invoke_handler(tauri::generate_handler![
             #[cfg(desktop)]
             terminal_windows::terminal_window_ready,
@@ -611,15 +613,46 @@ pub fn run() {
             commands::sftp::sftp_stat,
             commands::sftp::sftp_connect,
             database::db_open,
+            database::db_databases,
             database::db_execute,
             database::db_schema,
+            database::db_object_names,
             database::db_export_table,
+            database::db_export_results,
+            database::db_import_inspect,
+            database::db_import_table,
+            database::db_tool_cancel,
+            database::db_dump,
+            database::db_schema_diff,
+            database::db_schema_diff_script,
+            database::db_data_diff,
+            database::db_copy_plan,
+            database::db_write_effects,
+            database::db_copy_table,
+            database::db_diff_script_path,
+            database::db_diff_script_clear,
+            database::db_restore_inspect,
+            database::db_restore,
             database::db_cancel,
             database::db_close,
             database::db_split,
             database::db_apply_changes,
             database::db_preview_changes,
             database::db_edit_source,
+            database::db_describe_table,
+            database::db_table_references,
+            database::db_design_plan,
+            database::db_design_apply,
+            database::db_schema_snapshot,
+            database::db_object_definition,
+            database::db_table_rows,
+            database::db_table_count,
+            database::db_table_query_text,
+            database::db_table_values,
+            database::db_end_transaction,
+            database::db_transaction_state,
+            database::pgpass::db_pgpass_entries,
+            database::pgpass::db_pgpass_password,
             commands::sftp::ftp_connect,
             commands::sftp::webdav_connect,
             commands::sftp::sftp_open,

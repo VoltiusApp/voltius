@@ -1,6 +1,6 @@
-use crate::export::string_literal;
-use crate::sql::quote_ident;
-use crate::{DbError, DbErrorKind, Engine};
+use crate::export::{is_money, string_literal};
+use crate::sql::{quote_ident, quote_qualified};
+use crate::{DbError, DbErrorKind, Engine, TableRef};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 
@@ -90,15 +90,19 @@ pub(crate) fn comparable(engine: Engine, type_name: &str) -> bool {
     }
 }
 
-fn is_text(engine: Engine, type_name: &str) -> bool {
-    let ty = type_name.to_ascii_lowercase();
+pub(crate) fn is_text(engine: Engine, type_name: &str) -> bool {
+    let ty = type_name.trim().to_ascii_lowercase();
     match engine {
         Engine::Mysql | Engine::Mariadb => matches!(
             ty.as_str(),
             "char" | "varchar" | "tinytext" | "text" | "mediumtext" | "longtext" | "enum" | "set"
         ),
         Engine::Mssql => matches!(ty.as_str(), "char" | "varchar" | "nchar" | "nvarchar"),
-        Engine::Postgres | Engine::Sqlite => false,
+        Engine::Postgres => matches!(
+            ty.as_str(),
+            "text" | "character varying" | "varchar" | "character" | "char" | "bpchar" | "citext"
+        ),
+        Engine::Sqlite => ["char", "clob", "text"].iter().any(|t| ty.contains(t)),
     }
 }
 
@@ -140,27 +144,68 @@ pub(crate) fn schema_lookup(engine: Engine, table: &str) -> (&'static str, Vec<O
     }
 }
 
-fn invalid(message: String) -> DbError {
+pub(crate) fn invalid(message: String) -> DbError {
     DbError::new(DbErrorKind::Other, message)
 }
 
-struct Builder<'a> {
+pub(crate) fn column_type<'t>(types: &'t ColumnTypes, column: &str) -> Result<&'t str, DbError> {
+    let ty = types.get(column);
+    let ty = ty.ok_or_else(|| invalid(format!("Column {column} is not in the table")))?;
+    Ok(ty.as_str())
+}
+
+// Triggers add their own counts to the done tokens; @@ROWCOUNT is this statement's.
+fn counted(engine: Engine, sql: String) -> String {
+    match engine {
+        Engine::Mssql => format!("{sql}; SELECT @@ROWCOUNT"),
+        _ => sql,
+    }
+}
+
+pub(crate) fn delete_all(engine: Engine, table: &TableRef) -> String {
+    counted(engine, format!("DELETE FROM {}", table.quoted(engine)))
+}
+
+static NO_KINDS: BTreeMap<String, ValueKind> = BTreeMap::new();
+
+pub(crate) struct Builder<'a> {
     engine: Engine,
     types: &'a ColumnTypes,
     kinds: &'a BTreeMap<String, ValueKind>,
     render: Render,
-    params: Vec<Option<String>>,
+    pub(crate) params: Vec<Option<String>>,
 }
 
-impl Builder<'_> {
-    fn ident(&self, name: &str) -> String {
+impl<'a> Builder<'a> {
+    pub(crate) fn new(engine: Engine, types: &'a ColumnTypes, render: Render) -> Self {
+        Self::with_kinds(engine, types, &NO_KINDS, render)
+    }
+
+    fn with_kinds(
+        engine: Engine,
+        types: &'a ColumnTypes,
+        kinds: &'a BTreeMap<String, ValueKind>,
+        render: Render,
+    ) -> Self {
+        Self {
+            engine,
+            types,
+            kinds,
+            render,
+            params: Vec::new(),
+        }
+    }
+
+    pub(crate) fn ident(&self, name: &str) -> String {
         quote_ident(self.engine, name)
     }
 
-    fn type_of(&self, column: &str) -> Result<&str, DbError> {
-        let ty = self.types.get(column);
-        let ty = ty.ok_or_else(|| invalid(format!("Column {column} is not in the table")))?;
-        Ok(ty.as_str())
+    pub(crate) fn table(&self, target: &EditTarget) -> String {
+        quote_qualified(self.engine, &target.schema, &target.table)
+    }
+
+    pub(crate) fn type_of(&self, column: &str) -> Result<&str, DbError> {
+        column_type(self.types, column)
     }
 
     // An untyped SQLite column stores what it's given, so a number has to arrive as one.
@@ -173,9 +218,8 @@ impl Builder<'_> {
         }
     }
 
-    fn value(&mut self, column: &str, value: Option<&str>) -> Result<String, DbError> {
-        let ty = self.type_of(column)?.to_owned();
-        let slot = match self.render {
+    fn slot(&mut self, value: Option<&str>) -> String {
+        match self.render {
             Render::Display => {
                 value.map_or_else(|| "NULL".to_owned(), |v| string_literal(self.engine, v))
             }
@@ -188,20 +232,40 @@ impl Builder<'_> {
                     Engine::Mysql | Engine::Mariadb | Engine::Sqlite => "?".to_owned(),
                 }
             }
-        };
+        }
+    }
+
+    pub(crate) fn text(&mut self, value: &str) -> String {
+        self.slot(Some(value))
+    }
+
+    pub(crate) fn value(&mut self, column: &str, value: Option<&str>) -> Result<String, DbError> {
+        let ty = self.type_of(column)?.to_owned();
+        let slot = self.slot(value);
+        let money = is_money(self.engine, &ty);
         let cast = match self.engine {
+            Engine::Postgres if money => Some("numeric"),
             Engine::Postgres => Some(ty.as_str()),
             Engine::Mysql | Engine::Mariadb if ty.eq_ignore_ascii_case("json") => Some("JSON"),
             Engine::Sqlite if ty.trim().is_empty() => self.sqlite_cast(column, value),
             _ => None,
         };
-        Ok(match cast {
+        let cast = match cast {
             Some(cast) => format!("CAST({slot} AS {cast})"),
             None => slot,
+        };
+        Ok(if money {
+            format!("CAST({cast} AS money)")
+        } else {
+            cast
         })
     }
 
-    fn assign(&mut self, column: &str, value: &Option<String>) -> Result<String, DbError> {
+    pub(crate) fn assign(
+        &mut self,
+        column: &str,
+        value: &Option<String>,
+    ) -> Result<String, DbError> {
         let value = self.value(column, value.as_deref())?;
         Ok(format!("{} = {value}", self.ident(column)))
     }
@@ -248,11 +312,7 @@ impl Builder<'_> {
     }
 
     fn statement(&mut self, target: &EditTarget, change: &RowChange) -> Result<String, DbError> {
-        let table = format!(
-            "{}.{}",
-            self.ident(&target.schema),
-            self.ident(&target.table)
-        );
+        let table = self.table(target);
         let values = &change.values;
         let sql = match change.kind {
             ChangeKind::Insert if values.is_empty() && is_mysql(self.engine) => {
@@ -262,14 +322,8 @@ impl Builder<'_> {
                 format!("INSERT INTO {table} DEFAULT VALUES")
             }
             ChangeKind::Insert => {
-                let columns: Vec<String> = values.keys().map(|c| self.ident(c)).collect();
-                let bound = values.iter().map(|(c, v)| self.value(c, v.as_deref()));
-                let bound = bound.collect::<Result<Vec<_>, _>>()?;
-                format!(
-                    "INSERT INTO {table} ({}) VALUES ({})",
-                    columns.join(", "),
-                    bound.join(", ")
-                )
+                let columns: Vec<&String> = values.keys().collect();
+                self.insert(&table, &columns, [values.values()], false, Self::text_cell)?
             }
             ChangeKind::Update if values.is_empty() => {
                 return Err(invalid("An update must change a column".to_owned()))
@@ -284,12 +338,109 @@ impl Builder<'_> {
                 format!("DELETE FROM {table} WHERE {}", self.filter(target, change)?)
             }
         };
-        // Triggers add their own counts to the done tokens; @@ROWCOUNT is this statement's.
-        Ok(match (self.engine, self.render) {
-            (Engine::Mssql, Render::Bind) => format!("{sql}; SELECT @@ROWCOUNT"),
-            _ => sql,
+        Ok(match self.render {
+            Render::Bind => counted(self.engine, sql),
+            Render::Display => sql,
         })
     }
+
+    pub(crate) fn engine(&self) -> Engine {
+        self.engine
+    }
+
+    /// `cell` writes one value of a row into the statement.
+    pub(crate) fn insert<C, R>(
+        &mut self,
+        table: &str,
+        columns: &[C],
+        rows: impl IntoIterator<Item = R>,
+        overriding: bool,
+        mut cell: impl FnMut(&mut Self, &str, R::Item) -> Result<String, DbError>,
+    ) -> Result<String, DbError>
+    where
+        C: AsRef<str>,
+        R: IntoIterator,
+    {
+        let names: Vec<String> = columns.iter().map(|c| self.ident(c.as_ref())).collect();
+        let mut tuples = Vec::new();
+        for row in rows {
+            let mut bound = Vec::new();
+            for (column, value) in columns.iter().zip(row) {
+                bound.push(cell(self, column.as_ref(), value)?);
+            }
+            tuples.push(format!("({})", bound.join(", ")));
+        }
+        Ok(format!(
+            "INSERT INTO {table} ({}) {} {}",
+            names.join(", "),
+            values_keyword(overriding),
+            tuples.join(", ")
+        ))
+    }
+
+    fn text_cell(&mut self, column: &str, value: &Option<String>) -> Result<String, DbError> {
+        self.value(column, value.as_deref())
+    }
+
+    pub(crate) fn built(self, sql: String) -> Built {
+        Built {
+            sql,
+            params: self.params,
+        }
+    }
+}
+
+/// How a bound text value reaches its column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Slot {
+    /// Through the column's own conversion, as `Builder::value` writes it.
+    Plain,
+    /// Hex the engine decodes into bytes.
+    Hex,
+    Cast(&'static str),
+}
+
+impl Builder<'_> {
+    pub(crate) fn bound(
+        &mut self,
+        column: &str,
+        text: Option<&str>,
+        slot: Slot,
+    ) -> Result<String, DbError> {
+        let hex = match slot {
+            Slot::Plain => return self.value(column, text),
+            Slot::Cast(ty) => return Ok(format!("CAST({} AS {ty})", self.slot(text))),
+            Slot::Hex => self.slot(text),
+        };
+        Ok(match self.engine {
+            Engine::Postgres => format!("CAST({hex} AS bytea)"),
+            Engine::Mysql | Engine::Mariadb => format!("UNHEX({hex})"),
+            Engine::Mssql => format!("CONVERT(varbinary(max), {hex}, 2)"),
+            Engine::Sqlite => format!("unhex({hex})"),
+        })
+    }
+}
+
+/// PostgreSQL takes a value for an identity column that always generates only by override.
+pub(crate) fn values_keyword(overriding: bool) -> &'static str {
+    if overriding {
+        "OVERRIDING SYSTEM VALUE VALUES"
+    } else {
+        "VALUES"
+    }
+}
+
+pub(crate) fn insert_rows(
+    engine: Engine,
+    table: &TableRef,
+    columns: &[String],
+    rows: &[Vec<Option<String>>],
+    types: &ColumnTypes,
+) -> Result<Built, DbError> {
+    let mut builder = Builder::new(engine, types, Render::Bind);
+    let table = table.quoted(engine);
+    let sql = builder.insert(&table, columns, rows, false, Builder::text_cell)?;
+    Ok(builder.built(sql))
 }
 
 pub(crate) fn statements(
@@ -310,18 +461,9 @@ pub(crate) fn statements(
         }
     }
     let build = |change: &RowChange| {
-        let mut builder = Builder {
-            engine,
-            types,
-            kinds: &change.kinds,
-            render,
-            params: Vec::new(),
-        };
+        let mut builder = Builder::with_kinds(engine, types, &change.kinds, render);
         let sql = builder.statement(target, change)?;
-        Ok(Built {
-            sql,
-            params: builder.params,
-        })
+        Ok(builder.built(sql))
     };
     changes.iter().map(build).collect()
 }
@@ -345,7 +487,7 @@ pub(crate) fn row_label(target: &EditTarget, change: &RowChange) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use Engine::*;
 
@@ -356,7 +498,7 @@ mod tests {
         owned.collect()
     }
 
-    fn types(pairs: &[(&str, &str)]) -> ColumnTypes {
+    pub(crate) fn types(pairs: &[(&str, &str)]) -> ColumnTypes {
         let owned = pairs
             .iter()
             .map(|(c, t)| ((*c).to_owned(), (*t).to_owned()));
@@ -456,6 +598,27 @@ mod tests {
     }
 
     #[test]
+    fn postgres_money_goes_through_numeric_whatever_lc_monetary_says() {
+        let money = types(&[("id", "integer"), ("name", "money"), ("note", "jsonb")]);
+        let got = built(Postgres, update(), &money);
+        assert!(
+            got.sql.starts_with(
+                "UPDATE \"app\".\"users\" SET \"name\" = CAST(CAST($1 AS numeric) AS money), "
+            ),
+            "{}",
+            got.sql
+        );
+        assert!(got
+            .sql
+            .contains("CAST(\"name\" AS text) IS NOT DISTINCT FROM CAST(CAST(CAST($4 AS numeric) AS money) AS text)"));
+        let shown = shown(Postgres, update(), &money);
+        assert!(
+            shown.contains("\"name\" = CAST(CAST('O''Brien' AS numeric) AS money)"),
+            "{shown}"
+        );
+    }
+
+    #[test]
     fn mysql_compares_text_by_bytes_and_casts_json() {
         let got = built(Mysql, update(), &my_types());
         assert_eq!(
@@ -536,6 +699,64 @@ mod tests {
             "DELETE FROM `app`.`users` WHERE `id` = ? \
              AND BINARY CONVERT(`note` USING utf8mb4) <=> BINARY CONVERT(? USING utf8mb4)"
         );
+    }
+
+    #[test]
+    fn insert_rows_binds_every_cell_with_casts() {
+        let table = TableRef {
+            schema: "app".into(),
+            table: "users".into(),
+            qualify: true,
+        };
+        let columns = ["id".to_owned(), "name".to_owned()];
+        let rows = [
+            vec![Some("1".to_owned()), Some("Ann".to_owned())],
+            vec![Some("2".to_owned()), None],
+        ];
+        let pg = insert_rows(Postgres, &table, &columns, &rows, &pg_types()).unwrap();
+        assert_eq!(
+            pg.sql,
+            "INSERT INTO \"app\".\"users\" (\"id\", \"name\") VALUES \
+             (CAST($1 AS integer), CAST($2 AS text)), (CAST($3 AS integer), CAST($4 AS text))"
+        );
+        let params = [Some("1"), Some("Ann"), Some("2"), None];
+        assert_eq!(pg.params, params.map(|v| v.map(str::to_owned)));
+        let ms = insert_rows(Mssql, &table, &columns, &rows, &ms_types()).unwrap();
+        assert_eq!(
+            ms.sql,
+            "INSERT INTO [app].[users] ([id], [name]) VALUES (@P1, @P2), (@P3, @P4)"
+        );
+        let my = insert_rows(Mysql, &table, &columns, &rows, &my_types()).unwrap();
+        assert_eq!(
+            my.sql,
+            "INSERT INTO `app`.`users` (`id`, `name`) VALUES (?, ?), (?, ?)"
+        );
+        let unqualified = TableRef {
+            qualify: false,
+            ..table.clone()
+        };
+        let lite = insert_rows(Sqlite, &unqualified, &columns, &rows, &lite_types()).unwrap();
+        assert_eq!(
+            lite.sql,
+            "INSERT INTO \"users\" (\"id\", \"name\") VALUES (?, ?), (?, ?)"
+        );
+        let unknown = ["nope".to_owned()];
+        let err = insert_rows(Sqlite, &table, &unknown, &rows, &lite_types()).unwrap_err();
+        assert_eq!(err.message, "Column nope is not in the table");
+    }
+
+    #[test]
+    fn delete_all_counts_its_own_rows_on_mssql() {
+        let table = TableRef {
+            schema: "dbo".into(),
+            table: "t".into(),
+            qualify: true,
+        };
+        assert_eq!(
+            delete_all(Mssql, &table),
+            "DELETE FROM [dbo].[t]; SELECT @@ROWCOUNT"
+        );
+        assert_eq!(delete_all(Postgres, &table), "DELETE FROM \"dbo\".\"t\"");
     }
 
     #[test]

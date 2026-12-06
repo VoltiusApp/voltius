@@ -41,6 +41,7 @@ import { SyncedPluginConsentHost } from "@/components/settings/SyncedPluginConse
 import { DeepLinkConfirmModal } from "@/components/terminal/DeepLinkConfirmModal";
 import { FileAccessRequestModal } from "@/components/shared/FileAccessRequestModal";
 import { DatabaseDiscoveryDialog } from "@/components/database/discovery/DatabaseDiscoveryDialog";
+import { TransactionCloseConfirm } from "@/components/database/TransactionCloseConfirm";
 import { LanSyncIntroModal } from "@/components/shared/LanSyncIntroModal";
 import { PairDeviceDialog } from "@/components/shared/PairDeviceDialog";
 import { useDeepLinkStore } from "@/stores/deepLinkStore";
@@ -49,11 +50,15 @@ import { RuleSetPromptHost } from "@/components/permissions/RuleSetPromptHost";
 import { VaultIdentityDialogHost } from "@/components/connections/VaultIdentityDialog";
 import { setRuleSetMoveConfirmer } from "@/services/teamObjectPersistence";
 import { confirmRuleSetMove } from "@/services/ruleSetMoveGuard";
+import { holdQuitWhileTransactionsOpen, holdsTransactions } from "@/services/closeSession";
+import { setDatabaseCloseGuard } from "@/stores/mobileNavStore";
+import { watchSessionConnections } from "@/stores/databaseStore";
 import { startSshConfigOnboarding } from "@/services/sshConfig/onboarding";
 
 const MobileShell = lazyNamed(() => import("@/components/mobile/MobileShell"), "default");
 
 setRuleSetMoveConfirmer(confirmRuleSetMove);
+setDatabaseCloseGuard(holdsTransactions);
 
 function App() {
   const [ready, setReady] = useState(false);
@@ -88,6 +93,8 @@ function App() {
   }, [ready]);
   useEffect(() => (ready ? startSshConfigOnboarding() : undefined), [ready]);
   const platform = usePlatform();
+  useEffect(() => (platform && !isMobilePlatform(platform) ? holdQuitWhileTransactionsOpen() : undefined), [platform]);
+  useEffect(() => watchSessionConnections(), []);
   const globalPendingInject = useSnippetStore((s) => s.globalPendingInject);
   const setGlobalPendingInject = useSnippetStore((s) => s.setGlobalPendingInject);
 
@@ -112,6 +119,7 @@ function App() {
       <LanSyncIntroModal />
       <PairDeviceDialog />
       <DatabaseDiscoveryDialog />
+      <TransactionCloseConfirm />
       <RuleSetPromptHost />
       <VaultIdentityDialogHost />
       <GlobalTransferQueue />

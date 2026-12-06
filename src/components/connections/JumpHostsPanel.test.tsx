@@ -11,9 +11,9 @@ vi.mock("@/stores/connectionStore", () => {
   return { useConnectionStore: (sel?: (s: unknown) => unknown) => (sel ? sel(state) : state) };
 });
 vi.mock("@/components/shared/ConnectionAvatar", () => ({ ConnectionAvatar: () => null }));
-const picker = vi.hoisted(() => ({ props: [] as { vaultId?: string; excludeId?: string }[] }));
+const picker = vi.hoisted(() => ({ props: [] as { vaultId?: string; excludeId?: string; sshOnly?: boolean }[] }));
 vi.mock("@/components/shared/HostPickerPanel", () => ({
-  HostPickerPanel: (p: { vaultId?: string; excludeId?: string }) => { picker.props.push(p); return null; },
+  HostPickerPanel: (p: { vaultId?: string; excludeId?: string; sshOnly?: boolean }) => { picker.props.push(p); return null; },
 }));
 
 import JumpHostsPanel from "./JumpHostsPanel";
@@ -39,7 +39,7 @@ test("remove drops the row", () => {
   expect(onChange).toHaveBeenCalledWith([rows[1]]);
 });
 
-test("offers only the host's own vault as jump candidates, never the host itself", () => {
+test("offers only SSH hosts of the host's own vault as jump candidates, never the host itself", () => {
   render(<JumpHostsPanel jumpHosts={[]} onChange={() => {}} onBack={() => {}} vaultId="team-1" hostId="web" />);
-  expect(picker.props[picker.props.length - 1]).toMatchObject({ vaultId: "team-1", excludeId: "web" });
+  expect(picker.props[picker.props.length - 1]).toMatchObject({ vaultId: "team-1", excludeId: "web", sshOnly: true });
 });

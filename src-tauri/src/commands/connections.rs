@@ -479,10 +479,13 @@ mod tests {
                 database: Some("app".into()),
                 tls_mode: voltius_db::TlsMode::Verify,
                 ca_pem: None,
+                client_cert_pem: None,
                 read_only: true,
                 environment: Some("production".into()),
                 sqlite_path: None,
                 container: None,
+                show_all_databases: true,
+                shown_databases: vec!["billing".into()],
             }),
             notes: Some("new note".into()),
         }

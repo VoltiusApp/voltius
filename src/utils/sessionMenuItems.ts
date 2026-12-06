@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import type { ContextMenuItem } from "@/components/shared/ContextMenu";
 import { canDuplicateSession, duplicateSession } from "@/services/duplicateSession";
 import { useSessionStore } from "@/stores/sessionStore";
+import { hasOpenTransaction } from "@/stores/databaseStore";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import type { TerminalSession } from "@/types";
 import { titlebarKeyOfSession } from "@/services/tabLock";
@@ -50,7 +51,12 @@ export function sessionMenuItems({
   }
 
   items.push(
-    { label: t("panes.header.reconnect"), icon: "lucide:rotate-cw", onClick: () => void useSessionStore.getState().reconnect(session.id) },
+    {
+      label: t("panes.header.reconnect"),
+      icon: "lucide:rotate-cw",
+      disabledReason: session.status === "connected" && hasOpenTransaction(session.id) ? t("database.transaction.lock.endFirst") : undefined,
+      onClick: () => void useSessionStore.getState().reconnect(session.id),
+    },
     ...extras,
     ...tabFlagMenuItems(t, { pinKey: titlebarKeyOfSession(session.id), lockTarget: { kind: "session", id: session.id }, locked: session.locked === true, scope }),
     {

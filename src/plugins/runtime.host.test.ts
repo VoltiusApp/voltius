@@ -54,6 +54,16 @@ describe("api.host", () => {
     expect(() => resolver.fn!("gone")).toThrow(/not found/);
   });
 
+  test("kubernetes.exec.open needs host:exec and a session that runs commands", async () => {
+    const pod = { namespace: "ns", pod: "web-0", container: "app" };
+    loadPlugin(manifest(["sessions:read"]), register, true, false);
+    await expect(captured.kubernetes.exec.open("ssh", pod)).rejects.toThrow(/requires permission "host:exec"/);
+    unloadPlugin("t");
+    loadPlugin(manifest(["host:exec"]), register, true, false);
+    useSessionStore.setState({ sessions: [{ id: "ser", type: "serial" }] as never });
+    await expect(captured.kubernetes.exec.open("ser", pod)).rejects.toThrow(/cannot run kubectl/);
+  });
+
   test("unloading the plugin stops its commands", () => {
     loadPlugin(manifest(["host:exec"]), register, true, false);
     unloadPlugin("t");

@@ -23,7 +23,8 @@
       "joinByInviteCode": "Mit Einladungscode beitreten",
       "importExport": "Import / Export",
       "availablePlugins": "Verfügbare Plugins",
-      "enrollmentToken": "Registrierungstoken"
+      "enrollmentToken": "Registrierungstoken",
+      "database": "Datenbank"
     },
     "pluginSettingsDescription": "Plugin-Einstellungen",
     "pluginNotInstalled": "Nicht installiert",
@@ -139,7 +140,8 @@
       "selectAllTerminal": "Gesamte Terminalausgabe auswählen",
       "copyTerminalOutput": "Terminalausgabe kopieren",
       "saveTerminalOutput": "Terminalausgabe speichern…",
-      "terminalOutputCopied": "Terminalausgabe kopiert"
+      "terminalOutputCopied": "Terminalausgabe kopiert",
+      "databaseTool": "Datenbank: {{tool}}"
     },
     "dialogLabel": "Befehlspalette",
     "resultCount_one": "{{count}} Ergebnis",
@@ -157,6 +159,13 @@
       "title": "Mit diesem Registrierungstoken {{team}} beitreten",
       "titleUnknown": "Mit diesem Registrierungstoken einer Firma beitreten",
       "detailApproval": "{{host}} · Jede Anfrage wird von einem Admin freigegeben"
+    },
+    "database": {
+      "searchMore_one": "{{count}} weitere Datenbank durchsuchen",
+      "searchMore_other": "{{count}} weitere Datenbanken durchsuchen",
+      "searching": "Durchsuche {{done}} von {{count}}…",
+      "failed_one": "{{count}} konnte nicht durchsucht werden",
+      "failed_other": "{{count}} konnten nicht durchsucht werden"
     }
   }
 }

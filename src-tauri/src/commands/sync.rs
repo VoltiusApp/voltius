@@ -1,7 +1,3 @@
-use chacha20poly1305::{
-    aead::{Aead, AeadCore, KeyInit, OsRng},
-    Key, XChaCha20Poly1305, XNonce,
-};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -24,9 +20,7 @@ pub fn encrypt_payload(
     files: HashMap<String, String>,
     secrets: HashMap<String, String>,
 ) -> Result<Vec<u8>, String> {
-    if enc_key.len() != 32 {
-        return Err("enc_key must be 32 bytes".to_string());
-    }
+    let key = blob_key(&enc_key)?;
 
     // Minimal header so decrypt_blob can strip it out
     let header = serde_json::json!({ "version": BLOB_VERSION });
@@ -41,25 +35,10 @@ pub fn encrypt_payload(
     };
     let payload_json = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
 
-    let key = Key::from_slice(&enc_key);
-    let cipher = XChaCha20Poly1305::new(key);
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
-    let ciphertext = cipher
-        .encrypt(&nonce, payload_json.as_slice())
-        .map_err(|e| format!("Encryption failed: {e}"))?;
-
-    let header_len = header_json.len() as u32;
-    let mut blob = Vec::with_capacity(4 + header_json.len() + NONCE_LEN + ciphertext.len());
-    blob.extend_from_slice(&header_len.to_le_bytes());
-    blob.extend_from_slice(&header_json);
-    blob.extend_from_slice(&nonce);
-    blob.extend_from_slice(&ciphertext);
-
-    Ok(blob)
+    seal_blob(key, &header_json, &payload_json)
 }
 
 const BLOB_VERSION: u32 = 2;
-const NONCE_LEN: usize = 24;
 
 #[derive(Serialize, Deserialize)]
 struct BlobHeader {
@@ -81,29 +60,44 @@ pub struct BlobPayload {
     secret_clocks: HashMap<String, String>,
 }
 
-fn decrypt_blob(enc_key: &[u8], blob: &[u8]) -> Result<BlobPayload, String> {
-    if enc_key.len() != 32 {
-        return Err("enc_key must be 32 bytes".to_string());
-    }
-    if blob.len() < 4 + NONCE_LEN {
-        return Err("Blob too short".to_string());
-    }
-    let header_len = u32::from_le_bytes(
-        blob[..4]
-            .try_into()
-            .map_err(|_| "Blob too short".to_string())?,
-    ) as usize;
-    if blob.len() < 4 + header_len + NONCE_LEN {
+/// The sync key as XChaCha20-Poly1305 takes it; the frontend hands it over as a byte list.
+fn blob_key(enc_key: &[u8]) -> Result<&[u8; 32], String> {
+    enc_key
+        .try_into()
+        .map_err(|_| "enc_key must be 32 bytes".to_string())
+}
+
+/// Blob layout: header_len(4, LE) || header JSON || nonce(24) || ciphertext+tag.
+fn seal_blob(key: &[u8; 32], header_json: &[u8], payload_json: &[u8]) -> Result<Vec<u8>, String> {
+    let sealed = voltius_crypto::seal(key, payload_json)?;
+    let mut blob = Vec::with_capacity(4 + header_json.len() + sealed.len());
+    blob.extend_from_slice(&(header_json.len() as u32).to_le_bytes());
+    blob.extend_from_slice(header_json);
+    blob.extend_from_slice(&sealed);
+    Ok(blob)
+}
+
+/// Split a blob into its header JSON and the sealed payload behind it.
+fn split_blob(blob: &[u8]) -> Result<(&[u8], &[u8]), String> {
+    let (header_len, rest) = blob
+        .split_first_chunk::<4>()
+        .ok_or_else(|| "Blob too short".to_string())?;
+    let header_len = u32::from_le_bytes(*header_len) as usize;
+    if rest.len() < header_len {
         return Err("Blob malformed".to_string());
     }
-    let nonce_start = 4 + header_len;
-    let nonce = XNonce::from_slice(&blob[nonce_start..nonce_start + NONCE_LEN]);
-    let ciphertext = &blob[nonce_start + NONCE_LEN..];
-    let key = Key::from_slice(enc_key);
-    let cipher = XChaCha20Poly1305::new(key);
-    let plaintext = cipher
-        .decrypt(nonce, ciphertext)
-        .map_err(|_| "Decryption failed — wrong key or corrupted blob".to_string())?;
+    Ok(rest.split_at(header_len))
+}
+
+fn decrypt_blob(enc_key: &[u8], blob: &[u8]) -> Result<BlobPayload, String> {
+    let key = blob_key(enc_key)?;
+    let (_, sealed) = split_blob(blob)?;
+    let plaintext = voltius_crypto::open(key, sealed).map_err(|e| match e {
+        voltius_crypto::OpenError::TooShort => "Blob malformed".to_string(),
+        voltius_crypto::OpenError::Rejected => {
+            "Decryption failed — wrong key or corrupted blob".to_string()
+        }
+    })?;
     serde_json::from_slice(&plaintext).map_err(|e| e.to_string())
 }
 
@@ -237,9 +231,7 @@ pub fn backup_export(
     skip_files: Option<Vec<String>>,
     skip_secret_prefixes: Option<Vec<String>>,
 ) -> Result<Vec<u8>, String> {
-    if enc_key.len() != 32 {
-        return Err("enc_key must be 32 bytes".to_string());
-    }
+    let key = blob_key(&enc_key)?;
 
     let header = BlobHeader {
         version: BLOB_VERSION,
@@ -283,21 +275,7 @@ pub fn backup_export(
     };
     let payload_json = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
 
-    let key = Key::from_slice(&enc_key);
-    let cipher = XChaCha20Poly1305::new(key);
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
-    let ciphertext = cipher
-        .encrypt(&nonce, payload_json.as_slice())
-        .map_err(|e| format!("Encryption failed: {e}"))?;
-
-    let header_len = header_json.len() as u32;
-    let mut blob = Vec::with_capacity(4 + header_json.len() + NONCE_LEN + ciphertext.len());
-    blob.extend_from_slice(&header_len.to_le_bytes());
-    blob.extend_from_slice(&header_json);
-    blob.extend_from_slice(&nonce);
-    blob.extend_from_slice(&ciphertext);
-
-    Ok(blob)
+    seal_blob(key, &header_json, &payload_json)
 }
 
 #[derive(Serialize)]
@@ -311,19 +289,8 @@ pub fn backup_import(
     enc_key: Vec<u8>,
     blob: Vec<u8>,
 ) -> Result<ImportResult, String> {
-    if blob.len() < 4 + NONCE_LEN {
-        return Err("Blob too short".to_string());
-    }
-    let header_len = u32::from_le_bytes(
-        blob[..4]
-            .try_into()
-            .map_err(|_| "Blob too short".to_string())?,
-    ) as usize;
-    if blob.len() < 4 + header_len + NONCE_LEN {
-        return Err("Blob malformed".to_string());
-    }
-    let header: BlobHeader =
-        serde_json::from_slice(&blob[4..4 + header_len]).map_err(|e| e.to_string())?;
+    let (header_json, _) = split_blob(&blob)?;
+    let header: BlobHeader = serde_json::from_slice(header_json).map_err(|e| e.to_string())?;
 
     let payload = decrypt_blob(&enc_key, &blob)?;
 
@@ -752,5 +719,19 @@ mod tests {
     fn restore_dest_ignores_unknown_subdirectories() {
         let dir = std::path::Path::new("/cfg");
         assert_eq!(restore_dest(dir, "plugins/plugin-docker/index.js"), None);
+    }
+}
+
+/// Pinned bytes: a crate upgrade that changes data on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+
+    #[test]
+    fn an_existing_blob_still_decrypts() {
+        let blob = crate::commands::crypto::decode_hex("0d0000007b2276657273696f6e223a327d1749ba6ca9fc3e90fb7a71871c4df3c0d737bff4e9b1a49acea2c6ccae70bfddac8c051a333b75341ef318862cdd777d45f1c659161e6ab7710d051fcaa0e9863267a08c61889a25efff11b0189c2b97e898334810d14f7889ca5ea18dc4d4b1e15b8e2168f69fbb").unwrap();
+        let payload = decrypt_blob(&[9; 32], &blob).unwrap();
+        assert_eq!(payload.files["a.json"], "{}");
+        assert_eq!(payload.secrets["s"], "x");
     }
 }

@@ -1,4 +1,4 @@
-use crate::session::{Canceller, Driver, Gate, Out};
+use crate::session::{Canceller, Driver, Gate, Out, TxStatus};
 use crate::{Column, ConnectOptions, DbError, DbErrorKind, ResultSink, Value};
 use futures_util::FutureExt;
 use rusqlite::fallible_iterator::FallibleIterator;
@@ -115,12 +115,28 @@ impl Driver for Sqlite {
         .await
     }
 
-    async fn in_transaction(&mut self) -> Result<bool, DbError> {
+    async fn in_transaction(&mut self) -> Result<TxStatus, DbError> {
         let conn = self.conn.lock().map_err(DbError::other)?;
-        Ok(!conn.is_autocommit())
+        Ok((!conn.is_autocommit()).into())
     }
 
     async fn close(self) {}
+}
+
+#[cfg(test)]
+pub(crate) fn test_options(path: Option<std::path::PathBuf>, read_only: bool) -> ConnectOptions {
+    ConnectOptions {
+        engine: crate::Engine::Sqlite,
+        host: String::new(),
+        port: 0,
+        database: None,
+        username: String::new(),
+        password: None,
+        tls: Default::default(),
+        read_only,
+        sqlite_path: path,
+        connect_timeout: std::time::Duration::from_secs(1),
+    }
 }
 
 fn run_batch(conn: &Connection, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
@@ -137,7 +153,7 @@ fn step(statement: &mut Statement<'_>, out: &mut Out<'_>) -> Result<(), DbError>
         out.affected(statement.raw_execute()? as u64);
         return Ok(());
     }
-    out.begin(statement.columns().iter().map(column).collect());
+    out.begin(statement.columns().map(column).collect());
     let mut rows = statement.raw_query();
     while let Some(row) = rows.next()? {
         let cell = |i: usize| row.get_ref(i).map_or(Value::Null, decode);
@@ -148,7 +164,7 @@ fn step(statement: &mut Statement<'_>, out: &mut Out<'_>) -> Result<(), DbError>
     Ok(())
 }
 
-fn column(c: &rusqlite::Column<'_>) -> Column {
+fn column(c: rusqlite::Column<'_>) -> Column {
     Column {
         name: c.name().to_owned(),
         type_name: c.decl_type().unwrap_or_default().to_owned(),

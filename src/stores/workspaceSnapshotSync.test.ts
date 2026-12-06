@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 
 vi.mock("@/hooks/useTerminal", () => ({ getScrollOffset: () => 0, subscribeTerminalScroll: () => () => {} }));
 vi.mock("./toggleSettingsStore", () => ({ getToggle: () => true }));
+vi.mock("@/services/appQuit", () => ({ addQuitHook: () => () => {} }));
 
 const { startWorkspaceSnapshotSync, useWorkspaceSnapshotStore } = await import("./workspaceSnapshotStore");
 const { useLayoutStore } = await import("./layoutStore");

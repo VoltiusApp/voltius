@@ -92,6 +92,14 @@
         "title": "Seskupit karty podle hostu",
         "desc": "Relace na stejném hostu sdílejí jednu kartu. Najetím na ni mezi nimi přepínáte."
       },
+      "databaseCompactRows": {
+        "title": "Kompaktní řádky tabulek",
+        "desc": "Mřížky výsledků databáze zobrazí více řádků najednou, s menšími mezerami kolem každého."
+      },
+      "databaseAlternateRows": {
+        "title": "Střídavé barvy řádků",
+        "desc": "Každý druhý řádek v mřížkách výsledků databáze je podbarvený, aby se řádek v široké tabulce snáz sledoval."
+      },
       "colorTheme": "Barevný motiv",
       "import": "Importovat",
       "importTitle": "Importovat motivy",
@@ -1678,6 +1686,12 @@
       },
       "groupTabsByHost": {
         "label": "Seskupit karty podle hostu"
+      },
+      "databaseCompactRows": {
+        "label": "Kompaktní řádky tabulek"
+      },
+      "databaseAlternateRows": {
+        "label": "Střídavé barvy řádků"
       },
       "ignoreBracketedPaste": {
         "label": "Prosté vkládání (bez bracketed paste)"

@@ -65,6 +65,20 @@ export const TOGGLE_DEFS = {
     keywords: ["tabs", "group", "stack", "host", "sessions", "titlebar"],
     default: false,
   },
+  "database-compact-rows": {
+    labelKey: "settings.toggleDefs.databaseCompactRows.label",
+    icon: "lucide:rows-4",
+    section: "appearance",
+    keywords: ["database", "table", "rows", "density", "compact", "grid"],
+    default: false,
+  },
+  "database-alternate-rows": {
+    labelKey: "settings.toggleDefs.databaseAlternateRows.label",
+    icon: "lucide:rows-3",
+    section: "appearance",
+    keywords: ["database", "table", "rows", "zebra", "stripes", "alternate", "grid"],
+    default: true,
+  },
   "ignore-bracketed-paste": {
     labelKey: "settings.toggleDefs.ignoreBracketedPaste.label",
     icon: "lucide:clipboard-x",

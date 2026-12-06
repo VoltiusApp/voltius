@@ -2,14 +2,16 @@ import { Fragment, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection, DatabaseTlsMode } from "@/types";
-import type { DbConnectionStatus } from "@/stores/databaseStore";
+import { activeDatabase, activityOf, type DbConnectionStatus, type DbSessionState } from "@/stores/databaseStore";
 import { useStatusBarPresence } from "@/stores/statusBarStore";
 import { useConnection } from "@/hooks/useAllConnections";
 import { StatusDot } from "@/components/shared/StatusDot";
-import { StatusStrip, StatusStripBadge } from "@/components/shared/StatusStrip";
+import { StatusStrip, StatusStripBadge, StatusStripButton } from "@/components/shared/StatusStrip";
+import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import { STATUS_TONE_COLOR, sessionStatusTone } from "@/utils/statusTone";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
+import { activityLabel, useTransactionControls } from "./shared/useTransactionControls";
 
 const TLS_ICON: Record<DatabaseTlsMode, string> = {
   verify: "lucide:shield-check",
@@ -17,10 +19,12 @@ const TLS_ICON: Record<DatabaseTlsMode, string> = {
   disable: "lucide:shield-off",
 };
 
-function Dim({ icon, children }: { icon?: string; children: ReactNode }) {
+const MENU_GAP = 8;
+
+function Dim({ icon, spin, children }: { icon?: string; spin?: boolean; children: ReactNode }) {
   return (
-    <span className="flex items-center gap-1 text-(--t-text-dim)">
-      {icon && <Icon icon={icon} width={11} />}
+    <span className="flex items-center gap-1 tabular-nums text-(--t-text-dim)">
+      {icon && <Icon icon={icon} width={11} className={spin ? "animate-spin" : undefined} />}
       {children}
     </span>
   );
@@ -39,8 +43,59 @@ function Dotted({ items }: { items: ReactNode[] }) {
   );
 }
 
-export function DatabaseStatusStrip({ connection, status, running, visible }: {
-  connection: Connection; status: DbConnectionStatus; running: boolean; visible: boolean;
+function TransactionSlot({ sessionId, session, readOnly, connected }: {
+  sessionId: string; session: DbSessionState; readOnly: boolean; connected: boolean;
+}) {
+  const menu = useContextMenu();
+  const { modes, mode, modeLock, endings, open, others } = useTransactionControls(sessionId, session, { readOnly, connected });
+
+  return (
+    <span className="flex items-center gap-1.5 h-full">
+      <StatusStripButton
+        icon={mode.icon}
+        label={mode.label}
+        title={modeLock ?? mode.hint}
+        color="var(--t-text-secondary)"
+        disabled={!!modeLock}
+        menuOpen={!!menu.pos}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          menu.openAt({ left: r.left, bottom: r.top - MENU_GAP });
+        }}
+      />
+      {open && (
+        <>
+          <span role="status" title={open.title} className="whitespace-nowrap tabular-nums text-(--t-status-warning)">
+            {open.label}
+          </span>
+          {endings.map((end) => (
+            <StatusStripButton
+              key={end.key}
+              icon={end.icon}
+              label={end.label}
+              color={end.color}
+              title={end.lock}
+              disabled={!!end.lock}
+              onClick={end.run}
+            />
+          ))}
+        </>
+      )}
+      {others && <span title={others.title}><Dim>{others.label}</Dim></span>}
+      {menu.pos && (
+        <ContextMenu
+          pos={menu.pos}
+          onClose={menu.close}
+          direction="up"
+          items={modes.map((m) => ({ label: m.label, hint: m.hint, icon: m.current ? "lucide:check" : m.icon, onClick: m.pick }))}
+        />
+      )}
+    </span>
+  );
+}
+
+export function DatabaseStatusStrip({ sessionId, session, connection, status, visible }: {
+  sessionId: string; session: DbSessionState; connection: Connection; status: DbConnectionStatus; visible: boolean;
 }) {
   const { t } = useTranslation();
   useStatusBarPresence(visible);
@@ -50,8 +105,10 @@ export function DatabaseStatusStrip({ connection, status, running, visible }: {
   const hopConnection = useConnection(lastHop?.connection_id);
   const via = hopConnection ? connectionDisplayName(hopConnection) : lastHop?.host;
   const tone = sessionStatusTone(status);
-  const label = running && status === "connected" ? "running" : status;
   const tls = settings && settings.engine !== "sqlite" ? (settings.tls_mode ?? "verify") : null;
+  const activity = activityOf(session);
+  const database = activeDatabase(session) ?? session.databases?.default ?? null;
+  const shownDatabase = settings?.engine === "sqlite" ? settings.sqlite_path : (database ?? settings?.database);
 
   return (
     <StatusStrip>
@@ -59,7 +116,7 @@ export function DatabaseStatusStrip({ connection, status, running, visible }: {
         {settings && <StatusStripBadge>{DATABASE_ENGINE[settings.engine].short}</StatusStripBadge>}
         <span className="flex items-center gap-1">
           <StatusDot tone={tone} size="sm" />
-          <span style={{ color: STATUS_TONE_COLOR[tone] }}>{t(`database.workspace.status.${label}`)}</span>
+          <span style={{ color: STATUS_TONE_COLOR[tone] }}>{t(`database.workspace.status.${status}`)}</span>
         </span>
         <Dotted
           items={[
@@ -71,7 +128,20 @@ export function DatabaseStatusStrip({ connection, status, running, visible }: {
       </div>
       {settings && (
         <div className="flex items-center gap-2 h-full min-w-0 text-(--t-text-dim)">
-          <Dotted items={[DATABASE_ENGINE[settings.engine].label, settings.engine === "sqlite" ? settings.sqlite_path : settings.database]} />
+          <Dotted
+            items={[
+              activity && <Dim key="activity" icon="lucide:loader-circle" spin>{activityLabel(t, activity)}</Dim>,
+              <TransactionSlot
+                key="transaction"
+                sessionId={sessionId}
+                session={session}
+                readOnly={settings.read_only ?? false}
+                connected={status === "connected"}
+              />,
+              <span key="engine" className="whitespace-nowrap">{DATABASE_ENGINE[settings.engine].label}</span>,
+              shownDatabase && <span key="database" className="min-w-0 truncate" title={shownDatabase}>{shownDatabase}</span>,
+            ]}
+          />
         </div>
       )}
     </StatusStrip>

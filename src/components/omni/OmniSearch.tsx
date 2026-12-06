@@ -73,6 +73,11 @@ import { resolveFailure, tokenHost } from "@/services/enrollment/enrollmentPubli
 import { parseEnrollInput } from "@/services/deepLinkUrl";
 import { choiceHover } from "@/components/shared/selectableChip";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
+import { objectIcon, objectLabel } from "@/lib/database/schemaObjects";
+import { savedQueryIcon, savedQuerySummary } from "@/lib/database/savedQueries";
+import { moreDatabasesText } from "@/lib/database/objectSearch";
+import type { DatabaseOmniItem } from "@/components/omni/omniDatabase";
+import { useOmniDatabase } from "@/components/omni/useOmniDatabase";
 
 interface OmniSearchProps {
   onClose: () => void;
@@ -94,7 +99,11 @@ type OmniItem =
   | { kind: "join-code"; code: string }
   | { kind: "join-code-prompt" }
   | { kind: "local-shell"; shell: ShellOption | null }
-  | { kind: "plugin"; plugin: MarketplacePlugin };
+  | { kind: "plugin"; plugin: MarketplacePlugin }
+  | DatabaseOmniItem;
+
+const isDatabaseItem = (item: OmniItem): item is DatabaseOmniItem =>
+  item.kind === "db-object" || item.kind === "db-query" || item.kind === "db-search-more";
 
 const ADDRESS_RE = /^(\d{1,3}(\.\d{1,3}){3}|[a-z0-9-]+(\.[a-z0-9-]+)+)$/i;
 
@@ -114,10 +123,14 @@ function itemKey(item: OmniItem): string {
     case "join-code-prompt": return "join-code-prompt";
     case "local-shell": return item.shell ? `ls-${item.shell.path}` : "ls-default";
     case "plugin": return `p-${item.plugin.id}`;
+    case "db-object": return `db-${JSON.stringify(item.saved.key)}`;
+    case "db-query": return `dbq-${item.query.id}`;
+    case "db-search-more": return "db-search-more";
   }
 }
 
 function sectionOf(item: OmniItem): string {
+  if (isDatabaseItem(item)) return "database";
   switch (item.kind) {
     case "enroll-token": return "enrollmentToken";
     case "join-code": return "joinByInviteCode";
@@ -156,7 +169,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
   const { t } = useTranslation();
   const [scope, setScope] = useState<Category>("all");
   const [query, setQuery] = useState(() => useUIStore.getState().omniSeed);
-  const [selected, setSelected] = useState(0);
+  const [cursor, setCursor] = useState<{ idx: number; key: string | null }>({ idx: 0, key: null });
   const [notice, setNotice] = useState<(RowNotice & { key: string; armed: boolean }) | null>(null);
   const [omniView, setOmniView] = useState<OmniView>("root");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -164,7 +177,9 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
 
   const connections = useAllConnections();
   const shells = useLocalShells();
-  const { sessions, setActive } = useSessionStore();
+  const { sessions, setActive, activeSessionId } = useSessionStore();
+  const databaseSessionId = sessions.find((s) => s.id === activeSessionId && s.type === "database")?.id ?? "";
+  const database = useOmniDatabase(databaseSessionId, query);
   const snippets = useRunnableSnippets("personal");
   const { trackUsed, setGlobalPendingInject } = useSnippetStore();
   const identities = useIdentityStore((s) => s.identities);
@@ -291,7 +306,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
       return [...sessionItems, { kind: "join-code-prompt" }];
     }
 
-    const result: OmniItem[] = [];
+    const result: OmniItem[] = [...database.items];
     if (enrollToken) result.push({ kind: "enroll-token", token: enrollToken });
     const joinStrength = joinInputStrength(query);
     if (joinStrength === "strong") result.push({ kind: "join-code", code: query.trim() });
@@ -374,7 +389,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
     result.push(...pluginItems(false));
 
     return result;
-  }, [category, q, query, activeSessions, recentConnections, connections, activeConnectionIds, keys, identities, connectionById, pluginCommands, settingsItems, snippets, shortcuts, teamSessions, myMpSessionIds, toggleItems, settingValueItems, shells, nav, pluginCatalog, takenPluginIds, appVersion, enrollToken, t]);
+  }, [category, q, query, activeSessions, recentConnections, connections, activeConnectionIds, keys, identities, connectionById, pluginCommands, settingsItems, snippets, shortcuts, teamSessions, myMpSessionIds, toggleItems, settingValueItems, shells, nav, pluginCatalog, takenPluginIds, appVersion, enrollToken, database.items, t]);
 
   const shellNeedsPath = useMemo(() => {
     const shown = items
@@ -383,8 +398,15 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
     return localShellNeedsPath(shown);
   }, [items]);
 
-  useEffect(() => { setSelected(0); }, [query, scope]);
-  useEffect(() => { setNotice(null); }, [query, scope, selected]);
+  // Selection follows the picked row's key: database rows re-rank while names arrive.
+  const keyedAt = cursor.key === null ? -1 : items.findIndex((i) => itemKey(i) === cursor.key);
+  const selected = keyedAt >= 0 ? keyedAt : Math.min(cursor.idx, Math.max(items.length - 1, 0));
+  const selectedItem = items[selected];
+  const selectedKey = selectedItem ? itemKey(selectedItem) : null;
+  const setSelected = useCallback((idx: number) => setCursor({ idx, key: items[idx] ? itemKey(items[idx]) : null }), [items]);
+
+  useEffect(() => { setCursor({ idx: 0, key: null }); }, [query, scope]);
+  useEffect(() => { setNotice(null); }, [query, scope, selectedKey]);
 
   const editHost = useCallback((id: string) => {
     setHomePendingAction({ action: "edit", id });
@@ -405,7 +427,14 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
           setActiveNav("terminal");
         }
       };
-      if (item.kind === "host") {
+      if (isDatabaseItem(item)) {
+        const { refused, opened } = database.pick(item);
+        if (refused) setNotice({ key: itemKey(item), text: refused, tone: "info", armed: false });
+        if (opened) {
+          setActiveNav("terminal");
+          onClose();
+        }
+      } else if (item.kind === "host") {
         launchHost(item.connection.id);
         onClose();
       } else if (item.kind === "session") {
@@ -542,7 +571,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
       }
     },
     [setActive, setActiveNav, onClose, setSidebarOpen, openSettings, setKeychainPendingAction, pluginCommands,
-     connections, trackUsed, setGlobalPendingInject, notice, failJoin, t, workspace],
+     connections, trackUsed, setGlobalPendingInject, notice, failJoin, database.pick, t, workspace],
   );
 
   const cycleScope = useCallback((step: number) => {
@@ -575,8 +604,8 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
       }
       if (omniView !== "root") return;
       const n = items.length;
-      if (e.key === "ArrowDown" && n) { e.preventDefault(); setSelected((s) => (s + 1) % n); }
-      if (e.key === "ArrowUp" && n) { e.preventDefault(); setSelected((s) => (s - 1 + n) % n); }
+      if (e.key === "ArrowDown" && n) { e.preventDefault(); setSelected((selected + 1) % n); }
+      if (e.key === "ArrowUp" && n) { e.preventDefault(); setSelected((selected - 1 + n) % n); }
       if (e.key === "Enter") {
         e.preventDefault();
         const item = items[selected];
@@ -587,7 +616,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
     };
     view.addEventListener("keydown", handleKey);
     return () => view.removeEventListener("keydown", handleKey);
-  }, [items, selected, selectItem, editHost, onClose, omniView]);
+  }, [items, selected, setSelected, selectItem, editHost, onClose, omniView]);
 
   useEffect(() => {
     const el = listRef.current?.querySelector(`[data-idx="${selected}"]`) as HTMLElement | null;
@@ -605,7 +634,6 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
     return out;
   }, [items]);
 
-  const selectedItem = items[selected];
   const emptyText =
     category === "snippets" ? t("omni.emptyState.noSnippets") :
     category === "marketplace" ? (catalogLoading ? t("omni.emptyState.loadingPlugins") : q ? t("omni.emptyState.noResultsFor", { query: q }) : t("omni.emptyState.noPlugins")) :
@@ -852,6 +880,43 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
             trailing={<span className="text-xs shrink-0 text-(--t-text-dim)">{t("omni.pluginNotInstalled")}</span>}
           />
         );
+      case "db-object":
+        return (
+          <OmniRow
+            {...row}
+            disabled={item.saved.state === "missing"}
+            leading={<OmniTile icon={objectIcon(item.saved.object)} />}
+            label={objectLabel(item.saved.object)}
+            detail={item.detail}
+            trailing={item.mark && (
+              <span title={t(`database.workspace.explorer.${item.mark}`)} className="shrink-0 text-(--t-text-dim)">
+                <Icon icon={item.mark === "pinned" ? "lucide:pin" : "lucide:history"} width={13} />
+              </span>
+            )}
+          />
+        );
+      case "db-query":
+        return (
+          <OmniRow
+            {...row}
+            leading={<OmniTile icon={savedQueryIcon(item.query)} />}
+            label={item.query.name}
+            detail={savedQuerySummary(item.query)}
+            detailMono={!item.query.description}
+          />
+        );
+      case "db-search-more": {
+        const { label, failed } = moreDatabasesText(item, t);
+        return (
+          <OmniRow
+            {...row}
+            disabled={!!database.disconnected}
+            leading={<OmniTile icon="lucide:search" />}
+            label={label}
+            detail={database.disconnected ?? failed}
+          />
+        );
+      }
     }
   }
 

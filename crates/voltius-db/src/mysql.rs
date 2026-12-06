@@ -1,6 +1,6 @@
 use crate::error::transport_kind;
 use crate::net::loopback_bridge;
-use crate::session::{Canceller, Driver, Gate, Out};
+use crate::session::{Canceller, Driver, Gate, Out, TxStatus};
 use crate::sql::split_statements;
 use crate::{
     tls, Column, ConnectOptions, DbError, DbErrorKind, Engine, TlsMode, TlsOptions, Transport,
@@ -153,10 +153,12 @@ impl Driver for Mysql {
         Ok(self.conn.query_drop(sql).await?)
     }
 
-    async fn in_transaction(&mut self) -> Result<bool, DbError> {
+    async fn in_transaction(&mut self) -> Result<TxStatus, DbError> {
         self.conn.query_drop("DO 0").await?;
         let status = self.conn.last_ok_packet().map(|ok| ok.status_flags());
-        Ok(status.is_some_and(|s| s.contains(StatusFlags::SERVER_STATUS_IN_TRANS)))
+        Ok(status
+            .is_some_and(|s| s.contains(StatusFlags::SERVER_STATUS_IN_TRANS))
+            .into())
     }
 
     async fn close(self) {

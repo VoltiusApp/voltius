@@ -23,7 +23,8 @@
       "joinByInviteCode": "Davet koduyla katıl",
       "importExport": "İçe / dışa aktar",
       "availablePlugins": "Kullanılabilir eklentiler",
-      "enrollmentToken": "Kayıt jetonu"
+      "enrollmentToken": "Kayıt jetonu",
+      "database": "Veritabanı"
     },
     "pluginSettingsDescription": "Eklenti ayarları",
     "pluginNotInstalled": "Yüklü değil",
@@ -139,7 +140,8 @@
       "selectAllTerminal": "Tüm Terminal Çıktısını Seç",
       "copyTerminalOutput": "Terminal Çıktısını Kopyala",
       "saveTerminalOutput": "Terminal Çıktısını Kaydet…",
-      "terminalOutputCopied": "Terminal çıktısı kopyalandı"
+      "terminalOutputCopied": "Terminal çıktısı kopyalandı",
+      "databaseTool": "Veritabanı: {{tool}}"
     },
     "dialogLabel": "Komut paleti",
     "resultCount_one": "{{count}} sonuç",
@@ -157,6 +159,13 @@
       "title": "Bu kayıt jetonuyla {{team}} ekibine katıl",
       "titleUnknown": "Bu kayıt jetonuyla bir şirkete katıl",
       "detailApproval": "{{host}} · Her isteği bir yönetici onaylar"
+    },
+    "database": {
+      "searchMore_one": "{{count}} veritabanında daha ara",
+      "searchMore_other": "{{count}} veritabanında daha ara",
+      "searching": "{{count}} veritabanından {{done}}. aranıyor…",
+      "failed_one": "{{count}} veritabanında aranamadı",
+      "failed_other": "{{count}} veritabanında aranamadı"
     }
   }
 }

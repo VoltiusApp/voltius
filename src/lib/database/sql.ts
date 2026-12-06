@@ -4,6 +4,8 @@ import { DATABASE_ENGINE } from "./engines";
 
 export type StatementRange = [number, number];
 
+export const sqlScript = (statements: readonly string[]) => statements.map((s) => `${s};`).join("\n\n");
+
 export function quoteIdent(engine: DatabaseEngine, name: string): string {
   const [open, close] = DATABASE_ENGINE[engine].quotes;
   return `${open}${name.split(close).join(close + close)}${close}`;
@@ -16,6 +18,9 @@ export interface TableRef {
 
 /** An unqualified name resolves by the session's search path, which needn't pick this schema. */
 export const qualifiesTable = (engine: DatabaseEngine) => engine !== "sqlite";
+
+export const tableLabel = (engine: DatabaseEngine, ref: TableRef): string =>
+  qualifiesTable(engine) ? `${ref.schema}.${ref.table}` : ref.table;
 
 export function tableName(engine: DatabaseEngine, ref: TableRef): string {
   const schema = qualifiesTable(engine) ? `${quoteIdent(engine, ref.schema)}.` : "";
@@ -46,7 +51,8 @@ export function sqlNamespace(tree: DbSchemaTree | null): SqlNamespace {
 }
 
 export function defaultSchemaOf(engine: DatabaseEngine, tree: DbSchemaTree | null): string | undefined {
-  const names = tree?.schemas.map((s) => s.name) ?? [];
+  const schemas = tree?.schemas ?? [];
   const preferred = DATABASE_ENGINE[engine].defaultSchema;
-  return preferred && names.includes(preferred) ? preferred : names[0];
+  if (preferred && schemas.some((s) => s.name === preferred)) return preferred;
+  return (schemas.find((s) => s.tables.length > 0) ?? schemas[0])?.name;
 }

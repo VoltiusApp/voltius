@@ -10,9 +10,18 @@ interface Props {
   blur?: boolean;
 }
 
+const open: object[] = [];
+
 export function Modal({ onClose, onEnter, children, blur = true }: Props) {
   const doc = useWindowDocument();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const self = useRef({});
+
+  useEffect(() => {
+    const me = self.current;
+    open.push(me);
+    return () => { open.splice(open.indexOf(me), 1); };
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -25,6 +34,7 @@ export function Modal({ onClose, onEnter, children, blur = true }: Props) {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (open[open.length - 1] !== self.current) return;
       if (e.key === "Escape") onClose();
       if (e.key === "Enter" && onEnter) { e.stopPropagation(); onEnter(); }
     };

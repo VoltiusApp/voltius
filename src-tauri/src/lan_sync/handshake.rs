@@ -5,7 +5,7 @@ use super::protocol::{
     MAX_FRAME, PROTOCOL_VERSION,
 };
 use hkdf::Hkdf;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 use snow::StatelessTransportState;
 use std::sync::Arc;
@@ -1023,7 +1023,7 @@ mod tests {
             for _ in 0..16 {
                 let (a, mut b) = duplex(64 * 1024);
                 let mut garbage = [0u8; 64];
-                rand::Rng::fill(&mut rand::thread_rng(), &mut garbage[..]);
+                rand::Rng::fill_bytes(&mut rand::rng(), &mut garbage[..]);
                 b.write_all(&garbage).await.unwrap();
                 b.shutdown().await.unwrap();
                 let r = handshake(a, initiator, &identity("dev-a"), &[k]).await;
@@ -1354,5 +1354,71 @@ mod tests {
         };
         let codes = [run().await, run().await, run().await];
         assert!(codes[0] != codes[1] || codes[1] != codes[2]);
+    }
+}
+
+/// Pinned bytes: a crate upgrade that changes data on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+    use crate::crypto::hex;
+
+    #[test]
+    fn proofs_and_sas_are_stable() {
+        assert_eq!(
+            hex(&proof(&[12; 32], &[13; 32], true)),
+            "2f8e610e9058bc5fee0a3c4a2d31492cba3ead76df95b3db47cf9227938d5bd7"
+        );
+        assert_eq!(sas(&[14; 32], &[15; 32], &[16; 32]), 154959);
+        assert_eq!(
+            hex(&sas_commit(&[14; 32], &[15; 32])),
+            "4d1644ebcfaa7eb70255546af0a4e11998cf94507b98f5290d7134534b6929f1"
+        );
+    }
+
+    #[test]
+    fn noise_handshake_is_stable() {
+        let params: snow::params::NoiseParams = NOISE_PARAMS.parse().unwrap();
+        let mut initiator = snow::Builder::new(params.clone())
+            .fixed_ephemeral_key_for_testing_only(&[1; 32])
+            .build_initiator()
+            .unwrap();
+        let mut responder = snow::Builder::new(params)
+            .fixed_ephemeral_key_for_testing_only(&[2; 32])
+            .build_responder()
+            .unwrap();
+        let mut msg = [0u8; 128];
+        let mut payload = [0u8; 128];
+
+        let n = initiator.write_message(&[], &mut msg).unwrap();
+        assert_eq!(
+            hex(&msg[..n]),
+            "a4e09292b651c278b9772c569f5fa9bb13d906b46ab68c9df9dc2b4409f8a209"
+        );
+        responder.read_message(&msg[..n], &mut payload).unwrap();
+
+        let n = responder.write_message(&[], &mut msg).unwrap();
+        assert_eq!(
+            hex(&msg[..n]),
+            "ce8d3ad1ccb633ec7b70c17814a5c76ecd029685050d344745ba05870e587d59d30ba634663bc87f3851e3dcdadbcecb"
+        );
+        initiator.read_message(&msg[..n], &mut payload).unwrap();
+
+        let hash = "081daad0845f789a0c74d13447390aa6d42667925efa6dd896b8a7c83468a276";
+        assert_eq!(hex(initiator.get_handshake_hash()), hash);
+        assert_eq!(hex(responder.get_handshake_hash()), hash);
+
+        let mut initiator = initiator.into_transport_mode().unwrap();
+        let mut responder = responder.into_transport_mode().unwrap();
+        let n = initiator.write_message(b"voltius", &mut msg).unwrap();
+        assert_eq!(
+            hex(&msg[..n]),
+            "a9390c0d0e591a9843910e99eefdee5a02df28288383bd"
+        );
+        let n = responder.write_message(b"voltius", &mut msg).unwrap();
+        assert_eq!(
+            hex(&msg[..n]),
+            "904eaf7e44efe9f5ec2691167c9072d513d0699ed535c2"
+        );
     }
 }

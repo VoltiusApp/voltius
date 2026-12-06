@@ -1,8 +1,8 @@
 import { sessionWindowScope } from "@/stores/terminalWindowStore";
 import { interactionWindow } from "@/stores/workspaceWindowScope";
 import { addSession, mainSessionStore } from "@/stores/sessionStore";
-import { containerExecOpen, dockerTargetFrom } from "@/services/containerExec";
-import type { ContainerExec, ContainerTarget } from "@/types";
+import { containerExecOpen, dockerTargetFrom, kubernetesExecLabel, kubernetesTargetFrom } from "@/services/containerExec";
+import type { ContainerExec, ContainerTarget, KubernetesPodRef } from "@/types";
 
 /** Registers an opened container exec session (docker exec, `pct exec`) as a
  * connected terminal tab, the bookkeeping `useSessionStore`'s connect flows do. */
@@ -12,7 +12,7 @@ export async function registerExecSession(
   containerExec: ContainerExec,
   scope = interactionWindow() ?? sessionWindowScope(containerExec.parentSessionId),
 ): Promise<void> {
-  const parent = mainSessionStore.getState().sessions.find((s) => s.id === containerExec.parentSessionId);
+  const parent = sessionOf(containerExec.parentSessionId);
   addSession(mainSessionStore.setState, {
     id: execSessionId,
     connectionId: parent?.connectionId ?? "",
@@ -38,11 +38,18 @@ export async function openContainerExec(viaSessionId: string, target: ContainerT
   return id;
 }
 
+function sessionOf(sessionId: string) {
+  return mainSessionStore.getState().sessions.find((s) => s.id === sessionId);
+}
+
 export function connectionIdOf(sessionId: string): string | undefined {
-  return mainSessionStore.getState().sessions.find((s) => s.id === sessionId)?.connectionId || undefined;
+  return sessionOf(sessionId)?.connectionId || undefined;
 }
 
 export function openDockerExec(viaSessionId: string, containerId: string, label: string): Promise<string> {
-  const via = mainSessionStore.getState().sessions.find((s) => s.id === viaSessionId);
-  return openContainerExec(viaSessionId, dockerTargetFrom(via, containerId), label);
+  return openContainerExec(viaSessionId, dockerTargetFrom(sessionOf(viaSessionId), containerId), label);
+}
+
+export function openKubernetesExec(viaSessionId: string, pod: KubernetesPodRef): Promise<string> {
+  return openContainerExec(viaSessionId, kubernetesTargetFrom(sessionOf(viaSessionId), pod), kubernetesExecLabel(pod));
 }

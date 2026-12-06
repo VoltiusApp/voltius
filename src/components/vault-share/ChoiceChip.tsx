@@ -5,11 +5,15 @@ export function ChoiceChip({
   selected,
   onClick,
   disabledReason,
+  className = "px-2.5 py-1 text-[11px] rounded-lg",
+  restBackground,
 }: {
   label: string;
   selected: boolean;
   onClick: () => void;
   disabledReason?: string;
+  className?: string;
+  restBackground?: string;
 }) {
   return (
     <button
@@ -17,8 +21,8 @@ export function ChoiceChip({
       aria-pressed={selected}
       disabled={!!disabledReason}
       title={disabledReason}
-      className={`px-2.5 py-1 rounded-lg text-[11px] disabled:opacity-50 disabled:cursor-not-allowed${choiceHover(selected)}`}
-      style={selectableChipStyle(selected)}
+      className={`${className} disabled:opacity-50 disabled:cursor-not-allowed${choiceHover(selected)}`}
+      style={selectableChipStyle(selected, restBackground)}
     >
       {label}
     </button>

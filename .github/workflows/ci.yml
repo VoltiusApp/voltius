@@ -57,10 +57,10 @@ jobs:
       - run: pnpm build
 
       # `pnpm build` exits 0 having built nothing if the plugin loop silently skips.
-      - name: Assert all five plugin bundles were produced
+      - name: Assert all six plugin bundles were produced
         shell: pwsh
         run: |
-          $ids = @('gist-sync','monitoring','docker','process-manager','proxmox')
+          $ids = @('gist-sync','monitoring','docker','kubernetes','process-manager','proxmox')
           foreach ($id in $ids) {
             foreach ($f in @('index.js','manifest.json')) {
               $p = "src-tauri/resources/plugins/$id/$f"
@@ -68,7 +68,7 @@ jobs:
               if ((Get-Item $p).Length -eq 0) { throw "empty $p" }
             }
           }
-          Write-Host "all five plugin bundles present"
+          Write-Host "all six plugin bundles present"
 
       - name: Install Rust (pinned by rust-toolchain.toml)
         run: rustup show
@@ -91,6 +91,75 @@ jobs:
             grep -q "$f.*: test" <<< "$list" || { echo "::error::filter '$f' matches no test"; exit 1; }
           done
           cargo test -p voltius --lib -- "${filters[@]}"
+
+  # cfg(target_os = "android"/"ios") code and mobile-only dependency breaks otherwise
+  # only surface in the release's store builds.
+  mobile-check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: aarch64-linux-android
+          - os: macos-latest
+            target: aarch64-apple-ios
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: 'pnpm'
+
+      - name: Install Rust (pinned by rust-toolchain.toml)
+        run: |
+          rustup show
+          rustup target add ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          workspaces: '. -> target'
+
+      - run: pnpm install
+
+      - run: pnpm build
+
+      - name: Point the C toolchain at the NDK
+        if: matrix.target == 'aarch64-linux-android'
+        run: |
+          bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "CC_aarch64_linux_android=$bin/aarch64-linux-android24-clang"
+            echo "CXX_aarch64_linux_android=$bin/aarch64-linux-android24-clang++"
+            echo "AR_aarch64_linux_android=$bin/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android24-clang"
+          } >> "$GITHUB_ENV"
+
+      - name: Cargo check
+        run: cargo check -p voltius --lib --target ${{ matrix.target }}
+
+  # Otherwise first built by publish-crypto-wasm on the push to main.
+  wasm-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust (pinned by rust-toolchain.toml)
+        run: |
+          rustup show
+          rustup target add wasm32-unknown-unknown
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          key: wasm32-unknown-unknown
+          workspaces: '. -> target'
+
+      - name: Cargo check
+        run: cargo check -p crypto-wasm --target wasm32-unknown-unknown
 
   frontend-tests:
     runs-on: ubuntu-latest
@@ -166,6 +235,21 @@ jobs:
       - name: Live database tests
         run: cargo test -p voltius-db
 
+  # The app's own SSH client against real OpenSSH and dropbear servers in Docker, so an
+  # SSH dependency bump that breaks interop fails here instead of in users' hands.
+  ssh-interop:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/linux-rust-env
+
+      # The Tauri build script only needs `dist/` to exist; these tests load no frontend.
+      - run: mkdir -p dist
+
+      - name: SSH interop
+        run: cargo test -p voltius --lib ssh::interop -- --ignored --nocapture
+
   build:
     runs-on: ubuntu-24.04
     steps:
@@ -183,17 +267,7 @@ jobs:
           node-version: lts/*
           cache: 'pnpm'
 
-      # Installs the toolchain + components pinned in rust-toolchain.toml.
-      - name: Install Rust (pinned by rust-toolchain.toml)
-        run: rustup show
-
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: '. -> target'
-
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsoup-3.0-dev libsecret-1-dev openssh-sftp-server
+      - uses: ./.github/actions/linux-rust-env
 
       - run: pnpm install
 

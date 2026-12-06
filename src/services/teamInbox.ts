@@ -398,9 +398,8 @@ function enrollmentEntries(account: EnrollAccount): Parameters<typeof reconcile>
         if (outcome.status !== "pending") toastJoined(r.teamName);
       } catch (e) {
         const refusal = joinRefusal(e);
-        const t = (k: string, o?: Record<string, unknown>) => i18n.t(k, o);
         const ctx = { team: r.teamName, host: tokenHost(token.serverUrl), domains: resolved.allowedDomains };
-        toast(refusal ? enrollFailureText(refusal, t, ctx) : userFacingReason(e), 8000, undefined, "error");
+        toast(refusal ? enrollFailureText(refusal, i18n.t, ctx) : userFacingReason(e), 8000, undefined, "error");
         throw e;
       }
       await loadRequests();

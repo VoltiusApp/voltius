@@ -71,6 +71,8 @@ export default function AppearanceSection() {
         <Setting id="locale.language" variant="card" className="mt-4" />
         <Setting id="locale.timeFormat" variant="card" className="mt-4" />
         <Setting id="toggles.group-tabs-by-host" variant="card" className="mt-4" />
+        <Setting id="toggles.database-compact-rows" variant="card" className="mt-4" />
+        <Setting id="toggles.database-alternate-rows" variant="card" className="mt-4" />
       </div>
 
       {(() => {

@@ -19,6 +19,8 @@ export function typeFamily(typeName: string): TypeFamily {
   return FAMILIES.find(([, re]) => re.test(typeName))?.[0] ?? "text";
 }
 
+export const quoteField = (s: string, needs: RegExp) => (needs.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+
 export function cellText(v: DbValue): string {
   switch (v.t) {
     case "null": return "";
@@ -26,14 +28,19 @@ export function cellText(v: DbValue): string {
     case "int":
     case "float": return String(v.v);
     case "text": return v.v;
-    case "bytes": return `0x${v.v.hex}${v.v.hex.length / 2 < v.v.len ? "…" : ""}`;
+    case "text_preview": return `${v.v.text}…`;
+    case "bytes": return `0x${v.v.hex}${isPreview(v) ? "…" : ""}`;
   }
 }
+
+/** Only part of the value was loaded. */
+export const isPreview = (v: DbValue): boolean =>
+  v.t === "text_preview" || (v.t === "bytes" && v.v.hex.length / 2 < v.v.len);
 
 export function columnKind(column: DbColumn, rows: readonly DbValue[][], index: number): ColumnKind {
   const first = rows.find((r) => r[index]?.t !== "null")?.[index];
   const family = typeFamily(column.type_name);
-  if (first?.t === "bytes" || MONO_FAMILIES.has(family)) return "mono";
+  if (first?.t === "bytes" || first?.t === "bool" || MONO_FAMILIES.has(family)) return "mono";
   if (first?.t === "int" || first?.t === "float" || family === "number") return "number";
   return "text";
 }
@@ -48,6 +55,8 @@ const MEASURE_CHARS = 80;
 const CELL_PAD_PX = 16;
 const HEADER_GAP_PX = 4;
 const SLACK_PX = 4;
+/** The dot before `true` / `false`, and its gap. */
+const BOOL_MARK_PX = 10;
 
 /** Fixed track minimums: virtualized rows are separate grids, so `auto` tracks would not line up. */
 export function columnWidths(columns: readonly DbColumn[], rows: readonly DbValue[][], kinds: readonly ColumnKind[], measure: MeasureText): number[] {
@@ -56,9 +65,10 @@ export function columnWidths(columns: readonly DbColumn[], rows: readonly DbValu
     const header = measure(c.name, "label") + HEADER_GAP_PX + measure(c.type_name, "type");
     const cell = sample.reduce((max, r) => {
       const v = r[i];
-      return v && v.t !== "null" ? Math.max(max, measure(cellText(v).slice(0, MEASURE_CHARS), kinds[i])) : max;
+      if (!v || v.t === "null") return max;
+      return Math.max(max, measure(cellText(v).slice(0, MEASURE_CHARS), kinds[i]) + (v.t === "bool" ? BOOL_MARK_PX : 0));
     }, 0);
-    const pad = (i === 0 ? 0 : CELL_PAD_PX) + SLACK_PX;
+    const pad = CELL_PAD_PX + SLACK_PX;
     return Math.ceil(Math.min(MAX_COLUMN_PX, Math.max(MIN_COLUMN_PX, header + pad, cell + pad)));
   });
 }

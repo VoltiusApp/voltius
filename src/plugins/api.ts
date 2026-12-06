@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ConnectionType, ContainerEngine, SerialConnectParams } from "@/types";
+import type { ConnectionType, ContainerEngine, KubernetesPodRef, SerialConnectParams } from "@/types";
 import type { AppTheme } from "@/themes/types";
 import type { Locale } from "@/stores/localeStore";
 import type { PluginAuditAction } from "@/services/auditContext";
@@ -20,8 +20,8 @@ import type {
   PluginDatabaseDraft, PluginDatabaseDraftOptions, PluginDatabaseExport, PluginDatabaseExportSource, PluginDatabaseQueryResult,
   PluginDatabaseSession, PluginDatabaseTab,
 } from "./domains/databases";
-import type { DbSchemaTree } from "@/services/database";
-import type { ResultExportFormat } from "@/lib/database/export";
+import type { DbDatabases, DbSchemaTree } from "@/services/database";
+import type { TextResultFormat } from "@/lib/database/export";
 import type { DraftMode } from "@/lib/database/draft";
 import type { RequestedChange, StagedSummary } from "@/lib/database/editing";
 export type {
@@ -415,12 +415,9 @@ export interface RightPanelSection {
  *  union — runtime.ts's translator switch is exhaustively checked against that
  *  union, so adding a member here without a matching host variant is a type
  *  error, not a silent no-op at runtime. */
-export type PluginMobileNavEntry = {
-  kind: "docker-logs";
-  sessionId: string;
-  containerId: string;
-  containerName: string;
-};
+export type PluginMobileNavEntry =
+  | { kind: "docker-logs"; sessionId: string; containerId: string; containerName: string }
+  | { kind: "kubernetes-logs"; sessionId: string; pod: KubernetesPodRef; previous: boolean };
 
 /** Props the host passes into a registered mobile screen's `render`. Extra
  *  navigation params (e.g. docker-logs' containerId/containerName) ride along
@@ -554,6 +551,12 @@ export interface HostStreamHandle {
   /** Settles once the command ends; stdout/stderr are empty, they went to the handlers. */
   done: Promise<HostExecResult>;
   cancel(): void;
+}
+
+/** A shell in a pod of the session's current kubectl context, in a new terminal tab.
+ *  GATED (host:exec): it runs `kubectl exec` on the session's machine. Returns the tab's session id. */
+export interface KubernetesAPI {
+  exec: { open(sessionId: string, pod: KubernetesPodRef): Promise<string> };
 }
 
 /** Commands on a session's machine, on their own channel. GATED (host:exec).
@@ -1308,7 +1311,8 @@ export interface PluginAPI {
     /** Open (connect) a saved connection by id. Resolves to the new sessionId. Requires sessions:write.
      *  `background: true` opens the tab without stealing the user's active one. */
     open(connectionId: string, options?: { background?: boolean }): Promise<string>;
-    /** Close (disconnect) a session by id. Requires sessions:write. */
+    /** Close (disconnect) a session by id. Requires sessions:write. Rejects with `tab_locked`, or with
+     *  `transaction_open` while the user is asked to roll back a database session's open transaction. */
     close(sessionId: string): Promise<void>;
   };
 
@@ -1361,6 +1365,9 @@ export interface PluginAPI {
 
   // Commands on a session's machine — GATED (host:exec).
   host: HostAPI;
+
+  // A pod shell in a terminal tab — GATED (host:exec).
+  kubernetes: KubernetesAPI;
 
   proxmox: ProxmoxAPI;
 
@@ -1452,14 +1459,15 @@ export interface PluginAPI {
     sshConfigSync(): Promise<DomainResult<SyncSummary>>;
   };
 
-  // Open database tabs. list/schema/whenConnected require the gated "database:read"; the rest
+  // Open database tabs. list/schema/databases/whenConnected require the gated "database:read"; the rest
   // "database:query". query and export always run read-only, one statement at a time, as the
   // tab's run; cancel stops only those, never the user's own query.
   databases: {
     list(): PluginDatabaseSession[];
-    schema(sessionId: string): Promise<DbSchemaTree>;
-    query(sessionId: string, sql: string, rowLimit?: number): Promise<PluginDatabaseQueryResult>;
-    export(sessionId: string, source: PluginDatabaseExportSource, format: ResultExportFormat): Promise<PluginDatabaseExport>;
+    schema(sessionId: string, database?: string): Promise<DbSchemaTree>;
+    databases(sessionId: string): Promise<DbDatabases>;
+    query(sessionId: string, sql: string, rowLimit?: number, database?: string): Promise<PluginDatabaseQueryResult>;
+    export(sessionId: string, source: PluginDatabaseExportSource, format: TextResultFormat, database?: string): Promise<PluginDatabaseExport>;
     whenConnected(sessionId: string, timeoutMs?: number): Promise<PluginDatabaseSession>;
     cancel(sessionId: string): Promise<boolean>;
     draft(sessionId: string, sql: string, mode?: DraftMode, options?: PluginDatabaseDraftOptions): Promise<PluginDatabaseDraft>;

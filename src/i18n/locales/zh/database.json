@@ -3,11 +3,26 @@
     "form": {
       "protocol": "数据库",
       "engine": "引擎",
+      "hostPlaceholder": "db.internal 或连接 URL",
       "sqlitePath": "数据库文件",
       "sqlitePathPlaceholder": "~/data/app.db",
       "browse": "浏览…",
+      "urlInvalid": "Voltius 无法读取此连接 URL。请使用 postgres://、mysql://、mariadb://、sqlserver:// 或 sqlite:。",
+      "urlNamedInstance": "SQL Server 命名实例使用动态端口：请在 URL 中加上该实例的端口。",
+      "pgpassImport": "从 .pgpass 导入",
+      "pgpassDesktopOnly": "仅桌面应用可以读取 .pgpass。",
+      "pgpassTitle": "PostgreSQL 密码文件",
+      "pgpassHint": "选择一个条目来填写此主机。密码从不显示：所选条目的密码会像手动输入的密码一样保存到保险库。",
+      "pgpassEmpty": "密码文件中没有条目",
+      "pgpassMissing": "未找到密码文件",
       "databaseName": "数据库",
       "databaseNamePlaceholder": "服务器默认",
+      "shownDatabases": "可见的数据库",
+      "shownAll": "此登录可打开的全部",
+      "shownOnly": "仅这些",
+      "shownPlaceholder": "添加数据库名称",
+      "shownRemove": "移除 {{name}}",
+      "shownHint": "此主机显示哪些数据库。其余数据库是否私密，取决于数据库账户自身的权限。",
       "sectionTls": "TLS",
       "tlsMode": "证书检查",
       "tls": {
@@ -22,6 +37,13 @@
       "caImport": "从文件导入…",
       "caInvalid": "不是 PEM 证书：必须以 -----BEGIN CERTIFICATE----- 开头。",
       "caNeedsVerify": "仅在验证证书时使用。",
+      "clientCertificate": "客户端证书",
+      "clientHint": "用于要求 Voltius 证明身份的服务器。证书随主机保存；私钥像密码一样保存在保险库中。",
+      "clientCertField": "证书",
+      "clientKey": "私钥",
+      "clientKeyInvalid": "不是未加密的 PEM 私钥：必须以 -----BEGIN PRIVATE KEY-----（或 RSA / EC PRIVATE KEY）开头。",
+      "clientCertUnsupported": "在 Voltius 中，{{engine}} 不接受客户端证书。",
+      "clientCertNeedsTls": "仅在启用 TLS 时使用。",
       "sectionSafety": "安全",
       "environmentLabel": "环境",
       "environment": {
@@ -50,11 +72,28 @@
       "cancelledClosed": "已取消。连接已关闭；请重新连接以继续。",
       "explorer": {
         "label": "架构",
-        "filter": "筛选表…",
+        "filter": "筛选对象…",
         "tables": "表",
         "views": "视图",
+        "routines": "例程",
+        "triggers": "触发器",
+        "sequences": "序列",
         "nullable": "可空",
-        "refresh": "刷新架构"
+        "refresh": "刷新架构",
+        "default": "默认",
+        "newQuery": "新建查询",
+        "listFailed": "无法列出数据库。",
+        "showDefinition": "显示定义",
+        "copyName": "复制名称",
+        "loadingDetails": "正在加载…",
+        "pinned": "已置顶",
+        "recent": "最近",
+        "pin": "置顶",
+        "unpin": "取消置顶",
+        "notFound": "未找到",
+        "pinLimit": "最多可置顶 {{n}} 个对象。",
+        "pinUnavailable": "此会话未关联已保存的连接。",
+        "rowsEstimate_other": "{{n}} 行（估计）"
       },
       "toolbar": {
         "run": "运行",
@@ -62,7 +101,22 @@
         "runAll": "全部运行",
         "runAllTip": "运行所有语句（{{keys}}）",
         "rowLimit": "行数上限",
-        "limit": "上限 {{n}}"
+        "limit": "上限 {{n}}",
+        "database": "数据库",
+        "serverDefault": "服务器默认",
+        "unavailable": "不可用",
+        "databaseGone": "此服务器上没有数据库 {{name}}，或此主机不显示它。",
+        "pickDatabase": "选择其他数据库",
+        "databaseLocked": {
+          "running": "请等待查询完成后再切换数据库。",
+          "staged": "请先应用或放弃待应用的更改，再切换数据库。"
+        },
+        "explain": "执行计划",
+        "explainTip": "显示光标处语句的执行计划，不运行该语句",
+        "format": "格式化 SQL",
+        "formatTip": "格式化所选内容或整个查询",
+        "nothingToFormat": "请先编写查询。",
+        "formatFailed": "无法格式化此 SQL：{{error}}"
       },
       "hint": {
         "run": "运行",
@@ -75,6 +129,7 @@
         "copied": "已复制",
         "copyTip": "将可见行复制为制表符分隔的文本",
         "null": "NULL",
+        "rowNumber": "行号",
         "rows_other": "{{n}} 行",
         "filteredRows_other": "{{shown}} / {{n}} 行",
         "affected_other": "影响了 {{n}} 行",
@@ -82,12 +137,16 @@
         "elapsed": "{{ms}} ms",
         "running": "运行中… {{seconds}} 秒",
         "truncated": "仅显示前 {{n}} 行。提高上限以查看更多。",
-        "bytes_other": "{{count}} 字节"
+        "bytes_other": "{{count}} 字节",
+        "preview_other": "{{n}} 字节值的预览。打开单元格以加载完整内容。"
+      },
+      "plan": {
+        "title": "执行计划",
+        "copyTip": "将计划复制为文本"
       },
       "status": {
         "connecting": "正在连接…",
         "connected": "已连接",
-        "running": "运行中",
         "error": "连接错误",
         "disconnected": "已断开",
         "via": "经由 {{name}}",
@@ -135,6 +194,38 @@
         "row": "行",
         "newRow": "新行",
         "done": "完成"
+      },
+      "paste": {
+        "pickCell": "先点击要粘贴到的单元格",
+        "tooLarge": "一次粘贴的单元格过多（超过 {{max}} 个）",
+        "done_other": "已粘贴 {{pasted}} 个单元格",
+        "doneSkipped_other": "已粘贴 {{pasted}} 个单元格，跳过 {{skipped}} 个"
+      },
+      "rowMenu": {
+        "inspect": "查看行",
+        "copy": "复制行",
+        "copyValue": "复制值",
+        "copyRow": "复制此行",
+        "paste": "粘贴"
+      },
+      "inspector": {
+        "title": "第 {{n}} 行",
+        "empty": "选择一行以在此查看",
+        "toggle": "行检查器",
+        "edited": "已编辑",
+        "deleted": "已删除"
+      }
+    },
+    "risk": {
+      "title": "要运行破坏性语句吗？",
+      "message": "它将在 {{name}} 上运行，且无法撤销：",
+      "confirm": "仍然运行",
+      "reason": {
+        "drop": "删除对象（DROP）",
+        "truncate": "清空表（TRUNCATE）",
+        "alter": "更改对象定义（ALTER）",
+        "delete_all": "删除所有行（不带 WHERE 的 DELETE）",
+        "update_all": "更新所有行（不带 WHERE 的 UPDATE）"
       }
     },
     "mobile": {
@@ -145,7 +236,10 @@
       "noTables": "此架构中没有表或视图。",
       "columns_other": "{{n}} 列",
       "tableCount_other": "{{n}} 个表",
-      "viewCount_other": "{{n}} 个视图"
+      "viewCount_other": "{{n}} 个视图",
+      "searchObjects": "搜索对象…",
+      "searchResults": "结果",
+      "noMatches": "没有匹配的对象。"
     },
     "export": {
       "button": "导出",
@@ -157,7 +251,9 @@
       "tableAs": "导出为 {{format}}",
       "openTable": "打开表",
       "tableActions": "表操作",
-      "running_other": "正在导出 {{table}}：{{n}} 行"
+      "objectActions": "对象操作",
+      "running_other": "正在导出 {{table}}：{{n}} 行",
+      "cellsCut_other": "{{n}} 个值超过了 Excel 的 32,767 个字符上限，已被截断。"
     },
     "tabs": {
       "untitled": "查询 {{n}}",
@@ -170,10 +266,19 @@
       "close": {
         "runningTitle": "停止正在运行的查询？",
         "runningMessage": "“{{name}}”仍在运行。关闭标签页将取消其查询。",
+        "importRunningTitle": "停止正在进行的导入？",
+        "importRunningMessage": "“{{name}}”仍在导入。关闭标签页将取消导入，且不会写入任何内容。",
         "stagedTitle": "放弃待应用的更改？",
         "stagedMessage": "“{{name}}”中有尚未应用的更改。关闭标签页将放弃这些更改。",
-        "confirm": "关闭标签页"
-      }
+        "designTitle": "放弃表更改？",
+        "designMessage": "“{{name}}”中有尚未应用的表更改。关闭标签页将放弃这些更改。",
+        "confirm": "关闭标签页",
+        "designRunningTitle": "停止更改表？",
+        "designRunningMessage": "“{{name}}”仍在应用表更改。关闭标签页将取消这些更改；在 MySQL 和 MariaDB 上，已运行的语句会保留。",
+        "toolRunningTitle": "停止正在运行的工具？",
+        "toolRunningMessage": "“{{name}}”仍在运行。关闭标签页将取消它。"
+      },
+      "onDatabase": "{{name}}（{{database}}）"
     },
     "history": {
       "title": "历史",
@@ -190,7 +295,7 @@
       "rows_other": "{{n}} 行",
       "clear": "清除历史",
       "clearTitle": "清除此主机的查询历史？",
-      "clearMessage": "为 {{name}} 记录的所有语句以及为其保存的标签页草稿都将从此设备中删除。已打开的标签页保持打开，编辑后会再次保存。"
+      "clearMessage": "为 {{name}} 记录的所有语句、最近打开的对象以及为其保存的标签页草稿都将从此设备中删除。已打开的标签页保持打开，编辑后会再次保存。"
     },
     "saved": {
       "title": "已保存",
@@ -257,6 +362,755 @@
         "docker_daemon_down": "主机上的容器引擎未运行。",
         "docker_timeout": "容器引擎未及时响应。",
         "docker_failed": "容器引擎出错：{{detail}}"
+      }
+    },
+    "table": {
+      "views": {
+        "data": "数据",
+        "structure": "结构",
+        "ddl": "DDL",
+        "relations": "关系"
+      },
+      "refresh": "刷新",
+      "refreshTip": "重新加载此视图",
+      "openAsQuery": "作为查询打开",
+      "openAsQueryTip": "在新的查询标签页中打开此表的 SELECT",
+      "loadingRows": "正在加载行…",
+      "moreFailed": "无法加载更多行。",
+      "rowCap": "已加载 {{n}} 行。按某一列排序以查看其他行。",
+      "searchLoaded": "搜索已加载的行",
+      "sortTip": "按此列排序：升序、降序、关闭",
+      "sort": "排序",
+      "noSort": "不排序",
+      "ascending": "升序",
+      "descending": "降序",
+      "previewsKept": "部分长值仍是预览：该表没有可用于查找其行的主键，或这些行已不存在。",
+      "previewLoading": "正在加载完整值…",
+      "loading": "正在读取表结构…",
+      "columns": "列",
+      "indexes": "索引",
+      "constraints": "约束",
+      "triggers": "触发器",
+      "columnCount_other": "{{n}} 列",
+      "indexCount_other": "{{n}} 个索引",
+      "constraintCount_other": "{{n}} 个约束",
+      "triggerCount_other": "{{n}} 个触发器",
+      "head": {
+        "name": "名称",
+        "type": "类型",
+        "flags": "标记",
+        "details": "详情",
+        "columns": "列",
+        "definition": "定义",
+        "kind": "类别",
+        "timing": "时机",
+        "table": "表",
+        "rules": "规则",
+        "constraint": "约束"
+      },
+      "flag": {
+        "primaryKey": "PK",
+        "notNull": "非空",
+        "unique": "唯一",
+        "primary": "主"
+      },
+      "kind": {
+        "primary_key": "主键",
+        "unique": "唯一",
+        "foreign_key": "外键",
+        "check": "检查",
+        "exclusion": "排除"
+      },
+      "unnamed": "未命名",
+      "folder": {
+        "keys": "键",
+        "indexes": "索引",
+        "checks": "检查",
+        "triggers": "触发器"
+      },
+      "openDdl": "在查询标签页中打开",
+      "openDdlTip": "在新的查询标签页中编辑此 DDL",
+      "ddlTab": "{{table}} DDL",
+      "showStructure": "显示结构",
+      "showDdl": "显示 DDL",
+      "openAsTable": "{{table}} 以表的形式打开。",
+      "showTable": "显示表",
+      "rows": {
+        "loaded_other": "已加载 {{n}} 行",
+        "matching_other": "{{n}} 行匹配",
+        "exact_other": "共 {{n}} 行",
+        "estimate_other": "约 {{n}} 行",
+        "count": "统计行数",
+        "countTip": "统计表中的所有行",
+        "countMatches": "统计匹配行数",
+        "countMatchesTip": "统计符合筛选条件的所有行",
+        "matches_other": "共 {{n}} 行匹配"
+      },
+      "searchAll": "在全部 {{n}} 行中搜索“{{text}}”",
+      "searchAllNoCount": "在所有行中搜索“{{text}}”",
+      "approx": "约 {{n}}",
+      "needsConnection": "请先连接数据库。",
+      "relations": {
+        "references": "引用",
+        "referencedBy": "被引用",
+        "none": "没有从此表引出或指向此表的外键。",
+        "viewHasNone": "视图没有外键。",
+        "summary": "引用：{{references}} · 被引用：{{referencedBy}}",
+        "loading": "正在读取指向此表的外键…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
+    },
+    "filter": {
+      "op": {
+        "contains": "包含",
+        "notContains": "不包含",
+        "startsWith": "开头为",
+        "endsWith": "结尾为",
+        "isNull": "为空",
+        "isNotNull": "不为空",
+        "in": "在",
+        "notIn": "不在",
+        "between": "介于 {{a}} 和 {{b}} 之间"
+      },
+      "anyColumn": "任一列包含 \"{{text}}\"",
+      "problem": {
+        "wholeNumber": "请输入整数。",
+        "number": "请输入数字。"
+      },
+      "add": "添加筛选",
+      "edit": "编辑筛选",
+      "remove": "移除筛选",
+      "clear": "清除",
+      "clearTip": "移除所有筛选",
+      "whereTip": "用 SQL 条件筛选。按 Enter 应用，按 Esc 还原。",
+      "wherePlaceholder": "SQL 条件，例如 total > 50",
+      "columnsLoading": "请等待表的列加载完成。",
+      "searchColumns": "搜索列",
+      "noColumns": "没有匹配的列",
+      "back": "返回列列表",
+      "operator": "运算符",
+      "between": "介于",
+      "and": "和",
+      "value": "值",
+      "list": "多个值，用逗号分隔",
+      "searchText": "文本",
+      "anyColumnName": "任一列",
+      "apply": "应用筛选"
+    },
+    "transaction": {
+      "lost": "{{database}} 上打开的事务已回滚：连接已关闭",
+      "defaultDatabase": "默认数据库",
+      "lock": {
+        "readOnly": "只读连接从不写入",
+        "endFirst": "请先提交或回滚",
+        "offline": "请先重新连接",
+        "busy": "请等待正在运行的查询完成",
+        "failed": "事务已失败：请回滚"
+      },
+      "mode": {
+        "auto": "自动提交",
+        "manual": "手动提交",
+        "autoHint": "每条语句单独提交",
+        "manualHint": "更改等待提交或回滚",
+        "label": "提交模式"
+      },
+      "open_other": "事务已打开 · {{count}} 条语句",
+      "failed": "事务已失败",
+      "others_other": "+{{count}} 个其他数据库",
+      "commit": "提交",
+      "rollback": "回滚",
+      "close": {
+        "title": "在事务未结束时关闭？",
+        "message_other": "关闭将回滚 {{database}} 上的 {{count}} 个打开的事务；其更改将丢失。",
+        "confirm": "回滚并关闭",
+        "quit": "回滚并退出"
+      },
+      "cancel": {
+        "title": "取消并回滚？",
+        "message_other": "取消将关闭连接，并回滚 {{database}} 上的 {{count}} 个打开的事务。",
+        "confirm": "取消并回滚"
+      }
+    },
+    "activity": {
+      "running": "正在运行查询…",
+      "agent": "智能体正在运行查询…",
+      "counting": "正在统计行数…",
+      "loading": "正在加载行…",
+      "applying": "正在应用更改…",
+      "committing": "正在提交…",
+      "rollingBack": "正在回滚…",
+      "exporting_other": "正在导出 {{table}} · {{rows}} 行"
+    },
+    "import": {
+      "target": "目标表",
+      "chooseTable": "选择表",
+      "tablesLoading": "正在加载表…",
+      "noTables": "此数据库没有可导入的表",
+      "file": "文件",
+      "fileDetails": "{{size}} · {{delimiter}} · {{encoding}}",
+      "delimiter": "分隔符",
+      "delimiters": {
+        "auto": "自动",
+        "comma": "逗号",
+        "semicolon": "分号",
+        "tab": "制表符",
+        "pipe": "竖线"
+      },
+      "detected": "自动 · {{delimiter}}",
+      "header": "第一行是表头",
+      "nullMarker": "NULL 标记",
+      "nulls": {
+        "empty": "空单元格",
+        "backslash_n": "\\N",
+        "null_word": "NULL",
+        "none": "无：所有值都是文本"
+      },
+      "columns": "列",
+      "columnsEmpty": "选择文件以映射其列。",
+      "skip": "跳过",
+      "targetFor": "{{column}} 对应的表列",
+      "unmapped_other": "{{columns}} 不会从文件中填充且不接受 NULL：需要默认值，否则导入会失败。",
+      "preview": "预览",
+      "previewEmpty": "选择文件以预览其前几行。",
+      "previewNoColumns": "将文件列映射到表列即可预览。",
+      "problem": {
+        "boolean": "不是 true 或 false 值。",
+        "uuid": "不是有效的 UUID。",
+        "json": "不是有效的 JSON。"
+      },
+      "replace": "替换现有行",
+      "replaceHint": "先在同一事务中删除表中的所有行。",
+      "button": "导入",
+      "run_other": "将 {{n}} 列导入 {{table}}",
+      "rows_other": "{{n}} 行",
+      "done_other": "已在 {{seconds}} 秒内导入 {{n}} 行",
+      "doneReplaced_other": "已在 {{seconds}} 秒内导入 {{n}} 行，替换 {{replaced}} 行",
+      "cancelled": "导入已取消。",
+      "unchanged": "未导入任何内容：表保持不变。",
+      "productionMessage": "文件中的行将写入 {{name}}（{{environment}}）上的 {{table}}。",
+      "productionTitle": "要导入到生产环境吗？",
+      "replaceTitle": "要替换 {{table}} 的所有行吗？",
+      "replaceMessage": "先删除 {{table}} 中的所有现有行，再添加文件中的行。",
+      "blocked": {
+        "readOnly": "无法导入：此连接为只读",
+        "disconnected": "连接到数据库后才能导入",
+        "busy": "请等待正在运行的查询、导出或导入完成",
+        "noTable": "选择要导入的表",
+        "noFile": "选择要导入的文件",
+        "inspecting": "请等待文件读取完成",
+        "noColumns": "至少将一个文件列映射到表列"
+      }
+    },
+    "dump": {
+      "contents": "内容",
+      "structure": "结构",
+      "structureHint": "表和视图的 CREATE 语句",
+      "data": "数据",
+      "dataHint": "表中每一行的 INSERT 语句",
+      "drop": "先删除已有对象",
+      "dropHint": "在每个 CREATE 前加上 DROP … IF EXISTS，恢复时会替换它们",
+      "dropNeedsStructure": "需要结构：DROP 只出现在 CREATE 之前",
+      "notIncluded": {
+        "postgres": "不包含触发器、例程、权限、模式、类型和枚举、扩展及独立序列；列所属的序列会包含。分区表会重建为普通表。",
+        "mssql": "不包含触发器、例程、权限、模式、用户定义类型和序列。",
+        "mysql": "不包含触发器、例程、事件和权限。",
+        "mariadb": "不包含触发器、例程、事件、权限和序列。"
+      },
+      "objects": "表和视图",
+      "loading": "正在加载表…",
+      "empty": "此数据库没有表或视图",
+      "chosen_other": "已选 {{n}} / {{total}}",
+      "all": "全选",
+      "none": "全不选",
+      "save": "另存为…",
+      "saveAgain": "再次保存…",
+      "rows_other": "{{n}} 行",
+      "progress": "{{done}} / {{total}} 个对象 · {{rows}}",
+      "done_other": "已在 {{seconds}} 秒内导出 {{n}} 个对象，共 {{rows}}（{{size}}）",
+      "cancelled": "导出已取消。",
+      "noFile": "未保存任何文件。",
+      "blocked": {
+        "disconnected": "请连接数据库后再导出",
+        "noDatabase": "请先选择数据库",
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "loading": "请等待表加载完成",
+        "noObjects": "请至少选择一个表或视图",
+        "nothing": "请选择结构、数据或两者",
+        "running": "请等待导出完成"
+      }
+    },
+    "restore": {
+      "file": "文件",
+      "fileDetails_other": "{{n}} 条语句 · {{size}} · {{encoding}}",
+      "options": "选项",
+      "target": "目标",
+      "into": "到 {{host}} 上的 {{database}}",
+      "intoHost": "到 {{host}}",
+      "otherEngine": "此转储来自 {{engine}}；当前连接是 {{target}}。",
+      "otherDatabase": "此转储来自 {{database}}，而不是 {{target}}。",
+      "usesDatabase": "第 {{n}} 条语句用 USE 切换了数据库，之后的语句会在那里运行。",
+      "transaction": "在一个事务中运行",
+      "transactionHint": "如果某条语句失败或你取消，全部回滚",
+      "managesTransactions": "第 {{n}} 条语句自行管理事务，因此脚本无法在一个事务中运行",
+      "implicitCommit": "在 MySQL 和 MariaDB 中，每个 CREATE、ALTER 或 DROP 都会提交它之前运行的内容，因此一个事务只保护最后一次结构变更之后的语句。",
+      "onError": "出错时",
+      "stop": "在第一个错误处停止",
+      "continue": "继续并列出错误",
+      "savepoint": "每条语句都在保存点下运行，失败不会撤销其他语句，但速度更慢。",
+      "statementsTitle": "语句",
+      "statements_other": "文件中有 {{n}} 条语句",
+      "drops_other": "{{n}} 条语句会删除对象",
+      "more_other": "… 还有 {{n}} 条",
+      "previewEmpty": "选择一个 .sql 文件以查看其语句。",
+      "errors_other": "{{n}} 条语句失败",
+      "errorsShown": "仅显示前 {{n}} 条",
+      "button": "恢复",
+      "run_other": "在 {{database}} 上运行 {{n}} 条语句",
+      "progress": "{{done}} / {{total}} 条语句",
+      "progressErrors_other": "{{done}} / {{total}} 条语句 · {{n}} 条失败",
+      "done_other": "已在 {{seconds}} 秒内运行 {{n}} 条语句",
+      "doneErrors_other": "{{seconds}} 秒内完成：{{done}} 条成功，{{n}} 条失败",
+      "cancelled": "恢复已取消。",
+      "cancelledBefore": "恢复已在第 {{n}} 条语句之前取消。",
+      "rolledBack": "事务已回滚：没有任何更改。",
+      "kept": "在它之前运行的语句仍然生效。",
+      "keptBeforeStructure": "在它之前最后一个 CREATE、ALTER 或 DROP 及之前的语句仍然生效；其余已回滚。",
+      "productionTitle": "在生产环境中恢复？",
+      "productionMessage_other": "脚本的 {{n}} 条语句将在 {{name}}（{{environment}}）的 {{database}} 上运行。",
+      "noTransactionTitle": "不使用事务运行？",
+      "noTransactionMessage": "每条语句运行后即保留：如果某条失败或你取消，之前的语句仍然生效。",
+      "dropsTitle": "运行会删除对象的脚本？",
+      "dropsMessage_other": "脚本中有 {{n}} 条语句会删除 {{database}} 中的对象。",
+      "blocked": {
+        "readOnly": "恢复已关闭：此连接为只读",
+        "disconnected": "请连接数据库后再恢复",
+        "noDatabase": "请先选择数据库",
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "inspecting": "请等待文件读取完成",
+        "noFile": "请选择要恢复的 .sql 文件",
+        "empty": "文件中没有可运行的语句",
+        "running": "请等待恢复完成"
+      }
+    },
+    "tools": {
+      "menu": "工具",
+      "choice": "{{tool}}…",
+      "import": {
+        "title": "导入 CSV",
+        "description": "将 CSV 文件中的行加载到表中"
+      },
+      "dump": {
+        "title": "导出为 SQL",
+        "description": "将表和视图保存为 SQL 脚本：结构、数据或两者"
+      },
+      "restore": {
+        "title": "从 SQL 恢复",
+        "description": "在此数据库上运行 SQL 脚本文件，例如转储文件"
+      },
+      "reason": {
+        "readOnly": "不可用：此连接为只读",
+        "disconnected": "请先连接到数据库",
+        "engine": "此数据库引擎不支持",
+        "noDatabaseTab": "请先打开一个数据库标签页",
+        "desktopOnly": "仅在桌面端可用"
+      },
+      "file": {
+        "none": "未选择文件",
+        "choose": "选择文件…",
+        "chooseAnother": "选择其他文件…",
+        "reading": "正在读取文件…"
+      },
+      "tryAgain": "重试",
+      "schemaDiff": {
+        "title": "比较结构",
+        "description": "比较两个数据库的表和视图，并获取使二者一致的 SQL"
+      },
+      "dataDiff": {
+        "title": "比较数据",
+        "description": "比较一个表在两个数据库中的行，并获取使二者一致的 SQL"
+      },
+      "er": {
+        "title": "ER 图",
+        "description": "以图表形式显示表及其外键",
+        "reading": "正在读取表…",
+        "progress": "正在读取表：{{done}} / {{total}}",
+        "find": "查找表",
+        "notFound": "没有匹配的已显示表",
+        "keysOnly": "仅键",
+        "tables": "表",
+        "all": "全部",
+        "none": "无",
+        "related": "有关系的表",
+        "showing_other": "显示 {{shown}} / {{total}} 个表",
+        "zoomIn": "放大",
+        "zoomOut": "缩小",
+        "actualSize": "实际大小",
+        "fit": "适应屏幕",
+        "reset": "重置布局",
+        "export": "导出 SVG",
+        "exported": "已导出",
+        "empty": "没有可显示的表",
+        "more": "另有 {{n}} 列",
+        "cancelled": "读取已取消。",
+        "desktopOnly": "ER 图仅在桌面端可用。",
+        "show": "在 ER 图中显示",
+        "layoutFailed": "无法加载图表布局。",
+        "addHidden": "按 Enter 添加 {{name}}"
+      },
+      "copyTable": {
+        "title": "复制表",
+        "description": "将表的结构和行复制到另一个数据库或模式，可以在此连接或其他连接上"
+      },
+      "newTable": {
+        "title": "新建表",
+        "description": "设计新表：列、键和索引。"
+      },
+      "writes": {
+        "cascades": "删除 {{table}} 的行也会删除 {{tables}} 中引用它们的行（ON DELETE CASCADE）。",
+        "noRollback": "{{engine}} 表不会回滚：失败或取消之前已删除或写入的内容会保留。",
+        "rollsBack": "如果失败或被取消，不会有任何改变。"
+      }
+    },
+    "diff": {
+      "sides": "比较",
+      "source": "源",
+      "sourceHint": "期望的状态",
+      "target": "目标",
+      "targetHint": "SQL 修改的一方",
+      "swap": "交换",
+      "compareWith": "比较对象",
+      "chooseOther": "选择数据库…",
+      "noOthers": "没有可比较的其他数据库：请连接另一个数据库，或在此连接中显示更多数据库",
+      "onHost": "{{host}} 上的 {{database}}",
+      "schema": "模式",
+      "direction": "使 {{target}} 与 {{source}} 一致",
+      "compare": "比较",
+      "compareAgain": "重新比较",
+      "comparing": "正在比较…",
+      "openSql": "在 {{target}} 的新查询标签页中打开 SQL",
+      "saveSql": "保存 SQL…",
+      "scriptTab": "对齐 {{target}}",
+      "cancelled": "比较已取消。",
+      "none": "无",
+      "notScriptable": "此差异没有 SQL：请查看其说明",
+      "targetGone": "目标数据库的标签页已关闭：请重新打开后重试",
+      "blocked": {
+        "disconnected": "请连接数据库后再比较",
+        "noDatabase": "请先选择数据库",
+        "noOther": "请选择要比较的数据库",
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "otherBusy": "请等待 {{name}} 完成正在运行的查询",
+        "loading": "请等待表加载完成",
+        "noTable": "请选择两个数据库中都存在且主键相同的表",
+        "running": "请等待比较完成",
+        "nothing": "无需更改：二者已经一致",
+        "nothingPicked": "请至少勾选一处差异",
+        "noScript": "SQL 未写入：请重新比较",
+        "tooLarge": "SQL 大小为 {{size}}，超出查询标签页的上限（1 MB）：请改为保存",
+        "noSchema": "{{name}} 没有可比较的模式",
+        "sameSchema": "请选择另一个模式：两侧是同一个模式",
+        "scriptTooLarge": "SQL 超过 200 MB，未予保留，因此无法打开或保存"
+      },
+      "noSql": {
+        "differentEngines": "{{source}} 和 {{target}} 是不同的引擎：会列出差异，但不会生成 SQL"
+      },
+      "waiting": "正在等待 {{name}} 完成正在运行的操作…"
+    },
+    "schemaDiff": {
+      "results": "差异",
+      "notYet": "请选择要比较的数据库，然后点击“比较”",
+      "identical": "结构一致",
+      "onlyIn": "仅在 {{name}} 中",
+      "reading": "正在读取 {{name}}：{{done}}/{{total}}",
+      "found_other": "{{n}} 处差异",
+      "picked_other": "已勾选 {{n}}/{{total}}",
+      "group": {
+        "create": "待创建",
+        "alter": "待修改",
+        "drop": "待删除"
+      },
+      "groupHint": {
+        "alter": "两边都有，但不同"
+      },
+      "change": {
+        "columnAdded": "已添加列 {{column}}（{{type}}）",
+        "columnRemoved": "已删除列 {{column}}",
+        "columnType": "列 {{column}}：类型 {{from}} → {{to}}",
+        "columnNullable": "列 {{column}} 允许 NULL",
+        "columnNotNull": "列 {{column}} 变为 NOT NULL",
+        "columnDefault": "列 {{column}}：默认值 {{from}} → {{to}}",
+        "columnGenerated": "列 {{column}}：生成表达式 {{from}} → {{to}}",
+        "constraintAdded": "已添加{{constraint}}",
+        "constraintRemoved": "已删除{{constraint}}",
+        "indexAdded": "已添加索引 {{name}}",
+        "indexRemoved": "已删除索引 {{name}}",
+        "indexChanged": "索引 {{name}} 已更改",
+        "rebuilt": "{{table}} 上的 {{name}} 因另一处更改而先删除再重新添加",
+        "viewDefinition": "定义已更改",
+        "viewRebuilt": "因其读取的 {{reads}} 发生变化而重新创建",
+        "columnCollation": "列 {{column}}：排序规则 {{from}} → {{to}}"
+      },
+      "constraint": {
+        "primary_key": "主键",
+        "unique": "唯一约束",
+        "foreign_key": "外键",
+        "check": "检查约束",
+        "exclusion": "排他约束"
+      },
+      "note": {
+        "sqliteRebuild": "SQLite 无法就地完成此更改：需要手动重建该表，因此不会为其生成 SQL",
+        "sqliteRebuildLoses": "重建此 SQLite 表会丢失 {{features}}，Voltius 目前还无法保留这些内容。请改用 SQL 进行此更改。",
+        "generatedColumn": "生成列和标识列的更改不会写入脚本：请手动完成",
+        "unnamedConstraint": "未命名的约束无法按名称删除：不会为其生成 SQL",
+        "indexNotRebuilt": "索引 {{name}} 使用 {{method}}，SQL 不会重建它",
+        "notNullOnExistingRows": "如果已有行在 {{column}} 中为 NULL，将其设为 NOT NULL 会失败",
+        "addNotNullWithoutDefault": "如果表中已有行，添加没有默认值的 NOT NULL 列 {{column}} 会失败",
+        "dropsColumnData": "会删除列 {{column}} 及其数据，因此此更改默认不勾选",
+        "typeMissing": "使用了目标中没有的类型 {{name}}：请先在那里创建类型 {{name}}",
+        "implicitCommit": "MySQL 和 MariaDB 会单独提交每条语句：如果其中一条失败，之前的语句仍保持已应用。",
+        "dependentViews": "读取此表的视图可能失效或阻止此更改：{{views}}。",
+        "renameThenChange": "{{column}} 被重命名并有其他更改，而其他对象仍在使用它。请先应用重命名，再应用其他更改。",
+        "referencingTypeMismatch": "无法重新添加来自 {{table}}.{{column}} 的外键：该列将不再与其引用的类型一致。请先将 {{table}}.{{column}} 改为相同类型。",
+        "referencedFromOtherSchemas": "其他模式中的外键指向此表，且不会被调整：{{tables}}。"
+      },
+      "dropsTitle": "删除数据？",
+      "dropsTables_other": "SQL 会删除 {{n}} 个表及其数据。",
+      "dropsColumns_other": "SQL 会删除 {{n}} 个列及其数据。"
+    },
+    "dataDiff": {
+      "table": "表",
+      "tablesLoading": "正在加载表…",
+      "noTables": "没有可比较的表",
+      "reason": {
+        "missing": "仅在 {{name}} 中",
+        "noKey": "没有主键：无法匹配行",
+        "keyDiffers": "主键不同"
+      },
+      "results": "差异",
+      "notYet": "请选择一个表，然后点击“比较”",
+      "identical": "行一致",
+      "compared_other": "已比较 {{n}} 行",
+      "done_other": "已在 {{seconds}} 秒内比较 {{n}} 行",
+      "kind": {
+        "insert": "插入",
+        "update": "更新",
+        "delete": "删除"
+      },
+      "column": "列",
+      "noRow": "无此行",
+      "skipped": "未比较，其类型无法按文本比较：{{columns}}",
+      "notUpdatable": "已比较，但 SQL 不会设置它们（标识列）：{{columns}}",
+      "unmatched": "仅存在于一侧，因此不作改动：{{columns}}",
+      "sampleShown_other": "显示 {{total}} 处差异中的前 {{n}} 处",
+      "generated": "未比较，因为它们是生成列：{{columns}}",
+      "skipDeletes": "跳过删除",
+      "skipDeletesHint": "SQL 不会改动仅存在于目标中的行",
+      "deletesSkipped": "SQL 不会改动仅存在于 {{name}} 中的行",
+      "cascades": "在此删除行也会删除 {{tables}} 中的行（ON DELETE CASCADE）：勾选“跳过删除”并重新比较以保留它们"
+    },
+    "copy": {
+      "sides": "复制",
+      "sourceHint": "从这里读取行",
+      "targetHint": "将行写入这里",
+      "copyTo": "复制到",
+      "direction": "从 {{source}} 复制到 {{target}}",
+      "table": "表",
+      "chooseTable": "选择一个表…",
+      "tablesLoading": "正在加载表…",
+      "noTables": "没有可复制的表",
+      "targetName": "目标表名",
+      "modeTitle": "模式",
+      "mode": {
+        "create": "创建",
+        "append": "追加",
+        "replace": "替换"
+      },
+      "modeHint": {
+        "create": "在目标上创建表，然后把行复制进去",
+        "append": "把行追加到现有表",
+        "replace": "删除现有表的行，然后复制，在同一个事务中完成"
+      },
+      "plan": "计划",
+      "notYet": "选择一个表和目标，查看复制会做什么",
+      "planning": "正在规划复制…",
+      "createScript": "用以下语句创建表",
+      "skipped_other": "未复制，因为目标表没有同名的列：{{columns}}",
+      "note": {
+        "storedAsText": "以文本存储：目标没有匹配的类型",
+        "losesTimeZone": "丢失时区",
+        "losesPrecision": "可能丢失精度",
+        "losesTime": "丢失时间部分",
+        "losesDate": "丢失日期",
+        "limitsLength": "限制为 {{length}} 个字符",
+        "limitsBytes": "限制为 {{length}} 字节",
+        "outOfRow": "以 LONGTEXT 或 LONGBLOB 存储，因为一行 MySQL 数据最多 65,535 字节",
+        "identityAsPlain": "{{column}} 变为普通整数：标识列不会复制到其他引擎",
+        "computedAsValues": "{{column}} 在源上是计算列：其值会复制到普通列",
+        "computedByTarget": "{{column}} 由目标计算，因此不会复制",
+        "defaultDropped": "{{column}} 的默认值（{{default}}）不会复制",
+        "foreignKeyNotCopied": "指向 {{references}} 的外键（{{columns}}）不会复制",
+        "constraintNotCopied": "{{constraint}}（{{columns}}）不会复制",
+        "constraintNotCopiedBare": "{{constraint}} 不会复制",
+        "indexNotCopied": "索引 {{name}} 不会复制",
+        "targetDefaults": "使用目标的默认值，因为源没有这些列：{{columns}}",
+        "createNotTransactional": "CREATE TABLE 会立即提交：如果复制失败，会再次删除该表，但连接中断可能会使其留下",
+        "deleteCascades": "替换会删除目标中的行，并随之删除 {{tables}} 中引用它们的行（ON DELETE CASCADE）",
+        "notTransactional": "{{engine}} 表不会回滚：如果复制失败或被取消，已删除或写入的内容会保留",
+        "checksNotCopied": "CHECK 约束不会复制：SQLite 不报告它们",
+        "autoincrementNotCopied": "AUTOINCREMENT 不会复制：SQLite 不报告它"
+      },
+      "refused": {
+        "sameTable": "这就是正在复制的表：请选择其他目标或名称",
+        "tableExists": "目标表已存在：请追加行或替换其中的行",
+        "tableMissing": "目标表尚不存在：请创建它",
+        "notATable": "目标是视图，而不是表",
+        "missingValues": "目标表需要 {{columns}} 的值，而源中没有这些列，它们也没有默认值",
+        "noColumns": "源中没有任何列在目标表中有同名列"
+      },
+      "blocked": {
+        "noTable": "选择要复制的表",
+        "targetHost": "目标数据库的标签页已关闭：请重新打开后重试",
+        "readOnly": "{{name}} 是只读的：无法向其中复制任何内容",
+        "noName": "请为目标表命名",
+        "planning": "请等待复制规划完成",
+        "planFailed": "无法规划复制：请查看错误",
+        "noPlan": "复制规划完成后可用",
+        "disconnected": "连接到数据库后才能从中复制",
+        "noDatabase": "请先选择一个数据库",
+        "noOther": "选择要复制到的数据库",
+        "noSchema": "{{name}} 没有可复制到的模式",
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "otherBusy": "请等待 {{name}} 完成正在运行的查询",
+        "loading": "请等待表加载完成",
+        "running": "请等待复制完成"
+      },
+      "run": {
+        "create": "创建 {{table}} 并复制",
+        "append": "复制到 {{table}}",
+        "replace": "替换 {{table}} 的行"
+      },
+      "copying": "正在复制…",
+      "reading_other": "已从 {{name}} 读取 {{n}} 行（{{size}}）",
+      "writing_other": "已向 {{name}} 写入 {{n}} / {{total}} 行",
+      "done_other": "已在 {{seconds}} 秒内将 {{n}} 行复制到 {{table}}",
+      "doneCreated_other": "已创建 {{table}}，并在 {{seconds}} 秒内复制 {{n}} 行",
+      "doneReplaced_other": "已在 {{seconds}} 秒内将 {{n}} 行复制到 {{table}}，替换了 {{replaced}} 行",
+      "doneReplacedAll_other": "已在 {{seconds}} 秒内用复制的 {{n}} 行替换了 {{table}} 的行",
+      "openTarget": "打开目标表",
+      "cancelled": "复制已取消。",
+      "unchanged": "目标上没有写入任何内容。",
+      "productionTitle": "复制到生产环境？",
+      "productionMessage": "这些行将写入 {{name}}（{{environment}}）上的 {{table}}。",
+      "replaceTitle": "替换 {{table}} 的所有行？",
+      "replaceMessage": "会先删除 {{table}} 的所有现有行，然后复制源中的行。",
+      "noOthers": "没有可复制到的数据库：请连接到其他数据库，或在此连接上显示更多数据库",
+      "planAgain": "重新规划"
+    },
+    "design": {
+      "edit": "编辑结构",
+      "reason": {
+        "mobile": "表设计器仅在桌面端可用。",
+        "readOnly": "此主机为只读。",
+        "disconnected": "请先连接到数据库。",
+        "view": "无法在此编辑视图。",
+        "transaction": "请先提交或回滚已打开的事务。",
+        "identitySqlite": "SQLite 仅在列为 INTEGER PRIMARY KEY 时才自动编号",
+        "identityMssql": "SQL Server 无法为现有列添加或移除标识（IDENTITY）",
+        "notEditable": "Voltius 暂时无法编辑此项，它将保持原样。",
+        "commentSqlite": "SQLite 没有注释",
+        "onePrimaryKey": "该表已有主键",
+        "pickTableFirst": "请先选择被引用的表",
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "generated": "生成列：此处无法更改其定义。"
+      },
+      "tableName": "表名",
+      "reviewApply": "检查并应用",
+      "reviewTip": "运行前查看 SQL（{{keys}}）",
+      "noChanges": "尚无更改",
+      "defaultHint": "数据库所需形式的 SQL 表达式：带引号的 'text'、0、now()",
+      "pickType": "常用类型",
+      "pickColumns": "选择列",
+      "pickTable": "选择表",
+      "restore": "恢复",
+      "move": "拖动以重新排序",
+      "placeholder": {
+        "table": "table_name",
+        "column": "column_name",
+        "type": "类型",
+        "default": "无默认值",
+        "comment": "表注释",
+        "autoName": "由数据库命名",
+        "expression": "price > 0",
+        "index": "index_name"
+      },
+      "section": {
+        "primaryKey": "主键",
+        "unique": "唯一",
+        "foreignKey": "外键",
+        "check": "检查约束"
+      },
+      "head": {
+        "notNull": "非空",
+        "default": "默认值",
+        "identity": "标识",
+        "comment": "注释",
+        "references": "引用",
+        "referencedColumns": "目标列",
+        "onDelete": "删除时",
+        "onUpdate": "更新时",
+        "expression": "表达式",
+        "unique": "唯一"
+      },
+      "add": {
+        "column": "添加列",
+        "primaryKey": "添加主键",
+        "unique": "添加唯一键",
+        "foreignKey": "添加外键",
+        "check": "添加检查约束",
+        "index": "添加索引"
+      },
+      "issue": {
+        "tableName": "请为表命名",
+        "noColumns": "请至少添加一列",
+        "columnName": "每一列都需要名称",
+        "identityDefault": "标识列不能有默认值",
+        "duplicateName": "有两项名称相同",
+        "noKeyColumns": "每个键和索引都需要列",
+        "foreignKeyColumns": "请为每个外键选择表，目标列数需与列数相同",
+        "checkExpression": "每个检查约束都需要表达式",
+        "indexName": "每个索引都需要名称"
+      },
+      "rename": {
+        "table": "表 {{from}} 重命名为 {{to}}",
+        "column": "列 {{from}} 重命名为 {{to}}",
+        "constraint": "约束 {{from}} 重命名为 {{to}}",
+        "index": "索引 {{from}} 重命名为 {{to}}"
+      },
+      "note": {
+        "dropsColumnData": "删除列 {{column}} 及其数据"
+      },
+      "review": {
+        "title": "检查对 {{table}} 的更改",
+        "changes": "更改",
+        "alsoChanges": "同时更改 {{tables}} 的外键",
+        "rebuild": "SQLite 无法原地完成此更改：将在一个事务中把数据行复制到替换 {{table}} 的新表中。",
+        "transactional": "在一个事务中运行。",
+        "nothing": "无需运行：表已是这个样子。",
+        "scriptTab": "对 {{table}} 的更改",
+        "productionMessage": "对 {{table}} 的更改将在 {{name}}（{{environment}}）上运行。",
+        "dropsTitle": "删除列数据？",
+        "dropsMessage": "将连同数据一起删除：{{columns}}。",
+        "rebuildTitle": "重建 {{table}}？",
+        "rebuildMessage": "{{table}} 的数据行将被复制到替换它的新表中。"
+      },
+      "outcome": {
+        "partial": "已运行 {{done}}/{{total}} 条语句，随后有一条失败。已运行的语句仍然生效。",
+        "nothingRan": "第一条语句失败，未做任何更改。",
+        "ran": "已运行",
+        "notRun": "未运行",
+        "openRemaining": "将剩余部分作为查询打开",
+        "remainingTab": "对 {{table}} 的剩余更改"
       }
     }
   }
