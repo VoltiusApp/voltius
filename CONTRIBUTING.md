@@ -2,11 +2,13 @@
 
 Contributions are welcome — bug fixes, features, and improvements of all sizes.
 
+Everyone taking part in this project is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Reporting issues
 
 - Search existing issues before opening a new one.
 - Include your OS, Voltius version, and steps to reproduce.
-- For security vulnerabilities, **do not open a public issue** — email [contact@voltius.app](mailto:contact@voltius.app) instead.
+- For security vulnerabilities, **do not open a public issue**. See [SECURITY.md](SECURITY.md) for how to report them.
 
 ## Development setup
 
