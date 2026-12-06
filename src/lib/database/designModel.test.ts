@@ -16,7 +16,7 @@ const index = (name: string, columns: string[], over: Partial<DbIndexDetail> = {
   name, columns, unique: false, primary: false, method: "btree", definition: null, included: [], filter: null, ...over,
 });
 const constraint = (
-  kind: DbConstraintKind, name: string, columns: string[], definition: string, references: DbConstraintTarget | null = null,
+  kind: DbConstraintKind, name: string | null, columns: string[], definition: string, references: DbConstraintTarget | null = null,
 ): DbConstraintDetail => ({ name, kind, columns, definition, references });
 const table = (over: Partial<DbTableDetails>): DbTableDetails =>
   ({ columns: [], indexes: [], constraints: [], comment: null, ddl: "", ...over });
@@ -51,6 +51,28 @@ const details = table({
   ddl: "CREATE TABLE public.users (...)",
 });
 const draft = draftFromDetails({ schema: "public", table: "users" }, details, "postgres");
+
+const noAction = { on_delete: "NO ACTION", on_update: "NO ACTION" };
+const parent: DbConstraintTarget = { schema: "main", table: "t", columns: ["id"], ...noAction };
+const sqliteDetails = table({
+  columns: [
+    column("id", "integer", { nullable: false, primary_key: true }), column("team_id", "integer"), column("parent_id", "integer"),
+    column("note", "text"),
+  ],
+  constraints: [
+    constraint("primary_key", null, ["id"], "PRIMARY KEY (id)"),
+    constraint("foreign_key", null, ["team_id"], "FOREIGN KEY (team_id) REFERENCES teams",
+      { schema: "main", table: "teams", columns: [], ...noAction }),
+    constraint("foreign_key", null, ["parent_id"], "FOREIGN KEY (parent_id) REFERENCES t(id)", parent),
+  ],
+  indexes: [
+    index("t_active", ["team_id"], {
+      unique: true, method: null, definition: "CREATE UNIQUE INDEX t_active ON t (team_id) WHERE note IS NOT NULL",
+    }),
+    index("t_lower", ["team_id"], { method: null, definition: "CREATE INDEX t_lower ON t (team_id, lower(note))" }),
+    index("t_team", ["team_id"], { method: null, definition: 'CREATE INDEX "t_team" ON "t" ("team_id")' }),
+  ],
+});
 const key = (d: TableDraft, name: string) => d.columns.find((c) => c.name === name)!.key;
 const names = (d: TableDraft) => d.columns.map((c) => c.name);
 
@@ -98,6 +120,23 @@ describe("draftFromDetails", () => {
     expect(sqlite.indexes.map((i) => i.editable)).toEqual([false, true]);
     expect(draftFromDetails({ schema: "dbo", table: "t" }, other, "mssql").indexes.map((i) => i.editable)).toEqual([true, true]);
   });
+
+  it("an untouched SQLite table with implicit and self-referencing keys round trips", () => {
+    const d = draftFromDetails({ schema: "main", table: "t" }, sqliteDetails, "sqlite");
+    expect(validateDraft(d, sqliteDetails)).toEqual([]);
+    expect(draftChanges(d, sqliteDetails)).toBe(0);
+    expect(toDesign(d).constraints.map((c) => c.references?.columns)).toEqual([undefined, [], ["id"]]);
+  });
+
+  it("partial, expression and ordered indexes are not editable", () => {
+    const d = draftFromDetails({ schema: "main", table: "t" }, sqliteDetails, "sqlite");
+    expect(d.indexes.map((i) => [i.name, i.editable])).toEqual([["t_active", false], ["t_lower", false], ["t_team", true]]);
+    const ordered = table({
+      columns: [column("a", "int")],
+      indexes: [index("t_a", ["a"], { definition: "CREATE INDEX t_a ON public.t USING btree (a DESC)" })],
+    });
+    expect(draftFromDetails({ schema: "public", table: "t" }, ordered, "postgres").indexes[0].editable).toBe(false);
+  });
 });
 
 describe("draft edits", () => {
@@ -108,6 +147,16 @@ describe("draft edits", () => {
     expect(design.constraints[1].columns).toEqual(["team"]);
     expect(design.indexes[0]).toEqual({ original: 3, name: "users_team_idx", columns: ["team"], unique: false });
     expect(draftChanges(renamed, details)).toBe(1);
+  });
+
+  it("renaming a column a self-referencing key targets renames the target column too", () => {
+    const d = draftFromDetails({ schema: "main", table: "t" }, sqliteDetails, "sqlite");
+    const renamed = updateColumn(d, key(d, "id"), { name: "pk" });
+    const design = toDesign(renamed);
+    expect(design.constraints[0].columns).toEqual(["pk"]);
+    expect(design.constraints[1].references?.columns).toEqual([]);
+    expect(design.constraints[2].references).toEqual({ ...parent, columns: ["pk"] });
+    expect(draftChanges(renamed, sqliteDetails)).toBe(1);
   });
 
   it("removing an existing column strikes it and restoring brings it back", () => {
@@ -161,6 +210,7 @@ describe("draft edits", () => {
 
   it("counts a table rename and comment change", () => {
     expect(draftChanges({ ...draft, name: "people", comment: "" }, details)).toBe(2);
+    expect(draftChanges(updateColumn(draft, key(draft, "team_id"), { comment: "  ", default: " " }), details)).toBe(0);
   });
 
   it("column order moves only on a new table", () => {
@@ -182,7 +232,7 @@ describe("validateDraft", () => {
 
     let d = addColumn(addColumn({ ...fresh, name: "t" }), { name: "id" });
     const [id, unnamed, twin] = d.columns.map((c) => c.key);
-    const target = { schema: "public", table: "teams", columns: [], onDelete: null, onUpdate: null };
+    const target = { schema: "public", table: "teams", columns: ["id", "team"], onDelete: null, onUpdate: null };
     d = addConstraint(d, "foreign_key", { columns: [id], references: target });
     d = addConstraint(d, "check");
     d = updateColumn(d, id, { default: "1" });

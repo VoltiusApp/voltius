@@ -72,6 +72,7 @@ export const ENGINE_ID_TYPE: Record<DatabaseEngine, string> = {
 const LIST = { column: "columns", constraint: "constraints", index: "indexes" } as const;
 const PREFIX: Record<DraftItemKind, string> = { column: "c", constraint: "k", index: "i" };
 const EDITABLE_METHODS = ["", "btree", "BTREE", "CLUSTERED", "NONCLUSTERED"];
+const PLAIN_COLUMN = /^("[^"]+"|`[^`]+`|\[[^\]]+\]|[\w$]+)$/;
 
 const isIdentity = (extra: string | null) => !!extra && /AS IDENTITY|AUTO_INCREMENT|^IDENTITY\(/i.test(extra);
 
@@ -82,12 +83,37 @@ function constraintExpression(c: DbConstraintDetail): string | null {
   return c.kind === "exclusion" ? c.definition : null;
 }
 
-function describedItems(details: DbTableDetails, engine?: DatabaseEngine) {
+export const selfReference = (schema: string, table: string | null, target: { schema: string; table: string }) =>
+  target.schema === schema && target.table === table;
+
+function indexedList(definition: string): string[] | null {
+  const on = definition.search(/\bON\b/i);
+  const open = on < 0 ? -1 : definition.indexOf("(", on);
+  if (open < 0) return null;
+  const items = [""];
+  let depth = 0;
+  for (const ch of definition.slice(open + 1)) {
+    if (ch === "(") depth += 1;
+    if (ch === ")" && depth-- === 0) return items.map((i) => i.trim());
+    if (ch === "," && depth === 0) items.push("");
+    else items[items.length - 1] += ch;
+  }
+  return null;
+}
+
+function plainDefinition(x: DbIndexDetail): boolean {
+  if (!x.definition) return true;
+  const list = indexedList(x.definition);
+  return !/\bWHERE\b/i.test(x.definition) && !!list && list.length === x.columns.length
+    && list.every((c) => PLAIN_COLUMN.test(c));
+}
+
+function describedItems(details: DbTableDetails, table: TableRef, engine?: DatabaseEngine) {
   const keyOf = new Map(details.columns.map((c, i) => [c.name, PREFIX.column + i]));
   const keys = (names: string[]) => names.map((n) => keyOf.get(n) ?? n);
   const backing = new Set(details.constraints.map((c) => c.name));
   const editableIndex = (x: DbIndexDetail) => EDITABLE_METHODS.includes(x.method ?? "") && !x.filter && !x.included.length
-    && x.columns.length > 0 && x.columns.every((n) => keyOf.has(n))
+    && x.columns.length > 0 && x.columns.every((n) => keyOf.has(n)) && plainDefinition(x)
     && !(engine === "sqlite" && x.name.startsWith("sqlite_autoindex_"));
   const columns: DraftColumn[] = details.columns.map((c, i) => ({
     key: PREFIX.column + i, original: i, removed: false, name: c.name, typeName: c.type_name, nullable: c.nullable,
@@ -96,7 +122,8 @@ function describedItems(details: DbTableDetails, engine?: DatabaseEngine) {
   const constraints: DraftConstraint[] = details.constraints.map((c, i) => ({
     key: PREFIX.constraint + i, original: i, removed: false, kind: c.kind, name: c.name, columns: keys(c.columns),
     references: c.references && {
-      schema: c.references.schema, table: c.references.table, columns: c.references.columns,
+      schema: c.references.schema, table: c.references.table,
+      columns: selfReference(table.schema, table.table, c.references) ? keys(c.references.columns) : c.references.columns,
       onDelete: c.references.on_delete, onUpdate: c.references.on_update,
     },
     expression: constraintExpression(c), editable: c.kind !== "exclusion",
@@ -111,7 +138,7 @@ function describedItems(details: DbTableDetails, engine?: DatabaseEngine) {
 export function draftFromDetails(table: TableRef, details: DbTableDetails, engine: DatabaseEngine): TableDraft {
   return {
     schema: table.schema, name: table.table, originalName: table.table, baseDdl: details.ddl, comment: details.comment,
-    ...describedItems(details, engine),
+    ...describedItems(details, table, engine),
   };
 }
 
@@ -239,7 +266,8 @@ export function toDesign(draft: TableDraft): DbTableDesign {
     constraints: draft.constraints.filter(kept).map((c) => ({
       original: c.original, kind: c.kind, name: c.name || null, columns: names(c.columns),
       references: c.references && {
-        schema: c.references.schema, table: c.references.table, columns: c.references.columns,
+        schema: c.references.schema, table: c.references.table,
+        columns: selfReference(draft.schema, draft.originalName, c.references) ? names(c.references.columns) : c.references.columns,
         on_delete: c.references.onDelete, on_update: c.references.onUpdate,
       },
       expression: c.expression,
@@ -248,7 +276,7 @@ export function toDesign(draft: TableDraft): DbTableDesign {
   };
 }
 
-const blank = (v: unknown) => (v === "" ? null : v);
+const blank = (v: unknown) => (typeof v === "string" && !v.trim() ? null : v);
 
 function same(a: unknown, b: unknown): boolean {
   if (blank(a) === blank(b)) return true;
@@ -260,7 +288,8 @@ function same(a: unknown, b: unknown): boolean {
 const fields = (item: DraftItem) => ({ ...item, key: "", removed: false, editable: true });
 
 export function draftChanges(draft: TableDraft, details: DbTableDetails | null): number {
-  const before = details ? describedItems(details) : { columns: [], constraints: [], indexes: [] };
+  const table = { schema: draft.schema, table: draft.originalName ?? draft.name };
+  const before = details ? describedItems(details, table) : { columns: [], constraints: [], indexes: [] };
   const count = (kind: DraftItemKind) => itemsOf(draft, kind).filter((item) => {
     const was = item.original === null ? undefined : (before[LIST[kind]] as DraftItem[]).find((w) => w.original === item.original);
     return item.removed || !was || !same(fields(item), fields(was));
@@ -301,7 +330,8 @@ export function validateDraft(draft: TableDraft, details: DbTableDetails | null)
   duplicates.flat().forEach((key) => flag("duplicateName", key));
   for (const c of constraints) {
     if (c.kind !== "check" && !c.columns.length) flag("noKeyColumns", c.key);
-    if (c.kind === "foreign_key" && (!c.references?.table || c.references.columns.length !== c.columns.length)) {
+    const targets = c.references?.columns.length ?? 0;
+    if (c.kind === "foreign_key" && (!c.references?.table || (targets > 0 && targets !== c.columns.length))) {
       flag("foreignKeyColumns", c.key);
     }
     if (c.kind === "check" && !c.expression?.trim()) flag("checkExpression", c.key);
