@@ -176,6 +176,10 @@ export const SOCKET_DEFAULT_PATH: Partial<Record<DatabaseEngine, string>> = {
   postgres: "/var/run/postgresql/.s.PGSQL.5432",
 };
 
+function socketExample(engine: DatabaseEngine): string {
+  return engine === "postgres" ? "/var/run/postgresql" : (SOCKET_DEFAULT_PATH.mysql ?? "");
+}
+
 export function socketCapable(engine: DatabaseEngine): boolean {
   return engine in SOCKET_DEFAULT_PATH;
 }
@@ -224,7 +228,7 @@ export function DatabaseSocketField({ engine, path, onChange, hasJumpHost, autoF
           {...formIdentifierProps}
         />
       </LockedField>
-      {path !== "" && !socketPathValid(path) && <p className="mt-1 text-xs text-(--t-status-error)" data-database-socket-invalid>{t("database.form.socketPathInvalid")}</p>}
+      {path !== "" && !socketPathValid(path) && <p className="mt-1 text-xs text-(--t-status-error)" data-database-socket-invalid>{t("database.form.socketPathInvalid", { example: socketExample(engine) })}</p>}
       <FormHint>{t(engine === "postgres" ? "database.form.socketHintPostgres" : "database.form.socketHint")}</FormHint>
       {!hasJumpHost && <p className="mt-1 text-xs text-(--t-status-warning)" data-database-socket-no-jump>{t("database.form.socketNeedsJumpHost")}</p>}
     </div>
