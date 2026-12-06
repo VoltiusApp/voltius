@@ -1,5 +1,4 @@
 import { useWindowView, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
-import { ownerOfSession } from "@/stores/terminalWindowStore";
 import { revealSession } from "@/services/tabActivation";
 import { Fragment, useEffect, useRef, useState, useCallback, useMemo, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createWindowPortal } from "@/components/shared/WindowPortal";
@@ -177,7 +176,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
 
   const connections = useAllConnections();
   const shells = useLocalShells();
-  const { sessions, setActive, activeSessionId } = useSessionStore();
+  const { sessions, activeSessionId } = useSessionStore();
   const databaseSessionId = sessions.find((s) => s.id === activeSessionId && s.type === "database")?.id ?? "";
   const database = useOmniDatabase(databaseSessionId, query);
   const snippets = useRunnableSnippets("personal");
@@ -420,13 +419,6 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
 
   const selectItem = useCallback(
     (item: OmniItem) => {
-      const activate = (id: string) => {
-        if (ownerOfSession(id)?.id !== workspace?.id) revealSession(id);
-        else {
-          setActive(id);
-          setActiveNav("terminal");
-        }
-      };
       if (isDatabaseItem(item)) {
         const { refused, opened } = database.pick(item);
         if (refused) setNotice({ key: itemKey(item), text: refused, tone: "info", armed: false });
@@ -438,7 +430,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
         launchHost(item.connection.id);
         onClose();
       } else if (item.kind === "session") {
-        activate(item.session.id);
+        revealSession(item.session.id);
         onClose();
       } else if (item.kind === "key") {
         setKeychainPendingAction({ action: "edit-key", id: item.key.id });
@@ -532,7 +524,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
           const localId = Object.entries(useTeamSessionStore.getState().connections).find(
             ([, v]) => v.multiplayerSessionId === session.id,
           )?.[0];
-          if (localId) activate(localId);
+          if (localId) revealSession(localId);
         } else {
           (async () => {
             await joinTeamSessionAndOpenTab({
@@ -570,7 +562,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
         onClose();
       }
     },
-    [setActive, setActiveNav, onClose, setSidebarOpen, openSettings, setKeychainPendingAction, pluginCommands,
+    [setActiveNav, onClose, setSidebarOpen, openSettings, setKeychainPendingAction, pluginCommands,
      connections, trackUsed, setGlobalPendingInject, notice, failJoin, database.pick, t, workspace],
   );
 

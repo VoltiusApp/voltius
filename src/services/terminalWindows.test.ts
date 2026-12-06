@@ -149,6 +149,23 @@ describe("desktop workspace windows", () => {
     expect(mainUIStore.getState().activeNav).toBe("hosts");
   });
 
+  it("lets a secondary window find sessions open elsewhere while it keeps its own tabs and active tab", async () => {
+    await moveTerminalTab("session:a", "new");
+    const [w] = windows();
+    const button = w.root.appendChild(w.root.ownerDocument.createElement("button"));
+    let found: string[] = [];
+    let active: string | null = null;
+    button.onclick = () => {
+      found = useSessionStore.getState().sessions.map((s) => s.id);
+      active = useSessionStore.getState().activeSessionId;
+    };
+    button.click();
+    expect(found).toEqual(["a", "b", "c"]);
+    expect(active).toBe("a");
+    expect(useSessionStore.forWindow(windowScope(w.id)).getState().activeSessionId).toBe("a");
+    expect(mainSessionStore.getState().activeSessionId).not.toBe("a");
+  });
+
   it("moves only the displayed group members and preserves the selected member", async () => {
     await moveTerminalTab("session:a", "new", ["a", "b"]);
     expect(windows()[0]).toMatchObject({ sessionIds: ["a", "b"], activeSessionId: "a" });

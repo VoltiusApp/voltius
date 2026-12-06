@@ -1337,18 +1337,17 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
   },
 }));
 
+// Every window sees all sessions, so lookups and "already open?" checks span windows; only the active tab is per window.
 export const useSessionStore = scopedStore<SessionStore, typeof mainSessionStore>(mainSessionStore, (scope) => {
   const local = createStore<SessionStore>(() => ({
-    ...mainSessionStore.getState(), sessions: [], activeSessionId: null,
+    ...mainSessionStore.getState(), activeSessionId: null,
     setActive: (id) => useTerminalWindows.getState().activate(scope.id, id),
   }));
   const sync = () => {
-    const surface = useTerminalWindows.getState().windows.find((w) => w.id === scope.id);
-    const sessions = mainSessionStore.getState().sessions.filter((s) => surface?.sessionIds.includes(s.id));
-    const activeSessionId = surface?.activeSessionId ?? null;
+    const { sessions } = mainSessionStore.getState();
+    const activeSessionId = useTerminalWindows.getState().windows.find((w) => w.id === scope.id)?.activeSessionId ?? null;
     const previous = local.getState();
-    if (previous.activeSessionId !== activeSessionId || previous.sessions.length !== sessions.length ||
-      sessions.some((s, i) => s !== previous.sessions[i])) local.setState({ sessions, activeSessionId });
+    if (previous.sessions !== sessions || previous.activeSessionId !== activeSessionId) local.setState({ sessions, activeSessionId });
   };
   sync();
   scope.cleanup.add(mainSessionStore.subscribe(sync));

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { create } from "zustand";
 import { useShallow } from "zustand/shallow";
 import { useWorkspaceWindow, windowScope } from "./workspaceWindowScope";
@@ -49,10 +50,15 @@ export function sessionWindowScope(id: string) {
   return owner && windowScope(owner.id);
 }
 
+/** The sessions whose tabs this window shows. */
 export function useWindowSessions(sessions: TerminalSession[]) {
   const scope = useWorkspaceWindow();
-  const detached = useTerminalWindows(useShallow((s) => scope ? [] : s.windows.flatMap((w) => w.sessionIds)));
-  if (!detached.length) return sessions;
-  const ids = new Set(detached);
-  return sessions.filter((s) => !ids.has(s.id));
+  const ids = useTerminalWindows(useShallow((s) => scope
+    ? s.windows.find((w) => w.id === scope.id)?.sessionIds ?? []
+    : s.windows.flatMap((w) => w.sessionIds)));
+  return useMemo(() => {
+    if (!scope && !ids.length) return sessions;
+    const listed = new Set(ids);
+    return sessions.filter((s) => listed.has(s.id) === !!scope);
+  }, [sessions, ids, scope]);
 }
