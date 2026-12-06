@@ -745,7 +745,7 @@ function ResultsView({ sessionId, session, connection, connected }: {
     <div className="relative flex flex-col flex-1 min-h-0">
       {tab.table && (
         <>
-          <TableViewBar sessionId={sessionId} session={session} onLocked={showHint} />
+          <TableViewBar sessionId={sessionId} session={session} readOnly={!!connection.database?.read_only} onLocked={showHint} />
           <TabDatabaseError sessionId={sessionId} session={session} className={MOBILE_BANNER} />
         </>
       )}
@@ -864,11 +864,13 @@ function ResultsView({ sessionId, session, connection, connected }: {
   );
 }
 
-function TableViewBar({ sessionId, session, onLocked }: { sessionId: string; session: DbSessionState; onLocked: (reason: string) => void }) {
+function TableViewBar({ sessionId, session, readOnly, onLocked }: {
+  sessionId: string; session: DbSessionState; readOnly: boolean; onLocked: (reason: string) => void;
+}) {
   const setTableView = useDatabaseStore((s) => s.setTableView);
   const tab = activeTab(session);
   const views = useTableViewOptions(session);
-  const actions = useViewActions(sessionId, session, true);
+  const actions = useViewActions(sessionId, session, true, readOnly);
   const running = isRunning(tab) && tab.view !== "data";
   return (
     <div data-mobile-db-table-views className="shrink-0 flex items-center gap-2 min-h-13 px-4 pt-1 pb-2">

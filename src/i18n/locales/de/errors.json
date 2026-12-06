@@ -87,6 +87,9 @@
     "db-copy-table-kept": "Das Kopieren ist fehlgeschlagen, und die dabei erstellte Tabelle {{table}} konnte nicht wieder entfernt werden: Sie ist noch im Ziel vorhanden. {{details}}",
     "db-copy-refused": "Die Kopie kann nicht mehr laufen: Das Ziel hat sich seit der Planung geändert.",
     "db-not-explainable": "Nur eine einzelne SELECT-, INSERT-, UPDATE-, DELETE- oder MERGE-Anweisung hat einen Plan. Setze den Cursor in eine davon oder wähle genau eine aus.",
+    "db-design-stale": "Die Tabelle wurde geändert, seit der Designer sie geöffnet hat. Lade sie neu und versuche es erneut.",
+    "db-design-changed": "Die Änderungen stimmen nicht mehr mit der Vorschau überein. Prüfe sie erneut.",
+    "db-design-blocked": "Diese Änderungen sind blockiert. Sieh dir die Hinweise in der Vorschau an.",
     "pair": {
       "ended": {
         "accountDevice": "Das andere Gerät ist mit einem Voltius-Konto angemeldet. Melde dich stattdessen hier mit demselben Konto an.",

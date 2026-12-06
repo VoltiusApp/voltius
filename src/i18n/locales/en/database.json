@@ -286,7 +286,13 @@
         "importRunningMessage": "\"{{name}}\" is still importing. Closing the tab cancels the import and nothing is written.",
         "stagedTitle": "Discard staged changes?",
         "stagedMessage": "\"{{name}}\" has staged changes that were never applied. Closing the tab discards them.",
-        "confirm": "Close tab"
+        "designTitle": "Discard table changes?",
+        "designMessage": "\"{{name}}\" has table changes that were never applied. Closing the tab discards them.",
+        "confirm": "Close tab",
+        "designRunningTitle": "Stop changing the table?",
+        "designRunningMessage": "\"{{name}}\" is still applying table changes. Closing the tab cancels them; on MySQL and MariaDB the statements that already ran stay.",
+        "toolRunningTitle": "Stop the running tool?",
+        "toolRunningMessage": "\"{{name}}\" is still running. Closing the tab cancels it."
       },
       "onDatabase": "{{name}} in {{database}}"
     },
@@ -807,6 +813,10 @@
         "title": "Copy table",
         "description": "Copy a table's structure and rows into another database or schema, on this connection or another"
       },
+      "newTable": {
+        "title": "New table",
+        "description": "Design a new table: columns, keys and indexes."
+      },
       "writes": {
         "cascades": "Deleting the rows of {{table}} also deletes the rows that refer to them in {{tables}} (ON DELETE CASCADE).",
         "noRollback": "{{engine}} tables don't roll back: what was deleted or written before a failure or Cancel stays.",
@@ -903,13 +913,19 @@
       },
       "note": {
         "sqliteRebuild": "SQLite can't make this change in place: the table needs rebuilding by hand, so no SQL is written for it",
+        "sqliteRebuildLoses": "Rebuilding this SQLite table would lose {{features}}, which Voltius can't carry over yet. Make this change in SQL instead.",
         "generatedColumn": "Generated and identity column changes aren't scripted: make them by hand",
         "unnamedConstraint": "An unnamed constraint can't be dropped by name: no SQL is written for it",
         "indexNotRebuilt": "Index {{name}} uses {{method}} and isn't rebuilt by the SQL",
         "notNullOnExistingRows": "Making {{column}} NOT NULL fails if rows already hold NULL there",
         "addNotNullWithoutDefault": "Adding NOT NULL column {{column}} without a default fails if the table has rows",
         "dropsColumnData": "Drops column {{column}} and its data, so this change starts unticked",
-        "typeMissing": "Uses type {{name}}, which the target doesn't have: create type {{name}} there first"
+        "typeMissing": "Uses type {{name}}, which the target doesn't have: create type {{name}} there first",
+        "implicitCommit": "MySQL and MariaDB commit each statement on its own: if one fails, the ones before it stay applied.",
+        "dependentViews": "Views that read this table may stop working or block the change: {{views}}.",
+        "renameThenChange": "{{column}} is renamed and changed in other ways while something else still uses it. Apply the rename first, then the other changes.",
+        "referencingTypeMismatch": "The foreign key from {{table}}.{{column}} can't be added back: its column would no longer match the type it points at. Change {{table}}.{{column}} to the same type first.",
+        "referencedFromOtherSchemas": "Foreign keys in other schemas point at this table and are not adjusted: {{tables}}."
       },
       "dropsTitle": "Drop data?",
       "dropsTables_one": "The SQL drops {{n}} table and its data.",
@@ -1055,6 +1071,112 @@
       "replaceMessage": "Every existing row of {{table}} is deleted first, then the source's rows are copied.",
       "noOthers": "No database to copy into: connect to another database, or show more databases on this connection",
       "planAgain": "Plan again"
+    },
+    "design": {
+      "edit": "Edit structure",
+      "reason": {
+        "mobile": "The table designer is available on desktop.",
+        "readOnly": "This host is read-only.",
+        "disconnected": "Connect to the database first.",
+        "view": "Views can't be edited here.",
+        "transaction": "Commit or roll back the open transaction first.",
+        "identitySqlite": "SQLite numbers a column itself only when it is an INTEGER PRIMARY KEY",
+        "identityMssql": "SQL Server can't add or remove identity on an existing column",
+        "notEditable": "Voltius can't edit this yet; it stays as it is.",
+        "commentSqlite": "SQLite has no comments",
+        "onePrimaryKey": "The table already has a primary key",
+        "pickTableFirst": "Pick the referenced table first",
+        "busy": "Wait for the running query, export or tool to finish",
+        "generated": "Generated column: its definition can't be changed here."
+      },
+      "tableName": "Table name",
+      "reviewApply": "Review & apply",
+      "reviewTip": "See the SQL before it runs ({{keys}})",
+      "noChanges": "Nothing changed yet",
+      "defaultHint": "A SQL expression, as the database expects it: 'text' in quotes, 0, now()",
+      "pickType": "Common types",
+      "pickColumns": "Pick columns",
+      "pickTable": "Pick a table",
+      "restore": "Restore",
+      "move": "Drag to reorder",
+      "placeholder": {
+        "table": "table_name",
+        "column": "column_name",
+        "type": "type",
+        "default": "no default",
+        "comment": "Table comment",
+        "autoName": "Named by the database",
+        "expression": "price > 0",
+        "index": "index_name"
+      },
+      "section": {
+        "primaryKey": "Primary key",
+        "unique": "Unique",
+        "foreignKey": "Foreign keys",
+        "check": "Checks"
+      },
+      "head": {
+        "notNull": "Not null",
+        "default": "Default",
+        "identity": "Identity",
+        "comment": "Comment",
+        "references": "References",
+        "referencedColumns": "Target columns",
+        "onDelete": "On delete",
+        "onUpdate": "On update",
+        "expression": "Expression",
+        "unique": "Unique"
+      },
+      "add": {
+        "column": "Add column",
+        "primaryKey": "Add primary key",
+        "unique": "Add unique key",
+        "foreignKey": "Add foreign key",
+        "check": "Add check",
+        "index": "Add index"
+      },
+      "issue": {
+        "tableName": "Name the table",
+        "noColumns": "Add at least one column",
+        "columnName": "Every column needs a name",
+        "identityDefault": "An identity column can't have a default",
+        "duplicateName": "Two items have the same name",
+        "noKeyColumns": "Every key and index needs columns",
+        "foreignKeyColumns": "Pick each foreign key's table, with as many target columns as columns",
+        "checkExpression": "Every check needs an expression",
+        "indexName": "Every index needs a name"
+      },
+      "rename": {
+        "table": "Table {{from}} renamed to {{to}}",
+        "column": "Column {{from}} renamed to {{to}}",
+        "constraint": "Constraint {{from}} renamed to {{to}}",
+        "index": "Index {{from}} renamed to {{to}}"
+      },
+      "note": {
+        "dropsColumnData": "Drops column {{column}} and its data"
+      },
+      "review": {
+        "title": "Review changes to {{table}}",
+        "changes": "Changes",
+        "alsoChanges": "Also changes the foreign keys of {{tables}}",
+        "rebuild": "SQLite can't make this change in place: the rows are copied into a new table that replaces {{table}}, in one transaction.",
+        "transactional": "Runs in one transaction.",
+        "nothing": "Nothing to run: the table already looks like this.",
+        "scriptTab": "Changes to {{table}}",
+        "productionMessage": "The changes to {{table}} will run on {{name}} ({{environment}}).",
+        "dropsTitle": "Drop column data?",
+        "dropsMessage": "Dropped with their data: {{columns}}.",
+        "rebuildTitle": "Rebuild {{table}}?",
+        "rebuildMessage": "The rows of {{table}} are copied into a new table that replaces it."
+      },
+      "outcome": {
+        "partial": "Statements run: {{done}} of {{total}}, then one failed. The ones that ran stay applied.",
+        "nothingRan": "The first statement failed, so nothing changed.",
+        "ran": "Ran",
+        "notRun": "Not run",
+        "openRemaining": "Open remaining as query",
+        "remainingTab": "Rest of the changes to {{table}}"
+      }
     }
   }
 }

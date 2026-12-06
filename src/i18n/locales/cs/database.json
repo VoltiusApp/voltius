@@ -320,7 +320,13 @@
         "importRunningMessage": "„{{name}}“ stále importuje. Zavřením karty se import zruší a nic se nezapíše.",
         "stagedTitle": "Zahodit připravené změny?",
         "stagedMessage": "„{{name}}“ obsahuje změny, které nebyly nikdy použity. Zavřením karty se zahodí.",
-        "confirm": "Zavřít kartu"
+        "designTitle": "Zahodit změny tabulky?",
+        "designMessage": "„{{name}}“ obsahuje změny tabulky, které nebyly nikdy použity. Zavřením karty se zahodí.",
+        "confirm": "Zavřít kartu",
+        "designRunningTitle": "Zastavit změnu tabulky?",
+        "designRunningMessage": "„{{name}}“ stále používá změny tabulky. Zavřením karty se zruší; na MySQL a MariaDB zůstanou příkazy, které už proběhly.",
+        "toolRunningTitle": "Zastavit běžící nástroj?",
+        "toolRunningMessage": "„{{name}}“ stále běží. Zavřením karty se zruší."
       },
       "onDatabase": "{{name}} v databázi {{database}}"
     },
@@ -911,6 +917,10 @@
         "title": "Kopírovat tabulku",
         "description": "Zkopírovat strukturu a řádky tabulky do jiné databáze nebo schématu, na tomto nebo jiném připojení"
       },
+      "newTable": {
+        "title": "Nová tabulka",
+        "description": "Navrhněte novou tabulku: sloupce, klíče a indexy."
+      },
       "writes": {
         "cascades": "Smazání řádků {{table}} smaže i řádky, které na ně odkazují, v {{tables}} (ON DELETE CASCADE).",
         "noRollback": "Tabulky {{engine}} se nevracejí zpět: co se smazalo nebo zapsalo před selháním nebo zrušením, zůstane.",
@@ -1011,13 +1021,19 @@
       },
       "note": {
         "sqliteRebuild": "SQLite tuto změnu nedokáže provést na místě: tabulku je nutné přestavět ručně, proto se pro ni nezapíše žádné SQL",
+        "sqliteRebuildLoses": "Přestavbou této tabulky SQLite by se ztratilo: {{features}}, což Voltius zatím neumí přenést. Proveďte tuto změnu raději v SQL.",
         "generatedColumn": "Změny generovaných sloupců a sloupců identity se neskriptují: proveďte je ručně",
         "unnamedConstraint": "Nepojmenované omezení nelze odstranit podle názvu: nezapíše se pro něj žádné SQL",
         "indexNotRebuilt": "Index {{name}} používá {{method}} a SQL ho znovu nevytvoří",
         "notNullOnExistingRows": "Nastavení {{column}} na NOT NULL selže, pokud tam řádky už obsahují NULL",
         "addNotNullWithoutDefault": "Přidání sloupce NOT NULL {{column}} bez výchozí hodnoty selže, pokud tabulka obsahuje řádky",
         "dropsColumnData": "Smaže sloupec {{column}} i s daty, proto tato změna začíná nezaškrtnutá",
-        "typeMissing": "Používá typ {{name}}, který cíl nemá: nejdřív tam vytvořte typ {{name}}"
+        "typeMissing": "Používá typ {{name}}, který cíl nemá: nejdřív tam vytvořte typ {{name}}",
+        "implicitCommit": "MySQL a MariaDB potvrzují každý příkaz zvlášť: když jeden selže, ty před ním zůstanou provedené.",
+        "dependentViews": "Pohledy, které čtou tuto tabulku, mohou přestat fungovat nebo změnu zablokovat: {{views}}.",
+        "renameThenChange": "{{column}} se přejmenovává a zároveň jinak mění, zatímco na původní název ještě odkazuje něco jiného. Nejdřív proveďte přejmenování, pak ostatní změny.",
+        "referencingTypeMismatch": "Cizí klíč z {{table}}.{{column}} nepůjde znovu přidat: jeho sloupec by už neodpovídal typu, na který odkazuje. Nejdřív změňte {{table}}.{{column}} na stejný typ.",
+        "referencedFromOtherSchemas": "Na tuto tabulku odkazují cizí klíče z jiných schémat a nejsou upraveny: {{tables}}."
       },
       "dropsTitle": "Smazat data?",
       "dropsTables_one": "SQL smaže {{n}} tabulku i s daty.",
@@ -1187,6 +1203,112 @@
       "replaceMessage": "Všechny existující řádky {{table}} se nejprve smažou, pak se zkopírují řádky zdroje.",
       "noOthers": "Žádná databáze ke kopírování: připojte se k jiné databázi nebo zobrazte víc databází tohoto připojení",
       "planAgain": "Naplánovat znovu"
+    },
+    "design": {
+      "edit": "Upravit strukturu",
+      "reason": {
+        "mobile": "Návrhář tabulek je dostupný na počítači.",
+        "readOnly": "Tento hostitel je jen pro čtení.",
+        "disconnected": "Nejprve se připojte k databázi.",
+        "view": "Pohledy zde nelze upravovat.",
+        "transaction": "Nejprve potvrďte nebo vraťte zpět otevřenou transakci.",
+        "identitySqlite": "SQLite čísluje sloupec sám, jen když je to INTEGER PRIMARY KEY",
+        "identityMssql": "SQL Server nemůže přidat ani odebrat identitu u existujícího sloupce",
+        "notEditable": "Voltius toto zatím neumí upravit; zůstane, jak je.",
+        "commentSqlite": "SQLite nemá komentáře",
+        "onePrimaryKey": "Tabulka už má primární klíč",
+        "pickTableFirst": "Nejprve vyberte odkazovanou tabulku",
+        "busy": "Počkejte na dokončení běžícího dotazu, exportu nebo nástroje",
+        "generated": "Generovaný sloupec: jeho definici zde nelze změnit."
+      },
+      "tableName": "Název tabulky",
+      "reviewApply": "Zkontrolovat a použít",
+      "reviewTip": "Zobrazit SQL před spuštěním ({{keys}})",
+      "noChanges": "Zatím žádné změny",
+      "defaultHint": "Výraz SQL tak, jak ho databáze očekává: 'text' v uvozovkách, 0, now()",
+      "pickType": "Běžné typy",
+      "pickColumns": "Vyberte sloupce",
+      "pickTable": "Vyberte tabulku",
+      "restore": "Obnovit",
+      "move": "Přetažením změníte pořadí",
+      "placeholder": {
+        "table": "table_name",
+        "column": "column_name",
+        "type": "typ",
+        "default": "bez výchozí hodnoty",
+        "comment": "Komentář tabulky",
+        "autoName": "Pojmenuje databáze",
+        "expression": "price > 0",
+        "index": "index_name"
+      },
+      "section": {
+        "primaryKey": "Primární klíč",
+        "unique": "Jedinečnost",
+        "foreignKey": "Cizí klíče",
+        "check": "Kontroly (CHECK)"
+      },
+      "head": {
+        "notNull": "Not null",
+        "default": "Výchozí",
+        "identity": "Identita",
+        "comment": "Komentář",
+        "references": "Odkazuje na",
+        "referencedColumns": "Cílové sloupce",
+        "onDelete": "Při smazání",
+        "onUpdate": "Při změně",
+        "expression": "Výraz",
+        "unique": "Jedinečný"
+      },
+      "add": {
+        "column": "Přidat sloupec",
+        "primaryKey": "Přidat primární klíč",
+        "unique": "Přidat jedinečný klíč",
+        "foreignKey": "Přidat cizí klíč",
+        "check": "Přidat CHECK",
+        "index": "Přidat index"
+      },
+      "issue": {
+        "tableName": "Pojmenujte tabulku",
+        "noColumns": "Přidejte alespoň jeden sloupec",
+        "columnName": "Každý sloupec potřebuje název",
+        "identityDefault": "Sloupec identity nemůže mít výchozí hodnotu",
+        "duplicateName": "Dvě položky mají stejný název",
+        "noKeyColumns": "Každý klíč a index potřebuje sloupce",
+        "foreignKeyColumns": "U každého cizího klíče vyberte tabulku a stejný počet cílových sloupců jako sloupců",
+        "checkExpression": "Každý CHECK potřebuje výraz",
+        "indexName": "Každý index potřebuje název"
+      },
+      "rename": {
+        "table": "Tabulka {{from}} přejmenována na {{to}}",
+        "column": "Sloupec {{from}} přejmenován na {{to}}",
+        "constraint": "Omezení {{from}} přejmenováno na {{to}}",
+        "index": "Index {{from}} přejmenován na {{to}}"
+      },
+      "note": {
+        "dropsColumnData": "Odstraní sloupec {{column}} i jeho data"
+      },
+      "review": {
+        "title": "Zkontrolovat změny tabulky {{table}}",
+        "changes": "Změny",
+        "alsoChanges": "Mění také cizí klíče tabulek {{tables}}",
+        "rebuild": "SQLite tuto změnu neumí provést na místě: řádky se v jedné transakci zkopírují do nové tabulky, která nahradí {{table}}.",
+        "transactional": "Proběhne v jedné transakci.",
+        "nothing": "Není co spustit: tabulka už takto vypadá.",
+        "scriptTab": "Změny tabulky {{table}}",
+        "productionMessage": "Změny tabulky {{table}} se spustí na {{name}} ({{environment}}).",
+        "dropsTitle": "Odstranit data sloupců?",
+        "dropsMessage": "Odstraněno i s daty: {{columns}}.",
+        "rebuildTitle": "Znovu sestavit {{table}}?",
+        "rebuildMessage": "Řádky tabulky {{table}} se zkopírují do nové tabulky, která ji nahradí."
+      },
+      "outcome": {
+        "partial": "Spuštěné příkazy: {{done}} z {{total}}, pak jeden selhal. Ty, které proběhly, zůstávají použity.",
+        "nothingRan": "První příkaz selhal, nic se nezměnilo.",
+        "ran": "Spuštěno",
+        "notRun": "Nespuštěno",
+        "openRemaining": "Otevřít zbytek jako dotaz",
+        "remainingTab": "Zbývající změny tabulky {{table}}"
+      }
     }
   }
 }

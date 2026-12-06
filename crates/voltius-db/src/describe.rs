@@ -1,3 +1,4 @@
+use crate::diff::default_sql;
 use crate::export::string_literal as engine_literal;
 use crate::restore::search_path;
 use crate::session::{bound_rows, Driver, Out};
@@ -54,7 +55,7 @@ impl ObjectKind {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ColumnDetail {
     pub name: String,
     pub type_name: String,
@@ -66,9 +67,12 @@ pub struct ColumnDetail {
     pub comment: Option<String>,
     /// MySQL and MariaDB only: its `CHARACTER SET … COLLATE …` clause, when not its table's default.
     pub collation: Option<String>,
+    /// `default` as SQL, which MySQL's catalog does not keep.
+    #[serde(default)]
+    pub default_expression: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IndexDetail {
     pub name: String,
     pub columns: Vec<String>,
@@ -90,7 +94,7 @@ pub enum ConstraintKind {
     Exclusion,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConstraintDetail {
     pub name: Option<String>,
     pub kind: ConstraintKind,
@@ -99,7 +103,7 @@ pub struct ConstraintDetail {
     pub references: Option<ConstraintTarget>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConstraintTarget {
     pub schema: String,
     pub table: String,
@@ -425,11 +429,11 @@ pub(crate) async fn run_rows<D: Driver>(
     Ok(collected.into_first_rows())
 }
 
-fn columns(rows: Vec<Vec<Value>>) -> Vec<ColumnDetail> {
+fn columns(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<ColumnDetail> {
     rows.into_iter()
         .filter_map(|row| <[Value; 8]>::try_from(row).ok())
-        .map(
-            |[name, ty, null, default, pk, extra, comment, collation]| ColumnDetail {
+        .map(|[name, ty, null, default, pk, extra, comment, collation]| {
+            let column = ColumnDetail {
                 name: name.text(),
                 type_name: ty.text(),
                 nullable: null.truthy(),
@@ -438,8 +442,13 @@ fn columns(rows: Vec<Vec<Value>>) -> Vec<ColumnDetail> {
                 extra: opt_text(&extra),
                 comment: opt_text(&comment),
                 collation: opt_text(&collation),
-            },
-        )
+                default_expression: None,
+            };
+            ColumnDetail {
+                default_expression: default_sql(engine, &column),
+                ..column
+            }
+        })
         .collect()
 }
 
@@ -526,6 +535,33 @@ fn referential(engine: Engine, action: Option<&str>) -> Option<&str> {
     action.map(|a| spelled(engine, a)).filter(|a| !default(a))
 }
 
+pub(crate) fn rule(engine: Engine, action: Option<&str>) -> Option<String> {
+    referential(engine, action).map(str::to_ascii_uppercase)
+}
+
+pub(crate) fn foreign_key_sql(
+    engine: Engine,
+    columns: &str,
+    reference: &ConstraintTarget,
+) -> String {
+    let target = if engine == Engine::Sqlite {
+        quote_ident(engine, &reference.table)
+    } else {
+        quote_qualified(engine, &reference.schema, &reference.table)
+    };
+    let mut sql = format!("FOREIGN KEY ({columns}) REFERENCES {target}");
+    if !reference.columns.is_empty() {
+        sql += &format!(" ({})", quoted_list(engine, &reference.columns));
+    }
+    if let Some(action) = &reference.on_delete {
+        sql += &format!(" ON DELETE {action}");
+    }
+    if let Some(action) = &reference.on_update {
+        sql += &format!(" ON UPDATE {action}");
+    }
+    sql
+}
+
 fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
     let columns = quoted_list(engine, &row.detail.columns);
     let method = row
@@ -541,22 +577,7 @@ fn built_definition(engine: Engine, row: &ConstraintRow) -> String {
         ConstraintKind::Exclusion => "EXCLUDE".to_owned(),
         ConstraintKind::ForeignKey => {
             let reference = row.detail.references.clone().unwrap_or_default();
-            let target = if engine == Engine::Sqlite {
-                quote_ident(engine, &reference.table)
-            } else {
-                quote_qualified(engine, &reference.schema, &reference.table)
-            };
-            let mut sql = format!("FOREIGN KEY ({columns}) REFERENCES {target}");
-            if !reference.columns.is_empty() {
-                sql += &format!(" ({})", quoted_list(engine, &reference.columns));
-            }
-            if let Some(action) = &reference.on_delete {
-                sql += &format!(" ON DELETE {action}");
-            }
-            if let Some(action) = &reference.on_update {
-                sql += &format!(" ON UPDATE {action}");
-            }
-            sql
+            foreign_key_sql(engine, &columns, &reference)
         }
     }
 }
@@ -574,17 +595,15 @@ pub(crate) fn constraints(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<Constrai
         let key = key.text();
         if grouped.last().is_none_or(|c| c.key != key) {
             let kind = constraint_kind(&kind.text());
-            let rule = |action: &Value| {
-                referential(engine, opt_text(action).as_deref()).map(str::to_ascii_uppercase)
-            };
+            let action = |value: &Value| rule(engine, opt_text(value).as_deref());
             let references = opt_text(&ref_table)
                 .filter(|_| kind == ConstraintKind::ForeignKey)
                 .map(|table| ConstraintTarget {
                     schema: ref_schema.text(),
                     table,
                     columns: Vec::new(),
-                    on_delete: rule(&on_delete),
-                    on_update: rule(&on_update),
+                    on_delete: action(&on_delete),
+                    on_update: action(&on_update),
                 });
             grouped.push(ConstraintRow {
                 key,
@@ -842,6 +861,22 @@ fn index_statements(engine: Engine, table: &str, details: &TableDetails) -> Vec<
     built.collect()
 }
 
+pub(crate) fn comment_on(
+    object: &str,
+    name: &str,
+    column: Option<&str>,
+    comment: Option<&str>,
+) -> String {
+    let value = comment.map_or_else(|| "NULL".to_owned(), string_literal);
+    match column {
+        Some(column) => {
+            let column = quote_ident(Engine::Postgres, column);
+            format!("COMMENT ON COLUMN {name}.{column} IS {value}")
+        }
+        None => format!("COMMENT ON {object} {name} IS {value}"),
+    }
+}
+
 fn comment_statements(
     engine: Engine,
     object: &str,
@@ -851,19 +886,13 @@ fn comment_statements(
     if engine != Engine::Postgres {
         return Vec::new();
     }
-    let table = details
-        .comment
-        .iter()
-        .map(|c| format!("COMMENT ON {object} {name} IS {}", string_literal(c)));
+    let table = details.comment.as_deref();
+    let table = table.map(|c| comment_on(object, name, None, Some(c)));
     let columns = details.columns.iter().filter_map(|column| {
-        let comment = column.comment.as_ref()?;
-        let target = format!("{name}.{}", quote_ident(engine, &column.name));
-        Some(format!(
-            "COMMENT ON COLUMN {target} IS {}",
-            string_literal(comment)
-        ))
+        let comment = column.comment.as_deref()?;
+        Some(comment_on(object, name, Some(&column.name), Some(comment)))
     });
-    table.chain(columns).collect()
+    table.into_iter().chain(columns).collect()
 }
 
 pub(crate) fn constraint_sql(engine: Engine, constraint: &ConstraintDetail) -> String {
@@ -885,6 +914,37 @@ pub(crate) fn built_ddl(
     object: &str,
     suffix: &str,
 ) -> String {
+    script(
+        engine,
+        built_statements(engine, table, details, object, suffix),
+    )
+}
+
+pub(crate) fn built_statements(
+    engine: Engine,
+    table: &TableRef,
+    details: &TableDetails,
+    object: &str,
+    suffix: &str,
+) -> Vec<String> {
+    let name = qualified(engine, table);
+    let mut statements = create_statements(engine, table, details, object, suffix);
+    let comment_object = if object == "FOREIGN TABLE" {
+        "FOREIGN TABLE"
+    } else {
+        "TABLE"
+    };
+    statements.extend(comment_statements(engine, comment_object, &name, details));
+    statements
+}
+
+pub(crate) fn create_statements(
+    engine: Engine,
+    table: &TableRef,
+    details: &TableDetails,
+    object: &str,
+    suffix: &str,
+) -> Vec<String> {
     let name = qualified(engine, table);
     let items: Vec<String> = details
         .columns
@@ -902,13 +962,7 @@ pub(crate) fn built_ddl(
         items.join(",\n  ")
     )];
     statements.extend(index_statements(engine, &name, details));
-    let comment_object = if object == "FOREIGN TABLE" {
-        "FOREIGN TABLE"
-    } else {
-        "TABLE"
-    };
-    statements.extend(comment_statements(engine, comment_object, &name, details));
-    script(engine, statements)
+    statements
 }
 
 fn view_ddl(
@@ -953,7 +1007,7 @@ pub(crate) async fn describe_table<D: Driver>(
         return Err(not_found(table));
     };
     let mut details = TableDetails {
-        columns: columns(fetch(driver, &catalog.columns).await?),
+        columns: columns(engine, fetch(driver, &catalog.columns).await?),
         indexes: indexes(fetch(driver, &catalog.indexes).await?),
         comment: opt_text(&comment),
         kind: ObjectKind::of(&kind.text(), &object.text()),
@@ -1327,6 +1381,7 @@ mod tests {
             extra: extra.map(Into::into),
             comment: None,
             collation: None,
+            default_expression: None,
         }
     }
 
@@ -1349,6 +1404,49 @@ mod tests {
             table: name.into(),
             qualify: true,
         }
+    }
+
+    fn round_trip<T: Serialize + for<'de> Deserialize<'de>>(value: &T) {
+        let json = serde_json::to_value(value).unwrap();
+        let back: T = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&back).unwrap(), json);
+    }
+
+    #[test]
+    fn details_round_trip_through_json() {
+        let mut id = column(
+            "id",
+            "integer",
+            false,
+            None,
+            Some("GENERATED ALWAYS AS IDENTITY"),
+        );
+        id.primary_key = true;
+        id.comment = Some("key".into());
+        round_trip(&id);
+        let mut idx = index("t_name_idx", &["name"], Some("CREATE INDEX x"));
+        idx.included = vec!["id".into()];
+        idx.filter = Some("name IS NOT NULL".into());
+        round_trip(&idx);
+        let fk = ConstraintDetail {
+            name: Some("t_fk".into()),
+            kind: ConstraintKind::ForeignKey,
+            columns: vec!["a".into()],
+            definition: String::new(),
+            references: Some(ConstraintTarget {
+                schema: "s".into(),
+                table: "u".into(),
+                columns: vec!["id".into()],
+                on_delete: Some("CASCADE".into()),
+                on_update: None,
+            }),
+        };
+        let json = serde_json::to_value(&fk).unwrap();
+        assert_eq!(json["kind"], "foreign_key");
+        assert_eq!(
+            serde_json::from_value::<ConstraintDetail>(json).unwrap(),
+            fk
+        );
     }
 
     #[test]

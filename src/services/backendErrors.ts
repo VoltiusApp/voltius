@@ -93,6 +93,9 @@ export const BACKEND_ERROR_CODES = [
   "db-copy-table-kept",
   "db-copy-refused",
   "db-not-explainable",
+  "db-design-stale",
+  "db-design-changed",
+  "db-design-blocked",
 ] as const;
 
 export type BackendErrorCode = (typeof BACKEND_ERROR_CODES)[number];

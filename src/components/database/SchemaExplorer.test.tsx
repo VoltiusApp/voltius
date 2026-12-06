@@ -9,7 +9,7 @@ vi.mock("react-i18next", () => ({
 
 import type { Connection } from "@/types";
 import type { DbTableDetails } from "@/services/database";
-import { tableDetailsKey, useDatabaseStore, type DbSchemaState } from "@/stores/databaseStore";
+import { activeTab, tableDetailsKey, useDatabaseStore, type DbSchemaState } from "@/stores/databaseStore";
 import { hostObjects, useDatabaseWorkbenchStore } from "@/stores/databaseWorkbenchStore";
 import { loaded, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import { tableObjectKey, type DbObjectKey } from "@/lib/database/schemaObjects";
@@ -294,4 +294,20 @@ test("a table row shows its compact row estimate, and nothing when there is none
   expect(row("orders").title).toBe("orders — database.workspace.explorer.rowsEstimate:2,341,882");
   expect(row("users").textContent).toBe("users");
   expect(row("users").title).toBe("");
+});
+
+test("schema row menu offers New table…", () => {
+  show();
+  fireEvent.contextMenu(row("public"));
+  const item = menuItem("database.tools.choice");
+  expect(item.disabled).toBe(false);
+  fireEvent.click(item);
+  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "new-table", table: null, schema: "public" });
+});
+
+test("on a read-only host the schema row's New table… is greyed out with the reason", () => {
+  render(<SchemaExplorer sessionId={ID} connection={{ ...connection, database: { engine: "postgres", read_only: true } }} connected />);
+  fireEvent.contextMenu(row("public"));
+  expect(menuItem("database.tools.choice").disabled).toBe(true);
+  expect(menuItem("database.tools.choice").title).toBe("database.design.reason.readOnly");
 });

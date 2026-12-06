@@ -987,10 +987,30 @@ pub(crate) fn without_definer(engine: Engine, ddl: &str) -> String {
     }
 }
 
+pub(crate) fn bare_tokens(engine: Engine, sql: &str) -> Vec<String> {
+    let mut lexer = Lexer::new(engine, sql, is_mysql(engine));
+    let tokens = std::iter::from_fn(|| lexer.next_token());
+    let text = |t: Token| match t.kind {
+        Kind::Word => sql[t.start..t.end].to_ascii_uppercase(),
+        Kind::Quoted => String::new(),
+        Kind::Punct(b) => char::from(b).to_string(),
+    };
+    tokens.map(text).collect()
+}
+
 /// Whether the SQL names `name`: as a bare word in any case, or quoted exactly.
 pub(crate) fn mentions(engine: Engine, sql: &str, name: &str) -> bool {
+    named_in(engine, sql, name, true)
+}
+
+pub(crate) fn quotes(engine: Engine, sql: &str, name: &str) -> bool {
+    named_in(engine, sql, name, false)
+}
+
+fn named_in(engine: Engine, sql: &str, name: &str, bare: bool) -> bool {
     let mut lexer = Lexer::new(engine, sql, is_mysql(engine));
-    std::iter::from_fn(|| lexer.next_token()).any(|t| names(engine, sql, &t, name))
+    let mut tokens = std::iter::from_fn(|| lexer.next_token());
+    tokens.any(|t| (bare || !matches!(t.kind, Kind::Word)) && names(engine, sql, &t, name))
 }
 
 fn names(engine: Engine, sql: &str, token: &Token, name: &str) -> bool {

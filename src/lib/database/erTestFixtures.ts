@@ -1,7 +1,9 @@
 import type { DbColumnDetail, DbConstraintDetail, DbSchemaSnapshot, DbSnapshotObject } from "@/services/database";
 
-export const column = (name: string, over: Partial<DbColumnDetail> = {}): DbColumnDetail =>
-  ({ name, type_name: "integer", nullable: false, default: null, primary_key: false, extra: null, comment: null, ...over });
+export const column = (name: string, over: Partial<DbColumnDetail> = {}): DbColumnDetail => ({
+  name, type_name: "integer", nullable: false, default: null, primary_key: false, extra: null, comment: null,
+  collation: null, default_expression: null, ...over,
+});
 export const pk = (name: string) => column(name, { primary_key: true });
 
 export const foreignKey = (

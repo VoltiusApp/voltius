@@ -1,6 +1,9 @@
 import { Fragment, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import type { DbTriggerNode } from "@/services/database";
+import { TRIGGER_ICON } from "@/lib/database/schemaObjects";
 import { useDatabaseStore } from "@/stores/databaseStore";
 import { COLUMN_LABEL_STYLE } from "@/components/shared/ListGrid";
 import { CARD_PANE } from "@/components/shared/paneFrame";
@@ -31,7 +34,7 @@ export interface Section {
 const noteSelect = (item: Item) => (item.onOpen ? "" : " select-text");
 
 const TEMPLATE = "minmax(10rem, 1.2fr) minmax(8rem, 1fr) minmax(6rem, auto) minmax(12rem, 2fr)";
-const SUBGRID_ROW = "col-span-full grid grid-cols-subgrid items-center px-4 border-b border-b-(--t-border)";
+export const SUBGRID_ROW = "col-span-full grid grid-cols-subgrid items-center px-4 border-b border-b-(--t-border)";
 
 function Flags({ flags }: { flags: string[] }) {
   return (
@@ -61,13 +64,21 @@ function Row({ item, className, children }: { item: Item; className: string; chi
   );
 }
 
-function SectionTable({ section, label }: { section: Section; label: string }) {
+export function SectionFrame({ sectionKey, label, heads, children }: { sectionKey: string; label: string; heads: readonly string[]; children: ReactNode }) {
   return (
-    <section data-db-structure={section.key} className="col-span-full grid grid-cols-subgrid">
+    <section data-db-structure={sectionKey} className="col-span-full grid grid-cols-subgrid">
       <h3 className="col-span-full px-4 pt-4 pb-2 text-xs font-semibold text-(--t-text-secondary)">{label}</h3>
       <div className={`${SUBGRID_ROW} h-7 text-(--t-text-dim)`}>
-        {section.heads.map((h, i) => <span key={i} className="truncate" style={COLUMN_LABEL_STYLE}>{h}</span>)}
+        {heads.map((h, i) => <span key={i} className="truncate" style={COLUMN_LABEL_STYLE}>{h}</span>)}
       </div>
+      {children}
+    </section>
+  );
+}
+
+function SectionTable({ section, label }: { section: Section; label: string }) {
+  return (
+    <SectionFrame sectionKey={section.key} label={label} heads={section.heads}>
       {section.items.map((item) => (
         <Row key={item.key} item={item} className={`${SUBGRID_ROW} py-1.5`}>
           <ItemName item={item} />
@@ -76,7 +87,7 @@ function SectionTable({ section, label }: { section: Section; label: string }) {
           <span className={`truncate font-mono text-xs text-(--t-text-dim)${noteSelect(item)}`} title={item.note ?? undefined}>{item.note}</span>
         </Row>
       ))}
-    </section>
+    </SectionFrame>
   );
 }
 
@@ -100,6 +111,12 @@ function SectionList({ section, label }: { section: Section; label: string }) {
     </section>
   );
 }
+
+export const triggersSection = (t: TFunction, triggers: DbTriggerNode[]): Section => ({
+  key: "triggers",
+  heads: [t("database.table.head.name"), t("database.table.head.timing"), "", ""],
+  items: triggers.map((tr) => ({ key: tr.name, icon: TRIGGER_ICON, name: tr.name, detail: tr.timing, flags: [], note: null })),
+});
 
 export function DetailSections({ layout, sections, label }: { layout: Layout; sections: Section[]; label: (key: string) => string }) {
   if (layout === "list") return <>{sections.map((s) => <SectionList key={s.key} section={s} label={label(s.key)} />)}</>;

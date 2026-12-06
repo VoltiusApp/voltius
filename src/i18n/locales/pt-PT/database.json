@@ -303,7 +303,13 @@
         "importRunningMessage": "\"{{name}}\" ainda está a importar. Fechar o separador cancela a importação e nada é escrito.",
         "stagedTitle": "Descartar as alterações pendentes?",
         "stagedMessage": "\"{{name}}\" tem alterações que nunca foram aplicadas. Fechar o separador descarta-as.",
-        "confirm": "Fechar separador"
+        "designTitle": "Descartar as alterações da tabela?",
+        "designMessage": "\"{{name}}\" tem alterações da tabela que nunca foram aplicadas. Fechar o separador descarta-as.",
+        "confirm": "Fechar separador",
+        "designRunningTitle": "Parar a alteração da tabela?",
+        "designRunningMessage": "\"{{name}}\" ainda está a aplicar alterações da tabela. Fechar o separador cancela-as; no MySQL e no MariaDB, as instruções já executadas ficam.",
+        "toolRunningTitle": "Parar a ferramenta em curso?",
+        "toolRunningMessage": "\"{{name}}\" ainda está em execução. Fechar o separador cancela-a."
       },
       "onDatabase": "{{name}} em {{database}}"
     },
@@ -859,6 +865,10 @@
         "title": "Copiar tabela",
         "description": "Copiar a estrutura e as linhas de uma tabela para outra base de dados ou esquema, nesta ligação ou noutra"
       },
+      "newTable": {
+        "title": "Nova tabela",
+        "description": "Desenhe uma nova tabela: colunas, chaves e índices."
+      },
       "writes": {
         "cascades": "Eliminar as linhas de {{table}} elimina também as linhas que as referenciam em {{tables}} (ON DELETE CASCADE).",
         "noRollback": "As tabelas {{engine}} não revertem: o que foi eliminado ou escrito antes de uma falha ou cancelamento fica.",
@@ -957,13 +967,19 @@
       },
       "note": {
         "sqliteRebuild": "O SQLite não consegue fazer esta alteração no local: a tabela tem de ser reconstruída à mão, por isso não é escrito SQL para ela",
+        "sqliteRebuildLoses": "Reconstruir esta tabela SQLite perderia {{features}}, que o Voltius ainda não consegue manter. Faça antes esta alteração em SQL.",
         "generatedColumn": "As alterações a colunas geradas e de identidade não entram no script: faça-as à mão",
         "unnamedConstraint": "Uma restrição sem nome não pode ser removida pelo nome: não é escrito SQL para ela",
         "indexNotRebuilt": "O índice {{name}} usa {{method}} e não é recriado pelo SQL",
         "notNullOnExistingRows": "Tornar {{column}} NOT NULL falha se alguma linha já tiver NULL nela",
         "addNotNullWithoutDefault": "Adicionar a coluna NOT NULL {{column}} sem predefinição falha se a tabela tiver linhas",
         "dropsColumnData": "Elimina a coluna {{column}} e os seus dados, por isso esta alteração começa desmarcada",
-        "typeMissing": "Usa o tipo {{name}}, que o destino não tem: crie primeiro o tipo {{name}} lá"
+        "typeMissing": "Usa o tipo {{name}}, que o destino não tem: crie primeiro o tipo {{name}} lá",
+        "implicitCommit": "O MySQL e o MariaDB confirmam cada instrução separadamente: se uma falhar, as anteriores continuam aplicadas.",
+        "dependentViews": "Vistas que leem esta tabela podem deixar de funcionar ou bloquear a alteração: {{views}}.",
+        "renameThenChange": "{{column}} muda de nome e tem outras alterações, mas outro objeto ainda depende do nome antigo. Aplique primeiro a mudança de nome e depois as outras alterações.",
+        "referencingTypeMismatch": "A chave estrangeira de {{table}}.{{column}} não poderia ser recriada: a coluna deixaria de corresponder ao tipo para que aponta. Altere primeiro {{table}}.{{column}} para o mesmo tipo.",
+        "referencedFromOtherSchemas": "Chaves estrangeiras de outros esquemas apontam para esta tabela e não são ajustadas: {{tables}}."
       },
       "dropsTitle": "Eliminar dados?",
       "dropsTables_one": "O SQL elimina {{n}} tabela e os seus dados.",
@@ -1121,6 +1137,112 @@
       "replaceMessage": "Todas as linhas existentes de {{table}} são eliminadas primeiro e depois as linhas da origem são copiadas.",
       "noOthers": "Nenhuma base de dados para onde copiar: ligue-se a outra base de dados ou mostre mais bases de dados nesta ligação",
       "planAgain": "Planear de novo"
+    },
+    "design": {
+      "edit": "Editar estrutura",
+      "reason": {
+        "mobile": "O editor de tabelas está disponível no computador.",
+        "readOnly": "Este anfitrião é só de leitura.",
+        "disconnected": "Ligue-se primeiro à base de dados.",
+        "view": "As vistas não podem ser editadas aqui.",
+        "transaction": "Confirme ou reverta primeiro a transação aberta.",
+        "identitySqlite": "O SQLite só numera uma coluna sozinho quando esta é uma INTEGER PRIMARY KEY",
+        "identityMssql": "O SQL Server não pode adicionar nem remover a identidade de uma coluna existente",
+        "notEditable": "O Voltius ainda não consegue editar isto; fica como está.",
+        "commentSqlite": "O SQLite não tem comentários",
+        "onePrimaryKey": "A tabela já tem uma chave primária",
+        "pickTableFirst": "Escolha primeiro a tabela referenciada",
+        "busy": "Aguarde que a consulta, a exportação ou a ferramenta em curso termine",
+        "generated": "Coluna gerada: aqui não é possível alterar a definição."
+      },
+      "tableName": "Nome da tabela",
+      "pickType": "Tipos comuns",
+      "pickColumns": "Escolher colunas",
+      "pickTable": "Escolher uma tabela",
+      "restore": "Restaurar",
+      "move": "Arraste para reordenar",
+      "rename": {
+        "table": "Tabela {{from}} renomeada para {{to}}",
+        "column": "Coluna {{from}} renomeada para {{to}}",
+        "constraint": "Restrição {{from}} renomeada para {{to}}",
+        "index": "Índice {{from}} renomeado para {{to}}"
+      },
+      "section": {
+        "primaryKey": "Chave primária",
+        "unique": "Únicos",
+        "foreignKey": "Chaves estrangeiras",
+        "check": "Verificações (CHECK)"
+      },
+      "add": {
+        "column": "Adicionar coluna",
+        "primaryKey": "Adicionar chave primária",
+        "unique": "Adicionar chave única",
+        "foreignKey": "Adicionar chave estrangeira",
+        "check": "Adicionar CHECK",
+        "index": "Adicionar índice"
+      },
+      "reviewApply": "Rever e aplicar",
+      "reviewTip": "Ver o SQL antes de ser executado ({{keys}})",
+      "noChanges": "Ainda sem alterações",
+      "defaultHint": "Uma expressão SQL, tal como a base de dados a espera: 'texto' entre aspas, 0, now()",
+      "placeholder": {
+        "table": "nome_tabela",
+        "column": "nome_coluna",
+        "type": "tipo",
+        "default": "sem predefinição",
+        "comment": "Comentário da tabela",
+        "autoName": "Nomeado pela base de dados",
+        "expression": "preco > 0",
+        "index": "nome_indice"
+      },
+      "head": {
+        "notNull": "Não nulo",
+        "default": "Predefinição",
+        "identity": "Identidade",
+        "comment": "Comentário",
+        "references": "Referencia",
+        "referencedColumns": "Colunas de destino",
+        "onDelete": "Ao eliminar",
+        "onUpdate": "Ao atualizar",
+        "expression": "Expressão",
+        "unique": "Único"
+      },
+      "issue": {
+        "tableName": "Dê um nome à tabela",
+        "noColumns": "Adicione pelo menos uma coluna",
+        "columnName": "Cada coluna precisa de um nome",
+        "identityDefault": "Uma coluna de identidade não pode ter predefinição",
+        "duplicateName": "Dois itens têm o mesmo nome",
+        "noKeyColumns": "Cada chave e cada índice precisam de colunas",
+        "foreignKeyColumns": "Escolha a tabela de cada chave estrangeira, com tantas colunas de destino como colunas",
+        "checkExpression": "Cada CHECK precisa de uma expressão",
+        "indexName": "Cada índice precisa de um nome"
+      },
+      "note": {
+        "dropsColumnData": "Elimina a coluna {{column}} e os seus dados"
+      },
+      "review": {
+        "title": "Rever alterações a {{table}}",
+        "changes": "Alterações",
+        "alsoChanges": "Altera também as chaves estrangeiras de {{tables}}",
+        "rebuild": "O SQLite não consegue fazer esta alteração no local: as linhas são copiadas, numa só transação, para uma nova tabela que substitui {{table}}.",
+        "transactional": "É executado numa só transação.",
+        "nothing": "Nada a executar: a tabela já está assim.",
+        "scriptTab": "Alterações a {{table}}",
+        "productionMessage": "As alterações a {{table}} serão executadas em {{name}} ({{environment}}).",
+        "dropsTitle": "Eliminar dados de colunas?",
+        "dropsMessage": "Eliminadas com os seus dados: {{columns}}.",
+        "rebuildTitle": "Reconstruir {{table}}?",
+        "rebuildMessage": "As linhas de {{table}} são copiadas para uma nova tabela que a substitui."
+      },
+      "outcome": {
+        "partial": "Instruções executadas: {{done}} de {{total}}, depois uma falhou. As executadas continuam aplicadas.",
+        "nothingRan": "A primeira instrução falhou, por isso nada mudou.",
+        "ran": "Executadas",
+        "notRun": "Não executadas",
+        "openRemaining": "Abrir o resto como consulta",
+        "remainingTab": "Resto das alterações a {{table}}"
+      }
     }
   }
 }

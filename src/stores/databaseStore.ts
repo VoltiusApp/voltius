@@ -10,7 +10,7 @@ import {
 } from "@/services/database";
 import { qualifiesTable, statementAt, type TableRef } from "@/lib/database/sql";
 import { refKey, signature, tableObjectKey, type DbObjectKey } from "@/lib/database/schemaObjects";
-import { DB_TOOLS, type DbToolKind } from "@/lib/database/tools";
+import { DB_TOOLS, type DbToolKind, type DbToolTab } from "@/lib/database/tools";
 import { exportFileName, formatResults, insertTarget, RESULTS_TABLE, type ResultExportFormat } from "@/lib/database/export";
 import { applyDraft, draftChange, type DraftMode } from "@/lib/database/draft";
 import { planReader, type DbPlan } from "@/lib/database/plan";
@@ -29,7 +29,7 @@ import { backendErrorCode, describeError } from "@/services/backendErrors";
 import { appToast } from "@/services/appToast";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTransactionCloseStore } from "@/stores/transactionCloseStore";
-import { disposeTool } from "@/stores/databaseTools";
+import { closeGuarded, disposeTool } from "@/stores/databaseTools";
 import { pickDraft, useDatabaseWorkbenchStore, type DbHostDrafts, type DbTabDraft, type DbTableView } from "@/stores/databaseWorkbenchStore";
 import { bestEffort } from "@/utils/bestEffort";
 import { formatList } from "@/utils/localeFormat";
@@ -143,7 +143,7 @@ interface DatabaseStore {
   addTab: (sessionId: string, init?: DbTabInit) => string;
   selectTab: (sessionId: string, tabId: string) => void;
   openSavedQuery: (sessionId: string, query: Pick<Snippet, "id" | "name" | "steps" | "database">) => void;
-  updateTab: (sessionId: string, tabId: string, change: Pick<DbTabInit, "name" | "savedQueryId">) => void;
+  updateTab: (sessionId: string, tabId: string, change: Pick<DbTabInit, "name" | "savedQueryId" | "table" | "view" | "tool">) => void;
   /** Cancels the tab's query first; the last tab gives way to an empty one. */
   closeTab: (sessionId: string, tabId: string) => Promise<void>;
   setText: (sessionId: string, text: string, tabId?: string) => void;
@@ -174,7 +174,7 @@ interface DatabaseStore {
   /** Formats the active tab's selection, or its whole query, as one undo step. */
   formatQuery: (sessionId: string) => Promise<void>;
   /** Selects the tool's tab on the same table and database, or opens one; the database defaults to the active tab's. */
-  openTool: (sessionId: string, kind: DbToolKind, init?: { table?: TableRef | null; database?: string | null }) => void;
+  openTool: (sessionId: string, kind: DbToolKind, init?: { table?: TableRef | null; schema?: string | null; database?: string | null }) => void;
   /** Selects the table's own tab, or opens one, on `view`. */
   openTable: (sessionId: string, ref: TableRef, view?: DbTableView, database?: string | null, kind?: DbTableNode["kind"]) => Promise<void>;
   setTableView: (sessionId: string, view: DbTableView) => Promise<void>;
@@ -357,9 +357,13 @@ export const transactionLocks = (s: DbSessionState, { readOnly, connected }: { r
   };
 };
 
+export type CloseGuard = "running" | "staged" | "design";
+
 /** Why closing the tab needs a confirmation, or null. */
-export const closeGuard = (t: DbQueryTab): "running" | "staged" | null =>
-  isRunning(t) ? "running" : hasStagedEdits(t) ? "staged" : null;
+export const closeGuard = (t: DbQueryTab): CloseGuard | null =>
+  isRunning(t) ? "running" : hasStagedEdits(t) ? "staged" : closeGuarded(t.id) ? "design" : null;
+
+const queryRun = (t: DbQueryTab) => isRunning(t) && t.runKind !== null;
 
 export const tabSummaries = (s: DbSessionState | undefined): PluginDatabaseTab[] =>
   s?.tabs.map((t) => ({
@@ -384,7 +388,7 @@ const tableKey = (database: string | null, ref: TableRef) => JSON.stringify([dat
 export const tableDetailsKey = (s: DbSessionState, database: string | null, ref: TableRef) =>
   `${dbKey(canonicalDatabase(s, database))}\u0000${tableKey(null, ref)}`;
 
-const toolKey = (kind: DbToolKind, database: string | null, ref: TableRef | null) => JSON.stringify([kind, database, ref?.schema, ref?.table]);
+const toolKey = (database: string | null, { kind, table, schema }: DbToolTab) => JSON.stringify([kind, database, table?.schema, table?.table, schema]);
 
 const toolTabName = (kind: DbToolKind, table: TableRef | null) => {
   const label = i18n.t(DB_TOOLS[kind].labelKey);
@@ -443,7 +447,7 @@ const freshTab = (init: DbTabInit & { name: string; id?: string }): DbQueryTab =
 
 /** Saved tabs another live session of the host holds stay with it: each stored tab is open in one session at most. */
 const freshSession = (engine: DatabaseEngine, hostId: string | null, saved: DbHostDrafts | undefined, taken: ReadonlySet<string>): DbSessionState => {
-  const restored = saved?.tabs.filter((t) => !taken.has(t.id)).map((draft) => freshTab({ ...draft, database: draft.database ?? null, sort: draft.sort ?? null, filter: draft.filter ?? NO_FILTER, tool: draft.tool ?? null })) ?? [];
+  const restored = saved?.tabs.filter((t) => !taken.has(t.id)).map((draft) => freshTab({ ...draft, database: draft.database ?? null, sort: draft.sort ?? null, filter: draft.filter ?? NO_FILTER, tool: draft.tool ? { ...draft.tool, schema: draft.tool.schema ?? null } : null })) ?? [];
   const tabs = restored.length ? restored : [freshTab({ name: untitledName([]) })];
   const active = tabs.findIndex((t) => t.id === saved?.activeTabId);
   return {
@@ -962,9 +966,14 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       else addTab(sessionId, { name: query.name, text: savedQuerySql(query), savedQueryId: query.id, database: savedQueryDatabase(query) });
     },
 
-    updateTab: (sessionId, tabId, { name, savedQueryId }) => {
+    updateTab: (sessionId, tabId, { name, ...change }) => {
+      const tab = tabIn(sessionId, tabId);
+      if (!tab) return;
       const trimmed = name?.trim();
-      patch(sessionId, tabId, { ...(trimmed ? { name: trimmed } : {}), ...(savedQueryId !== undefined ? { savedQueryId } : {}) });
+      const given = Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined)) as Partial<DbQueryTab>;
+      const moved = !!given.table && (!tab.table || tableKey(null, given.table) !== tableKey(null, tab.table));
+      if (moved) walks.delete(tabId);
+      patch(sessionId, tabId, { ...given, ...(moved ? { ...NO_RESULT, ...NO_DETAILS, browse: null } : {}), ...(trimmed ? { name: trimmed } : {}) });
     },
 
     closeTab: async (sessionId, tabId) => {
@@ -979,11 +988,11 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
         const tabs = rest.length ? rest : [freshTab({ name: untitledName([]), rowLimit: tab.rowLimit, database: tab.database })];
         const activeTabId = s.activeTabId === tabId ? tabs[Math.min(index, tabs.length - 1)].id : s.activeTabId;
         patchSession(sessionId, () => ({ tabs, activeTabId }));
-        if (tab.tool) await disposeTool(tab);
-        else if (isRunning(tab)) await stop(runs, sessionId);
+        if (queryRun(tab)) await stop(runs, sessionId);
+        await disposeTool(tab);
       };
       const tab = tabIn(sessionId, tabId);
-      await (tab && !tab.tool && isRunning(tab) ? confirmCancel(sessionId, runs.get(sessionId)?.database ?? tab.database, close) : close());
+      await (tab && queryRun(tab) ? confirmCancel(sessionId, runs.get(sessionId)?.database ?? tab.database, close) : close());
     },
 
     setText: (sessionId, text, tabId) => (tabId ? patch(sessionId, tabId, { text }) : patchActive(sessionId, { text })),
@@ -1150,9 +1159,10 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
       if (!s) return;
       const table = init.table ? { schema: init.table.schema, table: init.table.table } : null;
       const database = canonicalDatabase(s, init.database === undefined ? activeTab(s).database : init.database);
-      const key = toolKey(kind, database, table);
-      const opened = s.tabs.find((t) => t.tool && toolKey(t.tool.kind, canonicalDatabase(s, t.database), t.tool.table) === key);
-      placeTab(sessionId, s, opened, { name: toolTabName(kind, table), tool: { kind, table }, database });
+      const tool = { kind, table, schema: init.schema ?? null };
+      const key = toolKey(database, tool);
+      const opened = s.tabs.find((t) => t.tool && toolKey(canonicalDatabase(s, t.database), t.tool) === key);
+      placeTab(sessionId, s, opened, { name: toolTabName(kind, table), tool, database });
     },
 
     openTable: async (sessionId, ref, view = "data", database = null, known) => {
@@ -1421,6 +1431,8 @@ export const useDatabaseStore = create<DatabaseStore>()((set, get) => {
     reloadTable: async (sessionId, ref, database) => {
       const s = session(sessionId);
       if (!s) return;
+      const cached = tableDetailsKey(s, database, ref);
+      patchSession(sessionId, (cur) => ({ tableDetails: Object.fromEntries(Object.entries(cur.tableDetails).filter(([key]) => key !== cached)) }));
       await get().loadSchema(sessionId, database, true);
       await Promise.all(s.tabs.filter(showsTable(s, ref, database)).map((t) => loadView(sessionId, t.id, true)));
     },

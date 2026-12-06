@@ -128,7 +128,7 @@ describe("databaseErStore", () => {
     store().setKeysOnly(tabId, true);
     await loaded();
     expect(current().keysOnly).toBe(true);
-    await disposeTool({ id: tabId, tool: { kind: "er-diagram", table: null } });
+    await disposeTool({ id: tabId, tool: { kind: "er-diagram", table: null, schema: null } });
     expect(current()).toBeUndefined();
   });
 });
