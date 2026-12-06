@@ -1,3 +1,4 @@
+import { isUnixSocketPath, unixSocketPathProblem } from "@/utils/tunnelFormat";
 import { type ClipboardEvent, type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -165,6 +166,67 @@ export function DatabaseShownField({ settings, onChange }: { settings: DatabaseS
         <FormHint>{t("database.form.shownHint")}</FormHint>
       </div>
     </LockedField>
+  );
+}
+
+/** Where each engine's server listens locally on a stock Debian or Ubuntu install. */
+export const SOCKET_DEFAULT_PATH: Partial<Record<DatabaseEngine, string>> = {
+  mysql: "/run/mysqld/mysqld.sock",
+  mariadb: "/run/mysqld/mysqld.sock",
+  postgres: "/var/run/postgresql/.s.PGSQL.5432",
+};
+
+export function socketCapable(engine: DatabaseEngine): boolean {
+  return engine in SOCKET_DEFAULT_PATH;
+}
+
+/** The socket path after an engine change: a default path follows the engine, a path the user typed stays. */
+export function nextSocketHost(host: string, from: DatabaseEngine, to: DatabaseEngine): string {
+  const next = SOCKET_DEFAULT_PATH[to];
+  if (!next) return "";
+  return host === SOCKET_DEFAULT_PATH[from] ? next : host;
+}
+
+export function DatabaseRouteField({ socket, onChange }: { socket: boolean; onChange: (socket: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <LockedField label={t("database.form.route")} locked={false}>
+      <Pills
+        labelled
+        value={socket ? "socket" : "tcp"}
+        onChange={(v) => onChange(v === "socket")}
+        options={[
+          { value: "tcp", label: t("database.form.routeTcp") },
+          { value: "socket", label: t("database.form.routeSocket") },
+        ]}
+      />
+    </LockedField>
+  );
+}
+
+/** A socket path must be absolute and fit `sockaddr_un`. */
+export function socketPathValid(path: string): boolean {
+  return isUnixSocketPath(path) && !unixSocketPathProblem(path);
+}
+
+export function DatabaseSocketField({ engine, path, onChange, hasJumpHost }: { engine: DatabaseEngine; path: string; onChange: (path: string) => void; hasJumpHost: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <LockedField label={<>{t("database.form.socketPath")} <span className="text-(--t-accent)">*</span></>} locked={false}>
+        <input
+          className={formInputClass}
+          style={formInputStyle}
+          value={path}
+          onChange={(e) => onChange(e.target.value)}
+          data-database-socket
+          {...formIdentifierProps}
+        />
+      </LockedField>
+      {path !== "" && !socketPathValid(path) && <p className="mt-1 text-xs text-(--t-status-error)" data-database-socket-invalid>{t("database.form.socketPathInvalid")}</p>}
+      <FormHint>{t(engine === "postgres" ? "database.form.socketHintPostgres" : "database.form.socketHint")}</FormHint>
+      {!hasJumpHost && <p className="mt-1 text-xs text-(--t-status-warning)" data-database-socket-no-jump>{t("database.form.socketNeedsJumpHost")}</p>}
+    </div>
   );
 }
 

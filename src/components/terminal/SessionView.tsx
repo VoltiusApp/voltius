@@ -1,3 +1,4 @@
+import { isUnixSocketPath } from "@/utils/tunnelFormat";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -106,10 +107,11 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
   const knocks = !!connection && knocksOnConnect(connection);
   const sqlite = connection?.database?.engine === "sqlite";
   const container = !!connection?.database?.container;
+  const socket = !container && isUnixSocketPath(connection?.host ?? "");
   // A new array resets the step listener. Rebuild only when its labels or steps change.
   const steps = useMemo(
-    () => serial ? getSerialSteps() : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks, container),
-    [serial, database, sqlite, knocks, container, t],
+    () => serial ? getSerialSteps() : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks, container, socket),
+    [serial, database, sqlite, knocks, container, socket, t],
   );
   const { plan } = useCredentialPlan(connection ?? NO_CONNECTION);
   const connectSerialEphemeralFinalize = useSessionStore((s) => s.connectSerialEphemeralFinalize);

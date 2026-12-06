@@ -124,6 +124,61 @@ impl russh::server::Handler for Relay {
     }
 }
 
+/// Signs anyone in and answers every channel with `OK` after noting what it was asked for.
+pub struct Recorder(pub Arc<std::sync::Mutex<Vec<String>>>);
+
+async fn answer_ok(channel: Channel<ServerMsg>) {
+    let (_read, write) = channel.split();
+    let mut writer = write.make_writer();
+    let _ = writer.write_all(b"OK").await;
+    let _ = write.eof().await;
+    let _ = write.close().await;
+}
+
+impl russh::server::Handler for Recorder {
+    type Error = russh::Error;
+
+    async fn auth_none(&mut self, _: &str) -> Result<Auth, Self::Error> {
+        Ok(Auth::Accept)
+    }
+
+    async fn auth_password(&mut self, _: &str, _: &str) -> Result<Auth, Self::Error> {
+        Ok(Auth::Accept)
+    }
+
+    async fn channel_open_direct_streamlocal(
+        &mut self,
+        channel: Channel<ServerMsg>,
+        socket_path: &str,
+        reply: ChannelOpenHandle,
+        _: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.0
+            .lock()
+            .unwrap()
+            .push(format!("streamlocal {socket_path}"));
+        reply.accept().await;
+        tokio::spawn(answer_ok(channel));
+        Ok(())
+    }
+
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        channel: Channel<ServerMsg>,
+        host: &str,
+        port: u32,
+        _: &str,
+        _: u32,
+        reply: ChannelOpenHandle,
+        _: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.0.lock().unwrap().push(format!("tcpip {host}:{port}"));
+        reply.accept().await;
+        tokio::spawn(answer_ok(channel));
+        Ok(())
+    }
+}
+
 pub const CODE: &str = "123456";
 
 /// Signs in only with the verification code `CODE`, then relays like `Relay`.

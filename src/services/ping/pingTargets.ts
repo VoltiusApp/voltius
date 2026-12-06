@@ -10,6 +10,12 @@ export interface PingTarget {
   connection: Connection;
 }
 
+// The same address (a loopback, a container name, a socket path) behind two jump hosts is two targets.
+function viaKey(c: Connection): string {
+  if (!c.jump_hosts?.length) return "";
+  return `|via:${c.jump_hosts.map((j) => j.connection_id || `${j.host}:${j.port}`).join(">")}`;
+}
+
 export function buildPingTargets(
   connections: Connection[],
   sessions: TerminalSession[],
@@ -23,7 +29,7 @@ export function buildPingTargets(
   const byKey = new Map<string, PingTarget>();
   for (const c of connections) {
     if (c.ping_disabled || !c.host || !c.port) continue;
-    const key = `${c.host}:${c.port}${knocksOnConnect(c) ? "|k" : ""}`;
+    const key = `${c.host}:${c.port}${knocksOnConnect(c) ? "|k" : ""}${viaKey(c)}`;
     let target = byKey.get(key);
     if (!target) {
       target = { key, host: c.host, port: c.port, connectionIds: [], sessionId: null, connection: c };

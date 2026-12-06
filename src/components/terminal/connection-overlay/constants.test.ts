@@ -20,5 +20,7 @@ describe("getDatabaseSteps", () => {
     const ids = (container: boolean) => getDatabaseSteps(false, container).map((s) => s.id);
     expect(ids(true)).toEqual(["waking", "tcp_connected", "resolving_container", "authenticating"]);
     expect(ids(false)).not.toContain("resolving_container");
+    const socket = getDatabaseSteps(false, false, true).map((s) => s.id);
+    expect(socket).toEqual(["waking", "tcp_connected", "opening_socket", "authenticating"]);
   });
 });

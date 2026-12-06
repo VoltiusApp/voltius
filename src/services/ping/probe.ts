@@ -2,6 +2,7 @@ import { invoke } from "@/lib/invoke";
 import { resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy } from "@/services/proxy";
 import { pingKnockWindow } from "@/services/portKnock";
+import { isUnixSocketPath } from "@/utils/tunnelFormat";
 import type { PingStatus } from "@/stores/hostPingStore";
 import type { PingTarget } from "./pingTargets";
 
@@ -28,14 +29,16 @@ async function runProbe(target: PingTarget): Promise<{ status: PingStatus; laten
   // A container's name resolves only inside its engine, so it is looked up on
   // the host it runs on (the last jump host), the way opening it does.
   const container = target.connection.database?.container ?? null;
+  // The engine tells a PostgreSQL socket directory from the socket file inside it.
+  const engine = target.connection.database?.engine ?? null;
 
   if (target.connection.jump_hosts?.length) {
     const jumpHosts = await resolveJumpHosts(target.connection);
     return fromOutcome(
-      await invoke<PingOutcome>("ping_host_via_jumps", { host: target.host, port: target.port, jumpHosts, proxy, knockWindowSecs, container }),
+      await invoke<PingOutcome>("ping_host_via_jumps", { host: target.host, port: target.port, jumpHosts, proxy, knockWindowSecs, container, engine }),
     );
   }
-  if (container) return { status: "unknown" };
+  if (container || isUnixSocketPath(target.host)) return { status: "unknown" };
   return fromOutcome(await invoke<PingOutcome>("ping_host", { host: target.host, port: target.port, proxy, knockWindowSecs }));
 }
 

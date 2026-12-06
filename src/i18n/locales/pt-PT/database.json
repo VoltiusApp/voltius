@@ -57,7 +57,16 @@
       "test": "Testar",
       "testTitle": "Abrir uma ligação com estas definições e depois fechá-la",
       "testSucceeded": "Ligado a {{name}}.",
-      "testFailed": "A ligação falhou: {{error}}"
+      "testFailed": "A ligação falhou: {{error}}",
+      "route": "Ligar através de",
+      "routeTcp": "TCP",
+      "routeSocket": "Socket Unix",
+      "socketPath": "Caminho do socket",
+      "socketHint": "Aberto no último anfitrião de salto. As contas MariaDB e MySQL que usam unix_socket entram sem palavra-passe quando o utilizador da base de dados tem o mesmo nome que o utilizador SSH nesse anfitrião.",
+      "socketHintPostgres": "Aberto no último anfitrião de salto. Com autenticação peer, o PostgreSQL entra sem palavra-passe quando a função da base de dados tem o mesmo nome que o utilizador SSH nesse anfitrião. A pasta do socket, como /var/run/postgresql, também funciona.",
+      "socketNeedsJumpHost": "Adicione o anfitrião onde a base de dados corre como anfitrião de salto, o socket é aberto lá.",
+      "socketPathInvalid": "Introduza um caminho absoluto, por exemplo /run/mysqld/mysqld.sock.",
+      "socketStep": "A abrir o socket"
     },
     "card": {
       "openTitle": "Abrir base de dados"

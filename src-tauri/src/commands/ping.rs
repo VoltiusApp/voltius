@@ -1,5 +1,6 @@
 use crate::docker::discover::{container_address, ContainerRef};
 use crate::known_hosts::KnownHostsStore;
+use crate::port_forward::tunnel::{is_unix_socket, open_target};
 use crate::proxy::ProxySpec;
 use crate::ssh::client::{connect_jumps, HopRoute, JumpHostConnect};
 use crate::ssh::session::SessionManager;
@@ -64,6 +65,7 @@ pub async fn ping_host_via_jumps(
     proxy: Option<ProxySpec>,
     knock_window_secs: Option<u64>,
     container: Option<ContainerRef>,
+    engine: Option<voltius_db::Engine>,
 ) -> Result<PingOutcome, ()> {
     let gate = jump_hosts
         .first()
@@ -75,7 +77,7 @@ pub async fn ping_host_via_jumps(
     let start = std::time::Instant::now();
     let reachable = tokio::time::timeout(
         Duration::from_secs(8),
-        ping_via_chain(host, port, jump_hosts, kh, proxy, container),
+        ping_via_chain(host, port, jump_hosts, kh, proxy, container, engine),
     )
     .await
     .unwrap_or(false);
@@ -91,6 +93,7 @@ async fn ping_via_chain(
     known_hosts: Arc<KnownHostsStore>,
     proxy: Option<ProxySpec>,
     container: Option<ContainerRef>,
+    engine: Option<voltius_db::Engine>,
 ) -> bool {
     if ProxySpec::runs_command(proxy.as_ref()) {
         return false;
@@ -99,8 +102,8 @@ async fn ping_via_chain(
 
     // No jumps — plain TCP (or proxied)
     if jump_hosts.is_empty() {
-        // A container's name means nothing outside the host it runs on.
-        if container.is_some() {
+        // A container's name or a socket path means nothing outside the host it runs on.
+        if container.is_some() || is_unix_socket(&host) {
             return false;
         }
         return crate::proxy::dial(proxy.as_ref(), &host, port)
@@ -131,14 +134,17 @@ async fn ping_via_chain(
             Ok(ip) => (ip, container.port),
             Err(_) => return false,
         },
-        None => (host, port),
+        // A socket is probed at the file the database connects to (a libpq directory names its socket inside).
+        None => match engine {
+            Some(engine) if is_unix_socket(&host) => {
+                (crate::database::socket_file(engine, &host, port), port)
+            }
+            _ => (host, port),
+        },
     };
 
-    // Probe the final host via direct-tcpip — success means it's reachable
-    current
-        .channel_open_direct_tcpip(host.as_str(), port as u32, "127.0.0.1", 0)
-        .await
-        .is_ok()
+    // Opening a channel to the target (direct-tcpip, or streamlocal for a socket) proves it is up.
+    open_target(&current, &host, port, 0).await.is_ok()
 }
 
 #[tauri::command]
@@ -202,12 +208,76 @@ mod tests {
             port,
         };
         let kh = Arc::new(KnownHostsStore::new());
-        let reachable =
-            ping_via_chain("127.0.0.1".into(), port, vec![], kh, None, Some(container)).await;
+        let reachable = ping_via_chain(
+            "127.0.0.1".into(),
+            port,
+            vec![],
+            kh,
+            None,
+            Some(container),
+            None,
+        )
+        .await;
         assert!(!reachable);
         assert!(tokio::time::timeout(Duration::from_millis(100), l.accept())
             .await
             .is_err());
+    }
+
+    /// Probes `socket` through one recording jump host; returns the result and what it opened.
+    async fn probe_socket(
+        socket: &str,
+        port: u16,
+        engine: voltius_db::Engine,
+    ) -> (bool, Vec<String>) {
+        use crate::port_forward::test_ssh::{serve_one, served_key, Recorder};
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let jump_port = serve_one(Default::default(), Recorder(Arc::clone(&seen))).await;
+        let jump = JumpHostConnect {
+            host: "127.0.0.1".into(),
+            port: jump_port,
+            username: "u".into(),
+            password: Some("p".into()),
+            private_key: None,
+            passphrase: None,
+        };
+        let key = served_key();
+        let kh = Arc::new(KnownHostsStore::pinned(&[("127.0.0.1", jump_port, &key)]));
+        let up = ping_via_chain(
+            socket.into(),
+            port,
+            vec![jump],
+            kh,
+            None,
+            None,
+            Some(engine),
+        )
+        .await;
+        let seen = seen.lock().unwrap().clone();
+        (up, seen)
+    }
+
+    #[tokio::test]
+    async fn a_socket_is_probed_with_streamlocal_on_the_last_jump_host() {
+        let socket = "/run/mysqld/mysqld.sock";
+        let (up, seen) = probe_socket(socket, 3306, voltius_db::Engine::Mariadb).await;
+        assert!(up);
+        assert_eq!(seen, [format!("streamlocal {socket}")]);
+    }
+
+    #[tokio::test]
+    async fn a_postgres_socket_directory_is_probed_at_its_socket_file() {
+        let (up, seen) =
+            probe_socket("/var/run/postgresql", 5433, voltius_db::Engine::Postgres).await;
+        assert!(up);
+        assert_eq!(seen, ["streamlocal /var/run/postgresql/.s.PGSQL.5433"]);
+    }
+
+    #[tokio::test]
+    async fn a_socket_without_a_jump_host_is_not_probed() {
+        let kh = Arc::new(KnownHostsStore::new());
+        let socket = "/run/mysqld/mysqld.sock";
+        assert!(!ping_via_chain(socket.into(), 3306, vec![], kh, None, None, None).await);
     }
 
     #[test]
