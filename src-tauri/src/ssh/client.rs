@@ -3447,13 +3447,14 @@ mod tests {
         assert_eq!(sent.recv().await.unwrap(), r#"{"state":"idle"}"#);
     }
 
+    /// russh's server (0.65.4+) sends the banner with its verdict, so this server decides at once.
+    /// A late verdict is covered by `a_tailscale_peer_can_supply_its_check_after_the_normal_auth_timeout`.
     #[tokio::test]
-    async fn tailscale_check_waits_for_the_server_to_decide_none_auth() {
+    async fn tailscale_check_banner_sets_the_verify_link_and_the_server_decides() {
         use crate::port_forward::test_ssh::{host_key, serve_one};
-        use tokio::sync::oneshot;
 
         const URL: &str = "https://login.tailscale.com/a/test-123";
-        struct CheckServer(oneshot::Receiver<bool>);
+        struct CheckServer(bool);
 
         impl russh::server::Handler for CheckServer {
             type Error = russh::Error;
@@ -3463,16 +3464,11 @@ mod tests {
             }
 
             async fn auth_none(&mut self, _: &str) -> Result<Auth, Self::Error> {
-                Ok(if (&mut self.0).await.unwrap() {
-                    Auth::Accept
-                } else {
-                    Auth::reject()
-                })
+                Ok(if self.0 { Auth::Accept } else { Auth::reject() })
             }
         }
 
         for (approve, tailscale) in [(false, true), (true, true), (true, false)] {
-            let (decision, gate) = oneshot::channel();
             let port = serve_one(
                 russh::server::Config {
                     server_id: russh::SshId::Standard(
@@ -3485,7 +3481,7 @@ mod tests {
                     ),
                     ..Default::default()
                 },
-                CheckServer(gate),
+                CheckServer(approve),
             )
             .await;
             let host = "127.0.0.1";
@@ -3495,11 +3491,12 @@ mod tests {
                 .to_string();
             let known = Arc::new(KnownHostsStore::pinned(&[(host, port, &fp)]));
             let (handler, link) = SshClient::linked(host.into(), port, known);
+            let check = link.clone();
             let mut handle = client::connect(Default::default(), (host, port), handler)
                 .await
                 .unwrap();
-            let (sink, mut sent) = recording_sink();
-            let auth = authenticate_handle(
+            let (sink, _sent) = recording_sink();
+            let result = authenticate_handle(
                 &mut handle,
                 "root",
                 None,
@@ -3508,23 +3505,16 @@ mod tests {
                 link,
                 Some(&sink),
                 None,
+            )
+            .await;
+
+            assert_eq!(
+                serde_json::to_value(&*check.0.borrow()).unwrap(),
+                serde_json::json!({
+                    "state": "verify", "url": URL, "autoOpen": tailscale,
+                    "banner": format!("# Tailscale SSH requires an additional check.\n# To authenticate, visit:\n#     {URL}")
+                })
             );
-            tokio::pin!(auth);
-            tokio::select! {
-                result = &mut auth => panic!("authentication finished before verification: {result:?}"),
-                () = async {
-                    if tailscale {
-                        assert_eq!(sent.recv().await.unwrap(), r#"{"state":"authenticating"}"#);
-                    }
-                    let message: serde_json::Value = serde_json::from_str(&sent.recv().await.unwrap()).unwrap();
-                    assert_eq!(message, serde_json::json!({
-                        "state": "verify", "url": URL, "autoOpen": tailscale,
-                        "banner": format!("# Tailscale SSH requires an additional check.\n# To authenticate, visit:\n#     {URL}")
-                    }));
-                } => {},
-            }
-            decision.send(approve).unwrap();
-            let result = auth.await;
             if approve {
                 result.unwrap();
             } else {
