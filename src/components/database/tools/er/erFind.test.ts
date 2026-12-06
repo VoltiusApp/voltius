@@ -9,7 +9,7 @@ test("ranks prefix matches before contains matches", () => {
 });
 
 test("puts an exact name first", () => {
-  expect(names(findTables(items("order_items", "orders", "customer_orders"), "orders"))).toEqual(["orders", "order_items", "customer_orders"]);
+  expect(names(findTables(items("orders_archive", "customer_orders", "orders"), "orders"))).toEqual(["orders", "orders_archive", "customer_orders"]);
 });
 
 test("puts the shorter name first within a rank", () => {
