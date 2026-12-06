@@ -1,4 +1,5 @@
 import { sessionWindowScope } from "@/stores/terminalWindowStore";
+import { inEveryWindow, runInWindow, type WindowScope } from "@/stores/workspaceWindowScope";
 import { invoke } from "@/lib/invoke";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { closePfTunnel, getPfState, openPfTunnel } from "@/services/portForwardingTunnels";
@@ -405,25 +406,31 @@ function formatPluginKeybinding(kb: Omit<PluginKeybinding, "execute" | "pluginId
   return parts.join("+");
 }
 
+function runPluginKeybinding(e: KeyboardEvent, scope?: WindowScope) {
+  const primary = primaryOnly(e);
+  for (const kb of _pluginKeybindings.values()) {
+    const modsMatch = kb.ctrl ? primary : kb.meta ? e.metaKey : !e.ctrlKey && !e.metaKey;
+    if (
+      modsMatch &&
+      e.shiftKey === kb.shift &&
+      (e.key === kb.key || e.key.toUpperCase() === kb.key)
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      runInWindow(scope, kb.execute);
+      return;
+    }
+  }
+}
+
 function ensureKeybindHandler() {
   if (_keybindHandlerInstalled) return;
   _keybindHandlerInstalled = true;
-  document.addEventListener("keydown", (e) => {
-    const primary = primaryOnly(e);
-    for (const kb of _pluginKeybindings.values()) {
-      const modsMatch = kb.ctrl ? primary : kb.meta ? e.metaKey : !e.ctrlKey && !e.metaKey;
-      if (
-        modsMatch &&
-        e.shiftKey === kb.shift &&
-        (e.key === kb.key || e.key.toUpperCase() === kb.key)
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-        kb.execute();
-        return;
-      }
-    }
-  }, true);
+  inEveryWindow((doc, scope) => {
+    const onKey = (e: KeyboardEvent) => runPluginKeybinding(e, scope);
+    doc.addEventListener("keydown", onKey, true);
+    return () => doc.removeEventListener("keydown", onKey, true);
+  });
 }
 
 function registerKeybinding(pluginId: string, commandId: string, raw: string, execute: () => void): string | null {

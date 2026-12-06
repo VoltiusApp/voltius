@@ -8,10 +8,10 @@ import { AvatarTile } from "@/components/shared/AvatarTile";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useSessionStore } from "@/stores/sessionStore";
-import { revealSession } from "@/services/tabActivation";
+import { surfaceSessions } from "@/services/tabActivation";
+import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import { useUIStore } from "@/stores/uiStore";
 import { useVaultStore } from "@/stores/vaultStore";
-import { useLayoutStore } from "@/stores/layoutStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { usePermissions } from "@/hooks/usePermission";
 import { useAccessibleVaultIds, useScopedVaultId } from "@/hooks/useAccessibleVaultIds";
@@ -634,6 +634,7 @@ export function SnippetsPage() {
     const snippet = snippets.find((s) => s.id === entry.snippetId);
     if (!snippet) return;
 
+    const scope = interactionWindow();
     const { sessions } = useSessionStore.getState();
     const resolvedSessionIds: string[] = [];
     const connectionIdsToOpen: string[] = [];
@@ -657,20 +658,11 @@ export function SnippetsPage() {
       ? await useSessionStore.getState().connectMany(connectionIdsToOpen).catch(() => [] as string[])
       : [];
     const localSessionId = localShellPath !== null
-      ? useSessionStore.getState().beginLocalSession(localShellPath || undefined)
+      ? runInWindow(scope, () => useSessionStore.getState().beginLocalSession(localShellPath || undefined))
       : null;
     const newSessionIds = localSessionId ? [...connectionSessionIds, localSessionId] : connectionSessionIds;
 
-    const allSessionIds = [...resolvedSessionIds, ...newSessionIds];
-    if (allSessionIds.length === 0) return;
-
-    useUIStore.getState().setActiveNav("terminal");
-    if (allSessionIds.length === 1) {
-      revealSession(allSessionIds[0]);
-    } else {
-      useLayoutStore.getState().openSessions(allSessionIds);
-      useSessionStore.getState().setActive(allSessionIds[0]);
-    }
+    surfaceSessions([...resolvedSessionIds, ...newSessionIds], scope);
 
     if (newSessionIds.length > 0) {
       void waitForConnectedSessionIds(
@@ -679,7 +671,7 @@ export function SnippetsPage() {
         (listener) => useSessionStore.subscribe(listener),
       ).then((connectedIds) => {
         const validIds = connectedIds.filter(Boolean) as string[];
-        if (validIds.length > 0) void handleTrigger(snippet, entry.execute, validIds);
+        if (validIds.length > 0) void runInWindow(scope, () => handleTrigger(snippet, entry.execute, validIds));
       });
     }
   }

@@ -1540,6 +1540,10 @@
           "label": "Neuer Tab",
           "desc": "Zur Host-Ansicht wechseln"
         },
+        "newWindow": {
+          "label": "Neues Fenster",
+          "desc": "Ein weiteres Arbeitsbereichsfenster öffnen"
+        },
         "openLocalTerminal": {
           "label": "Lokales Terminal öffnen",
           "desc": "Öffnet deine bevorzugte Shell in einem neuen Tab"

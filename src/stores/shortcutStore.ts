@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
 import { chordKey, primaryModifier, primaryModifierLabel, secondaryModifier } from "@/utils/primaryModifier";
+import { isMobileShell } from "@/utils/platform";
 
 export interface ShortcutAlias {
   key: string;
@@ -47,6 +48,7 @@ const DEFAULTS: Omit<Shortcut, "key">[] = [
   { id: "shortcuts",       labelKey: "settings.shortcuts.items.shortcuts.label",       descriptionKey: "settings.shortcuts.items.shortcuts.desc",       defaultKey: " ",      ctrl: true,  shift: false, alt: false },
   { id: "themes",          labelKey: "settings.shortcuts.items.themes.label",          descriptionKey: "settings.shortcuts.items.themes.desc",          defaultKey: ",",      ctrl: true,  shift: false, alt: false },
   { id: "new-tab",         labelKey: "settings.shortcuts.items.newTab.label",          descriptionKey: "settings.shortcuts.items.newTab.desc",          defaultKey: "t",      ctrl: true,  shift: false, alt: false },
+  { id: "new-window",      labelKey: "settings.shortcuts.items.newWindow.label",       descriptionKey: "settings.shortcuts.items.newWindow.desc",       defaultKey: "n",      ctrl: true,  shift: false, alt: true },
   { id: "open-local-terminal", labelKey: "settings.shortcuts.items.openLocalTerminal.label", descriptionKey: "settings.shortcuts.items.openLocalTerminal.desc", defaultKey: "l", ctrl: true, shift: true, alt: false },
   { id: "duplicate-session",       labelKey: "settings.shortcuts.items.duplicateSession.label",      descriptionKey: "settings.shortcuts.items.duplicateSession.desc",      defaultKey: "d", ctrl: true, shift: true,  alt: false },
   { id: "duplicate-session-split", labelKey: "settings.shortcuts.items.duplicateSessionSplit.label", descriptionKey: "settings.shortcuts.items.duplicateSessionSplit.desc", defaultKey: "d", ctrl: true, shift: false, alt: true },
@@ -114,7 +116,7 @@ export const useShortcutStore = create<ShortcutStore>()(
     {
       name: "voltius-shortcuts",
       // Bump on every DEFAULTS addition: migrate is what merges new entries into a persisted set.
-      version: 11,
+      version: 12,
       // v5: label/description (literal English strings) → labelKey/descriptionKey
       // (i18n keys resolved at render time). Re-derive keys from `id`; drop the
       // stale literal fields so old English text can't linger in persisted state.
@@ -166,6 +168,15 @@ export function runSessionShortcut(actions: readonly SessionShortcut[], e: Keybo
     return true;
   }
   return false;
+}
+
+/** A keydown handler for an app-wide desktop action: claims the chord's repeats and keyup, runs once. */
+export function desktopShortcut(id: string, run: () => void) {
+  return (e: KeyboardEvent): boolean => {
+    if (isMobileShell() || !matchShortcut(id, e)) return false;
+    if (e.type === "keydown" && !e.repeat) run();
+    return true;
+  };
 }
 
 export function getShortcutHint(id: string): string | undefined {

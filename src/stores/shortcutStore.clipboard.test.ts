@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { test, expect } from "vitest";
-import { useShortcutStore, matchShortcut, getDefaultShortcut } from "./shortcutStore";
+import { useShortcutStore, matchShortcut, getDefaultShortcut, getAliases } from "./shortcutStore";
 
 function keyEvent(key: string, ctrl = true): KeyboardEvent {
   return new KeyboardEvent("keydown", { key, ctrlKey: ctrl });
@@ -49,4 +49,24 @@ test("a persisted v8 state gains rename, bound to F2, on migration", () => {
     8,
   ) as { shortcuts: Array<{ id: string; key: string; ctrl: boolean }> };
   expect(migrated.shortcuts.find((s) => s.id === "rename")).toMatchObject({ key: "F2", ctrl: false });
+});
+
+test("no two default chords collide, apart from Find, which depends on focus", () => {
+  useShortcutStore.getState().resetAll();
+  const owners = new Map<string, string[]>();
+  for (const sc of useShortcutStore.getState().shortcuts) {
+    for (const chord of [sc, ...(getAliases(sc.id) ?? [])]) {
+      const key = `${chord.ctrl}|${chord.shift}|${chord.alt}|${chord.key.toLowerCase()}`;
+      owners.set(key, [...(owners.get(key) ?? []), sc.id]);
+    }
+  }
+  expect([...owners.values()].filter((ids) => ids.length > 1)).toEqual([["filter", "terminal-search"]]);
+});
+
+test("a persisted v11 state gains New window on Ctrl+Alt+N", () => {
+  const migrated = useShortcutStore.persist.getOptions().migrate!(
+    { shortcuts: [{ id: "omni", key: "k", ctrl: true, shift: false, alt: false, defaultKey: "k", labelKey: "x", descriptionKey: "y" }] },
+    11,
+  ) as { shortcuts: Array<{ id: string; key: string; ctrl: boolean; alt: boolean; shift: boolean }> };
+  expect(migrated.shortcuts.find((s) => s.id === "new-window")).toMatchObject({ key: "n", ctrl: true, alt: true, shift: false });
 });

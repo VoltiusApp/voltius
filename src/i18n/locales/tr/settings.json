@@ -1392,6 +1392,10 @@
           "label": "Yeni Sekme",
           "desc": "Sunucular görünümüne git"
         },
+        "newWindow": {
+          "label": "Yeni Pencere",
+          "desc": "Başka bir çalışma alanı penceresi aç"
+        },
         "openLocalTerminal": {
           "label": "Yerel Terminal Aç",
           "desc": "Tercih edilen kabuğu yeni bir sekmede açar"

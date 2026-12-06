@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { moveTerminalTab, openWorkspaceWindow, restoreTerminalWindows, watchTerminalWindows } from "./terminalWindows";
+import { handleNewWindowShortcut, moveTerminalTab, openWorkspaceWindow, restoreTerminalWindows, watchTerminalWindows } from "./terminalWindows";
 import * as containerExec from "./containerExec";
 import { openContainerExec } from "./execSession";
 import { joinTeamSessionAndOpenTab } from "./teamSessionJoin";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { mainSessionStore, useSessionStore } from "@/stores/sessionStore";
-import { mainLayoutStore, useLayoutStore, type SplitNode } from "@/stores/layoutStore";
+import { getPaneSessionIds, mainLayoutStore, useLayoutStore, type SplitNode } from "@/stores/layoutStore";
 import { useTerminalWindows } from "@/stores/terminalWindowStore";
 import { readTerminalWindows } from "@/stores/terminalWindowState";
-import { windowScope } from "@/stores/workspaceWindowScope";
+import { disposeWindowScope, interactionWindow, runInWindow, windowScope } from "@/stores/workspaceWindowScope";
+import { surfaceSessions } from "./tabActivation";
 import { mainUIStore, useUIStore } from "@/stores/uiStore";
 import { useVaultStore } from "@/stores/vaultStore";
 
@@ -130,6 +131,52 @@ describe("desktop workspace windows", () => {
     expect(windows()[0]).toMatchObject({ sessionIds: [id], activeSessionId: id });
     expect(mainSessionStore.getState().activeSessionId).toBe("a");
     expect(mainSessionStore.getState().sessions.find((s) => s.id === id)?.status).toBe("connected");
+  });
+
+  it("opens sessions started after an await as a split in the window that asked", async () => {
+    await openWorkspaceWindow();
+    const [w] = windows();
+    const scope = windowScope(w.id);
+    const button = w.root.appendChild(w.root.ownerDocument.createElement("button"));
+    let done!: Promise<void>;
+    button.onclick = () => {
+      const origin = interactionWindow();
+      done = Promise.resolve().then(() => {
+        const ids = runInWindow(origin, () => ["/bin/bash", "/bin/zsh"].map((shell) => useSessionStore.getState().beginLocalSession(shell)));
+        surfaceSessions(ids, origin);
+      });
+    };
+    button.click();
+    await done;
+    const [first, second] = windows()[0].sessionIds;
+    expect(windows()[0].activeSessionId).toBe(first);
+    const layout = useLayoutStore.forWindow(scope).getState();
+    expect(layout.splitTabActive).toBe(true);
+    expect(getPaneSessionIds(layout.root)).toEqual([first, second]);
+    expect(useUIStore.forWindow(scope).getState().activeNav).toBe("terminal");
+    expect(mainLayoutStore.getState().splitTabActive).toBe(false);
+    expect(mainUIStore.getState().activeNav).toBe("hosts");
+    expect(mainSessionStore.getState().activeSessionId).toBe("a");
+  });
+
+  it("opens one window per press of its shortcut and leaves other chords alone", async () => {
+    const chord = (init: KeyboardEventInit = {}) => new KeyboardEvent("keydown", { key: "n", ctrlKey: true, altKey: true, ...init });
+    expect(handleNewWindowShortcut(chord())).toBe(true);
+    expect(handleNewWindowShortcut(chord({ repeat: true }))).toBe(true);
+    expect(handleNewWindowShortcut(new KeyboardEvent("keyup", { key: "n", ctrlKey: true, altKey: true }))).toBe(true);
+    expect(handleNewWindowShortcut(chord({ altKey: false, shiftKey: true }))).toBe(false);
+    await vi.waitFor(() => expect(windows()).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(windows()).toHaveLength(1);
+  });
+
+  it("pins work to a window only while that window is open", async () => {
+    await openWorkspaceWindow();
+    const scope = windowScope(windows()[0].id);
+    expect(runInWindow(scope, () => interactionWindow())).toBe(scope);
+    expect(interactionWindow()).toBeUndefined();
+    disposeWindowScope(scope!.id);
+    expect(runInWindow(scope, () => interactionWindow())).toBeUndefined();
   });
 
   it("joins a shared session from a secondary Vault without navigating the main window", async () => {

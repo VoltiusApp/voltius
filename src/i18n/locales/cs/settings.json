@@ -1799,6 +1799,10 @@
           "label": "Nová karta",
           "desc": "Přejít na zobrazení hostů"
         },
+        "newWindow": {
+          "label": "Nové okno",
+          "desc": "Otevřít další okno pracovního prostoru"
+        },
         "openLocalTerminal": {
           "label": "Otevřít místní terminál",
           "desc": "Otevře preferovaný shell na nové kartě"

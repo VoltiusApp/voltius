@@ -1554,6 +1554,10 @@
           "label": "Nouvel onglet",
           "desc": "Aller à la vue des hôtes"
         },
+        "newWindow": {
+          "label": "Nouvelle fenêtre",
+          "desc": "Ouvrir une autre fenêtre d'espace de travail"
+        },
         "openLocalTerminal": {
           "label": "Ouvrir un terminal local",
           "desc": "Ouvre le shell préféré dans un nouvel onglet"

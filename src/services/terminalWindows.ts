@@ -14,6 +14,7 @@ import { sessionLabel } from "@/utils/sessionLabel";
 import { appToast } from "./appToast";
 import { revealSession, selectSessionLayout } from "./tabActivation";
 import { isMobileShell } from "@/utils/platform";
+import { desktopShortcut } from "@/stores/shortcutStore";
 
 export function terminalTabSessions(key: string) {
   const { sessions } = mainSessionStore.getState();
@@ -193,6 +194,8 @@ async function moveSessions(ids: string[], active: string | null, target: string
 export function openWorkspaceWindow() {
   return moveSessions([], null, "new");
 }
+
+export const handleNewWindowShortcut = desktopShortcut("new-window", () => { void openWorkspaceWindow(); });
 
 export function moveTerminalTab(key: string, target: string, groupSessionIds?: string[]) {
   if (groupSessionIds) {
