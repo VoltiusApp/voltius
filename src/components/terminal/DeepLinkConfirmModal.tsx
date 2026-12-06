@@ -1,3 +1,4 @@
+import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -12,15 +13,22 @@ import { translateWith } from "@/i18n/translate";
 
 export function DeepLinkConfirmModal() {
   const prompt = useDeepLinkStore((s) => s.prompt);
+  if (!prompt) return null;
+  return (
+    <WorkspaceOverlay key={intentKey(prompt)}>
+      {prompt.route === "enroll" ? <EnrollLink token={prompt.token} /> : <ConfirmSheet intent={prompt} />}
+    </WorkspaceOverlay>
+  );
+}
+
+function EnrollLink({ token }: { token: string }) {
+  const openEnroll = useUIStore((s) => s.openEnroll);
   useEffect(() => {
-    if (prompt?.route !== "enroll") return;
-    const parts = parseEnrollmentToken(prompt.token);
-    if (parts) useUIStore.getState().openEnroll(parts, "link");
+    const parts = parseEnrollmentToken(token);
+    if (parts) openEnroll(parts, "link");
     useDeepLinkStore.getState().dismissPrompt();
-  }, [prompt]);
-  if (!prompt || prompt.route === "enroll") return null;
-  // A new link remounts the sheet, dropping a prior error; the key embeds a join token, never log it.
-  return <ConfirmSheet key={intentKey(prompt)} intent={prompt} />;
+  }, [token, openEnroll]);
+  return null;
 }
 
 function failureMessage(spec: ConfirmSpec<ConfirmRoute, unknown>, e: unknown): TranslatableMessage {

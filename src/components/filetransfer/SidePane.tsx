@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useMemo, type ComponentProps } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { AvatarTile } from "@/components/shared/AvatarTile";
@@ -334,7 +334,7 @@ export function SidePane({
         )}
       </div>
 
-      {showSparkline && latencyRect && sparklineSnapshot.length >= 2 && createPortal(
+      {showSparkline && latencyRect && sparklineSnapshot.length >= 2 && createWindowPortal(
         (() => {
           const spMin = Math.min(...sparklineSnapshot);
           const spMax = Math.max(...sparklineSnapshot);

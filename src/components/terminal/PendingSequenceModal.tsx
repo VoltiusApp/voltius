@@ -1,3 +1,4 @@
+import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
 import { SnippetVariableModal } from "@/components/terminal/SnippetVariableModal";
 import { notifySnippets, reportSequenceResult } from "@/services/snippetSequence";
 import { useSnippetStore } from "@/stores/snippetStore";
@@ -13,28 +14,29 @@ export function PendingSequenceModal() {
   if (!pending) return null;
 
   return (
-    <SnippetVariableModal
-      key={pending.queueId}
-      snippetName={pending.snippet.name}
-      contextLabel={pending.contextLabel}
-      partialTemplate={pending.partialTemplate}
-      userVars={pending.userVars}
-      initialValues={pending.initialValues}
-      onInject={() => {}}
-      onSubmitValues={(values) => {
-        const resume = pending.resume;
-        shift();
-        resume(values).then(reportSequenceResult).catch((e: unknown) => {
-          notifySnippets(i18n.t("snippets.sequence.resumeFailed", {
-            error: e instanceof Error ? e.message : String(e),
-          }), "error");
-        });
-      }}
-      onClose={() => {
-        const dismissed = pending.onDismissed;
-        shift();
-        dismissed?.();
-      }}
-    />
+    <WorkspaceOverlay key={pending.queueId} windowId={pending.windowId}>
+      <SnippetVariableModal
+        snippetName={pending.snippet.name}
+        contextLabel={pending.contextLabel}
+        partialTemplate={pending.partialTemplate}
+        userVars={pending.userVars}
+        initialValues={pending.initialValues}
+        onInject={() => {}}
+        onSubmitValues={(values) => {
+          const resume = pending.resume;
+          shift();
+          resume(values).then(reportSequenceResult).catch((e: unknown) => {
+            notifySnippets(i18n.t("snippets.sequence.resumeFailed", {
+              error: e instanceof Error ? e.message : String(e),
+            }), "error");
+          });
+        }}
+        onClose={() => {
+          const dismissed = pending.onDismissed;
+          shift();
+          dismissed?.();
+        }}
+      />
+    </WorkspaceOverlay>
   );
 }

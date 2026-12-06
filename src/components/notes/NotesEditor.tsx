@@ -8,6 +8,7 @@ import { EditorSelection, Prec, type StateCommand } from "@codemirror/state";
 import { autocompletion } from "@codemirror/autocomplete";
 import { useCmTheme } from "@/components/filetransfer/editor/useCmTheme";
 import { cmPopupChrome } from "@/components/filetransfer/editor/cmTheme";
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { MenuItemList } from "@/components/shared/ContextMenu";
 import { useIsMobile } from "@/utils/platform";
@@ -153,6 +154,7 @@ export function NotesEditor({
   const requestModeRef = useRef(requestMode);
   requestModeRef.current = requestMode;
   const themeExt = useCmTheme();
+  const doc = useWindowDocument();
   const touch = useIsMobile();
   const effectiveMode: NotesMode = readOnly ? "preview" : mode;
 
@@ -164,14 +166,14 @@ export function NotesEditor({
     () => [
       ...themeExt,
       markdown(),
-      cmPopupChrome,
+      cmPopupChrome(doc),
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => { selectionRef.current = update.state.selection; }),
       placeholder(t("notes.editor.placeholder")),
       Prec.high(keymap.of(notesKeymap(() => requestModeRef.current("preview")))),
       autocompletion({ override: [slashCompletionSource(SLASH_ITEMS, (k) => t(k))], icons: false }),
     ],
-    [themeExt, t],
+    [themeExt, doc, t],
   );
 
   const runCommand = (command: StateCommand) => {

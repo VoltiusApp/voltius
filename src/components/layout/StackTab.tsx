@@ -151,7 +151,9 @@ export function StackTab({
         trailing={trailing}
         {...handlers}
         onClose={undefined}
-        onPointerDown={(e) => { if (e.button === 0) handlers.onPointerDown(e); }}
+        onPointerDown={(e) => {
+          if (e.button === 0) useDragStore.getState().beginTabDrag(shown.id, e.clientX, e.clientY, itemKey, { groupSessionIds: memberIds });
+        }}
         onMouseEnter={panelShowsThisHost || dragBlocksHover ? undefined : hover.bind.onMouseEnter}
         onMouseLeave={panelShowsThisHost || dragBlocksHover ? undefined : hover.bind.onMouseLeave}
       />

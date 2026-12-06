@@ -27,6 +27,7 @@ import { appToast } from "@/services/appToast";
 import { GREYED_CLASS } from "@/components/shared/greyed";
 import { useCopyText } from "@/hooks/useCopyText";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
+import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
 import { useIsMobile } from "@/utils/platform";
 import { discoveryFooter, discoveryFootnote, discoveryRows, foundName, importable, type DiscoveryChoice, type DiscoveryPhase, type DiscoveryRow } from "./discovery";
 
@@ -56,7 +57,7 @@ export function DatabaseDiscoveryDialog() {
         </ModalCard>
       </Modal>
     );
-  return <DiscoveryContent key={source.id} source={source} frame={frame} />;
+  return <WorkspaceOverlay key={source.id}><DiscoveryContent source={source} frame={frame} /></WorkspaceOverlay>;
 }
 
 function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame }) {

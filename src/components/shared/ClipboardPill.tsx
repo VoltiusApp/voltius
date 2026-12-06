@@ -5,10 +5,12 @@ import type { NavItem } from "@/stores/uiStore";
 import { useVaultClipboardStore } from "@/stores/vaultClipboardStore";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import { FloatingPill, escapeIsFree } from "@/components/shared/FloatingPill";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 
 const EXIT_MS = 140;
 
 export function ClipboardPill({ navItem }: { navItem: NavItem }) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const clipboard = useVaultClipboardStore((s) => s.clipboard);
   const mine = clipboard && clipboard.tab === navItem ? clipboard : null;
@@ -31,9 +33,9 @@ export function ClipboardPill({ navItem }: { navItem: NavItem }) {
       if (e.key !== "Escape" || !escapeIsFree(e)) return;
       if (useVaultClipboardStore.getState().clipboard) useVaultClipboardStore.getState().clear();
     };
-    window.addEventListener("keydown", onEscape);
-    return () => window.removeEventListener("keydown", onEscape);
-  }, []);
+    view.addEventListener("keydown", onEscape);
+    return () => view.removeEventListener("keydown", onEscape);
+  }, [view]);
 
   if (!visible) return null;
 

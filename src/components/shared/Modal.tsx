@@ -1,5 +1,6 @@
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 
 interface Props {
   onClose: () => void;
@@ -12,6 +13,7 @@ interface Props {
 const open: object[] = [];
 
 export function Modal({ onClose, onEnter, children, blur = true }: Props) {
+  const doc = useWindowDocument();
   const dialogRef = useRef<HTMLDivElement>(null);
   const self = useRef({});
 
@@ -23,10 +25,10 @@ export function Modal({ onClose, onEnter, children, blur = true }: Props) {
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    const previous = document.activeElement;
+    const previous = doc.activeElement;
     if (dialog && !dialog.contains(previous)) dialog.focus();
     return () => {
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+      if (previous && "focus" in previous && previous.isConnected) (previous as HTMLElement).focus();
     };
   }, []);
 
@@ -36,11 +38,11 @@ export function Modal({ onClose, onEnter, children, blur = true }: Props) {
       if (e.key === "Escape") onClose();
       if (e.key === "Enter" && onEnter) { e.stopPropagation(); onEnter(); }
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
+    doc.addEventListener("keydown", handler);
+    return () => doc.removeEventListener("keydown", handler);
   }, [onClose, onEnter]);
 
-  return createPortal(
+  return createWindowPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center"
       style={{

@@ -1,5 +1,13 @@
 {
   "layout": {
+    "terminalWindows": {
+      "move": "Sekmeyi başka pencereye taşı",
+      "newWindow": "Yeni pencere",
+      "mainWindow": "Ana pencere",
+      "windowName": "Pencere {{number}} · {{title}}",
+      "openFailed": "Pencere açılamadı.",
+      "unlockMain": "Ana pencerede kilidi aç"
+    },
     "nav": {
       "hosts": "Sunucular",
       "keychain": "Anahtar zinciri",

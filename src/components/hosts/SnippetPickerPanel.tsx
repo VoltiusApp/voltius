@@ -7,6 +7,7 @@ import { useLayoutStore } from "@/stores/layoutStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { snippetInject } from "@/services/snippetInject";
+import { revealSession } from "@/services/tabActivation";
 import {
   parseVariables,
   needsUserInput,
@@ -42,7 +43,7 @@ interface Props {
 export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
   const { t } = useTranslation();
   const { loadSnippets, trackUsed, createSnippet, updateSnippet } = useSnippetStore();
-  const { sessions, connectMany, setActive } = useSessionStore();
+  const { sessions, connectMany } = useSessionStore();
   const openSessions = useLayoutStore((s) => s.openSessions);
   const setActiveNav = useUIStore((s) => s.setActiveNav);
   const connections = useAllConnections();
@@ -112,8 +113,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
       if (shouldOpenSnippetTargetsInSplitTab(allSessionIds.length)) {
         openSessions(allSessionIds);
       } else if (allSessionIds.length === 1) {
-        setActive(allSessionIds[0]);
-        useLayoutStore.getState().setSplitTabActive(false);
+        revealSession(allSessionIds[0]);
       }
       setActiveNav("terminal");
       trackUsed(snippet.id);
@@ -121,7 +121,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
     } catch (err) {
       setError(String(err));
     }
-  }, [connectionIds, connections, sessions, connectMany, openSessions, setActive, setActiveNav, trackUsed, onClose]);
+  }, [connectionIds, connections, sessions, connectMany, openSessions, setActiveNav, trackUsed, onClose]);
 
   const handleTrigger = useCallback((snippet: Snippet, execute: boolean) => {
     if (refuseWhilePreviewing(snippetTarget(snippet.id))) return;

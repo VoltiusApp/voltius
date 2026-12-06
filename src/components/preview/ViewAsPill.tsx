@@ -8,8 +8,10 @@ import { ViewAsDraftActions, ViewAsSaveConfirm } from "@/components/preview/View
 import { PreviewStatus } from "@/components/preview/PreviewStatus";
 import { ViewAsExitConfirm } from "@/components/preview/ViewAsExitConfirm";
 import { useViewAsExit } from "@/components/preview/useViewAsExit";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 
 export function ViewAsPill() {
+  const view = useWindowView();
   const { t } = useTranslation();
   const hasDraft = usePreviewStore((s) => s.draft !== null);
   const saving = usePreviewStore((s) => s.saving);
@@ -21,9 +23,9 @@ export function ViewAsPill() {
     const onEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape" && escapeIsFree(e)) requestExit();
     };
-    window.addEventListener("keydown", onEscape);
-    return () => window.removeEventListener("keydown", onEscape);
-  }, []);
+    view.addEventListener("keydown", onEscape);
+    return () => view.removeEventListener("keydown", onEscape);
+  }, [view]);
 
   return (
     <>

@@ -10,7 +10,7 @@ import { IMMEDIATELY } from "@/utils/sessionTimeout";
 
 const CHECK_INTERVAL_MS = 5000;
 const IMMEDIATE_IDLE_MINUTES = 5;
-const ACTIVITY_EVENTS = ["pointerdown", "mousemove", "keydown", "touchstart"] as const;
+const ACTIVITY_EVENTS = ["pointerdown", "mousemove", "keydown", "touchstart", "voltius:terminal-window-activity"] as const;
 
 export function useSessionExpiration(ready = true): void {
   const { sessionTimeoutMinutes } = useEffectiveLockSettings();

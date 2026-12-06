@@ -8,6 +8,7 @@ import { AvatarTile } from "@/components/shared/AvatarTile";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { revealSession } from "@/services/tabActivation";
 import { useUIStore } from "@/stores/uiStore";
 import { useVaultStore } from "@/stores/vaultStore";
 import { useLayoutStore } from "@/stores/layoutStore";
@@ -665,7 +666,7 @@ export function SnippetsPage() {
 
     useUIStore.getState().setActiveNav("terminal");
     if (allSessionIds.length === 1) {
-      useSessionStore.getState().setActive(allSessionIds[0]);
+      revealSession(allSessionIds[0]);
     } else {
       useLayoutStore.getState().openSessions(allSessionIds);
       useSessionStore.getState().setActive(allSessionIds[0]);

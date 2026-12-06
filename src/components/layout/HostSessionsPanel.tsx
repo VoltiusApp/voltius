@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useUIStore } from "@/stores/uiStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { useWindowSessions } from "@/stores/terminalWindowStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { clearTitlebarDropTarget } from "@/stores/dragStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
@@ -19,7 +20,7 @@ export function HostSessionsPanel() {
   const activeNav = useUIStore((s) => s.activeNav);
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
   const setPinned = useUIStore((s) => s.setHostPanelPinned);
-  const sessions = useSessionStore((s) => s.sessions);
+  const sessions = useWindowSessions(useSessionStore((s) => s.sessions));
   const activeSessionId = useSessionStore((s) => s.activeSessionId);
   const splitTabs = useLayoutStore((s) => s.splitTabs);
   const titlebarOrder = useLayoutStore((s) => s.titlebarOrder);

@@ -1,4 +1,5 @@
-import { create } from "zustand";
+import { create, createStore, type StateCreator } from "zustand";
+import { scopedStore } from "./workspaceWindowScope";
 import { persist } from "zustand/middleware";
 import type { EnrollmentTokenParts } from "@/services/enrollment/enrollmentToken";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
@@ -263,9 +264,7 @@ interface UIStore {
   setMobileDbResultsLayout: (layout: DbResultsLayout) => void;
 }
 
-export const useUIStore = create<UIStore>()(
-  persist(
-    (set) => {
+const createUiState: StateCreator<UIStore> = (set) => {
       /** A synced preference edit: stamp the section clock and push it. */
       const setPref = (patch: Partial<UIStore>) => {
         set({ ...patch, prefsUpdatedAt: settingsStamp() });
@@ -413,8 +412,39 @@ export const useUIStore = create<UIStore>()(
         toggleMobileSftpTwoPanes: () => set((s) => ({ mobileSftpTwoPanes: !s.mobileSftpTwoPanes })),
         setMobileDbResultsLayout: (layout) => set({ mobileDbResultsLayout: layout }),
       };
-    },
-    {
+};
+
+// Panel geometry and navigation belong to each workspace. These preferences belong to the user.
+function sharedPreferences(state: UIStore) {
+  return {
+    uiScale: state.uiScale,
+    terminalFontSize: state.terminalFontSize,
+    settingsSection: state.settingsSection,
+    pluginsNavExpanded: state.pluginsNavExpanded,
+    homeLayoutMode: state.homeLayoutMode,
+    homeSortMode: state.homeSortMode,
+    keychainLayoutMode: state.keychainLayoutMode,
+    keychainSortMode: state.keychainSortMode,
+    portForwardingLayoutMode: state.portForwardingLayoutMode,
+    activeTunnelsCollapsed: state.activeTunnelsCollapsed,
+    portForwardingSortMode: state.portForwardingSortMode,
+    membersLayoutMode: state.membersLayoutMode,
+    membersSortMode: state.membersSortMode,
+    snippetsLayoutMode: state.snippetsLayoutMode,
+    knownHostsLayoutMode: state.knownHostsLayoutMode,
+    databaseLayout: state.databaseLayout,
+    prefsUpdatedAt: state.prefsUpdatedAt,
+    lastSeenChangelogVersion: state.lastSeenChangelogVersion,
+    imagePasteNoticeSeen: state.imagePasteNoticeSeen,
+    terminalKeysDrawerOpen: state.terminalKeysDrawerOpen,
+    terminalKeysDrawerTab: state.terminalKeysDrawerTab,
+    mobileSftpTwoPanes: state.mobileSftpTwoPanes,
+    mobileDbResultsLayout: state.mobileDbResultsLayout,
+  };
+}
+
+export const mainUIStore = create<UIStore>()(
+  persist(createUiState, {
       name: "voltius-ui",
       version: 1,
       // v0 → v1: plugin right-panel section ids became "${pluginId}:${sectionId}"
@@ -429,34 +459,34 @@ export const useUIStore = create<UIStore>()(
         return state as unknown as UIStore;
       },
       partialize: (state) => ({
-        uiScale: state.uiScale,
-        terminalFontSize: state.terminalFontSize,
-        settingsSection: state.settingsSection,
-        pluginsNavExpanded: state.pluginsNavExpanded,
-        homeLayoutMode: state.homeLayoutMode,
-        homeSortMode: state.homeSortMode,
-        keychainLayoutMode: state.keychainLayoutMode,
-        keychainSortMode: state.keychainSortMode,
-        portForwardingLayoutMode: state.portForwardingLayoutMode,
-        activeTunnelsCollapsed: state.activeTunnelsCollapsed,
-        portForwardingSortMode: state.portForwardingSortMode,
-        membersLayoutMode: state.membersLayoutMode,
-        membersSortMode: state.membersSortMode,
-        snippetsLayoutMode: state.snippetsLayoutMode,
-        knownHostsLayoutMode: state.knownHostsLayoutMode,
+        ...sharedPreferences(state),
         rightPanelOpen: state.rightPanelOpen,
         rightPanelSection: state.rightPanelSection,
         rightPanelWidth: state.rightPanelWidth,
-        databaseLayout: state.databaseLayout,
-        prefsUpdatedAt: state.prefsUpdatedAt,
-        lastSeenChangelogVersion: state.lastSeenChangelogVersion,
-        imagePasteNoticeSeen: state.imagePasteNoticeSeen,
-        terminalKeysDrawerOpen: state.terminalKeysDrawerOpen,
-        terminalKeysDrawerTab: state.terminalKeysDrawerTab,
         hostPanelPinned: state.hostPanelPinned,
-        mobileSftpTwoPanes: state.mobileSftpTwoPanes,
-        mobileDbResultsLayout: state.mobileDbResultsLayout,
       }),
     },
   ),
 );
+
+export const useUIStore = scopedStore<UIStore, typeof mainUIStore>(mainUIStore, (scope) => {
+  const local = createStore(createUiState);
+  const sync = (target: typeof local, source: UIStore) => {
+    const prefs = sharedPreferences(source);
+    const current = target.getState();
+    if ((Object.keys(prefs) as (keyof typeof prefs)[]).some((key) => prefs[key] !== current[key])) {
+      target.setState(prefs);
+    }
+  };
+  sync(local, mainUIStore.getState());
+  scope.cleanup.add(mainUIStore.subscribe((s) => sync(local, s)));
+  scope.cleanup.add(local.subscribe((s) => sync(mainUIStore, s)));
+  return local;
+});
+
+/** Bring the terminal view forward in the window where a launch was requested. */
+export function goToTerminal(ui = useUIStore.getState()): void {
+  ui.setSidebarOpen(false);
+  ui.setSftpPanelOpen(false);
+  ui.setActiveNav("terminal");
+}

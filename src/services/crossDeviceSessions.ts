@@ -1,8 +1,9 @@
+import { revealSession } from "./tabActivation";
+import { goToTerminal } from "@/stores/uiStore";
 import { resolveRemoteSessions, type RemoteSession } from "@/stores/liveSessionManifestCore";
 import { useCrossDeviceSessionsStore } from "@/stores/crossDeviceSessionsStore";
-import { useSessionStore } from "@/stores/sessionStore";
+import { addSession, mainSessionStore } from "@/stores/sessionStore";
 import { findAnyConnection } from "@/stores/connectionStore";
-import { useUIStore } from "@/stores/uiStore";
 import { getToggle } from "@/stores/toggleSettingsStore";
 import { publishLiveSessionsNow } from "@/services/liveSessionPublisher";
 import { sshKillPersistent } from "@/services/ssh";
@@ -20,7 +21,7 @@ function remote() {
     manifests: Object.values(manifests),
     myDeviceId: localStorage.getItem("voltius.device_id") ?? "",
     myTombstones: tombstones,
-    myOpenSessionIds: useSessionStore.getState().sessions.map((s) => s.id),
+    myOpenSessionIds: mainSessionStore.getState().sessions.map((s) => s.id),
   });
 }
 
@@ -35,6 +36,10 @@ export function getJoinableSessions(): RemoteSession[] {
  * died meanwhile, reconnect()'s SESSION_ENDED path tears down and tombstones,
  * which also clears the stale card on every device. */
 export async function joinRemoteSession(j: RemoteSession): Promise<void> {
+  if (mainSessionStore.getState().sessions.some((s) => s.id === j.sessionId)) {
+    revealSession(j.sessionId);
+    return;
+  }
   const session: TerminalSession = {
     id: j.sessionId,
     connectionId: j.connectionId,
@@ -45,20 +50,16 @@ export async function joinRemoteSession(j: RemoteSession): Promise<void> {
     everConnected: true,
     type: "ssh",
   };
-  useSessionStore.setState((s) => ({
-    sessions: [...s.sessions, session],
-    activeSessionId: j.sessionId,
-  }));
-  useUIStore.getState().setActiveNav("terminal");
-  useUIStore.getState().setSidebarOpen(false);
+  addSession(mainSessionStore.setState, session);
+  goToTerminal();
 
-  await useSessionStore.getState().reconnect(j.sessionId, { restore: true, joinShared: true });
+  await mainSessionStore.getState().reconnect(j.sessionId, { restore: true, joinShared: true });
 }
 
 /** The host says this session no longer exists (attach probe failed): drop the
  * tab and tombstone it so other devices' tabs and cards die too. */
 export function sessionEnded(sessionId: string): void {
-  useSessionStore.getState().removeSession(sessionId);
+  mainSessionStore.getState().removeSession(sessionId);
   useCrossDeviceSessionsStore.getState().markClosed(sessionId);
   publishLiveSessionsNow();
 }
@@ -109,11 +110,11 @@ export function runClosedCheck(): void {
   if (!getToggle("cross-device-sessions")) return;
   const { closedIds } = remote();
   if (closedIds.length === 0) return;
-  const { sessions } = useSessionStore.getState();
+  const { sessions } = mainSessionStore.getState();
   for (const id of closedIds) {
     const session = sessions.find((s) => s.id === id);
     if (session && session.status !== "connected") {
-      useSessionStore.getState().removeSession(id);
+      mainSessionStore.getState().removeSession(id);
     }
   }
 }
