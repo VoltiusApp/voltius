@@ -1,18 +1,19 @@
 use sysinfo::{ProcessesToUpdate, System, Users};
 
 use super::{now_ms, ProcessEntry, ProcessSnapshot};
+use crate::sysinfo_support::unless_unsupported;
 
 pub struct LocalProcesses {
     sys: System,
-    users: Users,
+    users: Option<Users>,
 }
 
 impl LocalProcesses {
-    pub fn new() -> Self {
-        let mut sys = System::new();
+    pub fn new() -> Result<Self, sysinfo::Error> {
+        let mut sys = System::new()?;
         sys.refresh_processes(ProcessesToUpdate::All, true);
-        let users = Users::new_with_refreshed_list();
-        Self { sys, users }
+        let users = unless_unsupported(Users::new_with_refreshed_list())?;
+        Ok(Self { sys, users })
     }
 
     pub fn snapshot(&mut self) -> ProcessSnapshot {
@@ -25,7 +26,7 @@ impl LocalProcesses {
             .map(|p| {
                 let user = p
                     .user_id()
-                    .and_then(|uid| self.users.get_user_by_id(uid))
+                    .and_then(|uid| self.users.as_ref()?.get_user_by_id(uid))
                     .map(|u| u.name().to_string())
                     .unwrap_or_default();
 

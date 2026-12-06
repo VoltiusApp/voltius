@@ -21,7 +21,7 @@ pub(super) fn map_result(r: UserConsentVerificationResult) -> VerifyOutcome {
 
 pub fn available() -> bool {
     UserConsentVerifier::CheckAvailabilityAsync()
-        .and_then(|op| op.get())
+        .and_then(|op| op.join())
         .is_ok_and(|a| a == UserConsentVerifierAvailability::Available)
 }
 
@@ -31,7 +31,7 @@ fn request(hwnd: isize, reason: &str) -> windows::core::Result<UserConsentVerifi
     let op: IAsyncOperation<UserConsentVerificationResult> = unsafe {
         interop.RequestVerificationForWindowAsync(HWND(hwnd as _), &HSTRING::from(reason))?
     };
-    op.get()
+    op.join()
 }
 
 pub async fn verify(app: &tauri::AppHandle, reason: &str) -> VerifyOutcome {

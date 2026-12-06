@@ -1,11 +1,11 @@
 import { appToast } from "@/services/appToast";
 
-export const tapOrExplain = (reason: string | null | undefined, onTap: () => void) => () => {
+export const tapOrExplain = <A extends unknown[]>(reason: string | null | undefined, onTap: (...args: A) => void) => (...args: A) => {
   if (reason) appToast("info", reason);
-  else onTap();
+  else onTap(...args);
 };
 
-export const greyedTapProps = (reason: string | null | undefined, onTap: () => void) => ({
+export const greyedTapProps = <A extends unknown[]>(reason: string | null | undefined, onTap: (...args: A) => void) => ({
   "aria-disabled": !!reason || undefined,
   title: reason ?? undefined,
   onClick: tapOrExplain(reason, onTap),

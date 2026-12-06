@@ -24,15 +24,15 @@ describe("useLayerTransition", () => {
   it("reports a pop and continues a handed-over predictive back pose", () => {
     const { animate } = stubAnimate();
     const front = document.createElement("div");
-    front.style.scale = "0.9 0.9";
-    front.style.translate = "12px 0px";
+    front.style.scale = "0.9 0.85";
+    front.style.translate = "12px 4px";
     const { result, rerender } = renderHook(({ v }) => useLayerTransition(v, v.length, () => ({ front, back: null })), {
       initialProps: { v: ["a", "b"] },
     });
     rerender({ v: ["a"] });
     expect(result.current).toEqual({ dir: "pop", from: ["a", "b"] });
     const frames = animate.mock.calls[0][0];
-    expect(frames[0]).toMatchObject({ scale: "0.9 0.9", translate: "12px 0px", opacity: 1 });
+    expect(frames[0]).toMatchObject({ scale: "0.9 0.85", translate: "12px 4px", opacity: 1 });
     expect(front.style.scale).toBe(""); // the animation owns the pose now
   });
 

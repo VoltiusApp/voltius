@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A database host now reaches every database on its server: the explorer lists them, each tab remembers its database, and a host setting chooses which ones appear. Hosts saved before this keep showing only their own database.
+- Table tabs scroll through tables of any size: rows load in chunks as you scroll, column headers sort on the server, and the row count shows the database's estimate with an exact count one click away. Long values show a preview and load in full when you edit, copy or export them.
+- Result grids number their rows, mark primary and foreign key columns, and show booleans as a coloured dot. Two new settings under Appearance: compact rows, and alternate row colours (on by default).
+- Table tabs filter the whole table on the server: add filters by column with operators that fit its type, write your own WHERE condition, or turn a search into "search all rows". Filters are saved with the tab, the row count counts the matches, and "Open as query" keeps them. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- On desktop, a row inspector beside the results shows the selected row as a form you can edit (press Space or right-click a row), and cells copied from a spreadsheet paste into the grid as staged changes, adding rows past the end when the whole result is loaded. Right-click a cell to copy its value, or a row to copy, paste, inspect or delete it. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Manual commit mode for database hosts, on desktop and mobile (#1017): switch a session from Auto-commit to Manual commit, and your statements and applied grid changes stay in one open transaction per database until you press Commit or Rollback. On PostgreSQL a failed statement no longer aborts the whole transaction. The status bar shows what the database is doing (running, counting, exporting, committing) and how many statements the open transaction holds. Closing the tab, going back on mobile or quitting asks before an open transaction is rolled back. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- The database explorer and the mobile Tables screen list each schema's routines, triggers and sequences, and an expanded table shows its keys, indexes, checks and triggers. Open any routine, trigger or sequence to read its definition in a new query tab, and a table's Structure lists its triggers. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Pin tables and other database objects to keep them at the top of the explorer and the mobile Tables screen, next to the ones you opened recently. Tables show an estimated row count, and Ctrl+K (or the search field on mobile) finds tables, views, routines, triggers, sequences and saved queries of the open database host, with a "Search N more databases" row for the databases not loaded yet. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Import a CSV or TSV file into a table: map its columns, check a typed preview, then import in one transaction with progress and cancel, on desktop and mobile. Tools now open as tabs, from the explorer's Tools menu, a table's menu, or Ctrl+K. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Dump a database or chosen tables to a SQL file (structure, data or both) and restore a SQL file, without pg_dump or mysqldump on the host, on desktop and mobile. Restores run in one transaction when the script allows it and report each failed statement. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Compare the structure of two databases, or one table's rows across them, and get the SQL that makes one match the other, on desktop and mobile. The databases can be on the same server or on two open database hosts. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Copy a table, structure and rows, to another database, schema or open database host, across PostgreSQL, MySQL, MariaDB, SQL Server and SQLite where the column types map, with a preview of the table it will create and notes for anything that changes on the way, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Explain shows the plan of the statement at the cursor without running it, Format SQL tidies the selection or the whole query, and statements that drop, truncate or alter objects, or delete or update every row, ask before they run, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- A table's new Relations view lists the foreign keys going out of it and coming into it, from other schemas and databases too, each opening the other table, on desktop and mobile. On desktop, the ER diagram tool draws a schema or the tables you pick as boxes and arrows, laid out automatically, with find, Keys only, zoom, drag and SVG export; "Show in ER diagram" opens it on a table and its neighbours. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Export query results and whole tables to Excel (.xlsx) and HTML, on desktop and mobile; dates and decimals arrive in Excel as real values. Thanks to @KyuubiDDragon, whose #996 was the reference.
+
+### Fixed
+
+- A MySQL or MariaDB host with a database set lists only that database's tables, instead of reading every database on the server, which took minutes on a busy server and blocked queries meanwhile. Thanks to @Musiker15 (#1008).
+
 ## [0.90.1] - 2026-12-03
 
 ### Fixed

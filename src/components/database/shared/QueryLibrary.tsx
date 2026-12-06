@@ -2,13 +2,17 @@ import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection, Snippet } from "@/types";
-import { activeTab, closeGuard, useDatabaseStore, type DbQueryTab, type DbSessionState, type DbTabInit } from "@/stores/databaseStore";
-import { useDatabaseWorkbenchStore } from "@/stores/databaseWorkbenchStore";
+import { activeDatabase, activeTab, closeGuard, useDatabaseStore, type CloseGuard, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
+import { hostObjects, useDatabaseWorkbenchStore } from "@/stores/databaseWorkbenchStore";
+import { useDatabaseDesignStore } from "@/stores/databaseDesignStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useAllSnippets } from "@/hooks/useAllSnippets";
 import { searchHistory, type DbHistoryEntry } from "@/lib/database/history";
-import { detailsChange, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryForm, savedQuerySql, sqlSteps, type SavedQueryDetails } from "@/lib/database/savedQueries";
+import {
+  editedDetails, hostScope, isGlobalQuery, saveBlock, savedQueriesFor, savedQueryFields, savedQueryForm, savedQueryIcon, savedQuerySummary, scopeOnDatabase, sqlSteps,
+  type SavedQueryDetails,
+} from "@/lib/database/savedQueries";
 import { snippetToForm } from "@/utils/snippetForm";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { formatNumber, formatRelative } from "@/utils/localeFormat";
@@ -21,22 +25,34 @@ import { ActionSheet } from "../mobile/ActionSheet";
 import { menuItems, type ActionChoice } from "./ExportControls";
 import { IconOnlyButton } from "./IconOnlyButton";
 
+function closeCopy(tab: DbQueryTab, guard: CloseGuard): { key: string; fallback?: string } {
+  if (guard !== "running") return { key: guard };
+  if (useDatabaseDesignStore.getState().designs[tab.id]?.applying) return { key: "designRunning" };
+  return tab.tool ? { key: `${tab.tool.kind}Running`, fallback: "toolRunning" } : { key: "running" };
+}
+
 /** Closing a tab that runs a query or holds staged edits asks first. */
 export function useTabClose(sessionId: string) {
   const { t } = useTranslation();
   const closeTab = useDatabaseStore((s) => s.closeTab);
-  const [pending, setPending] = useState<{ tab: DbQueryTab; guard: "running" | "staged" } | null>(null);
+  const [pending, setPending] = useState<{ tab: DbQueryTab; guard: CloseGuard } | null>(null);
   const request = (tab: DbQueryTab) => {
     const guard = closeGuard(tab);
     if (guard) setPending({ tab, guard });
     else void closeTab(sessionId, tab.id);
   };
+  const text = ({ tab, guard }: { tab: DbQueryTab; guard: CloseGuard }, part: "Title" | "Message") => {
+    const { key, fallback } = closeCopy(tab, guard);
+    const values = { name: tab.name };
+    const defaultValue = fallback && t(`database.tabs.close.${fallback}${part}`, values);
+    return t(`database.tabs.close.${key}${part}`, defaultValue ? { ...values, defaultValue } : values);
+  };
   const confirm = pending && (
     <ConfirmModal
       tone="warning"
       icon={pending.guard === "running" ? "lucide:square" : "lucide:undo-2"}
-      title={t(`database.tabs.close.${pending.guard}Title`)}
-      message={t(`database.tabs.close.${pending.guard}Message`, { name: pending.tab.name })}
+      title={text(pending, "Title")}
+      message={text(pending, "Message")}
       confirmLabel={t("database.tabs.close.confirm")}
       onConfirm={() => { void closeTab(sessionId, pending.tab.id); setPending(null); }}
       onCancel={() => setPending(null)}
@@ -48,19 +64,16 @@ export function useTabClose(sessionId: string) {
 /** Opens SQL in a new tab, or the tab already holding a saved query; `onOpened` follows either. */
 function useQueryOpeners(sessionId: string, session: DbSessionState, onOpened?: () => void) {
   const addTab = useDatabaseStore((s) => s.addTab);
-  const selectTab = useDatabaseStore((s) => s.selectTab);
+  const openSavedQuery = useDatabaseStore((s) => s.openSavedQuery);
   const draft = useDatabaseStore((s) => s.draft);
+  const opened = (opening: () => unknown) => {
+    opening();
+    onOpened?.();
+  };
   return {
-    open: (init: DbTabInit) => {
-      const linked = init.savedQueryId && session.tabs.find((t) => t.savedQueryId === init.savedQueryId);
-      if (linked) selectTab(sessionId, linked.id);
-      else addTab(sessionId, init);
-      onOpened?.();
-    },
-    insert: (sql: string) => {
-      draft(sessionId, session.engine, sql, "insert");
-      onOpened?.();
-    },
+    open: (text: string) => opened(() => addTab(sessionId, { text })),
+    openSaved: (s: Snippet) => opened(() => openSavedQuery(sessionId, s)),
+    insert: (sql: string) => opened(() => draft(sessionId, session.engine, sql, "insert")),
   };
 }
 
@@ -72,25 +85,29 @@ export function useSavedQueryWrites(sessionId: string, session: DbSessionState, 
   const updateSnippet = useSnippetStore((s) => s.updateSnippet);
   const updateTab = useDatabaseStore((s) => s.updateTab);
   const tab = activeTab(session);
+  const database = activeDatabase(session);
   const linked = tab.savedQueryId ? all.find((s) => s.id === tab.savedQueryId && !s.deleted_at) : undefined;
   return {
     tab,
+    database,
     linked,
-    saveChanges: () => linked && updateSnippet(linked.id, { ...snippetToForm(linked), steps: sqlSteps(tab.text) }),
+    saveChanges: () => linked && updateSnippet(linked.id, {
+      ...snippetToForm(linked), steps: sqlSteps(tab.text), database: scopeOnDatabase(linked, database),
+    }),
     create: async (details: SavedQueryDetails) => {
-      const form = savedQueryForm({ details, sql: tab.text, hostId: connection.id, vaultId: connection.vault_id });
+      const form = savedQueryForm({ details, sql: tab.text, hostId: connection.id, database, vaultId: connection.vault_id });
       // A team host whose vault this member can't write to keeps the query in their own vault.
       const created = await createSnippet(form).catch(() => createSnippet({ ...form, vault_id: "personal" }));
       updateTab(sessionId, tab.id, { savedQueryId: created.id, name: form.name });
     },
-    edit: (s: Snippet, details: SavedQueryDetails) => updateSnippet(s.id, { ...snippetToForm(s), ...detailsChange(details, connection.id) }),
+    edit: (s: Snippet, details: SavedQueryDetails) => updateSnippet(s.id, { ...snippetToForm(s), ...editedDetails(s, details, connection.id, database) }),
   };
 }
 
 export function useSaveAction(sessionId: string, session: DbSessionState, connection: Connection, onNew: () => void) {
   const { t } = useTranslation();
-  const { tab, linked, saveChanges } = useSavedQueryWrites(sessionId, session, connection);
-  const block = saveBlock(tab.text, linked);
+  const { tab, database, linked, saveChanges } = useSavedQueryWrites(sessionId, session, connection);
+  const block = saveBlock(tab.text, database, linked);
   return {
     label: t(linked ? "database.saved.update" : "database.saved.save"),
     title: block ? t(block === "empty" ? "database.saved.nothingToSave" : "database.saved.noChanges") : undefined,
@@ -170,6 +187,7 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
   const entries = useMemo(() => searchHistory(history, connection.id, query), [history, connection.id, query]);
   const hasAny = history.some((e) => e.hostId === connection.id);
   const hasDrafts = useDatabaseWorkbenchStore((s) => !!s.drafts[connection.id]);
+  const hasRecent = useDatabaseWorkbenchStore((s) => hostObjects(s.objects, connection.id).recent.length > 0);
   const { open, insert } = useQueryOpeners(sessionId, session, onOpened);
 
   return (
@@ -184,7 +202,7 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
               mobile={mobile}
               align="items-start"
               title={t("database.history.openInTab")}
-              onOpen={() => open({ text: e.sql })}
+              onOpen={() => open(e.sql)}
             >
               <div className="flex-1 min-w-0">
                 <p className={`font-mono wrap-break-word text-(--t-text-primary) ${expanded === e.id ? "" : "line-clamp-3"} ${mobile ? "text-sm" : "text-xs"}`}>{e.sql}</p>
@@ -217,7 +235,7 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
       <div className="flex justify-end px-3 py-2 shrink-0 border-t border-t-(--t-border)">
         <button
           type="button"
-          disabled={!hasAny && !hasDrafts}
+          disabled={!hasAny && !hasDrafts && !hasRecent}
           className={`flex items-center gap-1.5 font-medium text-(--t-status-error) disabled:opacity-40 hover:underline ${mobile ? "h-11 text-sm" : "text-xs"}`}
           onClick={() => setClearing(true)}
         >
@@ -246,22 +264,21 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
   const updateSnippet = useSnippetStore((s) => s.updateSnippet);
   const deleteSnippet = useSnippetStore((s) => s.deleteSnippet);
   const save = useSaveAction(sessionId, session, connection, () => onForm({}));
-  const { open } = useQueryOpeners(sessionId, session, onOpened);
+  const { openSaved } = useQueryOpeners(sessionId, session, onOpened);
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<Snippet | null>(null);
   const [actionsFor, setActionsFor] = useState<Snippet | null>(null);
   const menu = useContextMenu();
   const saved = useMemo(() => savedQueriesFor(all, connection.id), [all, connection.id]);
   const match = useSearchMatcher(query);
-  const shown = saved.filter((s) => match(s.name, s.description, savedQuerySql(s)));
+  const shown = saved.filter((s) => match(...savedQueryFields(s)));
 
   const update = (s: Snippet, change: Partial<Snippet>) => void updateSnippet(s.id, { ...snippetToForm(s), ...change });
-  const openSaved = (s: Snippet) => open({ name: s.name, text: savedQuerySql(s), savedQueryId: s.id });
   const choices = (s: Snippet): ActionChoice[] => [
     { key: "open", label: t("database.saved.open"), icon: "lucide:file-plus", run: () => openSaved(s) },
     { key: "edit", label: t("database.saved.edit"), icon: "lucide:pencil", run: () => onForm({ snippet: s }) },
     isGlobalQuery(s)
-      ? { key: "scope", label: t("database.saved.makeLocal"), icon: "lucide:database", run: () => update(s, { database: { connection_id: connection.id } }) }
+      ? { key: "scope", label: t("database.saved.makeLocal"), icon: "lucide:database", run: () => update(s, { database: hostScope(connection.id, activeDatabase(session)) }) }
       : { key: "scope", label: t("database.saved.makeGlobal"), icon: "lucide:globe", run: () => update(s, { database: {} }) },
     { key: "delete", label: t("common.action.delete"), icon: "lucide:trash-2", danger: true, run: () => setDeleting(s) },
   ];
@@ -291,10 +308,10 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
               onOpen={() => openSaved(s)}
               onContextMenu={(e) => { setActionsFor(s); menu.open(e); }}
             >
-              <Icon icon={isGlobalQuery(s) ? "lucide:globe" : "lucide:bookmark"} width={mobile ? 18 : 14} className="shrink-0 text-(--t-text-dim)" />
+              <Icon icon={savedQueryIcon(s)} width={mobile ? 18 : 14} className="shrink-0 text-(--t-text-dim)" />
               <div className="flex-1 min-w-0">
                 <p className={`truncate font-medium text-(--t-text-primary) ${mobile ? "text-base" : "text-sm"}`}>{s.name}</p>
-                <p className={`truncate text-(--t-text-dim) ${s.description ? "text-xs" : "font-mono text-[11px]"}`}>{s.description || savedQuerySql(s)}</p>
+                <p className={`truncate text-(--t-text-dim) ${s.description ? "text-xs" : "font-mono text-[11px]"}`}>{savedQuerySummary(s)}</p>
               </div>
               <RowIconButton
                 icon="lucide:ellipsis"

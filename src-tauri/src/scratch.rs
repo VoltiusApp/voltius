@@ -29,6 +29,20 @@ pub fn transfer_dir(app: &AppHandle, area: &str, transfer_id: &str) -> Result<Pa
     Ok(transfer_dir_in(&app_scratch_dir(app)?, area, transfer_id))
 }
 
+/// Removes a transfer's whole directory; one already gone is not an error.
+pub fn remove_transfer_dir(app: &AppHandle, area: &str, transfer_id: &str) -> Result<(), String> {
+    remove_dir_in(&transfer_dir(app, area, transfer_id)?)
+}
+
+fn remove_dir_in(dir: &Path) -> Result<(), String> {
+    match std::fs::remove_dir_all(dir) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("Cannot remove {}: {e}", dir.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
 pub fn transfer_file(
     app: &AppHandle,
     area: &str,
@@ -59,6 +73,17 @@ mod tests {
             p,
             Path::new("/data/user/0/com.voltius.app/cache/voltius-downloads/t1/a.bin"),
         );
+    }
+
+    #[test]
+    fn removing_a_transfer_dir_takes_its_files_and_tolerates_a_missing_one() {
+        let cache = tempfile::tempdir().unwrap();
+        let dir = transfer_dir_in(cache.path(), "voltius-diff", "run-1");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("data-diff.sql"), b"DELETE FROM t;").unwrap();
+        remove_dir_in(&dir).unwrap();
+        assert!(!dir.exists());
+        remove_dir_in(&dir).unwrap();
     }
 
     #[test]

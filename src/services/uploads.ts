@@ -68,14 +68,28 @@ function safeUploadName(name: string): string {
   return isPlainName(flat.trim(), false) ? flat : "file";
 }
 
+function takeWebviewFile(uri: string): File | undefined {
+  const held = webviewFiles.get(uri);
+  webviewFiles.delete(uri);
+  return held;
+}
+
+export async function stageContentFile(file: ContentFile, tid: string, held = takeWebviewFile(file.uri)): Promise<string> {
+  return held
+    ? stageWebviewFile(held, tid)
+    : invoke<string>("upload_stage", { uri: file.uri, name: file.name, transferId: tid });
+}
+
+export function clearStaged(tid: string): Promise<void> {
+  return invoke<void>("upload_stage_clear", { transferId: tid }).catch(() => {});
+}
+
 async function uploadOne(f: FileEntry, sftpId: string, cwd: string, tid: string, held?: File): Promise<void> {
   try {
-    const tmp = held
-      ? await stageWebviewFile(held, tid)
-      : await invoke<string>("upload_stage", { uri: f.path, name: f.name, transferId: tid });
+    const tmp = await stageContentFile({ uri: f.path, name: f.name, size: f.size }, tid, held);
     await sftpUpload({ sftpId, localPath: tmp, remotePath: joinPath(cwd, f.name), transferId: tid });
   } finally {
-    await invoke("upload_stage_clear", { transferId: tid }).catch(() => {});
+    await clearStaged(tid);
   }
 }
 

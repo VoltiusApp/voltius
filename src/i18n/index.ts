@@ -1,7 +1,8 @@
-import i18n from "i18next";
+import i18n, { type TFunction } from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
 import { localeSetting, timeFormatSetting } from "@/stores/localeStore";
 import { englishBundle, loadLocaleBundle } from "./bundles";
+import { translateWith } from "./translate";
 
 // Formatted times are computed at render, so a format change re-renders like a language change.
 const TIME_FORMAT_CHANGED = "timeFormatChanged";
@@ -69,10 +70,12 @@ export interface LazyLabel {
 /** For UI definitions that live outside components (command lists,
  *  registries): resolve the label at render, never at module load, so it
  *  follows the app language. */
+export function lazyLabel(text: (t: TFunction) => string): LazyLabel {
+  return Object.assign(() => text(i18n.t), { en: () => text(i18n.getFixedT("en")) });
+}
+
 export function lazyT(key: string, options?: Record<string, unknown>): LazyLabel {
-  return Object.assign(() => i18n.t(key, options), {
-    en: () => i18n.t(key, { ...options, lng: "en" }),
-  });
+  return lazyLabel((t) => translateWith(t, key, options));
 }
 
 export default i18n;

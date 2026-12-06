@@ -1,4 +1,4 @@
-import type { Identity } from "@/types";
+import type { Connection, Identity } from "@/types";
 
 export interface ResolvedCredentials {
   username: string;
@@ -53,6 +53,7 @@ interface ConnKey {
   username: string;
   key_id?: string;
   identity_id?: string;
+  connection_type?: Connection["connection_type"];
 }
 
 export async function identityCredentials(
@@ -78,6 +79,8 @@ export async function resolveCredentials(
   }
 
   const password = (await fetchSecret(`password:${conn.id}`)) ?? undefined;
+  // A database host's key:<id> is its TLS client key, never an SSH key.
+  if (conn.connection_type === "database") return { username: conn.username, password };
   const privateKey = conn.key_id
     ? await keyMaterial(conn.key_id, fetchSecret, certificateOf)
     : (await fetchSecret(`key:${conn.id}`)) ?? undefined;

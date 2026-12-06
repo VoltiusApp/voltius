@@ -1,17 +1,20 @@
-import { useRef, useState } from "react";
+import { type ClipboardEvent, type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import type { DatabaseContainer, DatabaseEngine, DatabaseEnvironment, DatabaseSettings, DatabaseTlsMode } from "@/types";
 import { DATABASE_ENGINE, DATABASE_ENGINES } from "@/lib/database/engines";
 import { FormSelect } from "@/components/shared/FormSelect";
-import { FormSection, formIdentifierProps, formInputClass, formInputStyle } from "@/components/shared/Panel";
+import { FormSection, formIdentifierProps, formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "@/components/shared/Panel";
+import { Pills } from "@/components/shared/Pills";
+import { ChipInput } from "@/components/shared/ChipInput";
 import { Toggle } from "@/components/shared/Toggle";
 import { ChoiceChip } from "@/components/vault-share/ChoiceChip";
 import { SlideOverHeader } from "@/components/shared/slideOver";
 import { LockedField } from "@/components/sshConfig/ManagedHost";
 import { FieldError, type useRequiredField } from "@/components/shared/fieldValidation";
 import { openSystemDialog, pickWithFileInput } from "@/services/systemDialog";
-import { certificateCommonName, isPemCertificate } from "@/lib/database/certificate";
+import { certificateCommonName, isPemCertificate, isPemPrivateKey } from "@/lib/database/certificate";
+import { parseConnectionUrl, type ParsedConnection, type UrlProblem } from "@/lib/database/connectionUrl";
 import { useIsMobile } from "@/utils/platform";
 import { notifyError } from "@/utils/notifyError";
 import { DrillInRow, FormHint, SettingRow } from "./formShared";
@@ -35,10 +38,44 @@ export function DatabaseEngineField({ engine, onChange }: { engine: DatabaseEngi
   );
 }
 
-export function SqlitePathField({ path, onChange, field }: {
+export type ConnectionUrlPaste = ReturnType<typeof useConnectionUrlPaste>;
+
+export function useConnectionUrlPaste(apply: (connection: ParsedConnection) => void) {
+  const [problem, setProblem] = useState<UrlProblem | null>(null);
+  const take = (text: string) => {
+    const parsed = parseConnectionUrl(text);
+    setProblem(typeof parsed === "string" ? parsed : null);
+    if (parsed && typeof parsed === "object") apply(parsed);
+    return parsed !== null;
+  };
+  return {
+    problem,
+    onPaste: (e: ClipboardEvent<HTMLInputElement>) => {
+      if (take(e.clipboardData.getData("text"))) e.preventDefault();
+    },
+    // Mobile keyboards insert clipboard text without a paste event.
+    tookChange: (previous: string, next: string) => {
+      if (next.length - previous.length > 1) return take(next);
+      setProblem(null);
+      return false;
+    },
+  };
+}
+
+export function ConnectionUrlError({ url }: { url: ConnectionUrlPaste }) {
+  const { t } = useTranslation();
+  return (
+    <FieldError show={url.problem !== null}>
+      {url.problem === "namedInstance" ? t("database.form.urlNamedInstance") : t("database.form.urlInvalid")}
+    </FieldError>
+  );
+}
+
+export function SqlitePathField({ path, onChange, field, url }: {
   path: string;
   onChange: (path: string) => void;
   field: ReturnType<typeof useRequiredField>;
+  url: ConnectionUrlPaste;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
@@ -52,7 +89,8 @@ export function SqlitePathField({ path, onChange, field }: {
           className={`${formInputClass} font-mono`}
           style={formInputStyle}
           value={path}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => { if (!url.tookChange(path, e.target.value)) onChange(e.target.value); }}
+          onPaste={url.onPaste}
           placeholder={t("database.form.sqlitePathPlaceholder")}
           {...formIdentifierProps}
           {...field.fieldProps}
@@ -65,6 +103,7 @@ export function SqlitePathField({ path, onChange, field }: {
         )}
       </div>
       <FieldError show={field.invalid} />
+      <ConnectionUrlError url={url} />
     </LockedField>
   );
 }
@@ -81,6 +120,50 @@ export function DatabaseNameField({ value, onChange }: { value: string; onChange
         placeholder={t("database.form.databaseNamePlaceholder")}
         {...formIdentifierProps}
       />
+    </LockedField>
+  );
+}
+
+export function DatabaseShownField({ settings, onChange }: { settings: DatabaseSettings; onChange: Patch }) {
+  const { t } = useTranslation();
+  const [input, setInput] = useState("");
+  const names = settings.shown_databases ?? [];
+  const add = (name: string) => {
+    if (!names.includes(name)) onChange({ shown_databases: [...names, name] });
+    setInput("");
+  };
+  return (
+    <LockedField label={t("database.form.shownDatabases")} locked={false}>
+      <div className="flex flex-col gap-2">
+        <Pills
+          labelled
+          value={settings.show_all_databases ? "all" : "only"}
+          onChange={(v) => onChange({ show_all_databases: v === "all" })}
+          options={[
+            { value: "all", label: t("database.form.shownAll") },
+            { value: "only", label: t("database.form.shownOnly") },
+          ]}
+        />
+        {!settings.show_all_databases && (
+          <ChipInput
+            value={names}
+            input={input}
+            onInputChange={setInput}
+            onAdd={add}
+            addOnBlur
+            onRemove={(n) => onChange({ shown_databases: names.filter((x) => x !== n) })}
+            renderChip={(n, children) => (
+              <span key={n} className="flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium font-mono bg-(--t-bg-elevated) text-(--t-text-primary)">
+                {children}
+              </span>
+            )}
+            removeLabel={(n) => t("database.form.shownRemove", { name: n })}
+            placeholder={t("database.form.shownPlaceholder")}
+            ariaLabel={t("database.form.shownDatabases")}
+          />
+        )}
+        <FormHint>{t("database.form.shownHint")}</FormHint>
+      </div>
     </LockedField>
   );
 }
@@ -112,14 +195,19 @@ export function DatabaseContainerField({ container }: { container: DatabaseConta
   );
 }
 
-export function DatabaseTlsSection({ settings, onChange, onOpenCa }: {
+export function DatabaseTlsSection({ settings, onChange, onOpenCa, onOpenClientCert }: {
   settings: DatabaseSettings;
   onChange: Patch;
   onOpenCa: () => void;
+  onOpenClientCert: () => void;
 }) {
   const { t } = useTranslation();
   const mode = settings.tls_mode ?? "verify";
-  const ca = settings.ca_pem;
+  const engine = DATABASE_ENGINE[settings.engine];
+  const summary = (pem: string | undefined) => (pem ? (certificateCommonName(pem) ?? t("database.form.caSet")) : t("database.form.caNone"));
+  const clientUnavailable = !engine.clientCertificates ? t("database.form.clientCertUnsupported", { engine: engine.label })
+    : mode === "disable" ? t("database.form.clientCertNeedsTls")
+    : undefined;
   return (
     <FormSection label={t("database.form.sectionTls")}>
       <LockedField label={t("database.form.tlsMode")} locked={false}>
@@ -134,9 +222,17 @@ export function DatabaseTlsSection({ settings, onChange, onOpenCa }: {
         icon="lucide:file-badge"
         label={t("database.form.caCertificate")}
         count={0}
-        value={ca ? (certificateCommonName(ca) ?? t("database.form.caSet")) : t("database.form.caNone")}
+        value={summary(settings.ca_pem)}
         onClick={onOpenCa}
         disabledReason={mode === "verify" ? undefined : t("database.form.caNeedsVerify")}
+      />
+      <DrillInRow
+        icon="lucide:id-card"
+        label={t("database.form.clientCertificate")}
+        count={0}
+        value={summary(settings.client_cert_pem)}
+        onClick={onOpenClientCert}
+        disabledReason={clientUnavailable}
       />
     </FormSection>
   );
@@ -165,53 +261,130 @@ export function DatabaseSafetySection({ settings, onChange }: { settings: Databa
   );
 }
 
+export function DrillInPanel({ icon, title, hint, onBack, children }: {
+  icon: string;
+  title: string;
+  hint: string;
+  onBack: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col h-full overflow-hidden bg-(--t-bg-card)">
+      <SlideOverHeader icon={icon} title={title} onBack={onBack} />
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+        <FormHint>{hint}</FormHint>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+interface PemFieldProps {
+  label: string;
+  showLabel?: boolean;
+  value: string | undefined;
+  onChange: (pem: string | undefined) => void;
+}
+
+function PemField({ label, showLabel, value, onChange, isValid, invalidMessage, placeholder, accept }: PemFieldProps & {
+  isValid: (text: string) => boolean;
+  invalidMessage: string;
+  placeholder: string;
+  accept: string;
+}) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const edit = (text: string) => {
+    const valid = !text.trim() || isValid(text);
+    setDraft(valid ? null : text);
+    if (valid) onChange(text || undefined);
+  };
+  return (
+    <div className="space-y-2">
+      <div>
+        {showLabel && <label className={formLabelClass} style={formLabelStyle}>{label}</label>}
+        <textarea
+          className={`${formInputClass} font-mono text-xs h-48 resize-none`}
+          style={formInputStyle}
+          value={draft ?? value ?? ""}
+          onChange={(e) => edit(e.target.value)}
+          placeholder={placeholder}
+          aria-label={label}
+          aria-invalid={draft !== null || undefined}
+          {...formIdentifierProps}
+        />
+        <FieldError show={draft !== null}>{invalidMessage}</FieldError>
+      </div>
+      <button type="button" onClick={() => fileRef.current && pickWithFileInput(fileRef.current)} className="btn btn-secondary px-3 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
+        <Icon icon="lucide:file-up" width={14} />
+        {t("database.form.caImport")}
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        className="hidden"
+        accept={accept}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void file.text().then(edit, notifyError);
+        }}
+      />
+    </div>
+  );
+}
+
+function CertificateField(props: PemFieldProps) {
+  const { t } = useTranslation();
+  return (
+    <PemField
+      {...props}
+      isValid={isPemCertificate}
+      invalidMessage={t("database.form.caInvalid")}
+      placeholder={"-----BEGIN CERTIFICATE-----\n..."}
+      accept=".pem,.crt,.cer"
+    />
+  );
+}
+
 export function DatabaseCaPanel({ value, onChange, onBack }: {
   value: string | undefined;
   onChange: (pem: string | undefined) => void;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const edit = (text: string) => {
-    const valid = !text.trim() || isPemCertificate(text);
-    setDraft(valid ? null : text);
-    if (valid) onChange(text || undefined);
-  };
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-(--t-bg-card)">
-      <SlideOverHeader icon="lucide:file-badge" title={t("database.form.caCertificate")} onBack={onBack} />
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
-        <FormHint>{t("database.form.caHint")}</FormHint>
-        <div>
-          <textarea
-            className={`${formInputClass} font-mono text-xs h-48 resize-none`}
-            style={formInputStyle}
-            value={draft ?? value ?? ""}
-            onChange={(e) => edit(e.target.value)}
-            placeholder={"-----BEGIN CERTIFICATE-----\n..."}
-            aria-label={t("database.form.caCertificate")}
-            aria-invalid={draft !== null || undefined}
-            {...formIdentifierProps}
-          />
-          <FieldError show={draft !== null}>{t("database.form.caInvalid")}</FieldError>
-        </div>
-        <button type="button" onClick={() => fileRef.current && pickWithFileInput(fileRef.current)} className="btn btn-secondary px-3 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
-          <Icon icon="lucide:file-up" width={14} />
-          {t("database.form.caImport")}
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          className="hidden"
-          accept=".pem,.crt,.cer"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void file.text().then(edit, notifyError);
-          }}
+    <DrillInPanel icon="lucide:file-badge" title={t("database.form.caCertificate")} hint={t("database.form.caHint")} onBack={onBack}>
+      <CertificateField label={t("database.form.caCertificate")} value={value} onChange={onChange} />
+    </DrillInPanel>
+  );
+}
+
+/** `privateKey` undefined: the vault hides this host's secrets from the viewer. */
+export function DatabaseClientCertPanel({ cert, onCertChange, privateKey, onKeyChange, onBack }: {
+  cert: string | undefined;
+  onCertChange: (pem: string | undefined) => void;
+  privateKey: string | undefined;
+  onKeyChange: (pem: string | undefined) => void;
+  onBack: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <DrillInPanel icon="lucide:id-card" title={t("database.form.clientCertificate")} hint={t("database.form.clientHint")} onBack={onBack}>
+      <CertificateField label={t("database.form.clientCertField")} showLabel value={cert} onChange={onCertChange} />
+      {privateKey !== undefined && (
+        <PemField
+          label={t("database.form.clientKey")}
+          showLabel
+          value={privateKey}
+          onChange={onKeyChange}
+          isValid={isPemPrivateKey}
+          invalidMessage={t("database.form.clientKeyInvalid")}
+          placeholder={"-----BEGIN PRIVATE KEY-----\n..."}
+          accept=".pem,.key"
         />
-      </div>
-    </div>
+      )}
+    </DrillInPanel>
   );
 }

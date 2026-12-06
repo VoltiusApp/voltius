@@ -84,6 +84,12 @@
     "db-cancelled": "查询已取消。",
     "db-closed": "与数据库的连接已关闭。请重新连接以继续。",
     "db-conflict": "{{row}} 所在的行在结果加载后已被修改或删除。未保存任何更改。",
+    "db-copy-table-kept": "复制失败，且其创建的表 {{table}} 无法删除，仍留在目标中。{{details}}",
+    "db-copy-refused": "复制已无法运行：目标在规划后发生了变化。",
+    "db-not-explainable": "只有单条 SELECT、INSERT、UPDATE、DELETE 或 MERGE 语句才有执行计划。请将光标放在其中一条语句中，或只选择一条。",
+    "db-design-stale": "自设计器打开该表以来，表已被更改。请重新加载后再试。",
+    "db-design-changed": "这些更改与预览不再一致。请重新检查。",
+    "db-design-blocked": "这些更改已被阻止。请查看预览中的说明。",
     "pair": {
       "ended": {
         "accountDevice": "另一台设备已登录 Voltius 账号。请改在这里用同一账号登录。",

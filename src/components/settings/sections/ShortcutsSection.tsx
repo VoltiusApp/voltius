@@ -12,11 +12,11 @@ import { useFilterShortcut } from "@/components/shared/ToolbarViewControls";
 import { DirtyDot, ResetButton, SETTINGS_SURFACE } from "./shared";
 import { searchMatcher } from "@/utils/search";
 import { chordKey, primaryModifier, secondaryModifier } from "@/utils/primaryModifier";
+import type { Translate } from "@/i18n/translate";
 
 const BLOCKED_KEYS = new Set(["Escape", "Tab"]);
 
 type Group = { id: string; ids: string[] };
-type TranslateFn = (key: string, opts?: Record<string, unknown>) => string;
 
 const GROUPS: Group[] = [
   { id: "global",     ids: ["omni", "shortcuts", "themes"] },
@@ -25,14 +25,14 @@ const GROUPS: Group[] = [
   { id: "editing",    ids: ["delete", "rename", "undo", "redo"] },
 ];
 
-function displayLabel(sc: Shortcut, t: TranslateFn): string {
+function displayLabel(sc: Shortcut, t: Translate): string {
   return t(sc.labelKey);
 }
-function displayDescription(sc: Shortcut, t: TranslateFn): string {
+function displayDescription(sc: Shortcut, t: Translate): string {
   return t(sc.descriptionKey);
 }
 
-function matchesSearch(sc: Shortcut, q: string, t: TranslateFn): boolean {
+function matchesSearch(sc: Shortcut, q: string, t: Translate): boolean {
   return searchMatcher(q)(
     displayLabel(sc, t),
     displayDescription(sc, t),

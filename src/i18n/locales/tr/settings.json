@@ -90,6 +90,14 @@
         "title": "Sekmeleri ana makineye göre grupla",
         "desc": "Aynı ana makinedeki oturumlar tek bir sekmeyi paylaşır. Aralarında geçiş yapmak için üzerine gelin."
       },
+      "databaseCompactRows": {
+        "title": "Kompakt tablo satırları",
+        "desc": "Veritabanı sonuç tablolarında aynı anda daha fazla satır görünür, her satırın çevresinde daha az boşluk kalır."
+      },
+      "databaseAlternateRows": {
+        "title": "Dönüşümlü satır renkleri",
+        "desc": "Veritabanı sonuç tablolarında her iki satırdan biri gölgelenir; geniş bir tabloda bir satırı izlemek kolaylaşır."
+      },
       "colorTheme": "Renk Teması",
       "import": "İçe Aktar",
       "importTitle": "Tema(ları) içe aktar",
@@ -1277,6 +1285,12 @@
       },
       "groupTabsByHost": {
         "label": "Sekmeleri Ana Makineye Göre Grupla"
+      },
+      "databaseCompactRows": {
+        "label": "Kompakt tablo satırları"
+      },
+      "databaseAlternateRows": {
+        "label": "Dönüşümlü satır renkleri"
       },
       "ignoreBracketedPaste": {
         "label": "Düz Metin Yapıştırma (Köşeli Ayraçsız)"

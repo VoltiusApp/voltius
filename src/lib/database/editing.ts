@@ -1,5 +1,6 @@
 import type {
-  DbColumn, DbColumnNode, DbEditSource, DbEditTarget, DbRowChange, DbRowValues, DbSchemaTree, DbValue, DbValueKind,
+  DbColumn, DbColumnNode, DbEditSource, DbEditTarget, DbRowChange, DbRowValues, DbSchemaNode, DbSchemaTree, DbTableDetails, DbTableNode, DbValue,
+  DbValueKind,
 } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
 import { cellText, typeFamily } from "./values";
@@ -12,6 +13,12 @@ const addedRowKey = (id: number): RowKey => `n${id}`;
 function parseKey(key: RowKey): { added: boolean; n: number } {
   return { added: key.startsWith("n"), n: Number(key.slice(1)) };
 }
+
+/** The result row a grid row shows, null for a staged new row. */
+export const resultIndex = (key: RowKey): number | null => {
+  const { added, n } = parseKey(key);
+  return added ? null : n;
+};
 
 /** Column index to its staged value, `null` for NULL. */
 export type CellEdits = Readonly<Record<number, string | null>>;
@@ -34,6 +41,7 @@ export type EditAction =
   | { type: "set"; row: RowKey; cells: CellEdits; original?: readonly DbValue[] }
   | { type: "add"; cells?: CellEdits }
   | { type: "toggleDelete"; rows: readonly RowKey[] }
+  | { type: "batch"; actions: readonly EditAction[] }
   | { type: "undo" }
   | { type: "discard" };
 
@@ -47,32 +55,58 @@ const sameEdits = (a: CellEdits, b: CellEdits) => {
   return keys.length === Object.keys(b).length && keys.every((k) => k in b && b[+k] === a[+k]);
 };
 
-function setCells(s: StagedSnapshot, row: RowKey, cells: CellEdits, original?: readonly DbValue[]): StagedSnapshot {
+interface Working { cells: Record<number, CellEdits>; added: { id: number; values: CellEdits }[]; deleted: number[]; nextId: number }
+
+function setCells(w: Working, row: RowKey, cells: CellEdits, original?: readonly DbValue[]): boolean {
   const { added, n } = parseKey(row);
   if (added) {
-    const target = s.added.find((r) => r.id === n);
-    if (!target || sameEdits({ ...target.values, ...cells }, target.values)) return s;
-    return { ...s, added: s.added.map((r) => (r.id === n ? { ...r, values: { ...r.values, ...cells } } : r)) };
+    const at = w.added.findIndex((r) => r.id === n);
+    const target = w.added[at];
+    if (!target) return false;
+    const values = { ...target.values, ...cells };
+    if (sameEdits(values, target.values)) return false;
+    w.added[at] = { ...target, values };
+    return true;
   }
-  const before = s.cells[n] ?? {};
+  const before = w.cells[n] ?? {};
   const merged: Record<number, string | null> = { ...before, ...cells };
   for (const col of Object.keys(cells).map(Number)) {
-    if (sameValue(original?.[col], merged[col])) delete merged[col];
+    // An edit made over a preview would write back only its loaded part.
+    if (original?.[col]?.t === "text_preview") {
+      if (col in before) merged[col] = before[col];
+      else delete merged[col];
+    } else if (sameValue(original?.[col], merged[col])) delete merged[col];
   }
-  if (sameEdits(merged, before)) return s;
-  const { [n]: _, ...rest } = s.cells;
-  return { ...s, cells: Object.keys(merged).length ? { ...rest, [n]: merged } : rest };
+  if (sameEdits(merged, before)) return false;
+  if (Object.keys(merged).length) w.cells[n] = merged;
+  else delete w.cells[n];
+  return true;
 }
 
-function toggleDelete(s: StagedSnapshot, rows: readonly RowKey[]): StagedSnapshot {
+function toggleDelete(w: Working, rows: readonly RowKey[]): boolean {
   const keys = rows.map(parseKey);
   const existing = keys.filter((k) => !k.added).map((k) => k.n);
   const dropped = new Set(keys.filter((k) => k.added).map((k) => k.n));
-  const restore = existing.length > 0 && dropped.size === 0 && existing.every((i) => s.deleted.includes(i));
-  const deleted = restore ? s.deleted.filter((i) => !existing.includes(i)) : [...new Set([...s.deleted, ...existing])];
-  const added = s.added.filter((r) => !dropped.has(r.id));
-  if (deleted.length === s.deleted.length && added.length === s.added.length) return s;
-  return { ...s, deleted, added };
+  const restore = existing.length > 0 && dropped.size === 0 && existing.every((i) => w.deleted.includes(i));
+  const deleted = restore ? w.deleted.filter((i) => !existing.includes(i)) : [...new Set([...w.deleted, ...existing])];
+  const added = w.added.filter((r) => !dropped.has(r.id));
+  if (deleted.length === w.deleted.length && added.length === w.added.length) return false;
+  w.deleted = deleted;
+  w.added = added;
+  return true;
+}
+
+function applyEdit(w: Working, action: EditAction): boolean {
+  switch (action.type) {
+    case "add":
+      w.added.push({ id: w.nextId, values: action.cells ?? {} });
+      w.nextId += 1;
+      return true;
+    case "set": return setCells(w, action.row, action.cells, action.original);
+    case "toggleDelete": return toggleDelete(w, action.rows);
+    case "batch": return action.actions.reduce((changed, a) => applyEdit(w, a) || changed, false);
+    default: return false;
+  }
 }
 
 export function reduceEdits(state: StagedEdits, action: EditAction): StagedEdits {
@@ -82,10 +116,8 @@ export function reduceEdits(state: StagedEdits, action: EditAction): StagedEdits
     return last ? { current: last, past: state.past.slice(0, -1) } : state;
   }
   const s = state.current;
-  const next = action.type === "add"
-    ? { ...s, added: [...s.added, { id: s.nextId, values: action.cells ?? {} }], nextId: s.nextId + 1 }
-    : action.type === "set" ? setCells(s, action.row, action.cells, action.original) : toggleDelete(s, action.rows);
-  return next === s ? state : { current: next, past: [...state.past, s] };
+  const next: Working = { cells: { ...s.cells }, added: [...s.added], deleted: [...s.deleted], nextId: s.nextId };
+  return applyEdit(next, action) ? { current: next, past: [...state.past, s] } : state;
 }
 
 const editedRows = (s: StagedSnapshot) => Object.keys(s.cells).map(Number).filter((i) => !s.deleted.includes(i));
@@ -111,6 +143,16 @@ export interface GridRow {
   edited: ReadonlySet<number>;
   /** A new row's columns left to their default. */
   unset: ReadonlySet<number>;
+}
+
+export type CellRefusal = "deleted" | "readOnly" | "preview";
+
+/** Why a cell of a row can't take a value, null when it can. */
+export function cellRefusal(writable: boolean, row: GridRow, col: number): CellRefusal | null {
+  if (row.state === "deleted") return "deleted";
+  if (!writable || row.original[col]?.t === "bytes") return "readOnly";
+  if (row.original[col]?.t === "text_preview") return "preview";
+  return null;
 }
 
 const NONE: ReadonlySet<number> = new Set();
@@ -154,6 +196,31 @@ function byName<T extends { name: string }>(items: readonly T[], name: string): 
   return folded.length === 1 ? folded[0] : undefined;
 }
 
+/** The schema tree's node for a table, matched as `editPlan` matches a result's source. */
+export function findTable(tree: DbSchemaTree | null, schema: string, table: string): { owner: DbSchemaNode; table: DbTableNode } | null {
+  const owner = tree && byName(tree.schemas, schema);
+  const node = owner && byName(owner.tables, table);
+  return owner && node ? { owner, table: node } : null;
+}
+
+export const tableColumnsOf = (tree: DbSchemaTree | null, ref: { schema: string; table: string }): DbColumnNode[] | null =>
+  findTable(tree, ref.schema, ref.table)?.table.columns ?? null;
+
+/** The table's primary key columns, none when the schema isn't loaded or the object has none. */
+export const primaryKeyOf = (tree: DbSchemaTree | null, ref: { schema: string; table: string }): string[] =>
+  tableColumnsOf(tree, ref)?.filter((c) => c.primary_key).map((c) => c.name) ?? [];
+
+export type ColumnMark = "primary" | "foreign" | null;
+
+/** Key markers for a table's result columns: primary keys from the schema, foreign keys from the table's details. */
+export function columnMarks(
+  tree: DbSchemaTree | null, ref: { schema: string; table: string }, columns: readonly DbColumn[], details: DbTableDetails | null,
+): ColumnMark[] {
+  const primary = new Set(primaryKeyOf(tree, ref));
+  const foreign = new Set(details?.constraints.filter((c) => c.kind === "foreign_key").flatMap((c) => c.columns));
+  return columns.map((c) => (primary.has(c.name) ? "primary" : foreign.has(c.name) ? "foreign" : null));
+}
+
 function readable(engine: DatabaseEngine, node: DbColumnNode | undefined, column: DbColumn): node is DbColumnNode {
   if (!node || typeFamily(node.type_name) === "binary" || typeFamily(column.type_name) === "binary") return false;
   return !(engine === "postgres" && column.type_name.startsWith("_"));
@@ -172,9 +239,9 @@ export function editPlan(
   if (readOnly) return "readOnly";
   if (!source || !tree || !columns) return "noTable";
   if (source.schema === null) return "noSchema";
-  const owner = byName(tree.schemas, source.schema);
-  const table = owner && byName(owner.tables, source.table);
-  if (!owner || !table || table.kind !== "table") return "noTable";
+  const found = findTable(tree, source.schema, source.table);
+  if (!found || found.table.kind !== "table") return "noTable";
+  const { owner, table } = found;
   const shown = columns.map((c) => byName(table.columns, c.name));
   if (shown.some((node, i) => node && shown.indexOf(node) !== i)) return "duplicateColumns";
   const pk = table.columns.filter((c) => c.primary_key);
@@ -291,6 +358,7 @@ export function toChanges(plan: EditPlan, rows: readonly DbValue[][], s: StagedS
   const named = (cols: readonly number[], value: (col: number) => string | null): DbRowValues =>
     Object.fromEntries(cols.map((c) => [names.get(c) ?? "", value(c)]));
   const texts = (i: number) => (c: number) => valueText(rows[i][c]);
+  const checked = (i: number, cs: readonly number[]) => cs.filter((c) => rows[i][c].t !== "text_preview");
   const known = (i: number) => ({
     key: named(plan.key, texts(i)),
     kinds: Object.fromEntries(loaded.flatMap((c) => {
@@ -300,14 +368,14 @@ export function toChanges(plan: EditPlan, rows: readonly DbValue[][], s: StagedS
   });
   const cols = (edits: CellEdits) => Object.keys(edits).map(Number);
   return [
-    ...s.deleted.map((i): DbRowChange => ({ kind: "delete", ...known(i), values: {}, original: named(loaded, texts(i)) })),
+    ...s.deleted.map((i): DbRowChange => ({ kind: "delete", ...known(i), values: {}, original: named(checked(i, loaded), texts(i)) })),
     ...editedRows(s).map((i): DbRowChange => {
       const edits = s.cells[i];
       return {
         kind: "update",
         ...known(i),
         values: named(cols(edits), (c) => edits[c]),
-        original: named(cols(edits), texts(i)),
+        original: named(checked(i, cols(edits)), texts(i)),
       };
     }),
     ...s.added.map((r): DbRowChange => ({ kind: "insert", key: {}, values: named(cols(r.values), (c) => r.values[c]), original: {} })),

@@ -23,22 +23,26 @@ pub fn ensure_image(base: &str) -> String {
     ensure_image_with(base, "tmux")
 }
 
-/// Builds `base` with `packages` and procps once; the tag hashes the Dockerfile, so a
-/// cached image always matches the current install line.
+/// Builds `base` with `packages` and procps once.
 pub fn ensure_image_with(base: &str, packages: &str) -> String {
-    static BUILD: Mutex<()> = Mutex::new(());
     let install = if base.starts_with("rockylinux") {
         format!("dnf -y -q install {packages} procps-ng >/dev/null && dnf clean all")
     } else {
         format!("apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y {packages} procps >/dev/null && rm -rf /var/lib/apt/lists/*")
     };
     let dockerfile = format!("FROM {base}\nRUN {install}\n");
+    ensure_built("voltius-tmux", base, &dockerfile)
+}
+
+/// Builds `dockerfile` once as `repo:<label>-<hash>`, so a cached image always matches it.
+pub fn ensure_built(repo: &str, label: &str, dockerfile: &str) -> String {
+    static BUILD: Mutex<()> = Mutex::new(());
     let fnv = dockerfile.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
     });
     let tag = format!(
-        "voltius-tmux:{}-{:08x}",
-        base.replace([':', '.'], "-"),
+        "{repo}:{}-{:08x}",
+        label.replace([':', '.'], "-"),
         fnv as u32
     );
     let _one_at_a_time = BUILD.lock().unwrap_or_else(|e| e.into_inner());
@@ -97,6 +101,12 @@ impl Container {
             String::from_utf8_lossy(&out.stderr)
         );
         Self(name)
+    }
+
+    /// The loopback port Docker published for the container's `port`.
+    pub fn host_port(&self, port: &str) -> u16 {
+        let mapped = String::from_utf8(docker(&["port", &self.0, port]).stdout).unwrap();
+        mapped.trim().rsplit(':').next().unwrap().parse().unwrap()
     }
 }
 

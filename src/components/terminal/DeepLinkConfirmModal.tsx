@@ -8,6 +8,7 @@ import { parseEnrollmentToken } from "@/services/enrollment/enrollmentToken";
 import { useUIStore } from "@/stores/uiStore";
 import { CONFIRM_SPECS, type ConfirmRoute, type ConfirmSpec, type SheetIntent } from "./deepLinkConfirmSpecs";
 import type { TranslatableMessage } from "@/plugins/installErrors";
+import { translateWith } from "@/i18n/translate";
 
 export function DeepLinkConfirmModal() {
   const prompt = useDeepLinkStore((s) => s.prompt);
@@ -102,7 +103,7 @@ function ConfirmSheet({ intent }: { intent: SheetIntent }) {
         {loading && <p className="text-xs text-(--t-text-dim)">{t("common.state.loading")}</p>}
         {spec.extra?.(loaded, t)}
         {details.note && <p className="text-xs text-(--t-text-dim)">{details.note}</p>}
-        {error && <p className="text-xs text-(--t-status-error)">{t(error.key, error.params)}</p>}
+        {error && <p className="text-xs text-(--t-status-error)">{translateWith(t, error.key, error.params)}</p>}
         <div className="flex gap-2 justify-end">
           <button
             onClick={dismissPrompt}

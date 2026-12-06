@@ -90,6 +90,14 @@
         "title": "Tabs nach Host gruppieren",
         "desc": "Sitzungen auf demselben Host teilen sich einen Tab. Fahre mit der Maus darüber, um zwischen ihnen zu wechseln."
       },
+      "databaseCompactRows": {
+        "title": "Kompakte Tabellenzeilen",
+        "desc": "Ergebnisraster von Datenbanken zeigen mehr Zeilen auf einmal, mit weniger Abstand um jede Zeile."
+      },
+      "databaseAlternateRows": {
+        "title": "Abwechselnde Zeilenfarben",
+        "desc": "Jede zweite Zeile in Ergebnisrastern von Datenbanken ist hinterlegt, damit sich eine Zeile in breiten Tabellen leichter verfolgen lässt."
+      },
       "colorTheme": "Farbdesign",
       "import": "Importieren",
       "importTitle": "Design(s) importieren",
@@ -1425,6 +1433,12 @@
       },
       "groupTabsByHost": {
         "label": "Tabs nach Host gruppieren"
+      },
+      "databaseCompactRows": {
+        "label": "Kompakte Tabellenzeilen"
+      },
+      "databaseAlternateRows": {
+        "label": "Abwechselnde Zeilenfarben"
       },
       "ignoreBracketedPaste": {
         "label": "Einfaches Einfügen (ohne Bracketed Paste)"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { certificateCommonName, isPemCertificate } from "./certificate";
+import { certificateCommonName, isPemCertificate, isPemPrivateKey } from "./certificate";
 
 const CA = `-----BEGIN CERTIFICATE-----
 MIIBuDCCAV2gAwIBAgIUEyLFSjz9wUKNIrFY3mkFNIa5a8cwCgYIKoZIzj0EAwIw
@@ -42,6 +42,21 @@ describe("isPemCertificate", () => {
     expect(isPemCertificate(`\n  ${CA}`)).toBe(true);
     expect(isPemCertificate("-----BEGIN PUBLIC KEY-----\nAAAA")).toBe(false);
     expect(isPemCertificate("MIIBuDCC")).toBe(false);
+  });
+});
+
+describe("isPemPrivateKey", () => {
+  it("accepts the unencrypted key formats rustls reads", () => {
+    expect(isPemPrivateKey("\n-----BEGIN PRIVATE KEY-----\nMIGH\n-----END PRIVATE KEY-----")).toBe(true);
+    expect(isPemPrivateKey("-----BEGIN RSA PRIVATE KEY-----\nMIIE")).toBe(true);
+    expect(isPemPrivateKey("-----BEGIN EC PRIVATE KEY-----\nMHcC")).toBe(true);
+  });
+
+  it("refuses encrypted, OpenSSH and non-key PEM", () => {
+    expect(isPemPrivateKey("-----BEGIN ENCRYPTED PRIVATE KEY-----\nMIIF")).toBe(false);
+    expect(isPemPrivateKey("-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n")).toBe(false);
+    expect(isPemPrivateKey("-----BEGIN OPENSSH PRIVATE KEY-----\nb3Bl")).toBe(false);
+    expect(isPemPrivateKey(CA)).toBe(false);
   });
 });
 

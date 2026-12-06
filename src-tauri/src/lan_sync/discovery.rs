@@ -1,6 +1,6 @@
 use super::lock;
 use mdns_sd::{DaemonEvent, Receiver, ServiceDaemon, ServiceEvent, ServiceInfo, TxtProperties};
-use rand::Rng;
+use rand::RngExt;
 use std::collections::{HashMap, VecDeque};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -33,7 +33,7 @@ impl std::fmt::Display for DiscoveryError {
 impl std::error::Error for DiscoveryError {}
 
 pub fn instance_name() -> String {
-    format!("{:016x}", rand::thread_rng().gen::<u64>())
+    format!("{:016x}", rand::rng().random::<u64>())
 }
 
 pub fn txt_properties(pairable: bool) -> Vec<(&'static str, &'static str)> {

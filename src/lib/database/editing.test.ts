@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { DbColumn, DbColumnNode, DbSchemaTree, DbValue } from "@/services/database";
+import type { DbColumn, DbColumnNode, DbSchemaTree, DbTableDetails, DbValue } from "@/services/database";
 import {
-  NO_EDITS, changeCount, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultRowKey, toChanges,
+  NO_EDITS, changeCount, columnMarks, editPlan, gridRows, isPlan, reduceEdits, requestedEdits, resultIndex, resultRowKey, toChanges,
   type EditAction, type EditPlan, type RequestedChange, type StagedEdits,
 } from "./editing";
+import { schemaNode, tableNode } from "./schemaTestFixtures";
 
 const text = (v: string): DbValue => ({ t: "text", v });
 const int = (v: number): DbValue => ({ t: "int", v });
@@ -22,16 +23,15 @@ const counters = [node("id", "integer", true, { generated: true }), node("total"
 const floats = [node("x", "double precision", true, { comparable: false }), node("name")];
 const tree: DbSchemaTree = {
   schemas: [
-    {
-      name: "public",
+    schemaNode({
       tables: [
-        { name: "users", kind: "table", columns: users },
-        { name: "v", kind: "view", columns: users },
-        { name: "counters", kind: "table", columns: counters },
-        { name: "points", kind: "table", columns: floats },
+        tableNode("users", { columns: users }),
+        tableNode("v", { kind: "view", columns: users }),
+        tableNode("counters", { columns: counters }),
+        tableNode("points", { columns: floats }),
       ],
-    },
-    { name: "audit", tables: [{ name: "users", kind: "table", columns: users }] },
+    }),
+    schemaNode({ name: "audit", tables: [tableNode("users", { columns: users })] }),
   ],
 };
 const columns = [col("id", "int4"), col("name"), col("note")];
@@ -62,6 +62,37 @@ describe("reduceEdits", () => {
   it("does not count an edit to a deleted row twice", () => {
     const s = run(set(0, 1, "Anna"), { type: "toggleDelete", rows: ["r0"] }).current;
     expect(changeCount(s)).toBe(1);
+  });
+
+  it("stages a batch as one undo step", () => {
+    const s = run({ type: "batch", actions: [set(0, 1, "Anna"), { type: "add", cells: { 0: "x" } }, { type: "toggleDelete", rows: ["r2"] }] });
+    expect(changeCount(s.current)).toBe(3);
+    expect(s.past).toHaveLength(1);
+    expect(reduceEdits(s, { type: "undo" }).current).toEqual(NO_EDITS.current);
+  });
+
+  it("records no step for a batch that changes nothing", () => {
+    const s = run(set(0, 1, "Anna"));
+    expect(reduceEdits(s, { type: "batch", actions: [set(0, 1, "Anna")] })).toBe(s);
+    expect(reduceEdits(NO_EDITS, { type: "batch", actions: [set(0, 1, "Ann")] })).toBe(NO_EDITS);
+  });
+
+  it("records no step for a batch whose every action is a no-op, and leaves the snapshot before a batch untouched", () => {
+    const s = run(set(0, 1, "Anna"), { type: "add", cells: { 0: "x" } });
+    const noop: EditAction = { type: "batch", actions: [set(0, 1, "Anna"), { type: "set", row: "n1", cells: { 0: "x" } }, { type: "toggleDelete", rows: [] }] };
+    expect(reduceEdits(s, noop)).toBe(s);
+    const before = structuredClone(s.current);
+    const next = reduceEdits(s, { type: "batch", actions: [set(0, 1, "Ann"), { type: "set", row: "n1", cells: { 0: "y" } }, { type: "add" }] });
+    expect(s.current).toEqual(before);
+    expect(next.current.cells).toEqual({});
+    expect(next.current.added).toEqual([{ id: 1, values: { 0: "y" } }, { id: 2, values: {} }]);
+  });
+
+  it("stages a batch of many rows as one step", () => {
+    const many = Array.from({ length: 20_000 }, (_, i): EditAction => ({ type: "set", row: resultRowKey(i), cells: { 0: "v" }, original: [int(i)] }));
+    const s = run({ type: "batch", actions: many });
+    expect(Object.keys(s.current.cells)).toHaveLength(20_000);
+    expect(s.past).toHaveLength(1);
   });
 
   it("undoes one step at a time and records no step for a no-op", () => {
@@ -159,6 +190,29 @@ describe("toChanges", () => {
     expect(deleted).toMatchObject({ key: { id: "7" }, original: { id: "7", label: "seven" } });
   });
 
+  it("leaves a previewed value out of the conflict check, never comparing or writing the preview", () => {
+    const preview: DbValue = { t: "text_preview", v: { len: 5000, text: "long" } };
+    const previewed: DbValue[][] = [[int(1), text("Ann"), preview]];
+    const s = run({ type: "set", row: resultRowKey(0), cells: { 1: "Anna" }, original: previewed[0] }).current;
+    const [updated] = toChanges(plan, previewed, s);
+    expect(updated).toMatchObject({ kind: "update", values: { name: "Anna" } });
+    expect(updated.original).toEqual({ name: "Ann" });
+    const deleted = toChanges(plan, previewed, run({ type: "toggleDelete", rows: ["r0"] }).current)[0];
+    expect(deleted.original).toEqual({ id: "1", name: "Ann" });
+  });
+
+  it("refuses an edit made over a preview, keeping the other cells", () => {
+    const preview: DbValue = { t: "text_preview", v: { len: 5000, text: "long" } };
+    const original = [int(1), text("Ann"), preview];
+    const s = run({ type: "set", row: resultRowKey(0), cells: { 1: "Anna", 2: "long… plus" }, original }).current;
+    expect(s.cells[0]).toEqual({ 1: "Anna" });
+  });
+
+  it("finds the result row a grid row shows", () => {
+    expect(resultIndex(resultRowKey(4))).toBe(4);
+    expect(resultIndex("n1")).toBeNull();
+  });
+
   it("skips the edits of a row staged for deletion", () => {
     const s = run(set(0, 1, "Anna"), { type: "toggleDelete", rows: ["r0"] }).current;
     expect(toChanges(plan, rows, s).map((c) => c.kind)).toEqual(["delete"]);
@@ -218,5 +272,21 @@ describe("requestedEdits", () => {
       'changes[0]: key {"label":"a"} matches 2 loaded rows, not one',
       'changes[1]: column "total" can\'t be edited',
     ] });
+  });
+});
+
+describe("columnMarks", () => {
+  it("marks primary and foreign key columns by name", () => {
+    const orders = [node("id", "integer", true), node("user_id", "integer"), node("note")];
+    const withOrders: DbSchemaTree = { schemas: [schemaNode({ tables: [tableNode("orders", { columns: orders })] })] };
+    const ref = { schema: "public", table: "orders" };
+    const details: DbTableDetails = {
+      columns: [], indexes: [], comment: null, ddl: "",
+      constraints: [{ name: "orders_user_fk", kind: "foreign_key", columns: ["user_id"], definition: "", references: null }],
+    };
+    const shown = [col("note"), col("user_id"), col("id"), col("extra")];
+    expect(columnMarks(withOrders, ref, shown, details)).toEqual([null, "foreign", "primary", null]);
+    expect(columnMarks(withOrders, ref, shown, null)).toEqual([null, null, "primary", null]);
+    expect(columnMarks(null, ref, [col("id")], null)).toEqual([null]);
   });
 });

@@ -56,6 +56,8 @@ pub struct DatabaseSettings {
     pub tls_mode: voltius_db::TlsMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ca_pem: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_cert_pem: Option<String>,
     #[serde(default)]
     pub read_only: bool,
     /// development, staging or production.
@@ -65,6 +67,10 @@ pub struct DatabaseSettings {
     pub sqlite_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub container: Option<crate::docker::discover::ContainerRef>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub show_all_databases: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shown_databases: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -867,6 +873,8 @@ pub enum SnippetStep {
 pub struct SnippetDatabaseScope {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connection_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1150,6 +1158,27 @@ mod tests {
     }
 
     #[test]
+    fn settings_without_the_new_fields_still_load() {
+        let s: DatabaseSettings =
+            serde_json::from_str(r#"{"engine":"postgres","database":"shop"}"#).unwrap();
+        assert!(!s.show_all_databases);
+        assert!(s.shown_databases.is_empty());
+        let v = serde_json::to_value(&s).unwrap();
+        assert!(v.get("show_all_databases").is_none() && v.get("shown_databases").is_none());
+    }
+
+    #[test]
+    fn database_visibility_round_trips() {
+        let s: DatabaseSettings = serde_json::from_str(
+            r#"{"engine":"postgres","show_all_databases":true,"shown_databases":["billing"]}"#,
+        )
+        .unwrap();
+        assert!(s.show_all_databases);
+        assert_eq!(s.shown_databases, vec!["billing".to_string()]);
+        assert_json_round_trip(&s);
+    }
+
+    #[test]
     fn shell_integration_migration_folds_the_legacy_disable_flag() {
         let cases = [
             // legacy force-off -> tri-state off
@@ -1345,6 +1374,7 @@ mod tests {
         assert_eq!(out["database"]["tls_mode"], "verify");
         assert!(out["database"].get("sqlite_path").is_none());
         assert!(out["database"].get("container").is_none());
+        assert!(out["database"].get("client_cert_pem").is_none());
         let again: Connection = serde_json::from_value(out).unwrap();
         assert_eq!(again.database, loaded.database);
     }

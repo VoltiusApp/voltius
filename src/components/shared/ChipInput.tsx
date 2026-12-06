@@ -12,6 +12,7 @@ interface ChipInputProps {
   removeLabel: (item: string) => string;
   itemLabel?: (item: string) => ReactNode;
   removeOnBackspace?: boolean;
+  addOnBlur?: boolean;
   keepPlaceholder?: boolean;
   placeholder?: string;
   emptyIcon?: string;
@@ -21,7 +22,7 @@ interface ChipInputProps {
 }
 
 export function ChipInput({
-  value, input, onInputChange, onAdd, onRemove, renderChip, removeLabel, itemLabel, removeOnBackspace = true, keepPlaceholder = false, placeholder, emptyIcon, ariaLabel, onFocus, onEscape,
+  value, input, onInputChange, onAdd, onRemove, renderChip, removeLabel, itemLabel, removeOnBackspace = true, addOnBlur = false, keepPlaceholder = false, placeholder, emptyIcon, ariaLabel, onFocus, onEscape,
 }: ChipInputProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -82,6 +83,7 @@ export function ChipInput({
           aria-label={ariaLabel}
           onChange={(e) => handleChange(e.target.value)}
           onFocus={onFocus}
+          onBlur={() => addOnBlur && input.trim() && onAdd(input.trim())}
           onKeyDown={handleKeyDown}
           placeholder={keepPlaceholder || value.length === 0 ? placeholder : ""}
           className="flex-1 bg-transparent outline-hidden text-xs text-(--t-text-primary) min-w-0"

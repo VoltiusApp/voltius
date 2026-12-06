@@ -6,7 +6,7 @@ const disconnect = vi.fn(async () => {});
 vi.mock("@/stores/sessionStore", () => ({
   useSessionStore: { getState: () => ({ sessions: [], connect, disconnect }) },
 }));
-const closeSessionTabs = vi.fn((_ids: string[]) => ({ closed: [] as string[], kept: [] as string[], settled: Promise.resolve() }));
+const closeSessionTabs = vi.fn((_ids: string[]) => ({ closed: [] as string[], kept: [] as string[], asked: [] as string[], settled: Promise.resolve() }));
 vi.mock("@/services/closeSession", () => ({ closeSessionTabs: (ids: string[]) => closeSessionTabs(ids) }));
 vi.mock("@/services/ssh", () => ({ sshSendInput: vi.fn(), onSshOutput: vi.fn(async () => () => {}) }));
 vi.mock("@/services/local", () => ({ onLocalOutput: vi.fn(async () => () => {}) }));
@@ -40,7 +40,7 @@ describe("sessions open/close", () => {
   test("close resolves only once the session's teardown has settled", async () => {
     let release!: () => void;
     const settled = new Promise<void>((resolve) => { release = resolve; });
-    closeSessionTabs.mockReturnValueOnce({ closed: ["sess-1"], kept: [], settled });
+    closeSessionTabs.mockReturnValueOnce({ closed: ["sess-1"], kept: [], asked: [], settled });
     loadPlugin(m(["sessions:write"]), register, true, false);
     let done = false;
     const closing = api.sessions.close("sess-1").then(() => { done = true; });
@@ -49,6 +49,18 @@ describe("sessions open/close", () => {
     release();
     await closing;
     expect(done).toBe(true);
+  });
+
+  test("close rejects with transaction_open when the user is asked about an open transaction", async () => {
+    closeSessionTabs.mockReturnValueOnce({ closed: [], kept: ["sess-1"], asked: ["sess-1"], settled: Promise.resolve() });
+    loadPlugin(m(["sessions:write"]), register, true, false);
+    await expect(api.sessions.close("sess-1")).rejects.toThrow(/^transaction_open:/);
+  });
+
+  test("close rejects with tab_locked when the tab is locked", async () => {
+    closeSessionTabs.mockReturnValueOnce({ closed: [], kept: ["sess-1"], asked: [], settled: Promise.resolve() });
+    loadPlugin(m(["sessions:write"]), register, true, false);
+    await expect(api.sessions.close("sess-1")).rejects.toThrow(/^tab_locked:/);
   });
 
   test("open without sessions:write throws", async () => {

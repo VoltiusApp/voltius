@@ -4,7 +4,8 @@ import type { TFunction } from "i18next";
 import type { DbValue } from "@/services/database";
 import { cellText, type ColumnKind } from "@/lib/database/values";
 import { matchRanges } from "@/lib/database/results";
-import { valueText, type GridRow, type RowState } from "@/lib/database/editing";
+import { formatNumber } from "@/utils/localeFormat";
+import { cellRefusal, valueText, type CellRefusal, type GridRow, type RowState } from "@/lib/database/editing";
 import { formIdentifierProps } from "@/components/shared/Panel";
 import { tint } from "@/components/shared/ListGrid";
 
@@ -50,15 +51,30 @@ export function ResultCell({ value, kind, query, selected = false, alignNumbers 
   const { t } = useTranslation();
   if (value.t === "null") return <span className={`${PLACEHOLDER_CLASS} ${className}`}>{t("database.workspace.results.null")}</span>;
   const text = cellText(value);
+  if (value.t === "bool") {
+    const color = value.v ? "var(--t-status-connected)" : "var(--t-text-dim)";
+    return (
+      <span data-db-bool={text} className={`flex items-center gap-1 min-w-0 text-xs font-mono ${className}`} style={{ color }}>
+        <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
+        <span className="truncate"><Highlight text={text} query={query} /></span>
+      </span>
+    );
+  }
   return (
     <span
       className={`truncate min-w-0 ${KIND_CLASS[kind]} ${alignNumbers && kind === "number" ? "text-right" : ""} ${className}`}
       style={kind === "mono" ? { color: selected ? "var(--t-text-secondary)" : "var(--t-text-dim)" } : undefined}
-      title={value.t === "bytes" ? t("database.workspace.results.bytes", { count: value.v.len }) : text.length > 40 ? text : undefined}
+      title={cellTitle(value, text, t)}
     >
       <Highlight text={text} query={query} />
     </span>
   );
+}
+
+function cellTitle(value: DbValue, text: string, t: TFunction): string | undefined {
+  if (value.t === "bytes") return t("database.workspace.results.bytes", { count: value.v.len });
+  if (value.t === "text_preview") return t("database.workspace.results.preview", { count: value.v.len, n: formatNumber(value.v.len) });
+  return text.length > 40 ? text : undefined;
 }
 
 export interface CellEditing {
@@ -68,11 +84,16 @@ export interface CellEditing {
   blocked: string | null;
 }
 
+const REFUSAL_KEY: Record<CellRefusal, string> = {
+  deleted: "database.workspace.edit.deletedRow",
+  readOnly: "database.workspace.edit.readOnlyColumn",
+  preview: "database.table.previewLoading",
+};
+
 export function cellBlock(editing: CellEditing, row: GridRow, col: number, t: TFunction): string | null {
   if (editing.blocked) return editing.blocked;
-  if (row.state === "deleted") return t("database.workspace.edit.deletedRow");
-  if (!editing.columnEditable[col] || row.original[col]?.t === "bytes") return t("database.workspace.edit.readOnlyColumn");
-  return null;
+  const refusal = cellRefusal(!!editing.columnEditable[col], row, col);
+  return refusal && t(REFUSAL_KEY[refusal]);
 }
 
 const STATE_COLOR: Partial<Record<RowState, string>> = { added: "var(--t-status-connected)", deleted: "var(--t-status-error)" };
@@ -159,7 +180,7 @@ function CellEditor({ value, nullable, onFinish }: { value: DbValue; nullable: b
   );
 }
 
-export function StagedCell({ row, col, value, kind, query, selected, active = false, editing = false, nullable = false, alignNumbers, className = "", onClick, onDoubleClick, onFinish }: {
+export function StagedCell({ row, col, value, kind, query, selected, active = false, editing = false, nullable = false, alignNumbers, className = "", onClick, onDoubleClick, onContextMenu, onFinish }: {
   row: GridRow;
   col: number;
   value: DbValue;
@@ -173,6 +194,7 @@ export function StagedCell({ row, col, value, kind, query, selected, active = fa
   className?: string;
   onClick?: (e: MouseEvent) => void;
   onDoubleClick?: () => void;
+  onContextMenu?: (e: MouseEvent) => void;
   onFinish?: (value?: string | null) => void;
 }) {
   const { t } = useTranslation();
@@ -191,6 +213,7 @@ export function StagedCell({ row, col, value, kind, query, selected, active = fa
       style={style}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onContextMenu={onContextMenu}
     >
       {content}
     </div>

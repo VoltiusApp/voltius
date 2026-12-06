@@ -134,12 +134,19 @@ error_codes! {
     DeviceAccessExpired,
     DeviceReadOnly,
     DeviceForgotten,
-    // Database clients.
+    // Database clients. Params: `row` for DbConflict, `table` and `details` for DbCopyTableKept,
+    // `refusal` (a `CopyRefusal` as JSON) for DbCopyRefused.
     DbReadOnly,
     DbTlsFailed,
     DbCancelled,
     DbClosed,
     DbConflict,
+    DbCopyTableKept,
+    DbCopyRefused,
+    DbNotExplainable,
+    DbDesignStale,
+    DbDesignChanged,
+    DbDesignBlocked,
 }
 
 /// A lower-level failure whose cause may have an [`ErrorCode`]. The one place
@@ -312,6 +319,12 @@ impl Classify for crate::ssh::client::HopError {
 impl Classify for voltius_db::DbError {
     fn error_code(&self) -> Option<ErrorCode> {
         use voltius_db::DbErrorKind as K;
+        if self.kept_table.is_some() {
+            return Some(ErrorCode::DbCopyTableKept);
+        }
+        if self.copy_refused.is_some() {
+            return Some(ErrorCode::DbCopyRefused);
+        }
         match self.kind {
             K::Auth => Some(ErrorCode::LoginRejected),
             K::Timeout => Some(ErrorCode::TimedOut),
@@ -320,12 +333,23 @@ impl Classify for voltius_db::DbError {
             K::Cancelled => Some(ErrorCode::DbCancelled),
             K::Closed => Some(ErrorCode::DbClosed),
             K::Conflict => Some(ErrorCode::DbConflict),
-            K::Network | K::Syntax | K::Unsupported | K::Other => None,
+            K::NotExplainable => Some(ErrorCode::DbNotExplainable),
+            K::Stale => Some(ErrorCode::DbDesignStale),
+            K::Changed => Some(ErrorCode::DbDesignChanged),
+            K::Blocked => Some(ErrorCode::DbDesignBlocked),
+            K::Network | K::Syntax | K::NotFound | K::Unsupported | K::Other => None,
         }
     }
 
     fn error_params(&self) -> Vec<(&'static str, String)> {
-        self.row.iter().map(|row| ("row", row.clone())).collect()
+        let row = self.row.iter().map(|row| ("row", row.clone()));
+        let statement = self.statement.iter().map(|n| ("statement", n.to_string()));
+        let kept = self.kept_table.iter();
+        let kept =
+            kept.flat_map(|table| [("table", table.clone()), ("details", self.message.clone())]);
+        let refused = self.copy_refused.iter();
+        let refused = refused.map(|r| ("refusal", serde_json::to_string(r).unwrap_or_default()));
+        row.chain(statement).chain(kept).chain(refused).collect()
     }
 }
 

@@ -6,7 +6,6 @@ use tauri::ipc::Request;
 use tauri::{AppHandle, Manager};
 
 use super::raw_body;
-use crate::scratch::transfer_dir;
 
 const AREA: &str = "voltius-uploads";
 // The remote name comes from the queue item; the staging copy only needs to be unique per transfer.
@@ -250,23 +249,46 @@ fn write_chunk(path: &Path, offset: u64, bytes: &[u8]) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn upload_stage_clear(app: AppHandle, transfer_id: String) -> Result<(), String> {
-    match std::fs::remove_dir_all(transfer_dir(&app, AREA, &transfer_id)?) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            Err(format!("Cannot remove the upload temp copy: {e}"))
-        }
-        _ => Ok(()),
-    }
+    crate::scratch::remove_transfer_dir(&app, AREA, &transfer_id)
 }
 
 pub fn sweep_stale_copies(app: &AppHandle) {
     if let Ok(cache) = crate::scratch::app_scratch_dir(app) {
-        let _ = std::fs::remove_dir_all(cache.join(AREA));
+        sweep_in(&cache);
+    }
+}
+
+// Staged uploads, data-comparison spools and alignment scripts only live while their run or tab does.
+const SWEPT: [&str; 3] = [
+    AREA,
+    voltius_db::SCRATCH_AREA,
+    crate::database::DIFF_SCRIPTS,
+];
+
+fn sweep_in(cache: &Path) {
+    for area in SWEPT {
+        let _ = std::fs::remove_dir_all(cache.join(area));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_startup_sweep_clears_stale_uploads_comparison_spools_and_scripts() {
+        let cache = tempfile::tempdir().unwrap();
+        let kept = cache.path().join("other");
+        for dir in SWEPT.into_iter().chain(["other"]) {
+            std::fs::create_dir_all(cache.path().join(dir)).unwrap();
+            std::fs::write(cache.path().join(dir).join("1-0.tmp"), b"x").unwrap();
+        }
+        sweep_in(cache.path());
+        for area in SWEPT {
+            assert!(!cache.path().join(area).exists(), "{area}");
+        }
+        assert!(kept.join("1-0.tmp").exists());
+    }
 
     #[test]
     fn picked_sizes_are_non_negative() {

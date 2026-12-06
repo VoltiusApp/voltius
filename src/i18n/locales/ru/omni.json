@@ -23,7 +23,8 @@
       "joinByInviteCode": "Присоединиться по коду приглашения",
       "importExport": "Импорт / Экспорт",
       "availablePlugins": "Доступные плагины",
-      "enrollmentToken": "Токен регистрации"
+      "enrollmentToken": "Токен регистрации",
+      "database": "База данных"
     },
     "pluginSettingsDescription": "Настройки плагина",
     "pluginNotInstalled": "Не установлен",
@@ -149,7 +150,8 @@
       "selectAllTerminal": "Выделить весь вывод терминала",
       "copyTerminalOutput": "Копировать вывод терминала",
       "saveTerminalOutput": "Сохранить вывод терминала…",
-      "terminalOutputCopied": "Вывод терминала скопирован"
+      "terminalOutputCopied": "Вывод терминала скопирован",
+      "databaseTool": "База данных: {{tool}}"
     },
     "dialogLabel": "Палитра команд",
     "resultCount_one": "{{count}} результат",
@@ -169,6 +171,17 @@
       "title": "Присоединиться к {{team}} с этим токеном регистрации",
       "titleUnknown": "Присоединиться к компании с этим токеном регистрации",
       "detailApproval": "{{host}} · Администратор одобряет каждый запрос"
+    },
+    "database": {
+      "searchMore_one": "Искать ещё в {{count}} базе данных",
+      "searchMore_few": "Искать ещё в {{count}} базах данных",
+      "searchMore_many": "Искать ещё в {{count}} базах данных",
+      "searchMore_other": "Искать ещё в {{count}} базы данных",
+      "searching": "Поиск в {{done}} из {{count}}…",
+      "failed_one": "В {{count}} базе искать не удалось",
+      "failed_few": "В {{count}} базах искать не удалось",
+      "failed_many": "В {{count}} базах искать не удалось",
+      "failed_other": "В {{count}} базы искать не удалось"
     }
   }
 }

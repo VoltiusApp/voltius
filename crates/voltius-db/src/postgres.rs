@@ -1,5 +1,5 @@
 use crate::net::dial;
-use crate::session::{Canceller, Driver, Gate, Out};
+use crate::session::{Canceller, Driver, Gate, Out, TxStatus};
 use crate::sql::split_statements;
 use crate::value::iso_datetime;
 use crate::{
@@ -121,15 +121,17 @@ impl Driver for Postgres {
 
     // tokio-postgres hides ReadyForQuery's status; a transaction-local setting
     // outlives its statement only inside a transaction block.
-    async fn in_transaction(&mut self) -> Result<bool, DbError> {
+    async fn in_transaction(&mut self) -> Result<TxStatus, DbError> {
         let mark = "SELECT set_config('voltius.in_transaction', 'on', true)";
         match self.client.batch_execute(mark).await {
-            Err(e) if e.code() == Some(&SqlState::IN_FAILED_SQL_TRANSACTION) => return Ok(true),
+            Err(e) if e.code() == Some(&SqlState::IN_FAILED_SQL_TRANSACTION) => {
+                return Ok(TxStatus::Failed)
+            }
             marked => marked?,
         }
         let read = "SELECT current_setting('voltius.in_transaction', true) = 'on'";
         let row = self.client.query_one(read, &[]).await?;
-        Ok(row.get::<_, Option<bool>>(0) == Some(true))
+        Ok((row.get::<_, Option<bool>>(0) == Some(true)).into())
     }
 
     async fn bound(
@@ -212,6 +214,7 @@ fn decode_raw(ty: &Type, raw: &[u8]) -> Result<Value, BoxError> {
         "float4" => Value::Float(types::float4_from_sql(raw)?.into()),
         "float8" => Value::Float(types::float8_from_sql(raw)?),
         "numeric" => Value::Text(numeric(raw)?),
+        "money" => Value::Text(money(types::int8_from_sql(raw)?)),
         "bytea" => Value::bytes(raw),
         "char" => Value::Text(char::from(types::char_from_sql(raw)? as u8).to_string()),
         "uuid" => Value::Text(uuid_text(raw)?),
@@ -228,6 +231,13 @@ fn decode_raw(ty: &Type, raw: &[u8]) -> Result<Value, BoxError> {
         }
         _ => text(raw)?,
     })
+}
+
+// The binary form is in cents of lc_monetary; assumes its usual two decimals.
+fn money(cents: i64) -> String {
+    let cents = i128::from(cents);
+    let sign = if cents < 0 { "-" } else { "" };
+    format!("{sign}{}.{:02}", cents.abs() / 100, cents.abs() % 100)
 }
 
 fn uuid_text(raw: &[u8]) -> Result<String, BoxError> {
@@ -422,6 +432,17 @@ mod tests {
         for (raw, expected) in cases {
             assert_eq!(numeric(&raw).unwrap(), expected);
         }
+    }
+
+    #[test]
+    fn money_renders_as_a_decimal_not_bytes() {
+        let decoded = |cents: i64| decode(&Type::MONEY, Some(&cents.to_be_bytes()));
+        assert_eq!(decoded(1234), Value::Text("12.34".into()));
+        assert_eq!(decoded(-5), Value::Text("-0.05".into()));
+        assert_eq!(
+            decoded(i64::MIN),
+            Value::Text("-92233720368547758.08".into())
+        );
     }
 
     #[test]

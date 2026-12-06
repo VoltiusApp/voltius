@@ -1,0 +1,19 @@
+name: linux-rust-env
+description: Rust pinned by rust-toolchain.toml with its build cache, plus the system libraries the app crate links against on Linux.
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust (pinned by rust-toolchain.toml)
+      shell: bash
+      run: rustup show
+
+    - uses: swatinem/rust-cache@v2
+      with:
+        workspaces: '. -> target'
+
+    - name: Install system libraries
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsoup-3.0-dev libsecret-1-dev openssh-sftp-server

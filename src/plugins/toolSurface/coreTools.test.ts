@@ -62,10 +62,10 @@ function makePorts(over: Partial<ToolSurfacePorts> = {}): ToolSurfacePorts {
 }
 
 describe("core tool surface", () => {
-  test("exposes 103 tools and no planning tool", () => {
+  test("exposes 104 tools and no planning tool", () => {
     const ports = makePorts();
     const names = buildCoreTools(ports).map((t) => t.name);
-    expect(names).toHaveLength(103);
+    expect(names).toHaveLength(104);
     expect(names).not.toContain("propose_plan");
   });
 });

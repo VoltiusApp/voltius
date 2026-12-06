@@ -84,6 +84,12 @@
     "db-cancelled": "Sorgu iptal edildi.",
     "db-closed": "Veritabanı bağlantısı kapatıldı. Devam etmek için yeniden bağlanın.",
     "db-conflict": "{{row}} olan satır, sonuçlar yüklendikten sonra değiştirildi veya silindi. Hiçbir şey kaydedilmedi.",
+    "db-copy-table-kept": "Kopyalama başarısız oldu ve oluşturduğu {{table}} tablosu kaldırılamadı: tablo hâlâ hedefte. {{details}}",
+    "db-copy-refused": "Kopyalama artık çalışamaz: hedef, planlandığından beri değişti.",
+    "db-not-explainable": "Yalnızca tek bir SELECT, INSERT, UPDATE, DELETE veya MERGE ifadesinin planı vardır. İmleci bunlardan birine koyun veya yalnızca birini seçin.",
+    "db-design-stale": "Tablo, tasarımcıda açıldığından beri değişti. Yeniden yükleyip tekrar deneyin.",
+    "db-design-changed": "Değişiklikler artık önizlemeyle eşleşmiyor. Yeniden gözden geçirin.",
+    "db-design-blocked": "Bu değişiklikler engellendi. Önizlemedeki notları inceleyin.",
     "pair": {
       "ended": {
         "accountDevice": "Diğer cihaz bir Voltius hesabına giriş yapmış. Burada aynı hesapla giriş yapın.",

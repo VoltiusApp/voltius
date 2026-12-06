@@ -23,7 +23,8 @@
       "joinByInviteCode": "Rejoindre avec un code d'invitation",
       "importExport": "Import / Export",
       "availablePlugins": "Plugins disponibles",
-      "enrollmentToken": "Jeton d'enrôlement"
+      "enrollmentToken": "Jeton d'enrôlement",
+      "database": "Base de données"
     },
     "pluginSettingsDescription": "Réglages du plugin",
     "pluginNotInstalled": "Non installé",
@@ -144,7 +145,8 @@
       "selectAllTerminal": "Sélectionner toute la sortie du terminal",
       "copyTerminalOutput": "Copier la sortie du terminal",
       "saveTerminalOutput": "Enregistrer la sortie du terminal…",
-      "terminalOutputCopied": "Sortie du terminal copiée"
+      "terminalOutputCopied": "Sortie du terminal copiée",
+      "databaseTool": "Base de données : {{tool}}"
     },
     "dialogLabel": "Palette de commandes",
     "resultCount_one": "{{count}} résultat",
@@ -163,6 +165,15 @@
       "title": "Rejoindre {{team}} avec ce jeton d'enrôlement",
       "titleUnknown": "Rejoindre une entreprise avec ce jeton d'enrôlement",
       "detailApproval": "{{host}} · Un administrateur approuve chaque demande"
+    },
+    "database": {
+      "searchMore_one": "Rechercher dans {{count}} autre base",
+      "searchMore_many": "Rechercher dans {{count}} autres bases",
+      "searchMore_other": "Rechercher dans {{count}} autres bases",
+      "searching": "Recherche : base {{done}} sur {{count}}…",
+      "failed_one": "{{count}} n'a pas pu être recherchée",
+      "failed_many": "{{count}} n'ont pas pu être recherchées",
+      "failed_other": "{{count}} n'ont pas pu être recherchées"
     }
   }
 }

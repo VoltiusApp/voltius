@@ -2,7 +2,7 @@ import type { DbColumn, DbTableExportFormat, DbValue } from "@/services/database
 import type { DatabaseEngine } from "@/types";
 import { toTsv } from "./results";
 import { quoteIdent, tableName, type TableRef } from "./sql";
-import { cellText } from "./values";
+import { cellText, quoteField } from "./values";
 
 export type ResultExportFormat = DbTableExportFormat | "tsv" | "json" | "markdown";
 
@@ -15,10 +15,20 @@ export const EXPORT_FORMAT: Record<ResultExportFormat, FormatInfo> = {
   ndjson: { label: "NDJSON", ext: "ndjson" },
   sql: { label: "SQL INSERT", ext: "sql" },
   markdown: { label: "Markdown", ext: "md" },
+  xlsx: { label: "Excel", ext: "xlsx" },
+  html: { label: "HTML", ext: "html" },
 };
 
-export const RESULT_EXPORT_FORMATS = ["csv", "tsv", "json", "ndjson", "sql", "markdown"] as const satisfies readonly ResultExportFormat[];
-export const TABLE_EXPORT_FORMATS: readonly DbTableExportFormat[] = ["csv", "ndjson", "sql"];
+/** Written by the backend: the rows travel to it instead of being formatted here. */
+export const BACKEND_RESULT_FORMATS = ["xlsx", "html"] as const satisfies readonly ResultExportFormat[];
+export type BackendResultFormat = (typeof BACKEND_RESULT_FORMATS)[number];
+export type TextResultFormat = Exclude<ResultExportFormat, BackendResultFormat>;
+export const isBackendResultFormat = (format: ResultExportFormat): format is BackendResultFormat =>
+  (BACKEND_RESULT_FORMATS as readonly ResultExportFormat[]).includes(format);
+
+export const AGENT_EXPORT_FORMATS = ["csv", "tsv", "json", "ndjson", "sql", "markdown"] as const satisfies readonly TextResultFormat[];
+export const RESULT_EXPORT_FORMATS = [...AGENT_EXPORT_FORMATS, ...BACKEND_RESULT_FORMATS] as const satisfies readonly ResultExportFormat[];
+export const TABLE_EXPORT_FORMATS: readonly DbTableExportFormat[] = ["csv", "ndjson", "sql", "xlsx", "html"];
 
 export const exportFileName = (base: string, format: ResultExportFormat) => `${base}.${EXPORT_FORMAT[format].ext}`;
 
@@ -37,7 +47,7 @@ export interface ExportSource {
 }
 
 // Cells stay exact, formula-looking text included, so exports round-trip into databases.
-const csvField = (s: string) => (s === "" || /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+const csvField = (s: string) => quoteField(s, /^$|[",\r\n]/);
 const csvCell = (v: DbValue) => (v.t === "null" ? "" : csvField(cellText(v)));
 
 function sqlString(engine: DatabaseEngine, s: string): string {
@@ -54,6 +64,7 @@ export function sqlLiteral(engine: DatabaseEngine, v: DbValue): string {
     case "int": return String(v.v);
     case "float": return Number.isFinite(v.v) ? String(v.v) : sqlString(engine, String(v.v));
     case "text": return sqlString(engine, v.v);
+    case "text_preview": return sqlString(engine, v.v.text);
     case "bytes":
       if (engine === "postgres") return `'\\x${v.v.hex}'::bytea`;
       return engine === "mssql" ? `0x${v.v.hex}` : `X'${v.v.hex}'`;
@@ -63,6 +74,7 @@ export function sqlLiteral(engine: DatabaseEngine, v: DbValue): string {
 /** NaN and the infinities become their names, as the backend's streamed export writes them. */
 export function jsonValue(v: DbValue): unknown {
   if (v.t === "null") return null;
+  if (v.t === "text_preview") return v.v.text;
   if (v.t === "bytes" || (v.t === "float" && !Number.isFinite(v.v))) return cellText(v);
   return v.v;
 }
@@ -79,11 +91,13 @@ export function uniqueKeys(columns: readonly DbColumn[]): string[] {
 
 const markdownCell = (s: string) => s.replace(/\|/g, "\\|").replace(/\r?\n|\r/g, "<br>");
 
+export const hasTextPreviews = (rows: readonly DbValue[][]): boolean => rows.some((r) => r.some((v) => v.t === "text_preview"));
+
 export function hasBytePreviews(rows: readonly DbValue[][]): boolean {
   return rows.some((r) => r.some((v) => v.t === "bytes" && v.v.hex.length < v.v.len * 2));
 }
 
-export function formatResults(format: ResultExportFormat, { engine, table, columns, rows }: ExportSource): string {
+export function formatResults(format: TextResultFormat, { engine, table, columns, rows }: ExportSource): string {
   const objects = () => {
     const keys = uniqueKeys(columns);
     return rows.map((r) => Object.fromEntries(keys.map((k, i) => [k, jsonValue(r[i])])));

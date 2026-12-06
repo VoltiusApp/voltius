@@ -84,7 +84,8 @@ const ROWS: [string, ComponentType, string[]][] = [
   ]],
   ["appearance", AppearanceSection, [
     "appearance.uiScale", "appearance.terminalFontSize", "locale.language", "locale.timeFormat",
-    "toggles.group-tabs-by-host", "theme.mode", "theme.lightThemeId", "theme.darkThemeId", "theme.activeThemeId",
+    "toggles.group-tabs-by-host", "toggles.database-compact-rows", "toggles.database-alternate-rows",
+    "theme.mode", "theme.lightThemeId", "theme.darkThemeId", "theme.activeThemeId",
   ]],
   ["about", AboutSection, ["updater.autoUpdate", "toggles.changelog-popup"]],
   ["integrations", IntegrationsSection, ["toggles.mcp-server"]],

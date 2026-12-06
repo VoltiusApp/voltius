@@ -91,6 +91,14 @@
         "title": "Agrupar abas por host",
         "desc": "Sessões no mesmo host compartilham uma aba. Passe o mouse para alternar entre elas."
       },
+      "databaseCompactRows": {
+        "title": "Linhas de tabela compactas",
+        "desc": "As grelhas de resultados da base de dados mostram mais linhas de cada vez, com menos espaço à volta de cada uma."
+      },
+      "databaseAlternateRows": {
+        "title": "Cores alternadas nas linhas",
+        "desc": "Linhas alternadas ficam sombreadas nas grelhas de resultados da base de dados, para ser mais fácil seguir uma linha numa tabela larga."
+      },
       "colorTheme": "Tema de cores",
       "import": "Importar",
       "importTitle": "Importar tema(s)",
@@ -1669,6 +1677,12 @@
       },
       "groupTabsByHost": {
         "label": "Agrupar abas por host"
+      },
+      "databaseCompactRows": {
+        "label": "Linhas de tabela compactas"
+      },
+      "databaseAlternateRows": {
+        "label": "Cores alternadas nas linhas"
       },
       "ignoreBracketedPaste": {
         "label": "Colagem simples (sem colagem entre colchetes)"

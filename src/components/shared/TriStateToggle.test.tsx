@@ -17,7 +17,7 @@ test("three radios, the active one checked and tinted in its state colour", () =
   const radios = screen.getAllByRole("radio");
   expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
   expect(radios[2].style.background).toBe("color-mix(in srgb, var(--t-status-connected) 20%, transparent)");
-  expect(radios[0].style.background).toBe("transparent");
+  expect(radios[0].style.backgroundColor).toBe("transparent");
 });
 
 test("clicking reports the next state; disabled reports nothing", () => {

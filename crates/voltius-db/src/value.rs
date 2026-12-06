@@ -1,25 +1,36 @@
 use crate::{Column, ResultSink};
 use chrono::{NaiveDateTime, SubsecRound, Timelike};
-use serde::{Serialize, Serializer};
+use serde::de::{self, Unexpected};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt::Write;
 
 const PREVIEW_BYTES: usize = 64;
+pub(crate) const TEXT_PREVIEW_BYTES: usize = 1024;
 const JS_SAFE_INT: i64 = (1 << 53) - 1;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", content = "v", rename_all = "snake_case")]
 pub enum Value {
     Null,
     Bool(bool),
     Int(i64),
-    #[serde(serialize_with = "float_wire")]
+    #[serde(serialize_with = "float_wire", deserialize_with = "float_from_wire")]
     Float(f64),
     Text(String),
     // A prefix of the value unless the run asked for whole values.
     Bytes {
         len: usize,
-        #[serde(rename = "hex", serialize_with = "hex_preview")]
+        #[serde(
+            rename = "hex",
+            serialize_with = "hex_preview",
+            deserialize_with = "bytes_from_hex"
+        )]
         data: Vec<u8>,
+    },
+    /// The first bytes of a longer text, cut on a char boundary; `len` is the whole value's byte length.
+    TextPreview {
+        len: usize,
+        text: String,
     },
 }
 
@@ -29,6 +40,13 @@ pub(crate) fn hex(data: &[u8]) -> String {
         let _ = write!(out, "{b:02x}");
     }
     out
+}
+
+pub(crate) fn opt_text(value: &Value) -> Option<String> {
+    match value {
+        Value::Null => None,
+        v => Some(v.text()),
+    }
 }
 
 // JSON has no NaN or Infinity; null would lose the value.
@@ -53,6 +71,38 @@ fn hex_preview<S: Serializer>(data: &[u8], s: S) -> Result<S::Ok, S::Error> {
     s.serialize_str(&hex(&data[..data.len().min(PREVIEW_BYTES)]))
 }
 
+fn float_from_wire<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Wire {
+        Number(f64),
+        Name(String),
+    }
+    match Wire::deserialize(d)? {
+        Wire::Number(f) => Ok(f),
+        Wire::Name(name) => [f64::NAN, f64::INFINITY, f64::NEG_INFINITY]
+            .into_iter()
+            .find(|&f| float_name(f) == Some(name.as_str()))
+            .ok_or_else(|| {
+                <D::Error as de::Error>::invalid_value(Unexpected::Str(&name), &"a number")
+            }),
+    }
+}
+
+fn bytes_from_hex<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
+    let text = String::deserialize(d)?;
+    let invalid = || <D::Error as de::Error>::invalid_value(Unexpected::Str(&text), &"hex");
+    (0..text.len())
+        .step_by(2)
+        .map(|i| {
+            let pair = text
+                .get(i..i + 2)
+                .filter(|p| p.bytes().all(|b| b.is_ascii_hexdigit()));
+            u8::from_str_radix(pair.ok_or_else(invalid)?, 16).map_err(|_| invalid())
+        })
+        .collect()
+}
+
 impl Value {
     pub fn int(v: i64) -> Self {
         if (-JS_SAFE_INT..=JS_SAFE_INT).contains(&v) {
@@ -69,10 +119,27 @@ impl Value {
         }
     }
 
-    pub(crate) fn clip(&mut self) {
-        if let Value::Bytes { data, .. } = self {
-            data.truncate(PREVIEW_BYTES);
-            data.shrink_to_fit();
+    pub(crate) fn clip(&mut self, text_limit: Option<usize>) {
+        match self {
+            Value::Bytes { data, .. } => {
+                data.truncate(PREVIEW_BYTES);
+                data.shrink_to_fit();
+            }
+            Value::Text(text) => {
+                let Some(limit) = text_limit.filter(|&limit| text.len() > limit) else {
+                    return;
+                };
+                let mut cut = limit;
+                while !text.is_char_boundary(cut) {
+                    cut -= 1;
+                }
+                let len = text.len();
+                *self = Value::TextPreview {
+                    len,
+                    text: text[..cut].to_owned(),
+                };
+            }
+            _ => {}
         }
     }
 
@@ -82,7 +149,7 @@ impl Value {
             Value::Bool(b) => b.to_string(),
             Value::Int(i) => i.to_string(),
             Value::Float(f) => float_name(*f).map_or_else(|| f.to_string(), str::to_owned),
-            Value::Text(s) => s.clone(),
+            Value::Text(s) | Value::TextPreview { text: s, .. } => s.clone(),
             Value::Bytes { data, .. } => hex(data),
         }
     }
@@ -102,7 +169,7 @@ impl Value {
             Value::Bool(b) => b.into(),
             Value::Int(i) => i.into(),
             Value::Float(f) => float_name(f).map_or_else(|| f.into(), Into::into),
-            Value::Text(s) => s.into(),
+            Value::Text(s) | Value::TextPreview { text: s, .. } => s.into(),
             Value::Bytes { data, .. } => format!("\\x{}", hex(&data)).into(),
         }
     }
@@ -181,11 +248,46 @@ mod tests {
         let json = serde_json::to_value(&value).unwrap();
         assert_eq!(json["v"]["len"], 100);
         assert_eq!(json["v"]["hex"].as_str().unwrap().len(), PREVIEW_BYTES * 2);
-        value.clip();
+        value.clip(None);
         let Value::Bytes { len, data } = value else {
             panic!("not bytes");
         };
         assert_eq!((len, data.len()), (100, PREVIEW_BYTES));
+    }
+
+    #[test]
+    fn clips_long_text_on_a_char_boundary() {
+        let mut value = Value::Text("é".repeat(600));
+        value.clip(Some(1023));
+        let Value::TextPreview { len, text } = value else {
+            panic!("not a preview");
+        };
+        assert_eq!(len, 1200);
+        assert_eq!(text.len(), 1022);
+        assert!(text.chars().all(|c| c == 'é'));
+    }
+
+    #[test]
+    fn leaves_text_alone_without_a_limit_or_under_it() {
+        let mut long = Value::Text("x".repeat(2000));
+        long.clip(None);
+        assert!(matches!(long, Value::Text(_)));
+        let mut short = Value::Text("abc".into());
+        short.clip(Some(TEXT_PREVIEW_BYTES));
+        assert_eq!(short, Value::Text("abc".into()));
+        let mut exact = Value::Text("x".repeat(TEXT_PREVIEW_BYTES));
+        exact.clip(Some(TEXT_PREVIEW_BYTES));
+        assert!(matches!(exact, Value::Text(_)));
+    }
+
+    #[test]
+    fn serializes_a_preview() {
+        let value = Value::TextPreview {
+            len: 5000,
+            text: "ab".into(),
+        };
+        let expected = serde_json::json!({"t": "text_preview", "v": {"len": 5000, "text": "ab"}});
+        assert_eq!(serde_json::to_value(&value).unwrap(), expected);
     }
 
     #[test]
@@ -202,6 +304,40 @@ mod tests {
         }
         let finite = serde_json::to_value(Value::Float(1.5)).unwrap();
         assert_eq!(finite, serde_json::json!({"t": "float", "v": 1.5}));
+    }
+
+    #[test]
+    fn wire_round_trip() {
+        let back = |v: &Value| -> Value {
+            serde_json::from_value(serde_json::to_value(v).unwrap()).unwrap()
+        };
+        for value in [
+            Value::Null,
+            Value::Bool(true),
+            Value::Int(-42),
+            Value::Float(1.5),
+            Value::Float(2.0),
+            Value::Float(f64::INFINITY),
+            Value::Float(f64::NEG_INFINITY),
+            Value::Text("héllo".into()),
+            Value::bytes(&[0, 0xab, 0xff]),
+            Value::TextPreview {
+                len: 5000,
+                text: "ab".into(),
+            },
+        ] {
+            assert_eq!(back(&value), value);
+        }
+        let Value::Float(nan) = back(&Value::Float(f64::NAN)) else {
+            panic!("not a float");
+        };
+        assert!(nan.is_nan());
+        for hex in ["zz", "+f", "abc"] {
+            let bad = serde_json::json!({"t": "bytes", "v": {"len": 1, "hex": hex}});
+            assert!(serde_json::from_value::<Value>(bad).is_err());
+        }
+        let word = serde_json::json!({"t": "float", "v": "lots"});
+        assert!(serde_json::from_value::<Value>(word).is_err());
     }
 
     #[test]
