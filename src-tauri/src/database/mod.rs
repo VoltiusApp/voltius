@@ -5,7 +5,7 @@ use crate::docker::discover::{container_address, ContainerRef};
 use crate::error::{AppError, ErrorCode};
 use crate::knock::KnockSpec;
 use crate::known_hosts::KnownHostsStore;
-use crate::port_forward::tunnel::is_unix_socket;
+use crate::port_forward::tunnel::{is_unix_socket, open_target};
 use crate::proxy::{self, ProxySpec};
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts};
 use crate::ssh::client::{
@@ -88,9 +88,13 @@ pub struct DbOpenOptions {
 }
 
 impl DbOpenOptions {
+    fn socket(&self) -> bool {
+        self.container.is_none() && is_unix_socket(&self.host)
+    }
+
     fn into_connect(self) -> ConnectOptions {
         // A Unix socket carries no TLS; PostgreSQL refuses the request there.
-        let tls_mode = if self.container.is_none() && is_unix_socket(&self.host) {
+        let tls_mode = if self.socket() {
             TlsMode::Disable
         } else {
             self.tls_mode
@@ -214,27 +218,11 @@ impl Redial {
                 host: target,
                 port: target_port,
             } => {
-                let channel = if is_unix_socket(target) {
-                    last.channel_open_direct_streamlocal(target.as_str())
-                        .await
-                        .map_err(|e| {
-                            AppError::caused(
-                                format!("Failed to open the database socket {host}"),
-                                &e,
-                            )
-                        })?
-                } else {
-                    last.channel_open_direct_tcpip(
-                        target.as_str(),
-                        *target_port as u32,
-                        "127.0.0.1",
-                        0,
-                    )
+                let channel = open_target(last, target, *target_port, 0)
                     .await
                     .map_err(|e| {
                         AppError::caused(format!("Failed to open tunnel to database {host}"), &e)
-                    })?
-                };
+                    })?;
                 Ok((Transport::Stream(Box::new(channel.into_stream())), None))
             }
         }
@@ -682,6 +670,16 @@ fn refuse_write(read_only: bool, writes: impl FnOnce() -> bool) -> Result<(), Ap
     Ok(())
 }
 
+/// libpq names the socket's directory; the server listens on `.s.PGSQL.<port>` inside it.
+fn socket_file(engine: Engine, path: &str, port: u16) -> String {
+    let file = path.rsplit('/').next().unwrap_or_default();
+    if matches!(engine, Engine::Postgres) && !file.starts_with(".s.PGSQL.") {
+        format!("{}/.s.PGSQL.{port}", path.trim_end_matches('/'))
+    } else {
+        path.to_string()
+    }
+}
+
 async fn dial(
     options: &DbOpenOptions,
     jumps: &[JumpHostConnect],
@@ -692,18 +690,16 @@ async fn dial(
     if matches!(options.engine, Engine::Sqlite) {
         return Ok((Transport::Tcp, Redial::Direct, Vec::new()));
     }
-    let socket = options.container.is_none() && is_unix_socket(&options.host);
+    let socket = options.socket();
     if socket && matches!(options.engine, Engine::Mssql) {
         return Err("SQL Server does not listen on a Unix socket".into());
     }
     let step = progress.step;
     progress.knocking(&route);
     if jumps.is_empty() {
-        if options.container.is_some() {
-            return Err("A container target needs the host it runs on as jump host".into());
-        }
-        if socket {
-            return Err("A socket target needs the host it runs on as jump host".into());
+        if options.container.is_some() || socket {
+            let target = if socket { "socket" } else { "container" };
+            return Err(format!("A {target} target needs the host it runs on as jump host").into());
         }
         let route = HopRoute {
             proxy: proxy::resolve_spec(route.proxy.as_ref(), &options.host, options.port).await,
@@ -745,12 +741,10 @@ async fn dial(
             let detail = format!("{} → {ip}:{}", container.name, container.port);
             (ip, container.port, (SshStep::ResolvingContainer, detail))
         }
-        // A socket is opened on the last jump host, where the database runs.
-        None if socket => (
-            options.host.clone(),
-            options.port,
-            (SshStep::OpeningSocket, options.host.clone()),
-        ),
+        None if socket => {
+            let path = socket_file(options.engine, &options.host, options.port);
+            (path.clone(), options.port, (SshStep::OpeningSocket, path))
+        }
         None => (
             options.host.clone(),
             options.port,
@@ -1948,60 +1942,6 @@ mod tests {
         );
     }
 
-    /// Accepts any password and echoes four bytes on each socket channel, noting what was opened.
-    struct SocketEcho(Arc<std::sync::Mutex<Vec<String>>>);
-
-    impl russh::server::Handler for SocketEcho {
-        type Error = russh::Error;
-
-        async fn auth_password(
-            &mut self,
-            _user: &str,
-            _password: &str,
-        ) -> Result<russh::server::Auth, Self::Error> {
-            Ok(russh::server::Auth::Accept)
-        }
-
-        async fn channel_open_direct_streamlocal(
-            &mut self,
-            channel: russh::Channel<russh::server::Msg>,
-            socket_path: &str,
-            reply: russh::server::ChannelOpenHandle,
-            _session: &mut russh::server::Session,
-        ) -> Result<(), Self::Error> {
-            self.0
-                .lock()
-                .unwrap()
-                .push(format!("streamlocal {socket_path}"));
-            reply.accept().await;
-            tokio::spawn(async move {
-                let mut stream = channel.into_stream();
-                let mut buf = [0; 4];
-                if stream.read_exact(&mut buf).await.is_ok() {
-                    let _ = stream.write_all(&buf).await;
-                }
-            });
-            Ok(())
-        }
-
-        async fn channel_open_direct_tcpip(
-            &mut self,
-            _channel: russh::Channel<russh::server::Msg>,
-            host: &str,
-            port: u32,
-            _originator_address: &str,
-            _originator_port: u32,
-            reply: russh::server::ChannelOpenHandle,
-            _session: &mut russh::server::Session,
-        ) -> Result<(), Self::Error> {
-            self.0.lock().unwrap().push(format!("tcpip {host}:{port}"));
-            reply
-                .reject(russh::ChannelOpenFailure::AdministrativelyProhibited)
-                .await;
-            Ok(())
-        }
-    }
-
     fn socket_options(host: &str) -> DbOpenOptions {
         serde_json::from_value(serde_json::json!({
             "engine": "mariadb",
@@ -2215,9 +2155,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_socket_target_opens_streamlocal_on_the_last_hop() {
-        use crate::port_forward::test_ssh::serve_one;
+        use crate::port_forward::test_ssh::{serve_one, Recorder};
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let jump_port = serve_one(Default::default(), SocketEcho(Arc::clone(&seen))).await;
+        let jump_port = serve_one(Default::default(), Recorder(Arc::clone(&seen))).await;
         let jump = JumpHostConnect {
             host: "127.0.0.1".into(),
             port: jump_port,
@@ -2253,11 +2193,10 @@ mod tests {
         let Transport::Stream(mut stream) = transport else {
             panic!("a socket target must be tunnelled");
         };
-        stream.write_all(b"ping").await.unwrap();
-        let mut echoed = [0; 4];
-        stream.read_exact(&mut echoed).await.unwrap();
+        let mut answer = [0; 2];
+        stream.read_exact(&mut answer).await.unwrap();
 
-        assert_eq!(&echoed, b"ping");
+        assert_eq!(&answer, b"OK");
         assert_eq!(tunnel.len(), 1);
 
         // Every further database on the host goes through the same socket.
@@ -2313,6 +2252,17 @@ mod tests {
             panic!("SQL Server has no Unix socket");
         };
         assert!(err.to_string().contains("SQL Server"), "{err}");
+    }
+
+    #[test]
+    fn a_postgres_socket_directory_opens_its_port_file() {
+        let pg = |path| socket_file(Engine::Postgres, path, 5433);
+        let file = "/var/run/postgresql/.s.PGSQL.5433";
+        assert_eq!(pg("/var/run/postgresql"), file);
+        assert_eq!(pg("/var/run/postgresql/"), file);
+        assert_eq!(pg("/tmp/.s.PGSQL.5432"), "/tmp/.s.PGSQL.5432");
+        let mariadb = socket_file(Engine::Mariadb, "/run/mysqld/mysqld.sock", 3306);
+        assert_eq!(mariadb, "/run/mysqld/mysqld.sock");
     }
 
     #[test]
