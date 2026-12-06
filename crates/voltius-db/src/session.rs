@@ -4,7 +4,9 @@ use crate::describe::{describe_schema, describe_table, TableDetails};
 use crate::design::{self, DesignOutcome, DesignRun};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
 use crate::import::{self, CsvRows, ImportProgress, ImportRequest, ImportSummary};
+use crate::monitor::{self, EndMode, EndOutcome, EndTarget, ServerActivity};
 use crate::objects;
+use crate::principals::{self, Grant, PrincipalChange, PrincipalId, PrincipalKind, UsersOverview};
 use crate::restore::{self, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary};
 use crate::sql::{
     controls_transaction, edit_source, explain_sql, is_read_only_statement, EditSource,
@@ -102,6 +104,28 @@ pub trait Session: Send {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(RestoreProgress) + Send),
     ) -> Result<RestoreSummary, DbError>;
+    async fn server_activity(&mut self) -> Result<ServerActivity, DbError>;
+    /// Acts only while `target` still matches the session its snapshot listed.
+    async fn end_session(
+        &mut self,
+        target: &EndTarget,
+        mode: EndMode,
+    ) -> Result<EndOutcome, DbError>;
+    async fn principals(&mut self) -> Result<UsersOverview, DbError>;
+    /// `kind` `Login`: a SQL Server login with no user in this database.
+    async fn principal_grants(
+        &mut self,
+        id: &PrincipalId,
+        kind: PrincipalKind,
+    ) -> Result<Vec<Grant>, DbError>;
+    /// What `change_principal` runs, with any password masked.
+    async fn principal_statements(
+        &mut self,
+        change: &PrincipalChange,
+    ) -> Result<Vec<String>, DbError>;
+    async fn change_principal(&mut self, change: &PrincipalChange) -> Result<(), DbError>;
+    /// The server's id for this connection, read once at connect.
+    fn backend_id(&self) -> Option<i64>;
     async fn run_design(
         &mut self,
         run: &DesignRun,
@@ -560,6 +584,15 @@ pub(crate) async fn bound_rows<D: Driver>(
     let affected = out.finish(Instant::now()).rows_affected;
     let last = collected.results.pop().map(|(_, rows)| rows);
     Ok((last.unwrap_or_default(), affected))
+}
+
+// A refused catalog read becomes a note; a broken connection still fails the read.
+pub(crate) fn settled<T>(result: Result<T, DbError>) -> Result<Result<T, DbError>, DbError> {
+    use DbErrorKind::*;
+    match result {
+        Err(e) if matches!(e.kind, Network | Closed | Timeout | Cancelled) => Err(e),
+        other => Ok(other),
+    }
 }
 
 // SQL Server reports a statement's own count as a row; the others as the affected count.
@@ -1145,6 +1178,7 @@ pub(crate) struct Conn<D> {
     canceller: Canceller,
     types: std::collections::HashMap<TypesKey, ColumnTypes>,
     tx: TxState,
+    backend_id: Option<i64>,
 }
 
 impl<D: Driver> Conn<D> {
@@ -1157,6 +1191,7 @@ impl<D: Driver> Conn<D> {
             canceller,
             types: std::collections::HashMap::new(),
             tx: TxState::default(),
+            backend_id: None,
         }
     }
 
@@ -1164,6 +1199,10 @@ impl<D: Driver> Conn<D> {
     fn step(&self) -> Option<Guard> {
         let wrap = self.tx.open && self.engine == Engine::Postgres;
         wrap.then(|| Guard::Step(Step::savepoint(self.engine)))
+    }
+
+    pub(crate) fn with_backend_id(self, backend_id: Option<i64>) -> Self {
+        Self { backend_id, ..self }
     }
 
     /// Generated reads run like a read-only host's queries: in a transaction that always rolls back.
@@ -1587,6 +1626,63 @@ impl<D: Driver> Session for Conn<D> {
         ))
     }
 
+    async fn server_activity(&mut self) -> Result<ServerActivity, DbError> {
+        monitor::check_supported(self.engine)?;
+        reading!(self, |driver, engine| monitor::activity(driver, engine))
+    }
+
+    async fn end_session(
+        &mut self,
+        target: &EndTarget,
+        mode: EndMode,
+    ) -> Result<EndOutcome, DbError> {
+        self.writable()?;
+        monitor::refuse_end(self.engine, self.backend_id, target)?;
+        gated!(self, |driver, engine| monitor::end(
+            driver, engine, target, mode
+        ))
+    }
+
+    async fn principals(&mut self) -> Result<UsersOverview, DbError> {
+        principals::check_supported(self.engine)?;
+        reading!(self, |driver, engine| principals::overview(driver, engine))
+    }
+
+    async fn principal_grants(
+        &mut self,
+        id: &PrincipalId,
+        kind: PrincipalKind,
+    ) -> Result<Vec<Grant>, DbError> {
+        principals::check_supported(self.engine)?;
+        reading!(self, |driver, engine| principals::grants(
+            driver, engine, id, kind
+        ))
+    }
+
+    async fn principal_statements(
+        &mut self,
+        change: &PrincipalChange,
+    ) -> Result<Vec<String>, DbError> {
+        principals::check_supported(self.engine)?;
+        let prepared = reading!(self, |driver, engine| principals::prepare(
+            driver, engine, change, true
+        ));
+        prepared.map_err(|e| principals::redacted(self.engine, change, e))
+    }
+
+    async fn change_principal(&mut self, change: &PrincipalChange) -> Result<(), DbError> {
+        self.writable()?;
+        principals::check_supported(self.engine)?;
+        let changed = gated!(self, |driver, engine| principals::apply(
+            driver, engine, change
+        ));
+        changed.map_err(|e| principals::redacted(self.engine, change, e))
+    }
+
+    fn backend_id(&self) -> Option<i64> {
+        self.backend_id
+    }
+
     async fn run_design(
         &mut self,
         run: &DesignRun,
@@ -1894,6 +1990,7 @@ pub(crate) mod tests {
         /// Column-type lookups find no table.
         pub(crate) no_columns: bool,
         pub(crate) affected: u64,
+        /// One row per answered query; a bound query's cells split at `|`, `NULL` read as null.
         pub(crate) answers: Vec<(&'static str, &'static str)>,
         /// Statements that fail once each time they are listed.
         pub(crate) failing: Vec<&'static str>,
@@ -1935,7 +2032,11 @@ pub(crate) mod tests {
             _: &[Option<String>],
             out: &mut Out<'_>,
         ) -> Result<(), DbError> {
-            let answer = |cells: &[&str]| cells.iter().map(|c| Value::Text((*c).into())).collect();
+            let cell = |c: &&str| match *c {
+                "NULL" => Value::Null,
+                text => Value::Text(text.into()),
+            };
+            let answer = |cells: &[&str]| cells.iter().map(cell).collect();
             let types = [
                 "pragma_table_xinfo",
                 "pg_attribute",
@@ -1949,7 +2050,7 @@ pub(crate) mod tests {
                 out.push(|| answer(&["main"]));
             } else if let Some(&(_, given)) = self.answers.iter().find(|(q, _)| *q == sql) {
                 out.begin(Vec::new());
-                out.push(|| answer(&[given]));
+                out.push(|| answer(&given.split('|').collect::<Vec<_>>()));
             } else {
                 self.log.push(sql.to_owned());
                 out.affected(self.affected);
@@ -2000,6 +2101,24 @@ pub(crate) mod tests {
         assert_eq!(count_value(Some(Value::Float(2.0e6))), Some(2_000_000));
         assert_eq!(count_value(Some(Value::Null)), None);
         assert_eq!(count_value(None), None);
+    }
+
+    #[test]
+    fn only_a_broken_connection_fails_a_catalog_read() {
+        for kind in [DbErrorKind::Other, DbErrorKind::Auth, DbErrorKind::Syntax] {
+            let refused = settled::<()>(Err(DbError::new(kind, "no")));
+            assert!(refused.unwrap().is_err(), "{kind:?}");
+        }
+        for kind in [
+            DbErrorKind::Network,
+            DbErrorKind::Closed,
+            DbErrorKind::Timeout,
+        ] {
+            assert!(
+                settled::<()>(Err(DbError::new(kind, "lost"))).is_err(),
+                "{kind:?}"
+            );
+        }
     }
 
     #[tokio::test]
@@ -2206,15 +2325,12 @@ pub(crate) mod tests {
         "SELECT pg_catalog.set_config('search_path', '\"$user\", public', false)";
 
     async fn described_with(failing: Vec<&'static str>) -> (Conn<Script>, Result<(), DbError>) {
-        let mut opts = crate::sqlite::test_options(None, false);
-        opts.engine = Engine::Postgres;
         let driver = Script {
             answers: vec![(NAMESPACE, "1"), ("SHOW search_path", PATH)],
             failing,
             ..Script::default()
         };
-        let gate = Gate::default();
-        let mut conn = Conn::new(&opts, driver, gate.clone(), Canceller::closing(gate));
+        let mut conn = scripted_on(Engine::Postgres, driver);
         let cancel = AtomicBool::new(false);
         let mut ignore = |_: usize| {};
         let described = conn.describe_schema("public", &[], &cancel, &mut ignore);
@@ -2248,6 +2364,160 @@ pub(crate) mod tests {
         let mut sink = Collected::default();
         let after = conn.execute("SELECT 1", &EXEC, &mut sink).await;
         assert_eq!(after.unwrap_err().kind, DbErrorKind::Closed);
+    }
+
+    fn conn_on(engine: Engine, read_only: bool) -> Conn<Script> {
+        let mut conn = scripted_on(engine, Script::default());
+        conn.read_only = read_only;
+        conn
+    }
+
+    fn end_target(id: i64) -> EndTarget {
+        EndTarget {
+            id,
+            started: None,
+            user: None,
+            host: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_read_only_host_lists_activity_but_ends_nothing() {
+        let mut conn = conn_on(Engine::Postgres, true).with_backend_id(Some(7));
+        assert_eq!(conn.backend_id(), Some(7));
+        for mode in [EndMode::Cancel, EndMode::Terminate] {
+            let refused = conn.end_session(&end_target(42), mode).await.unwrap_err();
+            assert_eq!(refused.kind, DbErrorKind::ReadOnly);
+        }
+        assert!(conn.driver.as_ref().unwrap().log.is_empty());
+        conn.server_activity().await.unwrap();
+        let log = &conn.driver.as_ref().unwrap().log;
+        assert_eq!(
+            log.first().map(String::as_str),
+            Some("BEGIN TRANSACTION READ ONLY")
+        );
+        assert_eq!(log.last().map(String::as_str), Some("ROLLBACK"));
+    }
+
+    #[tokio::test]
+    async fn a_session_never_ends_itself() {
+        let mut conn = conn_on(Engine::Postgres, false).with_backend_id(Some(42));
+        let refused = conn.end_session(&end_target(42), EndMode::Terminate).await;
+        assert_eq!(refused.unwrap_err().kind, DbErrorKind::Other);
+        assert!(conn.driver.as_ref().unwrap().log.is_empty());
+    }
+
+    #[tokio::test]
+    async fn sqlite_has_no_server_activity() {
+        let mut conn = conn_on(Engine::Sqlite, false);
+        assert_eq!(conn.backend_id(), None);
+        let activity = conn.server_activity().await.unwrap_err();
+        assert_eq!(activity.kind, DbErrorKind::Unsupported);
+        let ended = conn.end_session(&end_target(1), EndMode::Cancel).await;
+        assert_eq!(ended.unwrap_err().kind, DbErrorKind::Unsupported);
+        assert!(conn.driver.as_ref().unwrap().log.is_empty());
+    }
+
+    fn drop_principal(name: &str, host: Option<&str>) -> PrincipalChange {
+        let id = PrincipalId {
+            name: name.into(),
+            host: host.map(Into::into),
+        };
+        PrincipalChange::Drop {
+            id,
+            principal: PrincipalKind::User,
+        }
+    }
+
+    fn identified(engine: Engine, answer: (&'static str, &'static str)) -> Conn<Script> {
+        let driver = Script {
+            answers: vec![answer],
+            ..Script::default()
+        };
+        scripted_on(engine, driver)
+    }
+
+    const PG_IDENTITY: (&str, &str) = ("SELECT current_user::text", "alice");
+    const MYSQL_IDENTITY: (&str, &str) = ("SELECT CURRENT_USER()", "root@%");
+
+    #[tokio::test]
+    async fn a_read_only_host_previews_principal_changes_but_makes_none() {
+        let mut conn = conn_on(Engine::Postgres, true);
+        let change = drop_principal("bob", None);
+        let refused = conn.change_principal(&change).await.unwrap_err();
+        assert_eq!(refused.kind, DbErrorKind::ReadOnly);
+        assert!(conn.driver.as_ref().unwrap().log.is_empty());
+        let preview = conn.principal_statements(&change).await.unwrap();
+        assert_eq!(preview, ["DROP ROLE \"bob\""]);
+    }
+
+    #[tokio::test]
+    async fn sqlite_has_no_principals() {
+        let mut conn = conn_on(Engine::Sqlite, false);
+        let listed = conn.principals().await.unwrap_err();
+        assert_eq!(listed.kind, DbErrorKind::Unsupported);
+        let id = PrincipalId {
+            name: "u".into(),
+            host: None,
+        };
+        let grants = conn.principal_grants(&id, PrincipalKind::User).await;
+        let grants = grants.unwrap_err();
+        assert_eq!(grants.kind, DbErrorKind::Unsupported);
+        let changed = conn.change_principal(&drop_principal("u", None)).await;
+        assert_eq!(changed.unwrap_err().kind, DbErrorKind::Unsupported);
+        assert!(conn.driver.as_ref().unwrap().log.is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_connected_account_is_refused_before_any_change_runs() {
+        let mut conn = identified(Engine::Postgres, PG_IDENTITY);
+        let refused = conn.change_principal(&drop_principal("alice", None)).await;
+        assert_eq!(refused.unwrap_err().kind, DbErrorKind::Other);
+        let mut mysql = identified(Engine::Mysql, MYSQL_IDENTITY);
+        let lock = PrincipalChange::SetLogin {
+            id: PrincipalId {
+                name: "root".into(),
+                host: Some("%".into()),
+            },
+            principal: PrincipalKind::User,
+            enabled: false,
+        };
+        assert!(mysql.change_principal(&lock).await.is_err());
+        for log in [
+            &conn.driver.as_ref().unwrap().log,
+            &mysql.driver.as_ref().unwrap().log,
+        ] {
+            assert!(log.is_empty(), "{log:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_postgres_change_runs_in_its_own_transaction() {
+        let mut conn = identified(Engine::Postgres, PG_IDENTITY);
+        conn.change_principal(&drop_principal("bob", None))
+            .await
+            .unwrap();
+        let log = &conn.driver.as_ref().unwrap().log;
+        assert_eq!(log, &["probe", "BEGIN", "DROP ROLE \"bob\"", "COMMIT"]);
+    }
+
+    #[tokio::test]
+    async fn a_mysql_change_is_one_statement_and_never_commits_the_users_transaction() {
+        let mut conn = identified(Engine::Mysql, MYSQL_IDENTITY);
+        let change = drop_principal("u@h", Some("%"));
+        conn.change_principal(&change).await.unwrap();
+        let log = &conn.driver.as_ref().unwrap().log;
+        assert_eq!(log, &["probe", "DROP USER 'u@h'@'%'"]);
+
+        let open = Script {
+            answers: vec![MYSQL_IDENTITY],
+            open: true,
+            ..Script::default()
+        };
+        let mut conn = scripted_on(Engine::Mysql, open);
+        let refused = conn.change_principal(&change).await.unwrap_err();
+        assert!(refused.message.contains("open transaction"), "{refused:?}");
+        assert_eq!(conn.driver.as_ref().unwrap().log, ["probe"]);
     }
 
     #[tokio::test]
