@@ -269,7 +269,9 @@
       "tableActions": "Tablo işlemleri",
       "objectActions": "Nesne eylemleri",
       "running_one": "{{table}} dışa aktarılıyor: {{n}} satır",
-      "running_other": "{{table}} dışa aktarılıyor: {{n}} satır"
+      "running_other": "{{table}} dışa aktarılıyor: {{n}} satır",
+      "cellsCut_one": "{{n}} değer Excel'in 32.767 karakter sınırını aştığı için kısaltıldı.",
+      "cellsCut_other": "{{n}} değer Excel'in 32.767 karakter sınırını aştığı için kısaltıldı."
     },
     "tabs": {
       "untitled": "Sorgu {{n}}",
@@ -286,7 +288,13 @@
         "importRunningMessage": "\"{{name}}\" hâlâ içe aktarıyor. Sekmeyi kapatmak içe aktarmayı iptal eder ve hiçbir şey yazılmaz.",
         "stagedTitle": "Bekleyen değişiklikler atılsın mı?",
         "stagedMessage": "\"{{name}}\" hiç uygulanmamış değişiklikler içeriyor. Sekmeyi kapatmak bunları atar.",
-        "confirm": "Sekmeyi kapat"
+        "designTitle": "Tablo değişiklikleri atılsın mı?",
+        "designMessage": "\"{{name}}\" hiç uygulanmamış tablo değişiklikleri içeriyor. Sekmeyi kapatmak bunları atar.",
+        "confirm": "Sekmeyi kapat",
+        "designRunningTitle": "Tablo değişikliği durdurulsun mu?",
+        "designRunningMessage": "\"{{name}}\" hâlâ tablo değişikliklerini uyguluyor. Sekmeyi kapatmak bunları iptal eder; MySQL ve MariaDB'de zaten çalışmış ifadeler kalır.",
+        "toolRunningTitle": "Çalışan araç durdurulsun mu?",
+        "toolRunningMessage": "\"{{name}}\" hâlâ çalışıyor. Sekmeyi kapatmak onu iptal eder."
       },
       "onDatabase": "{{name}}, {{database}} içinde"
     },
@@ -379,7 +387,8 @@
       "views": {
         "data": "Veri",
         "structure": "Yapı",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "İlişkiler"
       },
       "refresh": "Yenile",
       "refreshTip": "Bu görünümü yeniden yükle",
@@ -417,7 +426,10 @@
         "columns": "Sütunlar",
         "definition": "Tanım",
         "kind": "Çeşit",
-        "timing": "Zamanlama"
+        "timing": "Zamanlama",
+        "table": "Tablo",
+        "rules": "Kurallar",
+        "constraint": "Kısıtlama"
       },
       "flag": {
         "primaryKey": "PK",
@@ -465,7 +477,17 @@
       "searchAll": "Tüm {{n}} satırda “{{text}}” ara",
       "searchAllNoCount": "Tüm satırlarda “{{text}}” ara",
       "approx": "~{{n}}",
-      "needsConnection": "Önce veritabanına bağlanın."
+      "needsConnection": "Önce veritabanına bağlanın.",
+      "relations": {
+        "references": "Başvurduğu tablolar",
+        "referencedBy": "Başvuran tablolar",
+        "none": "Bu tablodan çıkan ya da bu tabloya gelen yabancı anahtar yok.",
+        "viewHasNone": "Görünümlerin yabancı anahtarı olmaz.",
+        "summary": "Başvurduğu: {{references}} · Başvuran: {{referencedBy}}",
+        "loading": "Bu tabloyu gösteren yabancı anahtarlar okunuyor…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {
@@ -742,7 +764,8 @@
         "readOnly": "Kullanılamaz: bu bağlantı salt okunur",
         "disconnected": "Önce veritabanına bağlanın",
         "engine": "Bu veritabanı motorunda kullanılamaz",
-        "noDatabaseTab": "Önce bir veritabanı sekmesi açın"
+        "noDatabaseTab": "Önce bir veritabanı sekmesi açın",
+        "desktopOnly": "Masaüstünde kullanılabilir"
       },
       "file": {
         "none": "Dosya seçilmedi",
@@ -759,9 +782,42 @@
         "title": "Verileri karşılaştır",
         "description": "Bir tablonun satırlarını iki veritabanı arasında karşılaştırın ve birini diğerine uyduran SQL'i alın"
       },
+      "er": {
+        "title": "ER diyagramı",
+        "description": "Tablolar ve yabancı anahtarları bir diyagram olarak",
+        "reading": "Tablolar okunuyor…",
+        "progress": "Tablolar okunuyor: {{done}} / {{total}}",
+        "find": "Tablo bul",
+        "notFound": "Gösterilen hiçbir tablo eşleşmiyor",
+        "keysOnly": "Yalnızca anahtarlar",
+        "tables": "Tablolar",
+        "all": "Tümü",
+        "none": "Hiçbiri",
+        "related": "İlişkisi olanlar",
+        "showing_one": "{{total}} tablodan {{shown}} tanesi gösteriliyor",
+        "showing_other": "{{total}} tablodan {{shown}} tanesi gösteriliyor",
+        "zoomIn": "Yakınlaştır",
+        "zoomOut": "Uzaklaştır",
+        "actualSize": "Gerçek boyut",
+        "fit": "Ekrana sığdır",
+        "reset": "Yerleşimi sıfırla",
+        "export": "SVG olarak dışa aktar",
+        "exported": "Dışa aktarıldı",
+        "empty": "Gösterilecek tablo yok",
+        "more": "+{{n}} tane daha",
+        "cancelled": "Okuma iptal edildi.",
+        "desktopOnly": "ER diyagramı masaüstünde kullanılabilir.",
+        "show": "ER diyagramında göster",
+        "layoutFailed": "Diyagram yerleşimi yüklenemedi.",
+        "addHidden": "{{name}} eklemek için Enter tuşuna basın"
+      },
       "copyTable": {
         "title": "Tabloyu kopyala",
         "description": "Bir tablonun yapısını ve satırlarını bu bağlantıda ya da başka birinde başka bir veritabanına veya şemaya kopyala"
+      },
+      "newTable": {
+        "title": "Yeni tablo",
+        "description": "Yeni bir tablo tasarlayın: sütunlar, anahtarlar ve dizinler."
       },
       "writes": {
         "cascades": "{{table}} tablosunun satırlarını silmek, {{tables}} içinde onlara başvuran satırları da siler (ON DELETE CASCADE).",
@@ -859,13 +915,19 @@
       },
       "note": {
         "sqliteRebuild": "SQLite bu değişikliği yerinde yapamaz: tablonun elle yeniden oluşturulması gerekir, bu yüzden bunun için SQL yazılmaz",
+        "sqliteRebuildLoses": "Bu SQLite tablosunu yeniden oluşturmak {{features}} kaybına yol açar; Voltius bunları henüz aktaramıyor. Bu değişikliği bunun yerine SQL ile yapın.",
         "generatedColumn": "Üretilen ve kimlik sütunlarındaki değişiklikler betiğe eklenmez: bunları elle yapın",
         "unnamedConstraint": "Adsız bir kısıt adıyla silinemez: bunun için SQL yazılmaz",
         "indexNotRebuilt": "{{name}} dizini {{method}} kullanıyor ve SQL tarafından yeniden oluşturulmaz",
         "notNullOnExistingRows": "Satırlarda zaten NULL varsa {{column}} sütununu NOT NULL yapmak başarısız olur",
         "addNotNullWithoutDefault": "Tabloda satır varsa varsayılanı olmayan NOT NULL {{column}} sütununu eklemek başarısız olur",
         "dropsColumnData": "{{column}} sütununu verileriyle birlikte siler, bu yüzden bu değişiklik işaretsiz başlar",
-        "typeMissing": "Hedefte olmayan {{name}} türünü kullanır: önce orada {{name}} türünü oluşturun"
+        "typeMissing": "Hedefte olmayan {{name}} türünü kullanır: önce orada {{name}} türünü oluşturun",
+        "implicitCommit": "MySQL ve MariaDB her ifadeyi ayrı ayrı işler: biri başarısız olursa öncekiler uygulanmış olarak kalır.",
+        "dependentViews": "Bu tabloyu okuyan görünümler çalışmayı bırakabilir veya değişikliği engelleyebilir: {{views}}.",
+        "renameThenChange": "{{column}} yeniden adlandırılıyor ve başka bir nesne onu hâlâ kullanırken başka yönlerden de değiştiriliyor. Önce yeniden adlandırmayı, ardından diğer değişiklikleri uygulayın.",
+        "referencingTypeMismatch": "{{table}}.{{column}} üzerindeki yabancı anahtar yeniden eklenemez: sütun, başvurduğu türle artık eşleşmez. Önce {{table}}.{{column}} sütununu aynı türe değiştirin.",
+        "referencedFromOtherSchemas": "Diğer şemalardaki yabancı anahtarlar bu tabloyu gösteriyor ve ayarlanmıyor: {{tables}}."
       },
       "dropsTitle": "Veriler silinsin mi?",
       "dropsTables_one": "SQL {{n}} tabloyu verileriyle birlikte siler.",
@@ -1011,6 +1073,112 @@
       "replaceMessage": "Önce {{table}} tablosunun tüm mevcut satırları silinir, ardından kaynağın satırları kopyalanır.",
       "noOthers": "Kopyalanacak veritabanı yok: başka bir veritabanına bağlanın ya da bu bağlantıda daha fazla veritabanı gösterin",
       "planAgain": "Yeniden planla"
+    },
+    "design": {
+      "edit": "Yapıyı düzenle",
+      "reason": {
+        "mobile": "Tablo tasarımcısı masaüstünde kullanılabilir.",
+        "readOnly": "Bu sunucu salt okunur.",
+        "disconnected": "Önce veritabanına bağlanın.",
+        "view": "Görünümler burada düzenlenemez.",
+        "transaction": "Önce açık işlemi commit edin veya geri alın.",
+        "identitySqlite": "SQLite bir sütunu yalnızca INTEGER PRIMARY KEY olduğunda kendisi numaralandırır",
+        "identityMssql": "SQL Server mevcut bir sütuna kimlik (IDENTITY) ekleyemez veya kaldıramaz",
+        "notEditable": "Voltius bunu henüz düzenleyemiyor; olduğu gibi kalır.",
+        "commentSqlite": "SQLite'ta açıklama yok",
+        "onePrimaryKey": "Tablonun zaten bir birincil anahtarı var",
+        "pickTableFirst": "Önce başvurulan tabloyu seçin",
+        "busy": "Çalışan sorgunun, dışa aktarmanın veya aracın bitmesini bekleyin",
+        "generated": "Oluşturulan sütun: tanımı burada değiştirilemez."
+      },
+      "tableName": "Tablo adı",
+      "reviewApply": "Gözden geçir ve uygula",
+      "reviewTip": "Çalışmadan önce SQL'i gör ({{keys}})",
+      "noChanges": "Henüz değişiklik yok",
+      "defaultHint": "Veritabanının beklediği biçimde bir SQL ifadesi: tırnak içinde 'metin', 0, now()",
+      "pickType": "Yaygın türler",
+      "pickColumns": "Sütun seçin",
+      "pickTable": "Tablo seçin",
+      "restore": "Geri getir",
+      "move": "Sıralamak için sürükleyin",
+      "placeholder": {
+        "table": "table_name",
+        "column": "column_name",
+        "type": "tür",
+        "default": "varsayılan yok",
+        "comment": "Tablo açıklaması",
+        "autoName": "Adını veritabanı verir",
+        "expression": "price > 0",
+        "index": "index_name"
+      },
+      "section": {
+        "primaryKey": "Birincil anahtar",
+        "unique": "Benzersiz",
+        "foreignKey": "Yabancı anahtarlar",
+        "check": "Denetimler (CHECK)"
+      },
+      "head": {
+        "notNull": "Not null",
+        "default": "Varsayılan",
+        "identity": "Kimlik",
+        "comment": "Açıklama",
+        "references": "Başvurduğu",
+        "referencedColumns": "Hedef sütunlar",
+        "onDelete": "Silinince",
+        "onUpdate": "Güncellenince",
+        "expression": "İfade",
+        "unique": "Benzersiz"
+      },
+      "add": {
+        "column": "Sütun ekle",
+        "primaryKey": "Birincil anahtar ekle",
+        "unique": "Benzersiz anahtar ekle",
+        "foreignKey": "Yabancı anahtar ekle",
+        "check": "CHECK ekle",
+        "index": "Dizin ekle"
+      },
+      "issue": {
+        "tableName": "Tabloya ad verin",
+        "noColumns": "En az bir sütun ekleyin",
+        "columnName": "Her sütunun bir adı olmalı",
+        "identityDefault": "Kimlik sütununun varsayılan değeri olamaz",
+        "duplicateName": "İki öğe aynı ada sahip",
+        "noKeyColumns": "Her anahtarın ve dizinin sütunları olmalı",
+        "foreignKeyColumns": "Her yabancı anahtar için tabloyu ve sütun sayısı kadar hedef sütunu seçin",
+        "checkExpression": "Her CHECK bir ifade gerektirir",
+        "indexName": "Her dizinin bir adı olmalı"
+      },
+      "rename": {
+        "table": "{{from}} tablosu {{to}} olarak yeniden adlandırıldı",
+        "column": "{{from}} sütunu {{to}} olarak yeniden adlandırıldı",
+        "constraint": "{{from}} kısıtı {{to}} olarak yeniden adlandırıldı",
+        "index": "{{from}} dizini {{to}} olarak yeniden adlandırıldı"
+      },
+      "note": {
+        "dropsColumnData": "{{column}} sütununu verileriyle birlikte siler"
+      },
+      "review": {
+        "title": "{{table}} değişikliklerini gözden geçir",
+        "changes": "Değişiklikler",
+        "alsoChanges": "{{tables}} tablolarının yabancı anahtarlarını da değiştirir",
+        "rebuild": "SQLite bu değişikliği yerinde yapamaz: satırlar tek bir işlemde {{table}} tablosunun yerini alan yeni bir tabloya kopyalanır.",
+        "transactional": "Tek bir işlemde çalışır.",
+        "nothing": "Çalıştırılacak bir şey yok: tablo zaten böyle.",
+        "scriptTab": "{{table}} değişiklikleri",
+        "productionMessage": "{{table}} değişiklikleri {{name}} ({{environment}}) üzerinde çalışacak.",
+        "dropsTitle": "Sütun verileri silinsin mi?",
+        "dropsMessage": "Verileriyle birlikte silinir: {{columns}}.",
+        "rebuildTitle": "{{table}} yeniden oluşturulsun mu?",
+        "rebuildMessage": "{{table}} satırları, onun yerini alan yeni bir tabloya kopyalanır."
+      },
+      "outcome": {
+        "partial": "Çalışan ifadeler: {{done}}/{{total}}, ardından biri başarısız oldu. Çalışanlar uygulanmış olarak kalır.",
+        "nothingRan": "İlk ifade başarısız oldu, hiçbir şey değişmedi.",
+        "ran": "Çalıştı",
+        "notRun": "Çalışmadı",
+        "openRemaining": "Kalanı sorgu olarak aç",
+        "remainingTab": "{{table}} için kalan değişiklikler"
+      }
     }
   }
 }

@@ -1,7 +1,7 @@
 import type { Connection, DatabaseSettings, TerminalSession } from "@/types";
 import type { DbColumn, DbDatabases, DbSchemaTree, dbSplit } from "@/services/database";
 import type { DbResult } from "@/stores/databaseStore";
-import { formatResults, hasBytePreviews, insertTarget, jsonValue, type ResultExportFormat } from "@/lib/database/export";
+import { formatResults, hasBytePreviews, insertTarget, jsonValue, type TextResultFormat } from "@/lib/database/export";
 import { tableSelectSql, type TableRef } from "@/lib/database/sql";
 import type { DraftMode } from "@/lib/database/draft";
 import type { RequestedChange, StagedSummary } from "@/lib/database/editing";
@@ -82,7 +82,7 @@ export type PluginDatabaseExportSource =
   | { sql: string };
 
 export interface PluginDatabaseExport {
-  format: ResultExportFormat;
+  format: TextResultFormat;
   rows: number;
   truncated: boolean;
   /** Binary values arrive as a preview of their first bytes, not whole. */
@@ -162,7 +162,7 @@ export function createDatabasesAPI(ports: DatabasePorts) {
       return { columns, rows: rows.map((r) => r.map(jsonValue)), truncated, elapsedMs };
     },
 
-    async export(sessionId: string, source: PluginDatabaseExportSource, format: ResultExportFormat, database?: string): Promise<PluginDatabaseExport> {
+    async export(sessionId: string, source: PluginDatabaseExportSource, format: TextResultFormat, database?: string): Promise<PluginDatabaseExport> {
       const { engine } = connected(sessionId);
       let ref: TableRef | null = null;
       let limit = DATABASE_EXPORT_MAX_ROWS;

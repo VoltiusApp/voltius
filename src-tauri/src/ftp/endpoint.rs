@@ -160,7 +160,11 @@ impl Endpoint for FtpBackend {
             Err(e) => return Err(failed("stat", e)),
         };
         let mtime = match call!(*s, |ftp| ftp.mdtm(path)) {
-            Ok(t) => Some(t.and_utc().timestamp().max(0) as u64),
+            // MDTM is UTC; a time jiff can't represent is treated like no time at all.
+            Ok(t) => jiff::tz::TimeZone::UTC
+                .to_timestamp(t)
+                .ok()
+                .map(|ts| ts.as_second().max(0) as u64),
             Err(e) if refused(&e) => None,
             Err(e) => return Err(failed("stat", e)),
         };
@@ -202,8 +206,7 @@ impl Endpoint for FtpBackend {
             &mut s,
             move |mut control, mut tx| async move {
                 copy_data(&mut data, &mut tx, true).await?;
-                call!(control, |ftp| ftp.finalize_retr_stream(data))
-                    .map_err(|e| failed("download", e))?;
+                call!(control, |_ftp| data.finish()).map_err(|e| failed("download", e))?;
                 Ok(control)
             },
         )))
@@ -221,8 +224,7 @@ impl Endpoint for FtpBackend {
             &mut s,
             move |mut control, mut rx| async move {
                 copy_data(&mut rx, &mut data, false).await?;
-                call!(control, |ftp| ftp.finalize_put_stream(data))
-                    .map_err(|e| failed("upload", e))?;
+                call!(control, |_ftp| data.finish()).map_err(|e| failed("upload", e))?;
                 Ok(control)
             },
         )))
@@ -237,7 +239,7 @@ impl Endpoint for FtpBackend {
             return false;
         };
         let answer = match call!(*s, |ftp| ftp.append_with_stream(path)) {
-            Ok(data) => call!(*s, |ftp| ftp.finalize_put_stream(data)).map(|()| true),
+            Ok(data) => call!(*s, |_ftp| data.finish()).map(|()| true),
             Err(e) if refused(&e) => Ok(false),
             Err(e) => Err(e),
         };

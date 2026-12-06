@@ -20,6 +20,9 @@ pub enum DbErrorKind {
     NotFound,
     NotExplainable,
     Unsupported,
+    Stale,
+    Changed,
+    Blocked,
     Other,
 }
 

@@ -53,6 +53,7 @@ mod sftp;
 mod shell_integration;
 mod ssh;
 mod storage;
+mod sysinfo_support;
 mod system_auth;
 mod system_bars;
 mod terminal_kbd;
@@ -602,6 +603,7 @@ pub fn run() {
             database::db_schema,
             database::db_object_names,
             database::db_export_table,
+            database::db_export_results,
             database::db_import_inspect,
             database::db_import_table,
             database::db_tool_cancel,
@@ -623,6 +625,10 @@ pub fn run() {
             database::db_preview_changes,
             database::db_edit_source,
             database::db_describe_table,
+            database::db_table_references,
+            database::db_design_plan,
+            database::db_design_apply,
+            database::db_schema_snapshot,
             database::db_object_definition,
             database::db_table_rows,
             database::db_table_count,

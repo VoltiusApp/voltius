@@ -1,10 +1,10 @@
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::{
-    aead::{Aead, AeadCore, KeyInit, OsRng as AeadOsRng},
+    aead::{Aead, Generate, KeyInit},
     Key, XChaCha20Poly1305, XNonce,
 };
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use hkdf::Hkdf;
-use rand::RngCore;
 use sha2::Sha256;
 
 /// Bumping this requires a vault migration — existing blobs will fail to decrypt.
@@ -51,41 +51,74 @@ pub struct DerivedKeys {
     pub enc_key: [u8; 32],
 }
 
+/// The operating system's RNG; panics if the OS can't deliver.
+pub fn os_rng() -> UnwrapErr<SysRng> {
+    UnwrapErr(SysRng)
+}
+
 pub fn random_bytes(n: usize) -> Vec<u8> {
     let mut buf = vec![0u8; n];
-    rand::rngs::OsRng.fill_bytes(&mut buf);
+    getrandom::fill(&mut buf).expect("the OS RNG failed");
     buf
 }
 
-const XCHACHA20POLY1305_NONCE_LEN: usize = 24;
+/// Length of the XChaCha20-Poly1305 nonce that starts every sealed message.
+pub const NONCE_LEN: usize = 24;
+
+/// Encrypt `plaintext` with XChaCha20-Poly1305 under a fresh random nonce.
+/// Returns `nonce(24) || ciphertext+tag`, the layout every Voltius format stores.
+pub fn seal(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
+    let nonce = XNonce::generate();
+    let ciphertext = XChaCha20Poly1305::new(&Key::from(*key))
+        .encrypt(&nonce, plaintext)
+        .map_err(|e| format!("XChaCha20-Poly1305 encrypt failed: {e}"))?;
+    let mut sealed = Vec::with_capacity(NONCE_LEN + ciphertext.len());
+    sealed.extend_from_slice(&nonce);
+    sealed.extend_from_slice(&ciphertext);
+    Ok(sealed)
+}
+
+/// Why [`open`] returned no plaintext. Callers word it for their own format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenError {
+    /// Shorter than a nonce.
+    TooShort,
+    /// Wrong key, or the data was changed.
+    Rejected,
+}
+
+/// Decrypt what [`seal`] produced.
+pub fn open(key: &[u8; 32], sealed: &[u8]) -> Result<Vec<u8>, OpenError> {
+    let (nonce, ciphertext) = sealed
+        .split_first_chunk::<NONCE_LEN>()
+        .ok_or(OpenError::TooShort)?;
+    XChaCha20Poly1305::new(&Key::from(*key))
+        .decrypt(&XNonce::from(*nonce), ciphertext)
+        .map_err(|_| OpenError::Rejected)
+}
 
 // Wire format: version(1) || nonce(24) || XChaCha20-Poly1305 ciphertext+tag
 pub fn xchacha20poly1305_encrypt(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut AeadOsRng);
-    let ciphertext = cipher
-        .encrypt(&nonce, plaintext)
-        .map_err(|e| format!("XChaCha20-Poly1305 encrypt failed: {e}"))?;
-    let mut out = Vec::with_capacity(1 + XCHACHA20POLY1305_NONCE_LEN + ciphertext.len());
+    let sealed = seal(key, plaintext)?;
+    let mut out = Vec::with_capacity(1 + sealed.len());
     out.push(CIPHERTEXT_VERSION);
-    out.extend_from_slice(&nonce);
-    out.extend_from_slice(&ciphertext);
+    out.extend_from_slice(&sealed);
     Ok(out)
 }
 
 pub fn xchacha20poly1305_decrypt(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
-    if data.len() < 1 + XCHACHA20POLY1305_NONCE_LEN {
+    let Some((&version, sealed)) = data.split_first() else {
         return Err("Ciphertext too short".to_string());
-    }
-    let version = data[0];
+    };
     if version != CIPHERTEXT_VERSION {
         return Err(format!("Unsupported ciphertext version: {version}"));
     }
-    let nonce = XNonce::from_slice(&data[1..1 + XCHACHA20POLY1305_NONCE_LEN]);
-    let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
-    cipher
-        .decrypt(nonce, &data[1 + XCHACHA20POLY1305_NONCE_LEN..])
-        .map_err(|_| "XChaCha20-Poly1305 decrypt failed — wrong key or corrupted data".to_string())
+    open(key, sealed).map_err(|e| match e {
+        OpenError::TooShort => "Ciphertext too short".to_string(),
+        OpenError::Rejected => {
+            "XChaCha20-Poly1305 decrypt failed — wrong key or corrupted data".to_string()
+        }
+    })
 }
 
 /// Serialize and encrypt `{dek, x25519_private}` with `kek`.
@@ -118,10 +151,9 @@ pub fn unwrap_user_secrets(kek: &[u8; 32], wrapped: &[u8]) -> Result<([u8; 32], 
 }
 
 pub fn generate_keypair() -> Keypair {
-    use rand::rngs::OsRng;
     use x25519_dalek::{PublicKey, StaticSecret};
 
-    let secret = StaticSecret::random_from_rng(OsRng);
+    let secret = StaticSecret::random_from_rng(&mut os_rng());
     let public = PublicKey::from(&secret);
 
     Keypair {
@@ -179,5 +211,70 @@ mod tests {
         let (unwrapped_dek, unwrapped_private) = unwrap_user_secrets(&kek, &wrapped).unwrap();
         assert_eq!(unwrapped_dek, dek);
         assert_eq!(unwrapped_private, x25519_private);
+    }
+}
+
+/// Pinned bytes: a crate upgrade that changes data on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+
+    const PASSWORD: &str = "correct horse battery staple";
+
+    fn hex(bytes: &[u8]) -> String {
+        bytes.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    fn unhex(s: &str) -> Vec<u8> {
+        (0..s.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn derived_keys_are_stable() {
+        let keys = derive_keys(PASSWORD, "account-1").unwrap();
+        assert_eq!(
+            hex(&keys.auth_key),
+            "7864d366f101c373128cd096605de2a44302c78a30103445bdeaa67b30c1ede5"
+        );
+        assert_eq!(
+            hex(&keys.enc_key),
+            "55a1063422d562683539270c028eac37736d8f21c98dc5cf55579973d272bf3e"
+        );
+        let gist = derive_enc_key_raw_salt(PASSWORD, &[0x11; 16]).unwrap();
+        assert_eq!(
+            hex(&gist),
+            "00717fab8e94dedae882985cc0ccb69c7c8dd2361a37e696bc0751739c882664"
+        );
+    }
+
+    #[test]
+    fn an_existing_blob_still_decrypts() {
+        let blob = unhex("014339eaa2dfec871f3a3350c4e9d1a60673a2dc3e94ccac2da529e063129a0f8c73cd9e76811ee064b87d836519be25b07fdba0cc340076c154181fc4");
+        assert_eq!(
+            xchacha20poly1305_decrypt(&[7; 32], &blob).unwrap(),
+            b"voltius known answer"
+        );
+    }
+
+    #[test]
+    fn existing_wrapped_user_secrets_still_unwrap() {
+        let wrapped = unhex("018fc6017cbc3792f07432e0042bd9a4461955999d845822727a1741e7efb6ded69bcae062ae97201844f708ce07f0c88645ffef9ddc0538c547910af4ad7d11073532d2aeeec04477be4f0eaa4e5b34a0e971a56e74a67f2452f8401cf75d645f77190d9e9e00debf");
+        assert_eq!(
+            unwrap_user_secrets(&[1; 32], &wrapped).unwrap(),
+            ([2; 32], [3; 32])
+        );
+    }
+
+    #[test]
+    fn x25519_public_key_is_stable() {
+        let secret = x25519_dalek::StaticSecret::from([9; 32]);
+        let public = x25519_dalek::PublicKey::from(&secret);
+        assert_eq!(
+            hex(public.as_bytes()),
+            "57db4b359f23ae5e146e4e2512056704722506348c150c14753d0c933d04d421"
+        );
     }
 }

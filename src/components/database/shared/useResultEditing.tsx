@@ -11,6 +11,7 @@ import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { formatNumber } from "@/utils/localeFormat";
+import { sqlScript } from "@/lib/database/sql";
 import { SqlPreview } from "./SqlEditor";
 import { hostLabels, useProductionConfirm } from "./useProductionConfirm";
 import type { CellEditing } from "./ResultCell";
@@ -166,7 +167,7 @@ export function ChangesPreview({ sessionId, session, plan, fontSize, bannerClass
     let live = true;
     setShown(null);
     previewChanges(sessionId, plan).then(
-      (statements) => live && setShown({ text: statements.map((s) => `${s};`).join("\n\n") }),
+      (statements) => live && setShown({ text: sqlScript(statements) }),
       (e) => live && setShown({ error: describeError(e, t) }),
     );
     return () => { live = false; };

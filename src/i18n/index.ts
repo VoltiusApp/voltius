@@ -2,6 +2,7 @@ import i18n, { type TFunction } from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
 import { localeSetting, timeFormatSetting } from "@/stores/localeStore";
 import { englishBundle, loadLocaleBundle } from "./bundles";
+import { translateWith } from "./translate";
 
 // Formatted times are computed at render, so a format change re-renders like a language change.
 const TIME_FORMAT_CHANGED = "timeFormatChanged";
@@ -74,7 +75,7 @@ export function lazyLabel(text: (t: TFunction) => string): LazyLabel {
 }
 
 export function lazyT(key: string, options?: Record<string, unknown>): LazyLabel {
-  return lazyLabel((t) => t(key, options));
+  return lazyLabel((t) => translateWith(t, key, options));
 }
 
 export default i18n;

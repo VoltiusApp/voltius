@@ -1,6 +1,6 @@
 mod run;
 pub(crate) mod types;
-mod values;
+pub(crate) mod values;
 
 pub(crate) use run::write_rows;
 pub use run::{copy_into, copy_source, CopyPhase, CopyProgress, CopyRows, CopySpool, CopySummary};
@@ -398,6 +398,7 @@ impl Sides<'_> {
                 extra,
                 comment: column.comment.clone(),
                 collation: column.collation.clone().filter(|_| from == to),
+                default_expression: None,
             };
             let mut copied = self.copied_column(column, &built);
             if out_of_row.contains(&i) {

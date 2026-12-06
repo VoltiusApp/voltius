@@ -42,10 +42,11 @@ pub async fn sftp_transfer_dir(
 pub(crate) mod tests {
     use super::*;
     use crate::commands::sftp::resume::{endpoint::LocalFs, sftp_fs::SftpFs, walk};
+    use crate::device_files::server::ok;
     use crate::sftp::backend::test_tree::{assert_downloaded, children, lookup, Recorder, ROOT};
-    use russh_sftp::client::SftpSession;
+    use crate::sftp::link::{start_session, Sftp};
     use russh_sftp::protocol::{
-        Attrs, Data, File, FileAttributes, Handle, Name, OpenFlags, Status, StatusCode,
+        Attrs, Data, File, FileAttributes, Handle, Name, OpenFlags, SftpHandle, Status, StatusCode,
     };
     use std::collections::HashSet;
     use std::sync::Arc;
@@ -70,6 +71,29 @@ pub(crate) mod tests {
         attrs
     }
 
+    /// Handles name the opened path, so the path is read back from the handle's bytes.
+    pub(crate) fn handle_path(handle: &SftpHandle) -> &str {
+        std::str::from_utf8(handle.as_bytes()).expect("handles are paths")
+    }
+
+    /// Up to `len` bytes of `content` from `offset`, or `Eof` past its end.
+    pub(crate) fn read_at(
+        id: u32,
+        content: &[u8],
+        offset: u64,
+        len: usize,
+    ) -> Result<Data, StatusCode> {
+        let start = usize::try_from(offset).map_err(|_| StatusCode::Eof)?;
+        if start >= content.len() {
+            return Err(StatusCode::Eof);
+        }
+        let end = content.len().min(start.saturating_add(len));
+        Ok(Data {
+            id,
+            data: content[start..end].to_vec(),
+        })
+    }
+
     impl russh_sftp::server::Handler for TreeServer {
         type Error = StatusCode;
 
@@ -79,14 +103,18 @@ pub(crate) mod tests {
 
         async fn opendir(&mut self, id: u32, path: String) -> Result<Handle, StatusCode> {
             self.listed.remove(&path);
-            Ok(Handle { id, handle: path })
+            Ok(Handle {
+                id,
+                handle: path.into(),
+            })
         }
 
-        async fn readdir(&mut self, id: u32, handle: String) -> Result<Name, StatusCode> {
-            if !self.listed.insert(handle.clone()) {
+        async fn readdir(&mut self, id: u32, handle: SftpHandle) -> Result<Name, StatusCode> {
+            let path = handle_path(&handle);
+            if !self.listed.insert(path.to_owned()) {
                 return Err(StatusCode::Eof);
             }
-            let files = children(&handle)
+            let files = children(path)
                 .map(|(name, content)| File::new(name, attrs(content)))
                 .collect();
             Ok(Name { id, files })
@@ -110,46 +138,40 @@ pub(crate) mod tests {
             lookup(&filename).flatten().ok_or(StatusCode::NoSuchFile)?;
             Ok(Handle {
                 id,
-                handle: filename,
+                handle: filename.into(),
             })
         }
 
         async fn read(
             &mut self,
             id: u32,
-            handle: String,
+            handle: SftpHandle,
             offset: u64,
             len: u32,
         ) -> Result<Data, StatusCode> {
-            let content = lookup(&handle)
+            let content = lookup(handle_path(&handle))
                 .flatten()
-                .ok_or(StatusCode::NoSuchFile)?
-                .as_bytes();
-            let start = offset as usize;
-            if start >= content.len() {
-                return Err(StatusCode::Eof);
-            }
-            let end = content.len().min(start + len as usize);
-            Ok(Data {
-                id,
-                data: content[start..end].to_vec(),
-            })
+                .ok_or(StatusCode::NoSuchFile)?;
+            read_at(id, content.as_bytes(), offset, len as usize)
         }
 
-        async fn close(&mut self, id: u32, _: String) -> Result<Status, StatusCode> {
-            Ok(Status {
-                id,
-                status_code: StatusCode::Ok,
-                error_message: "Ok".into(),
-                language_tag: "en-US".into(),
-            })
+        async fn close(&mut self, id: u32, _: SftpHandle) -> Result<Status, StatusCode> {
+            Ok(ok(id))
         }
     }
 
-    async fn serve_tree() -> Arc<Mutex<SftpSession>> {
+    /// A session talking to `handler` over an in-memory pipe.
+    pub(crate) async fn session_with<H>(handler: H) -> Sftp
+    where
+        H: russh_sftp::server::Handler + Send + 'static,
+    {
         let (client, server) = tokio::io::duplex(1 << 16);
-        russh_sftp::server::run(server, TreeServer::default()).await;
-        Arc::new(Mutex::new(SftpSession::new(client).await.unwrap()))
+        russh_sftp::server::run(server, handler).await;
+        start_session(client).await.unwrap()
+    }
+
+    async fn serve_tree() -> Arc<Mutex<Sftp>> {
+        Arc::new(Mutex::new(session_with(TreeServer::default()).await))
     }
 
     #[tokio::test]

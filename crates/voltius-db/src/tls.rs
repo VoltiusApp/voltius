@@ -8,11 +8,18 @@ use std::sync::Arc;
 
 // mysql_async builds its own ClientConfig from the process-wide default provider.
 pub(crate) fn install_ring_provider() {
-    let _ = ring::default_provider().install_default();
+    let _ = ring_provider().install_default();
+}
+
+// Deprecated in rustls 0.23.48 (no post-quantum key exchange), but aws-lc-rs hangs TLS on Android.
+// Move to the rustls-ring crate once rustls 0.24 is released.
+#[allow(deprecated)]
+fn ring_provider() -> CryptoProvider {
+    ring::default_provider()
 }
 
 pub(crate) fn client_config(opts: &TlsOptions) -> Result<ClientConfig, DbError> {
-    let provider = Arc::new(ring::default_provider());
+    let provider = Arc::new(ring_provider());
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .map_err(DbError::tls)?;
@@ -109,10 +116,11 @@ mod tests {
         let mut ca_params = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
         ca_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
         let ca = ca_params.self_signed(&ca_key).unwrap();
+        let issuer = rcgen::Issuer::new(ca_params, ca_key);
         let key = rcgen::KeyPair::generate().unwrap();
         let names = vec!["db.test".to_string()];
         let params = rcgen::CertificateParams::new(names).unwrap();
-        let leaf = params.signed_by(&key, &ca, &ca_key).unwrap();
+        let leaf = params.signed_by(&key, &issuer).unwrap();
         Pki {
             ca_pem: ca.pem(),
             leaf: leaf.der().clone(),
@@ -130,7 +138,7 @@ mod tests {
 
     async fn handshake(pki: &Pki, opts: &TlsOptions) -> bool {
         let key = PrivatePkcs8KeyDer::from(pki.key.clone()).into();
-        let server = ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
+        let server = ServerConfig::builder_with_provider(Arc::new(ring_provider()))
             .with_safe_default_protocol_versions()
             .unwrap()
             .with_no_client_auth()
@@ -181,7 +189,7 @@ mod tests {
         let ck = rcgen::generate_simple_self_signed(names).unwrap();
         let full = TlsOptions {
             client_cert_pem: Some(ck.cert.pem()),
-            client_key_pem: Some(ck.key_pair.serialize_pem()),
+            client_key_pem: Some(ck.signing_key.serialize_pem()),
             ..TlsOptions::default()
         };
         assert!(client_config(&full).is_ok());

@@ -2,24 +2,28 @@ mod browse;
 mod copy;
 mod data_diff;
 mod describe;
+mod design;
 mod diff;
 mod dump;
 mod edit;
 mod effects;
 mod error;
 mod export;
+mod html;
 mod import;
 mod mssql;
 mod mysql;
 mod net;
 mod objects;
 mod postgres;
+mod references;
 mod restore;
 mod session;
 mod sql;
 mod sqlite;
 mod tls;
 mod value;
+mod xlsx;
 
 use serde::{Deserialize, Serialize};
 use std::env;
@@ -41,6 +45,10 @@ pub use data_diff::{
 pub use describe::{
     ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail, TableDetails,
 };
+pub use design::{
+    alter_plan, apply as design_apply, create_plan, plan as design_plan, Dependents, DesignColumn,
+    DesignConstraint, DesignIndex, DesignOutcome, DesignPlan, Rename, RenameKind, TableDesign,
+};
 pub use diff::{
     compare, default_schema, no_sql_reason, normalise_type, snapshot, Change, ConstraintChange,
     DiffEntry, DiffKind, NoSqlReason, Note, Phase, SchemaDiff, SchemaSnapshot, SnapshotObject,
@@ -50,12 +58,15 @@ pub use dump::{dump, DumpObject, DumpProgress, DumpRequest, DumpSummary};
 pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
 pub use effects::{write_effects, WriteEffects};
 pub use error::{DbError, DbErrorKind};
-pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef};
+pub use export::{
+    export_table, export_values, sql_literal, ExportDone, ExportFormat, ExportWriter, TableRef,
+};
 pub use import::{
     import_table, inspect, CsvFormat, CsvPreview, CsvRows, Delimiter, ImportColumn, ImportProgress,
     ImportRequest, ImportSummary, NullMarker,
 };
 pub use objects::{ObjectKind, ObjectRef};
+pub use references::{incoming_keys, IncomingKey};
 pub use restore::{
     inspect_script, RestoreError, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
     RestoreSummary,
@@ -142,7 +153,7 @@ pub struct ConnectOptions {
     pub connect_timeout: Duration,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Column {
     pub name: String,
     pub type_name: String,
@@ -396,5 +407,15 @@ mod send_bounds {
     #[allow(dead_code)]
     fn snapshot_is_send(session: &mut dyn Session, cancel: &std::sync::atomic::AtomicBool) {
         is_send(&snapshot(session, Some("public"), cancel, |_| {}));
+    }
+
+    #[allow(dead_code)]
+    fn design_plan_is_send(
+        session: &mut dyn Session,
+        design: &TableDesign,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) {
+        is_send(&design_plan(session, design, cancel));
+        is_send(&design_apply(session, design, &[], cancel));
     }
 }

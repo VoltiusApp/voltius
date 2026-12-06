@@ -29,12 +29,13 @@ use tokio::sync::{Mutex, OnceCell};
 use voltius_db::{
     Canceller, Column, ConnectOptions, CopyPlan, CopyProgress, CopyRequest, CopySummary,
     CopyTarget, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest, DataDiffSummary, DbError,
-    DbErrorKind, DumpProgress, DumpRequest, DumpSummary, EditSource, EditTarget, Engine,
-    ExecOptions, ExecSummary, ExportFormat, ImportProgress, ImportRequest, ImportSummary,
-    ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
-    RestoreSummary, ResultSink, Risk, RowChange, RowFilter, RowValues, RowsChunk, RowsRequest,
-    SchemaDiff, SchemaSnapshot, SchemaTree, Session, SnapshotProgress, TableDetails, TableRef,
-    TlsMode, TlsOptions, Transport, TxState, Value, WriteEffects,
+    DbErrorKind, DesignOutcome, DesignPlan, DumpProgress, DumpRequest, DumpSummary, EditSource,
+    EditTarget, Engine, ExecOptions, ExecSummary, ExportDone, ExportFormat, ImportProgress,
+    ImportRequest, ImportSummary, IncomingKey, ObjectRef, Origin, RestoreOptions, RestorePreview,
+    RestoreProgress, RestoreScript, RestoreSummary, ResultSink, Risk, RowChange, RowFilter,
+    RowValues, RowsChunk, RowsRequest, SchemaDiff, SchemaSnapshot, SchemaTree, Session,
+    SnapshotProgress, TableDesign, TableDetails, TableRef, TlsMode, TlsOptions, Transport, TxState,
+    Value, WriteEffects,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -582,6 +583,18 @@ impl DbSessions {
         (flag, targets, ToolRunRegistration { sessions: self, id })
     }
 
+    // Cancels only set the flag: a late session cancel around COMMIT would misreport the outcome.
+    fn write_run(
+        &self,
+        session_id: &str,
+        run_id: String,
+    ) -> Result<(Arc<DbHost>, Arc<AtomicBool>, ToolRunRegistration<'_>), AppError> {
+        let host = self.get(session_id)?;
+        refuse_write(host.read_only, || true)?;
+        let (cancel, [], registration) = self.register_tool_run(run_id, []);
+        Ok((host, cancel, registration))
+    }
+
     // A cancel racing the run's end can still hit the next query.
     fn cancel_tool_run(&self, id: &str) -> Vec<DbTarget> {
         let runs = self.tool_runs();
@@ -883,7 +896,7 @@ pub async fn db_export_table(
     format: ExportFormat,
     path: String,
     on_progress: Channel<u64>,
-) -> Result<u64, AppError> {
+) -> Result<ExportDone, AppError> {
     let host = sessions.get(&session_id)?;
     host.with_session(database, move |session| {
         Box::pin(async move {
@@ -895,6 +908,24 @@ pub async fn db_export_table(
         })
     })
     .await
+}
+
+#[tauri::command]
+pub async fn db_export_results(
+    engine: Engine,
+    title: String,
+    columns: Vec<Column>,
+    rows: Vec<Vec<Value>>,
+    format: ExportFormat,
+    path: String,
+) -> Result<ExportDone, AppError> {
+    let target = path.clone();
+    let exported = blocking(move || {
+        let out = BufWriter::new(File::create(&target)?);
+        voltius_db::export_values(out, format, engine, &title, columns, rows)
+    })
+    .await;
+    removed_if_failed(Some(path.as_str()), exported)
 }
 
 async fn blocking<T: Send + 'static>(
@@ -910,7 +941,10 @@ fn sender<T: tauri::ipc::IpcResponse + Send>(channel: Channel<T>) -> impl FnMut(
     }
 }
 
-fn removed_if_failed<T>(path: Option<&str>, result: Result<T, DbError>) -> Result<T, AppError> {
+fn removed_if_failed<T, E>(path: Option<&str>, result: Result<T, E>) -> Result<T, AppError>
+where
+    AppError: From<E>,
+{
     if let (Err(_), Some(path)) = (&result, path) {
         let _ = std::fs::remove_file(path);
     }
@@ -922,7 +956,6 @@ pub async fn db_import_inspect(path: String, format: CsvFormat) -> Result<CsvPre
     blocking(move || voltius_db::inspect(std::path::Path::new(&path), &format)).await
 }
 
-// Cancels go through `db_tool_cancel` only: the session gate would turn a late `db_cancel` into an error after COMMIT.
 #[tauri::command]
 pub async fn db_import_table(
     sessions: State<'_, DbSessions>,
@@ -934,9 +967,7 @@ pub async fn db_import_table(
     run_id: String,
     on_progress: Channel<ImportProgress>,
 ) -> Result<ImportSummary, AppError> {
-    let host = sessions.get(&session_id)?;
-    refuse_write(host.read_only, || true)?;
-    let (cancel, [], _registration) = sessions.register_tool_run(run_id, []);
+    let (host, cancel, _registration) = sessions.write_run(&session_id, run_id)?;
     host.with_session(database, move |session| {
         Box::pin(async move {
             let progress = sender(on_progress);
@@ -1001,7 +1032,6 @@ pub async fn db_restore_inspect(
     blocking(move || voltius_db::inspect_script(engine, std::path::Path::new(&path))).await
 }
 
-// Cancel only sets the flag: a late session cancel around COMMIT would misreport the outcome.
 #[tauri::command]
 pub async fn db_restore(
     sessions: State<'_, DbSessions>,
@@ -1012,9 +1042,7 @@ pub async fn db_restore(
     run_id: String,
     on_progress: Channel<RestoreProgress>,
 ) -> Result<RestoreSummary, AppError> {
-    let host = sessions.get(&session_id)?;
-    refuse_write(host.read_only, || true)?;
-    let (cancel, [], _registration) = sessions.register_tool_run(run_id, []);
+    let (host, cancel, _registration) = sessions.write_run(&session_id, run_id)?;
     let engine = host.engine;
     let script = blocking(move || RestoreScript::load(engine, std::path::Path::new(&path))).await?;
     host.with_session(database, move |session| {
@@ -1116,6 +1144,18 @@ async fn on_side<T: 'static, P: Serialize + Send + 'static>(
     held.await.map_err(|e| side.tagged(e))
 }
 
+fn read_snapshot<'s>(
+    session: &'s mut Box<dyn Session>,
+    schema: Option<String>,
+    cancel: Arc<AtomicBool>,
+    progress: impl FnMut(SnapshotProgress) + Send + 's,
+) -> BoxFuture<'s, Result<SchemaSnapshot, AppError>> {
+    Box::pin(async move {
+        let snapshot = voltius_db::snapshot(&mut **session, schema.as_deref(), &cancel, progress);
+        Ok(snapshot.await?)
+    })
+}
+
 async fn snapshot_side(
     run: &RunTarget,
     side: DiffSide,
@@ -1126,10 +1166,29 @@ async fn snapshot_side(
     let cancel = Arc::clone(cancel);
     let progress = reporter(channel, side);
     on_side(run, side, channel, move |session| {
+        read_snapshot(session, schema, cancel, progress)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_schema_snapshot(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    schema: Option<String>,
+    run_id: String,
+    on_progress: Channel<SnapshotProgress>,
+) -> Result<SchemaSnapshot, AppError> {
+    let host = sessions.get(&session_id)?;
+    let (cancel, [run], _registration) =
+        sessions.register_tool_run(run_id, [(Arc::clone(&host), database.clone())]);
+    host.with_session_probing(database, true, move |session| {
+        let armed = Armed::new(run.armed);
+        let read = read_snapshot(session, schema, cancel, sender(on_progress));
         Box::pin(async move {
-            let snapshot =
-                voltius_db::snapshot(&mut **session, schema.as_deref(), &cancel, progress);
-            Ok(snapshot.await?)
+            let _armed = armed;
+            read.await
         })
     })
     .await
@@ -1489,6 +1548,59 @@ pub async fn db_describe_table(
     let host = sessions.get(&session_id)?;
     host.with_session(database, move |session| {
         Box::pin(async move { Ok(session.describe_table(&table).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_table_references(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    table: TableRef,
+) -> Result<Vec<IncomingKey>, AppError> {
+    let host = sessions.get(&session_id)?;
+    let cancel = AtomicBool::new(false);
+    host.with_session(database, move |session| {
+        Box::pin(
+            async move { Ok(voltius_db::incoming_keys(&mut **session, &table, &cancel).await?) },
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_design_plan(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    design: TableDesign,
+) -> Result<DesignPlan, AppError> {
+    let host = sessions.get(&session_id)?;
+    let cancel = AtomicBool::new(false);
+    host.with_session(database, move |session| {
+        Box::pin(
+            async move { Ok(voltius_db::design_plan(&mut **session, &design, &cancel).await?) },
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_design_apply(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    design: TableDesign,
+    statements: Vec<String>,
+    run_id: String,
+) -> Result<DesignOutcome, AppError> {
+    let (host, cancel, _registration) = sessions.write_run(&session_id, run_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move {
+            let outcome = voltius_db::design_apply(&mut **session, &design, &statements, &cancel);
+            Ok(outcome.await?)
+        })
     })
     .await
 }

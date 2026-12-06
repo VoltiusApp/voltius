@@ -252,7 +252,8 @@
       "openTable": "打开表",
       "tableActions": "表操作",
       "objectActions": "对象操作",
-      "running_other": "正在导出 {{table}}：{{n}} 行"
+      "running_other": "正在导出 {{table}}：{{n}} 行",
+      "cellsCut_other": "{{n}} 个值超过了 Excel 的 32,767 个字符上限，已被截断。"
     },
     "tabs": {
       "untitled": "查询 {{n}}",
@@ -269,7 +270,13 @@
         "importRunningMessage": "“{{name}}”仍在导入。关闭标签页将取消导入，且不会写入任何内容。",
         "stagedTitle": "放弃待应用的更改？",
         "stagedMessage": "“{{name}}”中有尚未应用的更改。关闭标签页将放弃这些更改。",
-        "confirm": "关闭标签页"
+        "designTitle": "放弃表更改？",
+        "designMessage": "“{{name}}”中有尚未应用的表更改。关闭标签页将放弃这些更改。",
+        "confirm": "关闭标签页",
+        "designRunningTitle": "停止更改表？",
+        "designRunningMessage": "“{{name}}”仍在应用表更改。关闭标签页将取消这些更改；在 MySQL 和 MariaDB 上，已运行的语句会保留。",
+        "toolRunningTitle": "停止正在运行的工具？",
+        "toolRunningMessage": "“{{name}}”仍在运行。关闭标签页将取消它。"
       },
       "onDatabase": "{{name}}（{{database}}）"
     },
@@ -361,7 +368,8 @@
       "views": {
         "data": "数据",
         "structure": "结构",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "关系"
       },
       "refresh": "刷新",
       "refreshTip": "重新加载此视图",
@@ -395,7 +403,10 @@
         "columns": "列",
         "definition": "定义",
         "kind": "类别",
-        "timing": "时机"
+        "timing": "时机",
+        "table": "表",
+        "rules": "规则",
+        "constraint": "约束"
       },
       "flag": {
         "primaryKey": "PK",
@@ -438,7 +449,17 @@
       "searchAll": "在全部 {{n}} 行中搜索“{{text}}”",
       "searchAllNoCount": "在所有行中搜索“{{text}}”",
       "approx": "约 {{n}}",
-      "needsConnection": "请先连接数据库。"
+      "needsConnection": "请先连接数据库。",
+      "relations": {
+        "references": "引用",
+        "referencedBy": "被引用",
+        "none": "没有从此表引出或指向此表的外键。",
+        "viewHasNone": "视图没有外键。",
+        "summary": "引用：{{references}} · 被引用：{{referencedBy}}",
+        "loading": "正在读取指向此表的外键…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {
@@ -691,7 +712,8 @@
         "readOnly": "不可用：此连接为只读",
         "disconnected": "请先连接到数据库",
         "engine": "此数据库引擎不支持",
-        "noDatabaseTab": "请先打开一个数据库标签页"
+        "noDatabaseTab": "请先打开一个数据库标签页",
+        "desktopOnly": "仅在桌面端可用"
       },
       "file": {
         "none": "未选择文件",
@@ -708,9 +730,41 @@
         "title": "比较数据",
         "description": "比较一个表在两个数据库中的行，并获取使二者一致的 SQL"
       },
+      "er": {
+        "title": "ER 图",
+        "description": "以图表形式显示表及其外键",
+        "reading": "正在读取表…",
+        "progress": "正在读取表：{{done}} / {{total}}",
+        "find": "查找表",
+        "notFound": "没有匹配的已显示表",
+        "keysOnly": "仅键",
+        "tables": "表",
+        "all": "全部",
+        "none": "无",
+        "related": "有关系的表",
+        "showing_other": "显示 {{shown}} / {{total}} 个表",
+        "zoomIn": "放大",
+        "zoomOut": "缩小",
+        "actualSize": "实际大小",
+        "fit": "适应屏幕",
+        "reset": "重置布局",
+        "export": "导出 SVG",
+        "exported": "已导出",
+        "empty": "没有可显示的表",
+        "more": "另有 {{n}} 列",
+        "cancelled": "读取已取消。",
+        "desktopOnly": "ER 图仅在桌面端可用。",
+        "show": "在 ER 图中显示",
+        "layoutFailed": "无法加载图表布局。",
+        "addHidden": "按 Enter 添加 {{name}}"
+      },
       "copyTable": {
         "title": "复制表",
         "description": "将表的结构和行复制到另一个数据库或模式，可以在此连接或其他连接上"
+      },
+      "newTable": {
+        "title": "新建表",
+        "description": "设计新表：列、键和索引。"
       },
       "writes": {
         "cascades": "删除 {{table}} 的行也会删除 {{tables}} 中引用它们的行（ON DELETE CASCADE）。",
@@ -806,13 +860,19 @@
       },
       "note": {
         "sqliteRebuild": "SQLite 无法就地完成此更改：需要手动重建该表，因此不会为其生成 SQL",
+        "sqliteRebuildLoses": "重建此 SQLite 表会丢失 {{features}}，Voltius 目前还无法保留这些内容。请改用 SQL 进行此更改。",
         "generatedColumn": "生成列和标识列的更改不会写入脚本：请手动完成",
         "unnamedConstraint": "未命名的约束无法按名称删除：不会为其生成 SQL",
         "indexNotRebuilt": "索引 {{name}} 使用 {{method}}，SQL 不会重建它",
         "notNullOnExistingRows": "如果已有行在 {{column}} 中为 NULL，将其设为 NOT NULL 会失败",
         "addNotNullWithoutDefault": "如果表中已有行，添加没有默认值的 NOT NULL 列 {{column}} 会失败",
         "dropsColumnData": "会删除列 {{column}} 及其数据，因此此更改默认不勾选",
-        "typeMissing": "使用了目标中没有的类型 {{name}}：请先在那里创建类型 {{name}}"
+        "typeMissing": "使用了目标中没有的类型 {{name}}：请先在那里创建类型 {{name}}",
+        "implicitCommit": "MySQL 和 MariaDB 会单独提交每条语句：如果其中一条失败，之前的语句仍保持已应用。",
+        "dependentViews": "读取此表的视图可能失效或阻止此更改：{{views}}。",
+        "renameThenChange": "{{column}} 被重命名并有其他更改，而其他对象仍在使用它。请先应用重命名，再应用其他更改。",
+        "referencingTypeMismatch": "无法重新添加来自 {{table}}.{{column}} 的外键：该列将不再与其引用的类型一致。请先将 {{table}}.{{column}} 改为相同类型。",
+        "referencedFromOtherSchemas": "其他模式中的外键指向此表，且不会被调整：{{tables}}。"
       },
       "dropsTitle": "删除数据？",
       "dropsTables_other": "SQL 会删除 {{n}} 个表及其数据。",
@@ -946,6 +1006,112 @@
       "replaceMessage": "会先删除 {{table}} 的所有现有行，然后复制源中的行。",
       "noOthers": "没有可复制到的数据库：请连接到其他数据库，或在此连接上显示更多数据库",
       "planAgain": "重新规划"
+    },
+    "design": {
+      "edit": "编辑结构",
+      "reason": {
+        "mobile": "表设计器仅在桌面端可用。",
+        "readOnly": "此主机为只读。",
+        "disconnected": "请先连接到数据库。",
+        "view": "无法在此编辑视图。",
+        "transaction": "请先提交或回滚已打开的事务。",
+        "identitySqlite": "SQLite 仅在列为 INTEGER PRIMARY KEY 时才自动编号",
+        "identityMssql": "SQL Server 无法为现有列添加或移除标识（IDENTITY）",
+        "notEditable": "Voltius 暂时无法编辑此项，它将保持原样。",
+        "commentSqlite": "SQLite 没有注释",
+        "onePrimaryKey": "该表已有主键",
+        "pickTableFirst": "请先选择被引用的表",
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "generated": "生成列：此处无法更改其定义。"
+      },
+      "tableName": "表名",
+      "reviewApply": "检查并应用",
+      "reviewTip": "运行前查看 SQL（{{keys}}）",
+      "noChanges": "尚无更改",
+      "defaultHint": "数据库所需形式的 SQL 表达式：带引号的 'text'、0、now()",
+      "pickType": "常用类型",
+      "pickColumns": "选择列",
+      "pickTable": "选择表",
+      "restore": "恢复",
+      "move": "拖动以重新排序",
+      "placeholder": {
+        "table": "table_name",
+        "column": "column_name",
+        "type": "类型",
+        "default": "无默认值",
+        "comment": "表注释",
+        "autoName": "由数据库命名",
+        "expression": "price > 0",
+        "index": "index_name"
+      },
+      "section": {
+        "primaryKey": "主键",
+        "unique": "唯一",
+        "foreignKey": "外键",
+        "check": "检查约束"
+      },
+      "head": {
+        "notNull": "非空",
+        "default": "默认值",
+        "identity": "标识",
+        "comment": "注释",
+        "references": "引用",
+        "referencedColumns": "目标列",
+        "onDelete": "删除时",
+        "onUpdate": "更新时",
+        "expression": "表达式",
+        "unique": "唯一"
+      },
+      "add": {
+        "column": "添加列",
+        "primaryKey": "添加主键",
+        "unique": "添加唯一键",
+        "foreignKey": "添加外键",
+        "check": "添加检查约束",
+        "index": "添加索引"
+      },
+      "issue": {
+        "tableName": "请为表命名",
+        "noColumns": "请至少添加一列",
+        "columnName": "每一列都需要名称",
+        "identityDefault": "标识列不能有默认值",
+        "duplicateName": "有两项名称相同",
+        "noKeyColumns": "每个键和索引都需要列",
+        "foreignKeyColumns": "请为每个外键选择表，目标列数需与列数相同",
+        "checkExpression": "每个检查约束都需要表达式",
+        "indexName": "每个索引都需要名称"
+      },
+      "rename": {
+        "table": "表 {{from}} 重命名为 {{to}}",
+        "column": "列 {{from}} 重命名为 {{to}}",
+        "constraint": "约束 {{from}} 重命名为 {{to}}",
+        "index": "索引 {{from}} 重命名为 {{to}}"
+      },
+      "note": {
+        "dropsColumnData": "删除列 {{column}} 及其数据"
+      },
+      "review": {
+        "title": "检查对 {{table}} 的更改",
+        "changes": "更改",
+        "alsoChanges": "同时更改 {{tables}} 的外键",
+        "rebuild": "SQLite 无法原地完成此更改：将在一个事务中把数据行复制到替换 {{table}} 的新表中。",
+        "transactional": "在一个事务中运行。",
+        "nothing": "无需运行：表已是这个样子。",
+        "scriptTab": "对 {{table}} 的更改",
+        "productionMessage": "对 {{table}} 的更改将在 {{name}}（{{environment}}）上运行。",
+        "dropsTitle": "删除列数据？",
+        "dropsMessage": "将连同数据一起删除：{{columns}}。",
+        "rebuildTitle": "重建 {{table}}？",
+        "rebuildMessage": "{{table}} 的数据行将被复制到替换它的新表中。"
+      },
+      "outcome": {
+        "partial": "已运行 {{done}}/{{total}} 条语句，随后有一条失败。已运行的语句仍然生效。",
+        "nothingRan": "第一条语句失败，未做任何更改。",
+        "ran": "已运行",
+        "notRun": "未运行",
+        "openRemaining": "将剩余部分作为查询打开",
+        "remainingTab": "对 {{table}} 的剩余更改"
+      }
     }
   }
 }

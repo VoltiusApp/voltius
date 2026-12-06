@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { DbColumn, DbValue } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
-import { RESULT_EXPORT_FORMATS, exportFileName, formatResults, hasBytePreviews, jsonValue, sqlLiteral, uniqueKeys, type ResultExportFormat } from "./export";
+import {
+  AGENT_EXPORT_FORMATS, RESULT_EXPORT_FORMATS, exportFileName, formatResults, hasBytePreviews, isBackendResultFormat, jsonValue, sqlLiteral, uniqueKeys,
+  type TextResultFormat,
+} from "./export";
 
 const text = (v: string): DbValue => ({ t: "text", v });
 const NULL: DbValue = { t: "null" };
@@ -14,7 +17,7 @@ const rows: DbValue[][] = [
   [{ t: "float", v: 1.5 }, text("it's é|ü\\ 🙂"), { t: "bool", v: true }],
 ];
 
-const format = (f: ResultExportFormat, engine: DatabaseEngine = "postgres") =>
+const format = (f: TextResultFormat, engine: DatabaseEngine = "postgres") =>
   formatResults(f, { engine, table: '"orders"', columns, rows });
 
 describe("formatResults", () => {
@@ -65,7 +68,7 @@ describe("formatResults", () => {
   });
 
   it("writes only the header for an empty result", () => {
-    const empty = (f: ResultExportFormat) => formatResults(f, { engine: "sqlite", table: '"t"', columns: [col("a")], rows: [] });
+    const empty = (f: TextResultFormat) => formatResults(f, { engine: "sqlite", table: '"t"', columns: [col("a")], rows: [] });
     expect(empty("csv")).toBe("a\r\n");
     expect(empty("json")).toBe("[]\n");
     expect(empty("ndjson")).toBe("");
@@ -74,8 +77,16 @@ describe("formatResults", () => {
 
   it("names a file for every format", () => {
     expect(RESULT_EXPORT_FORMATS.map((f) => exportFileName("orders", f))).toEqual([
-      "orders.csv", "orders.tsv", "orders.json", "orders.ndjson", "orders.sql", "orders.md",
+      "orders.csv", "orders.tsv", "orders.json", "orders.ndjson", "orders.sql", "orders.md", "orders.xlsx", "orders.html",
     ]);
+    expect(exportFileName("t", "xlsx")).toBe("t.xlsx");
+  });
+
+  it("offers Excel and HTML for results but keeps them away from agents, which get the content inline", () => {
+    expect(RESULT_EXPORT_FORMATS).toEqual(expect.arrayContaining(["xlsx", "html"]));
+    expect(AGENT_EXPORT_FORMATS).not.toContain("xlsx");
+    expect(AGENT_EXPORT_FORMATS).not.toContain("html");
+    expect(RESULT_EXPORT_FORMATS.filter(isBackendResultFormat)).toEqual(["xlsx", "html"]);
   });
 });
 

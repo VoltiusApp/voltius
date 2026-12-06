@@ -2,14 +2,16 @@ use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
     compare, connect, copy_into, copy_source, copy_target, data_diff, data_diff_merge,
-    data_diff_source, data_diff_target, dump, export_table, import_table, plan_copy, quote_ident,
-    snapshot, sql_literal, Change, ChangeKind, Collected, Condition, ConnectOptions,
-    ConstraintKind, ConstraintTarget, CopyMode, CopyNote, CopyPlan, CopyRequest, CopySummary,
-    CsvFormat, DataDiffRequest, DataDiffSummary, DbError, DbErrorKind, DiffEntry, DiffKind,
-    DumpObject, DumpRequest, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp, ImportColumn,
-    ImportRequest, ObjectKind, ObjectRef, Origin, RestoreOptions, RestoreProgress, RestoreScript,
-    RestoreSummary, RoutineKind, RowChange, RowDiffKind, RowFilter, RowValues, RowsRequest,
-    SchemaDiff, SchemaNode, SchemaSnapshot, SchemaTree, Session, SortKey, TableKind, TableRef,
+    data_diff_source, data_diff_target, design_apply, design_plan, dump, export_table,
+    import_table, incoming_keys, normalise_type, plan_copy, quote_ident, snapshot, sql_literal,
+    Change, ChangeKind, Collected, Condition, ConnectOptions, ConstraintKind, ConstraintTarget,
+    CopyMode, CopyNote, CopyPlan, CopyRequest, CopySummary, CsvFormat, DataDiffRequest,
+    DataDiffSummary, DbError, DbErrorKind, DesignColumn, DesignConstraint, DesignIndex,
+    DesignOutcome, DesignPlan, DiffEntry, DiffKind, DumpObject, DumpRequest, EditTarget, Engine,
+    ExecOptions, ExportFormat, FilterOp, ImportColumn, ImportRequest, IncomingKey, Note,
+    ObjectKind, ObjectRef, Origin, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary,
+    RoutineKind, RowChange, RowDiffKind, RowFilter, RowValues, RowsRequest, SchemaDiff, SchemaNode,
+    SchemaSnapshot, SchemaTree, Session, SortKey, TableDesign, TableDetails, TableKind, TableRef,
     TlsMode, TlsOptions, Transport, TxState, Value, ValueKind,
 };
 
@@ -548,16 +550,90 @@ async fn check_export(reader: &mut dyn Session) {
         (ExportFormat::Csv, 1),
         (ExportFormat::Ndjson, 0),
         (ExportFormat::Sql, 0),
+        (ExportFormat::Html, 2),
+        (ExportFormat::Xlsx, 1),
     ] {
         let mut out = Vec::new();
         let mut reported = 0;
-        let written = export_table(reader, &table, format, &mut out, |n| reported = n)
+        let done = export_table(reader, &table, format, &mut out, |n| reported = n)
             .await
             .unwrap();
-        assert_eq!((written, reported), (5, 5), "{format:?}");
-        let lines = String::from_utf8(out).unwrap().lines().count();
+        assert_eq!((done.rows, reported), (5, 5), "{format:?}");
+        let lines = match format {
+            ExportFormat::Xlsx => first_sheet(out).matches("<row ").count(),
+            _ => String::from_utf8(out).unwrap().lines().count(),
+        };
         assert_eq!(lines, 5 + header, "{format:?}");
     }
+}
+
+fn first_sheet(xlsx: Vec<u8>) -> String {
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(xlsx)).unwrap();
+    let mut sheet = String::new();
+    let mut part = archive.by_name("xl/worksheets/sheet1.xml").unwrap();
+    part.read_to_string(&mut sheet).unwrap();
+    sheet
+}
+
+async fn check_typed_xlsx(case: &Case, session: &mut dyn Session) {
+    let (stamp, zoned) = match case.engine {
+        Engine::Postgres => (
+            "TIMESTAMP",
+            Some(("TIMESTAMPTZ", "'2024-02-29 12:00:00+00'")),
+        ),
+        Engine::Mysql | Engine::Mariadb => {
+            ("DATETIME", Some(("TIMESTAMP", "'2024-02-29 12:00:00'")))
+        }
+        Engine::Mssql => (
+            "DATETIME2",
+            Some(("DATETIMEOFFSET", "'2024-02-29 12:00:00 +02:00'")),
+        ),
+        Engine::Sqlite => ("DATETIME", None),
+    };
+    let day = r#" s="2"><v>45351</v></c>"#;
+    let noon = r#" s="3"><v>45351.5</v></c>"#;
+    let big = "123456789012345678901234567890";
+    let inline = format!(r#" t="inlineStr"><is><t>{big}</t></is></c>"#);
+    let mut columns = vec![
+        ("DATE", "'2024-02-29'", day.to_owned()),
+        (stamp, "'2024-02-29 12:00:00'", noon.to_owned()),
+    ];
+    if let Some((zoned, at)) = zoned {
+        columns.push((zoned, at, noon.to_owned()));
+    }
+    columns.push(("TIME", "'18:00:00'", r#" s="4"><v>0.75</v></c>"#.to_owned()));
+    columns.push(("DECIMAL(10,2)", "12.34", "><v>12.34</v></c>".to_owned()));
+    if case.engine != Engine::Sqlite {
+        columns.push(("DECIMAL(30,0)", big, inline));
+    }
+    let defs: Vec<String> = columns
+        .iter()
+        .enumerate()
+        .map(|(i, (ty, _, _))| format!("c{i} {ty}"))
+        .collect();
+    let values: Vec<&str> = columns.iter().map(|(_, value, _)| *value).collect();
+    collect(session, "DROP TABLE IF EXISTS voltius_live_x", EXEC).await;
+    let create = format!("CREATE TABLE voltius_live_x ({})", defs.join(", "));
+    collect(session, &create, EXEC).await;
+    let insert = format!("INSERT INTO voltius_live_x VALUES ({})", values.join(", "));
+    collect(session, &insert, EXEC).await;
+    let table = TableRef {
+        schema: String::new(),
+        table: "voltius_live_x".into(),
+        qualify: false,
+    };
+    let mut out = Vec::new();
+    export_table(session, &table, ExportFormat::Xlsx, &mut out, |_| {})
+        .await
+        .unwrap();
+    let sheet = first_sheet(out);
+    for (i, (ty, _, cell)) in columns.iter().enumerate() {
+        let letter = char::from(b'A' + i as u8);
+        let expected = format!("<c r=\"{letter}2\"{cell}");
+        assert!(sheet.contains(&expected), "{:?} {ty}: {sheet}", case.engine);
+    }
+    collect(session, "DROP TABLE voltius_live_x", EXEC).await;
 }
 
 const DUMPED: [&str; 3] = [
@@ -1547,6 +1623,8 @@ async fn check_describe(session: &mut dyn Session) {
         details.ddl
     );
     check_foreign_key_target(session, &table.schema).await;
+    check_incoming_keys(session, &table.schema).await;
+    check_design(session, &table.schema).await;
     let missing = TableRef {
         table: "voltius_live_missing".into(),
         ..table
@@ -1572,6 +1650,7 @@ async fn check_foreign_key_target(session: &mut dyn Session, schema: &str) {
         schema: schema.into(),
         table: "voltius_live_t".into(),
         columns: vec!["id".into()],
+        ..ConstraintTarget::default()
     };
     assert_eq!(
         foreign.and_then(|c| c.references.clone()),
@@ -1579,6 +1658,433 @@ async fn check_foreign_key_target(session: &mut dyn Session, schema: &str) {
         "{details:?}"
     );
     collect(session, "DROP TABLE voltius_live_child", EXEC).await;
+}
+
+#[derive(Debug, PartialEq)]
+struct Edge {
+    schema: String,
+    from: String,
+    columns: Vec<String>,
+    to: String,
+    referenced: Vec<String>,
+    on_delete: Option<String>,
+}
+
+impl Edge {
+    fn new(
+        schema: &str,
+        from: &str,
+        columns: &[&str],
+        to: &str,
+        referenced: &[&str],
+        on_delete: Option<&str>,
+    ) -> Self {
+        let owned = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        Self {
+            schema: schema.into(),
+            from: from.into(),
+            columns: owned(columns),
+            to: to.into(),
+            referenced: owned(referenced),
+            on_delete: on_delete.map(Into::into),
+        }
+    }
+
+    fn of(key: &IncomingKey) -> Self {
+        let target = key.key.references.clone().unwrap_or_default();
+        Self {
+            schema: key.schema.clone(),
+            from: key.table.clone(),
+            columns: key.key.columns.clone(),
+            to: target.table,
+            referenced: target.columns,
+            on_delete: target.on_delete,
+        }
+    }
+}
+
+async fn incoming_edges(session: &mut dyn Session, schema: &str, table: &str) -> Vec<Edge> {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let table = TableRef {
+        schema: schema.into(),
+        table: table.into(),
+        qualify: true,
+    };
+    let keys = incoming_keys(session, &table, &cancel).await.unwrap();
+    keys.iter().map(Edge::of).collect()
+}
+
+async fn check_incoming_keys(session: &mut dyn Session, schema: &str) {
+    let engine = session.engine();
+    let create = [
+        "CREATE TABLE voltius_live_ref_parent (id INT NOT NULL, code INT NOT NULL, \
+            PRIMARY KEY (id), UNIQUE (id, code))",
+        "CREATE TABLE voltius_live_ref_child (id INT PRIMARY KEY, pid INT, pcode INT, \
+            CONSTRAINT voltius_live_ref_one FOREIGN KEY (pid) \
+                REFERENCES voltius_live_ref_parent (id) ON DELETE CASCADE, \
+            CONSTRAINT voltius_live_ref_two FOREIGN KEY (pid, pcode) \
+                REFERENCES voltius_live_ref_parent (id, code))",
+        "CREATE TABLE voltius_live_ref_self (id INT PRIMARY KEY, parent_id INT, \
+            FOREIGN KEY (parent_id) REFERENCES voltius_live_ref_self (id))",
+    ];
+    for sql in create {
+        collect(session, sql, EXEC).await;
+    }
+    let parent = incoming_edges(session, schema, "voltius_live_ref_parent").await;
+    let child = "voltius_live_ref_child";
+    let to = "voltius_live_ref_parent";
+    let single = Edge::new(schema, child, &["pid"], to, &["id"], Some("CASCADE"));
+    let composite = Edge::new(schema, child, &["pid", "pcode"], to, &["id", "code"], None);
+    assert_eq!(parent.len(), 2, "{engine:?}: {parent:?}");
+    assert!(parent.contains(&single), "{engine:?}: {parent:?}");
+    assert!(parent.contains(&composite), "{engine:?}: {parent:?}");
+    let own = "voltius_live_ref_self";
+    let itself = Edge::new(schema, own, &["parent_id"], own, &["id"], None);
+    let found = incoming_edges(session, schema, own).await;
+    assert_eq!(found, vec![itself], "{engine:?}");
+
+    if matches!(engine, Engine::Postgres | Engine::Mssql) {
+        let other = "voltius_live_ref_other";
+        let far = format!("{other}.voltius_live_ref_far");
+        collect(session, &format!("CREATE SCHEMA {other}"), EXEC).await;
+        let create = format!(
+            "CREATE TABLE {far} (id INT PRIMARY KEY, pid INT, \
+             FOREIGN KEY (pid) REFERENCES {schema}.{to} (id))"
+        );
+        collect(session, &create, EXEC).await;
+        let found = incoming_edges(session, schema, to).await;
+        let edge = Edge::new(other, "voltius_live_ref_far", &["pid"], to, &["id"], None);
+        assert_eq!(found.len(), 3, "{engine:?}: {found:?}");
+        assert!(found.contains(&edge), "{engine:?}: {found:?}");
+        collect(session, &format!("DROP TABLE {far}"), EXEC).await;
+        collect(session, &format!("DROP SCHEMA {other}"), EXEC).await;
+    }
+
+    for table in [
+        "voltius_live_ref_child",
+        "voltius_live_ref_parent",
+        "voltius_live_ref_self",
+    ] {
+        collect(session, &format!("DROP TABLE {table}"), EXEC).await;
+    }
+}
+
+const DESIGNED: [&str; 2] = ["voltius_live_design_child", "voltius_live_design_parent"];
+
+async fn drop_designed(session: &mut dyn Session) {
+    for table in DESIGNED {
+        collect(session, &format!("DROP TABLE IF EXISTS {table}"), EXEC).await;
+    }
+}
+
+fn design_column(name: &str, type_name: &str, nullable: bool) -> DesignColumn {
+    DesignColumn {
+        original: None,
+        name: name.into(),
+        type_name: type_name.into(),
+        nullable,
+        default: None,
+        identity: false,
+        comment: None,
+    }
+}
+
+fn identity_column() -> DesignColumn {
+    DesignColumn {
+        identity: true,
+        ..design_column("id", "INT", false)
+    }
+}
+
+fn design_constraint(kind: ConstraintKind, name: &str, columns: &[&str]) -> DesignConstraint {
+    DesignConstraint {
+        original: None,
+        kind,
+        name: Some(name.into()),
+        columns: columns.iter().map(|c| (*c).to_owned()).collect(),
+        references: None,
+        expression: None,
+    }
+}
+
+fn design_index(name: &str, column: &str) -> DesignIndex {
+    DesignIndex {
+        original: None,
+        name: name.into(),
+        columns: vec![column.into()],
+        unique: false,
+    }
+}
+
+fn new_design(
+    table: TableRef,
+    columns: Vec<DesignColumn>,
+    constraints: Vec<DesignConstraint>,
+) -> TableDesign {
+    TableDesign {
+        table,
+        original: None,
+        base_ddl: None,
+        comment: None,
+        columns,
+        constraints,
+        indexes: Vec::new(),
+    }
+}
+
+// As each engine's catalog spells them back, so a plan made again finds them unchanged.
+struct Spelled {
+    check: &'static str,
+    checked: &'static [&'static str],
+    zero: &'static str,
+}
+
+fn spelled(engine: Engine) -> Spelled {
+    let (check, checked): (_, &[&str]) = match engine {
+        Engine::Postgres => ("amount >= 0", &["amount"]),
+        Engine::Mysql => ("(`amount` >= 0)", &[]),
+        Engine::Mariadb => ("`amount` >= 0", &[]),
+        Engine::Mssql => ("[amount]>=(0)", &["amount"]),
+        Engine::Sqlite => unreachable!("SQLite has no live design check"),
+    };
+    let zero = if engine == Engine::Mssql {
+        "((0))"
+    } else {
+        "0"
+    };
+    Spelled {
+        check,
+        checked,
+        zero,
+    }
+}
+
+/// `design` as the designer opens it again on `details`: each item points at its namesake.
+fn anchored(design: TableDesign, details: &TableDetails) -> TableDesign {
+    let at = |found: Option<usize>| found.map(|i| i as u32);
+    let mut design = TableDesign {
+        original: Some(design.table.table.clone()),
+        base_ddl: Some(details.ddl.clone()),
+        ..design
+    };
+    for column in &mut design.columns {
+        let found = details.columns.iter().position(|c| c.name == column.name);
+        column.original = at(found);
+    }
+    for constraint in &mut design.constraints {
+        let primary = constraint.kind == ConstraintKind::PrimaryKey;
+        let found = details
+            .constraints
+            .iter()
+            .position(|c| c.kind == constraint.kind && (primary || c.name == constraint.name));
+        constraint.original = at(found);
+    }
+    for index in &mut design.indexes {
+        let found = details.indexes.iter().position(|i| i.name == index.name);
+        index.original = at(found);
+    }
+    design
+}
+
+async fn planned(session: &mut dyn Session, design: &TableDesign) -> DesignPlan {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    design_plan(session, design, &cancel).await.unwrap()
+}
+
+async fn designed(session: &mut dyn Session, design: &TableDesign) -> (DesignPlan, TableDetails) {
+    let engine = session.engine();
+    let plan = planned(session, design).await;
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    assert_eq!(plan.blocked, None, "{engine:?}: {plan:#?}");
+    let outcome = design_apply(session, design, &plan.statements, &cancel).await;
+    let done = DesignOutcome {
+        done: plan.statements.len() as u32,
+        ..DesignOutcome::default()
+    };
+    assert_eq!(outcome.unwrap(), done, "{engine:?}: {:#?}", plan.statements);
+    let details = session.describe_table(&design.table).await.unwrap();
+    (plan, details)
+}
+
+fn assert_designed(engine: Engine, design: &TableDesign, details: &TableDetails) {
+    let column = |name: &str, type_name: &str, nullable: bool, comment: &Option<String>| {
+        let type_name = normalise_type(engine, type_name);
+        (name.to_owned(), type_name, nullable, comment.clone())
+    };
+    let wanted = design.columns.iter();
+    let wanted: Vec<_> = wanted
+        .map(|c| column(&c.name, &c.type_name, c.nullable, &c.comment))
+        .collect();
+    let found = details.columns.iter();
+    let found: Vec<_> = found
+        .map(|c| column(&c.name, &c.type_name, c.nullable, &c.comment))
+        .collect();
+    assert_eq!(found, wanted, "{engine:?}: {details:#?}");
+    let constraint =
+        |kind: ConstraintKind, columns: &[String]| (format!("{kind:?}"), columns.to_vec());
+    let mut wanted: Vec<_> = design
+        .constraints
+        .iter()
+        .map(|c| constraint(c.kind, &c.columns))
+        .collect();
+    let mut found: Vec<_> = details
+        .constraints
+        .iter()
+        .map(|c| constraint(c.kind, &c.columns))
+        .collect();
+    wanted.sort();
+    found.sort();
+    assert_eq!(found, wanted, "{engine:?}: {details:#?}");
+    let keys: Vec<&str> = details
+        .constraints
+        .iter()
+        .filter_map(|c| c.name.as_deref())
+        .collect();
+    let own = details
+        .indexes
+        .iter()
+        .filter(|i| !i.primary && !keys.contains(&i.name.as_str()));
+    let own: Vec<&str> = own.map(|i| i.name.as_str()).collect();
+    let wanted: Vec<&str> = design.indexes.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(own, wanted, "{engine:?}: {details:#?}");
+    assert_eq!(details.comment, design.comment, "{engine:?}");
+}
+
+async fn check_design(session: &mut dyn Session, schema: &str) {
+    use ConstraintKind::{Check, ForeignKey, PrimaryKey, Unique};
+    let engine = session.engine();
+    if engine == Engine::Sqlite {
+        return;
+    }
+    drop_designed(session).await;
+    let [child, parent] = DESIGNED;
+    let table = |name: &str| TableRef {
+        schema: schema.into(),
+        table: name.into(),
+        qualify: true,
+    };
+    let spelled = spelled(engine);
+    let columns = vec![
+        identity_column(),
+        design_column("code", "VARCHAR(10)", false),
+        DesignColumn {
+            comment: Some("display name".into()),
+            ..design_column("label", "VARCHAR(40)", true)
+        },
+        design_column("amount", "INT", true),
+        design_column("weight", "INT", true),
+    ];
+    let constraints = vec![
+        design_constraint(PrimaryKey, "voltius_live_design_parent_pk", &["id"]),
+        design_constraint(Unique, "voltius_live_design_parent_code", &["code"]),
+        DesignConstraint {
+            expression: Some(spelled.check.into()),
+            ..design_constraint(Check, "voltius_live_design_parent_amount", spelled.checked)
+        },
+    ];
+    let designed_parent = TableDesign {
+        comment: Some("designed parent".into()),
+        indexes: vec![design_index("voltius_live_design_by_label", "label")],
+        ..new_design(table(parent), columns, constraints)
+    };
+    let (_, created) = designed(session, &designed_parent).await;
+    assert_designed(engine, &designed_parent, &created);
+    let target = ConstraintTarget {
+        schema: schema.into(),
+        table: parent.into(),
+        columns: vec!["code".into()],
+        on_delete: Some("CASCADE".into()),
+        on_update: None,
+    };
+    let key = DesignConstraint {
+        references: Some(target),
+        ..design_constraint(
+            ForeignKey,
+            "voltius_live_design_child_parent",
+            &["parent_code"],
+        )
+    };
+    let columns = vec![
+        identity_column(),
+        design_column("parent_code", "VARCHAR(10)", false),
+    ];
+    let primary = design_constraint(PrimaryKey, "voltius_live_design_child_pk", &["id"]);
+    let designed_child = new_design(table(child), columns, vec![primary, key]);
+    let (_, child_details) = designed(session, &designed_child).await;
+    assert_designed(engine, &designed_child, &child_details);
+    let filled = format!(
+        "INSERT INTO {parent} (code, label, amount, weight) \
+         VALUES ('a', 'x', 1, 1), ('b', 'y', 2, 2)"
+    );
+    collect(session, &filled, EXEC).await;
+    let filled = format!("INSERT INTO {child} (parent_code) VALUES ('a'), ('b')");
+    collect(session, &filled, EXEC).await;
+
+    // SQL Server retypes a key column only by lifting the key around it.
+    let retyped = if engine == Engine::Mssql {
+        "weight"
+    } else {
+        "id"
+    };
+    let mut altered = anchored(designed_parent, &created);
+    for column in &mut altered.columns {
+        if column.name == "label" {
+            column.name = "title".into();
+        }
+        if column.name == retyped {
+            column.type_name = "BIGINT".into();
+        }
+    }
+    altered.columns.push(DesignColumn {
+        default: Some(spelled.zero.into()),
+        ..design_column("qty", "INT", false)
+    });
+    altered.indexes = vec![design_index("voltius_live_design_by_amount", "amount")];
+    let (plan, after) = designed(session, &altered).await;
+    let lifted: Vec<&str> = plan.also_changes.iter().map(|t| t.table.as_str()).collect();
+    let rekeyed: &[&str] = if engine == Engine::Mssql {
+        &[]
+    } else {
+        &[child]
+    };
+    assert_eq!(lifted, rekeyed, "{engine:?}: {plan:#?}");
+    assert_designed(engine, &altered, &after);
+    let kept = rows(
+        session,
+        &format!("SELECT code, title, qty FROM {parent} ORDER BY code"),
+    )
+    .await;
+    let row = |code: &str, title: &str| {
+        vec![
+            Value::Text(code.into()),
+            Value::Text(title.into()),
+            Value::Int(0),
+        ]
+    };
+    assert_eq!(kept, [row("a", "x"), row("b", "y")], "{engine:?}");
+    let children = rows(
+        session,
+        &format!("SELECT parent_code FROM {child} ORDER BY parent_code"),
+    )
+    .await;
+    let code = |c: &str| vec![Value::Text(c.into())];
+    assert_eq!(children, [code("a"), code("b")], "{engine:?}");
+
+    let current = anchored(altered, &after);
+    let again = planned(session, &current).await;
+    assert!(again.statements.is_empty(), "{engine:?}: {again:#?}");
+    if matches!(engine, Engine::Mysql | Engine::Mariadb) {
+        let mut widened = current;
+        let code = widened.columns.iter_mut().filter(|c| c.name == "code");
+        code.for_each(|c| c.type_name = "INT".into());
+        let mismatch = Note::ReferencingTypeMismatch {
+            table: child.into(),
+            column: "parent_code".into(),
+        };
+        let plan = planned(session, &widened).await;
+        assert_eq!(plan.blocked, Some(mismatch), "{engine:?}: {plan:#?}");
+    }
+    drop_designed(session).await;
 }
 
 const PLAIN_SEQUENCE: (&str, &str) = (
@@ -2761,6 +3267,7 @@ async fn suite(case: &Case) {
         "INSERT INTO voltius_live_t (id, name) VALUES (2, 'b'), (3, 'c'), (4, 'd'), (5, 'e')";
     collect(session.as_mut(), more, EXEC).await;
     check_export(guarded.as_mut()).await;
+    check_typed_xlsx(case, session.as_mut()).await;
     check_dump(case, session.as_mut(), guarded.as_mut()).await;
     check_diff(case, &opts, session.as_mut(), dir.path()).await;
     check_data_diff(case, &opts, session.as_mut(), dir.path()).await;

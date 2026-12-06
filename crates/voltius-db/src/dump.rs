@@ -483,7 +483,8 @@ async fn table_data<W: Write + Send>(
     put(out, &rows_script.head())?;
     let format = ExportFormat::Sql;
     let selection = &rows_script.selection;
-    let rows = export_rows(session, table.table, selection, format, &mut *out, progress).await?;
+    let exported = export_rows(session, table.table, selection, format, &mut *out, progress);
+    let rows = exported.await?.rows;
     put(out, &format!("{}\n", rows_script.tail()))?;
     Ok(rows)
 }
@@ -705,6 +706,7 @@ mod tests {
             extra: extra.map(Into::into),
             comment: None,
             collation: None,
+            default_expression: None,
         }
     }
 
