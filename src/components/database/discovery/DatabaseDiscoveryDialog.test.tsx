@@ -86,14 +86,18 @@ describe("discovery sign-in questions", () => {
 });
 
 describe("installed databases", () => {
+  const nativeRow = (over: Record<string, unknown> = {}) => ({
+    id: "native:mariadb:127.0.0.1:3306", kind: "native", container: null, image: null, runtime: null, rootless: false,
+    process: "mariadbd", engine: "mariadb", tlsMode: "disable", label: null,
+    target: { host: "127.0.0.1", port: 3306, via: "native", network: null },
+    database: null, username: null, password: null, passwordFile: null, uncertain: false,
+    ...over,
+  });
+  const discovered = (found: unknown[], containerError: string | null = null) =>
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => (cmd === "docker_discover_databases" ? { found, containerError } : null) as never);
+
   test("a native row shows where it is installed and no rootless hint", async () => {
-    const row = {
-      id: "native:mariadb:127.0.0.1:3306", kind: "native", container: null, image: null, runtime: null, rootless: false,
-      process: "mariadbd", engine: "mariadb", tlsMode: "disable", label: null,
-      target: { host: "127.0.0.1", port: 3306, via: "native", network: null },
-      database: null, username: null, password: null, passwordFile: null,
-    };
-    vi.mocked(invoke).mockImplementation(async (cmd: string) => (cmd === "docker_discover_databases" ? { found: [row], containerError: null } : null) as never);
+    discovered([nativeRow()]);
     render(<DatabaseDiscoveryDialog />);
     await screen.findByText("database.discover.native");
     expect(screen.queryByText("database.discover.rootless")).toBeNull();
@@ -101,17 +105,29 @@ describe("installed databases", () => {
     expect(document.querySelector('[data-discovery-row="native:mariadb:127.0.0.1:3306"]')).not.toBeNull();
   });
 
+  test("the engine is named once: a row called after its engine shows no engine badge", async () => {
+    discovered([nativeRow(), nativeRow({ id: "c1", kind: "container", container: "shop-db", image: "mariadb:11", runtime: "docker", process: null })]);
+    render(<DatabaseDiscoveryDialog />);
+    await screen.findByText("shop-db");
+    const badge = (id: string) => document.querySelector(`[data-discovery-row="${id}"] [data-discovery-engine]`)?.textContent ?? null;
+    expect(badge("native:mariadb:127.0.0.1:3306")).toBeNull();
+    expect(badge("c1")).toBe("MariaDB");
+  });
+
   test("a container error next to installed rows is shown, not dropped", async () => {
-    const row = {
-      id: "native:mariadb:127.0.0.1:3306", kind: "native", container: null, image: null, runtime: null, rootless: false,
-      process: "mariadbd", engine: "mariadb", tlsMode: "disable", label: null,
-      target: { host: "127.0.0.1", port: 3306, via: "native", network: null },
-      database: null, username: null, password: null, passwordFile: null,
-    };
-    vi.mocked(invoke).mockImplementation(async (cmd: string) =>
-      (cmd === "docker_discover_databases" ? { found: [row], containerError: "docker_permission_denied" } : null) as never);
+    discovered([nativeRow()], "docker_permission_denied");
     render(<DatabaseDiscoveryDialog />);
     await screen.findByText("database.discover.containersSkipped");
     expect(document.querySelector('[data-discovery-row="native:mariadb:127.0.0.1:3306"]')).not.toBeNull();
+  });
+
+  test("a port that may be a container's says so and starts unchosen", async () => {
+    const id = "native:postgres:127.0.0.1:5432";
+    discovered([nativeRow({ id, process: null, engine: "postgres", target: { host: "127.0.0.1", port: 5432, via: "native", network: null }, uncertain: true })], "docker_permission_denied");
+    render(<DatabaseDiscoveryDialog />);
+    await screen.findByText("database.discover.nativeUncertain");
+    expect(screen.queryByText("database.discover.native")).toBeNull();
+    const row = document.querySelector(`[data-discovery-row="${id}"]`)!;
+    expect(row.querySelector('[role="checkbox"]')!.getAttribute("aria-checked")).toBe("false");
   });
 });

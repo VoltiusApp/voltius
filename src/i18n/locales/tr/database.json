@@ -357,7 +357,7 @@
       "title": "{{host}} üzerindeki veritabanları",
       "searching": "{{host}} üzerinde veritabanları aranıyor…",
       "emptyTitle": "Veritabanı bulunamadı",
-      "emptyBody": "Docker veya Podman ile çalışan PostgreSQL, MySQL, MariaDB ve SQL Server kapsayıcılarını, ayrıca sunucuya doğrudan kurulu PostgreSQL, MySQL ve MariaDB'yi arar.",
+      "emptyBody": "Docker veya Podman kapsayıcılarında ve doğrudan sunucuya kurulu PostgreSQL, MySQL, MariaDB ve SQL Server'ı arar.",
       "retry": "Tekrar dene",
       "via": {
         "published": "yayımlanan port, {{host}} üzerinden",
@@ -367,6 +367,7 @@
       },
       "noAddress": "Sunucunun erişebildiği bir adres yok",
       "native": "Sunucuya kurulu",
+      "nativeUncertain": "Sunucuya kurulu ya da bir kapsayıcının yayımlanmış bağlantı noktası",
       "containersSkipped": "Kapsayıcılar aranmadı: {{reason}}",
       "rootless": "Rootless Podman: sunucu kapsayıcı adreslerine erişemez. İçe aktarmak için portu yayımlayın, örneğin:",
       "duplicate": "Zaten içe aktarıldı",

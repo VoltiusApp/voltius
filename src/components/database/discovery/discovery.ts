@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import type { Connection, ConnectionFormData, ContainerEngine, DatabaseEngine, DatabaseEnvironment, DatabaseTlsMode } from "@/types";
 import { databaseSettingsForSave } from "@/components/connections/hostFormDefaults";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
+import { mysqlFamily } from "@/lib/database/usersModel";
 
 export type DiscoveryRoute = "published" | "container" | "hostNetwork" | "native";
 
@@ -29,6 +30,7 @@ export interface DiscoveredDatabase {
   username: string | null;
   password: string | null;
   passwordFile: string | null;
+  uncertain: boolean;
 }
 
 /** The rows, plus the container search's error when installed databases were found anyway. */
@@ -63,26 +65,30 @@ export function foundName(f: DiscoveredDatabase): string {
 
 const viaHost = (c: Pick<Connection, "jump_hosts">) => c.jump_hosts?.[c.jump_hosts.length - 1]?.connection_id;
 
+const sameEngine = (a: DatabaseEngine | undefined, b: DatabaseEngine) => a === b || (!!a && mysqlFamily(a) && mysqlFamily(b));
+
 function sameTarget(c: DatabaseHost, found: DiscoveredDatabase, target: DiscoveredTarget): boolean {
   const container = c.database?.container;
+  if (c.port !== target.port) return false;
   if (target.via === "container") return container?.name === found.container;
-  return !container && c.host === target.host && c.port === target.port;
+  return !container && c.host === target.host;
 }
 
+/** A saved host on the same server, whatever database it opens by default. */
 export function isDuplicate(found: DiscoveredDatabase, sourceId: string, existing: DatabaseHost[]): boolean {
   const target = found.target;
   if (!target) return false;
   return existing.some((c) =>
     c.connection_type === "database"
     && viaHost(c) === sourceId
-    && sameTarget(c, found, target)
-    && (c.database?.database ?? "") === (found.database ?? ""));
+    && sameEngine(c.database?.engine, found.engine)
+    && sameTarget(c, found, target));
 }
 
 export function discoveryRows(found: DiscoveredDatabase[], sourceId: string, existing: DatabaseHost[]): DiscoveryRow[] {
   return found.map((f) => {
     const duplicate = isDuplicate(f, sourceId, existing);
-    const preferred = !!f.target && f.target.via !== "container";
+    const preferred = !!f.target && f.target.via !== "container" && !f.uncertain;
     return { found: f, duplicate, choice: { selected: preferred && !duplicate, name: foundName(f), read_only: true } };
   });
 }

@@ -156,8 +156,7 @@ pub async fn docker_discover_databases(
             }
         };
         let containers = discover::discover(host.clone().using(engine)).await;
-        let found = containers.as_deref().unwrap_or(&[]);
-        let installed = native::discover_native(&host, found).await;
+        let installed = native::discover_native(&host, &containers).await;
         Ok::<_, AppError>(native::merge(containers, installed)?)
     };
     attempt.run(Box::pin(run)).await
