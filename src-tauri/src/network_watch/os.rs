@@ -139,6 +139,8 @@ mod imp {
     use std::sync::mpsc::Sender;
 
     const _: () = assert!(std::mem::size_of::<libc::ifa_msghdr>() == 20);
+    // libc declares RTM_NEWADDR for macOS only; iOS uses the same value from <net/route.h>.
+    const RTM_NEWADDR: libc::c_int = 0xc;
 
     pub fn watch(tx: Sender<()>) -> Result<(), String> {
         let fd = unsafe { libc::socket(libc::PF_ROUTE, libc::SOCK_RAW, libc::AF_UNSPEC) };
@@ -161,7 +163,7 @@ mod imp {
                     // Every routing message starts msglen:u16, version:u8, type:u8.
                     let msg = &buf[..n as usize];
                     let added = n >= 4
-                        && msg[3] as libc::c_int == libc::RTM_NEWADDR
+                        && msg[3] as libc::c_int == RTM_NEWADDR
                         && super::bsd_new_address(msg).is_some_and(super::reaches_beyond_link);
                     if added && tx.send(()).is_err() {
                         break;
