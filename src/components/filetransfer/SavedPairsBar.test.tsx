@@ -96,12 +96,24 @@ test("the pair the panes are showing is marked", () => {
   expect(screen.getByRole("button", { name: "Backups" }).getAttribute("aria-pressed")).toBe("false");
 });
 
-test("a pair can be pointed at the folders the panes show now", () => {
+test("a pair can be pointed at the folders its hosts show now", () => {
+  const id = useSftpPairsStore.getState().save(dev);
+  const moved: PairEnds = { left: { ...dev.left, path: "/srv/next" }, right: { ...dev.right, path: "/opt/next" } };
+  bar({ shown: moved });
+
+  menuOn("dev to deploy");
+  fireEvent.click(screen.getByText("fileTransfer.pairs.update"));
+
+  expect(pairs()).toEqual([{ id, name: "dev to deploy", ...moved }]);
+});
+
+test("panes on other hosts can only replace the pair, not update its folders", () => {
   const id = useSftpPairsStore.getState().save(dev);
   bar({ shown: elsewhere });
 
   menuOn("dev to deploy");
-  fireEvent.click(screen.getByText("fileTransfer.pairs.update"));
+  expect(screen.getByText("fileTransfer.pairs.update").closest("button")).toMatchObject({ disabled: true, title: "fileTransfer.pairs.updateNeedsSameHosts" });
+  fireEvent.click(screen.getByText("fileTransfer.pairs.replace"));
 
   expect(pairs()).toEqual([{ id, name: "dev to deploy", ...elsewhere }]);
 });
@@ -118,6 +130,7 @@ test("updating is refused until both sides are connected, and for a team host", 
   bar({ shown: elsewhere });
   menuOn("dev to deploy");
   expect(screen.getByText("fileTransfer.pairs.update").closest("button")).toMatchObject({ disabled: true, title: "fileTransfer.pairs.noTeamHosts" });
+  expect(screen.getByText("fileTransfer.pairs.replace").closest("button")).toMatchObject({ disabled: true, title: "fileTransfer.pairs.noTeamHosts" });
 });
 
 test("a pair can be deleted from its menu", () => {

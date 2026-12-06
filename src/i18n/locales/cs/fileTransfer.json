@@ -165,7 +165,11 @@
       "noTeamHosts": "Pár nemůže obsahovat host z týmového trezoru",
       "hostUnavailable": "Jeden z hostů tohoto páru není na tomto zařízení",
       "nameLabel": "Název páru",
-      "update": "Aktualizovat na aktuální složky"
+      "update": "Aktualizovat na aktuální složky",
+      "replace": "Nahradit aktuálními panely",
+      "alreadySaved": "Tyto složky jsou již uloženy jako pár",
+      "updateNeedsSameHosts": "Nejprve otevřete hosty tohoto páru v obou panelech",
+      "noLocalPane": "Tento pár používá místní složku, která na tomto zařízení není k dispozici"
     },
     "queue": {
       "queued": "Ve frontě",

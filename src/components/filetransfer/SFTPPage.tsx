@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { invoke } from "@/lib/invoke";
@@ -21,11 +21,13 @@ import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useFileClipboardStore, type FileEndpoint } from "@/stores/fileClipboardStore";
 import { buildPasteDeps, executePaste } from "./pasteService";
 import { connectTarget } from "@/services/useSftpDir";
-import { hostDirTarget, isDirOn, openingLocalDir, openingSftpDir, sftpDirKey } from "@/services/sftpLastDir";
-import { PAIR_SIDES, hostRefOf, sameHostRef, type PairEndpoint, type SavedPair } from "@/services/sftpPairs";
+import { hostDirTarget, openingLocalDir, openingSftpDir, sftpDirKey } from "@/services/sftpLastDir";
+import { hostRefOf, savedPairs, type PairEndpoint, type PairHosts, type SavedPair } from "@/services/sftpPairs";
+import { openPairOn } from "@/services/openPair";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 import { SavedPairsBar } from "./SavedPairsBar";
 import { unsavable } from "./pairGuard";
+import { savePair as savePairAs } from "./pairActions";
 import { readOnlyTip, refuseReadOnly, useReadOnlyFlips } from "@/services/deviceReadOnly";
 import type { BackendErrorCode } from "@/services/backendErrors";
 import { hostPresentation } from "./hostPresentation";
@@ -200,23 +202,19 @@ export default function SFTPPage() {
   const [renamingPair, setRenamingPair] = useState<string | null>(null);
   const pairJump = useRef<Record<Side, number>>({ left: 0, right: 0 });
 
-  // A side already on the pair's host only changes folder: a host that asks for
-  // a password or a code is not dialled again just to go back to a saved folder.
-  const openPair = useCallback((pair: SavedPair, hosts: Record<Side, HostChoice>) => {
-    const sides = { left: { host: leftHost, phase: leftPhase }, right: { host: rightHost, phase: rightPhase } };
-    for (const side of PAIR_SIDES) {
-      const { host, phase } = sides[side];
-      const { path } = pair[side];
-      if (phase.tag !== "connected" || !host || !sameHostRef(hostRefOf(host), pair[side])) {
-        pickHost(side, hosts[side], path);
-        continue;
-      }
-      const { sftpId } = phase;
-      const jump = ++pairJump.current[side];
-      void isDirOn(sftpId, path).then((found) => {
-        if (found && pairJump.current[side] === jump) setPhaseOf(side)((p) => (p.tag === "connected" && p.sftpId === sftpId ? { ...p, cwd: path, selected: [] } : p));
-      });
-    }
+  const pairRows = useSftpPairsStore((s) => s.rows);
+  const pairs = useMemo(() => savedPairs(pairRows), [pairRows]);
+
+  const openPair = useCallback((pair: SavedPair, hosts: PairHosts) => {
+    const now = (host: HostChoice | null, phase: SidePhase) => ({
+      ref: host && hostRefOf(host),
+      sftpId: phase.tag === "connected" ? phase.sftpId : null,
+      connected: phase.tag === "connected",
+    });
+    openPairOn(pair, { left: now(leftHost, leftPhase), right: now(rightHost, rightPhase) }, pairJump.current, {
+      connect: (side, path) => pickHost(side, hosts[side], path),
+      jump: (side, sftpId, path) => setPhaseOf(side)((p) => (p.tag === "connected" && p.sftpId === sftpId ? { ...p, cwd: path, selected: [] } : p)),
+    });
   }, [leftHost, rightHost, leftPhase, rightPhase, pickHost, setPhaseOf]);
 
   // ── Auto-reconnect on error ────────────────────────────────────────────────
@@ -491,10 +489,10 @@ export default function SFTPPage() {
   const leftEnd = pairEnd(leftHost, leftPhase);
   const rightEnd = pairEnd(rightHost, rightPhase);
   const shownPair = leftEnd && rightEnd ? { left: leftEnd, right: rightEnd } : null;
-  const pairBlock = unsavable(shownPair);
+  const pairBlock = unsavable(shownPair, pairs);
   const savePair = () => {
-    if (!shownPair || pairBlock) return;
-    setRenamingPair(useSftpPairsStore.getState().save({ name: `${hostLabelFor(leftHost)} ↔ ${hostLabelFor(rightHost)}`, ...shownPair }));
+    if (!shownPair || pairBlock || !leftHost || !rightHost) return;
+    setRenamingPair(savePairAs({ left: leftHost, right: rightHost }, shownPair, t));
   };
 
   const leftSingleFile  = leftSelected.length  === 1 && !leftSelected[0].isDir  ? leftSelected[0]  : null;

@@ -141,7 +141,11 @@
       "noTeamHosts": "Ein Paar kann keinen Host aus einem Team-Tresor enthalten",
       "hostUnavailable": "Einer der Hosts dieses Paars ist nicht auf diesem Gerät",
       "nameLabel": "Name des Paars",
-      "update": "Auf die aktuellen Ordner aktualisieren"
+      "update": "Auf die aktuellen Ordner aktualisieren",
+      "replace": "Durch die aktuellen Bereiche ersetzen",
+      "alreadySaved": "Diese Ordner sind bereits als Paar gespeichert",
+      "updateNeedsSameHosts": "Öffnen Sie zuerst die Hosts dieses Paares in beiden Bereichen",
+      "noLocalPane": "Dieses Paar nutzt einen lokalen Ordner, der auf diesem Gerät nicht verfügbar ist"
     },
     "queue": {
       "queued": "In Warteschlange",

@@ -86,6 +86,10 @@ export const sameHostRef = (a: HostRef, b: HostRef): boolean => refKey(a) === re
 
 export const sameEndpoint = (a: PairEndpoint, b: PairEndpoint): boolean => sameHostRef(a, b) && a.path === b.path;
 
+export const sameEnds = (a: PairEnds, b: PairEnds): boolean => PAIR_SIDES.every((side) => sameEndpoint(a[side], b[side]));
+
+export const sameHosts = (a: PairEnds, b: PairEnds): boolean => PAIR_SIDES.every((side) => sameHostRef(a[side], b[side]));
+
 export interface HostSources {
   connections: Connection[];
   devices: MyDevice[];
@@ -101,6 +105,15 @@ export function resolveHost(ref: HostRef, { connections, devices, wslDistros }: 
   }
   const connection = connections.find((c) => c.id === ref.connectionId);
   return connection ? { kind: "remote", connection } : null;
+}
+
+export type PairHosts = Record<PairSide, HostChoice>;
+
+/** Both hosts of a pair, or null when this device lacks one of them. */
+export function pairHosts(pair: PairEnds, sources: HostSources): PairHosts | null {
+  const left = resolveHost(pair.left, sources);
+  const right = resolveHost(pair.right, sources);
+  return left && right ? { left, right } : null;
 }
 
 export function namesTeamHost(pair: PairEnds, isTeamConnection: (connectionId: string) => boolean): boolean {

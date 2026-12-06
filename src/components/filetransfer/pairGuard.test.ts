@@ -16,3 +16,9 @@ test("a team host on either side keeps the pair from being saved", () => {
   expect(unsavable({ left: own, right: team })).toBe("noTeamHosts");
   expect(unsavable({ left: team, right: own })).toBe("noTeamHosts");
 });
+
+test("panes already kept as a pair cannot be saved again", () => {
+  const ends = { left: own, right: { kind: "local", path: "/home/u" } } as const;
+  expect(unsavable(ends, [ends])).toBe("alreadySaved");
+  expect(unsavable(ends, [{ ...ends, right: { kind: "local", path: "/tmp" } }])).toBeNull();
+});

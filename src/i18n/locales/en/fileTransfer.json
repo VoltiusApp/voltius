@@ -141,7 +141,11 @@
       "noTeamHosts": "A pair can't include a host from a team vault",
       "hostUnavailable": "One of this pair's hosts isn't on this device",
       "nameLabel": "Pair name",
-      "update": "Update to the current folders"
+      "update": "Update to the current folders",
+      "replace": "Replace with the current panes",
+      "alreadySaved": "These folders are already saved as a pair",
+      "updateNeedsSameHosts": "Open this pair's hosts in both panes first",
+      "noLocalPane": "This pair uses a local folder, which isn't available on this device"
     },
     "queue": {
       "queued": "Queued",

@@ -152,7 +152,11 @@
       "noTeamHosts": "Une paire ne peut pas inclure un hôte d'un coffre d'équipe",
       "hostUnavailable": "L'un des hôtes de cette paire n'est pas sur cet appareil",
       "nameLabel": "Nom de la paire",
-      "update": "Mettre à jour avec les dossiers actuels"
+      "update": "Mettre à jour avec les dossiers actuels",
+      "replace": "Remplacer par les volets actuels",
+      "alreadySaved": "Ces dossiers sont déjà enregistrés comme paire",
+      "updateNeedsSameHosts": "Ouvrez d'abord les hôtes de cette paire dans les deux volets",
+      "noLocalPane": "Cette paire utilise un dossier local, indisponible sur cet appareil"
     },
     "queue": {
       "queued": "En attente",

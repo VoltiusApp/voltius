@@ -154,7 +154,11 @@
       "noTeamHosts": "Um par não pode incluir um host do cofre da equipe",
       "hostUnavailable": "Um dos hosts deste par não está neste dispositivo",
       "nameLabel": "Nome do par",
-      "update": "Atualizar para as pastas atuais"
+      "update": "Atualizar para as pastas atuais",
+      "replace": "Substituir pelos painéis atuais",
+      "alreadySaved": "Estas pastas já estão guardadas como par",
+      "updateNeedsSameHosts": "Abra primeiro os hosts deste par nos dois painéis",
+      "noLocalPane": "Este par usa uma pasta local, indisponível neste dispositivo"
     },
     "queue": {
       "queued": "Em fila",

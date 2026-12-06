@@ -9,22 +9,12 @@ import { useAllConnections } from "@/hooks/useAllConnections";
 import { useMyDevices } from "@/services/myDevices";
 import { useWslDistros } from "@/hooks/useWslDistros";
 import {
-  PAIR_SIDES, resolveHost, sameEndpoint, savedPairs,
-  type HostSources, type PairEnds, type PairSide, type SavedPair,
+  PAIR_SIDES, pairHosts, sameEnds, savedPairs,
+  type PairEnds, type PairHosts, type SavedPair,
 } from "@/services/sftpPairs";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
-import type { HostChoice } from "./SFTPTypes";
 import { hostPresentation } from "./hostPresentation";
-import { unsavable } from "./pairGuard";
-
-type PairHosts = Record<PairSide, HostChoice>;
-
-/** Both hosts of a pair, or null when this device lacks one of them. */
-function pairHosts(pair: SavedPair, sources: HostSources): PairHosts | null {
-  const left = resolveHost(pair.left, sources);
-  const right = resolveHost(pair.right, sources);
-  return left && right ? { left, right } : null;
-}
+import { pairActions } from "./pairActions";
 
 const whereTo = (pair: SavedPair, hosts: PairHosts, t: TFunction): string =>
   PAIR_SIDES.map((side) => `${hostPresentation(hosts[side], t).name}: ${pair[side].path}`).join("\n");
@@ -44,7 +34,6 @@ export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
   const { t } = useTranslation();
   const rows = useSftpPairsStore((s) => s.rows);
   const change = useSftpPairsStore((s) => s.change);
-  const remove = useSftpPairsStore((s) => s.remove);
   const connections = useAllConnections();
   const devices = useMyDevices();
   const wslDistros = useWslDistros();
@@ -53,17 +42,10 @@ export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
 
   if (pairs.length === 0) return null;
 
-  const blocked = unsavable(shown);
-  const menuItems = (pair: SavedPair): ContextMenuItem[] => [
-    { label: t("common.action.rename"), icon: "lucide:text-cursor-input", onClick: () => onRenaming(pair.id) },
-    {
-      label: t("fileTransfer.pairs.update"),
-      icon: "lucide:folder-sync",
-      onClick: () => shown && change(pair.id, shown),
-      disabledReason: blocked ? t(`fileTransfer.pairs.${blocked}`) : undefined,
-    },
-    { label: t("common.action.delete"), icon: "lucide:trash-2", danger: true, divider: true, onClick: () => remove(pair.id) },
-  ];
+  const menuItems = (pair: SavedPair): ContextMenuItem[] =>
+    pairActions(pair, shown, t, onRenaming).map(({ id, icon, label, disabledReason, danger, run }) => (
+      { label, icon, disabledReason, danger, divider: id === "delete", onClick: run }
+    ));
 
   return (
     <div
@@ -75,7 +57,7 @@ export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
         <Icon icon="lucide:bookmark" width={13} />
       </span>
       {pairs.map((pair) => {
-        const active = !!shown && PAIR_SIDES.every((side) => sameEndpoint(shown[side], pair[side]));
+        const active = !!shown && sameEnds(shown, pair);
         if (renaming === pair.id) {
           return (
             <span key={pair.id} className={`${CHIP} max-w-96`} style={selectableChipStyle(active)}>

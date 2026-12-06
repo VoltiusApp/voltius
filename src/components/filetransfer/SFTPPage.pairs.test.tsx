@@ -183,6 +183,7 @@ test("both sides are saved as a pair named after its hosts, ready to be renamed"
     right: { kind: "remote", connectionId: "deploy", path: "/opt/app" },
   });
   expect(h.bar!.renaming).toBe(saved.id);
+  expect(saveButton()).toMatchObject({ disabled: true, title: "fileTransfer.pairs.alreadySaved" });
 });
 
 test("a team host on either side cannot be saved in a pair", async () => {
