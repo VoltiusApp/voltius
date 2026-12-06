@@ -11,7 +11,6 @@ export function registerToolDisposer(kind: DbToolKind, dispose: ToolDisposer) {
   disposers.set(kind, dispose);
 }
 
-/** For state any tab may hold, whatever it shows. */
 export function registerTabDisposer(dispose: ToolDisposer) {
   tabDisposers.add(dispose);
 }

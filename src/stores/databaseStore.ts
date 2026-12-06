@@ -143,7 +143,6 @@ interface DatabaseStore {
   addTab: (sessionId: string, init?: DbTabInit) => string;
   selectTab: (sessionId: string, tabId: string) => void;
   openSavedQuery: (sessionId: string, query: Pick<Snippet, "id" | "name" | "steps" | "database">) => void;
-  /** A tab moved to another table drops what it showed of the old one. */
   updateTab: (sessionId: string, tabId: string, change: Pick<DbTabInit, "name" | "savedQueryId" | "table" | "view" | "tool">) => void;
   /** Cancels the tab's query first; the last tab gives way to an empty one. */
   closeTab: (sessionId: string, tabId: string) => Promise<void>;
@@ -364,7 +363,6 @@ export type CloseGuard = "running" | "staged" | "design";
 export const closeGuard = (t: DbQueryTab): CloseGuard | null =>
   isRunning(t) ? "running" : hasStagedEdits(t) ? "staged" : closeGuarded(t.id) ? "design" : null;
 
-/** A query, count or agent run, as opposed to a tool's. */
 const queryRun = (t: DbQueryTab) => isRunning(t) && t.runKind !== null;
 
 export const tabSummaries = (s: DbSessionState | undefined): PluginDatabaseTab[] =>
