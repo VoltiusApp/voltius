@@ -834,6 +834,7 @@
         "reading": "Lecture du fichier…"
       },
       "tryAgain": "Réessayer",
+      "onHost": "Sur {{name}}",
       "schemaDiff": {
         "title": "Comparer la structure",
         "description": "Comparer les tables et les vues de deux bases de données et obtenir le SQL qui aligne l'une sur l'autre"
@@ -875,6 +876,317 @@
       "copyTable": {
         "title": "Copier la table",
         "description": "Copier la structure et les lignes d'une table dans une autre base ou un autre schéma, sur cette connexion ou une autre"
+      },
+      "monitor": {
+        "title": "Moniteur du serveur",
+        "description": "Sessions en direct, requêtes en cours et verrous sur ce serveur, avec Annuler la requête et Terminer la session",
+        "reason": {
+          "ownConnection": "C'est la connexion du moniteur lui-même",
+          "wholeSessionOnly": "SQL Server ne peut terminer que la session entière",
+          "notRunning": "Aucune requête en cours",
+          "serverThread": "C'est un thread du serveur"
+        },
+        "loading": "Lecture des sessions du serveur…",
+        "filter": "Filtrer les sessions et les verrous",
+        "hideIdle": "Masquer les inactives",
+        "hideIdleSessionsOnly": "S'applique uniquement à la vue Sessions",
+        "options": "Options du moniteur",
+        "refresh": "Actualiser",
+        "refreshTip": "Actualiser maintenant (F5)",
+        "refreshFailed": "Actualisation impossible, dernière liste affichée : {{error}}",
+        "updated": "Mis à jour à {{time}}",
+        "sessionTitle": "Session {{id}}",
+        "sessionNotListed": "Cette session n'est pas dans la liste",
+        "queryHidden": "Masquée",
+        "noQuery": "Aucune requête",
+        "longRunning": "En cours depuis plus d'une minute",
+        "transactionAge": "Transaction ouverte depuis {{duration}}",
+        "blockedByList": "Bloquée par {{ids}}",
+        "view": {
+          "label": "Afficher",
+          "sessions": "Sessions {{n}}",
+          "locks": "Verrous {{n}}"
+        },
+        "interval": {
+          "label": "Actualisation auto",
+          "off": "Désactivée",
+          "every": "Toutes les {{duration}}"
+        },
+        "summary": {
+          "active_one": "{{n}} active",
+          "active_many": "{{n}} actives",
+          "active_other": "{{n}} actives",
+          "idle_one": "{{n}} inactive",
+          "idle_many": "{{n}} inactives",
+          "idle_other": "{{n}} inactives",
+          "waiting_one": "{{n}} en attente",
+          "waiting_many": "{{n}} en attente",
+          "waiting_other": "{{n}} en attente",
+          "blocked_one": "{{n}} bloquée",
+          "blocked_many": "{{n}} bloquées",
+          "blocked_other": "{{n}} bloquées"
+        },
+        "state": {
+          "active": "Active",
+          "idle": "Inactive",
+          "idleInTransaction": "Inactive en transaction",
+          "waiting": "En attente",
+          "background": "Arrière-plan",
+          "other": "Autre"
+        },
+        "own": {
+          "monitor": "Moniteur",
+          "workspace": "Voltius",
+          "workspaceTip": "Connexion de cette fenêtre à {{database}}"
+        },
+        "column": {
+          "id": "ID",
+          "user": "Utilisateur",
+          "database": "Base de données",
+          "client": "Client",
+          "application": "Application",
+          "state": "État",
+          "stateDetail": "Détail",
+          "running": "Durée",
+          "waiting": "En attente de",
+          "started": "Connectée le",
+          "query": "Requête",
+          "actions": "Actions",
+          "session": "Session",
+          "object": "Objet",
+          "mode": "Mode",
+          "status": "Statut",
+          "blockedBy": "Bloquée par"
+        },
+        "lock": {
+          "granted": "Accordé",
+          "waiting": "En attente"
+        },
+        "action": {
+          "cancel": "Annuler la requête",
+          "terminate": "Terminer la session"
+        },
+        "empty": {
+          "sessions": "Aucune session",
+          "sessionsFiltered": "Aucune session ne correspond au filtre",
+          "locks": "Aucun verrou détenu ni attendu",
+          "locksFiltered": "Aucun verrou ne correspond au filtre"
+        },
+        "note": {
+          "onlyOwnSessions": "Seules les sessions de cet identifiant sont listées : il lui manque le privilège {{privilege}}.",
+          "queryTextHidden": "La requête, l'état et les durées des autres rôles sont masqués : cet identifiant n'est pas superutilisateur et n'a pas pg_read_all_stats.",
+          "locksUnavailable": "Lecture des verrous impossible : {{message}}",
+          "locksSummaryOnly": "Les verrous individuels ne sont pas lisibles ici : chaque ligne est une transaction InnoDB ouverte et ce qu'elle attend.",
+          "lockNamesCurrentDatabase": "Les noms d'objets ne sont résolus que dans la base de cette connexion ; ceux des autres bases s'affichent sous forme d'identifiants."
+        },
+        "confirm": {
+          "cancelTitle": "Annuler cette requête ?",
+          "terminateTitle": "Terminer cette session ?",
+          "cancelMessage": "Seule l'instruction en cours s'arrête ; la connexion reste ouverte.",
+          "terminateMessage": "La connexion se ferme et sa transaction ouverte est annulée.",
+          "busy": "Envoi…",
+          "workspace": {
+            "cancel": "Les onglets de cette fenêtre utilisent cette connexion à {{database}} : la requête qui y tourne s'arrête avec une erreur.",
+            "terminate": "Les onglets de cette fenêtre utilisent cette connexion à {{database}} : leur transaction ouverte est annulée et ils se reconnectent à leur prochaine requête."
+          }
+        },
+        "outcome": {
+          "cancel": "Requête annulée",
+          "terminate": "Session terminée",
+          "alreadyEnded": "Cette session était déjà terminée",
+          "notSupported": "Ce serveur ne peut pas faire cela pour cette session"
+        }
+      },
+      "users": {
+        "title": "Utilisateurs et privilèges",
+        "description": "Comptes, rôles et connexions de cette base, avec leurs privilèges et appartenances",
+        "reason": {
+          "ownAccount": "Impossible avec le compte auquel vous êtes connecté",
+          "builtIn": "Les utilisateurs et rôles intégrés ne peuvent pas être supprimés",
+          "noPassword": "Ce compte ne peut pas avoir de mot de passe",
+          "noLogin": "Ce compte ne peut pas se connecter, il n'y a donc pas de connexion à activer ou désactiver",
+          "loginOnly": "Ceci est une connexion du serveur sans utilisateur dans cette base ; ajoutez-la d'abord à la base",
+          "contained": "Un utilisateur de base autonome n'a pas de connexion serveur à modifier"
+        },
+        "object": {
+          "server": "Serveur"
+        },
+        "problem": {
+          "nameEmpty": "Saisissez un nom",
+          "nameLong": "Un nom compte au plus 128 caractères",
+          "nameNul": "Un nom ne peut pas contenir le caractère NUL",
+          "nameTaken": "Ce nom existe déjà",
+          "passwordRequired": "Saisissez un mot de passe",
+          "passwordNul": "Un mot de passe ne peut pas contenir le caractère NUL",
+          "passwordMismatch": "Les mots de passe ne correspondent pas",
+          "loginRequired": "Choisissez une connexion du serveur"
+        },
+        "loading": "Lecture des utilisateurs et des rôles…",
+        "refresh": "Actualiser",
+        "refreshFailed": "Échec de l'actualisation : {{error}}",
+        "choose": "Choisissez un utilisateur ou un rôle pour voir ses appartenances et ses privilèges",
+        "actions": "Actions",
+        "review": "Vérifier les instructions",
+        "empty": {
+          "none": "Aucun utilisateur ni rôle",
+          "filtered": "Aucun utilisateur ni rôle ne correspond au filtre"
+        },
+        "group": {
+          "logins": "Connexions sans utilisateur dans cette base"
+        },
+        "kind": {
+          "user": "Utilisateur",
+          "role": "Rôle",
+          "login": "Connexion serveur"
+        },
+        "badge": {
+          "you": "Vous",
+          "superuser": "Superutilisateur",
+          "disabled": "Désactivé",
+          "noLogin": "Sans connexion"
+        },
+        "flag": {
+          "superuser": "Superutilisateur",
+          "createDb": "Peut créer des bases",
+          "createRole": "Peut créer des rôles",
+          "replication": "Réplication",
+          "bypassRls": "Contourne la sécurité des lignes",
+          "locked": "Verrouillé",
+          "passwordExpired": "Mot de passe expiré",
+          "disabled": "Désactivé",
+          "contained": "Autonome"
+        },
+        "action": {
+          "create": "Créer",
+          "password": "Changer le mot de passe",
+          "enableLogin": "Activer la connexion",
+          "disableLogin": "Désactiver la connexion",
+          "drop": "Supprimer",
+          "addToDatabase": "Ajouter à cette base",
+          "grant": "Accorder des privilèges",
+          "revokeAll": "Tout révoquer sur cet objet",
+          "revokeOne": "Révoquer {{privilege}}"
+        },
+        "memberOf": {
+          "title": "Membre de",
+          "add": "Ajouter à un rôle…",
+          "remove": "Retirer de {{role}}",
+          "empty": "Membre d'aucun rôle",
+          "noTargets": "Aucun rôle auquel l'ajouter"
+        },
+        "members": {
+          "title": "Membres",
+          "empty": "Aucun membre"
+        },
+        "grants": {
+          "title": "Privilèges",
+          "loading": "Lecture des privilèges…",
+          "failed": "Impossible de lire les privilèges : {{error}}",
+          "empty": "Aucun privilège accordé directement",
+          "object": "Objet",
+          "privileges": "Privilèges",
+          "actions": "Révoquer"
+        },
+        "grantState": {
+          "withGrantOption": "peut accorder",
+          "denied": "refusé"
+        },
+        "grantStateTip": {
+          "withGrantOption": "Peut accorder ce privilège à d'autres",
+          "denied": "Refusé explicitement ; révoquer lève le refus"
+        },
+        "objectKind": {
+          "server": "Serveur",
+          "database": "Base de données",
+          "schema": "Schéma",
+          "table": "Table ou vue",
+          "column": "Colonne",
+          "sequence": "Séquence",
+          "function": "Fonction",
+          "procedure": "Procédure"
+        },
+        "note": {
+          "accountsFromGrants": "Sans accès à mysql.user, les comptes sont lus depuis leurs privilèges : les rôles et les appartenances ne sont pas affichés.",
+          "loginsLimited": "Sans VIEW ANY DEFINITION ni ALTER ANY LOGIN, seules certaines connexions du serveur sont listées.",
+          "grantsUnavailable": "Certains privilèges n'ont pas pu être lus : {{message}}"
+        },
+        "create": {
+          "title": "Créer un utilisateur ou un rôle",
+          "kind": "Ce qui est créé",
+          "noLogins": "Chaque connexion du serveur a déjà un utilisateur dans cette base",
+          "kindLabel": {
+            "user": "Utilisateur",
+            "role": "Rôle",
+            "login": "Nouvelle connexion et utilisateur",
+            "existing": "Utilisateur pour une connexion existante"
+          },
+          "kindDetail": {
+            "user": "Un compte qui se connecte avec un mot de passe",
+            "role": "Un ensemble de privilèges à donner aux utilisateurs",
+            "login": "Une connexion du serveur avec un mot de passe, et son utilisateur dans cette base",
+            "existing": "Un utilisateur dans cette base pour une connexion du serveur qui n'en a pas"
+          }
+        },
+        "field": {
+          "name": "Nom",
+          "host": "Hôte",
+          "login": "Connexion serveur",
+          "canLogin": "Peut se connecter",
+          "canLoginHint": "Sans cela, c'est un rôle dont d'autres deviennent membres",
+          "password": "Mot de passe",
+          "passwordOptional": "Mot de passe (facultatif)",
+          "repeat": "Répéter le mot de passe"
+        },
+        "password": {
+          "title": "Changer le mot de passe de {{name}}"
+        },
+        "grant": {
+          "title": "Accorder des privilèges à {{name}}",
+          "kind": "Type d'objet",
+          "object": "Objet",
+          "privileges": "Privilèges",
+          "chooseObject": "Choisissez un objet",
+          "choosePrivilege": "Choisissez au moins un privilège",
+          "noDatabase": "Cet onglet n'a pas de base de données",
+          "noObjects": "Rien de ce type dans cette base",
+          "loadingObjects": "Lecture des objets de la base…",
+          "withGrantOption": "Avec droit de transmission",
+          "withGrantOptionHint": "Il pourra accorder ces privilèges à d'autres",
+          "nothing": "Ce serveur ne propose ici aucun privilège à accorder",
+          "find": "Rechercher un objet",
+          "noMatch": "Aucun objet ne correspond",
+          "chooseDatabase": "Choisissez une base"
+        },
+        "confirm": {
+          "createUser": "Créer l'utilisateur {{name}} ?",
+          "createRole": "Créer le rôle {{name}} ?",
+          "drop": "Supprimer {{name}} ?",
+          "password": "Changer le mot de passe de {{name}} ?",
+          "enableLogin": "Activer la connexion de {{name}} ?",
+          "disableLogin": "Désactiver la connexion de {{name}} ?",
+          "grant": "Accorder des privilèges à {{name}} ?",
+          "revoke": "Révoquer des privilèges de {{name}} ?",
+          "addMember": "Ajouter {{name}} à un rôle ?",
+          "removeMember": "Retirer {{name}} d'un rôle ?",
+          "message": "Ces instructions s'exécutent sur le serveur :",
+          "dropMessage": "Cette action est irréversible. Ces instructions s'exécutent sur le serveur :",
+          "run": "Exécuter",
+          "busy": "Exécution…",
+          "preparing": "Préparation…"
+        },
+        "done": {
+          "createUser": "Utilisateur {{name}} créé",
+          "createRole": "Rôle {{name}} créé",
+          "drop": "{{name}} supprimé",
+          "password": "Mot de passe de {{name}} changé",
+          "enableLogin": "Connexion activée pour {{name}}",
+          "disableLogin": "Connexion désactivée pour {{name}}",
+          "grant": "Privilèges accordés à {{name}}",
+          "revoke": "Privilèges révoqués de {{name}}",
+          "addMember": "{{name}} ajouté au rôle",
+          "removeMember": "{{name}} retiré du rôle",
+          "kept": "Le serveur l'a exécuté, mais {{name}} l'a toujours : quelqu'un d'autre l'a peut-être accordé"
+        }
       },
       "newTable": {
         "title": "Nouvelle table",

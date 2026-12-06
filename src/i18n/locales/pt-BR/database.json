@@ -834,6 +834,7 @@
         "reading": "Lendo o arquivo…"
       },
       "tryAgain": "Tentar novamente",
+      "onHost": "Em {{name}}",
       "schemaDiff": {
         "title": "Comparar estrutura",
         "description": "Comparar as tabelas e visões de dois bancos de dados e obter o SQL que deixa um igual ao outro"
@@ -875,6 +876,317 @@
       "copyTable": {
         "title": "Copiar tabela",
         "description": "Copiar a estrutura e as linhas de uma tabela para outro banco de dados ou esquema, nesta conexão ou em outra"
+      },
+      "monitor": {
+        "title": "Monitor do servidor",
+        "description": "Sessões ao vivo, consultas em execução e bloqueios neste servidor, com Cancelar consulta e Encerrar sessão",
+        "reason": {
+          "ownConnection": "Esta é a conexão do próprio monitor",
+          "wholeSessionOnly": "O SQL Server só consegue encerrar a sessão inteira",
+          "notRunning": "Nenhuma consulta em execução",
+          "serverThread": "Esta é uma thread do servidor"
+        },
+        "loading": "Lendo as sessões do servidor…",
+        "filter": "Filtrar sessões e bloqueios",
+        "hideIdle": "Ocultar ociosas",
+        "hideIdleSessionsOnly": "Vale só para a visualização Sessões",
+        "options": "Opções do monitor",
+        "refresh": "Atualizar",
+        "refreshTip": "Atualizar agora (F5)",
+        "refreshFailed": "Não foi possível atualizar, mostrando a última lista: {{error}}",
+        "updated": "Atualizado às {{time}}",
+        "sessionTitle": "Sessão {{id}}",
+        "sessionNotListed": "Esta sessão não está na lista",
+        "queryHidden": "Oculta",
+        "noQuery": "Sem consulta",
+        "longRunning": "Em execução há mais de um minuto",
+        "transactionAge": "Transação aberta há {{duration}}",
+        "blockedByList": "Bloqueada por {{ids}}",
+        "view": {
+          "label": "Mostrar",
+          "sessions": "Sessões {{n}}",
+          "locks": "Bloqueios {{n}}"
+        },
+        "interval": {
+          "label": "Atualização automática",
+          "off": "Desligada",
+          "every": "A cada {{duration}}"
+        },
+        "summary": {
+          "active_one": "{{n}} ativa",
+          "active_many": "{{n}} ativas",
+          "active_other": "{{n}} ativas",
+          "idle_one": "{{n}} ociosa",
+          "idle_many": "{{n}} ociosas",
+          "idle_other": "{{n}} ociosas",
+          "waiting_one": "{{n}} aguardando",
+          "waiting_many": "{{n}} aguardando",
+          "waiting_other": "{{n}} aguardando",
+          "blocked_one": "{{n}} bloqueada",
+          "blocked_many": "{{n}} bloqueadas",
+          "blocked_other": "{{n}} bloqueadas"
+        },
+        "state": {
+          "active": "Ativa",
+          "idle": "Ociosa",
+          "idleInTransaction": "Ociosa em transação",
+          "waiting": "Aguardando",
+          "background": "Segundo plano",
+          "other": "Outro"
+        },
+        "own": {
+          "monitor": "Monitor",
+          "workspace": "Voltius",
+          "workspaceTip": "Conexão desta janela ({{database}})"
+        },
+        "column": {
+          "id": "ID",
+          "user": "Usuário",
+          "database": "Banco de dados",
+          "client": "Cliente",
+          "application": "Aplicativo",
+          "state": "Estado",
+          "stateDetail": "Detalhe",
+          "running": "Duração",
+          "waiting": "Aguardando",
+          "started": "Conectada desde",
+          "query": "Consulta",
+          "actions": "Ações",
+          "session": "Sessão",
+          "object": "Objeto",
+          "mode": "Modo",
+          "status": "Situação",
+          "blockedBy": "Bloqueada por"
+        },
+        "lock": {
+          "granted": "Concedido",
+          "waiting": "Aguardando"
+        },
+        "action": {
+          "cancel": "Cancelar consulta",
+          "terminate": "Encerrar sessão"
+        },
+        "empty": {
+          "sessions": "Nenhuma sessão",
+          "sessionsFiltered": "Nenhuma sessão corresponde ao filtro",
+          "locks": "Nenhum bloqueio mantido ou aguardado",
+          "locksFiltered": "Nenhum bloqueio corresponde ao filtro"
+        },
+        "note": {
+          "onlyOwnSessions": "Só as sessões deste login são listadas: falta a ele o privilégio {{privilege}}.",
+          "queryTextHidden": "A consulta, o estado e os tempos de outros papéis estão ocultos: este login não é superusuário e não tem pg_read_all_stats.",
+          "locksUnavailable": "Não foi possível ler os bloqueios: {{message}}",
+          "locksSummaryOnly": "Bloqueios individuais não podem ser lidos aqui: cada linha é uma transação InnoDB aberta e o que ela aguarda.",
+          "lockNamesCurrentDatabase": "Os nomes dos objetos só são resolvidos no banco de dados desta conexão; objetos de outros bancos aparecem como IDs."
+        },
+        "confirm": {
+          "cancelTitle": "Cancelar esta consulta?",
+          "terminateTitle": "Encerrar esta sessão?",
+          "cancelMessage": "Só a instrução em execução para; a conexão continua aberta.",
+          "terminateMessage": "A conexão fecha e a transação aberta dela é revertida.",
+          "busy": "Enviando…",
+          "workspace": {
+            "cancel": "As abas desta janela usam esta conexão ({{database}}): a consulta em execução nela para com um erro.",
+            "terminate": "As abas desta janela usam esta conexão ({{database}}): a transação aberta é revertida e elas se reconectam na próxima consulta."
+          }
+        },
+        "outcome": {
+          "cancel": "Consulta cancelada",
+          "terminate": "Sessão encerrada",
+          "alreadyEnded": "Essa sessão já tinha sido encerrada",
+          "notSupported": "Este servidor não consegue fazer isso para esta sessão"
+        }
+      },
+      "users": {
+        "title": "Usuários e privilégios",
+        "description": "Contas, papéis e logins deste banco de dados, com suas permissões e associações",
+        "reason": {
+          "ownAccount": "Isso não pode ser feito com a conta em que você está conectado",
+          "builtIn": "Usuários e papéis internos não podem ser excluídos",
+          "noPassword": "Esta conta não pode ter senha",
+          "noLogin": "Esta conta não pode fazer login, então não há login para alternar",
+          "loginOnly": "Este é um login do servidor sem usuário neste banco de dados; adicione-o ao banco primeiro",
+          "contained": "Um usuário de banco de dados independente não tem login do servidor para alterar"
+        },
+        "object": {
+          "server": "Servidor"
+        },
+        "problem": {
+          "nameEmpty": "Informe um nome",
+          "nameLong": "Um nome tem no máximo 128 caracteres",
+          "nameNul": "Um nome não pode conter o caractere NUL",
+          "nameTaken": "Esse nome já existe",
+          "passwordRequired": "Informe uma senha",
+          "passwordNul": "Uma senha não pode conter o caractere NUL",
+          "passwordMismatch": "As senhas não coincidem",
+          "loginRequired": "Escolha um login do servidor"
+        },
+        "loading": "Lendo usuários e papéis…",
+        "refresh": "Atualizar",
+        "refreshFailed": "Não foi possível atualizar: {{error}}",
+        "choose": "Escolha um usuário ou papel para ver suas associações e privilégios",
+        "actions": "Ações",
+        "review": "Revisar instruções",
+        "empty": {
+          "none": "Nenhum usuário ou papel",
+          "filtered": "Nenhum usuário ou papel corresponde ao filtro"
+        },
+        "group": {
+          "logins": "Logins sem usuário neste banco"
+        },
+        "kind": {
+          "user": "Usuário",
+          "role": "Papel",
+          "login": "Login do servidor"
+        },
+        "badge": {
+          "you": "Você",
+          "superuser": "Superusuário",
+          "disabled": "Desativado",
+          "noLogin": "Sem login"
+        },
+        "flag": {
+          "superuser": "Superusuário",
+          "createDb": "Pode criar bancos",
+          "createRole": "Pode criar papéis",
+          "replication": "Replicação",
+          "bypassRls": "Ignora a segurança de linhas",
+          "locked": "Bloqueado",
+          "passwordExpired": "Senha expirada",
+          "disabled": "Desativado",
+          "contained": "Independente"
+        },
+        "action": {
+          "create": "Criar",
+          "password": "Alterar senha",
+          "enableLogin": "Ativar login",
+          "disableLogin": "Desativar login",
+          "drop": "Excluir",
+          "addToDatabase": "Adicionar a este banco",
+          "grant": "Conceder privilégios",
+          "revokeAll": "Revogar tudo neste objeto",
+          "revokeOne": "Revogar {{privilege}}"
+        },
+        "memberOf": {
+          "title": "Membro de",
+          "add": "Adicionar a um papel…",
+          "remove": "Remover de {{role}}",
+          "empty": "Não é membro de nenhum papel",
+          "noTargets": "Não há papel ao qual adicioná-lo"
+        },
+        "members": {
+          "title": "Membros",
+          "empty": "Nenhum membro"
+        },
+        "grants": {
+          "title": "Privilégios",
+          "loading": "Lendo privilégios…",
+          "failed": "Não foi possível ler os privilégios: {{error}}",
+          "empty": "Nenhum privilégio concedido diretamente",
+          "object": "Objeto",
+          "privileges": "Privilégios",
+          "actions": "Revogar"
+        },
+        "grantState": {
+          "withGrantOption": "pode conceder",
+          "denied": "negado"
+        },
+        "grantStateTip": {
+          "withGrantOption": "Pode conceder este privilégio a outros",
+          "denied": "Negado explicitamente; revogar remove a negação"
+        },
+        "objectKind": {
+          "server": "Servidor",
+          "database": "Banco de dados",
+          "schema": "Esquema",
+          "table": "Tabela ou view",
+          "column": "Coluna",
+          "sequence": "Sequência",
+          "function": "Função",
+          "procedure": "Procedimento"
+        },
+        "note": {
+          "accountsFromGrants": "Sem acesso a mysql.user, as contas são lidas a partir das permissões: papéis e associações não aparecem.",
+          "loginsLimited": "Sem VIEW ANY DEFINITION ou ALTER ANY LOGIN, só alguns logins do servidor são listados.",
+          "grantsUnavailable": "Não foi possível ler alguns privilégios: {{message}}"
+        },
+        "create": {
+          "title": "Criar usuário ou papel",
+          "kind": "O que criar",
+          "noLogins": "Todo login do servidor já tem um usuário neste banco",
+          "kindLabel": {
+            "user": "Usuário",
+            "role": "Papel",
+            "login": "Novo login e usuário",
+            "existing": "Usuário para um login existente"
+          },
+          "kindDetail": {
+            "user": "Uma conta que faz login com senha",
+            "role": "Um conjunto de privilégios para dar a usuários",
+            "login": "Um login do servidor com senha, e seu usuário neste banco",
+            "existing": "Um usuário neste banco para um login do servidor que ainda não tem"
+          }
+        },
+        "field": {
+          "name": "Nome",
+          "host": "Host",
+          "login": "Login do servidor",
+          "canLogin": "Pode fazer login",
+          "canLoginHint": "Sem isso, é um papel do qual outros se tornam membros",
+          "password": "Senha",
+          "passwordOptional": "Senha (opcional)",
+          "repeat": "Repita a senha"
+        },
+        "password": {
+          "title": "Alterar a senha de {{name}}"
+        },
+        "grant": {
+          "title": "Conceder privilégios a {{name}}",
+          "kind": "Tipo de objeto",
+          "object": "Objeto",
+          "privileges": "Privilégios",
+          "chooseObject": "Escolha um objeto",
+          "choosePrivilege": "Escolha pelo menos um privilégio",
+          "noDatabase": "Esta aba não tem banco de dados",
+          "noObjects": "Não há nada desse tipo neste banco",
+          "loadingObjects": "Lendo os objetos do banco…",
+          "withGrantOption": "Com opção de concessão",
+          "withGrantOptionHint": "Poderá conceder esses privilégios a outros",
+          "nothing": "Este servidor não oferece privilégios para conceder aqui",
+          "find": "Procurar um objeto",
+          "noMatch": "Nenhum objeto corresponde",
+          "chooseDatabase": "Escolha um banco de dados"
+        },
+        "confirm": {
+          "createUser": "Criar o usuário {{name}}?",
+          "createRole": "Criar o papel {{name}}?",
+          "drop": "Excluir {{name}}?",
+          "password": "Alterar a senha de {{name}}?",
+          "enableLogin": "Ativar o login de {{name}}?",
+          "disableLogin": "Desativar o login de {{name}}?",
+          "grant": "Conceder privilégios a {{name}}?",
+          "revoke": "Revogar privilégios de {{name}}?",
+          "addMember": "Adicionar {{name}} a um papel?",
+          "removeMember": "Remover {{name}} de um papel?",
+          "message": "Estas instruções são executadas no servidor:",
+          "dropMessage": "Isso não pode ser desfeito. Estas instruções são executadas no servidor:",
+          "run": "Executar",
+          "busy": "Executando…",
+          "preparing": "Preparando…"
+        },
+        "done": {
+          "createUser": "Usuário {{name}} criado",
+          "createRole": "Papel {{name}} criado",
+          "drop": "{{name}} excluído",
+          "password": "Senha de {{name}} alterada",
+          "enableLogin": "Login de {{name}} ativado",
+          "disableLogin": "Login de {{name}} desativado",
+          "grant": "Privilégios concedidos a {{name}}",
+          "revoke": "Privilégios revogados de {{name}}",
+          "addMember": "{{name}} adicionado ao papel",
+          "removeMember": "{{name}} removido do papel",
+          "kept": "O servidor executou a alteração, mas {{name}} ainda a tem: outra pessoa pode tê-la concedido"
+        }
       },
       "newTable": {
         "title": "Nova tabela",

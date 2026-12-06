@@ -886,6 +886,7 @@
         "reading": "Čtení souboru…"
       },
       "tryAgain": "Zkusit znovu",
+      "onHost": "Na {{name}}",
       "schemaDiff": {
         "title": "Porovnat strukturu",
         "description": "Porovnat tabulky a pohledy dvou databází a získat SQL, které jednu sladí s druhou"
@@ -928,6 +929,321 @@
       "copyTable": {
         "title": "Kopírovat tabulku",
         "description": "Zkopírovat strukturu a řádky tabulky do jiné databáze nebo schématu, na tomto nebo jiném připojení"
+      },
+      "monitor": {
+        "title": "Monitor serveru",
+        "description": "Živé relace, běžící dotazy a zámky na tomto serveru, s možností Zrušit dotaz a Ukončit relaci",
+        "reason": {
+          "ownConnection": "Toto je vlastní připojení monitoru",
+          "wholeSessionOnly": "SQL Server umí ukončit jen celou relaci",
+          "notRunning": "Neběží žádný dotaz",
+          "serverThread": "Toto je vlákno serveru"
+        },
+        "loading": "Načítání relací serveru…",
+        "filter": "Filtrovat relace a zámky",
+        "hideIdle": "Skrýt nečinné",
+        "hideIdleSessionsOnly": "Platí jen pro zobrazení Relace",
+        "options": "Možnosti monitoru",
+        "refresh": "Obnovit",
+        "refreshTip": "Obnovit teď (F5)",
+        "refreshFailed": "Obnovení selhalo, zobrazen poslední seznam: {{error}}",
+        "updated": "Aktualizováno {{time}}",
+        "sessionTitle": "Relace {{id}}",
+        "sessionNotListed": "Tato relace není v seznamu",
+        "queryHidden": "Skrytý",
+        "noQuery": "Žádný dotaz",
+        "longRunning": "Běží déle než minutu",
+        "transactionAge": "Transakce otevřená {{duration}}",
+        "blockedByList": "Blokováno: {{ids}}",
+        "view": {
+          "label": "Zobrazit",
+          "sessions": "Relace {{n}}",
+          "locks": "Zámky {{n}}"
+        },
+        "interval": {
+          "label": "Automatické obnovení",
+          "off": "Vypnuto",
+          "every": "Každých {{duration}}"
+        },
+        "summary": {
+          "active_one": "{{n}} aktivní",
+          "active_few": "{{n}} aktivní",
+          "active_many": "{{n}} aktivní",
+          "active_other": "{{n}} aktivních",
+          "idle_one": "{{n}} nečinná",
+          "idle_few": "{{n}} nečinné",
+          "idle_many": "{{n}} nečinné",
+          "idle_other": "{{n}} nečinných",
+          "waiting_one": "{{n}} čekající",
+          "waiting_few": "{{n}} čekající",
+          "waiting_many": "{{n}} čekající",
+          "waiting_other": "{{n}} čekajících",
+          "blocked_one": "{{n}} blokovaná",
+          "blocked_few": "{{n}} blokované",
+          "blocked_many": "{{n}} blokované",
+          "blocked_other": "{{n}} blokovaných"
+        },
+        "state": {
+          "active": "Aktivní",
+          "idle": "Nečinná",
+          "idleInTransaction": "Nečinná v transakci",
+          "waiting": "Čeká",
+          "background": "Na pozadí",
+          "other": "Jiný"
+        },
+        "own": {
+          "monitor": "Monitor",
+          "workspace": "Voltius",
+          "workspaceTip": "Připojení tohoto okna ({{database}})"
+        },
+        "column": {
+          "id": "ID",
+          "user": "Uživatel",
+          "database": "Databáze",
+          "client": "Klient",
+          "application": "Aplikace",
+          "state": "Stav",
+          "stateDetail": "Detail",
+          "running": "Doba",
+          "waiting": "Čeká na",
+          "started": "Připojeno od",
+          "query": "Dotaz",
+          "actions": "Akce",
+          "session": "Relace",
+          "object": "Objekt",
+          "mode": "Režim",
+          "status": "Status",
+          "blockedBy": "Blokováno"
+        },
+        "lock": {
+          "granted": "Udělen",
+          "waiting": "Čeká"
+        },
+        "action": {
+          "cancel": "Zrušit dotaz",
+          "terminate": "Ukončit relaci"
+        },
+        "empty": {
+          "sessions": "Žádné relace",
+          "sessionsFiltered": "Filtru neodpovídá žádná relace",
+          "locks": "Žádné držené ani očekávané zámky",
+          "locksFiltered": "Filtru neodpovídá žádný zámek"
+        },
+        "note": {
+          "onlyOwnSessions": "Zobrazeny jsou jen vlastní relace tohoto přihlášení: chybí mu oprávnění {{privilege}}.",
+          "queryTextHidden": "Dotaz, stav a časy ostatních rolí jsou skryté: toto přihlášení není superuživatel a nemá pg_read_all_stats.",
+          "locksUnavailable": "Zámky nelze načíst: {{message}}",
+          "locksSummaryOnly": "Jednotlivé zámky zde nejsou čitelné: každý řádek je otevřená transakce InnoDB a to, na co čeká.",
+          "lockNamesCurrentDatabase": "Názvy objektů se překládají jen v databázi tohoto připojení; objekty jiných databází se zobrazí jako ID."
+        },
+        "confirm": {
+          "cancelTitle": "Zrušit tento dotaz?",
+          "terminateTitle": "Ukončit tuto relaci?",
+          "cancelMessage": "Zastaví se jen běžící příkaz; připojení zůstane otevřené.",
+          "terminateMessage": "Připojení se zavře a jeho otevřená transakce se vrátí zpět.",
+          "busy": "Odesílání…",
+          "workspace": {
+            "cancel": "Karty tohoto okna používají toto připojení ({{database}}): dotaz, který na něm běží, skončí chybou.",
+            "terminate": "Karty tohoto okna používají toto připojení ({{database}}): jejich otevřená transakce se vrátí zpět a při dalším dotazu se znovu připojí."
+          }
+        },
+        "outcome": {
+          "cancel": "Dotaz zrušen",
+          "terminate": "Relace ukončena",
+          "alreadyEnded": "Tato relace už skončila",
+          "notSupported": "Tento server to pro tuto relaci neumí"
+        }
+      },
+      "users": {
+        "title": "Uživatelé a oprávnění",
+        "description": "Účty, role a přihlášení v této databázi, jejich oprávnění a členství",
+        "reason": {
+          "ownAccount": "Tohle nelze provést s účtem, pod kterým jste připojeni",
+          "builtIn": "Vestavěné uživatele a role nelze odstranit",
+          "noPassword": "Tento účet nemůže mít heslo",
+          "noLogin": "Tento účet se nemůže přihlásit, takže není co přepínat",
+          "loginOnly": "Toto je přihlášení k serveru bez uživatele v této databázi; nejprve ho do databáze přidejte",
+          "contained": "Uživatel obsažené databáze nemá přihlášení k serveru, které by šlo změnit"
+        },
+        "object": {
+          "server": "Server"
+        },
+        "problem": {
+          "nameEmpty": "Zadejte název",
+          "nameLong": "Název má nejvýše 128 znaků",
+          "nameNul": "Název nesmí obsahovat znak NUL",
+          "nameTaken": "Tento název už existuje",
+          "passwordRequired": "Zadejte heslo",
+          "passwordNul": "Heslo nesmí obsahovat znak NUL",
+          "passwordMismatch": "Hesla se neshodují",
+          "loginRequired": "Vyberte přihlášení k serveru"
+        },
+        "loading": "Načítání uživatelů a rolí…",
+        "refresh": "Obnovit",
+        "refreshFailed": "Obnovení se nezdařilo: {{error}}",
+        "choose": "Vyberte uživatele nebo roli a uvidíte jejich členství a oprávnění",
+        "actions": "Akce",
+        "review": "Zkontrolovat příkazy",
+        "empty": {
+          "none": "Žádní uživatelé ani role",
+          "filtered": "Filtru neodpovídá žádný uživatel ani role"
+        },
+        "group": {
+          "logins": "Přihlášení bez uživatele v této databázi"
+        },
+        "kind": {
+          "user": "Uživatel",
+          "role": "Role",
+          "login": "Přihlášení k serveru"
+        },
+        "badge": {
+          "you": "Vy",
+          "superuser": "Superuživatel",
+          "disabled": "Zakázáno",
+          "noLogin": "Nemůže se přihlásit"
+        },
+        "flag": {
+          "superuser": "Superuživatel",
+          "createDb": "Může vytvářet databáze",
+          "createRole": "Může vytvářet role",
+          "replication": "Replikace",
+          "bypassRls": "Obchází zabezpečení řádků",
+          "locked": "Uzamčeno",
+          "passwordExpired": "Heslo vypršelo",
+          "disabled": "Zakázáno",
+          "contained": "Obsažený"
+        },
+        "action": {
+          "create": "Vytvořit",
+          "password": "Změnit heslo",
+          "enableLogin": "Povolit přihlášení",
+          "disableLogin": "Zakázat přihlášení",
+          "drop": "Odstranit",
+          "addToDatabase": "Přidat do této databáze",
+          "grant": "Udělit oprávnění",
+          "revokeAll": "Odebrat vše na tomto objektu",
+          "revokeOne": "Odebrat {{privilege}}"
+        },
+        "memberOf": {
+          "title": "Člen",
+          "add": "Přidat do role…",
+          "remove": "Odebrat z {{role}}",
+          "empty": "Není členem žádné role",
+          "noTargets": "Není žádná role, do které ho přidat"
+        },
+        "members": {
+          "title": "Členové",
+          "empty": "Žádní členové"
+        },
+        "grants": {
+          "title": "Oprávnění",
+          "loading": "Načítání oprávnění…",
+          "failed": "Oprávnění nešlo načíst: {{error}}",
+          "empty": "Žádná přímo udělená oprávnění",
+          "object": "Objekt",
+          "privileges": "Oprávnění",
+          "actions": "Odebrat"
+        },
+        "grantState": {
+          "withGrantOption": "může udělovat",
+          "denied": "odepřeno"
+        },
+        "grantStateTip": {
+          "withGrantOption": "Může toto oprávnění udělit dalším",
+          "denied": "Výslovně odepřeno; odebrání zruší odepření"
+        },
+        "objectKind": {
+          "server": "Server",
+          "database": "Databáze",
+          "schema": "Schéma",
+          "table": "Tabulka nebo pohled",
+          "column": "Sloupec",
+          "sequence": "Sekvence",
+          "function": "Funkce",
+          "procedure": "Procedura"
+        },
+        "note": {
+          "accountsFromGrants": "Bez přístupu k mysql.user se účty čtou z jejich oprávnění: role a členství se nezobrazují.",
+          "loginsLimited": "Bez VIEW ANY DEFINITION nebo ALTER ANY LOGIN se zobrazí jen některá přihlášení k serveru.",
+          "grantsUnavailable": "Některá oprávnění nešlo načíst: {{message}}"
+        },
+        "create": {
+          "title": "Vytvořit uživatele nebo roli",
+          "kind": "Co vytvořit",
+          "noLogins": "Každé přihlášení k serveru už má v této databázi uživatele",
+          "kindLabel": {
+            "user": "Uživatel",
+            "role": "Role",
+            "login": "Nové přihlášení a uživatel",
+            "existing": "Uživatel pro existující přihlášení"
+          },
+          "kindDetail": {
+            "user": "Účet, který se přihlašuje heslem",
+            "role": "Sada oprávnění pro uživatele",
+            "login": "Přihlášení k serveru s heslem a jeho uživatel v této databázi",
+            "existing": "Uživatel v této databázi pro přihlášení k serveru, které ho ještě nemá"
+          }
+        },
+        "field": {
+          "name": "Název",
+          "host": "Hostitel",
+          "login": "Přihlášení k serveru",
+          "canLogin": "Může se přihlásit",
+          "canLoginHint": "Bez toho jde o roli, jejímiž členy se stávají ostatní",
+          "password": "Heslo",
+          "passwordOptional": "Heslo (volitelné)",
+          "repeat": "Zopakujte heslo"
+        },
+        "password": {
+          "title": "Změnit heslo pro {{name}}"
+        },
+        "grant": {
+          "title": "Udělit oprávnění pro {{name}}",
+          "kind": "Typ objektu",
+          "object": "Objekt",
+          "privileges": "Oprávnění",
+          "chooseObject": "Vyberte objekt",
+          "choosePrivilege": "Vyberte aspoň jedno oprávnění",
+          "noDatabase": "Tato karta nemá databázi",
+          "noObjects": "V této databázi nic takového není",
+          "loadingObjects": "Načítání objektů databáze…",
+          "withGrantOption": "S právem dalšího udělení",
+          "withGrantOptionHint": "Bude moci tato oprávnění udělit dalším",
+          "nothing": "Tento server zde nenabízí žádná oprávnění k udělení",
+          "find": "Najít objekt",
+          "noMatch": "Žádný objekt neodpovídá",
+          "chooseDatabase": "Vyberte databázi"
+        },
+        "confirm": {
+          "createUser": "Vytvořit uživatele {{name}}?",
+          "createRole": "Vytvořit roli {{name}}?",
+          "drop": "Odstranit {{name}}?",
+          "password": "Změnit heslo pro {{name}}?",
+          "enableLogin": "Povolit přihlášení pro {{name}}?",
+          "disableLogin": "Zakázat přihlášení pro {{name}}?",
+          "grant": "Udělit oprávnění pro {{name}}?",
+          "revoke": "Odebrat oprávnění pro {{name}}?",
+          "addMember": "Přidat {{name}} do role?",
+          "removeMember": "Odebrat {{name}} z role?",
+          "message": "Na serveru se spustí tyto příkazy:",
+          "dropMessage": "Tuto akci nelze vrátit. Na serveru se spustí tyto příkazy:",
+          "run": "Spustit",
+          "busy": "Spouštění…",
+          "preparing": "Příprava…"
+        },
+        "done": {
+          "createUser": "Uživatel {{name}} vytvořen",
+          "createRole": "Role {{name}} vytvořena",
+          "drop": "{{name}} odstraněno",
+          "password": "Heslo pro {{name}} změněno",
+          "enableLogin": "Přihlášení pro {{name}} povoleno",
+          "disableLogin": "Přihlášení pro {{name}} zakázáno",
+          "grant": "Oprávnění pro {{name}} udělena",
+          "revoke": "Oprávnění pro {{name}} odebrána",
+          "addMember": "{{name}} přidán do role",
+          "removeMember": "{{name}} odebrán z role",
+          "kept": "Server změnu provedl, ale {{name}} ji stále má: mohl ji udělit někdo jiný"
+        }
       },
       "newTable": {
         "title": "Nová tabulka",
