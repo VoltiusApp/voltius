@@ -1,5 +1,4 @@
-use getrandom::rand_core::{Rng, UnwrapErr};
-use getrandom::SysRng;
+use getrandom::rand_core::Rng;
 use russh::keys::ssh_key::private::{KeypairData, RsaKeypair};
 use russh::keys::ssh_key::{Algorithm, Cipher, EcdsaCurve, Kdf, LineEnding, PrivateKey};
 use serde::Serialize;
@@ -122,7 +121,7 @@ pub async fn generate_ssh_keypair(
     rounds: Option<u32>,
 ) -> Result<GeneratedKeyPair, String> {
     spawn_blocking(move || {
-        let mut rng = UnwrapErr(SysRng);
+        let mut rng = crate::crypto::os_rng();
 
         let (private_key, key_type_label) = match key_type.as_str() {
             "ed25519" => {
@@ -200,7 +199,7 @@ pub async fn generate_ssh_keypair(
 
 #[cfg(test)]
 pub(crate) fn ed25519_pem(passphrase: Option<&str>) -> (String, String) {
-    let mut rng = UnwrapErr(SysRng);
+    let mut rng = crate::crypto::os_rng();
     let key = PrivateKey::random(&mut rng, Algorithm::Ed25519).unwrap();
     let public = key.public_key().to_openssh().unwrap();
     let pem = match passphrase {
