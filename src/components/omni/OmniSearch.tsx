@@ -5,6 +5,7 @@ import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useAllConnections } from "@/hooks/useAllConnections";
+import { focusSession } from "@/hooks/useTerminal";
 import { useSessionStore } from "@/stores/sessionStore";
 import { englishLabel, resolveLabel } from "@/plugins/resolveLabel";
 import { VaultBadge } from "@/components/shared/VaultBadge";
@@ -172,6 +173,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
   const [notice, setNotice] = useState<(RowNotice & { key: string; armed: boolean }) | null>(null);
   const [omniView, setOmniView] = useState<OmniView>("root");
   const inputRef = useRef<HTMLInputElement>(null);
+  const revealedSessionId = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const connections = useAllConnections();
@@ -231,7 +233,15 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
   useEffect(() => {
     const opener = doc.activeElement as HTMLElement | null;
     inputRef.current?.focus();
-    return () => { if (opener?.isConnected) opener.focus(); };
+    return () => {
+      if (revealedSessionId.current) focusSession(revealedSessionId.current);
+      else if (opener?.isConnected) opener.focus();
+    };
+  }, []);
+  // The opener may be another pane of the same split: closing must not hand the keyboard back to it.
+  const reveal = useCallback((sessionId: string) => {
+    revealSession(sessionId);
+    revealedSessionId.current = sessionId;
   }, []);
   useEffect(() => { fetchActiveSessions().catch(() => {}); }, [fetchActiveSessions]);
 
@@ -430,7 +440,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
         launchHost(item.connection.id);
         onClose();
       } else if (item.kind === "session") {
-        revealSession(item.session.id);
+        reveal(item.session.id);
         onClose();
       } else if (item.kind === "key") {
         setKeychainPendingAction({ action: "edit-key", id: item.key.id });
@@ -524,7 +534,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
           const localId = Object.entries(useTeamSessionStore.getState().connections).find(
             ([, v]) => v.multiplayerSessionId === session.id,
           )?.[0];
-          if (localId) revealSession(localId);
+          if (localId) reveal(localId);
         } else {
           (async () => {
             await joinTeamSessionAndOpenTab({
@@ -563,7 +573,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
       }
     },
     [setActiveNav, onClose, setSidebarOpen, openSettings, setKeychainPendingAction, pluginCommands,
-     connections, trackUsed, setGlobalPendingInject, notice, failJoin, database.pick, t, workspace],
+     connections, trackUsed, setGlobalPendingInject, notice, failJoin, database.pick, t, workspace, reveal],
   );
 
   const cycleScope = useCallback((step: number) => {
