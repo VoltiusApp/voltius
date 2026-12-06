@@ -63,6 +63,7 @@
       "routeSocket": "Unix 套接字",
       "socketPath": "套接字路径",
       "socketHint": "在最后一个跳板主机上打开。若数据库用户与该主机上的 SSH 用户同名，使用 unix_socket 的 MariaDB 和 MySQL 账户无需密码即可登录。",
+      "socketHintPostgres": "在最后一个跳板主机上打开。使用 peer 认证时，若数据库角色与该主机上的 SSH 用户同名，PostgreSQL 无需密码即可登录。也可以填写套接字所在目录，例如 /var/run/postgresql。",
       "socketNeedsJumpHost": "请把数据库所在的主机添加为跳板主机，套接字在那里打开。",
       "socketPathInvalid": "请输入绝对路径，例如 /run/mysqld/mysqld.sock。",
       "socketStep": "正在打开套接字"

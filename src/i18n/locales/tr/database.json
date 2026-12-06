@@ -63,6 +63,7 @@
       "routeSocket": "Unix soketi",
       "socketPath": "Soket yolu",
       "socketHint": "Son atlama sunucusunda açılır. unix_socket kullanan MariaDB ve MySQL hesapları, veritabanı kullanıcısı oradaki SSH kullanıcısıyla aynı adı taşıyorsa parolasız girer.",
+      "socketHintPostgres": "Son atlama sunucusunda açılır. Peer kimlik doğrulamasıyla PostgreSQL, veritabanı rolü oradaki SSH kullanıcısıyla aynı adı taşıyorsa parolasız girer. /var/run/postgresql gibi soketin dizini de olur.",
       "socketNeedsJumpHost": "Veritabanının çalıştığı sunucuyu atlama sunucusu olarak ekleyin, soket orada açılır.",
       "socketPathInvalid": "/run/mysqld/mysqld.sock gibi mutlak bir yol girin.",
       "socketStep": "Soket açılıyor"

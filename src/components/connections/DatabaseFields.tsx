@@ -191,10 +191,15 @@ export function DatabaseRouteField({ socket, onChange }: { socket: boolean; onCh
   const { t } = useTranslation();
   return (
     <LockedField label={t("database.form.route")} locked={false}>
-      <div className="flex flex-wrap gap-1.5">
-        <ChoiceChip label={t("database.form.routeTcp")} selected={!socket} onClick={() => onChange(false)} />
-        <ChoiceChip label={t("database.form.routeSocket")} selected={socket} onClick={() => onChange(true)} />
-      </div>
+      <Pills
+        labelled
+        value={socket ? "socket" : "tcp"}
+        onChange={(v) => onChange(v === "socket")}
+        options={[
+          { value: "tcp", label: t("database.form.routeTcp") },
+          { value: "socket", label: t("database.form.routeSocket") },
+        ]}
+      />
     </LockedField>
   );
 }
@@ -204,7 +209,7 @@ export function socketPathValid(path: string): boolean {
   return isUnixSocketPath(path) && !unixSocketPathProblem(path);
 }
 
-export function DatabaseSocketField({ path, onChange, hasJumpHost }: { path: string; onChange: (path: string) => void; hasJumpHost: boolean }) {
+export function DatabaseSocketField({ engine, path, onChange, hasJumpHost }: { engine: DatabaseEngine; path: string; onChange: (path: string) => void; hasJumpHost: boolean }) {
   const { t } = useTranslation();
   return (
     <div>
@@ -219,7 +224,7 @@ export function DatabaseSocketField({ path, onChange, hasJumpHost }: { path: str
         />
       </LockedField>
       {path !== "" && !socketPathValid(path) && <p className="mt-1 text-xs text-(--t-status-error)" data-database-socket-invalid>{t("database.form.socketPathInvalid")}</p>}
-      <FormHint>{t("database.form.socketHint")}</FormHint>
+      <FormHint>{t(engine === "postgres" ? "database.form.socketHintPostgres" : "database.form.socketHint")}</FormHint>
       {!hasJumpHost && <p className="mt-1 text-xs text-(--t-status-warning)" data-database-socket-no-jump>{t("database.form.socketNeedsJumpHost")}</p>}
     </div>
   );

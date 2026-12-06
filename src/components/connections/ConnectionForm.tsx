@@ -760,7 +760,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             ) : isDb && db.container ? (
               <DatabaseContainerField container={db.container} />
             ) : dbSocket ? (
-              <DatabaseSocketField path={host} onChange={(path) => { markDirty(); setHost(path); }} hasJumpHost={jumpHosts.length > 0} />
+              <DatabaseSocketField engine={db.engine} path={host} onChange={(path) => { markDirty(); setHost(path); }} hasJumpHost={jumpHosts.length > 0} />
             ) : (
               <div className="flex gap-2.5">
                 <LockedField className="flex-1" label={<>{t("connections.form.hostIp")} <span className="text-(--t-accent)">*</span></>} locked={locks("host")}>

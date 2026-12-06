@@ -7,6 +7,7 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
+vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 
 import { DatabaseRouteField, DatabaseSocketField, nextSocketHost, socketCapable, SOCKET_DEFAULT_PATH } from "./DatabaseFields";
 
@@ -14,14 +15,20 @@ afterEach(() => cleanup());
 
 describe("unix socket fields", () => {
   test("socket field shows the path and the hint", () => {
-    render(<DatabaseSocketField path="/run/mysqld/mysqld.sock" onChange={() => {}} hasJumpHost />);
+    render(<DatabaseSocketField engine="mariadb" path="/run/mysqld/mysqld.sock" onChange={() => {}} hasJumpHost />);
     expect((document.querySelector("[data-database-socket]") as HTMLInputElement).value).toBe("/run/mysqld/mysqld.sock");
     expect(screen.getByText("database.form.socketHint")).toBeTruthy();
     expect(screen.queryByText("database.form.socketNeedsJumpHost")).toBeNull();
   });
 
+  test("a PostgreSQL socket explains peer authentication instead of unix_socket", () => {
+    render(<DatabaseSocketField engine="postgres" path="/var/run/postgresql" onChange={() => {}} hasJumpHost />);
+    expect(screen.getByText("database.form.socketHintPostgres")).toBeTruthy();
+    expect(screen.queryByText("database.form.socketHint")).toBeNull();
+  });
+
   test("socket field warns without a jump host", () => {
-    render(<DatabaseSocketField path="/run/mysqld/mysqld.sock" onChange={() => {}} hasJumpHost={false} />);
+    render(<DatabaseSocketField engine="mariadb" path="/run/mysqld/mysqld.sock" onChange={() => {}} hasJumpHost={false} />);
     expect(screen.getByText("database.form.socketNeedsJumpHost")).toBeTruthy();
   });
 
