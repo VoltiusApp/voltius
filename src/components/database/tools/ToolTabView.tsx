@@ -11,12 +11,14 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { ImportTool } from "./import/ImportTool";
 import { DumpTool } from "./dump/DumpTool";
+import { ErDiagramTool } from "./er/ErDiagramTool";
 import { RestoreTool } from "./restore/RestoreTool";
 import { DataDiffTool } from "./diff/DataDiffTool";
 import { SchemaDiffTool } from "./diff/SchemaDiffTool";
 import { CopyTool } from "./copy/CopyTool";
 import { MonitorTool } from "./monitor/MonitorTool";
 import { UsersTool } from "./users/UsersTool";
+import { NewTableTool } from "./design/NewTableTool";
 import { toolDatabase } from "./shared/toolDatabase";
 
 export interface ToolViewProps {
@@ -29,14 +31,14 @@ export interface ToolViewProps {
 }
 
 export const TOOL_VIEWS: Record<DbToolKind, ComponentType<ToolViewProps>> = {
-  import: ImportTool, dump: DumpTool, restore: RestoreTool, "schema-diff": SchemaDiffTool, "data-diff": DataDiffTool, "copy-table": CopyTool, monitor: MonitorTool,
-  users: UsersTool,
+  import: ImportTool, dump: DumpTool, restore: RestoreTool, "schema-diff": SchemaDiffTool, "data-diff": DataDiffTool, "copy-table": CopyTool,
+  "new-table": NewTableTool, users: UsersTool, "er-diagram": ErDiagramTool, monitor: MonitorTool,
 };
 
 export function toolTabHeading(t: TFunction, session: DbSessionState, tab: DbQueryTab, connection: Connection) {
   if (!tab.tool) return null;
   const tool = DB_TOOLS[tab.tool.kind];
-  const table = tab.tool.table && tableLabel(session.engine, tab.tool.table);
+  const table = tab.tool.table ? tableLabel(session.engine, tab.tool.table) : tab.tool.schema;
   const where = serverWide(tab.tool.kind)
     ? [connectionDisplayName(connection), DATABASE_ENGINE[session.engine].label]
     : [table, toolDatabase(session, tab)];

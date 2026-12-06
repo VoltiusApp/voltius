@@ -3,9 +3,18 @@
     "form": {
       "protocol": "Database",
       "engine": "Engine",
+      "hostPlaceholder": "db.internal or a connection URL",
       "sqlitePath": "Database file",
       "sqlitePathPlaceholder": "~/data/app.db",
       "browse": "Browse…",
+      "urlInvalid": "Not a connection URL Voltius can read. Use postgres://, mysql://, mariadb://, sqlserver:// or sqlite:.",
+      "urlNamedInstance": "SQL Server named instances listen on a dynamic port: add the instance's port to the URL.",
+      "pgpassImport": "Import from .pgpass",
+      "pgpassDesktopOnly": "Reading .pgpass works in the desktop app only.",
+      "pgpassTitle": "PostgreSQL password file",
+      "pgpassHint": "Pick an entry to fill in this host. Passwords are never shown: the one you pick is saved in the vault like a typed password.",
+      "pgpassEmpty": "The password file has no entries",
+      "pgpassMissing": "No password file found",
       "databaseName": "Database",
       "databaseNamePlaceholder": "Server default",
       "shownDatabases": "Visible databases",
@@ -28,6 +37,13 @@
       "caImport": "Import from file…",
       "caInvalid": "Not a PEM certificate: it must start with -----BEGIN CERTIFICATE-----.",
       "caNeedsVerify": "Only used when the certificate is verified.",
+      "clientCertificate": "Client certificate",
+      "clientHint": "For servers that ask Voltius to prove who it is. The certificate is saved with the host; the private key is saved in the vault like a password.",
+      "clientCertField": "Certificate",
+      "clientKey": "Private key",
+      "clientKeyInvalid": "Not an unencrypted PEM private key: it must start with -----BEGIN PRIVATE KEY----- (or RSA / EC PRIVATE KEY).",
+      "clientCertUnsupported": "{{engine}} doesn't take client certificates in Voltius.",
+      "clientCertNeedsTls": "Only used when TLS is on.",
       "sectionSafety": "Safety",
       "environmentLabel": "Environment",
       "environment": {
@@ -95,7 +111,13 @@
         "databaseLocked": {
           "running": "Wait for the query to finish before changing the database.",
           "staged": "Apply or discard the staged changes before changing the database."
-        }
+        },
+        "explain": "Explain",
+        "explainTip": "Show the plan of the statement at the cursor, without running it",
+        "format": "Format SQL",
+        "formatTip": "Format the selection, or the whole query",
+        "nothingToFormat": "Write a query before formatting it.",
+        "formatFailed": "Couldn't format this SQL: {{error}}"
       },
       "hint": {
         "run": "run",
@@ -123,6 +145,10 @@
         "bytes_other": "{{count}} bytes",
         "preview_one": "Preview of a {{n}} byte value. Open the cell to load all of it.",
         "preview_other": "Preview of a {{n}} byte value. Open the cell to load all of it."
+      },
+      "plan": {
+        "title": "Query plan",
+        "copyTip": "Copy the plan as text"
       },
       "status": {
         "connecting": "Connecting…",
@@ -202,6 +228,18 @@
         "deleted": "Deleted"
       }
     },
+    "risk": {
+      "title": "Run a destructive statement?",
+      "message": "This runs on {{name}} and can't be undone:",
+      "confirm": "Run anyway",
+      "reason": {
+        "drop": "Drops an object (DROP)",
+        "truncate": "Empties a table (TRUNCATE)",
+        "alter": "Changes an object's definition (ALTER)",
+        "delete_all": "Deletes every row (DELETE without WHERE)",
+        "update_all": "Updates every row (UPDATE without WHERE)"
+      }
+    },
     "mobile": {
       "viewLabel": "Database view",
       "query": "Query",
@@ -248,7 +286,13 @@
         "importRunningMessage": "\"{{name}}\" is still importing. Closing the tab cancels the import and nothing is written.",
         "stagedTitle": "Discard staged changes?",
         "stagedMessage": "\"{{name}}\" has staged changes that were never applied. Closing the tab discards them.",
-        "confirm": "Close tab"
+        "designTitle": "Discard table changes?",
+        "designMessage": "\"{{name}}\" has table changes that were never applied. Closing the tab discards them.",
+        "confirm": "Close tab",
+        "designRunningTitle": "Stop changing the table?",
+        "designRunningMessage": "\"{{name}}\" is still applying table changes. Closing the tab cancels them; on MySQL and MariaDB the statements that already ran stay.",
+        "toolRunningTitle": "Stop the running tool?",
+        "toolRunningMessage": "\"{{name}}\" is still running. Closing the tab cancels it."
       },
       "onDatabase": "{{name}} in {{database}}"
     },
@@ -341,7 +385,8 @@
       "views": {
         "data": "Data",
         "structure": "Structure",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Relations"
       },
       "refresh": "Refresh",
       "refreshTip": "Reload this view",
@@ -379,7 +424,10 @@
         "columns": "Columns",
         "definition": "Definition",
         "kind": "Kind",
-        "timing": "Timing"
+        "timing": "Timing",
+        "table": "Table",
+        "rules": "Rules",
+        "constraint": "Constraint"
       },
       "flag": {
         "primaryKey": "PK",
@@ -427,7 +475,17 @@
       "searchAll": "Search all {{n}} rows for “{{text}}”",
       "searchAllNoCount": "Search all rows for “{{text}}”",
       "approx": "~{{n}}",
-      "needsConnection": "Connect to the database first."
+      "needsConnection": "Connect to the database first.",
+      "relations": {
+        "references": "References",
+        "referencedBy": "Referenced by",
+        "none": "No foreign keys go out of or into this table.",
+        "viewHasNone": "Views have no foreign keys.",
+        "summary": "References: {{references}} · Referenced by: {{referencedBy}}",
+        "loading": "Reading the foreign keys that point at this table…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {
@@ -704,7 +762,8 @@
         "readOnly": "Unavailable: this connection is read-only",
         "disconnected": "Connect to the database first",
         "engine": "Not available for this database engine",
-        "noDatabaseTab": "Open a database tab first"
+        "noDatabaseTab": "Open a database tab first",
+        "desktopOnly": "Available on desktop"
       },
       "file": {
         "none": "No file chosen",
@@ -721,6 +780,35 @@
       "dataDiff": {
         "title": "Compare data",
         "description": "Compare a table's rows across two databases and get the SQL that makes one match the other"
+      },
+      "er": {
+        "title": "ER diagram",
+        "description": "The tables and their foreign keys as a diagram",
+        "reading": "Reading the tables…",
+        "progress": "Reading tables: {{done}} of {{total}}",
+        "find": "Find a table",
+        "notFound": "No table shown matches",
+        "keysOnly": "Keys only",
+        "tables": "Tables",
+        "all": "All",
+        "none": "None",
+        "related": "With relations",
+        "showing_one": "Showing {{shown}} of {{total}} table",
+        "showing_other": "Showing {{shown}} of {{total}} tables",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "actualSize": "Actual size",
+        "fit": "Fit to screen",
+        "reset": "Reset layout",
+        "export": "Export SVG",
+        "exported": "Exported",
+        "empty": "No tables to show",
+        "more": "+{{n}} more",
+        "cancelled": "Reading cancelled.",
+        "desktopOnly": "The ER diagram is available on desktop.",
+        "show": "Show in ER diagram",
+        "layoutFailed": "Couldn't load the diagram layout.",
+        "addHidden": "Press Enter to add {{name}}"
       },
       "copyTable": {
         "title": "Copy table",
@@ -1033,6 +1121,10 @@
           "kept": "The server ran it, but {{name}} still has it: someone else may have granted it"
         }
       },
+      "newTable": {
+        "title": "New table",
+        "description": "Design a new table: columns, keys and indexes."
+      },
       "writes": {
         "cascades": "Deleting the rows of {{table}} also deletes the rows that refer to them in {{tables}} (ON DELETE CASCADE).",
         "noRollback": "{{engine}} tables don't roll back: what was deleted or written before a failure or Cancel stays.",
@@ -1129,13 +1221,19 @@
       },
       "note": {
         "sqliteRebuild": "SQLite can't make this change in place: the table needs rebuilding by hand, so no SQL is written for it",
+        "sqliteRebuildLoses": "Rebuilding this SQLite table would lose {{features}}, which Voltius can't carry over yet. Make this change in SQL instead.",
         "generatedColumn": "Generated and identity column changes aren't scripted: make them by hand",
         "unnamedConstraint": "An unnamed constraint can't be dropped by name: no SQL is written for it",
         "indexNotRebuilt": "Index {{name}} uses {{method}} and isn't rebuilt by the SQL",
         "notNullOnExistingRows": "Making {{column}} NOT NULL fails if rows already hold NULL there",
         "addNotNullWithoutDefault": "Adding NOT NULL column {{column}} without a default fails if the table has rows",
         "dropsColumnData": "Drops column {{column}} and its data, so this change starts unticked",
-        "typeMissing": "Uses type {{name}}, which the target doesn't have: create type {{name}} there first"
+        "typeMissing": "Uses type {{name}}, which the target doesn't have: create type {{name}} there first",
+        "implicitCommit": "MySQL and MariaDB commit each statement on its own: if one fails, the ones before it stay applied.",
+        "dependentViews": "Views that read this table may stop working or block the change: {{views}}.",
+        "renameThenChange": "{{column}} is renamed and changed in other ways while something else still uses it. Apply the rename first, then the other changes.",
+        "referencingTypeMismatch": "The foreign key from {{table}}.{{column}} can't be added back: its column would no longer match the type it points at. Change {{table}}.{{column}} to the same type first.",
+        "referencedFromOtherSchemas": "Foreign keys in other schemas point at this table and are not adjusted: {{tables}}."
       },
       "dropsTitle": "Drop data?",
       "dropsTables_one": "The SQL drops {{n}} table and its data.",
@@ -1281,6 +1379,112 @@
       "replaceMessage": "Every existing row of {{table}} is deleted first, then the source's rows are copied.",
       "noOthers": "No database to copy into: connect to another database, or show more databases on this connection",
       "planAgain": "Plan again"
+    },
+    "design": {
+      "edit": "Edit structure",
+      "reason": {
+        "mobile": "The table designer is available on desktop.",
+        "readOnly": "This host is read-only.",
+        "disconnected": "Connect to the database first.",
+        "view": "Views can't be edited here.",
+        "transaction": "Commit or roll back the open transaction first.",
+        "identitySqlite": "SQLite numbers a column itself only when it is an INTEGER PRIMARY KEY",
+        "identityMssql": "SQL Server can't add or remove identity on an existing column",
+        "notEditable": "Voltius can't edit this yet; it stays as it is.",
+        "commentSqlite": "SQLite has no comments",
+        "onePrimaryKey": "The table already has a primary key",
+        "pickTableFirst": "Pick the referenced table first",
+        "busy": "Wait for the running query, export or tool to finish",
+        "generated": "Generated column: its definition can't be changed here."
+      },
+      "tableName": "Table name",
+      "reviewApply": "Review & apply",
+      "reviewTip": "See the SQL before it runs ({{keys}})",
+      "noChanges": "Nothing changed yet",
+      "defaultHint": "A SQL expression, as the database expects it: 'text' in quotes, 0, now()",
+      "pickType": "Common types",
+      "pickColumns": "Pick columns",
+      "pickTable": "Pick a table",
+      "restore": "Restore",
+      "move": "Drag to reorder",
+      "placeholder": {
+        "table": "table_name",
+        "column": "column_name",
+        "type": "type",
+        "default": "no default",
+        "comment": "Table comment",
+        "autoName": "Named by the database",
+        "expression": "price > 0",
+        "index": "index_name"
+      },
+      "section": {
+        "primaryKey": "Primary key",
+        "unique": "Unique",
+        "foreignKey": "Foreign keys",
+        "check": "Checks"
+      },
+      "head": {
+        "notNull": "Not null",
+        "default": "Default",
+        "identity": "Identity",
+        "comment": "Comment",
+        "references": "References",
+        "referencedColumns": "Target columns",
+        "onDelete": "On delete",
+        "onUpdate": "On update",
+        "expression": "Expression",
+        "unique": "Unique"
+      },
+      "add": {
+        "column": "Add column",
+        "primaryKey": "Add primary key",
+        "unique": "Add unique key",
+        "foreignKey": "Add foreign key",
+        "check": "Add check",
+        "index": "Add index"
+      },
+      "issue": {
+        "tableName": "Name the table",
+        "noColumns": "Add at least one column",
+        "columnName": "Every column needs a name",
+        "identityDefault": "An identity column can't have a default",
+        "duplicateName": "Two items have the same name",
+        "noKeyColumns": "Every key and index needs columns",
+        "foreignKeyColumns": "Pick each foreign key's table, with as many target columns as columns",
+        "checkExpression": "Every check needs an expression",
+        "indexName": "Every index needs a name"
+      },
+      "rename": {
+        "table": "Table {{from}} renamed to {{to}}",
+        "column": "Column {{from}} renamed to {{to}}",
+        "constraint": "Constraint {{from}} renamed to {{to}}",
+        "index": "Index {{from}} renamed to {{to}}"
+      },
+      "note": {
+        "dropsColumnData": "Drops column {{column}} and its data"
+      },
+      "review": {
+        "title": "Review changes to {{table}}",
+        "changes": "Changes",
+        "alsoChanges": "Also changes the foreign keys of {{tables}}",
+        "rebuild": "SQLite can't make this change in place: the rows are copied into a new table that replaces {{table}}, in one transaction.",
+        "transactional": "Runs in one transaction.",
+        "nothing": "Nothing to run: the table already looks like this.",
+        "scriptTab": "Changes to {{table}}",
+        "productionMessage": "The changes to {{table}} will run on {{name}} ({{environment}}).",
+        "dropsTitle": "Drop column data?",
+        "dropsMessage": "Dropped with their data: {{columns}}.",
+        "rebuildTitle": "Rebuild {{table}}?",
+        "rebuildMessage": "The rows of {{table}} are copied into a new table that replaces it."
+      },
+      "outcome": {
+        "partial": "Statements run: {{done}} of {{total}}, then one failed. The ones that ran stay applied.",
+        "nothingRan": "The first statement failed, so nothing changed.",
+        "ran": "Ran",
+        "notRun": "Not run",
+        "openRemaining": "Open remaining as query",
+        "remainingTab": "Rest of the changes to {{table}}"
+      }
     }
   }
 }

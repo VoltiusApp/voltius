@@ -2,6 +2,7 @@ mod browse;
 mod copy;
 mod data_diff;
 mod describe;
+mod design;
 mod diff;
 mod dump;
 mod edit;
@@ -16,6 +17,7 @@ mod net;
 mod objects;
 mod postgres;
 mod principals;
+mod references;
 mod restore;
 mod session;
 mod sql;
@@ -43,6 +45,10 @@ pub use data_diff::{
 pub use describe::{
     ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail, TableDetails,
 };
+pub use design::{
+    alter_plan, apply as design_apply, create_plan, plan as design_plan, Dependents, DesignColumn,
+    DesignConstraint, DesignIndex, DesignOutcome, DesignPlan, Rename, RenameKind, TableDesign,
+};
 pub use diff::{
     compare, default_schema, no_sql_reason, normalise_type, snapshot, Change, ConstraintChange,
     DiffEntry, DiffKind, NoSqlReason, Note, Phase, SchemaDiff, SchemaSnapshot, SnapshotObject,
@@ -66,12 +72,15 @@ pub use principals::{
     check_change, Grant, GrantObject, GrantObjectKind, GrantState, Principal, PrincipalChange,
     PrincipalFlag, PrincipalId, PrincipalKind, PrivilegeSet, UsersNote, UsersOverview,
 };
+pub use references::{incoming_keys, IncomingKey};
 pub use restore::{
     inspect_script, RestoreError, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
     RestoreSummary,
 };
 pub use session::{Canceller, Session};
-pub use sql::{is_read_only_statement, quote_ident, split_statements, EditSource};
+pub use sql::{
+    is_read_only_statement, quote_ident, split_statements, split_with_risks, EditSource, Risk,
+};
 pub use value::{Collected, Value};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -93,13 +102,25 @@ pub enum TlsMode {
     Disable,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TlsOptions {
     pub mode: TlsMode,
     pub ca_pem: Option<String>,
     pub client_cert_pem: Option<String>,
     pub client_key_pem: Option<String>,
+}
+
+impl std::fmt::Debug for TlsOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let key = self.client_key_pem.as_ref().map(|_| "<redacted>");
+        f.debug_struct("TlsOptions")
+            .field("mode", &self.mode)
+            .field("ca_pem", &self.ca_pem)
+            .field("client_cert_pem", &self.client_cert_pem)
+            .field("client_key_pem", &key)
+            .finish()
+    }
 }
 
 impl TlsOptions {
@@ -159,6 +180,8 @@ pub struct ExecOptions {
     /// Text longer than this many bytes arrives as a `Value::TextPreview`.
     pub text_preview: Option<usize>,
     pub origin: Origin,
+    /// Shows the statement's plan instead of running it.
+    pub explain: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -186,6 +209,7 @@ impl ExecOptions {
             whole_values: false,
             text_preview: None,
             origin: Origin::Generated,
+            explain: false,
         }
     }
 }
@@ -397,5 +421,15 @@ mod send_bounds {
     #[allow(dead_code)]
     fn snapshot_is_send(session: &mut dyn Session, cancel: &std::sync::atomic::AtomicBool) {
         is_send(&snapshot(session, Some("public"), cancel, |_| {}));
+    }
+
+    #[allow(dead_code)]
+    fn design_plan_is_send(
+        session: &mut dyn Session,
+        design: &TableDesign,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) {
+        is_send(&design_plan(session, design, cancel));
+        is_send(&design_apply(session, design, &[], cancel));
     }
 }

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { cancelPairing, closePairing, confirmPairing, openPairing } from "@/services/lanSync";
 import { useLanSyncStore } from "@/stores/lanSyncStore";
+import { translateWith } from "@/i18n/translate";
 
 const ENDED_REASONS = new Set([
   "accountDevice", "bothGrouped", "alreadyPaired", "timedOut", "cancelled", "busy", "tooManyAttempts", "failed", "stopped",
@@ -41,7 +42,7 @@ export function PairDeviceBody({ onClose }: { onClose: () => void }) {
     return () => void closePairing();
   }, []);
 
-  const local = (key: string, o?: Record<string, unknown>) => t(`layout.sync.local.pair.${key}`, o);
+  const local = (key: string, o?: Record<string, unknown>) => translateWith(t, `layout.sync.local.pair.${key}`, o);
   const windowOpen = state === "idle" || state === "searching" || (state === "ended" && !closed);
   const hasCode = state === "code" || state === "peerConfirmed";
   const ended = state === "ended" ? (ENDED_REASONS.has(reason ?? "") ? reason : "failed") : null;

@@ -7,6 +7,11 @@ export function isPemCertificate(text: string): boolean {
   return text.trimStart().startsWith(PEM_HEADER);
 }
 
+// rustls reads PKCS#8, PKCS#1 and SEC1 keys, none of them encrypted.
+export function isPemPrivateKey(text: string): boolean {
+  return /^-----BEGIN (?:RSA |EC )?PRIVATE KEY-----/.test(text.trimStart()) && !/^Proc-Type:\s*4,ENCRYPTED/m.test(text);
+}
+
 interface Tlv { tag: number; start: number; end: number }
 
 function readTlv(der: Uint8Array, at: number): Tlv {

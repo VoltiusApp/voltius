@@ -244,7 +244,7 @@ describe("databaseUsersStore selection", () => {
     await store().select(tabId, id("bob"));
     store().setFilter(tabId, "bo");
     const prefs = { selected: ref("bob"), filter: "bo" };
-    expect(tab().tool).toEqual({ kind: "users", table: null, users: prefs });
+    expect(tab().tool).toEqual({ kind: "users", table: null, schema: null, users: prefs });
     expect(hostDrafts(session()).tabs.find((t) => t.id === tabId)?.tool?.users).toEqual(prefs);
   });
 });

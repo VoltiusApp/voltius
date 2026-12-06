@@ -86,6 +86,10 @@
     "db-conflict": "A linha em que {{row}} foi alterada ou excluída desde que os resultados foram carregados. Nada foi salvo.",
     "db-copy-table-kept": "A cópia falhou e a tabela {{table}} que ela criou não pôde ser removida: ela ainda está no destino. {{details}}",
     "db-copy-refused": "A cópia não pode mais ser executada: o destino mudou desde que foi planejada.",
+    "db-not-explainable": "Só uma única instrução SELECT, INSERT, UPDATE, DELETE ou MERGE tem um plano. Coloque o cursor em uma delas ou selecione apenas uma.",
+    "db-design-stale": "A tabela mudou desde que o designer a abriu. Recarregue-a e tente novamente.",
+    "db-design-changed": "As alterações não correspondem mais à pré-visualização. Revise-as novamente.",
+    "db-design-blocked": "Essas alterações estão bloqueadas. Revise as notas na pré-visualização.",
     "pair": {
       "ended": {
         "accountDevice": "O outro dispositivo está conectado a uma conta Voltius. Entre aqui com a mesma conta.",

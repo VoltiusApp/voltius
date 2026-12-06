@@ -20,6 +20,7 @@ vi.mock("./shared/SqlEditor", () => ({
   SqlEditor: () => <div data-testid="sql-editor" />,
   SqlPreview: () => null,
   runEditorSelection: vi.fn(),
+  formatBlock: () => null,
 }));
 
 import type { Connection } from "@/types";
@@ -92,10 +93,12 @@ test("a table's menu sets its tools apart with a divider", () => {
   render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
   fireEvent.contextMenu(screen.getByText("orders"));
   const items = toolItems();
-  expect(items).toHaveLength(4);
+  expect(items).toHaveLength(5);
   expect(items[0].previousElementSibling?.className).toContain("h-px");
+  expect(items[3].previousElementSibling?.className ?? "").not.toContain("h-px");
+  expect(items[4].previousElementSibling?.className).toContain("h-px");
   fireEvent.click(items[1]);
-  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "dump", table: { schema: "public", table: "orders" } });
+  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "dump", table: { schema: "public", table: "orders" }, schema: null });
 });
 
 test("a table's menu offers Copy table on that table, even on a read-only host", () => {
@@ -105,10 +108,10 @@ test("a table's menu offers Copy table on that table, even on a read-only host",
   const copy = toolItems()[3];
   expect(copy.disabled).toBe(false);
   fireEvent.click(copy);
-  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "copy-table", table: { schema: "public", table: "orders" } });
+  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "copy-table", table: { schema: "public", table: "orders" }, schema: null });
 });
 
-test("a database's menu offers the dump, the restore, the comparisons and its users on that database", () => {
+test("a database's menu offers the dump, the restore, the comparisons, New table and its users on that database", () => {
   connect();
   useDatabaseStore.setState((s) => ({
     sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], databases: { default: "crm", names: ["crm", "archive"], complete: true } } },
@@ -117,12 +120,14 @@ test("a database's menu offers the dump, the restore, the comparisons and its us
   const archive = screen.getByText("archive");
   fireEvent.contextMenu(archive);
   const items = toolItems();
-  expect(items).toHaveLength(5);
+  expect(items).toHaveLength(7);
   expect(items[0].previousElementSibling?.className).toContain("h-px");
+  expect(items[5].previousElementSibling?.className ?? "").not.toContain("h-px");
+  expect(items[6].previousElementSibling?.className).toContain("h-px");
   fireEvent.click(items[1]);
   const tab = () => activeTab(useDatabaseStore.getState().sessions[ID]);
   expect(tab()).toMatchObject({ database: "archive", tool: { kind: "restore", table: null } });
   fireEvent.contextMenu(archive);
-  fireEvent.click(toolItems()[4]);
+  fireEvent.click(toolItems()[5]);
   expect(tab()).toMatchObject({ database: "archive", tool: { kind: "users", table: null } });
 });

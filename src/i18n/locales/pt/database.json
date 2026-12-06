@@ -3,9 +3,18 @@
     "form": {
       "protocol": "Base de dados",
       "engine": "Motor",
+      "hostPlaceholder": "db.internal ou um URL de ligação",
       "sqlitePath": "Ficheiro da base de dados",
       "sqlitePathPlaceholder": "~/data/app.db",
       "browse": "Procurar…",
+      "urlInvalid": "O Voltius não consegue ler este URL de ligação. Use postgres://, mysql://, mariadb://, sqlserver:// ou sqlite:.",
+      "urlNamedInstance": "As instâncias nomeadas do SQL Server escutam numa porta dinâmica: adicione a porta da instância ao URL.",
+      "pgpassImport": "Importar de .pgpass",
+      "pgpassDesktopOnly": "Ler o .pgpass só funciona na aplicação de computador.",
+      "pgpassTitle": "Ficheiro de palavras-passe do PostgreSQL",
+      "pgpassHint": "Escolha uma entrada para preencher este anfitrião. As palavras-passe nunca são mostradas: a da entrada escolhida é guardada no cofre como uma palavra-passe escrita.",
+      "pgpassEmpty": "O ficheiro de palavras-passe não tem entradas",
+      "pgpassMissing": "Nenhum ficheiro de palavras-passe encontrado",
       "databaseName": "Base de dados",
       "databaseNamePlaceholder": "Predefinição do servidor",
       "shownDatabases": "Bases de dados visíveis",
@@ -28,6 +37,13 @@
       "caImport": "Importar de arquivo…",
       "caInvalid": "Não é um certificado PEM: deve começar por -----BEGIN CERTIFICATE-----.",
       "caNeedsVerify": "Só é usado quando o certificado é verificado.",
+      "clientCertificate": "Certificado de cliente",
+      "clientHint": "Para servidores que pedem ao Voltius que prove quem é. O certificado é guardado com o anfitrião; a chave privada é guardada no cofre como uma palavra-passe.",
+      "clientCertField": "Certificado",
+      "clientKey": "Chave privada",
+      "clientKeyInvalid": "Não é uma chave privada PEM não cifrada: deve começar por -----BEGIN PRIVATE KEY----- (ou RSA / EC PRIVATE KEY).",
+      "clientCertUnsupported": "O {{engine}} não aceita certificados de cliente no Voltius.",
+      "clientCertNeedsTls": "Só é usado com o TLS ativado.",
       "sectionSafety": "Segurança",
       "environmentLabel": "Ambiente",
       "environment": {
@@ -96,7 +112,13 @@
         "databaseLocked": {
           "running": "Aguarde que a consulta termine antes de mudar de base de dados.",
           "staged": "Aplique ou descarte as alterações pendentes antes de mudar de base de dados."
-        }
+        },
+        "explain": "Plano de execução",
+        "explainTip": "Mostrar o plano da instrução no cursor, sem a executar",
+        "format": "Formatar SQL",
+        "formatTip": "Formatar a seleção ou toda a consulta",
+        "nothingToFormat": "Escreva primeiro uma consulta.",
+        "formatFailed": "Não foi possível formatar este SQL: {{error}}"
       },
       "hint": {
         "run": "executar",
@@ -129,6 +151,10 @@
         "preview_one": "Pré-visualização de um valor de {{n}} byte. Abra a célula para o carregar por inteiro.",
         "preview_many": "Pré-visualização de um valor de {{n}} bytes. Abra a célula para o carregar por inteiro.",
         "preview_other": "Pré-visualização de um valor de {{n}} bytes. Abra a célula para o carregar por inteiro."
+      },
+      "plan": {
+        "title": "Plano de execução",
+        "copyTip": "Copiar o plano como texto"
       },
       "status": {
         "connecting": "A ligar…",
@@ -214,6 +240,18 @@
         "deleted": "Excluída"
       }
     },
+    "risk": {
+      "title": "Executar uma instrução destrutiva?",
+      "message": "É executada em {{name}} e não pode ser anulada:",
+      "confirm": "Executar mesmo assim",
+      "reason": {
+        "drop": "Elimina um objeto (DROP)",
+        "truncate": "Esvazia uma tabela (TRUNCATE)",
+        "alter": "Altera a definição de um objeto (ALTER)",
+        "delete_all": "Elimina todas as linhas (DELETE sem WHERE)",
+        "update_all": "Atualiza todas as linhas (UPDATE sem WHERE)"
+      }
+    },
     "mobile": {
       "viewLabel": "Vista da base de dados",
       "query": "Consulta",
@@ -265,7 +303,13 @@
         "importRunningMessage": "\"{{name}}\" ainda está a importar. Fechar o separador cancela a importação e nada é escrito.",
         "stagedTitle": "Descartar as alterações pendentes?",
         "stagedMessage": "\"{{name}}\" tem alterações que nunca foram aplicadas. Fechar o separador descarta-as.",
-        "confirm": "Fechar separador"
+        "designTitle": "Descartar as alterações da tabela?",
+        "designMessage": "\"{{name}}\" tem alterações da tabela que nunca foram aplicadas. Fechar o separador descarta-as.",
+        "confirm": "Fechar separador",
+        "designRunningTitle": "Parar a alteração da tabela?",
+        "designRunningMessage": "\"{{name}}\" ainda está a aplicar alterações da tabela. Fechar o separador cancela-as; no MySQL e no MariaDB, as instruções já executadas ficam.",
+        "toolRunningTitle": "Parar a ferramenta em curso?",
+        "toolRunningMessage": "\"{{name}}\" ainda está em execução. Fechar o separador cancela-a."
       },
       "onDatabase": "{{name}} em {{database}}"
     },
@@ -359,7 +403,8 @@
       "views": {
         "data": "Dados",
         "structure": "Estrutura",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Relações"
       },
       "refresh": "Atualizar",
       "refreshTip": "Recarregar esta vista",
@@ -401,7 +446,10 @@
         "columns": "Colunas",
         "definition": "Definição",
         "kind": "Tipo",
-        "timing": "Momento"
+        "timing": "Momento",
+        "table": "Tabela",
+        "rules": "Regras",
+        "constraint": "Restrição"
       },
       "flag": {
         "primaryKey": "PK",
@@ -454,7 +502,17 @@
       "searchAll": "Pesquisar “{{text}}” em todas as {{n}} linhas",
       "searchAllNoCount": "Pesquisar “{{text}}” em todas as linhas",
       "approx": "~{{n}}",
-      "needsConnection": "Ligue-se primeiro à base de dados."
+      "needsConnection": "Ligue-se primeiro à base de dados.",
+      "relations": {
+        "references": "Referencia",
+        "referencedBy": "Referenciada por",
+        "none": "Nenhuma chave estrangeira sai desta tabela nem entra nela.",
+        "viewHasNone": "As vistas não têm chaves estrangeiras.",
+        "summary": "Referencia: {{references}} · Referenciada por: {{referencedBy}}",
+        "loading": "A ler as chaves estrangeiras que apontam para esta tabela…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {
@@ -755,7 +813,8 @@
         "readOnly": "Indisponível: esta conexão é somente leitura",
         "disconnected": "Ligue-se primeiro à base de dados",
         "engine": "Indisponível para este motor de base de dados",
-        "noDatabaseTab": "Abra primeiro um separador de base de dados"
+        "noDatabaseTab": "Abra primeiro um separador de base de dados",
+        "desktopOnly": "Disponível no computador"
       },
       "file": {
         "none": "Nenhum ficheiro escolhido",
@@ -772,6 +831,36 @@
       "dataDiff": {
         "title": "Comparar dados",
         "description": "Comparar as linhas de uma tabela entre duas bases de dados e obter o SQL que torna uma igual à outra"
+      },
+      "er": {
+        "title": "Diagrama ER",
+        "description": "As tabelas e as suas chaves estrangeiras como um diagrama",
+        "reading": "A ler as tabelas…",
+        "progress": "A ler as tabelas: {{done}} de {{total}}",
+        "find": "Procurar uma tabela",
+        "notFound": "Nenhuma tabela mostrada corresponde",
+        "keysOnly": "Só chaves",
+        "tables": "Tabelas",
+        "all": "Todas",
+        "none": "Nenhuma",
+        "related": "Com relações",
+        "showing_one": "A mostrar {{shown}} de {{total}} tabela",
+        "showing_many": "A mostrar {{shown}} de {{total}} tabelas",
+        "showing_other": "A mostrar {{shown}} de {{total}} tabelas",
+        "zoomIn": "Ampliar",
+        "zoomOut": "Reduzir",
+        "actualSize": "Tamanho real",
+        "fit": "Ajustar ao ecrã",
+        "reset": "Repor disposição",
+        "export": "Exportar SVG",
+        "exported": "Exportado",
+        "empty": "Sem tabelas para mostrar",
+        "more": "+{{n}} mais",
+        "cancelled": "Leitura cancelada.",
+        "desktopOnly": "O diagrama ER está disponível no computador.",
+        "show": "Mostrar no diagrama ER",
+        "layoutFailed": "Não foi possível carregar a disposição do diagrama.",
+        "addHidden": "Prima Enter para adicionar {{name}}"
       },
       "copyTable": {
         "title": "Copiar tabela",
@@ -1088,6 +1177,10 @@
           "kept": "O servidor executou a alteração, mas {{name}} ainda a tem: pode ter sido concedida por outra pessoa"
         }
       },
+      "newTable": {
+        "title": "Nova tabela",
+        "description": "Desenhe uma nova tabela: colunas, chaves e índices."
+      },
       "writes": {
         "cascades": "Eliminar as linhas de {{table}} elimina também as linhas que as referenciam em {{tables}} (ON DELETE CASCADE).",
         "noRollback": "As tabelas {{engine}} não revertem: o que foi eliminado ou escrito antes de uma falha ou cancelamento fica.",
@@ -1186,13 +1279,19 @@
       },
       "note": {
         "sqliteRebuild": "O SQLite não consegue fazer esta alteração no local: a tabela tem de ser reconstruída à mão, por isso não é escrito SQL para ela",
+        "sqliteRebuildLoses": "Reconstruir esta tabela SQLite perderia {{features}}, que o Voltius ainda não consegue manter. Faça antes esta alteração em SQL.",
         "generatedColumn": "As alterações a colunas geradas e de identidade não entram no script: faça-as à mão",
         "unnamedConstraint": "Uma restrição sem nome não pode ser removida pelo nome: não é escrito SQL para ela",
         "indexNotRebuilt": "O índice {{name}} usa {{method}} e não é recriado pelo SQL",
         "notNullOnExistingRows": "Tornar {{column}} NOT NULL falha se alguma linha já tiver NULL nela",
         "addNotNullWithoutDefault": "Adicionar a coluna NOT NULL {{column}} sem predefinição falha se a tabela tiver linhas",
         "dropsColumnData": "Elimina a coluna {{column}} e os seus dados, por isso esta alteração começa desmarcada",
-        "typeMissing": "Usa o tipo {{name}}, que o destino não tem: crie primeiro o tipo {{name}} lá"
+        "typeMissing": "Usa o tipo {{name}}, que o destino não tem: crie primeiro o tipo {{name}} lá",
+        "implicitCommit": "O MySQL e o MariaDB confirmam cada instrução separadamente: se uma falhar, as anteriores continuam aplicadas.",
+        "dependentViews": "Vistas que leem esta tabela podem deixar de funcionar ou bloquear a alteração: {{views}}.",
+        "renameThenChange": "{{column}} muda de nome e tem outras alterações, mas outro objeto ainda depende do nome antigo. Aplique primeiro a mudança de nome e depois as outras alterações.",
+        "referencingTypeMismatch": "A chave estrangeira de {{table}}.{{column}} não poderia ser recriada: a coluna deixaria de corresponder ao tipo para que aponta. Altere primeiro {{table}}.{{column}} para o mesmo tipo.",
+        "referencedFromOtherSchemas": "Chaves estrangeiras de outros esquemas apontam para esta tabela e não são ajustadas: {{tables}}."
       },
       "dropsTitle": "Eliminar dados?",
       "dropsTables_one": "O SQL elimina {{n}} tabela e os seus dados.",
@@ -1350,6 +1449,112 @@
       "replaceMessage": "Todas as linhas existentes de {{table}} são eliminadas primeiro e depois as linhas da origem são copiadas.",
       "noOthers": "Nenhuma base de dados para onde copiar: ligue-se a outra base de dados ou mostre mais bases de dados nesta ligação",
       "planAgain": "Planear de novo"
+    },
+    "design": {
+      "edit": "Editar estrutura",
+      "reason": {
+        "mobile": "O editor de tabelas está disponível no computador.",
+        "readOnly": "Este anfitrião é só de leitura.",
+        "disconnected": "Ligue-se primeiro à base de dados.",
+        "view": "As vistas não podem ser editadas aqui.",
+        "transaction": "Confirme ou reverta primeiro a transação aberta.",
+        "identitySqlite": "O SQLite só numera uma coluna sozinho quando ela é uma INTEGER PRIMARY KEY",
+        "identityMssql": "O SQL Server não pode adicionar nem remover a identidade de uma coluna existente",
+        "notEditable": "O Voltius ainda não consegue editar isto; fica como está.",
+        "commentSqlite": "O SQLite não tem comentários",
+        "onePrimaryKey": "A tabela já tem uma chave primária",
+        "pickTableFirst": "Escolha primeiro a tabela referenciada",
+        "busy": "Aguarde que a consulta, a exportação ou a ferramenta em curso termine",
+        "generated": "Coluna gerada: aqui não é possível alterar a definição."
+      },
+      "tableName": "Nome da tabela",
+      "pickType": "Tipos comuns",
+      "pickColumns": "Escolher colunas",
+      "pickTable": "Escolher uma tabela",
+      "restore": "Restaurar",
+      "move": "Arraste para reordenar",
+      "rename": {
+        "table": "Tabela {{from}} renomeada para {{to}}",
+        "column": "Coluna {{from}} renomeada para {{to}}",
+        "constraint": "Restrição {{from}} renomeada para {{to}}",
+        "index": "Índice {{from}} renomeado para {{to}}"
+      },
+      "section": {
+        "primaryKey": "Chave primária",
+        "unique": "Únicos",
+        "foreignKey": "Chaves estrangeiras",
+        "check": "Verificações (CHECK)"
+      },
+      "add": {
+        "column": "Adicionar coluna",
+        "primaryKey": "Adicionar chave primária",
+        "unique": "Adicionar chave única",
+        "foreignKey": "Adicionar chave estrangeira",
+        "check": "Adicionar CHECK",
+        "index": "Adicionar índice"
+      },
+      "reviewApply": "Rever e aplicar",
+      "reviewTip": "Ver o SQL antes de ser executado ({{keys}})",
+      "noChanges": "Ainda sem alterações",
+      "defaultHint": "Uma expressão SQL, tal como a base de dados a espera: 'texto' entre aspas, 0, now()",
+      "placeholder": {
+        "table": "nome_tabela",
+        "column": "nome_coluna",
+        "type": "tipo",
+        "default": "sem predefinição",
+        "comment": "Comentário da tabela",
+        "autoName": "Nomeado pela base de dados",
+        "expression": "preco > 0",
+        "index": "nome_indice"
+      },
+      "head": {
+        "notNull": "Não nulo",
+        "default": "Predefinição",
+        "identity": "Identidade",
+        "comment": "Comentário",
+        "references": "Referencia",
+        "referencedColumns": "Colunas de destino",
+        "onDelete": "Ao eliminar",
+        "onUpdate": "Ao atualizar",
+        "expression": "Expressão",
+        "unique": "Único"
+      },
+      "issue": {
+        "tableName": "Dê um nome à tabela",
+        "noColumns": "Adicione pelo menos uma coluna",
+        "columnName": "Cada coluna precisa de um nome",
+        "identityDefault": "Uma coluna de identidade não pode ter predefinição",
+        "duplicateName": "Dois itens têm o mesmo nome",
+        "noKeyColumns": "Cada chave e cada índice precisam de colunas",
+        "foreignKeyColumns": "Escolha a tabela de cada chave estrangeira, com tantas colunas de destino como colunas",
+        "checkExpression": "Cada CHECK precisa de uma expressão",
+        "indexName": "Cada índice precisa de um nome"
+      },
+      "note": {
+        "dropsColumnData": "Elimina a coluna {{column}} e os seus dados"
+      },
+      "review": {
+        "title": "Rever alterações a {{table}}",
+        "changes": "Alterações",
+        "alsoChanges": "Altera também as chaves estrangeiras de {{tables}}",
+        "rebuild": "O SQLite não consegue fazer esta alteração no local: as linhas são copiadas, numa só transação, para uma nova tabela que substitui {{table}}.",
+        "transactional": "É executado numa só transação.",
+        "nothing": "Nada a executar: a tabela já está assim.",
+        "scriptTab": "Alterações a {{table}}",
+        "productionMessage": "As alterações a {{table}} serão executadas em {{name}} ({{environment}}).",
+        "dropsTitle": "Eliminar dados de colunas?",
+        "dropsMessage": "Eliminadas com os seus dados: {{columns}}.",
+        "rebuildTitle": "Reconstruir {{table}}?",
+        "rebuildMessage": "As linhas de {{table}} são copiadas para uma nova tabela que a substitui."
+      },
+      "outcome": {
+        "partial": "Instruções executadas: {{done}} de {{total}}, depois uma falhou. As executadas continuam aplicadas.",
+        "nothingRan": "A primeira instrução falhou, por isso nada mudou.",
+        "ran": "Executadas",
+        "notRun": "Não executadas",
+        "openRemaining": "Abrir o resto como consulta",
+        "remainingTab": "Resto das alterações a {{table}}"
+      }
     }
   }
 }

@@ -770,45 +770,6 @@ fn key_rejected(issue: Option<CertificateIssue>) -> AppError {
     }
 }
 
-/// Signs with the hash the server asked for, so RSA certificates go out as
-/// rsa-sha2-*-cert-v01 (OpenSSH 8.8+ refuses ssh-rsa-cert-v01).
-struct LocalSigner(Arc<russh::keys::PrivateKey>);
-
-#[derive(Debug)]
-struct SignError;
-
-impl From<russh::SendError> for SignError {
-    fn from(_: russh::SendError) -> Self {
-        SignError
-    }
-}
-
-impl russh::Signer for LocalSigner {
-    type Error = SignError;
-
-    async fn auth_sign(
-        &mut self,
-        _key: &russh::keys::agent::AgentIdentity,
-        hash_alg: Option<HashAlg>,
-        mut to_sign: Vec<u8>,
-    ) -> Result<Vec<u8>, Self::Error> {
-        use russh::keys::signature::Signer as _;
-        use russh::keys::ssh_encoding::Encode as _;
-        use russh::keys::ssh_key::private::KeypairData;
-        let signature: russh::keys::ssh_key::Signature = match self.0.key_data() {
-            KeypairData::Rsa(rsa) => (rsa, hash_alg).try_sign(&to_sign),
-            _ => self.0.try_sign(&to_sign),
-        }
-        .map_err(|_| SignError)?;
-        // The signature blob, length-prefixed after the signed data, as russh's own
-        // publickey path writes it.
-        let mut blob = Vec::new();
-        signature.encode(&mut blob).map_err(|_| SignError)?;
-        blob.encode(&mut to_sign).map_err(|_| SignError)?;
-        Ok(to_sign)
-    }
-}
-
 async fn authenticate_key<H: client::Handler>(
     handle: &mut client::Handle<H>,
     username: &str,
@@ -829,17 +790,14 @@ async fn authenticate_key<H: client::Handler>(
         None
     };
 
+    let signing = PrivateKeyWithHashAlg::new(Arc::clone(&key_pair), hash);
+
     let mut issue = None;
     if let Some(text) = certificate {
         match certificate_for(text, &key_pair) {
             Ok(cert) => {
                 let signed = handle
-                    .authenticate_certificate_with(
-                        username,
-                        cert,
-                        hash,
-                        &mut LocalSigner(Arc::clone(&key_pair)),
-                    )
+                    .authenticate_openssh_cert(username, signing.clone(), cert)
                     .await;
                 match signed {
                     Ok(res) if res.success() => return Ok((res, None)),
@@ -851,7 +809,7 @@ async fn authenticate_key<H: client::Handler>(
     }
 
     let mut res = handle
-        .authenticate_publickey(username, PrivateKeyWithHashAlg::new(key_pair.clone(), hash))
+        .authenticate_publickey(username, signing)
         .await
         .map_err(auth_err)?;
 
@@ -3447,13 +3405,14 @@ mod tests {
         assert_eq!(sent.recv().await.unwrap(), r#"{"state":"idle"}"#);
     }
 
+    /// russh's server (0.65.4+) sends the banner with its verdict, so this server decides at once.
+    /// A late verdict is covered by `a_tailscale_peer_can_supply_its_check_after_the_normal_auth_timeout`.
     #[tokio::test]
-    async fn tailscale_check_waits_for_the_server_to_decide_none_auth() {
+    async fn tailscale_check_banner_sets_the_verify_link_and_the_server_decides() {
         use crate::port_forward::test_ssh::{host_key, serve_one};
-        use tokio::sync::oneshot;
 
         const URL: &str = "https://login.tailscale.com/a/test-123";
-        struct CheckServer(oneshot::Receiver<bool>);
+        struct CheckServer(bool);
 
         impl russh::server::Handler for CheckServer {
             type Error = russh::Error;
@@ -3463,16 +3422,11 @@ mod tests {
             }
 
             async fn auth_none(&mut self, _: &str) -> Result<Auth, Self::Error> {
-                Ok(if (&mut self.0).await.unwrap() {
-                    Auth::Accept
-                } else {
-                    Auth::reject()
-                })
+                Ok(if self.0 { Auth::Accept } else { Auth::reject() })
             }
         }
 
         for (approve, tailscale) in [(false, true), (true, true), (true, false)] {
-            let (decision, gate) = oneshot::channel();
             let port = serve_one(
                 russh::server::Config {
                     server_id: russh::SshId::Standard(
@@ -3485,7 +3439,7 @@ mod tests {
                     ),
                     ..Default::default()
                 },
-                CheckServer(gate),
+                CheckServer(approve),
             )
             .await;
             let host = "127.0.0.1";
@@ -3495,11 +3449,12 @@ mod tests {
                 .to_string();
             let known = Arc::new(KnownHostsStore::pinned(&[(host, port, &fp)]));
             let (handler, link) = SshClient::linked(host.into(), port, known);
+            let check = link.clone();
             let mut handle = client::connect(Default::default(), (host, port), handler)
                 .await
                 .unwrap();
-            let (sink, mut sent) = recording_sink();
-            let auth = authenticate_handle(
+            let (sink, _sent) = recording_sink();
+            let result = authenticate_handle(
                 &mut handle,
                 "root",
                 None,
@@ -3508,23 +3463,16 @@ mod tests {
                 link,
                 Some(&sink),
                 None,
+            )
+            .await;
+
+            assert_eq!(
+                serde_json::to_value(&*check.0.borrow()).unwrap(),
+                serde_json::json!({
+                    "state": "verify", "url": URL, "autoOpen": tailscale,
+                    "banner": format!("# Tailscale SSH requires an additional check.\n# To authenticate, visit:\n#     {URL}")
+                })
             );
-            tokio::pin!(auth);
-            tokio::select! {
-                result = &mut auth => panic!("authentication finished before verification: {result:?}"),
-                () = async {
-                    if tailscale {
-                        assert_eq!(sent.recv().await.unwrap(), r#"{"state":"authenticating"}"#);
-                    }
-                    let message: serde_json::Value = serde_json::from_str(&sent.recv().await.unwrap()).unwrap();
-                    assert_eq!(message, serde_json::json!({
-                        "state": "verify", "url": URL, "autoOpen": tailscale,
-                        "banner": format!("# Tailscale SSH requires an additional check.\n# To authenticate, visit:\n#     {URL}")
-                    }));
-                } => {},
-            }
-            decision.send(approve).unwrap();
-            let result = auth.await;
             if approve {
                 result.unwrap();
             } else {
@@ -3672,6 +3620,64 @@ mod tests {
             cipher.first().copied(),
             Some("chacha20-poly1305@openssh.com")
         );
+    }
+
+    fn offered(p: &russh::Preferred) -> Vec<String> {
+        p.kex
+            .iter()
+            .map(|n| n.as_ref().to_string())
+            .chain(p.key.iter().map(|a| a.as_str().to_string()))
+            .chain(p.cipher.iter().map(|n| n.as_ref().to_string()))
+            .chain(p.mac.iter().map(|n| n.as_ref().to_string()))
+            .chain(p.compression.iter().map(|n| n.as_ref().to_string()))
+            .collect()
+    }
+
+    // russh gates algorithms behind crate features; a dropped feature silently shrinks the offer.
+    #[test]
+    fn the_default_offer_keeps_every_algorithm() {
+        let default = offered(&client_config(0, 3, false).preferred);
+        let missing: Vec<&str> = [
+            "mlkem768x25519-sha256",
+            "curve25519-sha256",
+            "curve25519-sha256@libssh.org",
+            "diffie-hellman-group-exchange-sha256",
+            "diffie-hellman-group18-sha512",
+            "diffie-hellman-group17-sha512",
+            "diffie-hellman-group16-sha512",
+            "diffie-hellman-group15-sha512",
+            "diffie-hellman-group14-sha256",
+            "ext-info-c",
+            "kex-strict-c-v00@openssh.com",
+            "ssh-ed25519",
+            "ecdsa-sha2-nistp256",
+            "ecdsa-sha2-nistp384",
+            "ecdsa-sha2-nistp521",
+            "rsa-sha2-512",
+            "rsa-sha2-256",
+            "ssh-rsa",
+            "ssh-mldsa44-ed25519",
+            "ssh-mldsa87-p384",
+            "chacha20-poly1305@openssh.com",
+            "aes256-gcm@openssh.com",
+            "aes256-ctr",
+            "aes192-ctr",
+            "aes128-ctr",
+            "hmac-sha2-512-etm@openssh.com",
+            "hmac-sha2-256-etm@openssh.com",
+            "hmac-sha2-512",
+            "hmac-sha2-256",
+            "none",
+            "zlib",
+            "zlib@openssh.com",
+        ]
+        .into_iter()
+        .filter(|name| !default.iter().any(|d| d == name))
+        .collect();
+        assert!(missing.is_empty(), "no longer offered: {missing:?}");
+
+        let legacy = offered(&legacy_preferred());
+        assert!(default.iter().all(|d| legacy.contains(d)));
     }
 
     const WRONG_KEY: &str = "SHA256:not-the-servers-key";

@@ -56,7 +56,9 @@ import { storePluginSecret, getPluginSecret, deletePluginSecret, storeSecret, de
 import { reportUploadFailure } from "@/services/secretRouting";
 import { appFetch } from "@/services/http";
 import { sseFetch } from "@/services/sseFetch";
-import { dockerExecLabel } from "@/services/containerExec";
+import { dockerExecLabel, kubernetesExecLabel } from "@/services/containerExec";
+import { openKubernetesExec } from "@/services/execSession";
+import { kubectlShellLine } from "@/utils/kubernetesNames";
 import { PLUGIN_AUDIT_ACTIONS } from "@/services/auditContext";
 import { auditContextForVaultId } from "@/services/auditContextResolver";
 import { reportPluginAuditEvent } from "@/services/auditReporter";
@@ -778,6 +780,16 @@ async function storageDelete(pluginId: string, key: string): Promise<void> {
   await invoke("plugin_storage_delete", { pluginId, key });
 }
 
+async function openLocalCommandTab(localShell: string | undefined, label: string, line: string): Promise<string> {
+  const id = crypto.randomUUID();
+  addSession(useSessionStore.setState, localSessionDraft(id, localShell, label));
+  await settleLocalSpawn(
+    id,
+    spawnLocalSession(id, localShell).then(() => localSendInput(id, new TextEncoder().encode(`${line}\r`))),
+  );
+  return id;
+}
+
 // ─── Mobile nav-stack translation ─────────────────────────────────────────
 // Translates a plugin's PluginMobileNavEntry into mobileNavCore's real stack
 // shape ("panel-<kind>", plus that variant's exact fields). No `default` case
@@ -798,6 +810,8 @@ export function toMobileNavScreen(entry: PluginMobileNavEntry): MobileNavScreen 
         containerId: entry.containerId,
         containerName: entry.containerName,
       };
+    case "kubernetes-logs":
+      return { kind: "panel-kubernetes-logs", sessionId: entry.sessionId, pod: entry.pod, previous: entry.previous };
   }
 }
 
@@ -2077,17 +2091,23 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         open: async (target, containerId, containerName) => {
           requireGated("docker:manage");
           if (target.isRemote) return dockerApi.exec.open(target, containerId, containerName);
-          const label = dockerExecLabel(containerId, containerName);
-
-          const newSessionId = crypto.randomUUID();
-          addSession(useSessionStore.setState, localSessionDraft(newSessionId, target.localShell ?? undefined, label));
-          await settleLocalSpawn(
-            newSessionId,
-            spawnLocalSession(newSessionId, target.localShell ?? undefined).then(() =>
-              localSendInput(newSessionId, new TextEncoder().encode(`docker exec -it ${containerId} sh\r`)),
-            ),
+          return openLocalCommandTab(
+            target.localShell ?? undefined,
+            dockerExecLabel(containerId, containerName),
+            `docker exec -it ${containerId} sh`,
           );
-          return newSessionId;
+        },
+      },
+    },
+
+    kubernetes: {
+      exec: {
+        open: async (sessionId, pod) => {
+          requireGated("host:exec");
+          const session = useSessionStore.getState().sessions.find((s) => s.id === sessionId);
+          if (session?.type === "ssh") return openKubernetesExec(sessionId, pod);
+          if (session?.type !== "local") throw new Error(`session "${sessionId}" cannot run kubectl`);
+          return openLocalCommandTab(session.localShell, kubernetesExecLabel(pod), kubectlShellLine(pod));
         },
       },
     },

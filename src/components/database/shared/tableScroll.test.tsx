@@ -10,6 +10,7 @@ vi.mock("react-i18next", () => ({
 import { useDatabaseStore, type DbBrowse, type DbQueryTab } from "@/stores/databaseStore";
 import type { DbRowFilter, DbValue } from "@/services/database";
 import type { GridRow } from "@/lib/database/editing";
+import { fakeElementSize } from "@/test/elementSize";
 import { ResultsGrid } from "./ResultsGrid";
 import { RowsSummary, TableRowsFooter, nearEnd } from "./tableScroll";
 
@@ -127,8 +128,7 @@ test("editing a preview waits for the whole value, then opens the editor on it",
   const grid = (row: GridRow) => (
     <ResultsGrid columns={columns} measured={[[...row.cells]]} rows={[row]} kinds={["number", "text"]} query="" editor={editor} />
   );
-  const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(800);
-  const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(600);
+  const restoreSize = fakeElementSize(800, 600);
   const preview = gridRow({ t: "text_preview", v: { len: 5000, text: "abc" } });
   const { rerender } = render(grid(preview));
   fireEvent.doubleClick(screen.getByText("abc…"));
@@ -138,6 +138,5 @@ test("editing a preview waits for the whole value, then opens the editor on it",
   await Promise.resolve();
   rerender(grid(gridRow({ t: "text", v: "abc".repeat(2000) })));
   expect((await screen.findByRole("textbox") as HTMLInputElement).value).toBe("abc".repeat(2000));
-  width.mockRestore();
-  height.mockRestore();
+  restoreSize();
 });

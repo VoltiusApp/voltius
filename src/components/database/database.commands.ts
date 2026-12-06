@@ -3,6 +3,7 @@ import type { OmniCommand } from "@/plugins/api";
 import { defineCommand } from "@/commands/defineCommand";
 import i18n, { lazyLabel } from "@/i18n";
 import { DB_TOOLS, DB_TOOL_KINDS, toolChoiceLabel, toolUnavailable, type DbToolKind } from "@/lib/database/tools";
+import { isMobileShell } from "@/utils/platform";
 import { useSessionStore } from "@/stores/sessionStore";
 import { findAnyConnection } from "@/stores/connectionStore";
 
@@ -17,7 +18,7 @@ const blocked = (kind: DbToolKind): string | null => {
   const active = activeDatabase();
   if (!active) return "database.tools.reason.noDatabaseTab";
   const { session, settings } = active;
-  return toolUnavailable(kind, { engine: settings.engine, readOnly: !!settings.read_only, connected: session.status === "connected" });
+  return toolUnavailable(kind, { engine: settings.engine, readOnly: !!settings.read_only, connected: session.status === "connected", mobile: isMobileShell() });
 };
 
 const label = (kind: DbToolKind, t: TFunction) => t("omni.commands.databaseTool", { tool: toolChoiceLabel(t, kind) });

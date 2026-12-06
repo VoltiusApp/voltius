@@ -1,13 +1,16 @@
 use crate::browse::{self, RowFilter, RowsChunk, RowsRequest};
 use crate::copy::{self, CopyProgress, CopyRows, CopySummary};
 use crate::describe::{describe_schema, describe_table, TableDetails};
+use crate::design::{self, DesignOutcome, DesignRun};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
 use crate::import::{self, CsvRows, ImportProgress, ImportRequest, ImportSummary};
 use crate::monitor::{self, EndMode, EndOutcome, EndTarget, ServerActivity};
 use crate::objects;
 use crate::principals::{self, Grant, PrincipalChange, PrincipalId, PrincipalKind, UsersOverview};
 use crate::restore::{self, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary};
-use crate::sql::{controls_transaction, edit_source, is_read_only_statement, EditSource};
+use crate::sql::{
+    controls_transaction, edit_source, explain_sql, is_read_only_statement, EditSource,
+};
 use crate::value::{opt_text, TEXT_PREVIEW_BYTES};
 use crate::{
     Collected, Column, ColumnNode, ConnectOptions, DatabaseList, DbError, DbErrorKind, Engine,
@@ -123,6 +126,11 @@ pub trait Session: Send {
     async fn change_principal(&mut self, change: &PrincipalChange) -> Result<(), DbError>;
     /// The server's id for this connection, read once at connect.
     fn backend_id(&self) -> Option<i64>;
+    async fn run_design(
+        &mut self,
+        run: &DesignRun,
+        cancel: &AtomicBool,
+    ) -> Result<DesignOutcome, DbError>;
     fn canceller(&self) -> Canceller;
     async fn close(self: Box<Self>);
 }
@@ -258,6 +266,24 @@ fn failed_commit() -> DbError {
     DbError::new(DbErrorKind::Other, message)
 }
 
+// The server plans each statement and runs none until it is switched off again.
+const SHOWPLAN: Tx = Tx {
+    begin: "SET SHOWPLAN_TEXT ON",
+    commit: "SET SHOWPLAN_TEXT OFF",
+    rollback: "SET SHOWPLAN_TEXT OFF",
+    restore: None,
+    refuse_open: false,
+};
+
+// EXPLAIN UPDATE opens its table for writing, which a read-only transaction refuses.
+const MYSQL_EXPLAIN_WRITE: Tx = Tx {
+    begin: "START TRANSACTION",
+    commit: "ROLLBACK",
+    rollback: "ROLLBACK",
+    restore: None,
+    refuse_open: true,
+};
+
 fn open_transaction() -> DbError {
     let message = "The session has an open transaction; commit or roll it back first";
     DbError::new(DbErrorKind::Other, message)
@@ -276,6 +302,63 @@ pub(crate) async fn no_open_transaction<D: Driver>(driver: &mut D) -> Result<(),
         return Err(open_transaction());
     }
     Ok(())
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Switch {
+    read: &'static str,
+    set: &'static str,
+}
+
+impl Switch {
+    pub(crate) const LEGACY_ALTER_TABLE: Self = Self {
+        read: "PRAGMA legacy_alter_table",
+        set: "PRAGMA legacy_alter_table",
+    };
+
+    pub(crate) const SQLITE_FOREIGN_KEYS: Self = Self {
+        read: "PRAGMA foreign_keys",
+        set: "PRAGMA foreign_keys",
+    };
+
+    pub(crate) fn foreign_keys(engine: Engine) -> Option<Self> {
+        match engine {
+            Engine::Mysql | Engine::Mariadb => Some(Self {
+                read: "SELECT @@FOREIGN_KEY_CHECKS",
+                set: "SET FOREIGN_KEY_CHECKS",
+            }),
+            Engine::Sqlite => Some(Self::SQLITE_FOREIGN_KEYS),
+            Engine::Postgres | Engine::Mssql => None,
+        }
+    }
+
+    pub(crate) fn to(self, on: bool) -> String {
+        format!("{}={}", self.set, u8::from(on))
+    }
+}
+
+pub(crate) async fn switches_now<D: Driver>(
+    driver: &mut D,
+    switches: &[Switch],
+) -> Result<Vec<String>, DbError> {
+    let mut resets = Vec::new();
+    for switch in switches {
+        let on = driver.scalar(switch.read).await?.truthy();
+        resets.push(switch.to(on));
+    }
+    Ok(resets)
+}
+
+pub(crate) async fn run_all<D: Driver>(
+    driver: &mut D,
+    statements: &[String],
+) -> Result<(), DbError> {
+    let mut result = Ok(());
+    for sql in statements {
+        let ran = driver.batch(sql).await;
+        result = result.and(ran);
+    }
+    result
 }
 
 #[derive(Clone, Copy)]
@@ -326,6 +409,10 @@ impl Tx {
             restore,
             refuse_open,
         }
+    }
+
+    pub(crate) fn ends(self) -> (&'static str, &'static str) {
+        (self.begin, self.commit)
     }
 
     pub(crate) fn lenient(self, engine: Engine) -> Self {
@@ -1131,6 +1218,43 @@ impl<D: Driver> Conn<D> {
         self.driver.as_mut().ok_or_else(session_closed)
     }
 
+    fn writable(&self) -> Result<(), DbError> {
+        if self.read_only {
+            return Err(read_only_session());
+        }
+        Ok(())
+    }
+
+    fn read_only_tx(&self) -> Option<Guard> {
+        Some(Guard::Tx(Tx::new(self.engine, true, !self.read_only)))
+    }
+
+    async fn explain(
+        &mut self,
+        sql: &str,
+        opts: ExecOptions,
+        sink: &mut dyn ResultSink,
+    ) -> Result<ExecSummary, DbError> {
+        let Some(plan) = explain_sql(self.engine, sql) else {
+            let message = "Only one SELECT, INSERT, UPDATE, DELETE or MERGE statement has a plan";
+            return Err(DbError::new(DbErrorKind::NotExplainable, message));
+        };
+        let read_only = self.read_only || opts.read_only;
+        let mysql = matches!(self.engine, Engine::Mysql | Engine::Mariadb);
+        if mysql && plan.writes && read_only {
+            return Err(read_only_session());
+        }
+        // Inside the user's open transaction a plan runs like any generated read.
+        let guard = match self.engine {
+            Engine::Mssql => Some(Guard::Tx(SHOWPLAN)),
+            _ if self.tx.open => self.step(),
+            _ if mysql && plan.writes => Some(Guard::Tx(MYSQL_EXPLAIN_WRITE)),
+            _ => self.read_only_tx(),
+        };
+        let result = self.run(&plan.sql, opts, sink, guard).await;
+        self.checked(result).await
+    }
+
     fn settle<T>(&mut self, result: Result<T, DbError>) -> Result<T, DbError> {
         let result = result.map_err(|e| self.lost(e));
         if self.gate.is_closed() {
@@ -1282,12 +1406,15 @@ impl<D: Driver> Session for Conn<D> {
         opts: &ExecOptions,
         sink: &mut dyn ResultSink,
     ) -> Result<ExecSummary, DbError> {
+        if opts.explain {
+            return self.explain(sql, *opts, sink).await;
+        }
         let read_only = self.read_only || opts.read_only;
         if read_only && !is_read_only_statement(self.engine, sql) {
             return Err(read_only_session());
         }
         let guard = match opts.origin {
-            _ if read_only => Some(Guard::Tx(Tx::new(self.engine, true, !self.read_only))),
+            _ if read_only => self.read_only_tx(),
             Origin::Generated => self.step(),
             Origin::User { manual } => return self.user_run(sql, *opts, sink, manual).await,
         };
@@ -1316,9 +1443,7 @@ impl<D: Driver> Session for Conn<D> {
         changes: &[RowChange],
         manual: bool,
     ) -> Result<usize, DbError> {
-        if self.read_only {
-            return Err(read_only_session());
-        }
+        self.writable()?;
         let began = manual && !self.tx.open;
         let guard = if began {
             Guard::Step(Step::opening(self.engine))
@@ -1470,9 +1595,7 @@ impl<D: Driver> Session for Conn<D> {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(ImportProgress) + Send),
     ) -> Result<ImportSummary, DbError> {
-        if self.read_only {
-            return Err(read_only_session());
-        }
+        self.writable()?;
         gated!(self, |driver, engine| import_into(
             driver, engine, req, rows, cancel, progress
         ))
@@ -1484,9 +1607,7 @@ impl<D: Driver> Session for Conn<D> {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(CopyProgress) + Send),
     ) -> Result<CopySummary, DbError> {
-        if self.read_only {
-            return Err(read_only_session());
-        }
+        self.writable()?;
         gated!(self, |driver, engine| copy::write_rows(
             driver, engine, rows, cancel, progress
         ))
@@ -1499,9 +1620,7 @@ impl<D: Driver> Session for Conn<D> {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(RestoreProgress) + Send),
     ) -> Result<RestoreSummary, DbError> {
-        if self.read_only {
-            return Err(read_only_session());
-        }
+        self.writable()?;
         gated!(self, |driver, engine| restore::run_script(
             driver, engine, script, opts, cancel, progress
         ))
@@ -1517,9 +1636,7 @@ impl<D: Driver> Session for Conn<D> {
         target: &EndTarget,
         mode: EndMode,
     ) -> Result<EndOutcome, DbError> {
-        if self.read_only {
-            return Err(read_only_session());
-        }
+        self.writable()?;
         monitor::refuse_end(self.engine, self.backend_id, target)?;
         gated!(self, |driver, engine| monitor::end(
             driver, engine, target, mode
@@ -1554,9 +1671,7 @@ impl<D: Driver> Session for Conn<D> {
     }
 
     async fn change_principal(&mut self, change: &PrincipalChange) -> Result<(), DbError> {
-        if self.read_only {
-            return Err(read_only_session());
-        }
+        self.writable()?;
         principals::check_supported(self.engine)?;
         let changed = gated!(self, |driver, engine| principals::apply(
             driver, engine, change
@@ -1566,6 +1681,17 @@ impl<D: Driver> Session for Conn<D> {
 
     fn backend_id(&self) -> Option<i64> {
         self.backend_id
+    }
+
+    async fn run_design(
+        &mut self,
+        run: &DesignRun,
+        cancel: &AtomicBool,
+    ) -> Result<DesignOutcome, DbError> {
+        self.writable()?;
+        gated!(self, |driver, engine| design::run(
+            driver, engine, run, cancel
+        ))
     }
 
     fn canceller(&self) -> Canceller {
@@ -2096,6 +2222,70 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn mysql_plans_a_read_read_only_and_a_write_only_where_it_may_roll_back() {
+        let explain = ExecOptions {
+            explain: true,
+            ..EXEC
+        };
+        let open = |read_only| {
+            let opts = ConnectOptions {
+                engine: Engine::Mysql,
+                ..crate::sqlite::test_options(None, read_only)
+            };
+            scripted(opts, Script::default())
+        };
+        let mut sink = Collected::default();
+        let mut conn = open(false);
+        for sql in ["SELECT 1", "DELETE FROM t"] {
+            conn.execute(sql, &explain, &mut sink).await.unwrap();
+        }
+        let expected = [
+            "probe",
+            "START TRANSACTION READ ONLY",
+            "EXPLAIN SELECT 1",
+            "ROLLBACK",
+            "probe",
+            "START TRANSACTION",
+            "EXPLAIN DELETE FROM t",
+            "ROLLBACK",
+        ];
+        assert_eq!(conn.driver.as_ref().unwrap().log, expected);
+        let forced = ExecOptions {
+            read_only: true,
+            ..explain
+        };
+        let mut guarded = open(true);
+        for (target, opts) in [(&mut conn, forced), (&mut guarded, explain)] {
+            let refused = target.execute("DELETE FROM t", &opts, &mut sink).await;
+            assert_eq!(refused.unwrap_err().kind, DbErrorKind::ReadOnly);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_plan_inside_an_open_transaction_runs_in_a_step() {
+        let explain = ExecOptions {
+            explain: true,
+            ..EXEC
+        };
+        let driver = Script {
+            open: true,
+            ..Script::default()
+        };
+        let mut conn = scripted_on(Engine::Postgres, driver);
+        conn.tx.open = true;
+        let mut sink = Collected::default();
+        conn.execute("DELETE FROM t", &explain, &mut sink)
+            .await
+            .unwrap();
+        let expected = [
+            "SAVEPOINT voltius_step",
+            "EXPLAIN DELETE FROM t",
+            "RELEASE SAVEPOINT voltius_step",
+        ];
+        assert_eq!(conn.driver.as_ref().unwrap().log, expected);
+    }
+
+    #[tokio::test]
     async fn read_only_refuses_a_filter_that_writes() {
         let mut conn = scripted(crate::sqlite::test_options(None, true), Script::default());
         let mut req = RowsRequest {
@@ -2177,11 +2367,9 @@ pub(crate) mod tests {
     }
 
     fn conn_on(engine: Engine, read_only: bool) -> Conn<Script> {
-        let opts = ConnectOptions {
-            engine,
-            ..crate::sqlite::test_options(None, read_only)
-        };
-        scripted(opts, Script::default())
+        let mut conn = scripted_on(engine, Script::default());
+        conn.read_only = read_only;
+        conn
     }
 
     fn end_target(id: i64) -> EndTarget {

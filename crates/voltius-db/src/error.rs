@@ -18,7 +18,11 @@ pub enum DbErrorKind {
     Conflict,
     /// The table, view or session asked for is not there.
     NotFound,
+    NotExplainable,
     Unsupported,
+    Stale,
+    Changed,
+    Blocked,
     Other,
 }
 

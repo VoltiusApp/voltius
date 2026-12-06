@@ -107,6 +107,7 @@ describe("pushMobileScreen ↔ MobileShell dispatch round trip", () => {
   test("every PluginMobileNavEntry kind resolves back to itself through MobileShell's dispatcher", () => {
     const entries: PluginMobileNavEntry[] = [
       { kind: "docker-logs", sessionId: "s1", containerId: "c1", containerName: "web" },
+      { kind: "kubernetes-logs", sessionId: "s1", pod: { namespace: "ns", pod: "web-0", container: "app" }, previous: true },
     ];
     for (const entry of entries) {
       const navScreen = toMobileNavScreen(entry);

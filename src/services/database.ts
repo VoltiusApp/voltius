@@ -2,6 +2,9 @@ import { Channel, invoke } from "@/lib/invoke";
 import { prepareSshDial } from "@/services/sftpTarget";
 import { withConnectPrompts } from "@/services/authPrompt";
 import { reportWakeStep } from "@/services/wakeOnLan";
+import { getSecret } from "@/services/vault";
+import { CONNECTION_SECRET_KEYS } from "@/services/teamVaultSecretKeys";
+import { DATABASE_ENGINE } from "@/lib/database/engines";
 import type { ResolvedJumpHost } from "@/services/credentials";
 import type { ProxySpec } from "@/services/proxy";
 import type { KnockSpec } from "@/services/portKnock";
@@ -59,6 +62,8 @@ export interface DbOpenOptions {
   password?: string;
   tlsMode?: DatabaseTlsMode;
   caPem?: string;
+  clientCertPem?: string;
+  clientKeyPem?: string;
   readOnly?: boolean;
   sqlitePath?: string;
   container?: DatabaseContainer;
@@ -91,13 +96,13 @@ function decodeFloats(event: DbEvent): DbEvent {
 export interface DbTxState { open: boolean; statements: number; failed: boolean }
 
 /** `readOnly` runs the statement as on a read-only connection whatever the connection's setting; `manual` begins a transaction when none is open;
- *  `generated` runs it like the app's own reads: it neither opens nor counts in a transaction. */
+ *  `generated` runs it like the app's own reads: it neither opens nor counts in a transaction; `explain` streams one statement's plan instead. */
 export function dbExecute(
   sessionId: string, database: string | null, sql: string, rowLimit: number, onEvent: (event: DbEvent) => void, readOnly = false,
-  manual?: boolean, generated = false,
+  manual?: boolean, generated = false, explain = false,
 ): Promise<DbTxState> {
   return invoke("db_execute", {
-    sessionId, database, sql, rowLimit, readOnly, manual, generated, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))),
+    sessionId, database, sql, rowLimit, readOnly, manual, generated, explain, onEvent: new Channel<DbEvent>((e) => onEvent(decodeFloats(e))),
   });
 }
 
@@ -165,7 +170,7 @@ export function dbImportTable(args: {
   return invokeWithProgress("db_import_table", args);
 }
 
-/** Stops an import, dump, restore or comparison by its run id; a late cancel of the session would fail a committed write. */
+/** Stops a tool run by its run id; a late cancel of the session would fail a committed write. */
 export function dbToolCancel(runId: string): Promise<void> {
   return invoke("db_tool_cancel", { runId });
 }
@@ -243,13 +248,19 @@ export type DbSchemaChange =
   | { kind: "viewRebuilt"; reads: string };
 export type DbDiffNote =
   | { kind: "sqliteRebuild" }
+  | { kind: "sqliteRebuildLoses"; features: string[] }
   | { kind: "generatedColumn" }
   | { kind: "unnamedConstraint" }
   | { kind: "indexNotRebuilt"; name: string; method: string }
   | { kind: "notNullOnExistingRows"; column: string }
   | { kind: "addNotNullWithoutDefault"; column: string }
   | { kind: "dropsColumnData"; column: string }
-  | { kind: "typeMissing"; name: string };
+  | { kind: "typeMissing"; name: string }
+  | { kind: "implicitCommit" }
+  | { kind: "dependentViews"; views: string[] }
+  | { kind: "renameThenChange"; column: string }
+  | { kind: "referencingTypeMismatch"; table: string; column: string }
+  | { kind: "referencedFromOtherSchemas"; tables: string[] };
 export type DbNoSqlReason = { kind: "differentEngines"; source: DatabaseEngine; target: DatabaseEngine };
 export interface DbDiffEntry {
   kind: DbDiffKind;
@@ -426,9 +437,17 @@ export function dbDatabases(sessionId: string): Promise<DbDatabases> {
   return invoke("db_databases", { sessionId });
 }
 
-/** Statement ranges as JS string offsets, comments and separators excluded. */
-export function dbSplit(engine: DatabaseEngine, sql: string): Promise<[number, number][]> {
+export type DbRisk = "drop" | "truncate" | "alter" | "delete_all" | "update_all";
+/** `range` in JS string offsets, comments and separators excluded; `risks` why running it asks first. */
+export interface DbStatement { range: [number, number]; risks: DbRisk[] }
+
+export function dbStatements(engine: DatabaseEngine, sql: string): Promise<DbStatement[]> {
   return invoke("db_split", { engine, sql });
+}
+
+/** Statement ranges as JS string offsets, comments and separators excluded. */
+export async function dbSplit(engine: DatabaseEngine, sql: string): Promise<[number, number][]> {
+  return (await dbStatements(engine, sql)).map((s) => s.range);
 }
 
 export type DbValueKind = "int" | "float" | "text";
@@ -454,6 +473,10 @@ export interface DbColumnDetail {
   /** Identity, auto-increment or computed clause, as the engine spells it. */
   extra: string | null;
   comment: string | null;
+  /** MySQL and MariaDB only: its `CHARACTER SET … COLLATE …` clause, when not its table's default. */
+  collation: string | null;
+  /** `default` as SQL, which MySQL's catalog does not keep. */
+  default_expression: string | null;
 }
 export interface DbIndexDetail {
   name: string;
@@ -466,12 +489,15 @@ export interface DbIndexDetail {
   filter: string | null;
 }
 export type DbConstraintKind = "primary_key" | "unique" | "foreign_key" | "check" | "exclusion";
+export interface DbConstraintTarget {
+  schema: string; table: string; columns: string[]; on_delete: string | null; on_update: string | null;
+}
 export interface DbConstraintDetail {
   name: string | null;
   kind: DbConstraintKind;
   columns: string[];
   definition: string;
-  references: { schema: string; table: string; columns: string[] } | null;
+  references: DbConstraintTarget | null;
 }
 export interface DbTableDetails {
   columns: DbColumnDetail[];
@@ -485,6 +511,87 @@ export function dbDescribeTable(
   sessionId: string, database: string | null, table: { schema: string; table: string },
 ): Promise<DbTableDetails> {
   return invoke("db_describe_table", { sessionId, database, table });
+}
+
+export interface DbIncomingKey { schema: string; table: string; key: DbConstraintDetail }
+
+export function dbTableReferences(
+  sessionId: string, database: string | null, table: { schema: string; table: string },
+): Promise<DbIncomingKey[]> {
+  return invoke("db_table_references", { sessionId, database, table });
+}
+
+/** `original`: the index of what it edits in the described table's details; null when new. */
+export interface DbDesignColumn {
+  original: number | null;
+  name: string;
+  typeName: string;
+  nullable: boolean;
+  default: string | null;
+  identity: boolean;
+  comment: string | null;
+}
+export interface DbDesignConstraint {
+  original: number | null;
+  kind: DbConstraintKind;
+  name: string | null;
+  columns: string[];
+  references: DbConstraintTarget | null;
+  expression: string | null;
+}
+export interface DbDesignIndex { original: number | null; name: string; columns: string[]; unique: boolean }
+/** `original`: the edited table's current name, null to create it; `baseDdl`: its `ddl` when it was described. */
+export interface DbTableDesign {
+  table: DbTableName;
+  original: string | null;
+  baseDdl: string | null;
+  comment: string | null;
+  columns: DbDesignColumn[];
+  constraints: DbDesignConstraint[];
+  indexes: DbDesignIndex[];
+}
+export interface DbRename { what: "table" | "column" | "constraint" | "index"; from: string; to: string }
+/** `blocked`: why it can't run; `alsoChanges`: other tables whose foreign keys it rebuilds; `script`: `statements` as run by hand. */
+export interface DbDesignPlan {
+  statements: string[];
+  script: string[];
+  renames: DbRename[];
+  changes: DbSchemaChange[];
+  notes: DbDiffNote[];
+  alsoChanges: DbTableName[];
+  transactional: boolean;
+  rebuild: boolean;
+  blocked: DbDiffNote | null;
+}
+/** `error`: why a run without a transaction stopped after `done` statements, leaving `remaining`. */
+export interface DbDesignOutcome { done: number; error: string | null; remaining: string[] }
+
+export function dbDesignPlan(sessionId: string, database: string | null, design: DbTableDesign): Promise<DbDesignPlan> {
+  return invoke("db_design_plan", { sessionId, database, design });
+}
+
+/** Plans again and refuses unless it gives `statements`; `dbToolCancel(runId)` stops it. */
+export function dbDesignApply(
+  sessionId: string, database: string | null, design: DbTableDesign, statements: string[], runId: string,
+): Promise<DbDesignOutcome> {
+  return invoke("db_design_apply", { sessionId, database, design, statements, runId });
+}
+
+export interface DbSnapshotObject { table: DbTableName; view: boolean; details: DbTableDetails }
+export interface DbSchemaSnapshot {
+  engine: DatabaseEngine;
+  schema: string;
+  objects: DbSnapshotObject[];
+  types: string[];
+}
+export interface DbSnapshotProgress { objectsDone: number; objects: number; current: string | null }
+
+/** Reads every table and view of a schema; a null schema is the engine's default. */
+export function dbSchemaSnapshot(args: {
+  sessionId: string; database: string | null; schema: string | null; runId: string;
+  onProgress: (progress: DbSnapshotProgress) => void;
+}): Promise<DbSchemaSnapshot> {
+  return invokeWithProgress("db_schema_snapshot", args);
 }
 
 export interface DbObjectRef {
@@ -670,6 +777,15 @@ export function dbClose(sessionId: string): Promise<void> {
   return invoke("db_close", { sessionId });
 }
 
+export interface UnsavedDatabaseSecrets { password?: string; clientKey?: string }
+
+export async function clientIdentity(conn: Connection, settings: DatabaseSettings, unsavedKey?: string) {
+  const cert = DATABASE_ENGINE[settings.engine].clientCertificates && settings.tls_mode !== "disable" ? settings.client_cert_pem : undefined;
+  if (!cert) return {};
+  const key = unsavedKey ?? (await getSecret(CONNECTION_SECRET_KEYS.private_key(conn.id)));
+  return { clientCertPem: cert, clientKeyPem: key || undefined };
+}
+
 async function dialPlan(
   conn: Connection,
   settings: DatabaseSettings,
@@ -681,15 +797,15 @@ async function dialPlan(
   return { username: creds.username, password: password ?? creds.password, route: { jumpHosts, proxy, knock } };
 }
 
-/** `password`: one typed but not saved yet, as the host editor's Test sends.
- *  `interactive`: the caller shows `sessionId`'s connection overlay (steps and jump hosts' questions). */
+/** `interactive`: the caller shows `sessionId`'s connection overlay (steps and jump hosts' questions). */
 export async function openDatabase(
   conn: Connection,
-  { sessionId = crypto.randomUUID(), password, interactive = false }: { sessionId?: string; password?: string; interactive?: boolean } = {},
+  { sessionId = crypto.randomUUID(), unsaved = {}, interactive = false }: { sessionId?: string; unsaved?: UnsavedDatabaseSecrets; interactive?: boolean } = {},
 ): Promise<string> {
   const settings = conn.database;
   if (!settings) throw new Error("This host has no database settings");
-  const plan = await dialPlan(conn, settings, sessionId, password);
+  const plan = await dialPlan(conn, settings, sessionId, unsaved.password);
+  const identity = await clientIdentity(conn, settings, unsaved.clientKey);
   await withConnectPrompts("ssh-auth-prompt", sessionId, conn, interactive, () => dbOpen(sessionId, {
     engine: settings.engine,
     host: conn.host,
@@ -699,6 +815,7 @@ export async function openDatabase(
     password: plan.password,
     tlsMode: settings.tls_mode,
     caPem: settings.ca_pem,
+    ...identity,
     readOnly: settings.read_only,
     sqlitePath: settings.sqlite_path,
     container: settings.container,

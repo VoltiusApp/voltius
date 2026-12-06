@@ -192,7 +192,7 @@ describe("databaseMonitorStore settings", () => {
     store().setPrefs(SID, tabId, { interval: 10, view: "locks", filter: "orders" });
     store().setPrefs(SID, tabId, { hideIdle: true });
     const prefs = { interval: 10, view: "locks", filter: "orders", hideIdle: true };
-    expect(tab().tool).toEqual({ kind: "monitor", table: null, monitor: prefs });
+    expect(tab().tool).toEqual({ kind: "monitor", table: null, schema: null, monitor: prefs });
     expect(hostDrafts(session()).tabs.find((t) => t.id === tabId)?.tool?.monitor).toEqual(prefs);
   });
 
@@ -257,7 +257,7 @@ describe("databaseMonitorStore tabs", () => {
   });
 
   it("keeps the connection while another monitor tab of the session remains", async () => {
-    const second = useDatabaseStore.getState().addTab(SID, { name: "Server monitor", tool: { kind: "monitor", table: null } });
+    const second = useDatabaseStore.getState().addTab(SID, { name: "Server monitor", tool: { kind: "monitor", table: null, schema: null } });
     opened.push(second);
     store().watch(SID, tabId);
     store().watch(SID, second);
