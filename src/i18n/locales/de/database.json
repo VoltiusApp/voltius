@@ -1087,7 +1087,7 @@
         "onePrimaryKey": "Die Tabelle hat schon einen Primärschlüssel",
         "pickTableFirst": "Wähle zuerst die referenzierte Tabelle",
         "busy": "Warte, bis die laufende Abfrage, der Export oder das Werkzeug fertig ist",
-        "generated": "Generierte Spalte: Hier lässt sich nur ihr Name ändern."
+        "generated": "Generierte Spalte: Ihre Definition lässt sich hier nicht ändern."
       },
       "tableName": "Tabellenname",
       "reviewApply": "Prüfen und anwenden",

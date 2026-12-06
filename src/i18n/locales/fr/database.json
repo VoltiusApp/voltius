@@ -1153,7 +1153,7 @@
         "onePrimaryKey": "La table a déjà une clé primaire",
         "pickTableFirst": "Choisissez d'abord la table référencée",
         "busy": "Attendez la fin de la requête, de l'export ou de l'outil en cours",
-        "generated": "Colonne générée : seul son nom peut être modifié ici."
+        "generated": "Colonne générée : sa définition ne peut pas être modifiée ici."
       },
       "tableName": "Nom de la table",
       "reviewApply": "Vérifier et appliquer",

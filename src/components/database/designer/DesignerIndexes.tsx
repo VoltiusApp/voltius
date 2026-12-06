@@ -1,9 +1,9 @@
 import { addIndex, updateIndex, type IndexPatch, type TableDraft } from "@/lib/database/designModel";
 import {
-  ACTION_COLUMN, DesignRow, DesignSection, DraftInput, ItemColumns, SwitchCell, frozen, useDesignText, type DraftEdit,
+  ACTION_COLUMN, DesignRow, DesignSection, DraftInput, ItemColumns, NAME_COLUMN, SwitchCell, frozen, useDesignText, type DraftEdit,
 } from "./designerParts";
 
-const TEMPLATE = `minmax(8rem, 1fr) minmax(12rem, 3fr) auto ${ACTION_COLUMN}`;
+const TEMPLATE = `${NAME_COLUMN} minmax(12rem, 1fr) auto ${ACTION_COLUMN}`;
 
 export function DesignerIndexes({ draft, edit, issues }: { draft: TableDraft; edit: DraftEdit; issues: ReadonlyMap<string, string> }) {
   const { t, head } = useDesignText();

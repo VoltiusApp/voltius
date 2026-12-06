@@ -1087,7 +1087,7 @@
         "onePrimaryKey": "Tablonun zaten bir birincil anahtarı var",
         "pickTableFirst": "Önce başvurulan tabloyu seçin",
         "busy": "Çalışan sorgunun, dışa aktarmanın veya aracın bitmesini bekleyin",
-        "generated": "Oluşturulan sütun: burada yalnızca adı değiştirilebilir."
+        "generated": "Oluşturulan sütun: tanımı burada değiştirilemez."
       },
       "tableName": "Tablo adı",
       "reviewApply": "Gözden geçir ve uygula",

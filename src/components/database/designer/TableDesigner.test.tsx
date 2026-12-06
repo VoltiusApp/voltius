@@ -150,6 +150,7 @@ test("blocked plan disables apply with its reason", async () => {
   const tabId = await reviewed(planOf([DROP], { blocked: { kind: "renameThenChange", column: "total" } }));
   render(<Designer tabId={tabId} />);
   expect(document.querySelector("[data-design-blocked]")?.textContent).toBe("database.schemaDiff.note.renameThenChange");
+  expect(document.querySelector("[data-design-transactional]")).toBeNull();
   expect(applyButton().getAttribute("aria-disabled")).toBe("true");
   expect(applyButton().title).toBe("database.schemaDiff.note.renameThenChange");
   fireEvent.click(applyButton());
@@ -286,15 +287,21 @@ test("the review says when the changes run in one transaction", async () => {
   expect(document.querySelector("[data-design-note=implicitCommit]")).not.toBeNull();
 });
 
-test("a generated column keeps all but its name read-only, with the reason", () => {
-  const doubled = column("doubled", { extra: "GENERATED ALWAYS AS (id * 2) STORED" });
-  const tabId = editing("postgres", orders({ columns: [...orders().columns, doubled] }));
-  render(<Designer tabId={tabId} />);
-  const row = within(section("columns").querySelectorAll<HTMLElement>("[data-design-row]")[2]);
-  expect(row.getByRole("textbox", { name: "database.table.head.name" }).getAttribute("aria-disabled")).toBeNull();
-  for (const name of ["database.table.head.type", "database.design.head.default", "database.design.head.comment"]) {
-    const field = row.getByRole("textbox", { name });
-    expect(field.getAttribute("aria-disabled")).toBe("true");
-    expect(field.title).toBe("database.design.reason.generated");
+test("a generated column shows its expression read-only, and keeps its name and comment where the engine comments apart", () => {
+  const extra = "GENERATED ALWAYS AS (id * 2) STORED";
+  const generatedRow = (engine: DatabaseEngine) => {
+    cleanup();
+    const tabId = editing(engine, orders({ columns: [...orders().columns, column("doubled", { extra })] }));
+    render(<Designer tabId={tabId} />);
+    const row = within(section("columns").querySelectorAll<HTMLElement>("[data-design-row]")[2]);
+    return (name: string) => row.getByRole("textbox", { name }) as HTMLInputElement;
+  };
+  const field = generatedRow("postgres");
+  expect(field("database.design.head.default").value).toBe(extra);
+  for (const name of ["database.table.head.type", "database.design.head.default"]) {
+    expect(field(name).getAttribute("aria-disabled")).toBe("true");
+    expect(field(name).title).toBe("database.design.reason.generated");
   }
+  for (const name of ["database.table.head.name", "database.design.head.comment"]) expect(field(name).getAttribute("aria-disabled")).toBeNull();
+  expect(generatedRow("mysql")("database.design.head.comment").title).toBe("database.design.reason.generated");
 });

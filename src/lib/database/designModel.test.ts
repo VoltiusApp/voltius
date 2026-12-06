@@ -3,7 +3,7 @@ import type {
   DbColumnDetail, DbConstraintDetail, DbConstraintKind, DbConstraintTarget, DbIndexDetail, DbTableDetails,
 } from "@/services/database";
 import {
-  ENGINE_ID_TYPE, ENGINE_TYPES, addColumn, addConstraint, addIndex, draftChanges, draftFromDetails, generatedLocked, identityLocked,
+  ENGINE_ID_TYPE, ENGINE_TYPES, addColumn, addConstraint, addIndex, draftChanges, draftFromDetails, generatedAs, identityLocked,
   moveColumn, newTableDraft, removeItem, restoreItem, setPrimaryKey, toDesign, updateColumn, updateConstraint, validateDraft,
   type TableDraft,
 } from "./designModel";
@@ -297,15 +297,18 @@ describe("engine rules", () => {
     ]);
   });
 
-  it("generated columns are locked with a reason, identity and default-generated ones are not", () => {
+  it("a generated column reads its expression from its extra, or else its line of the DDL", () => {
     const extras = [
-      "GENERATED ALWAYS AS (b * 2) STORED", "VIRTUAL GENERATED", "AS ([b]+(1))", "STORED GENERATED",
+      "GENERATED ALWAYS AS (b * 2) STORED", "VIRTUAL GENERATED", "AS ([b]+(1)) PERSISTED", "GENERATED ALWAYS (STORED)",
       "GENERATED ALWAYS AS IDENTITY", "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
     ];
-    const computed = table({ columns: extras.map((extra, i) => column(`c${i}`, "int", { extra })) });
+    const ddl = "CREATE TABLE `t` (\n  `c0` int,\n  `c1` int GENERATED ALWAYS AS ((`c0` + 1)) VIRTUAL,\n  `c2` int\n)";
+    const computed = table({ columns: extras.map((extra, i) => column(`c${i}`, "int", { extra })), ddl });
     const d = addColumn(draftFromDetails({ schema: "public", table: "t" }, computed, "postgres"));
-    const reason = "database.design.reason.generated";
-    expect(d.columns.map((c) => generatedLocked(computed, c))).toEqual([reason, reason, reason, reason, null, null, null]);
+    expect(d.columns.map((c) => generatedAs(computed, c))).toEqual([
+      "GENERATED ALWAYS AS (b * 2) STORED", "GENERATED ALWAYS AS ((`c0` + 1)) VIRTUAL", "AS ([b]+(1)) PERSISTED", "GENERATED ALWAYS (STORED)",
+      null, null, null,
+    ]);
   });
 
   it("new table draft per engine", () => {

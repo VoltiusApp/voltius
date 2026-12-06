@@ -8,13 +8,14 @@ import type { DbConstraintKind } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
 import { FormSelect, type FormSelectOption } from "@/components/shared/FormSelect";
 import {
-  ACTION_COLUMN, ColumnsSelect, DesignRow, DesignSection, DraftInput, ItemColumns, blankToNull, columnChoices, frozen, useDesignText, type DraftEdit,
+  ACTION_COLUMN, ColumnsSelect, DesignRow, DesignSection, DraftInput, ItemColumns, NAME_COLUMN, blankToNull, columnChoices, frozen, useDesignText,
+  type DraftEdit,
 } from "./designerParts";
 
 export interface TargetTable extends TableRef { columns: string[] }
 
-const NAMED = `minmax(8rem, 1fr) minmax(12rem, 3fr) ${ACTION_COLUMN}`;
-const FOREIGN = `minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(7rem, auto) minmax(7rem, auto) ${ACTION_COLUMN}`;
+const NAMED = `${NAME_COLUMN} minmax(12rem, 1fr) ${ACTION_COLUMN}`;
+const FOREIGN = `${NAME_COLUMN} minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(7rem, auto) minmax(7rem, auto) ${ACTION_COLUMN}`;
 const ACTIONS = ["NO ACTION", "RESTRICT", "CASCADE", "SET NULL", "SET DEFAULT"].map((a) => ({ value: a, label: a }));
 const NO_ACTION = "NO ACTION";
 

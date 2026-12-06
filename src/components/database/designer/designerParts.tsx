@@ -20,7 +20,9 @@ export interface Choice { value: string; label: string }
 const FIELD = "form-input w-full min-w-0 h-7 px-2 rounded-md text-xs text-ellipsis focus:outline-hidden aria-disabled:opacity-50 aria-disabled:cursor-not-allowed";
 const STRUCK = "[&_input]:line-through [&_[data-form-select]]:line-through [&_[data-columns-select]]:line-through";
 
-export const ACTION_COLUMN = "minmax(4rem, auto)";
+export const ACTION_COLUMN = "4.5rem";
+
+export const NAME_COLUMN = "12rem";
 
 export const blankToNull = (value: string) => (value.trim() ? value : null);
 
@@ -163,6 +165,9 @@ export function DesignRow({ kind, item, edit, issue, drag, children }: {
   const { t } = useTranslation();
   const state = item.removed ? "deleted" : item.original === null ? "added" : "clean";
   const locked = item.editable === false;
+  const action = item.removed
+    ? { icon: "lucide:undo-2", label: t("database.design.restore"), run: restoreItem }
+    : { icon: "lucide:trash-2", label: t("common.action.remove"), run: removeItem };
   return (
     <div
       data-design-row={item.key}
@@ -177,16 +182,8 @@ export function DesignRow({ kind, item, edit, issue, drag, children }: {
         {issue && <ReasonIcon icon="lucide:triangle-alert" text={issue} className="text-(--t-status-warning)" />}
         {locked ? (
           <ReasonIcon data-design-locked icon="lucide:lock" text={t("database.design.reason.notEditable")} className="text-(--t-text-dim)" />
-        ) : item.removed ? (
-          <EditButton icon="lucide:undo-2" label={t("database.design.restore")} onClick={() => edit((d) => restoreItem(d, kind, item.key))} />
         ) : (
-          <EditButton
-            compact
-            icon="lucide:trash-2"
-            label={t("common.action.remove")}
-            aria-label={t("common.action.remove")}
-            onClick={() => edit((d) => removeItem(d, kind, item.key))}
-          />
+          <EditButton compact icon={action.icon} label={action.label} aria-label={action.label} onClick={() => edit((d) => action.run(d, kind, item.key))} />
         )}
       </span>
     </div>

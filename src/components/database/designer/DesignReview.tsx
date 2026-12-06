@@ -67,7 +67,7 @@ function PlanBody({ plan, engine, table }: { plan: DbDesignPlan; engine: DbSessi
         <WarnLine key={i} danger={DANGER.has(note.kind)} data-design-note={note.kind}>{designNote(t, note)}</WarnLine>
       ))}
       {plan.blocked && <ReviewError data-design-blocked text={designNote(t, plan.blocked)} />}
-      {plan.transactional && !plan.rebuild && plan.statements.length > 0 && (
+      {plan.transactional && !plan.rebuild && !plan.blocked && plan.statements.length > 0 && (
         <p data-design-transactional className="text-xs text-(--t-text-dim)">{t("database.design.review.transactional")}</p>
       )}
       {plan.statements.length ? <SqlBlock engine={engine} text={sqlScript(plan.statements)} /> : <p className="text-sm text-(--t-text-dim)">{t("database.design.review.nothing")}</p>}

@@ -351,9 +351,18 @@ export function validateDraft(draft: TableDraft, details: DbTableDetails | null)
   return issues;
 }
 
-export function generatedLocked(details: DbTableDetails | null, column: DraftColumn): string | null {
+const WRITTEN_AS = /GENERATED ALWAYS AS \(|\bAS \(|^AS /i;
+
+const declares = (line: string, name: string) =>
+  [name, `\`${name}\``, `"${name}"`, `[${name}]`].some((n) => line.trimStart().startsWith(`${n} `));
+
+export function generatedAs(details: DbTableDetails | null, column: DraftColumn): string | null {
   const described = column.original === null ? null : details?.columns[column.original];
-  return isGenerated(described?.extra ?? null) ? "database.design.reason.generated" : null;
+  if (!details || !described?.extra || !isGenerated(described.extra)) return null;
+  if (WRITTEN_AS.test(described.extra)) return described.extra;
+  const line = details.ddl.split("\n").find((l) => declares(l, described.name)) ?? "";
+  const at = line.search(WRITTEN_AS);
+  return at < 0 ? described.extra : line.slice(at).trim().replace(/,$/, "");
 }
 
 export function identityLocked(engine: DatabaseEngine, column: DraftColumn): string | null {

@@ -1021,7 +1021,7 @@
         "onePrimaryKey": "该表已有主键",
         "pickTableFirst": "请先选择被引用的表",
         "busy": "请等待正在运行的查询、导出或工具完成",
-        "generated": "生成列：此处只能更改其名称。"
+        "generated": "生成列：此处无法更改其定义。"
       },
       "tableName": "表名",
       "reviewApply": "检查并应用",

@@ -1087,7 +1087,7 @@
         "onePrimaryKey": "The table already has a primary key",
         "pickTableFirst": "Pick the referenced table first",
         "busy": "Wait for the running query, export or tool to finish",
-        "generated": "Generated column: only its name can be changed here."
+        "generated": "Generated column: its definition can't be changed here."
       },
       "tableName": "Table name",
       "reviewApply": "Review & apply",

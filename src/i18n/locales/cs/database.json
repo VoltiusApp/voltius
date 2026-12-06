@@ -1219,7 +1219,7 @@
         "onePrimaryKey": "Tabulka už má primární klíč",
         "pickTableFirst": "Nejprve vyberte odkazovanou tabulku",
         "busy": "Počkejte na dokončení běžícího dotazu, exportu nebo nástroje",
-        "generated": "Generovaný sloupec: zde lze změnit jen jeho název."
+        "generated": "Generovaný sloupec: jeho definici zde nelze změnit."
       },
       "tableName": "Název tabulky",
       "reviewApply": "Zkontrolovat a použít",

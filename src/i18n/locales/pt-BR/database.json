@@ -1153,7 +1153,7 @@
         "onePrimaryKey": "A tabela já tem uma chave primária",
         "pickTableFirst": "Escolha a tabela referenciada primeiro",
         "busy": "Aguarde a consulta, a exportação ou a ferramenta em andamento terminar",
-        "generated": "Coluna gerada: aqui só é possível alterar o nome."
+        "generated": "Coluna gerada: aqui não é possível alterar a definição."
       },
       "tableName": "Nome da tabela",
       "pickType": "Tipos comuns",

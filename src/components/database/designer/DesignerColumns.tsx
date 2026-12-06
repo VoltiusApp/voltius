@@ -1,5 +1,5 @@
 import {
-  ENGINE_TEXT_TYPE, addColumn, generatedLocked, identityLocked, moveColumn, updateColumn, type ColumnPatch, type DraftColumn,
+  ENGINE_TEXT_TYPE, addColumn, generatedAs, identityLocked, moveColumn, updateColumn, type ColumnPatch, type DraftColumn,
   type TableDraft,
 } from "@/lib/database/designModel";
 import type { DbTableDetails } from "@/services/database";
@@ -46,7 +46,7 @@ export function DesignerColumns({ draft, details, engine, edit, issues, commentL
             handle: <ReorderHandle handleProps={dnd.handleProps(c.key)} label={t("database.design.move")} />,
           } : undefined}
         >
-          <ColumnFields column={c} engine={engine} edit={edit} commentLock={commentLock} generated={generatedLocked(details, c)} />
+          <ColumnFields column={c} engine={engine} edit={edit} commentLock={commentLock} generated={generatedAs(details, c)} />
         </DesignRow>
       ))}
     </DesignSection>
@@ -59,8 +59,9 @@ function ColumnFields({ column: c, engine, edit, commentLock, generated }: {
   const { t, head } = useDesignText();
   const set = (patch: ColumnPatch) => edit((d) => updateColumn(d, c.key, patch));
   const off = frozen(c);
-  const fixed: Lock = off || (generated ? t(generated) : false);
+  const fixed: Lock = off || (generated !== null && t("database.design.reason.generated"));
   const identity = identityLocked(engine, c);
+  const modifiesComment = engine === "mysql" || engine === "mariadb";
   return (
     <>
       <DraftInput label={t("database.table.head.name")} value={c.name} lock={off} placeholder={t("database.design.placeholder.column")} onChange={(name) => set({ name })} />
@@ -68,14 +69,14 @@ function ColumnFields({ column: c, engine, edit, commentLock, generated }: {
       <SwitchCell label={head("notNull")} checked={!c.nullable} lock={fixed} onChange={(on) => set({ nullable: !on })} />
       <DraftInput
         label={head("default")}
-        value={c.default ?? ""}
+        value={generated ?? c.default ?? ""}
         lock={fixed}
         placeholder={t("database.design.placeholder.default")}
         title={t("database.design.defaultHint")}
         onChange={(v) => set({ default: blankToNull(v) })}
       />
       <SwitchCell label={head("identity")} checked={c.identity} lock={fixed || (identity ? t(identity) : false)} onChange={(on) => set({ identity: on })} />
-      <DraftInput label={head("comment")} value={c.comment ?? ""} lock={fixed || commentLock} onChange={(v) => set({ comment: blankToNull(v) })} />
+      <DraftInput label={head("comment")} value={c.comment ?? ""} lock={modifiesComment ? fixed || commentLock : off || commentLock} onChange={(v) => set({ comment: blankToNull(v) })} />
     </>
   );
 }
