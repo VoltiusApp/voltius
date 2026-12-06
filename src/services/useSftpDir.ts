@@ -62,9 +62,12 @@ export async function connectTarget(
 
 /** Standalone remote SFTP browser for one Connection: own SSH/SFTP connection, cwd nav,
  *  dir listing, file ops. Remote-only (no local FS). Transfers NOT handled here. */
-export function useSftpDir(target: SftpDirTarget | undefined) {
+export function useSftpDir(target: SftpDirTarget | undefined, startDir?: { key: string; path: string }) {
   const scope = useWorkspaceWindow();
   const key = targetKey(target);
+  const startRef = useRef(startDir);
+  startRef.current = startDir;
+  const usedStart = useRef<typeof startDir>(undefined);
   const [phase, setPhase] = useState<SftpPhase>({ tag: "connecting" });
   const [cwd, setCwd] = useState<string>("/");
   const [refreshTick, setRefreshTick] = useState(0);
@@ -99,7 +102,11 @@ export function useSftpDir(target: SftpDirTarget | undefined) {
         if (relink && sftpId !== relink) sftpClose(relink).catch(() => {});
         lostRef.current = null;
         sftpIdRef.current = sftpId;
-        const { cwd: opening } = await openingSftpDir(sftpId, sftpDirKey(target));
+        // Each `startDir` is used once, so a later reconnect goes back to the last folder listed.
+        const start = startRef.current;
+        const wanted = start && start !== usedStart.current && start.key === key ? start.path : undefined;
+        usedStart.current = start;
+        const { cwd: opening } = await openingSftpDir(sftpId, sftpDirKey(target), wanted);
         if (cancelled) { sftpClose(sftpId).catch(() => {}); return; }
         setCwd(opening);
         setPhase({ tag: "connected", sftpId, readOnly });

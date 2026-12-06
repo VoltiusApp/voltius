@@ -3,12 +3,8 @@ import { scopedStore } from "./workspaceWindowScope";
 import { persist } from "zustand/middleware";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
 import { assertNotPreviewing } from "@/services/previewGuard";
-import {
-  isAliveVaultRow,
-  pruneVaultTombstones,
-  vaultRowToVault,
-  type VaultsSection,
-} from "@/services/vaultSection";
+import { vaultRowToVault, type VaultsSection } from "@/services/vaultSection";
+import { isAliveRow, pruneTombstones } from "@/services/syncedRows";
 import { PERSONAL_VAULT, withPersonalFirst } from "@/services/vaultLookup";
 
 export interface Vault {
@@ -102,9 +98,9 @@ const mainVaultStore = create<VaultStore>()(
       // it unselected would leave its hosts just as invisible.
       applySyncedVaults: (section) => {
         set((s) => {
-          const rows = Object.entries(pruneVaultTombstones(section));
-          const alive = rows.filter(([id, row]) => isAliveVaultRow(row) || id === PERSONAL_VAULT.id);
-          const dead = rows.filter(([id, row]) => !isAliveVaultRow(row) && id !== PERSONAL_VAULT.id);
+          const rows = Object.entries(pruneTombstones(section));
+          const alive = rows.filter(([id, row]) => isAliveRow(row) || id === PERSONAL_VAULT.id);
+          const dead = rows.filter(([id, row]) => !isAliveRow(row) && id !== PERSONAL_VAULT.id);
           const deadIds = new Set(dead.map(([id]) => id));
           const known = new Set(s.vaults.map((v) => v.id));
 

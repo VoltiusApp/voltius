@@ -134,6 +134,19 @@
       "connectionLost": "连接已断开",
       "moveSourceNotDeleted": "已复制，但无法删除 {{names}} 的原始文件：{{error}}"
     },
+    "pairs": {
+      "label": "已保存的配对",
+      "save": "将两侧保存为配对",
+      "needsBothSides": "请先连接两侧",
+      "noTeamHosts": "配对不能包含团队保险库中的主机",
+      "hostUnavailable": "此配对中的某个主机不在此设备上",
+      "nameLabel": "配对名称",
+      "update": "更新为当前文件夹",
+      "replace": "替换为当前窗格",
+      "alreadySaved": "这些文件夹已保存为配对",
+      "updateNeedsSameHosts": "请先在两个窗格中打开此配对的主机",
+      "noLocalPane": "此配对使用本地文件夹，此设备上不可用"
+    },
     "queue": {
       "queued": "已排队",
       "title": "传输",

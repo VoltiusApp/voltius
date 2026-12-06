@@ -134,6 +134,19 @@
       "connectionLost": "Bağlantı koptu",
       "moveSourceNotDeleted": "Kopyalandı, ancak {{names}} için orijinal silinemedi: {{error}}"
     },
+    "pairs": {
+      "label": "Kayıtlı çiftler",
+      "save": "İki tarafı çift olarak kaydet",
+      "needsBothSides": "Önce iki tarafı da bağlayın",
+      "noTeamHosts": "Bir çift, ekip kasasındaki bir sunucuyu içeremez",
+      "hostUnavailable": "Bu çiftin sunucularından biri bu cihazda yok",
+      "nameLabel": "Çift adı",
+      "update": "Geçerli klasörlere güncelle",
+      "replace": "Geçerli panellerle değiştir",
+      "alreadySaved": "Bu klasörler zaten bir çift olarak kayıtlı",
+      "updateNeedsSameHosts": "Önce bu çiftin sunucularını iki panelde de açın",
+      "noLocalPane": "Bu çift, bu cihazda bulunmayan yerel bir klasör kullanıyor"
+    },
     "queue": {
       "queued": "Sırada",
       "title": "Aktarımlar",

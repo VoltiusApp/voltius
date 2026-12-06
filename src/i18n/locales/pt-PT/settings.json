@@ -876,6 +876,10 @@
         "recentPeople": {
           "label": "Pessoas recentes",
           "sub": "Quem você convidou ultimamente"
+        },
+        "sftpPairs": {
+          "label": "Pares SFTP",
+          "sub": "Pares guardados de hosts e pastas"
         }
       },
       "settingKey": {

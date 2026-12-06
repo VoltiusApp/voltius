@@ -6,7 +6,7 @@ export interface TimestampedEntity {
 }
 
 // Sorted keys: a nested object's key order depends on which side serialised it.
-function canonical(v: unknown): string {
+export function canonical(v: unknown): string {
   return JSON.stringify(v, (_k, x: unknown) =>
     x && typeof x === "object" && !Array.isArray(x)
       ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))

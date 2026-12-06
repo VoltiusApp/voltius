@@ -6,7 +6,7 @@ import { useFolderStore } from "@/stores/folderStore";
 import { useHostPicker } from "@/hooks/useHostPicker";
 import { ConnectionAvatar } from "./ConnectionAvatar";
 import { ToolbarDropdown } from "./ToolbarDropdown";
-import { wslListDistros } from "@/services/sftp";
+import { useWslDistros } from "@/hooks/useWslDistros";
 import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { SORT_MODE_ICONS, useFilterShortcut } from "./ToolbarViewControls";
@@ -44,8 +44,7 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
 
   const [search, setSearch] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("newest");
-  const [wslDistros, setWslDistros] = useState<string[]>([]);
-  useEffect(() => { wslListDistros().then(setWslDistros).catch(() => {}); }, []);
+  const wslDistros = useWslDistros();
   // Android sandbox can't spawn a local shell — hide local/WSL host targets.
   const isMobile = useIsMobile();
   const searchRef = useRef<HTMLInputElement>(null);

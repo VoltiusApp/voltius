@@ -136,6 +136,7 @@
         "shortcuts": { "label": "Tastenkürzel" },
         "appSettings": { "label": "App-Einstellungen" },
         "recentPeople": { "label": "Letzte Personen" },
+        "sftpPairs": { "label": "SFTP-Paare" },
         "vaults": { "label": "Tresore" }
       },
       "describe": {
@@ -149,6 +150,8 @@
         "appSettingsDefault": "Standardeinstellungen",
         "recentPeople_one": "{{count}} letzte Person",
         "recentPeople_other": "{{count}} letzte Personen",
+        "sftpPairs_one": "{{count}} gespeichertes Paar",
+        "sftpPairs_other": "{{count}} gespeicherte Paare",
         "vaults_one": "{{count}} Tresor",
         "vaults_other": "{{count}} Tresore"
       }

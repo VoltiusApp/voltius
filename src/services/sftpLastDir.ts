@@ -1,6 +1,6 @@
 import type { HostChoice } from "@/components/shared/HostPickerPanel";
 import type { SftpDirTarget } from "@/services/useSftpDir";
-import { sftpCanonicalize, sftpIsDir } from "@/services/sftp";
+import { fsHomeDir, fsIsDir, sftpCanonicalize, sftpIsDir, wslHomeDir } from "@/services/sftp";
 
 const STORAGE_KEY = "voltius.sftp.last_dir";
 
@@ -25,14 +25,23 @@ export function rememberSftpDir(key: string, dir: string): void {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...all, [key]: dir })); } catch {}
 }
 
-async function isDir(sftpId: string, path: string): Promise<boolean> {
-  try { return await sftpIsDir(sftpId, path); } catch { return false; }
+/** Whether `path` is a folder there: on the session's host, or on this machine without one. A failed stat is a no. */
+export async function isDirOn(sftpId: string | null, path: string): Promise<boolean> {
+  try { return await (sftpId ? sftpIsDir(sftpId, path) : fsIsDir(path)); } catch { return false; }
 }
 
-/** Where a fresh connection opens: the folder last listed on this host if it is still a directory, else home. */
-export async function openingSftpDir(sftpId: string, key: string): Promise<{ home: string; cwd: string }> {
-  const last = readAll()[key];
-  const [home, lastOk] = await Promise.all([sftpCanonicalize(sftpId, "."), last ? isDir(sftpId, last) : false]);
-  const resolvedHome = home || "/";
-  return { home: resolvedHome, cwd: lastOk ? last! : resolvedHome };
+/** The first of `dirs` that is still a folder there, else `home`. */
+async function firstDir(sftpId: string | null, dirs: (string | undefined)[], home: Promise<string>): Promise<{ home: string; cwd: string }> {
+  const tries = dirs.filter((dir): dir is string => !!dir);
+  const [resolved, ...found] = await Promise.all([home, ...tries.map((dir) => isDirOn(sftpId, dir))]);
+  const resolvedHome = resolved || "/";
+  return { home: resolvedHome, cwd: tries.find((_, i) => found[i]) ?? resolvedHome };
 }
+
+/** Where a fresh connection opens: `wanted` (a saved pair's folder), else the folder last listed on this host, else home. */
+export const openingSftpDir = (sftpId: string, key: string, wanted?: string) =>
+  firstDir(sftpId, [wanted, readAll()[key]], sftpCanonicalize(sftpId, "."));
+
+/** Where this machine's pane opens: `wanted` (a saved pair's folder), else home. */
+export const openingLocalDir = (wslDistro?: string, wanted?: string) =>
+  firstDir(null, [wanted], wslDistro ? wslHomeDir(wslDistro) : fsHomeDir());

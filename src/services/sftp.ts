@@ -367,10 +367,15 @@ export async function sftpIsDir(sftpId: string, path: string): Promise<boolean> 
   return (await sftpStat(sftpId, path)) === true;
 }
 
+const fsStat = (path: string) => invoke<boolean | null>("fs_stat", { path });
+
 /** Returns true if path exists on the local filesystem. */
 export async function fsExists(path: string): Promise<boolean> {
-  const result: boolean | null = await invoke("fs_stat", { path });
-  return result !== null;
+  return (await fsStat(path)) !== null;
+}
+
+export async function fsIsDir(path: string): Promise<boolean> {
+  return (await fsStat(path)) === true;
 }
 
 // ── Tar-based directory transfer ──────────────────────────────────────────────
