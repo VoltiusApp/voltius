@@ -84,7 +84,7 @@ export function ProxmoxPanel() {
             onClick={() => px.fetchContainers()}
             disabled={state.loading}
             title={t("refresh")}
-            className="p-1 text-(--t-text-muted) hover:text-(--t-text) disabled:opacity-40"
+            className="p-1 text-(--t-text-muted) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             <Icon icon="lucide:refresh-cw" width={11} className={state.loading ? "animate-spin" : ""} />
           </button>

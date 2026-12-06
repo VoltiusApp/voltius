@@ -13,7 +13,7 @@ import { usePluginNavChildren, useResolvedPluginPage } from "@/components/settin
 import { pickLayers, stackLayers, useLayerTransition, useOverlayTransition } from "@/hooks/pageTransition";
 import { useBackPeekStore } from "@/hooks/predictiveBack";
 import { useCollapsingHeader } from "@/components/mobile/useCollapsingHeader";
-import { APPBAR_TONAL } from "@/components/mobile/MobileHeader";
+import { APPBAR_TONAL } from "@/components/mobile/appBar";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { SettingsSearchField } from "@/components/settings/SettingsSearchField";
 import { ResetAllButton, SettingsList } from "@/components/settings/SettingsList";

@@ -39,7 +39,7 @@ export default function MobileActiveTunnels() {
   if (totalTunnelCount === 0) return null;
 
   const autoBadge = (auto: boolean) => (
-    <span className={`text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${auto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-subtle) text-(--t-text-muted)"}`}>
+    <span className={`text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${auto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-input) text-(--t-text-muted)"}`}>
       {auto ? t("portForwarding.activeTunnels.auto") : t("portForwarding.activeTunnels.adHoc")}
     </span>
   );

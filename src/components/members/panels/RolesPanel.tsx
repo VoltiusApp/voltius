@@ -51,11 +51,11 @@ function PermissionRow({
     <label
       className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors${size === "touch" ? " min-h-12" : ""}`}
       style={{
-        background: checked ? "rgba(var(--t-accent-rgb, 99,102,241), 0.08)" : "transparent",
+        background: checked ? "color-mix(in srgb, var(--t-accent) 8%, transparent)" : "transparent",
         cursor: readOnly ? "default" : "pointer",
       }}
-      onMouseEnter={(e) => { if (!readOnly) (e.currentTarget as HTMLLabelElement).style.background = checked ? "rgba(var(--t-accent-rgb, 99,102,241), 0.12)" : "var(--t-bg-elevated)"; }}
-      onMouseLeave={(e) => { if (!readOnly) (e.currentTarget as HTMLLabelElement).style.background = checked ? "rgba(var(--t-accent-rgb, 99,102,241), 0.08)" : "transparent"; }}
+      onMouseEnter={(e) => { if (!readOnly) (e.currentTarget as HTMLLabelElement).style.background = checked ? "color-mix(in srgb, var(--t-accent) 12%, transparent)" : "var(--t-bg-elevated)"; }}
+      onMouseLeave={(e) => { if (!readOnly) (e.currentTarget as HTMLLabelElement).style.background = checked ? "color-mix(in srgb, var(--t-accent) 8%, transparent)" : "transparent"; }}
       onClick={() => { if (!readOnly) onToggle(bit); }}
     >
       <CheckboxBox checked={checked} />
@@ -502,7 +502,7 @@ export function TeamRolesPanel({ teamId }: { teamId: string }) {
               {...greyedUnless(canEdit)}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-colors"
               style={{ color: "var(--t-accent)", border: "1px solid var(--t-accent)", background: "transparent" }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(var(--t-accent-rgb, 99,102,241), 0.1)"; }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "color-mix(in srgb, var(--t-accent) 10%, transparent)"; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
             >
               <Icon icon="lucide:plus" width={11} />

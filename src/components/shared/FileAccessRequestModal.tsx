@@ -71,7 +71,7 @@ export function FileAccessRequestModal() {
               <span className="text-xs text-(--t-text-muted)">
                 {t("layout.deviceFiles.subtitle", { route: routeLabel(t, prompt.route) })}
                 {prompt.newDevice && (
-                  <span className="ml-2 px-1.5 py-0.5 rounded text-[0.6875rem] text-(--t-accent) bg-(--t-bg-hover)">
+                  <span className="ml-2 px-1.5 py-0.5 rounded text-[0.6875rem] text-(--t-accent) bg-(--t-bg-card-hover)">
                     {t("layout.deviceFiles.newDevice")}
                   </span>
                 )}

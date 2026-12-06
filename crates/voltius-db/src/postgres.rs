@@ -1,3 +1,4 @@
+use crate::monitor::APPLICATION_NAME;
 use crate::net::dial;
 use crate::session::{Canceller, Driver, Gate, Out, TxStatus};
 use crate::sql::split_statements;
@@ -39,6 +40,7 @@ pub(crate) async fn connect(
     let mut make = MakeRustlsConnect::new(tls::client_config(&opts.tls)?);
     let mut config = tokio_postgres::Config::new();
     config.user(&opts.username);
+    config.application_name(APPLICATION_NAME);
     config.ssl_mode(match opts.tls.mode {
         TlsMode::Disable => SslMode::Disable,
         TlsMode::Verify | TlsMode::NoVerify => SslMode::Require,

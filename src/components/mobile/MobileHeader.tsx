@@ -10,6 +10,7 @@ import { useSyncProviders } from "@/hooks/useSyncProviders";
 import { syncStatusTooltip } from "@/services/syncStatusText";
 import { EffectiveSyncIcon, effectiveSyncColor, useSyncMotion } from "@/components/shared/SyncStatusIcon";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { APPBAR_TONAL } from "./appBar";
 
 /** The selected vault's name + object counts, and the switcher it opens. */
 function useVaultHeading() {
@@ -79,9 +80,6 @@ export default function MobileHeader({ title, onAdd }: { title?: string; onAdd?:
  * (see useCollapsingHeader). `MobileLargeTitle` is the big vault title at the top of
  * the scrolled content: it scrolls away under the bar.
  */
-export const APPBAR_TONAL =
-  "transition-colors duration-(--vt-dur-short4) ease-(--vt-ease-standard) group-data-[scrolled=true]/appbar:bg-(--t-bg-chrome)";
-
 export function MobileLargeTopBar() {
   const { vaultName, openSwitcher } = useVaultHeading();
   return (

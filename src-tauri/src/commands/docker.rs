@@ -7,9 +7,9 @@ use crate::{
     commands::host_command::host_command,
     connect_cancel::ConnectCancels,
     docker::{
-        discover::{self, FoundDatabase},
+        discover::{self, Discovery},
         engine::Engine,
-        local, remote,
+        local, native, remote,
         stream::DockerLogStreamManager,
         types::{
             ContainerAction, DockerContainer, DockerImage, DockerNetwork, DockerStack,
@@ -131,7 +131,7 @@ pub async fn docker_discover_databases(
     proxy: Option<ProxySpec>,
     knock: Option<KnockSpec>,
     engine: Option<Engine>,
-) -> Result<Vec<FoundDatabase>, AppError> {
+) -> Result<Discovery, AppError> {
     let attempt = cancels.begin(&discovery_id);
     let run = async {
         let (host, _hops) = match session_id {
@@ -155,7 +155,10 @@ pub async fn docker_discover_databases(
                 discover::reach(target, via, &route, &known_hosts, &progress).await?
             }
         };
-        Ok::<_, AppError>(discover::discover(host.using(engine)).await?)
+        let containers = discover::discover(host.clone().using(engine)).await;
+        let found = containers.as_deref().unwrap_or(&[]);
+        let installed = native::discover_native(&host, found).await;
+        Ok::<_, AppError>(native::merge(containers, installed)?)
     };
     attempt.run(Box::pin(run)).await
 }

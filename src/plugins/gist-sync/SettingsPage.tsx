@@ -275,7 +275,7 @@ function GistRow({
           type="button"
           onClick={handleCopyLink}
           title={t("copyGistUrl")}
-          className="p-1 rounded-sm text-(--t-text-dim) hover:text-(--t-text-muted) hover:bg-(--t-bg-hover) transition-colors cursor-pointer"
+          className="p-1 rounded-sm text-(--t-text-dim) hover:text-(--t-text-muted) hover:bg-(--t-bg-card-hover) transition-colors cursor-pointer"
         >
           <Icon icon={copied ? "lucide:check" : "lucide:copy"} width={13} className={copied ? "text-(--t-status-connected)" : ""} />
         </button>
@@ -283,7 +283,7 @@ function GistRow({
           type="button"
           onClick={onUnlink}
           title={t("unlink")}
-          className="p-1 rounded-sm text-(--t-text-dim) hover:text-(--t-text-muted) hover:bg-(--t-bg-hover) transition-colors cursor-pointer"
+          className="p-1 rounded-sm text-(--t-text-dim) hover:text-(--t-text-muted) hover:bg-(--t-bg-card-hover) transition-colors cursor-pointer"
         >
           <Icon icon="lucide:unlink" width={13} />
         </button>

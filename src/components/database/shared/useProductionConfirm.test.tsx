@@ -8,12 +8,14 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 
+import type { Connection, DatabaseEnvironment } from "@/types";
 import { useProductionConfirm, type ConfirmOptions } from "./useProductionConfirm";
 
 afterEach(cleanup);
 
-function Harness({ environment, run, options }: { environment?: string; run: () => void; options?: ConfirmOptions }) {
-  const { request, dialog } = useProductionConfirm(environment, run, "the message", options);
+function Harness({ environment, run, options }: { environment?: DatabaseEnvironment; run: () => void; options?: ConfirmOptions }) {
+  const connection = environment && ({ database: { engine: "postgres", environment } } as unknown as Connection);
+  const { request, dialog } = useProductionConfirm(connection || undefined, run, "the message", options);
   return (
     <>
       <button type="button" onClick={request}>go</button>
