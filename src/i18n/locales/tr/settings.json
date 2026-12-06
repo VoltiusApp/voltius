@@ -645,7 +645,7 @@
         "buyAndInvite_other": "{{count}} lisans satın al ve davet et",
         "errorNotConnected": "Sunucuya bağlı değil",
         "errorNoSubscription": "Etkin abonelik bulunamadı",
-        "errorSeatsBelowMembers": "{{used}} üyeniz var. {{used}} koltuğun altına inmeden önce üyeleri çıkarın.",
+        "errorSeatsBelowMembers": "{{used}} üyeniz var. {{used}} lisansın altına inmeden önce üyeleri çıkarın.",
         "errorUpdateSeats": "Lisanslar güncellenemedi: {{status}}"
       }
     },

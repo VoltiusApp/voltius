@@ -41,3 +41,8 @@ test("an upgrade from a self-hosted account carries no token", async () => {
   await openPortal({ upgrade: "business" });
   expect(h.openUrl).toHaveBeenCalledWith("https://app.voltius.app/account?upgrade=business");
 });
+
+test("reports false when the browser refuses to open", async () => {
+  h.openUrl.mockRejectedValue(new Error("nope"));
+  await expect(openPortal({ upgrade: "teams" })).resolves.toBe(false);
+});

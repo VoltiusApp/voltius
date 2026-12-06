@@ -45,8 +45,7 @@ export async function openBillingCheckout(plan: BillingPlan, options: CheckoutOp
   if (!res.ok) {
     if (res.status === 409 && (body as { error?: unknown } | null)?.error === "ALREADY_SUBSCRIBED") {
       if (plan === "pro") return false;
-      await openPortal({ upgrade: plan });
-      return true;
+      return openPortal({ upgrade: plan });
     }
     if (checkoutRequiresEmailVerification(res.status, body)) {
       window.dispatchEvent(new CustomEvent(EMAIL_VERIFICATION_REQUIRED_EVENT));
