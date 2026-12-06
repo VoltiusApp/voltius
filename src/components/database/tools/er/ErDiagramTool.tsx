@@ -22,19 +22,10 @@ import type { ToolViewProps } from "../ToolTabView";
 import { ErCanvas, useErViewport } from "./ErCanvas";
 import { ErTablePicker } from "./ErTablePicker";
 import { edgeTitles, erSvg, moreText } from "./erSvg";
+import { findTables } from "./erFind";
 import { useDagre } from "./useDagre";
 
 const NO_OFFSETS: ReadonlyMap<string, ErPoint> = new Map();
-
-function findTable<T extends { table: string }>(items: readonly T[], query: string): T | null {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return null;
-  const name = (item: T) => item.table.toLowerCase();
-  return items.find((item) => name(item) === needle)
-    ?? items.find((item) => name(item).startsWith(needle))
-    ?? items.find((item) => name(item).includes(needle))
-    ?? null;
-}
 
 export function ErDiagramTool(props: ToolViewProps) {
   const { t } = useTranslation();
@@ -116,12 +107,12 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
   }, [t, base]);
 
   const tables = useMemo(() => (state.summary ? erTables(state.summary) : []), [state.summary]);
-  const shownMatch = layout && findTable(layout.nodes, find);
-  const hiddenMatch = shownMatch ? null : findTable(tables, find);
+  const shownMatch = layout && (findTables(layout.nodes, find)[0] ?? null);
+  const hiddenMatch = shownMatch ? null : (findTables(tables, find)[0] ?? null);
   const missing = !!find.trim() && !!state.summary && !shownMatch && !hiddenMatch;
   const onFind = (query: string) => {
     setFind(query);
-    const shown = layout && findTable(layout.nodes, query);
+    const shown = layout && findTables(layout.nodes, query)[0];
     if (!shown) return;
     setFocused(shown.id);
     centre(shown);
