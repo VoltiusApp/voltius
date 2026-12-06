@@ -1,4 +1,5 @@
-import { focusWorkspaceWindow } from "@/services/focusWorkspaceWindow";
+import { focusWorkspaceWindow, nativeWindowOf } from "@/services/focusWorkspaceWindow";
+import { bindWindowDragRegions } from "@/services/windowDragRegion";
 import { useInputUndo } from "@/hooks/useInputUndo";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { memo, useEffect } from "react";
@@ -29,6 +30,7 @@ const SecondaryWindow = memo(function SecondaryWindow({ scope }: { scope: Window
     for (const event of events) scope.document.addEventListener(event, activity, { passive: true });
     return () => { for (const event of events) scope.document.removeEventListener(event, activity); };
   }, [scope]);
+  useEffect(() => bindWindowDragRegions(scope.document, () => nativeWindowOf(scope)), [scope]);
   if (locked) return <div className="grid h-full place-items-center bg-(--t-bg-base)">
     <button type="button" className="btn btn-primary h-9 px-4 rounded-lg text-sm flex items-center gap-2" onClick={() => void focusWorkspaceWindow()}>
       <Icon icon="lucide:lock" width={15} />{t("layout.terminalWindows.unlockMain")}
