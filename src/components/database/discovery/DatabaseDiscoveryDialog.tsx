@@ -235,7 +235,7 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
             {choice.read_only && <Icon icon="lucide:lock" width={12} className="shrink-0 text-(--t-text-dim)" aria-label={t("database.form.readOnly")} />}
           </div>
           {found.kind === "native"
-            ? <div className="text-xs text-(--t-text-dim) truncate">{t("database.discover.native")}</div>
+            ? <div className="text-xs text-(--t-text-dim) break-words" data-discovery-uncertain={found.uncertain || undefined}>{t(found.uncertain ? "database.discover.nativeUncertain" : "database.discover.native")}</div>
             : <div className="text-xs font-mono text-(--t-text-dim) truncate">{[title !== found.container && found.container, found.image].filter(Boolean).join(" · ")}</div>}
           <div className="grid gap-1 text-xs text-(--t-text-secondary)">
             {target

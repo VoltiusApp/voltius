@@ -27,13 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A MySQL, MariaDB or PostgreSQL host can connect through a Unix socket on its last jump host instead of TCP. Pick "Unix socket" in the host form and enter the path. MariaDB and MySQL accounts that use unix_socket then sign in without a password when their name matches the SSH user on that host, for example root when you connect to the server as root
 - Server monitor for PostgreSQL, MySQL, MariaDB and SQL Server: live sessions and running queries, locks and who blocks whom, with Cancel query and End session behind a confirmation, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Users and privileges for PostgreSQL, MySQL, MariaDB and SQL Server: users, roles and logins with their memberships and grants; create, drop, change password, enable or disable login, grant and revoke, each confirmed with the SQL it runs, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
-- "Find databases…" also finds PostgreSQL, MySQL and MariaDB installed directly on the host, one host per server, and works on hosts without Docker. When `~/.my.cnf` or `~/.pgpass` holds a login that works over TCP, the host comes with it.
+- "Find databases…" also finds PostgreSQL, MySQL, MariaDB and SQL Server installed directly on the host, one host per server, and works on hosts without Docker, and on BusyBox and Alpine hosts without `ss`. When `~/.my.cnf` or `~/.pgpass` holds a login that works over TCP, the host comes with it. Without root, a port Docker publishes is no longer shown as installed, and when the container search fails, a server known only by its port number says it may be a container's port and starts unchosen.
 
 ### Fixed
 
 - A MySQL or MariaDB host with a database set lists only that database's tables, instead of reading every database on the server, which took minutes on a busy server and blocked queries meanwhile. Thanks to @Musiker15 (#1008).
 - A database running in a container showed as offline in the host list even when it was up. Its reachability check now looks the container up on the host it runs on, the same way opening it does. Thanks to @Musiker15 (#1007).
 - Hosts with the same address behind different jump hosts, such as 127.0.0.1 on two servers, shared one reachability dot. Each route now gets its own check
+- "Find databases…" offered a database again when the host saved for it opens another database by default. A found database now counts as imported when a saved host reaches the same server: same engine, address or container, port and jump host.
 
 ## [0.90.1] - 2026-12-03
 

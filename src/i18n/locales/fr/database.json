@@ -376,7 +376,7 @@
       "title": "Bases de données sur {{host}}",
       "searching": "Recherche de bases de données sur {{host}}…",
       "emptyTitle": "Aucune base de données trouvée",
-      "emptyBody": "Recherche les conteneurs PostgreSQL, MySQL, MariaDB et SQL Server avec Docker ou Podman, ainsi que PostgreSQL, MySQL et MariaDB installés sur l'hôte.",
+      "emptyBody": "Recherche PostgreSQL, MySQL, MariaDB et SQL Server, dans des conteneurs Docker ou Podman et installés sur l'hôte.",
       "retry": "Réessayer",
       "via": {
         "published": "port publié, via {{host}}",
@@ -386,6 +386,7 @@
       },
       "noAddress": "Aucune adresse joignable depuis l'hôte",
       "native": "Installée sur l'hôte",
+      "nativeUncertain": "Installée sur l'hôte, ou port publié d'un conteneur",
       "containersSkipped": "Les conteneurs n'ont pas été recherchés : {{reason}}",
       "rootless": "Podman sans root : l'hôte ne peut pas joindre les adresses des conteneurs. Publiez le port pour l'importer, par exemple :",
       "duplicate": "Déjà importée",

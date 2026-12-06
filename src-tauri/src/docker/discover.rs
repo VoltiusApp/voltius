@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -20,6 +21,7 @@ use crate::ssh::session::Machine;
 const PS_TIMEOUT: Duration = Duration::from_secs(15);
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(20);
 const LOOPBACK: &str = "127.0.0.1";
+pub(crate) const NO_ENGINE: &str = "docker_not_found";
 const ROOTLESS_INFO: &str = "docker info --format '{{.Host.Security.Rootless}}'";
 
 struct Account {
@@ -171,11 +173,41 @@ pub enum FoundKind {
     Native,
 }
 
+/// Serialises as the plain text; `Debug` never shows it.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct Secret(String);
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("<redacted>")
+    }
+}
+
+impl std::ops::Deref for Secret {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for Secret {
+    fn from(text: String) -> Self {
+        Self(text)
+    }
+}
+
+impl From<&str> for Secret {
+    fn from(text: &str) -> Self {
+        Self(text.to_string())
+    }
+}
+
 /// `container`, `image` and `runtime` are set for a container and `process` for a native database.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FoundDatabase {
-    /// A container's id, or `native:<engine>:<host>:<port>:<database>`.
+    /// A container's id, or `native:<engine>:<host>:<port>`.
     pub id: String,
     pub kind: FoundKind,
     pub container: Option<String>,
@@ -190,8 +222,10 @@ pub struct FoundDatabase {
     pub target: Option<Target>,
     pub database: Option<String>,
     pub username: Option<String>,
-    pub password: Option<String>,
+    pub password: Option<Secret>,
     pub password_file: Option<String>,
+    /// Installed on the host, or a container's port: only the port number named it while the container search failed.
+    pub uncertain: bool,
 }
 
 /// What "Find databases" returns: the rows, and the container search's error when rows exist anyway.
@@ -395,8 +429,9 @@ fn found(c: &InspectContainer, runtime: Runtime, rootless: bool) -> Option<Found
         target: target(c, port, rootless),
         database: first(&env, rule.databases).map(str::to_string),
         username: account.user,
-        password: account.password,
+        password: account.password.map(Secret::from),
         password_file: account.password_file,
+        uncertain: false,
     })
 }
 
@@ -433,7 +468,7 @@ pub fn engine_error(code: Option<i32>, stderr: &str) -> String {
     if lower.contains("permission denied") || lower.contains("sudo") {
         "docker_permission_denied".into()
     } else if code == Some(127) || lower.contains("command not found") {
-        "docker_not_found".into()
+        NO_ENGINE.into()
     } else if lower.contains("cannot connect to the docker daemon")
         || lower.contains("is the docker daemon running")
     {
@@ -506,7 +541,7 @@ pub async fn discover(host: Machine) -> Result<Vec<FoundDatabase>, String> {
         None => *detect(&host)
             .await?
             .first()
-            .ok_or_else(|| "docker_not_found".to_string())?,
+            .ok_or_else(|| NO_ENGINE.to_string())?,
     };
     let host = host.using(Some(runtime));
     let ids = running_ids(&run_ok(&host, "docker ps -q --no-trunc", PS_TIMEOUT).await?);
@@ -558,7 +593,7 @@ fn resolve_error(code: &str, name: &str) -> String {
         "docker_permission_denied" => {
             "No permission to run the container engine on the host".into()
         }
-        "docker_not_found" => "The container engine isn't installed on the host".into(),
+        NO_ENGINE => "The container engine isn't installed on the host".into(),
         "docker_daemon_down" => "The container engine on the host isn't running".into(),
         other => format!(
             "Container {name} was not found on its host: {}",
@@ -899,6 +934,20 @@ mod tests {
         assert_eq!(db.username.as_deref(), Some("u"));
         assert_eq!(db.password, None);
         assert_eq!(db.password_file.as_deref(), Some("/run/secrets/pg"));
+    }
+
+    #[test]
+    fn debug_never_shows_a_password() {
+        let db = one(&container(
+            "postgres",
+            &["POSTGRES_PASSWORD=hunter2"],
+            "{}",
+            BRIDGE,
+        ));
+        let shown = format!("{db:?}");
+        assert!(!shown.contains("hunter2"), "{shown}");
+        assert!(shown.contains("<redacted>"));
+        assert_eq!(serde_json::to_value(&db).unwrap()["password"], "hunter2");
     }
 
     #[test]

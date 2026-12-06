@@ -1,10 +1,13 @@
 //! Databases installed on the host itself, outside any container.
 
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::time::Duration;
 
 use voltius_db::Engine as DbEngine;
 
-use super::discover::{tls_for, Discovery, FoundDatabase, FoundKind, Target, Via};
+use super::discover::{
+    tls_for, Discovery, FoundDatabase, FoundKind, Secret, Target, Via, NO_ENGINE,
+};
 use crate::ssh::exec::{run_captured_with_stdin, sh_c, Captured};
 use crate::ssh::session::Machine;
 
@@ -14,7 +17,7 @@ const PG_MAINTENANCE_DB: &str = "postgres";
 /// Later sections override earlier ones, as the mariadb and mysql clients read them.
 const CLIENT_SECTIONS: &[&str] = &["client", "mysql", "mariadb-client"];
 
-/// A TCP port something listens on, with the process `ss` names when it may say.
+/// A TCP port something listens on, with the process when the listing may name it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listener {
     pub host: String,
@@ -26,53 +29,98 @@ pub struct Listener {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Login {
     pub user: String,
-    pub password: String,
+    pub password: Secret,
 }
 
-/// `ss -ltnp` lines, one listener per server: the same process (or, without process
-/// names, the same port) on several addresses is one server, reached on loopback when it listens there.
-pub fn listeners(ss: &str) -> Vec<Listener> {
+fn local_host(addr: &str) -> String {
+    let addr = addr.trim_start_matches('[').trim_end_matches(']');
+    let addr = addr.split('%').next().unwrap_or(addr);
+    let addr = addr.strip_prefix("::ffff:").unwrap_or(addr);
+    match addr {
+        "0.0.0.0" | "*" | "::" | "127.0.0.1" | "::1" => LOOPBACK.to_string(),
+        ip => ip.to_string(),
+    }
+}
+
+fn split_port(local: &str) -> Option<(&str, u16)> {
+    let (addr, port) = local.rsplit_once(':')?;
+    Some((addr, port.parse().ok()?))
+}
+
+/// The kernel prints each 32-bit word in host order; the hosts searched are little-endian.
+fn proc_address(hex: &str) -> Option<String> {
+    let bytes = (0..hex.len())
+        .step_by(8)
+        .map(|i| u32::from_str_radix(hex.get(i..i + 8)?, 16).ok())
+        .collect::<Option<Vec<u32>>>()?
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect::<Vec<u8>>();
+    match bytes.len() {
+        4 => Some(Ipv4Addr::from(<[u8; 4]>::try_from(bytes).ok()?).to_string()),
+        16 => Some(Ipv6Addr::from(<[u8; 16]>::try_from(bytes).ok()?).to_string()),
+        _ => None,
+    }
+}
+
+fn leading_number(text: &str) -> Option<u32> {
+    text.split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()
+}
+
+/// A listening socket from a line of `ss -ltnp`, `netstat -ltn[p]` or `/proc/net/tcp{,6}`.
+fn socket(line: &str) -> Option<Listener> {
+    let fields: Vec<&str> = line.split_whitespace().collect();
+    let at = |addr: &str, port, process: Option<&str>, pid| Listener {
+        host: local_host(addr),
+        port,
+        process: process.map(|p| p.trim_end_matches(':').to_string()),
+        pid,
+    };
+    match *fields.first()? {
+        "LISTEN" => {
+            let (addr, port) = split_port(fields.get(3)?)?;
+            let users = fields.iter().find_map(|f| f.strip_prefix("users:((\""));
+            let process = users.and_then(|rest| rest.split('"').next());
+            let pid = users
+                .and_then(|rest| rest.split("pid=").nth(1))
+                .and_then(leading_number);
+            Some(at(addr, port, process, pid))
+        }
+        "tcp" | "tcp4" | "tcp6" if fields.get(5) == Some(&"LISTEN") => {
+            let (addr, port) = split_port(fields.get(3)?)?;
+            let (pid, process) = fields.get(6).and_then(|p| p.split_once('/')).unzip();
+            Some(at(addr, port, process, pid.and_then(leading_number)))
+        }
+        slot if slot.ends_with(':') && fields.get(3) == Some(&"0A") => {
+            let (addr, port) = fields.get(1)?.split_once(':')?;
+            let port = u16::from_str_radix(port, 16).ok()?;
+            Some(at(&proc_address(addr)?, port, None, None))
+        }
+        _ => None,
+    }
+}
+
+/// The same process (or, without process names, the same port) on several addresses is one server,
+/// reached on loopback when it listens there.
+pub fn listeners(listing: &str) -> Vec<Listener> {
     let mut found: Vec<Listener> = Vec::new();
-    for line in ss.lines() {
-        let fields: Vec<&str> = line.split_whitespace().collect();
-        let Some(local) = fields.get(3) else { continue };
-        let Some((addr, port)) = local.rsplit_once(':') else {
-            continue;
-        };
-        let Ok(port) = port.parse::<u16>() else {
-            continue;
-        };
-        let addr = addr.trim_start_matches('[').trim_end_matches(']');
-        let host = match addr {
-            "0.0.0.0" | "*" | "::" | "127.0.0.1" | "::1" => LOOPBACK.to_string(),
-            ip => ip.split('%').next().unwrap_or(ip).to_string(),
-        };
-        let users = fields.iter().find_map(|f| f.strip_prefix("users:((\""));
-        let process = users
-            .and_then(|rest| rest.split('"').next())
-            .map(str::to_string);
-        let pid = users
-            .and_then(|rest| rest.split("pid=").nth(1))
-            .and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next())
-            .and_then(|n| n.parse().ok());
-        let same_server = |l: &Listener| l.port == port && l.pid == pid;
+    for socket in listing.lines().filter_map(socket) {
+        let same_server = |l: &Listener| l.port == socket.port && l.pid == socket.pid;
         match found.iter_mut().find(|l| same_server(l)) {
-            Some(known) if host == LOOPBACK => known.host = host,
+            Some(known) if socket.host == LOOPBACK => known.host = socket.host,
             Some(_) => {}
-            None => found.push(Listener {
-                host,
-                port,
-                process,
-                pid,
-            }),
+            None => found.push(socket),
         }
     }
     found
 }
 
-/// The engine behind a listener. Without a process name only the standard ports count.
-pub fn engine_of(listener: &Listener, mariadbd_installed: bool) -> Option<DbEngine> {
-    let mysql = if mariadbd_installed {
+/// The engine behind a listener: its process name, else a PostgreSQL socket file on its port, else the engine's standard port.
+pub(crate) fn engine_of(listener: &Listener, facts: &HostFacts) -> Option<DbEngine> {
+    let mysql = if facts.mariadbd_installed {
         DbEngine::Mariadb
     } else {
         DbEngine::Mysql
@@ -81,13 +129,21 @@ pub fn engine_of(listener: &Listener, mariadbd_installed: bool) -> Option<DbEngi
         Some("mariadbd") => Some(DbEngine::Mariadb),
         Some("mysqld") => Some(mysql),
         Some("postgres") => Some(DbEngine::Postgres),
+        Some("sqlservr") => Some(DbEngine::Mssql),
         Some(_) => None,
+        None if facts.pg_sockets.contains(&listener.port) => Some(DbEngine::Postgres),
         None => match listener.port {
             3306 => Some(mysql),
             5432 => Some(DbEngine::Postgres),
+            1433 => Some(DbEngine::Mssql),
             _ => None,
         },
     }
+}
+
+/// Only the port number says what it is: a container's published port looks the same.
+fn named_by_port_only(listener: &Listener, facts: &HostFacts) -> bool {
+    listener.process.is_none() && !facts.pg_sockets.contains(&listener.port)
 }
 
 fn unquote(value: &str) -> &str {
@@ -123,7 +179,7 @@ pub fn my_cnf_login(cnf: &str, ssh_user: &str) -> Option<Login> {
     }
     Some(Login {
         user: user.unwrap_or_else(|| ssh_user.to_string()),
-        password: password?,
+        password: password?.into(),
     })
 }
 
@@ -157,7 +213,13 @@ pub fn pgpass_login(pgpass: &str, port: u16) -> Option<(Login, String)> {
             } else {
                 db
             };
-            (local && (p == "*" || p == port)).then_some((Login { user, password }, database))
+            (local && (p == "*" || p == port)).then_some((
+                Login {
+                    user,
+                    password: password.into(),
+                },
+                database,
+            ))
         })
 }
 
@@ -165,21 +227,31 @@ const COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
 /// One run collects everything the search needs; a header line opens each part.
 /// Each header starts on a line of its own: a file without a final newline must not swallow the next one.
 /// MariaDB before 10.4 runs as `mysqld`, and RHEL keeps `mariadbd` in `/usr/libexec`.
+/// BusyBox hosts have no `ss`, and some no `netstat` either: the kernel's own table names no process.
 /// `sudo -n` only for sudo/wheel/admin members: sudo reports anyone else to root as an incident.
 const FACTS_SCRIPT: &str = r#"printf '\n@@uid\n'; id -u
 printf '\n@@user\n'; id -un
 printf '\n@@mariadbd\n'; { command -v mariadbd || [ -x /usr/sbin/mariadbd ] || [ -x /usr/libexec/mariadbd ] || for m in mysqld /usr/sbin/mysqld /usr/libexec/mysqld; do "$m" --version 2>/dev/null; done | grep -qi mariadb; } >/dev/null 2>&1 && echo yes
-printf '\n@@ss\n'; { if [ "$(id -u)" = 0 ]; then ss -ltnp; elif id -Gn | grep -qwE 'sudo|wheel|admin'; then sudo -n ss -ltnp || ss -ltnp; else ss -ltnp; fi; } 2>/dev/null
+printf '\n@@listen\n'; { if command -v ss; then l='ss -ltnp'; elif command -v netstat; then l='netstat -ltnp'; else l=; fi >/dev/null 2>&1
+if [ -z "$l" ]; then false
+elif [ "$(id -u)" = 0 ]; then $l
+else case " $(id -Gn) " in *" sudo "*|*" wheel "*|*" admin "*) sudo -n $l || $l;; *) $l;; esac; fi || netstat -ltn || cat /proc/net/tcp /proc/net/tcp6; } 2>/dev/null
+printf '\n@@proxies\n'; { for f in $(grep -ls docker-proxy /proc/[0-9]*/cmdline); do tr '\0' ' ' <"$f"; echo; done; } 2>/dev/null
+printf '\n@@pgsock\n'; for s in /run/postgresql/.s.PGSQL.* /var/run/postgresql/.s.PGSQL.* /tmp/.s.PGSQL.*; do [ -S "$s" ] && echo "${s##*.}"; done
 printf '\n@@mycnf\n'; cat ~/.my.cnf 2>/dev/null
 printf '\n@@pgpass\n'; cat ~/.pgpass 2>/dev/null
 true"#;
 
 /// What the host says about itself, from [`FACTS_SCRIPT`].
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default)]
 pub(crate) struct HostFacts {
     pub mariadbd_installed: bool,
     pub ssh_user: String,
-    pub ss: String,
+    pub listening: String,
+    /// `docker-proxy` command lines, which name the host ports it forwards without root.
+    pub proxies: String,
+    /// Ports with a PostgreSQL socket file on the host, readable without root.
+    pub pg_sockets: Vec<u16>,
     pub my_cnf: String,
     pub pgpass: String,
 }
@@ -204,10 +276,17 @@ pub(crate) fn parse_facts(out: &str) -> Option<HostFacts> {
             .map(|(_, t)| t.clone())
     };
     part("uid")?;
+    let pg_sockets = part("pgsock")
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| l.trim().parse().ok())
+        .collect();
     Some(HostFacts {
         mariadbd_installed: part("mariadbd").is_some_and(|t| t.trim() == "yes"),
         ssh_user: part("user").unwrap_or_default().trim().to_string(),
-        ss: part("ss").unwrap_or_default(),
+        listening: part("listen").unwrap_or_default(),
+        proxies: part("proxies").unwrap_or_default(),
+        pg_sockets,
         my_cnf: part("mycnf").unwrap_or_default(),
         pgpass: part("pgpass").unwrap_or_default(),
     })
@@ -274,7 +353,7 @@ async fn login_works(host: &Machine, server: &Server) -> bool {
         server.database.as_deref(),
         login,
     );
-    let stdin = format!("{}\n", login.password);
+    let stdin = format!("{}\n", &*login.password);
     run(host, script, &args, Some(stdin.as_bytes()))
         .await
         .is_some_and(|out| out.code == Some(0))
@@ -285,22 +364,47 @@ pub(crate) fn searchable(inside: Option<&str>, platform: Option<&str>) -> bool {
     inside.is_none() && platform.is_none()
 }
 
-/// Listeners a container search has not already claimed; those are left out before anything is probed.
-pub(crate) fn free_listeners(found: Vec<Listener>, containers: &[FoundDatabase]) -> Vec<Listener> {
-    found
-        .into_iter()
-        .filter(|l| !taken_by_container(containers, &l.host, l.port))
+/// docker-proxy names the ports it forwards even when the container search failed.
+fn container_ports(containers: &[FoundDatabase], proxies: &str) -> Vec<(String, u16)> {
+    let found = containers
+        .iter()
+        .filter_map(|c| c.target.as_ref())
+        .filter(|t| matches!(t.via, Via::HostNetwork | Via::Published))
+        .map(|t| (local_host(&t.host), t.port));
+    found.chain(proxied(proxies)).collect()
+}
+
+fn proxied(cmdlines: &str) -> Vec<(String, u16)> {
+    cmdlines
+        .lines()
+        .filter_map(|line| {
+            let args: Vec<&str> = line.split_whitespace().collect();
+            let program = args.first()?.rsplit('/').next()?;
+            let flag = |name: &str| {
+                let at = args
+                    .iter()
+                    .position(|a| a.trim_start_matches('-') == name)?;
+                args.get(at + 1).copied()
+            };
+            if program != "docker-proxy" || flag("proto").is_some_and(|p| p != "tcp") {
+                return None;
+            }
+            let port = flag("host-port")?.parse().ok()?;
+            Some((local_host(flag("host-ip").unwrap_or("0.0.0.0")), port))
+        })
         .collect()
 }
 
-/// What a container search left a port to: a native row there would be the same server twice.
-fn taken_by_container(containers: &[FoundDatabase], host: &str, port: u16) -> bool {
-    containers
-        .iter()
-        .filter_map(|c| c.target.as_ref())
-        .any(|t| {
-            matches!(t.via, Via::HostNetwork | Via::Published) && t.host == host && t.port == port
+/// Listeners no container holds; those are left out before anything is probed.
+pub(crate) fn free_listeners(found: Vec<Listener>, taken: &[(String, u16)]) -> Vec<Listener> {
+    found
+        .into_iter()
+        .filter(|l| {
+            !taken
+                .iter()
+                .any(|(host, port)| *host == l.host && *port == l.port)
         })
+        .collect()
 }
 
 /// A login from the client files is kept only if it signs in.
@@ -310,25 +414,36 @@ pub(crate) struct Server {
     pub engine: DbEngine,
     pub database: Option<String>,
     pub login: Option<Login>,
+    pub uncertain: bool,
 }
 
-pub(crate) fn servers(listeners: Vec<Listener>, facts: &HostFacts) -> Vec<Server> {
+/// `containers_known`: the container search ran, or the host has no container engine.
+pub(crate) fn servers(
+    listeners: Vec<Listener>,
+    facts: &HostFacts,
+    containers_known: bool,
+) -> Vec<Server> {
     listeners
         .into_iter()
         .filter_map(|listener| {
-            let engine = engine_of(&listener, facts.mariadbd_installed)?;
+            let engine = engine_of(&listener, facts)?;
             let (login, database) = match engine {
                 DbEngine::Postgres => match pgpass_login(&facts.pgpass, listener.port) {
                     Some((login, database)) => (Some(login), Some(database)),
                     None => (None, Some(PG_MAINTENANCE_DB.to_string())),
                 },
-                _ => (my_cnf_login(&facts.my_cnf, &facts.ssh_user), None),
+                DbEngine::Mysql | DbEngine::Mariadb => {
+                    (my_cnf_login(&facts.my_cnf, &facts.ssh_user), None)
+                }
+                _ => (None, None),
             };
+            let uncertain = !containers_known && named_by_port_only(&listener, facts);
             Some(Server {
                 listener,
                 engine,
                 database,
                 login,
+                uncertain,
             })
         })
         .collect()
@@ -341,6 +456,7 @@ pub(crate) fn native_row(server: Server) -> FoundDatabase {
         engine,
         database,
         login,
+        uncertain,
     } = server;
     let name = format!("{engine:?}").to_lowercase();
     let (username, password) = login.map(|l| (l.user, l.password)).unzip();
@@ -365,6 +481,7 @@ pub(crate) fn native_row(server: Server) -> FoundDatabase {
         username,
         password,
         password_file: None,
+        uncertain,
     }
 }
 
@@ -379,7 +496,7 @@ pub(crate) fn merge(
             rows.extend(native);
             (rows, None)
         }
-        Err(e) if e == "docker_not_found" => (native, None),
+        Err(e) if e == NO_ENGINE => (native, None),
         Err(e) if !native.is_empty() => (native, Some(e)),
         Err(e) => return Err(e),
     };
@@ -390,15 +507,26 @@ pub(crate) fn merge(
 }
 
 /// Native database servers on `host`; nothing when its shell runs in an LXC or the host can't be read.
-pub async fn discover_native(host: &Machine, containers: &[FoundDatabase]) -> Vec<FoundDatabase> {
+pub async fn discover_native(
+    host: &Machine,
+    containers: &Result<Vec<FoundDatabase>, String>,
+) -> Vec<FoundDatabase> {
     if !searchable(host.inside.as_deref(), host.platform) {
         return Vec::new();
     }
     let Some(facts) = host_facts(host).await else {
         return Vec::new();
     };
+    let (found, known) = match containers {
+        Ok(rows) => (rows.as_slice(), true),
+        Err(e) => (&[][..], e == NO_ENGINE),
+    };
+    let free = free_listeners(
+        listeners(&facts.listening),
+        &container_ports(found, &facts.proxies),
+    );
     let mut rows = Vec::new();
-    for mut server in servers(free_listeners(listeners(&facts.ss), containers), &facts) {
+    for mut server in servers(free, &facts, known) {
         if !login_works(host, &server).await {
             server.login = None;
         }
@@ -487,11 +615,21 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
         );
     }
 
+    fn with_mariadbd(installed: bool) -> HostFacts {
+        HostFacts {
+            mariadbd_installed: installed,
+            ..HostFacts::default()
+        }
+    }
+
     #[test]
     fn docker_proxy_and_exporters_are_not_databases() {
         for process in ["docker-proxy", "mysqld_exporter", "postgres_export"] {
             assert_eq!(
-                engine_of(&listener("127.0.0.1", 5432, Some(process)), true),
+                engine_of(
+                    &listener("127.0.0.1", 5432, Some(process)),
+                    &with_mariadbd(true)
+                ),
                 None,
                 "{process}"
             );
@@ -501,30 +639,60 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     #[test]
     fn mariadbd_is_mariadb() {
         let l = listener("127.0.0.1", 3306, Some("mariadbd"));
-        assert_eq!(engine_of(&l, false), Some(DbEngine::Mariadb));
+        assert_eq!(
+            engine_of(&l, &with_mariadbd(false)),
+            Some(DbEngine::Mariadb)
+        );
     }
 
     #[test]
     fn mysqld_follows_the_installed_server() {
         let l = listener("127.0.0.1", 3306, Some("mysqld"));
-        assert_eq!(engine_of(&l, true), Some(DbEngine::Mariadb));
-        assert_eq!(engine_of(&l, false), Some(DbEngine::Mysql));
+        assert_eq!(engine_of(&l, &with_mariadbd(true)), Some(DbEngine::Mariadb));
+        assert_eq!(engine_of(&l, &with_mariadbd(false)), Some(DbEngine::Mysql));
     }
 
     #[test]
     fn bare_3306_with_mariadbd_is_mariadb() {
         let l = listener("127.0.0.1", 3306, None);
-        assert_eq!(engine_of(&l, true), Some(DbEngine::Mariadb));
-        assert_eq!(engine_of(&l, false), Some(DbEngine::Mysql));
+        assert_eq!(engine_of(&l, &with_mariadbd(true)), Some(DbEngine::Mariadb));
+        assert_eq!(engine_of(&l, &with_mariadbd(false)), Some(DbEngine::Mysql));
     }
 
     #[test]
-    fn bare_5432_is_postgres() {
-        assert_eq!(
-            engine_of(&listener("127.0.0.1", 5432, None), false),
-            Some(DbEngine::Postgres)
-        );
-        assert_eq!(engine_of(&listener("127.0.0.1", 8080, None), false), None);
+    fn bare_standard_ports_name_their_engine() {
+        let none = HostFacts::default();
+        let bare = |port| engine_of(&listener("127.0.0.1", port, None), &none);
+        assert_eq!(bare(5432), Some(DbEngine::Postgres));
+        assert_eq!(bare(1433), Some(DbEngine::Mssql));
+        assert_eq!(bare(8080), None);
+        assert_eq!(bare(5433), None);
+        assert_eq!(bare(33060), None);
+    }
+
+    #[test]
+    fn sql_server_is_known_by_its_process() {
+        let l = listener("127.0.0.1", 14330, Some("sqlservr"));
+        assert_eq!(engine_of(&l, &HostFacts::default()), Some(DbEngine::Mssql));
+    }
+
+    #[test]
+    fn a_postgres_socket_file_names_a_bare_port() {
+        let facts = HostFacts {
+            pg_sockets: vec![5433],
+            ..HostFacts::default()
+        };
+        let l = listener("127.0.0.1", 5433, None);
+        assert_eq!(engine_of(&l, &facts), Some(DbEngine::Postgres));
+        assert!(!named_by_port_only(&l, &facts));
+        assert!(named_by_port_only(
+            &listener("127.0.0.1", 5432, None),
+            &facts
+        ));
+        assert!(!named_by_port_only(
+            &listener("127.0.0.1", 5432, Some("postgres")),
+            &facts
+        ));
     }
 
     fn login(user: &str, password: &str) -> Option<Login> {
@@ -646,25 +814,150 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
 
     #[test]
     fn facts_read_their_sections() {
-        let out = "@@uid\n0\n@@user\nroot\n@@mariadbd\nyes\n@@ss\nLISTEN 0 1 127.0.0.1:3306 0.0.0.0:*\n@@mycnf\n[client]\npassword=x\n@@pgpass\n";
+        let out = "@@uid\n0\n@@user\nroot\n@@mariadbd\nyes\n@@listen\nLISTEN 0 1 127.0.0.1:3306 0.0.0.0:*\n@@proxies\n/usr/bin/docker-proxy -proto tcp\n@@pgsock\n5432\n5433\n5432\nlock\n@@mycnf\n[client]\npassword=x\n@@pgpass\n";
         let facts = parse_facts(out).unwrap();
         assert!(facts.mariadbd_installed);
         assert_eq!(facts.ssh_user, "root");
-        assert_eq!(facts.ss.trim(), "LISTEN 0 1 127.0.0.1:3306 0.0.0.0:*");
+        assert_eq!(
+            facts.listening.trim(),
+            "LISTEN 0 1 127.0.0.1:3306 0.0.0.0:*"
+        );
+        assert_eq!(facts.proxies.trim(), "/usr/bin/docker-proxy -proto tcp");
+        assert_eq!(facts.pg_sockets, [5432, 5433, 5432]);
         assert_eq!(facts.my_cnf.trim(), "[client]\npassword=x");
         assert_eq!(facts.pgpass, "");
-        let plain =
-            parse_facts("@@uid\n1000\n@@user\ndeploy\n@@mariadbd\n@@ss\n@@mycnf\n@@pgpass\n")
-                .unwrap();
+        let plain = parse_facts(
+            "@@uid\n1000\n@@user\ndeploy\n@@mariadbd\n@@listen\n@@proxies\n@@pgsock\n@@mycnf\n@@pgpass\n",
+        )
+        .unwrap();
         assert!(!plain.mariadbd_installed);
+        assert!(plain.pg_sockets.is_empty());
         assert!(parse_facts("sh: not found").is_none());
     }
 
     #[test]
     fn sudo_is_tried_only_by_sudo_group_members() {
-        assert!(FACTS_SCRIPT.contains("grep -qwE 'sudo|wheel|admin'; then sudo -n ss -ltnp"));
+        assert!(FACTS_SCRIPT.contains(
+            r#"case " $(id -Gn) " in *" sudo "*|*" wheel "*|*" admin "*) sudo -n $l || $l;;"#
+        ));
         assert_eq!(FACTS_SCRIPT.matches("sudo -n").count(), 1);
+        assert!(!FACTS_SCRIPT.contains("grep -qw"));
         assert!(!FACTS_SCRIPT.contains("ss -H"));
+    }
+
+    #[test]
+    fn the_listing_falls_back_from_ss_to_netstat_to_the_kernel_table() {
+        assert!(FACTS_SCRIPT.contains(
+            "if command -v ss; then l='ss -ltnp'; elif command -v netstat; then l='netstat -ltnp'"
+        ));
+        assert!(FACTS_SCRIPT.contains("|| netstat -ltn || cat /proc/net/tcp /proc/net/tcp6;"));
+    }
+
+    const NETSTAT_ROOT: &str = "\
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name
+tcp        0      0 127.0.0.1:5432          0.0.0.0:*               LISTEN      1698/postgres
+tcp        0      0 0.0.0.0:3306            0.0.0.0:*               LISTEN      1149/mariadbd
+tcp        0      0 0.0.0.0:15432           0.0.0.0:*               LISTEN      2210/docker-proxy
+tcp6       0      0 ::1:5432                :::*                    LISTEN      1698/postgres
+tcp6       0      0 :::3306                 :::*                    LISTEN      1149/mariadbd
+";
+
+    #[test]
+    fn net_tools_netstat_names_processes() {
+        let found = listeners(NETSTAT_ROOT);
+        let shapes: Vec<_> = found.iter().map(|l| (shape(l), l.pid)).collect();
+        assert_eq!(
+            shapes,
+            [
+                (("127.0.0.1", 5432, Some("postgres")), Some(1698)),
+                (("127.0.0.1", 3306, Some("mariadbd")), Some(1149)),
+                (("127.0.0.1", 15432, Some("docker-proxy")), Some(2210)),
+            ]
+        );
+    }
+
+    #[test]
+    fn netstat_without_root_names_no_process() {
+        let netstat = "\
+(Not all processes could be identified, non-owned process info
+ will not be shown, you would have to be root to see it all.)
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name
+tcp        0      0 10.0.0.5:5432           0.0.0.0:*               LISTEN      -
+tcp6       0      0 :::5432                 :::*                    LISTEN      -
+tcp6       0      0 ::ffff:10.0.0.7:3306    :::*                    LISTEN      -
+tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      901/sshd: deploy
+";
+        let shapes: Vec<_> = listeners(netstat)
+            .iter()
+            .map(|l| (shape(l), l.pid))
+            .collect();
+        assert_eq!(
+            shapes,
+            [
+                (("127.0.0.1", 5432, None), None),
+                (("10.0.0.7", 3306, None), None),
+                (("127.0.0.1", 22, Some("sshd")), Some(901)),
+            ]
+        );
+    }
+
+    #[test]
+    fn busybox_netstat_without_pids() {
+        let netstat = "\
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State
+tcp        0      0 0.0.0.0:5432            0.0.0.0:*               LISTEN
+tcp        0      0 :::5432                 :::*                    LISTEN
+tcp        0      0 127.0.0.1:3306          0.0.0.0:*               LISTEN
+tcp        0      0 10.0.0.5:41234          10.0.0.9:5432           ESTABLISHED
+";
+        let shapes: Vec<_> = listeners(netstat).iter().map(shape).collect::<Vec<_>>();
+        assert_eq!(
+            shapes,
+            [("127.0.0.1", 5432, None), ("127.0.0.1", 3306, None)]
+        );
+    }
+
+    #[test]
+    fn the_kernel_table_is_read_without_any_tool() {
+        let proc = "\
+  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+   0: 0100007F:1538 00000000:0000 0A 00000000:00000000 00:00000000 00000000   113        0 23456 1 0000000000000000 100 0 0 10 0
+   1: 0500000A:0CEA 00000000:0000 0A 00000000:00000000 00:00000000 00000000   999        0 23457 1 0000000000000000 100 0 0 10 0
+   2: 0500000A:A1B2 0900000A:1538 01 00000000:00000000 00:00000000 00000000  1000        0 23458 1 0000000000000000 20 4 30 10 -1
+  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+   0: 00000000000000000000000001000000:1538 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000   113        0 23459 1 0000000000000000 100 0 0 10 0
+   1: 00000000000000000000000000000000:0599 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 23460 1 0000000000000000 100 0 0 10 0
+   2: 0000000000000000FFFF00000700000A:0CEB 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 23461 1 0000000000000000 100 0 0 10 0
+";
+        let shapes: Vec<_> = listeners(proc).iter().map(shape).collect::<Vec<_>>();
+        assert_eq!(
+            shapes,
+            [
+                ("127.0.0.1", 5432, None),
+                ("10.0.0.5", 3306, None),
+                ("127.0.0.1", 1433, None),
+                ("10.0.0.7", 3307, None),
+            ]
+        );
+    }
+
+    #[test]
+    fn kernel_addresses_decode() {
+        assert_eq!(proc_address("0100007F").as_deref(), Some("127.0.0.1"));
+        assert_eq!(proc_address("00000000").as_deref(), Some("0.0.0.0"));
+        assert_eq!(
+            proc_address("00000000000000000000000001000000").as_deref(),
+            Some("::1")
+        );
+        assert_eq!(
+            proc_address("B80D0120000000000000000001000000").as_deref(),
+            Some("2001:db8::1")
+        );
+        assert_eq!(proc_address("0100007"), None);
+        assert_eq!(proc_address("zz00007F"), None);
     }
 
     #[test]
@@ -675,13 +968,14 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
         assert_eq!(found[0].port, 3306);
     }
 
-    fn facts(ss: &str, my_cnf: &str, pgpass: &str) -> HostFacts {
+    fn facts(listening: &str, my_cnf: &str, pgpass: &str) -> HostFacts {
         HostFacts {
             mariadbd_installed: true,
             ssh_user: "deploy".into(),
-            ss: ss.into(),
+            listening: listening.into(),
             my_cnf: my_cnf.into(),
             pgpass: pgpass.into(),
+            ..HostFacts::default()
         }
     }
 
@@ -691,6 +985,7 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
             engine,
             database: None,
             login: None,
+            uncertain: false,
         }
     }
 
@@ -709,12 +1004,96 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     #[test]
     fn container_ports_are_left_out_before_probing() {
         let found = || vec![listener("127.0.0.1", 5432, Some("postgres"))];
-        for via in [Via::HostNetwork, Via::Published] {
-            let containers = [container_row("127.0.0.1", 5432, via)];
-            assert!(free_listeners(found(), &containers).is_empty(), "{via:?}");
+        for (host, via) in [
+            ("127.0.0.1", Via::HostNetwork),
+            ("127.0.0.1", Via::Published),
+            ("::1", Via::Published),
+        ] {
+            let taken = container_ports(&[container_row(host, 5432, via)], "");
+            assert!(free_listeners(found(), &taken).is_empty(), "{via:?}");
         }
-        let elsewhere = [container_row("172.18.0.2", 5432, Via::Container)];
+        let elsewhere = container_ports(&[container_row("172.18.0.2", 5432, Via::Container)], "");
         assert_eq!(free_listeners(found(), &elsewhere).len(), 1);
+    }
+
+    const PROXIES: &str = "\
+/usr/bin/docker-proxy -proto tcp -host-ip 0.0.0.0 -host-port 5432 -container-ip 172.17.0.2 -container-port 5432 -use-listen-fd
+/usr/libexec/docker/docker-proxy -proto tcp -host-ip 10.0.0.5 -host-port 3306 -container-ip 172.17.0.3 -container-port 3306
+/usr/bin/docker-proxy -proto udp -host-ip 0.0.0.0 -host-port 1433 -container-ip 172.17.0.4 -container-port 1433
+sh -c printf '\\n@@proxies\\n'; grep -ls docker-proxy -host-port 1433
+grep -ls docker-proxy /proc/1/cmdline -host-port 3307
+";
+
+    #[test]
+    fn docker_proxy_command_lines_name_the_ports_it_holds() {
+        assert_eq!(
+            proxied(PROXIES),
+            [
+                ("127.0.0.1".to_string(), 5432),
+                ("10.0.0.5".to_string(), 3306)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_proxied_port_is_no_installed_server_even_when_containers_were_not_searched() {
+        let bare = "LISTEN 0 4096 0.0.0.0:5432 0.0.0.0:*\nLISTEN 0 4096 10.0.0.5:3306 0.0.0.0:*\nLISTEN 0 4096 127.0.0.1:1433 0.0.0.0:*\n";
+        let mut facts = facts(bare, "", "");
+        facts.proxies = PROXIES.into();
+        let free = free_listeners(listeners(bare), &container_ports(&[], &facts.proxies));
+        let left: Vec<_> = servers(free, &facts, false)
+            .into_iter()
+            .map(|s| (s.engine, s.listener.port, s.uncertain))
+            .collect();
+        assert_eq!(left, [(DbEngine::Mssql, 1433, true)]);
+    }
+
+    #[test]
+    fn a_bare_port_is_uncertain_only_when_containers_were_not_searched() {
+        let listing = "LISTEN 0 1 127.0.0.1:5432 0.0.0.0:*\n\
+                       LISTEN 0 1 127.0.0.1:5433 0.0.0.0:*\n\
+                       LISTEN 0 1 127.0.0.1:3306 0.0.0.0:* users:((\"mariadbd\",pid=1,fd=5))\n";
+        let mut facts = facts(listing, "", "");
+        facts.pg_sockets = vec![5433];
+        let uncertain = |known| {
+            servers(listeners(listing), &facts, known)
+                .into_iter()
+                .map(|s| (s.listener.port, s.uncertain))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            uncertain(false),
+            [(5432, true), (5433, false), (3306, false)]
+        );
+        assert_eq!(
+            uncertain(true),
+            [(5432, false), (5433, false), (3306, false)]
+        );
+        let row = native_row(servers(listeners(listing), &facts, false).remove(0));
+        assert!(row.uncertain);
+        assert_eq!(serde_json::to_value(&row).unwrap()["uncertain"], true);
+    }
+
+    #[test]
+    fn sql_server_rows_carry_no_client_file_login() {
+        let listing = "LISTEN 0 1 127.0.0.1:1433 0.0.0.0:* users:((\"sqlservr\",pid=4,fd=5))\n";
+        let found = servers(
+            listeners(listing),
+            &facts(listing, "[client]\npassword=pw\n", ""),
+            true,
+        );
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].engine, DbEngine::Mssql);
+        assert!(found[0].login.is_none() && found[0].database.is_none());
+    }
+
+    #[test]
+    fn debug_never_shows_a_password() {
+        let mut s = server("127.0.0.1", 5432, "postgres", DbEngine::Postgres);
+        s.login = login("alice", "hunter2");
+        let shown = format!("{s:?} {:?}", native_row(s.clone()));
+        assert!(!shown.contains("hunter2"), "{shown}");
+        assert_eq!(shown.matches("<redacted>").count(), 2);
     }
 
     #[test]
@@ -735,7 +1114,7 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
             "[client]\npassword=pw\n",
             "localhost:5432:app:alice:first\n",
         );
-        let found = servers(listeners(&facts.ss), &facts);
+        let found = servers(listeners(&facts.listening), &facts, true);
         let shape: Vec<_> = found
             .iter()
             .map(|s| {
@@ -768,6 +1147,7 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
         assert_eq!(row.database.as_deref(), Some("app"));
         assert_eq!(row.username.as_deref(), Some("alice"));
         assert_eq!(row.password.as_deref(), Some("pw"));
+        assert!(!row.uncertain);
         assert_eq!(row.tls_mode, voltius_db::TlsMode::Disable);
         let target = row.target.as_ref().unwrap();
         assert_eq!(
@@ -841,8 +1221,8 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     #[test]
     fn facts_markers_start_on_their_own_line() {
         assert_eq!(FACTS_SCRIPT.matches("echo @@").count(), 0);
-        assert_eq!(FACTS_SCRIPT.matches(r"printf '\n@@").count(), 6);
-        let out = "\n@@uid\n0\n\n@@user\nroot\n\n@@mariadbd\n\n@@ss\n\n@@mycnf\n[client]\npassword=x\n@@pgpass\n*:*:*:u:p\n";
+        assert_eq!(FACTS_SCRIPT.matches(r"printf '\n@@").count(), 8);
+        let out = "\n@@uid\n0\n\n@@user\nroot\n\n@@mariadbd\n\n@@listen\n\n@@proxies\n\n@@pgsock\n\n@@mycnf\n[client]\npassword=x\n@@pgpass\n*:*:*:u:p\n";
         let facts = parse_facts(out).unwrap();
         assert_eq!(facts.ssh_user, "root");
         assert_eq!(facts.my_cnf.trim(), "[client]\npassword=x");

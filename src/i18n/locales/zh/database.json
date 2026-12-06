@@ -338,7 +338,7 @@
       "title": "{{host}} 上的数据库",
       "searching": "正在 {{host}} 上查找数据库…",
       "emptyTitle": "未找到数据库",
-      "emptyBody": "查找 Docker 或 Podman 中的 PostgreSQL、MySQL、MariaDB 和 SQL Server 容器，以及直接安装在主机上的 PostgreSQL、MySQL 和 MariaDB。",
+      "emptyBody": "查找 Docker 或 Podman 容器中以及直接安装在主机上的 PostgreSQL、MySQL、MariaDB 和 SQL Server。",
       "retry": "重试",
       "via": {
         "published": "已发布端口，经由 {{host}}",
@@ -348,6 +348,7 @@
       },
       "noAddress": "没有主机可访问的地址",
       "native": "安装在主机上",
+      "nativeUncertain": "安装在主机上，或是容器发布的端口",
       "containersSkipped": "未搜索容器：{{reason}}",
       "rootless": "无 root 的 Podman：主机无法访问容器地址。请发布端口后再导入，例如：",
       "duplicate": "已导入",
