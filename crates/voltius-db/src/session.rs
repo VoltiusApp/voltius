@@ -1,6 +1,7 @@
 use crate::browse::{self, RowFilter, RowsChunk, RowsRequest};
 use crate::copy::{self, CopyProgress, CopyRows, CopySummary};
 use crate::describe::{describe_schema, describe_table, TableDetails};
+use crate::design::{self, DesignOutcome, DesignRun};
 use crate::edit::{self, Built, ColumnTypes, EditTarget, Render, RowChange, RowValues};
 use crate::import::{self, CsvRows, ImportProgress, ImportRequest, ImportSummary};
 use crate::objects;
@@ -101,6 +102,11 @@ pub trait Session: Send {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(RestoreProgress) + Send),
     ) -> Result<RestoreSummary, DbError>;
+    async fn run_design(
+        &mut self,
+        run: &DesignRun,
+        cancel: &AtomicBool,
+    ) -> Result<DesignOutcome, DbError>;
     fn canceller(&self) -> Canceller;
     async fn close(self: Box<Self>);
 }
@@ -275,6 +281,63 @@ pub(crate) async fn no_open_transaction<D: Driver>(driver: &mut D) -> Result<(),
 }
 
 #[derive(Clone, Copy)]
+pub(crate) struct Switch {
+    read: &'static str,
+    set: &'static str,
+}
+
+impl Switch {
+    pub(crate) const LEGACY_ALTER_TABLE: Self = Self {
+        read: "PRAGMA legacy_alter_table",
+        set: "PRAGMA legacy_alter_table",
+    };
+
+    pub(crate) const SQLITE_FOREIGN_KEYS: Self = Self {
+        read: "PRAGMA foreign_keys",
+        set: "PRAGMA foreign_keys",
+    };
+
+    pub(crate) fn foreign_keys(engine: Engine) -> Option<Self> {
+        match engine {
+            Engine::Mysql | Engine::Mariadb => Some(Self {
+                read: "SELECT @@FOREIGN_KEY_CHECKS",
+                set: "SET FOREIGN_KEY_CHECKS",
+            }),
+            Engine::Sqlite => Some(Self::SQLITE_FOREIGN_KEYS),
+            Engine::Postgres | Engine::Mssql => None,
+        }
+    }
+
+    pub(crate) fn to(self, on: bool) -> String {
+        format!("{}={}", self.set, u8::from(on))
+    }
+}
+
+pub(crate) async fn switches_now<D: Driver>(
+    driver: &mut D,
+    switches: &[Switch],
+) -> Result<Vec<String>, DbError> {
+    let mut resets = Vec::new();
+    for switch in switches {
+        let on = driver.scalar(switch.read).await?.truthy();
+        resets.push(switch.to(on));
+    }
+    Ok(resets)
+}
+
+pub(crate) async fn run_all<D: Driver>(
+    driver: &mut D,
+    statements: &[String],
+) -> Result<(), DbError> {
+    let mut result = Ok(());
+    for sql in statements {
+        let ran = driver.batch(sql).await;
+        result = result.and(ran);
+    }
+    result
+}
+
+#[derive(Clone, Copy)]
 pub(crate) struct Tx {
     begin: &'static str,
     commit: &'static str,
@@ -322,6 +385,10 @@ impl Tx {
             restore,
             refuse_open,
         }
+    }
+
+    pub(crate) fn ends(self) -> (&'static str, &'static str) {
+        (self.begin, self.commit)
     }
 
     pub(crate) fn lenient(self, engine: Engine) -> Self {
@@ -1112,6 +1179,13 @@ impl<D: Driver> Conn<D> {
         self.driver.as_mut().ok_or_else(session_closed)
     }
 
+    fn writable(&self) -> Result<(), DbError> {
+        if self.read_only {
+            return Err(read_only_session());
+        }
+        Ok(())
+    }
+
     fn read_only_tx(&self) -> Option<Guard> {
         Some(Guard::Tx(Tx::new(self.engine, true, !self.read_only)))
     }
@@ -1330,9 +1404,7 @@ impl<D: Driver> Session for Conn<D> {
         changes: &[RowChange],
         manual: bool,
     ) -> Result<usize, DbError> {
-        if self.read_only {
-            return Err(read_only_session());
-        }
+        self.writable()?;
         let began = manual && !self.tx.open;
         let guard = if began {
             Guard::Step(Step::opening(self.engine))
@@ -1484,9 +1556,7 @@ impl<D: Driver> Session for Conn<D> {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(ImportProgress) + Send),
     ) -> Result<ImportSummary, DbError> {
-        if self.read_only {
-            return Err(read_only_session());
-        }
+        self.writable()?;
         gated!(self, |driver, engine| import_into(
             driver, engine, req, rows, cancel, progress
         ))
@@ -1498,9 +1568,7 @@ impl<D: Driver> Session for Conn<D> {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(CopyProgress) + Send),
     ) -> Result<CopySummary, DbError> {
-        if self.read_only {
-            return Err(read_only_session());
-        }
+        self.writable()?;
         gated!(self, |driver, engine| copy::write_rows(
             driver, engine, rows, cancel, progress
         ))
@@ -1513,11 +1581,20 @@ impl<D: Driver> Session for Conn<D> {
         cancel: &AtomicBool,
         progress: &mut (dyn FnMut(RestoreProgress) + Send),
     ) -> Result<RestoreSummary, DbError> {
-        if self.read_only {
-            return Err(read_only_session());
-        }
+        self.writable()?;
         gated!(self, |driver, engine| restore::run_script(
             driver, engine, script, opts, cancel, progress
+        ))
+    }
+
+    async fn run_design(
+        &mut self,
+        run: &DesignRun,
+        cancel: &AtomicBool,
+    ) -> Result<DesignOutcome, DbError> {
+        self.writable()?;
+        gated!(self, |driver, engine| design::run(
+            driver, engine, run, cancel
         ))
     }
 

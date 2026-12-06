@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { DbSchemaSnapshot } from "@/services/database";
 import { exportTextFile } from "@/services/saveFile";
@@ -16,7 +15,7 @@ import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { formatNumber } from "@/utils/localeFormat";
 import { EmptyNote } from "../../shared/ResultStates";
 import { useLoadSchemas } from "../../shared/useLoadSchemas";
-import { SMALL_BUTTON, ToolSmallButton } from "../shared/ToolFrame";
+import { DesktopOnlyNote, SMALL_BUTTON, ToolSmallButton } from "../shared/ToolFrame";
 import { ToolFailed, ToolProgress, percentOf } from "../shared/ToolOutcome";
 import { needsDatabase, toolDatabaseName } from "../shared/toolDatabase";
 import type { ToolViewProps } from "../ToolTabView";
@@ -39,14 +38,7 @@ function findTable<T extends { table: string }>(items: readonly T[], query: stri
 
 export function ErDiagramTool(props: ToolViewProps) {
   const { t } = useTranslation();
-  if (props.layout === "mobile") {
-    return (
-      <div data-er-desktop-only className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-        <Icon icon="lucide:monitor" width={28} className="text-(--t-text-dim)" />
-        <p className="text-sm text-(--t-text-secondary)">{t("database.tools.er.desktopOnly")}</p>
-      </div>
-    );
-  }
+  if (props.layout === "mobile") return <DesktopOnlyNote data-er-desktop-only text={t("database.tools.er.desktopOnly")} />;
   return <ErDiagram {...props} />;
 }
 

@@ -2,23 +2,26 @@ import type { ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import type { Connection } from "@/types";
 import type { DbTableDetails, DbTriggerNode } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
-import { activeTab, schemaOf, useDatabaseStore, useDbConnected, type DbSessionState } from "@/stores/databaseStore";
+import { activeTab, activeTransaction, schemaOf, useDatabaseStore, useDbConnected, type DbSessionState } from "@/stores/databaseStore";
+import { useDatabaseDesignStore, useDesign } from "@/stores/databaseDesignStore";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
-import { CONSTRAINT_ICON, TRIGGER_ICON, indexIcon, tableTriggers } from "@/lib/database/schemaObjects";
-import { DB_TOOLS, toolUnavailable } from "@/lib/database/tools";
+import { CONSTRAINT_ICON, indexIcon, tableTriggers } from "@/lib/database/schemaObjects";
+import { DB_TOOLS, designUnavailable, toolUnavailable } from "@/lib/database/tools";
 import { writeClipboard } from "@/utils/clipboard";
 import { formatNumber } from "@/utils/localeFormat";
 import { SqlPreview } from "./SqlEditor";
 import { columnIcon } from "./SchemaTreeRow";
-import { DetailSections, ReloadButton, detailsScroll, type Layout, type Section } from "./detailSections";
+import { DetailSections, ReloadButton, detailsScroll, triggersSection, type Layout, type Section } from "./detailSections";
 import { RelationsView, relationsSummary } from "./RelationsView";
 import { tabShowsView } from "./tableViews";
+import { TableDesigner } from "../designer/TableDesigner";
 
 const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ") || null;
 
@@ -69,11 +72,7 @@ function sections(t: TFunction, details: DbTableDetails, triggers: DbTriggerNode
         note: c.definition,
       })),
     },
-    {
-      key: "triggers",
-      heads: [head("name"), head("timing"), "", ""],
-      items: triggers.map((tr) => ({ key: tr.name, icon: TRIGGER_ICON, name: tr.name, detail: tr.timing, flags: [], note: null })),
-    },
+    triggersSection(t, triggers),
   ];
 }
 
@@ -112,14 +111,28 @@ function Ddl({ ddl, engine, layout }: { ddl: string; engine: DbSessionState["eng
 /** `reason` greys the action out and says why. */
 export interface ViewAction { key: string; icon: string; label: string; title?: string; disabled: boolean; reason?: string; onClick: () => void }
 
-export function useViewActions(sessionId: string, session: DbSessionState, mobile: boolean): ViewAction[] {
+export function useViewActions(sessionId: string, session: DbSessionState, mobile: boolean, readOnly: boolean): ViewAction[] {
   const { t } = useTranslation();
   const addTab = useDatabaseStore((s) => s.addTab);
   const openTool = useDatabaseStore((s) => s.openTool);
+  const edit = useDatabaseDesignStore((s) => s.edit);
   const connected = useDbConnected(sessionId);
   const { copied, flash } = useCopiedFlash(1500);
   const tab = activeTab(session);
   const ddl = tab.details?.ddl ?? null;
+  if (tab.view === "structure") {
+    const why = designUnavailable({
+      engine: session.engine, readOnly, connected, mobile, view: tabShowsView(session), transaction: activeTransaction(session) !== null,
+    });
+    return [{
+      key: "design",
+      icon: "lucide:pencil",
+      label: t("database.design.edit"),
+      disabled: !tab.details,
+      reason: why ? t(why) : undefined,
+      onClick: () => edit(sessionId, tab.id),
+    }];
+  }
   if (tab.view === "relations") {
     const why = toolUnavailable("er-diagram", { engine: session.engine, readOnly: false, connected, mobile })
       ?? (tabShowsView(session) ? "database.table.relations.viewHasNone" : null);
@@ -152,8 +165,8 @@ export function useViewActions(sessionId: string, session: DbSessionState, mobil
   ];
 }
 
-function DetailsHeader({ sessionId, session, summary }: { sessionId: string; session: DbSessionState; summary: string }) {
-  const actions = useViewActions(sessionId, session, false);
+function DetailsHeader({ sessionId, session, summary, readOnly }: { sessionId: string; session: DbSessionState; summary: string; readOnly: boolean }) {
+  const actions = useViewActions(sessionId, session, false, readOnly);
   return (
     <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-b-(--t-border)">
       <span className="text-xs text-(--t-text-secondary) tabular-nums whitespace-nowrap truncate">{summary}</span>
@@ -178,12 +191,14 @@ function DetailsHeader({ sessionId, session, summary }: { sessionId: string; ses
 }
 
 /** A table tab's Structure, DDL or Relations view, with its loading and error states. */
-export function TableDetailsView({ sessionId, session, layout, header = true }: {
-  sessionId: string; session: DbSessionState; layout: Layout; header?: boolean;
+export function TableDetailsView({ sessionId, session, layout, header = true, connection }: {
+  sessionId: string; session: DbSessionState; layout: Layout; header?: boolean; connection?: Connection;
 }) {
   const { t } = useTranslation();
   const dismissDetailsError = useDatabaseStore((s) => s.dismissDetailsError);
   const tab = activeTab(session);
+  const designing = !!useDesign(tab.id) && tab.view === "structure" && layout === "table";
+  if (designing && connection) return <TableDesigner sessionId={sessionId} tabId={tab.id} session={session} connection={connection} />;
   const { details, detailsLoading, view, table } = tab;
   const detailsError = tab.detailsError ?? (view === "relations" ? tab.referencesError : null);
   const triggers = table ? tableTriggers(schemaOf(session, tab.database).tree?.schemas.find((s) => s.name === table.schema), table.table) : [];
@@ -209,7 +224,7 @@ export function TableDetailsView({ sessionId, session, layout, header = true }: 
   }
   return (
     <>
-      {header && summary && <DetailsHeader sessionId={sessionId} session={session} summary={summary} />}
+      {header && summary && <DetailsHeader sessionId={sessionId} session={session} summary={summary} readOnly={!!connection?.database?.read_only} />}
       {!header && summary && view === "relations" && (
         <p data-db-relations-summary className="shrink-0 px-6 pb-1 text-sm text-(--t-text-secondary) tabular-nums">{summary}</p>
       )}

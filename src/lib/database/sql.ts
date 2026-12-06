@@ -4,6 +4,8 @@ import { DATABASE_ENGINE } from "./engines";
 
 export type StatementRange = [number, number];
 
+export const sqlScript = (statements: readonly string[]) => statements.map((s) => `${s};`).join("\n\n");
+
 export function quoteIdent(engine: DatabaseEngine, name: string): string {
   const [open, close] = DATABASE_ENGINE[engine].quotes;
   return `${open}${name.split(close).join(close + close)}${close}`;

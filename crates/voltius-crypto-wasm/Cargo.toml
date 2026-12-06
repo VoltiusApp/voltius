@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 [dependencies]
 voltius-crypto = { path = "../voltius-crypto" }
 wasm-bindgen = "0.2"
-base64 = "0.22"
+base64 = "0.23"
 # Lets the crypto crates reach crypto.getRandomValues on wasm32-unknown-unknown.
 getrandom = { version = "0.4", features = ["wasm_js"] }
 

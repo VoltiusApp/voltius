@@ -1979,6 +1979,7 @@ mod tests {
             extra: extra.map(Into::into),
             comment: None,
             collation: None,
+            default_expression: None,
         }
     }
 

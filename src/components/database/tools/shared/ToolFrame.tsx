@@ -10,6 +10,15 @@ export const CODE_BLOCK = "mx-3 p-2 overflow-x-auto rounded bg-(--t-bg-input) te
 
 type DataAttributes = { [key: `data-${string}`]: string | boolean | undefined };
 
+export function DesktopOnlyNote({ text, ...data }: { text: string } & DataAttributes) {
+  return (
+    <div {...data} className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+      <Icon icon="lucide:monitor" width={28} className="text-(--t-text-dim)" />
+      <p className="text-sm text-(--t-text-secondary)">{text}</p>
+    </div>
+  );
+}
+
 export function ToolSection({ title, className = "shrink-0", children }: { title: string; className?: string; children: ReactNode }) {
   return (
     <section className={`flex flex-col ${className}`}>
@@ -135,9 +144,9 @@ export function ToolChoice({ checked, label, detail, blocked, danger, onPick, ..
   );
 }
 
-export function WarnLine({ children, className = "", ...data }: { children: ReactNode; className?: string } & DataAttributes) {
+export function WarnLine({ children, className = "", danger, ...data }: { children: ReactNode; className?: string; danger?: boolean } & DataAttributes) {
   return (
-    <p {...data} className={`flex items-start gap-1.5 text-xs text-(--t-status-warning) ${className}`}>
+    <p {...data} className={`flex items-start gap-1.5 text-xs ${danger ? "text-(--t-status-error)" : "text-(--t-status-warning)"} ${className}`}>
       <Icon icon="lucide:triangle-alert" width={12} className="shrink-0 mt-0.5" />
       <span className="min-w-0 wrap-break-word">{children}</span>
     </p>

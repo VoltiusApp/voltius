@@ -5,6 +5,7 @@ use uuid::Uuid;
 use crate::{
     metrics::{local::LocalMetrics, remote::RemoteMetricsState, stream::MetricsStreamManager},
     ssh::session::SessionManager,
+    sysinfo_support::or_warn,
 };
 
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
@@ -48,7 +49,9 @@ pub async fn metrics_start(
     } else {
         let app = app.clone();
         tokio::spawn(async move {
-            let mut metrics = LocalMetrics::new();
+            let Some(mut metrics) = or_warn(LocalMetrics::new(), "metrics") else {
+                return;
+            };
             tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
             loop {
                 let snap = metrics.snapshot();

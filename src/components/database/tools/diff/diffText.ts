@@ -41,8 +41,17 @@ export function changeText(t: TFunction, change: DbSchemaChange): string {
 }
 
 export function noteText(t: TFunction, note: DbDiffNote): string {
-  const { kind, ...params } = note;
-  return t(`database.schemaDiff.note.${kind}`, params);
+  const key = `database.schemaDiff.note.${note.kind}`;
+  switch (note.kind) {
+    case "dependentViews":
+      return t(key, { views: note.views.join(", ") });
+    case "sqliteRebuildLoses":
+      return t(key, { features: note.features.join(", ") });
+    case "referencedFromOtherSchemas":
+      return t(key, { tables: note.tables.join(", ") });
+    default:
+      return t(key, note);
+  }
 }
 
 export const noSqlText = (t: TFunction, reason: DbNoSqlReason | null) =>

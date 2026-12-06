@@ -1439,7 +1439,8 @@ mod docker_harness {
             "exec", "-i", &host.0, "tmux", "-L", "t", "-C", "attach", "-t", "s",
         ];
         let session = ControlSession::new("s".into(), 80, 24, colors);
-        let mut parser = vt100::Parser::new(24, 80, 100_000);
+        let size = |n| std::num::NonZeroU16::new(n).unwrap();
+        let mut parser = vt100::Parser::new(size(24), size(80), 100_000);
         let mut started = Vec::new();
         for action in drive(&args, session, b"\x1bP1000p", settle) {
             match action {

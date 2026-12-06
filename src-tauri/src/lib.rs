@@ -53,6 +53,7 @@ mod sftp;
 mod shell_integration;
 mod ssh;
 mod storage;
+mod sysinfo_support;
 mod system_auth;
 mod system_bars;
 mod terminal_kbd;
@@ -624,6 +625,8 @@ pub fn run() {
             database::db_edit_source,
             database::db_describe_table,
             database::db_table_references,
+            database::db_design_plan,
+            database::db_design_apply,
             database::db_schema_snapshot,
             database::db_object_definition,
             database::db_table_rows,
