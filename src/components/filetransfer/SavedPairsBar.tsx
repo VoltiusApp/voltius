@@ -7,6 +7,7 @@ import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useMyDevices } from "@/services/myDevices";
+import { useWslDistros } from "@/hooks/useWslDistros";
 import {
   PAIR_SIDES, resolveHost, sameEndpoint, savedPairs,
   type HostSources, type PairEnds, type PairSide, type SavedPair,
@@ -46,6 +47,7 @@ export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
   const remove = useSftpPairsStore((s) => s.remove);
   const connections = useAllConnections();
   const devices = useMyDevices();
+  const wslDistros = useWslDistros();
   const pairs = useMemo(() => savedPairs(rows), [rows]);
   const [menu, setMenu] = useState<{ pair: SavedPair; x: number; y: number } | null>(null);
 
@@ -92,7 +94,7 @@ export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
             </span>
           );
         }
-        const hosts = pairHosts(pair, { connections, devices });
+        const hosts = pairHosts(pair, { connections, devices, wslDistros });
         return (
           <button
             key={pair.id}

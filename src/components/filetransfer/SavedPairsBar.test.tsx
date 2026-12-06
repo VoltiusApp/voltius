@@ -2,7 +2,7 @@ import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Connection } from "@/types";
 
-const h = vi.hoisted(() => ({ connections: [] as { id: string; name: string }[], teamIds: new Set<string>() }));
+const h = vi.hoisted(() => ({ connections: [] as { id: string; name: string }[], teamIds: new Set<string>(), wslDistros: [] as string[] }));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -12,6 +12,7 @@ vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/services/sync", () => ({ scheduleSync: vi.fn() }));
 vi.mock("@/hooks/useAllConnections", () => ({ useAllConnections: () => h.connections }));
 vi.mock("@/services/myDevices", () => ({ useMyDevices: () => [], routeLabel: () => "" }));
+vi.mock("@/hooks/useWslDistros", () => ({ useWslDistros: () => h.wslDistros }));
 vi.mock("@/services/teamConnectionIds", () => ({ isTeamConnection: (id: string) => h.teamIds.has(id) }));
 
 import { SavedPairsBar } from "./SavedPairsBar";
@@ -36,6 +37,7 @@ const menuOn = (name: string) => fireEvent.contextMenu(screen.getByRole("button"
 beforeEach(() => {
   h.connections = [{ id: "c-dev", name: "dev" }, { id: "c-deploy", name: "deploy" }];
   h.teamIds = new Set();
+  h.wslDistros = [];
   onOpen.mockClear();
   onRenaming.mockClear();
   useSftpPairsStore.setState({ rows: {} });
@@ -73,6 +75,16 @@ test("a pair whose host this device lacks cannot be opened, and says why", () =>
   expect(onOpen).not.toHaveBeenCalled();
   expect(chip.getAttribute("aria-disabled")).toBe("true");
   expect(chip.title).toBe("fileTransfer.pairs.hostUnavailable");
+});
+
+test("a pair on a WSL distro this machine lacks cannot be opened", () => {
+  useSftpPairsStore.getState().save({ ...home, left: { kind: "local", wslDistro: "Ubuntu", path: "/home/u" } });
+  bar();
+
+  fireEvent.click(screen.getByRole("button", { name: "Backups" }));
+
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Backups" }).getAttribute("aria-disabled")).toBe("true");
 });
 
 test("the pair the panes are showing is marked", () => {

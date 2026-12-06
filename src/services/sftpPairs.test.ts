@@ -75,12 +75,14 @@ test("a shown host and the endpoint saved from it are the same place", () => {
 });
 
 test("an endpoint resolves to a host this device has, or to nothing", () => {
-  const sources = { connections: [connection("c-dev")], devices: [device] };
+  const sources = { connections: [connection("c-dev")], devices: [device], wslDistros: ["Ubuntu"] };
   expect(resolveHost(dev.left, sources)).toEqual({ kind: "remote", connection: connection("c-dev") });
   expect(resolveHost(dev.right, sources)).toBeNull();
   expect(resolveHost({ kind: "device", deviceId: "d1" }, sources)).toEqual({ kind: "device", device });
   expect(resolveHost({ kind: "device", deviceId: "other" }, sources)).toBeNull();
   expect(resolveHost({ kind: "local", wslDistro: "Ubuntu" }, sources)).toEqual({ kind: "local", wslDistro: "Ubuntu" });
+  expect(resolveHost({ kind: "local", wslDistro: "Debian" }, sources)).toBeNull();
+  expect(resolveHost({ kind: "local" }, { ...sources, wslDistros: [] })).toEqual({ kind: "local" });
 });
 
 test("a pair names a team host when either side is one", () => {

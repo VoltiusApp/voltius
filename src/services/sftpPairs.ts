@@ -89,11 +89,12 @@ export const sameEndpoint = (a: PairEndpoint, b: PairEndpoint): boolean => sameH
 export interface HostSources {
   connections: Connection[];
   devices: MyDevice[];
+  wslDistros: string[];
 }
 
 /** The host an endpoint names, or null when this device does not have it. */
-export function resolveHost(ref: HostRef, { connections, devices }: HostSources): HostChoice | null {
-  if (ref.kind === "local") return local(ref.wslDistro);
+export function resolveHost(ref: HostRef, { connections, devices, wslDistros }: HostSources): HostChoice | null {
+  if (ref.kind === "local") return !ref.wslDistro || wslDistros.includes(ref.wslDistro) ? local(ref.wslDistro) : null;
   if (ref.kind === "device") {
     const device = devices.find((d) => d.deviceId === ref.deviceId);
     return device ? { kind: "device", device } : null;
