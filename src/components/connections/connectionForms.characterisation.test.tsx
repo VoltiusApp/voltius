@@ -122,17 +122,22 @@ vi.mock("@/services/ssh", () => ({ sshDetectDistroDirect: vi.fn(async () => "deb
 vi.mock("@/services/serial", () => ({ serialListPorts: () => h.serialListPorts() }));
 vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: () => ({}) }));
 vi.mock("@/services/auditReporter", () => ({ reportAuditClientEvent: vi.fn() }));
-vi.mock("@/services/pgpass", () => ({
-  dbPgpassEntries: async () => ({
-    path: "/home/u/.pgpass",
-    found: true,
-    entries: [
-      { host: "localhost", port: null, database: null, user: "app" },
-      { host: "db.internal", port: 5432, database: "orders", user: "app" },
-    ],
-  }),
-  dbPgpassPassword: async () => "pw",
-}));
+vi.mock("./PgpassPanel", async () => {
+  const { pgpassConnection } = await import("@/lib/database/pgpass");
+  const entries = [
+    { host: "localhost", port: null, database: null, user: "app" },
+    { host: "db.internal", port: 5432, database: "orders", user: "app" },
+  ];
+  return {
+    PgpassPanel: ({ socketPath, onPick }: { socketPath?: string; onPick: (c: unknown) => void }) => (
+      <div>
+        {entries.map((e) => (
+          <button key={e.host} onClick={() => onPick(pgpassConnection(e, "pw", socketPath))}>{`pick ${e.host}`}</button>
+        ))}
+      </div>
+    ),
+  };
+});
 
 vi.mock("@/components/shared/TagSelector", () => ({
   default: ({ value, vaultId, onChange }: { value: string[]; vaultId: string; onChange: (v: string[]) => void }) => (
@@ -973,18 +978,15 @@ test("a pasted socket URL opens the socket route", () => {
   expect(socketInput()!.value).toBe("/var/run/postgresql");
 });
 
-test("a .pgpass entry libpq uses for the socket keeps the socket path, another host leaves the socket route", async () => {
+test("a .pgpass entry libpq uses for the socket keeps the socket path, another host leaves the socket route", () => {
   renderSsh({ initial: conn({ connection_type: "database", host: "/var/run/postgresql", port: 5432, database: { engine: "postgres" } }) });
-  const settle = () => act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
-  const pick = async (name: string) => {
+  const pick = (name: string) => {
     fireEvent.click(screen.getByText("database.form.pgpassImport"));
-    await settle();
     fireEvent.click(screen.getByText(name));
-    await settle();
   };
-  await pick("app@localhost");
+  pick("pick localhost");
   expect(socketInput()!.value).toBe("/var/run/postgresql");
-  await pick("app@db.internal");
+  pick("pick db.internal");
   expect(socketInput()).toBeNull();
   expect(tcpHostInput().value).toBe("db.internal");
 });
