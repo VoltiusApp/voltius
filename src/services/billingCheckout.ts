@@ -3,6 +3,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { appFetch } from "@/services/http";
 import { checkoutRequiresEmailVerification } from "@/utils/emailVerification";
 import { CAN_OPEN_CHECKOUT } from "@/services/distribution";
+import { openPortal } from "@/utils/billing";
 
 export const EMAIL_VERIFICATION_REQUIRED_EVENT = "voltius:email-verification-required";
 
@@ -42,6 +43,11 @@ export async function openBillingCheckout(plan: BillingPlan, options: CheckoutOp
   const body = await readResponseBody(res);
 
   if (!res.ok) {
+    if (res.status === 409 && (body as { error?: unknown } | null)?.error === "ALREADY_SUBSCRIBED") {
+      if (plan === "pro") return false;
+      await openPortal({ upgrade: plan });
+      return true;
+    }
     if (checkoutRequiresEmailVerification(res.status, body)) {
       window.dispatchEvent(new CustomEvent(EMAIL_VERIFICATION_REQUIRED_EVENT));
     }

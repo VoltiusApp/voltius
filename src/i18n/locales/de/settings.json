@@ -639,6 +639,7 @@
         "buyAndInvite_other": "{{count}} Plätze kaufen und einladen",
         "errorNotConnected": "Nicht mit dem Server verbunden",
         "errorNoSubscription": "Kein aktives Abo gefunden",
+        "errorSeatsBelowMembers": "Du hast {{used}} Mitglieder. Entferne Mitglieder, bevor du unter {{used}} Plätze gehst.",
         "errorUpdateSeats": "Plätze konnten nicht aktualisiert werden: {{status}}"
       }
     },

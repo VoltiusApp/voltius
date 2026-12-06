@@ -649,6 +649,7 @@
         "buyAndInvite_other": "Koupit {{count}} míst a pozvat",
         "errorNotConnected": "Nepřipojeno k serveru",
         "errorNoSubscription": "Nebylo nalezeno aktivní předplatné",
+        "errorSeatsBelowMembers": "Máte {{used}} členů. Odeberte členy, než klesnete pod {{used}} míst.",
         "errorUpdateSeats": "Místa se nepodařilo aktualizovat: {{status}}"
       }
     },

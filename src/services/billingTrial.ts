@@ -1,5 +1,5 @@
 // Trials are granted by the server (POST /v1/billing/trial); the client only shows them.
-// Must match the free-trial length configured on the Teams LemonSqueezy variants.
+// Must match the free-trial length configured on the Teams Stripe variants.
 export const TEAMS_TRIAL_DAYS = 14;
 
 // USD per seat per month; keep in step with web/shared/plans.ts (annualPrice / monthlyPrice).

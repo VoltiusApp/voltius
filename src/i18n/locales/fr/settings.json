@@ -644,6 +644,7 @@
         "buyAndInvite_other": "Acheter {{count}} postes et inviter",
         "errorNotConnected": "Non connecté au serveur",
         "errorNoSubscription": "Aucun abonnement actif trouvé",
+        "errorSeatsBelowMembers": "Vous avez {{used}} membres. Retirez des membres avant de descendre sous {{used}} sièges.",
         "errorUpdateSeats": "Échec de la mise à jour des postes : {{status}}"
       }
     },
