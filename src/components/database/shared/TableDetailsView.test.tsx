@@ -11,11 +11,12 @@ vi.mock("./SqlEditor", () => ({ SqlPreview: () => null }));
 import type { DbTableDetails } from "@/services/database";
 import { useDatabaseStore } from "@/stores/databaseStore";
 import { schemaNode } from "@/lib/database/schemaTestFixtures";
+import { column } from "@/lib/database/erTestFixtures";
 import { ID, seedSchemas } from "./filterTestFixtures";
 import { TableDetailsView } from "./TableDetailsView";
 
 const details: DbTableDetails = {
-  columns: [{ name: "id", type_name: "int4", nullable: false, primary_key: true, default: null, extra: null, comment: null }],
+  columns: [column("id", { type_name: "int4", primary_key: true })],
   indexes: [],
   constraints: [],
   comment: null,

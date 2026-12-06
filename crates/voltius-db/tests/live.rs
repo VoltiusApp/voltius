@@ -2,15 +2,17 @@ use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use voltius_db::{
     compare, connect, copy_into, copy_source, copy_target, data_diff, data_diff_merge,
-    data_diff_source, data_diff_target, dump, export_table, import_table, incoming_keys, plan_copy,
-    quote_ident, snapshot, sql_literal, Change, ChangeKind, Collected, Condition, ConnectOptions,
-    ConstraintKind, ConstraintTarget, CopyMode, CopyNote, CopyPlan, CopyRequest, CopySummary,
-    CsvFormat, DataDiffRequest, DataDiffSummary, DbError, DbErrorKind, DiffEntry, DiffKind,
-    DumpObject, DumpRequest, EditTarget, Engine, ExecOptions, ExportFormat, FilterOp, ImportColumn,
-    ImportRequest, IncomingKey, ObjectKind, ObjectRef, Origin, RestoreOptions, RestoreProgress,
-    RestoreScript, RestoreSummary, RoutineKind, RowChange, RowDiffKind, RowFilter, RowValues,
-    RowsRequest, SchemaDiff, SchemaNode, SchemaSnapshot, SchemaTree, Session, SortKey, TableKind,
-    TableRef, TlsMode, TlsOptions, Transport, TxState, Value, ValueKind,
+    data_diff_source, data_diff_target, design_apply, design_plan, dump, export_table,
+    import_table, incoming_keys, normalise_type, plan_copy, quote_ident, snapshot, sql_literal,
+    Change, ChangeKind, Collected, Condition, ConnectOptions, ConstraintKind, ConstraintTarget,
+    CopyMode, CopyNote, CopyPlan, CopyRequest, CopySummary, CsvFormat, DataDiffRequest,
+    DataDiffSummary, DbError, DbErrorKind, DesignColumn, DesignConstraint, DesignIndex,
+    DesignOutcome, DesignPlan, DiffEntry, DiffKind, DumpObject, DumpRequest, EditTarget, Engine,
+    ExecOptions, ExportFormat, FilterOp, ImportColumn, ImportRequest, IncomingKey, ObjectKind,
+    ObjectRef, Origin, RestoreOptions, RestoreProgress, RestoreScript, RestoreSummary, RoutineKind,
+    RowChange, RowDiffKind, RowFilter, RowValues, RowsRequest, SchemaDiff, SchemaNode,
+    SchemaSnapshot, SchemaTree, Session, SortKey, TableDesign, TableDetails, TableKind, TableRef,
+    TlsMode, TlsOptions, Transport, TxState, Value, ValueKind,
 };
 
 struct Case {
@@ -1548,6 +1550,7 @@ async fn check_describe(session: &mut dyn Session) {
     );
     check_foreign_key_target(session, &table.schema).await;
     check_incoming_keys(session, &table.schema).await;
+    check_design(session, &table.schema).await;
     let missing = TableRef {
         table: "voltius_live_missing".into(),
         ..table
@@ -1690,6 +1693,303 @@ async fn check_incoming_keys(session: &mut dyn Session, schema: &str) {
     ] {
         collect(session, &format!("DROP TABLE {table}"), EXEC).await;
     }
+}
+
+const DESIGNED: [&str; 2] = ["voltius_live_design_child", "voltius_live_design_parent"];
+
+async fn drop_designed(session: &mut dyn Session) {
+    for table in DESIGNED {
+        collect(session, &format!("DROP TABLE IF EXISTS {table}"), EXEC).await;
+    }
+}
+
+fn design_column(name: &str, type_name: &str, nullable: bool) -> DesignColumn {
+    DesignColumn {
+        original: None,
+        name: name.into(),
+        type_name: type_name.into(),
+        nullable,
+        default: None,
+        identity: false,
+        comment: None,
+    }
+}
+
+fn identity_column() -> DesignColumn {
+    DesignColumn {
+        identity: true,
+        ..design_column("id", "INT", false)
+    }
+}
+
+fn design_constraint(kind: ConstraintKind, name: &str, columns: &[&str]) -> DesignConstraint {
+    DesignConstraint {
+        original: None,
+        kind,
+        name: Some(name.into()),
+        columns: columns.iter().map(|c| (*c).to_owned()).collect(),
+        references: None,
+        expression: None,
+    }
+}
+
+fn design_index(name: &str, column: &str) -> DesignIndex {
+    DesignIndex {
+        original: None,
+        name: name.into(),
+        columns: vec![column.into()],
+        unique: false,
+    }
+}
+
+fn new_design(
+    table: TableRef,
+    columns: Vec<DesignColumn>,
+    constraints: Vec<DesignConstraint>,
+) -> TableDesign {
+    TableDesign {
+        table,
+        original: None,
+        base_ddl: None,
+        comment: None,
+        columns,
+        constraints,
+        indexes: Vec::new(),
+    }
+}
+
+// As each engine's catalog spells them back, so a plan made again finds them unchanged.
+struct Spelled {
+    check: &'static str,
+    checked: &'static [&'static str],
+    zero: &'static str,
+}
+
+fn spelled(engine: Engine) -> Spelled {
+    let (check, checked): (_, &[&str]) = match engine {
+        Engine::Postgres => ("amount >= 0", &["amount"]),
+        Engine::Mysql => ("(`amount` >= 0)", &[]),
+        Engine::Mariadb => ("`amount` >= 0", &[]),
+        Engine::Mssql | Engine::Sqlite => ("[amount]>=(0)", &[]),
+    };
+    let zero = if engine == Engine::Mssql {
+        "((0))"
+    } else {
+        "0"
+    };
+    Spelled {
+        check,
+        checked,
+        zero,
+    }
+}
+
+/// `design` as the designer opens it again on `details`: each item points at its namesake.
+fn anchored(design: TableDesign, details: &TableDetails) -> TableDesign {
+    let at = |found: Option<usize>| found.map(|i| i as u32);
+    let mut design = TableDesign {
+        original: Some(design.table.table.clone()),
+        base_ddl: Some(details.ddl.clone()),
+        ..design
+    };
+    for column in &mut design.columns {
+        let found = details.columns.iter().position(|c| c.name == column.name);
+        column.original = at(found);
+    }
+    for constraint in &mut design.constraints {
+        let primary = constraint.kind == ConstraintKind::PrimaryKey;
+        let found = details
+            .constraints
+            .iter()
+            .position(|c| c.kind == constraint.kind && (primary || c.name == constraint.name));
+        constraint.original = at(found);
+    }
+    for index in &mut design.indexes {
+        let found = details.indexes.iter().position(|i| i.name == index.name);
+        index.original = at(found);
+    }
+    design
+}
+
+async fn planned(session: &mut dyn Session, design: &TableDesign) -> DesignPlan {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    design_plan(session, design, &cancel).await.unwrap()
+}
+
+async fn designed(session: &mut dyn Session, design: &TableDesign) -> TableDetails {
+    let engine = session.engine();
+    let plan = planned(session, design).await;
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    assert_eq!(plan.blocked, None, "{engine:?}: {plan:#?}");
+    let outcome = design_apply(session, design, &plan.statements, &cancel).await;
+    let done = DesignOutcome {
+        done: plan.statements.len() as u32,
+        ..DesignOutcome::default()
+    };
+    assert_eq!(outcome.unwrap(), done, "{engine:?}: {:#?}", plan.statements);
+    session.describe_table(&design.table).await.unwrap()
+}
+
+fn assert_designed(engine: Engine, design: &TableDesign, details: &TableDetails) {
+    let column = |name: &str, type_name: &str, nullable: bool, comment: &Option<String>| {
+        let type_name = normalise_type(engine, type_name);
+        (name.to_owned(), type_name, nullable, comment.clone())
+    };
+    let wanted = design.columns.iter();
+    let wanted: Vec<_> = wanted
+        .map(|c| column(&c.name, &c.type_name, c.nullable, &c.comment))
+        .collect();
+    let found = details.columns.iter();
+    let found: Vec<_> = found
+        .map(|c| column(&c.name, &c.type_name, c.nullable, &c.comment))
+        .collect();
+    assert_eq!(found, wanted, "{engine:?}: {details:#?}");
+    let constraint =
+        |kind: ConstraintKind, columns: &[String]| (format!("{kind:?}"), columns.to_vec());
+    let mut wanted: Vec<_> = design
+        .constraints
+        .iter()
+        .map(|c| constraint(c.kind, &c.columns))
+        .collect();
+    let mut found: Vec<_> = details
+        .constraints
+        .iter()
+        .map(|c| constraint(c.kind, &c.columns))
+        .collect();
+    wanted.sort();
+    found.sort();
+    assert_eq!(found, wanted, "{engine:?}: {details:#?}");
+    let keys: Vec<&str> = details
+        .constraints
+        .iter()
+        .filter_map(|c| c.name.as_deref())
+        .collect();
+    let own = details
+        .indexes
+        .iter()
+        .filter(|i| !i.primary && !keys.contains(&i.name.as_str()));
+    let own: Vec<&str> = own.map(|i| i.name.as_str()).collect();
+    let wanted: Vec<&str> = design.indexes.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(own, wanted, "{engine:?}: {details:#?}");
+    assert_eq!(details.comment, design.comment, "{engine:?}");
+}
+
+async fn check_design(session: &mut dyn Session, schema: &str) {
+    use ConstraintKind::{Check, ForeignKey, PrimaryKey, Unique};
+    let engine = session.engine();
+    if engine == Engine::Sqlite {
+        return;
+    }
+    drop_designed(session).await;
+    let [child, parent] = DESIGNED;
+    let table = |name: &str| TableRef {
+        schema: schema.into(),
+        table: name.into(),
+        qualify: true,
+    };
+    let spelled = spelled(engine);
+    let columns = vec![
+        identity_column(),
+        design_column("code", "VARCHAR(10)", false),
+        DesignColumn {
+            comment: Some("display name".into()),
+            ..design_column("label", "VARCHAR(40)", true)
+        },
+        design_column("amount", "INT", true),
+        design_column("weight", "INT", true),
+    ];
+    let constraints = vec![
+        design_constraint(PrimaryKey, "voltius_live_design_parent_pk", &["id"]),
+        design_constraint(Unique, "voltius_live_design_parent_code", &["code"]),
+        DesignConstraint {
+            expression: Some(spelled.check.into()),
+            ..design_constraint(Check, "voltius_live_design_parent_amount", spelled.checked)
+        },
+    ];
+    let designed_parent = TableDesign {
+        comment: Some("designed parent".into()),
+        indexes: vec![design_index("voltius_live_design_by_label", "label")],
+        ..new_design(table(parent), columns, constraints)
+    };
+    let created = designed(session, &designed_parent).await;
+    assert_designed(engine, &designed_parent, &created);
+    let target = ConstraintTarget {
+        schema: schema.into(),
+        table: parent.into(),
+        columns: vec!["code".into()],
+        on_delete: Some("CASCADE".into()),
+        on_update: None,
+    };
+    let key = DesignConstraint {
+        references: Some(target),
+        ..design_constraint(
+            ForeignKey,
+            "voltius_live_design_child_parent",
+            &["parent_code"],
+        )
+    };
+    let columns = vec![
+        identity_column(),
+        design_column("parent_code", "VARCHAR(10)", false),
+    ];
+    let primary = design_constraint(PrimaryKey, "voltius_live_design_child_pk", &["id"]);
+    let designed_child = new_design(table(child), columns, vec![primary, key]);
+    let child_details = designed(session, &designed_child).await;
+    assert_designed(engine, &designed_child, &child_details);
+    let filled = format!(
+        "INSERT INTO {parent} (code, label, amount, weight) \
+         VALUES ('a', 'x', 1, 1), ('b', 'y', 2, 2)"
+    );
+    collect(session, &filled, EXEC).await;
+    let filled = format!("INSERT INTO {child} (parent_code) VALUES ('a'), ('b')");
+    collect(session, &filled, EXEC).await;
+
+    // SQL Server retypes a key column only by lifting the key around it.
+    let retyped = if engine == Engine::Mssql {
+        "weight"
+    } else {
+        "id"
+    };
+    let mut altered = anchored(designed_parent, &created);
+    for column in &mut altered.columns {
+        if column.name == "label" {
+            column.name = "title".into();
+        }
+        if column.name == retyped {
+            column.type_name = "BIGINT".into();
+        }
+    }
+    altered.columns.push(DesignColumn {
+        default: Some(spelled.zero.into()),
+        ..design_column("qty", "INT", false)
+    });
+    altered.indexes = vec![design_index("voltius_live_design_by_amount", "amount")];
+    let after = designed(session, &altered).await;
+    assert_designed(engine, &altered, &after);
+    let kept = rows(
+        session,
+        &format!("SELECT code, title, qty FROM {parent} ORDER BY code"),
+    )
+    .await;
+    let row = |code: &str, title: &str| {
+        vec![
+            Value::Text(code.into()),
+            Value::Text(title.into()),
+            Value::Int(0),
+        ]
+    };
+    assert_eq!(kept, [row("a", "x"), row("b", "y")], "{engine:?}");
+    let children = rows(
+        session,
+        &format!("SELECT parent_code FROM {child} ORDER BY parent_code"),
+    )
+    .await;
+    let code = |c: &str| vec![Value::Text(c.into())];
+    assert_eq!(children, [code("a"), code("b")], "{engine:?}");
+
+    let again = planned(session, &anchored(altered, &after)).await;
+    assert!(again.statements.is_empty(), "{engine:?}: {again:#?}");
+    drop_designed(session).await;
 }
 
 const PLAIN_SEQUENCE: (&str, &str) = (

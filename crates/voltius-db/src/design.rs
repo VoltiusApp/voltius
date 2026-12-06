@@ -233,11 +233,8 @@ fn stable_ddl(engine: Engine, ddl: &str) -> String {
 }
 
 fn stale() -> DbError {
-    refused("The table changed since the designer opened it. Reload it and try again.")
-}
-
-fn refused(message: &str) -> DbError {
-    DbError::new(DbErrorKind::Invalid, message)
+    let message = "The table changed since the designer opened it. Reload it and try again.";
+    DbError::new(DbErrorKind::Stale, message)
 }
 
 fn dependent_views_sql(engine: Engine, table: &TableRef) -> Option<String> {
@@ -529,14 +526,12 @@ pub async fn apply(
 ) -> Result<DesignOutcome, DbError> {
     let planned = plan(session, design, cancel).await?;
     if planned.blocked.is_some() {
-        return Err(refused(
-            "These changes are blocked. Review the notes in the preview.",
-        ));
+        let message = "These changes are blocked. Review the notes in the preview.";
+        return Err(DbError::new(DbErrorKind::Blocked, message));
     }
     if planned.statements != expected {
-        return Err(refused(
-            "The changes no longer match the preview. Review them again.",
-        ));
+        let message = "The changes no longer match the preview. Review them again.";
+        return Err(DbError::new(DbErrorKind::Changed, message));
     }
     let run = DesignRun {
         table: design.table.clone(),
@@ -1990,7 +1985,7 @@ mod tests {
         );
         design.base_ddl = Some("CREATE TABLE t (id TEXT);\n".into());
         let refused = plan(session.as_mut(), &design, &cancel).await.unwrap_err();
-        assert_eq!(refused.kind, DbErrorKind::Invalid);
+        assert_eq!(refused.kind, DbErrorKind::Stale);
         assert_eq!(
             refused.message,
             "The table changed since the designer opened it. Reload it and try again."
@@ -2214,7 +2209,7 @@ mod tests {
         let cancel = AtomicBool::new(false);
         let refused = apply(session.as_mut(), &design, &shown, &cancel);
         let refused = refused.await.unwrap_err();
-        assert_eq!(refused.kind, DbErrorKind::Invalid);
+        assert_eq!(refused.kind, DbErrorKind::Changed);
         assert_eq!(
             refused.message,
             "The changes no longer match the preview. Review them again."
@@ -2269,7 +2264,7 @@ mod tests {
         let lost = Note::SqliteRebuildLoses { features };
         assert_eq!(planned.blocked, Some(lost));
         let refused = apply(session.as_mut(), &design, &planned.statements, &cancel);
-        assert_eq!(refused.await.unwrap_err().kind, DbErrorKind::Invalid);
+        assert_eq!(refused.await.unwrap_err().kind, DbErrorKind::Blocked);
     }
 
     #[tokio::test]

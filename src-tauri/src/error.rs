@@ -144,6 +144,9 @@ error_codes! {
     DbCopyTableKept,
     DbCopyRefused,
     DbNotExplainable,
+    DbDesignStale,
+    DbDesignChanged,
+    DbDesignBlocked,
 }
 
 /// A lower-level failure whose cause may have an [`ErrorCode`]. The one place
@@ -331,7 +334,10 @@ impl Classify for voltius_db::DbError {
             K::Closed => Some(ErrorCode::DbClosed),
             K::Conflict => Some(ErrorCode::DbConflict),
             K::NotExplainable => Some(ErrorCode::DbNotExplainable),
-            K::Network | K::Syntax | K::NotFound | K::Unsupported | K::Invalid | K::Other => None,
+            K::Stale => Some(ErrorCode::DbDesignStale),
+            K::Changed => Some(ErrorCode::DbDesignChanged),
+            K::Blocked => Some(ErrorCode::DbDesignBlocked),
+            K::Network | K::Syntax | K::NotFound | K::Unsupported | K::Other => None,
         }
     }
 
