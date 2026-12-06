@@ -89,4 +89,21 @@ describe("TabCloseControl", () => {
     fireEvent.doubleClick(screen.getByTitle(UNLOCK));
     expect(onParentDouble).not.toHaveBeenCalled();
   });
+
+  test("a pane tab's X closes without a session, shows only on hover while inactive, and never starts a tab drag", () => {
+    const onClose = vi.fn();
+    const onParentPointer = vi.fn();
+    const { rerender } = render(
+      <div onPointerDown={onParentPointer}><TabCloseControl variant="strip" closeTitle="Close" onClose={onClose} /></div>,
+    );
+    const x = screen.getByTitle("Close");
+    expect(x.className).toContain("group-hover:opacity-100");
+    expect(x.className).toContain("hover:text-(--t-status-error)");
+    fireEvent.pointerDown(x);
+    fireEvent.click(x);
+    expect(onParentPointer).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
+    rerender(<div onPointerDown={onParentPointer}><TabCloseControl variant="strip" active closeTitle="Close" onClose={onClose} /></div>);
+    expect(screen.getByTitle("Close").className).not.toContain("opacity-0");
+  });
 });

@@ -2,6 +2,7 @@ import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { fadeMask, useTabStripScroll } from "@/hooks/useTabStripScroll";
+import { TabCloseControl } from "@/components/shared/TabCloseControl";
 
 /** A strip of tabs along the top of a pane: `leading` stays pinned, the tabs scroll, `trailing` follows them. */
 export function PaneTabStrip({ activeKey, leading, trailing, children }: {
@@ -71,17 +72,7 @@ export function PaneTab({ id, active, icon, iconClassName = "opacity-80", label,
       <Icon icon={icon} width={14} className={`shrink-0 ${iconClassName}`} />
       {dot && <span className="shrink-0" style={{ width: 6, height: 6, borderRadius: "50%", background: dot }} />}
       {children ?? <span className="truncate min-w-0">{label}</span>}
-      <button
-        type="button"
-        className={`shrink-0 ml-0.5 rounded transition-opacity ${active ? "" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
-        title={t("common.action.close")}
-        aria-label={t("common.action.close")}
-        style={{ color: "var(--t-text-dim)" }}
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => { e.stopPropagation(); onClose(); }}
-      >
-        <Icon icon="lucide:x" width={13} />
-      </button>
+      <TabCloseControl variant="strip" active={active} closeTitle={t("common.action.close")} onClose={onClose} />
     </div>
   );
 }
