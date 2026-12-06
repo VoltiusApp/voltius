@@ -158,7 +158,8 @@
       "replace": "Substituir pelos painéis atuais",
       "alreadySaved": "Estas pastas já estão guardadas como par",
       "updateNeedsSameHosts": "Abra primeiro os hosts deste par nos dois painéis",
-      "noLocalPane": "Este par usa uma pasta local, indisponível neste dispositivo"
+      "noLocalPane": "Este par usa uma pasta local, indisponível neste dispositivo",
+      "otherOs": "A pasta local deste par foi guardada noutro sistema operativo"
     },
     "queue": {
       "queued": "Em fila",

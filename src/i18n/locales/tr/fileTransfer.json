@@ -145,7 +145,8 @@
       "replace": "Geçerli panellerle değiştir",
       "alreadySaved": "Bu klasörler zaten bir çift olarak kayıtlı",
       "updateNeedsSameHosts": "Önce bu çiftin sunucularını iki panelde de açın",
-      "noLocalPane": "Bu çift, bu cihazda bulunmayan yerel bir klasör kullanıyor"
+      "noLocalPane": "Bu çift, bu cihazda bulunmayan yerel bir klasör kullanıyor",
+      "otherOs": "Bu çiftin yerel klasörü başka bir işletim sisteminde kaydedildi"
     },
     "queue": {
       "queued": "Sırada",

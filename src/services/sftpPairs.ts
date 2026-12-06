@@ -12,7 +12,8 @@ export type HostRef =
   | { kind: "remote"; connectionId: string }
   | { kind: "device"; deviceId: string };
 
-export type PairEndpoint = HostRef & { path: string };
+/** `os`: the platform a local folder was saved on, as `get_platform` names it. */
+export type PairEndpoint = HostRef & { path: string; os?: string };
 
 export interface PairBody {
   name: string;
@@ -48,7 +49,8 @@ function parseEndpoint(value: unknown): PairEndpoint | null {
   if (!value || typeof value !== "object") return null;
   const e = value as Record<string, unknown>;
   const host = parseHostRef(e);
-  return host && typeof e.path === "string" ? { ...host, path: e.path } : null;
+  if (!host || typeof e.path !== "string") return null;
+  return host.kind === "local" && typeof e.os === "string" ? { ...host, path: e.path, os: e.os } : { ...host, path: e.path };
 }
 
 function parsePair(r: Record<string, unknown>): SyncedPair | null {
@@ -77,6 +79,33 @@ export function hostRefOf(host: HostChoice): HostRef {
     : { kind: "remote", connectionId: host.connection.id };
 }
 
+/** What a pane shows, as a pair saves it: a local folder also records this machine's OS. */
+export function endpointOf(host: HostChoice, path: string, os: string | null): PairEndpoint {
+  const end = { ...hostRefOf(host), path };
+  return host.kind === "local" && !host.wslDistro && os && pathFamily(os) ? { ...end, os } : end;
+}
+
+type PathFamily = "windows" | "posix";
+
+const POSIX_PLATFORMS = new Set(["macos", "linux", "android", "ios"]);
+
+function pathFamily(os: string | null | undefined): PathFamily | undefined {
+  if (os === "windows") return "windows";
+  return os && POSIX_PLATFORMS.has(os) ? "posix" : undefined;
+}
+
+// A pair saved before `os` was recorded: a drive letter or a `\\` share is Windows, a leading `/` is not.
+const savedPathFamily = ({ os, path }: PairEndpoint): PathFamily | undefined =>
+  pathFamily(os) ?? (/^([A-Za-z]:|\\\\)/.test(path) ? "windows" : path.startsWith("/") ? "posix" : undefined);
+
+/** A local folder saved on Windows cannot open on macOS or Linux, nor the reverse. A WSL side is judged by its distro. */
+export function savedOnOtherOs(end: PairEndpoint, os: string | null): boolean {
+  if (end.kind !== "local" || end.wslDistro) return false;
+  const here = pathFamily(os);
+  const there = savedPathFamily(end);
+  return !!here && !!there && here !== there;
+}
+
 function refKey(ref: HostRef): string {
   if (ref.kind === "local") return `local:${ref.wslDistro ?? ""}`;
   return ref.kind === "device" ? `device:${ref.deviceId}` : `remote:${ref.connectionId}`;
@@ -94,6 +123,8 @@ export interface HostSources {
   connections: Connection[];
   devices: MyDevice[];
   wslDistros: string[];
+  /** This machine's platform, or null while unknown. */
+  os: string | null;
 }
 
 /** The host an endpoint names, or null when this device does not have it. */
@@ -109,11 +140,14 @@ export function resolveHost(ref: HostRef, { connections, devices, wslDistros }: 
 
 export type PairHosts = Record<PairSide, HostChoice>;
 
-/** Both hosts of a pair, or null when this device lacks one of them. */
-export function pairHosts(pair: PairEnds, sources: HostSources): PairHosts | null {
+export type PairUnavailable = "hostUnavailable" | "otherOs";
+
+/** Both hosts of a pair, or why this device cannot open it. */
+export function pairHosts(pair: PairEnds, sources: HostSources): PairHosts | PairUnavailable {
   const left = resolveHost(pair.left, sources);
   const right = resolveHost(pair.right, sources);
-  return left && right ? { left, right } : null;
+  if (!left || !right) return "hostUnavailable";
+  return PAIR_SIDES.some((side) => savedOnOtherOs(pair[side], sources.os)) ? "otherOs" : { left, right };
 }
 
 export function namesTeamHost(pair: PairEnds, isTeamConnection: (connectionId: string) => boolean): boolean {

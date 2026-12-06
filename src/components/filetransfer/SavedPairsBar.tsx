@@ -2,12 +2,13 @@ import { useMemo, useState } from "react";
 import type { TFunction } from "i18next";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import { ContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
+import { ContextMenu, menuTriggers, type ContextMenuItem, type MenuPos } from "@/components/shared/ContextMenu";
 import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useMyDevices } from "@/services/myDevices";
 import { useWslDistros } from "@/hooks/useWslDistros";
+import { usePlatform } from "@/utils/platform";
 import {
   PAIR_SIDES, pairHosts, sameEnds, savedPairs,
   type PairEnds, type PairHosts, type SavedPair,
@@ -19,7 +20,7 @@ import { pairActions } from "./pairActions";
 const whereTo = (pair: SavedPair, hosts: PairHosts, t: TFunction): string =>
   PAIR_SIDES.map((side) => `${hostPresentation(hosts[side], t).name}: ${pair[side].path}`).join("\n");
 
-const CHIP = "flex items-center gap-1.5 shrink-0 px-2 h-6 rounded-md text-xs transition-colors";
+const CHIP = "flex items-center gap-1.5 shrink-0 px-2 h-6 rounded-md text-xs transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--t-accent)";
 const PAIR_ICON = <Icon icon="lucide:arrow-left-right" width={12} className="shrink-0" />;
 
 /** The saved pairs above the two panes: a click reopens both sides where the pair points. */
@@ -37,8 +38,9 @@ export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
   const connections = useAllConnections();
   const devices = useMyDevices();
   const wslDistros = useWslDistros();
+  const os = usePlatform();
   const pairs = useMemo(() => savedPairs(rows), [rows]);
-  const [menu, setMenu] = useState<{ pair: SavedPair; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ pair: SavedPair; pos: MenuPos } | null>(null);
 
   if (pairs.length === 0) return null;
 
@@ -76,25 +78,26 @@ export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
             </span>
           );
         }
-        const hosts = pairHosts(pair, { connections, devices, wslDistros });
+        const hosts = pairHosts(pair, { connections, devices, wslDistros, os });
+        const unavailable = typeof hosts === "string";
         return (
           <button
             key={pair.id}
             type="button"
             aria-pressed={active}
-            aria-disabled={!hosts}
-            title={hosts ? whereTo(pair, hosts, t) : t("fileTransfer.pairs.hostUnavailable")}
-            className={`${CHIP} max-w-56 ${hosts ? "cursor-pointer hover-edge" : "cursor-not-allowed opacity-50"}`}
+            aria-disabled={unavailable}
+            title={unavailable ? t(`fileTransfer.pairs.${hosts}`) : whereTo(pair, hosts, t)}
+            className={`${CHIP} max-w-56 ${unavailable ? "cursor-not-allowed opacity-50" : "cursor-pointer hover-edge"}`}
             style={selectableChipStyle(active)}
-            onClick={() => hosts && onOpen(pair, hosts)}
-            onContextMenu={(e) => { e.preventDefault(); setMenu({ pair, x: e.clientX, y: e.clientY }); }}
+            onClick={() => { if (!unavailable) onOpen(pair, hosts); }}
+            {...menuTriggers((pos) => setMenu({ pair, pos }))}
           >
             {PAIR_ICON}
             <span className="truncate">{pair.name}</span>
           </button>
         );
       })}
-      {menu && <ContextMenu items={menuItems(menu.pair)} pos={menu} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu items={menuItems(menu.pair)} pos={menu.pos} onClose={() => setMenu(null)} />}
     </div>
   );
 }

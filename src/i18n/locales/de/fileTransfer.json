@@ -145,7 +145,8 @@
       "replace": "Durch die aktuellen Bereiche ersetzen",
       "alreadySaved": "Diese Ordner sind bereits als Paar gespeichert",
       "updateNeedsSameHosts": "Öffnen Sie zuerst die Hosts dieses Paares in beiden Bereichen",
-      "noLocalPane": "Dieses Paar nutzt einen lokalen Ordner, der auf diesem Gerät nicht verfügbar ist"
+      "noLocalPane": "Dieses Paar nutzt einen lokalen Ordner, der auf diesem Gerät nicht verfügbar ist",
+      "otherOs": "Der lokale Ordner dieses Paars wurde auf einem anderen Betriebssystem gespeichert"
     },
     "queue": {
       "queued": "In Warteschlange",

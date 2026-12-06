@@ -32,6 +32,7 @@ vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ onDragDropEvent: async () => () => {} }),
 }));
 vi.mock("@/lib/invoke", () => ({ invoke: vi.fn() }));
+vi.mock("@/utils/platform", async (importOriginal) => ({ ...(await importOriginal<object>()), usePlatform: () => null }));
 vi.mock("@/services/sftp", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/sftp")>()),
   sftpClose: h.sftpClose,
