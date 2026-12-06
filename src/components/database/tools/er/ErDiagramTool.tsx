@@ -78,14 +78,16 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
   const [find, setFind] = useState("");
 
   const framed = useRef<{ base: ErLayout | null; summary: DbSchemaSnapshot | null }>({ base: null, summary: null });
-  const found = useRef<string | null>(null);
+  const reframe = useRef<{ centre: string | null } | null>(null);
   useEffect(() => {
     if (!base || framed.current.base === base) return;
     framed.current.base = base;
-    const added = found.current && base.nodes.find((n) => n.id === found.current);
-    found.current = null;
+    const next = reframe.current;
+    reframe.current = null;
+    const added = next?.centre && base.nodes.find((n) => n.id === next.centre);
     const focusId = focus && erId(focus.schema, focus.table);
     if (added) centre(added);
+    else if (next && base.nodes.length > 0) fit(base);
     else if (framed.current.summary !== state.summary && base.nodes.length > 0) {
       framed.current.summary = state.summary;
       fit(base, focusId && base.nodes.some((n) => n.id === focusId) ? erNeighbours(base.edges, focusId) : undefined);
@@ -138,11 +140,12 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
   const addOffDiagram = () => {
     const first = offDiagram[0];
     if (!first) return;
-    found.current = first.id;
+    reframe.current = { centre: first.id };
     setFocused(first.id);
     store.select(tab.id, offDiagram.map((item) => item.id), true);
   };
   const toggleOnlyMatches = () => {
+    reframe.current = { centre: null };
     if (state.narrowed) store.widen(tab.id);
     else store.narrow(tab.id, all.map((item) => item.id));
   };

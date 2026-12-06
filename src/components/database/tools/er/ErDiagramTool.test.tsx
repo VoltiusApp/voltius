@@ -208,8 +208,11 @@ test("Only matches narrows the diagram to the matches and gives the earlier pick
   await drawn({ schema: "public", table: "orders" });
   const before = picked();
   search("er");
+  const view = () => document.querySelector("[data-er-canvas] svg > g")?.getAttribute("transform");
+  const framed = view();
   fireEvent.click(action("only-matches"));
   await waitFor(() => expect(nodes().sort()).toEqual(MATCHES));
+  expect(view()).not.toBe(framed);
   expect(picked()).toEqual(MATCHES.map((name) => erId("public", name)));
   expect(action("only-matches").getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(action("only-matches"));
