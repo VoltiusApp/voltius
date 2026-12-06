@@ -96,11 +96,21 @@ export interface TabStates<T> {
   dispose: (tabId: string) => Promise<boolean>;
 }
 
+export function tabRecords<T>(read: () => Record<string, T>, write: (all: Record<string, T>) => void, empty: T) {
+  return {
+    state: (tabId: string): T | undefined => read()[tabId],
+    put: (tabId: string, change: Partial<T>) => write({ ...read(), [tabId]: { ...(read()[tabId] ?? empty), ...change } }),
+    drop: (tabId: string) => {
+      const { [tabId]: _, ...rest } = read();
+      write(rest);
+    },
+  };
+}
+
 export function tabStates<T extends { phase: ToolPhase; runId: string | null }>(
   read: () => Record<string, T>, write: (all: Record<string, T>) => void, empty: T,
 ): TabStates<T> {
-  const state = (tabId: string): T | undefined => read()[tabId];
-  const put = (tabId: string, change: Partial<T>) => write({ ...read(), [tabId]: { ...(read()[tabId] ?? empty), ...change } });
+  const { state, put, drop } = tabRecords(read, write, empty);
   return {
     state,
     put,
@@ -115,8 +125,7 @@ export function tabStates<T extends { phase: ToolPhase; runId: string | null }>(
     },
     dispose: async (tabId) => {
       const current = state(tabId);
-      const { [tabId]: _, ...rest } = read();
-      write(rest);
+      drop(tabId);
       return stopToolRun(current);
     },
   };

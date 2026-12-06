@@ -868,6 +868,127 @@
         "title": "Copiar tabela",
         "description": "Copiar a estrutura e as linhas de uma tabela para outro banco de dados ou esquema, nesta conexão ou em outra"
       },
+      "monitor": {
+        "title": "Monitor do servidor",
+        "description": "Sessões ao vivo, consultas em execução e bloqueios neste servidor, com Cancelar consulta e Encerrar sessão",
+        "reason": {
+          "ownConnection": "Esta é a conexão do próprio monitor",
+          "wholeSessionOnly": "O SQL Server só consegue encerrar a sessão inteira",
+          "notRunning": "Nenhuma consulta em execução",
+          "serverThread": "Esta é uma thread do servidor"
+        },
+        "loading": "Lendo as sessões do servidor…",
+        "filter": "Filtrar sessões e bloqueios",
+        "hideIdle": "Ocultar ociosas",
+        "hideIdleSessionsOnly": "Vale só para a visualização Sessões",
+        "options": "Opções do monitor",
+        "refresh": "Atualizar",
+        "refreshTip": "Atualizar agora (F5)",
+        "refreshFailed": "Não foi possível atualizar, mostrando a última lista: {{error}}",
+        "updated": "Atualizado às {{time}}",
+        "sessionTitle": "Sessão {{id}}",
+        "sessionNotListed": "Esta sessão não está na lista",
+        "queryHidden": "Oculta",
+        "noQuery": "Sem consulta",
+        "longRunning": "Em execução há mais de um minuto",
+        "transactionAge": "Transação aberta há {{duration}}",
+        "blockedByList": "Bloqueada por {{ids}}",
+        "view": {
+          "label": "Mostrar",
+          "sessions": "Sessões {{n}}",
+          "locks": "Bloqueios {{n}}"
+        },
+        "interval": {
+          "label": "Atualização automática",
+          "off": "Desligada",
+          "every": "A cada {{duration}}"
+        },
+        "summary": {
+          "active_one": "{{n}} ativa",
+          "active_many": "{{n}} ativas",
+          "active_other": "{{n}} ativas",
+          "idle_one": "{{n}} ociosa",
+          "idle_many": "{{n}} ociosas",
+          "idle_other": "{{n}} ociosas",
+          "waiting_one": "{{n}} aguardando",
+          "waiting_many": "{{n}} aguardando",
+          "waiting_other": "{{n}} aguardando",
+          "blocked_one": "{{n}} bloqueada",
+          "blocked_many": "{{n}} bloqueadas",
+          "blocked_other": "{{n}} bloqueadas"
+        },
+        "state": {
+          "active": "Ativa",
+          "idle": "Ociosa",
+          "idleInTransaction": "Ociosa em transação",
+          "waiting": "Aguardando",
+          "background": "Segundo plano",
+          "other": "Outro"
+        },
+        "own": {
+          "monitor": "Monitor",
+          "workspace": "Voltius",
+          "workspaceTip": "Conexão desta janela ({{database}})"
+        },
+        "column": {
+          "id": "ID",
+          "user": "Usuário",
+          "database": "Banco de dados",
+          "client": "Cliente",
+          "application": "Aplicativo",
+          "state": "Estado",
+          "stateDetail": "Detalhe",
+          "running": "Duração",
+          "waiting": "Aguardando",
+          "started": "Conectada desde",
+          "query": "Consulta",
+          "actions": "Ações",
+          "session": "Sessão",
+          "object": "Objeto",
+          "mode": "Modo",
+          "status": "Situação",
+          "blockedBy": "Bloqueada por"
+        },
+        "lock": {
+          "granted": "Concedido",
+          "waiting": "Aguardando"
+        },
+        "action": {
+          "cancel": "Cancelar consulta",
+          "terminate": "Encerrar sessão"
+        },
+        "empty": {
+          "sessions": "Nenhuma sessão",
+          "sessionsFiltered": "Nenhuma sessão corresponde ao filtro",
+          "locks": "Nenhum bloqueio mantido ou aguardado",
+          "locksFiltered": "Nenhum bloqueio corresponde ao filtro"
+        },
+        "note": {
+          "onlyOwnSessions": "Só as sessões deste login são listadas: falta a ele o privilégio {{privilege}}.",
+          "queryTextHidden": "A consulta, o estado e os tempos de outros papéis estão ocultos: este login não é superusuário e não tem pg_read_all_stats.",
+          "locksUnavailable": "Não foi possível ler os bloqueios: {{message}}",
+          "locksSummaryOnly": "Bloqueios individuais não podem ser lidos aqui: cada linha é uma transação InnoDB aberta e o que ela aguarda.",
+          "lockNamesCurrentDatabase": "Os nomes dos objetos só são resolvidos no banco de dados desta conexão; objetos de outros bancos aparecem como IDs."
+        },
+        "confirm": {
+          "cancelTitle": "Cancelar esta consulta?",
+          "terminateTitle": "Encerrar esta sessão?",
+          "cancelMessage": "Só a instrução em execução para; a conexão continua aberta.",
+          "terminateMessage": "A conexão fecha e a transação aberta dela é revertida.",
+          "host": "Em {{name}}",
+          "busy": "Enviando…",
+          "workspace": {
+            "cancel": "As abas desta janela usam esta conexão ({{database}}): a consulta em execução nela para com um erro.",
+            "terminate": "As abas desta janela usam esta conexão ({{database}}): a transação aberta é revertida e elas se reconectam na próxima consulta."
+          }
+        },
+        "outcome": {
+          "cancel": "Consulta cancelada",
+          "terminate": "Sessão encerrada",
+          "alreadyEnded": "Essa sessão já tinha sido encerrada",
+          "notSupported": "Este servidor não consegue fazer isso para esta sessão"
+        }
+      },
       "newTable": {
         "title": "Nova tabela",
         "description": "Crie uma nova tabela: colunas, chaves e índices."

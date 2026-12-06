@@ -46,14 +46,13 @@ export function RestoreTool({ sessionId, session, tab, connection, connected, la
   const target = toolDatabaseName(session, tab, connection);
   const host = connectionDisplayName(connection);
 
-  const environment = settings?.environment;
   const extra = [
     drops > 0 && t("database.restore.dropsMessage", { count: drops, n: formatNumber(drops), database: target }),
     !options.transaction && t("database.restore.noTransactionMessage"),
   ].filter(Boolean).join(" ");
   const message = confirmMessage(t, connection, "database.restore.productionMessage", { count: statements, n, database: target }, extra);
   const ask = drops > 0 ? t("database.restore.dropsTitle") : !options.transaction ? t("database.restore.noTransactionTitle") : undefined;
-  const confirm = useProductionConfirm(environment, () => void run(sessionId, tab.id, tab.database), message, {
+  const confirm = useProductionConfirm(connection, () => void run(sessionId, tab.id, tab.database), message, {
     confirmLabel: t("database.restore.button"),
     productionTitle: t("database.restore.productionTitle"),
     ask,

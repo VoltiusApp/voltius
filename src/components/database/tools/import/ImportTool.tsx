@@ -77,11 +77,10 @@ export function ImportTool({ sessionId, session, tab, connection, connected, lay
   });
   const blocked = blockedKey && t(blockedKey);
 
-  const environment = settings?.environment;
   const effects = ref && state.effects?.key === effectsKey(tab.database, ref) ? state.effects.effects : NO_WRITE_EFFECTS;
   const warning = writeWarning(t, effects, state.replace && tableLabel ? { message: t("database.import.replaceMessage", { table: tableLabel }), table: tableLabel } : null);
   const message = confirmMessage(t, connection, "database.import.productionMessage", { table: tableLabel }, warning);
-  const confirm = useProductionConfirm(environment, () => { if (ref) void run(sessionId, tab.id, ref, tab.database); }, message, {
+  const confirm = useProductionConfirm(connection, () => { if (ref) void run(sessionId, tab.id, ref, tab.database); }, message, {
     confirmLabel: t("database.import.button"),
     productionTitle: t("database.import.productionTitle"),
     ask: state.replace ? t("database.import.replaceTitle", { table: tableLabel }) : undefined,

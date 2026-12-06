@@ -868,6 +868,127 @@
         "title": "Copier la table",
         "description": "Copier la structure et les lignes d'une table dans une autre base ou un autre schéma, sur cette connexion ou une autre"
       },
+      "monitor": {
+        "title": "Moniteur du serveur",
+        "description": "Sessions en direct, requêtes en cours et verrous sur ce serveur, avec Annuler la requête et Terminer la session",
+        "reason": {
+          "ownConnection": "C'est la connexion du moniteur lui-même",
+          "wholeSessionOnly": "SQL Server ne peut terminer que la session entière",
+          "notRunning": "Aucune requête en cours",
+          "serverThread": "C'est un thread du serveur"
+        },
+        "loading": "Lecture des sessions du serveur…",
+        "filter": "Filtrer les sessions et les verrous",
+        "hideIdle": "Masquer les inactives",
+        "hideIdleSessionsOnly": "S'applique uniquement à la vue Sessions",
+        "options": "Options du moniteur",
+        "refresh": "Actualiser",
+        "refreshTip": "Actualiser maintenant (F5)",
+        "refreshFailed": "Actualisation impossible, dernière liste affichée : {{error}}",
+        "updated": "Mis à jour à {{time}}",
+        "sessionTitle": "Session {{id}}",
+        "sessionNotListed": "Cette session n'est pas dans la liste",
+        "queryHidden": "Masquée",
+        "noQuery": "Aucune requête",
+        "longRunning": "En cours depuis plus d'une minute",
+        "transactionAge": "Transaction ouverte depuis {{duration}}",
+        "blockedByList": "Bloquée par {{ids}}",
+        "view": {
+          "label": "Afficher",
+          "sessions": "Sessions {{n}}",
+          "locks": "Verrous {{n}}"
+        },
+        "interval": {
+          "label": "Actualisation auto",
+          "off": "Désactivée",
+          "every": "Toutes les {{duration}}"
+        },
+        "summary": {
+          "active_one": "{{n}} active",
+          "active_many": "{{n}} actives",
+          "active_other": "{{n}} actives",
+          "idle_one": "{{n}} inactive",
+          "idle_many": "{{n}} inactives",
+          "idle_other": "{{n}} inactives",
+          "waiting_one": "{{n}} en attente",
+          "waiting_many": "{{n}} en attente",
+          "waiting_other": "{{n}} en attente",
+          "blocked_one": "{{n}} bloquée",
+          "blocked_many": "{{n}} bloquées",
+          "blocked_other": "{{n}} bloquées"
+        },
+        "state": {
+          "active": "Active",
+          "idle": "Inactive",
+          "idleInTransaction": "Inactive en transaction",
+          "waiting": "En attente",
+          "background": "Arrière-plan",
+          "other": "Autre"
+        },
+        "own": {
+          "monitor": "Moniteur",
+          "workspace": "Voltius",
+          "workspaceTip": "Connexion de cette fenêtre à {{database}}"
+        },
+        "column": {
+          "id": "ID",
+          "user": "Utilisateur",
+          "database": "Base de données",
+          "client": "Client",
+          "application": "Application",
+          "state": "État",
+          "stateDetail": "Détail",
+          "running": "Durée",
+          "waiting": "En attente de",
+          "started": "Connectée le",
+          "query": "Requête",
+          "actions": "Actions",
+          "session": "Session",
+          "object": "Objet",
+          "mode": "Mode",
+          "status": "Statut",
+          "blockedBy": "Bloquée par"
+        },
+        "lock": {
+          "granted": "Accordé",
+          "waiting": "En attente"
+        },
+        "action": {
+          "cancel": "Annuler la requête",
+          "terminate": "Terminer la session"
+        },
+        "empty": {
+          "sessions": "Aucune session",
+          "sessionsFiltered": "Aucune session ne correspond au filtre",
+          "locks": "Aucun verrou détenu ni attendu",
+          "locksFiltered": "Aucun verrou ne correspond au filtre"
+        },
+        "note": {
+          "onlyOwnSessions": "Seules les sessions de cet identifiant sont listées : il lui manque le privilège {{privilege}}.",
+          "queryTextHidden": "La requête, l'état et les durées des autres rôles sont masqués : cet identifiant n'est pas superutilisateur et n'a pas pg_read_all_stats.",
+          "locksUnavailable": "Lecture des verrous impossible : {{message}}",
+          "locksSummaryOnly": "Les verrous individuels ne sont pas lisibles ici : chaque ligne est une transaction InnoDB ouverte et ce qu'elle attend.",
+          "lockNamesCurrentDatabase": "Les noms d'objets ne sont résolus que dans la base de cette connexion ; ceux des autres bases s'affichent sous forme d'identifiants."
+        },
+        "confirm": {
+          "cancelTitle": "Annuler cette requête ?",
+          "terminateTitle": "Terminer cette session ?",
+          "cancelMessage": "Seule l'instruction en cours s'arrête ; la connexion reste ouverte.",
+          "terminateMessage": "La connexion se ferme et sa transaction ouverte est annulée.",
+          "host": "Sur {{name}}",
+          "busy": "Envoi…",
+          "workspace": {
+            "cancel": "Les onglets de cette fenêtre utilisent cette connexion à {{database}} : la requête qui y tourne s'arrête avec une erreur.",
+            "terminate": "Les onglets de cette fenêtre utilisent cette connexion à {{database}} : leur transaction ouverte est annulée et ils se reconnectent à leur prochaine requête."
+          }
+        },
+        "outcome": {
+          "cancel": "Requête annulée",
+          "terminate": "Session terminée",
+          "alreadyEnded": "Cette session était déjà terminée",
+          "notSupported": "Ce serveur ne peut pas faire cela pour cette session"
+        }
+      },
       "newTable": {
         "title": "Nouvelle table",
         "description": "Concevoir une nouvelle table : colonnes, clés et index."

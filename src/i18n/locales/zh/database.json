@@ -762,6 +762,119 @@
         "title": "复制表",
         "description": "将表的结构和行复制到另一个数据库或模式，可以在此连接或其他连接上"
       },
+      "monitor": {
+        "title": "服务器监视器",
+        "description": "此服务器上的实时会话、正在运行的查询和锁，可取消查询和结束会话",
+        "reason": {
+          "ownConnection": "这是监视器自己的连接",
+          "wholeSessionOnly": "SQL Server 只能结束整个会话",
+          "notRunning": "没有正在运行的查询",
+          "serverThread": "这是服务器线程"
+        },
+        "loading": "正在读取服务器会话…",
+        "filter": "筛选会话和锁",
+        "hideIdle": "隐藏空闲",
+        "hideIdleSessionsOnly": "仅适用于会话视图",
+        "options": "监视器选项",
+        "refresh": "刷新",
+        "refreshTip": "立即刷新 (F5)",
+        "refreshFailed": "刷新失败，显示上次的列表：{{error}}",
+        "updated": "更新于 {{time}}",
+        "sessionTitle": "会话 {{id}}",
+        "sessionNotListed": "此会话不在列表中",
+        "queryHidden": "已隐藏",
+        "noQuery": "无查询",
+        "longRunning": "已运行超过一分钟",
+        "transactionAge": "事务已打开 {{duration}}",
+        "blockedByList": "被 {{ids}} 阻塞",
+        "view": {
+          "label": "显示",
+          "sessions": "会话 {{n}}",
+          "locks": "锁 {{n}}"
+        },
+        "interval": {
+          "label": "自动刷新",
+          "off": "关闭",
+          "every": "每 {{duration}}"
+        },
+        "summary": {
+          "active_other": "{{n}} 个活动",
+          "idle_other": "{{n}} 个空闲",
+          "waiting_other": "{{n}} 个等待",
+          "blocked_other": "{{n}} 个被阻塞"
+        },
+        "state": {
+          "active": "活动",
+          "idle": "空闲",
+          "idleInTransaction": "事务中空闲",
+          "waiting": "等待",
+          "background": "后台",
+          "other": "其他"
+        },
+        "own": {
+          "monitor": "监视器",
+          "workspace": "Voltius",
+          "workspaceTip": "此窗口到 {{database}} 的连接"
+        },
+        "column": {
+          "id": "ID",
+          "user": "用户",
+          "database": "数据库",
+          "client": "客户端",
+          "application": "应用程序",
+          "state": "状态",
+          "stateDetail": "详情",
+          "running": "运行时间",
+          "waiting": "等待",
+          "started": "连接时间",
+          "query": "查询",
+          "actions": "操作",
+          "session": "会话",
+          "object": "对象",
+          "mode": "模式",
+          "status": "授予状态",
+          "blockedBy": "阻塞者"
+        },
+        "lock": {
+          "granted": "已授予",
+          "waiting": "等待中"
+        },
+        "action": {
+          "cancel": "取消查询",
+          "terminate": "结束会话"
+        },
+        "empty": {
+          "sessions": "没有会话",
+          "sessionsFiltered": "没有符合筛选条件的会话",
+          "locks": "没有持有或等待的锁",
+          "locksFiltered": "没有符合筛选条件的锁"
+        },
+        "note": {
+          "onlyOwnSessions": "仅列出此登录自己的会话：它缺少 {{privilege}} 权限。",
+          "queryTextHidden": "其他角色的查询、状态和时间已隐藏：此登录不是超级用户，也没有 pg_read_all_stats。",
+          "locksUnavailable": "无法读取锁：{{message}}",
+          "locksSummaryOnly": "此处无法读取单个锁：每一行是一个打开的 InnoDB 事务及其等待的内容。",
+          "lockNamesCurrentDatabase": "对象名称仅在此连接的数据库中解析；其他数据库的对象显示为 ID。"
+        },
+        "confirm": {
+          "cancelTitle": "取消此查询？",
+          "terminateTitle": "结束此会话？",
+          "cancelMessage": "只有正在运行的语句会停止；连接保持打开。",
+          "terminateMessage": "连接将关闭，其未提交的事务将回滚。",
+          "host": "在 {{name}} 上",
+          "busy": "正在发送…",
+          "workspace": {
+            "cancel": "此窗口的标签页使用这个到 {{database}} 的连接：其上正在运行的查询将以错误停止。",
+            "terminate": "此窗口的标签页使用这个到 {{database}} 的连接：它们打开的事务将回滚，并在下次查询时重新连接。"
+          }
+        },
+        "outcome": {
+          "cancel": "查询已取消",
+          "terminate": "会话已结束",
+          "alreadyEnded": "该会话已经结束",
+          "notSupported": "此服务器无法对该会话执行此操作"
+        }
+      },
       "newTable": {
         "title": "新建表",
         "description": "设计新表：列、键和索引。"

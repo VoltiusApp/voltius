@@ -815,6 +815,123 @@
         "title": "Copy table",
         "description": "Copy a table's structure and rows into another database or schema, on this connection or another"
       },
+      "monitor": {
+        "title": "Server monitor",
+        "description": "Live sessions, running queries and locks on this server, with Cancel query and End session",
+        "reason": {
+          "ownConnection": "This is the monitor's own connection",
+          "wholeSessionOnly": "SQL Server can only end the whole session",
+          "notRunning": "No query is running",
+          "serverThread": "This is a server thread"
+        },
+        "loading": "Reading the server's sessions…",
+        "filter": "Filter sessions and locks",
+        "hideIdle": "Hide idle",
+        "hideIdleSessionsOnly": "Applies to the Sessions view only",
+        "options": "Monitor options",
+        "refresh": "Refresh",
+        "refreshTip": "Refresh now (F5)",
+        "refreshFailed": "Couldn't refresh, showing the last list: {{error}}",
+        "updated": "Updated {{time}}",
+        "sessionTitle": "Session {{id}}",
+        "sessionNotListed": "This session isn't in the list",
+        "queryHidden": "Hidden",
+        "noQuery": "No query",
+        "longRunning": "Running for more than a minute",
+        "transactionAge": "Transaction open for {{duration}}",
+        "blockedByList": "Blocked by {{ids}}",
+        "view": {
+          "label": "Show",
+          "sessions": "Sessions {{n}}",
+          "locks": "Locks {{n}}"
+        },
+        "interval": {
+          "label": "Auto refresh",
+          "off": "Off",
+          "every": "Every {{duration}}"
+        },
+        "summary": {
+          "active_one": "{{n}} active",
+          "active_other": "{{n}} active",
+          "idle_one": "{{n}} idle",
+          "idle_other": "{{n}} idle",
+          "waiting_one": "{{n}} waiting",
+          "waiting_other": "{{n}} waiting",
+          "blocked_one": "{{n}} blocked",
+          "blocked_other": "{{n}} blocked"
+        },
+        "state": {
+          "active": "Active",
+          "idle": "Idle",
+          "idleInTransaction": "Idle in transaction",
+          "waiting": "Waiting",
+          "background": "Background",
+          "other": "Other"
+        },
+        "own": {
+          "monitor": "Monitor",
+          "workspace": "Voltius",
+          "workspaceTip": "This window's connection to {{database}}"
+        },
+        "column": {
+          "id": "ID",
+          "user": "User",
+          "database": "Database",
+          "client": "Client",
+          "application": "Application",
+          "state": "State",
+          "stateDetail": "Detail",
+          "running": "Running",
+          "waiting": "Waiting for",
+          "started": "Connected at",
+          "query": "Query",
+          "actions": "Actions",
+          "session": "Session",
+          "object": "Object",
+          "mode": "Mode",
+          "status": "Status",
+          "blockedBy": "Blocked by"
+        },
+        "lock": {
+          "granted": "Granted",
+          "waiting": "Waiting"
+        },
+        "action": {
+          "cancel": "Cancel query",
+          "terminate": "End session"
+        },
+        "empty": {
+          "sessions": "No sessions",
+          "sessionsFiltered": "No session matches the filter",
+          "locks": "No locks are held or awaited",
+          "locksFiltered": "No lock matches the filter"
+        },
+        "note": {
+          "onlyOwnSessions": "Only this login's own sessions are listed: it lacks the {{privilege}} privilege.",
+          "queryTextHidden": "Other roles' query, state and timings are hidden: this login is not a superuser and lacks pg_read_all_stats.",
+          "locksUnavailable": "Locks couldn't be read: {{message}}",
+          "locksSummaryOnly": "Single locks aren't readable here: each row is an open InnoDB transaction and what it waits for.",
+          "lockNamesCurrentDatabase": "Object names resolve in this connection's database only; objects of other databases show as ids."
+        },
+        "confirm": {
+          "cancelTitle": "Cancel this query?",
+          "terminateTitle": "End this session?",
+          "cancelMessage": "Only the running statement stops; the connection stays open.",
+          "terminateMessage": "The connection closes and its open transaction rolls back.",
+          "host": "On {{name}}",
+          "busy": "Sending…",
+          "workspace": {
+            "cancel": "This window's tabs use this connection to {{database}}: the query running on it stops with an error.",
+            "terminate": "This window's tabs use this connection to {{database}}: their open transaction rolls back and they reconnect on their next query."
+          }
+        },
+        "outcome": {
+          "cancel": "Query cancelled",
+          "terminate": "Session ended",
+          "alreadyEnded": "That session already ended",
+          "notSupported": "This server can't do that for this session"
+        }
+      },
       "newTable": {
         "title": "New table",
         "description": "Design a new table: columns, keys and indexes."
