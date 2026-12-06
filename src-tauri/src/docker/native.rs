@@ -889,10 +889,8 @@ tcp6       0      0 :::5432                 :::*                    LISTEN      
 tcp6       0      0 ::ffff:10.0.0.7:3306    :::*                    LISTEN      -
 tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      901/sshd: deploy
 ";
-        let shapes: Vec<_> = listeners(netstat)
-            .iter()
-            .map(|l| (shape(l), l.pid))
-            .collect();
+        let found = listeners(netstat);
+        let shapes: Vec<_> = found.iter().map(|l| (shape(l), l.pid)).collect();
         assert_eq!(
             shapes,
             [
@@ -913,7 +911,8 @@ tcp        0      0 :::5432                 :::*                    LISTEN
 tcp        0      0 127.0.0.1:3306          0.0.0.0:*               LISTEN
 tcp        0      0 10.0.0.5:41234          10.0.0.9:5432           ESTABLISHED
 ";
-        let shapes: Vec<_> = listeners(netstat).iter().map(shape).collect::<Vec<_>>();
+        let found = listeners(netstat);
+        let shapes: Vec<_> = found.iter().map(shape).collect();
         assert_eq!(
             shapes,
             [("127.0.0.1", 5432, None), ("127.0.0.1", 3306, None)]
@@ -922,7 +921,7 @@ tcp        0      0 10.0.0.5:41234          10.0.0.9:5432           ESTABLISHED
 
     #[test]
     fn the_kernel_table_is_read_without_any_tool() {
-        let proc = "\
+        let table = "\
   sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
    0: 0100007F:1538 00000000:0000 0A 00000000:00000000 00:00000000 00000000   113        0 23456 1 0000000000000000 100 0 0 10 0
    1: 0500000A:0CEA 00000000:0000 0A 00000000:00000000 00:00000000 00000000   999        0 23457 1 0000000000000000 100 0 0 10 0
@@ -932,7 +931,8 @@ tcp        0      0 10.0.0.5:41234          10.0.0.9:5432           ESTABLISHED
    1: 00000000000000000000000000000000:0599 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 23460 1 0000000000000000 100 0 0 10 0
    2: 0000000000000000FFFF00000700000A:0CEB 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 23461 1 0000000000000000 100 0 0 10 0
 ";
-        let shapes: Vec<_> = listeners(proc).iter().map(shape).collect::<Vec<_>>();
+        let found = listeners(table);
+        let shapes: Vec<_> = found.iter().map(shape).collect();
         assert_eq!(
             shapes,
             [
