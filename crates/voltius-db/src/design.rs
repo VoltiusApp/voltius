@@ -149,7 +149,8 @@ pub async fn plan(
         ..design.table.clone()
     };
     let old = session.describe_table(&table).await?;
-    if design.base_ddl.as_deref() != Some(old.ddl.as_str()) {
+    let base = design.base_ddl.as_deref().map(|d| stable_ddl(engine, d));
+    if base != Some(stable_ddl(engine, &old.ddl)) {
         return Err(stale());
     }
     let mut dependents: Vec<SnapshotObject> = Vec::new();
@@ -188,6 +189,27 @@ pub async fn plan(
     alter_plan(engine, &old, design, &dependents, views, other_schemas)
 }
 
+// MySQL's DDL carries the next AUTO_INCREMENT value, which every insert moves.
+fn stable_ddl(engine: Engine, ddl: &str) -> String {
+    const OPTION: &str = " AUTO_INCREMENT=";
+    if !is_mysql(engine) {
+        return ddl.to_owned();
+    }
+    let mut out = String::with_capacity(ddl.len());
+    let mut rest = ddl;
+    while let Some(at) = rest.find(OPTION) {
+        let after = &rest[at + OPTION.len()..];
+        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        out.push_str(&rest[..at]);
+        if digits == 0 {
+            out.push_str(OPTION);
+        }
+        rest = &after[digits..];
+    }
+    out.push_str(rest);
+    out
+}
+
 fn stale() -> DbError {
     let message = "The table changed since the designer opened it. Reload it and try again.";
     DbError::new(DbErrorKind::Invalid, message)
@@ -224,7 +246,11 @@ pub fn alter_plan(
 ) -> Result<DesignPlan, DbError> {
     let table = &design.table;
     let pairs = Pairs::new(old, design)?;
-    let (renames, after) = renamed_table(engine, old, design, &pairs);
+    let Renamed {
+        renames,
+        after,
+        dependents,
+    } = renamed_table(engine, old, design, &pairs, dependents);
     let new = wanted(engine, design, &after, &pairs);
     let snapshot = |details: &TableDetails| {
         let object = SnapshotObject {
@@ -256,7 +282,7 @@ pub fn alter_plan(
         .iter()
         .flat_map(|e| e.changes.clone())
         .collect();
-    let blocked = stale_rename(engine, &renames, &changes, &later);
+    let blocked = stale_rename(engine, &renames, &later);
     let rebuilt = |name: &str| {
         let rebuilt = |c: &Change| matches!(c, Change::Rebuilt { table, .. } if table == name);
         changes.iter().any(rebuilt)
@@ -333,12 +359,19 @@ fn own_target(design: &TableDesign, target: &ConstraintTarget) -> bool {
     target.schema == design.table.schema && target.table == original(design)
 }
 
+struct Renamed {
+    renames: Vec<Rename>,
+    after: TableDetails,
+    dependents: Vec<SnapshotObject>,
+}
+
 fn renamed_table(
     engine: Engine,
     old: &TableDetails,
     design: &TableDesign,
     pairs: &Pairs,
-) -> (Vec<Rename>, TableDetails) {
+    dependents: &[SnapshotObject],
+) -> Renamed {
     let table = &design.table;
     let mut renames = Vec::new();
     renamed(
@@ -363,14 +396,23 @@ fn renamed_table(
     for column in &mut after.columns {
         column.name = moved(&column.name);
     }
-    for constraint in &mut after.constraints {
-        constraint.columns = all_moved(&constraint.columns);
-        let own = constraint.references.as_mut();
-        if let Some(target) = own.filter(|r| own_target(design, r)) {
+    let follow = |target: &mut ConstraintTarget| {
+        if own_target(design, target) {
             target.table = table.table.clone();
             target.columns = all_moved(&target.columns);
         }
+    };
+    for constraint in &mut after.constraints {
+        constraint.columns = all_moved(&constraint.columns);
+        constraint.references.iter_mut().for_each(&follow);
     }
+    let mut dependents = dependents.to_vec();
+    let theirs = dependents
+        .iter_mut()
+        .flat_map(|d| &mut d.details.constraints);
+    theirs
+        .filter_map(|c| c.references.as_mut())
+        .for_each(&follow);
     for index in &mut after.indexes {
         index.columns = all_moved(&index.columns);
         index.included = all_moved(&index.included);
@@ -397,7 +439,11 @@ fn renamed_table(
             after.indexes[i].name = index.name.clone();
         }
     }
-    (renames, after)
+    Renamed {
+        renames,
+        after,
+        dependents,
+    }
 }
 
 fn wanted(
@@ -471,22 +517,10 @@ fn wanted(
     }
 }
 
-fn stale_rename(
-    engine: Engine,
-    renames: &[Rename],
-    changes: &[Change],
-    statements: &[String],
-) -> Option<Note> {
-    let reshaped = |name: &str| {
-        let reshapes = |c: &Change| {
-            matches!(c, Change::ColumnType { column, .. } | Change::ColumnNullable { column, .. }
-                if column == name)
-        };
-        changes.iter().any(reshapes)
-    };
+fn stale_rename(engine: Engine, renames: &[Rename], statements: &[String]) -> Option<Note> {
     let stale = |r: &&Rename| {
-        let column = r.what == RenameKind::Column && reshaped(&r.to);
-        column && statements.iter().any(|s| mentions(engine, s, &r.from))
+        let named = matches!(r.what, RenameKind::Table | RenameKind::Column);
+        named && statements.iter().any(|s| mentions(engine, s, &r.from))
     };
     let found = renames.iter().find(stale)?;
     Some(Note::RenameThenChange {
@@ -1298,6 +1332,7 @@ mod tests {
 
     #[test]
     fn rename_and_rebuild_is_blocked() {
+        let stale = Note::RenameThenChange { column: "a".into() };
         let old = TableDetails {
             constraints: vec![keyed(Check, Some("ck"), &["a"], "CHECK ([a]>(0))")],
             ..one(Mssql, "a", "int")
@@ -1308,18 +1343,58 @@ mod tests {
         let plan = altered(Mssql, &old, &design);
         let readd = "ALTER TABLE [dbo].[t] ADD CONSTRAINT [ck] CHECK ([a]>(0))";
         assert!(plan.statements.iter().any(|s| s == readd), "{plan:?}");
-        let stale = Note::RenameThenChange { column: "a".into() };
+        assert_eq!(plan.blocked, Some(stale.clone()));
+
+        let two = |engine| {
+            let a = catalog_column("a", "int", false, None);
+            catalogued(
+                engine,
+                plain(vec![a, catalog_column("c", "int", false, None)]),
+            )
+        };
+        let old = TableDetails {
+            constraints: vec![keyed(Check, Some("ck"), &[], "CHECK ([a]>[c])")],
+            ..two(Mssql)
+        };
+        let mut design = draft(on("dbo", "t"), &old);
+        design.columns[0].name = "b".into();
+        design.columns[1].type_name = "bigint".into();
+        assert_eq!(altered(Mssql, &old, &design).blocked, Some(stale.clone()));
+
+        let key = ConstraintDetail {
+            references: Some(ConstraintTarget {
+                columns: vec!["x".into(), "y".into()],
+                ..target("public", "o").unwrap()
+            }),
+            ..keyed(
+                ForeignKey,
+                Some("fk"),
+                &["a", "c"],
+                "FOREIGN KEY (a, c) REFERENCES o(x, y)",
+            )
+        };
+        let old = TableDetails {
+            constraints: vec![key],
+            ..two(Postgres)
+        };
+        let mut design = draft(on("public", "t"), &old);
+        design.columns[0].name = "b".into();
+        design.columns[1].type_name = "bigint".into();
+        design.constraints[0].columns = vec!["b".into(), "c".into()];
+        let plan = altered(Postgres, &old, &design);
+        let readd = "ALTER TABLE \"public\".\"t\" ADD CONSTRAINT \"fk\" \
+                     FOREIGN KEY (a, c) REFERENCES o(x, y)";
+        assert!(plan.statements.iter().any(|s| s == readd), "{plan:?}");
         assert_eq!(plan.blocked, Some(stale));
     }
 
-    #[test]
-    fn incoming_key_lifted_around_retype() {
+    fn parent_and_child() -> (TableDetails, SnapshotObject) {
         let primary = IndexDetail {
             unique: true,
             primary: true,
             ..index("parent_pkey", &["id"], None)
         };
-        let old = TableDetails {
+        let parent = TableDetails {
             constraints: vec![keyed(
                 PrimaryKey,
                 Some("parent_pkey"),
@@ -1346,6 +1421,17 @@ mod tests {
                 ..plain(vec![catalog_column("parent_id", "integer", true, None)])
             },
         };
+        (parent, child)
+    }
+
+    const DROP_CHILD_KEY: &str =
+        "ALTER TABLE \"public\".\"child\" DROP CONSTRAINT \"child_parent_id_fkey\"";
+    const ADD_CHILD_KEY: &str = "ALTER TABLE \"public\".\"child\" ADD CONSTRAINT \
+        \"child_parent_id_fkey\" FOREIGN KEY (parent_id) REFERENCES parent(id)";
+
+    #[test]
+    fn incoming_key_lifted_around_retype() {
+        let (old, child) = parent_and_child();
         let mut design = draft(on("public", "parent"), &old);
         design.columns[0].type_name = "bigint".into();
         let plan = alter_plan(Postgres, &old, &design, &[child], Vec::new(), Vec::new());
@@ -1353,14 +1439,54 @@ mod tests {
         assert_eq!(
             plan.statements,
             [
-                "ALTER TABLE \"public\".\"child\" DROP CONSTRAINT \"child_parent_id_fkey\"",
+                DROP_CHILD_KEY,
                 "ALTER TABLE \"public\".\"parent\" ALTER COLUMN \"id\" TYPE bigint USING \"id\"::bigint",
-                "ALTER TABLE \"public\".\"child\" ADD CONSTRAINT \"child_parent_id_fkey\" \
-                 FOREIGN KEY (parent_id) REFERENCES parent(id)",
+                ADD_CHILD_KEY,
             ]
         );
         let also: Vec<&str> = plan.also_changes.iter().map(|t| t.table.as_str()).collect();
         assert_eq!(also, ["child"]);
+        assert_eq!(plan.blocked, None);
+    }
+
+    #[test]
+    fn renamed_table_lifts_incoming_keys_and_blocks_their_old_name() {
+        let (old, child) = parent_and_child();
+        let mut design = draft(on("public", "parent"), &old);
+        design.table.table = "parents".into();
+        design.columns[0].type_name = "bigint".into();
+        let plan = alter_plan(Postgres, &old, &design, &[child], Vec::new(), Vec::new());
+        let plan = plan.unwrap();
+        assert_eq!(
+            plan.statements,
+            [
+                "ALTER TABLE \"public\".\"parent\" RENAME TO \"parents\"",
+                DROP_CHILD_KEY,
+                "ALTER TABLE \"public\".\"parents\" ALTER COLUMN \"id\" TYPE bigint USING \"id\"::bigint",
+                ADD_CHILD_KEY,
+            ]
+        );
+        let also: Vec<&str> = plan.also_changes.iter().map(|t| t.table.as_str()).collect();
+        assert_eq!(also, ["child"]);
+        let stale = Note::RenameThenChange {
+            column: "parent".into(),
+        };
+        assert_eq!(plan.blocked, Some(stale));
+    }
+
+    #[test]
+    fn stale_check_ignores_auto_increment() {
+        let ddl = |next: &str| {
+            format!(
+                "CREATE TABLE `t` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  PRIMARY KEY (`id`)\n) \
+                 ENGINE=InnoDB{next} DEFAULT CHARSET=utf8mb4;\n"
+            )
+        };
+        let written = ddl(" AUTO_INCREMENT=42");
+        assert_eq!(stable_ddl(Mysql, &written), ddl(""));
+        let later = ddl(" AUTO_INCREMENT=7");
+        assert_eq!(stable_ddl(Mariadb, &written), stable_ddl(Mariadb, &later));
+        assert_eq!(stable_ddl(Postgres, &written), written);
     }
 
     #[test]
