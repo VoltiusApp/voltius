@@ -302,7 +302,7 @@ export default function AccountSection() {
           </p>
           <div className="flex gap-2">
             <button
-              className="flex-1 text-xs px-3 py-1.5 rounded-sm bg-(--t-bg-elevated) text-(--t-text-muted) hover:text-(--t-text-base) transition-colors"
+              className="flex-1 text-xs px-3 py-1.5 rounded-sm bg-(--t-bg-elevated) text-(--t-text-muted) hover:text-(--t-text-primary) transition-colors"
               onClick={reset}
             >
               {t("settings.shared.cancel")}

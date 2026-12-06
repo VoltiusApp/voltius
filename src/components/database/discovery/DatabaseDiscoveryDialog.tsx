@@ -28,7 +28,7 @@ import { GREYED_CLASS } from "@/components/shared/greyed";
 import { useCopyText } from "@/hooks/useCopyText";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { useIsMobile } from "@/utils/platform";
-import { discoveryFooter, discoveryFootnote, discoveryRows, importable, type DiscoveryChoice, type DiscoveryPhase, type DiscoveryRow } from "./discovery";
+import { discoveryFooter, discoveryFootnote, discoveryRows, foundName, importable, type DiscoveryChoice, type DiscoveryPhase, type DiscoveryRow } from "./discovery";
 
 const FOOTER_BUTTON = "px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5";
 
@@ -65,6 +65,7 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [rows, setRows] = useState<DiscoveryRow[]>([]);
+  const [containerWarning, setContainerWarning] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const host = connectionDisplayName(source);
 
@@ -79,9 +80,10 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
     setRun({ id: discoveryId, sessionId });
     setPhase({ kind: "loading" });
     discoverDatabases(source, discoveryId, sessionId).then(
-      (found) => {
+      ({ found, containerError }) => {
         if (!live) return;
         setRows(discoveryRows(found, source.id, allConnections()));
+        setContainerWarning(containerError ? discoveryErrorMessage(containerError) : null);
         setPhase({ kind: "ready" });
       },
       (err) => { if (live) setPhase({ kind: "error", message: discoveryErrorMessage(err) }); },
@@ -145,8 +147,14 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
     <EmptyState size="section" icon="lucide:database" title={t("database.discover.emptyTitle")} body={t("database.discover.emptyBody")} />
   ) : (
     <div className="space-y-2 pb-2" data-discovery-state="ready">
+      {containerWarning && (
+        <div className="flex items-start gap-1.5 px-2 py-1.5 rounded-md text-xs" style={statusSurface("warning")} data-discovery-container-warning>
+          <Icon icon="lucide:triangle-alert" width={14} className="shrink-0 mt-0.5" />
+          <span className="flex-1 break-words">{t("database.discover.containersSkipped", { reason: containerWarning })}</span>
+        </div>
+      )}
       {rows.map((row, i) => (
-        <DiscoveryRowCard key={row.found.containerId} row={row} via={host} onChange={(patch) => update(i, patch)} />
+        <DiscoveryRowCard key={row.found.id} row={row} via={host} onChange={(patch) => update(i, patch)} />
       ))}
     </div>
   );
@@ -192,7 +200,7 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
   const inVault = duplicate || !!saved;
   const blocked = inVault || !target;
   const blockedReason = saved ? t("database.discover.saved") : duplicate ? t("database.discover.duplicate") : target ? undefined : t("database.discover.noAddress");
-  const title = choice.name || found.container;
+  const title = choice.name || foundName(found);
   const publishPort = DATABASE_ENGINE[found.engine].port;
   const settings: DatabaseSettings = { engine: found.engine, environment: choice.environment, read_only: choice.read_only };
   const detail = (icon: string, text: ReactNode, textClass = "truncate") => (
@@ -203,7 +211,7 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
   );
 
   return (
-    <div className="rounded-lg border border-(--t-border) bg-(--t-bg-card)" data-discovery-row={found.container}>
+    <div className="rounded-lg border border-(--t-border) bg-(--t-bg-card)" data-discovery-row={found.id}>
       <div className="flex items-start gap-3 p-3">
         <button
           type="button"
@@ -225,7 +233,9 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
             <EnvironmentPill environment={choice.environment} />
             {choice.read_only && <Icon icon="lucide:lock" width={12} className="shrink-0 text-(--t-text-dim)" aria-label={t("database.form.readOnly")} />}
           </div>
-          <div className="text-xs font-mono text-(--t-text-dim) truncate">{[title !== found.container && found.container, found.image].filter(Boolean).join(" · ")}</div>
+          {found.kind === "native"
+            ? <div className="text-xs text-(--t-text-dim) truncate">{t("database.discover.native")}</div>
+            : <div className="text-xs font-mono text-(--t-text-dim) truncate">{[title !== found.container && found.container, found.image].filter(Boolean).join(" · ")}</div>}
           <div className="grid gap-1 text-xs text-(--t-text-secondary)">
             {target
               ? detail("lucide:route", <><span className="font-mono">{target.via !== "container" && target.host}:{target.port}</span> · {t(`database.discover.via.${target.via}`, { host: via, network: target.network ?? "" })}</>, "line-clamp-3 sm:line-clamp-2 wrap-anywhere")
@@ -273,7 +283,7 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
               style={formInputStyle}
               value={choice.name}
               onChange={(e) => onChange({ name: e.target.value })}
-              placeholder={found.container}
+              placeholder={foundName(found)}
               {...formIdentifierProps}
             />
           </div>

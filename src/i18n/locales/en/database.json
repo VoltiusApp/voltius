@@ -354,16 +354,19 @@
       "menu": "Find databases…",
       "importFromHost": "Import from a host…",
       "title": "Databases on {{host}}",
-      "searching": "Looking for database containers on {{host}}…",
-      "emptyTitle": "No database containers running",
-      "emptyBody": "Looks for PostgreSQL, MySQL, MariaDB and SQL Server containers with Docker or Podman.",
+      "searching": "Looking for databases on {{host}}…",
+      "emptyTitle": "No databases found",
+      "emptyBody": "Looks for PostgreSQL, MySQL, MariaDB and SQL Server containers with Docker or Podman, and for PostgreSQL, MySQL and MariaDB installed on the host.",
       "retry": "Try again",
       "via": {
         "published": "published port, through {{host}}",
         "container": "container address on {{network}}, looked up on {{host}} at each connect",
-        "hostNetwork": "host network, through {{host}}"
+        "hostNetwork": "host network, through {{host}}",
+        "native": "through {{host}}"
       },
       "noAddress": "No address the host can reach",
+      "native": "Installed on the host",
+      "containersSkipped": "Containers weren't searched: {{reason}}",
       "rootless": "Rootless Podman: the host can't reach container addresses. Publish the port to import it, for example:",
       "duplicate": "Already imported",
       "saved": "Imported",
@@ -782,6 +785,7 @@
         "reading": "Reading the file…"
       },
       "tryAgain": "Try again",
+      "onHost": "On {{name}}",
       "schemaDiff": {
         "title": "Compare structure",
         "description": "Compare the tables and views of two databases and get the SQL that makes one match the other"
@@ -822,6 +826,313 @@
       "copyTable": {
         "title": "Copy table",
         "description": "Copy a table's structure and rows into another database or schema, on this connection or another"
+      },
+      "monitor": {
+        "title": "Server monitor",
+        "description": "Live sessions, running queries and locks on this server, with Cancel query and End session",
+        "reason": {
+          "ownConnection": "This is the monitor's own connection",
+          "wholeSessionOnly": "SQL Server can only end the whole session",
+          "notRunning": "No query is running",
+          "serverThread": "This is a server thread"
+        },
+        "loading": "Reading the server's sessions…",
+        "filter": "Filter sessions and locks",
+        "hideIdle": "Hide idle",
+        "hideIdleSessionsOnly": "Applies to the Sessions view only",
+        "options": "Monitor options",
+        "refresh": "Refresh",
+        "refreshTip": "Refresh now (F5)",
+        "refreshFailed": "Couldn't refresh, showing the last list: {{error}}",
+        "updated": "Updated {{time}}",
+        "sessionTitle": "Session {{id}}",
+        "sessionNotListed": "This session isn't in the list",
+        "queryHidden": "Hidden",
+        "noQuery": "No query",
+        "longRunning": "Running for more than a minute",
+        "transactionAge": "Transaction open for {{duration}}",
+        "blockedByList": "Blocked by {{ids}}",
+        "view": {
+          "label": "Show",
+          "sessions": "Sessions {{n}}",
+          "locks": "Locks {{n}}"
+        },
+        "interval": {
+          "label": "Auto refresh",
+          "off": "Off",
+          "every": "Every {{duration}}"
+        },
+        "summary": {
+          "active_one": "{{n}} active",
+          "active_other": "{{n}} active",
+          "idle_one": "{{n}} idle",
+          "idle_other": "{{n}} idle",
+          "waiting_one": "{{n}} waiting",
+          "waiting_other": "{{n}} waiting",
+          "blocked_one": "{{n}} blocked",
+          "blocked_other": "{{n}} blocked"
+        },
+        "state": {
+          "active": "Active",
+          "idle": "Idle",
+          "idleInTransaction": "Idle in transaction",
+          "waiting": "Waiting",
+          "background": "Background",
+          "other": "Other"
+        },
+        "own": {
+          "monitor": "Monitor",
+          "workspace": "Voltius",
+          "workspaceTip": "This window's connection to {{database}}"
+        },
+        "column": {
+          "id": "ID",
+          "user": "User",
+          "database": "Database",
+          "client": "Client",
+          "application": "Application",
+          "state": "State",
+          "stateDetail": "Detail",
+          "running": "Running",
+          "waiting": "Waiting for",
+          "started": "Connected at",
+          "query": "Query",
+          "actions": "Actions",
+          "session": "Session",
+          "object": "Object",
+          "mode": "Mode",
+          "status": "Status",
+          "blockedBy": "Blocked by"
+        },
+        "lock": {
+          "granted": "Granted",
+          "waiting": "Waiting"
+        },
+        "action": {
+          "cancel": "Cancel query",
+          "terminate": "End session"
+        },
+        "empty": {
+          "sessions": "No sessions",
+          "sessionsFiltered": "No session matches the filter",
+          "locks": "No locks are held or awaited",
+          "locksFiltered": "No lock matches the filter"
+        },
+        "note": {
+          "onlyOwnSessions": "Only this login's own sessions are listed: it lacks the {{privilege}} privilege.",
+          "queryTextHidden": "Other roles' query, state and timings are hidden: this login is not a superuser and lacks pg_read_all_stats.",
+          "locksUnavailable": "Locks couldn't be read: {{message}}",
+          "locksSummaryOnly": "Single locks aren't readable here: each row is an open InnoDB transaction and what it waits for.",
+          "lockNamesCurrentDatabase": "Object names resolve in this connection's database only; objects of other databases show as ids."
+        },
+        "confirm": {
+          "cancelTitle": "Cancel this query?",
+          "terminateTitle": "End this session?",
+          "cancelMessage": "Only the running statement stops; the connection stays open.",
+          "terminateMessage": "The connection closes and its open transaction rolls back.",
+          "busy": "Sending…",
+          "workspace": {
+            "cancel": "This window's tabs use this connection to {{database}}: the query running on it stops with an error.",
+            "terminate": "This window's tabs use this connection to {{database}}: their open transaction rolls back and they reconnect on their next query."
+          }
+        },
+        "outcome": {
+          "cancel": "Query cancelled",
+          "terminate": "Session ended",
+          "alreadyEnded": "That session already ended",
+          "notSupported": "This server can't do that for this session"
+        }
+      },
+      "users": {
+        "title": "Users and privileges",
+        "description": "Accounts, roles and logins on this database, with their grants and memberships",
+        "reason": {
+          "ownAccount": "You can't do this to the account you are connected as",
+          "builtIn": "Built-in users and roles can't be dropped",
+          "noPassword": "This account can't have a password",
+          "noLogin": "This account can't log in, so there is no login to switch",
+          "loginOnly": "This is a server login with no user in this database; add it to the database first",
+          "contained": "A contained database user has no server login to change"
+        },
+        "object": {
+          "server": "Server"
+        },
+        "problem": {
+          "nameEmpty": "Enter a name",
+          "nameLong": "A name is at most 128 characters",
+          "nameNul": "A name can't contain a NUL character",
+          "nameTaken": "That name already exists",
+          "passwordRequired": "Enter a password",
+          "passwordNul": "A password can't contain a NUL character",
+          "passwordMismatch": "The passwords don't match",
+          "loginRequired": "Choose a server login"
+        },
+        "loading": "Reading users and roles…",
+        "refresh": "Refresh",
+        "refreshFailed": "Couldn't refresh: {{error}}",
+        "choose": "Choose a user or role to see its memberships and privileges",
+        "actions": "Actions",
+        "review": "Review statements",
+        "empty": {
+          "none": "No users or roles",
+          "filtered": "No user or role matches the filter"
+        },
+        "group": {
+          "logins": "Logins without a user here"
+        },
+        "kind": {
+          "user": "User",
+          "role": "Role",
+          "login": "Server login"
+        },
+        "badge": {
+          "you": "You",
+          "superuser": "Superuser",
+          "disabled": "Disabled",
+          "noLogin": "Can't log in"
+        },
+        "flag": {
+          "superuser": "Superuser",
+          "createDb": "Can create databases",
+          "createRole": "Can create roles",
+          "replication": "Replication",
+          "bypassRls": "Bypasses row security",
+          "locked": "Locked",
+          "passwordExpired": "Password expired",
+          "disabled": "Disabled",
+          "contained": "Contained"
+        },
+        "action": {
+          "create": "Create",
+          "password": "Change password",
+          "enableLogin": "Enable login",
+          "disableLogin": "Disable login",
+          "drop": "Drop",
+          "addToDatabase": "Add to this database",
+          "grant": "Grant privileges",
+          "revokeAll": "Revoke all on this object",
+          "revokeOne": "Revoke {{privilege}}"
+        },
+        "memberOf": {
+          "title": "Member of",
+          "add": "Add to role…",
+          "remove": "Remove from {{role}}",
+          "empty": "Not a member of any role",
+          "noTargets": "There is no role to add it to"
+        },
+        "members": {
+          "title": "Members",
+          "empty": "No members"
+        },
+        "grants": {
+          "title": "Privileges",
+          "loading": "Reading privileges…",
+          "failed": "Couldn't read the privileges: {{error}}",
+          "empty": "No privileges granted directly",
+          "object": "Object",
+          "privileges": "Privileges",
+          "actions": "Revoke"
+        },
+        "grantState": {
+          "withGrantOption": "grant option",
+          "denied": "denied"
+        },
+        "grantStateTip": {
+          "withGrantOption": "Can grant this privilege to others",
+          "denied": "Explicitly denied; revoking removes the deny"
+        },
+        "objectKind": {
+          "server": "Server",
+          "database": "Database",
+          "schema": "Schema",
+          "table": "Table or view",
+          "column": "Column",
+          "sequence": "Sequence",
+          "function": "Function",
+          "procedure": "Procedure"
+        },
+        "note": {
+          "accountsFromGrants": "Without access to mysql.user, accounts are read from their grants: roles and memberships aren't shown.",
+          "loginsLimited": "Without VIEW ANY DEFINITION or ALTER ANY LOGIN, only some server logins are listed.",
+          "grantsUnavailable": "Some privileges couldn't be read: {{message}}"
+        },
+        "create": {
+          "title": "Create user or role",
+          "kind": "What to create",
+          "noLogins": "Every server login already has a user in this database",
+          "kindLabel": {
+            "user": "User",
+            "role": "Role",
+            "login": "New login and user",
+            "existing": "User for an existing login"
+          },
+          "kindDetail": {
+            "user": "An account that logs in with a password",
+            "role": "A set of privileges to give to users",
+            "login": "A server login with a password, and its user in this database",
+            "existing": "A user in this database for a server login that has none"
+          }
+        },
+        "field": {
+          "name": "Name",
+          "host": "Host",
+          "login": "Server login",
+          "canLogin": "Can log in",
+          "canLoginHint": "Without it, this is a role that others are made members of",
+          "password": "Password",
+          "passwordOptional": "Password (optional)",
+          "repeat": "Repeat the password"
+        },
+        "password": {
+          "title": "Change the password of {{name}}"
+        },
+        "grant": {
+          "title": "Grant privileges to {{name}}",
+          "kind": "Object type",
+          "object": "Object",
+          "privileges": "Privileges",
+          "chooseObject": "Choose an object",
+          "choosePrivilege": "Choose at least one privilege",
+          "noDatabase": "This tab has no database",
+          "noObjects": "There is nothing of this type in this database",
+          "loadingObjects": "Reading the database's objects…",
+          "withGrantOption": "With grant option",
+          "withGrantOptionHint": "It can grant these privileges to others",
+          "nothing": "This server offers no privileges to grant here",
+          "find": "Find an object",
+          "noMatch": "No object matches",
+          "chooseDatabase": "Choose a database"
+        },
+        "confirm": {
+          "createUser": "Create user {{name}}?",
+          "createRole": "Create role {{name}}?",
+          "drop": "Drop {{name}}?",
+          "password": "Change the password of {{name}}?",
+          "enableLogin": "Enable login for {{name}}?",
+          "disableLogin": "Disable login for {{name}}?",
+          "grant": "Grant privileges to {{name}}?",
+          "revoke": "Revoke privileges from {{name}}?",
+          "addMember": "Add {{name}} to a role?",
+          "removeMember": "Remove {{name}} from a role?",
+          "message": "These statements run on the server:",
+          "dropMessage": "This can't be undone. These statements run on the server:",
+          "run": "Run",
+          "busy": "Running…",
+          "preparing": "Preparing…"
+        },
+        "done": {
+          "createUser": "User {{name}} created",
+          "createRole": "Role {{name}} created",
+          "drop": "{{name}} dropped",
+          "password": "Password of {{name}} changed",
+          "enableLogin": "Login enabled for {{name}}",
+          "disableLogin": "Login disabled for {{name}}",
+          "grant": "Privileges granted to {{name}}",
+          "revoke": "Privileges revoked from {{name}}",
+          "addMember": "{{name}} added to the role",
+          "removeMember": "{{name}} removed from the role",
+          "kept": "The server ran it, but {{name}} still has it: someone else may have granted it"
+        }
       },
       "newTable": {
         "title": "New table",

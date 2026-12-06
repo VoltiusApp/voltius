@@ -373,16 +373,19 @@
       "menu": "Encontrar bases de dados…",
       "importFromHost": "Importar de um anfitrião…",
       "title": "Bases de dados em {{host}}",
-      "searching": "A procurar contentores de bases de dados em {{host}}…",
-      "emptyTitle": "Nenhum contentor de base de dados em execução",
-      "emptyBody": "Procura contentores PostgreSQL, MySQL, MariaDB e SQL Server com Docker ou Podman.",
+      "searching": "A procurar bases de dados em {{host}}…",
+      "emptyTitle": "Nenhuma base de dados encontrada",
+      "emptyBody": "Procura contentores PostgreSQL, MySQL, MariaDB e SQL Server com Docker ou Podman, e PostgreSQL, MySQL e MariaDB instalados no anfitrião.",
       "retry": "Tentar novamente",
       "via": {
         "published": "porta publicada, através de {{host}}",
         "container": "endereço do contentor em {{network}}, obtido em {{host}} a cada ligação",
-        "hostNetwork": "rede do anfitrião, através de {{host}}"
+        "hostNetwork": "rede do anfitrião, através de {{host}}",
+        "native": "através de {{host}}"
       },
       "noAddress": "Nenhum endereço alcançável a partir do anfitrião",
+      "native": "Instalada no anfitrião",
+      "containersSkipped": "Os contentores não foram procurados: {{reason}}",
       "rootless": "Podman sem root: o anfitrião não alcança os endereços dos contentores. Publique a porta para a importar, por exemplo:",
       "duplicate": "Já importada",
       "saved": "Importada",
@@ -834,6 +837,7 @@
         "reading": "A ler o ficheiro…"
       },
       "tryAgain": "Tentar novamente",
+      "onHost": "Em {{name}}",
       "schemaDiff": {
         "title": "Comparar estrutura",
         "description": "Comparar as tabelas e vistas de duas bases de dados e obter o SQL que torna uma igual à outra"
@@ -875,6 +879,317 @@
       "copyTable": {
         "title": "Copiar tabela",
         "description": "Copiar a estrutura e as linhas de uma tabela para outra base de dados ou esquema, nesta ligação ou noutra"
+      },
+      "monitor": {
+        "title": "Monitor do servidor",
+        "description": "Sessões em tempo real, consultas em execução e bloqueios neste servidor, com Cancelar consulta e Terminar sessão",
+        "reason": {
+          "ownConnection": "Esta é a ligação do próprio monitor",
+          "wholeSessionOnly": "O SQL Server só consegue terminar a sessão inteira",
+          "notRunning": "Nenhuma consulta em execução",
+          "serverThread": "Esta é uma thread do servidor"
+        },
+        "loading": "A ler as sessões do servidor…",
+        "filter": "Filtrar sessões e bloqueios",
+        "hideIdle": "Ocultar inativas",
+        "hideIdleSessionsOnly": "Só se aplica à vista Sessões",
+        "options": "Opções do monitor",
+        "refresh": "Atualizar",
+        "refreshTip": "Atualizar agora (F5)",
+        "refreshFailed": "Não foi possível atualizar, a mostrar a última lista: {{error}}",
+        "updated": "Atualizado às {{time}}",
+        "sessionTitle": "Sessão {{id}}",
+        "sessionNotListed": "Esta sessão não está na lista",
+        "queryHidden": "Oculta",
+        "noQuery": "Sem consulta",
+        "longRunning": "Em execução há mais de um minuto",
+        "transactionAge": "Transação aberta há {{duration}}",
+        "blockedByList": "Bloqueada por {{ids}}",
+        "view": {
+          "label": "Mostrar",
+          "sessions": "Sessões {{n}}",
+          "locks": "Bloqueios {{n}}"
+        },
+        "interval": {
+          "label": "Atualização automática",
+          "off": "Desligada",
+          "every": "A cada {{duration}}"
+        },
+        "summary": {
+          "active_one": "{{n}} ativa",
+          "active_many": "{{n}} ativas",
+          "active_other": "{{n}} ativas",
+          "idle_one": "{{n}} inativa",
+          "idle_many": "{{n}} inativas",
+          "idle_other": "{{n}} inativas",
+          "waiting_one": "{{n}} em espera",
+          "waiting_many": "{{n}} em espera",
+          "waiting_other": "{{n}} em espera",
+          "blocked_one": "{{n}} bloqueada",
+          "blocked_many": "{{n}} bloqueadas",
+          "blocked_other": "{{n}} bloqueadas"
+        },
+        "state": {
+          "active": "Ativa",
+          "idle": "Inativa",
+          "idleInTransaction": "Inativa em transação",
+          "waiting": "Em espera",
+          "background": "Segundo plano",
+          "other": "Outro"
+        },
+        "own": {
+          "monitor": "Monitor",
+          "workspace": "Voltius",
+          "workspaceTip": "Ligação desta janela ({{database}})"
+        },
+        "column": {
+          "id": "ID",
+          "user": "Utilizador",
+          "database": "Base de dados",
+          "client": "Cliente",
+          "application": "Aplicação",
+          "state": "Estado",
+          "stateDetail": "Detalhe",
+          "running": "Duração",
+          "waiting": "À espera de",
+          "started": "Ligada desde",
+          "query": "Consulta",
+          "actions": "Ações",
+          "session": "Sessão",
+          "object": "Objeto",
+          "mode": "Modo",
+          "status": "Situação",
+          "blockedBy": "Bloqueada por"
+        },
+        "lock": {
+          "granted": "Concedido",
+          "waiting": "Em espera"
+        },
+        "action": {
+          "cancel": "Cancelar consulta",
+          "terminate": "Terminar sessão"
+        },
+        "empty": {
+          "sessions": "Sem sessões",
+          "sessionsFiltered": "Nenhuma sessão corresponde ao filtro",
+          "locks": "Nenhum bloqueio detido ou pedido",
+          "locksFiltered": "Nenhum bloqueio corresponde ao filtro"
+        },
+        "note": {
+          "onlyOwnSessions": "Só são listadas as sessões deste login: falta-lhe o privilégio {{privilege}}.",
+          "queryTextHidden": "A consulta, o estado e os tempos de outras funções estão ocultos: este login não é superutilizador e não tem pg_read_all_stats.",
+          "locksUnavailable": "Não foi possível ler os bloqueios: {{message}}",
+          "locksSummaryOnly": "Os bloqueios individuais não são legíveis aqui: cada linha é uma transação InnoDB aberta e aquilo por que espera.",
+          "lockNamesCurrentDatabase": "Os nomes dos objetos só são resolvidos na base de dados desta ligação; os objetos de outras bases de dados aparecem como IDs."
+        },
+        "confirm": {
+          "cancelTitle": "Cancelar esta consulta?",
+          "terminateTitle": "Terminar esta sessão?",
+          "cancelMessage": "Só a instrução em execução para; a ligação continua aberta.",
+          "terminateMessage": "A ligação fecha e a sua transação aberta é revertida.",
+          "busy": "A enviar…",
+          "workspace": {
+            "cancel": "Os separadores desta janela usam esta ligação ({{database}}): a consulta em execução nela para com um erro.",
+            "terminate": "Os separadores desta janela usam esta ligação ({{database}}): a transação aberta é revertida e voltam a ligar-se na próxima consulta."
+          }
+        },
+        "outcome": {
+          "cancel": "Consulta cancelada",
+          "terminate": "Sessão terminada",
+          "alreadyEnded": "Essa sessão já tinha terminado",
+          "notSupported": "Este servidor não consegue fazer isso para esta sessão"
+        }
+      },
+      "users": {
+        "title": "Utilizadores e privilégios",
+        "description": "Contas, funções e inícios de sessão desta base de dados, com as suas permissões e associações",
+        "reason": {
+          "ownAccount": "Isto não pode ser feito com a conta em que está ligado",
+          "builtIn": "Os utilizadores e funções incorporados não podem ser eliminados",
+          "noPassword": "Esta conta não pode ter palavra-passe",
+          "noLogin": "Esta conta não pode iniciar sessão, por isso não há início de sessão para alternar",
+          "loginOnly": "Este é um início de sessão do servidor sem utilizador nesta base de dados; adicione-o primeiro à base de dados",
+          "contained": "Um utilizador de base de dados autónoma não tem início de sessão do servidor para alterar"
+        },
+        "object": {
+          "server": "Servidor"
+        },
+        "problem": {
+          "nameEmpty": "Introduza um nome",
+          "nameLong": "Um nome tem no máximo 128 carateres",
+          "nameNul": "Um nome não pode conter o caráter NUL",
+          "nameTaken": "Esse nome já existe",
+          "passwordRequired": "Introduza uma palavra-passe",
+          "passwordNul": "Uma palavra-passe não pode conter o caráter NUL",
+          "passwordMismatch": "As palavras-passe não coincidem",
+          "loginRequired": "Escolha um início de sessão do servidor"
+        },
+        "loading": "A ler utilizadores e funções…",
+        "refresh": "Atualizar",
+        "refreshFailed": "Não foi possível atualizar: {{error}}",
+        "choose": "Escolha um utilizador ou função para ver as suas associações e privilégios",
+        "actions": "Ações",
+        "review": "Rever instruções",
+        "empty": {
+          "none": "Nenhum utilizador ou função",
+          "filtered": "Nenhum utilizador ou função corresponde ao filtro"
+        },
+        "group": {
+          "logins": "Inícios de sessão sem utilizador nesta base"
+        },
+        "kind": {
+          "user": "Utilizador",
+          "role": "Função",
+          "login": "Início de sessão do servidor"
+        },
+        "badge": {
+          "you": "Você",
+          "superuser": "Superutilizador",
+          "disabled": "Desativado",
+          "noLogin": "Sem início de sessão"
+        },
+        "flag": {
+          "superuser": "Superutilizador",
+          "createDb": "Pode criar bases de dados",
+          "createRole": "Pode criar funções",
+          "replication": "Replicação",
+          "bypassRls": "Ignora a segurança de linhas",
+          "locked": "Bloqueado",
+          "passwordExpired": "Palavra-passe expirada",
+          "disabled": "Desativado",
+          "contained": "Autónomo"
+        },
+        "action": {
+          "create": "Criar",
+          "password": "Alterar palavra-passe",
+          "enableLogin": "Ativar início de sessão",
+          "disableLogin": "Desativar início de sessão",
+          "drop": "Eliminar",
+          "addToDatabase": "Adicionar a esta base de dados",
+          "grant": "Conceder privilégios",
+          "revokeAll": "Revogar tudo neste objeto",
+          "revokeOne": "Revogar {{privilege}}"
+        },
+        "memberOf": {
+          "title": "Membro de",
+          "add": "Adicionar a uma função…",
+          "remove": "Remover de {{role}}",
+          "empty": "Não é membro de nenhuma função",
+          "noTargets": "Não há nenhuma função à qual o adicionar"
+        },
+        "members": {
+          "title": "Membros",
+          "empty": "Nenhum membro"
+        },
+        "grants": {
+          "title": "Privilégios",
+          "loading": "A ler privilégios…",
+          "failed": "Não foi possível ler os privilégios: {{error}}",
+          "empty": "Nenhum privilégio concedido diretamente",
+          "object": "Objeto",
+          "privileges": "Privilégios",
+          "actions": "Revogar"
+        },
+        "grantState": {
+          "withGrantOption": "pode conceder",
+          "denied": "negado"
+        },
+        "grantStateTip": {
+          "withGrantOption": "Pode conceder este privilégio a outros",
+          "denied": "Negado explicitamente; revogar remove a negação"
+        },
+        "objectKind": {
+          "server": "Servidor",
+          "database": "Base de dados",
+          "schema": "Esquema",
+          "table": "Tabela ou vista",
+          "column": "Coluna",
+          "sequence": "Sequência",
+          "function": "Função",
+          "procedure": "Procedimento"
+        },
+        "note": {
+          "accountsFromGrants": "Sem acesso a mysql.user, as contas são lidas a partir das permissões: as funções e associações não são mostradas.",
+          "loginsLimited": "Sem VIEW ANY DEFINITION ou ALTER ANY LOGIN, só alguns inícios de sessão do servidor são listados.",
+          "grantsUnavailable": "Não foi possível ler alguns privilégios: {{message}}"
+        },
+        "create": {
+          "title": "Criar utilizador ou função",
+          "kind": "O que criar",
+          "noLogins": "Todos os inícios de sessão do servidor já têm um utilizador nesta base de dados",
+          "kindLabel": {
+            "user": "Utilizador",
+            "role": "Função",
+            "login": "Novo início de sessão e utilizador",
+            "existing": "Utilizador para um início de sessão existente"
+          },
+          "kindDetail": {
+            "user": "Uma conta que inicia sessão com palavra-passe",
+            "role": "Um conjunto de privilégios a dar a utilizadores",
+            "login": "Um início de sessão do servidor com palavra-passe, e o seu utilizador nesta base de dados",
+            "existing": "Um utilizador nesta base de dados para um início de sessão do servidor que ainda não tem"
+          }
+        },
+        "field": {
+          "name": "Nome",
+          "host": "Anfitrião",
+          "login": "Início de sessão do servidor",
+          "canLogin": "Pode iniciar sessão",
+          "canLoginHint": "Sem isto, é uma função da qual outros se tornam membros",
+          "password": "Palavra-passe",
+          "passwordOptional": "Palavra-passe (opcional)",
+          "repeat": "Repita a palavra-passe"
+        },
+        "password": {
+          "title": "Alterar a palavra-passe de {{name}}"
+        },
+        "grant": {
+          "title": "Conceder privilégios a {{name}}",
+          "kind": "Tipo de objeto",
+          "object": "Objeto",
+          "privileges": "Privilégios",
+          "chooseObject": "Escolha um objeto",
+          "choosePrivilege": "Escolha pelo menos um privilégio",
+          "noDatabase": "Este separador não tem base de dados",
+          "noObjects": "Não há nada deste tipo nesta base de dados",
+          "loadingObjects": "A ler os objetos da base de dados…",
+          "withGrantOption": "Com opção de concessão",
+          "withGrantOptionHint": "Poderá conceder estes privilégios a outros",
+          "nothing": "Este servidor não oferece privilégios para conceder aqui",
+          "find": "Procurar um objeto",
+          "noMatch": "Nenhum objeto corresponde",
+          "chooseDatabase": "Escolha uma base de dados"
+        },
+        "confirm": {
+          "createUser": "Criar o utilizador {{name}}?",
+          "createRole": "Criar a função {{name}}?",
+          "drop": "Eliminar {{name}}?",
+          "password": "Alterar a palavra-passe de {{name}}?",
+          "enableLogin": "Ativar o início de sessão de {{name}}?",
+          "disableLogin": "Desativar o início de sessão de {{name}}?",
+          "grant": "Conceder privilégios a {{name}}?",
+          "revoke": "Revogar privilégios de {{name}}?",
+          "addMember": "Adicionar {{name}} a uma função?",
+          "removeMember": "Remover {{name}} de uma função?",
+          "message": "Estas instruções são executadas no servidor:",
+          "dropMessage": "Isto não pode ser anulado. Estas instruções são executadas no servidor:",
+          "run": "Executar",
+          "busy": "A executar…",
+          "preparing": "A preparar…"
+        },
+        "done": {
+          "createUser": "Utilizador {{name}} criado",
+          "createRole": "Função {{name}} criada",
+          "drop": "{{name}} eliminado",
+          "password": "Palavra-passe de {{name}} alterada",
+          "enableLogin": "Início de sessão de {{name}} ativado",
+          "disableLogin": "Início de sessão de {{name}} desativado",
+          "grant": "Privilégios concedidos a {{name}}",
+          "revoke": "Privilégios revogados de {{name}}",
+          "addMember": "{{name}} adicionado à função",
+          "removeMember": "{{name}} removido da função",
+          "kept": "O servidor executou a alteração, mas {{name}} ainda a tem: pode ter sido concedida por outra pessoa"
+        }
       },
       "newTable": {
         "title": "Nova tabela",

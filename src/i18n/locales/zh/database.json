@@ -335,16 +335,19 @@
       "menu": "查找数据库…",
       "importFromHost": "从主机导入…",
       "title": "{{host}} 上的数据库",
-      "searching": "正在 {{host}} 上查找数据库容器…",
-      "emptyTitle": "没有正在运行的数据库容器",
-      "emptyBody": "通过 Docker 或 Podman 查找 PostgreSQL、MySQL、MariaDB 和 SQL Server 容器。",
+      "searching": "正在 {{host}} 上查找数据库…",
+      "emptyTitle": "未找到数据库",
+      "emptyBody": "查找 Docker 或 Podman 中的 PostgreSQL、MySQL、MariaDB 和 SQL Server 容器，以及直接安装在主机上的 PostgreSQL、MySQL 和 MariaDB。",
       "retry": "重试",
       "via": {
         "published": "已发布端口，经由 {{host}}",
         "container": "{{network}} 网络中的容器地址，每次连接时在 {{host}} 上查询",
-        "hostNetwork": "主机网络，经由 {{host}}"
+        "hostNetwork": "主机网络，经由 {{host}}",
+        "native": "经由 {{host}}"
       },
       "noAddress": "没有主机可访问的地址",
+      "native": "安装在主机上",
+      "containersSkipped": "未搜索容器：{{reason}}",
       "rootless": "无 root 的 Podman：主机无法访问容器地址。请发布端口后再导入，例如：",
       "duplicate": "已导入",
       "saved": "已导入",
@@ -730,6 +733,7 @@
         "reading": "正在读取文件…"
       },
       "tryAgain": "重试",
+      "onHost": "在 {{name}} 上",
       "schemaDiff": {
         "title": "比较结构",
         "description": "比较两个数据库的表和视图，并获取使二者一致的 SQL"
@@ -769,6 +773,309 @@
       "copyTable": {
         "title": "复制表",
         "description": "将表的结构和行复制到另一个数据库或模式，可以在此连接或其他连接上"
+      },
+      "monitor": {
+        "title": "服务器监视器",
+        "description": "此服务器上的实时会话、正在运行的查询和锁，可取消查询和结束会话",
+        "reason": {
+          "ownConnection": "这是监视器自己的连接",
+          "wholeSessionOnly": "SQL Server 只能结束整个会话",
+          "notRunning": "没有正在运行的查询",
+          "serverThread": "这是服务器线程"
+        },
+        "loading": "正在读取服务器会话…",
+        "filter": "筛选会话和锁",
+        "hideIdle": "隐藏空闲",
+        "hideIdleSessionsOnly": "仅适用于会话视图",
+        "options": "监视器选项",
+        "refresh": "刷新",
+        "refreshTip": "立即刷新 (F5)",
+        "refreshFailed": "刷新失败，显示上次的列表：{{error}}",
+        "updated": "更新于 {{time}}",
+        "sessionTitle": "会话 {{id}}",
+        "sessionNotListed": "此会话不在列表中",
+        "queryHidden": "已隐藏",
+        "noQuery": "无查询",
+        "longRunning": "已运行超过一分钟",
+        "transactionAge": "事务已打开 {{duration}}",
+        "blockedByList": "被 {{ids}} 阻塞",
+        "view": {
+          "label": "显示",
+          "sessions": "会话 {{n}}",
+          "locks": "锁 {{n}}"
+        },
+        "interval": {
+          "label": "自动刷新",
+          "off": "关闭",
+          "every": "每 {{duration}}"
+        },
+        "summary": {
+          "active_other": "{{n}} 个活动",
+          "idle_other": "{{n}} 个空闲",
+          "waiting_other": "{{n}} 个等待",
+          "blocked_other": "{{n}} 个被阻塞"
+        },
+        "state": {
+          "active": "活动",
+          "idle": "空闲",
+          "idleInTransaction": "事务中空闲",
+          "waiting": "等待",
+          "background": "后台",
+          "other": "其他"
+        },
+        "own": {
+          "monitor": "监视器",
+          "workspace": "Voltius",
+          "workspaceTip": "此窗口到 {{database}} 的连接"
+        },
+        "column": {
+          "id": "ID",
+          "user": "用户",
+          "database": "数据库",
+          "client": "客户端",
+          "application": "应用程序",
+          "state": "状态",
+          "stateDetail": "详情",
+          "running": "运行时间",
+          "waiting": "等待",
+          "started": "连接时间",
+          "query": "查询",
+          "actions": "操作",
+          "session": "会话",
+          "object": "对象",
+          "mode": "模式",
+          "status": "授予状态",
+          "blockedBy": "阻塞者"
+        },
+        "lock": {
+          "granted": "已授予",
+          "waiting": "等待中"
+        },
+        "action": {
+          "cancel": "取消查询",
+          "terminate": "结束会话"
+        },
+        "empty": {
+          "sessions": "没有会话",
+          "sessionsFiltered": "没有符合筛选条件的会话",
+          "locks": "没有持有或等待的锁",
+          "locksFiltered": "没有符合筛选条件的锁"
+        },
+        "note": {
+          "onlyOwnSessions": "仅列出此登录自己的会话：它缺少 {{privilege}} 权限。",
+          "queryTextHidden": "其他角色的查询、状态和时间已隐藏：此登录不是超级用户，也没有 pg_read_all_stats。",
+          "locksUnavailable": "无法读取锁：{{message}}",
+          "locksSummaryOnly": "此处无法读取单个锁：每一行是一个打开的 InnoDB 事务及其等待的内容。",
+          "lockNamesCurrentDatabase": "对象名称仅在此连接的数据库中解析；其他数据库的对象显示为 ID。"
+        },
+        "confirm": {
+          "cancelTitle": "取消此查询？",
+          "terminateTitle": "结束此会话？",
+          "cancelMessage": "只有正在运行的语句会停止；连接保持打开。",
+          "terminateMessage": "连接将关闭，其未提交的事务将回滚。",
+          "busy": "正在发送…",
+          "workspace": {
+            "cancel": "此窗口的标签页使用这个到 {{database}} 的连接：其上正在运行的查询将以错误停止。",
+            "terminate": "此窗口的标签页使用这个到 {{database}} 的连接：它们打开的事务将回滚，并在下次查询时重新连接。"
+          }
+        },
+        "outcome": {
+          "cancel": "查询已取消",
+          "terminate": "会话已结束",
+          "alreadyEnded": "该会话已经结束",
+          "notSupported": "此服务器无法对该会话执行此操作"
+        }
+      },
+      "users": {
+        "title": "用户和权限",
+        "description": "此数据库中的账户、角色和登录名，及其授权与成员关系",
+        "reason": {
+          "ownAccount": "不能对当前连接所用的账户执行此操作",
+          "builtIn": "内置用户和角色不能删除",
+          "noPassword": "此账户不能设置密码",
+          "noLogin": "此账户无法登录，因此没有可切换的登录",
+          "loginOnly": "这是在此数据库中没有用户的服务器登录名；请先将其添加到数据库",
+          "contained": "包含数据库用户没有可更改的服务器登录名"
+        },
+        "object": {
+          "server": "服务器"
+        },
+        "problem": {
+          "nameEmpty": "请输入名称",
+          "nameLong": "名称最多 128 个字符",
+          "nameNul": "名称不能包含 NUL 字符",
+          "nameTaken": "该名称已存在",
+          "passwordRequired": "请输入密码",
+          "passwordNul": "密码不能包含 NUL 字符",
+          "passwordMismatch": "两次输入的密码不一致",
+          "loginRequired": "选择一个服务器登录名"
+        },
+        "loading": "正在读取用户和角色…",
+        "refresh": "刷新",
+        "refreshFailed": "刷新失败：{{error}}",
+        "choose": "选择一个用户或角色以查看其成员关系和权限",
+        "actions": "操作",
+        "review": "查看语句",
+        "empty": {
+          "none": "没有用户或角色",
+          "filtered": "没有与筛选条件匹配的用户或角色"
+        },
+        "group": {
+          "logins": "在此没有用户的登录名"
+        },
+        "kind": {
+          "user": "用户",
+          "role": "角色",
+          "login": "服务器登录名"
+        },
+        "badge": {
+          "you": "你",
+          "superuser": "超级用户",
+          "disabled": "已禁用",
+          "noLogin": "不能登录"
+        },
+        "flag": {
+          "superuser": "超级用户",
+          "createDb": "可创建数据库",
+          "createRole": "可创建角色",
+          "replication": "复制",
+          "bypassRls": "绕过行级安全",
+          "locked": "已锁定",
+          "passwordExpired": "密码已过期",
+          "disabled": "已禁用",
+          "contained": "包含用户"
+        },
+        "action": {
+          "create": "创建",
+          "password": "修改密码",
+          "enableLogin": "启用登录",
+          "disableLogin": "禁用登录",
+          "drop": "删除",
+          "addToDatabase": "添加到此数据库",
+          "grant": "授予权限",
+          "revokeAll": "撤销此对象上的全部权限",
+          "revokeOne": "撤销 {{privilege}}"
+        },
+        "memberOf": {
+          "title": "所属角色",
+          "add": "添加到角色…",
+          "remove": "从 {{role}} 移除",
+          "empty": "不属于任何角色",
+          "noTargets": "没有可加入的角色"
+        },
+        "members": {
+          "title": "成员",
+          "empty": "没有成员"
+        },
+        "grants": {
+          "title": "权限",
+          "loading": "正在读取权限…",
+          "failed": "无法读取权限：{{error}}",
+          "empty": "没有直接授予的权限",
+          "object": "对象",
+          "privileges": "权限",
+          "actions": "撤销"
+        },
+        "grantState": {
+          "withGrantOption": "可转授",
+          "denied": "已拒绝"
+        },
+        "grantStateTip": {
+          "withGrantOption": "可将此权限授予他人",
+          "denied": "已显式拒绝；撤销会移除该拒绝"
+        },
+        "objectKind": {
+          "server": "服务器",
+          "database": "数据库",
+          "schema": "模式",
+          "table": "表或视图",
+          "column": "列",
+          "sequence": "序列",
+          "function": "函数",
+          "procedure": "存储过程"
+        },
+        "note": {
+          "accountsFromGrants": "无法访问 mysql.user，账户从其授权中读取：不显示角色和成员关系。",
+          "loginsLimited": "没有 VIEW ANY DEFINITION 或 ALTER ANY LOGIN 权限时，只列出部分服务器登录名。",
+          "grantsUnavailable": "部分权限无法读取：{{message}}"
+        },
+        "create": {
+          "title": "创建用户或角色",
+          "kind": "要创建的内容",
+          "noLogins": "每个服务器登录名在此数据库中都已有用户",
+          "kindLabel": {
+            "user": "用户",
+            "role": "角色",
+            "login": "新登录名和用户",
+            "existing": "现有登录名的用户"
+          },
+          "kindDetail": {
+            "user": "使用密码登录的账户",
+            "role": "可授予用户的一组权限",
+            "login": "带密码的服务器登录名，以及它在此数据库中的用户",
+            "existing": "为尚无用户的服务器登录名在此数据库中创建用户"
+          }
+        },
+        "field": {
+          "name": "名称",
+          "host": "主机",
+          "login": "服务器登录名",
+          "canLogin": "可以登录",
+          "canLoginHint": "不勾选时，这是一个供他人加入的角色",
+          "password": "密码",
+          "passwordOptional": "密码（可选）",
+          "repeat": "再次输入密码"
+        },
+        "password": {
+          "title": "修改 {{name}} 的密码"
+        },
+        "grant": {
+          "title": "向 {{name}} 授予权限",
+          "kind": "对象类型",
+          "object": "对象",
+          "privileges": "权限",
+          "chooseObject": "选择一个对象",
+          "choosePrivilege": "至少选择一项权限",
+          "noDatabase": "此标签页没有数据库",
+          "noObjects": "此数据库中没有此类型的对象",
+          "loadingObjects": "正在读取数据库对象…",
+          "withGrantOption": "允许转授",
+          "withGrantOptionHint": "它可以将这些权限授予他人",
+          "nothing": "此服务器在这里没有可授予的权限",
+          "find": "查找对象",
+          "noMatch": "没有匹配的对象",
+          "chooseDatabase": "选择一个数据库"
+        },
+        "confirm": {
+          "createUser": "创建用户 {{name}}？",
+          "createRole": "创建角色 {{name}}？",
+          "drop": "删除 {{name}}？",
+          "password": "修改 {{name}} 的密码？",
+          "enableLogin": "为 {{name}} 启用登录？",
+          "disableLogin": "为 {{name}} 禁用登录？",
+          "grant": "向 {{name}} 授予权限？",
+          "revoke": "撤销 {{name}} 的权限？",
+          "addMember": "将 {{name}} 添加到角色？",
+          "removeMember": "将 {{name}} 从角色移除？",
+          "message": "将在服务器上运行以下语句：",
+          "dropMessage": "此操作无法撤销。将在服务器上运行以下语句：",
+          "run": "运行",
+          "busy": "正在运行…",
+          "preparing": "正在准备…"
+        },
+        "done": {
+          "createUser": "已创建用户 {{name}}",
+          "createRole": "已创建角色 {{name}}",
+          "drop": "已删除 {{name}}",
+          "password": "已修改 {{name}} 的密码",
+          "enableLogin": "已为 {{name}} 启用登录",
+          "disableLogin": "已为 {{name}} 禁用登录",
+          "grant": "已向 {{name}} 授予权限",
+          "revoke": "已撤销 {{name}} 的权限",
+          "addMember": "已将 {{name}} 添加到角色",
+          "removeMember": "已将 {{name}} 从角色移除",
+          "kept": "服务器已执行，但 {{name}} 仍然拥有它：可能是其他人授予的"
+        }
       },
       "newTable": {
         "title": "新建表",

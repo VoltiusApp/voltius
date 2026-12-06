@@ -40,7 +40,7 @@ export function MobileToolScreen({ sessionId, session, tab, connection, connecte
 }) {
   const { t } = useTranslation();
   useBackInterceptor(true, onBack);
-  const heading = toolTabHeading(t, session, tab);
+  const heading = toolTabHeading(t, session, tab, connection);
   if (!heading) return null;
   const Body = TOOL_VIEWS[heading.kind];
   return (

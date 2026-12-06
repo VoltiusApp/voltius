@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A table's new Relations view lists the foreign keys going out of it and coming into it, from other schemas and databases too, each opening the other table, on desktop and mobile. On desktop, the ER diagram tool draws a schema or the tables you pick as boxes and arrows, laid out automatically, with find, Keys only, zoom, drag and SVG export; "Show in ER diagram" opens it on a table and its neighbours. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Export query results and whole tables to Excel (.xlsx) and HTML, on desktop and mobile; dates and decimals arrive in Excel as real values. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - A MySQL, MariaDB or PostgreSQL host can connect through a Unix socket on its last jump host instead of TCP. Pick "Unix socket" in the host form and enter the path. MariaDB and MySQL accounts that use unix_socket then sign in without a password when their name matches the SSH user on that host, for example root when you connect to the server as root
+- Server monitor for PostgreSQL, MySQL, MariaDB and SQL Server: live sessions and running queries, locks and who blocks whom, with Cancel query and End session behind a confirmation, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- Users and privileges for PostgreSQL, MySQL, MariaDB and SQL Server: users, roles and logins with their memberships and grants; create, drop, change password, enable or disable login, grant and revoke, each confirmed with the SQL it runs, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- "Find databases…" also finds PostgreSQL, MySQL and MariaDB installed directly on the host, one host per server, and works on hosts without Docker. When `~/.my.cnf` or `~/.pgpass` holds a login that works over TCP, the host comes with it.
 
 ### Fixed
 

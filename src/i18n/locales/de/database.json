@@ -354,16 +354,19 @@
       "menu": "Datenbanken finden…",
       "importFromHost": "Von einem Host importieren…",
       "title": "Datenbanken auf {{host}}",
-      "searching": "Suche Datenbank-Container auf {{host}}…",
-      "emptyTitle": "Keine Datenbank-Container aktiv",
-      "emptyBody": "Sucht PostgreSQL-, MySQL-, MariaDB- und SQL-Server-Container mit Docker oder Podman.",
+      "searching": "Suche Datenbanken auf {{host}}…",
+      "emptyTitle": "Keine Datenbanken gefunden",
+      "emptyBody": "Sucht PostgreSQL-, MySQL-, MariaDB- und SQL-Server-Container mit Docker oder Podman sowie PostgreSQL, MySQL und MariaDB, die direkt auf dem Host installiert sind.",
       "retry": "Erneut versuchen",
       "via": {
         "published": "veröffentlichter Port, über {{host}}",
         "container": "Container-Adresse in {{network}}, bei jeder Verbindung auf {{host}} ermittelt",
-        "hostNetwork": "Host-Netzwerk, über {{host}}"
+        "hostNetwork": "Host-Netzwerk, über {{host}}",
+        "native": "über {{host}}"
       },
       "noAddress": "Keine vom Host erreichbare Adresse",
+      "native": "Direkt auf dem Host installiert",
+      "containersSkipped": "Container wurden nicht durchsucht: {{reason}}",
       "rootless": "Rootless Podman: Der Host erreicht keine Container-Adressen. Veröffentliche den Port, um sie zu importieren, zum Beispiel:",
       "duplicate": "Bereits importiert",
       "saved": "Importiert",
@@ -782,6 +785,7 @@
         "reading": "Datei wird gelesen…"
       },
       "tryAgain": "Erneut versuchen",
+      "onHost": "Auf {{name}}",
       "schemaDiff": {
         "title": "Struktur vergleichen",
         "description": "Tabellen und Sichten zweier Datenbanken vergleichen und das SQL erhalten, das die eine an die andere angleicht"
@@ -822,6 +826,313 @@
       "copyTable": {
         "title": "Tabelle kopieren",
         "description": "Struktur und Zeilen einer Tabelle in eine andere Datenbank oder ein anderes Schema kopieren, auf dieser oder einer anderen Verbindung"
+      },
+      "monitor": {
+        "title": "Server-Monitor",
+        "description": "Live-Sitzungen, laufende Abfragen und Sperren auf diesem Server, mit Abfrage abbrechen und Sitzung beenden",
+        "reason": {
+          "ownConnection": "Das ist die eigene Verbindung des Monitors",
+          "wholeSessionOnly": "SQL Server kann nur die ganze Sitzung beenden",
+          "notRunning": "Es läuft keine Abfrage",
+          "serverThread": "Das ist ein Server-Thread"
+        },
+        "loading": "Sitzungen des Servers werden gelesen…",
+        "filter": "Sitzungen und Sperren filtern",
+        "hideIdle": "Inaktive ausblenden",
+        "hideIdleSessionsOnly": "Gilt nur für die Ansicht Sitzungen",
+        "options": "Monitor-Optionen",
+        "refresh": "Aktualisieren",
+        "refreshTip": "Jetzt aktualisieren (F5)",
+        "refreshFailed": "Aktualisierung fehlgeschlagen, letzte Liste wird angezeigt: {{error}}",
+        "updated": "Aktualisiert {{time}}",
+        "sessionTitle": "Sitzung {{id}}",
+        "sessionNotListed": "Diese Sitzung ist nicht in der Liste",
+        "queryHidden": "Verborgen",
+        "noQuery": "Keine Abfrage",
+        "longRunning": "Läuft seit über einer Minute",
+        "transactionAge": "Transaktion offen seit {{duration}}",
+        "blockedByList": "Blockiert von {{ids}}",
+        "view": {
+          "label": "Anzeigen",
+          "sessions": "Sitzungen {{n}}",
+          "locks": "Sperren {{n}}"
+        },
+        "interval": {
+          "label": "Automatisch aktualisieren",
+          "off": "Aus",
+          "every": "Alle {{duration}}"
+        },
+        "summary": {
+          "active_one": "{{n}} aktiv",
+          "active_other": "{{n}} aktiv",
+          "idle_one": "{{n}} inaktiv",
+          "idle_other": "{{n}} inaktiv",
+          "waiting_one": "{{n}} wartend",
+          "waiting_other": "{{n}} wartend",
+          "blocked_one": "{{n}} blockiert",
+          "blocked_other": "{{n}} blockiert"
+        },
+        "state": {
+          "active": "Aktiv",
+          "idle": "Inaktiv",
+          "idleInTransaction": "Inaktiv in Transaktion",
+          "waiting": "Wartend",
+          "background": "Hintergrund",
+          "other": "Sonstige"
+        },
+        "own": {
+          "monitor": "Monitor",
+          "workspace": "Voltius",
+          "workspaceTip": "Verbindung dieses Fensters zu {{database}}"
+        },
+        "column": {
+          "id": "ID",
+          "user": "Benutzer",
+          "database": "Datenbank",
+          "client": "Client",
+          "application": "Anwendung",
+          "state": "Zustand",
+          "stateDetail": "Detail",
+          "running": "Laufzeit",
+          "waiting": "Wartet auf",
+          "started": "Verbunden seit",
+          "query": "Abfrage",
+          "actions": "Aktionen",
+          "session": "Sitzung",
+          "object": "Objekt",
+          "mode": "Modus",
+          "status": "Status",
+          "blockedBy": "Blockiert von"
+        },
+        "lock": {
+          "granted": "Gewährt",
+          "waiting": "Wartend"
+        },
+        "action": {
+          "cancel": "Abfrage abbrechen",
+          "terminate": "Sitzung beenden"
+        },
+        "empty": {
+          "sessions": "Keine Sitzungen",
+          "sessionsFiltered": "Keine Sitzung passt zum Filter",
+          "locks": "Keine Sperren gehalten oder angefordert",
+          "locksFiltered": "Keine Sperre passt zum Filter"
+        },
+        "note": {
+          "onlyOwnSessions": "Nur die eigenen Sitzungen dieses Logins werden angezeigt: Ihm fehlt das Recht {{privilege}}.",
+          "queryTextHidden": "Abfrage, Zustand und Zeiten anderer Rollen sind verborgen: Dieses Login ist kein Superuser und hat pg_read_all_stats nicht.",
+          "locksUnavailable": "Sperren konnten nicht gelesen werden: {{message}}",
+          "locksSummaryOnly": "Einzelne Sperren sind hier nicht lesbar: Jede Zeile ist eine offene InnoDB-Transaktion und das, worauf sie wartet.",
+          "lockNamesCurrentDatabase": "Objektnamen werden nur in der Datenbank dieser Verbindung aufgelöst; Objekte anderer Datenbanken erscheinen als IDs."
+        },
+        "confirm": {
+          "cancelTitle": "Diese Abfrage abbrechen?",
+          "terminateTitle": "Diese Sitzung beenden?",
+          "cancelMessage": "Nur die laufende Anweisung stoppt; die Verbindung bleibt offen.",
+          "terminateMessage": "Die Verbindung wird geschlossen und ihre offene Transaktion zurückgerollt.",
+          "busy": "Wird gesendet…",
+          "workspace": {
+            "cancel": "Die Tabs dieses Fensters nutzen diese Verbindung zu {{database}}: Die Abfrage, die darauf läuft, bricht mit einem Fehler ab.",
+            "terminate": "Die Tabs dieses Fensters nutzen diese Verbindung zu {{database}}: Ihre offene Transaktion wird zurückgerollt, und sie verbinden sich bei der nächsten Abfrage neu."
+          }
+        },
+        "outcome": {
+          "cancel": "Abfrage abgebrochen",
+          "terminate": "Sitzung beendet",
+          "alreadyEnded": "Diese Sitzung war schon beendet",
+          "notSupported": "Dieser Server kann das für diese Sitzung nicht"
+        }
+      },
+      "users": {
+        "title": "Benutzer und Berechtigungen",
+        "description": "Konten, Rollen und Logins dieser Datenbank mit ihren Berechtigungen und Mitgliedschaften",
+        "reason": {
+          "ownAccount": "Das ist mit dem Konto, mit dem Sie verbunden sind, nicht möglich",
+          "builtIn": "Integrierte Benutzer und Rollen können nicht gelöscht werden",
+          "noPassword": "Dieses Konto kann kein Passwort haben",
+          "noLogin": "Dieses Konto kann sich nicht anmelden, es gibt also kein Login zum Umschalten",
+          "loginOnly": "Dies ist ein Server-Login ohne Benutzer in dieser Datenbank; fügen Sie es zuerst der Datenbank hinzu",
+          "contained": "Ein eigenständiger Datenbankbenutzer hat kein Server-Login, das sich ändern ließe"
+        },
+        "object": {
+          "server": "Server"
+        },
+        "problem": {
+          "nameEmpty": "Geben Sie einen Namen ein",
+          "nameLong": "Ein Name hat höchstens 128 Zeichen",
+          "nameNul": "Ein Name darf kein NUL-Zeichen enthalten",
+          "nameTaken": "Dieser Name existiert bereits",
+          "passwordRequired": "Geben Sie ein Passwort ein",
+          "passwordNul": "Ein Passwort darf kein NUL-Zeichen enthalten",
+          "passwordMismatch": "Die Passwörter stimmen nicht überein",
+          "loginRequired": "Wählen Sie ein Server-Login"
+        },
+        "loading": "Benutzer und Rollen werden gelesen…",
+        "refresh": "Aktualisieren",
+        "refreshFailed": "Aktualisieren fehlgeschlagen: {{error}}",
+        "choose": "Wählen Sie einen Benutzer oder eine Rolle, um Mitgliedschaften und Berechtigungen zu sehen",
+        "actions": "Aktionen",
+        "review": "Anweisungen prüfen",
+        "empty": {
+          "none": "Keine Benutzer oder Rollen",
+          "filtered": "Kein Benutzer und keine Rolle passt zum Filter"
+        },
+        "group": {
+          "logins": "Logins ohne Benutzer in dieser Datenbank"
+        },
+        "kind": {
+          "user": "Benutzer",
+          "role": "Rolle",
+          "login": "Server-Login"
+        },
+        "badge": {
+          "you": "Sie",
+          "superuser": "Superuser",
+          "disabled": "Deaktiviert",
+          "noLogin": "Keine Anmeldung"
+        },
+        "flag": {
+          "superuser": "Superuser",
+          "createDb": "Darf Datenbanken anlegen",
+          "createRole": "Darf Rollen anlegen",
+          "replication": "Replikation",
+          "bypassRls": "Umgeht Zeilensicherheit",
+          "locked": "Gesperrt",
+          "passwordExpired": "Passwort abgelaufen",
+          "disabled": "Deaktiviert",
+          "contained": "Eigenständig"
+        },
+        "action": {
+          "create": "Anlegen",
+          "password": "Passwort ändern",
+          "enableLogin": "Anmeldung aktivieren",
+          "disableLogin": "Anmeldung deaktivieren",
+          "drop": "Löschen",
+          "addToDatabase": "Zu dieser Datenbank hinzufügen",
+          "grant": "Berechtigungen erteilen",
+          "revokeAll": "Alle auf diesem Objekt entziehen",
+          "revokeOne": "{{privilege}} entziehen"
+        },
+        "memberOf": {
+          "title": "Mitglied von",
+          "add": "Zu Rolle hinzufügen…",
+          "remove": "Aus {{role}} entfernen",
+          "empty": "Mitglied keiner Rolle",
+          "noTargets": "Es gibt keine Rolle, der es hinzugefügt werden kann"
+        },
+        "members": {
+          "title": "Mitglieder",
+          "empty": "Keine Mitglieder"
+        },
+        "grants": {
+          "title": "Berechtigungen",
+          "loading": "Berechtigungen werden gelesen…",
+          "failed": "Berechtigungen konnten nicht gelesen werden: {{error}}",
+          "empty": "Keine direkt erteilten Berechtigungen",
+          "object": "Objekt",
+          "privileges": "Berechtigungen",
+          "actions": "Entziehen"
+        },
+        "grantState": {
+          "withGrantOption": "Weitergabe erlaubt",
+          "denied": "verweigert"
+        },
+        "grantStateTip": {
+          "withGrantOption": "Darf diese Berechtigung an andere weitergeben",
+          "denied": "Ausdrücklich verweigert; Entziehen hebt die Verweigerung auf"
+        },
+        "objectKind": {
+          "server": "Server",
+          "database": "Datenbank",
+          "schema": "Schema",
+          "table": "Tabelle oder Sicht",
+          "column": "Spalte",
+          "sequence": "Sequenz",
+          "function": "Funktion",
+          "procedure": "Prozedur"
+        },
+        "note": {
+          "accountsFromGrants": "Ohne Zugriff auf mysql.user werden Konten aus ihren Berechtigungen gelesen: Rollen und Mitgliedschaften fehlen.",
+          "loginsLimited": "Ohne VIEW ANY DEFINITION oder ALTER ANY LOGIN werden nur einige Server-Logins aufgeführt.",
+          "grantsUnavailable": "Einige Berechtigungen konnten nicht gelesen werden: {{message}}"
+        },
+        "create": {
+          "title": "Benutzer oder Rolle anlegen",
+          "kind": "Was angelegt wird",
+          "noLogins": "Jedes Server-Login hat bereits einen Benutzer in dieser Datenbank",
+          "kindLabel": {
+            "user": "Benutzer",
+            "role": "Rolle",
+            "login": "Neues Login und Benutzer",
+            "existing": "Benutzer für ein vorhandenes Login"
+          },
+          "kindDetail": {
+            "user": "Ein Konto, das sich mit Passwort anmeldet",
+            "role": "Eine Gruppe von Berechtigungen für Benutzer",
+            "login": "Ein Server-Login mit Passwort und sein Benutzer in dieser Datenbank",
+            "existing": "Ein Benutzer in dieser Datenbank für ein Server-Login, das noch keinen hat"
+          }
+        },
+        "field": {
+          "name": "Name",
+          "host": "Host",
+          "login": "Server-Login",
+          "canLogin": "Kann sich anmelden",
+          "canLoginHint": "Ohne dies ist es eine Rolle, der andere als Mitglieder zugeordnet werden",
+          "password": "Passwort",
+          "passwordOptional": "Passwort (optional)",
+          "repeat": "Passwort wiederholen"
+        },
+        "password": {
+          "title": "Passwort von {{name}} ändern"
+        },
+        "grant": {
+          "title": "Berechtigungen an {{name}} erteilen",
+          "kind": "Objekttyp",
+          "object": "Objekt",
+          "privileges": "Berechtigungen",
+          "chooseObject": "Objekt wählen",
+          "choosePrivilege": "Wählen Sie mindestens eine Berechtigung",
+          "noDatabase": "Dieser Tab hat keine Datenbank",
+          "noObjects": "In dieser Datenbank gibt es nichts von diesem Typ",
+          "loadingObjects": "Objekte der Datenbank werden gelesen…",
+          "withGrantOption": "Mit Weitergaberecht",
+          "withGrantOptionHint": "Darf diese Berechtigungen an andere weitergeben",
+          "nothing": "Dieser Server bietet hier keine Berechtigungen zum Erteilen an",
+          "find": "Objekt suchen",
+          "noMatch": "Kein Objekt passt",
+          "chooseDatabase": "Datenbank wählen"
+        },
+        "confirm": {
+          "createUser": "Benutzer {{name}} anlegen?",
+          "createRole": "Rolle {{name}} anlegen?",
+          "drop": "{{name}} löschen?",
+          "password": "Passwort von {{name}} ändern?",
+          "enableLogin": "Anmeldung für {{name}} aktivieren?",
+          "disableLogin": "Anmeldung für {{name}} deaktivieren?",
+          "grant": "Berechtigungen an {{name}} erteilen?",
+          "revoke": "Berechtigungen von {{name}} entziehen?",
+          "addMember": "{{name}} zu einer Rolle hinzufügen?",
+          "removeMember": "{{name}} aus einer Rolle entfernen?",
+          "message": "Diese Anweisungen werden auf dem Server ausgeführt:",
+          "dropMessage": "Das lässt sich nicht rückgängig machen. Diese Anweisungen werden auf dem Server ausgeführt:",
+          "run": "Ausführen",
+          "busy": "Wird ausgeführt…",
+          "preparing": "Wird vorbereitet…"
+        },
+        "done": {
+          "createUser": "Benutzer {{name}} angelegt",
+          "createRole": "Rolle {{name}} angelegt",
+          "drop": "{{name}} gelöscht",
+          "password": "Passwort von {{name}} geändert",
+          "enableLogin": "Anmeldung für {{name}} aktiviert",
+          "disableLogin": "Anmeldung für {{name}} deaktiviert",
+          "grant": "Berechtigungen an {{name}} erteilt",
+          "revoke": "Berechtigungen von {{name}} entzogen",
+          "addMember": "{{name}} zur Rolle hinzugefügt",
+          "removeMember": "{{name}} aus der Rolle entfernt",
+          "kept": "Der Server hat es ausgeführt, aber {{name}} hat es noch: Vielleicht hat es jemand anderes erteilt"
+        }
       },
       "newTable": {
         "title": "Neue Tabelle",

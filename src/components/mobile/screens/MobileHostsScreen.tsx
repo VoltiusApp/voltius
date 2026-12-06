@@ -25,7 +25,8 @@ import FolderFormSheet, { type FolderEdit } from "@/components/mobile/sheets/Fol
 import FolderActionsSheet from "@/components/mobile/sheets/FolderActionsSheet";
 import AddChoiceSheet from "@/components/mobile/sheets/AddChoiceSheet";
 import type { Connection, Folder } from "@/types";
-import { APPBAR_TONAL, MobileLargeTitle, MobileLargeTopBar } from "../MobileHeader";
+import { MobileLargeTitle, MobileLargeTopBar } from "../MobileHeader";
+import { APPBAR_TONAL } from "../appBar";
 import MobileFilterBar from "../MobileFilterBar";
 import MobileListRow from "../MobileListRow";
 import MobileFab from "../MobileFab";
