@@ -5,7 +5,7 @@ use crate::describe::{
 };
 use crate::diff::{
     catalog_rows, column_definition, compared, kept_extra, mysql_raw_default, normalise_type,
-    type_parts, Change, DiffEntry, Note, SchemaSnapshot, SnapshotObject,
+    type_parts, Change, Note, SchemaSnapshot, SnapshotObject,
 };
 use crate::dump::check;
 use crate::export::string_literal as engine_literal;
@@ -310,14 +310,25 @@ pub fn alter_plan(
         }
     };
     let diff = compared(&snapshot(&new), &snapshot(&after), true);
-    let (own, others): (Vec<&DiffEntry>, Vec<&DiffEntry>) = diff
-        .entries
-        .iter()
-        .partition(|e| e.object.table == table.table);
-    let changes: Vec<Change> = own.iter().flat_map(|e| e.changes.clone()).collect();
-    let also_changes: Vec<TableRef> = others.iter().map(|e| e.object.clone()).collect();
     let notes = || diff.entries.iter().flat_map(|e| &e.notes);
     let rebuild = notes().any(|n| *n == Note::SqliteRebuild);
+    let all = || diff.entries.iter().flat_map(|e| &e.changes);
+    let touched = |d: &SnapshotObject| {
+        let name = &d.table.table;
+        let rebuilt = |c: &Change| matches!(c, Change::Rebuilt { table, .. } if table == name);
+        let entry = diff.entries.iter().any(|e| e.object.table == *name);
+        !rebuild && (entry || all().any(rebuilt))
+    };
+    let also_changes: Vec<TableRef> = dependents
+        .iter()
+        .filter(|&d| touched(d))
+        .map(|d| d.table.clone())
+        .collect();
+    let listed = |c: &&Change| match c {
+        Change::Rebuilt { table, .. } => !also_changes.iter().any(|t| t.table == *table),
+        _ => true,
+    };
+    let changes: Vec<Change> = all().filter(listed).cloned().collect();
     let texts = described_texts(old, &new, &dependents, &found.readers);
     let (statements, blocked) = if rebuild {
         let kept = design.columns.iter().zip(&pairs.columns);
