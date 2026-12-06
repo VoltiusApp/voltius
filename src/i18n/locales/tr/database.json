@@ -774,6 +774,7 @@
         "reading": "Dosya okunuyor…"
       },
       "tryAgain": "Tekrar dene",
+      "onHost": "{{name}} üzerinde",
       "schemaDiff": {
         "title": "Yapıyı karşılaştır",
         "description": "İki veritabanının tablolarını ve görünümlerini karşılaştırın ve birini diğerine uyduran SQL'i alın"
@@ -918,7 +919,6 @@
           "terminateTitle": "Bu oturum sonlandırılsın mı?",
           "cancelMessage": "Yalnızca çalışan deyim durur; bağlantı açık kalır.",
           "terminateMessage": "Bağlantı kapanır ve açık işlemi geri alınır.",
-          "host": "{{name}} üzerinde",
           "busy": "Gönderiliyor…",
           "workspace": {
             "cancel": "Bu pencerenin sekmeleri bu {{database}} bağlantısını kullanıyor: üzerinde çalışan sorgu bir hatayla durur.",
@@ -930,6 +930,197 @@
           "terminate": "Oturum sonlandırıldı",
           "alreadyEnded": "Bu oturum zaten sona ermiş",
           "notSupported": "Bu sunucu bunu bu oturum için yapamaz"
+        }
+      },
+      "users": {
+        "title": "Kullanıcılar ve ayrıcalıklar",
+        "description": "Bu veritabanındaki hesaplar, roller ve girişler; izinleri ve üyelikleriyle birlikte",
+        "reason": {
+          "ownAccount": "Bu işlem bağlı olduğunuz hesapta yapılamaz",
+          "builtIn": "Yerleşik kullanıcılar ve roller silinemez",
+          "noPassword": "Bu hesabın parolası olamaz",
+          "noLogin": "Bu hesap oturum açamaz, bu yüzden değiştirilecek bir giriş yok",
+          "loginOnly": "Bu, bu veritabanında kullanıcısı olmayan bir sunucu girişidir; önce veritabanına ekleyin",
+          "contained": "Kapsanan veritabanı kullanıcısının değiştirilecek bir sunucu girişi yok"
+        },
+        "object": {
+          "server": "Sunucu"
+        },
+        "problem": {
+          "nameEmpty": "Bir ad girin",
+          "nameLong": "Bir ad en fazla 128 karakter olabilir",
+          "nameNul": "Bir ad NUL karakteri içeremez",
+          "nameTaken": "Bu ad zaten var",
+          "passwordRequired": "Bir parola girin",
+          "passwordNul": "Bir parola NUL karakteri içeremez",
+          "passwordMismatch": "Parolalar eşleşmiyor",
+          "loginRequired": "Bir sunucu girişi seçin"
+        },
+        "loading": "Kullanıcılar ve roller okunuyor…",
+        "refresh": "Yenile",
+        "refreshFailed": "Yenilenemedi: {{error}}",
+        "choose": "Üyeliklerini ve ayrıcalıklarını görmek için bir kullanıcı veya rol seçin",
+        "actions": "Eylemler",
+        "review": "İfadeleri incele",
+        "empty": {
+          "none": "Kullanıcı veya rol yok",
+          "filtered": "Filtreyle eşleşen kullanıcı veya rol yok"
+        },
+        "group": {
+          "logins": "Burada kullanıcısı olmayan girişler"
+        },
+        "kind": {
+          "user": "Kullanıcı",
+          "role": "Rol",
+          "login": "Sunucu girişi"
+        },
+        "badge": {
+          "you": "Siz",
+          "superuser": "Süper kullanıcı",
+          "disabled": "Devre dışı",
+          "noLogin": "Oturum açamaz"
+        },
+        "flag": {
+          "superuser": "Süper kullanıcı",
+          "createDb": "Veritabanı oluşturabilir",
+          "createRole": "Rol oluşturabilir",
+          "replication": "Çoğaltma",
+          "bypassRls": "Satır güvenliğini atlar",
+          "locked": "Kilitli",
+          "passwordExpired": "Parolanın süresi doldu",
+          "disabled": "Devre dışı",
+          "contained": "Kapsanan"
+        },
+        "action": {
+          "create": "Oluştur",
+          "password": "Parolayı değiştir",
+          "enableLogin": "Oturum açmayı etkinleştir",
+          "disableLogin": "Oturum açmayı devre dışı bırak",
+          "drop": "Sil",
+          "addToDatabase": "Bu veritabanına ekle",
+          "grant": "Ayrıcalık ver",
+          "revokeAll": "Bu nesnedeki tümünü geri al",
+          "revokeOne": "{{privilege}} ayrıcalığını geri al"
+        },
+        "memberOf": {
+          "title": "Üyesi olduğu roller",
+          "add": "Role ekle…",
+          "remove": "{{role}} rolünden çıkar",
+          "empty": "Hiçbir rolün üyesi değil",
+          "noTargets": "Eklenebileceği bir rol yok"
+        },
+        "members": {
+          "title": "Üyeler",
+          "empty": "Üye yok"
+        },
+        "grants": {
+          "title": "Ayrıcalıklar",
+          "loading": "Ayrıcalıklar okunuyor…",
+          "failed": "Ayrıcalıklar okunamadı: {{error}}",
+          "empty": "Doğrudan verilmiş ayrıcalık yok",
+          "object": "Nesne",
+          "privileges": "Ayrıcalıklar",
+          "actions": "Geri al"
+        },
+        "grantState": {
+          "withGrantOption": "verebilir",
+          "denied": "reddedildi"
+        },
+        "grantStateTip": {
+          "withGrantOption": "Bu ayrıcalığı başkalarına verebilir",
+          "denied": "Açıkça reddedildi; geri almak reddi kaldırır"
+        },
+        "objectKind": {
+          "server": "Sunucu",
+          "database": "Veritabanı",
+          "schema": "Şema",
+          "table": "Tablo veya görünüm",
+          "column": "Sütun",
+          "sequence": "Dizi",
+          "function": "Fonksiyon",
+          "procedure": "Prosedür"
+        },
+        "note": {
+          "accountsFromGrants": "mysql.user erişimi olmadan hesaplar izinlerinden okunur: roller ve üyelikler gösterilmez.",
+          "loginsLimited": "VIEW ANY DEFINITION veya ALTER ANY LOGIN olmadan sunucu girişlerinin yalnızca bir kısmı listelenir.",
+          "grantsUnavailable": "Bazı ayrıcalıklar okunamadı: {{message}}"
+        },
+        "create": {
+          "title": "Kullanıcı veya rol oluştur",
+          "kind": "Ne oluşturulacak",
+          "noLogins": "Her sunucu girişinin bu veritabanında zaten bir kullanıcısı var",
+          "kindLabel": {
+            "user": "Kullanıcı",
+            "role": "Rol",
+            "login": "Yeni giriş ve kullanıcı",
+            "existing": "Var olan bir giriş için kullanıcı"
+          },
+          "kindDetail": {
+            "user": "Parolayla oturum açan bir hesap",
+            "role": "Kullanıcılara verilecek bir ayrıcalık kümesi",
+            "login": "Parolalı bir sunucu girişi ve bu veritabanındaki kullanıcısı",
+            "existing": "Kullanıcısı olmayan bir sunucu girişi için bu veritabanında bir kullanıcı"
+          }
+        },
+        "field": {
+          "name": "Ad",
+          "host": "Ana bilgisayar",
+          "login": "Sunucu girişi",
+          "canLogin": "Oturum açabilir",
+          "canLoginHint": "Bu olmadan, başkalarının üye yapıldığı bir roldür",
+          "password": "Parola",
+          "passwordOptional": "Parola (isteğe bağlı)",
+          "repeat": "Parolayı tekrarlayın"
+        },
+        "password": {
+          "title": "{{name}} parolasını değiştir"
+        },
+        "grant": {
+          "title": "{{name}} için ayrıcalık ver",
+          "kind": "Nesne türü",
+          "object": "Nesne",
+          "privileges": "Ayrıcalıklar",
+          "chooseObject": "Bir nesne seçin",
+          "choosePrivilege": "En az bir ayrıcalık seçin",
+          "noDatabase": "Bu sekmenin veritabanı yok",
+          "noObjects": "Bu veritabanında bu türden bir şey yok",
+          "loadingObjects": "Veritabanının nesneleri okunuyor…",
+          "withGrantOption": "Verme yetkisiyle",
+          "withGrantOptionHint": "Bu ayrıcalıkları başkalarına verebilir",
+          "nothing": "Bu sunucu burada verilecek ayrıcalık sunmuyor",
+          "find": "Nesne bul",
+          "noMatch": "Eşleşen nesne yok",
+          "chooseDatabase": "Bir veritabanı seçin"
+        },
+        "confirm": {
+          "createUser": "{{name}} kullanıcısı oluşturulsun mu?",
+          "createRole": "{{name}} rolü oluşturulsun mu?",
+          "drop": "{{name}} silinsin mi?",
+          "password": "{{name}} parolası değiştirilsin mi?",
+          "enableLogin": "{{name}} için oturum açma etkinleştirilsin mi?",
+          "disableLogin": "{{name}} için oturum açma devre dışı bırakılsın mı?",
+          "grant": "{{name}} için ayrıcalık verilsin mi?",
+          "revoke": "{{name}} ayrıcalıkları geri alınsın mı?",
+          "addMember": "{{name}} bir role eklensin mi?",
+          "removeMember": "{{name}} bir rolden çıkarılsın mı?",
+          "message": "Sunucuda şu ifadeler çalışır:",
+          "dropMessage": "Bu geri alınamaz. Sunucuda şu ifadeler çalışır:",
+          "run": "Çalıştır",
+          "busy": "Çalışıyor…",
+          "preparing": "Hazırlanıyor…"
+        },
+        "done": {
+          "createUser": "{{name}} kullanıcısı oluşturuldu",
+          "createRole": "{{name}} rolü oluşturuldu",
+          "drop": "{{name}} silindi",
+          "password": "{{name}} parolası değiştirildi",
+          "enableLogin": "{{name}} için oturum açma etkinleştirildi",
+          "disableLogin": "{{name}} için oturum açma devre dışı bırakıldı",
+          "grant": "{{name}} için ayrıcalıklar verildi",
+          "revoke": "{{name}} ayrıcalıkları geri alındı",
+          "addMember": "{{name}} role eklendi",
+          "removeMember": "{{name}} rolden çıkarıldı",
+          "kept": "Sunucu değişikliği çalıştırdı ama {{name}} hâlâ buna sahip: başka biri vermiş olabilir"
         }
       },
       "newTable": {

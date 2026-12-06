@@ -31,12 +31,13 @@ use voltius_db::{
     CopySummary, CopyTarget, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest,
     DataDiffSummary, DbError, DbErrorKind, DesignOutcome, DesignPlan, DumpProgress, DumpRequest,
     DumpSummary, EditSource, EditTarget, EndMode, EndOutcome, EndTarget, Engine, ExecOptions,
-    ExecSummary, ExportDone, ExportFormat, ImportProgress, ImportRequest, ImportSummary,
-    IncomingKey, ObjectRef, Origin, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
-    RestoreSummary, ResultSink, Risk, RowChange, RowFilter, RowValues, RowsChunk, RowsRequest,
-    SchemaDiff, SchemaSnapshot, SchemaTree, ServerActivity, ServerLock, ServerSession, Session,
-    SnapshotProgress, TableDesign, TableDetails, TableRef, TlsMode, TlsOptions, Transport, TxState,
-    Value, WriteEffects,
+    ExecSummary, ExportDone, ExportFormat, Grant, ImportProgress, ImportRequest, ImportSummary,
+    IncomingKey, ObjectRef, Origin, PrincipalChange, PrincipalId, PrincipalKind, RestoreOptions,
+    RestorePreview, RestoreProgress, RestoreScript, RestoreSummary, ResultSink, Risk, RowChange,
+    RowFilter, RowValues, RowsChunk, RowsRequest, SchemaDiff, SchemaSnapshot, SchemaTree,
+    ServerActivity, ServerLock, ServerSession, Session, SnapshotProgress, TableDesign,
+    TableDetails, TableRef, TlsMode, TlsOptions, Transport, TxState, UsersOverview, Value,
+    WriteEffects,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -567,6 +568,18 @@ impl DbHost {
         };
         let activity = again_if_lost(read).await?;
         Ok(marked(activity, &self.workspace_ids()))
+    }
+
+    async fn change_principal(
+        &self,
+        database: Option<String>,
+        change: PrincipalChange,
+    ) -> Result<(), AppError> {
+        refuse_write(self.read_only, || true)?;
+        self.with_session(database, move |session| {
+            Box::pin(async move { Ok(session.change_principal(&change).await?) })
+        })
+        .await
     }
 
     // The stale-id guard turns a repeat after a lost monitor connection into AlreadyEnded.
@@ -1875,6 +1888,59 @@ pub async fn db_end_session(
 }
 
 #[tauri::command]
+pub async fn db_users(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+) -> Result<UsersOverview, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, |session| {
+        Box::pin(async move { Ok(session.principals().await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_user_grants(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    principal: PrincipalId,
+    kind: PrincipalKind,
+) -> Result<Vec<Grant>, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.principal_grants(&principal, kind).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_user_statements(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    change: PrincipalChange,
+) -> Result<Vec<String>, AppError> {
+    let host = sessions.get(&session_id)?;
+    host.with_session(database, move |session| {
+        Box::pin(async move { Ok(session.principal_statements(&change).await?) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn db_user_change(
+    sessions: State<'_, DbSessions>,
+    session_id: String,
+    database: Option<String>,
+    change: PrincipalChange,
+) -> Result<(), AppError> {
+    let host = sessions.get(&session_id)?;
+    host.change_principal(database, change).await
+}
+
+#[tauri::command]
 pub async fn db_monitor_close(
     sessions: State<'_, DbSessions>,
     session_id: String,
@@ -2964,6 +3030,25 @@ mod tests {
             assert_eq!(refused.code(), Some(ErrorCode::DbReadOnly));
         }
         assert!(host.monitor_slot().is_none());
+        assert_eq!(opened.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_read_only_host_refuses_a_user_change_before_opening_a_connection() {
+        let (mut host, opened) = direct_host().await;
+        host.read_only = true;
+        let own = host.conn(None).await.unwrap();
+        let _busy = own.session.lock().await;
+
+        let change = PrincipalChange::Drop {
+            id: PrincipalId {
+                name: "app".into(),
+                host: None,
+            },
+            principal: PrincipalKind::User,
+        };
+        let refused = host.change_principal(None, change).await.unwrap_err();
+        assert_eq!(refused.code(), Some(ErrorCode::DbReadOnly));
         assert_eq!(opened.lock().unwrap().len(), 1);
     }
 

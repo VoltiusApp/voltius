@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { create } from "zustand";
 import {
   dbEndSession, dbMonitorClose, dbServerActivity, endTarget, type DbEndMode, type DbEndOutcome, type DbServerActivity, type DbServerSession,
@@ -6,7 +6,8 @@ import {
 import { endBlocked, monitorPrefs, type MonitorContext, type MonitorPrefs } from "@/lib/database/monitorModel";
 import { registerToolDisposer } from "@/stores/databaseTools";
 import { tabRecords } from "@/stores/databaseToolRun";
-import { toError, transactionLost, useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
+import { toError, transactionLost, useDatabaseStore } from "@/stores/databaseStore";
+import { toolPrefs } from "@/stores/toolPrefs";
 import { useSessionStore } from "@/stores/sessionStore";
 
 export interface MonitorState {
@@ -39,14 +40,9 @@ interface Poller {
 const pollers = new Map<string, Poller>();
 const closing = new Map<string, Promise<void>>();
 
-const monitorTabIn = (sessions: Record<string, DbSessionState>, sessionId: string, tabId: string) => {
-  const tab = sessions[sessionId]?.tabs.find((t) => t.id === tabId);
-  return tab?.tool?.kind === "monitor" ? tab : undefined;
-};
+const monitorPrefsOf = toolPrefs("monitor", monitorPrefs);
 
-const monitorTab = (sessionId: string, tabId: string) => monitorTabIn(useDatabaseStore.getState().sessions, sessionId, tabId);
-
-const prefsOf = (sessionId: string, tabId: string) => monitorPrefs(monitorTab(sessionId, tabId)?.tool?.monitor);
+const prefsOf = monitorPrefsOf.read;
 
 const onScreen = (sessionId: string, tabId: string) => {
   const { activeSessionId, sessions } = useSessionStore.getState();
@@ -120,7 +116,7 @@ export const useDatabaseMonitorStore = create<DatabaseMonitorStore>()((set, get)
     monitors: {},
 
     watch: (sessionId, tabId) => {
-      if (!pollers.has(tabId) && monitorTab(sessionId, tabId)) {
+      if (!pollers.has(tabId) && monitorPrefsOf.tab(sessionId, tabId)) {
         pollers.set(tabId, { sessionId, timer: null, loading: null, again: false, live: false, disposed: false });
       }
       sync();
@@ -132,8 +128,7 @@ export const useDatabaseMonitorStore = create<DatabaseMonitorStore>()((set, get)
     },
 
     setPrefs: (sessionId, tabId, change) => {
-      if (!monitorTab(sessionId, tabId)) return;
-      useDatabaseStore.getState().setToolOptions(sessionId, tabId, { monitor: { ...prefsOf(sessionId, tabId), ...change } });
+      monitorPrefsOf.set(sessionId, tabId, change);
       const p = pollers.get(tabId);
       if (p && change.interval !== undefined) arm(tabId, p);
     },
@@ -169,10 +164,7 @@ export const useDatabaseMonitorStore = create<DatabaseMonitorStore>()((set, get)
 
 export const useMonitorState = (tabId: string): MonitorState => useDatabaseMonitorStore((s) => s.monitors[tabId] ?? NO_MONITOR);
 
-export function useMonitorPrefs(sessionId: string, tabId: string): MonitorPrefs {
-  const saved = useDatabaseStore((s) => monitorTabIn(s.sessions, sessionId, tabId)?.tool?.monitor);
-  return useMemo(() => monitorPrefs(saved), [saved]);
-}
+export const useMonitorPrefs = monitorPrefsOf.usePrefs;
 
 export function useMonitor(sessionId: string, tabId: string) {
   const watch = useDatabaseMonitorStore((s) => s.watch);

@@ -3,8 +3,9 @@ import type { DatabaseEngine } from "@/types";
 import type { ActionChoice } from "@/components/database/shared/ExportControls";
 import type { TableRef } from "./sql";
 import type { MonitorPrefs } from "./monitorModel";
+import type { UsersPrefs } from "./usersModel";
 
-export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table" | "new-table" | "er-diagram" | "monitor";
+export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table" | "new-table" | "users" | "er-diagram" | "monitor";
 
 /** Where a tool is offered besides the Tools menu: a table's menu opens it on that table. */
 export type DbToolTarget = "table" | "schema" | "database";
@@ -14,6 +15,7 @@ export interface DbToolTab {
   table: TableRef | null;
   schema: string | null;
   monitor?: MonitorPrefs;
+  users?: UsersPrefs;
 }
 
 export type DbToolOptions = Omit<DbToolTab, "kind" | "table" | "schema">;
@@ -94,6 +96,15 @@ export const DB_TOOLS: Record<DbToolKind, DbTool> = {
     engines: "all",
     keywords: ["new", "create", "table", "design", "columns", "ddl"],
     desktopOnly: true,
+  },
+  users: {
+    icon: "lucide:users",
+    labelKey: "database.tools.users.title",
+    descriptionKey: "database.tools.users.description",
+    writes: false,
+    targets: ["database"],
+    engines: ["postgres", "mysql", "mariadb", "mssql"],
+    keywords: ["users", "roles", "logins", "grants", "privileges", "permissions", "accounts", "password"],
   },
   "er-diagram": {
     icon: "lucide:network",

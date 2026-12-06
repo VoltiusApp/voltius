@@ -1,4 +1,4 @@
-use crate::session::{bound_rows, count_value, Driver};
+use crate::session::{bound_rows, count_value, settled, Driver};
 use crate::{DbError, DbErrorKind, Engine, Value};
 use serde::{Deserialize, Serialize};
 
@@ -91,24 +91,25 @@ pub enum EndOutcome {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Server {
+pub(crate) enum Server {
     Postgres,
     Mysql,
     Mariadb,
     Mssql,
 }
 
-fn server(engine: Engine) -> Result<Server, DbError> {
+pub(crate) fn server_or(engine: Engine, missing: &str) -> Result<Server, DbError> {
     match engine {
         Engine::Postgres => Ok(Server::Postgres),
         Engine::Mysql => Ok(Server::Mysql),
         Engine::Mariadb => Ok(Server::Mariadb),
         Engine::Mssql => Ok(Server::Mssql),
-        Engine::Sqlite => Err(DbError::new(
-            DbErrorKind::Unsupported,
-            "SQLite has no server sessions",
-        )),
+        Engine::Sqlite => Err(DbError::new(DbErrorKind::Unsupported, missing)),
     }
+}
+
+fn server(engine: Engine) -> Result<Server, DbError> {
+    server_or(engine, "SQLite has no server sessions")
 }
 
 pub(crate) fn check_supported(engine: Engine) -> Result<(), DbError> {
@@ -463,15 +464,6 @@ fn merge(sessions: &mut [ServerSession], locks: &[ServerLock]) {
         if session.state == SessionState::Active && !session.blocked_by.is_empty() {
             session.state = SessionState::Waiting;
         }
-    }
-}
-
-// A refused catalog read becomes a note; a broken connection still fails the refresh.
-fn settled<T>(result: Result<T, DbError>) -> Result<Result<T, DbError>, DbError> {
-    use DbErrorKind::*;
-    match result {
-        Err(e) if matches!(e.kind, Network | Closed | Timeout | Cancelled) => Err(e),
-        other => Ok(other),
     }
 }
 
@@ -863,24 +855,6 @@ mod tests {
         assert_eq!((session.started, session.query), (None, None));
         assert_eq!((session.running_ms, session.transaction_ms), (None, None));
         assert_eq!(session.user.as_deref(), Some("postgres"));
-    }
-
-    #[test]
-    fn only_a_broken_connection_fails_a_catalog_read() {
-        for kind in [DbErrorKind::Other, DbErrorKind::Auth, DbErrorKind::Syntax] {
-            let refused = settled::<()>(Err(DbError::new(kind, "no")));
-            assert!(refused.unwrap().is_err(), "{kind:?}");
-        }
-        for kind in [
-            DbErrorKind::Network,
-            DbErrorKind::Closed,
-            DbErrorKind::Timeout,
-        ] {
-            assert!(
-                settled::<()>(Err(DbError::new(kind, "lost"))).is_err(),
-                "{kind:?}"
-            );
-        }
     }
 
     #[tokio::test]

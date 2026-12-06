@@ -17,6 +17,7 @@ import { DataDiffTool } from "./diff/DataDiffTool";
 import { SchemaDiffTool } from "./diff/SchemaDiffTool";
 import { CopyTool } from "./copy/CopyTool";
 import { MonitorTool } from "./monitor/MonitorTool";
+import { UsersTool } from "./users/UsersTool";
 import { NewTableTool } from "./design/NewTableTool";
 import { toolDatabase } from "./shared/toolDatabase";
 
@@ -31,7 +32,7 @@ export interface ToolViewProps {
 
 export const TOOL_VIEWS: Record<DbToolKind, ComponentType<ToolViewProps>> = {
   import: ImportTool, dump: DumpTool, restore: RestoreTool, "schema-diff": SchemaDiffTool, "data-diff": DataDiffTool, "copy-table": CopyTool,
-  "new-table": NewTableTool, "er-diagram": ErDiagramTool, monitor: MonitorTool,
+  "new-table": NewTableTool, users: UsersTool, "er-diagram": ErDiagramTool, monitor: MonitorTool,
 };
 
 export function toolTabHeading(t: TFunction, session: DbSessionState, tab: DbQueryTab, connection: Connection) {

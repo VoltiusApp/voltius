@@ -86,10 +86,10 @@ describe("toolChoices", () => {
 
   it("lists every tool in the Tools menu, table tools in a table's menu and database tools in a database's", () => {
     const keys = (target?: "table" | "schema" | "database") => toolChoices(i18n.t, ctx, () => {}, target).map((c) => c.key);
-    expect(keys()).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table", "new-table", "er-diagram", "monitor"]);
+    expect(keys()).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table", "new-table", "users", "er-diagram", "monitor"]);
     expect(keys("table")).toEqual(["import", "dump", "data-diff", "copy-table", "er-diagram"]);
     expect(keys("schema")).toEqual(["new-table"]);
-    expect(keys("database")).toEqual(["dump", "restore", "schema-diff", "data-diff", "new-table", "er-diagram"]);
+    expect(keys("database")).toEqual(["dump", "restore", "schema-diff", "data-diff", "new-table", "users", "er-diagram"]);
   });
 
   it("keeps the dump and the comparisons on a read-only host and greys the restore and New table out", () => {
@@ -100,6 +100,7 @@ describe("toolChoices", () => {
       ["schema-diff", undefined],
       ["data-diff", undefined],
       ["new-table", i18n.t("database.design.reason.readOnly")],
+      ["users", undefined],
       ["er-diagram", undefined],
     ]);
   });
@@ -120,6 +121,16 @@ describe("toolChoices", () => {
     }
   });
 
+  it("offers users and privileges in a database's menu and the Tools menu, on a read-only host too, and greys it out on SQLite", () => {
+    const users = (c: DbToolContext, target?: "database") => toolChoices(i18n.t, c, () => {}, target).find((choice) => choice.key === "users");
+    expect(users({ ...ctx, readOnly: true })).toMatchObject({ label: "Users and privileges…", icon: "lucide:users", disabledReason: undefined });
+    expect(users({ ...ctx, readOnly: true }, "database")?.disabledReason).toBeUndefined();
+    for (const engine of ["mysql", "mariadb", "mssql"] as const) expect(users({ ...ctx, engine })?.disabledReason).toBeUndefined();
+    expect(users({ ...ctx, engine: "sqlite" })?.disabledReason).toBe(i18n.t("database.tools.reason.engine"));
+    expect(toolUnavailable("users", { ...ctx, engine: "sqlite" })).toBe("database.tools.reason.engine");
+    expect(toolChoices(i18n.t, ctx, () => {}, "table").some((choice) => choice.key === "users")).toBe(false);
+  });
+
   it("names the comparisons for the menus", () => {
     const labels = toolChoices(i18n.t, ctx, () => {}, "database").map((c) => c.label);
     expect(labels.slice(2, 4)).toEqual(["Compare structure…", "Compare data…"]);
@@ -130,5 +141,6 @@ describe("serverWide", () => {
   it("holds for a tool with no table or database target", () => {
     expect(serverWide("monitor")).toBe(true);
     expect(serverWide("dump")).toBe(false);
+    expect(serverWide("users")).toBe(false);
   });
 });

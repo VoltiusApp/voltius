@@ -12,6 +12,11 @@ export const hostLabels = (t: TFunction, connection: Connection) => {
   return { name: connectionDisplayName(connection), environment: environment && t(`database.form.environment.${environment}`) };
 };
 
+export const hostLine = (t: TFunction, connection: Connection) => {
+  const { name, environment } = hostLabels(t, connection);
+  return t("database.tools.onHost", { name: environment ? `${name} (${environment})` : name });
+};
+
 /** On a production host `key` names the host; `extra` follows it on every host. */
 export const confirmMessage = (t: TFunction, connection: Connection, key: string, values: Record<string, unknown>, extra?: string | false) =>
   [isProduction(connection) && t(key, { ...values, ...hostLabels(t, connection) }), extra].filter(Boolean).join(" ");

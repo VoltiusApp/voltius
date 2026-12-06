@@ -62,6 +62,8 @@ export interface MonitorColumn<T> {
   width?: string;
   /** Wraps onto more lines instead of truncating. */
   wrap?: boolean;
+  /** For a column of icon buttons: the header names it to screen readers only. */
+  hideLabel?: boolean;
 }
 
 const CELL = "px-3 py-1.5 border-b border-b-(--t-border) text-left align-middle";
@@ -81,7 +83,9 @@ export function MonitorTable<T>({ columns, minWidth, rows, rowKey, rowProps, emp
         <thead className="sticky top-0 z-10 bg-(--t-bg-card)">
           <tr>
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={`${CELL} ${c.width ?? ""} text-xs font-semibold truncate text-(--t-text-secondary)`}>{c.label}</th>
+              <th key={c.key} scope="col" className={`${CELL} ${c.width ?? ""} text-xs font-semibold truncate text-(--t-text-secondary)`}>
+                {c.hideLabel ? <span className="sr-only">{c.label}</span> : c.label}
+              </th>
             ))}
           </tr>
         </thead>
@@ -101,20 +105,28 @@ export function MonitorTable<T>({ columns, minWidth, rows, rowKey, rowProps, emp
   );
 }
 
-export function MobileRows<T>({ rows, rowKey, render, empty, ...data }: {
-  rows: T[]; rowKey: (row: T) => string | number; render: (row: T) => ReactNode; empty: string;
-} & DataAttributes) {
+interface RowsProps<T> { rows: T[]; rowKey: (row: T) => string | number; render: (row: T) => ReactNode }
+
+export function RowCard<T>({ rows, rowKey, render, className = `mx-4 ${CARD_PANE}` }: RowsProps<T> & { className?: string }) {
+  return (
+    <div className={className}>
+      {rows.map((row, i) => (
+        <Fragment key={rowKey(row)}>
+          {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}
+          {render(row)}
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+export const MOBILE_SCROLL = "flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-4";
+
+export function MobileRows<T>({ rows, rowKey, render, empty, ...data }: RowsProps<T> & { empty: string } & DataAttributes) {
   if (!rows.length) return <EmptyNote>{empty}</EmptyNote>;
   return (
-    <div {...data} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-4" style={{ overscrollBehavior: "contain" }}>
-      <div className={`mx-4 ${CARD_PANE}`}>
-        {rows.map((row, i) => (
-          <Fragment key={rowKey(row)}>
-            {i > 0 && <div className="h-px mx-4 bg-(--t-border)" />}
-            {render(row)}
-          </Fragment>
-        ))}
-      </div>
+    <div {...data} className={MOBILE_SCROLL} style={{ overscrollBehavior: "contain" }}>
+      <RowCard rows={rows} rowKey={rowKey} render={render} />
     </div>
   );
 }

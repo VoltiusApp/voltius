@@ -17,6 +17,7 @@ mod mysql;
 mod net;
 mod objects;
 mod postgres;
+mod principals;
 mod references;
 mod restore;
 mod session;
@@ -71,6 +72,10 @@ pub use monitor::{
     SessionState,
 };
 pub use objects::{ObjectKind, ObjectRef};
+pub use principals::{
+    check_change, Grant, GrantObject, GrantObjectKind, GrantState, Principal, PrincipalChange,
+    PrincipalFlag, PrincipalId, PrincipalKind, PrivilegeSet, UsersNote, UsersOverview,
+};
 pub use references::{incoming_keys, IncomingKey};
 pub use restore::{
     inspect_script, RestoreError, RestoreOptions, RestorePreview, RestoreProgress, RestoreScript,
