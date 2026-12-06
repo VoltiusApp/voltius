@@ -1,10 +1,9 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use chacha20poly1305::{
-    aead::{Aead, AeadCore, KeyInit, OsRng as AeadOsRng},
+    aead::{Aead, Generate, KeyInit},
     Key, XChaCha20Poly1305, XNonce,
 };
 use hkdf::Hkdf;
-use rand::RngCore;
 use serde::Serialize;
 use sha2::Sha256;
 use x25519_dalek::{PublicKey, StaticSecret};
@@ -52,9 +51,7 @@ const NONCE_LEN: usize = 24;
 /// Generate a random 32-byte XChaCha20-Poly1305 session key.
 #[tauri::command]
 pub fn generate_session_key() -> Vec<u8> {
-    let mut key = vec![0u8; 32];
-    rand::rngs::OsRng.fill_bytes(&mut key);
-    key
+    voltius_crypto::random_bytes(32)
 }
 
 // ─── Key wrapping / unwrapping ────────────────────────────────────────────────
@@ -87,9 +84,9 @@ pub fn x25519_wrap_key(
     let recipient_public = PublicKey::from(recipient_public_bytes);
     let shared = my_secret.diffie_hellman(&recipient_public);
 
-    let key = Key::from_slice(shared.as_bytes());
+    let key = &Key::from(*shared.as_bytes());
     let cipher = XChaCha20Poly1305::new(key);
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut AeadOsRng);
+    let nonce = XNonce::generate();
 
     let ciphertext = cipher
         .encrypt(&nonce, plaintext.as_ref())
@@ -133,13 +130,16 @@ pub fn x25519_unwrap_key(
         return Err("Wrapped key too short".to_string());
     }
 
-    let nonce = XNonce::from_slice(&wrapped[..NONCE_LEN]);
+    let nonce =
+        XNonce::try_from(&wrapped[..NONCE_LEN]).map_err(|_| "Wrapped key too short".to_string())?;
     let ciphertext = &wrapped[NONCE_LEN..];
 
-    let key = Key::from_slice(shared.as_bytes());
+    let key = &Key::from(*shared.as_bytes());
     let cipher = XChaCha20Poly1305::new(key);
 
-    cipher.decrypt(nonce, ciphertext).map_err(|e| e.to_string())
+    cipher
+        .decrypt(&nonce, ciphertext)
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

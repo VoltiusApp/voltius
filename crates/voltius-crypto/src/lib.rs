@@ -1,10 +1,10 @@
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::{
-    aead::{Aead, AeadCore, KeyInit, OsRng as AeadOsRng},
+    aead::{Aead, Generate, KeyInit},
     Key, XChaCha20Poly1305, XNonce,
 };
 use hkdf::Hkdf;
-use rand::RngCore;
+use rand::{rand_core::UnwrapErr, rngs::SysRng, Rng};
 use sha2::Sha256;
 
 /// Bumping this requires a vault migration — existing blobs will fail to decrypt.
@@ -51,9 +51,14 @@ pub struct DerivedKeys {
     pub enc_key: [u8; 32],
 }
 
+/// The operating system's RNG; like rand's former `OsRng`, it panics if the OS can't deliver.
+pub fn os_rng() -> UnwrapErr<SysRng> {
+    UnwrapErr(SysRng)
+}
+
 pub fn random_bytes(n: usize) -> Vec<u8> {
     let mut buf = vec![0u8; n];
-    rand::rngs::OsRng.fill_bytes(&mut buf);
+    os_rng().fill_bytes(&mut buf);
     buf
 }
 
@@ -61,8 +66,8 @@ const XCHACHA20POLY1305_NONCE_LEN: usize = 24;
 
 // Wire format: version(1) || nonce(24) || XChaCha20-Poly1305 ciphertext+tag
 pub fn xchacha20poly1305_encrypt(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut AeadOsRng);
+    let cipher = XChaCha20Poly1305::new(&Key::from(*key));
+    let nonce = XNonce::generate();
     let ciphertext = cipher
         .encrypt(&nonce, plaintext)
         .map_err(|e| format!("XChaCha20-Poly1305 encrypt failed: {e}"))?;
@@ -81,10 +86,11 @@ pub fn xchacha20poly1305_decrypt(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>,
     if version != CIPHERTEXT_VERSION {
         return Err(format!("Unsupported ciphertext version: {version}"));
     }
-    let nonce = XNonce::from_slice(&data[1..1 + XCHACHA20POLY1305_NONCE_LEN]);
-    let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
+    let nonce = XNonce::try_from(&data[1..1 + XCHACHA20POLY1305_NONCE_LEN])
+        .map_err(|_| "Ciphertext too short".to_string())?;
+    let cipher = XChaCha20Poly1305::new(&Key::from(*key));
     cipher
-        .decrypt(nonce, &data[1 + XCHACHA20POLY1305_NONCE_LEN..])
+        .decrypt(&nonce, &data[1 + XCHACHA20POLY1305_NONCE_LEN..])
         .map_err(|_| "XChaCha20-Poly1305 decrypt failed — wrong key or corrupted data".to_string())
 }
 
@@ -118,10 +124,9 @@ pub fn unwrap_user_secrets(kek: &[u8; 32], wrapped: &[u8]) -> Result<([u8; 32], 
 }
 
 pub fn generate_keypair() -> Keypair {
-    use rand::rngs::OsRng;
     use x25519_dalek::{PublicKey, StaticSecret};
 
-    let secret = StaticSecret::random_from_rng(OsRng);
+    let secret = StaticSecret::random_from_rng(&mut os_rng());
     let public = PublicKey::from(&secret);
 
     Keypair {

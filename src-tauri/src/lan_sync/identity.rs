@@ -37,7 +37,7 @@ impl DeviceKey {
 
     pub fn generate() -> Self {
         let mut private = [0u8; 32];
-        rand::Rng::fill(&mut rand::rngs::OsRng, &mut private);
+        rand::Rng::fill_bytes(&mut voltius_crypto::os_rng(), &mut private);
         Self::from_private(private)
     }
 

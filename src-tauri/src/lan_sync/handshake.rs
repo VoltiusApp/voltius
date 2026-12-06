@@ -5,7 +5,7 @@ use super::protocol::{
     MAX_FRAME, PROTOCOL_VERSION,
 };
 use hkdf::Hkdf;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 use snow::StatelessTransportState;
 use std::sync::Arc;
@@ -1023,7 +1023,7 @@ mod tests {
             for _ in 0..16 {
                 let (a, mut b) = duplex(64 * 1024);
                 let mut garbage = [0u8; 64];
-                rand::Rng::fill(&mut rand::thread_rng(), &mut garbage[..]);
+                rand::Rng::fill_bytes(&mut rand::rng(), &mut garbage[..]);
                 b.write_all(&garbage).await.unwrap();
                 b.shutdown().await.unwrap();
                 let r = handshake(a, initiator, &identity("dev-a"), &[k]).await;
