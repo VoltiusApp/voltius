@@ -119,7 +119,7 @@ export function ActiveTunnelsSection() {
                               ? t("portForwarding.activeTunnels.socksPortLabel", { port: tunnel.local_port })
                               : t("portForwarding.activeTunnels.portLabel", { port: tunnel.remote_port })}
                           </p>
-                          <span className={`text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${isAuto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-subtle) text-(--t-text-muted)"}`}>
+                          <span className={`text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${isAuto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-input) text-(--t-text-muted)"}`}>
                             {isAuto ? t("portForwarding.activeTunnels.auto") : t("portForwarding.activeTunnels.adHoc")}
                           </span>
                           <TunnelTypeBadge tunnelType={tunnel.tunnel_type} />

@@ -231,7 +231,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
           {/* Footer */}
           <div className="shrink-0 border-t border-t-(--t-bg-terminal) bg-(--t-bg-status-bar)">
             {error && (
-              <div className="px-4 py-2 text-xs" style={{ color: "var(--t-error, #f87171)" }}>
+              <div className="px-4 py-2 text-xs" style={{ color: "var(--t-status-error)" }}>
                 {error}
               </div>
             )}

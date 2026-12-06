@@ -147,7 +147,7 @@ export function MembersStack({
           border: hasTeam ? "1px solid transparent" : `2px dashed ${invHovered ? "var(--t-accent)" : "var(--t-border)"}`,
           background: hasTeam
             ? (invHovered ? "var(--t-accent)" : "var(--t-bg-elevated)")
-            : (invHovered ? "rgba(var(--t-accent-rgb, 99,102,241), 0.1)" : "transparent"),
+            : (invHovered ? "color-mix(in srgb, var(--t-accent) 10%, transparent)" : "transparent"),
           color: hasTeam ? (invHovered ? "var(--t-on-accent, #fff)" : "var(--t-text-secondary)") : (invHovered ? "var(--t-accent)" : "var(--t-text-dim)"),
         }}
       >

@@ -67,7 +67,7 @@ export function EditorTabStrip() {
                 icon={tabIcon(tab)}
                 label={name}
                 title={tab.kind === "diff" ? t("fileTransfer.editor.tabStrip.diffTitle", { name }) : name}
-                dot={tab.dirty ? "var(--t-accent-warn, #f59e0b)" : undefined}
+                dot={tab.dirty ? "var(--t-status-warning)" : undefined}
                 outlined={drag?.target?.kind === "diff" && drag.target.targetId === tab.id}
                 onSelect={() => setActiveTab(tab.id)}
                 onClose={() => requestClose(tab.id)}
