@@ -65,7 +65,7 @@
       "socketHint": "Aberto no último host de salto. Contas MariaDB e MySQL que usam unix_socket entram sem senha quando o usuário do banco tem o mesmo nome que o usuário SSH nesse host.",
       "socketHintPostgres": "Aberto no último host de salto. Com autenticação peer, o PostgreSQL entra sem senha quando o papel do banco tem o mesmo nome que o usuário SSH nesse host. A pasta do socket, como /var/run/postgresql, também funciona.",
       "socketNeedsJumpHost": "Adicione o host onde o banco de dados roda como host de salto, o socket é aberto lá.",
-      "socketPathInvalid": "Digite um caminho absoluto, como /run/mysqld/mysqld.sock.",
+      "socketPathInvalid": "Digite um caminho absoluto, como {{example}}.",
       "socketStep": "Abrindo o socket"
     },
     "card": {

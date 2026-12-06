@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   missing: new Set<string>(),
   gates: new Map<string, Promise<void>>(),
   teamIds: new Set<string>(),
+  os: "macos",
 }));
 
 vi.mock("react-i18next", () => ({
@@ -27,6 +28,7 @@ vi.mock("@tauri-apps/api/webview", () => ({
   Webview: { getByLabel: async () => null },
 }));
 vi.mock("@/lib/invoke", () => ({ invoke: vi.fn() }));
+vi.mock("@/utils/platform", async (importOriginal) => ({ ...(await importOriginal<object>()), usePlatform: () => h.os }));
 vi.mock("@/services/sync", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/sync")>()),
   scheduleSync: vi.fn(),
@@ -93,6 +95,7 @@ beforeEach(() => {
   h.missing = new Set();
   h.gates = new Map();
   h.teamIds = new Set();
+  h.os = "macos";
   h.connectFileBackend.mockReset();
   h.sftpClose.mockReset().mockResolvedValue(undefined);
   useSftpPairsStore.setState({ rows: {} });
@@ -139,6 +142,20 @@ test("the last pair clicked wins on a connected side, whichever folder check ans
   await act(async () => { release(); });
 
   expect(phase("left")).toMatchObject({ sftpId: "s1", cwd: "/srv/logs" });
+});
+
+test("a folder opened by hand while a pair's folder check is out stays open", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1").mockResolvedValueOnce("s2");
+  render(<SFTPPage />);
+  await act(async () => { h.panes.left.onPick(remote("dev")); });
+  let release!: () => void;
+  h.gates.set("/srv/app", new Promise<void>((r) => { release = r; }));
+
+  await open(devToDeploy, { left: remote("dev"), right: remote("deploy") });
+  await act(async () => { h.panes.left.onNavigate("/var/log"); });
+  await act(async () => { release(); });
+
+  expect(phase("left")).toMatchObject({ sftpId: "s1", cwd: "/var/log" });
 });
 
 test("a side showing another host is switched to the pair's", async () => {
@@ -189,9 +206,10 @@ test("both sides are saved as a pair named after its hosts, ready to be renamed"
   const [saved] = savedPairs(useSftpPairsStore.getState().rows);
   expect(saved).toMatchObject({
     name: "fileTransfer.common.localMachine ↔ deploy",
-    left: { kind: "local", path: "/Users/me" },
+    left: { kind: "local", path: "/Users/me", os: "macos" },
     right: { kind: "remote", connectionId: "deploy", path: "/opt/app" },
   });
+  expect(saved.right).not.toHaveProperty("os");
   expect(h.bar!.renaming).toBe(saved.id);
   expect(saveButton()).toMatchObject({ disabled: true, title: "fileTransfer.pairs.alreadySaved" });
 });
