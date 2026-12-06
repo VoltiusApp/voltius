@@ -447,8 +447,11 @@ fn name_applications(sessions: &mut [ServerSession], rows: Vec<Vec<Value>>) {
 }
 
 fn merge(sessions: &mut [ServerSession], locks: &[ServerLock]) {
+    use SessionState::{Idle, IdleInTransaction};
     for session in sessions {
-        if session.blocked_by.is_empty() {
+        // Sessions and locks are two reads: an idle row predates the wait the locks show.
+        let idle = matches!(session.state, Idle | IdleInTransaction);
+        if session.blocked_by.is_empty() && !idle {
             let waits = locks
                 .iter()
                 .filter(|l| l.session == session.id && !l.granted);
@@ -909,7 +912,11 @@ mod tests {
         row[0] = Value::Int(5);
         row[6] = Value::Text("Query".into());
         let waiter = session_row(Server::Mysql, row).unwrap();
-        let mut sessions = vec![waiter];
+        let mut idle = values([None; 16]);
+        idle[0] = Value::Int(6);
+        idle[6] = Value::Text("Sleep".into());
+        let idle = session_row(Server::Mysql, idle).unwrap();
+        let mut sessions = vec![waiter, idle];
         let lock = |session, granted, blocked: &[i64]| ServerLock {
             session,
             object: "shop.t (PRIMARY)".into(),
@@ -920,11 +927,14 @@ mod tests {
         let locks = [
             lock(5, false, &[9, 3]),
             lock(5, false, &[9]),
+            lock(6, false, &[9]),
             lock(9, true, &[]),
         ];
         merge(&mut sessions, &locks);
         assert_eq!(sessions[0].blocked_by, [3, 9]);
         assert_eq!(sessions[0].state, SessionState::Waiting);
+        assert!(sessions[1].blocked_by.is_empty());
+        assert_eq!(sessions[1].state, SessionState::Idle);
 
         let parsed = lock_row(vec![
             Value::Int(5),
