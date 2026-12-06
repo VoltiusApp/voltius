@@ -53,6 +53,7 @@ mod sftp;
 mod shell_integration;
 mod ssh;
 mod storage;
+mod sysinfo_support;
 mod system_auth;
 mod system_bars;
 mod terminal_kbd;

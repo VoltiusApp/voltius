@@ -140,7 +140,6 @@ fn detect_gpus() -> Vec<String> {
 
 #[tauri::command]
 pub fn get_system_info() -> SystemInfo {
-    // A platform sysinfo can't read reports no CPUs and no memory, as sysinfo itself did before 0.40.
     let sys = System::new().ok().map(|mut sys| {
         sys.refresh_cpu_all();
         sys.refresh_memory();

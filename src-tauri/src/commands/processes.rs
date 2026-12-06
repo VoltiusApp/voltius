@@ -4,6 +4,7 @@ use uuid::Uuid;
 use crate::{
     processes::{local::LocalProcesses, remote::RemoteProcesses, stream::ProcessStreamManager},
     ssh::session::SessionManager,
+    sysinfo_support::or_warn,
 };
 
 #[tauri::command]
@@ -33,8 +34,10 @@ pub async fn processes_start(
         })
     } else {
         let app = app.clone();
-        let mut local = LocalProcesses::new().map_err(|e| e.to_string())?;
         tokio::spawn(async move {
+            let Some(mut local) = or_warn(LocalProcesses::new(), "processes") else {
+                return;
+            };
             loop {
                 let snap = local.snapshot();
                 let _ = app.emit(&event, &snap);
