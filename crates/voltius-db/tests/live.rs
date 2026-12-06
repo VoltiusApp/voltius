@@ -1770,7 +1770,8 @@ fn spelled(engine: Engine) -> Spelled {
         Engine::Postgres => ("amount >= 0", &["amount"]),
         Engine::Mysql => ("(`amount` >= 0)", &[]),
         Engine::Mariadb => ("`amount` >= 0", &[]),
-        Engine::Mssql | Engine::Sqlite => ("[amount]>=(0)", &[]),
+        Engine::Mssql => ("[amount]>=(0)", &["amount"]),
+        Engine::Sqlite => unreachable!("SQLite has no live design check"),
     };
     let zero = if engine == Engine::Mssql {
         "((0))"
@@ -1816,7 +1817,7 @@ async fn planned(session: &mut dyn Session, design: &TableDesign) -> DesignPlan 
     design_plan(session, design, &cancel).await.unwrap()
 }
 
-async fn designed(session: &mut dyn Session, design: &TableDesign) -> TableDetails {
+async fn designed(session: &mut dyn Session, design: &TableDesign) -> (DesignPlan, TableDetails) {
     let engine = session.engine();
     let plan = planned(session, design).await;
     let cancel = std::sync::atomic::AtomicBool::new(false);
@@ -1827,7 +1828,8 @@ async fn designed(session: &mut dyn Session, design: &TableDesign) -> TableDetai
         ..DesignOutcome::default()
     };
     assert_eq!(outcome.unwrap(), done, "{engine:?}: {:#?}", plan.statements);
-    session.describe_table(&design.table).await.unwrap()
+    let details = session.describe_table(&design.table).await.unwrap();
+    (plan, details)
 }
 
 fn assert_designed(engine: Engine, design: &TableDesign, details: &TableDetails) {
@@ -1911,7 +1913,7 @@ async fn check_design(session: &mut dyn Session, schema: &str) {
         indexes: vec![design_index("voltius_live_design_by_label", "label")],
         ..new_design(table(parent), columns, constraints)
     };
-    let created = designed(session, &designed_parent).await;
+    let (_, created) = designed(session, &designed_parent).await;
     assert_designed(engine, &designed_parent, &created);
     let target = ConstraintTarget {
         schema: schema.into(),
@@ -1934,7 +1936,7 @@ async fn check_design(session: &mut dyn Session, schema: &str) {
     ];
     let primary = design_constraint(PrimaryKey, "voltius_live_design_child_pk", &["id"]);
     let designed_child = new_design(table(child), columns, vec![primary, key]);
-    let child_details = designed(session, &designed_child).await;
+    let (_, child_details) = designed(session, &designed_child).await;
     assert_designed(engine, &designed_child, &child_details);
     let filled = format!(
         "INSERT INTO {parent} (code, label, amount, weight) \
@@ -1964,7 +1966,14 @@ async fn check_design(session: &mut dyn Session, schema: &str) {
         ..design_column("qty", "INT", false)
     });
     altered.indexes = vec![design_index("voltius_live_design_by_amount", "amount")];
-    let after = designed(session, &altered).await;
+    let (plan, after) = designed(session, &altered).await;
+    let lifted: Vec<&str> = plan.also_changes.iter().map(|t| t.table.as_str()).collect();
+    let rekeyed: &[&str] = if engine == Engine::Mssql {
+        &[]
+    } else {
+        &[child]
+    };
+    assert_eq!(lifted, rekeyed, "{engine:?}: {plan:#?}");
     assert_designed(engine, &altered, &after);
     let kept = rows(
         session,
