@@ -168,6 +168,109 @@ describe("connection mutation verbs", () => {
     );
   });
 
+  describe("database hosts", () => {
+    const DB = {
+      ...MINE, id: "d1", name: "orders", connection_type: "database", port: 5432,
+      jump_hosts: [{ id: "j1", connection_id: "c1" }],
+      database: { engine: "postgres", database: "shop", tls_mode: "verify", read_only: true, ca_pem: "PEM" },
+    };
+    const dbPorts = (extra: Record<string, unknown> = {}) => makePorts({
+      list: vi.fn(async () => [MINE, TEAM, DB]),
+      get: vi.fn(async (id: string) => [MINE, TEAM, DB].find((c) => c.id === id) ?? null),
+      ...extra,
+    });
+
+    it("gets a database host with its settings, leaving certificates out", async () => {
+      const { ports } = dbPorts();
+      const result = await tool(ports, "connection_get").execute({ connectionId: "d1" });
+      expect(result).toMatchObject({
+        connection_type: "database",
+        database: { engine: "postgres", database: "shop", environment: null, readOnly: true, tlsMode: "verify" },
+      });
+      expect(JSON.stringify(result)).not.toContain("PEM");
+    });
+
+    it("lifts read-only and sets the environment, keeping the other settings", async () => {
+      const { ports, api } = dbPorts();
+      const result = await tool(ports, "connection_update").execute({
+        connectionId: "d1", database: { readOnly: false, environment: "production" },
+      });
+      expect(result).toEqual({ ok: true, result: null });
+      expect(api.connections.update).toHaveBeenCalledWith("d1", {
+        database: { engine: "postgres", database: "shop", tls_mode: "verify", ca_pem: "PEM", environment: "production" },
+      });
+    });
+
+    it("clears the environment with null", async () => {
+      const { ports, api } = dbPorts();
+      await tool(ports, "connection_update").execute({ connectionId: "d1", database: { environment: null } });
+      const patch = (api.connections.update.mock.calls[0] as unknown[])[1] as { database: Record<string, unknown> };
+      expect(patch.database.environment).toBeUndefined();
+      expect(patch.database.read_only).toBe(true);
+    });
+
+    it("refuses database settings on an SSH host", async () => {
+      const { ports, api } = dbPorts();
+      const result = await tool(ports, "connection_update").execute({ connectionId: "c1", database: { readOnly: false } });
+      expect(result).toMatchObject({ refused: true });
+      expect(api.connections.update).not.toHaveBeenCalled();
+    });
+
+    it("creates a database host behind a jump host", async () => {
+      const { ports, api } = dbPorts();
+      const result = await tool(ports, "connection_create").execute({
+        name: "orders", host: "127.0.0.1", port: 5433, username: "app", authType: "password",
+        database: { engine: "postgres", database: "shop", readOnly: true }, jumpHostIds: ["c1"],
+      });
+      expect(result).toMatchObject({ ok: true });
+      expect(api.connections.create).toHaveBeenCalledWith({
+        name: "orders", host: "127.0.0.1", port: 5433, username: "app", auth_type: "password", tags: [],
+        connection_type: "database",
+        database: { engine: "postgres", database: "shop", read_only: true, tls_mode: "verify", show_all_databases: true },
+        jump_hosts: [{ id: expect.any(String), connection_id: "c1" }],
+      });
+    });
+
+    it("refuses a database host without settings and settings on an SSH host", async () => {
+      const { ports, api } = dbPorts();
+      const base = { host: "h", port: 5432, username: "u", authType: "password" };
+      expect(await tool(ports, "connection_create").execute({ ...base, connectionType: "database" }))
+        .toMatchObject({ refused: true });
+      expect(await tool(ports, "connection_create").execute({ ...base, connectionType: "ssh", database: { engine: "mysql" } }))
+        .toMatchObject({ refused: true });
+      expect(api.connections.create).not.toHaveBeenCalled();
+    });
+
+    it("replaces jump hosts, keeping the row id of one already there", async () => {
+      const { ports, api } = dbPorts();
+      await tool(ports, "connection_update").execute({ connectionId: "d1", jumpHostIds: ["t1", "c1"] });
+      expect(api.connections.update).toHaveBeenCalledWith("d1", {
+        jump_hosts: [{ id: expect.any(String), connection_id: "t1" }, { id: "j1", connection_id: "c1" }],
+      });
+    });
+
+    it("refuses an unknown, repeated or self jump host", async () => {
+      const { ports, api } = dbPorts();
+      for (const jumpHostIds of [["nope"], ["c1", "c1"], ["d1"]]) {
+        expect(await tool(ports, "connection_update").execute({ connectionId: "d1", jumpHostIds }))
+          .toMatchObject({ refused: true });
+      }
+      expect(api.connections.update).not.toHaveBeenCalled();
+    });
+
+    it("refuses a whole bulk import when one item is invalid", async () => {
+      const { ports, api } = dbPorts();
+      const result = await tool(ports, "connection_bulk_import").execute({
+        items: [
+          { host: "a", port: 22, username: "u", authType: "key" },
+          { host: "b", port: 5432, username: "u", authType: "password", connectionType: "database" },
+        ],
+      });
+      expect(result).toMatchObject({ refused: true, error: expect.stringContaining("item 1") });
+      expect(api.connections.bulkImport).not.toHaveBeenCalled();
+    });
+  });
+
   it("declares exactly the permissions its verbs reach", () => {
     expect([...CONNECTION_PERMISSIONS].sort()).toEqual(["audit", "connections:read", "connections:write"]);
   });

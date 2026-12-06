@@ -6,11 +6,20 @@ import { refusal } from "../refusal";
 import { placement } from "../placement";
 import { databaseSummary } from "@/plugins/domains/databases";
 import { isDatabaseProtocol } from "@/utils/connectionType";
+import { databaseSettingsForSave, NEW_DATABASE } from "@/components/connections/hostFormDefaults";
+import type { DatabaseSettings, JumpHost } from "@/types";
 
 export const CONNECTION_PERMISSIONS = ["connections:read", "connections:write", "audit"] as const;
 
 const TEAM_REFUSAL = (id: string) =>
   refusal(`connection "${id}" is owned by a team vault and cannot be changed from here`);
+
+/** The database settings a tool reads and writes; certificates and containers stay in the app. */
+const databaseView = (s: DatabaseSettings) => ({
+  ...databaseSummary(s),
+  tlsMode: s.tls_mode ?? null,
+  ...(s.engine === "sqlite" ? { sqlitePath: s.sqlite_path ?? null } : {}),
+});
 
 /** Project a raw Connection record down to the PluginConnection contract — the
  *  underlying record carries fields (env_vars, notes, ...) no verb declares. */
@@ -18,6 +27,7 @@ const toPluginConnection = (c: Record<string, unknown>) => ({
   id: c.id, name: c.name, host: c.host, port: c.port, username: c.username,
   auth_type: c.auth_type, tags: c.tags, identity_id: c.identity_id, jump_hosts: c.jump_hosts,
   connection_type: c.connection_type, icon: c.icon, distro: c.distro, serial_port: c.serial_port,
+  ...(c.connection_type === "database" && c.database ? { database: databaseView(c.database as DatabaseSettings) } : {}),
   ...placement(c),
   ...(c.team ? { team: true } : {}),
 });
@@ -28,15 +38,71 @@ const guardTeam = async (ports: ToolSurfacePorts, id: string) => {
   return conn?.team ? TEAM_REFUSAL(id) : null;
 };
 
-const toInput = (a: Record<string, unknown>) => ({
-  name: a.name as string | undefined,
-  host: String(a.host),
-  port: Number(a.port),
-  username: String(a.username),
-  auth_type: a.authType as "password" | "key",
-  identity_id: a.identityId as string | undefined,
-  tags: (a.tags as string[] | undefined) ?? [],
-});
+const DATABASE_FIELDS = {
+  engine: z.enum(["postgres", "mysql", "mariadb", "mssql", "sqlite"]),
+  database: z.string().optional(),
+  environment: z.enum(["development", "staging", "production"]).nullable().optional(),
+  readOnly: z.boolean().optional(),
+  tlsMode: z.enum(["verify", "no_verify", "disable"]).optional(),
+  sqlitePath: z.string().optional(),
+};
+
+const DATABASE_DESCRIPTION =
+  "Database settings, for a database host: engine, the database to open, environment "
+  + "(null clears it), readOnly (blocks every write from the app, not only from tools), "
+  + "tlsMode, and sqlitePath for sqlite. The password is set in the app.";
+
+/** Overlay the fields given on a database host's settings, normalized as the host form saves them. */
+function patchDatabase(base: DatabaseSettings | undefined, a: Record<string, unknown>): DatabaseSettings {
+  const next: DatabaseSettings = { ...(base ?? NEW_DATABASE) };
+  if (a.engine !== undefined) next.engine = a.engine as DatabaseSettings["engine"];
+  if (a.database !== undefined) next.database = a.database as string;
+  if (a.environment !== undefined) next.environment = (a.environment ?? undefined) as DatabaseSettings["environment"];
+  if (a.readOnly !== undefined) next.read_only = a.readOnly as boolean;
+  if (a.tlsMode !== undefined) next.tls_mode = a.tlsMode as DatabaseSettings["tls_mode"];
+  if (a.sqlitePath !== undefined) next.sqlite_path = a.sqlitePath as string;
+  return databaseSettingsForSave(next);
+}
+
+/**
+ * Jump hosts as live references to saved connections, in order. Keeps the row
+ * id of a connection that was already a jump host, as the host form does.
+ */
+async function resolveJumpHosts(
+  ports: ToolSurfacePorts, ids: string[], self: string | null, current: JumpHost[] = [],
+): Promise<JumpHost[] | string> {
+  if (new Set(ids).size !== ids.length) return "jumpHostIds lists a connection twice";
+  if (self && ids.includes(self)) return "a connection cannot be its own jump host";
+  const known = new Set((await ports.api.connections.list()).map((c) => c.id));
+  const missing = ids.filter((id) => !known.has(id));
+  if (missing.length) return `no connection with id ${missing.join(", ")}; call list_connections for the ids`;
+  return ids.map((id) => current.find((j) => j.connection_id === id) ?? { id: crypto.randomUUID(), connection_id: id });
+}
+
+/** Turn a create/import item into the runtime's input, or a reason to refuse it. */
+async function toInput(ports: ToolSurfacePorts, a: Record<string, unknown>) {
+  const db = a.database as Record<string, unknown> | undefined;
+  const type = (a.connectionType as "ssh" | "database" | undefined) ?? (db ? "database" : "ssh");
+  if (type === "database" && !db) return "a database host needs `database` with at least its engine";
+  if (type === "ssh" && db) return "`database` only applies to connectionType \"database\"";
+  let jump_hosts: JumpHost[] | undefined;
+  if (a.jumpHostIds !== undefined) {
+    const resolved = await resolveJumpHosts(ports, a.jumpHostIds as string[], null);
+    if (typeof resolved === "string") return resolved;
+    jump_hosts = resolved;
+  }
+  return {
+    name: a.name as string | undefined,
+    host: String(a.host),
+    port: Number(a.port),
+    username: String(a.username),
+    auth_type: a.authType as "password" | "key",
+    identity_id: a.identityId as string | undefined,
+    tags: (a.tags as string[] | undefined) ?? [],
+    ...(jump_hosts ? { jump_hosts } : {}),
+    ...(type === "database" ? { connection_type: "database" as const, database: patchDatabase(undefined, db!) } : {}),
+  };
+}
 
 const CONNECTION_INPUT = {
   name: z.string().optional(),
@@ -46,6 +112,11 @@ const CONNECTION_INPUT = {
   authType: z.enum(["password", "key"]),
   identityId: z.string().optional(),
   tags: z.array(z.string()).optional(),
+  connectionType: z.enum(["ssh", "database"]).optional()
+    .describe("ssh (default) or database; given `database`, it is database."),
+  database: z.object(DATABASE_FIELDS).optional().describe(DATABASE_DESCRIPTION),
+  jumpHostIds: z.array(z.string()).optional()
+    .describe("Saved connections to hop through, in order (ids from list_connections)."),
 };
 
 export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
@@ -76,7 +147,8 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
       name: "connection_get",
       description:
         "Full details of one saved connection by id, or null when there is none, including the "
-        + "vault and folder it is filed in. `team: true` marks one shared through a team vault.",
+        + "vault and folder it is filed in. `team: true` marks one shared through a team vault. "
+        + "A database host carries `database`: engine, database, environment, readOnly and tlsMode.",
       risk: "auto",
       schema: z.object({ connectionId: z.string() }),
       execute: async (raw) => {
@@ -87,21 +159,29 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
     {
       name: "connection_create",
       description:
-        "Save a new connection. `identityId` is an id from identity_list; without one the "
-        + "connection authenticates as `username`. Returns the new connection's id.",
+        "Save a new connection: an SSH host, or a database host with `database`. `identityId` is "
+        + "an id from identity_list; without one the connection authenticates as `username`. "
+        + "Returns the new connection.",
       risk: "prompt",
       schema: z.object(CONNECTION_INPUT),
-      execute: async (raw) =>
-        op("connection_create", "agent.object_created", { objectType: "connection" }, raw, async (a) =>
-          toPluginConnection(
-            (await ports.api.connections.create(toInput(a))) as unknown as Record<string, unknown>,
-          )),
+      execute: async (raw) => {
+        const early = await toInput(ports, raw);
+        if (typeof early === "string") return refusal(early);
+        return op("connection_create", "agent.object_created", { objectType: "connection" }, raw, async (a) => {
+          const input = await toInput(ports, a);
+          if (typeof input === "string") return refusal(input);
+          return toPluginConnection(
+            (await ports.api.connections.create(input)) as unknown as Record<string, unknown>,
+          );
+        });
+      },
     },
     {
       name: "connection_update",
       description:
-        "Change fields on a saved connection. Only the fields given are altered. A connection owned "
-        + "by a team vault cannot be changed.",
+        "Change fields on a saved connection. Only the fields given are altered; on a database "
+        + "host, so are only the `database` fields given. `jumpHostIds` replaces the jump hosts "
+        + "([] removes them). A connection owned by a team vault cannot be changed.",
       risk: "prompt",
       schema: z.object({
         connectionId: z.string(),
@@ -112,17 +192,31 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
         authType: z.enum(["password", "key"]).optional(),
         identityId: z.string().optional(),
         tags: z.array(z.string()).optional(),
+        database: z.object(DATABASE_FIELDS).partial().optional().describe(DATABASE_DESCRIPTION),
+        jumpHostIds: z.array(z.string()).optional()
+          .describe("Saved connections to hop through, in order; replaces the current list."),
       }),
       execute: async (raw) => {
         const id = String(raw.connectionId);
-        const teamRefusal = await guardTeam(ports, id);
-        if (teamRefusal) return teamRefusal;
+        const conn = await ports.api.connections.get(id);
+        if (conn?.team) return TEAM_REFUSAL(id);
+        const check = async (a: Record<string, unknown>) => {
+          if (a.database !== undefined && conn && !isDatabaseProtocol(conn)) {
+            return `connection "${id}" is not a database host; \`database\` does not apply`;
+          }
+          if (a.jumpHostIds === undefined) return undefined;
+          return resolveJumpHosts(ports, a.jumpHostIds as string[], id, conn?.jump_hosts);
+        };
+        const early = await check(raw);
+        if (typeof early === "string") return refusal(early);
         return op(
           "connection_update",
           "agent.object_updated",
           { objectType: "connection", objectId: id },
           raw,
           async (a) => {
+            const jumpHosts = await check(a);
+            if (typeof jumpHosts === "string") return refusal(jumpHosts);
             const patch: Record<string, unknown> = {};
             if (a.name !== undefined) patch.name = a.name;
             if (a.host !== undefined) patch.host = a.host;
@@ -131,6 +225,10 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
             if (a.authType !== undefined) patch.auth_type = a.authType;
             if (a.identityId !== undefined) patch.identity_id = a.identityId;
             if (a.tags !== undefined) patch.tags = a.tags;
+            if (jumpHosts) patch.jump_hosts = jumpHosts;
+            if (a.database !== undefined) {
+              patch.database = patchDatabase(conn?.database, a.database as Record<string, unknown>);
+            }
             return ports.api.connections.update(id, patch);
           },
         );
@@ -159,22 +257,35 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
     {
       name: "connection_bulk_import",
       description:
-        "Save many connections at once. Returns how many landed and their new ids.",
+        "Save many connections at once, SSH or database hosts. Returns how many landed and their "
+        + "new ids. Nothing is saved when one item is refused.",
       risk: "prompt",
       schema: z.object({ items: z.array(z.object(CONNECTION_INPUT)).min(1) }),
-      execute: async (raw) =>
-        op(
+      execute: async (raw) => {
+        const inputs = async (a: Record<string, unknown>) => {
+          const items = [];
+          for (const [i, item] of (a.items as Record<string, unknown>[]).entries()) {
+            const input = await toInput(ports, item);
+            if (typeof input === "string") return `item ${i}: ${input}`;
+            items.push(input);
+          }
+          return items;
+        };
+        const early = await inputs(raw);
+        if (typeof early === "string") return refusal(early);
+        return op(
           "connection_bulk_import",
           "agent.object_created",
-          { objectType: "connection", count: (raw.items as unknown[]).length },
+          (a) => ({ objectType: "connection", count: (a.items as unknown[]).length }),
           raw,
           async (a) => {
-            const created = await ports.api.connections.bulkImport(
-              (a.items as Record<string, unknown>[]).map(toInput),
-            );
+            const items = await inputs(a);
+            if (typeof items === "string") return refusal(items);
+            const created = await ports.api.connections.bulkImport(items);
             return { imported: created.length, ids: created.map((c) => c.id) };
           },
-        ),
+        );
+      },
     },
   ];
 }
