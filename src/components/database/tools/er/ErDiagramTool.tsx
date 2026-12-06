@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { DbSchemaSnapshot } from "@/services/database";
 import { exportTextFile } from "@/services/saveFile";
@@ -12,6 +12,7 @@ import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
+import { findCounter } from "@/components/shared/findCounter";
 import { formatNumber } from "@/utils/localeFormat";
 import { EmptyNote } from "../../shared/ResultStates";
 import { useLoadSchemas } from "../../shared/useLoadSchemas";
@@ -75,6 +76,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
   const layout = useMemo(() => base && moveNodes(base, offsets), [base, offsets]);
   const [focused, setFocused] = useState<string | null>(focus && erId(focus.schema, focus.table));
   const [find, setFind] = useState("");
+  const [current, setCurrent] = useState(0);
 
   const framed = useRef<{ base: ErLayout | null; summary: DbSchemaSnapshot | null }>({ base: null, summary: null });
   const found = useRef<string | null>(null);
@@ -107,21 +109,43 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
   }, [t, base]);
 
   const tables = useMemo(() => (state.summary ? erTables(state.summary) : []), [state.summary]);
-  const shownMatch = layout && (findTables(layout.nodes, find)[0] ?? null);
-  const hiddenMatch = shownMatch ? null : (findTables(tables, find)[0] ?? null);
-  const missing = !!find.trim() && !!state.summary && !shownMatch && !hiddenMatch;
-  const onFind = (query: string) => {
-    setFind(query);
-    const shown = layout && findTables(layout.nodes, query)[0];
-    if (!shown) return;
-    setFocused(shown.id);
-    centre(shown);
+  const query = find.trim();
+  const shown = useMemo(() => (layout ? findTables(layout.nodes, find) : []), [layout, find]);
+  const all = useMemo(() => findTables(tables, find), [tables, find]);
+  const offDiagram = useMemo(() => {
+    const drawn = new Set(layout?.nodes.map((n) => n.id));
+    return all.filter((item) => !drawn.has(item.id));
+  }, [all, layout]);
+  const matches = useMemo(() => (query ? new Set(shown.map((n) => n.id)) : null), [query, shown]);
+  const at = shown.length > 0 ? Math.min(current, shown.length - 1) : -1;
+  const go = (index: number, among: readonly ErNode[] = shown) => {
+    if (among.length === 0) return;
+    const next = (index + among.length) % among.length;
+    setCurrent(next);
+    setFocused(among[next].id);
+    centre(among[next]);
   };
-  const addHidden = () => {
-    if (!hiddenMatch) return;
-    found.current = hiddenMatch.id;
-    setFocused(hiddenMatch.id);
-    store.select(tab.id, [hiddenMatch.id], true);
+  const onFind = (value: string) => {
+    setFind(value);
+    setCurrent(0);
+    go(0, layout ? findTables(layout.nodes, value) : []);
+  };
+  const onFindKey = (e: KeyboardEvent) => {
+    if (e.key === "Enter") go(e.shiftKey ? at - 1 : at + 1);
+    else if (e.key === "Escape" && find) onFind("");
+    else return;
+    e.preventDefault();
+  };
+  const addOffDiagram = () => {
+    const first = offDiagram[0];
+    if (!first) return;
+    found.current = first.id;
+    setFocused(first.id);
+    store.select(tab.id, offDiagram.map((item) => item.id), true);
+  };
+  const toggleOnlyMatches = () => {
+    if (state.narrowed) store.widen(tab.id);
+    else store.narrow(tab.id, all.map((item) => item.id));
   };
 
   const exportSvg = async () => {
@@ -136,6 +160,8 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
   const button = (key: string, icon: string, label: string, run: () => void, reason: string | null, compact = true) => (
     <ToolSmallButton data-er-action={key} icon={icon} compact={compact} label={label} blocked={reason} onRun={run} />
   );
+  const nothing = !!query && !!state.summary && all.length === 0;
+  const noStep = shown.length > 0 ? null : t("database.tools.er.notFound");
   const schemaLabel = t("database.diff.schema");
   const options = tree.tree?.schemas.map((s) => s.name) ?? [];
 
@@ -165,11 +191,39 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
           related: () => store.selectRelated(tab.id),
         }}
       />
-      <div className="flex" onKeyDown={(e) => { if (e.key === "Enter") addHidden(); }}>
+      <div className="flex" onKeyDown={onFindKey}>
         <FilterInput value={find} onChange={onFind} placeholder={t("database.tools.er.find")} width={168} shortcutId="filter" />
       </div>
-      {missing && <span data-er-not-found className="text-xs text-(--t-status-warning)">{t("database.tools.er.notFound")}</span>}
-      {hiddenMatch && <span data-er-add-hidden className="text-xs text-(--t-text-dim)">{t("database.tools.er.addHidden", { name: hiddenMatch.table })}</span>}
+      {shown.length > 0 && (
+        <span data-er-count className="text-xs tabular-nums text-(--t-text-dim)">
+          {findCounter(t, { query, invalid: false, index: at, count: shown.length })}
+        </span>
+      )}
+      {query && (
+        <>
+          {button("find-prev", "lucide:chevron-up", t("terminal.search.previousMatch"), () => go(at - 1), noStep)}
+          {button("find-next", "lucide:chevron-down", t("terminal.search.nextMatch"), () => go(at + 1), noStep)}
+        </>
+      )}
+      {(query || state.narrowed) && (
+        <ToolSmallButton
+          data-er-action="only-matches"
+          icon="lucide:filter"
+          label={t("database.tools.er.onlyMatches")}
+          pressed={!!state.narrowed}
+          blocked={!state.narrowed && all.length === 0 ? t("database.tools.er.notFound") : null}
+          onRun={toggleOnlyMatches}
+        />
+      )}
+      {nothing && <span data-er-not-found className="text-xs text-(--t-status-warning)">{t("database.tools.er.notFound")}</span>}
+      {offDiagram.length > 0 && (
+        <>
+          <span data-er-off-diagram className="text-xs text-(--t-text-dim)">
+            {t("database.tools.er.notShown", { count: offDiagram.length, n: formatNumber(offDiagram.length) })}
+          </span>
+          {button("add-matches", "lucide:plus", t("database.tools.er.addMatches"), addOffDiagram, null, false)}
+        </>
+      )}
       <ToolbarButton
         data-er-action="keys"
         icon="lucide:key-round"
@@ -214,7 +268,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
       <ErCanvas
         layout={layout}
         focused={focused}
-        matches={null}
+        matches={matches}
         viewport={viewport}
         label={t("database.tools.er.title")}
         texts={texts}

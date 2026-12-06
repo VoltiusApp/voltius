@@ -854,7 +854,7 @@
         "reading": "Lendo as tabelas…",
         "progress": "Lendo as tabelas: {{done}} de {{total}}",
         "find": "Procurar uma tabela",
-        "notFound": "Nenhuma tabela mostrada corresponde",
+        "notFound": "Nenhuma tabela corresponde",
         "keysOnly": "Somente chaves",
         "tables": "Tabelas",
         "all": "Todas",
@@ -876,7 +876,11 @@
         "desktopOnly": "O diagrama ER está disponível no computador.",
         "show": "Mostrar no diagrama ER",
         "layoutFailed": "Não foi possível carregar o layout do diagrama.",
-        "addHidden": "Pressione Enter para adicionar {{name}}"
+        "onlyMatches": "Somente resultados",
+        "addMatches": "Adicionar",
+        "notShown_one": "Mais {{n}} não exibida",
+        "notShown_many": "Mais {{n}} não exibidas",
+        "notShown_other": "Mais {{n}} não exibidas"
       },
       "copyTable": {
         "title": "Copiar tabela",

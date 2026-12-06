@@ -802,7 +802,7 @@
         "reading": "Reading the tables…",
         "progress": "Reading tables: {{done}} of {{total}}",
         "find": "Find a table",
-        "notFound": "No table shown matches",
+        "notFound": "No table matches",
         "keysOnly": "Keys only",
         "tables": "Tables",
         "all": "All",
@@ -823,7 +823,10 @@
         "desktopOnly": "The ER diagram is available on desktop.",
         "show": "Show in ER diagram",
         "layoutFailed": "Couldn't load the diagram layout.",
-        "addHidden": "Press Enter to add {{name}}"
+        "onlyMatches": "Only matches",
+        "addMatches": "Add",
+        "notShown_one": "{{n}} more not shown",
+        "notShown_other": "{{n}} more not shown"
       },
       "copyTable": {
         "title": "Copy table",

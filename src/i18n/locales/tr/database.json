@@ -802,7 +802,7 @@
         "reading": "Tablolar okunuyor…",
         "progress": "Tablolar okunuyor: {{done}} / {{total}}",
         "find": "Tablo bul",
-        "notFound": "Gösterilen hiçbir tablo eşleşmiyor",
+        "notFound": "Hiçbir tablo eşleşmiyor",
         "keysOnly": "Yalnızca anahtarlar",
         "tables": "Tablolar",
         "all": "Tümü",
@@ -823,7 +823,10 @@
         "desktopOnly": "ER diyagramı masaüstünde kullanılabilir.",
         "show": "ER diyagramında göster",
         "layoutFailed": "Diyagram yerleşimi yüklenemedi.",
-        "addHidden": "{{name}} eklemek için Enter tuşuna basın"
+        "onlyMatches": "Yalnızca eşleşenler",
+        "addMatches": "Ekle",
+        "notShown_one": "{{n}} tane daha gösterilmiyor",
+        "notShown_other": "{{n}} tane daha gösterilmiyor"
       },
       "copyTable": {
         "title": "Tabloyu kopyala",

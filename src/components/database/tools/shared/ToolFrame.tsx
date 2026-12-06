@@ -172,9 +172,9 @@ export function ToolNote({ children, warn, ...rest }: { children: ReactNode; war
 }
 
 /** `compact` shows only the icon, the label then naming it. */
-export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "accent", iconSize = 16, compact, className, ...data }: {
+export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "accent", iconSize = 16, compact, pressed, className, ...data }: {
   label: string; icon: string; blocked: string | null; mobile: boolean; onRun: () => void; variant?: ToolbarVariant; iconSize?: number;
-  compact?: boolean; className?: string;
+  compact?: boolean; pressed?: boolean; className?: string;
 } & DataAttributes) {
   return (
     <ToolbarButton
@@ -184,6 +184,7 @@ export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "
       iconSize={iconSize}
       label={label}
       compact={compact}
+      pressed={pressed}
       className={[mobile && "w-full justify-center", className].filter(Boolean).join(" ")}
       aria-label={compact ? label : undefined}
       aria-disabled={!!blocked || undefined}
@@ -193,7 +194,7 @@ export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "
   );
 }
 
-export function ToolSmallButton(props: { label: string; icon: string; blocked: string | null; onRun: () => void; compact?: boolean } & DataAttributes) {
+export function ToolSmallButton(props: { label: string; icon: string; blocked: string | null; onRun: () => void; compact?: boolean; pressed?: boolean } & DataAttributes) {
   return <ToolRunButton {...props} variant="neutral" iconSize={14} className={SMALL_BUTTON} mobile={false} />;
 }
 
