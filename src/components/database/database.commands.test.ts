@@ -25,7 +25,7 @@ describe("database tool commands", () => {
     expect(label()).toBe("Database: Import CSV…");
     expect(commands.map((c) => c.id)).toEqual([
       "database.tool.import", "database.tool.dump", "database.tool.restore", "database.tool.schema-diff", "database.tool.data-diff",
-      "database.tool.copy-table", "database.tool.new-table", "database.tool.er-diagram",
+      "database.tool.copy-table", "database.tool.new-table", "database.tool.users", "database.tool.er-diagram", "database.tool.monitor",
     ]);
   });
 
@@ -52,6 +52,18 @@ describe("database tool commands", () => {
     const copy = commands.find((c) => c.id === "database.tool.copy-table")!;
     expect(typeof copy.label === "function" ? copy.label() : copy.label).toBe("Database: Copy table…");
     expect(copy.keywords).toEqual(expect.arrayContaining(["copy", "table", "migrate"]));
+  });
+
+  test("Ctrl+K finds the server monitor by what it shows, on a read-only host too, but never on SQLite", () => {
+    const monitor = commands.find((c) => c.id === "database.tool.monitor")!;
+    expect(typeof monitor.label === "function" ? monitor.label() : monitor.label).toBe("Database: Server monitor…");
+    expect(monitor.keywords).toEqual(expect.arrayContaining(["sessions", "processlist", "locks", "kill"]));
+    useConnectionStore.setState({ connections: [host(true)], teamConnections: {} });
+    useSessionStore.setState({ sessions: [session("database")], activeSessionId: "s1" });
+    expect(commandGuard(monitor)?.()).toBeUndefined();
+    const sqlite = { ...host(false), database: { engine: "sqlite", read_only: false } } as unknown as Connection;
+    useConnectionStore.setState({ connections: [sqlite], teamConnections: {} });
+    expect(commandGuard(monitor)?.()).toEqual({ message: "Not available for this database engine", proceed: false });
   });
 
   test("opens the tool on the active database session", async () => {

@@ -168,7 +168,7 @@ function MobileSnippetEditorFields({ editing, placement, draft, readOnly }: Edit
             data-mobile-snippet-delete
             onClick={() => { void deleteSnippet(editing.id); pop(); }}
             className="shrink-0 flex items-center justify-center gap-2 rounded-full h-12 text-sm font-medium"
-            style={{ color: "var(--t-danger, #e5484d)", border: "1px solid var(--t-border)" }}
+            style={{ color: "var(--t-status-error)", border: "1px solid var(--t-border)" }}
           >
             <Icon icon="lucide:trash-2" width={16} /> {t("mobile.snippetEdit.delete")}
           </button>

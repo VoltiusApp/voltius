@@ -93,7 +93,7 @@ export function CopyTool(props: ToolViewProps) {
   const message = targetConnection
     ? confirmMessage(t, targetConnection, "database.copy.productionMessage", { table: targetLabel }, warning)
     : warning;
-  const confirm = useProductionConfirm(targetConnection?.database?.environment, start, message, {
+  const confirm = useProductionConfirm(targetConnection, start, message, {
     confirmLabel: runLabel,
     productionTitle: t("database.copy.productionTitle"),
     ask: replace ? t("database.copy.replaceTitle", { table: targetLabel }) : undefined,

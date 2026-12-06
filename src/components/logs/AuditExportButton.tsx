@@ -80,7 +80,7 @@ export function AuditExportButton({ context }: Props) {
         </div>
       )}
       {exportError && (
-        <p className="mt-1 text-xs" style={{ color: "var(--t-error, #f87171)" }} role="alert">
+        <p className="mt-1 text-xs" style={{ color: "var(--t-status-error)" }} role="alert">
           {exportError}
         </p>
       )}

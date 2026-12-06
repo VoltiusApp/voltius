@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DURATION, EASING, animate, durVar, easeVar, motionMs, timing, transition } from "./motion";
+import { readSource } from "../test/readSource";
 
-// Vitest strips CSS imports (even ?raw) and the project has no Node types: read the file via a loose import.
-const { readFileSync } = (await import(/* @vite-ignore */ "node:" + "fs")) as {
-  readFileSync: (file: URL, encoding: "utf8") => string;
-};
-const css = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+const css = readSource("/src/styles/globals.css");
 
 /** Declarations of the first block that follows `selector`. */
 const block = (selector: string) => {
