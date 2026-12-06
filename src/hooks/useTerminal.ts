@@ -35,6 +35,7 @@ import { wheelToRows } from "@/components/terminal/terminalWheelCore";
 import { keyToBytes } from "@/services/terminalKeyCore";
 import { handleDuplicateShortcut } from "@/services/duplicateSession";
 import { handleLocalTerminalShortcut } from "@/services/launch";
+import { handleNewWindowShortcut } from "@/services/terminalWindows";
 import type { TerminalTheme } from "@/themes/types";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { terminalFontStack } from "@/utils/fontStack";
@@ -650,6 +651,11 @@ export function handleTerminalActionShortcut(e: KeyboardEvent, sessionId: string
   return runSessionShortcut(TERMINAL_ACTION_SHORTCUTS, e, sessionId);
 }
 
+/** App chords honoured whether or not a terminal has focus; true when one matched. */
+export function handleAppShortcut(e: KeyboardEvent, sessionId: string | null, terminalId = sessionId): boolean {
+  return handleNewWindowShortcut(e) || handleLocalTerminalShortcut(e) || handleDuplicateShortcut(e, sessionId) || handleTerminalActionShortcut(e, terminalId);
+}
+
 function selectionOf(entry: CacheEntry): string {
   return entry.clip?.selectionText() ?? entry.terminal.getSelection();
 }
@@ -993,7 +999,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
           if (e.type === "keydown") useUIStore.getState().toggleRightPanel(panelSection);
           return false;
         }
-        if (handleLocalTerminalShortcut(e) || handleDuplicateShortcut(e, sessionId) || handleTerminalActionShortcut(e, sessionId)) return false;
+        if (handleAppShortcut(e, sessionId)) return false;
         return true;
       });
 

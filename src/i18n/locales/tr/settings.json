@@ -1366,6 +1366,7 @@
       "bindingRecordingTitle": "Bir tuş birleşimine veya iptal etmek için Esc'ye basın",
       "bindingIdleTitle": "Yeniden atamak için tıklayın",
       "pressKey": "Tuşa basın…",
+      "unbound": "Atanmadı",
       "conflict": "Çakışma",
       "aliasTitle": "Sabit kısayol — her zaman etkin",
       "group": {
@@ -1391,6 +1392,10 @@
         "newTab": {
           "label": "Yeni Sekme",
           "desc": "Sunucular görünümüne git"
+        },
+        "newWindow": {
+          "label": "Yeni Pencere",
+          "desc": "Başka bir çalışma alanı penceresi aç"
         },
         "openLocalTerminal": {
           "label": "Yerel Terminal Aç",

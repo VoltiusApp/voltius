@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
 import { chordKey, primaryModifier, primaryModifierLabel, secondaryModifier } from "@/utils/primaryModifier";
+import { isMobileShell } from "@/utils/platform";
 
 export interface ShortcutAlias {
   key: string;
@@ -47,6 +48,7 @@ const DEFAULTS: Omit<Shortcut, "key">[] = [
   { id: "shortcuts",       labelKey: "settings.shortcuts.items.shortcuts.label",       descriptionKey: "settings.shortcuts.items.shortcuts.desc",       defaultKey: " ",      ctrl: true,  shift: false, alt: false },
   { id: "themes",          labelKey: "settings.shortcuts.items.themes.label",          descriptionKey: "settings.shortcuts.items.themes.desc",          defaultKey: ",",      ctrl: true,  shift: false, alt: false },
   { id: "new-tab",         labelKey: "settings.shortcuts.items.newTab.label",          descriptionKey: "settings.shortcuts.items.newTab.desc",          defaultKey: "t",      ctrl: true,  shift: false, alt: false },
+  { id: "new-window",      labelKey: "settings.shortcuts.items.newWindow.label",       descriptionKey: "settings.shortcuts.items.newWindow.desc",       defaultKey: "n",      ctrl: true,  shift: true,  alt: false },
   { id: "open-local-terminal", labelKey: "settings.shortcuts.items.openLocalTerminal.label", descriptionKey: "settings.shortcuts.items.openLocalTerminal.desc", defaultKey: "l", ctrl: true, shift: true, alt: false },
   { id: "duplicate-session",       labelKey: "settings.shortcuts.items.duplicateSession.label",      descriptionKey: "settings.shortcuts.items.duplicateSession.desc",      defaultKey: "d", ctrl: true, shift: true,  alt: false },
   { id: "duplicate-session-split", labelKey: "settings.shortcuts.items.duplicateSessionSplit.label", descriptionKey: "settings.shortcuts.items.duplicateSessionSplit.desc", defaultKey: "d", ctrl: true, shift: false, alt: true },
@@ -65,7 +67,7 @@ const DEFAULTS: Omit<Shortcut, "key">[] = [
   { id: "history",         labelKey: "settings.shortcuts.items.history.label",         descriptionKey: "settings.shortcuts.items.history.desc",         defaultKey: "h",      ctrl: true,  shift: true,  alt: false },
   { id: "snippets",        labelKey: "settings.shortcuts.items.snippets.label",        descriptionKey: "settings.shortcuts.items.snippets.desc",        defaultKey: "s",      ctrl: true,  shift: true,  alt: false },
   { id: "panel-themes",    labelKey: "settings.shortcuts.items.panelThemes.label",     descriptionKey: "settings.shortcuts.items.panelThemes.desc",     defaultKey: "t",      ctrl: true,  shift: true,  alt: false },
-  { id: "panel-notes",     labelKey: "settings.shortcuts.items.panelNotes.label",      descriptionKey: "settings.shortcuts.items.panelNotes.desc",      defaultKey: "n",      ctrl: true,  shift: true,  alt: false },
+  { id: "panel-notes",     labelKey: "settings.shortcuts.items.panelNotes.label",      descriptionKey: "settings.shortcuts.items.panelNotes.desc",      defaultKey: "m",      ctrl: true,  shift: true,  alt: false },
   { id: "copy",  labelKey: "settings.shortcuts.items.copy.label",  descriptionKey: "settings.shortcuts.items.copy.desc",  defaultKey: "c", ctrl: true, shift: false, alt: false },
   { id: "cut",   labelKey: "settings.shortcuts.items.cut.label",   descriptionKey: "settings.shortcuts.items.cut.desc",   defaultKey: "x", ctrl: true, shift: false, alt: false },
   { id: "paste", labelKey: "settings.shortcuts.items.paste.label", descriptionKey: "settings.shortcuts.items.paste.desc", defaultKey: "v", ctrl: true, shift: false, alt: false },
@@ -114,7 +116,7 @@ export const useShortcutStore = create<ShortcutStore>()(
     {
       name: "voltius-shortcuts",
       // Bump on every DEFAULTS addition: migrate is what merges new entries into a persisted set.
-      version: 11,
+      version: 12,
       // v5: label/description (literal English strings) → labelKey/descriptionKey
       // (i18n keys resolved at render time). Re-derive keys from `id`; drop the
       // stale literal fields so old English text can't linger in persisted state.
@@ -134,6 +136,7 @@ export const useShortcutStore = create<ShortcutStore>()(
           for (const def of DEFAULTS) {
             if (!present.has(def.id)) state.shortcuts.push({ ...def, key: def.defaultKey });
           }
+          if (version < 12) giveNewWindowItsChord(state.shortcuts);
         }
         return state as unknown as ShortcutStore;
       },
@@ -144,6 +147,24 @@ export const useShortcutStore = create<ShortcutStore>()(
 // Single-char letter keys normalize case so Ctrl+Shift+H matches defaultKey "h"
 function normalizeKey(k: string): string {
   return k.length === 1 ? k.toLowerCase() : k;
+}
+
+type StoredShortcut = Record<string, unknown>;
+
+const holdsDefault = (sc: StoredShortcut, def: Omit<Shortcut, "key">) =>
+  normalizeKey(String(sc.key)) === normalizeKey(def.defaultKey) && sc.ctrl === def.ctrl && sc.shift === def.shift && (sc.alt ?? false) === def.alt;
+
+/** Notes used to own New window's chord: move it when it still does, and never take a chord the user gave to anything else. */
+function giveNewWindowItsChord(shortcuts: StoredShortcut[]) {
+  const notesDef = getDefaultShortcut("panel-notes")!;
+  const windowDef = getDefaultShortcut("new-window")!;
+  const taken = (def: Omit<Shortcut, "key">, except?: StoredShortcut) => shortcuts.some((sc) => sc !== except && holdsDefault(sc, def));
+  const notes = shortcuts.find((sc) => sc.id === "panel-notes");
+  const newWindow = shortcuts.find((sc) => sc.id === "new-window");
+  if (notes && holdsDefault(notes, windowDef) && !taken(notesDef, notes)) {
+    Object.assign(notes, { key: notesDef.defaultKey, ctrl: notesDef.ctrl, shift: notesDef.shift, alt: notesDef.alt });
+  }
+  if (newWindow && taken(windowDef, newWindow)) Object.assign(newWindow, { key: "", ctrl: false, shift: false, alt: false });
 }
 
 export function matchShortcut(id: string, e: KeyboardEvent): boolean {
@@ -168,6 +189,13 @@ export function runSessionShortcut(actions: readonly SessionShortcut[], e: Keybo
   return false;
 }
 
+/** An app-wide desktop action: claims the chord's repeats and keyup, runs once; true when `e` was the chord. */
+export function runDesktopShortcut(id: string, e: KeyboardEvent, run: () => void): boolean {
+  if (isMobileShell() || !matchShortcut(id, e)) return false;
+  if (e.type === "keydown" && !e.repeat) run();
+  return true;
+}
+
 export function getShortcutHint(id: string): string | undefined {
   const sc = useShortcutStore.getState().shortcuts.find((s) => s.id === id);
   return sc ? formatShortcut(sc) : undefined;
@@ -178,7 +206,9 @@ export function useShortcutHint(id: string): string | undefined {
   return sc ? formatShortcut(sc) : undefined;
 }
 
+/** Empty for a shortcut the user has no chord for. */
 export function formatShortcut(sc: ShortcutAlias): string {
+  if (!sc.key) return "";
   const parts: string[] = [];
   if (sc.ctrl) parts.push(primaryModifierLabel(sc.key, sc.alt));
   if (sc.alt) parts.push("Alt");

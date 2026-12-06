@@ -5,9 +5,9 @@ import type { EnrollmentTokenParts } from "@/services/enrollment/enrollmentToken
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
 import { connectionTarget, refuseWhilePreviewing, targetOf } from "@/services/previewGuard";
 import type { TeamObjectType } from "@/services/teamObjects";
+import type { NavItem, PageNavItem } from "./navItems";
 
-export type NavItem = "hosts" | "keychain" | "port-forwarding" | "snippets" | "known-hosts" | "members" | "logs" | "terminal";
-export type PageNavItem = Exclude<NavItem, "terminal">;
+export type { NavItem, PageNavItem };
 
 const navTo = (nav: NavItem) => (nav === "terminal" ? { activeNav: nav } : { activeNav: nav, lastPageNav: nav });
 

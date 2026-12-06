@@ -1,8 +1,8 @@
 import { focusWorkspaceWindow } from "./focusWorkspaceWindow";
 import { findLeaf, findSessionPane, firstLeaf, mainLayoutStore, useLayoutStore } from "@/stores/layoutStore";
-import { mainSessionStore } from "@/stores/sessionStore";
+import { mainSessionStore, useSessionStore } from "@/stores/sessionStore";
 import { ownerOfSession, useTerminalWindows } from "@/stores/terminalWindowStore";
-import { interactionWindow, windowScope, type WindowScope } from "@/stores/workspaceWindowScope";
+import { interactionWindow, runInWindow, windowScope, type WindowScope } from "@/stores/workspaceWindowScope";
 import { mainUIStore, useUIStore } from "@/stores/uiStore";
 
 export function selectSessionLayout(sessionId: string, scope?: WindowScope) {
@@ -56,4 +56,15 @@ export function revealSession(sessionId: string): void {
   const pane = findSessionPane(mainLayoutStore.getState().splitTabs, sessionId);
   if (pane) activateSplitTabPane(pane.tabId, pane.paneId);
   else activateSessionTab(sessionId);
+}
+
+/** Show sessions in a window: one as its tab, several side by side in a new split. */
+export function surfaceSessions(sessionIds: string[], scope = interactionWindow()): void {
+  if (sessionIds.length === 0) return;
+  runInWindow(scope, () => {
+    if (sessionIds.length === 1) return revealSession(sessionIds[0]);
+    useUIStore.getState().setActiveNav("terminal");
+    useLayoutStore.getState().openSessions(sessionIds);
+    useSessionStore.getState().setActive(sessionIds[0]);
+  });
 }

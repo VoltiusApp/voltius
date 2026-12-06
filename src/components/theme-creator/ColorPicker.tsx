@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { useMountFade } from "@/hooks/useDelayedUnmount";
 import { onDocumentMouseDown } from "@/lib/documentPress";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 
 const CHECKERBOARD = `url('data:image/svg+xml;charset=utf-8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="8" height="8" fill="%23e6e6e6"/><rect x="8" width="8" height="8" fill="%23ffffff"/><rect y="8" width="8" height="8" fill="%23ffffff"/><rect x="8" y="8" width="8" height="8" fill="%23e6e6e6"/></svg>')`;
 
@@ -152,11 +153,12 @@ function Popover({
   const svDragging = useRef(false);
   const hueDragging = useRef(false);
   const alphaDragging = useRef(false);
+  const view = useWindowView();
 
   // Position: prefer left of anchor, fall back to right
   const left = anchorRect.left - PICKER_W - 8;
   const safeLeft = left < 8 ? anchorRect.right + 8 : left;
-  const top = Math.min(anchorRect.top, window.innerHeight - 280);
+  const top = Math.min(anchorRect.top, view.innerHeight - 280);
 
   const readSv = useCallback((e: { clientX: number; clientY: number }) => {
     if (!svRef.current) return;
@@ -191,13 +193,13 @@ function Popover({
       hueDragging.current = false;
       alphaDragging.current = false;
     };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    view.addEventListener("pointermove", onMove);
+    view.addEventListener("pointerup", onUp);
     return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
+      view.removeEventListener("pointermove", onMove);
+      view.removeEventListener("pointerup", onUp);
     };
-  }, [readSv, readHue, readAlpha]);
+  }, [readSv, readHue, readAlpha, view]);
 
   const boxRef = useRef<HTMLDivElement>(null);
   const fade = useMountFade(boxRef);
@@ -205,8 +207,8 @@ function Popover({
     const onDown = (e: MouseEvent) => {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) onClose();
     };
-    return onDocumentMouseDown(onDown);
-  }, [onClose]);
+    return onDocumentMouseDown(onDown, view.document);
+  }, [onClose, view]);
 
   const currentHex = hsvaToHex(h, s, v, a);
   const opaqueHex = hsvaToHex(h, s, v, 1);

@@ -3,11 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useSessionStore } from "@/stores/sessionStore";
-import { useLayoutStore } from "@/stores/layoutStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { snippetInject } from "@/services/snippetInject";
-import { revealSession } from "@/services/tabActivation";
+import { surfaceSessions } from "@/services/tabActivation";
+import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import {
   parseVariables,
   needsUserInput,
@@ -25,7 +25,6 @@ import { useFilterShortcut } from "@/components/shared/ToolbarViewControls";
 import { SnippetForm } from "@/components/snippets/SnippetForm";
 import { SnippetChooserList } from "@/components/snippets/SnippetChooserList";
 import type { Snippet, SnippetFormData } from "@/types";
-import { shouldOpenSnippetTargetsInSplitTab } from "./hostSelection";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
 
 interface PendingInject {
@@ -44,7 +43,6 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
   const { t } = useTranslation();
   const { loadSnippets, trackUsed, createSnippet, updateSnippet } = useSnippetStore();
   const { sessions, connectMany } = useSessionStore();
-  const openSessions = useLayoutStore((s) => s.openSessions);
   const setActiveNav = useUIStore((s) => s.setActiveNav);
   const connections = useAllConnections();
 
@@ -79,6 +77,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
 
   const doInjectText = useCallback(async (snippet: Snippet, partiallyResolvedText: string, execute: boolean) => {
     setError(null);
+    const scope = interactionWindow();
     try {
       const vars = parseVariables(snippetScriptText(snippet));
 
@@ -108,20 +107,14 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
         await snippetInject(sessionId, "ssh", finalText, execute);
       }
 
-      const newSessionIds = toConnect.length > 0 ? await connectMany(toConnect) : [];
-      const allSessionIds = [...toInject.map((x) => x.sessionId), ...newSessionIds];
-      if (shouldOpenSnippetTargetsInSplitTab(allSessionIds.length)) {
-        openSessions(allSessionIds);
-      } else if (allSessionIds.length === 1) {
-        revealSession(allSessionIds[0]);
-      }
-      setActiveNav("terminal");
+      const newSessionIds = toConnect.length > 0 ? await runInWindow(scope, () => connectMany(toConnect)) : [];
+      surfaceSessions([...toInject.map((x) => x.sessionId), ...newSessionIds], scope);
       trackUsed(snippet.id);
       onClose();
     } catch (err) {
       setError(String(err));
     }
-  }, [connectionIds, connections, sessions, connectMany, openSessions, setActiveNav, trackUsed, onClose]);
+  }, [connectionIds, connections, sessions, connectMany, trackUsed, onClose]);
 
   const handleTrigger = useCallback((snippet: Snippet, execute: boolean) => {
     if (refuseWhilePreviewing(snippetTarget(snippet.id))) return;

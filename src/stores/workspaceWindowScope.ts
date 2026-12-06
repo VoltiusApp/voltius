@@ -21,14 +21,32 @@ export function windowOf(node?: Node | null): typeof window {
 const scopes = new Map<string, WindowScope>();
 export const windowScope = (id: string) => scopes.get(id);
 let interaction: { scope: WindowScope; event: Event } | undefined;
+let pinned: { scope?: WindowScope } | undefined;
 
 // Imperative UI commands called by a native input event belong to its window.
 // Background work never inherits a completed click or keypress.
-export const interactionWindow = () => interaction?.event.eventPhase ? interaction.scope : undefined;
+export const interactionWindow = () => pinned ? pinned.scope : interaction?.event.eventPhase ? interaction.scope : undefined;
 
 /** Destination for user-facing prompts that can also arrive from the backend. */
 export function focusedWorkspaceWindow() {
+  if (pinned) return pinned.scope;
   return interactionWindow() ?? Array.from(scopes.values()).find((scope) => scope.document.hasFocus());
+}
+
+/** Run `fn` as if the user acted in `scope`'s window (main when absent or closed); only its synchronous part is pinned. */
+export function runInWindow<T>(scope: WindowScope | null | undefined, fn: () => T): T {
+  const previous = pinned;
+  pinned = { scope: scope && scopes.get(scope.id) === scope ? scope : undefined };
+  try { return fn(); } finally { pinned = previous; }
+}
+
+const attachments = new Set<(doc: Document, scope?: WindowScope) => () => void>();
+
+/** Attach to the main document and to every workspace window's, now and later; detached when a window closes. */
+export function inEveryWindow(attach: (doc: Document, scope?: WindowScope) => () => void) {
+  attachments.add(attach);
+  attach(document);
+  for (const scope of scopes.values()) scope.cleanup.add(attach(scope.document, scope));
 }
 
 export function createWindowScope(id: string, doc: Document) {
@@ -38,6 +56,7 @@ export function createWindowScope(id: string, doc: Document) {
   const events = ["click", "dblclick", "pointerdown", "pointermove", "pointerup", "mousedown", "mousemove", "mouseup", "keydown", "keyup", "input", "change", "contextmenu", "submit", "drop"];
   for (const event of events) doc.defaultView?.addEventListener(event, mark, true);
   scope.cleanup.add(() => { for (const event of events) doc.defaultView?.removeEventListener(event, mark, true); });
+  for (const attach of attachments) scope.cleanup.add(attach(doc, scope));
   return scope;
 }
 

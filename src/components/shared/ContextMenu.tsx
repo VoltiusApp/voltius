@@ -101,11 +101,7 @@ export function MenuItemList({
                 {item.label}
               </span>
               {item.hint && <span className="text-xs shrink-0 whitespace-nowrap text-(--t-text-dim)">{item.hint}</span>}
-              {item.shortcut && !item.children && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded-sm font-mono shrink-0 bg-(--t-bg-elevated) text-(--t-text-dim) border border-(--t-border)">
-                  {item.shortcut}
-                </span>
-              )}
+              {item.shortcut && !item.children && <MenuShortcut>{item.shortcut}</MenuShortcut>}
               {item.children && (
                 <Icon icon="lucide:chevron-right" width={14} className="shrink-0 text-(--t-text-dim)" />
               )}
@@ -344,4 +340,8 @@ export function useContextMenu() {
   const openAt = (rect: { left: number; bottom: number }) => setPos(below(rect));
   const close = () => setPos(null);
   return { pos, open, openAt, close };
+}
+
+export function MenuShortcut({ children }: { children: React.ReactNode }) {
+  return <span className="text-[10px] px-1.5 py-0.5 rounded-sm font-mono shrink-0 bg-(--t-bg-elevated) text-(--t-text-dim) border border-(--t-border)">{children}</span>;
 }

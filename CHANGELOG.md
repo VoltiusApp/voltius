@@ -29,12 +29,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Users and privileges for PostgreSQL, MySQL, MariaDB and SQL Server: users, roles and logins with their memberships and grants; create, drop, change password, enable or disable login, grant and revoke, each confirmed with the SQL it runs, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - "Find databases…" also finds PostgreSQL, MySQL, MariaDB and SQL Server installed directly on the host, one host per server, and works on hosts without Docker, and on BusyBox and Alpine hosts without `ss`. When `~/.my.cnf` or `~/.pgpass` holds a login that works over TCP, the host comes with it. Without root, a port Docker publishes is no longer shown as installed, and when the container search fails, a server known only by its port number says it may be a container's port and starts unchosen.
 - Saved SFTP pairs: the bookmark button between the panes saves both sides' hosts and folders, and a click on a saved pair above the panes reopens them, on desktop and mobile. Pairs sync across your devices under their own switch in Settings > Sync. A pair whose host this device lacks, or whose local folder was saved on another operating system (Windows against macOS or Linux), is greyed out with the reason. On desktop, the Menu key or Shift+F10 opens a focused pair's menu, and the arrow keys move through it.
+- A New window shortcut, Ctrl+Shift+N (Cmd+Shift+N on macOS), shown in the + menu and customisable in Settings > Shortcuts. On macOS the Window menu has New Window too.
+
+### Changed
+
+- Toggle Notes panel moves to Ctrl+Shift+M (Cmd+Shift+M on macOS) to free Ctrl+Shift+N for New window. A Notes binding you changed yourself is kept, and if you had given Ctrl+Shift+N to another shortcut, New window starts unbound instead of taking it.
 
 ### Fixed
 
 - A MySQL or MariaDB host with a database set lists only that database's tables, instead of reading every database on the server, which took minutes on a busy server and blocked queries meanwhile. Thanks to @Musiker15 (#1008).
 - A database running in a container showed as offline in the host list even when it was up. Its reachability check now looks the container up on the host it runs on, the same way opening it does. Thanks to @Musiker15 (#1007).
 - Hosts with the same address behind different jump hosts, such as 127.0.0.1 on two servers, shared one reachability dot. Each route now gets its own check
+- In a second workspace window, plugin keyboard shortcuts work and run their command in that window, and the theme creator's element picker, Escape, undo and redo listen there. Replaying a recent snippet, or running one on hosts that were not open yet, opens the new sessions and the split in the window you started from instead of the main one.
+- The theme creator's undo and redo follow the Undo and Redo bindings in Settings > Shortcuts, so on macOS they use Cmd instead of Ctrl
 - "Find databases…" offered a database again when the host saved for it opens another database by default. A found database now counts as imported when a saved host reaches the same server: same engine, address or container, port and jump host.
 - Changing a host's jump hosts, address or port left its reachability dot showing the old route's result until the next check, up to a minute later. The dot now clears and the new route is checked at once.
 

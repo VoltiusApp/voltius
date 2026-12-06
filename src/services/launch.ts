@@ -2,8 +2,7 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { goToTerminal } from "@/stores/uiStore";
 import { buildQuickConnectConnection, buildWebQuickConnectConnection, type QuickConnectTarget } from "@/services/quickConnect";
 import { connectionTarget, refuseWhilePreviewing } from "@/services/previewGuard";
-import { matchShortcut } from "@/stores/shortcutStore";
-import { isMobileShell } from "@/utils/platform";
+import { runDesktopShortcut } from "@/stores/shortcutStore";
 
 export { goToTerminal };
 
@@ -40,9 +39,7 @@ export function launchLocal(): void {
 
 /** Shared by the window handler and xterm's key handler. Returns true when the event was the shortcut. */
 export function handleLocalTerminalShortcut(e: KeyboardEvent): boolean {
-  if (isMobileShell() || !matchShortcut("open-local-terminal", e)) return false;
-  if (e.type === "keydown" && !e.repeat) launchLocal();
-  return true;
+  return runDesktopShortcut("open-local-terminal", e, launchLocal);
 }
 
 /**

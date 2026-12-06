@@ -1528,6 +1528,7 @@
       "bindingRecordingTitle": "Appuyez sur une combinaison ou Échap pour annuler",
       "bindingIdleTitle": "Cliquer pour modifier",
       "pressKey": "Appuyez sur une touche…",
+      "unbound": "Non défini",
       "conflict": "Conflit",
       "aliasTitle": "Raccourci fixe — toujours actif",
       "group": {
@@ -1553,6 +1554,10 @@
         "newTab": {
           "label": "Nouvel onglet",
           "desc": "Aller à la vue des hôtes"
+        },
+        "newWindow": {
+          "label": "Nouvelle fenêtre",
+          "desc": "Ouvrir une autre fenêtre d'espace de travail"
         },
         "openLocalTerminal": {
           "label": "Ouvrir un terminal local",

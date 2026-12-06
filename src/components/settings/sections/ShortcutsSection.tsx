@@ -20,7 +20,7 @@ const BLOCKED_KEYS = new Set(["Escape", "Tab"]);
 type Group = { id: string; ids: string[] };
 
 const GROUPS: Group[] = [
-  { id: "global",     ids: ["omni", "shortcuts", "themes"] },
+  { id: "global",     ids: ["omni", "shortcuts", "themes", "new-window"] },
   { id: "tabs",       ids: ["new-tab", "open-local-terminal", "duplicate-session", "duplicate-session-split", "close-tab", "next-tab", "prev-tab"] },
   { id: "navigation", ids: ["sidebar", "filter"] },
   { id: "editing",    ids: ["delete", "rename", "undo", "redo"] },
@@ -283,7 +283,7 @@ export default function ShortcutsSection() {
                           }}
                           title={isRecording ? t("settings.shortcuts.bindingRecordingTitle") : t("settings.shortcuts.bindingIdleTitle")}
                         >
-                          {isRecording ? t("settings.shortcuts.pressKey") : isConflict ? t("settings.shortcuts.conflict") : formatShortcut(sc)}
+                          {isRecording ? t("settings.shortcuts.pressKey") : isConflict ? t("settings.shortcuts.conflict") : formatShortcut(sc) || t("settings.shortcuts.unbound")}
                         </button>
 
                         {aliases.map((alias) => (
