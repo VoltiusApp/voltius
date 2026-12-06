@@ -1536,18 +1536,32 @@ impl<'a> Alter<'a> {
         Ok(list)
     }
 
-    // SQLite refuses to drop a column a key or index still uses; what it checks besides, it reports.
+    // SQLite refuses to drop a column a key or index still uses, but not one another table's key
+    // references: those go through the rebuild, whose key check rolls back.
     fn drops_in_place(&self, column: &ColumnDetail) -> bool {
-        let engine = self.ctx.engine;
+        let ctx = self.ctx;
         let details = &self.new.details;
-        let named = |names: &[String]| names.iter().any(|n| self.ctx.same(n, &column.name));
+        let named = |names: &[String]| names.iter().any(|n| ctx.same(n, &column.name));
         let keyed = details.constraints.iter();
         let keyed = keyed.any(|c| c.kind != ConstraintKind::Check && named(&c.columns));
         let indexed = details.indexes.iter().any(|i| {
             let written = i.definition.as_deref();
-            named(&i.columns) || written.is_some_and(|d| mentions(engine, d, &column.name))
+            named(&i.columns) || written.is_some_and(|d| mentions(ctx.engine, d, &column.name))
         });
-        self.ctx.designer && !column.primary_key && !keyed && !indexed
+        let ours = |table: &str| {
+            [&self.new.table, &self.old.table]
+                .iter()
+                .any(|t| ctx.same(&t.table, table))
+        };
+        let keys = ctx
+            .source
+            .objects
+            .iter()
+            .flat_map(|o| &o.details.constraints);
+        let referenced = keys
+            .filter_map(|c| c.references.as_ref())
+            .any(|r| ours(&r.table) && named(&r.columns));
+        ctx.designer && !column.primary_key && !keyed && !indexed && !referenced
     }
 
     fn alter_column(

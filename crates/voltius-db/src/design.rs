@@ -2580,6 +2580,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sqlite_rebuilds_to_drop_a_column_another_table_references() {
+        let (_dir, mut session) = seeded(&[
+            "CREATE TABLE parent (id INTEGER PRIMARY KEY, code TEXT)",
+            "CREATE UNIQUE INDEX parent_code ON parent (code)",
+            "CREATE TABLE child (id INTEGER PRIMARY KEY, code TEXT REFERENCES parent (code))",
+            "INSERT INTO parent VALUES (1, 'a')",
+            "INSERT INTO child VALUES (1, 'a')",
+        ])
+        .await;
+        let (before, mut design) = designed_on(session.as_mut(), "parent").await;
+        design.columns.retain(|c| c.name != "code");
+        design.indexes.clear();
+        let cancel = AtomicBool::new(false);
+        let planned = plan(session.as_mut(), &design, &cancel).await.unwrap();
+        assert!(planned.rebuild && planned.blocked.is_none(), "{planned:?}");
+        let refused = apply(session.as_mut(), &design, &planned.statements, &cancel);
+        let refused = refused.await.unwrap_err();
+        assert!(
+            refused.message.contains("foreign key mismatch"),
+            "{refused:?}"
+        );
+        let (after, _) = designed_on(session.as_mut(), "parent").await;
+        assert_eq!(after.ddl, before.ddl);
+        assert_eq!(after.indexes.len(), 1);
+    }
+
+    #[tokio::test]
     async fn sqlite_rebuild_script_runs_by_hand() {
         let (_dir, mut session) = seeded(&[
             "CREATE TABLE parent (id INTEGER PRIMARY KEY, name TEXT)",
