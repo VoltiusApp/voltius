@@ -3,7 +3,8 @@ import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import type { InboxAction, InboxEntry, InboxKind, ToastEntry } from "@/stores/notificationStore";
 import { useTeamStore } from "@/stores/teamStore";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
-import { useSessionStore } from "@/stores/sessionStore";
+import { sessionWindowScope } from "@/stores/terminalWindowStore";
+import { mainSessionStore, useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
 import { findLeaf, getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
@@ -122,7 +123,7 @@ async function revealJoinedSessionName(sessionId: string, localSessionId: string
       .getState()
       .activeSessions.find((s) => s.id === sessionId)?.connection_name;
     if (!revealed) continue;
-    useSessionStore.setState((s) => ({
+    mainSessionStore.setState((s) => ({
       sessions: s.sessions.map((sess) =>
         sess.id === localSessionId ? { ...sess, connectionName: revealed } : sess,
       ),
@@ -249,10 +250,14 @@ function sessionOnScreen(localSessionId: string): boolean {
     const nav = useMobileNavStore.getState();
     return nav.tab === "terminal" && nav.stack.length === 0 && useSessionStore.getState().activeSessionId === localSessionId;
   }
-  const { activeNav, sftpPanelOpen } = useUIStore.getState();
+  const scope = sessionWindowScope(localSessionId);
+  const { activeNav, sftpPanelOpen } = useUIStore.forWindow(scope).getState();
   if (activeNav !== "terminal" || sftpPanelOpen) return false;
-  const layout = useLayoutStore.getState();
-  if (!layout.splitTabActive) return useSessionStore.getState().activeSessionId === localSessionId;
+  const layout = useLayoutStore.forWindow(scope).getState();
+  if (!layout.splitTabActive) {
+    const active = scope ? useSessionStore.forWindow(scope).getState().activeSessionId : mainSessionStore.getState().activeSessionId;
+    return active === localSessionId;
+  }
   const shown = layout.maximizedPaneId
     ? [findLeaf(layout.root, layout.maximizedPaneId)?.sessionId]
     : getPaneSessionIds(layout.root);

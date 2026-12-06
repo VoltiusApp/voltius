@@ -8,9 +8,11 @@ use serde::Deserialize;
 use std::sync::Arc;
 use tauri::State;
 
-/// In logical (CSS) pixels from the main window's top-left corner.
+/// Logical (CSS) pixels from the owning workspace window.
 #[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PaneBounds {
+    pub window_id: Option<uuid::Uuid>,
     pub x: f64,
     pub y: f64,
     pub width: f64,
@@ -155,6 +157,10 @@ async fn sync_pane(
     use tauri::{LogicalPosition, LogicalSize, Manager, WebviewBuilder, WebviewUrl};
 
     let label = label_for("web-pane", session_id);
+    let parent_label = bounds
+        .and_then(|b| b.window_id)
+        .map(|id| format!("terminal-{id}"))
+        .unwrap_or_else(|| "main".into());
     let placement = bounds.map(|b| {
         (
             LogicalPosition::new(b.x, b.y),
@@ -163,11 +169,17 @@ async fn sync_pane(
     });
     match (app.get_webview(&label), placement) {
         (Some(webview), Some((position, size))) => {
+            if webview.window().label() != parent_label {
+                let parent = app
+                    .get_window(&parent_label)
+                    .ok_or_else(|| AppError::from("Workspace window not found"))?;
+                webview.reparent(&parent).map_err(app_error)?;
+            }
             webview.set_position(position).map_err(app_error)?;
             webview.set_size(size).map_err(app_error)?;
             webview.show().map_err(app_error)?;
             if refocus_app {
-                if let Some(main) = app.get_webview("main") {
+                if let Some(main) = app.get_webview(&parent_label) {
                     let _ = main.set_focus();
                 }
             }
@@ -182,8 +194,8 @@ async fn sync_pane(
                 builder = builder.initialization_script_for_all_frames(script);
             }
             let window = app
-                .get_window("main")
-                .ok_or_else(|| AppError::from("Main window not found"))?;
+                .get_window(&parent_label)
+                .ok_or_else(|| AppError::from("Workspace window not found"))?;
             window
                 .add_child(builder, position, size)
                 .map_err(app_error)?;

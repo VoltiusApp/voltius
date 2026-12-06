@@ -13,6 +13,7 @@ import { DirtyDot, ResetButton, SETTINGS_SURFACE } from "./shared";
 import { searchMatcher } from "@/utils/search";
 import { chordKey, primaryModifier, secondaryModifier } from "@/utils/primaryModifier";
 import type { Translate } from "@/i18n/translate";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 
 const BLOCKED_KEYS = new Set(["Escape", "Tab"]);
 
@@ -42,6 +43,7 @@ function matchesSearch(sc: Shortcut, q: string, t: Translate): boolean {
 }
 
 export default function ShortcutsSection() {
+  const view = useWindowView();
   const { t } = useTranslation();
   const { shortcuts, setKey, reset, resetAll } = useShortcutStore();
   const [query, setQuery] = useState("");
@@ -113,9 +115,9 @@ export default function ShortcutsSection() {
       setConflict(null);
     };
 
-    window.addEventListener("keydown", handle, true);
-    return () => window.removeEventListener("keydown", handle, true);
-  }, [recording, shortcuts, setKey]);
+    view.addEventListener("keydown", handle, true);
+    return () => view.removeEventListener("keydown", handle, true);
+  }, [recording, shortcuts, setKey, view]);
 
   useEffect(() => {
     searchRef.current?.focus();

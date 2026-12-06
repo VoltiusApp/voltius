@@ -155,6 +155,8 @@ export function DockerPanel() {
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const logsContainerNameRef = useRef<string>("");
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const panelWindow = panel?.ownerDocument.defaultView;
   // fetchForView is memoized without selectedStackName in its deps, so the
   // polling interval's closure would otherwise read a stale value and never
   // refetch the expanded stack's services. A ref keeps it current.
@@ -247,9 +249,9 @@ export function DockerPanel() {
 
   useEffect(() => {
     const open = () => { dispatch({ type: "OPEN_SEARCH" }); searchInputRef.current?.focus(); searchInputRef.current?.select(); };
-    window.addEventListener("voltius:focus-panel-search", open);
-    return () => window.removeEventListener("voltius:focus-panel-search", open);
-  }, []);
+    panelWindow?.addEventListener("voltius:focus-panel-search", open);
+    return () => panelWindow?.removeEventListener("voltius:focus-panel-search", open);
+  }, [panelWindow]);
 
   if (!activeSession || activeSession.status !== "connected") {
     return (
@@ -355,7 +357,7 @@ export function DockerPanel() {
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div ref={setPanel} className="flex flex-col h-full">
       {/* Tab bar + actions */}
       <div className="flex items-center border-b border-(--t-border) shrink-0">
         {TABS.map((tab) => (

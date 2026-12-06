@@ -6,12 +6,17 @@ import {
   type SnapshotLayout,
   type WorkspaceSnapshot,
 } from "./workspaceSnapshotCore";
-import { useSessionStore } from "./sessionStore";
-import { useLayoutStore } from "./layoutStore";
+import { mainSessionStore } from "./sessionStore";
+import { currentWindowView } from "./workspaceWindowView";
+import { useUIStore } from "./uiStore";
+import { useVaultStore } from "./vaultStore";
+import { useTerminalWindows } from "./terminalWindowStore";
+import { mainLayoutStore } from "./layoutStore";
 import { useTerminalCwdStore } from "./terminalCwdStore";
 import { getToggle } from "./toggleSettingsStore";
 import { getScrollOffset, subscribeTerminalScroll } from "@/hooks/useTerminal";
 import { isTeamConnection } from "@/services/teamConnectionIds";
+import { addQuitHook } from "@/services/appQuit";
 
 interface WorkspaceSnapshotState {
   snapshot: WorkspaceSnapshot | null;
@@ -55,8 +60,8 @@ export function startWorkspaceSnapshotSync(): void {
   const write = () => {
     timer = null;
     if (!getToggle("restore-workspace")) return;
-    const { sessions, activeSessionId } = useSessionStore.getState();
-    const l = useLayoutStore.getState();
+    const { sessions, activeSessionId } = mainSessionStore.getState();
+    const l = mainLayoutStore.getState();
     const layout: SnapshotLayout = {
       splitTabs: l.splitTabs,
       activeSplitTabId: l.activeSplitTabId,
@@ -76,6 +81,8 @@ export function startWorkspaceSnapshotSync(): void {
         scrollOffsets,
         layout,
         activeSessionId,
+        windows: useTerminalWindows.getState().windows,
+        mainView: currentWindowView(),
         isTeamConnection,
       }),
     );
@@ -104,10 +111,22 @@ export function startWorkspaceSnapshotSync(): void {
       writeNow();
     });
   };
-  writeOnSignatureChange(useSessionStore.subscribe, () =>
-    useSessionStore.getState().sessions.map((s) => `${s.id}${s.locked ? ":locked" : ""}`).join("\n"),
+  writeOnSignatureChange(mainSessionStore.subscribe, () =>
+    mainSessionStore.getState().sessions.map((s) => `${s.id}${s.locked ? ":locked" : ""}`).join("\n"),
   );
-  writeOnSignatureChange(useLayoutStore.subscribe, () => useLayoutStore.getState().pinnedKeys.join("\n"));
+  writeOnSignatureChange(mainLayoutStore.subscribe, () => mainLayoutStore.getState().pinnedKeys.join("\n"));
+  writeOnSignatureChange(useTerminalWindows.subscribe, () => JSON.stringify(
+    useTerminalWindows.getState().windows.map((w) => [w.id, w.sessionIds, w.activeSessionId]),
+  ));
+  const flushPending = () => { if (timer !== null) writeNow(); };
+  window.addEventListener("pagehide", flushPending);
+  addQuitHook(flushPending);
+  useUIStore.subscribe((s, prev) => {
+    if (s.activeNav !== prev.activeNav || s.homeView !== prev.homeView || s.sftpPanelOpen !== prev.sftpPanelOpen
+      || s.rightPanelOpen !== prev.rightPanelOpen || s.rightPanelSection !== prev.rightPanelSection
+      || s.rightPanelWidth !== prev.rightPanelWidth || s.hostPanelPinned !== prev.hostPanelPinned) schedule();
+  });
+  useVaultStore.subscribe((s, prev) => { if (s.selectedVaultIds !== prev.selectedVaultIds) schedule(); });
   useTerminalCwdStore.subscribe(schedule);
   // Scroll position isn't in a store; terminals notify us so the persisted
   // offset tracks the viewport (debounced, like cwd/layout churn).

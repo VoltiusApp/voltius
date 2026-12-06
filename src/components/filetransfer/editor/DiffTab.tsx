@@ -1,3 +1,4 @@
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MergeView } from "@codemirror/merge";
@@ -17,6 +18,7 @@ import { activeChunkIndex, nextChunkIndex, prevChunkIndex } from "./diffChunks";
 import "./diffRibbons.css";
 
 export function DiffTab({ doc }: { doc: DiffDoc }) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const maxBytes = useSftpSettingsStore((s) => s.editorMaxBytes);
   const setDiffDirty = useEditorStore((s) => s.setDiffDirty);
@@ -106,8 +108,8 @@ export function DiffTab({ doc }: { doc: DiffDoc }) {
       if (mv.a.state.doc.toString() !== baseA.current) void saveRef.current("a");
       if (mv.b.state.doc.toString() !== baseB.current) void saveRef.current("b");
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    view.addEventListener("keydown", onKey);
+    return () => view.removeEventListener("keydown", onKey);
   }, [doc.id]);
 
   useEffect(() => {

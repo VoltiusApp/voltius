@@ -1,5 +1,13 @@
 {
   "layout": {
+    "terminalWindows": {
+      "move": "Tab in anderes Fenster verschieben",
+      "newWindow": "Neues Fenster",
+      "mainWindow": "Hauptfenster",
+      "windowName": "Fenster {{number}} · {{title}}",
+      "openFailed": "Das Fenster konnte nicht geöffnet werden.",
+      "unlockMain": "Im Hauptfenster entsperren"
+    },
     "nav": {
       "hosts": "Hosts",
       "keychain": "Schlüsselbund",

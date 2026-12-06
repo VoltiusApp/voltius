@@ -1,3 +1,5 @@
+import { readWindowView, readTerminalWindows, type WindowView, type SavedTerminalWindow } from "./terminalWindowState.ts";
+
 // Pure logic for the workspace snapshot: building it from store state and
 // validating it back at launch. No zustand/tauri/"@/" imports so it runs
 // under plain node (`node --experimental-strip-types`), matching the
@@ -57,6 +59,8 @@ export interface WorkspaceSnapshot {
   activeSessionId: string | null;
   layout: SnapshotLayout;
   sessions: SnapshotSession[];
+  windows?: SavedTerminalWindow[];
+  mainView?: WindowView;
 }
 
 /** Structural superset of TerminalSession accepted as build input. */
@@ -92,6 +96,8 @@ export function buildSnapshot(input: {
   scrollOffsets?: Record<string, number>;
   layout: SnapshotLayout;
   activeSessionId: string | null;
+  windows?: SavedTerminalWindow[];
+  mainView?: WindowView;
   now?: Date;
   isTeamConnection?: (connectionId: string) => boolean;
 }): WorkspaceSnapshot {
@@ -114,7 +120,10 @@ export function buildSnapshot(input: {
     };
   });
   const ids = new Set(sessions.map((s) => s.id));
+  const windows = readTerminalWindows(input.windows, ids);
   return {
+    ...(windows.length > 0 && { windows }),
+    ...(input.mainView && { mainView: input.mainView }),
     version: SNAPSHOT_VERSION,
     savedAt: (input.now ?? new Date()).toISOString(),
     activeSessionId:
@@ -162,7 +171,11 @@ export function parseSnapshot(raw: unknown): WorkspaceSnapshot | null {
     ...sessions.map((x) => `session:${x.id}`),
     ...layout.splitTabs.flatMap((tab) => (tab && typeof (tab as { id?: unknown }).id === "string" ? [`split:${(tab as { id: string }).id}`] : [])),
   ]);
+  const windows = readTerminalWindows(s.windows, new Set(sessions.map((x) => x.id)));
+  const mainView = readWindowView(s.mainView);
   return {
+    ...(windows.length > 0 && { windows }),
+    ...(mainView && { mainView }),
     version: SNAPSHOT_VERSION,
     savedAt: typeof s.savedAt === "string" ? s.savedAt : "",
     activeSessionId: typeof s.activeSessionId === "string" ? s.activeSessionId : null,

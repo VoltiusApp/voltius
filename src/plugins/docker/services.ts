@@ -157,8 +157,8 @@ export function createDockerListService(): DockerListService {
     openExecTerminal: async (target, containerId, containerName) => {
       const api = getDockerApi();
       if (!api) throw new Error("[docker] plugin API not initialized");
-      await api.docker.exec.open(target, containerId, containerName);
-      api.ui.setActiveNav("terminal");
+      const sessionId = await api.docker.exec.open(target, containerId, containerName);
+      api.ui.setActiveNav("terminal", sessionId);
     },
   };
 }

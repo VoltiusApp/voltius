@@ -12,6 +12,7 @@ import { OverlayIdentityField } from "./OverlayIdentityField";
 import { identityOverride, repairSaveTarget, type SaveTarget } from "./saveTarget";
 import type { ConnectRetryOverride } from "@/types";
 import { RevealToggle } from "@/components/shared/vaultObjectForm";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 
 export type AuthMode = "password" | "key" | "identity";
 
@@ -40,6 +41,7 @@ export function AuthPromptPanel({
   onSubmit: (override: ConnectRetryOverride, save: boolean) => void;
   onCancel?: () => void;
 }) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const { keys, teamKeys, loadKeys } = useKeyStore();
   const setActiveNav = useUIStore((s) => s.setActiveNav);
@@ -84,15 +86,15 @@ export function AuthPromptPanel({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.shiftKey) return;
-      if (event.target instanceof HTMLTextAreaElement) return;
+      if ((event.target as Element | null)?.tagName === "TEXTAREA") return;
       if (!hasAuth) return;
       event.preventDefault();
       onSubmit(buildOverride(), true);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    view.addEventListener("keydown", onKey);
+    return () => view.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasAuth, mode, identityId, saveTarget, keyId, password, privateKey, passphrase, onSubmit]);
+  }, [hasAuth, mode, identityId, saveTarget, keyId, password, privateKey, passphrase, onSubmit, view]);
 
   return (
     <DecisionPanel

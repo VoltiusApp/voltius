@@ -11,9 +11,11 @@ import { chevronRotateStyle } from "@/utils/icons";
 import { searchMatcher } from "@/utils/search";
 import { usePopoverFade } from "@/hooks/useDelayedUnmount";
 import { onDocumentMouseDown } from "@/lib/documentPress";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 
 /** Focus a search/filter input when the user presses the `filter` shortcut (Ctrl+F). */
 export function useFilterShortcut(ref: RefObject<HTMLInputElement | null>) {
+  const view = useWindowView();
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (matchShortcut("filter", e)) {
@@ -22,9 +24,9 @@ export function useFilterShortcut(ref: RefObject<HTMLInputElement | null>) {
         ref.current?.select();
       }
     };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [ref]);
+    view.addEventListener("keydown", handler);
+    return () => view.removeEventListener("keydown", handler);
+  }, [ref, view]);
 }
 
 export type LayoutMode = "grid" | "list";

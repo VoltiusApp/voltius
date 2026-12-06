@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@iconify/react";
+import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { useUIStore } from "@/stores/uiStore";
 import { useMountFade } from "@/hooks/useDelayedUnmount";
 
 export const isInMenuPortal = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.closest("[data-menu-portal]") !== null;
+  !!(target as Element | null)?.closest?.("[data-menu-portal]");
 
 export interface ContextMenuItem {
   label: string;
@@ -32,12 +33,16 @@ export function MenuItemList({
   onClose,
   onMouseEnter,
   onMouseLeave,
+  ownerDocument: requestedDocument,
 }: {
   items: ContextMenuItem[];
   onClose: () => void;
+  ownerDocument?: Document;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
+  const windowDocument = useWindowDocument();
+  const ownerDocument = requestedDocument ?? windowDocument;
   const [activeSub, setActiveSub] = useState<{ idx: number; row: SubmenuRow } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -115,9 +120,10 @@ export function MenuItemList({
             <MenuItemList
               items={items[activeSub.idx].children!}
               onClose={onClose}
+              ownerDocument={ownerDocument}
             />
           </SubmenuPanel>,
-          document.body,
+          ownerDocument.body,
         )
       }
     </div>
@@ -152,8 +158,8 @@ function useMeasuredSize(
   return size;
 }
 
-function viewportMaxHeight(scale = 1): number {
-  return (window.innerHeight - 2 * VIEWPORT_MARGIN) / scale;
+function viewportMaxHeight(view: Window, scale = 1): number {
+  return (view.innerHeight - 2 * VIEWPORT_MARGIN) / scale;
 }
 
 function useFittedStart(
@@ -166,7 +172,8 @@ function useFittedStart(
   const size = useMeasuredSize(ref, axis, deps);
   if (size === null) return anchor;
   const start = endsAtAnchor ? Math.max(VIEWPORT_MARGIN, anchor - size) : anchor;
-  return fitWithin(start, size, axis === "width" ? window.innerWidth : window.innerHeight);
+  const view = windowOf(ref.current);
+  return fitWithin(start, size, axis === "width" ? view.innerWidth : view.innerHeight);
 }
 
 type SubmenuRow = { left: number; right: number; top: number };
@@ -188,7 +195,8 @@ function SubmenuPanel({ row, onMouseEnter, onMouseLeave, children }: {
   const ref = useRef<HTMLDivElement>(null);
   const top = useFittedStart(ref, row.top, "height", []);
   const width = useMeasuredSize(ref, "width", []);
-  const left = width === null ? row.right + SUBMENU_GAP : submenuLeft(row, width, window.innerWidth);
+  const view = windowOf(ref.current);
+  const left = width === null ? row.right + SUBMENU_GAP : submenuLeft(row, width, view.innerWidth);
   const fade = useMountFade(ref);
   return (
     <div
@@ -196,7 +204,7 @@ function SubmenuPanel({ row, onMouseEnter, onMouseLeave, children }: {
       // PickerSurface treats this marker as inside-click; z-index keeps a flipped submenu above its parent.
       data-menu-portal=""
       className={`surface-float fixed z-10000 p-1.5 flex flex-col min-w-[12.667rem] overflow-y-auto ${fade.className}`}
-      style={{ ...fade.style, left, top, maxHeight: viewportMaxHeight() }}
+      style={{ ...fade.style, left, top, maxHeight: viewportMaxHeight(view) }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
@@ -206,6 +214,7 @@ function SubmenuPanel({ row, onMouseEnter, onMouseLeave, children }: {
 }
 
 interface ContextMenuProps {
+  ownerDocument?: Document;
   items: ContextMenuItem[];
   pos: { x: number; y: number };
   onClose: () => void;
@@ -214,8 +223,11 @@ interface ContextMenuProps {
   header?: { title: string; subtitle?: string; note?: string };
 }
 
-export function ContextMenu({ items, pos, onClose, direction = "down", header }: ContextMenuProps) {
+export function ContextMenu({ items, pos, onClose, direction = "down", header, ownerDocument: requestedDocument }: ContextMenuProps) {
+  const windowDocument = useWindowDocument();
+  const ownerDocument = requestedDocument ?? windowDocument;
   const uiScale = useUIStore((s) => s.uiScale);
+  const view = windowOf(ownerDocument);
   const menuRef = useRef<HTMLDivElement>(null);
   const left = useFittedStart(menuRef, pos.x, "width", [uiScale, items]);
   const top = useFittedStart(menuRef, pos.y, "height", [uiScale, items], direction === "up");
@@ -231,13 +243,13 @@ export function ContextMenu({ items, pos, onClose, direction = "down", header }:
       if (isInMenuPortal(e.target)) return;
       onClose();
     };
-    window.addEventListener("mousedown", onOutside, true);
-    window.addEventListener("contextmenu", onOutside, true);
+    view.addEventListener("mousedown", onOutside, true);
+    view.addEventListener("contextmenu", onOutside, true);
     return () => {
-      window.removeEventListener("mousedown", onOutside, true);
-      window.removeEventListener("contextmenu", onOutside, true);
+      view.removeEventListener("mousedown", onOutside, true);
+      view.removeEventListener("contextmenu", onOutside, true);
     };
-  }, [onClose]);
+  }, [onClose, view]);
 
   return createPortal(
     <div
@@ -248,7 +260,7 @@ export function ContextMenu({ items, pos, onClose, direction = "down", header }:
         ...fade.style,
         left,
         top,
-        maxHeight: viewportMaxHeight(uiScale),
+        maxHeight: viewportMaxHeight(view, uiScale),
         // The measured size is the scaled one, so the fitted top only holds from this origin.
         transform: `scale(${uiScale})`,
         transformOrigin: "top left",
@@ -261,9 +273,9 @@ export function ContextMenu({ items, pos, onClose, direction = "down", header }:
           {header.note && <span className="mt-1 max-w-64 text-xs text-(--t-text-secondary)">{header.note}</span>}
         </div>
       )}
-      <MenuItemList items={items} onClose={onClose} />
+      <MenuItemList items={items} onClose={onClose} ownerDocument={ownerDocument} />
     </div>,
-    document.body,
+    ownerDocument.body,
   );
 }
 

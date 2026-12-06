@@ -1,4 +1,4 @@
-import { getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
+import { activeSplitForSession, getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import type { TerminalSession } from "@/types";
@@ -13,10 +13,11 @@ import { isRunnableSession } from "@/utils/sessionType";
  * belongs to the host), a web page, and any session where someone else currently holds
  * control — writing there would type into a shell the user does not own.
  */
-export function broadcastTargets(): TerminalSession[] {
+export function broadcastTargets(sessionId?: string): TerminalSession[] {
   const sessions = useSessionStore.getState().sessions;
   const targets: TerminalSession[] = [];
-  for (const targetId of getPaneSessionIds(useLayoutStore.getState().root)) {
+  const layout = sessionId ? activeSplitForSession(sessionId) : useLayoutStore.getState();
+  for (const targetId of getPaneSessionIds(layout?.root ?? null)) {
     const target = sessions.find((s) => s.id === targetId);
     if (!target || !isRunnableSession(target)) continue;
     if (!hasInputControl(target.id)) continue;

@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { Icon } from "@iconify/react";
 
 export function InfoTooltip({
@@ -53,7 +53,7 @@ export function InfoTooltip({
       >
         <Icon icon={icon} width={width} />
       </button>
-      {visible && createPortal(
+      {visible && createWindowPortal(
         <div
           onMouseEnter={interactive ? show : undefined}
           onMouseLeave={interactive ? hide : undefined}
