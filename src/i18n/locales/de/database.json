@@ -903,6 +903,7 @@
       },
       "note": {
         "sqliteRebuild": "SQLite kann diese Änderung nicht direkt vornehmen: Die Tabelle muss von Hand neu aufgebaut werden, daher wird kein SQL dafür geschrieben",
+        "sqliteRebuildLoses": "Beim Neuaufbau dieser SQLite-Tabelle ginge {{features}} verloren, was Voltius noch nicht übernehmen kann. Nimm diese Änderung stattdessen in SQL vor.",
         "generatedColumn": "Änderungen an generierten und Identitätsspalten werden nicht geskriptet: Nimm sie von Hand vor",
         "unnamedConstraint": "Ein unbenannter Constraint kann nicht per Name gelöscht werden: Es wird kein SQL dafür geschrieben",
         "indexNotRebuilt": "Index {{name}} verwendet {{method}} und wird vom SQL nicht neu angelegt",

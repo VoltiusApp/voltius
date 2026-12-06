@@ -281,6 +281,64 @@ pub(crate) async fn no_open_transaction<D: Driver>(driver: &mut D) -> Result<(),
     Ok(())
 }
 
+/// A session-wide on/off setting: the query that reads it and the statement that sets it.
+#[derive(Clone, Copy)]
+pub(crate) struct Switch {
+    read: &'static str,
+    set: &'static str,
+}
+
+impl Switch {
+    pub(crate) const LEGACY_ALTER_TABLE: Self = Self {
+        read: "PRAGMA legacy_alter_table",
+        set: "PRAGMA legacy_alter_table",
+    };
+
+    pub(crate) fn foreign_keys(engine: Engine) -> Option<Self> {
+        match engine {
+            Engine::Mysql | Engine::Mariadb => Some(Self {
+                read: "SELECT @@FOREIGN_KEY_CHECKS",
+                set: "SET FOREIGN_KEY_CHECKS",
+            }),
+            Engine::Sqlite => Some(Self {
+                read: "PRAGMA foreign_keys",
+                set: "PRAGMA foreign_keys",
+            }),
+            Engine::Postgres | Engine::Mssql => None,
+        }
+    }
+
+    pub(crate) fn to(self, on: bool) -> String {
+        format!("{}={}", self.set, u8::from(on))
+    }
+}
+
+/// The statements that put each switch back as it is now.
+pub(crate) async fn switches_now<D: Driver>(
+    driver: &mut D,
+    switches: &[Switch],
+) -> Result<Vec<String>, DbError> {
+    let mut resets = Vec::new();
+    for switch in switches {
+        let on = driver.scalar(switch.read).await?.truthy();
+        resets.push(switch.to(on));
+    }
+    Ok(resets)
+}
+
+/// Runs every statement even after one fails, and returns the first failure.
+pub(crate) async fn run_all<D: Driver>(
+    driver: &mut D,
+    statements: &[String],
+) -> Result<(), DbError> {
+    let mut result = Ok(());
+    for sql in statements {
+        let ran = driver.batch(sql).await;
+        result = result.and(ran);
+    }
+    result
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Tx {
     begin: &'static str,

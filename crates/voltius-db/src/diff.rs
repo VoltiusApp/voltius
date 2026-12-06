@@ -168,6 +168,10 @@ pub enum Change {
 )]
 pub enum Note {
     SqliteRebuild,
+    /// Table features a SQLite rebuild can't carry over.
+    SqliteRebuildLoses {
+        features: Vec<String>,
+    },
     GeneratedColumn,
     UnnamedConstraint,
     IndexNotRebuilt {

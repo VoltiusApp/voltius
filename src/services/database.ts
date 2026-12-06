@@ -248,6 +248,7 @@ export type DbSchemaChange =
   | { kind: "viewRebuilt"; reads: string };
 export type DbDiffNote =
   | { kind: "sqliteRebuild" }
+  | { kind: "sqliteRebuildLoses"; features: string[] }
   | { kind: "generatedColumn" }
   | { kind: "unnamedConstraint" }
   | { kind: "indexNotRebuilt"; name: string; method: string }

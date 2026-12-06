@@ -903,6 +903,7 @@
       },
       "note": {
         "sqliteRebuild": "SQLite can't make this change in place: the table needs rebuilding by hand, so no SQL is written for it",
+        "sqliteRebuildLoses": "Rebuilding this SQLite table would lose {{features}}, which Voltius can't carry over yet. Make this change in SQL instead.",
         "generatedColumn": "Generated and identity column changes aren't scripted: make them by hand",
         "unnamedConstraint": "An unnamed constraint can't be dropped by name: no SQL is written for it",
         "indexNotRebuilt": "Index {{name}} uses {{method}} and isn't rebuilt by the SQL",

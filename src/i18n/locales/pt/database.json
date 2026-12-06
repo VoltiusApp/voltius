@@ -957,6 +957,7 @@
       },
       "note": {
         "sqliteRebuild": "O SQLite não consegue fazer esta alteração no local: a tabela tem de ser reconstruída à mão, por isso não é escrito SQL para ela",
+        "sqliteRebuildLoses": "Reconstruir esta tabela SQLite perderia {{features}}, que o Voltius ainda não consegue manter. Faça antes esta alteração em SQL.",
         "generatedColumn": "As alterações a colunas geradas e de identidade não entram no script: faça-as à mão",
         "unnamedConstraint": "Uma restrição sem nome não pode ser removida pelo nome: não é escrito SQL para ela",
         "indexNotRebuilt": "O índice {{name}} usa {{method}} e não é recriado pelo SQL",

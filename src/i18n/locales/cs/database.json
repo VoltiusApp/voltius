@@ -1011,6 +1011,7 @@
       },
       "note": {
         "sqliteRebuild": "SQLite tuto změnu nedokáže provést na místě: tabulku je nutné přestavět ručně, proto se pro ni nezapíše žádné SQL",
+        "sqliteRebuildLoses": "Přestavbou této tabulky SQLite by se ztratilo: {{features}}, což Voltius zatím neumí přenést. Proveďte tuto změnu raději v SQL.",
         "generatedColumn": "Změny generovaných sloupců a sloupců identity se neskriptují: proveďte je ručně",
         "unnamedConstraint": "Nepojmenované omezení nelze odstranit podle názvu: nezapíše se pro něj žádné SQL",
         "indexNotRebuilt": "Index {{name}} používá {{method}} a SQL ho znovu nevytvoří",

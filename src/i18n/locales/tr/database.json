@@ -903,6 +903,7 @@
       },
       "note": {
         "sqliteRebuild": "SQLite bu değişikliği yerinde yapamaz: tablonun elle yeniden oluşturulması gerekir, bu yüzden bunun için SQL yazılmaz",
+        "sqliteRebuildLoses": "Bu SQLite tablosunu yeniden oluşturmak {{features}} kaybına yol açar; Voltius bunları henüz aktaramıyor. Bu değişikliği bunun yerine SQL ile yapın.",
         "generatedColumn": "Üretilen ve kimlik sütunlarındaki değişiklikler betiğe eklenmez: bunları elle yapın",
         "unnamedConstraint": "Adsız bir kısıt adıyla silinemez: bunun için SQL yazılmaz",
         "indexNotRebuilt": "{{name}} dizini {{method}} kullanıyor ve SQL tarafından yeniden oluşturulmaz",

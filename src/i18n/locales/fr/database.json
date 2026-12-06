@@ -957,6 +957,7 @@
       },
       "note": {
         "sqliteRebuild": "SQLite ne peut pas faire cette modification en place : la table doit être reconstruite à la main, donc aucun SQL n'est écrit pour elle",
+        "sqliteRebuildLoses": "Reconstruire cette table SQLite ferait perdre {{features}}, que Voltius ne sait pas encore reporter. Faites plutôt cette modification en SQL.",
         "generatedColumn": "Les modifications de colonnes générées ou d'identité ne sont pas scriptées : faites-les à la main",
         "unnamedConstraint": "Une contrainte sans nom ne peut pas être supprimée par son nom : aucun SQL n'est écrit pour elle",
         "indexNotRebuilt": "L'index {{name}} utilise {{method}} et n'est pas reconstruit par le SQL",

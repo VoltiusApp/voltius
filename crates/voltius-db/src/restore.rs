@@ -2,7 +2,9 @@ use crate::dump::{engine_named, DATABASE_LINE, ENGINE_LINE, TITLE};
 use crate::edit::invalid;
 use crate::export::string_literal;
 use crate::import::{grouped, read_error, Encoding};
-use crate::session::{guarded, no_open_transaction, Driver, Guard, Tx};
+use crate::session::{
+    guarded, no_open_transaction, run_all, switches_now, Driver, Guard, Switch, Tx,
+};
 use crate::sql::{identity_inserts, quote_ident, split_batches, unit_facts};
 use crate::{DbError, DbErrorKind, Engine, Value};
 use serde::{Deserialize, Serialize};
@@ -243,18 +245,8 @@ pub(crate) fn search_path(engine: Engine, path: &str) -> String {
 
 // Statements that put back what a script may change for the whole session.
 async fn session_resets<D: Driver>(driver: &mut D, engine: Engine) -> Result<Vec<String>, DbError> {
-    let mut resets = Vec::new();
-    let checks = match engine {
-        Engine::Mysql | Engine::Mariadb => {
-            Some(("SELECT @@FOREIGN_KEY_CHECKS", "SET FOREIGN_KEY_CHECKS"))
-        }
-        Engine::Sqlite => Some(("PRAGMA foreign_keys", "PRAGMA foreign_keys")),
-        Engine::Postgres | Engine::Mssql => None,
-    };
-    if let Some((read, set)) = checks {
-        let on = driver.scalar(read).await?.truthy();
-        resets.push(format!("{set}={}", u8::from(on)));
-    }
+    let checks = Switch::foreign_keys(engine);
+    let mut resets = switches_now(driver, checks.as_slice()).await?;
     let (read, reset): (&str, fn(Engine, &str) -> String) = match engine {
         Engine::Postgres => ("SHOW search_path", search_path),
         Engine::Mysql | Engine::Mariadb => ("SELECT DATABASE()", use_database),
@@ -266,12 +258,6 @@ async fn session_resets<D: Driver>(driver: &mut D, engine: Engine) -> Result<Vec
         current => resets.push(reset(engine, &current.text())),
     }
     Ok(resets)
-}
-
-async fn reset_session<D: Driver>(driver: &mut D, resets: &[String]) {
-    for reset in resets {
-        let _ = driver.batch(reset).await;
-    }
 }
 
 struct Savepoint {
@@ -364,7 +350,7 @@ async fn each_unit<D: Driver>(
             Some(e) if opts.stop_on_error || lost(&e) => return Err(failed(e)),
             Some(e) => {
                 // A failed batch can leave IDENTITY_INSERT on, which the next table's batch needs.
-                reset_session(driver, &identity_offs(turned_on)).await;
+                let _ = run_all(driver, &identity_offs(turned_on)).await;
                 tally.failed += 1;
                 if tally.errors.len() < MAX_ERRORS {
                     tally.errors.push(RestoreError {
@@ -422,12 +408,9 @@ pub(crate) async fn run_script<D: Driver>(
         tx,
         each_unit(driver, &plan, &mut identities, cancel, progress)
     );
-    reset_session(
-        driver,
-        &identity_offs(identities.iter().map(String::as_str)),
-    )
-    .await;
-    reset_session(driver, &resets).await;
+    let offs = identity_offs(identities.iter().map(String::as_str));
+    let _ = run_all(driver, &offs).await;
+    let _ = run_all(driver, &resets).await;
     let tally = result?;
     Ok(RestoreSummary {
         done: tally.done,

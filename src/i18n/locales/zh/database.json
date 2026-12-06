@@ -849,6 +849,7 @@
       },
       "note": {
         "sqliteRebuild": "SQLite 无法就地完成此更改：需要手动重建该表，因此不会为其生成 SQL",
+        "sqliteRebuildLoses": "重建此 SQLite 表会丢失 {{features}}，Voltius 目前还无法保留这些内容。请改用 SQL 进行此更改。",
         "generatedColumn": "生成列和标识列的更改不会写入脚本：请手动完成",
         "unnamedConstraint": "未命名的约束无法按名称删除：不会为其生成 SQL",
         "indexNotRebuilt": "索引 {{name}} 使用 {{method}}，SQL 不会重建它",

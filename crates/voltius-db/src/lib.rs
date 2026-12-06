@@ -44,9 +44,8 @@ pub use describe::{
     ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail, TableDetails,
 };
 pub use design::{
-    alter_plan, apply as design_apply, create_plan, plan as design_plan, DesignColumn,
-    DesignConstraint, DesignIndex, DesignOutcome, DesignPlan, DesignRun, Rename, RenameKind,
-    TableDesign,
+    alter_plan, apply as design_apply, create_plan, plan as design_plan, Dependents, DesignColumn,
+    DesignConstraint, DesignIndex, DesignOutcome, DesignPlan, Rename, RenameKind, TableDesign,
 };
 pub use diff::{
     compare, default_schema, no_sql_reason, normalise_type, snapshot, Change, ConstraintChange,
