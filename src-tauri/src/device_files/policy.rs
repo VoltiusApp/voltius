@@ -1,7 +1,7 @@
 use crate::crypto::hex;
 use crate::lan_sync::protocol::{FilesRequest, Refusal};
 use crate::lan_sync::route::Route;
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -61,7 +61,7 @@ impl FileAccessConfig {
 
 fn random_hex(len: usize) -> String {
     let mut buf = vec![0u8; len];
-    rand::thread_rng().fill_bytes(&mut buf);
+    rand::rng().fill_bytes(&mut buf);
     hex(&buf)
 }
 

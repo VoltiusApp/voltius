@@ -1,6 +1,6 @@
 mod run;
 pub(crate) mod types;
-mod values;
+pub(crate) mod values;
 
 pub(crate) use run::write_rows;
 pub use run::{copy_into, copy_source, CopyPhase, CopyProgress, CopyRows, CopySpool, CopySummary};

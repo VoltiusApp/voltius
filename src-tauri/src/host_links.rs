@@ -1,4 +1,4 @@
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -585,5 +585,21 @@ mod tests {
         assert!(body.contains(&link), "{body}");
         assert!(write_shortcut(&dir, "../etc", "NAS", exe, &key).is_err());
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// Pinned bytes: a crate upgrade that changes data on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+
+    #[test]
+    fn host_link_proof_is_stable() {
+        let proof = proof(&[17; 32], "host-1");
+        assert_eq!(
+            proof,
+            "c37d6bf2b50eb4e2c2c4f16af639d2f5f50407e90672d3c406d4e35892b8a140"
+        );
+        assert!(proof_matches(&[17; 32], "host-1", &proof));
     }
 }

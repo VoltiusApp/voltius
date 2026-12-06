@@ -9,6 +9,7 @@ mod edit;
 mod effects;
 mod error;
 mod export;
+mod html;
 mod import;
 mod monitor;
 mod mssql;
@@ -23,6 +24,7 @@ mod sql;
 mod sqlite;
 mod tls;
 mod value;
+mod xlsx;
 
 use serde::{Deserialize, Serialize};
 use std::env;
@@ -57,7 +59,9 @@ pub use dump::{dump, DumpObject, DumpProgress, DumpRequest, DumpSummary};
 pub use edit::{ChangeKind, EditTarget, RowChange, RowValues, ValueKind};
 pub use effects::{write_effects, WriteEffects};
 pub use error::{DbError, DbErrorKind};
-pub use export::{export_table, sql_literal, ExportFormat, ExportWriter, TableRef};
+pub use export::{
+    export_table, export_values, sql_literal, ExportDone, ExportFormat, ExportWriter, TableRef,
+};
 pub use import::{
     import_table, inspect, CsvFormat, CsvPreview, CsvRows, Delimiter, ImportColumn, ImportProgress,
     ImportRequest, ImportSummary, NullMarker,
@@ -154,7 +158,7 @@ pub struct ConnectOptions {
     pub connect_timeout: Duration,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Column {
     pub name: String,
     pub type_name: String,

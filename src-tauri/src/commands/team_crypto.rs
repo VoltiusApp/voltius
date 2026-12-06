@@ -1,10 +1,5 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
-use chacha20poly1305::{
-    aead::{Aead, AeadCore, KeyInit, OsRng as AeadOsRng},
-    Key, XChaCha20Poly1305, XNonce,
-};
 use hkdf::Hkdf;
-use rand::RngCore;
 use serde::Serialize;
 use sha2::Sha256;
 use x25519_dalek::{PublicKey, StaticSecret};
@@ -47,14 +42,10 @@ pub fn x25519_public_from_private(private_key: Vec<u8>) -> Result<String, String
 
 // ─── Session key generation ───────────────────────────────────────────────────
 
-const NONCE_LEN: usize = 24;
-
 /// Generate a random 32-byte XChaCha20-Poly1305 session key.
 #[tauri::command]
 pub fn generate_session_key() -> Vec<u8> {
-    let mut key = vec![0u8; 32];
-    rand::rngs::OsRng.fill_bytes(&mut key);
-    key
+    voltius_crypto::random_bytes(32)
 }
 
 // ─── Key wrapping / unwrapping ────────────────────────────────────────────────
@@ -87,17 +78,8 @@ pub fn x25519_wrap_key(
     let recipient_public = PublicKey::from(recipient_public_bytes);
     let shared = my_secret.diffie_hellman(&recipient_public);
 
-    let key = Key::from_slice(shared.as_bytes());
-    let cipher = XChaCha20Poly1305::new(key);
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut AeadOsRng);
-
-    let ciphertext = cipher
-        .encrypt(&nonce, plaintext.as_ref())
-        .map_err(|e| e.to_string())?;
-
-    let mut out = nonce.to_vec();
-    out.extend_from_slice(&ciphertext);
-    Ok(STANDARD.encode(&out))
+    let wrapped = voltius_crypto::seal(shared.as_bytes(), &plaintext)?;
+    Ok(STANDARD.encode(&wrapped))
 }
 
 /// Unwrap (decrypt) a session key using X25519 ECDH + XChaCha20-Poly1305.
@@ -129,17 +111,11 @@ pub fn x25519_unwrap_key(
     let shared = my_secret.diffie_hellman(&sender_public);
 
     let wrapped = STANDARD.decode(&wrapped_b64).map_err(|e| e.to_string())?;
-    if wrapped.len() < NONCE_LEN {
-        return Err("Wrapped key too short".to_string());
-    }
-
-    let nonce = XNonce::from_slice(&wrapped[..NONCE_LEN]);
-    let ciphertext = &wrapped[NONCE_LEN..];
-
-    let key = Key::from_slice(shared.as_bytes());
-    let cipher = XChaCha20Poly1305::new(key);
-
-    cipher.decrypt(nonce, ciphertext).map_err(|e| e.to_string())
+    voltius_crypto::open(shared.as_bytes(), &wrapped).map_err(|e| match e {
+        voltius_crypto::OpenError::TooShort => "Wrapped key too short".to_string(),
+        // The frontend matches this exact text for a key wrapped to someone else.
+        voltius_crypto::OpenError::Rejected => "aead::Error".to_string(),
+    })
 }
 
 #[cfg(test)]
@@ -196,7 +172,7 @@ mod tests {
     #[test]
     fn unwrap_rejects_truncated_blob() {
         let (b_priv, a_pub) = keypair(b"bob");
-        let too_short = STANDARD.encode([0u8; NONCE_LEN - 1]);
+        let too_short = STANDARD.encode([0u8; voltius_crypto::NONCE_LEN - 1]);
         let err = x25519_unwrap_key(b_priv, a_pub, too_short).unwrap_err();
         assert!(err.contains("too short"));
     }
@@ -215,5 +191,36 @@ mod tests {
         let k2 = generate_session_key();
         assert_eq!(k1.len(), 32);
         assert_ne!(k1, k2);
+    }
+}
+
+/// Pinned bytes: a crate upgrade that changes data on disk or on the wire fails here.
+#[cfg(test)]
+mod known_answers {
+    use super::*;
+
+    #[test]
+    fn the_derived_keypair_is_stable() {
+        let derived = derive_x25519_keypair(vec![5; 32]).unwrap();
+        assert_eq!(
+            derived.public_key,
+            "BOvYvnkMQJNHJS4h5OV8gz415JT5R0lQH0GQBPK/8EY="
+        );
+        assert_eq!(
+            derived.private_key,
+            "6VpjDm/0M3BhLJ7+wHtIg1VcOMkPrxR7hNiU/A2WfG4="
+        );
+    }
+
+    #[test]
+    fn an_existing_wrapped_key_still_unwraps() {
+        let a_pub = x25519_public_from_private(vec![10; 32]).unwrap();
+        assert_eq!(a_pub, "93/0sQeIv9ymLKC7Fg1CfPV2LYXytcrWgH7Jw/673gk=");
+        let b_pub = x25519_public_from_private(vec![11; 32]).unwrap();
+        assert_eq!(b_pub, "c7LYt2qptTZgAyvI9di+46OuTjs6f9Sa3oH3NHo0qmg=");
+        let wrapped =
+            "KtIxP7w9Z1V+nuUmfhY9nzF7FfkiNVsVgO3WwpuQixibznruISNLxJp1DqThxIXDFz+l7RyBgIzg";
+        let unwrapped = x25519_unwrap_key(STANDARD.encode([11u8; 32]), a_pub, wrapped.into());
+        assert_eq!(unwrapped.unwrap(), b"session key bytes");
     }
 }
