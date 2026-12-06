@@ -198,6 +198,7 @@ export default function SFTPPage() {
   // ── Saved pairs ────────────────────────────────────────────────────────────
 
   const [renamingPair, setRenamingPair] = useState<string | null>(null);
+  const pairJump = useRef<Record<Side, number>>({ left: 0, right: 0 });
 
   // A side already on the pair's host only changes folder: a host that asks for
   // a password or a code is not dialled again just to go back to a saved folder.
@@ -211,8 +212,9 @@ export default function SFTPPage() {
         continue;
       }
       const { sftpId } = phase;
+      const jump = ++pairJump.current[side];
       void isDirOn(sftpId, path).then((found) => {
-        if (found) setPhaseOf(side)((p) => (p.tag === "connected" && p.sftpId === sftpId ? { ...p, cwd: path, selected: [] } : p));
+        if (found && pairJump.current[side] === jump) setPhaseOf(side)((p) => (p.tag === "connected" && p.sftpId === sftpId ? { ...p, cwd: path, selected: [] } : p));
       });
     }
   }, [leftHost, rightHost, leftPhase, rightPhase, pickHost, setPhaseOf]);

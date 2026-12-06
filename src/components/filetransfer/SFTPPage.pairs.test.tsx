@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   connectFileBackend: vi.fn(),
   sftpClose: vi.fn(),
   missing: new Set<string>(),
+  gates: new Map<string, Promise<void>>(),
   teamIds: new Set<string>(),
 }));
 
@@ -32,7 +33,7 @@ vi.mock("@/services/sftp", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/sftp")>()),
   sftpClose: h.sftpClose,
   sftpCanonicalize: async () => "/home/u",
-  sftpIsDir: async (_sftpId: string, path: string) => !h.missing.has(path),
+  sftpIsDir: async (_sftpId: string, path: string) => { await h.gates.get(path); return !h.missing.has(path); },
   fsIsDir: async (path: string) => !h.missing.has(path),
   fsHomeDir: async () => "/Users/me",
 }));
@@ -80,6 +81,7 @@ beforeEach(() => {
   h.panes = {};
   h.bar = null;
   h.missing = new Set();
+  h.gates = new Map();
   h.teamIds = new Set();
   h.connectFileBackend.mockReset();
   h.sftpClose.mockReset().mockResolvedValue(undefined);
@@ -111,6 +113,22 @@ test("a side already on the pair's host changes folder without reconnecting", as
   expect(h.sftpClose).not.toHaveBeenCalled();
   expect(phase("left")).toMatchObject({ tag: "connected", sftpId: "s1", cwd: "/srv/app", selected: [] });
   expect(phase("right")).toMatchObject({ tag: "connected", sftpId: "s2", cwd: "/opt/app" });
+});
+
+test("the last pair clicked wins on a connected side, whichever folder check answers first", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1");
+  render(<SFTPPage />);
+  await act(async () => { h.panes.left.onPick(remote("dev")); });
+  await act(async () => { h.panes.right.onPick(local); });
+  let release!: () => void;
+  h.gates.set("/srv/app", new Promise<void>((r) => { release = r; }));
+  const right = { kind: "local" as const, path: "/Users/me" };
+
+  await open({ ...devToDeploy, right }, { left: remote("dev"), right: local });
+  await open({ ...devToDeploy, id: "p2", left: { ...devToDeploy.left, path: "/srv/logs" }, right }, { left: remote("dev"), right: local });
+  await act(async () => { release(); });
+
+  expect(phase("left")).toMatchObject({ sftpId: "s1", cwd: "/srv/logs" });
 });
 
 test("a side showing another host is switched to the pair's", async () => {
