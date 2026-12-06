@@ -51,15 +51,18 @@ interface BoxEvents {
 
 const TONE_CLASS: Record<ErTone, string> = { pk: "", fk: "text-(--t-accent)", plain: "text-(--t-text-dim)" };
 
-const ErBox = memo(function ErBox({ node, focused, dim, more, openLabel, events }: {
-  node: ErNode; focused: boolean; dim: boolean; more: string; openLabel: string; events: BoxEvents;
+const ErBox = memo(function ErBox({ node, focused, match, dim, more, openLabel, events }: {
+  node: ErNode; focused: boolean; match: boolean; dim: boolean; more: string; openLabel: string; events: BoxEvents;
 }) {
+  const accent = focused || match;
   return (
     <g
       data-er-node={node.table}
       data-er-schema={node.schema}
       data-er-stub={node.stub || undefined}
       data-er-focused={focused || undefined}
+      data-er-match={match || undefined}
+      data-er-dim={dim || undefined}
       transform={`translate(${node.x} ${node.y})`}
       opacity={dim ? 0.35 : 1}
       className="cursor-move transition-opacity"
@@ -77,7 +80,7 @@ const ErBox = memo(function ErBox({ node, focused, dim, more, openLabel, events 
         width={node.width}
         height={node.height}
         rx={ER_BOX.radius}
-        className={`fill-(--t-bg-card) ${focused ? "stroke-(--t-accent)" : "stroke-(--t-border-hover)"}`}
+        className={`fill-(--t-bg-card) ${accent ? "stroke-(--t-accent)" : "stroke-(--t-border-hover)"}`}
         strokeWidth={focused ? 1.5 : 1}
         strokeDasharray={node.stub ? "4 3" : undefined}
       />
@@ -149,6 +152,7 @@ function ErLine({ layout, edge, lit, dim, title, marker, onHover }: {
     <g
       data-er-edge={edge.name ?? ""}
       data-er-lit={lit || undefined}
+      data-er-dim={dim || undefined}
       opacity={dim ? 0.2 : 1}
       className="transition-opacity"
       onPointerEnter={() => onHover({ edge: edge.id })}
@@ -168,9 +172,10 @@ function ErLine({ layout, edge, lit, dim, title, marker, onHover }: {
   );
 }
 
-export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onOpen, onMove }: {
+export function ErCanvas({ layout, focused, matches, viewport, label, texts, onFocus, onOpen, onMove }: {
   layout: ErLayout;
   focused: string | null;
+  matches: ReadonlySet<string> | null;
   viewport: ErViewport;
   label: string;
   texts: { open: string; more: (n: number) => string; edge: (edge: ErEdge) => string };
@@ -305,7 +310,7 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
                 layout={layout}
                 edge={edge}
                 lit={lit}
-                dim={!!hover && !lit}
+                dim={hover ? !lit : !!matches && !matches.has(edge.from) && !matches.has(edge.to)}
                 title={texts.edge(edge)}
                 marker={lit ? marker.lit : marker.base}
                 onHover={setHover}
@@ -317,7 +322,8 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
               key={node.id}
               node={node}
               focused={node.id === focused}
-              dim={!!near && !near.has(node.id)}
+              match={!!matches?.has(node.id)}
+              dim={near ? !near.has(node.id) : !!matches && !matches.has(node.id)}
               more={texts.more(node.more)}
               openLabel={texts.open}
               events={events}

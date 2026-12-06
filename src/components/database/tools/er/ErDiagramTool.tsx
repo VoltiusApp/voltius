@@ -214,6 +214,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
       <ErCanvas
         layout={layout}
         focused={focused}
+        matches={null}
         viewport={viewport}
         label={t("database.tools.er.title")}
         texts={texts}
