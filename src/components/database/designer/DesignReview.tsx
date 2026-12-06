@@ -7,11 +7,11 @@ import type { DbDesignPlan, DbDiffNote } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
 import { sqlScript, tableLabel } from "@/lib/database/sql";
 import { useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
-import { useDatabaseDesignStore, type DesignState } from "@/stores/databaseDesignStore";
+import { changeStatements, useDatabaseDesignStore, type DesignState } from "@/stores/databaseDesignStore";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { writeClipboard } from "@/utils/clipboard";
+import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { Modal, ModalCard } from "@/components/shared/Modal";
-import { statusSurface } from "@/components/shared/statusSurface";
 import { CopyButton } from "../shared/CopyButton";
 import { SqlPreview } from "../shared/SqlEditor";
 import { EditButton } from "../shared/useResultEditing";
@@ -26,20 +26,15 @@ const designNote = (t: TFunction, note: DbDiffNote) =>
   note.kind === "dropsColumnData" ? t("database.design.note.dropsColumnData", { column: note.column }) : noteText(t, note);
 
 function ReviewError({ text, ...data }: { text: string; "data-design-blocked"?: boolean }) {
-  return (
-    <p {...data} role="alert" className="flex items-start gap-2 px-3 py-2 rounded-lg text-xs wrap-break-word" style={statusSurface("error")}>
-      <Icon icon="lucide:circle-alert" width={14} className="shrink-0 mt-px" />
-      <span className="min-w-0">{text}</span>
-    </p>
-  );
+  return <ErrorBanner {...data} role="alert" className="" error={text} />;
 }
 
 function SqlBlock({ engine, label, text }: { engine: DbSessionState["engine"]; label?: string; text: string }) {
   return (
     <div className="flex flex-col gap-1.5 shrink-0">
       {label && <h3 className="text-xs font-semibold text-(--t-text-secondary)">{label}</h3>}
-      <div data-design-sql className="flex flex-col h-56 rounded-lg overflow-hidden bg-(--t-bg-base)" style={{ boxShadow: "var(--t-ring)" }}>
-        <SqlPreview engine={engine} text={text} />
+      <div data-design-sql className="flex flex-col rounded-lg overflow-hidden bg-(--t-bg-base)" style={{ boxShadow: "var(--t-ring)" }}>
+        <SqlPreview engine={engine} text={text} maxHeight="14rem" />
       </div>
     </div>
   );
@@ -72,6 +67,9 @@ function PlanBody({ plan, engine, table }: { plan: DbDesignPlan; engine: DbSessi
         <WarnLine key={i} danger={DANGER.has(note.kind)} data-design-note={note.kind}>{designNote(t, note)}</WarnLine>
       ))}
       {plan.blocked && <ReviewError data-design-blocked text={designNote(t, plan.blocked)} />}
+      {plan.transactional && !plan.rebuild && plan.statements.length > 0 && (
+        <p data-design-transactional className="text-xs text-(--t-text-dim)">{t("database.design.review.transactional")}</p>
+      )}
       {plan.statements.length ? <SqlBlock engine={engine} text={sqlScript(plan.statements)} /> : <p className="text-sm text-(--t-text-dim)">{t("database.design.review.nothing")}</p>}
     </>
   );
@@ -87,10 +85,11 @@ export function DesignReview({ sessionId, tabId, database, session, connection, 
   const { plan, planning, planError, applying, applyError, outcome, ran, draft } = design;
   const { engine } = session;
   const table = tableLabel(engine, { schema: draft.schema, table: draft.name });
-  const drops = plan?.notes.flatMap((n) => (n.kind === "dropsColumnData" ? [n.column] : [])) ?? [];
-  const risk = drops.length
-    ? t("database.design.review.dropsMessage", { columns: drops.join(", ") })
-    : plan?.rebuild ? t("database.design.review.rebuildMessage", { table }) : null;
+  const drops = plan?.changes.flatMap((c) => (c.kind === "columnRemoved" ? [c.column] : [])) ?? [];
+  const risk = [
+    drops.length > 0 && t("database.design.review.dropsMessage", { columns: drops.join(", ") }),
+    plan?.rebuild && t("database.design.review.rebuildMessage", { table }),
+  ].filter(Boolean).join(" ") || null;
   const confirm = useProductionConfirm(
     connection.database?.environment,
     () => void apply(sessionId, tabId),
@@ -115,11 +114,12 @@ export function DesignReview({ sessionId, tabId, database, session, connection, 
   let body: ReactNode;
   let footer: ReactNode;
   if (failed) {
-    const total = failed.done + failed.remaining.length;
+    const done = ran.length;
+    const total = done + changeStatements(failed.remaining).length;
     body = (
       <>
         <p data-design-outcome className="text-sm text-(--t-text-primary)">
-          {t(failed.done ? "database.design.outcome.partial" : "database.design.outcome.nothingRan", { done: failed.done, total })}
+          {t(done ? "database.design.outcome.partial" : "database.design.outcome.nothingRan", { done, total })}
         </p>
         <ReviewError text={failed.error} />
         {ran.length > 0 && <SqlBlock engine={engine} label={t("database.design.outcome.ran")} text={sqlScript(ran)} />}
@@ -158,13 +158,13 @@ export function DesignReview({ sessionId, tabId, database, session, connection, 
       </div>
     ) : (
       <>
-        <CopyButton copied={copied} disabled={!plan?.statements.length} onClick={() => { if (plan) void writeClipboard(sqlScript(plan.statements)).then(() => flash()); }} />
+        <CopyButton copied={copied} disabled={!plan?.statements.length} onClick={() => { if (plan) void writeClipboard(sqlScript(plan.script)).then(() => flash()); }} />
         <EditButton
           data-design-open
           icon="lucide:square-pen"
           label={t("database.table.openAsQuery")}
           block={plan?.statements.length ? null : applyBlock}
-          onClick={() => { if (plan) openQuery(t("database.design.review.scriptTab", { table }), plan.statements); }}
+          onClick={() => { if (plan) openQuery(t("database.design.review.scriptTab", { table }), plan.script); }}
         />
         <span className="flex-1" />
         <EditButton icon="lucide:x" label={t("common.action.cancel")} onClick={close} />

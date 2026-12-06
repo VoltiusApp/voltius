@@ -259,6 +259,7 @@ export type DbDiffNote =
   | { kind: "implicitCommit" }
   | { kind: "dependentViews"; views: string[] }
   | { kind: "renameThenChange"; column: string }
+  | { kind: "referencingTypeMismatch"; table: string; column: string }
   | { kind: "referencedFromOtherSchemas"; tables: string[] };
 export type DbNoSqlReason = { kind: "differentEngines"; source: DatabaseEngine; target: DatabaseEngine };
 export interface DbDiffEntry {
@@ -550,9 +551,10 @@ export interface DbTableDesign {
   indexes: DbDesignIndex[];
 }
 export interface DbRename { what: "table" | "column" | "constraint" | "index"; from: string; to: string }
-/** `blocked`: why it can't run; `alsoChanges`: other tables whose foreign keys it rebuilds. */
+/** `blocked`: why it can't run; `alsoChanges`: other tables whose foreign keys it rebuilds; `script`: `statements` as run by hand. */
 export interface DbDesignPlan {
   statements: string[];
+  script: string[];
   renames: DbRename[];
   changes: DbSchemaChange[];
   notes: DbDiffNote[];

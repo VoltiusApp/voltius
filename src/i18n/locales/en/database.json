@@ -924,6 +924,7 @@
         "implicitCommit": "MySQL and MariaDB commit each statement on its own: if one fails, the ones before it stay applied.",
         "dependentViews": "Views that read this table may stop working or block the change: {{views}}.",
         "renameThenChange": "{{column}} is renamed and changed in other ways while something else still uses it. Apply the rename first, then the other changes.",
+        "referencingTypeMismatch": "The foreign key from {{table}}.{{column}} can't be added back: its column would no longer match the type it points at. Change {{table}}.{{column}} to the same type first.",
         "referencedFromOtherSchemas": "Foreign keys in other schemas point at this table and are not adjusted: {{tables}}."
       },
       "dropsTitle": "Drop data?",
@@ -1085,7 +1086,8 @@
         "commentSqlite": "SQLite has no comments",
         "onePrimaryKey": "The table already has a primary key",
         "pickTableFirst": "Pick the referenced table first",
-        "busy": "Wait for the running query, export or tool to finish"
+        "busy": "Wait for the running query, export or tool to finish",
+        "generated": "Generated column: only its name can be changed here."
       },
       "tableName": "Table name",
       "reviewApply": "Review & apply",
@@ -1158,6 +1160,7 @@
         "changes": "Changes",
         "alsoChanges": "Also changes the foreign keys of {{tables}}",
         "rebuild": "SQLite can't make this change in place: the rows are copied into a new table that replaces {{table}}, in one transaction.",
+        "transactional": "Runs in one transaction.",
         "nothing": "Nothing to run: the table already looks like this.",
         "scriptTab": "Changes to {{table}}",
         "productionMessage": "The changes to {{table}} will run on {{name}} ({{environment}}).",

@@ -870,6 +870,7 @@
         "implicitCommit": "MySQL 和 MariaDB 会单独提交每条语句：如果其中一条失败，之前的语句仍保持已应用。",
         "dependentViews": "读取此表的视图可能失效或阻止此更改：{{views}}。",
         "renameThenChange": "{{column}} 被重命名并有其他更改，而其他对象仍在使用它。请先应用重命名，再应用其他更改。",
+        "referencingTypeMismatch": "无法重新添加来自 {{table}}.{{column}} 的外键：该列将不再与其引用的类型一致。请先将 {{table}}.{{column}} 改为相同类型。",
         "referencedFromOtherSchemas": "其他模式中的外键指向此表，且不会被调整：{{tables}}。"
       },
       "dropsTitle": "删除数据？",
@@ -1019,7 +1020,8 @@
         "commentSqlite": "SQLite 没有注释",
         "onePrimaryKey": "该表已有主键",
         "pickTableFirst": "请先选择被引用的表",
-        "busy": "请等待正在运行的查询、导出或工具完成"
+        "busy": "请等待正在运行的查询、导出或工具完成",
+        "generated": "生成列：此处只能更改其名称。"
       },
       "tableName": "表名",
       "reviewApply": "检查并应用",
@@ -1092,6 +1094,7 @@
         "changes": "更改",
         "alsoChanges": "同时更改 {{tables}} 的外键",
         "rebuild": "SQLite 无法原地完成此更改：将在一个事务中把数据行复制到替换 {{table}} 的新表中。",
+        "transactional": "在一个事务中运行。",
         "nothing": "无需运行：表已是这个样子。",
         "scriptTab": "对 {{table}} 的更改",
         "productionMessage": "对 {{table}} 的更改将在 {{name}}（{{environment}}）上运行。",

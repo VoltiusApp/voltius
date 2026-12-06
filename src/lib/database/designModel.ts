@@ -80,10 +80,12 @@ const PLAIN_COLUMN = /^("[^"]+"|`[^`]+`|\[[^\]]+\]|[\w$]+)$/;
 
 const isIdentity = (extra: string | null) => !!extra && /AS IDENTITY|AUTO_INCREMENT|^IDENTITY\(/i.test(extra);
 
-const checkExpression = (definition: string) => (/^CHECK \((.*)\)$/s.exec(definition)?.[1] ?? definition).trim();
+const isGenerated = (extra: string | null) => !!extra && /^(GENERATED ALWAYS (AS )?\(|AS \()|\b(VIRTUAL|STORED) GENERATED\b/i.test(extra);
+
+const checkBody = (definition: string) => /^CHECK \((.*)\)$/s.exec(definition)?.[1].trim() ?? null;
 
 function constraintExpression(c: DbConstraintDetail): string | null {
-  if (c.kind === "check") return checkExpression(c.definition);
+  if (c.kind === "check") return checkBody(c.definition) ?? c.definition.trim();
   return c.kind === "exclusion" ? c.definition : null;
 }
 
@@ -130,7 +132,7 @@ function describedItems(details: DbTableDetails, table: TableRef, engine?: Datab
       columns: selfReference(table.schema, table.table, c.references) ? keys(c.references.columns) : c.references.columns,
       onDelete: c.references.on_delete, onUpdate: c.references.on_update,
     },
-    expression: constraintExpression(c), editable: c.kind !== "exclusion",
+    expression: constraintExpression(c), editable: c.kind === "check" ? checkBody(c.definition) !== null : c.kind !== "exclusion",
   }));
   const indexes: DraftIndex[] = details.indexes.flatMap((x, i) => (x.primary || backing.has(x.name) ? [] : [{
     key: PREFIX.index + i, original: i, removed: false, name: x.name, columns: keys(x.columns), unique: x.unique,
@@ -347,6 +349,11 @@ export function validateDraft(draft: TableDraft, details: DbTableDetails | null)
     if (!i.columns.length) flag("noKeyColumns", i.key);
   }
   return issues;
+}
+
+export function generatedLocked(details: DbTableDetails | null, column: DraftColumn): string | null {
+  const described = column.original === null ? null : details?.columns[column.original];
+  return isGenerated(described?.extra ?? null) ? "database.design.reason.generated" : null;
 }
 
 export function identityLocked(engine: DatabaseEngine, column: DraftColumn): string | null {

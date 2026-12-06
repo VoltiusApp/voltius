@@ -23,6 +23,8 @@ vi.mock("@/services/database", () => db);
 import type { Connection, DatabaseEngine } from "@/types";
 import type { DbDesignPlan } from "@/services/database";
 import { removeItem } from "@/lib/database/designModel";
+import { column } from "@/lib/database/erTestFixtures";
+import { sqlScript } from "@/lib/database/sql";
 import { useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { useDatabaseDesignStore } from "@/stores/databaseDesignStore";
 import { ID } from "../shared/filterTestFixtures";
@@ -169,7 +171,8 @@ test("production host confirms before apply", async () => {
 });
 
 test("data-losing note asks on every host", async () => {
-  const tabId = await reviewed(planOf([DROP], { notes: [{ kind: "dropsColumnData", column: "total" }] }));
+  const dropped = { changes: [{ kind: "columnRemoved" as const, column: "total" }], notes: [{ kind: "dropsColumnData" as const, column: "total" }] };
+  const tabId = await reviewed(planOf([DROP], dropped));
   db.dbDesignApply.mockResolvedValueOnce({ done: 1, error: null, remaining: [] });
   render(<Designer tabId={tabId} />);
   expect(document.querySelector("[data-design-note=dropsColumnData]")?.textContent).toBe("database.design.note.dropsColumnData");
@@ -251,4 +254,47 @@ test("a new foreign key's target columns wait for a table, and say so", () => {
   const targets = screen.getByRole("button", { name: "database.design.head.referencedColumns" });
   expect(targets.getAttribute("aria-disabled")).toBe("true");
   expect(targets.title).toBe("database.design.reason.pickTableFirst");
+});
+
+test("a SQLite rebuild shows what runs and confirms naming the dropped column", async () => {
+  const plan = planOf([DROP], { rebuild: true, changes: [{ kind: "columnRemoved", column: "total" }] });
+  const tabId = await reviewed(plan, "sqlite");
+  render(<Designer tabId={tabId} />);
+  fireEvent.click(applyButton());
+  expect(screen.getByText("database.design.review.dropsTitle")).toBeTruthy();
+  expect(screen.getByText("database.design.review.dropsMessage database.design.review.rebuildMessage")).toBeTruthy();
+});
+
+test("Open as query takes the script written to run by hand, while the preview shows what runs", async () => {
+  const script = ["PRAGMA foreign_keys=0", "BEGIN", DROP, "COMMIT", "PRAGMA foreign_keys=1"];
+  const tabId = await reviewed(planOf([DROP], { script, rebuild: true }), "sqlite");
+  render(<Designer tabId={tabId} />);
+  expect(document.querySelector("[data-design-sql]")?.textContent).toBe(sqlScript([DROP]));
+  fireEvent.click(document.querySelector("[data-design-open]")!);
+  const { tabs } = useDatabaseStore.getState().sessions[ID];
+  expect(tabs[tabs.length - 1]).toMatchObject({ name: "database.design.review.scriptTab", text: sqlScript(script) });
+});
+
+test("the review says when the changes run in one transaction", async () => {
+  const tabId = await reviewed(planOf([DROP]));
+  render(<Designer tabId={tabId} />);
+  expect(document.querySelector("[data-design-transactional]")?.textContent).toBe("database.design.review.transactional");
+  cleanup();
+  const mysql = await reviewed(planOf([DROP], { transactional: false, notes: [{ kind: "implicitCommit" }] }), "mysql");
+  render(<Designer tabId={mysql} />);
+  expect(document.querySelector("[data-design-transactional]")).toBeNull();
+  expect(document.querySelector("[data-design-note=implicitCommit]")).not.toBeNull();
+});
+
+test("a generated column keeps all but its name read-only, with the reason", () => {
+  const doubled = column("doubled", { extra: "GENERATED ALWAYS AS (id * 2) STORED" });
+  const tabId = editing("postgres", orders({ columns: [...orders().columns, doubled] }));
+  render(<Designer tabId={tabId} />);
+  const row = within(section("columns").querySelectorAll<HTMLElement>("[data-design-row]")[2]);
+  expect(row.getByRole("textbox", { name: "database.table.head.name" }).getAttribute("aria-disabled")).toBeNull();
+  for (const name of ["database.table.head.type", "database.design.head.default", "database.design.head.comment"]) {
+    const field = row.getByRole("textbox", { name });
+    expect(field.getAttribute("aria-disabled")).toBe("true");
+    expect(field.title).toBe("database.design.reason.generated");
+  }
 });

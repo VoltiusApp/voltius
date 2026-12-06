@@ -44,7 +44,9 @@ describe("new-table", () => {
   it("is desktop only, writes, offered on database and schema", () => {
     expect(DB_TOOLS["new-table"]).toMatchObject({ writes: true, desktopOnly: true, targets: ["database", "schema"], engines: "all" });
     expect(toolUnavailable("new-table", ctx)).toBeNull();
-    expect(toolUnavailable("new-table", { ...ctx, mobile: true, readOnly: true })).toBe("database.design.reason.mobile");
+    const desktopOnly = (kind: "new-table" | "er-diagram") => toolUnavailable(kind, { ...ctx, mobile: true, readOnly: true });
+    expect(desktopOnly("new-table")).toBe("database.tools.reason.desktopOnly");
+    expect(desktopOnly("new-table")).toBe(desktopOnly("er-diagram"));
     expect(toolUnavailable("new-table", { ...ctx, readOnly: true, connected: false })).toBe("database.design.reason.readOnly");
     expect(toolUnavailable("new-table", { ...ctx, connected: false })).toBe("database.design.reason.disconnected");
     expect(toolChoices(i18n.t, ctx, () => {}, "schema")[0]).toMatchObject({ key: "new-table", label: "New table…", icon: "lucide:table-properties" });

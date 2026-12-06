@@ -97,7 +97,7 @@ export function TableDesigner({ sessionId, tabId, session, connection }: {
         />
       </div>
       <div className={detailsScroll("table")}>
-        <DesignerColumns draft={draft} engine={engine} edit={edit} issues={issues} commentLock={commentLock} />
+        <DesignerColumns draft={draft} details={details} engine={engine} edit={edit} issues={issues} commentLock={commentLock} />
         <DesignerKeys draft={draft} engine={engine} edit={edit} issues={issues} tables={tables} />
         <DesignerIndexes draft={draft} edit={edit} issues={issues} />
         {triggers.length > 0 && <DetailSections layout="table" sections={[triggersSection(t, triggers)]} label={(key) => t(`database.table.${key}`)} />}

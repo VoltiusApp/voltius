@@ -977,7 +977,8 @@
         "typeMissing": "Usa o tipo {{name}}, que o destino não tem: crie o tipo {{name}} lá primeiro",
         "implicitCommit": "O MySQL e o MariaDB confirmam cada instrução separadamente: se uma falhar, as anteriores continuam aplicadas.",
         "dependentViews": "Views que leem esta tabela podem parar de funcionar ou bloquear a alteração: {{views}}.",
-        "renameThenChange": "{{column}} é renomeada e alterada de outras formas enquanto outro objeto ainda a usa. Aplique primeiro a renomeação e depois as outras alterações.",
+        "renameThenChange": "{{column}} muda de nome e tem outras alterações, mas outro objeto ainda depende do nome antigo. Aplique primeiro a renomeação e depois as outras alterações.",
+        "referencingTypeMismatch": "A chave estrangeira de {{table}}.{{column}} não poderia ser recriada: a coluna deixaria de corresponder ao tipo para o qual aponta. Altere primeiro {{table}}.{{column}} para o mesmo tipo.",
         "referencedFromOtherSchemas": "Chaves estrangeiras de outros esquemas apontam para esta tabela e não são ajustadas: {{tables}}."
       },
       "dropsTitle": "Excluir dados?",
@@ -1151,7 +1152,8 @@
         "commentSqlite": "O SQLite não tem comentários",
         "onePrimaryKey": "A tabela já tem uma chave primária",
         "pickTableFirst": "Escolha a tabela referenciada primeiro",
-        "busy": "Aguarde a consulta, a exportação ou a ferramenta em andamento terminar"
+        "busy": "Aguarde a consulta, a exportação ou a ferramenta em andamento terminar",
+        "generated": "Coluna gerada: aqui só é possível alterar o nome."
       },
       "tableName": "Nome da tabela",
       "pickType": "Tipos comuns",
@@ -1224,6 +1226,7 @@
         "changes": "Alterações",
         "alsoChanges": "Também altera as chaves estrangeiras de {{tables}}",
         "rebuild": "O SQLite não consegue fazer essa alteração no lugar: as linhas são copiadas, em uma única transação, para uma nova tabela que substitui {{table}}.",
+        "transactional": "É executado em uma única transação.",
         "nothing": "Nada a executar: a tabela já está assim.",
         "scriptTab": "Alterações em {{table}}",
         "productionMessage": "As alterações em {{table}} serão executadas em {{name}} ({{environment}}).",

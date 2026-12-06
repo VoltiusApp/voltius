@@ -17,8 +17,10 @@ export type Lock = string | boolean;
 
 export interface Choice { value: string; label: string }
 
-const FIELD = "form-input w-full min-w-0 h-7 px-2 rounded-md text-xs focus:outline-hidden aria-disabled:opacity-50 aria-disabled:cursor-not-allowed";
+const FIELD = "form-input w-full min-w-0 h-7 px-2 rounded-md text-xs text-ellipsis focus:outline-hidden aria-disabled:opacity-50 aria-disabled:cursor-not-allowed";
 const STRUCK = "[&_input]:line-through [&_[data-form-select]]:line-through [&_[data-columns-select]]:line-through";
+
+export const ACTION_COLUMN = "minmax(4rem, auto)";
 
 export const blankToNull = (value: string) => (value.trim() ? value : null);
 
@@ -47,7 +49,7 @@ export function DraftInput({ label, value, onChange, lock, placeholder, title, c
       style={formInputStyle}
       value={value}
       placeholder={placeholder}
-      title={why(lock) ?? title}
+      title={why(lock) ?? title ?? (value || undefined)}
       onFocus={() => { start.current = value; }}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
@@ -155,7 +157,7 @@ export function DesignRow({ kind, item, edit, issue, drag, children }: {
   item: DraftItem & { editable?: boolean };
   edit: DraftEdit;
   issue?: string;
-  drag?: { props: HTMLAttributes<HTMLDivElement>; style: CSSProperties };
+  drag?: { props: HTMLAttributes<HTMLDivElement>; style: CSSProperties; handle: ReactNode };
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -166,9 +168,10 @@ export function DesignRow({ kind, item, edit, issue, drag, children }: {
       data-design-row={item.key}
       data-design-state={locked ? "locked" : state}
       {...drag?.props}
-      className={`${SUBGRID_ROW} py-1.5 ${item.removed ? `${STRUCK} opacity-70` : ""}`}
+      className={`${SUBGRID_ROW} relative py-1.5 ${item.removed ? `${STRUCK} opacity-70` : ""}`}
       style={{ ...rowSurface(state, { background: "transparent" }), ...drag?.style }}
     >
+      {drag && <span className="absolute left-0.5 top-1/2 -translate-y-1/2 flex">{drag.handle}</span>}
       {children}
       <span className="flex items-center justify-end gap-1.5">
         {issue && <ReasonIcon icon="lucide:triangle-alert" text={issue} className="text-(--t-status-warning)" />}

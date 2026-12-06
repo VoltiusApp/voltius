@@ -20,7 +20,8 @@ export const host = (database: Partial<DatabaseSettings> = {}): Connection =>
   ({ id: "c1", name: "db", host: "db", port: 5432, database: { engine: "postgres", ...database } }) as Connection;
 
 export const planOf = (statements: string[], over: Partial<DbDesignPlan> = {}): DbDesignPlan => ({
-  statements, renames: [], changes: [], notes: [], alsoChanges: [], transactional: true, rebuild: false, blocked: null, ...over,
+  statements, script: statements, renames: [], changes: [], notes: [], alsoChanges: [], transactional: true, rebuild: false, blocked: null,
+  ...over,
 });
 
 export function editing(engine: DatabaseEngine, details: DbTableDetails = orders()): string {

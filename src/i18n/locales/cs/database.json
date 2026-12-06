@@ -1031,7 +1031,8 @@
         "typeMissing": "Používá typ {{name}}, který cíl nemá: nejdřív tam vytvořte typ {{name}}",
         "implicitCommit": "MySQL a MariaDB potvrzují každý příkaz zvlášť: když jeden selže, ty před ním zůstanou provedené.",
         "dependentViews": "Pohledy, které čtou tuto tabulku, mohou přestat fungovat nebo změnu zablokovat: {{views}}.",
-        "renameThenChange": "{{column}} se přejmenovává a zároveň jinak mění, zatímco ho ještě něco jiného používá. Nejdřív proveďte přejmenování, pak ostatní změny.",
+        "renameThenChange": "{{column}} se přejmenovává a zároveň jinak mění, zatímco na původní název ještě odkazuje něco jiného. Nejdřív proveďte přejmenování, pak ostatní změny.",
+        "referencingTypeMismatch": "Cizí klíč z {{table}}.{{column}} nepůjde znovu přidat: jeho sloupec by už neodpovídal typu, na který odkazuje. Nejdřív změňte {{table}}.{{column}} na stejný typ.",
         "referencedFromOtherSchemas": "Na tuto tabulku odkazují cizí klíče z jiných schémat a nejsou upraveny: {{tables}}."
       },
       "dropsTitle": "Smazat data?",
@@ -1217,7 +1218,8 @@
         "commentSqlite": "SQLite nemá komentáře",
         "onePrimaryKey": "Tabulka už má primární klíč",
         "pickTableFirst": "Nejprve vyberte odkazovanou tabulku",
-        "busy": "Počkejte na dokončení běžícího dotazu, exportu nebo nástroje"
+        "busy": "Počkejte na dokončení běžícího dotazu, exportu nebo nástroje",
+        "generated": "Generovaný sloupec: zde lze změnit jen jeho název."
       },
       "tableName": "Název tabulky",
       "reviewApply": "Zkontrolovat a použít",
@@ -1290,6 +1292,7 @@
         "changes": "Změny",
         "alsoChanges": "Mění také cizí klíče tabulek {{tables}}",
         "rebuild": "SQLite tuto změnu neumí provést na místě: řádky se v jedné transakci zkopírují do nové tabulky, která nahradí {{table}}.",
+        "transactional": "Proběhne v jedné transakci.",
         "nothing": "Není co spustit: tabulka už takto vypadá.",
         "scriptTab": "Změny tabulky {{table}}",
         "productionMessage": "Změny tabulky {{table}} se spustí na {{name}} ({{environment}}).",

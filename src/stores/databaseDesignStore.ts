@@ -10,30 +10,25 @@ import { runTool, stopToolRun, type ToolRunState } from "@/stores/databaseToolRu
 export interface DesignState {
   draft: TableDraft;
   start: TableDraft;
-  /** What the draft was made from; null for a new table. */
   details: DbTableDetails | null;
   plan: DbDesignPlan | null;
   planning: boolean;
   planError: Error | null;
   applying: boolean;
   runId: string | null;
-  /** How the last run ended; kept after a run without a transaction stopped part way. */
   outcome: DbDesignOutcome | null;
   ran: string[];
   applyError: Error | null;
 }
 
 interface DatabaseDesignStore {
-  /** By tab id. */
   designs: Record<string, DesignState>;
-  /** Starts editing the table the tab shows, from its details. */
   edit: (sessionId: string, tabId: string) => void;
   create: (tabId: string, engine: DatabaseEngine, schema: string) => void;
   change: (tabId: string, edit: (draft: TableDraft) => TableDraft) => void;
   discard: (tabId: string) => void;
   review: (sessionId: string, tabId: string) => Promise<void>;
   closeReview: (tabId: string) => void;
-  /** Runs the reviewed plan; the tab then shows the table as it now is. */
   apply: (sessionId: string, tabId: string) => Promise<void>;
   cancel: (tabId: string) => Promise<void>;
   dispose: (tabId: string) => Promise<void>;
@@ -45,6 +40,10 @@ const fresh = (draft: TableDraft, details: DbTableDetails | null): DesignState =
 });
 
 const NO_REVIEW = { plan: null, planning: false, planError: null } satisfies Partial<DesignState>;
+
+const SESSION_SETTING = /^SET FOREIGN_KEY_CHECKS=[01]$/;
+
+export const changeStatements = (statements: string[]) => statements.filter((s) => !SESSION_SETTING.test(s));
 
 const dbSession = (sessionId: string) => useDatabaseStore.getState().sessions[sessionId];
 const dbTab = (sessionId: string, tabId: string) => dbSession(sessionId)?.tabs.find((t) => t.id === tabId);
@@ -75,11 +74,11 @@ export const useDatabaseDesignStore = create<DatabaseDesignStore>()((set, get) =
   };
 
   /** A created or renamed table is so from the first statement on, so once one ran the tab follows it. */
-  const settle = async (sessionId: string, tabId: string, draft: TableDraft, outcome: DbDesignOutcome) => {
+  const settle = async (sessionId: string, tabId: string, draft: TableDraft, outcome: DbDesignOutcome, changed: boolean) => {
     const tab = dbTab(sessionId, tabId);
     const engine = dbSession(sessionId)?.engine;
     if (!tab || !engine) return;
-    if (outcome.error !== null && outcome.done === 0) {
+    if (outcome.error !== null && !changed) {
       put(tabId, NO_REVIEW);
       return;
     }
@@ -145,8 +144,9 @@ export const useDatabaseDesignStore = create<DatabaseDesignStore>()((set, get) =
         dbDesignApply(sessionId, tab.database, toDesign(draft), plan.statements, runId));
       const outcome = state(tabId)?.outcome;
       if (run !== "done" || !outcome) return;
-      put(tabId, { ran: plan.statements.slice(0, outcome.done) });
-      await settle(sessionId, tabId, draft, outcome);
+      const ran = changeStatements(plan.statements.slice(0, outcome.done));
+      put(tabId, { ran });
+      await settle(sessionId, tabId, draft, outcome, ran.length > 0);
     },
 
     cancel: async (tabId) => {
@@ -168,7 +168,6 @@ const isDesignDirty = (design: DesignState | undefined) => !!design && !sameDraf
 export const useDirtyDesigns = (): string[] =>
   useDatabaseDesignStore(useShallow((s) => Object.keys(s.designs).filter((id) => isDesignDirty(s.designs[id]))));
 
-/** The tab holds table changes that were never applied. */
 export const designDirty = (tabId: string): boolean => isDesignDirty(useDatabaseDesignStore.getState().designs[tabId]);
 
 registerCloseGuard(designDirty);

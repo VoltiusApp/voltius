@@ -33,7 +33,7 @@ const details = (...names: string[]): DbTableDetails => ({
   ddl: `CREATE TABLE orders (${names.join(", ")})`,
 });
 const plan = (statements: string[]): DbDesignPlan =>
-  ({ statements, renames: [], changes: [], notes: [], alsoChanges: [], transactional: true, rebuild: false, blocked: null });
+  ({ statements, script: statements, renames: [], changes: [], notes: [], alsoChanges: [], transactional: true, rebuild: false, blocked: null });
 
 const store = () => useDatabaseDesignStore.getState();
 const workspace = () => useDatabaseStore.getState();
@@ -130,6 +130,16 @@ describe("databaseDesignStore", () => {
     const outcome = { done: 0, error: "Lock wait timeout exceeded", remaining: statements };
     await applied(tabId, (d) => addColumn(d, { name: "a", typeName: "int" }), statements, outcome, details("id", "total"));
     expect(current()).toMatchObject({ outcome, plan: null });
+    expect(names(current()?.draft)).toEqual(["id", "total", "a"]);
+    expect(db.dbSchema).not.toHaveBeenCalled();
+  });
+
+  it("a run that failed right after MySQL's session setting counts as nothing ran", async () => {
+    store().edit(SID, tabId);
+    const statements = ["SET FOREIGN_KEY_CHECKS=0", "ALTER TABLE orders ADD COLUMN a int", "SET FOREIGN_KEY_CHECKS=1"];
+    const outcome = { done: 1, error: "Lock wait timeout exceeded", remaining: statements.slice(1) };
+    await applied(tabId, (d) => addColumn(d, { name: "a", typeName: "int" }), statements, outcome, details("id", "total"));
+    expect(current()).toMatchObject({ outcome, plan: null, ran: [] });
     expect(names(current()?.draft)).toEqual(["id", "total", "a"]);
     expect(db.dbSchema).not.toHaveBeenCalled();
   });

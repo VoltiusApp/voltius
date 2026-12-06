@@ -923,7 +923,8 @@
         "typeMissing": "Verwendet den Typ {{name}}, den das Ziel nicht hat: lege den Typ {{name}} dort zuerst an",
         "implicitCommit": "MySQL und MariaDB schreiben jede Anweisung einzeln fest: Schlägt eine fehl, bleiben die vorherigen angewendet.",
         "dependentViews": "Ansichten, die diese Tabelle lesen, funktionieren danach eventuell nicht mehr oder blockieren die Änderung: {{views}}.",
-        "renameThenChange": "{{column}} wird umbenannt und zusätzlich geändert, während etwas anderes die Spalte noch verwendet. Wende zuerst die Umbenennung an, dann die übrigen Änderungen.",
+        "renameThenChange": "{{column}} wird umbenannt und zusätzlich geändert, während etwas anderes noch den alten Namen verwendet. Wende zuerst die Umbenennung an, dann die übrigen Änderungen.",
+        "referencingTypeMismatch": "Der Fremdschlüssel von {{table}}.{{column}} lässt sich nicht wieder anlegen: Seine Spalte passt dann nicht mehr zum Typ, auf den sie verweist. Ändere zuerst {{table}}.{{column}} auf denselben Typ.",
         "referencedFromOtherSchemas": "Fremdschlüssel in anderen Schemas verweisen auf diese Tabelle und werden nicht angepasst: {{tables}}."
       },
       "dropsTitle": "Daten löschen?",
@@ -1085,7 +1086,8 @@
         "commentSqlite": "SQLite hat keine Kommentare",
         "onePrimaryKey": "Die Tabelle hat schon einen Primärschlüssel",
         "pickTableFirst": "Wähle zuerst die referenzierte Tabelle",
-        "busy": "Warte, bis die laufende Abfrage, der Export oder das Werkzeug fertig ist"
+        "busy": "Warte, bis die laufende Abfrage, der Export oder das Werkzeug fertig ist",
+        "generated": "Generierte Spalte: Hier lässt sich nur ihr Name ändern."
       },
       "tableName": "Tabellenname",
       "reviewApply": "Prüfen und anwenden",
@@ -1158,6 +1160,7 @@
         "changes": "Änderungen",
         "alsoChanges": "Ändert auch die Fremdschlüssel von {{tables}}",
         "rebuild": "SQLite kann diese Änderung nicht direkt vornehmen: Die Zeilen werden in einer Transaktion in eine neue Tabelle kopiert, die {{table}} ersetzt.",
+        "transactional": "Läuft in einer Transaktion.",
         "nothing": "Nichts auszuführen: Die Tabelle sieht schon so aus.",
         "scriptTab": "Änderungen an {{table}}",
         "productionMessage": "Die Änderungen an {{table}} werden auf {{name}} ({{environment}}) ausgeführt.",

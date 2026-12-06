@@ -113,17 +113,16 @@ export const firstReason = (prefix: string, reasons: Record<string, boolean>): s
   return hit ? `${prefix}.${hit[0]}` : null;
 };
 
-/** The i18n key of why the table designer can't open here now, or null. */
 export const designUnavailable = (
   { readOnly, connected, mobile, view, transaction }: DbToolContext & { view: boolean; transaction: boolean },
 ): string | null => firstReason("database.design.reason", { mobile, readOnly, disconnected: !connected, view, transaction });
 
 /** The i18n key of why the tool can't be used on this host now, or null. */
 export function toolUnavailable(kind: DbToolKind, ctx: DbToolContext): string | null {
-  if (kind === "new-table") return designUnavailable({ ...ctx, view: false, transaction: false });
   const { engine, readOnly, connected, mobile } = ctx;
   const tool = DB_TOOLS[kind];
   if (tool.desktopOnly && mobile) return "database.tools.reason.desktopOnly";
+  if (kind === "new-table") return designUnavailable({ ...ctx, view: false, transaction: false });
   if (tool.engines !== "all" && !tool.engines.includes(engine)) return "database.tools.reason.engine";
   if (tool.writes && readOnly) return "database.tools.reason.readOnly";
   return connected ? null : "database.tools.reason.disconnected";

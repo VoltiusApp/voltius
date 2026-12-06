@@ -924,6 +924,7 @@
         "implicitCommit": "MySQL ve MariaDB her ifadeyi ayrı ayrı işler: biri başarısız olursa öncekiler uygulanmış olarak kalır.",
         "dependentViews": "Bu tabloyu okuyan görünümler çalışmayı bırakabilir veya değişikliği engelleyebilir: {{views}}.",
         "renameThenChange": "{{column}} yeniden adlandırılıyor ve başka bir nesne onu hâlâ kullanırken başka yönlerden de değiştiriliyor. Önce yeniden adlandırmayı, ardından diğer değişiklikleri uygulayın.",
+        "referencingTypeMismatch": "{{table}}.{{column}} üzerindeki yabancı anahtar yeniden eklenemez: sütun, başvurduğu türle artık eşleşmez. Önce {{table}}.{{column}} sütununu aynı türe değiştirin.",
         "referencedFromOtherSchemas": "Diğer şemalardaki yabancı anahtarlar bu tabloyu gösteriyor ve ayarlanmıyor: {{tables}}."
       },
       "dropsTitle": "Veriler silinsin mi?",
@@ -1085,7 +1086,8 @@
         "commentSqlite": "SQLite'ta açıklama yok",
         "onePrimaryKey": "Tablonun zaten bir birincil anahtarı var",
         "pickTableFirst": "Önce başvurulan tabloyu seçin",
-        "busy": "Çalışan sorgunun, dışa aktarmanın veya aracın bitmesini bekleyin"
+        "busy": "Çalışan sorgunun, dışa aktarmanın veya aracın bitmesini bekleyin",
+        "generated": "Oluşturulan sütun: burada yalnızca adı değiştirilebilir."
       },
       "tableName": "Tablo adı",
       "reviewApply": "Gözden geçir ve uygula",
@@ -1158,6 +1160,7 @@
         "changes": "Değişiklikler",
         "alsoChanges": "{{tables}} tablolarının yabancı anahtarlarını da değiştirir",
         "rebuild": "SQLite bu değişikliği yerinde yapamaz: satırlar tek bir işlemde {{table}} tablosunun yerini alan yeni bir tabloya kopyalanır.",
+        "transactional": "Tek bir işlemde çalışır.",
         "nothing": "Çalıştırılacak bir şey yok: tablo zaten böyle.",
         "scriptTab": "{{table}} değişiklikleri",
         "productionMessage": "{{table}} değişiklikleri {{name}} ({{environment}}) üzerinde çalışacak.",

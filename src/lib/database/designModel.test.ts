@@ -3,8 +3,9 @@ import type {
   DbColumnDetail, DbConstraintDetail, DbConstraintKind, DbConstraintTarget, DbIndexDetail, DbTableDetails,
 } from "@/services/database";
 import {
-  ENGINE_ID_TYPE, ENGINE_TYPES, addColumn, addConstraint, addIndex, draftChanges, draftFromDetails, identityLocked, moveColumn,
-  newTableDraft, removeItem, restoreItem, setPrimaryKey, toDesign, updateColumn, updateConstraint, validateDraft, type TableDraft,
+  ENGINE_ID_TYPE, ENGINE_TYPES, addColumn, addConstraint, addIndex, draftChanges, draftFromDetails, generatedLocked, identityLocked,
+  moveColumn, newTableDraft, removeItem, restoreItem, setPrimaryKey, toDesign, updateColumn, updateConstraint, validateDraft,
+  type TableDraft,
 } from "./designModel";
 import { DATABASE_ENGINES } from "./engines";
 
@@ -126,6 +127,19 @@ describe("draftFromDetails", () => {
     expect(validateDraft(d, sqliteDetails)).toEqual([]);
     expect(draftChanges(d, sqliteDetails)).toBe(0);
     expect(toDesign(d).constraints.map((c) => c.references?.columns)).toEqual([undefined, [], ["id"]]);
+  });
+
+  it("a check written beyond CHECK ( ) stays as it is", () => {
+    const written = "CHECK ((a > 0)) NOT VALID";
+    const checked = table({
+      columns: [column("a", "int")],
+      constraints: [constraint("check", "t_a_check", ["a"], written), constraint("check", "t_a_pos", ["a"], "CHECK ((a > 0))")],
+    });
+    const d = draftFromDetails({ schema: "public", table: "t" }, checked, "postgres");
+    expect(d.constraints.map((c) => [c.expression, c.editable])).toEqual([[written, false], ["(a > 0)", true]]);
+    expect(toDesign(d).constraints.map((c) => c.expression)).toEqual([written, "(a > 0)"]);
+    expect(updateConstraint(d, d.constraints[0].key, { expression: "a > 1" })).toEqual(d);
+    expect(draftChanges(d, checked)).toBe(0);
   });
 
   it("partial, expression and ordered indexes are not editable", () => {
@@ -281,6 +295,17 @@ describe("engine rules", () => {
       ["mssql", null, "database.design.reason.identityMssql"],
       ["sqlite", "database.design.reason.identitySqlite", "database.design.reason.identitySqlite"],
     ]);
+  });
+
+  it("generated columns are locked with a reason, identity and default-generated ones are not", () => {
+    const extras = [
+      "GENERATED ALWAYS AS (b * 2) STORED", "VIRTUAL GENERATED", "AS ([b]+(1))", "STORED GENERATED",
+      "GENERATED ALWAYS AS IDENTITY", "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+    ];
+    const computed = table({ columns: extras.map((extra, i) => column(`c${i}`, "int", { extra })) });
+    const d = addColumn(draftFromDetails({ schema: "public", table: "t" }, computed, "postgres"));
+    const reason = "database.design.reason.generated";
+    expect(d.columns.map((c) => generatedLocked(computed, c))).toEqual([reason, reason, reason, reason, null, null, null]);
   });
 
   it("new table draft per engine", () => {
