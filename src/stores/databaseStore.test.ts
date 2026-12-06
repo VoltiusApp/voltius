@@ -10,7 +10,8 @@ const db = vi.hoisted(() => ({
   dbDatabases: vi.fn(),
   dbCancel: vi.fn(async () => {}),
   dbClose: vi.fn(async () => {}),
-  dbExportTable: vi.fn(async (..._args: unknown[]) => 0),
+  dbExportTable: vi.fn(async (..._args: unknown[]) => ({ rows: 0, cutCells: 0 })),
+  dbExportResults: vi.fn(async (..._args: unknown[]) => ({ rows: 0, cutCells: 0 })),
   dbEditSource: vi.fn(async () => null),
   dbApplyChanges: vi.fn(async (): Promise<DbTxState> => ({ open: false, statements: 0, failed: false })),
   dbEndTransaction: vi.fn(async (): Promise<DbTxState> => ({ open: false, statements: 0, failed: false })),
@@ -309,13 +310,33 @@ describe("databaseStore", () => {
     expect(files.exportTextFile).toHaveBeenLastCalledWith("results.csv", "n\r\n1\r\n");
   });
 
+  it("hands an Excel export of the results to the backend and warns about values Excel cut", async () => {
+    scripted({ "SELECT 1": selectOne(1) });
+    await store().run(ID, "SELECT 1");
+    db.dbExportResults.mockResolvedValueOnce({ rows: 1, cutCells: 2 });
+    await store().exportResults(ID, "xlsx");
+    expect(files.saveFileVia).toHaveBeenCalledWith("results.xlsx", expect.any(Function));
+    expect(db.dbExportResults).toHaveBeenCalledWith("postgres", "results", [{ name: "n", type_name: "int4" }], [[{ t: "int", v: 1 }]], "xlsx", "/tmp/out");
+    expect(files.exportTextFile).not.toHaveBeenCalled();
+    expect(appToast).toHaveBeenCalledWith("warning", i18n.t("database.export.cellsCut", { count: 2, n: "2" }));
+  });
+
+  it("warns when a table export cut values to fit Excel, and stays quiet otherwise", async () => {
+    db.dbExportTable.mockResolvedValueOnce({ rows: 3, cutCells: 0 });
+    await store().exportTable(ID, { schema: "public", table: "orders" }, "html", null);
+    expect(appToast).not.toHaveBeenCalledWith("warning", expect.anything());
+    db.dbExportTable.mockResolvedValueOnce({ rows: 3, cutCells: 1 });
+    await store().exportTable(ID, { schema: "public", table: "orders" }, "xlsx", null);
+    expect(appToast).toHaveBeenCalledWith("warning", i18n.t("database.export.cellsCut", { count: 1, n: "1" }));
+  });
+
   it("streams a table export with progress and holds back runs until it ends", async () => {
     let finish = () => {};
     db.dbExportTable.mockImplementation(async (...args: unknown[]) => {
       const onProgress = args[5] as (n: number) => void;
       onProgress(500);
       await new Promise<void>((done) => { finish = done; });
-      return 500;
+      return { rows: 500, cutCells: 0 };
     });
     const exporting = store().exportTable(ID, { schema: "public", table: "orders" }, "ndjson", null);
     await vi.waitFor(() => expect(session().tableExport).toEqual({ table: "orders", rows: 500 }));

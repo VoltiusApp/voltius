@@ -397,7 +397,7 @@ async fn fetch(
         _ = token.cancelled() => return Err(CANCELLED.into()),
         body = download => body?,
     };
-    if format!("{:x}", Sha256::digest(&body)) != sha256 {
+    if crate::crypto::hex(&Sha256::digest(&body)) != sha256 {
         return Err(CHECKSUM_MISMATCH.into());
     }
     Ok(body)
@@ -702,7 +702,7 @@ mod tests {
         }
 
         fn sha_of(path: &Path) -> String {
-            format!("{:x}", Sha256::digest(std::fs::read(path).unwrap()))
+            crate::crypto::hex(&Sha256::digest(std::fs::read(path).unwrap()))
         }
 
         fn has_curl() -> bool {
@@ -829,7 +829,7 @@ mod tests {
             let dir = tmp.path();
             std::fs::create_dir_all(bin(dir)).unwrap();
             let asset = fake_tmux("3.8");
-            let sha = format!("{:x}", Sha256::digest(asset.as_bytes()));
+            let sha = crate::crypto::hex(&Sha256::digest(asset.as_bytes()));
             let mut upload = Command::new("/bin/sh")
                 .args(["-c", upload_command("3.8", "up-1").as_str()])
                 .env("HOME", dir.join("home"))

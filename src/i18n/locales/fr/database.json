@@ -286,7 +286,10 @@
       "objectActions": "Actions de l'objet",
       "running_one": "Export de {{table}} : {{n}} ligne",
       "running_many": "Export de {{table}} : {{n}} lignes",
-      "running_other": "Export de {{table}} : {{n}} lignes"
+      "running_other": "Export de {{table}} : {{n}} lignes",
+      "cellsCut_one": "{{n}} valeur dépassait les 32 767 caractères d'Excel et a été tronquée.",
+      "cellsCut_many": "{{n}} valeurs dépassaient les 32 767 caractères d'Excel et ont été tronquées.",
+      "cellsCut_other": "{{n}} valeurs dépassaient les 32 767 caractères d'Excel et ont été tronquées."
     },
     "tabs": {
       "untitled": "Requête {{n}}",

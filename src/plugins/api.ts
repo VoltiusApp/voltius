@@ -21,7 +21,7 @@ import type {
   PluginDatabaseSession, PluginDatabaseTab,
 } from "./domains/databases";
 import type { DbDatabases, DbSchemaTree } from "@/services/database";
-import type { ResultExportFormat } from "@/lib/database/export";
+import type { TextResultFormat } from "@/lib/database/export";
 import type { DraftMode } from "@/lib/database/draft";
 import type { RequestedChange, StagedSummary } from "@/lib/database/editing";
 export type {
@@ -1467,7 +1467,7 @@ export interface PluginAPI {
     schema(sessionId: string, database?: string): Promise<DbSchemaTree>;
     databases(sessionId: string): Promise<DbDatabases>;
     query(sessionId: string, sql: string, rowLimit?: number, database?: string): Promise<PluginDatabaseQueryResult>;
-    export(sessionId: string, source: PluginDatabaseExportSource, format: ResultExportFormat, database?: string): Promise<PluginDatabaseExport>;
+    export(sessionId: string, source: PluginDatabaseExportSource, format: TextResultFormat, database?: string): Promise<PluginDatabaseExport>;
     whenConnected(sessionId: string, timeoutMs?: number): Promise<PluginDatabaseSession>;
     cancel(sessionId: string): Promise<boolean>;
     draft(sessionId: string, sql: string, mode?: DraftMode, options?: PluginDatabaseDraftOptions): Promise<PluginDatabaseDraft>;

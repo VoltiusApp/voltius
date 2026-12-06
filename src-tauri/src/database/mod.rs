@@ -31,12 +31,13 @@ use voltius_db::{
     CopySummary, CopyTarget, CsvFormat, CsvPreview, DataDiffProgress, DataDiffRequest,
     DataDiffSummary, DbError, DbErrorKind, DesignOutcome, DesignPlan, DumpProgress, DumpRequest,
     DumpSummary, EditSource, EditTarget, EndMode, EndOutcome, EndTarget, Engine, ExecOptions,
-    ExecSummary, ExportFormat, Grant, ImportProgress, ImportRequest, ImportSummary, IncomingKey,
-    ObjectRef, Origin, PrincipalChange, PrincipalId, PrincipalKind, RestoreOptions, RestorePreview,
-    RestoreProgress, RestoreScript, RestoreSummary, ResultSink, Risk, RowChange, RowFilter,
-    RowValues, RowsChunk, RowsRequest, SchemaDiff, SchemaSnapshot, SchemaTree, ServerActivity,
-    ServerLock, ServerSession, Session, SnapshotProgress, TableDesign, TableDetails, TableRef,
-    TlsMode, TlsOptions, Transport, TxState, UsersOverview, Value, WriteEffects,
+    ExecSummary, ExportDone, ExportFormat, Grant, ImportProgress, ImportRequest, ImportSummary,
+    IncomingKey, ObjectRef, Origin, PrincipalChange, PrincipalId, PrincipalKind, RestoreOptions,
+    RestorePreview, RestoreProgress, RestoreScript, RestoreSummary, ResultSink, Risk, RowChange,
+    RowFilter, RowValues, RowsChunk, RowsRequest, SchemaDiff, SchemaSnapshot, SchemaTree,
+    ServerActivity, ServerLock, ServerSession, Session, SnapshotProgress, TableDesign,
+    TableDetails, TableRef, TlsMode, TlsOptions, Transport, TxState, UsersOverview, Value,
+    WriteEffects,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -1072,7 +1073,7 @@ pub async fn db_export_table(
     format: ExportFormat,
     path: String,
     on_progress: Channel<u64>,
-) -> Result<u64, AppError> {
+) -> Result<ExportDone, AppError> {
     let host = sessions.get(&session_id)?;
     host.with_session(database, move |session| {
         Box::pin(async move {
@@ -1084,6 +1085,24 @@ pub async fn db_export_table(
         })
     })
     .await
+}
+
+#[tauri::command]
+pub async fn db_export_results(
+    engine: Engine,
+    title: String,
+    columns: Vec<Column>,
+    rows: Vec<Vec<Value>>,
+    format: ExportFormat,
+    path: String,
+) -> Result<ExportDone, AppError> {
+    let target = path.clone();
+    let exported = blocking(move || {
+        let out = BufWriter::new(File::create(&target)?);
+        voltius_db::export_values(out, format, engine, &title, columns, rows)
+    })
+    .await;
+    removed_if_failed(Some(path.as_str()), exported)
 }
 
 async fn blocking<T: Send + 'static>(
@@ -1099,7 +1118,10 @@ fn sender<T: tauri::ipc::IpcResponse + Send>(channel: Channel<T>) -> impl FnMut(
     }
 }
 
-fn removed_if_failed<T>(path: Option<&str>, result: Result<T, DbError>) -> Result<T, AppError> {
+fn removed_if_failed<T, E>(path: Option<&str>, result: Result<T, E>) -> Result<T, AppError>
+where
+    AppError: From<E>,
+{
     if let (Err(_), Some(path)) = (&result, path) {
         let _ = std::fs::remove_file(path);
     }
