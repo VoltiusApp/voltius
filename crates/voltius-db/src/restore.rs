@@ -196,7 +196,7 @@ fn named(number: u32, sql: &str, what: &str) -> String {
     format!("Statement {number} {what} ({line})")
 }
 
-fn statement_failed(e: DbError, number: u32, sql: &str) -> DbError {
+pub(crate) fn statement_failed(e: DbError, number: u32, sql: &str) -> DbError {
     DbError {
         message: format!("{}: {}", named(number, sql, "failed"), e.message),
         ..e

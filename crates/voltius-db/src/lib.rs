@@ -44,8 +44,9 @@ pub use describe::{
     ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail, TableDetails,
 };
 pub use design::{
-    alter_plan, create_plan, plan as design_plan, DesignColumn, DesignConstraint, DesignIndex,
-    DesignPlan, Rename, RenameKind, TableDesign,
+    alter_plan, apply as design_apply, create_plan, plan as design_plan, DesignColumn,
+    DesignConstraint, DesignIndex, DesignOutcome, DesignPlan, DesignRun, Rename, RenameKind,
+    TableDesign,
 };
 pub use diff::{
     compare, default_schema, no_sql_reason, normalise_type, snapshot, Change, ConstraintChange,
@@ -412,5 +413,6 @@ mod send_bounds {
         cancel: &std::sync::atomic::AtomicBool,
     ) {
         is_send(&design_plan(session, design, cancel));
+        is_send(&design_apply(session, design, &[], cancel));
     }
 }

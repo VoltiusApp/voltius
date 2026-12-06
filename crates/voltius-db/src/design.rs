@@ -1,6 +1,7 @@
 use crate::describe::{
-    comment_on, create_statements, ddl_name, foreign_key_sql, own_indexes, quoted_list, rule,
-    ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail, TableDetails,
+    comment_on, create_statements, ddl_name, foreign_key_sql, index_sql, own_indexes, quoted_list,
+    rule, ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail,
+    TableDetails,
 };
 use crate::diff::{
     catalog_rows, column_definition, compared, kept_extra, mysql_raw_default, normalise_type,
@@ -9,6 +10,8 @@ use crate::diff::{
 use crate::dump::check;
 use crate::export::string_literal as engine_literal;
 use crate::references::incoming_keys;
+use crate::restore::statement_failed;
+use crate::session::{bound_rows, guarded, no_open_transaction, Driver, Guard, Tx};
 use crate::sql::{is_mysql, mentions, quote_ident, quote_qualified, requalify};
 use crate::{DbError, DbErrorKind, Engine, Session, TableRef, Value};
 use serde::{Deserialize, Serialize};
@@ -144,10 +147,7 @@ pub async fn plan(
     let Some(original) = &design.original else {
         return Ok(create_plan(engine, design));
     };
-    let table = TableRef {
-        table: original.clone(),
-        ..design.table.clone()
-    };
+    let table = sibling(&design.table, original.clone());
     let old = session.describe_table(&table).await?;
     let base = design.base_ddl.as_deref().map(|d| stable_ddl(engine, d));
     if base != Some(stable_ddl(engine, &old.ddl)) {
@@ -211,7 +211,10 @@ fn stable_ddl(engine: Engine, ddl: &str) -> String {
 }
 
 fn stale() -> DbError {
-    let message = "The table changed since the designer opened it. Reload it and try again.";
+    refused("The table changed since the designer opened it. Reload it and try again.")
+}
+
+fn refused(message: &str) -> DbError {
     DbError::new(DbErrorKind::Invalid, message)
 }
 
@@ -268,36 +271,57 @@ pub fn alter_plan(
         }
     };
     let diff = compared(&snapshot(&new), &snapshot(&after), true);
-    let picked: Vec<usize> = (0..diff.entries.len()).collect();
-    let mut later = diff.statements(&picked);
-    let comments = comment_statements(engine, table, Some(&after), &new);
-    let comments: Vec<String> = comments
-        .into_iter()
-        .filter(|c| !later.contains(c))
-        .collect();
-    later.extend(comments);
-
     let changes: Vec<Change> = diff
         .entries
         .iter()
         .flat_map(|e| e.changes.clone())
         .collect();
-    let blocked = stale_rename(engine, &renames, &later);
-    let rebuilt = |name: &str| {
-        let rebuilt = |c: &Change| matches!(c, Change::Rebuilt { table, .. } if table == name);
-        changes.iter().any(rebuilt)
+    let notes = || diff.entries.iter().flat_map(|e| &e.notes);
+    let rebuild = notes().any(|n| *n == Note::SqliteRebuild);
+    let (statements, blocked, also_changes) = if rebuild {
+        let kept = design.columns.iter().zip(&pairs.columns);
+        let kept =
+            kept.filter_map(|(c, at)| at.map(|i| (old.columns[i].name.clone(), c.name.clone())));
+        let kept: Vec<(String, String)> = kept.collect();
+        let from = original(design);
+        let statements = sqlite_rebuild(table, from, old, &new, &kept);
+        let moved = moved_rows(table, from, &kept);
+        let incoming = dependents.iter().flat_map(|d| &d.details.constraints);
+        let incoming = incoming.filter(|c| {
+            let target = c.references.as_ref();
+            target.is_some_and(|r| r.schema == table.schema && r.table == table.table)
+        });
+        let shape = statements.iter().filter(|s| !moved.contains(*s));
+        let shape = shape.chain(incoming.map(|c| &c.definition)).cloned();
+        let blocked = stale_rename(engine, &renames, &shape.collect::<Vec<_>>());
+        (statements, blocked, Vec::new())
+    } else {
+        let picked: Vec<usize> = (0..diff.entries.len()).collect();
+        let mut later = diff.statements(&picked);
+        let comments = comment_statements(engine, table, Some(&after), &new);
+        let comments: Vec<String> = comments
+            .into_iter()
+            .filter(|c| !later.contains(c))
+            .collect();
+        later.extend(comments);
+        let blocked = stale_rename(engine, &renames, &later);
+        let rebuilt = |name: &str| {
+            let rebuilt = |c: &Change| matches!(c, Change::Rebuilt { table, .. } if table == name);
+            changes.iter().any(rebuilt)
+        };
+        let also_changes = dependents.iter().filter(|d| rebuilt(&d.table.table));
+        let also_changes = also_changes.map(|d| d.table.clone()).collect();
+        let mut statements: Vec<String> = renames
+            .iter()
+            .map(|r| rename_sql(engine, table, &after, r))
+            .collect();
+        statements.extend(later);
+        (statements, blocked, also_changes)
     };
-    let also_changes = dependents.iter().filter(|d| rebuilt(&d.table.table));
-    let also_changes = also_changes.map(|d| d.table.clone()).collect();
 
-    let mut statements: Vec<String> = renames
-        .iter()
-        .map(|r| rename_sql(engine, table, &after, r))
-        .collect();
-    statements.extend(later);
     let mut plan = DesignPlan::new(engine, statements);
-    for note in diff.entries.iter().flat_map(|e| &e.notes) {
-        if !plan.notes.contains(note) {
+    for note in notes() {
+        if *note != Note::SqliteRebuild && !plan.notes.contains(note) {
             plan.notes.push(note.clone());
         }
     }
@@ -317,9 +341,218 @@ pub fn alter_plan(
         renames,
         changes,
         also_changes,
+        rebuild,
         blocked,
         ..plan
     })
+}
+
+fn sibling(table: &TableRef, name: String) -> TableRef {
+    TableRef {
+        table: name,
+        ..table.clone()
+    }
+}
+
+fn rebuilt_table(table: &TableRef) -> TableRef {
+    sibling(table, format!("voltius_new_{}", table.table))
+}
+
+fn moved_rows(table: &TableRef, from: &str, kept: &[(String, String)]) -> Vec<String> {
+    let engine = Engine::Sqlite;
+    let old = ddl_name(engine, &sibling(table, from.to_owned()));
+    let (sources, targets): (Vec<String>, Vec<String>) = kept.iter().cloned().unzip();
+    let copy = (!kept.is_empty()).then(|| {
+        format!(
+            "INSERT INTO {} ({}) SELECT {} FROM {old}",
+            ddl_name(engine, &rebuilt_table(table)),
+            quoted_list(engine, &targets),
+            quoted_list(engine, &sources)
+        )
+    });
+    copy.into_iter()
+        .chain(iter::once(format!("DROP TABLE {old}")))
+        .collect()
+}
+
+/// `kept` pairs each carried column's old name with its new one.
+pub(crate) fn sqlite_rebuild(
+    table: &TableRef,
+    from: &str,
+    old: &TableDetails,
+    new: &TableDetails,
+    kept: &[(String, String)],
+) -> Vec<String> {
+    let engine = Engine::Sqlite;
+    let (automatic, indexes): (Vec<&IndexDetail>, Vec<&IndexDetail>) =
+        own_indexes(new).partition(|i| i.name.starts_with("sqlite_autoindex_"));
+    let unique = automatic.into_iter().map(|i| {
+        let unique = DesignConstraint {
+            original: None,
+            kind: ConstraintKind::Unique,
+            name: None,
+            columns: i.columns.clone(),
+            references: None,
+            expression: None,
+        };
+        constraint_detail(engine, &unique)
+    });
+    let shape = TableDetails {
+        constraints: new.constraints.iter().cloned().chain(unique).collect(),
+        indexes: Vec::new(),
+        ..new.clone()
+    };
+    let temporary = rebuilt_table(table);
+    let mut statements = create_statements(engine, &temporary, &shape, "TABLE", "");
+    statements.extend(moved_rows(table, from, kept));
+    let name = ddl_name(engine, table);
+    let renamed = quote_ident(engine, &table.table);
+    let temporary = ddl_name(engine, &temporary);
+    statements.push(format!("ALTER TABLE {temporary} RENAME TO {renamed}"));
+    statements.extend(indexes.into_iter().map(|i| index_sql(engine, &name, i)));
+    statements.extend(old.after_data.iter().cloned());
+    statements
+}
+
+#[derive(Debug, Clone)]
+pub struct DesignRun {
+    pub table: TableRef,
+    pub statements: Vec<String>,
+    pub transactional: bool,
+    pub rebuild: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesignOutcome {
+    pub done: u32,
+    pub error: Option<String>,
+    pub remaining: Vec<String>,
+}
+
+pub async fn apply(
+    session: &mut dyn Session,
+    design: &TableDesign,
+    expected: &[String],
+    cancel: &AtomicBool,
+) -> Result<DesignOutcome, DbError> {
+    let planned = plan(session, design, cancel).await?;
+    if planned.blocked.is_some() {
+        return Err(refused(
+            "Some renames cannot run with the other changes. Apply the renames first.",
+        ));
+    }
+    if planned.statements != expected {
+        return Err(refused(
+            "The changes no longer match the preview. Review them again.",
+        ));
+    }
+    let run = DesignRun {
+        table: design.table.clone(),
+        statements: planned.statements,
+        transactional: planned.transactional,
+        rebuild: planned.rebuild,
+    };
+    session.run_design(&run, cancel).await
+}
+
+// legacy_alter_table: renaming the copy must not re-parse views that read the dropped table.
+const REBUILD_PRAGMAS: [(&str, bool); 2] = [("foreign_keys", false), ("legacy_alter_table", true)];
+
+const BROKEN_KEYS: &str = "SELECT 1 FROM sqlite_master m, pragma_foreign_key_check(m.name) \
+    WHERE m.type = 'table' AND (m.name = ?1 COLLATE NOCASE OR EXISTS (\
+    SELECT 1 FROM pragma_foreign_key_list(m.name) f WHERE f.\"table\" = ?1 COLLATE NOCASE)) \
+    LIMIT 1";
+
+pub(crate) async fn run<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    run: &DesignRun,
+    cancel: &AtomicBool,
+) -> Result<DesignOutcome, DbError> {
+    if !run.transactional {
+        no_open_transaction(driver).await?;
+        let (done, result) = each(driver, &run.statements, cancel).await;
+        return Ok(DesignOutcome {
+            done,
+            error: result.err().map(|e| e.message),
+            remaining: run.statements[done as usize..].to_vec(),
+        });
+    }
+    if !run.rebuild {
+        return in_transaction(driver, engine, run, cancel).await;
+    }
+    let mut saved = Vec::new();
+    for (name, _) in REBUILD_PRAGMAS {
+        let value = driver.scalar(&format!("PRAGMA {name}")).await?;
+        saved.push((name, value.truthy()));
+    }
+    let result = match set_pragmas(driver, &REBUILD_PRAGMAS).await {
+        Ok(()) => in_transaction(driver, engine, run, cancel).await,
+        Err(e) => Err(e),
+    };
+    let restored = set_pragmas(driver, &saved).await;
+    result.and_then(|outcome| restored.map(|()| outcome))
+}
+
+async fn in_transaction<D: Driver>(
+    driver: &mut D,
+    engine: Engine,
+    run: &DesignRun,
+    cancel: &AtomicBool,
+) -> Result<DesignOutcome, DbError> {
+    let tx = Some(Guard::Tx(Tx::new(engine, false, true)));
+    guarded!(driver, tx, every_statement(driver, run, cancel))
+}
+
+async fn every_statement<D: Driver>(
+    driver: &mut D,
+    run: &DesignRun,
+    cancel: &AtomicBool,
+) -> Result<DesignOutcome, DbError> {
+    let (done, result) = each(driver, &run.statements, cancel).await;
+    result?;
+    if run.rebuild {
+        let table = Some(run.table.table.clone());
+        let (broken, _) = bound_rows(driver, BROKEN_KEYS, &[table]).await?;
+        if !broken.is_empty() {
+            let message = format!(
+                "Rebuilding {} would leave rows that break a foreign key, so nothing was changed",
+                run.table.table
+            );
+            return Err(DbError::new(DbErrorKind::Other, message));
+        }
+    }
+    Ok(DesignOutcome {
+        done,
+        ..DesignOutcome::default()
+    })
+}
+
+async fn each<D: Driver>(
+    driver: &mut D,
+    statements: &[String],
+    cancel: &AtomicBool,
+) -> (u32, Result<(), DbError>) {
+    for (done, sql) in (0u32..).zip(statements) {
+        if let Err(e) = check(cancel, WHAT) {
+            return (done, Err(e));
+        }
+        if let Err(e) = driver.batch(sql).await {
+            return (done, Err(statement_failed(e, done + 1, sql)));
+        }
+    }
+    (statements.len() as u32, Ok(()))
+}
+
+async fn set_pragmas<D: Driver>(driver: &mut D, values: &[(&str, bool)]) -> Result<(), DbError> {
+    let mut result = Ok(());
+    for (name, on) in values {
+        let value = if *on { "ON" } else { "OFF" };
+        let set = driver.batch(&format!("PRAGMA {name} = {value}")).await;
+        result = result.and(set);
+    }
+    result
 }
 
 /// For each designed item, the position of the described item it came from.
@@ -587,11 +820,7 @@ fn rename_sql(engine: Engine, table: &TableRef, after: &TableDetails, rename: &R
     match (engine, rename.what) {
         (Engine::Mssql, _) => sp_rename(table, rename),
         (_, RenameKind::Table) => {
-            let old = TableRef {
-                table: rename.from.clone(),
-                ..table.clone()
-            };
-            let old = ddl_name(engine, &old);
+            let old = ddl_name(engine, &sibling(table, rename.from.clone()));
             if is_mysql(engine) {
                 format!("RENAME TABLE {old} TO {to}")
             } else {
@@ -860,7 +1089,8 @@ mod tests {
     use crate::describe::{column_sql, constraint_sql};
     use crate::diff::default_sql;
     use crate::diff::tests::{column as catalog_column, extra, index, keyed, table as plain};
-    use crate::import::tests::seeded;
+    use crate::import::tests::{database, run as query, seeded};
+    use crate::session::tests::Script;
     use ConstraintKind::*;
     use Engine::*;
 
@@ -1645,9 +1875,7 @@ mod tests {
     #[tokio::test]
     async fn stale_base_ddl_refuses() {
         let (_dir, mut session) = seeded(&["CREATE TABLE t (id INTEGER)"]).await;
-        let table = on("main", "t");
-        let details = session.describe_table(&table).await.unwrap();
-        let mut design = draft(table, &details);
+        let (_, mut design) = designed_on(session.as_mut(), "t").await;
         design.columns[0].name = "key".into();
         let cancel = AtomicBool::new(false);
         let planned = plan(session.as_mut(), &design, &cancel).await.unwrap();
@@ -1662,5 +1890,230 @@ mod tests {
             refused.message,
             "The table changed since the designer opened it. Reload it and try again."
         );
+    }
+
+    #[test]
+    fn sqlite_rebuild_folds_renames_into_the_copy() {
+        let unique = IndexDetail {
+            unique: true,
+            ..index("sqlite_autoindex_t_1", &["a"], None)
+        };
+        let trigger = "CREATE TRIGGER t_added AFTER INSERT ON t BEGIN SELECT 1; END";
+        let mut old = TableDetails {
+            indexes: vec![unique],
+            after_data: vec![trigger.into()],
+            ..one(Sqlite, "a", "integer")
+        };
+        let mut design = draft(on("main", "t"), &old);
+        renamed_column(&mut design, "b");
+        design.columns[0].type_name = "bigint".into();
+        design.indexes[0].columns = vec!["b".into()];
+        let plan = altered(Sqlite, &old, &design);
+        assert_eq!(
+            plan.statements,
+            [
+                "CREATE TABLE \"main\".\"voltius_new_t\" (\n  \"b\" bigint NOT NULL,\n  \
+                 UNIQUE (\"b\")\n)",
+                "INSERT INTO \"voltius_new_t\" (\"b\") SELECT \"a\" FROM \"t\"",
+                "DROP TABLE \"t\"",
+                "ALTER TABLE \"voltius_new_t\" RENAME TO \"t\"",
+                trigger,
+            ]
+        );
+        assert!(plan.rebuild && plan.notes.is_empty() && plan.blocked.is_none());
+        assert_eq!(plan.renames.len(), 1);
+
+        old.after_data =
+            vec!["CREATE TRIGGER t_added AFTER INSERT ON t BEGIN SELECT new.a; END".into()];
+        let stale = Note::RenameThenChange { column: "a".into() };
+        assert_eq!(altered(Sqlite, &old, &design).blocked, Some(stale));
+    }
+
+    async fn designed_on(session: &mut dyn Session, name: &str) -> (TableDetails, TableDesign) {
+        let table = on("main", name);
+        let details = session.describe_table(&table).await.unwrap();
+        let design = draft(table, &details);
+        (details, design)
+    }
+
+    #[tokio::test]
+    async fn sqlite_add_and_rename_column_without_rebuild() {
+        let (_dir, mut session) = seeded(&[
+            "CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT)",
+            "INSERT INTO t VALUES (1, 'x'), (2, 'y')",
+        ])
+        .await;
+        let (_, mut design) = designed_on(session.as_mut(), "t").await;
+        design.columns[1].name = "b".into();
+        let added = DesignColumn {
+            nullable: true,
+            ..column("c", "TEXT")
+        };
+        design.columns.push(added);
+        let cancel = AtomicBool::new(false);
+        let planned = plan(session.as_mut(), &design, &cancel).await.unwrap();
+        assert!(!planned.rebuild);
+        assert_eq!(
+            planned.statements,
+            [
+                "ALTER TABLE \"t\" RENAME COLUMN \"a\" TO \"b\"",
+                "ALTER TABLE \"t\" ADD COLUMN \"c\" TEXT",
+            ]
+        );
+        let outcome = apply(session.as_mut(), &design, &planned.statements, &cancel);
+        let outcome = outcome.await.unwrap();
+        let all = DesignOutcome {
+            done: 2,
+            ..DesignOutcome::default()
+        };
+        assert_eq!(outcome, all);
+        let rows = query(session.as_mut(), "SELECT id, b, c FROM t ORDER BY id").await;
+        let row = |id: i64, b: &str| vec![Value::Int(id), Value::Text(b.into()), Value::Null];
+        assert_eq!(rows, [row(1, "x"), row(2, "y")]);
+    }
+
+    #[tokio::test]
+    async fn sqlite_rebuild_keeps_rows_children_and_triggers() {
+        let trigger = "CREATE TRIGGER parent_added AFTER INSERT ON parent \
+                       BEGIN INSERT INTO log VALUES (new.name); END";
+        let (_dir, mut session) = seeded(&[
+            "CREATE TABLE parent (id INTEGER PRIMARY KEY, name TEXT)",
+            "CREATE TABLE child (id INTEGER PRIMARY KEY, \
+             parent_id INTEGER REFERENCES parent (id) ON DELETE CASCADE)",
+            "CREATE INDEX parent_name ON parent (name)",
+            "CREATE TABLE log (note TEXT)",
+            trigger,
+            "CREATE VIEW parent_names AS SELECT name FROM parent",
+            "INSERT INTO parent VALUES (1, 'a'), (2, 'b'), (3, 'c')",
+            "INSERT INTO child VALUES (1, 1), (2, 2), (3, 3)",
+        ])
+        .await;
+        let keys = query(session.as_mut(), "PRAGMA foreign_keys").await;
+        let (_, mut design) = designed_on(session.as_mut(), "parent").await;
+        design.columns[1].type_name = "VARCHAR(20)".into();
+        let cancel = AtomicBool::new(false);
+        let planned = plan(session.as_mut(), &design, &cancel).await.unwrap();
+        assert!(planned.rebuild, "{planned:?}");
+        assert!(planned.also_changes.is_empty() && planned.blocked.is_none());
+        assert_eq!(
+            planned.statements,
+            [
+                "CREATE TABLE \"main\".\"voltius_new_parent\" (\n  \"id\" INTEGER,\n  \
+                 \"name\" VARCHAR(20),\n  PRIMARY KEY (\"id\")\n)",
+                "INSERT INTO \"voltius_new_parent\" (\"id\", \"name\") \
+                 SELECT \"id\", \"name\" FROM \"parent\"",
+                "DROP TABLE \"parent\"",
+                "ALTER TABLE \"voltius_new_parent\" RENAME TO \"parent\"",
+                "CREATE INDEX parent_name ON parent (name)",
+                trigger,
+            ]
+        );
+        let outcome = apply(session.as_mut(), &design, &planned.statements, &cancel);
+        assert_eq!(outcome.await.unwrap().done, 6);
+
+        let counts = "SELECT (SELECT count(*) FROM parent), (SELECT count(*) FROM child), \
+                      (SELECT count(*) FROM parent_names)";
+        let three = vec![Value::Int(3); 3];
+        assert_eq!(query(session.as_mut(), counts).await, [three]);
+        let objects =
+            "SELECT type, name FROM sqlite_master WHERE tbl_name = 'parent' ORDER BY name";
+        let object =
+            |kind: &str, name: &str| vec![Value::Text(kind.into()), Value::Text(name.into())];
+        assert_eq!(
+            query(session.as_mut(), objects).await,
+            [
+                object("table", "parent"),
+                object("trigger", "parent_added"),
+                object("index", "parent_name"),
+            ]
+        );
+        assert_eq!(query(session.as_mut(), "PRAGMA foreign_keys").await, keys);
+        let (details, unchanged) = designed_on(session.as_mut(), "parent").await;
+        assert_eq!(details.columns[1].type_name, "VARCHAR(20)");
+        let again = plan(session.as_mut(), &unchanged, &cancel).await.unwrap();
+        assert!(again.statements.is_empty(), "{again:?}");
+    }
+
+    #[tokio::test]
+    async fn sqlite_rebuild_rolls_back_on_foreign_key_violation() {
+        let (_dir, mut session) = seeded(&[
+            "CREATE TABLE parent (id INTEGER PRIMARY KEY, name TEXT)",
+            "CREATE TABLE child (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES parent (id))",
+            "INSERT INTO parent VALUES (1, 'a')",
+            "INSERT INTO child VALUES (1, 1)",
+        ])
+        .await;
+        let keys = query(session.as_mut(), "PRAGMA foreign_keys").await;
+        let (before, mut design) = designed_on(session.as_mut(), "parent").await;
+        design.constraints.clear();
+        let cancel = AtomicBool::new(false);
+        let planned = plan(session.as_mut(), &design, &cancel).await.unwrap();
+        assert!(planned.rebuild, "{planned:?}");
+        let refused = apply(session.as_mut(), &design, &planned.statements, &cancel);
+        let refused = refused.await.unwrap_err();
+        assert!(
+            refused.message.contains("foreign key mismatch"),
+            "{refused:?}"
+        );
+        let (after, _) = designed_on(session.as_mut(), "parent").await;
+        assert_eq!(after.ddl, before.ddl);
+        let counts = "SELECT (SELECT count(*) FROM parent), (SELECT count(*) FROM child)";
+        let one = vec![Value::Int(1); 2];
+        assert_eq!(query(session.as_mut(), counts).await, [one]);
+        assert_eq!(query(session.as_mut(), "PRAGMA foreign_keys").await, keys);
+    }
+
+    #[tokio::test]
+    async fn mysql_partial_failure_reports_remaining() {
+        let mut driver = Script {
+            fails: Some(DbErrorKind::Other),
+            ..Script::default()
+        };
+        let statements = ["CREATE TABLE a", "ALTER TABLE q", "DROP TABLE c"];
+        let statements: Vec<String> = statements.iter().map(|s| s.to_string()).collect();
+        let design_run = DesignRun {
+            table: users(),
+            statements: statements.clone(),
+            transactional: false,
+            rebuild: false,
+        };
+        let cancel = AtomicBool::new(false);
+        let outcome = run(&mut driver, Mysql, &design_run, &cancel).await.unwrap();
+        assert_eq!(outcome.done, 1);
+        let error = outcome.error.unwrap_or_default();
+        assert!(error.contains("Statement 2"), "{error}");
+        assert_eq!(outcome.remaining, statements[1..]);
+        assert_eq!(driver.log, ["probe", "CREATE TABLE a", "ALTER TABLE q"]);
+    }
+
+    #[tokio::test]
+    async fn apply_refuses_changed_preview() {
+        let (_dir, mut session) = seeded(&["CREATE TABLE t (id INTEGER)"]).await;
+        let (_, mut design) = designed_on(session.as_mut(), "t").await;
+        design.columns[0].name = "key".into();
+        let shown = ["ALTER TABLE \"t\" RENAME COLUMN \"id\" TO \"other\"".to_owned()];
+        let cancel = AtomicBool::new(false);
+        let refused = apply(session.as_mut(), &design, &shown, &cancel);
+        let refused = refused.await.unwrap_err();
+        assert_eq!(refused.kind, DbErrorKind::Invalid);
+        assert_eq!(
+            refused.message,
+            "The changes no longer match the preview. Review them again."
+        );
+        let (details, _) = designed_on(session.as_mut(), "t").await;
+        assert_eq!(details.columns[0].name, "id");
+    }
+
+    #[tokio::test]
+    async fn apply_refuses_read_only() {
+        let (dir, session) = seeded(&["CREATE TABLE t (id INTEGER)"]).await;
+        session.close().await;
+        let mut session = database(&dir, true).await;
+        let (_, mut design) = designed_on(session.as_mut(), "t").await;
+        design.columns[0].name = "key".into();
+        let cancel = AtomicBool::new(false);
+        let planned = plan(session.as_mut(), &design, &cancel).await.unwrap();
+        let refused = apply(session.as_mut(), &design, &planned.statements, &cancel);
+        assert_eq!(refused.await.unwrap_err().kind, DbErrorKind::ReadOnly);
     }
 }
