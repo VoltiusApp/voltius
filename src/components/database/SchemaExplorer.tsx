@@ -29,14 +29,14 @@ import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import type { TableRef } from "@/lib/database/sql";
 import { useObjectChoices } from "./shared/useObjectChoices";
 import { useSavedObjects } from "./shared/useSavedObjects";
-import { useToolChoices, type DatabaseTarget, type TableTarget as TableAt } from "./tools/useToolChoices";
+import { useToolChoices, type DatabaseTarget, type SchemaTarget, type TableTarget as TableAt } from "./tools/useToolChoices";
 import { databaseEntries, type DbEntry } from "./shared/databaseEntries";
 
 type TableTarget = TableAt & { kind: DbTableNode["kind"] };
 type ObjectTarget = { object: SchemaObject; database: string | null };
 type SavedTarget = { saved: SavedObject };
 type RowTarget = TableTarget | ObjectTarget | SavedTarget;
-type MenuTarget = RowTarget | { entry: DbEntry };
+type MenuTarget = RowTarget | { entry: DbEntry } | SchemaTarget;
 type MenuContent = Pick<ComponentProps<typeof ContextMenu>, "header" | "items">;
 
 const detailTag = (text: string | null) => (text ? <DetailTag text={text} /> : undefined);
@@ -150,7 +150,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
     });
   };
   const toolChoices = useToolChoices(sessionId, session, !!settings?.read_only, connected, false);
-  const toolItems = (target?: TableAt | DatabaseTarget) => menuItems(toolChoices(target));
+  const toolItems = (target?: TableAt | SchemaTarget | DatabaseTarget) => menuItems(toolChoices(target));
   const targetToolItems = (target: TableAt | DatabaseTarget) => toolItems(target).map((item, i) => ({ ...item, divider: i === 0 || item.divider }));
 
   const tableRows = (database: string | null, schema: DbSchemaNode, table: DbTableNode, depth: number) => {
@@ -228,7 +228,15 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
     const key = `s:${dbKey(database)}/${schema.name}`;
     const open = isOpen(key, true);
     return [
-      <SchemaTreeRow key={key} depth={depth} expanded={open} icon="lucide:layers" label={schema.name} onClick={() => flip(key)} />,
+      <SchemaTreeRow
+        key={key}
+        depth={depth}
+        expanded={open}
+        icon="lucide:layers"
+        label={schema.name}
+        onClick={() => flip(key)}
+        onContextMenu={(e) => { setMenuTarget({ database, schema: schema.name }); menu.open(e); }}
+      />,
       ...(open ? folderRows(database, schema, depth + 1) : []),
     ];
   };
@@ -314,6 +322,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
     ],
   });
 
+  const schemaMenu = (target: SchemaTarget): MenuContent => ({ header: { title: target.schema }, items: toolItems(target) });
+
   const savedMenu = (item: SavedObject): MenuContent => ({
     header: { title: objectLabel(item.object), subtitle: objectPlace(session, item.key) },
     items: menuItems(savedChoices(item)),
@@ -322,7 +332,8 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
   const menuContent = (target: MenuTarget): MenuContent =>
     "entry" in target ? databaseMenu(target.entry)
       : "saved" in target ? savedMenu(target.saved)
-        : "object" in target ? objectMenu(target) : tableMenu(target);
+        : "object" in target ? objectMenu(target)
+          : "table" in target ? tableMenu(target) : schemaMenu(target);
 
   return (
     <div className={`flex flex-col shrink-0 min-w-0 ${CARD_PANE}`} style={style}>

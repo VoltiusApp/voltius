@@ -2,7 +2,7 @@ import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { Connection, Snippet } from "@/types";
-import { activeDatabase, activeTab, closeGuard, useDatabaseStore, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
+import { activeDatabase, activeTab, closeGuard, useDatabaseStore, type CloseGuard, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
 import { hostObjects, useDatabaseWorkbenchStore } from "@/stores/databaseWorkbenchStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
@@ -28,7 +28,7 @@ import { IconOnlyButton } from "./IconOnlyButton";
 export function useTabClose(sessionId: string) {
   const { t } = useTranslation();
   const closeTab = useDatabaseStore((s) => s.closeTab);
-  const [pending, setPending] = useState<{ tab: DbQueryTab; guard: "running" | "staged" } | null>(null);
+  const [pending, setPending] = useState<{ tab: DbQueryTab; guard: CloseGuard } | null>(null);
   const request = (tab: DbQueryTab) => {
     const guard = closeGuard(tab);
     if (guard) setPending({ tab, guard });

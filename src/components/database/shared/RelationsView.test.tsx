@@ -210,7 +210,7 @@ test("Show in ER diagram opens the diagram on the table", () => {
   details();
   expect(showInEr().getAttribute("aria-disabled")).toBeNull();
   fireEvent.click(showInEr());
-  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "er-diagram", table: orders });
+  expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "er-diagram", table: orders, schema: null });
 });
 
 test("Show in ER diagram is greyed with the reason while disconnected, and on a view", () => {

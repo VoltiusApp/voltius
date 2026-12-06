@@ -10,6 +10,15 @@ export const CODE_BLOCK = "mx-3 p-2 overflow-x-auto rounded bg-(--t-bg-input) te
 
 type DataAttributes = { [key: `data-${string}`]: string | boolean | undefined };
 
+export function DesktopOnlyNote({ text, ...data }: { text: string } & DataAttributes) {
+  return (
+    <div {...data} className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+      <Icon icon="lucide:monitor" width={28} className="text-(--t-text-dim)" />
+      <p className="text-sm text-(--t-text-secondary)">{text}</p>
+    </div>
+  );
+}
+
 export function ToolSection({ title, className = "shrink-0", children }: { title: string; className?: string; children: ReactNode }) {
   return (
     <section className={`flex flex-col ${className}`}>

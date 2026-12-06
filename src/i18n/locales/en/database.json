@@ -286,6 +286,8 @@
         "importRunningMessage": "\"{{name}}\" is still importing. Closing the tab cancels the import and nothing is written.",
         "stagedTitle": "Discard staged changes?",
         "stagedMessage": "\"{{name}}\" has staged changes that were never applied. Closing the tab discards them.",
+        "designTitle": "Discard table changes?",
+        "designMessage": "{{name}} has table changes that weren't applied.",
         "confirm": "Close tab"
       },
       "onDatabase": "{{name}} in {{database}}"
@@ -807,6 +809,10 @@
         "title": "Copy table",
         "description": "Copy a table's structure and rows into another database or schema, on this connection or another"
       },
+      "newTable": {
+        "title": "New table",
+        "description": "Design a new table: columns, keys and indexes."
+      },
       "writes": {
         "cascades": "Deleting the rows of {{table}} also deletes the rows that refer to them in {{tables}} (ON DELETE CASCADE).",
         "noRollback": "{{engine}} tables don't roll back: what was deleted or written before a failure or Cancel stays.",
@@ -1062,7 +1068,13 @@
       "planAgain": "Plan again"
     },
     "design": {
+      "edit": "Edit structure",
       "reason": {
+        "mobile": "The table designer is available on desktop.",
+        "readOnly": "This host is read-only.",
+        "disconnected": "Connect to the database first.",
+        "view": "Views can't be edited here.",
+        "transaction": "Commit or roll back the open transaction first.",
         "identitySqlite": "SQLite numbers a column itself only when it is an INTEGER PRIMARY KEY",
         "identityMssql": "SQL Server can't add or remove identity on an existing column"
       }

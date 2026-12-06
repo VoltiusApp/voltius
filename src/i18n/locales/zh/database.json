@@ -269,6 +269,8 @@
         "importRunningMessage": "“{{name}}”仍在导入。关闭标签页将取消导入，且不会写入任何内容。",
         "stagedTitle": "放弃待应用的更改？",
         "stagedMessage": "“{{name}}”中有尚未应用的更改。关闭标签页将放弃这些更改。",
+        "designTitle": "放弃表更改？",
+        "designMessage": "“{{name}}”中有尚未应用的表更改。",
         "confirm": "关闭标签页"
       },
       "onDatabase": "{{name}}（{{database}}）"
@@ -755,6 +757,10 @@
         "title": "复制表",
         "description": "将表的结构和行复制到另一个数据库或模式，可以在此连接或其他连接上"
       },
+      "newTable": {
+        "title": "新建表",
+        "description": "设计新表：列、键和索引。"
+      },
       "writes": {
         "cascades": "删除 {{table}} 的行也会删除 {{tables}} 中引用它们的行（ON DELETE CASCADE）。",
         "noRollback": "{{engine}} 表不会回滚：失败或取消之前已删除或写入的内容会保留。",
@@ -996,7 +1002,13 @@
       "planAgain": "重新规划"
     },
     "design": {
+      "edit": "编辑结构",
       "reason": {
+        "mobile": "表设计器仅在桌面端可用。",
+        "readOnly": "此主机为只读。",
+        "disconnected": "请先连接到数据库。",
+        "view": "无法在此编辑视图。",
+        "transaction": "请先提交或回滚已打开的事务。",
         "identitySqlite": "SQLite 仅在列为 INTEGER PRIMARY KEY 时才自动编号",
         "identityMssql": "SQL Server 无法为现有列添加或移除标识（IDENTITY）"
       }

@@ -286,6 +286,8 @@
         "importRunningMessage": "„{{name}}“ importiert noch. Beim Schließen des Tabs wird der Import abgebrochen und nichts geschrieben.",
         "stagedTitle": "Vorgemerkte Änderungen verwerfen?",
         "stagedMessage": "„{{name}}“ enthält nie angewendete Änderungen. Beim Schließen des Tabs gehen sie verloren.",
+        "designTitle": "Tabellenänderungen verwerfen?",
+        "designMessage": "{{name}} enthält Tabellenänderungen, die nicht angewendet wurden.",
         "confirm": "Tab schließen"
       },
       "onDatabase": "{{name}} in {{database}}"
@@ -807,6 +809,10 @@
         "title": "Tabelle kopieren",
         "description": "Struktur und Zeilen einer Tabelle in eine andere Datenbank oder ein anderes Schema kopieren, auf dieser oder einer anderen Verbindung"
       },
+      "newTable": {
+        "title": "Neue Tabelle",
+        "description": "Eine neue Tabelle entwerfen: Spalten, Schlüssel und Indizes."
+      },
       "writes": {
         "cascades": "Das Löschen der Zeilen von {{table}} löscht auch die Zeilen, die auf sie verweisen, in {{tables}} (ON DELETE CASCADE).",
         "noRollback": "{{engine}}-Tabellen werden nicht zurückgerollt: Was vor einem Fehler oder Abbruch gelöscht oder geschrieben wurde, bleibt.",
@@ -1062,7 +1068,13 @@
       "planAgain": "Erneut planen"
     },
     "design": {
+      "edit": "Struktur bearbeiten",
       "reason": {
+        "mobile": "Der Tabellen-Designer ist auf dem Desktop verfügbar.",
+        "readOnly": "Dieser Host ist schreibgeschützt.",
+        "disconnected": "Verbinde dich zuerst mit der Datenbank.",
+        "view": "Views können hier nicht bearbeitet werden.",
+        "transaction": "Committe die offene Transaktion zuerst oder rolle sie zurück.",
         "identitySqlite": "SQLite nummeriert eine Spalte nur selbst, wenn sie ein INTEGER PRIMARY KEY ist",
         "identityMssql": "SQL Server kann IDENTITY bei einer bestehenden Spalte weder hinzufügen noch entfernen"
       }

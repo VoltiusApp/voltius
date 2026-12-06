@@ -303,6 +303,8 @@
         "importRunningMessage": "« {{name}} » est encore en train d'importer. Fermer l'onglet annule l'import et rien n'est écrit.",
         "stagedTitle": "Abandonner les modifications en attente ?",
         "stagedMessage": "« {{name}} » contient des modifications jamais appliquées. Fermer l'onglet les abandonne.",
+        "designTitle": "Abandonner les modifications de la table ?",
+        "designMessage": "{{name}} contient des modifications de table qui n'ont pas été appliquées.",
         "confirm": "Fermer l'onglet"
       },
       "onDatabase": "{{name}} dans {{database}}"
@@ -859,6 +861,10 @@
         "title": "Copier la table",
         "description": "Copier la structure et les lignes d'une table dans une autre base ou un autre schéma, sur cette connexion ou une autre"
       },
+      "newTable": {
+        "title": "Nouvelle table",
+        "description": "Concevoir une nouvelle table : colonnes, clés et index."
+      },
       "writes": {
         "cascades": "Supprimer les lignes de {{table}} supprime aussi les lignes qui y font référence dans {{tables}} (ON DELETE CASCADE).",
         "noRollback": "Les tables {{engine}} ne sont pas annulées : ce qui a été supprimé ou écrit avant un échec ou une annulation reste.",
@@ -1128,7 +1134,13 @@
       "planAgain": "Préparer à nouveau"
     },
     "design": {
+      "edit": "Modifier la structure",
       "reason": {
+        "mobile": "Le concepteur de tables est disponible sur ordinateur.",
+        "readOnly": "Cet hôte est en lecture seule.",
+        "disconnected": "Connectez-vous d'abord à la base de données.",
+        "view": "Les vues ne peuvent pas être modifiées ici.",
+        "transaction": "Validez ou annulez d'abord la transaction ouverte.",
         "identitySqlite": "SQLite ne numérote lui-même une colonne que si c'est une INTEGER PRIMARY KEY",
         "identityMssql": "SQL Server ne peut ni ajouter ni retirer l'identité d'une colonne existante"
       }

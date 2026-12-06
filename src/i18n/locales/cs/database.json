@@ -320,6 +320,8 @@
         "importRunningMessage": "„{{name}}“ stále importuje. Zavřením karty se import zruší a nic se nezapíše.",
         "stagedTitle": "Zahodit připravené změny?",
         "stagedMessage": "„{{name}}“ obsahuje změny, které nebyly nikdy použity. Zavřením karty se zahodí.",
+        "designTitle": "Zahodit změny tabulky?",
+        "designMessage": "{{name}} obsahuje změny tabulky, které nebyly použity.",
         "confirm": "Zavřít kartu"
       },
       "onDatabase": "{{name}} v databázi {{database}}"
@@ -911,6 +913,10 @@
         "title": "Kopírovat tabulku",
         "description": "Zkopírovat strukturu a řádky tabulky do jiné databáze nebo schématu, na tomto nebo jiném připojení"
       },
+      "newTable": {
+        "title": "Nová tabulka",
+        "description": "Navrhněte novou tabulku: sloupce, klíče a indexy."
+      },
       "writes": {
         "cascades": "Smazání řádků {{table}} smaže i řádky, které na ně odkazují, v {{tables}} (ON DELETE CASCADE).",
         "noRollback": "Tabulky {{engine}} se nevracejí zpět: co se smazalo nebo zapsalo před selháním nebo zrušením, zůstane.",
@@ -1194,7 +1200,13 @@
       "planAgain": "Naplánovat znovu"
     },
     "design": {
+      "edit": "Upravit strukturu",
       "reason": {
+        "mobile": "Návrhář tabulek je dostupný na počítači.",
+        "readOnly": "Tento hostitel je jen pro čtení.",
+        "disconnected": "Nejprve se připojte k databázi.",
+        "view": "Pohledy zde nelze upravovat.",
+        "transaction": "Nejprve potvrďte nebo vraťte zpět otevřenou transakci.",
         "identitySqlite": "SQLite čísluje sloupec sám, jen když je to INTEGER PRIMARY KEY",
         "identityMssql": "SQL Server nemůže přidat ani odebrat identitu u existujícího sloupce"
       }

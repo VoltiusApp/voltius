@@ -286,6 +286,8 @@
         "importRunningMessage": "\"{{name}}\" hâlâ içe aktarıyor. Sekmeyi kapatmak içe aktarmayı iptal eder ve hiçbir şey yazılmaz.",
         "stagedTitle": "Bekleyen değişiklikler atılsın mı?",
         "stagedMessage": "\"{{name}}\" hiç uygulanmamış değişiklikler içeriyor. Sekmeyi kapatmak bunları atar.",
+        "designTitle": "Tablo değişiklikleri atılsın mı?",
+        "designMessage": "{{name}} uygulanmamış tablo değişiklikleri içeriyor.",
         "confirm": "Sekmeyi kapat"
       },
       "onDatabase": "{{name}}, {{database}} içinde"
@@ -807,6 +809,10 @@
         "title": "Tabloyu kopyala",
         "description": "Bir tablonun yapısını ve satırlarını bu bağlantıda ya da başka birinde başka bir veritabanına veya şemaya kopyala"
       },
+      "newTable": {
+        "title": "Yeni tablo",
+        "description": "Yeni bir tablo tasarlayın: sütunlar, anahtarlar ve dizinler."
+      },
       "writes": {
         "cascades": "{{table}} tablosunun satırlarını silmek, {{tables}} içinde onlara başvuran satırları da siler (ON DELETE CASCADE).",
         "noRollback": "{{engine}} tabloları geri alınmaz: bir hata veya iptalden önce silinen ya da yazılanlar kalır.",
@@ -1062,7 +1068,13 @@
       "planAgain": "Yeniden planla"
     },
     "design": {
+      "edit": "Yapıyı düzenle",
       "reason": {
+        "mobile": "Tablo tasarımcısı masaüstünde kullanılabilir.",
+        "readOnly": "Bu sunucu salt okunur.",
+        "disconnected": "Önce veritabanına bağlanın.",
+        "view": "Görünümler burada düzenlenemez.",
+        "transaction": "Önce açık işlemi commit edin veya geri alın.",
         "identitySqlite": "SQLite bir sütunu yalnızca INTEGER PRIMARY KEY olduğunda kendisi numaralandırır",
         "identityMssql": "SQL Server mevcut bir sütuna kimlik (IDENTITY) ekleyemez veya kaldıramaz"
       }

@@ -303,6 +303,8 @@
         "importRunningMessage": "\"{{name}}\" ainda está importando. Fechar a aba cancela a importação e nada é gravado.",
         "stagedTitle": "Descartar as alterações pendentes?",
         "stagedMessage": "\"{{name}}\" tem alterações que nunca foram aplicadas. Fechar a aba as descarta.",
+        "designTitle": "Descartar as alterações da tabela?",
+        "designMessage": "{{name}} tem alterações na tabela que não foram aplicadas.",
         "confirm": "Fechar aba"
       },
       "onDatabase": "{{name}} em {{database}}"
@@ -859,6 +861,10 @@
         "title": "Copiar tabela",
         "description": "Copiar a estrutura e as linhas de uma tabela para outro banco de dados ou esquema, nesta conexão ou em outra"
       },
+      "newTable": {
+        "title": "Nova tabela",
+        "description": "Crie uma nova tabela: colunas, chaves e índices."
+      },
       "writes": {
         "cascades": "Excluir as linhas de {{table}} também exclui as linhas que as referenciam em {{tables}} (ON DELETE CASCADE).",
         "noRollback": "Tabelas {{engine}} não são revertidas: o que foi excluído ou escrito antes de uma falha ou cancelamento permanece.",
@@ -1128,7 +1134,13 @@
       "planAgain": "Planejar de novo"
     },
     "design": {
+      "edit": "Editar estrutura",
       "reason": {
+        "mobile": "O editor de tabelas está disponível no computador.",
+        "readOnly": "Este host é somente leitura.",
+        "disconnected": "Conecte-se ao banco de dados primeiro.",
+        "view": "Views não podem ser editadas aqui.",
+        "transaction": "Confirme ou reverta a transação aberta primeiro.",
         "identitySqlite": "O SQLite só numera uma coluna sozinho quando ela é uma INTEGER PRIMARY KEY",
         "identityMssql": "O SQL Server não pode adicionar nem remover a identidade de uma coluna existente"
       }

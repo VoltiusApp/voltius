@@ -3,14 +3,15 @@ import type { DatabaseEngine } from "@/types";
 import type { ActionChoice } from "@/components/database/shared/ExportControls";
 import type { TableRef } from "./sql";
 
-export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table" | "er-diagram";
+export type DbToolKind = "import" | "dump" | "restore" | "schema-diff" | "data-diff" | "copy-table" | "new-table" | "er-diagram";
 
 /** Where a tool is offered besides the Tools menu: a table's menu opens it on that table. */
-export type DbToolTarget = "table" | "database";
+export type DbToolTarget = "table" | "schema" | "database";
 
 export interface DbToolTab {
   kind: DbToolKind;
   table: TableRef | null;
+  schema: string | null;
 }
 
 export interface DbTool {
@@ -80,6 +81,16 @@ export const DB_TOOLS: Record<DbToolKind, DbTool> = {
     engines: "all",
     keywords: ["copy", "table", "transfer", "migrate", "move", "clone", "rows"],
   },
+  "new-table": {
+    icon: "lucide:table-properties",
+    labelKey: "database.tools.newTable.title",
+    descriptionKey: "database.tools.newTable.description",
+    writes: true,
+    targets: ["database", "schema"],
+    engines: "all",
+    keywords: ["new", "create", "table", "design", "columns", "ddl"],
+    desktopOnly: true,
+  },
   "er-diagram": {
     icon: "lucide:network",
     labelKey: "database.tools.er.title",
@@ -97,19 +108,26 @@ export const DB_TOOL_KINDS = Object.keys(DB_TOOLS) as DbToolKind[];
 
 export interface DbToolContext { engine: DatabaseEngine; readOnly: boolean; connected: boolean; mobile: boolean }
 
+export const firstReason = (prefix: string, reasons: Record<string, boolean>): string | null => {
+  const hit = Object.entries(reasons).find(([, holds]) => holds);
+  return hit ? `${prefix}.${hit[0]}` : null;
+};
+
+/** The i18n key of why the table designer can't open here now, or null. */
+export const designUnavailable = (
+  { readOnly, connected, mobile, view, transaction }: DbToolContext & { view: boolean; transaction: boolean },
+): string | null => firstReason("database.design.reason", { mobile, readOnly, disconnected: !connected, view, transaction });
+
 /** The i18n key of why the tool can't be used on this host now, or null. */
-export function toolUnavailable(kind: DbToolKind, { engine, readOnly, connected, mobile }: DbToolContext): string | null {
+export function toolUnavailable(kind: DbToolKind, ctx: DbToolContext): string | null {
+  if (kind === "new-table") return designUnavailable({ ...ctx, view: false, transaction: false });
+  const { engine, readOnly, connected, mobile } = ctx;
   const tool = DB_TOOLS[kind];
   if (tool.desktopOnly && mobile) return "database.tools.reason.desktopOnly";
   if (tool.engines !== "all" && !tool.engines.includes(engine)) return "database.tools.reason.engine";
   if (tool.writes && readOnly) return "database.tools.reason.readOnly";
   return connected ? null : "database.tools.reason.disconnected";
 }
-
-export const firstReason = (prefix: string, reasons: Record<string, boolean>): string | null => {
-  const hit = Object.entries(reasons).find(([, holds]) => holds);
-  return hit ? `${prefix}.${hit[0]}` : null;
-};
 
 export const toolChoiceLabel = (t: TFunction, kind: DbToolKind) => t("database.tools.choice", { tool: t(DB_TOOLS[kind].labelKey) });
 

@@ -61,7 +61,7 @@ beforeEach(() => {
   useDatabaseStore.setState({ sessions: {} });
   const store = useDatabaseStore.getState();
   store.ensure(ID, "postgres");
-  store.addTab(ID, { name: "Import", tool: { kind: "import", table: ORDERS } });
+  store.addTab(ID, { name: "Import", tool: { kind: "import", table: ORDERS, schema: null } });
   useDatabaseStore.setState((s) => ({ sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: loadedSchemas([schema]) } } }));
   files.pickImportFile.mockResolvedValue({ path: "/tmp/orders.csv", name: "orders.csv", release: async () => {} });
   db.dbImportInspect.mockResolvedValue(preview);

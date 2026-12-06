@@ -183,7 +183,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
             <ToolTabView sessionId={sessionId} session={session} connection={connection} connected={connected} />
           ) : tab.table && tab.view !== "data" ? (
             <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`}>
-              <TableDetailsView sessionId={sessionId} session={session} layout="table" />
+              <TableDetailsView sessionId={sessionId} session={session} layout="table" readOnly={!!connection.database?.read_only} />
             </div>
           ) : (
             <ResultsPane sessionId={sessionId} session={session} connection={connection} />
