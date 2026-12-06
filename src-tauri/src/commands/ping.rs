@@ -1,3 +1,4 @@
+use crate::docker::discover::{container_address, ContainerRef};
 use crate::known_hosts::KnownHostsStore;
 use crate::proxy::ProxySpec;
 use crate::ssh::client::{connect_jumps, HopRoute, JumpHostConnect};
@@ -62,6 +63,7 @@ pub async fn ping_host_via_jumps(
     known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
     proxy: Option<ProxySpec>,
     knock_window_secs: Option<u64>,
+    container: Option<ContainerRef>,
 ) -> Result<PingOutcome, ()> {
     let gate = jump_hosts
         .first()
@@ -73,7 +75,7 @@ pub async fn ping_host_via_jumps(
     let start = std::time::Instant::now();
     let reachable = tokio::time::timeout(
         Duration::from_secs(8),
-        ping_via_chain(host, port, jump_hosts, kh, proxy),
+        ping_via_chain(host, port, jump_hosts, kh, proxy, container),
     )
     .await
     .unwrap_or(false);
@@ -88,6 +90,7 @@ async fn ping_via_chain(
     jump_hosts: Vec<JumpHostConnect>,
     known_hosts: Arc<KnownHostsStore>,
     proxy: Option<ProxySpec>,
+    container: Option<ContainerRef>,
 ) -> bool {
     if ProxySpec::runs_command(proxy.as_ref()) {
         return false;
@@ -96,6 +99,10 @@ async fn ping_via_chain(
 
     // No jumps — plain TCP (or proxied)
     if jump_hosts.is_empty() {
+        // A container's name means nothing outside the host it runs on.
+        if container.is_some() {
+            return false;
+        }
         return crate::proxy::dial(proxy.as_ref(), &host, port)
             .await
             .is_ok();
@@ -114,6 +121,17 @@ async fn ping_via_chain(
     .await
     else {
         return false;
+    };
+
+    // A container is reached on its current address, looked up on the last
+    // jump host, as opening the database does.
+    let current = Arc::new(current);
+    let (host, port) = match &container {
+        Some(container) => match container_address(Arc::clone(&current), container).await {
+            Ok(ip) => (ip, container.port),
+            Err(_) => return false,
+        },
+        None => (host, port),
     };
 
     // Probe the final host via direct-tcpip — success means it's reachable
@@ -172,6 +190,24 @@ mod tests {
             ping_host("127.0.0.1".into(), port, None, None).await,
             PingOutcome::Up(_)
         ));
+    }
+
+    #[tokio::test]
+    async fn a_container_without_a_jump_host_is_not_dialed() {
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        let container = ContainerRef {
+            name: "127.0.0.1".into(),
+            runtime: crate::docker::engine::Engine::Docker,
+            port,
+        };
+        let kh = Arc::new(KnownHostsStore::new());
+        let reachable =
+            ping_via_chain("127.0.0.1".into(), port, vec![], kh, None, Some(container)).await;
+        assert!(!reachable);
+        assert!(tokio::time::timeout(Duration::from_millis(100), l.accept())
+            .await
+            .is_err());
     }
 
     #[test]
