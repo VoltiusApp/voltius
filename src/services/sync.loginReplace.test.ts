@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/services/http", () => ({ appFetch: h.appFetch }));
 vi.mock("@/services/teamDataManager", () => ({ onTeamLogin: vi.fn(async () => {}) }));
 
-import { replaceWithPayloads, syncOnLoginReplace, ENTITY_FILES } from "./sync";
+import { mergeRemotesInto, replaceWithPayloads, syncOnLoginReplace, ENTITY_FILES } from "./sync";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { setVaultKey } from "@/services/vault";
@@ -107,4 +107,34 @@ test("replace_flow_shared: replacing with given payloads keeps only them and the
   expect(imports[0].secrets).toEqual({ [PROXY_KEY]: "proxy-pw", [REMOTE_HOST_KEY]: "new" });
   expect(JSON.parse((imports[0] as unknown as { files: Record<string, string> }).files["connections.json"]).map((e: { id: string }) => e.id)).toEqual(["r"]);
   expect(h.appFetch.mock.calls.some(([url]) => String(url).includes("/v1/sync/"))).toBe(false);
+});
+
+// #1080: a pre-0.90 build syncs a database host back as "ssh" without its settings, under the same clocks.
+const dbSettings = { engine: "postgres", database: "shop" };
+const hostBlob = (row: Record<string, unknown>) => ({
+  files: {
+    ...emptyEntityFiles(),
+    "connections.json": JSON.stringify([{ id: "db", updated_at: "1", clocks: { connection_type: "1", database: "1" }, ...row }]),
+  },
+  secrets: {},
+  secret_clocks: {},
+});
+const oldPhoneBlob = hostBlob({ connection_type: "ssh" });
+const desktopBlob = hostBlob({ connection_type: "database", database: dbSettings });
+const hostIn = (payload: { files: Record<string, string> }) =>
+  JSON.parse(payload.files["connections.json"]).find((e: { id: string }) => e.id === "db");
+
+test("replace_flow_shared: a blob from an older build does not strip what a newer blob carries", async () => {
+  const imports = serve();
+
+  await replaceWithPayloads([["old-phone", oldPhoneBlob], ["desktop", desktopBlob]]);
+
+  expect(hostIn(imports[0] as unknown as { files: Record<string, string> })).toMatchObject({ connection_type: "database", database: dbSettings });
+});
+
+test("mergeRemotesInto: a host this device lacks keeps what the newer blob carries, whichever blob comes first", () => {
+  const base = { files: emptyEntityFiles(), secrets: {} };
+  for (const remotes of [[oldPhoneBlob, desktopBlob], [desktopBlob, oldPhoneBlob]]) {
+    expect(hostIn(mergeRemotesInto(base, remotes).payload)).toMatchObject({ connection_type: "database", database: dbSettings });
+  }
 });

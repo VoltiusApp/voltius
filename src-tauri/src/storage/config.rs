@@ -546,6 +546,21 @@ fn migrate_enum_fields(obj: &mut serde_json::Map<String, serde_json::Value>) {
     drop_unless_valid::<ConnectionType>(obj, "connection_type");
 }
 
+/// A build without `ConnectionType::Database` loads a database connection as `ssh` and
+/// syncs that back under the original clock (#1080). Saving keeps `database` settings only
+/// for database connections, so settings under `ssh` come from that, or from a switch to
+/// SSH merged with a later edit of the settings on another device. Both read as a database.
+fn migrate_lost_database_type(obj: &mut serde_json::Map<String, serde_json::Value>) {
+    let is_ssh = obj.get("connection_type").and_then(|v| v.as_str()) == Some("ssh");
+    if is_ssh
+        && obj
+            .get("database")
+            .is_some_and(|db| db.get("engine").is_some())
+    {
+        obj.insert("connection_type".into(), "database".into());
+    }
+}
+
 fn drop_unless_valid<T: serde::de::DeserializeOwned>(
     obj: &mut serde_json::Map<String, serde_json::Value>,
     key: &str,
@@ -567,6 +582,7 @@ fn parse_with_migration<T: serde::de::DeserializeOwned>(data: &str) -> Result<Ve
                 migrate_vault_id(map);
                 migrate_shell_integration(map);
                 migrate_enum_fields(map);
+                migrate_lost_database_type(map);
             }
             serde_json::from_value(v).ok()
         })
@@ -1523,16 +1539,35 @@ mod tests {
         assert_eq!(webdav.get("connection_type").unwrap(), "webdav");
     }
 
+    fn load_one(json: serde_json::Value) -> Connection {
+        let data = serde_json::to_string(&vec![json]).unwrap();
+        let mut loaded = parse_with_migration::<Connection>(&data).unwrap();
+        assert_eq!(loaded.len(), 1);
+        loaded.remove(0)
+    }
+
     #[test]
     fn saved_webdav_connection_survives_load() {
         let mut json = serde_json::to_value(sample_connection()).unwrap();
         json["connection_type"] = "webdav".into();
         json["webdav_url"] = "https://h/dav/".into();
-        let data = serde_json::to_string(&vec![json]).unwrap();
-        let loaded = parse_with_migration::<Connection>(&data).unwrap();
-        assert_eq!(loaded.len(), 1);
-        assert_eq!(loaded[0].connection_type, ConnectionType::Webdav);
-        assert_eq!(loaded[0].webdav_url.as_deref(), Some("https://h/dav/"));
+        let loaded = load_one(json);
+        assert_eq!(loaded.connection_type, ConnectionType::Webdav);
+        assert_eq!(loaded.webdav_url.as_deref(), Some("https://h/dav/"));
+    }
+
+    #[test]
+    fn database_settings_under_ssh_load_as_a_database_connection() {
+        // A pre-0.90 build wrote "ssh" over the type it could not read (#1080).
+        let mut json = serde_json::to_value(sample_connection()).unwrap();
+        json["connection_type"] = "ssh".into();
+        json["database"] = serde_json::json!({ "engine": "postgres", "database": "shop" });
+        let loaded = load_one(json);
+        assert_eq!(loaded.connection_type, ConnectionType::Database);
+        assert_eq!(loaded.database.unwrap().database.as_deref(), Some("shop"));
+
+        let plain = load_one(serde_json::to_value(sample_connection()).unwrap());
+        assert_eq!(plain.connection_type, ConnectionType::Ssh);
     }
 
     #[test]
