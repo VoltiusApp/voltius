@@ -65,7 +65,7 @@
       "socketHint": "Opened on the last jump host. MariaDB and MySQL accounts that use unix_socket sign in without a password when the database user has the same name as the SSH user there.",
       "socketHintPostgres": "Opened on the last jump host. With peer authentication, PostgreSQL signs you in without a password when the database role has the same name as the SSH user there. The socket's directory, such as /var/run/postgresql, also works.",
       "socketNeedsJumpHost": "Add the host the database runs on as a jump host, the socket is opened there.",
-      "socketPathInvalid": "Enter an absolute path, such as /run/mysqld/mysqld.sock.",
+      "socketPathInvalid": "Enter an absolute path, such as {{example}}.",
       "socketStep": "Opening the socket"
     },
     "card": {

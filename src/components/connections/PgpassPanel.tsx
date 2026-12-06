@@ -16,7 +16,7 @@ import { DrillInPanel } from "./DatabaseFields";
 
 const PG_ICON = DATABASE_ENGINE.postgres.icon;
 
-export function PgpassPanel({ onPick, onBack }: { onPick: (connection: ParsedConnection) => void; onBack: () => void }) {
+export function PgpassPanel({ socketPath, onPick, onBack }: { socketPath?: string; onPick: (connection: ParsedConnection) => void; onBack: () => void }) {
   const { t } = useTranslation();
   const [file, setFile] = useState<PgpassFile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export function PgpassPanel({ onPick, onBack }: { onPick: (connection: ParsedCon
   const pick = (entry: PgpassEntry, index: number) => {
     setPicking(true);
     void dbPgpassPassword(index)
-      .then((password) => onPick(pgpassConnection(entry, password)))
+      .then((password) => onPick(pgpassConnection(entry, password, socketPath)))
       .catch((e) => notifyError(describeError(e, t)))
       .finally(() => setPicking(false));
   };

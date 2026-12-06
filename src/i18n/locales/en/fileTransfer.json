@@ -145,7 +145,8 @@
       "replace": "Replace with the current panes",
       "alreadySaved": "These folders are already saved as a pair",
       "updateNeedsSameHosts": "Open this pair's hosts in both panes first",
-      "noLocalPane": "This pair uses a local folder, which isn't available on this device"
+      "noLocalPane": "This pair uses a local folder, which isn't available on this device",
+      "otherOs": "This pair's local folder was saved on another operating system"
     },
     "queue": {
       "queued": "Queued",

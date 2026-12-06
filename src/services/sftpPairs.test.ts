@@ -2,7 +2,10 @@ import { expect, test } from "vitest";
 import type { HostChoice } from "@/components/shared/HostPickerPanel";
 import type { MyDevice } from "@/services/myDevices";
 import type { Connection } from "@/types";
-import { hostRefOf, namesTeamHost, parsePairsSection, resolveHost, sameEndpoint, savedPairs, type PairBody } from "./sftpPairs";
+import {
+  endpointOf, hostRefOf, namesTeamHost, pairHosts, parsePairsSection, resolveHost, sameEndpoint, savedOnOtherOs, savedPairs,
+  type PairBody,
+} from "./sftpPairs";
 
 const T1 = "2026-11-01T00:00:00.000Z";
 const T2 = "2026-11-02T00:00:00.000Z";
@@ -75,7 +78,7 @@ test("a shown host and the endpoint saved from it are the same place", () => {
 });
 
 test("an endpoint resolves to a host this device has, or to nothing", () => {
-  const sources = { connections: [connection("c-dev")], devices: [device], wslDistros: ["Ubuntu"] };
+  const sources = { connections: [connection("c-dev")], devices: [device], wslDistros: ["Ubuntu"], os: "windows" };
   expect(resolveHost(dev.left, sources)).toEqual({ kind: "remote", connection: connection("c-dev") });
   expect(resolveHost(dev.right, sources)).toBeNull();
   expect(resolveHost({ kind: "device", deviceId: "d1" }, sources)).toEqual({ kind: "device", device });
@@ -89,4 +92,42 @@ test("a pair names a team host when either side is one", () => {
   const isTeam = (id: string) => id === "c-deploy";
   expect(namesTeamHost(dev, isTeam)).toBe(true);
   expect(namesTeamHost({ left: dev.left, right: { kind: "local", path: "/" } }, isTeam)).toBe(false);
+});
+
+test("a local folder records the OS it was saved on, and keeps it through sync", () => {
+  expect(endpointOf({ kind: "local" }, "C:\\Users\\u", "windows")).toEqual({ kind: "local", path: "C:\\Users\\u", os: "windows" });
+  expect(endpointOf({ kind: "local" }, "/home/u", null)).toEqual({ kind: "local", path: "/home/u" });
+  expect(endpointOf({ kind: "local", wslDistro: "Ubuntu" }, "/home/u", "windows")).toEqual({ kind: "local", wslDistro: "Ubuntu", path: "/home/u" });
+  expect(endpointOf({ kind: "device", device }, "/srv", "linux")).toEqual({ kind: "device", deviceId: "d1", path: "/srv" });
+
+  const section = parsePairsSection({
+    p1: { name: "n", left: { kind: "local", path: "/Users/u", os: "macos" }, right: { ...dev.right, os: "linux" }, updatedAt: T1 },
+  });
+  expect(section.p1.left).toEqual({ kind: "local", path: "/Users/u", os: "macos" });
+  expect(section.p1.right).toEqual(dev.right);
+  expect(sameEndpoint({ kind: "local", path: "/Users/u" }, section.p1.left!)).toBe(true);
+});
+
+test("a local folder from the other side of Windows and POSIX is told apart, by its OS or else its path", () => {
+  const local = (path: string, os?: string) => ({ kind: "local" as const, path, ...(os ? { os } : {}) });
+  expect(savedOnOtherOs(local("C:\\Users\\u"), "linux")).toBe(true);
+  expect(savedOnOtherOs(local("\\\\nas\\share"), "macos")).toBe(true);
+  expect(savedOnOtherOs(local("/home/u"), "windows")).toBe(true);
+  expect(savedOnOtherOs(local("/Users/u"), "linux")).toBe(false);
+  expect(savedOnOtherOs(local("D:/data"), "windows")).toBe(false);
+  expect(savedOnOtherOs(local("/data", "windows"), "windows")).toBe(false);
+  expect(savedOnOtherOs(local("/data", "windows"), "linux")).toBe(true);
+  expect(savedOnOtherOs(local("C:\\x"), null)).toBe(false);
+  expect(savedOnOtherOs(local("C:\\x"), "unknown")).toBe(false);
+  expect(savedOnOtherOs(local("relative"), "linux")).toBe(false);
+  expect(savedOnOtherOs({ kind: "local", wslDistro: "Ubuntu", path: "/home/u" }, "windows")).toBe(false);
+  expect(savedOnOtherOs({ kind: "remote", connectionId: "c", path: "C:\\x" }, "linux")).toBe(false);
+});
+
+test("a pair is opened with its hosts, or says why it cannot be", () => {
+  const sources = { connections: [connection("c-dev"), connection("c-deploy")], devices: [], wslDistros: [], os: "linux" };
+  expect(pairHosts(dev, sources)).toEqual({ left: { kind: "remote", connection: connection("c-dev") }, right: { kind: "remote", connection: connection("c-deploy") } });
+  expect(pairHosts({ ...dev, left: { kind: "local", path: "C:\\Users\\u" } }, sources)).toBe("otherOs");
+  expect(pairHosts({ ...dev, left: { kind: "local", path: "/home/u" } }, sources)).toEqual({ left: { kind: "local" }, right: { kind: "remote", connection: connection("c-deploy") } });
+  expect(pairHosts(dev, { ...sources, connections: [connection("c-dev")] })).toBe("hostUnavailable");
 });

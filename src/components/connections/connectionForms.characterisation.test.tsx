@@ -122,6 +122,22 @@ vi.mock("@/services/ssh", () => ({ sshDetectDistroDirect: vi.fn(async () => "deb
 vi.mock("@/services/serial", () => ({ serialListPorts: () => h.serialListPorts() }));
 vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: () => ({}) }));
 vi.mock("@/services/auditReporter", () => ({ reportAuditClientEvent: vi.fn() }));
+vi.mock("./PgpassPanel", async () => {
+  const { pgpassConnection } = await import("@/lib/database/pgpass");
+  const entries = [
+    { host: "localhost", port: null, database: null, user: "app" },
+    { host: "db.internal", port: 5432, database: "orders", user: "app" },
+  ];
+  return {
+    PgpassPanel: ({ socketPath, onPick }: { socketPath?: string; onPick: (c: unknown) => void }) => (
+      <div>
+        {entries.map((e) => (
+          <button key={e.host} onClick={() => onPick(pgpassConnection(e, "pw", socketPath))}>{`pick ${e.host}`}</button>
+        ))}
+      </div>
+    ),
+  };
+});
 
 vi.mock("@/components/shared/TagSelector", () => ({
   default: ({ value, vaultId, onChange }: { value: string[]; vaultId: string; onChange: (v: string[]) => void }) => (
@@ -938,3 +954,39 @@ test("leaving the database protocol drops a socket path from the host", () => {
   expect((screen.getByPlaceholderText("connections.form.hostPlaceholder") as HTMLInputElement).value).toBe("");
 });
 
+
+const tcpHostInput = () => screen.getByPlaceholderText("database.form.hostPlaceholder") as HTMLInputElement;
+
+test("a path typed into the TCP host field moves to the socket route", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "", port: 3306, database: { engine: "mariadb" } }) });
+  fireEvent.change(tcpHostInput(), { target: { value: "/" } });
+  expect(socketInput()!.value).toBe("/");
+  expect(document.activeElement).toBe(socketInput());
+  expect(screen.queryByText("database.form.sectionTls")).toBeNull();
+});
+
+test("SQL Server keeps a path in the TCP host field", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "", port: 1433, database: { engine: "mssql" } }) });
+  fireEvent.change(tcpHostInput(), { target: { value: "/" } });
+  expect(socketInput()).toBeNull();
+  expect(tcpHostInput().value).toBe("/");
+});
+
+test("a pasted socket URL opens the socket route", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "", port: 3306, database: { engine: "mariadb" } }) });
+  fireEvent.change(tcpHostInput(), { target: { value: "postgresql://app@/orders?host=/var/run/postgresql" } });
+  expect(socketInput()!.value).toBe("/var/run/postgresql");
+});
+
+test("a .pgpass entry libpq uses for the socket keeps the socket path, another host leaves the socket route", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "/var/run/postgresql", port: 5432, database: { engine: "postgres" } }) });
+  const pick = (name: string) => {
+    fireEvent.click(screen.getByText("database.form.pgpassImport"));
+    fireEvent.click(screen.getByText(name));
+  };
+  pick("pick localhost");
+  expect(socketInput()!.value).toBe("/var/run/postgresql");
+  pick("pick db.internal");
+  expect(socketInput()).toBeNull();
+  expect(tcpHostInput().value).toBe("db.internal");
+});

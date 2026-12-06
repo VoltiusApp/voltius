@@ -6,7 +6,10 @@ import type { HostChoice } from "@/components/filetransfer/SFTPTypes";
 import { pairActions } from "@/components/filetransfer/pairActions";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useMyDevices } from "@/services/myDevices";
-import { pairHosts, sameEnds, savedPairs, type HostSources, type PairEnds, type PairSide, type SavedPair } from "@/services/sftpPairs";
+import {
+  PAIR_SIDES, pairHosts, sameEnds, savedPairs,
+  type HostSources, type PairEnds, type PairSide, type PairUnavailable, type SavedPair,
+} from "@/services/sftpPairs";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 import BottomSheet from "../sheets/BottomSheet";
 import RenameSheet from "../sheets/RenameSheet";
@@ -21,10 +24,11 @@ export type PairTargets = Record<PairSide, SftpPaneTarget>;
 export const paneTargetOf = (host: HostChoice): SftpPaneTarget | null =>
   host.kind === "remote" ? { kind: "connection", id: host.connection.id } : host.kind === "device" ? { kind: "device", device: host.device } : null;
 
-/** Where each pane goes for a pair, or why this device cannot open it: mobile has no local pane. */
-export function pairTargets(pair: PairEnds, sources: HostSources): PairTargets | "hostUnavailable" | "noLocalPane" {
+/** Where each pane goes for a pair, or why this device cannot open it: mobile has no local pane, whatever OS saved it. */
+export function pairTargets(pair: PairEnds, sources: HostSources): PairTargets | PairUnavailable | "noLocalPane" {
+  if (PAIR_SIDES.some((side) => pair[side].kind === "local")) return "noLocalPane";
   const hosts = pairHosts(pair, sources);
-  if (!hosts) return "hostUnavailable";
+  if (typeof hosts === "string") return hosts;
   const left = paneTargetOf(hosts.left);
   const right = paneTargetOf(hosts.right);
   return left && right ? { left, right } : "noLocalPane";
@@ -71,7 +75,7 @@ export default function MobileSftpPairs({ shown, renaming, onRenaming, onOpen }:
       <div role="toolbar" aria-label={t("fileTransfer.pairs.label")} data-mobile-pairs
         className="shrink-0 flex items-center gap-2 px-3 py-2 overflow-x-auto scrollbar-none">
         {pairs.map((pair) => {
-          const targets = pairTargets(pair, { connections, devices, wslDistros: [] });
+          const targets = pairTargets(pair, { connections, devices, wslDistros: [], os: null });
           return (
             <PairChip key={pair.id} pair={pair} active={!!shown && sameEnds(shown, pair)}
               reason={typeof targets === "string" ? t(`fileTransfer.pairs.${targets}`) : undefined}

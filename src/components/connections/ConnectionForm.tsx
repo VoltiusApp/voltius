@@ -149,8 +149,13 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   // A database on a Unix socket keeps the socket path as its host, as port forwards do. The route is
   // its own state, so editing the path never flips the form to TCP.
   const [socketRoute, setSocketRoute] = useState(() => isUnixSocketPath(initial?.host ?? ""));
+  const [socketTyped, setSocketTyped] = useState(false);
   const canSocket = isDb && socketCapable(db.engine) && !db.container;
   const dbSocket = canSocket && socketRoute;
+  const routeTo = (socket: boolean, nextHost: string) => {
+    setSocketRoute(socket);
+    setHost(nextHost);
+  };
   const fileOnly = protocol !== "ssh";
   const usesIdentity = !fileOnly || isDb;
   const webdavTarget = isWebdav ? parseWebdavUrl(webdavUrl) : null;
@@ -430,10 +435,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   };
 
   const changeEngine = (engine: DatabaseEngine) => {
-    if (dbSocket) {
-      setHost(nextSocketHost(host, db.engine, engine));
-      if (!socketCapable(engine)) setSocketRoute(false);
-    }
+    if (dbSocket) routeTo(socketCapable(engine), nextSocketHost(host, db.engine, engine));
     patchDb({ engine });
     setPort((p) => followDefaultPort(p, defaultPortOf("database", engine)));
   };
@@ -448,7 +450,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const applyConnection = (c: ParsedConnection) => {
     patchDb(databasePatchOf(c));
     if (c.engine === "sqlite") return;
-    setHost(c.host);
+    routeTo(socketCapable(c.engine) && isUnixSocketPath(c.host), c.host);
     setPort(c.port ?? defaultPortOf("database", c.engine));
     if (c.user || c.password) setIdentityId(null);
     if (c.user) setUsername(c.user);
@@ -458,6 +460,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const urlPaste = useConnectionUrlPaste(applyConnection);
 
   const applyHostInput = (value: string) => {
+    if (canSocket && isUnixSocketPath(value)) {
+      setSocketTyped(true);
+      routeTo(true, value);
+      return;
+    }
     const target = protocol === "ssh" ? splitUserHost(value) : null;
     if (!target) { setHost(value); return; }
     setHost(target.host);
@@ -697,10 +704,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     privateKeyDirty.current = true;
                     setPrivateKey("");
                   }
-                  if (next !== "database" && isUnixSocketPath(host)) {
-                    setHost("");
-                    setSocketRoute(false);
-                  }
+                  if (next !== "database" && isUnixSocketPath(host)) routeTo(false, "");
                   setUsername((u) => (u === DEFAULT_USERNAME[protocol] ? DEFAULT_USERNAME[next] : u));
                   if (next !== "webdav") {
                     const nextPort = defaultPortOf(next, db.engine);
@@ -716,8 +720,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 onChange={(socket) => {
                   if (socket === dbSocket) return;
                   markDirty();
-                  setSocketRoute(socket);
-                  setHost(socket ? (SOCKET_DEFAULT_PATH[db.engine] ?? "") : "");
+                  routeTo(socket, socket ? (SOCKET_DEFAULT_PATH[db.engine] ?? "") : "");
                   if (socket) setPort(defaultPortOf("database", db.engine));
                 }}
               />
@@ -760,7 +763,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             ) : isDb && db.container ? (
               <DatabaseContainerField container={db.container} />
             ) : dbSocket ? (
-              <DatabaseSocketField engine={db.engine} path={host} onChange={(path) => { markDirty(); setHost(path); }} hasJumpHost={jumpHosts.length > 0} />
+              <DatabaseSocketField engine={db.engine} path={host} onChange={(path) => { markDirty(); setHost(path); }} hasJumpHost={jumpHosts.length > 0} autoFocus={socketTyped} />
             ) : (
               <div className="flex gap-2.5">
                 <LockedField className="flex-1" label={<>{t("connections.form.hostIp")} <span className="text-(--t-accent)">*</span></>} locked={locks("host")}>
@@ -1136,6 +1139,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       <SlideOver open={showPgpass}>
         {showPgpass && (
           <PgpassPanel
+            socketPath={dbSocket ? host : undefined}
             onBack={() => setShowPgpass(false)}
             onPick={(c) => { setShowPgpass(false); applyConnection(c); }}
           />

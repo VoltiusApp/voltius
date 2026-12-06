@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (k: string) => k }),
+  useTranslation: () => ({ t: (k: string, o?: { example?: string }) => (o?.example ? `${k} ${o.example}` : k) }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
@@ -25,6 +25,14 @@ describe("unix socket fields", () => {
     render(<DatabaseSocketField engine="postgres" path="/var/run/postgresql" onChange={() => {}} hasJumpHost />);
     expect(screen.getByText("database.form.socketHintPostgres")).toBeTruthy();
     expect(screen.queryByText("database.form.socketHint")).toBeNull();
+  });
+
+  test("the invalid path message gives an example for the engine", () => {
+    render(<DatabaseSocketField engine="postgres" path="var/run/postgresql" onChange={() => {}} hasJumpHost />);
+    expect(screen.getByText("database.form.socketPathInvalid /var/run/postgresql")).toBeTruthy();
+    cleanup();
+    render(<DatabaseSocketField engine="mariadb" path="run/mysqld.sock" onChange={() => {}} hasJumpHost />);
+    expect(screen.getByText("database.form.socketPathInvalid /run/mysqld/mysqld.sock")).toBeTruthy();
   });
 
   test("socket field warns without a jump host", () => {

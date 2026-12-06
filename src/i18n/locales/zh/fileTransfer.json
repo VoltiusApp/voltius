@@ -145,7 +145,8 @@
       "replace": "替换为当前窗格",
       "alreadySaved": "这些文件夹已保存为配对",
       "updateNeedsSameHosts": "请先在两个窗格中打开此配对的主机",
-      "noLocalPane": "此配对使用本地文件夹，此设备上不可用"
+      "noLocalPane": "此配对使用本地文件夹，此设备上不可用",
+      "otherOs": "此配对的本地文件夹保存在另一个操作系统上"
     },
     "queue": {
       "queued": "已排队",

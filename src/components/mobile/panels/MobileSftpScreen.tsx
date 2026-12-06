@@ -24,12 +24,13 @@ import MobileSftpPairs, { type PairTargets } from "./MobileSftpPairs";
 import type { HostChoice } from "@/components/filetransfer/SFTPTypes";
 import { unsavable } from "@/components/filetransfer/pairGuard";
 import { savePair } from "@/components/filetransfer/pairActions";
-import { hostRefOf, savedPairs, type PairEndpoint, type PairSide, type SavedPair } from "@/services/sftpPairs";
+import { endpointOf, hostRefOf, savedPairs, type PairEndpoint, type PairSide, type SavedPair } from "@/services/sftpPairs";
 import { openPairOn } from "@/services/openPair";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 import { greyedTapProps } from "../tapOrExplain";
 
 const paneKey = (t: SftpPaneTarget) => (t.kind === "device" ? t.device.deviceId : t.id);
+const sideOf = (id: SftpPaneId): PairSide => (id === "a" ? "left" : "right");
 const paneHost = (t: SftpPaneTarget | undefined, conn: Connection | undefined): HostChoice | null =>
   t?.kind === "device" ? { kind: "device", device: t.device } : conn ? { kind: "remote", connection: conn } : null;
 
@@ -80,6 +81,13 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
   const [startB, setStartB] = useState<{ key: string; path: string }>();
   const ctrlA = useSftpDir(dirTarget(targetA, connA), startA);
   const ctrlB = useSftpDir(dirTarget(targetB, connB), startB);
+  // Bumped by any hand-made move on a pane, so a saved pair's pending folder jump there is dropped.
+  const pairJump = useRef<Record<PairSide, number>>({ left: 0, right: 0 });
+  const byHand = (id: SftpPaneId, ctrl: typeof ctrlA): typeof ctrlA => ({
+    ...ctrl,
+    navigate: (path) => { pairJump.current[sideOf(id)]++; ctrl.navigate(path); },
+    goUp: () => { pairJump.current[sideOf(id)]++; ctrl.goUp(); },
+  });
 
   // The SFTP tab opens on the current terminal session's host when nothing is picked yet.
   const activeConnId = useSessionStore((s) => s.sessions.find((x) => x.id === s.activeSessionId)?.connectionId);
@@ -113,7 +121,7 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
     const [ctrl, conn, target, other] = id === "a" ? [ctrlA, connA, targetA, ctrlB] : [ctrlB, connB, targetB, ctrlA];
     return (
       <div className="flex-1 min-h-0 flex flex-col" data-sftp-pane={id} onPointerDown={() => setFocused(id)}>
-        <MobileSftpPane controller={ctrl} connection={conn} device={target?.kind === "device" ? target.device : undefined} selected={paneItems(sel, id)}
+        <MobileSftpPane controller={byHand(id, ctrl)} connection={conn} device={target?.kind === "device" ? target.device : undefined} selected={paneItems(sel, id)}
           onSelectionChange={(items) => setSel(setPaneSelection(id, items))} onPickHost={() => setPicking(id)}
           onCopyToOther={(items) => void copy(id, items)} otherConnected={twoPanes && other.sftpId != null && !other.readOnly}
           headerSlot={headerSlot} onScreen={visible} backUp={visible && backPane === id && sel.pane == null}
@@ -125,7 +133,7 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
   const hostA = paneHost(targetA, connA);
   const hostB = paneHost(targetB, connB);
   const endOf = (host: HostChoice | null, ctrl: typeof ctrlA): PairEndpoint | null =>
-    host && ctrl.phase.tag === "connected" ? { ...hostRefOf(host), path: ctrl.cwd } : null;
+    host && ctrl.phase.tag === "connected" ? endpointOf(host, ctrl.cwd, null) : null;
   const endA = endOf(hostA, ctrlA);
   const endB = endOf(hostB, ctrlB);
   const shown = twoPanes && endA && endB ? { left: endA, right: endB } : null;
@@ -133,7 +141,6 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
   const pairs = useMemo(() => savedPairs(pairRows), [pairRows]);
   const pairBlock = unsavable(shown, pairs);
   const [renamingPair, setRenamingPair] = useState<string | null>(null);
-  const pairJump = useRef<Record<PairSide, number>>({ left: 0, right: 0 });
 
   const panes = {
     left: { id: "a" as const, host: hostA, ctrl: ctrlA, target: targetA, setTarget: setTargetA, setStart: setStartA },
@@ -246,6 +253,7 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
           excludeId={picking === "a" ? connBId : connAId}
           onClose={() => setPicking(null)}
           onPick={(target) => {
+            pairJump.current[sideOf(picking)]++;
             if (picking === "a") setTargetA(target); else setTargetB(target);
             setSel((s) => (s.pane === picking ? NO_SELECTION : s));
             setPicking(null);

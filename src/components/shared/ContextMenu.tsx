@@ -209,10 +209,16 @@ function SubmenuPanel({ row, onMouseEnter, onMouseLeave, children }: {
   );
 }
 
+/** `fromKeyboard`: the menu takes focus, arrows move through it and Escape hands focus back. */
+export interface MenuPos { x: number; y: number; fromKeyboard?: boolean }
+
+const enabledItems = (menu: HTMLElement | null): HTMLButtonElement[] =>
+  [...(menu?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+
 interface ContextMenuProps {
   ownerDocument?: Document;
   items: ContextMenuItem[];
-  pos: { x: number; y: number };
+  pos: MenuPos;
   onClose: () => void;
   direction?: "up" | "down";
   /** Names what the menu acts on when the trigger alone doesn't, e.g. a small avatar. */
@@ -247,11 +253,35 @@ export function ContextMenu({ items, pos, onClose, direction = "down", header, o
     };
   }, [onClose, view]);
 
+  useEffect(() => {
+    if (!pos.fromKeyboard) return;
+    const trigger = ownerDocument.activeElement as HTMLElement | null;
+    enabledItems(menuRef.current)[0]?.focus({ preventScroll: true });
+    return () => { if (ownerDocument.activeElement === ownerDocument.body) trigger?.focus({ preventScroll: true }); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+      return;
+    }
+    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const buttons = enabledItems(menuRef.current);
+    const at = buttons.indexOf(ownerDocument.activeElement as HTMLButtonElement);
+    const next = at < 0 ? (step > 0 ? 0 : buttons.length - 1) : (at + step + buttons.length) % buttons.length;
+    buttons[next]?.focus();
+  };
+
   return createPortal(
     <div
       ref={menuRef}
       data-menu-portal=""
-      className={`surface-float fixed z-100 p-1.5 flex flex-col min-w-[12.667rem] overflow-y-auto ${fade.className}`}
+      onKeyDown={onKeyDown}
+      className={`surface-float focus-ring-scope fixed z-100 p-1.5 flex flex-col min-w-[12.667rem] overflow-y-auto ${fade.className}`}
       style={{
         ...fade.style,
         left,
@@ -277,15 +307,37 @@ export function ContextMenu({ items, pos, onClose, direction = "down", header, o
 
 const ANCHOR_GAP = 4;
 
+const below = (rect: { left: number; bottom: number }): MenuPos => ({ x: rect.left, y: rect.bottom + ANCHOR_GAP });
+
+const isMenuKey = (e: React.KeyboardEvent) => e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey);
+
+// A contextmenu event raised from the keyboard has no pointer, so its coordinates mean nothing.
+const raisedByKeyboard = (e: React.MouseEvent) => (e.nativeEvent as Partial<PointerEvent>).pointerType === "";
+
+/** Right-click opens the menu at the pointer; the ContextMenu key and Shift+F10 open it under the focused element. */
+export function menuTriggers(open: (pos: MenuPos) => void) {
+  const underFocus = (el: Element): MenuPos => ({ ...below(el.getBoundingClientRect()), fromKeyboard: true });
+  return {
+    onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+      e.preventDefault();
+      open(raisedByKeyboard(e) ? underFocus(e.currentTarget) : { x: e.clientX, y: e.clientY });
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (!isMenuKey(e)) return;
+      e.preventDefault();
+      open(underFocus(e.currentTarget));
+    },
+  };
+}
+
 export function useContextMenu() {
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [pos, setPos] = useState<MenuPos | null>(null);
   const open = (e: React.MouseEvent) => { e.preventDefault(); setPos({ x: e.clientX, y: e.clientY }); };
   /**
    * Anchor under an element instead of under the pointer. A left-click trigger is
    * usually wide (a vault name), so pointer coordinates place the menu arbitrarily.
    */
-  const openAt = (rect: { left: number; bottom: number }) =>
-    setPos({ x: rect.left, y: rect.bottom + ANCHOR_GAP });
+  const openAt = (rect: { left: number; bottom: number }) => setPos(below(rect));
   const close = () => setPos(null);
   return { pos, open, openAt, close };
 }

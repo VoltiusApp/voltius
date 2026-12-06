@@ -2,7 +2,7 @@ import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Connection } from "@/types";
 
-const h = vi.hoisted(() => ({ connections: [] as { id: string; name: string }[], teamIds: new Set<string>(), wslDistros: [] as string[] }));
+const h = vi.hoisted(() => ({ connections: [] as { id: string; name: string }[], teamIds: new Set<string>(), wslDistros: [] as string[], os: "linux" }));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -14,6 +14,7 @@ vi.mock("@/hooks/useAllConnections", () => ({ useAllConnections: () => h.connect
 vi.mock("@/services/myDevices", () => ({ useMyDevices: () => [], routeLabel: () => "" }));
 vi.mock("@/hooks/useWslDistros", () => ({ useWslDistros: () => h.wslDistros }));
 vi.mock("@/services/teamConnectionIds", () => ({ isTeamConnection: (id: string) => h.teamIds.has(id) }));
+vi.mock("@/utils/platform", async (importOriginal) => ({ ...(await importOriginal<object>()), usePlatform: () => h.os }));
 
 import { SavedPairsBar } from "./SavedPairsBar";
 import { savedPairs, type PairBody, type PairEnds } from "@/services/sftpPairs";
@@ -38,6 +39,7 @@ beforeEach(() => {
   h.connections = [{ id: "c-dev", name: "dev" }, { id: "c-deploy", name: "deploy" }];
   h.teamIds = new Set();
   h.wslDistros = [];
+  h.os = "linux";
   onOpen.mockClear();
   onRenaming.mockClear();
   useSftpPairsStore.setState({ rows: {} });
@@ -85,6 +87,48 @@ test("a pair on a WSL distro this machine lacks cannot be opened", () => {
 
   expect(onOpen).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Backups" }).getAttribute("aria-disabled")).toBe("true");
+});
+
+test("a pair whose local folder was saved on the other side of Windows and POSIX cannot be opened, and says why", () => {
+  useSftpPairsStore.getState().save(home);
+  useSftpPairsStore.getState().save({ ...home, name: "Windows backups", left: { kind: "local", path: "C:\\Users\\u" } });
+  bar();
+
+  const windows = screen.getByRole("button", { name: "Windows backups" });
+  fireEvent.click(windows);
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(windows.getAttribute("aria-disabled")).toBe("true");
+  expect(windows.title).toBe("fileTransfer.pairs.otherOs");
+  expect(screen.getByRole("button", { name: "Backups" }).getAttribute("aria-disabled")).toBe("false");
+
+  cleanup();
+  h.os = "windows";
+  bar();
+  expect(screen.getByRole("button", { name: "Backups" }).title).toBe("fileTransfer.pairs.otherOs");
+  expect(screen.getByRole("button", { name: "Windows backups" }).getAttribute("aria-disabled")).toBe("false");
+});
+
+test("the ContextMenu key and Shift+F10 open a focused pair's menu, which takes focus and hands it back on Escape", () => {
+  useSftpPairsStore.getState().save(dev);
+  bar();
+  const chip = screen.getByRole("button", { name: "dev to deploy" });
+  const item = (label: string) => screen.getByText(label).closest("button");
+
+  for (const key of [{ key: "ContextMenu" }, { key: "F10", shiftKey: true }]) {
+    chip.focus();
+    fireEvent.keyDown(chip, key);
+    expect(document.activeElement).toBe(item("common.action.rename"));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(item("common.action.delete"));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(item("common.action.rename"));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByText("common.action.rename")).toBeNull();
+    expect(document.activeElement).toBe(chip);
+  }
+
+  fireEvent.keyDown(chip, { key: "F10" });
+  expect(screen.queryByText("common.action.rename")).toBeNull();
 });
 
 test("the pair the panes are showing is marked", () => {
