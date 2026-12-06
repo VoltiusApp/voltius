@@ -1542,8 +1542,10 @@ impl<'a> Alter<'a> {
         let ctx = self.ctx;
         let details = &self.new.details;
         let named = |names: &[String]| names.iter().any(|n| ctx.same(n, &column.name));
-        let keyed = details.constraints.iter();
-        let keyed = keyed.any(|c| c.kind != ConstraintKind::Check && named(&c.columns));
+        let keyed = details
+            .constraints
+            .iter()
+            .any(|c| c.kind != ConstraintKind::Check && named(&c.columns));
         let indexed = details.indexes.iter().any(|i| {
             let written = i.definition.as_deref();
             named(&i.columns) || written.is_some_and(|d| mentions(ctx.engine, d, &column.name))
