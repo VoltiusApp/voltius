@@ -824,9 +824,8 @@
         "show": "Show in ER diagram",
         "layoutFailed": "Couldn't load the diagram layout.",
         "onlyMatches": "Only matches",
-        "addMatches": "Add",
-        "notShown_one": "{{n}} more not shown",
-        "notShown_other": "{{n}} more not shown"
+        "showMore_one": "Show {{n}} more",
+        "showMore_other": "Show {{n}} more"
       },
       "copyTable": {
         "title": "Copy table",

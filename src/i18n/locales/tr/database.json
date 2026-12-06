@@ -824,9 +824,8 @@
         "show": "ER diyagramında göster",
         "layoutFailed": "Diyagram yerleşimi yüklenemedi.",
         "onlyMatches": "Yalnızca eşleşenler",
-        "addMatches": "Ekle",
-        "notShown_one": "{{n}} tane daha gösterilmiyor",
-        "notShown_other": "{{n}} tane daha gösterilmiyor"
+        "showMore_one": "{{n}} tane daha göster",
+        "showMore_other": "{{n}} tane daha göster"
       },
       "copyTable": {
         "title": "Tabloyu kopyala",

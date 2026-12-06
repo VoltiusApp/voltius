@@ -323,7 +323,7 @@ export function ErCanvas({ layout, focused, matches, viewport, label, texts, onF
               node={node}
               focused={node.id === focused}
               match={!!matches?.has(node.id)}
-              dim={near ? !near.has(node.id) : !!matches && !matches.has(node.id)}
+              dim={hover ? !!near && !near.has(node.id) : !!matches && !matches.has(node.id)}
               more={texts.more(node.more)}
               openLabel={texts.open}
               events={events}

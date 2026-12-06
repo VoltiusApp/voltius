@@ -108,6 +108,15 @@ describe("databaseErStore", () => {
     expect(current()).toMatchObject({ selected: before, narrowed: null });
   });
 
+  it("keeps the earlier picks across a refresh of the same schema", async () => {
+    open("orders");
+    await loaded();
+    const before = current().selected;
+    store().narrow(tabId, [id("notes")]);
+    await loaded();
+    expect(current()).toMatchObject({ selected: [id("notes")], narrowed: before });
+  });
+
   it("forgets the earlier picks once the picks change by hand", async () => {
     open("orders");
     await loaded();

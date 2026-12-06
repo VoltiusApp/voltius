@@ -76,7 +76,6 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
   const layout = useMemo(() => base && moveNodes(base, offsets), [base, offsets]);
   const [focused, setFocused] = useState<string | null>(focus && erId(focus.schema, focus.table));
   const [find, setFind] = useState("");
-  const [current, setCurrent] = useState(0);
 
   const framed = useRef<{ base: ErLayout | null; summary: DbSchemaSnapshot | null }>({ base: null, summary: null });
   const found = useRef<string | null>(null);
@@ -110,28 +109,28 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
 
   const tables = useMemo(() => (state.summary ? erTables(state.summary) : []), [state.summary]);
   const query = find.trim();
-  const shown = useMemo(() => (layout ? findTables(layout.nodes, find) : []), [layout, find]);
+  const drawnMatches = (value: string) => (layout ? findTables(layout.nodes, value) : []);
+  const shown = drawnMatches(find);
   const all = useMemo(() => findTables(tables, find), [tables, find]);
   const offDiagram = useMemo(() => {
     const drawn = new Set(layout?.nodes.map((n) => n.id));
     return all.filter((item) => !drawn.has(item.id));
   }, [all, layout]);
-  const matches = useMemo(() => (query ? new Set(shown.map((n) => n.id)) : null), [query, shown]);
-  const at = shown.length > 0 ? Math.min(current, shown.length - 1) : -1;
+  const matches = query && all.length > 0 ? new Set(shown.map((n) => n.id)) : null;
+  const at = shown.findIndex((n) => n.id === focused);
   const go = (index: number, among: readonly ErNode[] = shown) => {
     if (among.length === 0) return;
-    const next = (index + among.length) % among.length;
-    setCurrent(next);
-    setFocused(among[next].id);
-    centre(among[next]);
+    const next = among[((index % among.length) + among.length) % among.length];
+    setFocused(next.id);
+    centre(next);
   };
+  const step = (by: 1 | -1) => go(at < 0 ? (by > 0 ? 0 : -1) : at + by);
   const onFind = (value: string) => {
     setFind(value);
-    setCurrent(0);
-    go(0, layout ? findTables(layout.nodes, value) : []);
+    go(0, drawnMatches(value));
   };
   const onFindKey = (e: KeyboardEvent) => {
-    if (e.key === "Enter") go(e.shiftKey ? at - 1 : at + 1);
+    if (e.key === "Enter") step(e.shiftKey ? -1 : 1);
     else if (e.key === "Escape" && find) onFind("");
     else return;
     e.preventDefault();
@@ -157,11 +156,16 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
 
   const waiting = running || (!dagre && !layoutError);
   const noDiagram = !layout || layout.nodes.length === 0 ? t(waiting ? "database.tools.er.reading" : "database.tools.er.empty") : null;
-  const button = (key: string, icon: string, label: string, run: () => void, reason: string | null, compact = true) => (
-    <ToolSmallButton data-er-action={key} icon={icon} compact={compact} label={label} blocked={reason} onRun={run} />
+  const button = (
+    key: string, icon: string, label: string, run: () => void, reason: string | null,
+    { compact = true, pressed }: { compact?: boolean; pressed?: boolean } = {},
+  ) => (
+    <ToolSmallButton data-er-action={key} icon={icon} compact={compact} pressed={pressed} label={label} blocked={reason} onRun={run} />
   );
+  const notFound = t("database.tools.er.notFound");
+  const pickBlocked = (running ? blocked : state.summary ? null : noDiagram) || null;
   const nothing = !!query && !!state.summary && all.length === 0;
-  const noStep = shown.length > 0 ? null : t("database.tools.er.notFound");
+  const noStep = shown.length > 0 ? null : notFound;
   const schemaLabel = t("database.diff.schema");
   const options = tree.tree?.schemas.map((s) => s.name) ?? [];
 
@@ -183,7 +187,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
       <ErTablePicker
         tables={tables}
         selected={state.selected ?? []}
-        blocked={running ? blocked : state.summary ? null : noDiagram}
+        blocked={pickBlocked}
         actions={{
           select: (ids, on) => store.select(tab.id, ids, on),
           all: () => store.selectAll(tab.id),
@@ -201,28 +205,26 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
       )}
       {query && (
         <>
-          {button("find-prev", "lucide:chevron-up", t("terminal.search.previousMatch"), () => go(at - 1), noStep)}
-          {button("find-next", "lucide:chevron-down", t("terminal.search.nextMatch"), () => go(at + 1), noStep)}
+          {button("find-prev", "lucide:chevron-up", t("terminal.search.previousMatch"), () => step(-1), noStep)}
+          {button("find-next", "lucide:chevron-down", t("terminal.search.nextMatch"), () => step(1), noStep)}
         </>
       )}
-      {(query || state.narrowed) && (
-        <ToolSmallButton
-          data-er-action="only-matches"
-          icon="lucide:filter"
-          label={t("database.tools.er.onlyMatches")}
-          pressed={!!state.narrowed}
-          blocked={!state.narrowed && all.length === 0 ? t("database.tools.er.notFound") : null}
-          onRun={toggleOnlyMatches}
-        />
+      {(query || state.narrowed) && button(
+        "only-matches",
+        "lucide:filter",
+        t("database.tools.er.onlyMatches"),
+        toggleOnlyMatches,
+        pickBlocked ?? (!state.narrowed && all.length === 0 ? notFound : null),
+        { compact: false, pressed: !!state.narrowed },
       )}
-      {nothing && <span data-er-not-found className="text-xs text-(--t-status-warning)">{t("database.tools.er.notFound")}</span>}
-      {offDiagram.length > 0 && (
-        <>
-          <span data-er-off-diagram className="text-xs text-(--t-text-dim)">
-            {t("database.tools.er.notShown", { count: offDiagram.length, n: formatNumber(offDiagram.length) })}
-          </span>
-          {button("add-matches", "lucide:plus", t("database.tools.er.addMatches"), addOffDiagram, null, false)}
-        </>
+      {nothing && <span data-er-not-found className="text-xs text-(--t-status-warning)">{notFound}</span>}
+      {offDiagram.length > 0 && button(
+        "show-more",
+        "lucide:plus",
+        t("database.tools.er.showMore", { count: offDiagram.length, n: formatNumber(offDiagram.length) }),
+        addOffDiagram,
+        pickBlocked,
+        { compact: false },
       )}
       <ToolbarButton
         data-er-action="keys"
@@ -252,7 +254,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
         setDrag({ key: dragKey, offsets: NO_OFFSETS });
         if (base) fit(base);
       }, noDiagram)}
-      {button("export", exported ? "lucide:check" : "lucide:image-down", t(exported ? "database.tools.er.exported" : "database.tools.er.export"), () => void exportSvg(), noDiagram, false)}
+      {button("export", exported ? "lucide:check" : "lucide:image-down", t(exported ? "database.tools.er.exported" : "database.tools.er.export"), () => void exportSvg(), noDiagram, { compact: false })}
       {button("refresh", "lucide:refresh-cw", t("database.table.refresh"), () => load(schema), blocked)}
     </div>
   );
@@ -295,7 +297,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
       <ToolFailed
         error={state.error}
         cancelled={t("database.tools.er.cancelled")}
-        retry={button("retry", "lucide:rotate-ccw", t("database.tools.tryAgain"), () => load(schema), blocked, false)}
+        retry={button("retry", "lucide:rotate-ccw", t("database.tools.tryAgain"), () => load(schema), blocked, { compact: false })}
       />
     );
   } else if (layoutError) {
@@ -303,7 +305,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
       <ToolFailed
         error={layoutError}
         failure={t("database.tools.er.layoutFailed")}
-        retry={button("retry-layout", "lucide:rotate-ccw", t("database.tools.tryAgain"), retryLayout, null, false)}
+        retry={button("retry-layout", "lucide:rotate-ccw", t("database.tools.tryAgain"), retryLayout, null, { compact: false })}
       />
     );
   } else if (state.hidden > 0 && state.selected) {

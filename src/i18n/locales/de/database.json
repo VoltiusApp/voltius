@@ -824,9 +824,8 @@
         "show": "Im ER-Diagramm zeigen",
         "layoutFailed": "Das Diagramm-Layout konnte nicht geladen werden.",
         "onlyMatches": "Nur Treffer",
-        "addMatches": "Hinzufügen",
-        "notShown_one": "{{n}} weitere nicht angezeigt",
-        "notShown_other": "{{n}} weitere nicht angezeigt"
+        "showMore_one": "{{n}} weitere zeigen",
+        "showMore_other": "{{n}} weitere zeigen"
       },
       "copyTable": {
         "title": "Tabelle kopieren",

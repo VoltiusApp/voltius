@@ -771,8 +771,7 @@
         "show": "在 ER 图中显示",
         "layoutFailed": "无法加载图表布局。",
         "onlyMatches": "仅匹配项",
-        "addMatches": "添加",
-        "notShown_other": "另有 {{n}} 个未显示"
+        "showMore_other": "再显示 {{n}} 个"
       },
       "copyTable": {
         "title": "复制表",

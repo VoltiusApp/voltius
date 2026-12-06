@@ -930,11 +930,10 @@
         "show": "Zobrazit v ER diagramu",
         "layoutFailed": "Rozvržení diagramu se nepodařilo načíst.",
         "onlyMatches": "Jen shody",
-        "addMatches": "Přidat",
-        "notShown_one": "{{n}} další nezobrazena",
-        "notShown_few": "{{n}} další nezobrazeny",
-        "notShown_many": "{{n}} dalších nezobrazeno",
-        "notShown_other": "{{n}} dalších nezobrazeno"
+        "showMore_one": "Zobrazit {{n}} další",
+        "showMore_few": "Zobrazit {{n}} další",
+        "showMore_many": "Zobrazit {{n}} dalších",
+        "showMore_other": "Zobrazit {{n}} dalších"
       },
       "copyTable": {
         "title": "Kopírovat tabulku",

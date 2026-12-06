@@ -877,10 +877,9 @@
         "show": "Mostrar no diagrama ER",
         "layoutFailed": "Não foi possível carregar a disposição do diagrama.",
         "onlyMatches": "Só resultados",
-        "addMatches": "Adicionar",
-        "notShown_one": "Mais {{n}} não mostrada",
-        "notShown_many": "Mais {{n}} não mostradas",
-        "notShown_other": "Mais {{n}} não mostradas"
+        "showMore_one": "Mostrar mais {{n}}",
+        "showMore_many": "Mostrar mais {{n}}",
+        "showMore_other": "Mostrar mais {{n}}"
       },
       "copyTable": {
         "title": "Copiar tabela",

@@ -930,11 +930,10 @@
         "show": "Показать на ER-диаграмме",
         "layoutFailed": "Не удалось загрузить раскладку диаграммы.",
         "onlyMatches": "Только совпадения",
-        "addMatches": "Добавить",
-        "notShown_one": "Ещё {{n}} не показана",
-        "notShown_few": "Ещё {{n}} не показаны",
-        "notShown_many": "Ещё {{n}} не показано",
-        "notShown_other": "Ещё {{n}} не показано"
+        "showMore_one": "Показать ещё {{n}}",
+        "showMore_few": "Показать ещё {{n}}",
+        "showMore_many": "Показать ещё {{n}}",
+        "showMore_other": "Показать ещё {{n}}"
       },
       "copyTable": {
         "title": "Копировать таблицу",

@@ -137,6 +137,11 @@ test("hovering a faded table lights its neighbours, and the fade comes back on l
   expect(node("invoices").hasAttribute("data-er-dim")).toBe(false);
   fireEvent.pointerLeave(node("invoices"));
   expect(node("invoices").hasAttribute("data-er-dim")).toBe(true);
+  const line = document.querySelector<SVGGElement>("[data-er-edge]")!;
+  fireEvent.pointerEnter(line);
+  expect(marked("data-er-dim")).toEqual([]);
+  fireEvent.pointerLeave(line);
+  expect(marked("data-er-dim")).toEqual(["invoices"]);
 });
 
 test("Escape clears the search, the fade and the counter, and leaves the focus where it was", async () => {
@@ -158,23 +163,45 @@ test("a search that matches nothing says so and greys out its actions", async ()
   expect(action("only-matches").getAttribute("aria-disabled")).toBe("true");
   expect(action("find-next").getAttribute("aria-disabled")).toBe("true");
   expect(marked("data-er-match")).toEqual([]);
+  expect(marked("data-er-dim")).toEqual([]);
   expect(document.querySelector("[data-er-count]")).toBeNull();
 });
 
-test("matching tables off the diagram are counted and added by their button, not by Enter", async () => {
+test("stepping carries on from the table Show more just focused", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  search("es");
+  expect(focusedNodes()).toEqual(["invoices"]);
+  fireEvent.click(action("show-more"));
+  await waitFor(() => expect(focusedNodes()).toEqual(["notes"]));
+  fireEvent.keyDown(findBox(), { key: "Enter" });
+  expect(focusedNodes()).toEqual(["invoices"]);
+});
+
+test("Only matches and Show more are greyed out while the diagram reads", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  search("es");
+  const tab = activeTab(useDatabaseStore.getState().sessions[ID]).id;
+  act(() => useDatabaseErStore.setState((s) => ({ diagrams: { ...s.diagrams, [tab]: { ...s.diagrams[tab], phase: "running" } } })));
+  for (const name of ["only-matches", "show-more"]) {
+    expect(action(name).getAttribute("aria-disabled")).toBe("true");
+    expect(action(name).getAttribute("title")).toBe("database.tools.er.reading");
+  }
+});
+
+test("matching tables off the diagram are counted and shown by their button, not by Enter", async () => {
   await drawn({ schema: "public", table: "orders" });
   const before = picked();
   search("notes");
-  expect(document.querySelector("[data-er-off-diagram]")?.textContent).toBe("database.tools.er.notShown");
+  expect(action("show-more").textContent).toBe("database.tools.er.showMore");
   expect(document.querySelector("[data-er-not-found]")).toBeNull();
   expect(document.querySelector("[data-er-count]")).toBeNull();
   fireEvent.keyDown(findBox(), { key: "Enter" });
   expect(picked()).toBe(before);
-  fireEvent.click(action("add-matches"));
+  fireEvent.click(action("show-more"));
   await waitFor(() => expect(nodes()).toContain("notes"));
   expect(nodes()).toHaveLength(4);
   expect(focusedNodes()).toEqual(["notes"]);
-  expect(document.querySelector("[data-er-off-diagram]")).toBeNull();
+  expect(action("show-more")).toBeNull();
 });
 
 test("Only matches narrows the diagram to the matches and gives the earlier picks back when turned off", async () => {

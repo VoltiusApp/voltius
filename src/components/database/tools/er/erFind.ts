@@ -10,6 +10,6 @@ export function findTables<T extends { table: string }>(items: readonly T[], que
   return items
     .map((item) => ({ item, rank: rank(item) }))
     .filter((entry) => entry.rank >= 0)
-    .sort((a, b) => a.rank - b.rank)
+    .sort((a, b) => a.rank - b.rank || a.item.table.length - b.item.table.length)
     .map((entry) => entry.item);
 }
