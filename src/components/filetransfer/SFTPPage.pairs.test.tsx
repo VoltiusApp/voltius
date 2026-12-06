@@ -9,6 +9,7 @@ type BarProps = { shown: PairEnds | null; renaming: string | null; onOpen: (pair
 const h = vi.hoisted(() => ({
   panes: {} as Record<string, PaneProps>,
   bar: null as BarProps | null,
+  windows: {} as Record<string, { panes: Record<string, PaneProps>; bar?: BarProps }>,
   connectFileBackend: vi.fn(),
   sftpClose: vi.fn(),
   missing: new Set<string>(),
@@ -23,6 +24,7 @@ vi.mock("react-i18next", () => ({
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ onDragDropEvent: async () => () => {} }),
+  Webview: { getByLabel: async () => null },
 }));
 vi.mock("@/lib/invoke", () => ({ invoke: vi.fn() }));
 vi.mock("@/services/sync", async (importOriginal) => ({
@@ -43,12 +45,14 @@ vi.mock("@/services/teamConnectionIds", () => ({ isTeamConnection: (id: string) 
 vi.mock("./SidePane", () => ({
   SidePane: (p: PaneProps & { side: string }) => {
     h.panes[p.side] = p;
+    inWindow().panes[p.side] = p;
     return null;
   },
 }));
 vi.mock("./SavedPairsBar", () => ({
   SavedPairsBar: (p: BarProps) => {
     h.bar = p;
+    inWindow().bar = p;
     return null;
   },
 }));
@@ -58,6 +62,7 @@ vi.mock("./InternalDragGhost", () => ({ InternalDragGhost: () => null }));
 vi.mock("./editor/TabDragGhost", () => ({ TabDragGhost: () => null }));
 
 import SFTPPage from "./SFTPPage";
+import { WorkspaceWindowContext, createWindowScope, disposeWindowScope, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { savedPairs } from "@/services/sftpPairs";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 
@@ -73,6 +78,10 @@ const devToDeploy: SavedPair = {
   left: { kind: "remote", connectionId: "dev", path: "/srv/app" },
   right: { kind: "remote", connectionId: "deploy", path: "/opt/app" },
 };
+function inWindow() {
+  const id = useWorkspaceWindow()?.id ?? "main";
+  return (h.windows[id] ??= { panes: {} });
+}
 const open = (pair: SavedPair, hosts: Record<"left" | "right", HostChoice>) => act(async () => { h.bar!.onOpen(pair, hosts); });
 const phase = (side: "left" | "right") => h.panes[side].phase;
 const saveButton = () => screen.getByTitle(/^fileTransfer\.pairs\./) as HTMLButtonElement;
@@ -80,6 +89,7 @@ const saveButton = () => screen.getByTitle(/^fileTransfer\.pairs\./) as HTMLButt
 beforeEach(() => {
   h.panes = {};
   h.bar = null;
+  h.windows = {};
   h.missing = new Set();
   h.gates = new Map();
   h.teamIds = new Set();
@@ -197,4 +207,26 @@ test("a team host on either side cannot be saved in a pair", async () => {
   fireEvent.click(saveButton());
 
   expect(savedPairs(useSftpPairsStore.getState().rows)).toEqual([]);
+});
+
+test("a pair opened in a secondary window connects that window's panes, not the main window's", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1").mockResolvedValueOnce("s2");
+  const scope = createWindowScope("w2", document);
+  try {
+    render(<>
+      <SFTPPage />
+      <WorkspaceWindowContext.Provider value={scope}><SFTPPage /></WorkspaceWindowContext.Provider>
+    </>);
+
+    await act(async () => { h.windows.w2.bar!.onOpen(devToDeploy, { left: remote("dev"), right: remote("deploy") }); });
+
+    expect(h.windows.w2.panes.left.phase).toMatchObject({ tag: "connected", sftpId: "s1", cwd: "/srv/app" });
+    expect(h.windows.w2.panes.right.phase).toMatchObject({ tag: "connected", sftpId: "s2", cwd: "/opt/app" });
+    expect(h.windows.main.panes.left.phase).toEqual({ tag: "picking" });
+    expect(h.windows.main.panes.right.phase).toEqual({ tag: "picking" });
+    expect(h.windows.main.bar!.shown).toBeNull();
+  } finally {
+    cleanup();
+    disposeWindowScope("w2");
+  }
 });
