@@ -15,11 +15,10 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "@voltius/ui": ["src/plugins/ui.ts"],
-      "@voltius/tools": ["src/plugins/toolSurface/index.ts"]
+      "@/*": ["./src/*"],
+      "@voltius/ui": ["./src/plugins/ui.ts"],
+      "@voltius/tools": ["./src/plugins/toolSurface/index.ts"]
     }
   },
   "include": ["src"]

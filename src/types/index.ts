@@ -384,9 +384,16 @@ export type ContainerEngine = "docker" | "podman";
 
 export type ContainerTarget =
   | { kind: "docker"; containerId: string; lxcVmid?: number; engine?: ContainerEngine }
-  | { kind: "lxc"; vmid: number };
+  | { kind: "lxc"; vmid: number }
+  | { kind: "kubernetes"; namespace: string; pod: string; container: string; lxcVmid?: number };
 
 export type ContainerExec = ContainerTarget & { parentSessionId: string };
+
+export interface KubernetesPodRef {
+  namespace: string;
+  pod: string;
+  container: string;
+}
 
 /** A vault option for context menu move/copy actions. id is the stored team ID or "personal". */
 export interface VaultOption {

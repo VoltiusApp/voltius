@@ -1,4 +1,5 @@
 import { VAULT_MANAGER_BITS, isPrimaryOwner } from "@/services/permissions";
+import type { Translate } from "@/i18n/translate";
 
 /** What a vault-admin surface acts on. Mirrors `VaultDetail` in VaultsSection. */
 export interface VaultAdminTarget {
@@ -87,7 +88,7 @@ export function vaultAdminCapabilities(
  */
 export function makePrivateMemberMessage(
   memberCount: number,
-  t: (key: string, vars?: { count: number }) => string,
+  t: Translate,
   keys: { others: string; alone: string },
 ): string {
   return memberCount > 1 ? t(keys.others, { count: memberCount - 1 }) : t(keys.alone);

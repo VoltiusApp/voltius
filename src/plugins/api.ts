@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ConnectionType, ContainerEngine, SerialConnectParams } from "@/types";
+import type { ConnectionType, ContainerEngine, KubernetesPodRef, SerialConnectParams } from "@/types";
 import type { AppTheme } from "@/themes/types";
 import type { Locale } from "@/stores/localeStore";
 import type { PluginAuditAction } from "@/services/auditContext";
@@ -415,12 +415,9 @@ export interface RightPanelSection {
  *  union — runtime.ts's translator switch is exhaustively checked against that
  *  union, so adding a member here without a matching host variant is a type
  *  error, not a silent no-op at runtime. */
-export type PluginMobileNavEntry = {
-  kind: "docker-logs";
-  sessionId: string;
-  containerId: string;
-  containerName: string;
-};
+export type PluginMobileNavEntry =
+  | { kind: "docker-logs"; sessionId: string; containerId: string; containerName: string }
+  | { kind: "kubernetes-logs"; sessionId: string; pod: KubernetesPodRef; previous: boolean };
 
 /** Props the host passes into a registered mobile screen's `render`. Extra
  *  navigation params (e.g. docker-logs' containerId/containerName) ride along
@@ -554,6 +551,12 @@ export interface HostStreamHandle {
   /** Settles once the command ends; stdout/stderr are empty, they went to the handlers. */
   done: Promise<HostExecResult>;
   cancel(): void;
+}
+
+/** A shell in a pod of the session's current kubectl context, in a new terminal tab.
+ *  GATED (host:exec): it runs `kubectl exec` on the session's machine. Returns the tab's session id. */
+export interface KubernetesAPI {
+  exec: { open(sessionId: string, pod: KubernetesPodRef): Promise<string> };
 }
 
 /** Commands on a session's machine, on their own channel. GATED (host:exec).
@@ -1362,6 +1365,9 @@ export interface PluginAPI {
 
   // Commands on a session's machine — GATED (host:exec).
   host: HostAPI;
+
+  // A pod shell in a terminal tab — GATED (host:exec).
+  kubernetes: KubernetesAPI;
 
   proxmox: ProxmoxAPI;
 

@@ -106,15 +106,26 @@ export function SqlEditor({ sessionId, viewRef, fontSize, wrap = false, classNam
   );
 }
 
-export function SqlPreview({ engine, text, fontSize }: { engine: DatabaseEngine; text: string; fontSize?: string }) {
+export function SqlPreview({ engine, text, fontSize, maxHeight }: { engine: DatabaseEngine; text: string; fontSize?: string; maxHeight?: string }) {
   const themeExt = useCmTheme();
   const extensions = useMemo(
     () => [...themeExt, sql({ dialect: DIALECTS[engine], upperCaseKeywords: true }), EditorView.lineWrapping, ...sizeTheme(fontSize)],
     [themeExt, engine, fontSize],
   );
+  const fit = maxHeight !== undefined;
   return (
-    <div className="relative flex-1 min-h-0">
-      <CodeMirror className="absolute inset-0" value={text} extensions={extensions} editable={false} readOnly height="100%" theme="none" basicSetup={{ highlightActiveLine: false, highlightActiveLineGutter: false }} />
+    <div className={fit ? "relative" : "relative flex-1 min-h-0"}>
+      <CodeMirror
+        className={fit ? undefined : "absolute inset-0"}
+        value={text}
+        extensions={extensions}
+        editable={false}
+        readOnly
+        height={fit ? undefined : "100%"}
+        maxHeight={maxHeight}
+        theme="none"
+        basicSetup={{ highlightActiveLine: false, highlightActiveLineGutter: false }}
+      />
     </div>
   );
 }

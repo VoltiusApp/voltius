@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DbColumnNode, DbEvent, DbRowFilter, DbRowsChunk, DbRisk, DbRowsRequest, DbSchemaTree, DbTxState, DbValue } from "@/services/database";
+import type { DbColumnNode, DbEvent, DbIncomingKey, DbRowFilter, DbRowsChunk, DbRisk, DbRowsRequest, DbSchemaTree, DbTxState, DbValue } from "@/services/database";
 import type { TerminalSession } from "@/types";
 
 const db = vi.hoisted(() => ({
@@ -23,6 +23,7 @@ const db = vi.hoisted(() => ({
   dbTableRows: vi.fn(),
   dbTableCount: vi.fn(async (): Promise<number | null> => null),
   dbTableQueryText: vi.fn(async (): Promise<string> => ""),
+  dbTableReferences: vi.fn(async (): Promise<DbIncomingKey[]> => []),
   dbTableValues: vi.fn(),
 }));
 vi.mock("@/services/database", () => db);
@@ -584,7 +585,7 @@ describe("databaseStore", () => {
     it("stages on the query tab while a tool's tab is active", async () => {
       loaded();
       const query = state().id;
-      const tool = store().addTab(ID, { name: "Import", tool: { kind: "import", table: null } });
+      const tool = store().addTab(ID, { name: "Import", tool: { kind: "import", table: null, schema: null } });
       db.dbPreviewChanges.mockResolvedValueOnce([] as never);
       const summary = await store().stageRequested(ID, [{ kind: "delete", key: { id: 1 } }], false);
       expect(summary.pending).toBe(1);
@@ -596,7 +597,7 @@ describe("databaseStore", () => {
     it("plans staged changes against the query tab's database, not an active tool tab's", async () => {
       loaded();
       const query = state().id;
-      store().addTab(ID, { name: "Import", tool: { kind: "import", table: null }, database: "billing" });
+      store().addTab(ID, { name: "Import", tool: { kind: "import", table: null, schema: null }, database: "billing" });
       useDatabaseStore.setState((s) => ({
         sessions: { ...s.sessions, [ID]: { ...s.sessions[ID], schemas: { ...s.sessions[ID].schemas, billing: { tree: { schemas: [] }, loading: false, error: null } } } },
       }));
@@ -933,6 +934,88 @@ describe("databaseStore", () => {
       expect(state().detailsError).toBeNull();
     });
 
+    describe("relations", () => {
+      const ref = { schema: "public", table: "orders" };
+      const details = { columns: [], indexes: [], constraints: [], comment: null, ddl: "" };
+      const references: DbIncomingKey[] = [{
+        schema: "public",
+        table: "invoices",
+        key: {
+          name: "invoices_order_id_fkey", kind: "foreign_key", columns: ["order_id"], definition: "",
+          references: { schema: "public", table: "orders", columns: ["id"], on_delete: "CASCADE", on_update: null },
+        },
+      }];
+
+      beforeEach(() => {
+        db.dbDescribeTable.mockResolvedValue(details);
+        db.dbTableReferences.mockResolvedValue(references);
+        db.dbSchema.mockResolvedValue({ schemas: [] });
+      });
+
+      it("reads incoming keys only once Relations shows, with the details, once", async () => {
+        await store().openTable(ID, ref, "structure");
+        expect(db.dbTableReferences).not.toHaveBeenCalled();
+        await store().setTableView(ID, "relations");
+        expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
+        expect(db.dbTableReferences).toHaveBeenCalledWith(ID, null, ref);
+        expect(state()).toMatchObject({ view: "relations", details, references, referencesError: null, detailsLoading: false });
+        await store().setTableView(ID, "ddl");
+        await store().setTableView(ID, "relations");
+        await store().loadTableView(ID);
+        expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
+        expect(db.dbTableReferences).toHaveBeenCalledTimes(1);
+        await store().loadTableView(ID, true);
+        expect(db.dbDescribeTable).toHaveBeenCalledTimes(2);
+        expect(db.dbTableReferences).toHaveBeenCalledTimes(2);
+      });
+
+      it("a refresh on another view drops the incoming keys, read again when Relations shows", async () => {
+        await store().openTable(ID, ref, "relations");
+        await store().setTableView(ID, "structure");
+        expect(state().references).toEqual(references);
+        await store().loadTableView(ID, true);
+        expect(db.dbDescribeTable).toHaveBeenCalledTimes(2);
+        expect(db.dbTableReferences).toHaveBeenCalledTimes(1);
+        expect(state()).toMatchObject({ details, references: null, referencesError: null });
+        await store().setTableView(ID, "relations");
+        expect(db.dbTableReferences).toHaveBeenCalledTimes(2);
+        expect(db.dbDescribeTable).toHaveBeenCalledTimes(2);
+        expect(state().references).toEqual(references);
+      });
+
+      it("opened on Relations, reads the details and incoming keys together", async () => {
+        await store().openTable(ID, ref, "relations");
+        expect(db.dbDescribeTable).toHaveBeenCalledTimes(1);
+        expect(db.dbTableReferences).toHaveBeenCalledTimes(1);
+        expect(state()).toMatchObject({ details, references, detailsLoading: false });
+      });
+
+      it("a failed read of incoming keys keeps the details, and dismissing clears it", async () => {
+        db.dbTableReferences.mockRejectedValueOnce(new Error("permission denied"));
+        await store().openTable(ID, ref, "relations");
+        expect(state().referencesError?.message).toBe("permission denied");
+        expect(state()).toMatchObject({ details, detailsError: null, references: null, detailsLoading: false });
+        await store().loadTableView(ID);
+        expect(db.dbTableReferences).toHaveBeenCalledTimes(1);
+        store().dismissDetailsError(ID);
+        expect(state().referencesError).toBeNull();
+        expect(state().details).toEqual(details);
+      });
+
+      it("reads incoming keys when Relations was picked while the details were loading", async () => {
+        let finish: (d: typeof details) => void = () => {};
+        db.dbDescribeTable.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+        const opening = store().openTable(ID, ref, "structure");
+        await vi.waitFor(() => expect(state().detailsLoading).toBe(true));
+        await store().setTableView(ID, "relations");
+        expect(db.dbTableReferences).not.toHaveBeenCalled();
+        finish(details);
+        await opening;
+        expect(db.dbTableReferences).toHaveBeenCalledTimes(1);
+        expect(state()).toMatchObject({ details, references, detailsLoading: false });
+      });
+    });
+
     it("reads a table's details after its first rows on Data, once, for the grid's foreign-key marks", async () => {
       tables({ "public.orders": 1 });
       const details = { columns: [], indexes: [], constraints: [], comment: null, ddl: "" };
@@ -1113,7 +1196,7 @@ describe("databaseStore", () => {
   describe("tool tabs", () => {
     const orders = { schema: "public", table: "orders" };
     const tabs = () => session().tabs;
-    const openTool = () => store().addTab(ID, { name: "Import", tool: { kind: "import", table: orders } });
+    const openTool = () => store().addTab(ID, { name: "Import", tool: { kind: "import", table: orders, schema: null } });
 
     it("a running tool marks its tab running, so the connection is busy and closing asks first", () => {
       const id = openTool();
@@ -1140,7 +1223,7 @@ describe("databaseStore", () => {
       flushDrafts();
       useDatabaseStore.setState({ sessions: {} });
       store().ensure(ID, "postgres");
-      expect(tabs().find((t) => t.id === id)?.tool).toEqual({ kind: "import", table: { schema: "public", table: "users" } });
+      expect(tabs().find((t) => t.id === id)?.tool).toEqual({ kind: "import", table: { schema: "public", table: "users" }, schema: null });
     });
 
     it("reloadTable reloads the schema and every open tab on that table", async () => {
@@ -1171,7 +1254,7 @@ describe("databaseStore", () => {
       expect(state()).toMatchObject({ name: "Import CSV", tool: { kind: "import", table: null } });
       store().openTool(ID, "import", { table: orders });
       expect(tabs().map((t) => t.name)).toEqual(["Query 1", "Import CSV", "Import CSV · orders"]);
-      expect(state().tool).toEqual({ kind: "import", table: orders });
+      expect(state().tool).toEqual({ kind: "import", table: orders, schema: null });
     });
 
     it("openTool runs on the active tab's database unless told another", () => {
@@ -1186,7 +1269,7 @@ describe("databaseStore", () => {
     it("keeps its tool in the saved draft, and reads a draft saved before tools as none", () => {
       store().openTool(ID, "import", { table: orders });
       const draft = pickDraft(state());
-      expect(draft.tool).toEqual({ kind: "import", table: orders });
+      expect(draft.tool).toEqual({ kind: "import", table: orders, schema: null });
       const { tool: _, ...old } = { ...draft, id: "old" };
       useDatabaseStore.setState({ sessions: {} });
       useDatabaseWorkbenchStore.setState({ drafts: { c1: { tabs: [old as DbTabDraft], activeTabId: "old" } } });

@@ -215,7 +215,7 @@ mod tests {
     }
 
     #[test]
-    fn embeds_exactly_the_five_first_party_plugin_folders() {
+    fn embeds_exactly_the_six_first_party_plugin_folders() {
         let mut ids: Vec<&str> = SEEDED_PLUGINS.iter().map(|(id, _)| *id).collect();
         ids.sort();
         assert_eq!(
@@ -223,6 +223,7 @@ mod tests {
             vec![
                 "docker",
                 "gist-sync",
+                "kubernetes",
                 "monitoring",
                 "process-manager",
                 "proxmox"
@@ -237,6 +238,7 @@ mod tests {
             vec![
                 "docker",
                 "gist-sync",
+                "kubernetes",
                 "monitoring",
                 "process-manager",
                 "proxmox"

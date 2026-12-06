@@ -1,3 +1,5 @@
+import type { Translate } from "@/i18n/translate";
+
 /**
  * The auto-lock choices, shared by the settings control that changes them and
  * the account menu that reports the current one — one list, one set of labels.
@@ -13,8 +15,6 @@ const TIMEOUT_LABEL_KEYS: Record<string, string> = {
   "60": "1h",
   "240": "4h",
 };
-
-type Translate = (key: string, options?: { count: number }) => string;
 
 export function sessionTimeoutValue(minutes: number | null): string {
   return minutes === null ? "never" : String(minutes);

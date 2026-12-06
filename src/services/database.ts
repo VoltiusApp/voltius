@@ -179,7 +179,7 @@ export function dbImportTable(args: {
   return invokeWithProgress("db_import_table", args);
 }
 
-/** Stops an import, dump, restore or comparison by its run id; a late cancel of the session would fail a committed write. */
+/** Stops a tool run by its run id; a late cancel of the session would fail a committed write. */
 export function dbToolCancel(runId: string): Promise<void> {
   return invoke("db_tool_cancel", { runId });
 }
@@ -257,13 +257,19 @@ export type DbSchemaChange =
   | { kind: "viewRebuilt"; reads: string };
 export type DbDiffNote =
   | { kind: "sqliteRebuild" }
+  | { kind: "sqliteRebuildLoses"; features: string[] }
   | { kind: "generatedColumn" }
   | { kind: "unnamedConstraint" }
   | { kind: "indexNotRebuilt"; name: string; method: string }
   | { kind: "notNullOnExistingRows"; column: string }
   | { kind: "addNotNullWithoutDefault"; column: string }
   | { kind: "dropsColumnData"; column: string }
-  | { kind: "typeMissing"; name: string };
+  | { kind: "typeMissing"; name: string }
+  | { kind: "implicitCommit" }
+  | { kind: "dependentViews"; views: string[] }
+  | { kind: "renameThenChange"; column: string }
+  | { kind: "referencingTypeMismatch"; table: string; column: string }
+  | { kind: "referencedFromOtherSchemas"; tables: string[] };
 export type DbNoSqlReason = { kind: "differentEngines"; source: DatabaseEngine; target: DatabaseEngine };
 export interface DbDiffEntry {
   kind: DbDiffKind;
@@ -476,6 +482,10 @@ export interface DbColumnDetail {
   /** Identity, auto-increment or computed clause, as the engine spells it. */
   extra: string | null;
   comment: string | null;
+  /** MySQL and MariaDB only: its `CHARACTER SET … COLLATE …` clause, when not its table's default. */
+  collation: string | null;
+  /** `default` as SQL, which MySQL's catalog does not keep. */
+  default_expression: string | null;
 }
 export interface DbIndexDetail {
   name: string;
@@ -488,12 +498,15 @@ export interface DbIndexDetail {
   filter: string | null;
 }
 export type DbConstraintKind = "primary_key" | "unique" | "foreign_key" | "check" | "exclusion";
+export interface DbConstraintTarget {
+  schema: string; table: string; columns: string[]; on_delete: string | null; on_update: string | null;
+}
 export interface DbConstraintDetail {
   name: string | null;
   kind: DbConstraintKind;
   columns: string[];
   definition: string;
-  references: { schema: string; table: string; columns: string[] } | null;
+  references: DbConstraintTarget | null;
 }
 export interface DbTableDetails {
   columns: DbColumnDetail[];
@@ -507,6 +520,87 @@ export function dbDescribeTable(
   sessionId: string, database: string | null, table: { schema: string; table: string },
 ): Promise<DbTableDetails> {
   return invoke("db_describe_table", { sessionId, database, table });
+}
+
+export interface DbIncomingKey { schema: string; table: string; key: DbConstraintDetail }
+
+export function dbTableReferences(
+  sessionId: string, database: string | null, table: { schema: string; table: string },
+): Promise<DbIncomingKey[]> {
+  return invoke("db_table_references", { sessionId, database, table });
+}
+
+/** `original`: the index of what it edits in the described table's details; null when new. */
+export interface DbDesignColumn {
+  original: number | null;
+  name: string;
+  typeName: string;
+  nullable: boolean;
+  default: string | null;
+  identity: boolean;
+  comment: string | null;
+}
+export interface DbDesignConstraint {
+  original: number | null;
+  kind: DbConstraintKind;
+  name: string | null;
+  columns: string[];
+  references: DbConstraintTarget | null;
+  expression: string | null;
+}
+export interface DbDesignIndex { original: number | null; name: string; columns: string[]; unique: boolean }
+/** `original`: the edited table's current name, null to create it; `baseDdl`: its `ddl` when it was described. */
+export interface DbTableDesign {
+  table: DbTableName;
+  original: string | null;
+  baseDdl: string | null;
+  comment: string | null;
+  columns: DbDesignColumn[];
+  constraints: DbDesignConstraint[];
+  indexes: DbDesignIndex[];
+}
+export interface DbRename { what: "table" | "column" | "constraint" | "index"; from: string; to: string }
+/** `blocked`: why it can't run; `alsoChanges`: other tables whose foreign keys it rebuilds; `script`: `statements` as run by hand. */
+export interface DbDesignPlan {
+  statements: string[];
+  script: string[];
+  renames: DbRename[];
+  changes: DbSchemaChange[];
+  notes: DbDiffNote[];
+  alsoChanges: DbTableName[];
+  transactional: boolean;
+  rebuild: boolean;
+  blocked: DbDiffNote | null;
+}
+/** `error`: why a run without a transaction stopped after `done` statements, leaving `remaining`. */
+export interface DbDesignOutcome { done: number; error: string | null; remaining: string[] }
+
+export function dbDesignPlan(sessionId: string, database: string | null, design: DbTableDesign): Promise<DbDesignPlan> {
+  return invoke("db_design_plan", { sessionId, database, design });
+}
+
+/** Plans again and refuses unless it gives `statements`; `dbToolCancel(runId)` stops it. */
+export function dbDesignApply(
+  sessionId: string, database: string | null, design: DbTableDesign, statements: string[], runId: string,
+): Promise<DbDesignOutcome> {
+  return invoke("db_design_apply", { sessionId, database, design, statements, runId });
+}
+
+export interface DbSnapshotObject { table: DbTableName; view: boolean; details: DbTableDetails }
+export interface DbSchemaSnapshot {
+  engine: DatabaseEngine;
+  schema: string;
+  objects: DbSnapshotObject[];
+  types: string[];
+}
+export interface DbSnapshotProgress { objectsDone: number; objects: number; current: string | null }
+
+/** Reads every table and view of a schema; a null schema is the engine's default. */
+export function dbSchemaSnapshot(args: {
+  sessionId: string; database: string | null; schema: string | null; runId: string;
+  onProgress: (progress: DbSnapshotProgress) => void;
+}): Promise<DbSchemaSnapshot> {
+  return invokeWithProgress("db_schema_snapshot", args);
 }
 
 export interface DbObjectRef {

@@ -9,10 +9,12 @@ import { tableLabel } from "@/lib/database/sql";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { ImportTool } from "./import/ImportTool";
 import { DumpTool } from "./dump/DumpTool";
+import { ErDiagramTool } from "./er/ErDiagramTool";
 import { RestoreTool } from "./restore/RestoreTool";
 import { DataDiffTool } from "./diff/DataDiffTool";
 import { SchemaDiffTool } from "./diff/SchemaDiffTool";
 import { CopyTool } from "./copy/CopyTool";
+import { NewTableTool } from "./design/NewTableTool";
 import { toolDatabase } from "./shared/toolDatabase";
 
 export interface ToolViewProps {
@@ -26,12 +28,13 @@ export interface ToolViewProps {
 
 export const TOOL_VIEWS: Record<DbToolKind, ComponentType<ToolViewProps>> = {
   import: ImportTool, dump: DumpTool, restore: RestoreTool, "schema-diff": SchemaDiffTool, "data-diff": DataDiffTool, "copy-table": CopyTool,
+  "new-table": NewTableTool, "er-diagram": ErDiagramTool,
 };
 
 export function toolTabHeading(t: TFunction, session: DbSessionState, tab: DbQueryTab) {
   if (!tab.tool) return null;
   const tool = DB_TOOLS[tab.tool.kind];
-  const table = tab.tool.table && tableLabel(session.engine, tab.tool.table);
+  const table = tab.tool.table ? tableLabel(session.engine, tab.tool.table) : tab.tool.schema;
   return { kind: tab.tool.kind, tool, title: t(tool.labelKey), detail: [table, toolDatabase(session, tab)].filter(Boolean).join(" · ") };
 }
 

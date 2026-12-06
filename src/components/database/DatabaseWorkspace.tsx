@@ -183,7 +183,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
             <ToolTabView sessionId={sessionId} session={session} connection={connection} connected={connected} />
           ) : tab.table && tab.view !== "data" ? (
             <div className={`relative flex flex-col flex-1 min-h-0 ${CARD_PANE}`}>
-              <TableDetailsView sessionId={sessionId} session={session} layout="table" />
+              <TableDetailsView sessionId={sessionId} session={session} layout="table" connection={connection} />
             </div>
           ) : (
             <ResultsPane sessionId={sessionId} session={session} connection={connection} />
@@ -378,8 +378,8 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
   const setTableView = useDatabaseStore((s) => s.setTableView);
   const loadTableView = useDatabaseStore((s) => s.loadTableView);
   const openTableAsQuery = useDatabaseStore((s) => s.openTableAsQuery);
-  const views = useTableViewOptions();
   const tab = activeTab(session);
+  const views = useTableViewOptions(session);
   const running = isRunning(tab);
   const loading = tab.view === "data" ? !tab.result && tab.browse?.loadingSince != null : tab.detailsLoading;
   return (

@@ -1,8 +1,14 @@
+import type { TFunction } from "i18next";
 import type {
   DbConstraintDetail, DbIndexDetail, DbObjectRef, DbRoutineNode, DbSchemaNode, DbSchemaTree, DbSequenceNode, DbTableDetails, DbTableNode, DbTriggerNode,
 } from "@/services/database";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import type { TableRef } from "./sql";
+
+export const ruleLabels = (t: TFunction, onDelete: string | null | undefined, onUpdate: string | null | undefined): string[] => [
+  onDelete && t("database.table.relations.onDelete", { rule: onDelete }),
+  onUpdate && t("database.table.relations.onUpdate", { rule: onUpdate }),
+].filter((label): label is string => !!label);
 
 export type SchemaObject =
   | { kind: "table" | "view"; schema: string; node: DbTableNode }

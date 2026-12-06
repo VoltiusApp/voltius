@@ -44,14 +44,14 @@ test("an active chip is tinted and bordered, an inactive one is not", () => {
   const active = screen.getByRole("button");
   expect(active.style.color).toBe("rgb(52, 211, 153)");
   expect(active.getAttribute("aria-pressed")).toBe("true");
-  expect(active.style.border).toBe("1px solid color-mix(in srgb, rgb(52, 211, 153) 60%, transparent)");
+  expect(active.style.border).toBe("1px solid color-mix(in srgb, rgb(52, 211, 153) 60%, transparent 40%)");
   cleanup();
 
   render(<RoleToggleChip name="editor" active={false} onClick={() => {}} />);
   const inactive = screen.getByRole("button");
   expect(inactive.style.color).toBe("var(--t-text-dim)");
   expect(inactive.getAttribute("aria-pressed")).toBe("false");
-  expect(inactive.style.background).toBe("transparent");
+  expect(inactive.style.backgroundColor).toBe("transparent");
 });
 
 test("only the chip variants carry a tick, and only when active", () => {

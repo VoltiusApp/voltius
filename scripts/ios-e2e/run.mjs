@@ -601,10 +601,11 @@ if (STORE) {
   await step("store-seed", async () => {
     await toWeb();
     await driver.setTimeout({ script: 120000 });
-    const seeded = await driver.executeAsync((done) => {
+    // execute() waits for the promise the script returns (webdriverio 10 dropped executeAsync).
+    const seeded = await driver.execute(async () => {
       const f = window.__voltiusDemoSeed;
-      if (!f) return done("no __voltiusDemoSeed: build without VITE_DEMO_SEED=1?");
-      f().then(done, (e) => done(`seed failed: ${e}`));
+      if (!f) return "no __voltiusDemoSeed: build without VITE_DEMO_SEED=1?";
+      return f().catch((e) => `seed failed: ${e}`);
     });
     if (!/^seeded/.test(seeded)) throw new Error(seeded);
     return seeded;

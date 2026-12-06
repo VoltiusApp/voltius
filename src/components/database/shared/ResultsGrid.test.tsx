@@ -15,6 +15,7 @@ import type { DbValue } from "@/services/database";
 import type { GridRow } from "@/lib/database/editing";
 import { listRowSurface } from "@/components/shared/ListGrid";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
+import { fakeElementSize } from "@/test/elementSize";
 import { ResultsGrid, widestRowNumber, type GridEditor } from "./ResultsGrid";
 
 const columns = [{ name: "id", type_name: "int4" }, { name: "user_id", type_name: "int4" }, { name: "paid", type_name: "bool" }];
@@ -60,15 +61,14 @@ const renderEditable = (extra: Partial<GridEditor> = {}, shown = saved, footer?:
 const cellAt = (row: number, col: number) => screen.getAllByRole("row")[row].children[col + 1] as HTMLElement;
 const chord = (key: string) => ({ key, ctrlKey: true });
 
-const sizes: { mockRestore: () => void }[] = [];
+let restoreSize = () => {};
 beforeEach(() => {
-  sizes.push(vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(800));
-  sizes.push(vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(600));
+  restoreSize = fakeElementSize(800, 600);
   useToggleSettingsStore.setState({ values: {} });
 });
 afterEach(() => {
   cleanup();
-  sizes.splice(0).forEach((s) => s.mockRestore());
+  restoreSize();
 });
 
 test("numbers rows by their place in the result; a new row has none", () => {

@@ -18,6 +18,7 @@ import { ParticipantsRatioNotice } from "./ParticipantsRatioNotice";
 import { ContextMenu } from "@/components/shared/ContextMenu";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { usePeerResolver } from "@/services/peerName";
+import type { Translate } from "@/i18n/translate";
 
 interface PeopleTabProps {
   session: InviteSession;
@@ -109,7 +110,7 @@ function PersonRow({
   onUninvite?: () => void;
   /** Drops the person from Recent. Absent on rows that aren't ours to delete. */
   onForget?: () => void;
-  t: (key: string, opts?: Record<string, unknown>) => string;
+  t: Translate;
 }) {
   const { target, isStranger, isOnline, onContextMenu } = entry;
   const peer = usePeerResolver();

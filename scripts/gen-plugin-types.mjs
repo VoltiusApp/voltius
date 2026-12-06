@@ -39,6 +39,7 @@ const preamble = [
   extract(types, "SerialConnectParams"),
   extract(types, "JumpHost"),
   extract(types, "ContainerEngine"),
+  extract(types, "KubernetesPodRef"),
   extract(themes, "TerminalTheme"),
   extract(themes, "UITheme"),
   extract(themes, "AppTheme"),
