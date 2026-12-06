@@ -16,8 +16,8 @@ rusqlite = { version = "0.43", features = ["bundled", "column_decltype"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# 0.13's rustls backend hard-links aws-lc-rs; 0.12 stays on ring (rustls 0.21).
-tiberius = { version = "0.12.3", default-features = false, features = ["tds73", "rustls", "chrono"] }
+# 0.13 links aws-lc-rs as its fallback provider; connect() installs ring first.
+tiberius = { version = "0.13.0", default-features = false, features = ["tds73", "rustls", "chrono"] }
 tokio = { version = "1", features = ["rt", "macros", "net", "io-util", "time", "sync"] }
 tokio-postgres = "0.7.19"
 tokio-postgres-rustls = { version = "0.14", default-features = false }

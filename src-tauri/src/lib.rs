@@ -151,6 +151,9 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     linux_gfx::apply_startup_workarounds();
 
+    // ring and aws-lc-rs are both compiled in (tiberius), so rustls has no implicit default provider.
+    tls::install_ring_provider();
+
     // Tauri's default async runtime uses tokio's default worker-thread stack,
     // which on Windows is too small for process_kill's call chain (sysinfo
     // refresh / russh channel I/O) and overflows the stack

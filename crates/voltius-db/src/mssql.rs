@@ -2,14 +2,9 @@ use crate::monitor::APPLICATION_NAME;
 use crate::net::dial;
 use crate::session::{Canceller, Driver, Gate, Out, TxStatus};
 use crate::value::rounded;
-use crate::{
-    scratch_dir, BoxedStream, Column, ConnectOptions, DbError, DbErrorKind, TlsMode, Transport,
-    Value,
-};
+use crate::{BoxedStream, Column, ConnectOptions, DbError, DbErrorKind, TlsMode, Transport, Value};
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime};
 use futures_util::TryStreamExt;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 use tiberius::numeric::Numeric;
 use tiberius::{
     AuthMethod, Client, ColumnData, Config, EncryptionLevel, FromSql, QueryItem, QueryStream, ToSql,
@@ -20,30 +15,12 @@ pub(crate) struct Mssql {
     client: Client<Compat<BoxedStream>>,
 }
 
-struct CaFile(PathBuf);
-
-impl CaFile {
-    fn write(pem: &str) -> Result<Self, DbError> {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let name = format!("voltius-db-ca-{}-{n}.pem", std::process::id());
-        let path = scratch_dir().join(name);
-        std::fs::write(&path, pem).map_err(DbError::tls)?;
-        Ok(Self(path))
-    }
-}
-
-impl Drop for CaFile {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
-
 pub(crate) async fn connect(
     opts: &ConnectOptions,
     transport: Transport,
     gate: Gate,
 ) -> Result<(Mssql, Canceller), DbError> {
+    crate::tls::install_ring_provider();
     let mut config = Config::new();
     config.host(&opts.host);
     config.port(opts.port);
@@ -54,7 +31,9 @@ pub(crate) async fn connect(
         config.database(database);
     }
     config.readonly(opts.read_only);
-    let mut ca_file = None;
+    // connect() bounds the handshake with opts.connect_timeout; queries are cancelled by the user.
+    config.handshake_timeout(None);
+    config.command_timeout(None);
     match opts.tls.mode {
         TlsMode::Disable => config.encryption(EncryptionLevel::NotSupported),
         mode => {
@@ -66,15 +45,12 @@ pub(crate) async fn connect(
             if mode == TlsMode::NoVerify {
                 config.trust_cert();
             } else if let Some(pem) = &opts.tls.ca_pem {
-                let file = CaFile::write(pem)?;
-                config.trust_cert_ca(file.0.display());
-                ca_file = Some(file);
+                config.trust_cert_ca_bundle(pem.as_bytes());
             }
         }
     }
     let stream = dial(&opts.host, opts.port, transport).await?;
     let client = Client::connect(config, stream.compat_write()).await?;
-    drop(ca_file);
     Ok((Mssql { client }, Canceller::closing(gate)))
 }
 
@@ -247,14 +223,5 @@ mod tests {
         assert_eq!(shown(5, 2), as_text("0.05"));
         assert_eq!(shown(1234, 0), as_text("1234"));
         assert_eq!(decode(&ColumnData::Numeric(None)), Value::Null);
-    }
-
-    #[test]
-    fn ca_file_is_removed_on_drop() {
-        let file = CaFile::write("pem").unwrap();
-        let path = file.0.clone();
-        assert!(path.exists());
-        drop(file);
-        assert!(!path.exists());
     }
 }

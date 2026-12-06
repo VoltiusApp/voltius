@@ -6,7 +6,7 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
 use std::sync::Arc;
 
-// mysql_async builds its own ClientConfig from the process-wide default provider.
+// mysql_async and tiberius build their own ClientConfig from the process-wide default provider.
 pub(crate) fn install_ring_provider() {
     let _ = ring_provider().install_default();
 }
