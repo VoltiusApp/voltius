@@ -4,6 +4,7 @@ import { useKeyboard } from "@/hooks/useKeyboard";
 import { memo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { Icon } from "@iconify/react";
 import { DesktopWindow } from "./DesktopShell";
 import { watchTerminalWindows } from "@/services/terminalWindows";
 import { useTerminalWindows } from "@/stores/terminalWindowStore";
@@ -29,7 +30,9 @@ const SecondaryWindow = memo(function SecondaryWindow({ scope }: { scope: Window
     return () => { for (const event of events) scope.document.removeEventListener(event, activity); };
   }, [scope]);
   if (locked) return <div className="grid h-full place-items-center bg-(--t-bg-base)">
-    <button className="px-3 py-2" onClick={() => void focusWorkspaceWindow()}>{t("layout.terminalWindows.unlockMain")}</button>
+    <button type="button" className="btn btn-primary h-9 px-4 rounded-lg text-sm flex items-center gap-2" onClick={() => void focusWorkspaceWindow()}>
+      <Icon icon="lucide:lock" width={15} />{t("layout.terminalWindows.unlockMain")}
+    </button>
   </div>;
   return <div className="chrome-frame h-full w-full flex flex-col overflow-hidden"><DesktopWindow /><WorkspaceDialogs /></div>;
 });
