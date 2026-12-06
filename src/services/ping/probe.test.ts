@@ -54,6 +54,7 @@ describe("probeTarget", () => {
       proxy: null,
       knockWindowSecs: null,
       container: null,
+      engine: null,
     });
   });
 
@@ -77,6 +78,7 @@ describe("probeTarget", () => {
       proxy: null,
       knockWindowSecs: null,
       container,
+      engine: "postgres",
     });
     expect(r).toEqual({ status: "up", latencyMs: 40 });
   });
@@ -105,7 +107,7 @@ describe("probeTarget", () => {
       } as unknown as PingTarget["connection"],
     });
     expect(await probeTarget(socket(["j"]))).toEqual({ status: "up", latencyMs: 25 });
-    expect(invoke).toHaveBeenCalledWith("ping_host_via_jumps", expect.objectContaining({ host: "/run/mysqld/mysqld.sock", jumpHosts: [{ host: "j" }] }));
+    expect(invoke).toHaveBeenCalledWith("ping_host_via_jumps", expect.objectContaining({ host: "/run/mysqld/mysqld.sock", jumpHosts: [{ host: "j" }], engine: "mariadb" }));
     invoke.mockClear();
     expect(await probeTarget(socket())).toEqual({ status: "unknown" });
     expect(invoke).not.toHaveBeenCalled();
