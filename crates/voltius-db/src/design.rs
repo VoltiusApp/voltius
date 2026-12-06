@@ -423,8 +423,8 @@ fn moved_rows(
 }
 
 fn rowid_alias(details: &TableDetails) -> bool {
-    let key = details.constraints.iter();
-    let key = key.find(|c| c.kind == ConstraintKind::PrimaryKey);
+    let primary = |c: &&ConstraintDetail| c.kind == ConstraintKind::PrimaryKey;
+    let key = details.constraints.iter().find(primary);
     let [column] = key.map_or(&[][..], |k| k.columns.as_slice()) else {
         return false;
     };
@@ -569,7 +569,7 @@ pub(crate) async fn run<D: Driver>(
     let restored = run_all(driver, &resets).await;
     match (result, restored) {
         (Ok(mut outcome), Err(e)) if !run.transactional => {
-            outcome.error.get_or_insert(e.message);
+            outcome.error = outcome.error.or(Some(e.message));
             Ok(outcome)
         }
         (result, restored) => result.and_then(|outcome| restored.map(|()| outcome)),
