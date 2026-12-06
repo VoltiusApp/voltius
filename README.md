@@ -34,9 +34,10 @@ No account required. Everything below is free, forever.
 - **Local terminal & serial console** — Bash, Zsh, Fish, PowerShell, WSL and more, plus serial ports on desktop. Press **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) to open your preferred local shell in a new tab.
 - **Containers & monitoring** — Docker and Podman containers, Kubernetes pods, Proxmox LXC, live CPU/memory/disk stats, a process manager.
 
-**Files**
+**Files & databases**
 - **SFTP, FTP & WebDAV** — Dual-pane, Host↔Host and Host↔Local, drag & drop, resumable transfers, saved pairs of hosts and folders that reopen both sides in one click. [More →](https://voltius.app/blog/sftp-tar-acceleration)
 - **My Devices** — Move files between your own devices over LAN or Tailscale (free account).
+- **Database client** — PostgreSQL, MySQL/MariaDB, SQL Server and SQLite, through your jump hosts. Browse, query and edit tables on desktop and mobile.
 
 **Sync & data**
 - **Local network sync** — Device to device, end-to-end encrypted, over LAN or Tailscale/VPN. No server.
