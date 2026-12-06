@@ -51,7 +51,7 @@ pub struct DerivedKeys {
     pub enc_key: [u8; 32],
 }
 
-/// The operating system's RNG; like rand's former `OsRng`, it panics if the OS can't deliver.
+/// The operating system's RNG; panics if the OS can't deliver.
 pub fn os_rng() -> UnwrapErr<SysRng> {
     UnwrapErr(SysRng)
 }
@@ -214,8 +214,7 @@ mod tests {
     }
 }
 
-/// Outputs pinned from the crypto crates this format was written with, so an upgrade that
-/// changes a derived key or can't read an existing vault blob fails here.
+/// Pinned bytes: a crate upgrade that changes data on disk or on the wire fails here.
 #[cfg(test)]
 mod known_answers {
     use super::*;

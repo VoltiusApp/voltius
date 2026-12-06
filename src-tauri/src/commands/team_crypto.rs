@@ -113,7 +113,7 @@ pub fn x25519_unwrap_key(
     let wrapped = STANDARD.decode(&wrapped_b64).map_err(|e| e.to_string())?;
     voltius_crypto::open(shared.as_bytes(), &wrapped).map_err(|e| match e {
         voltius_crypto::OpenError::TooShort => "Wrapped key too short".to_string(),
-        // The wording the frontend has always seen for a key wrapped to someone else (#66).
+        // The frontend matches this exact text for a key wrapped to someone else.
         voltius_crypto::OpenError::Rejected => "aead::Error".to_string(),
     })
 }
@@ -194,8 +194,7 @@ mod tests {
     }
 }
 
-/// Pinned from the crypto crates this format was written with: an upgrade that changes the
-/// bytes on disk or on the wire fails here.
+/// Pinned bytes: a crate upgrade that changes data on disk or on the wire fails here.
 #[cfg(test)]
 mod known_answers {
     use super::*;

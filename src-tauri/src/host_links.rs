@@ -588,8 +588,7 @@ mod tests {
     }
 }
 
-/// Pinned from the crypto crates this format was written with: an upgrade that changes the
-/// bytes on disk or on the wire fails here.
+/// Pinned bytes: a crate upgrade that changes data on disk or on the wire fails here.
 #[cfg(test)]
 mod known_answers {
     use super::*;

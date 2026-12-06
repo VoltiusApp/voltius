@@ -175,7 +175,7 @@ fn save(inner: &StoreInner) -> Result<(), AppError> {
         clocks: inner.clocks.clone(),
     };
     let json = serde_json::to_vec(&data)?;
-    let encrypted = encrypt(&inner.enc_key, &json)?;
+    let encrypted = voltius_crypto::seal(&inner.enc_key, &json)?;
     write_atomic(&inner.path, &encrypted)
 }
 
@@ -271,10 +271,6 @@ fn open_staged(tmp: &std::path::Path, like: &std::path::Path) -> std::io::Result
 #[cfg(not(unix))]
 fn open_staged(tmp: &std::path::Path, _like: &std::path::Path) -> std::io::Result<std::fs::File> {
     std::fs::File::create(tmp)
-}
-
-fn encrypt(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, AppError> {
-    Ok(voltius_crypto::seal(key, plaintext)?)
 }
 
 fn decrypt(key: &[u8; 32], data: &[u8]) -> Result<SecretsData, AppError> {
@@ -1096,7 +1092,7 @@ mod tests {
 
     #[test]
     fn a_wrong_key_sends_the_vault_unreadable_code() {
-        let sealed = encrypt(&[1; 32], b"{}").unwrap();
+        let sealed = voltius_crypto::seal(&[1; 32], b"{}").unwrap();
         let err = decrypt(&[2; 32], &sealed).err().unwrap();
         assert_eq!(
             serde_json::to_value(&err).unwrap(),
@@ -1200,8 +1196,7 @@ mod tests {
     }
 }
 
-/// Pinned from the crypto crates this format was written with: an upgrade that changes the
-/// bytes on disk or on the wire fails here.
+/// Pinned bytes: a crate upgrade that changes data on disk or on the wire fails here.
 #[cfg(test)]
 mod known_answers {
     use super::*;
