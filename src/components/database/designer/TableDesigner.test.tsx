@@ -47,7 +47,10 @@ async function reviewed(plan: DbDesignPlan, engine: DatabaseEngine = "postgres")
 
 const DROP = "ALTER TABLE public.orders DROP COLUMN total";
 const applyButton = () => document.querySelector<HTMLButtonElement>("[data-design-apply]")!;
-const confirmButton = () => screen.getAllByRole("button", { name: "database.workspace.edit.apply" }).at(-1)!;
+const confirmButton = () => {
+  const buttons = screen.getAllByRole("button", { name: "database.workspace.edit.apply" });
+  return buttons[buttons.length - 1];
+};
 const design = (tabId: string) => useDatabaseDesignStore.getState().designs[tabId];
 
 afterEach(cleanup);
@@ -213,7 +216,8 @@ test("partial outcome offers the remaining statements as a query", async () => {
   expect(screen.getByText(`${first};`)).toBeTruthy();
   expect(screen.getByText(`${second};`)).toBeTruthy();
   fireEvent.click(document.querySelector("[data-design-open-remaining]")!);
-  expect(useDatabaseStore.getState().sessions[ID].tabs.at(-1)).toMatchObject({ name: "database.design.outcome.remainingTab", text: `${second};` });
+  const { tabs } = useDatabaseStore.getState().sessions[ID];
+  expect(tabs[tabs.length - 1]).toMatchObject({ name: "database.design.outcome.remainingTab", text: `${second};` });
   expect(document.querySelector("[data-design-review-dialog]")).toBeNull();
 });
 

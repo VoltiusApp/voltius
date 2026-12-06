@@ -32,7 +32,7 @@ export function Modal({ onClose, onEnter, children, blur = true }: Props) {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (open.at(-1) !== self.current) return;
+      if (open[open.length - 1] !== self.current) return;
       if (e.key === "Escape") onClose();
       if (e.key === "Enter" && onEnter) { e.stopPropagation(); onEnter(); }
     };

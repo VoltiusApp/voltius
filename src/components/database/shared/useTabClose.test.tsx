@@ -55,6 +55,7 @@ test("closing a running query's tab still asks about its query", () => {
 test("closing a tab with a design asks first, and closing it drops the design", async () => {
   const id = useDatabaseStore.getState().addTab(ID, { name: "New table", tool: { kind: "new-table", table: null, schema: "public" } });
   useDatabaseDesignStore.getState().create(id, "postgres", "public");
+  useDatabaseDesignStore.getState().change(id, (d) => ({ ...d, name: "orders" }));
   render(<Harness tabId={id} />);
   fireEvent.click(screen.getByText("close"));
   expect(screen.getByText("database.tabs.close.designTitle")).toBeTruthy();
