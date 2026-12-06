@@ -16,10 +16,14 @@ function sess(over: Partial<TerminalSession>): TerminalSession {
 }
 
 describe("buildPingTargets", () => {
-  test("socket_hosts_are_not_pinged", () => {
-    const socket = conn({ id: "s", host: "/run/mysqld/mysqld.sock", port: 3306, connection_type: "database" });
-    const targets = buildPingTargets([socket, conn({ id: "t" })], []);
-    expect(targets.map((t) => t.key)).toEqual(["h1:22"]);
+  test("the same socket path behind two jump hosts gets one probe each", () => {
+    const socket = (id: string, jump: string) =>
+      conn({ id, host: "/run/mysqld/mysqld.sock", port: 3306, connection_type: "database", jump_hosts: [{ id: "x", connection_id: jump }] });
+    const targets = buildPingTargets([socket("a", "j1"), socket("b", "j2"), socket("c", "j1")], []);
+    expect(targets.map((t) => [t.key, t.connectionIds])).toEqual([
+      ["/run/mysqld/mysqld.sock:3306|via:j1", ["a", "c"]],
+      ["/run/mysqld/mysqld.sock:3306|via:j2", ["b"]],
+    ]);
   });
 
   test("collapses connections sharing host:port into one target", () => {

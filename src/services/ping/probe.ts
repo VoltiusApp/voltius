@@ -2,6 +2,7 @@ import { invoke } from "@/lib/invoke";
 import { resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy } from "@/services/proxy";
 import { pingKnockWindow } from "@/services/portKnock";
+import { isUnixSocketPath } from "@/utils/tunnelFormat";
 import type { PingStatus } from "@/stores/hostPingStore";
 import type { PingTarget } from "./pingTargets";
 
@@ -35,7 +36,7 @@ async function runProbe(target: PingTarget): Promise<{ status: PingStatus; laten
       await invoke<PingOutcome>("ping_host_via_jumps", { host: target.host, port: target.port, jumpHosts, proxy, knockWindowSecs, container }),
     );
   }
-  if (container) return { status: "unknown" };
+  if (container || isUnixSocketPath(target.host)) return { status: "unknown" };
   return fromOutcome(await invoke<PingOutcome>("ping_host", { host: target.host, port: target.port, proxy, knockWindowSecs }));
 }
 

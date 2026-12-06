@@ -94,6 +94,23 @@ describe("probeTarget", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  test("a socket database is probed on the last jump host, and is unknown without one", async () => {
+    invoke.mockResolvedValue({ up: 25 });
+    const socket = (jump_hosts?: string[]) => target({
+      host: "/run/mysqld/mysqld.sock",
+      port: 3306,
+      connection: {
+        id: "a", host: "/run/mysqld/mysqld.sock", port: 3306, jump_hosts,
+        connection_type: "database", database: { engine: "mariadb" },
+      } as unknown as PingTarget["connection"],
+    });
+    expect(await probeTarget(socket(["j"]))).toEqual({ status: "up", latencyMs: 25 });
+    expect(invoke).toHaveBeenCalledWith("ping_host_via_jumps", expect.objectContaining({ host: "/run/mysqld/mysqld.sock", jumpHosts: [{ host: "j" }] }));
+    invoke.mockClear();
+    expect(await probeTarget(socket())).toEqual({ status: "unknown" });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
   test("prefers the session over the jump chain", async () => {
     invoke.mockResolvedValue(5);
     await probeTarget(
