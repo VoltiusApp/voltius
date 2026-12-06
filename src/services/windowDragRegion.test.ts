@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { bindWindowDragRegions } from "./windowDragRegion";
 
 const native = { startDragging: vi.fn(async () => {}), toggleMaximize: vi.fn(async () => {}) };
 let unbind: () => void;
-let late: ReturnType<typeof vi.fn>;
+let late: Mock<(e: MouseEvent) => void>;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -16,7 +16,7 @@ beforeEach(() => {
     </div>
     <div id="outside"></div>`;
   unbind = bindWindowDragRegions(document, async () => native);
-  late = vi.fn();
+  late = vi.fn<(e: MouseEvent) => void>();
   document.addEventListener("mousedown", late);
 });
 afterEach(() => {
