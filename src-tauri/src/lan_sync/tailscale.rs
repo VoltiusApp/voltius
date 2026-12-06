@@ -233,7 +233,7 @@ fn on_path(name: &str) -> Option<PathBuf> {
         .find(|bin| bin.is_file())
 }
 
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(any(all(test, unix), target_os = "macos"))]
 fn same_user_proof(dir: &Path) -> Option<Transport> {
     let port: u16 = std::fs::read_link(dir.join("ipnport"))
         .ok()?

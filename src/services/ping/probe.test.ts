@@ -53,7 +53,45 @@ describe("probeTarget", () => {
       jumpHosts: [{ host: "j" }],
       proxy: null,
       knockWindowSecs: null,
+      container: null,
     });
+  });
+
+  test("a container database is probed on its container, looked up on the last jump host", async () => {
+    invoke.mockResolvedValue({ up: 40 });
+    const container = { name: "app-postgres-1", runtime: "docker", port: 5432 };
+    const r = await probeTarget(
+      target({
+        host: "app-postgres-1",
+        port: 5432,
+        connection: {
+          id: "a", host: "app-postgres-1", port: 5432, jump_hosts: ["j"],
+          connection_type: "database", database: { engine: "postgres", container },
+        } as unknown as PingTarget["connection"],
+      }),
+    );
+    expect(invoke).toHaveBeenCalledWith("ping_host_via_jumps", {
+      host: "app-postgres-1",
+      port: 5432,
+      jumpHosts: [{ host: "j" }],
+      proxy: null,
+      knockWindowSecs: null,
+      container,
+    });
+    expect(r).toEqual({ status: "up", latencyMs: 40 });
+  });
+
+  test("a container database without a jump host is unknown and dials nothing", async () => {
+    const r = await probeTarget(
+      target({
+        connection: {
+          id: "a", host: "app-postgres-1", port: 5432, connection_type: "database",
+          database: { engine: "postgres", container: { name: "app-postgres-1", runtime: "docker", port: 5432 } },
+        } as unknown as PingTarget["connection"],
+      }),
+    );
+    expect(r).toEqual({ status: "unknown" });
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   test("prefers the session over the jump chain", async () => {
