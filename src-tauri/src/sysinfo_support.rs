@@ -1,5 +1,4 @@
-/// A sysinfo list the platform can't read (`Networks` and `Users` on iOS) counts as empty
-/// instead of failing the stream that wants it. Every other error still fails.
+/// iOS can't list `Networks` or `Users`; that counts as empty, every other error still fails.
 pub fn unless_unsupported<T>(list: Result<T, sysinfo::Error>) -> Result<Option<T>, sysinfo::Error> {
     match list {
         Ok(list) => Ok(Some(list)),
@@ -8,8 +7,6 @@ pub fn unless_unsupported<T>(list: Result<T, sysinfo::Error>) -> Result<Option<T
     }
 }
 
-/// The local stream's sysinfo state, or a logged warning and no stream when the platform
-/// refuses it. Built inside the stream's task so a slow refresh doesn't hold up the reply.
 pub fn or_warn<T>(state: Result<T, sysinfo::Error>, what: &str) -> Option<T> {
     state
         .inspect_err(|e| log::warn!("local {what} unavailable: {e}"))
