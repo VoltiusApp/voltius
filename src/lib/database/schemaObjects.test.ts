@@ -123,7 +123,7 @@ describe("tableFolders", () => {
       { name: "orders_pkey", kind: "primary_key", columns: ["id"], definition: "PRIMARY KEY (id)", references: null },
       {
         name: "orders_user_fk", kind: "foreign_key", columns: ["user_id"], definition: "FOREIGN KEY (user_id) REFERENCES users(id)",
-        references: { schema: "public", table: "users", columns: ["id"] },
+        references: { schema: "public", table: "users", columns: ["id"], on_delete: null, on_update: null },
       },
       { name: "orders_total_ck", kind: "check", columns: [], definition: "CHECK (total >= 0)", references: null },
     ],
@@ -145,7 +145,7 @@ describe("tableFolders", () => {
   it("leaves the parentheses off a foreign key without referenced columns", () => {
     const bare: DbTableDetails = {
       ...details,
-      constraints: [{ name: "fk", kind: "foreign_key", columns: ["user_id"], definition: "", references: { schema: "public", table: "users", columns: [] } }],
+      constraints: [{ name: "fk", kind: "foreign_key", columns: ["user_id"], definition: "", references: { schema: "public", table: "users", columns: [], on_delete: null, on_update: null } }],
     };
     expect(tableFolders(bare, [])[0].items[0].detail).toBe("user_id → users");
   });

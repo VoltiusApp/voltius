@@ -93,8 +93,10 @@ test("a table's menu sets its tools apart with a divider", () => {
   render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
   fireEvent.contextMenu(screen.getByText("orders"));
   const items = toolItems();
-  expect(items).toHaveLength(4);
+  expect(items).toHaveLength(5);
   expect(items[0].previousElementSibling?.className).toContain("h-px");
+  expect(items[3].previousElementSibling?.className ?? "").not.toContain("h-px");
+  expect(items[4].previousElementSibling?.className).toContain("h-px");
   fireEvent.click(items[1]);
   expect(activeTab(useDatabaseStore.getState().sessions[ID]).tool).toEqual({ kind: "dump", table: { schema: "public", table: "orders" } });
 });
@@ -117,8 +119,10 @@ test("a database's menu offers the dump, the restore and the comparisons on that
   render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
   fireEvent.contextMenu(screen.getByText("archive"));
   const items = toolItems();
-  expect(items).toHaveLength(4);
+  expect(items).toHaveLength(5);
   expect(items[0].previousElementSibling?.className).toContain("h-px");
+  expect(items[3].previousElementSibling?.className ?? "").not.toContain("h-px");
+  expect(items[4].previousElementSibling?.className).toContain("h-px");
   fireEvent.click(items[1]);
   const tab = activeTab(useDatabaseStore.getState().sessions[ID]);
   expect(tab).toMatchObject({ database: "archive", tool: { kind: "restore", table: null } });

@@ -379,7 +379,8 @@
       "views": {
         "data": "Data",
         "structure": "Structure",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Relations"
       },
       "refresh": "Refresh",
       "refreshTip": "Reload this view",
@@ -417,7 +418,10 @@
         "columns": "Columns",
         "definition": "Definition",
         "kind": "Kind",
-        "timing": "Timing"
+        "timing": "Timing",
+        "table": "Table",
+        "rules": "Rules",
+        "constraint": "Constraint"
       },
       "flag": {
         "primaryKey": "PK",
@@ -465,7 +469,17 @@
       "searchAll": "Search all {{n}} rows for “{{text}}”",
       "searchAllNoCount": "Search all rows for “{{text}}”",
       "approx": "~{{n}}",
-      "needsConnection": "Connect to the database first."
+      "needsConnection": "Connect to the database first.",
+      "relations": {
+        "references": "References",
+        "referencedBy": "Referenced by",
+        "none": "No foreign keys go out of or into this table.",
+        "viewHasNone": "Views have no foreign keys.",
+        "summary": "References: {{references}} · Referenced by: {{referencedBy}}",
+        "loading": "Reading the foreign keys that point at this table…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {
@@ -742,7 +756,8 @@
         "readOnly": "Unavailable: this connection is read-only",
         "disconnected": "Connect to the database first",
         "engine": "Not available for this database engine",
-        "noDatabaseTab": "Open a database tab first"
+        "noDatabaseTab": "Open a database tab first",
+        "desktopOnly": "Available on desktop"
       },
       "file": {
         "none": "No file chosen",
@@ -758,6 +773,35 @@
       "dataDiff": {
         "title": "Compare data",
         "description": "Compare a table's rows across two databases and get the SQL that makes one match the other"
+      },
+      "er": {
+        "title": "ER diagram",
+        "description": "The tables and their foreign keys as a diagram",
+        "reading": "Reading the tables…",
+        "progress": "Reading tables: {{done}} of {{total}}",
+        "find": "Find a table",
+        "notFound": "No table shown matches",
+        "keysOnly": "Keys only",
+        "tables": "Tables",
+        "all": "All",
+        "none": "None",
+        "related": "With relations",
+        "showing_one": "Showing {{shown}} of {{total}} table",
+        "showing_other": "Showing {{shown}} of {{total}} tables",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "actualSize": "Actual size",
+        "fit": "Fit to screen",
+        "reset": "Reset layout",
+        "export": "Export SVG",
+        "exported": "Exported",
+        "empty": "No tables to show",
+        "more": "+{{n}} more",
+        "cancelled": "Reading cancelled.",
+        "desktopOnly": "The ER diagram is available on desktop.",
+        "show": "Show in ER diagram",
+        "layoutFailed": "Couldn't load the diagram layout.",
+        "addHidden": "Press Enter to add {{name}}"
       },
       "copyTable": {
         "title": "Copy table",

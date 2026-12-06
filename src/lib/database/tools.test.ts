@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
 import { DB_TOOLS, toolChoices, toolUnavailable } from "./tools";
 
-const ctx = { engine: "postgres" as const, readOnly: false, connected: true };
+const ctx = { engine: "postgres" as const, readOnly: false, connected: true, mobile: false };
 
 describe("toolUnavailable", () => {
   it("names why a writing tool can't run, or null when it can", () => {
@@ -21,6 +21,21 @@ describe("toolUnavailable", () => {
       expect(toolUnavailable("import", ctx)).toBeNull();
     } finally {
       tool.engines = engines;
+    }
+  });
+});
+
+describe("er-diagram", () => {
+  it("is unavailable on mobile and listed for a table", () => {
+    expect(toolUnavailable("er-diagram", { ...ctx, mobile: true })).toBe("database.tools.reason.desktopOnly");
+    expect(toolUnavailable("er-diagram", ctx)).toBeNull();
+    expect(toolChoices(i18n.t, ctx, () => {}, "table").map((c) => c.key)).toContain("er-diagram");
+  });
+
+  it("sits apart from the tools that produce something, behind a divider", () => {
+    for (const target of [undefined, "table", "database"] as const) {
+      const choices = toolChoices(i18n.t, ctx, () => {}, target);
+      expect(choices.filter((c) => c.divider).map((c) => c.key)).toEqual(["er-diagram"]);
     }
   });
 });
@@ -46,9 +61,9 @@ describe("toolChoices", () => {
 
   it("lists every tool in the Tools menu, table tools in a table's menu and database tools in a database's", () => {
     const keys = (target?: "table" | "database") => toolChoices(i18n.t, ctx, () => {}, target).map((c) => c.key);
-    expect(keys()).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table"]);
-    expect(keys("table")).toEqual(["import", "dump", "data-diff", "copy-table"]);
-    expect(keys("database")).toEqual(["dump", "restore", "schema-diff", "data-diff"]);
+    expect(keys()).toEqual(["import", "dump", "restore", "schema-diff", "data-diff", "copy-table", "er-diagram"]);
+    expect(keys("table")).toEqual(["import", "dump", "data-diff", "copy-table", "er-diagram"]);
+    expect(keys("database")).toEqual(["dump", "restore", "schema-diff", "data-diff", "er-diagram"]);
   });
 
   it("keeps the dump and the comparisons on a read-only host and greys the restore out", () => {
@@ -58,6 +73,7 @@ describe("toolChoices", () => {
       ["restore", i18n.t("database.tools.reason.readOnly")],
       ["schema-diff", undefined],
       ["data-diff", undefined],
+      ["er-diagram", undefined],
     ]);
   });
 
@@ -68,6 +84,6 @@ describe("toolChoices", () => {
 
   it("names the comparisons for the menus", () => {
     const labels = toolChoices(i18n.t, ctx, () => {}, "database").map((c) => c.label);
-    expect(labels.slice(2)).toEqual(["Compare structure…", "Compare data…"]);
+    expect(labels.slice(2, 4)).toEqual(["Compare structure…", "Compare data…"]);
   });
 });

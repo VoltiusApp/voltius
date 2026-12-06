@@ -397,7 +397,8 @@
       "views": {
         "data": "Dados",
         "structure": "Estrutura",
-        "ddl": "DDL"
+        "ddl": "DDL",
+        "relations": "Relações"
       },
       "refresh": "Atualizar",
       "refreshTip": "Recarregar esta vista",
@@ -439,7 +440,10 @@
         "columns": "Colunas",
         "definition": "Definição",
         "kind": "Tipo",
-        "timing": "Momento"
+        "timing": "Momento",
+        "table": "Tabela",
+        "rules": "Regras",
+        "constraint": "Restrição"
       },
       "flag": {
         "primaryKey": "PK",
@@ -492,7 +496,17 @@
       "searchAll": "Pesquisar “{{text}}” em todas as {{n}} linhas",
       "searchAllNoCount": "Pesquisar “{{text}}” em todas as linhas",
       "approx": "~{{n}}",
-      "needsConnection": "Ligue-se primeiro à base de dados."
+      "needsConnection": "Ligue-se primeiro à base de dados.",
+      "relations": {
+        "references": "Referencia",
+        "referencedBy": "Referenciada por",
+        "none": "Nenhuma chave estrangeira sai desta tabela nem entra nela.",
+        "viewHasNone": "As vistas não têm chaves estrangeiras.",
+        "summary": "Referencia: {{references}} · Referenciada por: {{referencedBy}}",
+        "loading": "A ler as chaves estrangeiras que apontam para esta tabela…",
+        "onDelete": "ON DELETE {{rule}}",
+        "onUpdate": "ON UPDATE {{rule}}"
+      }
     },
     "filter": {
       "op": {
@@ -793,7 +807,8 @@
         "readOnly": "Indisponível: esta conexão é somente leitura",
         "disconnected": "Ligue-se primeiro à base de dados",
         "engine": "Indisponível para este motor de base de dados",
-        "noDatabaseTab": "Abra primeiro um separador de base de dados"
+        "noDatabaseTab": "Abra primeiro um separador de base de dados",
+        "desktopOnly": "Disponível no computador"
       },
       "file": {
         "none": "Nenhum ficheiro escolhido",
@@ -809,6 +824,36 @@
       "dataDiff": {
         "title": "Comparar dados",
         "description": "Comparar as linhas de uma tabela entre duas bases de dados e obter o SQL que torna uma igual à outra"
+      },
+      "er": {
+        "title": "Diagrama ER",
+        "description": "As tabelas e as suas chaves estrangeiras como um diagrama",
+        "reading": "A ler as tabelas…",
+        "progress": "A ler as tabelas: {{done}} de {{total}}",
+        "find": "Procurar uma tabela",
+        "notFound": "Nenhuma tabela mostrada corresponde",
+        "keysOnly": "Só chaves",
+        "tables": "Tabelas",
+        "all": "Todas",
+        "none": "Nenhuma",
+        "related": "Com relações",
+        "showing_one": "A mostrar {{shown}} de {{total}} tabela",
+        "showing_many": "A mostrar {{shown}} de {{total}} tabelas",
+        "showing_other": "A mostrar {{shown}} de {{total}} tabelas",
+        "zoomIn": "Ampliar",
+        "zoomOut": "Reduzir",
+        "actualSize": "Tamanho real",
+        "fit": "Ajustar ao ecrã",
+        "reset": "Repor disposição",
+        "export": "Exportar SVG",
+        "exported": "Exportado",
+        "empty": "Sem tabelas para mostrar",
+        "more": "+{{n}} mais",
+        "cancelled": "Leitura cancelada.",
+        "desktopOnly": "O diagrama ER está disponível no computador.",
+        "show": "Mostrar no diagrama ER",
+        "layoutFailed": "Não foi possível carregar a disposição do diagrama.",
+        "addHidden": "Prima Enter para adicionar {{name}}"
       },
       "copyTable": {
         "title": "Copiar tabela",

@@ -6,17 +6,21 @@ export interface PillOption<T extends string> {
   label: string;
   icon?: string;
   disabled?: boolean;
+  title?: string;
 }
 
 export function Pills<T extends string>({
   options,
   value,
   onChange,
+  onLocked,
   labelled = false,
 }: {
   options: PillOption<T>[];
   value: T;
   onChange: (v: T) => void;
+  /** A tap on a disabled option lands here instead of changing the value. */
+  onLocked?: (option: PillOption<T>) => void;
   labelled?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -39,9 +43,16 @@ export function Pills<T extends string>({
     updateIndicator();
     const container = containerRef.current;
     if (!container) return;
+    // Buttons are flex-1: late icons or fonts move them inside a container whose size stays put.
     const ro = new ResizeObserver(updateIndicator);
     ro.observe(container);
-    return () => ro.disconnect();
+    container.querySelectorAll("button").forEach((button) => ro.observe(button));
+    let live = true;
+    void document.fonts?.ready.then(() => { if (live) updateIndicator(); });
+    return () => {
+      live = false;
+      ro.disconnect();
+    };
   }, [updateIndicator]);
 
   return (
@@ -65,8 +76,9 @@ export function Pills<T extends string>({
         <button
           key={opt.value}
           type="button"
-          disabled={opt.disabled}
-          onClick={() => !opt.disabled && onChange(opt.value)}
+          aria-disabled={opt.disabled || undefined}
+          title={opt.title}
+          onClick={() => (opt.disabled ? onLocked?.(opt) : onChange(opt.value))}
           className="relative z-10 flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
           style={{
             color: value === opt.value

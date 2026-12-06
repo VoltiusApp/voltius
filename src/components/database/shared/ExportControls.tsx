@@ -10,10 +10,10 @@ import type { TableRef } from "@/lib/database/sql";
 import { formatNumber } from "@/utils/localeFormat";
 import type { ContextMenuItem } from "@/components/shared/ContextMenu";
 
-export interface ActionChoice { key: string; label: string; icon: string; disabledReason?: string; danger?: boolean; run: () => void }
+export interface ActionChoice { key: string; label: string; icon: string; disabledReason?: string; danger?: boolean; divider?: boolean; run: () => void }
 
 export const menuItems = (choices: ActionChoice[]): ContextMenuItem[] =>
-  choices.map((c) => ({ label: c.label, icon: c.icon, disabledReason: c.disabledReason, danger: c.danger, onClick: c.run }));
+  choices.map((c) => ({ label: c.label, icon: c.icon, disabledReason: c.disabledReason, danger: c.danger, divider: c.divider, onClick: c.run }));
 
 /** Text previews can't be completed without a primary key to find their rows by. */
 export const keepsPreviews = (tab: DbQueryTab, rows: readonly DbValue[][]) => !tab.browse?.key.length && hasTextPreviews(rows);

@@ -3447,11 +3447,8 @@ mod tests {
         assert_eq!(sent.recv().await.unwrap(), r#"{"state":"idle"}"#);
     }
 
-    /// The banner of a Tailscale check turns the link into "verify" with its URL, and the
-    /// server's verdict on none auth decides. russh's server sends the banner together with
-    /// that verdict (since 0.65.4), so this server decides at once and the test reads the
-    /// link's state; a verdict that comes late is covered by
-    /// `a_tailscale_peer_can_supply_its_check_after_the_normal_auth_timeout`.
+    /// russh's server (0.65.4+) sends the banner with its verdict, so this server decides at once.
+    /// A late verdict is covered by `a_tailscale_peer_can_supply_its_check_after_the_normal_auth_timeout`.
     #[tokio::test]
     async fn tailscale_check_banner_sets_the_verify_link_and_the_server_decides() {
         use crate::port_forward::test_ssh::{host_key, serve_one};
