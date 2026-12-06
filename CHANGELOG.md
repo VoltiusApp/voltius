@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.91.0] - 2026-12-06
+## [0.91.1] - 2026-12-06
+
+0.91.0 was never published, so its changes ship here.
 
 ### Added
 
@@ -55,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SFTP downloads keep several reads in flight instead of waiting for each chunk, so a download is no longer held to one chunk per round trip (#1026). Uploads keep more writes in flight too. On a slow link a request now waits up to 60 seconds before the transfer counts as stalled and resumes.
 - The active database query tab and SFTP editor tab showed black text on dark themes. Ten theme colours that were read but never defined now use the theme, so hover fills, the read-only badge, role and invite hovers, and danger text on mobile follow it too.
 - Closing the enrol window right after the sign-in outcome appeared could leave the new account out and the window open.
+- The Monitoring and Process manager plugins move to 1.3.8 and 1.3.9, so their published bundles match the ones built into the app.
 
 ## [0.90.1] - 2026-12-03
 
