@@ -10,6 +10,7 @@ import { requiresInstallConsent } from "@/plugins/gatedPermissions";
 import { getToggle, toggleKey } from "@/stores/toggleSettingsStore";
 import { lockedBool } from "@/stores/policyStore";
 import { PluginPermissionModal } from "@/components/settings/sections/PluginPermissionModal";
+import { translateWith } from "@/i18n/translate";
 
 interface PendingReview {
   mode: "install" | "update";
@@ -23,7 +24,7 @@ interface PendingReview {
 
 export function notifyInstallError(e: unknown, t: TFunction): void {
   const { key, params } = pluginInstallErrorMessage(e, "settings.plugins.install.failed");
-  appToast("error", t(key, params), { duration: 0 });
+  appToast("error", translateWith(t, key, params), { duration: 0 });
 }
 
 // Gated permissions always force the consent dialog; installPlugin is passed the

@@ -1090,8 +1090,7 @@ mod tests {
 
         /// A fresh SSH connection to `c`, without keepalive (so a frozen link stays open).
         async fn connect(c: &Container) -> russh::client::Handle<SshClient> {
-            let mapped = String::from_utf8(docker(&["port", &c.0, "2222"]).stdout).unwrap();
-            let port: u16 = mapped.trim().rsplit(':').next().unwrap().parse().unwrap();
+            let port = c.host_port("2222");
             let deadline = Instant::now() + Duration::from_secs(60);
             let handle = loop {
                 let known_hosts = Arc::new(KnownHostsStore::new());

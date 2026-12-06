@@ -110,9 +110,10 @@ describe("data-ripple-target (M3 navigation bar pill)", () => {
     expect(layer!.dataset.pressed).toBe("");
     const c = rippleCircle(64, 32, 32, 16);
     const wave = layer!.querySelector<HTMLElement>("span")!;
-    expect(wave.style.width).toBe(`${c.size}px`);
-    expect(wave.style.left).toBe(`${c.left}px`);
-    expect(wave.style.top).toBe(`${c.top}px`);
+    // jsdom keeps six significant digits of a length, as browsers do.
+    expect(parseFloat(wave.style.width)).toBeCloseTo(c.size, 3);
+    expect(parseFloat(wave.style.left)).toBeCloseTo(c.left, 3);
+    expect(parseFloat(wave.style.top)).toBeCloseTo(c.top, 3);
     pointer("pointerup", $("label"), 50, 70);
     expect(layer!.dataset.pressed).toBeUndefined();
   });
