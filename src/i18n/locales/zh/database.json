@@ -750,7 +750,7 @@
         "reading": "正在读取表…",
         "progress": "正在读取表：{{done}} / {{total}}",
         "find": "查找表",
-        "notFound": "没有匹配的已显示表",
+        "notFound": "没有匹配的表",
         "keysOnly": "仅键",
         "tables": "表",
         "all": "全部",
@@ -770,7 +770,8 @@
         "desktopOnly": "ER 图仅在桌面端可用。",
         "show": "在 ER 图中显示",
         "layoutFailed": "无法加载图表布局。",
-        "addHidden": "按 Enter 添加 {{name}}"
+        "onlyMatches": "仅匹配项",
+        "showMore_other": "再显示 {{n}} 个"
       },
       "copyTable": {
         "title": "复制表",

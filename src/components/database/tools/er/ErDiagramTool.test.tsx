@@ -24,6 +24,7 @@ import type { DbSchemaSnapshot, DbSnapshotProgress } from "@/services/database";
 import type { TableRef } from "@/lib/database/sql";
 import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import { SHOP_TABLES, shopSnapshot } from "@/lib/database/erTestFixtures";
+import { erId } from "@/lib/database/erLayout";
 import { activeTab, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { useDatabaseErStore } from "@/stores/databaseErStore";
 import { held } from "@/test/held";
@@ -103,32 +104,133 @@ test("opened from a table, draws it with its neighbours, highlighted, and says h
   expect(document.querySelector("[data-er-showing]")?.textContent).toBe("database.tools.er.showing");
 });
 
-test("the find box moves the highlight to the matching table, and says when none matches", async () => {
+const findBox = () => screen.getByPlaceholderText<HTMLInputElement>("database.tools.er.find");
+const search = (value: string) => fireEvent.change(findBox(), { target: { value } });
+const marked = (attribute: string) => [...document.querySelectorAll(`[data-er-node][${attribute}]`)].map((n) => n.getAttribute("data-er-node")).sort();
+const picked = () => useDatabaseErStore.getState().diagrams[activeTab(useDatabaseStore.getState().sessions[ID]).id].selected;
+const MATCHES = ["customers", "orders"];
+
+test("the find box keeps every matching table strong, fades the rest and steps through the matches", async () => {
   await drawn({ schema: "public", table: "orders" });
-  const find = screen.getByPlaceholderText("database.tools.er.find");
-  fireEvent.change(find, { target: { value: "cust" } });
-  expect(focusedNodes()).toEqual(["customers"]);
-  expect(document.querySelector("[data-er-not-found]")).toBeNull();
-  fireEvent.change(find, { target: { value: "nothing" } });
-  expect(document.querySelector("[data-er-not-found]")).not.toBeNull();
+  search("  ER ");
+  expect(nodes()).toHaveLength(3);
+  expect(marked("data-er-match")).toEqual(MATCHES);
+  expect(marked("data-er-dim")).toEqual(["invoices"]);
+  expect(document.querySelector("[data-er-count]")?.textContent).toBe("terminal.search.resultCounter");
+  const [first] = focusedNodes();
+  expect(MATCHES).toContain(first);
+  fireEvent.keyDown(findBox(), { key: "Enter" });
+  const [second] = focusedNodes();
+  expect(MATCHES.filter((name) => name !== first)).toEqual([second]);
+  fireEvent.keyDown(findBox(), { key: "Enter" });
+  expect(focusedNodes()).toEqual([first]);
+  fireEvent.keyDown(findBox(), { key: "Enter", shiftKey: true });
+  expect(focusedNodes()).toEqual([second]);
+  fireEvent.click(action("find-next"));
+  expect(focusedNodes()).toEqual([first]);
 });
 
-test("find offers a hidden table while typing and adds only that one on Enter", async () => {
+test("hovering a faded table lights its neighbours, and the fade comes back on leave", async () => {
   await drawn({ schema: "public", table: "orders" });
-  const selected = () => useDatabaseErStore.getState().diagrams[activeTab(useDatabaseStore.getState().sessions[ID]).id].selected;
-  const before = selected();
-  const find = screen.getByPlaceholderText("database.tools.er.find");
-  fireEvent.change(find, { target: { value: "not" } });
-  fireEvent.change(find, { target: { value: "notes" } });
-  expect(selected()).toBe(before);
-  expect(nodes()).not.toContain("notes");
-  expect(document.querySelector("[data-er-add-hidden]")?.textContent).toBe("database.tools.er.addHidden");
+  search("er");
+  fireEvent.pointerEnter(node("invoices"));
+  expect(node("invoices").hasAttribute("data-er-dim")).toBe(false);
+  fireEvent.pointerLeave(node("invoices"));
+  expect(node("invoices").hasAttribute("data-er-dim")).toBe(true);
+  const line = document.querySelector<SVGGElement>("[data-er-edge]")!;
+  fireEvent.pointerEnter(line);
+  expect(marked("data-er-dim")).toEqual([]);
+  fireEvent.pointerLeave(line);
+  expect(marked("data-er-dim")).toEqual(["invoices"]);
+});
+
+test("Escape clears the search, the fade and the counter, and leaves the focus where it was", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  search("er");
+  const focus = focusedNodes();
+  fireEvent.keyDown(findBox(), { key: "Escape" });
+  expect(findBox().value).toBe("");
+  expect(marked("data-er-dim")).toEqual([]);
+  expect(marked("data-er-match")).toEqual([]);
+  expect(document.querySelector("[data-er-count]")).toBeNull();
+  expect(focusedNodes()).toEqual(focus);
+});
+
+test("a search that matches nothing says so and greys out its actions", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  search("nothing");
+  expect(document.querySelector("[data-er-not-found]")).not.toBeNull();
+  expect(action("only-matches").getAttribute("aria-disabled")).toBe("true");
+  expect(action("find-next").getAttribute("aria-disabled")).toBe("true");
+  expect(marked("data-er-match")).toEqual([]);
+  expect(marked("data-er-dim")).toEqual([]);
+  expect(document.querySelector("[data-er-count]")).toBeNull();
+});
+
+test("stepping carries on from the table Show more just focused", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  search("es");
+  expect(focusedNodes()).toEqual(["invoices"]);
+  fireEvent.click(action("show-more"));
+  await waitFor(() => expect(focusedNodes()).toEqual(["notes"]));
+  fireEvent.keyDown(findBox(), { key: "Enter" });
+  expect(focusedNodes()).toEqual(["invoices"]);
+});
+
+test("Only matches and Show more are greyed out while the diagram reads", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  search("es");
+  const tab = activeTab(useDatabaseStore.getState().sessions[ID]).id;
+  act(() => useDatabaseErStore.setState((s) => ({ diagrams: { ...s.diagrams, [tab]: { ...s.diagrams[tab], phase: "running" } } })));
+  for (const name of ["only-matches", "show-more"]) {
+    expect(action(name).getAttribute("aria-disabled")).toBe("true");
+    expect(action(name).getAttribute("title")).toBe("database.tools.er.reading");
+  }
+});
+
+test("matching tables off the diagram are counted and shown by their button, not by Enter", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  const before = picked();
+  search("notes");
+  expect(action("show-more").textContent).toBe("database.tools.er.showMore");
   expect(document.querySelector("[data-er-not-found]")).toBeNull();
-  fireEvent.keyDown(find, { key: "Enter" });
+  expect(document.querySelector("[data-er-count]")).toBeNull();
+  fireEvent.keyDown(findBox(), { key: "Enter" });
+  expect(picked()).toBe(before);
+  fireEvent.click(action("show-more"));
   await waitFor(() => expect(nodes()).toContain("notes"));
   expect(nodes()).toHaveLength(4);
   expect(focusedNodes()).toEqual(["notes"]);
-  expect(document.querySelector("[data-er-add-hidden]")).toBeNull();
+  expect(action("show-more")).toBeNull();
+});
+
+test("Only matches narrows the diagram to the matches and gives the earlier picks back when turned off", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  const before = picked();
+  search("er");
+  const view = () => document.querySelector("[data-er-canvas] svg > g")?.getAttribute("transform");
+  const framed = view();
+  fireEvent.click(action("only-matches"));
+  await waitFor(() => expect(nodes().sort()).toEqual(MATCHES));
+  expect(view()).not.toBe(framed);
+  expect(picked()).toEqual(MATCHES.map((name) => erId("public", name)));
+  expect(action("only-matches").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(action("only-matches"));
+  await waitFor(() => expect(nodes()).toHaveLength(3));
+  expect(picked()).toEqual(before);
+  expect(action("only-matches").getAttribute("aria-pressed")).toBe("false");
+});
+
+test("stepping still works after the current match leaves the diagram", async () => {
+  await drawn({ schema: "public", table: "orders" });
+  search("er");
+  fireEvent.keyDown(findBox(), { key: "Enter" });
+  const [gone] = focusedNodes();
+  const kept = MATCHES.find((name) => name !== gone);
+  act(() => useDatabaseErStore.getState().select(activeTab(useDatabaseStore.getState().sessions[ID]).id, [erId("public", gone!)], false));
+  await waitFor(() => expect(nodes()).not.toContain(gone));
+  fireEvent.keyDown(findBox(), { key: "Enter" });
+  expect(focusedNodes()).toEqual([kept]);
 });
 
 test("a failed load of the layout library says so and loads it again on retry", async () => {

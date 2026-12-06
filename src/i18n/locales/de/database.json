@@ -802,7 +802,7 @@
         "reading": "Tabellen werden gelesen…",
         "progress": "Tabellen werden gelesen: {{done}} von {{total}}",
         "find": "Tabelle suchen",
-        "notFound": "Keine angezeigte Tabelle passt",
+        "notFound": "Keine Tabelle passt",
         "keysOnly": "Nur Schlüssel",
         "tables": "Tabellen",
         "all": "Alle",
@@ -823,7 +823,9 @@
         "desktopOnly": "Das ER-Diagramm ist auf dem Desktop verfügbar.",
         "show": "Im ER-Diagramm zeigen",
         "layoutFailed": "Das Diagramm-Layout konnte nicht geladen werden.",
-        "addHidden": "Eingabetaste fügt {{name}} hinzu"
+        "onlyMatches": "Nur Treffer",
+        "showMore_one": "{{n}} weitere zeigen",
+        "showMore_other": "{{n}} weitere zeigen"
       },
       "copyTable": {
         "title": "Tabelle kopieren",
