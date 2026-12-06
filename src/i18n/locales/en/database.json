@@ -287,8 +287,12 @@
         "stagedTitle": "Discard staged changes?",
         "stagedMessage": "\"{{name}}\" has staged changes that were never applied. Closing the tab discards them.",
         "designTitle": "Discard table changes?",
-        "designMessage": "{{name}} has table changes that weren't applied.",
-        "confirm": "Close tab"
+        "designMessage": "\"{{name}}\" has table changes that were never applied. Closing the tab discards them.",
+        "confirm": "Close tab",
+        "designRunningTitle": "Stop changing the table?",
+        "designRunningMessage": "\"{{name}}\" is still applying table changes. Closing the tab cancels them; on MySQL and MariaDB the statements that already ran stay.",
+        "toolRunningTitle": "Stop the running tool?",
+        "toolRunningMessage": "\"{{name}}\" is still running. Closing the tab cancels it."
       },
       "onDatabase": "{{name}} in {{database}}"
     },
@@ -1076,7 +1080,97 @@
         "view": "Views can't be edited here.",
         "transaction": "Commit or roll back the open transaction first.",
         "identitySqlite": "SQLite numbers a column itself only when it is an INTEGER PRIMARY KEY",
-        "identityMssql": "SQL Server can't add or remove identity on an existing column"
+        "identityMssql": "SQL Server can't add or remove identity on an existing column",
+        "notEditable": "Voltius can't edit this yet; it stays as it is.",
+        "commentSqlite": "SQLite has no comments",
+        "onePrimaryKey": "The table already has a primary key"
+      },
+      "tableName": "Table name",
+      "reviewApply": "Review & apply",
+      "reviewTip": "See the SQL before it runs ({{keys}})",
+      "noChanges": "Nothing changed yet",
+      "defaultHint": "A SQL expression, as the database expects it: 'text' in quotes, 0, now()",
+      "pickType": "Common types",
+      "pickColumns": "Pick columns",
+      "pickTable": "Pick a table",
+      "restore": "Restore",
+      "move": "Drag to reorder",
+      "placeholder": {
+        "table": "table_name",
+        "column": "column_name",
+        "type": "type",
+        "default": "no default",
+        "comment": "Table comment",
+        "autoName": "Named by the database",
+        "expression": "price > 0",
+        "index": "index_name"
+      },
+      "section": {
+        "primaryKey": "Primary key",
+        "unique": "Unique",
+        "foreignKey": "Foreign keys",
+        "check": "Checks"
+      },
+      "head": {
+        "notNull": "Not null",
+        "default": "Default",
+        "identity": "Identity",
+        "comment": "Comment",
+        "references": "References",
+        "referencedColumns": "Target columns",
+        "onDelete": "On delete",
+        "onUpdate": "On update",
+        "expression": "Expression",
+        "unique": "Unique"
+      },
+      "add": {
+        "column": "Add column",
+        "primaryKey": "Add primary key",
+        "unique": "Add unique key",
+        "foreignKey": "Add foreign key",
+        "check": "Add check",
+        "index": "Add index"
+      },
+      "issue": {
+        "tableName": "Name the table",
+        "noColumns": "Add at least one column",
+        "columnName": "Every column needs a name",
+        "identityDefault": "An identity column can't have a default",
+        "duplicateName": "Two items have the same name",
+        "noKeyColumns": "Every key and index needs columns",
+        "foreignKeyColumns": "Pick each foreign key's table, with as many target columns as columns",
+        "checkExpression": "Every check needs an expression",
+        "indexName": "Every index needs a name"
+      },
+      "rename": {
+        "table": "Table {{from}} renamed to {{to}}",
+        "column": "Column {{from}} renamed to {{to}}",
+        "constraint": "Constraint {{from}} renamed to {{to}}",
+        "index": "Index {{from}} renamed to {{to}}"
+      },
+      "note": {
+        "dropsColumnData": "Drops column {{column}} and its data"
+      },
+      "review": {
+        "title": "Review changes to {{table}}",
+        "changes": "Changes",
+        "alsoChanges": "Also changes the foreign keys of {{tables}}",
+        "rebuild": "SQLite can't make this change in place: the rows are copied into a new table that replaces {{table}}, in one transaction.",
+        "nothing": "Nothing to run: the table already looks like this.",
+        "scriptTab": "Changes to {{table}}",
+        "productionMessage": "The changes to {{table}} will run on {{name}} ({{environment}}).",
+        "dropsTitle": "Drop column data?",
+        "dropsMessage": "Dropped with their data: {{columns}}.",
+        "rebuildTitle": "Rebuild {{table}}?",
+        "rebuildMessage": "The rows of {{table}} are copied into a new table that replaces it."
+      },
+      "outcome": {
+        "partial": "Statements run: {{done}} of {{total}}, then one failed. The ones that ran stay applied.",
+        "nothingRan": "The first statement failed, so nothing changed.",
+        "ran": "Ran",
+        "notRun": "Not run",
+        "openRemaining": "Open remaining as query",
+        "remainingTab": "Rest of the changes to {{table}}"
       }
     }
   }

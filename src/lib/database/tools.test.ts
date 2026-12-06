@@ -97,7 +97,7 @@ describe("toolChoices", () => {
       ["restore", i18n.t("database.tools.reason.readOnly")],
       ["schema-diff", undefined],
       ["data-diff", undefined],
-      ["new-table", "This host is read-only."],
+      ["new-table", i18n.t("database.design.reason.readOnly")],
       ["er-diagram", undefined],
     ]);
   });

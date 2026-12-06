@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { dbDesignApply, dbDesignPlan, type DbDesignOutcome, type DbDesignPlan, type DbTableDetails } from "@/services/database";
-import { draftChanges, draftFromDetails, newTableDraft, toDesign, type TableDraft } from "@/lib/database/designModel";
+import { draftFromDetails, newTableDraft, sameDraft, toDesign, type TableDraft } from "@/lib/database/designModel";
 import type { DatabaseEngine } from "@/types";
 import { failed, useDatabaseStore } from "@/stores/databaseStore";
 import { registerCloseGuard, registerTabDisposer } from "@/stores/databaseTools";
@@ -8,6 +8,7 @@ import { runTool, stopToolRun, type ToolRunState } from "@/stores/databaseToolRu
 
 export interface DesignState {
   draft: TableDraft;
+  start: TableDraft;
   /** What the draft was made from; null for a new table. */
   details: DbTableDetails | null;
   plan: DbDesignPlan | null;
@@ -17,6 +18,7 @@ export interface DesignState {
   runId: string | null;
   /** How the last run ended; kept after a run without a transaction stopped part way. */
   outcome: DbDesignOutcome | null;
+  ran: string[];
   applyError: Error | null;
 }
 
@@ -37,7 +39,8 @@ interface DatabaseDesignStore {
 }
 
 const fresh = (draft: TableDraft, details: DbTableDetails | null): DesignState => ({
-  draft, details, plan: null, planning: false, planError: null, applying: false, runId: null, outcome: null, applyError: null,
+  draft, start: draft, details, plan: null, planning: false, planError: null, applying: false, runId: null, outcome: null, ran: [],
+  applyError: null,
 });
 
 const NO_REVIEW = { plan: null, planning: false, planError: null } satisfies Partial<DesignState>;
@@ -87,7 +90,8 @@ export const useDatabaseDesignStore = create<DatabaseDesignStore>()((set, get) =
     await store.reloadTable(sessionId, table, tab.database);
     if (outcome.error === null) return;
     const details = dbTab(sessionId, tabId)?.details;
-    put(tabId, { ...NO_REVIEW, ...(details ? { draft: draftFromDetails(table, details, engine), details } : {}) });
+    const reloaded = details && draftFromDetails(table, details, engine);
+    put(tabId, { ...NO_REVIEW, ...(reloaded ? { draft: reloaded, start: reloaded, details } : {}) });
   };
 
   return {
@@ -128,7 +132,7 @@ export const useDatabaseDesignStore = create<DatabaseDesignStore>()((set, get) =
     },
 
     closeReview: (tabId) => {
-      if (!state(tabId)?.applying) put(tabId, { ...NO_REVIEW, applyError: null });
+      if (!state(tabId)?.applying) put(tabId, { ...NO_REVIEW, applyError: null, outcome: null, ran: [] });
     },
 
     apply: async (sessionId, tabId) => {
@@ -136,10 +140,12 @@ export const useDatabaseDesignStore = create<DatabaseDesignStore>()((set, get) =
       const tab = dbTab(sessionId, tabId);
       if (!design?.plan || design.plan.blocked || design.applying || !tab) return;
       const { draft, plan } = design;
-      const ran = await runTool<never, DbDesignOutcome>(sessionId, tabId, tab.database, runs, (runId) =>
+      const run = await runTool<never, DbDesignOutcome>(sessionId, tabId, tab.database, runs, (runId) =>
         dbDesignApply(sessionId, tab.database, toDesign(draft), plan.statements, runId));
       const outcome = state(tabId)?.outcome;
-      if (ran === "done" && outcome) await settle(sessionId, tabId, draft, outcome);
+      if (run !== "done" || !outcome) return;
+      put(tabId, { ran: plan.statements.slice(0, outcome.done) });
+      await settle(sessionId, tabId, draft, outcome);
     },
 
     cancel: async (tabId) => {
@@ -156,11 +162,10 @@ export const useDatabaseDesignStore = create<DatabaseDesignStore>()((set, get) =
 
 export const useDesign = (tabId: string): DesignState | undefined => useDatabaseDesignStore((s) => s.designs[tabId]);
 
+export const isDesignDirty = (design: DesignState | undefined) => !!design && !sameDraft(design.draft, design.start);
+
 /** The tab holds table changes that were never applied. */
-export function designDirty(tabId: string): boolean {
-  const design = useDatabaseDesignStore.getState().designs[tabId];
-  return !!design && draftChanges(design.draft, design.details) > 0;
-}
+export const designDirty = (tabId: string): boolean => isDesignDirty(useDatabaseDesignStore.getState().designs[tabId]);
 
 registerCloseGuard(designDirty);
 registerTabDisposer((tabId) => useDatabaseDesignStore.getState().dispose(tabId));

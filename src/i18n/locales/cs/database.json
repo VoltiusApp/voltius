@@ -321,8 +321,12 @@
         "stagedTitle": "Zahodit připravené změny?",
         "stagedMessage": "„{{name}}“ obsahuje změny, které nebyly nikdy použity. Zavřením karty se zahodí.",
         "designTitle": "Zahodit změny tabulky?",
-        "designMessage": "{{name}} obsahuje změny tabulky, které nebyly použity.",
-        "confirm": "Zavřít kartu"
+        "designMessage": "„{{name}}“ obsahuje změny tabulky, které nebyly nikdy použity. Zavřením karty se zahodí.",
+        "confirm": "Zavřít kartu",
+        "designRunningTitle": "Zastavit změnu tabulky?",
+        "designRunningMessage": "„{{name}}“ stále používá změny tabulky. Zavřením karty se zruší; na MySQL a MariaDB zůstanou příkazy, které už proběhly.",
+        "toolRunningTitle": "Zastavit běžící nástroj?",
+        "toolRunningMessage": "„{{name}}“ stále běží. Zavřením karty se zruší."
       },
       "onDatabase": "{{name}} v databázi {{database}}"
     },
@@ -1208,7 +1212,97 @@
         "view": "Pohledy zde nelze upravovat.",
         "transaction": "Nejprve potvrďte nebo vraťte zpět otevřenou transakci.",
         "identitySqlite": "SQLite čísluje sloupec sám, jen když je to INTEGER PRIMARY KEY",
-        "identityMssql": "SQL Server nemůže přidat ani odebrat identitu u existujícího sloupce"
+        "identityMssql": "SQL Server nemůže přidat ani odebrat identitu u existujícího sloupce",
+        "notEditable": "Voltius toto zatím neumí upravit; zůstane, jak je.",
+        "commentSqlite": "SQLite nemá komentáře",
+        "onePrimaryKey": "Tabulka už má primární klíč"
+      },
+      "tableName": "Název tabulky",
+      "reviewApply": "Zkontrolovat a použít",
+      "reviewTip": "Zobrazit SQL před spuštěním ({{keys}})",
+      "noChanges": "Zatím žádné změny",
+      "defaultHint": "Výraz SQL tak, jak ho databáze očekává: 'text' v uvozovkách, 0, now()",
+      "pickType": "Běžné typy",
+      "pickColumns": "Vyberte sloupce",
+      "pickTable": "Vyberte tabulku",
+      "restore": "Obnovit",
+      "move": "Přetažením změníte pořadí",
+      "placeholder": {
+        "table": "table_name",
+        "column": "column_name",
+        "type": "typ",
+        "default": "bez výchozí hodnoty",
+        "comment": "Komentář tabulky",
+        "autoName": "Pojmenuje databáze",
+        "expression": "price > 0",
+        "index": "index_name"
+      },
+      "section": {
+        "primaryKey": "Primární klíč",
+        "unique": "Jedinečnost",
+        "foreignKey": "Cizí klíče",
+        "check": "Kontroly (CHECK)"
+      },
+      "head": {
+        "notNull": "Not null",
+        "default": "Výchozí",
+        "identity": "Identita",
+        "comment": "Komentář",
+        "references": "Odkazuje na",
+        "referencedColumns": "Cílové sloupce",
+        "onDelete": "Při smazání",
+        "onUpdate": "Při změně",
+        "expression": "Výraz",
+        "unique": "Jedinečný"
+      },
+      "add": {
+        "column": "Přidat sloupec",
+        "primaryKey": "Přidat primární klíč",
+        "unique": "Přidat jedinečný klíč",
+        "foreignKey": "Přidat cizí klíč",
+        "check": "Přidat CHECK",
+        "index": "Přidat index"
+      },
+      "issue": {
+        "tableName": "Pojmenujte tabulku",
+        "noColumns": "Přidejte alespoň jeden sloupec",
+        "columnName": "Každý sloupec potřebuje název",
+        "identityDefault": "Sloupec identity nemůže mít výchozí hodnotu",
+        "duplicateName": "Dvě položky mají stejný název",
+        "noKeyColumns": "Každý klíč a index potřebuje sloupce",
+        "foreignKeyColumns": "U každého cizího klíče vyberte tabulku a stejný počet cílových sloupců jako sloupců",
+        "checkExpression": "Každý CHECK potřebuje výraz",
+        "indexName": "Každý index potřebuje název"
+      },
+      "rename": {
+        "table": "Tabulka {{from}} přejmenována na {{to}}",
+        "column": "Sloupec {{from}} přejmenován na {{to}}",
+        "constraint": "Omezení {{from}} přejmenováno na {{to}}",
+        "index": "Index {{from}} přejmenován na {{to}}"
+      },
+      "note": {
+        "dropsColumnData": "Odstraní sloupec {{column}} i jeho data"
+      },
+      "review": {
+        "title": "Zkontrolovat změny tabulky {{table}}",
+        "changes": "Změny",
+        "alsoChanges": "Mění také cizí klíče tabulek {{tables}}",
+        "rebuild": "SQLite tuto změnu neumí provést na místě: řádky se v jedné transakci zkopírují do nové tabulky, která nahradí {{table}}.",
+        "nothing": "Není co spustit: tabulka už takto vypadá.",
+        "scriptTab": "Změny tabulky {{table}}",
+        "productionMessage": "Změny tabulky {{table}} se spustí na {{name}} ({{environment}}).",
+        "dropsTitle": "Odstranit data sloupců?",
+        "dropsMessage": "Odstraněno i s daty: {{columns}}.",
+        "rebuildTitle": "Znovu sestavit {{table}}?",
+        "rebuildMessage": "Řádky tabulky {{table}} se zkopírují do nové tabulky, která ji nahradí."
+      },
+      "outcome": {
+        "partial": "Spuštěné příkazy: {{done}} z {{total}}, pak jeden selhal. Ty, které proběhly, zůstávají použity.",
+        "nothingRan": "První příkaz selhal, nic se nezměnilo.",
+        "ran": "Spuštěno",
+        "notRun": "Nespuštěno",
+        "openRemaining": "Otevřít zbytek jako dotaz",
+        "remainingTab": "Zbývající změny tabulky {{table}}"
       }
     }
   }

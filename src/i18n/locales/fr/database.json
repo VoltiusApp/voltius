@@ -304,8 +304,12 @@
         "stagedTitle": "Abandonner les modifications en attente ?",
         "stagedMessage": "« {{name}} » contient des modifications jamais appliquées. Fermer l'onglet les abandonne.",
         "designTitle": "Abandonner les modifications de la table ?",
-        "designMessage": "{{name}} contient des modifications de table qui n'ont pas été appliquées.",
-        "confirm": "Fermer l'onglet"
+        "designMessage": "« {{name}} » contient des modifications de table jamais appliquées. Fermer l'onglet les abandonne.",
+        "confirm": "Fermer l'onglet",
+        "designRunningTitle": "Arrêter la modification de la table ?",
+        "designRunningMessage": "« {{name}} » applique encore des modifications de table. Fermer l'onglet les annule ; sur MySQL et MariaDB, les instructions déjà exécutées restent.",
+        "toolRunningTitle": "Arrêter l'outil en cours ?",
+        "toolRunningMessage": "« {{name}} » est encore en cours. Fermer l'onglet l'annule."
       },
       "onDatabase": "{{name}} dans {{database}}"
     },
@@ -1142,7 +1146,97 @@
         "view": "Les vues ne peuvent pas être modifiées ici.",
         "transaction": "Validez ou annulez d'abord la transaction ouverte.",
         "identitySqlite": "SQLite ne numérote lui-même une colonne que si c'est une INTEGER PRIMARY KEY",
-        "identityMssql": "SQL Server ne peut ni ajouter ni retirer l'identité d'une colonne existante"
+        "identityMssql": "SQL Server ne peut ni ajouter ni retirer l'identité d'une colonne existante",
+        "notEditable": "Voltius ne sait pas encore modifier cet élément ; il reste tel quel.",
+        "commentSqlite": "SQLite n'a pas de commentaires",
+        "onePrimaryKey": "La table a déjà une clé primaire"
+      },
+      "tableName": "Nom de la table",
+      "reviewApply": "Vérifier et appliquer",
+      "reviewTip": "Voir le SQL avant son exécution ({{keys}})",
+      "noChanges": "Aucune modification pour l'instant",
+      "defaultHint": "Une expression SQL, telle que la base l'attend : 'texte' entre guillemets, 0, now()",
+      "pickType": "Types courants",
+      "pickColumns": "Choisir des colonnes",
+      "pickTable": "Choisir une table",
+      "restore": "Restaurer",
+      "move": "Glisser pour réordonner",
+      "placeholder": {
+        "table": "nom_table",
+        "column": "nom_colonne",
+        "type": "type",
+        "default": "aucune",
+        "comment": "Commentaire de la table",
+        "autoName": "Nommée par la base",
+        "expression": "prix > 0",
+        "index": "nom_index"
+      },
+      "section": {
+        "primaryKey": "Clé primaire",
+        "unique": "Unicité",
+        "foreignKey": "Clés étrangères",
+        "check": "Contraintes CHECK"
+      },
+      "head": {
+        "notNull": "Non nul",
+        "default": "Défaut",
+        "identity": "Identité",
+        "comment": "Commentaire",
+        "references": "Référence",
+        "referencedColumns": "Colonnes cibles",
+        "onDelete": "À la suppression",
+        "onUpdate": "À la mise à jour",
+        "expression": "Expression",
+        "unique": "Unique"
+      },
+      "add": {
+        "column": "Ajouter une colonne",
+        "primaryKey": "Ajouter une clé primaire",
+        "unique": "Ajouter une clé unique",
+        "foreignKey": "Ajouter une clé étrangère",
+        "check": "Ajouter un CHECK",
+        "index": "Ajouter un index"
+      },
+      "issue": {
+        "tableName": "Nommez la table",
+        "noColumns": "Ajoutez au moins une colonne",
+        "columnName": "Chaque colonne doit avoir un nom",
+        "identityDefault": "Une colonne d'identité ne peut pas avoir de valeur par défaut",
+        "duplicateName": "Deux éléments portent le même nom",
+        "noKeyColumns": "Chaque clé et chaque index doivent avoir des colonnes",
+        "foreignKeyColumns": "Choisissez la table de chaque clé étrangère, avec autant de colonnes cibles que de colonnes",
+        "checkExpression": "Chaque CHECK doit avoir une expression",
+        "indexName": "Chaque index doit avoir un nom"
+      },
+      "rename": {
+        "table": "Table {{from}} renommée en {{to}}",
+        "column": "Colonne {{from}} renommée en {{to}}",
+        "constraint": "Contrainte {{from}} renommée en {{to}}",
+        "index": "Index {{from}} renommé en {{to}}"
+      },
+      "note": {
+        "dropsColumnData": "Supprime la colonne {{column}} et ses données"
+      },
+      "review": {
+        "title": "Vérifier les modifications de {{table}}",
+        "changes": "Modifications",
+        "alsoChanges": "Modifie aussi les clés étrangères de {{tables}}",
+        "rebuild": "SQLite ne peut pas faire cette modification sur place : les lignes sont copiées dans une nouvelle table qui remplace {{table}}, en une seule transaction.",
+        "nothing": "Rien à exécuter : la table est déjà ainsi.",
+        "scriptTab": "Modifications de {{table}}",
+        "productionMessage": "Les modifications de {{table}} seront exécutées sur {{name}} ({{environment}}).",
+        "dropsTitle": "Supprimer des données de colonnes ?",
+        "dropsMessage": "Supprimées avec leurs données : {{columns}}.",
+        "rebuildTitle": "Reconstruire {{table}} ?",
+        "rebuildMessage": "Les lignes de {{table}} sont copiées dans une nouvelle table qui la remplace."
+      },
+      "outcome": {
+        "partial": "Instructions exécutées : {{done}} sur {{total}}, puis une a échoué. Celles déjà exécutées restent appliquées.",
+        "nothingRan": "La première instruction a échoué : rien n'a changé.",
+        "ran": "Exécutées",
+        "notRun": "Non exécutées",
+        "openRemaining": "Ouvrir le reste comme requête",
+        "remainingTab": "Reste des modifications de {{table}}"
       }
     }
   }

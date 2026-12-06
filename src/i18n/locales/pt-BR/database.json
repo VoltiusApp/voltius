@@ -304,8 +304,12 @@
         "stagedTitle": "Descartar as alterações pendentes?",
         "stagedMessage": "\"{{name}}\" tem alterações que nunca foram aplicadas. Fechar a aba as descarta.",
         "designTitle": "Descartar as alterações da tabela?",
-        "designMessage": "{{name}} tem alterações na tabela que não foram aplicadas.",
-        "confirm": "Fechar aba"
+        "designMessage": "\"{{name}}\" tem alterações na tabela que nunca foram aplicadas. Fechar a aba as descarta.",
+        "confirm": "Fechar aba",
+        "designRunningTitle": "Parar a alteração da tabela?",
+        "designRunningMessage": "\"{{name}}\" ainda está aplicando alterações na tabela. Fechar a aba as cancela; no MySQL e no MariaDB, as instruções já executadas permanecem.",
+        "toolRunningTitle": "Parar a ferramenta em andamento?",
+        "toolRunningMessage": "\"{{name}}\" ainda está em execução. Fechar a aba a cancela."
       },
       "onDatabase": "{{name}} em {{database}}"
     },
@@ -1142,7 +1146,97 @@
         "view": "Views não podem ser editadas aqui.",
         "transaction": "Confirme ou reverta a transação aberta primeiro.",
         "identitySqlite": "O SQLite só numera uma coluna sozinho quando ela é uma INTEGER PRIMARY KEY",
-        "identityMssql": "O SQL Server não pode adicionar nem remover a identidade de uma coluna existente"
+        "identityMssql": "O SQL Server não pode adicionar nem remover a identidade de uma coluna existente",
+        "notEditable": "O Voltius ainda não consegue editar isto; fica como está.",
+        "commentSqlite": "O SQLite não tem comentários",
+        "onePrimaryKey": "A tabela já tem uma chave primária"
+      },
+      "tableName": "Nome da tabela",
+      "pickType": "Tipos comuns",
+      "pickColumns": "Escolher colunas",
+      "pickTable": "Escolher uma tabela",
+      "restore": "Restaurar",
+      "move": "Arraste para reordenar",
+      "rename": {
+        "table": "Tabela {{from}} renomeada para {{to}}",
+        "column": "Coluna {{from}} renomeada para {{to}}",
+        "constraint": "Restrição {{from}} renomeada para {{to}}",
+        "index": "Índice {{from}} renomeado para {{to}}"
+      },
+      "section": {
+        "primaryKey": "Chave primária",
+        "unique": "Únicos",
+        "foreignKey": "Chaves estrangeiras",
+        "check": "Verificações (CHECK)"
+      },
+      "add": {
+        "column": "Adicionar coluna",
+        "primaryKey": "Adicionar chave primária",
+        "unique": "Adicionar chave única",
+        "foreignKey": "Adicionar chave estrangeira",
+        "check": "Adicionar CHECK",
+        "index": "Adicionar índice"
+      },
+      "reviewApply": "Revisar e aplicar",
+      "reviewTip": "Ver o SQL antes de executar ({{keys}})",
+      "noChanges": "Nenhuma alteração ainda",
+      "defaultHint": "Uma expressão SQL, do jeito que o banco espera: 'texto' entre aspas, 0, now()",
+      "placeholder": {
+        "table": "nome_tabela",
+        "column": "nome_coluna",
+        "type": "tipo",
+        "default": "sem padrão",
+        "comment": "Comentário da tabela",
+        "autoName": "Nomeado pelo banco",
+        "expression": "preco > 0",
+        "index": "nome_indice"
+      },
+      "head": {
+        "notNull": "Não nulo",
+        "default": "Padrão",
+        "identity": "Identidade",
+        "comment": "Comentário",
+        "references": "Referencia",
+        "referencedColumns": "Colunas de destino",
+        "onDelete": "Ao excluir",
+        "onUpdate": "Ao atualizar",
+        "expression": "Expressão",
+        "unique": "Único"
+      },
+      "issue": {
+        "tableName": "Dê um nome à tabela",
+        "noColumns": "Adicione pelo menos uma coluna",
+        "columnName": "Toda coluna precisa de um nome",
+        "identityDefault": "Uma coluna de identidade não pode ter valor padrão",
+        "duplicateName": "Dois itens têm o mesmo nome",
+        "noKeyColumns": "Toda chave e todo índice precisam de colunas",
+        "foreignKeyColumns": "Escolha a tabela de cada chave estrangeira, com tantas colunas de destino quanto colunas",
+        "checkExpression": "Todo CHECK precisa de uma expressão",
+        "indexName": "Todo índice precisa de um nome"
+      },
+      "note": {
+        "dropsColumnData": "Exclui a coluna {{column}} e seus dados"
+      },
+      "review": {
+        "title": "Revisar alterações em {{table}}",
+        "changes": "Alterações",
+        "alsoChanges": "Também altera as chaves estrangeiras de {{tables}}",
+        "rebuild": "O SQLite não consegue fazer essa alteração no lugar: as linhas são copiadas, em uma única transação, para uma nova tabela que substitui {{table}}.",
+        "nothing": "Nada a executar: a tabela já está assim.",
+        "scriptTab": "Alterações em {{table}}",
+        "productionMessage": "As alterações em {{table}} serão executadas em {{name}} ({{environment}}).",
+        "dropsTitle": "Excluir dados de colunas?",
+        "dropsMessage": "Excluídas com seus dados: {{columns}}.",
+        "rebuildTitle": "Reconstruir {{table}}?",
+        "rebuildMessage": "As linhas de {{table}} são copiadas para uma nova tabela que a substitui."
+      },
+      "outcome": {
+        "partial": "Instruções executadas: {{done}} de {{total}}, depois uma falhou. As executadas continuam aplicadas.",
+        "nothingRan": "A primeira instrução falhou, então nada mudou.",
+        "ran": "Executadas",
+        "notRun": "Não executadas",
+        "openRemaining": "Abrir o restante como consulta",
+        "remainingTab": "Restante das alterações em {{table}}"
       }
     }
   }

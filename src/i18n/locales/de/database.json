@@ -287,8 +287,12 @@
         "stagedTitle": "Vorgemerkte Änderungen verwerfen?",
         "stagedMessage": "„{{name}}“ enthält nie angewendete Änderungen. Beim Schließen des Tabs gehen sie verloren.",
         "designTitle": "Tabellenänderungen verwerfen?",
-        "designMessage": "{{name}} enthält Tabellenänderungen, die nicht angewendet wurden.",
-        "confirm": "Tab schließen"
+        "designMessage": "„{{name}}“ enthält nie angewendete Tabellenänderungen. Beim Schließen des Tabs gehen sie verloren.",
+        "confirm": "Tab schließen",
+        "designRunningTitle": "Tabellenänderung abbrechen?",
+        "designRunningMessage": "„{{name}}“ wendet noch Tabellenänderungen an. Beim Schließen des Tabs werden sie abgebrochen; unter MySQL und MariaDB bleiben bereits ausgeführte Anweisungen bestehen.",
+        "toolRunningTitle": "Laufendes Werkzeug abbrechen?",
+        "toolRunningMessage": "„{{name}}“ läuft noch. Beim Schließen des Tabs wird es abgebrochen."
       },
       "onDatabase": "{{name}} in {{database}}"
     },
@@ -1076,7 +1080,97 @@
         "view": "Views können hier nicht bearbeitet werden.",
         "transaction": "Committe die offene Transaktion zuerst oder rolle sie zurück.",
         "identitySqlite": "SQLite nummeriert eine Spalte nur selbst, wenn sie ein INTEGER PRIMARY KEY ist",
-        "identityMssql": "SQL Server kann IDENTITY bei einer bestehenden Spalte weder hinzufügen noch entfernen"
+        "identityMssql": "SQL Server kann IDENTITY bei einer bestehenden Spalte weder hinzufügen noch entfernen",
+        "notEditable": "Voltius kann das noch nicht bearbeiten; es bleibt, wie es ist.",
+        "commentSqlite": "SQLite hat keine Kommentare",
+        "onePrimaryKey": "Die Tabelle hat schon einen Primärschlüssel"
+      },
+      "tableName": "Tabellenname",
+      "reviewApply": "Prüfen und anwenden",
+      "reviewTip": "SQL vor der Ausführung ansehen ({{keys}})",
+      "noChanges": "Noch keine Änderungen",
+      "defaultHint": "Ein SQL-Ausdruck, wie die Datenbank ihn erwartet: 'Text' in Anführungszeichen, 0, now()",
+      "pickType": "Gängige Typen",
+      "pickColumns": "Spalten wählen",
+      "pickTable": "Tabelle wählen",
+      "restore": "Wiederherstellen",
+      "move": "Zum Umordnen ziehen",
+      "placeholder": {
+        "table": "tabellen_name",
+        "column": "spalten_name",
+        "type": "Typ",
+        "default": "kein Standard",
+        "comment": "Tabellenkommentar",
+        "autoName": "Von der Datenbank benannt",
+        "expression": "preis > 0",
+        "index": "index_name"
+      },
+      "section": {
+        "primaryKey": "Primärschlüssel",
+        "unique": "Eindeutig",
+        "foreignKey": "Fremdschlüssel",
+        "check": "Checks"
+      },
+      "head": {
+        "notNull": "Nicht null",
+        "default": "Standard",
+        "identity": "Identität",
+        "comment": "Kommentar",
+        "references": "Verweist auf",
+        "referencedColumns": "Zielspalten",
+        "onDelete": "Beim Löschen",
+        "onUpdate": "Beim Ändern",
+        "expression": "Ausdruck",
+        "unique": "Eindeutig"
+      },
+      "add": {
+        "column": "Spalte hinzufügen",
+        "primaryKey": "Primärschlüssel hinzufügen",
+        "unique": "Eindeutigen Schlüssel hinzufügen",
+        "foreignKey": "Fremdschlüssel hinzufügen",
+        "check": "Check hinzufügen",
+        "index": "Index hinzufügen"
+      },
+      "issue": {
+        "tableName": "Gib der Tabelle einen Namen",
+        "noColumns": "Füge mindestens eine Spalte hinzu",
+        "columnName": "Jede Spalte braucht einen Namen",
+        "identityDefault": "Eine Identitätsspalte kann keinen Standardwert haben",
+        "duplicateName": "Zwei Elemente haben denselben Namen",
+        "noKeyColumns": "Jeder Schlüssel und jeder Index braucht Spalten",
+        "foreignKeyColumns": "Wähle für jeden Fremdschlüssel die Tabelle, mit so vielen Zielspalten wie Spalten",
+        "checkExpression": "Jeder Check braucht einen Ausdruck",
+        "indexName": "Jeder Index braucht einen Namen"
+      },
+      "rename": {
+        "table": "Tabelle {{from}} umbenannt in {{to}}",
+        "column": "Spalte {{from}} umbenannt in {{to}}",
+        "constraint": "Constraint {{from}} umbenannt in {{to}}",
+        "index": "Index {{from}} umbenannt in {{to}}"
+      },
+      "note": {
+        "dropsColumnData": "Löscht Spalte {{column}} mit ihren Daten"
+      },
+      "review": {
+        "title": "Änderungen an {{table}} prüfen",
+        "changes": "Änderungen",
+        "alsoChanges": "Ändert auch die Fremdschlüssel von {{tables}}",
+        "rebuild": "SQLite kann diese Änderung nicht direkt vornehmen: Die Zeilen werden in einer Transaktion in eine neue Tabelle kopiert, die {{table}} ersetzt.",
+        "nothing": "Nichts auszuführen: Die Tabelle sieht schon so aus.",
+        "scriptTab": "Änderungen an {{table}}",
+        "productionMessage": "Die Änderungen an {{table}} werden auf {{name}} ({{environment}}) ausgeführt.",
+        "dropsTitle": "Spaltendaten löschen?",
+        "dropsMessage": "Mit ihren Daten gelöscht: {{columns}}.",
+        "rebuildTitle": "{{table}} neu aufbauen?",
+        "rebuildMessage": "Die Zeilen von {{table}} werden in eine neue Tabelle kopiert, die sie ersetzt."
+      },
+      "outcome": {
+        "partial": "Ausgeführte Anweisungen: {{done}} von {{total}}, dann ist eine fehlgeschlagen. Die ausgeführten bleiben angewendet.",
+        "nothingRan": "Die erste Anweisung ist fehlgeschlagen, es hat sich nichts geändert.",
+        "ran": "Ausgeführt",
+        "notRun": "Nicht ausgeführt",
+        "openRemaining": "Rest als Abfrage öffnen",
+        "remainingTab": "Restliche Änderungen an {{table}}"
       }
     }
   }

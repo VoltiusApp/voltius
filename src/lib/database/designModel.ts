@@ -69,6 +69,10 @@ export const ENGINE_ID_TYPE: Record<DatabaseEngine, string> = {
   postgres: "bigint", mysql: "bigint", mariadb: "bigint", mssql: "bigint", sqlite: "integer",
 };
 
+export const ENGINE_TEXT_TYPE: Record<DatabaseEngine, string> = {
+  postgres: "text", mysql: "text", mariadb: "text", mssql: "nvarchar(255)", sqlite: "text",
+};
+
 const LIST = { column: "columns", constraint: "constraints", index: "indexes" } as const;
 const PREFIX: Record<DraftItemKind, string> = { column: "c", constraint: "k", index: "i" };
 const EDITABLE_METHODS = ["", "btree", "BTREE", "CLUSTERED", "NONCLUSTERED"];
@@ -284,6 +288,8 @@ function same(a: unknown, b: unknown): boolean {
   const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
   return Object.keys(x).length === Object.keys(y).length && Object.keys(x).every((k) => same(x[k], y[k]));
 }
+
+export const sameDraft = (a: TableDraft, b: TableDraft) => same(a, b);
 
 const fields = (item: DraftItem) => ({ ...item, key: "", removed: false, editable: true });
 

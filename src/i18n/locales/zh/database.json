@@ -270,8 +270,12 @@
         "stagedTitle": "放弃待应用的更改？",
         "stagedMessage": "“{{name}}”中有尚未应用的更改。关闭标签页将放弃这些更改。",
         "designTitle": "放弃表更改？",
-        "designMessage": "“{{name}}”中有尚未应用的表更改。",
-        "confirm": "关闭标签页"
+        "designMessage": "“{{name}}”中有尚未应用的表更改。关闭标签页将放弃这些更改。",
+        "confirm": "关闭标签页",
+        "designRunningTitle": "停止更改表？",
+        "designRunningMessage": "“{{name}}”仍在应用表更改。关闭标签页将取消这些更改；在 MySQL 和 MariaDB 上，已运行的语句会保留。",
+        "toolRunningTitle": "停止正在运行的工具？",
+        "toolRunningMessage": "“{{name}}”仍在运行。关闭标签页将取消它。"
       },
       "onDatabase": "{{name}}（{{database}}）"
     },
@@ -1010,7 +1014,97 @@
         "view": "无法在此编辑视图。",
         "transaction": "请先提交或回滚已打开的事务。",
         "identitySqlite": "SQLite 仅在列为 INTEGER PRIMARY KEY 时才自动编号",
-        "identityMssql": "SQL Server 无法为现有列添加或移除标识（IDENTITY）"
+        "identityMssql": "SQL Server 无法为现有列添加或移除标识（IDENTITY）",
+        "notEditable": "Voltius 暂时无法编辑此项，它将保持原样。",
+        "commentSqlite": "SQLite 没有注释",
+        "onePrimaryKey": "该表已有主键"
+      },
+      "tableName": "表名",
+      "reviewApply": "检查并应用",
+      "reviewTip": "运行前查看 SQL（{{keys}}）",
+      "noChanges": "尚无更改",
+      "defaultHint": "数据库所需形式的 SQL 表达式：带引号的 'text'、0、now()",
+      "pickType": "常用类型",
+      "pickColumns": "选择列",
+      "pickTable": "选择表",
+      "restore": "恢复",
+      "move": "拖动以重新排序",
+      "placeholder": {
+        "table": "table_name",
+        "column": "column_name",
+        "type": "类型",
+        "default": "无默认值",
+        "comment": "表注释",
+        "autoName": "由数据库命名",
+        "expression": "price > 0",
+        "index": "index_name"
+      },
+      "section": {
+        "primaryKey": "主键",
+        "unique": "唯一",
+        "foreignKey": "外键",
+        "check": "检查约束"
+      },
+      "head": {
+        "notNull": "非空",
+        "default": "默认值",
+        "identity": "标识",
+        "comment": "注释",
+        "references": "引用",
+        "referencedColumns": "目标列",
+        "onDelete": "删除时",
+        "onUpdate": "更新时",
+        "expression": "表达式",
+        "unique": "唯一"
+      },
+      "add": {
+        "column": "添加列",
+        "primaryKey": "添加主键",
+        "unique": "添加唯一键",
+        "foreignKey": "添加外键",
+        "check": "添加检查约束",
+        "index": "添加索引"
+      },
+      "issue": {
+        "tableName": "请为表命名",
+        "noColumns": "请至少添加一列",
+        "columnName": "每一列都需要名称",
+        "identityDefault": "标识列不能有默认值",
+        "duplicateName": "有两项名称相同",
+        "noKeyColumns": "每个键和索引都需要列",
+        "foreignKeyColumns": "请为每个外键选择表，目标列数需与列数相同",
+        "checkExpression": "每个检查约束都需要表达式",
+        "indexName": "每个索引都需要名称"
+      },
+      "rename": {
+        "table": "表 {{from}} 重命名为 {{to}}",
+        "column": "列 {{from}} 重命名为 {{to}}",
+        "constraint": "约束 {{from}} 重命名为 {{to}}",
+        "index": "索引 {{from}} 重命名为 {{to}}"
+      },
+      "note": {
+        "dropsColumnData": "删除列 {{column}} 及其数据"
+      },
+      "review": {
+        "title": "检查对 {{table}} 的更改",
+        "changes": "更改",
+        "alsoChanges": "同时更改 {{tables}} 的外键",
+        "rebuild": "SQLite 无法原地完成此更改：将在一个事务中把数据行复制到替换 {{table}} 的新表中。",
+        "nothing": "无需运行：表已是这个样子。",
+        "scriptTab": "对 {{table}} 的更改",
+        "productionMessage": "对 {{table}} 的更改将在 {{name}}（{{environment}}）上运行。",
+        "dropsTitle": "删除列数据？",
+        "dropsMessage": "将连同数据一起删除：{{columns}}。",
+        "rebuildTitle": "重建 {{table}}？",
+        "rebuildMessage": "{{table}} 的数据行将被复制到替换它的新表中。"
+      },
+      "outcome": {
+        "partial": "已运行 {{done}}/{{total}} 条语句，随后有一条失败。已运行的语句仍然生效。",
+        "nothingRan": "第一条语句失败，未做任何更改。",
+        "ran": "已运行",
+        "notRun": "未运行",
+        "openRemaining": "将剩余部分作为查询打开",
+        "remainingTab": "对 {{table}} 的剩余更改"
       }
     }
   }

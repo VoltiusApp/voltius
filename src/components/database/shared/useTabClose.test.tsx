@@ -34,6 +34,7 @@ const running = (init: DbTabInit) => {
 
 afterEach(cleanup);
 beforeEach(() => {
+  useDatabaseDesignStore.setState({ designs: {} });
   useDatabaseStore.setState({ sessions: {} });
   useDatabaseStore.getState().ensure(ID, "postgres");
 });
@@ -62,4 +63,14 @@ test("closing a tab with a design asks first, and closing it drops the design", 
   fireEvent.click(screen.getByText("database.tabs.close.confirm"));
   await waitFor(() => expect(useDatabaseDesignStore.getState().designs[id]).toBeUndefined());
   expect(useDatabaseStore.getState().sessions[ID].tabs.some((t) => t.id === id)).toBe(false);
+});
+
+test("closing a tab while its table changes apply asks about those changes, not a query", () => {
+  const id = running({ name: "orders", table: { schema: "public", table: "orders" } });
+  useDatabaseDesignStore.getState().create(id, "postgres", "public");
+  useDatabaseDesignStore.setState((s) => ({ designs: { ...s.designs, [id]: { ...s.designs[id], applying: true } } }));
+  render(<Harness tabId={id} />);
+  fireEvent.click(screen.getByText("close"));
+  expect(screen.getByText("database.tabs.close.designRunningTitle")).toBeTruthy();
+  expect(screen.getByText("database.tabs.close.designRunningMessage")).toBeTruthy();
 });

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { Connection, Snippet } from "@/types";
 import { activeDatabase, activeTab, closeGuard, useDatabaseStore, type CloseGuard, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
 import { hostObjects, useDatabaseWorkbenchStore } from "@/stores/databaseWorkbenchStore";
+import { useDatabaseDesignStore } from "@/stores/databaseDesignStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useAllSnippets } from "@/hooks/useAllSnippets";
@@ -24,6 +25,12 @@ import { ActionSheet } from "../mobile/ActionSheet";
 import { menuItems, type ActionChoice } from "./ExportControls";
 import { IconOnlyButton } from "./IconOnlyButton";
 
+function closeCopy(tab: DbQueryTab, guard: CloseGuard): { key: string; fallback?: string } {
+  if (guard !== "running") return { key: guard };
+  if (useDatabaseDesignStore.getState().designs[tab.id]?.applying) return { key: "designRunning" };
+  return tab.tool ? { key: `${tab.tool.kind}Running`, fallback: "toolRunning" } : { key: "running" };
+}
+
 /** Closing a tab that runs a query or holds staged edits asks first. */
 export function useTabClose(sessionId: string) {
   const { t } = useTranslation();
@@ -34,13 +41,18 @@ export function useTabClose(sessionId: string) {
     if (guard) setPending({ tab, guard });
     else void closeTab(sessionId, tab.id);
   };
-  const key = pending?.tab.tool && pending.guard === "running" ? `${pending.tab.tool.kind}Running` : pending?.guard;
+  const text = ({ tab, guard }: { tab: DbQueryTab; guard: CloseGuard }, part: "Title" | "Message") => {
+    const { key, fallback } = closeCopy(tab, guard);
+    const values = { name: tab.name };
+    const defaultValue = fallback && t(`database.tabs.close.${fallback}${part}`, values);
+    return t(`database.tabs.close.${key}${part}`, defaultValue ? { ...values, defaultValue } : values);
+  };
   const confirm = pending && (
     <ConfirmModal
       tone="warning"
       icon={pending.guard === "running" ? "lucide:square" : "lucide:undo-2"}
-      title={t(`database.tabs.close.${key}Title`)}
-      message={t(`database.tabs.close.${key}Message`, { name: pending.tab.name })}
+      title={text(pending, "Title")}
+      message={text(pending, "Message")}
       confirmLabel={t("database.tabs.close.confirm")}
       onConfirm={() => { void closeTab(sessionId, pending.tab.id); setPending(null); }}
       onCancel={() => setPending(null)}

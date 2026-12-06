@@ -4,11 +4,12 @@ import { defaultSchemaOf } from "@/lib/database/sql";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { schemaOf } from "@/stores/databaseStore";
 import { useDatabaseDesignStore, useDesign } from "@/stores/databaseDesignStore";
+import { TableDesigner } from "../../designer/TableDesigner";
 import { DesktopOnlyNote } from "../shared/ToolFrame";
 import { toolDatabase } from "../shared/toolDatabase";
 import type { ToolViewProps } from "../ToolTabView";
 
-export function NewTableTool({ session, tab, layout }: ToolViewProps) {
+export function NewTableTool({ sessionId, session, tab, connection, layout }: ToolViewProps) {
   const { t } = useTranslation();
   const create = useDatabaseDesignStore((s) => s.create);
   const designed = !!useDesign(tab.id);
@@ -20,5 +21,5 @@ export function NewTableTool({ session, tab, layout }: ToolViewProps) {
     if (!mobile && !designed) create(tab.id, engine, schema);
   }, [mobile, designed, create, tab.id, engine, schema]);
   if (mobile) return <DesktopOnlyNote data-db-new-table-desktop-only text={t("database.design.reason.mobile")} />;
-  return <div data-db-new-table className="flex-1" />;
+  return <TableDesigner sessionId={sessionId} tabId={tab.id} session={session} connection={connection} />;
 }

@@ -144,9 +144,9 @@ export function ToolChoice({ checked, label, detail, blocked, danger, onPick, ..
   );
 }
 
-export function WarnLine({ children, className = "", ...data }: { children: ReactNode; className?: string } & DataAttributes) {
+export function WarnLine({ children, className = "", danger, ...data }: { children: ReactNode; className?: string; danger?: boolean } & DataAttributes) {
   return (
-    <p {...data} className={`flex items-start gap-1.5 text-xs text-(--t-status-warning) ${className}`}>
+    <p {...data} className={`flex items-start gap-1.5 text-xs ${danger ? "text-(--t-status-error)" : "text-(--t-status-warning)"} ${className}`}>
       <Icon icon="lucide:triangle-alert" width={12} className="shrink-0 mt-0.5" />
       <span className="min-w-0 wrap-break-word">{children}</span>
     </p>

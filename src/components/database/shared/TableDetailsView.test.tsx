@@ -14,6 +14,7 @@ import { useDatabaseDesignStore } from "@/stores/databaseDesignStore";
 import { schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import { column } from "@/lib/database/erTestFixtures";
 import { ID, connect, seedSchemas } from "./filterTestFixtures";
+import { host } from "../designer/designerTestFixtures";
 import { TableDetailsView, useViewActions } from "./TableDetailsView";
 
 const details: DbTableDetails = {
@@ -67,7 +68,7 @@ test("no Triggers section for a table without triggers", () => {
 
 const editAction = (container: HTMLElement) => container.querySelector<HTMLButtonElement>("[data-view-action=design]")!;
 const renderStructure = (readOnly = false) =>
-  render(<TableDetailsView sessionId={ID} session={useDatabaseStore.getState().sessions[ID]} layout="table" readOnly={readOnly} />);
+  render(<TableDetailsView sessionId={ID} session={useDatabaseStore.getState().sessions[ID]} layout="table" connection={host({ read_only: readOnly })} />);
 
 test("Edit structure opens the designer on the table's details", () => {
   connect("connected");
@@ -102,4 +103,16 @@ test("Edit structure greyed with reason on mobile", () => {
   seed("orders");
   const { result } = renderHook(() => useViewActions(ID, useDatabaseStore.getState().sessions[ID], true, false));
   expect(result.current).toEqual([expect.objectContaining({ key: "design", reason: "database.design.reason.mobile" })]);
+});
+
+test("the designer replaces Structure while the tab holds a design, and Discard brings Structure back", () => {
+  connect("connected");
+  seed("orders");
+  const { container } = renderStructure();
+  fireEvent.click(editAction(container));
+  expect(container.querySelector("[data-db-designer]")).not.toBeNull();
+  expect(container.querySelector("[data-db-structure-view]")).toBeNull();
+  fireEvent.click(container.querySelector("[data-design-discard]")!);
+  expect(container.querySelector("[data-db-designer]")).toBeNull();
+  expect(container.querySelector("[data-db-structure-view]")).not.toBeNull();
 });

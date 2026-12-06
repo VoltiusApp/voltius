@@ -116,10 +116,12 @@ describe("databaseDesignStore", () => {
     const outcome = { done: 1, error: "Duplicate column name 'b'", remaining: [statements[1]] };
     const edit = (d: TableDraft) => addColumn(addColumn(d, { name: "a", typeName: "int" }), { name: "b", typeName: "int" });
     await applied(tabId, edit, statements, outcome, details("id", "total", "a"));
-    expect(current()).toMatchObject({ outcome, plan: null, applying: false, applyError: null });
+    expect(current()).toMatchObject({ outcome, ran: [statements[0]], plan: null, applying: false, applyError: null });
     expect(names(current()?.draft)).toEqual(["id", "total", "a"]);
     expect(designDirty(tabId)).toBe(false);
     expect(tab().details?.columns.map((c) => c.name)).toEqual(["id", "total", "a"]);
+    store().closeReview(tabId);
+    expect(current()).toMatchObject({ outcome: null, ran: [] });
   });
 
   it("a run that stopped before its first statement keeps the draft and changes nothing else", async () => {
@@ -137,6 +139,9 @@ describe("databaseDesignStore", () => {
     const id = activeTab(workspace().sessions[SID]).id;
     expect(tabOf(id)).toMatchObject({ name: "New table", table: null, tool: { kind: "new-table", table: null, schema: "public" } });
     store().create(id, "postgres", "public");
+    expect(designDirty(id)).toBe(false);
+    expect(closeGuard(tabOf(id))).toBeNull();
+    store().change(id, (d) => ({ ...d, name: "invoices" }));
     expect(designDirty(id)).toBe(true);
     await applied(id, (d) => ({ ...d, name: "invoices" }), ["CREATE TABLE public.invoices (id bigint)"], { done: 1, error: null, remaining: [] }, details("id"));
     expect(db.dbDesignPlan).toHaveBeenCalledWith(SID, null, expect.objectContaining({ original: null, table: { schema: "public", table: "invoices", qualify: true } }));
