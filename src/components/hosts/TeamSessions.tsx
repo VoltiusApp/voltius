@@ -3,6 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { ownerOfSession } from "@/stores/terminalWindowStore";
+import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { revealSession } from "@/services/tabActivation";
 import { useTeamSessionStore as useMpStore } from "@/stores/teamSessionStore";
 import { getMyUserId } from "@/services/teamService";
 import { useUIStore } from "@/stores/uiStore";
@@ -38,6 +41,7 @@ function JoinByCodeButton({ onClick, disabledReason }: { onClick: () => void; di
 }
 
 export function TeamSessions() {
+  const scope = useWorkspaceWindow();
   const { t } = useTranslation();
   const peer = usePeerResolver();
   const { activeSessions: rawSessions, fetchActiveSessions } = useTeamSessionStore();
@@ -101,7 +105,7 @@ export function TeamSessions() {
         connection_name: activeSessions.find((a) => a.id === sessionId)?.connection_name ?? null,
       }),
       inviteToken,
-    });
+    }, scope ?? undefined);
   };
 
   const handleJoinCard = async (session: (typeof activeSessions)[0]) => {
@@ -111,8 +115,11 @@ export function TeamSessions() {
         ([, v]) => v.multiplayerSessionId === session.id,
       )?.[0];
       if (localId) {
-        setActive(localId);
-        showTerminalNav();
+        if (ownerOfSession(localId)?.id !== scope?.id) revealSession(localId);
+        else {
+          setActive(localId);
+          showTerminalNav();
+        }
       }
       return;
     }

@@ -1,3 +1,6 @@
+import { useHostPingPolling } from "@/hooks/useHostPingPolling";
+import { usePfToastBridge } from "@/hooks/usePfToastBridge";
+import { TerminalWindowHost } from "./TerminalWindowHost";
 import TitleBar from "@/components/layout/TitleBar";
 import VaultSidebar from "@/components/layout/VaultSidebar";
 import VaultHeader from "@/components/layout/VaultHeader";
@@ -19,11 +22,17 @@ import { PasswordManagerChangesHost } from "@/components/password-managers/Passw
 import { usePasswordManagerChecks } from "@/components/password-managers/usePasswordManagerChecks";
 
 export default function DesktopShell() {
-  const previewing = usePreviewStore((s) => s.session !== null);
+  usePfToastBridge();
   usePasswordManagerChecks();
+  useHostPingPolling();
+  useDesktopHostLinks();
+  return <><DesktopWindow /><PasswordManagerChangesHost /><TerminalWindowHost /></>;
+}
+
+export function DesktopWindow() {
+  const previewing = usePreviewStore((s) => s.session !== null);
   const omniOpen = useUIStore((s) => s.omniOpen);
   const omniSeed = useUIStore((s) => s.omniSeed);
-  useDesktopHostLinks();
   const setOmniOpen = useUIStore((s) => s.setOmniOpen);
   const homeView = useUIStore((s) => s.homeView);
   const activeNav = useUIStore((s) => s.activeNav);
@@ -65,7 +74,6 @@ export default function DesktopShell() {
       </div>
       {previewing && <ViewAsPill />}
       {omniOpen && <OmniSearch key={omniSeed} onClose={() => setOmniOpen(false)} />}
-      <PasswordManagerChangesHost />
       <GlobalPanelHost />
     </>
   );

@@ -4,11 +4,13 @@ import { useTranslation } from "react-i18next";
 import { useUIStore } from "@/stores/uiStore";
 import { primaryOnly } from "@/utils/primaryModifier";
 import { formInputStyle } from "@/components/shared/Panel";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 
 const isTyping = (el: Element | null) =>
   !!el && (el.matches("input, textarea, select") || (el as HTMLElement).isContentEditable);
 
 export function SettingsSearchField({ variant = "sidebar" }: { variant?: "sidebar" | "mobile" }) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const query = useUIStore((s) => s.settingsQuery);
   const setQuery = useUIStore((s) => s.setSettingsQuery);
@@ -24,9 +26,9 @@ export function SettingsSearchField({ variant = "sidebar" }: { variant?: "sideba
       ref.current?.focus();
       ref.current?.select();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+    view.addEventListener("keydown", onKey);
+    return () => view.removeEventListener("keydown", onKey);
+  }, [view]);
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key !== "Escape") return;

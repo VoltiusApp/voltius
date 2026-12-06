@@ -1,4 +1,5 @@
-import { create } from "zustand";
+import { create, createStore, type StateCreator } from "zustand";
+import { scopedStore } from "./workspaceWindowScope";
 import type { SplitPosition } from "@/stores/layoutStore";
 
 export type DragType = "tab" | "pane";
@@ -16,6 +17,7 @@ interface DragStore {
   sourcePaneId: string | null;
   sourceTitlebarKey: string | null;
   fromStackList: boolean;
+  groupSessionIds?: string[];
   startX: number;
   startY: number;
   currentX: number;
@@ -23,7 +25,7 @@ interface DragStore {
   dropTarget: DropTarget | null;
   lastDragEndedAt: number;
 
-  beginTabDrag(sessionId: string, x: number, y: number, titlebarKey?: string, options?: { fromStackList?: boolean }): void;
+  beginTabDrag(sessionId: string, x: number, y: number, titlebarKey?: string, options?: { fromStackList?: boolean; groupSessionIds?: string[] }): void;
   beginSplitTabDrag(tabId: string, x: number, y: number): void;
   beginPaneDrag(sourcePaneId: string, sessionId: string, x: number, y: number): void;
   updatePointer(x: number, y: number): void;
@@ -42,6 +44,7 @@ const initial = {
   sourcePaneId: null,
   sourceTitlebarKey: null,
   fromStackList: false,
+  groupSessionIds: undefined,
   startX: 0,
   startY: 0,
   currentX: 0,
@@ -49,11 +52,11 @@ const initial = {
   dropTarget: null,
 };
 
-export const useDragStore = create<DragStore>((set) => ({
+const createDragState: StateCreator<DragStore> = (set) => ({
   ...initial,
   lastDragEndedAt: 0,
 
-  beginTabDrag: (sessionId, x, y, titlebarKey, options) => set({ ...initial, isPointerDown: true, dragType: "tab", sourceTitlebarKey: titlebarKey ?? `session:${sessionId}`, sessionId, fromStackList: options?.fromStackList ?? false, startX: x, startY: y, currentX: x, currentY: y }),
+  beginTabDrag: (sessionId, x, y, titlebarKey, options) => set({ ...initial, isPointerDown: true, dragType: "tab", sourceTitlebarKey: titlebarKey ?? `session:${sessionId}`, sessionId, fromStackList: options?.fromStackList ?? false, groupSessionIds: options?.groupSessionIds, startX: x, startY: y, currentX: x, currentY: y }),
   beginSplitTabDrag: (tabId, x, y) => set({ ...initial, isPointerDown: true, dragType: "tab", sourceTitlebarKey: `split:${tabId}`, startX: x, startY: y, currentX: x, currentY: y }),
   beginPaneDrag: (sourcePaneId, sessionId, x, y) => set({ ...initial, isPointerDown: true, dragType: "pane", sourcePaneId, sessionId, startX: x, startY: y, currentX: x, currentY: y }),
   updatePointer: (x, y) => set((state) => {
@@ -64,7 +67,9 @@ export const useDragStore = create<DragStore>((set) => ({
   setDropTarget: (target) => set({ dropTarget: target }),
   endDrag: () => set((state) => ({ ...initial, lastDragEndedAt: state.isDragging ? Date.now() : state.lastDragEndedAt })),
   cancelDrag: () => set({ ...initial, lastDragEndedAt: Date.now() }),
-}));
+});
+const mainDragStore = create(createDragState);
+export const useDragStore = scopedStore<DragStore, typeof mainDragStore>(mainDragStore, () => createStore(createDragState));
 
 export function shouldSuppressDragClick() {
   return Date.now() - useDragStore.getState().lastDragEndedAt < 50;

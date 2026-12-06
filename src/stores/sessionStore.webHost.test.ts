@@ -37,6 +37,7 @@ vi.mock("@/services/auditReporter", () => ({ reportAuditClientEvent: vi.fn() }))
 vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: vi.fn(() => ({})) }));
 
 import { useSessionStore } from "./sessionStore";
+import { createWindowScope, disposeWindowScope } from "./workspaceWindowScope";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,6 +64,27 @@ describe("web host sessions", () => {
     expect(second).toBe(first);
     expect(useSessionStore.getState().sessions).toHaveLength(1);
     expect(revealSession).toHaveBeenCalledWith(first);
+  });
+
+  test("opening a web host from an empty secondary window reveals the tab in main", async () => {
+    const first = await useSessionStore.getState().connect("w1");
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const doc = frame.contentDocument!;
+    const scope = createWindowScope("other", doc);
+    try {
+      let opened: Promise<string> | undefined;
+      const button = doc.createElement("button");
+      doc.body.append(button);
+      button.onclick = () => { opened = useSessionStore.getState().connect("w1"); };
+      button.click();
+      expect(await opened).toBe(first);
+      expect(useSessionStore.getState().sessions).toHaveLength(1);
+      expect(revealSession).toHaveBeenCalledWith(first);
+    } finally {
+      disposeWindowScope(scope.id);
+      frame.remove();
+    }
   });
 
   test("the page closes whichever way its session goes away", async () => {

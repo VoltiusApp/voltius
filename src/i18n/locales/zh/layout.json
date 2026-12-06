@@ -1,5 +1,13 @@
 {
   "layout": {
+    "terminalWindows": {
+      "move": "将标签页移到窗口",
+      "newWindow": "新建窗口",
+      "mainWindow": "主窗口",
+      "windowName": "窗口 {{number}} · {{title}}",
+      "openFailed": "无法打开窗口。",
+      "unlockMain": "在主窗口解锁"
+    },
     "nav": {
       "hosts": "主机",
       "keychain": "密钥链",

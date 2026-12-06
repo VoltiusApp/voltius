@@ -7,8 +7,8 @@ const h = vi.hoisted(() => {
     setState: (patch: unknown) =>
       Object.assign(sessionState, typeof patch === "function" ? (patch as (s: typeof sessionState) => unknown)(sessionState) : patch),
   };
-  const uiState = { setActiveNav: vi.fn(), setNotificationCenterOpen: vi.fn(), activeNav: "hosts", sftpPanelOpen: false };
-  const useUIStore = { getState: () => uiState };
+  const uiState = { setActiveNav: vi.fn(), setNotificationCenterOpen: vi.fn(), setSftpPanelOpen: vi.fn(), activeNav: "hosts", sftpPanelOpen: false };
+  const useUIStore = { getState: () => uiState, forWindow: () => ({ getState: () => uiState }) };
   const joinSession = vi.fn(async () => "local-99");
   const grantControl = vi.fn();
   const teamSessionState = {
@@ -47,7 +47,11 @@ vi.mock("@/utils/platform", () => ({ isMobilePlatform: (p: string | null) => p =
   getPlatform: async () => "linux",
   isMobileShell: () => h.isMobileShell(),
 }));
-vi.mock("@/stores/sessionStore", () => ({ useSessionStore: h.useSessionStore }));
+vi.mock("@/stores/sessionStore", async (original) => ({
+  ...await original<typeof import("@/stores/sessionStore")>(),
+  useSessionStore: h.useSessionStore,
+  mainSessionStore: h.useSessionStore,
+}));
 vi.mock("@/stores/uiStore", () => ({ useUIStore: h.useUIStore }));
 vi.mock("@/stores/teamSessionStore", () => ({ useTeamSessionStore: h.useTeamSessionStore }));
 vi.mock("@/i18n", () => ({

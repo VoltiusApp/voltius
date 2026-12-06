@@ -1,3 +1,4 @@
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { writeClipboard } from "../../utils/clipboard";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -204,6 +205,7 @@ function GroupHeader({ label, count, open, onToggle }: { label: string; count: n
 }
 
 export function HistoryPanel({ onInjected }: { onInjected?: () => void } = {}) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const entries = useCommandHistoryStore((s) => s.entries);
   const clear = useCommandHistoryStore((s) => s.clear);
@@ -232,9 +234,9 @@ export function HistoryPanel({ onInjected }: { onInjected?: () => void } = {}) {
 
   useEffect(() => {
     const focus = () => { searchRef.current?.focus(); searchRef.current?.select(); };
-    window.addEventListener("voltius:focus-panel-search", focus);
-    return () => window.removeEventListener("voltius:focus-panel-search", focus);
-  }, []);
+    view.addEventListener("voltius:focus-panel-search", focus);
+    return () => view.removeEventListener("voltius:focus-panel-search", focus);
+  }, [view]);
 
   useEffect(() => {
     useFavoriteCommandStore.getState().load().catch(() => {});

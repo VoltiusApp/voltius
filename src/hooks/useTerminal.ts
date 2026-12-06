@@ -24,7 +24,8 @@ import { primaryOnly } from "@/utils/primaryModifier";
 import { matchPanelShortcut } from "@/hooks/panelShortcuts";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
-import { broadcastActiveForSession, findLeaf, getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
+import { ownerOfSession, useTerminalWindows } from "@/stores/terminalWindowStore";
+import { activeSplitForSession, broadcastActiveForSession, findLeaf } from "@/stores/layoutStore";
 import { broadcastTargets } from "@/services/broadcast";
 import { forgetSession, useCommandHistoryStore, type EchoProbe } from "@/stores/commandHistoryStore";
 import { terminalEchoProbe } from "@/components/terminal/inputEcho";
@@ -94,14 +95,16 @@ function openTerminalLink(event: MouseEvent, uri: string) {
   openUrl(uri).catch(() => {});
 }
 
-function focusPaneInDirection(direction: "left" | "right" | "up" | "down") {
-  const layout = useLayoutStore.getState();
-  if (!layout.activePaneId) return;
-  const activeEl = document.querySelector<HTMLElement>(`[data-pane-id="${layout.activePaneId}"]`);
+function focusPaneInDirection(direction: "left" | "right" | "up" | "down", sessionId: string) {
+  const layout = activeSplitForSession(sessionId);
+  if (!layout?.activePaneId) return;
+  const owner = ownerOfSession(sessionId);
+  const doc = owner?.root.ownerDocument ?? document;
+  const activeEl = doc.querySelector<HTMLElement>(`[data-pane-id="${layout.activePaneId}"]`);
   if (!activeEl) return;
   const activeRect = activeEl.getBoundingClientRect();
   const activeCenter = { x: activeRect.left + activeRect.width / 2, y: activeRect.top + activeRect.height / 2 };
-  const candidates = Array.from(document.querySelectorAll<HTMLElement>("[data-pane-id]")).filter((el) => el.dataset.paneId !== layout.activePaneId);
+  const candidates = Array.from(doc.querySelectorAll<HTMLElement>("[data-pane-id]")).filter((el) => el.dataset.paneId !== layout.activePaneId && findLeaf(layout.root, el.dataset.paneId ?? null));
 
   let best: { paneId: string; distance: number } | null = null;
   for (const el of candidates) {
@@ -123,7 +126,8 @@ function focusPaneInDirection(direction: "left" | "right" | "up" | "down") {
   const leaf = findLeaf(layout.root, best.paneId);
   if (!leaf) return;
   layout.setActivePane(leaf.id);
-  useSessionStore.getState().setActive(leaf.sessionId);
+  if (owner) useTerminalWindows.getState().activate(owner.id, leaf.sessionId);
+  else useSessionStore.getState().setActive(leaf.sessionId);
 }
 
 // ─── Module-level terminal cache ──────────────────────────────────────────────
@@ -540,7 +544,7 @@ export function writeToSession(sessionId: string, data: string): void {
   } else relayed?.send(data);
   const term = (entry ?? relayed)?.terminal;
   // Bypasses xterm's onData, so its scrollOnUserInput never fires; a live selection stays put.
-  if (term && !term.hasSelection() && document.getSelection()?.isCollapsed !== false) term.scrollToBottom();
+  if (term && !term.hasSelection() && term.element?.ownerDocument.getSelection()?.isCollapsed !== false) term.scrollToBottom();
 }
 
 /** Whether the session's xterm is in application-cursor-keys mode (DECCKM).
@@ -848,7 +852,8 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
         if (!isHttpUrl(uri)) return;
         hoveredLink = uri;
         if (!linkTooltip) {
-          linkTooltip = document.createElement("div");
+          const doc = (event.target as Element | null)?.ownerDocument ?? document;
+          linkTooltip = doc.createElement("div");
           linkTooltip.className = "xterm-hover";
           Object.assign(linkTooltip.style, {
             position: "fixed",
@@ -868,7 +873,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
             willChange: "opacity, transform",
             whiteSpace: "nowrap",
           });
-          document.body.appendChild(linkTooltip);
+          doc.body.appendChild(linkTooltip);
           const tooltip = linkTooltip;
           requestAnimationFrame(() => {
             if (linkTooltip !== tooltip) return;
@@ -949,19 +954,18 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
 
       // Intercept app shortcuts before xterm processes them
       term.attachCustomKeyEventHandler((e: KeyboardEvent) => {
-        const layout = useLayoutStore.getState();
-        const isSplitPaneTerminal = layout.splitTabActive && getPaneSessionIds(layout.root).includes(sessionId);
-        if (isSplitPaneTerminal && primaryOnly(e) && e.shiftKey && e.key === "Enter") {
+        const layout = activeSplitForSession(sessionId);
+        if (layout && primaryOnly(e) && e.shiftKey && e.key === "Enter") {
           if (e.type === "keydown") {
             const activePaneId = layout.activePaneId;
             if (activePaneId) layout.setMaximized(layout.maximizedPaneId === activePaneId ? null : activePaneId);
           }
           return false;
         }
-        if (isSplitPaneTerminal && primaryOnly(e) && e.shiftKey && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        if (layout && primaryOnly(e) && e.shiftKey && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
           if (e.type === "keydown") {
             const direction = e.key === "ArrowLeft" ? "left" : e.key === "ArrowRight" ? "right" : e.key === "ArrowUp" ? "up" : "down";
-            focusPaneInDirection(direction);
+            focusPaneInDirection(direction, sessionId);
           }
           return false;
         }
@@ -997,7 +1001,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
       // broadcast. Shared by typed input and synthesized alt-screen scroll arrows.
       const routeInput = (data: string) => {
         if (broadcastActiveForSession(sessionId)) {
-          for (const target of broadcastTargets()) {
+          for (const target of broadcastTargets(sessionId)) {
             sendSessionInput(target.id, target.type === "serial" ? "serial" : target.type as "ssh" | "local", encodeTerminalInput(data, target.encoding));
           }
           return;

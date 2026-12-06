@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { Icon } from "@iconify/react";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "@/i18n";
@@ -280,7 +280,7 @@ function VarSearchOverlay({ varName, onClose }: { varName: string; onClose: () =
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
-  return createPortal(
+  return createWindowPortal(
     <>
       <div style={{ position: "fixed", inset: 0, zIndex: 9990, background: "rgba(0,0,0,0.3)" }} onClick={onClose} />
       {rects.map((rect, i) => (
@@ -547,7 +547,7 @@ function ColorEditor({
 
 function PickOverlay({ rect }: { rect: DOMRect | null }) {
   if (!rect) return null;
-  return createPortal(
+  return createWindowPortal(
     <>
       {/* Dim behind the highlight (cutout effect via box-shadow on the highlight div) */}
       {/* Cutout highlight over hovered element */}
