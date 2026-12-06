@@ -59,7 +59,7 @@ interface HostPingStore {
   statuses: Record<string, PingStatus>;
   latencies: Record<string, number>;
   setStatus: (id: string, status: PingStatus, latencyMs?: number) => void;
-  clearStatuses: () => void;
+  clearStatuses: (ids?: string[]) => void;
 }
 
 export const useHostPingStore = create<HostPingStore>()(
@@ -78,7 +78,16 @@ export const useHostPingStore = create<HostPingStore>()(
             ? { ...s.latencies, [id]: latencyMs }
             : s.latencies,
         })),
-      clearStatuses: () => set({ statuses: {}, latencies: {} }),
+      clearStatuses: (ids) => set((s) => {
+        if (!ids) return { statuses: {}, latencies: {} };
+        const statuses = { ...s.statuses };
+        const latencies = { ...s.latencies };
+        for (const id of ids) {
+          delete statuses[id];
+          delete latencies[id];
+        }
+        return { statuses, latencies };
+      }),
     }),
     {
       name: "voltius-host-ping",
