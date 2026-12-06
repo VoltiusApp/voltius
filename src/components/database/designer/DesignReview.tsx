@@ -91,7 +91,7 @@ export function DesignReview({ sessionId, tabId, database, session, connection, 
     plan?.rebuild && t("database.design.review.rebuildMessage", { table }),
   ].filter(Boolean).join(" ") || null;
   const confirm = useProductionConfirm(
-    connection.database?.environment,
+    connection,
     () => void apply(sessionId, tabId),
     confirmMessage(t, connection, "database.design.review.productionMessage", { table }, risk ?? false),
     {
