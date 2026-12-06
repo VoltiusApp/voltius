@@ -609,6 +609,7 @@ mod tests {
             extra: None,
             comment: None,
             collation: None,
+            default_expression: None,
         };
         let details = |columns| TableDetails {
             columns,

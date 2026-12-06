@@ -553,6 +553,20 @@ fn mysql_default(value: &str, extra: &str) -> String {
     }
 }
 
+pub(crate) fn mysql_raw_default(sql: &str) -> (String, bool) {
+    let sql = sql.trim();
+    if sql.to_ascii_lowercase().starts_with("current_timestamp") {
+        return (sql.to_owned(), true);
+    }
+    if let Some(inner) = sql.strip_prefix('(').and_then(|s| s.strip_suffix(')')) {
+        return (inner.to_owned(), true);
+    }
+    match sql.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')) {
+        Some(inner) => (inner.replace("''", "'").replace("\\\\", "\\"), false),
+        None => (sql.to_owned(), false),
+    }
+}
+
 pub(crate) fn default_sql(engine: Engine, column: &ColumnDetail) -> Option<String> {
     let value = column.default.as_deref()?;
     match engine {
@@ -825,6 +839,8 @@ struct Ctx<'a> {
     engine: Engine,
     fold: bool,
     sql: bool,
+    /// Constraints match by name as well, so one renamed by dropping it is dropped and added.
+    named: bool,
 }
 
 impl Ctx<'_> {
@@ -863,6 +879,14 @@ impl Ctx<'_> {
     }
 
     fn constraint_key(&self, snapshot: &SchemaSnapshot, c: &ConstraintDetail) -> String {
+        let shape = self.constraint_shape(snapshot, c);
+        match c.name.as_deref().filter(|_| self.named) {
+            Some(name) => format!("{shape} {name:?}"),
+            None => shape,
+        }
+    }
+
+    fn constraint_shape(&self, snapshot: &SchemaSnapshot, c: &ConstraintDetail) -> String {
         let structural = matches!(
             c.kind,
             ConstraintKind::PrimaryKey | ConstraintKind::Unique | ConstraintKind::ForeignKey
@@ -1710,6 +1734,14 @@ impl<'a> Alter<'a> {
 
 /// What makes `target` match `source`; SQL only when both are on the same engine.
 pub fn compare(source: &SchemaSnapshot, target: &SchemaSnapshot) -> SchemaDiff {
+    compared(source, target, false)
+}
+
+pub(crate) fn compared(
+    source: &SchemaSnapshot,
+    target: &SchemaSnapshot,
+    named: bool,
+) -> SchemaDiff {
     let reason = no_sql_reason(source.engine, target.engine);
     let ctx = Ctx {
         source,
@@ -1717,6 +1749,7 @@ pub fn compare(source: &SchemaSnapshot, target: &SchemaSnapshot) -> SchemaDiff {
         engine: target.engine,
         fold: folds(source.engine, target.engine),
         sql: reason.is_none(),
+        named,
     };
     SchemaDiff {
         source_engine: source.engine,
@@ -1750,6 +1783,7 @@ pub(crate) mod tests {
             extra: None,
             comment: None,
             collation: None,
+            default_expression: None,
         }
     }
 
@@ -1983,6 +2017,26 @@ pub(crate) mod tests {
         assert_eq!(with(Mysql, "b'1'", None).as_deref(), Some("b'1'"));
         assert_eq!(with(Mariadb, "NULL", None), None);
         assert_eq!(with(Mariadb, "'x'", None).as_deref(), Some("'x'"));
+    }
+
+    #[test]
+    fn mysql_raw_defaults_turn_back_into_the_same_sql() {
+        let cases = [
+            ("'it''s'", "it's", false),
+            ("'a\\\\b'", "a\\b", false),
+            ("(uuid())", "uuid()", true),
+            ("CURRENT_TIMESTAMP", "CURRENT_TIMESTAMP", true),
+            ("current_timestamp(3)", "current_timestamp(3)", true),
+            ("b'1'", "b'1'", false),
+            ("0x1F", "0x1F", false),
+        ];
+        for (sql, raw, generated) in cases {
+            assert_eq!(mysql_raw_default(sql), (raw.to_owned(), generated), "{sql}");
+            let extra = if generated { "DEFAULT_GENERATED" } else { "" };
+            assert_eq!(mysql_default(raw, extra), sql);
+        }
+        assert_eq!(mysql_raw_default("42"), ("42".to_owned(), false));
+        assert_eq!(mysql_raw_default("NULL"), ("NULL".to_owned(), false));
     }
 
     #[test]

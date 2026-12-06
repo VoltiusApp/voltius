@@ -44,8 +44,8 @@ pub use describe::{
     ColumnDetail, ConstraintDetail, ConstraintKind, ConstraintTarget, IndexDetail, TableDetails,
 };
 pub use design::{
-    create_plan, DesignColumn, DesignConstraint, DesignIndex, DesignPlan, Rename, RenameKind,
-    TableDesign,
+    alter_plan, create_plan, plan as design_plan, DesignColumn, DesignConstraint, DesignIndex,
+    DesignPlan, Rename, RenameKind, TableDesign,
 };
 pub use diff::{
     compare, default_schema, no_sql_reason, normalise_type, snapshot, Change, ConstraintChange,
@@ -403,5 +403,14 @@ mod send_bounds {
     #[allow(dead_code)]
     fn snapshot_is_send(session: &mut dyn Session, cancel: &std::sync::atomic::AtomicBool) {
         is_send(&snapshot(session, Some("public"), cancel, |_| {}));
+    }
+
+    #[allow(dead_code)]
+    fn design_plan_is_send(
+        session: &mut dyn Session,
+        design: &TableDesign,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) {
+        is_send(&design_plan(session, design, cancel));
     }
 }

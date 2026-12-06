@@ -20,6 +20,8 @@ pub enum DbErrorKind {
     NotFound,
     NotExplainable,
     Unsupported,
+    /// A request that no longer fits what it was made from.
+    Invalid,
     Other,
 }
 

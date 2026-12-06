@@ -1,3 +1,4 @@
+use crate::diff::default_sql;
 use crate::export::string_literal as engine_literal;
 use crate::restore::search_path;
 use crate::session::{bound_rows, Driver, Out};
@@ -66,6 +67,9 @@ pub struct ColumnDetail {
     pub comment: Option<String>,
     /// MySQL and MariaDB only: its `CHARACTER SET … COLLATE …` clause, when not its table's default.
     pub collation: Option<String>,
+    /// `default` as SQL, which MySQL's catalog does not keep.
+    #[serde(default)]
+    pub default_expression: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -425,11 +429,11 @@ pub(crate) async fn run_rows<D: Driver>(
     Ok(collected.into_first_rows())
 }
 
-fn columns(rows: Vec<Vec<Value>>) -> Vec<ColumnDetail> {
+fn columns(engine: Engine, rows: Vec<Vec<Value>>) -> Vec<ColumnDetail> {
     rows.into_iter()
         .filter_map(|row| <[Value; 8]>::try_from(row).ok())
-        .map(
-            |[name, ty, null, default, pk, extra, comment, collation]| ColumnDetail {
+        .map(|[name, ty, null, default, pk, extra, comment, collation]| {
+            let column = ColumnDetail {
                 name: name.text(),
                 type_name: ty.text(),
                 nullable: null.truthy(),
@@ -438,8 +442,13 @@ fn columns(rows: Vec<Vec<Value>>) -> Vec<ColumnDetail> {
                 extra: opt_text(&extra),
                 comment: opt_text(&comment),
                 collation: opt_text(&collation),
-            },
-        )
+                default_expression: None,
+            };
+            ColumnDetail {
+                default_expression: default_sql(engine, &column),
+                ..column
+            }
+        })
         .collect()
 }
 
@@ -998,7 +1007,7 @@ pub(crate) async fn describe_table<D: Driver>(
         return Err(not_found(table));
     };
     let mut details = TableDetails {
-        columns: columns(fetch(driver, &catalog.columns).await?),
+        columns: columns(engine, fetch(driver, &catalog.columns).await?),
         indexes: indexes(fetch(driver, &catalog.indexes).await?),
         comment: opt_text(&comment),
         kind: ObjectKind::of(&kind.text(), &object.text()),
@@ -1372,6 +1381,7 @@ mod tests {
             extra: extra.map(Into::into),
             comment: None,
             collation: None,
+            default_expression: None,
         }
     }
 

@@ -331,7 +331,7 @@ impl Classify for voltius_db::DbError {
             K::Closed => Some(ErrorCode::DbClosed),
             K::Conflict => Some(ErrorCode::DbConflict),
             K::NotExplainable => Some(ErrorCode::DbNotExplainable),
-            K::Network | K::Syntax | K::NotFound | K::Unsupported | K::Other => None,
+            K::Network | K::Syntax | K::NotFound | K::Unsupported | K::Invalid | K::Other => None,
         }
     }
 
