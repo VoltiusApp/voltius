@@ -58,7 +58,7 @@ export type DiscoveredHost = { data: ConnectionFormData; password: string | null
 /** What a found database is called until the user names it. */
 export function foundName(f: DiscoveredDatabase): string {
   if (f.kind === "container") return f.label ?? f.container ?? f.id;
-  return f.database ?? `${DATABASE_ENGINE[f.engine].label} ${f.target?.port ?? DATABASE_ENGINE[f.engine].port ?? ""}`.trim();
+  return `${DATABASE_ENGINE[f.engine].label} ${f.target?.port ?? DATABASE_ENGINE[f.engine].port ?? ""}`.trim();
 }
 
 const viaHost = (c: Pick<Connection, "jump_hosts">) => c.jump_hosts?.[c.jump_hosts.length - 1]?.connection_id;

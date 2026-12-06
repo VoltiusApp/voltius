@@ -24,7 +24,7 @@ const found = (over: Partial<DiscoveredDatabase> = {}): DiscoveredDatabase => ({
 });
 
 const installed = (over: Partial<DiscoveredDatabase> = {}): DiscoveredDatabase => found({
-  id: "native:mariadb:127.0.0.1:3306:app",
+  id: "native:mariadb:127.0.0.1:3306",
   kind: "native",
   container: null,
   image: null,
@@ -32,7 +32,7 @@ const installed = (over: Partial<DiscoveredDatabase> = {}): DiscoveredDatabase =
   process: "mariadbd",
   engine: "mariadb",
   target: { host: "127.0.0.1", port: 3306, via: "native", network: null },
-  database: "app",
+  database: null,
   username: null,
   password: null,
   ...over,
@@ -208,38 +208,31 @@ describe("database discovery", () => {
   });
 
   describe("installed on the host", () => {
-    it("discoveredHost for a native row has no container and keeps target host/port", () => {
+    const port = (p: number) => ({ id: `native:mariadb:127.0.0.1:${p}`, target: { host: "127.0.0.1", port: p, via: "native" as const, network: null } });
+
+    it("a server row becomes one host on its address that shows every database", () => {
       const row = discoveryRows([installed()], "ssh1", [])[0];
       const host = discoveredHost(row.found, row.choice, { id: "ssh1", vault_id: "personal" })!;
-      expect(host.data.host).toBe("127.0.0.1");
-      expect(host.data.port).toBe(3306);
-      expect(host.data.database?.container).toBeUndefined();
-      expect(host.data.database?.engine).toBe("mariadb");
-      expect(host.data.database?.database).toBe("app");
+      expect(host.data).toMatchObject({ host: "127.0.0.1", port: 3306, name: "MariaDB 3306" });
+      expect(host.data.database).toMatchObject({ engine: "mariadb", database: undefined, container: undefined, show_all_databases: true });
       expect(host.data.jump_hosts?.[0].connection_id).toBe("ssh1");
     });
 
-    it("native row default name is its database", () => {
-      expect(discoveryRows([installed()], "ssh1", [])[0].choice.name).toBe("app");
+    it("a server row is named after its engine and port, not its default database", () => {
+      const pg = installed({ engine: "postgres", database: "app", ...port(5433) });
+      expect(discoveryRows([pg], "ssh1", [])[0].choice.name).toBe("PostgreSQL 5433");
     });
 
-    it("native row without database is named by engine and port", () => {
-      const row = discoveryRows([installed({ database: null, id: "native:mariadb:127.0.0.1:3306:" })], "ssh1", [])[0];
-      expect(row.choice.name).toBe("MariaDB 3306");
-      const host = discoveredHost(row.found, row.choice, { id: "ssh1", vault_id: "personal" })!;
-      expect(host.data.name).toBe("MariaDB 3306");
-    });
-
-    it("native rows are chosen unless already imported", () => {
-      const saved = dbHost({ port: 3306, database: { engine: "mariadb", database: "app" } });
-      const rows = discoveryRows([installed(), installed({ id: "native:mariadb:127.0.0.1:3306:shop", database: "shop" })], "ssh1", [saved]);
+    it("server rows are chosen unless already imported", () => {
+      const saved = dbHost({ port: 3306, database: { engine: "mariadb" } });
+      const rows = discoveryRows([installed(), installed(port(3307))], "ssh1", [saved]);
       expect(rows.map((r) => [r.duplicate, r.choice.selected])).toEqual([[true, false], [false, true]]);
     });
 
-    it("isDuplicate matches a saved native host by host, port and database", () => {
-      const saved = dbHost({ port: 3306, database: { engine: "mariadb", database: "app" } });
+    it("isDuplicate matches a saved server by host, port and default database", () => {
+      const saved = dbHost({ port: 3306, database: { engine: "mariadb" } });
       expect(isDuplicate(installed(), "ssh1", [saved])).toBe(true);
-      expect(isDuplicate(installed({ database: "other" }), "ssh1", [saved])).toBe(false);
+      expect(isDuplicate(installed(port(3307)), "ssh1", [saved])).toBe(false);
       expect(isDuplicate(installed(), "ssh2", [saved])).toBe(false);
     });
   });

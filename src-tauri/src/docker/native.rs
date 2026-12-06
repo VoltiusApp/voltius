@@ -5,17 +5,12 @@ use std::time::Duration;
 use voltius_db::Engine as DbEngine;
 
 use super::discover::{tls_for, Discovery, FoundDatabase, FoundKind, Target, Via};
-use crate::ssh::exec::{run_captured_with_stdin, sh_c, shell_quote, Captured};
+use crate::ssh::exec::{run_captured_with_stdin, sh_c, Captured};
 use crate::ssh::session::Machine;
 
 const LOOPBACK: &str = "127.0.0.1";
-const HIDDEN_DATABASES: &[&str] = &[
-    "information_schema",
-    "performance_schema",
-    "mysql",
-    "sys",
-    "postgres",
-];
+/// Every PostgreSQL server has it, and PUBLIC may connect to it unless an admin revoked that.
+const PG_MAINTENANCE_DB: &str = "postgres";
 /// Later sections override earlier ones, as the mariadb and mysql clients read them.
 const CLIENT_SECTIONS: &[&str] = &["client", "mysql", "mariadb-client"];
 
@@ -34,7 +29,7 @@ pub struct Login {
     pub password: String,
 }
 
-/// `ss -H -ltnp` lines, one listener per server: the same process (or, without process
+/// `ss -ltnp` lines, one listener per server: the same process (or, without process
 /// names, the same port) on several addresses is one server, reached on loopback when it listens there.
 pub fn listeners(ss: &str) -> Vec<Listener> {
     let mut found: Vec<Listener> = Vec::new();
@@ -147,8 +142,8 @@ fn pgpass_fields(line: &str) -> Vec<String> {
     fields
 }
 
-/// The first `~/.pgpass` entry for a local server on `port` and `database`.
-pub fn pgpass_login(pgpass: &str, port: u16, database: &str) -> Option<Login> {
+/// The first `~/.pgpass` entry for a local server on `port`, and the database it signs in to.
+pub fn pgpass_login(pgpass: &str, port: u16) -> Option<(Login, String)> {
     let port = port.to_string();
     pgpass
         .lines()
@@ -157,22 +152,24 @@ pub fn pgpass_login(pgpass: &str, port: u16, database: &str) -> Option<Login> {
         .find_map(|f| {
             let [host, p, db, user, password] = <[String; 5]>::try_from(f).ok()?;
             let local = matches!(host.as_str(), "localhost" | LOOPBACK | "*");
-            let matches = |field: &str, want: &str| field == "*" || field == want;
-            (local && matches(&p, &port) && matches(&db, database))
-                .then_some(Login { user, password })
+            let database = if db == "*" {
+                PG_MAINTENANCE_DB.to_string()
+            } else {
+                db
+            };
+            (local && (p == "*" || p == port)).then_some((Login { user, password }, database))
         })
 }
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
-const LIST_SQL: &str = "SHOW DATABASES";
-const PG_LIST_SQL: &str = "SELECT datname FROM pg_database WHERE NOT datistemplate";
 /// One run collects everything the search needs; a header line opens each part.
 /// Each header starts on a line of its own: a file without a final newline must not swallow the next one.
 /// MariaDB before 10.4 runs as `mysqld`, and RHEL keeps `mariadbd` in `/usr/libexec`.
+/// `sudo -n` only for sudo/wheel/admin members: sudo reports anyone else to root as an incident.
 const FACTS_SCRIPT: &str = r#"printf '\n@@uid\n'; id -u
 printf '\n@@user\n'; id -un
 printf '\n@@mariadbd\n'; { command -v mariadbd || [ -x /usr/sbin/mariadbd ] || [ -x /usr/libexec/mariadbd ] || for m in mysqld /usr/sbin/mysqld /usr/libexec/mysqld; do "$m" --version 2>/dev/null; done | grep -qi mariadb; } >/dev/null 2>&1 && echo yes
-printf '\n@@ss\n'; if [ "$(id -u)" = 0 ]; then ss -H -ltnp; else sudo -n ss -H -ltnp 2>/dev/null || ss -H -ltnp; fi 2>/dev/null
+printf '\n@@ss\n'; { if [ "$(id -u)" = 0 ]; then ss -ltnp; elif id -Gn | grep -qwE 'sudo|wheel|admin'; then sudo -n ss -ltnp || ss -ltnp; else ss -ltnp; fi; } 2>/dev/null
 printf '\n@@mycnf\n'; cat ~/.my.cnf 2>/dev/null
 printf '\n@@pgpass\n'; cat ~/.pgpass 2>/dev/null
 true"#;
@@ -180,7 +177,6 @@ true"#;
 /// What the host says about itself, from [`FACTS_SCRIPT`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct HostFacts {
-    pub root: bool,
     pub mariadbd_installed: bool,
     pub ssh_user: String,
     pub ss: String,
@@ -207,15 +203,35 @@ pub(crate) fn parse_facts(out: &str) -> Option<HostFacts> {
             .find(|(n, _)| *n == name)
             .map(|(_, t)| t.clone())
     };
-    let uid = part("uid")?;
+    part("uid")?;
     Some(HostFacts {
-        root: uid.trim() == "0",
         mariadbd_installed: part("mariadbd").is_some_and(|t| t.trim() == "yes"),
         ssh_user: part("user").unwrap_or_default().trim().to_string(),
         ss: part("ss").unwrap_or_default(),
         my_cnf: part("mycnf").unwrap_or_default(),
         pgpass: part("pgpass").unwrap_or_default(),
     })
+}
+
+/// The values reach these scripts as `$1…`; the password comes on stdin, so no process list shows it.
+const PG_PROBE: &str = r#"IFS= read -r PGPASSWORD; export PGPASSWORD; psql -X -w -h "$1" -p "$2" -U "$3" -d "$4" -Atc 'SELECT 1' </dev/null"#;
+const MY_PROBE: &str = r#"IFS= read -r MYSQL_PWD; export MYSQL_PWD; c=$(command -v "$4" || command -v mysql) && "$c" --no-defaults -h "$1" -P "$2" -u "$3" -N -e 'SELECT 1' </dev/null"#;
+
+/// Signs in over TCP as the saved host will: the script and its `$1…` arguments.
+pub(crate) fn probe_command(
+    engine: DbEngine,
+    host: &str,
+    port: u16,
+    database: Option<&str>,
+    login: &Login,
+) -> (&'static str, Vec<String>) {
+    let mut args = vec![host.to_string(), port.to_string(), login.user.clone()];
+    if engine == DbEngine::Postgres {
+        args.push(database.unwrap_or(PG_MAINTENANCE_DB).to_string());
+        return (PG_PROBE, args);
+    }
+    args.push(client(engine).to_string());
+    (MY_PROBE, args)
 }
 
 fn client(engine: DbEngine) -> &'static str {
@@ -225,61 +241,14 @@ fn client(engine: DbEngine) -> &'static str {
     }
 }
 
-/// Lists the databases with the server's own local login: root's socket, else `sudo -n`, never a prompt.
-pub(crate) fn list_command(engine: DbEngine, host: &str, port: u16, root: bool) -> String {
-    if engine == DbEngine::Postgres {
-        let run_as = if root {
-            "runuser -u postgres --"
-        } else {
-            "sudo -n -u postgres"
-        };
-        return format!(
-            "{run_as} psql -X -P pager=off -p {port} -Atc {} </dev/null",
-            shell_quote(PG_LIST_SQL)
-        );
-    }
-    let sudo = if root { "" } else { "sudo -n " };
-    // The default socket answers for the server on 3306 whatever address it listens on.
-    let address = if port == 3306 {
-        String::new()
-    } else {
-        format!("-h {} -P {port} ", shell_quote(host))
-    };
-    // -r keeps names with a backslash, tab or newline as they are.
-    format!(
-        "{sudo}{} {address}-N -B -r -e {} </dev/null",
-        client(engine),
-        shell_quote(LIST_SQL)
-    )
-}
-
-/// Signs in over TCP as the saved host will. The password comes on stdin, so no process list shows it.
-pub(crate) fn probe_command(
-    engine: DbEngine,
-    host: &str,
-    port: u16,
-    database: Option<&str>,
-    login: &Login,
-) -> String {
-    let user = shell_quote(&login.user);
-    let host = shell_quote(host);
-    if engine == DbEngine::Postgres {
-        let db = shell_quote(database.unwrap_or("postgres"));
-        return format!(
-            "IFS= read -r PGPASSWORD; export PGPASSWORD; psql -X -w -h {host} -p {port} -U {user} -d {db} -Atc 'SELECT 1' </dev/null"
-        );
-    }
-    let db = database
-        .map(|d| format!(" -D {}", shell_quote(d)))
-        .unwrap_or_default();
-    format!(
-        "IFS= read -r MYSQL_PWD; export MYSQL_PWD; {} --no-defaults -h {host} -P {port} -u {user}{db} -N -e 'SELECT 1' </dev/null",
-        client(engine)
-    )
-}
-
-async fn run(host: &Machine, cmd: &str, stdin: Option<&[u8]>) -> Option<Captured> {
-    let line = sh_c(cmd, &[]);
+async fn run(
+    host: &Machine,
+    script: &str,
+    args: &[String],
+    stdin: Option<&[u8]>,
+) -> Option<Captured> {
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let line = sh_c(script, &args);
     tokio::time::timeout(
         COMMAND_TIMEOUT,
         run_captured_with_stdin(&host.handle, &line, stdin),
@@ -290,35 +259,23 @@ async fn run(host: &Machine, cmd: &str, stdin: Option<&[u8]>) -> Option<Captured
 }
 
 pub(crate) async fn host_facts(host: &Machine) -> Option<HostFacts> {
-    let out = run(host, FACTS_SCRIPT, None).await?;
+    let out = run(host, FACTS_SCRIPT, &[], None).await?;
     parse_facts(&out.stdout_text())
 }
 
-pub(crate) async fn list_databases(
-    host: &Machine,
-    engine: DbEngine,
-    listener: &Listener,
-    root: bool,
-) -> Option<Vec<String>> {
-    let cmd = list_command(engine, &listener.host, listener.port, root);
-    let out = run(host, &cmd, None).await?;
-    (out.code == Some(0)).then(|| database_names(&out.stdout_text()))
-}
-
-pub(crate) async fn login_works(host: &Machine, probe: &Candidate) -> bool {
-    // A MySQL login belongs to the account, not the database; Postgres signs in to one.
-    let database = (probe.engine == DbEngine::Postgres)
-        .then_some(probe.database.as_deref())
-        .flatten();
-    let stdin = format!("{}\n", probe.login.password);
-    let cmd = probe_command(
-        probe.engine,
-        &probe.host,
-        probe.port,
-        database,
-        &probe.login,
+async fn login_works(host: &Machine, server: &Server) -> bool {
+    let Some(login) = &server.login else {
+        return false;
+    };
+    let (script, args) = probe_command(
+        server.engine,
+        &server.listener.host,
+        server.listener.port,
+        server.database.as_deref(),
+        login,
     );
-    run(host, &cmd, Some(stdin.as_bytes()))
+    let stdin = format!("{}\n", login.password);
+    run(host, script, &args, Some(stdin.as_bytes()))
         .await
         .is_some_and(|out| out.code == Some(0))
 }
@@ -328,7 +285,7 @@ pub(crate) fn searchable(inside: Option<&str>, platform: Option<&str>) -> bool {
     inside.is_none() && platform.is_none()
 }
 
-/// Listeners a container search has not already claimed; those are left out before anything is listed.
+/// Listeners a container search has not already claimed; those are left out before anything is probed.
 pub(crate) fn free_listeners(found: Vec<Listener>, containers: &[FoundDatabase]) -> Vec<Listener> {
     found
         .into_iter()
@@ -346,32 +303,61 @@ fn taken_by_container(containers: &[FoundDatabase], host: &str, port: u16) -> bo
         })
 }
 
-fn native_row(
-    listener: &Listener,
-    engine: DbEngine,
-    database: Option<String>,
-    login: Option<Login>,
-) -> FoundDatabase {
+/// A login from the client files is kept only if it signs in.
+#[derive(Debug, Clone)]
+pub(crate) struct Server {
+    pub listener: Listener,
+    pub engine: DbEngine,
+    pub database: Option<String>,
+    pub login: Option<Login>,
+}
+
+pub(crate) fn servers(listeners: Vec<Listener>, facts: &HostFacts) -> Vec<Server> {
+    listeners
+        .into_iter()
+        .filter_map(|listener| {
+            let engine = engine_of(&listener, facts.mariadbd_installed)?;
+            let (login, database) = match engine {
+                DbEngine::Postgres => match pgpass_login(&facts.pgpass, listener.port) {
+                    Some((login, database)) => (Some(login), Some(database)),
+                    None => (None, Some(PG_MAINTENANCE_DB.to_string())),
+                },
+                _ => (my_cnf_login(&facts.my_cnf, &facts.ssh_user), None),
+            };
+            Some(Server {
+                listener,
+                engine,
+                database,
+                login,
+            })
+        })
+        .collect()
+}
+
+/// One row per server; the explorer lists the databases its login can open.
+pub(crate) fn native_row(server: Server) -> FoundDatabase {
+    let Server {
+        listener,
+        engine,
+        database,
+        login,
+    } = server;
     let name = format!("{engine:?}").to_lowercase();
-    let (host, port) = (listener.host.clone(), listener.port);
     let (username, password) = login.map(|l| (l.user, l.password)).unzip();
     FoundDatabase {
-        id: format!(
-            "native:{name}:{host}:{port}:{}",
-            database.as_deref().unwrap_or("")
-        ),
+        id: format!("native:{name}:{}:{}", listener.host, listener.port),
         kind: FoundKind::Native,
         container: None,
         image: None,
         runtime: None,
-        process: listener.process.clone(),
+        process: listener.process,
         rootless: false,
         engine,
         tls_mode: tls_for(engine),
         label: None,
         target: Some(Target {
-            host,
-            port,
+            host: listener.host,
+            port: listener.port,
             via: Via::Native,
             network: None,
         }),
@@ -380,47 +366,6 @@ fn native_row(
         password,
         password_file: None,
     }
-}
-
-/// One row per listed database, or one per server whose databases could not be listed.
-pub(crate) fn native_rows(
-    found: Vec<(Listener, DbEngine, Option<Vec<String>>)>,
-    login: impl Fn(DbEngine, &Listener, Option<&str>) -> Option<Login>,
-) -> Vec<FoundDatabase> {
-    let mut rows = Vec::new();
-    for (listener, engine, databases) in found {
-        let databases = databases.map_or(vec![None], |names| names.into_iter().map(Some).collect());
-        for database in databases {
-            let found_login = login(engine, &listener, database.as_deref());
-            rows.push(native_row(&listener, engine, database, found_login));
-        }
-    }
-    rows
-}
-
-/// A login found for one database of one server, before it is probed.
-#[derive(Debug, Clone)]
-pub(crate) struct Candidate {
-    pub engine: DbEngine,
-    pub host: String,
-    pub port: u16,
-    pub database: Option<String>,
-    pub login: Login,
-}
-
-fn same_login(a: &Candidate, b: &Candidate) -> bool {
-    (a.engine, &a.host, a.port, &a.login) == (b.engine, &b.host, b.port, &b.login)
-}
-
-/// One probe per distinct login: a stale password is tried once, not once per database.
-fn first_per_login(candidates: &[Candidate]) -> Vec<Candidate> {
-    let mut probes: Vec<Candidate> = Vec::new();
-    for c in candidates {
-        if !probes.iter().any(|p| same_login(p, c)) {
-            probes.push(c.clone());
-        }
-    }
-    probes
 }
 
 /// A host without a container engine still shows what is installed on it.
@@ -444,7 +389,7 @@ pub(crate) fn merge(
     })
 }
 
-/// Native databases on `host`; nothing when its shell runs in an LXC or the host can't be read.
+/// Native database servers on `host`; nothing when its shell runs in an LXC or the host can't be read.
 pub async fn discover_native(host: &Machine, containers: &[FoundDatabase]) -> Vec<FoundDatabase> {
     if !searchable(host.inside.as_deref(), host.platform) {
         return Vec::new();
@@ -452,69 +397,14 @@ pub async fn discover_native(host: &Machine, containers: &[FoundDatabase]) -> Ve
     let Some(facts) = host_facts(host).await else {
         return Vec::new();
     };
-    let mut found = Vec::new();
-    for listener in free_listeners(listeners(&facts.ss), containers) {
-        let Some(engine) = engine_of(&listener, facts.mariadbd_installed) else {
-            continue;
-        };
-        let databases = list_databases(host, engine, &listener, facts.root).await;
-        found.push((listener, engine, databases));
-    }
-    let mut candidates: Vec<Candidate> = Vec::new();
-    for (listener, engine, databases) in &found {
-        let names: Vec<Option<&str>> = match databases {
-            Some(list) => list.iter().map(|n| Some(n.as_str())).collect(),
-            None => vec![None],
-        };
-        for name in names {
-            let candidate = match engine {
-                DbEngine::Postgres => {
-                    pgpass_login(&facts.pgpass, listener.port, name.unwrap_or("postgres"))
-                }
-                _ => my_cnf_login(&facts.my_cnf, &facts.ssh_user),
-            };
-            if let Some(login) = candidate {
-                candidates.push(Candidate {
-                    engine: *engine,
-                    host: listener.host.clone(),
-                    port: listener.port,
-                    database: name.map(str::to_string),
-                    login,
-                });
-            }
+    let mut rows = Vec::new();
+    for mut server in servers(free_listeners(listeners(&facts.ss), containers), &facts) {
+        if !login_works(host, &server).await {
+            server.login = None;
         }
+        rows.push(native_row(server));
     }
-    let mut working: Vec<Candidate> = Vec::new();
-    for probe in first_per_login(&candidates) {
-        if login_works(host, &probe).await {
-            working.push(probe);
-        }
-    }
-    let logins: Vec<Candidate> = candidates
-        .into_iter()
-        .filter(|c| working.iter().any(|w| same_login(w, c)))
-        .collect();
-    native_rows(found, |engine, listener, db| {
-        logins
-            .iter()
-            .find(|c| {
-                c.engine == engine
-                    && c.host == listener.host
-                    && c.port == listener.port
-                    && c.database.as_deref() == db
-            })
-            .map(|c| c.login.clone())
-    })
-}
-
-/// The databases a listing names, without the servers' own.
-pub fn database_names(listing: &str) -> Vec<String> {
-    listing
-        .lines()
-        .map(str::trim)
-        .filter(|n| !n.is_empty() && !HIDDEN_DATABASES.contains(n))
-        .map(str::to_string)
-        .collect()
+    rows
 }
 
 #[cfg(test)]
@@ -675,18 +565,24 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     }
 
     #[test]
-    fn pgpass_first_match_with_wildcards() {
+    fn pgpass_first_local_entry_for_the_port() {
         let pgpass =
             "# local\nother:5432:*:x:no\nlocalhost:5432:app:alice:first\n*:*:*:bob:second\n";
-        assert_eq!(pgpass_login(pgpass, 5432, "app"), login("alice", "first"));
-        assert_eq!(pgpass_login(pgpass, 5432, "other"), login("bob", "second"));
+        assert_eq!(
+            pgpass_login(pgpass, 5432),
+            login("alice", "first").map(|l| (l, "app".to_string()))
+        );
+        assert_eq!(
+            pgpass_login(pgpass, 5433),
+            login("bob", "second").map(|l| (l, "postgres".to_string()))
+        );
     }
 
     #[test]
     fn pgpass_escapes() {
         let pgpass = "127.0.0.1:5432:app:alice:pa\\:ss\\\\word\n";
         assert_eq!(
-            pgpass_login(pgpass, 5432, "app"),
+            pgpass_login(pgpass, 5432).map(|(l, _)| l),
             login("alice", "pa:ss\\word")
         );
     }
@@ -694,55 +590,41 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     #[test]
     fn pgpass_other_port_no_match() {
         let pgpass = "localhost:5433:*:alice:pw\n";
-        assert_eq!(pgpass_login(pgpass, 5432, "app"), None);
+        assert_eq!(pgpass_login(pgpass, 5432), None);
     }
 
     #[test]
-    fn list_command_root_mariadb() {
-        assert_eq!(
-            list_command(DbEngine::Mariadb, "127.0.0.1", 3306, true),
-            "mariadb -N -B -r -e 'SHOW DATABASES' </dev/null"
-        );
-        assert_eq!(
-            list_command(DbEngine::Mariadb, "127.0.0.1", 3307, true),
-            "mariadb -h '127.0.0.1' -P 3307 -N -B -r -e 'SHOW DATABASES' </dev/null"
-        );
-        assert_eq!(
-            list_command(DbEngine::Mysql, "10.66.0.1", 3306, false),
-            "sudo -n mysql -N -B -r -e 'SHOW DATABASES' </dev/null"
-        );
-        assert_eq!(
-            list_command(DbEngine::Mariadb, "10.66.0.1", 3307, true),
-            "mariadb -h '10.66.0.1' -P 3307 -N -B -r -e 'SHOW DATABASES' </dev/null"
-        );
-    }
-
-    #[test]
-    fn list_command_root_postgres() {
-        let query = "-Atc 'SELECT datname FROM pg_database WHERE NOT datistemplate' </dev/null";
-        assert_eq!(
-            list_command(DbEngine::Postgres, "127.0.0.1", 5432, true),
-            format!("runuser -u postgres -- psql -X -P pager=off -p 5432 {query}")
-        );
-        assert_eq!(
-            list_command(DbEngine::Postgres, "10.0.0.5", 5433, false),
-            format!("sudo -n -u postgres psql -X -P pager=off -p 5433 {query}")
-        );
-    }
-
-    #[test]
-    fn probe_command_keeps_password_off_argv() {
+    fn probe_values_reach_the_script_as_arguments() {
         let l = Login {
-            user: "o'brien".into(),
+            user: "o'brien; rm -rf ~".into(),
             password: "top secret".into(),
         };
         for engine in [DbEngine::Mariadb, DbEngine::Mysql, DbEngine::Postgres] {
-            let cmd = probe_command(engine, "127.0.0.1", 3306, Some("app"), &l);
-            assert!(!cmd.contains("top secret"), "{cmd}");
-            assert!(cmd.starts_with("IFS= read -r "), "{cmd}");
-            assert!(cmd.contains(r"'o'\''brien'"), "{cmd}");
-            assert!(cmd.contains("127.0.0.1"), "{cmd}");
+            let (script, args) = probe_command(engine, "10.66.0.1", 3306, Some("a$(id)"), &l);
+            assert!(script.starts_with("IFS= read -r "), "{script}");
+            assert!(
+                !script.contains("brien") && !script.contains("10.66"),
+                "{script}"
+            );
+            assert!(!args.iter().any(|a| a.contains("top secret")), "{args:?}");
+            assert_eq!(args[..3], ["10.66.0.1", "3306", "o'brien; rm -rf ~"]);
+            let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+            let line = crate::ssh::exec::sh_c(script, &refs);
+            assert!(!line.contains("top secret"), "{line}");
         }
+        let (_, pg) = probe_command(DbEngine::Postgres, "127.0.0.1", 5432, None, &l);
+        assert_eq!(pg[3], "postgres");
+        let (_, maria) = probe_command(DbEngine::Mariadb, "127.0.0.1", 3306, Some("x"), &l);
+        assert_eq!(maria[3], "mariadb");
+        let (_, mysql) = probe_command(DbEngine::Mysql, "127.0.0.1", 3306, None, &l);
+        assert_eq!(mysql[3], "mysql");
+    }
+
+    #[test]
+    fn mysql_probe_ignores_option_files_and_falls_back_to_mysql() {
+        assert!(MY_PROBE.contains("\"$c\" --no-defaults -h"));
+        assert!(MY_PROBE.contains("command -v \"$4\" || command -v mysql"));
+        assert!(PG_PROBE.contains("psql -X -w"));
     }
 
     #[test]
@@ -766,7 +648,7 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     fn facts_read_their_sections() {
         let out = "@@uid\n0\n@@user\nroot\n@@mariadbd\nyes\n@@ss\nLISTEN 0 1 127.0.0.1:3306 0.0.0.0:*\n@@mycnf\n[client]\npassword=x\n@@pgpass\n";
         let facts = parse_facts(out).unwrap();
-        assert!(facts.root && facts.mariadbd_installed);
+        assert!(facts.mariadbd_installed);
         assert_eq!(facts.ssh_user, "root");
         assert_eq!(facts.ss.trim(), "LISTEN 0 1 127.0.0.1:3306 0.0.0.0:*");
         assert_eq!(facts.my_cnf.trim(), "[client]\npassword=x");
@@ -774,20 +656,46 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
         let plain =
             parse_facts("@@uid\n1000\n@@user\ndeploy\n@@mariadbd\n@@ss\n@@mycnf\n@@pgpass\n")
                 .unwrap();
-        assert!(!plain.root && !plain.mariadbd_installed);
+        assert!(!plain.mariadbd_installed);
         assert!(parse_facts("sh: not found").is_none());
     }
 
+    #[test]
+    fn sudo_is_tried_only_by_sudo_group_members() {
+        assert!(FACTS_SCRIPT.contains("grep -qwE 'sudo|wheel|admin'; then sudo -n ss -ltnp"));
+        assert_eq!(FACTS_SCRIPT.matches("sudo -n").count(), 1);
+        assert!(!FACTS_SCRIPT.contains("ss -H"));
+    }
+
+    #[test]
+    fn the_ss_header_is_not_a_listener() {
+        let ss = "State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0 80 127.0.0.1:3306 0.0.0.0:*\n";
+        let found = listeners(ss);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].port, 3306);
+    }
+
+    fn facts(ss: &str, my_cnf: &str, pgpass: &str) -> HostFacts {
+        HostFacts {
+            mariadbd_installed: true,
+            ssh_user: "deploy".into(),
+            ss: ss.into(),
+            my_cnf: my_cnf.into(),
+            pgpass: pgpass.into(),
+        }
+    }
+
+    fn server(host: &str, port: u16, process: &str, engine: DbEngine) -> Server {
+        Server {
+            listener: listener(host, port, Some(process)),
+            engine,
+            database: None,
+            login: None,
+        }
+    }
+
     fn container_row(host: &str, port: u16, via: Via) -> FoundDatabase {
-        let mut row = native_rows(
-            vec![(
-                listener(host, port, Some("postgres")),
-                DbEngine::Postgres,
-                None,
-            )],
-            |_, _, _| None,
-        )
-        .remove(0);
+        let mut row = native_row(server(host, port, "postgres", DbEngine::Postgres));
         row.kind = FoundKind::Container;
         row.target = Some(Target {
             host: host.into(),
@@ -799,7 +707,7 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     }
 
     #[test]
-    fn container_ports_are_left_out_before_listing() {
+    fn container_ports_are_left_out_before_probing() {
         let found = || vec![listener("127.0.0.1", 5432, Some("postgres"))];
         for via in [Via::HostNetwork, Via::Published] {
             let containers = [container_row("127.0.0.1", 5432, via)];
@@ -817,63 +725,64 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     }
 
     #[test]
-    fn unlisted_server_gives_one_row() {
-        let rows = native_rows(
-            vec![(
-                listener("127.0.0.1", 3306, Some("mariadbd")),
-                DbEngine::Mariadb,
-                None,
-            )],
-            |_, _, _| None,
+    fn one_server_per_listener_with_its_client_file_login() {
+        let ss = "LISTEN 0 1 127.0.0.1:3306 0.0.0.0:* users:((\"mariadbd\",pid=1,fd=5))\n\
+                  LISTEN 0 1 127.0.0.1:5432 0.0.0.0:* users:((\"postgres\",pid=2,fd=5))\n\
+                  LISTEN 0 1 127.0.0.1:5433 0.0.0.0:* users:((\"postgres\",pid=3,fd=5))\n\
+                  LISTEN 0 1 127.0.0.1:8080 0.0.0.0:* users:((\"nginx\",pid=4,fd=5))\n";
+        let facts = facts(
+            ss,
+            "[client]\npassword=pw\n",
+            "localhost:5432:app:alice:first\n",
         );
-        assert_eq!(rows.len(), 1);
-        let row = &rows[0];
-        assert_eq!(row.database, None);
-        assert_eq!(row.id, "native:mariadb:127.0.0.1:3306:");
-        assert_eq!(row.kind, FoundKind::Native);
-        assert_eq!(row.process.as_deref(), Some("mariadbd"));
-        assert_eq!(row.tls_mode, voltius_db::TlsMode::Disable);
-        let target = row.target.as_ref().unwrap();
+        let found = servers(listeners(&facts.ss), &facts);
+        let shape: Vec<_> = found
+            .iter()
+            .map(|s| {
+                (
+                    s.engine,
+                    s.listener.port,
+                    s.database.as_deref(),
+                    s.login.as_ref().map(|l| l.user.as_str()),
+                )
+            })
+            .collect();
         assert_eq!(
-            (target.host.as_str(), target.port, target.via),
-            ("127.0.0.1", 3306, Via::Native)
+            shape,
+            [
+                (DbEngine::Mariadb, 3306, None, Some("deploy")),
+                (DbEngine::Postgres, 5432, Some("app"), Some("alice")),
+                (DbEngine::Postgres, 5433, Some("postgres"), None),
+            ]
         );
     }
 
     #[test]
-    fn rows_per_database_carry_login() {
-        let rows = native_rows(
-            vec![(
-                listener("127.0.0.1", 5432, Some("postgres")),
-                DbEngine::Postgres,
-                Some(vec!["app".to_string(), "shop".to_string()]),
-            )],
-            |engine, l, db| {
-                (engine == DbEngine::Postgres && l.port == 5432 && db == Some("app")).then(|| {
-                    Login {
-                        user: "alice".into(),
-                        password: "pw".into(),
-                    }
-                })
-            },
+    fn a_server_row_carries_its_login() {
+        let mut s = server("127.0.0.1", 5432, "postgres", DbEngine::Postgres);
+        s.database = Some("app".into());
+        s.login = login("alice", "pw");
+        let row = native_row(s);
+        assert_eq!(row.id, "native:postgres:127.0.0.1:5432");
+        assert_eq!(row.kind, FoundKind::Native);
+        assert_eq!(row.database.as_deref(), Some("app"));
+        assert_eq!(row.username.as_deref(), Some("alice"));
+        assert_eq!(row.password.as_deref(), Some("pw"));
+        assert_eq!(row.tls_mode, voltius_db::TlsMode::Disable);
+        let target = row.target.as_ref().unwrap();
+        assert_eq!(
+            (target.host.as_str(), target.port, target.via),
+            ("127.0.0.1", 5432, Via::Native)
         );
-        assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0].database.as_deref(), Some("app"));
-        assert_eq!(rows[0].username.as_deref(), Some("alice"));
-        assert_eq!(rows[0].password.as_deref(), Some("pw"));
-        assert_eq!(rows[1].id, "native:postgres:127.0.0.1:5432:shop");
-        assert_eq!(rows[1].password, None);
     }
 
     fn one_native() -> Vec<FoundDatabase> {
-        native_rows(
-            vec![(
-                listener("127.0.0.1", 3306, Some("mariadbd")),
-                DbEngine::Mariadb,
-                None,
-            )],
-            |_, _, _| None,
-        )
+        vec![native_row(server(
+            "127.0.0.1",
+            3306,
+            "mariadbd",
+            DbEngine::Mariadb,
+        ))]
     }
 
     #[test]
@@ -922,34 +831,11 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
     fn found_database_wire_shape() {
         let json = serde_json::to_value(&one_native()[0]).unwrap();
         assert_eq!(json["kind"], "native");
-        assert_eq!(json["id"], "native:mariadb:127.0.0.1:3306:");
+        assert_eq!(json["id"], "native:mariadb:127.0.0.1:3306");
         assert_eq!(json["container"], serde_json::Value::Null);
         assert_eq!(json["runtime"], serde_json::Value::Null);
         assert_eq!(json["process"], "mariadbd");
         assert_eq!(json["target"]["via"], "native");
-    }
-
-    #[test]
-    fn probe_command_ignores_option_files() {
-        let l = Login {
-            user: "app".into(),
-            password: "pw".into(),
-        };
-        let local = |engine| probe_command(engine, "127.0.0.1", 3306, None, &l);
-        assert!(local(DbEngine::Mariadb).contains("; mariadb --no-defaults -h"));
-        assert!(local(DbEngine::Mysql).contains("; mysql --no-defaults -h"));
-    }
-
-    #[test]
-    fn probe_uses_the_listener_address() {
-        let l = Login {
-            user: "app".into(),
-            password: "pw".into(),
-        };
-        for engine in [DbEngine::Mariadb, DbEngine::Postgres] {
-            let cmd = probe_command(engine, "10.66.0.1", 5432, None, &l);
-            assert!(cmd.contains("-h '10.66.0.1'"), "{cmd}");
-        }
     }
 
     #[test]
@@ -958,7 +844,7 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
         assert_eq!(FACTS_SCRIPT.matches(r"printf '\n@@").count(), 6);
         let out = "\n@@uid\n0\n\n@@user\nroot\n\n@@mariadbd\n\n@@ss\n\n@@mycnf\n[client]\npassword=x\n@@pgpass\n*:*:*:u:p\n";
         let facts = parse_facts(out).unwrap();
-        assert!(facts.root);
+        assert_eq!(facts.ssh_user, "root");
         assert_eq!(facts.my_cnf.trim(), "[client]\npassword=x");
         assert_eq!(facts.pgpass.trim(), "*:*:*:u:p");
     }
@@ -968,52 +854,5 @@ LISTEN 0      200            [::1]:5432          [::]:*    users:((\"postgres\",
         assert!(FACTS_SCRIPT.contains("/usr/libexec/mariadbd"));
         assert!(FACTS_SCRIPT.contains("--version"));
         assert!(FACTS_SCRIPT.contains("grep -qi mariadb"));
-    }
-
-    #[test]
-    fn one_probe_per_login() {
-        let c = |engine, port, db: &str, password: &str| Candidate {
-            engine,
-            host: "127.0.0.1".into(),
-            port,
-            database: Some(db.to_string()),
-            login: Login {
-                user: "root".into(),
-                password: password.into(),
-            },
-        };
-        let candidates = vec![
-            c(DbEngine::Mariadb, 3306, "a", "x"),
-            c(DbEngine::Mariadb, 3306, "b", "x"),
-            c(DbEngine::Mariadb, 3306, "c", "y"),
-            c(DbEngine::Postgres, 5432, "a", "x"),
-        ];
-        let probes = first_per_login(&candidates);
-        assert_eq!(
-            probes
-                .iter()
-                .map(|p| (p.engine, p.database.as_deref(), p.login.password.as_str()))
-                .collect::<Vec<_>>(),
-            [
-                (DbEngine::Mariadb, Some("a"), "x"),
-                (DbEngine::Mariadb, Some("c"), "y"),
-                (DbEngine::Postgres, Some("a"), "x"),
-            ]
-        );
-    }
-
-    #[test]
-    fn database_names_hide_system() {
-        let maria = "discord_giveaway\ndiscord_tickets\nes_extended\ninformation_schema\nmsk_multibot\nmsk_paste\nmsk_shortener\nmsk_tickets\nmysql\nmysql-certs\nnextcloud\nperformance_schema\nphpmyadmin\nqbox\nsrh_checklisten\nsrh_checklisten_shadow\nsys\nteaspeak_license\n";
-        let names = database_names(maria);
-        assert_eq!(names.len(), 14);
-        for hidden in ["information_schema", "mysql", "performance_schema", "sys"] {
-            assert!(!names.iter().any(|n| n == hidden), "{hidden}");
-        }
-        assert_eq!(names[0], "discord_giveaway");
-        assert_eq!(
-            database_names("ds\nmsk_forms\npostgres\nsshcraft\nvoltius\n"),
-            ["ds", "msk_forms", "sshcraft", "voltius"]
-        );
     }
 }
