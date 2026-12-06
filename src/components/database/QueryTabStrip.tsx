@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { hasStagedEdits, useDatabaseStore, type DbQueryTab, type DbSessionState } from "@/stores/databaseStore";
-import { isDesignDirty, useDatabaseDesignStore } from "@/stores/databaseDesignStore";
+import { useDirtyDesigns } from "@/stores/databaseDesignStore";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import { PaneTab, PaneTabStrip } from "@/components/shared/PaneTabStrip";
 import { TabNameEditor } from "./shared/TabNameEditor";
@@ -15,7 +15,7 @@ export function QueryTabStrip({ sessionId, session, onClose }: {
   const { t } = useTranslation();
   const selectTab = useDatabaseStore((s) => s.selectTab);
   const addTab = useDatabaseStore((s) => s.addTab);
-  const designs = useDatabaseDesignStore((s) => s.designs);
+  const dirtyDesigns = useDirtyDesigns();
   const [renaming, setRenaming] = useState<string | null>(null);
   const keys = getShortcutHint("new-tab");
   const severalDatabases = databaseEntries(session.engine, session.databases) !== null;
@@ -49,7 +49,7 @@ export function QueryTabStrip({ sessionId, session, onClose }: {
           iconClassName={queryTabIconClass(tab, "opacity-80")}
           label={tab.name}
           title={tip(tab)}
-          dot={hasStagedEdits(tab) || isDesignDirty(designs[tab.id]) ? "var(--t-status-warning)" : undefined}
+          dot={hasStagedEdits(tab) || dirtyDesigns.includes(tab.id) ? "var(--t-status-warning)" : undefined}
           onSelect={() => selectTab(sessionId, tab.id)}
           onClose={() => onClose(tab)}
           onDoubleClick={() => setRenaming(tab.id)}

@@ -7,7 +7,9 @@ import { tableLabel, type TableRef } from "@/lib/database/sql";
 import type { DbConstraintKind } from "@/services/database";
 import type { DatabaseEngine } from "@/types";
 import { FormSelect, type FormSelectOption } from "@/components/shared/FormSelect";
-import { ColumnsSelect, DesignRow, DesignSection, DraftInput, ItemColumns, columnChoices, frozen, type DraftEdit } from "./designerParts";
+import {
+  ColumnsSelect, DesignRow, DesignSection, DraftInput, ItemColumns, blankToNull, columnChoices, frozen, useDesignText, type DraftEdit,
+} from "./designerParts";
 
 export interface TargetTable extends TableRef { columns: string[] }
 
@@ -23,10 +25,9 @@ const patch = (edit: DraftEdit, c: DraftConstraint, change: ConstraintPatch) => 
 interface KeysProps { draft: TableDraft; engine: DatabaseEngine; edit: DraftEdit; issues: ReadonlyMap<string, string>; tables: TargetTable[] }
 
 export function DesignerKeys(props: KeysProps) {
-  const { t } = useTranslation();
+  const { t, head } = useDesignText();
   const { draft, edit } = props;
   const keyed = draft.constraints.some((c) => c.kind === "primary_key" && !c.removed);
-  const head = (key: string) => t(`database.design.head.${key}`);
   return (
     <>
       <Keys {...props} kinds={["primary_key"]} sectionKey="primaryKey" bodyHead={t("database.table.head.columns")} block={keyed ? t("database.design.reason.onePrimaryKey") : null}>
@@ -80,7 +81,7 @@ function Keys({ draft, edit, issues, kinds, sectionKey, bodyHead, heads = [], te
             value={c.name ?? ""}
             lock={frozen(c)}
             placeholder={t("database.design.placeholder.autoName")}
-            onChange={(name) => patch(edit, c, { name: name.trim() ? name : null })}
+            onChange={(name) => patch(edit, c, { name: blankToNull(name) })}
           />
           {children(c)}
         </DesignRow>
@@ -92,8 +93,7 @@ function Keys({ draft, edit, issues, kinds, sectionKey, bodyHead, heads = [], te
 const tableId = (ref: TableRef) => JSON.stringify([ref.schema, ref.table]);
 
 function ForeignKeyFields({ draft, engine, edit, tables, constraint: c }: KeysProps & { constraint: DraftConstraint }) {
-  const { t } = useTranslation();
-  const head = (key: string) => t(`database.design.head.${key}`);
+  const { t, head } = useDesignText();
   const ref = c.references ?? { schema: draft.schema, table: "", columns: [], onDelete: null, onUpdate: null };
   const off = frozen(c);
   const setRef = (change: Partial<DraftReference>) => patch(edit, c, { references: { ...ref, ...change } });
@@ -133,7 +133,7 @@ function ForeignKeyFields({ draft, engine, edit, tables, constraint: c }: KeysPr
           setRef({ schema, table, columns: [] });
         }}
       />
-      <ColumnsSelect label={head("referencedColumns")} choices={targets} value={ref.columns} lock={off || !ref.table} onChange={(columns) => setRef({ columns })} />
+      <ColumnsSelect label={head("referencedColumns")} choices={targets} value={ref.columns} lock={off || (!ref.table && t("database.design.reason.pickTableFirst"))} onChange={(columns) => setRef({ columns })} />
       {action("onDelete")}
       {action("onUpdate")}
     </>

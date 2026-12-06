@@ -1,22 +1,18 @@
-import { useTranslation } from "react-i18next";
 import {
   ENGINE_TEXT_TYPE, addColumn, identityLocked, moveColumn, updateColumn, type ColumnPatch, type DraftColumn, type TableDraft,
 } from "@/lib/database/designModel";
 import type { DatabaseEngine } from "@/types";
 import { useListReorder } from "@/hooks/useListReorder";
 import { ReorderHandle } from "@/components/shared/reorder";
-import { DesignRow, DesignSection, DraftInput, SwitchCell, frozen, type DraftEdit, type Lock } from "./designerParts";
+import { DesignRow, DesignSection, DraftInput, SwitchCell, blankToNull, frozen, useDesignText, type DraftEdit, type Lock } from "./designerParts";
 import { TypeInput } from "./TypeInput";
 
 const TEMPLATE = "minmax(8rem, 1.2fr) minmax(8rem, 1fr) auto minmax(7rem, 1fr) auto minmax(7rem, 1fr) auto";
 
-const blankToNull = (value: string) => (value.trim() ? value : null);
-
 export function DesignerColumns({ draft, engine, edit, issues, commentLock }: {
   draft: TableDraft; engine: DatabaseEngine; edit: DraftEdit; issues: ReadonlyMap<string, string>; commentLock: Lock;
 }) {
-  const { t } = useTranslation();
-  const head = (key: string) => t(`database.design.head.${key}`);
+  const { t, head } = useDesignText();
   const creating = draft.originalName === null;
   const dnd = useListReorder(draft.columns.map((c) => ({ id: c.key })), (next) => {
     const at = (key: string) => draft.columns.findIndex((c) => c.key === key);
@@ -51,8 +47,7 @@ export function DesignerColumns({ draft, engine, edit, issues, commentLock }: {
 }
 
 function ColumnFields({ column: c, engine, edit, commentLock }: { column: DraftColumn; engine: DatabaseEngine; edit: DraftEdit; commentLock: Lock }) {
-  const { t } = useTranslation();
-  const head = (key: string) => t(`database.design.head.${key}`);
+  const { t, head } = useDesignText();
   const set = (patch: ColumnPatch) => edit((d) => updateColumn(d, c.key, patch));
   const off = frozen(c);
   const identity = identityLocked(engine, c);

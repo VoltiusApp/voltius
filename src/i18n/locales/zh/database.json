@@ -1017,7 +1017,9 @@
         "identityMssql": "SQL Server 无法为现有列添加或移除标识（IDENTITY）",
         "notEditable": "Voltius 暂时无法编辑此项，它将保持原样。",
         "commentSqlite": "SQLite 没有注释",
-        "onePrimaryKey": "该表已有主键"
+        "onePrimaryKey": "该表已有主键",
+        "pickTableFirst": "请先选择被引用的表",
+        "busy": "请等待正在运行的查询、导出或工具完成"
       },
       "tableName": "表名",
       "reviewApply": "检查并应用",

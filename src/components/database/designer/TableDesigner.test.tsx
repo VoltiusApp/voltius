@@ -216,3 +216,35 @@ test("partial outcome offers the remaining statements as a query", async () => {
   expect(useDatabaseStore.getState().sessions[ID].tabs.at(-1)).toMatchObject({ name: "database.design.outcome.remainingTab", text: `${second};` });
   expect(document.querySelector("[data-design-review-dialog]")).toBeNull();
 });
+
+test("Escape in the confirm keeps the review open", async () => {
+  const tabId = await reviewed(planOf([DROP]));
+  render(<Designer tabId={tabId} connection={host({ environment: "production" })} />);
+  fireEvent.click(applyButton());
+  expect(screen.getByText("database.workspace.edit.productionTitle")).toBeTruthy();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByText("database.workspace.edit.productionTitle")).toBeNull();
+  expect(document.querySelector("[data-design-review-dialog]")).not.toBeNull();
+  expect(design(tabId).plan).not.toBeNull();
+  expect(db.dbDesignApply).not.toHaveBeenCalled();
+});
+
+test("Ctrl+S reviews the changes, but not again while the review is open", async () => {
+  const tabId = editing("postgres");
+  db.dbDesignPlan.mockResolvedValueOnce(planOf([DROP]));
+  render(<Designer tabId={tabId} />);
+  fireEvent.change(fields("database.table.head.name")[1], { target: { value: "amount" } });
+  fireEvent.keyDown(document.querySelector("[data-db-designer]")!, { key: "s", ctrlKey: true });
+  await waitFor(() => expect(document.querySelector("[data-design-review-dialog]")).not.toBeNull());
+  fireEvent.keyDown(document.querySelector("[data-design-review-dialog]")!, { key: "s", ctrlKey: true });
+  expect(db.dbDesignPlan).toHaveBeenCalledTimes(1);
+});
+
+test("a new foreign key's target columns wait for a table, and say so", () => {
+  const tabId = editing("postgres");
+  render(<Designer tabId={tabId} />);
+  fireEvent.click(document.querySelector("[data-design-add=foreignKey]")!);
+  const targets = screen.getByRole("button", { name: "database.design.head.referencedColumns" });
+  expect(targets.getAttribute("aria-disabled")).toBe("true");
+  expect(targets.title).toBe("database.design.reason.pickTableFirst");
+});

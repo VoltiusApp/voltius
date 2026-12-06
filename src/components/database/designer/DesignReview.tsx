@@ -5,7 +5,7 @@ import type { TFunction } from "i18next";
 import type { Connection } from "@/types";
 import type { DbDesignPlan, DbDiffNote } from "@/services/database";
 import { describeError } from "@/services/backendErrors";
-import { tableLabel } from "@/lib/database/sql";
+import { sqlScript, tableLabel } from "@/lib/database/sql";
 import { useDatabaseStore, type DbSessionState } from "@/stores/databaseStore";
 import { useDatabaseDesignStore, type DesignState } from "@/stores/databaseDesignStore";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
@@ -21,8 +21,6 @@ import { WarnLine } from "../tools/shared/ToolFrame";
 import { ToolProgress } from "../tools/shared/ToolOutcome";
 
 const DANGER = new Set<DbDiffNote["kind"]>(["dropsColumnData", "sqliteRebuildLoses"]);
-
-const script = (statements: string[]) => statements.map((s) => `${s};`).join("\n\n");
 
 const designNote = (t: TFunction, note: DbDiffNote) =>
   note.kind === "dropsColumnData" ? t("database.design.note.dropsColumnData", { column: note.column }) : noteText(t, note);
@@ -74,7 +72,7 @@ function PlanBody({ plan, engine, table }: { plan: DbDesignPlan; engine: DbSessi
         <WarnLine key={i} danger={DANGER.has(note.kind)} data-design-note={note.kind}>{designNote(t, note)}</WarnLine>
       ))}
       {plan.blocked && <ReviewError data-design-blocked text={designNote(t, plan.blocked)} />}
-      {plan.statements.length ? <SqlBlock engine={engine} text={script(plan.statements)} /> : <p className="text-sm text-(--t-text-dim)">{t("database.design.review.nothing")}</p>}
+      {plan.statements.length ? <SqlBlock engine={engine} text={sqlScript(plan.statements)} /> : <p className="text-sm text-(--t-text-dim)">{t("database.design.review.nothing")}</p>}
     </>
   );
 }
@@ -107,7 +105,7 @@ export function DesignReview({ sessionId, tabId, database, session, connection, 
 
   const close = () => closeReview(tabId);
   const openQuery = (name: string, statements: string[]) => {
-    addTab(sessionId, { name, text: script(statements), database });
+    addTab(sessionId, { name, text: sqlScript(statements), database });
     close();
   };
   const applyBlock = !plan
@@ -124,8 +122,8 @@ export function DesignReview({ sessionId, tabId, database, session, connection, 
           {t(failed.done ? "database.design.outcome.partial" : "database.design.outcome.nothingRan", { done: failed.done, total })}
         </p>
         <ReviewError text={failed.error} />
-        {ran.length > 0 && <SqlBlock engine={engine} label={t("database.design.outcome.ran")} text={script(ran)} />}
-        <SqlBlock engine={engine} label={t("database.design.outcome.notRun")} text={script(failed.remaining)} />
+        {ran.length > 0 && <SqlBlock engine={engine} label={t("database.design.outcome.ran")} text={sqlScript(ran)} />}
+        <SqlBlock engine={engine} label={t("database.design.outcome.notRun")} text={sqlScript(failed.remaining)} />
       </>
     );
     footer = (
@@ -160,7 +158,7 @@ export function DesignReview({ sessionId, tabId, database, session, connection, 
       </div>
     ) : (
       <>
-        <CopyButton copied={copied} disabled={!plan?.statements.length} onClick={() => { if (plan) void writeClipboard(script(plan.statements)).then(() => flash()); }} />
+        <CopyButton copied={copied} disabled={!plan?.statements.length} onClick={() => { if (plan) void writeClipboard(sqlScript(plan.statements)).then(() => flash()); }} />
         <EditButton
           data-design-open
           icon="lucide:square-pen"

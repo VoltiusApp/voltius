@@ -1083,7 +1083,9 @@
         "identityMssql": "SQL Server can't add or remove identity on an existing column",
         "notEditable": "Voltius can't edit this yet; it stays as it is.",
         "commentSqlite": "SQLite has no comments",
-        "onePrimaryKey": "The table already has a primary key"
+        "onePrimaryKey": "The table already has a primary key",
+        "pickTableFirst": "Pick the referenced table first",
+        "busy": "Wait for the running query, export or tool to finish"
       },
       "tableName": "Table name",
       "reviewApply": "Review & apply",

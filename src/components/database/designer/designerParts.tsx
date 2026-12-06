@@ -13,13 +13,19 @@ import { rowSurface } from "../shared/ResultCell";
 
 export type DraftEdit = (edit: (draft: TableDraft) => TableDraft) => void;
 
-/** A string greys the field out and says why. */
 export type Lock = string | boolean;
 
 export interface Choice { value: string; label: string }
 
 const FIELD = "form-input w-full min-w-0 h-7 px-2 rounded-md text-xs focus:outline-hidden aria-disabled:opacity-50 aria-disabled:cursor-not-allowed";
 const STRUCK = "[&_input]:line-through [&_[data-form-select]]:line-through [&_[data-columns-select]]:line-through";
+
+export const blankToNull = (value: string) => (value.trim() ? value : null);
+
+export function useDesignText() {
+  const { t } = useTranslation();
+  return { t, head: (key: string) => t(`database.design.head.${key}`) };
+}
 
 const why = (lock: Lock | undefined) => (typeof lock === "string" ? lock : undefined);
 

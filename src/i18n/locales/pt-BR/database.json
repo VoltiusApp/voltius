@@ -1149,7 +1149,9 @@
         "identityMssql": "O SQL Server não pode adicionar nem remover a identidade de uma coluna existente",
         "notEditable": "O Voltius ainda não consegue editar isto; fica como está.",
         "commentSqlite": "O SQLite não tem comentários",
-        "onePrimaryKey": "A tabela já tem uma chave primária"
+        "onePrimaryKey": "A tabela já tem uma chave primária",
+        "pickTableFirst": "Escolha a tabela referenciada primeiro",
+        "busy": "Aguarde a consulta, a exportação ou a ferramenta em andamento terminar"
       },
       "tableName": "Nome da tabela",
       "pickType": "Tipos comuns",

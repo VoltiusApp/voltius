@@ -1,5 +1,4 @@
 import type { KeyboardEvent } from "react";
-import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
 import { draftChanges, validateDraft } from "@/lib/database/designModel";
 import { tableTriggers } from "@/lib/database/schemaObjects";
@@ -14,12 +13,12 @@ import { DesignerColumns } from "./DesignerColumns";
 import { DesignerIndexes } from "./DesignerIndexes";
 import { DesignerKeys, type TargetTable } from "./DesignerKeys";
 import { DesignReview } from "./DesignReview";
-import { DraftInput, type DraftEdit } from "./designerParts";
+import { DraftInput, blankToNull, useDesignText, type DraftEdit } from "./designerParts";
 
 export function TableDesigner({ sessionId, tabId, session, connection }: {
   sessionId: string; tabId: string; session: DbSessionState; connection: Connection;
 }) {
-  const { t } = useTranslation();
+  const { t, head } = useDesignText();
   const design = useDesign(tabId);
   const change = useDatabaseDesignStore((s) => s.change);
   const discard = useDatabaseDesignStore((s) => s.discard);
@@ -48,13 +47,13 @@ export function TableDesigner({ sessionId, tabId, session, connection }: {
     : unavailable ? t(unavailable)
     : issueList.length ? issueText(issueList[0].code)
     : count === 0 ? t("database.design.noChanges")
-    : isBusy(session) ? t("database.export.busy")
+    : isBusy(session) ? t("database.design.reason.busy")
     : null;
   const openReview = () => { if (!blocked) void review(sessionId, tabId); };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!primaryOnly(e.nativeEvent) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "s") return;
     e.preventDefault();
-    openReview();
+    if (!design.plan && !design.planning && !design.outcome) openReview();
   };
 
   return (
@@ -68,12 +67,12 @@ export function TableDesigner({ sessionId, tabId, session, connection }: {
           onChange={(name) => edit((d) => ({ ...d, name }))}
         />
         <DraftInput
-          label={t("database.design.head.comment")}
+          label={head("comment")}
           value={draft.comment ?? ""}
           lock={commentLock}
           placeholder={t("database.design.placeholder.comment")}
           className="flex-1"
-          onChange={(comment) => edit((d) => ({ ...d, comment: comment.trim() ? comment : null }))}
+          onChange={(comment) => edit((d) => ({ ...d, comment: blankToNull(comment) }))}
         />
         {!!count && (
           <span className="shrink-0 text-xs font-semibold tabular-nums whitespace-nowrap text-(--t-status-warning)" role="status">

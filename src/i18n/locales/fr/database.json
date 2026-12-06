@@ -1149,7 +1149,9 @@
         "identityMssql": "SQL Server ne peut ni ajouter ni retirer l'identité d'une colonne existante",
         "notEditable": "Voltius ne sait pas encore modifier cet élément ; il reste tel quel.",
         "commentSqlite": "SQLite n'a pas de commentaires",
-        "onePrimaryKey": "La table a déjà une clé primaire"
+        "onePrimaryKey": "La table a déjà une clé primaire",
+        "pickTableFirst": "Choisissez d'abord la table référencée",
+        "busy": "Attendez la fin de la requête, de l'export ou de l'outil en cours"
       },
       "tableName": "Nom de la table",
       "reviewApply": "Vérifier et appliquer",

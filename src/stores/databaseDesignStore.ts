@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useShallow } from "zustand/shallow";
 import { dbDesignApply, dbDesignPlan, type DbDesignOutcome, type DbDesignPlan, type DbTableDetails } from "@/services/database";
 import { draftFromDetails, newTableDraft, sameDraft, toDesign, type TableDraft } from "@/lib/database/designModel";
 import type { DatabaseEngine } from "@/types";
@@ -162,7 +163,10 @@ export const useDatabaseDesignStore = create<DatabaseDesignStore>()((set, get) =
 
 export const useDesign = (tabId: string): DesignState | undefined => useDatabaseDesignStore((s) => s.designs[tabId]);
 
-export const isDesignDirty = (design: DesignState | undefined) => !!design && !sameDraft(design.draft, design.start);
+const isDesignDirty = (design: DesignState | undefined) => !!design && !sameDraft(design.draft, design.start);
+
+export const useDirtyDesigns = (): string[] =>
+  useDatabaseDesignStore(useShallow((s) => Object.keys(s.designs).filter((id) => isDesignDirty(s.designs[id]))));
 
 /** The tab holds table changes that were never applied. */
 export const designDirty = (tabId: string): boolean => isDesignDirty(useDatabaseDesignStore.getState().designs[tabId]);

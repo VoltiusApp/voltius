@@ -1215,7 +1215,9 @@
         "identityMssql": "SQL Server nemůže přidat ani odebrat identitu u existujícího sloupce",
         "notEditable": "Voltius toto zatím neumí upravit; zůstane, jak je.",
         "commentSqlite": "SQLite nemá komentáře",
-        "onePrimaryKey": "Tabulka už má primární klíč"
+        "onePrimaryKey": "Tabulka už má primární klíč",
+        "pickTableFirst": "Nejprve vyberte odkazovanou tabulku",
+        "busy": "Počkejte na dokončení běžícího dotazu, exportu nebo nástroje"
       },
       "tableName": "Název tabulky",
       "reviewApply": "Zkontrolovat a použít",

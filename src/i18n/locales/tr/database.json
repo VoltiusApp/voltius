@@ -1083,7 +1083,9 @@
         "identityMssql": "SQL Server mevcut bir sütuna kimlik (IDENTITY) ekleyemez veya kaldıramaz",
         "notEditable": "Voltius bunu henüz düzenleyemiyor; olduğu gibi kalır.",
         "commentSqlite": "SQLite'ta açıklama yok",
-        "onePrimaryKey": "Tablonun zaten bir birincil anahtarı var"
+        "onePrimaryKey": "Tablonun zaten bir birincil anahtarı var",
+        "pickTableFirst": "Önce başvurulan tabloyu seçin",
+        "busy": "Çalışan sorgunun, dışa aktarmanın veya aracın bitmesini bekleyin"
       },
       "tableName": "Tablo adı",
       "reviewApply": "Gözden geçir ve uygula",
