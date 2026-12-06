@@ -164,11 +164,11 @@ function parseUrlBody(engine: NetworkEngine, rest: string): Read {
   const colon = userinfo.indexOf(":");
   const first = splitHostPort(decode(authority.split(",")[0]));
   const hostParam = param(params, "host", "server");
-  const fallback = hostParam ? splitHostPort(hostParam.split(",")[0]) : { host: "" };
+  const queried = hostParam ? splitHostPort(hostParam.split(",")[0]) : { host: "" };
   const socket = engine === "mysql" || engine === "mariadb" ? param(params, "unix_socket", "socket", "localSocket") : undefined;
   return network(engine, {
-    host: socket || first.host || fallback.host,
-    port: first.port || (first.host ? undefined : fallback.port),
+    host: socket || queried.host || first.host,
+    port: queried.port || first.port,
     database: path || undefined,
     user: decode(colon < 0 ? userinfo : userinfo.slice(0, colon)),
     password: colon < 0 ? undefined : decode(userinfo.slice(colon + 1)),
