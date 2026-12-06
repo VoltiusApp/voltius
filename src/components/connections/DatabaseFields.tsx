@@ -209,7 +209,7 @@ export function socketPathValid(path: string): boolean {
   return isUnixSocketPath(path) && !unixSocketPathProblem(path);
 }
 
-export function DatabaseSocketField({ engine, path, onChange, hasJumpHost }: { engine: DatabaseEngine; path: string; onChange: (path: string) => void; hasJumpHost: boolean }) {
+export function DatabaseSocketField({ engine, path, onChange, hasJumpHost, autoFocus }: { engine: DatabaseEngine; path: string; onChange: (path: string) => void; hasJumpHost: boolean; autoFocus?: boolean }) {
   const { t } = useTranslation();
   return (
     <div>
@@ -219,6 +219,7 @@ export function DatabaseSocketField({ engine, path, onChange, hasJumpHost }: { e
           style={formInputStyle}
           value={path}
           onChange={(e) => onChange(e.target.value)}
+          autoFocus={autoFocus}
           data-database-socket
           {...formIdentifierProps}
         />
