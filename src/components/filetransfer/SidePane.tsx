@@ -19,6 +19,7 @@ import { hostPresentation } from "./hostPresentation";
 import { hostDirTarget, sftpDirKey } from "@/services/sftpLastDir";
 import { useReadOnlyTip } from "@/services/deviceReadOnly";
 import { ReadOnlyBadge } from "@/components/shared/ReadOnlyBadge";
+import { useHoverPopover } from "@/hooks/useHoverPopover";
 
 const SPARKLINE_MAX = 20;
 
@@ -91,10 +92,9 @@ export function SidePane({
   const latencyMs = useHostPingStore((s) => connectionId ? s.latencies[connectionId] : undefined);
 
   const latencyHistoryRef = useRef<number[]>([]);
-  const [showSparkline, setShowSparkline] = useState(false);
+  const latencyPopover = useHoverPopover<HTMLDivElement>();
+  const latencyRect = latencyPopover.rect;
   const [sparklineSnapshot, setSparklineSnapshot] = useState<number[]>([]);
-  const latencyTriggerRef = useRef<HTMLDivElement>(null);
-  const [latencyRect, setLatencyRect] = useState<DOMRect | null>(null);
 
   useEffect(() => {
     if (pingStatus === "up" && latencyMs !== undefined) {
@@ -105,8 +105,8 @@ export function SidePane({
   }, [latencyMs, pingStatus]);
 
   useEffect(() => {
-    if (showSparkline) setSparklineSnapshot([...latencyHistoryRef.current]);
-  }, [showSparkline]);
+    if (latencyPopover.open) setSparklineSnapshot([...latencyHistoryRef.current]);
+  }, [latencyPopover.open]);
 
   // ── Navigation history ──────────────────────────────────────────────────────
   const historyRef = useRef<string[]>([]);
@@ -196,11 +196,10 @@ export function SidePane({
 
         {pingEnabled && phase.tag === "connected" && pingStatus === "up" && latencyMs !== undefined && (
           <LatencyReadout
-            ref={latencyTriggerRef}
+            ref={latencyPopover.triggerRef}
             ms={latencyMs}
             label={`${latencyMs}ms`}
-            onMouseEnter={() => { if (latencyTriggerRef.current) setLatencyRect(latencyTriggerRef.current.getBoundingClientRect()); setShowSparkline(true); }}
-            onMouseLeave={() => setShowSparkline(false)}
+            {...latencyPopover.bind}
             title={`${latencyMs}ms`}
           />
         )}
@@ -345,7 +344,7 @@ export function SidePane({
         )}
       </div>
 
-      {showSparkline && latencyRect && sparklineSnapshot.length >= 2 && createWindowPortal(
+      {latencyRect && sparklineSnapshot.length >= 2 && createWindowPortal(
         (() => {
           const spMin = Math.min(...sparklineSnapshot);
           const spMax = Math.max(...sparklineSnapshot);

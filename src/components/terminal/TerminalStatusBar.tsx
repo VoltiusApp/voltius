@@ -17,6 +17,7 @@ import { useConnection } from "@/hooks/useAllConnections";
 import { sessionUserAtHost } from "@/components/terminal/sessionOverlay";
 import { useStatusBarContributions } from "@/hooks/useStatusBarContributions";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
+import { useHoverPopover } from "@/hooks/useHoverPopover";
 import { usePfState } from "@/hooks/usePfStates";
 import { sshGetSystemInfo, type SystemInfo } from "@/services/ssh";
 import { metricsStart, metricsStop, onMetricsSnapshot, type MetricsSnapshot } from "@/services/metrics";
@@ -218,7 +219,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
   const dimensionsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // System info popover
-  const [showDistroInfo, setShowDistroInfo] = useState(false);
+  const distroPopover = useHoverPopover<HTMLDivElement>();
   const { copied: copiedDistro, flash: flashCopiedDistro } = useCopiedFlash(1200);
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [localSystemInfo, setLocalSystemInfo] = useState<ConnectedSystemInfo | null>(null);
@@ -226,13 +227,13 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
 
   // SSH details are fetched lazily because they require a remote command.
   const handleDistroMouseEnter = useCallback(() => {
-    setShowDistroInfo(true);
+    distroPopover.show();
     if (systemInfoFetchedRef.current || sessionStatus !== "connected") return;
     systemInfoFetchedRef.current = true;
     if (sessionType === "ssh") {
       sshGetSystemInfo(sessionId).then(setSystemInfo).catch(() => {});
     }
-  }, [sessionId, sessionType, sessionStatus]);
+  }, [distroPopover.show, sessionId, sessionType, sessionStatus]);
 
   useStatusBarPresence(visible);
 
@@ -257,7 +258,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
 
   // Latency sparkline
   const latencyHistoryRef = useRef<number[]>([]);
-  const [showSparkline, setShowSparkline] = useState(false);
+  const latencyPopover = useHoverPopover<HTMLDivElement>();
   const [sparklineSnapshot, setSparklineSnapshot] = useState<number[]>([]);
 
   // CPU alert
@@ -278,8 +279,8 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
 
   // Snapshot the buffer when the popover opens so it stays stable during hover
   useEffect(() => {
-    if (showSparkline) setSparklineSnapshot([...latencyHistoryRef.current]);
-  }, [showSparkline]);
+    if (latencyPopover.open) setSparklineSnapshot([...latencyHistoryRef.current]);
+  }, [latencyPopover.open]);
 
   // ── CPU alert hysteresis ──────────────────────────────────────────────────
 
@@ -508,8 +509,8 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
               {/* Dot + latency: hover area for sparkline */}
               <div
                 style={{ position: "relative", display: "flex", alignItems: "center", gap: 4 }}
-                onMouseEnter={() => setShowSparkline(true)}
-                onMouseLeave={() => setShowSparkline(false)}
+                ref={latencyPopover.triggerRef}
+                {...latencyPopover.bind}
               >
                 <StatusDot tone={dotTone} size="sm" label={dotTitle} />
                 {pingStatus === "up" && latencyMs !== undefined && (
@@ -518,7 +519,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                   </span>
                 )}
                 {/* Sparkline popover */}
-                {showSparkline && sparklineSnapshot.length >= 2 && (
+                {latencyPopover.open && sparklineSnapshot.length >= 2 && (
                   <div
                     style={{
                       position: "absolute",
@@ -584,8 +585,9 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                   <div
                     className={`flex items-center px-1 ${STATUS_STRIP_ITEM}`}
                     style={{ position: "relative", display: "flex", alignItems: "center" }}
-                    onMouseEnter={showDistroPopover ? handleDistroMouseEnter : undefined}
-                    onMouseLeave={showDistroPopover ? () => setShowDistroInfo(false) : undefined}
+                    ref={distroPopover.triggerRef}
+                    onMouseEnter={handleDistroMouseEnter}
+                    onMouseLeave={distroPopover.close}
                   >
                     <Icon
                       icon={systemIcon}
@@ -593,7 +595,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                       style={{ flexShrink: 0, color: "var(--t-text-dim)", cursor: "pointer" }}
                       onClick={showDistroPopover ? handleCopySystemInfo : undefined}
                     />
-                    {showDistroInfo && showDistroPopover && (
+                    {distroPopover.open && (
                       <div
                         style={{
                           position: "absolute",
@@ -669,8 +671,9 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
             <div
               className={`flex items-center px-1 ${STATUS_STRIP_ITEM}`}
               style={{ position: "relative", display: "flex", alignItems: "center" }}
+              ref={distroPopover.triggerRef}
               onMouseEnter={handleDistroMouseEnter}
-              onMouseLeave={() => setShowDistroInfo(false)}
+              onMouseLeave={distroPopover.close}
             >
               <Icon
                 icon={systemIcon}
@@ -678,7 +681,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                 style={{ flexShrink: 0, color: localSystemColor(localOsName), cursor: "pointer" }}
                 onClick={handleCopySystemInfo}
               />
-              {showDistroInfo && (
+              {distroPopover.open && (
                 <div
                   style={{
                     position: "absolute",
