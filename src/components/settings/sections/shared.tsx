@@ -15,6 +15,7 @@ import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
 import RowActionsButton from "@/components/mobile/RowActionsButton";
 import { useLongPress } from "@/components/mobile/useLongPress";
 import { ROW_ATTR, ROW_CONTROL_ATTR } from "@/components/settings/settingsMobileCore";
+import { AdaptiveDialog } from "@/components/shared/AdaptiveDialog";
 
 export const SETTINGS_SURFACE = "rounded-lg bg-(--t-bg-elevated) border border-(--t-border)";
 export const SETTINGS_ROW_BUTTON = "shrink-0 text-xs px-2.5 py-1.5 rounded-lg font-medium bg-(--t-bg-input) text-(--t-text-primary) transition-opacity hover:opacity-75 disabled:opacity-50";
@@ -477,24 +478,17 @@ export function FormButtons({ onCancel, submitLabel, submitting }: {
   );
 }
 
-/**
- * Centered modal card used by the settings dialogs: scrim that closes on an
- * outside click, and a header with the title and a close button.
- */
 export function SettingsDialog({ title, onClose, children }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
 }) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs"
-      onClick={onClose}
-    >
-      <div
-        className="w-80 rounded-xl p-5 shadow-2xl bg-(--t-bg-terminal) border border-(--t-border)"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AdaptiveDialog
+      onClose={onClose}
+      title={title}
+      className="w-80 p-5"
+      desktopHeader={
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-(--t-text-primary)">{title}</h2>
           <button
@@ -504,8 +498,9 @@ export function SettingsDialog({ title, onClose, children }: {
             <Icon icon="lucide:x" width={14} />
           </button>
         </div>
-        {children}
-      </div>
-    </div>
+      }
+    >
+      {children}
+    </AdaptiveDialog>
   );
 }

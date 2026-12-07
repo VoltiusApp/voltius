@@ -120,3 +120,44 @@ export function HeroDialog({ icon, title, body, ...rest }: Omit<Parameters<typeo
   );
   return <AdaptiveDialog {...rest} title={title} subtitle={body} desktopHeader={header} />;
 }
+
+/** Header bar, scrolling body and footer bar on desktop; the plain sheet on phones. */
+export function SectionedDialog({ onClose, onEnter, title, subtitle, icon, className = "", style, bodyClassName = "p-5", footer, children }: {
+  onClose: () => void;
+  onEnter?: () => void;
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  className?: string;
+  style?: CSSProperties;
+  bodyClassName?: string;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  const mobile = useIsMobile();
+  if (mobile) return <AdaptiveDialog onClose={onClose} title={title} subtitle={subtitle} footer={footer}>{children}</AdaptiveDialog>;
+  return (
+    <AdaptiveDialog
+      onClose={onClose}
+      onEnter={onEnter}
+      solid
+      className={`flex flex-col overflow-hidden ${className}`}
+      style={style}
+      desktopHeader={
+        <div className="flex items-center gap-2 px-5 py-4 border-b border-b-(--t-border) shrink-0">
+          {icon && <Icon icon={icon} width={14} className="shrink-0 text-(--t-accent)" />}
+          <div className="flex-1 min-w-0">
+            <h2 className="text-sm font-semibold text-(--t-text-bright) truncate">{title}</h2>
+            {subtitle && <p className="text-xs text-(--t-text-dim) truncate">{subtitle}</p>}
+          </div>
+          <button type="button" onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-lg text-(--t-text-muted) hover:text-(--t-text-primary) transition-colors">
+            <Icon icon="lucide:x" width={14} />
+          </button>
+        </div>
+      }
+      footer={footer && <div className="px-5 py-4 border-t border-t-(--t-border) shrink-0">{footer}</div>}
+    >
+      <div className={`flex-1 min-h-0 overflow-y-auto ${bodyClassName}`}>{children}</div>
+    </AdaptiveDialog>
+  );
+}

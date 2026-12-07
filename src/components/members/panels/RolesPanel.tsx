@@ -15,6 +15,7 @@ import { useBusinessLock } from "@/hooks/useBusinessLock";
 import { useViewAsEntry } from "@/components/preview/useViewAsEntry";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { isMobileShell } from "@/utils/platform";
+import { DialogActions, DialogButton, SectionedDialog } from "@/components/shared/AdaptiveDialog";
 
 // ─── Permission metadata ──────────────────────────────────────────────────────
 
@@ -140,105 +141,65 @@ export function RoleModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-200 flex items-center justify-center"
-      style={{ background: "rgba(0,0,0,0.6)" }}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div
-        className="flex flex-col rounded-2xl overflow-hidden"
-        style={{
-          width: "min(32rem, 94vw)",
-          maxHeight: "min(44rem, 90vh)",
-          background: "var(--t-bg-base)",
-          border: "1px solid var(--t-border)",
-          boxShadow: "var(--t-elev-3)",
-        }}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-b-(--t-border) shrink-0">
-          <span className="text-sm font-semibold" style={{ color: "var(--t-text-bright)" }}>
-            {role ? t("settings.vaults.rolesPanel.editRole") : t("settings.vaults.rolesPanel.newRole")}
-          </span>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg transition-colors"
-            style={{ color: "var(--t-text-muted)" }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-bright)"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-muted)"; }}
-          >
-            <Icon icon="lucide:x" width={15} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          {/* Name */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
-              {t("settings.vaults.rolesPanel.roleName")}
-            </label>
-            <input
-              autoFocus
-              type="text"
-              placeholder={t("settings.vaults.rolesPanel.roleNamePlaceholder")}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") void handleSave(); }}
-              className="form-input w-full px-3 py-2 rounded-lg text-sm outline-hidden"
-              style={{ background: "var(--t-bg-input)", border: "1px solid var(--t-border)", color: "var(--t-text-primary)" }}
-            />
-          </div>
-
-          {/* Color */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
-              {t("settings.vaults.rolesPanel.colorLabel")}
-            </label>
-            <ColorSwatches value={color} onChange={setColor} clearLabel={t("settings.vaults.rolesPanel.clearColor")} />
-            {color && (
-              <div className="mt-2 flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ color, background: `${color}1a` }}>
-                  {name || t("settings.vaults.rolesPanel.preview")}
-                </span>
-                <span className="text-xs" style={{ color: "var(--t-text-dim)" }}>{color}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Permissions */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
-              {t("settings.vaults.rolesPanel.permissionsLabel")}
-            </label>
-            <p className="text-xs text-(--t-text-dim) px-3 mb-2">{t("settings.vaults.rolesPanel.objectOverrideNote")}</p>
-            <PermissionGrid value={permissions} onChange={setPermissions} />
-          </div>
-
-          {error && <p className="text-xs px-1" style={{ color: "var(--t-status-error)" }}>{error}</p>}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-t-(--t-border) shrink-0">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg text-sm"
-            style={{ background: "var(--t-bg-elevated)", color: "var(--t-text-muted)" }}
-          >
-            {t("settings.shared.cancel")}
-          </button>
-          <button
-            onClick={() => void handleSave()}
-            disabled={saving || !name.trim()}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-2"
-            style={{ background: "var(--t-accent)", opacity: saving || !name.trim() ? 0.7 : 1 }}
-          >
+    <SectionedDialog
+      onClose={onClose}
+      title={role ? t("settings.vaults.rolesPanel.editRole") : t("settings.vaults.rolesPanel.newRole")}
+      style={{ width: "min(32rem, 94vw)", maxHeight: "min(44rem, 90vh)" }}
+      bodyClassName="p-6 space-y-5"
+      footer={
+        <DialogActions>
+          <DialogButton tone="secondary" onClick={onClose}>{t("settings.shared.cancel")}</DialogButton>
+          <DialogButton tone="primary" onClick={() => void handleSave()} disabled={saving || !name.trim()} className="inline-flex items-center justify-center gap-2">
             {saving && <Icon icon="lucide:loader-circle" width={13} className="animate-spin" />}
             {role ? t("settings.vaults.rolesPanel.saveChanges") : t("settings.vaults.rolesPanel.createRole")}
-          </button>
-        </div>
+          </DialogButton>
+        </DialogActions>
+      }
+    >
+      {/* Name */}
+      <div>
+        <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+          {t("settings.vaults.rolesPanel.roleName")}
+        </label>
+        <input
+          autoFocus
+          type="text"
+          placeholder={t("settings.vaults.rolesPanel.roleNamePlaceholder")}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") void handleSave(); }}
+          className="form-input w-full px-3 py-2 rounded-lg text-sm outline-hidden"
+          style={{ background: "var(--t-bg-input)", border: "1px solid var(--t-border)", color: "var(--t-text-primary)" }}
+        />
       </div>
-    </div>
+
+      {/* Color */}
+      <div>
+        <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+          {t("settings.vaults.rolesPanel.colorLabel")}
+        </label>
+        <ColorSwatches value={color} onChange={setColor} clearLabel={t("settings.vaults.rolesPanel.clearColor")} />
+        {color && (
+          <div className="mt-2 flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ color, background: `${color}1a` }}>
+              {name || t("settings.vaults.rolesPanel.preview")}
+            </span>
+            <span className="text-xs" style={{ color: "var(--t-text-dim)" }}>{color}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Permissions */}
+      <div>
+        <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+          {t("settings.vaults.rolesPanel.permissionsLabel")}
+        </label>
+        <p className="text-xs text-(--t-text-dim) px-3 mb-2">{t("settings.vaults.rolesPanel.objectOverrideNote")}</p>
+        <PermissionGrid value={permissions} onChange={setPermissions} />
+      </div>
+
+      {error && <p className="text-xs px-1" style={{ color: "var(--t-status-error)" }}>{error}</p>}
+    </SectionedDialog>
   );
 }
 

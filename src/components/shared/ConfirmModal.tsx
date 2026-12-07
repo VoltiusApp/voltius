@@ -4,7 +4,7 @@ import { AdaptiveDialog, DIALOG_TONES, DialogActions, DialogButton, type DialogT
 interface Props {
   title: string;
   subtitle?: string;
-  message: string;
+  message?: string;
   confirmLabel?: string;
   /** `danger` (default) for destruction; `warning` for reversible-but-serious; `primary` for a plain commit. */
   tone?: DialogTone;
@@ -33,7 +33,7 @@ export function ConfirmModal({ title, subtitle, message, confirmLabel, tone = "d
       accent={style.accent}
       className="p-6 flex flex-col gap-4 min-w-[21.333rem] max-w-[26.667rem]"
     >
-      <p className="text-sm text-(--t-text-secondary)">{message}</p>
+      {message && <p className="text-sm text-(--t-text-secondary)">{message}</p>}
       {children}
       <DialogActions>
         <DialogButton tone="secondary" onClick={onCancel}>{t("common.action.cancel")}</DialogButton>
