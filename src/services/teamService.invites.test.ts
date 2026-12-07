@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({ appFetch: vi.fn() }));
 vi.mock("@/services/http", () => ({ appFetch: h.appFetch }));
 vi.mock("@/services/authTokens", () => ({
   getJwt: async () => "jwt",
+  currentJwt: async () => "jwt",
   getServerUrl: async () => "https://srv.test",
   isJwtExpiredOrExpiring: () => false,
   tryRefreshJwt: async () => "jwt",

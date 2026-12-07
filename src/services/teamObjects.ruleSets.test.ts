@@ -12,6 +12,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 
 vi.mock("@/services/authTokens", () => ({
   getJwt: vi.fn(async () => "jwt"),
+  currentJwt: vi.fn(async () => "jwt"),
   getServerUrl: vi.fn(async () => "https://example.test"),
   isJwtExpiredOrExpiring: vi.fn(() => false),
 }));

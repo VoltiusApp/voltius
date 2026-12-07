@@ -1,7 +1,7 @@
 import i18n from "@/i18n";
 import { appFetch } from "@/services/http";
 import { refuseIfPlanRequired } from "@/services/planRequired";
-import { getJwt, getServerUrl, isJwtExpiredOrExpiring, tryRefreshJwt } from "@/services/authTokens";
+import { currentJwt, getServerUrl, tryRefreshJwt } from "@/services/authTokens";
 import { clientHeaders } from "@/services/clientHeaders";
 import type { RuleEntry } from "@/services/permissions";
 
@@ -89,8 +89,7 @@ async function requireServerUrl(): Promise<string> {
 async function fetchTeamApi(path: string, init: RequestInit, opts?: { passPaymentRequired?: boolean }): Promise<Response> {
   const serverUrl = await requireServerUrl();
 
-  let jwt = await getJwt();
-  if (!jwt || isJwtExpiredOrExpiring(jwt)) jwt = await tryRefreshJwt();
+  const jwt = await currentJwt();
   if (!jwt) throw new Error(i18n.t("common.error.sessionExpired"));
 
   const capability = await clientHeaders();

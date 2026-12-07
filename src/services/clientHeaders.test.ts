@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({ requests: [] as { url: string; headers: Record<str
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn(async () => "0.44.0") }));
 vi.mock("@/services/authTokens", () => ({
   getJwt: vi.fn(async () => "jwt"),
+  currentJwt: vi.fn(async () => "jwt"),
   getServerUrl: vi.fn(async () => "https://example.test"),
   isJwtExpiredOrExpiring: vi.fn(() => false),
   tryRefreshJwt: vi.fn(async () => "jwt"),
