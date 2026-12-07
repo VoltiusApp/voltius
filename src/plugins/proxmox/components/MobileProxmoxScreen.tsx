@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Icon, BottomSheet, useT, useSessionById, MobileScreenHeader, StatusDot } from "@voltius/ui";
+import { Icon, BottomSheet, ConfirmModal, useT, useSessionById, MobileScreenHeader, StatusDot } from "@voltius/ui";
 import type { FC } from "react";
 import type { PluginAPI, MobileScreenProps } from "@/plugins/api";
 import { useIsProxmoxHost } from "../useIsProxmoxHost";
@@ -128,34 +128,23 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
           )}
 
           {confirmSnap && (
-            <BottomSheet title={confirmSnap.mode === "rollback" ? t("rollbackConfirmTitle") : t("deleteSnapshotConfirmTitle")} onClose={() => setConfirmSnap(null)}>
-              <div className="flex flex-col gap-3 px-2 py-1">
-                <p className="text-xs text-(--t-text-dim)">
-                  {confirmSnap.mode === "rollback"
-                    ? t("rollbackConfirmBody", { name: state.selectedVmName, snap: confirmSnap.snap.name })
-                    : t("deleteSnapshotConfirmBody", { snap: confirmSnap.snap.name })}
-                </p>
-                <button
-                  data-mobile-proxmox-snap-confirm
-                  onClick={async () => {
-                    const { snap, mode } = confirmSnap;
-                    setConfirmSnap(null);
-                    try {
-                      if (mode === "rollback") await px.rollbackSnapshot(vmid, snap.name);
-                      else await px.deleteSnapshot(vmid, snap.name);
-                    }
-                    catch (e) { console.error("[proxmox] snapshot action failed:", e); }
-                  }}
-                  className="w-full rounded-xl py-3 text-sm font-medium"
-                  style={{ background: "var(--t-status-error)", color: "#fff" }}
-                >
-                  {confirmSnap.mode === "rollback" ? t("rollbackButton") : t("delete")}
-                </button>
-                <button onClick={() => setConfirmSnap(null)} className="w-full rounded-xl py-3 text-sm text-(--t-text-primary)" style={{ background: "var(--t-bg-card)" }}>
-                  {t("cancel")}
-                </button>
-              </div>
-            </BottomSheet>
+            <ConfirmModal
+              title={confirmSnap.mode === "rollback" ? t("rollbackConfirmTitle") : t("deleteSnapshotConfirmTitle")}
+              message={confirmSnap.mode === "rollback"
+                ? t("rollbackConfirmBody", { name: state.selectedVmName, snap: confirmSnap.snap.name })
+                : t("deleteSnapshotConfirmBody", { snap: confirmSnap.snap.name })}
+              confirmLabel={confirmSnap.mode === "rollback" ? t("rollbackButton") : t("delete")}
+              onConfirm={async () => {
+                const { snap, mode } = confirmSnap;
+                setConfirmSnap(null);
+                try {
+                  if (mode === "rollback") await px.rollbackSnapshot(vmid, snap.name);
+                  else await px.deleteSnapshot(vmid, snap.name);
+                }
+                catch (e) { console.error("[proxmox] snapshot action failed:", e); }
+              }}
+              onCancel={() => setConfirmSnap(null)}
+            />
           )}
         </div>
       );

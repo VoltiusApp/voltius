@@ -1,5 +1,5 @@
 import { useState, type FC } from "react";
-import { BottomSheet, Icon, MobileScreenHeader, StatusDot, useSessionById, useT } from "@voltius/ui";
+import { BottomSheet, ConfirmModal, Icon, MobileScreenHeader, StatusDot, useSessionById, useT } from "@voltius/ui";
 import type { MobileScreenProps, PluginAPI, PluginSession } from "@/plugins/api";
 import type { KubernetesPodRef } from "@/types";
 import { age, podKey, sortedPods, type Pod } from "../kubectl";
@@ -155,25 +155,13 @@ function Cluster({ api, session, onBack, t }: { api: PluginAPI; session: PluginS
       )}
 
       {confirm && (
-        <BottomSheet title={t("deleteTitle", { name: confirm.name })} onClose={() => setConfirm(null)}>
-          <div className="flex flex-col gap-3 px-2 py-1">
-            <p className="text-xs text-(--t-text-dim)">{t("deleteMessage", { namespace: confirm.namespace, name: confirm.name })}</p>
-            <button
-              onClick={() => void remove()}
-              className="w-full rounded-xl py-3 text-sm font-medium"
-              style={{ background: "var(--t-status-error)", color: "#fff" }}
-            >
-              {t("delete")}
-            </button>
-            <button
-              onClick={() => setConfirm(null)}
-              className="w-full rounded-xl py-3 text-sm text-(--t-text-primary)"
-              style={{ background: "var(--t-bg-card)" }}
-            >
-              {t("cancel")}
-            </button>
-          </div>
-        </BottomSheet>
+        <ConfirmModal
+          title={t("deleteTitle", { name: confirm.name })}
+          message={t("deleteMessage", { namespace: confirm.namespace, name: confirm.name })}
+          confirmLabel={t("delete")}
+          onConfirm={() => void remove()}
+          onCancel={() => setConfirm(null)}
+        />
       )}
     </>
   );

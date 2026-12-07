@@ -39,7 +39,6 @@ const en = {
   deleted: "Deleting {{name}}…",
   deleteFailed: "Could not delete the pod: {{error}}",
   init: "init",
-  cancel: "Cancel",
 };
 
 type Catalog = Record<keyof typeof en, string>;
@@ -83,7 +82,6 @@ const de: Catalog = {
   deleted: "{{name}} wird gelöscht…",
   deleteFailed: "Pod konnte nicht gelöscht werden: {{error}}",
   init: "init",
-  cancel: "Abbrechen",
 };
 
 const fr: Catalog = {
@@ -125,7 +123,6 @@ const fr: Catalog = {
   deleted: "Suppression de {{name}}…",
   deleteFailed: "Impossible de supprimer le pod : {{error}}",
   init: "init",
-  cancel: "Annuler",
 };
 
 const ru: Catalog = {
@@ -167,7 +164,6 @@ const ru: Catalog = {
   deleted: "Удаление {{name}}…",
   deleteFailed: "Не удалось удалить под: {{error}}",
   init: "init",
-  cancel: "Отмена",
 };
 
 const zh: Catalog = {
@@ -209,7 +205,6 @@ const zh: Catalog = {
   deleted: "正在删除 {{name}}…",
   deleteFailed: "无法删除 Pod：{{error}}",
   init: "init",
-  cancel: "取消",
 };
 
 const tr: Catalog = {
@@ -251,7 +246,6 @@ const tr: Catalog = {
   deleted: "{{name}} siliniyor…",
   deleteFailed: "Pod silinemedi: {{error}}",
   init: "init",
-  cancel: "İptal",
 };
 
 const cs: Catalog = {
@@ -293,7 +287,6 @@ const cs: Catalog = {
   deleted: "Mazání {{name}}…",
   deleteFailed: "Pod nelze smazat: {{error}}",
   init: "init",
-  cancel: "Zrušit",
 };
 
 const pt: Catalog = {
@@ -335,7 +328,6 @@ const pt: Catalog = {
   deleted: "Excluindo {{name}}…",
   deleteFailed: "Não foi possível excluir o pod: {{error}}",
   init: "init",
-  cancel: "Cancelar",
 };
 
 const ptPt: Catalog = {

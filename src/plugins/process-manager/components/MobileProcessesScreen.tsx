@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Icon, BottomSheet, useT, useSessionById, MobileScreenHeader } from "@voltius/ui";
+import { Icon, BottomSheet, ConfirmModal, useT, useSessionById, MobileScreenHeader } from "@voltius/ui";
 import type { FC } from "react";
 import type { PluginAPI, MobileScreenProps } from "@/plugins/api";
 import { createProcessesService } from "../services";
@@ -174,32 +174,17 @@ export function createMobileProcessesScreen(api: PluginAPI): FC<MobileScreenProp
         )}
 
         {confirm && (
-          <BottomSheet title={confirm.force ? t("forceKillConfirmTitle") : t("killConfirmTitle")} onClose={() => setConfirm(null)}>
-            <div className="flex flex-col gap-3 px-2 py-1">
-              <p className="text-xs text-(--t-text-dim)">
-                {t("killConfirmBody", {
-                  signal: confirm.force ? "SIGKILL" : "SIGTERM",
-                  name: confirm.entry.name,
-                  pid: confirm.entry.pid,
-                })}
-              </p>
-              <button
-                data-mobile-process-kill-confirm
-                onClick={() => runKill(confirm.entry, confirm.force)}
-                className="w-full rounded-xl py-3 text-sm font-medium"
-                style={{ background: "var(--t-status-error)", color: "#fff" }}
-              >
-                {confirm.force ? t("confirmForceKill") : t("confirmKill")}
-              </button>
-              <button
-                onClick={() => setConfirm(null)}
-                className="w-full rounded-xl py-3 text-sm text-(--t-text-primary)"
-                style={{ background: "var(--t-bg-card)" }}
-              >
-                {t("cancel")}
-              </button>
-            </div>
-          </BottomSheet>
+          <ConfirmModal
+            title={confirm.force ? t("forceKillConfirmTitle") : t("killConfirmTitle")}
+            message={t("killConfirmBody", {
+              signal: confirm.force ? "SIGKILL" : "SIGTERM",
+              name: confirm.entry.name,
+              pid: confirm.entry.pid,
+            })}
+            confirmLabel={confirm.force ? t("confirmForceKill") : t("confirmKill")}
+            onConfirm={() => runKill(confirm.entry, confirm.force)}
+            onCancel={() => setConfirm(null)}
+          />
         )}
       </div>
     );
