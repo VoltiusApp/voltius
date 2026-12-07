@@ -25,7 +25,7 @@ import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useFavoriteCommandStore } from "@/stores/favoriteCommandStore";
 import { usePortForwardingStore } from "@/stores/portForwardingStore";
 import { useSyncedPluginStore } from "@/stores/syncedPluginStore";
-import { entitiesDiffer, mergeEntities, mergeSecrets, secretsDiffer, type TimestampedEntity } from "@/services/crdt";
+import { entitiesDiffer, mergeEntities, mergeSecrets, secretsDiffer, type MergeOptions, type TimestampedEntity } from "@/services/crdt";
 import { filterRemoteExcluded, filterSecrets, collectExcludedIds, type SecretMaps } from "./syncExclusion";
 import { deviceScopedSecretIds } from "@/services/deviceScopedSecrets";
 import { LAN_GROUP_FILE, LAN_GROUP_SECRET_PREFIX } from "@/services/lanGroupFiles";
@@ -628,12 +628,16 @@ export function parseEntities(json: string | undefined): TimestampedEntity[] {
 }
 
 /** Merge one remote payload into `base`; `changed` is whether the result differs from `base`. */
-export function mergeBlobPayload(base: BlobPayload, remote: BlobPayload): { payload: MergedPayload; changed: boolean } {
+export function mergeBlobPayload(
+  base: BlobPayload,
+  remote: BlobPayload,
+  options: MergeOptions = {},
+): { payload: MergedPayload; changed: boolean } {
   const files: Record<string, string> = {};
   let changed = false;
   for (const file of ENTITY_FILES) {
     const local = parseEntities(base.files[file]);
-    const merged = mergeEntities(local, parseEntities(remote.files[file]));
+    const merged = mergeEntities(local, parseEntities(remote.files[file]), options);
     changed ||= entitiesDiffer(local, merged);
     files[file] = JSON.stringify(merged);
   }
@@ -741,6 +745,19 @@ async function pullRemotePayloads(devices: DeviceInfo[]): Promise<Array<[DeviceI
   return devices.flatMap((device, i) => (pulled[i] ? [[device, pulled[i]] as [DeviceInfo, BlobPayload]] : []));
 }
 
+/**
+ * Merge `remotes` into `base`; `changed` is whether the result differs from `base`.
+ * The remotes are merged with each other first, from nothing: between two blobs a missing
+ * field means that blob's device hasn't seen it (an older build drops fields it can't read),
+ * so a value fills the gap and the order of `remotes` can't decide what survives (#1080).
+ * Against `base` the usual rule holds, so a device that can't store a field leaves it alone.
+ */
+export function mergeRemotesInto(base: BlobPayload, remotes: BlobPayload[]): { payload: MergedPayload; changed: boolean } {
+  const none: BlobPayload = { files: {}, secrets: {} };
+  const folded = remotes.reduce<BlobPayload>((acc, remote) => mergeBlobPayload(acc, remote, { fillGaps: true }).payload, none);
+  return mergeBlobPayload(base, folded);
+}
+
 /** Merge every payload into `base` in one read-merge-write of local state. Returns true if the merge changed `base`. */
 async function mergePayloadsInto(
   readBase: () => Promise<BlobPayload>,
@@ -749,13 +766,7 @@ async function mergePayloadsInto(
 ): Promise<boolean> {
   for (const [deviceId, payload] of pulled) await applyRemoteExtras(deviceId, payload);
   const changed = await serialMerge(async () => {
-    let merged = await readBase();
-    let anyChanged = false;
-    for (const [, payload] of pulled) {
-      const step = mergeBlobPayload(merged, payload);
-      merged = step.payload;
-      anyChanged ||= step.changed;
-    }
+    const { payload: merged, changed: anyChanged } = mergeRemotesInto(await readBase(), pulled.map(([, payload]) => payload));
     if (anyChanged || alwaysWrite) await importMergedPayload(merged);
     return anyChanged;
   });

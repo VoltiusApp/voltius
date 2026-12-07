@@ -39,7 +39,7 @@ import { usePortForwardingStore } from "@/stores/portForwardingStore";
 import { useSyncedPluginStore } from "@/stores/syncedPluginStore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useHostPingStore } from "@/stores/hostPingStore";
-import { getSyncState, onSyncStateChange, getExcludedObjectIds, getPluginSkippedSyncFiles, writeFilteredSettings, openRemoteBlob, forEachRemoteBlob, mergeBlobPayload, importMergedPayload, serialMerge, blobDeviceId, notifyRemotePayloadMerged, reconcilePluginsAfterMerge, type BlobPayload } from "@/services/sync";
+import { getSyncState, onSyncStateChange, getExcludedObjectIds, getPluginSkippedSyncFiles, writeFilteredSettings, openRemoteBlob, forEachRemoteBlob, mergeRemotesInto, importMergedPayload, serialMerge, blobDeviceId, notifyRemotePayloadMerged, reconcilePluginsAfterMerge, type BlobPayload } from "@/services/sync";
 import { useThemeStore } from "@/stores/themeStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import type {
@@ -2231,7 +2231,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requirePerm(manifest, "sync:write");
         const { failed, bestThemeRaw, bestThemeUpdatedAt } = await serialMerge(async () => {
           const encKeyBytes = hexToBytes(encKey);
-          let merged: BlobPayload = await invoke<BlobPayload>("state_export_raw");
+          const local = await invoke<BlobPayload>("state_export_raw");
           const opened: Array<{ deviceId: string | null; remote: BlobPayload }> = [];
 
           let bestThemeRaw = null as string | null;
@@ -2240,7 +2240,6 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
           const failed = await forEachRemoteBlob(blobs.map((b64, i) => ({ b64, i })), ({ i }) => `gist blob ${i + 1}`, async ({ b64 }) => {
             const bytes = base64ToByteArray(b64);
             const remote = await openRemoteBlob([encKeyBytes], bytes, excludedIds);
-            merged = mergeBlobPayload(merged, remote).payload;
             opened.push({ deviceId: blobDeviceId(bytes), remote });
 
             const themeRaw = remote.files["theme.json"];
@@ -2260,7 +2259,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
             if (failed.length === blobs.length) throw failed[0].error;
           }
 
-          await importMergedPayload(merged);
+          await importMergedPayload(mergeRemotesInto(local, opened.map(({ remote }) => remote)).payload);
           for (const { deviceId, remote } of opened) if (deviceId) notifyRemotePayloadMerged(deviceId, remote);
           return { failed, bestThemeRaw, bestThemeUpdatedAt };
         });

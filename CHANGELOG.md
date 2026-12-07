@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A device on a version before 0.90 no longer turns database hosts into SSH hosts when it syncs. Hosts it already turned come back as database hosts if their settings survived. A device that gets such a host for the first time, while signing in, joining a LAN group or syncing, also keeps its settings now when the older device's copy happens to arrive first. Thanks to @Musiker15 (#1080).
+
 ## [0.91.1] - 2026-12-06
 
 0.91.0 was never published, so its changes ship here.

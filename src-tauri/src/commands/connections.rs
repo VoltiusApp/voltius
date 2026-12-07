@@ -6,6 +6,7 @@ use crate::commands::vault_object::{
 use crate::error::AppError;
 use crate::storage::config::{
     load_connections, save_connections, Connection, ConnectionFormData, ConnectionType,
+    DatabaseSettings,
 };
 use crate::vault_auth::check_vault_write;
 use chrono::Utc;
@@ -16,6 +17,15 @@ impl_vault_object!(Connection, "Connection");
 
 fn non_empty(s: String) -> Option<String> {
     (!s.is_empty()).then_some(s)
+}
+
+/// Database settings are kept for database connections only; loading relies on that to
+/// repair the connections an older build turned into SSH (`migrate_lost_database_type`).
+fn database_settings(
+    kind: ConnectionType,
+    settings: Option<DatabaseSettings>,
+) -> Option<DatabaseSettings> {
+    settings.filter(|_| kind == ConnectionType::Database)
 }
 
 /// Builds an updated `Connection` by applying `data` on top of `existing`.
@@ -73,7 +83,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         ftp_secure: data.ftp_secure,
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
-        database: data.database,
+        database: database_settings(data.connection_type, data.database),
         notes: data.notes,
         created_at: existing.created_at.clone(),
         last_used_at: existing.last_used_at.clone(),
@@ -217,7 +227,7 @@ fn build_connection(
         ftp_secure: data.ftp_secure,
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
-        database: data.database,
+        database: database_settings(data.connection_type, data.database),
         notes: data.notes,
         clocks,
     }
@@ -491,6 +501,38 @@ mod tests {
         }
     }
 
+    /// `sample_form` as a database connection, the only kind that keeps `database`,
+    /// so every clock-tracked field changes against `sample_connection`.
+    fn every_field_form() -> ConnectionFormData {
+        ConnectionFormData {
+            connection_type: ConnectionType::Database,
+            ..sample_form()
+        }
+    }
+
+    #[test]
+    fn database_settings_are_kept_only_for_a_database_connection() {
+        let existing = sample_connection();
+        let now = "2026-02-02T00:00:00Z";
+        let serial = sample_form();
+        assert!(serial.database.is_some());
+        assert_eq!(merge_form_into_connection(&existing, serial).database, None);
+        assert_eq!(
+            build_connection("c".into(), sample_form(), now, None, None).database,
+            None
+        );
+
+        let kept = every_field_form().database;
+        assert_eq!(
+            merge_form_into_connection(&existing, every_field_form()).database,
+            kept
+        );
+        assert_eq!(
+            build_connection("c".into(), every_field_form(), now, None, None).database,
+            kept
+        );
+    }
+
     #[test]
     fn port_knock_round_trips_and_bumps_its_clock() {
         let existing = sample_connection();
@@ -702,7 +744,7 @@ mod tests {
     #[test]
     fn bump_covers_the_expected_field_set() {
         let old = sample_connection();
-        let merged = merge_form_into_connection(&old, sample_form());
+        let merged = merge_form_into_connection(&old, every_field_form());
         let mut new = merged;
         bump_changed_clocks(&old, &mut new, "2026-02-02T00:00:00Z");
 
@@ -771,7 +813,7 @@ mod tests {
         let seeded: HashSet<String> = initial_clocks(now).into_keys().collect();
 
         let old = sample_connection();
-        let mut new = merge_form_into_connection(&old, sample_form());
+        let mut new = merge_form_into_connection(&old, every_field_form());
         bump_changed_clocks(&old, &mut new, now);
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 

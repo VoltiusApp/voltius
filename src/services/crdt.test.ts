@@ -124,3 +124,36 @@ describe("entitiesDiffer", () => {
     expect(entitiesDiffer([], mergeEntities([], [onB]))).toBe(true);
   });
 });
+
+describe("a build that cannot read a connection type", () => {
+  // Pre-0.90 builds load an unknown connection_type as "ssh" and drop `database`, but keep the clocks.
+  type Host = TimestampedEntity & { connection_type: string; database?: { engine: string; database: string } };
+  const clocks = { connection_type: T1, database: T1 };
+  const desktop: Host = {
+    id: "c1", updated_at: T1, clocks,
+    connection_type: "database", database: { engine: "mariadb", database: "shop" },
+  };
+  const oldPhone: Host = { id: "c1", updated_at: T1, clocks, connection_type: "ssh" };
+
+  it("does not turn a database connection into ssh, whichever side merges", () => {
+    for (const [local, remote] of [[desktop, oldPhone], [oldPhone, desktop]]) {
+      expect(mergeEntities([local], [remote])[0].connection_type).toBe("database");
+    }
+  });
+
+  it("still lets a real edit to ssh win", () => {
+    const edited: Host = { ...oldPhone, updated_at: T2, clocks: { ...clocks, connection_type: T2 } };
+    expect(mergeEntities([desktop], [edited])[0].connection_type).toBe("ssh");
+  });
+
+  it("keeps the settings when a merge starts from nothing, in either order", () => {
+    for (const order of [[oldPhone, desktop], [desktop, oldPhone]]) {
+      const merged = order.reduce<Host[]>((acc, blob) => mergeEntities(acc, [blob], { fillGaps: true }), []);
+      expect(merged[0]).toMatchObject({ connection_type: "database", database: desktop.database });
+    }
+  });
+
+  it("leaves a field one side cannot store alone in an ordinary merge", () => {
+    expect(mergeEntities([oldPhone], [desktop])[0].database).toBeUndefined();
+  });
+});

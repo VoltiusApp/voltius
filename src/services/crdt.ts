@@ -14,11 +14,35 @@ export function canonical(v: unknown): string {
   ) ?? "";
 }
 
+export interface MergeOptions {
+  /**
+   * On equal clocks a value beats a missing one. For merging remote blobs with each
+   * other: there a missing field means that blob's device hasn't seen it.
+   */
+  fillGaps?: boolean;
+}
+
+// What a build writes over a value it can't read: `migrate_enum_fields` in
+// storage/config.rs drops an unknown variant, serde fills in the default, and the
+// field's clock is left as it was. That write ties with the real value, so it loses
+// the tie; otherwise one older device turns the field back everywhere (#1080).
+// Add a field here when a new variant is added to an enum that function covers.
+const UNREADABLE_FALLBACK = new Map<string, unknown>([["connection_type", "ssh"]]);
+
 // Equal clocks settle on the value, so both sides pick the same winner. A side
-// lacking the field (a version that can't store it) keeps its own copy.
-function bWins(clockA: string, clockB: string, valueA: unknown, valueB: unknown): boolean {
+// lacking the field (a version that can't store it) keeps its own copy, unless `fillGaps`.
+function bWins(
+  clockA: string,
+  clockB: string,
+  valueA: unknown,
+  valueB: unknown,
+  fallback?: unknown,
+  fillGaps = false,
+): boolean {
   if (clockA !== clockB) return clockB > clockA;
-  if (clockB === "" || valueA === undefined || valueB === undefined) return false;
+  if (clockB === "") return false;
+  if (valueA === undefined || valueB === undefined) return fillGaps && valueA === undefined && valueB !== undefined;
+  if (fallback !== undefined && (valueA === fallback) !== (valueB === fallback)) return valueA === fallback;
   return canonical(valueB) > canonical(valueA);
 }
 
@@ -32,7 +56,7 @@ function bWins(clockA: string, clockB: string, valueA: unknown, valueB: unknown)
  * `deleted_at` uses the dedicated "__deleted__" clock key.
  * Tiebreak on equal clocks: see `bWins`.
  */
-function mergeTwo<T extends TimestampedEntity>(a: T, b: T): T {
+function mergeTwo<T extends TimestampedEntity>(a: T, b: T, { fillGaps = false }: MergeOptions): T {
   const allFields = new Set([
     ...Object.keys(a.clocks),
     ...Object.keys(b.clocks),
@@ -45,8 +69,10 @@ function mergeTwo<T extends TimestampedEntity>(a: T, b: T): T {
   for (const field of allFields) {
     const clockA = a.clocks[field] ?? "";
     const clockB = b.clocks[field] ?? "";
-    if (bWins(clockA, clockB, (a as Record<string, unknown>)[field], (b as Record<string, unknown>)[field])) {
-      merged[field] = (b as Record<string, unknown>)[field];
+    const valueA = (a as Record<string, unknown>)[field];
+    const valueB = (b as Record<string, unknown>)[field];
+    if (bWins(clockA, clockB, valueA, valueB, UNREADABLE_FALLBACK.get(field), fillGaps)) {
+      merged[field] = valueB;
       mergedClocks[field] = clockB;
     } else {
       mergedClocks[field] = clockA;
@@ -79,7 +105,7 @@ function mergeTwo<T extends TimestampedEntity>(a: T, b: T): T {
  * Entities present on only one side are kept as-is.
  * Entities present on both sides are field-merged via mergeTwo().
  */
-export function mergeEntities<T extends TimestampedEntity>(local: T[], remote: T[]): T[] {
+export function mergeEntities<T extends TimestampedEntity>(local: T[], remote: T[], options: MergeOptions = {}): T[] {
   const map = new Map<string, T>();
   for (const item of local) {
     map.set(item.id, item);
@@ -89,7 +115,7 @@ export function mergeEntities<T extends TimestampedEntity>(local: T[], remote: T
     if (!existing) {
       map.set(item.id, item);
     } else {
-      map.set(item.id, mergeTwo(existing, item));
+      map.set(item.id, mergeTwo(existing, item, options));
     }
   }
   return [...map.values()];
