@@ -314,6 +314,14 @@
       "autofillHint": "Voltius answers the server's verification code itself. Your vault then holds both factors.",
       "autofillNeedsSecret": "Enter a valid TOTP secret above to turn this on.",
       "teamDisabled": "TOTP secrets stay in personal vaults. When the server asks, Voltius asks you for the code."
+    },
+    "sudo": {
+      "password": "Sudo password",
+      "usesLogin": "Uses the login password",
+      "hint": "Typed into a terminal only when you run a snippet that is just <code>{{variable}}</code>.",
+      "teamDisabled": "Sudo passwords stay in personal vaults. On a team host, type it yourself.",
+      "useLogin": "Use the login password for sudo",
+      "useLoginHint": "Sends the password Voltius logs in with."
     }
   }
 }

@@ -75,9 +75,11 @@
         "date": "Heute (YYYY-MM-DD)",
         "datetime": "Datum + Uhrzeit (YYYY-MM-DD HH:MM:SS)",
         "timestamp": "Unix-Zeitstempel",
-        "clipboard": "Aktueller Inhalt der Zwischenablage"
+        "clipboard": "Aktueller Inhalt der Zwischenablage",
+        "connectionSudoPassword": "Gespeichertes Sudo-Passwort des Hosts (nur als ganzes Snippet)"
       },
-      "syntaxHint": "Tippe <code>{{open}}</code> für die Autovervollständigung. Eigene Abfragen: <code>{{prompt}}</code> (text · number · password · boolean · <code>{{choice}}</code>)"
+      "syntaxHint": "Tippe <code>{{open}}</code> für die Autovervollständigung. Eigene Abfragen: <code>{{prompt}}</code> (text · number · password · boolean · <code>{{choice}}</code>)",
+      "sudoPasswordMixed": "{{variable}} funktioniert nur als ganzes Snippet. Lege ein Snippet an, das nur diese Variable enthält, und führe es aus, wenn sudo nach dem Passwort fragt."
     },
     "step": {
       "kind": {
@@ -237,6 +239,17 @@
       "destination": "Sie werden dem Tresor {{vault}} hinzugefügt.",
       "action": "Installieren",
       "failed": "Diese Snippets konnten nicht installiert werden"
+    },
+    "sudo": {
+      "sent": "Sudo-Passwort gesendet an {{targets}}.",
+      "skipped": {
+        "notSsh": "{{targets}}: Nur SSH-Terminals erhalten ein Sudo-Passwort.",
+        "noPassword": "{{targets}}: kein Sudo-Passwort gespeichert.",
+        "atPrompt": "{{targets}}: Es läuft kein Befehl, also fragt nichts nach einem Passwort."
+      },
+      "unknown": "{{targets}}: Die Shell-Integration ist aus, daher kann Voltius nicht erkennen, ob sudo fragt. Nur senden, wenn es fragt.",
+      "sendAnyway": "Trotzdem senden",
+      "mixed": "„{{name}}“ wurde nicht ausgeführt: {{variable}} funktioniert nur als ganzes Snippet, aus einem Terminal gestartet."
     }
   }
 }

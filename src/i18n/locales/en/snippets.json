@@ -75,9 +75,11 @@
         "date": "Today — YYYY-MM-DD",
         "datetime": "Date + time — YYYY-MM-DD HH:MM:SS",
         "timestamp": "Unix timestamp",
-        "clipboard": "Current clipboard contents"
+        "clipboard": "Current clipboard contents",
+        "connectionSudoPassword": "Host's saved sudo password (whole snippet only)"
       },
-      "syntaxHint": "Type <code>{{open}}</code> for autocomplete. Custom prompts: <code>{{prompt}}</code> — text · number · password · boolean · <code>{{choice}}</code>"
+      "syntaxHint": "Type <code>{{open}}</code> for autocomplete. Custom prompts: <code>{{prompt}}</code> — text · number · password · boolean · <code>{{choice}}</code>",
+      "sudoPasswordMixed": "{{variable}} only works as the whole snippet. Make a snippet that is just this variable and run it when sudo asks for the password."
     },
     "step": {
       "kind": {
@@ -237,6 +239,17 @@
       "destination": "They will be added to the {{vault}} vault.",
       "action": "Install",
       "failed": "Could not install these snippets"
+    },
+    "sudo": {
+      "sent": "Sudo password sent to {{targets}}.",
+      "skipped": {
+        "notSsh": "{{targets}}: only SSH terminals get a sudo password.",
+        "noPassword": "{{targets}}: no sudo password saved.",
+        "atPrompt": "{{targets}}: no command is running, so nothing is asking for a password."
+      },
+      "unknown": "{{targets}}: shell integration is off, so Voltius can't tell whether sudo is asking. Send only if it is.",
+      "sendAnyway": "Send anyway",
+      "mixed": "\"{{name}}\" was not run: {{variable}} only works as the whole snippet, run from a terminal."
     }
   }
 }

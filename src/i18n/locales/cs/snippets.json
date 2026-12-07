@@ -77,9 +77,11 @@
         "date": "Dnes — RRRR-MM-DD",
         "datetime": "Datum a čas — RRRR-MM-DD HH:MM:SS",
         "timestamp": "Unixové časové razítko",
-        "clipboard": "Aktuální obsah schránky"
+        "clipboard": "Aktuální obsah schránky",
+        "connectionSudoPassword": "Uložené heslo pro sudo hostitele (jen jako celý snippet)"
       },
-      "syntaxHint": "Zadáním <code>{{open}}</code> vyvoláte automatické doplňování. Vlastní vstupní dotazy: <code>{{prompt}}</code> — text · number · password · boolean · <code>{{choice}}</code>"
+      "syntaxHint": "Zadáním <code>{{open}}</code> vyvoláte automatické doplňování. Vlastní vstupní dotazy: <code>{{prompt}}</code> — text · number · password · boolean · <code>{{choice}}</code>",
+      "sudoPasswordMixed": "{{variable}} funguje jen jako celý snippet. Vytvořte snippet, který obsahuje jen tuto proměnnou, a spusťte ho, když se sudo zeptá na heslo."
     },
     "step": {
       "kind": {
@@ -259,6 +261,17 @@
       "destination": "Budou přidány do trezoru „{{vault}}“.",
       "action": "Nainstalovat",
       "failed": "Tyto úryvky se nepodařilo nainstalovat"
+    },
+    "sudo": {
+      "sent": "Heslo pro sudo odesláno: {{targets}}.",
+      "skipped": {
+        "notSsh": "{{targets}}: heslo pro sudo dostávají jen terminály SSH.",
+        "noPassword": "{{targets}}: není uložené heslo pro sudo.",
+        "atPrompt": "{{targets}}: neběží žádný příkaz, takže se nic neptá na heslo."
+      },
+      "unknown": "{{targets}}: integrace shellu je vypnutá, takže Voltius nepozná, jestli se sudo ptá. Odešlete jen tehdy, když se ptá.",
+      "sendAnyway": "Přesto odeslat",
+      "mixed": "„{{name}}“ se nespustil: {{variable}} funguje jen jako celý snippet spuštěný z terminálu."
     }
   }
 }

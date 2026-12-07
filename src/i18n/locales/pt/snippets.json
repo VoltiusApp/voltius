@@ -76,9 +76,11 @@
         "date": "Hoje — AAAA-MM-DD",
         "datetime": "Data + hora — AAAA-MM-DD HH:MM:SS",
         "timestamp": "Timestamp Unix",
-        "clipboard": "Conteúdo atual da área de transferência"
+        "clipboard": "Conteúdo atual da área de transferência",
+        "connectionSudoPassword": "Senha do sudo salva no host (somente como snippet inteiro)"
       },
-      "syntaxHint": "Digite <code>{{open}}</code> para autocompletar. Prompts personalizados: <code>{{prompt}}</code> — texto · número · senha · booleano · <code>{{choice}}</code>"
+      "syntaxHint": "Digite <code>{{open}}</code> para autocompletar. Prompts personalizados: <code>{{prompt}}</code> — texto · número · senha · booleano · <code>{{choice}}</code>",
+      "sudoPasswordMixed": "{{variable}} só funciona como snippet inteiro. Crie um snippet que contenha apenas esta variável e execute-o quando o sudo pedir a senha."
     },
     "step": {
       "kind": {
@@ -248,6 +250,17 @@
       "destination": "Eles serão adicionados ao cofre {{vault}}.",
       "action": "Instalar",
       "failed": "Não foi possível instalar estes snippets"
+    },
+    "sudo": {
+      "sent": "Senha do sudo enviada para {{targets}}.",
+      "skipped": {
+        "notSsh": "{{targets}}: só terminais SSH recebem a senha do sudo.",
+        "noPassword": "{{targets}}: nenhuma senha do sudo salva.",
+        "atPrompt": "{{targets}}: nenhum comando em execução, então nada está pedindo senha."
+      },
+      "unknown": "{{targets}}: a integração com o shell está desligada, então o Voltius não sabe se o sudo está pedindo a senha. Envie só se estiver.",
+      "sendAnyway": "Enviar mesmo assim",
+      "mixed": "\"{{name}}\" não foi executado: {{variable}} só funciona como snippet inteiro, executado a partir de um terminal."
     }
   }
 }

@@ -138,9 +138,11 @@
         "date": "Aujourd'hui — AAAA-MM-JJ",
         "datetime": "Date + heure — AAAA-MM-JJ HH:MM:SS",
         "timestamp": "Horodatage Unix",
-        "clipboard": "Contenu actuel du presse-papiers"
+        "clipboard": "Contenu actuel du presse-papiers",
+        "connectionSudoPassword": "Mot de passe sudo enregistré pour l'hôte (snippet entier uniquement)"
       },
-      "syntaxHint": "Tapez <code>{{open}}</code> pour l'auto-complétion. Invites personnalisées : <code>{{prompt}}</code> — types : text · number · password · boolean · <code>{{choice}}</code>"
+      "syntaxHint": "Tapez <code>{{open}}</code> pour l'auto-complétion. Invites personnalisées : <code>{{prompt}}</code> — types : text · number · password · boolean · <code>{{choice}}</code>",
+      "sudoPasswordMixed": "{{variable}} ne fonctionne que comme snippet entier. Créez un snippet qui contient seulement cette variable et lancez-le quand sudo demande le mot de passe."
     },
     "step": {
       "kind": {
@@ -237,6 +239,17 @@
         "messageEmpty": "Cela supprimera le dossier et tout ce qu'il contient. Cette action est irréversible.",
         "confirmLabel": "Supprimer le dossier"
       }
+    },
+    "sudo": {
+      "sent": "Mot de passe sudo envoyé à {{targets}}.",
+      "skipped": {
+        "notSsh": "{{targets}} : seuls les terminaux SSH reçoivent un mot de passe sudo.",
+        "noPassword": "{{targets}} : aucun mot de passe sudo enregistré.",
+        "atPrompt": "{{targets}} : aucune commande en cours, donc rien ne demande de mot de passe."
+      },
+      "unknown": "{{targets}} : l'intégration du shell est désactivée, Voltius ne peut pas savoir si sudo demande le mot de passe. N'envoyez que si c'est le cas.",
+      "sendAnyway": "Envoyer quand même",
+      "mixed": "« {{name}} » n'a pas été lancé : {{variable}} ne fonctionne que comme snippet entier, lancé depuis un terminal."
     }
   }
 }

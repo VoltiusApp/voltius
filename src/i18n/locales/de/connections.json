@@ -314,6 +314,14 @@
       "autofillHint": "Voltius beantwortet die Code-Abfrage des Servers selbst. Dein Tresor hält dann beide Faktoren.",
       "autofillNeedsSecret": "Gib oben ein gültiges TOTP-Geheimnis ein, um das einzuschalten.",
       "teamDisabled": "TOTP-Geheimnisse bleiben in persönlichen Tresoren. Fragt der Server nach dem Code, fragt Voltius dich."
+    },
+    "sudo": {
+      "password": "Sudo-Passwort",
+      "usesLogin": "Verwendet das Anmeldepasswort",
+      "hint": "Wird nur in ein Terminal getippt, wenn du ein Snippet ausführst, das nur aus <code>{{variable}}</code> besteht.",
+      "teamDisabled": "Sudo-Passwörter bleiben in persönlichen Tresoren. Auf einem Team-Host tippst du es selbst.",
+      "useLogin": "Anmeldepasswort für sudo verwenden",
+      "useLoginHint": "Sendet das Passwort, mit dem sich Voltius anmeldet."
     }
   }
 }

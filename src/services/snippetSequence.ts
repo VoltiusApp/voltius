@@ -8,6 +8,8 @@ import { genId } from "@/components/filetransfer/SFTPTypes";
 import { flattenSnippetSteps, type LeafStep } from "./snippetFlatten";
 import { collectSequenceVars, resolveLeafSteps, leafTemplateText } from "./snippetSequenceCore";
 import { buildDynamicContext, clipboardFor } from "./snippetRunCore";
+import { parseVariables } from "./snippetParser";
+import { SUDO_PASSWORD_TOKEN, SUDO_PASSWORD_VAR } from "./sudoPassword";
 import { resolveSftpIdForTarget, type RunTarget } from "./sftpTarget";
 import { snippetInject } from "./snippetInject";
 import { useSnippetStore } from "@/stores/snippetStore";
@@ -390,6 +392,9 @@ export async function runSnippetSequence(
   const origin = focusedWorkspaceWindow();
   const windowId = origin?.id ?? null;
   const flat = flattenFromStore(snippet);
+  if (parseVariables(leafTemplateText(flat.steps)).some((v) => v.name === SUDO_PASSWORD_VAR)) {
+    return { targets: [], flattenErrors: [i18n.t("snippets.sudo.mixed", { name: snippet.name, variable: SUDO_PASSWORD_TOKEN })] };
+  }
 
   // User-variable pass is one-shot (which vars prompt, modal preview): dynamic
   // vars never prompt and user vars are target-independent. Context here is only
@@ -491,13 +496,19 @@ export function buildSummaryMessage(result: SequenceRunResult): { message: strin
 }
 
 /** Toast attributed to Snippets, named in the current app language. */
-export function notifySnippets(message: string, severity: ToastSeverity, duration = 8000): void {
+export function notifySnippets(
+  message: string,
+  severity: ToastSeverity,
+  duration = 8000,
+  action?: { label: string; onClick: () => void },
+): void {
   useNotificationStore.getState().addToast({
     source: { kind: "plugin", id: "snippets", name: i18n.t("layout.nav.snippets"), icon: "lucide:braces" },
     type: "toast",
     message,
     severity,
     duration,
+    action,
   });
 }
 

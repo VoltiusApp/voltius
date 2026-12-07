@@ -75,9 +75,11 @@
         "date": "Bugün — YYYY-MM-DD",
         "datetime": "Tarih + saat — YYYY-MM-DD HH:MM:SS",
         "timestamp": "Unix zaman damgası",
-        "clipboard": "Geçerli pano içeriği"
+        "clipboard": "Geçerli pano içeriği",
+        "connectionSudoPassword": "Ana bilgisayarın kayıtlı sudo parolası (yalnızca snippet'in tamamı olarak)"
       },
-      "syntaxHint": "Otomatik tamamlama için <code>{{open}}</code> yazın. Özel istemler: <code>{{prompt}}</code> — türler: text · number · password · boolean · <code>{{choice}}</code>"
+      "syntaxHint": "Otomatik tamamlama için <code>{{open}}</code> yazın. Özel istemler: <code>{{prompt}}</code> — türler: text · number · password · boolean · <code>{{choice}}</code>",
+      "sudoPasswordMixed": "{{variable}} yalnızca snippet'in tamamı olarak çalışır. Yalnızca bu değişkeni içeren bir snippet oluşturun ve sudo parola istediğinde çalıştırın."
     },
     "step": {
       "kind": {
@@ -237,6 +239,17 @@
       "destination": "{{vault}} kasasına eklenecekler.",
       "action": "Yükle",
       "failed": "Bu kod parçacıkları yüklenemedi"
+    },
+    "sudo": {
+      "sent": "Sudo parolası gönderildi: {{targets}}.",
+      "skipped": {
+        "notSsh": "{{targets}}: Sudo parolasını yalnızca SSH terminalleri alır.",
+        "noPassword": "{{targets}}: Kayıtlı sudo parolası yok.",
+        "atPrompt": "{{targets}}: Çalışan bir komut yok, yani parola isteyen bir şey yok."
+      },
+      "unknown": "{{targets}}: Kabuk entegrasyonu kapalı, Voltius sudo'nun parola isteyip istemediğini anlayamıyor. Yalnızca istiyorsa gönderin.",
+      "sendAnyway": "Yine de gönder",
+      "mixed": "\"{{name}}\" çalıştırılmadı: {{variable}} yalnızca snippet'in tamamı olarak, bir terminalden çalıştırıldığında işe yarar."
     }
   }
 }

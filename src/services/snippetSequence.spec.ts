@@ -405,6 +405,23 @@ describe("runSnippetSequence — clipboard", () => {
   });
 });
 
+describe("runSnippetSequence — sudo password", () => {
+  it("refuses a sequence that would type {{connection.sudo_password}} as text", async () => {
+    const snippet = {
+      id: "s1", name: "upgrade",
+      steps: [
+        { kind: "transfer", from: "local", to: "remote", from_path: "/l", to_path: "/r", is_dir: false, mode: "copy", on_conflict: "overwrite" },
+        { kind: "script", content: "{{connection.sudo_password}}" },
+      ],
+      tags: [], favorite: false, only_for_connection_tags: [], only_for_distros: [],
+      created_at: "", updated_at: "", vault_id: "personal", clocks: {},
+    } as Snippet;
+    const res = await runSnippetSequence(snippet, [{ kind: "session", sessionId: "s1", sessionType: "ssh" }], () => {});
+    expect(res).toMatchObject({ targets: [], flattenErrors: [expect.any(String)] });
+    expect(sftpUpload).not.toHaveBeenCalled();
+  });
+});
+
 describe("runSnippetSequence — seeded user variables", () => {
   function varSnippet(): Snippet {
     return {

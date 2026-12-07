@@ -314,6 +314,14 @@
       "autofillHint": "Voltius répond lui-même au code de vérification du serveur. Votre coffre contient alors les deux facteurs.",
       "autofillNeedsSecret": "Saisissez un secret TOTP valide ci-dessus pour l'activer.",
       "teamDisabled": "Les secrets TOTP restent dans les coffres personnels. Quand le serveur le demande, Voltius vous demande le code."
+    },
+    "sudo": {
+      "password": "Mot de passe sudo",
+      "usesLogin": "Utilise le mot de passe de connexion",
+      "hint": "Saisi dans un terminal uniquement quand vous lancez un snippet qui contient seulement <code>{{variable}}</code>.",
+      "teamDisabled": "Les mots de passe sudo restent dans les coffres personnels. Sur un hôte d'équipe, saisissez-le vous-même.",
+      "useLogin": "Utiliser le mot de passe de connexion pour sudo",
+      "useLoginHint": "Envoie le mot de passe avec lequel Voltius se connecte."
     }
   }
 }

@@ -5,6 +5,7 @@ import { useSnippetStore } from "@/stores/snippetStore";
 import { broadcastSnippetInject } from "@/services/snippetInject";
 import { buildDynamicContext, clipboardFor, resolveSnippetPayload, snippetTextFor, type SnippetPendingInject } from "@/services/snippetRunCore";
 import { snippetScriptText } from "@/services/snippetSteps";
+import { sudoPasswordUse } from "@/services/sudoPassword";
 import type { Snippet, TerminalSession } from "@/types";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
 import { isRunnableSession } from "@/utils/sessionType";
@@ -40,6 +41,13 @@ export async function runSnippetIntoSessions(
     .map((id) => all.find((s) => s.id === id))
     .filter((s): s is TerminalSession => !!s && isRunnableSession(s));
   if (targets.length === 0) return false;
+
+  if (sudoPasswordUse(snippet)) {
+    useSnippetStore.getState().trackUsed(snippet.id);
+    const { runSudoPasswordSnippet } = await import("@/services/sudoPasswordRun");
+    await runSudoPasswordSnippet(snippet, targets, execute);
+    return true;
+  }
 
   const allConns = allConnections();
   const template = snippetScriptText(snippet);
