@@ -3,7 +3,7 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { allConnections } from "@/stores/connectionStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { broadcastSnippetInject } from "@/services/snippetInject";
-import { buildDynamicContext, clipboardFor, resolveSnippetPayload, snippetTextFor, type SnippetPendingInject } from "@/services/snippetRunCore";
+import { buildDynamicContext, sharedInputsFor, resolveSnippetPayload, snippetTextFor, type SnippetPendingInject } from "@/services/snippetRunCore";
 import { snippetScriptText } from "@/services/snippetSteps";
 import { sudoPasswordUse } from "@/services/sudoPassword";
 import type { Snippet, TerminalSession } from "@/types";
@@ -51,7 +51,7 @@ export async function runSnippetIntoSessions(
 
   const allConns = allConnections();
   const template = snippetScriptText(snippet);
-  const r = resolveSnippetPayload(snippet, buildDynamicContext(targets[0], allConns, await clipboardFor(template)));
+  const r = resolveSnippetPayload(snippet, buildDynamicContext(targets[0], allConns, await sharedInputsFor(template, targets[0].id)));
   useSnippetStore.getState().trackUsed(snippet.id);
 
   if (r.missing.length > 0) {

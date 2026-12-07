@@ -1,11 +1,14 @@
 import type { Connection } from "@/types";
 import type { Snippet } from "@/types";
-import type { ParsedVariable, DynamicContext, TargetContext } from "@/services/snippetParser";
+import type { ParsedVariable, DynamicContext, SharedInputs, TargetContext } from "@/services/snippetParser";
 import {
   parseVariables, needsUserInput, buildDynamicValues, buildSharedValues, buildDefaultValues, resolveTemplate, targetValues,
+  unknownValues,
 } from "./snippetParser.ts";
+import type { InjectText } from "@/services/snippetInject";
 import { snippetScriptText } from "@/services/snippetSteps";
 import { readClipboard } from "@/utils/clipboard";
+import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
 
 export interface SnippetPendingInject {
   windowId?: string | null;
@@ -20,7 +23,7 @@ export interface SnippetPendingInject {
 export interface ResolvedSnippet {
   partialTemplate: string;
   userVars: ParsedVariable[];
-  /** User defaults plus the shared dynamic values (date, clipboard); `{{connection.*}}` is resolved per target. */
+  /** User defaults plus the shared dynamic values (time, clipboard, selection); per-target ones resolve at send time. */
   initialValues: Record<string, string>;
   missing: ParsedVariable[];
 }
@@ -30,7 +33,7 @@ export function resolveSnippetPayload(snippet: Snippet, previewCtx: DynamicConte
   const text = snippetScriptText(snippet);
   const vars = parseVariables(text);
   const userVars = vars.filter((v) => !v.dynamic);
-  const initialValues = { ...buildDefaultValues(userVars), ...buildSharedValues(vars, previewCtx.clipboard) };
+  const initialValues = { ...buildDefaultValues(userVars), ...buildSharedValues(vars, previewCtx) };
   return {
     partialTemplate: resolveTemplate(text, buildDynamicValues(vars, previewCtx)),
     userVars,
@@ -39,36 +42,53 @@ export function resolveSnippetPayload(snippet: Snippet, previewCtx: DynamicConte
   };
 }
 
-type TargetSession = { type: string; connectionId: string; connectionName: string };
+type TargetSession = { id?: string; type: string; connectionId: string; connectionName: string };
 
 /** One pass over the raw template, so a substituted value is never itself expanded;
- *  `{{connection.*}}` cannot be shadowed by a supplied value. */
+ *  per-target variables cannot be shadowed by a supplied value. */
 export function snippetTextFor(
   template: string,
   values: Record<string, string>,
   connections: Connection[],
-): (session: TargetSession) => string {
-  return (session) => resolveTemplate(template, { ...values, ...targetValues(targetContext(session, connections)) });
+): Extract<InjectText, (t: never) => unknown> {
+  return (session) => {
+    const all = { ...values, ...targetValues(targetContext(session, connections)) };
+    const unknown = unknownValues(template, all);
+    return unknown.length ? { unknown } : resolveTemplate(template, all);
+  };
 }
 
 export function targetContext(session: TargetSession | undefined, connections: Connection[]): TargetContext {
+  const terminalCwd = session?.id ? useTerminalCwdStore.getState().cwds[session.id] : undefined;
   if (!session || session.type === "local") {
-    return { connectionHost: "localhost", connectionUsername: "local", connectionName: "Local Shell" };
+    return { connectionHost: "localhost", connectionUsername: "local", connectionName: "Local Shell", terminalCwd };
   }
   const conn = connections.find((c) => c.id === session.connectionId);
-  return { connectionHost: conn?.host ?? "", connectionUsername: conn?.username ?? "", connectionName: session.connectionName };
+  return {
+    connectionHost: conn?.host ?? "", connectionUsername: conn?.username ?? "", connectionName: session.connectionName,
+    connectionPort: conn?.port, connectionOs: conn?.distro, terminalCwd,
+  };
 }
 
 export function buildDynamicContext(
   session: TargetSession | undefined,
   connections: Connection[],
-  clipboard = "",
+  inputs: SharedInputs = {},
 ): DynamicContext {
-  return { ...targetContext(session, connections), clipboard };
+  return { ...targetContext(session, connections), ...inputs };
 }
 
-/** Read only when the snippet uses {{clipboard}}: every read is a permission prompt on Android. */
-export async function clipboardFor(template: string): Promise<string> {
-  if (!parseVariables(template).some((v) => v.dynamic && v.name === "clipboard")) return "";
-  try { return await readClipboard(); } catch { return ""; }
+/** The clipboard is read only when used: every read is a permission prompt on Android.
+ *  The selection comes from the terminal the snippet was started from. */
+export async function sharedInputsFor(template: string, originSessionId?: string): Promise<SharedInputs> {
+  const used = new Set(parseVariables(template).filter((v) => v.dynamic).map((v) => v.name));
+  const inputs: SharedInputs = {};
+  if (used.has("clipboard")) {
+    try { inputs.clipboard = await readClipboard(); } catch { inputs.clipboard = ""; }
+  }
+  if (used.has("terminal.selection") && originSessionId) {
+    const { readTerminalSelection } = await import("@/hooks/useTerminal");
+    inputs.selection = readTerminalSelection(originSessionId);
+  }
+  return inputs;
 }

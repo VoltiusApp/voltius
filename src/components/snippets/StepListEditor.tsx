@@ -5,6 +5,8 @@ import { pickLocalPath } from "@/services/sftp";
 import { formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { ScriptEditor } from "@/components/snippets/ScriptEditor";
+import { VariableButton, insertAtCursor } from "@/components/snippets/VariablePicker";
+import type { EditorView } from "@codemirror/view";
 import { useListReorder } from "@/hooks/useListReorder";
 import { ReorderHandle, OrderBadge } from "@/components/shared/reorder";
 import type { SnippetStep, Snippet } from "@/types";
@@ -40,6 +42,7 @@ export function StepListEditor({ value, onChange, snippets, onBrowseRemote }: Pr
   while (idsRef.current.length < value.length) idsRef.current.push(crypto.randomUUID());
   if (idsRef.current.length > value.length) idsRef.current.length = value.length;
   const rows = value.map((step, i) => ({ id: idsRef.current[i], step, i }));
+  const viewsRef = useRef(new Map<string, EditorView>());
 
   const dnd = useListReorder(rows, (next) => {
     idsRef.current = next.map((r) => r.id);
@@ -62,6 +65,12 @@ export function StepListEditor({ value, onChange, snippets, onBrowseRemote }: Pr
               <OrderBadge n={i + 1} />
               <Icon icon={KIND_META[step.kind].icon} width={14} className="text-(--t-accent) shrink-0" />
               <span className="text-xs font-semibold flex-1 text-(--t-text-primary)">{t(`snippets.step.kind.${step.kind}`)}</span>
+              {step.kind === "script" && (
+                <VariableButton
+                  onInsert={(token) => insertAtCursor(viewsRef.current.get(id), token)}
+                  sudoBlocked={value.length > 1 || step.content.trim() !== ""}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => remove(i)}
@@ -75,7 +84,11 @@ export function StepListEditor({ value, onChange, snippets, onBrowseRemote }: Pr
             {/* Body */}
             <div className="p-2.5">
               {step.kind === "script" && (
-                <ScriptEditor value={step.content} onChange={(v) => update(i, { ...step, content: v })} />
+                <ScriptEditor
+                  value={step.content}
+                  onChange={(v) => update(i, { ...step, content: v })}
+                  onCreateEditor={(view) => viewsRef.current.set(id, view)}
+                />
               )}
 
               {step.kind === "transfer" && (

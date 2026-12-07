@@ -7,16 +7,14 @@ import { transferItem } from "@/services/sftpTransferCore";
 import { genId } from "@/components/filetransfer/SFTPTypes";
 import { flattenSnippetSteps, type LeafStep } from "./snippetFlatten";
 import { collectSequenceVars, resolveLeafSteps, leafTemplateText } from "./snippetSequenceCore";
-import { buildDynamicContext, clipboardFor } from "./snippetRunCore";
-import { parseVariables } from "./snippetParser";
+import { buildDynamicContext, sharedInputsFor } from "./snippetRunCore";
+import { buildSharedValues, parseVariables, unknownValues, type SharedInputs } from "./snippetParser";
 import { SUDO_PASSWORD_TOKEN, SUDO_PASSWORD_VAR } from "./sudoPassword";
 import { resolveSftpIdForTarget, type RunTarget } from "./sftpTarget";
 import { snippetInject } from "./snippetInject";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { allConnections } from "@/stores/connectionStore";
-import { useNotificationStore } from "@/stores/notificationStore";
-import type { ToastSeverity } from "@/plugins/api";
 import { waitForConnectedSessionIds } from "@/components/shared/sessionPickerTargets";
 import i18n from "@/i18n";
 import type { Snippet, Connection, TerminalSession } from "@/types";
@@ -255,17 +253,19 @@ export async function resolveTerminalTargets(
   return { resolutions, openedSessionIds };
 }
 
-/** Build the dynamic-variable context for a single target. Resolved per target
- *  so `{{connection.*}}` vars differ across a fan-out (host, username, name).
- *  `clipboard` is shared across targets (read once per run). */
-export function buildTargetContext(target: RunTarget, clipboard = ""): DynamicContext {
+/** Build the dynamic-variable context for a single target, so per-target variables differ
+ *  across a fan-out. `inputs` (clipboard, selection) are read once per run. */
+export function buildTargetContext(target: RunTarget, inputs: SharedInputs = {}): DynamicContext {
   if (target.kind === "connection") {
     const c = target.connection;
-    return { connectionHost: c.host, connectionUsername: c.username, connectionName: c.name ?? c.host, clipboard };
+    return {
+      connectionHost: c.host, connectionUsername: c.username, connectionName: c.name ?? c.host,
+      connectionPort: c.port, connectionOs: c.distro, ...inputs,
+    };
   }
-  if (target.context) return { ...target.context, clipboard };
+  if (target.context) return { ...target.context, ...inputs };
   const sess = useSessionStore.getState().sessions.find((s) => s.id === target.sessionId);
-  return buildDynamicContext(sess, allConnections(), clipboard);
+  return buildDynamicContext(sess, allConnections(), inputs);
 }
 
 async function prepareTarget(target: RunTarget, steps: LeafStep[]): Promise<PreparedTarget> {
@@ -334,14 +334,17 @@ function pickUserValues(
 
 /** The steps a target would actually execute: dynamic vars resolved against that
  *  target, user values applied last. The one place that ordering is decided. */
+/** Shared values are taken once per run, so `{{uuid}}` and `{{time}}` agree across targets. */
+const sharedOf = (steps: LeafStep[], inputs: SharedInputs) => buildSharedValues(parseVariables(leafTemplateText(steps)), inputs);
+
 function stepsForTarget(
   steps: LeafStep[],
   target: RunTarget,
   userValues: Record<string, string>,
-  clipboard: string,
-): LeafStep[] {
-  const dyn = collectSequenceVars(steps, buildTargetContext(target, clipboard)).dynValues;
-  return resolveLeafSteps(steps, { ...dyn, ...userValues });
+  shared: Record<string, string>,
+): { steps: LeafStep[]; unknown: string[] } {
+  const dyn = { ...collectSequenceVars(steps, buildTargetContext(target)).dynValues, ...shared };
+  return { steps: resolveLeafSteps(steps, { ...dyn, ...userValues }), unknown: unknownValues(leafTemplateText(steps), dyn) };
 }
 
 export interface SequencePreview {
@@ -367,7 +370,7 @@ export function previewSnippetSequence(
   return {
     targets: targets.map((t) => ({
       label: targetLabel(t),
-      steps: stepsForTarget(flat.steps, t, userValues, ""),
+      steps: stepsForTarget(flat.steps, t, userValues, sharedOf(flat.steps, {})).steps,
     })),
     errors: flat.errors,
   };
@@ -399,12 +402,13 @@ export async function runSnippetSequence(
   // User-variable pass is one-shot (which vars prompt, modal preview): dynamic
   // vars never prompt and user vars are target-independent. Context here is only
   // used for the modal's partial-template preview, so the first target is fine.
-  const clipboard = await clipboardFor(leafTemplateText(flat.steps));
-
   const firstTarget = targets[0];
+  const inputs = await sharedInputsFor(leafTemplateText(flat.steps), firstTarget?.kind === "session" ? firstTarget.sessionId : undefined);
+  const shared = sharedOf(flat.steps, inputs);
+
   const previewCtx = firstTarget
-    ? buildTargetContext(firstTarget, clipboard)
-    : { ...EMPTY_CONTEXT, clipboard };
+    ? buildTargetContext(firstTarget, inputs)
+    : { ...EMPTY_CONTEXT, ...inputs };
   const vars = collectSequenceVars(flat.steps, previewCtx);
 
   const runWith = async (userValues: Record<string, string>): Promise<SequenceRunResult> => {
@@ -435,19 +439,23 @@ export async function runSnippetSequence(
     const prepared = await Promise.all(
       effectiveTargets.map(async (t): Promise<PreparedTarget> => {
         // Resolve dynamic vars PER TARGET so {{connection.*}} differs per host.
-        const resolved = stepsForTarget(flat.steps, t, userValues, clipboard);
+        const { steps: resolved, unknown } = stepsForTarget(flat.steps, t, userValues, shared);
+        const failed = (e: unknown): PreparedTarget => ({
+          label: targetLabel(t),
+          steps: resolved,
+          exec: {
+            runScript: async () => { throw e; },
+            runTransfer: async () => { throw e; },
+            close: async () => {},
+          },
+        });
+        if (unknown.length) {
+          return failed(new Error(i18n.t("snippets.variable.unknownHere", { variables: unknown.map((v) => `{{${v}}}`).join(", ") })));
+        }
         try {
           return await prepareTarget(t, resolved);
         } catch (e) {
-          return {
-            label: targetLabel(t),
-            steps: resolved,
-            exec: {
-              runScript: async () => { throw e; },
-              runTransfer: async () => { throw e; },
-              close: async () => {},
-            },
-          };
+          return failed(e);
         }
       }),
     );
@@ -495,22 +503,7 @@ export function buildSummaryMessage(result: SequenceRunResult): { message: strin
   };
 }
 
-/** Toast attributed to Snippets, named in the current app language. */
-export function notifySnippets(
-  message: string,
-  severity: ToastSeverity,
-  duration = 8000,
-  action?: { label: string; onClick: () => void },
-): void {
-  useNotificationStore.getState().addToast({
-    source: { kind: "plugin", id: "snippets", name: i18n.t("layout.nav.snippets"), icon: "lucide:braces" },
-    type: "toast",
-    message,
-    severity,
-    duration,
-    action,
-  });
-}
+export { notifySnippets } from "./snippetNotify";
 
 export function reportSequenceResult(result: SequenceRunResult): void {
   const { message, severity } = buildSummaryMessage(result);

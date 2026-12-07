@@ -207,12 +207,13 @@ describe("buildTargetContext — per-target dynamic resolution", () => {
     // A second fan-out target resolves {{connection.host}} to ITS own host, not h2.
     expect(t3.connectionHost).toBe("h3");
     expect(t3.connectionName).toBe("h3"); // falls back to host when name unset
+    expect(t2.connectionPort).toBe(22);
   });
 
   it("prefers a session target's captured context over the store lookup", () => {
     // A post-command's session row is already gone; without the capture the store
     // lookup falls back to the local-shell context.
-    const gone = buildTargetContext({ kind: "session", sessionId: "dead", sessionType: "ssh" }, "cb");
+    const gone = buildTargetContext({ kind: "session", sessionId: "dead", sessionType: "ssh" }, { clipboard: "cb" });
     expect(gone.connectionHost).toBe("localhost");
 
     const captured = buildTargetContext(
@@ -220,7 +221,7 @@ describe("buildTargetContext — per-target dynamic resolution", () => {
         kind: "session", sessionId: "dead", sessionType: "ssh",
         context: { connectionHost: "h9", connectionUsername: "u9", connectionName: "web-09" },
       },
-      "cb",
+      { clipboard: "cb" },
     );
     expect(captured).toEqual({
       connectionHost: "h9", connectionUsername: "u9", connectionName: "web-09", clipboard: "cb",

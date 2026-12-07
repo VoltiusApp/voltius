@@ -134,7 +134,13 @@
         "datetime": "日期 + 时间 — YYYY-MM-DD HH:MM:SS",
         "timestamp": "Unix 时间戳",
         "clipboard": "当前剪贴板内容",
-        "connectionSudoPassword": "主机已保存的 sudo 密码（只能作为整个代码片段）"
+        "connectionSudoPassword": "主机已保存的 sudo 密码（只能作为整个代码片段）",
+        "connectionPort": "当前 SSH 端口",
+        "connectionOs": "检测到的主机操作系统",
+        "terminalCwd": "每个终端的当前目录",
+        "terminalSelection": "终端中选中的文本",
+        "time": "时间 — HH:MM:SS",
+        "uuid": "随机 UUID，同一次运行中所有主机相同"
       },
       "syntaxHint": "输入 <code>{{open}}</code> 以自动补全。自定义提示：<code>{{prompt}}</code> — 类型：text · number · password · boolean · <code>{{choice}}</code>",
       "sudoPasswordMixed": "{{variable}} 只能作为整个代码片段使用。请新建一个只包含此变量的代码片段，在 sudo 询问密码时运行它。"
@@ -226,6 +232,43 @@
         "message_other": "这将删除该文件夹、其子文件夹以及其中的 {{count}} 个片段。此操作无法撤销。",
         "messageEmpty": "这将删除该文件夹及其中的所有内容。此操作无法撤销。",
         "confirmLabel": "删除文件夹"
+      }
+    },
+    "variable": {
+      "unknown": "未发送到 {{targets}}：{{variables}} 在那里没有值。",
+      "unknownHere": "{{variables}} 在此主机上没有值，因此未运行任何内容。",
+      "button": "变量",
+      "title": "插入变量",
+      "search": "搜索变量",
+      "noMatch": "没有匹配的变量。",
+      "sudoWholeOnly": "只能作为整个代码片段使用。清空编辑器后才能使用。",
+      "ask": "运行时询问…",
+      "askHint": "每次运行代码片段时询问一个值",
+      "name": "名称",
+      "namePlaceholder": "environment",
+      "nameReserved": "该名称是内置变量。",
+      "nameInvalid": "字母、数字、_ 和 -，以字母开头。",
+      "type": "类型",
+      "choices": "选项，用逗号分隔",
+      "default": "默认值",
+      "optional": "可选",
+      "label": "询问时显示的标签",
+      "insert": "插入",
+      "update": "全部更新",
+      "edit": "编辑变量",
+      "groups": {
+        "host": "主机",
+        "terminal": "终端",
+        "time": "时间",
+        "clipboard": "剪贴板",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "文本",
+        "number": "数字",
+        "password": "密码",
+        "boolean": "是/否",
+        "choice": "选项"
       }
     },
     "sudo": {

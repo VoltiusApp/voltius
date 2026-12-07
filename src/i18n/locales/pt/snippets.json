@@ -77,7 +77,13 @@
         "datetime": "Data + hora — AAAA-MM-DD HH:MM:SS",
         "timestamp": "Timestamp Unix",
         "clipboard": "Conteúdo atual da área de transferência",
-        "connectionSudoPassword": "Senha do sudo salva no host (somente como snippet inteiro)"
+        "connectionSudoPassword": "Senha do sudo salva no host (somente como snippet inteiro)",
+        "connectionPort": "Porta SSH ativa",
+        "connectionOs": "SO detectado do host",
+        "terminalCwd": "Diretório atual de cada terminal",
+        "terminalSelection": "Texto selecionado no terminal",
+        "time": "Hora — HH:MM:SS",
+        "uuid": "UUID aleatório, igual para todos os hosts em uma execução"
       },
       "syntaxHint": "Digite <code>{{open}}</code> para autocompletar. Prompts personalizados: <code>{{prompt}}</code> — texto · número · senha · booleano · <code>{{choice}}</code>",
       "sudoPasswordMixed": "{{variable}} só funciona como snippet inteiro. Crie um snippet que contenha apenas esta variável e execute-o quando o sudo pedir a senha."
@@ -250,6 +256,43 @@
       "destination": "Eles serão adicionados ao cofre {{vault}}.",
       "action": "Instalar",
       "failed": "Não foi possível instalar estes snippets"
+    },
+    "variable": {
+      "unknown": "Não enviado para {{targets}}: {{variables}} não tem valor lá.",
+      "unknownHere": "{{variables}} não tem valor neste host, então nada foi executado.",
+      "button": "Variável",
+      "title": "Inserir variável",
+      "search": "Pesquisar variáveis",
+      "noMatch": "Nenhuma variável corresponde.",
+      "sudoWholeOnly": "Só funciona como o snippet inteiro. Esvazie o editor para usá-la.",
+      "ask": "Perguntar ao executar…",
+      "askHint": "Pedir um valor sempre que o snippet for executado",
+      "name": "Nome",
+      "namePlaceholder": "ambiente",
+      "nameReserved": "Esse nome é uma variável integrada.",
+      "nameInvalid": "Letras, dígitos, _ e -, começando por uma letra.",
+      "type": "Tipo",
+      "choices": "Opções, separadas por vírgulas",
+      "default": "Padrão",
+      "optional": "Opcional",
+      "label": "Rótulo exibido ao perguntar",
+      "insert": "Inserir",
+      "update": "Atualizar em todos os lugares",
+      "edit": "Editar variável",
+      "groups": {
+        "host": "Host",
+        "terminal": "Terminal",
+        "time": "Hora",
+        "clipboard": "Área de transferência",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "Texto",
+        "number": "Número",
+        "password": "Senha",
+        "boolean": "Sim/Não",
+        "choice": "Escolha"
+      }
     },
     "sudo": {
       "sent": "Senha do sudo enviada para {{targets}}.",

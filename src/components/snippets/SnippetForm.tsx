@@ -34,12 +34,13 @@ import {
 } from "@/components/shared/Panel";
 import type { Snippet, SnippetFormData, SnippetStep } from "@/types";
 import { getShortcutHint } from "@/stores/shortcutStore";
-import { parseVariables } from "@/services/snippetParser";
+import { parseVariables, replaceVariable } from "@/services/snippetParser";
 import { snippetScriptText } from "@/services/snippetSteps";
 import { StepListEditor } from "@/components/snippets/StepListEditor";
 import { RemotePathPickerPanel } from "@/components/snippets/RemotePathPickerPanel";
 import { SlideOver } from "@/components/shared/slideOver";
 import { ScriptEditor } from "@/components/snippets/ScriptEditor";
+import { VariableButton, VariableChip, useEditorInsert } from "@/components/snippets/VariablePicker";
 import { SUDO_PASSWORD_TOKEN, sudoPasswordUse } from "@/services/sudoPassword";
 import { searchMatcher } from "@/utils/search";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
@@ -99,6 +100,11 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
   const content = singleStep?.content ?? "";
 
   const detectedVars = useMemo(() => parseVariables(snippetScriptText({ steps })), [steps]);
+  const editor = useEditorInsert();
+  const replaceVar = (name: string, token: string) => {
+    markDirty();
+    setSteps((prev) => prev.map((s) => (s.kind === "script" ? { ...s, content: replaceVariable(s.content, name, token) } : s)));
+  };
 
   useEffect(() => {
     if (isNew && !vaultTouched.current) setVaultId(defaultVaultId);
@@ -212,15 +218,18 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
             <div className="flex items-center justify-between mb-1.5">
               <label className={formLabelClass} style={{ ...formLabelStyle, marginBottom: 0 }}>{t("snippets.form.contentLabel")}</label>
               {!showStepList && (
-                <button
-                  type="button"
-                  onClick={() => { markDirty(); setForceSequence(true); }}
-                  className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-md transition-colors hover:bg-(--t-bg-elevated)"
-                  style={{ color: "var(--t-text-dim)" }}
-                >
-                  <Icon icon="lucide:list-plus" width={13} />
-                  {t("snippets.step.addStep")}
-                </button>
+                <div className="flex items-center gap-1">
+                  <VariableButton onInsert={editor.insert} sudoBlocked={content.trim() !== ""} />
+                  <button
+                    type="button"
+                    onClick={() => { markDirty(); setForceSequence(true); }}
+                    className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-md transition-colors hover:bg-(--t-bg-elevated)"
+                    style={{ color: "var(--t-text-dim)" }}
+                  >
+                    <Icon icon="lucide:list-plus" width={13} />
+                    {t("snippets.step.addStep")}
+                  </button>
+                </div>
               )}
             </div>
 
@@ -238,6 +247,7 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
                 // Sample shell command syntax, not prose UI copy — left untranslated like snippet body content
                 placeholder="echo Hello, {{name}}!"
                 minHeight="7rem"
+                onCreateEditor={editor.onCreateEditor}
               />
             )}
 
@@ -246,18 +256,7 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <span className="text-xs" style={{ color: "var(--t-text-dim)" }}>{t("snippets.form.variablesLabel")}</span>
                 {detectedVars.map((v) => (
-                  <span
-                    key={v.name}
-                    className="inline-flex items-center gap-1 text-xs font-mono px-1.5 py-0.5 rounded-sm"
-                    style={{
-                      background: v.dynamic ? "color-mix(in srgb, var(--t-accent) 15%, transparent)" : "var(--t-bg-elevated)",
-                      color: v.dynamic ? "var(--t-accent)" : "var(--t-text-primary)",
-                      border: "1px solid var(--t-border)",
-                    }}
-                  >
-                    <span>{v.name}</span>
-                    <span className="font-sans" style={{ color: "var(--t-text-dim)" }}>{v.dynamic ? t("snippets.form.autoBadge") : v.type}</span>
-                  </span>
+                  <VariableChip key={v.name} variable={v} onReplace={(token) => replaceVar(v.name, token)} />
                 ))}
               </div>
             )}

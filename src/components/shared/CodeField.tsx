@@ -27,9 +27,10 @@ export interface CodeFieldProps {
   /** Grow to the parent's height (a flex column) instead of sizing to the content. */
   fill?: boolean;
   className?: string;
+  onCreateEditor?: (view: EditorView) => void;
 }
 
-export function CodeField({ value, onChange, extensions, placeholder, minHeight = "4.5rem", onBlur, "aria-invalid": invalid, "aria-label": label, required, fill, className = "" }: CodeFieldProps) {
+export function CodeField({ value, onChange, extensions, placeholder, minHeight = "4.5rem", onBlur, "aria-invalid": invalid, "aria-label": label, required, fill, className = "", onCreateEditor }: CodeFieldProps) {
   const themeExt = useCmTheme();
   const doc = useWindowDocument();
   const readOnly = useFieldsReadOnly();
@@ -59,6 +60,7 @@ export function CodeField({ value, onChange, extensions, placeholder, minHeight 
         value={value}
         onChange={onChange}
         onBlur={onBlur}
+        onCreateEditor={onCreateEditor}
         extensions={all}
         editable={!readOnly}
         readOnly={readOnly}

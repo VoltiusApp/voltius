@@ -12,6 +12,7 @@ import { useCloseWhenGone } from "@/hooks/useCloseWhenGone";
 import { haptic } from "@/lib/haptics";
 import { StepListEditor } from "@/components/snippets/StepListEditor";
 import { ScriptEditor } from "@/components/snippets/ScriptEditor";
+import { VariableButton, useEditorInsert } from "@/components/snippets/VariablePicker";
 import { RemotePathPickerPanel } from "@/components/snippets/RemotePathPickerPanel";
 import { ReadOnlyFields, withEditAccess, type EditAccessProps } from "@/components/shared/editAccess";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
@@ -64,6 +65,7 @@ function MobileSnippetEditorFields({ editing, placement, draft, readOnly }: Edit
   const singleStep = steps.length === 1 && steps[0].kind === "script" ? steps[0] : null;
   const showStepList = forceSequence || !singleStep;
   const content = singleStep?.content ?? "";
+  const editor = useEditorInsert();
 
   const hasContent = steps.some((s) => s.kind !== "script" || s.content.trim());
   const canSave = !readOnly && name.trim().length > 0 && hasContent;
@@ -151,16 +153,20 @@ function MobileSnippetEditorFields({ editing, placement, draft, readOnly }: Edit
               minHeight="10rem"
               fill
               className="flex-1"
+              onCreateEditor={editor.onCreateEditor}
               {...contentField.fieldProps}
             />
             <FieldError show={contentField.invalid} />
-            <button
-              type="button"
-              onClick={() => setForceSequence(true)}
-              className="self-start mt-1 h-10 px-1 flex items-center gap-1.5 text-sm font-medium text-(--t-accent)"
-            >
-              <Icon icon="lucide:list-plus" width={16} /> {t("snippets.step.addStep")}
-            </button>
+            <div className="mt-1 flex items-center gap-4">
+              <VariableButton onInsert={editor.insert} sudoBlocked={content.trim() !== ""} large />
+              <button
+                type="button"
+                onClick={() => setForceSequence(true)}
+                className="h-10 px-1 flex items-center gap-1.5 text-sm font-medium text-(--t-accent)"
+              >
+                <Icon icon="lucide:list-plus" width={16} /> {t("snippets.step.addStep")}
+              </button>
+            </div>
           </div>
         )}
         {editing && !readOnly && (

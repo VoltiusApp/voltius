@@ -76,7 +76,13 @@
         "datetime": "Tarih + saat — YYYY-MM-DD HH:MM:SS",
         "timestamp": "Unix zaman damgası",
         "clipboard": "Geçerli pano içeriği",
-        "connectionSudoPassword": "Ana bilgisayarın kayıtlı sudo parolası (yalnızca snippet'in tamamı olarak)"
+        "connectionSudoPassword": "Ana bilgisayarın kayıtlı sudo parolası (yalnızca snippet'in tamamı olarak)",
+        "connectionPort": "Etkin SSH portu",
+        "connectionOs": "Ana bilgisayarın algılanan işletim sistemi",
+        "terminalCwd": "Her terminalin geçerli dizini",
+        "terminalSelection": "Terminalde seçili metin",
+        "time": "Saat — HH:MM:SS",
+        "uuid": "Rastgele UUID, bir çalıştırmadaki tüm ana bilgisayarlar için aynı"
       },
       "syntaxHint": "Otomatik tamamlama için <code>{{open}}</code> yazın. Özel istemler: <code>{{prompt}}</code> — türler: text · number · password · boolean · <code>{{choice}}</code>",
       "sudoPasswordMixed": "{{variable}} yalnızca snippet'in tamamı olarak çalışır. Yalnızca bu değişkeni içeren bir snippet oluşturun ve sudo parola istediğinde çalıştırın."
@@ -239,6 +245,43 @@
       "destination": "{{vault}} kasasına eklenecekler.",
       "action": "Yükle",
       "failed": "Bu kod parçacıkları yüklenemedi"
+    },
+    "variable": {
+      "unknown": "{{targets}} hedefine gönderilmedi: {{variables}} orada bir değere sahip değil.",
+      "unknownHere": "{{variables}} bu ana bilgisayarda bir değere sahip değil, bu yüzden hiçbir şey çalıştırılmadı.",
+      "button": "Değişken",
+      "title": "Değişken ekle",
+      "search": "Değişken ara",
+      "noMatch": "Eşleşen değişken yok.",
+      "sudoWholeOnly": "Yalnızca snippet'in tamamı olarak çalışır. Kullanmak için düzenleyiciyi boşaltın.",
+      "ask": "Çalıştırırken sor…",
+      "askHint": "Snippet her çalıştığında bir değer iste",
+      "name": "Ad",
+      "namePlaceholder": "ortam",
+      "nameReserved": "Bu ad yerleşik bir değişken.",
+      "nameInvalid": "Harf, rakam, _ ve -; harfle başlamalı.",
+      "type": "Tür",
+      "choices": "Seçenekler, virgülle ayrılmış",
+      "default": "Varsayılan",
+      "optional": "İsteğe bağlı",
+      "label": "Sorulurken gösterilen etiket",
+      "insert": "Ekle",
+      "update": "Her yerde güncelle",
+      "edit": "Değişkeni düzenle",
+      "groups": {
+        "host": "Ana bilgisayar",
+        "terminal": "Terminal",
+        "time": "Zaman",
+        "clipboard": "Pano",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "Metin",
+        "number": "Sayı",
+        "password": "Parola",
+        "boolean": "Evet/Hayır",
+        "choice": "Seçim"
+      }
     },
     "sudo": {
       "sent": "Sudo parolası gönderildi: {{targets}}.",

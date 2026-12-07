@@ -76,7 +76,13 @@
         "datetime": "Date + time — YYYY-MM-DD HH:MM:SS",
         "timestamp": "Unix timestamp",
         "clipboard": "Current clipboard contents",
-        "connectionSudoPassword": "Host's saved sudo password (whole snippet only)"
+        "connectionSudoPassword": "Host's saved sudo password (whole snippet only)",
+        "connectionPort": "Active SSH port",
+        "connectionOs": "Detected OS of the host",
+        "terminalCwd": "Current directory of each terminal",
+        "terminalSelection": "Text selected in the terminal",
+        "time": "Time — HH:MM:SS",
+        "uuid": "Random UUID, the same for every host in one run"
       },
       "syntaxHint": "Type <code>{{open}}</code> for autocomplete. Custom prompts: <code>{{prompt}}</code> — text · number · password · boolean · <code>{{choice}}</code>",
       "sudoPasswordMixed": "{{variable}} only works as the whole snippet. Make a snippet that is just this variable and run it when sudo asks for the password."
@@ -239,6 +245,43 @@
       "destination": "They will be added to the {{vault}} vault.",
       "action": "Install",
       "failed": "Could not install these snippets"
+    },
+    "variable": {
+      "unknown": "Not sent to {{targets}}: {{variables}} has no value there.",
+      "unknownHere": "{{variables}} has no value on this host, so nothing was run.",
+      "button": "Variable",
+      "title": "Insert variable",
+      "search": "Search variables",
+      "noMatch": "No variable matches.",
+      "sudoWholeOnly": "Only works as the whole snippet. Clear the editor to use it.",
+      "ask": "Ask when run…",
+      "askHint": "Prompt for a value each time the snippet runs",
+      "name": "Name",
+      "namePlaceholder": "environment",
+      "nameReserved": "That name is a built-in variable.",
+      "nameInvalid": "Letters, digits, _ and -, starting with a letter.",
+      "type": "Type",
+      "choices": "Choices, comma-separated",
+      "default": "Default",
+      "optional": "Optional",
+      "label": "Label shown when asked",
+      "insert": "Insert",
+      "update": "Update everywhere",
+      "edit": "Edit variable",
+      "groups": {
+        "host": "Host",
+        "terminal": "Terminal",
+        "time": "Time",
+        "clipboard": "Clipboard",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "Text",
+        "number": "Number",
+        "password": "Password",
+        "boolean": "Yes/No",
+        "choice": "Choice"
+      }
     },
     "sudo": {
       "sent": "Sudo password sent to {{targets}}.",
