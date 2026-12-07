@@ -15,14 +15,9 @@ import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
 import { usePluginStore } from "@/stores/pluginStore";
 import { useSnippetStore } from "@/stores/snippetStore";
-import {
-  parseVariables, needsUserInput, buildDynamicValues, buildDefaultValues,
-  resolveTemplate, type DynamicContext,
-} from "@/services/snippetParser";
-import { broadcastSnippetInject } from "@/services/snippetInject";
 import { runSnippetSequence, reportSequenceResult } from "@/services/snippetSequence";
-import { getActiveRunnableSession } from "@/services/snippetRun";
-import { snippetMatcher, snippetScriptText } from "@/services/snippetSteps";
+import { getActiveRunnableSession, runSnippetIntoSessions } from "@/services/snippetRun";
+import { snippetMatcher } from "@/services/snippetSteps";
 import { SnippetPreview } from "@/components/snippets/HighlightedScript";
 import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { searchMatcher } from "@/utils/search";
@@ -497,35 +492,10 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
           return;
         }
 
-        const conn = connections.find((c) => c.id === activeSession.connectionId);
-        const ctx: DynamicContext = activeSession.type === "local"
-          ? { connectionHost: "localhost", connectionUsername: "local", connectionName: "Local Shell" }
-          : { connectionHost: conn?.host ?? "", connectionUsername: conn?.username ?? "", connectionName: activeSession.connectionName };
-
-        const snippetText = snippetScriptText(item.snippet);
-        const allVars = parseVariables(snippetText);
-        const dynamicValues = buildDynamicValues(allVars, ctx);
-        const userVars = allVars.filter((v) => !v.dynamic);
-        const defaultValues = buildDefaultValues(userVars);
-        const partialTemplate = resolveTemplate(snippetText, dynamicValues);
-
-        trackUsed(item.snippet.id);
         onClose();
-
-        if (userVars.some(needsUserInput)) {
-          setGlobalPendingInject({
-            windowId: workspace?.id ?? null,
-            snippet: item.snippet,
-            userVars,
-            partialTemplate,
-            execute: true,
-            sessionIds: [activeSession.id],
-            initialValues: defaultValues,
-          });
-        } else {
-          const resolved = resolveTemplate(partialTemplate, defaultValues);
-          broadcastSnippetInject([activeSession], resolved, true).catch(console.error);
-        }
+        void runSnippetIntoSessions(item.snippet, [activeSession.id], true, {
+          onNeedVars: (p) => setGlobalPendingInject({ ...p, windowId: workspace?.id ?? null }),
+        });
       } else if (item.kind === "toggle") {
         if (!item.locked) item.onToggle(!item.value);
       } else if (item.kind === "team-session") {

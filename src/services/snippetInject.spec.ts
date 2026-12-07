@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TerminalSession } from "@/types";
 
+type Target = Pick<TerminalSession, "id" | "type" | "connectionId" | "connectionName">;
+const t = (id: string, type: TerminalSession["type"]): Target => ({ id, type, connectionId: `c-${id}`, connectionName: id });
+
 const h = vi.hoisted(() => ({
   broadcasting: new Set<string>(),
   controlledElsewhere: new Set<string>(),
-  targets: [] as Pick<TerminalSession, "id" | "type">[],
+  targets: [] as Target[],
   paste: vi.fn(async (_id: string, _text: string) => true),
   send: vi.fn(async (_id: string, _type: string, _data: Uint8Array) => {}),
   sessions: [] as Pick<TerminalSession, "id" | "encoding">[],
@@ -76,16 +79,16 @@ describe("broadcastSnippetInject", () => {
     h.send.mockClear();
     h.broadcasting = new Set(["a", "b"]);
     h.controlledElsewhere = new Set();
-    h.targets = [{ id: "a", type: "ssh" }, { id: "b", type: "serial" }];
+    h.targets = [t("a", "ssh"), t("b", "serial")];
   });
 
   it("execute under broadcast reaches every target", async () => {
-    await broadcastSnippetInject([{ id: "a", type: "ssh" }], "uptime", true);
+    await broadcastSnippetInject([t("a", "ssh")], "uptime", true);
     expect(sent()).toEqual([["a", "ssh", "uptime\n"], ["b", "serial", "uptime\n"]]);
   });
 
   it("insert under broadcast pastes once into the origin, whose terminal fans the input out", async () => {
-    await broadcastSnippetInject([{ id: "a", type: "ssh" }], "uptime", false);
+    await broadcastSnippetInject([t("a", "ssh")], "uptime", false);
     expect(h.paste).toHaveBeenCalledTimes(1);
     expect(h.paste).toHaveBeenCalledWith("a", "uptime");
     expect(h.send).not.toHaveBeenCalled();
@@ -93,11 +96,11 @@ describe("broadcastSnippetInject", () => {
 
   it("without broadcast only the origin is written", async () => {
     h.broadcasting = new Set();
-    await broadcastSnippetInject([{ id: "a", type: "ssh" }], "uptime", true);
+    await broadcastSnippetInject([t("a", "ssh")], "uptime", true);
     expect(sent()).toEqual([["a", "ssh", "uptime\n"]]);
   });
 
-  const both = [{ id: "a", type: "ssh" }, { id: "b", type: "serial" }] as const;
+  const both = [t("a", "ssh"), t("b", "serial")] as const;
 
   it("execute into several broadcast panes writes each pane once", async () => {
     await broadcastSnippetInject([...both], "uptime", true);
@@ -110,16 +113,21 @@ describe("broadcastSnippetInject", () => {
   });
 
   it("a target outside the broadcast is written alongside the broadcast panes", async () => {
-    await broadcastSnippetInject([{ id: "c", type: "local" }, ...both], "uptime", true);
+    await broadcastSnippetInject([t("c", "local"), ...both], "uptime", true);
     expect(sent()).toEqual([["c", "local", "uptime\n"], ["a", "ssh", "uptime\n"], ["b", "serial", "uptime\n"]]);
+  });
+
+  it("a per-target text gives each broadcast pane its own", async () => {
+    await broadcastSnippetInject([t("a", "ssh")], (x) => `echo ${x.connectionName}`, true);
+    expect(sent()).toEqual([["a", "ssh", "echo a\n"], ["b", "serial", "echo b\n"]]);
   });
 
   it("a target someone else controls neither receives the snippet nor starts a broadcast", async () => {
     h.broadcasting = new Set(["a"]);
     h.controlledElsewhere = new Set(["a", "c"]);
     h.targets = [];
-    await broadcastSnippetInject([{ id: "a", type: "ssh" }, { id: "c", type: "local" }], "uptime", true);
-    await broadcastSnippetInject([{ id: "a", type: "ssh" }], "uptime", false);
+    await broadcastSnippetInject([t("a", "ssh"), t("c", "local")], "uptime", true);
+    await broadcastSnippetInject([t("a", "ssh")], "uptime", false);
     expect(h.send).not.toHaveBeenCalled();
     expect(h.paste).not.toHaveBeenCalled();
   });

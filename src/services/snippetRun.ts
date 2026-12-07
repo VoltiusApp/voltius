@@ -3,10 +3,8 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { allConnections } from "@/stores/connectionStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { broadcastSnippetInject } from "@/services/snippetInject";
-import { buildDynamicContext, resolveSnippetPayload, type SnippetPendingInject } from "@/services/snippetRunCore";
-import { parseVariables } from "@/services/snippetParser";
+import { buildDynamicContext, clipboardFor, resolveSnippetPayload, snippetTextFor, type SnippetPendingInject } from "@/services/snippetRunCore";
 import { snippetScriptText } from "@/services/snippetSteps";
-import { readClipboard } from "@/utils/clipboard";
 import type { Snippet, TerminalSession } from "@/types";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
 import { isRunnableSession } from "@/utils/sessionType";
@@ -44,16 +42,8 @@ export async function runSnippetIntoSessions(
   if (targets.length === 0) return false;
 
   const allConns = allConnections();
-
-  // Only read the clipboard when the snippet actually uses {{clipboard}} — otherwise
-  // every run would trigger a clipboard-permission prompt (notably on Android).
-  let clipboard = "";
-  if (parseVariables(snippetScriptText(snippet)).some((v) => v.dynamic && v.name === "clipboard")) {
-    try { clipboard = await readClipboard(); } catch { /* permission denied */ }
-  }
-
-  const ctx = buildDynamicContext(targets[0], allConns, clipboard);
-  const r = resolveSnippetPayload(snippet, ctx);
+  const template = snippetScriptText(snippet);
+  const r = resolveSnippetPayload(snippet, buildDynamicContext(targets[0], allConns, await clipboardFor(template)));
   useSnippetStore.getState().trackUsed(snippet.id);
 
   if (r.missing.length > 0) {
@@ -65,7 +55,7 @@ export async function runSnippetIntoSessions(
     return true;
   }
 
-  await broadcastSnippetInject(targets, r.payload, execute).catch(console.error);
+  await broadcastSnippetInject(targets, snippetTextFor(template, r.initialValues, allConns), execute).catch(console.error);
   return true;
 }
 

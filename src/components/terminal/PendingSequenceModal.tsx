@@ -21,8 +21,8 @@ export function PendingSequenceModal() {
         partialTemplate={pending.partialTemplate}
         userVars={pending.userVars}
         initialValues={pending.initialValues}
-        onInject={() => {}}
-        onSubmitValues={(values) => {
+        runOnly
+        onInject={(values) => {
           const resume = pending.resume;
           shift();
           resume(values).then(reportSequenceResult).catch((e: unknown) => {

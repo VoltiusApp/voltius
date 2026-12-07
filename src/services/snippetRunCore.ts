@@ -1,10 +1,11 @@
 import type { Connection } from "@/types";
 import type { Snippet } from "@/types";
-import type { ParsedVariable, DynamicContext } from "@/services/snippetParser";
+import type { ParsedVariable, DynamicContext, TargetContext } from "@/services/snippetParser";
 import {
-  parseVariables, needsUserInput, buildDynamicValues, buildDefaultValues, resolveTemplate,
+  parseVariables, needsUserInput, buildDynamicValues, buildSharedValues, buildDefaultValues, resolveTemplate, targetValues,
 } from "./snippetParser.ts";
 import { snippetScriptText } from "@/services/snippetSteps";
+import { readClipboard } from "@/utils/clipboard";
 
 export interface SnippetPendingInject {
   windowId?: string | null;
@@ -17,48 +18,57 @@ export interface SnippetPendingInject {
 }
 
 export interface ResolvedSnippet {
-  payload: string;
   partialTemplate: string;
   userVars: ParsedVariable[];
+  /** User defaults plus the shared dynamic values (date, clipboard); `{{connection.*}}` is resolved per target. */
   initialValues: Record<string, string>;
   missing: ParsedVariable[];
 }
 
-/**
- * Resolve dynamic vars; compute the resolved payload text and which user vars
- * still need input. Pure. The execution newline is NOT added here — `snippetInject`
- * appends it when the `execute` flag is set, so payload is the bare resolved text
- * in both insert and execute modes.
- */
-export function resolveSnippetPayload(
-  snippet: Snippet,
-  ctx: DynamicContext,
-): ResolvedSnippet {
+/** `previewCtx` only fills the modal preview; the injected text is resolved per target. Pure. */
+export function resolveSnippetPayload(snippet: Snippet, previewCtx: DynamicContext): ResolvedSnippet {
   const text = snippetScriptText(snippet);
   const vars = parseVariables(text);
-  const dynValues = buildDynamicValues(vars, ctx);
-  const partialTemplate = resolveTemplate(text, dynValues);
   const userVars = vars.filter((v) => !v.dynamic);
-  const initialValues = buildDefaultValues(userVars);
-  const missing = userVars.filter((v) => needsUserInput(v));
-  const payload = resolveTemplate(partialTemplate, initialValues);
-  return { payload, partialTemplate, userVars, initialValues, missing };
+  const initialValues = { ...buildDefaultValues(userVars), ...buildSharedValues(vars, previewCtx.clipboard) };
+  return {
+    partialTemplate: resolveTemplate(text, buildDynamicValues(vars, previewCtx)),
+    userVars,
+    initialValues,
+    missing: userVars.filter((v) => needsUserInput(v)),
+  };
 }
 
-/** Build the dynamic-variable context from the (first) target session. Pure. */
+type TargetSession = { type: string; connectionId: string; connectionName: string };
+
+/** One pass over the raw template, so a substituted value is never itself expanded;
+ *  `{{connection.*}}` cannot be shadowed by a supplied value. */
+export function snippetTextFor(
+  template: string,
+  values: Record<string, string>,
+  connections: Connection[],
+): (session: TargetSession) => string {
+  return (session) => resolveTemplate(template, { ...values, ...targetValues(targetContext(session, connections)) });
+}
+
+export function targetContext(session: TargetSession | undefined, connections: Connection[]): TargetContext {
+  if (!session || session.type === "local") {
+    return { connectionHost: "localhost", connectionUsername: "local", connectionName: "Local Shell" };
+  }
+  const conn = connections.find((c) => c.id === session.connectionId);
+  return { connectionHost: conn?.host ?? "", connectionUsername: conn?.username ?? "", connectionName: session.connectionName };
+}
+
 export function buildDynamicContext(
-  session: { type: string; connectionId: string; connectionName: string } | undefined,
+  session: TargetSession | undefined,
   connections: Connection[],
   clipboard = "",
 ): DynamicContext {
-  if (!session || session.type === "local") {
-    return { connectionHost: "localhost", connectionUsername: "local", connectionName: "Local Shell", clipboard };
-  }
-  const conn = connections.find((c) => c.id === session.connectionId);
-  return {
-    connectionHost: conn?.host ?? "",
-    connectionUsername: conn?.username ?? "",
-    connectionName: session.connectionName,
-    clipboard,
-  };
+  return { ...targetContext(session, connections), clipboard };
+}
+
+/** Read only when the snippet uses {{clipboard}}: every read is a permission prompt on Android. */
+export async function clipboardFor(template: string): Promise<string> {
+  if (!parseVariables(template).some((v) => v.dynamic && v.name === "clipboard")) return "";
+  try { return await readClipboard(); } catch { return ""; }
 }

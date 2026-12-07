@@ -7,11 +7,9 @@ import { transferItem } from "@/services/sftpTransferCore";
 import { genId } from "@/components/filetransfer/SFTPTypes";
 import { flattenSnippetSteps, type LeafStep } from "./snippetFlatten";
 import { collectSequenceVars, resolveLeafSteps, leafTemplateText } from "./snippetSequenceCore";
-import { buildDynamicContext } from "./snippetRunCore";
-import { parseVariables } from "./snippetParser";
+import { buildDynamicContext, clipboardFor } from "./snippetRunCore";
 import { resolveSftpIdForTarget, type RunTarget } from "./sftpTarget";
 import { snippetInject } from "./snippetInject";
-import { readClipboard } from "@/utils/clipboard";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { allConnections } from "@/stores/connectionStore";
@@ -396,13 +394,7 @@ export async function runSnippetSequence(
   // User-variable pass is one-shot (which vars prompt, modal preview): dynamic
   // vars never prompt and user vars are target-independent. Context here is only
   // used for the modal's partial-template preview, so the first target is fine.
-  // Only read the clipboard when the sequence actually uses {{clipboard}} —
-  // otherwise every run would trigger a clipboard-permission prompt (notably on
-  // Android). Read once and share across all targets. Mirrors the legacy path.
-  let clipboard = "";
-  if (parseVariables(leafTemplateText(flat.steps)).some((v) => v.dynamic && v.name === "clipboard")) {
-    try { clipboard = await readClipboard(); } catch { /* permission denied */ }
-  }
+  const clipboard = await clipboardFor(leafTemplateText(flat.steps));
 
   const firstTarget = targets[0];
   const previewCtx = firstTarget
