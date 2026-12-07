@@ -10,6 +10,8 @@ import { surfaceSessions } from "@/services/tabActivation";
 import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import { parseVariables, needsUserInput, buildDefaultValues, buildSharedValues, type ParsedVariable } from "@/services/snippetParser";
 import { snippetTextFor } from "@/services/snippetRunCore";
+import { sudoPasswordUse } from "@/services/sudoPassword";
+import { runSudoPasswordSnippet } from "@/services/sudoPasswordRun";
 import { snippetScriptText } from "@/services/snippetSteps";
 import { runSnippetSequence, reportSequenceResult } from "@/services/snippetSequence";
 import type { RunTarget } from "@/services/sftpTarget";
@@ -27,6 +29,9 @@ interface PendingInject {
   initialValues: Record<string, string>;
   execute: boolean;
 }
+
+const liveSshSession = (sessions: TerminalSession[], connectionId: string) =>
+  sessions.find((s) => s.connectionId === connectionId && s.status === "connected" && s.type === "ssh");
 
 interface Props {
   connectionIds: string[];
@@ -80,7 +85,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
       for (const connId of connectionIds) {
         const conn = connections.find((c) => c.id === connId);
         if (!conn || conn.connection_type === "serial") continue;
-        const live = sessions.find((s) => s.connectionId === connId && s.status === "connected" && s.type === "ssh");
+        const live = liveSshSession(sessions, connId);
         if (live) {
           toInject.push(live);
         } else {
@@ -101,11 +106,18 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
 
   const handleTrigger = useCallback((snippet: Snippet, execute: boolean) => {
     if (refuseWhilePreviewing(snippetTarget(snippet.id))) return;
+    if (sudoPasswordUse(snippet)) {
+      const live = connectionIds.flatMap((id) => liveSshSession(sessions, id) ?? []);
+      trackUsed(snippet.id);
+      onClose();
+      void runSudoPasswordSnippet(snippet, live, execute);
+      return;
+    }
     if (snippet.steps.some((s) => s.kind !== "script")) {
       const targets: RunTarget[] = connectionIds.flatMap((connId) => {
         const conn = connections.find((c) => c.id === connId);
         if (!conn || conn.connection_type === "serial") return [];
-        const live = sessions.find((s) => s.connectionId === connId && s.status === "connected" && s.type === "ssh");
+        const live = liveSshSession(sessions, connId);
         return [live
           ? { kind: "session" as const, sessionId: live.id, sessionType: "ssh" }
           : { kind: "connection" as const, connection: conn }];

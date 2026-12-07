@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Snippet, TerminalSession } from "@/types";
+
+const h = vi.hoisted(() => ({
+  send: vi.fn(async (_id: string, _type: string, _data: Uint8Array) => {}),
+  notify: vi.fn(),
+  secrets: {} as Record<string, string>,
+  regions: {} as Record<string, unknown[]>,
+  controlledElsewhere: new Set<string>(),
+}));
+
+vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
+vi.mock("@/stores/connectionStore", () => ({
+  findAnyConnection: (id: string) => (id.startsWith("c") ? { id, host: id } : undefined),
+}));
+vi.mock("@/stores/sessionStore", () => ({ encodeSessionText: (_id: string, text: string) => new TextEncoder().encode(text) }));
+vi.mock("@/services/sessionInput", () => ({ sendSessionInput: h.send }));
+vi.mock("@/services/broadcast", () => ({ hasInputControl: (id: string) => !h.controlledElsewhere.has(id) }));
+vi.mock("@/services/snippetInject", () => ({ injectTargets: <T>(targets: T[]) => targets }));
+vi.mock("@/services/snippetSequence", () => ({ notifySnippets: h.notify }));
+vi.mock("@/services/vault", () => ({ getSecret: async (key: string) => h.secrets[key] ?? null }));
+vi.mock("@/services/credentials", () => ({ resolveConnectionCredentials: async () => ({ password: "login-pw" }) }));
+vi.mock("@/hooks/useTerminal", () => ({ getCommandRegions: (id: string) => h.regions[id] ?? [] }));
+
+import { runSudoPasswordSnippet } from "./sudoPasswordRun";
+import { encodeSudoPassword } from "./sudoPassword";
+
+const running = [{ promptLine: 0, input: null, outputLine: 1, endLine: null, exitCode: null, startedAt: 1, endedAt: null }];
+const atPrompt = [{ ...running[0], endedAt: 2 }];
+const sudoSnippet = { id: "sn", name: "sudo", steps: [{ kind: "script", content: "{{connection.sudo_password}}" }] } as Snippet;
+const pane = (id: string, connectionId: string): TerminalSession =>
+  ({ id, type: "ssh", connectionId, connectionName: id }) as TerminalSession;
+const typed = () => h.send.mock.calls.map(([id, , data]) => [id, new TextDecoder().decode(data)]);
+
+describe("runSudoPasswordSnippet", () => {
+  beforeEach(() => {
+    h.send.mockClear();
+    h.notify.mockClear();
+    h.controlledElsewhere = new Set();
+    h.secrets = {
+      "sudo_password:c1": encodeSudoPassword({ password: "pw-1", useLogin: false }),
+      "sudo_password:c2": encodeSudoPassword({ password: "", useLogin: true }),
+    };
+    h.regions = { a: running, b: running };
+  });
+
+  it("types each host's own password plus Enter, straight to the session", async () => {
+    await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1"), pane("b", "c2")], true);
+    expect(typed()).toEqual([["a", "pw-1\r"], ["b", "login-pw\r"]]);
+  });
+
+  it("insert types the password without Enter", async () => {
+    await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1")], false);
+    expect(typed()).toEqual([["a", "pw-1"]]);
+  });
+
+  it("skips a shell back at its prompt, so the password never lands on a command line", async () => {
+    h.regions.b = atPrompt;
+    await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1"), pane("b", "c1")], true);
+    expect(typed()).toEqual([["a", "pw-1\r"]]);
+    expect(h.notify).toHaveBeenCalledWith(expect.any(String), "warning", 8000, undefined);
+  });
+
+  it("sends to a shell without marks only after Send anyway", async () => {
+    h.regions = {};
+    await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1")], true);
+    expect(h.send).not.toHaveBeenCalled();
+    const action = h.notify.mock.calls[0][3] as { onClick: () => void };
+    action.onClick();
+    await vi.waitFor(() => expect(typed()).toEqual([["a", "pw-1\r"]]));
+  });
+
+  it("sends nothing into a terminal someone else controls", async () => {
+    h.controlledElsewhere = new Set(["a"]);
+    await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1")], true);
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it("refuses a snippet that mixes the variable with other text", async () => {
+    const mixed = { ...sudoSnippet, steps: [{ kind: "script", content: "echo {{connection.sudo_password}}" }] } as Snippet;
+    await runSudoPasswordSnippet(mixed, [pane("a", "c1")], true);
+    expect(h.send).not.toHaveBeenCalled();
+    expect(h.notify).toHaveBeenCalledWith("snippets.sudo.mixed", "error");
+  });
+});

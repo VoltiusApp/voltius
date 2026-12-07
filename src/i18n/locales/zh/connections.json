@@ -314,6 +314,14 @@
       "autofillHint": "Voltius 会自动回答服务器的验证码请求。此时保险库同时保存两个因素。",
       "autofillNeedsSecret": "请先在上方输入有效的 TOTP 密钥。",
       "teamDisabled": "TOTP 密钥只保存在个人保险库中。服务器询问时，Voltius 会向你询问验证码。"
+    },
+    "sudo": {
+      "password": "sudo 密码",
+      "usesLogin": "使用登录密码",
+      "hint": "只有在运行仅包含 <code>{{variable}}</code> 的代码片段时，才会输入到终端。",
+      "teamDisabled": "sudo 密码只保存在个人保险库中。在团队主机上请自行输入。",
+      "useLogin": "sudo 使用登录密码",
+      "useLoginHint": "发送 Voltius 登录时使用的密码。"
     }
   }
 }

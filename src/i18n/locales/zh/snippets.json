@@ -133,9 +133,11 @@
         "date": "今天 — YYYY-MM-DD",
         "datetime": "日期 + 时间 — YYYY-MM-DD HH:MM:SS",
         "timestamp": "Unix 时间戳",
-        "clipboard": "当前剪贴板内容"
+        "clipboard": "当前剪贴板内容",
+        "connectionSudoPassword": "主机已保存的 sudo 密码（只能作为整个代码片段）"
       },
-      "syntaxHint": "输入 <code>{{open}}</code> 以自动补全。自定义提示：<code>{{prompt}}</code> — 类型：text · number · password · boolean · <code>{{choice}}</code>"
+      "syntaxHint": "输入 <code>{{open}}</code> 以自动补全。自定义提示：<code>{{prompt}}</code> — 类型：text · number · password · boolean · <code>{{choice}}</code>",
+      "sudoPasswordMixed": "{{variable}} 只能作为整个代码片段使用。请新建一个只包含此变量的代码片段，在 sudo 询问密码时运行它。"
     },
     "step": {
       "kind": {
@@ -225,6 +227,17 @@
         "messageEmpty": "这将删除该文件夹及其中的所有内容。此操作无法撤销。",
         "confirmLabel": "删除文件夹"
       }
+    },
+    "sudo": {
+      "sent": "已向 {{targets}} 发送 sudo 密码。",
+      "skipped": {
+        "notSsh": "{{targets}}：只有 SSH 终端可以接收 sudo 密码。",
+        "noPassword": "{{targets}}：没有保存 sudo 密码。",
+        "atPrompt": "{{targets}}：没有正在运行的命令，因此没有程序在询问密码。"
+      },
+      "unknown": "{{targets}}：Shell 集成已关闭，Voltius 无法判断 sudo 是否在询问密码。仅在它询问时发送。",
+      "sendAnyway": "仍然发送",
+      "mixed": "“{{name}}”未运行：{{variable}} 只能作为整个代码片段，从终端运行。"
     }
   }
 }

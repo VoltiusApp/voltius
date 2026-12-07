@@ -314,6 +314,14 @@
       "autofillHint": "O Voltius responde sozinho ao código de verificação do servidor. Seu cofre passa a guardar os dois fatores.",
       "autofillNeedsSecret": "Insira um segredo TOTP válido acima para ativar.",
       "teamDisabled": "Os segredos TOTP ficam em cofres pessoais. Quando o servidor pedir, o Voltius pede o código a você."
+    },
+    "sudo": {
+      "password": "Senha do sudo",
+      "usesLogin": "Usa a senha de login",
+      "hint": "Digitada em um terminal só quando você executa um snippet que contém apenas <code>{{variable}}</code>.",
+      "teamDisabled": "As senhas do sudo ficam em cofres pessoais. Em um host de equipe, digite-a você mesmo.",
+      "useLogin": "Usar a senha de login para o sudo",
+      "useLoginHint": "Envia a senha com que o Voltius faz login."
     }
   }
 }

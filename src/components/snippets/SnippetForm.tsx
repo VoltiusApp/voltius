@@ -40,6 +40,7 @@ import { StepListEditor } from "@/components/snippets/StepListEditor";
 import { RemotePathPickerPanel } from "@/components/snippets/RemotePathPickerPanel";
 import { SlideOver } from "@/components/shared/slideOver";
 import { ScriptEditor } from "@/components/snippets/ScriptEditor";
+import { SUDO_PASSWORD_TOKEN, sudoPasswordUse } from "@/services/sudoPassword";
 import { searchMatcher } from "@/utils/search";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
 import { ReadOnlyFields, withEditAccess, type EditAccessProps } from "@/components/shared/editAccess";
@@ -259,6 +260,12 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
                   </span>
                 ))}
               </div>
+            )}
+
+            {sudoPasswordUse({ steps }) === "mixed" && (
+              <p className="mt-1.5 text-xs text-(--t-status-error)">
+                {t("snippets.form.sudoPasswordMixed", { variable: SUDO_PASSWORD_TOKEN })}
+              </p>
             )}
 
             {/* Syntax hint */}

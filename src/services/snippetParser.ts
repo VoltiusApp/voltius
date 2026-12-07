@@ -26,6 +26,7 @@ const DYNAMIC_VARS = new Set([
   "connection.host",
   "connection.username",
   "connection.name",
+  "connection.sudo_password",
   "date",
   "datetime",
   "timestamp",

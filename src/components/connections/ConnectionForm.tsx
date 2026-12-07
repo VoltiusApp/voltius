@@ -54,9 +54,11 @@ import { FormSelect } from "@/components/shared/FormSelect";
 import { toggleKey, useToggle } from "@/stores/toggleSettingsStore";
 import { usePolicyLock } from "@/stores/policyStore";
 import { HOST_PROXY_MODES, useGlobalKeepalivePreset, useGlobalProxy } from "@/stores/connectivitySettingsStore";
-import { knockSequenceKey, proxyPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
+import { knockSequenceKey, proxyPasswordKey, sudoPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
 import { useTotpField } from "@/hooks/useTotpField";
+import { useSudoPasswordField } from "@/hooks/useSudoPasswordField";
 import { TotpFields } from "./TotpFields";
+import { SudoPasswordFields } from "./SudoPasswordFields";
 import ProxyFields from "./ProxyFields";
 import { useIsMobile } from "@/utils/platform";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
@@ -217,6 +219,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const prevVaultIdRef = useRef(vaultId);
   const passwordDirty = useRef(false);
   const totp = useTotpField(vaultId);
+  const sudo = useSudoPasswordField(vaultId);
   const privateKeyDirty = useRef(false);
   const passphraseDirty = useRef(false);
   const proxyPasswordDirty = useRef(false);
@@ -263,6 +266,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       passphrase: initial && !initial.key_id ? `passphrase:${initial.id}` : null,
       knockSequence: initial && !fileOnly ? knockSequenceKey(initial.id) : null,
       totp: initial && !fileOnly ? totpKey(initial.id) : null,
+      sudo: initial && !fileOnly ? sudoPasswordKey(initial.id) : null,
     },
     (v) => {
       if (v.password && !passwordDirty.current) setPassword(v.password);
@@ -272,6 +276,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       }
       if (v.passphrase && !passphraseDirty.current) setPassphrase(v.passphrase);
       totp.load(v.totp);
+      sudo.load(v.sudo);
       if (v.knockSequence && !knockDirty.current) {
         try {
           setKnockSteps(parseKnockSequence(v.knockSequence).map((step) => ({ ...step, id: crypto.randomUUID() })));
@@ -393,6 +398,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         proxy_password: proxyPasswordDirty.current ? proxyPassword : null,
         knock_sequence: editedKnockSequence(),
         totp: totp.edited(),
+        sudo_password: sudo.edited(),
       },
     };
   };
@@ -416,7 +422,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -1014,6 +1020,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             )}
 
             {initial && usesIdentity && <YouConnectAsRow connection={initial} credential={credential} />}
+
+            {!secretsHidden && !fileOnly && <SudoPasswordFields {...sudo.fieldProps(markDirty)} />}
           </FormSection>
           )}
 

@@ -314,6 +314,14 @@
       "autofillHint": "Voltius odpoví na dotaz serveru na ověřovací kód sám. Váš trezor pak obsahuje oba faktory.",
       "autofillNeedsSecret": "Pro zapnutí zadejte výše platný tajný klíč TOTP.",
       "teamDisabled": "Tajné klíče TOTP zůstávají v osobních trezorech. Když se server zeptá, Voltius se zeptá vás."
+    },
+    "sudo": {
+      "password": "Heslo pro sudo",
+      "usesLogin": "Používá přihlašovací heslo",
+      "hint": "Do terminálu se napíše jen tehdy, když spustíte snippet, který obsahuje pouze <code>{{variable}}</code>.",
+      "teamDisabled": "Hesla pro sudo zůstávají v osobních trezorech. Na týmovém hostiteli ho napište sami.",
+      "useLogin": "Pro sudo použít přihlašovací heslo",
+      "useLoginHint": "Odešle heslo, kterým se Voltius přihlašuje."
     }
   }
 }

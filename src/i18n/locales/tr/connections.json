@@ -314,6 +314,14 @@
       "autofillHint": "Voltius sunucunun doğrulama kodu sorusunu kendisi yanıtlar. Kasanız o zaman iki faktörü de tutar.",
       "autofillNeedsSecret": "Açmak için yukarıya geçerli bir TOTP gizli anahtarı girin.",
       "teamDisabled": "TOTP gizli anahtarları kişisel kasalarda kalır. Sunucu sorduğunda Voltius kodu size sorar."
+    },
+    "sudo": {
+      "password": "Sudo parolası",
+      "usesLogin": "Giriş parolasını kullanır",
+      "hint": "Yalnızca sadece <code>{{variable}}</code> içeren bir snippet çalıştırdığınızda terminale yazılır.",
+      "teamDisabled": "Sudo parolaları kişisel kasalarda kalır. Ekip ana bilgisayarında parolayı kendiniz yazın.",
+      "useLogin": "Sudo için giriş parolasını kullan",
+      "useLoginHint": "Voltius'un oturum açtığı parolayı gönderir."
     }
   }
 }

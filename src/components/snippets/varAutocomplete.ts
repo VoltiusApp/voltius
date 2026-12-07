@@ -10,6 +10,7 @@ export const DYNAMIC_VAR_DEF_KEYS: DynamicVarDefKey[] = [
   { value: "connection.host",     descKey: "snippets.form.dynamicVars.connectionHost" },
   { value: "connection.username", descKey: "snippets.form.dynamicVars.connectionUsername" },
   { value: "connection.name",     descKey: "snippets.form.dynamicVars.connectionName" },
+  { value: "connection.sudo_password", descKey: "snippets.form.dynamicVars.connectionSudoPassword" },
   { value: "date",                descKey: "snippets.form.dynamicVars.date" },
   { value: "datetime",            descKey: "snippets.form.dynamicVars.datetime" },
   { value: "timestamp",           descKey: "snippets.form.dynamicVars.timestamp" },
