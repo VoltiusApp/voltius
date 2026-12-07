@@ -5,6 +5,8 @@ import { useVaultKeysStore } from "@/stores/vaultKeysStore";
 import * as teamService from "@/services/teamService";
 import { freshPublicKeys, type InviteTarget } from "@/services/teamSharing";
 import { appFetch } from "@/services/http";
+import { fetchAuth } from "@/services/authFetch";
+import { currentJwt } from "@/services/authTokens";
 import { normalizeShortCode } from "@/services/shortCode";
 import { openXChaCha20Poly1305, sealXChaCha20Poly1305 } from "@/services/crypto/xchacha";
 import { base64ToBytes, bytesToBase64 } from "@/utils/base64";
@@ -385,6 +387,11 @@ export interface MySessionKey {
   hostPublicKey: string;
 }
 
+function myKeyUrl(serverUrl: string, sessionId: string, inviteToken?: string): string {
+  const url = `${serverUrl}/v1/terminal-sessions/${sessionId}/my-key`;
+  return inviteToken ? `${url}?invite_token=${encodeURIComponent(inviteToken)}` : url;
+}
+
 /** `"pending"`: admitted, but the host has not wrapped the key for me yet. */
 export async function getMySessionKey(
   sessionId: string,
@@ -392,11 +399,7 @@ export async function getMySessionKey(
 ): Promise<MySessionKey | "pending"> {
   const { serverUrl, jwt } = await requireServer();
 
-  const url = inviteToken
-    ? `${serverUrl}/v1/terminal-sessions/${sessionId}/my-key?invite_token=${encodeURIComponent(inviteToken)}`
-    : `${serverUrl}/v1/terminal-sessions/${sessionId}/my-key`;
-
-  const res = await appFetch(url, {
+  const res = await appFetch(myKeyUrl(serverUrl, sessionId, inviteToken), {
     headers: { Authorization: `Bearer ${jwt}` },
   });
   if (!res.ok) throw new Error(i18n.t("common.error.failedToGetSessionKey", { status: res.status }));
@@ -477,6 +480,30 @@ export interface MultiplayerConnection {
   close: () => void;
 }
 
+const RETRY_CLOSE_CODES = new Set([1001, 1005, 1006, 1012]);
+const RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000, 10_000];
+const GIVE_UP_AFTER_MS = 60_000;
+const terminalReset = new TextEncoder().encode("\x1bc");
+
+function retryDelay(attempt: number): number {
+  return RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)] * (0.8 + Math.random() * 0.4);
+}
+
+/** True when the server says the session is over for me, false when it is live, null when it could not tell. */
+async function sessionGone(serverUrl: string, sessionId: string, inviteToken?: string): Promise<boolean | null> {
+  try {
+    const key = await fetchAuth(myKeyUrl(serverUrl, sessionId, inviteToken));
+    if (key.ok) return false;
+    if (![403, 404, 410].includes(key.status)) return null;
+    // A direct session's host holds no key row; the listing answers for them.
+    const listing = await fetchAuth(`${serverUrl}/v1/terminal-sessions`);
+    if (!listing.ok) return null;
+    return !((await listing.json()) as ActiveSession[]).some((s) => s.id === sessionId);
+  } catch {
+    return null;
+  }
+}
+
 export function openWebSocket(
   serverUrl: string,
   sessionId: string,
@@ -489,72 +516,148 @@ export function openWebSocket(
   // Frames that arrive before a pending key resolves wait on it in arrival order.
   const key = Promise.resolve(sessionKey);
 
-  let wsUrl = serverUrl
-    .replace(/^https?/, (m) => (m === "https" ? "wss" : "ws"))
+  const socketUrl = (token: string) =>
+    serverUrl.replace(/^https?/, (m) => (m === "https" ? "wss" : "ws"))
     + `/v1/terminal-sessions/${sessionId}/ws`
-    + `?token=${encodeURIComponent(jwt)}`;
+    + `?token=${encodeURIComponent(token)}`
+    + (inviteToken ? `&invite_token=${encodeURIComponent(inviteToken)}` : "")
+    + "&resume=1";
 
-  if (inviteToken) {
-    wsUrl += `&invite_token=${encodeURIComponent(inviteToken)}`;
-  }
+  let ws: WebSocket | null = null;
+  let ended = false;
+  let everAdmitted = false;
+  let redrawNextOutput = false;
+  let attempt = 0;
+  let downSince: number | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let pendingSnapshot = initialSnapshot;
 
-  const ws = new WebSocket(wsUrl);
-
-  // Send the pre-share terminal snapshot as the first output message so the
-  // server stores it in history and late joiners see it from the beginning.
-  ws.onopen = async () => {
-    if (initialSnapshot && initialSnapshot.length > 0) {
-      const encrypted = await encryptData(await key, initialSnapshot);
-      ws.send(JSON.stringify({ type: "output", data: encrypted }));
-    }
+  const stop = () => {
+    ended = true;
+    clearTimeout(retryTimer);
   };
 
-  ws.onmessage = async (event) => {
-    try {
-      const msg = JSON.parse(event.data as string);
-      switch (msg.type) {
-        case "output": {
-          const decrypted = await decryptData(await key, msg.data as string);
-          callbacks.onOutput(decrypted);
-          break;
-        }
-        case "input": {
-          const decrypted = await decryptData(await key, msg.data as string);
-          callbacks.onInput(decrypted, msg.from as string);
-          break;
-        }
-        case "control_update":
-          callbacks.onControlUpdate(msg.holder as string, (msg.requester as string | null) ?? null);
-          break;
-        case "participant_joined":
-          callbacks.onParticipantJoined({ user_id: msg.user_id as string, handle: msg.handle as string });
-          break;
-        case "participant_left":
-          callbacks.onParticipantLeft(msg.user_id as string);
-          break;
-        case "participant_list":
-          callbacks.onParticipantList(msg.participants as Participant[]);
-          break;
-        case "session_ended":
-          callbacks.onSessionEnded(msg.reason as string | undefined);
-          break;
-        case "key_request":
-          callbacks.onKeyRequest?.(msg.user_id as string);
-          break;
-        case "key_ready":
-          callbacks.onKeyReady?.();
-          break;
-      }
-    } catch {
-      // Ignore parse errors
-    }
+  const endSession = () => {
+    if (ended) return;
+    stop();
+    ws?.close();
+    callbacks.onSessionEnded();
+  };
+
+  const scheduleRetry = () => {
+    retryTimer = setTimeout(() => void reconnect(), retryDelay(attempt++));
+  };
+
+  const afterFailedAttempt = async () => {
+    const gone = await sessionGone(serverUrl, sessionId, inviteToken);
+    if (ended) return;
+    if (gone || Date.now() - (downSince ?? Date.now()) >= GIVE_UP_AFTER_MS) endSession();
+    else scheduleRetry();
+  };
+
+  const reconnect = async () => {
+    const token = await currentJwt().catch(() => null);
+    if (ended) return;
+    if (token) connect(token);
+    else void afterFailedAttempt();
+  };
+
+  const admitted = () => {
+    attempt = 0;
+    downSince = null;
+    redrawNextOutput = everAdmitted;
+    everAdmitted = true;
   };
 
   const send = (obj: unknown) => {
-    if (ws.readyState === WebSocket.OPEN) {
+    if (ws?.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(obj));
     }
   };
+
+  const handle = async (msg: Record<string, unknown>) => {
+    switch (msg.type) {
+      case "output": {
+        // The server replays its history to a socket that rejoins; redraw instead of appending it twice.
+        const redraw = redrawNextOutput;
+        redrawNextOutput = false;
+        const decrypted = await decryptData(await key, msg.data as string);
+        if (redraw) callbacks.onOutput(terminalReset);
+        callbacks.onOutput(decrypted);
+        break;
+      }
+      case "input": {
+        const decrypted = await decryptData(await key, msg.data as string);
+        callbacks.onInput(decrypted, msg.from as string);
+        break;
+      }
+      case "control_update":
+        callbacks.onControlUpdate(msg.holder as string, (msg.requester as string | null) ?? null);
+        break;
+      case "participant_joined":
+        callbacks.onParticipantJoined({ user_id: msg.user_id as string, handle: msg.handle as string });
+        break;
+      case "participant_left":
+        callbacks.onParticipantLeft(msg.user_id as string);
+        break;
+      case "participant_list":
+        callbacks.onParticipantList(msg.participants as Participant[]);
+        break;
+      case "session_ended":
+        stop();
+        callbacks.onSessionEnded(msg.reason as string | undefined);
+        break;
+      case "key_request":
+        callbacks.onKeyRequest?.(msg.user_id as string);
+        break;
+      case "key_ready":
+        callbacks.onKeyReady?.();
+        break;
+    }
+  };
+
+  const connect = (token: string) => {
+    const socket = new WebSocket(socketUrl(token));
+    ws = socket;
+    let admittedHere = false;
+
+    // Only the first socket carries the pre-share scrollback.
+    socket.onopen = async () => {
+      const snapshot = pendingSnapshot;
+      pendingSnapshot = undefined;
+      if (snapshot && snapshot.length > 0) {
+        const encrypted = await encryptData(await key, snapshot);
+        socket.send(JSON.stringify({ type: "output", data: encrypted }));
+      }
+    };
+
+    socket.onmessage = async (event) => {
+      if (socket !== ws) return;
+      if (!admittedHere) {
+        admittedHere = true;
+        admitted();
+      }
+      try {
+        await handle(JSON.parse(event.data as string));
+      } catch {
+        // Ignore parse errors
+      }
+    };
+
+    socket.onclose = (event) => {
+      if (socket !== ws || ended) return;
+      ws = null;
+      if (!RETRY_CLOSE_CODES.has(event.code)) {
+        endSession();
+        return;
+      }
+      downSince ??= Date.now();
+      if (admittedHere) scheduleRetry();
+      else void afterFailedAttempt();
+    };
+  };
+
+  connect(jwt);
 
   return {
     sendOutput: async (data) => {
@@ -570,6 +673,9 @@ export function openWebSocket(
     revokeControl: () => send({ type: "revoke_control" }),
     releaseControl: () => send({ type: "release_control" }),
     removeParticipant: (targetUserId) => send({ type: "remove_participant", target_user_id: targetUserId }),
-    close: () => ws.close(),
+    close: () => {
+      stop();
+      ws?.close();
+    },
   };
 }
