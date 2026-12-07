@@ -61,7 +61,7 @@ interface TeamStore {
   getActiveMembers: () => TeamMember[];
   setMemberOnline: (userId: string, online: boolean) => void;
   /** Every loaded member row takes its presence from `onlineIds`, except mine, which `setSelfOnline` owns. */
-  setTeammatesOnline: (onlineIds: Set<string>, myUserId: string | null) => void;
+  setTeammatesOnline: (onlineIds: Set<string>, myUserId: string) => void;
   setSelfOnline: (userId: string, online: boolean) => void;
   loadPendingInvitations: (teamId: string) => Promise<void>;
   loadJoinRequests: (teamId: string) => Promise<void>;

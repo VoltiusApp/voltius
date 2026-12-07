@@ -5,7 +5,7 @@ import { serialMerge } from "@/services/serialMerge";
 import { forgetMergedRemoteBlobs, settledBlobs } from "@/services/settledBlobs";
 import { remoteSources, type RemoteSourceFailure } from "@/services/remoteSources";
 import { useSubscriptionStore, type LoadSource } from "@/stores/subscriptionStore";
-import { getJwt, getServerUrl, isJwtExpiredOrExpiring, refreshAccessToken } from "@/services/authTokens";
+import { currentJwt, getServerUrl, refreshAccessToken } from "@/services/authTokens";
 import { fetchAuthRateLimited } from "@/services/authFetch";
 import { getVaultKey, unlockVaultIfNeeded } from "@/services/vault";
 import { isServerMode } from "@/services/account";
@@ -1501,15 +1501,10 @@ export async function handleRealtimeEvent(eventData: string, myDeviceId: string)
 }
 
 async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onData: () => void }): Promise<void> {
-  const [serverUrl, storedJwt, myDeviceId] = await Promise.all([
-    getServerUrl(),
-    getJwt(),
-    getDeviceId(),
-  ]);
+  const [serverUrl, myDeviceId] = await Promise.all([getServerUrl(), getDeviceId()]);
   if (!serverUrl) return;
 
-  let jwt = storedJwt;
-  if (!jwt || isJwtExpiredOrExpiring(jwt)) jwt = await tryRefreshJwt();
+  const jwt = await currentJwt(tryRefreshJwt);
   if (!jwt) return;
 
   _cloudActive = true;
@@ -1584,7 +1579,8 @@ async function seedMemberPresence(serverUrl: string): Promise<void> {
   if (!res.ok) return;
   const { online } = (await res.json()) as { online: string[] };
   const { getMyUserId } = await import("@/services/teamService");
-  useTeamStore.getState().setTeammatesOnline(new Set(online), await getMyUserId());
+  const myUserId = await getMyUserId();
+  if (myUserId) useTeamStore.getState().setTeammatesOnline(new Set(online), myUserId);
 }
 
 /** Presence events only carry other members — the server never tells us about
