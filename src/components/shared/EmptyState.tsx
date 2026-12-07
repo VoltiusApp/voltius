@@ -20,7 +20,7 @@ export function EmptyState({ icon, title, body, action, primary, links, size = "
   const actions = action ? [action].flat() : [];
   return (
     <div className={`col-span-full flex flex-col items-center justify-center text-center ${s.wrap}`}>
-      <div className={`flex items-center justify-center bg-(--t-bg-toolbar) border border-(--t-border) ${s.tile}`}>
+      <div className={`flex items-center justify-center bg-(--t-bg-card) border border-(--t-border) ${s.tile}`}>
         <Icon icon={icon} width={s.icon} className="text-(--t-text-dim)" />
       </div>
       <div>
@@ -33,7 +33,7 @@ export function EmptyState({ icon, title, body, action, primary, links, size = "
             <button
               key={a.label}
               onClick={a.onClick}
-              className={`flex items-center gap-2 rounded-lg font-medium ${primary ? "btn btn-primary" : "transition-colors bg-(--t-bg-elevated) hover:bg-(--t-border-hover) text-(--t-accent) border border-(--t-border-hover)"} ${s.button}`}
+              className={`flex items-center gap-2 rounded-lg font-medium ${primary ? "btn btn-primary" : "transition-colors bg-(--t-bg-elevated) hover:bg-(--t-bg-input-hover) text-(--t-accent) border border-(--t-border-hover)"} ${s.button}`}
             >
               <Icon icon={a.icon ?? "lucide:plus"} width={s.plus} />
               {a.label}

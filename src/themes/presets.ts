@@ -35,7 +35,7 @@ export const BUILT_IN_THEMES: AppTheme[] = [
       accentHover: "#5fe2f7",
       tabBg: "#0f1823",
       tabActiveBg: "#5ffff226",
-      tabActiveText: "#5FFFF2",
+      tabActiveText: "#57c7d8",
       tabActiveBorder: "#0f7a71a4",
       vaultTabBg: "#141D2B",
       vaultTabActiveBg: "#1A2739",

@@ -102,7 +102,7 @@ function FolderModal({
             onMouseEnter={(e) => (e.currentTarget.style.background = "var(--t-bg-elevated)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>{t("common.action.cancel")}</button>
           <button onClick={handleSave} disabled={saving || !name.trim()} className="px-3 py-1.5 text-xs rounded-lg disabled:opacity-50"
-            style={{ background: "var(--t-accent)", color: "var(--t-tab-active-text)" }}>
+            style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}>
             {saving ? t("common.state.saving") : t("common.action.save")}
           </button>
         </div>
