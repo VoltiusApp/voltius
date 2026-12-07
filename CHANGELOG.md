@@ -7,9 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-12-07
+
+### Added
+
+- Find in the ER diagram matches every table that fits: step through the matches, or narrow the diagram to them (#1079).
+- The MCP connection tools can read and edit database hosts and jump hosts.
+
 ### Fixed
 
 - A device on a version before 0.90 no longer turns database hosts into SSH hosts when it syncs. Hosts it already turned come back as database hosts if their settings survived. A device that gets such a host for the first time, while signing in, joining a LAN group or syncing, also keeps its settings now when the older device's copy happens to arrive first. Thanks to @Musiker15 (#1080).
+- On Linux, the main window and terminal windows can be resized from their edges again, which stopped working in 0.80.0 (#1092).
+- On phones, confirmations and dialogs open as bottom sheets, including the remaining hand-built ones (#1087, #1090).
+- Calmer cyan for the active tab, readable empty states, and three Voltius theme colours raised to readable contrast (#1089, #1091).
+- Hover popovers in panes close even when the mouse leaves without the app noticing (#1088).
+- A Coolify Compose database container is found again after a redeploy (#1085).
+- MySQL TEXT columns are named by their charset, so they can be edited (#1083).
+- The side panel's Font row sets the terminal font size (#1077).
+- A second workspace window can be maximized by dragging its title bar and by double-clicking it (#1074).
+- The close button on database and editor tabs gets the same hover as other tab close buttons (#1075).
+- Picking a pane from the palette focuses that pane, not the one the palette opened over (#1073).
 
 ## [0.91.1] - 2026-12-06
 
