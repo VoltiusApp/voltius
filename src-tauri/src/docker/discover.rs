@@ -23,6 +23,7 @@ const INSPECT_TIMEOUT: Duration = Duration::from_secs(20);
 const LOOPBACK: &str = "127.0.0.1";
 pub(crate) const NO_ENGINE: &str = "docker_not_found";
 const ROOTLESS_INFO: &str = "docker info --format '{{.Host.Security.Rootless}}'";
+const RUNNING_NAMES: &str = "docker ps --format '{{.Names}}'";
 
 struct Account {
     users: &'static [&'static str],
@@ -571,20 +572,72 @@ fn address_in(inspect: &str, name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("Container {name} has no address on its host: is it running?"))
 }
 
-/// The container's address now: Docker hands out another one when it restarts or is recreated.
+/// A Coolify Compose container's name without its deployment stamp: `db-<uuid>-20261206T131600` → `db-<uuid>`.
+fn deployment_base(name: &str) -> Option<&str> {
+    let (base, stamp) = name.rsplit_once('-')?;
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    let stamped = match stamp.split_once('T') {
+        Some((date, time)) => date.len() == 8 && time.len() == 6 && digits(date) && digits(time),
+        None => stamp.len() >= 12 && digits(stamp),
+    };
+    (stamped && !base.is_empty()).then_some(base)
+}
+
+fn redeployed<'a>(running: &'a str, name: &str) -> Vec<&'a str> {
+    let Some(base) = deployment_base(name) else {
+        return Vec::new();
+    };
+    running
+        .lines()
+        .map(str::trim)
+        .filter(|n| *n != name && deployment_base(n) == Some(base))
+        .collect()
+}
+
+/// `Err` when the engine itself fails; `Ok(Err)` when no running container answers to `name`.
+async fn address_on(host: &Machine, name: &str) -> Result<Result<String, String>, String> {
+    match run_ok(host, &inspect_line(&[shell_quote(name)]), INSPECT_TIMEOUT).await {
+        Ok(out) => Ok(address_in(&out, name)),
+        Err(code) if code.starts_with("docker_failed") => Ok(Err(resolve_error(&code, name))),
+        Err(code) => Err(resolve_error(&code, name)),
+    }
+}
+
+pub struct ContainerAt {
+    pub name: String,
+    pub ip: String,
+}
+
+/// The container's address now: Docker hands out another one when it restarts or is recreated,
+/// and a Coolify Compose redeploy renames it.
 pub async fn container_address(
     handle: Arc<Handle<SshClient>>,
     container: &ContainerRef,
-) -> Result<String, String> {
+) -> Result<ContainerAt, String> {
     let host = Machine::over(handle, Some(container.runtime));
-    let name = &container.name;
-    let out = engine_captured(&host, &inspect_line(&[shell_quote(name)]), INSPECT_TIMEOUT)
-        .await
-        .map_err(|code| resolve_error(&code, name))?;
-    if out.code != Some(0) {
-        return Err(resolve_error(&engine_error(out.code, &out.stderr), name));
+    let name = container.name.as_str();
+    let at = |name: &str, ip| ContainerAt {
+        name: name.to_string(),
+        ip,
+    };
+    let missing = match address_on(&host, name).await? {
+        Ok(ip) => return Ok(at(name, ip)),
+        Err(missing) => missing,
+    };
+    if deployment_base(name).is_none() {
+        return Err(missing);
     }
-    address_in(&out.stdout_text(), name)
+    let Ok(running) = run_ok(&host, RUNNING_NAMES, PS_TIMEOUT).await else {
+        return Err(missing);
+    };
+    match redeployed(&running, name).as_slice() {
+        &[renamed] => Ok(at(renamed, address_on(&host, renamed).await??)),
+        [] => Err(missing),
+        several => Err(format!(
+            "{missing}. It may have been redeployed as one of {}",
+            several.join(", ")
+        )),
+    }
 }
 
 fn resolve_error(code: &str, name: &str) -> String {
@@ -1043,6 +1096,43 @@ mod tests {
     fn an_id_prefix_match_never_stands_in_for_a_missing_name() {
         let other = r#"[{"Id":"cafe1234","Name":"/billing","NetworkSettings":{"Networks":{"n":{"IPAddress":"10.0.2.2"}}}}]"#;
         assert!(address_in(other, "cafe").is_err());
+    }
+
+    #[test]
+    fn coolify_deployment_stamps_are_dropped() {
+        assert_eq!(
+            deployment_base("db-x2k9q-20261206T131600"),
+            Some("db-x2k9q")
+        );
+        assert_eq!(deployment_base("db-x2k9q-123456789012"), Some("db-x2k9q"));
+        for name in [
+            "x2k9q",
+            "app-db-1",
+            "db-x2k9q-2026T131600",
+            "db-x2k9q-20261206T1316",
+            "db-x2k9q-12345678901",
+            "-20261206T131600",
+        ] {
+            assert_eq!(deployment_base(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_redeployed_container_is_found_by_its_service_and_resource() {
+        let running = "web-x2k9q-20261207T090000\ndb-x2k9q-20261207T090000\ndb-other-20261207T090000\ndb-x2k9q\n";
+        assert_eq!(
+            redeployed(running, "db-x2k9q-20261206T131600"),
+            ["db-x2k9q-20261207T090000"]
+        );
+        assert_eq!(
+            redeployed(
+                "db-x2k9q-20261207T090000\ndb-x2k9q-123456789012",
+                "db-x2k9q-20261206T131600"
+            ),
+            ["db-x2k9q-20261207T090000", "db-x2k9q-123456789012"]
+        );
+        assert!(redeployed(running, "db-x2k9q").is_empty());
+        assert!(redeployed("db-x2k9q-20261206T131600", "db-x2k9q-20261206T131600").is_empty());
     }
 
     #[test]

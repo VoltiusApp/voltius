@@ -914,9 +914,9 @@ async fn dial(
     let (host, port, (kind, detail)) = match &options.container {
         Some(container) => {
             step(SshStep::ResolvingContainer, container.name.clone());
-            let ip = container_address(Arc::clone(&last), container).await?;
-            let detail = format!("{} → {ip}:{}", container.name, container.port);
-            (ip, container.port, (SshStep::ResolvingContainer, detail))
+            let at = container_address(Arc::clone(&last), container).await?;
+            let detail = format!("{} → {}:{}", at.name, at.ip, container.port);
+            (at.ip, container.port, (SshStep::ResolvingContainer, detail))
         }
         None if socket => {
             let path = socket_file(options.engine, &options.host, options.port);
