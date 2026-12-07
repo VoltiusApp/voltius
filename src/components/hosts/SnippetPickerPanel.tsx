@@ -5,7 +5,7 @@ import { useSnippetStore } from "@/stores/snippetStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
-import { snippetInject } from "@/services/snippetInject";
+import { injectEach } from "@/services/snippetInject";
 import { surfaceSessions } from "@/services/tabActivation";
 import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import { parseVariables, needsUserInput, buildDefaultValues, buildSharedValues, type ParsedVariable } from "@/services/snippetParser";
@@ -93,7 +93,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
         }
       }
 
-      for (const live of toInject) await snippetInject(live.id, "ssh", textFor(live), execute);
+      await injectEach(toInject, textFor, execute);
 
       const newSessionIds = toConnect.length > 0 ? await runInWindow(scope, () => connectMany(toConnect)) : [];
       surfaceSessions([...toInject.map((x) => x.id), ...newSessionIds], scope);

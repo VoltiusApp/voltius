@@ -1,21 +1,9 @@
 /** Pure helpers for the `{{`-variable autocomplete shared by the snippet
  *  editors. No React — unit-tested in isolation. */
 
-export interface DynamicVarDefKey {
-  value: string;
-  descKey: string;
-}
+import { BUILT_IN_VARIABLES } from "@/services/snippetVariables";
 
-export const DYNAMIC_VAR_DEF_KEYS: DynamicVarDefKey[] = [
-  { value: "connection.host",     descKey: "snippets.form.dynamicVars.connectionHost" },
-  { value: "connection.username", descKey: "snippets.form.dynamicVars.connectionUsername" },
-  { value: "connection.name",     descKey: "snippets.form.dynamicVars.connectionName" },
-  { value: "connection.sudo_password", descKey: "snippets.form.dynamicVars.connectionSudoPassword" },
-  { value: "date",                descKey: "snippets.form.dynamicVars.date" },
-  { value: "datetime",            descKey: "snippets.form.dynamicVars.datetime" },
-  { value: "timestamp",           descKey: "snippets.form.dynamicVars.timestamp" },
-  { value: "clipboard",           descKey: "snippets.form.dynamicVars.clipboard" },
-];
+export const DYNAMIC_VAR_DEF_KEYS = BUILT_IN_VARIABLES;
 
 /** The in-progress variable name typed after the nearest unclosed `{{`, or null
  *  if the cursor is not inside an open `{{…` at the given text. */

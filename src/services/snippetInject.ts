@@ -2,11 +2,14 @@ import { broadcastActiveForSession } from "@/stores/layoutStore";
 import { broadcastTargets, hasInputControl } from "@/services/broadcast";
 import { sendSessionInput } from "@/services/sessionInput";
 import { encodeSessionText } from "@/stores/sessionStore";
+import { notifySnippets } from "@/services/snippetNotify";
+import i18n from "@/i18n";
 import type { TerminalSession } from "@/types";
 
 type SessionType = TerminalSession["type"];
 export type InjectTarget = Pick<TerminalSession, "id" | "type" | "connectionId" | "connectionName">;
-type InjectText = string | ((target: InjectTarget) => string);
+/** `unknown`: built-in variables with no value for that target; it is skipped rather than sent a half-filled command. */
+export type InjectText = string | ((target: InjectTarget) => string | { unknown: string[] });
 
 /** Insert pastes through the session's terminal (bracketed paste, input gate,
  *  broadcast fan-out via onData); execute writes the command plus the run newline. */
@@ -42,6 +45,21 @@ export async function broadcastSnippetInject(
   text: InjectText,
   execute: boolean,
 ): Promise<void> {
+  await injectEach(injectTargets(targets, execute), text, execute);
+}
+
+/** Writes to exactly these sessions, no broadcast fan-out. Targets missing a required value are skipped and named in one toast. */
+export async function injectEach(targets: InjectTarget[], text: InjectText, execute: boolean): Promise<void> {
   const textFor = typeof text === "string" ? () => text : text;
-  await Promise.all(injectTargets(targets, execute).map((t) => snippetInject(t.id, t.type, textFor(t), execute)));
+  const skipped: { name: string; unknown: string[] }[] = [];
+  await Promise.all(targets.map((t) => {
+    const resolved = textFor(t);
+    if (typeof resolved === "string") return snippetInject(t.id, t.type, resolved, execute);
+    skipped.push({ name: t.connectionName || t.id, unknown: resolved.unknown });
+    return undefined;
+  }));
+  if (skipped.length) {
+    const variables = [...new Set(skipped.flatMap((s) => s.unknown))].map((v) => `{{${v}}}`).join(", ");
+    notifySnippets(i18n.t("snippets.variable.unknown", { targets: skipped.map((s) => s.name).join(", "), variables }), "warning");
+  }
 }

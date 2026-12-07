@@ -76,7 +76,13 @@
         "datetime": "Datum + Uhrzeit (YYYY-MM-DD HH:MM:SS)",
         "timestamp": "Unix-Zeitstempel",
         "clipboard": "Aktueller Inhalt der Zwischenablage",
-        "connectionSudoPassword": "Gespeichertes Sudo-Passwort des Hosts (nur als ganzes Snippet)"
+        "connectionSudoPassword": "Gespeichertes Sudo-Passwort des Hosts (nur als ganzes Snippet)",
+        "connectionPort": "Aktiver SSH-Port",
+        "connectionOs": "Erkanntes Betriebssystem des Hosts",
+        "terminalCwd": "Aktuelles Verzeichnis jedes Terminals",
+        "terminalSelection": "Im Terminal markierter Text",
+        "time": "Uhrzeit — HH:MM:SS",
+        "uuid": "Zufällige UUID, für alle Hosts eines Laufs gleich"
       },
       "syntaxHint": "Tippe <code>{{open}}</code> für die Autovervollständigung. Eigene Abfragen: <code>{{prompt}}</code> (text · number · password · boolean · <code>{{choice}}</code>)",
       "sudoPasswordMixed": "{{variable}} funktioniert nur als ganzes Snippet. Lege ein Snippet an, das nur diese Variable enthält, und führe es aus, wenn sudo nach dem Passwort fragt."
@@ -239,6 +245,43 @@
       "destination": "Sie werden dem Tresor {{vault}} hinzugefügt.",
       "action": "Installieren",
       "failed": "Diese Snippets konnten nicht installiert werden"
+    },
+    "variable": {
+      "unknown": "Nicht an {{targets}} gesendet: {{variables}} hat dort keinen Wert.",
+      "unknownHere": "{{variables}} hat auf diesem Host keinen Wert, daher wurde nichts ausgeführt.",
+      "button": "Variable",
+      "title": "Variable einfügen",
+      "search": "Variablen suchen",
+      "noMatch": "Keine Variable gefunden.",
+      "sudoWholeOnly": "Funktioniert nur als ganzes Snippet. Leere den Editor, um sie zu verwenden.",
+      "ask": "Beim Ausführen fragen…",
+      "askHint": "Bei jeder Ausführung nach einem Wert fragen",
+      "name": "Name",
+      "namePlaceholder": "umgebung",
+      "nameReserved": "Dieser Name ist eine eingebaute Variable.",
+      "nameInvalid": "Buchstaben, Ziffern, _ und -, beginnend mit einem Buchstaben.",
+      "type": "Typ",
+      "choices": "Auswahl, durch Kommas getrennt",
+      "default": "Standardwert",
+      "optional": "Optional",
+      "label": "Beschriftung bei der Abfrage",
+      "insert": "Einfügen",
+      "update": "Überall aktualisieren",
+      "edit": "Variable bearbeiten",
+      "groups": {
+        "host": "Host",
+        "terminal": "Terminal",
+        "time": "Zeit",
+        "clipboard": "Zwischenablage",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "Text",
+        "number": "Zahl",
+        "password": "Passwort",
+        "boolean": "Ja/Nein",
+        "choice": "Auswahl"
+      }
     },
     "sudo": {
       "sent": "Sudo-Passwort gesendet an {{targets}}.",

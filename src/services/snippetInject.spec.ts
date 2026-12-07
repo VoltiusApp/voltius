@@ -11,7 +11,10 @@ const h = vi.hoisted(() => ({
   paste: vi.fn(async (_id: string, _text: string) => true),
   send: vi.fn(async (_id: string, _type: string, _data: Uint8Array) => {}),
   sessions: [] as Pick<TerminalSession, "id" | "encoding">[],
+  notify: vi.fn(),
 }));
+vi.mock("@/services/snippetNotify", () => ({ notifySnippets: h.notify }));
+vi.mock("@/i18n", () => ({ default: { t: (k: string, o?: Record<string, string>) => `${k} ${JSON.stringify(o)}` } }));
 vi.mock("@/stores/layoutStore", () => ({ broadcastActiveForSession: (id: string) => h.broadcasting.has(id) }));
 vi.mock("@/services/broadcast", () => ({
   broadcastTargets: () => h.targets,
@@ -36,6 +39,7 @@ describe("snippetInject", () => {
     h.sessions = [];
     h.paste.mockClear();
     h.send.mockClear();
+    h.notify.mockClear();
   });
 
   it("execute encodes the command in the session's terminal encoding", async () => {
@@ -130,5 +134,12 @@ describe("broadcastSnippetInject", () => {
     await broadcastSnippetInject([t("a", "ssh")], "uptime", false);
     expect(h.send).not.toHaveBeenCalled();
     expect(h.paste).not.toHaveBeenCalled();
+  });
+
+  it("skips a target missing a required value and names it, while the others still get the command", async () => {
+    await broadcastSnippetInject([t("a", "ssh"), t("b", "ssh")], (x) => (x.id === "b" ? { unknown: ["terminal.cwd"] } : "make"), true);
+    expect(sent()).toEqual([["a", "ssh", "make\n"]]);
+    expect(h.notify).toHaveBeenCalledWith(expect.stringContaining("{{terminal.cwd}}"), "warning");
+    expect(h.notify.mock.calls[0][0]).toContain('"targets":"b"');
   });
 });

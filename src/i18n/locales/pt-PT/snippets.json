@@ -77,7 +77,13 @@
         "datetime": "Data + hora — AAAA-MM-DD HH:MM:SS",
         "timestamp": "Timestamp Unix",
         "clipboard": "Conteúdo atual da área de transferência",
-        "connectionSudoPassword": "Palavra-passe do sudo guardada no anfitrião (só como snippet inteiro)"
+        "connectionSudoPassword": "Palavra-passe do sudo guardada no anfitrião (só como snippet inteiro)",
+        "connectionPort": "Porta SSH ativa",
+        "connectionOs": "SO detetado do anfitrião",
+        "terminalCwd": "Diretório atual de cada terminal",
+        "terminalSelection": "Texto selecionado no terminal",
+        "time": "Hora — HH:MM:SS",
+        "uuid": "UUID aleatório, igual para todos os anfitriões numa execução"
       },
       "syntaxHint": "Digite <code>{{open}}</code> para autocompletar. Prompts personalizados: <code>{{prompt}}</code> — texto · número · palavra-passe · booleano · <code>{{choice}}</code>",
       "sudoPasswordMixed": "{{variable}} só funciona como snippet inteiro. Crie um snippet que contenha apenas esta variável e execute-o quando o sudo pedir a palavra-passe."
@@ -250,6 +256,43 @@
       "destination": "Eles serão adicionados ao cofre {{vault}}.",
       "action": "Instalar",
       "failed": "Não foi possível instalar estes snippets"
+    },
+    "variable": {
+      "unknown": "Não enviado para {{targets}}: {{variables}} não tem valor aí.",
+      "unknownHere": "{{variables}} não tem valor neste anfitrião, por isso nada foi executado.",
+      "button": "Variável",
+      "title": "Inserir variável",
+      "search": "Pesquisar variáveis",
+      "noMatch": "Nenhuma variável corresponde.",
+      "sudoWholeOnly": "Só funciona como o snippet inteiro. Esvazie o editor para a usar.",
+      "ask": "Perguntar ao executar…",
+      "askHint": "Pedir um valor sempre que o snippet é executado",
+      "name": "Nome",
+      "namePlaceholder": "ambiente",
+      "nameReserved": "Esse nome é uma variável integrada.",
+      "nameInvalid": "Letras, algarismos, _ e -, a começar por uma letra.",
+      "type": "Tipo",
+      "choices": "Opções, separadas por vírgulas",
+      "default": "Predefinição",
+      "optional": "Opcional",
+      "label": "Etiqueta mostrada ao perguntar",
+      "insert": "Inserir",
+      "update": "Atualizar em todo o lado",
+      "edit": "Editar variável",
+      "groups": {
+        "host": "Anfitrião",
+        "terminal": "Terminal",
+        "time": "Hora",
+        "clipboard": "Área de transferência",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "Texto",
+        "number": "Número",
+        "password": "Palavra-passe",
+        "boolean": "Sim/Não",
+        "choice": "Escolha"
+      }
     },
     "sudo": {
       "sent": "Palavra-passe do sudo enviada para {{targets}}.",

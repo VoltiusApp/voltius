@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Connection, Snippet } from "@/types";
-import { resolveSnippetPayload, snippetTextFor } from "./snippetRunCore.ts";
+import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
+
+vi.mock("@/hooks/useTerminal", () => ({ readTerminalSelection: (id: string) => `sel-${id}` }));
+vi.mock("@/utils/clipboard", () => ({ readClipboard: vi.fn(async () => "clip") }));
+
+import { resolveSnippetPayload, sharedInputsFor, snippetTextFor } from "./snippetRunCore.ts";
 
 const ctx = { connectionHost: "h", connectionUsername: "u", connectionName: "n", clipboard: "clip" };
 const script = (content: string) => ({ id: "1", name: "s", steps: [{ kind: "script", content }] }) as Snippet;
@@ -20,8 +25,8 @@ describe("resolveSnippetPayload", () => {
 
 describe("snippetTextFor", () => {
   const connections = [
-    { id: "c1", host: "10.0.0.1", username: "root" },
-    { id: "c2", host: "10.0.0.2", username: "admin" },
+    { id: "c1", host: "10.0.0.1", username: "root", port: 22, distro: "debian" },
+    { id: "c2", host: "10.0.0.2", username: "admin", port: 2222, distro: "alpine" },
   ] as Connection[];
   const textFor = snippetTextFor("ssh {{connection.username}}@{{connection.host}} {{env}}", { env: "prod" }, connections);
 
@@ -39,5 +44,38 @@ describe("snippetTextFor", () => {
   it("does not let a supplied value shadow a per-target variable", () => {
     const shadow = snippetTextFor("echo {{connection.host}}", { "connection.host": "evil" }, connections);
     expect(shadow({ type: "ssh", connectionId: "c1", connectionName: "web" })).toBe("echo 10.0.0.1");
+  });
+});
+
+describe("new built-in variables", () => {
+  const connections = [
+    { id: "c1", host: "a", username: "u", port: 22, distro: "debian" },
+    { id: "c2", host: "b", username: "u", port: 2222, distro: "alpine" },
+  ] as Connection[];
+
+  it("resolves port, OS and working directory for each target", () => {
+    useTerminalCwdStore.getState().setCwd("s1", "/srv/app");
+    const textFor = snippetTextFor("{{connection.port}} {{connection.os}} {{terminal.cwd}}", {}, connections);
+    expect(textFor({ id: "s1", type: "ssh", connectionId: "c1", connectionName: "a" })).toBe("22 debian /srv/app");
+    expect(textFor({ id: "s2", type: "ssh", connectionId: "c2", connectionName: "b" })).toEqual({ unknown: ["terminal.cwd"] });
+  });
+
+  it("never sends a command with a required value left blank", () => {
+    const textFor = snippetTextFor("rm -rf {{terminal.cwd}}/build", {}, connections);
+    expect(textFor({ id: "none", type: "ssh", connectionId: "c1", connectionName: "a" })).toEqual({ unknown: ["terminal.cwd"] });
+    expect(snippetTextFor("cat {{terminal.selection}}", { "terminal.selection": "" }, connections)({ type: "ssh", connectionId: "c1", connectionName: "a" }))
+      .toEqual({ unknown: ["terminal.selection"] });
+  });
+
+  it("takes one uuid and time for the whole run", () => {
+    const r = resolveSnippetPayload(script("{{uuid}} {{time}}"), { connectionHost: "", connectionUsername: "", connectionName: "" });
+    expect(r.initialValues.uuid).toMatch(/^[0-9a-f-]{36}$/);
+    expect(r.initialValues.time).toMatch(/^\d\d:\d\d:\d\d$/);
+  });
+
+  it("reads the selection from the origin terminal and the clipboard only when used", async () => {
+    expect(await sharedInputsFor("{{terminal.selection}}", "s1")).toEqual({ selection: "sel-s1" });
+    expect(await sharedInputsFor("{{clipboard}}", "s1")).toEqual({ clipboard: "clip" });
+    expect(await sharedInputsFor("ls", "s1")).toEqual({});
   });
 });
