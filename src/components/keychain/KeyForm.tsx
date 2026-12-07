@@ -59,7 +59,7 @@ function ModeToggle({ mode, onChange }: { mode: KeyFormMode; onChange: (m: KeyFo
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
-            className="relative z-10 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
+            className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
             style={{
               background: active ? "color-mix(in srgb, var(--t-accent) 15%, transparent)" : "transparent",
               color: active ? "var(--t-accent)" : "var(--t-text-secondary)",
