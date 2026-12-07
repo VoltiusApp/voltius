@@ -5,7 +5,6 @@ import {
   parseVariables, needsUserInput, buildDynamicValues, buildSharedValues, buildDefaultValues, resolveTemplate, targetValues,
   unknownValues,
 } from "./snippetParser.ts";
-import type { InjectText } from "@/services/snippetInject";
 import { snippetScriptText } from "@/services/snippetSteps";
 import { readClipboard } from "@/utils/clipboard";
 import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
@@ -50,7 +49,7 @@ export function snippetTextFor(
   template: string,
   values: Record<string, string>,
   connections: Connection[],
-): Extract<InjectText, (t: never) => unknown> {
+): (session: TargetSession) => string | { unknown: string[] } {
   return (session) => {
     const all = { ...values, ...targetValues(targetContext(session, connections)) };
     const unknown = unknownValues(template, all);

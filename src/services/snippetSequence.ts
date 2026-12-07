@@ -20,6 +20,7 @@ import i18n from "@/i18n";
 import type { Snippet, Connection, TerminalSession } from "@/types";
 import type { ParsedVariable, DynamicContext } from "./snippetParser";
 import { opensTerminal } from "@/utils/connectionType";
+import { notifySnippets } from "./snippetNotify";
 
 type TransferStep = Extract<LeafStep, { kind: "transfer" }>;
 
@@ -503,7 +504,7 @@ export function buildSummaryMessage(result: SequenceRunResult): { message: strin
   };
 }
 
-export { notifySnippets } from "./snippetNotify";
+export { notifySnippets };
 
 export function reportSequenceResult(result: SequenceRunResult): void {
   const { message, severity } = buildSummaryMessage(result);

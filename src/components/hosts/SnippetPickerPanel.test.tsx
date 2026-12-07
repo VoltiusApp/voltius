@@ -13,7 +13,11 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => []) }));
-vi.mock("@/services/snippetInject", () => ({ snippetInject: h.inject }));
+vi.mock("@/services/snippetInject", () => ({
+  injectEach: async (targets: { id: string; type: string }[], text: string | ((t: unknown) => string), execute: boolean) => {
+    for (const t of targets) h.inject(t.id, t.type, typeof text === "string" ? text : text(t), execute);
+  },
+}));
 vi.mock("@/hooks/useAllConnections", () => ({
   useAllConnections: () => [{ id: "c1", host: "c1.example", username: "root", connection_type: "ssh" } as Connection],
 }));
