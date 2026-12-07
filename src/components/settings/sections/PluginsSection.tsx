@@ -228,6 +228,11 @@ function iconButtonHover(disabled = false, hover = { background: "var(--t-bg-ele
   };
 }
 
+const toolbarButtonHover = {
+  onMouseEnter: (e: MouseEvent<HTMLButtonElement>) => { e.currentTarget.style.color = "var(--t-text-primary)"; },
+  onMouseLeave: (e: MouseEvent<HTMLButtonElement>) => { e.currentTarget.style.color = "var(--t-text-dim)"; },
+};
+
 function PluginSyncButton({ id, seeded }: { id: string; seeded: Seeded }) {
   const { t } = useTranslation();
   const { synced, reason, toggle } = usePluginSyncSwitch(id, seeded);
@@ -297,7 +302,7 @@ export function InstalledTab() {
   const { isEnabled } = usePluginRegistryStore();
   usePolicyRefresh();
   const { installedMeta, catalog, uninstallPlugin, uninstallSeededPlugin, reloadPlugin, scanLocal, fetchCatalog, appVersion, loadAppVersion } = useMarketplaceStore();
-  const { busy: updateBusy, startUpdate, modal: updateModal } = usePluginInstaller();
+  const { busy: updateBusy, startUpdate, startLocalInstall, modal: updateModal } = usePluginInstaller();
 
   useEffect(() => {
     if (appVersion === null) void loadAppVersion();
@@ -420,19 +425,30 @@ export function InstalledTab() {
           placeholder={t("settings.plugins.installed.filterPlaceholder")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-8 pr-3 py-2 rounded-lg text-sm bg-(--t-bg-elevated) border border-(--t-border) text-(--t-text-primary) focus:outline-hidden focus:border-(--t-accent)"
+          className="w-full min-w-0 pl-8 pr-3 py-2 rounded-lg text-sm bg-(--t-bg-elevated) border border-(--t-border) text-(--t-text-primary) focus:outline-hidden focus:border-(--t-accent)"
         />
         <button
           onClick={() => void handleScan()}
           disabled={scanning}
           className="p-2 rounded-lg text-(--t-text-dim) transition-colors border border-(--t-border) shrink-0"
           style={{ background: "var(--t-bg-elevated)" }}
-          onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-primary)"; }}
-          onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-dim)"; }}
+          {...toolbarButtonHover}
           title={t("settings.plugins.installed.scanTitle")}
         >
           <Icon icon="lucide:refresh-cw" width={13} className={scanning ? "animate-spin" : ""} />
         </button>
+        <ManagedWhen locked={installsBlocked()}>
+          <button
+            onClick={() => startLocalInstall(refreshLoaded)}
+            className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap text-(--t-text-dim) transition-colors border border-(--t-border) shrink-0"
+            style={{ background: "var(--t-bg-elevated)" }}
+            {...toolbarButtonHover}
+            title={t("settings.plugins.installFromFile.title")}
+          >
+            <Icon icon="lucide:file-archive" width={13} />
+            {t("settings.plugins.installFromFile.button")}
+          </button>
+        </ManagedWhen>
       </div>
     </div>
     <div className="flex-1 overflow-y-auto p-6 space-y-5">

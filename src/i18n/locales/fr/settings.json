@@ -1065,11 +1065,22 @@
         "updateBadge": "mise à jour disponible",
         "requiresVersion": "Nécessite la v{{version}} ou supérieure"
       },
+      "installFromFile": {
+        "button": "Installer depuis un fichier",
+        "title": "Installer une extension depuis un .zip contenant manifest.json et index.js",
+        "localNote": "Cette extension provient d'un fichier de cet appareil. Aucune marketplace ne l'a vérifiée, et la synchronisation ne l'installera pas sur vos autres appareils.",
+        "replaces": "Elle remplace {{name}} (v{{version}}), déjà installée."
+      },
       "install": {
         "integrityFailed": "L'intégrité du module a échoué — installation bloquée.",
         "alreadyInstalling": "Ce module est déjà en cours d'installation — voir Paramètres › Modules.",
         "failed": "Échec de l'installation du module.",
-        "versionUnsupported": "Ce module nécessite la version {{version}} ou supérieure de l'application."
+        "versionUnsupported": "Ce module nécessite la version {{version}} ou supérieure de l'application.",
+        "bundle": {
+          "unreadable": "Ce fichier n'est pas une extension. Utilisez un .zip avec manifest.json et index.js à la racine. ({{reason}})",
+          "badManifest": "Le manifest.json de l'extension est invalide : {{reason}}",
+          "badId": "L'identifiant d'extension « {{id}} » n'est pas autorisé. Utilisez des minuscules, chiffres, points, tirets et tirets bas, en commençant par une lettre ou un chiffre."
+        }
       },
       "deepLinkInstall": {
         "title": "Installer ce plugin ?",

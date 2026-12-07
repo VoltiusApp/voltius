@@ -5,12 +5,12 @@ import { getVersion } from "@tauri-apps/api/app";
 import { loadPlugin, unloadPlugin, getLoadedPlugins } from "@/plugins/runtime";
 import { importPluginModule, pluginRegisterOf, injectPluginStyle, type PluginModule } from "@/plugins/importPluginModule";
 import type { PluginManifest } from "@/plugins/api";
-import { installAllowed, usePluginRegistryStore } from "@/stores/pluginRegistryStore";
+import { installAllowed, installsBlocked, policyInstallList, usePluginRegistryStore } from "@/stores/pluginRegistryStore";
 import { appFetch } from "@/services/http";
 import { PluginHashMismatchError, resolveVerifiedHash } from "@/plugins/integrity";
-import { assertValidPluginId } from "@/plugins/pluginId";
+import { assertValidPluginId, isValidPluginId } from "@/plugins/pluginId";
 import { isRetiredPlugin } from "@/plugins/retired";
-import { PluginInstallInProgressError, PluginInstallManagedError } from "@/plugins/installErrors";
+import { PluginBundleError, PluginInstallInProgressError, PluginInstallManagedError } from "@/plugins/installErrors";
 import { satisfiesMinAppVersion, MinAppVersionError, beatsSeededVersion, isParsableVersion } from "@/plugins/version";
 import { useSeededTombstoneStore, loadSeededEntries } from "@/stores/seededTombstoneStore";
 import { recordUserInstall, recordUserUninstall } from "@/services/pluginSync";
@@ -130,6 +130,15 @@ async function readLocalCss(id: string): Promise<string | undefined> {
   } catch {
     return undefined;
   }
+}
+
+async function loadFromDisk(id: string): Promise<PluginManifest> {
+  const manifest = JSON.parse(await invoke<string>("plugin_read_file", { id, filename: "manifest.json" })) as PluginManifest;
+  const jsText = await invoke<string>("plugin_read_file", { id, filename: "index.js" });
+  const css = await readLocalCss(id);
+  const mod = (await importPluginModule(jsText, css, id)) as PluginModule;
+  loadPlugin(manifest, pluginRegisterOf(mod), externalPluginActive(manifest.id), false, css);
+  return manifest;
 }
 
 /**
@@ -305,6 +314,7 @@ interface MarketplaceState {
   installing: Set<string>;
   fetchManifest: (plugin: MarketplacePlugin) => Promise<{ manifest: PluginManifest; manifestText: string }>;
   installPlugin: (plugin: MarketplacePlugin, reviewedManifestText?: string, opts?: { syncDriven?: boolean }) => Promise<void>;
+  installLocalPlugin: (bundle: LocalPluginBundle) => Promise<void>;
   uninstallPlugin: (id: string) => Promise<void>;
   uninstallSeededPlugin: (id: string) => Promise<void>;
   reloadPlugin: (id: string) => Promise<void>;
@@ -313,10 +323,68 @@ interface MarketplaceState {
   scanLocal: () => Promise<void>;
 }
 
+interface BundleFiles {
+  manifestText: string;
+  jsText: string;
+  cssText?: string;
+}
+
+export interface LocalPluginBundle extends BundleFiles {
+  manifest: PluginManifest;
+}
+
+async function writeAndLoad(id: string, manifest: PluginManifest, { manifestText, jsText, cssText }: BundleFiles): Promise<void> {
+  // Cleared first so a bundle without voltius.css doesn't inherit the previous version's stylesheet.
+  await invoke("plugin_delete", { id });
+  await invoke("plugin_write_file", { id, filename: "manifest.json", content: manifestText });
+  await invoke("plugin_write_file", { id, filename: "index.js", content: jsText });
+  if (cssText !== undefined) {
+    await invoke("plugin_write_file", { id, filename: "voltius.css", content: cssText });
+  }
+
+  const mod = (await importPluginModule(jsText, cssText, id)) as PluginModule;
+  // Honour a stored enable/disable override: reinstalling — or restoring on
+  // another device — must not silently re-enable something the user turned off.
+  const active = externalPluginActive(manifest.id);
+  // An update over an id that's still registered must tear down the OLD code
+  // first — loadPlugin silently no-ops on an id it already has, which would
+  // leave the previous version running for the rest of the session while the
+  // UI reports the new one installed. Only done here, this late: both hashes
+  // are verified and the new files are on disk, so a failed install above
+  // never reaches this point and the running plugin is left untouched.
+  // unloadPlugin also clears the old stylesheet, so an update with no cssHash
+  // doesn't leave the previous one injected.
+  const wasLoaded = getLoadedPlugins().some((m) => m.id === id);
+  if (wasLoaded) unloadPlugin(id);
+  loadPlugin(manifest, pluginRegisterOf(mod), active, false, cssText);
+  if (wasLoaded && active) {
+    // importPluginModule (above) already injected the NEW stylesheet, but the
+    // unloadPlugin above removed it again (it clears whatever is currently
+    // injected under this id, which by now is the new one, not the old one).
+    // loadPlugin itself never injects (see its own doc comment) — re-inject
+    // here so an update doesn't leave the plugin with no stylesheet at all
+    // until a reload. Only needed on this branch: a fresh install (wasLoaded
+    // false) never had its injection torn down, so it's already correct.
+    // Skipped when inactive: loadPlugin's own disabled-load teardown has
+    // already removed the stylesheet, and re-injecting would put it back.
+    if (cssText !== undefined) injectPluginStyle(id, cssText);
+  }
+}
+
+async function commitInstall(meta: InstalledPluginMeta): Promise<void> {
+  const newMeta = [...useMarketplaceStore.getState().installedMeta.filter((m) => m.id !== meta.id), meta];
+  await writeInstalledMeta(newMeta);
+  useMarketplaceStore.setState({ installedMeta: newMeta });
+
+  // Reinstalling any id — including one that shadows a seeded plugin —
+  // clears its uninstall tombstone, so a future removal of the external
+  // copy falls back to the bundled one instead of staying gone forever.
+  await useSeededTombstoneStore.getState().restore(meta.id);
+}
+
 async function installBundle(
   plugin: MarketplacePlugin,
   reviewedManifestText: string | undefined,
-  installedMeta: InstalledPluginMeta[],
 ): Promise<{ entry: MarketplacePlugin; manifest: PluginManifest }> {
   if (await takesFloorPath(plugin)) {
     // The floor never touches the network or the appVersion gate below — its
@@ -335,57 +403,66 @@ async function installBundle(
     entry = fresh;
     bundle = await fetchVerifiedBundle(entry, reviewedManifestText);
   }
-  const { manifestText, manifest, jsText, cssText, verifiedHash, verifiedCssHash } = bundle;
-
-  await invoke("plugin_write_file", { id: plugin.id, filename: "manifest.json", content: manifestText });
-  await invoke("plugin_write_file", { id: plugin.id, filename: "index.js", content: jsText });
-  if (cssText !== undefined) {
-    await invoke("plugin_write_file", { id: plugin.id, filename: "voltius.css", content: cssText });
-  }
-
-  const mod = (await importPluginModule(jsText, cssText, plugin.id)) as PluginModule;
-  // Honour a stored enable/disable override: reinstalling — or restoring on
-  // another device — must not silently re-enable something the user turned off.
-  const active = externalPluginActive(manifest.id);
-  // An update over an id that's still registered must tear down the OLD code
-  // first — loadPlugin silently no-ops on an id it already has, which would
-  // leave the previous version running for the rest of the session while the
-  // UI reports the new one installed. Only done here, this late: both hashes
-  // are verified and the new files are on disk, so a failed install above
-  // never reaches this point and the running plugin is left untouched.
-  // unloadPlugin also clears the old stylesheet, so an update with no cssHash
-  // doesn't leave the previous one injected.
-  const wasLoaded = getLoadedPlugins().some((m) => m.id === plugin.id);
-  if (wasLoaded) unloadPlugin(plugin.id);
-  loadPlugin(manifest, pluginRegisterOf(mod), active, false, cssText);
-  if (wasLoaded && active) {
-    // importPluginModule (above) already injected the NEW stylesheet, but the
-    // unloadPlugin above removed it again (it clears whatever is currently
-    // injected under this id, which by now is the new one, not the old one).
-    // loadPlugin itself never injects (see its own doc comment) — re-inject
-    // here so an update doesn't leave the plugin with no stylesheet at all
-    // until a reload. Only needed on this branch: a fresh install (wasLoaded
-    // false) never had its injection torn down, so it's already correct.
-    // Skipped when inactive: loadPlugin's own disabled-load teardown has
-    // already removed the stylesheet, and re-injecting would put it back.
-    if (cssText !== undefined) injectPluginStyle(plugin.id, cssText);
-  }
-
-  const newMeta: InstalledPluginMeta[] = [
-    ...installedMeta.filter((m) => m.id !== plugin.id),
-    {
-      id: plugin.id, version: entry.version || manifest.version, sourceId: entry.sourceId,
-      hash: verifiedHash, cssHash: verifiedCssHash, repo: entry.repo,
-    },
-  ];
-  await writeInstalledMeta(newMeta);
-  useMarketplaceStore.setState({ installedMeta: newMeta });
-
-  // Reinstalling any id — including one that shadows a seeded plugin —
-  // clears its uninstall tombstone, so a future removal of the external
-  // copy falls back to the bundled one instead of staying gone forever.
-  await useSeededTombstoneStore.getState().restore(plugin.id);
+  const { manifest, verifiedHash, verifiedCssHash } = bundle;
+  await writeAndLoad(plugin.id, manifest, bundle);
+  await commitInstall({
+    id: plugin.id, version: entry.version || manifest.version, sourceId: entry.sourceId,
+    hash: verifiedHash, cssHash: verifiedCssHash, repo: entry.repo,
+  });
   return { entry, manifest };
+}
+
+async function guardedInstall(id: string, run: (alreadyInstalled: boolean) => Promise<void>): Promise<void> {
+  const { installing, installedMeta } = useMarketplaceStore.getState();
+  const alreadyInstalled = installedMeta.some((m) => m.id === id) || getLoadedPlugins().some((m) => m.id === id);
+  if (!installAllowed(id, alreadyInstalled)) throw new PluginInstallManagedError(id);
+  // Refused, not silently skipped: resolving here told every caller the install
+  // succeeded — a deep-link confirm sheet accepted while the Settings tab was
+  // installing the same id closed reporting success having written nothing.
+  if (installing.has(id)) throw new PluginInstallInProgressError(id);
+
+  useMarketplaceStore.setState((s) => ({ installing: new Set([...s.installing, id]) }));
+  try {
+    await run(alreadyInstalled);
+  } finally {
+    useMarketplaceStore.setState((s) => {
+      const next = new Set(s.installing);
+      next.delete(id);
+      return { installing: next };
+    });
+  }
+}
+
+const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((p) => typeof p === "string");
+
+/** Reads and checks a plugin `.zip` the user picked, without writing or running anything. */
+export async function readLocalBundle(path: string): Promise<LocalPluginBundle> {
+  let files: { manifest: string; indexJs: string; css: string | null };
+  try {
+    files = await invoke<typeof files>("plugin_read_bundle", { path });
+  } catch (e) {
+    throw new PluginBundleError("unreadable", { reason: reasonOf(e) });
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(files.manifest);
+  } catch (e) {
+    throw new PluginBundleError("badManifest", { reason: reasonOf(e) });
+  }
+  const fields = (typeof parsed === "object" && parsed !== null ? parsed : {}) as Record<string, unknown>;
+  const missing = ["name", "version"].filter((k) => typeof fields[k] !== "string");
+  if (!isStringArray(fields.permissions)) missing.push("permissions");
+  if (missing.length > 0) throw new PluginBundleError("badManifest", { reason: missing.join(", ") });
+  const manifest = fields as unknown as PluginManifest;
+  if (!isValidPluginId(manifest.id) || isRetiredPlugin(manifest.id)) {
+    throw new PluginBundleError("badId", { id: String(manifest.id) });
+  }
+  const appVersion = await resolveAppVersion();
+  if (appVersion !== null && !satisfiesMinAppVersion(manifest, appVersion)) {
+    throw new MinAppVersionError(manifest.minAppVersion!, appVersion);
+  }
+  return { manifest, manifestText: files.manifest, jsText: files.indexJs, cssText: files.css ?? undefined };
 }
 
 export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
@@ -512,25 +589,19 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
     // checked separately by loadPlugin, since the two are not required to match.
     assertValidPluginId(plugin.id);
     if (isRetiredPlugin(plugin.id)) throw new Error(`Plugin "${plugin.id}" is retired`);
-    const { installing, installedMeta } = get();
-    const alreadyInstalled = installedMeta.some((m) => m.id === plugin.id) || getLoadedPlugins().some((m) => m.id === plugin.id);
-    if (!installAllowed(plugin.id, alreadyInstalled)) throw new PluginInstallManagedError(plugin.id);
-    // Refused, not silently skipped: resolving here told every caller the install
-    // succeeded — a deep-link confirm sheet accepted while the Settings tab was
-    // installing the same id closed reporting success having written nothing.
-    if (installing.has(plugin.id)) throw new PluginInstallInProgressError(plugin.id);
-
-    set((s) => ({ installing: new Set([...s.installing, plugin.id]) }));
-    try {
-      const { entry, manifest } = await installBundle(plugin, reviewedManifestText, installedMeta);
+    await guardedInstall(plugin.id, async (alreadyInstalled) => {
+      const { entry, manifest } = await installBundle(plugin, reviewedManifestText);
       if (!opts?.syncDriven && !alreadyInstalled) await recordUserInstall(entry, manifest);
-    } finally {
-      set((s) => {
-        const next = new Set(s.installing);
-        next.delete(plugin.id);
-        return { installing: next };
-      });
-    }
+    });
+  },
+
+  async installLocalPlugin({ manifest, ...files }: LocalPluginBundle) {
+    // Stricter than installAllowed: with installs off, a local file must not overwrite an installed or policy-pushed plugin.
+    if (installsBlocked() || policyInstallList().includes(manifest.id)) throw new PluginInstallManagedError(manifest.id);
+    await guardedInstall(manifest.id, async () => {
+      await writeAndLoad(manifest.id, manifest, files);
+      await commitInstall({ id: manifest.id, version: manifest.version, sourceId: "local", hash: null });
+    });
   },
 
   // ── Uninstall ─────────────────────────────────────────────────────────
@@ -575,36 +646,20 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   // ── Reload (dev) ──────────────────────────────────────────────────────
   async reloadPlugin(id: string) {
     unloadPlugin(id);
-    const manifestText = await invoke<string>("plugin_read_file", { id, filename: "manifest.json" });
-    const manifest = JSON.parse(manifestText) as PluginManifest;
-    const jsText = await invoke<string>("plugin_read_file", { id, filename: "index.js" });
-    const css = await readLocalCss(id);
-    const mod = (await importPluginModule(jsText, css, id)) as PluginModule;
-    loadPlugin(manifest, pluginRegisterOf(mod), externalPluginActive(manifest.id), false, css);
+    await loadFromDisk(id);
   },
 
   // ── Scan local ────────────────────────────────────────────────────────
   async scanLocal() {
     const ids = await invoke<string[]>("plugins_list_installed");
-    const { installedMeta } = get();
-    const knownIds = new Set(installedMeta.map((m) => m.id));
+    const knownIds = new Set(get().installedMeta.map((m) => m.id));
 
     for (const id of ids) {
       if (id === "__meta__") continue;
       if (knownIds.has(id) || isRetiredPlugin(id)) continue;
       try {
-        const manifestText = await invoke<string>("plugin_read_file", { id, filename: "manifest.json" });
-        const manifest = JSON.parse(manifestText) as PluginManifest;
-        const jsText = await invoke<string>("plugin_read_file", { id, filename: "index.js" });
-        const css = await readLocalCss(id);
-        const mod = (await importPluginModule(jsText, css, id)) as PluginModule;
-        loadPlugin(manifest, pluginRegisterOf(mod), externalPluginActive(manifest.id), false, css);
-        const newMeta: InstalledPluginMeta[] = [
-          ...installedMeta,
-          { id, version: manifest.version, sourceId: "local", hash: null },
-        ];
-        await writeInstalledMeta(newMeta);
-        set({ installedMeta: newMeta });
+        const manifest = await loadFromDisk(id);
+        await commitInstall({ id, version: manifest.version, sourceId: "local", hash: null });
       } catch (e) {
         console.warn(`[marketplace] Failed to load local plugin "${id}":`, e);
       }
@@ -782,12 +837,7 @@ export async function loadInstalledPlugins(): Promise<void> {
   for (const id of ids) {
     if (id === "__meta__" || isRetiredPlugin(id)) continue;
     try {
-      const manifestText = await invoke<string>("plugin_read_file", { id, filename: "manifest.json" });
-      const manifest = JSON.parse(manifestText) as PluginManifest;
-      const jsText = await invoke<string>("plugin_read_file", { id, filename: "index.js" });
-      const css = await readLocalCss(id);
-      const mod = (await importPluginModule(jsText, css, id)) as PluginModule;
-      loadPlugin(manifest, pluginRegisterOf(mod), externalPluginActive(manifest.id), false, css);
+      await loadFromDisk(id);
     } catch (e) {
       console.warn(`[marketplace] Failed to load installed plugin "${id}":`, e);
     }

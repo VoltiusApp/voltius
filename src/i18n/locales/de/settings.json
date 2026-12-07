@@ -1056,11 +1056,22 @@
         "updateBadge": "Update verfügbar",
         "requiresVersion": "Erfordert v{{version}} oder neuer"
       },
+      "installFromFile": {
+        "button": "Aus Datei installieren",
+        "title": "Ein Plugin aus einer .zip mit manifest.json und index.js installieren",
+        "localNote": "Dieses Plugin stammt aus einer Datei auf diesem Gerät. Kein Marketplace hat es geprüft, und die Synchronisierung installiert es nicht auf deinen anderen Geräten.",
+        "replaces": "Es ersetzt das installierte {{name}} (v{{version}})."
+      },
       "install": {
         "integrityFailed": "Das Plugin-Paket hat die Integritätsprüfung nicht bestanden. Installation blockiert.",
         "alreadyInstalling": "Dieses Plugin wird bereits installiert. Sieh unter Einstellungen › Plugins nach.",
         "failed": "Plugin konnte nicht installiert werden.",
-        "versionUnsupported": "Dieses Plugin erfordert App-Version {{version}} oder neuer."
+        "versionUnsupported": "Dieses Plugin erfordert App-Version {{version}} oder neuer.",
+        "bundle": {
+          "unreadable": "Diese Datei ist kein Plugin-Paket. Verwende eine .zip mit manifest.json und index.js im Stammverzeichnis. ({{reason}})",
+          "badManifest": "Die manifest.json des Plugins ist ungültig: {{reason}}",
+          "badId": "Die Plugin-ID „{{id}}“ ist nicht erlaubt. Verwende Kleinbuchstaben, Ziffern, Punkte, Binde- und Unterstriche, beginnend mit einem Buchstaben oder einer Ziffer."
+        }
       },
       "deepLinkInstall": {
         "title": "Dieses Plugin installieren?",

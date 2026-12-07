@@ -1,3 +1,4 @@
+import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { AdaptiveDialog, DialogActions, DialogButton } from "@/components/shared/AdaptiveDialog";
 import { PluginPermissionList } from "@/components/settings/sections/PluginPermissionList";
@@ -9,6 +10,7 @@ interface Props {
   permissions: string[];
   /** For updates: permissions newly requested by this version (subset of `permissions`). */
   addedPermissions?: string[];
+  notes?: string[];
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -24,6 +26,7 @@ export function PluginPermissionModal({
   pluginName,
   permissions,
   addedPermissions = [],
+  notes = [],
   onConfirm,
   onCancel,
 }: Props) {
@@ -50,6 +53,15 @@ export function PluginPermissionModal({
         </DialogActions>
       }
     >
+      {notes.length > 0 && (
+        <div className="flex gap-2 rounded-lg border border-(--t-border) px-3 py-2 text-xs text-(--t-text-dim)">
+          <Icon icon="lucide:file-archive" width={14} className="shrink-0 mt-px" />
+          <div className="flex flex-col gap-1">
+            {notes.map((note) => <p key={note}>{note}</p>)}
+          </div>
+        </div>
+      )}
+
       <p className="text-sm text-(--t-text-secondary)">
         {isUpdate
           ? t("settings.plugins.permissionModal.updateBody")

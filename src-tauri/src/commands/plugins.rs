@@ -1,4 +1,6 @@
 use crate::storage::config::config_dir;
+use serde::Serialize;
+use std::io::{Read, Seek};
 use std::path::PathBuf;
 
 include!(concat!(env!("OUT_DIR"), "/seeded_plugins.rs"));
@@ -120,6 +122,67 @@ pub fn plugin_resolve_path(id: String, filename: String) -> Result<String, Strin
         .ok_or_else(|| "non-UTF-8 path".to_string())
 }
 
+const MAX_BUNDLE_FILE_BYTES: u64 = 16 * 1024 * 1024;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginBundle {
+    manifest: String,
+    index_js: String,
+    css: Option<String>,
+}
+
+/// Read a plugin `.zip` the user picked: its files sit at the root, or inside one top-level folder.
+#[tauri::command]
+pub fn plugin_read_bundle(path: String) -> Result<PluginBundle, String> {
+    read_bundle(std::fs::File::open(path).map_err(|e| e.to_string())?)
+}
+
+fn read_bundle<R: Read + Seek>(reader: R) -> Result<PluginBundle, String> {
+    let mut archive = zip::ZipArchive::new(reader).map_err(|e| e.to_string())?;
+    let prefix = bundle_prefix(archive.file_names())?;
+    let mut read = |name: &str| -> Result<Option<String>, String> {
+        let entry = match archive.by_name(&format!("{prefix}{name}")) {
+            Ok(entry) => entry,
+            Err(zip::result::ZipError::FileNotFound) => return Ok(None),
+            Err(e) => return Err(e.to_string()),
+        };
+        let mut text = String::new();
+        entry
+            .take(MAX_BUNDLE_FILE_BYTES + 1)
+            .read_to_string(&mut text)
+            .map_err(|e| format!("{name}: {e}"))?;
+        if text.len() as u64 > MAX_BUNDLE_FILE_BYTES {
+            return Err(format!("{name} is larger than 16 MiB"));
+        }
+        Ok(Some(text))
+    };
+    Ok(PluginBundle {
+        manifest: read("manifest.json")?.ok_or("manifest.json is missing")?,
+        index_js: read("index.js")?.ok_or("index.js is missing")?,
+        css: read("voltius.css")?,
+    })
+}
+
+fn bundle_prefix<'a>(names: impl Iterator<Item = &'a str>) -> Result<String, String> {
+    let mut nested = Vec::new();
+    for name in names {
+        if name == "manifest.json" {
+            return Ok(String::new());
+        }
+        if let Some(dir) = name.strip_suffix("/manifest.json") {
+            if !dir.contains('/') && dir != "__MACOSX" {
+                nested.push(format!("{dir}/"));
+            }
+        }
+    }
+    match nested.as_slice() {
+        [one] => Ok(one.clone()),
+        [] => Err("manifest.json is missing".to_string()),
+        _ => Err("the archive holds more than one plugin".to_string()),
+    }
+}
+
 /// List seeded (shipped-with-the-app) plugin IDs.
 #[tauri::command]
 pub fn plugins_list_seeded() -> Result<Vec<String>, String> {
@@ -158,6 +221,63 @@ pub fn plugin_seeded_read(id: String, filename: String) -> Result<String, String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn zip_of(files: &[(&str, &str)]) -> std::io::Cursor<Vec<u8>> {
+        use std::io::Write;
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        for (name, body) in files {
+            writer.start_file(*name, options).unwrap();
+            writer.write_all(body.as_bytes()).unwrap();
+        }
+        writer.finish().unwrap()
+    }
+
+    fn rejected(files: &[(&str, &str)]) -> String {
+        read_bundle(zip_of(files)).unwrap_err()
+    }
+
+    #[test]
+    fn reads_a_bundle_from_the_archive_root() {
+        let bundle = read_bundle(zip_of(&[
+            ("manifest.json", "{}"),
+            ("index.js", "js"),
+            ("voltius.css", "css"),
+        ]))
+        .unwrap();
+        assert_eq!(bundle.manifest, "{}");
+        assert_eq!(bundle.index_js, "js");
+        assert_eq!(bundle.css.as_deref(), Some("css"));
+    }
+
+    #[test]
+    fn reads_a_bundle_wrapped_in_one_folder_and_ignores_macos_metadata() {
+        let bundle = read_bundle(zip_of(&[
+            ("my-theme/manifest.json", "{}"),
+            ("my-theme/index.js", "js"),
+            ("__MACOSX/manifest.json", "junk"),
+            ("__MACOSX/my-theme/._manifest.json", "junk"),
+        ]))
+        .unwrap();
+        assert_eq!(bundle.index_js, "js");
+        assert_eq!(bundle.css, None);
+    }
+
+    #[test]
+    fn rejects_archives_that_are_not_one_plugin() {
+        let missing_js = rejected(&[("manifest.json", "{}")]);
+        assert!(missing_js.contains("index.js"), "{missing_js}");
+        let deep = rejected(&[("a/b/manifest.json", "{}"), ("a/b/index.js", "js")]);
+        assert!(deep.contains("manifest.json"), "{deep}");
+        let two = rejected(&[
+            ("a/manifest.json", "{}"),
+            ("a/index.js", "js"),
+            ("b/manifest.json", "{}"),
+            ("b/index.js", "js"),
+        ]);
+        assert!(two.contains("more than one"), "{two}");
+        assert!(read_bundle(std::io::Cursor::new(b"not a zip".to_vec())).is_err());
+    }
 
     #[test]
     fn accepts_real_plugin_ids_and_the_reserved_meta_dir() {

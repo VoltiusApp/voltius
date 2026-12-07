@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { FIRST_PARTY_SOURCE, useMarketplaceStore, type MarketplacePlugin } from "@/stores/marketplaceStore";
+import { FIRST_PARTY_SOURCE, readLocalBundle, useMarketplaceStore, type MarketplacePlugin } from "@/stores/marketplaceStore";
+import { getLoadedPlugins } from "@/plugins/runtime";
+import { pickLocalFile } from "@/services/importFile";
 import { isThemeOnly } from "@/themes/marketplaceThemes";
 import { appToast } from "@/services/appToast";
 import { pluginInstallErrorMessage } from "@/plugins/installErrors";
@@ -14,12 +16,11 @@ import { translateWith } from "@/i18n/translate";
 
 interface PendingReview {
   mode: "install" | "update";
-  plugin: MarketplacePlugin;
+  name: string;
   permissions: string[];
   addedPermissions: string[];
-  /** The exact reviewed manifest text, passed to installPlugin so the loaded perms == consented. */
-  manifestText: string;
-  onInstalled?: () => void;
+  notes?: string[];
+  run: () => Promise<void>;
 }
 
 export function notifyInstallError(e: unknown, t: TFunction): void {
@@ -33,6 +34,7 @@ export function usePluginInstaller() {
   const { t } = useTranslation();
   const installing = useMarketplaceStore((s) => s.installing);
   const installPlugin = useMarketplaceStore((s) => s.installPlugin);
+  const installLocalPlugin = useMarketplaceStore((s) => s.installLocalPlugin);
   const fetchManifest = useMarketplaceStore((s) => s.fetchManifest);
   const [preparing, setPreparing] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<PendingReview | null>(null);
@@ -41,10 +43,13 @@ export function usePluginInstaller() {
 
   const notifyError = (e: unknown) => notifyInstallError(e, t);
 
-  const runInstall = async (plugin: MarketplacePlugin, reviewedManifestText?: string, onInstalled?: () => void) => {
-    try { await installPlugin(plugin, reviewedManifestText); } catch (e) { notifyError(e); return; }
+  const settle = async (install: () => Promise<void>, onInstalled?: () => void) => {
+    try { await install(); } catch (e) { notifyError(e); return; }
     onInstalled?.();
   };
+  // The reviewed manifest text is what gets installed, so the loaded permissions are the consented ones.
+  const runInstall = (plugin: MarketplacePlugin, reviewedManifestText: string, onInstalled?: () => void) =>
+    settle(() => installPlugin(plugin, reviewedManifestText), onInstalled);
 
   const withPreparing = async (id: string, fn: () => Promise<void>) => {
     setPreparing((s) => new Set([...s, id]));
@@ -65,7 +70,7 @@ export function usePluginInstaller() {
           await runInstall(plugin, manifestText, onInstalled);
           return;
         }
-        setPending({ mode: "install", plugin, permissions: perms, addedPermissions: [], manifestText, onInstalled });
+        setPending({ mode: "install", name: plugin.name, permissions: perms, addedPermissions: [], run: () => runInstall(plugin, manifestText, onInstalled) });
       } catch (e) { notifyError(e); }
     });
   };
@@ -77,29 +82,54 @@ export function usePluginInstaller() {
         const next = manifest.permissions ?? [];
         const added = addedPermissions(currentPermissions, next);
         if (added.length === 0) { await runInstall(plugin, manifestText); return; }
-        setPending({ mode: "update", plugin, permissions: next, addedPermissions: added, manifestText });
+        setPending({ mode: "update", name: plugin.name, permissions: next, addedPermissions: added, run: () => runInstall(plugin, manifestText) });
       } catch (e) { notifyError(e); }
     });
   };
 
+  // A local bundle has no catalogue entry vouching for it, so its permissions are always reviewed.
+  const startLocalInstall = (onInstalled?: () => void) => {
+    void (async () => {
+      try {
+        const picked = await pickLocalFile({ extensions: ["zip"] });
+        if (!picked) return;
+        const bundle = await readLocalBundle(picked.path).finally(() => picked.release());
+        const { manifest } = bundle;
+        const meta = useMarketplaceStore.getState().installedMeta.find((m) => m.id === manifest.id);
+        const replaced = getLoadedPlugins().find((m) => m.id === manifest.id) ?? (meta && { name: meta.id, version: meta.version });
+        setPending({
+          mode: "install",
+          name: manifest.name,
+          permissions: manifest.permissions,
+          addedPermissions: [],
+          notes: [
+            t("settings.plugins.installFromFile.localNote"),
+            ...(replaced ? [t("settings.plugins.installFromFile.replaces", { name: replaced.name, version: replaced.version })] : []),
+          ],
+          run: () => settle(() => installLocalPlugin(bundle), onInstalled),
+        });
+      } catch (e) { notifyError(e); }
+    })();
+  };
+
   const confirm = () => {
     if (!pending) return;
-    const { plugin, manifestText, onInstalled } = pending;
     setPending(null);
-    void runInstall(plugin, manifestText, onInstalled);
+    void pending.run();
   };
   const cancel = () => setPending(null);
 
   const modal = pending ? (
     <PluginPermissionModal
       mode={pending.mode}
-      pluginName={pending.plugin.name}
+      pluginName={pending.name}
       permissions={pending.permissions}
       addedPermissions={pending.addedPermissions}
+      notes={pending.notes}
       onConfirm={confirm}
       onCancel={cancel}
     />
   ) : null;
 
-  return { busy, startInstall, startUpdate, modal, notifyError };
+  return { busy, startInstall, startUpdate, startLocalInstall, modal, notifyError };
 }

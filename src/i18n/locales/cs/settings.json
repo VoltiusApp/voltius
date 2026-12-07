@@ -1092,11 +1092,22 @@
         "updateBadge": "dostupná aktualizace",
         "requiresVersion": "Vyžaduje v{{version}} nebo novější"
       },
+      "installFromFile": {
+        "button": "Instalovat ze souboru",
+        "title": "Nainstalovat plugin z .zip, který obsahuje manifest.json a index.js",
+        "localNote": "Tento plugin pochází ze souboru v tomto zařízení. Žádný marketplace ho nekontroloval a synchronizace ho na vaše další zařízení nenainstaluje.",
+        "replaces": "Nahradí nainstalovaný {{name}} (v{{version}})."
+      },
       "install": {
         "integrityFailed": "Balíček pluginu neprošel kontrolou integrity — instalace zablokována.",
         "alreadyInstalling": "Tento plugin se už instaluje — podívejte se do Nastavení › Pluginy.",
         "failed": "Plugin se nepodařilo nainstalovat.",
-        "versionUnsupported": "Tento plugin vyžaduje aplikaci verze {{version}} nebo novější."
+        "versionUnsupported": "Tento plugin vyžaduje aplikaci verze {{version}} nebo novější.",
+        "bundle": {
+          "unreadable": "Tento soubor není balíček pluginu. Použijte .zip s manifest.json a index.js v kořeni. ({{reason}})",
+          "badManifest": "Soubor manifest.json pluginu je neplatný: {{reason}}",
+          "badId": "ID pluginu „{{id}}“ není povoleno. Použijte malá písmena, číslice, tečky, pomlčky a podtržítka, na začátku písmeno nebo číslici."
+        }
       },
       "deepLinkInstall": {
         "title": "Nainstalovat tento plugin?",
