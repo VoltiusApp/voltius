@@ -131,7 +131,7 @@ async fn ping_via_chain(
     let current = Arc::new(current);
     let (host, port) = match &container {
         Some(container) => match container_address(Arc::clone(&current), container).await {
-            Ok(ip) => (ip, container.port),
+            Ok(at) => (at.ip, container.port),
             Err(_) => return false,
         },
         // A socket is probed at the file the database connects to (a libpq directory names its socket inside).
