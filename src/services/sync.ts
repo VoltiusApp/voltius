@@ -1537,6 +1537,7 @@ async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onD
       const entries = await fetchCurrentConnectionUsage();
       useConnectionPresenceStore.getState().setSnapshot(entries);
     })().catch(logFailure("connection presence snapshot"));
+    seedMemberPresence(serverUrl).catch(logFailure("member presence snapshot"));
   };
 
   const parser = new SseDataLineParser();
@@ -1575,6 +1576,15 @@ async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onD
     _listeners.forEach((fn) => fn());
     setMyPresence(false);
   }
+}
+
+/** Presence events only say who changed; this sets every loaded teammate row once per stream. An old server answers 404. */
+async function seedMemberPresence(serverUrl: string): Promise<void> {
+  const res = await fetchWithAuth(`${serverUrl}/v1/presence`, { method: "GET" });
+  if (!res.ok) return;
+  const { online } = (await res.json()) as { online: string[] };
+  const { getMyUserId } = await import("@/services/teamService");
+  useTeamStore.getState().setTeammatesOnline(new Set(online), await getMyUserId());
 }
 
 /** Presence events only carry other members — the server never tells us about
