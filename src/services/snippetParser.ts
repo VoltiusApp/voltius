@@ -102,18 +102,26 @@ export function needsUserInput(v: ParsedVariable): boolean {
 
 // ─── Resolve dynamic ─────────────────────────────────────────────────────────
 
-function resolveDynamicVar(name: string, ctx: DynamicContext): string {
+export type TargetContext = Omit<DynamicContext, "clipboard">;
+
+/** The dynamic variables that differ from one target to the next. */
+export function targetValues(ctx: TargetContext): Record<string, string> {
+  return {
+    "connection.host": ctx.connectionHost,
+    "connection.username": ctx.connectionUsername,
+    "connection.name": ctx.connectionName,
+  };
+}
+
+function sharedDynamicVar(name: string, clipboard: string): string {
   switch (name) {
-    case "connection.host": return ctx.connectionHost;
-    case "connection.username": return ctx.connectionUsername;
-    case "connection.name": return ctx.connectionName;
     case "date": return isoDate(new Date());
     case "datetime": {
       const d = new Date();
       return `${isoDate(d)} ${isoTime(d)}`;
     }
     case "timestamp": return String(Math.floor(Date.now() / 1000));
-    case "clipboard": return ctx.clipboard ?? "";
+    case "clipboard": return clipboard;
     default: return `{{${name}}}`;
   }
 }
@@ -142,13 +150,21 @@ export function buildDynamicValues(
   vars: ParsedVariable[],
   ctx: DynamicContext,
 ): Record<string, string> {
+  return { ...buildSharedValues(vars, ctx.clipboard), ...pick(targetValues(ctx), vars) };
+}
+
+/** Dynamic values that are the same for every target: date, time and clipboard.
+ *  `{{connection.*}}` stays in the template for the per-target pass. */
+export function buildSharedValues(vars: ParsedVariable[], clipboard = ""): Record<string, string> {
   const values: Record<string, string> = {};
   for (const v of vars) {
-    if (v.dynamic) {
-      values[v.name] = resolveDynamicVar(v.name, ctx);
-    }
+    if (v.dynamic && !v.name.startsWith("connection.")) values[v.name] = sharedDynamicVar(v.name, clipboard);
   }
   return values;
+}
+
+function pick(values: Record<string, string>, vars: ParsedVariable[]): Record<string, string> {
+  return Object.fromEntries(vars.filter((v) => v.name in values).map((v) => [v.name, values[v.name]]));
 }
 
 /**

@@ -2,7 +2,9 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useSnippetRecentStore, type RecentTarget } from "@/stores/snippetRecentStore";
 import { broadcastSnippetInject } from "@/services/snippetInject";
 import { isRunnableSession } from "@/services/snippetRun";
-import type { SnippetPendingInject } from "@/services/snippetRunCore";
+import { snippetTextFor, type SnippetPendingInject } from "@/services/snippetRunCore";
+import { snippetScriptText } from "@/services/snippetSteps";
+import { allConnections } from "@/stores/connectionStore";
 
 /**
  * Inject the answer to a snippet variable prompt into its target sessions and
@@ -14,7 +16,7 @@ import type { SnippetPendingInject } from "@/services/snippetRunCore";
  */
 export async function injectPendingSnippet(
   pending: SnippetPendingInject,
-  resolvedText: string,
+  values: Record<string, string>,
   execute: boolean,
 ): Promise<void> {
   const all = useSessionStore.getState().sessions;
@@ -23,7 +25,8 @@ export async function injectPendingSnippet(
     : all.filter(isRunnableSession).slice(0, 1);
   if (targets.length === 0) return;
 
-  await broadcastSnippetInject(targets, resolvedText, execute).catch(console.error);
+  const text = snippetTextFor(snippetScriptText(pending.snippet), values, allConnections());
+  await broadcastSnippetInject(targets, text, execute).catch(console.error);
 
   const recentTargets: RecentTarget[] = targets.map((s) => ({
     connectionId: s.connectionId,

@@ -1,5 +1,4 @@
 import { useWindowView } from "@/stores/workspaceWindowScope";
-import { readClipboard } from "../../utils/clipboard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -8,22 +7,14 @@ import { useSnippetStore, type SnippetDraft } from "@/stores/snippetStore";
 import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useConnectionStore } from "@/stores/connectionStore";
-import { broadcastSnippetInject } from "@/services/snippetInject";
-import {
-  parseVariables,
-  needsUserInput,
-  buildDynamicValues,
-  buildDefaultValues,
-  resolveTemplate,
-  type ParsedVariable,
-  type DynamicContext,
-} from "@/services/snippetParser";
-import { buildDynamicContext } from "@/services/snippetRunCore";
+import type { SnippetPendingInject } from "@/services/snippetRunCore";
+import { runSnippetIntoSessions } from "@/services/snippetRun";
+import { injectPendingSnippet } from "@/services/snippetPendingInject";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { MenuItemList, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import { runSnippetSequence, reportSequenceResult } from "@/services/snippetSequence";
-import { snippetMatcher, snippetScriptText } from "@/services/snippetSteps";
+import { snippetMatcher } from "@/services/snippetSteps";
 import { SnippetPreview } from "@/components/snippets/HighlightedScript";
 import { SnippetVariableModal } from "@/components/terminal/SnippetVariableModal";
 import { SnippetForm } from "@/components/snippets/SnippetForm";
@@ -238,15 +229,6 @@ function SnippetRow({
   );
 }
 
-// ─── Pending inject state ─────────────────────────────────────────────────────
-
-interface PendingInject {
-  snippet: Snippet;
-  userVars: ParsedVariable[];
-  partialTemplate: string;
-  initialValues: Record<string, string>;
-}
-
 // ─── Main panel ───────────────────────────────────────────────────────────────
 
 export function SnippetsPanel() {
@@ -279,7 +261,7 @@ export function SnippetsPanel() {
   );
   const [editingFolder, setEditingFolder] = useState<Folder | null | "new">(null);
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState<Folder | null>(null);
-  const [pendingInject, setPendingInject] = useState<PendingInject | null>(null);
+  const [pendingInject, setPendingInject] = useState<SnippetPendingInject | null>(null);
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
 
@@ -339,23 +321,11 @@ export function SnippetsPanel() {
 
   const allFiltered = snippets.filter(snippetMatcher(query));
 
-  async function buildContext(): Promise<DynamicContext> {
-    let clipboard = "";
-    try { clipboard = await readClipboard(); } catch { /* permission denied or unavailable */ }
-    return buildDynamicContext(activeSession, connections, clipboard);
-  }
-
-  async function inject(text: string, execute: boolean) {
-    if (!activeSession || !acceptsTerminalInput(activeSession)) return;
-    try { await broadcastSnippetInject([activeSession], text, execute); }
-    catch (e) { console.error("snippet inject failed:", e); }
-  }
-
   async function handleTrigger(snippet: Snippet, execute: boolean) {
     if (!activeSession || !acceptsTerminalInput(activeSession)) return;
-    trackUsed(snippet.id);
 
     if (snippet.steps.some((s) => s.kind !== "script")) {
+      trackUsed(snippet.id);
       runSnippetSequence(
         snippet,
         [{ kind: "session", sessionId: activeSession.id, sessionType: activeSession.type }],
@@ -366,19 +336,7 @@ export function SnippetsPanel() {
       return;
     }
 
-    const text = snippetScriptText(snippet);
-    const allVars = parseVariables(text);
-    const ctx = await buildContext();
-    const dynamicValues = buildDynamicValues(allVars, ctx);
-    const userVars = allVars.filter((v) => !v.dynamic);
-    const defaultValues = buildDefaultValues(userVars);
-    const partialTemplate = resolveTemplate(text, dynamicValues);
-
-    if (!userVars.some(needsUserInput)) {
-      inject(resolveTemplate(partialTemplate, defaultValues), execute);
-      return;
-    }
-    setPendingInject({ snippet, userVars, partialTemplate, initialValues: defaultValues });
+    await runSnippetIntoSessions(snippet, [activeSession.id], execute, { onNeedVars: setPendingInject });
   }
 
   async function handleMoveToFolder(snippet: Snippet, folderId: string | null) {
@@ -608,8 +566,8 @@ export function SnippetsPanel() {
           partialTemplate={pendingInject.partialTemplate}
           userVars={pendingInject.userVars}
           initialValues={pendingInject.initialValues}
-          onInject={(resolvedText, execute) => {
-            inject(resolvedText, execute);
+          onInject={(values, execute) => {
+            void injectPendingSnippet(pendingInject, values, execute);
             setPendingInject(null);
           }}
           onClose={() => setPendingInject(null)}

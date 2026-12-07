@@ -133,8 +133,8 @@ function App() {
             partialTemplate={globalPendingInject.partialTemplate}
             userVars={globalPendingInject.userVars}
             initialValues={globalPendingInject.initialValues}
-            onInject={(resolvedText, execute) => {
-              void injectPendingSnippet(globalPendingInject, resolvedText, execute);
+            onInject={(values, execute) => {
+              void injectPendingSnippet(globalPendingInject, values, execute);
               setGlobalPendingInject(null);
             }}
             onClose={() => setGlobalPendingInject(null)}

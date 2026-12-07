@@ -102,15 +102,15 @@ function VarInput({ variable, value, onChange }: VarInputProps) {
 interface Props {
   snippetName: string;
   contextLabel?: string;
-  /** Template with dynamic vars already resolved. User vars still as {{…}}. */
+  /** Preview text: dynamic vars resolved for the first target, user vars still as {{…}}. */
   partialTemplate: string;
   /** Only user-facing vars (not dynamic). */
   userVars: ParsedVariable[];
   /** Default values pre-filled from variable definitions. */
   initialValues: Record<string, string>;
-  onInject: (resolvedText: string, execute: boolean) => void;
-  /** When provided, replaces insert/execute with a single Run action returning the raw values map. */
-  onSubmitValues?: (values: Record<string, string>) => void;
+  onInject: (values: Record<string, string>, execute: boolean) => void;
+  /** A single Run action in place of insert/execute. */
+  runOnly?: boolean;
   onClose: () => void;
 }
 
@@ -121,7 +121,7 @@ export function SnippetVariableModal({
   userVars,
   initialValues,
   onInject,
-  onSubmitValues,
+  runOnly,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -157,18 +157,18 @@ export function SnippetVariableModal({
       footer={
         <DialogActions>
           <DialogButton tone="ghost" compact onClick={onClose}>{t("common.action.cancel")}</DialogButton>
-          {onSubmitValues ? (
-            <DialogButton tone="primary" compact disabled={!allFilled} onClick={() => onSubmitValues(values)} className={iconButton}>
+          {runOnly ? (
+            <DialogButton tone="primary" compact disabled={!allFilled} onClick={() => onInject(values, true)} className={iconButton}>
               <Icon icon="lucide:play" width={12} />
               {t("terminal.snippetVariableModal.execute")}
             </DialogButton>
           ) : (
             <>
-              <DialogButton tone="secondary" compact disabled={!allFilled} onClick={() => onInject(preview, false)} className={iconButton}>
+              <DialogButton tone="secondary" compact disabled={!allFilled} onClick={() => onInject(values, false)} className={iconButton}>
                 <Icon icon="lucide:arrow-down-to-line" width={12} />
                 {t("terminal.shared.insert")}
               </DialogButton>
-              <DialogButton tone="primary" compact disabled={!allFilled} onClick={() => onInject(preview, true)} className={iconButton}>
+              <DialogButton tone="primary" compact disabled={!allFilled} onClick={() => onInject(values, true)} className={iconButton}>
                 <Icon icon="lucide:play" width={12} />
                 {t("terminal.snippetVariableModal.execute")}
               </DialogButton>

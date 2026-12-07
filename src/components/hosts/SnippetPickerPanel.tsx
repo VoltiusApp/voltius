@@ -8,14 +8,8 @@ import { useAllConnections } from "@/hooks/useAllConnections";
 import { snippetInject } from "@/services/snippetInject";
 import { surfaceSessions } from "@/services/tabActivation";
 import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
-import {
-  parseVariables,
-  needsUserInput,
-  buildDynamicValues,
-  buildDefaultValues,
-  resolveTemplate,
-  type ParsedVariable,
-} from "@/services/snippetParser";
+import { parseVariables, needsUserInput, buildDefaultValues, buildSharedValues, type ParsedVariable } from "@/services/snippetParser";
+import { snippetTextFor } from "@/services/snippetRunCore";
 import { snippetScriptText } from "@/services/snippetSteps";
 import { runSnippetSequence, reportSequenceResult } from "@/services/snippetSequence";
 import type { RunTarget } from "@/services/sftpTarget";
@@ -24,7 +18,7 @@ import { PanelShell, PanelHeader, PanelHeaderIconButton } from "@/components/sha
 import { useFilterShortcut } from "@/components/shared/ToolbarViewControls";
 import { SnippetForm } from "@/components/snippets/SnippetForm";
 import { SnippetChooserList } from "@/components/snippets/SnippetChooserList";
-import type { Snippet, SnippetFormData } from "@/types";
+import type { Snippet, SnippetFormData, TerminalSession } from "@/types";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
 
 interface PendingInject {
@@ -75,40 +69,29 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
 
   // ── Inject logic ──────────────────────────────────────────────────────────
 
-  const doInjectText = useCallback(async (snippet: Snippet, partiallyResolvedText: string, execute: boolean) => {
+  const doInjectText = useCallback(async (snippet: Snippet, values: Record<string, string>, execute: boolean) => {
     setError(null);
     const scope = interactionWindow();
     try {
-      const vars = parseVariables(snippetScriptText(snippet));
-
+      const textFor = snippetTextFor(snippetScriptText(snippet), values, connections);
       const toConnect: string[] = [];
-      const toInject: Array<{ sessionId: string; connId: string }> = [];
+      const toInject: TerminalSession[] = [];
 
       for (const connId of connectionIds) {
         const conn = connections.find((c) => c.id === connId);
         if (!conn || conn.connection_type === "serial") continue;
         const live = sessions.find((s) => s.connectionId === connId && s.status === "connected" && s.type === "ssh");
         if (live) {
-          toInject.push({ sessionId: live.id, connId });
+          toInject.push(live);
         } else {
           toConnect.push(connId);
         }
       }
 
-      for (const { sessionId, connId } of toInject) {
-        const conn = connections.find((c) => c.id === connId);
-        const ctx = {
-          connectionHost: conn?.host ?? "",
-          connectionUsername: conn?.username ?? "",
-          connectionName: conn?.name ?? conn?.host ?? "",
-        };
-        const dynamicVals = buildDynamicValues(vars, ctx);
-        const finalText = resolveTemplate(partiallyResolvedText, dynamicVals);
-        await snippetInject(sessionId, "ssh", finalText, execute);
-      }
+      for (const live of toInject) await snippetInject(live.id, "ssh", textFor(live), execute);
 
       const newSessionIds = toConnect.length > 0 ? await runInWindow(scope, () => connectMany(toConnect)) : [];
-      surfaceSessions([...toInject.map((x) => x.sessionId), ...newSessionIds], scope);
+      surfaceSessions([...toInject.map((x) => x.id), ...newSessionIds], scope);
       trackUsed(snippet.id);
       onClose();
     } catch (err) {
@@ -139,12 +122,12 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
     const text = snippetScriptText(snippet);
     const vars = parseVariables(text);
     const userVars = vars.filter((v) => !v.dynamic);
-    const initialValues = buildDefaultValues(userVars);
+    const initialValues = { ...buildDefaultValues(userVars), ...buildSharedValues(vars) };
 
     if (userVars.some(needsUserInput)) {
       setPendingInject({ snippet, userVars, initialValues, execute });
     } else {
-      void doInjectText(snippet, resolveTemplate(text, initialValues), execute);
+      void doInjectText(snippet, initialValues, execute);
     }
   }, [doInjectText, connectionIds, connections, sessions, trackUsed, onClose]);
 
@@ -244,10 +227,10 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
           partialTemplate={snippetScriptText(pendingInject.snippet)}
           userVars={pendingInject.userVars}
           initialValues={pendingInject.initialValues}
-          onInject={(resolvedText, execute) => {
+          onInject={(values, execute) => {
             const snap = pendingInject;
             setPendingInject(null);
-            void doInjectText(snap.snippet, resolvedText, execute);
+            void doInjectText(snap.snippet, values, execute);
           }}
           onClose={() => setPendingInject(null)}
         />
