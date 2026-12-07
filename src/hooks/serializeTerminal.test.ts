@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach } from "vitest";
 
-const h = vi.hoisted(() => ({ serialize: vi.fn(() => "state"), order: [] as string[] }));
+const h = vi.hoisted(() => ({ serialize: vi.fn((_options: unknown) => "state"), order: [] as string[] }));
 vi.mock("@xterm/addon-serialize", () => ({
   SerializeAddon: class {
     serialize(options: unknown) {
