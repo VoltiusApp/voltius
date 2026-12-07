@@ -140,7 +140,12 @@ pub fn plugin_read_bundle(path: String) -> Result<PluginBundle, String> {
 
 fn read_bundle<R: Read + Seek>(reader: R) -> Result<PluginBundle, String> {
     let mut archive = zip::ZipArchive::new(reader).map_err(|e| e.to_string())?;
-    let prefix = bundle_prefix(archive.file_names())?;
+    let names: Vec<String> = archive
+        .file_names()
+        .map(|name| name.map(|n| n.into_owned()))
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.to_string())?;
+    let prefix = bundle_prefix(&names)?;
     let mut read = |name: &str| -> Result<Option<String>, String> {
         let entry = match archive.by_name(&format!("{prefix}{name}")) {
             Ok(entry) => entry,
@@ -164,7 +169,7 @@ fn read_bundle<R: Read + Seek>(reader: R) -> Result<PluginBundle, String> {
     })
 }
 
-fn bundle_prefix<'a>(names: impl Iterator<Item = &'a str>) -> Result<String, String> {
+fn bundle_prefix(names: &[String]) -> Result<String, String> {
     let mut nested = Vec::new();
     for name in names {
         if name == "manifest.json" {
