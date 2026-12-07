@@ -1,8 +1,7 @@
 import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon } from "@iconify/react";
-import { Modal, ModalCard } from "@/components/shared/Modal";
+import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { useDeepLinkStore } from "@/stores/deepLinkStore";
 import { intentKey } from "@/services/deepLinkUrl";
 import { parseEnrollmentToken } from "@/services/enrollment/enrollmentToken";
@@ -96,38 +95,22 @@ function ConfirmSheet({ intent }: { intent: SheetIntent }) {
   };
 
   return (
-    <Modal onClose={dismissPrompt}>
-      <ModalCard className="p-6 flex flex-col gap-4 min-w-[21.333rem] max-w-[26.667rem]">
-        <div className="flex items-center gap-3">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-            style={{ background: "color-mix(in srgb, var(--t-accent) 15%, transparent)" }}
-          >
-            <Icon icon={spec.icon} width={16} className="text-(--t-accent)" />
-          </div>
-          <h2 className="text-sm font-semibold text-(--t-text-bright)">{details.title}</h2>
-        </div>
-        <p className="text-sm text-(--t-text-secondary)">{details.body}</p>
-        {loading && <p className="text-xs text-(--t-text-dim)">{t("common.state.loading")}</p>}
-        {spec.extra?.(loaded, t)}
-        {details.note && <p className="text-xs text-(--t-text-dim)">{details.note}</p>}
-        {error && <p className="text-xs text-(--t-status-error)">{translateWith(t, error.key, error.params)}</p>}
-        <div className="flex gap-2 justify-end">
-          <button
-            onClick={dismissPrompt}
-            className="btn btn-secondary px-4 py-2 rounded-lg text-sm font-medium"
-          >
-            {t("common.action.cancel")}
-          </button>
-          <button
-            onClick={() => void handleAccept()}
-            disabled={busy || !acceptable}
-            className="btn btn-primary px-4 py-2 rounded-lg text-sm font-medium"
-          >
-            {t(spec.acceptLabelKey)}
-          </button>
-        </div>
-      </ModalCard>
-    </Modal>
+    <ConfirmModal
+      title={details.title}
+      message={details.body}
+      tone="primary"
+      icon={spec.icon}
+      confirmLabel={t(spec.acceptLabelKey)}
+      onConfirm={() => void handleAccept()}
+      onCancel={dismissPrompt}
+      busy={busy}
+      disabled={!acceptable}
+      confirmOnEnter={false}
+    >
+      {loading && <p className="text-xs text-(--t-text-dim)">{t("common.state.loading")}</p>}
+      {spec.extra?.(loaded, t)}
+      {details.note && <p className="text-xs text-(--t-text-dim)">{details.note}</p>}
+      {error && <p className="text-xs text-(--t-status-error)">{translateWith(t, error.key, error.params)}</p>}
+    </ConfirmModal>
   );
 }

@@ -1,7 +1,6 @@
 import { useEffect, useState, type ComponentProps, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon } from "@iconify/react";
-import { Modal, ModalCard } from "@/components/shared/Modal";
+import { DialogButton, HeroDialog } from "@/components/shared/AdaptiveDialog";
 import { useUIStore, type CloudAuthMode } from "@/stores/uiStore";
 import { authenticateServerAccount, getCurrentUserEmail, login } from "@/services/account";
 import { addAccount } from "@/services/savedAccounts";
@@ -109,99 +108,82 @@ export default function CloudAuthModal() {
     }
   };
 
+  const title = isReauth
+    ? t("layout.cloudAuthModal.reauthTitle")
+    : isAdd
+      ? t("layout.cloudAuthModal.addTitle")
+      : isRegister ? t("layout.cloudAuthModal.registerTitle") : t("layout.cloudAuthModal.signinTitle");
+  const description = isReauth
+    ? t("layout.cloudAuthModal.reauthDesc")
+    : isAdd
+      ? t("layout.cloudAuthModal.addDesc")
+      : isRegister ? t("layout.cloudAuthModal.registerDesc", { context: lanContext }) : t("layout.cloudAuthModal.signinDesc", { context: lanContext });
+
   return (
-    <Modal onClose={onClose} blur>
-      <ModalCard className="flex flex-col gap-5 p-6" style={{ width: "min(27rem, 92vw)" }}>
-        <div className="flex items-start gap-3">
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.2)" }}
-          >
-            <Icon icon="lucide:cloud" width={20} style={{ color: "var(--t-accent)" }} />
-          </div>
-          <div>
-            <p className="text-base font-semibold text-(--t-text-primary) mb-1">
-              {isReauth
-                ? t("layout.cloudAuthModal.reauthTitle")
-                : isAdd
-                  ? t("layout.cloudAuthModal.addTitle")
-                  : isRegister ? t("layout.cloudAuthModal.registerTitle") : t("layout.cloudAuthModal.signinTitle")}
-            </p>
-            <p className="text-sm text-(--t-text-muted) leading-relaxed">
-              {isReauth
-                ? t("layout.cloudAuthModal.reauthDesc")
-                : isAdd
-                  ? t("layout.cloudAuthModal.addDesc")
-                  : isRegister ? t("layout.cloudAuthModal.registerDesc", { context: lanContext }) : t("layout.cloudAuthModal.signinDesc", { context: lanContext })}
-            </p>
-          </div>
-        </div>
+    <HeroDialog
+      onClose={onClose}
+      icon="lucide:cloud"
+      title={title}
+      body={description}
+      className="flex flex-col gap-5 p-6"
+      style={{ width: "min(27rem, 92vw)" }}
+    >
+      {twoFactor.challenge ? (
+        <TwoFactorStep
+          challenge={twoFactor.challenge}
+          onCancel={twoFactor.cancel}
+          inputClassName={AUTH_INPUT_CLASS}
+          buttonClassName="py-2.5"
+        />
+      ) : (<>
+      {!isReauth && <div className="flex rounded-lg overflow-hidden border border-(--t-border)">
+        {(["signin", "register"] as CloudAuthMode[]).map((next) => {
+          const active = mode === next;
+          return (
+            <button
+              key={next}
+              type="button"
+              onClick={() => switchMode(next)}
+              className="flex-1 py-1.5 text-xs font-medium transition-colors"
+              style={{ background: active ? "var(--t-accent)" : "var(--t-bg-elevated)", color: active ? "var(--t-on-accent)" : "var(--t-text-secondary)" }}
+            >
+              {next === "signin" ? t("layout.auth.signIn") : t("layout.auth.createAccount")}
+            </button>
+          );
+        })}
+      </div>}
 
-        {twoFactor.challenge ? (
-          <TwoFactorStep
-            challenge={twoFactor.challenge}
-            onCancel={twoFactor.cancel}
-            inputClassName={AUTH_INPUT_CLASS}
-            buttonClassName="py-2.5"
-          />
-        ) : (<>
-        {!isReauth && <div className="flex rounded-lg overflow-hidden border border-(--t-border)">
-          {(["signin", "register"] as CloudAuthMode[]).map((next) => {
-            const active = mode === next;
-            return (
-              <button
-                key={next}
-                type="button"
-                onClick={() => switchMode(next)}
-                className="flex-1 py-1.5 text-xs font-medium transition-colors"
-                style={{ background: active ? "var(--t-accent)" : "var(--t-bg-elevated)", color: active ? "var(--t-on-accent)" : "var(--t-text-secondary)" }}
-              >
-                {next === "signin" ? t("layout.auth.signIn") : t("layout.auth.createAccount")}
-              </button>
-            );
-          })}
-        </div>}
+      <form onSubmit={submit} className="space-y-2">
+        <AuthInput type="email" placeholder={t("layout.auth.emailPlaceholder")} value={accountEmail} onChange={setEmail}
+          autoFocus={!isReauth} disabled={isReauth || emailLocked} />
+        {(!isRegister || needsCurrentPassword) && (
+          <AuthInput type="password" placeholder={t("layout.auth.masterPasswordPlaceholder")} value={password} onChange={setPassword}
+            autoFocus={isReauth} />
+        )}
+        {needsNewPassword && (
+          <>
+            <AuthInput type="password" placeholder={t("layout.cloudAuthModal.createMasterPasswordPlaceholder")} value={password} onChange={setPassword} />
+            <AuthInput type="password" placeholder={t("layout.cloudAuthModal.confirmMasterPasswordPlaceholder")} value={confirm} onChange={setConfirm} />
+            <MasterPasswordNote />
+          </>
+        )}
 
-        <form onSubmit={submit} className="space-y-2">
-          <AuthInput type="email" placeholder={t("layout.auth.emailPlaceholder")} value={accountEmail} onChange={setEmail}
-            autoFocus={!isReauth} disabled={isReauth || emailLocked} />
-          {(!isRegister || needsCurrentPassword) && (
-            <AuthInput type="password" placeholder={t("layout.auth.masterPasswordPlaceholder")} value={password} onChange={setPassword}
-              autoFocus={isReauth} />
-          )}
-          {needsNewPassword && (
-            <>
-              <AuthInput type="password" placeholder={t("layout.cloudAuthModal.createMasterPasswordPlaceholder")} value={password} onChange={setPassword} />
-              <AuthInput type="password" placeholder={t("layout.cloudAuthModal.confirmMasterPasswordPlaceholder")} value={confirm} onChange={setConfirm} />
-              <MasterPasswordNote />
-            </>
-          )}
+        {!isReauth && <ServerUrlField value={serverUrl} onChange={setServerUrl} inputClassName={AUTH_INPUT_CLASS} locked={serverLocked} />}
+        {isRegister && <InvitationEntry state={invite.entry} inputClassName={AUTH_INPUT_CLASS} />}
 
-          {!isReauth && <ServerUrlField value={serverUrl} onChange={setServerUrl} inputClassName={AUTH_INPUT_CLASS} locked={serverLocked} />}
-          {isRegister && <InvitationEntry state={invite.entry} inputClassName={AUTH_INPUT_CLASS} />}
+        {error && <p role="alert" className="text-xs px-1 text-(--t-status-error)">{error}</p>}
 
-          {error && <p role="alert" className="text-xs px-1 text-(--t-status-error)">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn btn-primary w-full py-2.5 rounded-lg text-sm font-semibold disabled:opacity-60"
-          >
-            {loading
-              ? t("layout.cloudAuthModal.pleaseWait")
-              : isRegister ? invite.createLabel : t("layout.auth.signIn")}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn btn-ghost w-full py-2.5 rounded-lg text-sm"
-          >
-            {t("common.action.cancel")}
-          </button>
-        </form>
-        </>)}
-      </ModalCard>
-    </Modal>
+        <DialogButton tone="primary" type="submit" disabled={loading} className="w-full">
+          {loading
+            ? t("layout.cloudAuthModal.pleaseWait")
+            : isRegister ? invite.createLabel : t("layout.auth.signIn")}
+        </DialogButton>
+        <DialogButton tone="ghost" onClick={onClose} className="w-full">
+          {t("common.action.cancel")}
+        </DialogButton>
+      </form>
+      </>)}
+    </HeroDialog>
   );
 }
 
