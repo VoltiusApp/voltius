@@ -3,7 +3,7 @@ import { render, cleanup, fireEvent, act } from "@testing-library/react";
 import type { Connection, Snippet } from "@/types";
 
 const h = vi.hoisted(() => ({
-  inject: vi.fn(async () => {}),
+  inject: vi.fn(async (..._a: unknown[]) => {}),
   snippet: null as unknown,
 }));
 
