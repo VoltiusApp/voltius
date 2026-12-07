@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type DependencyList } from "react";
 import type { Terminal } from "@xterm/xterm";
-import type { FitAddon } from "@xterm/addon-fit";
+import { FitAddon } from "@xterm/addon-fit";
 import {
   attachTerminalClipboard,
   type TerminalClipboardHandle,
@@ -19,6 +19,15 @@ export interface CachedTerminal {
   hidden?: boolean;
   fitHeld?: boolean;
   fitPending?: boolean;
+}
+
+/** Leaves the grid alone while its pane is collapsed, as panes are in a minimized window. */
+export class PaneFitAddon extends FitAddon {
+  // The addon floors a collapsed box at 2x1; resizing the PTY there rewraps the shell's scrollback for good.
+  override proposeDimensions() {
+    const dims = super.proposeDimensions();
+    return dims && dims.cols > 2 && dims.rows > 1 ? dims : undefined;
+  }
 }
 
 /** Dispose and drop every cached terminal whose session tab is gone. */

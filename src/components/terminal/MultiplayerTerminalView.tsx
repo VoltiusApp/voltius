@@ -1,9 +1,8 @@
 import { useEffect } from "react";
 import { Terminal } from "@xterm/xterm";
-import { FitAddon } from "@xterm/addon-fit";
 import { claimWebglRenderer } from "@/utils/webglAddon";
 import { suppressTerminalQueries } from "@/components/terminal/terminalQueries";
-import { activateTerminal, disposeClosedTerminals, reattachTerminal, setTerminalVisible, useTerminalMount } from "@/components/terminal/terminalContainer";
+import { activateTerminal, disposeClosedTerminals, PaneFitAddon, reattachTerminal, setTerminalVisible, useTerminalMount } from "@/components/terminal/terminalContainer";
 import { notifyScrollListeners, relayedTerminals, type RelayedTerminal } from "@/hooks/useTerminal";
 import { useThemeStore } from "@/stores/themeStore";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -44,7 +43,7 @@ function mountGuestTerminal(localSessionId: string, container: HTMLDivElement): 
   const activeTheme = useThemeStore.getState().getActiveTheme();
   const term = new Terminal(terminalOptionsFor(activeTheme));
 
-  const fitAddon = new FitAddon();
+  const fitAddon = new PaneFitAddon();
   term.loadAddon(fitAddon);
   term.open(container);
   const queryGuard = suppressTerminalQueries(term);

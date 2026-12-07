@@ -1,7 +1,6 @@
-import { activateTerminal, disposeClosedTerminals, fitOrDefer, holdTerminalFit, reattachTerminal, setTerminalVisible, useTerminalMount, type CachedTerminal } from "@/components/terminal/terminalContainer";
+import { activateTerminal, disposeClosedTerminals, fitOrDefer, holdTerminalFit, PaneFitAddon, reattachTerminal, setTerminalVisible, useTerminalMount, type CachedTerminal } from "@/components/terminal/terminalContainer";
 import { useEffect, useCallback } from "react";
 import { Terminal, type IBufferCell, type IBufferLine, type IDisposable } from "@xterm/xterm";
-import { FitAddon } from "@xterm/addon-fit";
 import { claimWebglRenderer } from "@/utils/webglAddon";
 import { SearchAddon, type ISearchOptions } from "@xterm/addon-search";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -839,7 +838,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
         ignoreBracketedPasteMode: getToggle("ignore-bracketed-paste"),
       });
 
-      const fitAddon = new FitAddon();
+      const fitAddon = new PaneFitAddon();
       term.loadAddon(fitAddon);
 
       const searchAddon = new SearchAddon();

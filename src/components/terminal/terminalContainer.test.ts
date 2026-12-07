@@ -2,14 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import type { Terminal } from "@xterm/xterm";
-import type { FitAddon } from "@xterm/addon-fit";
+import { FitAddon } from "@xterm/addon-fit";
 
 vi.mock("@/components/terminal/terminalClipboard", () => ({
   attachTerminalClipboard: () => ({ dispose: () => {} }),
 }));
 vi.mock("@/utils/webglAddon", () => ({ claimWebglRenderer: () => {} }));
 
-import { holdTerminalFit, setTerminalVisible, useTerminalMount, type CachedTerminal } from "./terminalContainer";
+import { holdTerminalFit, PaneFitAddon, setTerminalVisible, useTerminalMount, type CachedTerminal } from "./terminalContainer";
 
 let observerCallbacks: (() => void)[] = [];
 
@@ -31,6 +31,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function mounted(): CachedTerminal & { fitAddon: { fit: ReturnType<typeof vi.fn> } } {
@@ -99,5 +100,25 @@ describe("terminal container fits", () => {
     setTerminalVisible(entry, false);
     setTerminalVisible(entry, true);
     expect(entry.fitAddon.fit).not.toHaveBeenCalled();
+  });
+});
+
+describe("PaneFitAddon", () => {
+  it.each([
+    [{ cols: 2, rows: 30 }, undefined],
+    [{ cols: 120, rows: 1 }, undefined],
+    [{ cols: 3, rows: 2 }, { cols: 3, rows: 2 }],
+  ])("proposes %o as %o", (proposed, expected) => {
+    vi.spyOn(FitAddon.prototype, "proposeDimensions").mockReturnValue(proposed);
+    expect(new PaneFitAddon().proposeDimensions()).toEqual(expected);
+  });
+
+  it("does not resize a terminal whose pane collapsed", () => {
+    vi.spyOn(FitAddon.prototype, "proposeDimensions").mockReturnValue({ cols: 2, rows: 1 });
+    const resize = vi.fn();
+    const addon = new PaneFitAddon();
+    addon.activate({ cols: 120, rows: 30, resize } as unknown as Terminal);
+    addon.fit();
+    expect(resize).not.toHaveBeenCalled();
   });
 });
