@@ -487,6 +487,7 @@ export interface MultiplayerConnection {
 const RETRY_CLOSE_CODES = new Set([1001, 1005, 1006, 1012]);
 const RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000, 10_000];
 const GIVE_UP_AFTER_MS = 60_000;
+const SUSPENDED_AFTER_MS = 5_000;
 export const RECONNECTING_NOTICE_MS = 3_000;
 const TERMINAL_RESET = "\x1bc";
 const terminalReset = new TextEncoder().encode(TERMINAL_RESET);
@@ -578,12 +579,19 @@ export function openWebSocket(
   };
 
   const scheduleRetry = () => {
-    retryTimer = setTimeout(() => void reconnect(), retryDelay(attempt++));
+    const delay = retryDelay(attempt++);
+    const due = Date.now() + delay;
+    retryTimer = setTimeout(() => {
+      // A timer this late slept through a suspend; time asleep is not time spent failing.
+      if (Date.now() - due > SUSPENDED_AFTER_MS) downSince = Date.now();
+      void reconnect();
+    }, delay);
   };
 
   const afterFailedAttempt = async () => {
     const gone = await sessionGone(serverUrl, sessionId, inviteToken);
     if (ended) return;
+    if (gone === false) downSince = Date.now();
     if (gone || Date.now() - (downSince ?? Date.now()) >= GIVE_UP_AFTER_MS) endSession();
     else scheduleRetry();
   };
@@ -598,6 +606,7 @@ export function openWebSocket(
   const admitted = () => {
     attempt = 0;
     downSince = null;
+    pendingSnapshot = undefined;
     notice.clearAll();
     redrawNextOutput = everAdmitted;
     everAdmitted = true;
@@ -670,10 +679,9 @@ export function openWebSocket(
     ws = socket;
     let admittedHere = false;
 
-    // Only the first socket carries the pre-share scrollback; a rejoin is redrawn by `snapshot_request`.
+    // Only the first admitted socket carries the pre-share scrollback; a rejoin is redrawn by `snapshot_request`.
     socket.onopen = async () => {
       const snapshot = pendingSnapshot;
-      pendingSnapshot = undefined;
       if (snapshot && snapshot.length > 0) await sendSealed("output", snapshot);
     };
 

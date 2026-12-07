@@ -271,7 +271,7 @@ test("reconnects on 1012 with backoff", async () => {
   }
 });
 
-test.each([1006, 1005])("reconnects on abnormal close (%i)", async (code) => {
+test.each([1001, 1006, 1005])("reconnects on a going-away or abnormal close (%i)", async (code) => {
   const { cb } = await openAdmitted();
 
   MockWS.last.drop(code);
@@ -367,13 +367,10 @@ test("keeps trying when the rest check has no network", async () => {
   expect(cb.onSessionEnded).not.toHaveBeenCalled();
 });
 
-test("stops after 60 seconds of failures", async () => {
-  const { cb } = await openAdmitted();
+async function failEveryAttemptFor(ms: number, cb: ReturnType<typeof noopCallbacks>) {
   const start = Date.now();
-  MockWS.last.drop(1012);
-
   let seen = MockWS.all.length;
-  while (cb.onSessionEnded.mock.calls.length === 0 && Date.now() - start < 120_000) {
+  while (cb.onSessionEnded.mock.calls.length === 0 && Date.now() - start < ms) {
     await vi.advanceTimersByTimeAsync(100);
     if (MockWS.all.length > seen) {
       seen = MockWS.all.length;
@@ -381,11 +378,46 @@ test("stops after 60 seconds of failures", async () => {
       await settle();
     }
   }
+  return Date.now() - start;
+}
 
-  expect(Date.now() - start).toBeGreaterThanOrEqual(60_000);
-  expect(Date.now() - start).toBeLessThan(70_000);
+test("stops after 60 seconds of failures when the rest check cannot reach the server", async () => {
+  h.fetchAuth.mockRejectedValue(new Error("error sending request"));
+  const { cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+
+  const endedAfter = await failEveryAttemptFor(120_000, cb);
+
+  expect(endedAfter).toBeGreaterThanOrEqual(60_000);
+  expect(endedAfter).toBeLessThan(70_000);
+  const sockets = MockWS.all.length;
   await vi.advanceTimersByTimeAsync(120_000);
-  expect(MockWS.all).toHaveLength(seen);
+  expect(MockWS.all).toHaveLength(sockets);
+});
+
+test("keeps retrying past 60 seconds while the rest check says the session is live", async () => {
+  const { cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+
+  await failEveryAttemptFor(180_000, cb);
+
+  expect(cb.onSessionEnded).not.toHaveBeenCalled();
+  expect(MockWS.all.length).toBeGreaterThan(15);
+});
+
+test("time asleep in a suspend does not count toward the 60 seconds", async () => {
+  h.fetchAuth.mockRejectedValue(new Error("error sending request"));
+  const { cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+
+  vi.setSystemTime(Date.now() + 5 * 60_000);
+  await vi.advanceTimersByTimeAsync(500);
+  await settle();
+  MockWS.last.drop(1006);
+  await settle();
+
+  expect(cb.onSessionEnded).not.toHaveBeenCalled();
+  await nextSocketAfter(1_000);
 });
 
 test("close by the app never reconnects", async () => {
@@ -443,6 +475,22 @@ test("the host sends initial snapshot only on the first open", async () => {
 
   expect(first.sent).toHaveLength(1);
   expect(MockWS.last.sent).toHaveLength(0);
+});
+
+test("a first socket refused before admission leaves the pre-share output for the next one", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  openWebSocket("https://s", "sid", "jwt", await key(), noopCallbacks(), undefined, new Uint8Array([5, 5]));
+  const refused = MockWS.last;
+  await refused.onopen!();
+
+  refused.drop(1012);
+  await settle();
+  await nextSocketAfter(500);
+  await MockWS.last.onopen!();
+
+  expect(MockWS.last.sent).toHaveLength(1);
+  expect(JSON.parse(MockWS.last.sent[0]).type).toBe("output");
 });
 
 test("the host answers snapshot request with a reset and serialized state", async () => {

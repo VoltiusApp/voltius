@@ -34,6 +34,7 @@ vi.mock("@/stores/connectionStore", () => ({
 }));
 vi.mock("@/services/teamService", () => svc);
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
+vi.mock("@/hooks/useTerminal", () => ({ serializeTerminal: async (id: string) => `screen of ${id}` }));
 
 import { encodeTerminalInput } from "@/utils/terminalEncoding";
 import { attachGuestOutput, useTeamSessionStore } from "./teamSessionStore.ts";
@@ -132,6 +133,16 @@ test("a guest the host removed is told so, not just that the session ended", asy
   const localId = await get().joinSession("m1", () => {});
 
   cb.onSessionEnded("removed");
+
+  expect(get().connections[localId]).toMatchObject({ ended: true, removedByHost: true });
+});
+
+test("a removed guest's rejoin refused afterwards still reads as removed", async () => {
+  const { cb } = captureCallbacks();
+  const localId = await get().joinSession("m1", () => {});
+
+  cb().onSessionEnded("removed");
+  cb().onSessionEnded();
 
   expect(get().connections[localId]).toMatchObject({ ended: true, removedByHost: true });
 });
@@ -377,8 +388,8 @@ test("a guest never sends a snapshot: only the host's socket can answer snapshot
   const { cb } = captureCallbacks();
   await get().joinSession("m1", () => {});
 
-  expect(host.onSnapshotRequest).toBeTypeOf("function");
-  expect(cb().onSnapshotRequest).toBeUndefined();
+  await expect(host.onSnapshotRequest()).resolves.toBe("screen of pty-1");
+  expect(cb()).not.toHaveProperty("onSnapshotRequest");
 });
 
 test("the connection's reconnecting flag follows its socket", async () => {

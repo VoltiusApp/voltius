@@ -166,7 +166,7 @@ function makeCallbacks(localSessionId: string, set: any, get: any) {
           delete next[localSessionId];
           return { connections: next };
         }
-        return { connections: { ...s.connections, [localSessionId]: { ...existing, ended: true, removedByHost: reason === "removed" } } };
+        return { connections: { ...s.connections, [localSessionId]: { ...existing, ended: true, removedByHost: existing.removedByHost || reason === "removed" } } };
       });
     },
   };
