@@ -238,7 +238,7 @@ function LibraryPanel({ library, onLibrary, form, onForm, sessionId, session, co
         />
       </div>
       {library === "history" ? <QueryHistoryList {...list} /> : <SavedQueryList {...list} onForm={onForm} />}
-      <SlideOver open={!!form} className="z-20 flex flex-col bg-(--t-bg-card)">
+      <SlideOver open={!!form} className="flex flex-col bg-(--t-bg-card)">
         {form && (
           <>
             <SlideOverHeader icon="lucide:bookmark-plus" title={savedQueryFormTitle(t, form)} onBack={closeForm} />
@@ -673,7 +673,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
           </div>
         )}
       />
-      <SlideOver open={!!review} className="z-20 flex flex-col bg-(--t-bg-card)">
+      <SlideOver open={!!review} className="flex flex-col bg-(--t-bg-card)">
         {review && (
           <>
             <SlideOverHeader
