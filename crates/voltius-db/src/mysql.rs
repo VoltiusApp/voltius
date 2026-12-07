@@ -170,11 +170,27 @@ impl Driver for Mysql {
 }
 
 fn column(c: &mysql_async::Column) -> Column {
-    let debug = format!("{:?}", c.column_type());
-    let type_name = debug.trim_start_matches("MYSQL_TYPE_");
     Column {
         name: c.name_str().into_owned(),
-        type_name: type_name.to_ascii_lowercase(),
+        type_name: type_name(c),
+    }
+}
+
+// The wire type is the same for TEXT and BLOB, CHAR and BINARY: only the charset tells them apart.
+fn type_name(c: &mysql_async::Column) -> String {
+    use ColumnType::*;
+    let binary = c.character_set() == BINARY_CHARSET;
+    match c.column_type() {
+        MYSQL_TYPE_TINY_BLOB | MYSQL_TYPE_BLOB | MYSQL_TYPE_MEDIUM_BLOB | MYSQL_TYPE_LONG_BLOB
+            if !binary =>
+        {
+            "text".into()
+        }
+        MYSQL_TYPE_STRING if binary => "binary".into(),
+        MYSQL_TYPE_VAR_STRING | MYSQL_TYPE_VARCHAR if binary => "varbinary".into(),
+        other => format!("{other:?}")
+            .trim_start_matches("MYSQL_TYPE_")
+            .to_ascii_lowercase(),
     }
 }
 
@@ -258,5 +274,27 @@ impl From<mysql_async::Error> for DbError {
             _ => DbErrorKind::Other,
         };
         DbError::from_chain(kind, &e)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(column_type: ColumnType, charset: u16) -> String {
+        type_name(&mysql_async::Column::new(column_type).with_character_set(charset))
+    }
+
+    #[test]
+    fn charset_splits_text_from_binary() {
+        use ColumnType::*;
+        const UTF8MB4: u16 = 45;
+        assert_eq!(named(MYSQL_TYPE_BLOB, UTF8MB4), "text");
+        assert_eq!(named(MYSQL_TYPE_LONG_BLOB, UTF8MB4), "text");
+        assert_eq!(named(MYSQL_TYPE_BLOB, BINARY_CHARSET), "blob");
+        assert_eq!(named(MYSQL_TYPE_VAR_STRING, UTF8MB4), "var_string");
+        assert_eq!(named(MYSQL_TYPE_VAR_STRING, BINARY_CHARSET), "varbinary");
+        assert_eq!(named(MYSQL_TYPE_STRING, BINARY_CHARSET), "binary");
+        assert_eq!(named(MYSQL_TYPE_LONG, BINARY_CHARSET), "long");
     }
 }
