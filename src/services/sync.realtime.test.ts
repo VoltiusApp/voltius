@@ -49,12 +49,13 @@ import {
 } from "./sync";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
+import { useTeamStore, type TeamMember } from "@/stores/teamStore";
 import { setVaultKey } from "@/services/vault";
 import { UnreachableError } from "@/services/reachability";
 
 function jwt(): string {
   const b64 = (o: unknown) => btoa(JSON.stringify(o));
-  return `${b64({ alg: "none" })}.${b64({ exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
+  return `${b64({ alg: "none" })}.${b64({ sub: "me", exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
 }
 
 const unreachable: Connect = async () => { throw new UnreachableError("error sending request"); };
@@ -281,6 +282,35 @@ test("every stream that opens lists the shared sessions, Pro or not", async () =
   await vi.dynamicImportSettled();
   expect(h.connects).toHaveLength(2);
   expect(sessionLists()).toBe(2);
+});
+
+async function openStreamWithMembers(online: string[] | null) {
+  const member = (user_id: string, is_online: boolean) => ({ user_id, is_online }) as unknown as TeamMember;
+  useTeamStore.setState({ membersByTeam: { t1: [member("me", false), member("a", false), member("b", true)] } });
+  h.appFetch.mockImplementation(async (url: string) => {
+    if (!String(url).endsWith("/v1/presence")) return new Response(emptyAnswer(String(url)), { status: 200 });
+    return online ? new Response(JSON.stringify({ online }), { status: 200 }) : new Response("", { status: 404 });
+  });
+  h.connect = staysOpen;
+
+  startRealtimeSync();
+  for (let i = 0; i < 5; i++) {
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.dynamicImportSettled();
+  }
+  return Object.fromEntries(useTeamStore.getState().membersByTeam.t1.map((m) => [m.user_id, m.is_online]));
+}
+
+test("catch up patches member presence from the server", async () => {
+  expect(await openStreamWithMembers(["a"])).toMatchObject({ a: true, b: false });
+});
+
+test("catch up leaves my own row alone", async () => {
+  expect(await openStreamWithMembers(["a", "b"])).toEqual({ me: true, a: true, b: true });
+});
+
+test("an old server without presence keeps todays behaviour", async () => {
+  expect(await openStreamWithMembers(null)).toEqual({ me: true, a: false, b: true });
 });
 
 test("a paused device opens no stream", async () => {

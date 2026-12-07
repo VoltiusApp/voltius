@@ -61,6 +61,7 @@
       "stop": "Ukončit",
       "leave": "Opustit",
       "waitingForKey": "Čeká se na hostitele…",
+      "reconnecting": "Znovu se připojuje…",
       "keyFailed": "Hostitel nesdílel klíč",
       "typingNeedsControl": "Pouze sledujete. Pro psaní požádejte o ovládání.",
       "typingEnded": "Tato sdílená relace skončila."

@@ -5,7 +5,7 @@ import { serialMerge } from "@/services/serialMerge";
 import { forgetMergedRemoteBlobs, settledBlobs } from "@/services/settledBlobs";
 import { remoteSources, type RemoteSourceFailure } from "@/services/remoteSources";
 import { useSubscriptionStore, type LoadSource } from "@/stores/subscriptionStore";
-import { getJwt, getServerUrl, isJwtExpiredOrExpiring, refreshAccessToken } from "@/services/authTokens";
+import { currentJwt, getServerUrl, refreshAccessToken } from "@/services/authTokens";
 import { fetchAuthRateLimited } from "@/services/authFetch";
 import { getVaultKey, unlockVaultIfNeeded } from "@/services/vault";
 import { isServerMode } from "@/services/account";
@@ -1501,15 +1501,10 @@ export async function handleRealtimeEvent(eventData: string, myDeviceId: string)
 }
 
 async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onData: () => void }): Promise<void> {
-  const [serverUrl, storedJwt, myDeviceId] = await Promise.all([
-    getServerUrl(),
-    getJwt(),
-    getDeviceId(),
-  ]);
+  const [serverUrl, myDeviceId] = await Promise.all([getServerUrl(), getDeviceId()]);
   if (!serverUrl) return;
 
-  let jwt = storedJwt;
-  if (!jwt || isJwtExpiredOrExpiring(jwt)) jwt = await tryRefreshJwt();
+  const jwt = await currentJwt(tryRefreshJwt);
   if (!jwt) return;
 
   _cloudActive = true;
@@ -1537,6 +1532,7 @@ async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onD
       const entries = await fetchCurrentConnectionUsage();
       useConnectionPresenceStore.getState().setSnapshot(entries);
     })().catch(logFailure("connection presence snapshot"));
+    seedMemberPresence(serverUrl).catch(logFailure("member presence snapshot"));
   };
 
   const parser = new SseDataLineParser();
@@ -1575,6 +1571,16 @@ async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onD
     _listeners.forEach((fn) => fn());
     setMyPresence(false);
   }
+}
+
+/** Presence events only say who changed; this sets every loaded teammate row once per stream. An old server answers 404. */
+async function seedMemberPresence(serverUrl: string): Promise<void> {
+  const res = await fetchWithAuth(`${serverUrl}/v1/presence`, { method: "GET" });
+  if (!res.ok) return;
+  const { online } = (await res.json()) as { online: string[] };
+  const { getMyUserId } = await import("@/services/teamService");
+  const myUserId = await getMyUserId();
+  if (myUserId) useTeamStore.getState().setTeammatesOnline(new Set(online), myUserId);
 }
 
 /** Presence events only carry other members — the server never tells us about

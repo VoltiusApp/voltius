@@ -93,6 +93,13 @@ export function MultiplayerBar({ localSessionId, touch }: MultiplayerBarProps) {
               )}
             </span>
           </>
+        ) : mpState.reconnecting ? (
+          <>
+            <StatusDot tone="connecting" motion="pulse" />
+            <span role="status" className="text-xs font-medium" style={{ color: "var(--t-text-secondary)" }}>
+              {t("terminal.multiplayerBar.reconnecting")}
+            </span>
+          </>
         ) : (
           <>
             <StatusDot tone="accent" motion="pulse" />
