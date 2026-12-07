@@ -1556,11 +1556,22 @@
         "updateBadge": "güncelleme var",
         "requiresVersion": "v{{version}} veya üstü gerekir"
       },
+      "installFromFile": {
+        "button": "Dosyadan yükle",
+        "title": "manifest.json ve index.js içeren bir .zip dosyasından eklenti yükle",
+        "localNote": "Bu eklenti bu cihazdaki bir dosyadan geliyor. Hiçbir pazar yeri onu denetlemedi ve senkronizasyon onu diğer cihazlarınıza yüklemez.",
+        "replaces": "Yüklü olan {{name}} (v{{version}}) eklentisinin yerini alır."
+      },
       "install": {
         "integrityFailed": "Eklenti paketi bütünlük denetimini geçemedi — kurulum engellendi.",
         "alreadyInstalling": "Bu eklenti zaten kuruluyor — Ayarlar › Eklentiler bölümüne bakın.",
         "failed": "Eklenti kurulamadı.",
-        "versionUnsupported": "Bu eklenti {{version}} veya üstü bir uygulama sürümü gerektirir."
+        "versionUnsupported": "Bu eklenti {{version}} veya üstü bir uygulama sürümü gerektirir.",
+        "bundle": {
+          "unreadable": "Bu dosya bir eklenti paketi değil. Kökünde manifest.json ve index.js bulunan bir .zip kullanın. ({{reason}})",
+          "badManifest": "Eklentinin manifest.json dosyası geçersiz: {{reason}}",
+          "badId": "\"{{id}}\" eklenti kimliğine izin verilmiyor. Bir harf veya rakamla başlayan küçük harfler, rakamlar, noktalar, tireler ve alt çizgiler kullanın."
+        }
       },
       "deepLinkInstall": {
         "title": "Bu eklenti kurulsun mu?",

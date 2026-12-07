@@ -902,11 +902,22 @@
         "updateBadge": "有可用更新",
         "requiresVersion": "需要 v{{version}} 或更高版本"
       },
+      "installFromFile": {
+        "button": "从文件安装",
+        "title": "从包含 manifest.json 和 index.js 的 .zip 安装插件",
+        "localNote": "此插件来自本设备上的文件。没有任何插件市场审核过它，同步也不会把它安装到你的其他设备上。",
+        "replaces": "它会替换已安装的 {{name}}（v{{version}}）。"
+      },
       "install": {
         "integrityFailed": "插件包未通过完整性校验——已阻止安装。",
         "alreadyInstalling": "该插件正在安装中——请查看“设置 › 插件”。",
         "failed": "安装插件失败。",
-        "versionUnsupported": "此插件需要应用版本 {{version}} 或更高版本。"
+        "versionUnsupported": "此插件需要应用版本 {{version}} 或更高版本。",
+        "bundle": {
+          "unreadable": "此文件不是插件包。请使用根目录包含 manifest.json 和 index.js 的 .zip 文件。（{{reason}}）",
+          "badManifest": "插件的 manifest.json 无效：{{reason}}",
+          "badId": "不允许使用插件 ID“{{id}}”。请使用小写字母、数字、点、短横线和下划线，并以字母或数字开头。"
+        }
       },
       "deepLinkInstall": {
         "title": "安装此插件？",

@@ -8098,6 +8098,7 @@ dependencies = [
  "windows-sys 0.101.0",
  "x25519-dalek",
  "zeroize",
+ "zip",
 ]
 
 [[package]]

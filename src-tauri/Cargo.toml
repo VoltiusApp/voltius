@@ -57,6 +57,7 @@ tauri-plugin-log = "2"
 voltius-diagnostics = { path = "../crates/voltius-diagnostics" }
 voltius-crypto = { path = "../crates/voltius-crypto" }
 voltius-db = { path = "../crates/voltius-db" }
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 hkdf = "0.13"
 hmac = "0.13"
 snow = "0.10"

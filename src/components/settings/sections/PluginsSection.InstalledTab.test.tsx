@@ -234,3 +234,15 @@ test("an organization-installed plugin shows the organization badge and a locked
     usePolicyStore.setState({ machine: { policy: {}, defaults: {} } });
   }
 });
+
+test("Install from file is locked when installs are turned off", async () => {
+  const { usePolicyStore } = await import("@/stores/policyStore");
+  usePolicyStore.setState({ machine: { policy: { "plugins.allowInstall": false }, defaults: {} } });
+  try {
+    render(<InstalledTab />);
+    const button = screen.getByText("settings.plugins.installFromFile.button").closest("button")!;
+    expect(button.closest("fieldset[disabled]")).toBeTruthy();
+  } finally {
+    usePolicyStore.setState({ machine: { policy: {}, defaults: {} } });
+  }
+});

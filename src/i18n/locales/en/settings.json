@@ -1056,11 +1056,22 @@
         "updateBadge": "update available",
         "requiresVersion": "Requires v{{version}} or later"
       },
+      "installFromFile": {
+        "button": "Install from file",
+        "title": "Install a plugin from a .zip that holds manifest.json and index.js",
+        "localNote": "This plugin comes from a file on this device. No marketplace has checked it, and sync won't install it on your other devices.",
+        "replaces": "It replaces the installed {{name}} (v{{version}})."
+      },
       "install": {
         "integrityFailed": "Plugin bundle failed its integrity check — install blocked.",
         "alreadyInstalling": "This plugin is already being installed — check Settings › Plugins.",
         "failed": "Failed to install plugin.",
-        "versionUnsupported": "This plugin requires app version {{version}} or later."
+        "versionUnsupported": "This plugin requires app version {{version}} or later.",
+        "bundle": {
+          "unreadable": "This file isn't a plugin bundle. Use a .zip with manifest.json and index.js at its root. ({{reason}})",
+          "badManifest": "The plugin's manifest.json is invalid: {{reason}}",
+          "badId": "The plugin id \"{{id}}\" isn't allowed. Use lowercase letters, digits, dots, dashes and underscores, starting with a letter or digit."
+        }
       },
       "deepLinkInstall": {
         "title": "Install this plugin?",
