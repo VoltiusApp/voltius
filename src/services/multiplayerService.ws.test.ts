@@ -452,7 +452,7 @@ test("the host answers snapshot request with a reset and serialized state", asyn
 
   await fire({ type: "snapshot_request" });
 
-  const frame = JSON.parse(MockWS.last.sent.at(-1)!);
+  const frame = JSON.parse(MockWS.last.sent[MockWS.last.sent.length - 1]);
   expect(frame.type).toBe("snapshot");
   expect(new TextDecoder().decode(await decryptData(k, frame.data))).toBe("\x1bc\x1b[1mstate");
 });
