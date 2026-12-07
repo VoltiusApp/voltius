@@ -123,7 +123,13 @@ pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
             .on_new_window(|_, _| NewWindowResponse::Deny)
             .build();
             match window {
-                Ok(window) => NewWindowResponse::Create { window },
+                Ok(window) => {
+                    #[cfg(target_os = "linux")]
+                    if let Err(e) = crate::undecorated_resize::attach(&window) {
+                        log::warn!("adding resize edges to a terminal window failed: {e}");
+                    }
+                    NewWindowResponse::Create { window }
+                }
                 Err(e) => {
                     log::warn!("opening a terminal window failed: {e}");
                     NewWindowResponse::Deny
@@ -140,6 +146,8 @@ pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
             settings.set_javascript_can_open_windows_automatically(true);
         }
     })?;
+    #[cfg(target_os = "linux")]
+    crate::undecorated_resize::attach(&main)?;
     #[cfg(target_os = "macos")]
     main.with_webview(|view| unsafe {
         use objc2::{msg_send, runtime::AnyObject};
