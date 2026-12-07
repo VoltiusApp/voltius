@@ -36,7 +36,7 @@ function VarInput({ variable, value, onChange }: VarInputProps) {
           style={{
             background: value === "true" ? "var(--t-accent)" : "var(--t-bg-input)",
             borderColor: value === "true" ? "var(--t-accent)" : "var(--t-border)",
-            color: value === "true" ? "var(--t-tab-active-text)" : "var(--t-text-muted)",
+            color: value === "true" ? "var(--t-on-accent)" : "var(--t-text-muted)",
           }}
         >
           <Icon
