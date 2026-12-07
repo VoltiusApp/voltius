@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/services/http", () => ({ appFetch: h.appFetch }));
 vi.mock("@/services/teamDataManager", () => ({ onTeamLogin: vi.fn(async () => {}) }));
 
-import { mergeRemotesInto, replaceWithPayloads, syncOnLoginReplace, ENTITY_FILES } from "./sync";
+import { getSyncState, mergeRemotesInto, replaceWithPayloads, syncOnLogin, syncOnLoginReplace, ENTITY_FILES } from "./sync";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { setVaultKey } from "@/services/vault";
@@ -108,6 +108,19 @@ test("replace_flow_shared: replacing with given payloads keeps only them and the
   expect(JSON.parse((imports[0] as unknown as { files: Record<string, string> }).files["connections.json"]).map((e: { id: string }) => e.id)).toEqual(["r"]);
   expect(h.appFetch.mock.calls.some(([url]) => String(url).includes("/v1/sync/"))).toBe(false);
 });
+
+test.each([["launch", syncOnLogin], ["replacing login", syncOnLoginReplace]])(
+  "a free account with no team never asks for a personal blob on %s",
+  async (_, login) => {
+    useSubscriptionStore.setState({ isPro: false });
+    serve();
+
+    await login();
+
+    expect(h.appFetch.mock.calls.filter(([url]) => String(url).includes("/v1/sync/"))).toEqual([]);
+    expect(getSyncState().status).not.toBe("error");
+  },
+);
 
 // #1080: a pre-0.90 build syncs a database host back as "ssh" without its settings, under the same clocks.
 const dbSettings = { engine: "postgres", database: "shop" };

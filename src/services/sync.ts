@@ -261,6 +261,14 @@ function isPaymentRequired(error: unknown): boolean {
   return error instanceof Error && (error.message.includes("402") || error.message.includes("Payment Required"));
 }
 
+// Free-tier accounts have no personal blob: a login only sets up the teams they belong to.
+async function setUpTeamsOnly(): Promise<boolean> {
+  if (!(await loadTeamsForCurrentUser())) return false;
+  await completeTeamLoginSetup();
+  setState("success");
+  return true;
+}
+
 async function loadTeamsForCurrentUser(): Promise<boolean> {
   await useTeamStore.getState().loadTeams().catch(logFailure("loadTeams"));
   return useTeamStore.getState().teams.length > 0;
@@ -926,9 +934,8 @@ export async function syncOnLoginReplace(): Promise<void> {
   try {
     await unlockVaultIfNeeded();
 
-    if (!useSubscriptionStore.getState().isPro && await loadTeamsForCurrentUser()) {
-      await completeTeamLoginSetup();
-      setState("success");
+    if (!useSubscriptionStore.getState().isPro) {
+      await setUpTeamsOnly();
       return;
     }
 
@@ -942,11 +949,7 @@ export async function syncOnLoginReplace(): Promise<void> {
 
     setSynced();
   } catch (e) {
-    if (isPaymentRequired(e) && await loadTeamsForCurrentUser()) {
-      await completeTeamLoginSetup();
-      setState("success");
-      return;
-    }
+    if (isPaymentRequired(e) && await setUpTeamsOnly()) return;
     reportFailure(e);
   }
 }
@@ -958,9 +961,8 @@ export async function syncOnLogin(): Promise<void> {
   try {
     await unlockVaultIfNeeded();
 
-    if (!useSubscriptionStore.getState().isPro && await loadTeamsForCurrentUser()) {
-      await completeTeamLoginSetup();
-      setState("success");
+    if (!useSubscriptionStore.getState().isPro) {
+      await setUpTeamsOnly();
       return;
     }
 
@@ -978,11 +980,7 @@ export async function syncOnLogin(): Promise<void> {
 
     setSynced();
   } catch (e) {
-    if (isPaymentRequired(e) && await loadTeamsForCurrentUser()) {
-      await completeTeamLoginSetup();
-      setState("success");
-      return;
-    }
+    if (isPaymentRequired(e) && await setUpTeamsOnly()) return;
     _loginSyncOwed = isUnreachable(e);
     reportFailure(e);
   }
