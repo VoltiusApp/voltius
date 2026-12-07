@@ -11,9 +11,11 @@ vi.mock("@/services/authFetch", async (orig) => ({ ...(await orig<object>()), fe
 import {
   openWebSocket,
   appendSessionOutputBuffer,
+  decryptData,
   drainSessionOutputBuffer,
   encryptData,
   importSessionKey,
+  RECONNECTING_NOTICE_MS,
 } from "./multiplayerService";
 
 class MockWS {
@@ -441,4 +443,64 @@ test("the host sends initial snapshot only on the first open", async () => {
 
   expect(first.sent).toHaveLength(1);
   expect(MockWS.last.sent).toHaveLength(0);
+});
+
+test("the host answers snapshot request with a reset and serialized state", async () => {
+  const k = await key();
+  const cb = { ...noopCallbacks(), onSnapshotRequest: vi.fn(async () => "\x1b[1mstate") };
+  openWebSocket("https://s", "sid", "jwt", k, cb);
+
+  await fire({ type: "snapshot_request" });
+
+  const frame = JSON.parse(MockWS.last.sent.at(-1)!);
+  expect(frame.type).toBe("snapshot");
+  expect(new TextDecoder().decode(await decryptData(k, frame.data))).toBe("\x1bc\x1b[1mstate");
+});
+
+test("a guest never sends a snapshot", async () => {
+  openWebSocket("https://s", "sid", "jwt", await key(), noopCallbacks());
+
+  await fire({ type: "snapshot_request" });
+
+  expect(MockWS.last.sent).toEqual([]);
+});
+
+test("reconnecting shows only after 3 seconds and clears on reopen", async () => {
+  const cb = { ...noopCallbacks(), onReconnecting: vi.fn() };
+  await openAdmitted(cb);
+
+  MockWS.last.drop(1012);
+  await nextSocketAfter(500);
+  await MockWS.last.admit();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(cb.onReconnecting).not.toHaveBeenCalled();
+
+  MockWS.last.drop(1012);
+  await vi.advanceTimersByTimeAsync(RECONNECTING_NOTICE_MS - 1);
+  expect(cb.onReconnecting).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(cb.onReconnecting).toHaveBeenLastCalledWith(true);
+
+  await MockWS.last.admit();
+  expect(cb.onReconnecting).toHaveBeenLastCalledWith(false);
+  expect(cb.onReconnecting).toHaveBeenCalledTimes(2);
+});
+
+test("a guest shows reconnecting 3 seconds after host away and clears on host back", async () => {
+  const cb = { ...noopCallbacks(), onReconnecting: vi.fn() };
+  await openAdmitted(cb);
+
+  await fire({ type: "host_away" });
+  await vi.advanceTimersByTimeAsync(1_000);
+  await fire({ type: "host_back" });
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(cb.onReconnecting).not.toHaveBeenCalled();
+
+  await fire({ type: "host_away" });
+  await vi.advanceTimersByTimeAsync(RECONNECTING_NOTICE_MS);
+  expect(cb.onReconnecting).toHaveBeenLastCalledWith(true);
+
+  await fire({ type: "host_back" });
+  expect(cb.onReconnecting).toHaveBeenLastCalledWith(false);
+  expect(cb.onReconnecting).toHaveBeenCalledTimes(2);
 });

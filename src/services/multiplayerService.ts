@@ -52,6 +52,10 @@ export interface SessionCallbacks {
   onKeyRequest?: (userId: string) => void;
   /** Guest: the host has wrapped the key for me; `my-key` now returns it. */
   onKeyReady?: () => void;
+  /** Host: the terminal's serialized state, sent so the server can redraw every guest. */
+  onSnapshotRequest?: () => Promise<string | null>;
+  /** True once the server, or for a guest the host, has been gone for a few seconds; false when back. */
+  onReconnecting?: (reconnecting: boolean) => void;
 }
 
 // ─── XChaCha20-Poly1305 helpers ───────────────────────────────────────────────
@@ -483,7 +487,9 @@ export interface MultiplayerConnection {
 const RETRY_CLOSE_CODES = new Set([1001, 1005, 1006, 1012]);
 const RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000, 10_000];
 const GIVE_UP_AFTER_MS = 60_000;
-const terminalReset = new TextEncoder().encode("\x1bc");
+export const RECONNECTING_NOTICE_MS = 3_000;
+const TERMINAL_RESET = "\x1bc";
+const terminalReset = new TextEncoder().encode(TERMINAL_RESET);
 
 function retryDelay(attempt: number): number {
   return RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)] * (0.8 + Math.random() * 0.4);
@@ -504,6 +510,31 @@ async function sessionGone(serverUrl: string, sessionId: string, inviteToken?: s
   }
 }
 
+type NoticeSource = "server" | "host";
+
+/** Reports true once any source has been down for RECONNECTING_NOTICE_MS, false when none is. */
+function delayedNotice(report: (on: boolean) => void = () => {}) {
+  const timers = new Map<NoticeSource, ReturnType<typeof setTimeout>>();
+  const raised = new Set<NoticeSource>();
+  const clear = (source: NoticeSource) => {
+    clearTimeout(timers.get(source));
+    timers.delete(source);
+    if (raised.delete(source) && raised.size === 0) report(false);
+  };
+  return {
+    raise: (source: NoticeSource) => {
+      if (timers.has(source) || raised.has(source)) return;
+      timers.set(source, setTimeout(() => {
+        timers.delete(source);
+        raised.add(source);
+        if (raised.size === 1) report(true);
+      }, RECONNECTING_NOTICE_MS));
+    },
+    clear,
+    clearAll: () => { clear("server"); clear("host"); },
+  };
+}
+
 export function openWebSocket(
   serverUrl: string,
   sessionId: string,
@@ -515,6 +546,7 @@ export function openWebSocket(
 ): MultiplayerConnection {
   // Frames that arrive before a pending key resolves wait on it in arrival order.
   const key = Promise.resolve(sessionKey);
+  const notice = delayedNotice(callbacks.onReconnecting);
 
   const socketUrl = (token: string) =>
     serverUrl.replace(/^https?/, (m) => (m === "https" ? "wss" : "ws"))
@@ -535,6 +567,7 @@ export function openWebSocket(
   const stop = () => {
     ended = true;
     clearTimeout(retryTimer);
+    notice.clearAll();
   };
 
   const endSession = () => {
@@ -565,6 +598,7 @@ export function openWebSocket(
   const admitted = () => {
     attempt = 0;
     downSince = null;
+    notice.clearAll();
     redrawNextOutput = everAdmitted;
     everAdmitted = true;
   };
@@ -573,6 +607,10 @@ export function openWebSocket(
     if (ws?.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(obj));
     }
+  };
+
+  const sendSealed = async (type: "output" | "input" | "snapshot", data: Uint8Array) => {
+    send({ type, data: await encryptData(await key, data) });
   };
 
   const handle = async (msg: Record<string, unknown>) => {
@@ -613,6 +651,17 @@ export function openWebSocket(
       case "key_ready":
         callbacks.onKeyReady?.();
         break;
+      case "host_away":
+        notice.raise("host");
+        break;
+      case "host_back":
+        notice.clear("host");
+        break;
+      case "snapshot_request": {
+        const state = await callbacks.onSnapshotRequest?.();
+        if (state != null) await sendSealed("snapshot", new TextEncoder().encode(TERMINAL_RESET + state));
+        break;
+      }
     }
   };
 
@@ -621,14 +670,11 @@ export function openWebSocket(
     ws = socket;
     let admittedHere = false;
 
-    // Only the first socket carries the pre-share scrollback.
+    // Only the first socket carries the pre-share scrollback; a rejoin is redrawn by `snapshot_request`.
     socket.onopen = async () => {
       const snapshot = pendingSnapshot;
       pendingSnapshot = undefined;
-      if (snapshot && snapshot.length > 0) {
-        const encrypted = await encryptData(await key, snapshot);
-        socket.send(JSON.stringify({ type: "output", data: encrypted }));
-      }
+      if (snapshot && snapshot.length > 0) await sendSealed("output", snapshot);
     };
 
     socket.onmessage = async (event) => {
@@ -651,6 +697,7 @@ export function openWebSocket(
         endSession();
         return;
       }
+      notice.raise("server");
       downSince ??= Date.now();
       if (admittedHere) scheduleRetry();
       else void afterFailedAttempt();
@@ -660,14 +707,8 @@ export function openWebSocket(
   connect(jwt);
 
   return {
-    sendOutput: async (data) => {
-      const encrypted = await encryptData(await key, data);
-      send({ type: "output", data: encrypted });
-    },
-    sendInput: async (data) => {
-      const encrypted = await encryptData(await key, data);
-      send({ type: "input", data: encrypted });
-    },
+    sendOutput: (data) => sendSealed("output", data),
+    sendInput: (data) => sendSealed("input", data),
     requestControl: () => send({ type: "request_control" }),
     grantControl: (targetUserId) => send({ type: "grant_control", target_user_id: targetUserId }),
     revokeControl: () => send({ type: "revoke_control" }),

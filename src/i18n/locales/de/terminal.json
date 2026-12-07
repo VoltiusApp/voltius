@@ -57,6 +57,7 @@
       "stop": "Beenden",
       "leave": "Verlassen",
       "waitingForKey": "Warte auf den Host…",
+      "reconnecting": "Wird neu verbunden…",
       "keyFailed": "Der Host hat den Schlüssel nicht geteilt",
       "typingNeedsControl": "Du schaust zu. Fordere die Steuerung an, um zu tippen.",
       "typingEnded": "Diese geteilte Sitzung ist beendet."

@@ -3,6 +3,7 @@ import { useEffect, useCallback } from "react";
 import { Terminal, type IBufferCell, type IBufferLine, type IDisposable } from "@xterm/xterm";
 import { claimWebglRenderer } from "@/utils/webglAddon";
 import { SearchAddon, type ISearchOptions } from "@xterm/addon-search";
+import { SerializeAddon } from "@xterm/addon-serialize";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { onSshOutput, onSshClosed, onSshCwd, onSshMuxMode, sshSetOutputPaused, sshSetTerminalColors } from "@/services/ssh";
 import { createOutputFlow, type OutputFlow } from "@/components/terminal/outputFlow";
@@ -621,6 +622,21 @@ export function readTerminalSnapshot(sessionId: string, maxLines = 200): string 
     lines.push(buffer.getLine(i)?.translateToString(true) ?? "");
   }
   return lines.join("\n");
+}
+
+const serializers = new WeakMap<Terminal, SerializeAddon>();
+
+/** The session's screen, scrollback and modes as escape sequences that redraw it, or null when no terminal is cached. */
+export function serializeTerminal(sessionId: string): string | null {
+  const terminal = terminalCache.get(sessionId)?.terminal;
+  if (!terminal) return null;
+  let addon = serializers.get(terminal);
+  if (!addon) {
+    addon = new SerializeAddon();
+    terminal.loadAddon(addon);
+    serializers.set(terminal, addon);
+  }
+  return addon.serialize();
 }
 
 /**

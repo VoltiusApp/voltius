@@ -371,3 +371,22 @@ test("a guest never writes relayed input into a local session, even from the con
   expect(get().connections[localId].controlHolder).toBe("u2");
   expect(io.sendSessionInput).not.toHaveBeenCalled();
 });
+
+test("a guest never sends a snapshot: only the host's socket can answer snapshot_request", async () => {
+  const host = await shareAsHost("pty-1");
+  const { cb } = captureCallbacks();
+  await get().joinSession("m1", () => {});
+
+  expect(host.onSnapshotRequest).toBeTypeOf("function");
+  expect(cb().onSnapshotRequest).toBeUndefined();
+});
+
+test("the connection's reconnecting flag follows its socket", async () => {
+  const { cb } = captureCallbacks();
+  const localId = await get().joinSession("m1", () => {});
+
+  cb().onReconnecting(true);
+  expect(get().connections[localId].reconnecting).toBe(true);
+  cb().onReconnecting(false);
+  expect(get().connections[localId].reconnecting).toBe(false);
+});

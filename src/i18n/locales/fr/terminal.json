@@ -59,6 +59,7 @@
       "stop": "Arrêter",
       "leave": "Quitter",
       "waitingForKey": "En attente de l'hôte…",
+      "reconnecting": "Reconnexion…",
       "keyFailed": "L'hôte n'a pas partagé la clé",
       "typingNeedsControl": "Vous observez. Demandez le contrôle pour écrire.",
       "typingEnded": "Cette session partagée est terminée."

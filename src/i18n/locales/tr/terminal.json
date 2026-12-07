@@ -57,6 +57,7 @@
       "stop": "Durdur",
       "leave": "Ayrıl",
       "waitingForKey": "Ana bilgisayar bekleniyor…",
+      "reconnecting": "Yeniden bağlanıyor…",
       "keyFailed": "Ana bilgisayar anahtarı paylaşmadı",
       "typingNeedsControl": "İzliyorsunuz. Yazmak için kontrol isteyin.",
       "typingEnded": "Bu paylaşılan oturum sona erdi."
