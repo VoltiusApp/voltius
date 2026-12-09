@@ -9,6 +9,7 @@ import { findPane } from "./tmuxPanes";
 import { createPaneSelection, type Cell } from "./paneSelection";
 
 const MOUSE_MOVE = 32;
+const LEFT_BUTTON = 0;
 
 export interface TerminalClipboardHandle {
   /** Returns false to consume the event, true to let xterm process it,
@@ -42,6 +43,17 @@ export function attachTerminalClipboard(
 ): TerminalClipboardHandle {
   const doc = container.ownerDocument;
   const view = windowOf(doc);
+  let appReceivedDrag = false;
+  let pasteFromApp = false;
+  const pasteFromDesktop = () => {
+    appReceivedDrag = false;
+    pasteFromApp = false;
+  };
+  // Once the desktop clipboard holds fresh text (tmux or micro OSC 52 included), Ctrl+V pastes it.
+  const copyToDesktop = (text: string) => {
+    pasteFromDesktop();
+    return writeClipboard(text);
+  };
   // ── copy-on-select feedback badge ────────────────────────────────────────
   let badgeEl: HTMLDivElement | null = null;
   let badgeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -104,7 +116,7 @@ export function attachTerminalClipboard(
   const core = (term as unknown as {
     _core?: {
       coreService?: { triggerDataEvent(data: string, wasUserInput?: boolean): void };
-      coreMouseService?: { activeProtocol: string; triggerMouseEvent(e: { action: number; ctrl?: boolean }): boolean };
+      coreMouseService?: { activeProtocol: string; triggerMouseEvent(e: { action: number; button: number; ctrl?: boolean }): boolean };
       _selectionService?: { disable(): void; _enabled: boolean };
     };
   })._core;
@@ -122,7 +134,11 @@ export function attachTerminalClipboard(
     mouseService.triggerMouseEvent = (ev) => {
       motionReport = ev.action === MOUSE_MOVE;
       const report = ctrlHandoff ? { ...ev, ctrl: false } : ev;
-      try { return triggerMouseEvent.call(mouseService, report); } finally { motionReport = false; }
+      try {
+        const sent = triggerMouseEvent.call(mouseService, report);
+        if (sent && motionReport && ev.button === LEFT_BUTTON) appReceivedDrag = true;
+        return sent;
+      } finally { motionReport = false; }
     };
     coreService.triggerDataEvent = (data, wasUserInput) =>
       triggerDataEvent.call(coreService, data, !!wasUserInput && !motionReport);
@@ -141,6 +157,7 @@ export function attachTerminalClipboard(
 
   const appHoldsMouse = () => !!mouseService && term.modes.mouseTrackingMode !== "none";
   const dragSelectsText = () => appHoldsMouse() && getToggle("drag-selects-text");
+  const inMouseApp = () => appHoldsMouse() && term.buffer.active.type === "alternate";
 
   const screenRect = () => (term.element?.querySelector(".xterm-screen") ?? container).getBoundingClientRect();
   const cellAt = (e: MouseEvent): Cell | null => {
@@ -225,6 +242,7 @@ export function attachTerminalClipboard(
   const handleMouseDown = (e: MouseEvent) => {
     if (replaying || e.button !== 0) return;
     dragging = true;
+    appReceivedDrag = false;
     paneSelection.clear();
     if (e.ctrlKey && dragSelectsText()) ctrlHandoff = true;
     if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -268,7 +286,7 @@ export function attachTerminalClipboard(
     // selection must NOT touch the clipboard (#50). Explicit Ctrl+Shift+C still
     // copies regardless.
     if (!getToggle("select-to-copy") || !sel) return;
-    writeClipboard(sel).then(
+    copyToDesktop(sel).then(
       () => showBadge(e.clientX, e.clientY),
       logFailure("copy-on-select"),
     );
@@ -279,6 +297,7 @@ export function attachTerminalClipboard(
   view.addEventListener("mouseup", handleMouseUp);
   const handleBlur = () => {
     ctrlHandoff = false;
+    pasteFromDesktop();
     unpark();
   };
   view.addEventListener("blur", handleBlur);
@@ -300,9 +319,15 @@ export function attachTerminalClipboard(
     else hideBadge();
   });
   const paneSelectionResets = [
-    term.onKey(() => paneSelection.clear()),
+    term.onKey(() => {
+      paneSelection.clear();
+      appReceivedDrag = false;
+    }),
     term.onResize(() => paneSelection.clear()),
-    term.buffer.onBufferChange(() => paneSelection.clear()),
+    term.buffer.onBufferChange(() => {
+      paneSelection.clear();
+      pasteFromDesktop();
+    }),
   ];
 
   // ── OSC 52: route remote clipboard writes through our Tauri-aware path; refuse reads ──
@@ -310,7 +335,7 @@ export function attachTerminalClipboard(
   if (opts.osc52) {
     const provider: IClipboardProvider = {
       readText: () => "",
-      writeText: (_selection, text) => writeClipboard(text),
+      writeText: (_selection, text) => copyToDesktop(text),
     };
     clipboardAddon = new ClipboardAddon(undefined, provider);
     term.loadAddon(clipboardAddon);
@@ -319,15 +344,21 @@ export function attachTerminalClipboard(
   const handleKeyEvent = (e: KeyboardEvent): boolean | null => {
     if (!primaryOnly(e) || e.altKey) return null;
     const key = e.key.toLowerCase();
+    const plainCtrl = e.ctrlKey && !e.shiftKey;
+    // An editor can keep a copy or cut in its own clipboard.
+    if (e.type === "keydown" && plainCtrl && (key === "c" || key === "x")) {
+      pasteFromApp = appReceivedDrag && inMouseApp();
+    }
     if (key === "c") {
       const sel = selectionText();
       if (sel) {
-        if (e.type === "keydown") writeClipboard(sel);
+        if (e.type === "keydown") copyToDesktop(sel);
         return false;
       }
       return !e.shiftKey;
     }
     if (key === "v") {
+      if (plainCtrl && pasteFromApp && inMouseApp()) return true;
       e.preventDefault();
       if (e.type === "keydown") void pasteClipboard();
       return false;

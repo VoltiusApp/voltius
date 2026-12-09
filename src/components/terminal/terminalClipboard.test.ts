@@ -76,7 +76,7 @@ function harness(
       if (name === "NONE") _selectionService.enable();
       else _selectionService.disable();
     },
-    triggerMouseEvent(e: { action: number; ctrl?: boolean }) {
+    triggerMouseEvent(e: { action: number; button: number; ctrl?: boolean }) {
       reports.push(e);
       coreService.triggerDataEvent("report", true);
       return true;
@@ -85,7 +85,11 @@ function harness(
 
   // Stand-in for xterm's own reporting listener: it forwards to the app only
   // while a mouse protocol is active, exactly like CoreBrowserTerminal.
-  const drag = (e: MouseEvent) => { if (e.buttons) appEvents.push("mousemove"); };
+  const drag = (e: MouseEvent) => {
+    if (!(e.buttons & 1)) return;
+    appEvents.push("mousemove");
+    coreMouseService.triggerMouseEvent({ action: MOVE, button: LEFT_BUTTON, ctrl: e.ctrlKey });
+  };
   screen.addEventListener("mousedown", () => {
     if (coreMouseService.activeProtocol === "NONE") return;
     appEvents.push("mousedown");
@@ -123,7 +127,7 @@ function harness(
   const clip = attachTerminalClipboard(term, container);
   return {
     term, container, screen, appEvents, selection, clip,
-    report: (action, ctrl) => { coreMouseService.triggerMouseEvent({ action, ctrl }); },
+    report: (action, ctrl) => { coreMouseService.triggerMouseEvent({ action, button: LEFT_BUTTON, ctrl }); },
     reports,
     highlighted: () => decorations.filter((d) => !d.marker.isDisposed).map((d) => ({ line: d.marker.line, x: d.x, width: d.width })),
     nativeEnabled: () => _selectionService._enabled,
@@ -376,31 +380,76 @@ describe("selection inside a split tmux window", () => {
 });
 
 describe("against the real xterm", () => {
+  const coreOf = (term: Terminal) => (term as unknown as {
+    _core: {
+      coreService: { onUserInput(listener: () => void): void };
+      coreMouseService: { triggerMouseEvent(e: object): boolean };
+    };
+  })._core;
+  const report = (term: Terminal, col: number, button: number, action: number) =>
+    coreOf(term).coreMouseService.triggerMouseEvent({ col, row: 0, x: 0, y: 0, button, action, ctrl: false, alt: false, shift: false });
+
+  it("uses the desktop clipboard again after an OSC 52 write or a screen change", async () => {
+    toggles.values["drag-selects-text"] = false;
+    const term = new Terminal({ allowProposedApi: true });
+    const clip = attachTerminalClipboard(term, document.createElement("div"), { osc52: true });
+    const write = (s: string) => new Promise<void>((done) => term.write(s, done));
+    const ctrl = (key: string) => clip.handleKeyEvent(new KeyboardEvent("keydown", { key, ctrlKey: true }));
+    try {
+      await write("\x1b[?1049h\x1b[?1002h\x1b[?1006h");
+      expect(ctrl("v")).toBe(false);
+      report(term, 1, LEFT_BUTTON, MOVE);
+      expect(ctrl("c")).toBe(true);
+      expect(ctrl("v")).toBe(true);
+      await write("\x1b]52;c;" + btoa("editor text") + "\x07");
+      expect(writeClipboard).toHaveBeenCalledWith("editor text");
+      expect(ctrl("v")).toBe(false);
+
+      report(term, 2, LEFT_BUTTON, MOVE);
+      expect(ctrl("x")).toBeNull();
+      expect(ctrl("v")).toBe(true);
+      await write("\x1b[?1049l\x1b[?1049h");
+      expect(ctrl("v")).toBe(false);
+    } finally {
+      clip.dispose();
+      term.dispose();
+    }
+  });
+
+  it("pastes from the desktop after tmux exports a mouse copy, then Ctrl+C interrupts", async () => {
+    toggles.values["drag-selects-text"] = false;
+    const term = new Terminal({ allowProposedApi: true });
+    const clip = attachTerminalClipboard(term, document.createElement("div"), { osc52: true });
+    const write = (s: string) => new Promise<void>((done) => term.write(s, done));
+    const ctrl = (key: string) => clip.handleKeyEvent(new KeyboardEvent("keydown", { key, ctrlKey: true }));
+    try {
+      await write("\x1b[?1049h\x1b[?1002h\x1b[?1006h");
+      report(term, 1, LEFT_BUTTON, MOVE);
+      await write("\x1b]52;c;" + btoa("log line") + "\x07");
+      expect(ctrl("c")).toBe(true);
+      expect(ctrl("v")).toBe(false);
+    } finally {
+      clip.dispose();
+      term.dispose();
+    }
+  });
+
   it("does not count mouse motion reports as user input", async () => {
     const term = new Terminal({ allowProposedApi: true });
     const clip = attachTerminalClipboard(term, document.createElement("div"));
     await new Promise<void>((resolve) => term.write("\x1b[?1003h\x1b[?1006h", resolve));
-    const core = (term as unknown as {
-      _core: {
-        coreService: { onUserInput(listener: () => void): void };
-        coreMouseService: { triggerMouseEvent(e: object): boolean };
-      };
-    })._core;
     const userInput = vi.fn();
-    core.coreService.onUserInput(userInput);
+    coreOf(term).coreService.onUserInput(userInput);
     const sent: string[] = [];
     term.onData((d) => sent.push(d));
-    const report = (col: number, button: number, action: number) =>
-      core.coreMouseService.triggerMouseEvent({ col, row: 0, x: 0, y: 0, button, action, ctrl: false, alt: false, shift: false });
-
-    report(1, NO_BUTTON, MOVE);
+    report(term, 1, NO_BUTTON, MOVE);
     expect(sent).toHaveLength(1);
     expect(userInput).not.toHaveBeenCalled();
-    report(1, LEFT_BUTTON, DOWN);
+    report(term, 1, LEFT_BUTTON, DOWN);
     expect(userInput).toHaveBeenCalledTimes(1);
 
     clip.dispose();
-    report(2, NO_BUTTON, MOVE);
+    report(term, 2, NO_BUTTON, MOVE);
     expect(userInput).toHaveBeenCalledTimes(2);
   });
 });
@@ -424,6 +473,45 @@ describe("paste", () => {
     return { clip, pasted, pasteImage };
   }
   const ctrlV = () => new KeyboardEvent("keydown", { key: "v", ctrlKey: true });
+
+  it.each([false, true])("pastes an app-owned mouse selection with Drag selects text set to %s", async (dragSelectsText) => {
+    toggles.values["drag-selects-text"] = dragSelectsText;
+    const h = harness("drag", "alternate");
+    readClipboard.mockResolvedValue("desktop text");
+    const paste = vi.spyOn(h.term, "paste");
+    try {
+      const drag = { ctrlKey: dragSelectsText };
+      press(h.screen, drag);
+      move({ ...drag, clientX: 90 });
+      release({ ...drag, clientX: 90 });
+      expect(h.appEvents).toEqual(["mousedown", "mousemove", "mouseup"]);
+      expect(h.clip.handleKeyEvent(new KeyboardEvent("keydown", { key: "c", ctrlKey: true }))).toBe(true);
+      press(h.screen);
+      release();
+      expect(h.clip.handleKeyEvent(ctrlV())).toBe(true);
+      expect(writeClipboard).not.toHaveBeenCalled();
+      expect(readClipboard).not.toHaveBeenCalled();
+
+      expect(h.clip.handleKeyEvent(new KeyboardEvent("keydown", { key: "V", ctrlKey: true, shiftKey: true }))).toBe(false);
+      await vi.waitFor(() => expect(paste).toHaveBeenCalledWith("desktop text"));
+      window.dispatchEvent(new Event("blur"));
+      expect(h.clip.handleKeyEvent(ctrlV())).toBe(false);
+    } finally {
+      h.clip.dispose();
+    }
+  });
+
+  it("still pastes from the desktop after an interrupt with no app selection", () => {
+    toggles.values["drag-selects-text"] = false;
+    const h = harness();
+    try {
+      expect(h.clip.handleKeyEvent(new KeyboardEvent("keydown", { key: "c", ctrlKey: true }))).toBe(true);
+      expect(h.clip.handleKeyEvent(ctrlV())).toBe(false);
+      expect(readClipboard).toHaveBeenCalledOnce();
+    } finally {
+      h.clip.dispose();
+    }
+  });
 
   it("pastes clipboard text", async () => {
     const h = pasteHarness("ls -la");
