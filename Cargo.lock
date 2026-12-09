@@ -8091,6 +8091,7 @@ dependencies = [
  "vt100",
  "webkit2gtk",
  "webpki-roots",
+ "webview2-com",
  "windows 0.101.0",
  "windows-future 0.101.0",
  "windows-native-keyring-store",
