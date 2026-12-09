@@ -70,6 +70,8 @@ mod wake;
 mod web_proxy;
 mod webdav;
 #[cfg(windows)]
+mod webview2_recovery;
+#[cfg(windows)]
 mod win_security;
 #[cfg(windows)]
 mod windows_jump_list;
