@@ -148,6 +148,8 @@ pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
     })?;
     #[cfg(target_os = "linux")]
     crate::undecorated_resize::attach(&main)?;
+    #[cfg(windows)]
+    crate::webview2_recovery::attach(&main)?;
     #[cfg(target_os = "macos")]
     main.with_webview(|view| unsafe {
         use objc2::{msg_send, runtime::AnyObject};

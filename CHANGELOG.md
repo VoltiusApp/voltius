@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.93.0] - 2026-12-09
+
+### Added
+
+- Snippets get a variable picker: a button beside Add step, on each script step and in the mobile editor, or Ctrl+Space in the editor. Ask when run… builds a prompt variable from a form, and clicking a prompt variable edits it. New built-in variables: `{{connection.port}}`, `{{connection.os}}`, `{{terminal.cwd}}`, `{{terminal.selection}}`, `{{time}}` and `{{uuid}}`. A target that has no value for one the snippet uses is skipped with a warning instead of getting a half-filled command (#1100).
+- A snippet that is exactly `{{connection.sudo_password}}` types each host's saved sudo password into its own terminal, including every pane of a broadcast split. It only goes into a running command, never to a shell prompt (#1093, #1099).
+- Install a plugin from a local .zip in Settings › Plugins › Installed. It always asks for its permissions, with a note that no marketplace checked it (#1095, #1097).
+- A shared terminal reconnects after a server restart, a crash or a network drop, and picks up the host's current screen (#1103).
+
+### Fixed
+
+- On Windows, Voltius relaunches when its WebView2 browser process exits, instead of showing an empty window that never repaints, as after hours minimized (#1107).
+- On Windows, restoring a minimized window keeps split terminals at their size, instead of squeezing them to one row and wrapping their scrollback at 2 columns (#1102).
+- Free accounts no longer show a sync error on every launch (#1101).
+- A snippet sent to several hosts fills `{{connection.*}}` for each host, instead of using the first host's values everywhere (#1098).
+- Pill labels no longer show through panels that slide in from the right, such as Import from .pgpass (#1096).
+
 ## [0.92.0] - 2026-12-07
 
 ### Added
