@@ -1,6 +1,6 @@
 [package]
 name = "voltius"
-version = "0.92.0"
+version = "0.93.0"
 description = "Open-Source SSH & SFTP Client"
 authors = ["Voltius Contributors"]
 edition = "2021"
