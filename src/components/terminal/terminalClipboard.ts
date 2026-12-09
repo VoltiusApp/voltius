@@ -43,9 +43,15 @@ export function attachTerminalClipboard(
 ): TerminalClipboardHandle {
   const doc = container.ownerDocument;
   const view = windowOf(doc);
+  let appReceivedDrag = false;
   let pasteFromApp = false;
-  const copyToDesktop = (text: string) => {
+  const pasteFromDesktop = () => {
+    appReceivedDrag = false;
     pasteFromApp = false;
+  };
+  // Once the desktop clipboard holds fresh text (tmux or micro OSC 52 included), Ctrl+V pastes it.
+  const copyToDesktop = (text: string) => {
+    pasteFromDesktop();
     return writeClipboard(text);
   };
   // ── copy-on-select feedback badge ────────────────────────────────────────
@@ -124,7 +130,6 @@ export function attachTerminalClipboard(
   let motionReport = false;
   // tmux binds no Ctrl+drag, so a Ctrl drag handed to the app arrives as a plain one.
   let ctrlHandoff = false;
-  let appReceivedDrag = false;
   if (mouseService && coreService && triggerMouseEvent && triggerDataEvent) {
     mouseService.triggerMouseEvent = (ev) => {
       motionReport = ev.action === MOUSE_MOVE;
@@ -292,8 +297,7 @@ export function attachTerminalClipboard(
   view.addEventListener("mouseup", handleMouseUp);
   const handleBlur = () => {
     ctrlHandoff = false;
-    appReceivedDrag = false;
-    pasteFromApp = false;
+    pasteFromDesktop();
     unpark();
   };
   view.addEventListener("blur", handleBlur);
@@ -322,8 +326,7 @@ export function attachTerminalClipboard(
     term.onResize(() => paneSelection.clear()),
     term.buffer.onBufferChange(() => {
       paneSelection.clear();
-      appReceivedDrag = false;
-      pasteFromApp = false;
+      pasteFromDesktop();
     }),
   ];
 
@@ -342,8 +345,7 @@ export function attachTerminalClipboard(
     if (!primaryOnly(e) || e.altKey) return null;
     const key = e.key.toLowerCase();
     const plainCtrl = e.ctrlKey && !e.shiftKey;
-    // An editor can keep a copy or cut in its own clipboard. If it exports
-    // that text with OSC 52, copyToDesktop switches paste back to the desktop.
+    // An editor can keep a copy or cut in its own clipboard.
     if (e.type === "keydown" && plainCtrl && (key === "c" || key === "x")) {
       pasteFromApp = appReceivedDrag && inMouseApp();
     }

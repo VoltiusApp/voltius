@@ -416,6 +416,24 @@ describe("against the real xterm", () => {
     }
   });
 
+  it("pastes from the desktop after tmux exports a mouse copy, then Ctrl+C interrupts", async () => {
+    toggles.values["drag-selects-text"] = false;
+    const term = new Terminal({ allowProposedApi: true });
+    const clip = attachTerminalClipboard(term, document.createElement("div"), { osc52: true });
+    const write = (s: string) => new Promise<void>((done) => term.write(s, done));
+    const ctrl = (key: string) => clip.handleKeyEvent(new KeyboardEvent("keydown", { key, ctrlKey: true }));
+    try {
+      await write("\x1b[?1049h\x1b[?1002h\x1b[?1006h");
+      report(term, 1, LEFT_BUTTON, MOVE);
+      await write("\x1b]52;c;" + btoa("log line") + "\x07");
+      expect(ctrl("c")).toBe(true);
+      expect(ctrl("v")).toBe(false);
+    } finally {
+      clip.dispose();
+      term.dispose();
+    }
+  });
+
   it("does not count mouse motion reports as user input", async () => {
     const term = new Terminal({ allowProposedApi: true });
     const clip = attachTerminalClipboard(term, document.createElement("div"));
