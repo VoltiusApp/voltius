@@ -34,8 +34,7 @@ pub enum AuthType {
     Key,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum ConnectionType {
     #[default]
     Ssh,
@@ -45,6 +44,50 @@ pub enum ConnectionType {
     /// A web UI (HTTP/HTTPS) opened in a webview instead of a terminal.
     Web,
     Database,
+    /// A type from a newer version, written back unchanged so a save never turns it into SSH.
+    Other(String),
+}
+
+impl ConnectionType {
+    const KNOWN: [Self; 6] = [
+        Self::Ssh,
+        Self::Serial,
+        Self::Ftp,
+        Self::Webdav,
+        Self::Web,
+        Self::Database,
+    ];
+
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Ssh => "ssh",
+            Self::Serial => "serial",
+            Self::Ftp => "ftp",
+            Self::Webdav => "webdav",
+            Self::Web => "web",
+            Self::Database => "database",
+            Self::Other(s) => s,
+        }
+    }
+}
+
+impl Serialize for ConnectionType {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for ConnectionType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(deserializer)?;
+        if s.is_empty() {
+            return Err(serde::de::Error::custom("empty connection_type"));
+        }
+        Ok(Self::KNOWN
+            .into_iter()
+            .find(|known| known.as_str() == s)
+            .unwrap_or(Self::Other(s)))
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -319,6 +362,9 @@ pub struct Connection {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub clocks: HashMap<String, String>,
+    /// Fields from a newer version, written back unchanged.
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1360,6 +1406,7 @@ mod tests {
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
             clocks: clocks(),
+            extra: Default::default(),
         }
     }
 
@@ -1574,10 +1621,41 @@ mod tests {
     fn migrate_enum_drops_invalid_values_so_defaults_apply() {
         // Legacy empty/unknown strings must be removed, not deserialized — else the
         // whole connection record would be silently dropped on load.
-        let out =
-            migrate_enums(serde_json::json!({ "auth_type": "", "connection_type": "telnet" }));
+        let out = migrate_enums(serde_json::json!({ "auth_type": "", "connection_type": "" }));
         assert!(!out.contains_key("auth_type"));
         assert!(!out.contains_key("connection_type"));
+
+        let number = migrate_enums(serde_json::json!({ "connection_type": 3 }));
+        assert!(!number.contains_key("connection_type"));
+    }
+
+    #[test]
+    fn migrate_enum_keeps_a_connection_type_from_a_newer_version() {
+        let out = migrate_enums(serde_json::json!({ "connection_type": "rdp" }));
+        assert_eq!(out.get("connection_type").unwrap(), "rdp");
+    }
+
+    #[test]
+    fn newer_connection_type_and_fields_survive_a_load_and_save() {
+        let mut json = serde_json::to_value(sample_connection()).unwrap();
+        json["connection_type"] = "rdp".into();
+        json["rdp"] = serde_json::json!({ "domain": "CORP", "width": 1920 });
+        json["clocks"]["rdp"] = "2026-01-03T00:00:00Z".into();
+
+        let loaded = load_one(json.clone());
+        assert_eq!(loaded.connection_type, ConnectionType::Other("rdp".into()));
+        assert_eq!(loaded.extra.get("rdp"), json.get("rdp"));
+
+        let saved = serde_json::to_value(&loaded).unwrap();
+        assert_eq!(saved["connection_type"], "rdp");
+        assert_eq!(saved["rdp"], json["rdp"]);
+        assert_eq!(saved["clocks"]["rdp"], "2026-01-03T00:00:00Z");
+    }
+
+    #[test]
+    fn known_fields_never_land_in_extra() {
+        let loaded = load_one(serde_json::to_value(sample_connection()).unwrap());
+        assert!(loaded.extra.is_empty(), "{:?}", loaded.extra);
     }
 
     // ── parse_with_migration ────────────────────────────────────────────────

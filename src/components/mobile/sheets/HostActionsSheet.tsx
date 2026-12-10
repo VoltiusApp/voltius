@@ -22,7 +22,7 @@ import { compareStrings } from "@/utils/localeFormat";
 import MoveToFolderSheet from "./MoveToFolderSheet";
 import { SheetActionRow, type SheetAction } from "./SheetActionRow";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
-import { hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, opensTerminal } from "@/utils/connectionType";
+import { hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, newerVersionReason as newerVersionReasonOf, opensTerminal } from "@/utils/connectionType";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { SFTP_ICON } from "@/lib/conceptIcons";
 import { connectionTarget } from "@/services/previewGuard";
@@ -56,7 +56,7 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
   const moveObjectsToFolder = useFolderStore((s) => s.moveObjectsToFolder);
   const moveTargets = useOtherVaultOptions(conn?.vault_id);
   const can = usePermissions();
-  const canConnect = useCanConnect(conn ?? { id: hostId, vault_id: "personal" });
+  const permittedToConnect = useCanConnect(conn ?? { id: hostId, vault_id: "personal" });
   const [mode, setMode] = useState<Mode>("menu");
   const { testing, test } = useDatabaseTest();
 
@@ -67,6 +67,8 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
   const currentVaultId = conn.vault_id ?? "personal";
   const canEdit = can("EDIT_CONNECTIONS", currentVaultId, conn.id);
   const isTeamHost = isTeamVaultId(conn.vault_id);
+  const newerVersionReason = newerVersionReasonOf(conn, t);
+  const canConnect = permittedToConnect && !newerVersionReason;
 
   if (mode === "confirm-delete") {
     return (
@@ -99,9 +101,9 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
   }
 
   const items: SheetAction[] = previewGuarded([
-    ...(canConnect && !isSerial && !fileOnly ? [{ icon: "lucide:terminal", label: t("common.action.connect"), slug: "connect", onTap: () => { closeSheet(); void connect(hostId).catch(console.error); if (opensTerminal(conn)) setTab("terminal"); } }] : []),
+    ...((canConnect || newerVersionReason) && !isSerial && !fileOnly ? [{ icon: "lucide:terminal", label: t("common.action.connect"), slug: "connect", disabledReason: newerVersionReason, onTap: () => { closeSheet(); void connect(hostId).catch(console.error); if (opensTerminal(conn)) setTab("terminal"); } }] : []),
     ...(isDatabaseProtocol(conn) ? [{ icon: testing ? "lucide:loader-circle" : "lucide:plug-zap", label: t("database.form.test"), slug: "test-database", disabled: testing || !canConnect, onTap: () => void test(conn) }] : []),
-    ...(canEdit ? [{ icon: "lucide:pencil", label: t("common.action.edit"), slug: "edit", onTap: () => { closeSheet(); push({ kind: "host-edit", hostId }); } }] : []),
+    ...(canEdit ? [{ icon: "lucide:pencil", label: t("common.action.edit"), slug: "edit", disabledReason: newerVersionReason, onTap: () => { closeSheet(); push({ kind: "host-edit", hostId }); } }] : []),
     ...(canConnect && !isSerial && hasFileBrowser(conn) ? [{ icon: SFTP_ICON, label: fileOnly ? t("mobile.sheets.hostActions.openFiles") : t("mobile.panelItems.sftp"), slug: fileOnly ? "open-files" : "sftp", onTap: () => { closeSheet(); push({ kind: "panel-sftp", connectionId: hostId }); } }] : []),
     ...(!isSerial && opensTerminal(conn) ? [{ icon: "lucide:database-search", label: t("database.discover.menu"), slug: "find-databases", disabledReason: canConnect ? undefined : t("common.error.connectNotAllowed"), onTap: () => { closeSheet(); openDatabaseDiscovery(hostId); } }] : []),
     ...(conn.host ? [{ icon: "lucide:clipboard-copy", label: t("mobile.sheets.hostActions.copyAddress"), slug: "copy-address", reads: true, onTap: () => {
@@ -110,7 +112,7 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
       closeSheet();
     } }] : []),
     ...(canEdit ? [
-      { icon: "lucide:copy", label: t("mobile.sheets.shared.duplicate"), slug: "duplicate", onTap: () => {
+      { icon: "lucide:copy", label: t("mobile.sheets.shared.duplicate"), slug: "duplicate", disabledReason: newerVersionReason, onTap: () => {
           void saveConnection(copyingRulesOf({ ...connectionToFormData(conn), name: `${name} copy` }, conn.id));
           closeSheet();
         } },
@@ -119,7 +121,7 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
     { icon: effectivePinned ? "lucide:pin-off" : "lucide:pin", label: effectivePinned ? t("mobile.sheets.shared.unpin") : t("mobile.sheets.shared.pin"), slug: effectivePinned ? "unpin" : "pin", onTap: () => {
         pinConnection(hostId, !effectivePinned).catch(() => {});
       } },
-    ...(canEdit && moveTargets.length > 0 ? [{ icon: "lucide:folder-input", label: t("mobile.sheets.shared.moveToVault"), slug: "move-to-vault", onTap: () => setMode("move") }] : []),
+    ...(canEdit && moveTargets.length > 0 ? [{ icon: "lucide:folder-input", label: t("mobile.sheets.shared.moveToVault"), slug: "move-to-vault", disabledReason: newerVersionReason, onTap: () => setMode("move") }] : []),
     ...(!isTeamHost ? [{ ...objectSyncItem(isSynced, t), slug: isSynced ? "disable-cloud-sync" : "enable-cloud-sync", onTap: () => {
         useSyncPrefsStore.getState().toggleExcluded(hostId);
       } }] : []),

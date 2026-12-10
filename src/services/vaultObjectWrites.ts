@@ -17,6 +17,7 @@ import type { VaultClipboardKind } from "@/stores/vaultClipboardStore";
 import { connectionToFormData } from "@/stores/connectionStore";
 import { getSecret, storeSecret } from "@/services/vault";
 import { reportUploadFailure } from "@/services/secretRouting";
+import { assertSupportedHost } from "@/services/unsupportedHost";
 import { moveWithSecrets } from "@/services/vaultObjectSecrets";
 import { secretKeysFor, type SecretObjectKind } from "@/services/teamVaultSecretKeys";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
@@ -183,6 +184,7 @@ export function vaultObjectWrites(ports: VaultObjectPorts): VaultObjectWrites {
 
   return {
     duplicate: async (kind, o, at) => {
+      if (kind === "connection") assertSupportedHost(o as Connection);
       const name = cloneName((o as { name?: string }).name, at.keepName);
       const form = copyingRulesOf(formOf(kind, o, at, name), o.id);
       const created = await create(kind, kind === "snippet" ? { ...form, favorite: false } : form);
@@ -193,6 +195,7 @@ export function vaultObjectWrites(ports: VaultObjectPorts): VaultObjectWrites {
       return created.id;
     },
     moveToVault: async (kind, o, at) => {
+      if (kind === "connection") assertSupportedHost(o as Connection);
       const form = formOf(kind, o, at);
       const secretKind = SECRET_KIND[kind];
       if (secretKind) await moveWithSecrets(secretKind, o, at.vaultId, () => update(kind, o.id, form));

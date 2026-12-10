@@ -72,6 +72,7 @@ import { FolderEjectZone } from "@/components/folders/FolderEjectZone";
 import { passMoveCancelled } from "@/services/teamObjectPersistence";
 import { describeError } from "@/services/backendErrors";
 import { connectionTarget, folderTarget, refuseWhilePreviewing, whenWritable } from "@/services/previewGuard";
+import { refuseUnsupportedHost } from "@/services/unsupportedHost";
 
 
 export default function HostsPage() {
@@ -123,8 +124,8 @@ export default function HostsPage() {
     void loadFolders();
   }, [loadConnections, loadFolders]);
 
-  const openEdit = (conn: { id: string; connection_type?: string }) => {
-    if (refuseWhilePreviewing(connectionTarget(conn.id))) return;
+  const openEdit = (conn: Pick<Connection, "id" | "connection_type">) => {
+    if (refuseWhilePreviewing(connectionTarget(conn.id)) || refuseUnsupportedHost(conn)) return;
     hostFormSessionKeyRef.current = conn.id;
     setEditingId(conn.id);
     setEditingFolderId(null);
@@ -362,7 +363,7 @@ export default function HostsPage() {
   });
 
   const handleDuplicate = async (conn: Connection) => {
-    if (refuseWhilePreviewing(connectionTarget(conn.id))) return;
+    if (refuseWhilePreviewing(connectionTarget(conn.id)) || refuseUnsupportedHost(conn)) return;
     try {
       await duplicateInPlace(storeObjectPorts, "connection", conn);
     } catch (err) {
@@ -396,7 +397,7 @@ export default function HostsPage() {
   }, [connectMany, openSessions, setActiveNav]);
 
   const handleConnect = useCallback(async (conn: Connection) => {
-    if (refuseWhilePreviewing(connectionTarget(conn.id))) return;
+    if (refuseWhilePreviewing(connectionTarget(conn.id)) || refuseUnsupportedHost(conn)) return;
     if (selectedIdSet.size > 1 && selectedIdSet.has(conn.id) && selectedConnections.length > 1) {
       await handleBulkConnect(selectedConnections);
       return;

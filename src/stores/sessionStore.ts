@@ -50,6 +50,7 @@ import { closeWebPane } from "@/services/webHost";
 import { useMobileNavStore } from "./mobileNavStore";
 import { droppedDatabaseSessions } from "./mobileNavCore";
 import { connectionTarget, refuseOrThrow, refuseWhilePreviewing } from "@/services/previewGuard";
+import { refuseUnsupportedHost, UnsupportedHostTypeError } from "@/services/unsupportedHost";
 
 /** `background: true` opens the session without taking the user's active tab. */
 export type OpenOptions = { background?: boolean };
@@ -123,6 +124,13 @@ function findConnection(connectionId: string): Connection | undefined {
     Object.values(teamConnections).flat().find((c) => c.id === connectionId) ??
     ephemeralConnections.get(connectionId)
   );
+}
+
+function openableConnection(connectionId: string): Connection {
+  const connection = findConnection(connectionId);
+  if (!connection) throw new Error(i18n.t("common.error.connectionNotFound"));
+  if (refuseUnsupportedHost(connection)) throw new UnsupportedHostTypeError();
+  return connection;
 }
 
 /** The saved, team or ephemeral connection a session was opened from. */
@@ -750,8 +758,7 @@ function openWithoutTerminal(set: SessionSetter, connection: Connection, session
 }
 
 function beginConnection(set: SessionSetter, connectionId: string, initialCwd?: string): string {
-  const connection = findConnection(connectionId);
-  if (!connection) throw new Error(i18n.t("common.error.connectionNotFound"));
+  const connection = openableConnection(connectionId);
 
   const sessionId = crypto.randomUUID();
 
@@ -780,8 +787,7 @@ async function connectConnection(
   connectionId: string,
   options: OpenOptions & { keepFailedSession?: boolean; initialCwd?: string } = {},
 ): Promise<string> {
-  const connection = findConnection(connectionId);
-  if (!connection) throw new Error(i18n.t("common.error.connectionNotFound"));
+  const connection = openableConnection(connectionId);
 
   const sessionId = crypto.randomUUID();
 

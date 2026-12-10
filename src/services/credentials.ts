@@ -11,6 +11,7 @@ import { credentialSnapshotFromStores } from "@/services/credentialSnapshot";
 import { withEphemeralCredentials } from "@/services/ephemeralCredentials";
 import { canConnect, canFromStoresAsync } from "@/services/permissionsFromStores";
 import i18n from "@/i18n";
+import { assertSupportedHost } from "@/services/unsupportedHost";
 
 export type { ResolvedCredentials } from "@/services/credentialLogic";
 
@@ -82,6 +83,7 @@ export async function resolveConnectionCredentials(
   conn: Connection,
   { skipPick = false }: { skipPick?: boolean } = {},
 ): Promise<ResolvedCredentials> {
+  assertSupportedHost(conn);
   if (!(await canConnect(conn.vault_id, conn.id))) throw new ConnectNotAllowedError();
   const snapshot = credentialSnapshotFromStores();
   const plan = planCredentials(buildCredentialScope(conn, snapshot, await canFromStoresAsync()), { skipPick });
