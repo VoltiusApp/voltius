@@ -11,6 +11,7 @@ mod interop;
 pub mod live_cells;
 pub(crate) mod netbird;
 pub mod session;
+pub(crate) mod target;
 #[cfg(test)]
 pub mod test_docker;
 #[cfg(test)]

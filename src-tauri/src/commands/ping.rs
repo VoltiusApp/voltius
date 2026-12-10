@@ -1,10 +1,10 @@
-use crate::docker::discover::{container_address, ContainerRef};
+use crate::docker::discover::ContainerRef;
 use crate::known_hosts::KnownHostsStore;
 use crate::port_forward::tunnel::{is_unix_socket, open_target};
 use crate::proxy::ProxySpec;
-use crate::ssh::client::{connect_jumps, HopRoute, JumpHostConnect};
+use crate::ssh::client::{HopRoute, JumpHostConnect, Progress};
 use crate::ssh::session::SessionManager;
-use russh::client;
+use crate::ssh::target::through_jumps;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -98,8 +98,6 @@ async fn ping_via_chain(
     if ProxySpec::runs_command(proxy.as_ref()) {
         return false;
     }
-    let config = Arc::new(client::Config::default());
-
     // No jumps — plain TCP (or proxied)
     if jump_hosts.is_empty() {
         // A container's name or a socket path means nothing outside the host it runs on.
@@ -111,40 +109,29 @@ async fn ping_via_chain(
             .is_ok();
     }
 
-    let Ok((current, _passed)) = connect_jumps(
+    let at = crate::database::target_at(container.as_ref(), engine, &host, port);
+    let progress = Progress {
+        ask: None,
+        step: &|_, _| {},
+    };
+    let route = HopRoute { proxy, knock: None };
+    let Ok(last) = through_jumps(
         &jump_hosts,
-        &config,
-        &HopRoute { proxy, knock: None },
+        &route,
         &known_hosts,
-        1,
-        None,
-        None,
-        |_| {},
+        &progress,
+        &host,
+        port,
+        at,
     )
     .await
     else {
         return false;
     };
-
-    // A container is reached on its current address, looked up on the last
-    // jump host, as opening the database does.
-    let current = Arc::new(current);
-    let (host, port) = match &container {
-        Some(container) => match container_address(Arc::clone(&current), container).await {
-            Ok(at) => (at.ip, container.port),
-            Err(_) => return false,
-        },
-        // A socket is probed at the file the database connects to (a libpq directory names its socket inside).
-        None => match engine {
-            Some(engine) if is_unix_socket(&host) => {
-                (crate::database::socket_file(engine, &host, port), port)
-            }
-            _ => (host, port),
-        },
-    };
-
     // Opening a channel to the target (direct-tcpip, or streamlocal for a socket) proves it is up.
-    open_target(&current, &host, port, 0).await.is_ok()
+    open_target(&last.handle, &last.host, last.port, 0)
+        .await
+        .is_ok()
 }
 
 #[tauri::command]

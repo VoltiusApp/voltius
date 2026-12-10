@@ -1,7 +1,7 @@
 pub mod pgpass;
 
 use crate::connect_cancel::ConnectCancels;
-use crate::docker::discover::{container_address, ContainerRef};
+use crate::docker::discover::ContainerRef;
 use crate::error::{AppError, ErrorCode};
 use crate::knock::KnockSpec;
 use crate::known_hosts::KnownHostsStore;
@@ -9,9 +9,9 @@ use crate::port_forward::tunnel::{is_unix_socket, open_target};
 use crate::proxy::{self, ProxySpec};
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts};
 use crate::ssh::client::{
-    client_config, connect_jumps, emit_step, hop_detail, knock_and_dial, HopRoute, JumpHostConnect,
-    Progress, SshClient, SshStep,
+    emit_step, hop_detail, knock_and_dial, HopRoute, JumpHostConnect, Progress, SshClient, SshStep,
 };
+use crate::ssh::target::{through_jumps, Hops, TargetAt};
 use futures_util::future::BoxFuture;
 use russh::client::Handle;
 use serde::{Deserialize, Serialize};
@@ -43,11 +43,8 @@ use voltius_db::{
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const BATCH_ROWS: usize = 500;
-const TUNNEL_KEEPALIVE_SECS: u64 = 15;
-const TUNNEL_KEEPALIVE_MAX: usize = 3;
 const MAX_DATABASE_CONNS: usize = 8;
 
-type Tunnel = Vec<Arc<Handle<SshClient>>>;
 type Opener = Arc<
     dyn Fn(ConnectOptions, Transport) -> BoxFuture<'static, Result<Box<dyn Session>, DbError>>
         + Send
@@ -320,7 +317,7 @@ struct DbHost {
     uses: AtomicU64,
     open: Opener,
     // The direct-tcpip channels live only as long as the SSH connections under them.
-    _tunnel: Tunnel,
+    _tunnel: Hops,
 }
 
 impl DbHost {
@@ -328,7 +325,7 @@ impl DbHost {
         mut options: DbOpenOptions,
         transport: Transport,
         redial: Redial,
-        tunnel: Tunnel,
+        tunnel: Hops,
         open: Opener,
     ) -> Result<Self, AppError> {
         let allowed = options.databases.take();
@@ -847,8 +844,23 @@ fn refuse_write(read_only: bool, writes: impl FnOnce() -> bool) -> Result<(), Ap
     Ok(())
 }
 
+pub(crate) fn target_at<'a>(
+    container: Option<&'a ContainerRef>,
+    engine: Option<Engine>,
+    host: &str,
+    port: u16,
+) -> TargetAt<'a> {
+    match (container, engine) {
+        (Some(container), _) => TargetAt::Container(container),
+        (None, Some(engine)) if is_unix_socket(host) => {
+            TargetAt::Socket(socket_file(engine, host, port))
+        }
+        _ => TargetAt::Address,
+    }
+}
+
 /// libpq names the socket's directory; the server listens on `.s.PGSQL.<port>` inside it.
-pub(crate) fn socket_file(engine: Engine, path: &str, port: u16) -> String {
+fn socket_file(engine: Engine, path: &str, port: u16) -> String {
     let file = path.rsplit('/').next().unwrap_or_default();
     if matches!(engine, Engine::Postgres) && !file.starts_with(".s.PGSQL.") {
         format!("{}/.s.PGSQL.{port}", path.trim_end_matches('/'))
@@ -863,7 +875,7 @@ async fn dial(
     route: HopRoute,
     known_hosts: &Arc<KnownHostsStore>,
     progress: &Progress<'_>,
-) -> Result<(Transport, Redial, Tunnel), AppError> {
+) -> Result<(Transport, Redial, Hops), AppError> {
     if matches!(options.engine, Engine::Sqlite) {
         return Ok((Transport::Tcp, Redial::Direct, Vec::new()));
     }
@@ -894,54 +906,33 @@ async fn dial(
         step(SshStep::TcpConnected, detail);
         return Ok((transport, redial, Vec::new()));
     }
-    let config = Arc::new(client_config(
-        TUNNEL_KEEPALIVE_SECS,
-        TUNNEL_KEEPALIVE_MAX,
-        false,
-    ));
-    let (last, mut tunnel) = connect_jumps(
+    let at = target_at(
+        options.container.as_ref(),
+        Some(options.engine),
+        &options.host,
+        options.port,
+    );
+    let last = through_jumps(
         jumps,
-        &config,
         &route,
         known_hosts,
-        1,
-        None,
-        progress.ask,
-        |detail| step(SshStep::TcpConnected, detail),
+        progress,
+        &options.host,
+        options.port,
+        at,
     )
     .await?;
-    let last = Arc::new(last);
-    let (host, port, (kind, detail)) = match &options.container {
-        Some(container) => {
-            step(SshStep::ResolvingContainer, container.name.clone());
-            let at = container_address(Arc::clone(&last), container).await?;
-            let detail = format!("{} → {}:{}", at.name, at.ip, container.port);
-            (at.ip, container.port, (SshStep::ResolvingContainer, detail))
-        }
-        None if socket => {
-            let path = socket_file(options.engine, &options.host, options.port);
-            (path.clone(), options.port, (SshStep::OpeningSocket, path))
-        }
-        None => (
-            options.host.clone(),
-            options.port,
-            (
-                SshStep::TcpConnected,
-                format!("{}:{}", options.host, options.port),
-            ),
-        ),
-    };
     let redial = Redial::Tunnel {
-        last: Arc::clone(&last),
-        host,
-        port,
+        last: last.handle,
+        host: last.host,
+        port: last.port,
     };
     let (transport, _) = redial
         .dial(&options.host, options.port, &options.username)
         .await?;
+    let (kind, detail) = last.reached;
     step(kind, detail);
-    tunnel.push(last);
-    Ok((transport, redial, tunnel))
+    Ok((transport, redial, last.hops))
 }
 
 async fn open_host(
@@ -2115,7 +2106,7 @@ mod tests {
     struct Dialed {
         transport: Transport,
         redial: Redial,
-        tunnel: Tunnel,
+        tunnel: Hops,
         asked: Arc<std::sync::Mutex<Vec<AuthPromptEvent>>>,
         _ask: AuthAsk,
         steps: Vec<String>,
