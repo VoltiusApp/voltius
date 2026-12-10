@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.93.1] - 2026-12-10
+
+### Added
+
+- Hosts saved by a newer version of Voltius, such as a new kind of host, stay as they are instead of turning into SSH hosts. They show their own protocol, and Connect, Edit, Duplicate and moving to another vault are greyed out until you update. Rename, pin, tags and delete still work (#1109).
+
+### Fixed
+
+- In micro over SSH, Ctrl+V pastes the editor's own copy or cut after a mouse selection. Ctrl+Shift+V still pastes from the desktop, and any OSC 52 copy (tmux mouse copy included) puts Ctrl+V back on the desktop clipboard (#1105).
+
 ## [0.93.0] - 2026-12-09
 
 ### Added
