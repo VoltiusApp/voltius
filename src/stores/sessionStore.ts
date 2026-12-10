@@ -40,7 +40,8 @@ import { cancelBackoff, isSessionEnded, type ReconnectAttemptResult, type Reconn
 import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostCommand";
 import { runHostCommand } from "@/services/hostCommandRun";
 import { notifyError } from "@/utils/notifyError";
-import { isDatabaseProtocol, isFileOnlyProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
+import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
+import { isTerminalSession } from "@/utils/sessionType";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { onConnectionsRevoked } from "@/services/connectionRevocations";
 import { appToast } from "@/services/appToast";
@@ -48,7 +49,7 @@ import { revealSession } from "@/services/tabActivation";
 import { isMobileShell } from "@/utils/platform";
 import { closeWebPane } from "@/services/webHost";
 import { useMobileNavStore } from "./mobileNavStore";
-import { droppedDatabaseSessions } from "./mobileNavCore";
+import { droppedScreenSessions, isSessionScreen } from "./mobileNavCore";
 import { connectionTarget, refuseOrThrow, refuseWhilePreviewing } from "@/services/previewGuard";
 import { refuseUnsupportedHost, UnsupportedHostTypeError } from "@/services/unsupportedHost";
 
@@ -701,37 +702,57 @@ function openWebSession(set: SessionSetter, connection: Connection): string | nu
   return id;
 }
 
-// Reconnect keeps the workspace state; a removed session drops it with the backend session.
-const closeDatabase = (sessionId: string) => import("@/services/database").then(({ dbClose }) => dbClose(sessionId)).catch(() => {});
-const releaseDatabase = (sessionId: string) => import("@/stores/databaseStore").then(({ useDatabaseStore }) => useDatabaseStore.getState().close(sessionId)).catch(() => {});
+type PaneSessionType = "database" | "desktop";
 
-async function dialDatabase(set: SessionSetter, sessionId: string, connection: Connection): Promise<void> {
+const closeDesktop = (sessionId: string, reconnecting?: boolean) => import("@/services/remoteDesktop").then(({ desktopClose }) => desktopClose(sessionId, reconnecting)).catch(() => {});
+
+// Reconnect keeps the database workspace state; a removed session drops it with the backend session.
+const PANE_SESSIONS: Record<PaneSessionType, {
+  open: (connection: Connection, sessionId: string) => Promise<unknown>;
+  closeForReconnect: (sessionId: string) => Promise<void>;
+  release: (sessionId: string) => Promise<void>;
+}> = {
+  database: {
+    open: (connection, sessionId) => import("@/services/database").then(({ openDatabase }) => openDatabase(connection, { sessionId, interactive: true })),
+    closeForReconnect: (sessionId) => import("@/services/database").then(({ dbClose }) => dbClose(sessionId, true)).catch(() => {}),
+    release: (sessionId) => import("@/stores/databaseStore").then(({ useDatabaseStore }) => useDatabaseStore.getState().close(sessionId)).catch(() => {}),
+  },
+  desktop: {
+    open: (connection, sessionId) => import("@/services/remoteDesktop").then(({ openDesktop }) => openDesktop(connection, { sessionId, interactive: true })),
+    closeForReconnect: (sessionId) => closeDesktop(sessionId, true),
+    release: (sessionId) => closeDesktop(sessionId),
+  },
+};
+
+const isPaneSessionType = (type: TerminalSession["type"]): type is PaneSessionType => type in PANE_SESSIONS;
+
+async function dialPaneSession(set: SessionSetter, sessionId: string, type: PaneSessionType, connection: Connection): Promise<void> {
   markSessionConnecting(set, sessionId);
   try {
-    const { openDatabase } = await import("@/services/database");
-    await openDatabase(connection, { sessionId, interactive: true });
+    await PANE_SESSIONS[type].open(connection, sessionId);
   } catch (err) {
     markSessionError(set, sessionId, err);
     return;
   }
   // Closed while it opened: the close found nothing to release.
   if (!useSessionStore.getState().sessions.some((s) => s.id === sessionId)) {
-    void releaseDatabase(sessionId);
+    void PANE_SESSIONS[type].release(sessionId);
     return;
   }
   patchSession(set, sessionId, { status: "connected", everConnected: true });
   useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
 }
 
-export function revealMobileDatabase(sessionId: string): void {
+export function revealMobileSession(sessionId: string): void {
   const session = useSessionStore.getState().sessions.find((s) => s.id === sessionId);
+  if (!session?.connectionId || !isPaneSessionType(session.type)) return;
   const nav = useMobileNavStore.getState();
   const top = nav.stack[nav.stack.length - 1];
-  if (!session?.connectionId || (top?.kind === "database" && top.sessionId === sessionId)) return;
-  nav.push({ kind: "database", sessionId, connectionId: session.connectionId });
+  if (top && isSessionScreen(top) && top.sessionId === sessionId) return;
+  nav.push({ kind: session.type, sessionId, connectionId: session.connectionId });
 }
 
-function openDatabaseSession(set: SessionSetter, connection: Connection): string {
+function openPaneSession(set: SessionSetter, connection: Connection, type: PaneSessionType): string {
   const id = crypto.randomUUID();
   const mobile = isMobileShell();
   addSession(set, {
@@ -739,10 +760,10 @@ function openDatabaseSession(set: SessionSetter, connection: Connection): string
     connectionId: connection.id,
     connectionName: connectionDisplayName(connection),
     status: "connecting",
-    type: "database",
+    type,
   }, { background: mobile });
-  if (mobile) revealMobileDatabase(id);
-  void dialDatabase(set, id, connection);
+  if (mobile) revealMobileSession(id);
+  void dialPaneSession(set, id, type, connection);
   return id;
 }
 
@@ -753,7 +774,8 @@ function openWithoutTerminal(set: SessionSetter, connection: Connection, session
     return sessionId;
   }
   if (isWebProtocol(connection)) return openWebSession(set, connection) ?? sessionId;
-  if (isDatabaseProtocol(connection)) return openDatabaseSession(set, connection);
+  if (isDatabaseProtocol(connection)) return openPaneSession(set, connection, "database");
+  if (isDesktopProtocol(connection)) return openPaneSession(set, connection, "desktop");
   return null;
 }
 
@@ -875,14 +897,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     if (refuseWhilePreviewing()) return;
     const sessionId = crypto.randomUUID();
     ephemeralConnections.set(connection.id, connection);
-    if (isWebProtocol(connection)) {
-      openWebSession(set as SessionSetter, connection);
-      return;
-    }
-    if (isDatabaseProtocol(connection)) {
-      openDatabaseSession(set as SessionSetter, connection);
-      return;
-    }
+    if (openWithoutTerminal(set as SessionSetter, connection, sessionId)) return;
     await startSession(set as SessionSetter, connection, sessionId);
   },
 
@@ -988,7 +1003,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
           await serialDisconnect(sessionId).catch(() => {});
         }
       })();
-    } else if (session?.type !== "web" && session?.type !== "database") {
+    } else if (!session || isTerminalSession(session)) {
       const connection = session?.connectionId ? findConnection(session.connectionId) : undefined;
       const persist = !!session?.persist;
       const wasAttached = session?.status === "connected";
@@ -1106,7 +1121,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
 
   reconnect: async (sessionId, options) => {
     const session = get().sessions.find((s) => s.id === sessionId);
-    if (!session || (session.type !== "ssh" && session.type !== "serial" && session.type !== "database")) return;
+    if (!session || (session.type !== "ssh" && session.type !== "serial" && !isPaneSessionType(session.type))) return;
 
     if (session.type === "serial" && session.serialConfig) {
       markSessionConnecting(set, sessionId);
@@ -1128,9 +1143,9 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
       return;
     }
 
-    if (session.type === "database") {
-      await closeDatabase(sessionId);
-      await dialDatabase(set, sessionId, connection);
+    if (isPaneSessionType(session.type)) {
+      await PANE_SESSIONS[session.type].closeForReconnect(sessionId);
+      await dialPaneSession(set, sessionId, session.type, connection);
       return;
     }
 
@@ -1390,11 +1405,11 @@ useSessionStore.subscribe((state, prev) => {
   for (const s of prev.sessions) {
     if (state.sessions.some((x) => x.id === s.id)) continue;
     if (s.type === "web") void closeWebPane(s.id).catch(() => {});
-    if (s.type === "database") void releaseDatabase(s.id);
+    if (isPaneSessionType(s.type)) void PANE_SESSIONS[s.type].release(s.id);
   }
 });
 
 useMobileNavStore.subscribe((state, prev) => {
   if (state.stack === prev.stack) return;
-  for (const id of droppedDatabaseSessions(prev.stack, state.stack)) void useSessionStore.getState().disconnect(id);
+  for (const id of droppedScreenSessions(prev.stack, state.stack)) void useSessionStore.getState().disconnect(id);
 });

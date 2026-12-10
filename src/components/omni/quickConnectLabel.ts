@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { QuickConnectInvalidPort, QuickConnectTarget } from "@/services/quickConnect";
+import { DESKTOP_ICON } from "@/lib/conceptIcons";
 
 export type QuickConnectRowIntent = QuickConnectTarget | QuickConnectInvalidPort;
 
@@ -21,6 +22,12 @@ export function quickConnectLabel(
         title: t("omni.quickConnect.openWeb", { host: intent.host, port: intent.port }),
         subtitle: t("omni.quickConnect.portWeb", { protocol: intent.secure ? "HTTPS" : "HTTP" }),
         icon: "lucide:globe",
+      };
+    case "vnc":
+      return {
+        title: t("omni.quickConnect.openWeb", { host: intent.host, port: intent.port }),
+        subtitle: t("omni.quickConnect.remoteDesktop"),
+        icon: DESKTOP_ICON,
       };
     case "serial":
       return {

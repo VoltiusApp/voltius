@@ -1,0 +1,19 @@
+{
+  "desktop": {
+    "toolbar": {
+      "ctrlAltDel": "Ctrl+Alt+Del",
+      "ctrlAltDelTip": "Uzak bilgisayara Ctrl+Alt+Del gönder",
+      "superKey": "Super tuşu",
+      "superKeyTip": "Uzak bilgisayarda Windows (Super) tuşuna bas",
+      "scaleFit": "Pencereye sığdır",
+      "scaleActual": "Gerçek boyut (1:1)",
+      "fullscreen": "Tam ekran",
+      "exitFullscreen": "Tam ekrandan çık"
+    },
+    "warning": {
+      "unencrypted": "Bu bağlantı şifrelenmemiş: ağdaki herkes ekranı ve tuş vuruşlarınızı görebilir ve parolaya saldırabilir. SSH üzerinden tünellemek için sunucuya bir atlama sunucusu üzerinden bağlanın."
+    },
+    "closed": "Uzak masaüstü bağlantıyı kapattı.",
+    "disconnected": "Bağlantı kesildi."
+  }
+}

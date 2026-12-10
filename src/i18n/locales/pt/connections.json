@@ -54,6 +54,7 @@
       "protocolFtp": "FTP",
       "protocolWebdav": "WebDAV",
       "protocolWeb": "Web (HTTP/HTTPS)",
+      "protocolVnc": "VNC (área de trabalho remota)",
       "webdavUrl": "URL do Servidor",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Insira um endereço http:// ou https://, sem usuário, senha, ? ou #",

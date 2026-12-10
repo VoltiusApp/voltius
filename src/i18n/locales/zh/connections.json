@@ -54,6 +54,7 @@
       "protocolFtp": "FTP",
       "protocolWebdav": "WebDAV",
       "protocolWeb": "网页 (HTTP/HTTPS)",
+      "protocolVnc": "VNC（远程桌面）",
       "webdavUrl": "服务器 URL",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "请输入 http:// 或 https:// 地址，不要包含用户名、密码、? 或 #",

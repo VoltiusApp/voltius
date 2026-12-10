@@ -1,7 +1,6 @@
 import { Channel, invoke } from "@/lib/invoke";
 import { prepareSshDial } from "@/services/sftpTarget";
 import { withConnectPrompts } from "@/services/authPrompt";
-import { reportWakeStep } from "@/services/wakeOnLan";
 import { getSecret } from "@/services/vault";
 import { CONNECTION_SECRET_KEYS } from "@/services/teamVaultSecretKeys";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
@@ -782,8 +781,8 @@ export function dbMonitorClose(sessionId: string): Promise<void> {
   return invoke("db_monitor_close", { sessionId });
 }
 
-export function dbClose(sessionId: string): Promise<void> {
-  return invoke("db_close", { sessionId });
+export function dbClose(sessionId: string, reconnecting = false): Promise<void> {
+  return invoke("db_close", { sessionId, reconnecting });
 }
 
 export interface UnsavedDatabaseSecrets { password?: string; clientKey?: string }
@@ -802,7 +801,7 @@ async function dialPlan(
   password?: string,
 ): Promise<{ username: string; password?: string; route: DbRoute }> {
   if (settings.engine === "sqlite") return { username: "", route: {} };
-  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, reportWakeStep(`ssh-step-${sessionId}`, conn.host));
+  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, `ssh-step-${sessionId}`);
   return { username: creds.username, password: password ?? creds.password, route: { jumpHosts, proxy, knock } };
 }
 

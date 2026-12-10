@@ -44,6 +44,7 @@
       "connectTitle": "Connect (or double-click)",
       "openFilesTitle": "Open files (or double-click)",
       "openWebTitle": "Open in a web view (or double-click)",
+      "openDesktopTitle": "Open the remote desktop (or double-click)",
       "openWebWindow": "Open in a separate window",
       "inUseBy": "In use by {{name}}",
       "inUseByOverflow_one": "In use by {{name}} + {{count}} other",

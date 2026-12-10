@@ -8,7 +8,7 @@ import { getSnippetInjectionTargetIds, waitForConnectedSessionIds } from "@/comp
 import { useLocalShells } from "@/hooks/useLocalShells";
 import { refuseWhilePreviewing } from "@/services/previewGuard";
 import { isRunnableSession } from "@/utils/sessionType";
-import { isSupportedConnectionType } from "@/utils/connectionType";
+import { isSupportedConnectionType, opensOwnPane } from "@/utils/connectionType";
 import { surfaceSessions } from "@/services/tabActivation";
 import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 
@@ -35,7 +35,7 @@ export function useSnippetTargetPicker() {
   );
 
   const { recent: recentHosts, hosts: filteredHosts } = useMemo(
-    () => partitionRecentHosts(connections.filter((c) => c.connection_type !== "serial" && isSupportedConnectionType(c)), search),
+    () => partitionRecentHosts(connections.filter((c) => c.connection_type !== "serial" && !opensOwnPane(c) && isSupportedConnectionType(c)), search),
     [connections, search],
   );
 

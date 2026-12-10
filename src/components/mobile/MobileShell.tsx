@@ -48,6 +48,7 @@ import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useMobileSessionCount } from "./useMobileSessions";
 import { DatabasePane } from "@/components/panes/DatabasePane";
+import { MobileDesktopScreen } from "@/components/mobile/screens/MobileDesktopScreen";
 import { useUIStore } from "@/stores/uiStore";
 import { usePreviewStore } from "@/stores/previewStore";
 import { usePluginStore } from "@/stores/pluginStore";
@@ -170,6 +171,7 @@ export default function MobileShell() {
         {panel && renderMobileScreen(panel.screenKind, panel.props)}
         {screen.kind === "panel-sftp" && <MobileSftpScreen presetConnectionId={screen.connectionId} />}
         {screen.kind === "database" && <DatabasePane mobile sessionId={screen.sessionId} connectionId={screen.connectionId} />}
+        {screen.kind === "desktop" && <MobileDesktopScreen sessionId={screen.sessionId} connectionId={screen.connectionId} active={screen === top} />}
         {screen.kind === "panel" && <MobileTerminalPanelScreen section={screen.section} sessionId={screen.sessionId} />}
         {screen.kind === "account" && <MobileAccountPage />}
         {screen.kind === "vault-settings" && <MobileVaultSettingsScreen vaultId={screen.vaultId} page={screen.page} />}

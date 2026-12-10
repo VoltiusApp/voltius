@@ -1,0 +1,19 @@
+{
+  "desktop": {
+    "toolbar": {
+      "ctrlAltDel": "Strg+Alt+Entf",
+      "ctrlAltDelTip": "Strg+Alt+Entf an den entfernten Computer senden",
+      "superKey": "Super-Taste",
+      "superKeyTip": "Die Windows-Taste (Super) auf dem entfernten Computer drücken",
+      "scaleFit": "An Fenster anpassen",
+      "scaleActual": "Originalgröße (1:1)",
+      "fullscreen": "Vollbild",
+      "exitFullscreen": "Vollbild beenden"
+    },
+    "warning": {
+      "unencrypted": "Diese Verbindung ist nicht verschlüsselt: Jeder im Netzwerk kann den Bildschirm und deine Tastatureingaben sehen und das Passwort angreifen. Erreiche den Host über einen Jump-Host, um sie per SSH zu tunneln."
+    },
+    "closed": "Der Remote-Desktop hat die Verbindung geschlossen.",
+    "disconnected": "Getrennt."
+  }
+}

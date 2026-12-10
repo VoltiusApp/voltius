@@ -68,7 +68,7 @@ function MobileHostRow({
   const named = !!c.name?.trim();
   const name = connectionDisplayName(c);
   // Unnamed hosts already show "user@host" as their display name — don't repeat it.
-  const subtitle = isDatabaseProtocol(c) ? databaseSubtitle(c) : named ? `${c.username}@${c.host}${c.port !== 22 ? `:${c.port}` : ""}` : "";
+  const subtitle = isDatabaseProtocol(c) ? databaseSubtitle(c) : named ? `${c.username ? `${c.username}@` : ""}${c.host}${c.port !== 22 ? `:${c.port}` : ""}` : "";
   const latency = showPingDot && pingStatus === "up" && pingLatency !== undefined ? `${pingLatency} ms` : null;
 
   return (

@@ -1,0 +1,19 @@
+{
+  "desktop": {
+    "toolbar": {
+      "ctrlAltDel": "Ctrl+Alt+Suppr",
+      "ctrlAltDelTip": "Envoyer Ctrl+Alt+Suppr à l'ordinateur distant",
+      "superKey": "Touche Super",
+      "superKeyTip": "Appuyer sur la touche Windows (Super) de l'ordinateur distant",
+      "scaleFit": "Ajuster à la fenêtre",
+      "scaleActual": "Taille réelle (1:1)",
+      "fullscreen": "Plein écran",
+      "exitFullscreen": "Quitter le plein écran"
+    },
+    "warning": {
+      "unencrypted": "Cette connexion n'est pas chiffrée : n'importe qui sur le réseau peut voir l'écran et vos frappes, et attaquer le mot de passe. Passez par un hôte de rebond pour la faire transiter par SSH."
+    },
+    "closed": "Le bureau à distance a fermé la connexion.",
+    "disconnected": "Déconnecté."
+  }
+}

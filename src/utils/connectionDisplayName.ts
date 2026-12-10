@@ -16,7 +16,7 @@ export function connectionDisplayName(c: {
   if (c.connection_type === "database" && c.database?.engine === "sqlite") {
     return c.name?.trim() || c.database.sqlite_path || "SQLite";
   }
-  if (c.connection_type === "web") {
+  if (c.connection_type === "web" || c.connection_type === "vnc") {
     return c.name?.trim() || `${c.host ?? ""}:${c.port ?? ""}`;
   }
   const host = c.host ?? "";

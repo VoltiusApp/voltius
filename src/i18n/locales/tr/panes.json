@@ -6,7 +6,8 @@
       "multiplayer": "MPX",
       "local": "YEREL",
       "web": "WEB",
-      "database": "DB"
+      "database": "DB",
+      "desktop": "MASAÜSTÜ"
     },
     "header": {
       "copied": "Kopyalandı!",

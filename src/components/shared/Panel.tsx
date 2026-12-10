@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { SaveState } from "@/hooks/useAutosave";
@@ -18,6 +18,10 @@ export const formInputStyle: React.CSSProperties = {
 export const formLabelClass = "block text-xs font-medium mb-1.5";
 
 export const formLabelStyle: React.CSSProperties = { color: "var(--t-text-dim)" };
+
+export function OptionalLabel({ label, optional }: { label: ReactNode; optional: string }) {
+  return <>{label} <span className="text-(--t-text-dim) font-normal">{optional}</span></>;
+}
 
 /*
   Spread onto any field holding a machine identifier the remote end compares

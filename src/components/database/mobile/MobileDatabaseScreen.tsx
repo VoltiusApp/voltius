@@ -29,6 +29,7 @@ import { tint as tintOf } from "@/components/shared/ListGrid";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
+import { useLeaveWhenSessionGone } from "@/components/mobile/useLeaveWhenSessionGone";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
 import type { DbTableView } from "@/stores/databaseWorkbenchStore";
 import { TableDetailsView, useViewActions } from "../shared/TableDetailsView";
@@ -92,12 +93,7 @@ export function MobileDatabaseScreen({ sessionId, connection }: { sessionId: str
     if (drafted) setView("query");
   }, [drafted]);
 
-  useEffect(() => {
-    if (tab) return;
-    const { stack } = useMobileNavStore.getState();
-    const top = stack[stack.length - 1];
-    if (top?.kind === "database" && top.sessionId === sessionId) pop();
-  }, [tab, sessionId, pop]);
+  useLeaveWhenSessionGone(sessionId, !tab);
 
   const subtitle = [DATABASE_ENGINE[engine].label, settings?.read_only && t("database.form.readOnly")].filter(Boolean).join(" · ");
 

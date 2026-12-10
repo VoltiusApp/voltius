@@ -1,0 +1,19 @@
+{
+  "desktop": {
+    "toolbar": {
+      "ctrlAltDel": "Ctrl+Alt+Del",
+      "ctrlAltDelTip": "Send Ctrl+Alt+Del to the remote computer",
+      "superKey": "Super key",
+      "superKeyTip": "Press the Windows (Super) key on the remote computer",
+      "scaleFit": "Fit to window",
+      "scaleActual": "Actual size (1:1)",
+      "fullscreen": "Full screen",
+      "exitFullscreen": "Exit full screen"
+    },
+    "warning": {
+      "unencrypted": "This connection is not encrypted: anyone on the network can see the screen and your keystrokes, and can attack the password. Reach the host through a jump host to tunnel it over SSH."
+    },
+    "closed": "The remote desktop closed the connection.",
+    "disconnected": "Disconnected."
+  }
+}

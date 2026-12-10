@@ -1,6 +1,6 @@
 import { useSessionStore } from "@/stores/sessionStore";
 import { goToTerminal } from "@/stores/uiStore";
-import { buildQuickConnectConnection, buildWebQuickConnectConnection, type QuickConnectTarget } from "@/services/quickConnect";
+import { buildAddressQuickConnectConnection, buildQuickConnectConnection, type QuickConnectTarget } from "@/services/quickConnect";
 import { connectionTarget, refuseWhilePreviewing } from "@/services/previewGuard";
 import { runDesktopShortcut } from "@/stores/shortcutStore";
 
@@ -13,14 +13,14 @@ export function launchHost(connectionId: string): void {
   goToTerminal();
 }
 
-/** Launch an SSH/web/serial/local quick-connect intent, then switch to the terminal view. */
+/** Launch an SSH/web/VNC/serial/local quick-connect intent, then switch to the terminal view. */
 export function launchQuickConnect(intent: QuickConnectTarget): void {
   if (refuseWhilePreviewing()) return;
   const s = useSessionStore.getState();
   if (intent.kind === "ssh") {
     s.connectDirect(buildQuickConnectConnection(intent)).catch(() => {});
-  } else if (intent.kind === "web") {
-    s.connectDirect(buildWebQuickConnectConnection(intent)).catch(() => {});
+  } else if (intent.kind === "web" || intent.kind === "vnc") {
+    s.connectDirect(buildAddressQuickConnectConnection(intent)).catch(() => {});
   } else if (intent.kind === "serial") {
     s.connectSerialEphemeral(intent.port).catch(() => {});
   } else {

@@ -138,7 +138,9 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
     snapshot.sessions.map(async (s) => {
       if (closed.has(s.id)) return; // killed on another device
       if (s.type === "web") return;
-      if (s.type === "ssh" || s.type === "serial") {
+      if (s.type === "desktop") {
+        await inBackground(s.id, () => reconnect(s.id));
+      } else if (s.type === "ssh" || s.type === "serial") {
         await inBackground(s.id, () => reconnect(s.id, { restore: s.persist, joinShared: true }));
         // Launched offline, the `online` event may never come: the loop must own the retry.
         resumeIfStranded(s.id, { restore: s.persist });

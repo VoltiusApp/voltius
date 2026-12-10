@@ -6,7 +6,6 @@ import { dockerEngineFor } from "@/services/dockerEngine";
 import { emptyHostSecrets, saveHostFromForm } from "@/services/hostForm";
 import { prepareSshDial } from "@/services/sftpTarget";
 import { cancelAuthPrompt, withConnectPrompts } from "@/services/authPrompt";
-import { reportWakeStep } from "@/services/wakeOnLan";
 import { allConnections } from "@/stores/connectionStore";
 import { importRows, type DiscoveredHost, type DiscoveryResult, type DiscoveryRow } from "@/components/database/discovery/discovery";
 import type { Connection } from "@/types";
@@ -19,7 +18,7 @@ const FAILED = "docker_failed: ";
 export async function discoverDatabases(source: Connection, discoveryId: string, sessionId: string | undefined): Promise<DiscoveryResult> {
   const engine = dockerEngineFor(source.id) ?? null;
   if (sessionId) return invoke<DiscoveryResult>("docker_discover_databases", { discoveryId, sessionId, engine });
-  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(source, reportWakeStep(`ssh-step-${discoveryId}`, source.host));
+  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(source, `ssh-step-${discoveryId}`);
   return withConnectPrompts("ssh-auth-prompt", discoveryId, source, true, () => invoke<DiscoveryResult>("docker_discover_databases", {
     discoveryId,
     jumpHosts: [...jumpHosts, toJumpHost(source.host, source.port, creds, source.username)],

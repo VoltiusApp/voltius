@@ -1,9 +1,10 @@
 import type { TFunction } from "i18next";
 import type { Connection, ConnectionType, DatabaseSettings } from "@/types";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
+import { DESKTOP_ICON, SFTP_ICON } from "@/lib/conceptIcons";
 
 const SUPPORTED_TYPES = new Set<string>(Object.keys({
-  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true,
+  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true,
 } satisfies Record<ConnectionType, true>));
 
 /** False for a host type saved by a newer version: it can't be opened or copied here. */
@@ -29,13 +30,29 @@ export function isDatabaseProtocol(c: Pick<Connection, "connection_type">): bool
   return c.connection_type === "database";
 }
 
+export function isDesktopProtocol(c: Pick<Connection, "connection_type">): boolean {
+  return c.connection_type === "vnc";
+}
+
+export function opensOwnPane(c: Pick<Connection, "connection_type">): boolean {
+  return isWebProtocol(c) || isDatabaseProtocol(c) || isDesktopProtocol(c);
+}
+
 export function opensTerminal(c: Pick<Connection, "connection_type">): boolean {
-  return isSupportedConnectionType(c) && !isFileOnlyProtocol(c) && !isWebProtocol(c) && !isDatabaseProtocol(c);
+  return isSupportedConnectionType(c) && !isFileOnlyProtocol(c) && !opensOwnPane(c);
 }
 
 /** Serial hosts are ruled out by each caller, which tells them apart differently. */
 export function hasFileBrowser(c: Pick<Connection, "connection_type">): boolean {
-  return isSupportedConnectionType(c) && !isWebProtocol(c) && !isDatabaseProtocol(c);
+  return isSupportedConnectionType(c) && !opensOwnPane(c);
+}
+
+export function openIcon(c: Pick<Connection, "connection_type">): string {
+  if (isFileOnlyProtocol(c)) return SFTP_ICON;
+  if (isWebProtocol(c)) return "lucide:globe";
+  if (isDatabaseProtocol(c)) return "lucide:database";
+  if (isDesktopProtocol(c)) return DESKTOP_ICON;
+  return "lucide:terminal";
 }
 
 type DatabaseHost = Pick<Connection, "host"> & { database?: Pick<DatabaseSettings, "engine" | "database" | "sqlite_path"> };
@@ -50,6 +67,8 @@ export function databaseSubtitle({ host, database }: DatabaseHost): string {
   const target = database.engine === "sqlite" ? database.sqlite_path : database.database || host;
   return [DATABASE_ENGINE[database.engine].label, target].filter(Boolean).join(" · ");
 }
+
+export const VNC_DEFAULT_PORT = 5900;
 
 export function webDefaultPort(secure: boolean | undefined): number {
   return secure ? 443 : 80;
@@ -69,6 +88,7 @@ export function protocolLabel(c: Pick<Connection, "connection_type" | "ftp_secur
     case "webdav": return "WebDAV";
     case "web": return c.web_secure ? "HTTPS" : "HTTP";
     case "database": return c.database ? DATABASE_ENGINE[c.database.engine].short : "DB";
+    case "vnc": return "VNC";
     case "ssh":
     case undefined: return "SSH";
     default: return String(c.connection_type).toUpperCase();

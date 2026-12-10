@@ -433,6 +433,12 @@ impl From<voltius_db::DbError> for AppError {
     }
 }
 
+impl From<voltius_desktop::DesktopError> for AppError {
+    fn from(e: voltius_desktop::DesktopError) -> Self {
+        AppError::Msg(e.to_string())
+    }
+}
+
 impl From<String> for AppError {
     fn from(s: String) -> Self {
         AppError::Msg(s)

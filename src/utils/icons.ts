@@ -139,7 +139,10 @@ export type DistroId = typeof DISTRO_OPTIONS[number]["id"];
 // node test runner and option-only consumers can import them; re-exported here for the
 // existing `@/utils/icons` import surface.
 export { CONNECTION_ICON_OPTIONS, connectionIconKey, filterIconOptions, type ConnectionIconId } from "./iconOptions";
-import { CONNECTION_ICON_OPTIONS, type ConnectionIconId } from "./iconOptions";
+import { CONNECTION_ICON_OPTIONS, HOST_TYPE_ICON_OPTIONS, type ConnectionIconId } from "./iconOptions";
+import { DESKTOP_ICON } from "@/lib/conceptIcons";
+
+const ALL_ICON_OPTIONS = [...CONNECTION_ICON_OPTIONS, ...HOST_TYPE_ICON_OPTIONS];
 
 const DISTRO_ALIASES: Record<string, DistroId> = {
   ubuntu: "ubuntu",
@@ -183,12 +186,12 @@ function normalizeConnectionIcon(icon: string): ConnectionIconId | DistroId {
   const normalized = icon.trim().toLowerCase();
   const distro = DISTRO_ALIASES[normalized];
   if (distro) return distro;
-  return CONNECTION_ICON_OPTIONS.find((option) => option.id === normalized)?.id ?? "linux";
+  return ALL_ICON_OPTIONS.find((option) => option.id === normalized)?.id ?? "linux";
 }
 
 export function getConnectionIconLabel(icon: string): string {
   const normalized = normalizeConnectionIcon(icon);
-  return CONNECTION_ICON_OPTIONS.find((option) => option.id === normalized)?.label ?? getDistroLabel(normalized);
+  return ALL_ICON_OPTIONS.find((option) => option.id === normalized)?.label ?? getDistroLabel(normalized);
 }
 
 export function getDistroIcon(distro: string): string {
@@ -232,6 +235,7 @@ export function getConnectionIcon(icon: string): string {
     kubernetes: "devicon-plain:kubernetes",
     prometheus: "simple-icons:prometheus",
     grafana: "devicon-plain:grafana",
+    vnc: DESKTOP_ICON,
   };
   return map[normalized] ?? getDistroIcon(normalized);
 }
@@ -277,6 +281,7 @@ export function getConnectionIconColor(icon: string): string {
     kubernetes: "#326CE5",
     prometheus: "#E6522C",
     grafana: "#F46800",
+    vnc: "var(--t-bg-card-avatar)",
   };
   return map[normalized] ?? getDistroColor(normalized);
 }

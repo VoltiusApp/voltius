@@ -45,6 +45,7 @@
       "portSsh": "Port {{port}} — SSH",
       "openWeb": "{{host}}:{{port}} adresini aç",
       "portWeb": "{{protocol}} — web sayfası",
+      "remoteDesktop": "VNC — uzak masaüstü",
       "serialConnection": "Seri bağlantı",
       "configurePortAndBaud": "Port ve baud hızını yapılandır",
       "localShellNamed": "Yerel kabuk ({{shell}})",

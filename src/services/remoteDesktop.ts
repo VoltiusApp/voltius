@@ -1,0 +1,318 @@
+import { Channel, invoke } from "@/lib/invoke";
+import { prepareSshDial } from "@/services/sftpTarget";
+import { withConnectPrompts } from "@/services/authPrompt";
+import { readClipboard, writeClipboard } from "@/utils/clipboard";
+import { base64ToBytes } from "@/utils/base64";
+import { useSessionStore } from "@/stores/sessionStore";
+import { windowOf } from "@/stores/workspaceWindowScope";
+import i18n from "@/i18n";
+import type { Connection } from "@/types";
+
+export type DesktopSecurity = "none" | "vnc_password";
+
+export interface DesktopOpened {
+  width: number;
+  height: number;
+  name: string;
+  security: DesktopSecurity;
+  tunnelled: boolean;
+}
+
+export type DesktopInput =
+  | { t: "key"; code: string; key: string; down: boolean }
+  | { t: "pointer"; x: number; y: number; buttons: number }
+  | { t: "wheel"; dx: number; dy: number };
+
+export interface DesktopCursor { width: number; height: number; hotX: number; hotY: number; rgba: string }
+
+export type DesktopEvent =
+  | ({ kind: "resized" } & DesktopSize)
+  | ({ kind: "cursor" } & DesktopCursor)
+  | { kind: "clipboard"; text: string }
+  | { kind: "bell" }
+  | { kind: "closed"; reason: string | null };
+
+export interface DesktopSize { width: number; height: number }
+export interface DesktopRect { x: number; y: number; w: number; h: number }
+export interface FrameRect extends DesktopRect { data: Uint8Array<ArrayBuffer> }
+export interface Frame extends DesktopSize { rects: FrameRect[] }
+
+export interface DesktopState extends DesktopSize {
+  info: DesktopOpened | null;
+  cursor: string;
+}
+
+const FRAME_TAG = 0;
+const FRAME_HEADER = 7;
+const RECT_HEADER = 8;
+
+export function parseFrame(bytes: Uint8Array<ArrayBuffer>): Frame | null {
+  if (bytes.length < FRAME_HEADER || bytes[0] !== FRAME_TAG) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = view.getUint16(1, true);
+  const height = view.getUint16(3, true);
+  const count = view.getUint16(5, true);
+  const rects: FrameRect[] = [];
+  let at = FRAME_HEADER;
+  for (let i = 0; i < count && at + RECT_HEADER <= bytes.length; i++) {
+    const x = view.getUint16(at, true);
+    const y = view.getUint16(at + 2, true);
+    const w = view.getUint16(at + 4, true);
+    const h = view.getUint16(at + 6, true);
+    at += RECT_HEADER;
+    const len = w * h * 4;
+    if (at + len > bytes.length) break;
+    if (len > 0) rects.push({ x, y, w, h, data: bytes.subarray(at, at + len) });
+    at += len;
+  }
+  return { width, height, rects };
+}
+
+export function frameBytes(message: unknown): Uint8Array<ArrayBuffer> | null {
+  if (message instanceof ArrayBuffer) return new Uint8Array(message);
+  if (message instanceof Uint8Array) return new Uint8Array(message);
+  if (Array.isArray(message)) return Uint8Array.from(message as number[]);
+  return null;
+}
+
+const imageOf = (data: Uint8Array<ArrayBuffer>, w: number, h: number) =>
+  new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, data.length), w, h);
+
+function cursorCss({ width, height, hotX, hotY, rgba }: DesktopCursor): string {
+  if (!width || !height) return "none";
+  const pixels = base64ToBytes(rgba);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx || pixels.length !== width * height * 4) return "default";
+  ctx.putImageData(imageOf(pixels, width, height), 0, 0);
+  return `url(${canvas.toDataURL()}) ${Math.min(hotX, width - 1)} ${Math.min(hotY, height - 1)}, default`;
+}
+
+
+const sessions = new Map<string, DesktopSession>();
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((fn) => fn());
+
+export class DesktopSession {
+  state: DesktopState = { info: null, width: 0, height: 0, cursor: "default" };
+  warningDismissed = false;
+  closedReason: string | null | undefined;
+  readonly frames = new Channel<unknown>();
+  readonly events = new Channel<DesktopEvent>();
+  private readonly surface = document.createElement("canvas");
+  private readonly ctx = this.surface.getContext("2d");
+  private view: HTMLCanvasElement | null = null;
+  private dirty: DesktopRect[] = [];
+  private paintGen = 0;
+  private paintPending = false;
+  private clipboard = "";
+  private queue = Promise.resolve();
+
+  constructor(readonly id: string) {
+    this.frames.onmessage = (message) => this.frame(message);
+    this.events.onmessage = (event) => this.event(event);
+  }
+
+  attach(canvas: HTMLCanvasElement): () => void {
+    this.view = canvas;
+    this.repaintAll();
+    this.restartPaint();
+    return () => {
+      if (this.view !== canvas) return;
+      this.view = null;
+      this.restartPaint();
+    };
+  }
+
+  input(events: DesktopInput[]) {
+    this.inOrder(() => desktopInput(this.id, events));
+  }
+
+  setVisible(visible: boolean) {
+    this.inOrder(() => desktopVisible(this.id, visible));
+  }
+
+  async syncClipboard() {
+    const text = await readClipboard().catch(() => null);
+    if (text == null || text === this.clipboard) return;
+    this.clipboard = text;
+    this.inOrder(() => desktopClipboard(this.id, text));
+  }
+
+  // Separate invokes may be handled out of order; a key up must never overtake its key down.
+  private inOrder(run: () => Promise<void>) {
+    this.queue = this.queue.then(run).catch(() => {});
+  }
+
+  opened(info: DesktopOpened) {
+    if (!this.state.width) this.resize(info.width, info.height);
+    this.setState({ info });
+  }
+
+  dispose() {
+    this.frames.onmessage = () => {};
+    this.events.onmessage = () => {};
+    this.paintGen++;
+    this.view = null;
+  }
+
+  private setState(patch: Partial<DesktopState>) {
+    this.state = { ...this.state, ...patch };
+    notify();
+  }
+
+  private frame(message: unknown) {
+    const bytes = frameBytes(message);
+    const frame = bytes && parseFrame(bytes);
+    if (frame) this.resize(frame.width, frame.height);
+    for (const r of frame?.rects ?? []) {
+      this.ctx?.putImageData(imageOf(r.data, r.w, r.h), r.x, r.y);
+      this.dirty.push({ x: r.x, y: r.y, w: r.w, h: r.h });
+    }
+    this.requestPaint();
+  }
+
+  // Frames and the resized event travel on separate channels: each frame carries the size it was drawn at.
+  private resize(w: number, h: number) {
+    if (w === this.surface.width && h === this.surface.height) return;
+    const keepW = Math.min(w, this.surface.width);
+    const keepH = Math.min(h, this.surface.height);
+    const kept = keepW > 0 && keepH > 0 ? this.ctx?.getImageData(0, 0, keepW, keepH) : undefined;
+    this.surface.width = w;
+    this.surface.height = h;
+    if (kept) this.ctx?.putImageData(kept, 0, 0);
+    this.setState({ width: w, height: h });
+    this.repaintAll();
+  }
+
+  private repaintAll() {
+    const view = this.view;
+    if (!view) return;
+    const { width, height } = this.surface;
+    if (view.width !== width || view.height !== height) {
+      view.width = width;
+      view.height = height;
+    }
+    if (width && height) view.getContext("2d")?.drawImage(this.surface, 0, 0);
+  }
+
+  private requestPaint() {
+    if (this.paintPending) return;
+    this.paintPending = true;
+    const gen = this.paintGen;
+    windowOf(this.view).requestAnimationFrame(() => {
+      if (gen !== this.paintGen) return;
+      this.paintPending = false;
+      const rects = this.dirty;
+      this.dirty = [];
+      const ctx = this.view?.getContext("2d");
+      for (const { x, y, w, h } of rects) ctx?.drawImage(this.surface, x, y, w, h, x, y, w, h);
+      desktopFrameDone(this.id).catch(() => {});
+    });
+  }
+
+  // A frame waiting on a window that went away (closed, hidden) would never be acknowledged.
+  private restartPaint() {
+    if (!this.paintPending) return;
+    this.paintGen++;
+    this.paintPending = false;
+    this.requestPaint();
+  }
+
+  private event(event: DesktopEvent) {
+    switch (event.kind) {
+      case "resized":
+        this.resize(event.width, event.height);
+        break;
+      case "cursor":
+        this.setState({ cursor: cursorCss(event) });
+        break;
+      case "clipboard":
+        this.clipboard = event.text;
+        writeClipboard(event.text).catch(() => {});
+        break;
+      case "closed":
+        this.closed(event.reason);
+        break;
+    }
+  }
+
+  private closed(reason: string | null) {
+    if (sessions.get(this.id) !== this) return;
+    drop(this.id);
+    this.closedReason = reason;
+    if (this.state.info) useSessionStore.getState().markError(this.id, reason ?? i18n.t("desktop.closed"));
+  }
+}
+
+function drop(sessionId: string) {
+  const desk = sessions.get(sessionId);
+  if (!desk) return;
+  sessions.delete(sessionId);
+  desk.dispose();
+  notify();
+}
+
+export function subscribeDesktops(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export const getDesktop = (sessionId: string): DesktopSession | undefined => sessions.get(sessionId);
+
+export function desktopInput(sessionId: string, events: DesktopInput[]): Promise<void> {
+  return invoke("desktop_input", { sessionId, events });
+}
+
+export function desktopClipboard(sessionId: string, text: string): Promise<void> {
+  return invoke("desktop_clipboard", { sessionId, text });
+}
+
+export function desktopVisible(sessionId: string, visible: boolean): Promise<void> {
+  return invoke("desktop_visible", { sessionId, visible });
+}
+
+export function desktopFrameDone(sessionId: string): Promise<void> {
+  return invoke("desktop_frame_done", { sessionId });
+}
+
+export function desktopClose(sessionId: string, reconnecting = false): Promise<void> {
+  drop(sessionId);
+  return invoke("desktop_close", { sessionId, reconnecting });
+}
+
+/** `interactive`: the caller shows `sessionId`'s connection overlay (steps and sign-in questions). */
+export async function openDesktop(
+  conn: Connection,
+  { sessionId = crypto.randomUUID(), interactive = false }: { sessionId?: string; interactive?: boolean } = {},
+): Promise<string> {
+  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, `ssh-step-${sessionId}`);
+  drop(sessionId);
+  const desk = new DesktopSession(sessionId);
+  sessions.set(sessionId, desk);
+  try {
+    const info = await withConnectPrompts("ssh-auth-prompt", sessionId, conn, interactive, () => invoke<DesktopOpened>("desktop_open", {
+      sessionId,
+      options: {
+        protocol: "vnc",
+        host: conn.host,
+        port: conn.port,
+        username: creds.username || undefined,
+        password: creds.password || undefined,
+      },
+      jumpHosts: jumpHosts.length ? jumpHosts : null,
+      proxy: proxy ?? null,
+      knock: knock ?? null,
+      frames: desk.frames,
+      events: desk.events,
+    }));
+    if (desk.closedReason !== undefined) throw new Error(desk.closedReason ?? i18n.t("desktop.closed"));
+    desk.opened(info);
+  } catch (e) {
+    if (sessions.get(sessionId) === desk) drop(sessionId);
+    throw e;
+  }
+  return sessionId;
+}

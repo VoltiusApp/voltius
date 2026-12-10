@@ -20,10 +20,13 @@ export interface SnapshotSerialConfig {
   flowControl?: string;
 }
 
+const SNAPSHOT_TYPES = ["ssh", "local", "serial", "web", "desktop"] as const;
+const isSnapshotType = (type: unknown): type is SnapshotSession["type"] => (SNAPSHOT_TYPES as readonly unknown[]).includes(type);
+
 export interface SnapshotSession {
   /** ORIGINAL session UUID — the tmux key voltius_<id> derives from it. */
   id: string;
-  type: "ssh" | "local" | "serial" | "web";
+  type: (typeof SNAPSHOT_TYPES)[number];
   connectionId: string;
   connectionName: string;
   /** User-given tab name, so a rename survives a restart. */
@@ -79,11 +82,11 @@ export interface SessionInput {
   locked?: boolean;
 }
 
-/** A session can be restored when it's a plain ssh/local/serial/web tab.
+/** A session can be restored when it's a plain ssh/local/serial/web/desktop tab.
  * Multiplayer views, docker/lxc exec tabs (their parent session id would be
  * stale), and ephemeral serial tabs that never got a config are skipped. */
 export function isSnapshotable(s: SessionInput): boolean {
-  if (s.type !== "ssh" && s.type !== "local" && s.type !== "serial" && s.type !== "web") return false;
+  if (!isSnapshotType(s.type)) return false;
   if (s.containerExec) return false;
   if (s.type === "web" && !s.webUrl) return false;
   if (s.type === "serial" && !s.serialConfig) return false;
@@ -145,7 +148,7 @@ function isValidSession(x: unknown): x is SnapshotSession {
     typeof s.id === "string" &&
     typeof s.connectionId === "string" &&
     typeof s.connectionName === "string" &&
-    (s.type === "ssh" || s.type === "local" || s.type === "serial" || s.type === "web")
+    isSnapshotType(s.type)
   );
 }
 
