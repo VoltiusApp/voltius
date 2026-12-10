@@ -321,7 +321,14 @@
         "unknownTitle": "未验证的主机密钥",
         "unknownDescription": "<host>{{address}}</host> 出示了此设备未见过的密钥。",
         "certificateExpected": "受信任的证书颁发机构覆盖此主机，但它未出示该机构签发的有效证书。只有在通过其他途径核对过指纹后，才应信任此密钥。",
-        "trust": "信任此密钥"
+        "trust": "信任此密钥",
+        "certificate": {
+          "title": "证书已更改",
+          "description": "<host>{{address}}</host> 的证书已更改。",
+          "unknownTitle": "未验证的证书",
+          "unknownDescription": "<host>{{address}}</host> 出示了此设备未见过的证书。",
+          "trust": "信任此证书"
+        }
       },
       "passphrasePrompt": {
         "title": "需要密钥口令",

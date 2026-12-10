@@ -11,18 +11,20 @@ export function isTlsPin(fingerprint: string): boolean {
   return fingerprint.startsWith(TLS_PIN_PREFIX) || fingerprint === TLS_WEBPKI_MARKER;
 }
 
-export function truncateFingerprint(fp: string): string {
+function truncateFingerprint(fp: string, keep = 16): string {
   const colonIdx = fp.indexOf(":");
   if (colonIdx !== -1) {
     const hash = fp.slice(colonIdx + 1);
-    return fp.slice(0, colonIdx + 1) + (hash.length > 16 ? hash.slice(0, 16) + "…" : hash);
+    return fp.slice(0, colonIdx + 1) + (hash.length > keep ? hash.slice(0, keep) + "…" : hash);
   }
-  return fp.length > 22 ? fp.slice(0, 22) + "…" : fp;
+  return fp.length > keep + 6 ? fp.slice(0, keep + 6) + "…" : fp;
 }
 
 /** The CA marker holds no digest, so it is shown by name. */
-export function fingerprintLabel(fingerprint: string, t: TFunction, truncate: (fp: string) => string): string {
-  return fingerprint === TLS_WEBPKI_MARKER ? t("knownHosts.caVerified") : truncate(fingerprint);
+export function fingerprintLabel(fingerprint: string, t: TFunction, keep?: number): string {
+  if (fingerprint === TLS_WEBPKI_MARKER) return t("knownHosts.caVerified");
+  if (fingerprint.startsWith(TLS_PIN_PREFIX)) return `SHA-256 ${truncateFingerprint(fingerprint.slice(TLS_PIN_PREFIX.length), keep)}`;
+  return truncateFingerprint(fingerprint, keep);
 }
 
 export function hostKeyTypeLabel(keyType: string | undefined): string | null {

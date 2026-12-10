@@ -7,7 +7,7 @@ import { AvatarTile } from "@/components/shared/AvatarTile";
 import { KnownHostBadges } from "@/components/known-hosts/KnownHostBadges";
 import { HostAuthoritiesSection } from "@/components/known-hosts/HostAuthoritiesSection";
 import { useKnownHostStore } from "@/stores/knownHostStore";
-import { fingerprintLabel, truncateFingerprint } from "@/services/knownHosts";
+import { fingerprintLabel } from "@/services/knownHosts";
 import type { KnownHost } from "@/types";
 import { compareStrings } from "@/utils/localeFormat";
 import { useSearchMatcher } from "@/utils/search";
@@ -44,7 +44,7 @@ export default function MobileKnownHostsScreen() {
                 <span className="text-sm font-medium text-(--t-text-primary) truncate">{h.name ?? `${h.host}:${h.port}`}</span>
                 <KnownHostBadges host={h} />
               </span>
-              <span className="text-xs text-(--t-text-dim) font-mono truncate">{fingerprintLabel(h.fingerprint, t, truncateFingerprint)}</span>
+              <span className="text-xs text-(--t-text-dim) font-mono truncate">{fingerprintLabel(h.fingerprint, t)}</span>
             </span>
           </button>
         ))}

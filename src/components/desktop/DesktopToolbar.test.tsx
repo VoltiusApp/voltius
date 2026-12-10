@@ -36,6 +36,18 @@ describe("DesktopToolbar", () => {
     expect(props.onScale).toHaveBeenCalledWith("remote");
   });
 
+  test("scale pills carry short labels on desktop and only icons when compact", () => {
+    toolbar({ canResize: true });
+    expect(screen.getByTitle("desktop.toolbar.scaleFit").textContent).toBe("desktop.toolbar.scaleFitShort");
+    expect(screen.getByTitle("desktop.toolbar.scaleActual").textContent).toBe("1:1");
+    expect(screen.getByTitle("desktop.toolbar.scaleRemoteTip").textContent).toBe("desktop.toolbar.scaleRemoteShort");
+    cleanup();
+    toolbar({ compact: true, canResize: true });
+    for (const title of ["desktop.toolbar.scaleFit", "desktop.toolbar.scaleActual", "desktop.toolbar.scaleRemoteTip"]) {
+      expect(screen.getByTitle(title).textContent).toBe("");
+    }
+  });
+
   test("view only greys out the key buttons and toggles back off", () => {
     const props = toolbar({ viewOnly: true });
     expect(screen.getByTitle("desktop.toolbar.ctrlAltDelTip")).toHaveProperty("disabled", true);

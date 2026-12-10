@@ -18,11 +18,11 @@ export function DesktopToolbar({ compact, scale, canResize, viewOnly, fullscreen
 }) {
   const { t } = useTranslation();
   const scales: PillOption<DesktopScale>[] = [
-    { value: "fit", label: t("desktop.toolbar.scaleFit"), title: t("desktop.toolbar.scaleFit"), icon: "lucide:shrink" },
-    { value: "actual", label: t("desktop.toolbar.scaleActual"), title: t("desktop.toolbar.scaleActual"), icon: "lucide:ratio" },
+    { value: "fit", label: t("desktop.toolbar.scaleFitShort"), title: t("desktop.toolbar.scaleFit"), icon: "lucide:shrink" },
+    { value: "actual", label: "1:1", title: t("desktop.toolbar.scaleActual"), icon: "lucide:ratio" },
   ];
   if (canResize) {
-    scales.push({ value: "remote", label: t("desktop.toolbar.scaleRemote"), title: t("desktop.toolbar.scaleRemoteTip"), icon: "lucide:scaling", disabled: viewOnly });
+    scales.push({ value: "remote", label: t("desktop.toolbar.scaleRemoteShort"), title: t("desktop.toolbar.scaleRemoteTip"), icon: "lucide:scaling", disabled: viewOnly });
   }
   return (
     <div className="flex items-center gap-2 px-2 py-2 shrink-0 border-b border-b-(--t-border) bg-(--t-bg-card)">
@@ -45,7 +45,7 @@ export function DesktopToolbar({ compact, scale, canResize, viewOnly, fullscreen
         onClick={onSuper}
       />
       <div className="ml-auto flex items-center gap-2">
-        <Pills value={scale} onChange={onScale} options={scales} />
+        <Pills value={scale} onChange={onScale} options={scales} labelled={!compact} />
         <ToolbarButton
           compact
           pressed={viewOnly}

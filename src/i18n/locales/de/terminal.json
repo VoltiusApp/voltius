@@ -323,7 +323,14 @@
         "unknownTitle": "UNGEPRÜFTER HOST-SCHLÜSSEL",
         "unknownDescription": "<host>{{address}}</host> hat einen Schlüssel gezeigt, den dieses Gerät noch nicht kennt.",
         "certificateExpected": "Eine vertrauenswürdige Zertifizierungsstelle deckt diesen Host ab, aber er hat kein gültiges Zertifikat von ihr gezeigt. Vertraue diesem Schlüssel nur, wenn du seinen Fingerabdruck auf anderem Weg geprüft hast.",
-        "trust": "Diesem Schlüssel vertrauen"
+        "trust": "Diesem Schlüssel vertrauen",
+        "certificate": {
+          "title": "ZERTIFIKAT GEÄNDERT",
+          "description": "Das Zertifikat für <host>{{address}}</host> hat sich geändert.",
+          "unknownTitle": "UNGEPRÜFTES ZERTIFIKAT",
+          "unknownDescription": "<host>{{address}}</host> hat ein Zertifikat gezeigt, das dieses Gerät noch nicht kennt.",
+          "trust": "Diesem Zertifikat vertrauen"
+        }
       },
       "passphrasePrompt": {
         "title": "SCHLÜSSEL-PASSPHRASE ERFORDERLICH",
