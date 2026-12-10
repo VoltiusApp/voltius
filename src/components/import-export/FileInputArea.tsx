@@ -7,7 +7,7 @@ import { decodeLegacyText } from "@/utils/decodeLegacyText";
 
 interface FileInputAreaProps {
   text: string;
-  onChange: (text: string) => void;
+  onChange: (text: string, fileName?: string) => void;
   placeholder: string;
   fileAccept: string;
   openLabel?: string;
@@ -25,7 +25,7 @@ export function FileInputArea({
   const resolvedOpenLabel = openLabel ?? t("importExport.fileInput.openFileDefault");
 
   const loadFile = (file: File | undefined) => {
-    if (file) void file.arrayBuffer().then((buf) => onChange(decodeLegacyText(new Uint8Array(buf))));
+    if (file) void file.arrayBuffer().then((buf) => onChange(decodeLegacyText(new Uint8Array(buf)), file.name));
   };
 
   const handleFileOpen = () => {

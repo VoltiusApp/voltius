@@ -8,6 +8,8 @@ import { bundleFromZoc, extractZocBundle } from "./parsers/zoc";
 import { bundleFromPutty, extractPuttyBundle } from "./parsers/putty";
 import { bundleFromOpenssh, extractOpensshBundle } from "./parsers/openssh";
 import { bundleFromSecureCrt, extractSecureCrtBundle } from "./parsers/securecrt";
+import { bundleFromRdpFile } from "./parsers/rdpfile";
+import { bundleFromRemmina, extractRemminaBundle } from "./parsers/remmina";
 
 export interface Importer {
   key: string;
@@ -20,7 +22,7 @@ export interface Importer {
   /** Hint shown on Android, where autoExtract is unavailable. */
   mobileHintKey?: string;
   placeholderKey: string;
-  parse(text: string): ImportOutcome | Promise<ImportOutcome>;
+  parse(text: string, fileName?: string): ImportOutcome | Promise<ImportOutcome>;
   /** Optional: one-step extraction from a locally-installed source app. */
   autoExtract?(): Promise<ImportOutcome>;
   extractFromFolder?(dir: string): Promise<ImportOutcome>;
@@ -113,14 +115,36 @@ export const IMPORTERS: Importer[] = [
     autoExtract: () => extractSecureCrtBundle(),
     extractFromFolder: extractSecureCrtBundle,
   },
+  {
+    key: "remmina",
+    label: "Remmina",
+    icon: "lucide:monitor",
+    subKey: "importExport.importers.remmina.sub",
+    fileAccept: ".remmina",
+    hintKey: "importExport.importers.remmina.hint",
+    placeholderKey: "importExport.importers.remmina.placeholder",
+    parse: (text) => bundleFromRemmina([{ text }]),
+    autoExtract: () => extractRemminaBundle(),
+    extractFromFolder: extractRemminaBundle,
+  },
+  {
+    key: "rdpfile",
+    label: "RDP file",
+    icon: "lucide:monitor",
+    subKey: "importExport.importers.rdpfile.sub",
+    fileAccept: ".rdp",
+    hintKey: "importExport.importers.rdpfile.hint",
+    placeholderKey: "importExport.importers.rdpfile.placeholder",
+    parse: bundleFromRdpFile,
+  },
 ];
 
-export async function parseImport(text: string): Promise<ImportOutcome> {
+export async function parseImport(text: string, fileName?: string): Promise<ImportOutcome> {
   const detected = detectFormat(text.trim());
   if (detected === "voltius-encrypted") {
     return { kind: "backup", unlock: async (password) => fromJSON(await decryptText(text, password)) };
   }
   const importer = IMPORTERS.find((i) => i.key === (detected === "json" ? "voltius" : detected));
   if (!importer) throw new Error(i18n.t("common.error.couldNotDetectFormat"));
-  return importer.parse(text);
+  return importer.parse(text, fileName);
 }

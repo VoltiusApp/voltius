@@ -103,7 +103,8 @@
         "include": "无法读取 Include",
         "includeOutside": "~/.ssh 之外的 Include：未读取",
         "key": "IdentityFile 路径包含无法解析的占位符",
-        "proxyCommand": "暂不支持 ProxyCommand"
+        "proxyCommand": "暂不支持 ProxyCommand",
+        "gateway": "不支持 RD 网关：主机已在没有网关的情况下导入"
       }
     },
     "fileInput": {
@@ -194,6 +195,16 @@
         "sub": "会话 .ini · XML 导出",
         "hint": "自动提取会读取 SecureCRT 的本地配置。也可以拖入会话的 .ini 文件（Config/Sessions），或通过 File → Export Settings 导出的 XML 文件。SSH 和串口会话会连同已保存的密码一起导入；Telnet、RLogin、Raw 等其他协议会被跳过。",
         "placeholder": "将 SecureCRT 会话 .ini 文件或 .xml 导出文件拖到此处，或粘贴其内容…"
+      },
+      "remmina": {
+        "sub": "配置文件 · .remmina",
+        "hint": "从 ~/.local/share/remmina 读取 Remmina 配置文件（Linux）。也可以拖入 .remmina 文件。RDP、VNC 和 SSH 配置文件会连同已保存的密码一起导入，存放在系统密钥环中的密码除外；其他协议会被跳过。",
+        "placeholder": "将 .remmina 配置文件拖到此处，或粘贴其内容…"
+      },
+      "rdpfile": {
+        "sub": "远程桌面 .rdp",
+        "hint": "打开由“远程桌面连接”保存的 .rdp 文件。其中保存的密码绑定到写入它的 Windows 账户，不会被导入；RD 网关也不会导入。",
+        "placeholder": "将 .rdp 文件拖到此处，或粘贴其内容…"
       }
     },
     "menu": {

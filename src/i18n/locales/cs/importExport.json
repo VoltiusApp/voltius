@@ -128,7 +128,8 @@
         "include": "Include nelze načíst",
         "includeOutside": "Include mimo ~/.ssh: nenačteno",
         "key": "Cesta IdentityFile používá tokeny, které nelze vyhodnotit",
-        "proxyCommand": "ProxyCommand zatím není podporován"
+        "proxyCommand": "ProxyCommand zatím není podporován",
+        "gateway": "RD Gateway není podporována: hostitel byl importován bez ní"
       }
     },
     "fileInput": {
@@ -249,6 +250,16 @@
         "sub": "Relace .ini · export XML",
         "hint": "Automatické načtení čte místní konfiguraci SecureCRT. Můžete také přetáhnout soubor relace .ini z Config/Sessions, nebo soubor XML z File → Export Settings. Relace SSH a sériové se importují i s uloženými hesly; Telnet, RLogin, Raw a další protokoly se přeskočí.",
         "placeholder": "Sem přetáhněte soubor relace SecureCRT .ini nebo .xml z Export Settings, nebo vložte jeho obsah…"
+      },
+      "remmina": {
+        "sub": "Profily · .remmina",
+        "hint": "Načte profily Remmina z ~/.local/share/remmina (Linux). Můžete také přetáhnout soubor .remmina. Profily RDP, VNC a SSH se importují i s uloženými hesly, kromě hesel uložených v systémové klíčence; ostatní protokoly se přeskočí.",
+        "placeholder": "Sem přetáhněte profil .remmina, nebo vložte jeho obsah…"
+      },
+      "rdpfile": {
+        "sub": "Vzdálená plocha .rdp",
+        "hint": "Otevřete soubor .rdp uložený Připojením ke vzdálené ploše. Uložené heslo je vázané na účet Windows, který ho zapsal, a neimportuje se; RD Gateway se také neimportuje.",
+        "placeholder": "Sem přetáhněte soubor .rdp, nebo vložte jeho obsah…"
       }
     },
     "menu": {

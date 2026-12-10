@@ -106,7 +106,8 @@
         "include": "Include okunamadı",
         "includeOutside": "~/.ssh dışındaki Include: okunmadı",
         "key": "IdentityFile yolu çözümlenemeyen belirteçler içeriyor",
-        "proxyCommand": "ProxyCommand henüz desteklenmiyor"
+        "proxyCommand": "ProxyCommand henüz desteklenmiyor",
+        "gateway": "RD Gateway desteklenmiyor: ana bilgisayar onsuz içe aktarıldı"
       }
     },
     "fileInput": {
@@ -211,6 +212,16 @@
         "sub": "Oturum .ini · XML dışa aktarımı",
         "hint": "Otomatik ayıklama, SecureCRT'nin yerel yapılandırmasını okur. Bir oturumun .ini dosyasını (Config/Sessions) ya da File → Export Settings ile oluşturulan XML dosyasını da bırakabilirsiniz. SSH ve seri oturumlar kayıtlı parolalarıyla içe aktarılır; Telnet, RLogin, Raw ve diğer protokoller atlanır.",
         "placeholder": "Bir SecureCRT oturum .ini dosyasını ya da .xml dışa aktarımını buraya bırakın veya içeriğini yapıştırın…"
+      },
+      "remmina": {
+        "sub": "Profiller · .remmina",
+        "hint": "Remmina profillerini ~/.local/share/remmina konumundan okur (Linux). Bir .remmina dosyasını da bırakabilirsiniz. RDP, VNC ve SSH profilleri kayıtlı parolalarıyla içe aktarılır; sistem anahtarlığında tutulan parolalar hariçtir. Diğer protokoller atlanır.",
+        "placeholder": "Bir .remmina profilini buraya bırakın veya içeriğini yapıştırın…"
+      },
+      "rdpfile": {
+        "sub": "Uzak Masaüstü .rdp",
+        "hint": "Uzak Masaüstü Bağlantısı ile kaydedilmiş bir .rdp dosyası açın. Kayıtlı parola, onu yazan Windows hesabına bağlıdır ve içe aktarılmaz; RD Gateway de içe aktarılmaz.",
+        "placeholder": "Bir .rdp dosyasını buraya bırakın veya içeriğini yapıştırın…"
       }
     },
     "menu": {

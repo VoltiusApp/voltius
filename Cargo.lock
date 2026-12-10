@@ -8727,6 +8727,7 @@ dependencies = [
  "clap_complete",
  "crypto_secretbox",
  "dbus-secret-service-keyring-store",
+ "des",
  "dirs",
  "ed25519-dalek",
  "flate2",

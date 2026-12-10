@@ -10,6 +10,8 @@ import { decryptXChaCha20Poly1305, encryptXChaCha20Poly1305 } from "../crypto/xc
 import { base64ToBytes, bytesToBase64 } from "@/utils/base64";
 import { isPuttyExport } from "./parsers/putty";
 import { isOpensshConfig } from "./parsers/openssh";
+import { isRdpFile } from "./parsers/rdpfile";
+import { isRemminaProfile } from "./parsers/remmina";
 
 // ─── Shared types ─────────────────────────────────────────────────────────────
 // _eid fields are export-scoped IDs used only within a bundle for cross-referencing.
@@ -123,7 +125,7 @@ export interface PortForwardingRuleExport {
 }
 
 export interface ImportNotice {
-  kind: "pattern" | "match" | "include" | "includeOutside" | "key" | "proxyCommand";
+  kind: "pattern" | "match" | "include" | "includeOutside" | "key" | "proxyCommand" | "gateway";
   text: string;
 }
 
@@ -242,11 +244,13 @@ export async function decryptText(text: string, password: string): Promise<strin
 
 export const isSecureCrtXml = (text: string) => /^(<\?xml[^>]*>\s*)?<VanDyke\b/.test(text);
 
-export function detectFormat(text: string): "json" | "csv" | "mobaxterm" | "termius" | "zoc" | "putty" | "securecrt" | "openssh" | "voltius-encrypted" | null {
+export function detectFormat(text: string): "json" | "csv" | "mobaxterm" | "termius" | "zoc" | "putty" | "securecrt" | "openssh" | "rdpfile" | "remmina" | "voltius-encrypted" | null {
   const t = text.trim();
   if (/^ZOC[\d.]+ \/\/ HOST DIRECTORY/.test(t)) return "zoc";
   if (isPuttyExport(t)) return "putty";
   if (isSecureCrtXml(t) || /^[SDZB]:"[^"]+"=/.test(t)) return "securecrt";
+  if (isRemminaProfile(t)) return "remmina";
+  if (isRdpFile(t)) return "rdpfile";
   if (t.startsWith("{")) {
     if (/"type"\s*:\s*"voltius-encrypted"/.test(t.slice(0, 120))) return "voltius-encrypted";
     if (/"records"\s*:/.test(t.slice(0, 300)) && /"version"\s*:\s*[12]/.test(t.slice(0, 300))) return "termius";

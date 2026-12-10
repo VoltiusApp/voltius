@@ -106,7 +106,8 @@
         "include": "Include could not be read",
         "includeOutside": "Include outside ~/.ssh: not read",
         "key": "IdentityFile path uses tokens that cannot be resolved",
-        "proxyCommand": "ProxyCommand is not supported yet"
+        "proxyCommand": "ProxyCommand is not supported yet",
+        "gateway": "RD Gateway is not supported: the host was imported without it"
       }
     },
     "fileInput": {
@@ -197,6 +198,16 @@
         "sub": "Session .ini · XML export",
         "hint": "Auto-extract reads SecureCRT's local configuration. You can also drop a session .ini from Config/Sessions, or the XML file from File → Export Settings. SSH and serial sessions are imported with their saved passwords; Telnet, RLogin, Raw and other protocols are skipped.",
         "placeholder": "Drop a SecureCRT session .ini or an Export Settings .xml here, or paste its contents…"
+      },
+      "remmina": {
+        "sub": "Profiles · .remmina",
+        "hint": "Reads Remmina profiles from ~/.local/share/remmina (Linux). You can also drop a .remmina file. RDP, VNC and SSH profiles are imported with their saved passwords, except passwords kept in the system keyring; other protocols are skipped.",
+        "placeholder": "Drop a .remmina profile here, or paste its contents…"
+      },
+      "rdpfile": {
+        "sub": "Remote Desktop .rdp",
+        "hint": "Open a .rdp file saved by Remote Desktop Connection. Its saved password is tied to the Windows account that wrote it and is not imported; an RD Gateway is not imported either.",
+        "placeholder": "Drop a .rdp file here, or paste its contents…"
       }
     },
     "menu": {
