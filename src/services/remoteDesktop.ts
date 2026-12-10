@@ -149,7 +149,13 @@ export class DesktopSession {
   }
 
   setViewOnly(viewOnly: boolean) {
-    this.setState({ viewOnly });
+    this.setState({ viewOnly, scale: this.autoScale(viewOnly, this.state.canResize) });
+  }
+
+  private autoScale(viewOnly: boolean, canResize: boolean): DesktopScale {
+    const { scale } = this.state;
+    if (viewOnly) return scale === "remote" ? "fit" : scale;
+    return canResize && !this.scaleChosen ? "remote" : scale;
   }
 
   setScale(scale: DesktopScale) {
@@ -159,9 +165,9 @@ export class DesktopSession {
   }
 
   requestSize(size: DesktopSize) {
-    const { canResize, scale, width, height } = this.state;
+    const { canResize, scale, width, height, viewOnly } = this.state;
     const same = (other: DesktopSize | null) => other?.width === size.width && other.height === size.height;
-    if (!canResize || scale !== "remote" || same({ width, height }) || same(this.requested)) return;
+    if (viewOnly || !canResize || scale !== "remote" || same({ width, height }) || same(this.requested)) return;
     this.requested = size;
     this.inOrder(() => desktopResize(this.id, size));
   }
@@ -271,7 +277,7 @@ export class DesktopSession {
         writeClipboard(event.text).catch(() => {});
         break;
       case "resizeSupported":
-        this.setState({ canResize: true, scale: this.scaleChosen ? this.state.scale : "remote" });
+        this.setState({ canResize: true, scale: this.autoScale(this.state.viewOnly, true) });
         break;
       case "resizeRejected":
         this.requested = null;

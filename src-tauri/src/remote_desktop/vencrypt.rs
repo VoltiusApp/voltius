@@ -7,7 +7,7 @@ use voltius_desktop::{AsyncStream, ConnectInfo, DesktopError, Framebuffer, TlsUp
 use super::{Refusal, HANDSHAKE_TIMEOUT};
 use crate::error::AppError;
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore};
-use crate::tls::{self, root_store, PinningVerifier};
+use crate::tls::{self, root_store, PinningVerifier, TLS_PIN_PREFIX, TLS_WEBPKI_MARKER};
 
 pub(super) struct VencryptTls<'a> {
     pub host: &'a str,
@@ -37,6 +37,14 @@ impl VencryptTls<'_> {
             .await?;
         Ok(Box::new(secured))
     }
+}
+
+pub(super) async fn pinned(known_hosts: &KnownHostsStore, host: &str, port: u16) -> bool {
+    known_hosts
+        .fingerprints_for(host, port)
+        .await
+        .iter()
+        .any(|fp| fp.starts_with(TLS_PIN_PREFIX) || fp == TLS_WEBPKI_MARKER)
 }
 
 pub(super) async fn negotiate(
@@ -169,6 +177,7 @@ mod tests {
             password: Some(live_env("VOLTIUS_VNC_TEST_PASSWORD")),
             prompt: &Unasked,
             tls: Some(&hook),
+            require_tls: false,
         };
         let tcp = TcpStream::connect(addr).await.unwrap();
         Vnc::connect(Box::new(tcp), auth, HANDSHAKE_TIMEOUT)
@@ -254,6 +263,7 @@ mod tests {
             password: None,
             prompt,
             tls: Some(&NoTls),
+            require_tls: false,
         }
     }
 

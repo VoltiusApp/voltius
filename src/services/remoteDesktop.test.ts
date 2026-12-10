@@ -199,6 +199,29 @@ describe("DesktopSession remote resize and view-only", () => {
     desk.dispose();
   });
 
+  it("view-only never resizes the remote desktop", async () => {
+    const desk = new DesktopSession("s");
+    desk.opened(info);
+    desk.setViewOnly(true);
+    desk.events.onmessage({ kind: "resizeSupported" });
+    expect(desk.state).toMatchObject({ scale: "fit", canResize: true });
+    desk.setScale("remote");
+    desk.requestSize({ width: 1000, height: 700 });
+    await settle();
+    expect(calls("desktop_resize")).toEqual([]);
+    desk.dispose();
+  });
+
+  it("turning view-only on leaves remote resize, and off returns to it unless a mode was picked", () => {
+    const desk = new DesktopSession("s");
+    desk.events.onmessage({ kind: "resizeSupported" });
+    desk.setViewOnly(true);
+    expect(desk.state.scale).toBe("fit");
+    desk.setViewOnly(false);
+    expect(desk.state.scale).toBe("remote");
+    desk.dispose();
+  });
+
   it("view-only sends no input and no clipboard until turned off", async () => {
     vi.mocked(readClipboard).mockResolvedValue("secret");
     const desk = new DesktopSession("s");

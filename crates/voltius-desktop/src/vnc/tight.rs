@@ -166,7 +166,10 @@ fn gradient(data: &[u8], width: usize, out: &mut Vec<u8>) {
 }
 
 fn jpeg(data: &[u8], rect: Rect) -> Result<Vec<u8>, DesktopError> {
-    let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGBA);
+    let options = DecoderOptions::default()
+        .jpeg_set_out_colorspace(ColorSpace::RGBA)
+        .set_max_width(rect.w.into())
+        .set_max_height(rect.h.into());
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(data), options);
     let mut rgba = decoder
         .decode()

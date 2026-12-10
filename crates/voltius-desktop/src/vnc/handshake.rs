@@ -15,6 +15,7 @@ const TLS_ANONYMOUS: [u32; 3] = [257, 258, 259];
 const X509_NONE: u32 = 260;
 const X509_VNC: u32 = 261;
 const X509_PLAIN: u32 = 262;
+const DOWNGRADED: &str = "This host's certificate is trusted, but the server now offers no encrypted sign-in, so Voltius stopped in case someone is removing the encryption. To connect without encryption, remove the host's certificate from Known hosts.";
 
 pub(super) async fn handshake(
     mut io: Io,
@@ -22,16 +23,24 @@ pub(super) async fn handshake(
     limit: Duration,
 ) -> Result<(Io, ConnectInfo), DesktopError> {
     let named = auth.username.as_deref().is_some_and(|u| !u.is_empty());
+    let plain = !auth.require_tls;
     let ranked = [
         (VENCRYPT, auth.tls.is_some()),
-        (ARD, named),
-        (VNC_AUTH, true),
-        (NONE, true),
+        (ARD, named && plain),
+        (VNC_AUTH, plain),
+        (NONE, plain),
     ];
-    let (minor, mut code, fallback) = bounded(limit, greet(&mut io, &ranked)).await?;
+    let downgraded = |e: DesktopError| match e {
+        DesktopError::Unsupported(_) if !plain => DesktopError::Unsupported(DOWNGRADED.to_owned()),
+        other => other,
+    };
+    let (minor, mut code, fallback) = bounded(limit, greet(&mut io, &ranked))
+        .await
+        .map_err(downgraded)?;
     if code == VENCRYPT {
-        code = bounded(limit, vencrypt(&mut io, named))
+        code = bounded(limit, vencrypt(&mut io, named, plain))
             .await
+            .map_err(downgraded)
             .map_err(|e| match e {
                 DesktopError::Unsupported(reason) => {
                     DesktopError::VencryptUnusable { fallback, reason }
@@ -105,6 +114,7 @@ async fn greet<S: AsyncRead + AsyncWrite + Unpin>(
 async fn vencrypt<S: AsyncRead + AsyncWrite + Unpin>(
     io: &mut S,
     named: bool,
+    plain: bool,
 ) -> Result<u32, DesktopError> {
     let version = [io.read_u8().await?, io.read_u8().await?];
     if version < [0, 2] {
@@ -128,8 +138,8 @@ async fn vencrypt<S: AsyncRead + AsyncWrite + Unpin>(
         (X509_VNC, true),
         (X509_PLAIN, named),
         (X509_NONE, true),
-        (VNC_AUTH, true),
-        (NONE, true),
+        (VNC_AUTH, plain),
+        (NONE, plain),
     ];
     let code = pick(&offered, &ranked)?;
     wire::send(io, &code.to_be_bytes()).await?;

@@ -22,7 +22,7 @@ export function DesktopToolbar({ compact, scale, canResize, viewOnly, fullscreen
     { value: "actual", label: t("desktop.toolbar.scaleActual"), title: t("desktop.toolbar.scaleActual"), icon: "lucide:ratio" },
   ];
   if (canResize) {
-    scales.push({ value: "remote", label: t("desktop.toolbar.scaleRemote"), title: t("desktop.toolbar.scaleRemoteTip"), icon: "lucide:scaling" });
+    scales.push({ value: "remote", label: t("desktop.toolbar.scaleRemote"), title: t("desktop.toolbar.scaleRemoteTip"), icon: "lucide:scaling", disabled: viewOnly });
   }
   return (
     <div className="flex items-center gap-2 px-2 py-2 shrink-0 border-b border-b-(--t-border) bg-(--t-bg-card)">

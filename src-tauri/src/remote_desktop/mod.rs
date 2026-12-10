@@ -250,6 +250,7 @@ async fn connect(
         password,
         prompt: &prompt,
         tls: Some(&tls),
+        require_tls: vencrypt::pinned(&known_hosts, &host, port).await,
     };
     let again = async {
         let (stream, _) = redial

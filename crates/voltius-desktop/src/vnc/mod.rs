@@ -30,6 +30,7 @@ pub struct Auth<'a> {
     pub password: Option<String>,
     pub prompt: &'a dyn Prompt,
     pub tls: Option<&'a dyn TlsUpgrade>,
+    pub require_tls: bool,
 }
 
 impl Vnc {

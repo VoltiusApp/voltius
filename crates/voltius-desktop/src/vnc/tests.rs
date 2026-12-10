@@ -131,6 +131,7 @@ fn auth<'a>(password: Option<&str>, prompt: &'a Answer) -> Auth<'a> {
         password: password.map(str::to_owned),
         prompt,
         tls: None,
+        require_tls: false,
     }
 }
 
@@ -420,6 +421,35 @@ async fn vencrypt_with_only_anonymous_tls_says_whether_another_type_is_left() {
             Err(DesktopError::VencryptUnusable { fallback, reason })
                 if fallback == other && reason.contains("anonymous TLS (257, 258, 259)")
         ));
+    }
+}
+
+#[tokio::test]
+async fn a_host_with_a_trusted_certificate_never_signs_in_without_tls() {
+    for (types, subtypes) in [(&[2][..], &[][..]), (&[19, 2][..], &[258u32, 2][..])] {
+        let (client, mut server) = pipe();
+        let login = Auth {
+            require_tls: true,
+            ..over_tls(None, "pw")
+        };
+        let result = connect_as(client, login, async {
+            if subtypes.is_empty() {
+                banner(&mut server, b"RFB 003.008\n").await;
+                write(&mut server, &[1, 2]).await;
+            } else {
+                offer_vencrypt(&mut server, types, subtypes).await;
+            }
+        })
+        .await;
+        let reason = match result {
+            Err(DesktopError::Unsupported(reason)) => reason,
+            Err(DesktopError::VencryptUnusable {
+                fallback: false,
+                reason,
+            }) => reason,
+            other => panic!("expected a refusal, got {:?}", other.map(|_| ())),
+        };
+        assert!(reason.contains("certificate is trusted"));
     }
 }
 
