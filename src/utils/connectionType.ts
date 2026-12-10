@@ -1,10 +1,10 @@
 import type { TFunction } from "i18next";
-import type { Connection, ConnectionType, DatabaseSettings } from "@/types";
+import type { Connection, ConnectionType, DatabaseSettings, RdpSettings } from "@/types";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { DESKTOP_ICON, SFTP_ICON } from "@/lib/conceptIcons";
 
 const SUPPORTED_TYPES = new Set<string>(Object.keys({
-  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true,
+  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true, rdp: true,
 } satisfies Record<ConnectionType, true>));
 
 /** False for a host type saved by a newer version: it can't be opened or copied here. */
@@ -30,8 +30,20 @@ export function isDatabaseProtocol(c: Pick<Connection, "connection_type">): bool
   return c.connection_type === "database";
 }
 
-export function isDesktopProtocol(c: Pick<Connection, "connection_type">): boolean {
-  return c.connection_type === "vnc";
+export const DESKTOP_DEFAULT_PORT = { vnc: 5900, rdp: 3389 } as const;
+
+export type DesktopProtocol = keyof typeof DESKTOP_DEFAULT_PORT;
+
+export function desktopProtocol({ connection_type: type }: { connection_type?: string }): DesktopProtocol | null {
+  return type === "vnc" || type === "rdp" ? type : null;
+}
+
+export function isDesktopProtocol(c: { connection_type?: string }): boolean {
+  return desktopProtocol(c) !== null;
+}
+
+export function desktopSettings(c: Pick<Connection, "connection_type" | "vnc" | "rdp">): RdpSettings | undefined {
+  return c.connection_type === "rdp" ? c.rdp : c.vnc;
 }
 
 export function opensOwnPane(c: Pick<Connection, "connection_type">): boolean {
@@ -68,8 +80,6 @@ export function databaseSubtitle({ host, database }: DatabaseHost): string {
   return [DATABASE_ENGINE[database.engine].label, target].filter(Boolean).join(" · ");
 }
 
-export const VNC_DEFAULT_PORT = 5900;
-
 export function webDefaultPort(secure: boolean | undefined): number {
   return secure ? 443 : 80;
 }
@@ -89,6 +99,7 @@ export function protocolLabel(c: Pick<Connection, "connection_type" | "ftp_secur
     case "web": return c.web_secure ? "HTTPS" : "HTTP";
     case "database": return c.database ? DATABASE_ENGINE[c.database.engine].short : "DB";
     case "vnc": return "VNC";
+    case "rdp": return "RDP";
     case "ssh":
     case undefined: return "SSH";
     default: return String(c.connection_type).toUpperCase();

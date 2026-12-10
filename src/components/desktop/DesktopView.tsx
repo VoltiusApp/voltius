@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  desktopClose, getDesktop, remoteSize, subscribeDesktops, type DesktopOpened, type DesktopScale, type DesktopSession,
+  desktopClose, getDesktop, remoteSize, subscribeDesktops, unencrypted, type DesktopOpened, type DesktopScale, type DesktopSession,
   type DesktopState,
 } from "@/services/remoteDesktop";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -28,8 +28,6 @@ function usePageVisible(doc: Document): boolean {
   }, [doc]);
   return useSyncExternalStore(subscribe, () => doc.visibilityState === "visible");
 }
-
-const unencrypted = (info: DesktopOpened) => !info.tunnelled && info.security !== "vencrypt_x509";
 
 const RESIZE_DEBOUNCE_MS = 300;
 

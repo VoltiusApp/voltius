@@ -187,14 +187,14 @@ const XT_SCANCODES: &[(&str, u32)] = &[
     ("Power", 0xe05e),
 ];
 
-pub(crate) fn scancode(code: &str) -> Option<u32> {
+pub(crate) fn xt(code: &str) -> Option<(u8, bool)> {
     let xt = lookup(XT_SCANCODES, code)?;
-    let (prefix, low) = (xt >> 8, xt & 0xff);
-    Some(if prefix == 0xe0 && low < 0x7f {
-        low | 0x80
-    } else {
-        xt
-    })
+    Some(((xt & 0xff) as u8, xt >> 8 == 0xe0))
+}
+
+pub(crate) fn scancode(code: &str) -> Option<u32> {
+    let (low, extended) = xt(code)?;
+    Some(u32::from(low) | if extended { 0x80 } else { 0 })
 }
 
 pub(crate) fn keysym(code: &str, key: &str) -> Option<u32> {
@@ -326,6 +326,21 @@ mod tests {
         assert_eq!(scancode("NumpadEnter"), Some(0x9c));
         assert_eq!(scancode(""), None);
         assert_eq!(scancode("Unidentified"), None);
+    }
+
+    #[test]
+    fn xt_codes_split_the_e0_prefix_into_an_extended_flag() {
+        assert_eq!(xt("KeyA"), Some((0x1e, false)));
+        assert_eq!(xt("Enter"), Some((0x1c, false)));
+        assert_eq!(xt("NumpadEnter"), Some((0x1c, true)));
+        assert_eq!(xt("ControlLeft"), Some((0x1d, false)));
+        assert_eq!(xt("ControlRight"), Some((0x1d, true)));
+        assert_eq!(xt("Delete"), Some((0x53, true)));
+        assert_eq!(xt("NumpadDecimal"), Some((0x53, false)));
+        assert_eq!(xt("MetaLeft"), Some((0x5b, true)));
+        assert_eq!(xt("ArrowLeft"), Some((0x4b, true)));
+        assert_eq!(xt("IntlYen"), Some((0x7d, false)));
+        assert_eq!(xt("Unidentified"), None);
     }
 
     #[test]

@@ -45,7 +45,7 @@
       "portSsh": "端口 {{port}} — SSH",
       "openWeb": "打开 {{host}}:{{port}}",
       "portWeb": "{{protocol}} — 网页",
-      "remoteDesktop": "VNC — 远程桌面",
+      "remoteDesktop": "{{protocol}} — 远程桌面",
       "serialConnection": "串口连接",
       "configurePortAndBaud": "配置端口和波特率",
       "localShellNamed": "本地 Shell ({{shell}})",

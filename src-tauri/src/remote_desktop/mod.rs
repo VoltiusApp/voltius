@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod live;
+mod pinned;
 mod vencrypt;
 
 use std::collections::HashMap;
@@ -11,10 +14,11 @@ use tauri::async_runtime::JoinHandle;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::mpsc;
+use voltius_desktop::rdp::{Image, Login, Rdp};
 use voltius_desktop::vnc::{Auth, Vnc};
 use voltius_desktop::{
     AsyncStream, Command, ConnectInfo, DesktopError, FrameSink, Framebuffer, Input, Prompt,
-    Protocol, Screen, Security, ServerEvent,
+    Protocol, Screen, Security, ServerEvent, Surface,
 };
 
 use crate::connect_cancel::ConnectCancels;
@@ -28,13 +32,29 @@ use crate::ssh::target::{self, Hops, Target, TargetAt};
 
 const COMMAND_QUEUE: usize = 64;
 const HANDSHAKE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
-const SERVER: &str = "VNC server";
-const UNREACHED: &str = "The VNC server was not reached";
+const RDP_SIZE: (u16, u16) = (1280, 800);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DesktopProtocol {
     Vnc,
+    Rdp,
+}
+
+impl DesktopProtocol {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Vnc => "VNC",
+            Self::Rdp => "RDP",
+        }
+    }
+
+    fn server(self) -> &'static str {
+        match self {
+            Self::Vnc => "VNC server",
+            Self::Rdp => "RDP server",
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -47,6 +67,8 @@ pub struct DesktopOpenOptions {
     pub username: Option<String>,
     #[serde(default)]
     pub password: Option<String>,
+    #[serde(default)]
+    pub domain: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -76,6 +98,11 @@ pub enum DesktopInput {
         dx: i16,
         dy: i16,
     },
+    Locks {
+        caps: bool,
+        num: bool,
+        scroll: bool,
+    },
 }
 
 impl From<DesktopInput> for Input {
@@ -84,6 +111,7 @@ impl From<DesktopInput> for Input {
             DesktopInput::Key { code, key, down } => Input::Key { code, key, down },
             DesktopInput::Pointer { x, y, buttons } => Input::Pointer { x, y, buttons },
             DesktopInput::Wheel { dx, dy } => Input::Wheel { dx, dy },
+            DesktopInput::Locks { caps, num, scroll } => Input::Locks { caps, num, scroll },
         }
     }
 }
@@ -103,6 +131,7 @@ pub enum DesktopEvent {
         hot_y: u16,
         rgba: String,
     },
+    CursorDefault,
     Clipboard {
         text: String,
     },
@@ -125,6 +154,7 @@ impl From<ServerEvent> for DesktopEvent {
                 hot_y: cursor.hot_y,
                 rgba: STANDARD.encode(&cursor.rgba),
             },
+            ServerEvent::CursorDefault => Self::CursorDefault,
             ServerEvent::Clipboard(text) => Self::Clipboard { text },
             ServerEvent::Bell => Self::Bell,
             ServerEvent::ResizeSupported => Self::ResizeSupported,
@@ -139,6 +169,8 @@ fn security_name(security: &Security) -> &'static str {
         Security::VncPassword => "vnc_password",
         Security::VencryptX509 => "vencrypt_x509",
         Security::Ard => "ard",
+        Security::RdpTls => "rdp_tls",
+        Security::RdpNla => "rdp_nla",
     }
 }
 
@@ -176,6 +208,7 @@ impl Refusal {
 struct AskPassword<'a> {
     ask: &'a AuthAsk,
     refusal: &'a Refusal,
+    protocol: DesktopProtocol,
 }
 
 impl Prompt for AskPassword<'_> {
@@ -186,7 +219,7 @@ impl Prompt for AskPassword<'_> {
                 echo: false,
                 kind: PromptKindTag::Password,
             };
-            match self.ask.ask("VNC", "", vec![item]).await {
+            match self.ask.ask(self.protocol.name(), "", vec![item]).await {
                 Ok(mut answers) => Ok(answers.pop().unwrap_or_default()),
                 Err(e) => Err(self.refusal.keep(e)),
             }
@@ -194,9 +227,13 @@ impl Prompt for AskPassword<'_> {
     }
 }
 
+enum Session {
+    Vnc(Vnc, Framebuffer),
+    Rdp(Box<Rdp>, Image),
+}
+
 struct Connected {
-    vnc: Vnc,
-    framebuffer: Framebuffer,
+    session: Session,
     info: ConnectInfo,
     hops: Hops,
 }
@@ -215,15 +252,18 @@ async fn connect(
         step,
     };
     let DesktopOpenOptions {
-        protocol: DesktopProtocol::Vnc,
+        protocol,
         host,
         port,
         username,
         password,
+        domain,
     } = options;
+    let server = protocol.server();
+    let unreached = || AppError::from(format!("The {server} was not reached"));
     let user = username.clone().unwrap_or_default();
     let to = Target {
-        label: SERVER,
+        label: server,
         host: &host,
         port,
         user: &user,
@@ -231,48 +271,98 @@ async fn connect(
     };
     let (stream, redial, hops) =
         target::open(&jumps, route, &known_hosts, &progress, to, false).await?;
-    let stream = stream.ok_or(UNREACHED)?;
+    let stream: Box<dyn AsyncStream> = Box::new(stream.ok_or_else(unreached)?);
     step(SshStep::Authenticating, format!("{host}:{port}"));
     let refusal = Refusal::default();
     let prompt = AskPassword {
         ask,
         refusal: &refusal,
+        protocol,
     };
-    let tls = vencrypt::VencryptTls {
+    let tls = pinned::PinnedTls {
+        server,
         host: &host,
         port,
         known_hosts: &known_hosts,
         prompt: conflicts,
         refusal: &refusal,
     };
-    let auth = Auth {
-        username,
-        password,
-        prompt: &prompt,
-        tls: Some(&tls),
-        require_tls: vencrypt::pinned(&known_hosts, &host, port).await,
+    let (session, info) = match protocol {
+        DesktopProtocol::Vnc => {
+            let auth = Auth {
+                username,
+                password,
+                prompt: &prompt,
+                tls: Some(&tls),
+                require_tls: pinned::pinned(&known_hosts, &host, port).await,
+            };
+            let again = async {
+                let (stream, _) = redial
+                    .dial(server, &host, port, &user)
+                    .await?
+                    .ok_or_else(unreached)?;
+                Ok::<_, AppError>(Box::new(stream) as Box<dyn AsyncStream>)
+            };
+            let (vnc, framebuffer, info) =
+                vencrypt::negotiate(stream, auth, &refusal, again).await?;
+            (Session::Vnc(vnc, framebuffer), info)
+        }
+        DesktopProtocol::Rdp => {
+            let login = Login {
+                username,
+                password,
+                domain,
+                prompt: &prompt,
+                tls: &tls,
+            };
+            let (rdp, image, info) =
+                Rdp::connect(stream, &host, login, RDP_SIZE, HANDSHAKE_TIMEOUT)
+                    .await
+                    .map_err(|e| refusal.or(e))?;
+            (Session::Rdp(Box::new(rdp), image), info)
+        }
     };
-    let again = async {
-        let (stream, _) = redial
-            .dial(SERVER, &host, port, &user)
-            .await?
-            .ok_or(UNREACHED)?;
-        Ok::<_, AppError>(Box::new(stream) as Box<dyn AsyncStream>)
-    };
-    let (vnc, framebuffer, info) =
-        vencrypt::negotiate(Box::new(stream), auth, &refusal, again).await?;
     Ok(Connected {
-        vnc,
-        framebuffer,
+        session,
         info,
         hops,
     })
 }
 
+trait Paced: Send + Sync {
+    fn ack(&self);
+    fn set_visible(&self, visible: bool);
+}
+
+impl<S: Surface> Paced for Screen<S> {
+    fn ack(&self) {
+        Screen::ack(self);
+    }
+
+    fn set_visible(&self, visible: bool) {
+        Screen::set_visible(self, visible);
+    }
+}
+
+type Run = BoxFuture<'static, Result<(), DesktopError>>;
+
+fn start<P: Protocol>(
+    protocol: P,
+    surface: P::Surface,
+    sink: Arc<dyn FrameSink>,
+    commands: mpsc::Receiver<Command>,
+) -> (Box<dyn Paced>, Run) {
+    let screen = Screen::new(surface, sink);
+    (
+        Box::new(screen.clone()),
+        Box::pin(protocol.run(screen, commands)),
+    )
+}
+
 struct Handle {
     id: u64,
     commands: mpsc::Sender<Command>,
-    screen: Screen<Framebuffer>,
+    screen: Box<dyn Paced>,
     task: JoinHandle<()>,
 }
 
@@ -357,8 +447,7 @@ pub async fn desktop_open(
     let tunnelled = !jumps.is_empty();
     // Boxed: Android builds this command's future on the WebView's ~1 MB JavaBridge stack.
     let Connected {
-        vnc,
-        framebuffer,
+        session,
         info,
         hops,
     } = attempt
@@ -379,18 +468,20 @@ pub async fn desktop_open(
         security: security_name(&info.security),
         tunnelled,
     };
-    let sink = ChannelSink {
+    let sink = Arc::new(ChannelSink {
         frames,
         events: events.clone(),
-    };
-    let screen = Screen::new(framebuffer, Arc::new(sink));
+    });
     let (commands, received) = mpsc::channel(COMMAND_QUEUE);
+    let (screen, run) = match session {
+        Session::Vnc(vnc, framebuffer) => start(vnc, framebuffer, sink, received),
+        Session::Rdp(rdp, image) => start(*rdp, image, sink, received),
+    };
     let id = sessions.next.fetch_add(1, Ordering::Relaxed);
     let mut entries = sessions.entries();
     if let Some(cancelled) = attempt.cancelled() {
         return Err(cancelled);
     }
-    let run = vnc.run(screen.clone(), received);
     let (owner, closing) = (app.clone(), session_id.clone());
     let task = tauri::async_runtime::spawn(async move {
         let _hops = hops;
@@ -481,6 +572,7 @@ mod tests {
             { "t": "key", "code": "KeyA", "key": "a", "down": true },
             { "t": "pointer", "x": 10, "y": 20, "buttons": 4 },
             { "t": "wheel", "dx": 0, "dy": -2 },
+            { "t": "locks", "caps": true, "num": false, "scroll": false },
         ]))
         .unwrap();
         assert_eq!(
@@ -497,6 +589,11 @@ mod tests {
                     buttons: 4
                 },
                 DesktopInput::Wheel { dx: 0, dy: -2 },
+                DesktopInput::Locks {
+                    caps: true,
+                    num: false,
+                    scroll: false
+                },
             ]
         );
     }
@@ -530,6 +627,10 @@ mod tests {
                 json!({ "kind": "clipboard", "text": "hi" }),
             ),
             (DesktopEvent::Bell, json!({ "kind": "bell" })),
+            (
+                DesktopEvent::from(ServerEvent::CursorDefault),
+                json!({ "kind": "cursorDefault" }),
+            ),
             (
                 DesktopEvent::ResizeSupported,
                 json!({ "kind": "resizeSupported" }),
@@ -573,5 +674,16 @@ mod tests {
         );
         assert_eq!(security_name(&Security::VencryptX509), "vencrypt_x509");
         assert_eq!(security_name(&Security::Ard), "ard");
+        assert_eq!(security_name(&Security::RdpTls), "rdp_tls");
+        assert_eq!(security_name(&Security::RdpNla), "rdp_nla");
+
+        let rdp: DesktopOpenOptions = serde_json::from_value(json!({
+            "protocol": "rdp", "host": "desk", "port": 3389,
+            "username": "me", "domain": "CORP"
+        }))
+        .unwrap();
+        assert_eq!(rdp.protocol, DesktopProtocol::Rdp);
+        assert_eq!(rdp.domain.as_deref(), Some("CORP"));
+        assert_eq!(options.domain, None);
     }
 }

@@ -236,6 +236,7 @@ export function getConnectionIcon(icon: string): string {
     prometheus: "simple-icons:prometheus",
     grafana: "devicon-plain:grafana",
     vnc: DESKTOP_ICON,
+    rdp: DESKTOP_ICON,
   };
   return map[normalized] ?? getDistroIcon(normalized);
 }
@@ -282,6 +283,7 @@ export function getConnectionIconColor(icon: string): string {
     prometheus: "#E6522C",
     grafana: "#F46800",
     vnc: "var(--t-bg-card-avatar)",
+    rdp: "var(--t-bg-card-avatar)",
   };
   return map[normalized] ?? getDistroColor(normalized);
 }

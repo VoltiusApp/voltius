@@ -46,7 +46,7 @@
       "portSsh": "Porta {{port}} — SSH",
       "openWeb": "Abrir {{host}}:{{port}}",
       "portWeb": "{{protocol}} — página web",
-      "remoteDesktop": "VNC — ambiente de trabalho remoto",
+      "remoteDesktop": "{{protocol}} — ambiente de trabalho remoto",
       "serialConnection": "Conexão serial",
       "configurePortAndBaud": "Configurar porta e baud",
       "localShellNamed": "Shell local ({{shell}})",

@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, PortKnockSettings, NetbirdSettings, WakeOnLanSettings, DatabaseEngine, DatabaseSettings } from "@/types";
 import { normalizeWakeOnLan } from "@/services/wakeOnLan";
 import WakeOnLanPanel from "./WakeOnLanPanel";
-import { openIcon, parseWebdavUrl, webDefaultPort } from "@/utils/connectionType";
+import { desktopProtocol, desktopSettings, openIcon, parseWebdavUrl, webDefaultPort } from "@/utils/connectionType";
 import type { KeepalivePreset } from "@/utils/keepalive";
 import { useKeepaliveSelect } from "@/hooks/useKeepaliveSelect";
 import { useIdentityStore } from "@/stores/identityStore";
@@ -114,7 +114,7 @@ type Props = ConnectionFormProps & MobileEditFormProps & {
   hideChrome?: boolean;
 };
 
-const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "", vnc: "" };
+const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "", vnc: "", rdp: "" };
 
 const keyFamily = (p: Protocol) => (p === "database" ? "database" : "ssh");
 
@@ -140,7 +140,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [ftpSecure, setFtpSecure] = useState(initial?.ftp_secure ?? false);
   const [webdavUrl, setWebdavUrl] = useState(initial?.webdav_url ?? "");
   const [webSecure, setWebSecure] = useState(initial?.web_secure ?? true);
-  const [viewOnly, setViewOnly] = useState(initial?.vnc?.view_only ?? false);
+  const [viewOnly, setViewOnly] = useState(!!(initial && desktopSettings(initial)?.view_only));
+  const [domain, setDomain] = useState(initial?.rdp?.domain ?? "");
   const [db, setDb] = useState<DatabaseSettings>(initial?.database ?? NEW_DATABASE);
   const [showCa, setShowCa] = useState(false);
   const [showClientCert, setShowClientCert] = useState(false);
@@ -150,6 +151,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const isWeb = protocol === "web";
   const isDb = protocol === "database";
   const isVnc = protocol === "vnc";
+  const desktop = desktopProtocol({ connection_type: protocol });
   const isSqlite = isDb && db.engine === "sqlite";
   // A database on a Unix socket keeps the socket path as its host, as port forwards do. The route is
   // its own state, so editing the path never flips the form to TCP.
@@ -162,8 +164,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     setHost(nextHost);
   };
   const fileOnly = protocol !== "ssh";
-  const usesIdentity = !fileOnly || isDb || isVnc;
-  const dialsRoute = !fileOnly || isVnc;
+  const usesIdentity = !fileOnly || isDb || !!desktop;
+  const dialsRoute = !fileOnly || !!desktop;
   const webdavTarget = isWebdav ? parseWebdavUrl(webdavUrl) : null;
   const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
   const [password, setPassword] = useState("");
@@ -352,9 +354,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         },
       };
     }
-    if (isVnc) {
+    if (desktop) {
+      const settings = desktop === "rdp" ? { rdp: { domain: domain.trim() || undefined, view_only: viewOnly } } : { vnc: { view_only: viewOnly } };
       return {
-        data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT.vnc, vnc: { view_only: viewOnly } } as ConnectionFormData,
+        data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop], ...settings } as ConnectionFormData,
         secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
       };
     }
@@ -441,7 +444,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -658,7 +661,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       icon="lucide:waypoints"
       label={t("connections.common.hostsChaining")}
       count={jumpHosts.length}
-      value={isDb || isVnc ? (bastionName ?? undefined) : undefined}
+      value={isDb || desktop ? (bastionName ?? undefined) : undefined}
       onClick={() => setShowChaining(true)}
       locked={locks("jump_hosts")}
       disabledReason={hasProxyCommand && jumpHosts.length === 0 ? t("connections.form.proxy.jumpHostsNotWithCommand") : undefined}
@@ -734,6 +737,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   { value: "web", label: t("connections.form.protocolWeb") },
                   { value: "database", label: t("database.form.protocol") },
                   { value: "vnc", label: t("connections.form.protocolVnc") },
+                  { value: "rdp", label: t("connections.form.protocolRdp") },
                 ]}
                 onChange={(v) => {
                   markDirty();
@@ -855,9 +859,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               </SettingRow>
             )}
             {isWebdav && proxyFields}
-            {isVnc && (
+            {desktop && (
               <>
-                <SettingRow icon="lucide:eye" label={t("connections.form.vncViewOnly")} hint={t("connections.form.vncViewOnlyHint")}>
+                <SettingRow icon="lucide:eye" label={t("connections.form.desktopViewOnly")} hint={t("connections.form.desktopViewOnlyHint")}>
                   <Toggle checked={viewOnly} onChange={(v) => { markDirty(); setViewOnly(v); }} />
                 </SettingRow>
                 {chainingRow}
@@ -1059,6 +1063,22 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     {selectedIdentity.key_id ? t("connections.common.sshKey") : t("connections.common.password")}
                   </p>
                 </div>
+              </div>
+            )}
+
+            {desktop === "rdp" && (
+              <div>
+                <label className={formLabelClass} style={formLabelStyle}>
+                  <OptionalLabel label={t("connections.form.rdpDomain")} optional={t("connections.form.optional")} />
+                </label>
+                <input
+                  className={formInputClass}
+                  style={formInputStyle}
+                  value={domain}
+                  onChange={(e) => { markDirty(); setDomain(e.target.value); }}
+                  {...formIdentifierProps}
+                />
+                <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.form.rdpDomainHint")}</p>
               </div>
             )}
 

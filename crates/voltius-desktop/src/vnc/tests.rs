@@ -1,7 +1,7 @@
 use super::zrle::tests::compress;
 use super::*;
 use crate::testing::{parse_frame, recorder, Recorded};
-use crate::{CursorImage, Input, Security, ServerEvent};
+use crate::{CursorImage, Input, Secured, Security, ServerEvent};
 use flate2::{Compress, Compression};
 use futures_util::future::BoxFuture;
 use std::time::Duration;
@@ -309,13 +309,16 @@ impl TlsUpgrade for FakeTls {
     fn upgrade(
         &self,
         mut stream: Box<dyn AsyncStream>,
-    ) -> BoxFuture<'_, Result<Box<dyn AsyncStream>, DesktopError>> {
+    ) -> BoxFuture<'_, Result<Secured, DesktopError>> {
         Box::pin(async move {
             stream.write_all(b"hello").await?;
             let mut reply = [0; 5];
             stream.read_exact(&mut reply).await?;
             assert_eq!(&reply, b"tls!!");
-            Ok(stream)
+            Ok(Secured {
+                stream,
+                certificate: Vec::new(),
+            })
         })
     }
 }

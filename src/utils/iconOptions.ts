@@ -45,6 +45,7 @@ export const CONNECTION_ICON_OPTIONS = [
 
 export const HOST_TYPE_ICON_OPTIONS = [
   { id: "vnc", label: "VNC" },
+  { id: "rdp", label: "RDP" },
 ] as const;
 
 export type ConnectionIconId = typeof CONNECTION_ICON_OPTIONS[number]["id"] | typeof HOST_TYPE_ICON_OPTIONS[number]["id"];

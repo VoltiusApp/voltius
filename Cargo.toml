@@ -20,3 +20,18 @@ resolver = "2"
 codegen-units = 1
 lto = true
 strip = true
+
+# IronRDP master until the next release: connector 0.12.0 on crates.io pins picky rc.26, whose pkcs1/rsa conflict with russh.
+[patch.crates-io]
+ironrdp-async = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-core = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-displaycontrol = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-dvc = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-error = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-graphics = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-session = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-svc = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-tokio = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }

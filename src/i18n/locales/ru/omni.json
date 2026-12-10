@@ -47,7 +47,7 @@
       "portSsh": "Порт {{port}} — SSH",
       "openWeb": "Открыть {{host}}:{{port}}",
       "portWeb": "{{protocol}} — веб-страница",
-      "remoteDesktop": "VNC — удалённый рабочий стол",
+      "remoteDesktop": "{{protocol}} — удалённый рабочий стол",
       "serialConnection": "Последовательное подключение",
       "configurePortAndBaud": "Настроить порт и скорость",
       "localShellNamed": "Локальная оболочка ({{shell}})",

@@ -3,6 +3,7 @@ import { describe, test, expect, vi, beforeEach } from "vitest";
 import type { Connection } from "@/types";
 
 const vnc = { id: "v1", name: "lab", host: "10.0.0.9", port: 5900, username: "", connection_type: "vnc" } as unknown as Connection;
+const rdp = { id: "r1", name: "win", host: "win.corp", port: 3389, username: "alice", connection_type: "rdp", rdp: { domain: "CORP" } } as unknown as Connection;
 
 const openDesktop = vi.fn(async (_c: Connection, _o: { sessionId: string; interactive: boolean }) => {});
 const desktopClose = vi.fn(async (_id: string, _reconnecting?: boolean) => {});
@@ -25,7 +26,7 @@ vi.mock("@/services/credentials", () => ({
   resolveJumpHosts: vi.fn(async () => []),
 }));
 vi.mock("@/stores/connectionStore", () => ({
-  useConnectionStore: { getState: () => ({ connections: [vnc], teamConnections: {}, setLastUsed: vi.fn(async () => {}) }) },
+  useConnectionStore: { getState: () => ({ connections: [vnc, rdp], teamConnections: {}, setLastUsed: vi.fn(async () => {}) }) },
   connectionToFormData: vi.fn(),
 }));
 vi.mock("./layoutStore", () => ({
@@ -55,6 +56,13 @@ describe("remote desktop sessions", () => {
     await settle();
     expect(openDesktop).toHaveBeenCalledWith(vnc, { sessionId: id, interactive: true });
     expect(session(id)).toMatchObject({ status: "connected", everConnected: true });
+  });
+
+  test("connecting an RDP host opens the same desktop tab", async () => {
+    const id = await useSessionStore.getState().connect("r1");
+    expect(session(id)).toMatchObject({ type: "desktop", connectionId: "r1" });
+    await settle();
+    expect(openDesktop).toHaveBeenCalledWith(rdp, { sessionId: id, interactive: true });
   });
 
   test("a failed dial leaves the tab in error", async () => {

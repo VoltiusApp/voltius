@@ -5,10 +5,13 @@ import { readClipboard, writeClipboard } from "@/utils/clipboard";
 import { base64ToBytes } from "@/utils/base64";
 import { useSessionStore } from "@/stores/sessionStore";
 import { windowOf } from "@/stores/workspaceWindowScope";
+import { desktopSettings } from "@/utils/connectionType";
 import i18n from "@/i18n";
 import type { Connection } from "@/types";
 
-export type DesktopSecurity = "none" | "vnc_password" | "vencrypt_x509" | "ard";
+export type DesktopSecurity = "none" | "vnc_password" | "vencrypt_x509" | "ard" | "rdp_tls" | "rdp_nla";
+
+const ENCRYPTED = new Set<DesktopSecurity>(["vencrypt_x509", "rdp_tls", "rdp_nla"]);
 
 export interface DesktopOpened {
   width: number;
@@ -18,16 +21,20 @@ export interface DesktopOpened {
   tunnelled: boolean;
 }
 
+export const unencrypted = ({ security, tunnelled }: Pick<DesktopOpened, "security" | "tunnelled">) => !tunnelled && !ENCRYPTED.has(security);
+
 export type DesktopInput =
   | { t: "key"; code: string; key: string; down: boolean }
   | { t: "pointer"; x: number; y: number; buttons: number }
-  | { t: "wheel"; dx: number; dy: number };
+  | { t: "wheel"; dx: number; dy: number }
+  | { t: "locks"; caps: boolean; num: boolean; scroll: boolean };
 
 export interface DesktopCursor { width: number; height: number; hotX: number; hotY: number; rgba: string }
 
 export type DesktopEvent =
   | ({ kind: "resized" } & DesktopSize)
   | ({ kind: "cursor" } & DesktopCursor)
+  | { kind: "cursorDefault" }
   | { kind: "clipboard"; text: string }
   | { kind: "bell" }
   | { kind: "resizeSupported" }
@@ -272,6 +279,9 @@ export class DesktopSession {
       case "cursor":
         this.setState({ cursor: cursorCss(event) });
         break;
+      case "cursorDefault":
+        this.setState({ cursor: "default" });
+        break;
       case "clipboard":
         this.clipboard = event.text;
         writeClipboard(event.text).catch(() => {});
@@ -345,17 +355,19 @@ export async function openDesktop(
   const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, `ssh-step-${sessionId}`);
   drop(sessionId);
   const desk = new DesktopSession(sessionId);
-  desk.setViewOnly(!!conn.vnc?.view_only);
+  const settings = desktopSettings(conn);
+  desk.setViewOnly(!!settings?.view_only);
   sessions.set(sessionId, desk);
   try {
     const info = await withConnectPrompts("ssh-auth-prompt", sessionId, conn, interactive, () => invoke<DesktopOpened>("desktop_open", {
       sessionId,
       options: {
-        protocol: "vnc",
+        protocol: conn.connection_type,
         host: conn.host,
         port: conn.port,
         username: creds.username || undefined,
         password: creds.password || undefined,
+        domain: settings?.domain || undefined,
       },
       jumpHosts: jumpHosts.length ? jumpHosts : null,
       proxy: proxy ?? null,

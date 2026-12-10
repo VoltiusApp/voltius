@@ -43,9 +43,9 @@ describe("parseQuickConnect: web", () => {
 
 describe("parseQuickConnect: vnc", () => {
   it("reads 'vnc host', a vnc:// URL and a bracketed IPv6 host", () => {
-    expect(parseQuickConnect("vnc 10.0.0.9")).toEqual({ kind: "vnc", host: "10.0.0.9", port: 5900 });
-    expect(parseQuickConnect("vnc://lab.local:5901")).toEqual({ kind: "vnc", host: "lab.local", port: 5901 });
-    expect(parseQuickConnect("VNC [fd00::9]:5902")).toEqual({ kind: "vnc", host: "fd00::9", port: 5902 });
+    expect(parseQuickConnect("vnc 10.0.0.9")).toEqual({ kind: "desktop", protocol: "vnc", host: "10.0.0.9", port: 5900 });
+    expect(parseQuickConnect("vnc://lab.local:5901")).toEqual({ kind: "desktop", protocol: "vnc", host: "lab.local", port: 5901 });
+    expect(parseQuickConnect("VNC [fd00::9]:5902")).toEqual({ kind: "desktop", protocol: "vnc", host: "fd00::9", port: 5902 });
   });
 
   it("rejects an invalid port", () => {
@@ -53,9 +53,27 @@ describe("parseQuickConnect: vnc", () => {
   });
 
   it("builds an unsaved VNC connection named after its address", () => {
-    const c = buildAddressQuickConnectConnection({ kind: "vnc", host: "10.0.0.9", port: 5901 });
+    const c = buildAddressQuickConnectConnection({ kind: "desktop", protocol: "vnc", host: "10.0.0.9", port: 5901 });
     expect(c).toMatchObject({ connection_type: "vnc", host: "10.0.0.9", port: 5901, username: "", name: "10.0.0.9:5901" });
     expect(c.web_secure).toBeUndefined();
-    expect(buildAddressQuickConnectConnection({ kind: "vnc", host: "h", port: 5900 }).name).toBe("h");
+    expect(buildAddressQuickConnectConnection({ kind: "desktop", protocol: "vnc", host: "h", port: 5900 }).name).toBe("h");
+  });
+});
+
+describe("parseQuickConnect: rdp", () => {
+  it("reads 'rdp host', an rdp:// URL and a bracketed IPv6 host, on port 3389 by default", () => {
+    expect(parseQuickConnect("rdp win.corp")).toEqual({ kind: "desktop", protocol: "rdp", host: "win.corp", port: 3389 });
+    expect(parseQuickConnect("rdp://win.corp:3390")).toEqual({ kind: "desktop", protocol: "rdp", host: "win.corp", port: 3390 });
+    expect(parseQuickConnect("RDP://[fd00::9]")).toEqual({ kind: "desktop", protocol: "rdp", host: "fd00::9", port: 3389 });
+  });
+
+  it("rejects an invalid port", () => {
+    expect(parseQuickConnect("rdp://host:70000")).toEqual({ kind: "invalid-port", port: "70000" });
+  });
+
+  it("builds an unsaved RDP connection named after its address", () => {
+    const c = buildAddressQuickConnectConnection({ kind: "desktop", protocol: "rdp", host: "win.corp", port: 3390 });
+    expect(c).toMatchObject({ connection_type: "rdp", host: "win.corp", port: 3390, username: "", name: "win.corp:3390" });
+    expect(buildAddressQuickConnectConnection({ kind: "desktop", protocol: "rdp", host: "win.corp", port: 3389 }).name).toBe("win.corp");
   });
 });

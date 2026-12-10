@@ -1,24 +1,25 @@
 import { describe, it, expect } from "vitest";
 import {
-  databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
+  DESKTOP_DEFAULT_PORT, databasePreview, databaseSubtitle, desktopProtocol, desktopSettings, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
 } from "./connectionType";
 import type { ConnectionType } from "@/types";
 
 describe("a host type from a newer version", () => {
-  const rdp = { connection_type: "rdp" as ConnectionType };
+  const spice = { connection_type: "spice" as ConnectionType };
 
   it("is not supported, opens no terminal and has no file browser", () => {
-    expect(isSupportedConnectionType(rdp)).toBe(false);
-    expect(opensTerminal(rdp)).toBe(false);
-    expect(hasFileBrowser(rdp)).toBe(false);
+    expect(isSupportedConnectionType(spice)).toBe(false);
+    expect(opensTerminal(spice)).toBe(false);
+    expect(hasFileBrowser(spice)).toBe(false);
+    expect(isDesktopProtocol(spice)).toBe(false);
   });
 
   it("is labelled with its own name, not SSH", () => {
-    expect(protocolLabel(rdp)).toBe("RDP");
+    expect(protocolLabel(spice)).toBe("SPICE");
   });
 
   it("leaves every known type and a missing one supported", () => {
-    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", "vnc", undefined] as const) {
+    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", "vnc", "rdp", undefined] as const) {
       expect(isSupportedConnectionType({ connection_type })).toBe(true);
     }
     expect(isSupportedConnectionType({ connection_type: "toString" as ConnectionType })).toBe(false);
@@ -73,25 +74,48 @@ describe("database hosts", () => {
   });
 });
 
-describe("VNC hosts", () => {
-  it("are recognised by their type only and labelled VNC", () => {
-    expect(isDesktopProtocol({ connection_type: "vnc" })).toBe(true);
-    expect(isDesktopProtocol({ connection_type: "ssh" })).toBe(false);
-    expect(isDesktopProtocol({})).toBe(false);
-    expect(protocolLabel({ connection_type: "vnc" })).toBe("VNC");
+describe.each([
+  ["vnc", "VNC", 5900],
+  ["rdp", "RDP", 3389],
+] as const)("%s hosts", (connection_type, label, port) => {
+  it("are recognised by their type only and labelled by protocol", () => {
+    expect(isDesktopProtocol({ connection_type })).toBe(true);
+    expect(desktopProtocol({ connection_type })).toBe(connection_type);
+    expect(protocolLabel({ connection_type })).toBe(label);
+    expect(DESKTOP_DEFAULT_PORT[connection_type]).toBe(port);
   });
 
   it("open their own pane: no terminal and no file browser", () => {
-    expect(opensOwnPane({ connection_type: "vnc" })).toBe(true);
-    expect(opensTerminal({ connection_type: "vnc" })).toBe(false);
-    expect(hasFileBrowser({ connection_type: "vnc" })).toBe(false);
-    expect(isFileOnlyProtocol({ connection_type: "vnc" })).toBe(false);
+    expect(opensOwnPane({ connection_type })).toBe(true);
+    expect(opensTerminal({ connection_type })).toBe(false);
+    expect(hasFileBrowser({ connection_type })).toBe(false);
+    expect(isFileOnlyProtocol({ connection_type })).toBe(false);
+    expect(openIcon({ connection_type })).toBe("lucide:monitor");
+  });
+});
+
+describe("desktopProtocol", () => {
+  it("is null for every other type", () => {
+    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", "spice", "toString", undefined]) {
+      expect(desktopProtocol({ connection_type })).toBeNull();
+      expect(isDesktopProtocol({ connection_type })).toBe(false);
+    }
+  });
+});
+
+describe("desktopSettings", () => {
+  it("reads each desktop type's own settings field", () => {
+    const vnc = { view_only: true };
+    const rdp = { domain: "CORP", view_only: false };
+    expect(desktopSettings({ connection_type: "vnc", vnc, rdp })).toBe(vnc);
+    expect(desktopSettings({ connection_type: "rdp", vnc, rdp })).toBe(rdp);
+    expect(desktopSettings({ connection_type: "rdp", vnc })).toBeUndefined();
   });
 });
 
 describe("opensOwnPane", () => {
   it("is true for web, database and remote desktop hosts only", () => {
-    for (const connection_type of ["web", "database", "vnc"] as const) expect(opensOwnPane({ connection_type })).toBe(true);
+    for (const connection_type of ["web", "database", "vnc", "rdp"] as const) expect(opensOwnPane({ connection_type })).toBe(true);
     for (const connection_type of ["ssh", "serial", "ftp", "webdav", undefined] as const) expect(opensOwnPane({ connection_type })).toBe(false);
   });
 });

@@ -1,0 +1,487 @@
+mod clipboard;
+mod input;
+#[cfg(test)]
+mod tests;
+
+use crate::{
+    bounded, password, AsyncStream, Command, ConnectInfo, CursorImage, DesktopError, Prompt,
+    Protocol, Rect, Screen, Security, ServerEvent, Surface, TlsUpgrade,
+};
+use clipboard::Clipboard;
+use input::Inputs;
+use ironrdp_cliprdr::CliprdrClient;
+use ironrdp_connector::connection_activation::{
+    ConnectionActivationFactory, ConnectionActivationState,
+};
+use ironrdp_connector::sspi::{self, generator::NetworkRequest};
+use ironrdp_connector::{
+    general_err, BitmapConfig, ClientConnector, ClientConnectorState, Config, ConnectionOutcome,
+    ConnectorError, ConnectorErrorKind, ConnectorResult, Credentials, DesktopSize, ServerName,
+};
+use ironrdp_core::WriteBuf;
+use ironrdp_displaycontrol::client::DisplayControlClient;
+use ironrdp_displaycontrol::pdu::MonitorLayoutEntry;
+use ironrdp_dvc::DrdynvcClient;
+use ironrdp_graphics::image_processing::PixelFormat;
+use ironrdp_pdu::gcc::{ConnectionType, KeyboardType};
+use ironrdp_pdu::geometry::InclusiveRectangle;
+use ironrdp_pdu::input::InputEventPdu;
+use ironrdp_pdu::nego::{FailureCode, SecurityProtocol};
+use ironrdp_pdu::rdp::capability_sets::{
+    client_codecs_capabilities, MajorPlatformType, RailSupportLevel,
+};
+use ironrdp_pdu::rdp::client_info::{CompressionType, PerformanceFlags, TimezoneInfo};
+use ironrdp_pdu::rdp::headers::ShareDataPdu;
+use ironrdp_pdu::rdp::suppress_output::SuppressOutputPdu;
+use ironrdp_pdu::Action;
+use ironrdp_session::image::DecodedImage;
+use ironrdp_session::{
+    ActiveStage, ActiveStageBuilder, ActiveStageOutput, GracefulDisconnectReason, SessionError,
+};
+use ironrdp_tokio::{FramedWrite as _, MovableTokioFramed};
+use std::fmt::Display;
+use std::mem;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::time::Duration;
+use tokio::sync::mpsc;
+use x509_cert::der::Decode as _;
+
+const STANDARD_SECURITY_ONLY: &str = "This RDP server only offers Standard RDP Security, whose RC4 encryption Voltius does not support. Enable TLS or Network Level Authentication (NLA) on the server.";
+const NEEDS_USERNAME: &str = "The server requires Network Level Authentication (NLA), which needs a username. Set the host's Username.";
+
+type Framed = MovableTokioFramed<Box<dyn AsyncStream>>;
+
+pub struct Image(DecodedImage);
+
+impl Image {
+    fn new(width: u16, height: u16) -> Self {
+        Self(DecodedImage::new(PixelFormat::RgbA32, width, height))
+    }
+}
+
+impl Surface for Image {
+    fn size(&self) -> (u16, u16) {
+        (self.0.width(), self.0.height())
+    }
+
+    fn rgba_row(&self, y: u16, x0: u16, x1: u16) -> &[u8] {
+        let row = usize::from(y) * self.0.stride();
+        &self.0.data()[row + usize::from(x0) * 4..row + usize::from(x1) * 4]
+    }
+}
+
+pub struct Login<'a> {
+    pub username: Option<String>,
+    pub password: Option<String>,
+    pub domain: Option<String>,
+    pub prompt: &'a dyn Prompt,
+    pub tls: &'a dyn TlsUpgrade,
+}
+
+pub struct Rdp {
+    framed: Framed,
+    stage: ActiveStage,
+    activation: ConnectionActivationFactory,
+    clipboard: Clipboard,
+    refresh_rect: bool,
+    suppress_output: bool,
+}
+
+struct NoKdc;
+
+impl ironrdp_tokio::NetworkClient for NoKdc {
+    async fn send(&mut self, _: &NetworkRequest) -> ConnectorResult<Vec<u8>> {
+        Err(general_err!("Kerberos is not supported yet"))
+    }
+}
+
+impl Rdp {
+    pub async fn connect(
+        stream: Box<dyn AsyncStream>,
+        server: &str,
+        login: Login<'_>,
+        size: (u16, u16),
+        timeout: Duration,
+    ) -> Result<(Self, Image, ConnectInfo), DesktopError> {
+        let (clipboard, backend) = Clipboard::new();
+        let display = DisplayControlClient::new(|_| Ok(Vec::new()));
+        let mut connector = ClientConnector::new(
+            config(&login, size)?,
+            SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)),
+        )
+        .with_static_channel(CliprdrClient::new(Box::new(backend)))
+        .with_static_channel(DrdynvcClient::new().with_dynamic_channel(display));
+        let mut framed = Framed::new(stream);
+        let begun = bounded(timeout, async {
+            ironrdp_tokio::connect_begin(&mut framed, &mut connector)
+                .await
+                .map_err(refused)
+        })
+        .await?;
+        let nla = matches!(
+            connector.state,
+            ClientConnectorState::EnhancedSecurityUpgrade { selected_protocol }
+                if selected_protocol.intersects(SecurityProtocol::HYBRID | SecurityProtocol::HYBRID_EX)
+        );
+        let (stream, leftover) = framed.into_inner();
+        if !leftover.is_empty() {
+            return Err(protocol("the server sent data before the TLS handshake"));
+        }
+        let secured = login.tls.upgrade(stream).await?;
+        if nla {
+            let username = login
+                .username
+                .filter(|u| !u.is_empty())
+                .ok_or_else(|| DesktopError::Unsupported(NEEDS_USERNAME.to_owned()))?;
+            let password = password(login.password, login.prompt).await?;
+            connector.config.credentials = Credentials::UsernamePassword { username, password };
+            connector.config.autologon = true;
+        }
+        let public_key = server_public_key(&secured.certificate)?;
+        let upgraded = ironrdp_tokio::mark_as_upgraded(begun, &mut connector);
+        let mut framed = Framed::new(secured.stream);
+        let connected = bounded(timeout, async {
+            ironrdp_tokio::connect_finalize(
+                upgraded,
+                connector,
+                &mut framed,
+                &mut NoKdc,
+                ServerName::new(server),
+                public_key,
+                None,
+            )
+            .await
+            .and_then(ConnectionOutcome::into_connected)
+            .map_err(refused)
+        })
+        .await?;
+        let stage = ActiveStageBuilder {
+            static_channels: connected.static_channels,
+            user_channel_id: connected.user_channel_id,
+            io_channel_id: connected.io_channel_id,
+            message_channel_id: connected.message_channel_id,
+            share_id: connected.share_id,
+            compression_type: connected.compression_type,
+            enable_server_pointer: connected.enable_server_pointer,
+            pointer_software_rendering: connected.pointer_software_rendering,
+        }
+        .build();
+        let DesktopSize { width, height } = connected.desktop_size;
+        let info = ConnectInfo {
+            width,
+            height,
+            name: server.to_owned(),
+            security: if nla {
+                Security::RdpNla
+            } else {
+                Security::RdpTls
+            },
+        };
+        let rdp = Self {
+            framed,
+            stage,
+            activation: connected.activation_factory,
+            clipboard,
+            refresh_rect: connected.refresh_rect_support,
+            suppress_output: connected.suppress_output_support,
+        };
+        Ok((rdp, Image::new(width, height), info))
+    }
+
+    async fn received(
+        &mut self,
+        screen: &Screen<Image>,
+        action: Action,
+        frame: &[u8],
+        out: &mut Vec<u8>,
+    ) -> Result<(), DesktopError> {
+        let at = self.framed.last_read_at();
+        let outputs = screen
+            .with(|image| self.stage.process(&mut image.0, action, frame, at))
+            .map_err(session)?;
+        for region in self.stage.take_damage_regions() {
+            screen.damage(rect(&region));
+        }
+        if self.stage.take_bitmap_recovery_request() {
+            let (width, height) = screen.with(|image| image.size());
+            let redraw = self
+                .stage
+                .request_full_redraw(width, height, self.refresh_rect, self.suppress_output)
+                .map_err(session)?;
+            out.extend(redraw.into_iter().flatten());
+        }
+        for output in outputs {
+            match output {
+                ActiveStageOutput::ResponseFrame(bytes) => out.extend_from_slice(&bytes),
+                ActiveStageOutput::PointerBitmap(pointer) => {
+                    screen.event(ServerEvent::Cursor(CursorImage {
+                        width: pointer.width,
+                        height: pointer.height,
+                        hot_x: pointer.hotspot_x,
+                        hot_y: pointer.hotspot_y,
+                        rgba: pointer.bitmap_data.clone(),
+                    }))
+                }
+                ActiveStageOutput::PointerHidden => {
+                    screen.event(ServerEvent::Cursor(CursorImage::default()))
+                }
+                ActiveStageOutput::PointerDefault => screen.event(ServerEvent::CursorDefault),
+                ActiveStageOutput::Terminate(reason) => return Err(ended(reason)),
+                ActiveStageOutput::ServerRedirection(_) => {
+                    return Err(DesktopError::Unsupported(
+                        "The RDP server redirected the connection to another server, which Voltius does not support yet.".to_owned(),
+                    ))
+                }
+                ActiveStageOutput::DeactivateAll => {
+                    send(&mut self.framed, &mem::take(out)).await?;
+                    self.reactivate(screen).await?;
+                }
+                _ => {}
+            }
+        }
+        screen.flush();
+        self.clipboard
+            .drain(&mut self.stage, |event| screen.event(event), out)
+    }
+
+    async fn reactivate(&mut self, screen: &Screen<Image>) -> Result<(), DesktopError> {
+        let mut sequence = self.activation.create();
+        let mut buf = WriteBuf::new();
+        loop {
+            ironrdp_tokio::single_sequence_step(&mut self.framed, &mut sequence, &mut buf)
+                .await
+                .map_err(refused)?;
+            let ConnectionActivationState::Finalized {
+                desktop_size: DesktopSize { width, height },
+                share_id,
+                static_channel_chunk_size,
+                enable_server_pointer,
+                pointer_software_rendering,
+                refresh_rect_support,
+                suppress_output_support,
+                ..
+            } = sequence.connection_activation_state()
+            else {
+                continue;
+            };
+            let reactivated = self.stage.reactivate(
+                sequence.io_channel_id(),
+                sequence.user_channel_id(),
+                share_id,
+                enable_server_pointer,
+                pointer_software_rendering,
+                static_channel_chunk_size,
+            );
+            if !reactivated {
+                return Err(protocol("the server sent an invalid channel chunk size"));
+            }
+            (self.refresh_rect, self.suppress_output) =
+                (refresh_rect_support, suppress_output_support);
+            screen.with(|image| *image = Image::new(width, height));
+            screen.event(ServerEvent::Resized { width, height });
+            return Ok(());
+        }
+    }
+
+    fn share(&self, pdu: ShareDataPdu, out: &mut Vec<u8>) -> Result<(), DesktopError> {
+        let mut buf = WriteBuf::new();
+        self.stage.encode_static(&mut buf, pdu).map_err(session)?;
+        out.extend_from_slice(buf.filled());
+        Ok(())
+    }
+
+    fn resize(&mut self, screen: &Screen<Image>, width: u16, height: u16, out: &mut Vec<u8>) {
+        let (width, height) =
+            MonitorLayoutEntry::adjust_display_size(u32::from(width), u32::from(height));
+        match self.stage.encode_resize(width, height, None, None) {
+            Some(Ok(bytes)) => out.extend_from_slice(&bytes),
+            Some(Err(_)) => screen.event(ServerEvent::ResizeRejected),
+            None => {}
+        }
+    }
+
+    fn show(
+        &self,
+        screen: &Screen<Image>,
+        visible: bool,
+        out: &mut Vec<u8>,
+    ) -> Result<(), DesktopError> {
+        if !self.suppress_output {
+            return Ok(());
+        }
+        let (width, height) = screen.with(|image| image.size());
+        let desktop_rect = visible.then(|| InclusiveRectangle {
+            left: 0,
+            top: 0,
+            right: width.saturating_sub(1),
+            bottom: height.saturating_sub(1),
+        });
+        self.share(
+            ShareDataPdu::SuppressOutput(SuppressOutputPdu { desktop_rect }),
+            out,
+        )
+    }
+}
+
+impl Protocol for Rdp {
+    type Surface = Image;
+
+    async fn run(
+        mut self,
+        screen: Screen<Image>,
+        mut commands: mpsc::Receiver<Command>,
+    ) -> Result<(), DesktopError> {
+        let mut visible = screen.visibility();
+        let mut inputs = Inputs::default();
+        let mut resizable = false;
+        loop {
+            let mut out = Vec::new();
+            tokio::select! {
+                pdu = self.framed.read_pdu() => {
+                    let (action, frame) = pdu?;
+                    self.received(&screen, action, &frame, &mut out).await?;
+                    if !resizable && self.stage.display_control_ready() == Some(true) {
+                        resizable = true;
+                        screen.event(ServerEvent::ResizeSupported);
+                    }
+                }
+                command = commands.recv() => match command {
+                    None => return Ok(()),
+                    Some(Command::Input(events)) => {
+                        let events = inputs.encode(&events);
+                        if !events.is_empty() {
+                            self.share(ShareDataPdu::Input(InputEventPdu(events)), &mut out)?;
+                        }
+                    }
+                    Some(Command::Clipboard(text)) => {
+                        self.clipboard.copy(&mut self.stage, text, &mut out)?;
+                    }
+                    Some(Command::Resize { width, height }) => {
+                        self.resize(&screen, width, height, &mut out);
+                    }
+                },
+                Ok(()) = visible.changed() => {
+                    let shown = *visible.borrow_and_update();
+                    self.show(&screen, shown, &mut out)?;
+                }
+            }
+            send(&mut self.framed, &out).await?;
+        }
+    }
+}
+
+fn config(login: &Login<'_>, (width, height): (u16, u16)) -> Result<Config, DesktopError> {
+    let password = login.password.clone().unwrap_or_default();
+    let codecs = client_codecs_capabilities(&[]).map_err(protocol)?;
+    Ok(Config {
+        autologon: !password.is_empty(),
+        credentials: Credentials::UsernamePassword {
+            username: login.username.clone().unwrap_or_default(),
+            password,
+        },
+        domain: login.domain.clone().filter(|d| !d.is_empty()),
+        enable_tls: true,
+        enable_credssp: true,
+        enable_standard_rdp_security: false,
+        keyboard_type: KeyboardType::IBM_ENHANCED,
+        keyboard_subtype: 0,
+        keyboard_layout: 0,
+        keyboard_functional_keys_count: 12,
+        connection_type: ConnectionType::Lan,
+        ime_file_name: String::new(),
+        dig_product_id: String::new(),
+        desktop_size: DesktopSize { width, height },
+        monitor_layout: None,
+        bitmap: Some(BitmapConfig {
+            lossy_compression: false,
+            color_depth: 32,
+            codecs,
+        }),
+        client_build: 0,
+        client_name: "Voltius".to_owned(),
+        client_dir: "C:\\Windows\\System32\\mstscax.dll".to_owned(),
+        platform: MajorPlatformType::UNSPECIFIED,
+        enable_server_pointer: true,
+        request_data: None,
+        enable_audio_playback: false,
+        enable_audio_capture: false,
+        compression_type: Some(CompressionType::Rdp61),
+        pointer_software_rendering: false,
+        multitransport_flags: None,
+        support_dyn_vc_gfx_protocol: false,
+        performance_flags: PerformanceFlags::default(),
+        desktop_scale_factor: 0,
+        desktop_physical_size: None,
+        desktop_orientation: None,
+        device_scale_factor: None,
+        monitor_extended_layout: None,
+        relative_mouse_input: false,
+        hardware_id: None,
+        license_cache: None,
+        timezone_info: TimezoneInfo::default(),
+        alternate_shell: String::new(),
+        work_dir: String::new(),
+        remote_application_mode: false,
+        rail_support_level: RailSupportLevel::empty(),
+    })
+}
+
+fn server_public_key(certificate: &[u8]) -> Result<Vec<u8>, DesktopError> {
+    let cert = x509_cert::Certificate::from_der(certificate)
+        .map_err(|e| protocol(format!("the server certificate is unreadable: {e}")))?;
+    let key = cert
+        .tbs_certificate
+        .subject_public_key_info
+        .subject_public_key;
+    Ok(key.raw_bytes().to_vec())
+}
+
+async fn send(framed: &mut Framed, out: &[u8]) -> Result<(), DesktopError> {
+    if !out.is_empty() {
+        framed.write_all(out).await?;
+    }
+    Ok(())
+}
+
+fn rect(region: &InclusiveRectangle) -> Rect {
+    let span = |from: u16, to: u16| to.saturating_sub(from).saturating_add(1);
+    Rect::new(
+        region.left,
+        region.top,
+        span(region.left, region.right),
+        span(region.top, region.bottom),
+    )
+}
+
+fn ended(reason: GracefulDisconnectReason) -> DesktopError {
+    DesktopError::Ended(match reason {
+        GracefulDisconnectReason::Other(description) => description,
+        _ => "the server closed the session".to_owned(),
+    })
+}
+
+fn refused(e: ConnectorError) -> DesktopError {
+    match e.kind() {
+        ConnectorErrorKind::Negotiation(failure)
+            if failure.code() == FailureCode::SSL_NOT_ALLOWED_BY_SERVER =>
+        {
+            DesktopError::Unsupported(STANDARD_SECURITY_ONLY.to_owned())
+        }
+        ConnectorErrorKind::Credssp(e) if e.error_type == sspi::ErrorKind::LogonDenied => {
+            DesktopError::AuthFailed("the username or password is incorrect".to_owned())
+        }
+        ConnectorErrorKind::Credssp(e) => DesktopError::AuthFailed(e.description.clone()),
+        ConnectorErrorKind::AccessDenied => {
+            DesktopError::AuthFailed("the server denied this user remote access".to_owned())
+        }
+        _ => protocol(e.report()),
+    }
+}
+
+fn session(e: SessionError) -> DesktopError {
+    protocol(e.report())
+}
+
+fn protocol(e: impl Display) -> DesktopError {
+    DesktopError::Protocol(e.to_string())
+}
