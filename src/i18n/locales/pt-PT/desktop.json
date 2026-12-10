@@ -5,6 +5,8 @@
       "ctrlAltDelTip": "Enviar Ctrl+Alt+Del para o computador remoto",
       "superKey": "Tecla Super",
       "superKeyTip": "Premir a tecla Windows (Super) no computador remoto",
+      "keyboard": "Teclado",
+      "keyboardTip": "Mostrar ou ocultar o teclado",
       "scaleFit": "Ajustar à janela",
       "scaleFitShort": "Ajustar",
       "scaleActual": "Tamanho real (1:1)",
@@ -19,6 +21,7 @@
       "unencrypted": "Esta ligação não é cifrada: qualquer pessoa na rede pode ver o ecrã e as suas teclas e atacar a palavra-passe. Aceda ao anfitrião através de um jump host para a encaminhar por SSH."
     },
     "closed": "O ambiente de trabalho remoto terminou a ligação.",
-    "disconnected": "Desligado."
+    "disconnected": "Desligado.",
+    "viewOnlyKeys": "O modo “Apenas visualização” está ativo: desative-o na barra de ferramentas para enviar teclas."
   }
 }

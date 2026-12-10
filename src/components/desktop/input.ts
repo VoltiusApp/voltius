@@ -1,19 +1,92 @@
 import type { DesktopInput } from "@/services/remoteDesktop";
+import type { SpecialKey } from "@/services/terminalKeyCore";
 
 type KeyInput = Extract<DesktopInput, { t: "key" }>;
 type LocksInput = Extract<DesktopInput, { t: "locks" }>;
+
+export type KeyCombo = readonly (readonly [code: string, key: string])[];
+interface Mods { ctrl: boolean; alt: boolean; shift: boolean }
+
+export const NO_MODS: Mods = { ctrl: false, alt: false, shift: false };
 
 const keyInput = (code: string, key: string, down: boolean): KeyInput => ({ t: "key", code, key, down });
 
 /** DOM `buttons` (1 left, 2 right, 4 middle) to RFB (1 left, 2 middle, 4 right). */
 export const rfbButtons = (dom: number): number => (dom & 1) | ((dom & 4) >> 1) | ((dom & 2) << 1);
 
-export function keyChord(keys: [code: string, key: string][]): KeyInput[] {
+export function keyChord(keys: KeyCombo): KeyInput[] {
   return [...keys.map(([code, key]) => keyInput(code, key, true)), ...[...keys].reverse().map(([code, key]) => keyInput(code, key, false))];
 }
 
-export const CTRL_ALT_DEL = keyChord([["ControlLeft", "Control"], ["AltLeft", "Alt"], ["Delete", "Delete"]]);
-export const SUPER_TAP = keyChord([["MetaLeft", "Meta"]]);
+export const namedKey = (name: string) => [name, name] as const;
+export const CTRL = ["ControlLeft", "Control"] as const;
+export const ALT = ["AltLeft", "Alt"] as const;
+export const SHIFT = ["ShiftLeft", "Shift"] as const;
+export const SUPER: KeyCombo = [["MetaLeft", "Meta"]];
+export const SECURE_ATTENTION: KeyCombo = [CTRL, ALT, namedKey("Delete")];
+
+export const CTRL_ALT_DEL = keyChord(SECURE_ATTENTION);
+export const SUPER_TAP = keyChord(SUPER);
+
+const MOD_KEYS = [["ctrl", CTRL], ["alt", ALT], ["shift", SHIFT]] as const;
+
+function withMods(combo: KeyCombo, mods: Mods): KeyCombo {
+  const held = MOD_KEYS.filter(([mod, [code]]) => mods[mod] && !combo.some(([c]) => c === code)).map(([, k]) => k);
+  return [...held, ...combo];
+}
+
+const SPECIAL_COMBOS: Partial<Record<SpecialKey, KeyCombo>> = {
+  Esc: [namedKey("Escape")],
+  ShiftTab: [SHIFT, namedKey("Tab")],
+  Up: [namedKey("ArrowUp")],
+  Down: [namedKey("ArrowDown")],
+  Left: [namedKey("ArrowLeft")],
+  Right: [namedKey("ArrowRight")],
+  PgUp: [namedKey("PageUp")],
+  PgDn: [namedKey("PageDown")],
+  "-": [["Minus", "-"]],
+  "/": [["Slash", "/"]],
+  "\\": [["Backslash", "\\"]],
+  "`": [["Backquote", "`"]],
+  "|": [SHIFT, ["Backslash", "|"]],
+  "~": [SHIFT, ["Backquote", "~"]],
+};
+
+export const specialKeyInputs = (key: SpecialKey, mods: Mods): KeyInput[] =>
+  keyChord(withMods(SPECIAL_COMBOS[key] ?? [namedKey(key)], mods));
+
+/** iOS soft keyboards report named keys without a code; RDP needs one to send a scancode. */
+export const eventCode = (code: string, key: string): string => code || (key.length > 1 && key !== "Unidentified" ? key : "");
+
+export function typedBySoftKeyboard(e: Pick<KeyboardEvent, "key" | "keyCode" | "isComposing" | "ctrlKey" | "altKey" | "metaKey">): boolean {
+  if (e.isComposing || e.keyCode === 229 || e.key === "Unidentified" || e.key === "Process") return true;
+  return [...e.key].length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey;
+}
+
+export const SOFT_KEYBOARD_SENTINEL = "  ";
+
+interface TextDiff { erase: number; text: string }
+
+export function textDiff(prev: string, next: string): TextDiff {
+  const a = [...prev], b = [...next];
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return { erase: a.length - i, text: b.slice(i).join("") };
+}
+
+function typedChar(ch: string, mods: Mods): KeyInput[] {
+  if (ch === "\n") return specialKeyInputs("Enter", mods);
+  if (!mods.ctrl && !mods.alt && !mods.shift) return keyChord([["", ch]]);
+  const code = /^[a-z]$/i.test(ch) ? `Key${ch.toUpperCase()}` : /^[0-9]$/.test(ch) ? `Digit${ch}` : "";
+  return keyChord(withMods([[code, mods.shift ? ch.toUpperCase() : ch]], mods));
+}
+
+/** Latched modifiers apply to the first typed character only. */
+export function softKeyInputs({ erase, text }: TextDiff, mods: Mods): KeyInput[] {
+  const out = Array.from({ length: erase }, () => specialKeyInputs("Backspace", NO_MODS)).flat();
+  [...text].forEach((ch, i) => out.push(...typedChar(ch, i ? NO_MODS : mods)));
+  return out;
+}
 
 const MODIFIER_CODES = new Set([
   "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight",

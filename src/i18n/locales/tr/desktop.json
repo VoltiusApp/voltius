@@ -5,6 +5,8 @@
       "ctrlAltDelTip": "Uzak bilgisayara Ctrl+Alt+Del gönder",
       "superKey": "Super tuşu",
       "superKeyTip": "Uzak bilgisayarda Windows (Super) tuşuna bas",
+      "keyboard": "Klavye",
+      "keyboardTip": "Klavyeyi göster veya gizle",
       "scaleFit": "Pencereye sığdır",
       "scaleFitShort": "Sığdır",
       "scaleActual": "Gerçek boyut (1:1)",
@@ -19,6 +21,7 @@
       "unencrypted": "Bu bağlantı şifrelenmemiş: ağdaki herkes ekranı ve tuş vuruşlarınızı görebilir ve parolaya saldırabilir. SSH üzerinden tünellemek için sunucuya bir atlama sunucusu üzerinden bağlanın."
     },
     "closed": "Uzak masaüstü bağlantıyı kapattı.",
-    "disconnected": "Bağlantı kesildi."
+    "disconnected": "Bağlantı kesildi.",
+    "viewOnlyKeys": "“Yalnızca görüntüle” açık: tuş göndermek için araç çubuğundan kapatın."
   }
 }

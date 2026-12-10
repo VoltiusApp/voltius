@@ -32,7 +32,7 @@ export function isSettingsSection(value: string): value is SettingsSection {
 
 export type LayoutMode = "grid" | "list";
 export type SortMode   = "name-asc" | "name-desc" | "newest" | "oldest" | "role-asc";
-export type KeysDrawerTab = "nav" | "edit" | "fn" | "panels";
+export type KeysDrawerTab = "nav" | "edit" | "fn" | "panels" | "system";
 
 export const MIN_UI_SCALE = 0.75;
 export const MAX_UI_SCALE = 1.5;

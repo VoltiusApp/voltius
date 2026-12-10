@@ -5,6 +5,8 @@
       "ctrlAltDelTip": "Poslat Ctrl+Alt+Del na vzdálený počítač",
       "superKey": "Klávesa Super",
       "superKeyTip": "Stisknout klávesu Windows (Super) na vzdáleném počítači",
+      "keyboard": "Klávesnice",
+      "keyboardTip": "Zobrazit nebo skrýt klávesnici",
       "scaleFit": "Přizpůsobit oknu",
       "scaleFitShort": "Přizpůsobit",
       "scaleActual": "Skutečná velikost (1:1)",
@@ -19,6 +21,7 @@
       "unencrypted": "Toto spojení není šifrované: kdokoli v síti vidí obrazovku a vaše stisky kláves a může útočit na heslo. Připojte se k hostu přes jump host, aby šel provoz tunelem SSH."
     },
     "closed": "Vzdálená plocha ukončila spojení.",
-    "disconnected": "Odpojeno."
+    "disconnected": "Odpojeno.",
+    "viewOnlyKeys": "Režim „Pouze zobrazení“ je zapnutý: pro odesílání kláves ho vypněte na panelu nástrojů."
   }
 }

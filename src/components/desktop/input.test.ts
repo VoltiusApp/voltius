@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DesktopInput } from "@/services/remoteDesktop";
-import { CTRL_ALT_DEL, InputBatcher, KeyTracker, LockSync, SUPER_TAP, WheelAccumulator, rfbButtons, toRemotePoint } from "./input";
+import {
+  CTRL_ALT_DEL, InputBatcher, KeyTracker, LockSync, NO_MODS, SUPER_TAP, WheelAccumulator, eventCode, rfbButtons, softKeyInputs,
+  specialKeyInputs, textDiff, toRemotePoint, typedBySoftKeyboard,
+} from "./input";
 
 const key = (code: string, k: string, down: boolean): DesktopInput => ({ t: "key", code, key: k, down });
 
@@ -218,5 +221,88 @@ describe("toRemotePoint", () => {
   it("returns the origin for an empty box or screen", () => {
     expect(toRemotePoint(5, 5, { left: 0, top: 0, width: 0, height: 0 }, 800, 600)).toEqual({ x: 0, y: 0 });
     expect(toRemotePoint(5, 5, { left: 0, top: 0, width: 100, height: 100 }, 0, 0)).toEqual({ x: 0, y: 0 });
+  });
+});
+
+const tap = (code: string, k: string) => [key(code, k, true), key(code, k, false)];
+
+describe("specialKeyInputs", () => {
+  it("maps row keys to KeyboardEvent codes", () => {
+    expect(specialKeyInputs("Esc", NO_MODS)).toEqual(tap("Escape", "Escape"));
+    expect(specialKeyInputs("Up", NO_MODS)).toEqual(tap("ArrowUp", "ArrowUp"));
+    expect(specialKeyInputs("PgDn", NO_MODS)).toEqual(tap("PageDown", "PageDown"));
+    expect(specialKeyInputs("F5", NO_MODS)).toEqual(tap("F5", "F5"));
+    expect(specialKeyInputs("-", NO_MODS)).toEqual(tap("Minus", "-"));
+    expect(specialKeyInputs("`", NO_MODS)).toEqual(tap("Backquote", "`"));
+  });
+
+  it("types shifted symbols with Shift held", () => {
+    expect(specialKeyInputs("|", NO_MODS)).toEqual([
+      key("ShiftLeft", "Shift", true), key("Backslash", "|", true), key("Backslash", "|", false), key("ShiftLeft", "Shift", false),
+    ]);
+    expect(specialKeyInputs("ShiftTab", NO_MODS)[1]).toEqual(key("Tab", "Tab", true));
+  });
+
+  it("wraps the key in the latched modifiers without doubling Shift", () => {
+    expect(specialKeyInputs("Left", { ctrl: true, alt: false, shift: false })).toEqual([
+      key("ControlLeft", "Control", true), key("ArrowLeft", "ArrowLeft", true),
+      key("ArrowLeft", "ArrowLeft", false), key("ControlLeft", "Control", false),
+    ]);
+    expect(specialKeyInputs("ShiftTab", { ctrl: false, alt: false, shift: true })).toHaveLength(4);
+  });
+});
+
+describe("textDiff", () => {
+  it("erases what changed after the common prefix and types the rest", () => {
+    expect(textDiff("  ", "  a")).toEqual({ erase: 0, text: "a" });
+    expect(textDiff("  ", " ")).toEqual({ erase: 1, text: "" });
+    expect(textDiff("  helo", "  hello ")).toEqual({ erase: 1, text: "lo " });
+    expect(textDiff("  ab", "  ab")).toEqual({ erase: 0, text: "" });
+  });
+
+  it("counts characters, not UTF-16 units", () => {
+    expect(textDiff("  😀", "  ")).toEqual({ erase: 1, text: "" });
+  });
+});
+
+describe("softKeyInputs", () => {
+  it("taps Backspace per erased character and types the rest by character", () => {
+    expect(softKeyInputs({ erase: 2, text: "é" }, NO_MODS)).toEqual([
+      ...tap("Backspace", "Backspace"), ...tap("Backspace", "Backspace"), ...tap("", "é"),
+    ]);
+  });
+
+  it("sends a new line as Enter", () => {
+    expect(softKeyInputs({ erase: 0, text: "\n" }, NO_MODS)).toEqual(tap("Enter", "Enter"));
+  });
+
+  it("puts a latched Ctrl on the first letter, by its physical code", () => {
+    expect(softKeyInputs({ erase: 0, text: "cd" }, { ctrl: true, alt: false, shift: false })).toEqual([
+      key("ControlLeft", "Control", true), key("KeyC", "c", true), key("KeyC", "c", false), key("ControlLeft", "Control", false),
+      ...tap("", "d"),
+    ]);
+    expect(softKeyInputs({ erase: 0, text: "1" }, { ctrl: false, alt: true, shift: false })[1]).toEqual(key("Digit1", "1", true));
+  });
+});
+
+describe("soft keyboard key events", () => {
+  const ev = (over: Partial<KeyboardEvent>) =>
+    ({ key: "a", keyCode: 65, isComposing: false, ctrlKey: false, altKey: false, metaKey: false, ...over }) as KeyboardEvent;
+
+  it("leaves IME and plain characters to the input event", () => {
+    expect(typedBySoftKeyboard(ev({ key: "Unidentified", keyCode: 229 }))).toBe(true);
+    expect(typedBySoftKeyboard(ev({ isComposing: true }))).toBe(true);
+    expect(typedBySoftKeyboard(ev({}))).toBe(true);
+  });
+
+  it("takes named keys and shortcuts as key presses", () => {
+    expect(typedBySoftKeyboard(ev({ key: "Enter", keyCode: 13 }))).toBe(false);
+    expect(typedBySoftKeyboard(ev({ ctrlKey: true }))).toBe(false);
+  });
+
+  it("restores the code of a named key reported without one", () => {
+    expect(eventCode("", "Enter")).toBe("Enter");
+    expect(eventCode("", "a")).toBe("");
+    expect(eventCode("KeyA", "a")).toBe("KeyA");
   });
 });

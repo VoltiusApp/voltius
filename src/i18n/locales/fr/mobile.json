@@ -32,7 +32,8 @@
         "nav": "Nav",
         "edit": "Édition",
         "fn": "Fn",
-        "panels": "Panneaux"
+        "panels": "Panneaux",
+        "system": "Système"
       },
       "captions": {
         "lineStart": "début ligne",
@@ -46,7 +47,13 @@
         "deleteToStart": "suppr début",
         "deleteToEnd": "suppr fin",
         "interrupt": "interrompre",
-        "endInput": "fin saisie"
+        "endInput": "fin saisie",
+        "startMenu": "menu Démarrer",
+        "security": "sécurité",
+        "taskManager": "gest. des tâches",
+        "switchWindow": "changer fenêtre",
+        "closeWindow": "fermer fenêtre",
+        "screenshot": "capture"
       }
     },
     "panelItems": {

@@ -32,7 +32,8 @@
         "nav": "Навиг.",
         "edit": "Правка",
         "fn": "Fn",
-        "panels": "Панели"
+        "panels": "Панели",
+        "system": "Система"
       },
       "captions": {
         "lineStart": "нач. строки",
@@ -46,7 +47,13 @@
         "deleteToStart": "удал. до нач.",
         "deleteToEnd": "удал. до кон.",
         "interrupt": "прервать",
-        "endInput": "конец ввода"
+        "endInput": "конец ввода",
+        "startMenu": "меню Пуск",
+        "security": "безопасность",
+        "taskManager": "дисп. задач",
+        "switchWindow": "сменить окно",
+        "closeWindow": "закрыть окно",
+        "screenshot": "снимок экрана"
       }
     },
     "panelItems": {

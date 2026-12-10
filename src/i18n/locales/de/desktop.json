@@ -5,6 +5,8 @@
       "ctrlAltDelTip": "Strg+Alt+Entf an den entfernten Computer senden",
       "superKey": "Super-Taste",
       "superKeyTip": "Die Windows-Taste (Super) auf dem entfernten Computer drücken",
+      "keyboard": "Tastatur",
+      "keyboardTip": "Tastatur ein- oder ausblenden",
       "scaleFit": "An Fenster anpassen",
       "scaleFitShort": "Einpassen",
       "scaleActual": "Originalgröße (1:1)",
@@ -19,6 +21,7 @@
       "unencrypted": "Diese Verbindung ist nicht verschlüsselt: Jeder im Netzwerk kann den Bildschirm und deine Tastatureingaben sehen und das Passwort angreifen. Erreiche den Host über einen Jump-Host, um sie per SSH zu tunneln."
     },
     "closed": "Der Remote-Desktop hat die Verbindung geschlossen.",
-    "disconnected": "Getrennt."
+    "disconnected": "Getrennt.",
+    "viewOnlyKeys": "„Nur ansehen“ ist an: Schalte es in der Werkzeugleiste aus, um Tasten zu senden."
   }
 }

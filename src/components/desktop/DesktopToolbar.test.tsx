@@ -12,8 +12,8 @@ import { DesktopToolbar } from "./DesktopToolbar";
 
 const toolbar = (over: Partial<Parameters<typeof DesktopToolbar>[0]> = {}) => {
   const props = {
-    compact: false, scale: "fit" as const, canResize: false, viewOnly: false, fullscreen: false,
-    onScale: vi.fn(), onViewOnly: vi.fn(), onCtrlAltDel: vi.fn(), onSuper: vi.fn(), onFullscreen: vi.fn(), onDisconnect: vi.fn(),
+    compact: false, scale: "fit" as const, canResize: false, viewOnly: false, fullscreen: false, keyboardOpen: false,
+    onKeyboard: vi.fn(), onScale: vi.fn(), onViewOnly: vi.fn(), onCtrlAltDel: vi.fn(), onSuper: vi.fn(), onFullscreen: vi.fn(), onDisconnect: vi.fn(),
     ...over,
   };
   render(<DesktopToolbar {...props} />);
@@ -56,5 +56,18 @@ describe("DesktopToolbar", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(toggle);
     expect(props.onViewOnly).toHaveBeenCalledWith(false);
+  });
+
+  test("the soft keyboard button is phone-only, shows its state and takes Super's place", () => {
+    toolbar();
+    expect(screen.queryByTitle("desktop.toolbar.keyboardTip")).toBeNull();
+    expect(screen.getByTitle("desktop.toolbar.superKeyTip")).toBeTruthy();
+    cleanup();
+    const props = toolbar({ compact: true, keyboardOpen: true });
+    expect(screen.queryByTitle("desktop.toolbar.superKeyTip")).toBeNull();
+    const button = screen.getByTitle("desktop.toolbar.keyboardTip");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button);
+    expect(props.onKeyboard).toHaveBeenCalled();
   });
 });

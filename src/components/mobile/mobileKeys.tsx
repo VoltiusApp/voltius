@@ -1,7 +1,8 @@
 import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
-import { useUIStore } from "@/stores/uiStore";
+import { useUIStore, type KeysDrawerTab } from "@/stores/uiStore";
+import { useSessionStore } from "@/stores/sessionStore";
 import { isActive, type LatchValue, type Modifier } from "@/stores/modifierLatchCore";
 import { takeLatchMods, useModifierLatchStore } from "@/stores/modifierLatchStore";
 import { sendSpecialKey } from "@/services/terminalInput";
@@ -12,7 +13,7 @@ import { guestTypingBlockedKey } from "@/utils/multiplayerControl";
 import i18n from "@/i18n";
 import type { SpecialKey } from "@/services/terminalKeyCore";
 import { haptic } from "@/lib/haptics";
-import { KEY_HOLD_MS, KEY_TAP_SLOP_PX, modTapAction } from "./extraKeysCore";
+import { DRAWER_TABS, EXTRA_KEYS, KEY_HOLD_MS, KEY_TAP_SLOP_PX, modTapAction, type DrawerKey, type ExtraKey } from "./extraKeysCore";
 
 /** 38 dp keys that share the width like an IME row (Termux-sized): all eleven fit a 412 dp phone. */
 export const KEY_CLASS = "relative flex-[1_0_34px] h-[38px] px-1 rounded-[9px] text-sm flex items-center justify-center";
@@ -38,30 +39,57 @@ export function typingBlockedReason(sessionId: string): string | null {
   return key && i18n.t(key);
 }
 
-/** KEY_CLASS, greyed while typing into the session goes nowhere. */
-export function useKeyClass(sessionId: string | null): string {
-  const blocked = useTeamSessionStore((s) => !!sessionId && guestTypingBlockedKey(s.connections[sessionId]) !== null);
-  return blocked ? `${KEY_CLASS} opacity-40` : KEY_CLASS;
+export const keyClass = (blocked: boolean): string => (blocked ? `${KEY_CLASS} opacity-40` : KEY_CLASS);
+
+export interface KeysTarget {
+  blocked: boolean;
+  mods: readonly Modifier[];
+  lead: readonly DrawerKey[];
+  row: readonly ExtraKey[];
+  tabs: readonly KeysDrawerTab[];
+  press: (key: SpecialKey) => void;
+  send: (key: Exclude<DrawerKey, { kind: "key" }>) => void;
 }
 
-function sendFromKeys(sessionId: string | null, send: (id: string) => void) {
-  if (!sessionId) return;
-  const blocked = typingBlockedReason(sessionId);
-  if (blocked) {
-    appToast("info", blocked);
+export function sendFromKeys(blockedReason: string | null, send: () => void) {
+  if (blockedReason) {
+    appToast("info", blockedReason);
     return;
   }
   haptic("key");
-  send(sessionId);
+  send();
+}
+
+function sendToSession(sessionId: string | null, send: (id: string) => void) {
+  if (sessionId) sendFromKeys(typingBlockedReason(sessionId), () => send(sessionId));
 }
 
 /** A key press from the row or the drawer: the latched Ctrl/Alt/Shift apply once. */
-export function pressKey(sessionId: string | null, key: SpecialKey) {
-  sendFromKeys(sessionId, (id) => sendSpecialKey(id, key, takeLatchMods()));
+function pressKey(sessionId: string | null, key: SpecialKey) {
+  sendToSession(sessionId, (id) => sendSpecialKey(id, key, takeLatchMods()));
 }
 
-export function typeFromKeys(sessionId: string | null, bytes: string) {
-  sendFromKeys(sessionId, (id) => writeToSession(id, bytes));
+function typeFromKeys(sessionId: string | null, bytes: string) {
+  sendToSession(sessionId, (id) => writeToSession(id, bytes));
+}
+
+const TERMINAL_MODS: readonly Modifier[] = ["ctrl", "alt"];
+
+function useTerminalKeys(): KeysTarget {
+  const sessionId = useSessionStore((s) => s.activeSessionId);
+  const blocked = useTeamSessionStore((s) => !!sessionId && guestTypingBlockedKey(s.connections[sessionId]) !== null);
+  return {
+    blocked, mods: TERMINAL_MODS, lead: [], row: EXTRA_KEYS, tabs: DRAWER_TABS,
+    press: (key) => pressKey(sessionId, key),
+    send: (k) => {
+      if (k.kind === "chord") typeFromKeys(sessionId, k.bytes);
+    },
+  };
+}
+
+export function useKeysTarget(target?: KeysTarget): KeysTarget {
+  const terminal = useTerminalKeys();
+  return target ?? terminal;
 }
 
 /** Touch handlers for a plain key: fires on release unless the finger travelled (a scroll or a slide off). */
@@ -83,6 +111,30 @@ export function useTapKey(onPress: () => void) {
     onTouchCancel: () => { origin.current = null; },
     onClick: (e: React.MouseEvent) => { noFocusSteal(e); if (!isTouch()) onPress(); },
   };
+}
+
+export function TapKey({ k, target, className, attr = "data-mobile-drawer-key" }: {
+  k: DrawerKey; target: KeysTarget; className: string; attr?: "data-mobile-drawer-key" | "data-mobile-key";
+}) {
+  const { t } = useTranslation();
+  const tapHandlers = useTapKey(() => (k.kind === "key" ? target.press(k.key) : target.send(k)));
+  if (k.kind === "key" || !k.caption) {
+    const icon = k.kind === "key" ? k.icon : undefined;
+    return (
+      <button {...{ [attr]: k.kind === "key" ? k.key : k.label }} aria-label={icon ? k.label : undefined} {...tapHandlers}
+        className={`${className} font-medium`} style={KEY_STYLE}>
+        {icon ? <Icon icon={icon} width={18} /> : k.label}
+      </button>
+    );
+  }
+  return (
+    <button {...{ [attr]: k.label }} {...tapHandlers} className={`${className} flex-col gap-0.5`} style={KEY_STYLE}>
+      <span className="text-sm font-semibold leading-none">{k.label}</span>
+      <span className="max-w-full overflow-hidden text-ellipsis text-[9px] leading-none whitespace-nowrap" style={{ color: "var(--t-text-secondary)" }}>
+        {t(`mobile.keysDrawer.captions.${k.caption}`)}
+      </span>
+    </button>
+  );
 }
 
 function latchBackground(v: LatchValue): string {

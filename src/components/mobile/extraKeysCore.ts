@@ -1,6 +1,7 @@
 /** Pure model of the mobile extra-keys row and keys drawer (no DOM): the keys, their Termux-style swipe-up
  *  alternates, and the touch verdicts. Node-testable; MobileExtraKeysRow renders it. */
 import { applyLatchToChar, type SpecialKey } from "@/services/terminalKeyCore";
+import { ALT, CTRL, SECURE_ATTENTION, SHIFT, SUPER, namedKey, type KeyCombo } from "@/components/desktop/input";
 import type { KeysDrawerTab } from "@/stores/uiStore";
 import type { LatchValue } from "@/stores/modifierLatchCore";
 
@@ -60,17 +61,21 @@ export function modTapAction(value: LatchValue, lastTapAt: number | null, now: n
   return value === "armed" && lastTapAt !== null && now - lastTapAt <= MOD_DOUBLE_TAP_MS ? "lock" : "tap";
 }
 
-/** A drawer key: a SpecialKey (takes the latched modifiers) or a fixed readline chord. */
+/** A drawer key: a SpecialKey (takes the latched modifiers), a fixed readline chord or a fixed remote-desktop key combo. */
 export type DrawerKey =
   | { kind: "key"; key: SpecialKey; label: string; icon?: string }
-  | { kind: "chord"; label: string; caption: string; bytes: string };
+  | { kind: "chord"; label: string; caption: string; bytes: string }
+  | { kind: "combo"; label: string; caption?: string; keys: KeyCombo };
 
 const chord = (label: string, caption: string, ch: string, mod: "ctrl" | "alt"): DrawerKey => ({
   kind: "chord", label, caption, bytes: applyLatchToChar(ch, { ctrl: mod === "ctrl", alt: mod === "alt" }) ?? ch,
 });
 const key = (k: SpecialKey, label: string = k, icon?: string): DrawerKey => ({ kind: "key", key: k, label, icon });
+const combo = (label: string, keys: KeyCombo, caption?: string): DrawerKey => ({ kind: "combo", label, caption, keys });
 
-/** Two rows of six per tab. Nav surfaces the row's swipe-up alternates; Edit holds readline chords. */
+export const WIN_KEY = combo("Win", SUPER);
+
+/** Two rows per tab. Nav surfaces the row's swipe-up alternates; Edit holds readline chords. */
 export const DRAWER_KEYS: Record<Exclude<KeysDrawerTab, "panels">, readonly DrawerKey[]> = {
   nav: [
     key("Home"), key("End"), key("PgUp"), key("PgDn"), key("Insert", "Ins"), key("Delete", "Del"),
@@ -85,6 +90,17 @@ export const DRAWER_KEYS: Record<Exclude<KeysDrawerTab, "panels">, readonly Draw
     chord("^C", "interrupt", "c", "ctrl"), chord("^D", "endInput", "d", "ctrl"),
   ],
   fn: (["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"] as const).map((f) => key(f)),
+  system: [
+    combo("Win", SUPER, "startMenu"), combo("Ctrl+Alt+Del", SECURE_ATTENTION, "security"),
+    combo("Ctrl+Shift+Esc", [CTRL, SHIFT, namedKey("Escape")], "taskManager"),
+    combo("Alt+Tab", [ALT, namedKey("Tab")], "switchWindow"), combo("Alt+F4", [ALT, namedKey("F4")], "closeWindow"),
+    combo("PrtSc", [namedKey("PrintScreen")], "screenshot"),
+  ],
 };
 
 export const DRAWER_TABS: readonly KeysDrawerTab[] = ["nav", "edit", "fn", "panels"];
+
+export const DESKTOP_DRAWER_TABS: readonly KeysDrawerTab[] = ["nav", "fn", "system"];
+
+/** "-" and "/" are on every soft keyboard; dropping them leaves room for Shift and Win at 412 dp. */
+export const DESKTOP_EXTRA_KEYS: readonly ExtraKey[] = EXTRA_KEYS.filter((k) => k.key !== "-" && k.key !== "/");
