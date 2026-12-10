@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (k: string) => k }),
+  initReactI18next: { type: "3rdParty", init: () => {} },
+}));
+vi.mock("@iconify/react", () => ({ Icon: () => null }));
+
+import { DesktopToolbar } from "./DesktopToolbar";
+
+const toolbar = (over: Partial<Parameters<typeof DesktopToolbar>[0]> = {}) => {
+  const props = {
+    compact: false, scale: "fit" as const, canResize: false, viewOnly: false, fullscreen: false,
+    onScale: vi.fn(), onViewOnly: vi.fn(), onCtrlAltDel: vi.fn(), onSuper: vi.fn(), onFullscreen: vi.fn(), onDisconnect: vi.fn(),
+    ...over,
+  };
+  render(<DesktopToolbar {...props} />);
+  return props;
+};
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+});
+
+afterEach(cleanup);
+
+describe("DesktopToolbar", () => {
+  test("offers Resize remote only when the server supports it", () => {
+    toolbar();
+    expect(screen.queryByTitle("desktop.toolbar.scaleRemoteTip")).toBeNull();
+    cleanup();
+    const props = toolbar({ canResize: true });
+    fireEvent.click(screen.getByTitle("desktop.toolbar.scaleRemoteTip"));
+    expect(props.onScale).toHaveBeenCalledWith("remote");
+  });
+
+  test("view only greys out the key buttons and toggles back off", () => {
+    const props = toolbar({ viewOnly: true });
+    expect(screen.getByTitle("desktop.toolbar.ctrlAltDelTip")).toHaveProperty("disabled", true);
+    expect(screen.getByTitle("desktop.toolbar.superKeyTip")).toHaveProperty("disabled", true);
+    const toggle = screen.getByTitle("desktop.toolbar.viewOnlyTip");
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(toggle);
+    expect(props.onViewOnly).toHaveBeenCalledWith(false);
+  });
+});

@@ -7,6 +7,10 @@
       "superKeyTip": "在远程计算机上按下 Windows（Super）键",
       "scaleFit": "适应窗口",
       "scaleActual": "实际大小（1:1）",
+      "scaleRemote": "调整远程大小",
+      "scaleRemoteTip": "将远程桌面调整为此标签页的大小",
+      "viewOnly": "仅查看",
+      "viewOnlyTip": "查看屏幕，不发送键盘、鼠标或剪贴板",
       "fullscreen": "全屏",
       "exitFullscreen": "退出全屏"
     },

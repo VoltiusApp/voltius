@@ -7,6 +7,10 @@
       "superKeyTip": "Die Windows-Taste (Super) auf dem entfernten Computer drücken",
       "scaleFit": "An Fenster anpassen",
       "scaleActual": "Originalgröße (1:1)",
+      "scaleRemote": "Remote anpassen",
+      "scaleRemoteTip": "Den entfernten Desktop an diesen Tab anpassen",
+      "viewOnly": "Nur ansehen",
+      "viewOnlyTip": "Den Bildschirm ansehen, ohne Tastatur, Maus oder Zwischenablage zu senden",
       "fullscreen": "Vollbild",
       "exitFullscreen": "Vollbild beenden"
     },

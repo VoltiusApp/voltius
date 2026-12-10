@@ -173,6 +173,10 @@ export interface DatabaseSettings {
   shown_databases?: string[];
 }
 
+export interface VncSettings {
+  view_only?: boolean;
+}
+
 export interface DatabaseContainer {
   name: string;
   runtime: ContainerEngine;
@@ -218,6 +222,7 @@ export interface Connection {
   webdav_url?: string;
   web_secure?: boolean;
   database?: DatabaseSettings;
+  vnc?: VncSettings;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
   wake_on_lan?: WakeOnLanSettings;
@@ -270,6 +275,7 @@ export interface ConnectionFormData {
   webdav_url?: string;
   web_secure?: boolean;
   database?: DatabaseSettings;
+  vnc?: VncSettings;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
   wake_on_lan?: WakeOnLanSettings;

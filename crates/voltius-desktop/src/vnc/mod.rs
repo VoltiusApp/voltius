@@ -1,32 +1,44 @@
+mod ard;
+mod codec;
 mod decode;
 mod handshake;
 mod input;
+mod rre;
 #[cfg(test)]
 mod tests;
+mod tight;
 mod wire;
 mod zrle;
 
 use crate::{
     AsyncStream, Command, ConnectInfo, DesktopError, Framebuffer, Prompt, Protocol, Rect, Screen,
-    Surface,
+    Surface, TlsUpgrade,
 };
 use std::time::Duration;
 use tokio::io::BufReader;
 use tokio::sync::mpsc;
 
+type Io = BufReader<Box<dyn AsyncStream>>;
+
 pub struct Vnc {
-    io: BufReader<Box<dyn AsyncStream>>,
+    io: Io,
+}
+
+#[derive(Clone)]
+pub struct Auth<'a> {
+    pub username: Option<String>,
+    pub password: Option<String>,
+    pub prompt: &'a dyn Prompt,
+    pub tls: Option<&'a dyn TlsUpgrade>,
 }
 
 impl Vnc {
     pub async fn connect(
         stream: Box<dyn AsyncStream>,
-        password: Option<String>,
-        prompt: &dyn Prompt,
+        auth: Auth<'_>,
         timeout: Duration,
     ) -> Result<(Self, Framebuffer, ConnectInfo), DesktopError> {
-        let mut io = BufReader::new(stream);
-        let info = handshake::handshake(&mut io, password, prompt, timeout).await?;
+        let (io, info) = handshake::handshake(BufReader::new(stream), auth, timeout).await?;
         let framebuffer = Framebuffer::new(info.width, info.height);
         Ok((Self { io }, framebuffer, info))
     }
@@ -45,15 +57,18 @@ impl Protocol for Vnc {
         let decoder = decode::run(reader, &screen, done_tx);
         tokio::pin!(decoder);
         let mut inputs = input::Inputs::default();
+        let mut layout = None;
         let (mut full, mut awaiting) = (true, false);
         loop {
             let mut out = Vec::new();
             tokio::select! {
                 biased;
                 result = &mut decoder => return result,
-                Some(resized) = done.recv() => {
+                Some(updated) = done.recv() => {
                     awaiting = false;
-                    full |= resized;
+                    full |= updated.resized;
+                    inputs.scancodes |= updated.scancodes;
+                    layout = updated.layout.or(layout);
                 }
                 () = screen.ready(), if !awaiting => {
                     let (width, height) = screen.with(|fb| fb.size());
@@ -64,6 +79,11 @@ impl Protocol for Vnc {
                     None => return Ok(()),
                     Some(Command::Input(events)) => inputs.encode(&events, &mut out),
                     Some(Command::Clipboard(text)) => wire::cut_text(&mut out, &text),
+                    Some(Command::Resize { width, height }) => {
+                        if let Some(layout) = layout.filter(|_| width > 0 && height > 0) {
+                            wire::set_desktop_size(&mut out, width, height, layout);
+                        }
+                    }
                 },
             }
             if !out.is_empty() {

@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  desktopClose, getDesktop, subscribeDesktops, type DesktopOpened, type DesktopSession, type DesktopState,
+  desktopClose, getDesktop, remoteSize, subscribeDesktops, type DesktopOpened, type DesktopScale, type DesktopSession,
+  type DesktopState,
 } from "@/services/remoteDesktop";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { WarningNote } from "@/components/shared/VaultUnavailableNote";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
-import { DesktopToolbar, type DesktopScale } from "./DesktopToolbar";
+import { DesktopToolbar } from "./DesktopToolbar";
 import { CTRL_ALT_DEL, SUPER_TAP } from "./input";
 import { useDesktopInput } from "./useDesktopInput";
 
@@ -28,7 +29,28 @@ function usePageVisible(doc: Document): boolean {
   return useSyncExternalStore(subscribe, () => doc.visibilityState === "visible");
 }
 
-const unencrypted = (info: DesktopOpened) => !info.tunnelled && (info.security === "none" || info.security === "vnc_password");
+const unencrypted = (info: DesktopOpened) => !info.tunnelled && info.security !== "vencrypt_x509";
+
+const RESIZE_DEBOUNCE_MS = 300;
+
+function useRemoteResize(areaRef: RefObject<HTMLDivElement | null>, desk: DesktopSession, enabled: boolean) {
+  useEffect(() => {
+    const area = areaRef.current;
+    if (!area || !enabled) return;
+    const view = windowOf(area);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const send = () => desk.requestSize(remoteSize(area.clientWidth, area.clientHeight, view.devicePixelRatio || 1));
+    const observer = new view.ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(send, RESIZE_DEBOUNCE_MS);
+    });
+    observer.observe(area);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, [areaRef, desk, enabled]);
+}
 
 function DesktopScreen({ desk, state, info, visible, active, compact = false }: Omit<ViewProps, "sessionId"> & {
   desk: DesktopSession; state: DesktopState; info: DesktopOpened;
@@ -37,12 +59,15 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const doc = useWindowDocument();
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [scale, setScale] = useState<DesktopScale>("fit");
+  const areaRef = useRef<HTMLDivElement>(null);
+  const { scale } = state;
+  const native = scale !== "fit";
   const [fullscreen, setFullscreen] = useState(false);
   const [warningDismissed, setWarningDismissed] = useState(desk.warningDismissed);
   const pageVisible = usePageVisible(doc);
   const shown = visible && pageVisible;
   const batcher = useDesktopInput(canvasRef, desk);
+  useRemoteResize(areaRef, desk, scale === "remote");
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -66,8 +91,8 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
     return () => doc.removeEventListener("fullscreenchange", onChange);
   }, [doc]);
 
-  const refocus = (run: () => void) => () => {
-    run();
+  const refocus = <A extends unknown[]>(run: (...args: A) => void) => (...args: A) => {
+    run(...args);
     canvasRef.current?.focus({ preventScroll: true });
   };
   const toggleFullscreen = () => {
@@ -89,11 +114,11 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
       <DesktopToolbar
         compact={compact}
         scale={scale}
+        canResize={state.canResize}
+        viewOnly={state.viewOnly}
         fullscreen={fullscreen}
-        onScale={(next) => {
-          setScale(next);
-          canvasRef.current?.focus({ preventScroll: true });
-        }}
+        onScale={refocus((next: DesktopScale) => desk.setScale(next))}
+        onViewOnly={refocus((next: boolean) => desk.setViewOnly(next))}
         onCtrlAltDel={refocus(() => batcher.push(...CTRL_ALT_DEL))}
         onSuper={refocus(() => batcher.push(...SUPER_TAP))}
         onFullscreen={refocus(toggleFullscreen)}
@@ -105,15 +130,15 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
           <ToolbarButton compact icon="lucide:x" iconSize={16} label={t("common.action.dismiss")} onClick={dismissWarning} />
         </div>
       )}
-      <div className={`relative flex-1 min-h-0 ${scale === "fit" ? "overflow-hidden" : "overflow-auto flex"}`}>
+      <div ref={areaRef} className={`relative flex-1 min-h-0 ${native ? "overflow-auto flex" : "overflow-hidden"}`}>
         <canvas
           ref={canvasRef}
           tabIndex={0}
           aria-label={info.name}
-          className={`block outline-hidden touch-none ${scale === "fit" ? "absolute inset-0 w-full h-full object-contain" : "m-auto shrink-0"}`}
+          className={`block outline-hidden touch-none ${native ? "m-auto shrink-0" : "absolute inset-0 w-full h-full object-contain"}`}
           style={{
             cursor: state.cursor,
-            ...(scale === "actual" && { width: state.width / dpr, height: state.height / dpr }),
+            ...(native && { width: state.width / dpr, height: state.height / dpr }),
           }}
         />
       </div>

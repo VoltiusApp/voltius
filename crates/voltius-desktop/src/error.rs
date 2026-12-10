@@ -8,6 +8,8 @@ pub enum DesktopError {
     AuthFailed(String),
     #[error("{0}")]
     Unsupported(String),
+    #[error("{reason}")]
+    VencryptUnusable { fallback: bool, reason: String },
     #[error("The remote desktop did not answer in time")]
     TimedOut,
     #[error("Cancelled")]

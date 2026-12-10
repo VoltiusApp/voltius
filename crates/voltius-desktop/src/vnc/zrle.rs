@@ -1,7 +1,9 @@
+use super::codec::{self, Reader};
 use crate::{DesktopError, Framebuffer, Rect};
-use flate2::{Decompress, FlushDecompress};
+use flate2::Decompress;
 
 const TILE: u16 = 64;
+const ENCODING: &str = "ZRLE";
 
 pub(super) struct Zrle {
     stream: Decompress,
@@ -28,33 +30,11 @@ impl Zrle {
     pub(super) fn inflate(&mut self, input: &[u8], rect: Rect) -> Result<(), DesktopError> {
         let tiles = usize::from(rect.w.div_ceil(TILE)) * usize::from(rect.h.div_ceil(TILE));
         let limit = rect.area() * 4 + tiles * 512;
-        self.data.clear();
-        let mut used = 0;
-        loop {
-            self.data.reserve(64 * 1024);
-            let (read, written) = (self.stream.total_in(), self.stream.total_out());
-            self.stream
-                .decompress_vec(&input[used..], &mut self.data, FlushDecompress::Sync)
-                .map_err(|e| invalid(&e.to_string()))?;
-            used += (self.stream.total_in() - read) as usize;
-            if self.data.len() > limit {
-                return Err(invalid("more pixels than the rectangle holds"));
-            }
-            let stalled = (self.stream.total_in(), self.stream.total_out()) == (read, written);
-            if used == input.len() && (stalled || self.data.len() < self.data.capacity()) {
-                return Ok(());
-            }
-            if stalled {
-                return Err(invalid("the compressed stream stalled"));
-            }
-        }
+        codec::inflate(&mut self.stream, input, &mut self.data, limit, ENCODING)
     }
 
     pub(super) fn paint(&mut self, fb: &mut Framebuffer, rect: Rect) -> Result<(), DesktopError> {
-        let mut data = Reader {
-            data: &self.data,
-            at: 0,
-        };
+        let mut data = Reader::new(&self.data, ENCODING);
         for dy in (0..rect.h).step_by(TILE.into()) {
             for dx in (0..rect.w).step_by(TILE.into()) {
                 let tile = Rect::new(
@@ -84,58 +64,40 @@ fn decode_tile(data: &mut Reader, tile: Rect, out: &mut Vec<u8>) -> Result<Tile,
         }
         1 => return Ok(Tile::Solid(data.pixel()?)),
         size @ 2..=16 => {
-            let palette = data.palette(size)?;
-            packed(data, &palette, tile.w.into(), tile.h, out)?;
+            let palette = data.palette(size.into())?;
+            let bits = match size {
+                2 => 1,
+                3 | 4 => 2,
+                _ => 4,
+            };
+            data.packed(&palette, bits, tile.w.into(), tile.h, out)?;
         }
-        128 => runs(pixels, out, || Ok((data.pixel()?, data.run()?)))?,
+        128 => runs(data, pixels, out, |data| Ok((data.pixel()?, run(data)?)))?,
         size @ 130..=255 => {
-            let palette = data.palette(size - 128)?;
-            runs(pixels, out, || {
+            let palette = data.palette(usize::from(size - 128))?;
+            runs(data, pixels, out, |data| {
                 let index = data.u8()?;
-                let rgba = entry(&palette, index & 127)?;
-                let len = if index & 128 == 0 { 1 } else { data.run()? };
+                let rgba = data.entry(&palette, index & 127)?;
+                let len = if index & 128 == 0 { 1 } else { run(data)? };
                 Ok((rgba, len))
             })?;
         }
-        other => return Err(invalid(&format!("tile subencoding {other}"))),
+        other => return Err(data.invalid(&format!("tile subencoding {other}"))),
     }
     Ok(Tile::Pixels)
 }
 
-fn packed(
-    data: &mut Reader,
-    palette: &[[u8; 4]],
-    width: usize,
-    height: u16,
-    out: &mut Vec<u8>,
-) -> Result<(), DesktopError> {
-    let bits = match palette.len() {
-        2 => 1,
-        3 | 4 => 2,
-        _ => 4,
-    };
-    let mask = (1u8 << bits) - 1;
-    for _ in 0..height {
-        let row = data.take((width * bits).div_ceil(8))?;
-        for x in 0..width {
-            let bit = x * bits;
-            let index = (row[bit / 8] >> (8 - bits - bit % 8)) & mask;
-            out.extend_from_slice(&entry(palette, index)?);
-        }
-    }
-    Ok(())
-}
-
-fn runs(
+fn runs<'a>(
+    data: &mut Reader<'a>,
     pixels: usize,
     out: &mut Vec<u8>,
-    mut next: impl FnMut() -> Result<([u8; 4], usize), DesktopError>,
+    mut next: impl FnMut(&mut Reader<'a>) -> Result<([u8; 4], usize), DesktopError>,
 ) -> Result<(), DesktopError> {
     let mut filled = 0;
     while filled < pixels {
-        let (rgba, len) = next()?;
+        let (rgba, len) = next(data)?;
         if len > pixels - filled {
-            return Err(invalid("a run overflows its tile"));
+            return Err(data.invalid("a run overflows its tile"));
         }
         for _ in 0..len {
             out.extend_from_slice(&rgba);
@@ -145,53 +107,13 @@ fn runs(
     Ok(())
 }
 
-fn entry(palette: &[[u8; 4]], index: u8) -> Result<[u8; 4], DesktopError> {
-    palette
-        .get(usize::from(index))
-        .copied()
-        .ok_or_else(|| invalid("palette index out of range"))
-}
-
-fn invalid(what: &str) -> DesktopError {
-    DesktopError::Protocol(format!("invalid ZRLE data: {what}"))
-}
-
-struct Reader<'a> {
-    data: &'a [u8],
-    at: usize,
-}
-
-impl<'a> Reader<'a> {
-    fn take(&mut self, len: usize) -> Result<&'a [u8], DesktopError> {
-        let bytes = self
-            .data
-            .get(self.at..self.at + len)
-            .ok_or_else(|| invalid("the data ended inside a tile"))?;
-        self.at += len;
-        Ok(bytes)
-    }
-
-    fn u8(&mut self) -> Result<u8, DesktopError> {
-        Ok(self.take(1)?[0])
-    }
-
-    fn pixel(&mut self) -> Result<[u8; 4], DesktopError> {
-        let cpixel = self.take(3)?;
-        Ok([cpixel[0], cpixel[1], cpixel[2], 255])
-    }
-
-    fn palette(&mut self, size: u8) -> Result<Vec<[u8; 4]>, DesktopError> {
-        (0..size).map(|_| self.pixel()).collect()
-    }
-
-    fn run(&mut self) -> Result<usize, DesktopError> {
-        let mut len = 1;
-        loop {
-            let byte = self.u8()?;
-            len += usize::from(byte);
-            if byte != 255 {
-                return Ok(len);
-            }
+fn run(data: &mut Reader) -> Result<usize, DesktopError> {
+    let mut len = 1;
+    loop {
+        let byte = data.u8()?;
+        len += usize::from(byte);
+        if byte != 255 {
+            return Ok(len);
         }
     }
 }

@@ -7,6 +7,10 @@
       "superKeyTip": "Uzak bilgisayarda Windows (Super) tuşuna bas",
       "scaleFit": "Pencereye sığdır",
       "scaleActual": "Gerçek boyut (1:1)",
+      "scaleRemote": "Uzak ekranı boyutlandır",
+      "scaleRemoteTip": "Uzak masaüstünü bu sekmeye sığacak şekilde boyutlandır",
+      "viewOnly": "Yalnızca görüntüle",
+      "viewOnlyTip": "Klavye, fare veya pano göndermeden ekranı izle",
       "fullscreen": "Tam ekran",
       "exitFullscreen": "Tam ekrandan çık"
     },

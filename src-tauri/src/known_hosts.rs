@@ -4,6 +4,7 @@ use crate::storage::config::{
     config_dir, load_host_authorities, load_known_hosts, save_host_authorities, save_known_hosts,
     KnownHost,
 };
+use crate::tls::{PinningVerifier, TLS_WEBPKI_MARKER};
 use chrono::Utc;
 use russh::keys::ssh_key::Fingerprint;
 use serde::Serialize;
@@ -376,6 +377,27 @@ impl KnownHostsStore {
                 Ok(false)
             }
             _ => Err(ABORTED_BY_USER.into()),
+        }
+    }
+
+    /// After a TLS handshake: remembers a CA-vouched host, else checks the refused certificate's pin.
+    pub async fn trust_certificate(
+        &self,
+        host: &str,
+        port: u16,
+        verifier: &PinningVerifier,
+        prompt: Option<&ConflictPrompt>,
+    ) -> Result<(), String> {
+        if verifier.accepted_by_webpki() {
+            self.add_once(host, port, TLS_WEBPKI_MARKER).await;
+            return Ok(());
+        }
+        match verifier.rejected_fingerprint() {
+            Some(fp) => self
+                .verify_or_prompt(host, port, fp, prompt, false)
+                .await
+                .map(drop),
+            None => Ok(()),
         }
     }
 

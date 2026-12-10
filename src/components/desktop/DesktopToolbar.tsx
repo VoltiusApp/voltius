@@ -1,20 +1,29 @@
 import { useTranslation } from "react-i18next";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
-import { Pills } from "@/components/shared/Pills";
+import { Pills, type PillOption } from "@/components/shared/Pills";
+import type { DesktopScale } from "@/services/remoteDesktop";
 
-export type DesktopScale = "fit" | "actual";
-
-export function DesktopToolbar({ compact, scale, fullscreen, onScale, onCtrlAltDel, onSuper, onFullscreen, onDisconnect }: {
+export function DesktopToolbar({ compact, scale, canResize, viewOnly, fullscreen, onScale, onViewOnly, onCtrlAltDel, onSuper, onFullscreen, onDisconnect }: {
   compact: boolean;
   scale: DesktopScale;
+  canResize: boolean;
+  viewOnly: boolean;
   fullscreen: boolean;
   onScale: (scale: DesktopScale) => void;
+  onViewOnly: (viewOnly: boolean) => void;
   onCtrlAltDel: () => void;
   onSuper: () => void;
   onFullscreen: () => void;
   onDisconnect: () => void;
 }) {
   const { t } = useTranslation();
+  const scales: PillOption<DesktopScale>[] = [
+    { value: "fit", label: t("desktop.toolbar.scaleFit"), title: t("desktop.toolbar.scaleFit"), icon: "lucide:shrink" },
+    { value: "actual", label: t("desktop.toolbar.scaleActual"), title: t("desktop.toolbar.scaleActual"), icon: "lucide:ratio" },
+  ];
+  if (canResize) {
+    scales.push({ value: "remote", label: t("desktop.toolbar.scaleRemote"), title: t("desktop.toolbar.scaleRemoteTip"), icon: "lucide:scaling" });
+  }
   return (
     <div className="flex items-center gap-2 px-2 py-2 shrink-0 border-b border-b-(--t-border) bg-(--t-bg-card)">
       <ToolbarButton
@@ -23,6 +32,7 @@ export function DesktopToolbar({ compact, scale, fullscreen, onScale, onCtrlAltD
         iconSize={18}
         label={t("desktop.toolbar.ctrlAltDel")}
         title={t("desktop.toolbar.ctrlAltDelTip")}
+        disabled={viewOnly}
         onClick={onCtrlAltDel}
       />
       <ToolbarButton
@@ -31,16 +41,19 @@ export function DesktopToolbar({ compact, scale, fullscreen, onScale, onCtrlAltD
         iconSize={18}
         label={t("desktop.toolbar.superKey")}
         title={t("desktop.toolbar.superKeyTip")}
+        disabled={viewOnly}
         onClick={onSuper}
       />
       <div className="ml-auto flex items-center gap-2">
-        <Pills
-          value={scale}
-          onChange={onScale}
-          options={[
-            { value: "fit", label: t("desktop.toolbar.scaleFit"), title: t("desktop.toolbar.scaleFit"), icon: "lucide:shrink" },
-            { value: "actual", label: t("desktop.toolbar.scaleActual"), title: t("desktop.toolbar.scaleActual"), icon: "lucide:ratio" },
-          ]}
+        <Pills value={scale} onChange={onScale} options={scales} />
+        <ToolbarButton
+          compact
+          pressed={viewOnly}
+          icon="lucide:eye"
+          iconSize={18}
+          label={t("desktop.toolbar.viewOnly")}
+          title={t("desktop.toolbar.viewOnlyTip")}
+          onClick={() => onViewOnly(!viewOnly)}
         />
         <ToolbarButton
           compact

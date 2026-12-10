@@ -1,5 +1,5 @@
 use super::wire;
-use crate::keymap::Keys;
+use crate::keymap::{self, Keys};
 use crate::Input;
 
 const WHEEL_UP: u8 = 8;
@@ -10,6 +10,7 @@ const MAX_NOTCHES: u16 = 32;
 
 #[derive(Default)]
 pub(super) struct Inputs {
+    pub(super) scancodes: bool,
     keys: Keys,
     x: u16,
     y: u16,
@@ -21,8 +22,14 @@ impl Inputs {
         for event in events {
             match event {
                 Input::Key { code, key, down } => {
-                    if let Some(keysym) = self.keys.event(code, key, *down) {
-                        wire::key(out, *down, keysym);
+                    let keysym = self.keys.event(code, key, *down);
+                    let scancode = self.scancodes.then(|| keymap::scancode(code)).flatten();
+                    match (keysym, scancode) {
+                        (keysym, Some(keycode)) => {
+                            wire::qemu_key(out, *down, keysym.unwrap_or(0), keycode)
+                        }
+                        (Some(keysym), None) => wire::key(out, *down, keysym),
+                        (None, None) => {}
                     }
                 }
                 Input::Pointer { x, y, buttons } => {
@@ -81,6 +88,30 @@ mod tests {
             expected.extend_from_slice(&at);
         }
         assert_eq!(out, expected);
+    }
+
+    #[test]
+    fn acked_scancodes_send_qemu_key_events_and_fall_back_to_keysyms() {
+        let mut inputs = Inputs {
+            scancodes: true,
+            ..Inputs::default()
+        };
+        let mut out = Vec::new();
+        inputs.encode(
+            &[
+                key("KeyQ", "a", true),
+                key("BracketLeft", "Dead", true),
+                key("", "é", true),
+            ],
+            &mut out,
+        );
+        assert_eq!(
+            out,
+            [
+                255, 0, 0, 1, 0, 0, 0, 0x61, 0, 0, 0, 0x10, 255, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+                0x1a, 4, 1, 0, 0, 0, 0, 0, 0xe9
+            ]
+        );
     }
 
     #[test]

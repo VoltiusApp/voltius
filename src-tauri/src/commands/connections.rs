@@ -85,6 +85,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
         database,
+        vnc: data.vnc,
         notes: data.notes,
         created_at: existing.created_at.clone(),
         last_used_at: existing.last_used_at.clone(),
@@ -146,7 +147,7 @@ connection_clocks! {
         terminal_encoding, distro, icon, ping_disabled, share_connection,
         shell_integration, keepalive_preset, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
-        serial_auto_reconnect, ftp_secure, webdav_url, web_secure, database,
+        serial_auto_reconnect, ftp_secure, webdav_url, web_secure, database, vnc,
         notes,
     ],
     by_id: [jump_hosts, env_vars],
@@ -231,6 +232,7 @@ fn build_connection(
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
         database,
+        vnc: data.vnc,
         notes: data.notes,
         clocks,
         extra: Default::default(),
@@ -334,7 +336,8 @@ mod tests {
     use super::*;
     use crate::storage::config::{
         AuthType, Connection, ConnectionFormData, ConnectionType, DatabaseSettings, EnvVar,
-        JumpHost, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride, WakeOnLan,
+        JumpHost, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride, VncSettings,
+        WakeOnLan,
     };
     use std::collections::HashMap;
 
@@ -400,6 +403,7 @@ mod tests {
             webdav_url: None,
             web_secure: false,
             database: None,
+            vnc: None,
             notes: Some("orig note".into()),
             updated_at: "2026-01-01T00:00:00Z".into(),
             deleted_at: None,
@@ -502,6 +506,7 @@ mod tests {
                 show_all_databases: true,
                 shown_databases: vec!["billing".into()],
             }),
+            vnc: Some(VncSettings { view_only: true }),
             notes: Some("new note".into()),
         }
     }
@@ -758,7 +763,7 @@ mod tests {
     }
 
     /// Pins the exact set of fields `bump_changed_clocks` tracks when everything
-    /// changes (44 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
+    /// changes (45 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
     /// `shell_integration`, `keepalive_preset`, `persist_session`, `proxy`, `port_knock`;
     /// `pinned` is excluded as device-local).
     /// Since Phase 1, create-time init and update-time bump both derive from the
@@ -815,13 +820,14 @@ mod tests {
             "terminal_encoding",
             "username",
             "vault_id",
+            "vnc",
             "wake_on_lan",
             "web_secure",
             "webdav_url",
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 44);
+        assert_eq!(keys.len(), 45);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -841,6 +847,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 44);
+        assert_eq!(seeded.len(), 45);
     }
 }

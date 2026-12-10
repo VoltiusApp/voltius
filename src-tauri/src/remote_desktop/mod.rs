@@ -1,3 +1,5 @@
+mod vencrypt;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -9,16 +11,16 @@ use tauri::async_runtime::JoinHandle;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::mpsc;
-use voltius_desktop::vnc::Vnc;
+use voltius_desktop::vnc::{Auth, Vnc};
 use voltius_desktop::{
-    Command, ConnectInfo, DesktopError, FrameSink, Framebuffer, Input, Prompt, Protocol, Screen,
-    Security, ServerEvent,
+    AsyncStream, Command, ConnectInfo, DesktopError, FrameSink, Framebuffer, Input, Prompt,
+    Protocol, Screen, Security, ServerEvent,
 };
 
 use crate::connect_cancel::ConnectCancels;
 use crate::error::AppError;
 use crate::knock::KnockSpec;
-use crate::known_hosts::KnownHostsStore;
+use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
 use crate::proxy::ProxySpec;
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
 use crate::ssh::client::{emit_step, HopRoute, JumpHostConnect, Progress, SshStep};
@@ -26,6 +28,8 @@ use crate::ssh::target::{self, Hops, Target, TargetAt};
 
 const COMMAND_QUEUE: usize = 64;
 const HANDSHAKE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+const SERVER: &str = "VNC server";
+const UNREACHED: &str = "The VNC server was not reached";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -103,6 +107,8 @@ pub enum DesktopEvent {
         text: String,
     },
     Bell,
+    ResizeSupported,
+    ResizeRejected,
     Closed {
         reason: Option<String>,
     },
@@ -121,6 +127,8 @@ impl From<ServerEvent> for DesktopEvent {
             },
             ServerEvent::Clipboard(text) => Self::Clipboard { text },
             ServerEvent::Bell => Self::Bell,
+            ServerEvent::ResizeSupported => Self::ResizeSupported,
+            ServerEvent::ResizeRejected => Self::ResizeRejected,
         }
     }
 }
@@ -129,6 +137,8 @@ fn security_name(security: &Security) -> &'static str {
     match security {
         Security::None => "none",
         Security::VncPassword => "vnc_password",
+        Security::VencryptX509 => "vencrypt_x509",
+        Security::Ard => "ard",
     }
 }
 
@@ -147,10 +157,25 @@ impl FrameSink for ChannelSink {
     }
 }
 
-// Keeps the sign-in prompt's own error, so a refused question reaches the frontend with its code.
+// Keeps a prompt's own error, so a refused question reaches the frontend with its code.
+#[derive(Default)]
+struct Refusal(std::sync::Mutex<Option<AppError>>);
+
+impl Refusal {
+    fn keep(&self, e: AppError) -> DesktopError {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(e);
+        DesktopError::Cancelled
+    }
+
+    fn or(&self, e: DesktopError) -> AppError {
+        let kept = self.0.lock().unwrap_or_else(|e| e.into_inner()).take();
+        kept.unwrap_or_else(|| e.into())
+    }
+}
+
 struct AskPassword<'a> {
     ask: &'a AuthAsk,
-    refused: std::sync::Mutex<Option<AppError>>,
+    refusal: &'a Refusal,
 }
 
 impl Prompt for AskPassword<'_> {
@@ -163,10 +188,7 @@ impl Prompt for AskPassword<'_> {
             };
             match self.ask.ask("VNC", "", vec![item]).await {
                 Ok(mut answers) => Ok(answers.pop().unwrap_or_default()),
-                Err(e) => {
-                    *self.refused.lock().unwrap_or_else(|e| e.into_inner()) = Some(e);
-                    Err(DesktopError::Cancelled)
-                }
+                Err(e) => Err(self.refusal.keep(e)),
             }
         })
     }
@@ -185,6 +207,7 @@ async fn connect(
     route: HopRoute,
     known_hosts: Arc<KnownHostsStore>,
     ask: &AuthAsk,
+    conflicts: Option<ConflictPrompt>,
     step: &(dyn Fn(SshStep, String) + Sync),
 ) -> Result<Connected, AppError> {
     let progress = Progress {
@@ -198,33 +221,51 @@ async fn connect(
         username,
         password,
     } = options;
+    let user = username.clone().unwrap_or_default();
     let to = Target {
-        label: "VNC server",
+        label: SERVER,
         host: &host,
         port,
-        user: username.as_deref().unwrap_or_default(),
+        user: &user,
         at: TargetAt::Address,
     };
-    let (stream, _, hops) = target::open(&jumps, route, &known_hosts, &progress, to, false).await?;
-    let stream = stream.ok_or("The VNC server was not reached")?;
+    let (stream, redial, hops) =
+        target::open(&jumps, route, &known_hosts, &progress, to, false).await?;
+    let stream = stream.ok_or(UNREACHED)?;
     step(SshStep::Authenticating, format!("{host}:{port}"));
+    let refusal = Refusal::default();
     let prompt = AskPassword {
         ask,
-        refused: std::sync::Mutex::new(None),
+        refusal: &refusal,
     };
-    match Vnc::connect(Box::new(stream), password, &prompt, HANDSHAKE_TIMEOUT).await {
-        Ok((vnc, framebuffer, info)) => Ok(Connected {
-            vnc,
-            framebuffer,
-            info,
-            hops,
-        }),
-        Err(e) => Err(prompt
-            .refused
-            .into_inner()
-            .unwrap_or_else(|e| e.into_inner())
-            .unwrap_or_else(|| e.into())),
-    }
+    let tls = vencrypt::VencryptTls {
+        host: &host,
+        port,
+        known_hosts: &known_hosts,
+        prompt: conflicts,
+        refusal: &refusal,
+    };
+    let auth = Auth {
+        username,
+        password,
+        prompt: &prompt,
+        tls: Some(&tls),
+    };
+    let again = async {
+        let (stream, _) = redial
+            .dial(SERVER, &host, port, &user)
+            .await?
+            .ok_or(UNREACHED)?;
+        Ok::<_, AppError>(Box::new(stream) as Box<dyn AsyncStream>)
+    };
+    let (vnc, framebuffer, info) =
+        vencrypt::negotiate(Box::new(stream), auth, &refusal, again).await?;
+    Ok(Connected {
+        vnc,
+        framebuffer,
+        info,
+        hops,
+    })
 }
 
 struct Handle {
@@ -284,15 +325,25 @@ pub async fn desktop_open(
     cancels: State<'_, ConnectCancels>,
     known_hosts: State<'_, Arc<KnownHostsStore>>,
     pending_prompts: State<'_, Arc<PendingPrompts>>,
+    pending_conflicts: State<'_, Arc<PendingConflicts>>,
     session_id: String,
     options: DesktopOpenOptions,
     jump_hosts: Option<Vec<JumpHostConnect>>,
     proxy: Option<ProxySpec>,
     knock: Option<KnockSpec>,
+    interactive: Option<bool>,
     frames: Channel<InvokeResponseBody>,
     events: Channel<DesktopEvent>,
 ) -> Result<DesktopOpened, AppError> {
     let attempt = cancels.begin(&session_id);
+    let conflicts = interactive.unwrap_or(false).then(|| {
+        ConflictPrompt::via_app(
+            app.clone(),
+            "ssh-host-key-conflict",
+            session_id.clone(),
+            Arc::clone(&*pending_conflicts),
+        )
+    });
     let ask = AuthAsk::via_app(
         app.clone(),
         "ssh-auth-prompt",
@@ -316,6 +367,7 @@ pub async fn desktop_open(
             HopRoute { proxy, knock },
             Arc::clone(&*known_hosts),
             &ask,
+            conflicts,
             &step,
         )))
         .await?;
@@ -374,6 +426,18 @@ pub async fn desktop_clipboard(
     text: String,
 ) -> Result<(), AppError> {
     sessions.send(&session_id, Command::Clipboard(text)).await
+}
+
+#[tauri::command]
+pub async fn desktop_resize(
+    sessions: State<'_, DesktopSessions>,
+    session_id: String,
+    width: u16,
+    height: u16,
+) -> Result<(), AppError> {
+    sessions
+        .send(&session_id, Command::Resize { width, height })
+        .await
 }
 
 #[tauri::command]
@@ -466,6 +530,14 @@ mod tests {
             ),
             (DesktopEvent::Bell, json!({ "kind": "bell" })),
             (
+                DesktopEvent::ResizeSupported,
+                json!({ "kind": "resizeSupported" }),
+            ),
+            (
+                DesktopEvent::ResizeRejected,
+                json!({ "kind": "resizeRejected" }),
+            ),
+            (
                 DesktopEvent::Closed { reason: None },
                 json!({ "kind": "closed", "reason": null }),
             ),
@@ -498,5 +570,7 @@ mod tests {
                 "security": "vnc_password", "tunnelled": false,
             })
         );
+        assert_eq!(security_name(&Security::VencryptX509), "vencrypt_x509");
+        assert_eq!(security_name(&Security::Ard), "ard");
     }
 }

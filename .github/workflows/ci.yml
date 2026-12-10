@@ -247,24 +247,34 @@ jobs:
           echo "::add-mask::$VNC_PASSWORD"
           echo "VOLTIUS_VNC_TEST_PASSWORD=$VNC_PASSWORD" >> "$GITHUB_ENV"
           docker run -d --name vnc -e VNC_PASSWORD="$VNC_PASSWORD" -p 5900:5900 voltius-vnc
-          for i in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/5900) 2>/dev/null && break; sleep 1; done
+          docker run -d --name vnc-tls -e VNC_PASSWORD="$VNC_PASSWORD" -e VNC_SECURITY=X509Vnc -p 5901:5900 voltius-vnc
+          for port in 5900 5901; do
+            for i in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null && break; sleep 1; done
+          done
           sleep 3
+          docker cp vnc-tls:/tmp/vnc-cert.der "$RUNNER_TEMP/vnc-cert.der"
 
-      - name: Install Rust (pinned by rust-toolchain.toml)
-        run: rustup show
-
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: '. -> target'
+      - uses: ./.github/actions/linux-rust-env
 
       - name: Live VNC tests
         env:
           VOLTIUS_VNC_TEST_ADDR: 127.0.0.1:5900
-        run: cargo test -p voltius-desktop -- --ignored --nocapture
+        run: cargo test -p voltius-desktop -- --ignored --nocapture --test-threads=1
+
+      # The Tauri build script only needs `dist/` to exist; these tests load no frontend.
+      - run: mkdir -p dist
+
+      - name: Live VNC over VeNCrypt X509Vnc (pinned self-signed certificate)
+        env:
+          VOLTIUS_VNC_TLS_ADDR: 127.0.0.1:5901
+          VOLTIUS_VNC_TLS_CERT: ${{ runner.temp }}/vnc-cert.der
+        run: cargo test -p voltius --lib remote_desktop::vencrypt -- --ignored --nocapture
 
       - name: Server logs
         if: failure()
-        run: docker logs vnc 2>&1 | tail -n 40
+        run: |
+          docker logs vnc 2>&1 | tail -n 40
+          docker logs vnc-tls 2>&1 | tail -n 40
 
   # The app's own SSH client against real OpenSSH and dropbear servers in Docker, so an
   # SSH dependency bump that breaks interop fails here instead of in users' hands.

@@ -93,6 +93,12 @@ impl<'de> Deserialize<'de> for ConnectionType {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct VncSettings {
+    #[serde(default)]
+    pub view_only: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DatabaseSettings {
     pub engine: voltius_db::Engine,
@@ -359,6 +365,8 @@ pub struct Connection {
     pub web_secure: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database: Option<DatabaseSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vnc: Option<VncSettings>,
     /// Free-form user notes for this host (reminders, maintenance windows, …).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
@@ -462,6 +470,8 @@ pub struct ConnectionFormData {
     pub web_secure: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database: Option<DatabaseSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vnc: Option<VncSettings>,
     #[serde(default)]
     pub notes: Option<String>,
 }
@@ -1405,6 +1415,7 @@ mod tests {
             webdav_url: None,
             web_secure: false,
             database: None,
+            vnc: None,
             notes: Some("maintenance window: Sat".into()),
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
