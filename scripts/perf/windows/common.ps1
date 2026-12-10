@@ -63,8 +63,15 @@ function Kill-Tree($rootId, $name) {
   Kill-Name $name; Start-Sleep 5
 }
 function Install-Nsis($repo, $tag, $pattern, $exeName) {
-  $a = Release-Asset $repo $tag $pattern
-  Start-Process (Fetch $a.url $a.name) '/S' -Wait
+  if ($exeName -eq 'voltius' -and $env:VOLTIUS_INSTALLERS) {
+    $file = Get-ChildItem -LiteralPath $env:VOLTIUS_INSTALLERS -Recurse -File | Where-Object Name -match $pattern | Select-Object -First 1
+    $a = @{ version = $env:VOLTIUS_REF_LABEL }
+    $path = $file.FullName
+  } else {
+    $a = Release-Asset $repo $tag $pattern
+    $path = Fetch $a.url $a.name
+  }
+  Start-Process $path '/S' -Wait
   @{ name = "$($repo.Split('/')[1]) $($a.version)"; exe = (Find-Exe $exeName $roots); proc = $exeName; key = $exeName.ToLower() }
 }
 function Install-App($key, $voltiusTag) {

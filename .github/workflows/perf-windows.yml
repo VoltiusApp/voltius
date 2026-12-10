@@ -6,6 +6,9 @@ on:
       tag:
         description: Voltius release tag to measure (or "latest")
         default: latest
+      ref:
+        description: Git ref to build and measure instead of a release (unsigned installer)
+        default: ""
       competitors:
         description: Also measure Reach, Termix, Tabby and Termius
         type: boolean
@@ -29,7 +32,18 @@ permissions:
   contents: read
 
 jobs:
+  build:
+    if: inputs.ref != ''
+    uses: ./.github/workflows/build-desktop.yml
+    with:
+      ref: ${{ inputs.ref }}
+      targets: '["x86_64-pc-windows-msvc"]'
+      upload-artifacts: true
+      signed: false
+
   idle:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'failure' }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -40,6 +54,11 @@ jobs:
         if: inputs.scenario != 'idle'
         with:
           node-version: 22
+      - uses: actions/download-artifact@v8
+        if: inputs.ref != ''
+        with:
+          name: desktop-x86_64-pc-windows-msvc
+          path: installers
       - name: Measure
         shell: pwsh
         env:
@@ -50,6 +69,8 @@ jobs:
           SCENARIO: ${{ inputs.scenario }}
           ONLY: ${{ inputs.only }}
           SETTLE: ${{ inputs.settle_seconds }}
+          VOLTIUS_REF_LABEL: ${{ inputs.ref }}
+          VOLTIUS_INSTALLERS: ${{ inputs.ref != '' && 'installers' || '' }}
         run: |
           $c = $env:COMPETITORS -eq 'true'
           if ($env:SCENARIO -eq 'idle') { ./scripts/perf/windows/idle.ps1 -VoltiusTag $env:TAG -IdleSeconds ([int]$env:IDLE) -Competitors:$c }
