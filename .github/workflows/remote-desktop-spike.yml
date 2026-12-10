@@ -155,9 +155,15 @@ jobs:
           for b in baseline vnc_probe rdp_probe; do
             echo "### cargo bloat --crates: $b"
             echo '```'
-            cargo bloat --release --all-features --bin $b --crates -n 40 2>/dev/null
+            cargo bloat --release --all-features --bin $b --crates -n 40 2>&1 | grep -v -E '^\s+(Compiling|Finished|Downloaded|Downloading)'
             echo '```'
-          done | tee bloat.md >> "$GITHUB_STEP_SUMMARY"
+          done | tee bloat.md
+          cat bloat.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bloat
+          path: spikes/remote-desktop/bloat.md
 
   windows-nla:
     runs-on: windows-latest
