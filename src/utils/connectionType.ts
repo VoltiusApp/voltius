@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { Connection, ConnectionType, DatabaseSettings } from "@/types";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 
@@ -8,6 +9,11 @@ const SUPPORTED_TYPES = new Set<string>(Object.keys({
 /** False for a host type saved by a newer version: it can't be opened or copied here. */
 export function isSupportedConnectionType(c: Pick<Connection, "connection_type">): boolean {
   return !c.connection_type || SUPPORTED_TYPES.has(c.connection_type);
+}
+
+/** Why a host type saved by a newer version can't be opened, edited or copied here. */
+export function newerVersionReason(c: Pick<Connection, "connection_type">, t: TFunction): string | undefined {
+  return isSupportedConnectionType(c) ? undefined : t("common.error.hostNeedsNewerVersion");
 }
 
 export function isFileOnlyProtocol(c: Pick<Connection, "connection_type">): boolean {

@@ -1,20 +1,13 @@
 import i18n from "@/i18n";
 import type { Connection } from "@/types";
 import { appToast } from "@/services/appToast";
-import { isSupportedConnectionType } from "@/utils/connectionType";
+import { isSupportedConnectionType, newerVersionReason } from "@/utils/connectionType";
 
 type Typed = Pick<Connection, "connection_type">;
 
-const needsNewerVersion = () => i18n.t("common.error.hostNeedsNewerVersion");
-
-/** Why a host type saved by a newer version can't be opened, edited or copied here. */
-export function newerVersionReason(c: Typed): string | undefined {
-  return isSupportedConnectionType(c) ? undefined : needsNewerVersion();
-}
-
 export class UnsupportedHostTypeError extends Error {
   constructor() {
-    super(needsNewerVersion());
+    super(i18n.t("common.error.hostNeedsNewerVersion"));
     this.name = "UnsupportedHostTypeError";
   }
 }
@@ -24,7 +17,7 @@ export function assertSupportedHost(c: Typed): void {
 }
 
 export function refuseUnsupportedHost(c: Typed | undefined): boolean {
-  const reason = c && newerVersionReason(c);
+  const reason = c && newerVersionReason(c, i18n.t.bind(i18n));
   if (!reason) return false;
   appToast("info", reason);
   return true;

@@ -22,14 +22,13 @@ import { compareStrings } from "@/utils/localeFormat";
 import MoveToFolderSheet from "./MoveToFolderSheet";
 import { SheetActionRow, type SheetAction } from "./SheetActionRow";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
-import { hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, opensTerminal } from "@/utils/connectionType";
+import { hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, newerVersionReason as newerVersionReasonOf, opensTerminal } from "@/utils/connectionType";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { SFTP_ICON } from "@/lib/conceptIcons";
 import { connectionTarget } from "@/services/previewGuard";
 import { objectSyncItem } from "@/utils/objectSyncItem";
 import { previewGuarded } from "./previewGuardedActions";
 import { openDatabaseDiscovery } from "@/stores/databaseDiscoveryStore";
-import { newerVersionReason as newerVersionReasonOf } from "@/services/unsupportedHost";
 
 type Mode = "menu" | "confirm-delete" | "move" | "move-folder";
 
@@ -68,7 +67,7 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
   const currentVaultId = conn.vault_id ?? "personal";
   const canEdit = can("EDIT_CONNECTIONS", currentVaultId, conn.id);
   const isTeamHost = isTeamVaultId(conn.vault_id);
-  const newerVersionReason = newerVersionReasonOf(conn);
+  const newerVersionReason = newerVersionReasonOf(conn, t);
   const canConnect = permittedToConnect && !newerVersionReason;
 
   if (mode === "confirm-delete") {
