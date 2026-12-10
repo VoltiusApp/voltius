@@ -78,14 +78,14 @@ describe("remote desktop sessions", () => {
     await settle();
     useSessionStore.getState().removeSession(a);
     await settle();
-    expect(desktopClose).toHaveBeenCalledWith(a);
+    expect(desktopClose).toHaveBeenCalledWith(a, undefined);
     expect(desktopClose.mock.calls.some(([, reconnecting]) => reconnecting)).toBe(false);
 
     const b = await useSessionStore.getState().connect("v1");
     await settle();
     await useSessionStore.getState().disconnect(b);
     await settle();
-    expect(desktopClose).toHaveBeenCalledWith(b);
+    expect(desktopClose).toHaveBeenCalledWith(b, undefined);
   });
 
   test("a tab closed while it dials releases what the dial opened", async () => {
@@ -98,7 +98,7 @@ describe("remote desktop sessions", () => {
     desktopClose.mockClear();
     finish();
     await settle();
-    expect(desktopClose).toHaveBeenCalledWith(id);
+    expect(desktopClose).toHaveBeenCalledWith(id, undefined);
   });
 
   test("on mobile it opens as a screen of its own", async () => {
