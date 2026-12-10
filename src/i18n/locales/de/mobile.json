@@ -32,7 +32,8 @@
         "nav": "Nav",
         "edit": "Bearb.",
         "fn": "Fn",
-        "panels": "Panels"
+        "panels": "Panels",
+        "system": "System"
       },
       "captions": {
         "lineStart": "Zeilenanfang",
@@ -46,7 +47,13 @@
         "deleteToStart": "⌫ bis Anfang",
         "deleteToEnd": "⌫ bis Ende",
         "interrupt": "abbrechen",
-        "endInput": "Eingabe-Ende"
+        "endInput": "Eingabe-Ende",
+        "startMenu": "Startmenü",
+        "security": "Sicherheit",
+        "taskManager": "Task-Manager",
+        "switchWindow": "Fenster wechseln",
+        "closeWindow": "Fenster schließen",
+        "screenshot": "Bildschirmfoto"
       }
     },
     "panelItems": {

@@ -1,24 +1,25 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@iconify/react";
-import { useSessionStore } from "@/stores/sessionStore";
 import type { Modifier } from "@/stores/modifierLatchCore";
-import type { SpecialKey } from "@/services/terminalKeyCore";
 import { haptic } from "@/lib/haptics";
-import { EXTRA_KEYS, KEY_HOLD_MS, keyForGesture, keyGesture, type ExtraKey } from "./extraKeysCore";
-import { DrawerToggle, KEY_CLASS, KEY_STYLE, LatchKey, isTouch, keepKeyboardClosed, noFocusSteal, pressKey, useKeyClass } from "./mobileKeys";
+import { KEY_HOLD_MS, keyForGesture, keyGesture, type ExtraKey } from "./extraKeysCore";
+import { DrawerToggle, KEY_CLASS, KEY_STYLE, LatchKey, TapKey, isTouch, keepKeyboardClosed, keyClass, noFocusSteal, useKeysTarget, type KeysTarget } from "./mobileKeys";
 
-const MODS: { mod: Modifier; label: string }[] = [ { mod: "ctrl", label: "Ctrl" }, { mod: "alt", label: "Alt" } ];
+const MOD_LABELS: Record<Modifier, ReactNode> = {
+  ctrl: "Ctrl",
+  alt: "Alt",
+  shift: <><Icon icon="lucide:arrow-big-up" width={16} /><span className="sr-only">Shift</span></>,
+};
 
-export default function MobileExtraKeysRow({ keyboardOpen }: { keyboardOpen?: boolean }) {
-  const activeSessionId = useSessionStore((s) => s.activeSessionId);
-  const keyClass = useKeyClass(activeSessionId);
+export default function MobileExtraKeysRow({ keyboardOpen, target }: { keyboardOpen?: boolean; target?: KeysTarget }) {
+  const keys = useKeysTarget(target);
+  const cls = keyClass(keys.blocked);
   // Tap / hold / swipe-up / scroll tracking for the keys: record the touch origin and only decide
   // on touchend (extraKeysCore.keyGesture), so dragging the row sideways never fires a key.
   const keyTouch = useRef<{ x: number; y: number; dx: number; dy: number; held: boolean; armed: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
   const [altArmed, setAltArmed] = useState<{ key: ExtraKey; rect: DOMRect } | null>(null);
 
-  const press = (key: SpecialKey) => pressKey(activeSessionId, key);
   const gestureOf = (e: React.TouchEvent) => {
     const kt = keyTouch.current;
     const t = e.changedTouches[0] ?? e.touches[0];
@@ -64,11 +65,11 @@ export default function MobileExtraKeysRow({ keyboardOpen }: { keyboardOpen?: bo
         const g = gestureOf(e);
         endKeyTouch();
         const key = g && keyForGesture(k, g);
-        if (key) press(key);
+        if (key) keys.press(key);
       }}
       onTouchCancel={endKeyTouch}
-      onClick={(e) => { noFocusSteal(e); if (!isTouch()) press(k.key); }}
-      className={`${keyClass} font-medium`}
+      onClick={(e) => { noFocusSteal(e); if (!isTouch()) keys.press(k.key); }}
+      className={`${cls} font-medium`}
       style={{ ...KEY_STYLE, ...(altArmed?.key === k && { background: "color-mix(in srgb, var(--t-accent) 25%, var(--t-bg-card))" }) }}>
       <span className="mt-2.5 flex">{k.icon ? <Icon icon={k.icon} width={16} /> : k.label}</span>
       {k.altLabel && (
@@ -93,10 +94,11 @@ export default function MobileExtraKeysRow({ keyboardOpen }: { keyboardOpen?: bo
         paddingBottom: keyboardOpen ? undefined : "calc(var(--spacing) * 0.5 + var(--vt-safe-bottom))",
       }}
       onMouseDown={noFocusSteal} onTouchStart={(e) => { noFocusSteal(e); keepKeyboardClosed(keyboardOpen); }}>
-      {MODS.map(({ mod, label }) => (
-        <LatchKey key={mod} mod={mod} className={`${keyClass} font-semibold`}>{label}</LatchKey>
+      {keys.mods.map((mod) => (
+        <LatchKey key={mod} mod={mod} className={`${cls} font-semibold`}>{MOD_LABELS[mod]}</LatchKey>
       ))}
-      {EXTRA_KEYS.map(renderKey)}
+      {keys.lead.map((k) => <TapKey key={k.label} k={k} target={keys} className={cls} attr="data-mobile-key" />)}
+      {keys.row.map(renderKey)}
       {altArmed && createPortal(
         <div data-mobile-key-alt-popup aria-hidden
           className="fixed z-[1000] pointer-events-none flex items-center justify-center h-14 px-3 rounded-xl text-xl font-semibold shadow-lg"

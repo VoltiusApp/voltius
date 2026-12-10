@@ -5,6 +5,8 @@
       "ctrlAltDelTip": "Send Ctrl+Alt+Del to the remote computer",
       "superKey": "Super key",
       "superKeyTip": "Press the Windows (Super) key on the remote computer",
+      "keyboard": "Keyboard",
+      "keyboardTip": "Show or hide the keyboard",
       "scaleFit": "Fit to window",
       "scaleFitShort": "Fit",
       "scaleActual": "Actual size (1:1)",
@@ -19,6 +21,7 @@
       "unencrypted": "This connection is not encrypted: anyone on the network can see the screen and your keystrokes, and can attack the password. Reach the host through a jump host to tunnel it over SSH."
     },
     "closed": "The remote desktop closed the connection.",
-    "disconnected": "Disconnected."
+    "disconnected": "Disconnected.",
+    "viewOnlyKeys": "View only is on: turn it off in the toolbar to send keys."
   }
 }

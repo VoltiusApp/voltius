@@ -32,7 +32,8 @@
         "nav": "Nav",
         "edit": "Úpravy",
         "fn": "Fn",
-        "panels": "Panely"
+        "panels": "Panely",
+        "system": "Systém"
       },
       "captions": {
         "lineStart": "začátek",
@@ -46,7 +47,13 @@
         "deleteToStart": "smaž k začátku",
         "deleteToEnd": "smaž ke konci",
         "interrupt": "přerušit",
-        "endInput": "konec vstupu"
+        "endInput": "konec vstupu",
+        "startMenu": "nabídka Start",
+        "security": "zabezpečení",
+        "taskManager": "správce úloh",
+        "switchWindow": "přepnout okno",
+        "closeWindow": "zavřít okno",
+        "screenshot": "snímek obrazovky"
       }
     },
     "panelItems": {

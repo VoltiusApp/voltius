@@ -5,6 +5,8 @@
       "ctrlAltDelTip": "向远程计算机发送 Ctrl+Alt+Del",
       "superKey": "Super 键",
       "superKeyTip": "在远程计算机上按下 Windows（Super）键",
+      "keyboard": "键盘",
+      "keyboardTip": "显示或隐藏键盘",
       "scaleFit": "适应窗口",
       "scaleFitShort": "适应",
       "scaleActual": "实际大小（1:1）",
@@ -19,6 +21,7 @@
       "unencrypted": "此连接未加密：网络上的任何人都能看到屏幕和你的按键，并可攻击密码。请通过跳板机连接主机，以经 SSH 隧道传输。"
     },
     "closed": "远程桌面关闭了连接。",
-    "disconnected": "已断开连接。"
+    "disconnected": "已断开连接。",
+    "viewOnlyKeys": "已开启仅查看：在工具栏中关闭后才能发送按键。"
   }
 }

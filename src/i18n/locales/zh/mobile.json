@@ -32,7 +32,8 @@
         "nav": "导航",
         "edit": "编辑",
         "fn": "Fn",
-        "panels": "面板"
+        "panels": "面板",
+        "system": "系统"
       },
       "captions": {
         "lineStart": "行首",
@@ -46,7 +47,13 @@
         "deleteToStart": "删至行首",
         "deleteToEnd": "删至行尾",
         "interrupt": "中断",
-        "endInput": "结束输入"
+        "endInput": "结束输入",
+        "startMenu": "开始菜单",
+        "security": "安全选项",
+        "taskManager": "任务管理器",
+        "switchWindow": "切换窗口",
+        "closeWindow": "关闭窗口",
+        "screenshot": "截屏"
       }
     },
     "panelItems": {

@@ -32,7 +32,8 @@
         "nav": "Gezinme",
         "edit": "Düzen",
         "fn": "Fn",
-        "panels": "Paneller"
+        "panels": "Paneller",
+        "system": "Sistem"
       },
       "captions": {
         "lineStart": "satır başı",
@@ -46,7 +47,13 @@
         "deleteToStart": "başa kadar sil",
         "deleteToEnd": "sona kadar sil",
         "interrupt": "kes",
-        "endInput": "girdi sonu"
+        "endInput": "girdi sonu",
+        "startMenu": "başlat menüsü",
+        "security": "güvenlik",
+        "taskManager": "görev yöneticisi",
+        "switchWindow": "pencere değiştir",
+        "closeWindow": "pencereyi kapat",
+        "screenshot": "ekran görüntüsü"
       }
     },
     "panelItems": {

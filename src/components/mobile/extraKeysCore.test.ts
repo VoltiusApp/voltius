@@ -73,11 +73,15 @@ describe("modTapAction", () => {
 });
 
 describe("drawer keys", () => {
-  test("every key tab fills two rows of six with unique labels", () => {
-    for (const keys of Object.values(DRAWER_KEYS)) {
-      expect(keys).toHaveLength(12);
-      expect(new Set(keys.map((k) => k.label)).size).toBe(12);
+  test("every key tab fills two rows with unique labels", () => {
+    for (const [tab, keys] of Object.entries(DRAWER_KEYS)) {
+      expect(keys).toHaveLength(tab === "system" ? 6 : 12);
+      expect(new Set(keys.map((k) => k.label)).size).toBe(keys.length);
     }
+  });
+
+  test("every system key is a fixed remote-desktop combo with a caption", () => {
+    for (const k of DRAWER_KEYS.system) expect(k).toMatchObject({ kind: "combo", caption: expect.any(String) });
   });
 
   test("Nav shows every swipe-up alternate of the row as a visible key", () => {

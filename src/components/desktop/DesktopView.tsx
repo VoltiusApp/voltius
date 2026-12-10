@@ -5,12 +5,15 @@ import {
   type DesktopState,
 } from "@/services/remoteDesktop";
 import { useSessionStore } from "@/stores/sessionStore";
+import { useHardwareKeyboard } from "@/utils/platform";
 import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { WarningNote } from "@/components/shared/VaultUnavailableNote";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { DesktopToolbar } from "./DesktopToolbar";
 import { CTRL_ALT_DEL, SUPER_TAP } from "./input";
 import { useDesktopInput } from "./useDesktopInput";
+import { useDesktopTouch } from "./useDesktopTouch";
+import { useSoftKeyboard } from "./useSoftKeyboard";
 
 interface ViewProps { sessionId: string; visible: boolean; active: boolean; compact?: boolean }
 
@@ -58,13 +61,17 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
+  const keyboardRef = useRef<HTMLTextAreaElement>(null);
   const { scale } = state;
   const native = scale !== "fit";
   const [fullscreen, setFullscreen] = useState(false);
   const [warningDismissed, setWarningDismissed] = useState(desk.warningDismissed);
   const pageVisible = usePageVisible(doc);
+  const hwKeyboard = useHardwareKeyboard();
   const shown = visible && pageVisible;
-  const batcher = useDesktopInput(canvasRef, desk);
+  const batcher = useDesktopInput(canvasRef, keyboardRef, desk);
+  useDesktopTouch(canvasRef, areaRef, keyboardRef, desk, batcher, scale === "fit", state.width, state.height);
+  const softKeyboard = useSoftKeyboard(keyboardRef, batcher, desk);
   useRemoteResize(areaRef, desk, scale === "remote");
 
   useEffect(() => {
@@ -109,12 +116,27 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
 
   return (
     <div ref={rootRef} className="absolute inset-0 flex flex-col bg-(--t-bg-terminal)">
+      {compact && (
+        <textarea
+          ref={keyboardRef}
+          tabIndex={-1}
+          aria-label={t("desktop.toolbar.keyboard")}
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          className="absolute left-0 top-0 w-px h-px p-0 border-0 opacity-0 resize-none overflow-hidden pointer-events-none text-[16px]"
+        />
+      )}
       <DesktopToolbar
         compact={compact}
+        superKey={!compact || hwKeyboard}
         scale={scale}
         canResize={state.canResize}
         viewOnly={state.viewOnly}
         fullscreen={fullscreen}
+        keyboardOpen={softKeyboard.open}
+        onKeyboard={softKeyboard.toggle}
         onScale={refocus((next: DesktopScale) => desk.setScale(next))}
         onViewOnly={refocus((next: boolean) => desk.setViewOnly(next))}
         onCtrlAltDel={refocus(() => batcher.push(...CTRL_ALT_DEL))}
