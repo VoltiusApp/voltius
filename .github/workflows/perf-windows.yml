@@ -13,6 +13,17 @@ on:
       idle_seconds:
         description: Idle time before the last sample
         default: "90"
+      scenario:
+        description: idle (first-run screen, install size), ssh (idle, then 3 SSH tabs), explore (dump each app's UI for driver work)
+        type: choice
+        options: [idle, ssh, explore]
+        default: idle
+      settle_seconds:
+        description: ssh scenario only, sampling time after the tabs are open
+        default: "300"
+      only:
+        description: Comma-separated app keys to keep (voltius,reach,termix,tabby,termius)
+        default: ""
 
 permissions:
   contents: read
@@ -20,11 +31,15 @@ permissions:
 jobs:
   idle:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/perf
+      - uses: actions/setup-node@v7
+        if: inputs.scenario != 'idle'
+        with:
+          node-version: 22
       - name: Measure
         shell: pwsh
         env:
@@ -32,7 +47,13 @@ jobs:
           TAG: ${{ inputs.tag }}
           IDLE: ${{ inputs.idle_seconds }}
           COMPETITORS: ${{ inputs.competitors }}
-        run: ./scripts/perf/windows-idle.ps1 -VoltiusTag $env:TAG -IdleSeconds ([int]$env:IDLE) -Competitors:($env:COMPETITORS -eq 'true')
+          SCENARIO: ${{ inputs.scenario }}
+          ONLY: ${{ inputs.only }}
+          SETTLE: ${{ inputs.settle_seconds }}
+        run: |
+          $c = $env:COMPETITORS -eq 'true'
+          if ($env:SCENARIO -eq 'idle') { ./scripts/perf/windows/idle.ps1 -VoltiusTag $env:TAG -IdleSeconds ([int]$env:IDLE) -Competitors:$c }
+          else { ./scripts/perf/windows/scenario.ps1 -VoltiusTag $env:TAG -IdleSeconds ([int]$env:IDLE) -Competitors:$c -Mode $env:SCENARIO -Only $env:ONLY -SettleSeconds ([int]$env:SETTLE) }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
