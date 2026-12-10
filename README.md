@@ -218,7 +218,7 @@ on macOS and Windows after installation.
 | **Proxmox LXC Integration** | ✅ | ❌ | ❌ | ✅ | ❌ |
 | **System Monitoring** | ✅ | ? | ✅ | ✅ | 🟡 (community plugin) |
 | **Jump Hosts** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Remote desktop (RDP / VNC)** | ✅ Native, desktop and mobile | ? | ✅ | ✅ Through guacd | ❌ |
+| **Remote desktop (RDP / VNC)** | ✅ Native, desktop and mobile | ❌ | ✅ | ✅ Plugin, in the browser | ❌ |
 | **Audit logs** | ✅ | 🟡 Teams plan | ❌ | ✅ | ❌ |
 | **Custom Themes** | ✅ | ? | ✅ | ✅ | ✅ |
 | **Keyword highlighting** | ✅ Editable rules | ✅ | ❌ | 🟡 Fixed categories | 🟡 (community plugin) |
