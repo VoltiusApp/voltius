@@ -1,0 +1,59 @@
+[package]
+name = "remote-desktop-spike"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[features]
+vnc = ["dep:vnc-rs"]
+rdp = [
+  "dep:ironrdp-connector",
+  "dep:ironrdp-session",
+  "dep:ironrdp-graphics",
+  "dep:ironrdp-pdu",
+  "dep:ironrdp-core",
+  "dep:ironrdp-tokio",
+  "dep:ironrdp-tls",
+  "dep:ironrdp-cliprdr",
+  "dep:ironrdp-dvc",
+  "dep:ironrdp-displaycontrol",
+]
+
+[[bin]]
+name = "baseline"
+
+[[bin]]
+name = "vnc_probe"
+required-features = ["vnc"]
+
+[[bin]]
+name = "rdp_probe"
+required-features = ["rdp"]
+
+[dependencies]
+anyhow = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "io-util", "process", "time", "sync"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-native-certs = "0.8"
+libc = "0.2"
+
+vnc-rs = { version = "0.6", optional = true }
+
+ironrdp-connector = { version = "0.12", optional = true }
+ironrdp-session = { version = "0.13", optional = true }
+ironrdp-graphics = { version = "0.11", optional = true }
+ironrdp-pdu = { version = "0.11", optional = true }
+ironrdp-core = { version = "0.3", optional = true }
+ironrdp-tokio = { version = "0.12", optional = true }
+ironrdp-tls = { version = "0.3", default-features = false, features = ["rustls-ring"], optional = true }
+ironrdp-cliprdr = { version = "0.9", optional = true }
+ironrdp-dvc = { version = "0.10", optional = true }
+ironrdp-displaycontrol = { version = "0.10", optional = true }
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

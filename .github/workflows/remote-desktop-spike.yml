@@ -1,0 +1,216 @@
+name: remote-desktop-spike
+
+on:
+  push:
+    branches: ['spike/**']
+    paths:
+      - 'spikes/remote-desktop/**'
+      - '.github/workflows/remote-desktop-spike.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remote-desktop-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: spikes/remote-desktop
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build server images in the background
+        run: |
+          (docker build -q -t spike-vnc -f docker/vnc.Dockerfile docker > /tmp/vnc-build.log 2>&1; echo $? > /tmp/vnc-build.rc) &
+          (docker build -q -t spike-rdp -f docker/rdp.Dockerfile docker > /tmp/rdp-build.log 2>&1; echo $? > /tmp/rdp-build.rc) &
+
+      - name: Install Rust (pinned by rust-toolchain.toml)
+        run: rustup show
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'spikes/remote-desktop -> target'
+
+      - name: Dependency hygiene (resolution only)
+        run: |
+          mkdir -p out
+          {
+            for p in aws-lc-sys aws-lc-rs openssl-sys native-tls; do
+              echo "== cargo tree -i $p (all features, all targets)"
+              cargo tree -i "$p" --all-features --target all -e normal 2>&1 | head -n 20 || true
+            done
+            for f in "" vnc rdp; do
+              n=$(cargo tree -e normal --prefix none ${f:+--features=$f} --target x86_64-unknown-linux-gnu | sed 's/ (\*)//;s/ (proc-macro)//;s/ (\/.*//' | sort -u | wc -l)
+              echo "crates (normal edges, linux) features='${f:-none}': $n"
+            done
+          } | tee out/deps.txt
+
+      - name: Build release binaries
+        run: cargo build --release --all-features --bins
+
+      - name: Record sizes
+        run: stat -c '%n %s' target/release/baseline target/release/vnc_probe target/release/rdp_probe | tee out/sizes.txt
+
+      - name: Start VNC and RDP servers
+        run: |
+          for i in $(seq 1 120); do [ -f /tmp/vnc-build.rc ] && [ -f /tmp/rdp-build.rc ] && break; sleep 5; done
+          cat /tmp/vnc-build.log /tmp/rdp-build.log
+          [ "$(cat /tmp/vnc-build.rc)" = 0 ] && [ "$(cat /tmp/rdp-build.rc)" = 0 ]
+          VNC_PASSWORD=$(openssl rand -hex 4)
+          RDP_PASSWORD=$(openssl rand -hex 12)
+          echo "::add-mask::$VNC_PASSWORD"
+          echo "::add-mask::$RDP_PASSWORD"
+          { echo "VNC_PASSWORD=$VNC_PASSWORD"; echo "RDP_PASSWORD=$RDP_PASSWORD"; } >> "$GITHUB_ENV"
+          docker run -d --name vnc -e VNC_PASSWORD="$VNC_PASSWORD" -p 5900:5900 spike-vnc
+          docker run -d --name rdp -e RDP_PASSWORD="$RDP_PASSWORD" -p 3389:3389 --shm-size=256m spike-rdp
+          for port in 5900 3389; do
+            for i in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null && break; sleep 1; done
+          done
+          sleep 3
+
+      - name: Run probes
+        env:
+          DURATION: '20'
+          VNC_ADDR: 127.0.0.1:5900
+          RDP_HOST: 127.0.0.1
+          RDP_PORT: '3389'
+          RDP_USER: spike
+        run: |
+          r=out/results.jsonl
+          ./target/release/baseline >> $r || true
+          VNC_ENCODING=tight ./target/release/vnc_probe >> $r || true
+          VNC_ENCODING=zrle ./target/release/vnc_probe >> $r || true
+          RDP_SECURITY=tls RDP_CODECS=none ./target/release/rdp_probe >> $r || true
+          RDP_SECURITY=tls RDP_CODECS=remotefx ./target/release/rdp_probe >> $r || true
+          cat $r
+
+      - name: Server logs
+        if: always()
+        run: |
+          docker logs vnc 2>&1 | tail -n 40 || true
+          docker logs rdp 2>&1 | tail -n 40 || true
+          docker exec rdp sh -c 'tail -n 60 /var/log/xrdp.log /var/log/xrdp-sesman.log; tail -n 30 /home/spike/.xorgxrdp.*.log' || true
+          docker stats --no-stream || true
+
+      - name: Summary
+        if: always()
+        run: |
+          python3 summary.py out/sizes.txt out/results.jsonl >> "$GITHUB_STEP_SUMMARY" || true
+          { echo '```'; cat out/deps.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: linux-results
+          path: spikes/remote-desktop/out
+
+  windows-nla:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    env:
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust (pinned by rust-toolchain.toml)
+        run: rustup show
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'spikes/remote-desktop -> target'
+          key: windows
+
+      - name: Build rdp_probe
+        run: cargo build --release --features rdp --bin rdp_probe
+
+      - name: Enable RDP with NLA
+        shell: pwsh
+        run: |
+          $ts = 'HKLM:\System\CurrentControlSet\Control\Terminal Server'
+          Set-ItemProperty -Path $ts -Name fDenyTSConnections -Value 0
+          Set-Service -Name TermService -StartupType Manual
+          Set-ItemProperty -Path "$ts\WinStations\RDP-Tcp" -Name UserAuthentication -Value 1
+          Set-ItemProperty -Path "$ts\WinStations\RDP-Tcp" -Name SecurityLayer -Value 2
+          Restart-Service -Name TermService -Force
+          Start-Sleep -Seconds 5
+          Get-Service TermService | Format-List Name,Status
+          Get-ItemProperty -Path "$ts\WinStations\RDP-Tcp" | Select-Object UserAuthentication,SecurityLayer,MinEncryptionLevel | Format-List
+          netstat -ano | Select-String ':3389'
+
+      - name: Run rdp_probe with NLA
+        shell: pwsh
+        run: |
+          $pw = 'Sp1!' + [guid]::NewGuid().ToString('N')
+          Write-Output "::add-mask::$pw"
+          $sec = ConvertTo-SecureString $pw -AsPlainText -Force
+          New-LocalUser -Name spike -Password $sec -PasswordNeverExpires | Out-Null
+          Add-LocalGroupMember -Group 'Remote Desktop Users' -Member spike
+          Add-LocalGroupMember -Group 'Administrators' -Member spike
+          $env:RDP_USER = 'spike'
+          $env:RDP_PASSWORD = $pw
+          $env:RDP_SECURITY = 'nla'
+          $env:DURATION = '15'
+          New-Item -ItemType Directory -Force out | Out-Null
+          foreach ($target in @(@('127.0.0.1', ''), @('127.0.0.2', ''), @('127.0.0.1', $env:COMPUTERNAME))) {
+            $env:RDP_HOST = $target[0]
+            $env:RDP_DOMAIN = $target[1]
+            $line = & .\target\release\rdp_probe.exe
+            Write-Output "host=$($target[0]) domain=$($target[1]) -> $line"
+            Add-Content -Path out\windows.jsonl -Value $line
+            if ($LASTEXITCODE -eq 0) { break }
+          }
+          "### Windows NLA (CredSSP via sspi)`n" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          Get-Content out\windows.jsonl | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          exit 0
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-results
+          path: spikes/remote-desktop/out
+
+  android-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust (pinned by rust-toolchain.toml)
+        run: |
+          rustup show
+          rustup target add aarch64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'spikes/remote-desktop -> target'
+          key: aarch64-linux-android
+
+      - name: Point the C toolchain at the NDK
+        run: |
+          bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "CC_aarch64_linux_android=$bin/aarch64-linux-android24-clang"
+            echo "CXX_aarch64_linux_android=$bin/aarch64-linux-android24-clang++"
+            echo "AR_aarch64_linux_android=$bin/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android24-clang"
+          } >> "$GITHUB_ENV"
+
+      - name: Build for aarch64-linux-android
+        run: cargo build --release --all-features --bins --target aarch64-linux-android
+
+      - name: Sizes
+        run: |
+          d=target/aarch64-linux-android/release
+          stat -c '%n %s' $d/baseline $d/vnc_probe $d/rdp_probe | tee sizes-android.txt
+          { echo '### aarch64-linux-android stripped sizes'; echo '```'; cat sizes-android.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
