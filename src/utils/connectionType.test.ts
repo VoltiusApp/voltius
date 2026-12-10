@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isSupportedConnectionType, isWebProtocol, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
+  databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
 } from "./connectionType";
 import type { ConnectionType } from "@/types";
 
@@ -18,7 +18,7 @@ describe("a host type from a newer version", () => {
   });
 
   it("leaves every known type and a missing one supported", () => {
-    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", undefined] as const) {
+    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", "vnc", undefined] as const) {
       expect(isSupportedConnectionType({ connection_type })).toBe(true);
     }
     expect(isSupportedConnectionType({ connection_type: "toString" as ConnectionType })).toBe(false);
@@ -70,6 +70,40 @@ describe("database hosts", () => {
     expect(opensTerminal({ connection_type: "ftp" })).toBe(false);
     expect(hasFileBrowser({ connection_type: "ftp" })).toBe(true);
     expect(hasFileBrowser({ connection_type: "web" })).toBe(false);
+  });
+});
+
+describe("VNC hosts", () => {
+  it("are recognised by their type only and labelled VNC", () => {
+    expect(isDesktopProtocol({ connection_type: "vnc" })).toBe(true);
+    expect(isDesktopProtocol({ connection_type: "ssh" })).toBe(false);
+    expect(isDesktopProtocol({})).toBe(false);
+    expect(protocolLabel({ connection_type: "vnc" })).toBe("VNC");
+  });
+
+  it("open their own pane: no terminal and no file browser", () => {
+    expect(opensOwnPane({ connection_type: "vnc" })).toBe(true);
+    expect(opensTerminal({ connection_type: "vnc" })).toBe(false);
+    expect(hasFileBrowser({ connection_type: "vnc" })).toBe(false);
+    expect(isFileOnlyProtocol({ connection_type: "vnc" })).toBe(false);
+  });
+});
+
+describe("opensOwnPane", () => {
+  it("is true for web, database and remote desktop hosts only", () => {
+    for (const connection_type of ["web", "database", "vnc"] as const) expect(opensOwnPane({ connection_type })).toBe(true);
+    for (const connection_type of ["ssh", "serial", "ftp", "webdav", undefined] as const) expect(opensOwnPane({ connection_type })).toBe(false);
+  });
+});
+
+describe("openIcon", () => {
+  it("shows what opening the host gives", () => {
+    expect(openIcon({ connection_type: "ftp" })).toBe("lucide:folder-open");
+    expect(openIcon({ connection_type: "web" })).toBe("lucide:globe");
+    expect(openIcon({ connection_type: "database" })).toBe("lucide:database");
+    expect(openIcon({ connection_type: "vnc" })).toBe("lucide:monitor");
+    expect(openIcon({ connection_type: "ssh" })).toBe("lucide:terminal");
+    expect(openIcon({})).toBe("lucide:terminal");
   });
 });
 

@@ -104,14 +104,15 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
   const connection = useConnection(session.connectionId);
   const serial = session.type === "serial";
   const database = session.type === "database";
+  const desktop = session.type === "desktop";
   const knocks = !!connection && knocksOnConnect(connection);
   const sqlite = connection?.database?.engine === "sqlite";
   const container = !!connection?.database?.container;
   const socket = !container && isUnixSocketPath(connection?.host ?? "");
   // A new array resets the step listener. Rebuild only when its labels or steps change.
   const steps = useMemo(
-    () => serial ? getSerialSteps() : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks, container, socket),
-    [serial, database, sqlite, knocks, container, socket, t],
+    () => serial ? getSerialSteps() : desktop ? getDatabaseSteps(knocks) : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks, container, socket),
+    [serial, database, desktop, sqlite, knocks, container, socket, t],
   );
   const { plan } = useCredentialPlan(connection ?? NO_CONNECTION);
   const connectSerialEphemeralFinalize = useSessionStore((s) => s.connectSerialEphemeralFinalize);
@@ -168,7 +169,7 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
 
   const displayIcon = connection ? connectionIconKey(connection) : null;
   const icon = displayIcon ? (getConnectionIcon(displayIcon) ?? "lucide:monitor") : "lucide:monitor";
-  const subtitle = !connection ? undefined : database ? databaseSubtitle(connection) : sshOverlaySubtitle(connection, plan, session.skipIdentityPick);
+  const subtitle = !connection ? undefined : database ? databaseSubtitle(connection) : desktop ? `${connection.host}:${connection.port}` : sshOverlaySubtitle(connection, plan, session.skipIdentityPick);
   return (
     <ConnectionOverlay
       sessionId={session.id}
@@ -189,7 +190,7 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
       onNetbirdLogin={session.type === "ssh" ? (netbird) => void reconnectWithHostPatch(session.id, { netbird }) : undefined}
       conflictEventName={`ssh-host-key-conflict-${session.id}`}
       onDismiss={onDismiss}
-      onRetry={session.type === "ssh" || database ? onRetry : undefined}
+      onRetry={session.type === "ssh" || database || desktop ? onRetry : undefined}
       {...reconnectProps}
       onRetryWithPassphrase={
         session.type === "ssh" ? (passphrase, save) => void reconnectWithPassphrase(session.id, passphrase, save) : undefined

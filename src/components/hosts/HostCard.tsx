@@ -33,7 +33,7 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { writeClipboard } from "@/utils/clipboard";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import type { TeamMember } from "@/stores/teamStore";
-import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, opensTerminal, protocolLabel } from "@/utils/connectionType";
+import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, protocolLabel } from "@/utils/connectionType";
 import { EnvironmentPill, HostPill } from "@/components/shared/HostPill";
 import { openWebHost } from "@/services/webHost";
 import { notifyError } from "@/utils/notifyError";
@@ -89,6 +89,7 @@ function HostCardBody({
   const fileOnly = isFileOnlyProtocol(connection);
   const isWeb = isWebProtocol(connection);
   const isDb = isDatabaseProtocol(connection);
+  const isDesktop = isDesktopProtocol(connection);
   const hasShell = !isSerial && opensTerminal(connection);
   const protocol = protocolLabel(connection);
   const contributions = useUIContributions("connection.contextMenu", connection);
@@ -101,7 +102,7 @@ function HostCardBody({
   const preview = isDb ? databasePreview(connection) : { user: shownUsername, target: connection.host };
   const viewOnly = usePreviewLevel("connection", connection.id) === "view";
   const cannotEditReason = useLackReason("edit");
-  const connectTitle = viewOnly ? t("members.viewAs.level.view") : newerVersionReason ?? (!canConnect ? t("common.error.connectNotAllowed") : fileOnly ? t("hosts.card.openFilesTitle") : isWeb ? t("hosts.card.openWebTitle") : isDb ? t("database.card.openTitle") : t("hosts.card.connectTitle"));
+  const connectTitle = viewOnly ? t("members.viewAs.level.view") : newerVersionReason ?? (!canConnect ? t("common.error.connectNotAllowed") : fileOnly ? t("hosts.card.openFilesTitle") : isWeb ? t("hosts.card.openWebTitle") : isDb ? t("database.card.openTitle") : isDesktop ? t("hosts.card.openDesktopTitle") : t("hosts.card.connectTitle"));
   const connectDisabled = !canConnect || viewOnly;
   const editButton = (reveal: boolean) => (
     <CardActionButton
@@ -321,7 +322,7 @@ function HostCardBody({
             {isSerial
               ? `${t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: connection.serial_baud ?? 115200 })}`
               : isDb ? databaseSubtitle(connection)
-              : `${shownUsername}@${connection.host}:${connection.port}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
+              : `${shownUsername ? `${shownUsername}@` : ""}${connection.host}:${connection.port}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
             }
           </p>
           {anyManaged && <span className="w-24 shrink-0 flex"><ManagedBadge id={connection.id} /></span>}
@@ -343,7 +344,7 @@ function HostCardBody({
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
               title={connectTitle}
             >
-              <Icon icon={fileOnly ? SFTP_ICON : isWeb ? "lucide:globe" : isDb ? "lucide:database" : "lucide:terminal"} width={18} />
+              <Icon icon={openIcon(connection)} width={18} />
             </button>
             <CardMenuButton />
           </div>
@@ -421,7 +422,7 @@ function HostCardBody({
                       <span className="truncate" style={{ color: "var(--t-terminal-cyan)" }}>{connection.host}</span>
                       <span className="shrink-0"> · {t("hosts.card.filesSuffix")}</span>
                     </>
-                  ) : isWeb ? (
+                  ) : isWeb || isDesktop ? (
                     <>
                       <span className="truncate" style={{ color: "var(--t-terminal-cyan)" }}>{connection.host}</span>
                       <span className="shrink-0"> · {protocol}</span>

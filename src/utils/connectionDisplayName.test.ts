@@ -13,4 +13,9 @@ describe("connectionDisplayName", () => {
   test("an unnamed TCP host keeps its port", () => {
     expect(connectionDisplayName({ username: "root", host: "db.internal", port: 3306 })).toBe("root@db.internal:3306");
   });
+
+  test("an unnamed VNC host shows its address without a user", () => {
+    expect(connectionDisplayName({ connection_type: "vnc", username: "admin", host: "10.0.0.9", port: 5900 })).toBe("10.0.0.9:5900");
+    expect(connectionDisplayName({ connection_type: "vnc", name: "Lab", host: "10.0.0.9", port: 5900 })).toBe("Lab");
+  });
 });

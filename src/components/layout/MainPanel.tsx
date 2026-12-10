@@ -22,6 +22,7 @@ import { Icon } from "@iconify/react";
 import { EmptySplitPane } from "@/components/panes/PaneTerminal";
 import { WebPane } from "@/components/panes/WebPane";
 import { DatabasePane } from "@/components/panes/DatabasePane";
+import { RemoteDesktopPane } from "@/components/panes/RemoteDesktopPane";
 import { PaneView } from "@/components/panes/PaneView";
 import { usePaneDragController } from "@/components/panes/usePaneDragController";
 import { DropZones } from "@/components/panes/DropZones";
@@ -94,6 +95,8 @@ const SessionTab = memo(function SessionTab({
         <WebPane session={session} visible={visible && !covered && !sftpPanelOpen} />
       ) : session.type === "database" ? (
         <DatabasePane sessionId={session.id} connectionId={session.connectionId} statusBarVisible={statusBarVisible} />
+      ) : session.type === "desktop" ? (
+        <RemoteDesktopPane sessionId={session.id} connectionId={session.connectionId} visible={visible && !sftpPanelOpen} active={shown} />
       ) : (
         <HostAwareTerminalView
           session={session}

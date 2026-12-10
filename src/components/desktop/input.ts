@@ -1,0 +1,119 @@
+import type { DesktopInput } from "@/services/remoteDesktop";
+
+type KeyInput = Extract<DesktopInput, { t: "key" }>;
+
+const keyInput = (code: string, key: string, down: boolean): KeyInput => ({ t: "key", code, key, down });
+
+/** DOM `buttons` (1 left, 2 right, 4 middle) to RFB (1 left, 2 middle, 4 right). */
+export const rfbButtons = (dom: number): number => (dom & 1) | ((dom & 4) >> 1) | ((dom & 2) << 1);
+
+export function keyChord(keys: [code: string, key: string][]): KeyInput[] {
+  return [...keys.map(([code, key]) => keyInput(code, key, true)), ...[...keys].reverse().map(([code, key]) => keyInput(code, key, false))];
+}
+
+export const CTRL_ALT_DEL = keyChord([["ControlLeft", "Control"], ["AltLeft", "Alt"], ["Delete", "Delete"]]);
+export const SUPER_TAP = keyChord([["MetaLeft", "Meta"]]);
+
+const MODIFIER_CODES = new Set([
+  "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight",
+]);
+
+export class KeyTracker {
+  private held = new Map<string, string>();
+
+  down(code: string, key: string): KeyInput[] {
+    this.held.set(code || key, key);
+    return [keyInput(code, key, true)];
+  }
+
+  up(code: string, key: string): KeyInput[] {
+    const out: KeyInput[] = [];
+    // macOS sends no keyup for keys released while Cmd is held.
+    if (code.startsWith("Meta")) {
+      for (const [held, heldKey] of this.held) {
+        if (MODIFIER_CODES.has(held)) continue;
+        out.push(keyInput(held, heldKey, false));
+        this.held.delete(held);
+      }
+    }
+    this.held.delete(code || key);
+    out.push(keyInput(code, key, false));
+    return out;
+  }
+
+  releaseAll(): KeyInput[] {
+    const out = [...this.held].map(([code, key]) => keyInput(code, key, false));
+    this.held.clear();
+    return out;
+  }
+}
+
+const WHEEL_STEP_PX = 50;
+const LINE_PX = 40;
+const PAGE_PX = 800;
+
+/** Positive `dy` scrolls down, as in the DOM. */
+export class WheelAccumulator {
+  private x = 0;
+  private y = 0;
+
+  add(dx: number, dy: number, deltaMode = 0): { dx: number; dy: number } | null {
+    const scale = deltaMode === 1 ? LINE_PX : deltaMode === 2 ? PAGE_PX : 1;
+    this.x += dx * scale;
+    this.y += dy * scale;
+    const nx = Math.trunc(this.x / WHEEL_STEP_PX);
+    const ny = Math.trunc(this.y / WHEEL_STEP_PX);
+    this.x -= nx * WHEEL_STEP_PX;
+    this.y -= ny * WHEEL_STEP_PX;
+    return nx || ny ? { dx: nx || 0, dy: ny || 0 } : null;
+  }
+}
+
+export class InputBatcher {
+  private queue: DesktopInput[] = [];
+  private scheduled = false;
+
+  constructor(
+    private readonly send: (events: DesktopInput[]) => void,
+    private readonly schedule: (flush: () => void) => void,
+  ) {}
+
+  push(...events: DesktopInput[]) {
+    for (const event of events) this.add(event);
+    if (this.scheduled || !this.queue.length) return;
+    this.scheduled = true;
+    this.schedule(() => this.flush());
+  }
+
+  flush() {
+    this.scheduled = false;
+    if (!this.queue.length) return;
+    const batch = this.queue;
+    this.queue = [];
+    this.send(batch);
+  }
+
+  private add(event: DesktopInput) {
+    const last = this.queue.length - 1;
+    const prev = this.queue[last];
+    if (prev?.t === "pointer" && event.t === "pointer" && prev.buttons === event.buttons) {
+      this.queue[last] = event;
+    } else if (prev?.t === "wheel" && event.t === "wheel") {
+      this.queue[last] = { t: "wheel", dx: prev.dx + event.dx, dy: prev.dy + event.dy };
+    } else {
+      this.queue.push(event);
+    }
+  }
+}
+
+export interface Box { left: number; top: number; width: number; height: number }
+
+/** A client point to remote pixels, for a canvas drawn with `object-fit: contain` inside `box`. */
+export function toRemotePoint(clientX: number, clientY: number, box: Box, width: number, height: number): { x: number; y: number } {
+  const scale = Math.min(box.width / width, box.height / height);
+  if (!(scale > 0) || !Number.isFinite(scale)) return { x: 0, y: 0 };
+  const left = box.left + (box.width - width * scale) / 2;
+  const top = box.top + (box.height - height * scale) / 2;
+  const clamp = (v: number, max: number) => Math.min(Math.max(Math.floor(v), 0), max - 1);
+  return { x: clamp((clientX - left) / scale, width), y: clamp((clientY - top) / scale, height) };
+}

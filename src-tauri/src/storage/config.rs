@@ -44,18 +44,20 @@ pub enum ConnectionType {
     /// A web UI (HTTP/HTTPS) opened in a webview instead of a terminal.
     Web,
     Database,
+    Vnc,
     /// A type from a newer version, written back unchanged so a save never turns it into SSH.
     Other(String),
 }
 
 impl ConnectionType {
-    const KNOWN: [Self; 6] = [
+    const KNOWN: [Self; 7] = [
         Self::Ssh,
         Self::Serial,
         Self::Ftp,
         Self::Webdav,
         Self::Web,
         Self::Database,
+        Self::Vnc,
     ];
 
     pub fn as_str(&self) -> &str {
@@ -66,6 +68,7 @@ impl ConnectionType {
             Self::Webdav => "webdav",
             Self::Web => "web",
             Self::Database => "database",
+            Self::Vnc => "vnc",
             Self::Other(s) => s,
         }
     }
@@ -1650,6 +1653,28 @@ mod tests {
         assert_eq!(saved["connection_type"], "rdp");
         assert_eq!(saved["rdp"], json["rdp"]);
         assert_eq!(saved["clocks"]["rdp"], "2026-01-03T00:00:00Z");
+    }
+
+    #[test]
+    fn every_known_connection_type_round_trips_by_name() {
+        for known in ConnectionType::KNOWN {
+            let name = serde_json::to_value(&known).unwrap();
+            assert_eq!(name, known.as_str());
+            let back: ConnectionType = serde_json::from_value(name).unwrap();
+            assert_eq!(back, known);
+        }
+        let vnc: ConnectionType = serde_json::from_value("vnc".into()).unwrap();
+        assert_eq!(vnc, ConnectionType::Vnc);
+    }
+
+    #[test]
+    fn saved_vnc_connection_survives_load_and_save() {
+        let mut json = serde_json::to_value(sample_connection()).unwrap();
+        json["connection_type"] = "vnc".into();
+        let loaded = load_one(json);
+        assert_eq!(loaded.connection_type, ConnectionType::Vnc);
+        let saved = serde_json::to_value(&loaded).unwrap();
+        assert_eq!(saved["connection_type"], "vnc");
     }
 
     #[test]

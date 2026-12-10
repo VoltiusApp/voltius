@@ -1,5 +1,5 @@
-import { handleBack, initialMobileNavState, type MobileNavState } from "./mobileNavCore.ts";
-import { test } from "vitest";
+import { droppedScreenSessions, handleBack, initialMobileNavState, type MobileNavState, type MobileScreen } from "./mobileNavCore.ts";
+import { expect, test } from "vitest";
 
 test("mobileNavCore", async () => {
 function assertEqual<T>(actual: T, expected: T, msg: string): void {
@@ -128,4 +128,12 @@ assertEqual(initialMobileNavState.tab, "hosts", "initial tab is hosts");
   assertEqual(r2.state.stack, [], "then the vault settings page");
   assertEqual(r2.state.tab, "more", "the tab stays");
 }
+});
+
+test("leaving a database or remote desktop screen drops its session, other screens drop none", () => {
+  const db: MobileScreen = { kind: "database", sessionId: "d", connectionId: "c" };
+  const desktop: MobileScreen = { kind: "desktop", sessionId: "v", connectionId: "c" };
+  expect(droppedScreenSessions([db, desktop], [db])).toEqual(["v"]);
+  expect(droppedScreenSessions([db, desktop], [])).toEqual(["d", "v"]);
+  expect(droppedScreenSessions([{ kind: "panel-sftp", connectionId: "c" }, desktop], [desktop])).toEqual([]);
 });

@@ -44,6 +44,7 @@
       "connectTitle": "Verbinden (oder Doppelklick)",
       "openFilesTitle": "Dateien öffnen (oder Doppelklick)",
       "openWebTitle": "In einer Webansicht öffnen (oder Doppelklick)",
+      "openDesktopTitle": "Remote-Desktop öffnen (oder Doppelklick)",
       "openWebWindow": "In einem eigenen Fenster öffnen",
       "inUseBy": "Verwendet von {{name}}",
       "inUseByOverflow_one": "Verwendet von {{name}} + {{count}} weiterer Person",

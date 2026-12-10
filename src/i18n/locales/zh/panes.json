@@ -6,7 +6,8 @@
       "multiplayer": "MPX",
       "local": "本地",
       "web": "WEB",
-      "database": "DB"
+      "database": "DB",
+      "desktop": "桌面"
     },
     "header": {
       "copied": "已复制！",

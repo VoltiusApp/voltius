@@ -52,6 +52,7 @@ import { buildTitlebarItems, stackGroupKey, titlebarKeyGroupOf, visibleTitlebarK
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useLastActiveByHost, useSessionTabHandlers } from "@/hooks/useTitlebarTabState";
 import { SFTP_TAB_ICON } from "@/lib/conceptIcons";
+import { isTerminalSession } from "@/utils/sessionType";
 
 /** A split tab's title, noting how many more sessions it holds. */
 function splitTitle(t: TFunction, label: string, more: number): string {
@@ -146,7 +147,7 @@ export default function TitleBar() {
 
   const activeSession = sessions.find((s) => s.id === activeSessionId);
   const isActiveSessionMultiplayer = activeSession?.type === "multiplayer";
-  const shareUnsupported = activeSession?.type === "database";
+  const shareUnsupported = !!activeSession && !isTerminalSession(activeSession);
   const activeMp = activeSessionId ? mpConnections[activeSessionId] : undefined;
   const isActiveSessionSharing = !!activeMp && !activeMp.ended;
   const isActiveSessionEnded = !!activeMp?.ended;

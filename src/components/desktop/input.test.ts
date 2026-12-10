@@ -1,0 +1,181 @@
+import { describe, expect, it, vi } from "vitest";
+import type { DesktopInput } from "@/services/remoteDesktop";
+import { CTRL_ALT_DEL, InputBatcher, KeyTracker, SUPER_TAP, WheelAccumulator, rfbButtons, toRemotePoint } from "./input";
+
+const key = (code: string, k: string, down: boolean): DesktopInput => ({ t: "key", code, key: k, down });
+
+describe("rfbButtons", () => {
+  it("swaps the DOM's right and middle bits into RFB order", () => {
+    expect(rfbButtons(0)).toBe(0);
+    expect(rfbButtons(1)).toBe(1);
+    expect(rfbButtons(2)).toBe(4);
+    expect(rfbButtons(4)).toBe(2);
+    expect(rfbButtons(3)).toBe(5);
+    expect(rfbButtons(7)).toBe(7);
+  });
+
+  it("drops the back and forward buttons", () => {
+    expect(rfbButtons(8)).toBe(0);
+    expect(rfbButtons(16 | 1)).toBe(1);
+  });
+});
+
+describe("key chords", () => {
+  it("presses Control, Alt, Delete and releases them in reverse", () => {
+    expect(CTRL_ALT_DEL).toEqual([
+      key("ControlLeft", "Control", true),
+      key("AltLeft", "Alt", true),
+      key("Delete", "Delete", true),
+      key("Delete", "Delete", false),
+      key("AltLeft", "Alt", false),
+      key("ControlLeft", "Control", false),
+    ]);
+  });
+
+  it("taps the Super key", () => {
+    expect(SUPER_TAP).toEqual([key("MetaLeft", "Meta", true), key("MetaLeft", "Meta", false)]);
+  });
+});
+
+describe("KeyTracker", () => {
+  it("releases every held key once", () => {
+    const keys = new KeyTracker();
+    keys.down("ShiftLeft", "Shift");
+    keys.down("KeyA", "A");
+    keys.up("KeyA", "A");
+    expect(keys.releaseAll()).toEqual([key("ShiftLeft", "Shift", false)]);
+    expect(keys.releaseAll()).toEqual([]);
+  });
+
+  it("sends auto-repeat as more presses", () => {
+    const keys = new KeyTracker();
+    expect([...keys.down("KeyA", "a"), ...keys.down("KeyA", "a")]).toEqual([key("KeyA", "a", true), key("KeyA", "a", true)]);
+    expect(keys.releaseAll()).toEqual([key("KeyA", "a", false)]);
+  });
+
+  it("releases keys pressed under Cmd when Cmd goes up, keeping other modifiers", () => {
+    const keys = new KeyTracker();
+    keys.down("ShiftLeft", "Shift");
+    keys.down("MetaLeft", "Meta");
+    keys.down("KeyC", "c");
+    expect(keys.up("MetaLeft", "Meta")).toEqual([key("KeyC", "c", false), key("MetaLeft", "Meta", false)]);
+    expect(keys.releaseAll()).toEqual([key("ShiftLeft", "Shift", false)]);
+  });
+});
+
+describe("WheelAccumulator", () => {
+  it("emits whole notches and carries the remainder", () => {
+    const wheel = new WheelAccumulator();
+    expect(wheel.add(0, 30)).toBeNull();
+    expect(wheel.add(0, 30)).toEqual({ dx: 0, dy: 1 });
+    expect(wheel.add(0, 100)).toEqual({ dx: 0, dy: 2 });
+    expect(wheel.add(-120, 0)).toEqual({ dx: -2, dy: 0 });
+  });
+
+  it("scales line and page deltas", () => {
+    expect(new WheelAccumulator().add(0, 3, 1)).toEqual({ dx: 0, dy: 2 });
+    expect(new WheelAccumulator().add(0, -1, 2)).toEqual({ dx: 0, dy: -16 });
+  });
+});
+
+describe("InputBatcher", () => {
+  const setup = () => {
+    const sent: DesktopInput[][] = [];
+    const pending: (() => void)[] = [];
+    const batcher = new InputBatcher((events) => sent.push(events), (flush) => pending.push(flush));
+    return { sent, pending, batcher };
+  };
+
+  it("sends everything queued before the frame in one call", () => {
+    const { sent, pending, batcher } = setup();
+    batcher.push(key("KeyA", "a", true));
+    batcher.push(key("KeyA", "a", false));
+    expect(pending).toHaveLength(1);
+    expect(sent).toEqual([]);
+    pending[0]();
+    expect(sent).toEqual([[key("KeyA", "a", true), key("KeyA", "a", false)]]);
+  });
+
+  it("keeps only the last of consecutive moves with the same buttons", () => {
+    const { sent, pending, batcher } = setup();
+    batcher.push({ t: "pointer", x: 1, y: 1, buttons: 0 });
+    batcher.push({ t: "pointer", x: 2, y: 2, buttons: 0 });
+    batcher.push({ t: "pointer", x: 3, y: 3, buttons: 0 });
+    pending[0]();
+    expect(sent).toEqual([[{ t: "pointer", x: 3, y: 3, buttons: 0 }]]);
+  });
+
+  it("keeps every button change and the moves around it", () => {
+    const { sent, pending, batcher } = setup();
+    batcher.push({ t: "pointer", x: 1, y: 1, buttons: 0 });
+    batcher.push({ t: "pointer", x: 1, y: 1, buttons: 1 });
+    batcher.push({ t: "pointer", x: 2, y: 2, buttons: 1 });
+    batcher.push({ t: "pointer", x: 2, y: 2, buttons: 0 });
+    pending[0]();
+    expect(sent).toEqual([[
+      { t: "pointer", x: 1, y: 1, buttons: 0 },
+      { t: "pointer", x: 2, y: 2, buttons: 1 },
+      { t: "pointer", x: 2, y: 2, buttons: 0 },
+    ]]);
+  });
+
+  it("does not merge moves across a key event", () => {
+    const { sent, pending, batcher } = setup();
+    batcher.push({ t: "pointer", x: 1, y: 1, buttons: 0 });
+    batcher.push(key("KeyA", "a", true));
+    batcher.push({ t: "pointer", x: 2, y: 2, buttons: 0 });
+    pending[0]();
+    expect(sent[0]).toHaveLength(3);
+  });
+
+  it("sums consecutive wheel notches", () => {
+    const { sent, pending, batcher } = setup();
+    batcher.push({ t: "wheel", dx: 0, dy: 1 }, { t: "wheel", dx: 1, dy: 2 });
+    pending[0]();
+    expect(sent).toEqual([[{ t: "wheel", dx: 1, dy: 3 }]]);
+  });
+
+  it("schedules again after a flush and never sends an empty batch", () => {
+    const { sent, pending, batcher } = setup();
+    batcher.push(key("KeyA", "a", true));
+    pending[0]();
+    batcher.flush();
+    batcher.push(key("KeyA", "a", false));
+    expect(pending).toHaveLength(2);
+    pending[1]();
+    expect(sent).toEqual([[key("KeyA", "a", true)], [key("KeyA", "a", false)]]);
+  });
+
+  it("flushes at once when asked, and the scheduled flush then has nothing to send", () => {
+    const send = vi.fn();
+    const pending: (() => void)[] = [];
+    const batcher = new InputBatcher(send, (flush) => pending.push(flush));
+    batcher.push(key("KeyA", "a", false));
+    batcher.flush();
+    pending[0]();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("toRemotePoint", () => {
+  it("maps through a letterboxed fit", () => {
+    const box = { left: 10, top: 20, width: 400, height: 300 };
+    expect(toRemotePoint(10, 20 + 50, box, 200, 100)).toEqual({ x: 0, y: 0 });
+    expect(toRemotePoint(10 + 200, 20 + 50 + 100, box, 200, 100)).toEqual({ x: 100, y: 50 });
+  });
+
+  it("clamps points in the letterbox to the screen edge", () => {
+    const box = { left: 0, top: 0, width: 400, height: 300 };
+    expect(toRemotePoint(0, 0, box, 200, 100)).toEqual({ x: 0, y: 0 });
+    expect(toRemotePoint(399, 299, box, 200, 100)).toEqual({ x: 199, y: 99 });
+  });
+
+  it("maps 1:1 when the box is the screen size", () => {
+    expect(toRemotePoint(37, 12, { left: 0, top: 0, width: 800, height: 600 }, 800, 600)).toEqual({ x: 37, y: 12 });
+  });
+
+  it("returns the origin for an empty box or screen", () => {
+    expect(toRemotePoint(5, 5, { left: 0, top: 0, width: 0, height: 0 }, 800, 600)).toEqual({ x: 0, y: 0 });
+    expect(toRemotePoint(5, 5, { left: 0, top: 0, width: 100, height: 100 }, 0, 0)).toEqual({ x: 0, y: 0 });
+  });
+});

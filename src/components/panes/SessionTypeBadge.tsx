@@ -8,6 +8,7 @@ const BADGE_KEY = {
   local: "panes.badge.local",
   web: "panes.badge.web",
   database: "panes.badge.database",
+  desktop: "panes.badge.desktop",
 } as const;
 
 export function SessionTypeBadge({ type }: { type: TerminalSession["type"] }) {

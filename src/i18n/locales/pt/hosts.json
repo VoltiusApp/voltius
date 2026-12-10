@@ -44,6 +44,7 @@
       "connectTitle": "Conectar (ou clique duplo)",
       "openFilesTitle": "Abrir arquivos (ou clique duplo)",
       "openWebTitle": "Abrir na web (ou clique duplo)",
+      "openDesktopTitle": "Abrir a área de trabalho remota (ou clique duplo)",
       "openWebWindow": "Abrir em janela separada",
       "inUseBy": "Em uso por {{name}}",
       "inUseByOverflow_one": "Em uso por {{name}} + {{count}} outro",

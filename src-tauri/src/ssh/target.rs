@@ -1,18 +1,26 @@
 use std::sync::Arc;
 
 use russh::client::Handle;
+use tokio::io::{AsyncRead, AsyncWrite};
 
 use super::client::{
-    client_config, connect_jumps, HopRoute, JumpHostConnect, Progress, SshClient, SshStep,
+    client_config, connect_jumps, hop_detail, knock_and_dial, HopRoute, JumpHostConnect, Progress,
+    SshClient, SshStep,
 };
 use crate::docker::discover::{container_address, ContainerRef};
 use crate::error::AppError;
 use crate::known_hosts::KnownHostsStore;
+use crate::port_forward::tunnel::open_target;
+use crate::proxy::{self, ProxySpec};
 
 const TUNNEL_KEEPALIVE_SECS: u64 = 15;
 const TUNNEL_KEEPALIVE_MAX: usize = 3;
 
 pub(crate) type Hops = Vec<Arc<Handle<SshClient>>>;
+
+pub(crate) trait TargetStream: AsyncRead + AsyncWrite + Send + Unpin {}
+impl<T: AsyncRead + AsyncWrite + Send + Unpin> TargetStream for T {}
+pub(crate) type BoxedStream = Box<dyn TargetStream>;
 
 pub(crate) enum TargetAt<'a> {
     Address,
@@ -79,4 +87,110 @@ pub(crate) async fn through_jumps(
         port,
         reached,
     })
+}
+
+pub(crate) enum Redial {
+    Direct,
+    Route(HopRoute),
+    Tunnel {
+        last: Arc<Handle<SshClient>>,
+        host: String,
+        port: u16,
+    },
+}
+
+impl Redial {
+    /// `host` is the configured target host; a tunnel dials its resolved target instead.
+    /// `None` for `Direct`: the caller connects over plain TCP itself.
+    pub(crate) async fn dial(
+        &self,
+        label: &str,
+        host: &str,
+        port: u16,
+        user: &str,
+    ) -> Result<Option<(BoxedStream, Option<String>)>, AppError> {
+        match self {
+            Self::Direct => Ok(None),
+            Self::Route(route) => {
+                let mut failed = format!("{label} connection failed");
+                failed[..1].make_ascii_uppercase();
+                let dialed = knock_and_dial(route, host, port, user)
+                    .await
+                    .map_err(|e| e.describe(&failed))?;
+                Ok(Some((Box::new(dialed.stream), dialed.via)))
+            }
+            Self::Tunnel {
+                last,
+                host: target,
+                port: target_port,
+            } => {
+                let channel = open_target(last, target, *target_port, 0)
+                    .await
+                    .map_err(|e| {
+                        AppError::caused(format!("Failed to open tunnel to {label} {host}"), &e)
+                    })?;
+                Ok(Some((Box::new(channel.into_stream()), None)))
+            }
+        }
+    }
+}
+
+pub(crate) struct Target<'a> {
+    pub label: &'a str,
+    pub host: &'a str,
+    pub port: u16,
+    pub user: &'a str,
+    pub at: TargetAt<'a>,
+}
+
+/// `direct`: the caller connects to a plain TCP target itself, so no stream is opened for it.
+pub(crate) async fn open(
+    jumps: &[JumpHostConnect],
+    route: HopRoute,
+    known_hosts: &Arc<KnownHostsStore>,
+    progress: &Progress<'_>,
+    target: Target<'_>,
+    direct: bool,
+) -> Result<(Option<BoxedStream>, Redial, Hops), AppError> {
+    let Target {
+        label,
+        host,
+        port,
+        user,
+        at,
+    } = target;
+    progress.knocking(&route);
+    if jumps.is_empty() {
+        let needs_jump = match at {
+            TargetAt::Address => None,
+            TargetAt::Container(_) => Some("container"),
+            TargetAt::Socket(_) => Some("socket"),
+        };
+        if let Some(kind) = needs_jump {
+            return Err(format!("A {kind} target needs the host it runs on as jump host").into());
+        }
+        let route = HopRoute {
+            proxy: proxy::resolve_spec(route.proxy.as_ref(), host, port).await,
+            ..route
+        };
+        if direct && route.knock.is_none() && matches!(route.proxy, None | Some(ProxySpec::Direct))
+        {
+            return Ok((None, Redial::Direct, Vec::new()));
+        }
+        let redial = Redial::Route(route);
+        let dialed = redial.dial(label, host, port, user).await?;
+        let via = dialed.as_ref().and_then(|(_, via)| via.as_deref());
+        (progress.step)(SshStep::TcpConnected, hop_detail(host, port, "", via));
+        return Ok((dialed.map(|(stream, _)| stream), redial, Vec::new()));
+    }
+    let last = through_jumps(jumps, &route, known_hosts, progress, host, port, at).await?;
+    let redial = Redial::Tunnel {
+        last: last.handle,
+        host: last.host,
+        port: last.port,
+    };
+    let dialed = redial.dial(label, host, port, user).await?;
+    let (kind, detail) = last.reached;
+    (progress.step)(kind, detail);
+    Ok((dialed.map(|(stream, _)| stream), redial, last.hops))
 }

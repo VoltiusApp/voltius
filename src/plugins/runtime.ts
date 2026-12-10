@@ -28,7 +28,7 @@ import { usePluginStateStore } from "@/stores/pluginStateStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { NotificationSource } from "@/stores/notificationStore";
 import { catalogIcon } from "@/plugins/catalogIcon";
-import { useSessionStore, mainSessionStore, addSession, localSessionDraft, revealMobileDatabase, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
+import { useSessionStore, mainSessionStore, addSession, localSessionDraft, revealMobileSession, settleLocalSpawn, spawnLocalSession } from "@/stores/sessionStore";
 import { useTeamStore } from "@/stores/teamStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useFolderStore } from "@/stores/folderStore";
@@ -624,7 +624,7 @@ const databasePorts: DatabasePorts = {
   },
   record: (entry) => useDatabaseWorkbenchStore.getState().record(entry),
   focus: (sessionId) => {
-    if (isMobileShell()) revealMobileDatabase(sessionId);
+    if (isMobileShell()) revealMobileSession(sessionId);
     else focusPaneOf(panePorts, sessionId);
   },
 };

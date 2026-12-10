@@ -5,15 +5,12 @@ use crate::docker::discover::ContainerRef;
 use crate::error::{AppError, ErrorCode};
 use crate::knock::KnockSpec;
 use crate::known_hosts::KnownHostsStore;
-use crate::port_forward::tunnel::{is_unix_socket, open_target};
-use crate::proxy::{self, ProxySpec};
+use crate::port_forward::tunnel::is_unix_socket;
+use crate::proxy::ProxySpec;
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts};
-use crate::ssh::client::{
-    emit_step, hop_detail, knock_and_dial, HopRoute, JumpHostConnect, Progress, SshClient, SshStep,
-};
-use crate::ssh::target::{through_jumps, Hops, TargetAt};
+use crate::ssh::client::{emit_step, HopRoute, JumpHostConnect, Progress, SshStep};
+use crate::ssh::target::{self, BoxedStream, Hops, Redial, Target, TargetAt};
 use futures_util::future::BoxFuture;
-use russh::client::Handle;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::File;
@@ -222,46 +219,20 @@ fn live(slot: &mut Option<Box<dyn Session>>) -> Result<&mut Box<dyn Session>, Ap
     slot.as_mut().ok_or_else(session_closed)
 }
 
-enum Redial {
-    Direct,
-    Route(HopRoute),
-    Tunnel {
-        last: Arc<Handle<SshClient>>,
-        host: String,
-        port: u16,
-    },
+const LABEL: &str = "database";
+
+fn into_transport(stream: Option<BoxedStream>) -> Transport {
+    stream.map_or(Transport::Tcp, |stream| Transport::Stream(Box::new(stream)))
 }
 
-impl Redial {
-    /// `host` is the configured database host; a tunnel dials its resolved target instead.
-    async fn dial(
-        &self,
-        host: &str,
-        port: u16,
-        user: &str,
-    ) -> Result<(Transport, Option<String>), AppError> {
-        match self {
-            Self::Direct => Ok((Transport::Tcp, None)),
-            Self::Route(route) => {
-                let dialed = knock_and_dial(route, host, port, user)
-                    .await
-                    .map_err(|e| e.describe("Database connection failed"))?;
-                Ok((Transport::Stream(Box::new(dialed.stream)), dialed.via))
-            }
-            Self::Tunnel {
-                last,
-                host: target,
-                port: target_port,
-            } => {
-                let channel = open_target(last, target, *target_port, 0)
-                    .await
-                    .map_err(|e| {
-                        AppError::caused(format!("Failed to open tunnel to database {host}"), &e)
-                    })?;
-                Ok((Transport::Stream(Box::new(channel.into_stream())), None))
-            }
-        }
-    }
+async fn redial_transport(
+    redial: &Redial,
+    host: &str,
+    port: u16,
+    user: &str,
+) -> Result<Transport, AppError> {
+    let dialed = redial.dial(LABEL, host, port, user).await?;
+    Ok(into_transport(dialed.map(|(stream, _)| stream)))
 }
 
 #[derive(Serialize)]
@@ -391,7 +362,7 @@ impl DbHost {
             }
         }
         let t = &self.template;
-        let (transport, _) = self.redial.dial(&t.host, t.port, &t.username).await?;
+        let transport = redial_transport(&self.redial, &t.host, t.port, &t.username).await?;
         let mut options = t.clone();
         if database.is_some() {
             options.database = database;
@@ -879,32 +850,8 @@ async fn dial(
     if matches!(options.engine, Engine::Sqlite) {
         return Ok((Transport::Tcp, Redial::Direct, Vec::new()));
     }
-    let socket = options.socket();
-    if socket && matches!(options.engine, Engine::Mssql) {
+    if options.socket() && matches!(options.engine, Engine::Mssql) {
         return Err("SQL Server does not listen on a Unix socket".into());
-    }
-    let step = progress.step;
-    progress.knocking(&route);
-    if jumps.is_empty() {
-        if options.container.is_some() || socket {
-            let target = if socket { "socket" } else { "container" };
-            return Err(format!("A {target} target needs the host it runs on as jump host").into());
-        }
-        let route = HopRoute {
-            proxy: proxy::resolve_spec(route.proxy.as_ref(), &options.host, options.port).await,
-            ..route
-        };
-        // The engines cancel a query over a second socket only on a plain TCP transport.
-        if route.knock.is_none() && matches!(route.proxy, None | Some(ProxySpec::Direct)) {
-            return Ok((Transport::Tcp, Redial::Direct, Vec::new()));
-        }
-        let redial = Redial::Route(route);
-        let (transport, via) = redial
-            .dial(&options.host, options.port, &options.username)
-            .await?;
-        let detail = hop_detail(&options.host, options.port, "", via.as_deref());
-        step(SshStep::TcpConnected, detail);
-        return Ok((transport, redial, Vec::new()));
     }
     let at = target_at(
         options.container.as_ref(),
@@ -912,27 +859,17 @@ async fn dial(
         &options.host,
         options.port,
     );
-    let last = through_jumps(
-        jumps,
-        &route,
-        known_hosts,
-        progress,
-        &options.host,
-        options.port,
+    let to = Target {
+        label: LABEL,
+        host: &options.host,
+        port: options.port,
+        user: &options.username,
         at,
-    )
-    .await?;
-    let redial = Redial::Tunnel {
-        last: last.handle,
-        host: last.host,
-        port: last.port,
     };
-    let (transport, _) = redial
-        .dial(&options.host, options.port, &options.username)
-        .await?;
-    let (kind, detail) = last.reached;
-    step(kind, detail);
-    Ok((transport, redial, last.hops))
+    // The engines cancel a query over a second socket only on a plain TCP transport.
+    let (stream, redial, hops) =
+        target::open(jumps, route, known_hosts, progress, to, true).await?;
+    Ok((into_transport(stream), redial, hops))
 }
 
 async fn open_host(
@@ -2452,8 +2389,7 @@ mod tests {
         assert_eq!(tunnel.len(), 1);
 
         // Every further database on the host goes through the same socket.
-        let (again, _) = redial
-            .dial(&options.host, options.port, &options.username)
+        let again = redial_transport(&redial, &options.host, options.port, &options.username)
             .await
             .unwrap();
         assert!(matches!(again, Transport::Stream(_)));

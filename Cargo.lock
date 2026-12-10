@@ -8087,6 +8087,7 @@ dependencies = [
  "uuid",
  "voltius-crypto",
  "voltius-db",
+ "voltius-desktop",
  "voltius-diagnostics",
  "vt100",
  "webkit2gtk",
@@ -8145,6 +8146,17 @@ dependencies = [
  "uuid",
  "webpki-roots",
  "zip",
+]
+
+[[package]]
+name = "voltius-desktop"
+version = "0.1.0"
+dependencies = [
+ "des",
+ "flate2",
+ "futures-util",
+ "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]

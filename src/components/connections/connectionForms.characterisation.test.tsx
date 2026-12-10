@@ -773,6 +773,35 @@ test("leaving webdav resets the port its URL derived", async () => {
   expect(onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0]).toMatchObject({ host: "dav.example", port: 22 });
 });
 
+test("vnc form saves a password host with its route and no ssh-only settings", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "vnc", host: "10.0.0.9", port: 5901, username: "", proxy: { mode: "socks5", host: "p.example", port: 1080 } }),
+  });
+  fireEvent.change(screen.getByLabelText("connections.form.proxy.port"), { target: { value: "1081" } });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data, secrets] = onSubmit.mock.calls[onSubmit.mock.calls.length - 1];
+  expect(data).toMatchObject({ connection_type: "vnc", host: "10.0.0.9", port: 5901, auth_type: "password", proxy: { mode: "socks5", port: 1081 } });
+  expect(data.agent_forwarding).toBeUndefined();
+  expect(data.persist_session).toBeUndefined();
+  expect(secrets.private_key).toBeNull();
+  expect(screen.getByText("connections.common.hostsChaining")).toBeTruthy();
+  expect(screen.getByText("connections.knock.title")).toBeTruthy();
+  expect(screen.getByText("connections.form.keychainIdentity")).toBeTruthy();
+  expect(screen.queryByText("connections.form.agentForwarding")).toBeNull();
+  expect(screen.queryByText("connections.common.privateKey")).toBeNull();
+});
+
+test("switching to vnc takes its default port", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ host: "lab" }) });
+  pickProtocol("protocolSsh", "protocolVnc");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  expect(onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0]).toMatchObject({ connection_type: "vnc", host: "lab", port: 5900 });
+});
+
 test("a new file-only host starts with no username", () => {
   renderSsh({ initial: { connection_type: "ftp" } as Connection });
   expect(usernameField().value).toBe("");

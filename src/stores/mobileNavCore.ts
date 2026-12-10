@@ -20,11 +20,16 @@ export type MobileScreen =
   | { kind: "vault-settings"; vaultId: string; page?: VaultSettingsPage }
   | { kind: "member"; teamId: string; userId: string }
   | { kind: "panel-sftp"; connectionId: string }
-  | { kind: "database"; sessionId: string; connectionId: string }
+  | SessionScreen
   /** A terminal side panel (`useTerminalPanels` id), for the session it was opened from. */
   | { kind: "panel"; section: string; sessionId: string }
   | { kind: "panel-docker-logs"; sessionId: string; containerId: string; containerName: string }
   | { kind: "panel-kubernetes-logs"; sessionId: string; pod: KubernetesPodRef; previous: boolean };
+
+/** A database workspace or a remote desktop: leaving its screen closes its session. */
+export type SessionScreen = { kind: "database" | "desktop"; sessionId: string; connectionId: string };
+
+export const isSessionScreen = (s: MobileScreen): s is SessionScreen => s.kind === "database" || s.kind === "desktop";
 
 export type MobileSheet =
   | { kind: "vault-switcher" }
@@ -44,9 +49,9 @@ export interface MobileNavState {
 
 export const initialMobileNavState: MobileNavState = { tab: "hosts", stack: [], sheet: null };
 
-/** The database sessions whose screen is on `from` but not on `to`: leaving it closes them. */
-export const droppedDatabaseSessions = (from: readonly MobileScreen[], to: readonly MobileScreen[]): string[] =>
-  from.flatMap((s) => (s.kind === "database" && !to.some((x) => x.kind === "database" && x.sessionId === s.sessionId) ? [s.sessionId] : []));
+/** The sessions whose screen is on `from` but not on `to`: leaving it closes them. */
+export const droppedScreenSessions = (from: readonly MobileScreen[], to: readonly MobileScreen[]): string[] =>
+  from.flatMap((s) => (isSessionScreen(s) && !to.some((x) => isSessionScreen(x) && x.sessionId === s.sessionId) ? [s.sessionId] : []));
 
 /**
  * Hardware back: close sheet → pop stack → return to hosts tab → unhandled

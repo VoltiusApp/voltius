@@ -47,6 +47,7 @@ mod processes;
 mod proxmox;
 mod proxy;
 mod recent_ids;
+mod remote_desktop;
 mod scratch;
 mod serial;
 mod sftp;
@@ -274,6 +275,7 @@ pub fn run() {
                 // Drain before returning: a connect from the new page must see the new reload count.
                 let drained = app.state::<device_files::link::DeviceLinks>().drain();
                 tauri::async_runtime::spawn(app.state::<database::DbSessions>().close_all());
+                app.state::<remote_desktop::DesktopSessions>().close_all();
                 tauri::async_runtime::spawn(async move {
                     commands::device_files::close_sessions(
                         &devices.state::<SftpManager>(),
@@ -373,6 +375,7 @@ pub fn run() {
         .manage(device_files::link::DeviceLinks::default())
         .manage(database::DbSessions::default())
         .manage(database::pgpass::PgpassListing::default())
+        .manage(remote_desktop::DesktopSessions::default())
         .invoke_handler(tauri::generate_handler![
             #[cfg(desktop)]
             terminal_windows::terminal_window_ready,
@@ -621,6 +624,12 @@ pub fn run() {
             commands::sftp::sftp_mark_resume,
             commands::sftp::sftp_stat,
             commands::sftp::sftp_connect,
+            remote_desktop::desktop_open,
+            remote_desktop::desktop_input,
+            remote_desktop::desktop_clipboard,
+            remote_desktop::desktop_visible,
+            remote_desktop::desktop_frame_done,
+            remote_desktop::desktop_close,
             database::db_open,
             database::db_databases,
             database::db_execute,

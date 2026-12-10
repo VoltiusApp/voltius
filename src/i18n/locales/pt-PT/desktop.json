@@ -1,0 +1,19 @@
+{
+  "desktop": {
+    "toolbar": {
+      "ctrlAltDel": "Ctrl+Alt+Del",
+      "ctrlAltDelTip": "Enviar Ctrl+Alt+Del para o computador remoto",
+      "superKey": "Tecla Super",
+      "superKeyTip": "Premir a tecla Windows (Super) no computador remoto",
+      "scaleFit": "Ajustar à janela",
+      "scaleActual": "Tamanho real (1:1)",
+      "fullscreen": "Ecrã inteiro",
+      "exitFullscreen": "Sair do ecrã inteiro"
+    },
+    "warning": {
+      "unencrypted": "Esta ligação não é cifrada: qualquer pessoa na rede pode ver o ecrã e as suas teclas e atacar a palavra-passe. Aceda ao anfitrião através de um jump host para a encaminhar por SSH."
+    },
+    "closed": "O ambiente de trabalho remoto terminou a ligação.",
+    "disconnected": "Desligado."
+  }
+}

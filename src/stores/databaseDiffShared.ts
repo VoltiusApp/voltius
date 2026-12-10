@@ -6,7 +6,7 @@ import type { DiffSides } from "@/lib/database/diffModel";
 import { isMobileShell } from "@/utils/platform";
 import i18n from "@/i18n";
 import { failed, isBusy, toError, useDatabaseStore } from "@/stores/databaseStore";
-import { revealMobileDatabase } from "@/stores/sessionStore";
+import { revealMobileSession } from "@/stores/sessionStore";
 import { onePerTab, toolLocked, type TabStates, type ToolPhase } from "@/stores/databaseToolRun";
 
 type DiffTabState = DiffSides & { phase: ToolPhase; runId: string | null; actionError: Error | null };
@@ -57,7 +57,7 @@ export function onTarget(from: string, target: DbEndpoint, open: (engine: Databa
   if (!engine) throw new Error(i18n.t("database.diff.targetGone"));
   open(engine);
   if (target.sessionId === from) return;
-  if (isMobileShell()) revealMobileDatabase(target.sessionId);
+  if (isMobileShell()) revealMobileSession(target.sessionId);
   else revealSession(target.sessionId);
 }
 

@@ -112,3 +112,20 @@ test("a restored ssh tab the launch could not reach is handed to the reconnect l
 
   expect(h.resumeIfStranded).toHaveBeenCalledWith("s1", { restore: true });
 });
+
+test("a restored remote desktop tab dials again, outside the ssh reconnect loop", async () => {
+  const { setLoginSyncPending } = await import("@/services/loginSyncGate");
+  const { restoreWorkspaceOnLaunch } = await import("./workspaceRestore");
+  setLoginSyncPending();
+  const ssh = h.snapshot.sessions;
+  h.snapshot.sessions = [{ id: "d1", connectionId: "c2", connectionName: "lab", title: "", type: "desktop", persist: false }];
+  try {
+    await restoreWorkspaceOnLaunch();
+  } finally {
+    h.snapshot.sessions = ssh;
+  }
+
+  expect(h.restoreSessions).toHaveBeenCalledWith([expect.objectContaining({ id: "d1", type: "desktop", status: "connecting" })], "s1");
+  expect(h.reconnect).toHaveBeenCalledWith("d1");
+  expect(h.resumeIfStranded).not.toHaveBeenCalled();
+});

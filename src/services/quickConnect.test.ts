@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWebQuickConnectConnection, parseQuickConnect } from "./quickConnect";
+import { buildAddressQuickConnectConnection, parseQuickConnect } from "./quickConnect";
 
 describe("parseQuickConnect: web", () => {
   it("reads 'https host:port'", () => {
@@ -35,8 +35,27 @@ describe("parseQuickConnect: web", () => {
   });
 
   it("builds an unsaved web connection", () => {
-    const c = buildWebQuickConnectConnection({ kind: "web", host: "1.1.1.1", port: 8001, secure: true });
+    const c = buildAddressQuickConnectConnection({ kind: "web", host: "1.1.1.1", port: 8001, secure: true });
     expect(c).toMatchObject({ connection_type: "web", web_secure: true, host: "1.1.1.1", port: 8001, name: "1.1.1.1:8001" });
-    expect(buildWebQuickConnectConnection({ kind: "web", host: "h", port: 443, secure: true }).name).toBe("h");
+    expect(buildAddressQuickConnectConnection({ kind: "web", host: "h", port: 443, secure: true }).name).toBe("h");
+  });
+});
+
+describe("parseQuickConnect: vnc", () => {
+  it("reads 'vnc host', a vnc:// URL and a bracketed IPv6 host", () => {
+    expect(parseQuickConnect("vnc 10.0.0.9")).toEqual({ kind: "vnc", host: "10.0.0.9", port: 5900 });
+    expect(parseQuickConnect("vnc://lab.local:5901")).toEqual({ kind: "vnc", host: "lab.local", port: 5901 });
+    expect(parseQuickConnect("VNC [fd00::9]:5902")).toEqual({ kind: "vnc", host: "fd00::9", port: 5902 });
+  });
+
+  it("rejects an invalid port", () => {
+    expect(parseQuickConnect("vnc host:0")).toEqual({ kind: "invalid-port", port: "0" });
+  });
+
+  it("builds an unsaved VNC connection named after its address", () => {
+    const c = buildAddressQuickConnectConnection({ kind: "vnc", host: "10.0.0.9", port: 5901 });
+    expect(c).toMatchObject({ connection_type: "vnc", host: "10.0.0.9", port: 5901, username: "", name: "10.0.0.9:5901" });
+    expect(c.web_secure).toBeUndefined();
+    expect(buildAddressQuickConnectConnection({ kind: "vnc", host: "h", port: 5900 }).name).toBe("h");
   });
 });

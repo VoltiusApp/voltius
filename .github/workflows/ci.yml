@@ -235,6 +235,37 @@ jobs:
       - name: Live database tests
         run: cargo test -p voltius-db
 
+  desktop-live:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start TigerVNC
+        run: |
+          docker build -q -t voltius-vnc -f tests/remote-desktop/vnc.Dockerfile tests/remote-desktop
+          VNC_PASSWORD=$(openssl rand -hex 4)
+          echo "::add-mask::$VNC_PASSWORD"
+          echo "VOLTIUS_VNC_TEST_PASSWORD=$VNC_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name vnc -e VNC_PASSWORD="$VNC_PASSWORD" -p 5900:5900 voltius-vnc
+          for i in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/5900) 2>/dev/null && break; sleep 1; done
+          sleep 3
+
+      - name: Install Rust (pinned by rust-toolchain.toml)
+        run: rustup show
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - name: Live VNC tests
+        env:
+          VOLTIUS_VNC_TEST_ADDR: 127.0.0.1:5900
+        run: cargo test -p voltius-desktop -- --ignored --nocapture
+
+      - name: Server logs
+        if: failure()
+        run: docker logs vnc 2>&1 | tail -n 40
+
   # The app's own SSH client against real OpenSSH and dropbear servers in Docker, so an
   # SSH dependency bump that breaks interop fails here instead of in users' hands.
   ssh-interop:

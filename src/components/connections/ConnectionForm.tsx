@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, PortKnockSettings, NetbirdSettings, WakeOnLanSettings, DatabaseEngine, DatabaseSettings } from "@/types";
 import { normalizeWakeOnLan } from "@/services/wakeOnLan";
 import WakeOnLanPanel from "./WakeOnLanPanel";
-import { parseWebdavUrl, webDefaultPort } from "@/utils/connectionType";
+import { openIcon, parseWebdavUrl, webDefaultPort } from "@/utils/connectionType";
 import type { KeepalivePreset } from "@/utils/keepalive";
 import { useKeepaliveSelect } from "@/hooks/useKeepaliveSelect";
 import { useIdentityStore } from "@/stores/identityStore";
@@ -113,7 +113,7 @@ type Props = ConnectionFormProps & MobileEditFormProps & {
   hideChrome?: boolean;
 };
 
-const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "" };
+const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "", vnc: "" };
 
 const keyFamily = (p: Protocol) => (p === "database" ? "database" : "ssh");
 
@@ -147,6 +147,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const isWebdav = protocol === "webdav";
   const isWeb = protocol === "web";
   const isDb = protocol === "database";
+  const isVnc = protocol === "vnc";
   const isSqlite = isDb && db.engine === "sqlite";
   // A database on a Unix socket keeps the socket path as its host, as port forwards do. The route is
   // its own state, so editing the path never flips the form to TCP.
@@ -159,7 +160,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     setHost(nextHost);
   };
   const fileOnly = protocol !== "ssh";
-  const usesIdentity = !fileOnly || isDb;
+  const usesIdentity = !fileOnly || isDb || isVnc;
+  const dialsRoute = !fileOnly || isVnc;
   const webdavTarget = isWebdav ? parseWebdavUrl(webdavUrl) : null;
   const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
   const [password, setPassword] = useState("");
@@ -264,7 +266,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       password: initial ? `password:${initial.id}` : null,
       privateKey: initial && !initial.key_id ? `key:${initial.id}` : null,
       passphrase: initial && !initial.key_id ? `passphrase:${initial.id}` : null,
-      knockSequence: initial && !fileOnly ? knockSequenceKey(initial.id) : null,
+      knockSequence: initial && dialsRoute ? knockSequenceKey(initial.id) : null,
       totp: initial && !fileOnly ? totpKey(initial.id) : null,
       sudo: initial && !fileOnly ? sudoPasswordKey(initial.id) : null,
     },
@@ -315,17 +317,30 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       notes: normalizeNotes(notes),
     };
     const identityUsername = identityId && selectedIdentity ? selectedIdentity.username : username;
+    const passwordSignIn = {
+      username: identityUsername,
+      auth_type: "password",
+      identity_id: identityId ?? undefined,
+      connection_type: protocol,
+    } as const;
+    const route = {
+      jump_hosts: jumpHosts.length > 0 ? jumpHosts : undefined,
+      proxy: proxyOverride ?? undefined,
+      port_knock: initial?.port_knock || portKnock.enabled || knockSteps.length ? portKnock : undefined,
+      wake_on_lan: submittedSetting(wakeOnLan, initial?.wake_on_lan, normalizeWakeOnLan),
+    };
+    const routeSecrets = {
+      proxy_password: proxyPasswordDirty.current ? proxyPassword : null,
+      knock_sequence: editedKnockSequence(),
+    };
     if (isDb) {
       return {
         data: {
           ...common,
+          ...passwordSignIn,
           host: isSqlite ? "" : host,
           port: isSqlite ? 0 : (port || defaultPortOf("database", db.engine) || 0),
-          username: identityUsername,
-          auth_type: "password",
-          identity_id: identityId ?? undefined,
-          jump_hosts: !isSqlite && jumpHosts.length > 0 ? jumpHosts : undefined,
-          connection_type: protocol,
+          jump_hosts: isSqlite ? undefined : route.jump_hosts,
           database: databaseSettingsForSave(db),
         } as ConnectionFormData,
         secrets: {
@@ -333,6 +348,12 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           password: passwordDirty.current ? password : null,
           private_key: privateKeyDirty.current ? privateKey : null,
         },
+      };
+    }
+    if (isVnc) {
+      return {
+        data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT.vnc } as ConnectionFormData,
+        secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
       };
     }
     if (fileOnly) {
@@ -369,7 +390,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         auth_type: submitAuthType,
         identity_id: identityId ?? undefined,
         key_id: !identityId ? (keyId ?? undefined) : undefined,
-        jump_hosts: jumpHosts.length > 0 ? jumpHosts : undefined,
+        ...route,
         env_vars: envVars.length > 0 ? envVars : undefined,
         agent_forwarding: agentForwarding,
         legacy_algorithms: legacyAlgorithms,
@@ -385,18 +406,14 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         shell_integration: shellIntegration === "" ? undefined : shellIntegration === "on",
         keepalive_preset: keepalivePreset || undefined,
         persist_session: persistSession === "" ? undefined : persistSession === "on",
-        proxy: proxyOverride ?? undefined,
-        port_knock: initial?.port_knock || portKnock.enabled || knockSteps.length ? portKnock : undefined,
         netbird: submittedSetting(netbird, initial?.netbird, completeNetbird),
-        wake_on_lan: submittedSetting(wakeOnLan, initial?.wake_on_lan, normalizeWakeOnLan),
       } as ConnectionFormData,
       secrets: {
         ...emptyHostSecrets(),
         password: passwordDirty.current ? password : null,
         private_key: (!identityId && !keyId && privateKeyDirty.current) ? privateKey : null,
         passphrase: (!identityId && !keyId && passphraseDirty.current) ? passphrase : null,
-        proxy_password: proxyPasswordDirty.current ? proxyPassword : null,
-        knock_sequence: editedKnockSequence(),
+        ...routeSecrets,
         totp: totp.edited(),
         sudo_password: sudo.edited(),
       },
@@ -639,11 +656,24 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       icon="lucide:waypoints"
       label={t("connections.common.hostsChaining")}
       count={jumpHosts.length}
-      value={isDb ? (bastionName ?? undefined) : undefined}
+      value={isDb || isVnc ? (bastionName ?? undefined) : undefined}
       onClick={() => setShowChaining(true)}
       locked={locks("jump_hosts")}
       disabledReason={hasProxyCommand && jumpHosts.length === 0 ? t("connections.form.proxy.jumpHostsNotWithCommand") : undefined}
     />
+  );
+
+  const knockRow = (
+    <DrillInRow
+      icon="lucide:door-closed-locked"
+      label={t("connections.knock.title")}
+      count={portKnock.enabled ? knockSteps.length : 0}
+      onClick={() => setShowKnock(true)}
+    />
+  );
+
+  const wakeOnLanRow = (
+    <DrillInRow icon="lucide:sunrise" label={t("connections.wakeOnLan.title")} count={wakeOnLan && normalizeWakeOnLan(wakeOnLan) ? 1 : 0} onClick={() => setShowWakeOnLan(true)} />
   );
 
   const proxyFields = (
@@ -701,6 +731,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   { value: "webdav", label: t("connections.form.protocolWebdav") },
                   { value: "web", label: t("connections.form.protocolWeb") },
                   { value: "database", label: t("database.form.protocol") },
+                  { value: "vnc", label: t("connections.form.protocolVnc") },
                 ]}
                 onChange={(v) => {
                   markDirty();
@@ -797,7 +828,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     className={formInputClass}
                     style={{ ...formInputStyle, MozAppearance: "textfield" }}
                     value={port}
-                    placeholder={String(defaultPortOf(isDb ? "database" : "ssh", db.engine))}
+                    placeholder={String(protocol === "webdav" ? "" : defaultPortOf(protocol, db.engine))}
                     inputMode="numeric"
                     autoComplete="off"
                     onChange={(e) => {
@@ -822,6 +853,14 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               </SettingRow>
             )}
             {isWebdav && proxyFields}
+            {isVnc && (
+              <>
+                {chainingRow}
+                {knockRow}
+                {wakeOnLanRow}
+                {proxyFields}
+              </>
+            )}
             {isDb && !isSqlite && (
               <>
                 <DatabaseNameField value={db.database ?? ""} onChange={(v) => patchDb({ database: v })} />
@@ -836,14 +875,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
             >
                 {chainingRow}
-                <DrillInRow
-                  icon="lucide:door-closed-locked"
-                  label={t("connections.knock.title")}
-                  count={portKnock.enabled ? knockSteps.length : 0}
-                  onClick={() => setShowKnock(true)}
-                />
+                {knockRow}
                 <DrillInRow icon="lucide:bird" label={t("connections.netbird.title")} count={netbird ? 1 : 0} onClick={() => setShowNetbird(true)} />
-                <DrillInRow icon="lucide:sunrise" label={t("connections.wakeOnLan.title")} count={wakeOnLan && normalizeWakeOnLan(wakeOnLan) ? 1 : 0} onClick={() => setShowWakeOnLan(true)} />
+                {wakeOnLanRow}
                 <DrillInRow icon="lucide:file-terminal" label={t("connections.common.environmentVariables")} count={envVars.length} onClick={() => setShowEnvVars(true)} />
                 <HostCommandFields connectionId={initial?.id} fields={hostCommands} markDirty={markDirty} />
                 <SettingRow icon="lucide:key-round" label={t("connections.form.agentForwarding")}>
@@ -1055,7 +1089,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   distroError={distroError}
                   distroRefusedCommand={distroRefusedCommand}
                   onDetectDistro={() => void detectDistroFromForm()}
-                  canDetect={!isDb && !!(host.trim() && username.trim())}
+                  canDetect={!fileOnly && !!(host.trim() && username.trim())}
                 />
               </div>
             </div>
@@ -1095,7 +1129,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             onClick={connectNow}
             className={`btn btn-primary flex-1 ${FOOTER_BUTTON}`}
           >
-            <Icon icon={isDb ? "lucide:database" : "lucide:terminal"} width={14} />
+            <Icon icon={openIcon({ connection_type: protocol })} width={14} />
             {t("common.action.connect")}
           </button>
         </div>

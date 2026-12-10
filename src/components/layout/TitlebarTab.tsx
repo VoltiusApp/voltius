@@ -11,6 +11,7 @@ import type { ContextMenuItem } from "@/components/shared/ContextMenu";
 import { useDragStore } from "@/stores/dragStore";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { TabCloseControl } from "@/components/shared/TabCloseControl";
+import { DESKTOP_ICON } from "@/lib/conceptIcons";
 
 export function sessionTabIcon(
   session: TerminalSession,
@@ -19,7 +20,7 @@ export function sessionTabIcon(
   tone: StatusTone,
 ): ReactNode {
   const isLocal = session.type === "local";
-  const glyph = isLocal ? "lucide:terminal" : session.type === "web" ? "lucide:globe" : null;
+  const glyph = isLocal ? "lucide:terminal" : session.type === "web" ? "lucide:globe" : session.type === "desktop" ? DESKTOP_ICON : null;
   const connectionIcon = !isLocal && connection ? connectionIconKey(connection) : null;
   const distroIcon = connectionIcon ? getConnectionIcon(connectionIcon) : null;
   const distroBg = connectionIcon ? getConnectionIconColor(connectionIcon) : null;

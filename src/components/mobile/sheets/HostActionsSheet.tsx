@@ -22,7 +22,7 @@ import { compareStrings } from "@/utils/localeFormat";
 import MoveToFolderSheet from "./MoveToFolderSheet";
 import { SheetActionRow, type SheetAction } from "./SheetActionRow";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
-import { hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, newerVersionReason as newerVersionReasonOf, opensTerminal } from "@/utils/connectionType";
+import { hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal } from "@/utils/connectionType";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { SFTP_ICON } from "@/lib/conceptIcons";
 import { connectionTarget } from "@/services/previewGuard";
@@ -101,7 +101,7 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
   }
 
   const items: SheetAction[] = previewGuarded([
-    ...((canConnect || newerVersionReason) && !isSerial && !fileOnly ? [{ icon: "lucide:terminal", label: t("common.action.connect"), slug: "connect", disabledReason: newerVersionReason, onTap: () => { closeSheet(); void connect(hostId).catch(console.error); if (opensTerminal(conn)) setTab("terminal"); } }] : []),
+    ...((canConnect || newerVersionReason) && !isSerial && !fileOnly ? [{ icon: openIcon(conn), label: t("common.action.connect"), slug: "connect", disabledReason: newerVersionReason, onTap: () => { closeSheet(); void connect(hostId).catch(console.error); if (opensTerminal(conn)) setTab("terminal"); } }] : []),
     ...(isDatabaseProtocol(conn) ? [{ icon: testing ? "lucide:loader-circle" : "lucide:plug-zap", label: t("database.form.test"), slug: "test-database", disabled: testing || !canConnect, onTap: () => void test(conn) }] : []),
     ...(canEdit ? [{ icon: "lucide:pencil", label: t("common.action.edit"), slug: "edit", disabledReason: newerVersionReason, onTap: () => { closeSheet(); push({ kind: "host-edit", hostId }); } }] : []),
     ...(canConnect && !isSerial && hasFileBrowser(conn) ? [{ icon: SFTP_ICON, label: fileOnly ? t("mobile.sheets.hostActions.openFiles") : t("mobile.panelItems.sftp"), slug: fileOnly ? "open-files" : "sftp", onTap: () => { closeSheet(); push({ kind: "panel-sftp", connectionId: hostId }); } }] : []),

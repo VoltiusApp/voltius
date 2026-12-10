@@ -47,6 +47,7 @@
       "portSsh": "Port {{port}} — SSH",
       "openWeb": "Otevřít {{host}}:{{port}}",
       "portWeb": "{{protocol}} — webová stránka",
+      "remoteDesktop": "VNC — vzdálená plocha",
       "serialConnection": "Sériové připojení",
       "configurePortAndBaud": "Nastavit port a rychlost",
       "localShellNamed": "Lokální shell ({{shell}})",

@@ -6,7 +6,8 @@
       "multiplayer": "MPX",
       "local": "LOKAL",
       "web": "WEB",
-      "database": "DB"
+      "database": "DB",
+      "desktop": "DESKTOP"
     },
     "header": {
       "copied": "Kopiert!",
