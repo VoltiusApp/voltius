@@ -26,9 +26,9 @@ pub(super) async fn handshake(
     let plain = !auth.require_tls;
     let ranked = [
         (VENCRYPT, auth.tls.is_some()),
+        (NONE, plain),
         (ARD, named && plain),
         (VNC_AUTH, plain),
-        (NONE, plain),
     ];
     let downgraded = |e: DesktopError| match e {
         DesktopError::Unsupported(_) if !plain => DesktopError::Unsupported(DOWNGRADED.to_owned()),
@@ -138,8 +138,8 @@ async fn vencrypt<S: AsyncRead + AsyncWrite + Unpin>(
         (X509_VNC, true),
         (X509_PLAIN, named),
         (X509_NONE, true),
-        (VNC_AUTH, plain),
         (NONE, plain),
+        (VNC_AUTH, plain),
     ];
     let code = pick(&offered, &ranked)?;
     wire::send(io, &code.to_be_bytes()).await?;
