@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { BaseCard } from "@/components/shared/BaseCard";
-import { fingerprintLabel, truncateFingerprint } from "@/services/knownHosts";
+import { fingerprintLabel } from "@/services/knownHosts";
 import { KnownHostBadges } from "./KnownHostBadges";
 import { vaultMenuItems } from "@/utils/vaultMenuItems";
 import { getShortcutHint } from "@/stores/shortcutStore";
@@ -34,7 +34,7 @@ export function KnownHostCard({
   onCopyVault,
 }: KnownHostCardProps) {
   const { t } = useTranslation();
-  const fingerprint = fingerprintLabel(host.fingerprint, t, truncateFingerprint);
+  const fingerprint = fingerprintLabel(host.fingerprint, t);
   const address = `${host.host}:${host.port}`;
   const title = host.name ?? address;
   const contextMenuItems = [

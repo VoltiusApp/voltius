@@ -6,7 +6,12 @@
       "superKey": "Touche Super",
       "superKeyTip": "Appuyer sur la touche Windows (Super) de l'ordinateur distant",
       "scaleFit": "Ajuster à la fenêtre",
+      "scaleFitShort": "Ajuster",
       "scaleActual": "Taille réelle (1:1)",
+      "scaleRemoteShort": "Redimensionner",
+      "scaleRemoteTip": "Redimensionner le bureau distant à la taille de cet onglet",
+      "viewOnly": "Lecture seule",
+      "viewOnlyTip": "Regarder l'écran sans envoyer clavier, souris ni presse-papiers",
       "fullscreen": "Plein écran",
       "exitFullscreen": "Quitter le plein écran"
     },

@@ -8,7 +8,7 @@ import { windowOf } from "@/stores/workspaceWindowScope";
 import i18n from "@/i18n";
 import type { Connection } from "@/types";
 
-export type DesktopSecurity = "none" | "vnc_password";
+export type DesktopSecurity = "none" | "vnc_password" | "vencrypt_x509" | "ard";
 
 export interface DesktopOpened {
   width: number;
@@ -30,6 +30,8 @@ export type DesktopEvent =
   | ({ kind: "cursor" } & DesktopCursor)
   | { kind: "clipboard"; text: string }
   | { kind: "bell" }
+  | { kind: "resizeSupported" }
+  | { kind: "resizeRejected" }
   | { kind: "closed"; reason: string | null };
 
 export interface DesktopSize { width: number; height: number }
@@ -37,9 +39,22 @@ export interface DesktopRect { x: number; y: number; w: number; h: number }
 export interface FrameRect extends DesktopRect { data: Uint8Array<ArrayBuffer> }
 export interface Frame extends DesktopSize { rects: FrameRect[] }
 
+export type DesktopScale = "fit" | "actual" | "remote";
+
 export interface DesktopState extends DesktopSize {
   info: DesktopOpened | null;
   cursor: string;
+  scale: DesktopScale;
+  canResize: boolean;
+  viewOnly: boolean;
+}
+
+const REMOTE_MIN: DesktopSize = { width: 320, height: 200 };
+const REMOTE_MAX = 8192;
+
+export function remoteSize(cssWidth: number, cssHeight: number, dpr: number): DesktopSize {
+  const clamp = (v: number, min: number) => Math.min(Math.max(Math.floor(v * dpr), min), REMOTE_MAX);
+  return { width: clamp(cssWidth, REMOTE_MIN.width) & ~1, height: clamp(cssHeight, REMOTE_MIN.height) };
 }
 
 const FRAME_TAG = 0;
@@ -96,7 +111,7 @@ const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
 
 export class DesktopSession {
-  state: DesktopState = { info: null, width: 0, height: 0, cursor: "default" };
+  state: DesktopState = { info: null, width: 0, height: 0, cursor: "default", scale: "fit", canResize: false, viewOnly: false };
   warningDismissed = false;
   closedReason: string | null | undefined;
   readonly frames = new Channel<unknown>();
@@ -109,6 +124,8 @@ export class DesktopSession {
   private paintPending = false;
   private clipboard = "";
   private queue = Promise.resolve();
+  private scaleChosen = false;
+  private requested: DesktopSize | null = null;
 
   constructor(readonly id: string) {
     this.frames.onmessage = (message) => this.frame(message);
@@ -127,7 +144,32 @@ export class DesktopSession {
   }
 
   input(events: DesktopInput[]) {
+    if (this.state.viewOnly) return;
     this.inOrder(() => desktopInput(this.id, events));
+  }
+
+  setViewOnly(viewOnly: boolean) {
+    this.setState({ viewOnly, scale: this.autoScale(viewOnly, this.state.canResize) });
+  }
+
+  private autoScale(viewOnly: boolean, canResize: boolean): DesktopScale {
+    const { scale } = this.state;
+    if (viewOnly) return scale === "remote" ? "fit" : scale;
+    return canResize && !this.scaleChosen ? "remote" : scale;
+  }
+
+  setScale(scale: DesktopScale) {
+    this.scaleChosen = true;
+    this.requested = null;
+    this.setState({ scale });
+  }
+
+  requestSize(size: DesktopSize) {
+    const { canResize, scale, width, height, viewOnly } = this.state;
+    const same = (other: DesktopSize | null) => other?.width === size.width && other.height === size.height;
+    if (viewOnly || !canResize || scale !== "remote" || same({ width, height }) || same(this.requested)) return;
+    this.requested = size;
+    this.inOrder(() => desktopResize(this.id, size));
   }
 
   setVisible(visible: boolean) {
@@ -135,6 +177,7 @@ export class DesktopSession {
   }
 
   async syncClipboard() {
+    if (this.state.viewOnly) return;
     const text = await readClipboard().catch(() => null);
     if (text == null || text === this.clipboard) return;
     this.clipboard = text;
@@ -233,6 +276,13 @@ export class DesktopSession {
         this.clipboard = event.text;
         writeClipboard(event.text).catch(() => {});
         break;
+      case "resizeSupported":
+        this.setState({ canResize: true, scale: this.autoScale(this.state.viewOnly, true) });
+        break;
+      case "resizeRejected":
+        this.requested = null;
+        this.setState({ scale: "fit" });
+        break;
       case "closed":
         this.closed(event.reason);
         break;
@@ -270,6 +320,10 @@ export function desktopClipboard(sessionId: string, text: string): Promise<void>
   return invoke("desktop_clipboard", { sessionId, text });
 }
 
+export function desktopResize(sessionId: string, { width, height }: DesktopSize): Promise<void> {
+  return invoke("desktop_resize", { sessionId, width, height });
+}
+
 export function desktopVisible(sessionId: string, visible: boolean): Promise<void> {
   return invoke("desktop_visible", { sessionId, visible });
 }
@@ -283,7 +337,7 @@ export function desktopClose(sessionId: string, reconnecting = false): Promise<v
   return invoke("desktop_close", { sessionId, reconnecting });
 }
 
-/** `interactive`: the caller shows `sessionId`'s connection overlay (steps and sign-in questions). */
+/** `interactive`: the caller shows `sessionId`'s connection overlay (steps, sign-in questions, certificate prompts). */
 export async function openDesktop(
   conn: Connection,
   { sessionId = crypto.randomUUID(), interactive = false }: { sessionId?: string; interactive?: boolean } = {},
@@ -291,6 +345,7 @@ export async function openDesktop(
   const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, `ssh-step-${sessionId}`);
   drop(sessionId);
   const desk = new DesktopSession(sessionId);
+  desk.setViewOnly(!!conn.vnc?.view_only);
   sessions.set(sessionId, desk);
   try {
     const info = await withConnectPrompts("ssh-auth-prompt", sessionId, conn, interactive, () => invoke<DesktopOpened>("desktop_open", {
@@ -305,6 +360,7 @@ export async function openDesktop(
       jumpHosts: jumpHosts.length ? jumpHosts : null,
       proxy: proxy ?? null,
       knock: knock ?? null,
+      interactive,
       frames: desk.frames,
       events: desk.events,
     }));

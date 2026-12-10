@@ -52,6 +52,7 @@ export function connectionToFormData(c: Connection): ConnectionFormData {
     serial_flow_control: c.serial_flow_control, serial_auto_reconnect: c.serial_auto_reconnect, ftp_secure: c.ftp_secure, web_secure: c.web_secure,
     webdav_url: c.webdav_url,
     database: c.database,
+    vnc: c.vnc,
     notes: c.notes,
     port_knock: c.port_knock,
     netbird: c.netbird,

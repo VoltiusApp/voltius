@@ -140,6 +140,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [ftpSecure, setFtpSecure] = useState(initial?.ftp_secure ?? false);
   const [webdavUrl, setWebdavUrl] = useState(initial?.webdav_url ?? "");
   const [webSecure, setWebSecure] = useState(initial?.web_secure ?? true);
+  const [viewOnly, setViewOnly] = useState(initial?.vnc?.view_only ?? false);
   const [db, setDb] = useState<DatabaseSettings>(initial?.database ?? NEW_DATABASE);
   const [showCa, setShowCa] = useState(false);
   const [showClientCert, setShowClientCert] = useState(false);
@@ -353,7 +354,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     }
     if (isVnc) {
       return {
-        data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT.vnc } as ConnectionFormData,
+        data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT.vnc, vnc: { view_only: viewOnly } } as ConnectionFormData,
         secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
       };
     }
@@ -440,7 +441,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -856,6 +857,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             {isWebdav && proxyFields}
             {isVnc && (
               <>
+                <SettingRow icon="lucide:eye" label={t("connections.form.vncViewOnly")} hint={t("connections.form.vncViewOnlyHint")}>
+                  <Toggle checked={viewOnly} onChange={(v) => { markDirty(); setViewOnly(v); }} />
+                </SettingRow>
                 {chainingRow}
                 {knockRow}
                 {wakeOnLanRow}
@@ -971,6 +975,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     placeholder={DEFAULT_USERNAME[protocol]}
                     {...formIdentifierProps}
                   />
+                  {isVnc && <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.form.vncUsernameHint")}</p>}
                 </LockedField>
 
                 {!secretsHidden && (

@@ -1,8 +1,9 @@
 import { Trans, useTranslation } from "react-i18next";
 import { DecisionPanel } from "./DecisionPanel";
 import type { DecisionPanelAction, HostKeyConflictAction, HostKeyConflictEvent } from "./types";
-import { truncateFp } from "./utils";
-import { fingerprintLabel } from "@/services/knownHosts";
+import { fingerprintLabel, isTlsPin } from "@/services/knownHosts";
+
+const FP_KEEP = 20;
 
 export function HostKeyConflictPanel({
   conflict,
@@ -15,9 +16,11 @@ export function HostKeyConflictPanel({
 }) {
   const { t } = useTranslation();
   const firstSight = conflict.stored_entries.length === 0;
+  const worded = (key: "title" | "description" | "unknownTitle" | "unknownDescription" | "trust") =>
+    `terminal.overlay.hostKeyConflict.${isTlsPin(conflict.new_fingerprint) ? "certificate." : ""}${key}`;
   const accept = conflict.certificate_expected ? "danger" : undefined;
   const acceptActions: DecisionPanelAction[] = firstSight
-    ? [{ label: t("terminal.overlay.hostKeyConflict.trust"), variant: accept, disabled: resolving, onClick: () => onResolve("add_new") }]
+    ? [{ label: t(worded("trust")), variant: accept, disabled: resolving, onClick: () => onResolve("add_new") }]
     : [
         { label: t("terminal.overlay.hostKeyConflict.replace"), variant: accept, disabled: resolving, onClick: () => onResolve("replace") },
         { label: t("terminal.overlay.hostKeyConflict.addAsNew"), variant: accept ?? "secondary", disabled: resolving, onClick: () => onResolve("add_new") },
@@ -26,10 +29,10 @@ export function HostKeyConflictPanel({
     <DecisionPanel
       tone="warning"
       icon={<WarningIcon />}
-      title={t(firstSight ? "terminal.overlay.hostKeyConflict.unknownTitle" : "terminal.overlay.hostKeyConflict.title")}
+      title={t(worded(firstSight ? "unknownTitle" : "title"))}
       description={(
         <Trans
-          i18nKey={firstSight ? "terminal.overlay.hostKeyConflict.unknownDescription" : "terminal.overlay.hostKeyConflict.description"}
+          i18nKey={worded(firstSight ? "unknownDescription" : "description")}
           values={{ address: `${conflict.host}:${conflict.port}` }}
           components={{ host: <span className="font-mono text-text-primary" /> }}
         />
@@ -51,12 +54,12 @@ export function HostKeyConflictPanel({
         {conflict.stored_entries.slice(0, 2).map((entry) => (
           <div key={entry.id} className="p-2 rounded-sm bg-(--t-bg-elevated)">
             <p className="text-(--t-text-dim) text-xs mb-0.5">{t("terminal.overlay.hostKeyConflict.stored")}</p>
-            <p className="font-mono text-xs text-text-secondary break-all">{fingerprintLabel(entry.fingerprint, t, truncateFp)}</p>
+            <p className="font-mono text-xs text-text-secondary break-all">{fingerprintLabel(entry.fingerprint, t, FP_KEEP)}</p>
           </div>
         ))}
         <div className="p-2 rounded-sm bg-yellow-500/5 border border-yellow-500/20">
           <p className="text-yellow-400 text-xs mb-0.5">{t("terminal.overlay.hostKeyConflict.received")}</p>
-          <p className="font-mono text-xs text-text-secondary break-all">{truncateFp(conflict.new_fingerprint)}</p>
+          <p className="font-mono text-xs text-text-secondary break-all">{fingerprintLabel(conflict.new_fingerprint, t, FP_KEEP)}</p>
         </div>
       </div>
     </DecisionPanel>

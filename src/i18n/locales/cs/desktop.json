@@ -6,7 +6,12 @@
       "superKey": "Klávesa Super",
       "superKeyTip": "Stisknout klávesu Windows (Super) na vzdáleném počítači",
       "scaleFit": "Přizpůsobit oknu",
+      "scaleFitShort": "Přizpůsobit",
       "scaleActual": "Skutečná velikost (1:1)",
+      "scaleRemoteShort": "Změnit velikost",
+      "scaleRemoteTip": "Přizpůsobit velikost vzdálené plochy této kartě",
+      "viewOnly": "Pouze zobrazení",
+      "viewOnlyTip": "Sledovat obrazovku bez odesílání klávesnice, myši a schránky",
       "fullscreen": "Celá obrazovka",
       "exitFullscreen": "Ukončit celou obrazovku"
     },

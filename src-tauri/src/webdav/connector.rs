@@ -1,7 +1,7 @@
 use crate::error::{AppError, ErrorCode};
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore};
 use crate::proxy::{self, ProxiedStream, ProxySpec};
-use crate::tls::{root_store, PinningVerifier, TLS_PIN_PREFIX, TLS_WEBPKI_MARKER};
+use crate::tls::{self, root_store, PinningVerifier, TLS_PIN_PREFIX};
 use hyper::Uri;
 use hyper_util::client::legacy::connect::{Connected, Connection};
 use hyper_util::rt::TokioIo;
@@ -15,9 +15,7 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::Mutex;
 use tokio::time::{timeout, Duration};
 use tokio_rustls::client::TlsStream;
-use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_rustls::rustls::RootCertStore;
-use tokio_rustls::TlsConnector;
 
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 #[cfg(not(test))]
@@ -182,18 +180,14 @@ impl DavConnector {
             .into_iter()
             .filter(|fp| fp.starts_with(TLS_PIN_PREFIX))
             .collect();
-        let fp = match handshake(inner, &host, stream, pins).await {
-            Ok((tls, ca_verified)) => {
-                if ca_verified {
-                    inner
-                        .known_hosts
-                        .add_once(&host, port, TLS_WEBPKI_MARKER)
-                        .await;
-                }
+        let (verifier, tls) = handshake(inner, &host, stream, pins).await?;
+        let fp = match (tls, verifier.rejected_fingerprint()) {
+            (Ok(tls), _) => {
+                trust(inner, &host, port, &verifier, None).await?;
                 return Ok(DavIo::Tls(Box::new(tls)));
             }
-            Err((err, None)) => return Err(err),
-            Err((_, Some(fp))) => fp,
+            (Err(err), None) => return Err(err),
+            (Err(_), Some(fp)) => fp,
         };
         match &*inner.policy.lock().await {
             PinPolicy::Stopped => {
@@ -203,18 +197,12 @@ impl DavConnector {
             }
             PinPolicy::Probing(prompt) => {
                 let _open = PromptOpen::new(&inner.prompt_epoch);
-                inner
-                    .known_hosts
-                    .verify_or_prompt(&host, port, fp.clone(), prompt.as_ref(), false)
-                    .await
-                    .map_err(io::Error::other)?;
+                trust(inner, &host, port, &verifier, prompt.as_ref()).await?;
             }
         }
         let stream = dial(inner, &host, port).await?;
-        handshake(inner, &host, stream, vec![fp])
-            .await
-            .map(|(tls, _)| DavIo::Tls(Box::new(tls)))
-            .map_err(|(err, _)| err)
+        let (_, tls) = handshake(inner, &host, stream, vec![fp]).await?;
+        tls.map(|tls| DavIo::Tls(Box::new(tls)))
     }
 }
 
@@ -254,35 +242,34 @@ async fn dial(inner: &Inner, host: &str, port: u16) -> io::Result<ProxiedStream>
     }
 }
 
-/// Ok tells whether a CA vouched for the certificate; Err carries the refused
-/// certificate's fingerprint when only the pin check failed.
+/// Outer Err: TLS could not be set up. The verifier tells what it made of the certificate.
 async fn handshake(
     inner: &Inner,
     host: &str,
     stream: ProxiedStream,
     pins: Vec<String>,
-) -> Result<(TlsStream<ProxiedStream>, bool), (io::Error, Option<String>)> {
-    let setup = |e: String| (io::Error::other(e), None);
+) -> io::Result<(Arc<PinningVerifier>, io::Result<TlsStream<ProxiedStream>>)> {
     let roots = match &inner.roots {
         Some(roots) => Arc::clone(roots),
-        None => root_store().map_err(setup)?,
+        None => root_store().map_err(io::Error::other)?,
     };
-    let verifier = PinningVerifier::new(roots, pins).map_err(setup)?;
-    let config = verifier.client_config().map_err(setup)?;
-    let name = ServerName::try_from(host.to_string()).map_err(|e| setup(e.to_string()))?;
-    match timeout(
-        CONNECT_TIMEOUT,
-        TlsConnector::from(config).connect(name, stream),
-    )
-    .await
-    {
-        Err(_) => Err((
-            io::Error::new(io::ErrorKind::TimedOut, "TLS handshake timed out"),
-            None,
-        )),
-        Ok(Ok(tls)) => Ok((tls, verifier.accepted_by_webpki())),
-        Ok(Err(e)) => Err((e, verifier.rejected_fingerprint())),
-    }
+    let verifier = PinningVerifier::new(roots, pins).map_err(io::Error::other)?;
+    let tls = tls::handshake(&verifier, host, stream, CONNECT_TIMEOUT).await;
+    Ok((verifier, tls))
+}
+
+async fn trust(
+    inner: &Inner,
+    host: &str,
+    port: u16,
+    verifier: &PinningVerifier,
+    prompt: Option<&ConflictPrompt>,
+) -> io::Result<()> {
+    inner
+        .known_hosts
+        .trust_certificate(host, port, verifier, prompt)
+        .await
+        .map_err(io::Error::other)
 }
 
 impl tower_service::Service<Uri> for DavConnector {
@@ -305,7 +292,7 @@ mod tests {
     use super::*;
     use crate::known_hosts::{answering, ConflictAction, HostKeyConflictEvent};
     use crate::tls::pin_tests::{ca_signed, self_signed, serve_tls};
-    use crate::tls::tls_fingerprint;
+    use crate::tls::{tls_fingerprint, TLS_WEBPKI_MARKER};
 
     fn connector(store: &Arc<KnownHostsStore>, prompt: Option<ConflictPrompt>) -> DavConnector {
         DavConnector::new(None, Arc::clone(store), prompt)

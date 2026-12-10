@@ -10,7 +10,10 @@ vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 
 import { invoke } from "@/lib/invoke";
 import { readClipboard } from "@/utils/clipboard";
-import { DesktopSession, frameBytes, parseFrame } from "./remoteDesktop";
+import { prepareSshDial } from "@/services/sftpTarget";
+import { withConnectPrompts } from "@/services/authPrompt";
+import type { Connection } from "@/types";
+import { DesktopSession, desktopClose, frameBytes, getDesktop, openDesktop, parseFrame, remoteSize, type DesktopOpened } from "./remoteDesktop";
 
 interface TestRect { x: number; y: number; w: number; h: number; fill?: number }
 
@@ -135,5 +138,120 @@ describe("DesktopSession", () => {
     await settle();
     expect(calls("desktop_clipboard")).toEqual([["desktop_clipboard", { sessionId: "s", text: "hi" }]]);
     desk.dispose();
+  });
+});
+
+describe("remoteSize", () => {
+  it("asks for device pixels with an even width", () => {
+    expect(remoteSize(1001, 700, 1)).toEqual({ width: 1000, height: 700 });
+    expect(remoteSize(500.4, 300.2, 2)).toEqual({ width: 1000, height: 600 });
+  });
+
+  it("clamps tiny and huge panes", () => {
+    expect(remoteSize(10, 10, 1)).toEqual({ width: 320, height: 200 });
+    expect(remoteSize(9000, 9000, 2)).toEqual({ width: 8192, height: 8192 });
+  });
+});
+
+describe("DesktopSession remote resize and view-only", () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const calls = (command: string) => vi.mocked(invoke).mock.calls.filter(([c]) => c === command);
+  const info: DesktopOpened = { width: 800, height: 600, name: "desk", security: "none", tunnelled: false };
+  const key = { t: "key", code: "KeyA", key: "a", down: true } as const;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+
+  it("resizes the remote once the server supports it, once per size, and falls back to fit when refused", async () => {
+    const desk = new DesktopSession("s");
+    desk.opened(info);
+    desk.requestSize({ width: 1000, height: 700 });
+    expect(desk.state).toMatchObject({ scale: "fit", canResize: false });
+
+    desk.events.onmessage({ kind: "resizeSupported" });
+    expect(desk.state).toMatchObject({ scale: "remote", canResize: true });
+    desk.requestSize({ width: 1000, height: 700 });
+    desk.requestSize({ width: 1000, height: 700 });
+    desk.requestSize({ width: 800, height: 600 });
+    await settle();
+    expect(calls("desktop_resize")).toEqual([["desktop_resize", { sessionId: "s", width: 1000, height: 700 }]]);
+
+    desk.events.onmessage({ kind: "resizeRejected" });
+    expect(desk.state.scale).toBe("fit");
+    desk.requestSize({ width: 1200, height: 700 });
+    await settle();
+    expect(calls("desktop_resize")).toHaveLength(1);
+
+    desk.setScale("remote");
+    desk.requestSize({ width: 1000, height: 700 });
+    await settle();
+    expect(calls("desktop_resize")).toHaveLength(2);
+    desk.dispose();
+  });
+
+  it("keeps a mode picked before the server announced resizing", () => {
+    const desk = new DesktopSession("s");
+    desk.setScale("actual");
+    desk.events.onmessage({ kind: "resizeSupported" });
+    expect(desk.state).toMatchObject({ scale: "actual", canResize: true });
+    desk.dispose();
+  });
+
+  it("view-only never resizes the remote desktop", async () => {
+    const desk = new DesktopSession("s");
+    desk.opened(info);
+    desk.setViewOnly(true);
+    desk.events.onmessage({ kind: "resizeSupported" });
+    expect(desk.state).toMatchObject({ scale: "fit", canResize: true });
+    desk.setScale("remote");
+    desk.requestSize({ width: 1000, height: 700 });
+    await settle();
+    expect(calls("desktop_resize")).toEqual([]);
+    desk.dispose();
+  });
+
+  it("turning view-only on leaves remote resize, and off returns to it unless a mode was picked", () => {
+    const desk = new DesktopSession("s");
+    desk.events.onmessage({ kind: "resizeSupported" });
+    desk.setViewOnly(true);
+    expect(desk.state.scale).toBe("fit");
+    desk.setViewOnly(false);
+    expect(desk.state.scale).toBe("remote");
+    desk.dispose();
+  });
+
+  it("view-only sends no input and no clipboard until turned off", async () => {
+    vi.mocked(readClipboard).mockResolvedValue("secret");
+    const desk = new DesktopSession("s");
+    desk.setViewOnly(true);
+    desk.input([key, { t: "pointer", x: 1, y: 2, buttons: 1 }, { t: "wheel", dx: 0, dy: 1 }]);
+    await desk.syncClipboard();
+    await settle();
+    expect(calls("desktop_input")).toEqual([]);
+    expect(calls("desktop_clipboard")).toEqual([]);
+    expect(readClipboard).not.toHaveBeenCalled();
+
+    desk.setViewOnly(false);
+    desk.input([key]);
+    await desk.syncClipboard();
+    await settle();
+    expect(calls("desktop_input")).toHaveLength(1);
+    expect(calls("desktop_clipboard")).toHaveLength(1);
+    desk.dispose();
+  });
+
+  it("starts view-only from the host setting", async () => {
+    vi.mocked(prepareSshDial).mockResolvedValue([{ username: "", password: "" }, [], {}] as never);
+    vi.mocked(withConnectPrompts).mockImplementation(((...args: unknown[]) => (args[4] as () => unknown)()) as never);
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_open" ? info : undefined)) as never);
+    const conn = { id: "c", host: "h", port: 5900, vnc: { view_only: true } } as unknown as Connection;
+    const id = await openDesktop(conn, { sessionId: "v" });
+    expect(getDesktop(id)?.state.viewOnly).toBe(true);
+    getDesktop(id)?.input([key]);
+    await settle();
+    expect(calls("desktop_input")).toEqual([]);
+    await desktopClose(id);
   });
 });

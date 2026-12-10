@@ -8,7 +8,7 @@ const KNOWN_FIELDS = new Set<string>(Object.keys({
   post_snippet_id: true, ask_vars_each_time: true, terminal_encoding: true, pinned: true,
   ping_disabled: true, share_connection: true, shell_integration: true, keepalive_preset: true,
   persist_session: true, proxy: true, connection_type: true, ftp_secure: true, webdav_url: true,
-  web_secure: true, database: true, port_knock: true, netbird: true, wake_on_lan: true, notes: true,
+  web_secure: true, database: true, vnc: true, port_knock: true, netbird: true, wake_on_lan: true, notes: true,
   serial_port: true, serial_baud: true, serial_data_bits: true, serial_parity: true,
   serial_stop_bits: true, serial_flow_control: true, serial_auto_reconnect: true, updated_at: true,
   deleted_at: true, clocks: true,

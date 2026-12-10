@@ -341,7 +341,14 @@
         "unknownTitle": "NEOVĚŘENÝ KLÍČ HOSTU",
         "unknownDescription": "<host>{{address}}</host> předložil klíč, který toto zařízení nezná.",
         "certificateExpected": "Tohoto hostitele pokrývá důvěryhodná certifikační autorita, ale nepředložil od ní žádný platný certifikát. Klíči důvěřujte, jen pokud jste jeho otisk ověřili jinou cestou.",
-        "trust": "Důvěřovat tomuto klíči"
+        "trust": "Důvěřovat tomuto klíči",
+        "certificate": {
+          "title": "CERTIFIKÁT SE ZMĚNIL",
+          "description": "Certifikát pro <host>{{address}}</host> se změnil.",
+          "unknownTitle": "NEOVĚŘENÝ CERTIFIKÁT",
+          "unknownDescription": "<host>{{address}}</host> předložil certifikát, který toto zařízení nezná.",
+          "trust": "Důvěřovat tomuto certifikátu"
+        }
       },
       "passphrasePrompt": {
         "title": "VYŽADOVÁNO HESLO KE KLÍČI",

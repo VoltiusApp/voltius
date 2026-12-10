@@ -6,11 +6,16 @@ description = "Pure-Rust remote desktop clients (VNC) for Voltius"
 license = "AGPL-3.0"
 
 [dependencies]
+aes = "0.9"
 des = "0.9"
 flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+getrandom = "0.4"
+md-5 = "0.11"
+num-bigint = "0.4"
 thiserror = "2"
 tokio = { version = "1", features = ["io-util", "macros", "sync", "time"] }
+zune-jpeg = "0.5"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }

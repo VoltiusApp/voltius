@@ -6,7 +6,12 @@
       "superKey": "Super key",
       "superKeyTip": "Press the Windows (Super) key on the remote computer",
       "scaleFit": "Fit to window",
+      "scaleFitShort": "Fit",
       "scaleActual": "Actual size (1:1)",
+      "scaleRemoteShort": "Resize",
+      "scaleRemoteTip": "Resize the remote desktop to fit this tab",
+      "viewOnly": "View only",
+      "viewOnlyTip": "Watch the screen without sending keyboard, mouse or clipboard",
       "fullscreen": "Full screen",
       "exitFullscreen": "Exit full screen"
     },

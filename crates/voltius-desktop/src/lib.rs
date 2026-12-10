@@ -39,6 +39,7 @@ pub enum Input {
 pub enum Command {
     Input(Vec<Input>),
     Clipboard(String),
+    Resize { width: u16, height: u16 },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +48,8 @@ pub enum ServerEvent {
     Cursor(CursorImage),
     Clipboard(String),
     Bell,
+    ResizeSupported,
+    ResizeRejected,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -70,10 +73,19 @@ pub struct ConnectInfo {
 pub enum Security {
     None,
     VncPassword,
+    VencryptX509,
+    Ard,
 }
 
 pub trait Prompt: Send + Sync {
     fn password(&self) -> BoxFuture<'_, Result<String, DesktopError>>;
+}
+
+pub trait TlsUpgrade: Send + Sync {
+    fn upgrade(
+        &self,
+        stream: Box<dyn AsyncStream>,
+    ) -> BoxFuture<'_, Result<Box<dyn AsyncStream>, DesktopError>>;
 }
 
 pub trait Protocol: Sized + Send + 'static {

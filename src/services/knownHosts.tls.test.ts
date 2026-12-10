@@ -14,8 +14,13 @@ describe("isTlsPin", () => {
 describe("fingerprintLabel", () => {
   const t = ((key: string) => key) as never;
   it("names the CA marker and truncates real fingerprints", () => {
-    expect(fingerprintLabel("tls-webpki", t, (fp) => fp.slice(0, 4))).toBe("knownHosts.caVerified");
-    expect(fingerprintLabel("SHA256:abcdef", t, (fp) => fp.slice(0, 4))).toBe("SHA2");
+    expect(fingerprintLabel("tls-webpki", t, 4)).toBe("knownHosts.caVerified");
+    expect(fingerprintLabel("SHA256:abcdef", t, 4)).toBe("SHA256:abcd…");
+  });
+
+  it("shows a certificate pin as a SHA-256 digest without the storage prefix", () => {
+    expect(fingerprintLabel(`tls-sha256:${"ab".repeat(32)}`, t, 4)).toBe("SHA-256 ababababab…");
+    expect(fingerprintLabel("tls-sha256:ab12", t)).toBe("SHA-256 ab12");
   });
 });
 

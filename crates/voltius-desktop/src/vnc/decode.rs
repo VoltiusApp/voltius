@@ -1,16 +1,37 @@
-use super::wire;
+use super::codec;
+use super::rre;
+use super::tight::Tight;
+use super::wire::{self, Layout};
 use super::zrle::Zrle;
-use crate::{CursorImage, DesktopError, Framebuffer, Rect, Screen, ServerEvent};
+use crate::{CursorImage, DesktopError, Framebuffer, Rect, Screen, ServerEvent, Surface};
 use std::io::ErrorKind;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::mpsc;
 
+const REQUESTED_BY_US: u16 = 1;
+const ACCEPTED: u16 = 0;
+const FORWARDED: u16 = 4;
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Updated {
+    pub(super) resized: bool,
+    pub(super) scancodes: bool,
+    pub(super) layout: Option<Layout>,
+}
+
+#[derive(Default)]
+struct Decoders {
+    zrle: Zrle,
+    tight: Tight,
+    resizable: bool,
+}
+
 pub(super) async fn run<R: AsyncRead + Unpin>(
     mut io: R,
     screen: &Screen<Framebuffer>,
-    done: mpsc::Sender<bool>,
+    done: mpsc::Sender<Updated>,
 ) -> Result<(), DesktopError> {
-    let mut zrle = Zrle::default();
+    let mut decoders = Decoders::default();
     loop {
         let kind = match io.read_u8().await {
             Ok(kind) => kind,
@@ -19,9 +40,9 @@ pub(super) async fn run<R: AsyncRead + Unpin>(
         };
         match kind {
             0 => {
-                let resized = update(&mut io, screen, &mut zrle).await?;
+                let updated = update(&mut io, screen, &mut decoders).await?;
                 screen.flush();
-                if done.send(resized).await.is_err() {
+                if done.send(updated).await.is_err() {
                     return Ok(());
                 }
             }
@@ -48,11 +69,11 @@ pub(super) async fn run<R: AsyncRead + Unpin>(
 async fn update<R: AsyncRead + Unpin>(
     io: &mut R,
     screen: &Screen<Framebuffer>,
-    zrle: &mut Zrle,
-) -> Result<bool, DesktopError> {
+    decoders: &mut Decoders,
+) -> Result<Updated, DesktopError> {
     wire::read_bytes(io, 1).await?;
     let count = io.read_u16().await?;
-    let mut resized = false;
+    let mut updated = Updated::default();
     for _ in 0..count {
         let rect = Rect::new(
             io.read_u16().await?,
@@ -66,8 +87,12 @@ async fn update<R: AsyncRead + Unpin>(
                 let (src_x, src_y) = (io.read_u16().await?, io.read_u16().await?);
                 screen.with(|fb| fb.copy_rect(src_x, src_y, rect));
             }
+            wire::RRE => rre::rre(io, screen, rect).await?,
+            wire::HEXTILE => rre::hextile(io, screen, rect).await?,
+            wire::TIGHT => decoders.tight.read(io, screen, rect).await?,
             wire::ZRLE => {
                 let data = wire::read_string(io).await?;
+                let zrle = &mut decoders.zrle;
                 zrle.inflate(&data, rect)?;
                 screen.with(|fb| zrle.paint(fb, rect))?;
             }
@@ -77,12 +102,26 @@ async fn update<R: AsyncRead + Unpin>(
                 continue;
             }
             wire::DESKTOP_SIZE => {
-                screen.with(|fb| fb.resize(rect.w, rect.h));
-                screen.event(ServerEvent::Resized {
-                    width: rect.w,
-                    height: rect.h,
-                });
-                resized = true;
+                updated.resized |= resize(screen, rect);
+                continue;
+            }
+            wire::EXTENDED_DESKTOP_SIZE => {
+                let layout = layout(io).await?;
+                if !decoders.resizable {
+                    decoders.resizable = true;
+                    screen.event(ServerEvent::ResizeSupported);
+                }
+                updated.layout = Some(layout);
+                let (reason, status) = (rect.x, rect.y);
+                if status == ACCEPTED {
+                    updated.resized |= resize(screen, rect);
+                } else if reason == REQUESTED_BY_US && status != FORWARDED {
+                    screen.event(ServerEvent::ResizeRejected);
+                }
+                continue;
+            }
+            wire::QEMU_KEYS => {
+                updated.scancodes = true;
                 continue;
             }
             wire::LAST_RECT => break,
@@ -94,7 +133,39 @@ async fn update<R: AsyncRead + Unpin>(
         }
         screen.damage(rect);
     }
-    Ok(resized)
+    Ok(updated)
+}
+
+fn resize(screen: &Screen<Framebuffer>, rect: Rect) -> bool {
+    let changed = screen.with(|fb| {
+        let changed = fb.size() != (rect.w, rect.h);
+        if changed {
+            fb.resize(rect.w, rect.h);
+        }
+        changed
+    });
+    if changed {
+        screen.event(ServerEvent::Resized {
+            width: rect.w,
+            height: rect.h,
+        });
+    }
+    changed
+}
+
+async fn layout<R: AsyncRead + Unpin>(io: &mut R) -> Result<Layout, DesktopError> {
+    let count = io.read_u8().await?;
+    wire::read_bytes(io, 3).await?;
+    let screens = wire::read_bytes(io, usize::from(count) * 16).await?;
+    let Some(first) = screens.get(..16) else {
+        return Ok(Layout::default());
+    };
+    let word =
+        |at: usize| u32::from_be_bytes([first[at], first[at + 1], first[at + 2], first[at + 3]]);
+    Ok(Layout {
+        id: word(0),
+        flags: word(12),
+    })
 }
 
 async fn raw<R: AsyncRead + Unpin>(
@@ -105,7 +176,7 @@ async fn raw<R: AsyncRead + Unpin>(
     let mut row = vec![0; usize::from(rect.w) * 4];
     for dy in 0..rect.h {
         io.read_exact(&mut row).await?;
-        opaque(&mut row);
+        codec::opaque(&mut row);
         let line = Rect::new(rect.x, rect.y.saturating_add(dy), rect.w, 1);
         screen.with(|fb| fb.put_rgba(line, &row));
     }
@@ -132,10 +203,4 @@ async fn cursor<R: AsyncRead + Unpin>(io: &mut R, rect: Rect) -> Result<CursorIm
         hot_y: rect.y,
         rgba,
     })
-}
-
-fn opaque(rgbx: &mut [u8]) {
-    for pixel in rgbx.chunks_exact_mut(4) {
-        pixel[3] = 255;
-    }
 }

@@ -6,7 +6,12 @@
       "superKey": "Tecla Super",
       "superKeyTip": "Premir a tecla Windows (Super) no computador remoto",
       "scaleFit": "Ajustar à janela",
+      "scaleFitShort": "Ajustar",
       "scaleActual": "Tamanho real (1:1)",
+      "scaleRemoteShort": "Redimensionar",
+      "scaleRemoteTip": "Redimensionar o ambiente de trabalho remoto para caber neste separador",
+      "viewOnly": "Apenas visualização",
+      "viewOnlyTip": "Ver o ecrã sem enviar teclado, rato ou área de transferência",
       "fullscreen": "Ecrã inteiro",
       "exitFullscreen": "Sair do ecrã inteiro"
     },
