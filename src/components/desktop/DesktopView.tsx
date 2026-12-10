@@ -105,12 +105,12 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
           <ToolbarButton compact icon="lucide:x" iconSize={16} label={t("common.action.dismiss")} onClick={dismissWarning} />
         </div>
       )}
-      <div className={`relative flex-1 min-h-0 ${scale === "fit" ? "overflow-hidden" : "overflow-auto"}`}>
+      <div className={`relative flex-1 min-h-0 ${scale === "fit" ? "overflow-hidden" : "overflow-auto flex"}`}>
         <canvas
           ref={canvasRef}
           tabIndex={0}
           aria-label={info.name}
-          className={`block outline-hidden touch-none ${scale === "fit" ? "absolute inset-0 w-full h-full object-contain" : ""}`}
+          className={`block outline-hidden touch-none ${scale === "fit" ? "absolute inset-0 w-full h-full object-contain" : "m-auto shrink-0"}`}
           style={{
             cursor: state.cursor,
             ...(scale === "actual" && { width: state.width / dpr, height: state.height / dpr }),

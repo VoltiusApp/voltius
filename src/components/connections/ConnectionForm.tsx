@@ -86,6 +86,7 @@ import {
   formLabelClass,
   formLabelStyle,
   formIdentifierProps,
+  OptionalLabel,
 } from "@/components/shared/Panel";
 import { YouConnectAsRow } from "./YouConnectAsRow";
 import MuxStatus from "./MuxStatus";
@@ -958,7 +959,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
             {(!usesIdentity || !identityId) && (
               <>
-                <LockedField label={t("connections.common.username")} locked={locks("username")}>
+                <LockedField
+                  label={isVnc ? <OptionalLabel label={t("connections.common.username")} optional={t("connections.form.optional")} /> : t("connections.common.username")}
+                  locked={locks("username")}
+                >
                   <input
                     className={formInputClass}
                     style={formInputStyle}
@@ -1019,7 +1023,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                       />
                       <div className="mt-2">
                         <label className={formLabelClass} style={formLabelStyle}>
-                          {t("connections.form.passphrase")} <span className="text-(--t-text-dim) font-normal">{t("connections.form.optional")}</span>
+                          <OptionalLabel label={t("connections.form.passphrase")} optional={t("connections.form.optional")} />
                         </label>
                         <SecretInput
                           value={passphrase}

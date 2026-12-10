@@ -789,6 +789,7 @@ test("vnc form saves a password host with its route and no ssh-only settings", a
   expect(screen.getByText("connections.common.hostsChaining")).toBeTruthy();
   expect(screen.getAllByText("connections.knock.title").length).toBeGreaterThan(0);
   expect(screen.getByText("connections.form.keychainIdentity")).toBeTruthy();
+  expect(screen.getByText("connections.form.optional").closest("label")!.textContent).toContain("connections.common.username");
   expect(screen.queryByText("connections.form.agentForwarding")).toBeNull();
   expect(screen.queryByText("connections.common.privateKey")).toBeNull();
 });

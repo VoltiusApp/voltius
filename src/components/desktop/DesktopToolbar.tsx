@@ -39,7 +39,7 @@ export function DesktopToolbar({ compact, scale, fullscreen, onScale, onCtrlAltD
           onChange={onScale}
           options={[
             { value: "fit", label: t("desktop.toolbar.scaleFit"), title: t("desktop.toolbar.scaleFit"), icon: "lucide:shrink" },
-            { value: "actual", label: t("desktop.toolbar.scaleActual"), title: t("desktop.toolbar.scaleActual"), icon: "lucide:scan" },
+            { value: "actual", label: t("desktop.toolbar.scaleActual"), title: t("desktop.toolbar.scaleActual"), icon: "lucide:ratio" },
           ]}
         />
         <ToolbarButton

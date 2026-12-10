@@ -9,7 +9,7 @@ import { useStoredSecrets } from "@/hooks/useStoredSecrets";
 import { StoredSecretsNote } from "@/components/shared/VaultUnavailableNote";
 import {
   PanelShell, PanelHeader, FormSection,
-  formInputClass, formInputStyle, formLabelClass, formLabelStyle, formIdentifierProps,
+  formInputClass, formInputStyle, formLabelClass, formLabelStyle, formIdentifierProps, OptionalLabel,
 } from "@/components/shared/Panel";
 import { PanelActionsMenu } from "@/components/shared/PanelActionsMenu";
 import { PinButton } from "@/components/shared/PinButton";
@@ -296,7 +296,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
             </div>
             <div>
               <label className={formLabelClass} style={formLabelStyle}>
-                {t("keychain.common.passphrase")} <span className="text-(--t-text-dim) font-normal">{t("keychain.common.optional")}</span>
+                <OptionalLabel label={t("keychain.common.passphrase")} optional={t("keychain.common.optional")} />
               </label>
               <SecretInput
                 value={passphrase}
