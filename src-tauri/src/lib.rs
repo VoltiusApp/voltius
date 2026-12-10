@@ -593,6 +593,7 @@ pub fn run() {
             commands::openssh::openssh_config_read,
             commands::securecrt::securecrt_read_config,
             commands::securecrt::securecrt_decrypt,
+            commands::remmina::remmina_read_profiles,
             commands::zoc::zoc_host_directory,
             commands::fs::fs_home_dir,
             commands::fs::fs_list_dir,

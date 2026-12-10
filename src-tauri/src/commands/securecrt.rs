@@ -1,7 +1,7 @@
 // "02:" = AES-256-CBC(SHA-256(passphrase), IV 0); "03:" = 16-byte salt, bcrypt_pbkdf(16 rounds) → key+IV.
 // Plaintext: u32 LE len || UTF-8 || SHA-256 || pad. Global "Config Passphrase" encrypts the passphrase itself.
 
-use crate::commands::crypto::decode_hex;
+use crate::commands::crypto::{cbc_decrypt, decode_hex};
 use serde::Serialize;
 use sha2::{Digest, Sha256, Sha512};
 use std::collections::HashMap;
@@ -65,19 +65,6 @@ fn bcrypt_pbkdf(passphrase: &[u8], salt: &[u8], rounds: u32, out: &mut [u8]) {
     }
 }
 
-fn aes_cbc_decrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Option<Vec<u8>> {
-    use aes::cipher::{block_padding::NoPadding, BlockModeDecrypt, KeyIvInit};
-    if data.is_empty() || !data.len().is_multiple_of(16) {
-        return None;
-    }
-    let mut buf = data.to_vec();
-    cbc::Decryptor::<aes::Aes256>::new_from_slices(key, iv)
-        .ok()?
-        .decrypt_padded::<NoPadding>(&mut buf)
-        .ok()?;
-    Some(buf)
-}
-
 fn unpack(plain: &[u8]) -> Option<String> {
     let len = usize::try_from(u32::from_le_bytes(plain.get(..4)?.try_into().ok()?)).ok()?;
     let text_end = len.checked_add(4)?;
@@ -108,7 +95,7 @@ impl<'a> Decryptor<'a> {
         match prefix {
             "02" => {
                 let key = Sha256::digest(self.passphrase.as_bytes());
-                unpack(&aes_cbc_decrypt(&key, &[0u8; 16], &bytes)?)
+                unpack(&cbc_decrypt::<aes::Aes256>(&key, &[0u8; 16], &bytes)?)
             }
             "03" => {
                 let (salt, body) = bytes.split_at_checked(16)?;
@@ -118,7 +105,7 @@ impl<'a> Decryptor<'a> {
                     bcrypt_pbkdf(passphrase, salt, KDF_ROUNDS, &mut out);
                     out
                 });
-                unpack(&aes_cbc_decrypt(&kdf[..32], &kdf[32..], body)?)
+                unpack(&cbc_decrypt::<aes::Aes256>(&kdf[..32], &kdf[32..], body)?)
             }
             _ => None,
         }

@@ -37,6 +37,7 @@ pub mod processes;
 pub mod proxmox;
 pub mod putty;
 pub mod raw_entities;
+pub mod remmina;
 pub mod securecrt;
 pub mod sftp;
 pub mod snippets;

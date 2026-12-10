@@ -106,7 +106,8 @@
         "include": "Include konnte nicht gelesen werden",
         "includeOutside": "Include außerhalb von ~/.ssh: nicht gelesen",
         "key": "IdentityFile-Pfad enthält Tokens, die nicht aufgelöst werden können",
-        "proxyCommand": "ProxyCommand wird noch nicht unterstützt"
+        "proxyCommand": "ProxyCommand wird noch nicht unterstützt",
+        "gateway": "RD-Gateway wird nicht unterstützt: der Host wurde ohne es importiert"
       }
     },
     "fileInput": {
@@ -197,6 +198,16 @@
         "sub": "Sitzungs-.ini · XML-Export",
         "hint": "Das automatische Auslesen liest die lokale Konfiguration von SecureCRT. Du kannst auch eine Sitzungs-.ini aus Config/Sessions ablegen oder die XML-Datei aus File → Export Settings. SSH- und serielle Sitzungen werden mit ihren gespeicherten Passwörtern importiert; Telnet, RLogin, Raw und andere Protokolle werden übersprungen.",
         "placeholder": "Lege hier eine SecureCRT-Sitzungs-.ini oder eine Export-Settings-.xml ab oder füge ihren Inhalt ein…"
+      },
+      "remmina": {
+        "sub": "Profile · .remmina",
+        "hint": "Liest Remmina-Profile aus ~/.local/share/remmina (Linux). Du kannst auch eine .remmina-Datei ablegen. RDP-, VNC- und SSH-Profile werden mit ihren gespeicherten Passwörtern importiert, außer Passwörtern im Schlüsselbund des Systems; andere Protokolle werden übersprungen.",
+        "placeholder": "Lege hier ein .remmina-Profil ab oder füge seinen Inhalt ein…"
+      },
+      "rdpfile": {
+        "sub": "Remotedesktop .rdp",
+        "hint": "Öffne eine .rdp-Datei, die mit Remotedesktopverbindung gespeichert wurde. Das gespeicherte Passwort ist an das Windows-Konto gebunden, das sie geschrieben hat, und wird nicht importiert; ein RD-Gateway ebenfalls nicht.",
+        "placeholder": "Lege hier eine .rdp-Datei ab oder füge ihren Inhalt ein…"
       }
     },
     "menu": {

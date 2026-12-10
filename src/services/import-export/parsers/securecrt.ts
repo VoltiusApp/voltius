@@ -1,8 +1,8 @@
 import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
 import { importedBundle, isSecureCrtXml } from "../formats";
-import type { ConnectionExport, ExportBundle, FolderExport, ImportOutcome, JumpHostExport, KeyExport } from "../formats";
-import { looksLikePrivateKey, pruneUnusedFolders, serialConnection } from "./common";
+import type { ConnectionExport, ExportBundle, ImportOutcome, JumpHostExport, KeyExport } from "../formats";
+import { folderTree, looksLikePrivateKey, pruneUnusedFolders, serialConnection } from "./common";
 import type { SerialSettings } from "./common";
 
 type Value = string | number | string[];
@@ -200,25 +200,6 @@ function buildKeys(cfg: Config) {
   return { keys, keyEid: (path: string) => eidByPath.get(path) };
 }
 
-function buildFolders(sessions: Session[]) {
-  const folders: FolderExport[] = [];
-  const eidByPath = new Map<string, string>();
-  const folderEid = (path: string[]): string | undefined => {
-    if (!path.length) return undefined;
-    const key = path.join("/");
-    let eid = eidByPath.get(key);
-    if (!eid) {
-      const parent = folderEid(path.slice(0, -1));
-      eid = `sf${folders.length}`;
-      eidByPath.set(key, eid);
-      folders.push({ _eid: eid, name: path[path.length - 1], object_type: "connection", ...(parent && { parent_folder_eid: parent }) });
-    }
-    return eid;
-  };
-  for (const s of sessions) folderEid(s.path.slice(0, -1));
-  return { folders, folderEidOf: (s: Session) => folderEid(s.path.slice(0, -1)) };
-}
-
 // "Session:<path>" names another session as the jump host; any other firewall is a proxy we do not import.
 function jumpHost(s: Session, built: Built[], eidOf: Map<Built, string>): JumpHostExport[] | undefined {
   const target = str(s.opts, "Firewall Name")?.match(/^session:(.+)$/i)?.[1].replace(/\\/g, "/");
@@ -246,10 +227,10 @@ function parseConfig(cfg: Config): Parsed {
   const { keys, keyEid } = buildKeys(cfg);
   const built = sessions.flatMap((s) => toConnection(s, cfg, keyEid) ?? []);
   const eidOf = new Map(built.map((b, i) => [b, `sc${i}`]));
-  const { folders, folderEidOf } = buildFolders(built.map((b) => b.session));
+  const { folders, folderEid } = folderTree("sf");
   const connections = built.map((b) => {
     const jump = jumpHost(b.session, built, eidOf);
-    return { ...b.connection, _eid: eidOf.get(b), _folder_eid: folderEidOf(b.session), ...(jump && { jump_hosts: jump }) };
+    return { ...b.connection, _eid: eidOf.get(b), _folder_eid: folderEid(b.session.path.slice(0, -1)), ...(jump && { jump_hosts: jump }) };
   });
   const usedKeys = new Set(connections.map((c) => c._key_eid));
   return {

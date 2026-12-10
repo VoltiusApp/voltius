@@ -1,11 +1,34 @@
 import { invoke } from "@/lib/invoke";
 import { importedBundle } from "../formats";
 import type { ConnectionExport, ExportBundle, IdentityExport } from "../formats";
+import { desktopConnection } from "./common";
 
-// INI file format. Each [Bookmarks_N] section has SubRep=FolderName, then
-// session lines: Name=#TYPE#flags%field1%field2%... SSH is type 109.
-// SSH fields: [0]=flags [1]=host [2]=port [3]=username [4]=auth (3=key, else password)
-const MOBAXTERM_SSH_TYPE = 109;
+// Session lines are Name=#ICON#TYPE%host%port%username%auth...; #ICON# is the icon, not the type.
+const SESSION_TYPE = { ssh: "0", rdp: "4", vnc: "5" } as const;
+
+function toConnection(name: string, fields: string[], tags: string[]): ConnectionExport | undefined {
+  const host = fields[1]?.trim();
+  if (!host) return undefined;
+  const port = parseInt(fields[2] ?? "", 10) || undefined;
+  const username = fields[3]?.trim() ?? "";
+  switch (fields[0]?.trim()) {
+    case SESSION_TYPE.ssh:
+      return {
+        name,
+        host,
+        port: port ?? 22,
+        username,
+        auth_type: fields[4]?.trim() === "3" ? "key" : "password",
+        tags,
+      };
+    case SESSION_TYPE.rdp:
+      return { ...desktopConnection("rdp", { name, host, port, username }), tags };
+    case SESSION_TYPE.vnc:
+      return { ...desktopConnection("vnc", { name, host, port }), tags };
+    default:
+      return undefined;
+  }
+}
 
 export function connectionsFromMobaXterm(text: string): ConnectionExport[] {
   const connections: ConnectionExport[] = [];
@@ -31,27 +54,11 @@ export function connectionsFromMobaXterm(text: string): ConnectionExport[] {
     const name = line.slice(0, eqIdx).trim();
     const value = line.slice(eqIdx + 1).trim();
 
-    const typeMatch = value.match(/^#(\d+)#/);
-    if (!typeMatch) continue;
-    if (parseInt(typeMatch[1], 10) !== MOBAXTERM_SSH_TYPE) continue;
+    const icon = value.match(/^#\d+#/);
+    if (!icon) continue;
 
-    const fields = value.slice(typeMatch[0].length).split("%");
-    // fields[0]=flags, [1]=host, [2]=port, [3]=username, [4]=auth
-    const host = fields[1]?.trim();
-    const port = parseInt(fields[2] ?? "22", 10) || 22;
-    const username = fields[3]?.trim() ?? "";
-    if (!host) continue;
-
-    const auth_type: "key" | "password" = fields[4]?.trim() === "3" ? "key" : "password";
-
-    connections.push({
-      name,
-      host,
-      port,
-      username,
-      auth_type,
-      tags: currentFolder ? [currentFolder] : [],
-    });
+    const connection = toConnection(name, value.slice(icon[0].length).split("%"), currentFolder ? [currentFolder] : []);
+    if (connection) connections.push(connection);
   }
 
   return connections;
@@ -87,10 +94,11 @@ export async function extractMobaXtermBundle(): Promise<ExportBundle> {
   const snap = await invoke<MobaSnapshot>("mobaxterm_extract");
 
   const connections = snap.ini ? connectionsFromMobaXterm(snap.ini) : [];
-  // Attach decrypted passwords. MobaXterm keys P-subkey entries by `username@host`.
+  // MobaXterm keys P-subkey entries by `username@host`; an RDP user may be saved as `DOMAIN\user`.
   for (const c of connections) {
-    if (c.auth_type !== "password") continue;
-    const pw = snap.passwords[`${c.username}@${c.host}`];
+    if (c.auth_type === "key" || c.connection_type === "vnc") continue;
+    const savedUser = c.rdp?.domain ? `${c.rdp.domain}\\${c.username}` : c.username;
+    const pw = snap.passwords[`${c.username}@${c.host}`] || snap.passwords[`${savedUser}@${c.host}`];
     if (pw) c.password = pw;
   }
 

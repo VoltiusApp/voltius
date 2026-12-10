@@ -23,7 +23,8 @@ import { defaultActions, setActions, type ItemAction } from "./importActions";
 import { useTeamStore } from "@/stores/teamStore";
 import { isTeamVaultId } from "@/stores/teamVaultMap";
 import { isMobileShell, useIsMobile } from "@/utils/platform";
-import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
+import { DESKTOP_ICON, PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
+import { isDesktopProtocol } from "@/utils/connectionType";
 
 type ItemMeta = { isDupe: boolean };
 type RefMeta = { icon: string; title: string; linkedTo?: string };
@@ -74,6 +75,7 @@ const NOTICE_ICONS: Record<ImportNotice["kind"], string> = {
   includeOutside: "lucide:folder-x",
   key: "lucide:key-round",
   proxyCommand: "lucide:terminal-square",
+  gateway: "lucide:waypoints",
 };
 
 function DupeControl({ action, onChange }: { action: ItemAction; onChange: (a: ItemAction) => void }) {
@@ -219,6 +221,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
   const [parsed, setParsed] = useState<ExportBundle | null>(null);
   const [targetVaultIds, setTargetVaultIds] = useState<string[]>([defaultVaultId]);
   const [text, setText] = useState("");
+  const fileName = useRef<string | undefined>(undefined);
   const [addTag, setAddTag] = useState("");
   const [status, setStatus] = useState<ImportStatus>({ type: "idle" });
   const [decryptPassword, setDecryptPassword] = useState("");
@@ -306,7 +309,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
 
   useOnChange(text, () => {
     const trimmed = text.trim();
-    if (trimmed) void load(() => parseImport(trimmed));
+    if (trimmed) void load(() => parseImport(trimmed, fileName.current));
     else reset();
   });
 
@@ -497,14 +500,15 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
           const serial = c.connection_type === "serial";
           const address = serial ? c.serial_port ?? "" : `${c.host}:${c.port}`;
           return (
-            <ItemRow key={i} icon="lucide:server"
+            <ItemRow key={i} icon={isDesktopProtocol(c) ? DESKTOP_ICON : "lucide:server"}
               title={c.name || address}
               sub={serial ? address : [
-                `${address} · ${c.username}`,
+                address,
+                c.username,
                 ...(c.jump_hosts?.length ? [t("importExport.import.viaJump", {
                   hosts: c.jump_hosts.map((j) => bundle.connections.find((x) => x._eid === j._connection_eid)?.name ?? j.host).join(", "),
                 })] : []),
-              ].join(" · ")}
+              ].filter(Boolean).join(" · ")}
               folderPath={fp || undefined}
               isDupe={connectionMeta[i].isDupe}
               action={getAction(`connections:${i}`)}
@@ -826,7 +830,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
       {selectedSource !== "termius" && (
         <FileInputArea
           text={text}
-          onChange={setText}
+          onChange={(next, name) => { fileName.current = name; setText(next); }}
           placeholder={t(source.placeholderKey)}
           fileAccept={source.fileAccept}
           openLabel={t("importExport.import.openFileLabel", { sub: t(source.subKey) })}

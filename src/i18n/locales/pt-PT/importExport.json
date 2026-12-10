@@ -117,7 +117,8 @@
         "include": "Incluir não pôde ser lido",
         "includeOutside": "Incluir fora de ~/.ssh: não lido",
         "key": "Caminho IdentityFile usa tokens que não podem ser resolvidos",
-        "proxyCommand": "ProxyCommand não suportado ainda"
+        "proxyCommand": "ProxyCommand não suportado ainda",
+        "gateway": "RD Gateway não suportado: o anfitrião foi importado sem ele"
       }
     },
     "fileInput": {
@@ -230,6 +231,16 @@
         "sub": "Sessão .ini · exportação XML",
         "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um ficheiro .ini de sessão de Config/Sessions, ou o ficheiro XML de Ficheiro → Exportar Configurações. Sessões SSH e serial são importadas com suas palavras-passe guardadas; Telnet, RLogin, Raw e outros protocolos são ignorados.",
         "placeholder": "Solte um ficheiro .ini de sessão do SecureCRT ou um ficheiro .xml de Exportar Configurações aqui, ou cole seu conteúdo…"
+      },
+      "remmina": {
+        "sub": "Perfis · .remmina",
+        "hint": "Lê os perfis do Remmina em ~/.local/share/remmina (Linux). Também pode soltar um ficheiro .remmina. Perfis RDP, VNC e SSH são importados com as palavras-passe guardadas, exceto as que estão no porta-chaves do sistema; outros protocolos são ignorados.",
+        "placeholder": "Solte um perfil .remmina aqui, ou cole seu conteúdo…"
+      },
+      "rdpfile": {
+        "sub": "Ambiente de Trabalho Remoto .rdp",
+        "hint": "Abra um ficheiro .rdp guardado pela Ligação ao Ambiente de Trabalho Remoto. A palavra-passe guardada está ligada à conta do Windows que a gravou e não é importada; um RD Gateway também não é importado.",
+        "placeholder": "Solte um ficheiro .rdp aqui, ou cole seu conteúdo…"
       }
     },
     "menu": {

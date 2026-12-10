@@ -117,7 +117,8 @@
         "include": "Incluir não pôde ser lido",
         "includeOutside": "Incluir fora de ~/.ssh: não lido",
         "key": "Caminho IdentityFile usa tokens que não podem ser resolvidos",
-        "proxyCommand": "ProxyCommand não suportado ainda"
+        "proxyCommand": "ProxyCommand não suportado ainda",
+        "gateway": "RD Gateway não suportado: o host foi importado sem ele"
       }
     },
     "fileInput": {
@@ -216,6 +217,16 @@
         "sub": "Sessão .ini · exportação XML",
         "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um arquivo .ini de sessão de Config/Sessions, ou o arquivo XML de Arquivo → Exportar Configurações. Sessões SSH e serial são importadas com suas senhas salvas; Telnet, RLogin, Raw e outros protocolos são ignorados.",
         "placeholder": "Solte um arquivo .ini de sessão do SecureCRT ou um arquivo .xml de Exportar Configurações aqui, ou cole seu conteúdo…"
+      },
+      "remmina": {
+        "sub": "Perfis · .remmina",
+        "hint": "Lê os perfis do Remmina em ~/.local/share/remmina (Linux). Você também pode soltar um arquivo .remmina. Perfis RDP, VNC e SSH são importados com as senhas salvas, exceto senhas guardadas no chaveiro do sistema; outros protocolos são ignorados.",
+        "placeholder": "Solte um perfil .remmina aqui, ou cole seu conteúdo…"
+      },
+      "rdpfile": {
+        "sub": "Área de Trabalho Remota .rdp",
+        "hint": "Abra um arquivo .rdp salvo pela Conexão de Área de Trabalho Remota. A senha salva fica vinculada à conta do Windows que a gravou e não é importada; um RD Gateway também não é importado.",
+        "placeholder": "Solte um arquivo .rdp aqui, ou cole seu conteúdo…"
       }
     },
     "menu": {
