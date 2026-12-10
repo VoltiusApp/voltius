@@ -8,6 +8,7 @@ use crate::{
     Protocol, Rect, Screen, Security, ServerEvent, Surface, TlsUpgrade,
 };
 use clipboard::Clipboard;
+use futures_util::future::BoxFuture;
 use input::Inputs;
 use ironrdp_cliprdr::CliprdrClient;
 use ironrdp_connector::connection_activation::{
@@ -15,15 +16,16 @@ use ironrdp_connector::connection_activation::{
 };
 use ironrdp_connector::sspi::{self, generator::NetworkRequest};
 use ironrdp_connector::{
-    general_err, BitmapConfig, ClientConnector, ClientConnectorState, Config, ConnectionOutcome,
-    ConnectorError, ConnectorErrorKind, ConnectorResult, Credentials, DesktopSize, ServerName,
+    general_err, AudioPlaybackMode, BitmapConfig, ClientConnector, ClientConnectorState, Config,
+    ConnectionOutcome, ConnectorError, ConnectorErrorKind, ConnectorResult, Credentials,
+    DesktopSize, ServerName,
 };
 use ironrdp_core::WriteBuf;
 use ironrdp_displaycontrol::client::DisplayControlClient;
 use ironrdp_displaycontrol::pdu::MonitorLayoutEntry;
 use ironrdp_dvc::DrdynvcClient;
 use ironrdp_graphics::image_processing::PixelFormat;
-use ironrdp_pdu::gcc::{ConnectionType, KeyboardType};
+use ironrdp_pdu::gcc::{ConnectionType, KeyboardType, RdpVersion};
 use ironrdp_pdu::geometry::InclusiveRectangle;
 use ironrdp_pdu::input::InputEventPdu;
 use ironrdp_pdu::nego::{FailureCode, SecurityProtocol};
@@ -38,6 +40,7 @@ use ironrdp_session::image::DecodedImage;
 use ironrdp_session::{
     ActiveStage, ActiveStageBuilder, ActiveStageOutput, GracefulDisconnectReason, SessionError,
 };
+use ironrdp_tokio::bytes::BytesMut;
 use ironrdp_tokio::{FramedWrite as _, MovableTokioFramed};
 use std::fmt::Display;
 use std::mem;
@@ -337,7 +340,7 @@ impl Protocol for Rdp {
         loop {
             let mut out = Vec::new();
             tokio::select! {
-                pdu = self.framed.read_pdu() => {
+                pdu = read_pdu(&mut self.framed) => {
                     let (action, frame) = pdu?;
                     self.received(&screen, action, &frame, &mut out).await?;
                     if !resizable && self.stage.display_control_ready() == Some(true) {
@@ -370,6 +373,7 @@ impl Protocol for Rdp {
     }
 }
 
+#[allow(deprecated)]
 fn config(login: &Login<'_>, (width, height): (u16, u16)) -> Result<Config, DesktopError> {
     let password = login.password.clone().unwrap_or_default();
     let codecs = client_codecs_capabilities(&[]).map_err(protocol)?;
@@ -404,6 +408,7 @@ fn config(login: &Login<'_>, (width, height): (u16, u16)) -> Result<Config, Desk
         enable_server_pointer: true,
         request_data: None,
         enable_audio_playback: false,
+        audio_playback_mode: Some(AudioPlaybackMode::Disabled),
         enable_audio_capture: false,
         compression_type: Some(CompressionType::Rdp61),
         pointer_software_rendering: false,
@@ -416,6 +421,7 @@ fn config(login: &Login<'_>, (width, height): (u16, u16)) -> Result<Config, Desk
         device_scale_factor: None,
         monitor_extended_layout: None,
         relative_mouse_input: false,
+        rdp_version: RdpVersion::V5_PLUS,
         hardware_id: None,
         license_cache: None,
         timezone_info: TimezoneInfo::default(),
@@ -436,11 +442,18 @@ fn server_public_key(certificate: &[u8]) -> Result<Vec<u8>, DesktopError> {
     Ok(key.raw_bytes().to_vec())
 }
 
-async fn send(framed: &mut Framed, out: &[u8]) -> Result<(), DesktopError> {
-    if !out.is_empty() {
-        framed.write_all(out).await?;
-    }
-    Ok(())
+// Boxed: rustc cannot prove the GAT-based IronRDP futures Send inside `Protocol::run`.
+fn read_pdu(framed: &mut Framed) -> BoxFuture<'_, std::io::Result<(Action, BytesMut)>> {
+    Box::pin(framed.read_pdu())
+}
+
+fn send<'a>(framed: &'a mut Framed, out: &'a [u8]) -> BoxFuture<'a, Result<(), DesktopError>> {
+    Box::pin(async move {
+        if !out.is_empty() {
+            framed.write_all(out).await?;
+        }
+        Ok(())
+    })
 }
 
 fn rect(region: &InclusiveRectangle) -> Rect {
