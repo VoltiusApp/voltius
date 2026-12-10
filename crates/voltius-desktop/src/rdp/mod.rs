@@ -18,7 +18,7 @@ use ironrdp_connector::sspi::{self, generator::NetworkRequest};
 use ironrdp_connector::{
     general_err, AudioPlaybackMode, BitmapConfig, ClientConnector, ClientConnectorState, Config,
     ConnectionOutcome, ConnectorError, ConnectorErrorKind, ConnectorResult, Credentials,
-    DesktopSize, ServerName,
+    DesktopSize, Sequence, ServerName,
 };
 use ironrdp_core::WriteBuf;
 use ironrdp_displaycontrol::client::DisplayControlClient;
@@ -251,7 +251,7 @@ impl Rdp {
         let mut sequence = self.activation.create();
         let mut buf = WriteBuf::new();
         loop {
-            ironrdp_tokio::single_sequence_step(&mut self.framed, &mut sequence, &mut buf)
+            step(&mut self.framed, &mut sequence, &mut buf)
                 .await
                 .map_err(refused)?;
             let ConnectionActivationState::Finalized {
@@ -445,6 +445,14 @@ fn server_public_key(certificate: &[u8]) -> Result<Vec<u8>, DesktopError> {
 // Boxed: rustc cannot prove the GAT-based IronRDP futures Send inside `Protocol::run`.
 fn read_pdu(framed: &mut Framed) -> BoxFuture<'_, std::io::Result<(Action, BytesMut)>> {
     Box::pin(framed.read_pdu())
+}
+
+fn step<'a>(
+    framed: &'a mut Framed,
+    sequence: &'a mut dyn Sequence,
+    buf: &'a mut WriteBuf,
+) -> BoxFuture<'a, ConnectorResult<()>> {
+    Box::pin(ironrdp_tokio::single_sequence_step(framed, sequence, buf))
 }
 
 fn send<'a>(framed: &'a mut Framed, out: &'a [u8]) -> BoxFuture<'a, Result<(), DesktopError>> {
