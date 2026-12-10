@@ -128,7 +128,7 @@ mod tests {
         let prompt = answering(|| ConflictAction::Abort, Arc::clone(&seen));
         let err = upgrade(&leaf, &store, Some(prompt)).await.unwrap_err();
         assert!(err.to_string().contains("aborted"), "{err}");
-        let asked = seen.lock().unwrap();
+        let asked = seen.lock().unwrap().clone();
         assert_eq!(asked.len(), 1);
         assert_eq!(asked[0].new_fingerprint, tls_fingerprint(&leaf.cert));
         let pins = store.fingerprints_for("127.0.0.1", PORT).await;
