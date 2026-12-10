@@ -18,6 +18,10 @@ fn decrypt_password(secret: &[u8], encrypted: &str) -> Option<String> {
     let data = STANDARD.decode(encrypted.trim()).ok()?;
     let plain = cbc_decrypt::<des::TdesEde3>(secret.get(..24)?, secret.get(24..32)?, &data)?;
     let end = plain.iter().position(|&b| b == 0).unwrap_or(plain.len());
+    // 3DES-CBC has no integrity check: only Remmina's zero padding tells a wrong secret apart.
+    if plain.len() - end > 8 || plain[end..].iter().any(|&b| b != 0) {
+        return None;
+    }
     String::from_utf8(plain[..end].to_vec())
         .ok()
         .filter(|p| !p.is_empty())

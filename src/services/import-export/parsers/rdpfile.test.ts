@@ -37,6 +37,8 @@ describe(".rdp file import", () => {
     const bundle = bundleFromRdpFile(rdp("full address:s:win.example.com", "gatewayhostname:s:gw.example.com", "gatewayusagemethod:i:1"));
     expect(bundle.connections).toHaveLength(1);
     expect(bundle.notices).toEqual([{ kind: "gateway", text: "gw.example.com" }]);
+    const unused = bundleFromRdpFile(rdp("full address:s:win.example.com", "gatewayhostname:s:gw.example.com", "gatewayusagemethod:i:0"));
+    expect(unused.notices ?? []).toEqual([]);
   });
 
   it("routes pasted text with the file name to the RDP importer", async () => {

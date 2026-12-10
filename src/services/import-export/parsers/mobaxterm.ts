@@ -98,7 +98,7 @@ export async function extractMobaXtermBundle(): Promise<ExportBundle> {
   for (const c of connections) {
     if (c.auth_type === "key" || c.connection_type === "vnc") continue;
     const savedUser = c.rdp?.domain ? `${c.rdp.domain}\\${c.username}` : c.username;
-    const pw = snap.passwords[`${c.username}@${c.host}`] || snap.passwords[`${savedUser}@${c.host}`];
+    const pw = snap.passwords[`${savedUser}@${c.host}`] || snap.passwords[`${c.username}@${c.host}`];
     if (pw) c.password = pw;
   }
 

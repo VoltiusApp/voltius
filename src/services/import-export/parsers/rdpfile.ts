@@ -18,7 +18,7 @@ export function bundleFromRdpFile(text: string, fileName?: string): ExportBundle
   const s = settingsOf(text);
   const { host, port } = splitHostPort(s.get("full address") ?? "");
   if (!host) return importedBundle({});
-  const gateway = s.get("gatewayhostname");
+  const gateway = ["0", "4"].includes(s.get("gatewayusagemethod") ?? "") ? undefined : s.get("gatewayhostname");
   const notices: ImportNotice[] = gateway ? [{ kind: "gateway", text: gateway }] : [];
   const connection = desktopConnection("rdp", {
     name: fileName?.replace(/\.rdp$/i, "") || host,

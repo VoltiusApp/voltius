@@ -504,7 +504,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
               title={c.name || address}
               sub={serial ? address : [
                 address,
-                c.username,
+                c.rdp?.domain && c.username ? `${c.rdp.domain}\\${c.username}` : c.username,
                 ...(c.jump_hosts?.length ? [t("importExport.import.viaJump", {
                   hosts: c.jump_hosts.map((j) => bundle.connections.find((x) => x._eid === j._connection_eid)?.name ?? j.host).join(", "),
                 })] : []),
