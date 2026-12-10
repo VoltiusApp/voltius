@@ -93,6 +93,17 @@ export function preloadIcons() {
         height: 256,
         body: '<defs><linearGradient id="scrt-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f3f3"/><stop offset="1" stop-color="#c6c6c6"/></linearGradient><linearGradient id="scrt-t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#acd7ff"/><stop offset="1" stop-color="#4f84e6"/></linearGradient><linearGradient id="scrt-l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbfbfb"/><stop offset=".55" stop-color="#d9d9d9"/><stop offset="1" stop-color="#9a9a9a"/></linearGradient></defs><rect x="8" y="8" width="220" height="194" rx="4" fill="url(#scrt-f)" stroke="#8a8a8a" stroke-width="3"/><path d="M25 25h183v28H53v124H25z" fill="url(#scrt-t)" stroke="#7d7d7d" stroke-width="2"/><rect x="53" y="53" width="155" height="124" fill="#fff"/><path d="M53 177V53h155" fill="none" stroke="#3f3f3f" stroke-width="4"/><rect x="64" y="80" width="7" height="12" fill="#7a7a7a"/><rect x="80" y="102" width="170" height="142" rx="3" fill="#dcdcdc" stroke="#555" stroke-width="3"/><rect x="93" y="114" width="145" height="119" fill="#303030" stroke="#9c9c9c" stroke-width="2"/><rect x="113" y="127" width="9" height="15" fill="#f5e400" stroke="#8c7f00" stroke-width="1.5"/><path d="M93.4 144.7A42 42 0 1 0 15.6 173.0" fill="none" stroke="#505050" stroke-width="24"/><path d="M93.4 144.7A42 42 0 1 0 15.6 173.0" fill="none" stroke="url(#scrt-l)" stroke-width="17"/><path d="M89.0 173.8L119.8 174.3A58 58 0 1 1 89.6 143.0Z" fill="url(#scrt-l)" stroke="#505050" stroke-width="3" stroke-linejoin="round"/><circle cx="69" cy="201" r="33" fill="#e7e7e7" stroke="#a5a5a5" stroke-width="3"/><circle cx="67" cy="193" r="11" fill="#111"/><path d="M61 197l17 29 8-5-15-28z" fill="#111"/>',
       },
+      // Remmina's app icon (data/desktop/scalable/apps/org.remmina.Remmina.svg, GPL-2.0-or-later), without its shadows.
+      remmina: {
+        left: 2.84,
+        top: 1.78,
+        width: 59.28,
+        height: 59.28,
+        body: '<g transform="translate(-130.05163 -144.32544)"><circle cx="162.52977" cy="175.74524" r="29.633333" fill="#f6f4ef"/><g transform="matrix(0.66107098 0 0 0.66107098 137.13009 150.39924)"><polygon fill="#20aa73" points="20.618,17.742 20.618,26.923 29.549,32.877 20.618,38.831 20.618,48.012 43.32,32.877"/><polygon fill="#4a93dd" points="55.388,59.232 55.388,50.051 46.457,44.097 55.388,38.143 55.388,28.962 32.685,44.097"/><path fill="#20aa73" d="m64.776 23.074c2.632 4.509 4.147 9.75 4.147 15.348 0 16.845-13.656 30.5-30.5 30.5-9.922 0-18.734-4.741-24.304-12.077L7.53 61.238c7.005 9.461 18.243 15.607 30.892 15.607 21.186 0 38.423-17.236 38.423-38.423 0-7.215-2.002-13.97-5.476-19.744z"/><path fill="#4a93dd" d="m7.922 38.423c0-16.845 13.656-30.5 30.5-30.5 9.826 0 18.561 4.652 24.139 11.868l6.596-4.397C62.142 6.053 50.976 0 38.423 0 17.236 0 0 17.236 0 38.423c0 7.12 1.954 13.789 5.343 19.513l6.594-4.396C9.387 49.083 7.922 43.925 7.922 38.423z"/></g></g>',
+      },
+      rdp: {
+        body: '<rect width="21" height="21" x="1.5" y="1.5" fill="#0078d4" rx="4.5"/><path fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m7.5 18.5l4.6-4.4l-4.6-4.4m9-4.2l-4.6 4.4l4.6 4.4"/>',
+      },
       windows: {
         body: '<path fill="currentColor" d="M3 3h8.5v8.5H3zm9.5 0H21v8.5h-8.5zM3 12.5h8.5V21H3zm9.5 0H21V21h-8.5z"/>',
       },
