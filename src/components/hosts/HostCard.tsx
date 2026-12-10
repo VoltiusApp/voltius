@@ -37,6 +37,7 @@ import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, 
 import { EnvironmentPill, HostPill } from "@/components/shared/HostPill";
 import { openWebHost } from "@/services/webHost";
 import { notifyError } from "@/utils/notifyError";
+import { newerVersionReason as newerVersionReasonOf } from "@/services/unsupportedHost";
 import { ManagedBadge } from "@/components/sshConfig/ManagedHost";
 import { useAnyManaged, useManagedAlias } from "@/stores/sshConfigStore";
 import { detach } from "@/services/sshConfig/link";
@@ -92,20 +93,22 @@ function HostCardBody({
   const hasShell = !isSerial && opensTerminal(connection);
   const protocol = protocolLabel(connection);
   const contributions = useUIContributions("connection.contextMenu", connection);
-  const canConnect = useCanConnect(connection);
+  const newerVersionReason = newerVersionReasonOf(connection);
+  const canConnect = useCanConnect(connection) && !newerVersionReason;
+  const canEditForm = canEdit && !newerVersionReason;
   const credential = useCredentialPlan(connection);
   const connectAs = useConnectAsMenuItem(connection, credential, () => onConnect(connection));
   const shownUsername = effectiveUsername(connection, credential.plan);
   const preview = isDb ? databasePreview(connection) : { user: shownUsername, target: connection.host };
   const viewOnly = usePreviewLevel("connection", connection.id) === "view";
   const cannotEditReason = useLackReason("edit");
-  const connectTitle = viewOnly ? t("members.viewAs.level.view") : !canConnect ? t("common.error.connectNotAllowed") : fileOnly ? t("hosts.card.openFilesTitle") : isWeb ? t("hosts.card.openWebTitle") : isDb ? t("database.card.openTitle") : t("hosts.card.connectTitle");
+  const connectTitle = viewOnly ? t("members.viewAs.level.view") : newerVersionReason ?? (!canConnect ? t("common.error.connectNotAllowed") : fileOnly ? t("hosts.card.openFilesTitle") : isWeb ? t("hosts.card.openWebTitle") : isDb ? t("database.card.openTitle") : t("hosts.card.connectTitle"));
   const connectDisabled = !canConnect || viewOnly;
   const editButton = (reveal: boolean) => (
     <CardActionButton
       icon="lucide:pencil"
-      title={canEdit ? t("common.action.edit") : cannotEditReason}
-      disabled={!canEdit}
+      title={canEditForm ? t("common.action.edit") : newerVersionReason ?? cannotEditReason}
+      disabled={!canEditForm}
       reveal={reveal}
       onClick={() => onEdit(connection)}
     />
@@ -186,7 +189,7 @@ function HostCardBody({
   const managedAlias = useManagedAlias(connection.id);
   const anyManaged = useAnyManaged();
   const contextMenuItems: ContextMenuItem[] = [
-    ...(canEdit ? [{ label: t("common.action.edit"), icon: "lucide:pencil", onClick: () => onEdit(connection), shortcut: "E" }] : []),
+    ...(canEdit ? [{ label: t("common.action.edit"), icon: "lucide:pencil", onClick: () => onEdit(connection), shortcut: "E", disabledReason: newerVersionReason }] : []),
     ...rename.menuItems,
     ...(isWeb ? [{ label: t("hosts.card.openWebWindow"), icon: "lucide:app-window", onClick: () => void openWebHost(connection).catch(notifyError) }] : []),
     ...(!isSerial && hasFileBrowser(connection) ? [{ label: t("hosts.card.openInSftp"), icon: SFTP_ICON, onClick: () => useUIStore.getState().openSftpWith(connection.id) }] : []),
@@ -217,6 +220,7 @@ function HostCardBody({
       connectShortcut: "↩",
       duplicateShortcut: "D",
       onConnect: canConnect ? () => onConnect(connection) : undefined,
+      newerVersionReason,
       connectAs,
       onDuplicate: () => onDuplicate(connection),
       onCreateShortcut: () => void createHostShortcut(connection),

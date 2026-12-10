@@ -17,6 +17,7 @@ import { managedOwnedOf } from "@/stores/sshConfigStore";
 import { keepOwned } from "@/services/sshConfig/hostFields";
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
 import { useHostMuxStore } from "@/stores/hostMuxStore";
+import { newerConnectionFields } from "@/utils/newerConnectionFields";
 
 /** "linux" is detection's fallback for an unrecognised OS, so it never replaces a saved distro. */
 export function detectionChangesDistro(saved: string | undefined, detected: string): boolean {
@@ -66,6 +67,7 @@ export function connectionFromForm(
 ): Connection {
   const { id, now, prev } = base;
   return {
+    ...newerConnectionFields(prev),
     ...data,
     id,
     name: data.name,

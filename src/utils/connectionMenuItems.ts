@@ -30,6 +30,8 @@ export interface ConnectionMenuOptions {
   extras?: ContextMenuItem[];
   /** Translation function, called at render time (no caching) */
   t: TFunction;
+  /** Set for a host type from a newer version: Connect, Duplicate and the vault moves stay visible but greyed out. */
+  newerVersionReason?: string;
 }
 
 export function buildConnectionMenuItems({
@@ -51,15 +53,16 @@ export function buildConnectionMenuItems({
   onDelete,
   extras = [],
   t,
+  newerVersionReason,
 }: ConnectionMenuOptions): ContextMenuItem[] {
   return [
-    ...(onConnect ? [{ label: t("common.action.connect"), icon: "lucide:terminal", onClick: onConnect, shortcut: connectShortcut }] : []),
+    ...(onConnect || newerVersionReason ? [{ label: t("common.action.connect"), icon: "lucide:terminal", onClick: onConnect, shortcut: connectShortcut, disabledReason: newerVersionReason }] : []),
     ...(onConnect && connectAs ? [connectAs] : []),
-    ...(canEdit && onDuplicate ? [{ label: t("common.action.duplicate"), icon: "lucide:copy", onClick: onDuplicate, shortcut: duplicateShortcut }] : []),
+    ...(canEdit && onDuplicate ? [{ label: t("common.action.duplicate"), icon: "lucide:copy", onClick: onDuplicate, shortcut: duplicateShortcut, disabledReason: newerVersionReason }] : []),
     ...(onConnect && onCreateShortcut && !isMobileShell() ? [{ label: t("hosts.shortcut.create"), icon: "lucide:monitor-down", onClick: onCreateShortcut }] : []),
     ...extras,
     ...contributions.map((a, i) => ({ ...a, divider: i === 0 })),
-    ...vaultMenuItems(vaults, canEdit, onMoveToVault, onCopyToVault, t),
+    ...vaultMenuItems(vaults, canEdit, onMoveToVault, onCopyToVault, t, newerVersionReason),
     {
       ...objectSyncItem(isSynced, t),
       onClick: onToggleSync,

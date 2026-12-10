@@ -22,10 +22,10 @@ fn non_empty(s: String) -> Option<String> {
 /// Database settings are kept for database connections only; loading relies on that to
 /// repair the connections an older build turned into SSH (`migrate_lost_database_type`).
 fn database_settings(
-    kind: ConnectionType,
+    kind: &ConnectionType,
     settings: Option<DatabaseSettings>,
 ) -> Option<DatabaseSettings> {
-    settings.filter(|_| kind == ConnectionType::Database)
+    settings.filter(|_| *kind == ConnectionType::Database)
 }
 
 /// Builds an updated `Connection` by applying `data` on top of `existing`.
@@ -38,6 +38,7 @@ fn database_settings(
 /// `vault_id` falls back to the existing vault when absent from the form.
 fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -> Connection {
     let vault_id = data.vault_id.unwrap_or_else(|| existing.vault_id.clone());
+    let database = database_settings(&data.connection_type, data.database);
     Connection {
         id: existing.id.clone(),
         name: data.name,
@@ -83,13 +84,14 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         ftp_secure: data.ftp_secure,
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
-        database: database_settings(data.connection_type, data.database),
+        database,
         notes: data.notes,
         created_at: existing.created_at.clone(),
         last_used_at: existing.last_used_at.clone(),
         updated_at: existing.updated_at.clone(), // caller sets this after clock bumps
         deleted_at: None,
         clocks: existing.clocks.clone(),
+        extra: existing.extra.clone(),
     }
 }
 
@@ -178,6 +180,7 @@ fn build_connection(
     let now = now.to_string();
     let clocks = initial_clocks(&now);
     let vault_id = requested_vault(&data.vault_id)[0].clone();
+    let database = database_settings(&data.connection_type, data.database);
     Connection {
         id,
         name: data.name,
@@ -227,9 +230,10 @@ fn build_connection(
         ftp_secure: data.ftp_secure,
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
-        database: database_settings(data.connection_type, data.database),
+        database,
         notes: data.notes,
         clocks,
+        extra: Default::default(),
     }
 }
 
@@ -400,6 +404,7 @@ mod tests {
             updated_at: "2026-01-01T00:00:00Z".into(),
             deleted_at: None,
             clocks: HashMap::new(),
+            extra: Default::default(),
         }
     }
 
@@ -562,6 +567,24 @@ mod tests {
         assert!(merged.agent_forwarding);
         assert!(merged.pinned);
         assert_eq!(merged.notes, Some("new note".to_string()));
+    }
+
+    #[test]
+    fn merge_keeps_a_newer_type_and_its_fields() {
+        let mut existing = sample_connection();
+        existing.connection_type = ConnectionType::Other("rdp".into());
+        existing
+            .extra
+            .insert("rdp".into(), serde_json::json!({ "domain": "CORP" }));
+        let mut form = sample_form();
+        form.connection_type = existing.connection_type.clone();
+
+        let mut merged = merge_form_into_connection(&existing, form);
+        bump_changed_clocks(&existing, &mut merged, "2026-02-02T00:00:00Z");
+
+        assert_eq!(merged.connection_type, ConnectionType::Other("rdp".into()));
+        assert_eq!(merged.extra, existing.extra);
+        assert!(!merged.clocks.contains_key("connection_type"));
     }
 
     #[test]

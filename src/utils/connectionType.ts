@@ -1,5 +1,14 @@
-import type { Connection, DatabaseSettings } from "@/types";
+import type { Connection, ConnectionType, DatabaseSettings } from "@/types";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
+
+const SUPPORTED_TYPES = new Set<string>(Object.keys({
+  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true,
+} satisfies Record<ConnectionType, true>));
+
+/** False for a host type saved by a newer version: it can't be opened or copied here. */
+export function isSupportedConnectionType(c: Pick<Connection, "connection_type">): boolean {
+  return !c.connection_type || SUPPORTED_TYPES.has(c.connection_type);
+}
 
 export function isFileOnlyProtocol(c: Pick<Connection, "connection_type">): boolean {
   return c.connection_type === "ftp" || c.connection_type === "webdav";
@@ -15,12 +24,12 @@ export function isDatabaseProtocol(c: Pick<Connection, "connection_type">): bool
 }
 
 export function opensTerminal(c: Pick<Connection, "connection_type">): boolean {
-  return !isFileOnlyProtocol(c) && !isWebProtocol(c) && !isDatabaseProtocol(c);
+  return isSupportedConnectionType(c) && !isFileOnlyProtocol(c) && !isWebProtocol(c) && !isDatabaseProtocol(c);
 }
 
 /** Serial hosts are ruled out by each caller, which tells them apart differently. */
 export function hasFileBrowser(c: Pick<Connection, "connection_type">): boolean {
-  return !isWebProtocol(c) && !isDatabaseProtocol(c);
+  return isSupportedConnectionType(c) && !isWebProtocol(c) && !isDatabaseProtocol(c);
 }
 
 type DatabaseHost = Pick<Connection, "host"> & { database?: Pick<DatabaseSettings, "engine" | "database" | "sqlite_path"> };
@@ -54,7 +63,9 @@ export function protocolLabel(c: Pick<Connection, "connection_type" | "ftp_secur
     case "webdav": return "WebDAV";
     case "web": return c.web_secure ? "HTTPS" : "HTTP";
     case "database": return c.database ? DATABASE_ENGINE[c.database.engine].short : "DB";
-    default: return "SSH";
+    case "ssh":
+    case undefined: return "SSH";
+    default: return String(c.connection_type).toUpperCase();
   }
 }
 

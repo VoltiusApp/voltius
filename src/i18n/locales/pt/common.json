@@ -94,6 +94,7 @@
       "invalidSessionKey": "A chave da sessão deve ter 32 bytes",
       "sessionExpired": "Sessão expirada — faça login novamente",
       "connectNotAllowed": "Você não tem permissão para conectar a este host",
+      "hostNeedsNewerVersion": "Este host requer uma versão mais recente do Voltius",
       "vaultLocked": "Cofre está trancado",
       "vaultUnreadable": "O cofre deste dispositivo não pode ser aberto com sua chave",
       "identityUnproven": "Este dispositivo não pôde verificar suas chaves de conta. Saia e entre novamente com sua senha mestre.",

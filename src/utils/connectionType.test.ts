@@ -1,7 +1,29 @@
 import { describe, it, expect } from "vitest";
 import {
-  databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isWebProtocol, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
+  databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isSupportedConnectionType, isWebProtocol, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
 } from "./connectionType";
+import type { ConnectionType } from "@/types";
+
+describe("a host type from a newer version", () => {
+  const rdp = { connection_type: "rdp" as ConnectionType };
+
+  it("is not supported, opens no terminal and has no file browser", () => {
+    expect(isSupportedConnectionType(rdp)).toBe(false);
+    expect(opensTerminal(rdp)).toBe(false);
+    expect(hasFileBrowser(rdp)).toBe(false);
+  });
+
+  it("is labelled with its own name, not SSH", () => {
+    expect(protocolLabel(rdp)).toBe("RDP");
+  });
+
+  it("leaves every known type and a missing one supported", () => {
+    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", undefined] as const) {
+      expect(isSupportedConnectionType({ connection_type })).toBe(true);
+    }
+    expect(isSupportedConnectionType({ connection_type: "toString" as ConnectionType })).toBe(false);
+  });
+});
 
 describe("isFileOnlyProtocol", () => {
   it("is true for FTP and WebDAV only", () => {

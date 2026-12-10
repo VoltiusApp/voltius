@@ -94,6 +94,7 @@
       "invalidSessionKey": "La clé de session doit faire 32 octets",
       "sessionExpired": "Session expirée — veuillez vous reconnecter",
       "connectNotAllowed": "Vous n'avez pas l'autorisation de vous connecter à cet hôte",
+      "hostNeedsNewerVersion": "Cet hôte nécessite une version plus récente de Voltius",
       "vaultLocked": "Le coffre est verrouillé",
       "vaultUnreadable": "Le coffre de cet appareil ne peut pas être ouvert avec votre clé",
       "identityUnproven": "Cet appareil n'a pas pu vérifier les clés de votre compte. Déconnectez-vous puis reconnectez-vous avec votre mot de passe principal.",
