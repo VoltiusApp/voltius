@@ -12,7 +12,7 @@ import { DesktopToolbar } from "./DesktopToolbar";
 
 const toolbar = (over: Partial<Parameters<typeof DesktopToolbar>[0]> = {}) => {
   const props = {
-    compact: false, scale: "fit" as const, canResize: false, viewOnly: false, fullscreen: false, keyboardOpen: false,
+    compact: false, superKey: true, scale: "fit" as const, canResize: false, viewOnly: false, fullscreen: false, keyboardOpen: false,
     onKeyboard: vi.fn(), onScale: vi.fn(), onViewOnly: vi.fn(), onCtrlAltDel: vi.fn(), onSuper: vi.fn(), onFullscreen: vi.fn(), onDisconnect: vi.fn(),
     ...over,
   };
@@ -58,12 +58,12 @@ describe("DesktopToolbar", () => {
     expect(props.onViewOnly).toHaveBeenCalledWith(false);
   });
 
-  test("the soft keyboard button is phone-only, shows its state and takes Super's place", () => {
+  test("the soft keyboard button is phone-only and shows its state; Super follows superKey", () => {
     toolbar();
     expect(screen.queryByTitle("desktop.toolbar.keyboardTip")).toBeNull();
     expect(screen.getByTitle("desktop.toolbar.superKeyTip")).toBeTruthy();
     cleanup();
-    const props = toolbar({ compact: true, keyboardOpen: true });
+    const props = toolbar({ compact: true, superKey: false, keyboardOpen: true });
     expect(screen.queryByTitle("desktop.toolbar.superKeyTip")).toBeNull();
     const button = screen.getByTitle("desktop.toolbar.keyboardTip");
     expect(button.getAttribute("aria-pressed")).toBe("true");

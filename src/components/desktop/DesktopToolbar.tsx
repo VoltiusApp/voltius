@@ -4,9 +4,10 @@ import { Pills, type PillOption } from "@/components/shared/Pills";
 import type { DesktopScale } from "@/services/remoteDesktop";
 
 export function DesktopToolbar({
-  compact, scale, canResize, viewOnly, fullscreen, keyboardOpen, onKeyboard, onScale, onViewOnly, onCtrlAltDel, onSuper, onFullscreen, onDisconnect,
+  compact, superKey, scale, canResize, viewOnly, fullscreen, keyboardOpen, onKeyboard, onScale, onViewOnly, onCtrlAltDel, onSuper, onFullscreen, onDisconnect,
 }: {
   compact: boolean;
+  superKey: boolean;
   scale: DesktopScale;
   canResize: boolean;
   viewOnly: boolean;
@@ -52,7 +53,7 @@ export function DesktopToolbar({
         disabled={viewOnly}
         onClick={onCtrlAltDel}
       />
-      {!compact && (
+      {superKey && (
         <ToolbarButton
           compact
           icon="lucide:command"

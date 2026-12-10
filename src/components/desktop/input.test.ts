@@ -283,6 +283,23 @@ describe("softKeyInputs", () => {
     ]);
     expect(softKeyInputs({ erase: 0, text: "1" }, { ctrl: false, alt: true, shift: false })[1]).toEqual(key("Digit1", "1", true));
   });
+
+  it("gives punctuation and space their physical code under a latch so shortcuts match", () => {
+    const ctrl = { ctrl: true, alt: false, shift: false };
+    expect(softKeyInputs({ erase: 0, text: "/" }, ctrl)[1]).toEqual(key("Slash", "/", true));
+    expect(softKeyInputs({ erase: 0, text: " " }, ctrl)[1]).toEqual(key("Space", " ", true));
+  });
+
+  it("puts a latched Ctrl on the first Backspace only", () => {
+    expect(softKeyInputs({ erase: 2, text: "" }, { ctrl: true, alt: false, shift: false })).toEqual([
+      key("ControlLeft", "Control", true), ...tap("Backspace", "Backspace"), key("ControlLeft", "Control", false),
+      ...tap("Backspace", "Backspace"),
+    ]);
+  });
+
+  it("keeps a character whose upper case is two letters", () => {
+    expect(softKeyInputs({ erase: 0, text: "ß" }, { ctrl: false, alt: false, shift: true })[1]).toEqual(key("", "ß", true));
+  });
 });
 
 describe("soft keyboard key events", () => {

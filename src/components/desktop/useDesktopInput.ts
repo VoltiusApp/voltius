@@ -1,7 +1,8 @@
 import { useEffect, useMemo, type RefObject } from "react";
 import type { DesktopInput, DesktopSession } from "@/services/remoteDesktop";
 import { windowOf } from "@/stores/workspaceWindowScope";
-import { InputBatcher, KeyTracker, LockSync, WheelAccumulator, eventCode, rfbButtons, toRemotePoint, typedBySoftKeyboard } from "./input";
+import { takeLatchMods } from "@/stores/modifierLatchStore";
+import { InputBatcher, KeyTracker, LockSync, WheelAccumulator, eventCode, latchedKey, rfbButtons, toRemotePoint, typedBySoftKeyboard } from "./input";
 
 export const claim = (e: Event) => {
   e.preventDefault();
@@ -49,11 +50,22 @@ export function useDesktopInput(
       batcher.flush();
     };
 
+    const latchedUps = new Set<string>();
     const onKey = (track: (code: string, key: string) => DesktopInput[]) => (e: KeyboardEvent) => {
       if (e.currentTarget === keyboard && typedBySoftKeyboard(e)) return;
       claim(e);
       if (e.isComposing || e.key === "Process") return;
-      batcher.push(...syncLocks(e), ...track(eventCode(e.code, e.key), e.key));
+      const code = eventCode(e.code, e.key);
+      if (e.currentTarget === keyboard) {
+        if (e.type === "keyup" && latchedUps.delete(code)) return;
+        const latched = e.type === "keydown" && !e.repeat ? latchedKey(code, e.key, takeLatchMods()) : null;
+        if (latched) {
+          latchedUps.add(code);
+          batcher.push(...latched);
+          return;
+        }
+      }
+      batcher.push(...syncLocks(e), ...track(code, e.key));
     };
     const mouse = (run: (e: PointerEvent) => void) => (e: PointerEvent) => {
       if (e.pointerType !== "touch") run(e);

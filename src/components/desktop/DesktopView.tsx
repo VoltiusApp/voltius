@@ -5,6 +5,7 @@ import {
   type DesktopState,
 } from "@/services/remoteDesktop";
 import { useSessionStore } from "@/stores/sessionStore";
+import { useHardwareKeyboard } from "@/utils/platform";
 import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { WarningNote } from "@/components/shared/VaultUnavailableNote";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
@@ -66,6 +67,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const [fullscreen, setFullscreen] = useState(false);
   const [warningDismissed, setWarningDismissed] = useState(desk.warningDismissed);
   const pageVisible = usePageVisible(doc);
+  const hwKeyboard = useHardwareKeyboard();
   const shown = visible && pageVisible;
   const batcher = useDesktopInput(canvasRef, keyboardRef, desk);
   useDesktopTouch(canvasRef, areaRef, keyboardRef, desk, batcher, scale === "fit", state.width, state.height);
@@ -128,6 +130,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
       )}
       <DesktopToolbar
         compact={compact}
+        superKey={!compact || hwKeyboard}
         scale={scale}
         canResize={state.canResize}
         viewOnly={state.viewOnly}

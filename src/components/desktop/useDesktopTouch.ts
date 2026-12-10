@@ -103,6 +103,8 @@ export function useDesktopTouch(
       unbind();
       observer.disconnect();
       stopHold();
+      batcher.push(...gestures.cancel().flatMap(remote));
+      batcher.flush();
       apply(IDENTITY);
     };
   }, [canvasRef, areaRef, keyboardRef, desk, batcher, fit, remoteWidth, remoteHeight]);

@@ -2,7 +2,7 @@ import { useEffect, useState, type RefObject } from "react";
 import type { DesktopSession } from "@/services/remoteDesktop";
 import { takeLatchMods } from "@/stores/modifierLatchStore";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
-import { NO_MODS, SOFT_KEYBOARD_SENTINEL, softKeyInputs, textDiff, type InputBatcher } from "./input";
+import { SOFT_KEYBOARD_SENTINEL, softKeyInputs, textDiff, type InputBatcher } from "./input";
 import { listen } from "./useDesktopInput";
 
 export function useSoftKeyboard(ref: RefObject<HTMLTextAreaElement | null>, batcher: InputBatcher, desk: DesktopSession) {
@@ -22,7 +22,7 @@ export function useSoftKeyboard(ref: RefObject<HTMLTextAreaElement | null>, batc
       const diff = textDiff(prev, field.value);
       prev = field.value;
       if ((diff.erase || diff.text) && !desk.state.viewOnly) {
-        batcher.push(...softKeyInputs(diff, diff.text ? takeLatchMods() : NO_MODS));
+        batcher.push(...softKeyInputs(diff, takeLatchMods()));
       }
       // A composing IME still owns the field's text; resetting it now would drop the word.
       if (!composing) reset();

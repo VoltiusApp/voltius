@@ -74,18 +74,34 @@ export function textDiff(prev: string, next: string): TextDiff {
   return { erase: a.length - i, text: b.slice(i).join("") };
 }
 
-function typedChar(ch: string, mods: Mods): KeyInput[] {
-  if (ch === "\n") return specialKeyInputs("Enter", mods);
-  if (!mods.ctrl && !mods.alt && !mods.shift) return keyChord([["", ch]]);
-  const code = /^[a-z]$/i.test(ch) ? `Key${ch.toUpperCase()}` : /^[0-9]$/.test(ch) ? `Digit${ch}` : "";
-  return keyChord(withMods([[code, mods.shift ? ch.toUpperCase() : ch]], mods));
+const PUNCTUATION_CODES: Record<string, string> = {
+  " ": "Space", "-": "Minus", "=": "Equal", "[": "BracketLeft", "]": "BracketRight", "\\": "Backslash",
+  ";": "Semicolon", "'": "Quote", "`": "Backquote", ",": "Comma", ".": "Period", "/": "Slash",
+};
+
+const hasMods = (mods: Mods) => mods.ctrl || mods.alt || mods.shift;
+
+// RDP sends a code-less key as a Unicode event, which Windows never matches against shortcuts.
+function physicalCode(ch: string): string {
+  if (/^[a-z]$/i.test(ch)) return `Key${ch.toUpperCase()}`;
+  if (/^[0-9]$/.test(ch)) return `Digit${ch}`;
+  return PUNCTUATION_CODES[ch] ?? "";
 }
 
-/** Latched modifiers apply to the first typed character only. */
+function typedChar(ch: string, mods: Mods): KeyInput[] {
+  if (ch === "\n") return specialKeyInputs("Enter", mods);
+  if (!hasMods(mods)) return keyChord([["", ch]]);
+  const upper = ch.toUpperCase();
+  return keyChord(withMods([[physicalCode(ch), mods.shift && [...upper].length === 1 ? upper : ch]], mods));
+}
+
+export const latchedKey = (code: string, key: string, mods: Mods): KeyInput[] | null =>
+  hasMods(mods) ? keyChord(withMods([[code, key]], mods)) : null;
+
+/** Latched modifiers apply to the first key sent only, an erase or a character. */
 export function softKeyInputs({ erase, text }: TextDiff, mods: Mods): KeyInput[] {
-  const out = Array.from({ length: erase }, () => specialKeyInputs("Backspace", NO_MODS)).flat();
-  [...text].forEach((ch, i) => out.push(...typedChar(ch, i ? NO_MODS : mods)));
-  return out;
+  const erases = Array.from({ length: erase }, (_, i) => specialKeyInputs("Backspace", i ? NO_MODS : mods));
+  return [...erases.flat(), ...[...text].flatMap((ch, i) => typedChar(ch, erase || i ? NO_MODS : mods))];
 }
 
 const MODIFIER_CODES = new Set([
