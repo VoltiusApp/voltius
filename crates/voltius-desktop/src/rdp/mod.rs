@@ -116,9 +116,9 @@ impl Rdp {
         .with_static_channel(DrdynvcClient::new().with_dynamic_channel(display));
         let mut framed = Framed::new(stream);
         let begun = bounded(timeout, async {
-            ironrdp_tokio::connect_begin(&mut framed, &mut connector)
-                .await
-                .map_err(refused)
+            let begin: BoxFuture<'_, _> =
+                Box::pin(ironrdp_tokio::connect_begin(&mut framed, &mut connector));
+            begin.await.map_err(refused)
         })
         .await?;
         let nla = matches!(
@@ -144,18 +144,20 @@ impl Rdp {
         let upgraded = ironrdp_tokio::mark_as_upgraded(begun, &mut connector);
         let mut framed = Framed::new(secured.stream);
         let connected = bounded(timeout, async {
-            ironrdp_tokio::connect_finalize(
+            let mut kdc = NoKdc;
+            let finalize: BoxFuture<'_, _> = Box::pin(ironrdp_tokio::connect_finalize(
                 upgraded,
                 connector,
                 &mut framed,
-                &mut NoKdc,
+                &mut kdc,
                 ServerName::new(server),
                 public_key,
                 None,
-            )
-            .await
-            .and_then(ConnectionOutcome::into_connected)
-            .map_err(refused)
+            ));
+            finalize
+                .await
+                .and_then(ConnectionOutcome::into_connected)
+                .map_err(refused)
         })
         .await?;
         let stage = ActiveStageBuilder {
