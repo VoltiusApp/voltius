@@ -118,7 +118,7 @@ export const IMPORTERS: Importer[] = [
   {
     key: "remmina",
     label: "Remmina",
-    icon: "lucide:monitor",
+    icon: "custom:remmina",
     subKey: "importExport.importers.remmina.sub",
     fileAccept: ".remmina",
     hintKey: "importExport.importers.remmina.hint",
@@ -130,7 +130,7 @@ export const IMPORTERS: Importer[] = [
   {
     key: "rdpfile",
     label: "RDP file",
-    icon: "lucide:monitor",
+    icon: "custom:rdp",
     subKey: "importExport.importers.rdpfile.sub",
     fileAccept: ".rdp",
     hintKey: "importExport.importers.rdpfile.hint",
