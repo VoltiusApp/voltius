@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 
 pub fn env(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.to_owned())
@@ -18,6 +18,31 @@ pub fn run_duration() -> Duration {
 
 pub fn dbg_err<E: Debug>(e: E) -> anyhow::Error {
     anyhow::anyhow!("{e:?}")
+}
+
+pub async fn tls_fetch(host: &str, rx: Arc<AtomicU64>) -> anyhow::Result<()> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+    let config = rustls::ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let tcp = tokio::net::TcpStream::connect((host, 443)).await?;
+    let mut tls = tokio_rustls::TlsConnector::from(Arc::new(config))
+        .connect(rustls::pki_types::ServerName::try_from(host.to_owned())?, Counted::new(tcp, rx))
+        .await?;
+    tls.write_all(format!("HEAD / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").as_bytes())
+        .await?;
+    let mut buf = Vec::new();
+    let _ = tls.read_to_end(&mut buf).await;
+    anyhow::ensure!(buf.starts_with(b"HTTP/"), "no HTTP response");
+    Ok(())
+}
+
+// Env-gated so every probe links the same TLS stack as baseline.
+pub async fn shared_tls_path() {
+    if let Ok(host) = std::env::var("SHARED_TLS_HOST") {
+        let _ = tls_fetch(&host, Arc::default()).await;
+    }
 }
 
 pub struct Counted<S> {
@@ -192,6 +217,7 @@ impl Stats {
             ("cpu_total_s", opt(end.cpu_s.map(|c| format!("{c:.3}")))),
             ("cpu_session_s", opt(session_cpu)),
         ];
+        fields.push(("scenario", quote(&env("SCENARIO", "active"))));
         fields.extend(extra.iter().map(|(k, v)| (*k, quote(v))));
         let body: Vec<String> = fields.iter().map(|(k, v)| format!("\"{k}\":{v}")).collect();
         println!("{{{}}}", body.join(","));

@@ -83,11 +83,31 @@ jobs:
           RDP_USER: spike
         run: |
           r=out/results.jsonl
-          ./target/release/baseline >> $r || true
-          VNC_ENCODING=tight ./target/release/vnc_probe >> $r || true
-          VNC_ENCODING=zrle ./target/release/vnc_probe >> $r || true
-          RDP_SECURITY=tls RDP_CODECS=none ./target/release/rdp_probe >> $r || true
-          RDP_SECURITY=tls RDP_CODECS=remotefx ./target/release/rdp_probe >> $r || true
+          probe() { "$@" >> $r || true; }
+          all_probes() {
+            probe env VNC_ENCODING=tight ./target/release/vnc_probe
+            probe env VNC_ENCODING=zrle ./target/release/vnc_probe
+            probe env RDP_SECURITY=tls RDP_CODECS=none ./target/release/rdp_probe
+            probe env RDP_SECURITY=tls RDP_CODECS=remotefx ./target/release/rdp_probe
+          }
+          probe ./target/release/baseline
+          export SCENARIO=active
+          all_probes
+          flood='while :; do head -c 3000 /dev/urandom | base64; done'
+          rdp_display=$(docker exec rdp sh -c 'ls /tmp/.X11-unix | sed -n "s/^X//p" | sort -n | tail -n 1')
+          echo "xrdp session display :$rdp_display"
+          docker exec -d vnc sh -c "DISPLAY=:0 xterm -geometry 213x61+0+0 -e sh -c '$flood'"
+          docker exec -d rdp runuser -u spike -- env HOME=/home/spike DISPLAY=":$rdp_display" xterm -geometry 213x61+0+0 -e sh -c "$flood"
+          sleep 2
+          export SCENARIO=heavy
+          all_probes
+          for c in vnc rdp; do
+            docker exec $c pkill -f urandom || true
+            docker exec $c pkill -STOP -f screen-loop || true
+          done
+          sleep 2
+          export SCENARIO=idle DURATION=10
+          all_probes
           cat $r
 
       - name: Server logs
@@ -109,6 +129,35 @@ jobs:
         with:
           name: linux-results
           path: spikes/remote-desktop/out
+
+  bloat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    env:
+      CARGO_PROFILE_RELEASE_STRIP: 'false'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust (pinned by rust-toolchain.toml)
+        run: rustup show
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'spikes/remote-desktop -> target'
+          key: bloat
+
+      - name: Install cargo-bloat
+        run: cargo install cargo-bloat --locked
+
+      - name: Per-crate size
+        run: |
+          for b in baseline vnc_probe rdp_probe; do
+            echo "### cargo bloat --crates: $b"
+            echo '```'
+            cargo bloat --release --all-features --bin $b --crates -n 40 2>/dev/null
+            echo '```'
+          done | tee bloat.md >> "$GITHUB_STEP_SUMMARY"
 
   windows-nla:
     runs-on: windows-latest
@@ -167,6 +216,10 @@ jobs:
             Add-Content -Path out\windows.jsonl -Value $line
             if ($LASTEXITCODE -eq 0) { break }
           }
+          $env:RDP_CODECS = 'remotefx'
+          $line = & .\target\release\rdp_probe.exe
+          Write-Output "remotefx -> $line"
+          Add-Content -Path out\windows.jsonl -Value $line
           "### Windows NLA (CredSSP via sspi)`n" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           Get-Content out\windows.jsonl | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY

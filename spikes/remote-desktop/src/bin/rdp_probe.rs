@@ -18,11 +18,12 @@ use ironrdp_pdu::rdp::client_info::{CompressionType, PerformanceFlags, TimezoneI
 use ironrdp_session::image::DecodedImage;
 use ironrdp_session::{ActiveStageBuilder, ActiveStageOutput};
 use ironrdp_tokio::{FramedWrite as _, TokioFramed};
-use remote_desktop_spike::{dbg_err, env, run_duration, Counted, Stats};
+use remote_desktop_spike::{dbg_err, env, run_duration, shared_tls_path, Counted, Stats};
 use tokio::net::TcpStream;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
+    shared_tls_path().await;
     let mut stats = Stats::default();
     let security = env("RDP_SECURITY", "tls");
     let codecs = env("RDP_CODECS", "none");

@@ -17,7 +17,7 @@ for name, size in sizes.items():
     print(f"| {name} | {size} | {mb(size)} | {mb(size - base)} |")
 
 cols = [
-    "protocol", "encoding", "security", "codecs", "ok", "connect_ms", "first_frame_ms", "session_s",
+    "scenario", "protocol", "encoding", "security", "codecs", "ok", "connect_ms", "first_frame_ms", "session_s",
     "width", "height", "updates", "rects", "changed_ratio", "full_frame_equivalents", "bytes_rx",
     "rss_after_connect_kb", "peak_rss_kb", "cpu_session_s", "cpu_total_s", "error",
 ]

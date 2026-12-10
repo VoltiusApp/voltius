@@ -1,11 +1,12 @@
 use std::time::Duration;
 
-use remote_desktop_spike::{dbg_err, env, run_duration, Counted, Stats};
+use remote_desktop_spike::{dbg_err, env, run_duration, shared_tls_path, Counted, Stats};
 use tokio::net::TcpStream;
 use vnc::{PixelFormat, Rect, VncConnector, VncEncoding, VncEvent, X11Event};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
+    shared_tls_path().await;
     let mut stats = Stats::default();
     let encoding = env("VNC_ENCODING", "tight");
     let mut extra = Vec::new();
